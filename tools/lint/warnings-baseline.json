@@ -1308,9 +1308,6 @@
     "apps/claw-research-service/src/modules/search/services/__tests__/search-provider-bootstrap.service.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-research-service/src/modules/search/services/search-provider.service.ts": {
-      "unicorn/prefer-ternary": 1
-    },
     "apps/claw-routing-service/src/app/config/app.config.ts": {
       "@typescript-eslint/prefer-nullish-coalescing": 1
     },

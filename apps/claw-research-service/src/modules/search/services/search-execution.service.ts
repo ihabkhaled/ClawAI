@@ -425,7 +425,7 @@ export class SearchExecutionService {
     const boundMs = this.boundFor(provider, bounded);
     try {
       const adapter = this.adapterFactory.getAdapter(provider.kind);
-      const context = this.buildMeteredContext(provider, run, networkCallIds);
+      const context = await this.buildMeteredContext(provider, run, networkCallIds);
       if (bounded) {
         context.timeoutMs = boundMs;
       }
@@ -615,12 +615,12 @@ export class SearchExecutionService {
     }
   }
 
-  private buildMeteredContext(
+  private async buildMeteredContext(
     provider: SearchProvider,
     run: SearchRun,
     networkCallIds: string[],
-  ): SearchAdapterContext {
-    const baseContext = this.providerService.buildContext(provider);
+  ): Promise<SearchAdapterContext> {
+    const baseContext = await this.providerService.buildContext(provider);
     return {
       ...baseContext,
       onNetworkCall: async (): Promise<void> => {

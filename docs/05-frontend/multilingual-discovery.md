@@ -130,6 +130,14 @@ sitemap does not already carry. It is offered because nothing in it is authored:
 a page that is unpublished or de-indexed leaves the file in the same edit, so it
 cannot become a hand-maintained list of 404s.
 
+## `/.well-known/security.txt`
+
+RFC 9116 (2026-11-29): where a security researcher reports a problem. `Contact` is the
+deployment's own `/contact` page, so no email address is published; `Expires` is 180 days from the
+request, so the file never goes stale; built from `SITE_URL` and 404 on a non-canonical
+deployment, like `/llms.txt`. Route: `app/.well-known/security.txt/route.ts`. The proxy skips it
+(its path has a dot) and the nginx dotfile rule allows `/.well-known/`.
+
 ## The comparison cluster
 
 `/compare` plus five `/compare/{rival}` pages, in the registry like any other

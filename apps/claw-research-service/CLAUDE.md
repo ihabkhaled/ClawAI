@@ -87,6 +87,13 @@ Controller → Service → Repository (data access)
   planner URLs and the platform's own site; `internal/research/fetch` is the model's tool. A victim is never punished.
 - The reporter decides "internal" itself (`internalHostOf`: syntax, then DNS), so a caller only says a user URL failed.
 
+## The Ollama web key comes from the connector (2026-11-29)
+
+`SearchProviderService.buildContext` is async: a keyless `OLLAMA_WEB` row borrows the Ollama
+connector's key (`modules/search/clients/ollama-connector-key.client.ts`, needs
+`CONNECTOR_SERVICE_URL`). Only for `isOllamaCloudBaseUrl` on both sides. Never widen that check:
+it is what keeps the key from a custom base URL. Never log the key.
+
 ## Search invariants (ADR-210)
 
 - `POST /research/search` without `providerId` runs EVERY enabled + ACTIVE provider in parallel and returns only after all settled (success, failure or `min(timeoutMs, 20 s)`). No quorum, no early return, no hard-coded provider count.

@@ -3,10 +3,13 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { BusinessException } from '../../../common/errors/business.exception';
 import { EntityNotFoundException } from '../../../common/errors/entity-not-found.exception';
 import { ResearchErrorCode } from '../../../common/enums/research-error-code.enum';
+import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { SearchProviderStatus } from '../../../common/enums/search-provider-status.enum';
 import { decryptString, encryptString } from '../../../common/utilities/crypto.utility';
 import { SearchAdapterFactory } from '../adapters/search-adapter.factory';
+import { OllamaConnectorKeyClient } from '../clients/ollama-connector-key.client';
 import { SearchProviderRepository } from '../repositories/search-provider.repository';
+import { isOllamaCloudBaseUrl } from '../utilities/ollama-cloud-url.utility';
 import { sanitizeProvider, sanitizeProviders } from '../utilities/provider-sanitizer.utility';
 import type { SanitizedSearchProvider } from '../types/sanitized-search-provider.types';
 import type { SearchAdapterContext, SearchAdapterCredentials } from '../types/search.types';
@@ -21,6 +24,7 @@ export class SearchProviderService {
   constructor(
     private readonly repository: SearchProviderRepository,
     private readonly adapterFactory: SearchAdapterFactory,
+    private readonly ollamaKey: OllamaConnectorKeyClient,
   ) {}
 
   async list(): Promise<SanitizedSearchProvider[]> {
@@ -95,7 +99,7 @@ export class SearchProviderService {
   ): Promise<{ healthy: boolean; latencyMs: number; errorMessage?: string }> {
     const provider = await this.loadOrThrow(id);
     const adapter = this.adapterFactory.getAdapter(provider.kind);
-    const context = this.buildContext(provider);
+    const context = await this.buildContext(provider);
     const result = await adapter.healthCheck(context);
     await this.repository.update(id, {
       lastValidatedAt: new Date(),
@@ -106,16 +110,25 @@ export class SearchProviderService {
   }
 
   /** Build an adapter call context from a DB row — decrypts secrets. */
-  buildContext(provider: SearchProvider): SearchAdapterContext {
-    const credentials: SearchAdapterCredentials = this.decryptSecretConfig(
-      provider.encryptedSecret,
-    );
+  async buildContext(provider: SearchProvider): Promise<SearchAdapterContext> {
+    const credentials = await this.resolveCredentials(provider);
     return {
       baseUrl: provider.baseUrl,
       credentials,
       publicConfig: provider.publicConfig as Record<string, unknown>,
       timeoutMs: provider.timeoutMs,
     };
+  }
+
+  // A keyless Ollama web provider borrows the Ollama connector's key, only for ollama.com.
+  private async resolveCredentials(provider: SearchProvider): Promise<SearchAdapterCredentials> {
+    const stored = this.decryptSecretConfig(provider.encryptedSecret);
+    const mayBorrow =
+      provider.kind === SearchProviderKind.OLLAMA_WEB &&
+      (stored.apiKey ?? '') === '' &&
+      isOllamaCloudBaseUrl(provider.baseUrl);
+    const apiKey = mayBorrow ? await this.ollamaKey.getCloudApiKey() : undefined;
+    return apiKey === undefined ? stored : { ...stored, apiKey };
   }
 
   private async loadOrThrow(id: string): Promise<SearchProvider> {
@@ -127,10 +140,9 @@ export class SearchProviderService {
   }
 
   private encryptSecretConfig(secret: Record<string, string> | undefined): string | undefined {
-    if (secret === undefined || Object.keys(secret).length === 0) {
-      return undefined;
-    }
-    return encryptString(JSON.stringify(secret));
+    return secret === undefined || Object.keys(secret).length === 0
+      ? undefined
+      : encryptString(JSON.stringify(secret));
   }
 
   private decryptSecretConfig(encrypted: string | null): SearchAdapterCredentials {

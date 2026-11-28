@@ -8,6 +8,7 @@ import { SearchAdapterFactory } from './adapters/search-adapter.factory';
 import { SearxngAdapter } from './adapters/searxng.adapter';
 import { SerpApiAdapter } from './adapters/serpapi.adapter';
 import { TavilyAdapter } from './adapters/tavily.adapter';
+import { OllamaConnectorKeyClient } from './clients/ollama-connector-key.client';
 import { SearchController } from './controllers/search.controller';
 import { SearchProviderController } from './controllers/search-provider.controller';
 import { SearchProviderRepository } from './repositories/search-provider.repository';
@@ -25,6 +26,7 @@ import { SearchResultCacheService } from './services/search-result-cache.service
     SearchRunRepository,
     SearchProviderBootstrapService,
     SearchProviderService,
+    OllamaConnectorKeyClient,
     SearchExecutionService,
     SearchProviderHealthService,
     SearchResultCacheService,

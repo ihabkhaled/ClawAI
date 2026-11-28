@@ -13,6 +13,11 @@ export const TAVILY_SEARCH_PATH = '/search';
 /** Ollama Web Search API (matches the standalone `webSearch` endpoint). */
 export const OLLAMA_WEB_SEARCH_DEFAULT_BASE = 'https://ollama.com';
 export const OLLAMA_WEB_SEARCH_PATH = '/api/web_search';
+/** A keyless Ollama web provider borrows the Ollama connector's key, for this host only. */
+export const OLLAMA_CLOUD_HOSTNAME = 'ollama.com';
+export const OLLAMA_CONNECTOR_CONFIG_PATH = '/api/v1/internal/connectors/config?provider=OLLAMA';
+export const OLLAMA_CONNECTOR_KEY_CACHE_MS = 60_000;
+export const OLLAMA_CONNECTOR_KEY_TIMEOUT_MS = 3_000;
 /** SearXNG JSON endpoint shape. */
 export const SEARXNG_SEARCH_PATH = '/search';
 /** Exa Search API. */

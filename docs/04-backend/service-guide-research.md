@@ -21,11 +21,19 @@ Both tables plus enums are defined in `apps/claw-research-service/prisma/schema.
 
 `SearchAdapter` interface: `kind`, `healthCheck(context)`, `search(request, context)`. One implementation per kind (Tavily, Ollama Web, SearXNG, Exa, Firecrawl, Brave, SerpApi); the first three:
 
-| Kind         | Adapter                  | Notes                                                                                                    |
-| ------------ | ------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `TAVILY`     | `TavilyAdapter`          | `apiKey` credential required. POST `/search`; honours `searchDepth`, `includeDomains`, `excludeDomains`. |
-| `OLLAMA_WEB` | `OllamaWebSearchAdapter` | Optional `apiKey` Bearer. POST `/api/web_search`. Scores by result index (no native score in response).  |
-| `SEARXNG`    | `SearxngAdapter`         | Optional basic auth. GET `/search?format=json`. Respects `language` + `timeRange` filters.               |
+| Kind         | Adapter                  | Notes                                                                                                                                                                  |
+| ------------ | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TAVILY`     | `TavilyAdapter`          | `apiKey` credential required. POST `/search`; honours `searchDepth`, `includeDomains`, `excludeDomains`.                                                               |
+| `OLLAMA_WEB` | `OllamaWebSearchAdapter` | Optional `apiKey` Bearer; without one it borrows the Ollama connector's key (see below). POST `/api/web_search`. Scores by result index (no native score in response). |
+| `SEARXNG`    | `SearxngAdapter`         | Optional basic auth. GET `/search?format=json`. Respects `language` + `timeRange` filters.                                                                             |
+
+**The Ollama web key (2026-11-29).** A provider row without its own secret borrows the key of the
+Ollama connector (`OllamaConnectorKeyClient`, connector-service internal config, cached 60 s).
+It borrows only when BOTH the provider's base URL and the connector's are `ollama.com` over https
+(empty means the cloud), so a custom address never receives the key. connector-service down or no
+cloud connector: the search runs keyless, as before. Before this, production sent every Ollama
+web search unsigned: ollama.com answered 401 and the results were scraped from DuckDuckGo/Bing.
+Proof: `scripts/qa/live-ollama-search-key.mjs`.
 
 Every adapter returns the same normalized `SearchResult` shape (`id`, `title`, `url`, `snippet`, `publishedAt`, `freshness`, `score`, `providerKind`) so the service layer can merge or re-rank results across providers.
 

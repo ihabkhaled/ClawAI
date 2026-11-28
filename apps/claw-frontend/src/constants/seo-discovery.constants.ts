@@ -49,3 +49,7 @@ export const XSL_CONTENT_TYPE = 'text/xsl; charset=utf-8';
 export const DISCOVERY_STYLESHEET_PATH = '/discovery.xsl';
 export const RSS_CONTENT_TYPE = 'application/rss+xml; charset=utf-8';
 export const XML_INVALID_CONTROL_PATTERN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/gu;
+/** RFC 9116 asks that Expires be less than a year ahead; it is rebuilt on every request. */
+export const SECURITY_TXT_VALIDITY_DAYS = 180;
+/** Languages a security report is read in. */
+export const SECURITY_TXT_LANGUAGES = 'en, ar';
