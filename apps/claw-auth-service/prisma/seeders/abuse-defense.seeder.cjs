@@ -1,6 +1,6 @@
 // Abuse auto-suspension settings and the banned-device backfill (ADR-233, 2026-11-28).
 //
-// 1. SETTINGS. Makes the nine `security.abuse.*` thresholds, durations and the kill switch VISIBLE as
+// 1. SETTINGS. Makes the ten `security.abuse.*` thresholds, durations, retention and the kill switch VISIBLE as
 //    system_settings rows, so an administrator can read and edit them from the settings API without
 //    knowing the key names. The code reads the same values as defaults when a row is absent, so this
 //    seeder changes nothing about behaviour: it only creates rows that do not exist yet. An
@@ -23,6 +23,8 @@ const SETTING_DEFAULTS = Object.freeze({
   'security.abuse.secondSuspensionMinutes': '1440',
   'security.abuse.thirdSuspensionMinutes': '10080',
   'security.abuse.escalationWindowDays': '30',
+  // v2: how long stored signal buckets are kept; 0 keeps them for ever.
+  'security.abuse.signalRetentionDays': '90',
 });
 
 const BACKFILL_REASON = 'BACKFILL_LIFETIME_BAN';
@@ -52,7 +54,10 @@ async function run(prisma) {
 
 module.exports = {
   name: 'abuse-defense',
-  version: 1,
+  // v2 (2026-11-28): adds the signal retention row. v1 already ran on existing installs, so the new
+  // row needs a new version; the settings are createMany/skipDuplicates and the backfill is
+  // ON CONFLICT DO NOTHING, so running both again changes nothing that exists.
+  version: 2,
   payload: { settings: SETTING_DEFAULTS, backfillReason: BACKFILL_REASON },
   run,
   SETTING_DEFAULTS,

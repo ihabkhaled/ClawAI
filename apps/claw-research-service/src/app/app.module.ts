@@ -24,6 +24,7 @@ import { ResearchModule } from '../modules/research/research.module';
 import { RuntimeCrawlModule } from '../modules/runtime-crawl/runtime-crawl.module';
 import { ScrapeModule } from '../modules/scrape/scrape.module';
 import { SearchModule } from '../modules/search/search.module';
+import { AbuseSignalModule } from '../common/services/abuse-signal.module';
 import { ResearchUsageModule } from '../common/services/research-usage.module';
 
 @Module({
@@ -81,6 +82,7 @@ import { ResearchUsageModule } from '../common/services/research-usage.module';
       interServiceToken: AppConfig.get().INTER_SERVICE_AUTH_TOKEN,
     }),
     ResearchUsageModule,
+    AbuseSignalModule,
     PrismaModule,
     RedisModule,
     HealthModule,

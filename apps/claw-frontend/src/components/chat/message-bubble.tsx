@@ -13,6 +13,7 @@ import { memo } from 'react';
 import { AnswerExpandDialog } from '@/components/chat/answer-expand-dialog';
 import { AnswerExportMenu } from '@/components/chat/answer-export-menu';
 import { AttachmentDeliveryChip } from '@/components/chat/attachments/attachment-delivery-chip';
+import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { ContextReceiptButton } from '@/components/chat/context-receipt-button';
 import { ContextSaveCard } from '@/components/chat/context-save-card';
 import { CreditClampedNotice } from '@/components/chat/credit-clamped-notice';
@@ -301,9 +302,7 @@ function MessageBubbleBase({
             <>
               {/* An attachment-only message is stored with no text; it shows
                   its attachments alone rather than an empty line. */}
-              {message.content.length > 0 ? (
-                <p className="whitespace-pre-wrap">{message.content}</p>
-              ) : null}
+              {message.content.length > 0 ? <BidiPlainText content={message.content} /> : null}
               {contextFileIds.length > 0 ? <MessageAttachments fileIds={contextFileIds} /> : null}
             </>
           ) : null}

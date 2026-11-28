@@ -14,6 +14,16 @@ import {
 
 const KINDS = new Set<string>(Object.values(NarrationKind));
 
+/** A work log with one more line; a line already in it (a reconnect replays frames) is not added twice. */
+export function appendNarrationEntry(
+  entries: readonly NarrationEntry[],
+  entry: NarrationEntry | undefined,
+): NarrationEntry[] {
+  return entry === undefined || entries.some((line) => line.id === entry.id)
+    ? [...entries]
+    : [...entries, entry];
+}
+
 /** Kinds where the AI is speaking in its own words, rendered as the AI. */
 export function isAiVoice(entry: NarrationEntry): boolean {
   return (
@@ -84,9 +94,12 @@ export function describeNarrationEntry(
         : t('narration.pageRead', { host, strategy });
     }
     case NarrationKind.LONG_INPUT:
-      return describeLongInput(params, t);
+      return withLaneModel(describeLongInput(params, t), params);
     case NarrationKind.LONG_OUTPUT:
-      return t('narration.longOutputPart', { part: Number(params['part'] ?? 2) });
+      return withLaneModel(
+        t('narration.longOutputPart', { part: Number(params['part'] ?? 2) }),
+        params,
+      );
     case NarrationKind.AI_THINKING: {
       const model = String(params['model'] ?? '');
       return model.length > 0
@@ -96,6 +109,15 @@ export function describeNarrationEntry(
     default:
       return '';
   }
+}
+
+/**
+ * A side-by-side surface (Compare, Consensus, Escalation) names the model that is reading or still writing; its id is
+ * a product name, so it is added after a separator in every language rather than translated.
+ */
+function withLaneModel(line: string, params: Record<string, string | number>): string {
+  const model = String(params['model'] ?? '');
+  return model.length > 0 ? `${line} · ${model}` : line;
 }
 
 /** "Reading all 12 parts of x.txt", "Read 30 of 120 parts of x.txt", "Read all 12 parts of x.txt" (ADR-231). */

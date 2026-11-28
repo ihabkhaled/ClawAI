@@ -92,6 +92,16 @@ Full request and response shapes: [architecture section 9](../03-architecture/li
 - The dev frontend needs `docker restart claw-frontend` to see new routes.
 - Rollback: set the policy `killSwitch`, or stop the live-service container. The database changes are additive.
 
+## SSRF refusal reports (ADR-233)
+
+When the SSRF guard refuses an HLS URL the **user pasted** (`POST /live/sources/resolve` and session create, both
+through `SourcesService.resolveHls`) **and** its host is internal (a non-public IP literal in any scheme or port, or a
+name with a non-public DNS answer), `AbuseSignalClient` reports `SSRF_REFUSED` for that user to auth-service. A
+`SourceUnsafeException` carries the verdict (`internalTarget`); the 422 body is unchanged. A dead name, plain http or
+an odd port on a public host is not reported. Platform links, share-link redirects, server pull, the HLS proxy and the
+workers never report: those hosts are not the viewer's choice (a public stream is shared). The report is fire and forget
+(2 s), at most one per user per minute per process, and logs the host only.
+
 ## Boundaries
 
 - The `claw_live` database belongs to this service alone. Other services call its API; none reads it.

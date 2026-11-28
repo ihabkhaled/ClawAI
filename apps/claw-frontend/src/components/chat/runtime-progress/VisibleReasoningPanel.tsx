@@ -1,5 +1,6 @@
 import { Brain } from 'lucide-react';
 
+import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { REASONING_VISIBILITY_LABEL_KEYS } from '@/constants';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -46,9 +47,10 @@ export function VisibleReasoningPanel({
           {t(labelKey)}
         </span>
       </summary>
-      <div className="text-muted-foreground mt-2 max-h-64 overflow-y-auto text-xs break-words whitespace-pre-wrap">
-        {reasoning}
-      </div>
+      <BidiPlainText
+        content={reasoning}
+        className="text-muted-foreground mt-2 max-h-64 overflow-y-auto text-xs"
+      />
     </details>
   );
 }

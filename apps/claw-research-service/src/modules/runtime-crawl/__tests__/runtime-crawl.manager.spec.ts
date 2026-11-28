@@ -110,6 +110,7 @@ function build() {
   const config = { get: vi.fn().mockResolvedValue(CONFIG), update: vi.fn() };
   const crawler = { crawl: vi.fn() };
   const fetchService = { fetchPage: vi.fn() };
+  const abuseSignals = { reportRefusedUserUrl: vi.fn() };
   const limits = new RuntimeCrawlLimitsService(runs as never);
   const manager = new RuntimeCrawlManager(
     config as never,
@@ -118,8 +119,9 @@ function build() {
     pages as never,
     crawler as never,
     fetchService as never,
+    abuseSignals as never,
   );
-  return { manager, runs, pages, config, crawler, fetchService };
+  return { manager, runs, pages, config, crawler, fetchService, abuseSignals };
 }
 
 async function expectRefusal(promise: Promise<unknown>, code: string, status: HttpStatus) {
@@ -293,6 +295,25 @@ describe('RuntimeCrawlManager.start (crawl)', () => {
     );
   });
 
+  it('reports the user start URL when a crawl reads nothing at all (ADR-233)', async () => {
+    ctx.crawler.crawl.mockResolvedValue([]);
+    await ctx.manager.start('user-1', { url: 'https://rebind.example.com/', profile: 'crawl' });
+    await vi.waitFor(() =>
+      expect(ctx.abuseSignals.reportRefusedUserUrl).toHaveBeenCalledWith(
+        'user-1',
+        'https://rebind.example.com/',
+      ),
+    );
+    expect(ctx.abuseSignals.reportRefusedUserUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports nothing when the crawl read pages', async () => {
+    ctx.crawler.crawl.mockResolvedValue([evidence('https://docs.example.com/a')]);
+    await ctx.manager.start('user-1', { url: 'https://docs.example.com/', profile: 'crawl' });
+    await vi.waitFor(() => expect(ctx.pages.createMany).toHaveBeenCalled());
+    expect(ctx.abuseSignals.reportRefusedUserUrl).not.toHaveBeenCalled();
+  });
+
   it('marks the run FAILED, without leaking the error, when the crawler throws', async () => {
     ctx.crawler.crawl.mockRejectedValue(new Error('connect ECONNRESET secret-host:5432'));
     await ctx.manager.start('user-1', { url: 'https://docs.example.com/', profile: 'crawl' });
@@ -402,6 +423,43 @@ describe('RuntimeCrawlManager.start (extract)', () => {
       HttpStatus.BAD_REQUEST,
     );
     expect(ctx.fetchService.fetchPage).not.toHaveBeenCalled();
+  });
+
+  it('reports the user and the URL when the start URL itself is refused (ADR-233), and still answers 400', async () => {
+    const ctx = build();
+    await expectRefusal(
+      ctx.manager.start('user-1', { url: 'http://192.168.1.1/', profile: 'extract' }),
+      ResearchErrorCode.UNSAFE_URL,
+      HttpStatus.BAD_REQUEST,
+    );
+    expect(ctx.abuseSignals.reportRefusedUserUrl).toHaveBeenCalledTimes(1);
+    expect(ctx.abuseSignals.reportRefusedUserUrl).toHaveBeenCalledWith(
+      'user-1',
+      'http://192.168.1.1/',
+    );
+  });
+
+  it('reports the user when the fetch layer refuses a start URL that passed the syntax check', async () => {
+    const ctx = build();
+    ctx.fetchService.fetchPage.mockRejectedValue(
+      new BusinessException(
+        'research.fetch.unsafe',
+        ResearchErrorCode.UNSAFE_URL,
+        HttpStatus.BAD_REQUEST,
+      ),
+    );
+    await ctx.manager.start('user-1', { url: 'https://rebind.example.com/', profile: 'extract' });
+    expect(ctx.abuseSignals.reportRefusedUserUrl).toHaveBeenCalledWith(
+      'user-1',
+      'https://rebind.example.com/',
+    );
+  });
+
+  it('reports nothing for a page that opened', async () => {
+    const ctx = build();
+    ctx.fetchService.fetchPage.mockResolvedValue(fetched());
+    await ctx.manager.start('user-1', { url: 'https://docs.example.com/a', profile: 'extract' });
+    expect(ctx.abuseSignals.reportRefusedUserUrl).not.toHaveBeenCalled();
   });
 
   it('records a refusal the fetch layer itself raises (a hostname that resolves private)', async () => {

@@ -58,6 +58,10 @@ export const LONG_INPUT_MERGE_SYSTEM_PROMPT = [
 export const LONG_INPUT_NOTES_HEADER =
   'The whole of "{NAME}" was read in {PARTS} parts (it is larger than your window). Below are complete notes of every part, in order. Answer from them as if you had read the file; do not say it was cut or that you only saw part of it.';
 
+/** Heads the notes when some parts could not be read (a failed part, or the reading ran out of time). */
+export const LONG_INPUT_PARTIAL_NOTES_HEADER =
+  'Only {READ} of the {PARTS} parts of "{NAME}" could be read (it is larger than your window); the others are marked as not read. Below are notes of the parts that were read, in order. Answer from them, and say plainly that part of the file was not read when the answer may be in it.';
+
 /** Added when the file had more parts than were read. {READ} and {PARTS} are replaced. */
 export const LONG_INPUT_SAMPLED_NOTE =
   'The file was too large to read every part: {READ} of {PARTS} parts, evenly spread, were read. Say so if the answer may be in a part that was not read.';
@@ -102,3 +106,34 @@ export const LONG_INPUT_EACH_PART_WINDOW_SHARE = 0.25;
 
 /** A part's result cut by the output limit is continued at most this many times. */
 export const LONG_INPUT_PART_CONTINUE_ROUNDS = 6;
+
+/** The workflow name every reading call carries to the meter, whichever surface reads. */
+export const LONG_INPUT_READ_WORKFLOW = 'long-input-read';
+
+/** The workflow name of a continuation call on a surface whose own workflow name is not known to the continuer. */
+export const LONG_OUTPUT_CONTINUE_WORKFLOW = 'long-output-continue';
+
+/**
+ * Parts one RUN may read across all the lanes that read at once. Each reading lane gets an equal share, at most
+ * LONG_INPUT_MAX_PARTS, so a 5-lane Compare cannot fan out into 5 x 400 calls.
+ */
+export const LONG_INPUT_RUN_MAX_PARTS = 1_200;
+
+/** A lane never reads fewer parts than this (a sample needs a first and a last part and some between). */
+export const LONG_INPUT_MIN_LANE_PARTS = 20;
+
+/** Notes a model took are reused by that model's later calls of the same run, this long. */
+export const LONG_INPUT_NOTES_CACHE_TTL_MS = 600_000;
+
+/** At most this many readings are remembered at once (each one is a few hundred KB of notes at most). */
+export const LONG_INPUT_NOTES_CACHE_MAX_ENTRIES = 40;
+
+/** The place of a part that was not read because the user pressed Stop. */
+export const LONG_INPUT_STOPPED_PART_NOTE = '[Part {N} was not read: it was stopped.]';
+
+/** Added to a part-by-part answer when the document had more parts than one run processes. {READ} and {PARTS}. */
+export const LONG_INPUT_EACH_PART_SAMPLED_NOTE =
+  '[Only {READ} of {PARTS} parts were processed: the document has more parts than one run carries out.]';
+
+/** Heads the short request key of a lab call's reading (the meter refuses a request id over 128 characters). */
+export const LONG_INPUT_LAB_REQUEST_KEY_PREFIX = 'lr:';

@@ -52,6 +52,9 @@ this file disagree, fix one in the same change) - decision:
 - **SSRF.** Only `https:` sources (plain `http:` only when `LIVE_ALLOW_HTTP_SOURCES=true`, dev and QA), public addresses
   only, DNS resolved once and the connection pinned to that address (`common/utilities/pinned-request.utility.ts`), no
   cross-host redirects (architecture section 1).
+- **SSRF refusals are reported (ADR-233).** Only `SourcesService.resolveHls` (the user's pasted HLS URL) reports,
+  and only when `SourceUnsafeException.internalTarget` is true, through `modules/sources/clients/abuse-signal.client.ts`.
+  Never report from the HLS proxy, a worker, a platform link or server pull: those hosts are not the viewer's choice.
 - **ffmpeg reads only local files.** The worker downloads segments itself, then runs ffmpeg on the local file with
   `-protocol_whitelist file`, so ffmpeg can never be steered to another host.
 - **Server-side reads: every platform except Discord (ADR-221 batches 3-4, owner decisions 2026-11-23).** A live
@@ -133,3 +136,9 @@ this file disagree, fix one in the same change) - decision:
 - **Never log a pasted link whole.** A share link is a secret (Google Drive file id, Dropbox `rlkey`, signed CDN
   token, an Imgur id). Log `logSafeUrl(url)` / `logSafeId(match.id)` (host only) and never yt-dlp's error text,
   which echoes the link and id: log `ytdlpErrorCategory(stderr)` (commit security reviews 2026-11-26).
+
+## Child tools see no secrets (security, 2026-11-29)
+
+`spawnProcess` gives ffmpeg and yt-dlp only `childEnvironment()`: the names in `CHILD_PROCESS_ENV_ALLOWLIST`
+(`process.constants.ts`). They parse untrusted pages and media, so no database URL, token or key may reach them. Never
+spawn a tool without it, and add a variable to the list only when a tool provably needs it.

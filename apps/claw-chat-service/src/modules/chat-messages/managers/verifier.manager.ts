@@ -1,3 +1,4 @@
+import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
 import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
 import { buildMediaMetaPart } from '../utilities/media-metadata.utility';
@@ -377,6 +378,8 @@ export class VerifierManager {
       provider: parsed.provider ?? OLLAMA_PROVIDER,
       model: parsed.model.length > 0 ? parsed.model : selection.actualModel,
       ledgerContext: TokenLedgerContext.VERIFY,
+      // The draft answers the user's own request.
+      longIo: LongIoPolicy.FULL,
       paygCall: {
         workflow: PAYG_WORKFLOW_VERIFIER,
         requestId: `verifier:draft:${randomUUID()}`,
@@ -426,6 +429,8 @@ Return ONLY JSON: { "score": <average 0-1>, "issues": ["..."], "suggestions": ["
         provider: parsed.provider ?? OLLAMA_PROVIDER,
         model: parsed.model.length > 0 ? parsed.model : selection.actualModel,
         ledgerContext: TokenLedgerContext.VERIFY,
+        // A grader, not an answer.
+        longIo: LongIoPolicy.NONE,
         paygCall: {
           workflow: PAYG_WORKFLOW_VERIFIER,
           requestId: `verifier:check:${randomUUID()}`,
@@ -509,6 +514,8 @@ Return ONLY the improved response. Do not explain changes.`;
         provider: parsed.provider ?? OLLAMA_PROVIDER,
         model: parsed.model.length > 0 ? parsed.model : selection.actualModel,
         ledgerContext: TokenLedgerContext.VERIFY,
+        // A rewrite of the draft: the files are its background, read as notes.
+        longIo: LongIoPolicy.NOTES,
         paygCall: {
           workflow: PAYG_WORKFLOW_VERIFIER,
           requestId: `verifier:repair:${randomUUID()}`,

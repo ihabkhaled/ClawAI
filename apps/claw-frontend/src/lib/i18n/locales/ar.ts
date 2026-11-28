@@ -1,5 +1,6 @@
 import type { TranslationDictionary } from '@/types/i18n.types';
 
+import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
@@ -124,6 +125,7 @@ export const ar: TranslationDictionary = {
   },
   auth: {
     botCheck: ANTI_ABUSE_TRANSLATIONS.ar.auth,
+    signupUnavailable: ABUSE_DEFENSE_TRANSLATIONS.ar.signupUnavailable,
     rateLimit: {
       tryAgainInMinutes: 'محاولات كثيرة جدًا. حاول مرة أخرى بعد {minutes} دقيقة.',
       tryAgainInOneMinute: 'محاولات كثيرة جدًا. حاول مرة أخرى بعد دقيقة.',
@@ -430,6 +432,7 @@ export const ar: TranslationDictionary = {
     adminDeployment: DEPLOYMENT_TRANSLATIONS.ar.navigationLabel,
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.ar.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.ar.navigationLabel,
+    adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.ar.navigationLabel,
     adminPaymentGateways: 'بوابات الدفع',
     adminSmartRouter: 'الموجّه الذكي',
     adminModelCosts: 'أسعار النماذج',
@@ -4860,6 +4863,7 @@ export const ar: TranslationDictionary = {
   adminDeployment: DEPLOYMENT_TRANSLATIONS.ar.section,
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.ar.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.ar.admin,
+  adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.ar.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.ar,
   narration: NARRATION_TRANSLATIONS.ar,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.ar,

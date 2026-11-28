@@ -197,6 +197,18 @@ the vitest setup stubs it so unit tests never touch DNS. **Residual:** the
 `impit` TLS-impersonation tier cannot pin the socket and only validates at
 resolve time.
 
+### Reporting refused URLs (ADR-233)
+
+Only the **runtime crawl** reports `SSRF_REFUSED` to auth-service (`POST /research/crawl/runs`: the refused start URL, a
+failed extract, or a crawl that read no page), because it is the one research route whose URL is the API caller's own.
+`AbuseSignalReporter` (`common/services`) counts a URL only when `internalHostOf` says its host is internal by
+syntax or resolves to a non-public address, so a 404 on a public page never counts. Nothing else reports:
+`POST /research/fetch` is also called by chat's compare enricher with search-result URLs and by the coding agent with
+model-chosen ones; `internal/research/runs` intents can hold URLs the planner wrote and the platform's own site;
+`internal/research/fetch` is the model's `web_fetch`; `/research/runs` is admin-only. So a link a user pastes into
+chat is refused here but **not yet counted** (the fix needs chat-service to say which URLs the user typed). If a client
+starts calling the runtime crawl with model-chosen URLs, revisit this.
+
 ## Head metadata extraction
 
 `extractHtml` (`common/utilities/html-extract.utility.ts`) reads, from the raw

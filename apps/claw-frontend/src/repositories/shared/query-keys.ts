@@ -183,6 +183,8 @@ export const queryKeys = {
       ['admin', 'users', 'subscription-statistics', userId] as const,
     // Accounts sharing this user's device or sign-up network (anti-abuse, 2026-11-27).
     userLinkedAccounts: (userId: string) => ['admin', 'users', 'linked-accounts', userId] as const,
+    // One account's automatic suspensions and stored abuse signals (ADR-233).
+    userAbuse: (userId: string) => ['admin', 'users', 'abuse', userId] as const,
     // Every SystemSetting row; the Sign-up protection page reads its security.* keys from it.
     systemSettings: ['admin', 'system-settings'] as const,
     // What is really in force on sign-up: captcha keys from a saved setting OR the

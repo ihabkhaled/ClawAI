@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Logger } from '@nestjs/common';
+import { CHILD_PROCESS_ENV_ALLOWLIST } from '../constants/child-process.constants';
 import { MediaProcessStatus } from '../enums';
 import { MEDIA_TEMP_DIR_PREFIX } from '../../modules/files/constants/video-processing.constants';
 import {
@@ -28,6 +29,13 @@ const logger = new Logger('MediaProcess');
 //    removed when the run settles. The caller's temp dir is removed by its own
 //    `finally` (`VideoMediaManager.withWorkspace`), exactly as on a timeout.
 
+/** The allow-listed slice of `source` a child tool may see (never the service's secrets). */
+export function childEnvironment(source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(source).filter(([key]) => CHILD_PROCESS_ENV_ALLOWLIST.includes(key)),
+  );
+}
+
 /** Runs one bounded ffprobe/ffmpeg process. Never throws; the status says how it ended. */
 export async function runMediaProcess(request: MediaProcessRequest): Promise<MediaProcessResult> {
   const { signal } = request;
@@ -49,6 +57,7 @@ export async function runMediaProcess(request: MediaProcessRequest): Promise<Med
     let child: ChildProcess;
     try {
       child = spawn(request.command, [...request.args], {
+        env: childEnvironment(),
         shell: false,
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,

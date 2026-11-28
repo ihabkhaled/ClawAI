@@ -13,10 +13,10 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import {
   CONTEXT_PACK_FIT_BUDGET_SHARE,
   EVIDENCE_FIT_BUDGET_SHARE,
-  FILE_FIT_BUDGET_SHARE,
   MEMORY_FIT_BUDGET_SHARE,
 } from '../constants/evidence-fit.constants';
-import { fitFileTextsByRelevance, fitTextsByRelevance } from '../utilities/relevant-chunks.utility';
+import { fitTextsByRelevance } from '../utilities/relevant-chunks.utility';
+import { fitTextFilesToWindow, inputWindowChars } from '../utilities/file-window-fit.utility';
 import {
   CONTEXT_PACK_BLOCK_HEADER,
   MEMORY_BLOCK_HEADER,
@@ -1750,14 +1750,7 @@ ${RESEARCH_GROUNDING_REMINDER}`;
     threadSettings: ThreadSettings | undefined,
     question: string,
   ): OversizedFile[] {
-    const windowChars =
-      resolveModelTokenBudget({
-        contextWindowTokens: threadSettings?.contextWindowTokens ?? null,
-        provider: threadSettings?.provider ?? null,
-        requestedOutputTokens: threadSettings?.maxTokens ?? null,
-        systemOverheadTokens: 0,
-        toolOverheadTokens: 0,
-      }).availableInputTokens * APPROX_CHARS_PER_TOKEN;
+    const windowChars = inputWindowChars(threadSettings);
 
     // Memories and packs are fitted by RELEVANCE to the question, not by
     // keeping each one's first N characters: a fact on page 30 of a pasted
@@ -1786,32 +1779,16 @@ ${RESEARCH_GROUNDING_REMINDER}`;
         content: fittedPackTexts.next().value ?? '',
       }));
 
-    const textFiles = files.filter((file) => (file.extractedText ?? '').length > 0);
-    // Files that fit arrive whole. A larger one is fitted by RELEVANCE over its
-    // whole text — opening kept, best passages to the question, an honest note
-    // of how much the model sees — before the per-file cap, so neither the cap
-    // nor the window head-cuts away the part the question is about (ADR-219).
-    const fileTexts = fitFileTextsByRelevance(
-      textFiles.map((file) => file.extractedText ?? ''),
-      Math.floor(windowChars * FILE_FIT_BUDGET_SHARE),
-      MAX_FILE_CONTENT_LENGTH,
-      question,
-    );
-    const fittedFileTextValues = fileTexts.texts[Symbol.iterator]();
-    // A file the fit had to cut keeps its whole text aside: the answer step reads it in parts (ADR-231).
-    const oversized: OversizedFile[] = [];
-    for (const file of textFiles) {
-      const whole = file.extractedText ?? '';
-      file.extractedText = fittedFileTextValues.next().value ?? '';
-      if (file.extractedText !== whole) {
-        oversized.push({ fileId: file.id, filename: file.filename, text: whole });
-      }
-    }
+    // Files that fit arrive whole. A larger one is fitted by RELEVANCE over its whole text — opening kept, best
+    // passages to the question, an honest note of how much the model sees — before the per-file cap, so neither the
+    // cap nor the window head-cuts away the part the question is about (ADR-219). A file the fit had to cut keeps its
+    // whole text aside: the answer step reads it in parts (ADR-231). One function for this fit and every lane's own.
+    const oversized = fitTextFilesToWindow(files, windowChars, question);
 
-    if (memories.dropped + packs.dropped + fileTexts.dropped > 0) {
+    if (memories.dropped + packs.dropped + oversized.length > 0) {
       this.logger.log(
         `fitFixedContext: window=${String(windowChars)} chars dropped memories=${String(memories.dropped)} ` +
-          `packItems=${String(packs.dropped)} files=${String(fileTexts.dropped)}`,
+          `packItems=${String(packs.dropped)} filesCut=${String(oversized.length)}`,
       );
     }
     return oversized;

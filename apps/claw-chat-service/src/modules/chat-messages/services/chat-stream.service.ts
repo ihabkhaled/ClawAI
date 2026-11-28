@@ -494,7 +494,19 @@ export class ChatStreamService implements OnModuleInit {
   }
 
   emitNarration(threadId: string, narration: NarrationEntry): void {
-    this.emit({ threadId, type: StreamEventType.NARRATION, narration });
+    this.emit({
+      threadId,
+      type: StreamEventType.NARRATION,
+      narration,
+      // A line of one lane's work rides that lane's frame, so a side-by-side page shows it on the right card.
+      ...(narration.lane === undefined
+        ? {}
+        : {
+            laneId: narration.lane.laneId,
+            provider: narration.lane.provider,
+            model: narration.lane.model,
+          }),
+    });
   }
 
   emitPluginConsentRequested(threadId: string, pluginConsent: PluginConsentStreamPayload): void {

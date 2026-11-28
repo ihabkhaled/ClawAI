@@ -16,6 +16,8 @@ export type NarrationEntry = {
   /** The planner's own sentence (PLANNED / REPLANNED only). */
   text?: string;
   params?: NarrationParams;
+  /** The model whose work this line narrates on a side-by-side surface. */
+  lane?: { laneId: string; provider: string; model: string };
   at: string;
 };
 

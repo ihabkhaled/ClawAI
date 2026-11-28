@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { ReactElement } from 'react';
 
+import { UserAbusePanel } from '@/components/admin/abuse/user-abuse-panel';
 import { UserPresenceDot } from '@/components/admin/user-presence-dot';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -30,7 +31,8 @@ import {
 
 /**
  * Read-only detail of one account, opened from the eye icon in the users table.
- * Everything here is admin-only data; the registration IP is personal data.
+ * Everything here is admin-only data; the registration IP is personal data. The
+ * abuse history panel below the fields loads its own data (ADR-233).
  */
 export function UserDetailDialog({
   open,
@@ -152,6 +154,9 @@ export function UserDetailDialog({
             </dd>
           </div>
         </dl>
+
+        {/* Keyed so another row never shows the previous account's history while loading. */}
+        <UserAbusePanel key={user.id} userId={user.id} locale={locale} t={t} />
 
         <DialogFooter className="gap-2 pt-2 sm:justify-between sm:gap-0">
           <div className="flex flex-wrap gap-2">

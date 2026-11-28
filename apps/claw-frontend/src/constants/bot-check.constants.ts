@@ -94,6 +94,15 @@ export const BOT_CHECK_COPY_KEYS = {
   widgetLabel: 'auth.botCheck.widgetLabel',
 } as const;
 
+/**
+ * 403 SIGNUP_UNAVAILABLE (ADR-233). The copy gives no reason, names no device and promises no
+ * retry (rules/43): only the two things that can help, signing in or asking support.
+ */
+export const SIGNUP_UNAVAILABLE_COPY_KEYS = {
+  title: 'auth.signupUnavailable.title',
+  description: 'auth.signupUnavailable.description',
+} as const;
+
 /** "Sign-ups are paused" copy, with the server's Retry-After in minutes. */
 export const SIGNUP_LIMITED_COPY_KEYS = {
   title: 'auth.botCheck.signupLimitedTitle',

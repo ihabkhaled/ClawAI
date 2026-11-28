@@ -1,3 +1,4 @@
+import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
 import { Injectable, Logger } from '@nestjs/common';
 import { PaygSurface, TokenLedgerContext, TokenUsageSource } from '@claw/shared-types';
 
@@ -208,6 +209,8 @@ export class CompareJudgeManager {
       truncatedByLabel = built.truncatedByLabel;
 
       const response = await this.modeExecutionGateway.run({
+        // The judge grades answers; it never reads the files in parts or continues its verdict.
+        longIo: LongIoPolicy.NONE,
         bundle: { ...bundle, context: { ...bundle.context, systemPrompt: built.systemPrompt } },
         prompt: built.question,
         provider: target.provider,

@@ -1,6 +1,8 @@
 import {
   DEL_CODE_POINT,
+  MAX_C0_CONTROL_CODE_POINT,
   MAX_UNSAFE_URL_CODE_POINT,
+  ON_SITE_PARSE_BASE,
   SAFE_URL_SCHEMES,
 } from '@/constants/safe-url.constants';
 
@@ -66,4 +68,20 @@ export function toSafeHref(rawHref: string | undefined): string | null {
     return null;
   }
   return rawHref.trim();
+}
+
+/**
+ * Whether a root-relative route stays on our own origin once a BROWSER parses it. Browsers drop tab, CR and LF before
+ * parsing, so "/<tab>/evil.example" is the protocol-relative "//evil.example" (an open redirect, 2026-11-28). A control
+ * character is refused outright, and the parsed origin is checked too.
+ */
+export function isOnSiteRoute(route: string): boolean {
+  for (const character of route) {
+    const codePoint = character.codePointAt(0) ?? 0;
+    if (codePoint <= MAX_C0_CONTROL_CODE_POINT || codePoint === DEL_CODE_POINT) {
+      return false;
+    }
+  }
+  const parsed = new URL(route, ON_SITE_PARSE_BASE);
+  return parsed.origin === ON_SITE_PARSE_BASE && !parsed.pathname.startsWith('//');
 }

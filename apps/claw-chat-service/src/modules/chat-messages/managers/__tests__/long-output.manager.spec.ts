@@ -94,4 +94,39 @@ describe('LongOutputManager (ADR-231)', () => {
     expect(manager.isCut(reply('a', 'stop'))).toBe(false);
     expect(manager.isCut(reply('', 'length'))).toBe(false);
   });
+
+  it('keeps what was written when a continuation fails, and ends on a Stop between rounds', async () => {
+    const failing = build([]);
+    failing.execute.mockRejectedValueOnce(new Error('provider down'));
+    const kept = await failing.manager.complete({
+      response: reply('written ', 'length'),
+      context: CONTEXT,
+      payload: PAYLOAD,
+      threadSettings: undefined,
+      anchor: ANCHOR as never,
+    });
+    expect(kept).toMatchObject({ content: 'written ', finishReason: 'length' });
+
+    const next = vi.fn(async () => reply('more', 'length'));
+    const stopped = await build([]).manager.completeWith(
+      {
+        response: reply('a', 'length'),
+        context: CONTEXT,
+        threadId: 't1',
+        anchor: ANCHOR as never,
+        stopped: () => true,
+      },
+      next,
+    );
+    expect(stopped).toMatchObject({ content: 'a', finishReason: 'cancelled' });
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('keeps a later round’s credit clamp on the joined answer', async () => {
+    const joined = await build([]).manager.completeWith(
+      { response: reply('a', 'length'), context: CONTEXT, threadId: 't1', anchor: ANCHOR as never },
+      async () => ({ ...reply('b', 'stop'), paygClamped: true }),
+    );
+    expect(joined).toMatchObject({ content: 'ab', paygClamped: true });
+  });
 });

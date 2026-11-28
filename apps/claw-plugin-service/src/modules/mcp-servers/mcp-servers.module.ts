@@ -4,6 +4,7 @@ import { EgressModule } from '../egress/egress.module';
 import { HostRulesModule } from '../host-rules/host-rules.module';
 import { InstallsModule } from '../installs/installs.module';
 import { RuntimeSettingsModule } from '../runtime-settings/runtime-settings.module';
+import { AbuseSignalClient } from './clients/abuse-signal.client';
 import { PluginServersController } from './controllers/plugin-servers.controller';
 import { McpClientManager } from './managers/mcp-client.manager';
 import { McpEndpointManager } from './managers/mcp-endpoint.manager';
@@ -21,6 +22,7 @@ import { McpServersService } from './services/mcp-servers.service';
   imports: [EgressModule, HostRulesModule, InstallsModule, RuntimeSettingsModule],
   controllers: [PluginServersController],
   providers: [
+    AbuseSignalClient,
     McpServersService,
     McpServerReviewService,
     McpClientManager,

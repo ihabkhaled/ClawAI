@@ -45,6 +45,18 @@ describe('reading a big file and writing a long answer (ADR-231)', () => {
     );
   });
 
+  it('names the model on a side-by-side surface, and only there', () => {
+    expect(
+      describeNarrationEntry(
+        entry(NarrationKind.LONG_INPUT, { name: 'big.txt', parts: 4, done: 0, model: 'gpt-3.5' }),
+        en,
+      ),
+    ).toBe('Reading all 4 parts of big.txt · gpt-3.5');
+    expect(
+      describeNarrationEntry(entry(NarrationKind.LONG_OUTPUT, { part: 2, model: 'gpt-3.5' }), en),
+    ).toBe('The answer is long — writing part 2 · gpt-3.5');
+  });
+
   it.each(Object.values(Locale))(
     'has every line in %s, with no raw key or placeholder',
     (locale) => {

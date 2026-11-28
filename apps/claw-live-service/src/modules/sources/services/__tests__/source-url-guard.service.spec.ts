@@ -4,6 +4,7 @@ vi.mock('../../../../app/config/app.config', () => ({
 
 import { UnprocessableEntityException } from '@nestjs/common';
 
+import { SourceUnsafeException } from '../../errors/source-unsafe.exception';
 import { SourceUrlGuardService } from '../source-url-guard.service';
 
 describe('SourceUrlGuardService', () => {
@@ -101,5 +102,61 @@ describe('SourceUrlGuardService', () => {
     await expect(guard.assertSafe(new URL('https://localhost/a.m3u8'))).rejects.toThrow(
       'LIVE_SOURCE_UNSAFE',
     );
+  });
+
+  describe('internalTarget (what a caller may report, ADR-233)', () => {
+    const refusal = async (url: string, pin?: string | null): Promise<SourceUnsafeException> => {
+      const error = await guard.assertSafe(new URL(url), pin).catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(SourceUnsafeException);
+      return error as SourceUnsafeException;
+    };
+
+    it.each([
+      'https://127.0.0.1/a.m3u8',
+      'https://169.254.169.254/latest/a.m3u8',
+      'https://[::1]/a.m3u8',
+      // The shape check refuses these first (plain http, an odd port); the host is still inside.
+      'http://169.254.169.254/a.m3u8',
+      'https://10.0.0.5:4001/a.m3u8',
+    ])('flags an IP literal inside our network: %s', async (url) => {
+      expect((await refusal(url)).internalTarget).toBe(true);
+    });
+
+    it('flags a name that resolves to a non-public address, before or after the shape check', async () => {
+      vi.spyOn(guard, 'resolveHost').mockResolvedValue(['93.184.216.34', '10.0.0.1']);
+      expect((await refusal('https://cdn.example.com/a.m3u8')).internalTarget).toBe(true);
+      expect((await refusal('https://internal-service:4001/a.m3u8')).internalTarget).toBe(true);
+      expect((await refusal('http://internal-service/a.m3u8')).internalTarget).toBe(true);
+    });
+
+    it('does not flag a typo, a dead name or a public host refused only for its shape', async () => {
+      vi.spyOn(guard, 'resolveHost').mockRejectedValue(new Error('ENOTFOUND'));
+      expect((await refusal('https://nx.example/a.m3u8')).internalTarget).toBe(false);
+      expect((await refusal('http://nx.example/a.m3u8')).internalTarget).toBe(false);
+      vi.spyOn(guard, 'resolveHost').mockResolvedValue(['93.184.216.34']);
+      expect((await refusal('http://cdn.example.com/a.m3u8')).internalTarget).toBe(false);
+      expect((await refusal('https://cdn.example.com:22/a.m3u8')).internalTarget).toBe(false);
+      expect((await refusal('https://u:p@cdn.example.com/a.m3u8')).internalTarget).toBe(false);
+    });
+
+    it('never flags a pinned fetch (the platform pinned that host, it is not a user act)', async () => {
+      const resolve = vi.spyOn(guard, 'resolveHost').mockResolvedValue(['10.0.0.1']);
+      expect((await refusal('http://10.0.0.1/a.ts', 'cdn.example.com')).internalTarget).toBe(false);
+      expect((await refusal('https://other.example/a.ts', 'cdn.example.com')).internalTarget).toBe(
+        false,
+      );
+      expect((await refusal('https://cdn.example.com/a.ts', null)).internalTarget).toBe(false);
+      expect(resolve).not.toHaveBeenCalled();
+    });
+
+    it('keeps the response body the guard always sent', async () => {
+      const error = await refusal('https://127.0.0.1/a.m3u8');
+      expect(error.getStatus()).toBe(422);
+      expect(error.getResponse()).toEqual({
+        statusCode: 422,
+        message: 'LIVE_SOURCE_UNSAFE',
+        error: 'Unprocessable Entity',
+      });
+    });
   });
 });

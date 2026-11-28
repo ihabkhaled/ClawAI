@@ -1,6 +1,7 @@
 import { Quote } from 'lucide-react';
 
 import type { MessageQuotesProps } from '@/types';
+import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 /**
  * What a user turn was replying to, shown above its text. The quoted words are
@@ -19,7 +20,9 @@ export function MessageQuotes({ quotes, label }: MessageQuotesProps): React.Reac
           className="text-muted-foreground border-primary/40 flex min-w-0 items-start gap-1.5 border-s-2 ps-2 text-xs"
         >
           <Quote className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-          <span className="line-clamp-3 min-w-0 break-words">{quote.text}</span>
+          <span dir={resolveTextDirection(quote.text)} className="line-clamp-3 min-w-0 break-words">
+            {quote.text}
+          </span>
         </li>
       ))}
     </ul>

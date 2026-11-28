@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { AbuseSignalClient } from './clients/abuse-signal.client';
 import { HlsProxyController } from './controllers/hls-proxy.controller';
 import { FixtureBroadcasterService } from './services/fixture-broadcaster.service';
 import { HlsFetcherService } from './services/hls-fetcher.service';
@@ -16,6 +17,7 @@ import { SourcesService } from './services/sources.service';
   controllers: [HlsProxyController],
   providers: [
     SourcesService,
+    AbuseSignalClient,
     SourceUrlGuardService,
     HlsFetcherService,
     HlsProxyService,

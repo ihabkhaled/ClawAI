@@ -7,6 +7,8 @@ export type NarrationEntry = {
   /** Model-written sentence (PLANNED / REPLANNED only); everything else is rendered from `kind` + `params`. */
   text?: string;
   params?: Record<string, string | number>;
+  /** The model whose work this line narrates on a side-by-side surface; the line rides that lane's frame. */
+  lane?: { laneId: string; provider: string; model: string };
   at: string;
 };
 

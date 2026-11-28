@@ -33,6 +33,7 @@ const API_ERROR_MESSAGE_KEY_BY_CODE: ReadonlyMap<string, string> = new Map([
   [ApiErrorCode.DISPOSABLE_EMAIL, 'auth.botCheck.disposableEmail'],
   [ApiErrorCode.EMAIL_DOMAIN_UNDELIVERABLE, 'auth.botCheck.emailUndeliverable'],
   [ApiErrorCode.SIGNUP_TEMPORARILY_LIMITED, 'auth.botCheck.signupLimitedFallback'],
+  [ApiErrorCode.SIGNUP_UNAVAILABLE, 'auth.signupUnavailable.description'],
   [ApiErrorCode.CANNOT_BAN_SELF, 'admin.errors.cannotBanSelf'],
   [ApiErrorCode.USER_NOT_BANNED, 'admin.errors.userNotBanned'],
   [ApiErrorCode.CANNOT_SET_OWN_PASSWORD, 'admin.errors.cannotSetOwnPassword'],

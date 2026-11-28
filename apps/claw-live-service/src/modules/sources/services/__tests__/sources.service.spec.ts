@@ -1,8 +1,10 @@
 import { LiveCapability, LivePlatform, LiveSourceKind } from '../../../../generated/prisma';
+import { SourceUnsafeException } from '../../errors/source-unsafe.exception';
 import { SourcesService } from '../sources.service';
 
 describe('SourcesService', () => {
   const guard = { assertSafe: vi.fn().mockResolvedValue(['93.184.216.34']) };
+  const abuse = { reportSsrfRefusal: vi.fn() };
   const fixtures = { isFixtureName: vi.fn((name: string) => name === 'live-demo') };
   const prisma = { liveStream: { upsert: vi.fn().mockResolvedValue({ id: 'stream-1' }) } };
   const serverPull = { supports: vi.fn().mockReturnValue(false), probe: vi.fn() };
@@ -17,6 +19,7 @@ describe('SourcesService', () => {
     policy as never,
     recordedVideos as never,
     shareLinks as never,
+    abuse as never,
   );
 
   beforeEach(() => {
@@ -141,6 +144,50 @@ describe('SourcesService', () => {
     await expect(service.resolve('https://10.0.0.1/a.m3u8', 'u1')).rejects.toThrow(
       'LIVE_SOURCE_UNSAFE',
     );
+  });
+
+  describe('SSRF refusal report (ADR-233)', () => {
+    it('reports the user and the host when a pasted HLS URL points inside our network, and still refuses', async () => {
+      guard.assertSafe.mockRejectedValueOnce(new SourceUnsafeException(true));
+      await expect(
+        service.resolve('https://169.254.169.254/latest/a.m3u8?token=secret', 'u1'),
+      ).rejects.toThrow('LIVE_SOURCE_UNSAFE');
+      expect(abuse.reportSsrfRefusal).toHaveBeenCalledTimes(1);
+      expect(abuse.reportSsrfRefusal).toHaveBeenCalledWith('u1', '169.254.169.254');
+    });
+
+    it('never passes the path or the query to the reporter (only the host)', async () => {
+      guard.assertSafe.mockRejectedValueOnce(new SourceUnsafeException(true));
+      await service
+        .resolve('https://10.1.2.3/secret/path/a.m3u8?token=abc', 'u1')
+        .catch(() => null);
+      expect(JSON.stringify(abuse.reportSsrfRefusal.mock.calls)).not.toMatch(/secret|token|abc/u);
+    });
+
+    it('does not report a typo, a dead name or a shape-only refusal', async () => {
+      guard.assertSafe.mockRejectedValueOnce(new SourceUnsafeException(false));
+      await expect(service.resolve('https://nx.example/a.m3u8', 'u1')).rejects.toThrow(
+        'LIVE_SOURCE_UNSAFE',
+      );
+      guard.assertSafe.mockRejectedValueOnce(new Error('boom'));
+      await expect(service.resolve('https://cdn.example.com/a.m3u8', 'u1')).rejects.toThrow('boom');
+      expect(abuse.reportSsrfRefusal).not.toHaveBeenCalled();
+    });
+
+    it('does not report anything for a platform link, a fixture or an unsupported URL (not a user-chosen host)', async () => {
+      await service.resolve('https://youtu.be/dQw4w9WgXcQ', 'u1');
+      await service.resolve('fixture:live-demo', 'u1');
+      await expect(service.resolve('https://example.com/video.mp4', 'u1')).rejects.toThrow(
+        'LIVE_SOURCE_UNSUPPORTED',
+      );
+      expect(guard.assertSafe).not.toHaveBeenCalled();
+      expect(abuse.reportSsrfRefusal).not.toHaveBeenCalled();
+    });
+
+    it('does not report a public HLS URL the guard accepts', async () => {
+      await service.resolve('https://cdn.example.com/live.m3u8', 'u1');
+      expect(abuse.reportSsrfRefusal).not.toHaveBeenCalled();
+    });
   });
 
   it('resolves only allowlisted fixtures', async () => {

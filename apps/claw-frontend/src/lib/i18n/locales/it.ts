@@ -1,5 +1,6 @@
 import type { TranslationDictionary } from '@/types/i18n.types';
 
+import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
@@ -124,6 +125,7 @@ export const it: TranslationDictionary = {
   },
   auth: {
     botCheck: ANTI_ABUSE_TRANSLATIONS.it.auth,
+    signupUnavailable: ABUSE_DEFENSE_TRANSLATIONS.it.signupUnavailable,
     rateLimit: {
       tryAgainInMinutes: 'Troppi tentativi. Riprova tra {minutes} minuti.',
       tryAgainInOneMinute: 'Troppi tentativi. Riprova tra un minuto.',
@@ -443,6 +445,7 @@ export const it: TranslationDictionary = {
     adminDeployment: DEPLOYMENT_TRANSLATIONS.it.navigationLabel,
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.it.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.it.navigationLabel,
+    adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.it.navigationLabel,
     adminPaymentGateways: 'Gateway di pagamento',
     adminSmartRouter: 'Smart Router',
     adminModelCosts: 'Prezzi dei modelli',
@@ -5047,6 +5050,7 @@ export const it: TranslationDictionary = {
   adminDeployment: DEPLOYMENT_TRANSLATIONS.it.section,
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.it.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.it.admin,
+  adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.it.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.it,
   narration: NARRATION_TRANSLATIONS.it,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.it,

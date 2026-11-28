@@ -1,6 +1,7 @@
 import { CircleDot, Loader2 } from 'lucide-react';
 
 import { AttachmentDeliveryChip } from '@/components/chat/attachments/attachment-delivery-chip';
+import { NarrationLog } from '@/components/chat/narration-log';
 import { StreamLiveAnswer } from '@/components/chat/stream/stream-live-answer';
 import { StreamMetricsHud } from '@/components/chat/stream/stream-metrics-hud';
 import { StreamProgressBar } from '@/components/chat/stream/stream-progress-bar';
@@ -48,6 +49,9 @@ export function ParallelLaneCard({
       ) : null}
       {lane !== undefined ? (
         <StreamThinkingPanel reasoning={lane.reasoning} visibility={lane.reasoningVisibility} />
+      ) : null}
+      {lane?.narration !== undefined && lane.narration.length > 0 ? (
+        <NarrationLog entries={lane.narration} isLive={lane.isStreaming} t={t} />
       ) : null}
       {lane !== undefined && lane.content.length > 0 ? (
         <StreamLiveAnswer content={lane.content} isStreaming={lane.isStreaming} />

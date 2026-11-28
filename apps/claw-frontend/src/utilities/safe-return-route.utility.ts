@@ -1,4 +1,5 @@
 import { ROUTES } from '@/constants';
+import { isOnSiteRoute } from '@/utilities/safe-url.utility';
 
 /** Everything up to the second `#`: a return address carries its fragment exactly once. */
 function keepOneFragment(route: string): string {
@@ -16,7 +17,8 @@ export function safeReturnRoute(value: string | null): string {
     !value.startsWith('/') ||
     value.startsWith('//') ||
     value.includes('\\') ||
-    value.trim() !== value
+    value.trim() !== value ||
+    !isOnSiteRoute(value)
   ) {
     return ROUTES.CHAT;
   }

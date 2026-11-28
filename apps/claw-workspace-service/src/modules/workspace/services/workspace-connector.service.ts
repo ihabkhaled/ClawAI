@@ -11,6 +11,7 @@ import {
 import { WorkspaceConnectorRepository } from '../repositories/workspace-connector.repository';
 import { WorkspaceAdapterFactory } from '../adapters/workspace-adapter.factory';
 import type { AdapterAppCredentials } from '../adapters/workspace-adapter.interface';
+import { AbuseSignalClient } from '../clients/abuse-signal.client';
 import { OAuthTokenManager } from '../managers/oauth-token.manager';
 import { WorkspaceHealthManager } from '../managers/workspace-health.manager';
 import { WorkspaceSyncManager } from '../managers/workspace-sync.manager';
@@ -25,6 +26,7 @@ import {
   sanitizeConnector,
   sanitizeConnectors,
 } from '../../../common/utilities/connector-sanitizer.utility';
+import { internalHostOf } from '../../../common/utilities/internal-host.utility';
 import { assertSafeOutboundUrl } from '../../../common/utilities/url-safety.utility';
 import { BusinessException } from '../../../common/errors/business.exception';
 import { EntityNotFoundException } from '../../../common/errors/entity-not-found.exception';
@@ -60,6 +62,7 @@ export class WorkspaceConnectorService {
     private readonly providerAppConfigs: ProviderAppConfigService,
     private readonly rabbitMQ: RabbitMQService,
     private readonly entitlementService: WorkspaceEntitlementService,
+    private readonly abuseSignals: AbuseSignalClient,
   ) {}
 
   async create(
@@ -459,11 +462,14 @@ export class WorkspaceConnectorService {
   /**
    * Validate a raw PAT without saving it. Adapter must implement `validatePat`.
    */
-  async testPat(input: {
-    provider: WorkspaceProvider;
-    personalAccessToken: string;
-    baseUrl?: string;
-  }): Promise<HealthCheckResult> {
+  async testPat(
+    input: {
+      provider: WorkspaceProvider;
+      personalAccessToken: string;
+      baseUrl?: string;
+    },
+    actorUserId?: string,
+  ): Promise<HealthCheckResult> {
     const adapter = this.adapterFactory.getAdapter(input.provider);
     if (adapter.validatePat === undefined) {
       throw new BusinessException(
@@ -480,9 +486,10 @@ export class WorkspaceConnectorService {
         assertSafeOutboundUrl(input.baseUrl, { allowPrivateHosts: true });
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : 'Unsafe URL';
+        this.reportRefusedBaseUrl(actorUserId, input.baseUrl);
         throw new BusinessException(message, 'UNSAFE_BASE_URL', HttpStatus.BAD_REQUEST);
       }
-      await this.assertAdminConfiguredBaseUrl(input.provider, input.baseUrl);
+      await this.assertAdminConfiguredBaseUrl(input.provider, input.baseUrl, actorUserId);
     }
     return adapter.validatePat(input.personalAccessToken, input.baseUrl);
   }
@@ -502,6 +509,7 @@ export class WorkspaceConnectorService {
   private async assertAdminConfiguredBaseUrl(
     provider: WorkspaceProvider,
     baseUrl: string,
+    actorUserId: string | undefined,
   ): Promise<void> {
     const configs = await this.providerAppConfigs.list(provider);
     const configuredHosts = new Set(
@@ -515,11 +523,25 @@ export class WorkspaceConnectorService {
     );
     const requested = declaredHost(baseUrl);
     if (![...requested].some((host) => configuredHosts.has(host))) {
+      this.reportRefusedBaseUrl(actorUserId, baseUrl);
       throw new BusinessException(
         'baseUrl must be a base URL an admin configured for this provider',
         'UNSAFE_BASE_URL',
         HttpStatus.BAD_REQUEST,
       );
+    }
+  }
+
+  /**
+   * A base URL the USER typed was refused. One that points inside our network is a probe and is
+   * reported to auth-service (ADR-233), fire and forget; a public host that is merely not
+   * configured is a typo and counts for nothing. An administrator's configured host is accepted
+   * above and never reaches this.
+   */
+  private reportRefusedBaseUrl(userId: string | undefined, baseUrl: string): void {
+    const host = internalHostOf(baseUrl);
+    if (host !== null) {
+      this.abuseSignals.reportSsrfRefusal(userId, host);
     }
   }
 

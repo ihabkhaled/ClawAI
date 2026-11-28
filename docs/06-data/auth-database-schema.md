@@ -227,8 +227,9 @@ Evidence about an AUTHENTICATED account, one row per (account, code, minute): `u
 (VarChar 40, the reporting path), `count` (the Redis window count when the bucket was stored; a snapshot, SET not
 added), `counted` (false = evidence only, can never suspend), `bucket_start`, `created_at`, `updated_at`. Unique
 `(user_id, code, bucket_start)`; indexes `(user_id, created_at)` and `(created_at)`. Written at most once a minute per
-(account, code), plus the exact crossing of a threshold. Holds no token, address, fingerprint or credential. No
-retention job yet.
+(account, code), plus the exact crossing of a threshold. Holds no token, address, fingerprint or credential. Rows whose
+`created_at` is older than `security.abuse.signalRetentionDays` (default 90, `0` = keep for ever) are deleted every
+6 hours in batches of 1,000, through the `(created_at)` index, by one replica at a time (ADR-233 amendment).
 
 ### abuse_suspensions (ADR-233)
 

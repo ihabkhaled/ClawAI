@@ -1,3 +1,4 @@
+import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
 import { Injectable, Logger } from '@nestjs/common';
 import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
@@ -419,6 +420,8 @@ export class PipelineManager {
       provider,
       model: parsed.model.length > 0 ? parsed.model : model,
       ledgerContext: TokenLedgerContext.PIPELINE,
+      // A stage has its own instruction, so the files are read as notes for it.
+      longIo: LongIoPolicy.NOTES,
       paygCall: {
         workflow: PAYG_WORKFLOW_PIPELINE,
         requestId: `pipeline:stage:${randomUUID()}`,

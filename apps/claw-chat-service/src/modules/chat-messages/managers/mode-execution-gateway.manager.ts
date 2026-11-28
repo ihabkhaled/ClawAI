@@ -1,10 +1,18 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 
+import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
 import { type ChatMessage } from '../../../generated/prisma';
+import { LONG_INPUT_LAB_REQUEST_KEY_PREFIX } from '../constants/long-input.constants';
+import { MEDIA_STOPPED_TEXT } from '../constants/media-tools.constants';
 import { type AssembledContext } from '../types/context.types';
 import { type LlmResponse } from '../types/execution.types';
+import { type LongInputResult } from '../types/long-input.types';
 import { type ModeExecutionRequest } from '../types/mode-execution-gateway.types';
+import { type PaygCallOptions } from '../types/payg.types';
+import { continuationPaygCall, digestOf, isStoppedReading } from '../utilities/long-input.utility';
 import { ChatExecutionManager } from './chat-execution.manager';
+import { SurfaceLongIoManager } from './surface-long-io.manager';
 
 /**
  * How an orchestration mode calls a model.
@@ -29,15 +37,30 @@ import { ChatExecutionManager } from './chat-execution.manager';
  * This manager routes a mode through `ChatExecutionManager.callProvider`, the
  * same chokepoint chat uses, so the hold, the ceiling, the release-on-error and
  * the token ledger are shared rather than reimplemented.
+ *
+ * A call that answers from the user's files also reads a file too big for its
+ * model in parts and continues an answer the output limit cut (ADR-231, rule
+ * 59), through the same reader and continuer normal chat uses. Each call site
+ * says so with `longIo`; a grader or classifier leaves it unset.
  */
 @Injectable()
 export class ModeExecutionGatewayManager {
   private readonly logger = new Logger(ModeExecutionGatewayManager.name);
 
-  constructor(private readonly chatExecutionManager: ChatExecutionManager) {}
+  constructor(
+    private readonly chatExecutionManager: ChatExecutionManager,
+    // Optional so hand-built specs keep their shape. Absent: a call keeps the fitted cut, as before ADR-231.
+    @Optional() private readonly longIo?: SurfaceLongIoManager,
+  ) {}
 
   async run(request: ModeExecutionRequest): Promise<LlmResponse> {
-    const context = this.withPrompt(request.bundle.context, request.prompt);
+    const read = await this.readInput(request);
+    if (read.answer !== null) {
+      return isStoppedReading(read.answer)
+        ? { ...read.answer, content: MEDIA_STOPPED_TEXT }
+        : read.answer;
+    }
+    const context = this.withPrompt(read.context, request.prompt);
 
     this.logger.debug(
       `run: ${request.provider}/${request.model} ledger=${request.ledgerContext} ` +
@@ -46,6 +69,54 @@ export class ModeExecutionGatewayManager {
         `memories=${String(context.memories.length)}`,
     );
 
+    const response = await this.call(request, context, request.paygCall);
+    return this.finishAnswer(request, context, response);
+  }
+
+  /** The bundle's context for this model: its files fitted to its own window, an oversized one read in parts. */
+  private async readInput(request: ModeExecutionRequest): Promise<LongInputResult> {
+    const policy = request.longIo ?? LongIoPolicy.NONE;
+    if (this.longIo === undefined || policy === LongIoPolicy.NONE) {
+      return { context: request.bundle.context, answer: null };
+    }
+    return this.longIo.read({
+      context: request.bundle.context,
+      provider: request.provider,
+      model: request.model,
+      routingMode: request.routingMode,
+      threadSettings: request.bundle.threadSettings,
+      policy,
+      fallbackRequest: request.prompt,
+      ledgerContext: request.ledgerContext,
+      requestKey: `${LONG_INPUT_LAB_REQUEST_KEY_PREFIX}${digestOf(request.paygCall?.requestId ?? randomUUID())}`,
+      readingLanes: request.readingLanes,
+      shareNotes: true,
+    });
+  }
+
+  private async finishAnswer(
+    request: ModeExecutionRequest,
+    context: AssembledContext,
+    response: LlmResponse,
+  ): Promise<LlmResponse> {
+    if (this.longIo === undefined) {
+      return response;
+    }
+    const threadId = context.threadMessages.at(-1)?.threadId ?? '';
+    return this.longIo.finish({
+      response,
+      context,
+      policy: request.longIo ?? LongIoPolicy.NONE,
+      next: (continuation) =>
+        this.call(request, continuation, continuationPaygCall(request.paygCall, threadId)),
+    });
+  }
+
+  private call(
+    request: ModeExecutionRequest,
+    context: AssembledContext,
+    paygCall: PaygCallOptions | undefined,
+  ): Promise<LlmResponse> {
     return this.chatExecutionManager.callProvider(
       request.provider,
       request.model,
@@ -56,7 +127,7 @@ export class ModeExecutionGatewayManager {
       request.routingMode,
       request.executionOptions,
       request.ledgerContext,
-      request.paygCall,
+      paygCall,
     );
   }
 

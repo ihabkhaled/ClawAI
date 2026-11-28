@@ -14,6 +14,7 @@ import { BannedDeviceRepository } from './repositories/banned-device.repository'
 import { AbuseAdminService } from './services/abuse-admin.service';
 import { AbuseAuditService } from './services/abuse-audit.service';
 import { AbuseSettingsService } from './services/abuse-settings.service';
+import { AbuseSignalRetentionService } from './services/abuse-signal-retention.service';
 import { AbuseSignalService } from './services/abuse-signal.service';
 import { AbuseSuspensionService } from './services/abuse-suspension.service';
 import { BannedDeviceService } from './services/banned-device.service';
@@ -26,6 +27,9 @@ import { BannedDeviceService } from './services/banned-device.service';
  * stateless providers it shares with them (UsersRepository, SessionRevocationCacheService and the
  * anti-abuse counters and device repository) are provided here again, the same way AuthModule
  * already provides UsersRepository.
+ *
+ * `AbuseSignalRetentionService` is a scheduled job (one replica at a time) that deletes stored
+ * signal buckets older than `security.abuse.signalRetentionDays`.
  */
 @Module({
   imports: [SystemSettingsModule, RedisModule],
@@ -42,6 +46,7 @@ import { BannedDeviceService } from './services/banned-device.service';
     AbuseAuditService,
     AbuseSuspensionService,
     AbuseSignalService,
+    AbuseSignalRetentionService,
     BannedDeviceService,
     AbuseAdminService,
   ],

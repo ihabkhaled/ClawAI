@@ -6,11 +6,19 @@ import type { FileDeliveryEntry } from './file-delivery.types';
 import type { JudgeReviewPayload } from './judge-referee.types';
 import type { MediaGenerationRef } from './media-tools.types';
 import type { ResearchTranscript } from './research-transcript.types';
+import type { SurfaceFit } from './surface-long-io.types';
 import type { HelperExecution } from './vision-helper.types';
 
 export type ParallelModelTarget = {
   provider: string;
   model: string;
+};
+
+/** Where one lane stands in its run: its index, how many lanes read at once, and its own fit of the context. */
+export type CompareLaneSlot = {
+  index: number;
+  count: number;
+  fit: SurfaceFit | undefined;
 };
 
 export type ParallelModelResponse = {
@@ -26,6 +34,8 @@ export type ParallelModelResponse = {
   tokenContext?: TokenLedgerContext;
   status: 'completed' | 'failed' | 'timeout';
   errorMessage: string | null;
+  /** Consensus only: written part by part or continued past a cut, so the synthesis keeps it whole (ADR-231). */
+  writtenInFull?: boolean;
   /** Media this lane made with a media tool; stored as `metadata.mediaGenerations`. */
   mediaGenerations?: readonly MediaGenerationRef[];
   judgeEnabled?: boolean;

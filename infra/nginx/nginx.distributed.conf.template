@@ -253,8 +253,10 @@ http {
     # serves no PHP, no dotfile (except /.well-known/), no config, backup or lock file.
     map $request_uri $claw_scanner_probe {
         default 0;
-        # Path traversal, raw or percent-encoded, in the path or the query.
-        "~*(?:\.\.|%2e%2e|%252e)(?:/|%2f|%5c|%252f)" 1;
+        # Path traversal, raw or percent-encoded, in the path. In the query only a literal "../" or percent-encoded
+        # dots count: a browser sends ordinary text such as a search for "../docs" as "..%2Fdocs", which must reach the site.
+        "~*^[^?]*(?:\.\.|%2e%2e|%252e)(?:/|%2f|%5c|%252f)" 1;
+        "~*\?.*(?:\.\./|%2e%2e(?:/|%2f|%5c)|%252e)" 1;
         # Dot files and dot directories (.env, .git, .aws, .ssh, .htaccess, .DS_Store), not /.well-known/.
         "~*^[^?]*/(?:\.|%2e)(?!well-known(?:/|\?|$))" 1;
         # Server-side scripts the site does not run, and the CMS / admin / framework probes.
@@ -1066,6 +1068,12 @@ http {
         location /api/v1/server-logs {
             set $backend https://$origin_server_logs;
             proxy_pass $backend;
+        }
+
+        # The llama.cpp location strips its prefix: never forward the service's internal routes (rules/68).
+        # Case-insensitive on purpose: Express routes case-insensitively.
+        location ~* ^/api/v1/llamacpp/internal(/|$) {
+            return 404;
         }
 
         # --- Llamacpp Service: SSE pull-progress (must come before generic) ---

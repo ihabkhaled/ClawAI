@@ -65,14 +65,16 @@ function build(
       };
     }),
   };
+  const abuse = { reportSsrfRefusal: vi.fn() };
   const service = new McpServerReviewService(
     servers as never,
     repository as never,
     endpoints as never,
     client as never,
     snapshots,
+    abuse as never,
   );
-  return { service, servers, repository, endpoints, client, server };
+  return { service, servers, repository, endpoints, client, server, abuse };
 }
 
 describe('McpServerReviewService.refresh', () => {
@@ -191,6 +193,27 @@ describe('McpServerReviewService.refresh', () => {
       McpErrorCode.SERVER_UNREACHABLE,
     );
     expect(JSON.stringify((error as BadGatewayException).getResponse())).not.toContain('10.0.0.5');
+  });
+
+  it('reports the owner when their server now resolves inside our network (a rebinding), and still answers 502', async () => {
+    const { service, abuse, server } = build({
+      failure: new McpFailure(McpFailureKind.UNREACHABLE, 'EGRESS_BLOCKED_ADDRESS', true),
+    });
+
+    await expect(service.refresh(OWNER, SERVER_ID)).rejects.toBeInstanceOf(BadGatewayException);
+
+    expect(abuse.reportSsrfRefusal).toHaveBeenCalledTimes(1);
+    expect(abuse.reportSsrfRefusal).toHaveBeenCalledWith(OWNER, new URL(server.url).hostname);
+  });
+
+  it('does not report an ordinary refresh failure', async () => {
+    const { service, abuse } = build({
+      failure: new McpFailure(McpFailureKind.UNREACHABLE, 'EGRESS_DNS_FAILURE'),
+    });
+
+    await expect(service.refresh(OWNER, SERVER_ID)).rejects.toBeInstanceOf(BadGatewayException);
+
+    expect(abuse.reportSsrfRefusal).not.toHaveBeenCalled();
   });
 
   it('refuses a refresh that leaves no usable tool', async () => {

@@ -14,6 +14,7 @@ import { sameCitations } from '@/utilities/message-citation.utility';
 
 import { CitationsContext } from './citations-context';
 import { markdownComponents } from './markdown-components';
+import { rehypeTextDirection } from './rehype-text-direction';
 import { remarkCitations } from './remark-citations';
 
 // Memoized: every MessageBubble in a long thread re-renders on parent state
@@ -27,7 +28,10 @@ import { remarkCitations } from './remark-citations';
 // (<details>, <kbd>, …) into elements, rehype-sanitize then applies the
 // allowlist in MARKDOWN_SANITIZE_SCHEMA to the WHOLE tree, and only then does
 // rehype-highlight add its hljs classes — running it before sanitize would
-// have every highlight class stripped. This one renderer serves every chat
+// have every highlight class stripped. rehypeTextDirection comes last: it
+// writes the only `dir` attributes in the tree (per block) and isolates code
+// and Latin links, so mixed Arabic/English text never reorders.
+// This one renderer serves every chat
 // mode (message bubble, compare, parallel, escalation, judge, answer dialog);
 // public share pages deliberately use PublicMarkdownRenderer, which parses no
 // HTML at all.
@@ -48,7 +52,12 @@ function MarkdownRendererBase({
     <CitationsContext.Provider value={citations}>
       <ReactMarkdown
         remarkPlugins={remarkPlugins as Parameters<typeof ReactMarkdown>[0]['remarkPlugins']}
-        rehypePlugins={[rehypeRaw, [rehypeSanitize, MARKDOWN_SANITIZE_SCHEMA], rehypeHighlight]}
+        rehypePlugins={[
+          rehypeRaw,
+          [rehypeSanitize, MARKDOWN_SANITIZE_SCHEMA],
+          rehypeHighlight,
+          rehypeTextDirection,
+        ]}
         components={markdownComponents}
       >
         {content}

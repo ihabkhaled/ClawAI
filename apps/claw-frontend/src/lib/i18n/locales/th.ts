@@ -1,5 +1,6 @@
 import type { TranslationDictionary } from '@/types/i18n.types';
 
+import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
@@ -123,6 +124,7 @@ export const th: TranslationDictionary = {
   },
   auth: {
     botCheck: ANTI_ABUSE_TRANSLATIONS.th.auth,
+    signupUnavailable: ABUSE_DEFENSE_TRANSLATIONS.th.signupUnavailable,
     rateLimit: {
       tryAgainInMinutes: 'พยายามหลายครั้งเกินไป ลองอีกครั้งใน {minutes} นาที',
       tryAgainInOneMinute: 'พยายามหลายครั้งเกินไป ลองอีกครั้งในหนึ่งนาที',
@@ -419,6 +421,7 @@ export const th: TranslationDictionary = {
     adminDeployment: DEPLOYMENT_TRANSLATIONS.th.navigationLabel,
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.th.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.th.navigationLabel,
+    adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.th.navigationLabel,
     adminPaymentGateways: 'เกตเวย์การชำระเงิน',
     adminSmartRouter: 'สมาร์ทเราเตอร์',
     adminModelCosts: 'ราคาโมเดล',
@@ -4791,6 +4794,7 @@ export const th: TranslationDictionary = {
   adminDeployment: DEPLOYMENT_TRANSLATIONS.th.section,
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.th.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.th.admin,
+  adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.th.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.th,
   narration: NARRATION_TRANSLATIONS.th,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.th,

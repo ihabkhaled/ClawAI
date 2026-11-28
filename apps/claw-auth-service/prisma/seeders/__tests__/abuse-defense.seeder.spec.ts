@@ -7,6 +7,7 @@ import {
   ABUSE_SETTING_FORBIDDEN_PROBES,
   ABUSE_SETTING_RATE_LIMIT_TRIPS,
   ABUSE_SETTING_SECOND_SUSPENSION_MINUTES,
+  ABUSE_SETTING_SIGNAL_RETENTION_DAYS,
   ABUSE_SETTING_SSRF_REFUSALS,
   ABUSE_SETTING_THIRD_SUSPENSION_MINUTES,
   ABUSE_SETTING_WINDOW_MINUTES,
@@ -16,6 +17,7 @@ import {
   DEFAULT_FORBIDDEN_PROBES,
   DEFAULT_RATE_LIMIT_TRIPS,
   DEFAULT_SECOND_SUSPENSION_MINUTES,
+  DEFAULT_SIGNAL_RETENTION_DAYS,
   DEFAULT_SSRF_REFUSALS,
   DEFAULT_THIRD_SUSPENSION_MINUTES,
   DEFAULT_WINDOW_MINUTES,
@@ -35,11 +37,12 @@ describe('abuse-defense seeder', () => {
       [ABUSE_SETTING_SECOND_SUSPENSION_MINUTES]: String(DEFAULT_SECOND_SUSPENSION_MINUTES),
       [ABUSE_SETTING_THIRD_SUSPENSION_MINUTES]: String(DEFAULT_THIRD_SUSPENSION_MINUTES),
       [ABUSE_SETTING_ESCALATION_DAYS]: String(DEFAULT_ESCALATION_DAYS),
+      [ABUSE_SETTING_SIGNAL_RETENTION_DAYS]: String(DEFAULT_SIGNAL_RETENTION_DAYS),
     });
   });
 
   it('creates only rows that are missing, so an edited value survives every restart', async () => {
-    const createMany = vi.fn().mockResolvedValue({ count: 9 });
+    const createMany = vi.fn().mockResolvedValue({ count: 10 });
     const executeRawUnsafe = vi.fn().mockResolvedValue(0);
     const result = await seeder.run({
       systemSetting: { createMany },
@@ -49,8 +52,8 @@ describe('abuse-defense seeder', () => {
       data: expect.arrayContaining([{ key: 'security.abuse.autoSuspendEnabled', value: 'true' }]),
       skipDuplicates: true,
     });
-    expect(createMany.mock.calls[0]?.[0].data).toHaveLength(9);
-    expect(result).toEqual({ settings: 9, fingerprintMarks: 0, deviceIdMarks: 0 });
+    expect(createMany.mock.calls[0]?.[0].data).toHaveLength(10);
+    expect(result).toEqual({ settings: 10, fingerprintMarks: 0, deviceIdMarks: 0 });
   });
 
   it('backfills device marks for accounts banned for life only, idempotently', async () => {
@@ -71,7 +74,8 @@ describe('abuse-defense seeder', () => {
 
   it('is versioned and carries a payload for the run-once checksum', () => {
     expect(seeder.name).toBe('abuse-defense');
-    expect(seeder.version).toBe(1);
+    // v2 added the signal retention row; v1 had already run on existing installs.
+    expect(seeder.version).toBe(2);
     expect(seeder.payload.settings).toEqual(seeder.SETTING_DEFAULTS);
   });
 });

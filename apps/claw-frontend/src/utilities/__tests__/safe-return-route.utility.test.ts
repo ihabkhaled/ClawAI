@@ -19,6 +19,26 @@ describe('safeReturnRoute', () => {
       expect(safeReturnRoute(value)).toBe('/chat');
     },
   );
+
+  // Open redirect, 2026-11-28: what `?returnTo=/%09/evil.example` decodes to. A browser drops the tab, CR or LF and
+  // reads the protocol-relative "//evil.example".
+  it.each(['%09', '%0A', '%0D', '%00', '%7F'])(
+    'refuses a control character (%s) that would hide a protocol-relative address',
+    (encoded) => {
+      const decoded = new URLSearchParams(`returnTo=/${encoded}/evil.example`).get('returnTo');
+      expect(safeReturnRoute(decoded)).toBe('/chat');
+      expect(resolveLoginReturn(decoded, '')).toBe('/chat');
+    },
+  );
+
+  it('refuses a route whose path resolves to a protocol-relative address', () => {
+    expect(safeReturnRoute('/..//evil.example')).toBe('/chat');
+  });
+
+  it('still allows spaces and non-Latin text inside an on-site route', () => {
+    expect(safeReturnRoute('/threads?q=a b')).toBe('/threads?q=a b');
+    expect(safeReturnRoute('/threads/دليل')).toBe('/threads/دليل');
+  });
 });
 
 describe('return address fragments', () => {

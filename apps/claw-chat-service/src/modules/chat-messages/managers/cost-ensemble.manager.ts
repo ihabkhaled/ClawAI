@@ -1,3 +1,4 @@
+import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
 import { Injectable, Logger } from '@nestjs/common';
 import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
@@ -378,6 +379,8 @@ export class CostEnsembleManager {
         provider,
         model: parsedModel.model.length > 0 ? parsedModel.model : selection.actualModel,
         ledgerContext: TokenLedgerContext.COST_ENSEMBLE,
+        // A classifier, not an answer.
+        longIo: LongIoPolicy.NONE,
         paygCall: {
           workflow: PAYG_WORKFLOW_COST_ENSEMBLE_CLASSIFY,
           requestId: `cost-ensemble:classify:${randomUUID()}`,
@@ -514,6 +517,7 @@ export class CostEnsembleManager {
       provider,
       model: parsed.model.length > 0 ? parsed.model : model,
       ledgerContext: TokenLedgerContext.COST_ENSEMBLE,
+      longIo: LongIoPolicy.FULL,
       paygCall: {
         workflow: PAYG_WORKFLOW_COST_ENSEMBLE,
         requestId: `cost-ensemble:candidate:${randomUUID()}`,

@@ -125,7 +125,7 @@
         "UserPlanAssignment",
         "WeightedUsageRecord"
       ],
-      "testFiles": 267,
+      "testFiles": 268,
       "testRunner": "vitest"
     },
     {
@@ -155,7 +155,7 @@
         "MessageAttachment",
         "PromptTemplate"
       ],
-      "testFiles": 389,
+      "testFiles": 391,
       "testRunner": "vitest"
     },
     {
@@ -332,7 +332,7 @@
         "LiveUsageMonth",
         "LiveViewerSession"
       ],
-      "testFiles": 92,
+      "testFiles": 95,
       "testRunner": "vitest"
     },
     {
@@ -503,7 +503,7 @@
         "PluginToolConsent",
         "PluginVersion"
       ],
-      "testFiles": 91,
+      "testFiles": 94,
       "testRunner": "vitest"
     },
     {
@@ -536,7 +536,7 @@
         "SearchProvider",
         "SearchRun"
       ],
-      "testFiles": 95,
+      "testFiles": 98,
       "testRunner": "vitest"
     },
     {
@@ -717,7 +717,7 @@
         "WorkspaceProviderDefinition",
         "WorkspaceSyncRun"
       ],
-      "testFiles": 114,
+      "testFiles": 117,
       "testRunner": "vitest"
     }
   ]

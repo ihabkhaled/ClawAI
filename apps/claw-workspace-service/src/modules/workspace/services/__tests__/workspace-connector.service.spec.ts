@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { WorkspaceConnectorService } from '../workspace-connector.service';
 import { EntityNotFoundException } from '../../../../common/errors/entity-not-found.exception';
 import { BusinessException } from '../../../../common/errors/business.exception';
@@ -103,6 +103,7 @@ describe('WorkspaceConnectorService', () => {
       mockProviderAppConfigs,
       mockRabbitMQ,
       { resolve: vi.fn().mockResolvedValue({ isAdmin: true }) } as never,
+      { reportSsrfRefusal: vi.fn() } as never,
     );
   });
 

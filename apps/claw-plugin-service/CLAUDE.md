@@ -111,6 +111,9 @@ ADR: [ADR-186](../../docs/13-adr/adr-186-plugins-are-imported-from-github-or-an-
 - **The cap is enforced inside the insert transaction** (per-user advisory lock); do not move it back to a
   count-then-create in the service.
 - **The only decrypt path is `CredentialCryptoManager.open`**, called by the code about to attach the secret to one outbound request to that server's own URL. It returns `null` for a moved or tampered row. Never put the headers object in a log line or an error.
+- **SSRF refusals of a user's OWN server URL are reported (ADR-233)** by `McpServersService` (register) and
+  `McpServerReviewService` (refresh) through `mcp-servers/clients/abuse-signal.client.ts`: only `internalHostOf`
+  hosts or `McpFailure.blockedInternal`. Never report a curated server, GitHub import or a model-chosen tool URL.
 - **All outbound traffic to a user- or manifest-named host goes through `SafeEgressManager`.** Not `fetch`, not `axios`, not the shared `httpRequest` (its allow-list is for our own services and it does not resolve DNS). A refusal reaches a user only as `MCP_URL_BLOCKED`, `MCP_SERVER_UNREACHABLE` or `MCP_SERVER_REJECTED`; the reason stays in the log. `modules/egress/__tests__/ssrf-pentest.spec.ts` is a release gate: never weaken a case to make a change pass.
 - **A server's tools are hostile until the owner says otherwise.** Names, descriptions and schemas are vetted and hashed; every tool starts as WRITE; server hints never lower a risk; a changed hash blocks calls until the exact hash is approved.
 - **One open consent card per identical question.** `pending_key` (unique, set only while PENDING, cleared on decide/expire) is how `ConsentRequestsRepository.open` dedupes across call ids; any new path that closes a request must clear it, and the caller must resume with the returned row's `callId`.

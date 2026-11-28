@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
@@ -19,12 +20,17 @@ import type {
   EscalationStepResult,
 } from '../types/escalation-chain.types';
 import type { AssembledContext } from '../types/context.types';
-import type { ThreadSettings } from '../types/execution.types';
+import type { LlmResponse, ThreadSettings } from '../types/execution.types';
 import type { ResearchTranscript } from '../types/research-transcript.types';
 import { ChatExecutionManager } from './chat-execution.manager';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import type { PluginRef } from '../types/plugin-tools.types';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
+import { SurfaceLongIoManager } from './surface-long-io.manager';
+import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
+import { MEDIA_STOPPED_TEXT } from '../constants/media-tools.constants';
+import type { PaygCallOptions } from '../types/payg.types';
+import { continuationPaygCall, isStoppedReading } from '../utilities/long-input.utility';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { MODE_HISTORY_MESSAGE_LIMIT } from '../constants/chat-context-gateway.constants';
 import { QualityCheckManager } from './quality-check.manager';
@@ -43,6 +49,9 @@ export class EscalationChainManager {
     private readonly qualityCheckManager: QualityCheckManager,
     private readonly researchEnricherManager: ResearchEnricherManager,
     private readonly mediaFinalStep?: MediaFinalStepManager,
+    // Reads a file a tier cannot hold in parts and continues a cut tier answer (ADR-231). Optional so hand-built
+    // specs keep their shape; without it a tier answers from the shared fitted cut, as before.
+    @Optional() private readonly longIo?: SurfaceLongIoManager,
   ) {}
 
   async executeEscalationChain(
@@ -178,6 +187,7 @@ export class EscalationChainManager {
     threadSettings: ThreadSettings | undefined,
   ): Promise<EscalationChainResult> {
     const stepResults: EscalationStepResult[] = [];
+    const runKey = randomUUID();
 
     for (let i = 0; i < chain.length; i++) {
       const step = chain.at(i);
@@ -193,7 +203,14 @@ export class EscalationChainManager {
         detail: `${step.provider}/${step.model}`,
         stageId,
       });
-      const stepResult = await this.executeStep(stepNumber, step, content, context, threadSettings);
+      const stepResult = await this.executeStep(
+        stepNumber,
+        step,
+        content,
+        context,
+        threadSettings,
+        runKey,
+      );
       stepResults.push(stepResult);
       const tierStatus =
         stepResult.errorMessage === null
@@ -209,6 +226,10 @@ export class EscalationChainManager {
       if (stepResult.passed) {
         return this.buildPassedResult(stepResult, stepNumber, chain.length, stepResults);
       }
+      // The user pressed Stop while this tier was reading: no later tier is run.
+      if (stepResult.errorMessage === MEDIA_STOPPED_TEXT) {
+        break;
+      }
 
       this.logger.log(
         `runChain: step ${String(stepNumber)} quality score ${String(stepResult.qualityScore.toFixed(2))} below threshold — escalating`,
@@ -223,11 +244,11 @@ export class EscalationChainManager {
       }
     }
 
-    const lastStep = chain.at(-1);
+    const lastStep = chain.at(stepResults.length - 1);
 
     return {
       finalAnswer: this.selectBestAnswer(stepResults),
-      stepUsed: chain.length,
+      stepUsed: stepResults.length,
       totalSteps: chain.length,
       escalated: chain.length > 1,
       status: EscalationChainStatus.EXHAUSTED,
@@ -275,21 +296,19 @@ export class EscalationChainManager {
     content: string,
     context: AssembledContext,
     threadSettings: ThreadSettings | undefined,
+    runKey?: string,
   ): Promise<EscalationStepResult> {
     const startTime = Date.now();
     try {
-      const llmResponse = await this.chatExecutionManager.callProvider(
-        step.provider,
-        step.model,
+      const llmResponse = await this.answerTier(
+        step,
         context,
-        startTime,
-        false,
         threadSettings,
-        undefined,
-        undefined,
-        TokenLedgerContext.ESCALATION_CHAIN,
-        { surface: PaygSurface.ORCHESTRATION, workflow: PAYG_WORKFLOW_ESCALATION_CHAIN },
+        `${runKey ?? randomUUID()}:T${String(stepNumber)}`,
       );
+      if (isStoppedReading(llmResponse)) {
+        return this.stoppedStep(stepNumber, step, startTime);
+      }
 
       const qualityResult = this.qualityCheckManager.checkResponseQuality(
         llmResponse.content,
@@ -330,6 +349,80 @@ export class EscalationChainManager {
         errorMessage,
       };
     }
+  }
+
+  /**
+   * One tier's answer: its files read in parts when its window cannot hold them, and a cut answer continued before the
+   * quality check judges it, so a tier is not escalated past only because its answer was cut (ADR-231).
+   */
+  private async answerTier(
+    step: EscalationChainStep,
+    context: AssembledContext,
+    threadSettings: ThreadSettings | undefined,
+    requestKey: string,
+  ): Promise<LlmResponse> {
+    const call = async (
+      callContext: AssembledContext,
+      paygCall: PaygCallOptions,
+    ): Promise<LlmResponse> =>
+      this.chatExecutionManager.callProvider(
+        step.provider,
+        step.model,
+        callContext,
+        Date.now(),
+        false,
+        threadSettings,
+        undefined,
+        undefined,
+        TokenLedgerContext.ESCALATION_CHAIN,
+        paygCall,
+      );
+    const tierCall = {
+      surface: PaygSurface.ORCHESTRATION,
+      workflow: PAYG_WORKFLOW_ESCALATION_CHAIN,
+    };
+    if (this.longIo === undefined) {
+      return call(context, tierCall);
+    }
+    const lane = { laneId: requestKey, provider: step.provider, model: step.model };
+    const read = await this.longIo.read({
+      context,
+      provider: step.provider,
+      model: step.model,
+      threadSettings,
+      policy: LongIoPolicy.FULL,
+      ledgerContext: TokenLedgerContext.ESCALATION_CHAIN,
+      requestKey,
+      lane,
+    });
+    if (read.answer !== null && isStoppedReading(read.answer)) {
+      return read.answer;
+    }
+    return this.longIo.finish({
+      response: read.answer ?? (await call(read.context, tierCall)),
+      context: read.context,
+      policy: LongIoPolicy.FULL,
+      lane,
+      next: async (continuation) => call(continuation, continuationPaygCall(tierCall, '')),
+    });
+  }
+
+  /** A tier the user stopped while it was reading: nothing was answered and nothing further is run. */
+  private stoppedStep(
+    stepNumber: number,
+    step: EscalationChainStep,
+    startTime: number,
+  ): EscalationStepResult {
+    return {
+      step: stepNumber,
+      provider: step.provider,
+      model: step.model,
+      content: null,
+      qualityScore: 0,
+      passed: false,
+      latencyMs: Date.now() - startTime,
+      errorMessage: MEDIA_STOPPED_TEXT,
+    };
   }
 
   private async storeUserMessage(

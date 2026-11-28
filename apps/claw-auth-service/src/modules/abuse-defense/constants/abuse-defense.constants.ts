@@ -12,6 +12,7 @@ export const ABUSE_SETTING_FIRST_SUSPENSION_MINUTES = 'security.abuse.firstSuspe
 export const ABUSE_SETTING_SECOND_SUSPENSION_MINUTES = 'security.abuse.secondSuspensionMinutes';
 export const ABUSE_SETTING_THIRD_SUSPENSION_MINUTES = 'security.abuse.thirdSuspensionMinutes';
 export const ABUSE_SETTING_ESCALATION_DAYS = 'security.abuse.escalationWindowDays';
+export const ABUSE_SETTING_SIGNAL_RETENTION_DAYS = 'security.abuse.signalRetentionDays';
 
 // ── Defaults (conservative: a normal heavy user never reaches them) and bounds ─────────
 // A value outside its bounds, or absent, reads as the default.
@@ -44,6 +45,15 @@ export const SUSPENSION_MINUTES_MAX = 365 * 24 * 60;
 export const DEFAULT_ESCALATION_DAYS = 30;
 export const ESCALATION_DAYS_MIN = 1;
 export const ESCALATION_DAYS_MAX = 365;
+
+/**
+ * Stored signal buckets older than this many days are deleted by the retention job. 0 keeps them
+ * for ever (the job then does nothing). Evidence on a suspension lives in `abuse_suspensions`, which
+ * the job never touches.
+ */
+export const DEFAULT_SIGNAL_RETENTION_DAYS = 90;
+export const SIGNAL_RETENTION_DAYS_MIN = 0;
+export const SIGNAL_RETENTION_DAYS_MAX = 3650;
 
 /** The rungs of the ladder; the third repeats for every later suspension. */
 export const SUSPENSION_LEVEL_FIRST = 1;
@@ -88,6 +98,15 @@ export const AUTO_SUSPENSION_REASON_PREFIX = 'AUTO_ABUSE:';
 /** The actor named on the events an automatic suspension publishes. */
 export const ABUSE_SYSTEM_ACTOR = 'system:abuse-defence';
 export const ABUSE_AUDIT_SERVICE_NAME = 'auth-service';
+
+// ── Retention job (one replica at a time, a bounded number of rows per run) ─────────────
+
+export const ABUSE_RETENTION_INTERVAL_MS = 6 * 60 * 60 * 1000;
+export const ABUSE_RETENTION_BATCH_SIZE = 1000;
+/** At most 50 batches (50,000 rows) per run; the next run carries on. */
+export const ABUSE_RETENTION_MAX_BATCHES = 50;
+export const ABUSE_RETENTION_LOCK_KEY = 'auth:abuse:retention-lock';
+export const ABUSE_RETENTION_LOCK_TTL_SECONDS = 300;
 
 // ── Admin read bounds ───────────────────────────────────────────────────────────────────
 

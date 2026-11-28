@@ -2062,8 +2062,15 @@ export class ChatMessagesService implements OnModuleInit {
     const saveNote = turn.context.saveTurnNote;
     const withSaveNote =
       saveNote === undefined ? assembled : withContextSaveNote(assembled, saveNote);
+    // The re-assembly fits the files again; the follow-up keeps what the first answer saw, so notes of a file read in
+    // parts (ADR-231) are not replaced by the fitted cut.
+    const keptFiles = {
+      ...withSaveNote,
+      fileContents: turn.context.fileContents,
+      oversizedFiles: turn.context.oversizedFiles ?? [],
+    };
     return {
-      context: withContextSaveNote(withSaveNote, SEARCH_CONTINUATION_NOTE_FOUND),
+      context: withContextSaveNote(keptFiles, SEARCH_CONTINUATION_NOTE_FOUND),
       userMetadata,
     };
   }

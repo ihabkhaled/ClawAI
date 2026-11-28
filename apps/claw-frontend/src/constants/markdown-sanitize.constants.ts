@@ -96,7 +96,9 @@ export const MARKDOWN_SANITIZE_SCHEMA: SanitizeSchema = {
     td: ['align'],
     th: ['align'],
     ul: [['className', 'contains-task-list']],
-    '*': [['id', USER_CONTENT_ID], 'dir', 'lang'],
+    // No `dir`: direction is computed by rehypeTextDirection AFTER sanitising,
+    // so model-written HTML never steers the layout.
+    '*': [['id', USER_CONTENT_ID], 'lang'],
   },
   clobber: [],
   clobberPrefix: '',

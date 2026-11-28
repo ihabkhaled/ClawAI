@@ -61,6 +61,7 @@ function build(
     }),
   };
   const hostPolicy = { assertAllowed: vi.fn().mockResolvedValue(undefined) };
+  const abuse = { reportSsrfRefusal: vi.fn() };
   const client = {
     discover: vi.fn().mockImplementation(async () =>
       overrides.discover === undefined
@@ -84,8 +85,9 @@ function build(
     new McpServerToolPolicyManager(),
     new McpServerPresenterManager(),
     hostPolicy as never,
+    abuse as never,
   );
-  return { service, repository, secrets, crypto, planGate, settings, client, hostPolicy };
+  return { service, repository, secrets, crypto, planGate, settings, client, hostPolicy, abuse };
 }
 
 function captureLogs(): () => string {
@@ -274,6 +276,106 @@ describe('McpServersService', () => {
         }
       }
       expect(messages.size).toBe(1);
+    });
+
+    describe('SSRF refusal report (ADR-233)', () => {
+      it.each([
+        ['http://169.254.169.254/latest/', '169.254.169.254'],
+        ['https://127.0.0.1/mcp', '127.0.0.1'],
+        ['https://localhost/mcp', 'localhost'],
+        ['https://redis/mcp', 'redis'],
+        ['https://printer.local/mcp', 'printer.local'],
+        ['https://10.0.0.5:22/mcp', '10.0.0.5'],
+        ['https://user:pass@192.168.1.1/mcp', '192.168.1.1'],
+        ['http://metadata.google.internal/', 'metadata.google.internal'],
+      ])(
+        'reports the user and only the host for %s, and still answers URL_BLOCKED',
+        async (url, host) => {
+          const { service, client, abuse } = build();
+
+          await expect(service.register(OWNER, { ...REGISTER, url })).rejects.toMatchObject({
+            response: { errorCode: McpErrorCode.URL_BLOCKED },
+          });
+
+          expect(abuse.reportSsrfRefusal).toHaveBeenCalledTimes(1);
+          expect(abuse.reportSsrfRefusal).toHaveBeenCalledWith(OWNER, host);
+          expect(client.discover).not.toHaveBeenCalled();
+        },
+      );
+
+      it.each([
+        'http://mcp.example.com/mcp',
+        'https://user:pass@mcp.example.com/mcp',
+        'https://mcp.example.com:22/mcp',
+        'https://mcp.example.com/mcp#frag',
+        'not a url',
+        `https://mcp.example.com/${'a'.repeat(3000)}`,
+      ])('does not report a typo or a malformed link: %s', async (url) => {
+        const { service, abuse } = build();
+
+        await expect(service.register(OWNER, { ...REGISTER, url })).rejects.toMatchObject({
+          response: { errorCode: McpErrorCode.URL_BLOCKED },
+        });
+
+        expect(abuse.reportSsrfRefusal).not.toHaveBeenCalled();
+      });
+
+      it('reports a name that passed the syntax check but resolves inside our network', async () => {
+        const { service, abuse } = build({
+          discover: () => {
+            throw new McpFailure(
+              McpFailureKind.UNREACHABLE,
+              'EGRESS_BLOCKED_ADDRESS: mcp.example.com -> 10.0.0.5',
+              true,
+            );
+          },
+        });
+
+        await expect(service.register(OWNER, REGISTER)).rejects.toBeInstanceOf(BadGatewayException);
+
+        expect(abuse.reportSsrfRefusal).toHaveBeenCalledTimes(1);
+        expect(abuse.reportSsrfRefusal).toHaveBeenCalledWith(OWNER, 'mcp.example.com');
+      });
+
+      it('does not report an ordinary unreachable, rejected or timed-out server', async () => {
+        for (const kind of [
+          McpFailureKind.UNREACHABLE,
+          McpFailureKind.REJECTED,
+          McpFailureKind.TIMEOUT,
+        ]) {
+          const { service, abuse } = build({
+            discover: () => {
+              throw new McpFailure(kind, 'EGRESS_DNS_FAILURE');
+            },
+          });
+          await expect(service.register(OWNER, REGISTER)).rejects.toBeInstanceOf(
+            BadGatewayException,
+          );
+          expect(abuse.reportSsrfRefusal).not.toHaveBeenCalled();
+        }
+      });
+
+      it('reports nothing for a user turned away by the plan before any URL is judged', async () => {
+        const { service, abuse } = build({ cap: 0 });
+
+        await expect(
+          service.register(OWNER, { ...REGISTER, url: 'https://127.0.0.1/mcp' }),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+
+        expect(abuse.reportSsrfRefusal).not.toHaveBeenCalled();
+      });
+
+      it('never puts the credential, the path or the query in the report', async () => {
+        const { service, abuse } = build();
+
+        await service
+          .register(OWNER, { ...REGISTER, url: 'https://10.0.0.5/secret/path?token=URLSECRET' })
+          .catch(() => null);
+
+        const sent = JSON.stringify(abuse.reportSsrfRefusal.mock.calls);
+        expect(sent).not.toContain(SECRET);
+        expect(sent).not.toMatch(/secret|URLSECRET/u);
+      });
     });
 
     it.each([

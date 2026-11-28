@@ -3,6 +3,7 @@ import remarkGfm from 'remark-gfm';
 
 import { publicMarkdownComponents } from '@/components/chat-shares/public-markdown-components';
 import { PUBLIC_MESSAGE_MAX_RENDER_CHARS } from '@/constants/public-share-render.constants';
+import { rehypeTextDirection } from '@/lib/markdown/rehype-text-direction';
 import type { PublicMarkdownRendererProps } from '@/types';
 
 /**
@@ -23,6 +24,9 @@ import type { PublicMarkdownRendererProps } from '@/types';
  *   the cap is dropped and the truncation is stated, rather than silently losing
  *   text.
  *
+ * Direction works as in chat: `rehypeTextDirection` sets `dir` per block. It
+ * only walks the tree, so it parses no HTML.
+ *
  * This is a server component: no `'use client'`, no `memo`. Crawlers and
  * screen readers must receive the actual conversation text in the HTML response,
  * not an empty shell that hydrates later.
@@ -36,7 +40,11 @@ export function PublicMarkdownRenderer({
 
   return (
     <>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={publicMarkdownComponents}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        rehypePlugins={[rehypeTextDirection]}
+        components={publicMarkdownComponents}
+      >
         {body}
       </ReactMarkdown>
       {isTruncated ? (

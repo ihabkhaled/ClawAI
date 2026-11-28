@@ -35,7 +35,7 @@ function Switch({
       <span
         className={cn(
           'bg-background pointer-events-none relative z-10 block h-5 w-5 rounded-full shadow-lg ring-0 transition-transform',
-          checked ? 'translate-x-5' : 'translate-x-0',
+          checked ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0',
         )}
       />
     </button>

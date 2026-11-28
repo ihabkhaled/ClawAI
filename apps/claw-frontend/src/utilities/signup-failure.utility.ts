@@ -1,4 +1,8 @@
-import { BOT_CHECK_COPY_KEYS, SIGNUP_LIMITED_COPY_KEYS } from '@/constants/bot-check.constants';
+import {
+  BOT_CHECK_COPY_KEYS,
+  SIGNUP_LIMITED_COPY_KEYS,
+  SIGNUP_UNAVAILABLE_COPY_KEYS,
+} from '@/constants/bot-check.constants';
 import { RATE_LIMIT_COPY_KEYS } from '@/constants/rate-limit.constants';
 import {
   NETWORK_FAILURE_STATUS,
@@ -71,6 +75,8 @@ export function classifySignupFailure(error: unknown): SignupFailureReason {
     // not this person retrying too often, and it says so.
     case ApiErrorCode.SIGNUP_TEMPORARILY_LIMITED:
       return SignupFailureReason.SIGNUP_LIMITED;
+    case ApiErrorCode.SIGNUP_UNAVAILABLE:
+      return SignupFailureReason.SIGNUP_UNAVAILABLE;
     default:
       break;
   }
@@ -142,6 +148,16 @@ export function resolveSignupFailureCopy(
         showsRequestId: false,
       };
     }
+    // No reason is given and none is guessed. The reference lets support find the
+    // refusal. No sign-in / reset buttons in the alert: nothing says an account
+    // exists, and the form's own "Sign in" link is already under the button.
+    case SignupFailureReason.SIGNUP_UNAVAILABLE:
+      return {
+        titleKey: SIGNUP_UNAVAILABLE_COPY_KEYS.title,
+        descriptionKey: SIGNUP_UNAVAILABLE_COPY_KEYS.description,
+        offersSignIn: false,
+        showsRequestId: true,
+      };
     case SignupFailureReason.ACCOUNT_SETUP_FAILED:
       return {
         titleKey: 'auth.signup.accountSetupFailedTitle',

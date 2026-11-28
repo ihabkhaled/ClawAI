@@ -194,4 +194,167 @@ describe('LongInputReaderManager (ADR-231)', () => {
     expect(result.answer?.content).toBe('first half second half.');
     expect(calls).toHaveLength(2);
   });
+
+  it('says so when a part-by-part answer could not take every part', async () => {
+    const text = Array.from({ length: 40 }, (_v, i) => `Row ${String(i)} of the table.`).join(
+      '\n\n',
+    );
+    const { manager, calls, deltas } = build(() => 'row done', true);
+
+    const result = await manager.readFor({
+      context: contextWith(text.repeat(8)),
+      request: 'Translate every row',
+      allowEachPart: true,
+      target: {
+        provider: 'OLLAMA_CLOUD',
+        model: 'small',
+        threadId: 'thread-1',
+        requestKey: 'run:L0',
+        threadSettings: SMALL_WINDOW,
+        ledgerContext: 'COMPARE' as never,
+        maxParts: 2,
+        stream: { messageId: 'lane-1', laneId: 'lane-1' },
+      },
+    });
+
+    expect(calls).toHaveLength(2);
+    expect(result.answer?.content).toMatch(/Only 2 of \d+ parts were processed/u);
+    expect(deltas.join('')).toBe(result.answer?.content);
+  });
+});
+
+describe('LongInputReaderManager under the Stop key (ADR-231 amendment)', () => {
+  it('a Stop ends the reading of normal chat: no further part, no answer, a cancelled turn', async () => {
+    let controller: AbortController | undefined;
+    const stops = {
+      getController: () => {},
+      register: () => (controller = new AbortController()),
+      release: vi.fn(),
+    };
+    let reads = 0;
+    const execution = {
+      callProvider: vi.fn(async () => {
+        reads += 1;
+        controller?.abort();
+        return { content: 'n', provider: 'p', model: 'm', latencyMs: 1, usedFallback: false };
+      }),
+    } as unknown as ChatExecutionManager;
+    const manager = new LongInputReaderManager(
+      execution,
+      { append: vi.fn().mockResolvedValue(undefined) } as unknown as NarrationService,
+      { askPlanner: vi.fn(async () => false) } as unknown as ResearchGateService,
+      { emitContentDelta: vi.fn() } as unknown as ChatStreamService,
+      stops as never,
+    );
+    const text = Array.from({ length: 300 }, (_v, i) => `Claim ${String(i)} here.`).join('\n\n');
+
+    const result = await manager.readAll({
+      context: contextWith(text),
+      payload: PAYLOAD,
+      threadSettings: SMALL_WINDOW,
+      request: 'List every claim',
+    });
+
+    // Parts already in flight (at most 3) finish; nothing after them is asked.
+    expect(reads).toBeLessThanOrEqual(3);
+    expect(result.answer).toMatchObject({ content: '', finishReason: 'cancelled' });
+    expect(stops.release).toHaveBeenCalledWith('thread-1');
+  });
+});
+
+describe('LongInputReaderManager shared notes (one model, one file, one request in a run)', () => {
+  const text = Array.from({ length: 60 }, (_v, i) => `Claim ${String(i)} here.`).join('\n\n');
+  const shared = {
+    context: contextWith(text.repeat(4)),
+    request: 'List every claim',
+    allowEachPart: false,
+    target: {
+      provider: 'OLLAMA_CLOUD',
+      model: 'small',
+      threadId: 'thread-1',
+      requestKey: 'run:lab',
+      threadSettings: SMALL_WINDOW,
+      ledgerContext: 'BEST_OF_N' as never,
+      shareNotes: true,
+    },
+  };
+  const notesOf = (result: { context: AssembledContext }): string =>
+    result.context.fileContents[0]?.extractedText ?? '';
+
+  it('reuses notes that were read whole: the second call makes no part call', async () => {
+    const { manager, calls } = build(() => 'noted');
+
+    const first = await manager.readFor(shared);
+    const partCalls = calls.length;
+    const second = await manager.readFor(shared);
+
+    expect(calls).toHaveLength(partCalls);
+    expect(notesOf(second)).toBe(notesOf(first));
+  });
+
+  it('forgets notes with a refused part: the next call reads the file again', async () => {
+    let n = 0;
+    const { manager, calls } = build(() => (++n === 2 ? new Error('402 no credit') : 'noted'));
+
+    const first = await manager.readFor(shared);
+    const partCalls = calls.length;
+    const second = await manager.readFor(shared);
+    const third = await manager.readFor(shared);
+
+    expect(notesOf(first)).toContain('could not be read');
+    expect(notesOf(second)).not.toContain('could not be read');
+    // Read again once, then the whole notes are reused.
+    expect(calls).toHaveLength(partCalls * 2);
+    expect(notesOf(third)).toBe(notesOf(second));
+  });
+
+  it('forgets notes whose merge failed, though every part was read', async () => {
+    let down = true;
+    const { manager, calls } = build((prompt) => {
+      if (prompt.includes('<document_part')) {
+        return 'a long note '.repeat(250);
+      }
+      return down ? new Error('merge outage') : 'merged';
+    });
+
+    await manager.readFor(shared);
+    const firstCalls = calls.length;
+    down = false;
+    await manager.readFor(shared);
+    const secondCalls = calls.length;
+    await manager.readFor(shared);
+
+    expect(calls.slice(0, firstCalls).some((prompt) => !prompt.includes('<document_part'))).toBe(
+      true,
+    );
+    expect(secondCalls).toBeGreaterThan(firstCalls);
+    expect(calls).toHaveLength(secondCalls);
+  });
+
+  it('does not remember a verdict no judge gave: the next call asks again', async () => {
+    const askPlanner = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('judge outage'))
+      .mockResolvedValue(false);
+    const manager = new LongInputReaderManager(
+      {
+        callProvider: vi.fn(async () => ({
+          content: 'noted',
+          provider: 'p',
+          model: 'm',
+          latencyMs: 1,
+          usedFallback: false,
+        })),
+      } as unknown as ChatExecutionManager,
+      { append: vi.fn().mockResolvedValue(undefined) } as unknown as NarrationService,
+      { askPlanner } as unknown as ResearchGateService,
+      { emitContentDelta: vi.fn() } as unknown as ChatStreamService,
+    );
+
+    for (let call = 0; call < 3; call += 1) {
+      await manager.readFor({ ...shared, allowEachPart: true });
+    }
+
+    expect(askPlanner).toHaveBeenCalledTimes(2);
+  });
 });

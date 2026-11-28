@@ -1,6 +1,7 @@
 import { EgressErrorCode } from '../../../common/enums/egress-error-code.enum';
 import { McpFailureKind } from '../../../common/enums/mcp-failure-kind.enum';
 import { EgressError } from '../../egress/errors/egress.error';
+import { isInternalEgressRefusal } from '../../egress/utilities/internal-egress-refusal.utility';
 import { McpFailure } from '../errors/mcp-failure.error';
 
 /**
@@ -22,6 +23,6 @@ export function mcpFailureFromEgress(error: unknown): McpFailure {
     case EgressErrorCode.INVALID_REQUEST:
       return new McpFailure(McpFailureKind.REJECTED, detail);
     default:
-      return new McpFailure(McpFailureKind.UNREACHABLE, detail);
+      return new McpFailure(McpFailureKind.UNREACHABLE, detail, isInternalEgressRefusal(error));
   }
 }

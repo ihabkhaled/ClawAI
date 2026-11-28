@@ -80,6 +80,8 @@ export enum ApiErrorCode {
   DISPOSABLE_EMAIL = 'DISPOSABLE_EMAIL',
   EMAIL_DOMAIN_UNDELIVERABLE = 'EMAIL_DOMAIN_UNDELIVERABLE',
   SIGNUP_TEMPORARILY_LIMITED = 'SIGNUP_TEMPORARILY_LIMITED',
+  // 403 on sign-up (ADR-233): refused with no reason and no retry hint. The client must not add one.
+  SIGNUP_UNAVAILABLE = 'SIGNUP_UNAVAILABLE',
   // The generic 404 every service's BusinessException uses for a missing row;
   // read aloud names it because the reply can be deleted while the player is open.
   ENTITY_NOT_FOUND = 'ENTITY_NOT_FOUND',

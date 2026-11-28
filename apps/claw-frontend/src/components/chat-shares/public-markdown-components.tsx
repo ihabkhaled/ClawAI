@@ -32,7 +32,7 @@ function PublicAnchor({
   if (safeHref === null) {
     // Degrade to text. The reader still sees the label; the browser has nothing
     // to navigate to.
-    return <span>{children}</span>;
+    return <span dir={props.dir}>{children}</span>;
   }
   return (
     <a
@@ -64,8 +64,9 @@ function PublicPre({ children, ...props }: React.JSX.IntrinsicElements['pre']): 
     // of minified JSON must scroll inside its own box rather than making the
     // whole document scroll sideways on a phone.
     <pre
-      className="bg-muted my-2 overflow-x-auto rounded-lg p-3 text-[13px] leading-relaxed sm:p-4"
+      className="bg-muted my-2 overflow-x-auto rounded-lg p-3 text-start text-[13px] leading-relaxed [unicode-bidi:isolate] sm:p-4"
       {...props}
+      dir="ltr"
     >
       {children}
     </pre>
@@ -80,15 +81,16 @@ function PublicCode({
   if (className === undefined) {
     return (
       <code
-        className="bg-muted rounded px-1.5 py-0.5 font-mono text-[0.85em] break-words"
+        className="bg-muted rounded px-1.5 py-0.5 font-mono text-[0.85em] break-words [unicode-bidi:isolate]"
         {...props}
+        dir="ltr"
       >
         {children}
       </code>
     );
   }
   return (
-    <code className={className} {...props}>
+    <code className={className} {...props} dir="ltr">
       {children}
     </code>
   );
@@ -99,7 +101,7 @@ function PublicTable({
   ...props
 }: React.JSX.IntrinsicElements['table']): React.JSX.Element {
   return (
-    <div className="my-2 overflow-x-auto">
+    <div dir={props.dir} className="my-2 overflow-x-auto">
       <table className="border-border min-w-full border-collapse border text-sm" {...props}>
         {children}
       </table>
@@ -123,7 +125,7 @@ function PublicTableCell({
   ...props
 }: React.JSX.IntrinsicElements['td']): React.JSX.Element {
   return (
-    <td className="border-border border px-3 py-2 align-top" {...props}>
+    <td className="border-border border px-3 py-2 text-start align-top" {...props}>
       {children}
     </td>
   );
@@ -134,7 +136,7 @@ function PublicUnorderedList({
   ...props
 }: React.JSX.IntrinsicElements['ul']): React.JSX.Element {
   return (
-    <ul className="my-2 list-disc space-y-1 ps-6" {...props}>
+    <ul className="my-2 list-disc space-y-1 ps-6 text-start" {...props}>
       {children}
     </ul>
   );
@@ -145,7 +147,7 @@ function PublicOrderedList({
   ...props
 }: React.JSX.IntrinsicElements['ol']): React.JSX.Element {
   return (
-    <ol className="my-2 list-decimal space-y-1 ps-6" {...props}>
+    <ol className="my-2 list-decimal space-y-1 ps-6 text-start" {...props}>
       {children}
     </ol>
   );
@@ -156,7 +158,10 @@ function PublicBlockQuote({
   ...props
 }: React.JSX.IntrinsicElements['blockquote']): React.JSX.Element {
   return (
-    <blockquote className="border-border text-muted-foreground my-2 border-s-2 ps-3" {...props}>
+    <blockquote
+      className="border-border text-muted-foreground my-2 border-s-2 ps-3 text-start"
+      {...props}
+    >
       {children}
     </blockquote>
   );
@@ -169,7 +174,7 @@ function PublicParagraph({
   return (
     // `break-words` so a 300-character URL wraps instead of forcing the page to
     // scroll horizontally.
-    <p className="my-2 leading-relaxed break-words" {...props}>
+    <p className="my-2 text-start leading-relaxed break-words" {...props}>
       {children}
     </p>
   );
@@ -184,7 +189,7 @@ function PublicHeading({
   ...props
 }: React.JSX.IntrinsicElements['h4']): React.JSX.Element {
   return (
-    <h4 className="mt-3 mb-1 text-base font-semibold" {...props}>
+    <h4 className="mt-3 mb-1 text-start text-base font-semibold" {...props}>
       {children}
     </h4>
   );

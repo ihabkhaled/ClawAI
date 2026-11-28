@@ -10,6 +10,14 @@ import { UserPresenceDot } from '@/components/admin/user-presence-dot';
 import { BanDurationUnit, PasswordSetMode, PresenceFilter, PresenceState } from '@/enums';
 import type { AdminUser } from '@/types/audit.types';
 
+// The abuse history panel loads its own data (ADR-233) and has its own tests
+// (abuse/__tests__/user-abuse-panel.test.tsx); here only its mounting matters.
+vi.mock('@/components/admin/abuse/user-abuse-panel', () => ({
+  UserAbusePanel: ({ userId }: { userId: string }) => (
+    <div data-testid="user-abuse-panel-stub">{userId}</div>
+  ),
+}));
+
 const t = (key: string, params?: Record<string, string | number>): string =>
   params === undefined ? key : `${key}|${JSON.stringify(params)}`;
 
@@ -154,6 +162,11 @@ describe('UserDetailDialog', () => {
     );
     return handlers;
   }
+
+  it('shows the abuse history of exactly the account on screen', () => {
+    renderDetail(makeUser({ id: 'user-42' }));
+    expect(screen.getByTestId('user-abuse-panel-stub')).toHaveTextContent('user-42');
+  });
 
   it('opens the linked-accounts view for this user', async () => {
     const user = makeUser();

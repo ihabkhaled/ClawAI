@@ -15,6 +15,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useMessageEdit } from '@/hooks/chat/use-message-edit';
 import { useTranslation } from '@/lib/i18n';
 import type { MessageEditActionProps } from '@/types';
+import { textFieldDirection } from '@/utilities/text-direction.utility';
 
 /**
  * Edits a prompt and runs the thread again from it.
@@ -56,6 +57,7 @@ export function MessageEditAction({
 
           <Textarea
             value={edit.draft}
+            dir={textFieldDirection(edit.draft)}
             onChange={(event) => edit.setDraft(event.target.value)}
             aria-label={t('chat.edit.title')}
             rows={8}

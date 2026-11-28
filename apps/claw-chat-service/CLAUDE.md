@@ -2070,7 +2070,34 @@ Not yet: Compare, Consensus, Escalation, labs (rule 59 gap). Specs: `search-cont
 - `finishLongAnswer` → `LongOutputManager.complete`: a `length` / `max_tokens` finish is continued up to 20 times with
   the partial answer as the model's turn (`LONG_OUTPUT_CONTINUE_NOTE`), joined into one stored answer; a Stop ends it.
   Narration `NarrationKind.LONG_OUTPUT`.
-- Gap (rule 59): Compare, Consensus, Escalation and the labs still answer from the fitted cut.
 - Specs: `long-input.utility.spec.ts`, `long-input-reader.manager.spec.ts`, `long-output.manager.spec.ts`,
   `search-continuation-turn.spec.ts` ("read it all"). Live: the owner's file on a 4,095-token model, QA record of
   2026-11-28.
+
+**Every surface (amendment 2026-11-28, rule 59).** `SurfaceLongIoManager` is the only door for Compare, Consensus,
+Escalation and the labs; it calls `LongInputReaderManager.readFor` and `LongOutputManager.completeWith`. Never read
+parts or continue an answer in a surface manager.
+
+- `fit` (no model call) refits the shared context's files to THIS model's window (`fitContextToLane`, the same
+  `fitTextFilesToWindow` the first fit uses). `read` then `finish`. `answer` set by `read` replaces the model call.
+- A new lab call MUST set `longIo` on `ModeExecutionGatewayManager.run` (`LongIoPolicy.FULL` when the prompt is the
+  user's own request, `NOTES` for a persona, stage or rewrite, `NONE` for graders and classifiers). Omitted = `NONE`;
+  `orchestration-parity.spec.ts` counts one `longIo:` per `run(` call.
+- Reading request ids must stay short (auth-service refuses over 128 chars): pass a short `requestKey`, never the lane
+  id with a model name in it.
+- Never share notes between two models. `shareNotes` (labs only) keys on user + provider/model + part size + request.
+  Cache only whole notes: any failed part or merge forgets the key (`LongReadNotes.complete`), and a judge that did not
+  answer is not a cached verdict.
+- Never keep a PAYG hold through a reading. It parks the credit the parts need, is sized for the cut file while the
+  charge is capped at the hold, and expires after 15 minutes. Compare reserves every lane first (all or none), then
+  `releaseHoldsOfReadingLanes` before any lane starts; a reading lane's answer reserves at its own call (pass no hold).
+- Compare: fit lanes BEFORE `reserveAllLanes`, read BEFORE the lane timeout. Consensus: `writtenInFull` candidates
+  beat the synthesis merge.
+- Stop: `underStop` (Compare), `MediaFinalStepManager.turnStop` (orchestrated turns, stays true across stages),
+  else `openStopScope` for one piece of work. A stopped reading returns an empty `cancelled` answer
+  (`isStoppedReading`): make no answer call.
+- A part call is built ONLY by `readingContext` (instruction turns, nothing else). Spreading the answer context
+  into it told every part the file "could not be opened" (attachment count with no files) and would run `@` plugin
+  and media tools once per part.
+- Specs: `long-io-surfaces.spec.ts` (per surface: parts, continuation, old path, metering, Stop),
+  `long-io-support.utility.spec.ts`.

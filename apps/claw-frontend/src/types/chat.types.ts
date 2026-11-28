@@ -353,6 +353,8 @@ export type StreamEvent = {
   messageKey?: string;
   retryable?: boolean;
   partialContentPreserved?: boolean;
+  /** A work-log line (NARRATION); on a side-by-side surface it also carries the lane's id and model. */
+  narration?: NarrationEntry;
 };
 
 // --- Discriminated stream-event union (additive, batch-8) -------------------
@@ -667,6 +669,8 @@ export type StreamLiveState = {
 export type LaneStreamState = StreamLiveState & {
   provider: string;
   model: string;
+  /** This lane's own work log: reading a big file in parts, continuing a long answer (ADR-231). */
+  narration?: NarrationEntry[];
 };
 
 export type LaneStreamMap = Record<string, LaneStreamState>;

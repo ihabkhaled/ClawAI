@@ -1,5 +1,6 @@
 import { type TokenLedgerContext } from '@claw/shared-types';
 
+import { type LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
 import { type ChatContextBundle } from './chat-context-gateway.types';
 import { type ExecutionOptions } from './execution-options.types';
 import { type PaygCallOptions } from './payg.types';
@@ -37,4 +38,13 @@ export type ModeExecutionRequest = {
 
   routingMode?: string;
   executionOptions?: ExecutionOptions;
+
+  /**
+   * How this call takes part in "read it all, write it all" (ADR-231): whether an oversized file is read in parts
+   * for it and whether an answer cut by the output limit is continued. Omitted means NONE (a grader, a classifier).
+   */
+  longIo?: LongIoPolicy;
+
+  /** How many models of this run read at once: they share the run's part budget. */
+  readingLanes?: number;
 };

@@ -505,3 +505,8 @@ Every controller under `internal/...` here has a class-level `@UseGuards(Service
 user JWT), and every call this service makes to another service's internal route sends
 `Authorization: Service <INTER_SERVICE_AUTH_TOKEN>`. The repo test `tools/__tests__/internal-controllers-guarded.test.mjs`
 fails on an unguarded internal controller. An anonymous call to a sibling's internal route now gets 401.
+
+## Child tools see no secrets (security, 2026-11-29)
+
+`runMediaProcess` gives ffmpeg/ffprobe only `childEnvironment()` (`common/constants/child-process.constants.ts`):
+they parse user uploads, so no database URL, token or key may reach them.

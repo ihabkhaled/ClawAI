@@ -815,8 +815,15 @@ admin route, and the token and session audit table).
 - **`AbuseSignalService.record` never throws.** It runs inside the exception filter and the sign-in paths. Redis down
   means nothing is counted and nobody is suspended.
 - **Settings are `security.abuse.*` rows** (kill switch `autoSuspendEnabled`, window, three thresholds, three durations,
-  escalation window). Defaults live in `abuse-defense.constants.ts`; the `abuse-defense` seeder writes the same rows; a
-  spec keeps them equal. Change a default in both, never one. No new env var.
+  escalation window, `signalRetentionDays`). Defaults live in `abuse-defense.constants.ts`; the `abuse-defense` seeder
+  (v2) writes the same rows; a spec keeps them equal. Change a default in both, never one, and bump the seeder version
+  when a row is added. No new env var. The admin screen is `/admin/security/abuse`; its form copies these bounds and a
+  frontend test fails if they drift, because an out-of-range value reads as the default without any error.
+- **Retention:** `AbuseSignalRetentionService` (`@Interval`, 6 h) deletes `abuse_signals` rows older than
+  `signalRetentionDays` (default 90, `0` = keep for ever) under the Redis lock `auth:abuse:retention-lock`: 1,000 ids
+  per batch, at most 50 batches a run, by the indexed `created_at`. Redis down skips the run; it never runs unlocked.
+  `signalRetentionDays()` is deliberately not part of `resolve()`, which runs on every signal. It never touches
+  `abuse_suspensions`.
 - **Banned devices.** A LIFETIME admin ban marks the account's peppered device hashes (`banned_device_marks`, no foreign
   key on purpose). A new sign-up on a marked device is `403 SIGNUP_UNAVAILABLE` (after the bot check); other existing
   accounts are flagged, never banned. Unban lifts the marks.
@@ -827,5 +834,6 @@ admin route, and the token and session audit table).
   deactivation, temporary password and rename did not, until now; `UsersRepository.revokeSessionsByUserId` and
   `AuthRepository.deleteSessionsByUserId` are gone so the mistake cannot be repeated. Changing your own password closes
   every OTHER login.
-- The `POST /internal/abuse/signals` route exists for other services (SSRF guards, their own 429s and 403s). No service
-  calls it yet.
+- The `POST /internal/abuse/signals` route is for other services. Since 2026-11-28, live, plugin, research and
+  workspace report `SSRF_REFUSED` when a URL the user typed points at an internal address (ADR-233 amendment "signal
+  reporters": what each one reports and why chat-pasted links are not counted yet). Their own 429s and 403s are not wired.

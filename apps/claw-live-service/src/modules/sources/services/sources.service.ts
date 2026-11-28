@@ -10,6 +10,8 @@ import {
 } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { LivePolicyService } from '../../policy/services/live-policy.service';
+import { AbuseSignalClient } from '../clients/abuse-signal.client';
+import { SourceUnsafeException } from '../errors/source-unsafe.exception';
 import {
   FIXTURE_URL_PREFIX,
   HLS_PLAYLIST_EXTENSION,
@@ -46,6 +48,7 @@ export class SourcesService {
     private readonly policy: LivePolicyService,
     private readonly recordedVideos: RecordedVideoService,
     private readonly shareLinks: ShareLinkService,
+    private readonly abuseSignals: AbuseSignalClient,
   ) {}
 
   async resolve(rawUrl: string, userId: string): Promise<SourceResolution> {
@@ -228,8 +231,25 @@ export class SourcesService {
     return fallback === LiveCapability.BROWSER_CAPTURE ? LiveCapability.LINK_ONLY : fallback;
   }
 
+  /**
+   * The SSRF guard for a URL the USER pasted (the one place in this service a user names an
+   * arbitrary host). A refusal because the host points inside our network is reported to
+   * auth-service (ADR-233), fire and forget; the refusal itself is unchanged. Platform links, the
+   * pinned HLS proxy and the worker never reach this: they are not a user's choice of host.
+   */
+  private async assertUserUrlSafe(url: URL, userId: string): Promise<void> {
+    try {
+      await this.guard.assertSafe(url);
+    } catch (error: unknown) {
+      if (error instanceof SourceUnsafeException && error.internalTarget) {
+        this.abuseSignals.reportSsrfRefusal(userId, url.hostname);
+      }
+      throw error;
+    }
+  }
+
   private async resolveHls(url: URL, userId: string): Promise<SourceResolution> {
-    await this.guard.assertSafe(url);
+    await this.assertUserUrlSafe(url, userId);
     const normalizedUrl = normalizeSourceUrl(url);
     const parsed = new URL(normalizedUrl);
     const accessScope =

@@ -73,6 +73,16 @@ real host + `redirect: 'error'`, CI-shaped env),
 `adapter-url-guard-hostile.spec.ts` (every base swapped for `169.254.169.254` →
 `fetch` never called), `services/__tests__/workspace-connector-test-pat.spec.ts`.
 
+### 1b. Reporting a refused base URL (ADR-233)
+
+`POST /workspace/oauth/test-pat` is open to anyone who may connect tools and takes a typed `baseUrl`. When that URL is
+refused (cloud metadata, or a host no administrator configured) and `internalHostOf` says it is internal by syntax (a
+private or loopback address in any notation, a single-label service name, `.internal` / `.local`),
+`AbuseSignalClient` reports `SSRF_REFUSED` for the JWT user through `guardedFetch`. A public host that is merely not
+configured is a typo and counts for nothing; an admin-configured internal host is accepted, so nothing is reported.
+No DNS lookup is made, so a public-looking name that resolves inside is not counted. Fire and forget (2 s), one report
+per user per minute per process, host-only logs.
+
 ### 2. Webhook signature framework — `common/utilities/webhook-signature.utility.ts` + guard
 
 - `verifyHmacSignature(body, hex, secret, 'sha256'|'sha1')` — constant-time HMAC check

@@ -84,12 +84,18 @@ describe('resolveSignupFailureCopy', () => {
     }
   });
 
-  it('shows the request reference only for faults on our side', () => {
+  it('shows the request reference only when support is the way forward', () => {
     const withReference = Object.values(SignupFailureReason).filter(
       (reason) => resolveSignupFailureCopy(reason).showsRequestId,
     );
+    // Faults on our side, and the unexplained refusal (ADR-233): its copy sends the
+    // reader to support, who can only find the log line from the reference.
     expect(withReference.sort()).toEqual(
-      [SignupFailureReason.ACCOUNT_SETUP_FAILED, SignupFailureReason.UNKNOWN].sort(),
+      [
+        SignupFailureReason.ACCOUNT_SETUP_FAILED,
+        SignupFailureReason.SIGNUP_UNAVAILABLE,
+        SignupFailureReason.UNKNOWN,
+      ].sort(),
     );
   });
 

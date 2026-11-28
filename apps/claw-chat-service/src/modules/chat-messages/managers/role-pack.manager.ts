@@ -1,3 +1,4 @@
+import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
 import { Injectable, Logger } from '@nestjs/common';
 import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
@@ -286,7 +287,7 @@ export class RolePackManager {
           detail: member.model ?? 'local-ollama',
           stageId,
         });
-        return this.runMember(member, content, bundle).then(
+        return this.runMember(member, content, bundle, members.length).then(
           (value) => {
             this.safeEmitStage(threadId, {
               label: `Role ${member.role} returned`,
@@ -361,6 +362,7 @@ export class RolePackManager {
     member: RoleMember,
     content: string,
     bundle: ChatContextBundle,
+    readingLanes: number,
   ): Promise<RoleMemberResult> {
     const startTime = Date.now();
     const model = await this.resolveModel(member.model);
@@ -373,6 +375,9 @@ export class RolePackManager {
       provider,
       model: parsed.model.length > 0 ? parsed.model : model,
       ledgerContext: TokenLedgerContext.ROLE_PACK,
+      // A member answers as its role, so the files are read as notes for it.
+      longIo: LongIoPolicy.NOTES,
+      readingLanes,
       paygCall: {
         workflow: PAYG_WORKFLOW_ROLE_PACK,
         requestId: `role-pack:member:${randomUUID()}`,

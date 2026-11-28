@@ -306,6 +306,10 @@ Lifting a suspension is `POST /users/:id/unban`, which also lifts the account's 
 
 Counts and ids only: no address, hash, token or reason text. `404` for an unknown account.
 
+Stored signals older than `security.abuse.signalRetentionDays` (default 90, `0` = keep for ever) are deleted, so
+`signals`, `bannedDeviceSignins` and `tokenReuseEvents` cover only the rows still kept. The settings are read and written
+with `GET /admin/settings` and `PUT /admin/settings/:key` (admin screen `/admin/security/abuse`).
+
 ---
 
 ## POST /internal/abuse/signals

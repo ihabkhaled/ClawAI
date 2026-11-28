@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 
-import { PROCESS_STDERR_TAIL_BYTES } from './process.constants';
+import { CHILD_PROCESS_ENV_ALLOWLIST, PROCESS_STDERR_TAIL_BYTES } from './process.constants';
 import type { BoundedProcessOptions, BoundedProcessResult } from './process.types';
 
 /** Why a bounded child process produced no usable output. A code, never its stderr. */
@@ -10,9 +10,17 @@ export class BoundedProcessError extends Error {
   }
 }
 
+/** The allow-listed slice of `source` a child tool may see (never the service's secrets). */
+export function childEnvironment(source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(source).filter(([key]) => CHILD_PROCESS_ENV_ALLOWLIST.includes(key)),
+  );
+}
+
 /** Spawns `command` without a shell (arguments are never interpolated into a command line). */
 export function spawnProcess(command: string, args: readonly string[]): ChildProcess {
   return spawn(command, [...args], {
+    env: childEnvironment(),
     shell: false,
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],

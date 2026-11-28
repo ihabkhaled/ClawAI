@@ -8967,6 +8967,11 @@
         "route": "/admin/runtime-progress"
       },
       {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/abuse/page.tsx",
+        "kind": "page",
+        "route": "/admin/security/abuse"
+      },
+      {
         "file": "apps/claw-frontend/src/app/(portal)/admin/security/sessions/page.tsx",
         "kind": "page",
         "route": "/admin/security/sessions"
@@ -10442,7 +10447,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6374
+        "value": 6377
       },
       "localeCount": 13,
       "locales": [
@@ -13035,11 +13040,11 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 267
+        "testFiles": 268
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 389
+        "testFiles": 391
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -13059,7 +13064,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1111
+        "testFiles": 1119
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -13071,7 +13076,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 92
+        "testFiles": 95
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -13091,11 +13096,11 @@
       },
       "claw-plugin-service": {
         "runner": "vitest",
-        "testFiles": 91
+        "testFiles": 94
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 95
+        "testFiles": 98
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -13115,7 +13120,7 @@
       },
       "claw-workspace-service": {
         "runner": "vitest",
-        "testFiles": 114
+        "testFiles": 117
       }
     },
     "workspaces": [
@@ -13992,7 +13997,7 @@
     "endpointCount": 1018,
     "envVarCount": 403,
     "eventCount": 191,
-    "frontendRouteCount": 192,
+    "frontendRouteCount": 193,
     "localeCount": 13,
     "nginxRouteCount": 75,
     "permissionCount": 96,
@@ -14001,7 +14006,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3184,
+    "totalTestFiles": 3207,
     "workspaceCount": 29
   }
 }

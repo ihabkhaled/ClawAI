@@ -1,5 +1,6 @@
 import type { TranslationDictionary } from '@/types/i18n.types';
 
+import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
@@ -122,6 +123,7 @@ export const zh: TranslationDictionary = {
   },
   auth: {
     botCheck: ANTI_ABUSE_TRANSLATIONS.zh.auth,
+    signupUnavailable: ABUSE_DEFENSE_TRANSLATIONS.zh.signupUnavailable,
     rateLimit: {
       tryAgainInMinutes: '尝试次数过多。请在 {minutes} 分钟后重试。',
       tryAgainInOneMinute: '尝试次数过多。请在 1 分钟后重试。',
@@ -416,6 +418,7 @@ export const zh: TranslationDictionary = {
     adminDeployment: DEPLOYMENT_TRANSLATIONS.zh.navigationLabel,
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.zh.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.zh.navigationLabel,
+    adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.zh.navigationLabel,
     adminPaymentGateways: '支付网关',
     adminSmartRouter: '智能路由器',
     adminModelCosts: '模型价格',
@@ -4754,6 +4757,7 @@ export const zh: TranslationDictionary = {
   adminDeployment: DEPLOYMENT_TRANSLATIONS.zh.section,
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.zh.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.zh.admin,
+  adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.zh.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.zh,
   narration: NARRATION_TRANSLATIONS.zh,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.zh,

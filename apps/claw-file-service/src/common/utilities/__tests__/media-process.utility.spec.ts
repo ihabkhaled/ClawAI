@@ -59,6 +59,21 @@ describe('runMediaProcess', () => {
     expect(options).toMatchObject({ shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
   });
 
+  it('gives the child only an allow-listed environment, never a service secret', async () => {
+    const secretName = 'INTER_SERVICE_AUTH_TOKEN';
+    vi.stubEnv(secretName, `fake-${Date.now()}`);
+    vi.stubEnv('DATABASE_URL', 'postgresql://fake');
+    const pending = runMediaProcess(REQUEST);
+    child.emit('close', 0);
+    await pending;
+
+    const env = (mockedSpawn.mock.calls[0]?.[2] as { env?: NodeJS.ProcessEnv }).env ?? {};
+    expect(env).not.toHaveProperty(secretName);
+    expect(env).not.toHaveProperty('DATABASE_URL');
+    expect(Object.keys(env).some((key) => key.toUpperCase() === 'PATH')).toBe(true);
+    vi.unstubAllEnvs();
+  });
+
   it('returns stdout and the exit code when the process exits on its own', async () => {
     const pending = runMediaProcess(REQUEST);
     child.stdout.emit('data', Buffer.from('{"a":1}'));

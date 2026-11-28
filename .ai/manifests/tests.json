@@ -34,11 +34,11 @@
     },
     "claw-auth-service": {
       "runner": "vitest",
-      "testFiles": 267
+      "testFiles": 268
     },
     "claw-chat-service": {
       "runner": "vitest",
-      "testFiles": 389
+      "testFiles": 391
     },
     "claw-client-logs-service": {
       "runner": "vitest",
@@ -58,7 +58,7 @@
     },
     "claw-frontend": {
       "runner": "vitest",
-      "testFiles": 1111
+      "testFiles": 1119
     },
     "claw-health-service": {
       "runner": "vitest",
@@ -70,7 +70,7 @@
     },
     "claw-live-service": {
       "runner": "vitest",
-      "testFiles": 92
+      "testFiles": 95
     },
     "claw-llamacpp-service": {
       "runner": "vitest",
@@ -90,11 +90,11 @@
     },
     "claw-plugin-service": {
       "runner": "vitest",
-      "testFiles": 91
+      "testFiles": 94
     },
     "claw-research-service": {
       "runner": "vitest",
-      "testFiles": 95
+      "testFiles": 98
     },
     "claw-routing-service": {
       "runner": "vitest",
@@ -114,9 +114,9 @@
     },
     "claw-workspace-service": {
       "runner": "vitest",
-      "testFiles": 114
+      "testFiles": 117
     }
   },
   "generated": true,
-  "total": 3184
+  "total": 3207
 }

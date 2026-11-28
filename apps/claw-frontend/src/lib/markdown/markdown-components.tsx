@@ -18,10 +18,11 @@ function PreBlock({ children, ...props }: React.JSX.IntrinsicElements['pre']): R
   // <pre>'s only meaningful child is a single <code>, so this stays cheap.
   const codeText = extractTextFromReactNode(children);
   return (
-    <div className="group/code relative my-2">
+    <div dir="ltr" className="group/code relative my-2">
       <pre
-        className="bg-muted overflow-x-auto rounded-lg p-3 pe-12 text-[13px] leading-relaxed sm:p-4 sm:pe-14"
+        className="bg-muted overflow-x-auto rounded-lg p-3 pe-12 text-start text-[13px] leading-relaxed [unicode-bidi:isolate] sm:p-4 sm:pe-14"
         {...props}
+        dir="ltr"
       >
         {children}
       </pre>
@@ -45,15 +46,16 @@ function CodeBlock({
   if (isInline) {
     return (
       <code
-        className="bg-muted rounded px-1.5 py-0.5 font-mono text-[0.85em] break-words"
+        className="bg-muted rounded px-1.5 py-0.5 font-mono text-[0.85em] break-words [unicode-bidi:isolate]"
         {...props}
+        dir="ltr"
       >
         {children}
       </code>
     );
   }
   return (
-    <code className={className} {...props}>
+    <code className={className} {...props} dir="ltr">
       {children}
     </code>
   );
@@ -64,7 +66,7 @@ function TableWrapper({
   ...props
 }: React.JSX.IntrinsicElements['table']): React.JSX.Element {
   return (
-    <div className="my-2 overflow-x-auto">
+    <div dir={props.dir} className="my-2 overflow-x-auto">
       <table className="border-border min-w-full border-collapse border text-sm" {...props}>
         {children}
       </table>
@@ -82,7 +84,7 @@ function TableHeader({ children, ...props }: React.JSX.IntrinsicElements['th']):
 
 function TableCell({ children, ...props }: React.JSX.IntrinsicElements['td']): React.JSX.Element {
   return (
-    <td className="border-border border px-3 py-2" {...props}>
+    <td className="border-border border px-3 py-2 text-start" {...props}>
       {children}
     </td>
   );
@@ -113,7 +115,7 @@ function UnorderedList({
   ...props
 }: React.JSX.IntrinsicElements['ul']): React.JSX.Element {
   return (
-    <ul className="my-2 list-disc space-y-1 ps-6 break-words" {...props}>
+    <ul className="my-2 list-disc space-y-1 ps-6 text-start break-words" {...props}>
       {children}
     </ul>
   );
@@ -121,7 +123,7 @@ function UnorderedList({
 
 function OrderedList({ children, ...props }: React.JSX.IntrinsicElements['ol']): React.JSX.Element {
   return (
-    <ol className="my-2 list-decimal space-y-1 ps-6 break-words" {...props}>
+    <ol className="my-2 list-decimal space-y-1 ps-6 text-start break-words" {...props}>
       {children}
     </ol>
   );
@@ -133,7 +135,7 @@ function BlockQuote({
 }: React.JSX.IntrinsicElements['blockquote']): React.JSX.Element {
   return (
     <blockquote
-      className="border-primary/30 text-muted-foreground my-2 border-s-4 ps-4 break-words italic"
+      className="border-primary/30 text-muted-foreground my-2 border-s-4 ps-4 text-start break-words italic"
       {...props}
     >
       {children}
@@ -143,7 +145,7 @@ function BlockQuote({
 
 function Heading1({ children, ...props }: React.JSX.IntrinsicElements['h1']): React.JSX.Element {
   return (
-    <h1 className="mt-4 mb-2 text-xl font-bold break-words" {...props}>
+    <h1 className="mt-4 mb-2 text-start text-xl font-bold break-words" {...props}>
       {children}
     </h1>
   );
@@ -151,7 +153,7 @@ function Heading1({ children, ...props }: React.JSX.IntrinsicElements['h1']): Re
 
 function Heading2({ children, ...props }: React.JSX.IntrinsicElements['h2']): React.JSX.Element {
   return (
-    <h2 className="mt-3 mb-2 text-lg font-bold break-words" {...props}>
+    <h2 className="mt-3 mb-2 text-start text-lg font-bold break-words" {...props}>
       {children}
     </h2>
   );
@@ -159,7 +161,7 @@ function Heading2({ children, ...props }: React.JSX.IntrinsicElements['h2']): Re
 
 function Heading3({ children, ...props }: React.JSX.IntrinsicElements['h3']): React.JSX.Element {
   return (
-    <h3 className="mt-2 mb-1 text-base font-semibold break-words" {...props}>
+    <h3 className="mt-2 mb-1 text-start text-base font-semibold break-words" {...props}>
       {children}
     </h3>
   );
@@ -167,7 +169,7 @@ function Heading3({ children, ...props }: React.JSX.IntrinsicElements['h3']): Re
 
 function Paragraph({ children, ...props }: React.JSX.IntrinsicElements['p']): React.JSX.Element {
   return (
-    <p className="my-1.5 leading-relaxed break-words" {...props}>
+    <p className="my-1.5 text-start leading-relaxed break-words" {...props}>
       {children}
     </p>
   );
@@ -186,7 +188,7 @@ function Disclosure({
 }: React.JSX.IntrinsicElements['details']): React.JSX.Element {
   return (
     <details
-      className="border-border bg-muted/40 group/details my-2 rounded-lg border px-3 py-2 break-words open:pb-3"
+      className="border-border bg-muted/40 group/details my-2 rounded-lg border px-3 py-2 text-start break-words open:pb-3"
       {...props}
     >
       {children}

@@ -219,6 +219,37 @@ describe('AbuseSignalRepository', () => {
     await expect(repository.totalFor('user-1', AbuseSignalCode.TOKEN_REUSE)).resolves.toBe(0);
   });
 
+  describe('deleteOlderThan', () => {
+    const cutoff = new Date('2026-08-30T10:00:00.000Z');
+
+    it('reads a bounded, oldest-first page of expired ids and deletes exactly those', async () => {
+      const findMany = vi.fn().mockResolvedValue([{ id: 'a' }, { id: 'b' }]);
+      const deleteMany = vi.fn().mockResolvedValue({ count: 2 });
+      const repository = new AbuseSignalRepository({
+        abuseSignal: { findMany, deleteMany },
+      } as unknown as PrismaService);
+
+      await expect(repository.deleteOlderThan(cutoff, 1000)).resolves.toBe(2);
+
+      expect(findMany).toHaveBeenCalledWith({
+        where: { createdAt: { lt: cutoff } },
+        orderBy: { createdAt: 'asc' },
+        take: 1000,
+        select: { id: true },
+      });
+      expect(deleteMany).toHaveBeenCalledWith({ where: { id: { in: ['a', 'b'] } } });
+    });
+
+    it('never runs a delete when nothing has expired', async () => {
+      const deleteMany = vi.fn();
+      const repository = new AbuseSignalRepository({
+        abuseSignal: { findMany: vi.fn().mockResolvedValue([]), deleteMany },
+      } as unknown as PrismaService);
+      await expect(repository.deleteOlderThan(cutoff, 1000)).resolves.toBe(0);
+      expect(deleteMany).not.toHaveBeenCalled();
+    });
+  });
+
   it('lists the newest buckets first, bounded', async () => {
     const findMany = vi.fn().mockResolvedValue([]);
     const repository = new AbuseSignalRepository({

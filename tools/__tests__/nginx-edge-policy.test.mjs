@@ -336,6 +336,9 @@ test('scanner probes are answered with a tiny 404, and nothing the site serves i
     '/?next=/.git/config',
     '/threads/node.js-tips',
     '/learn/ssl-vs-tls',
+    // Ordinary text containing "../", as a browser encodes it in a query string.
+    '/en/threads/board?q=..%2Fdocs',
+    '/en/login?returnTo=%2Fthreads%3Fq%3D..%2Fa',
   ];
   for (const uri of served)
     assert.equal(resolveMap(SCANNER, uri), '0', `${uri} must reach the site`);
@@ -793,4 +796,14 @@ test('the nightly refresh is a valid script with a timer that survives a reboot'
     service,
     /^ExecStart=\/bin\/bash \/srv\/clawai\/infra\/host\/refresh-crawler-ranges\.sh$/mu,
   );
+});
+
+test('the llama.cpp prefix strip never forwards the internal routes, in both configs', () => {
+  for (const config of [LOCATIONS, TEMPLATE]) {
+    // Case-insensitive: Express would also route /Internal/ to the same controller.
+    assert.match(
+      config,
+      /location ~\* \^\/api\/v1\/llamacpp\/internal\(\/\|\$\) \{\s*return 404;\s*\}/,
+    );
+  }
 });

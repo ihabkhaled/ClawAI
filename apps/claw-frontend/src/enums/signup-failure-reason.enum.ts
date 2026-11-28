@@ -16,6 +16,8 @@ export enum SignupFailureReason {
   BOT_CHECK_FAILED = 'BOT_CHECK_FAILED',
   /** Platform-wide sign-up velocity exceeded (429 SIGNUP_TEMPORARILY_LIMITED). */
   SIGNUP_LIMITED = 'SIGNUP_LIMITED',
+  /** Refused with no reason given (403 SIGNUP_UNAVAILABLE): sign in instead, or ask support. */
+  SIGNUP_UNAVAILABLE = 'SIGNUP_UNAVAILABLE',
   NETWORK = 'NETWORK',
   UNKNOWN = 'UNKNOWN',
 }

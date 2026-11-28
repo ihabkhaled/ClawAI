@@ -1,5 +1,6 @@
 import type { TranslationDictionary } from '@/types/i18n.types';
 
+import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
@@ -124,6 +125,7 @@ export const ja: TranslationDictionary = {
   },
   auth: {
     botCheck: ANTI_ABUSE_TRANSLATIONS.ja.auth,
+    signupUnavailable: ABUSE_DEFENSE_TRANSLATIONS.ja.signupUnavailable,
     rateLimit: {
       tryAgainInMinutes: '試行回数が多すぎます。{minutes}分後にもう一度お試しください。',
       tryAgainInOneMinute: '試行回数が多すぎます。1分後にもう一度お試しください。',
@@ -442,6 +444,7 @@ export const ja: TranslationDictionary = {
     adminDeployment: DEPLOYMENT_TRANSLATIONS.ja.navigationLabel,
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.ja.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.ja.navigationLabel,
+    adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.ja.navigationLabel,
     adminPaymentGateways: '決済ゲートウェイ',
     adminSmartRouter: 'スマートルーター',
     adminModelCosts: 'モデル料金',
@@ -4972,6 +4975,7 @@ export const ja: TranslationDictionary = {
   adminDeployment: DEPLOYMENT_TRANSLATIONS.ja.section,
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.ja.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.ja.admin,
+  adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.ja.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.ja,
   narration: NARRATION_TRANSLATIONS.ja,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.ja,

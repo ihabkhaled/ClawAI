@@ -367,9 +367,6 @@
     "apps/claw-chat-service/src/modules/chat-messages/__tests__/compare-judge-plan-gates.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-chat-service/src/modules/chat-messages/__tests__/orchestration-parity.spec.ts": {
-      "security/detect-non-literal-fs-filename": 1
-    },
     "apps/claw-chat-service/src/modules/chat-messages/__tests__/provider-stream-executor.manager.spec.ts": {
       "sort-imports": 1
     },
@@ -1800,9 +1797,6 @@
     },
     "apps/claw-workspace-service/src/modules/workspace/repositories/workspace-connector.repository.ts": {
       "unicorn/prefer-ternary": 2
-    },
-    "apps/claw-workspace-service/src/modules/workspace/services/__tests__/workspace-connector.service.spec.ts": {
-      "sort-imports": 1
     },
     "apps/claw-workspace-service/src/modules/workspace/services/__tests__/workspace-object.service.spec.ts": {
       "sort-imports": 1

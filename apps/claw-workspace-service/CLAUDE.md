@@ -32,6 +32,11 @@ was built from, never user or payload input. It enforces the shared
 A bare `fetch(` fails `tools/__tests__/service-fetch-url-guarded.test.mjs`.
 Details: [`docs/04-backend/service-guide-workspace-security.md`](../../docs/04-backend/service-guide-workspace-security.md) §1a.
 
+**A refused user-typed base URL is reported (ADR-233).** `WorkspaceConnectorService.testPat` reports
+`SSRF_REFUSED` (via `modules/workspace/clients/abuse-signal.client.ts`, through `guardedFetch`) only when the typed
+`baseUrl` was refused and `internalHostOf` calls it internal. The controller passes the JWT user id; an admin-configured
+host is accepted and never reported.
+
 ## Owned Tables
 
 Core connector/sync: `WorkspaceConnector`, `WorkspaceSyncRun`, `SyncCadenceDefault`,

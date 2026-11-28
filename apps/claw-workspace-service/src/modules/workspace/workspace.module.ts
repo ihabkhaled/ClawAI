@@ -1,6 +1,7 @@
 import { WorkspaceMentionService } from './services/workspace-mention.service';
 import { Module } from '@nestjs/common';
 import { BitbucketAdapter } from './adapters/bitbucket.adapter';
+import { AbuseSignalClient } from './clients/abuse-signal.client';
 import { ClickUpAdapter } from './adapters/clickup.adapter';
 import { ConfluenceAdapter } from './adapters/confluence.adapter';
 import { FigmaAdapter } from './adapters/figma.adapter';
@@ -83,6 +84,7 @@ import { WorkspaceEntitlementService } from './services/workspace-entitlement.se
     WorkspaceEventRepository,
     WorkspaceSyncEventBridgeService,
     WorkspaceConnectorService,
+    AbuseSignalClient,
     WorkspaceEntitlementService,
     WorkspaceObjectService,
     WorkspaceSearchService,

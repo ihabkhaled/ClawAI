@@ -3,13 +3,13 @@ import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { assertSafeRequestUrl } from '@claw/shared-utilities';
 
 import { AppConfig } from '../../../app/config/app.config';
-import { LiveSourceErrorCode } from '../../../common/enums/live-source-error-code.enum';
 import {
   isIpLiteral,
   isPublicIpAddress,
   unbracketHost,
 } from '../../../common/utilities/network-address.utility';
 import { HLS_DNS_TIMEOUT_MS } from '../constants/sources.constants';
+import { SourceUnsafeException } from '../errors/source-unsafe.exception';
 import { sourceUrlShapeError } from '../utilities/source-url.utility';
 
 /**
@@ -17,12 +17,16 @@ import { sourceUrlShapeError } from '../utilities/source-url.utility';
  * dev when LIVE_ALLOW_HTTP_SOURCES), no userinfo, allowed ports, an optional host pin,
  * and every address the host resolves to must be public. Returns the validated
  * addresses: the fetcher connects ONLY to them (no second DNS lookup, so no rebinding).
+ *
+ * A refusal is a `SourceUnsafeException`; its `internalTarget` flag says whether the host points
+ * inside our network (ADR-233). It is set for a URL with no pin (what a user pasted), and only
+ * there: a pinned fetch is the platform's own, never a user's act.
  */
 @Injectable()
 export class SourceUrlGuardService {
   async assertSafe(url: URL, pinnedHost?: string | null): Promise<string[]> {
     const shape = sourceUrlShapeError(url, AppConfig.get().LIVE_ALLOW_HTTP_SOURCES);
-    if (shape) throw new UnprocessableEntityException(shape);
+    if (shape) throw this.unsafe(pinnedHost === undefined && (await this.pointsInside(url)));
     if (pinnedHost !== undefined) {
       if (!pinnedHost || url.host !== pinnedHost) throw this.unsafe();
       // Proxy/worker fetch: the shared guard checks against the stream's declared host.
@@ -53,14 +57,27 @@ export class SourceUrlGuardService {
   private async publicAddresses(url: URL): Promise<string[]> {
     const host = unbracketHost(url.hostname);
     if (isIpLiteral(host)) {
-      if (!isPublicIpAddress(host)) throw this.unsafe();
+      if (!isPublicIpAddress(host)) throw this.unsafe(true);
       return [host];
     }
     const addresses = await this.resolveHost(host).catch(() => []);
-    if (addresses.length === 0 || addresses.some((address) => !isPublicIpAddress(address))) {
-      throw this.unsafe();
-    }
+    // An empty answer is a typo or a dead name, not a probe: only a NON-PUBLIC answer is "inside".
+    const inside = addresses.some((address) => !isPublicIpAddress(address));
+    if (addresses.length === 0 || inside) throw this.unsafe(inside);
     return addresses;
+  }
+
+  /**
+   * Whether the host is, or resolves to, a non-public address. Runs only on the refusal path of a
+   * URL whose shape was refused before any lookup (plain http, an odd port, userinfo), so
+   * `http://internal-service:4001/x.m3u8` is told apart from a mistyped link. Never throws.
+   */
+  private async pointsInside(url: URL): Promise<boolean> {
+    const host = unbracketHost(url.hostname);
+    if (host === '') return false;
+    if (isIpLiteral(host)) return !isPublicIpAddress(host);
+    const addresses = await this.resolveHost(host).catch(() => []);
+    return addresses.some((address) => !isPublicIpAddress(address));
   }
 
   /** Every A/AAAA answer for a host name, bounded by a timeout. */
@@ -74,7 +91,7 @@ export class SourceUrlGuardService {
     return answers.map((answer) => answer.address);
   }
 
-  private unsafe(): UnprocessableEntityException {
-    return new UnprocessableEntityException(LiveSourceErrorCode.SOURCE_UNSAFE);
+  private unsafe(internalTarget = false): SourceUnsafeException {
+    return new SourceUnsafeException(internalTarget);
   }
 }

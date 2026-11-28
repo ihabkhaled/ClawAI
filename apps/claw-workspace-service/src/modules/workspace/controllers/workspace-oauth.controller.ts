@@ -56,9 +56,9 @@ export class WorkspaceOAuthController {
   @HttpCode(HttpStatus.OK)
   @RequirePermissions(Permission.WORKSPACE_CONNECT_OWN)
   async testPatToken(
-    @CurrentUser() _user: AuthenticatedUser,
+    @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(testPatSchema)) dto: TestPatDto,
   ): Promise<HealthCheckResult> {
-    return this.service.testPat(dto);
+    return this.service.testPat(dto, user.id);
   }
 }

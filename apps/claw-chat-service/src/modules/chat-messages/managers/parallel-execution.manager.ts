@@ -12,6 +12,14 @@ import { ChatExecutionManager } from './chat-execution.manager';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import type { PluginRef } from '../types/plugin-tools.types';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
+import { SurfaceLongIoManager } from './surface-long-io.manager';
+import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
+import type { LongInputResult, LongLane } from '../types/long-input.types';
+import type { SurfaceFit } from '../types/surface-long-io.types';
+import type { StreamContext } from '../types/stream-execution.types';
+import type { PaygCallOptions } from '../types/payg.types';
+import { continuationPaygCall, isStoppedReading } from '../utilities/long-input.utility';
+import { MEDIA_STOPPED_TEXT } from '../constants/media-tools.constants';
 import { AttachmentDeliveryManager } from './attachment-delivery.manager';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { MODE_HISTORY_MESSAGE_LIMIT } from '../constants/chat-context-gateway.constants';
@@ -26,6 +34,7 @@ import { type FileDeliveryEntry } from '../types/file-delivery.types';
 import { type FileDeliveryRecordInput } from '../types/file-delivery-record.types';
 import {
   type CompareJudgeRunInput,
+  type CompareLaneSlot,
   type ParallelCriticConfig,
   type ParallelJudgeConfig,
   type ParallelModelResponse,
@@ -80,6 +89,9 @@ export class ParallelExecutionManager {
     // Optional so hand-built specs keep their shape; without it a lane falls
     // back to the provider-level classifier.
     @Optional() private readonly attachmentDelivery?: AttachmentDeliveryManager,
+    // Reads a file a lane cannot hold in parts and continues a cut lane answer (ADR-231). Optional so hand-built
+    // specs keep their shape; without it a lane answers from the shared fitted cut, as before.
+    @Optional() private readonly longIo?: SurfaceLongIoManager,
   ) {
     this.timeoutMs = AppConfig.get().OLLAMA_GENERATE_TIMEOUT_MS;
   }
@@ -159,24 +171,38 @@ export class ParallelExecutionManager {
       );
       const { context: enrichedContext, transcript: researchTranscript } =
         await this.applyResearchEnrichment(context, userMessageContent, researchOptions, threadId);
-      // EDGE CASE E2 - all-or-nothing. Every lane is reserved before a single
-      // provider is called. Reserving lazily per lane would let a five-model
-      // comparison spend on two lanes and then render three "insufficient
-      // credit" columns, which is not a comparison and is not refundable
-      // either: the two that ran really were paid for.
-      const laneHolds = await this.reserveAllLanes(models, enrichedContext, parallelGroupId);
-      const responsesRaw = await this.executeAllModels(
-        userId,
-        models,
-        enrichedContext,
-        threadSettings,
-        judgeConfig,
-        criticConfig,
-        parallelGroupId,
-        threadId,
-        laneHolds,
-        fileIds,
-      );
+      const responsesRaw = await this.underRunStop(threadId, async () => {
+        // Each lane's files are fitted to ITS window first (no model is called), so each hold is sized for what
+        // that lane will be sent.
+        const fits = await this.fitLanes(models, enrichedContext, threadSettings);
+        // EDGE CASE E2 - all-or-nothing. Every lane is reserved before a single
+        // provider is called. Reserving lazily per lane would let a five-model
+        // comparison spend on two lanes and then render three "insufficient
+        // credit" columns, which is not a comparison and is not refundable
+        // either: the two that ran really were paid for.
+        const laneHolds = await this.reserveAllLanes(
+          models,
+          enrichedContext,
+          parallelGroupId,
+          fits.map((fit) => fit.context),
+        );
+        // The reservation above is the E2 affordability check. A lane that must read first gives its hold back,
+        // so its part calls have that credit to spend, and its answer reserves from what it is really sent.
+        const answerHolds = await this.releaseHoldsOfReadingLanes(laneHolds, fits);
+        return this.executeAllModels(
+          userId,
+          models,
+          enrichedContext,
+          threadSettings,
+          judgeConfig,
+          criticConfig,
+          parallelGroupId,
+          threadId,
+          answerHolds,
+          fileIds,
+          fits,
+        );
+      });
       // Replay the shared enricher transcript onto every lane response so the
       // assistant message metadata carries it for FE rendering + analytics.
       const responses = this.applyTranscriptToResponses(responsesRaw, researchTranscript);
@@ -217,6 +243,7 @@ export class ParallelExecutionManager {
     models: ParallelModelTarget[],
     context: AssembledContext,
     parallelGroupId: string,
+    laneContexts?: readonly AssembledContext[],
   ): Promise<PaygHold[]> {
     const holds: PaygHold[] = [];
     for (const [index, target] of models.entries()) {
@@ -225,7 +252,7 @@ export class ParallelExecutionManager {
           await this.chatExecutionManager.reserveCompareLane({
             provider: target.provider,
             model: target.model,
-            context,
+            context: laneContexts?.at(index) ?? context,
             requestId: `${parallelGroupId}:${PAYG_WORKFLOW_COMPARE_LANE}:${String(index)}:${randomUUID()}`,
           }),
         );
@@ -235,6 +262,55 @@ export class ParallelExecutionManager {
       }
     }
     return holds;
+  }
+
+  /** The whole run under the thread's Stop key, so a Stop ends the lanes' reading and continuations. */
+  private underRunStop<T>(threadId: string, work: () => Promise<T>): Promise<T> {
+    return this.longIo === undefined ? work() : this.longIo.underStop(threadId, work);
+  }
+
+  /** Each lane's view of the shared context, fitted to that lane's own window. */
+  private async fitLanes(
+    models: ParallelModelTarget[],
+    context: AssembledContext,
+    threadSettings: ThreadSettings | undefined,
+  ): Promise<SurfaceFit[]> {
+    const longIo = this.longIo;
+    if (longIo === undefined) {
+      return models.map(() => ({ context, threadSettings }));
+    }
+    return Promise.all(
+      models.map(async (target) =>
+        longIo.fit({
+          context,
+          provider: target.provider,
+          model: target.model,
+          threadSettings,
+          policy: LongIoPolicy.FULL,
+        }),
+      ),
+    );
+  }
+
+  /**
+   * Hands back the hold of every lane with a file to read in parts, all before any lane starts. Kept through the
+   * reading, the holds would park the credit the part calls need, be sized for the cut file rather than for what the
+   * answer is sent, and could expire (PAYG_RESERVATION_TTL_MS). A lane with no hold reserves at its own call.
+   */
+  private async releaseHoldsOfReadingLanes(
+    holds: readonly PaygHold[],
+    fits: readonly SurfaceFit[],
+  ): Promise<Array<PaygHold | undefined>> {
+    const kept: Array<PaygHold | undefined> = [];
+    for (const [index, hold] of holds.entries()) {
+      const reads =
+        this.longIo !== undefined && (fits.at(index)?.context.oversizedFiles ?? []).length > 0;
+      if (reads) {
+        await this.chatExecutionManager.releaseCompareLane(hold);
+      }
+      kept.push(reads ? undefined : hold);
+    }
+    return kept;
   }
 
   private async releaseLanes(holds: PaygHold[]): Promise<void> {
@@ -471,8 +547,9 @@ export class ParallelExecutionManager {
     criticConfig: ParallelCriticConfig,
     parallelGroupId: string,
     threadId: string,
-    laneHolds: PaygHold[],
+    laneHolds: ReadonlyArray<PaygHold | undefined>,
     fileIds?: string[],
+    fits?: readonly SurfaceFit[],
   ): Promise<ParallelModelResponse[]> {
     const promises = models.map((target, index) =>
       this.executeWithTimeout(
@@ -482,6 +559,7 @@ export class ParallelExecutionManager {
         parallelGroupId,
         threadId,
         laneHolds.at(index),
+        { index, count: models.length, fit: fits?.at(index) },
       ),
     );
 
@@ -596,15 +674,11 @@ export class ParallelExecutionManager {
     parallelGroupId: string,
     threadId: string,
     laneHold: PaygHold | undefined,
+    slot?: CompareLaneSlot,
   ): Promise<ParallelModelResponse> {
-    const modelPromise = this.executeSingleModel(
-      target,
-      context,
-      threadSettings,
-      parallelGroupId,
-      threadId,
-      laneHold,
-    );
+    // Reading comes before the lane's clock starts: it has its own bounds (parts, parallelism, Stop). The clock
+    // times the first answer only; continuing a cut answer is bounded by its own rounds.
+    const read = await this.readLaneInput(target, context, threadSettings, parallelGroupId, slot);
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
     const timeoutPromise = new Promise<never>((_resolve, reject) => {
       timeoutHandle = setTimeout(
@@ -612,6 +686,16 @@ export class ParallelExecutionManager {
         this.timeoutMs,
       );
     });
+    const modelPromise = this.executeSingleModel(
+      target,
+      context,
+      threadSettings,
+      parallelGroupId,
+      threadId,
+      laneHold,
+      read,
+      () => clearTimeout(timeoutHandle),
+    );
 
     try {
       return await Promise.race([modelPromise, timeoutPromise]);
@@ -633,6 +717,155 @@ export class ParallelExecutionManager {
     }
   }
 
+  /**
+   * The lane's files as ITS model will see them: whole when they fit its window, else read in parts (notes, or the
+   * request carried out on every part, streamed on the lane). A failure keeps the fitted cut, never the lane.
+   */
+  private async readLaneInput(
+    target: ParallelModelTarget,
+    context: AssembledContext,
+    threadSettings: ThreadSettings | undefined,
+    parallelGroupId: string,
+    slot: CompareLaneSlot | undefined,
+  ): Promise<LongInputResult> {
+    const fallback: LongInputResult = { context: slot?.fit?.context ?? context, answer: null };
+    if (this.longIo === undefined || slot === undefined) {
+      return fallback;
+    }
+    const lane = this.laneOf(parallelGroupId, target);
+    try {
+      return await this.longIo.read({
+        context,
+        fitted: slot.fit,
+        provider: target.provider,
+        model: target.model,
+        threadSettings,
+        policy: LongIoPolicy.FULL,
+        ledgerContext: TokenLedgerContext.COMPARE,
+        requestKey: `${parallelGroupId}:L${String(slot.index)}`,
+        readingLanes: slot.count,
+        lane,
+        stream: { messageId: lane.laneId, laneId: lane.laneId, parallelGroupId },
+      });
+    } catch (error: unknown) {
+      this.logger.warn(
+        `readLaneInput: ${target.provider}/${target.model} reading failed, keeping the fitted cut - ${error instanceof Error ? error.message : 'unknown'}`,
+      );
+      return fallback;
+    }
+  }
+
+  private laneOf(parallelGroupId: string, target: ParallelModelTarget): LongLane {
+    return {
+      laneId: `${parallelGroupId}:${target.provider}:${target.model}`,
+      provider: target.provider,
+      model: target.model,
+    };
+  }
+
+  /**
+   * The lane's answer: the part-by-part result when reading already wrote it, else one stream on the lane; either way
+   * an answer the output limit cut is continued on the same lane.
+   */
+  private async answerLane(
+    target: ParallelModelTarget,
+    context: AssembledContext,
+    threadSettings: ThreadSettings | undefined,
+    streamContext: StreamContext,
+    laneHold: PaygHold | undefined,
+    readAnswer: LlmResponse | null,
+    onAnswer: (() => void) | undefined,
+  ): Promise<LlmResponse> {
+    const stream = async (
+      laneContext: AssembledContext,
+      paygCall: PaygCallOptions,
+    ): Promise<LlmResponse> =>
+      this.chatExecutionManager.streamModelForLane(
+        target.provider,
+        target.model,
+        laneContext,
+        Date.now(),
+        threadSettings,
+        streamContext,
+        paygCall,
+      );
+    const laneCall = { surface: PaygSurface.COMPARE, workflow: PAYG_WORKFLOW_COMPARE_LANE };
+    // Each compared model streams on its own lane so the UI can show
+    // independent live progress per model. A hold taken before the run began is
+    // settled by the chokepoint - finalize on success, release on a throw - so
+    // nothing here has to remember to. A lane that read has none: the chokepoint
+    // reserves here from the context with the notes in it.
+    const first =
+      readAnswer ??
+      (await stream(context, {
+        ...laneCall,
+        threadId: streamContext.threadId,
+        ...(laneHold === undefined ? {} : { hold: laneHold }),
+      }));
+    onAnswer?.();
+    if (this.longIo === undefined) {
+      return first;
+    }
+    return this.longIo.finish({
+      response: first,
+      context,
+      policy: LongIoPolicy.FULL,
+      lane: { laneId: streamContext.messageId, provider: target.provider, model: target.model },
+      next: async (continuation) =>
+        stream(continuation, continuationPaygCall(laneCall, streamContext.threadId)),
+    });
+  }
+
+  /** A lane that answered, as it is stored and shown. A fragment for a long prompt is refused as failed. */
+  private async completedLane(
+    llmResponse: LlmResponse,
+    laneContext: AssembledContext,
+    readAnswer: LlmResponse | null,
+  ): Promise<ParallelModelResponse> {
+    // A fragment for a long prompt is a cut-off stream, not an answer. The
+    // lane was settled by the chokepoint already; it is shown as failed.
+    const latestUserPrompt =
+      [...laneContext.threadMessages].reverse().find((message) => message.role === 'USER')
+        ?.content ?? '';
+    if (
+      isImplausiblyShortLaneReply({
+        content: llmResponse.content,
+        userPrompt: latestUserPrompt,
+        finishReason: llmResponse.finishReason,
+      })
+    ) {
+      throw new BusinessException(
+        LANE_IMPLAUSIBLY_SHORT_REPLY_MESSAGE,
+        LANE_IMPLAUSIBLY_SHORT_REPLY_CODE,
+      );
+    }
+
+    // The lane's own record, from the same plan its payload was built from
+    // (ADR-120). Resolved here only when the chokepoint produced none. A
+    // part-by-part answer read the whole file, so no cut is recorded for it.
+    const attachmentDelivery =
+      llmResponse.fileDelivery ??
+      (readAnswer === null
+        ? await this.laneDeliveryEntries(laneContext, llmResponse.provider, llmResponse.model)
+        : []);
+
+    return {
+      provider: llmResponse.provider,
+      model: llmResponse.model,
+      content: llmResponse.content,
+      latencyMs: llmResponse.latencyMs,
+      inputTokens: llmResponse.inputTokens ?? null,
+      outputTokens: llmResponse.outputTokens ?? null,
+      tokenEstimated: llmResponse.tokenEstimated,
+      tokenSource: llmResponse.tokenSource,
+      tokenContext: llmResponse.tokenContext ?? TokenLedgerContext.COMPARE,
+      status: 'completed',
+      errorMessage: null,
+      attachmentDelivery,
+      ...this.laneExtras(llmResponse),
+    };
+  }
+
   private async executeSingleModel(
     target: ParallelModelTarget,
     context: AssembledContext,
@@ -640,70 +873,31 @@ export class ParallelExecutionManager {
     parallelGroupId: string,
     threadId: string,
     laneHold: PaygHold | undefined,
+    read?: LongInputResult,
+    onAnswer?: () => void,
   ): Promise<ParallelModelResponse> {
     const modelStart = Date.now();
-    const laneId = `${parallelGroupId}:${target.provider}:${target.model}`;
+    const { laneId } = this.laneOf(parallelGroupId, target);
+    const laneContext = read?.context ?? context;
+    const readAnswer = read?.answer ?? null;
     this.logger.debug(`executeSingleModel: streaming lane ${laneId}`);
 
+    if (isStoppedReading(readAnswer)) {
+      return this.buildFailedResponse(target.provider, target.model, MEDIA_STOPPED_TEXT);
+    }
+
     try {
-      // Each compared model streams on its own lane so the UI can show
-      // independent live progress per model. The hold was taken before the run
-      // began; the chokepoint settles it - finalize on success, release on a
-      // throw - so nothing here has to remember to.
-      const llmResponse = await this.chatExecutionManager.streamModelForLane(
-        target.provider,
-        target.model,
-        context,
-        modelStart,
+      const llmResponse = await this.answerLane(
+        target,
+        laneContext,
         threadSettings,
         { threadId, messageId: laneId, laneId, parallelGroupId },
-        {
-          surface: PaygSurface.COMPARE,
-          workflow: PAYG_WORKFLOW_COMPARE_LANE,
-          threadId,
-          ...(laneHold === undefined ? {} : { hold: laneHold }),
-        },
+        laneHold,
+        readAnswer,
+        onAnswer,
       );
 
-      // A fragment for a long prompt is a cut-off stream, not an answer. The
-      // lane was settled by the chokepoint already; it is shown as failed.
-      const latestUserPrompt =
-        [...context.threadMessages].reverse().find((message) => message.role === 'USER')?.content ??
-        '';
-      if (
-        isImplausiblyShortLaneReply({
-          content: llmResponse.content,
-          userPrompt: latestUserPrompt,
-          finishReason: llmResponse.finishReason,
-        })
-      ) {
-        throw new BusinessException(
-          LANE_IMPLAUSIBLY_SHORT_REPLY_MESSAGE,
-          LANE_IMPLAUSIBLY_SHORT_REPLY_CODE,
-        );
-      }
-
-      // The lane's own record, from the same plan its payload was built from
-      // (ADR-120). Resolved here only when the chokepoint produced none.
-      const attachmentDelivery =
-        llmResponse.fileDelivery ??
-        (await this.laneDeliveryEntries(context, llmResponse.provider, llmResponse.model));
-
-      return {
-        provider: llmResponse.provider,
-        model: llmResponse.model,
-        content: llmResponse.content,
-        latencyMs: llmResponse.latencyMs,
-        inputTokens: llmResponse.inputTokens ?? null,
-        outputTokens: llmResponse.outputTokens ?? null,
-        tokenEstimated: llmResponse.tokenEstimated,
-        tokenSource: llmResponse.tokenSource,
-        tokenContext: llmResponse.tokenContext ?? TokenLedgerContext.COMPARE,
-        status: 'completed',
-        errorMessage: null,
-        attachmentDelivery,
-        ...this.laneExtras(llmResponse),
-      };
+      return await this.completedLane(llmResponse, laneContext, readAnswer);
     } catch (error: unknown) {
       // Stored as the lane's content ("Error: …") and streamed to the browser,
       // so provider JSON / URLs are replaced here (ADR-125).

@@ -26,6 +26,8 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<RoutePermission> = [
   // Sign-up protection: GET /admin/settings is ADMIN_SYSTEM_VIEW. Saving needs the
   // PUT's own permission, which the page checks before enabling the button.
   { prefix: ROUTES.ADMIN_SECURITY_SIGNUP, permission: Permission.ADMIN_SYSTEM_VIEW },
+  // Abuse protection (ADR-233): the same settings API, so the same two gates.
+  { prefix: ROUTES.ADMIN_SECURITY_ABUSE, permission: Permission.ADMIN_SYSTEM_VIEW },
   // Reuses the routing-service's existing ADMIN_ROUTING_MANAGE permission —
   // the router-configuration-admin API is gated by the same permission as
   // /routing itself (see ROUTES.ROUTING below), no new permission needed.

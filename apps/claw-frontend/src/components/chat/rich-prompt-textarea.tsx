@@ -11,6 +11,7 @@ import { useRichPromptTextarea } from '@/hooks/chat/use-rich-prompt-textarea';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { RichPromptTextareaProps } from '@/types';
+import { textFieldDirection } from '@/utilities/text-direction.utility';
 
 /**
  * Shared rich textarea used by both the main chat MessageComposer and the
@@ -125,6 +126,7 @@ export const RichPromptTextarea = forwardRef<HTMLTextAreaElement, RichPromptText
             aria-label={ariaLabel}
             disabled={disabled}
             rows={minRows}
+            dir={textFieldDirection(value)}
             // Allow vertical drag-resize. Autosize still drives initial height
             // and content-grow up to maxRows; the hook latches "user resized"
             // via ResizeObserver and stops auto-growing once the handle is used.

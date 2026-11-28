@@ -87,7 +87,8 @@ test.describe('Admin modules', () => {
     const priceLink = page.locator('a[href$="/prices"]').first();
     await expect(priceLink).toBeVisible({ timeout: 15_000 });
     await priceLink.click();
-    await expect(page.getByLabel(/Billing period/)).toBeVisible();
+    // Only the monthly price is published by hand; the other terms come from the interval discounts.
+    await expect(page.getByLabel(/Billing period/)).toHaveCount(0);
     await expect(page.getByLabel(/Currency/)).toBeVisible();
     await expect(page.getByRole('button', { name: /Create/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /Edit/ })).toHaveCount(0);

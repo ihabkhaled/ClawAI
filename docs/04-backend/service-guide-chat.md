@@ -1201,6 +1201,33 @@ A file larger than the answering model's window is read in model-sized parts (on
 complete notes, or, for whole-document requests such as translation, each part's result is the answer, joined in
 order. An answer cut by the output limit is continued until it ends.
 
+**Every chat surface (amendment 2026-11-28).** Compare (page and in-thread), Consensus, Escalation and the labs use the
+same two managers through `SurfaceLongIoManager`:
+
+- `fit` refits the shared context's files to this model's own window (routing's catalog; unknown keeps the shared fit),
+  with no model call. `read` reads what is still oversized (`LongInputReaderManager.readFor`). `finish` continues a cut
+  answer (`LongOutputManager.completeWith`) through the surface's own call: the same lane stream for Compare,
+  `callProvider` elsewhere.
+- Labs go through `ModeExecutionGatewayManager.run`; each call declares `longIo` (`LongIoPolicy`: `FULL`, `NOTES`,
+  `NONE`; graders and classifiers are `NONE`). A new lab call must declare it (`orchestration-parity.spec.ts`).
+- Metered per part on the surface's ledger context, workflow `long-input-read`, short request ids. Continuations take
+  their own hold. Models never share another model's notes; the same model reuses its own within a lab run (10 min).
+  Only whole notes are reused: a failed or refused part or merge, or a Stop, means the next call reads again.
+  A lane reads at most 400 parts per file, 3 at once, and lanes reading together share 1,200.
+- Compare is the only surface that holds credit before any model runs. It fits every lane, then `reserveAllLanes`
+  holds all of them or none. A lane with a file to read hands its hold back before any lane starts
+  (`releaseHoldsOfReadingLanes`); its parts, answer and continuations each reserve at their own call, so the answer is
+  held for the context with the notes in it. If that reservation is refused, the lane fails with the credit refusal and
+  the other lanes keep their answers. A lane that fits keeps its up-front hold. There is no reading time limit.
+- Compare reads before the lane's 300 s clock. Consensus keeps a candidate written in full (part by part or continued)
+  as the final answer instead of the short synthesis merge.
+- Stop (`.../stream/:threadId/cancel`) ends reading and continuation; Compare holds the thread's Stop key for its run,
+  orchestrated turns use `MediaFinalStepManager.turnStop`.
+- Logs: `readAll: model=<p>/<m> file=<id> chars=… parts=N read=N notesChars=…`,
+  `answerEachPart: model=… files=… chars=…`, `complete: thread=… model=… round=… chars=… finish=…`.
+
+Decision and open gaps: [ADR-231](../13-adr/adr-231-read-it-all-write-it-all.md#amendment-2026-11-28-every-surface).
+
 ## A promised search is finished (ADR-227, 2026-11-28)
 
 A reply that only promises a search (or asks for an unoffered web tool) is stored as its own message, the search runs

@@ -14,6 +14,10 @@ vi.mock('@/lib/i18n', () => ({
     dir: 'ltr',
   }),
 }));
+// The detail dialog's abuse history panel loads its own data and is tested on its own.
+vi.mock('@/components/admin/abuse/user-abuse-panel', () => ({
+  UserAbusePanel: () => null,
+}));
 vi.mock('@/hooks/auth/use-permissions', () => ({
   usePermissions: () => ({
     isAdmin: false,

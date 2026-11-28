@@ -901,8 +901,9 @@ authenticated token may be reported: a service must never report an account beca
 
 ### Settings (`SystemSetting`, `security.abuse.*`)
 
-Defaults live in code (`abuse-defense.constants.ts`) and the `abuse-defense` seeder v1 writes the same rows once; a spec
-keeps the two equal. A cleared value (`''`) or an out-of-range one reads as the default.
+Defaults live in code (`abuse-defense.constants.ts`) and the `abuse-defense` seeder v2 writes the same rows once
+(v2 added `signalRetentionDays`; rows that exist are never overwritten); a spec keeps the two equal. A cleared value
+(`''`) or an out-of-range one reads as the default.
 
 | Key                                      | Default | Bounds        |
 | ---------------------------------------- | ------- | ------------- |
@@ -915,6 +916,22 @@ keeps the two equal. A cleared value (`''`) or an out-of-range one reads as the 
 | `security.abuse.secondSuspensionMinutes` | 1440    | 1 - 525,600   |
 | `security.abuse.thirdSuspensionMinutes`  | 10,080  | 1 - 525,600   |
 | `security.abuse.escalationWindowDays`    | 30      | 1 - 365       |
+| `security.abuse.signalRetentionDays`     | 90      | 0 - 3,650     |
+
+An administrator edits them on **`/admin/security/abuse`** ("Abuse protection"): read needs `ADMIN_SYSTEM_VIEW`, save
+needs `ADMIN_CREDIT_MANAGE`, the settings API's own permissions. The API itself accepts any text up to 2,048
+characters; the screen enforces the bounds above, because anything outside them reads as the default without an error.
+
+### Retention of stored signals
+
+`AbuseSignalRetentionService` runs every 6 hours and deletes `abuse_signals` rows whose `created_at` is older than
+`signalRetentionDays`. `0` keeps them for ever and the run then touches no row. It takes the Redis lock
+`auth:abuse:retention-lock` (300 s, released with its owner token), so one replica runs at a time; if Redis is down the
+run is skipped, never run unlocked. A run is bounded: it reads at most 1,000 expired ids oldest first (the
+`created_at` index), deletes them by id, and stops after a short batch or after 50 batches (50,000 rows); the next run
+carries on. `abuse_suspensions` (which keeps its own evidence counts) is never touched. The two all-time flags on the
+admin view (`bannedDeviceSignins`, `tokenReuseEvents`) are sums over the stored rows, so they count only what is still
+kept. The first run is 6 hours after the process starts.
 
 ### Admin
 
@@ -966,7 +983,7 @@ or threshold is on the wire.
 ### Abuse defence tests
 
 `src/modules/abuse-defense/__tests__/` (signal service, suspension ladder, settings, banned devices, audit redaction,
-utilities, controllers and DTO, admin view, repositories), `app/filters/__tests__/abuse-signal.filter.spec.ts` (the
+utilities, controllers and DTO, admin view, repositories, retention job), `app/filters/__tests__/abuse-signal.filter.spec.ts` (the
 victim is never punished), `app/__tests__/app-module-wiring.spec.ts` (compiles the real module graph),
 `managers/__tests__/password-reset.manager.spec.ts`, the token-session, screening, users and filter specs, and
 `prisma/seeders/__tests__/abuse-defense.seeder.spec.ts`.

@@ -1,3 +1,4 @@
+import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
 import type { MediaGenerationRef } from '../types/media-tools.types';
 import {
   buildMediaMetaPart,
@@ -325,6 +326,8 @@ export class AnswerRepairManager {
       provider,
       model: parsed.model.length > 0 ? parsed.model : model,
       ledgerContext: TokenLedgerContext.REPAIR,
+      // A rewrite of an existing answer: the files are its background, read as notes.
+      longIo: LongIoPolicy.NOTES,
       paygCall: {
         workflow: PAYG_WORKFLOW_ANSWER_REPAIR,
         requestId: `answer-repair:repair:${randomUUID()}`,

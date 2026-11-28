@@ -36,7 +36,7 @@ function portOf(url: URL): number {
   return url.port === '' ? HTTPS_DEFAULT_PORT : Number(url.port);
 }
 
-function assertHostName(hostname: string): string {
+export function assertHostName(hostname: string): string {
   // "example.com." is the same host as "example.com"; one trailing dot is folded away, two are refused.
   const host = (hostname.endsWith('.') ? hostname.slice(0, -1) : hostname).toLowerCase();
   if (host.startsWith('[')) throw blocked(EgressBlockReason.IP_LITERAL);

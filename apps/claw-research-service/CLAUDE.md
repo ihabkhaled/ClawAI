@@ -79,6 +79,14 @@ Controller → Service → Repository (data access)
 - How to add/enable/prove a tier: `skills/add-a-fetch-strategy.md`.
 - _(future)_ `EvidenceBundle`, `ScrapeProfile`, `CloneJob`.
 
+## SSRF refusal reports (ADR-233)
+
+- Only the runtime crawl reports (`RuntimeCrawlManager` via `common/services/abuse-signal-reporter.service.ts`).
+  **Never add a caller that cannot prove the user supplied the URL:** `POST /research/fetch` is also called by chat's
+  compare enricher (search-result URLs) and the coding agent (model URLs); `internal/research/runs` intents carry
+  planner URLs and the platform's own site; `internal/research/fetch` is the model's tool. A victim is never punished.
+- The reporter decides "internal" itself (`internalHostOf`: syntax, then DNS), so a caller only says a user URL failed.
+
 ## Search invariants (ADR-210)
 
 - `POST /research/search` without `providerId` runs EVERY enabled + ACTIVE provider in parallel and returns only after all settled (success, failure or `min(timeoutMs, 20 s)`). No quorum, no early return, no hard-coded provider count.

@@ -1370,3 +1370,53 @@ Every model list writes "1M context · 750B params" beside the name. Rules for k
   the same model key (never its window): `buildModelSizeLookup`.
 - **Not yet shown**: the public marketing model pages (`/supported-models`, provider pages; their data is server-side
   from connector-service) and the plan model-access editor (its `exposedModels` list is never populated by the page).
+
+## Abuse protection: the admin screen, the user's history and the refusal (ADR-233, 2026-11-28)
+
+- **`/admin/security/abuse`** ("Abuse protection", sidebar `nav.adminSecurityAbuse`) is a SIBLING of the Sign-up
+  protection page, not a section of it: that page is about unauthenticated sign-up and already holds five cards, and
+  its form is keyed by its own enum. Same gates: route `ADMIN_SYSTEM_VIEW`, saving `ADMIN_CREDIT_MANAGE` (without it
+  the whole form is read-only). It reuses the `adminSecurity.*` save, saved, loading and range-error copy.
+- Cards: the kill switch first, then triggers, suspension ladder, record retention. Controller
+  `useAdminAbuseSettingsPage` composes `useSystemSettings`, `useAbuseSettingsForm`, `useSaveAbuseSettings`; one PUT per
+  changed key. An empty number clears the row (default applies); `0` retention days is a real value (keep for ever).
+- **The bounds mirror the service on purpose.** auth-service reads an out-of-range value as the DEFAULT without any
+  error, so a looser form would "save" a number that does nothing. `admin-abuse.utility.test.ts` reads
+  `abuse-defense.constants.ts` and fails on any drift in keys, defaults or bounds. The switch is read as the service
+  reads it: empty is ON, any word but `true` is OFF.
+- **User history:** `UserAbusePanel` (keyed by user id) inside the user detail dialog reads
+  `GET /admin/users/:userId/abuse` (`useAdminUserAbuse`, `ADMIN_USERS_MANAGE`, the users page's own permission). It is
+  read-only: lifting stays the existing Unban button. An unknown signal code is shown as the server wrote it (an audit
+  trail drops nothing). A test that renders `UserDetailDialog` needs a query provider or must mock the panel.
+- **Sign-up refusal:** `403 SIGNUP_UNAVAILABLE` -> `SignupFailureReason.SIGNUP_UNAVAILABLE`, copy
+  `auth.signupUnavailable.*` plus the request reference; no sign-in / reset buttons in the alert (nothing says an
+  account exists; the form's own Sign in link stays). It gives no reason, names no device and promises no retry
+  (rules/43); `signup-unavailable.test.ts` keeps it that way. Never render the backend message.
+- Copy for all three: `locales/abuse-defense-translations.ts` (13 locales).
+
+## Mixed-direction text (2026-11-29)
+
+Arabic answers on the English UI were laid out left to right, because nothing set
+a direction. Direction now comes from the **text**, per block, not from the UI
+locale.
+
+- `utilities/text-direction.utility.ts` is the one rule: RTL when the first
+  strong letter is RTL **or** RTL letters are at least 30% of all letters. Inline
+  code and URLs do not vote; no letters means inherit. `dir="auto"` alone is not
+  enough (first letter only), so do not use it for rendered text. Text fields are
+  the exception: `textFieldDirection(value)` (`auto`, unset while empty).
+- Markdown: `lib/markdown/rehype-text-direction.ts` runs **last** (raw →
+  sanitize → highlight → direction) in `MarkdownRenderer` and
+  `PublicMarkdownRenderer`. The sanitize schema allows **no** `dir`, so model
+  HTML cannot set one.
+- Code and `pre` are always `ltr` and isolated; Latin links, `kbd` and citation
+  chips are isolated.
+- A list item that reads the other way than its list keeps the list's `dir` (the
+  marker follows the item's `dir`, and would leave the padded gutter) and puts
+  its own direction on an inner `<bdi>`.
+- Unrendered text (user bubble, streaming answer, raw reasoning) uses
+  `components/chat/bidi-plain-text.tsx` (one direction per line), never a bare
+  `whitespace-pre-wrap` element.
+- Layout uses logical classes only (`ps-*`, `border-s-*`, `text-start`).
+
+Details: `docs/05-frontend/mixed-direction-text.md`.

@@ -1,3 +1,5 @@
+import { EgressBlockReason } from '../../../common/enums/egress-block-reason.enum';
+
 /** Ports a user-supplied https URL may use. 443 is the default and 8443 the common alternative. */
 export const EGRESS_ALLOWED_PORTS: readonly number[] = [443, 8443];
 export const EGRESS_URL_MAX_LENGTH = 2048;
@@ -36,6 +38,18 @@ export const EGRESS_DENIED_HOST_SUFFIXES: readonly string[] = [
   '.svc',
   '.cluster.local',
 ];
+
+/**
+ * The syntactic refusals that mean the host IS an internal name or address (an IP literal in any
+ * notation, a local or single-label name). A scheme, port, userinfo or length refusal says nothing
+ * about the host, so it is not here: that is a typo or a malformed link, not a probe (ADR-233).
+ */
+export const EGRESS_INTERNAL_BLOCK_REASONS: ReadonlySet<EgressBlockReason> = new Set([
+  EgressBlockReason.IP_LITERAL,
+  EgressBlockReason.LOCAL_NAME,
+  EgressBlockReason.SINGLE_LABEL,
+  EgressBlockReason.NUMERIC_TLD,
+]);
 
 /** Request headers a caller may never set: they decide framing, routing or identity. */
 export const EGRESS_DENIED_REQUEST_HEADERS: readonly string[] = [

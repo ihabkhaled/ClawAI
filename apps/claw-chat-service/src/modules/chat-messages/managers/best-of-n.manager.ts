@@ -1,3 +1,4 @@
+import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
 import { Injectable, Logger } from '@nestjs/common';
 import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
@@ -335,6 +336,7 @@ export class BestOfNManager {
           startTime,
           researchEvidence,
           userId,
+          new Set(resolvedModels).size,
         ).then(
           (value) => {
             this.safeEmitStage(threadId, {
@@ -409,6 +411,7 @@ export class BestOfNManager {
     _globalStartTime: number,
     _researchEvidence: string,
     _userId: string,
+    readingLanes: number,
   ): Promise<CandidateResult> {
     const candidateStart = Date.now();
     const parsed = parseJudgeModel(model);
@@ -420,6 +423,9 @@ export class BestOfNManager {
       provider,
       model: parsed.model.length > 0 ? parsed.model : model,
       ledgerContext: TokenLedgerContext.BEST_OF_N,
+      // Each candidate is the user's own request, so a whole-document request is carried out part by part.
+      longIo: LongIoPolicy.FULL,
+      readingLanes,
       paygCall: {
         workflow: PAYG_WORKFLOW_BEST_OF_N,
         requestId: `best-of-n:candidate:${randomUUID()}`,

@@ -3,6 +3,7 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ResearchErrorCode } from '../../../common/enums/research-error-code.enum';
 import { BusinessException } from '../../../common/errors/business.exception';
 import { EntityNotFoundException } from '../../../common/errors/entity-not-found.exception';
+import { AbuseSignalReporter } from '../../../common/services/abuse-signal-reporter.service';
 import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
 import { toInputJson } from '../../../common/utilities/prisma-json.utility';
 import { assertSafeOutboundUrl } from '../../../common/utilities/url-safety.utility';
@@ -60,6 +61,7 @@ export class RuntimeCrawlManager {
     private readonly pages: RuntimeCrawlPageRepository,
     private readonly crawler: SiteCrawlManager,
     private readonly fetchService: FetchService,
+    private readonly abuseSignals: AbuseSignalReporter,
   ) {}
 
   /**
@@ -68,7 +70,7 @@ export class RuntimeCrawlManager {
    * runs inside the POST (rule 50 item 5).
    */
   async start(userId: string, dto: StartRuntimeCrawlDto): Promise<RuntimeCrawlStartView> {
-    this.assertSafeStartUrl(dto.url);
+    this.assertSafeStartUrl(userId, dto.url);
     const config = await this.configService.get();
     const limits = await this.limits.resolve(userId, dto, config);
     const profile =
@@ -130,10 +132,12 @@ export class RuntimeCrawlManager {
    * only the first layer: `FetchService` re-checks the URL and every redirect
    * hop, and a hostname that resolves private is that layer's job (TD-031).
    */
-  private assertSafeStartUrl(url: string): void {
+  private assertSafeStartUrl(userId: string, url: string): void {
     try {
       assertSafeOutboundUrl(url, { allowPrivateHosts: false });
     } catch (error) {
+      // The URL is the USER's: one that points inside our network is a probe (ADR-233).
+      this.abuseSignals.reportRefusedUserUrl(userId, url);
       throw new BusinessException(
         'research.runtimeCrawl.unsafeUrl',
         ResearchErrorCode.UNSAFE_URL,
@@ -167,6 +171,8 @@ export class RuntimeCrawlManager {
         page: toPageView({ ...row, id: '', runId: run.id, createdAt: new Date() }),
       };
     } catch (error) {
+      // A name that passed the syntax check but resolves inside our network fails here (ADR-233).
+      this.abuseSignals.reportRefusedUserUrl(run.userId, run.startUrl);
       const failed = await this.fail(
         run.id,
         this.codeOf(error),
@@ -213,6 +219,11 @@ export class RuntimeCrawlManager {
           warnings,
         );
         return;
+      }
+      if (outcome.length === 0) {
+        // Not even the start URL the USER named could be read: if it points inside our
+        // network, that is a probe (ADR-233). A public page that failed counts for nothing.
+        this.abuseSignals.reportRefusedUserUrl(run.userId, run.startUrl);
       }
       await this.storeOutcome(run, outcome, warnings, config);
     } catch (error) {

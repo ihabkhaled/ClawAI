@@ -1,6 +1,10 @@
 import type { Direction } from '@/enums/direction.enum';
 import type { Locale } from '@/enums/locale.enum';
 import type { CostClass } from '@/enums/router-models.enum';
+import type {
+  AdminAbuseTranslation,
+  SignupUnavailableTranslation,
+} from '@/types/abuse-defense-i18n.types';
 import type { AdminSessionsSectionTranslation } from '@/types/admin-sessions-i18n.types';
 import type {
   AdminSecurityTranslation,
@@ -22,6 +26,8 @@ export type TranslationDictionary = {
   adminSessions: AdminSessionsSectionTranslation;
   /** Admin "Sign-up protection" page and the linked-accounts view (anti-abuse-translations.ts). */
   adminSecurity: AdminSecurityTranslation;
+  /** Admin "Abuse protection" page and the user dialog's abuse history (abuse-defense-translations.ts). */
+  adminAbuse: AdminAbuseTranslation;
   /** Plugins and MCP access: sidebar, plan editor and upgrade label. */
   pluginsAccess: PluginsAccessLocaleTranslation;
   /** Plugins inside a conversation: the @ picker, call timeline and notices. */
@@ -108,6 +114,8 @@ export type TranslationDictionary = {
   auth: {
     /** The browser check and the anti-abuse refusals (anti-abuse-translations.ts). */
     botCheck: BotCheckAuthTranslation;
+    /** 403 SIGNUP_UNAVAILABLE, with no reason given (abuse-defense-translations.ts). */
+    signupUnavailable: SignupUnavailableTranslation;
     /** A 429 on a sign-in / sign-up route, with the server's Retry-After in minutes. */
     rateLimit: {
       tryAgainInMinutes: string;
@@ -388,6 +396,8 @@ export type TranslationDictionary = {
     adminSecuritySessions: string;
     /** Sign-up protection (anti-abuse settings, 2026-11-27). */
     adminSecuritySignup: string;
+    /** Abuse protection (auto-suspension settings, ADR-233). */
+    adminSecurityAbuse: string;
     adminPaymentGateways: string;
     adminSmartRouter: string;
     adminModelCosts: string;

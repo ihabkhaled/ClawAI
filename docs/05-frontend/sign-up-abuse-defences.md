@@ -54,6 +54,10 @@ touch support and a canvas-drawing hash → 64-hex `fingerprint`; plus a random 
 | DISPOSABLE_EMAIL (400)           | on the email field; alert "Some details need fixing"                                 |
 | EMAIL_DOMAIN_UNDELIVERABLE (400) | on the email field; alert "Some details need fixing"                                 |
 | SIGNUP_TEMPORARILY_LIMITED (429) | alert "Sign-ups are paused", minutes from `Retry-After` (`resolveRetryAfterMessage`) |
+| SIGNUP_UNAVAILABLE (403)         | alert "We couldn't create your account" with the request reference, no extra links   |
+
+SIGNUP_UNAVAILABLE (ADR-233, copy `auth.signupUnavailable.*` in `abuse-defense-translations.ts`) gives no reason, names
+no device and promises no retry (rules/43); `signup-unavailable.test.ts` checks every locale.
 
 SIGNUP_TEMPORARILY_LIMITED is matched by code before the bare-429 fallback: it is the platform pausing
 sign-ups, not this person retrying. Toasts translate the same codes (`api-error-message.utility.ts`).
@@ -89,6 +93,20 @@ refusal in every locale.
   opens `UserLinkedAccountsDialog` → `GET /api/v1/admin/users/:id/linked-accounts` (`ADMIN_USERS_MANAGE`,
   same as the page). Each row: email, status, banned badge, registered date, reasons (same device, same
   device ID, same sign-up network). An unknown reason code is dropped, never shown raw.
+
+## Abuse protection and abuse history (ADR-233)
+
+- **`/admin/security/abuse`** ("Abuse protection", sidebar `nav.adminSecurityAbuse`), a sibling of Sign-up protection:
+  that page is about unauthenticated sign-up and is already five cards. Same gates (`ADMIN_SYSTEM_VIEW` to read,
+  `ADMIN_CREDIT_MANAGE` to save). It edits every `security.abuse.*` key: the kill switch first, then the counting
+  window and three thresholds, the three suspension lengths and the repeat window, and the signal retention days
+  (`0` keeps them for ever). Each number shows its default and allowed range and is refused outside it, because
+  auth-service would silently use the default. An empty number clears the row.
+- **Abuse history** in the user detail dialog (`UserAbusePanel`, `GET /api/v1/admin/users/:userId/abuse`,
+  `ADMIN_USERS_MANAGE`): suspensions (step, reason, from/to, running / lifted by whom and when / served, evidence
+  counts), recent signals (code, whether it can suspend, count, source, time), the banned-device and replayed-token
+  flags, and a line when automatic suspension is switched off. Loading, error with retry and empty states. Read-only;
+  lifting is the existing Unban button.
 
 ## CSP
 

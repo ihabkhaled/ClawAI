@@ -8,6 +8,7 @@ import {
   Wrench,
   Trophy,
   ShieldCheck,
+  ShieldAlert,
   Coins,
   Users,
   Plug,
@@ -286,6 +287,11 @@ export const SIDEBAR_NAV_ITEMS: SidebarItem[] = [
         labelKey: 'nav.adminSecuritySignup',
         href: ROUTES.ADMIN_SECURITY_SIGNUP,
         icon: ShieldCheck,
+      },
+      {
+        labelKey: 'nav.adminSecurityAbuse',
+        href: ROUTES.ADMIN_SECURITY_ABUSE,
+        icon: ShieldAlert,
       },
       {
         labelKey: 'nav.adminSmartRouter',

@@ -387,6 +387,11 @@
       "route": "/admin/runtime-progress"
     },
     {
+      "file": "apps/claw-frontend/src/app/(portal)/admin/security/abuse/page.tsx",
+      "kind": "page",
+      "route": "/admin/security/abuse"
+    },
+    {
       "file": "apps/claw-frontend/src/app/(portal)/admin/security/sessions/page.tsx",
       "kind": "page",
       "route": "/admin/security/sessions"

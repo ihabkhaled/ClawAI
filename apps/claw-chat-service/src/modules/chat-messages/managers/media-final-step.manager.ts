@@ -64,6 +64,18 @@ export class MediaFinalStepManager {
     }
   }
 
+  /**
+   * The Stop state of the orchestrated turn running on this thread here, if one is. It stays true after the abort, for
+   * the whole turn, so a later tier or stage of the same turn does not start reading again after a Stop.
+   */
+  turnStop(threadId: string): (() => boolean) | undefined {
+    const controller = this.turns.get(threadId);
+    return controller === undefined
+      ? undefined
+      : () =>
+          controller.signal.aborted && !StreamCancellationService.wasReplaced(controller.signal);
+  }
+
   /** Links the media a final step made to the message that was saved for it (image, video, audio). */
   async linkSaved(
     final: MediaFinalStepResult | undefined,

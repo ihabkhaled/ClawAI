@@ -12,6 +12,7 @@ import consensus_execution_manager_source from '../managers/consensus-execution.
 import escalation_chain_manager_source from '../managers/escalation-chain.manager.ts?raw';
 import compare_judge_manager_source from '../managers/compare-judge.manager.ts?raw';
 import judge_referee_manager_source from '../managers/judge-referee.manager.ts?raw';
+import mode_execution_gateway_manager_source from '../managers/mode-execution-gateway.manager.ts?raw';
 import chat_messages_service_source from '../services/chat-messages.service.ts?raw';
 import best_of_n_message_dto_source from '../dto/best-of-n-message.dto.ts?raw';
 import consensus_message_dto_source from '../dto/consensus-message.dto.ts?raw';
@@ -44,6 +45,7 @@ const SOURCES: Readonly<Record<string, string>> = {
   'managers/escalation-chain.manager.ts': escalation_chain_manager_source,
   'managers/compare-judge.manager.ts': compare_judge_manager_source,
   'managers/judge-referee.manager.ts': judge_referee_manager_source,
+  'managers/mode-execution-gateway.manager.ts': mode_execution_gateway_manager_source,
   'services/chat-messages.service.ts': chat_messages_service_source,
   'dto/best-of-n-message.dto.ts': best_of_n_message_dto_source,
   'dto/consensus-message.dto.ts': consensus_message_dto_source,
@@ -146,6 +148,56 @@ describe('orchestration parity with normal chat', () => {
         return;
       }
       expect(text).not.toContain('api/v1/ollama/generate');
+    });
+  });
+
+  // "Read it all, write it all" on every surface (ADR-231 amendment, 2026-11-28): a surface that stops reading
+  // oversized files in parts or continuing a cut answer, or a new lab call nobody classified, fails here.
+  describe('read it all, write it all', () => {
+    it.each(LAB_MANAGERS)('every model call of lab %s says how it reads and continues', (name) => {
+      const text = source(`managers/${name}.manager.ts`);
+      const calls = text.match(/modeExecutionGateway\.run\(\{/g)?.length ?? 0;
+      expect(calls).toBeGreaterThan(0);
+      expect(text.match(/longIo: LongIoPolicy\./g)?.length ?? 0).toBe(calls);
+    });
+
+    it('the compare judge grades only: it never reads in parts or continues its verdict', () => {
+      expect(source('managers/compare-judge.manager.ts')).toContain('longIo: LongIoPolicy.NONE');
+    });
+
+    it.each(COMPARE_FAMILY_MANAGERS)(
+      '%s reads and continues through the shared manager',
+      (name) => {
+        const text = source(`managers/${name}.manager.ts`);
+        expect(text).toContain('SurfaceLongIoManager');
+        expect(text).toContain('this.longIo.read(');
+        expect(text).toContain('this.longIo.finish(');
+        expect(text).not.toContain('LongInputReaderManager');
+        expect(text).not.toContain('LongOutputManager');
+      },
+    );
+
+    it('only Compare holds credit before reading, and it gives a reading lane’s hold back first', () => {
+      const others = [
+        ...LAB_MANAGERS,
+        'consensus-execution',
+        'escalation-chain',
+        'mode-execution-gateway',
+      ];
+      for (const name of others) {
+        expect(source(`managers/${name}.manager.ts`), name).not.toMatch(
+          /reserveCompareLane|reserveCredit/u,
+        );
+      }
+      expect(source('managers/parallel-execution.manager.ts')).toMatch(
+        /await this\.releaseHoldsOfReadingLanes\(laneHolds, fits\);\s+return this\.executeAllModels\(/u,
+      );
+    });
+
+    it('the mode gateway reads and continues for the labs through the same manager', () => {
+      const text = source('managers/mode-execution-gateway.manager.ts');
+      expect(text).toContain('this.longIo.read(');
+      expect(text).toContain('this.longIo.finish(');
     });
   });
 

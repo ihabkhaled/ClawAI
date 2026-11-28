@@ -36,7 +36,7 @@ token can count towards suspending that account. Everything below follows from t
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
 | `RATE_LIMIT_TRIPPED`   | auth-service global exception filter: a 429 on a request that carried a valid access token                 | yes                      | The global throttler keys an authenticated request on the user id, so the budget spent is the account's own.       |
 | `FORBIDDEN_PROBE`      | the same filter: Nest's plain `ForbiddenException` from the role / permission guards, with a valid token   | yes                      | A token asking for routes it may not use. A `BusinessException` 403 (self-ban, banned account) is not a probe.     |
-| `SSRF_REFUSED`         | `POST /internal/abuse/signals` (service token): another service reports its SSRF guard refused the account | yes                      | Reportable by any service; **no service calls it yet** (open item).                                                |
+| `SSRF_REFUSED`         | `POST /internal/abuse/signals` (service token): another service reports its SSRF guard refused the account | yes                      | Reported by live, plugin, research and workspace since 2026-11-28 (amendment "signal reporters").                  |
 | `TOKEN_REUSE`          | `TokenSessionManager.rotate`: a refresh token replayed after rotation (past the 30 s grace)                | **never**                | Whoever replays a token is not the account's authenticated self; the family is revoked and an admin sees the flag. |
 | `BANNED_DEVICE_SIGNIN` | `LoginScreeningService.recordSuccess`: an existing account signed in on a device a banned account used     | **never**                | Family and office machines are shared. Flag for an administrator, nothing else.                                    |
 
@@ -143,7 +143,8 @@ address only).
   suspension is reported `ALREADY_BLOCKED`, and nothing is downgraded.
 - Detection needs Redis (counters fail open: no counting, no suspension, the request is unaffected). Signals are
   stored at most once a minute per (account, code), so a flood costs a row a minute, not a row a request.
-- `abuse_signals` has no retention job yet (bounded growth: one row a minute per active flood).
+- `abuse_signals` has no retention job yet (bounded growth: one row a minute per active flood). Superseded by the
+  amendment "admin screen and retention" below.
 - Other services must call the internal route to feed `SSRF_REFUSED` (and any per-service 429 / 403 signal); until
   they do, only auth-service's own authenticated 429s and 403s count.
 - Deploy: the additive migration `20261128120000_abuse_auto_suspension_and_banned_devices` must be applied before the
@@ -154,3 +155,85 @@ address only).
 A change to the throttler key (if it stopped being the user id for authenticated requests, 429 would no longer be the
 account's own act), a second way to sign in that skips `AccountBanGateService`, a service that starts reporting signals,
 or a decision to let automation ban permanently.
+
+## Amendment 2026-11-28: signal reporters
+
+Supersedes "no service calls it yet" in section 1 and the matching consequence above. Four services now report
+`SSRF_REFUSED` to `POST /api/v1/internal/abuse/signals`.
+
+### The bar a report must clear
+
+A report is sent only when all three hold:
+
+1. the request is authenticated (no user id, no report);
+2. **the user supplied the URL**, on a route where no platform code and no model can put its own URL;
+3. the refused target points **inside** our network: an IP literal or a name that is internal, or a DNS answer that is
+   not public. A typo, a dead name, plain http or an odd port on a public host, a 404, a timeout or a robots refusal is
+   not one.
+
+Point 2 is the "a victim is never punished" rule applied to provenance. A URL that a search engine returned, a model
+wrote or the platform built is not the account's act, even when the account's token carried it.
+
+Each reporter is a small per-service class (no new shared export, which would crash running dev containers). It returns
+at once, uses a 2 s timeout, swallows every failure with one warning, sends at most one report per (code, user) per
+minute per process (bounded map, 10,000 entries), and logs the host only. No new environment variable:
+every service already had `AUTH_SERVICE_URL` and `INTER_SERVICE_AUTH_TOKEN`.
+
+**Effective trigger:** with one report a minute per process, the default `ssrfRefusals` of 10 in 15 minutes means
+probing in ten separate minutes of one window. A burst of a thousand probes in one minute counts once per process. All
+four reporting services run one replica.
+
+### Who reports
+
+| Service           | User-supplied URL                                                        | Judged by                                       |
+| ----------------- | ------------------------------------------------------------------------ | ----------------------------------------------- |
+| live-service      | a pasted HLS playlist (`POST /live/sources/resolve`, session create)     | the guard: literal or DNS answer not public     |
+| plugin-service    | own MCP server: register, and refresh (a later DNS flip)                 | egress refusal: internal name or private answer |
+| research-service  | the runtime crawl start URL (`POST /research/crawl/runs`)                | host syntax, then DNS                           |
+| workspace-service | a typed `baseUrl` on `POST /workspace/oauth/test-pat`, only when refused | host syntax only (no DNS)                       |
+
+### Deliberately not reported (provenance unknown, or not the user's act)
+
+- research-service `POST /research/fetch`: chat-service's compare enricher calls it with the user's token for
+  **search-result** URLs, and the coding agent's web tool and local crawler call it with model-chosen ones.
+- research-service `internal/research/runs`: chat's `intent` can carry URLs the research planner wrote, and the
+  platform's own site (the "what is this app" crawl; `.env.example` has `PUBLIC_SITE_URL=https://claw.local`, an
+  internal name). Reporting there would have suspended users for asking about the product.
+- `internal/research/fetch` and plugin-service's `web-fetch` tool: the model picks the URL.
+- `POST /research/runs`: administrators only, who are never suspended.
+- Redirect hops, crawled links, search hits, the live HLS proxy and workers (a public stream is shared by viewers who
+  did not choose it), platform links and CDNs, plugin curated servers and GitHub import (fixed hosts), admin-set
+  connector, provider and discovery base URLs, provider-returned image links, and every service-to-service URL.
+- A plugin tool call to a stored server that now resolves inside: refused, not counted (register and refresh count).
+
+### Open item: chat's pasted links
+
+The main real-world path, a user pasting an internal URL into chat, is refused by research-service but **not
+counted**, because only chat-service knows which URLs the user typed. The fix is an additive field on the two
+internal research DTOs (for example `userTypedUrls`), filled by chat-service only from the URLs detected in the
+user's own typed message, never from the planner, the self-site crawl, quotes, attachments or tool arguments;
+research-service then reports a failed URL only when it is in that list. A direct API probe of `POST /research/fetch`
+stays uncounted until its platform callers move to a route that states provenance.
+
+## Amendment 2026-11-28: admin screen and retention
+
+Supersedes the consequence "`abuse_signals` has no retention job yet" and closes the gaps that left these controls
+reachable by API only.
+
+- **Tenth setting `security.abuse.signalRetentionDays`:** default 90, bounds 0 - 3,650, **0 = keep for ever**. Absent,
+  empty, unparseable or out of range reads as 90, never as 0, so a typo cannot switch deletion off. The `abuse-defense`
+  seeder is now **v2**, so installs that ran v1 get the row; existing rows are not overwritten.
+- **Retention job** (`AbuseSignalRetentionService`, every 6 hours): deletes `abuse_signals` rows older than the
+  setting, oldest first, by the indexed `created_at` (no migration): 1,000 ids per batch, at most 50 batches a run, one
+  replica at a time under a Redis lock; Redis down skips the run. `abuse_suspensions` is never deleted. Consequence:
+  the admin view's all-time flags (`bannedDeviceSignins`, `tokenReuseEvents`) count only the rows still kept.
+- **Admin screen `/admin/security/abuse`**, a sibling of Sign-up protection rather than a section of it (that page is
+  about unauthenticated sign-up and already holds five cards). Kill switch first; every `security.abuse.*` key with its
+  default and range. Same permissions as the other security settings: view `ADMIN_SYSTEM_VIEW`, save
+  `ADMIN_CREDIT_MANAGE`. The settings API validates only the key shape and a 2,048-character limit, so the bounds are
+  enforced by the screen (a frontend test fails if they drift from the service). A direct API write outside them still
+  reads as the default.
+- **Abuse history** in the admin user detail dialog, over the existing `GET /admin/users/:userId/abuse`
+  (`ADMIN_USERS_MANAGE`). Read-only; lifting stays the unban action.
+- **`SIGNUP_UNAVAILABLE` has its own translated sign-up message** (13 locales) that gives no reason, names no device and
+  promises no retry (rules/43).

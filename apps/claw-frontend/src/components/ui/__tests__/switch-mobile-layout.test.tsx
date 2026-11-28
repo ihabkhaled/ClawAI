@@ -10,3 +10,17 @@ describe('Switch mobile layout', () => {
     expect(screen.getByRole('switch', { name: 'Setting' })).toHaveClass('h-11', 'w-11');
   });
 });
+
+describe('Switch in right-to-left', () => {
+  it('slides the knob toward the start in RTL, so it stays inside the track', () => {
+    const { rerender } = render(<Switch checked onCheckedChange={vi.fn()} aria-label="Setting" />);
+    const knob = (): Element | null =>
+      screen.getByRole('switch', { name: 'Setting' }).firstElementChild;
+
+    expect(knob()).toHaveClass('translate-x-5', 'rtl:-translate-x-5');
+
+    rerender(<Switch checked={false} onCheckedChange={vi.fn()} aria-label="Setting" />);
+    expect(knob()).toHaveClass('translate-x-0');
+    expect(knob()).not.toHaveClass('rtl:-translate-x-5');
+  });
+});

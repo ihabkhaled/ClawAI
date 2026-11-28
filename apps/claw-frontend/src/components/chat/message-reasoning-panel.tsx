@@ -2,6 +2,7 @@
 
 import { Brain, ChevronDown } from 'lucide-react';
 
+import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { useTranslation } from '@/lib/i18n';
 import type { MessageReasoningPanelProps } from '@/types/component.types';
 
@@ -34,9 +35,10 @@ export function MessageReasoningPanel({
       {/* `whitespace-pre-wrap` and not the markdown renderer: this is the
           model's raw thinking, and rendering it as markdown would execute its
           formatting accidents as layout. */}
-      <p className="text-muted-foreground max-h-96 overflow-y-auto px-3 pb-3 text-xs leading-relaxed whitespace-pre-wrap">
-        {reasoning}
-      </p>
+      <BidiPlainText
+        content={reasoning}
+        className="text-muted-foreground max-h-96 overflow-y-auto px-3 pb-3 text-xs leading-relaxed"
+      />
     </details>
   );
 }

@@ -341,6 +341,17 @@ Everything that reaches a host a user or a manifest named goes through `SafeEgre
 - Per-call defaults come from `PluginSetting` (`call.timeoutMs` 30 s, `call.maxResultBytes` 256 KB); a tool's own manifest
   limits apply when lower. A server's tool list is capped at 512 KB, 64 tools, 16 KB per schema and 1024 characters per description.
 
+### Reporting refused server URLs (ADR-233)
+
+Registering or refreshing **your own** MCP server with a URL that points inside the network reports `SSRF_REFUSED` for
+the owner to auth-service (`modules/mcp-servers/clients/abuse-signal.client.ts`). "Inside" means an IP literal, a
+local or single-label name (judged on the host even when the scheme or port was refused first), or a DNS answer that is
+not public (`McpFailure.blockedInternal`). The user-facing error does not change. Not reported: typos, scheme, port,
+userinfo or length refusals on a public host, DNS failures, timeouts, redirects, curated servers (an administrator's),
+GitHub import (fixed hosts), the `web-fetch` tool (the model picks the URL) and a tool call to a stored server that now
+resolves inside (refused, not counted; a refresh counts it). Fire and forget with a 2 s timeout; one report per user per
+minute per process; the log line names the host only.
+
 ## Plugin import (ADR-186)
 
 Routes under `/api/v1/plugins/imports` (module `plugin-import`). Writes need `PLUGINS_INSTALL`, reads `PLUGINS_USE`; the plan gate (`allowPlugins`) applies to previews and confirm; every row is scoped by the JWT user. Responses are `private, no-store`.

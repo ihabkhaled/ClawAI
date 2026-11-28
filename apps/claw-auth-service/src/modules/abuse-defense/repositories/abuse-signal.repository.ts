@@ -39,6 +39,28 @@ export class AbuseSignalRepository {
     });
   }
 
+  /**
+   * Deletes up to `limit` buckets created before `cutoff`, oldest first, and returns how many went.
+   * `deleteMany` has no LIMIT, so the ids are read first (through the `created_at` index) and
+   * deleted by id: every call is one bounded statement, never a table-wide delete. `created_at`
+   * is within a minute of `bucket_start`, which has no index of its own.
+   */
+  async deleteOlderThan(cutoff: Date, limit: number): Promise<number> {
+    const stale = await this.prisma.abuseSignal.findMany({
+      where: { createdAt: { lt: cutoff } },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+      select: { id: true },
+    });
+    if (stale.length === 0) {
+      return 0;
+    }
+    const result = await this.prisma.abuseSignal.deleteMany({
+      where: { id: { in: stale.map((row) => row.id) } },
+    });
+    return result.count;
+  }
+
   /** Every event of one code ever stored for the account (bucket counts added up). */
   async totalFor(userId: string, code: AbuseSignalCode): Promise<number> {
     const result = await this.prisma.abuseSignal.aggregate({

@@ -1,3 +1,4 @@
+import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
 import { Injectable, Logger } from '@nestjs/common';
 import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
@@ -407,6 +408,7 @@ export class TaskDecompositionManager {
       provider,
       model: parsed.model.length > 0 ? parsed.model : model,
       ledgerContext: TokenLedgerContext.TASK_DECOMPOSITION,
+      longIo: LongIoPolicy.NOTES,
       paygCall: {
         workflow: PAYG_WORKFLOW_TASK_DECOMPOSITION,
         requestId: `task-decomposition:decompose:${randomUUID()}`,
@@ -567,6 +569,7 @@ Return a JSON array of sub-tasks. Each sub-task must have: title (string), instr
       provider,
       model: parsed.model.length > 0 ? parsed.model : model,
       ledgerContext: TokenLedgerContext.TASK_DECOMPOSITION,
+      longIo: LongIoPolicy.NOTES,
       paygCall: {
         workflow: PAYG_WORKFLOW_TASK_DECOMPOSITION,
         requestId: `task-decomposition:sub-task:${randomUUID()}`,
@@ -624,6 +627,7 @@ Provide a unified, coherent response that integrates all sub-task results into a
       provider,
       model: parsed.model.length > 0 ? parsed.model : model,
       ledgerContext: TokenLedgerContext.TASK_DECOMPOSITION,
+      longIo: LongIoPolicy.NOTES,
       paygCall: {
         workflow: PAYG_WORKFLOW_TASK_DECOMPOSITION,
         requestId: `task-decomposition:merge:${randomUUID()}`,

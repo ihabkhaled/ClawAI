@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { modelCanCallMediaTools } from '@claw/shared-utilities';
 import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
@@ -31,12 +31,18 @@ import type {
 } from '../types/consensus.types';
 import type { ParallelModelResponse, ParallelModelTarget } from '../types/parallel.types';
 import type { AssembledContext } from '../types/context.types';
-import type { ThreadSettings } from '../types/execution.types';
+import type { LlmResponse, ThreadSettings } from '../types/execution.types';
 import type { ResearchTranscript } from '../types/research-transcript.types';
 import { ChatExecutionManager } from './chat-execution.manager';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import type { PluginRef } from '../types/plugin-tools.types';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
+import { SurfaceLongIoManager } from './surface-long-io.manager';
+import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
+import { MEDIA_STOPPED_TEXT } from '../constants/media-tools.constants';
+import type { LongInputResult, LongLane } from '../types/long-input.types';
+import type { PaygCallOptions } from '../types/payg.types';
+import { continuationPaygCall, isStoppedReading } from '../utilities/long-input.utility';
 import { resolveContextTurnText } from '../utilities/attachment-only-turn.utility';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { MODE_HISTORY_MESSAGE_LIMIT } from '../constants/chat-context-gateway.constants';
@@ -59,6 +65,9 @@ export class ConsensusExecutionManager {
     private readonly accessControlService: AccessControlService,
     private readonly localModelSelection?: LocalModelSelectionService,
     private readonly mediaFinalStep?: MediaFinalStepManager,
+    // Reads a file a candidate cannot hold in parts and continues a cut candidate (ADR-231). Optional so hand-built
+    // specs keep their shape; without it a candidate answers from the shared fitted cut, as before.
+    @Optional() private readonly longIo?: SurfaceLongIoManager,
   ) {
     this.timeoutMs = AppConfig.get().OLLAMA_GENERATE_TIMEOUT_MS;
   }
@@ -129,6 +138,7 @@ export class ConsensusExecutionManager {
         models,
         context,
         threadSettings,
+        consensusGroupId,
       );
 
       await this.storeModelMessages(threadId, consensusGroupId, responses, enrichment.transcript);
@@ -184,6 +194,7 @@ export class ConsensusExecutionManager {
     models: ParallelModelTarget[],
     context: AssembledContext,
     threadSettings: ThreadSettings | undefined,
+    runKey: string,
   ): Promise<{ responses: ParallelModelResponse[]; completedResponses: ParallelModelResponse[] }> {
     this.safeEmitStage(threadId, {
       label: 'Dispatching candidates',
@@ -191,7 +202,13 @@ export class ConsensusExecutionManager {
       detail: `${String(models.length)} models in parallel`,
       stageId: 'consensus:dispatch',
     });
-    const responses = await this.executeAllModels(threadId, models, context, threadSettings);
+    const responses = await this.executeAllModels(
+      threadId,
+      models,
+      context,
+      threadSettings,
+      runKey,
+    );
     const completedResponses = responses.filter((r) => r.status === 'completed');
     this.safeEmitStage(threadId, {
       label: 'Dispatching candidates',
@@ -282,9 +299,18 @@ export class ConsensusExecutionManager {
     models: ParallelModelTarget[],
     context: AssembledContext,
     threadSettings: ThreadSettings | undefined,
+    runKey?: string,
   ): Promise<ParallelModelResponse[]> {
     const promises = models.map((target, index) =>
-      this.executeWithTimeout(threadId, target, index + 1, models.length, context, threadSettings),
+      this.executeWithTimeout(
+        threadId,
+        target,
+        index + 1,
+        models.length,
+        context,
+        threadSettings,
+        runKey,
+      ),
     );
     const settled = await Promise.allSettled(promises);
     return settled.map((result, index) => {
@@ -307,6 +333,7 @@ export class ConsensusExecutionManager {
     totalCandidates: number,
     context: AssembledContext,
     threadSettings: ThreadSettings | undefined,
+    runKey = threadId,
   ): Promise<ParallelModelResponse> {
     const stageId = `consensus:candidate:${String(candidateIndex)}`;
     this.safeEmitStage(threadId, {
@@ -315,7 +342,24 @@ export class ConsensusExecutionManager {
       detail: `${target.provider}/${target.model}`,
       stageId,
     });
-    const modelPromise = this.executeSingleModel(target, context, threadSettings).then((result) => {
+    const lane = this.laneOf(runKey, target);
+    // Reading comes before the candidate's clock: it has its own bounds (parts, parallelism, Stop). The clock times
+    // the first answer only; continuing a cut answer is bounded by its own rounds.
+    const read = await this.readCandidateInput(target, context, threadSettings, {
+      requestKey: `${runKey}:C${String(candidateIndex)}`,
+      readingLanes: totalCandidates,
+      lane,
+    });
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+    const timeoutPromise = new Promise<never>((_resolve, reject) => {
+      timeoutHandle = setTimeout(
+        () => reject(new Error(`Timeout after ${String(this.timeoutMs)}ms`)),
+        this.timeoutMs,
+      );
+    });
+    const modelPromise = this.executeSingleModel(target, context, threadSettings, read, lane, () =>
+      clearTimeout(timeoutHandle),
+    ).then((result) => {
       this.safeEmitStage(threadId, {
         label: `Candidate ${String(candidateIndex)}/${String(totalCandidates)} returned`,
         status:
@@ -326,13 +370,6 @@ export class ConsensusExecutionManager {
         stageId,
       });
       return result;
-    });
-    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
-    const timeoutPromise = new Promise<never>((_resolve, reject) => {
-      timeoutHandle = setTimeout(
-        () => reject(new Error(`Timeout after ${String(this.timeoutMs)}ms`)),
-        this.timeoutMs,
-      );
     });
 
     try {
@@ -373,26 +410,84 @@ export class ConsensusExecutionManager {
     }
   }
 
+  /** The candidate's files as ITS model will see them: whole when they fit its window, else read in parts. */
+  private async readCandidateInput(
+    target: ParallelModelTarget,
+    context: AssembledContext,
+    threadSettings: ThreadSettings | undefined,
+    run: { requestKey: string; readingLanes: number; lane: LongLane },
+  ): Promise<LongInputResult> {
+    if (this.longIo === undefined) {
+      return { context, answer: null };
+    }
+    return this.longIo.read({
+      context,
+      provider: target.provider,
+      model: target.model,
+      threadSettings,
+      policy: LongIoPolicy.FULL,
+      ledgerContext: TokenLedgerContext.CONSENSUS,
+      ...run,
+    });
+  }
+
+  private laneOf(runKey: string, target: ParallelModelTarget): LongLane {
+    return {
+      laneId: `${runKey}:${target.provider}:${target.model}`,
+      provider: target.provider,
+      model: target.model,
+    };
+  }
+
   private async executeSingleModel(
     target: ParallelModelTarget,
     context: AssembledContext,
     threadSettings: ThreadSettings | undefined,
+    read?: LongInputResult,
+    lane?: LongLane,
+    onAnswer?: () => void,
   ): Promise<ParallelModelResponse> {
     const startTime = Date.now();
-    try {
-      const llmResponse = await this.chatExecutionManager.callProvider(
+    const candidateContext = read?.context ?? context;
+    const readAnswer = read?.answer ?? null;
+    if (isStoppedReading(readAnswer)) {
+      return this.buildFailedResponse(target.provider, target.model, MEDIA_STOPPED_TEXT);
+    }
+    const call = async (
+      callContext: AssembledContext,
+      paygCall: PaygCallOptions,
+    ): Promise<LlmResponse> =>
+      this.chatExecutionManager.callProvider(
         target.provider,
         target.model,
-        context,
-        startTime,
+        callContext,
+        Date.now(),
         false,
         threadSettings,
         undefined,
         undefined,
         TokenLedgerContext.CONSENSUS,
-        { surface: PaygSurface.ORCHESTRATION, workflow: PAYG_WORKFLOW_CONSENSUS },
+        paygCall,
       );
+    const laneCall = { surface: PaygSurface.ORCHESTRATION, workflow: PAYG_WORKFLOW_CONSENSUS };
+    try {
+      const first = readAnswer ?? (await call(candidateContext, laneCall));
+      onAnswer?.();
+      const llmResponse =
+        this.longIo === undefined
+          ? first
+          : await this.longIo.finish({
+              response: first,
+              context: candidateContext,
+              policy: LongIoPolicy.FULL,
+              lane,
+              next: async (continuation) => call(continuation, continuationPaygCall(laneCall, '')),
+            });
       return {
+        // Written part by part, or continued past a cut: the synthesis keeps it whole.
+        ...(readAnswer !== null || llmResponse.content.length > first.content.length
+          ? { writtenInFull: true }
+          : {}),
         provider: llmResponse.provider,
         model: llmResponse.model,
         content: llmResponse.content,
@@ -431,18 +526,38 @@ export class ConsensusExecutionManager {
       }
     }
     try {
-      return await this.runOllamaSynthesis(
+      const synthesis = await this.runOllamaSynthesis(
         prompt,
         completedResponses,
         allModels,
         userId,
         hasResearchEvidence,
       );
+      return this.keepAnswerWrittenInFull(synthesis, completedResponses, hasResearchEvidence);
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : 'Synthesis failed';
       this.logger.warn(`synthesize: Ollama synthesis failed, using heuristic — ${msg}`);
       return this.buildHeuristicSynthesis(completedResponses, allModels, hasResearchEvidence);
     }
+  }
+
+  /**
+   * The synthesizer sees only the opening of each answer and writes at most a few hundred tokens, so merging an answer
+   * that was written part by part, or continued past the output limit, would cut it again. The best such answer is
+   * kept whole; the synthesizer's agreement analysis still applies (ADR-231 amendment, 2026-11-28).
+   */
+  private keepAnswerWrittenInFull(
+    synthesis: ConsensusSynthesisResult,
+    completedResponses: ParallelModelResponse[],
+    hasResearchEvidence: boolean,
+  ): ConsensusSynthesisResult {
+    const writtenInFull = completedResponses.filter((response) => response.writtenInFull === true);
+    return writtenInFull.length === 0
+      ? synthesis
+      : {
+          ...synthesis,
+          finalAnswer: this.selectBestResponse(writtenInFull, hasResearchEvidence).content,
+        };
   }
 
   private async runOllamaSynthesis(

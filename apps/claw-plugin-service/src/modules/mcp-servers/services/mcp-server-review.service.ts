@@ -9,6 +9,7 @@ import {
 import { McpErrorCode } from '../../../common/enums/mcp-error-code.enum';
 import { RiskLevel } from '../../../common/enums/risk-level.enum';
 import { ServerState } from '../../../common/enums/server-status.enum';
+import { AbuseSignalClient } from '../clients/abuse-signal.client';
 import { McpFailure } from '../errors/mcp-failure.error';
 import { type ApproveChangesBody } from '../dto/mcp-server.dto';
 import { McpClientManager } from '../managers/mcp-client.manager';
@@ -45,6 +46,7 @@ export class McpServerReviewService {
     private readonly endpoints: McpEndpointManager,
     private readonly client: McpClientManager,
     private readonly snapshots: McpToolSnapshotManager,
+    private readonly abuseSignals: AbuseSignalClient,
   ) {}
 
   async refresh(userId: string, id: string): Promise<McpServerRefreshView> {
@@ -126,6 +128,10 @@ export class McpServerReviewService {
     } catch (error) {
       if (!(error instanceof McpFailure)) throw error;
       this.logger.warn(`refresh: server=${record.id} ${error.kind} ${error.detail}`);
+      // The owner's own server now resolves inside our network (ADR-233): a rebinding attempt.
+      if (error.blockedInternal) {
+        this.abuseSignals.reportSsrfRefusal(userId, new URL(endpoint.url).hostname);
+      }
       await this.repository.markChecked(record.id, userId, mcpFailureErrorCode(error));
       throw mcpFailureToException(error);
     }

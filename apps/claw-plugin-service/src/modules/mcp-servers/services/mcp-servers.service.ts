@@ -17,8 +17,10 @@ import { CredentialCryptoManager } from '../../installs/managers/credential-cryp
 import { EgressError } from '../../egress/errors/egress.error';
 import { EGRESS_ALLOWED_PORTS } from '../../egress/constants/egress.constants';
 import { assertPublicUrl } from '../../egress/utilities/assert-public-url.utility';
+import { internalHostOf } from '../../egress/utilities/internal-egress-refusal.utility';
 import { HostRulePolicyManager } from '../../host-rules/managers/host-rule-policy.manager';
 import { RuntimeSettingsManager } from '../../runtime-settings/managers/runtime-settings.manager';
+import { AbuseSignalClient } from '../clients/abuse-signal.client';
 import { MCP_SLUG_HEX_LENGTH, MCP_SLUG_PREFIX, SERVERS_LIST_MAX } from '../constants/mcp.constants';
 import {
   type RegisterServerBody,
@@ -66,6 +68,7 @@ export class McpServersService {
     private readonly toolPolicy: McpServerToolPolicyManager,
     private readonly presenter: McpServerPresenterManager,
     private readonly hostPolicy: HostRulePolicyManager,
+    private readonly abuseSignals: AbuseSignalClient,
   ) {}
 
   async register(userId: string, body: RegisterServerBody): Promise<McpServerRegisteredView> {
@@ -78,11 +81,14 @@ export class McpServersService {
     }
     const cap = await this.planGate.resolveServerCap(userId);
     await this.assertUnderCap(userId, cap);
-    const url = this.checkedUrl(body.url);
+    const url = this.checkedUrl(userId, body.url);
     // Admin allow/deny rules (ADR-184); a refusal is 403 PLUGIN_CURATION_HOST_DENIED and opens no connection.
     await this.hostPolicy.assertAllowed({ host: url.hostname });
     const credential = this.credentialFor(body);
-    const snapshot = await this.discoverSnapshot({ url: url.href, headers: credential.headers });
+    const snapshot = await this.discoverSnapshot(userId, {
+      url: url.href,
+      headers: credential.headers,
+    });
     const id = randomUUID();
     const outcome = await this.repository.createWithinCap(
       {
@@ -190,13 +196,17 @@ export class McpServersService {
     if (current >= cap) throw this.limitReached(cap, current);
   }
 
-  private checkedUrl(raw: string): URL {
+  private checkedUrl(userId: string, raw: string): URL {
     try {
       return assertPublicUrl(raw, { allowedPorts: EGRESS_ALLOWED_PORTS }).url;
     } catch (error) {
       if (!(error instanceof EgressError)) throw error;
       // The reason (scheme, port, private name ...) stays in the log; the user gets one answer.
       this.logger.warn(`checkedUrl: refused (${error.detail})`);
+      // A URL the USER typed that names an internal host is a probe (ADR-233), whatever the
+      // scheme or port around it. Fire and forget; the refusal below is unchanged.
+      const inside = internalHostOf(raw);
+      if (inside !== null) this.abuseSignals.reportSsrfRefusal(userId, inside);
       throw new UnprocessableEntityException({
         message: 'That URL cannot be used for an MCP server',
         errorCode: McpErrorCode.URL_BLOCKED,
@@ -241,7 +251,10 @@ export class McpServersService {
     return name;
   }
 
-  private async discoverSnapshot(endpoint: McpEndpoint): Promise<DiscoveredSnapshot> {
+  private async discoverSnapshot(
+    userId: string,
+    endpoint: McpEndpoint,
+  ): Promise<DiscoveredSnapshot> {
     try {
       const discovery = await this.client.discover(endpoint);
       const snapshot = this.snapshots.build(discovery.rawTools);
@@ -255,6 +268,10 @@ export class McpServersService {
     } catch (error) {
       if (error instanceof McpFailure) {
         this.logger.warn(`discover: ${error.kind} ${error.detail}`);
+        // The name passed the syntax check but DNS says it points inside (ADR-233).
+        if (error.blockedInternal) {
+          this.abuseSignals.reportSsrfRefusal(userId, new URL(endpoint.url).hostname);
+        }
         throw mcpFailureToException(error);
       }
       throw error;

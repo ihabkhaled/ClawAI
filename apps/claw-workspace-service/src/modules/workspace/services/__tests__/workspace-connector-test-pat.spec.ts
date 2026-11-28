@@ -4,6 +4,7 @@ import type { RabbitMQService } from '@claw/shared-rabbitmq';
 import { WorkspaceProvider } from '../../../../common/enums/workspace-provider.enum';
 import { WorkspaceConnectorStatus } from '../../../../common/enums/workspace-connector-status.enum';
 import type { WorkspaceAdapterFactory } from '../../adapters/workspace-adapter.factory';
+import type { AbuseSignalClient } from '../../clients/abuse-signal.client';
 import type { OAuthTokenManager } from '../../managers/oauth-token.manager';
 import type { WorkspaceHealthManager } from '../../managers/workspace-health.manager';
 import type { WorkspaceSyncManager } from '../../managers/workspace-sync.manager';
@@ -24,6 +25,7 @@ import { WorkspaceConnectorService } from '../workspace-connector.service';
 
 const validatePat = vi.fn();
 const list = vi.fn();
+const reportSsrfRefusal = vi.fn();
 
 function buildService(): WorkspaceConnectorService {
   const factory: Partial<WorkspaceAdapterFactory> = {
@@ -39,6 +41,7 @@ function buildService(): WorkspaceConnectorService {
     appConfigs as ProviderAppConfigService,
     {} as Partial<RabbitMQService> as RabbitMQService,
     {} as Partial<WorkspaceEntitlementService> as WorkspaceEntitlementService,
+    { reportSsrfRefusal } as Partial<AbuseSignalClient> as AbuseSignalClient,
   );
 }
 
@@ -89,6 +92,60 @@ describe('WorkspaceConnectorService.testPat — base URL provenance', () => {
       }),
     ).rejects.toMatchObject({ code: 'UNSAFE_BASE_URL' });
     expect(validatePat).not.toHaveBeenCalled();
+  });
+
+  describe('SSRF refusal report (ADR-233): only a refused internal base URL the user typed', () => {
+    const attempt = (baseUrl: string, actorUserId?: string) =>
+      buildService()
+        .testPat(
+          { provider: WorkspaceProvider.GITLAB, personalAccessToken: 'glpat-x', baseUrl },
+          actorUserId,
+        )
+        .catch(() => null);
+
+    it.each([
+      ['http://169.254.169.254', '169.254.169.254'],
+      ['http://10.0.0.8', '10.0.0.8'],
+      ['http://claw-auth-service:4001', 'claw-auth-service'],
+      ['http://127.0.0.1:4001/api/v1', '127.0.0.1'],
+      ['https://vault.internal', 'vault.internal'],
+    ])('reports the user and only the host for %s', async (baseUrl, host) => {
+      await attempt(baseUrl, 'user-7');
+
+      expect(reportSsrfRefusal).toHaveBeenCalledTimes(1);
+      expect(reportSsrfRefusal).toHaveBeenCalledWith('user-7', host);
+      expect(validatePat).not.toHaveBeenCalled();
+    });
+
+    it('does not report a public host that is merely not configured (a typo, not a probe)', async () => {
+      await attempt('https://collector.attacker.example', 'user-7');
+      expect(reportSsrfRefusal).not.toHaveBeenCalled();
+    });
+
+    it('does not report an internal host an admin configured (it is accepted, not refused)', async () => {
+      list.mockResolvedValue([{ publicConfig: { siteUrl: 'http://gitlab.internal' } }]);
+      await attempt('http://gitlab.internal', 'user-7');
+      expect(validatePat).toHaveBeenCalled();
+      expect(reportSsrfRefusal).not.toHaveBeenCalled();
+    });
+
+    it('does not report when the test runs against the provider default', async () => {
+      await buildService().testPat(
+        { provider: WorkspaceProvider.GITLAB, personalAccessToken: 'glpat-x' },
+        'user-7',
+      );
+      expect(reportSsrfRefusal).not.toHaveBeenCalled();
+    });
+
+    it('hands the reporter no user id when there is none (the client then sends nothing)', async () => {
+      await attempt('http://10.0.0.8');
+      expect(reportSsrfRefusal).toHaveBeenCalledWith(undefined, '10.0.0.8');
+    });
+
+    it('never passes the token or the path to the reporter', async () => {
+      await attempt('http://10.0.0.8/secret/path?x=URLSECRET', 'user-7');
+      expect(JSON.stringify(reportSsrfRefusal.mock.calls)).not.toMatch(/glpat|secret|URLSECRET/u);
+    });
   });
 
   it('still refuses the cloud metadata address outright', async () => {
