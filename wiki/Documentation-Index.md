@@ -712,6 +712,7 @@ See also: [[Communication-Style]], [[Agent-Discipline]], [[Akinator-Method]] (wi
 - [docs/implementation/observability-plan.md](https://github.com/ihabkhaled/ClawAI/blob/main/docs/implementation/observability-plan.md)
 - [docs/implementation/self-healing-coding-agent-ledger.md](https://github.com/ihabkhaled/ClawAI/blob/main/docs/implementation/self-healing-coding-agent-ledger.md)
 - [docs/implementation/self-healing-coding-agent-plan.md](https://github.com/ihabkhaled/ClawAI/blob/main/docs/implementation/self-healing-coding-agent-plan.md)
+- [docs/implementation/wolverine-b4-incident-service-plan.md](https://github.com/ihabkhaled/ClawAI/blob/main/docs/implementation/wolverine-b4-incident-service-plan.md)
 - [docs/implementation/wolverine-master-prompt/00_MASTER_PROMPT.md](https://github.com/ihabkhaled/ClawAI/blob/main/docs/implementation/wolverine-master-prompt/00_MASTER_PROMPT.md)
 - [docs/implementation/wolverine-master-prompt/01_RESEARCH_AND_COMPETITIVE_PARITY.md](https://github.com/ihabkhaled/ClawAI/blob/main/docs/implementation/wolverine-master-prompt/01_RESEARCH_AND_COMPETITIVE_PARITY.md)
 - [docs/implementation/wolverine-master-prompt/02_HARNESS_AND_CONTEXT.md](https://github.com/ihabkhaled/ClawAI/blob/main/docs/implementation/wolverine-master-prompt/02_HARNESS_AND_CONTEXT.md)

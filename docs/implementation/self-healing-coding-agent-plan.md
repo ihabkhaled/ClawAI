@@ -133,17 +133,19 @@ execution or publication directly.
 | Plugin marketplaces (F081)         | Yes: agent-service serves `allowedPluginMarketplaces` in the org policy.                                                                                                                                                                                                                                                                                                                                         |
 | Default admin password             | Removed and rotated; no monorepo history rewrite (two public forks hold it).                                                                                                                                                                                                                                                                                                                                     |
 
+Answered 2026-11-28 (second batch):
+
+- **Hard rules:** the owner confirmed them: protected change classes always need the owner, the healer never approves
+  or merges its own PR, telemetry never invokes execution (ADR-229 invariants).
+- **Retention (B4/B5):** sanitized events 30 days, optional attachments 7 days, only counts kept longer, purge job;
+  legal review still open.
+- **Healer daily budget (B7):** hard cap of 10 US dollars a day, platform-paid, editable in admin, kill switch at cap.
+- **Healer server (B8):** the owner provides a separate VM later; everything runs on the local stack first.
+
 Open, with the default used until answered (ask again before the batch that needs it):
 
-- VM provider and size (needed by B8). Default: the owner provides it; everything runs on the
-  local stack first.
-- Healer daily model budget (B8). Default: a hard daily cap in DB config, platform-paid,
-  admin-editable, kill switch at the cap.
 - Healer models (B8). Default: the admin assistant-model list, primary plus two reviewers.
-- Retention (B5). Default from the pack: optional attachments 7 days, sanitized events 30 days,
-  aggregates longer; legal review pending.
-- Which change classes may auto-release at stage E (B9). Default: none until the owner lists
-  them.
+- Which change classes may auto-release at stage E (B9). Default: none until the owner lists them.
 
 ## 5. Target architecture
 

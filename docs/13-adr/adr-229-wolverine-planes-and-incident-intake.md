@@ -1,6 +1,6 @@
 # ADR-229: Wolverine runs on four planes that share no credentials, and incident intake is its own fail-closed service
 
-Status: Accepted in part (2026-11-28): placement, identity, fail-closed limiters and the nginx limit were decided by the owner on 2026-11-28 (section "Owner decisions"); the invariants still wait for the owner's confirmation. Batch B1 of the
+Status: Accepted (2026-11-28): placement, identity, fail-closed limiters, the nginx limit and the invariants were decided by the owner (sections "Owner decisions" and "Invariants"). Batch B1 of the
 [self-healing plan](../implementation/self-healing-coding-agent-plan.md).
 
 Threat model: [agent-incident-threat-model.md](../03-architecture/agent-incident-threat-model.md).
@@ -136,6 +136,12 @@ route pattern exists there was not read, and the admin settings precedent is aut
   new intake. Plain feedback stays lenient so a Redis blip does not lock users out of everything.
 - **nginx:** add a per-IP `limit_req` zone for `/api/v1/agent` and the new intake now, plus per-account limits in the
   services; production gets it only after the owner's deploy go.
+- **Invariants confirmed:** protected change classes always need the owner; the healer never approves or merges its own
+  PR; telemetry never invokes execution (items 1 to 3 below).
+- **Retention:** sanitized events 30 days, optional attachments 7 days, only counts kept longer, with a purge job. Legal
+  review is still open.
+- **Healer budget:** a hard cap of 10 US dollars a day, platform-paid, editable in admin, kill switch at the cap.
+- **Healer server:** the owner provides a separate VM later; everything is built and tested on the local stack first.
 
 ## Invariants
 
