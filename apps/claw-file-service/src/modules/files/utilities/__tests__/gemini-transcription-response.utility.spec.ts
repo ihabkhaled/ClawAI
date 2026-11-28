@@ -8,11 +8,14 @@ import { TranscriptionResponseIssue } from '../../../../common/enums';
 
 describe('supportsGeminiThinkingOff', () => {
   it.each([
-    ['gemini-2.5-flash', true],
-    ['models/gemini-2.5-flash', true],
+    // From 2026-12-01 Google serves `gemini-2.5-flash` with gemini-3.5-flash-lite, which
+    // answers thinkingBudget 0 with a 400 (live probe 2026-11-29).
+    ['gemini-2.5-flash', false],
+    ['models/gemini-2.5-flash', false],
+    ['gemini-2.5-flash-preview-09-2025', false],
     ['gemini-2.5-flash-lite', true],
     ['models/GEMINI-2.5-FLASH-LITE', true],
-    ['gemini-2.5-flash-preview-09-2025', true],
+    ['gemini-3.5-flash-lite', false],
     ['gemini-2.5-pro', false],
     ['models/gemini-2.5-pro', false],
     ['gemini-2.0-flash', false],
@@ -32,7 +35,7 @@ describe('buildGeminiGenerationConfig', () => {
   });
 
   it('adds thinkingBudget 0 for a model that accepts it', () => {
-    expect(buildGeminiGenerationConfig('models/gemini-2.5-flash')).toEqual({
+    expect(buildGeminiGenerationConfig('models/gemini-2.5-flash-lite')).toEqual({
       temperature: 0,
       thinkingConfig: { thinkingBudget: 0 },
     });

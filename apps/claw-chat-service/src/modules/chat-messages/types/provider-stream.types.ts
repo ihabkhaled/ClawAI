@@ -38,6 +38,7 @@ export type StreamToolCallPayload =
         name: string;
         arguments: string | Record<string, unknown>;
       };
+      extra_content?: Record<string, unknown>;
     }
   // Anthropic's own shape: a `tool_use` block, `input` still the JSON text the
   // stream delivered (parsed once, by `normalizeToolCalls`).
@@ -53,6 +54,7 @@ export type MutableToolCall = {
   name: string;
   argumentsText: string;
   argumentsObject?: Record<string, unknown>;
+  extraContent?: Record<string, unknown>;
 };
 
 export type NormalizedStreamFragment =

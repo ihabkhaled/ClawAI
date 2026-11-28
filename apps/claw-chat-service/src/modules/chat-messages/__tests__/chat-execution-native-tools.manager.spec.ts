@@ -800,6 +800,40 @@ describe('ChatExecutionManager — reasoning effort', () => {
     applyShortResponseConstraint: false,
   });
 
+  // Gemini 3 answers a replayed function call without its signature with a 400,
+  // so the request builder must hand its provider to the tool-turn renderer.
+  it('replays a tool turn to Gemini with a signature, and to OpenAI without one', () => {
+    const context: AssembledContext = {
+      ...makeContext('hi'),
+      toolTurns: [
+        {
+          assistantText: '',
+          calls: [{ callId: 'call_1', nativeName: 'workspace_files', arguments: {} }],
+          results: [{ callId: 'call_1', content: 'ok', isError: false }],
+        },
+      ],
+    };
+    const build = (provider: string): OpenAiChatRequest =>
+      (
+        manager as unknown as {
+          buildChatRequestBody: (
+            provider: string,
+            model: string,
+            context: AssembledContext,
+            threadSettings: undefined,
+            executionOptions: ExecutionOptions,
+          ) => OpenAiChatRequest;
+        }
+      ).buildChatRequestBody(provider, 'model-x', context, undefined, base());
+    const extraContent = (provider: string): unknown =>
+      build(provider).messages.flatMap((message) => message.tool_calls ?? [])[0]?.extra_content;
+
+    expect(extraContent('GEMINI')).toEqual({
+      google: { thought_signature: 'skip_thought_signature_validator' },
+    });
+    expect(extraContent('OPENAI')).toBeUndefined();
+  });
+
   it('adds no effort field at all when none was requested', () => {
     // Every pre-existing path must be byte-identical to before this feature.
     expect(buildOpenAi(base()).reasoning).toBeUndefined();

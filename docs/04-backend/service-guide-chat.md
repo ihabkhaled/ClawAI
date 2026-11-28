@@ -270,6 +270,27 @@ Bearer auth, response parsing through the real dispatch path).
 
 ---
 
+## Native tool calls on Gemini 3 (2026-11-29)
+
+Chat calls Gemini on its OpenAI-compatible endpoint. From 2026-12-01 Google serves
+`gemini-2.5-flash` with `gemini-3.5-flash-lite` and `gemini-2.5-pro` with `gemini-3.8-flash`.
+Three behaviours of the 3.x models broke tool calls (all measured live on 2026-11-29):
+
+- **Thought signatures.** A tool call arrives with `extra_content.google.thought_signature`.
+  Replaying the call without it is a 400. The signature is kept from the stream reader and the
+  buffered response through `NormalizedToolCall.providerExtraContent` into
+  `ToolTurnCall`, and `buildOpenAiToolTurnMessages(turns, provider)` sends it back **only when
+  the provider is `GEMINI`**. The first call of a turn that has no signature (another model made
+  it) gets Google's documented `skip_thought_signature_validator`.
+- **No `index` on streamed calls.** Each parallel call is its own delta without `index`.
+  `ProviderStreamReader` keys such a delta by its `id`: the same id continues the call, a new id
+  starts the next one. Before, both calls merged into one broken call.
+- **Missing `operation`.** The model can answer with only `{"arguments": {...}}`. A tool with
+  exactly one operation now defaults it, as the only target already did. A wrong operation, or a
+  missing one on a tool with several, still fails.
+
+Any new tool loop must build its turns with `toToolTurnCall`, or the signature is lost.
+
 ## Anthropic prompt caching and gateway headers (F093 / F092, 2026-09-29)
 
 **Prompt caching ([ADR-153](../13-adr/adr-153-anthropic-prompt-caching-with-cache-write-billing.md),

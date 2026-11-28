@@ -32,15 +32,17 @@ import type {
   NormalizedToolCall,
   OpenAiToolSpec,
   ProviderToolSpec,
+  RawToolCall,
   ToolNameLookup,
   ToolNameLookupEntry,
   TranslatedToolCatalog,
 } from '../types/provider-tool.types';
-import type { ToolTurn } from '../types/tool-turn.types';
+import type { ToolTurn, ToolTurnCall } from '../types/tool-turn.types';
 import {
   ANTHROPIC_TEXT_BLOCK_TYPE,
   ANTHROPIC_TOOL_RESULT_BLOCK_TYPE,
   ANTHROPIC_TOOL_USE_BLOCK_TYPE,
+  GEMINI_SKIP_THOUGHT_SIGNATURE_VALIDATOR,
   PROVIDER_TOOL_FUNCTION_TYPE,
   PROVIDER_TOOL_SCHEMA_TYPE_OBJECT,
   PROVIDER_TOOL_SCHEMA_TYPE_STRING,
@@ -54,6 +56,7 @@ import {
   TOOL_RESULT_TRUNCATION_MARKER,
   TOOL_TARGET_ID_PROPERTY,
 } from '../constants/provider-tool.constants';
+import { GEMINI_PROVIDER } from '../../../common/constants/execution.constants';
 import { sanitizeNativeToolName } from './native-tool-name.utility';
 
 export { sanitizeNativeToolName };
@@ -129,16 +132,19 @@ export function normalizeToolCalls(
 
 export function buildOpenAiToolTurnMessages(
   turns: readonly ToolTurn[],
+  provider?: string,
 ): readonly OpenAiChatMessage[] {
+  const toGemini = provider?.toUpperCase() === GEMINI_PROVIDER;
   const messages: OpenAiChatMessage[] = [];
   for (const turn of turns) {
     messages.push({
       role: ROLE_ASSISTANT,
       content: turn.assistantText,
-      tool_calls: turn.calls.map((call) => ({
+      tool_calls: turn.calls.map((call, position) => ({
         id: call.callId,
         type: PROVIDER_TOOL_FUNCTION_TYPE,
         function: { name: call.nativeName, arguments: JSON.stringify(call.arguments) },
+        ...(toGemini ? geminiExtraContent(call, position) : {}),
       })),
     });
     for (const result of turn.results) {
@@ -150,6 +156,18 @@ export function buildOpenAiToolTurnMessages(
     }
   }
   return messages;
+}
+
+// The normalized call as the tool loops keep it for the next request.
+export function toToolTurnCall(call: NormalizedToolCall): ToolTurnCall {
+  return {
+    callId: call.callId,
+    nativeName: call.nativeName,
+    arguments: call.arguments,
+    ...(call.providerExtraContent === undefined
+      ? {}
+      : { providerExtraContent: call.providerExtraContent }),
+  };
 }
 
 export function buildOllamaToolTurnMessages(
@@ -216,6 +234,20 @@ export function truncateToolResultContent(content: string): string {
     : content.slice(0, TOOL_RESULT_CONTENT_MAX_CHARS) + TOOL_RESULT_TRUNCATION_MARKER;
 }
 
+// Only Gemini is sent `extra_content`: it is not part of the OpenAI shape, and another provider
+// may refuse it. Gemini signs the first call of a step, so only that one needs the skip value.
+function geminiExtraContent(
+  call: ToolTurnCall,
+  position: number,
+): { extra_content?: Record<string, unknown> } {
+  if (call.providerExtraContent !== undefined) {
+    return { extra_content: call.providerExtraContent };
+  }
+  return position === 0
+    ? { extra_content: { google: { thought_signature: GEMINI_SKIP_THOUGHT_SIGNATURE_VALIDATOR } } }
+    : {};
+}
+
 // ── internals ───────────────────────────────────────────────────────────────
 
 function buildToolSpec(
@@ -263,7 +295,7 @@ function extractRawCall(
   entry: unknown,
   dialect: ProviderToolDialect,
   index: number,
-): { callId: string; nativeName: string; payload: unknown } | undefined {
+): RawToolCall | undefined {
   if (typeof entry !== 'object' || entry === null) {
     return undefined;
   }
@@ -289,13 +321,11 @@ function extractRawCall(
     // Anthropic send an object. Parsing is deferred to parseArgumentPayload so
     // both shapes converge without a per-dialect branch at every call site.
     payload: fnRecord['arguments'],
+    extraContent: readRecord(record['extra_content']),
   };
 }
 
-function normalizeSingleCall(
-  extracted: { callId: string; nativeName: string; payload: unknown },
-  lookup: ToolNameLookup,
-): NormalizedToolCall {
+function normalizeSingleCall(extracted: RawToolCall, lookup: ToolNameLookup): NormalizedToolCall {
   const entry = resolveLookupEntry(extracted.nativeName, lookup);
   const payload = parseArgumentPayload(extracted.payload, entry.toolName);
   const { operation, targetId, args } = readCallShape(payload, entry);
@@ -319,6 +349,9 @@ function normalizeSingleCall(
     operation,
     targetId,
     arguments: args,
+    ...(extracted.extraContent === undefined
+      ? {}
+      : { providerExtraContent: extracted.extraContent }),
   };
 }
 
@@ -351,7 +384,10 @@ function readCallShape(
   } = payload;
   const args = readRecord(nested) ?? loose;
   const { [TOOL_OPERATION_PROPERTY]: innerOperation, ...rest } = args;
-  const operation = readString(outerOperation) ?? readString(innerOperation);
+  // One admitted operation or target is not a guess; gemini-3.5-flash-lite leaves both out
+  // (live 2026-11-29). With more than one, a missing field still fails.
+  const onlyOperation = entry.operations.length === 1 ? entry.operations[0] : undefined;
+  const operation = readString(outerOperation) ?? readString(innerOperation) ?? onlyOperation;
   const onlyTarget = entry.targetIds.length === 1 ? entry.targetIds[0] : undefined;
   return {
     operation,

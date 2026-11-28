@@ -275,3 +275,56 @@ describe('ProviderStreamReader — Ollama NDJSON tool calls', () => {
     expect(done?.finalTimings?.totalDurationNs).toBe(1_000_000);
   });
 });
+
+// Gemini 3.x over the OpenAI-compatible endpoint (live probe 2026-11-29): each
+// parallel call arrives in its OWN delta with NO `index`, and the first one
+// carries `extra_content.google.thought_signature`, which must be replayed.
+describe('ProviderStreamReader — Gemini 3 tool calls without an index', () => {
+  const unindexedDelta = (call: Record<string, unknown>): string =>
+    sse({ choices: [{ delta: { tool_calls: [call] } }] });
+
+  const readAll = (chunks: string[]): Extract<StreamToolCallPayload, { function: unknown }>[] => {
+    const reader = new ProviderStreamReader(AiStreamProtocol.OPENAI_SSE);
+    const fragments = pushAll(reader, [
+      ...chunks,
+      sse({ choices: [{ delta: {}, finish_reason: 'tool_calls' }] }),
+    ]);
+    return functionCalls(toolCallFragments(fragments)[0]?.calls ?? []);
+  };
+
+  const signature = { google: { thought_signature: 'SIG-A' } };
+
+  it('keeps two calls apart by id and keeps the first one signature', () => {
+    const calls = readAll([
+      unindexedDelta({
+        id: 'call_a',
+        type: 'function',
+        function: { name: 'get_weather', arguments: '{"city":"Cairo"}' },
+        extra_content: signature,
+      }),
+      unindexedDelta({
+        id: 'call_b',
+        type: 'function',
+        function: { name: 'get_weather', arguments: '{"city":"Alexandria"}' },
+      }),
+    ]);
+
+    expect(calls.map((call) => call.id)).toEqual(['call_a', 'call_b']);
+    expect(calls.map((call) => call.function.arguments)).toEqual([
+      '{"city":"Cairo"}',
+      '{"city":"Alexandria"}',
+    ]);
+    expect(calls[0]).toMatchObject({ extra_content: signature });
+    expect(calls[1]).not.toHaveProperty('extra_content');
+  });
+
+  it('appends an index-less continuation that repeats the same id', () => {
+    const calls = readAll([
+      unindexedDelta({ id: 'call_a', function: { name: 'get_weather', arguments: '{"ci' } }),
+      unindexedDelta({ id: 'call_a', function: { arguments: 'ty":"Cairo"}' } }),
+    ]);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.function.arguments).toBe('{"city":"Cairo"}');
+  });
+});

@@ -5348,7 +5348,10 @@ export class ChatExecutionManager implements OnModuleInit {
     );
     const requestBody: OpenAiChatRequest = {
       model,
-      messages: [...requestMessages, ...buildOpenAiToolTurnMessages(context.toolTurns ?? [])],
+      messages: [
+        ...requestMessages,
+        ...buildOpenAiToolTurnMessages(context.toolTurns ?? [], provider),
+      ],
       stream: false,
     };
 

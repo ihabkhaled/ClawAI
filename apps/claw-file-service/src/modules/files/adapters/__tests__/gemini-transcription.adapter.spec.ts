@@ -83,7 +83,7 @@ describe('transcribeWithGemini', () => {
       'api-key-1',
       'YmFzZTY0',
       'audio/wav',
-      'gemini-2.5-flash',
+      'gemini-2.5-flash-lite',
       640,
     );
 
@@ -112,7 +112,7 @@ describe('transcribeWithGemini', () => {
       'k',
       'YmFzZTY0',
       'audio/wav',
-      'gemini-2.5-flash',
+      'gemini-2.5-flash-lite',
     );
 
     const [, body] = httpPost.mock.calls[0] as [string, Record<string, unknown>, unknown, unknown];
@@ -139,27 +139,31 @@ describe('transcribeWithGemini — generation config and response reading', () =
     httpPost.mockResolvedValue({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] });
   });
 
-  it.each([
-    'gemini-2.5-flash',
-    'models/gemini-2.5-flash',
-    'gemini-2.5-flash-lite',
-    'models/gemini-2.5-flash-lite',
-  ])('turns thinking off for %s, inside the same generationConfig', async (model) => {
-    await call(model);
-    expect(sentConfig()).toEqual({
-      temperature: 0,
-      maxOutputTokens: 512,
-      thinkingConfig: { thinkingBudget: 0 },
-    });
-  });
-
-  it.each(['gemini-2.5-pro', 'models/gemini-2.5-pro', 'models/gemini-2.0-flash', 'gemini-3-pro'])(
-    'sends no thinkingConfig for %s (0 is rejected or unknown there)',
+  it.each(['gemini-2.5-flash-lite', 'models/gemini-2.5-flash-lite'])(
+    'turns thinking off for %s, inside the same generationConfig',
     async (model) => {
       await call(model);
-      expect(sentConfig()).toEqual({ temperature: 0, maxOutputTokens: 512 });
+      expect(sentConfig()).toEqual({
+        temperature: 0,
+        maxOutputTokens: 512,
+        thinkingConfig: { thinkingBudget: 0 },
+      });
     },
   );
+
+  it.each([
+    'gemini-2.5-pro',
+    'models/gemini-2.5-pro',
+    'models/gemini-2.0-flash',
+    'gemini-3-pro',
+    // Served by gemini-3.5-flash-lite from 2026-12-01, which rejects 0.
+    'gemini-2.5-flash',
+    'models/gemini-2.5-flash',
+    'gemini-3.5-flash-lite',
+  ])('sends no thinkingConfig for %s (0 is rejected or unknown there)', async (model) => {
+    await call(model);
+    expect(sentConfig()).toEqual({ temperature: 0, maxOutputTokens: 512 });
+  });
 
   it('joins non-thought parts in order and skips thought parts', async () => {
     httpPost.mockResolvedValue({

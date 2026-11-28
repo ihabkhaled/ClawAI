@@ -71,6 +71,7 @@ import {
   resolveMediaTargets,
   toMediaStartRequest,
 } from '../utilities/media-tool-definition.utility';
+import { toToolTurnCall } from '../utilities/provider-tool-translation.utility';
 import { fencePluginResult, sanitizePluginText } from '../utilities/plugin-result-fence.utility';
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
 
@@ -344,11 +345,7 @@ export class MediaToolLoopManager {
       });
     }
     return {
-      calls: calls.map((call) => ({
-        callId: call.callId,
-        nativeName: call.nativeName,
-        arguments: call.arguments,
-      })),
+      calls: calls.map(toToolTurnCall),
       results,
     };
   }

@@ -525,9 +525,10 @@ after cut-offs, `TRANSCRIPTION_INCOMPLETE_MESSAGE`.
 ### Gemini request and response (2026-09-25)
 
 - `generationConfig` = `temperature: 0` + the granted `maxOutputTokens` +
-  `thinkingConfig: { thinkingBudget: 0 }` only for `gemini-2.5-flash*`
-  (Flash and Flash-Lite, with or without `models/`). 2.5 Pro rejects 0; other
-  and unknown models get no thinking field.
+  `thinkingConfig: { thinkingBudget: 0 }` only for `gemini-2.5-flash-lite*`
+  (with or without `models/`). 2.5 Flash lost it on 2026-11-29: from 2026-12-01
+  Google serves it with gemini-3.5-flash-lite, which answers 0 with a 400 (live
+  probe). 2.5 Pro rejects 0; other and unknown models get no thinking field.
 - Transcript = the first candidate's non-`thought` parts, joined in order.
   `finishReason` / `promptFeedback.blockReason` are read and logged with token
   counts, never with transcript text. A block, a `MAX_TOKENS` cut-off or a

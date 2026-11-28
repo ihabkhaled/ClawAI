@@ -316,7 +316,8 @@ Full reasoning:
     `thought: true` parts) gets ONE same-model retry per job under the next
     request id, then the next model; a `MAX_TOKENS` cut-off goes straight to
     the next model. Gemini transcription is sent `temperature: 0` and, only
-    for models that accept it (2.5 Flash / Flash-Lite), `thinkingBudget: 0`
+    for models that accept it (2.5 Flash-Lite; not 2.5 Flash since 2026-11-29, which
+    Google serves with a model that rejects 0), `thinkingBudget: 0`
     (added 2026-09-25 after a 200 with 0 characters). `extractionError`
     carries a fixed sentence ("busy — try again in a minute", "temporarily
     unavailable", "no configured model accepted this recording"), never

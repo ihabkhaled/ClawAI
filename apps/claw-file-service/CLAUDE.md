@@ -265,8 +265,9 @@ Three behaviours worth knowing before changing it:
 - **Gemini is asked for a transcript, not an essay** (2026-09-25). One
   `generationConfig` (`buildGeminiGenerationConfig`): `temperature: 0` always,
   the granted `maxOutputTokens`, and `thinkingConfig: { thinkingBudget: 0 }`
-  ONLY for `GEMINI_THINKING_OFF_MODEL_PREFIXES` (`gemini-2.5-flash*`, which
-  covers flash-lite). 2.5 Pro 400s on 0, 2.0 has no thinking, 3.x uses
+  ONLY for `GEMINI_THINKING_OFF_MODEL_PREFIXES` (`gemini-2.5-flash-lite*`; 2.5
+  Flash left on 2026-11-29 because 3.5-flash-lite, which serves it from
+  2026-12-01, 400s on 0). 2.5 Pro 400s on 0, 2.0 has no thinking, 3.x uses
   `thinkingLevel` — anything unlisted gets no thinking field. The adapter
   joins only non-`thought` parts, logs `finishReason` + token counts (never
   the text), and throws `TranscriptionResponseError` (typed `issue`) for a

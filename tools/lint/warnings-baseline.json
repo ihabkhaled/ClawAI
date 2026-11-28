@@ -531,9 +531,6 @@
       "security/detect-object-injection": 1,
       "unicorn/prefer-ternary": 4
     },
-    "apps/claw-chat-service/src/modules/chat-messages/utilities/provider-stream-reader.utility.ts": {
-      "security/detect-object-injection": 5
-    },
     "apps/claw-chat-service/src/modules/chat-messages/utilities/provider-tool-dialect.utility.ts": {
       "security/detect-object-injection": 1,
       "unicorn/prefer-ternary": 3

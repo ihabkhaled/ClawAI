@@ -16,6 +16,7 @@ export type ToolTurnCall = {
   // anything else breaks correlation on providers that validate the name.
   nativeName: string;
   arguments: Record<string, unknown>;
+  providerExtraContent?: Record<string, unknown>;
 };
 
 export type ToolTurnResult = {

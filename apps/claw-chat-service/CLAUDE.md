@@ -1857,6 +1857,16 @@ message metadata; the context gateway turns them into `AssembledContext.pluginRe
 - **Config** is `PLUGIN_SERVICE_URL` (already in `.env`, passed by `env_file`); loop limits are plugin-service's
   `loop.maxRounds` / `loop.maxCallsPerTurn`, returned by `resolve`, never env.
 
+## Gemini 3 tool calls (2026-11-29)
+
+- Gemini's `extra_content` (thought signature) must be replayed, or the next round is a 400.
+  Build tool turns with `toToolTurnCall`; render them with
+  `buildOpenAiToolTurnMessages(turns, provider)`, which sends `extra_content` to `GEMINI` only.
+- Streamed Gemini 3 calls carry no `index`; the reader keys them by `id`.
+- A one-operation tool defaults a missing `operation`.
+- Detail: [service-guide-chat](../../docs/04-backend/service-guide-chat.md) "Native tool calls on
+  Gemini 3".
+
 ## Plan model cost-class enforcement
 
 Chat checks priced model classes from routing-service before provider execution. In ALLOW_COST_CLASSES, the allowed class set is a hard limit; a model-specific allow row cannot grant an excluded class. If pricing/class lookup is unavailable, the request is denied. `assertModelAllowed` must pass the looked-up class to `isModelAllowedForUsage(..., costClass)`: the helper answers "no" for any cost-class plan when none is given, which refused every explicit model pick on every such plan from 2026-10-27 to 2026-10-30 (Auto passed it). Tests: `access-control.service.spec.ts` "lets an explicit … pick through". See [plan and quota specification](../../docs/06-data/plan-and-quota-specification.md#5-model-access).

@@ -48,6 +48,8 @@ export type OpenAiToolCallPayload = {
     name: string;
     arguments: string;
   };
+  // Provider-owned data that must come back with the call (Gemini's thought signature).
+  extra_content?: Record<string, unknown>;
 };
 
 // Anthropic: a content block inside `content[]`; `input` is already an object.
@@ -66,6 +68,14 @@ export type OllamaToolCallPayload = {
     name: string;
     arguments: unknown;
   };
+};
+
+// One raw call as read off a provider response, before the catalog check.
+export type RawToolCall = {
+  callId: string;
+  nativeName: string;
+  payload: unknown;
+  extraContent?: Record<string, unknown>;
 };
 
 // ── Normalized form ─────────────────────────────────────────────────────────
@@ -103,6 +113,8 @@ export type NormalizedToolCall = {
   operation: string;
   targetId: string;
   arguments: Record<string, unknown>;
+  // The provider's `extra_content`, opaque here and replayed only to that provider.
+  providerExtraContent?: Record<string, unknown>;
 };
 
 export type ResolvedToolChoice = {

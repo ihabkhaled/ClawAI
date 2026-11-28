@@ -42,6 +42,7 @@ import type {
 import type { NormalizedToolCall } from '../types/provider-tool.types';
 import type { ToolTurn } from '../types/tool-turn.types';
 import { ChatStreamService } from '../services/chat-stream.service';
+import { toToolTurnCall } from '../utilities/provider-tool-translation.utility';
 import { withoutPluginRefs } from '../utilities/plugin-refs.utility';
 import { fencePluginResult, pluginResultExcerpt } from '../utilities/plugin-result-fence.utility';
 import { toolsAllowedByRefs, toToolCatalog } from '../utilities/plugin-tool-definition.utility';
@@ -193,11 +194,7 @@ export class PluginToolLoopManager {
       });
     }
     return {
-      calls: calls.map((call) => ({
-        callId: call.callId,
-        nativeName: call.nativeName,
-        arguments: call.arguments,
-      })),
+      calls: calls.map(toToolTurnCall),
       results,
     };
   }

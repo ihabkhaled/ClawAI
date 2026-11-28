@@ -443,8 +443,10 @@ first try.
 1. **Thinking off, temperature 0.** `buildGeminiGenerationConfig`
    (`utilities/gemini-transcription-response.utility.ts`) puts
    `temperature: 0`, the granted `maxOutputTokens` and — only for
-   `GEMINI_THINKING_OFF_MODEL_PREFIXES` (`gemini-2.5-flash*`, so Flash and
-   Flash-Lite) — `thinkingConfig: { thinkingBudget: 0 }` in ONE
+   `GEMINI_THINKING_OFF_MODEL_PREFIXES` (`gemini-2.5-flash-lite*`; check a
+   provider's model reroutes before adding a prefix, 2.5 Flash left this list
+   when Google began serving it with a model that rejects 0) —
+   `thinkingConfig: { thinkingBudget: 0 }` in ONE
    `generationConfig`. 2.5 Pro 400s on 0; 2.0 / 3.x / unknown models get no
    thinking field. Adding a model family = one prefix in that constant, plus a
    case in `gemini-transcription-response.utility.spec.ts`.

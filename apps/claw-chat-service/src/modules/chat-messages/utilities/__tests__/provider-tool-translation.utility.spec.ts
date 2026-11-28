@@ -1,8 +1,12 @@
 import { ProviderToolDialect, ToolChoiceMode } from '../../../../common/enums';
 import { BusinessException } from '../../../../common/errors';
 import type { ToolDefinitionDto } from '../../dto/runtime-v2.dto';
-import type { ToolTurn } from '../../types/tool-turn.types';
-import type { AnthropicToolSpec, OpenAiToolSpec } from '../../types/provider-tool.types';
+import type { ToolTurn, ToolTurnCall } from '../../types/tool-turn.types';
+import type {
+  AnthropicToolSpec,
+  NormalizedToolCall,
+  OpenAiToolSpec,
+} from '../../types/provider-tool.types';
 import {
   resolveToolChoicePayload,
   resolveToolDialect,
@@ -16,6 +20,7 @@ import {
   sanitizeNativeToolName,
   toAnthropicToolSpecs,
   toOpenAiToolSpecs,
+  toToolTurnCall,
   translateToolCatalog,
   truncateToolResultContent,
 } from '../provider-tool-translation.utility';
@@ -403,6 +408,74 @@ describe('tool turn rendering', () => {
   });
 });
 
+describe('Gemini thought signatures (OpenAI-compatible endpoint)', () => {
+  const { lookup } = translateToolCatalog([filesDefinition()], ProviderToolDialect.OPENAI);
+  const signature = { google: { thought_signature: 'SIG-A' } };
+  const call = (callId: string, providerExtraContent?: Record<string, unknown>): ToolTurnCall => ({
+    callId,
+    nativeName: 'workspace_files',
+    arguments: { operation: 'read' },
+    ...(providerExtraContent === undefined ? {} : { providerExtraContent }),
+  });
+  const turnOf = (calls: ToolTurnCall[]): ToolTurn => ({
+    assistantText: '',
+    calls,
+    results: calls.map((entry) => ({ callId: entry.callId, content: 'ok', isError: false })),
+  });
+  const replayed = (turns: ToolTurn[], provider?: string): unknown[] =>
+    buildOpenAiToolTurnMessages(turns, provider)
+      .flatMap((message) => message.tool_calls ?? [])
+      .map((toolCall) => toolCall.extra_content);
+
+  it('keeps extra_content from the provider call through normalization', () => {
+    const [normalized] = normalizeToolCalls(
+      [
+        {
+          id: 'call_a',
+          type: 'function',
+          function: {
+            name: 'workspace_files',
+            arguments: '{"operation":"read","targetId":"target:workspace","arguments":{}}',
+          },
+          extra_content: signature,
+        },
+      ],
+      ProviderToolDialect.OPENAI,
+      lookup,
+    );
+
+    expect(normalized?.providerExtraContent).toEqual(signature);
+    expect(toToolTurnCall(normalized as NormalizedToolCall)).toMatchObject({
+      callId: 'call_a',
+      providerExtraContent: signature,
+    });
+  });
+
+  it('replays the captured signature to Gemini', () => {
+    expect(replayed([turnOf([call('call_a', signature), call('call_b')])], 'GEMINI')).toEqual([
+      signature,
+      undefined,
+    ]);
+  });
+
+  // Google documents this value for a function call the API did not sign (a turn from another
+  // model, or one stored before signatures were kept). Live: 3.5-flash-lite 400 without it.
+  it('puts the documented skip value on the first unsigned call of each Gemini turn', () => {
+    const skip = { google: { thought_signature: 'skip_thought_signature_validator' } };
+
+    expect(
+      replayed([turnOf([call('call_a'), call('call_b')]), turnOf([call('call_c')])], 'gemini'),
+    ).toEqual([skip, undefined, skip]);
+  });
+
+  it('never sends extra_content to another provider', () => {
+    expect(replayed([turnOf([call('call_a', signature)])], 'OPENAI')).toEqual([undefined]);
+    expect(replayed([turnOf([call('call_a', signature)])])).toEqual([undefined]);
+    const [message] = buildOpenAiToolTurnMessages([turnOf([call('call_a', signature)])], 'GROQ');
+    expect(message?.tool_calls?.[0]).not.toHaveProperty('extra_content');
+  });
+});
+
 describe('resolveToolDialect', () => {
   it.each([
     ['OPENAI', ProviderToolDialect.OPENAI],
@@ -507,6 +580,52 @@ describe('normalizeToolCalls tolerant shapes', () => {
       lookup,
     );
     expect(call).toMatchObject({ operation: 'list', arguments: { path: 'src' } });
+  });
+
+  // Live 2026-11-29: gemini-3.5-flash-lite answered a media tool call with only
+  // `{"arguments":{...}}`. One admitted operation leaves nothing to guess.
+  it('defaults the only operation a tool has, like the only target', () => {
+    const single = translateToolCatalog(
+      [filesDefinition({ operations: ['read'] })],
+      ProviderToolDialect.OPENAI,
+    ).lookup;
+
+    const [call] = normalizeToolCalls(
+      ollamaCall('workspace_files', { arguments: { path: 'a.ts' } }),
+      ProviderToolDialect.OPENAI,
+      single,
+    );
+
+    expect(call).toMatchObject({
+      operation: 'read',
+      targetId: 'target:workspace',
+      arguments: { path: 'a.ts' },
+    });
+  });
+
+  it('still refuses a wrong operation on a one-operation tool', () => {
+    const single = translateToolCatalog(
+      [filesDefinition({ operations: ['read'] })],
+      ProviderToolDialect.OPENAI,
+    ).lookup;
+
+    expect(() =>
+      normalizeToolCalls(
+        ollamaCall('workspace_files', { operation: 'delete' }),
+        ProviderToolDialect.OPENAI,
+        single,
+      ),
+    ).toThrow(/unknown operation "delete"/u);
+  });
+
+  it('refuses a missing operation when there is more than one', () => {
+    expect(() =>
+      normalizeToolCalls(
+        ollamaCall('workspace_files', { path: 'a.ts' }),
+        ProviderToolDialect.OLLAMA,
+        lookup,
+      ),
+    ).toThrow(/unknown operation "undefined"/u);
   });
 
   it('names the tools it knows when the model invents one', () => {

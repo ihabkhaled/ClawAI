@@ -89,6 +89,11 @@ export const ANTHROPIC_TOOL_DEFAULT_MAX_TOKENS = 8_192;
 
 export const OPENAI_TOOL_CALLS_FINISH_REASON = 'tool_calls';
 
+// Gemini signs a function call in `extra_content.google.thought_signature` on its OpenAI-compatible endpoint, and
+// Gemini 3 answers a replay without it with a 400 (live 2026-11-29). Google documents this value for a call it did
+// not sign: a turn another model produced, or one built before signatures were kept.
+export const GEMINI_SKIP_THOUGHT_SIGNATURE_VALIDATOR = 'skip_thought_signature_validator';
+
 // Where each dialect accepts a reasoning-effort control, and therefore where
 // resolveEffort is allowed to put one. A dialect absent from this map has no
 // proven effort parameter, so effort resolves to ClawAI-side orchestration

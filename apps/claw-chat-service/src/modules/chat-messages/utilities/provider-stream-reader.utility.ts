@@ -169,10 +169,9 @@ export class ProviderStreamReader {
       if (entry === null) {
         continue;
       }
-      // `index` is the provider's correlation key. Falling back to array
-      // position is only correct for the single-call case, but it is strictly
-      // better than dropping a call from a provider that omits the field.
-      const index = getNumber(entry, 'index') ?? position;
+      // `index` is the provider's correlation key. Some providers omit it.
+      const index =
+        getNumber(entry, 'index') ?? this.slotForUnindexedCall(getString(entry, 'id'), position);
       const existing = this.pendingToolCalls.get(index) ?? { name: '', argumentsText: '' };
       const id = getString(entry, 'id');
       if (id !== undefined && id.length > 0) {
@@ -194,8 +193,28 @@ export class ProviderStreamReader {
           existing.argumentsText += argumentsFragment;
         }
       }
+      const extraContent = getRecord(entry, 'extra_content');
+      if (extraContent !== null) {
+        existing.extraContent = extraContent;
+      }
       this.pendingToolCalls.set(index, existing);
     }
+  }
+
+  // Gemini 3 sends each parallel call in its own delta with no `index` (live
+  // 2026-11-29), so array position would merge them all into slot 0. A delta
+  // with an id continues that call or starts the next one; without an id, the
+  // array position is all there is.
+  private slotForUnindexedCall(id: string | undefined, position: number): number {
+    if (id === undefined || id.length === 0) {
+      return position;
+    }
+    for (const [slot, call] of this.pendingToolCalls) {
+      if (call.id === id) {
+        return slot;
+      }
+    }
+    return Math.max(-1, ...this.pendingToolCalls.keys()) + 1;
   }
 
   private parseOllamaLine(line: string, out: NormalizedStreamFragment[]): void {
@@ -283,6 +302,7 @@ function toStreamToolCall(call: MutableToolCall): StreamToolCallPayload {
       name: call.name,
       arguments: call.argumentsObject ?? call.argumentsText,
     },
+    ...(call.extraContent === undefined ? {} : { extra_content: call.extraContent }),
   };
 }
 

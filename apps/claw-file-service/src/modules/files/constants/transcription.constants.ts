@@ -219,16 +219,20 @@ export const GEMINI_THINKING_BUDGET_OFF = 0;
 
 /**
  * Model-name prefixes (after `models/` is stripped, lower-cased) that ACCEPT
- * `thinkingBudget: 0`. Gemini 2.5 Flash and Flash-Lite (and their dated
- * previews) do; 2.5 Pro rejects 0 with a 400 (its minimum is 128); 2.0 has no
- * thinking and 3.x uses `thinkingLevel`, so for anything not listed the field
- * is NOT sent — an unknown model must never 400 on a setting we guessed at.
+ * `thinkingBudget: 0`. Gemini 2.5 Flash-Lite (and its dated previews) does;
+ * 2.5 Pro rejects 0 with a 400 (its minimum is 128); 2.0 has no thinking and
+ * 3.x uses `thinkingLevel`, so for anything not listed the field is NOT sent —
+ * an unknown model must never 400 on a setting we guessed at.
+ *
+ * `gemini-2.5-flash` was listed until 2026-11-29. From 2026-12-01 Google serves
+ * it with gemini-3.5-flash-lite, which answers 0 with a 400 (live probe), so it
+ * keeps its default thinking. 2.5 Flash-Lite is not deprecated.
  *
  * Live 2026-09-25: 2.5 Flash spent 1002 completion tokens on a clip another
  * run did in 453, and once came back 200 with 0 characters of transcript.
  * Thinking buys nothing for verbatim transcription and eats the hold ceiling.
  */
-export const GEMINI_THINKING_OFF_MODEL_PREFIXES: readonly string[] = ['gemini-2.5-flash'];
+export const GEMINI_THINKING_OFF_MODEL_PREFIXES: readonly string[] = ['gemini-2.5-flash-lite'];
 
 /** Gemini `finishReason` for a response cut off at `maxOutputTokens`. */
 export const GEMINI_FINISH_REASON_MAX_TOKENS = 'MAX_TOKENS';
