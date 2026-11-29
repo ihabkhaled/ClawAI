@@ -7,7 +7,7 @@ const { runBoundedProcess } = vi.hoisted(() => ({ runBoundedProcess: vi.fn() }))
 vi.mock('../../../../common/utilities/process.utility', () => ({ runBoundedProcess }));
 
 import { LiveMode, LiveSourceKind } from '../../../../generated/prisma';
-import { AUDIO_CHUNK_BYTES } from '../../constants/processing.constants';
+import { AUDIO_CHUNK_BYTES, FFMPEG_INPUT_GUARD } from '../../constants/processing.constants';
 import { HlsChunkSource } from '../hls-chunk-source';
 
 const PDT = Date.parse('2026-11-22T10:00:00.000Z');
@@ -76,6 +76,8 @@ describe('HlsChunkSource', () => {
     expect(second.chunks[0]?.endAt).toBe(PDT + 14 * 4000 + 6000);
     expect(second.chunks[0]?.wav.length).toBe(44 + AUDIO_CHUNK_BYTES);
     const decodeArgs = runBoundedProcess.mock.calls[0]?.[1] as string[];
+    expect(decodeArgs).toEqual(expect.arrayContaining([...FFMPEG_INPUT_GUARD]));
+    expect(decodeArgs.indexOf('-format_whitelist')).toBeLessThan(decodeArgs.indexOf('-i'));
     expect(decodeArgs).toEqual(
       expect.arrayContaining([
         '-protocol_whitelist',

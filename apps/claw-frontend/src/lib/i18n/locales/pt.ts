@@ -8,7 +8,9 @@ import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { highlightsPt } from './highlights/pt';
 import { LIVE_TRANSLATIONS } from './live-translations';
+import { MARKDOWN_TABLE_TRANSLATIONS } from './markdown-table-translations';
 import { MARKETING_VIDEOS_TRANSLATIONS } from './marketing-videos-translations';
 import { MEDIA_UI_TRANSLATIONS } from './media-ui-translations';
 import { MODEL_EXPOSURE_UI_TRANSLATIONS } from './model-exposure-ui-translations';
@@ -54,6 +56,7 @@ export const pt: TranslationDictionary = {
   pluginConsent: PLUGIN_CONSENT_TRANSLATIONS.pt,
   threadTime: THREAD_TIME_TRANSLATIONS.pt,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.pt,
+  markdownTable: MARKDOWN_TABLE_TRANSLATIONS.pt,
   threadReview: THREAD_REVIEW_TRANSLATIONS.pt,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.pt,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.pt,
@@ -5037,6 +5040,7 @@ export const pt: TranslationDictionary = {
   pickedModel: PICKED_MODEL_TRANSLATIONS.pt,
   modelScale: MODEL_SCALE_TRANSLATIONS.pt,
   creditFallback: CREDIT_FALLBACK_TRANSLATIONS.pt,
+  highlights: highlightsPt,
   live: LIVE_TRANSLATIONS.pt,
   mediaUi: MEDIA_UI_TRANSLATIONS.pt,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.pt,

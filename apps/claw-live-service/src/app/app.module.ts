@@ -18,6 +18,7 @@ import { BillingModule } from '../modules/billing/billing.module';
 import { DeletionModule } from '../modules/deletion/deletion.module';
 import { EnhanceModule } from '../modules/enhance/enhance.module';
 import { HealthModule } from '../modules/health/health.module';
+import { highlightMediaSafeRequestLog } from '../modules/highlights/delivery/utilities/highlight-media-log.utility';
 import { HighlightsModule } from '../modules/highlights/highlights.module';
 import { HistoryModule } from '../modules/history/history.module';
 import { PolicyModule } from '../modules/policy/policy.module';
@@ -44,6 +45,8 @@ import { RedisModule } from '../infrastructure/redis/redis.module';
           ],
           censor: '[REDACTED]',
         },
+        // A clip download carries its signed token in the path: it must not reach the log.
+        serializers: { req: highlightMediaSafeRequestLog },
         customProps: (request) => ({
           serviceName: LIVE_SERVICE,
           requestId: request.headers['x-request-id'],

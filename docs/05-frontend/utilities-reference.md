@@ -230,6 +230,21 @@ text that does not end with the closing character.
 
 ---
 
+## Oversized markdown tables (2026-11-29)
+
+Cut before the markdown parser, which is quadratic in table cells. Limits, CSV safety and known edges:
+[large-markdown-tables.md](large-markdown-tables.md).
+
+| File                                                                                                     | Does                                                    |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `markdown-table-limit.utility.ts`                                                                        | `shortenMarkdownTables`: finds tables in one pass       |
+| `markdown-table-cut.utility.ts`                                                                          | charges each table to the document budget and cuts it   |
+| `markdown-table-cells.utility.ts`                                                                        | splits, counts and truncates table lines                |
+| `markdown-table-export.utility.ts`                                                                       | the CSV download (formula-safe) and the note's sentence |
+| `markdown-block-scan.utility.ts`, `markdown-container-scan.utility.ts`, `markdown-html-block.utility.ts` | where code, quotes, lists and HTML blocks are           |
+
+---
+
 ## Notes
 
 - All utilities are pure functions — no React hooks, no side effects (except `logger.utility.ts` which batches)

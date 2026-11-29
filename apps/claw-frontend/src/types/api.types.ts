@@ -25,6 +25,8 @@ export type ApiError = {
 export type ApiClientRequestOptions = {
   timeout?: number;
   signal?: AbortSignal;
+  /** Extra request headers for a POST, e.g. `Idempotency-Key`. */
+  headers?: Record<string, string>;
 };
 
 export type ApiClientDeleteOptions = {

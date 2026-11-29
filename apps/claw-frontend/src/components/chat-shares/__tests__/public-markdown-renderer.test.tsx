@@ -4,10 +4,15 @@ import { describe, expect, it } from 'vitest';
 import { PublicMarkdownRenderer } from '../public-markdown-renderer';
 
 const TRUNCATED = 'shortened';
+const TABLE_LABELS = { shortened: '{shownRows}/{totalRows}', hidden: 'hidden', download: 'get' };
 
 function renderMarkdown(content: string): HTMLElement {
   const { container } = render(
-    <PublicMarkdownRenderer content={content} truncatedLabel={TRUNCATED} />,
+    <PublicMarkdownRenderer
+      content={content}
+      truncatedLabel={TRUNCATED}
+      tableLabels={TABLE_LABELS}
+    />,
   );
   return container;
 }

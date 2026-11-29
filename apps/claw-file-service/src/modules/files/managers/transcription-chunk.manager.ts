@@ -1,9 +1,6 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import {
-  TranscribeChunkErrorCode,
-  TranscriptionAttemptStatus,
-  TranscriptionMetricSource,
-} from '../../../common/enums';
+import { TranscribeChunkPayer } from '@claw/shared-types';
+import { TranscribeChunkErrorCode, TranscriptionAttemptStatus } from '../../../common/enums';
 import { TranscribeChunkException } from '../../../common/errors';
 import { FileMediaMetricsService } from '../../metrics/services/file-media-metrics.service';
 import { TranscriptionCapabilityClient } from '../clients/transcription-capability.client';
@@ -12,10 +9,9 @@ import {
   TRANSCRIBE_CHUNK_EMPTY_MESSAGE,
   TRANSCRIBE_CHUNK_FAILED_MESSAGE,
   TRANSCRIBE_CHUNK_INSTRUCTION,
-  TRANSCRIBE_CHUNK_LABEL_PREFIX,
   TRANSCRIBE_CHUNK_MAX_BYTES,
   TRANSCRIBE_CHUNK_MAX_SECONDS,
-  TRANSCRIBE_CHUNK_PLATFORM_PAYER,
+  TRANSCRIBE_CHUNK_PAYERS,
   TRANSCRIBE_CHUNK_TOO_LARGE_MESSAGE,
   TRANSCRIBE_CHUNK_TOO_LONG_MESSAGE,
   TRANSCRIBE_CHUNK_UNAVAILABLE_MESSAGE,
@@ -86,10 +82,11 @@ export class TranscriptionChunkManager {
 
     const startedAt = Date.now();
     const candidates = await this.candidates();
+    const payer = TRANSCRIBE_CHUNK_PAYERS[dto.payer ?? TranscribeChunkPayer.LIVE_INTELLIGENCE];
     const outcome = await this.transcription.runCandidates(
       {
-        fileId: `${TRANSCRIBE_CHUNK_LABEL_PREFIX}:${dto.requestId}`,
-        userId: TRANSCRIBE_CHUNK_PLATFORM_PAYER,
+        fileId: `${payer.labelPrefix}:${dto.requestId}`,
+        userId: payer.userId,
         base64,
         mimeType: dto.mimeType,
         sizeBytes: bytes.length,
@@ -102,11 +99,7 @@ export class TranscriptionChunkManager {
     if (outcome === null) {
       throw this.unavailable();
     }
-    this.metrics.recordTranscriptionJob(
-      TranscriptionMetricSource.LIVE_CHUNK,
-      outcome.status,
-      Date.now() - startedAt,
-    );
+    this.metrics.recordTranscriptionJob(payer.metricSource, outcome.status, Date.now() - startedAt);
     return this.toResult(dto, outcome, bytes.length, seconds);
   }
 

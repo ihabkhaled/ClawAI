@@ -47,7 +47,10 @@ describe('ServerPullResolverService', () => {
     service = new ServerPullResolverService(
       guard as never,
       fetcher as never,
-      new YtdlpRunnerService(),
+      new YtdlpRunnerService({
+        liveProxyUrl: () => Promise.resolve('http://127.0.0.1:1'),
+        reportLiveRefusals: () => Promise.resolve(),
+      } as never),
     );
   });
 
@@ -91,6 +94,8 @@ describe('ServerPullResolverService', () => {
     const pull = await service.resolve(LivePlatform.YOUTUBE, youtube);
     const [binary, args] = runBoundedProcess.mock.calls[0] as [string, string[]];
     expect(binary).toBe('yt-dlp');
+    // The only route out is the egress guard.
+    expect(args.slice(0, 2)).toEqual(['--proxy', 'http://127.0.0.1:1']);
     expect(args).toEqual(expect.arrayContaining(['--use-extractors', 'default,-generic']));
     expect(args).toEqual(expect.arrayContaining(['--match-filters', 'is_live']));
     expect(args.slice(-2)).toEqual(['--', youtube.watchUrl]);

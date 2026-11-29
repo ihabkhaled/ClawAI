@@ -1,0 +1,55 @@
+import { type FakeRow, FakeTable } from './highlight-fake-table.fixture';
+
+/** The highlight tables the control routes touch, with the nested rows their `include`s return. */
+export class FakeHighlightPrisma {
+  readonly highlightPolicyVersion = new FakeTable('policy');
+  readonly highlightTombstone = new FakeTable('tombstone');
+  readonly highlightRightsAttestation = new FakeTable('attestation');
+  readonly highlightYoutubeAccount = new FakeTable('account');
+  readonly highlightAsset = new FakeTable('asset', () => ({ deletedAt: null, expiresAt: null }));
+  readonly highlightClip = new FakeTable('clip');
+  readonly highlightRendition = new FakeTable('rendition');
+  readonly highlightPublication = new FakeTable('publication');
+  readonly highlightOauthState = new FakeTable('state');
+  readonly highlightYoutubeUserQuotaDay = new FakeTable('userday');
+  readonly highlightYoutubeQuotaDay = new FakeTable('day');
+  readonly highlightProviderCost = new FakeTable('cost');
+  readonly highlightJob = new FakeTable('job', () => ({
+    status: 'QUEUED',
+    currentStage: null,
+    progressPercent: 0,
+    chargedMicroUsd: 0n,
+    pauseReason: null,
+    failureCode: null,
+    startedAt: null,
+    finishedAt: null,
+    sourceExpiresAt: null,
+    clipsExpireAt: null,
+    finishedEventPendingAt: null,
+    deleteRequestedAt: null,
+    leaseExpiresAt: null,
+    generation: 0,
+    _count: { clips: 0 },
+    stageRuns: [],
+    researchNotes: [],
+    publications: [],
+  }));
+
+  constructor() {
+    const create = this.highlightJob.create;
+    // The nested `models: { create: [...] }` of an admission becomes the included rows.
+    this.highlightJob.create = async (args): Promise<FakeRow> => {
+      const data = { ...args.data };
+      const nested = data['models'] as { create: FakeRow[] } | undefined;
+      return create({ data: { ...data, models: nested?.create ?? [] } });
+    };
+  }
+
+  $executeRaw = async (): Promise<number> => 1;
+
+  async $transaction(work: unknown): Promise<unknown> {
+    return typeof work === 'function'
+      ? (work as (tx: this) => Promise<unknown>)(this)
+      : Promise.all(work as Promise<unknown>[]);
+  }
+}

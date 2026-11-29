@@ -2,6 +2,7 @@ const { runBoundedProcess } = vi.hoisted(() => ({ runBoundedProcess: vi.fn() }))
 vi.mock('../../../../common/utilities/process.utility', () => ({ runBoundedProcess }));
 
 import { LiveMode, LiveSourceKind } from '../../../../generated/prisma';
+import { FFMPEG_VISION_INPUT_GUARD } from '../../constants/processing.constants';
 import { createRunMemory } from '../../utilities/run-memory.utility';
 import { VisionManager } from '../vision.manager';
 
@@ -73,6 +74,8 @@ describe('VisionManager', () => {
     await manager.maybeSample(context(LiveMode.AUDIO_VISION), memory, '/tmp/s.bin', 100_000);
     const args = runBoundedProcess.mock.calls[0]?.[1] as string[];
     expect(args).toEqual(expect.arrayContaining(['-protocol_whitelist', 'file', '-frames:v', '1']));
+    expect(args).toEqual(expect.arrayContaining([...FFMPEG_VISION_INPUT_GUARD]));
+    expect(args.indexOf('-format_whitelist')).toBeLessThan(args.indexOf('-i'));
     expect(model.complete.mock.calls[0]?.[1].imageJpegBase64).toBe(jpeg.stdout.toString('base64'));
     expect(tx.liveFeedEvent.upsert.mock.calls[0]?.[0].create).toMatchObject({
       kind: 'VISUAL',

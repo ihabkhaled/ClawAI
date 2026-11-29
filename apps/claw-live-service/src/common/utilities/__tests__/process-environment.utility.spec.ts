@@ -19,6 +19,18 @@ describe('child tool environment', () => {
     ).toEqual({ PATH: '/usr/bin', HOME: '/home/node' });
   });
 
+  // NO_PROXY makes a tool (yt-dlp's ffmpeg downloader) skip the egress proxy for the hosts it lists.
+  it('never hands a tool a proxy bypass list, in either spelling', () => {
+    expect(
+      childEnvironment({
+        PATH: '/usr/bin',
+        HTTPS_PROXY: 'http://127.0.0.1:1',
+        NO_PROXY: 'redis,pg-live',
+        no_proxy: '*',
+      }),
+    ).toEqual({ PATH: '/usr/bin', HTTPS_PROXY: 'http://127.0.0.1:1' });
+  });
+
   it('a real child process does not receive a service secret', async () => {
     vi.stubEnv('INTER_SERVICE_AUTH_TOKEN', `fake-${String(Date.now())}`);
     const result = await runBoundedProcess(

@@ -646,6 +646,24 @@ export const queryKeys = {
     adminOverview: (days: number) => [...queryKeys.live.all, 'admin-overview', days] as const,
     adminPolicy: () => [...queryKeys.live.all, 'admin-policy'] as const,
   },
+  // Highlight Studio. The job stream writes straight into `job(id)`.
+  highlights: {
+    all: ['highlights'] as const,
+    config: () => [...queryKeys.highlights.all, 'config'] as const,
+    jobs: () => [...queryKeys.highlights.all, 'jobs'] as const,
+    job: (jobId: string) => [...queryKeys.highlights.all, 'job', jobId] as const,
+    clips: (jobId: string) => [...queryKeys.highlights.all, 'clips', jobId] as const,
+    estimate: (request: string) => [...queryKeys.highlights.all, 'estimate', request] as const,
+    media: (clipId: string, kind: string, aspect: string) =>
+      [...queryKeys.highlights.all, 'media', clipId, kind, aspect] as const,
+    youtubeAccounts: () => [...queryKeys.highlights.all, 'youtube-accounts'] as const,
+    oauthCallback: (state: string) =>
+      [...queryKeys.highlights.all, 'oauth-callback', state] as const,
+    adminOverview: () => [...queryKeys.highlights.all, 'admin-overview'] as const,
+    adminJobs: () => [...queryKeys.highlights.all, 'admin-jobs'] as const,
+    adminPolicy: () => [...queryKeys.highlights.all, 'admin-policy'] as const,
+    adminYoutubeApp: () => [...queryKeys.highlights.all, 'admin-youtube-app'] as const,
+  },
   smartRouterAdmin: {
     all: ['smartRouterAdmin'] as const,
     lists: () => [...queryKeys.smartRouterAdmin.all, 'list'] as const,

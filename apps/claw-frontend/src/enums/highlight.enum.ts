@@ -1,0 +1,128 @@
+// Frontend-only Highlight Studio enums. Wire enums come from `@claw/shared-types`.
+
+/** The dictionary sections keyed by a wire enum (`highlights.<section>.<VALUE>`). */
+export enum HighlightEnumSection {
+  CATEGORIES = 'categories',
+  PACKS = 'packs',
+  ASPECTS = 'aspects',
+  VISIBILITY = 'visibility',
+  STAGES = 'stages',
+  STAGE_STATUS = 'stageStatus',
+  JOB_STATUS = 'jobStatus',
+  CLIP_STATUS = 'clipStatus',
+  PUBLICATION_STATUS = 'publicationStatus',
+  ACCOUNT_STATUS = 'accountStatus',
+  FLAGS = 'flags',
+}
+
+export enum HighlightWizardStep {
+  SOURCE = 'SOURCE',
+  MODELS = 'MODELS',
+  OUTPUT = 'OUTPUT',
+  PUBLISH = 'PUBLISH',
+}
+
+export enum HighlightClipSort {
+  RANK = 'RANK',
+  TIME = 'TIME',
+}
+
+/** One answer to a YouTube declaration. Unanswered is `null`, never a default. */
+export enum HighlightDeclarationAnswer {
+  YES = 'YES',
+  NO = 'NO',
+}
+
+/** Why automatic or manual upload cannot be offered right now. */
+export enum HighlightPublishBlocker {
+  SOURCE_IS_YOUTUBE = 'youtubeSource',
+  NOT_CONFIGURED = 'youtubeNotConfigured',
+  DISABLED = 'youtubeDisabled',
+  NO_ACCOUNT = 'needsAccount',
+  NO_RIGHTS = 'needsRights',
+  NO_DECLARATIONS = 'needsDeclarations',
+}
+
+export enum HighlightOauthCallbackState {
+  WORKING = 'WORKING',
+  CONNECTED = 'CONNECTED',
+  DENIED = 'DENIED',
+  INVALID = 'INVALID',
+  FAILED = 'FAILED',
+}
+
+/** The translated messages stable error codes collapse into (`highlights.errors.*`). */
+export enum HighlightErrorMessage {
+  FEATURE_DISABLED = 'featureDisabled',
+  PLAN_NOT_ALLOWED = 'planNotAllowed',
+  POLICY_UNAVAILABLE = 'policyUnavailable',
+  POLICY_CHANGED = 'policyChanged',
+  NOT_FOUND = 'notFound',
+  INVALID_STATE = 'invalidState',
+  SETTINGS_INVALID = 'settingsInvalid',
+  CAPACITY = 'capacity',
+  BILLING_UNAVAILABLE = 'billingUnavailable',
+  CONCURRENCY_LIMIT = 'concurrencyLimit',
+  DAILY_LIMIT = 'dailyLimit',
+  MONTHLY_LIMIT = 'monthlyLimit',
+  STORAGE_LIMIT = 'storageLimit',
+  REQUEST_CONFLICT = 'requestConflict',
+  SOURCE_CHECK_EXPIRED = 'sourceCheckExpired',
+  MODELS_INVALID = 'modelsInvalid',
+  MODEL_NOT_ALLOWED = 'modelNotAllowed',
+  MODEL_NOT_VISION = 'modelNotVision',
+  APPROVAL_TOO_LOW = 'approvalTooLow',
+  APPROVAL_TOO_HIGH = 'approvalTooHigh',
+  INSUFFICIENT_CREDIT = 'insufficientCredit',
+  SOURCE_UNSUPPORTED = 'sourceUnsupported',
+  SOURCE_NOT_FINISHED = 'sourceNotFinished',
+  SOURCE_NOT_FOUND = 'sourceNotFound',
+  SOURCE_PRIVATE = 'sourcePrivate',
+  SOURCE_BLOCKED = 'sourceBlocked',
+  SOURCE_TOO_LONG = 'sourceTooLong',
+  SOURCE_TOO_LARGE = 'sourceTooLarge',
+  SOURCE_UNREADABLE = 'sourceUnreadable',
+  SOURCE_EXPIRED = 'sourceExpired',
+  PROCESSING_FAILED = 'processingFailed',
+  AI_FAILED = 'aiFailed',
+  NO_CLIPS = 'noClips',
+  CLIP_NOT_READY = 'clipNotReady',
+  CLIP_CHANGED = 'clipChanged',
+  CLIP_TEXT_INVALID = 'clipTextInvalid',
+  MEDIA_LINK_EXPIRED = 'mediaLinkExpired',
+  RIGHTS_REQUIRED = 'rightsRequired',
+  YOUTUBE_UNAVAILABLE = 'youtubeUnavailable',
+  YOUTUBE_SOURCE_FORBIDDEN = 'youtubeSourceForbidden',
+  YOUTUBE_RECONNECT = 'youtubeReconnect',
+  YOUTUBE_CONNECT_FAILED = 'youtubeConnectFailed',
+  YOUTUBE_NO_CHANNEL = 'youtubeNoChannel',
+  YOUTUBE_CHANNEL_TAKEN = 'youtubeChannelTaken',
+  YOUTUBE_DECLARATIONS = 'youtubeDeclarations',
+  YOUTUBE_DUPLICATE = 'youtubeDuplicate',
+  YOUTUBE_OUTCOME_UNKNOWN = 'youtubeOutcomeUnknown',
+  YOUTUBE_LIMIT = 'youtubeLimit',
+  YOUTUBE_REJECTED = 'youtubeRejected',
+  UNKNOWN = 'unknown',
+}
+
+/** How the admin policy editor reads and writes one number. */
+export enum HighlightPolicyFieldKind {
+  INTEGER = 'INTEGER',
+  /** Blank means no limit (stored as null). */
+  OPTIONAL_INTEGER = 'OPTIONAL_INTEGER',
+  /** Typed in dollars, stored as integer micro-USD. */
+  MONEY = 'MONEY',
+  /** Typed in whole MiB, stored in bytes. */
+  MEBIBYTES = 'MEBIBYTES',
+}
+
+export enum HighlightPolicySwitch {
+  FEATURE_ENABLED = 'featureEnabled',
+  KILL_SWITCH = 'killSwitch',
+  UPLOADS_ENABLED = 'uploadsEnabled',
+}
+
+export enum HighlightPolicyChain {
+  VISION = 'vision',
+  TEXT = 'text',
+}

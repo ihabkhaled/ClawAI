@@ -281,6 +281,28 @@ export default tseslint.config(
     },
   },
 
+  // ── Highlight volume adapters: paths are a volume root, fixed folders and checked ids ──
+  // Listed one by one on purpose: a new file that touches a built path has to be added after review.
+  {
+    files: [
+      'src/modules/highlights/retention/adapters/highlight-volume.adapter.ts',
+      'src/modules/highlights/retention/__tests__/highlight-volume.spec.ts',
+      'src/modules/highlights/analysis/adapters/highlight-analysis-files.adapter.ts',
+      'src/modules/highlights/media/adapters/highlight-media-files.adapter.ts',
+      'src/modules/highlights/media/__tests__/highlight-media-workspace.spec.ts',
+      'src/modules/highlights/media/__tests__/highlight-media-tools.spec.ts',
+      'src/modules/highlights/media/__tests__/highlight-media-stages.spec.ts',
+      'src/modules/highlights/delivery/adapters/highlight-clip-volume.adapter.ts',
+      'src/modules/highlights/delivery/__tests__/highlight-clip-volume.spec.ts',
+      'src/modules/highlights/delivery/__tests__/highlight-media-routes.spec.ts',
+      'src/modules/highlights/render/adapters/highlight-render-directory.adapter.ts',
+      'src/modules/highlights/render/__tests__/highlight-render-ffmpeg.spec.ts',
+      'src/modules/highlights/render/__tests__/highlight-render-stage.spec.ts',
+      'src/modules/highlights/render/__tests__/support/highlight-render-world.ts',
+    ],
+    rules: { 'security/detect-non-literal-fs-filename': 'off' },
+  },
+
   // ── Test file overrides ────────────────────────────────────────────────────
   {
     files: ['**/*.spec.ts', '**/*.e2e-spec.ts', 'test/**/*.ts'],

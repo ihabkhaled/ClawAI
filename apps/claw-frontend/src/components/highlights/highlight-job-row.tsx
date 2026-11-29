@@ -1,0 +1,79 @@
+import { Trash2 } from 'lucide-react';
+import Link from 'next/link';
+
+import { RelativeTime } from '@/components/shared/relative-time';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { ROUTES } from '@/constants/routes.constants';
+import { HighlightEnumSection } from '@/enums/highlight.enum';
+import type { HighlightJobRowProps } from '@/types/highlight-component.types';
+import { formatMicroUsd } from '@/utilities/credit.utility';
+import {
+  formatHighlightDate,
+  formatHighlightTime,
+  highlightEnumKey,
+} from '@/utilities/highlight-format.utility';
+import { resolveTextDirection } from '@/utilities/text-direction.utility';
+
+/** One job in the history list. */
+export function HighlightJobRow({
+  job,
+  t,
+  locale,
+  onDelete,
+}: HighlightJobRowProps): React.ReactElement {
+  const title = job.title ?? t('highlights.list.untitled');
+  return (
+    <li
+      className="border-border bg-card flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between"
+      data-testid="highlight-job-row"
+    >
+      <div className="min-w-0 space-y-1">
+        <p
+          dir={resolveTextDirection(title)}
+          className="text-foreground truncate text-start text-sm font-semibold"
+        >
+          {title}
+        </p>
+        <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <Badge variant="outline">
+            {t(highlightEnumKey(HighlightEnumSection.JOB_STATUS, job.status))}
+          </Badge>
+          <bdi>{job.platform}</bdi>
+          <bdi dir="ltr">{formatHighlightTime(job.durationMs)}</bdi>
+          <RelativeTime value={job.createdAt} />
+          <span>
+            {t('highlights.list.clipsReady', {
+              ready: job.clipCountReady,
+              requested: job.clipCountRequested,
+            })}
+          </span>
+          <span>
+            {t('highlights.list.spent', { amount: formatMicroUsd(job.chargedMicroUsd, locale) })}
+          </span>
+          {job.clipsExpireAt === null ? null : (
+            <span>
+              {t('highlights.list.clipsDeletedOn', {
+                date: formatHighlightDate(job.clipsExpireAt, locale),
+              })}
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="flex shrink-0 gap-2">
+        <Button asChild size="sm" className="touch:min-h-11">
+          <Link href={ROUTES.HIGHLIGHT_JOB(job.id)}>{t('highlights.list.open')}</Link>
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="touch:min-h-11 touch:min-w-11"
+          onClick={() => onDelete(job.id)}
+          aria-label={`${t('common.delete')}: ${title}`}
+        >
+          <Trash2 className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      </div>
+    </li>
+  );
+}

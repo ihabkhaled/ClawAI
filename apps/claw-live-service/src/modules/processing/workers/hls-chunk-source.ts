@@ -21,6 +21,7 @@ import {
   AUDIO_SAMPLE_RATE,
   FFMPEG_BINARY,
   FFMPEG_DECODE_TIMEOUT_MS,
+  FFMPEG_INPUT_GUARD,
   FFMPEG_MAX_PCM_BYTES,
 } from '../constants/processing.constants';
 import type {
@@ -40,8 +41,8 @@ import { pcmToWav } from '../utilities/wav.utility';
  *
  * The playlist and every segment are fetched by THIS process through HlsFetcherService
  * (SSRF guard, host pin, DNS-pinned connection, size caps); ffmpeg only ever decodes a
- * local file (`-protocol_whitelist file`), so it can never be steered to another host or
- * follow a redirect. FIXTURE sources read the local broadcaster's files.
+ * local file in a real media container (`FFMPEG_INPUT_GUARD`), so it can never be steered to
+ * another host, follow a redirect or read another file a segment names. FIXTURE sources read the local broadcaster's files.
  *
  * A fresh source starts at the Live Edge (the newest segment) and never back-fills.
  * Media time comes from EXT-X-PROGRAM-DATE-TIME, else from capture wall clock.
@@ -214,7 +215,7 @@ export class HlsChunkSource implements RunChunkSource {
       const result = await runBoundedProcess(
         FFMPEG_BINARY,
         [
-          ...['-hide_banner', '-loglevel', 'error', '-protocol_whitelist', 'file', '-i', file],
+          ...['-hide_banner', '-loglevel', 'error', ...FFMPEG_INPUT_GUARD, '-i', file],
           ...[
             '-vn',
             '-ac',

@@ -1,0 +1,133 @@
+import { HighlightJobStatus, HighlightPublicationStatus } from '@claw/shared-types';
+
+/** Mirrors of the server limits. Title: code points. Description: UTF-8 bytes. */
+export const HIGHLIGHT_TITLE_LIMIT_CHARS = 100;
+export const HIGHLIGHT_DESCRIPTION_LIMIT_BYTES = 5000;
+export const HIGHLIGHT_TAGS_LIMIT_CHARS = 500;
+export const HIGHLIGHT_URL_LIMIT_CHARS = 2048;
+
+/** `/api/v1/highlights/**` (architecture contract section 2.7). */
+export const HIGHLIGHT_API = {
+  CONFIG: '/highlights/config',
+  PROBE: '/highlights/sources/probe',
+  ESTIMATES: '/highlights/estimates',
+  JOBS: '/highlights/jobs',
+  JOB: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}`,
+  JOB_STREAM: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/stream`,
+  JOB_CANCEL: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/cancel`,
+  JOB_RESUME: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/resume`,
+  JOB_RIGHTS: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/rights`,
+  JOB_CLIPS: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/clips`,
+  JOB_PUBLICATIONS: (id: string): string =>
+    `/highlights/jobs/${encodeURIComponent(id)}/publications`,
+  CLIP: (id: string): string => `/highlights/clips/${encodeURIComponent(id)}`,
+  CLIP_MEDIA_TOKENS: (id: string): string =>
+    `/highlights/clips/${encodeURIComponent(id)}/media-tokens`,
+  CLIP_PUBLICATIONS: (id: string): string =>
+    `/highlights/clips/${encodeURIComponent(id)}/publications`,
+  PUBLICATION_CANCEL: (id: string): string =>
+    `/highlights/publications/${encodeURIComponent(id)}/cancel`,
+  PUBLICATION_RETRY: (id: string): string =>
+    `/highlights/publications/${encodeURIComponent(id)}/retry`,
+  PUBLICATION_VISIBILITY: (id: string): string =>
+    `/highlights/publications/${encodeURIComponent(id)}/visibility`,
+  YOUTUBE_ACCOUNTS: '/highlights/youtube/accounts',
+  YOUTUBE_ACCOUNT: (id: string): string => `/highlights/youtube/accounts/${encodeURIComponent(id)}`,
+  YOUTUBE_OAUTH_START: '/highlights/youtube/oauth/start',
+  YOUTUBE_OAUTH_COMPLETE: '/highlights/youtube/oauth/complete',
+  ADMIN_OVERVIEW: '/highlights/admin/overview',
+  ADMIN_JOBS: '/highlights/admin/jobs',
+  ADMIN_JOB_STOP: (id: string): string => `/highlights/admin/jobs/${encodeURIComponent(id)}/stop`,
+  ADMIN_POLICY: '/highlights/admin/policy',
+  ADMIN_POLICY_ROLLBACK: '/highlights/admin/policy/rollback',
+  ADMIN_YOUTUBE_APP: '/highlights/admin/youtube-app',
+} as const;
+
+export const HIGHLIGHT_IDEMPOTENCY_HEADER = 'Idempotency-Key';
+
+/** The only shape of a playable or downloadable media URL the server hands out. */
+export const HIGHLIGHT_MEDIA_PATH_PREFIX = '/api/v1/highlights/media/';
+
+export const HIGHLIGHT_JOB_PAGE_SIZE = 20;
+
+/** Polling when the live stream is lost, and for waiting uploads. Always bounded. */
+export const HIGHLIGHT_POLL_MS = 10_000;
+export const HIGHLIGHT_POLL_MAX_ATTEMPTS = 360;
+
+export const HIGHLIGHT_SSE_OPTIONS = { jitterRatio: 0.3, resetAttemptsAfterLive: true } as const;
+
+/** Media tokens live 10 minutes; a new one is asked for before that. */
+export const HIGHLIGHT_MEDIA_TOKEN_STALE_MS = 8 * 60_000;
+
+/** A fresh media URL is asked for this many times after a playback error. */
+export const HIGHLIGHT_MEDIA_RETRY_LIMIT = 1;
+
+export const HIGHLIGHT_POSTER_ROOT_MARGIN = '200px';
+
+export const HIGHLIGHT_ACTIVITY_LIMIT = 30;
+
+export const HIGHLIGHT_TERMINAL_JOB_STATUSES: ReadonlySet<HighlightJobStatus> = new Set([
+  HighlightJobStatus.COMPLETED,
+  HighlightJobStatus.COMPLETED_PARTIAL,
+  HighlightJobStatus.FAILED,
+  HighlightJobStatus.CANCELLED,
+]);
+
+/** Jobs the owner may still cancel. */
+export const HIGHLIGHT_CANCELLABLE_JOB_STATUSES: ReadonlySet<HighlightJobStatus> = new Set([
+  HighlightJobStatus.QUEUED,
+  HighlightJobStatus.RUNNING,
+  HighlightJobStatus.PAUSED_CREDITS,
+]);
+
+/** Uploads that can still change without the user doing anything. */
+export const HIGHLIGHT_ACTIVE_PUBLICATION_STATUSES: ReadonlySet<HighlightPublicationStatus> =
+  new Set([
+    HighlightPublicationStatus.QUEUED,
+    HighlightPublicationStatus.WAITING_QUOTA,
+    HighlightPublicationStatus.UPLOADING,
+    HighlightPublicationStatus.PROCESSING,
+  ]);
+
+export const HIGHLIGHT_CANCELLABLE_PUBLICATION_STATUSES: ReadonlySet<HighlightPublicationStatus> =
+  new Set([
+    HighlightPublicationStatus.QUEUED,
+    HighlightPublicationStatus.WAITING_QUOTA,
+    HighlightPublicationStatus.UPLOADING,
+  ]);
+
+export const HIGHLIGHT_RETRYABLE_PUBLICATION_STATUSES: ReadonlySet<HighlightPublicationStatus> =
+  new Set([HighlightPublicationStatus.FAILED, HighlightPublicationStatus.OUTCOME_UNKNOWN]);
+
+/**
+ * The server counts the last part as sent before it goes out, and rounds the share down: at 100 the
+ * whole file is on its way and a cancel is refused (YouTube may already have the video).
+ */
+export const HIGHLIGHT_UPLOAD_ALL_SENT_PERCENT = 100;
+
+/** Visibility can change only before the upload starts (scope youtube.upload). */
+export const HIGHLIGHT_VISIBILITY_EDITABLE_STATUSES: ReadonlySet<HighlightPublicationStatus> =
+  new Set([HighlightPublicationStatus.QUEUED, HighlightPublicationStatus.WAITING_QUOTA]);
+
+export const HIGHLIGHT_GOOGLE_AUTH_ORIGIN = 'https://accounts.google.com';
+export const HIGHLIGHT_YOUTUBE_TERMS_URL = 'https://www.youtube.com/t/terms';
+export const HIGHLIGHT_GOOGLE_PRIVACY_URL = 'https://policies.google.com/privacy';
+export const HIGHLIGHT_GOOGLE_ACCESS_URL =
+  'https://security.google.com/settings/security/permissions';
+export const HIGHLIGHT_YOUTUBE_WATCH_URL = 'https://www.youtube.com/watch?v=';
+export const HIGHLIGHT_YOUTUBE_STUDIO_URL = 'https://studio.youtube.com/video/';
+
+/** A YouTube video id: letters, digits, `-` and `_` only. */
+export const HIGHLIGHT_VIDEO_ID_PATTERN = /^[\w-]{1,64}$/u;
+
+export const HIGHLIGHT_YOUTUBE_CALLBACK_PATH = '/highlights/youtube/callback';
+
+/** The OAuth `error` value Google sends when the user refuses consent. */
+export const HIGHLIGHT_OAUTH_DENIED_ERROR = 'access_denied';
+
+/** `?panel=youtube` (notification YOUTUBE_REAUTH_REQUIRED links here). */
+export const HIGHLIGHTS_PANEL_PARAM = 'panel';
+export const HIGHLIGHTS_YOUTUBE_PANEL = 'youtube';
+export const HIGHLIGHTS_YOUTUBE_PANEL_ID = 'highlights-youtube';
+
+export const HIGHLIGHT_DRAFT_STORAGE_PREFIX = 'claw.highlights.draft.';

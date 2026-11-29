@@ -70,6 +70,8 @@ describe('Highlight enums: database and shared package', () => {
       'RENDER',
       'CORRECTION',
     ]);
+    // What recovery counts for an open reservation. It never reaches the wire.
+    expect(Object.values(prismaEnums.HighlightSpendKind)).toEqual(['FIXED', 'MODEL']);
     expect(Object.values(prismaEnums.HighlightCandidateStatus)).toEqual([
       'PROPOSED',
       'SELECTED',

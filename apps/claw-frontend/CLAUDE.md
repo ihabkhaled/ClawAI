@@ -1467,8 +1467,22 @@ from many start positions (nested or trailing quantifiers, `x+$` trims, link pat
 answer froze the tab for seconds. Use the scanners in `utilities/` (text-scan, char-trim, markdown-link-scan,
 markdown-line-marker, atx-heading, thread-export-line, runtime-size-text); every replacement has a parity test
 against the old pattern and a 200,000-character hostile time test (`docs/05-frontend/utilities-reference.md`).
-Known, not fixed: remark-gfm parses a huge table quadratically (100,000 characters of table cells take about
-30 s); it needs a product decision (cut or render without GFM above a few thousand table rows).
+
+## Oversized markdown tables are cut before the parser (2026-11-29)
+
+micromark's table parsing is quadratic in the cells of the **whole document** (800 tables of 5x5 took 16.7 s), so
+every `react-markdown` render calls `shortenMarkdownTables` first: `MarkdownRenderer`, `PublicMarkdownRenderer`
+and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `rehypeShortenedTables`.
+
+- Limits (`MARKDOWN_TABLE_LIMITS`): 500 body rows and 50 columns per table, 20 notes, and a per-document budget
+  of 5,000 units (1 per cell, 1 per row, 3 per table; about 4,500 cells). A cell is the larger of what a row
+  writes and what it draws. Within the limits the input is the **same string**.
+- A cut table keeps its first part, then a note (13 locales) with a CSV built on click; formula-like cells get an
+  apostrophe and every cell is quoted. Past the budget a table is only in the download.
+- Fenced, indented and raw HTML blocks are never cut. The line scan models only the CommonMark structure that
+  decides this, including micromark's own quirks; `markdown-table-limit.parser.test.ts` checks it against the
+  real parser with seeded random documents. Change a scan rule only with that test green.
+- Details and known edges: `docs/05-frontend/large-markdown-tables.md`.
 
 ## Lab pages show the work log, and text direction everywhere (2026-11-29)
 
@@ -1480,3 +1494,33 @@ Known, not fixed: remark-gfm parses a huge table quadratically (100,000 characte
 - A summary session opened from Live history shows card times as offsets from the video start:
   `LiveHistoryItem.summary` and `mediaStartAt` (sent by live-service) feed `liveHistoryClockOrigin`,
   `useLivePage.detailClockOrigin` and `LiveHistoryDetailDialog.clockOrigin`.
+
+## Highlight Studio (`/highlights`, 2026-11-29)
+
+- Routes: `/highlights`, `/highlights/new`, `/highlights/[jobId]`, `/highlights/youtube/callback`, `/admin/highlights`.
+  Wire types and enums come from `@claw/shared-types`; never redeclare them. API: `repositories/highlights/*`.
+- Gates: the nav entry needs `HIGHLIGHTS_USE` and `config.featureAvailable` (`requiresHighlightsFeature` on the sidebar
+  item); the create form needs `planAllowed`. Own jobs, downloads and deletes stay visible when new work is blocked.
+  No plan feature on the route. The admin entry never depends on the switch.
+- A clip always shows download plus title, description and one comma-separated tags string with copy buttons. Upload is
+  offered only when `youtubeUpload === AVAILABLE` (never for a YouTube link). The three declarations have no default,
+  visibility starts PRIVATE, the rights tick is never saved and belongs to one probe token.
+- Model, research and server text: text nodes with `resolveTextDirection` / `BidiPlainText`. Errors are shown by CODE
+  (`constants/highlight-error.constants.ts`), never the server message. A new code fails the typecheck until mapped.
+- Media: only a URL under `/api/v1/highlights/media/` is played or downloaded (`resolveHighlightMediaUrl`); one player
+  at a time. The job stream writes into the query cache; if it is lost, a poll of 10 s runs at most 360 times.
+- Copy: one file per locale in `lib/i18n/locales/highlights/`, typed by `HighlightsLocaleTranslation`.
+- The YouTube callback exchange is a `useQuery` on purpose: it is sent once in Strict Mode and its result is not lost.
+- `HIGHLIGHT_YOUTUBE_CONSENT_VERSION` comes from `@claw/shared-types` (live-service refuses any other version).
+- An upload row offers Retry only without a `videoId`, and Cancel only below 100% (the server refuses it once the
+  last part is on its way). Any action, also a refused one, reloads the clips (`canRetryHighlightPublication`,
+  `canCancelHighlightPublication`). Page note: `docs/05-frontend/highlight-studio.md`.
+- `npm run typecheck` is incremental and once printed nothing while 12 locale files were missing a key. After a
+  dictionary change run `npm run typecheck -w @claw/frontend -- --incremental false`.
+
+## The OAuth callback query reaches no log (2026-11-29)
+
+`/highlights/youtube/callback?code=&state=` (and its locale-prefixed form) is excluded from `next dev`'s request log
+(`logging.incomingRequests.ignore` in `next.config.mjs`); nginx logs a fixed path for it and sends
+`Referrer-Policy: no-referrer`. A new page that receives a secret in its query needs both. The nginx half and its
+tooling test ship with the Highlight launch files.

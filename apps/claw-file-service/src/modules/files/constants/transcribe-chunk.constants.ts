@@ -7,6 +7,13 @@
 // meter (`PaygSurface.LIVE_INTELLIGENCE`). What the provider call cost the
 // platform is ESTIMATED from routing-service's rate card and returned as
 // `costMicroUsd`, so live-service can record it once in `LiveProviderCost`.
+// Highlight Studio uses the same route with its own payer label (`TRANSCRIBE_CHUNK_PAYERS`) and
+// records the cost in `HighlightProviderCost`. No payer takes a user hold.
+
+import { TranscribeChunkPayer } from '@claw/shared-types';
+
+import { TranscriptionMetricSource } from '../../../common/enums';
+import { type TranscribeChunkPayerProfile } from '../types/transcribe-chunk.types';
 
 /** Largest decoded chunk accepted: 2 MiB (≈ 65 s of 16 kHz mono 16-bit WAV). */
 export const TRANSCRIBE_CHUNK_MAX_BYTES = 2 * 1024 * 1024;
@@ -23,11 +30,25 @@ export const TRANSCRIBE_CHUNK_MIME_PATTERN = /^audio\/[\w.+=; -]{1,100}$/;
 /** Language hint (`en`, `ar`, `pt-BR`): a letter, then letters, digits or dashes. */
 export const TRANSCRIBE_CHUNK_LANGUAGE_PATTERN = /^[A-Za-z][A-Za-z0-9-]{1,10}$/;
 
-/** Request-id label prefix: the walk's `fileId`, never a PAYG request id (no hold). */
-export const TRANSCRIBE_CHUNK_LABEL_PREFIX = 'live-chunk';
-
-/** The service-scoped "user" of a platform-paid walk; it never names a wallet. */
-export const TRANSCRIBE_CHUNK_PLATFORM_PAYER = 'platform:live-intelligence';
+/**
+ * What each payer name stands for. `userId` is the service-scoped "user" of a platform-paid walk
+ * (it never names a wallet), `labelPrefix` starts the walk's `fileId` (never a PAYG request id: no
+ * hold is taken for either), and `metricSource` is the metrics label.
+ */
+export const TRANSCRIBE_CHUNK_PAYERS: Readonly<
+  Record<TranscribeChunkPayer, TranscribeChunkPayerProfile>
+> = {
+  [TranscribeChunkPayer.LIVE_INTELLIGENCE]: {
+    userId: 'platform:live-intelligence',
+    labelPrefix: 'live-chunk',
+    metricSource: TranscriptionMetricSource.LIVE_CHUNK,
+  },
+  [TranscribeChunkPayer.HIGHLIGHT_STUDIO]: {
+    userId: 'platform:highlight-studio',
+    labelPrefix: 'highlight-chunk',
+    metricSource: TranscriptionMetricSource.HIGHLIGHT_CHUNK,
+  },
+};
 
 /** `GET ${ROUTING_SERVICE_URL}${MODEL_RATE_PATH_PREFIX}/:provider/:model`, Service auth. */
 export const MODEL_RATE_PATH_PREFIX = '/api/v1/internal/router-models/costs';

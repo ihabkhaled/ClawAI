@@ -1,4 +1,5 @@
 import type { ThreadCalloutKind } from '@/constants/thread-article.constants';
+import type { ShortenedTableLabels } from '@/types/markdown-table.types';
 
 export type ThreadTocItem = { id: string; text: string; level: number };
 
@@ -10,6 +11,7 @@ export type ThreadArticleLabels = {
   note: string;
   tip: string;
   warning: string;
+  shortenedTable: ShortenedTableLabels;
 };
 
 /** The few hast fields the heading plugin reads; hast itself is not a direct dependency. */

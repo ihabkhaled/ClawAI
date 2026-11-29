@@ -1,3 +1,4 @@
+import { TranscribeChunkPayer } from '@claw/shared-types';
 import { z } from 'zod';
 import {
   TRANSCRIBE_CHUNK_LANGUAGE_PATTERN,
@@ -22,6 +23,8 @@ export const transcribeChunkSchema = z
       .min(1)
       .max(200)
       .regex(/^[A-Za-z0-9:._-]+$/),
+    /** Which product the platform pays for. Absent = Live Intelligence, as before. */
+    payer: z.nativeEnum(TranscribeChunkPayer).optional(),
   })
   .strict();
 

@@ -20,6 +20,12 @@ const nextConfig = {
   },
   reactStrictMode: true,
   poweredByHeader: false,
+  // `next dev` prints every request URL with its query. The YouTube OAuth callback carries Google's
+  // one-time code and our state there (nginx keeps them out of its own logs the same way). A
+  // standalone production server logs no requests.
+  logging: {
+    incomingRequests: { ignore: [/^(?:\/[a-z]{2})?\/highlights\/youtube\/callback/i] },
+  },
   output: 'standalone',
   // This app is one workspace of a monorepo and imports @claw/shared-types from
   // packages/, which lives above the app directory. Pinning the tracing root to

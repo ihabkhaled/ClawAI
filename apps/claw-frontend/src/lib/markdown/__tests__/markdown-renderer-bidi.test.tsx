@@ -118,7 +118,13 @@ describe('MarkdownRenderer — mixed-direction text', () => {
 
 describe('PublicMarkdownRenderer — mixed-direction text', () => {
   it('uses the same direction rules on a share page', () => {
-    const { container } = render(<PublicMarkdownRenderer content={ANSWER} truncatedLabel="cut" />);
+    const { container } = render(
+      <PublicMarkdownRenderer
+        content={ANSWER}
+        truncatedLabel="cut"
+        tableLabels={{ shortened: 'cut', hidden: 'hidden', download: 'get' }}
+      />,
+    );
     for (const selector of ['p', 'ul', 'li', 'blockquote', 'table', 'td']) {
       expect(container.querySelector(selector), selector).toHaveAttribute('dir', 'rtl');
     }

@@ -149,7 +149,8 @@ export type HighlightStageHandler = {
    * Optional extra rule checked when every unit has ended (for example, at least two judge models
    * succeeded). A code fails the stage. JUDGE relies on it: its `maxFailedUnitRatio` is 1, so the
    * handler itself requires at least `policy.minJudgeModels` picks that each finished at least 90%
-   * of their own batches (the 10% tolerance applies per pick, not over all units).
+   * of their own batches or lost at most one of them (the tolerance applies per pick, not over all
+   * units).
    */
   completionFailure?(
     ctx: StageContext,

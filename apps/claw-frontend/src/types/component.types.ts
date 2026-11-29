@@ -57,6 +57,7 @@ import type {
   PublicChatShareMessage,
 } from '@/types/chat-share.types';
 import type { TranslationDictionary, TranslateFunction } from '@/types/i18n.types';
+import type { ShortenedTableLabels } from '@/types/markdown-table.types';
 import type {
   ResearchEvidenceBundle,
   ResearchOptions,
@@ -2912,6 +2913,8 @@ export type PublicSharedMessageProps = {
   modelLabel: string | null;
   /** Shown when the body hit the render cap. */
   truncatedLabel: string;
+  /** Words of the note under a shortened table, with its counts still as placeholders. */
+  tableLabels: ShortenedTableLabels;
 };
 
 /**
@@ -2926,6 +2929,7 @@ export type PublicSharedMessageListPresentation = {
   userRoleLabel: string;
   assistantRoleLabel: string;
   truncatedLabel: string;
+  tableLabels: ShortenedTableLabels;
   /** 1-based message index after which the inline ad is placed, or null. */
   inlineAdAfterIndex: number | null;
   formatTimestamp: (iso: string) => string;
@@ -2945,6 +2949,7 @@ export type PublicSharedMessageListProps = PublicSharedMessageListPresentation &
 export type PublicMarkdownRendererProps = {
   content: string;
   truncatedLabel: string;
+  tableLabels: ShortenedTableLabels;
 };
 
 export type PhoneInputProps = {

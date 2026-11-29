@@ -14,6 +14,16 @@ describe('transcribeChunkSchema (ADR-221)', () => {
     expect(transcribeChunkSchema.safeParse({ ...valid, languageHint: 'pt-BR' }).success).toBe(true);
   });
 
+  it('accepts only the known payer names, and keeps an absent one absent', () => {
+    for (const payer of ['live-intelligence', 'highlight-studio']) {
+      expect(transcribeChunkSchema.safeParse({ ...valid, payer }).success).toBe(true);
+    }
+    for (const payer of ['platform:live-intelligence', 'user-1', '', 3, null]) {
+      expect(transcribeChunkSchema.safeParse({ ...valid, payer }).success).toBe(false);
+    }
+    expect(transcribeChunkSchema.parse(valid)).not.toHaveProperty('payer');
+  });
+
   it('rejects a non-audio mime type', () => {
     expect(transcribeChunkSchema.safeParse({ ...valid, mimeType: 'video/mp4' }).success).toBe(
       false,

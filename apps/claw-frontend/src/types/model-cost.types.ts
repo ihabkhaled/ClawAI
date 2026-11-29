@@ -79,8 +79,8 @@ export type PublishModelCostRequest = {
   inputPerMillionMicroUsd: number | null;
   outputPerMillionMicroUsd: number | null;
   cachedInputPerMillionMicroUsd: number | null;
-  // Always sent: a publish mints a whole new version, so leaving it out would clear the
-  // audio rate the model already has.
+  // Always sent: the form's value is the operator's answer. Null clears the rate (audio is then
+  // billed at the input rate); a publish that left the field out would keep the old rate.
   audioInputPerMillionMicroUsd: number | null;
   costClass: CostClass;
 };

@@ -1,0 +1,58 @@
+import {
+  type HighlightConfigResponse,
+  type HighlightErrorCode,
+  type HighlightLimitsView,
+  type HighlightPlanPolicy,
+  type HighlightPolicyConfig,
+  HighlightYoutubeAvailability,
+  Locale,
+} from '@claw/shared-types';
+
+import {
+  HIGHLIGHT_CLIP_COUNT_CEILING,
+  HIGHLIGHT_SOURCE_SECONDS_CEILING,
+  HIGHLIGHT_USER_NOTE_MAX_CHARS,
+} from '../../contracts/constants/highlight-limits.constants';
+import { HIGHLIGHT_RIGHTS_VERSION } from '../../contracts/constants/highlight-policy.constants';
+import { HIGHLIGHT_NO_LIMITS } from '../constants/highlight-config.constants';
+
+export function toHighlightLimits(
+  config: HighlightPolicyConfig,
+  plan: HighlightPlanPolicy,
+  jobsUsedThisMonth: number,
+): HighlightLimitsView {
+  return {
+    maxSourceSeconds: Math.min(plan.maxSourceSeconds, HIGHLIGHT_SOURCE_SECONDS_CEILING),
+    maxClips: Math.min(plan.maxClips, HIGHLIGHT_CLIP_COUNT_CEILING),
+    maxOutputHeight: plan.maxOutputHeight,
+    concurrentJobs: plan.concurrentJobs,
+    jobsPerDay: plan.jobsPerDay,
+    jobsPerMonth: plan.jobsPerMonth,
+    jobsUsedThisMonth,
+    minClipMs: config.minClipMs,
+    maxClipMs: config.maxClipMs,
+    defaultClipMinMs: config.defaultClipMinMs,
+    defaultClipMaxMs: config.defaultClipMaxMs,
+    minModels: config.minPickedModels,
+    maxModels: config.maxPickedModels,
+    minVisionModels: config.minVisionModels,
+    userNoteMaxChars: HIGHLIGHT_USER_NOTE_MAX_CHARS,
+  };
+}
+
+/** What the config says when the policy or the plan could not be read: nothing is allowed. */
+export function unavailableHighlightConfig(refusal: HighlightErrorCode): HighlightConfigResponse {
+  return {
+    featureAvailable: false,
+    planAllowed: false,
+    refusal,
+    policyVersion: 0,
+    limits: { ...HIGHLIGHT_NO_LIMITS },
+    categoryPacks: [],
+    languages: Object.values(Locale),
+    rightsVersion: HIGHLIGHT_RIGHTS_VERSION,
+    youtubeUpload: HighlightYoutubeAvailability.NOT_CONFIGURED,
+    defaultApprovedMaxMicroUsd: 0,
+    maxApprovedMaxMicroUsd: 0,
+  };
+}

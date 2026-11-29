@@ -24,9 +24,13 @@ The shared half of Highlight Studio (live-service `highlights` module, routes `/
   re-render, publish) and stops running jobs, while a user's own job reads, clip downloads and deletes stay
   allowed; `plans[slug].enabled: false` blocks creating new jobs only; `GET /highlights/config` always
   works (lead decisions 2026-11-29). The frontend shows the nav only with `HIGHLIGHTS_USE` and
-  `config.featureAvailable`, and the create form only with `planAllowed`. The comments on `Permission` and
-  `HighlightConfigResponse` still say "every route except config" and are to be aligned by the jobs
-  package.
+  `config.featureAvailable`, and the create form only with `planAllowed`.
+- **Uploads and billing errors:** `HighlightPublicationView.isAutomatic` marks an auto-upload (always
+  private, its visibility never changes here). `HIGHLIGHT_BILLING_UNAVAILABLE` means the credit meter could not
+  answer: nothing was charged and the work is retried.
+- **YouTube consent and speech payer:** `HIGHLIGHT_YOUTUBE_CONSENT_VERSION` (sent by the frontend,
+  required by live-service) and `TranscribeChunkPayer` (`live-intelligence`, `highlight-studio`: the
+  file-service `transcribe-chunk` payer label both services use).
 
 ## Audio input fields (2026-11-29)
 

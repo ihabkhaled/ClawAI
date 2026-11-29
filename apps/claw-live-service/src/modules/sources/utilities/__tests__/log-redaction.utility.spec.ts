@@ -31,5 +31,10 @@ describe('log redaction (share links and ids are secrets)', () => {
       'no-extractor',
     );
     expect(ytdlpErrorCategory('')).toBe('other');
+    // "webpage" holds the letters of "age": it is a missing page, not a login wall.
+    expect(ytdlpErrorCategory('ERROR: Unable to download webpage: HTTP Error 404: Not Found')).toBe(
+      'not-found',
+    );
+    expect(ytdlpErrorCategory('ERROR: Sign in to confirm your age')).toBe('login-required');
   });
 });

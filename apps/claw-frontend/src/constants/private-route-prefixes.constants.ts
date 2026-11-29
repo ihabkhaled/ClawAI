@@ -31,6 +31,7 @@ export const PRIVATE_ROUTE_PREFIXES: ReadonlyArray<string> = [
   '/workspace',
   '/usage',
   '/live',
+  '/highlights',
   '/plan',
   '/billing',
   '/agent',

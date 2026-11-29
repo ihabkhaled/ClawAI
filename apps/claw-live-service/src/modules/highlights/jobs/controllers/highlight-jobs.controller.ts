@@ -1,0 +1,140 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+  UseFilters,
+  UseGuards,
+} from '@nestjs/common';
+import { CurrentUser } from '@claw/shared-auth';
+import { PermissionGuard, RequirePermissions } from '@claw/shared-entitlements';
+import {
+  type AuthenticatedUser,
+  type HighlightEstimateResponse,
+  type HighlightJobDetail,
+  type HighlightJobListResponse,
+  Permission,
+} from '@claw/shared-types';
+import { Throttle } from '@nestjs/throttler';
+
+import { ZodValidationPipe } from '../../../../app/pipes/zod-validation.pipe';
+import {
+  HIGHLIGHT_CREATE_THROTTLE,
+  HIGHLIGHT_ESTIMATE_THROTTLE,
+} from '../constants/highlight-job.constants';
+import {
+  highlightAttestRightsBodySchema,
+  highlightCreateJobBodySchema,
+  highlightEstimateBodySchema,
+  highlightIdParamSchema,
+  highlightJobListQuerySchema,
+  highlightResumeBodySchema,
+} from '../dto/highlight-job.dto';
+import { HighlightErrorFilter } from '../../shared/filters/highlight-error.filter';
+import { HighlightJobCreateService } from '../services/highlight-job-create.service';
+import { HighlightJobLifecycleService } from '../services/highlight-job-lifecycle.service';
+import { HighlightJobViewService } from '../services/highlight-job-view.service';
+import { HighlightQuoteService } from '../services/highlight-quote.service';
+import type {
+  HighlightAttestRightsBody,
+  HighlightCreateJobBody,
+  HighlightEstimateBody,
+  HighlightJobListQuery,
+  HighlightResumeBody,
+} from '../types/highlight-job-requests.types';
+
+/** Estimates and the caller's own jobs. A foreign id is always a 404. */
+@UseGuards(PermissionGuard)
+@RequirePermissions(Permission.HIGHLIGHTS_USE)
+@UseFilters(HighlightErrorFilter)
+@Controller('highlights')
+export class HighlightJobsController {
+  constructor(
+    private readonly quotes: HighlightQuoteService,
+    private readonly creation: HighlightJobCreateService,
+    private readonly views: HighlightJobViewService,
+    private readonly lifecycle: HighlightJobLifecycleService,
+  ) {}
+
+  @Post('estimates')
+  @HttpCode(HttpStatus.OK)
+  @Throttle(HIGHLIGHT_ESTIMATE_THROTTLE)
+  estimate(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(highlightEstimateBodySchema)) body: HighlightEstimateBody,
+  ): Promise<HighlightEstimateResponse> {
+    return this.quotes.estimate(user.id, body);
+  }
+
+  @Post('jobs')
+  @Throttle(HIGHLIGHT_CREATE_THROTTLE)
+  create(
+    @CurrentUser() user: AuthenticatedUser,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Headers('accept-language') acceptLanguage: string | undefined,
+    @Body(new ZodValidationPipe(highlightCreateJobBodySchema)) body: HighlightCreateJobBody,
+  ): Promise<HighlightJobDetail> {
+    return this.creation.create({ userId: user.id, idempotencyKey, acceptLanguage, body });
+  }
+
+  @Get('jobs')
+  list(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query(new ZodValidationPipe(highlightJobListQuerySchema)) query: HighlightJobListQuery,
+  ): Promise<HighlightJobListResponse> {
+    return this.views.list(user.id, query);
+  }
+
+  @Get('jobs/:id')
+  detail(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', new ZodValidationPipe(highlightIdParamSchema)) jobId: string,
+  ): Promise<HighlightJobDetail> {
+    return this.views.detail(user.id, jobId);
+  }
+
+  @Post('jobs/:id/cancel')
+  @HttpCode(HttpStatus.OK)
+  cancel(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', new ZodValidationPipe(highlightIdParamSchema)) jobId: string,
+  ): Promise<HighlightJobDetail> {
+    return this.lifecycle.cancel(user.id, jobId);
+  }
+
+  @Post('jobs/:id/resume')
+  @HttpCode(HttpStatus.OK)
+  resume(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', new ZodValidationPipe(highlightIdParamSchema)) jobId: string,
+    @Body(new ZodValidationPipe(highlightResumeBodySchema)) body: HighlightResumeBody,
+  ): Promise<HighlightJobDetail> {
+    return this.lifecycle.resume(user.id, jobId, body);
+  }
+
+  @Post('jobs/:id/rights')
+  @HttpCode(HttpStatus.OK)
+  attestRights(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', new ZodValidationPipe(highlightIdParamSchema)) jobId: string,
+    @Headers('accept-language') acceptLanguage: string | undefined,
+    @Body(new ZodValidationPipe(highlightAttestRightsBodySchema)) body: HighlightAttestRightsBody,
+  ): Promise<HighlightJobDetail> {
+    return this.lifecycle.attestRights({ userId: user.id, jobId, acceptLanguage, body });
+  }
+
+  @Delete('jobs/:id')
+  @HttpCode(HttpStatus.ACCEPTED)
+  remove(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', new ZodValidationPipe(highlightIdParamSchema)) jobId: string,
+  ): Promise<void> {
+    return this.lifecycle.remove(user.id, jobId);
+  }
+}

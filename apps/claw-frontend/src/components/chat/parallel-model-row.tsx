@@ -25,6 +25,7 @@ export function ParallelModelRowView({
       <Button
         variant="ghost"
         size="sm"
+        aria-pressed={isChecked}
         // A model outside the user's plan is dimmed and cannot be ticked. One credit would pay
         // for is only dimmed, like the single-model picker: it can still be ticked.
         disabled={isDisabled || row.model.isLocked === true}

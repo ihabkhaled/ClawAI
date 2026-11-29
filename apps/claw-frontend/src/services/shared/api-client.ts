@@ -109,6 +109,8 @@ export const apiClient = {
         // The client default is JSON, and axios turns a FormData into JSON when it sees that header.
         // Naming multipart makes it send the form as is; the browser then adds the boundary itself.
         ...(body instanceof FormData ? { headers: MULTIPART_FORM_HEADERS } : {}),
+        // A caller's own headers (an idempotency key). Only JSON bodies pass them today.
+        ...(options?.headers === undefined ? {} : { headers: options.headers }),
       });
       return { data: response.data, status: response.status };
     } catch (error) {

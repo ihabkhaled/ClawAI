@@ -1,0 +1,84 @@
+import type { HighlightErrorCode } from '@claw/shared-types';
+import { Locale as SharedLocale } from '@claw/shared-types';
+
+import { HIGHLIGHT_ERROR_MESSAGES } from '@/constants/highlight-error.constants';
+import {
+  type HighlightEnumSection,
+  HighlightErrorMessage,
+  type HighlightPublishBlocker,
+} from '@/enums/highlight.enum';
+import type { TranslateFunction } from '@/types';
+
+/**
+ * The dictionary key of one wire enum value. `HighlightsLocaleTranslation` types every section as a
+ * `Record` over its enum, so each key exists in each locale.
+ */
+export function highlightEnumKey(section: HighlightEnumSection, value: string): string {
+  return ['highlights', section, value].join('.');
+}
+
+/** The sentence that explains one upload blocker (`highlights.publish.*`). */
+export function highlightBlockerKey(blocker: HighlightPublishBlocker): string {
+  return ['highlights', 'publish', blocker].join('.');
+}
+
+export function highlightErrorMessageKey(code: string | null | undefined): string {
+  const message =
+    code !== null && code !== undefined && Object.hasOwn(HIGHLIGHT_ERROR_MESSAGES, code)
+      ? HIGHLIGHT_ERROR_MESSAGES[code as HighlightErrorCode]
+      : HighlightErrorMessage.UNKNOWN;
+  return ['highlights', 'errors', message].join('.');
+}
+
+/** The translated reason of a failed request. The server's message text is never shown. */
+export function highlightRequestErrorMessage(
+  error: unknown,
+  t: TranslateFunction,
+  fallbackKey: string,
+): string {
+  const code = highlightErrorCodeOf(error);
+  if (code === null || !Object.hasOwn(HIGHLIGHT_ERROR_MESSAGES, code)) {
+    return t(fallbackKey);
+  }
+  return t(highlightErrorMessageKey(code));
+}
+
+export function highlightErrorCodeOf(error: unknown): string | null {
+  if (typeof error !== 'object' || error === null || !('code' in error)) {
+    return null;
+  }
+  return typeof error.code === 'string' ? error.code : null;
+}
+
+/** `m:ss`, or `h:mm:ss` from one hour. */
+export function formatHighlightTime(milliseconds: number): string {
+  const total = Math.max(0, Math.floor(milliseconds / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = String(total % 60).padStart(2, '0');
+  return hours > 0
+    ? `${String(hours)}:${String(minutes).padStart(2, '0')}:${seconds}`
+    : `${String(minutes)}:${seconds}`;
+}
+
+export function formatHighlightDate(value: string, locale: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+}
+
+/** The shared-types locale with the same code; English when the code is unknown. */
+export function toHighlightLocale(value: string): SharedLocale {
+  return Object.values(SharedLocale).find((locale) => locale === value) ?? SharedLocale.EN;
+}
+
+/** The language's own name, e.g. "العربية" for `ar`. */
+export function highlightLanguageName(code: string): string {
+  try {
+    return new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}

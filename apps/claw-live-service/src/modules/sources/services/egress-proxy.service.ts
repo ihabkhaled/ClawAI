@@ -1,0 +1,94 @@
+import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
+
+import { childEnvironment } from '../../../common/utilities/process.utility';
+import { EgressProxy } from '../adapters/egress-proxy.adapter';
+import {
+  EGRESS_BYPASS_VARIABLES,
+  EGRESS_CONNECT_TIMEOUT_MS,
+  EGRESS_IDLE_TIMEOUT_MS,
+  EGRESS_LIVE_PORTS,
+  EGRESS_MAX_CONNECTIONS,
+  EGRESS_WEB_PORTS,
+} from '../constants/egress.constants';
+import { EgressRefusal } from '../enums/egress-refusal.enum';
+import type { EgressProxySession, EgressRunOptions } from '../types/egress.types';
+import { createEgressAddressRule, localNetworks } from '../utilities/egress-target.utility';
+import { SourceUrlGuardService } from './source-url-guard.service';
+
+/**
+ * The egress guard of the download tools. Every yt-dlp run gets a proxy URL from here: Live shares
+ * one long-lived proxy, a Highlight run opens its own (so its bytes are capped and counted). There
+ * is no direct fallback: when the proxy cannot start, or the child environment would let a tool go
+ * around it, the tool does not run.
+ */
+@Injectable()
+export class EgressProxyService implements OnModuleDestroy {
+  private readonly logger = new Logger(EgressProxyService.name);
+  private shared: Promise<EgressProxy> | undefined;
+  private reported = 0;
+
+  constructor(private readonly guard: SourceUrlGuardService) {}
+
+  /** The proxy URL of Live's yt-dlp runs. */
+  async liveProxyUrl(): Promise<string> {
+    this.assertNoBypass();
+    this.shared ??= this.start(EGRESS_LIVE_PORTS, { maxDownstreamBytes: null }).catch(
+      (error: unknown) => {
+        this.shared = undefined;
+        throw error;
+      },
+    );
+    const proxy = await this.shared;
+    return proxy.url;
+  }
+
+  /** A proxy for one run; the caller closes it. */
+  async openRun(options: EgressRunOptions): Promise<EgressProxySession> {
+    this.assertNoBypass();
+    return this.start(EGRESS_WEB_PORTS, options);
+  }
+
+  /** Logs (a count only) that the shared proxy refused inside targets since the last call. */
+  async reportLiveRefusals(): Promise<void> {
+    const proxy = await this.shared?.catch(() => null);
+    const refused = proxy?.stats().refused[EgressRefusal.INTERNAL] ?? 0;
+    if (refused <= this.reported) return;
+    this.logger.warn(
+      `egress guard refused ${String(refused - this.reported)} internal destination(s)`,
+    );
+    this.reported = refused;
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    const proxy = await this.shared?.catch(() => null);
+    this.shared = undefined;
+    await proxy?.close();
+  }
+
+  /** Names the variable, never its value. */
+  private assertNoBypass(): void {
+    const set = Object.entries(childEnvironment()).find(
+      ([key, value]) => EGRESS_BYPASS_VARIABLES.includes(key) && (value ?? '') !== '',
+    );
+    if (set === undefined) return;
+    this.logger.error(`${set[0]} would let a download tool bypass the egress guard; unset it`);
+    throw new Error('EGRESS_BYPASS_ENVIRONMENT');
+  }
+
+  private start(
+    allowedPorts: ReadonlySet<number>,
+    options: EgressRunOptions,
+  ): Promise<EgressProxy> {
+    return EgressProxy.start({
+      resolve: (host) => this.guard.resolveHost(host),
+      // Read per proxy: a container can be attached to a network while it runs.
+      isAllowed: createEgressAddressRule(localNetworks()),
+      allowedPorts,
+      maxDownstreamBytes: options.maxDownstreamBytes,
+      onOverflow: options.onOverflow,
+      connectTimeoutMs: EGRESS_CONNECT_TIMEOUT_MS,
+      idleTimeoutMs: EGRESS_IDLE_TIMEOUT_MS,
+      maxConnections: EGRESS_MAX_CONNECTIONS,
+    });
+  }
+}

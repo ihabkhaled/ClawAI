@@ -1,10 +1,62 @@
 import { Global, Module } from '@nestjs/common';
+import { PaygMeter } from '@claw/shared-entitlements';
+
+import { AppConfig } from '../../../app/config/app.config';
+import {
+  HIGHLIGHT_CALL_PRICING_PORT,
+  HIGHLIGHT_CHARGE_PORT,
+  HIGHLIGHT_ESTIMATE_PORT,
+  HIGHLIGHT_MODEL_SPEND_PORT,
+} from '../contracts/constants/highlight-tokens.constants';
+import { HighlightModelRateClient } from './clients/highlight-model-rate.client';
+import { HIGHLIGHT_PAYG_METER } from './constants/highlight-billing-tokens.constants';
+import { HighlightFixedChargeManager } from './managers/highlight-fixed-charge.manager';
+import { HighlightFixedHoldManager } from './managers/highlight-fixed-hold.manager';
+import { HighlightSpendRecoveryManager } from './managers/highlight-spend-recovery.manager';
+import { HighlightSpendManager } from './managers/highlight-spend.manager';
+import { HighlightSpendRepository } from './repositories/highlight-spend.repository';
+import { HighlightCallPricingService } from './services/highlight-call-pricing.service';
+import { HighlightChargeService } from './services/highlight-charge.service';
+import { HighlightEstimateService } from './services/highlight-estimate.service';
+import { HighlightSpendRecoveryService } from './services/highlight-spend-recovery.service';
 
 /**
- * WP4: holds, charges, caps, estimates. An empty stub until its work package lands.
- * It provides and exports HIGHLIGHT_CHARGE_PORT, HIGHLIGHT_ESTIMATE_PORT (contracts/constants/highlight-tokens.constants.ts); @Global, so
- * no other module imports it.
+ * Highlight Studio money: fixed-price holds (HIGHLIGHT_STUDIO), persisted spend reservations against
+ * the job's approved maximum, crash recovery and the estimate. Provides and exports
+ * HIGHLIGHT_CHARGE_PORT and HIGHLIGHT_ESTIMATE_PORT, plus the two ports the models package uses.
+ * @Global, so no other module imports it.
  */
 @Global()
-@Module({})
+@Module({
+  providers: [
+    {
+      provide: HIGHLIGHT_PAYG_METER,
+      useFactory: (): PaygMeter =>
+        new PaygMeter({
+          authServiceUrl: AppConfig.get().AUTH_SERVICE_URL,
+          interServiceToken: AppConfig.get().INTER_SERVICE_AUTH_TOKEN,
+        }),
+    },
+    HighlightSpendRepository,
+    HighlightModelRateClient,
+    HighlightSpendRecoveryManager,
+    HighlightSpendManager,
+    HighlightFixedHoldManager,
+    HighlightFixedChargeManager,
+    HighlightChargeService,
+    HighlightCallPricingService,
+    HighlightEstimateService,
+    HighlightSpendRecoveryService,
+    { provide: HIGHLIGHT_CHARGE_PORT, useExisting: HighlightChargeService },
+    { provide: HIGHLIGHT_MODEL_SPEND_PORT, useExisting: HighlightChargeService },
+    { provide: HIGHLIGHT_CALL_PRICING_PORT, useExisting: HighlightCallPricingService },
+    { provide: HIGHLIGHT_ESTIMATE_PORT, useExisting: HighlightEstimateService },
+  ],
+  exports: [
+    HIGHLIGHT_CHARGE_PORT,
+    HIGHLIGHT_ESTIMATE_PORT,
+    HIGHLIGHT_MODEL_SPEND_PORT,
+    HIGHLIGHT_CALL_PRICING_PORT,
+  ],
+})
 export class HighlightBillingModule {}

@@ -301,7 +301,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-live-service",
-      "endpointCount": 25,
+      "endpointCount": 58,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -330,6 +330,7 @@
         "HighlightResearchNote",
         "HighlightRightsAttestation",
         "HighlightSignalBucket",
+        "HighlightSpendReservation",
         "HighlightStageRun",
         "HighlightTombstone",
         "HighlightTranscriptSegment",
@@ -357,7 +358,7 @@
         "LiveUsageMonth",
         "LiveViewerSession"
       ],
-      "testFiles": 111,
+      "testFiles": 175,
       "testRunner": "vitest"
     },
     {

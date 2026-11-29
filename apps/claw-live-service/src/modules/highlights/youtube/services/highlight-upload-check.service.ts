@@ -1,0 +1,72 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { ENTITLEMENTS_ADAPTER, type EntitlementsAdapter } from '@claw/shared-entitlements';
+import { HighlightErrorCode, Permission } from '@claw/shared-types';
+
+import {
+  HighlightClipStatus,
+  HighlightJobStatus,
+  HighlightRenditionStatus,
+} from '../../../../generated/prisma';
+import { HIGHLIGHT_RIGHTS_PORT } from '../../contracts/constants/highlight-tokens.constants';
+import type { RightsPort } from '../../contracts/ports/highlight-rights.port';
+import type { HighlightUploadRow } from '../types/highlight-publication.types';
+import type { HighlightUploadRun } from '../types/highlight-upload.types';
+import {
+  isHighlightYoutubeSource,
+  isHighlightYoutubeText,
+} from '../utilities/highlight-youtube-content.utility';
+import { HighlightUploadOutcomeService } from './highlight-upload-outcome.service';
+
+/**
+ * Everything checked again before any byte goes to YouTube: the job, the source, the channel, the
+ * clip, the rights attestation, the text and the user's permission. An unreadable answer waits; it
+ * never passes. (The feature, the kill switch and the app are the gate.)
+ */
+@Injectable()
+export class HighlightUploadCheckService {
+  constructor(
+    private readonly outcomes: HighlightUploadOutcomeService,
+    @Inject(HIGHLIGHT_RIGHTS_PORT) private readonly rights: RightsPort,
+    @Inject(ENTITLEMENTS_ADAPTER) private readonly entitlements: EntitlementsAdapter,
+  ) {}
+
+  /** True when the upload may go on; otherwise the row has been settled. */
+  async passes(run: HighlightUploadRun): Promise<boolean> {
+    try {
+      const refusal = this.rowRefusal(run.row) ?? (await this.userRefusal(run.row));
+      if (refusal === null) return true;
+      await this.outcomes.fail(run, refusal);
+    } catch {
+      await this.outcomes.later(run);
+    }
+    return false;
+  }
+
+  private rowRefusal(row: HighlightUploadRow): HighlightErrorCode | null {
+    if (row.job.status === HighlightJobStatus.DELETING) {
+      return HighlightErrorCode.HIGHLIGHT_CLIP_NOT_READY;
+    }
+    if (isHighlightYoutubeSource(row.job)) {
+      return HighlightErrorCode.HIGHLIGHT_YOUTUBE_SOURCE_FORBIDDEN;
+    }
+    if (row.account?.userId !== row.userId) {
+      return HighlightErrorCode.HIGHLIGHT_YOUTUBE_ACCOUNT_NOT_FOUND;
+    }
+    const ready =
+      row.rendition.status === HighlightRenditionStatus.READY &&
+      row.rendition.clip.status === HighlightClipStatus.READY &&
+      row.rendition.videoAssetId !== null;
+    if (!ready) return HighlightErrorCode.HIGHLIGHT_CLIP_NOT_READY;
+    return isHighlightYoutubeText(row) ? null : HighlightErrorCode.HIGHLIGHT_CLIP_TEXT_INVALID;
+  }
+
+  private async userRefusal(row: HighlightUploadRow): Promise<HighlightErrorCode | null> {
+    if (!(await this.rights.hasAttestation(row.userId, row.jobId))) {
+      return HighlightErrorCode.HIGHLIGHT_RIGHTS_REQUIRED;
+    }
+    const granted = await this.entitlements.getEntitlements(row.userId, { enforceTrial: false });
+    return granted.isAdmin || granted.permissions.includes(Permission.HIGHLIGHTS_USE)
+      ? null
+      : HighlightErrorCode.HIGHLIGHT_PLAN_NOT_ALLOWED;
+  }
+}

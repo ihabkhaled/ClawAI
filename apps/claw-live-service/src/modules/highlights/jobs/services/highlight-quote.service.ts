@@ -1,0 +1,135 @@
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import {
+  HighlightErrorCode,
+  type HighlightEstimateResponse,
+  type HighlightModelAdmissionView,
+  type HighlightModelRef,
+} from '@claw/shared-types';
+
+import {
+  HIGHLIGHT_ESTIMATE_PORT,
+  HIGHLIGHT_MODEL_GATEWAY_PORT,
+  HIGHLIGHT_SOURCE_PROBE_PORT,
+} from '../../contracts/constants/highlight-tokens.constants';
+import { HIGHLIGHT_USER_NOTE_MAX_CHARS } from '../../contracts/constants/highlight-limits.constants';
+import { HighlightError } from '../../contracts/errors/highlight.error';
+import type { EstimatePort } from '../../contracts/ports/highlight-estimate.port';
+import type { ModelGatewayPort } from '../../contracts/ports/highlight-model-gateway.port';
+import type { SourceProbePort } from '../../contracts/ports/highlight-source-probe.port';
+import type { HighlightProbeClaims } from '../../contracts/types/highlight-media.types';
+import { HIGHLIGHT_STORED_TITLE_MAX_CHARS } from '../constants/highlight-job.constants';
+import type {
+  HighlightCallerPlan,
+  HighlightEstimateBody,
+  HighlightQuote,
+} from '../types/highlight-job-requests.types';
+import {
+  alignHighlightAdmissions,
+  highlightPicksShapeError,
+} from '../utilities/highlight-picks.utility';
+import { highlightSettingsError } from '../utilities/highlight-settings.utility';
+import { cleanHighlightLine } from '../utilities/highlight-text.utility';
+import { HighlightAccessService } from './highlight-access.service';
+
+/**
+ * Checks a request (signed probe, settings, picks) and prices it through the estimate port. Both
+ * `POST /highlights/estimates` and job creation use it, so they can never disagree. The probe, the
+ * picks' admission and the price belong to other packages; with one of them missing the feature is
+ * simply not available.
+ */
+@Injectable()
+export class HighlightQuoteService {
+  constructor(
+    private readonly access: HighlightAccessService,
+    @Optional()
+    @Inject(HIGHLIGHT_SOURCE_PROBE_PORT)
+    private readonly probes?: SourceProbePort,
+    @Optional()
+    @Inject(HIGHLIGHT_MODEL_GATEWAY_PORT)
+    private readonly models?: ModelGatewayPort,
+    @Optional()
+    @Inject(HIGHLIGHT_ESTIMATE_PORT)
+    private readonly estimates?: EstimatePort,
+  ) {}
+
+  /** `POST /highlights/estimates`: new work, so the feature must be on. A refused pick is listed. */
+  async estimate(userId: string, body: HighlightEstimateBody): Promise<HighlightEstimateResponse> {
+    const active = await this.access.requireNewWork();
+    const caller = await this.access.callerPlan(userId, active);
+    const quote = await this.quote(userId, body, caller);
+    return {
+      lowMicroUsd: Number(quote.estimate.lowMicroUsd),
+      highMicroUsd: Number(quote.estimate.highMicroUsd),
+      policyVersion: active.version,
+      defaultApprovedMaxMicroUsd: active.config.defaultApprovedMaxMicroUsd,
+      maxApprovedMaxMicroUsd: active.config.maxApprovedMaxMicroUsd,
+      sourceMinutes: quote.estimate.sourceMinutes,
+      renditionCount: quote.estimate.renditionCount,
+      models: quote.admissions,
+    };
+  }
+
+  async quote(
+    userId: string,
+    body: HighlightEstimateBody,
+    caller: HighlightCallerPlan,
+  ): Promise<HighlightQuote> {
+    const { config } = caller.policy;
+    const claims = this.claims(userId, body.probeToken);
+    if (config.deniedPlatforms.includes(claims.platform)) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED);
+    }
+    const settings = {
+      ...body.settings,
+      userNote: cleanHighlightLine(body.settings.userNote, HIGHLIGHT_USER_NOTE_MAX_CHARS),
+    };
+    const invalid =
+      highlightSettingsError({
+        settings,
+        config,
+        plan: caller.plan,
+        sourceDurationMs: claims.durationMs,
+      }) ?? highlightPicksShapeError(body.models, config);
+    if (invalid !== null) throw new HighlightError(invalid);
+    const admissions = await this.admit(userId, body.models);
+    const estimate = await this.required(this.estimates).estimate({
+      userId,
+      planSlug: caller.planSlug ?? '',
+      policy: config,
+      sourceDurationMs: claims.durationMs,
+      clipCount: settings.clipCount,
+      aspect: settings.aspect,
+      picks: admissions,
+    });
+    return { claims, settings, admissions, estimate };
+  }
+
+  private claims(userId: string, token: string): HighlightProbeClaims {
+    const claims = this.required(this.probes).readProbeToken(token, userId);
+    // The port binds the token to the user; the second check costs nothing and fails closed.
+    if (claims?.userId !== userId || claims.expiresAt.getTime() <= Date.now()) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_PROBE_TOKEN_INVALID);
+    }
+    return {
+      ...claims,
+      title: cleanHighlightLine(claims.title, HIGHLIGHT_STORED_TITLE_MAX_CHARS),
+    };
+  }
+
+  private async admit(
+    userId: string,
+    picks: readonly HighlightModelRef[],
+  ): Promise<HighlightModelAdmissionView[]> {
+    const answered = await this.required(this.models).admitPicks(userId, picks);
+    const aligned = alignHighlightAdmissions(picks, answered);
+    if (aligned === null) throw new HighlightError(HighlightErrorCode.HIGHLIGHT_MODELS_INVALID);
+    return aligned;
+  }
+
+  private required<TPort>(port: TPort | undefined): TPort {
+    if (port === undefined) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_FEATURE_DISABLED);
+    }
+    return port;
+  }
+}

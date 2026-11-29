@@ -1,0 +1,358 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { request } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { IS_PUBLIC_KEY } from '@claw/shared-auth';
+import { ENTITLEMENTS_ADAPTER } from '@claw/shared-entitlements';
+import { Permission } from '@claw/shared-types';
+import {
+  type CanActivate,
+  type ExecutionContext,
+  Global,
+  type INestApplication,
+  Module,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { APP_GUARD, Reflector } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+
+import { AppConfig } from '../../../../app/config/app.config';
+import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import {
+  fakeMatches,
+  type FakeRow,
+  FakeTable,
+} from '../../jobs/__tests__/fixtures/highlight-fake-table.fixture';
+import { HIGHLIGHT_CLIP_STORE_ROOT } from '../constants/highlight-delivery.constants';
+import { HighlightDeliveryModule } from '../highlight-delivery.module';
+
+const SECRET = 'unit-test-signing-value-0123456789-abcdef';
+const BODY = '0123456789';
+
+const jobs = new FakeTable('job');
+const clips = new FakeTable('clip');
+const assets = new FakeTable('asset');
+/** The fake table filters rows but not a nested `select`, so ready renditions are filtered here. */
+const prisma = {
+  highlightClip: {
+    findFirst: async (args: { where: FakeRow; select: { renditions: { where: FakeRow } } }) => {
+      const row = clips.rows.find((clip) => fakeMatches(clip, args.where));
+      if (row === undefined) return null;
+      const renditions = (row['renditions'] as FakeRow[]).filter((rendition) =>
+        fakeMatches(rendition, args.select.renditions.where),
+      );
+      return { ...row, renditions };
+    },
+  },
+  highlightAsset: assets,
+};
+
+const lookups: string[] = [];
+
+/** The app's global guard in short: a public route passes, every other needs a user. */
+class TestAuthGuard implements CanActivate {
+  private readonly reflector = new Reflector();
+
+  canActivate(context: ExecutionContext): boolean {
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (isPublic) return true;
+    const http = context.switchToHttp().getRequest<{
+      headers: Record<string, string>;
+      user?: unknown;
+    }>();
+    const id = http.headers['x-user'];
+    if (!id) throw new UnauthorizedException();
+    http.user = { id, role: 'VIEWER' };
+    return true;
+  }
+}
+
+@Global()
+@Module({
+  providers: [
+    { provide: PrismaService, useValue: prisma },
+    {
+      provide: ENTITLEMENTS_ADAPTER,
+      useValue: {
+        getEntitlements: async (userId: string) => {
+          lookups.push(userId);
+          return {
+            isAdmin: false,
+            permissions: userId === 'nobody' ? [] : [Permission.HIGHLIGHTS_USE],
+          };
+        },
+      },
+    },
+  ],
+  exports: [PrismaService, ENTITLEMENTS_ADAPTER],
+})
+class InfrastructureStubModule {}
+
+let app: INestApplication;
+let root: string;
+let port: number;
+let job: FakeRow;
+let clip: FakeRow;
+
+beforeAll(async () => {
+  vi.spyOn(AppConfig, 'jwtSecret').mockReturnValue(SECRET);
+  root = await mkdtemp(join(tmpdir(), 'wp8-routes-'));
+  const moduleRef = await Test.createTestingModule({
+    imports: [InfrastructureStubModule, HighlightDeliveryModule],
+    providers: [{ provide: APP_GUARD, useClass: TestAuthGuard }],
+  })
+    .overrideProvider(HIGHLIGHT_CLIP_STORE_ROOT)
+    .useValue(root)
+    .compile();
+  app = moduleRef.createNestApplication({ logger: false });
+  await app.listen(0);
+  port = (app.getHttpServer().address() as AddressInfo).port;
+});
+
+afterAll(async () => {
+  await app.close();
+  await rm(root, { recursive: true, force: true });
+  vi.restoreAllMocks();
+});
+
+beforeEach(async () => {
+  for (const table of [jobs, clips, assets]) table.rows.length = 0;
+  job = jobs.add({ id: 'job1', userId: 'alice', status: 'RUNNING', clipsExpireAt: null });
+  await mkdir(join(root, 'clips', 'job1'), { recursive: true });
+  await writeFile(join(root, 'clips', 'job1', 'r1-g1.mp4'), BODY);
+  assets.add({
+    id: 'video1',
+    jobId: 'job1',
+    kind: 'CLIP_VIDEO',
+    relativePath: 'clips/job1/r1-g1.mp4',
+    bytes: 10n,
+    deletedAt: null,
+    expiresAt: null,
+  });
+  clip = clips.add({
+    id: 'clip1',
+    jobId: 'job1',
+    rank: 0,
+    title: 'لقطة "رائعة"',
+    status: 'READY',
+    job,
+    renditions: [
+      {
+        aspect: 'PORTRAIT',
+        renderVersion: 1,
+        status: 'READY',
+        videoAssetId: 'video1',
+        thumbnailAssetId: null,
+        captionsAssetId: null,
+      },
+    ],
+  });
+});
+
+type Reply = { status: number; headers: Record<string, string>; body: string };
+
+function call(
+  method: string,
+  path: string,
+  options: { user?: string; body?: unknown; headers?: Record<string, string> } = {},
+): Promise<Reply> {
+  const payload = options.body === undefined ? undefined : JSON.stringify(options.body);
+  return new Promise((resolve, reject) => {
+    const outgoing = request(
+      {
+        host: '127.0.0.1',
+        port,
+        method,
+        path,
+        headers: {
+          ...(options.user === undefined ? {} : { 'x-user': options.user }),
+          ...(payload === undefined ? {} : { 'content-type': 'application/json' }),
+          ...options.headers,
+        },
+      },
+      (incoming) => {
+        const chunks: Buffer[] = [];
+        incoming.on('data', (chunk: Buffer) => chunks.push(chunk));
+        incoming.on('end', () =>
+          resolve({
+            status: incoming.statusCode ?? 0,
+            headers: incoming.headers as Record<string, string>,
+            body: Buffer.concat(chunks).toString('utf8'),
+          }),
+        );
+      },
+    );
+    outgoing.on('error', reject);
+    outgoing.end(payload);
+  });
+}
+
+const VIDEO = { kind: 'VIDEO', aspect: 'PORTRAIT', disposition: 'ATTACHMENT' };
+
+function askToken(user = 'alice', body: unknown = VIDEO, clipId = 'clip1'): Promise<Reply> {
+  return call('POST', `/highlights/clips/${clipId}/media-tokens`, { user, body });
+}
+
+/** The path of a fresh link, as the app serves it without the global prefix. */
+async function link(body: unknown = VIDEO): Promise<string> {
+  const reply = await askToken('alice', body);
+  expect(reply.status).toBe(200);
+  const { url } = JSON.parse(reply.body) as { url: string };
+  expect(url.startsWith('/api/v1/highlights/media/')).toBe(true);
+  return url.slice('/api/v1'.length);
+}
+
+const errorCode = (reply: Reply): string =>
+  (JSON.parse(reply.body) as { errorCode: string }).errorCode;
+
+describe('POST /highlights/clips/:id/media-tokens', () => {
+  it('gives the owner a ten-minute link', async () => {
+    const before = Date.now();
+    const reply = await askToken();
+    expect(reply.status).toBe(200);
+    expect(reply.headers['cache-control']).toBe('private, no-store');
+    const { expiresAt } = JSON.parse(reply.body) as { expiresAt: string };
+    expect(Date.parse(expiresAt) - before).toBeGreaterThan(9 * 60_000);
+    expect(Date.parse(expiresAt) - before).toBeLessThanOrEqual(10 * 60_000 + 5000);
+  });
+
+  it('is a 404 for another user, the same as for a missing clip', async () => {
+    const foreign = await askToken('bob');
+    const missing = await askToken('alice', VIDEO, 'clip-unknown');
+    expect(foreign.status).toBe(404);
+    expect(missing.status).toBe(404);
+    expect(foreign.body).toBe(missing.body);
+  });
+
+  it('needs a user who holds the permission', async () => {
+    await expect(
+      call('POST', '/highlights/clips/clip1/media-tokens', { body: VIDEO }),
+    ).resolves.toMatchObject({ status: 401 });
+    await expect(askToken('nobody')).resolves.toMatchObject({ status: 403 });
+  });
+
+  it.each([
+    ['a deleting job', () => (job['status'] = 'DELETING')],
+    ['a deleted clip', () => (clip['status'] = 'DELETED')],
+    ['an expired clip', () => (clip['status'] = 'EXPIRED')],
+    ['expired job clips', () => (job['clipsExpireAt'] = new Date(Date.now() - 1000))],
+  ])('is a 404 for %s', async (_label, change) => {
+    change();
+    await expect(askToken()).resolves.toMatchObject({ status: 404 });
+  });
+
+  it.each([
+    ['a shape that was not rendered', { ...VIDEO, aspect: 'LANDSCAPE' }],
+    ['a file the rendition does not have', { ...VIDEO, kind: 'THUMBNAIL' }],
+  ])('says %s is not ready', async (_label, body) => {
+    const reply = await askToken('alice', body);
+    expect(reply.status).toBe(409);
+    expect(errorCode(reply)).toBe('HIGHLIGHT_CLIP_NOT_READY');
+  });
+
+  it.each([
+    ['a deleted file', { deletedAt: new Date() }],
+    ['a file already due', { expiresAt: new Date(Date.now() - 1000) }],
+    ['a file of another job', { jobId: 'job2' }],
+    ['a file of another kind', { kind: 'SOURCE' }],
+  ])('gives no link to %s', async (_label, change) => {
+    Object.assign(assets.rows[0]!, change);
+    await expect(askToken()).resolves.toMatchObject({ status: 409 });
+  });
+
+  it.each([{}, { ...VIDEO, extra: 1 }, { ...VIDEO, kind: 'SOURCE' }])(
+    'refuses the body %j',
+    async (body) => {
+      await expect(askToken('alice', body)).resolves.toMatchObject({ status: 400 });
+    },
+  );
+});
+
+describe('GET /highlights/media/:token', () => {
+  it('sends the file with no session, uncached and unsniffed', async () => {
+    const reply = await call('GET', await link());
+    expect(reply.status).toBe(200);
+    expect(reply.body).toBe(BODY);
+    expect(reply.headers).toMatchObject({
+      'content-type': 'video/mp4',
+      'content-length': '10',
+      'accept-ranges': 'bytes',
+      'cache-control': 'private, no-store',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer',
+    });
+    expect(reply.headers['content-disposition']).toContain('attachment; filename=');
+    expect(reply.headers['content-disposition']).toContain("filename*=UTF-8''%D9%84");
+  });
+
+  it('plays inline when asked to', async () => {
+    const reply = await call('GET', await link({ ...VIDEO, disposition: 'INLINE' }));
+    expect(reply.headers['content-disposition']).toContain('inline; ');
+  });
+
+  it('serves one range, and says when a range is past the end', async () => {
+    const path = await link();
+    const part = await call('GET', path, { headers: { range: 'bytes=2-5' } });
+    expect(part.status).toBe(206);
+    expect(part.body).toBe('2345');
+    expect(part.headers).toMatchObject({ 'content-range': 'bytes 2-5/10', 'content-length': '4' });
+    const past = await call('GET', path, { headers: { range: 'bytes=10-' } });
+    expect(past.status).toBe(416);
+    expect(past.headers['content-range']).toBe('bytes */10');
+    expect(past.body).toBe('');
+  });
+
+  it('looks up no entitlement: there is no feature or plan gate', async () => {
+    const path = await link();
+    lookups.length = 0;
+    await call('GET', path);
+    expect(lookups).toEqual([]);
+  });
+
+  it('refuses a changed token without saying why', async () => {
+    const path = await link();
+    const reply = await call('GET', `${path.slice(0, -3)}AAA`);
+    expect(reply.status).toBe(403);
+    expect(errorCode(reply)).toBe('HIGHLIGHT_MEDIA_TOKEN_INVALID');
+    expect(reply.headers['cache-control']).toBe('private, no-store');
+  });
+
+  it('stops working after ten minutes', async () => {
+    const path = await link();
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 10 * 60_000 + 1000 });
+    try {
+      await expect(call('GET', path)).resolves.toMatchObject({ status: 403 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['the job is being deleted', () => (job['status'] = 'DELETING')],
+    ['the clip is deleted', () => (clip['status'] = 'DELETED')],
+    ['the clips expired', () => (job['clipsExpireAt'] = new Date(Date.now() - 1000))],
+    ['the file is deleted', () => (assets.rows[0]!['deletedAt'] = new Date())],
+    ['the job changed owner', () => (job['userId'] = 'bob')],
+    [
+      'the rendition is no longer ready',
+      () => ((clip['renditions'] as FakeRow[])[0]!['status'] = 'EXPIRED'),
+    ],
+  ])('ends an issued link once %s', async (_label, change) => {
+    const path = await link();
+    change();
+    await expect(call('GET', path)).resolves.toMatchObject({ status: 404 });
+  });
+
+  it('never sends a file that differs from its record', async () => {
+    const path = await link();
+    await writeFile(join(root, 'clips', 'job1', 'r1-g1.mp4'), 'someone else wrote this');
+    const reply = await call('GET', path);
+    expect(reply.status).toBe(404);
+    expect(reply.body).not.toContain('someone else');
+  });
+});

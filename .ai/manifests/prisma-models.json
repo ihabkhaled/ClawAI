@@ -120,6 +120,7 @@
       "HighlightResearchNote",
       "HighlightRightsAttestation",
       "HighlightSignalBucket",
+      "HighlightSpendReservation",
       "HighlightStageRun",
       "HighlightTombstone",
       "HighlightTranscriptSegment",

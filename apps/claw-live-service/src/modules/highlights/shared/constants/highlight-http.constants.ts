@@ -1,0 +1,45 @@
+import { HttpStatus } from '@nestjs/common';
+import { HighlightErrorCode } from '@claw/shared-types';
+
+/** A code with no row here (mostly source and YouTube refusals) is a 422. */
+export const HIGHLIGHT_DEFAULT_ERROR_STATUS = HttpStatus.UNPROCESSABLE_ENTITY;
+
+export const HIGHLIGHT_ERROR_STATUS: Readonly<Partial<Record<HighlightErrorCode, HttpStatus>>> = {
+  [HighlightErrorCode.HIGHLIGHT_NOT_FOUND]: HttpStatus.NOT_FOUND,
+  [HighlightErrorCode.HIGHLIGHT_YOUTUBE_ACCOUNT_NOT_FOUND]: HttpStatus.NOT_FOUND,
+  [HighlightErrorCode.HIGHLIGHT_FEATURE_DISABLED]: HttpStatus.FORBIDDEN,
+  [HighlightErrorCode.HIGHLIGHT_PLAN_NOT_ALLOWED]: HttpStatus.FORBIDDEN,
+  [HighlightErrorCode.HIGHLIGHT_MODEL_NOT_ALLOWED]: HttpStatus.FORBIDDEN,
+  [HighlightErrorCode.HIGHLIGHT_RIGHTS_REQUIRED]: HttpStatus.FORBIDDEN,
+  [HighlightErrorCode.HIGHLIGHT_POLICY_UNAVAILABLE]: HttpStatus.SERVICE_UNAVAILABLE,
+  [HighlightErrorCode.HIGHLIGHT_POLICY_INVALID]: HttpStatus.SERVICE_UNAVAILABLE,
+  [HighlightErrorCode.HIGHLIGHT_CAPACITY]: HttpStatus.SERVICE_UNAVAILABLE,
+  [HighlightErrorCode.HIGHLIGHT_DISK_UNAVAILABLE]: HttpStatus.SERVICE_UNAVAILABLE,
+  [HighlightErrorCode.HIGHLIGHT_BILLING_UNAVAILABLE]: HttpStatus.SERVICE_UNAVAILABLE,
+  [HighlightErrorCode.HIGHLIGHT_POLICY_CHANGED]: HttpStatus.CONFLICT,
+  [HighlightErrorCode.HIGHLIGHT_INVALID_STATE]: HttpStatus.CONFLICT,
+  [HighlightErrorCode.HIGHLIGHT_IDEMPOTENCY_CONFLICT]: HttpStatus.CONFLICT,
+  [HighlightErrorCode.HIGHLIGHT_CLIP_VERSION_CONFLICT]: HttpStatus.CONFLICT,
+  [HighlightErrorCode.HIGHLIGHT_CLIP_NOT_READY]: HttpStatus.CONFLICT,
+  [HighlightErrorCode.HIGHLIGHT_RIGHTS_VERSION_STALE]: HttpStatus.CONFLICT,
+  [HighlightErrorCode.HIGHLIGHT_STORAGE_LIMIT]: HttpStatus.CONFLICT,
+  [HighlightErrorCode.HIGHLIGHT_SOURCE_EXPIRED]: HttpStatus.CONFLICT,
+  [HighlightErrorCode.HIGHLIGHT_YOUTUBE_DUPLICATE_PUBLICATION]: HttpStatus.CONFLICT,
+  [HighlightErrorCode.HIGHLIGHT_YOUTUBE_CHANNEL_TAKEN]: HttpStatus.CONFLICT,
+  [HighlightErrorCode.HIGHLIGHT_YOUTUBE_REAUTH_REQUIRED]: HttpStatus.CONFLICT,
+  [HighlightErrorCode.HIGHLIGHT_YOUTUBE_OUTCOME_UNKNOWN]: HttpStatus.CONFLICT,
+  [HighlightErrorCode.HIGHLIGHT_CONCURRENCY_LIMIT]: HttpStatus.TOO_MANY_REQUESTS,
+  [HighlightErrorCode.HIGHLIGHT_DAILY_JOB_LIMIT]: HttpStatus.TOO_MANY_REQUESTS,
+  [HighlightErrorCode.HIGHLIGHT_MONTHLY_JOB_LIMIT]: HttpStatus.TOO_MANY_REQUESTS,
+  [HighlightErrorCode.HIGHLIGHT_YOUTUBE_DAILY_LIMIT]: HttpStatus.TOO_MANY_REQUESTS,
+  [HighlightErrorCode.HIGHLIGHT_YOUTUBE_QUOTA_EXHAUSTED]: HttpStatus.TOO_MANY_REQUESTS,
+  [HighlightErrorCode.HIGHLIGHT_INSUFFICIENT_CREDIT]: HttpStatus.PAYMENT_REQUIRED,
+  [HighlightErrorCode.HIGHLIGHT_SETTINGS_INVALID]: HttpStatus.BAD_REQUEST,
+  [HighlightErrorCode.HIGHLIGHT_IDEMPOTENCY_KEY_REQUIRED]: HttpStatus.BAD_REQUEST,
+  [HighlightErrorCode.HIGHLIGHT_PROBE_TOKEN_INVALID]: HttpStatus.BAD_REQUEST,
+  [HighlightErrorCode.HIGHLIGHT_MODELS_INVALID]: HttpStatus.BAD_REQUEST,
+  [HighlightErrorCode.HIGHLIGHT_MODEL_NOT_VISION]: HttpStatus.BAD_REQUEST,
+  [HighlightErrorCode.HIGHLIGHT_APPROVAL_TOO_LOW]: HttpStatus.BAD_REQUEST,
+  [HighlightErrorCode.HIGHLIGHT_APPROVAL_TOO_HIGH]: HttpStatus.BAD_REQUEST,
+  [HighlightErrorCode.HIGHLIGHT_CLIP_TEXT_INVALID]: HttpStatus.BAD_REQUEST,
+};

@@ -1,6 +1,14 @@
+import { type TranscriptionMetricSource } from '../../../common/enums';
 import { type TranscriptionProviderResult } from './transcription.types';
 
 // ADR-221 — platform-paid chunk transcription (Live Intelligence).
+
+/** What one payer name of the route stands for (`TRANSCRIBE_CHUNK_PAYERS`). */
+export interface TranscribeChunkPayerProfile {
+  userId: string;
+  labelPrefix: string;
+  metricSource: TranscriptionMetricSource;
+}
 
 /** `POST /internal/files/transcribe-chunk` 200 body. */
 export interface TranscribeChunkResult {

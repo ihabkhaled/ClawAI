@@ -238,7 +238,8 @@ paid model, rule 1 applies to it like anything else.
     env var ([ADR-153](../docs/13-adr/adr-153-anthropic-prompt-caching-with-cache-write-billing.md);
     tests: `credit-cache-write.spec.ts`, `cache-write-billing.spec.ts`).
 25. **A fixed-price surface is priced by the caller's versioned policy, never by a rate.**
-    A surface in auth's `FIXED_PRICE_SURFACES` (today only `LIVE_INTELLIGENCE`) reserves
+    A surface in auth's `FIXED_PRICE_SURFACES` (`LIVE_INTELLIGENCE` and `HIGHLIGHT_STUDIO`;
+    never `HIGHLIGHT_MODELS`, which is token-priced) reserves
     and finalizes with `fixedCostMicroUsd` (integer, ≤ $100) and every token, call and
     unit count 0; it is accepted for no other surface (400 `CREDIT_FIXED_PRICE_NOT_ALLOWED`),
     required there (400 `CREDIT_FIXED_PRICE_REQUIRED`) and never mixed with counts (400
@@ -246,7 +247,10 @@ paid model, rule 1 applies to it like anything else.
     no connector-policy check (kill switch and admin bypass still apply), never on the free
     allowance; finalize settles `min(fixedCostMicroUsd, held)`. Fixed-price-ness is read from
     the surface on the RESERVATION ledger row (ADR-221; tests: `credit-fixed-price.spec.ts`,
-    `payg-meter-fixed-price.spec.ts`, `live-paid-block.manager.spec.ts`).
+    `payg-meter-fixed-price.spec.ts`, `live-paid-block.manager.spec.ts`). Because finalize
+    settles up to the hold, a caller that delivers part of a unit holds the whole price and
+    finalizes only what is due (Highlight Studio charges the viewed share of a 10-minute
+    analysis block, ADR-237; `highlight-fixed-charge-replay.spec.ts`).
 
 ## Prohibited patterns
 

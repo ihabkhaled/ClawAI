@@ -10,10 +10,12 @@ import remarkGfm from 'remark-gfm';
 import { MARKDOWN_SANITIZE_SCHEMA } from '@/constants/markdown-sanitize.constants';
 import { NO_CITATIONS } from '@/constants/message-citation.constants';
 import type { MarkdownRendererProps } from '@/types';
+import { shortenMarkdownTables } from '@/utilities/markdown-table-limit.utility';
 import { sameCitations } from '@/utilities/message-citation.utility';
 
 import { CitationsContext } from './citations-context';
 import { markdownComponents } from './markdown-components';
+import { rehypeShortenedTables } from './rehype-shortened-tables';
 import { rehypeTextDirection } from './rehype-text-direction';
 import { remarkCitations } from './remark-citations';
 
@@ -39,6 +41,9 @@ function MarkdownRendererBase({
   content,
   citations = NO_CITATIONS,
 }: MarkdownRendererProps): React.JSX.Element {
+  // An oversized table freezes the parser, so it is shortened before the parser sees it. A
+  // document within the limits comes back as the same string.
+  const { markdown, tables } = useMemo(() => shortenMarkdownTables(content), [content]);
   // `[n]` becomes a link only for a number this answer actually stored
   // (ADR-133). With no citations the plugin list is exactly what it was.
   const remarkPlugins = useMemo(
@@ -56,11 +61,12 @@ function MarkdownRendererBase({
           rehypeRaw,
           [rehypeSanitize, MARKDOWN_SANITIZE_SCHEMA],
           rehypeHighlight,
+          [rehypeShortenedTables, { tables }],
           rehypeTextDirection,
         ]}
         components={markdownComponents}
       >
-        {content}
+        {markdown}
       </ReactMarkdown>
     </CitationsContext.Provider>
   );

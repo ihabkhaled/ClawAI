@@ -44,6 +44,7 @@ const labels: ThreadArticleLabels = {
   note: 'Note',
   tip: 'Tip',
   warning: 'Warning',
+  shortenedTable: { shortened: '{shownRows}/{totalRows}', hidden: 'hidden', download: 'get' },
 };
 
 const ARABIC = 'تعرّف على نموذج Claude وكيف يساعدك في كتابة الأكواد';

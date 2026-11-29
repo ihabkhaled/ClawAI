@@ -3,6 +3,7 @@ import { useContext } from 'react';
 import type { Components } from 'react-markdown';
 
 import { CopyButton } from '@/components/common/copy-button';
+import { ChatShortenedTableSlot } from '@/components/markdown/chat-shortened-table-slot';
 import { API_BASE_URL } from '@/constants';
 import { ComponentSize } from '@/enums';
 import { useTranslation } from '@/lib/i18n';
@@ -266,6 +267,7 @@ function ImageBlock({ src, alt, ...props }: React.JSX.IntrinsicElements['img']):
 }
 
 export const markdownComponents: Components = {
+  div: ChatShortenedTableSlot,
   img: ImageBlock,
   pre: PreBlock,
   code: CodeBlock,

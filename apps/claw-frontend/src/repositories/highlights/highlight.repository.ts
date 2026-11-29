@@ -1,0 +1,159 @@
+import type {
+  HighlightAttestRightsRequest,
+  HighlightClipListResponse,
+  HighlightClipView,
+  HighlightConfigResponse,
+  HighlightCreateJobPublicationsRequest,
+  HighlightCreateJobRequest,
+  HighlightCreatePublicationRequest,
+  HighlightEstimateRequest,
+  HighlightEstimateResponse,
+  HighlightJobDetail,
+  HighlightJobListResponse,
+  HighlightMediaTokenRequest,
+  HighlightMediaTokenResponse,
+  HighlightProbeRequest,
+  HighlightProbeResponse,
+  HighlightResumeJobRequest,
+  HighlightRetryPublicationRequest,
+  HighlightUpdateClipRequest,
+  HighlightVisibility,
+} from '@claw/shared-types';
+
+import {
+  HIGHLIGHT_API,
+  HIGHLIGHT_IDEMPOTENCY_HEADER,
+  HIGHLIGHT_JOB_PAGE_SIZE,
+} from '@/constants/highlight.constants';
+import { apiClient } from '@/services/shared/api-client';
+import type { ApiClientRequestOptions } from '@/types';
+
+/** Highlight Studio user API (`/api/v1/highlights`). One function per endpoint. */
+export const highlightRepository = {
+  async getConfig(): Promise<HighlightConfigResponse> {
+    const response = await apiClient.get<HighlightConfigResponse>(HIGHLIGHT_API.CONFIG);
+    return response.data;
+  },
+
+  async probeSource(input: HighlightProbeRequest): Promise<HighlightProbeResponse> {
+    const response = await apiClient.post<HighlightProbeResponse>(HIGHLIGHT_API.PROBE, input);
+    return response.data;
+  },
+
+  async estimate(
+    input: HighlightEstimateRequest,
+    options?: ApiClientRequestOptions,
+  ): Promise<HighlightEstimateResponse> {
+    const response = await apiClient.post<HighlightEstimateResponse>(
+      HIGHLIGHT_API.ESTIMATES,
+      input,
+      options,
+    );
+    return response.data;
+  },
+
+  async createJob(
+    input: HighlightCreateJobRequest,
+    idempotencyKey: string,
+  ): Promise<HighlightJobDetail> {
+    const response = await apiClient.post<HighlightJobDetail>(HIGHLIGHT_API.JOBS, input, {
+      headers: { [HIGHLIGHT_IDEMPOTENCY_HEADER]: idempotencyKey },
+    });
+    return response.data;
+  },
+
+  async listJobs(cursor: string | null): Promise<HighlightJobListResponse> {
+    const response = await apiClient.get<HighlightJobListResponse>(HIGHLIGHT_API.JOBS, {
+      limit: String(HIGHLIGHT_JOB_PAGE_SIZE),
+      ...(cursor === null ? {} : { cursor }),
+    });
+    return response.data;
+  },
+
+  async getJob(jobId: string): Promise<HighlightJobDetail> {
+    const response = await apiClient.get<HighlightJobDetail>(HIGHLIGHT_API.JOB(jobId));
+    return response.data;
+  },
+
+  async cancelJob(jobId: string): Promise<void> {
+    await apiClient.post<unknown>(HIGHLIGHT_API.JOB_CANCEL(jobId), {});
+  },
+
+  async resumeJob(jobId: string, input: HighlightResumeJobRequest): Promise<void> {
+    await apiClient.post<unknown>(HIGHLIGHT_API.JOB_RESUME(jobId), input);
+  },
+
+  async attestRights(jobId: string, input: HighlightAttestRightsRequest): Promise<void> {
+    await apiClient.post<unknown>(HIGHLIGHT_API.JOB_RIGHTS(jobId), input);
+  },
+
+  /** Accepted with 202; the job disappears when the server has removed it. */
+  async deleteJob(jobId: string): Promise<void> {
+    await apiClient.delete<unknown>(HIGHLIGHT_API.JOB(jobId));
+  },
+
+  async listClips(jobId: string): Promise<HighlightClipListResponse> {
+    const response = await apiClient.get<HighlightClipListResponse>(HIGHLIGHT_API.JOB_CLIPS(jobId));
+    return response.data;
+  },
+
+  async updateClip(clipId: string, input: HighlightUpdateClipRequest): Promise<HighlightClipView> {
+    const response = await apiClient.patch<HighlightClipView>(HIGHLIGHT_API.CLIP(clipId), input);
+    return response.data;
+  },
+
+  async deleteClip(clipId: string): Promise<void> {
+    await apiClient.delete<unknown>(HIGHLIGHT_API.CLIP(clipId));
+  },
+
+  async createMediaToken(
+    clipId: string,
+    input: HighlightMediaTokenRequest,
+  ): Promise<HighlightMediaTokenResponse> {
+    const response = await apiClient.post<HighlightMediaTokenResponse>(
+      HIGHLIGHT_API.CLIP_MEDIA_TOKENS(clipId),
+      input,
+    );
+    return response.data;
+  },
+
+  async publishClip(
+    clipId: string,
+    input: HighlightCreatePublicationRequest,
+    idempotencyKey: string,
+  ): Promise<void> {
+    await apiClient.post<unknown>(HIGHLIGHT_API.CLIP_PUBLICATIONS(clipId), input, {
+      headers: { [HIGHLIGHT_IDEMPOTENCY_HEADER]: idempotencyKey },
+    });
+  },
+
+  async publishJob(
+    jobId: string,
+    input: HighlightCreateJobPublicationsRequest,
+    idempotencyKey: string,
+  ): Promise<void> {
+    await apiClient.post<unknown>(HIGHLIGHT_API.JOB_PUBLICATIONS(jobId), input, {
+      headers: { [HIGHLIGHT_IDEMPOTENCY_HEADER]: idempotencyKey },
+    });
+  },
+
+  async cancelPublication(publicationId: string): Promise<void> {
+    await apiClient.post<unknown>(HIGHLIGHT_API.PUBLICATION_CANCEL(publicationId), {});
+  },
+
+  async retryPublication(
+    publicationId: string,
+    input: HighlightRetryPublicationRequest,
+  ): Promise<void> {
+    await apiClient.post<unknown>(HIGHLIGHT_API.PUBLICATION_RETRY(publicationId), input);
+  },
+
+  async setPublicationVisibility(
+    publicationId: string,
+    visibility: HighlightVisibility,
+  ): Promise<void> {
+    await apiClient.post<unknown>(HIGHLIGHT_API.PUBLICATION_VISIBILITY(publicationId), {
+      visibility,
+    });
+  },
+};

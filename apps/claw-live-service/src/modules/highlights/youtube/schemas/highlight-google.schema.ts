@@ -1,0 +1,53 @@
+import { z } from 'zod';
+
+import {
+  HIGHLIGHT_OAUTH_TOKEN_MAX_CHARS,
+  HIGHLIGHT_VIDEO_ID_PATTERN,
+} from '../constants/highlight-youtube.constants';
+
+// Google's answers, read through bounded schemas. Unknown keys are dropped.
+
+const token = z.string().min(1).max(HIGHLIGHT_OAUTH_TOKEN_MAX_CHARS);
+const word = z.string().max(64);
+
+export const highlightTokenResponseSchema = z.object({
+  access_token: token,
+  expires_in: z.number().int().min(1).max(86_400),
+  refresh_token: token.optional(),
+  scope: z.string().max(HIGHLIGHT_OAUTH_TOKEN_MAX_CHARS).optional(),
+});
+
+/** The OAuth form (`error` is a string) and the Data API form (`error.errors[].reason`). */
+export const highlightGoogleErrorSchema = z.object({
+  error: z.union([
+    z.string().max(64),
+    z.object({
+      errors: z
+        .array(z.object({ reason: word.optional() }))
+        .max(20)
+        .optional(),
+    }),
+  ]),
+});
+
+export const highlightChannelListSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string().max(64),
+        snippet: z.object({ title: z.string().max(1000).optional() }).optional(),
+      }),
+    )
+    .max(50)
+    .optional(),
+});
+
+export const highlightVideoSchema = z.object({
+  id: z.string().regex(HIGHLIGHT_VIDEO_ID_PATTERN),
+  status: z.object({ uploadStatus: word.optional(), privacyStatus: word.optional() }).optional(),
+  processingDetails: z.object({ processingStatus: word.optional() }).optional(),
+});
+
+export const highlightVideoListSchema = z.object({
+  items: z.array(highlightVideoSchema).max(50).optional(),
+});

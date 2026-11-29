@@ -134,6 +134,11 @@ export function buildSharedChatViewModel(
       userRoleLabel: t('chatShare.public.roleUser'),
       assistantRoleLabel: t('chatShare.public.roleAssistant'),
       truncatedLabel: t('chatShare.public.truncated'),
+      tableLabels: {
+        shortened: t('markdownTable.shortened'),
+        hidden: t('markdownTable.hidden'),
+        download: t('markdownTable.download'),
+      },
       inlineAdAfterIndex: resolveInlineAdIndex(share.messages.length),
       formatTimestamp: formatPublicDate,
       formatModelLabel: (message: PublicChatShareMessage): string | null =>

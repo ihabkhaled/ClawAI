@@ -27,6 +27,7 @@ export function PublicSharedMessageList({
   userRoleLabel,
   assistantRoleLabel,
   truncatedLabel,
+  tableLabels,
   inlineAd,
   inlineAdAfterIndex,
   formatTimestamp,
@@ -44,6 +45,7 @@ export function PublicSharedMessageList({
             timestampLabel={formatTimestamp(message.createdAt)}
             modelLabel={formatModelLabel(message)}
             truncatedLabel={truncatedLabel}
+            tableLabels={tableLabels}
           />
           {inlineAdAfterIndex === index + 1 ? <div className="mt-3">{inlineAd}</div> : null}
         </li>

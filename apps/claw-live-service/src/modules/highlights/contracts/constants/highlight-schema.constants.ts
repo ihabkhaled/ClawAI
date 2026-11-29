@@ -66,3 +66,9 @@ export const HIGHLIGHT_CANDIDATE_MAX_DROP_REASON_CHARS = 120;
 /** A judge's per-dimension score. */
 export const HIGHLIGHT_VOTE_MAX_DIMENSION_SCORE = 10;
 export const HIGHLIGHT_VOTE_MAX_WHY_CHARS = 240;
+
+/** The stored clip explanation (highlightStoredExplanationSchema). */
+export const HIGHLIGHT_EXPLANATION_REASON_MAX_CHARS = 600;
+export const HIGHLIGHT_EXPLANATION_NOTE_MAX_CHARS = 160;
+export const HIGHLIGHT_EXPLANATION_MAX_EVIDENCE = 12;
+export const HIGHLIGHT_EXPLANATION_MAX_JURORS = 5;

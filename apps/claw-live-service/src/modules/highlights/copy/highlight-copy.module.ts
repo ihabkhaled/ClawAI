@@ -1,9 +1,24 @@
 import { Global, Module } from '@nestjs/common';
 
+import { HighlightSelectionRepository } from '../selection/repositories/highlight-selection.repository';
+import { HighlightCopyManager } from './managers/highlight-copy.manager';
+import { HighlightCopyRepository } from './repositories/highlight-copy.repository';
+import { HighlightCopyPortsService } from './services/highlight-copy-ports.service';
+import { HighlightCopyStageService } from './services/highlight-copy-stage.service';
+
 /**
- * WP7: titles, descriptions and tags (the COPY stage). An empty stub until its work package lands.
- * It exports no port.
+ * Titles, descriptions and tags: the COPY stage. The lead pick writes them in the job's output
+ * language; the template text selection created stays whenever it cannot. It exports no port.
+ * What was said and seen in a clip is read with selection's repository (same work package).
  */
 @Global()
-@Module({})
+@Module({
+  providers: [
+    HighlightSelectionRepository,
+    HighlightCopyRepository,
+    HighlightCopyPortsService,
+    HighlightCopyManager,
+    HighlightCopyStageService,
+  ],
+})
 export class HighlightCopyModule {}

@@ -50,6 +50,16 @@ export function filterMobileBottomNavItems<T extends { href: string }>(
   });
 }
 
+// Drops the items that need Highlight Studio to be switched on. The user's
+// permission is checked separately by the route requirement; the admin entry
+// carries no flag, so an administrator can reach the switch while it is off.
+export function applyHighlightsAvailability(
+  items: SidebarItem[],
+  isAvailable: boolean,
+): SidebarItem[] {
+  return isAvailable ? items : items.filter((item) => item.requiresHighlightsFeature !== true);
+}
+
 // Filters the sidebar tree down to the items the user may see.
 //
 // Leaf items: kept when their own route is accessible (open or the user

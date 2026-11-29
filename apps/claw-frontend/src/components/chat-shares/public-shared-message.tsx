@@ -26,6 +26,7 @@ export function PublicSharedMessage({
   timestampLabel,
   modelLabel,
   truncatedLabel,
+  tableLabels,
 }: PublicSharedMessageProps): React.ReactElement {
   const isUser = message.role === MessageRole.USER;
 
@@ -54,7 +55,11 @@ export function PublicSharedMessage({
       {/* `break-words` and `min-w-0` together are what stop a 400-character
           unbroken token from widening the page instead of wrapping. */}
       <div className="prose-sm max-w-none min-w-0 text-sm leading-relaxed break-words">
-        <PublicMarkdownRenderer content={message.content} truncatedLabel={truncatedLabel} />
+        <PublicMarkdownRenderer
+          content={message.content}
+          truncatedLabel={truncatedLabel}
+          tableLabels={tableLabels}
+        />
       </div>
       <PublicSharedAssets
         publicShareId={publicShareId}

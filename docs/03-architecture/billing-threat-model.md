@@ -79,6 +79,7 @@ evidence that counts is a server-side capture read or a verified webhook.
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Reach billing controls through a copied URL | Auth-service and payment-service enforce `ADMIN_PLANS_MANAGE`; hidden navigation is not authorization                                                                   |
 | Rewrite an old price                        | Append-only `PlanPriceVersion`; database and service contracts reject mutation                                                                                          |
+| Drop a model rate by leaving it out         | A model price publish copies every unmentioned rate and the cost class from the replaced version; only an explicit `null` clears a rate (routing-service, 2026-11-29)   |
 | Mistyped or malicious term discount         | Bounded 0-9000 bps by a DB CHECK and the DTO; needs `ADMIN_PLANS_MANAGE`; only NEW checkouts see it (existing subscriptions keep their version, history is append-only) |
 | Infer or corrupt margin with float math     | Revenue and provider cost aggregate in integer microUSD; mixed currencies are rejected                                                                                  |
 | Read another service's billing database     | Dashboard uses signed, bounded internal projections; no cross-database query                                                                                            |
@@ -141,6 +142,61 @@ evidence that counts is a server-side capture read or a verified webhook.
 **Residual (pre-existing, not introduced by F108).** `GET /credit/me/ledger` already returns each
 metered call's debit with provider and model to every user, subscribers included. The runtime
 event does not add a door; it also does not close that one.
+
+### Highlight Studio (work package 4, 2026-11-29; tests only, not run live)
+
+| Attack or failure                                | Control                                                                                                                                                                                                        |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A retried unit is charged twice                  | auth reuses only an open hold, so live-service reads its unique ledger key before a hold and writes the row before finalize. A picked call is stored under its request id and replayed without calling chat    |
+| Parallel units spend past the approved maximum   | One persisted row per reservation, checked and inserted under a lock on the job row: `charged + open + next <= approved`. An undisclosed cost counts at the reserved maximum, which is never below chat's hold |
+| A crashed worker forgets a paid call             | The open row survives. Recovery counts a model call's record, else its maximum; a fixed unit with no ledger row was never charged, so its hold is released                                                     |
+| A stale worker charges after losing its lease    | The ledger write re-checks the job's lease generation under the same lock                                                                                                                                      |
+| A caller names its own price for a model         | `HIGHLIGHT_MODELS` is not fixed-price: `fixedCostMicroUsd` there is a 400                                                                                                                                      |
+| A pick outside the plan, or priced by a stand-in | chat checks every call (plan, compare access, cost class, exposure, quota, own published price, vision), whatever the caller checked                                                                           |
+| Unpaid images (hold sized on text only)          | Each image is held as 2,000 prompt tokens                                                                                                                                                                      |
+| Anonymous callers make chat buffer a large body  | The 6 MiB parser is mounted on one path and verifies the service token itself; everything else stays at 1 MiB                                                                                                  |
+| Platform-paid vision runs without bound          | The policy's daily budget; a call of unknown cost counts 50,000 micro-USD, never zero                                                                                                                          |
+
+**Residual.** A hold auth reclaimed before finalize leaves a unit in the ledger that was never collected (logged as an
+error; no reconciler). A crash between chat's answer and live's record pays the provider twice on retry (the user's cap
+counts both). Platform budget checks of parallel calls can overshoot by the calls in flight. A provider that bills more
+tokens per image than 2,000 is capped at the hold, so the platform absorbs the rest. auth's two-step finalize (usage row,
+then wallet) is not atomic (pre-existing). Refunds are a manual admin credit.
+
+### Routing labs on cloud models (2026-11-29; tests only, not run live)
+
+| Attack or failure                                          | Control                                                                                                                                                                                                                                                           |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name a dear model in `models[]`, a custom stage or a judge | Every named connector model passes plan, cost class, compare or judge access, exposure at entry and again at the chokepoint (plus its own published price in the seven newly opened labs). Before this, `models[]` and custom stages reached connectors unchecked |
+| Pick a model priced only by a stand-in rate                | Seven newly opened labs: 402 `PAYG_MODEL_UNPRICED` before any hold. Compare, Consensus, Escalation and the chat judge bill it as before (open: owner decision)                                                                                                    |
+| Parallel lanes each spend the whole token quota            | The chokepoint counts the user's lab calls in flight on the replica and caps each call's output to what is left                                                                                                                                                   |
+| One run fans out without end (long files, continuations)   | 500 calls and 2,000,000 tokens a run; every call also holds its own PAYG credit                                                                                                                                                                                   |
+| Stop a run that keeps calling models                       | No further model is called once the thread's Stop key is aborted                                                                                                                                                                                                  |
+| A failed or refused call keeps credit                      | Released at the chokepoint, including a Compare lane hold refused at admission                                                                                                                                                                                    |
+| Provider URL or body stored in a lab row or stream         | `userFacingErrorText` on every lab failure path                                                                                                                                                                                                                   |
+
+**Residual.** The in-flight quota count is per replica, and token quota has no durable reservation (chat has none
+either). A buffered call already sent when Stop is pressed is billed. A re-submitted lab request is a new,
+separately billed run.
+
+### Chat billing gaps (2026-11-29; tests only, not run live)
+
+| Attack or failure                                                  | Control                                                                                                                                                            |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Use Live Enhance or Highlight picks for ever on one token quota    | A settled internal call records its tokens on the surfaces that check the quota, through chat's own record; a shared hold (`settled: false`) is counted once       |
+| A timed-out Consensus candidate, plugin or media lane keeps paying | The lane deadline aborts the provider request; the aborted call's hold is released (`TIMEOUT`); no further round or plugin tool; running media is cancelled        |
+| A lane hold stays parked when the call ends before the provider    | A caller hold is taken by one paid pass or released at once (breaker, provider-key pre-flight, lab refusal, plan notice, deadline)                                 |
+| Get a free answer on a hold already released                       | A used caller hold is never reused; the later pass takes a new hold (the media loop's retry without tools was free before this)                                    |
+| Pick a judge or critic outside the plan, or an unpriced one        | Judge plan access with cost class and exposure on every user-picked reviewer in normal chat; the hold refuses an unpriceable one; fails closed; the answer is kept |
+
+**Residual.** An aborted buffered call reports no usage, so the user is not charged and ClawAI pays whatever the
+provider bills for it; whether ollama-service or llamacpp-service stop their upstream was not checked. A media start
+request cut mid-flight can create a generation chat has no id to cancel; a generation or plugin call that finished
+before the deadline stays billed by its own service although the lane shows as timed out. The vision helper's own
+timeout still leaves its call running, and it settles its own hold (by design, unchanged). Internal generate does not
+cap output to the quota left, so one call can pass it. `THREADS` and `WORKSPACE_ACTION` spend moves no token quota
+(none is checked). The automatic critic can be a paid cloud model on any plan, billed to the user's credit (platform
+choice, never refused). A failed quota record is only logged, as in chat.
 
 ---
 

@@ -127,4 +127,8 @@ export enum Permission {
   // Live Intelligence (ADR-221): watching with AI, and operating sources, capacity and policy.
   LIVE_USE = 'LIVE_USE',
   ADMIN_LIVE_MANAGE = 'ADMIN_LIVE_MANAGE',
+
+  // Highlight Studio: using it (every user by default) and operating policy, jobs and the Google app.
+  HIGHLIGHTS_USE = 'HIGHLIGHTS_USE',
+  ADMIN_HIGHLIGHTS_MANAGE = 'ADMIN_HIGHLIGHTS_MANAGE',
 }

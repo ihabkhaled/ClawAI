@@ -941,13 +941,17 @@
       "consumers": [],
       "key": "HIGHLIGHT_JOB_FINISHED",
       "pattern": "highlight.job_finished",
-      "producers": []
+      "producers": [
+        "claw-live-service"
+      ]
     },
     {
       "consumers": [],
       "key": "HIGHLIGHT_PUBLICATION_FINISHED",
       "pattern": "highlight.publication_finished",
-      "producers": []
+      "producers": [
+        "claw-live-service"
+      ]
     },
     {
       "consumers": [],
@@ -1445,6 +1449,7 @@
       "key": "USER_NOTIFICATION_REQUESTED",
       "pattern": "user.notification_requested",
       "producers": [
+        "claw-live-service",
         "claw-plugin-service",
         "claw-threads-service"
       ]

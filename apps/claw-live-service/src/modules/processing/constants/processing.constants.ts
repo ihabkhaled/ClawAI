@@ -54,6 +54,30 @@ export const WORKER_MAX_POLL_FAILURES = 30;
 export const WORKER_TEMP_PREFIX = 'claw-live-run-';
 export const FFMPEG_BINARY = 'ffmpeg';
 export const FFPROBE_BINARY = 'ffprobe';
+/**
+ * The containers Live really reads: HLS segments (transport stream, fragmented MP4, packed AAC, MP3
+ * and AC-3 audio) and what yt-dlp saves of a recorded video. Never a playlist, a concat script or
+ * any other format that names more files.
+ */
+const FFMPEG_MEDIA_FORMATS = 'mov,matroska,webm,mpegts,flv,aac,mp3,ac3,eac3,ogg,wav,flac';
+/**
+ * Placed before every `-i` of media from outside. ffmpeg may then open local files only, and only
+ * real containers: a playlist or concat script that arrives as a segment or a download is refused,
+ * so it can never read another file of the machine (another run's media) or fetch a URL.
+ */
+export const FFMPEG_INPUT_GUARD: readonly string[] = [
+  '-protocol_whitelist',
+  'file',
+  '-format_whitelist',
+  FFMPEG_MEDIA_FORMATS,
+];
+/** The same for the vision step, which also reads the JPEG a recorded run cut itself. */
+export const FFMPEG_VISION_INPUT_GUARD: readonly string[] = [
+  '-protocol_whitelist',
+  'file',
+  '-format_whitelist',
+  `${FFMPEG_MEDIA_FORMATS},image2`,
+];
 /** A one-click summary reads the video in 30 s pieces as fast as transcription allows (file-service takes up to 2 MB). */
 export const RECORDED_SUMMARY_CHUNK_SECONDS = 30;
 /** A summary run waits once it is this far ahead of the media its viewer was billed for. */

@@ -10,6 +10,7 @@ import type {
   AdminSecurityTranslation,
   BotCheckAuthTranslation,
 } from '@/types/anti-abuse-i18n.types';
+import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import type { FeedbackTranslation } from '@/types/i18n-feedback.types';
 import type { LiveLocaleTranslation } from '@/types/live-i18n.types';
 import type { ModelScaleLocaleTranslation } from '@/types/model-scale.types';
@@ -37,6 +38,8 @@ export type TranslationDictionary = {
   /** Relative-time wording shared by Thread bylines and comments. */
   threadTime: ThreadTimeLocaleTranslation;
   threadArticle: ThreadArticleLocaleTranslation;
+  /** The note under a table shortened before rendering (markdown-table-translations.ts). */
+  markdownTable: MarkdownTableLocaleTranslation;
   threadReview: ThreadReviewLocaleTranslation;
   pluginsInstall: PluginsInstallLocaleTranslation;
   pluginsServers: PluginsServersLocaleTranslation;
@@ -4723,6 +4726,7 @@ export type TranslationDictionary = {
   /** The words beside a model's name in every model list: "1M context · 750B params" (ADR-234). */
   modelScale: ModelScaleLocaleTranslation;
   creditFallback: CreditFallbackLocaleTranslation;
+  highlights: HighlightsLocaleTranslation;
   live: LiveLocaleTranslation;
   mediaUi: MediaUiLocaleTranslation;
   threadTranslation: ThreadTranslationLocaleTranslation;
@@ -8735,6 +8739,13 @@ export type PluginsAdminCatalogLocaleTranslation = {
 export type ThreadTimeLocaleTranslation = {
   /** Under a minute ago, or a timestamp slightly in the future. */
   justNow: string;
+};
+
+/** The note under a table shortened before rendering. Counts arrive as {placeholders}. */
+export type MarkdownTableLocaleTranslation = {
+  shortened: string;
+  hidden: string;
+  download: string;
 };
 
 /** Table of contents, section links, callout names, reading time and the owner's formatting panel (ADR-189). */

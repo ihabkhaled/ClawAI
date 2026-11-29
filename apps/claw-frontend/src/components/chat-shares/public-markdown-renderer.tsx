@@ -3,8 +3,13 @@ import remarkGfm from 'remark-gfm';
 
 import { publicMarkdownComponents } from '@/components/chat-shares/public-markdown-components';
 import { PUBLIC_MESSAGE_MAX_RENDER_CHARS } from '@/constants/public-share-render.constants';
+import { rehypeShortenedTables } from '@/lib/markdown/rehype-shortened-tables';
 import { rehypeTextDirection } from '@/lib/markdown/rehype-text-direction';
 import type { PublicMarkdownRendererProps } from '@/types';
+import {
+  capShortenedMarkdown,
+  shortenMarkdownTables,
+} from '@/utilities/markdown-table-limit.utility';
 
 /**
  * Renders one published message body.
@@ -24,6 +29,10 @@ import type { PublicMarkdownRendererProps } from '@/types';
  *   the cap is dropped and the truncation is stated, rather than silently losing
  *   text.
  *
+ * The character cap does not bound table parsing, which is quadratic in cells, so an oversized
+ * table is shortened first (`shortenMarkdownTables`, one linear pass) with a note and a CSV
+ * download. The cap comes second, so that download holds the whole table.
+ *
  * Direction works as in chat: `rehypeTextDirection` sets `dir` per block. It
  * only walks the tree, so it parses no HTML.
  *
@@ -34,18 +43,25 @@ import type { PublicMarkdownRendererProps } from '@/types';
 export function PublicMarkdownRenderer({
   content,
   truncatedLabel,
+  tableLabels,
 }: PublicMarkdownRendererProps): React.ReactElement {
-  const isTruncated = content.length > PUBLIC_MESSAGE_MAX_RENDER_CHARS;
-  const body = isTruncated ? content.slice(0, PUBLIC_MESSAGE_MAX_RENDER_CHARS) : content;
+  const shortened = shortenMarkdownTables(content);
+  const isTruncated = shortened.markdown.length > PUBLIC_MESSAGE_MAX_RENDER_CHARS;
+  const markdown = isTruncated
+    ? capShortenedMarkdown(shortened.markdown, PUBLIC_MESSAGE_MAX_RENDER_CHARS)
+    : shortened.markdown;
 
   return (
     <>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        rehypePlugins={[rehypeTextDirection]}
+        rehypePlugins={[
+          [rehypeShortenedTables, { tables: shortened.tables, labels: tableLabels }],
+          rehypeTextDirection,
+        ]}
         components={publicMarkdownComponents}
       >
-        {body}
+        {markdown}
       </ReactMarkdown>
       {isTruncated ? (
         <p className="text-muted-foreground mt-1 text-xs italic">{truncatedLabel}</p>

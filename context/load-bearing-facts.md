@@ -41,8 +41,13 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
 - **`files.content` is base64 of the uploaded bytes, not extracted text.** The
   readable text is `files.extractedText`
   ([ADR-095](../docs/13-adr/adr-095-attachment-text-extraction-pipeline.md)).
-- **LIVE_INTELLIGENCE is priced by the caller's versioned policy via `fixedCostMicroUsd`, not by a
-  routing rate** (auth `FIXED_PRICE_SURFACES`, [rules/37](../rules/37-payg-credit-integrity.md) item 25).
+- **LIVE_INTELLIGENCE and HIGHLIGHT_STUDIO are priced by the caller's versioned policy via `fixedCostMicroUsd`,
+  not by a routing rate** (auth `FIXED_PRICE_SURFACES`, [rules/37](../rules/37-payg-credit-integrity.md) item 25).
+  `HIGHLIGHT_MODELS` is not fixed-price: the user's picks bill per token through chat-service.
+- **Highlight Studio money and limits:** every priced call reserves against the job's approved maximum (a database
+  row) before it runs; only the viewed share of an analysis block is settled; the monthly plan limit skips jobs that
+  failed because of our error (unknown codes count as ours), the daily limit counts all; automatic YouTube uploads are
+  always private ([ADR-237](../docs/13-adr/adr-237-highlight-studio.md)).
 - **Live & Videos reads every platform but Discord through yt-dlp on the server** (live → shared `SERVER_PULL`,
   recorded → private `RECORDED`, one-click summary → `SUMMARY:<userId>` billed by processed video seconds, never wall
   time); never run yt-dlp on the raw pasted URL or with the `generic` extractor

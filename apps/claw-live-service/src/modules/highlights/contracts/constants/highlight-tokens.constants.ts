@@ -26,6 +26,10 @@ export const HIGHLIGHT_DELETION_PORT = Symbol('HIGHLIGHT_DELETION_PORT');
 export const HIGHLIGHT_CHARGE_PORT = Symbol('HIGHLIGHT_CHARGE_PORT');
 /** billing: EstimatePort. */
 export const HIGHLIGHT_ESTIMATE_PORT = Symbol('HIGHLIGHT_ESTIMATE_PORT');
+/** billing: HighlightModelSpendPort, the reservation keyed by a picked call's request id. */
+export const HIGHLIGHT_MODEL_SPEND_PORT = Symbol('HIGHLIGHT_MODEL_SPEND_PORT');
+/** billing: HighlightCallPricingPort, a model's rates and the most one call can cost. */
+export const HIGHLIGHT_CALL_PRICING_PORT = Symbol('HIGHLIGHT_CALL_PRICING_PORT');
 /** models: ModelGatewayPort. */
 export const HIGHLIGHT_MODEL_GATEWAY_PORT = Symbol('HIGHLIGHT_MODEL_GATEWAY_PORT');
 /** media: SourceProbePort. */

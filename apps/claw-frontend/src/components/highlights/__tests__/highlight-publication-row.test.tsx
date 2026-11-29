@@ -1,0 +1,150 @@
+import {
+  HighlightErrorCode,
+  HighlightPublicationStatus,
+  type HighlightPublicationView,
+  HighlightRenditionAspect,
+  HighlightVisibility,
+} from '@claw/shared-types';
+import { QueryClient } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { HighlightPublicationRow } from '@/components/highlights/highlight-publication-row';
+import { createHighlightWrapper } from '@/hooks/highlights/__tests__/highlight-query-wrapper';
+import { highlightRepository } from '@/repositories/highlights/highlight.repository';
+import { queryKeys } from '@/repositories/shared/query-keys';
+import { englishT } from '@/utilities/__tests__/highlight-ui.fixture';
+
+vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: englishT, locale: 'en' }) }));
+vi.mock('@/repositories/highlights/highlight.repository', () => ({
+  highlightRepository: {
+    cancelPublication: vi.fn(),
+    retryPublication: vi.fn(),
+    setPublicationVisibility: vi.fn(),
+  },
+}));
+
+afterEach(() => vi.clearAllMocks());
+
+function publication(overrides: Partial<HighlightPublicationView> = {}): HighlightPublicationView {
+  return {
+    id: 'publication-1',
+    jobId: 'job-1',
+    clipId: 'clip-1',
+    renditionId: 'rendition-1',
+    accountId: 'account-1',
+    channelTitle: 'My channel',
+    aspect: HighlightRenditionAspect.PORTRAIT,
+    status: HighlightPublicationStatus.FAILED,
+    visibility: HighlightVisibility.PRIVATE,
+    madeForKids: false,
+    paidPromotion: false,
+    syntheticMedia: false,
+    videoId: null,
+    isAutomatic: false,
+    progressPercent: 0,
+    errorCode: null,
+    nextAttemptAt: null,
+    createdAt: '2026-11-29T10:00:00.000Z',
+    publishedAt: null,
+    ...overrides,
+  };
+}
+
+function mount(row: HighlightPublicationView): QueryClient {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const Wrapper = createHighlightWrapper(client);
+  render(
+    <Wrapper>
+      <ul>
+        <HighlightPublicationRow publication={row} />
+      </ul>
+    </Wrapper>,
+  );
+  return client;
+}
+
+const retryButton = (): HTMLElement | null =>
+  screen.queryByRole('button', { name: englishT('highlights.publication.retry') });
+const cancelButton = (): HTMLElement | null =>
+  screen.queryByRole('button', { name: englishT('highlights.publication.cancel') });
+
+describe('HighlightPublicationRow retry', () => {
+  it.each([HighlightPublicationStatus.FAILED, HighlightPublicationStatus.OUTCOME_UNKNOWN])(
+    'offers to retry a %s upload YouTube has no video for',
+    (status) => {
+      mount(publication({ status }));
+      expect(retryButton()).toBeInTheDocument();
+    },
+  );
+
+  it.each([HighlightPublicationStatus.FAILED, HighlightPublicationStatus.OUTCOME_UNKNOWN])(
+    'never offers to retry a %s upload that already has a video on YouTube',
+    (status) => {
+      mount(publication({ status, videoId: 'abcdefghijk' }));
+      expect(retryButton()).not.toBeInTheDocument();
+    },
+  );
+});
+
+describe('HighlightPublicationRow visibility', () => {
+  const visibilityPicker = (): HTMLElement | null =>
+    screen.queryByRole('combobox', {
+      name: englishT('highlights.publication.changeVisibility'),
+    });
+
+  it('lets the visibility of a waiting upload made by hand change', () => {
+    mount(publication({ status: HighlightPublicationStatus.QUEUED }));
+    expect(visibilityPicker()).toBeInTheDocument();
+    expect(
+      screen.queryByText(englishT('highlights.publication.automaticPrivate')),
+    ).not.toBeInTheDocument();
+  });
+
+  it('says an automatic upload is private and offers no change', () => {
+    mount(publication({ status: HighlightPublicationStatus.QUEUED, isAutomatic: true }));
+    expect(visibilityPicker()).not.toBeInTheDocument();
+    expect(
+      screen.getByText(englishT('highlights.publication.automaticPrivate')),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('HighlightPublicationRow cancel', () => {
+  it('offers to cancel an upload that is still sending', () => {
+    mount(publication({ status: HighlightPublicationStatus.UPLOADING, progressPercent: 99 }));
+    expect(cancelButton()).toBeInTheDocument();
+  });
+
+  it.each([HighlightPublicationStatus.UPLOADING, HighlightPublicationStatus.QUEUED])(
+    'offers no cancel for a %s upload whose last part is already sent',
+    (status) => {
+      mount(publication({ status, progressPercent: 100 }));
+      expect(cancelButton()).not.toBeInTheDocument();
+    },
+  );
+
+  it('reloads the clips when the server refuses the cancel as too late', async () => {
+    vi.mocked(highlightRepository.cancelPublication).mockRejectedValue(
+      Object.assign(new Error('conflict'), {
+        status: 409,
+        code: HighlightErrorCode.HIGHLIGHT_INVALID_STATE,
+      }),
+    );
+    const client = mount(
+      publication({ status: HighlightPublicationStatus.UPLOADING, progressPercent: 99 }),
+    );
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+    await userEvent.click(cancelButton()!);
+
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: queryKeys.highlights.clips('job-1'),
+      }),
+    );
+  });
+});

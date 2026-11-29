@@ -13,6 +13,7 @@ const labels: ThreadArticleLabels = {
   note: 'Note',
   tip: 'Tip',
   warning: 'Warning',
+  shortenedTable: { shortened: '{shownRows}/{totalRows}', hidden: 'hidden', download: 'get' },
 };
 
 function renderArticle(markdown: string, title?: string): HTMLElement {

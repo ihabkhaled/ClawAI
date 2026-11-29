@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { runBoundedProcess } from '../../../../common/utilities/process.utility';
 import { LiveMode } from '../../../../generated/prisma';
+import { FFMPEG_INPUT_GUARD } from '../../constants/processing.constants';
 import type { WorkerContext } from '../../types/processing.types';
 import { RecordedChunkSource } from '../recorded-chunk-source';
 
@@ -118,6 +119,16 @@ describe('RecordedChunkSource', () => {
       [30_000, 60_000],
     ]);
     expect(first.latestSegmentFile).toBe(join(directory, 'frame.jpg'));
+    // ffprobe and every ffmpeg call open local files and real media containers only.
+    for (const [, args] of run.mock.calls) {
+      const formats = args[args.indexOf('-format_whitelist') + 1]?.split(',') ?? [];
+      expect(args).toEqual(expect.arrayContaining([...FFMPEG_INPUT_GUARD]));
+      expect(formats).not.toEqual(expect.arrayContaining(['hls']));
+      expect(formats).not.toEqual(expect.arrayContaining(['concat']));
+      if (args.includes('-i')) {
+        expect(args.indexOf('-format_whitelist')).toBeLessThan(args.indexOf('-i'));
+      }
+    }
     const rest = await recorded.poll();
     expect(rest.chunks.map((chunk) => chunk.endAt - chunk.startAt)).toEqual([14_000]);
     expect(rest).toMatchObject({ ended: true, mediaSeconds: 74 });

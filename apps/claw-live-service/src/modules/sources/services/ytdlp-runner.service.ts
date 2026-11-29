@@ -14,9 +14,11 @@ import {
 import type { YtdlpRun } from '../types/server-pull.types';
 import { isYoutubeWatchUrl } from '../utilities/server-pull-url.utility';
 import { logSafeUrl, ytdlpErrorCategory } from '../utilities/log-redaction.utility';
+import { EgressProxyService } from './egress-proxy.service';
 
 /**
- * Every yt-dlp run of the service goes through here: argv only, bounded in time and output, at most
+ * Every Live yt-dlp run goes through here: argv only, bounded in time and output, its only network
+ * route the egress guard (EgressProxyService: no direct fallback), at most
  * YTDLP_MAX_CONCURRENT at once per replica. A run waits for a free slot (up to YTDLP_SLOT_WAIT_MS)
  * instead of failing at once: a busy replica used to drop the viewer to browser capture.
  *
@@ -28,6 +30,8 @@ import { logSafeUrl, ytdlpErrorCategory } from '../utilities/log-redaction.utili
 export class YtdlpRunnerService {
   private readonly logger = new Logger(YtdlpRunnerService.name);
   private running = 0;
+
+  constructor(private readonly egress: EgressProxyService) {}
 
   /** The first run `accept`s, trying the YouTube client fallbacks for a YouTube link; null when none does. */
   async run(request: YtdlpRun): Promise<BoundedProcessResult | null> {
@@ -61,7 +65,8 @@ export class YtdlpRunnerService {
       return null;
     }
     try {
-      return await runBoundedProcess(YTDLP_BINARY, args, {
+      const proxy = await this.egress.liveProxyUrl();
+      return await runBoundedProcess(YTDLP_BINARY, ['--proxy', proxy, ...args], {
         timeoutMs,
         maxOutputBytes: YTDLP_MAX_OUTPUT_BYTES,
       });
@@ -69,6 +74,7 @@ export class YtdlpRunnerService {
       return null;
     } finally {
       this.running -= 1;
+      await this.egress.reportLiveRefusals();
     }
   }
 

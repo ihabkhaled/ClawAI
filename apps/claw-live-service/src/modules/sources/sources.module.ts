@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { AbuseSignalClient } from './clients/abuse-signal.client';
 import { HlsProxyController } from './controllers/hls-proxy.controller';
+import { EgressProxyService } from './services/egress-proxy.service';
 import { FixtureBroadcasterService } from './services/fixture-broadcaster.service';
 import { HlsFetcherService } from './services/hls-fetcher.service';
 import { HlsProxyService } from './services/hls-proxy.service';
@@ -26,8 +27,11 @@ import { SourcesService } from './services/sources.service';
     RecordedVideoService,
     ShareLinkService,
     YtdlpRunnerService,
+    EgressProxyService,
   ],
   exports: [
+    EgressProxyService,
+    ShareLinkService,
     SourcesService,
     FixtureBroadcasterService,
     HlsFetcherService,

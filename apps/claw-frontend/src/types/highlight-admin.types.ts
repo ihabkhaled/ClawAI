@@ -1,0 +1,155 @@
+import type {
+  HighlightAdminJobView,
+  HighlightAdminOverview,
+  HighlightAdminYoutubeAppView,
+  HighlightPlanPolicy,
+  HighlightPlatformModelRef,
+  HighlightPolicyConfig,
+} from '@claw/shared-types';
+
+import type {
+  HighlightPolicyChain,
+  HighlightPolicyFieldKind,
+  HighlightPolicySwitch,
+} from '@/enums/highlight.enum';
+import type { TranslateFunction } from '@/types';
+
+export type HighlightPolicyGlobalNumberKey = {
+  [Key in keyof HighlightPolicyConfig]: HighlightPolicyConfig[Key] extends number ? Key : never;
+}[keyof HighlightPolicyConfig];
+
+export type HighlightPolicyPlanNumberKey = Exclude<keyof HighlightPlanPolicy, 'enabled'>;
+
+export type HighlightPolicyField<TKey> = {
+  key: TKey;
+  labelKey: string;
+  kind: HighlightPolicyFieldKind;
+};
+
+/** The policy being edited: the object itself, plus the numbers as the admin typed them. */
+export type HighlightPolicyDraft = {
+  config: HighlightPolicyConfig;
+  /** Typed text by field path (`maxClipMs`, `plans.free.maxClips`, `defaultPlan.maxClips`). */
+  texts: Record<string, string>;
+};
+
+export type HighlightPolicyDraftChange = (draft: HighlightPolicyDraft) => HighlightPolicyDraft;
+
+export type HighlightPolicyBuild = { config: HighlightPolicyConfig; invalidPaths: string[] };
+
+export type HighlightPolicyRow = {
+  path: string;
+  labelKey: string;
+  value: string;
+  isInvalid: boolean;
+  isOptional: boolean;
+};
+
+export type HighlightPolicyPlanSection = {
+  /** Null for `defaultPlan`. */
+  slug: string | null;
+  enabled: boolean;
+  rows: HighlightPolicyRow[];
+};
+
+export type UseAdminHighlightPolicyResult = {
+  isLoading: boolean;
+  isError: boolean;
+  version: number | null;
+  config: HighlightPolicyConfig | null;
+  globalRows: HighlightPolicyRow[];
+  plans: HighlightPolicyPlanSection[];
+  deniedPlatforms: string;
+  note: string;
+  isDirty: boolean;
+  hasInvalid: boolean;
+  isSaving: boolean;
+  rollbackVersion: string;
+  setText: (path: string, value: string) => void;
+  setSwitch: (key: HighlightPolicySwitch, value: boolean) => void;
+  setPlanEnabled: (slug: string | null, value: boolean) => void;
+  setDeniedPlatforms: (value: string) => void;
+  setChain: (chain: HighlightPolicyChain, refs: HighlightPlatformModelRef[]) => void;
+  setNote: (value: string) => void;
+  setRollbackVersion: (value: string) => void;
+  save: () => void;
+  rollback: () => void;
+  retry: () => void;
+};
+
+export type UseAdminHighlightJobsResult = {
+  jobs: HighlightAdminJobView[];
+  isLoading: boolean;
+  isError: boolean;
+  hasMore: boolean;
+  loadMore: () => void;
+  retry: () => void;
+  stopId: string | null;
+  isStopping: boolean;
+  askStop: (jobId: string) => void;
+  dismissStop: () => void;
+  confirmStop: () => void;
+};
+
+export type UseAdminHighlightYoutubeResult = {
+  view: HighlightAdminYoutubeAppView | null;
+  isLoading: boolean;
+  isError: boolean;
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+  enabled: boolean;
+  needsSecret: boolean;
+  canSave: boolean;
+  isSaving: boolean;
+  setClientId: (value: string) => void;
+  setClientSecret: (value: string) => void;
+  setEnabled: (value: boolean) => void;
+  save: () => void;
+};
+
+export type UseAdminHighlightsResult = {
+  t: TranslateFunction;
+  locale: string;
+  overview: HighlightAdminOverview | null;
+  isOverviewLoading: boolean;
+  isOverviewError: boolean;
+  retryOverview: () => void;
+  jobs: UseAdminHighlightJobsResult;
+  policy: UseAdminHighlightPolicyResult;
+  youtube: UseAdminHighlightYoutubeResult;
+};
+
+export type AdminHighlightSectionProps = { controller: UseAdminHighlightsResult };
+
+export type AdminHighlightPolicySectionProps = {
+  policy: UseAdminHighlightPolicyResult;
+  t: TranslateFunction;
+};
+
+export type AdminHighlightPolicyRowsProps = {
+  rows: HighlightPolicyRow[];
+  onChange: (path: string, value: string) => void;
+  t: TranslateFunction;
+};
+
+export type AdminHighlightChainProps = {
+  chain: HighlightPolicyChain;
+  titleKey: string;
+  refs: HighlightPlatformModelRef[];
+  onChange: (chain: HighlightPolicyChain, refs: HighlightPlatformModelRef[]) => void;
+  t: TranslateFunction;
+};
+
+export type AdminHighlightYoutubeProps = {
+  youtube: UseAdminHighlightYoutubeResult;
+  t: TranslateFunction;
+};
+
+export type HighlightPolicyEditors = {
+  setText: UseAdminHighlightPolicyResult['setText'];
+  setSwitch: UseAdminHighlightPolicyResult['setSwitch'];
+  setPlanEnabled: UseAdminHighlightPolicyResult['setPlanEnabled'];
+  setDeniedPlatforms: UseAdminHighlightPolicyResult['setDeniedPlatforms'];
+  setChain: UseAdminHighlightPolicyResult['setChain'];
+};

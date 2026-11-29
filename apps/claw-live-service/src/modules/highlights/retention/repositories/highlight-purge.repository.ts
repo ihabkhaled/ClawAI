@@ -1,0 +1,77 @@
+import { Injectable } from '@nestjs/common';
+
+import type { Prisma } from '../../../../generated/prisma';
+import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import type {
+  HighlightPurgeAsset,
+  HighlightPurgeCandidate,
+} from '../types/highlight-retention.types';
+
+@Injectable()
+export class HighlightPurgeRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  findCandidate(jobId: string): Promise<HighlightPurgeCandidate | null> {
+    return this.prisma.highlightJob.findUnique({
+      where: { id: jobId },
+      select: { id: true, status: true, generation: true },
+    });
+  }
+
+  listAssets(jobId: string): Promise<HighlightPurgeAsset[]> {
+    return this.prisma.highlightAsset.findMany({
+      where: { jobId, deletedAt: null },
+      select: { kind: true, relativePath: true },
+    });
+  }
+
+  /**
+   * Writes the tombstone and deletes the job with everything that cascades from it, in one
+   * transaction. The conditional update locks the row and moves the generation, so a worker still
+   * holding the job can commit nothing. False when `fence` no longer matches. The rights, charge
+   * and provider-cost rows hold plain ids and stay.
+   */
+  deleteWithTombstone(jobId: string, fence: Prisma.HighlightJobWhereInput): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const locked = await tx.highlightJob.updateMany({
+        where: { AND: [{ id: jobId }, fence] },
+        data: { generation: { increment: 1 } },
+      });
+      if (locked.count === 0) return false;
+      const job = await tx.highlightJob.findUniqueOrThrow({
+        where: { id: jobId },
+        select: { userId: true, createdAt: true, failureCode: true },
+      });
+      await tx.highlightTombstone.upsert({
+        where: { jobId },
+        create: {
+          jobId,
+          userId: job.userId,
+          jobCreatedAt: job.createdAt,
+          failureCode: job.failureCode,
+        },
+        update: {},
+      });
+      await tx.highlightJob.delete({ where: { id: jobId } });
+      return true;
+    });
+  }
+
+  async listUserJobIds(userId: string, except: readonly string[], take: number): Promise<string[]> {
+    const rows = await this.prisma.highlightJob.findMany({
+      where: { userId, id: { notIn: [...except] } },
+      select: { id: true },
+      take,
+    });
+    return rows.map((row) => row.id);
+  }
+
+  /** The account's Google links, open sign-in states and upload counters. */
+  async deleteUserYoutubeData(userId: string): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.highlightOauthState.deleteMany({ where: { userId } }),
+      this.prisma.highlightYoutubeUserQuotaDay.deleteMany({ where: { userId } }),
+      this.prisma.highlightYoutubeAccount.deleteMany({ where: { userId } }),
+    ]);
+  }
+}

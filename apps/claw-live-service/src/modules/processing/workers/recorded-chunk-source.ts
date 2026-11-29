@@ -15,6 +15,7 @@ import {
   FFMPEG_BINARY,
   FFMPEG_DECODE_TIMEOUT_MS,
   FFMPEG_FRAME_TIMEOUT_MS,
+  FFMPEG_INPUT_GUARD,
   FFMPEG_MAX_FRAME_BYTES,
   FFMPEG_MAX_PCM_BYTES,
   FFPROBE_BINARY,
@@ -36,7 +37,7 @@ import { pcmToWav } from '../utilities/wav.utility';
  * dir. Play-along: each poll cuts the 6 s chunks the clock has reached (at most a few per poll),
  * stamped with play-along media time. A one-click summary (`options.summary`) cuts 30 s pieces as
  * fast as transcription allows, on media time from the run's start. Either way one frame per poll
- * for the vision modes, and nothing advances while no viewer is billable. ffmpeg only ever reads the local file (`-protocol_whitelist file`). The run ends
+ * for the vision modes, and nothing advances while no viewer is billable. ffmpeg only ever reads the local file, and only real media (`FFMPEG_INPUT_GUARD`). The run ends
  * when the clock passes the video's end. Nothing waits on the download: polls answer empty until
  * it lands (the run reads DELAYED meanwhile, so nothing accrues).
  */
@@ -130,7 +131,7 @@ export class RecordedChunkSource implements RunChunkSource {
     const result = await runBoundedProcess(
       FFPROBE_BINARY,
       [
-        ...['-v', 'error', '-protocol_whitelist', 'file', '-show_entries', 'format=duration'],
+        ...['-v', 'error', ...FFMPEG_INPUT_GUARD, '-show_entries', 'format=duration'],
         ...['-of', 'default=noprint_wrappers=1:nokey=1', file],
       ],
       { timeoutMs: FFMPEG_FRAME_TIMEOUT_MS, maxOutputBytes: FFMPEG_MAX_FRAME_BYTES },
@@ -146,7 +147,7 @@ export class RecordedChunkSource implements RunChunkSource {
     const result = await runBoundedProcess(
       FFMPEG_BINARY,
       [
-        ...['-hide_banner', '-loglevel', 'error', '-protocol_whitelist', 'file'],
+        ...['-hide_banner', '-loglevel', 'error', ...FFMPEG_INPUT_GUARD],
         ...['-ss', at.toFixed(3), '-t', length.toFixed(3), '-i', file, '-vn'],
         ...[
           '-ac',
@@ -176,7 +177,7 @@ export class RecordedChunkSource implements RunChunkSource {
     const result = await runBoundedProcess(
       FFMPEG_BINARY,
       [
-        ...['-hide_banner', '-loglevel', 'error', '-protocol_whitelist', 'file', '-y'],
+        ...['-hide_banner', '-loglevel', 'error', ...FFMPEG_INPUT_GUARD, '-y'],
         ...['-ss', Math.max(0, this.positionSeconds - 1).toFixed(3), '-i', file],
         ...['-frames:v', '1', '-q:v', '5', target],
       ],

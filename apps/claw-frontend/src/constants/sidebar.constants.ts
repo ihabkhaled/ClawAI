@@ -27,6 +27,7 @@ import {
   Settings,
   Workflow,
   CheckSquare,
+  Clapperboard,
   Terminal,
   GitBranch,
   Bot,
@@ -70,6 +71,8 @@ export type SidebarItem = {
   requiredService?: OptionalService;
   disabled?: boolean;
   superAdminOnly?: boolean;
+  /** Shown only while `GET /highlights/config` says `featureAvailable`. */
+  requiresHighlightsFeature?: boolean;
 };
 
 export const SIDEBAR_NAV_ITEMS: SidebarItem[] = [
@@ -77,6 +80,12 @@ export const SIDEBAR_NAV_ITEMS: SidebarItem[] = [
   { labelKey: 'nav.threads', href: ROUTES.THREAD_PUBLICATIONS, icon: Newspaper },
   { labelKey: 'chat.threadBoardNavLabel', href: ROUTES.THREAD_BOARD, icon: LayoutGrid },
   { labelKey: 'live.nav.live', href: ROUTES.LIVE, icon: Radio },
+  {
+    labelKey: 'highlights.nav.highlights',
+    href: ROUTES.HIGHLIGHTS,
+    icon: Clapperboard,
+    requiresHighlightsFeature: true,
+  },
   {
     labelKey: 'nav.chat',
     href: ROUTES.CHAT,
@@ -255,6 +264,11 @@ export const SIDEBAR_NAV_ITEMS: SidebarItem[] = [
         labelKey: 'live.nav.adminLive',
         href: ROUTES.ADMIN_LIVE,
         icon: Radio,
+      },
+      {
+        labelKey: 'highlights.nav.adminHighlights',
+        href: ROUTES.ADMIN_HIGHLIGHTS,
+        icon: Clapperboard,
       },
       {
         labelKey: 'nav.adminPaymentGateways',

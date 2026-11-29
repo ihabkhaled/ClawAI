@@ -8,4 +8,6 @@ export enum TranscriptionMetricSource {
   READ = 'READ',
   /** ADR-221 — a platform-paid Live Intelligence chunk (`/internal/files/transcribe-chunk`). */
   LIVE_CHUNK = 'LIVE_CHUNK',
+  /** A platform-paid Highlight Studio chunk (the same route, its own payer). */
+  HIGHLIGHT_CHUNK = 'HIGHLIGHT_CHUNK',
 }

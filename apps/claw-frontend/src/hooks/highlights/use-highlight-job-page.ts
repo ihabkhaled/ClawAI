@@ -1,0 +1,51 @@
+import type { HighlightCategory } from '@claw/shared-types';
+import { useParams, useRouter } from 'next/navigation';
+import { useState } from 'react';
+
+import { ROUTES } from '@/constants/routes.constants';
+import { HighlightClipSort } from '@/enums/highlight.enum';
+import { useHighlightConfig } from '@/hooks/highlights/use-highlight-config';
+import { useHighlightJob } from '@/hooks/highlights/use-highlight-job';
+import { useHighlightJobActions } from '@/hooks/highlights/use-highlight-job-actions';
+import { useHighlightJobDelete } from '@/hooks/highlights/use-highlight-job-delete';
+import { useTranslation } from '@/lib/i18n';
+import type { HighlightPublishTarget, UseHighlightJobPageResult } from '@/types/highlight.types';
+import {
+  filterAndSortHighlightClips,
+  highlightClipCategories,
+} from '@/utilities/highlight-clip.utility';
+
+/** Controller for /highlights/[jobId]: progress, then the clips. One player at a time. */
+export function useHighlightJobPage(): UseHighlightJobPageResult {
+  const jobId = useParams<{ jobId: string }>().jobId;
+  const { t, locale } = useTranslation();
+  const router = useRouter();
+  const config = useHighlightConfig();
+  const data = useHighlightJob(jobId);
+  const actions = useHighlightJobActions(jobId, data.job, config.config, t);
+  const deletion = useHighlightJobDelete(t, () => router.push(ROUTES.HIGHLIGHTS));
+  const [sort, setSort] = useState(HighlightClipSort.RANK);
+  const [category, setCategory] = useState<HighlightCategory | null>(null);
+  const [playingClipId, setPlayingClipId] = useState<string | null>(null);
+  const [publishTarget, setPublishTarget] = useState<HighlightPublishTarget | null>(null);
+
+  return {
+    t,
+    locale,
+    config,
+    data,
+    actions,
+    deletion,
+    sort,
+    setSort,
+    category,
+    setCategory,
+    visibleClips: filterAndSortHighlightClips(data.clips, sort, category),
+    categories: highlightClipCategories(data.clips),
+    playingClipId,
+    setPlayingClipId,
+    publishTarget,
+    openPublish: setPublishTarget,
+    closePublish: () => setPublishTarget(null),
+  };
+}

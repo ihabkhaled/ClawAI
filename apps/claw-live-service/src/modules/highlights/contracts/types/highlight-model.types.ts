@@ -24,14 +24,21 @@ export type HighlightModelPrompt = {
 };
 
 export type HighlightModelRequest<TReply> = {
-  /** Idempotency id without an attempt number (see highlightModelRequestId). */
+  /**
+   * Idempotency id without an attempt number (see highlightModelRequestId). For a picked call at
+   * most HIGHLIGHT_MODEL_REQUEST_ID_MAX_CHARS characters, because its repair call appends
+   * HIGHLIGHT_MODEL_REPAIR_SUFFIX.
+   */
   requestId: string;
   jobId: string;
   userId: string;
   stage: HighlightStage;
   prompt: HighlightModelPrompt;
   images: readonly HighlightModelImage[];
-  /** The reply is parsed and validated; anything else is INVALID_REPLY. */
+  /**
+   * The reply is parsed and validated; anything else is INVALID_REPLY. The schema must accept its
+   * own output: a picked reply is stored validated and parsed again when it is replayed.
+   */
   schema: z.ZodType<TReply>;
   maxOutputTokens: number;
   signal: AbortSignal;
@@ -75,6 +82,11 @@ export type HighlightModelReply<TReply> = {
   replayed: boolean;
 };
 
+/**
+ * The job waits. CREDITS covers an empty wallet and also chat's token-quota refusals (`QUOTA_*`):
+ * there is no separate quota reason (the enum is stored in the database and shown to the user, and
+ * both end the same way, by resuming later). APPROVED_CAP: the job's approved maximum.
+ */
 export type HighlightModelPaused = {
   kind: HighlightModelResultKind.PAUSED;
   reason: HighlightPauseReason;

@@ -1,10 +1,23 @@
 import { Global, Module } from '@nestjs/common';
 
+import { HIGHLIGHT_POLICY_PORT } from '../contracts/constants/highlight-tokens.constants';
+import { HighlightPolicyRepository } from './repositories/highlight-policy.repository';
+import { HighlightPolicyAdminService } from './services/highlight-policy-admin.service';
+import { HighlightPolicyService } from './services/highlight-policy.service';
+
 /**
- * WP3: the versioned policy and its schema. An empty stub until its work package lands.
- * It provides and exports HIGHLIGHT_POLICY_PORT (contracts/constants/highlight-tokens.constants.ts); @Global, so
- * no other module imports it.
+ * The versioned policy and its schema. Provides and exports HIGHLIGHT_POLICY_PORT; @Global, so no
+ * other module imports it. HighlightPolicyAdminService is exported for the admin routes (the admin
+ * module, same work package).
  */
 @Global()
-@Module({})
+@Module({
+  providers: [
+    HighlightPolicyRepository,
+    HighlightPolicyService,
+    HighlightPolicyAdminService,
+    { provide: HIGHLIGHT_POLICY_PORT, useExisting: HighlightPolicyService },
+  ],
+  exports: [HIGHLIGHT_POLICY_PORT, HighlightPolicyAdminService],
+})
 export class HighlightPolicyModule {}

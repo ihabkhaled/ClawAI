@@ -1,0 +1,60 @@
+import type {
+  HighlightAdminJobListResponse,
+  HighlightAdminOverview,
+  HighlightAdminPolicyUpdateRequest,
+  HighlightAdminPolicyView,
+  HighlightAdminYoutubeAppUpdateRequest,
+  HighlightAdminYoutubeAppView,
+} from '@claw/shared-types';
+
+import { HIGHLIGHT_API, HIGHLIGHT_JOB_PAGE_SIZE } from '@/constants/highlight.constants';
+import { apiClient } from '@/services/shared/api-client';
+
+/** Highlight Studio admin API (ADMIN_HIGHLIGHTS_MANAGE). */
+export const highlightAdminRepository = {
+  async getOverview(): Promise<HighlightAdminOverview> {
+    const response = await apiClient.get<HighlightAdminOverview>(HIGHLIGHT_API.ADMIN_OVERVIEW);
+    return response.data;
+  },
+
+  async listJobs(cursor: string | null): Promise<HighlightAdminJobListResponse> {
+    const response = await apiClient.get<HighlightAdminJobListResponse>(HIGHLIGHT_API.ADMIN_JOBS, {
+      limit: String(HIGHLIGHT_JOB_PAGE_SIZE),
+      ...(cursor === null ? {} : { cursor }),
+    });
+    return response.data;
+  },
+
+  async stopJob(jobId: string): Promise<void> {
+    await apiClient.post<unknown>(HIGHLIGHT_API.ADMIN_JOB_STOP(jobId), {});
+  },
+
+  async getPolicy(): Promise<HighlightAdminPolicyView> {
+    const response = await apiClient.get<HighlightAdminPolicyView>(HIGHLIGHT_API.ADMIN_POLICY);
+    return response.data;
+  },
+
+  async savePolicy(input: HighlightAdminPolicyUpdateRequest): Promise<void> {
+    await apiClient.put<unknown>(HIGHLIGHT_API.ADMIN_POLICY, input);
+  },
+
+  async rollbackPolicy(version: number): Promise<void> {
+    await apiClient.post<unknown>(HIGHLIGHT_API.ADMIN_POLICY_ROLLBACK, { version });
+  },
+
+  async getYoutubeApp(): Promise<HighlightAdminYoutubeAppView> {
+    const response = await apiClient.get<HighlightAdminYoutubeAppView>(
+      HIGHLIGHT_API.ADMIN_YOUTUBE_APP,
+    );
+    return response.data;
+  },
+
+  /** The secret is write-only: an empty one is never sent, so the stored one is kept. */
+  async saveYoutubeApp(input: HighlightAdminYoutubeAppUpdateRequest): Promise<void> {
+    const { clientSecret, ...rest } = input;
+    await apiClient.put<unknown>(HIGHLIGHT_API.ADMIN_YOUTUBE_APP, {
+      ...rest,
+      ...(clientSecret === undefined || clientSecret === '' ? {} : { clientSecret }),
+    });
+  },
+};

@@ -2550,6 +2550,171 @@
         },
         {
           "method": "GET",
+          "route": "/highlights/admin/jobs",
+          "source": "apps/claw-live-service/src/modules/highlights/admin/controllers/highlight-admin.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/admin/jobs/:id/stop",
+          "source": "apps/claw-live-service/src/modules/highlights/admin/controllers/highlight-admin.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/highlights/admin/overview",
+          "source": "apps/claw-live-service/src/modules/highlights/admin/controllers/highlight-admin.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/highlights/admin/policy",
+          "source": "apps/claw-live-service/src/modules/highlights/admin/controllers/highlight-policy-admin.controller.ts"
+        },
+        {
+          "method": "PUT",
+          "route": "/highlights/admin/policy",
+          "source": "apps/claw-live-service/src/modules/highlights/admin/controllers/highlight-policy-admin.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/admin/policy/rollback",
+          "source": "apps/claw-live-service/src/modules/highlights/admin/controllers/highlight-policy-admin.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/highlights/admin/youtube-app",
+          "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-youtube-app.controller.ts"
+        },
+        {
+          "method": "PUT",
+          "route": "/highlights/admin/youtube-app",
+          "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-youtube-app.controller.ts"
+        },
+        {
+          "method": "DELETE",
+          "route": "/highlights/clips/:id",
+          "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-clips.controller.ts"
+        },
+        {
+          "method": "PATCH",
+          "route": "/highlights/clips/:id",
+          "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-clips.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/clips/:id/media-tokens",
+          "source": "apps/claw-live-service/src/modules/highlights/delivery/controllers/highlight-media-token.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/clips/:id/publications",
+          "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-publications.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/highlights/config",
+          "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-config.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/estimates",
+          "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/highlights/jobs",
+          "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/jobs",
+          "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
+        },
+        {
+          "method": "DELETE",
+          "route": "/highlights/jobs/:id",
+          "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/highlights/jobs/:id",
+          "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/jobs/:id/cancel",
+          "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/highlights/jobs/:id/clips",
+          "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-clips.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/jobs/:id/publications",
+          "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-publications.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/jobs/:id/resume",
+          "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/jobs/:id/rights",
+          "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/highlights/jobs/:id/stream",
+          "source": "apps/claw-live-service/src/modules/highlights/realtime/controllers/highlight-stream.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/highlights/media/:token",
+          "source": "apps/claw-live-service/src/modules/highlights/delivery/controllers/highlight-media.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/publications/:id/cancel",
+          "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-publications.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/publications/:id/retry",
+          "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-publications.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/publications/:id/visibility",
+          "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-publications.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/sources/probe",
+          "source": "apps/claw-live-service/src/modules/highlights/media/controllers/highlight-source-probe.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/highlights/youtube/accounts",
+          "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-youtube-accounts.controller.ts"
+        },
+        {
+          "method": "DELETE",
+          "route": "/highlights/youtube/accounts/:id",
+          "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-youtube-accounts.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/youtube/oauth/complete",
+          "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-youtube-accounts.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/youtube/oauth/start",
+          "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-youtube-accounts.controller.ts"
+        },
+        {
+          "method": "GET",
           "route": "/live/admin/overview",
           "source": "apps/claw-live-service/src/modules/admin/controllers/admin.controller.ts"
         },
@@ -8912,6 +9077,11 @@
         "route": "/admin/feedback"
       },
       {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/highlights/page.tsx",
+        "kind": "page",
+        "route": "/admin/highlights"
+      },
+      {
         "file": "apps/claw-frontend/src/app/(portal)/admin/live/page.tsx",
         "kind": "page",
         "route": "/admin/live"
@@ -9215,6 +9385,26 @@
         "file": "apps/claw-frontend/src/app/(portal)/files/page.tsx",
         "kind": "page",
         "route": "/files"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/highlights/[jobId]/page.tsx",
+        "kind": "page",
+        "route": "/highlights/[jobId]"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/highlights/new/page.tsx",
+        "kind": "page",
+        "route": "/highlights/new"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/highlights/page.tsx",
+        "kind": "page",
+        "route": "/highlights"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/highlights/youtube/callback/page.tsx",
+        "kind": "page",
+        "route": "/highlights/youtube/callback"
       },
       {
         "file": "apps/claw-frontend/src/app/(portal)/layout.tsx",
@@ -9834,7 +10024,7 @@
           "file": "rules/36-floating-ui-and-toast-clearance.md"
         },
         {
-          "bytes": 37775,
+          "bytes": 38109,
           "file": "rules/37-payg-credit-integrity.md"
         },
         {
@@ -10462,7 +10652,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6384
+        "value": 6386
       },
       "localeCount": 13,
       "locales": [
@@ -12160,6 +12350,11 @@
           {
             "confidence": "verified",
             "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightSpendReservation"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
             "value": "HighlightStageRun"
           },
           {
@@ -13214,7 +13409,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1135
+        "testFiles": 1151
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -13226,7 +13421,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 111
+        "testFiles": 175
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -14144,10 +14339,10 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 60,
-    "endpointCount": 1019,
+    "endpointCount": 1052,
     "envVarCount": 403,
     "eventCount": 193,
-    "frontendRouteCount": 193,
+    "frontendRouteCount": 198,
     "localeCount": 13,
     "nginxRouteCount": 75,
     "permissionCount": 98,
@@ -14156,7 +14351,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3351,
+    "totalTestFiles": 3431,
     "workspaceCount": 29
   }
 }

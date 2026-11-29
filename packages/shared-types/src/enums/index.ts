@@ -93,6 +93,8 @@ export { HighlightVerificationStatus } from './highlight-verification-status.enu
 export { HighlightVisibility } from './highlight-visibility.enum';
 export { HighlightYoutubeAccountStatus } from './highlight-youtube-account-status.enum';
 export { HighlightYoutubeAvailability } from './highlight-youtube-availability.enum';
+export { HIGHLIGHT_YOUTUBE_CONSENT_VERSION } from './highlight-youtube-consent.constants';
+export { TranscribeChunkPayer } from './transcribe-chunk-payer.enum';
 export { VideoAudioStatus } from './video-audio-status.enum';
 export { VideoProcessingFailureReason } from './video-processing-failure-reason.enum';
 export { RequiredModality } from './required-modality.enum';

@@ -317,6 +317,11 @@
       "route": "/admin/feedback"
     },
     {
+      "file": "apps/claw-frontend/src/app/(portal)/admin/highlights/page.tsx",
+      "kind": "page",
+      "route": "/admin/highlights"
+    },
+    {
       "file": "apps/claw-frontend/src/app/(portal)/admin/live/page.tsx",
       "kind": "page",
       "route": "/admin/live"
@@ -615,6 +620,26 @@
       "file": "apps/claw-frontend/src/app/(portal)/files/page.tsx",
       "kind": "page",
       "route": "/files"
+    },
+    {
+      "file": "apps/claw-frontend/src/app/(portal)/highlights/[jobId]/page.tsx",
+      "kind": "page",
+      "route": "/highlights/[jobId]"
+    },
+    {
+      "file": "apps/claw-frontend/src/app/(portal)/highlights/new/page.tsx",
+      "kind": "page",
+      "route": "/highlights/new"
+    },
+    {
+      "file": "apps/claw-frontend/src/app/(portal)/highlights/page.tsx",
+      "kind": "page",
+      "route": "/highlights"
+    },
+    {
+      "file": "apps/claw-frontend/src/app/(portal)/highlights/youtube/callback/page.tsx",
+      "kind": "page",
+      "route": "/highlights/youtube/callback"
     },
     {
       "file": "apps/claw-frontend/src/app/(portal)/live/page.tsx",

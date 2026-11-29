@@ -1,0 +1,55 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { HighlightErrorCode } from '@claw/shared-types';
+
+import { HighlightYoutubeAccountStatus } from '../../../../generated/prisma';
+import { HIGHLIGHT_RIGHTS_PORT } from '../../contracts/constants/highlight-tokens.constants';
+import { HighlightError } from '../../contracts/errors/highlight.error';
+import type { RightsPort } from '../../contracts/ports/highlight-rights.port';
+import { HighlightPublishSourceRepository } from '../repositories/highlight-publish-source.repository';
+import { HighlightYoutubeAccountRepository } from '../repositories/highlight-youtube-account.repository';
+import type { HighlightPublishSource } from '../types/highlight-publication.types';
+import type { HighlightStoredAccount } from '../types/highlight-youtube-account.types';
+import { isHighlightYoutubeSource } from '../utilities/highlight-youtube-content.utility';
+
+/** The checks every new or repeated upload passes before it is queued. */
+@Injectable()
+export class HighlightPublicationAdmissionService {
+  constructor(
+    private readonly accounts: HighlightYoutubeAccountRepository,
+    private readonly sources: HighlightPublishSourceRepository,
+    @Inject(HIGHLIGHT_RIGHTS_PORT) private readonly rights: RightsPort,
+  ) {}
+
+  /** The caller's own channel, working. */
+  async requireAccount(userId: string, accountId: string | null): Promise<HighlightStoredAccount> {
+    const account = accountId === null ? null : await this.accounts.findOwned(userId, accountId);
+    if (account === null) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_YOUTUBE_ACCOUNT_NOT_FOUND);
+    }
+    if (account.status !== HighlightYoutubeAccountStatus.ACTIVE) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_YOUTUBE_REAUTH_REQUIRED);
+    }
+    return account;
+  }
+
+  /** Never a YouTube-link source, and only with the user's current rights attestation. */
+  async requireSource(
+    userId: string,
+    jobId: string,
+    source: HighlightPublishSource,
+  ): Promise<void> {
+    if (isHighlightYoutubeSource(source)) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_YOUTUBE_SOURCE_FORBIDDEN);
+    }
+    if (!(await this.rights.hasAttestation(userId, jobId))) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_RIGHTS_REQUIRED);
+    }
+  }
+
+  async requireVideoFile(jobId: string, assetId: string | null): Promise<void> {
+    const file = assetId === null ? null : await this.sources.findVideoFile(jobId, assetId);
+    if (file === null || file.totalBytes <= 0) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_ASSET_MISSING);
+    }
+  }
+}

@@ -1,5 +1,6 @@
 import type { Components } from 'react-markdown';
 
+import { LabelledShortenedTableSlot } from '@/components/markdown/labelled-shortened-table-slot';
 import { toSafeHref } from '@/utilities/safe-url.utility';
 
 /**
@@ -197,6 +198,7 @@ function PublicHeading({
 
 export const publicMarkdownComponents: Components = {
   a: PublicAnchor,
+  div: LabelledShortenedTableSlot,
   img: PublicImagePlaceholder,
   pre: PublicPre,
   code: PublicCode,

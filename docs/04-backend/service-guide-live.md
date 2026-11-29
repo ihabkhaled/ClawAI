@@ -36,7 +36,7 @@ design (about 7-12 s).
 | enhance       | user-picked model rewrite of one card, estimate first                                                                                                                                     |
 | deletion      | history deletion, `user.deleted` consumer, orphan-run sweeper                                                                                                                             |
 | admin, policy | overview, stop a run, versioned policy (`LivePolicyVersion`), rollback                                                                                                                    |
-| highlights    | Highlight Studio (2026-11-29): 16 global sub-modules and the frozen `contracts/`. Contracts, tables, seed and role gating only so far: no route, engine or screen yet                     |
+| highlights    | Highlight Studio: 16 global sub-modules, `contracts/` and `shared/`. Built 2026-11-29/30 (routes, engine, all stages, billing, delivery, YouTube); seeded off, not live (ADR-237)         |
 
 ## API (`/api/v1/live`, user auth unless noted)
 
@@ -63,8 +63,13 @@ Full request and response shapes: [architecture section 9](../03-architecture/li
 ## Constraints that bite
 
 - Writes are fenced: a worker commits only while its generation matches the run. A deleted or stale run writes nothing.
-- ffmpeg reads local files only (`-protocol_whitelist file`); the worker fetches playlists and segments itself through the
-  SSRF guard and the DNS-pinned connection.
+- ffmpeg reads local files only, and only real media containers (`FFMPEG_INPUT_GUARD`: `-protocol_whitelist file` plus
+  a `-format_whitelist` without any playlist or script format; the vision step adds `image2` for its own JPEG); the
+  worker fetches playlists and segments itself through the SSRF guard and the DNS-pinned connection. Real-ffmpeg check:
+  `processing/workers/__tests__/live-ffmpeg-input.spec.ts` with `LIVE_FFMPEG_SPEC=1`.
+- yt-dlp has one route out, the egress guard (see "Media and the egress guard" below): `--proxy` on every run, no direct
+  fallback. `NO_PROXY` never reaches a child tool (not in the environment allow-list), and no tool runs if it ever
+  does again.
 - **Superseded 2026-11-26 (owner: "server only, retry", ADR-221 round 2): no link falls back to the viewer's tab audio or microphone any more.** An unreadable link is read once more after 2 s, then it is `LINK_ONLY` with reason `SERVER_PULL_UNAVAILABLE`. The capture text below describes the old path, kept only for sessions created before then.
 - (Before 2026-11-26) YouTube was `BROWSER_CAPTURE` (tab audio on desktop, microphone on phones). `/watch`, `youtu.be` and `/channel/UC...`
   links play (channel links through the `live_stream` embed); `@handle` links are refused with
@@ -202,15 +207,16 @@ context, costs nothing. If research finds nothing, the card shows no facts and n
 
 ## Highlight Studio contracts (2026-11-29)
 
-Highlight Studio turns a long recorded video into highlight clips (lead decisions 2026-11-29; public page:
-[flagship-features](../02-business-product/flagship-features.md) section 18). What exists today is the base the next
-work packages build on: the shared types, the frozen contracts, 25 tables, the seeded policy, role gating of Live's
-background work and the account-deletion hook. **There is no Highlight route, engine or screen yet and the feature is
-seeded off**, so nothing is visible to users. `GET /api/v1/highlights/config` answers 404 on the dev stack.
+Highlight Studio turns a long recorded video into highlight clips
+([ADR-237](../13-adr/adr-237-highlight-studio.md), screens: [highlight-studio](../05-frontend/highlight-studio.md),
+public page: [flagship-features](../02-business-product/flagship-features.md) section 18). The routes, the engine and
+every stage are built. **The feature is seeded off and has never run end to end on a real video**; it was tested on
+fakes, with real ffmpeg and yt-dlp in the dev container, and the engine on a temporary Postgres database.
 
 The code is in `src/modules/highlights/`: 16 `@Global()` sub-modules (engine, realtime, jobs, policy, admin, retention,
-billing, models, media, analysis, research, selection, copy, render, delivery, youtube) that see only `contracts/` and
-the ports each one provides. Contracts are frozen: a later package that needs a change writes it down for the lead.
+billing, models, media, analysis, research, selection, copy, render, delivery, youtube) that talk through `contracts/`
+and the ports each one provides; `shared/` holds the error filter and its HTTP codes, the upload view and the caller's
+plan lookup.
 
 ### `LIVE_ROLE`: one image, three roles
 
@@ -243,8 +249,8 @@ user; if it held `ENCRYPTION_KEY`, it could read the YouTube tokens. So:
   `AppConfig.jwtSecret()`, which throws in that role. `api` and `all` still require it (32 characters or more); it keys
   the session close token.
 - `ENCRYPTION_KEY` is the shared at-rest key (the same one other services use; no new variable). It is reserved for
-  sealing YouTube tokens and the Google OAuth secret, bound to what they belong to (that sealing code is not built yet,
-  and the service reads the key but uses it for nothing today). It is optional at boot (without it uploads stay off);
+  sealing YouTube tokens and the Google OAuth secret, bound to what they belong to (`encryptWithAad`, each secret
+  bound to its row). It is optional at boot (without it uploads stay off);
   when set it must be 64 hex characters and not all zeros, and a blank value counts as unset.
   **A set `ENCRYPTION_KEY` is refused for `highlight-worker`**: the boot error names the variable and never prints the
   value. The production manifest requires a valid key for `live-service`.
@@ -263,13 +269,17 @@ that holds a lease or a child process releases it in `onModuleDestroy` or `befor
 
 ### Tables and migrations
 
-25 `highlight_*` tables in `claw_live` and 19 enum types, in two additive migrations (no existing row is rewritten, no
-`live_*` table is touched):
+The `highlight_*` tables in `claw_live` come from four additive migrations (no existing row is rewritten, no
+`live_*` table is touched). The first two:
 
 | Migration                                 | Adds                                                                                                                                                                                                                                                                                                                                                                               |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `20261129200000_highlight_studio`         | 23 tables, 19 enums, 3 range checks (model position 0 to 4, vote score 0 to 100, progress 0 to 100)                                                                                                                                                                                                                                                                                |
 | `20261129210000_highlight_contract_fixes` | the `phase` column on work units (default 0, check 0 or more) and a new index on `(job_id, stage, phase, status)` that replaces the old one; tables `highlight_youtube_user_quota_days` and `highlight_model_calls`; two publication indexes (`rendition_id`, `(account_id, status)`); a `YYYY-MM-DD` check on both quota-day tables; a not-below-zero check on the charged amount |
+
+The other two: `20261129220000_highlight_spend_reservations` (open spend reservations, one row each) and
+`20261130000000_highlight_tombstone_failure_code` (a nullable `failure_code` on tombstones, for the monthly limit).
+The last two have not been applied to any shared database.
 
 | Group               | Tables                                                                                                                                   |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -293,9 +303,8 @@ that holds a lease or a child process releases it in `onModuleDestroy` or `befor
 - `highlight_model_calls` stores a picked model's validated reply and charged amount under its unique request id before
   the call returns; a repeated request id returns the stored record without calling chat, so a retried unit never pays
   twice.
-- Applied on the dev database through the live container: the first deploy applied the second migration, the second
-  deploy said "No pending migrations", `prisma migrate diff` said "No difference detected" and `prisma validate` is
-  valid. In production the API container runs `prisma migrate deploy` (the worker never does). Rollback is
+- The first two were applied on the dev database through the live container (a second deploy said "No pending
+  migrations", `prisma migrate diff` "No difference detected"). In production the API container runs `prisma migrate deploy` (the worker never does). Rollback is
   `featureEnabled: false` or the kill switch; the schema is additive.
 
 ### Seeded policy (feature off)
@@ -338,8 +347,14 @@ platform model chains: vision Gemini `gemini-3.1-flash-lite`, text Ollama `gemma
 - `plans[slug].enabled: false` blocks creating new jobs only. A plan slug with no row is refused (fail closed).
 - `GET /highlights/config` always works. The frontend shows the navigation only with `HIGHLIGHTS_USE` and
   `config.featureAvailable`, and the create form only with `planAllowed`.
-- The shared-types comments and the older contract text say "every route except config checks the three flags". The lead
-  decision above is the rule for the routes; the comments are to be aligned when the jobs package builds them.
+
+**Plan limits** (`POST /highlights/jobs`, under a per-user lock): jobs running at once, jobs per UTC day, jobs per
+calendar month and stored clip bytes. The daily limit counts every job, deleted ones too. The monthly limit counts
+finished, cancelled and deleted jobs, but **not a job that failed because of our error**: a failed job counts only when
+its code is clearly the user's (the chosen video is live, upcoming, still processing, DRM-protected, has no video, is
+too long or too large, or a paused job was never resumed); every other code, also an unclassified one, counts as ours.
+A deleted job keeps that fact in `highlight_tombstones.failure_code`. The list is
+`contracts/constants/highlight-monthly-quota.constants.ts`.
 
 ### Health, account deletion and events
 
@@ -366,39 +381,200 @@ platform model chains: vision Gemini `gemini-3.1-flash-lite`, text Ollama `gemma
   `PaygSurface.HIGHLIGHT_STUDIO` (fixed price) and `PaygSurface.HIGHLIGHT_MODELS` (per token); neither is on the free
   allowance. An analysis charge key is `hl:<job>:analysis:<startSec>-<endSec>` and one analysis unit is one block.
 - A judge stage does not fail a job because one pick is down: the unit failure ratio is 1 and the handler requires at
-  least `minJudgeModels` picks with 90% of their own batches done. The jobs package owns the FINALIZE stage.
+  least `minJudgeModels` picks, each with 90% of its own batches done or at most one of them lost (a pick that
+  judged nothing never counts). The jobs package owns the FINALIZE stage.
 - Text a model wrote (research brief, observations, candidate evidence, votes) is read through the schemas in
   `contracts/schemas` with `safeParse`; a failure means "absent". Every free-text field is built with
   `highlightPlainText(max)`, which checks the length before the link and markup scan. The brief is capped at 64 KB of
-  UTF-8. Never call `carriesLinkOrMarkup` or `withoutLinksOrMarkup` on text you did not bound first: `MARKUP_PATTERN`
-  (`common/utilities/plain-text.constants.ts`) is quadratic on a run with no closing character (128,000 `[` took 4.4 s;
-  through the new schemas the same input takes 0.1 ms).
+  UTF-8. Bound text before `carriesLinkOrMarkup` or `withoutLinksOrMarkup` reads it. `MARKUP_PATTERN`
+  (`common/utilities/plain-text.constants.ts`) now bounds its repeats, so a longer tag or link stays as text (before,
+  128,000 `[` with no closing character took 4.4 s).
 - Child tools see no secrets: `spawnProcess` gives ffmpeg and yt-dlp only `childEnvironment()`.
 
 Live history rows (`GET /live/history`) carry `summary` (boolean) and `mediaStartAt` (the run's start in epoch
 milliseconds for a one-click summary, else null; the same origin the export uses), so the history dialog shows video
 offsets such as 4:05 instead of clock times (2026-11-29, `history-view.utility.ts`).
 
-### Decided but not built yet
+### Engine and stream
 
-These are the lead's decisions after the contracts review (plus one request from the frontend). They bind the next
-packages and are **not** in the code or the schema yet:
+- A job has one lease holder: 60 s lease, 10 s heartbeat, 5 s reconcile. A claim and every release bump the job's
+  generation, the fencing token every worker write names, so a stale handler can write nothing.
+- The kill switch, the feature switch and an unreadable policy **hold** running jobs (they are kept, not failed);
+  cancels and deletions still run. An unresumed pause fails when the source expires.
+- A unit that throws a Highlight error is retried (10, 60, 300 s; three attempts); a lost lease aborts. Five claims with
+  no committed write fail the job as `HIGHLIGHT_POISON`. A unit that used a fallback leaves its stage DEGRADED; a stage
+  shows an error code only when it FAILED.
+- The worker writes `highlights/work/.heartbeat` every 10 s for its healthcheck. Shutdown aborts the runs, waits at most
+  20 s and releases the leases.
+- `GET /highlights/jobs/:id/stream`: the caller's own job, ten streams a user a replica; a `job.snapshot` frame replaces
+  the client's state, later frames replay from `Last-Event-ID`.
+- Cancel and delete stop the job's pending uploads. An ended job stops counting its disk reservation by its status (its
+  files still count).
 
-- Spend reservations become a database row each (recovered or released after a crash), not memory of the lease holder.
-  Today the contract says the lease holder keeps them, so a worker crash between reserve and settle would forget one.
-  The billing package owns it; the schema change goes through the lead.
-- `YOUTUBE_REAUTH_REQUIRED` links to `/highlights?panel=youtube` (the shared-types comment still says `/highlights`).
-- `MARKUP_PATTERN` gets bounded repeats like `LINK_PATTERN` (`[^>]{0,2000}`, `[^\]]{0,500}`, `[^)]{0,2000}`); a longer tag
-  stays as text. It is still unbounded today and affects every Live caller; the engine package owns the change.
-- The admin YouTube app update accepts only the redirect `https://<CLAW_HOSTNAME>/highlights/youtube/callback` and
-  requires a new client secret whenever the client id changes. Documented on the request type; the server code belongs
-  to the jobs and YouTube packages.
-- The auth fixed-price list (`FIXED_PRICE_SURFACES`) and chat's plan-gated list for `HIGHLIGHT_STUDIO` and
-  `HIGHLIGHT_MODELS`, and removing the temporary exemption in `tools/__tests__/payg-surface-exhaustiveness.test.mjs`,
-  come with the billing package; until then the test names the two surfaces as pending and fails as soon as one gets a
-  producer.
-- Before the worker container is deployed, the engine package must write its heartbeat file (see the runbook): without it
-  the container is unhealthy by design.
+**Error codes to HTTP** (`highlights/shared/constants/highlight-http.constants.ts`): 404 not found, 403 gate and plan,
+409 conflicts (also a duplicate, taken or reconnect-needed channel and an unknown upload outcome), 429 limits (also the
+YouTube daily and quota limits), 503 policy, capacity, disk and `HIGHLIGHT_BILLING_UNAVAILABLE`, 402 credit, 400 invalid
+input, else 422.
+
+### Billing and models (work package 4, 2026-11-29, tests only, not run live)
+
+| What               | How                                                                                                                                                                                    |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `HIGHLIGHT_STUDIO` | Fixed price (`fixedCostMicroUsd`): 12,000 micro-USD a source minute, 30,000 a rendition (policy). In auth `FIXED_PRICE_SURFACES`. Ledger labels `CLAW_HIGHLIGHTS`/`highlight-studio`   |
+| Analyzed share     | An analysis block's whole price is held; only the viewed share is settled, rounded down (union of the viewed sheets over the block's real length). Failed and unscanned parts are free |
+| Meter outage       | `HIGHLIGHT_BILLING_UNAVAILABLE` (503, retried), never a pause and never free work. A chat quota refusal pauses the job with `CREDITS`                                                  |
+| `HIGHLIGHT_MODELS` | The user's picks, token PAYG through chat `internal/chat/generate` (plan-gated there, `requestId` required, `images[]` allowed). Not fixed-price. Neither surface is free-allowance    |
+| No double charge   | auth reuses only an OPEN hold. `highlight_usage_charges` (unique key) is read before a hold and written before finalize; a picked reply is stored in `highlight_model_calls`           |
+| Spend cap          | `charged + open rows + next <= approved`, under a lock on the job row. Table `highlight_spend_reservations`, migration `20261129220000_highlight_spend_reservations`                   |
+| Crash recovery     | A new claim closes older-generation rows before reserving; a 60 s sweep (roles `highlight-worker`, `all`) closes rows of jobs with no lease. FIXED counts 0, MODEL its record or max   |
+| Hold lifetime      | Older than 12 minutes after the work: released and retaken before finalize                                                                                                             |
+| Estimate           | Plan fees plus judge and copy calls at their reserved maximum; the assumed call plan is `contracts/constants/highlight-model-call.constants.ts`                                        |
+| Platform calls     | Policy chains, multi-image, one `HighlightProviderCost` row per dialled call, daily budget stop                                                                                        |
+
+**Operating it.** `finalize not confirmed reservationId=…` (ERROR) means a unit is in the ledger but auth did not confirm
+the charge: compare it with auth's usage row; if the hold was reclaimed, nothing was collected. Never re-charge by hand
+under the same key. `recovered an abandoned spend reservation` (WARN) is normal after a worker crash or deploy. Refunds
+in v1 are an admin credit grant; there is no automatic refund.
+
+### YouTube upload (work package 9, 2026-11-29, tests only, never run against Google)
+
+Optional "upload to my YouTube". It stays off until the policy has `uploadsEnabled` and an administrator saves a Google
+OAuth app (`PUT /api/v1/highlights/admin/youtube-app`; the secret is write-only). Rules the code keeps are in
+`apps/claw-live-service/CLAUDE.md`, section "Highlight Studio YouTube upload".
+
+| Upload status     | Meaning and what happens next                                                                             |
+| ----------------- | --------------------------------------------------------------------------------------------------------- |
+| `QUEUED`          | Waiting for a slot, for a retry time, or (with `HIGHLIGHT_YOUTUBE_REAUTH_REQUIRED`) for the user          |
+| `WAITING_QUOTA`   | The project's or user's daily cap, `quotaExceeded`, or a channel limit (24 h). Pacific midnight resets it |
+| `UPLOADING`       | One replica holds a 5-minute lease; another resumes it when the lease expires                             |
+| `PROCESSING`      | YouTube has a video id; `videos.list` is asked less and less often, for at most 9 days                    |
+| `PUBLISHED`       | YouTube finished processing; the visibility shown is the one YouTube reports                              |
+| `FAILED`          | With an error code. A `FAILED` upload that has a video id is never sent again                             |
+| `OUTCOME_UNKNOWN` | YouTube may have the video. The user checks YouTube Studio; a retry needs `acceptDuplicateRisk`           |
+| `CANCELLED`       | By the user, a deleted clip or job. Impossible once the last chunk was sent                               |
+
+- **Auto-upload** queues only clips whose explanation parses, frame check `PASS`, cut `SOFT` and no `NEEDS_CONTEXT`,
+  `MISLEADING_CUT`, `MINOR_AT_RISK`, `PRIVATE_INFO`, `GRAPHIC`, `SELF_HARM` or `HATE_OR_HARASSMENT` flag, at most 5 per
+  job, best rank first, and **always private** (queued and sent private; its visibility cannot be changed here). A
+  manual upload keeps the user's choice and may publish any ready clip.
+- A queued upload ends after 7 days. The uploader ticks every 15 s in `api` and `all` and uploads in 8 MiB chunks.
+- Quota (Google, checked 2026-11-29): `videos.insert` has its own bucket of 100 calls a day. The policy's
+  `youtubeDailyInsertCap` is applied as written, with no headroom, so set it below Google's limit to keep some.
+- Google setup: a Web OAuth client with redirect `https://<domain>/highlights/youtube/callback`, YouTube Data API v3
+  enabled, scopes `youtube.upload` and `youtube.readonly` declared. For verification, justify `youtube.readonly` by both
+  uses: reading the connected channel, and reading whether an upload was processed or rejected.
+- Open before launch: the nginx access log records `$request`, so the callback's `code` and `state` would be logged;
+  published uploads keep their video id until the job is deleted (90 days) without a 30-day refresh.
+
+**Operating it.** `YouTube refused the Google app` (ERROR): the client id, secret or API enablement is wrong.
+`channel link <id>: grant not revoked, token destroyed` (ERROR): ask the user to remove the access in their Google
+account. `upload outcome unknown, not retried` (WARN): never re-queue it by hand.
+
+### Understanding the video (work package 6, 2026-11-29, tests on fakes only, never run on a real video)
+
+| Stage      | Units                                | What it does                                                                                                                                             |
+| ---------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TRANSCRIBE | `chunk:N`                            | Speech in chunks of at most 29 s cut at measured pauses, through file-service with the Highlight payer. Platform-paid                                    |
+| RESEARCH   | `identify`, `query:N`, `brief`       | Names the topic (platform text chain), searches (`SEARCH_ONLY`, `platform:highlight-studio`), writes a brief whose entries are quoted                    |
+| OBSERVE    | `window:N` = one 10 min charge block | The platform vision chain views the 1 fps sweep sheets SCAN wrote; local detectors add loudness, motion and cut events. Only the viewed share is charged |
+
+SCAN itself is part of the media package. What is claimed and what is not: every frame and the whole audio track are
+measured on our server (SCAN); AI sees one frame a second on 4x4 sheets, not every frame; the local detectors say a
+second stands out, never what happened. Block prices add up to exactly the source minutes rounded up; what is charged
+is the viewed share of each, so the total never passes the estimate.
+
+**Untrusted text.** Speech, titles, the user's note, frames, web pages and model replies are data. They are cleaned
+(length first; no link, bare domain or IP path, markup, hidden character or data-block delimiter) and fenced in every
+prompt; system prompts are fixed; replies are schema-checked and can only produce a transcript line, search queries, a
+brief or bounded events. No page address enters a prompt.
+
+**Open security item (blocks launch).** The worker calls models only through `ModelGatewayPort`, but that gateway runs
+inside the worker today and reads decrypted provider keys from connector-service with the shared service token. The
+worker decodes hostile media. Move the platform model calls out of the worker, or give it a token and routes that
+cannot read keys.
+
+**Operating it.** `chunk not transcribed jobId=… seq=…` (WARN): one speech chunk failed; the stage tolerates 10%.
+`too few sheets viewed jobId=… unit=…` (WARN): the vision chain did not answer for enough sheets, or sheets exceed
+300 KB; the block was not charged and will be retried. `search jobId=… got no answer` (WARN): research degrades, the
+job goes on.
+
+### Media and the egress guard (work package 5, 2026-11-29; real ffmpeg and yt-dlp in the dev container only)
+
+**Egress guard.** yt-dlp fetches pages, redirects, manifests and segments chosen by third parties, and the container
+sits on the same Docker network as the databases. Every yt-dlp run (Live and Highlight Studio) therefore gets
+`--proxy` to an in-process forward proxy on loopback (`modules/sources/adapters/egress-proxy.adapter.ts`). The proxy
+resolves every destination itself, refuses it when any answer is not public (loopback, private, link-local, metadata,
+CGNAT, IPv6 outside global unicast, `2001::/23`, documentation and 6to4 ranges, or any subnet of the container's own
+interfaces; the same shared list guards the HLS reader and the source checks), connects to the
+checked address only (no rebinding) and follows no redirect. Ports: 80 and 443; Live also 8443. No `.env` variable and
+no new container.
+
+Proof (2026-11-29, `claw-live-service` dev container, real yt-dlp 2026.10.26 and ffmpeg 5.1.9, 66 checks): downloads
+of names that only the proxy can resolve succeeded (so the traffic went through it); 20 hostile redirects, DNS answers
+pointing inside, a rebinding name, inside HLS segment and key URIs (yt-dlp's own and its ffmpeg downloader) and raw
+CONNECT lines to `claw-pg-live`, `redis`, loopback and the metadata address never reached any of six canary listeners;
+the same canary was reached without the proxy. The test server was readable only because the test enabled the generic
+extractor and allowed one loopback address; production does neither.
+
+Not covered: a compromised yt-dlp, ffmpeg or node process can open its own socket (no network or sandbox boundary
+exists); node runs the YouTube solver with `--permission`, which refused a socket in the container but is not a
+security boundary; a public address of this same server is reachable on the web ports.
+
+| Symptom (log)                                                                  | Meaning and fix                                                                         |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `NO_PROXY would let a download tool bypass the egress guard; unset it` (ERROR) | A code defect: `NO_PROXY` is back in the child environment allow-list. Restore the list |
+| `egress guard refused N internal destination(s)` (WARN)                        | A link led inside our network; the connection was refused                               |
+| `probe of <host>/… failed: HIGHLIGHT_SOURCE_*` (WARN)                          | The code is the cause; yt-dlp's text is never logged                                    |
+| `download of <host>/… failed: exit=… HIGHLIGHT_SOURCE_*` (WARN)                | Same, for ACQUIRE                                                                       |
+| `disk reservation refused: free space could not be measured` (WARN)            | The work volume is missing or unreadable                                                |
+
+**Tools.** Every ffmpeg and ffprobe input has `-protocol_whitelist file` and a container whitelist; disguised HLS,
+DASH, SDP and concat files were refused with no connection made. SCAN decodes each 300 s bucket once, writing
+per-second signals and 1280x720 sweep sheets (74 to 158 KB on the files tried, 204 KB on pure noise; the model cap is
+300 KB). Disk is admitted against `diskBudgetBytes` and `minFreeDiskBytes` under an advisory lock.
+
+**Measured downloads (residential network, not production):** a 19 s YouTube video with the Highlight profile and with
+Live's recorded profile, both through the guard. Probes through the guard also read Dailymotion and archive.org;
+Vimeo asked for a login with and without the guard. Not run: long videos, production's network, other platforms.
+
+### Choosing the clips and writing their text (work package 7, 2026-11-29, tests on fakes only, no real model or Postgres)
+
+The last engine package: with it every stage has exactly one handler (`selection/__tests__/highlight-stage-chain.spec.ts`
+boots the real module and runs one job from QUEUED to COMPLETED over fake edges).
+
+**CANDIDATES** (`window:N`, then `merge`) is plain code and calls no model. It groups what SCAN, TRANSCRIBE and OBSERVE
+stored into moments (a cluster compares with its anchor only), cuts each to the user's clip length on measured pauses or
+scene changes (`SOFT`, else the time is kept and the clip is `HARD`) and keeps at most
+`max(clips, min(3 x clips, 60))`, the best of every 10-minute window first. Nothing observed means `HIGHLIGHT_NO_CLIPS`.
+
+**JUDGE** (`model:P:batch:N`, then `select`): the user's 3 to 5 picks score batches of 8 blind, each in its own order.
+A pick qualifies with 90% of its own batches or all but one of them, so one provider error does not fail a paid job.
+`select` is code: per-judge
+percentiles, an absolute quality floor (median 5.5 of 10), no moment twice, variety caps that give way before a place is
+left empty. The floor never gives way, so a job can end with fewer clips than asked. Vision picks get one sweep sheet a
+candidate and their answers double as the frame check (`PASS`, `DISPUTED`, `UNAVAILABLE`; two rejections drop it).
+
+**COPY** (`clip:R`): the first pick writes the title, description and one tags string in the job's output language.
+Every link, address and @mention is removed. Each clip already has template text, so a failed or refused reply keeps it.
+A clip the user edited is never written again.
+
+**Money.** The call sizes are the ones the estimate priced (`contracts/constants/highlight-model-call.constants.ts`): judge
+36,000 prompt characters, 8 images, 4,096 output tokens; copy 12,000 and 1,536. An unreadable or refused reply is not
+asked for again, a pick that can no longer qualify is not called, and every call still goes through the approved-maximum
+reservation.
+
+| Symptom (log)                                                | Meaning and fix                                                                 |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| `shortlist jobId=… candidates=0` (LOG)                       | OBSERVE and the local detectors reported no moment; the job fails with NO_CLIPS |
+| `selected jobId=… clips=n/m` (LOG), n below m                | Expected: the rest was below the quality floor, a duplicate or under quorum     |
+| `frames missing for some candidates jobId=… sent=n/m` (WARN) | A sweep sheet is gone or over 300 KB; those clips cannot get a frame `PASS`     |
+| Job fails with `HIGHLIGHT_MODEL_QUORUM`                      | Fewer than `minJudgeModels` picks finished their batches; read the unit errors  |
+| `copy kept as the template text jobId=… clipId=…` (WARN)     | The first pick could not write; the template title and tags stay                |
+| `a judge reported instructions in the video material` (WARN) | Possible prompt injection in speech or on screen; the reply is still only data  |
+
+Not built: a juror proposal pass, a separate verify or rerank pass (neither is in the approved estimate), the upload
+ranking (`uploadRank`) and a platform category classifier. Flags, the frame check and `HARD` cuts decide which clips
+may upload by themselves.
 
 ### QA
 

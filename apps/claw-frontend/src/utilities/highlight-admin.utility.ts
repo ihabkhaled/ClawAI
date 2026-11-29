@@ -1,0 +1,169 @@
+import type { HighlightPlanPolicy, HighlightPolicyConfig } from '@claw/shared-types';
+
+import {
+  HIGHLIGHT_BYTES_PER_MIB,
+  HIGHLIGHT_DEFAULT_PLAN_PATH,
+  HIGHLIGHT_PLANS_PATH,
+  HIGHLIGHT_POLICY_GLOBAL_FIELDS,
+  HIGHLIGHT_POLICY_PLAN_FIELDS,
+} from '@/constants/highlight-admin.constants';
+import { HighlightPolicyFieldKind } from '@/enums/highlight.enum';
+import type {
+  HighlightPolicyBuild,
+  HighlightPolicyDraft,
+  HighlightPolicyPlanSection,
+  HighlightPolicyRow,
+} from '@/types/highlight-admin.types';
+import { parseMajorToMicroUsd } from '@/utilities/credit.utility';
+import { microUsdToDecimalString } from '@/utilities/model-cost.utility';
+
+export function formatHighlightPolicyValue(
+  value: number | null,
+  kind: HighlightPolicyFieldKind,
+): string {
+  if (value === null) {
+    return '';
+  }
+  if (kind === HighlightPolicyFieldKind.MONEY) {
+    return microUsdToDecimalString(value);
+  }
+  return String(
+    kind === HighlightPolicyFieldKind.MEBIBYTES ? value / HIGHLIGHT_BYTES_PER_MIB : value,
+  );
+}
+
+function parseWhole(text: string): number | undefined {
+  const parsed = Number(text);
+  return text !== '' && Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : undefined;
+}
+
+/** `undefined` = not a usable value; `null` = no limit (only for an optional field). */
+export function parseHighlightPolicyValue(
+  text: string,
+  kind: HighlightPolicyFieldKind,
+): number | null | undefined {
+  const trimmed = text.trim();
+  if (kind === HighlightPolicyFieldKind.OPTIONAL_INTEGER && trimmed === '') {
+    return null;
+  }
+  if (kind === HighlightPolicyFieldKind.MONEY) {
+    // Parsed digit by digit, so a typed price never goes through floating point.
+    return parseMajorToMicroUsd(trimmed) ?? undefined;
+  }
+  const whole = parseWhole(trimmed);
+  if (whole === undefined || kind !== HighlightPolicyFieldKind.MEBIBYTES) {
+    return whole;
+  }
+  return whole * HIGHLIGHT_BYTES_PER_MIB;
+}
+
+function planPath(slug: string | null, key: string): string {
+  return slug === null
+    ? `${HIGHLIGHT_DEFAULT_PLAN_PATH}.${key}`
+    : `${HIGHLIGHT_PLANS_PATH}.${slug}.${key}`;
+}
+
+function policyRow(
+  draft: HighlightPolicyDraft,
+  path: string,
+  value: number | null,
+  labelKey: string,
+  kind: HighlightPolicyFieldKind,
+): HighlightPolicyRow {
+  const typed = draft.texts[path];
+  return {
+    path,
+    labelKey,
+    value: typed ?? formatHighlightPolicyValue(value, kind),
+    isInvalid: typed !== undefined && parseHighlightPolicyValue(typed, kind) === undefined,
+    isOptional: kind === HighlightPolicyFieldKind.OPTIONAL_INTEGER,
+  };
+}
+
+export function highlightPolicyGlobalRows(draft: HighlightPolicyDraft): HighlightPolicyRow[] {
+  return HIGHLIGHT_POLICY_GLOBAL_FIELDS.map((field) =>
+    policyRow(draft, field.key, draft.config[field.key], field.labelKey, field.kind),
+  );
+}
+
+function planSection(
+  draft: HighlightPolicyDraft,
+  slug: string | null,
+  plan: HighlightPlanPolicy,
+): HighlightPolicyPlanSection {
+  return {
+    slug,
+    enabled: plan.enabled,
+    rows: HIGHLIGHT_POLICY_PLAN_FIELDS.map((field) =>
+      policyRow(draft, planPath(slug, field.key), plan[field.key], field.labelKey, field.kind),
+    ),
+  };
+}
+
+export function highlightPolicyPlanSections(
+  draft: HighlightPolicyDraft,
+): HighlightPolicyPlanSection[] {
+  return [
+    ...Object.entries(draft.config.plans).map(([slug, plan]) => planSection(draft, slug, plan)),
+    planSection(draft, null, draft.config.defaultPlan),
+  ];
+}
+
+function applyPlanTexts(
+  plan: HighlightPlanPolicy,
+  slug: string | null,
+  texts: Record<string, string>,
+  invalid: string[],
+): HighlightPlanPolicy {
+  const next: Record<string, unknown> = { ...plan };
+  for (const field of HIGHLIGHT_POLICY_PLAN_FIELDS) {
+    const path = planPath(slug, field.key);
+    const typed = texts[path];
+    if (typed !== undefined) {
+      const parsed = parseHighlightPolicyValue(typed, field.kind);
+      if (parsed === undefined) {
+        invalid.push(path);
+      } else {
+        next[field.key] = parsed;
+      }
+    }
+  }
+  return next as HighlightPlanPolicy;
+}
+
+/** The config to save: only a field the admin typed in is replaced. */
+export function buildHighlightPolicyConfig(draft: HighlightPolicyDraft): HighlightPolicyBuild {
+  const invalidPaths: string[] = [];
+  const globals: Record<string, unknown> = {};
+  for (const field of HIGHLIGHT_POLICY_GLOBAL_FIELDS) {
+    const typed = draft.texts[field.key];
+    if (typed !== undefined) {
+      const parsed = parseHighlightPolicyValue(typed, field.kind);
+      if (parsed === undefined || parsed === null) {
+        invalidPaths.push(field.key);
+      } else {
+        globals[field.key] = parsed;
+      }
+    }
+  }
+  const plans = Object.fromEntries(
+    Object.entries(draft.config.plans).map(([slug, plan]) => [
+      slug,
+      applyPlanTexts(plan, slug, draft.texts, invalidPaths),
+    ]),
+  );
+  const config: HighlightPolicyConfig = {
+    ...draft.config,
+    ...(globals as Partial<HighlightPolicyConfig>),
+    plans,
+    defaultPlan: applyPlanTexts(draft.config.defaultPlan, null, draft.texts, invalidPaths),
+  };
+  return { config, invalidPaths };
+}
+
+export function parseHighlightPlatformList(text: string): string[] {
+  return text
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item !== '');
+}

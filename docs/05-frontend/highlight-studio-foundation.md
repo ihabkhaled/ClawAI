@@ -1,6 +1,7 @@
 # Highlight Studio foundation in the frontend (2026-11-29)
 
-Highlight Studio is not live: there is no `/highlights` page yet. This change adds only what the shared
+Highlight Studio is not live. This note records the first change, made before any screen existed; the screens
+that followed are described in [highlight-studio](highlight-studio.md). This change added only what the shared
 contracts require, so the app stays complete when the feature ships.
 
 - Billing usage labels for the two new surfaces, `HIGHLIGHT_STUDIO` and `HIGHLIGHT_MODELS`

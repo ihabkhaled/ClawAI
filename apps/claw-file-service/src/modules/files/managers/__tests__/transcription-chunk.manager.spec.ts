@@ -10,7 +10,7 @@ import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PaygMeter } from '@claw/shared-entitlements';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
-import { ModelCostClass, type ModelCostRates } from '@claw/shared-types';
+import { ModelCostClass, type ModelCostRates, TranscribeChunkPayer } from '@claw/shared-types';
 import { TranscribeChunkErrorCode } from '../../../../common/enums';
 import { TranscribeChunkException } from '../../../../common/errors';
 import { FileMediaMetricsService } from '../../../metrics/services/file-media-metrics.service';
@@ -82,6 +82,8 @@ interface Harness {
   capability: { findCapableModels: ReturnType<typeof vi.fn> };
   rateClient: { findRates: ReturnType<typeof vi.fn> };
   fetchMock: ReturnType<typeof vi.fn>;
+  transcription: TranscriptionManager;
+  metrics: FileMediaMetricsService;
 }
 
 const buildHarness = async (
@@ -119,6 +121,8 @@ const buildHarness = async (
   return {
     manager: moduleRef.get(TranscriptionChunkManager),
     service: moduleRef.get(TranscriptionChunkService),
+    transcription: moduleRef.get(TranscriptionManager),
+    metrics: moduleRef.get(FileMediaMetricsService),
     capability,
     rateClient,
     fetchMock,
@@ -172,6 +176,37 @@ describe('TranscriptionChunkManager (ADR-221 platform-paid chunk)', () => {
     expect(mockedOpenAi).not.toHaveBeenCalled();
     // The output ceiling is the estimate a hold would have requested: 6 s * 8 + 1024.
     expect(mockedGemini.mock.calls[0]?.[5]).toBe(6 * 8 + 1024);
+  });
+
+  it.each([
+    [undefined, 'platform:live-intelligence', 'live-chunk', 'LIVE_CHUNK'],
+    [
+      TranscribeChunkPayer.LIVE_INTELLIGENCE,
+      'platform:live-intelligence',
+      'live-chunk',
+      'LIVE_CHUNK',
+    ],
+    [
+      TranscribeChunkPayer.HIGHLIGHT_STUDIO,
+      'platform:highlight-studio',
+      'highlight-chunk',
+      'HIGHLIGHT_CHUNK',
+    ],
+  ])('books payer %s as %s, still with no wallet hold', async (payer, userId, label, source) => {
+    const harness = await buildHarness([GEMINI]);
+    mockedGemini.mockResolvedValue({ text: 'words' });
+    const walk = vi.spyOn(harness.transcription, 'runCandidates');
+    const metric = vi.spyOn(harness.metrics, 'recordTranscriptionJob');
+
+    await harness.manager.transcribe(dto(payer === undefined ? {} : { payer }));
+
+    expect(walk.mock.calls[0]?.[0]).toMatchObject({
+      userId,
+      fileId: `${label}:live:run-1:7`,
+      platformPaid: true,
+    });
+    expect(metric.mock.calls[0]?.[0]).toBe(source);
+    expect(harness.fetchMock).not.toHaveBeenCalled();
   });
 
   it('returns 200 noSpeech with empty text when the provider heard nothing', async () => {

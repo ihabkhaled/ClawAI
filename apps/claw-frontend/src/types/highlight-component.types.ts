@@ -1,0 +1,113 @@
+import type {
+  HighlightClipView,
+  HighlightConfigResponse,
+  HighlightJobDetail,
+  HighlightJobSummary,
+  HighlightPublicationView,
+  HighlightResearchNoteView,
+  HighlightStageView,
+} from '@claw/shared-types';
+
+import type { HighlightDeclarationAnswer, HighlightPublishBlocker } from '@/enums/highlight.enum';
+import type { TranslateFunction } from '@/types';
+import type {
+  HighlightPublishDialogInput,
+  HighlightPublishForm,
+  UseHighlightClipEditResult,
+  UseHighlightJobPageResult,
+  UseHighlightNewPageResult,
+  UseHighlightsPageResult,
+} from '@/types/highlight.types';
+
+export type HighlightGateNoticeProps = {
+  config: HighlightConfigResponse;
+  t: TranslateFunction;
+};
+
+export type HighlightJobRowProps = {
+  job: HighlightJobSummary;
+  t: TranslateFunction;
+  locale: string;
+  onDelete: (jobId: string) => void;
+};
+
+export type HighlightWizardStepProps = { wizard: UseHighlightNewPageResult };
+
+export type HighlightFieldErrorProps = { id: string; message: string | null };
+
+export type HighlightDeclarationFieldProps = {
+  id: string;
+  label: string;
+  value: HighlightDeclarationAnswer | null;
+  onChange: (value: HighlightDeclarationAnswer) => void;
+  t: TranslateFunction;
+};
+
+export type HighlightUploadFieldsProps = {
+  idPrefix: string;
+  /** The choices of a job's auto-upload: always private, so no visibility is offered. */
+  isAutomatic: boolean;
+  form: HighlightPublishForm;
+  patch: (patch: Partial<HighlightPublishForm>) => void;
+  accounts: ReadonlyArray<{ id: string; channelTitle: string }>;
+  t: TranslateFunction;
+};
+
+export type HighlightRightsFieldProps = {
+  id: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  t: TranslateFunction;
+};
+
+export type HighlightBlockerNoticeProps = {
+  blocker: HighlightPublishBlocker | null;
+  t: TranslateFunction;
+};
+
+export type HighlightTermsNoticeProps = { t: TranslateFunction };
+
+export type HighlightProgressProps = { page: UseHighlightJobPageResult; job: HighlightJobDetail };
+
+export type HighlightStageListProps = { stages: HighlightStageView[]; t: TranslateFunction };
+
+export type HighlightJobListProps = { page: UseHighlightsPageResult };
+
+export type HighlightResearchListProps = {
+  notes: HighlightResearchNoteView[];
+  t: TranslateFunction;
+};
+
+export type HighlightClipGridProps = { page: UseHighlightJobPageResult; job: HighlightJobDetail };
+
+export type HighlightClipCardProps = {
+  clip: HighlightClipView;
+  canUpload: boolean;
+  isPlaying: boolean;
+  onPlay: (clipId: string | null) => void;
+  onUpload: (clipId: string) => void;
+};
+
+export type HighlightClipSectionProps = { clip: HighlightClipView; t: TranslateFunction };
+
+export type HighlightClipPlayerProps = { clip: HighlightClipView };
+
+export type HighlightCopyFieldProps = {
+  label: string;
+  copyLabel: string;
+  value: string;
+  language: string;
+  t: TranslateFunction;
+};
+
+export type HighlightCopyButtonProps = { text: string; label: string; copiedLabel: string };
+
+export type HighlightPublicationRowProps = { publication: HighlightPublicationView };
+
+export type HighlightPublishDialogProps = HighlightPublishDialogInput;
+
+export type HighlightClipEditFormProps = {
+  clip: HighlightClipView;
+  edit: UseHighlightClipEditResult;
+  t: TranslateFunction;
+};

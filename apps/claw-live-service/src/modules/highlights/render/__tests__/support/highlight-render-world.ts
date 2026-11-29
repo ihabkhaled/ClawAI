@@ -1,0 +1,286 @@
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import {
+  HighlightAspect,
+  HighlightErrorCode,
+  HighlightPauseReason,
+  Locale,
+} from '@claw/shared-types';
+import { type Mock, vi } from 'vitest';
+
+import type { PrismaService } from '../../../../../infrastructure/database/prisma/prisma.service';
+import { HighlightChargeOutcomeKind } from '../../../contracts/enums/highlight-charge-outcome-kind.enum';
+import { HighlightModelResultKind } from '../../../contracts/enums/highlight-model-result-kind.enum';
+import { HighlightError } from '../../../contracts/errors/highlight.error';
+import type { ChargePort } from '../../../contracts/ports/highlight-charge.port';
+import type { EventPort } from '../../../contracts/ports/highlight-event.port';
+import type { MediaToolPort } from '../../../contracts/ports/highlight-media-tool.port';
+import type { MediaWorkspacePort } from '../../../contracts/ports/highlight-media-workspace.port';
+import type { ModelGatewayPort } from '../../../contracts/ports/highlight-model-gateway.port';
+import type { HighlightFixedCharge } from '../../../contracts/types/highlight-charge.types';
+import type { HighlightNewAsset } from '../../../contracts/types/highlight-media.types';
+import type {
+  FencedTx,
+  StageContext,
+  WorkUnit,
+} from '../../../contracts/types/highlight-stage.types';
+import { HighlightClipVolumeAdapter } from '../../../delivery/adapters/highlight-clip-volume.adapter';
+import { FakeTable } from '../../../jobs/__tests__/fixtures/highlight-fake-table.fixture';
+import { HighlightRenderDirectoryAdapter } from '../../adapters/highlight-render-directory.adapter';
+import { HighlightCaptionManager } from '../../managers/highlight-caption.manager';
+import { HighlightFfmpegManager } from '../../managers/highlight-ffmpeg.manager';
+import { HighlightRenderOutputManager } from '../../managers/highlight-render-output.manager';
+import { HighlightRenderRecordManager } from '../../managers/highlight-render-record.manager';
+import { HighlightRenderUnitManager } from '../../managers/highlight-render-unit.manager';
+import { HighlightRenderRepository } from '../../repositories/highlight-render.repository';
+import { HighlightRenderStageService } from '../../services/highlight-render-stage.service';
+
+export const JOB_ID = 'job1';
+
+/** What the fake charge did with each hold. */
+export type ChargeLog = {
+  charge: HighlightFixedCharge;
+  result: 'finalized' | 'released';
+};
+
+/**
+ * The RENDER stage with its real managers, repository, directory adapter, ffmpeg arguments and
+ * clip store on a temporary folder. Only the ffmpeg process (mocked by the spec), the database
+ * tables and the other packages' ports are fakes.
+ */
+export class HighlightRenderWorld {
+  readonly clips = new FakeTable('clip');
+  readonly renditions = new FakeTable('rendition');
+  readonly assets = new FakeTable('asset');
+  readonly transcript = new FakeTable('segment');
+  readonly charges: ChargeLog[] = [];
+  readonly frames: unknown[] = [];
+  readonly invokePlatform: Mock = vi.fn();
+  pauseCharge = false;
+  sourceMissing = false;
+  /** What ffprobe says about a finished file; null = what was asked for. */
+  outputDurationMs: number | null = null;
+  outputSize = { width: 1080, height: 1920 };
+  /** The real-ffmpeg check sets an ffprobe here. */
+  realTools: MediaToolPort | null = null;
+  root = '';
+
+  readonly prisma = {
+    highlightClip: this.clips,
+    highlightRendition: this.renditions,
+    highlightAsset: this.assets,
+    highlightTranscriptSegment: this.transcript,
+  };
+
+  readonly tx = this.prisma as unknown as FencedTx;
+
+  static async start(): Promise<HighlightRenderWorld> {
+    const world = new HighlightRenderWorld();
+    world.root = await mkdtemp(join(tmpdir(), 'wp8-render-'));
+    await mkdir(join(world.root, 'work', JOB_ID), { recursive: true });
+    await writeFile(world.sourcePath, 'source bytes');
+    world.addClip('clip1', 0);
+    return world;
+  }
+
+  get sourcePath(): string {
+    return join(this.root, 'work', JOB_ID, 'source.mkv');
+  }
+
+  async stop(): Promise<void> {
+    await rm(this.root, { recursive: true, force: true });
+  }
+
+  addClip(id: string, rank: number, status = 'PENDING'): void {
+    this.clips.add({
+      id,
+      jobId: JOB_ID,
+      rank,
+      startMs: 10_000,
+      endMs: 40_000,
+      status,
+      captions: null,
+      title: 'A title',
+    });
+  }
+
+  addSpeech(text: string, language: string | null): void {
+    this.transcript.add({ jobId: JOB_ID, startMs: 12_000, endMs: 18_000, text, language });
+  }
+
+  deleteClip(id: string): void {
+    for (const clip of this.clips.rows) if (clip['id'] === id) clip['status'] = 'DELETED';
+    for (const rendition of this.renditions.rows) {
+      if (rendition['clipId'] === id) rendition['status'] = 'DELETED';
+    }
+  }
+
+  /** Files on the clip volume. */
+  async storedFiles(): Promise<string[]> {
+    return readdir(join(this.root, 'clips', JOB_ID)).catch(() => []);
+  }
+
+  /** What is left in the job's work directory besides the source. */
+  async workLeftovers(): Promise<string[]> {
+    const names = await readdir(join(this.root, 'work', JOB_ID));
+    return names.filter((name) => name !== 'source.mkv');
+  }
+
+  async stored(name: string): Promise<string> {
+    return readFile(join(this.root, 'clips', JOB_ID, name), 'utf8');
+  }
+
+  context(overrides: Partial<StageContext['job']> = {}): StageContext {
+    return {
+      lease: { jobId: JOB_ID, generation: 3, owner: 'worker' },
+      job: {
+        id: JOB_ID,
+        userId: 'alice',
+        policyVersion: 4,
+        durationMs: 600_000,
+        outputLanguage: Locale.EN,
+        aspect: HighlightAspect.BOTH,
+        ...overrides,
+      } as StageContext['job'],
+      policy: { ffmpegThreads: 2 } as StageContext['policy'],
+      plan: { priceMicroUsdPerRendition: 30_000, maxOutputHeight: 1080 } as StageContext['plan'],
+    };
+  }
+
+  unit(aspect = 'PORTRAIT', clipId = 'clip1'): WorkUnit {
+    return {
+      id: `unit-${clipId}-${aspect}`,
+      stage: 'RENDER' as WorkUnit['stage'],
+      unitKey: `clip:${clipId}:${aspect}`,
+      phase: 0,
+      attempts: 1,
+      input: { clipId, aspect },
+    };
+  }
+
+  translateWith(translate: (text: string) => string): void {
+    this.invokePlatform.mockImplementation(async (request: { prompt: { user: string } }) => {
+      const json = request.prompt.user.split('<captions>\n')[1]?.split('\n</captions>')[0] ?? '[]';
+      const lines = JSON.parse(json) as { id: number; text: string }[];
+      return {
+        kind: HighlightModelResultKind.OK,
+        value: { items: lines.map((line) => ({ id: line.id, text: translate(line.text) })) },
+      };
+    });
+  }
+
+  stage(): HighlightRenderStageService {
+    const repository = new HighlightRenderRepository(this.prisma as unknown as PrismaService);
+    const workspace = this.workspace();
+    const tools = this.tools();
+    const store = new HighlightClipVolumeAdapter(this.root);
+    const writer = {
+      commit: <TResult>(_lease: unknown, write: (tx: FencedTx) => Promise<TResult>) =>
+        write(this.tx),
+    };
+    const output = new HighlightRenderOutputManager(
+      new HighlightFfmpegManager(),
+      new HighlightRenderDirectoryAdapter(),
+      workspace,
+      tools,
+      store,
+    );
+    const captions = new HighlightCaptionManager(repository, {
+      invokePlatform: this.invokePlatform,
+    } as unknown as ModelGatewayPort);
+    const events = {
+      publish: async (_jobId: string, frame: unknown) => {
+        this.frames.push(frame);
+      },
+    } as unknown as EventPort;
+    const charge = this.charge();
+    const units = new HighlightRenderUnitManager(
+      repository,
+      captions,
+      output,
+      writer,
+      charge,
+      workspace,
+      tools,
+      events,
+    );
+    return new HighlightRenderStageService(
+      repository,
+      units,
+      new HighlightRenderRecordManager(repository, workspace),
+      undefined,
+      writer,
+      charge,
+      workspace,
+      tools,
+      store,
+    );
+  }
+
+  private charge(): ChargePort {
+    return {
+      withFixedCharge: async <TResult>(
+        charge: HighlightFixedCharge,
+        work: () => Promise<TResult>,
+      ) => {
+        if (this.pauseCharge) {
+          return { kind: HighlightChargeOutcomeKind.PAUSED, reason: HighlightPauseReason.CREDITS };
+        }
+        try {
+          const value = await work();
+          this.charges.push({ charge, result: 'finalized' });
+          return {
+            kind: HighlightChargeOutcomeKind.COMPLETED,
+            value,
+            chargedMicroUsd: charge.amountMicroUsd,
+          };
+        } catch (error: unknown) {
+          this.charges.push({ charge, result: 'released' });
+          throw error;
+        }
+      },
+    } as unknown as ChargePort;
+  }
+
+  private workspace(): MediaWorkspacePort {
+    return {
+      jobDirectory: async (jobId: string) => join(this.root, 'work', jobId),
+      findAsset: async () => (this.sourceMissing ? null : { id: 'source' }),
+      openAsset: async () => {
+        if (this.sourceMissing) {
+          throw new HighlightError(HighlightErrorCode.HIGHLIGHT_ASSET_MISSING);
+        }
+        return this.sourcePath;
+      },
+      // As media's workspace: the same path replaces its row.
+      registerAsset: async (_tx: FencedTx, asset: HighlightNewAsset) => {
+        const existing = this.assets.rows.find((row) => row['relativePath'] === asset.relativePath);
+        const row = existing ?? this.assets.add({ relativePath: asset.relativePath });
+        Object.assign(row, asset, { deletedAt: null });
+        return row;
+      },
+    } as unknown as MediaWorkspacePort;
+  }
+
+  private tools(): MediaToolPort {
+    if (this.realTools !== null) return this.realTools;
+    return {
+      probeFile: async (path: string) => {
+        const source = path === this.sourcePath;
+        return {
+          durationMs: source ? 600_000 : (this.outputDurationMs ?? 30_000),
+          width: source ? 1920 : this.outputSize.width,
+          height: source ? 1080 : this.outputSize.height,
+          framesPerSecond: 30,
+          videoCodec: 'h264',
+          audioCodec: 'aac',
+          hasVideo: true,
+          hasAudio: true,
+          bytes: 10n,
+        };
+      },
+    } as unknown as MediaToolPort;
+  }
+}

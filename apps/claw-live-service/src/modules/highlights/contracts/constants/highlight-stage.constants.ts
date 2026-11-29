@@ -25,7 +25,7 @@ export const HIGHLIGHT_STAGE_ORDER: readonly HighlightStage[] = [
  * JUDGE is 1 too: its units are `model:P:batch:N`, so one pick whose provider is down fails 20% to
  * 33% of all units and would fail a job whose analysis was already charged. The real rule is the
  * JUDGE handler's `completionFailure`: at least `policy.minJudgeModels` picks, each with at least
- * 90% of its own batches done.
+ * 90% of its own batches done or at most one of them lost.
  */
 export const HIGHLIGHT_STAGE_RULES: Readonly<Record<HighlightStage, HighlightStageRule>> = {
   [HighlightStage.PREFLIGHT]: { weight: 1, maxFailedUnitRatio: 0 },

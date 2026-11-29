@@ -1,0 +1,350 @@
+import type {
+  HighlightActivityData,
+  HighlightAspect,
+  HighlightCategory,
+  HighlightClipView,
+  HighlightConfigResponse,
+  HighlightCreatePublicationRequest,
+  HighlightEstimateResponse,
+  HighlightJobDetail,
+  HighlightJobSummary,
+  HighlightLimitsView,
+  HighlightModelRef,
+  HighlightProbeResponse,
+  HighlightRenditionAspect,
+  HighlightVisibility,
+  HighlightYoutubeAccountView,
+  HighlightYoutubeAvailability,
+  Locale,
+} from '@claw/shared-types';
+import type { ReactNode } from 'react';
+
+import type {
+  HighlightClipSort,
+  HighlightDeclarationAnswer,
+  HighlightOauthCallbackState,
+  HighlightPublishBlocker,
+  HighlightWizardStep,
+} from '@/enums/highlight.enum';
+import type { SseConnectionHealth } from '@/enums/sse-connection-health.enum';
+import type { GroupedModels, ParallelModelRow, TranslateFunction } from '@/types';
+
+export type HighlightPublishForm = {
+  autoUpload: boolean;
+  visibility: HighlightVisibility;
+  accountId: string;
+  madeForKids: HighlightDeclarationAnswer | null;
+  paidPromotion: HighlightDeclarationAnswer | null;
+  syntheticMedia: HighlightDeclarationAnswer | null;
+  notifySubscribers: boolean;
+};
+
+export type HighlightWizardForm = {
+  url: string;
+  models: HighlightModelRef[];
+  clipCount: string;
+  clipMinSeconds: string;
+  clipMaxSeconds: string;
+  categories: HighlightCategory[];
+  aspect: HighlightAspect;
+  outputLanguage: Locale;
+  userNote: string;
+  publish: HighlightPublishForm;
+};
+
+export type HighlightFormPatch = (patch: Partial<HighlightWizardForm>) => void;
+
+export type HighlightStepInput = {
+  step: HighlightWizardStep;
+  form: HighlightWizardForm;
+  limits: HighlightLimitsView;
+  hasProbe: boolean;
+};
+
+export type HighlightBlockerInput = {
+  availability: HighlightYoutubeAvailability;
+  accountId: string;
+  rightsAccepted: boolean;
+  declarations: ReadonlyArray<HighlightDeclarationAnswer | null>;
+};
+
+export type HighlightClipCopy = { title: string; description: string; tags: string };
+
+export type HighlightClipCopyErrors = {
+  title: string | null;
+  description: string | null;
+  tags: string | null;
+};
+
+export type UseHighlightConfigResult = {
+  config: HighlightConfigResponse | null;
+  isLoading: boolean;
+  isError: boolean;
+  retry: () => void;
+};
+
+export type UseHighlightHistoryResult = {
+  jobs: HighlightJobSummary[];
+  isLoading: boolean;
+  isError: boolean;
+  hasMore: boolean;
+  isLoadingMore: boolean;
+  loadMore: () => void;
+  retry: () => void;
+};
+
+export type UseHighlightJobDeleteResult = {
+  pendingId: string | null;
+  isDeleting: boolean;
+  ask: (jobId: string) => void;
+  dismiss: () => void;
+  confirm: () => void;
+};
+
+export type UseHighlightsPageResult = {
+  t: TranslateFunction;
+  locale: string;
+  config: UseHighlightConfigResult;
+  history: UseHighlightHistoryResult;
+  deletion: UseHighlightJobDeleteResult;
+  canCreate: boolean;
+};
+
+export type UseYoutubeAccountsResult = {
+  availability: HighlightYoutubeAvailability | null;
+  accounts: HighlightYoutubeAccountView[];
+  isLoading: boolean;
+  isError: boolean;
+  retry: () => void;
+};
+
+export type UseYoutubeConnectionResult = UseYoutubeAccountsResult & {
+  t: TranslateFunction;
+  locale: string;
+  cardRef: (node: HTMLElement | null) => void;
+  isAdmin: boolean;
+  canConnect: boolean;
+  isConnecting: boolean;
+  connect: () => void;
+  disconnectId: string | null;
+  isDisconnecting: boolean;
+  askDisconnect: (accountId: string) => void;
+  dismissDisconnect: () => void;
+  confirmDisconnect: () => void;
+};
+
+export type UseYoutubeCallbackResult = {
+  t: TranslateFunction;
+  state: HighlightOauthCallbackState;
+  channelTitle: string;
+  errorMessage: string;
+};
+
+export type UseHighlightSourceStepResult = {
+  probe: HighlightProbeResponse | null;
+  isChecking: boolean;
+  error: string | null;
+  canCheck: boolean;
+  setUrl: (url: string) => void;
+  check: () => void;
+};
+
+export type UseHighlightModelStepResult = {
+  groups: GroupedModels[];
+  isLoading: boolean;
+  query: string;
+  setQuery: (query: string) => void;
+  rows: ParallelModelRow[];
+  itemContent: (index: number, row: ParallelModelRow) => ReactNode;
+  selected: Array<HighlightModelRef & { label: string }>;
+  visionCount: number;
+  remove: (provider: string, model: string) => void;
+};
+
+export type UseHighlightEstimateResult = {
+  estimate: HighlightEstimateResponse | null;
+  isLoading: boolean;
+  error: string | null;
+  refresh: () => void;
+};
+
+export type UseHighlightStartResult = {
+  approvedText: string;
+  setApprovedText: (value: string) => void;
+  approvedMaxMicroUsd: number | null;
+  rightsAccepted: boolean;
+  setRightsAccepted: (accepted: boolean) => void;
+  blocker: HighlightPublishBlocker | null;
+  canStart: boolean;
+  isStarting: boolean;
+  error: string | null;
+  start: () => void;
+};
+
+export type UseHighlightNewPageResult = {
+  t: TranslateFunction;
+  locale: string;
+  config: UseHighlightConfigResult;
+  form: HighlightWizardForm;
+  patch: HighlightFormPatch;
+  step: HighlightWizardStep;
+  stepIndex: number;
+  headingRef: (node: HTMLHeadingElement | null) => void;
+  canGoNext: boolean;
+  goNext: () => void;
+  goBack: () => void;
+  source: UseHighlightSourceStepResult;
+  models: UseHighlightModelStepResult;
+  youtube: UseYoutubeAccountsResult;
+  estimate: UseHighlightEstimateResult;
+  start: UseHighlightStartResult;
+};
+
+export type HighlightStreamState = {
+  health: SseConnectionHealth | null;
+  activity: HighlightActivityData[];
+};
+
+export type UseHighlightJobResult = {
+  job: HighlightJobDetail | null;
+  clips: HighlightClipView[];
+  isLoading: boolean;
+  isError: boolean;
+  isNotFound: boolean;
+  isClipsLoading: boolean;
+  isClipsError: boolean;
+  isLost: boolean;
+  isReconnecting: boolean;
+  activity: HighlightActivityData[];
+  refresh: () => void;
+};
+
+export type UseHighlightJobActionsResult = {
+  confirmingCancel: boolean;
+  isCancelling: boolean;
+  askCancel: () => void;
+  dismissCancel: () => void;
+  confirmCancel: () => void;
+  resumeText: string;
+  setResumeText: (value: string) => void;
+  canResume: boolean;
+  isResuming: boolean;
+  resume: () => void;
+};
+
+export type HighlightPublishTarget = { clipId: string | null };
+
+export type UseHighlightJobPageResult = {
+  t: TranslateFunction;
+  locale: string;
+  config: UseHighlightConfigResult;
+  data: UseHighlightJobResult;
+  actions: UseHighlightJobActionsResult;
+  deletion: UseHighlightJobDeleteResult;
+  sort: HighlightClipSort;
+  setSort: (sort: HighlightClipSort) => void;
+  category: HighlightCategory | null;
+  setCategory: (category: HighlightCategory | null) => void;
+  visibleClips: HighlightClipView[];
+  categories: HighlightCategory[];
+  playingClipId: string | null;
+  setPlayingClipId: (clipId: string | null) => void;
+  publishTarget: HighlightPublishTarget | null;
+  openPublish: (target: HighlightPublishTarget) => void;
+  closePublish: () => void;
+};
+
+export type UseHighlightClipEditResult = {
+  isEditing: boolean;
+  copy: HighlightClipCopy;
+  errors: HighlightClipCopyErrors;
+  isSaving: boolean;
+  open: () => void;
+  close: () => void;
+  change: (patch: Partial<HighlightClipCopy>) => void;
+  save: () => void;
+};
+
+export type UseHighlightClipCardResult = {
+  t: TranslateFunction;
+  locale: string;
+  posterRef: (node: HTMLElement | null) => void;
+  posterUrl: string | null;
+  downloadingAspect: HighlightRenditionAspect | null;
+  download: (aspect: HighlightRenditionAspect) => void;
+  edit: UseHighlightClipEditResult;
+  confirmingDelete: boolean;
+  isDeleting: boolean;
+  askDelete: () => void;
+  dismissDelete: () => void;
+  confirmDelete: () => void;
+};
+
+export type UseHighlightClipPlayerResult = {
+  t: TranslateFunction;
+  aspect: HighlightRenditionAspect | null;
+  aspects: HighlightRenditionAspect[];
+  setAspect: (aspect: HighlightRenditionAspect) => void;
+  videoUrl: string | null;
+  captionsUrl: string | null;
+  hasError: boolean;
+  onMediaError: () => void;
+};
+
+export type UseHighlightPublicationRowResult = {
+  t: TranslateFunction;
+  locale: string;
+  isBusy: boolean;
+  cancel: () => void;
+  confirmingRetry: boolean;
+  retry: () => void;
+  dismissRetry: () => void;
+  confirmRetry: () => void;
+  changeVisibility: (visibility: HighlightVisibility) => void;
+};
+
+export type HighlightPublishDialogInput = {
+  job: HighlightJobDetail;
+  clips: HighlightClipView[];
+  target: HighlightPublishTarget;
+  rightsVersion: string;
+  onClose: () => void;
+};
+
+export type UseHighlightPublishDialogResult = {
+  t: TranslateFunction;
+  youtube: UseYoutubeAccountsResult;
+  form: HighlightPublishForm;
+  patch: (patch: Partial<HighlightPublishForm>) => void;
+  aspect: HighlightRenditionAspect | null;
+  aspects: HighlightRenditionAspect[];
+  setAspect: (aspect: HighlightRenditionAspect) => void;
+  needsRights: boolean;
+  rightsAccepted: boolean;
+  setRightsAccepted: (accepted: boolean) => void;
+  blocker: HighlightPublishBlocker | null;
+  isSubmitting: boolean;
+  error: string | null;
+  submit: () => void;
+};
+
+export type HighlightOauthCallback = {
+  state: HighlightOauthCallbackState;
+  request: { code: string; state: string } | null;
+};
+
+export type HighlightStartInput = {
+  config: HighlightConfigResponse | null;
+  probe: HighlightProbeResponse | null;
+  form: HighlightWizardForm;
+  estimate: HighlightEstimateResponse | null;
+  userId: string;
+  onPriceChanged: () => void;
+  t: TranslateFunction;
+};
+
+export type HighlightPublishSubmit = {
+  send: (request: HighlightCreatePublicationRequest) => void;
+  isSubmitting: boolean;
+  error: string | null;
+};

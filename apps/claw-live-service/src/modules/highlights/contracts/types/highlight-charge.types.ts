@@ -16,8 +16,9 @@ export type HighlightFixedCharge = {
   jobId: string;
   userId: string;
   kind: HighlightChargeKind;
-  /** Source minutes or renditions. */
+  /** Source minutes or renditions of the whole unit, also when only a share of it is due. */
   units: number;
+  /** The price of the whole unit: what is reserved and held. */
   amountMicroUsd: bigint;
   policyVersion: number;
   signal: AbortSignal;

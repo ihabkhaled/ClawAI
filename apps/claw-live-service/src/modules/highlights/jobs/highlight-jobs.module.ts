@@ -1,20 +1,74 @@
 import { Global, Module } from '@nestjs/common';
 
+import {
+  HIGHLIGHT_JOB_VIEW_PORT,
+  HIGHLIGHT_RIGHTS_PORT,
+} from '../contracts/constants/highlight-tokens.constants';
+import { HighlightClipsController } from './controllers/highlight-clips.controller';
+import { HighlightConfigController } from './controllers/highlight-config.controller';
+import { HighlightJobsController } from './controllers/highlight-jobs.controller';
+import { HighlightClipRepository } from './repositories/highlight-clip.repository';
+import { HighlightFinalizeRepository } from './repositories/highlight-finalize.repository';
+import { HighlightJobRepository } from './repositories/highlight-job.repository';
+import { HighlightOutboxRepository } from './repositories/highlight-outbox.repository';
+import { HighlightRightsRepository } from './repositories/highlight-rights.repository';
+import { HighlightAccessService } from './services/highlight-access.service';
+import { HighlightClipService } from './services/highlight-clip.service';
+import { HighlightConfigService } from './services/highlight-config.service';
+import { HighlightFinalizeStageService } from './services/highlight-finalize-stage.service';
+import { HighlightFinishedDeliveryService } from './services/highlight-finished-delivery.service';
+import { HighlightFinishedPublisherService } from './services/highlight-finished-publisher.service';
+import { HighlightJobCreateService } from './services/highlight-job-create.service';
+import { HighlightJobLifecycleService } from './services/highlight-job-lifecycle.service';
+import { HighlightJobViewService } from './services/highlight-job-view.service';
+import { HighlightLiveUpdatesService } from './services/highlight-live-updates.service';
+import { HighlightPublishCheckService } from './services/highlight-publish-check.service';
+import { HighlightQuoteService } from './services/highlight-quote.service';
+import { HighlightRightsService } from './services/highlight-rights.service';
+import { HighlightYoutubeStatusService } from './services/highlight-youtube-status.service';
+
 /**
- * WP3: create, list, cancel, resume, delete, rights; clips and edit routes. An empty stub until its work package lands.
- * It provides and exports HIGHLIGHT_JOB_VIEW_PORT, HIGHLIGHT_RIGHTS_PORT (contracts/constants/highlight-tokens.constants.ts); @Global, so
- * no other module imports it.
+ * The control routes: config, estimates, create, list, cancel, resume, rights, delete and clips.
+ * Provides and exports HIGHLIGHT_JOB_VIEW_PORT and HIGHLIGHT_RIGHTS_PORT; @Global, so no other
+ * module imports it. Every port of another package is an optional injection, so a package that has
+ * not landed never stops the service from starting: new work is then refused.
  *
- * It also OWNS the FINALIZE stage (nobody else may): a `HighlightStageHandler` for
- * HighlightStage.FINALIZE registered with HIGHLIGHT_STAGE_REGISTRY in `onModuleInit`. FINALIZE ranks
- * the clips, decides NO_CLIPS or COMPLETED_PARTIAL, sends the finished event and the notification
- * (counts only, HIGHLIGHTS_FAILED only for FAILED, dedupe key `hl:<jobId>:finished`) and enqueues the
- * auto-uploads through PublicationPort.enqueueForJob. `DELETE /clips/:id` stops that clip's
- * uploads through PublicationPort.cancelForClip.
+ * It owns the FINALIZE stage (HighlightFinalizeStageService, registered in `onModuleInit`) and the
+ * finished-event outbox (HighlightFinishedPublisherService, LIVE_ROLE api and all), which sends
+ * `highlight.job_finished` and the notification and queues the auto-uploads through
+ * PublicationPort.enqueueForJob. `DELETE /clips/:id` stops that clip's uploads through
+ * PublicationPort.cancelForClip.
  *
- * Every route here except `GET /highlights/config` checks the policy's featureEnabled, killSwitch and
- * plans[slug].enabled on the server, in addition to HIGHLIGHTS_USE (see HighlightConfigResponse).
+ * The gate: `featureEnabled: false` or the kill switch refuses new work (estimates, create, resume,
+ * rights); reads, edits, cancel and delete stay allowed. A plan that is not enabled refuses create
+ * only. `GET /highlights/config` always answers.
  */
 @Global()
-@Module({})
+@Module({
+  controllers: [HighlightConfigController, HighlightJobsController, HighlightClipsController],
+  providers: [
+    HighlightClipRepository,
+    HighlightFinalizeRepository,
+    HighlightJobRepository,
+    HighlightOutboxRepository,
+    HighlightRightsRepository,
+    HighlightAccessService,
+    HighlightClipService,
+    HighlightConfigService,
+    HighlightFinalizeStageService,
+    HighlightFinishedDeliveryService,
+    HighlightFinishedPublisherService,
+    HighlightJobCreateService,
+    HighlightJobLifecycleService,
+    HighlightJobViewService,
+    HighlightLiveUpdatesService,
+    HighlightPublishCheckService,
+    HighlightQuoteService,
+    HighlightRightsService,
+    HighlightYoutubeStatusService,
+    { provide: HIGHLIGHT_JOB_VIEW_PORT, useExisting: HighlightJobViewService },
+    { provide: HIGHLIGHT_RIGHTS_PORT, useExisting: HighlightRightsService },
+  ],
+  exports: [HIGHLIGHT_JOB_VIEW_PORT, HIGHLIGHT_RIGHTS_PORT],
+})
 export class HighlightJobsModule {}

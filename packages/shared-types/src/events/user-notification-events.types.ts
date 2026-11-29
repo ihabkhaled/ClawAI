@@ -16,7 +16,8 @@ export interface UserNotificationRequestedPayload {
 
 /**
  * The `params` of the Highlight Studio kinds. HIGHLIGHTS_READY and HIGHLIGHTS_FAILED link to
- * `/highlights/<jobId>`; YOUTUBE_REAUTH_REQUIRED links to `/highlights`.
+ * `/highlights/<jobId>`; YOUTUBE_REAUTH_REQUIRED links to `/highlights?panel=youtube` (the
+ * connected-channels panel, where the user reconnects).
  *
  * Counts only, never text: a notification carries no video title, channel title, URL or token. A
  * title is chosen by whoever uploaded the video, and a notification row and a sent email outlive

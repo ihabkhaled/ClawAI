@@ -691,6 +691,13 @@ enum HighlightChargeKind {
   CORRECTION
 }
 
+/// What an open spend reservation pays for: a fixed-price HIGHLIGHT_STUDIO unit, or one picked
+/// model call. It decides what recovery after a crash counts.
+enum HighlightSpendKind {
+  FIXED
+  MODEL
+}
+
 enum HighlightRightsStage {
   CREATE
   PUBLISH
@@ -774,6 +781,7 @@ model HighlightJob {
 
   models             HighlightJobModel[]
   modelCalls         HighlightModelCall[]
+  spendReservations  HighlightSpendReservation[]
   stageRuns          HighlightStageRun[]
   workUnits          HighlightWorkUnit[]
   assets             HighlightAsset[]
@@ -1217,6 +1225,37 @@ model HighlightModelCall {
   @@map("highlight_model_calls")
 }
 
+/// One row per spend reservation against a job's approved maximum, so a crashed worker forgets
+/// nothing. Open while `settledAt` is null; a settled row keeps what it counted, so settling it
+/// again counts nothing twice. A row whose holder lost the lease is recovered: a FIXED one releases
+/// its PAYG hold and counts 0, a MODEL one counts its recorded call, else its reserved maximum.
+model HighlightSpendReservation {
+  id                String             @id @default(cuid())
+  jobId             String             @map("job_id")
+  userId            String             @map("user_id")
+  kind              HighlightSpendKind
+  /// The fixed charge key, or the picked call's request id.
+  reservationKey    String             @map("reservation_key")
+  /// Equals reservationKey while open, null once settled: at most one open row per key.
+  activeKey         String?            @unique @map("active_key")
+  /// The job's lease generation when reserved. Another generation means the holder is gone.
+  generation        Int
+  reservedMicroUsd  BigInt             @map("reserved_micro_usd")
+  /// The auth hold of a FIXED reservation, stored as soon as auth answers.
+  paygReservationId String?            @map("payg_reservation_id")
+  /// What was counted against the job's approved maximum. Null while open.
+  countedMicroUsd   BigInt?            @map("counted_micro_usd")
+  settledAt         DateTime?          @map("settled_at")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+
+  job HighlightJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, settledAt])
+  @@index([settledAt, createdAt])
+  @@map("highlight_spend_reservations")
+}
+
 /// Immutable. What the user certified, when, for which source (hashed). Survives deletion.
 model HighlightRightsAttestation {
   id         String               @id @default(cuid())
@@ -1298,6 +1337,9 @@ model HighlightTombstone {
   jobId        String   @id @map("job_id")
   userId       String   @map("user_id")
   jobCreatedAt DateTime @map("job_created_at")
+  /// The deleted job's HighlightErrorCode, if it had failed. The monthly plan limit does not count a
+  /// job that failed because of our error (HIGHLIGHT_USER_CAUSED_FAILURE_CODES).
+  failureCode  String?  @map("failure_code")
   deletedAt    DateTime @default(now()) @map("deleted_at")
 
   @@index([userId, jobCreatedAt])
