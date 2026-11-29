@@ -2,7 +2,7 @@
 
 Batch: live-research-link-strip
 Date: 2026-11-29
-Commits: the fix(live) security commit that adds this record
+Commits: the two fix(live) security commits that add and update this record
 Verdict: DONE
 
 Commit security review (MEDIUM): web excerpts were part of the text the link check compared against, so a link
@@ -25,6 +25,16 @@ planted in a researched page could reach a card; the PDF renderer turns bare lin
 | L13  | Performance and accessibility                                           | PASS           | Two linear regex passes per excerpt                                                                                                                                                        |
 | L14  | i18n (13 locales, RTL)                                                  | NOT_APPLICABLE | No user-facing string changed                                                                                                                                                              |
 | L15  | Docs, knowledge delta and GitHub gates read                             | PASS           | Live workspace note updated; GitHub alerts 0 open via security:check                                                                                                                       |
+
+## Second review round (same day)
+
+Two more MEDIUM findings on the first fix: the pattern's word boundary let `_https://` and `1https://` through,
+and one removal pass could leave a new link. Fixed and extended to e-mail addresses (the PDF renderer links them).
+
+- Tests written first, 4 of 6 red, including a 1.8 s run on a 100,000-character non-link (the old pattern was
+  quadratic). After: live 100 files / 960 tests, typecheck 0, root eslint 0 warnings.
+- `live-context-export.mjs` 7/7; the Markdown export holds 0 URL, `www.` or e-mail strings.
+- Checked the real parser (markdown-it 15.0.3): bare domains are not linked, so the PDF needs no change.
 
 ## Findings
 

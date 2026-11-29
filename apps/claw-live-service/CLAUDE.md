@@ -157,7 +157,9 @@ spawn a tool without it, and add a variable to the list only when a tool provabl
 - **Web text has one door** (`LiveResearchClient`): every page title and excerpt is stripped of links and markup
   (`withoutLinksOrMarkup`) and hosts lose `www.` before any prompt, card or export. Never feed web text to a
   prompt another way: a planted link would pass the "the source had it" check and turn clickable in a PDF
-  (security review 2026-11-29).
+  (security review 2026-11-29). `LINK_PATTERN` matches anywhere (no word boundary: `_https://` slipped through),
+  covers `mailto:` and e-mail addresses (a PDF links them), keeps every repeat bounded, and removal repeats until
+  nothing changes. The PDF parser links only scheme URLs and e-mails, not bare domains.
 - **The workflow name is research-service's.** `research-workflow.contract.spec.ts` reads its enum: a made-up name is
   a silent 400 and a card with no sources (that happened).
 - **The end of a run holds its lease** (`RunWorker.holdingLease`). The report and context are one long loop pass;
