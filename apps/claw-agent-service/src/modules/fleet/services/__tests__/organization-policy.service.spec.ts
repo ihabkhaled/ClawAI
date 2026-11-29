@@ -178,6 +178,78 @@ describe('OrganizationPolicyService', () => {
       });
     });
 
+    it('returns the saved list to the caller, and omits it once the organization has no opinion', async () => {
+      const base = {
+        allowedTools: [],
+        allowedModels: [],
+        maximumRisk: 'R4' as const,
+        deniedEffects: [],
+        requireApproval: [],
+        maximumRetentionDays: 30,
+        minimumPermissionMode: null,
+        ...noGuardrails,
+      };
+      const upsertPolicy = vi
+        .fn()
+        .mockResolvedValueOnce({ ...storedPolicy, allowedPluginMarketplaces: [] })
+        .mockResolvedValueOnce({ ...storedPolicy, allowedPluginMarketplaces: null });
+      const service = policyService(repository({ upsertPolicy }));
+
+      const none = await service.update('org-1', 'user-1', {
+        ...base,
+        allowedPluginMarketplaces: [],
+      });
+      const cleared = await service.update('org-1', 'user-1', base);
+
+      expect(none.allowedPluginMarketplaces).toEqual([]);
+      expect('allowedPluginMarketplaces' in cleared).toBe(false);
+    });
+
+    it('lets only an owner or admin set the marketplace list; a plain member writes nothing', async () => {
+      const upsertPolicy = vi.fn().mockResolvedValue(storedPolicy);
+      const list = {
+        allowedTools: [],
+        allowedModels: [],
+        maximumRisk: 'R4' as const,
+        deniedEffects: [],
+        requireApproval: [],
+        maximumRetentionDays: 30,
+        minimumPermissionMode: null,
+        ...noGuardrails,
+        allowedPluginMarketplaces: ['https://m.example'],
+      };
+      const outcomes: Record<string, 'saved' | 'forbidden' | 'not found'> = {};
+      for (const [label, membership] of [
+        ['OWNER', { role: OrganizationRole.OWNER }],
+        ['ADMIN', { role: OrganizationRole.ADMIN }],
+        ['MEMBER', { role: OrganizationRole.MEMBER }],
+        ['outsider', null],
+      ] as const) {
+        const service = policyService(
+          repository({
+            findMembershipForUser: vi.fn().mockResolvedValue(membership),
+            upsertPolicy,
+          }),
+        );
+        outcomes[label] = await service.update('org-1', 'user-1', list).then(
+          () => 'saved' as const,
+          (error: unknown) => {
+            if (error instanceof ForbiddenException) return 'forbidden' as const;
+            if (error instanceof NotFoundException) return 'not found' as const;
+            throw error;
+          },
+        );
+      }
+
+      expect(outcomes).toEqual({
+        OWNER: 'saved',
+        ADMIN: 'saved',
+        MEMBER: 'forbidden',
+        outsider: 'not found',
+      });
+      expect(upsertPolicy).toHaveBeenCalledTimes(2);
+    });
+
     // Writing a policy is administrative; reading it is not.
     it('refuses a plain member', async () => {
       const upsertPolicy = vi.fn();

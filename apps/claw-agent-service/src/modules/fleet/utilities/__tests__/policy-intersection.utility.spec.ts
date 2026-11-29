@@ -31,6 +31,36 @@ describe('intersectPolicies: plugin marketplaces (F081)', () => {
       ]).allowedPluginMarketplaces,
     ).toEqual(['b']);
   });
+
+  // The client compares trimmed, separator-stripped strings, so two organizations
+  // that wrote the same marketplace with and without a slash name the same one.
+  it('compares sources the way the client does (trailing slash, surrounding space)', () => {
+    expect(
+      intersectPolicies([
+        policy({ allowedPluginMarketplaces: ['https://m.example/', 'C:\\Acme\\Plugins\\'] }),
+        policy({ allowedPluginMarketplaces: [' https://m.example', 'C:\\Acme\\Plugins'] }),
+      ]).allowedPluginMarketplaces,
+    ).toEqual(['https://m.example/', 'C:\\Acme\\Plugins\\']);
+  });
+
+  it('never widens: a differently-cased or prefixed source is a different marketplace', () => {
+    expect(
+      intersectPolicies([
+        policy({ allowedPluginMarketplaces: ['https://M.example', 'https://m.example.evil'] }),
+        policy({ allowedPluginMarketplaces: ['https://m.example'] }),
+      ]).allowedPluginMarketplaces,
+    ).toEqual([]);
+  });
+
+  it('lets "none allowed" in any organization win over every list', () => {
+    expect(
+      intersectPolicies([
+        policy({ allowedPluginMarketplaces: ['https://m.example'] }),
+        policy({ allowedPluginMarketplaces: [] }),
+        policy(),
+      ]).allowedPluginMarketplaces,
+    ).toEqual([]);
+  });
 });
 
 describe('toEffectivePolicy: plugin marketplaces (F081)', () => {
@@ -67,6 +97,10 @@ describe('toEffectivePolicy: plugin marketplaces (F081)', () => {
     ).toEqual(['https://m.example']);
     expect(
       toEffectivePolicy({ ...row, allowedPluginMarketplaces: { bad: true } })
+        .allowedPluginMarketplaces,
+    ).toEqual([]);
+    expect(
+      toEffectivePolicy({ ...row, allowedPluginMarketplaces: ['https://m.example', 7] })
         .allowedPluginMarketplaces,
     ).toEqual([]);
   });

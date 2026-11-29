@@ -13,6 +13,7 @@ import {
   organizationTrustListsSchema,
   policyRulesSchema,
 } from './organization-policy-guardrails.dto';
+import { pluginMarketplaceAllowlistSchema } from './plugin-marketplace-allowlist.dto';
 
 /**
  * The effect taxonomy the coding-agent client classifies every tool call into.
@@ -68,12 +69,12 @@ export const updateOrganizationPolicySchema = z
     trust: organizationTrustListsSchema.default({ repositories: [], domains: [], commands: [] }),
     /** F054 MCP server allow/deny patterns; deny wins. */
     mcpServers: mcpServerPolicySchema.default({ allow: [], deny: [] }),
-    /** F081 plugin marketplace allowlist; null (or absent) means no opinion, `[]` allows none. */
-    allowedPluginMarketplaces: z
-      .array(z.string().min(1).max(2_048))
-      .max(100)
-      .nullable()
-      .default(null),
+    /**
+     * F081 plugin marketplace allowlist; null (or absent) means no opinion, `[]`
+     * allows none. Entries are validated to the form the extension resolves and
+     * stored normalized and unique; see `plugin-marketplace-allowlist.dto.ts`.
+     */
+    allowedPluginMarketplaces: pluginMarketplaceAllowlistSchema.nullable().default(null),
     /**
      * F100 oldest runner version (semver, a leading `v` is fine). Null means no
      * opinion. Self-reported and unsigned: it detects stale runners only.

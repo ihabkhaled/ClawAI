@@ -13032,7 +13032,7 @@
       },
       "claw-agent-service": {
         "runner": "vitest",
-        "testFiles": 66
+        "testFiles": 69
       },
       "claw-audit-service": {
         "runner": "vitest",
@@ -14006,7 +14006,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3210,
+    "totalTestFiles": 3213,
     "workspaceCount": 29
   }
 }

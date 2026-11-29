@@ -332,8 +332,22 @@ platform? }` (`runnerHeartbeatSchema`; a missing body is an empty report, so
   served in `policy/effective`. NULL means no opinion and the field is omitted;
   `[]` means none is allowed (the client's reading); an unreadable value reads as
   `[]`. Across organizations only sources every listing organization names
-  survive (exact strings; the client normalises). `PUT :id/policy` takes it as
-  `allowedPluginMarketplaces` (null or absent clears it).
+  survive. `PUT :id/policy` takes it as `allowedPluginMarketplaces` (null or
+  absent clears it).
+- **Marketplace allowlist validation ([ADR-235](../13-adr/adr-235-organization-plugin-marketplace-allowlist.md),
+  2026-11-28):** each entry must be a source the extension can resolve: `https://…`,
+  `git+https://host/repo.git#ref` (no credentials, no query) or an absolute folder
+  (`/opt/x`, `C:\x`). Refused with a 400 whose `errors["allowedPluginMarketplaces.<i>"]`
+  holds a `PLUGIN_MARKETPLACE_*` code: `http`, `file`, `javascript`, relative or UNC paths,
+  a filesystem root, `..`, credentials, whitespace or a backslash in a URL, a host that is
+  not a name, control and invisible characters. At most 20 entries of 512 characters,
+  counted before de-duplication (fits the 100 kB JSON limit at six bytes per character).
+  Stored trimmed, without trailing `/` or `\` (the extension's comparison form) and unique;
+  the cross-organization intersection compares in that form. Only OWNER/ADMIN may write;
+  a member reads, a non-member gets 404. Code: `dto/plugin-marketplace-allowlist.dto.ts`,
+  `utilities/plugin-marketplace-source.utility.ts`; the extension's format is copied into
+  `__fixtures__/extension-organization-policy.contract.ts`. A re-save of a policy that holds
+  an entry the rules now refuse (an old `http://` one) needs that entry fixed first.
 - **Prompt routines:** a scheduled command can be `PROMPT` (prompt, optional
   `PROVIDER/model`, repo, runner labels). It is dispatched to the owner's
   online runner with matching labels, and waits a tick if none is online.

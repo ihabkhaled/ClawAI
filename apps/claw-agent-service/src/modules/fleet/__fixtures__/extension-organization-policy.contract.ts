@@ -10,6 +10,10 @@ import { z } from 'zod';
  *  - src/core/policy-v2.ts               `policyRuleSchema`, `organizationPolicySchema`
  *  - src/core/organization-trust.ts      `organizationTrustSchema`
  *  - src/core/mcp/mcp-server-policy.ts   `mcpServerPolicySchema`
+ *  - src/core/plugin-marketplace-policy.ts  `marketplaceAllowlistSchema`, `readOrganizationMarketplaceAllowlist`
+ *  - src/core/plugin-marketplace.ts      `marketplaceLocation`, `normalizeMarketplace`, `marketplaceAllowed`
+ *  - src/core/plugin-git-marketplace.ts  `gitMarketplaceLocation`, `validRef`
+ *  - src/core/plugin-git-marketplace.constants.ts  `GIT_REF_PATTERN`
  *
  * Update this file only by copying from those sources again.
  */
@@ -100,3 +104,62 @@ export const extensionMcpServerPolicySchema = z
     deny: z.array(extensionMcpPatternSchema).max(200).default([]),
   })
   .strict();
+
+/** `plugin-marketplace-policy.ts`: the shape the client reads `allowedPluginMarketplaces` as. */
+const extensionMarketplaceAllowlistSchema = z.array(z.string().min(1).max(2_048)).max(100);
+
+/** `readOrganizationMarketplaceAllowlist`: absent or null is no opinion; unreadable refuses all. */
+export function extensionReadMarketplaceAllowlist(
+  candidate: unknown,
+): readonly string[] | undefined {
+  return candidate === undefined || candidate === null
+    ? undefined
+    : (extensionMarketplaceAllowlistSchema.safeParse(candidate).data ?? []);
+}
+
+function extensionNormalizeMarketplace(source: string): string {
+  return source.trim().replace(/[\\/]+$/u, '');
+}
+
+/** `marketplaceAllowed`: no list is no policy; a list, even empty, allows only what it names. */
+export function extensionMarketplaceAllowed(
+  source: string,
+  allowlist: readonly string[] | undefined,
+): boolean {
+  if (allowlist === undefined) return true;
+  const wanted = extensionNormalizeMarketplace(source);
+  return allowlist.some((allowed) => extensionNormalizeMarketplace(allowed) === wanted);
+}
+
+const EXTENSION_GIT_REF_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/u;
+
+function extensionValidRef(ref: string): boolean {
+  return EXTENSION_GIT_REF_PATTERN.test(ref) && !ref.includes('..') && !ref.endsWith('.lock');
+}
+
+function extensionGitLocation(source: string): { readonly kind: 'git' } | undefined {
+  const trimmed = source.trim();
+  if (!trimmed.startsWith('git+https://')) return undefined;
+  const withoutPrefix = trimmed.slice('git+'.length);
+  const hashAt = withoutPrefix.indexOf('#');
+  const url = hashAt === -1 ? withoutPrefix : withoutPrefix.slice(0, hashAt);
+  const ref = hashAt === -1 ? undefined : withoutPrefix.slice(hashAt + 1);
+  if (!URL.canParse(url)) return undefined;
+  const parsed = new URL(url);
+  if (parsed.username !== '' || parsed.password !== '' || parsed.search !== '') return undefined;
+  if (ref === undefined) return { kind: 'git' };
+  return extensionValidRef(ref) ? { kind: 'git' } : undefined;
+}
+
+/** `marketplaceLocation`: what a configured marketplace string refers to, or undefined if unusable. */
+export function extensionMarketplaceLocation(
+  source: string,
+): { readonly kind: 'url' | 'git' | 'folder' } | undefined {
+  const trimmed = source.trim();
+  if (trimmed.startsWith('git+')) return extensionGitLocation(trimmed);
+  if (trimmed.startsWith('https://')) {
+    return URL.canParse(trimmed) ? { kind: 'url' } : undefined;
+  }
+  if (trimmed.startsWith('/') || /^[A-Za-z]:[\\/]/u.test(trimmed)) return { kind: 'folder' };
+  return undefined;
+}

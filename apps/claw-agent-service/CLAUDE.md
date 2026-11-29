@@ -151,7 +151,9 @@ Remaining for next sessions:
 
 ## Organization policy: plugin marketplaces (F081, 2026-10-01)
 
-`policy/effective` now carries `allowedPluginMarketplaces` (NULL column = omitted = no opinion, `[]` = none allowed). Cross-organization merge is an intersection of listing organizations only. Guide: `docs/04-backend/service-guide-agent.md` (Organization guardrails).
+`policy/effective` now carries `allowedPluginMarketplaces` (NULL column = omitted = no opinion, `[]` = none allowed). Cross-organization merge is an intersection of listing organizations only, compared in the extension's form (trimmed, trailing `/` and `\` removed). Guide: `docs/04-backend/service-guide-agent.md` (Organization guardrails).
+
+**Write validation (ADR-235, 2026-11-28).** Entries are `https://…`, `git+https://…#ref` or an absolute folder, only forms the extension's `marketplaceLocation` resolves (and stricter than it); `http`, credentials, `..`, roots, hidden characters and relative paths are 400s with a `PLUGIN_MARKETPLACE_*` code. At most 20 entries x 512 characters (stricter than the extension's 100 x 2048 so the field fits the 100 kB JSON limit; a spec pins it). Stored normalized and unique. Never loosen this to accept a source the extension cannot resolve, and never rewrite an entry beyond trim and trailing separators: the extension compares exact strings. The extension's copy of the format lives in `src/modules/fleet/__fixtures__/extension-organization-policy.contract.ts`; refresh it from the extension, not by hand.
 
 ## Prompt routine cron (F099, 2026-10-01)
 

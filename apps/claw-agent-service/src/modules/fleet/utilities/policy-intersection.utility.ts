@@ -10,6 +10,7 @@ import {
   mergeTrust,
   parseStoredGuardrails,
 } from './policy-guardrails.utility';
+import { normalizeMarketplaceSource } from './plugin-marketplace-source.utility';
 
 import type { EffectivePolicy, StoredOrganizationPolicy } from '../types/organization-policy.types';
 
@@ -58,7 +59,9 @@ function strictestMode(left: string | null, right: string | null): string | null
 /**
  * Marketplace allowlists: no opinion (undefined) constrains nothing, so only
  * organizations that set a list narrow. Two lists keep the sources both name;
- * `[]` ("none allowed") therefore stays `[]`.
+ * `[]` ("none allowed") therefore stays `[]`. Sources are compared the way the
+ * client compares them (trimmed, trailing separators removed), so a row stored
+ * as `https://m.example/` still matches another organization's `https://m.example`.
  */
 function intersectMarketplaces(
   left: readonly string[] | undefined,
@@ -66,8 +69,8 @@ function intersectMarketplaces(
 ): readonly string[] | undefined {
   if (left === undefined) return right;
   if (right === undefined) return left;
-  const rightSet = new Set(right);
-  return left.filter((entry) => rightSet.has(entry));
+  const rightSet = new Set(right.map(normalizeMarketplaceSource));
+  return left.filter((entry) => rightSet.has(normalizeMarketplaceSource(entry)));
 }
 
 /**
