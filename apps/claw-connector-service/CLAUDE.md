@@ -354,3 +354,10 @@ owner re-exposed it as a "bug", and the earlier CHAT to TOOL flip had left no tr
 Migration `20261129130000_expose_gemini_38_tts` exposes the two priced 3.8 TTS rows. The 2.5 / 3.1
 preview TTS ids joined `RETIRED_MEDIA_MODEL_KEYS_BY_PROVIDER` (shutdown 2026-12-18): their rows stay as
 they are while Google lists them, and a later sync marks them REMOVED instead of keeping them.
+
+## Base URLs are trimmed in one pass (2026-11-29)
+
+`src/common/utilities/trailing-slash.utility.ts` (`trimTrailingSlashes`) takes the slashes off the end of a configured base URL
+by walking back from the end. The pattern it replaced (`/\/+$/`) retried a slash run from every start and cost the square of the
+run (200,000 slashes: 12 to 14 s, measured 2026-11-29). Same result, linear. Use it for every new base-URL trim; each service
+keeps its own copy (services do not share code outside the `@claw/shared-*` packages).

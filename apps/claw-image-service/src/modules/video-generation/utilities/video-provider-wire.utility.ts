@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from '../../../common/utilities/trailing-slash.utility';
 import type {
   VeoInstance,
   VideoProviderConfig,
@@ -9,7 +10,7 @@ import type {
  * (`.../v1beta/openai`), which is not where Veo lives.
  */
 export function veoBase(config: VideoProviderConfig): string {
-  return config.baseUrl.replace(/\/+$/u, '').replace(/\/openai$/u, '');
+  return trimTrailingSlashes(config.baseUrl).replace(/\/openai$/u, '');
 }
 
 export function veoBareModel(model: string): string {
@@ -21,7 +22,7 @@ export function veoAuthHeaders(config: VideoProviderConfig): Record<string, stri
 }
 
 export function xaiBase(config: VideoProviderConfig): string {
-  return config.baseUrl.replace(/\/+$/u, '');
+  return trimTrailingSlashes(config.baseUrl);
 }
 
 export function xaiAuthHeaders(config: VideoProviderConfig): Record<string, string> {

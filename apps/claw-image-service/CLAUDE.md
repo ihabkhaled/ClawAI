@@ -648,3 +648,10 @@ Omni's `start` blocks for the whole clip, so a Stop can land before `onOperation
   all 30 voices), but 3.8 answers a finished WAV (plus a C2PA chunk): `toWavClip` keeps it byte for byte
   and times it from its `data` chunk. Raw PCM (older models) still gets a header. Never wrap a WAV twice.
 - QA: `scripts/qa/live-gemini-38-speech.mjs` (local only).
+
+## Base URLs are trimmed in one pass (2026-11-29)
+
+`src/common/utilities/trailing-slash.utility.ts` (`trimTrailingSlashes`) takes the slashes off the end of a configured base URL
+by walking back from the end. The pattern it replaced (`/\/+$/`) retried a slash run from every start and cost the square of the
+run (200,000 slashes: 12 to 14 s, measured 2026-11-29). Same result, linear. Use it for every new base-URL trim; each service
+keeps its own copy (services do not share code outside the `@claw/shared-*` packages).

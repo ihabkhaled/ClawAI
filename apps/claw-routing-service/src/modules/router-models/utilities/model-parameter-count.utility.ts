@@ -2,18 +2,21 @@ import { ParameterCountOrigin } from '../../../common/enums';
 import {
   BILLIONS_PER_UNIT,
   MAX_PARAMETER_COUNT_BILLIONS,
-  NAMED_ACTIVE_PARAMETER_TOKEN,
-  NAMED_EXPERT_LAYOUT,
-  NAMED_TOTAL_PARAMETER_TOKEN,
+  NAMED_ACTIVE_UNIT,
   PARAMETER_NAMING_FAMILIES,
   PUBLISHED_PARAMETER_COUNT_INDEX,
-  RUNTIME_ACTIVE_PATTERN,
-  RUNTIME_TOTAL_PATTERN,
 } from '../constants/model-parameter-count.constants';
 import {
   type ParameterCount,
   type ResolvedParameterCount,
 } from '../types/model-parameter-count.types';
+import {
+  findNamedActiveAmount,
+  findNamedTotalSizes,
+  hasNamedExpertLayout,
+  readRuntimeActiveSize,
+  readRuntimeTotalSize,
+} from './parameter-size-scan.utility';
 
 /** Three decimals: the column is Decimal(9,3), and 135M is the smallest count shown. */
 function roundBillions(value: number): number {
@@ -49,17 +52,16 @@ export function normaliseModelKey(modelKey: string): string {
  */
 export function parseParameterCountText(text: string | null | undefined): ParameterCount | null {
   const [head, tail, ...extra] = (text ?? '').split('(');
-  const totalMatch = RUNTIME_TOTAL_PATTERN.exec(head ?? '');
-  const activeMatch = tail === undefined ? null : RUNTIME_ACTIVE_PATTERN.exec(tail);
-  if (totalMatch === null || extra.length > 0 || (tail !== undefined && activeMatch === null)) {
+  const totalSize = readRuntimeTotalSize(head ?? '');
+  const activeSize = tail === undefined ? null : readRuntimeActiveSize(tail);
+  if (totalSize === null || extra.length > 0 || (tail !== undefined && activeSize === null)) {
     return null;
   }
-  const total = toBillions(totalMatch[1] ?? '', totalMatch[2] ?? '');
+  const total = toBillions(totalSize.amount, totalSize.unit);
   if (total === null) {
     return null;
   }
-  const active =
-    activeMatch === null ? null : toBillions(activeMatch[1] ?? '', activeMatch[2] ?? '');
+  const active = activeSize === null ? null : toBillions(activeSize.amount, activeSize.unit);
   return { totalBillions: total, activeBillions: activeShare(active, total) };
 }
 
@@ -71,12 +73,12 @@ export function parseParameterCountText(text: string | null | undefined): Parame
  */
 export function parseNamedParameterCount(modelKey: string): ParameterCount | null {
   const key = normaliseModelKey(modelKey);
-  if (!PARAMETER_NAMING_FAMILIES.test(key) || NAMED_EXPERT_LAYOUT.test(key)) {
+  if (!PARAMETER_NAMING_FAMILIES.test(key) || hasNamedExpertLayout(key)) {
     return null;
   }
   const totals = new Set<number>();
-  for (const [, amount, unit] of key.matchAll(NAMED_TOTAL_PARAMETER_TOKEN)) {
-    const billions = toBillions(amount ?? '', unit ?? '');
+  for (const { amount, unit } of findNamedTotalSizes(key)) {
+    const billions = toBillions(amount, unit);
     if (billions !== null) {
       totals.add(billions);
     }
@@ -85,8 +87,8 @@ export function parseNamedParameterCount(modelKey: string): ParameterCount | nul
   if (totals.size !== 1 || only === undefined) {
     return null;
   }
-  const activeMatch = NAMED_ACTIVE_PARAMETER_TOKEN.exec(key);
-  const active = activeMatch === null ? null : toBillions(activeMatch[1] ?? '', 'b');
+  const activeAmount = findNamedActiveAmount(key);
+  const active = activeAmount === null ? null : toBillions(activeAmount, NAMED_ACTIVE_UNIT);
   return { totalBillions: only, activeBillions: activeShare(active, only) };
 }
 

@@ -5,6 +5,7 @@ import { type ZodType } from 'zod';
 
 import { AppConfig } from '../../../app/config/app.config';
 import { BillingException } from '../../../common/errors';
+import { trimTrailingSlashes } from '../../../common/utilities/trailing-slash.utility';
 import { GatewayRuntimeConfigService } from '../../gateway-config/services/gateway-runtime-config.service';
 import type { PaymobRuntimeConfig } from '../../gateway-config/types/gateway-config.types';
 import {
@@ -364,7 +365,7 @@ export class PaymobAdapter {
     checkoutSessionId: string,
     config: PaymobRuntimeConfig,
   ): { notification_url: string; redirection_url: string } {
-    const base = AppConfig.get().FRONTEND_URL.replace(/\/+$/, '');
+    const base = trimTrailingSlashes(AppConfig.get().FRONTEND_URL);
     const redirectQuery = new URLSearchParams({
       session: checkoutSessionId,
       gateway: BillingGateway.PAYMOB,

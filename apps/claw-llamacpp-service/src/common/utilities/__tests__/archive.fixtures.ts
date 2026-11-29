@@ -1,0 +1,6 @@
+/**
+ * A zip made once with a standard library: `llama-b1/llama-server` ("#!/bin/sh" and a
+ * newline) and `llama-b1/lib/libggml.so` ("x"), deflated.
+ */
+export const LLAMA_RELEASE_ZIP_BASE64 =
+  'UEsDBBQAAAAIALN9fV0dnfsEDAAAAAoAAAAVAAAAbGxhbWEtYjEvbGxhbWEtc2VydmVyU1bUT8rM0y/O4AIAUEsDBBQAAAAIALN9fV2DFtyMAwAAAAEAAAAXAAAAbGxhbWEtYjEvbGliL2xpYmdnbWwuc2+rAABQSwECFAAUAAAACACzfX1dHZ37BAwAAAAKAAAAFQAAAAAAAAAAAAAAgAEAAAAAbGxhbWEtYjEvbGxhbWEtc2VydmVyUEsBAhQAFAAAAAgAs319XYMW3IwDAAAAAQAAABcAAAAAAAAAAAAAAIABPwAAAGxsYW1hLWIxL2xpYi9saWJnZ21sLnNvUEsFBgAAAAACAAIAiAAAAHcAAAAAAA==';

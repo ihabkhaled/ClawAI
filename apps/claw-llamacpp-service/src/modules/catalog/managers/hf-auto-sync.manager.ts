@@ -17,6 +17,7 @@ import {
 import { CatalogRepository } from '../repositories/catalog.repository';
 import { type HfAutoSyncReport, type HfAutoSyncResult } from '../types/hf-auto-sync.types';
 import { type HfModelDetails, type HfModelSummary } from '../types/hf-search.types';
+import { guessHfParameterCount } from '../utilities/hf-parameter-count.utility';
 import { HfDiscoveryManager } from './hf-discovery.manager';
 
 @Injectable()
@@ -152,7 +153,7 @@ export class HfAutoSyncManager implements OnApplicationBootstrap {
       1,
       Math.ceil(Number(details.recommendedFile.sizeBytes) / 1_073_741_824),
     );
-    const paramsHint = this.guessParameterCount(details.tags);
+    const paramsHint = guessHfParameterCount(details.tags);
     await this.repo.createImported({
       ...payload,
       category: ModelCategory[this.guessCategory(details)],
@@ -182,22 +183,9 @@ export class HfAutoSyncManager implements OnApplicationBootstrap {
   }
 
   private guessQualityTier(details: HfModelDetails): keyof typeof QualityTier {
-    const billions = this.guessParameterCount(details.tags).billions;
+    const billions = guessHfParameterCount(details.tags).billions;
     if (billions >= 70) return 'BEST';
     if (billions >= 8) return 'BALANCED';
     return 'SURVIVAL';
-  }
-
-  private guessParameterCount(tags: string[]): { label: string; billions: number } {
-    for (const tag of tags) {
-      // Two flat groups (whole part, optional fraction): no nested quantifier, so no ReDoS.
-      const match = /(\d+)\.?(\d*)\s*[Bb]/.exec(tag);
-      if (match?.[1] !== undefined) {
-        const size = match[2] ? `${match[1]}.${match[2]}` : match[1];
-        const billions = Math.max(1, Math.round(Number(size)));
-        return { label: `${size}B`, billions };
-      }
-    }
-    return { label: 'Unknown', billions: 7 };
   }
 }

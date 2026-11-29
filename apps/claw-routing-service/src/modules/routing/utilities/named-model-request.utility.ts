@@ -10,7 +10,6 @@ import {
   NAMED_MODEL_ALIASES,
   NAMED_MODEL_COMPARISON_PATTERN,
   NAMED_MODEL_DIRECTIVE_PATTERN,
-  NAMED_MODEL_ID_DECORATIONS,
   NAMED_MODEL_MIN_PHRASE_LENGTH,
   NAMED_MODEL_PROVIDER_DEFAULTS,
   NAMED_MODEL_SEPARATORS,
@@ -24,15 +23,22 @@ import type {
   NamedModelPhraseEntry,
   NamedModelResolution,
 } from '../types/named-model-request.types';
+import { findNamedModelDirectiveSpan } from './named-model-directive-span.utility';
+import { modelIdDecorationSteps } from './named-model-id-decoration.utility';
+import { tidyNamedModelRemainder } from './named-model-remainder.utility';
 
 /** How a person writes a model: lowercase, ids' separators as single spaces. */
 export function normaliseModelPhrase(text: string): string {
   return text.toLowerCase().replaceAll(NAMED_MODEL_SEPARATORS, ' ').replaceAll(/\s+/gu, ' ').trim();
 }
 
-/** Cheap pre-check: a model can only be named after a directive word or "@". */
+/**
+ * Cheap pre-check: a model can only be named after a directive word or "@".
+ * `search` ignores the pattern's global state, so the shared global pattern can
+ * be used as is.
+ */
 export function hasModelDirective(message: string): boolean {
-  return new RegExp(NAMED_MODEL_DIRECTIVE_PATTERN.source, 'u').test(message.toLowerCase());
+  return message.toLowerCase().search(NAMED_MODEL_DIRECTIVE_PATTERN) !== -1;
 }
 
 /** What a catalog model is: a picture model, a video model, or a chat model. */
@@ -52,11 +58,10 @@ function catalogPhrases(candidate: NamedModelCandidate): string[] {
     .slice(1)
     .join('/');
   const variants = new Set<string>();
-  let phrase = normaliseModelPhrase(id);
+  const phrase = normaliseModelPhrase(id);
   variants.add(phrase);
-  for (const decoration of NAMED_MODEL_ID_DECORATIONS) {
-    phrase = phrase.replace(decoration, '');
-    variants.add(phrase);
+  for (const stripped of modelIdDecorationSteps(phrase)) {
+    variants.add(stripped);
   }
   return [...variants].filter(
     (variant) =>
@@ -213,34 +218,22 @@ export function resolveNamedModel(
   return done(preferredFirst(pickFrom, match.provider));
 }
 
-function escapeRegExp(text: string): string {
-  return text.replaceAll(/[|\\{}()[\]^$+*?.]/gu, String.raw`\$&`);
-}
-
 /**
  * The request with the directive removed: "use nano banana to make a poster of
  * cats" becomes "Make a poster of cats", "ask grok about relativity" becomes
  * "Tell me about relativity". The target model should read the task, not the
  * routing instruction that picked it. Null when nothing would change or
  * nothing would be left ("use grok").
+ *
+ * Linear in the message (it can be 100,000 characters): the span is found with
+ * fixed patterns, and the rest is tidied by a single-pass utility.
  */
 export function stripNamedModelDirective(message: string, phrase: string): string | null {
-  const name = phrase
-    .split(' ')
-    .filter((word) => word.length > 0)
-    .map(escapeRegExp)
-    .join(String.raw`[-_./:\s]+`);
-  const pattern = new RegExp(
-    String.raw`(?:${NAMED_MODEL_DIRECTIVE_PATTERN.source})(?:the\s+)?(?:model\s+)?${name}(?![\p{L}\p{N}])(?:\s*(?:to(?![\p{L}\p{N}])|:|,|-|—))?`,
-    'iu',
-  );
-  const found = pattern.exec(message);
+  const found = findNamedModelDirectiveSpan(message, phrase);
   if (found === null) return null;
-  const rest = `${message.slice(0, found.index)} ${message.slice(found.index + found[0].length)}`
-    .replaceAll(/\s+/gu, ' ')
-    .replaceAll(/\s+([.,!?;:])/gu, '$1')
-    .replaceAll(/^[\s,;:-]+|[\s,;:-]+$/gu, '')
-    .replaceAll(/\s+(?:and|then|please)$/giu, '');
+  const rest = tidyNamedModelRemainder(
+    `${message.slice(0, found.start)} ${message.slice(found.end)}`,
+  );
   if (rest.length === 0) return null;
   const sentence = /^about(?![\p{L}\p{N}])/iu.test(rest) ? `Tell me ${rest}` : rest;
   return `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}`;

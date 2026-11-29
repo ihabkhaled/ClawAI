@@ -3,6 +3,7 @@ import { declaredHost } from '@claw/shared-utilities';
 import { httpPost } from '@common/utilities';
 
 import { ImageFailureCode } from '../../../common/enums';
+import { trimTrailingSlashes } from '../../../common/utilities/trailing-slash.utility';
 import {
   extractProviderErrorMessage,
   imageFailure,
@@ -35,7 +36,7 @@ export const generateWithXai = async (
   prompt: string,
   model: string,
 ): Promise<ImageProviderResponse> => {
-  const cleanBaseUrl = baseUrl.replace(/\/+$/u, '');
+  const cleanBaseUrl = trimTrailingSlashes(baseUrl);
   const body: XaiImageRequest = { model, prompt, n: 1, response_format: 'b64_json' };
   logger.log(`generateWithXai: starting — model=${model} promptLen=${String(prompt.length)}`);
 

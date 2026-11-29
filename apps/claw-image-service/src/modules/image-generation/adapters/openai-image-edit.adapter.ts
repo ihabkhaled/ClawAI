@@ -3,6 +3,7 @@ import { declaredHost } from '@claw/shared-utilities';
 import { httpPost } from '@common/utilities';
 
 import { ImageFailureCode } from '../../../common/enums';
+import { trimTrailingSlashes } from '../../../common/utilities/trailing-slash.utility';
 import {
   extractProviderErrorMessage,
   imageFailure,
@@ -29,7 +30,7 @@ const logger = new Logger('OpenAIImageEditAdapter');
 export const editWithOpenAI = async (
   request: OpenAIImageEditRequest,
 ): Promise<ImageProviderResponse> => {
-  const baseUrl = request.baseUrl.replace(/\/+$/u, '');
+  const baseUrl = trimTrailingSlashes(request.baseUrl);
   logger.log(
     `editWithOpenAI: starting — model=${request.model} size=${String(request.width)}x${String(request.height)} mask=${String(request.maskBase64 !== undefined)}`,
   );

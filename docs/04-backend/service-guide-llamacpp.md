@@ -278,3 +278,15 @@ import whose repo reports no GGUF metadata is stored with a placeholder (`HF_IMP
   32,768 is also dropped: unknown is the safe side.
 - Rows imported before this change keep the placeholder in the table (no migration) and are simply not forwarded.
   Making `contextLength` nullable would be the clean fix; it is a schema change and was left out.
+
+## Hugging Face size guess (2026-11-29)
+
+Imports (manual and auto-sync) guess the model size with `guessHfParameterCount` (`catalog/utilities/hf-parameter-count.utility.ts`),
+a single pass over each tag that returns what the old digit pattern returned. A tag of thousands of digits no longer blocks the
+service. See the service's `CLAUDE.md`.
+
+## Binary archive extraction (2026-11-29)
+
+`extractArchive` (`common/utilities/archive.utility.ts`) unpacks the llama.cpp release archive (`.tar.gz` with the top directory
+stripped, `.zip` as it is). It loads its two libraries with dynamic `import()`: the service is an ES module, so the earlier
+`require('tar')` failed with `require is not defined` and the binary never installed. See the service's `CLAUDE.md`.

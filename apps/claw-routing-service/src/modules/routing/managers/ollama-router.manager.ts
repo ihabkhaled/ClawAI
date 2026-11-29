@@ -1,6 +1,10 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { AppConfig, type AppConfigType } from '../../../app/config/app.config';
-import { buildInterServiceAuthHeader, httpRequest } from '../../../common/utilities';
+import {
+  buildInterServiceAuthHeader,
+  httpRequest,
+  outerBraceSpan,
+} from '../../../common/utilities';
 import {
   LOCAL_MODEL_DEFAULT,
   LOCAL_PROVIDER,
@@ -165,14 +169,16 @@ export class OllamaRouterManager implements OnModuleInit, OnModuleDestroy {
   private parseResponse(raw: string): OllamaRouterDecision | null {
     this.logger.debug(`parseResponse: parsing raw response (length=${String(raw.length)})`);
     try {
-      const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) {
+      // First "{" to last "}" by index: the greedy regex this replaced was
+      // quadratic on a reply of many "{" and no "}".
+      const jsonText = outerBraceSpan(raw);
+      if (jsonText === null) {
         this.logger.warn('parseResponse: no JSON object found in Ollama router response');
         return null;
       }
 
       this.logger.debug('parseResponse: JSON extracted — validating with schema');
-      const parsed = JSON.parse(jsonMatch[0]) as unknown;
+      const parsed = JSON.parse(jsonText) as unknown;
       const validated = ollamaRouterResponseSchema.safeParse(parsed);
 
       if (!validated.success) {

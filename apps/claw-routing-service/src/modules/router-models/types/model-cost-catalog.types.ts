@@ -31,6 +31,9 @@ export type ModelCostCatalogRow = {
   inputPerMillionMicroUsd: number | null;
   outputPerMillionMicroUsd: number | null;
   cachedInputPerMillionMicroUsd: number | null;
+  // Audio input tokens, priced apart by some models (Gemini Flash-Lite). Null means
+  // audio is billed at the input rate, not that it is free.
+  audioInputPerMillionMicroUsd: number | null;
   costClass: string;
   isAdminOverride: boolean;
   version: number;

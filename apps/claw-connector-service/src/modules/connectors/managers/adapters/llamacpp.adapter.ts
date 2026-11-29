@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { declaredHost } from '@claw/shared-utilities';
 
 import { httpGet } from '../../../../common/utilities/http.utility';
+import { trimTrailingSlashes } from '../../../../common/utilities/trailing-slash.utility';
 import { ConnectorStatus, ModelLifecycle } from '../../../../generated/prisma';
 import {
   LLAMACPP_CATALOG_PATH,
@@ -95,7 +96,7 @@ export class LlamacppAdapter implements ProviderAdapter {
     const trimmed = configured?.trim();
     return trimmed === undefined || trimmed.length === 0
       ? LLAMACPP_DEFAULT_BASE_URL
-      : trimmed.replace(/\/+$/, '');
+      : trimTrailingSlashes(trimmed);
   }
 
   private toNormalizedModel(entry: LlamacppCatalogEntryDto): NormalizedModel {

@@ -20,16 +20,17 @@ export async function extractArchive(archivePath: string, destDir: string): Prom
   throw new Error(`Unsupported archive: ${archivePath}`);
 }
 
+// The extractors load on first use, not at start-up. They are dynamic imports because this
+// service is an ES module ("type": "module"), where `require` does not exist: a CommonJS
+// load of tar here threw "require is not defined" on every llama.cpp binary install
+// (seen 2026-11-29 on the dev stack; the Vitest runtime defines `require`, so no spec saw it).
 async function extractTar(archivePath: string, destDir: string): Promise<void> {
-  // Lazy require so test/mocks can override; service runtime always loads the real lib.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const tar = require('tar') as { extract: (opts: { file: string; cwd: string; strip?: number }) => Promise<void> };
+  const tar = await import('tar');
   await tar.extract({ file: archivePath, cwd: destDir, strip: 1 });
 }
 
 async function extractZip(archivePath: string, destDir: string): Promise<void> {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const StreamZip = require('node-stream-zip');
+  const { default: StreamZip } = await import('node-stream-zip');
   const zip = new StreamZip.async({ file: archivePath });
   try {
     await zip.extract(null, destDir);

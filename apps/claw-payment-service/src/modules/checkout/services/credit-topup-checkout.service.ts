@@ -9,6 +9,7 @@ import {
 
 import { AppConfig } from '../../../app/config/app.config';
 import { BillingException } from '../../../common/errors';
+import { trimTrailingSlashes } from '../../../common/utilities/trailing-slash.utility';
 import { CHECKOUT_SESSION_TTL_MS } from '../../billing/constants/billing.constants';
 import { CheckoutSessionRepository } from '../../billing/repositories/checkout-session.repository';
 import {
@@ -200,7 +201,7 @@ export class CreditTopupCheckoutService {
   // target supplied by the caller would let an attacker land a paying customer
   // on a page they control.
   private static buildReturnUrl(session: CreditTopupCheckoutSession, path: string): string {
-    const base = AppConfig.get().FRONTEND_URL.replace(/\/+$/, '');
+    const base = trimTrailingSlashes(AppConfig.get().FRONTEND_URL);
     const query = new URLSearchParams({ session: session.id, state: session.stateNonce });
     return `${base}${path}?${query.toString()}`;
   }

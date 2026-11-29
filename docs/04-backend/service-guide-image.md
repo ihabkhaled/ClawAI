@@ -514,3 +514,10 @@ the missing-id 404, idempotent, safe on finished rows):
   by the execution path when the in-flight provider call returns and finds the row CANCELLED.
 - `POST /internal/{videos,audio}/:id/assistant-message`, body `{userId, assistantMessageId}` (images
   already had it), answer `{linked}`. Audio stores it in `audio_generations.assistant_message_id`.
+
+## Base URLs are trimmed in one pass (2026-11-29)
+
+`src/common/utilities/trailing-slash.utility.ts` (`trimTrailingSlashes`) takes the slashes off the end of a configured base URL
+by walking back from the end. The pattern it replaced (`/\/+$/`) retried a slash run from every start and cost the square of the
+run (200,000 slashes: 12 to 14 s, measured 2026-11-29). Same result, linear. Use it for every new base-URL trim; each service
+keeps its own copy (services do not share code outside the `@claw/shared-*` packages).

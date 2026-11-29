@@ -9,6 +9,7 @@ import {
 
 import { AppConfig } from '../../../app/config/app.config';
 import { BillingException } from '../../../common/errors';
+import { trimTrailingSlashes } from '../../../common/utilities/trailing-slash.utility';
 import { CHECKOUT_SESSION_TTL_MS } from '../../billing/constants/billing.constants';
 import { CheckoutSessionRepository } from '../../billing/repositories/checkout-session.repository';
 import {
@@ -112,31 +113,7 @@ export class CheckoutService {
       input.targetPriceVersionId,
       input.targetPlanSlug,
     );
-    const session = await this.sessions.create({
-      userId: input.userId,
-      billingEmail: input.userEmail,
-      purpose: CheckoutPurpose.UPGRADE,
-      status: CheckoutSessionStatus.CREATED,
-      gateway: input.gateway,
-      planId: input.targetPlanId,
-      planSlug: input.targetPlanSlug,
-      planPriceVersionId: input.targetPriceVersionId,
-      billingInterval: input.billingInterval,
-      baseAmountMinor: charge.baseAmountMinor,
-      baseCurrency: charge.baseCurrency,
-      chargeAmountMinor: charge.chargeAmountMinor,
-      chargeCurrency: charge.chargeCurrency,
-      fxQuoteId: charge.fxQuoteId,
-      fxFinalRateScaled: charge.fxFinalRateScaled,
-      prorationQuoteId: input.prorationQuoteId,
-      subscription: { connect: { id: input.subscriptionId } },
-      idempotencyKey: input.idempotencyKey,
-      stateNonce: randomBytes(CHECKOUT_STATE_NONCE_BYTES).toString('hex'),
-      expiresAt: new Date(Date.now() + CHECKOUT_SESSION_TTL_MS),
-    });
-    if (!isSubscriptionCheckoutSession(session)) {
-      throw new BillingException(BillingErrorCode.PAYMENT_REFERENCE_MISMATCH);
-    }
+    const session = await this.createPlanChangeSession(input, charge);
 
     try {
       return await this.attachGatewayOrder(session, {
@@ -187,6 +164,38 @@ export class CheckoutService {
       chargeCurrency: charge.chargeCurrency,
       fxQuoteId: charge.fxQuoteId,
       fxFinalRateScaled: charge.fxFinalRateScaled,
+      idempotencyKey: input.idempotencyKey,
+      stateNonce: randomBytes(CHECKOUT_STATE_NONCE_BYTES).toString('hex'),
+      expiresAt: new Date(Date.now() + CHECKOUT_SESSION_TTL_MS),
+    });
+    if (!isSubscriptionCheckoutSession(session)) {
+      throw new BillingException(BillingErrorCode.PAYMENT_REFERENCE_MISMATCH);
+    }
+    return session;
+  }
+
+  private async createPlanChangeSession(
+    input: StartPlanChangeCheckoutInput,
+    charge: Awaited<ReturnType<ChargeResolverService['convertQuotedAmount']>>,
+  ): Promise<SubscriptionCheckoutSession> {
+    const session = await this.sessions.create({
+      userId: input.userId,
+      billingEmail: input.userEmail,
+      purpose: CheckoutPurpose.UPGRADE,
+      status: CheckoutSessionStatus.CREATED,
+      gateway: input.gateway,
+      planId: input.targetPlanId,
+      planSlug: input.targetPlanSlug,
+      planPriceVersionId: input.targetPriceVersionId,
+      billingInterval: input.billingInterval,
+      baseAmountMinor: charge.baseAmountMinor,
+      baseCurrency: charge.baseCurrency,
+      chargeAmountMinor: charge.chargeAmountMinor,
+      chargeCurrency: charge.chargeCurrency,
+      fxQuoteId: charge.fxQuoteId,
+      fxFinalRateScaled: charge.fxFinalRateScaled,
+      prorationQuoteId: input.prorationQuoteId,
+      subscription: { connect: { id: input.subscriptionId } },
       idempotencyKey: input.idempotencyKey,
       stateNonce: randomBytes(CHECKOUT_STATE_NONCE_BYTES).toString('hex'),
       expiresAt: new Date(Date.now() + CHECKOUT_SESSION_TTL_MS),
@@ -255,7 +264,7 @@ export class CheckoutService {
   // target supplied by the caller would let an attacker land a paying customer
   // on a page they control.
   private static buildReturnUrl(session: SubscriptionCheckoutSession, path: string): string {
-    const base = AppConfig.get().FRONTEND_URL.replace(/\/+$/, '');
+    const base = trimTrailingSlashes(AppConfig.get().FRONTEND_URL);
     const query = new URLSearchParams({ session: session.id, state: session.stateNonce });
     return `${base}${path}?${query.toString()}`;
   }

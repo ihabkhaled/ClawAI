@@ -72,6 +72,8 @@ export function toModelCostCatalogRow(
     inputPerMillionMicroUsd: snapshot.inputPerMillionMicroUsd,
     outputPerMillionMicroUsd: snapshot.outputPerMillionMicroUsd,
     cachedInputPerMillionMicroUsd: snapshot.cachedInputPerMillionMicroUsd,
+    // Optional on the shared rate contract; absent means "billed at the input rate".
+    audioInputPerMillionMicroUsd: snapshot.audioInputPerMillionMicroUsd ?? null,
     costClass: snapshot.costClass,
     isAdminOverride: snapshot.isAdminOverride,
     version: snapshot.version,

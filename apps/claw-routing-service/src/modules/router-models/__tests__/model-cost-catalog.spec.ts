@@ -6,7 +6,10 @@ import { type ModelCostService } from '../services/model-cost.service';
 import { type RouterModelRegistryRepository } from '../repositories/router-model-registry.repository';
 import { type ModelCostSnapshot } from '../types/model-cost.types';
 import { type RouterModelCatalogEntry } from '../types/model-cost-catalog.types';
-import { resolvePricingSource } from '../utilities/model-cost-catalog.utility';
+import {
+  resolvePricingSource,
+  toModelCostCatalogRow,
+} from '../utilities/model-cost-catalog.utility';
 
 const entry = (modelKey: string): RouterModelCatalogEntry => ({
   provider: 'OPENAI',
@@ -23,6 +26,7 @@ const snapshot = (overrides: Partial<ModelCostSnapshot> = {}): ModelCostSnapshot
     inputPerMillionMicroUsd: 2_500_000,
     outputPerMillionMicroUsd: 10_000_000,
     cachedInputPerMillionMicroUsd: 1_250_000,
+    audioInputPerMillionMicroUsd: null,
     cacheWritePerMillionMicroUsd: null,
     reasoningPerMillionMicroUsd: null,
     imagePerUnitMicroUsd: null,
@@ -96,6 +100,26 @@ describe('resolvePricingSource', () => {
     const halfPriced = snapshot({ isPriced: false, outputPerMillionMicroUsd: null });
 
     expect(resolvePricingSource(entry('gpt-4o'), halfPriced)).toBe(ModelPricingSource.UNPRICED);
+  });
+});
+
+describe('toModelCostCatalogRow — audio input rate', () => {
+  it('carries the resolved audio input rate to the admin table', () => {
+    const row = toModelCostCatalogRow(
+      entry('gemini-2.5-flash-lite'),
+      snapshot({
+        provider: 'GEMINI',
+        model: 'gemini-2.5-flash-lite',
+        audioInputPerMillionMicroUsd: 300_000,
+      }),
+    );
+    expect(row.audioInputPerMillionMicroUsd).toBe(300_000);
+  });
+
+  it('keeps a missing audio rate null (billed at the input rate), never 0', () => {
+    expect(
+      toModelCostCatalogRow(entry('gpt-4o'), snapshot()).audioInputPerMillionMicroUsd,
+    ).toBeNull();
   });
 });
 

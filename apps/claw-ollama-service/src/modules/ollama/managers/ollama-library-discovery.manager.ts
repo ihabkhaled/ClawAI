@@ -6,12 +6,10 @@ import { OLLAMA_LIBRARY_BASE_URL } from '../constants/catalog.constants';
 import {
   DISCOVERY_DEFAULT_TIMEOUT_MS,
   DISCOVERY_SEED_FAMILIES,
-  LIBRARY_ITEM_REGEX,
   LIBRARY_MAX_TAGS_PER_MODEL,
   LIBRARY_SIMPLE_HREF_REGEX,
   LIBRARY_TAG_REGEX,
   LIBRARY_TOP_LISTINGS,
-  VALID_PARAM_TAG_REGEX,
 } from '../constants/discovery.constants';
 import type { DiscoveredModel, LibraryListing } from '../types/discovery.types';
 import {
@@ -21,6 +19,8 @@ import {
   parseOllamaName,
   parseParameterSizeToBytes,
 } from '../utilities/model-normalizer.utility';
+import { scanLibraryItems } from '../utilities/library-listing-scan.utility';
+import { findParameterSizeInTag } from '../utilities/parameter-tag.utility';
 
 @Injectable()
 export class OllamaLibraryDiscoveryManager {
@@ -98,14 +98,9 @@ export class OllamaLibraryDiscoveryManager {
   }
 
   private parseListings(html: string): LibraryListing[] {
-    const matches: LibraryListing[] = [];
-    for (const match of html.matchAll(LIBRARY_ITEM_REGEX)) {
-      const slug = match[1]?.trim();
-      const displayName = match[2]?.trim() ?? slug ?? '';
-      const description = match[3]?.trim() ?? '';
-      if (!slug) continue;
-      matches.push({ slug, displayName, description });
-    }
+    // Read by index, not one regular expression with lazy groups: that pattern
+    // re-scanned a page of many "<a" with the square of its size.
+    const matches: LibraryListing[] = scanLibraryItems(html, LIBRARY_TOP_LISTINGS);
 
     const simple = [...html.matchAll(LIBRARY_SIMPLE_HREF_REGEX)]
       .map((m) => m[1]?.trim() ?? '')
@@ -183,8 +178,7 @@ export class OllamaLibraryDiscoveryManager {
   }
 
   private extractParameterCount(tag: string): string | null {
-    const match = tag.match(VALID_PARAM_TAG_REGEX);
-    return match?.[1] === undefined ? null : match[1].toUpperCase();
+    return findParameterSizeInTag(tag)?.toUpperCase() ?? null;
   }
 
   private errorMsg(error: unknown): string {

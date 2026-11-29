@@ -8,6 +8,7 @@ import type {
   OllamaModelNameParts,
   OllamaModelReference,
 } from '../types/catalog-reference.types';
+import { hyphenateLetterNumberRuns } from './letter-number-hyphen.utility';
 
 export function parseOllamaModelName(ollamaName: string): OllamaModelNameParts {
   const [rawModelName, ...tagParts] = ollamaName.split(':');
@@ -23,7 +24,7 @@ export function buildOllamaSlugCandidates(modelName: string): string[] {
   const candidates = [
     baseName,
     baseName.replaceAll(/([a-z])(?=\d)/g, '$1-'),
-    baseName.replaceAll(/([a-z]+)(\d+(?:\.\d+)?)/g, '$1-$2'),
+    hyphenateLetterNumberRuns(baseName),
   ];
 
   return [...new Set(candidates.filter((candidate) => candidate.length > 0))];

@@ -156,3 +156,21 @@ hour, a window read earlier survives a failed lookup because routing-service wri
 **Never invent a window**: no key, a timeout or a malformed body leaves it out. The parse mirrors connector-service's;
 do not import across services. A spec that builds `RoutingSnapshotManager` must mock
 `managers/adapters/runtime-adapter-factory` (importing it builds every runtime adapter and needs the full environment).
+
+## Scraped pages and tags are read in one pass (2026-11-29)
+
+The ollama.com search page and its tag lists are fetched text, and the old patterns re-scanned them from every start
+(`<a ` x 66,667 took 4.3 s, 200,000 digits 13 s, 200,000 letters 14 s, measured 2026-11-29). Now:
+
+- `utilities/library-listing-scan.utility.ts` (`scanLibraryItems`) reads the search cards: an anchor whose `href` is
+  `/library/<slug>`, the first `<h2 ...>name</h2>` and the first `<p ...>summary</p>` after it, at most
+  `LIBRARY_TOP_LISTINGS`. It lists every marker's positions once (`occurrence-index.utility.ts`) and answers each question by
+  binary search. It gives the cards the single global pattern gave, including that pattern's quirks (the last `href` in a
+  tag, a title with a nested `<span>` is not a card, so such a page falls back to the slug-only list).
+- `utilities/parameter-tag.utility.ts` (`findParameterSizeInTag`) finds `7b`, `1.5B`, `135m` in a tag.
+- `utilities/letter-number-hyphen.utility.ts` makes `qwen3` into `qwen-3` for library slugs.
+- `common/utilities/trailing-slash.utility.ts` trims the configured base URL.
+
+Do not put the old patterns back. A new scan over fetched text needs a parity test and a 200,000-character hostile test
+(see `library-listing-scan.utility.spec.ts`; its fixtures were recorded from the old pattern, which is not repeated because it
+is a tag-matching expression).

@@ -595,3 +595,15 @@ parameterCountBillions, activeParameterCountBillions }` for every live row, noth
   `maxContextTokens ?? contextWindowTokens ?? knownContextWindow(...)`, the same order as the internal
   `context-window` route. The chat picker's own list comes from connector-service, so the frontend joins the two on
   `(provider, modelKey)`.
+
+## Hostile text and the audio input rate in the admin price form (2026-11-29)
+
+- **Linear text handling.** The named-model directive strip, the catalog id decorations, the model-reply JSON span, base-URL
+  trims, file-intent word edges and the parameter-size scans no longer use patterns that backtrack on a long run of one
+  symbol. Results are unchanged; the list of replaced spots and the rule for new code are in the service's `CLAUDE.md`
+  ("Text is read in one pass").
+- **Audio input rate.** `GET /router-models/costs/catalog` now carries `audioInputPerMillionMicroUsd` on every row (null =
+  audio is billed at the input rate, never free). `POST /router-models/costs` already accepted it
+  (`publishModelCostSchema`, integer micro-USD 0 to 1,000,000,000 or null); the Model Prices page now sends it, so an admin
+  edit keeps the audio rate a seed (v19) or a provider sync set. Other rates the page does not carry (cache write, reasoning,
+  per-unit rates) are still cleared by an admin publish, because a publish mints a whole new version from the body.

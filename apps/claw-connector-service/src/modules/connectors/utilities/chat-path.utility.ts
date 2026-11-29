@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from '../../../common/utilities/trailing-slash.utility';
 import { CHAT_PATH_SUFFIX } from '../constants/chat-path.constants';
 
 /** A chat path is a safe absolute path that ends with the OpenAI suffix. */
@@ -18,5 +19,5 @@ export function isValidChatCompletionsPath(path: string): boolean {
  */
 export function chatBaseUrlWithPrefix(baseUrl: string, chatPath: string): string {
   const prefix = chatPath.slice(0, chatPath.length - CHAT_PATH_SUFFIX.length);
-  return prefix.length === 0 ? baseUrl : `${baseUrl.replace(/\/+$/u, '')}${prefix}`;
+  return prefix.length === 0 ? baseUrl : `${trimTrailingSlashes(baseUrl)}${prefix}`;
 }

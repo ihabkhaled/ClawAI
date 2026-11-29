@@ -25,6 +25,7 @@ export function buildModelCostFormState(row: ModelCostCatalogRow | null): ModelC
     inputDollarsPerMillion: microUsdToRateInput(row?.inputPerMillionMicroUsd ?? null),
     outputDollarsPerMillion: microUsdToRateInput(row?.outputPerMillionMicroUsd ?? null),
     cachedInputDollarsPerMillion: microUsdToRateInput(row?.cachedInputPerMillionMicroUsd ?? null),
+    audioInputDollarsPerMillion: microUsdToRateInput(row?.audioInputPerMillionMicroUsd ?? null),
     costClass: toCostClass(row?.costClass),
   };
 }
@@ -58,6 +59,9 @@ export function resolveModelCostFormErrors(
     cachedInputDollarsPerMillion: isValidRateInput(state.cachedInputDollarsPerMillion)
       ? null
       : t('adminModelCosts.form.invalidRate'),
+    audioInputDollarsPerMillion: isValidRateInput(state.audioInputDollarsPerMillion)
+      ? null
+      : t('adminModelCosts.form.invalidRate'),
   };
 }
 
@@ -76,7 +80,8 @@ export function isModelCostFormValid(errors: ModelCostFormErrors): boolean {
   return (
     errors.inputDollarsPerMillion === null &&
     errors.outputDollarsPerMillion === null &&
-    errors.cachedInputDollarsPerMillion === null
+    errors.cachedInputDollarsPerMillion === null &&
+    errors.audioInputDollarsPerMillion === null
   );
 }
 
@@ -94,6 +99,7 @@ export function buildPublishModelCostRequest(
     inputPerMillionMicroUsd: dollarsPerMillionToMicroUsd(state.inputDollarsPerMillion),
     outputPerMillionMicroUsd: dollarsPerMillionToMicroUsd(state.outputDollarsPerMillion),
     cachedInputPerMillionMicroUsd: dollarsPerMillionToMicroUsd(state.cachedInputDollarsPerMillion),
+    audioInputPerMillionMicroUsd: dollarsPerMillionToMicroUsd(state.audioInputDollarsPerMillion),
     costClass: state.costClass,
   };
 }

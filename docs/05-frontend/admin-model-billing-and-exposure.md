@@ -86,3 +86,20 @@ desktop table in every DataTable consumer. `ResponsiveTable` now takes
 - After an expose, keys the server returns in `notInPicker` show a warning above the bulk bar
   (`notInPickerKeys`). The expose itself is allowed: it serves tool use.
 - Copy: `adminConnectors.visibility.*` in `locales/model-visibility-translations.ts` (13 locales).
+
+## Audio input rate on the Model Prices page (2026-11-29)
+
+Some models price audio input apart from text (Gemini Flash-Lite: routing seed v19, `audioInputPerMillionMicroUsd`). The page now
+shows and edits it:
+
+- **Table**: an "Audio input" column after "Cached input". A model with no separate audio rate shows "No rate" (audio is billed at
+  the input rate), never `$0.00`. A catalogue row from an older routing-service that does not send the field reads the same way.
+- **Edit dialog**: an "Audio input rate ($ per 1M tokens)" field with a help line, prefilled from the row, validated like the other
+  rates (plain decimal, up to six places, at most $1,000), sent as integer micro-USD with every publish. An empty field is sent as
+  `null`, not `0` (0 would make audio free). It is not tied to the input/output pair rule.
+- Money still moves by string slicing (`utilities/model-cost.utility.ts`); `utilities/__tests__/model-cost-form.utility.test.ts`
+  round-trips the audio rate, and `components/admin/model-costs/__tests__/model-cost-audio-rate.test.tsx` covers the column and
+  the form.
+- A publish mints a whole new version from the request body, so it still clears rates this page does not carry (cache write,
+  reasoning, per-unit rates).
+- Copy: `adminModelCosts.table.audioInputRate`, `adminModelCosts.form.audioInputRate`, `adminModelCosts.form.audioInputHelp`.

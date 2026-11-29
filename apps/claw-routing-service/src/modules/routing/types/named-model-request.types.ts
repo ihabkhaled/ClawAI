@@ -48,6 +48,12 @@ export interface NamedModelPhraseEntry {
   modelPattern: RegExp | null;
 }
 
+/** Where a directive and the model name after it sit in a message (`end` exclusive). */
+export interface NamedModelDirectiveSpan {
+  start: number;
+  end: number;
+}
+
 /** A model the catalog holds, with what decides whether this user can be routed to it. */
 export interface NamedModelCatalogEntry extends NamedModelCandidate {
   /** The user's plan includes this model. */

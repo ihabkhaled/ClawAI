@@ -11,7 +11,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 
 import { AppConfig } from '../../../app/config/app.config';
-import { buildInterServiceAuthHeader, httpRequest } from '../../../common/utilities';
+import {
+  buildInterServiceAuthHeader,
+  httpRequest,
+  outerBraceSpan,
+} from '../../../common/utilities';
 import {
   AI_ROUTE_PLANNER_MAX_ATTEMPTS,
   AI_ROUTE_PLANNER_MAX_CANDIDATES_IN_PROMPT,
@@ -32,6 +36,7 @@ import type {
   OllamaGeneratePlannerResponse,
   PlannerCandidate,
 } from '../types/ai-route-plan.types';
+import { formatPlannerCandidateLine } from '../utilities/planner-candidate-line.utility';
 
 @Injectable()
 export class AIRoutePlannerManager {
@@ -174,63 +179,24 @@ export class AIRoutePlannerManager {
     if (candidates.length === 0) {
       lines.push('Available candidates: (none — no execution models are reachable)');
     } else {
-      const candLines = candidates.map((c) => this.formatCandidate(c));
+      const candLines = candidates.map((c) => formatPlannerCandidateLine(c));
       lines.push(`Available candidates (pick from this list only):\n${candLines.join('\n')}`);
     }
 
     return lines.join('\n\n');
   }
 
-  private formatCandidate(c: PlannerCandidate): string {
-    const fields: string[] = [`${c.provider}/${c.model}`];
-    if (c.qualityTier) fields.push(`tier=${c.qualityTier}`);
-    if (c.costClass) fields.push(`cost=${c.costClass}`);
-    if (c.latencyClass) fields.push(`latency=${c.latencyClass}`);
-    if (c.privacyClass) fields.push(`privacy=${c.privacyClass}`);
-    if (c.supportsTools !== null && c.supportsTools !== undefined) {
-      fields.push(`tools=${String(c.supportsTools)}`);
-    }
-    if (c.supportsVision !== null && c.supportsVision !== undefined) {
-      fields.push(`vision=${String(c.supportsVision)}`);
-    }
-    if (c.supportsLongContext !== null && c.supportsLongContext !== undefined) {
-      fields.push(`longCtx=${String(c.supportsLongContext)}`);
-    }
-    if (c.domainStrengths && c.domainStrengths.length > 0) {
-      fields.push(`strong=[${c.domainStrengths.slice(0, 4).join(',')}]`);
-    }
-    if (c.weakDomains && c.weakDomains.length > 0) {
-      fields.push(`weak=[${c.weakDomains.slice(0, 4).join(',')}]`);
-    }
-    if (c.requiresCredit !== undefined) {
-      fields.push(`credit=${c.requiresCredit ? 'yes' : 'no'}`);
-    }
-    // Real dollars beat a cost CLASS: "PREMIUM" cannot be compared against
-    // another "PREMIUM", but 3.00 against 15.00 can.
-    if (c.inputCostPer1M !== null && c.inputCostPer1M !== undefined) {
-      fields.push(`in$/1M=${c.inputCostPer1M}`);
-    }
-    if (c.outputCostPer1M !== null && c.outputCostPer1M !== undefined) {
-      fields.push(`out$/1M=${c.outputCostPer1M}`);
-    }
-    if (c.contextWindowTokens !== null && c.contextWindowTokens !== undefined) {
-      fields.push(`ctx=${c.contextWindowTokens}`);
-    }
-    if (c.inFlightCount !== undefined) {
-      fields.push(`inflight=${c.inFlightCount}`);
-    }
-    return `- ${fields.join(' | ')}`;
-  }
-
-  // Returns null on any failure so the outer retry loop can drive.
+  // Returns null on any failure so the outer retry loop can drive. The span is
+  // found by index (`outerBraceSpan`), not a greedy regex that was quadratic on a
+  // reply of many "{" and no "}".
   private parseAndValidateJson(raw: string): AIRoutePlan | null {
     try {
-      const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) {
+      const jsonText = outerBraceSpan(raw);
+      if (jsonText === null) {
         this.logger.debug('parseAndValidateJson: no JSON object in model output');
         return null;
       }
-      const candidate = JSON.parse(jsonMatch[0]) as unknown;
+      const candidate = JSON.parse(jsonText) as unknown;
       const result = aiRoutePlanSchema.safeParse(candidate);
       if (!result.success) {
         this.logger.debug(

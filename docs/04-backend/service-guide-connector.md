@@ -446,3 +446,10 @@ Prod check 2026-11-01: Veo x3 and `chatgpt-image-latest` were lifecycle REMOVED 
 ## Context windows from the provider (ADR-219, 2026-11-22)
 
 An Ollama model with no entry in `OLLAMA_CLOUD_MODEL_METADATA` gets its window from Ollama `POST /api/show` during sync (`<arch>.context_length`, Zod-parsed; same base URL, key and declared host as `/api/tags`). Bounded: 4 concurrent, 5 s per call, 100 calls and 30 s per sync; cached 24 h (found) / 1 h (failed); a failure leaves the window unset and never fails the sync. The table wins when present. Preset lists also read Mistral `max_context_length`, vLLM `max_model_len` and Cloudflare's `context_window` property.
+
+## Base URLs are trimmed in one pass (2026-11-29)
+
+`src/common/utilities/trailing-slash.utility.ts` (`trimTrailingSlashes`) takes the slashes off the end of a configured base URL
+by walking back from the end. The pattern it replaced (`/\/+$/`) retried a slash run from every start and cost the square of the
+run (200,000 slashes: 12 to 14 s, measured 2026-11-29). Same result, linear. Use it for every new base-URL trim; each service
+keeps its own copy (services do not share code outside the `@claw/shared-*` packages).

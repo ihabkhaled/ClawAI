@@ -401,3 +401,10 @@ have failed at the database.
 A refund reverses a **proportional** share of the credit; auth clamps it to the
 unspent purchased balance and the wallet never goes negative. A credit reversal
 does **not** revoke the plan entitlement (ADR-064).
+
+## Base URLs are trimmed in one pass (2026-11-29)
+
+`src/common/utilities/trailing-slash.utility.ts` (`trimTrailingSlashes`) takes the slashes off the end of a configured base URL
+by walking back from the end. The pattern it replaced (`/\/+$/`) retried a slash run from every start and cost the square of the
+run (200,000 slashes: 12 to 14 s, measured 2026-11-29). Same result, linear. Use it for every new base-URL trim; each service
+keeps its own copy (services do not share code outside the `@claw/shared-*` packages).

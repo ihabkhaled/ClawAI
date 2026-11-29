@@ -5,6 +5,7 @@ import {
   PROVIDER_DEFAULT_BASE_URLS,
 } from '../constants/router-adapter.constants';
 import { recordGet } from '../../../common/utilities';
+import { trimTrailingSlashes } from '../../../common/utilities/trailing-slash.utility';
 
 /**
  * Resolves the base URL for a provider, defaulting when the connector stores none.
@@ -16,10 +17,9 @@ import { recordGet } from '../../../common/utilities';
  */
 export function resolveProviderBaseUrl(provider: string, configured: string | null): string | null {
   const trimmed = configured?.trim();
-  if (trimmed === undefined || trimmed.length === 0) {
-    return recordGet(PROVIDER_DEFAULT_BASE_URLS, provider) ?? null;
-  }
-  return trimmed.replace(/\/+$/, '');
+  return trimmed === undefined || trimmed.length === 0
+    ? (recordGet(PROVIDER_DEFAULT_BASE_URLS, provider) ?? null)
+    : trimTrailingSlashes(trimmed);
 }
 
 /**
@@ -36,7 +36,7 @@ export function normalizeOllamaCloudBaseUrl(configured: string | null): string {
     return OLLAMA_CLOUD_API_BASE_URL;
   }
 
-  const normalized = trimmed.replace(/\/+$/, '');
+  const normalized = trimTrailingSlashes(trimmed);
   if (OLLAMA_LOCALHOST_PATTERNS.some((pattern) => normalized.includes(pattern))) {
     return OLLAMA_CLOUD_API_BASE_URL;
   }

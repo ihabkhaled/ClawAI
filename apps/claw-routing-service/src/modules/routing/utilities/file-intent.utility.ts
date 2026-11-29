@@ -1,4 +1,5 @@
 import { generationRequestText } from '@claw/shared-utilities';
+import { trimEdgeCharacters } from '../../../common/utilities/edge-trim.utility';
 import {
   FILE_INTENT_CREATE_VERBS,
   FILE_INTENT_DELIVERY_VERBS,
@@ -12,6 +13,7 @@ import {
   FILE_INTENT_QUESTION,
   FILE_INTENT_SOFT_WORDS,
   FILE_INTENT_STRONG_WORDS,
+  FILE_INTENT_WORD_EDGE_PUNCTUATION,
 } from '../constants/file-intent.constants';
 import type { FileIntentResult } from '../types/file-intent.types';
 
@@ -142,6 +144,15 @@ function negatedIndexes(words: readonly string[]): Set<number> {
   return out;
 }
 
+function isWordEdgePunctuation(character: string): boolean {
+  return FILE_INTENT_WORD_EDGE_PUNCTUATION.includes(character);
+}
+
+/**
+ * The word without leading or trailing `.`, `'` and `-`. Read in from both ends
+ * once, where `/^[.'-]+|[.'-]+$/gu` was quadratic on a long interior run
+ * (3.0 s at 100,000 characters, measured 2026-11-29).
+ */
 function stripPunctuation(word: string): string {
-  return word.replaceAll(/^[.'-]+|[.'-]+$/gu, '');
+  return trimEdgeCharacters(word, isWordEdgePunctuation);
 }

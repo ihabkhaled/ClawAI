@@ -1,13 +1,14 @@
+import { trimTrailingSlashes } from '../../../common/utilities/trailing-slash.utility';
 import { OPENAI_DEFAULT_BASE_URL } from '../constants/audio-generation.constants';
 import type { AudioProviderConfig } from '../types/audio-generation.types';
 
 /** The Gemini API base: the connector may store the OpenAI-compat address (`.../openai`). */
 export function geminiBase(config: AudioProviderConfig): string {
-  return config.baseUrl.replace(/\/+$/u, '').replace(/\/openai$/u, '');
+  return trimTrailingSlashes(config.baseUrl).replace(/\/openai$/u, '');
 }
 
 export function openAiBase(config: AudioProviderConfig): string {
-  const base = config.baseUrl.replace(/\/+$/u, '');
+  const base = trimTrailingSlashes(config.baseUrl);
   return base.length === 0 ? OPENAI_DEFAULT_BASE_URL : base;
 }
 

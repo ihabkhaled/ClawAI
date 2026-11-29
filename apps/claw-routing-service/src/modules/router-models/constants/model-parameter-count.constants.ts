@@ -250,21 +250,38 @@ export const PUBLISHED_PARAMETER_COUNT_INDEX: ReadonlyMap<string, PublishedParam
 export const PARAMETER_NAMING_FAMILIES: RegExp =
   /(?:llama|qwen|gemma|mistral|ministral|pixtral|nemotron|granite|hermes|deepseek-r1-distill|glm-4-|ui-tars)/;
 
-/// A size token in a model name: `70b`, `7.6b`, `2.4t`. It must start at a boundary and
-/// not be glued to a letter on either side, which rules out `8x7b` (the 7b follows an
-/// `x`), `e4b` (an "effective" size, not a total) and `4bit`.
-export const NAMED_TOTAL_PARAMETER_TOKEN: RegExp = /(?<![a-z0-9.])(\d+\.?\d*)([bt])(?![a-z0-9])/g;
+/// Size tokens are read by `utilities/parameter-size-scan.utility.ts`, a single pass over
+/// the text, not by regular expressions: the old patterns split one digit run between
+/// `\d+` and `\d*`, which backtracked with the square of the run (2.4 s on 50,000 digits,
+/// measured 2026-11-29). What each scan accepts is unchanged:
+/// - a total in a model name: `70b`, `7.6b`, `2.4t`, starting at a boundary and not glued to
+///   a letter on either side, which rules out `8x7b`, `e4b` ("effective") and `4bit`;
+/// - the active share a MoE name appends: `-a22b`, `-a3b`;
+/// - `17b-16e`, a total/expert layout whose number is the ACTIVE size, never parsed;
+/// - what a local runtime writes: `7.6B`, `671B (37B active)`, `1T`, `134.52M` (the text is
+///   split at its "(" and each half read on its own).
 
-/// The active share a MoE name appends: `-a22b`, `-a3b`.
-export const NAMED_ACTIVE_PARAMETER_TOKEN: RegExp = /-a(\d+\.?\d*)b(?![a-z0-9])/;
+/// The unit letters a model name states a total in (the key is lower case).
+export const NAMED_TOTAL_UNITS = 'bt';
 
-/// `17b-16e`: a total/expert layout where the number is the ACTIVE size. Never parsed.
-export const NAMED_EXPERT_LAYOUT: RegExp = /\d+b-\d+e(?![a-z0-9])/;
+/// The unit letter of a MoE name's active share (`-a22b`).
+export const NAMED_ACTIVE_UNIT = 'b';
 
-/// What a local runtime writes: `7.6B`, `671B (37B active)`, `1T`, `134.52M`. The text is split at
-/// its "(" and each half matched on its own, so neither pattern nests a quantifier in a group.
-export const RUNTIME_TOTAL_PATTERN: RegExp = /^\s*(\d+\.?\d*)\s*([kmbt])\s*$/i;
-export const RUNTIME_ACTIVE_PATTERN: RegExp = /^\s*(\d+\.?\d*)\s*([kmbt])\s*active\s*\)\s*$/i;
+/// What opens a MoE name's active share: `qwen3-235b-a22b`.
+export const NAMED_ACTIVE_PREFIX = '-a';
+
+/// What follows the total in an expert layout (`17b-16e`), and what ends it.
+export const NAMED_EXPERT_LAYOUT_JOIN = 'b-';
+export const NAMED_EXPERT_LAYOUT_END = 'e';
+
+/// The unit letters a runtime writes a size in, either case (`7.6B`, `134.52m`).
+export const RUNTIME_SIZE_UNITS = 'kmbtKMBT';
+
+/// The word, either case, after a runtime's active share: `671B (37B active)`.
+export const RUNTIME_ACTIVE_WORD = 'active';
+
+/// One whitespace character, as `\s` reads it.
+export const PARAMETER_SIZE_WHITESPACE: RegExp = /\s/;
 
 /// Billions per unit letter of a runtime's size string.
 export const BILLIONS_PER_UNIT: Readonly<Record<string, number>> = Object.freeze({

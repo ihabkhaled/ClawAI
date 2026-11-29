@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { declaredHost } from '@claw/shared-utilities';
 
 import { httpGet, httpGetText, httpPost } from '../../../../common/utilities/http.utility';
+import { trimTrailingSlashes } from '../../../../common/utilities/trailing-slash.utility';
 import { ConnectorStatus, ModelLifecycle } from '../../../../generated/prisma';
 import { isOllamaMultimodalModel } from '../../constants/ollama-vision-heuristics.constants';
 import {
@@ -263,7 +264,7 @@ export class OllamaAdapter implements ProviderAdapter {
       return OLLAMA_CLOUD_API_BASE_URL;
     }
 
-    const normalized = trimmed.replace(/\/+$/, '');
+    const normalized = trimTrailingSlashes(trimmed);
     const isLocalhost = OLLAMA_LOCALHOST_PATTERNS.some((pattern) => normalized.includes(pattern));
     if (isLocalhost) {
       return OLLAMA_CLOUD_API_BASE_URL;

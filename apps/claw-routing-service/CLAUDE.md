@@ -494,5 +494,33 @@ role is refilled on the next boot, so switch members off rather than deleting th
 `ModelCostVersion.audioInputPerMillionMicroUsd` (migration `20261129140000_add_audio_input_rate`, NULL = the
 input rate). Seeded for the models Google prices apart: `gemini-2.5-flash-lite` $0.30 (text $0.10),
 `gemini-3.1-flash-lite` $0.50 ($0.25), `gemini-3-flash-preview` $1.00 ($0.50). A provider price sync carries
-the active audio rate over; an admin publish without it clears it (the admin form has no audio field yet).
+the active audio rate over; an admin publish without it clears it. The Model Prices form (2026-11-29) now has the audio
+field and sends it with every publish, and `GET /router-models/costs/catalog` rows carry it (null = the input rate).
 Cached audio is billed at the text cache rate (Google lists a dearer audio cache rate; not modelled).
+
+## Text is read in one pass, never by a backtracking pattern (2026-11-29)
+
+A pattern with a quantified tail (`\s+...$`, `[\s,;:-]+$`, `\{[\s\S]*\}`, `\d+\.?\d*`) is retried from every position inside
+a long run, so its cost grows with the square of the run. A chat message, a model reply or a model name of 100,000
+characters of one symbol held the event loop for seconds (200,000 characters: 12 to 20 s, measured 2026-11-29). The
+reachable spots now use linear code with the same results; each has a parity test (the old pattern against the new code on
+thousands of small generated texts) and a 200,000-character hostile test that must answer in under 500 ms.
+
+| Where                                                             | Now                                                                                                                                                                  |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "use grok to ..." cut out of a chat message                       | `named-model-directive-span.utility.ts` (+ `named-model-remainder.utility.ts`, `edge-trim.utility.ts`, `case-fold.utility.ts`, `named-model-directive.constants.ts`) |
+| Catalog model-id decorations (date stamp, "latest", "preview")    | `named-model-id-decoration.utility.ts` (`modelIdDecorationSteps`)                                                                                                    |
+| JSON object inside a model reply (planner, intent, Ollama router) | `outerBraceSpan` (`common/utilities/brace-span.utility.ts`)                                                                                                          |
+| Base URLs                                                         | `trimTrailingSlashes` (`common/utilities/trailing-slash.utility.ts`)                                                                                                 |
+| File-intent word edges                                            | `trimEdgeCharacters`                                                                                                                                                 |
+| Parameter sizes ("70b", "671B (37B active)", "17b-16e")           | `router-models/utilities/parameter-size-scan.utility.ts`                                                                                                             |
+
+- **Do not write a new pattern with an unanchored or end-anchored quantified tail over user, web or model text.** Use an
+  index search, a character loop from the end, or a bounded quantifier, and add both tests.
+- `NAMED_MODEL_DIRECTIVE_PATTERN` is a literal (the lint rejects a pattern built at run time) with "the" and "model" as one
+  alternation, not two `?` groups (the lint rejects a quantified group inside a quantifier). The words in it must equal
+  `NAMED_MODEL_DIRECTIVES`; `named-model-directive-span.utility.spec.ts` fails when they drift and compares its matches with
+  the original pattern.
+- The runtime size strings are read by the frontend too (`apps/claw-frontend/src/constants/model-scale.constants.ts`,
+  `utilities/runtime-size-text.utility.ts`). Both accept the same text: spaces, a number (`12`, `7.6`, `1.`), spaces, one of
+  `k m b t` in either case, and for the active share `active` then `)`. Keep them in step.

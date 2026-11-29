@@ -21,6 +21,56 @@ export type DiscoveryRunWithCounts = ModelDiscoveryRun & {
 
 export type CandidatePublic = ModelDiscoveryCandidate;
 
+/** One search-result card as the listing scan reads it, trimmed. */
+export type LibraryItemMatch = {
+  slug: string;
+  displayName: string;
+  description: string;
+};
+
+/**
+ * Where each marker the listing scan looks for starts in the page, in order, so a
+ * question like "the first `>` after here" is a binary search, not a re-scan.
+ */
+export type LibraryHtmlIndex = {
+  anchors: number[];
+  hrefs: number[];
+  tagEnds: number[];
+  tagStarts: number[];
+  titleOpens: number[];
+  summaryOpens: number[];
+};
+
+/**
+ * What one `<a` produced: the card (null when it is not one) and where the scan
+ * goes next (-1 when no later anchor can match either).
+ */
+export type LibraryCardRead = {
+  item: LibraryItemMatch | null;
+  resumeAt: number;
+};
+
+/** What opens and closes a text block of a card, and how much text it must hold. */
+export type LibraryBlockKind = {
+  open: string;
+  close: string;
+  minTextLength: number;
+};
+
+/** The title block and the summary block that follow an anchor. */
+export type LibraryCardText = {
+  title: LibraryTextBlock;
+  summary: LibraryTextBlock;
+};
+
+/** A `<h2 …>text</h2>` or `<p …>text</p>` block: where it starts, its text, where it ends. */
+export type LibraryTextBlock = {
+  start: number;
+  textStart: number;
+  textEnd: number;
+  end: number;
+};
+
 export type DiscoveredModel = {
   name: string;
   tag: string;

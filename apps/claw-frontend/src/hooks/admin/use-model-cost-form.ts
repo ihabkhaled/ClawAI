@@ -38,6 +38,10 @@ export function useModelCostForm(row: ModelCostCatalogRow | null): UseModelCostF
     setState((previous) => ({ ...previous, cachedInputDollarsPerMillion: value }));
   }, []);
 
+  const setAudioInputDollarsPerMillion = useCallback((value: string): void => {
+    setState((previous) => ({ ...previous, audioInputDollarsPerMillion: value }));
+  }, []);
+
   const setCostClass = useCallback((value: CostClass): void => {
     setState((previous) => ({ ...previous, costClass: value }));
   }, []);
@@ -57,6 +61,7 @@ export function useModelCostForm(row: ModelCostCatalogRow | null): UseModelCostF
     setInputDollarsPerMillion,
     setOutputDollarsPerMillion,
     setCachedInputDollarsPerMillion,
+    setAudioInputDollarsPerMillion,
     setCostClass,
     buildRequest,
   };

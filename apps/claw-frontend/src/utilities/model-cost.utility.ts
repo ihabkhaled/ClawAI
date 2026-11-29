@@ -13,6 +13,7 @@ import {
   type ModelPricingSource,
 } from '@/enums/model-pricing-source.enum';
 import type { ModelCostCatalogRow, ModelCostSourceCounts } from '@/types/model-cost.types';
+import { trimEndWhere } from '@/utilities/char-trim.utility';
 
 /**
  * An integer count of micro-USD as a decimal string, WITHOUT floating point.
@@ -29,10 +30,11 @@ export function microUsdToDecimalString(microUsd: number): string {
   const digits = String(Math.trunc(Math.abs(microUsd))).padStart(MICRO_USD_DECIMALS + 1, '0');
   const split = digits.length - MICRO_USD_DECIMALS;
   const whole = digits.slice(0, split);
-  const fraction = digits
-    .slice(split)
-    .replace(/0+$/u, '')
-    .padEnd(MODEL_COST_RATE_MIN_DECIMALS, '0');
+  // The fractional digits end without their zeros, read once from the end (`/0+$/u` was quadratic on a long run).
+  const fraction = trimEndWhere(digits.slice(split), (char) => char === '0').padEnd(
+    MODEL_COST_RATE_MIN_DECIMALS,
+    '0',
+  );
   return `${whole}.${fraction}`;
 }
 

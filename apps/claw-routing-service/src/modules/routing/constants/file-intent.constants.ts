@@ -391,6 +391,9 @@ export const FILE_INTENT_NEGATIONS: readonly string[] = [
 
 export const FILE_INTENT_NEGATION_WINDOW = 3;
 
+/** Punctuation trimmed from both ends of a word before it is compared ("pdf." is "pdf"). */
+export const FILE_INTENT_WORD_EDGE_PUNCTUATION = ".'-";
+
 /** File extensions typed literally (".pdf", "report.docx"). */
 export const FILE_INTENT_EXTENSION =
   /\.(pdf|docx?|xlsx?|pptx?|csv|md|txt|json|html?|zip|py|ts|js|sql)\b/u;

@@ -107,6 +107,26 @@ export function ModelCostEditForm({
       </div>
 
       <div className="grid grid-cols-1 gap-1">
+        <label className="text-sm font-medium" htmlFor="model-cost-audio-rate">
+          {t('adminModelCosts.form.audioInputRate')}
+        </label>
+        <Input
+          id="model-cost-audio-rate"
+          inputMode="decimal"
+          value={form.state.audioInputDollarsPerMillion}
+          placeholder={t('adminModelCosts.form.ratePlaceholder')}
+          aria-invalid={form.errors.audioInputDollarsPerMillion !== null}
+          onChange={(event) => form.setAudioInputDollarsPerMillion(event.target.value)}
+        />
+        <p className="text-muted-foreground text-xs">{t('adminModelCosts.form.audioInputHelp')}</p>
+        {form.errors.audioInputDollarsPerMillion === null ? null : (
+          <p className="text-destructive text-xs" role="alert">
+            {form.errors.audioInputDollarsPerMillion}
+          </p>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 gap-1">
         <label className="text-sm font-medium" htmlFor="model-cost-class">
           {t('adminModelCosts.form.costClass')}
         </label>

@@ -4,3 +4,7 @@ export { buildInterServiceAuthHeader } from './inter-service-auth.utility';
 export { toInputJson } from './prisma-json.utility';
 export { recordGet, recordHas } from './record-lookup.utility';
 export { matchKeyword } from './keyword-match.utility';
+export { outerBraceSpan } from './brace-span.utility';
+export { trimTrailingSlashes } from './trailing-slash.utility';
+export { trimEdgeCharacters } from './edge-trim.utility';
+export { caseFoldedWordEnd, isSameCodePointIgnoringCase } from './case-fold.utility';

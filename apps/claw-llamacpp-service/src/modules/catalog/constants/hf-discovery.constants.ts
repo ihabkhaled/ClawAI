@@ -10,6 +10,13 @@ export const HF_IMPORT_PLACEHOLDER_CONTEXT_LENGTH = 32_768;
 // The license `createImported` writes on every HuggingFace import, whatever the repo says.
 export const HF_IMPORT_LICENSE = 'Unknown';
 
+/** What an import records when no tag states a size: shown as "Unknown", sized like a 7B. */
+export const HF_UNKNOWN_PARAMETER_LABEL = 'Unknown';
+export const HF_UNKNOWN_PARAMETER_BILLIONS = 7;
+
+/** One whitespace character, as `\s` reads it (between a size and its "B": `7 B`). */
+export const HF_SIZE_WHITESPACE = /\s/;
+
 // Quantizations we prefer when picking a recommended download file for a repo.
 // Q4_K_M strikes the canonical quality/size balance most workstations want.
 export const HF_QUANT_PRIORITY: readonly string[] = [

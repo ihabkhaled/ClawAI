@@ -203,7 +203,7 @@
         "ConnectorProviderDefinition",
         "ModelSyncRun"
       ],
-      "testFiles": 67,
+      "testFiles": 69,
       "testRunner": "vitest"
     },
     {
@@ -295,7 +295,7 @@
         "VideoGeneration",
         "VideoGenerationAsset"
       ],
-      "testFiles": 57,
+      "testFiles": 59,
       "testRunner": "vitest"
     },
     {
@@ -385,7 +385,7 @@
         "PullJob",
         "RuntimeConfig"
       ],
-      "testFiles": 24,
+      "testFiles": 26,
       "testRunner": "vitest"
     },
     {
@@ -447,7 +447,7 @@
         "PullJob",
         "RuntimeConfig"
       ],
-      "testFiles": 25,
+      "testFiles": 29,
       "testRunner": "vitest"
     },
     {
@@ -488,7 +488,7 @@
         "Subscription",
         "WebhookEvent"
       ],
-      "testFiles": 112,
+      "testFiles": 113,
       "testRunner": "vitest"
     },
     {
@@ -607,7 +607,7 @@
         "SeedExecution",
         "TaxonomyRole"
       ],
-      "testFiles": 135,
+      "testFiles": 140,
       "testRunner": "vitest"
     },
     {

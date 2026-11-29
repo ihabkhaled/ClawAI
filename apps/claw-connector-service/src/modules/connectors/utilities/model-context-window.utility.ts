@@ -1,4 +1,5 @@
 import { knownContextWindow } from '@claw/shared-utilities';
+import { trimTrailingSlashes } from '../../../common/utilities/trailing-slash.utility';
 import type { NormalizedModel } from '../types/connectors.types';
 
 /**
@@ -23,5 +24,5 @@ export function withKnownContextWindows(
 
 /** Google's native API base for the OpenAI-compatible base a connector stores. */
 export function geminiNativeBaseUrl(openAiCompatibleBase: string): string {
-  return openAiCompatibleBase.replace(/\/+$/u, '').replace(/\/openai$/u, '');
+  return trimTrailingSlashes(openAiCompatibleBase).replace(/\/openai$/u, '');
 }

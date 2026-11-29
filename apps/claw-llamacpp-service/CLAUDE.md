@@ -169,3 +169,21 @@ container still reported "starting". Never go back to a named import from `packa
 and `forwardableContextWindow` never lets the snapshot carry a placeholder (license `HF_IMPORT_LICENSE` + the placeholder
 value) or a non-positive window. Keep both import sites (`CatalogService.addFromHuggingFace`, `HfAutoSyncManager`) on
 `details.ggufContextLength ?? HF_IMPORT_PLACEHOLDER_CONTEXT_LENGTH`.
+
+## Hugging Face size guess is read in one pass (2026-11-29)
+
+`catalog/utilities/hf-parameter-count.utility.ts` (`guessHfParameterCount`) is the one place both import sites
+(`CatalogService.addFromHuggingFace`, `HfAutoSyncManager`) guess a model's size from its tags: the first tag that states a
+size (`7b`, `1.5B`, `70 B`) wins, rounded to whole billions (at least 1); none reads as "Unknown", sized like a 7B. The
+pattern it replaced was worse than quadratic on a long digit run in a fetched tag (1,000 digits 0.1 s, 2,000 digits 1.0 s, 4,000
+digits 8.1 s, 8,000 digits 58 s, measured 2026-11-29). Do not copy the guess back into a manager or service.
+
+## Binary archives are extracted with dynamic imports (2026-11-29)
+
+`common/utilities/archive.utility.ts` (`extractArchive`) loads `tar` and `node-stream-zip` with `await import(...)`. This
+service is an ES module (`"type": "module"`), where `require` does not exist: the old `require('tar')` threw
+`require is not defined`, so `BinaryService.tryAutoInstall` failed on every platform and no llama.cpp binary could be
+installed (dev stack, 2026-11-29). Vitest defines `require` for the modules it loads, so no spec saw it; the spec
+`archive.utility.spec.ts` extracts a real `.tar.gz` and `.zip` and also fails if the file calls `require(` again. Live proof: after
+the change the dev container installed `llama-server` b9095 (`llama-server --version` answers `version: 9095`). Never use `require` in
+this service's source.

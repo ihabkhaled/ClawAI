@@ -176,3 +176,10 @@ NULL over a window the snapshot omits). The cache holds only installed models. O
 asked about. **Never invented**: a model whose window cannot be read is forwarded without one, and the pickers then
 show its size alone. Checked read-only on the dev stack with `ollama show`: all 16 installed models state a context
 length, so one sync fills all 16.
+
+## Library discovery reads fetched text in one pass (2026-11-29)
+
+The discovery manager no longer uses one global pattern with lazy groups for the search page, nor a digit-run pattern for a
+tag's size. `scanLibraryItems`, `findParameterSizeInTag`, `hyphenateLetterNumberRuns` and `trimTrailingSlashes` give the same
+answers in a single pass, so a hostile or huge page cannot hold the service for seconds. What was replaced, the measured
+before/after and the rule for new scans are in the service's `CLAUDE.md` ("Scraped pages and tags are read in one pass").

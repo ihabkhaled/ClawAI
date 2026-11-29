@@ -35,6 +35,10 @@ export type ModelCostCatalogRow = {
   inputPerMillionMicroUsd: number | null;
   outputPerMillionMicroUsd: number | null;
   cachedInputPerMillionMicroUsd: number | null;
+  // Audio input tokens, priced apart by some models (Gemini Flash-Lite). Null means audio
+  // is billed at the input rate, not that it is free. Optional so an older routing-service
+  // that does not send it still renders.
+  audioInputPerMillionMicroUsd?: number | null;
   costClass: string;
   isAdminOverride: boolean;
   version: number;
@@ -75,6 +79,9 @@ export type PublishModelCostRequest = {
   inputPerMillionMicroUsd: number | null;
   outputPerMillionMicroUsd: number | null;
   cachedInputPerMillionMicroUsd: number | null;
+  // Always sent: a publish mints a whole new version, so leaving it out would clear the
+  // audio rate the model already has.
+  audioInputPerMillionMicroUsd: number | null;
   costClass: CostClass;
 };
 
@@ -94,6 +101,7 @@ export type ModelCostFormState = {
   inputDollarsPerMillion: string;
   outputDollarsPerMillion: string;
   cachedInputDollarsPerMillion: string;
+  audioInputDollarsPerMillion: string;
   costClass: CostClass;
 };
 
@@ -101,6 +109,7 @@ export type ModelCostFormErrors = {
   inputDollarsPerMillion: string | null;
   outputDollarsPerMillion: string | null;
   cachedInputDollarsPerMillion: string | null;
+  audioInputDollarsPerMillion: string | null;
 };
 
 export type UseModelCostFormResult = {
@@ -110,6 +119,7 @@ export type UseModelCostFormResult = {
   setInputDollarsPerMillion: (value: string) => void;
   setOutputDollarsPerMillion: (value: string) => void;
   setCachedInputDollarsPerMillion: (value: string) => void;
+  setAudioInputDollarsPerMillion: (value: string) => void;
   setCostClass: (value: CostClass) => void;
   buildRequest: () => PublishModelCostRequest | null;
 };

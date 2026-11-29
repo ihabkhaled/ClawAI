@@ -87,6 +87,18 @@ export function ModelCostTable({
       ),
     },
     {
+      // Null (or absent from an older routing-service) = audio is billed at the input rate.
+      key: 'audioInput',
+      header: t('adminModelCosts.table.audioInputRate'),
+      className: 'text-end',
+      render: (row) => (
+        <bdi className="tabular-nums">
+          {formatMicroUsdPerMillionAsUsd(row.audioInputPerMillionMicroUsd ?? null) ??
+            t('adminModelCosts.table.noRate')}
+        </bdi>
+      ),
+    },
+    {
       key: 'pricingSource',
       header: t('adminModelCosts.table.pricingSource'),
       render: (row) => (

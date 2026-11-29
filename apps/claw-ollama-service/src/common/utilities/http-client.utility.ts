@@ -6,6 +6,7 @@ import {
   httpPost as httpPostShared,
 } from '@claw/shared-utilities';
 import { DEFAULT_HTTP_TIMEOUT } from '../constants';
+import { trimTrailingSlashes } from './trailing-slash.utility';
 
 export type { AxiosInstance } from 'axios';
 
@@ -43,7 +44,7 @@ function resolveRequestUrl(baseUrl: string | undefined, path: string | undefined
   const isAbsolute = /^[a-z][a-z\d+.-]*:/i.test(requestPath);
   return isAbsolute || baseUrl === undefined || baseUrl === ''
     ? requestPath
-    : `${baseUrl.replace(/\/+$/, '')}/${requestPath.replace(/^\/+/, '')}`;
+    : `${trimTrailingSlashes(baseUrl)}/${requestPath.replace(/^\/+/, '')}`;
 }
 
 /**

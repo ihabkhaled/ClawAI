@@ -1,6 +1,7 @@
 import { type Mock, vi } from 'vitest';
 import { EventPattern } from '@claw/shared-types';
 import { type RabbitMQService } from '@claw/shared-rabbitmq';
+import { publishModelCostSchema } from '../dto/publish-model-cost.dto';
 import { ModelCostService } from '../services/model-cost.service';
 import { type ModelCostRepository } from '../repositories/model-cost.repository';
 import { type PublishModelCostInput } from '../types/model-cost.types';
@@ -388,6 +389,33 @@ describe('ModelCostService', () => {
   it('publish returns the newly minted version', async () => {
     const version = await service.publish(syncInput());
     expect(version).toBe(4);
+  });
+
+  // The admin price form sends the audio input rate (micro-USD per million audio
+  // tokens). It must reach the column as the same integer, and an empty field
+  // must stay null (billed at the input rate), never become 0 (free audio).
+  it('publishFromDto keeps the admin audio input rate, and null stays null', async () => {
+    const dto = publishModelCostSchema.parse({
+      provider: 'GEMINI',
+      modelKey: 'gemini-2.5-flash-lite',
+      inputPerMillionMicroUsd: 100_000,
+      outputPerMillionMicroUsd: 400_000,
+      audioInputPerMillionMicroUsd: 300_000,
+    });
+
+    await service.publishFromDto(dto, ModelCostSource.ADMIN_OVERRIDE, true);
+    expect(repository.publish).toHaveBeenLastCalledWith(
+      expect.objectContaining({ audioInputPerMillionMicroUsd: 300_000n, isAdminOverride: true }),
+    );
+
+    await service.publishFromDto(
+      publishModelCostSchema.parse({ ...dto, audioInputPerMillionMicroUsd: null }),
+      ModelCostSource.ADMIN_OVERRIDE,
+      true,
+    );
+    expect(repository.publish).toHaveBeenLastCalledWith(
+      expect.objectContaining({ audioInputPerMillionMicroUsd: null }),
+    );
   });
   // auth-service caches a provider rate for 300 s while reserving PAYG credit.
   // Without this event an administrator correcting a wrong price would keep

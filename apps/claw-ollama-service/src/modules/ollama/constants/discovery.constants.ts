@@ -1,3 +1,5 @@
+import type { LibraryBlockKind } from '../types/discovery.types';
+
 export const DISCOVERY_DEFAULT_MAX_RESULTS = 50;
 export const DISCOVERY_DEFAULT_TIMEOUT_MS = 15_000;
 export const DISCOVERY_DEFAULT_CONCURRENCY = 4;
@@ -62,14 +64,46 @@ export const DISCOVERY_DEFAULT_SOURCES = [
   },
 ];
 
-export const LIBRARY_ITEM_REGEX =
-  /<a[^>]+href="\/library\/([^":/]+)"[^>]*>[\s\S]*?<h2[^>]*>([^<]+)<\/h2>[\s\S]*?<p[^>]*>([^<]*)<\/p>/g;
+/**
+ * The parts of an ollama.com search-result card that `scanLibraryItems` reads:
+ * an anchor whose `href` is `/library/<slug>`, then the first `<h2 …>name</h2>` and
+ * the first `<p …>summary</p>` after it. Read by index searches in one pass; the
+ * single regular expression this replaced re-scanned the page from every `<a` with
+ * nested lazy groups (431 ms on 64,000 characters of `<a `, measured 2026-11-29).
+ */
+export const LIBRARY_ANCHOR_OPEN = '<a';
+export const LIBRARY_HREF_PREFIX = 'href="/library/';
+/** A slug ends at the first of these; it must end at the quote. */
+export const LIBRARY_SLUG_STOP_CHARACTERS = '":/';
+export const LIBRARY_SLUG_QUOTE = '"';
+/** What closes an opening tag, and what opens the next tag (the text between has no `<`). */
+export const LIBRARY_TAG_END = '>';
+export const LIBRARY_TAG_START = '<';
+export const LIBRARY_TITLE_OPEN = '<h2';
+export const LIBRARY_TITLE_CLOSE = '</h2>';
+export const LIBRARY_SUMMARY_OPEN = '<p';
+export const LIBRARY_SUMMARY_CLOSE = '</p>';
+/** An anchor tag needs one character between `<a` and its `href`. */
+export const LIBRARY_ANCHOR_MIN_ATTRIBUTE_GAP = LIBRARY_ANCHOR_OPEN.length + 1;
+
+/** A title needs at least one character of text, a summary may have none. */
+export const LIBRARY_TITLE_BLOCK: LibraryBlockKind = {
+  open: LIBRARY_TITLE_OPEN,
+  close: LIBRARY_TITLE_CLOSE,
+  minTextLength: 1,
+};
+export const LIBRARY_SUMMARY_BLOCK: LibraryBlockKind = {
+  open: LIBRARY_SUMMARY_OPEN,
+  close: LIBRARY_SUMMARY_CLOSE,
+  minTextLength: 0,
+};
 
 export const LIBRARY_SIMPLE_HREF_REGEX = /href="\/library\/([^":/]+)"/g;
 
 export const LIBRARY_TAG_REGEX = /\/library\/[^/]+:([a-z0-9][a-z0-9._-]*)/gi;
 
-export const VALID_PARAM_TAG_REGEX = /(\d+(?:\.\d+)?[bm])/i;
+/** The unit letters a size tag ends in (`7b`, `135m`), either case. */
+export const PARAMETER_TAG_UNITS = 'bBmM';
 
 export const LIBRARY_TOP_LISTINGS = 20;
 export const LIBRARY_MAX_TAGS_PER_MODEL = 8;

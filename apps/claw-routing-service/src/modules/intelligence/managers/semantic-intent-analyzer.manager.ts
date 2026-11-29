@@ -14,7 +14,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 
 import { AppConfig } from '../../../app/config/app.config';
-import { buildInterServiceAuthHeader, httpRequest } from '../../../common/utilities';
+import {
+  buildInterServiceAuthHeader,
+  httpRequest,
+  outerBraceSpan,
+} from '../../../common/utilities';
 import {
   SEMANTIC_ANALYZER_KEYWORD_SIGNALS_LIMIT,
   SEMANTIC_ANALYZER_MAX_ATTEMPTS,
@@ -227,15 +231,17 @@ export class SemanticIntentAnalyzerManager {
   }
 
   // Extracts the first JSON object and validates against the schema.
-  // Returns null on any failure so the caller can retry.
+  // Returns null on any failure so the caller can retry. The span is found by
+  // index (`outerBraceSpan`), not a greedy regex that was quadratic on a reply of
+  // many "{" and no "}".
   private parseAndValidate(raw: string): SemanticIntentAnalysis | null {
     try {
-      const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) {
+      const jsonText = outerBraceSpan(raw);
+      if (jsonText === null) {
         this.logger.debug('parseAndValidate: no JSON object in model output');
         return null;
       }
-      const candidate = JSON.parse(jsonMatch[0]) as unknown;
+      const candidate = JSON.parse(jsonText) as unknown;
       const result = semanticIntentAnalysisSchema.safeParse(candidate);
       if (!result.success) {
         this.logger.debug(`parseAndValidate: zod failure — ${result.error.issues.length} issues`);
