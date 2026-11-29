@@ -1,3 +1,4 @@
+import { firstToLastBraceSpan } from '../../../common/utilities/brace-span.utility';
 import type { ResearchGateVerdict } from '../types/research-gate.types';
 
 /**
@@ -9,12 +10,14 @@ import type { ResearchGateVerdict } from '../types/research-gate.types';
  * how a gate meant to REDUCE lookups ends up causing them.
  */
 export function parseResearchGateVerdict(raw: string): ResearchGateVerdict {
-  const match = raw.match(/\{[\s\S]*\}/u);
-  if (match === null) {
+  // First `{` to last `}` in one linear read (the greedy regex it replaces was
+  // quadratic on a reply full of unclosed braces).
+  const object = firstToLastBraceSpan(raw);
+  if (object === null) {
     return { needsWeb: false, reason: 'unparseable' };
   }
   try {
-    const parsed = JSON.parse(match[0]) as { needsWeb?: unknown; reason?: unknown };
+    const parsed = JSON.parse(object) as { needsWeb?: unknown; reason?: unknown };
     return {
       needsWeb: parsed.needsWeb === true,
       reason: typeof parsed.reason === 'string' ? parsed.reason : 'no reason given',

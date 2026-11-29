@@ -11,6 +11,8 @@ import {
   RESEARCH_REQUEST_QUERY_MAX_CHARS,
   RESEARCH_REQUEST_THREAD_ID_MAX_CHARS,
 } from '../../../common/constants/research-gate.constants';
+import { stripUrlFragment } from '../../../common/utilities/strip-url-fragment.utility';
+import { trimTrailingSlashes } from '../../../common/utilities/trim-trailing-slashes.utility';
 import type { ResearchEngineFieldsInput } from '../types/research-orchestration.types';
 import type { ResearchRequest, ResearchRunResponse } from '../types/research.types';
 import { bundleOf } from './research-orchestration.utility';
@@ -70,9 +72,12 @@ export function normaliseResearchLanguages(languages: readonly string[]): string
   return [...new Set(codes)].slice(0, RESEARCH_REQUEST_MAX_LANGUAGES);
 }
 
-/** The key two evidence URLs share when they name the same page: no fragment, no trailing slash, lower case. */
+/**
+ * The key two evidence URLs share when they name the same page: no fragment, no trailing slash, lower case.
+ * Linear (2026-11-29): the fragment and slash regexes it replaces were quadratic on a long URL from a fetched page.
+ */
 export function evidenceUrlKey(url: string): string {
-  return url.trim().replace(/#.*$/u, '').replace(/\/+$/u, '').toLowerCase();
+  return trimTrailingSlashes(stripUrlFragment(url.trim())).toLowerCase();
 }
 
 /** Every distinct evidence URL a run holds, in order. */

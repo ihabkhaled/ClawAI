@@ -10,6 +10,7 @@ import { ModelSelectionMode } from '../../../common/enums/model-selection-mode.e
 import { OrchestrationStageStatus } from '../../../common/enums/orchestration-stage-status.enum';
 import { ResearchMode } from '../../../common/enums/research-mode.enum';
 import { BusinessException } from '../../../common/errors/business.exception';
+import { firstToLastBraceSpan } from '../../../common/utilities/brace-span.utility';
 import {
   DEFAULT_VERIFIER_MODEL,
   MAX_VERIFIER_REVISIONS,
@@ -455,11 +456,12 @@ Return ONLY JSON: { "score": <average 0-1>, "issues": ["..."], "suggestions": ["
 
   private parseVerifierResponse(raw: string): VerifierCheckResult {
     try {
-      const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) {
+      // First `{` to last `}` in one linear read (was a quadratic greedy regex).
+      const json = firstToLastBraceSpan(raw);
+      if (json === null) {
         return { passed: true, score: 1, issues: [], suggestions: [] };
       }
-      const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+      const parsed = JSON.parse(json) as Record<string, unknown>;
       const score = typeof parsed['score'] === 'number' ? parsed['score'] : 1;
       const issues = Array.isArray(parsed['issues'])
         ? (parsed['issues'] as string[]).filter((s): s is string => typeof s === 'string')

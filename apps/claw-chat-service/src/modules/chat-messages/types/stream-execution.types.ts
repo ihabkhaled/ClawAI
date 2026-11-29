@@ -71,6 +71,14 @@ export type StreamContext = {
   // Set for parallel/compare runs so each model streams on its own lane.
   laneId?: string;
   parallelGroupId?: string;
+  /**
+   * Set by a caller that gives up on the run on its own clock: a Compare lane
+   * that timed out (2026-11-29). Aborting it stops the provider request the
+   * same way Stop does (the run's registered controller is not replaced), so
+   * the provider stops generating and the hold settles on what was streamed.
+   * Absent on every other path.
+   */
+  abortSignal?: AbortSignal;
 };
 
 // Input for the simulated path: provider could not stream natively, so a

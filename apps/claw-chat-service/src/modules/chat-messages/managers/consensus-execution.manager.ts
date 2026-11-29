@@ -10,6 +10,7 @@ import { AppConfig } from '../../../app/config/app.config';
 import { ConsensusConfidenceLevel } from '../../../common/enums/consensus-confidence.enum';
 import { OrchestrationStageStatus } from '../../../common/enums/orchestration-stage-status.enum';
 import { ResearchMode } from '../../../common/enums/research-mode.enum';
+import { firstToLastBraceSpan } from '../../../common/utilities/brace-span.utility';
 import { httpRequest } from '../../../common/utilities/http-client.utility';
 import { buildInterServiceAuthHeader } from '../../../common/utilities/inter-service-auth.utility';
 import {
@@ -651,8 +652,9 @@ Rules: agreementScore 0.0-1.0, confidenceLevel must be HIGH/MEDIUM/LOW, max 3 it
 
   private parseSynthesisJson(raw: string): Record<string, unknown> {
     try {
-      const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      return !jsonMatch ? {} : (JSON.parse(jsonMatch[0]) as Record<string, unknown>);
+      // First `{` to last `}` in one linear read (was a quadratic greedy regex).
+      const json = firstToLastBraceSpan(raw);
+      return json === null ? {} : (JSON.parse(json) as Record<string, unknown>);
     } catch {
       return {};
     }

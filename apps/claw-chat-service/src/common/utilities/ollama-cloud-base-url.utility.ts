@@ -2,6 +2,7 @@ import {
   OLLAMA_CLOUD_DEFAULT_BASE_URL,
   OLLAMA_LOCAL_HOSTS,
 } from '../constants/research-gate.constants';
+import { trimTrailingSlashes } from './trim-trailing-slashes.utility';
 
 /**
  * The hosted Ollama API base for a connector's stored base URL.
@@ -13,7 +14,7 @@ import {
  * native path `/chat` hangs off.
  */
 export function resolveOllamaCloudBaseUrl(stored: string | null | undefined): string {
-  const trimmed = (stored ?? '').trim().replace(/\/+$/u, '');
+  const trimmed = trimTrailingSlashes((stored ?? '').trim());
   if (trimmed.length === 0 || OLLAMA_LOCAL_HOSTS.some((host) => trimmed.includes(host))) {
     return OLLAMA_CLOUD_DEFAULT_BASE_URL;
   }

@@ -3,6 +3,7 @@ import {
   HARNESS_COUNCIL_DEPTH_MIN_PAGES,
   HARNESS_COUNCIL_EXACT_TEXT_MAX_CHARS,
   HARNESS_COUNCIL_LANGUAGE_PATTERN,
+  HARNESS_COUNCIL_LEADING_QUOTES,
   HARNESS_COUNCIL_LOOKUP_MIN_DEPTH,
   HARNESS_COUNCIL_LOOKUP_PLATFORMS,
   HARNESS_COUNCIL_MAX_DEPTH,
@@ -12,6 +13,7 @@ import {
   HARNESS_COUNCIL_REASON_MAX_CHARS,
   HARNESS_COUNCIL_SUB_QUESTION_MAX_CHARS,
   HARNESS_COUNCIL_SUBTAG_PATTERN,
+  HARNESS_COUNCIL_TRAILING_QUOTES,
 } from '../../../common/constants/harness-council.constants';
 import {
   PLANNER_CURRENT_DATE_PREFIX,
@@ -20,6 +22,7 @@ import {
 } from '../../../common/constants/research-gate.constants';
 import { PlannedResearchAction } from '../../../common/enums/planned-research-action.enum';
 import { ResearchPlatformCategory } from '../../../common/enums/research-platform-category.enum';
+import { trimRunEnds } from '../../../common/utilities/trim-run-ends.utility';
 import type { HarnessCouncilVerdict, HarnessCouncilVote } from '../types/harness-council.types';
 import type { ResearchPlan } from '../types/research-gate.types';
 
@@ -122,10 +125,14 @@ function readExactText(value: unknown): string | null {
   if (typeof value !== 'string') {
     return null;
   }
-  const text = value
-    .replaceAll(/\s+/gu, ' ')
-    .trim()
-    .replaceAll(/^["'«“”]+|["'»“”]+$/gu, '')
+  // The quote trim is one linear walk from each end (2026-11-29). The regex it
+  // replaces retried its trailing alternative inside every run of quote marks
+  // that did not end the text: quadratic on a model reply full of quotes.
+  const text = trimRunEnds(
+    value.replaceAll(/\s+/gu, ' ').trim(),
+    (code) => HARNESS_COUNCIL_LEADING_QUOTES.has(String.fromCharCode(code)),
+    (code) => HARNESS_COUNCIL_TRAILING_QUOTES.has(String.fromCharCode(code)),
+  )
     .trim()
     .slice(0, HARNESS_COUNCIL_EXACT_TEXT_MAX_CHARS);
   return text.length < 3 || text.toLowerCase() === 'null' ? null : text;

@@ -2147,3 +2147,52 @@ A Gemini turn's `usage.audioPromptTokens` rides `LlmResponse` into `finalizeCred
 - `dedupeAttachments` merges same-name same-content copies (current and earlier) before delivery;
   `requestedAttachmentCount` excludes the merged copies.
 - QA: `scripts/qa/live-chat-video-follow-up.mjs` (local only).
+
+## Linear text readers, and a timed-out Compare lane stops its provider (2026-11-29)
+
+**No backtracking regex on text a user, the web or a model wrote.** A pattern with a leading `\s*` or `[ \t]*`, a lazy
+`[\s\S]*?` to an end that may be missing, a greedy `\{[\s\S]*\}` or a `/\/+$/` re-scans from every start position, so
+100,000 to 200,000 odd characters held the event loop for 11 to 23 s each (measured 2026-11-29 in the dev container, new
+numbers in `docs/changes/2026-11-29-chat-linear-text.md`). They are single passes now, with identical output:
+
+- `common/utilities`: `brace-span` (first `{` to last `}`: judge, critic, consensus, verifier, research gate and planner,
+  compare judge), `first-fenced-block` (judge fences), `whole-text-fence` (Runtime V2 reply that is one fence),
+  `trim-trailing-slashes` (provider base URLs, share URL, `evidenceUrlKey`), `strip-url-fragment`, `trim-run-ends`
+  (council quote trim, speech paragraph trim), and the character classes `regex-whitespace` / `line-terminator`, which equal
+  `\s` and what `.` refuses for every UTF-16 unit (the spec compares them with the regex engine).
+- `chat-messages/utilities`: `speakable-code-blocks`, `speakable-links`, `speakable-inline-markers` and
+  `speakable-line-markers` are the twelve steps of `toSpeakableText`. The reply is not cut before cleaning: a link or tag
+  may span it, so no prefix gives the same text in every case. The fenced-code step was the one the first pass missed: its
+  opening-line scan `[^\n]*\n` ran to the end from every marker that follows a U+2028 or U+2029 (a line start for `^`, not
+  for `[^\n]`), 1.2 s at 100,000 and 4.5 s at 200,000 characters; it is a forward pass now (12 ms). `GET/POST /chat-messages/:id/speech` on a 100,000-character reply took 13.6 s (spaces), 13.2 s
+  (newlines) or 23.3 s (table bars and blanks); it takes 4 to 12 ms now, with the same spoken text. The route reads an
+  ASSISTANT message, so the text is a model reply the user steered, not a user message.
+- Specs: `speakable-markdown-parity.spec.ts` and `common/utilities/__tests__/linear-text-helpers.spec.ts` hold each step to
+  the exact output of the pattern it replaced on thousands of generated inputs (helper
+  `__tests__/helpers/generated-text.helper.ts`) and to a 500 ms budget on 200,000 hostile characters that never end with
+  the closing character. A tag-shaped pattern is never written, even in a spec (CodeQL `js/bad-tag-filter`):
+  `replaceHtmlTags` is pinned with fixed cases.
+- Adding a text scan: write the loop, add a parity case and a hostile-input timing. Do not reach for a regex with a
+  leading `\s*`, a lazy body whose closer may be absent, or a quantifier before `$`.
+
+**A timed-out Compare lane aborts its provider request.** `ParallelExecutionManager.executeWithTimeout` makes one
+`AbortController` per lane and aborts it with `LaneTimeoutError` (`common/errors/lane-timeout.error.ts`) when the clock
+fires. The signal rides `StreamContext.abortSignal` into `streamModelForLane` and every streaming route of
+`ChatExecutionManager` (cloud SSE, Ollama chat and generate, the simulated replay); `withCallerAbort`
+(`common/utilities/abort-signal.utility.ts`) merges it with the run's own Stop controller, so `httpStream` closes the
+socket and the provider stops generating. The hold settles on what streamed, like Stop; the lane's Stop controller is not
+touched; a cancelled answer is never continued. With no caller signal the code path is the old one, byte for byte, so
+single chat and every other surface are unchanged. Specs: `compare-lane-timeout-abort.spec.ts` (clock to signal, per lane)
+and `compare-lane-abort.chokepoint.spec.ts` (signal to the real `httpStream` against a local server: request closed in
+under 2 s, lane `cancelled` with the streamed text). Live (Gemini, 9 s lane clock): result at 9.0 s with 68 characters,
+nothing after; the same prompt with no clock ran 62.7 s and 2,431 characters. Still open: a lane that uses `@` plugins or
+media tools, and a Consensus candidate, go through `callProvider` and run on after their timeout.
+
+**The council does not research small talk in a language it knows poorly (2026-11-29).** `HARNESS_COUNCIL_SYSTEM_PROMPT`
+lists "unfamiliar names, brands and technical terms" (not any unfamiliar word), says a short greeting, thanks, wish, farewell
+or joke request is small talk in every language and never a lyric to identify, and puts small talk in any language and
+explaining a short phrase under "not needed". On 55 such messages in 15 low-resource languages the council researched 26
+times before and 6 after, while 59 of 59 lookups and 64 of 64 must-research messages still researched (decision harness
+against the running service). The tie rule (a 2-2 vote researches) is unchanged. Pinned by
+`common/constants/__tests__/harness-council-prompt.spec.ts`; a model run is not deterministic, so re-run the harness after
+any prompt edit. Planner URLs: none appeared on a message without a link in 706 harness decisions.

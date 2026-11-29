@@ -1,4 +1,5 @@
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
+import { trimTrailingSlashes } from '../../../common/utilities/trim-trailing-slashes.utility';
 import {
   MENTAL_HEALTH_TERMS,
   PLATFORM_IDENTITY_AGENT_LINES,
@@ -22,7 +23,7 @@ export function buildPlatformIdentityBlock(
   // A coding-agent turn is not in the web app: swap the two lines that say so.
   if (surface === ChatSurface.AGENT) lines.splice(3, 2, ...PLATFORM_IDENTITY_AGENT_LINES);
   if (origin !== undefined && origin.trim().length > 0) {
-    lines.splice(3, 0, `${PLATFORM_ORIGIN_LINE_PREFIX}${origin.trim().replace(/\/+$/u, '')}`);
+    lines.splice(3, 0, `${PLATFORM_ORIGIN_LINE_PREFIX}${trimTrailingSlashes(origin.trim())}`);
   }
   return lines.join('\n');
 }
@@ -52,5 +53,5 @@ export function asksAboutThisPlatform(message: string): boolean {
 export function buildSelfInspectIntent(message: string, origin: string): string | null {
   return !asksAboutThisPlatform(message) || origin.trim().length === 0
     ? null
-    : `${message.trim()}\ncrawl ${origin.trim().replace(/\/+$/u, '')}`;
+    : `${message.trim()}\ncrawl ${trimTrailingSlashes(origin.trim())}`;
 }

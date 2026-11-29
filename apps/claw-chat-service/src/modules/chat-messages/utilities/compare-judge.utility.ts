@@ -5,6 +5,8 @@ import {
   CompareJudgeVerdictStatus,
   FileDeliveryMode,
 } from '../../../common/enums';
+import { firstToLastBraceSpan } from '../../../common/utilities/brace-span.utility';
+import { firstFencedBlock } from '../../../common/utilities/first-fenced-block.utility';
 import {
   COMPARE_JUDGE_BUDGET_SAFETY_PERCENT,
   COMPARE_JUDGE_CHARS_PER_TOKEN,
@@ -252,16 +254,18 @@ function candidateBlock(label: string, position: number, input: CompareJudgeProm
 /** The first JSON object in a model reply, tolerating a code fence. Null when there is none. */
 function extractJsonObject(content: string): unknown {
   let text = content.trim();
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/u.exec(text);
-  if (fenced?.[1] !== undefined) {
-    text = fenced[1].trim();
+  // Linear fence and brace reads (2026-11-29); the regexes they replace were
+  // quadratic on a long judge reply with an unclosed fence or brace.
+  const fenced = firstFencedBlock(text);
+  if (fenced !== null) {
+    text = fenced.trim();
   }
-  const objectMatch = /\{[\s\S]*\}/u.exec(text);
-  if (objectMatch === null) {
+  const object = firstToLastBraceSpan(text);
+  if (object === null) {
     return null;
   }
   try {
-    return JSON.parse(objectMatch[0]) as unknown;
+    return JSON.parse(object) as unknown;
   } catch {
     return null;
   }

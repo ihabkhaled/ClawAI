@@ -7,6 +7,7 @@ import {
 } from '../../../common/constants/research-gate.constants';
 import { PlannedResearchAction } from '../../../common/enums/planned-research-action.enum';
 import { ResearchRenderHint } from '../../../common/enums/research-render-hint.enum';
+import { firstToLastBraceSpan } from '../../../common/utilities/brace-span.utility';
 import {
   PLANNER_NARRATION_MAX_CHARS,
   PLANNER_QUERY_MAX_CHARS,
@@ -116,12 +117,13 @@ export function parseCrawlFollowUp(raw: string): CrawlFollowUp | null {
 }
 
 function extractJsonObject(raw: string): Record<string, unknown> | null {
-  const match = raw.match(/\{[\s\S]*\}/u);
-  if (match === null) {
+  // One linear read; the greedy regex it replaces was quadratic on unclosed braces.
+  const object = firstToLastBraceSpan(raw);
+  if (object === null) {
     return null;
   }
   try {
-    const value: unknown = JSON.parse(match[0]);
+    const value: unknown = JSON.parse(object);
     return typeof value === 'object' && value !== null && !Array.isArray(value)
       ? (value as Record<string, unknown>)
       : null;

@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from '../../../common/utilities/trim-trailing-slashes.utility';
 import { PUBLIC_SHARE_PATH_PREFIX } from '../constants/public-share-route.constants';
 
 /**
@@ -13,5 +14,5 @@ export function buildPublicShareUrl(
   contentLocale: string,
   publicShareId: string,
 ): string {
-  return `${siteUrl.replace(/\/+$/, '')}/${contentLocale}${PUBLIC_SHARE_PATH_PREFIX}/${publicShareId}`;
+  return `${trimTrailingSlashes(siteUrl)}/${contentLocale}${PUBLIC_SHARE_PATH_PREFIX}/${publicShareId}`;
 }

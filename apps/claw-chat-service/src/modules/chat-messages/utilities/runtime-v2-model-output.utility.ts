@@ -19,6 +19,7 @@ import {
   RUNTIME_V2_UNFULFILLED_INTENT_TAIL_CHARACTERS,
   runtimeV2ToolRequestSchema,
 } from '../constants/runtime-v2-model-output.constants';
+import { readWholeTextFence } from '../../../common/utilities/whole-text-fence.utility';
 import type { ToolDefinitionDto } from '../dto/runtime-v2.dto';
 import type { RuntimeV2ModelOutput } from '../types/runtime-v2-model-output.types';
 import {
@@ -125,11 +126,13 @@ export function isHollowCompletion(content: string): boolean {
  */
 function jsonCandidate(content: string): string | null {
   const trimmed = content.trim();
-  const fenced = /^```([A-Za-z0-9_-]*)\r?\n?([\s\S]*?)\s*```$/u.exec(trimmed);
+  // A linear read of the reply as one whole fence (2026-11-29): the regex it
+  // replaced re-scanned whitespace runs and took ~17 s on a 200,000-char reply.
+  const fenced = readWholeTextFence(trimmed);
   if (fenced !== null) {
-    const language = (fenced[1] ?? '').toLowerCase();
+    const language = fenced.language.toLowerCase();
     if (language !== '' && language !== 'json') return null;
-    const body = (fenced[2] ?? '').trim();
+    const body = fenced.body.trim();
     return body.startsWith('{') ? body : null;
   }
   if (trimmed.startsWith('{')) return trimmed;
@@ -234,13 +237,13 @@ function assertNotDialectToolCall(content: string): void {
  * structural character can be introduced.
  */
 export function repairUnescapedControlCharacters(text: string): string {
-  const escapes: Readonly<Record<string, string>> = {
-    '\n': '\\n',
-    '\r': '\\r',
-    '\t': '\\t',
-    '\b': '\\b',
-    '\f': '\\f',
-  };
+  const escapes: ReadonlyMap<string, string> = new Map([
+    ['\n', '\\n'],
+    ['\r', '\\r'],
+    ['\t', '\\t'],
+    ['\b', '\\b'],
+    ['\f', '\\f'],
+  ]);
   let output = '';
   let insideString = false;
   let escaped = false;
@@ -261,7 +264,7 @@ export function repairUnescapedControlCharacters(text: string): string {
       continue;
     }
     if (insideString) {
-      const replacement = escapes[character];
+      const replacement = escapes.get(character);
       if (replacement !== undefined) {
         output += replacement;
         continue;

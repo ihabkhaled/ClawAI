@@ -31,6 +31,8 @@ import {
   httpStream,
   recordGet,
 } from '../../../common/utilities';
+import { withCallerAbort } from '../../../common/utilities/abort-signal.utility';
+import { trimTrailingSlashes } from '../../../common/utilities/trim-trailing-slashes.utility';
 import {
   BusinessException,
   PickedModelFailedException,
@@ -1521,6 +1523,7 @@ export class ChatExecutionManager implements OnModuleInit {
       },
       usedFallback,
       executionOptions,
+      streamContext.abortSignal,
     );
   }
 
@@ -1643,6 +1646,7 @@ export class ChatExecutionManager implements OnModuleInit {
       },
       usedFallback,
       executionOptions,
+      streamContext.abortSignal,
     );
   }
 
@@ -1665,6 +1669,7 @@ export class ChatExecutionManager implements OnModuleInit {
       usedFallback,
       threadSettings,
       executionOptions,
+      streamContext.abortSignal,
     );
     if (executor !== undefined) {
       await executor.runSimulated({
@@ -1682,6 +1687,9 @@ export class ChatExecutionManager implements OnModuleInit {
         startMs: startTime,
         promptTokensEstimate: this.estimatePromptTokens(context),
         maxOutputTokens: executionOptions?.maxOutputTokens,
+        ...(streamContext.abortSignal === undefined
+          ? {}
+          : { abortSignal: streamContext.abortSignal }),
       });
     }
     return buffered;
@@ -1713,6 +1721,7 @@ export class ChatExecutionManager implements OnModuleInit {
       threadSettings,
       executionOptions,
       streamContext,
+      streamContext.abortSignal,
     );
     if (executor !== undefined) {
       await executor.runSimulated({
@@ -1732,6 +1741,9 @@ export class ChatExecutionManager implements OnModuleInit {
         startMs: startTime,
         promptTokensEstimate: this.estimatePromptTokens(context),
         maxOutputTokens: executionOptions?.maxOutputTokens,
+        ...(streamContext.abortSignal === undefined
+          ? {}
+          : { abortSignal: streamContext.abortSignal }),
       });
     }
     return buffered;
@@ -1754,6 +1766,8 @@ export class ChatExecutionManager implements OnModuleInit {
     }
     const cancelKey = streamContext.laneId ?? streamContext.threadId;
     const controller = cancellation.register(cancelKey);
+    // Stop aborts the registered controller; a timed-out Compare lane aborts the caller's signal.
+    const signal = withCallerAbort(controller.signal, streamContext.abortSignal);
     try {
       const buffered = await this.callCloudProvider(
         provider,
@@ -1764,7 +1778,7 @@ export class ChatExecutionManager implements OnModuleInit {
         threadSettings,
         executionOptions,
         streamContext,
-        controller.signal,
+        signal,
       );
       if (executor === undefined) {
         return buffered;
@@ -1782,7 +1796,7 @@ export class ChatExecutionManager implements OnModuleInit {
         startMs: startTime,
         promptTokensEstimate: this.estimatePromptTokens(context),
         maxOutputTokens: executionOptions?.maxOutputTokens,
-        abortSignal: controller.signal,
+        abortSignal: signal,
       });
       return replay.cancelled
         ? {
@@ -1793,7 +1807,7 @@ export class ChatExecutionManager implements OnModuleInit {
           }
         : buffered;
     } catch (error: unknown) {
-      if (controller.signal.aborted) {
+      if (signal.aborted) {
         throw new BusinessException('Generation cancelled', 'STREAM_CANCELLED');
       }
       throw error;
@@ -1806,6 +1820,7 @@ export class ChatExecutionManager implements OnModuleInit {
     base: Omit<StreamExecutionInput, 'abortSignal'>,
     usedFallback: boolean,
     executionOptions?: ExecutionOptions,
+    callerSignal?: AbortSignal,
   ): Promise<LlmResponse> {
     const executor = this.providerStreamExecutor;
     const cancellation = this.streamCancellation;
@@ -1816,8 +1831,12 @@ export class ChatExecutionManager implements OnModuleInit {
     // can be cancelled independently; single-chat runs key off threadId.
     const cancelKey = base.laneId ?? base.threadId;
     const controller = cancellation.register(cancelKey);
+    // Stop aborts the registered controller. A caller that gives up on its own
+    // clock (a timed-out Compare lane) aborts `callerSignal`; either one stops
+    // the provider request, so a lane nobody waits for stops generating.
+    const signal = withCallerAbort(controller.signal, callerSignal);
     try {
-      const result = await executor.run({ ...base, abortSignal: controller.signal });
+      const result = await executor.run({ ...base, abortSignal: signal });
       // The stream's protocol determines the tool dialect: an OpenAI-SSE run
       // fragments `arguments` as a JSON string, an Ollama-NDJSON run delivers
       // it as an object. The reader emits whichever its protocol produced.
@@ -1848,7 +1867,7 @@ export class ChatExecutionManager implements OnModuleInit {
       // with the same cancelled response a mid-stream stop produces, so the
       // chain ends, no tokens are billed beyond what was produced (none here),
       // and the turn is stored as cancelled rather than failed.
-      if (controller.signal.aborted) {
+      if (signal.aborted) {
         return {
           content: '',
           provider: base.provider,
@@ -3926,6 +3945,8 @@ export class ChatExecutionManager implements OnModuleInit {
     usedFallback: boolean,
     threadSettings?: ThreadSettings,
     executionOptions?: ExecutionOptions,
+    // A timed-out Compare lane's signal (simulateOllamaStream); absent elsewhere.
+    abortSignal?: AbortSignal,
   ): Promise<LlmResponse> {
     const resolvedModel = await this.resolveModel(model);
     this.logger.log(`callOllama: calling model=${resolvedModel}`);
@@ -3942,6 +3963,7 @@ export class ChatExecutionManager implements OnModuleInit {
         usedFallback,
         threadSettings,
         executionOptions,
+        abortSignal,
       );
     }
     const requestBody = this.buildOllamaRequest(
@@ -3957,6 +3979,7 @@ export class ChatExecutionManager implements OnModuleInit {
       headers: { Authorization: buildInterServiceAuthHeader() },
       body: requestBody,
       timeoutMs: config.OLLAMA_GENERATE_TIMEOUT_MS,
+      ...(abortSignal === undefined ? {} : { signal: abortSignal }),
     });
     if (!response.ok) {
       this.logger.error(
@@ -3982,6 +4005,7 @@ export class ChatExecutionManager implements OnModuleInit {
     usedFallback: boolean,
     threadSettings: ThreadSettings | undefined,
     executionOptions: ExecutionOptions | undefined,
+    abortSignal?: AbortSignal,
   ): Promise<LlmResponse> {
     const config = AppConfig.get();
     const body = this.buildOllamaChatRequestBody(
@@ -3999,6 +4023,7 @@ export class ChatExecutionManager implements OnModuleInit {
       headers: { Authorization: buildInterServiceAuthHeader() },
       body: { ...body, model: resolvedModel, keepAlive: config.OLLAMA_KEEP_ALIVE },
       timeoutMs: config.OLLAMA_GENERATE_TIMEOUT_MS,
+      ...(abortSignal === undefined ? {} : { signal: abortSignal }),
     });
     if (!response.ok) {
       this.logger.error(`callOllamaChat: failed status=${String(response.status)}`);
@@ -6796,7 +6821,7 @@ Your task:
       return fallbackBaseUrl;
     }
 
-    const normalized = trimmed.replace(/\/+$/, '');
+    const normalized = trimTrailingSlashes(trimmed);
     const isLocalhost = ['localhost', '127.0.0.1', '0.0.0.0'].some((pattern) =>
       normalized.includes(pattern),
     );

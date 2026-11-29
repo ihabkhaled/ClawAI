@@ -61,7 +61,7 @@ import { isImplausiblyShortLaneReply } from '../utilities/implausible-lane-reply
 import { linkMedia } from '../utilities/media-gateway.utility';
 import { buildMediaMetaPart, mediaGenerationsField } from '../utilities/media-metadata.utility';
 import { injectResearchEvidenceIntoContext } from '../utilities/research-prompt.utility';
-import { BusinessException } from '../../../common/errors';
+import { BusinessException, LaneTimeoutError } from '../../../common/errors';
 import {
   redactProviderText,
   userFacingErrorText,
@@ -679,12 +679,16 @@ export class ParallelExecutionManager {
     // Reading comes before the lane's clock starts: it has its own bounds (parts, parallelism, Stop). The clock
     // times the first answer only; continuing a cut answer is bounded by its own rounds.
     const read = await this.readLaneInput(target, context, threadSettings, parallelGroupId, slot);
+    // A lane nobody waits for must stop generating (2026-11-29): the timeout
+    // aborts the lane's provider request, which used to run on to completion
+    // and bill the whole answer after the lane was already shown as timed out.
+    const laneAbort = new AbortController();
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
     const timeoutPromise = new Promise<never>((_resolve, reject) => {
-      timeoutHandle = setTimeout(
-        () => reject(new Error(`Model execution timeout after ${String(this.timeoutMs)}ms`)),
-        this.timeoutMs,
-      );
+      timeoutHandle = setTimeout(() => {
+        reject(new Error(`Model execution timeout after ${String(this.timeoutMs)}ms`));
+        laneAbort.abort(new LaneTimeoutError(this.timeoutMs));
+      }, this.timeoutMs);
     });
     const modelPromise = this.executeSingleModel(
       target,
@@ -695,6 +699,7 @@ export class ParallelExecutionManager {
       laneHold,
       read,
       () => clearTimeout(timeoutHandle),
+      laneAbort.signal,
     );
 
     try {
@@ -875,6 +880,7 @@ export class ParallelExecutionManager {
     laneHold: PaygHold | undefined,
     read?: LongInputResult,
     onAnswer?: () => void,
+    abortSignal?: AbortSignal,
   ): Promise<ParallelModelResponse> {
     const modelStart = Date.now();
     const { laneId } = this.laneOf(parallelGroupId, target);
@@ -891,7 +897,13 @@ export class ParallelExecutionManager {
         target,
         laneContext,
         threadSettings,
-        { threadId, messageId: laneId, laneId, parallelGroupId },
+        {
+          threadId,
+          messageId: laneId,
+          laneId,
+          parallelGroupId,
+          ...(abortSignal === undefined ? {} : { abortSignal }),
+        },
         laneHold,
         readAnswer,
         onAnswer,

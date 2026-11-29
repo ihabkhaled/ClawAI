@@ -3,6 +3,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PaygSurface, TokenLedgerContext, TokenUsageSource } from '@claw/shared-types';
 
 import { OLLAMA_PROVIDER } from '../../../common/constants';
+import { firstToLastBraceSpan } from '../../../common/utilities/brace-span.utility';
+import { firstFencedBlock } from '../../../common/utilities/first-fenced-block.utility';
 import {
   PAYG_WORKFLOW_CRITIC,
   PAYG_WORKFLOW_JUDGE,
@@ -951,15 +953,17 @@ export class JudgeRefereeManager {
 
   private extractJudgeJsonOrThrow(content: string): Record<string, unknown> {
     let jsonStr = content.trim();
-    const codeBlockMatch = /```(?:json)?\s*([\s\S]*?)```/.exec(jsonStr);
-    if (codeBlockMatch?.[1]) {
-      jsonStr = codeBlockMatch[1].trim();
+    // Linear fence and brace reads (2026-11-29): the two regexes they replace
+    // were quadratic on a long judge reply with an unclosed fence or brace.
+    const fencedBody = firstFencedBlock(jsonStr);
+    if (fencedBody !== null && fencedBody.length > 0) {
+      jsonStr = fencedBody.trim();
     }
-    const jsonMatch = /\{[\s\S]*\}/.exec(jsonStr);
-    if (!jsonMatch) {
+    const jsonObject = firstToLastBraceSpan(jsonStr);
+    if (jsonObject === null) {
       throw new Error('No JSON object found');
     }
-    return JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+    return JSON.parse(jsonObject) as Record<string, unknown>;
   }
 
   private assertValidDecision(decision: unknown): void {
@@ -1041,17 +1045,17 @@ export class JudgeRefereeManager {
     try {
       let jsonStr = content.trim();
 
-      const codeBlockMatch = /```(?:json)?\s*([\s\S]*?)```/.exec(jsonStr);
-      if (codeBlockMatch?.[1]) {
-        jsonStr = codeBlockMatch[1].trim();
+      const fencedBody = firstFencedBlock(jsonStr);
+      if (fencedBody !== null && fencedBody.length > 0) {
+        jsonStr = fencedBody.trim();
       }
 
-      const jsonMatch = /\{[\s\S]*\}/.exec(jsonStr);
-      if (!jsonMatch) {
+      const jsonObject = firstToLastBraceSpan(jsonStr);
+      if (jsonObject === null) {
         throw new Error('No JSON object found');
       }
 
-      const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+      const parsed = JSON.parse(jsonObject) as Record<string, unknown>;
       const feedback = Array.isArray(parsed['feedback'])
         ? (parsed['feedback'] as unknown[]).filter(
             (f): f is string => typeof f === 'string' && f.trim().length > 0,

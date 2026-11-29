@@ -1288,3 +1288,50 @@ Every chat surface reaches research-service through one client, `utilities/resea
 ## Turn intent (ADR-218, 2026-11-22)
 
 Routing publishes `turnIntent` on `message.routed`; `turn-intent.utility.ts` parses it. A `MODEL` intent is authoritative: `TEXT` blocks `detectFileGenerationFollowUp`, `detectImageFollowUp`, `detectVideoRequest`, `detectImageFromAttachment` and media-tool creation; `FILE`/`IMAGE_*`/`VIDEO`/`AUDIO_*` need no trigger words. `HEURISTIC` or absent keeps the keyword rules (rule 67). chat-service sends `previousTurnKind` on every `message.created` (new, regenerate, edit-and-rerun). The assistant row stores `turnIntent` and, when a picked generation-only model was replaced by a chat model, `intentPickOverridden` (rendered as a notice). Compare, Consensus, Escalation and labs do not receive `message.routed` and still use the keyword rules.
+
+## Update 2026-11-29 - linear text readers and Compare lane abort
+
+- **Why.** Twelve steps of the speech cleaner and a dozen other text reads (model JSON and fences, quote and slash trims)
+  were backtracking regular expressions. On 100,000 to 200,000 characters of spaces, newlines, brackets, quote marks or open braces each held the event loop for 11
+  to 23 s. The worst reachable one was `POST/GET /chat-messages/:id/speech` (the whole reply is cleaned before the
+  12,000-character cap): 13.6 s for 100,000 spaces, 13.2 s for newlines, 23.3 s for table bars and blanks. All are single
+  passes now (4 to 12 ms), with the same output.
+- **Where.** `toSpeakableText` (`speakable-code-blocks`, `speakable-links`, `speakable-inline-markers`,
+  `speakable-line-markers`; the fenced-code step was found quadratic in review on fence markers separated by U+2028 or
+  U+2029: 1.2 s at 100,000 and 4.5 s at 200,000 characters, 12 ms now), the JSON object
+  read of the judge, critic, consensus synthesis, verifier, research gate, research planner and compare judge
+  (`brace-span`, `first-fenced-block`), the Runtime V2 fence (`whole-text-fence`), the harness council quote trim and the
+  speech paragraph trim (`trim-run-ends`), and every base-URL or evidence-URL trim (`trim-trailing-slashes`,
+  `strip-url-fragment`: Ollama Cloud base URL, platform identity origin, `PUBLIC_SITE_URL`, public share URL, provider base
+  URL, `evidenceUrlKey`, the enricher's de-duplication).
+- **Proof.** Parity specs run the old pattern and the new code on 5,000 to 6,000 generated inputs per step (the character
+  class helpers `isRegexWhitespace` and `isLineTerminator` are compared with the regex engine for all 65,536 code
+  units); time-budget specs run 200,000 hostile characters
+  under 500 ms. The review re-ran every step and the whole cleaner against the old patterns on 40,000 to 150,000 inputs
+  per step from a different token set (U+0085, U+180E, lone surrogates, `\r`, U+2028) and on real markdown files. Old versus new at 200,000 characters (dev container, 2026-11-29): brace span 13,656 ms to 0.4, judge fence
+  3,422 to 1.7, Runtime V2 fence 11,716 to 0.3, trailing slashes 12,688 to 0.2, URL fragment 13,248 to 0.1, quote trim
+  11,152 to 0.2, paragraph trim 12,223 to 0.1. The one pattern that must not be written down (an HTML tag filter) is pinned
+  with fixed cases instead.
+- **Compare lane timeout.** The lane clock (`OLLAMA_GENERATE_TIMEOUT_MS`, 300 s) used to return "timed out" while the
+  provider request kept streaming and the whole answer was settled afterwards. Each lane now owns an `AbortController`; the
+  clock aborts it with `LaneTimeoutError`; `StreamContext.abortSignal` carries it to `streamModelForLane` and the
+  streaming routes; `withCallerAbort` merges it with Stop. The request closes, the provider stops, the hold settles on
+  what streamed (like Stop). Plugin or media-tool lanes and Consensus candidates (they go through `callProvider`) are not
+  yet aborted.
+- **Over-research of small talk (council prompt).** The decision harness (the real `ResearchGateService` and
+  `HarnessCouncilService` against the running stack, four council members and the admin planner list) showed the council
+  researching greetings, thanks, maths and translations typed in languages a model knows poorly: 8 of 90 no-research cases in
+  the 300-case run of 2026-11-28 and 10 of 120 in a fresh small-talk run (Breton, Guarani, Scottish Gaelic, Tigrinya,
+  Frisian, Lingala, Oromo, Cebuano, Zulu, Lebanese Arabic in Latin letters). A member that did not recognise a word called it
+  an "unfamiliar term" or a bare lyric line, and a 2-2 tie researches by design. The planner had said "answer" in 7 of the
+  first 8. `HARNESS_COUNCIL_SYSTEM_PROMPT` now names unfamiliar names, brands and technical terms, says a short greeting,
+  thanks, wish, farewell or joke request is small talk in every language and never a lyric to identify, and lists small talk
+  in any language and explaining a short phrase under "not needed". The same 55 cases (15 low-resource languages: chitchat,
+  greeting, translation, writing, maths) before and after: researched 26 times, then 6. Lookups that must research (60 lyric,
+  quote, who-sang and error-message cases): 59 of 59 before and after. Must-research messages (64 news, weather, price,
+  fact-check, medical, docs, comparison and local cases): 64 of 64. The tie rule is unchanged. Pinned by
+  `common/constants/__tests__/harness-council-prompt.spec.ts`; a model run is not deterministic, so re-run the harness after
+  any prompt edit.
+- **Invented planner URLs: not reproduced.** Across 714 harness decisions (706 messages without a link) the planner
+  returned a URL on none of the 706; all 8 URLs came from the 8 messages in which the user wrote the link. `mergeUrls` already
+  re-detects every model URL and drops one that points at a host an attachment mentioned.

@@ -68,6 +68,7 @@ import { type CursorPaginatedResult } from '../types/chat-messages.types';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
 import { ContextReceiptService } from '../../context-receipts/services/context-receipt.service';
 import { receiptFromAssembledContext } from '../../../common/utilities/receipt-from-context.utility';
+import { trimTrailingSlashes } from '../../../common/utilities/trim-trailing-slashes.utility';
 import { ChatExecutionManager } from '../managers/chat-execution.manager';
 import { ContextAssemblyManager } from '../managers/context-assembly.manager';
 import { ConsensusExecutionManager } from '../managers/consensus-execution.manager';
@@ -702,7 +703,7 @@ export class ChatMessagesService implements OnModuleInit {
     const selfSiteUrl =
       buildSelfInspectIntent(intent, AppConfig.get().PUBLIC_SITE_URL) === null
         ? undefined
-        : AppConfig.get().PUBLIC_SITE_URL.trim().replace(/\/+$/u, '');
+        : trimTrailingSlashes(AppConfig.get().PUBLIC_SITE_URL.trim());
     const run = await this.researchOrchestrator.run({
       ...(selfSiteUrl !== undefined ? { selfSiteUrl } : {}),
       userId,

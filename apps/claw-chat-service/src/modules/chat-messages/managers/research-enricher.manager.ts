@@ -48,6 +48,7 @@ import {
   gatewaySearch,
 } from '../utilities/research-gateway.utility';
 import { fitSourcesToResearchBudget } from '../utilities/research-evidence-budget.utility';
+import { evidenceUrlKey } from '../utilities/research-request.utility';
 import type { ResearchGatewaySearchOutcome } from '../types/research-gateway.types';
 import { ChatStreamService } from '../services/chat-stream.service';
 import {
@@ -407,7 +408,8 @@ export class ResearchEnricherManager {
   private dedupeByUrl(entries: ResearchSearchEntry[]): ResearchSearchEntry[] {
     const seen = new Set<string>();
     return entries.filter((entry) => {
-      const key = entry.url.trim().replace(/#.*$/u, '').replace(/\/+$/u, '').toLowerCase();
+      // The shared linear key (same normalisation; the inline regexes were quadratic).
+      const key = evidenceUrlKey(entry.url);
       if (seen.has(key)) {
         return false;
       }
