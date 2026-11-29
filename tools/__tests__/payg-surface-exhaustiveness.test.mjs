@@ -35,6 +35,7 @@ const PRODUCERS = [
   'apps/claw-file-service/src/modules/files/managers/transcription-meter.manager.ts',
   'apps/claw-image-service/src/modules/image-generation/managers/image-execution.manager.ts',
   'apps/claw-live-service/src/modules/billing/managers/live-paid-block.manager.ts',
+  'apps/claw-live-service/src/modules/enhance/clients/enhance-model.client.ts',
   'apps/claw-image-service/src/modules/video-generation/managers/video-execution.manager.ts',
   'apps/claw-routing-service/src/modules/routing/managers/router-inference-coordinator.manager.ts',
   'apps/claw-workspace-service/src/modules/ai-actions/managers/ai-action-execution.manager.ts',
