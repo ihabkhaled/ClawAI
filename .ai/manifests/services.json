@@ -632,7 +632,7 @@
         "ThreadModelCommunication",
         "ThreadRevisionDraft"
       ],
-      "testFiles": 103,
+      "testFiles": 109,
       "testRunner": "vitest"
     },
     {
@@ -668,7 +668,7 @@
         "ThreadPublicationTranslation",
         "ThreadPublicationView"
       ],
-      "testFiles": 142,
+      "testFiles": 147,
       "testRunner": "vitest"
     },
     {

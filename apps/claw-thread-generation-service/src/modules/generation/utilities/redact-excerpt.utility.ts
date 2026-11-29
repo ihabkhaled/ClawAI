@@ -2,14 +2,15 @@ import {
   STEP_EXCERPT_MAX_CHARS,
   STEP_REDACTED_MARK,
   STEP_SECRET_PATTERNS,
-  STEP_URL_QUERY_PATTERN,
 } from '../constants/step-recorder.constants';
+import { redactKeyedSecrets } from './redact-keyed-secrets.utility';
+import { stripUrlQueries } from './strip-url-queries.utility';
 
-/** Secrets and URL query strings removed; the length is left to the caller. */
+/** Secrets and URL query strings removed; the length is left to the caller. Linear in the text. */
 export function redactSensitiveText(raw: string): string {
-  let text = raw.replace(STEP_URL_QUERY_PATTERN, '$1');
+  let text = stripUrlQueries(raw);
   for (const pattern of STEP_SECRET_PATTERNS) text = text.replace(pattern, STEP_REDACTED_MARK);
-  return text;
+  return redactKeyedSecrets(text, STEP_REDACTED_MARK);
 }
 
 /** Bounded owner-only excerpt: secrets and URL query strings are removed before storage. */

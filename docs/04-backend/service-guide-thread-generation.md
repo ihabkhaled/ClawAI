@@ -329,3 +329,35 @@ A Thread from a chat gets the chat as `sourceConversation` (fitted per role mode
 ## Huge topics are read in parts (2026-11-28, ADR-231)
 
 A topic of up to 1,000,000 characters is accepted (DTO limit, Express body limit 16 MB). When it is longer than half of the smallest model window among the reader, authors, Judge and Critic, `TopicReader` splits it on paragraph, line or sentence boundaries, reads at most 400 parts (3 at a time, sampled evenly above that) with one metered call each of the cheapest allowed model, and replaces the topic for every later stage with the first 2,000 characters plus the notes. Failed or spend-skipped parts leave a one-line gap marker. Each part reply is saved as a checkpoint (`topic-part-<n>`), so retries do not pay again. The step log shows `TOPIC_READING` rows with `{done,total}`. Constants: `constants/topic-reading.constants.ts`.
+
+## Linear text scans (2026-11-29)
+
+Model replies (up to about 130,000 characters), fetched research pages and the topic box (up to 1,000,000 characters) are
+hostile input, and a regex that re-reads a run from every start position costs the square of that run (CodeQL
+js/polynomial-redos). Each of these is a loop now, with the same results; each has a spec that compares the old regex with
+the new code on thousands of small generated texts and times 200,000 hostile characters (budget 500 ms). Times are one
+run on the development machine, the old pattern and the new code on the same text.
+
+| Where                                                                           | Old pattern                                                | Now                     | Old at 200,000                                        | New at 200,000                                  |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------- | ----------------------------------------------------- | ----------------------------------------------- |
+| citation marker `[id]`, `[[id]]`, CJK brackets (`citation-markup.constants.ts`) | `[[...]{1,2}\s*([^...]{4,200}?)\s*[\]...]{1,2}`            | `findCitationMarkers`   | 8.3 s at 10,000, 35 s at 20,000, over 60 s at 200,000 | 4.8 ms                                          |
+| marker id split                                                                 | `/\s*[,;...]\s*/u`                                         | `splitCitationIds`      | 12.2 s                                                | 3.4 ms                                          |
+| id wrapper trim (`canonicalCitationText`)                                       | `/^[\s[\](){}...]+\|[...]+$/gu`                            | `trimWhere`             | 15.3 s                                                | 0.6 ms                                          |
+| evidence url slashes (`normalizeEvidenceUrl`)                                   | `/\/+$/u`                                                  | `trimEndWhere`          | 10.0 s                                                | 0.4 ms                                          |
+| `name = value` secrets (`step-recorder.constants.ts`)                           | `["']?\b[\w-]*(?:api[_-]?key\|token\|secret\|password)...` | `redactKeyedSecrets`    | 17.6 s                                                | 5.1 ms                                          |
+| url query strings                                                               | `(https?:\/\/[^\s"'<>?#]+)\?[^\s"'<>#]*`                   | `stripUrlQueries`       | 2.3 s                                                 | 8.6 ms                                          |
+| role reply fence (`stripCodeFence`)                                             | `^\s*```(?:json)?\s*\n([\s\S]*?)\n?```\s*$`                | `wholeCodeFenceBody`    | 4.7 s                                                 | 16.9 ms                                         |
+| formatted reply fence (`escapeFormatReply`)                                     | the same with `markdown\|md`                               | `wholeCodeFenceBody`    | 6.1 s                                                 | 17.3 ms                                         |
+| number token trailing dots (`format-guard`)                                     | `/[.,]+$/u`                                                | `trimEndWhere`          | 11.8 s                                                | 160 ms for the whole format check of that draft |
+| quoted titles in the topic (`research-hints.utility.ts`)                        | quoted-title pattern (a quote, text, then a closing quote) | `findQuotedRuns`        | 147 s                                                 | 8.9 ms                                          |
+| "repository owner/name" in the topic                                            | `...\s*:?\s+(...)`                                         | `(?:\s+\|\s*:\s+)`      | 26.8 s                                                | 0.6 ms                                          |
+| reasoning blocks (`stripReasoningBlocks`)                                       | `<(think\|...)\b[^>]*>[\s\S]*?<\/\1\s*>` and the open tag  | `removeReasoningBlocks` | 2.8 s and 2.6 s                                       | 0.3 ms                                          |
+| heading line of a draft with accepted gaps (`accepted-gaps.utility.ts`)         | `^(#{1,6})\s+(.+?)\s*#*\s*$`                               | `parseHeadingLine`      | 5.3 s at 4,000 blanks, 40 s at 6,000 (cubic)          | 4.1 ms                                          |
+
+The last four were not in the scanner's hit list. The first three were found by running every exported utility on hostile
+input. The first two sit on the user's own topic box (up to 1,000,000 characters); the third on every model reply. The
+fourth was found by the review pass (every regex literal of both services run on blank, hash, bracket and quote runs
+with a failing last character, which the scanner did not add); the heading regex has three overlapping blank runs, so a
+single model line of `# a`, many blanks and a letter cost the cube of its length. It now reuses the format guard's
+`parseHeadingLine`, which already gave the same capture for every line (`accepted-gaps.linear.spec.ts` compares them on
+40,000 generated lines).

@@ -1,6 +1,8 @@
 export const UNTITLED_PUBLICATION_TITLE = 'Untitled draft';
 export const MAX_PUBLICATION_TITLE_LENGTH = 120;
 export const MAX_PUBLICATION_SLUG_LENGTH = 60;
+/** What every run of non-letters becomes in a slug; trimmed from both ends by a loop, not `^-+|-+$`. */
+export const SLUG_SEPARATOR = '-';
 
 /** ATX heading marks run from `#` to `######`. */
 export const MAX_HEADING_LEVEL = 6;

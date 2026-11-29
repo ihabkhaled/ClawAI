@@ -7,13 +7,13 @@ import {
   PUBLICATION_EMAIL_MASK,
   PUBLICATION_EMAIL_PATTERN,
   PUBLICATION_EVIDENCE_MARKER_PATTERN,
-  PUBLICATION_IBAN_PATTERN,
   PUBLICATION_MASK,
   PUBLICATION_MASK_VISIBLE_CHARS,
   PUBLICATION_SECRET_PATTERNS,
   PUBLICATION_SSN_PATTERN,
 } from '../constants/publication-safety.constants';
 import { foldDigits } from './digit-folding.utility';
+import { blankRanges, findIbanRanges } from './publication-iban.utility';
 import { passesLuhn } from './publication-luhn.utility';
 import type {
   PublicationSafetyFindingKind,
@@ -73,10 +73,15 @@ function cardMatches(text: string): Array<[number, number]> {
   );
 }
 
-/** Where each flagged value sits in the article itself, in order and without overlaps. */
+/**
+ * Where each flagged value sits in the article itself, in order and without overlaps. A grouped
+ * IBAN is one span, separators included, and its digit groups are not read as a card or an id.
+ */
 export function findSensitiveSpans(markdown: string): PublicationSensitiveSpan[] {
   const whole = foldDigits(markdown);
   const prose = numberSearchText(whole);
+  const ibans = findIbanRanges(prose);
+  const numbers = blankRanges(prose, ibans);
   const hits: Array<{ kind: PublicationSafetyFindingKind; range: [number, number] }> = [
     ...PUBLICATION_SECRET_PATTERNS.flatMap((pattern) =>
       allMatches(pattern, whole).map((range) => ({ kind: 'SECRET' as const, range })),
@@ -85,13 +90,13 @@ export function findSensitiveSpans(markdown: string): PublicationSensitiveSpan[]
       kind: 'EMAIL' as const,
       range,
     })),
-    ...allMatches(PUBLICATION_IBAN_PATTERN, prose).map((range) => ({
-      kind: 'IBAN' as const,
+    ...ibans.map((range) => ({ kind: 'IBAN' as const, range })),
+    ...allMatches(PUBLICATION_SSN_PATTERN, numbers).map((range) => ({
+      kind: 'SSN' as const,
       range,
     })),
-    ...allMatches(PUBLICATION_SSN_PATTERN, prose).map((range) => ({ kind: 'SSN' as const, range })),
-    ...cardMatches(prose).map((range) => ({
-      kind: cardKindOf(prose.slice(range[0], range[1])),
+    ...cardMatches(numbers).map((range) => ({
+      kind: cardKindOf(numbers.slice(range[0], range[1])),
       range,
     })),
   ].sort((a, b) => a.range[0] - b.range[0] || b.range[1] - a.range[1]);

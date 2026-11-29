@@ -35,7 +35,6 @@ export const ARABIC_SCRIPT_PATTERN = /\p{Script=Arabic}/u;
 export const UNSPACED_SCRIPT_PATTERN =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
 export const LIST_MARKER_PATTERN = /^\s*(?:[-*+•]|\d+[.)])\s+/u;
-export const HEADING_PATTERN = /^(#{1,6})\s+(.+?)\s*#*\s*$/u;
 
 /** Words that carry no topic of their own in a blocker ("does not cite independent sources"). */
 export const GAP_FILLER_WORDS: readonly string[] = [

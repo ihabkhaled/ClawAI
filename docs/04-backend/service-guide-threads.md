@@ -188,7 +188,7 @@ Account deletion removes the person's comment votes and mentions, nulls `replyTo
   `THREAD_SAFETY_NOT_BLOCKED`, `THREAD_SAFETY_NOT_CONSENTABLE`, `THREAD_SAFETY_UNRESOLVABLE`. `safetyBlock` adds
   `canRedact`, `canConsent` and per-finding `consentable`; kinds add `ACCOUNT`. Migration
   `20261129120000_threads_safety_consents` (hashes only).
-- **Safety scan.** Secrets and e-mails: whole text. Card, SSN, IBAN: prose only (link targets, bare URLs and evidence markers are removed first); a card needs word edges and a Luhn pass, digits of any script are folded. A blocked `DRAFT` stays editable: `POST thread-publications/:id/revisions` accepts a `DRAFT` that holds a stored revision, answers `REVIEW_REQUIRED` with `findings[{ reason, kind: SECRET|EMAIL|CARD|SSN|IBAN, excerpt }]` when the new text still trips the scan (secrets and cards masked), and `GET generation-state` returns `safetyBlock` with the newest stored text. A passing review moves the publication to `READY_FOR_REVIEW`.
+- **Safety scan.** Secrets and e-mails: whole text. Card, SSN, IBAN: prose only (link targets, bare URLs and evidence markers are removed first); a card needs word edges and a Luhn pass, digits of any script are folded. An IBAN is an unbroken `CC00...` shape or one written in groups (spaces, no-break spaces or hyphens: `EG38 0019 0005 0000 0000 2631 8000 2`, `GB29-NWBK-6016-1331-9268-19`), the grouped form only with its country's exact length and a valid ISO 13616 mod-97 check (2026-11-29, ADR-236 addendum). A blocked `DRAFT` stays editable: `POST thread-publications/:id/revisions` accepts a `DRAFT` that holds a stored revision, answers `REVIEW_REQUIRED` with `findings[{ reason, kind: SECRET|EMAIL|CARD|SSN|IBAN, excerpt }]` when the new text still trips the scan (secrets and cards masked), and `GET generation-state` returns `safetyBlock` with the newest stored text. A passing review moves the publication to `READY_FOR_REVIEW`.
 - **Topic.** `THREAD_TOPIC_INVALID` now means fewer than 10 letters or numbers (4 for Chinese, Japanese or Korean), counted per user-perceived character, or an unsavable character.
 - **Slug.** Combining marks stay (Devanagari, Thai, Tamil, Bengali, Arabic harakat, Hebrew niqqud); 60 code points of title, cut per grapheme, plus `-` and 8 id characters.
 - **Recommended team.** `models[].status` may be `DEGRADED` (with `recentHealth { successRate, samples }`): usable, never preselected, ranked after healthy models. Non-chat names and `REMOVED`/`UNEXPOSED`/non-`CHAT` catalog rows never reach the picker data.
@@ -233,3 +233,28 @@ Format passes: only `FORMATTED` counts toward the 3-a-day limit; skips and failu
 Reading the owner state, submitting an edit and publishing each first record the verdict of a finished edit review.
 The owner state carries `pendingRevisionId` while a review still runs. Submitting another edit then answers
 `409 THREAD_REVISION_REVIEW_IN_PROGRESS`. A review whose job no longer exists is closed as failed.
+
+## Linear text scans and grouped IBANs (2026-11-29)
+
+**Slow regex work.** A regex that re-reads a run from every start position (`/[...]+$/`, `/^-+|-+$/`, `/\/+$/`, a `\s*` that
+crosses lines) cost the square of the run: 10 to 28 seconds of blocked event loop for 200,000 characters (CodeQL
+js/polynomial-redos). They are loops now, with the same results, and each has a spec that compares the old regex with the
+new code on thousands of small generated texts and times 200,000 hostile characters (budget 500 ms). Times are one run on
+the development machine, the old pattern and the new code on the same text.
+
+| Where                                                                                        | Old pattern                                  | Now                         | Old at 200,000 | New at 200,000        |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------- | --------------------------- | -------------- | --------------------- |
+| translation link trim (`translation-output.utility.ts`)                                      | `/[.,;:!?]+$/u`                              | `trimEndWhere`              | 14.9 s         | 11.5 ms (whole check) |
+| non-ASCII host trim (`publication-translation.constants.ts`)                                 | `/[\p{P}\p{S}]+$/u`                          | `trimEndWhere`              | 24.2 s         | 19.8 ms (whole check) |
+| reference definitions (`definition-destinations.utility.ts`)                                 | `^\s*\[[^\]\n]+\]:\s*<?(\S+?)>?\s*$` (`gmu`) | one pass                    | 27.9 s         | 7.2 ms                |
+| base URL, citation URL slashes (`translation-model.client.ts`, `citation-marker.utility.ts`) | `/\/+$/u`                                    | `trimEndWhere`              | 10.0 s         | 0.1 ms                |
+| slug dashes (`derivePublicationSlug`)                                                        | `/^-+\|-+$/gu`, `/-+$/gu`                    | `trimWhere`, `trimEndWhere` | 17.9 s, 17.5 s | 2.5 ms                |
+| board excerpt links (`publicationExcerpt`)                                                   | `/!?\[([^\]]*)\]\([^)]*\)/gu`                | `dropLinkTargets`           | 22.0 s         | 0.3 ms                |
+
+**Grouped IBANs (ADR-236 addendum).** Before, only an unbroken IBAN was detected; one written in groups passed the scan.
+`findIbanRanges` (`publication-iban.utility.ts`) now also reads groups separated by one space, no-break or thin space, or
+hyphen, when the number has exactly its country's length (`IBAN_LENGTH_BY_COUNTRY`) and the mod-97 remainder is 1. The
+span is the whole written number, so the owner's Hide replaces it whole (`EG••••0002`) and Keep records one hash (spacing,
+dashes and case are ignored). A grouped IBAN's digit groups are blanked before the card and national-id scans. Phone
+numbers, invoice numbers, dates and card-like runs do not pass the length and checksum. The scan of 200,000 characters of
+`DE89 ` repeated takes 65 ms, a whole safety scan of a 200,000 character hostile article 79 ms.

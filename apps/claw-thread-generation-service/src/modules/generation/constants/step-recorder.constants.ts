@@ -117,15 +117,51 @@ export const STEP_MESSAGE_CODES: ReadonlyArray<{ fragment: string; code: string 
   { fragment: 'Model catalog rejected', code: 'MODEL_CATALOG_REJECTED' },
 ];
 
+/** Prefixed key shapes; each match ends at its run, so these stay linear. */
 export const STEP_SECRET_PATTERNS: readonly RegExp[] = [
   /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}/gu,
   /\bAIza[A-Za-z0-9_-]{20,}/gu,
   /\bgh[pousr]_[A-Za-z0-9]{20,}/gu,
   /\bBearer\s+[A-Za-z0-9._~+/=-]{10,}/giu,
-  /["']?\b[\w-]*(?:api[_-]?key|token|secret|password)\b["']?\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"|'[^']*'|\S+)/giu,
 ];
 
-export const STEP_URL_QUERY_PATTERN = /(https?:\/\/[^\s"'<>?#]+)\?[^\s"'<>#]*/gu;
+/**
+ * `name = value` secrets, applied after the patterns above by `redactKeyedSecrets`: the same matches
+ * as the regex it replaced, `["']?\b[\w-]*(?:api[_-]?key|token|secret|password)\b["']?\s*[:=]\s*`
+ * followed by a `"..."` (escapes allowed), `'...'` or non-blank value (`giu`), which cost the square of
+ * a long word-and-hyphen run (2026-11-29: 24.6 s at 200,000 characters). The key word must end the
+ * run of word characters and hyphens; the run is read once.
+ */
+export const STEP_SECRET_KEY_SUFFIX = /(?:api[_-]?key|token|secret|password)$/iu;
+/** The longest key word (`password`), so the suffix test reads at most this many characters. */
+export const STEP_SECRET_KEY_MAX_CHARS = 8;
+/** One character of `[\w-]` / of `\w`, read with the `iu` flags (they add U+017F long s and U+212A Kelvin sign). */
+export const STEP_SECRET_RUN_CHARACTER = /^[\w-]$/iu;
+export const STEP_SECRET_WORD_CHARACTER = /^\w$/iu;
+export const STEP_SECRET_QUOTES: ReadonlySet<string> = new Set(['"', "'"]);
+export const STEP_SECRET_ASSIGNMENT: ReadonlySet<string> = new Set([':', '=']);
+export const STEP_SECRET_DOUBLE_QUOTE = '"';
+export const STEP_SECRET_SINGLE_QUOTE = "'";
+export const STEP_SECRET_ESCAPE = '\\';
+/** What the regex `.` does not match after an escape: the line terminators. */
+export const STEP_SECRET_LINE_TERMINATORS: ReadonlySet<string> = new Set([
+  '\n',
+  '\r',
+  '\u2028',
+  '\u2029',
+]);
+
+/**
+ * URL query strings are removed by `stripUrlQueries`: the same result as replacing the regex
+ * `(https?:\/\/[^\s"'<>?#]+)\?[^\s"'<>#]*` (`gu`) with its first group, which re-scanned a long
+ * `http://` run with no `?` from every `http` in it (2026-11-29: 3.8 s at 200,000 characters).
+ */
+export const STEP_URL_SCHEMES: readonly string[] = ['https://', 'http://'];
+export const STEP_URL_SCHEME_START = 'http';
+export const STEP_URL_QUERY_MARK = '?';
+/** Characters (besides blanks) that end a url's path; the query ends at all but `?`. */
+export const STEP_URL_PATH_STOPS: ReadonlySet<string> = new Set(['"', "'", '<', '>', '?', '#']);
+export const STEP_URL_QUERY_STOPS: ReadonlySet<string> = new Set(['"', "'", '<', '>', '#']);
 
 /**
  * Failures the platform caused, so a job that ends this way with no draft does not consume the

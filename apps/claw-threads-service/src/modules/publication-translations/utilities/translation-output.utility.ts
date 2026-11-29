@@ -1,21 +1,31 @@
+import { trimEndWhere } from '../../../common/utilities/trim-characters.utility';
 import {
   MARKDOWN_CODE_FENCE,
   TRANSLATION_BODY_MARKER,
   TRANSLATION_BROAD_LINK_PATTERN,
-  TRANSLATION_DEFINITION_DESTINATION_PATTERN,
   TRANSLATION_HTML_TAG_PATTERN,
   TRANSLATION_INLINE_DESTINATION_PATTERN,
+  TRANSLATION_LINK_TRAILING_CHARACTERS,
   TRANSLATION_MAX_LENGTH_RATIO,
   TRANSLATION_MIN_LENGTH_RATIO,
   TRANSLATION_NON_ASCII_HOST_START,
   TRANSLATION_REASONING_TAGS,
   TRANSLATION_SCRIPT_URL,
   TRANSLATION_TITLE_MARKER,
-  TRANSLATION_TRAILING_PUNCTUATION,
+  TRANSLATION_TRAILING_PUNCTUATION_CHARACTER,
   TRANSLATION_URL_PATTERN,
   TRANSLATION_WRAPPER_OPENERS,
   TRANSLATION_WWW_PATTERN,
 } from '../constants/publication-translation.constants';
+import { definitionDestinations } from './definition-destinations.utility';
+
+function isLinkTrailingCharacter(codePoint: string): boolean {
+  return codePoint.length === 1 && TRANSLATION_LINK_TRAILING_CHARACTERS.includes(codePoint);
+}
+
+function isTrailingPunctuation(codePoint: string): boolean {
+  return TRANSLATION_TRAILING_PUNCTUATION_CHARACTER.test(codePoint);
+}
 
 /**
  * The answer after a reasoning block. The notes inside it repeat the markers and half the text, so
@@ -78,8 +88,9 @@ export function isPlausibleTranslation(source: string, translated: string): bool
   );
 }
 
+/** Lower-cased, trailing sentence punctuation trimmed by a loop (`/[.,;:!?]+$/u` cost the square of a dot run). */
 function normaliseLink(link: string): string {
-  return link.toLowerCase().replace(/[.,;:!?]+$/u, '');
+  return trimEndWhere(link.toLowerCase(), isLinkTrailingCharacter);
 }
 
 /**
@@ -94,9 +105,7 @@ function linksOf(text: string): Set<string> {
     ...(text.match(TRANSLATION_URL_PATTERN) ?? []),
     ...(text.match(TRANSLATION_WWW_PATTERN) ?? []),
     ...[...text.matchAll(TRANSLATION_INLINE_DESTINATION_PATTERN)].map((match) => match[1] ?? ''),
-    ...[...text.matchAll(TRANSLATION_DEFINITION_DESTINATION_PATTERN)].map(
-      (match) => match[1] ?? '',
-    ),
+    ...definitionDestinations(text),
   ].filter((link) => link !== '' && !link.startsWith('#'));
   return new Set(found.map(normaliseLink));
 }
@@ -106,9 +115,7 @@ function foreignHostLinksOf(text: string): Set<string> {
   const runs = (text.match(TRANSLATION_BROAD_LINK_PATTERN) ?? []).filter((run) =>
     TRANSLATION_NON_ASCII_HOST_START.test(run),
   );
-  return new Set(
-    runs.map((run) => run.toLowerCase().replace(TRANSLATION_TRAILING_PUNCTUATION, '')),
-  );
+  return new Set(runs.map((run) => trimEndWhere(run.toLowerCase(), isTrailingPunctuation)));
 }
 
 /**

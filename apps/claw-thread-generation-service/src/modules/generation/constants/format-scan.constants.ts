@@ -27,7 +27,11 @@ export const HTML_TAG_NAME_START = /^[a-z]$/iu;
 /** A 16-hex evidence id in brackets that is not a link label; ids are matched with a minimum length. */
 export const UNKNOWN_MARKER_PATTERN = /\[([0-9a-f]{8,})\](?!\()/giu;
 export const NUMBER_PATTERN = /\d[\d.,]*/gu;
-export const TRAILING_NUMBER_PUNCTUATION = /[.,]+$/u;
+/**
+ * Stripped from a number's end by a loop: the regex `/[.,]+$/u` re-scanned a run of dots inside a
+ * number from every dot (2026-11-29: 17.6 s for one 200,000-character number token).
+ */
+export const TRAILING_NUMBER_PUNCTUATION_CHARACTERS = '.,';
 export const MARKUP_CHARACTERS_PATTERN = /[|>*_`~[\]()#]|:?-{3,}:?/gu;
 export const PERCENT = 100;
 

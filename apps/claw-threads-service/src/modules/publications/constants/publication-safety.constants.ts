@@ -23,7 +23,11 @@ export const PUBLICATION_EMAIL_PATTERN =
 export const PUBLICATION_CARD_CANDIDATE_PATTERN =
   /(?<![\p{L}\p{N}_])\d[\d -]{11,21}\d(?![\p{L}\p{N}_])/gu;
 export const PUBLICATION_SSN_PATTERN = /(?<![\p{L}\p{N}_])\d{3}-\d{2}-\d{4}(?![\p{L}\p{N}_])/u;
-export const PUBLICATION_IBAN_PATTERN = /\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/u;
+/**
+ * An unbroken IBAN shape. Grouped IBANs (`DE89 3704 0044 0532 0130 00`) are found by
+ * `findIbanRanges`, which also checks their country length and mod-97 checksum (ADR-236 addendum).
+ */
+export const PUBLICATION_IBAN_PATTERN = /\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/gu;
 
 /**
  * Payment card networks by prefix and length. A checksum number matching none of these is treated

@@ -3,6 +3,7 @@ import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
 import { z } from 'zod';
 
 import { AppConfig } from '../../../app/config/app.config';
+import { trimEndWhere } from '../../../common/utilities/trim-characters.utility';
 import {
   GEMINI_DEFAULT_BASE_URL,
   GEMINI_OPENAI_COMPAT_SUFFIX,
@@ -14,6 +15,7 @@ import {
   TRANSLATION_MAX_OUTPUT_TOKENS,
   TRANSLATION_MODEL_CHAIN,
   TRANSLATION_MODEL_TIMEOUT_MS,
+  URL_PATH_SEPARATOR,
 } from '../constants/publication-translation.constants';
 import type { TranslationModelRef } from '../types/publication-translation.types';
 
@@ -133,9 +135,14 @@ export class TranslationModelClient {
   }
 }
 
+/** A base URL without its trailing slashes, trimmed by a loop (`/\/+$/u` cost the square of a slash run). */
+function withoutTrailingSlashes(baseUrl: string): string {
+  return trimEndWhere(baseUrl, (codePoint) => codePoint === URL_PATH_SEPARATOR);
+}
+
 /** Gemini's OpenAI-compatible surface lives under `/openai` of the connector's base URL. */
 function openAiBase(baseUrl: string): string {
-  const trimmed = baseUrl.replace(/\/+$/u, '');
+  const trimmed = withoutTrailingSlashes(baseUrl);
   return trimmed.endsWith(GEMINI_OPENAI_COMPAT_SUFFIX)
     ? trimmed
     : `${trimmed}${GEMINI_OPENAI_COMPAT_SUFFIX}`;
@@ -143,6 +150,6 @@ function openAiBase(baseUrl: string): string {
 
 /** Ollama's native chat API lives under `/api`. */
 function ollamaBase(baseUrl: string): string {
-  const trimmed = baseUrl.replace(/\/+$/u, '');
+  const trimmed = withoutTrailingSlashes(baseUrl);
   return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
 }

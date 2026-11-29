@@ -1,3 +1,4 @@
+import { trimEndWhere } from '../../../common/utilities/trim-characters.utility';
 import {
   BARE_URL_START,
   INTERNAL_ID,
@@ -7,6 +8,7 @@ import {
   MARKER_SEPARATOR,
   URL_ID_SEPARATORS,
   URL_MAX_CHARS,
+  URL_PATH_SEPARATOR,
 } from '../constants/citation-marker.constants';
 import type { MarkerCitation } from '../types/citation-marker.types';
 import { foldDigits } from './digit-folding.utility';
@@ -17,8 +19,9 @@ function normaliseToken(token: string): string {
     .toLowerCase();
 }
 
+/** Trailing slashes trimmed by a loop (`/\/+$/u` cost the square of a long slash run). */
 function normaliseUrl(url: string): string {
-  return url.trim().replace(/\/+$/u, '').toLowerCase();
+  return trimEndWhere(url.trim(), (codePoint) => codePoint === URL_PATH_SEPARATOR).toLowerCase();
 }
 
 function ordinalIndex(citations: readonly MarkerCitation[]): {

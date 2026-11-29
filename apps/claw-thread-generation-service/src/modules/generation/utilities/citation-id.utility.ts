@@ -4,10 +4,17 @@ import {
   DECIMAL_DIGIT_PATTERN,
   DIGIT_BLOCK_LENGTH,
   DIGIT_BLOCK_ZEROS,
-  ID_WRAPPER_PATTERN,
+  ID_WRAPPER_CHARACTERS,
   INVISIBLE_MARKS_PATTERN,
   TRACKING_PARAM_PATTERN,
+  URL_PATH_SEPARATOR,
 } from '../constants/citation-markup.constants';
+import { trimEndWhere, trimWhere } from './trim-characters.utility';
+import { isWhitespace } from './whitespace.utility';
+
+function isIdWrapper(character: string): boolean {
+  return ID_WRAPPER_CHARACTERS.has(character) || isWhitespace(character);
+}
 
 function foldDigit(char: string): string {
   const code = char.codePointAt(0) ?? 0;
@@ -28,7 +35,7 @@ export function canonicalCitationText(raw: string): string {
     .normalize('NFKC')
     .replaceAll(CJK_BRACKET_PATTERN, (char) => BRACKET_FOLD.get(char) ?? char)
     .replaceAll(DECIMAL_DIGIT_PATTERN, foldDigit);
-  return folded.replaceAll(ID_WRAPPER_PATTERN, '');
+  return trimWhere(folded, isIdWrapper);
 }
 
 /**
@@ -43,7 +50,7 @@ export function normalizeEvidenceUrl(raw: string): string {
       if (TRACKING_PARAM_PATTERN.test(key)) url.searchParams.delete(key);
     }
     url.searchParams.sort();
-    const path = url.pathname.replace(/\/+$/u, '');
+    const path = trimEndWhere(url.pathname, (character) => character === URL_PATH_SEPARATOR);
     const query = url.searchParams.toString();
     return `${url.hostname.toLowerCase().replace(/^www\./u, '')}${url.port}${path}${query ? `?${query}` : ''}`;
   } catch {

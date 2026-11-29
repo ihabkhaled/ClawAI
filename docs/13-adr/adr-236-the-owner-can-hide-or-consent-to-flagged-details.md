@@ -30,5 +30,7 @@
 ## Consequences
 
 - Account numbers that happen to use a card network's prefix and length can only be hidden, not kept.
-- IBANs written with spaces are not detected by the scan at all (unchanged, known gap).
+- Addendum 2026-11-29: an IBAN written in groups (spaces, no-break or thin spaces, or hyphens) is now detected with a
+  linear scan, checked with the ISO 13616 mod-97 checksum and per-country length, and redacted as one span. Still missed:
+  an IBAN hard-wrapped across lines, written with two separators in a row, or with a first group under 4 characters.
 - Reversal: remove the consent route; stored hashes then stop mattering and the scan blocks again on the next edit.

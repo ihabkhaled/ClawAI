@@ -2,7 +2,6 @@ import {
   PUBLICATION_CARD_CANDIDATE_PATTERN,
   PUBLICATION_EMAIL_PATTERN,
   PUBLICATION_FINDING_CONTEXT_CHARS,
-  PUBLICATION_IBAN_PATTERN,
   PUBLICATION_MAX_FINDINGS,
   PUBLICATION_REASON_ORDER,
   PUBLICATION_SECRET_PATTERNS,
@@ -10,6 +9,7 @@ import {
 } from '../constants/publication-safety.constants';
 import { resolveCitationMarkers } from './citation-marker.utility';
 import { foldDigits } from './digit-folding.utility';
+import { blankRanges, findIbanRanges } from './publication-iban.utility';
 import { passesLuhn } from './publication-luhn.utility';
 import {
   cardKindOf,
@@ -78,7 +78,10 @@ function collectFindings(markdown: string, urls: readonly string[]): Publication
   if (email) {
     add('EMAIL', excerptAround(full, email.index, email.index + email[0].length, email[0]));
   }
-  for (const candidate of prose.matchAll(PUBLICATION_CARD_CANDIDATE_PATTERN)) {
+  // A grouped IBAN's digit groups are not also a card or a national id (same rule as the spans).
+  const ibans = findIbanRanges(prose);
+  const numbers = blankRanges(prose, ibans);
+  for (const candidate of numbers.matchAll(PUBLICATION_CARD_CANDIDATE_PATTERN)) {
     if (passesLuhn(candidate[0].replaceAll(/\D/gu, ''))) {
       const end = candidate.index + candidate[0].length;
       add(
@@ -87,10 +90,10 @@ function collectFindings(markdown: string, urls: readonly string[]): Publication
       );
     }
   }
-  const ssn = PUBLICATION_SSN_PATTERN.exec(prose);
+  const ssn = PUBLICATION_SSN_PATTERN.exec(numbers);
   if (ssn) add('SSN', excerptAround(prose, ssn.index, ssn.index + ssn[0].length, ssn[0]));
-  const iban = PUBLICATION_IBAN_PATTERN.exec(prose);
-  if (iban) add('IBAN', excerptAround(prose, iban.index, iban.index + iban[0].length, iban[0]));
+  const iban = ibans.at(0);
+  if (iban) add('IBAN', excerptAround(prose, iban[0], iban[1], prose.slice(iban[0], iban[1])));
   return findings;
 }
 

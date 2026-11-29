@@ -44,6 +44,8 @@ export const TRANSLATION_MAX_LENGTH_RATIO = 5;
 
 export const TRANSLATION_CONNECTOR_CONFIG_PATH = '/api/v1/internal/connectors/config';
 export const GEMINI_OPENAI_COMPAT_SUFFIX = '/openai';
+/** Trimmed from a connector base URL's end before a path is added. */
+export const URL_PATH_SEPARATOR = '/';
 export const GEMINI_DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 export const OLLAMA_DEFAULT_BASE_URL = 'https://ollama.com';
 export const OLLAMA_CONNECTOR = 'OLLAMA';
@@ -105,12 +107,36 @@ export const TRANSLATION_WWW_PATTERN = /\bwww\.[\w.~:/?#@!$&*+,;=%-]+/giu;
 export const TRANSLATION_BROAD_LINK_PATTERN = /(?:\/\/|\bwww\.)[^\s)\]>"'<]+/giu;
 /** The start of a link whose host begins with a non-ASCII letter (internationalised or look-alike). */
 export const TRANSLATION_NON_ASCII_HOST_START = /^(?:\/\/|www\.)(?=\P{ASCII})[\p{L}\p{N}\p{M}]/iu;
-/** Punctuation and symbols that end a sentence, not a link, after a non-ASCII host. */
-export const TRANSLATION_TRAILING_PUNCTUATION = /[\p{P}\p{S}]+$/u;
+/**
+ * One punctuation mark or symbol (a code point); a run of them ends a sentence, not a link, after a
+ * non-ASCII host. Trimmed from the run's end by a loop: `/[\p{P}\p{S}]+$/u` cost the square of a
+ * long punctuation run inside a link (2026-11-29: 19.6 s at 200,000 characters).
+ */
+export const TRANSLATION_TRAILING_PUNCTUATION_CHARACTER = /^[\p{P}\p{S}]$/u;
+/** Trimmed from the end of an ASCII link before two links are compared. */
+export const TRANSLATION_LINK_TRAILING_CHARACTERS = '.,;:!?';
 /** The destination of `[text](dest)`. */
 export const TRANSLATION_INLINE_DESTINATION_PATTERN = /\]\(\s*<?([^)\s>]+)/gu;
-/** The destination of a reference definition, `[ref]: dest`, at the start of a line. */
-export const TRANSLATION_DEFINITION_DESTINATION_PATTERN = /^\s*\[[^\]\n]+\]:\s*<?(\S+?)>?\s*$/gmu;
+/**
+ * The destination of a reference definition, `[ref]: dest`, at the start of a line, read by
+ * `definitionDestinations`: the same captures as `^\s*\[[^\]\n]+\]:\s*<?(\S+?)>?\s*$` (`gmu`), whose
+ * blanks before the bracket and after the destination cross lines; that regex cost the square of a
+ * run of empty lines (2026-11-29: 24.0 s for 200,000 line breaks).
+ */
+export const TRANSLATION_DEFINITION_OPEN = '[';
+export const TRANSLATION_DEFINITION_CLOSE = ']';
+export const TRANSLATION_DEFINITION_COLON = ':';
+export const TRANSLATION_DEFINITION_ANGLE_OPEN = '<';
+export const TRANSLATION_DEFINITION_ANGLE_CLOSE = '>';
+/** The one line terminator a label cannot hold. */
+export const TRANSLATION_DEFINITION_LINE_FEED = '\n';
+/** Where `^` and `$` stand with the `m` flag: after and before these. */
+export const TRANSLATION_LINE_TERMINATORS: ReadonlySet<string> = new Set([
+  '\n',
+  '\r',
+  '\u2028',
+  '\u2029',
+]);
 /** The start of an HTML tag. A translation may keep the tags the source has, never add any. */
 export const TRANSLATION_HTML_TAG_PATTERN = /<[A-Za-z/!]/gu;
 export const TRANSLATION_SCRIPT_URL = 'javascript:';

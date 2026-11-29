@@ -106,11 +106,11 @@
     },
     "claw-thread-generation-service": {
       "runner": "vitest",
-      "testFiles": 103
+      "testFiles": 109
     },
     "claw-threads-service": {
       "runner": "vitest",
-      "testFiles": 142
+      "testFiles": 147
     },
     "claw-workspace-service": {
       "runner": "vitest",
@@ -118,5 +118,5 @@
     }
   },
   "generated": true,
-  "total": 3248
+  "total": 3259
 }

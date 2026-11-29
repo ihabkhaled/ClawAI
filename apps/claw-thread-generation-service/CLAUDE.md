@@ -263,6 +263,38 @@ The topic box takes up to 1,000,000 characters (`TOPIC_MAX_LENGTH` in `constants
 - The first pass interleaves English and local queries (so a spend stop keeps both), at most
   `RESEARCH_QUERIES_WITH_LOCAL_MAX` = 12; without local queries it is the old 6. Gap passes are unchanged.
 - `ResearchClient.run(..., locale)` sends `filters: { language, country }`; research-service sets Google `hl`/`gl`
-  and SearXNG `language`. Brave keeps `us` (its supported country list is partial).
+  and SearXNG `language`. Brave gets the same country when it is in the research service `BRAVE_SEARCH_COUNTRIES` list, else `us`.
 - The bundle keeps up to 45 sources (was 30) in the same 100,000 characters (half the gateway prompt limit).
 - QA: `scripts/qa/live-thread-local-research.mjs` (local only; cancels after research).
+
+## Linear text scans for model replies, fetched pages and the topic (2026-11-29)
+
+Model replies (up to about 130,000 characters), fetched research pages and the topic box (up to 1,000,000 characters)
+are hostile input. A regex that re-reads a run from every start position (an end-anchored class like `[.,]+$`, a lazy
+`[\s\S]*?` before an anchor, `\s*` on both sides of a body, `\s*:?\s+`, `[^"]+` after an opening quote that can repeat)
+costs the square of the run: 2 to 18 seconds of blocked worker per 200,000 characters, over a minute for the citation
+marker and 147 seconds for quoted titles in the topic. Replaced by loops with the same results (CodeQL js/polynomial-redos):
+
+- `findCitationMarkers` / `replaceCitationMarkers` (`citation-marker-scan.utility.ts`): `[id]`, `[[id]]` and the CJK
+  bracket forms, one pass; `splitCitationIds`; `canonicalCitationText` and `normalizeEvidenceUrl` trim with
+  `trim-characters.utility.ts` (`trimStartWhere`, `trimEndWhere`, `trimWhere`).
+- `wholeCodeFenceBody` (`whole-code-fence.utility.ts`) behind `stripCodeFence` and `escapeFormatReply`: a fence that
+  wraps the whole reply, found from both ends.
+- `redactKeyedSecrets` (`name = value` secrets) and `stripUrlQueries` behind `redactSensitiveText` / `toExcerpt`; the
+  prefixed key shapes stay regexes (each match ends at its run). The format guard trims a number's trailing dots and commas
+  with a loop.
+- `findQuotedRuns` (`quoted-run-scan.utility.ts`, quoted titles in the topic) and the repository hint pattern
+  `(?:\s+|\s*:\s+)` (`research-queries.constants.ts`): both ran on the whole topic.
+- `stripReasoningBlocks` (`reasoning-tag-scan.utility.ts`): `<think>...</think>` blocks, the last closing tag and the
+  first opening tag, with the closing tags listed once; an opening tag with no `>` or no closing tag no longer rescans
+  the rest of the reply. The `iu` case folding is kept (`ſ` is `s`, the Kelvin sign is `k`).
+- A heading line of a model draft is read by `parseHeadingLine` (`format-markdown-scan.utility.ts`), also in
+  `limitationsSections` (accepted gaps): the regex it replaced there, `^(#{1,6})\s+(.+?)\s*#*\s*$`, had three overlapping
+  blank runs and cost the cube of a line of blanks (5.3 s at 4,000). Never read a heading with a regex.
+- A new pattern on such text goes through these helpers or a bounded quantifier. A regex whose tail can fail on the last
+  character (`\s*$`, `#*$`, a closing bracket) must be tried on a long run WITH a failing last character; a run that
+  ends the text matches at once and hides the cost. Every scan has a spec that runs the old
+  regex and the new code on thousands of small generated texts (equal results) and times 200,000 hostile characters
+  (budget 500 ms): `citation-markup.linear.spec.ts`, `code-fence.linear.spec.ts`, `redact-excerpt.linear.spec.ts`,
+  `research-hints.linear.spec.ts`, `reasoning-blocks.linear.spec.ts`, `accepted-gaps.linear.spec.ts`.
+- QA: `docs/qa-evidence/2026-11-29-threads-linear-text.md`.

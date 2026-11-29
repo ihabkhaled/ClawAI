@@ -8,7 +8,7 @@ import {
   MARKUP_CHARACTERS_PATTERN,
   NUMBER_PATTERN,
   PERCENT,
-  TRAILING_NUMBER_PUNCTUATION,
+  TRAILING_NUMBER_PUNCTUATION_CHARACTERS,
   UNKNOWN_MARKER_PATTERN,
 } from '../constants/format-scan.constants';
 import { FormatViolation } from '../constants/format-violation.constants';
@@ -25,6 +25,11 @@ import {
   proseLines,
   stripLineMarkers,
 } from './format-markdown-scan.utility';
+import { trimEndWhere } from './trim-characters.utility';
+
+function isNumberPunctuation(character: string): boolean {
+  return character !== '' && TRAILING_NUMBER_PUNCTUATION_CHARACTERS.includes(character);
+}
 
 /** How many times `[id]` appears as a citation marker (not as a link label `[id](url)`). */
 function markerCount(text: string, id: string): number {
@@ -58,7 +63,7 @@ function countNumbers(markdown: string, evidenceIds: readonly string[]): Map<str
   const counts = new Map<string, number>();
   const text = foldDigits(withoutMarkersAndUrls(markdown, evidenceIds));
   for (const raw of text.match(NUMBER_PATTERN) ?? []) {
-    const token = raw.replace(TRAILING_NUMBER_PUNCTUATION, '');
+    const token = trimEndWhere(raw, isNumberPunctuation);
     counts.set(token, (counts.get(token) ?? 0) + 1);
   }
   return counts;

@@ -38,3 +38,9 @@ export type TranslationPassCounts = { claimed: number; ready: number; failed: nu
 
 /** One model reply: its text and the model that wrote it. */
 export type TranslationReply = { content: string; model: string };
+
+/** A reference definition found by `definitionDestinations`: its destination and where the match ends. */
+export type DefinitionMatch = { destination: string; end: number };
+
+/** The first stop character at or after `from` is at `at` (a scan result reused by later lookups). */
+export type ScanMemo = { from: number; at: number };

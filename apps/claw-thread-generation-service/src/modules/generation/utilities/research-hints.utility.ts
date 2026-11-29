@@ -9,7 +9,6 @@ import {
   OPEN_BRACKETS,
   QUOTED_TITLE_MAX_CHARS,
   QUOTED_TITLE_MIN_CHARS,
-  QUOTED_TITLE_PATTERN,
   REPOSITORY_NAME_PATTERN,
   RESEARCH_HINT_QUERIES_MAX,
   RESEARCH_HINT_TRAIL_CHARS,
@@ -20,6 +19,7 @@ import {
   UPPER_LATIN_WORD_PATTERN,
   YEAR_PATTERN,
 } from '../constants/research-queries.constants';
+import { findQuotedRuns } from './quoted-run-scan.utility';
 import { clampQuery } from './research-text.utility';
 
 function trimEnd(text: string, chars: string): string {
@@ -102,11 +102,9 @@ function authorYearQueries(segment: string): string[] {
 }
 
 function quotedTitles(segment: string): string[] {
-  return [...segment.matchAll(QUOTED_TITLE_PATTERN)]
-    .map((match) => match[1] ?? '')
-    .filter(
-      (title) => title.length >= QUOTED_TITLE_MIN_CHARS && title.length <= QUOTED_TITLE_MAX_CHARS,
-    );
+  return findQuotedRuns(segment).filter(
+    (title) => title.length >= QUOTED_TITLE_MIN_CHARS && title.length <= QUOTED_TITLE_MAX_CHARS,
+  );
 }
 
 /**

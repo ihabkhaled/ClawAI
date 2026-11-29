@@ -11,7 +11,6 @@ import {
   GAP_MATCH_MIN_SHARE_UNSPACED,
   GAP_WORD_MIN_CHARS,
   GAP_WORD_STEM_CHARS,
-  HEADING_PATTERN,
   LIMITATIONS_HEADING_KEYWORDS,
   LIST_MARKER_PATTERN,
   UNSPACED_SCRIPT_PATTERN,
@@ -25,6 +24,7 @@ import {
 } from '../constants/evidence-gap.constants';
 import type { AcceptedGapSplit, MarkdownSection } from '../types/accepted-gaps.types';
 import { foldForMatch, isEvidenceGapBlocker } from './classify-blocker.utility';
+import { parseHeadingLine } from './format-markdown-scan.utility';
 
 export function stripControlCharacters(text: string): string {
   return [...text]
@@ -148,12 +148,13 @@ function limitationsSections(markdown: string, locale: Locale): MarkdownSection[
   const sections: MarkdownSection[] = [];
   let open: MarkdownSection | null = null;
   for (const line of markdown.split(/\r?\n/u)) {
-    const heading = HEADING_PATTERN.exec(line);
+    // A linear read: the regex this replaced, `^(#{1,6})\s+(.+?)\s*#*\s*$`, cost the cube of a blank
+    // run after the title (2026-11-29: 5.3 s for 4,000 blanks, so minutes for a model's long line).
+    const heading = parseHeadingLine(line);
     if (heading) {
-      const [, hashes = '#', rawTitle = ''] = heading;
-      const level = hashes.length;
+      const { level } = heading;
       if (open && level <= open.level) open = null;
-      const title = foldForMatch(rawTitle);
+      const title = foldForMatch(heading.text);
       if (!open && keywords.some((keyword) => title.includes(keyword))) {
         open = { level, items: [] };
         sections.push(open);

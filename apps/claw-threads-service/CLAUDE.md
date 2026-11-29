@@ -238,3 +238,36 @@ A plan with `ALLOW_COST_CLASSES` refuses every model when `isModelAllowedForUsag
 - Reviewed drafts (Judge 80+, Critic 75+) get a new approved revision; others go through `editRevision`.
 - Never log values; the log line carries the id and a count.
 - QA: `scripts/qa/live-thread-safety-resolution.mjs` (local only).
+
+## Linear text scans and grouped IBANs (2026-11-29, ADR-236 addendum)
+
+- **No end-anchored character-class regex on text a user, a model or a fetched page controls.** `/[...]+$/`,
+  `/^-+|-+$/`, `/\/+$/` and a `\s*` that crosses lines are retried from every position of a run that does not reach the
+  end, so a run of 200,000 characters cost 10 to 28 seconds of blocked event loop (CodeQL js/polynomial-redos). Use
+  `common/utilities/trim-characters.utility.ts` (`trimStartWhere`, `trimEndWhere`, `trimWhere`: one code point at a time,
+  a loop from the end), `dropLinkTargets` (a Markdown link becomes its text only, board excerpt and title),
+  `definitionDestinations` (`[ref]: dest` lines of a translation) and the scans named in their own notes. Never go back
+  to the regex; a new trim goes through the same helper.
+- **Fixed here:** `translation-output` link and punctuation trims, the translation link-definition regex, base-URL and
+  citation-url slash trims (`translation-model.client.ts`, `citation-marker.utility.ts`), the slug dash trims
+  (`derivePublicationSlug`), the board excerpt link regex (`publicationExcerpt`). Each has a spec that runs the old regex
+  and the new code on 20,000 to 40,000 small generated texts (equal results) and times a 200,000 character hostile
+  text (budget 500 ms): `publication-text.linear.spec.ts`, `trim-characters.utility.spec.ts`,
+  `definition-destinations.utility.spec.ts`.
+- **Grouped IBANs are detected (`publication-iban.utility.ts`, `publication-iban.constants.ts`).** An IBAN written in
+  groups (`EG38 0019 0005 0000 0000 2631 8000 2`, `DE89 3704 0044 0532 0130 00`, `GB29-NWBK-6016-1331-9268-19`) is found
+  by one linear scan: the country code and check digits, then exactly the country's number of letters and digits
+  (`IBAN_LENGTH_BY_COUNTRY`, ISO 13616 plus the IBAN-format African and Middle East countries), groups separated by ONE
+  space, no-break or thin space, or hyphen, ending at a word edge, and the mod-97 check must leave 1. A phone number, an
+  invoice number, a date or a card-like run never passes both. The unbroken shape is kept as before; where both start at
+  the same place the longer, whole number wins (`findIbanRanges`).
+- **One span, exactly as written.** `findSensitiveSpans` and `collectFindings` both use `findIbanRanges`, and blank those
+  ranges (`blankRanges`) before they read cards and national ids, so a grouped IBAN's digit groups are never also flagged
+  as a card. Redaction replaces the whole grouped number (`EG••••0002`) and nothing else; the consent hash ignores
+  spacing, dashes and case (`hashSensitiveValue`), so a consent matches the number however it is grouped.
+- A lower-case IBAN, two separators in a row, a letter glued in front and a code that is no country are not matched.
+- Specs: `publication-iban.utility.spec.ts` (20 countries, false positives, redaction, consent, hostile budget),
+  `publication-iban.generated.spec.ts` (every country of the length table, generated numbers with check digits computed
+  by an independent BigInt routine, all separators, hidden whole, wrong check digit, wrong length, glued character),
+  the grouped case in `publication-safety-resolution.service.spec.ts`. A new country goes in
+  `IBAN_LENGTH_BY_COUNTRY` only with its registry length. QA: `docs/qa-evidence/2026-11-29-threads-linear-text.md`.

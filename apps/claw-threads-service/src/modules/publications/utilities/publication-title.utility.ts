@@ -1,3 +1,4 @@
+import { trimEndWhere, trimWhere } from '../../../common/utilities/trim-characters.utility';
 import {
   HEADING_BLANK,
   HEADING_CLOSING,
@@ -6,35 +7,13 @@ import {
   MAX_PUBLICATION_TITLE_LENGTH,
   MULTILINE_LINE_BREAK,
   RESERVED_PUBLICATION_SLUGS,
+  SLUG_SEPARATOR,
   UNTITLED_PUBLICATION_TITLE,
 } from '../constants/publication-title.constants';
+import { dropLinkTargets } from './drop-link-targets.utility';
 
-/**
- * `[text](target)` and `![text](target)` become their text. CodeQL js/polynomial-redos: the
- * earlier regex re-scanned to the first `]` from every `[`, so a run of `[` cost the square of its
- * length. Same matches, leftmost first, with each `]` and `)` looked up once.
- */
-function dropLinkTargets(text: string): string {
-  let output = '';
-  let copied = 0;
-  let close = -1;
-  let paren = -1;
-  let open = text.indexOf('[');
-  while (open >= 0) {
-    if (close < open) close = text.indexOf(']', open + 1);
-    if (close < 0) break;
-    if (text.charAt(close + 1) !== '(') {
-      open = text.indexOf('[', open + 1);
-      continue;
-    }
-    if (paren < close + 2) paren = text.indexOf(')', close + 2);
-    if (paren < 0) break;
-    const start = open - 1 >= copied && text.charAt(open - 1) === '!' ? open - 1 : open;
-    output += text.slice(copied, start) + text.slice(open + 1, close);
-    copied = paren + 1;
-    open = text.indexOf('[', copied);
-  }
-  return output + text.slice(copied);
+function isSlugSeparator(codePoint: string): boolean {
+  return codePoint === SLUG_SEPARATOR;
 }
 
 /** Strips inline markdown marks so a title reads as plain text. */
@@ -108,15 +87,20 @@ function clipByGraphemes(text: string, limit: number): string {
  * The text is NFKC-normalised (a composed form), and the cap is applied per grapheme.
  */
 export function derivePublicationSlug(title: string, uniqueId: string): string | null {
-  const words = clipByGraphemes(
-    title
-      .normalize('NFKC')
-      .toLowerCase()
-      .normalize('NFC')
-      .replaceAll(/[^\p{L}\p{M}\p{N}]+/gu, '-')
-      .replaceAll(/^-+|-+$/gu, ''),
-    MAX_PUBLICATION_SLUG_LENGTH,
-  ).replaceAll(/-+$/gu, '');
+  const words = trimEndWhere(
+    clipByGraphemes(
+      trimWhere(
+        title
+          .normalize('NFKC')
+          .toLowerCase()
+          .normalize('NFC')
+          .replaceAll(/[^\p{L}\p{M}\p{N}]+/gu, SLUG_SEPARATOR),
+        isSlugSeparator,
+      ),
+      MAX_PUBLICATION_SLUG_LENGTH,
+    ),
+    isSlugSeparator,
+  );
   if (!/[\p{L}\p{N}]/u.test(words)) return null;
   const slug = `${words}-${uniqueId.replaceAll('-', '').slice(0, 8)}`;
   return RESERVED_PUBLICATION_SLUGS.has(slug) ? null : slug;

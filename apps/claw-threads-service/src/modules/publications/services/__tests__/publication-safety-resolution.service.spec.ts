@@ -109,6 +109,48 @@ describe('consenting to publish the details', () => {
   });
 });
 
+describe('a grouped IBAN (ADR-236 addendum)', () => {
+  const grouped = 'DE89 3704 0044 0532 0130 00';
+  const withGrouped = { ...blocked, markdown: `# Appeal\n\nDonate to ${grouped} today.` };
+
+  it('hides the whole grouped number and nothing else', async () => {
+    const { service, safety } = setup(withGrouped);
+
+    await service.resolve('p1', 'o1', { ...base, action: 'REDACT' });
+
+    expect(safety.createResolvedRevision).toHaveBeenCalledWith(
+      'p1',
+      'o1',
+      expect.objectContaining({
+        content: {
+          markdown: '# Appeal\n\nDonate to DE••••3000 today.',
+          citations: blocked.citations,
+        },
+      }),
+    );
+  });
+
+  it('records a consent that matches the number however it is written', async () => {
+    const { service, safety } = setup(withGrouped);
+
+    await service.resolve('p1', 'o1', { ...base, action: 'CONSENT', acknowledged: true });
+
+    expect(safety.createResolvedRevision).toHaveBeenCalledWith(
+      'p1',
+      'o1',
+      expect.objectContaining({
+        content: { markdown: withGrouped.markdown, citations: blocked.citations },
+        consents: [
+          expect.objectContaining({
+            kind: 'IBAN',
+            hash: hashSensitiveValue('DE89370400440532013000'),
+          }),
+        ],
+      }),
+    );
+  });
+});
+
 describe('guards', () => {
   it('answers 404 for a Thread the caller does not own', async () => {
     const { service } = setup(null);

@@ -1,6 +1,4 @@
 import {
-  CITATION_ID_SPLIT_PATTERN,
-  CITATION_MARKER_PATTERN,
   CITATION_NUMBER_MARKER_PATTERN,
   CITATION_ORDINAL_PATTERN,
 } from '../constants/citation-markup.constants';
@@ -10,6 +8,8 @@ import {
   normalizeEvidenceUrl,
   resolveEvidenceId,
 } from './citation-id.utility';
+import { findCitationMarkers, replaceCitationMarkers } from './citation-marker-scan.utility';
+import { splitCitationIds } from './split-citation-ids.utility';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -62,7 +62,7 @@ function markerIds(
   aliases: ReadonlyMap<string, string>,
 ): string[] | null {
   const ids: string[] = [];
-  for (const part of body.split(CITATION_ID_SPLIT_PATTERN)) {
+  for (const part of splitCitationIds(body)) {
     const id =
       resolveEvidenceId(part, evidence) ?? aliases.get(canonicalCitationText(part)) ?? null;
     if (id === null) return null;
@@ -78,8 +78,8 @@ function citedIdsInMarkdown(
   aliases: ReadonlyMap<string, string>,
 ): string[] {
   const found = new Set<string>();
-  for (const match of markdown.matchAll(CITATION_MARKER_PATTERN)) {
-    for (const id of markerIds(match[1] ?? '', evidence, aliases) ?? []) found.add(id);
+  for (const { body } of findCitationMarkers(markdown)) {
+    for (const id of markerIds(body, evidence, aliases) ?? []) found.add(id);
   }
   return [...found];
 }
@@ -94,15 +94,15 @@ function canonicalMarkers(
   evidence: ReadonlyMap<string, string>,
   aliases: ReadonlyMap<string, string>,
 ): string {
-  const canonical = markdown.replaceAll(CITATION_MARKER_PATTERN, (marker, body: string) => {
+  const canonical = replaceCitationMarkers(markdown, (marker, body) => {
     const ids = markerIds(body, evidence, aliases);
     return ids === null ? marker : `[${ids.join(', ')}]`;
   });
   if (aliases.size === 0) return canonical;
-  // Short numbers are too short for the marker pattern above: they are rewritten only when the
+  // Short numbers are too short for the marker scan above: they are rewritten only when the
   // draft's own list showed that it numbers its sources.
   return canonical.replaceAll(CITATION_NUMBER_MARKER_PATTERN, (marker, body: string) => {
-    const ids = body.split(CITATION_ID_SPLIT_PATTERN).map((part) => aliases.get(part.trim()));
+    const ids = splitCitationIds(body).map((part) => aliases.get(part.trim()));
     return ids.length > 0 && ids.every((id) => id !== undefined) ? `[${ids.join(', ')}]` : marker;
   });
 }

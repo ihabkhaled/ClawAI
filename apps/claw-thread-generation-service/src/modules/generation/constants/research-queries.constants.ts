@@ -44,7 +44,25 @@ export const RESEARCH_QUERY_SPEND_CODE = 'RESEARCH_QUERY_SPEND_CAP';
 export const SEGMENT_SPLIT_PATTERN = /[;；؛\n\r。]+/u;
 export const ARXIV_ID_PATTERN = /(?<![\d.])\d{2}(?:0[1-9]|1[0-2])\.\d{4}\d?(?!\d)/gu;
 export const DOI_PATTERN = /\b10\.\d+\/[^\s"'<>()[\]]+/gu;
-export const QUOTED_TITLE_PATTERN = /["“„«「『]([^"“”»」』\n]+)["”»」』]/gu;
+/**
+ * A quoted run: from an opening quote to the first closing quote, with no line feed and no other
+ * closing or double quote between. Read by `findQuotedRuns`, a linear scan with the captures of the
+ * regex it replaced, `["“„«「『]([^"“”»」』\n]+)["”»」』]` (`gu`), whose cost was the square of a long
+ * run of opening quotes that never close (2026-11-29: 2.2 s at 30,000 characters, 19 s at 100,000;
+ * the topic box takes 1,000,000).
+ */
+export const QUOTED_RUN_OPENERS: ReadonlySet<string> = new Set(['"', '“', '„', '«', '「', '『']);
+export const QUOTED_RUN_CLOSERS: ReadonlySet<string> = new Set(['"', '”', '»', '」', '』']);
+/** The characters a quoted run cannot hold: every closing quote, the left double quote, the line feed. */
+export const QUOTED_RUN_STOPS: ReadonlySet<string> = new Set([
+  '"',
+  '“',
+  '”',
+  '»',
+  '」',
+  '』',
+  '\n',
+]);
 /** A quoted run is a title when its length is in this range. */
 export const QUOTED_TITLE_MIN_CHARS = 12;
 export const QUOTED_TITLE_MAX_CHARS = 120;
@@ -73,8 +91,13 @@ export const ET_AL_MARKERS: readonly string[] = [
   'u. a.',
 ];
 export const GITHUB_URL_PATTERN = /github\.com\/([\w.-]{1,39})\/([\w.-]{1,100})/giu;
+/**
+ * "repository owner/name". The blanks and the colon are `(?:\s+|\s*:\s+)`: the same strings as the
+ * `\s*:?\s+` it replaced, which split a long run of blanks after the word at every length
+ * (2026-11-29: 0.4 s for 30,000 blanks, 4.8 s for 100,000; the topic box takes 1,000,000).
+ */
 export const REPOSITORY_NAME_PATTERN =
-  /(?:\brepo(?:sitory)?|\bgithub|مستودع|リポジトリ|\bRepository)\s*:?\s+([\w.-]{1,39}\/[\w.-]{1,100})/giu;
+  /(?:\brepo(?:sitory)?|\bgithub|مستودع|リポジトリ|\bRepository)(?:\s+|\s*:\s+)([\w.-]{1,39}\/[\w.-]{1,100})/giu;
 export const SENTENCE_END_PATTERN = /[。！？]|[.!?؟]\s|\n/u;
 export const HIRAGANA_ONLY_PATTERN = /^\p{Script=Hiragana}+$/u;
 export const LABEL_PATTERN = /^[^:：]{3,40}[:：]\s*/u;

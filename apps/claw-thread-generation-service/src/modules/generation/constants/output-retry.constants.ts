@@ -36,8 +36,18 @@ export const ROLE_MAX_MS = 6 * 60_000;
 export const TRUNCATION_NOTE =
   ' Your previous reply was cut off before the JSON object ended. Write a more compact article and finish the JSON object with every brace closed.';
 
-/** Reasoning wrapped in tags by models that think before answering: closed block, closing tag, opening tag. */
-export const REASONING_BLOCK_PATTERN =
-  /<(think|thinking|thought|reasoning|reflection)\b[^>]*>[\s\S]*?<\/\1\s*>/giu;
-export const REASONING_CLOSE_PATTERN = /<\/(?:think|thinking|thought|reasoning|reflection)\s*>/giu;
-export const REASONING_OPEN_PATTERN = /<(?:think|thinking|thought|reasoning|reflection)\b[^>]*>/iu;
+/**
+ * Reasoning wrapped in tags by models that think before answering: closed block, closing tag,
+ * opening tag. `stripReasoningBlocks` reads them with linear scans over these two patterns. The
+ * regexes they replaced, `<(names)\b[^>]*>[\s\S]*?<\/\1\s*>` (the closed block) and
+ * `<(names)\b[^>]*>` (the opening tag), re-read the rest of the reply from every opening tag that
+ * has no `>` or no closing tag after it (2026-11-29: 2.3 s for a 130,000 character reply of
+ * `<think ` repeated).
+ */
+export const REASONING_OPEN_START_PATTERN = /<(think|thinking|thought|reasoning|reflection)\b/giu;
+export const REASONING_CLOSE_TAG_PATTERN =
+  /<\/(think|thinking|thought|reasoning|reflection)\s*>/giu;
+/** Ends an opening tag; the characters before it, `<` and line breaks included, are the tag's attributes. */
+export const REASONING_TAG_END = '>';
+/** U+017F, the long s, which the `iu` flags read as `s` (U+212A, the Kelvin sign, lower-cases to `k` by itself). */
+export const LONG_S = 'ſ';
