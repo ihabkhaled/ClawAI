@@ -5,6 +5,7 @@ import { type CreateFileData, type FileFilters, type FileWithChunks } from '../t
 import { type ChildExtractionState } from '../types/archive-manifest.types';
 import { type ArchiveExtractionMetadata } from '../types/zip-expansion.types';
 import { type ArchiveChildRow, type ArchiveParentRow } from '../types/archive-entries.types';
+import { type FindFileOptions } from '../types/owner-file-view.types';
 import { type VideoExtractionWrite } from '../types/video-processing.types';
 import { VIDEO_PLACEHOLDER_PREFIX } from '../constants/video-processing.constants';
 import { effectiveIngestionStatusWhere } from '../utilities/effective-ingestion-filter.utility';
@@ -20,14 +21,28 @@ export class FilesRepository {
     return this.prisma.file.create({ data });
   }
 
-  async findById(id: string): Promise<FileWithChunks | null> {
+  findById(id: string): Promise<FileWithChunks | null>;
+  /** The row alone, without its stored bytes or chunks, for callers that never read them. */
+  findById(id: string, options: FindFileOptions): Promise<Omit<File, 'content'> | null>;
+  async findById(
+    id: string,
+    options?: FindFileOptions,
+  ): Promise<FileWithChunks | Omit<File, 'content'> | null> {
+    if (options?.metadataOnly === true) {
+      return this.prisma.file.findUnique({ where: { id }, omit: { content: true } });
+    }
     return this.prisma.file.findUnique({
       where: { id },
       include: { chunks: { orderBy: { chunkIndex: 'asc' } } },
     });
   }
 
-  async findAll(filters: FileFilters, page: number, limit: number): Promise<File[]> {
+  /** One page for the owner's list: never reads `content`, which is megabytes per row. */
+  async findAll(
+    filters: FileFilters,
+    page: number,
+    limit: number,
+  ): Promise<Omit<File, 'content'>[]> {
     const where = this.buildWhereClause(filters);
     const skip = (page - 1) * limit;
 
@@ -36,6 +51,7 @@ export class FilesRepository {
       skip,
       take: limit,
       orderBy: { createdAt: 'desc' },
+      omit: { content: true },
     });
   }
 

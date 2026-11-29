@@ -37,13 +37,19 @@ export class FileGenerationRepository {
     });
   }
 
-  async findByUserId(userId: string, page: number, limit: number): Promise<FileGenerationRecord[]> {
+  /** The owner's list: never reads `content`, the whole generated document. */
+  async findByUserId(
+    userId: string,
+    page: number,
+    limit: number,
+  ): Promise<Omit<FileGenerationRecord, 'content'>[]> {
     return this.prisma.fileGeneration.findMany({
       where: { userId },
       skip: (page - 1) * limit,
       take: limit,
       orderBy: { createdAt: 'desc' },
       include: { assets: true },
+      omit: { content: true },
     });
   }
 

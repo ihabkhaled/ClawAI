@@ -36,13 +36,17 @@ export function isAssetExpired(asset: AssetExpiryFields, now: Date): boolean {
 
 /**
  * The user-facing shape of a generation: every asset without its storage
- * key. The download path names the asset; the stored file's id stays inside
- * the backend (ADR-104).
+ * key, and never the document text (up to 1M characters, fetched on every
+ * generation event). The download path names the asset; the stored file's id
+ * stays inside the backend (ADR-104).
  */
-export function toGenerationView(record: FileGenerationRecord): FileGenerationView {
+export function toGenerationView(
+  record: Omit<FileGenerationRecord, 'content'> & { content?: string | null },
+): FileGenerationView {
+  const { content: _content, assets, ...rest } = record;
   return {
-    ...record,
-    assets: record.assets.map(({ storageKey: _storageKey, ...asset }) => asset),
+    ...rest,
+    assets: assets.map(({ storageKey: _storageKey, ...asset }) => asset),
   };
 }
 

@@ -60,7 +60,7 @@ export class WebhookReceiverController {
   async list(
     @Query(new ZodValidationPipe(listWebhookDeliveriesQuerySchema))
     query: ListWebhookDeliveriesQueryDto,
-  ): Promise<WebhookDelivery[]> {
+  ): Promise<Omit<WebhookDelivery, 'rawPayload'>[]> {
     return this.repo.list(query);
   }
 

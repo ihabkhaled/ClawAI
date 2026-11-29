@@ -12,7 +12,6 @@ import {
   ANTIVIRUS_UNAVAILABLE_ERROR_CODE,
   ANTIVIRUS_UNAVAILABLE_REASON,
 } from '../../../../common/constants/clamav.constants';
-import { type File } from '../../../../generated/prisma';
 
 vi.mock('../../../../common/utilities', () => ({
   verifyAccessToken: vi.fn(),
@@ -39,7 +38,7 @@ describe('FilesService when the antivirus scanner is unavailable', () => {
     checks: [{ name: 'antivirus_scan', passed: false, reason: ANTIVIRUS_UNAVAILABLE_REASON }],
   };
 
-  const expectAntivirusUnavailable = async (attempt: Promise<File>): Promise<void> => {
+  const expectAntivirusUnavailable = async (attempt: Promise<unknown>): Promise<void> => {
     const error: unknown = await attempt.catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(BusinessException);
     const business = error as BusinessException;

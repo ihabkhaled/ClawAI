@@ -517,3 +517,13 @@ they parse user uploads, so no database URL, token or key may reach them.
 A Gemini transcription holds `seconds * 32` as `audioPromptTokens` and settles on Google's
 `promptTokensDetails` AUDIO count (`extractGeminiUsage`; without usage, the reserved prompt minus the
 128-token instruction). Platform-paid chunk estimates use the same rate card.
+
+## Browser responses are metadata only (2026-11-29, rules/07 item 9)
+
+- Never return a `File` row to a user route: `toOwnerFileView` drops `content` (base64 of the whole file)
+  and `extractedText`. The list repository `omit`s `content`; `findById(id, { metadataOnly: true })`
+  reads neither bytes nor chunks (single file, delete, download, chunk ownership check).
+- `GET /files/:id` has no chunks. `GET /files/:id/chunks` is the viewer's preview, cut at
+  `CHUNK_PREVIEW_MAX_CHARS` (200,000) with `truncated` on the cut piece. chat-service reads the
+  internal routes, which are unchanged.
+- Production before this: the list answered 41-113 MB and the app gave up after 30 s.

@@ -326,7 +326,8 @@ describe('FilesService lifecycle events (Slice D backend 3)', () => {
       filesRepo.delete.mockResolvedValue(file);
       chunksRepo.deleteByFileId.mockResolvedValue(0);
 
-      await service.deleteFile('file-del', 'user-1');
+      const shown = await service.deleteFile('file-del', 'user-1');
+      expect(shown).not.toHaveProperty('content');
 
       const calls = rabbitMQ.publish!.mock.calls.filter(
         (call) => call[0] === EventPattern.FILE_DELETED,

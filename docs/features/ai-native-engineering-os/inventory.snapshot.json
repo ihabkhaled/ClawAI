@@ -9692,7 +9692,7 @@
           "file": "rules/06-frontend-queries-and-cache.md"
         },
         {
-          "bytes": 3483,
+          "bytes": 4123,
           "file": "rules/07-backend-controllers-and-transport.md"
         },
         {
@@ -13065,11 +13065,11 @@
       },
       "claw-file-service": {
         "runner": "vitest",
-        "testFiles": 89
+        "testFiles": 90
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1121
+        "testFiles": 1122
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -13089,7 +13089,7 @@
       },
       "claw-memory-service": {
         "runner": "vitest",
-        "testFiles": 26
+        "testFiles": 27
       },
       "claw-ollama-service": {
         "runner": "vitest",
@@ -13105,7 +13105,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 100
+        "testFiles": 101
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -13125,7 +13125,7 @@
       },
       "claw-workspace-service": {
         "runner": "vitest",
-        "testFiles": 117
+        "testFiles": 118
       }
     },
     "workspaces": [
@@ -14011,7 +14011,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3227,
+    "totalTestFiles": 3232,
     "workspaceCount": 29
   }
 }

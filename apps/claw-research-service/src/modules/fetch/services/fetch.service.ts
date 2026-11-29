@@ -141,7 +141,7 @@ export class FetchService {
     return job;
   }
 
-  async listJobs(userId: string, limit: number): Promise<FetchJob[]> {
+  async listJobs(userId: string, limit: number): Promise<Omit<FetchJob, 'content'>[]> {
     return this.jobs.listByUser(userId, limit);
   }
 

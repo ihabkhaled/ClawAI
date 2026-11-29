@@ -321,7 +321,6 @@ export type {
 export type {
   UploadedFile,
   FileChunk,
-  FileWithChunks,
   UploadFileRequest,
   ChunkedUploadStatus,
   InitChunkedUploadRequest,

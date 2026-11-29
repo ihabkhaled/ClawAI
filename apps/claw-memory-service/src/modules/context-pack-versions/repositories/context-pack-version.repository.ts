@@ -26,11 +26,16 @@ export class ContextPackVersionRepository {
     });
   }
 
-  async listForPack(contextPackId: string, limit = 50): Promise<ContextPackVersion[]> {
+  /** The version list: never the snapshots (a whole pack each); one version carries its own. */
+  async listForPack(
+    contextPackId: string,
+    limit = 50,
+  ): Promise<Omit<ContextPackVersion, 'payloadJson'>[]> {
     return this.prisma.contextPackVersion.findMany({
       where: { contextPackId },
       orderBy: { version: 'desc' },
       take: limit,
+      omit: { payloadJson: true },
     });
   }
 

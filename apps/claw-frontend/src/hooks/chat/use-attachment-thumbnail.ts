@@ -1,11 +1,13 @@
 import { useCallback, useState } from 'react';
 
-import { useAuthenticatedFileBlob } from '@/hooks/chat/use-authenticated-file-blob';
+import { useFileThumbnailBlob } from '@/hooks/files/use-file-thumbnail-blob';
 import { useTranslation } from '@/lib/i18n';
 import type { UseAttachmentThumbnailReturn } from '@/types/attachment-preview.types';
 
 /**
- * An image attachment under a sent message. Two ways it can fail, and both
+ * A small image attachment (callers show larger ones as a file card). Its bytes come from the shared
+ * per-file cache, so a message redrawn by the virtual list or reused in the composer is not
+ * downloaded again. Two ways it can fail, and both
  * must end in a named file card rather than the browser's broken-image glyph:
  *
  * - the download itself fails — the file is past retention (404), the session
@@ -17,7 +19,7 @@ import type { UseAttachmentThumbnailReturn } from '@/types/attachment-preview.ty
  */
 export function useAttachmentThumbnail(fileId: string): UseAttachmentThumbnailReturn {
   const { t } = useTranslation();
-  const { blobUrl, error } = useAuthenticatedFileBlob(`/api/v1/files/download/${fileId}`, true);
+  const { blobUrl, isError } = useFileThumbnailBlob(fileId, true);
   const [hasDecodeError, setHasDecodeError] = useState(false);
 
   const handleImageError = useCallback((): void => {
@@ -27,7 +29,7 @@ export function useAttachmentThumbnail(fileId: string): UseAttachmentThumbnailRe
   return {
     t,
     blobUrl,
-    isUnavailable: error !== null || hasDecodeError,
+    isUnavailable: isError || hasDecodeError,
     handleImageError,
   };
 }

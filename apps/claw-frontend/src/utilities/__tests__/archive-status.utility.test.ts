@@ -119,6 +119,18 @@ describe('isArchiveFile', () => {
     ).toBe(true);
   });
 
+  // 2026-11-29: every processed video wore an "Archive" badge because it has video details.
+  it('is not an archive just because a video stored its details', () => {
+    expect(
+      isArchiveFile(
+        file({
+          mimeType: 'video/mp4',
+          extractionMetadata: { media: { durationMs: 1000 } } as never,
+        }),
+      ),
+    ).toBe(false);
+  });
+
   it('is not an archive for a plain uploaded file, even one named .zip', () => {
     expect(
       isArchiveFile(file({ childCount: 0, extractionMetadata: null, extractionError: null })),

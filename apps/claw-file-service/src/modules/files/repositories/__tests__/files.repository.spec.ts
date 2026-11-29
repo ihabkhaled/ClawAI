@@ -100,6 +100,8 @@ describe('FilesRepository', () => {
       expect(args.skip).toBe(10);
       expect(args.take).toBe(10);
       expect(args.orderBy).toEqual({ createdAt: 'desc' });
+      // The list never reads the stored bytes: they are megabytes per row.
+      expect(args.omit).toEqual({ content: true });
     });
 
     it('applies the ingestionStatus filter as the EFFECTIVE status, not the stored column', async () => {

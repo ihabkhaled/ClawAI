@@ -131,3 +131,8 @@ npm run prisma:generate  # Regenerate Prisma client
   chat-service asks for 50; the context preview uses the same default, so it matches the prompt.
 - Word-overlap scoring uses `common/utilities/context-tokens.utility.ts` (the chat-service copy's twin): Unicode
   words, Arabic letter forms folded. Never split on `[^a-z0-9]`.
+
+## Context pack version list has no snapshots (2026-11-29, rules/07 item 9)
+
+`listForPack` omits `payloadJson` (a whole pack per version; the UI never read it). One version still
+returns its snapshot.

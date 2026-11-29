@@ -18,7 +18,7 @@ import {
   type FileUploadCompletedPayload,
   type FileUploadStartedPayload,
 } from '@claw/shared-types';
-import { type File, type FileChunk, FileIngestionStatus } from '../../../generated/prisma';
+import { type File, FileIngestionStatus } from '../../../generated/prisma';
 import { type StoreGeneratedAudioDto } from '../dto/store-generated-audio.dto';
 import { type StoreGeneratedVideoDto } from '../dto/store-generated-video.dto';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
@@ -71,6 +71,13 @@ import { FileProcessingManager } from '../managers/file-processing.manager';
 import { readVideoMediaSummary } from '../utilities/video-media-summary.utility';
 import { type FileProcessingContract } from '../types/zip-expansion.types';
 import { type FileListRow } from '../types/archive-entries.types';
+import {
+  type ChunkPreview,
+  type FileOwnerRef,
+  type OwnerFileView,
+} from '../types/owner-file-view.types';
+import { toChunkPreview } from '../utilities/chunk-preview.utility';
+import { toOwnerFileView } from '../utilities/owner-file-view.utility';
 
 @Injectable()
 export class FilesService {
@@ -126,7 +133,7 @@ export class FilesService {
     return file;
   }
 
-  async uploadFile(userId: string, dto: UploadFileDto): Promise<File> {
+  async uploadFile(userId: string, dto: UploadFileDto): Promise<OwnerFileView> {
     this.logger.log(
       `uploadFile: uploading file "${dto.filename}" (${dto.mimeType}, ${String(dto.sizeBytes)} bytes) for user ${userId}`,
     );
@@ -135,7 +142,9 @@ export class FilesService {
     const contentBuffer = dto.content ? Buffer.from(dto.content, 'base64') : Buffer.alloc(0);
     this.validateDecodedFileSize(dto.sizeBytes, contentBuffer.length);
 
-    return this.persistUploadedFile(userId, dto.filename, dto.mimeType, contentBuffer);
+    return toOwnerFileView(
+      await this.persistUploadedFile(userId, dto.filename, dto.mimeType, contentBuffer),
+    );
   }
 
   /**
@@ -175,7 +184,7 @@ export class FilesService {
    * as a single-shot upload — a payload split across chunk boundaries is
    * scanned whole, never per-chunk.
    */
-  async completeChunkedUpload(userId: string, uploadId: string): Promise<File> {
+  async completeChunkedUpload(userId: string, uploadId: string): Promise<OwnerFileView> {
     const { manifest, buffer } = this.chunkedUploadManager.reassemble(userId, uploadId);
     this.logger.log(
       `completeChunkedUpload: reassembled ${String(manifest.totalChunks)} chunks for "${manifest.filename}" (${String(buffer.length)} bytes)`,
@@ -187,7 +196,7 @@ export class FilesService {
         manifest.mimeType,
         buffer,
       );
-      return file;
+      return toOwnerFileView(file);
     } finally {
       this.chunkedUploadManager.cleanup(uploadId);
     }
@@ -366,7 +375,7 @@ export class FilesService {
       // reports (rule 42 items 12/15), bounded so a lost job never pins the
       // list's poll open forever.
       data: files.map((file) => ({
-        ...withOwnerFacingIngestionStatus(file, now),
+        ...toOwnerFileView(withOwnerFacingIngestionStatus(file, now)),
         childCount: childCounts.get(file.id) ?? 0,
       })),
       meta: {
@@ -378,15 +387,15 @@ export class FilesService {
     };
   }
 
-  async getFile(id: string, userId: string): Promise<File> {
+  async getFile(id: string, userId: string): Promise<OwnerFileView> {
     this.logger.debug(`getFile: fetching file ${id} for user ${userId}`);
-    const file = await this.filesRepository.findById(id);
+    const file = await this.filesRepository.findById(id, { metadataOnly: true });
     if (!file) {
       throw new EntityNotFoundException('File', id);
     }
     this.validateOwnership(file, userId);
     this.logger.debug(`getFile: found file ${id} "${file.filename}" (${file.mimeType})`);
-    return withOwnerFacingIngestionStatus(file);
+    return toOwnerFileView(withOwnerFacingIngestionStatus(file));
   }
 
   async getFileContent(
@@ -499,9 +508,9 @@ export class FilesService {
     });
   }
 
-  async deleteFile(id: string, userId: string): Promise<File> {
+  async deleteFile(id: string, userId: string): Promise<OwnerFileView> {
     this.logger.log(`deleteFile: deleting file ${id} for user ${userId}`);
-    const file = await this.filesRepository.findById(id);
+    const file = await this.filesRepository.findById(id, { metadataOnly: true });
     if (!file) {
       throw new EntityNotFoundException('File', id);
     }
@@ -520,7 +529,7 @@ export class FilesService {
       `deleteFile: completed — fileId=${id}, filename="${file.filename}", mimeType=${file.mimeType}, sizeBytes=${String(file.sizeBytes)}`,
     );
     this.publishFileDeleted(deleted, userId, 'USER');
-    return deleted;
+    return toOwnerFileView(deleted);
   }
 
   // Slice D backend 3 — file-deletion lifecycle event.
@@ -539,9 +548,9 @@ export class FilesService {
     void this.rabbitMQService.publish(EventPattern.FILE_DELETED, payload);
   }
 
-  async getChunks(id: string, userId: string): Promise<FileChunk[]> {
+  async getChunks(id: string, userId: string): Promise<ChunkPreview[]> {
     this.logger.debug(`getChunks: fetching chunks for file ${id}, user ${userId}`);
-    const file = await this.filesRepository.findById(id);
+    const file = await this.filesRepository.findById(id, { metadataOnly: true });
     if (!file) {
       throw new EntityNotFoundException('File', id);
     }
@@ -549,7 +558,7 @@ export class FilesService {
 
     const chunks = await this.fileChunksRepository.findByFileId(id);
     this.logger.debug(`getChunks: returned ${String(chunks.length)} chunks for file ${id}`);
-    return chunks;
+    return toChunkPreview(chunks);
   }
 
   private validateMimeType(mimeType: string): void {
@@ -585,7 +594,8 @@ export class FilesService {
 
   async downloadFile(id: string, userId: string, res: Response): Promise<void> {
     this.logger.debug(`downloadFile: downloading file ${id}`);
-    const file = await this.filesRepository.findById(id);
+    // The bytes are read from disk; the stored base64 copy is not needed.
+    const file = await this.filesRepository.findById(id, { metadataOnly: true });
     if (!file) {
       throw new EntityNotFoundException('File', id);
     }
@@ -610,7 +620,7 @@ export class FilesService {
 
   async downloadFilePublic(id: string, res: Response): Promise<void> {
     this.logger.debug(`downloadFilePublic: downloading public file ${id}`);
-    const file = await this.filesRepository.findById(id);
+    const file = await this.filesRepository.findById(id, { metadataOnly: true });
     if (!file) {
       throw new EntityNotFoundException('File', id);
     }
@@ -637,7 +647,7 @@ export class FilesService {
   // downloadMethod = 'BROWSER' for the user-facing /files/download/:id route,
   // 'INTERNAL_API' for /internal/files/download/* + /download-internal/:id.
   private publishFileDownloaded(
-    file: File,
+    file: FileOwnerRef,
     downloadedBy: string,
     downloadMethod: FileDownloadMethod,
   ): void {
@@ -742,7 +752,7 @@ export class FilesService {
     return { fileId: file.id };
   }
 
-  private validateOwnership(file: File, userId: string): void {
+  private validateOwnership(file: Pick<File, 'userId'>, userId: string): void {
     if (file.userId !== userId) {
       throw new BusinessException(
         'You do not have access to this file',

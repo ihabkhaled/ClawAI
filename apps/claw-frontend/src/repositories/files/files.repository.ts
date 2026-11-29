@@ -2,7 +2,7 @@ import { API_BASE_URL } from '@/constants/api.constants';
 import { apiClient } from '@/services/shared/api-client';
 import type {
   UploadedFile,
-  FileWithChunks,
+  FileChunk,
   UploadFileRequest,
   ChunkedUploadStatus,
   InitChunkedUploadRequest,
@@ -49,8 +49,15 @@ export const filesRepository = {
     return response.data;
   },
 
-  async getFile(id: string): Promise<FileWithChunks> {
-    const response = await apiClient.get<FileWithChunks>(`/files/${id}`);
+  /** One file's details: metadata only, never its bytes or text. */
+  async getFile(id: string): Promise<UploadedFile> {
+    const response = await apiClient.get<UploadedFile>(`/files/${id}`);
+    return response.data;
+  },
+
+  /** A file's text in pieces, cut by the server for very large files. */
+  async getChunks(id: string): Promise<FileChunk[]> {
+    const response = await apiClient.get<FileChunk[]>(`/files/${id}/chunks`);
     return response.data;
   },
 

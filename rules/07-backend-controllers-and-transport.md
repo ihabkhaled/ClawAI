@@ -31,6 +31,13 @@ logic is testable without HTTP, and errors are handled in exactly one place.
    `filename="${name}"` made every Arabic, Chinese or "Wi‑Fi" titled download
    a 500 (found by the F4 file matrix, 2026-09-19). Enforced by
    `tools/__tests__/content-disposition-helper.test.mjs`.
+9. **A list, status or metadata response never carries stored bytes or whole documents.** Leave
+   base64 `content`, extracted or generated text, raw payloads and snapshots out of the query
+   (`omit`) and the view; the full thing has its own download or single-item route, and a viewer
+   gets a bounded preview. Production 2026-11-29: the file list answered 41-113 MB and phones showed
+   "Could not load your files". Each list repository has a spec asserting its `omit`
+   (`files`, `file-generation`, `context-pack-version`, `fetch-job`, `webhook-delivery`);
+   `scripts/qa/live-files-response-size.mjs` proves file routes up to 50 MB.
 
 ## Prohibited patterns
 

@@ -1,26 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useTranslation } from '@/lib/i18n';
-import { filesRepository } from '@/repositories/files/files.repository';
-import { queryKeys } from '@/repositories/shared/query-keys';
+import { useFileChunks } from '@/hooks/files/use-file-chunks';
 import type { FileChunksDialogProps } from '@/types';
 
 export function FileChunksDialog({ fileId, onClose }: FileChunksDialogProps) {
-  const { t } = useTranslation();
-  const query = useQuery({
-    queryKey: queryKeys.files.chunks(fileId ?? ''),
-    queryFn: () => filesRepository.getFile(fileId ?? ''),
-    enabled: !!fileId,
-  });
-
-  const file = query.data;
-  const chunks = file?.chunks ?? [];
+  const { t, chunks, isLoading, isShortened, filename } = useFileChunks(fileId);
   let content: ReactNode;
 
-  if (query.isLoading) {
+  if (isLoading) {
     content = (
       <div className="space-y-3">
         <Skeleton className="h-20 w-full" />
@@ -43,6 +32,11 @@ export function FileChunksDialog({ fileId, onClose }: FileChunksDialogProps) {
             <p className="text-sm [overflow-wrap:anywhere] whitespace-pre-wrap">{chunk.content}</p>
           </div>
         ))}
+        {isShortened ? (
+          <p className="text-muted-foreground text-center text-xs">
+            {t('chat.attachment.previewTruncated')}
+          </p>
+        ) : null}
       </div>
     );
   }
@@ -52,10 +46,7 @@ export function FileChunksDialog({ fileId, onClose }: FileChunksDialogProps) {
       <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-hidden sm:max-w-[640px]">
         <DialogHeader>
           <DialogTitle className="break-words">
-            {t('files.chunksTitle', {
-              filename: file?.filename ?? t('files.fileFallback'),
-              count: chunks.length,
-            })}
+            {t('files.chunksTitle', { filename, count: chunks.length })}
           </DialogTitle>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pe-1">{content}</div>

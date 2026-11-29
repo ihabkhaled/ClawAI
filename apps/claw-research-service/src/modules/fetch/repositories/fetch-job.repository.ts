@@ -19,11 +19,13 @@ export class FetchJobRepository {
     return this.prisma.fetchJob.findFirst({ where: { id, userId } });
   }
 
-  async listByUser(userId: string, limit: number): Promise<FetchJob[]> {
+  /** The job list: never the fetched page text (32k characters each); one job carries its own. */
+  async listByUser(userId: string, limit: number): Promise<Omit<FetchJob, 'content'>[]> {
     return this.prisma.fetchJob.findMany({
       where: { userId },
       orderBy: { startedAt: 'desc' },
       take: limit,
+      omit: { content: true },
     });
   }
 }

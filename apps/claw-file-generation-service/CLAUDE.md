@@ -93,3 +93,8 @@ npm run prisma:generate  # Regenerate Prisma client
   returns `application/pdf` (`Cache-Control: private, no-store`), nothing stored, no generation row. A render failure is
   422 `PDF_RENDER_FAILED`. Caller: live-service history export (ADR-221).
 - Never make a route `@Public()` here.
+
+## Generation list and detail never carry the document (2026-11-29, rules/07 item 9)
+
+`toGenerationView` drops `content` (up to 1M characters, fetched by the chat on every generation event),
+and the list query `omit`s it. Internal reads by id still have it.

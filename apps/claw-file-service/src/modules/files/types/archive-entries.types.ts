@@ -1,7 +1,8 @@
-import type { File, FileIngestionStatus } from '../../../generated/prisma';
+import { type OwnerFileView } from './owner-file-view.types';
+import type { FileIngestionStatus } from '../../../generated/prisma';
 
 /** A row of the user's file list, plus how many files were extracted from it. */
-export type FileListRow = File & {
+export type FileListRow = OwnerFileView & {
   /** Direct children extracted from this row. Above 0 means it is an expanded archive. */
   childCount: number;
 };

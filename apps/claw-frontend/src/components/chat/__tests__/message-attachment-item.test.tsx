@@ -26,6 +26,13 @@ vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({ t: (key: string) => key, locale: 'en', dir: 'ltr' }),
 }));
 let mockBlobError: Error | null = null;
+const mockThumbnailBlob = vi.fn();
+vi.mock('@/hooks/files/use-file-thumbnail-blob', () => ({
+  useFileThumbnailBlob: (...args: unknown[]) => {
+    mockThumbnailBlob(...args);
+    return { blobUrl: null, isError: mockBlobError !== null };
+  },
+}));
 vi.mock('@/hooks/chat/use-authenticated-file-blob', () => ({
   useAuthenticatedFileBlob: () => ({
     blobUrl: null,
@@ -66,6 +73,7 @@ function metaFile(overrides: Partial<UploadedFile>): UploadedFile {
 describe('MessageAttachmentItem', () => {
   beforeEach(() => {
     mockBlobError = null;
+    mockThumbnailBlob.mockClear();
   });
 
   it('shows a placeholder while metadata is still resolving', () => {
@@ -205,11 +213,30 @@ describe('MessageAttachmentItem', () => {
     expect(screen.queryByTestId('attachment-file-preview')).not.toBeInTheDocument();
   });
 
-  it('falls back to the thumbnail (never crashes) when metadata failed to resolve', () => {
+  // 2026-11-29: a tile must never pull megabytes just to be drawn.
+  it('shows a large image as a file card that downloads only on request', () => {
+    notResolvingAsArchive();
+    mockUseAttachmentFileMeta.mockReturnValue({
+      file: metaFile({ mimeType: 'image/png', filename: 'scan.png', sizeBytes: 40 * 1024 * 1024 }),
+      isLoading: false,
+      isError: false,
+    });
+
+    render(<MessageAttachmentItem fileId="file-1" />);
+
+    expect(screen.getByTestId('attachment-file-preview')).toBeInTheDocument();
+    expect(mockThumbnailBlob).not.toHaveBeenCalled();
+  });
+
+  it('downloads nothing when the metadata failed to resolve (it could be a 50 MB video)', () => {
     notResolvingAsArchive();
     mockUseAttachmentFileMeta.mockReturnValue({ file: undefined, isLoading: false, isError: true });
 
-    expect(() => render(<MessageAttachmentItem fileId="file-1" />)).not.toThrow();
+    render(<MessageAttachmentItem fileId="file-1" />);
+
+    expect(screen.getByTestId('attachment-file-preview')).toHaveTextContent('chat.attachedFile');
+    expect(mockThumbnailBlob).not.toHaveBeenCalled();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
   // Production (claw-ai.co, 2026-09-24): an image past retention answered the
@@ -229,17 +256,6 @@ describe('MessageAttachmentItem', () => {
     const card = screen.getByTestId('attachment-unavailable');
     expect(card).toHaveTextContent('receipt.jpg');
     expect(card).toHaveTextContent('chat.attachment.unavailable');
-    expect(screen.queryByRole('img')).not.toBeInTheDocument();
-  });
-
-  it('shows the unavailable card, not a broken image, when metadata AND download both 404', () => {
-    notResolvingAsArchive();
-    mockBlobError = new Error('Attachment download failed (404)');
-    mockUseAttachmentFileMeta.mockReturnValue({ file: undefined, isLoading: false, isError: true });
-
-    render(<MessageAttachmentItem fileId="file-1" />);
-
-    expect(screen.getByTestId('attachment-unavailable')).toHaveTextContent('chat.attachedFile');
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 });

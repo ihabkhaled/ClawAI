@@ -41,7 +41,10 @@ export class WebhookDeliveryRepository {
     return this.prisma.webhookDelivery.findUnique({ where: { id } });
   }
 
-  async list(filters: ListWebhookDeliveriesFilters): Promise<WebhookDelivery[]> {
+  /** The admin list: never the raw request bodies (the row shows their size in `bodyBytes`). */
+  async list(
+    filters: ListWebhookDeliveriesFilters,
+  ): Promise<Omit<WebhookDelivery, 'rawPayload'>[]> {
     const where: Prisma.WebhookDeliveryWhereInput = {};
     if (filters.provider !== undefined) where.provider = filters.provider;
     if (filters.signatureValid !== undefined) where.signatureValid = filters.signatureValid;
@@ -50,6 +53,7 @@ export class WebhookDeliveryRepository {
       where,
       take: filters.limit,
       orderBy: { createdAt: 'desc' },
+      omit: { rawPayload: true },
       ...(filters.cursor !== undefined ? { skip: 1, cursor: { id: filters.cursor } } : {}),
     });
   }

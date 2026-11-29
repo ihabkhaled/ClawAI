@@ -1,8 +1,10 @@
+import { UNLABELLED_UPLOAD_MIME_TYPE } from '@/constants/upload-mime.constants';
 import { AttachmentPreviewKind } from '@/enums/attachment-preview-kind.enum';
 import { useMessageAttachmentItem } from '@/hooks/chat/use-message-attachment-item';
 import { useAttachmentFileMeta } from '@/hooks/files/use-attachment-file-meta';
 import type { MessageAttachmentItemProps } from '@/types/archive.types';
 import { getAttachmentPreviewKind } from '@/utilities/attachment-preview.utility';
+import { isThumbnailableImage } from '@/utilities/file-library.utility';
 
 import { ArchiveAttachmentCard } from './archive-attachment-card';
 import { AttachmentFilePreview } from './attachment-file-preview';
@@ -11,8 +13,8 @@ import { AttachmentPlaceholder } from './attachment-placeholder';
 import { AttachmentThumbnail } from './attachment-thumbnail';
 
 // Asks once (cached) whether the attachment is an archive before drawing it:
-// the thumbnail downloads the file's bytes, which for a 50 MB archive is
-// exactly the wrong thing to do just to show an icon. Non-archives used to
+// the thumbnail downloads the file's bytes, which for a 50 MB file is exactly
+// the wrong thing to do just to draw a tile, so only a small image is fetched. Non-archives used to
 // ALL render through AttachmentThumbnail (an <img> tag) regardless of real
 // type — a voice note, a video note, a PDF and a docx all rendered the
 // browser's broken-image glyph, because their bytes are not decodable as an
@@ -37,16 +39,30 @@ export function MessageAttachmentItem({ fileId }: MessageAttachmentItemProps): R
     );
   }
   if (meta.file === undefined) {
-    // Metadata failed to resolve (404, transient error): fall back to the
-    // best-effort image thumbnail rather than blocking the whole message. If
-    // the download fails too (file past retention), the thumbnail degrades to
-    // a translated "unavailable" card — never a broken <img>.
-    return <AttachmentThumbnail fileId={fileId} />;
+    // No metadata (404, transient error): a plain file card. Its size is unknown, so nothing
+    // downloads until the user asks.
+    return (
+      <AttachmentFilePreview
+        fileId={fileId}
+        filename={ctrl.t('chat.attachedFile')}
+        mimeType={UNLABELLED_UPLOAD_MIME_TYPE}
+        kind={AttachmentPreviewKind.Generic}
+      />
+    );
   }
 
   const kind = getAttachmentPreviewKind(meta.file.mimeType, meta.file.filename);
   if (kind === AttachmentPreviewKind.Image) {
-    return <AttachmentThumbnail fileId={fileId} filename={meta.file.filename} />;
+    return isThumbnailableImage(meta.file) ? (
+      <AttachmentThumbnail fileId={fileId} filename={meta.file.filename} />
+    ) : (
+      <AttachmentFilePreview
+        fileId={fileId}
+        filename={meta.file.filename}
+        mimeType={meta.file.mimeType}
+        kind={AttachmentPreviewKind.Generic}
+      />
+    );
   }
   if (kind === AttachmentPreviewKind.Audio || kind === AttachmentPreviewKind.Video) {
     return (

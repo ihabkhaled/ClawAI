@@ -508,4 +508,46 @@ describe('FilesService extraction wiring', () => {
       expect((await listOne(row))?.ingestionStatus).toBe('COMPLETED');
     });
   });
+
+  // Production 2026-11-29: the file list answered 41-113 MB per request (every file's bytes), the
+  // phone gave up after 30 s and showed "Could not load your files".
+  describe('owner responses never carry the file or its text', () => {
+    const heavy = (): File =>
+      buildFile({
+        content: 'QUJD'.repeat(1000),
+        extractedText: 'every word of the file',
+        ingestionStatus: 'COMPLETED',
+      });
+    const expectMetadataOnly = (shown: unknown): void => {
+      expect(shown).not.toHaveProperty('content');
+      expect(shown).not.toHaveProperty('extractedText');
+      expect(shown).toMatchObject({ id: 'file-1', filename: heavy().filename });
+    };
+
+    it('in the list', async () => {
+      filesRepo['findAll']?.mockResolvedValue([heavy()]);
+      filesRepo['countAll']?.mockResolvedValue(1);
+      const page = await service.getFiles(USER_ID, { page: 1, limit: 20 });
+      expectMetadataOnly(page.data[0]);
+    });
+
+    it('for one file, read without its bytes or its chunks', async () => {
+      filesRepo['findById']?.mockResolvedValue(heavy());
+      expectMetadataOnly(await service.getFile('file-1', USER_ID));
+      // The chat shows a name from this call: neither the bytes nor the text pieces are read.
+      expect(filesRepo['findById']).toHaveBeenCalledWith('file-1', { metadataOnly: true });
+    });
+
+    it('in the upload answer, while the row is still stored with its bytes', async () => {
+      filesRepo['create']?.mockResolvedValue(heavy());
+      const shown = await service.uploadFile(USER_ID, {
+        filename: 'a.pdf',
+        mimeType: PDF_MIME,
+        sizeBytes: 5,
+        content: Buffer.from('bytes').toString('base64'),
+      });
+      expectMetadataOnly(shown);
+      expect(filesRepo['create']?.mock.calls[0]?.[0]).toHaveProperty('content');
+    });
+  });
 });

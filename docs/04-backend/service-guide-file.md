@@ -906,3 +906,10 @@ cap are unchanged. New dependencies mean the image needs a rebuild (`service:reb
 ## Extraction cap (ADR-219, 2026-11-22)
 
 `DOCUMENT_TEXT_MAX_CHARS` is 20,000,000 (was 1,000,000) so multi-million-character documents are extracted whole; chat-service fits them to the model window by relevance. Plain text was never capped here.
+
+## Browser responses are metadata only (2026-11-29)
+
+`GET /files`, `GET /files/:id`, `POST /files/upload`, the chunked-upload completion and
+`DELETE /files/:id` answer metadata only: no `content` and no `extractedText`. `GET /files/:id` no longer
+includes `chunks`; `GET /files/:id/chunks` returns at most 200,000 characters, the cut piece marked
+`truncated`. Bytes come from `GET /files/download/:id`. Internal service-token routes are unchanged.

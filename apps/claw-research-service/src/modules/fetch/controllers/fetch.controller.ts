@@ -34,7 +34,7 @@ export class FetchController {
   listJobs(
     @CurrentUser() user: AuthenticatedUser,
     @Query('limit') limit?: string,
-  ): Promise<FetchJob[]> {
+  ): Promise<Omit<FetchJob, 'content'>[]> {
     const parsed = limit === undefined ? 20 : Number.parseInt(limit, 10);
     const safe = Number.isFinite(parsed) && parsed > 0 && parsed <= 100 ? parsed : 20;
     return this.service.listJobs(user.id, safe);

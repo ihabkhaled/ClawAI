@@ -18,7 +18,7 @@ export class ContextPackVersionsController {
   async list(
     @Param('id') id: string,
     @CurrentUser() user: AuthenticatedUser,
-  ): Promise<ContextPackVersion[]> {
+  ): Promise<Omit<ContextPackVersion, 'payloadJson'>[]> {
     return this.service.listVersions(id, user.id);
   }
 

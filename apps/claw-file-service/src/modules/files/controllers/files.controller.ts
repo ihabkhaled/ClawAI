@@ -13,7 +13,6 @@ import {
 import { type Response } from 'express';
 import { Permission } from '@claw/shared-types';
 import { RequirePermissions } from '@claw/shared-entitlements';
-import { type File, type FileChunk } from '../../../generated/prisma';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import { CurrentUser } from '../../../app/decorators/current-user.decorator';
 import { type AuthenticatedUser, type PaginatedResult } from '../../../common/types';
@@ -23,6 +22,7 @@ import { type VideoCancelResult } from '../types/video-processing.types';
 import { type UploadFileDto, uploadFileSchema } from '../dto/upload-file.dto';
 import { type ListFilesQueryDto, listFilesQuerySchema } from '../dto/list-files-query.dto';
 import { type FileListRow } from '../types/archive-entries.types';
+import { type ChunkPreview, type OwnerFileView } from '../types/owner-file-view.types';
 import {
   type ChunkedUploadAbortResult,
   type ChunkedUploadStatus,
@@ -59,7 +59,7 @@ export class FilesController {
   async upload(
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(uploadFileSchema)) dto: UploadFileDto,
-  ): Promise<File> {
+  ): Promise<OwnerFileView> {
     return this.filesService.uploadFile(user.id, dto);
   }
 
@@ -96,7 +96,7 @@ export class FilesController {
   async completeChunkedUpload(
     @CurrentUser() user: AuthenticatedUser,
     @Param(new ZodValidationPipe(uploadIdParamSchema)) params: UploadIdParamDto,
-  ): Promise<File> {
+  ): Promise<OwnerFileView> {
     return this.filesService.completeChunkedUpload(user.id, params.uploadId);
   }
 
@@ -150,7 +150,10 @@ export class FilesController {
   }
 
   @Get(':id')
-  async findOne(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser): Promise<File> {
+  async findOne(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<OwnerFileView> {
     return this.filesService.getFile(id, user.id);
   }
 
@@ -167,7 +170,10 @@ export class FilesController {
   }
 
   @Delete(':id')
-  async remove(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser): Promise<File> {
+  async remove(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<OwnerFileView> {
     return this.filesService.deleteFile(id, user.id);
   }
 
@@ -184,7 +190,7 @@ export class FilesController {
   async getChunks(
     @Param('id') id: string,
     @CurrentUser() user: AuthenticatedUser,
-  ): Promise<FileChunk[]> {
+  ): Promise<ChunkPreview[]> {
     return this.filesService.getChunks(id, user.id);
   }
 }

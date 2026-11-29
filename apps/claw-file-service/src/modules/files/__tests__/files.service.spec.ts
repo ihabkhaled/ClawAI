@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { type Mock, vi } from 'vitest';
 import { FilesService } from '../services/files.service';
+import { toOwnerFileView } from '../utilities/owner-file-view.utility';
 import { type FilesRepository } from '../repositories/files.repository';
 import { type FileChunksRepository } from '../repositories/file-chunks.repository';
 import { type RabbitMQService } from '@claw/shared-rabbitmq';
@@ -263,7 +264,8 @@ describe('FilesService', () => {
         content: Buffer.from('test content').toString('base64'),
       });
 
-      expect(result).toEqual(mockFile);
+      // The owner gets metadata only; the bytes are still stored.
+      expect(result).toEqual(toOwnerFileView(mockFile));
       expect(filesRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: 'user-1',
@@ -514,7 +516,7 @@ describe('FilesService', () => {
 
       const result = await service.deleteFile('file-1', 'user-1');
 
-      expect(result).toEqual(mockFile);
+      expect(result).toEqual(toOwnerFileView(mockFile));
       expect(chunksRepo.deleteByFileId).toHaveBeenCalledWith('file-1');
       expect(filesRepo.delete).toHaveBeenCalledWith('file-1');
     });

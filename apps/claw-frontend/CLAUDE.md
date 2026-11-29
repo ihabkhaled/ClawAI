@@ -1444,3 +1444,12 @@ locale.
 - Layout uses logical classes only (`ps-*`, `border-s-*`, `text-start`).
 
 Details: `docs/05-frontend/mixed-direction-text.md`.
+
+## Attachments never download big files to be drawn (2026-11-29)
+
+- Chat, composer and library draw a picture only for an image under `FILE_LIBRARY_THUMB_MAX_BYTES`
+  (5 MB, `isThumbnailableImage`), fetched once per file through `useFileThumbnailBlob`'s cache. Larger
+  files and files whose details failed to load show a card that downloads only on tap.
+- Choosing saved files in the library sends their ids only; nothing is re-uploaded or downloaded.
+- The text viewer uses `GET /files/:id/chunks` (`useFileChunks`) and shows a "first part" note when cut.
+- Only archive expansion makes a file an archive (`fileEntryCount`), not any stored details.

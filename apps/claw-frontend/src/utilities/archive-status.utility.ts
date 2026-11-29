@@ -74,7 +74,8 @@ export function getArchiveRejection(
 export function isArchiveFile(file: UploadedFile): boolean {
   return (
     (file.childCount ?? 0) > 0 ||
-    (file.extractionMetadata !== null && file.extractionMetadata !== undefined) ||
+    // Only archive expansion counts entries; a video stores its own details in the same column.
+    typeof file.extractionMetadata?.fileEntryCount === 'number' ||
     parseArchiveErrorCode(file.extractionError) !== null
   );
 }

@@ -363,3 +363,7 @@ code. The strategy attempt record carries `httpStatus`, so "No fetch strategy co
 
 `filters.country` (`SERPAPI_COUNTRY_PATTERN`, two lower-case letters) is sent as SerpAPI `gl`, beside `hl` from
 `filters.language`. thread-generation-service sends both for its local-language queries. Brave stays `us`.
+
+## Fetch job list has no page text (2026-11-29, rules/07 item 9)
+
+`FetchJobRepository.listByUser` omits `content`; `GET /research/fetch/jobs/:id` still returns it.

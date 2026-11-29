@@ -13,6 +13,7 @@ import { type Mock, vi } from 'vitest';
 import * as zlib from 'node:zlib';
 import { type RabbitMQService } from '@claw/shared-rabbitmq';
 import { FilesService } from '../files.service';
+import { type OwnerFileView } from '../../types/owner-file-view.types';
 import { FileSecurityManager } from '../../managers/file-security.manager';
 import { ClamavClient } from '../../../../infrastructure/clamav/clamav.client';
 import { type FilesRepository } from '../../repositories/files.repository';
@@ -62,7 +63,7 @@ describe('FilesService archive uploads (magic-byte routing)', () => {
   let create: Mock;
   let processFile: Mock;
 
-  const upload = (filename: string, mimeType: string, bytes: Buffer): Promise<File> =>
+  const upload = (filename: string, mimeType: string, bytes: Buffer): Promise<OwnerFileView> =>
     service.uploadFile('user-1', {
       filename,
       mimeType,

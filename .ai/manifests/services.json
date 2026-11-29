@@ -250,7 +250,7 @@
         "FileChunk",
         "PublishedArtifact"
       ],
-      "testFiles": 89,
+      "testFiles": 90,
       "testRunner": "vitest"
     },
     {
@@ -393,7 +393,7 @@
         "MemoryUsage",
         "WorkspaceObjectEmbedding"
       ],
-      "testFiles": 26,
+      "testFiles": 27,
       "testRunner": "vitest"
     },
     {
@@ -536,7 +536,7 @@
         "SearchProvider",
         "SearchRun"
       ],
-      "testFiles": 100,
+      "testFiles": 101,
       "testRunner": "vitest"
     },
     {
@@ -717,7 +717,7 @@
         "WorkspaceProviderDefinition",
         "WorkspaceSyncRun"
       ],
-      "testFiles": 117,
+      "testFiles": 118,
       "testRunner": "vitest"
     }
   ]

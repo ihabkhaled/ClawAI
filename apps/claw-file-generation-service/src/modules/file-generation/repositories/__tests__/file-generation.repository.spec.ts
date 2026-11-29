@@ -71,6 +71,7 @@ describe('FileGenerationRepository', () => {
     expect(args.skip).toBe(10);
     expect(args.take).toBe(10);
     expect(args.orderBy).toEqual({ createdAt: 'desc' });
+    expect(args.omit).toEqual({ content: true });
   });
 
   it('countByUserId returns prisma count', async () => {

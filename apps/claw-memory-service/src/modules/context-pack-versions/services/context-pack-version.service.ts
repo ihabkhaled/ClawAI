@@ -31,7 +31,10 @@ export class ContextPackVersionService {
     private readonly rabbit: RabbitMQService,
   ) {}
 
-  async listVersions(packId: string, userId: string): Promise<ContextPackVersion[]> {
+  async listVersions(
+    packId: string,
+    userId: string,
+  ): Promise<Omit<ContextPackVersion, 'payloadJson'>[]> {
     await this.assertOwnedPack(packId, userId);
     return this.versionRepo.listForPack(packId);
   }

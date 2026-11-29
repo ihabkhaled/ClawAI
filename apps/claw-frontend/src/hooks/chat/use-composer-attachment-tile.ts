@@ -3,6 +3,7 @@ import { useAttachmentFileMeta } from '@/hooks/files/use-attachment-file-meta';
 import { useTranslation } from '@/lib/i18n';
 import type { UseComposerAttachmentTileReturn } from '@/types/composer-attachment.types';
 import { getAttachmentPreviewKind } from '@/utilities/attachment-preview.utility';
+import { isThumbnailableImage } from '@/utilities/file-library.utility';
 import { getFileTypeDescriptor } from '@/utilities/file-type-icon.utility';
 import { formatFileSize } from '@/utilities/format.utility';
 
@@ -20,15 +21,17 @@ export function useComposerAttachmentTile(fileId: string): UseComposerAttachment
   const mediaKind =
     kind === AttachmentPreviewKind.Audio || kind === AttachmentPreviewKind.Video ? kind : null;
   const isMedia = mediaKind !== null;
+  // A large picture shows its name and size: drawing a 56 px tile must not download megabytes.
+  const isSmallImage = file !== undefined && isThumbnailableImage(file);
 
   return {
     file,
     kind,
     mediaKind,
     showPlaceholder: isLoading || file === undefined,
-    showImage: !isLoading && kind === AttachmentPreviewKind.Image,
+    showImage: !isLoading && isSmallImage,
     showMedia: !isLoading && isMedia,
-    showDocument: !isLoading && kind !== null && kind !== AttachmentPreviewKind.Image && !isMedia,
+    showDocument: !isLoading && kind !== null && !isSmallImage && !isMedia,
     descriptor: file === undefined ? null : getFileTypeDescriptor(file.mimeType, file.filename),
     label,
     sizeLabel: file === undefined ? null : formatFileSize(file.sizeBytes),

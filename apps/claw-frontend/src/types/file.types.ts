@@ -3,6 +3,7 @@ import type { VideoProcessingFailureReason } from '@claw/shared-types';
 import type { FileIngestionStatus } from '@/enums';
 
 import type { ArchiveExtractionSummary } from './archive.types';
+import type { TranslateFunction } from './i18n.types';
 
 /**
  * The owner-facing slice of file-service's `extractionMetadata.media` for a
@@ -50,10 +51,16 @@ export type FileChunk = {
   chunkIndex: number;
   content: string;
   createdAt: string;
+  /** Set on the last shown piece when the server cut a very large file's text. */
+  truncated?: boolean;
 };
 
-export type FileWithChunks = UploadedFile & {
+export type UseFileChunksReturn = {
+  t: TranslateFunction;
   chunks: FileChunk[];
+  isLoading: boolean;
+  isShortened: boolean;
+  filename: string;
 };
 
 export type UploadFileRequest = {

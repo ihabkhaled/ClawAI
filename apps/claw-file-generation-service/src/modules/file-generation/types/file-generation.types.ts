@@ -91,7 +91,7 @@ export const TERMINAL_STATUSES = ['COMPLETED', 'FAILED', 'TIMED_OUT', 'CANCELLED
 export type FileGenerationAssetView = Omit<FileGenerationAssetRecord, 'storageKey'>;
 
 /** A generation as a user sees it. */
-export type FileGenerationView = Omit<FileGenerationRecord, 'assets'> & {
+export type FileGenerationView = Omit<FileGenerationRecord, 'assets' | 'content'> & {
   assets: FileGenerationAssetView[];
 };
 
