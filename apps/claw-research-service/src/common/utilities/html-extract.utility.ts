@@ -5,28 +5,37 @@
  */
 import {
   FEED_LINK_MIME_TYPES,
+  HTML_ANCHOR_HREF_RE,
+  HTML_ANCHOR_OPENER_RE,
   HTML_ATTR_RE,
   HTML_BLOCKED_SCHEMES,
   HTML_ENTITY_MAP,
   HTML_ENTITY_RE,
-  HTML_JSON_LD_RE,
-  HTML_LINK_RE,
-  HTML_LINK_TAG_RE,
-  HTML_META_TAG_RE,
-  HTML_SCRIPT_STYLE_RE,
-  HTML_TAG_RE,
-  HTML_TITLE_RE,
+  HTML_JSON_LD_TYPE_RE,
+  HTML_LINK_OPENER_RE,
+  HTML_MAX_URL_CHARS,
+  HTML_META_OPENER_RE,
+  HTML_REMOVED_BLOCK_CLOSERS,
+  HTML_REMOVED_BLOCK_OPENER_RE,
+  HTML_SCRIPT_CLOSERS,
+  HTML_SCRIPT_OPENER_RE,
+  HTML_TITLE_CLOSERS,
+  HTML_TITLE_OPENER_RE,
   HTML_WHITESPACE_RE,
   OG_PREFIX,
   TWITTER_PREFIX,
 } from '../constants/html-extract.constants';
+import { elementBlocks, openTags, removeBlocks, stripTags } from './html-scan.utility';
 import type { ExtractedHtml, HtmlMetadata } from '../types/html-extract.types';
 
 export function extractHtml(html: string, baseUrl: string | null = null): ExtractedHtml {
-  const titleMatch = html.match(HTML_TITLE_RE);
-  const title = titleMatch?.[1]?.trim() ?? null;
+  const titleBlock = elementBlocks(html, HTML_TITLE_OPENER_RE, HTML_TITLE_CLOSERS, 1).at(0);
+  const title = titleBlock?.inner.trim() ?? null;
 
-  const stripped = html.replaceAll(HTML_SCRIPT_STYLE_RE, ' ').replaceAll(HTML_TAG_RE, ' ');
+  const stripped = stripTags(
+    removeBlocks(html, HTML_REMOVED_BLOCK_OPENER_RE, HTML_REMOVED_BLOCK_CLOSERS, ' '),
+    ' ',
+  );
   const decoded = stripped.replaceAll(
     HTML_ENTITY_RE,
     (match, entity: string) => HTML_ENTITY_MAP.get(entity) ?? match,
@@ -34,10 +43,9 @@ export function extractHtml(html: string, baseUrl: string | null = null): Extrac
   const text = decoded.replaceAll(HTML_WHITESPACE_RE, ' ').trim();
 
   const links = new Set<string>();
-  let linkMatch: RegExpExecArray | null;
-  while ((linkMatch = HTML_LINK_RE.exec(html)) !== null) {
-    const href = linkMatch[1];
-    if (href === undefined) {
+  for (const { tag } of openTags(html, HTML_ANCHOR_OPENER_RE)) {
+    const href = HTML_ANCHOR_HREF_RE.exec(tag)?.[1];
+    if (href === undefined || href.length > HTML_MAX_URL_CHARS) {
       continue;
     }
     const resolved = resolveLink(href, baseUrl);
@@ -70,14 +78,14 @@ function resolveLink(href: string, baseUrl: string | null): string | null {
   }
 }
 
-function attr(tag: string, name: keyof typeof HTML_ATTR_RE): string | null {
-  const match = tag.match(HTML_ATTR_RE[name]);
+function attr(tag: string, pattern: RegExp): string | null {
+  const match = tag.match(pattern);
   return match?.[1] ?? null;
 }
 
 /**
- * Head metadata, best-effort. Every `<meta>`/`<link>` tag is matched whole
- * first (`HTML_META_TAG_RE`/`HTML_LINK_TAG_RE`), then its attributes are read
+ * Head metadata, best-effort. Every `<meta>`/`<link>` tag is taken whole
+ * first (`openTags`), then its attributes are read
  * out of that one tag's substring — attribute order in the source markup is
  * never assumed.
  */
@@ -93,13 +101,13 @@ function extractMetadata(html: string, baseUrl: string | null): HtmlMetadata {
     feedUrls: [],
   };
 
-  for (const tag of html.match(HTML_META_TAG_RE) ?? []) {
-    const content = attr(tag, 'content');
+  for (const { tag } of openTags(html, HTML_META_OPENER_RE)) {
+    const content = attr(tag, HTML_ATTR_RE.content);
     if (content === null) {
       continue;
     }
-    const name = attr(tag, 'name')?.toLowerCase();
-    const property = attr(tag, 'property')?.toLowerCase();
+    const name = attr(tag, HTML_ATTR_RE.name)?.toLowerCase();
+    const property = attr(tag, HTML_ATTR_RE.property)?.toLowerCase();
 
     if (name === 'description' && metadata.description === null) {
       metadata.description = content;
@@ -112,17 +120,17 @@ function extractMetadata(html: string, baseUrl: string | null): HtmlMetadata {
     }
   }
 
-  for (const tag of html.match(HTML_LINK_TAG_RE) ?? []) {
-    const rel = attr(tag, 'rel')?.toLowerCase();
-    const href = attr(tag, 'href');
-    if (href === null) {
+  for (const { tag } of openTags(html, HTML_LINK_OPENER_RE)) {
+    const rel = attr(tag, HTML_ATTR_RE.rel)?.toLowerCase();
+    const href = attr(tag, HTML_ATTR_RE.href);
+    if (href === null || href.length > HTML_MAX_URL_CHARS) {
       continue;
     }
     if (rel === 'canonical' && metadata.canonicalUrl === null) {
       metadata.canonicalUrl = resolveLink(href, baseUrl) ?? href;
     } else if (rel === 'alternate') {
-      const hreflang = attr(tag, 'hreflang');
-      const type = attr(tag, 'type');
+      const hreflang = attr(tag, HTML_ATTR_RE.hreflang);
+      const type = attr(tag, HTML_ATTR_RE.type);
       if (hreflang !== null) {
         metadata.hreflangAlternates.push({
           lang: hreflang,
@@ -134,10 +142,9 @@ function extractMetadata(html: string, baseUrl: string | null): HtmlMetadata {
     }
   }
 
-  const jsonLdPattern = new RegExp(HTML_JSON_LD_RE.source, HTML_JSON_LD_RE.flags);
-  for (const match of html.matchAll(jsonLdPattern)) {
-    const raw = match[1]?.trim();
-    if (raw === undefined || raw.length === 0) {
+  for (const script of elementBlocks(html, HTML_SCRIPT_OPENER_RE, HTML_SCRIPT_CLOSERS)) {
+    const raw = HTML_JSON_LD_TYPE_RE.test(script.openTag) ? script.inner.trim() : '';
+    if (raw.length === 0) {
       continue;
     }
     try {

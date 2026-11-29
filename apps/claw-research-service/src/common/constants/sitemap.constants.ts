@@ -1,13 +1,23 @@
 export const SITEMAP_INDEX_ROOT_RE = /<sitemapindex\b/i;
 export const SITEMAP_URLSET_ROOT_RE = /<urlset\b/i;
 
-export const SITEMAP_SITEMAP_ENTRY_RE = /<sitemap\b[^>]*>([\s\S]*?)<\/sitemap>/gi;
-export const SITEMAP_URL_ENTRY_RE = /<url\b[^>]*>([\s\S]*?)<\/url>/gi;
+// Openers and closers for `html-scan.utility.ts`; a sitemap is attacker input (2026-11-29).
+export const SITEMAP_SITEMAP_ENTRY_OPENER_RE = /<(sitemap)\b/gi;
+export const SITEMAP_URL_ENTRY_OPENER_RE = /<(url)\b/gi;
 
-export const SITEMAP_LOC_RE = /<loc\b[^>]*>([\s\S]*?)<\/loc>/i;
-export const SITEMAP_LASTMOD_RE = /<lastmod\b[^>]*>([\s\S]*?)<\/lastmod>/i;
-export const SITEMAP_CHANGEFREQ_RE = /<changefreq\b[^>]*>([\s\S]*?)<\/changefreq>/i;
-export const SITEMAP_PRIORITY_RE = /<priority\b[^>]*>([\s\S]*?)<\/priority>/i;
+export const SITEMAP_LOC_OPENER_RE = /<(loc)\b/gi;
+export const SITEMAP_LASTMOD_OPENER_RE = /<(lastmod)\b/gi;
+export const SITEMAP_CHANGEFREQ_OPENER_RE = /<(changefreq)\b/gi;
+export const SITEMAP_PRIORITY_OPENER_RE = /<(priority)\b/gi;
+
+export const SITEMAP_CLOSERS: ReadonlyMap<string, RegExp> = new Map([
+  ['sitemap', /<\/sitemap>/gi],
+  ['url', /<\/url>/gi],
+  ['loc', /<\/loc>/gi],
+  ['lastmod', /<\/lastmod>/gi],
+  ['changefreq', /<\/changefreq>/gi],
+  ['priority', /<\/priority>/gi],
+]);
 
 /**
  * `xhtml:link` is the namespaced form the sitemaps.org hreflang extension
@@ -16,7 +26,7 @@ export const SITEMAP_PRIORITY_RE = /<priority\b[^>]*>([\s\S]*?)<\/priority>/i;
  * `...></xhtml:link>` are both seen in the wild), so this matches the OPEN
  * tag only and reads its attributes, not tag content.
  */
-export const SITEMAP_ALTERNATE_LINK_RE =
-  /<(?:xhtml:)?link\b[^>]*rel\s*=\s*["']alternate["'][^>]*\/?>/gi;
+export const SITEMAP_ALTERNATE_LINK_OPENER_RE = /<((?:xhtml:)?link)\b/gi;
+export const SITEMAP_ALTERNATE_REL_RE = /rel\s*=\s*["']alternate["']/i;
 
 export const SITEMAP_CDATA_RE = /^<!\[CDATA\[([\s\S]*?)\]\]>$/i;

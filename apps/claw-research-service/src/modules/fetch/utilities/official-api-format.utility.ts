@@ -6,6 +6,13 @@ import type {
   OfficialApiDocument,
   OfficialApiTarget,
 } from '../types/official-api.types';
+import { elementBlocks, stripTags } from '../../../common/utilities/html-scan.utility';
+import {
+  ARXIV_AUTHOR_NAME_OPENER_RE,
+  ARXIV_CLOSERS,
+  ARXIV_ENTRY_OPENER_RE,
+  ARXIV_FIELD_OPENER_RE,
+} from '../constants/official-api-xml.constants';
 
 /**
  * Turns an official API's response body into readable Markdown. Throws when
@@ -39,15 +46,15 @@ export function formatOfficialApiDocument(
 }
 
 function formatArxiv(xml: string, target: OfficialApiTarget): OfficialApiDocument {
-  const entry = /<entry>([\s\S]*?)<\/entry>/u.exec(xml)?.[1];
+  const entry = elementBlocks(xml, ARXIV_ENTRY_OPENER_RE, ARXIV_CLOSERS, 1).at(0)?.inner;
   const title = entry === undefined ? null : readXmlTag(entry, 'title');
   if (entry === undefined || title === null) {
     throw new Error(`arXiv returned no entry for ${target.label}`);
   }
   const summary = readXmlTag(entry, 'summary') ?? '';
   const published = readXmlTag(entry, 'published') ?? 'unknown date';
-  const authors = [...entry.matchAll(/<name>([\s\S]*?)<\/name>/gu)]
-    .map((match) => collapse(match[1] ?? ''))
+  const authors = elementBlocks(entry, ARXIV_AUTHOR_NAME_OPENER_RE, ARXIV_CLOSERS)
+    .map((block) => collapse(block.inner))
     .filter((name) => name.length > 0);
   const content = [
     `# ${title}`,
@@ -71,7 +78,7 @@ function formatCrossref(json: string, target: OfficialApiTarget): OfficialApiDoc
     .map((author) => [author.given, author.family].filter((part) => part !== undefined).join(' '))
     .filter((name) => name.length > 0);
   const year = work.published?.['date-parts']?.[0]?.[0];
-  const abstract = collapse((work.abstract ?? '').replaceAll(/<[^>]+>/gu, ' '));
+  const abstract = collapse(stripTags(work.abstract ?? '', ' '));
   const content = [
     `# ${title}`,
     `${target.label}${year === undefined ? '' : ` · ${String(year)}`}${
@@ -104,7 +111,9 @@ function formatHackerNews(json: string, pageUrl: string): OfficialApiDocument {
 }
 
 function readXmlTag(xml: string, tag: string): string | null {
-  const value = new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, 'u').exec(xml)?.[1];
+  const value = elementBlocks(xml, ARXIV_FIELD_OPENER_RE, ARXIV_CLOSERS).find(
+    (block) => block.name === tag,
+  )?.inner;
   return value === undefined ? null : collapse(value);
 }
 

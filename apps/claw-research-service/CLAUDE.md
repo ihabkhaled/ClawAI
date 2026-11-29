@@ -359,6 +359,21 @@ code. The strategy attempt record carries `httpStatus`, so "No fetch strategy co
 
 - **Embedded-data scans are linear and capped** (security review 2026-11-23): script blocks and React Router stream chunks are found with `indexOf`, never a lazy regex over the raw page; input is capped at 5,000,000 chars and 500 script blocks (`embedded-content.constants.ts`).
 
+## Fetched pages are hostile input (2026-11-29)
+
+One page could stop this service for minutes: patterns like `<meta\b[^>]*>` and lazy element bodies
+rescanned the page from every unclosed tag, and 5,000 nested tags held Readability for two minutes
+before it crashed.
+
+- Read tags and elements only with `common/utilities/html-scan.utility.ts` (`stripTags`, `openTags`,
+  `elementBlocks`, `removeBlocks`), openers and closers as constants. Never a lazy element regex.
+- Readability runs only on pages with at most `READABILITY_MAX_TAG_OPENERS` "<", nested at most
+  `READABILITY_MAX_DEPTH` deep with at most `READABILITY_MAX_ELEMENTS` elements; others keep the
+  plain text. Addresses over `HTML_MAX_URL_CHARS` are dropped.
+- Every new parser of fetched content gets a case in `hostile-page-extraction.spec.ts` or
+  `hostile-parsers.spec.ts` (400 KB, under 1 s, never ending with the closing tag).
+  `html-scan.utility.spec.ts` proves the scans match the old patterns on random pages.
+
 ## Country-targeted Google searches (2026-11-29)
 
 `filters.country` (`SERPAPI_COUNTRY_PATTERN`, two lower-case letters) is sent as SerpAPI `gl`, beside `hl` from

@@ -177,3 +177,13 @@ describe('extractHtml', () => {
     expect(result.metadata.canonicalUrl).toBe('https://example.com/first');
   });
 });
+
+describe('anchor addresses', () => {
+  // Arabic Wikipedia keeps the pre-rewrite address in `data-mw-original-href`; the greedy old
+  // pattern returned that one instead of the link the page actually has.
+  it('reads the real href, never a data attribute that ends in href', () => {
+    const html =
+      '<a href="https://real.example/a" data-mw-original-href="http://old.example/a">x</a>';
+    expect(extractHtml(html).links).toEqual(['https://real.example/a']);
+  });
+});

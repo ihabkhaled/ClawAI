@@ -1205,14 +1205,6 @@
     "apps/claw-research-service/src/common/utilities/constant-time-equal.utility.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-research-service/src/common/utilities/feed.utility.ts": {
-      "security/detect-non-literal-regexp": 1,
-      "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-research-service/src/common/utilities/html-extract.utility.ts": {
-      "security/detect-non-literal-regexp": 1,
-      "security/detect-object-injection": 1
-    },
     "apps/claw-research-service/src/common/utilities/impit-client.utility.ts": {
       "@typescript-eslint/prefer-nullish-coalescing": 1,
       "sort-imports": 1
@@ -1220,10 +1212,6 @@
     "apps/claw-research-service/src/common/utilities/ip-address.utility.ts": {
       "security/detect-object-injection": 1,
       "security/detect-unsafe-regex": 1
-    },
-    "apps/claw-research-service/src/common/utilities/sitemap.utility.ts": {
-      "security/detect-non-literal-regexp": 1,
-      "unicorn/prefer-ternary": 1
     },
     "apps/claw-research-service/src/main.ts": {
       "security/detect-non-literal-fs-filename": 2
@@ -1259,9 +1247,6 @@
     "apps/claw-research-service/src/modules/fetch/utilities/escalation-helpers.utility.ts": {
       "security/detect-object-injection": 1
     },
-    "apps/claw-research-service/src/modules/fetch/utilities/official-api-format.utility.ts": {
-      "security/detect-non-literal-regexp": 1
-    },
     "apps/claw-research-service/src/modules/fetch/utilities/pinned-fetch.utility.ts": {
       "security/detect-object-injection": 1
     },
@@ -1272,9 +1257,6 @@
       "sort-imports": 1
     },
     "apps/claw-research-service/src/modules/research/managers/site-audit.manager.ts": {
-      "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-research-service/src/modules/scrape/adapters/article.extractor.ts": {
       "unicorn/prefer-ternary": 1
     },
     "apps/claw-research-service/src/modules/search/adapters/__tests__/ollama-web.adapter.spec.ts": {

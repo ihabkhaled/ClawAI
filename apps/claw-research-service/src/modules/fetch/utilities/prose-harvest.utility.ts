@@ -6,6 +6,7 @@ import {
   PROSE_MIN_SPACES,
   PROSE_SKIPPED_KEYS,
 } from '../constants/embedded-content.constants';
+import { openTags, stripTags } from '../../../common/utilities/html-scan.utility';
 import type { ProseHarvestState } from '../types/embedded-content.types';
 
 /**
@@ -69,7 +70,7 @@ function addProse(raw: string, state: ProseHarvestState): void {
 
 /** Markup inside a data string (CMS bodies) becomes spaces; whitespace collapses. */
 function toPlainText(raw: string): string {
-  const withoutTags = /<[a-z/][^>]*>/iu.test(raw) ? raw.replaceAll(/<[^>]*>/gu, ' ') : raw;
+  const withoutTags = openTags(raw, /<([a-z/])/giu).length > 0 ? stripTags(raw, ' ') : raw;
   return withoutTags.replaceAll(/[ \t]+/gu, ' ').trim();
 }
 

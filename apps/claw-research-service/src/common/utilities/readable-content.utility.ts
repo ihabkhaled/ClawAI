@@ -6,9 +6,12 @@ import {
   ABSOLUTE_OR_FRAGMENT_PATTERN,
   MARKDOWN_LINK_TARGET_PATTERN,
   READABILITY_CHAR_THRESHOLD,
+  READABILITY_MAX_DEPTH,
+  READABILITY_MAX_ELEMENTS,
   READABILITY_MAX_INPUT_BYTES,
+  READABILITY_MAX_TAG_OPENERS,
 } from '../constants/readable-content.constants';
-import type { ReadableContent } from '../types/readable-content.types';
+import type { ReadableContent, TreeShape } from '../types/readable-content.types';
 
 /**
  * The one wrapper around @mozilla/readability + linkedom + turndown
@@ -20,11 +23,14 @@ import type { ReadableContent } from '../types/readable-content.types';
  * login form); the caller then keeps the plain `extractHtml` text.
  */
 export function extractReadableContent(html: string, pageUrl: string): ReadableContent | null {
-  if (html.length === 0 || html.length > READABILITY_MAX_INPUT_BYTES) {
+  if (html.length === 0 || html.length > READABILITY_MAX_INPUT_BYTES || hasTooManyTags(html)) {
     return null;
   }
   try {
     const { document } = parseHTML(html);
+    if (!isReadableShape(document.documentElement)) {
+      return null;
+    }
     // CommonJS package: reached through its default export, never a named
     // import (rule 13 §6/§7).
     const article = new readabilityModule.Readability(document, {
@@ -50,6 +56,36 @@ export function extractReadableContent(html: string, pageUrl: string): ReadableC
   } catch {
     return null;
   }
+}
+
+function hasTooManyTags(html: string): boolean {
+  let count = 0;
+  for (let at = html.indexOf('<'); at !== -1; at = html.indexOf('<', at + 1)) {
+    count += 1;
+    if (count > READABILITY_MAX_TAG_OPENERS) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** One walk, no recursion: false when the tree is too deep or too large for Readability. */
+function isReadableShape(root: TreeShape | null): boolean {
+  const pending: Array<{ element: TreeShape; depth: number }> = [];
+  if (root !== null) {
+    pending.push({ element: root, depth: 1 });
+  }
+  let seen = pending.length;
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    for (const child of next.element.children) {
+      seen += 1;
+      if (next.depth >= READABILITY_MAX_DEPTH || seen > READABILITY_MAX_ELEMENTS) {
+        return false;
+      }
+      pending.push({ element: child, depth: next.depth + 1 });
+    }
+  }
+  return true;
 }
 
 function createTurndown(): TurndownService {

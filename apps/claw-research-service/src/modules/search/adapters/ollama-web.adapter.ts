@@ -8,6 +8,7 @@ import {
 } from '../../../common/constants/search.constants';
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { sha1Short } from '../../../common/utilities/hash.utility';
+import { stripTags } from '../../../common/utilities/html-scan.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type { OllamaWebSearchResponse } from '../types/ollama-web.types';
 import type {
@@ -542,8 +543,7 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
   }
 
   private decodeHtml(input: string): string {
-    return input
-      .replaceAll(/<[^>]+>/g, ' ')
+    return stripTags(input, ' ')
       .replaceAll('&apos;', "'")
       .replaceAll('&quot;', '"')
       .replaceAll('&#x27;', "'")

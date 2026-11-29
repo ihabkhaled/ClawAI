@@ -1,5 +1,6 @@
 import { HTML_ENTITY_MAP, HTML_ENTITY_RE } from '../../../common/constants/html-extract.constants';
-import { SCRAPE_TAG_RE, SCRAPE_WS_RE } from '../constants/scrape-patterns.constants';
+import { stripTags } from '../../../common/utilities/html-scan.utility';
+import { SCRAPE_WS_RE } from '../constants/scrape-patterns.constants';
 
 /**
  * Decodes common HTML entities and strips tags, collapsing whitespace.
@@ -11,5 +12,5 @@ export function decodeEntitiesAndStrip(raw: string): string {
     HTML_ENTITY_RE,
     (match, entity: string) => HTML_ENTITY_MAP.get(entity) ?? match,
   );
-  return decoded.replaceAll(SCRAPE_TAG_RE, ' ').replaceAll(SCRAPE_WS_RE, ' ').trim();
+  return stripTags(decoded, ' ').replaceAll(SCRAPE_WS_RE, ' ').trim();
 }

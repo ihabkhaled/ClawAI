@@ -1,11 +1,19 @@
 import { Injectable } from '@nestjs/common';
 
 import {
+  elementBlocks,
+  removeBlocks,
+  stripTags,
+} from '../../../common/utilities/html-scan.utility';
+import {
+  SCRAPE_ASIDE_OPENER_RE,
   SCRAPE_DOCS_MAX_HEADINGS,
-  SCRAPE_HEADING_RE,
-  SCRAPE_NAV_FOOTER_RE,
-  SCRAPE_SCRIPT_STYLE_RE,
-  SCRAPE_TAG_RE,
+  SCRAPE_HEADING_CLOSERS,
+  SCRAPE_HEADING_OPENER_RE,
+  SCRAPE_NAV_FOOTER_CLOSERS,
+  SCRAPE_NAV_FOOTER_OPENER_RE,
+  SCRAPE_SCRIPT_STYLE_CLOSERS,
+  SCRAPE_SCRIPT_STYLE_OPENER_RE,
   SCRAPE_TEXT_MAX_CHARS,
   SCRAPE_WS_RE,
 } from '../constants/scrape-patterns.constants';
@@ -20,13 +28,21 @@ export class DocsExtractor implements ScrapeAdapter {
 
   extract(input: ScrapeInput): ScrapeOutput {
     const warnings: string[] = [];
-    const denoised = input.html
-      .replaceAll(SCRAPE_SCRIPT_STYLE_RE, ' ')
-      .replaceAll(SCRAPE_NAV_FOOTER_RE, ' ')
-      .replaceAll(/<aside\b[^>]*>[\s\S]*?<\/aside>/gi, ' ');
+    const scriptless = removeBlocks(
+      input.html,
+      SCRAPE_SCRIPT_STYLE_OPENER_RE,
+      SCRAPE_SCRIPT_STYLE_CLOSERS,
+      ' ',
+    );
+    const denoised = removeBlocks(
+      removeBlocks(scriptless, SCRAPE_NAV_FOOTER_OPENER_RE, SCRAPE_NAV_FOOTER_CLOSERS, ' '),
+      SCRAPE_ASIDE_OPENER_RE,
+      SCRAPE_NAV_FOOTER_CLOSERS,
+      ' ',
+    );
 
     const outline = collectOutline(denoised);
-    const text = denoised.replaceAll(SCRAPE_TAG_RE, ' ').replaceAll(SCRAPE_WS_RE, ' ').trim();
+    const text = stripTags(denoised, ' ').replaceAll(SCRAPE_WS_RE, ' ').trim();
 
     const truncated = text.length > SCRAPE_TEXT_MAX_CHARS;
     if (truncated) {
@@ -45,20 +61,13 @@ export class DocsExtractor implements ScrapeAdapter {
 
 function collectOutline(html: string): Array<{ level: number; text: string }> {
   const out: Array<{ level: number; text: string }> = [];
-  const re = new RegExp(SCRAPE_HEADING_RE.source, 'gi');
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(html)) !== null) {
+  for (const block of elementBlocks(html, SCRAPE_HEADING_OPENER_RE, SCRAPE_HEADING_CLOSERS)) {
     if (out.length >= SCRAPE_DOCS_MAX_HEADINGS) {
       break;
     }
-    const tag = match[1];
-    const inner = match[2];
-    if (tag === undefined || inner === undefined) {
-      continue;
-    }
-    const text = decodeEntitiesAndStrip(inner).trim();
+    const text = decodeEntitiesAndStrip(block.inner).trim();
     if (text.length > 0) {
-      out.push({ level: Number.parseInt(tag.slice(1), 10), text });
+      out.push({ level: Number.parseInt(block.name.slice(1), 10), text });
     }
   }
   return out;

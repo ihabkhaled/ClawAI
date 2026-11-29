@@ -1,10 +1,23 @@
 export const HTML_BLOCKED_SCHEMES = ['javascript:', 'vbscript:', 'data:', 'mailto:', 'blob:'];
 
-export const HTML_SCRIPT_STYLE_RE = /<(script|style|noscript|iframe|svg)\b[^>]*>[\s\S]*?<\/\1>/gi;
-export const HTML_TAG_RE = /<\/?[^>]+>/g;
+// Openers and closers for the forward-only scans in `html-scan.utility.ts`. Never match a whole
+// element with one pattern: on a fetched page that is quadratic (2026-11-29).
+export const HTML_REMOVED_BLOCK_OPENER_RE = /<(script|style|noscript|iframe|svg)\b/gi;
+export const HTML_REMOVED_BLOCK_CLOSERS: ReadonlyMap<string, RegExp> = new Map([
+  ['script', /<\/script>/gi],
+  ['style', /<\/style>/gi],
+  ['noscript', /<\/noscript>/gi],
+  ['iframe', /<\/iframe>/gi],
+  ['svg', /<\/svg>/gi],
+]);
+export const HTML_TITLE_OPENER_RE = /<(title)/gi;
+export const HTML_TITLE_CLOSERS: ReadonlyMap<string, RegExp> = new Map([['title', /<\/title>/gi]]);
+export const HTML_ANCHOR_OPENER_RE = /<(a)\b/gi;
+/** The `href` of an anchor, never a `data-href`. */
+export const HTML_ANCHOR_HREF_RE = /(?<![\w-])href\s*=\s*["']([^"']+)["']/i;
+/** Longer addresses are junk, and every later step costs more the longer they are. */
+export const HTML_MAX_URL_CHARS = 8192;
 export const HTML_WHITESPACE_RE = /\s+/g;
-export const HTML_TITLE_RE = /<title[^>]*>([\s\S]*?)<\/title>/i;
-export const HTML_LINK_RE = /<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>/gi;
 export const HTML_ENTITY_RE = /&(lt|gt|amp|quot|#39|nbsp);/g;
 
 // ─── Head metadata ──────────────────────────────────────────────────────────
@@ -14,10 +27,13 @@ export const HTML_ENTITY_RE = /&(lt|gt|amp|quot|#39|nbsp);/g;
 // attributes are pulled out of that substring individually — never assumed to
 // appear in a specific order.
 
-export const HTML_META_TAG_RE = /<meta\b[^>]*>/gi;
-export const HTML_LINK_TAG_RE = /<link\b[^>]*>/gi;
-export const HTML_JSON_LD_RE =
-  /<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+export const HTML_META_OPENER_RE = /<(meta)\b/gi;
+export const HTML_LINK_OPENER_RE = /<(link)\b/gi;
+export const HTML_SCRIPT_OPENER_RE = /<(script)\b/gi;
+export const HTML_SCRIPT_CLOSERS: ReadonlyMap<string, RegExp> = new Map([
+  ['script', /<\/script>/gi],
+]);
+export const HTML_JSON_LD_TYPE_RE = /type\s*=\s*["']application\/ld\+json["']/i;
 
 /**
  * Fixed, non-dynamic patterns for pulling one attribute out of an already-

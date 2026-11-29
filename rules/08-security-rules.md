@@ -55,6 +55,12 @@
 4. No child_process.exec() with user-controlled input
 5. No template-based URLs with unsanitized user input
 6. Filename sanitization: special chars → underscores before storage
+7. **Parsing untrusted text must stay linear.** Never match a whole element with one pattern
+   (`<tag[^>]*>([\s\S]*?)</tag>`, `<[^>]+>`): when the closing character never comes, every opening
+   tag rescans to the end, and one 2 MB page stops a Node service for minutes. Use forward-only scans
+   (research `html-scan.utility.ts`, file-service `elementsOf`), cap what a parser library receives
+   (depth, node count), and give every such parser a hostile-input test with a time budget whose
+   input does NOT end with the closing tag (2026-11-29: research `hostile-*.spec.ts`).
 ```
 
 ---

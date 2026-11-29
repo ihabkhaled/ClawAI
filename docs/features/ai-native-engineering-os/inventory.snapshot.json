@@ -9704,7 +9704,7 @@
           "file": "rules/08-backend-managers-and-use-cases.md"
         },
         {
-          "bytes": 8574,
+          "bytes": 9153,
           "file": "rules/08-security-rules.md"
         },
         {
@@ -13105,7 +13105,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 101
+        "testFiles": 104
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -14011,7 +14011,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3234,
+    "totalTestFiles": 3237,
     "workspaceCount": 29
   }
 }

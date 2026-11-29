@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 
+import { removeBlocks, stripTags } from '../../../common/utilities/html-scan.utility';
 import {
-  SCRAPE_SCRIPT_STYLE_RE,
-  SCRAPE_TAG_RE,
+  SCRAPE_SCRIPT_STYLE_CLOSERS,
+  SCRAPE_SCRIPT_STYLE_OPENER_RE,
   SCRAPE_TEXT_MAX_CHARS,
   SCRAPE_WS_RE,
 } from '../constants/scrape-patterns.constants';
@@ -21,11 +22,13 @@ export class GenericHtmlExtractor implements ScrapeAdapter {
 
   extract(input: ScrapeInput): ScrapeOutput {
     const warnings: string[] = [];
-    const text = input.html
-      .replaceAll(SCRAPE_SCRIPT_STYLE_RE, ' ')
-      .replaceAll(SCRAPE_TAG_RE, ' ')
-      .replaceAll(SCRAPE_WS_RE, ' ')
-      .trim();
+    const scriptless = removeBlocks(
+      input.html,
+      SCRAPE_SCRIPT_STYLE_OPENER_RE,
+      SCRAPE_SCRIPT_STYLE_CLOSERS,
+      ' ',
+    );
+    const text = stripTags(scriptless, ' ').replaceAll(SCRAPE_WS_RE, ' ').trim();
 
     const truncated = text.length > SCRAPE_TEXT_MAX_CHARS;
     if (truncated) {

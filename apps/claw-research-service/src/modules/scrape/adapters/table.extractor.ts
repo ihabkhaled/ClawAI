@@ -1,13 +1,21 @@
 import { Injectable } from '@nestjs/common';
 
 import {
-  SCRAPE_SCRIPT_STYLE_RE,
-  SCRAPE_TABLE_CELL_RE,
+  elementBlocks,
+  removeBlocks,
+  stripTags,
+} from '../../../common/utilities/html-scan.utility';
+import {
+  SCRAPE_SCRIPT_STYLE_CLOSERS,
+  SCRAPE_SCRIPT_STYLE_OPENER_RE,
+  SCRAPE_TABLE_CELL_CLOSERS,
+  SCRAPE_TABLE_CELL_OPENER_RE,
+  SCRAPE_TABLE_CLOSERS,
   SCRAPE_TABLE_MAX_ROWS,
   SCRAPE_TABLE_MAX_TABLES,
-  SCRAPE_TABLE_RE,
-  SCRAPE_TABLE_ROW_RE,
-  SCRAPE_TAG_RE,
+  SCRAPE_TABLE_OPENER_RE,
+  SCRAPE_TABLE_ROW_CLOSERS,
+  SCRAPE_TABLE_ROW_OPENER_RE,
   SCRAPE_TEXT_MAX_CHARS,
   SCRAPE_WS_RE,
 } from '../constants/scrape-patterns.constants';
@@ -25,9 +33,14 @@ export class TableExtractor implements ScrapeAdapter {
 
   extract(input: ScrapeInput): ScrapeOutput {
     const warnings: string[] = [];
-    const denoised = input.html.replaceAll(SCRAPE_SCRIPT_STYLE_RE, ' ');
+    const denoised = removeBlocks(
+      input.html,
+      SCRAPE_SCRIPT_STYLE_OPENER_RE,
+      SCRAPE_SCRIPT_STYLE_CLOSERS,
+      ' ',
+    );
     const tables = parseTables(denoised);
-    const text = denoised.replaceAll(SCRAPE_TAG_RE, ' ').replaceAll(SCRAPE_WS_RE, ' ').trim();
+    const text = stripTags(denoised, ' ').replaceAll(SCRAPE_WS_RE, ' ').trim();
 
     const truncated = text.length > SCRAPE_TEXT_MAX_CHARS;
     if (truncated) {
@@ -45,29 +58,21 @@ export class TableExtractor implements ScrapeAdapter {
 }
 
 function parseTables(html: string): ParsedTable[] {
-  const out: ParsedTable[] = [];
-  const tableRe = new RegExp(SCRAPE_TABLE_RE.source, 'gi');
-  let tableMatch: RegExpExecArray | null;
-  while ((tableMatch = tableRe.exec(html)) !== null) {
-    if (out.length >= SCRAPE_TABLE_MAX_TABLES) {
-      break;
-    }
-    const parsed = parseTableBody(tableMatch[0]);
-    out.push(parsed);
-  }
-  return out;
+  return elementBlocks(
+    html,
+    SCRAPE_TABLE_OPENER_RE,
+    SCRAPE_TABLE_CLOSERS,
+    SCRAPE_TABLE_MAX_TABLES,
+  ).map((table) => parseTableBody(html.slice(table.start, table.end)));
 }
 
 function parseTableBody(tableHtml: string): ParsedTable {
-  const rows: Row[] = [];
-  const rowRe = new RegExp(SCRAPE_TABLE_ROW_RE.source, 'gi');
-  let rowMatch: RegExpExecArray | null;
-  while ((rowMatch = rowRe.exec(tableHtml)) !== null) {
-    if (rows.length >= SCRAPE_TABLE_MAX_ROWS) {
-      break;
-    }
-    rows.push(parseRow(rowMatch[0]));
-  }
+  const rows: Row[] = elementBlocks(
+    tableHtml,
+    SCRAPE_TABLE_ROW_OPENER_RE,
+    SCRAPE_TABLE_ROW_CLOSERS,
+    SCRAPE_TABLE_MAX_ROWS,
+  ).map((row) => parseRow(tableHtml.slice(row.start, row.end)));
 
   const firstHeaderRow = rows.find((r) => r.isHeader);
   const headers = firstHeaderRow?.cells ?? [];
@@ -76,24 +81,9 @@ function parseTableBody(tableHtml: string): ParsedTable {
 }
 
 function parseRow(rowHtml: string): Row {
-  const cells: string[] = [];
-  let hasTh = false;
-  let hasTd = false;
-  const re = new RegExp(SCRAPE_TABLE_CELL_RE.source, 'gi');
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(rowHtml)) !== null) {
-    const tag = match[1];
-    const inner = match[2];
-    if (tag === undefined || inner === undefined) {
-      continue;
-    }
-    if (tag.toLowerCase() === 'th') {
-      hasTh = true;
-    } else {
-      hasTd = true;
-    }
-    cells.push(decodeEntitiesAndStrip(inner));
-  }
-  const isHeader = hasTh && !hasTd;
+  const blocks = elementBlocks(rowHtml, SCRAPE_TABLE_CELL_OPENER_RE, SCRAPE_TABLE_CELL_CLOSERS);
+  const cells = blocks.map((cell) => decodeEntitiesAndStrip(cell.inner));
+  const isHeader =
+    blocks.some((cell) => cell.name === 'th') && !blocks.some((cell) => cell.name === 'td');
   return { cells, isHeader };
 }

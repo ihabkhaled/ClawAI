@@ -1,13 +1,23 @@
 import { Injectable } from '@nestjs/common';
 
 import {
+  elementBlocks,
+  removeBlocks,
+  stripTags,
+} from '../../../common/utilities/html-scan.utility';
+import {
   SCRAPE_ARTICLE_MAX_PARAGRAPHS,
-  SCRAPE_HEADING_RE,
-  SCRAPE_NAV_FOOTER_RE,
-  SCRAPE_PARAGRAPH_RE,
-  SCRAPE_SCRIPT_STYLE_RE,
-  SCRAPE_TAG_RE,
+  SCRAPE_HEADING_CLOSERS,
+  SCRAPE_HEADING_OPENER_RE,
+  SCRAPE_NAV_FOOTER_CLOSERS,
+  SCRAPE_NAV_FOOTER_OPENER_RE,
+  SCRAPE_PARAGRAPH_CLOSERS,
+  SCRAPE_PARAGRAPH_OPENER_RE,
+  SCRAPE_SCRIPT_STYLE_CLOSERS,
+  SCRAPE_SCRIPT_STYLE_OPENER_RE,
   SCRAPE_TEXT_MAX_CHARS,
+  SCRAPE_TITLE_CLOSERS,
+  SCRAPE_TITLE_OPENER_RE,
   SCRAPE_WS_RE,
 } from '../constants/scrape-patterns.constants';
 import { ExtractionProfile } from '../enums/extraction-profile.enum';
@@ -21,9 +31,12 @@ export class ArticleExtractor implements ScrapeAdapter {
 
   extract(input: ScrapeInput): ScrapeOutput {
     const warnings: string[] = [];
-    const denoised = input.html
-      .replaceAll(SCRAPE_SCRIPT_STYLE_RE, ' ')
-      .replaceAll(SCRAPE_NAV_FOOTER_RE, ' ');
+    const denoised = removeBlocks(
+      removeBlocks(input.html, SCRAPE_SCRIPT_STYLE_OPENER_RE, SCRAPE_SCRIPT_STYLE_CLOSERS, ' '),
+      SCRAPE_NAV_FOOTER_OPENER_RE,
+      SCRAPE_NAV_FOOTER_CLOSERS,
+      ' ',
+    );
 
     const title = extractTitle(input.html);
     const headings = collectHeadings(denoised);
@@ -49,26 +62,15 @@ export class ArticleExtractor implements ScrapeAdapter {
 }
 
 function extractTitle(html: string): string | null {
-  const match = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
-  const raw = match?.[1];
-  if (raw === undefined) {
-    return null;
-  }
-  return decodeEntitiesAndStrip(raw).trim() || null;
+  const raw = elementBlocks(html, SCRAPE_TITLE_OPENER_RE, SCRAPE_TITLE_CLOSERS, 1).at(0)?.inner;
+  return raw === undefined ? null : decodeEntitiesAndStrip(raw).trim() || null;
 }
 
 function collectHeadings(html: string): Array<{ level: number; text: string }> {
   const out: Array<{ level: number; text: string }> = [];
-  const re = new RegExp(SCRAPE_HEADING_RE.source, 'gi');
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(html)) !== null) {
-    const tag = match[1];
-    const inner = match[2];
-    if (tag === undefined || inner === undefined) {
-      continue;
-    }
-    const level = Number.parseInt(tag.slice(1), 10);
-    const text = decodeEntitiesAndStrip(inner).trim();
+  for (const block of elementBlocks(html, SCRAPE_HEADING_OPENER_RE, SCRAPE_HEADING_CLOSERS)) {
+    const level = Number.parseInt(block.name.slice(1), 10);
+    const text = decodeEntitiesAndStrip(block.inner).trim();
     if (text.length > 0) {
       out.push({ level, text });
     }
@@ -78,15 +80,8 @@ function collectHeadings(html: string): Array<{ level: number; text: string }> {
 
 function collectParagraphs(html: string): string[] {
   const out: string[] = [];
-  const re = new RegExp(SCRAPE_PARAGRAPH_RE.source, 'gi');
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(html)) !== null) {
-    const inner = match[1];
-    if (inner === undefined) {
-      continue;
-    }
-    const text = decodeEntitiesAndStrip(inner)
-      .replaceAll(SCRAPE_TAG_RE, ' ')
+  for (const block of elementBlocks(html, SCRAPE_PARAGRAPH_OPENER_RE, SCRAPE_PARAGRAPH_CLOSERS)) {
+    const text = stripTags(decodeEntitiesAndStrip(block.inner), ' ')
       .replaceAll(SCRAPE_WS_RE, ' ')
       .trim();
     if (text.length > 0) {

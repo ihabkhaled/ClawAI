@@ -574,3 +574,14 @@ Decision: [ADR-211](../13-adr/adr-211-research-fetches-and-crawls-in-parallel-ba
 - A page that fails is one bundle warning, a skipped or empty page is silent, and none fails the run. A URL on several
   pages counts once in the fusion. An open breaker skips Google like any provider.
 - Log: `google: queries= pages= results= depth= round=` once per search run (counts only).
+
+## Update 2026-11-29 - parsing fetched pages cannot stall the service
+
+Fetched pages, feeds and sitemaps are attacker input, and this service has one thread. A page of
+repeated `<` or unclosed `<meta` tags made extraction quadratic (minutes at the 2 MB fetch limit),
+and a few thousand nested tags held the article reader for minutes before it crashed. All tag and
+element reading is now forward-only (`html-scan.utility.ts`), the article reader skips pages that
+are too deep or tag-heavy (they keep their plain text), and addresses over 8,192 characters are
+dropped. In the running service, 2 MB hostile pages now take 8-95 ms. Compared on 11 real pages
+(Wikipedia in English and Arabic, MDN, BBC, GitHub, arXiv, python.org, two news feeds, a 14,906-entry
+sitemap), results are identical, except that a `data-…-href` attribute is no longer read as the link.
