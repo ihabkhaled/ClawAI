@@ -79,8 +79,15 @@ import { AGGREGATOR_COST_ROWS } from './model-cost-seed-aggregators.constants';
 ///
 /// v17 (2026-11-01): `gemini-nano-banana-2.1` image row (input $1.50/M, image output $30/M).
 /// A new key: it fills a gap.
-export const MODEL_COST_SEED_NAME = 'model-cost-list-prices-2026-v17';
-export const MODEL_COST_SEED_VERSION = 17;
+///
+/// v18 (2026-11-29): from 2026-12-01 Google serves `gemini-2.5-pro` with `gemini-3.8-flash` and bills it at
+/// 3.8 Flash rates, so its row is CORRECTED in place to the 2027 3.8 Flash price ($1.50/M in, $7.50/M out,
+/// $0.15/M cached). `gemini-3.8-flash-tts` ($1/$18 per M) and `gemini-3.8-flash-lite-tts` ($1/$12 per M),
+/// the replacements for the 2.5 and 3.1 preview TTS models that shut down 2026-12-18, are new keys. All at
+/// the 2027 price (half price until 2026-12-31). Source: ai.google.dev/gemini-api/docs/pricing and
+/// /deprecations, read 2026-11-29. `gemini-2.5-flash` already matches its replacement 3.5 Flash-Lite.
+export const MODEL_COST_SEED_NAME = 'model-cost-list-prices-2026-v18';
+export const MODEL_COST_SEED_VERSION = 18;
 
 /// Next in routing-service's 740_040_00N advisory-lock block (001 = deployment
 /// backfill, 002 = router chain). Distinct from payment-service's 740_018_001
@@ -246,13 +253,14 @@ const LISTED_COST_SEED_ENTRIES: readonly ModelCostSeedEntry[] = Object.freeze([
   // Rates are the STANDARD context tier. Gemini charges more above 200k input
   // tokens; a single per-model rate cannot express that, so long-context
   // requests are under-priced here and an operator should verify.
+  // v18: from 2026-12-01 Google answers gemini-2.5-pro with gemini-3.8-flash and bills 3.8 Flash rates.
   Object.freeze({
     provider: 'GEMINI',
     modelKey: 'gemini-2.5-pro',
-    inputPerMillionMicroUsd: 1_250_000,
-    cachedInputPerMillionMicroUsd: 125_000,
-    outputPerMillionMicroUsd: 10_000_000,
-    reasoningPerMillionMicroUsd: 10_000_000,
+    inputPerMillionMicroUsd: 1_500_000,
+    cachedInputPerMillionMicroUsd: 150_000,
+    outputPerMillionMicroUsd: 7_500_000,
+    reasoningPerMillionMicroUsd: 7_500_000,
     cacheWritePerMillionMicroUsd: null,
     costClass: CostClass.PREMIUM,
     supersedesSeededPrice: true,
@@ -957,6 +965,29 @@ const LISTED_COST_SEED_ENTRIES: readonly ModelCostSeedEntry[] = Object.freeze([
     inputPerMillionMicroUsd: 1_000_000,
     cachedInputPerMillionMicroUsd: null,
     outputPerMillionMicroUsd: 20_000_000,
+    reasoningPerMillionMicroUsd: null,
+    cacheWritePerMillionMicroUsd: null,
+    costClass: CostClass.STANDARD,
+    replacesFallbackRate: true,
+  }),
+  // v18: the Gemini 3.8 TTS models, at the 2027-01-01 price (audio output is half price until 2026-12-31).
+  Object.freeze({
+    provider: 'GEMINI',
+    modelKey: 'gemini-3.8-flash-tts',
+    inputPerMillionMicroUsd: 1_000_000,
+    cachedInputPerMillionMicroUsd: null,
+    outputPerMillionMicroUsd: 18_000_000,
+    reasoningPerMillionMicroUsd: null,
+    cacheWritePerMillionMicroUsd: null,
+    costClass: CostClass.STANDARD,
+    replacesFallbackRate: true,
+  }),
+  Object.freeze({
+    provider: 'GEMINI',
+    modelKey: 'gemini-3.8-flash-lite-tts',
+    inputPerMillionMicroUsd: 1_000_000,
+    cachedInputPerMillionMicroUsd: null,
+    outputPerMillionMicroUsd: 12_000_000,
     reasoningPerMillionMicroUsd: null,
     cacheWritePerMillionMicroUsd: null,
     costClass: CostClass.STANDARD,

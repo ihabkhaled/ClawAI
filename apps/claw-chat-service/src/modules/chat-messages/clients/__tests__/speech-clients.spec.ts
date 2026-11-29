@@ -4,6 +4,7 @@ import { AppConfig } from '../../../../app/config/app.config';
 import { SpeechProvider } from '../../../../common/enums';
 import { SpeechProviderError } from '../../../../common/errors';
 import { httpPostBinary, httpRequest } from '../../../../common/utilities';
+import type * as CommonUtilities from '../../../../common/utilities';
 import { SpeechConnectorClient } from '../speech-connector.client';
 import { SpeechFileStoreClient } from '../speech-file-store.client';
 import { SpeechPreferencesClient } from '../speech-preferences.client';
@@ -13,7 +14,7 @@ import { TtsVoiceCandidatesClient } from '../tts-voice-candidates.client';
 // Multimodal batch 9 — the four "Read aloud" clients against mocked HTTP.
 
 vi.mock('../../../../common/utilities', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../../common/utilities')>()),
+  ...(await importOriginal<typeof CommonUtilities>()),
   httpRequest: vi.fn(),
   httpPostBinary: vi.fn(),
 }));
@@ -38,6 +39,30 @@ beforeEach(() => {
     INTER_SERVICE_AUTH_TOKEN: 't'.repeat(40),
   } as never);
 });
+
+/** A finished WAV as Gemini 3.8 TTS sends it: `fmt `, `data`, then a C2PA chunk. */
+const finishedWav = (dataBytes: number): Buffer => {
+  const chunk = (id: string, body: Buffer): Buffer => {
+    const head = Buffer.alloc(8);
+    head.write(id, 0, 'ascii');
+    head.writeUInt32LE(body.length, 4);
+    return Buffer.concat([head, body]);
+  };
+  const fmt = Buffer.alloc(16);
+  fmt.writeUInt16LE(1, 0);
+  fmt.writeUInt16LE(1, 2);
+  fmt.writeUInt32LE(24_000, 4);
+  fmt.writeUInt32LE(48_000, 8);
+  fmt.writeUInt16LE(2, 12);
+  fmt.writeUInt16LE(16, 14);
+  const body = Buffer.concat([
+    Buffer.from('WAVE', 'ascii'),
+    chunk('fmt ', fmt),
+    chunk('data', Buffer.alloc(dataBytes, 1)),
+    chunk('C2PA', Buffer.alloc(64, 2)),
+  ]);
+  return chunk('RIFF', body);
+};
 
 describe('SpeechProviderClient', () => {
   it('Gemini: sends AUDIO modality with the granted ceiling, wraps PCM in WAV, reads usage', async () => {
@@ -90,6 +115,34 @@ describe('SpeechProviderClient', () => {
         speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Puck' } } },
       },
     });
+  });
+
+  it('Gemini: a finished WAV (3.8 TTS) is passed through, never wrapped twice', async () => {
+    const wav = finishedWav(8);
+    request.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: {
+        candidates: [
+          {
+            content: {
+              parts: [{ inlineData: { mimeType: 'audio/wav', data: wav.toString('base64') } }],
+            },
+          },
+        ],
+      },
+    } as never);
+
+    const audio = await new SpeechProviderClient().synthesize({
+      candidate: GEMINI,
+      text: 'Hello.',
+      voice: 'Kore',
+      apiKey: 'g-key',
+      maxOutputTokens: 100,
+    });
+
+    expect(audio.mimeType).toBe('audio/wav');
+    expect(audio.bytes.equals(wav)).toBe(true);
   });
 
   it('Gemini: a non-2xx answer is a SpeechProviderError carrying the status', async () => {

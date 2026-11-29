@@ -348,3 +348,9 @@ owner re-exposed it as a "bug", and the earlier CHAT to TOOL flip had left no tr
   no new variable. Plan access is per user and not judged.
 - The admin Model exposure panel shows a Kind column, "Not offered in chat" + reason, and a "Why hidden?" dialog
   per row (`docs/05-frontend/admin-model-billing-and-exposure.md`).
+
+## Gemini 3.8 TTS exposed, preview TTS retiring (2026-11-29)
+
+Migration `20261129130000_expose_gemini_38_tts` exposes the two priced 3.8 TTS rows. The 2.5 / 3.1
+preview TTS ids joined `RETIRED_MEDIA_MODEL_KEYS_BY_PROVIDER` (shutdown 2026-12-18): their rows stay as
+they are while Google lists them, and a later sync marks them REMOVED instead of keeping them.

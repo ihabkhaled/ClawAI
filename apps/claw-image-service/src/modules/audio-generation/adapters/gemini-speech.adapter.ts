@@ -3,11 +3,7 @@ import { declaredHost } from '@claw/shared-utilities';
 import { httpPost } from '@common/utilities';
 
 import { AudioFailureCode } from '../../../common/enums';
-import {
-  AUDIO_MIME_WAV,
-  AUDIO_REQUEST_TIMEOUT_MS,
-  GEMINI_TTS_CHANNELS,
-} from '../constants/audio-generation.constants';
+import { AUDIO_MIME_WAV, AUDIO_REQUEST_TIMEOUT_MS } from '../constants/audio-generation.constants';
 import type {
   AudioProviderConfig,
   AudioProviderResult,
@@ -16,15 +12,15 @@ import type {
 } from '../types/audio-generation.types';
 import { audioFailure, toAudioProviderException } from '../utilities/audio-provider-error.utility';
 import { audioPriceKey, geminiAuthHeaders, geminiBase } from '../utilities/audio-wire.utility';
-import { pcm16ToWav, pcmDurationSeconds, pcmSampleRate } from '../utilities/audio-wav.utility';
+import { toWavClip } from '../utilities/audio-wav.utility';
 
 const logger = new Logger('GeminiSpeechAdapter');
 
 /**
- * Gemini TTS through `generateContent` with the AUDIO response modality. The answer is
- * base64 16-bit PCM (`audio/L16;codec=pcm;rate=24000`) plus `usageMetadata`; it is
- * wrapped in a WAV header so a browser and file-service accept it. The container is
- * always WAV whatever format was asked for, and the stored mime type says so.
+ * Gemini TTS through `generateContent` with the AUDIO response modality. 3.8 TTS answers
+ * with a finished WAV (kept as is, with its C2PA chunk); older models answer 16-bit PCM
+ * (`audio/L16;codec=pcm;rate=24000`), wrapped here in a WAV header so a browser and
+ * file-service accept it. The container is always WAV, and the stored mime type says so.
  */
 export const synthesizeGeminiSpeech = async (
   config: AudioProviderConfig,
@@ -67,13 +63,10 @@ export const synthesizeGeminiSpeech = async (
       blocked ?? 'Gemini returned no audio',
     );
   }
-  const pcm = Buffer.from(inline.data, 'base64');
-  const rate = pcmSampleRate(inline.mimeType ?? '');
   const usage = response.usageMetadata;
   return {
-    bytes: pcm16ToWav(pcm, rate, GEMINI_TTS_CHANNELS),
+    ...toWavClip(Buffer.from(inline.data, 'base64'), inline.mimeType ?? ''),
     mimeType: AUDIO_MIME_WAV,
-    durationSeconds: pcmDurationSeconds(pcm.length, rate, GEMINI_TTS_CHANNELS),
     usage:
       usage?.promptTokenCount === undefined || usage.candidatesTokenCount === undefined
         ? null

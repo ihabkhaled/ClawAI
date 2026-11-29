@@ -34,7 +34,8 @@ describe('adapterKindFields', () => {
 
 describe('newMediaModelExposure', () => {
   it.each([
-    ['GEMINI', 'gemini-2.5-pro-preview-tts'],
+    ['GEMINI', 'gemini-3.8-flash-tts'],
+    ['GEMINI', 'models/gemini-3.8-flash-lite-tts'],
     ['GEMINI', 'lyria-3.5'],
     ['OPENAI', 'gpt-4o-mini-tts'],
     ['GROK', 'grok-imagine-video-1.5'],
@@ -43,6 +44,7 @@ describe('newMediaModelExposure', () => {
   });
 
   it.each([
+    ['GEMINI', 'gemini-2.5-pro-preview-tts'],
     ['GEMINI', 'lyria-9-unpriced'],
     ['OPENROUTER', 'google/lyria-3'],
     ['OPENAI', 'gpt-4o'],

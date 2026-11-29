@@ -108,7 +108,9 @@ export const ASSISTANT_MODEL_SEED_ENTRIES: readonly AssistantModelSeedEntry[] = 
   },
   // TTS_VOICE: reads an assistant reply aloud (multimodal batch 9). Gemini
   // first because it is the connector a typical install has; its TTS model
-  // is token-priced and returns 24 kHz PCM that chat-service wraps in WAV.
+  // is token-priced and returns 24 kHz WAV (older ones raw PCM, which
+  // chat-service wraps). 3.8 Flash-Lite TTS is the closest in price to the
+  // 2.5 preview that Google shuts down 2026-12-18.
   // OpenAI `tts-1` second: priced per CHARACTER (ttsPerCharacterMicroUsd), so
   // the meter settles exactly on what was sent — gpt-4o-mini-tts is not
   // seeded because its response reports no usage to settle tokens on.
@@ -118,7 +120,7 @@ export const ASSISTANT_MODEL_SEED_ENTRIES: readonly AssistantModelSeedEntry[] = 
     role: AssistantModelRole.TTS_VOICE,
     order: 1,
     provider: RouterProvider.GEMINI,
-    modelAlias: 'gemini-2.5-flash-preview-tts',
+    modelAlias: 'gemini-3.8-flash-lite-tts',
     timeoutMs: 60_000,
     maxTokens: 16_384,
   },

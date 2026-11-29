@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { AssistantModelRole, RouterProvider } from '../../../generated/prisma';
 import { ASSISTANT_MODEL_SEED_ENTRIES } from '../constants/assistant-model-seed.constants';
@@ -95,10 +94,7 @@ describe('assistant model seed', () => {
   // replica's boot seed fails on an unknown enum label.
   it('ships the migration that adds the VISION_HELPER role', () => {
     const sql = readFileSync(
-      join(
-        __dirname,
-        '../../../../prisma/migrations/20260925150000_add_vision_helper_role/migration.sql',
-      ),
+      'prisma/migrations/20260925150000_add_vision_helper_role/migration.sql',
       'utf8',
     );
     expect(sql).toContain(
@@ -114,7 +110,7 @@ describe('assistant model seed', () => {
     );
 
     expect(voices.map((entry) => [entry.order, entry.provider, entry.modelAlias])).toEqual([
-      [1, RouterProvider.GEMINI, 'gemini-2.5-flash-preview-tts'],
+      [1, RouterProvider.GEMINI, 'gemini-3.8-flash-lite-tts'],
       [2, RouterProvider.OPENAI, 'tts-1'],
     ]);
     for (const entry of voices) {
@@ -126,10 +122,7 @@ describe('assistant model seed', () => {
 
   it('ships the migration that adds the TTS_VOICE role', () => {
     const sql = readFileSync(
-      join(
-        __dirname,
-        '../../../../prisma/migrations/20260925230000_add_tts_voice_role/migration.sql',
-      ),
+      'prisma/migrations/20260925230000_add_tts_voice_role/migration.sql',
       'utf8',
     );
     expect(sql).toContain(`ALTER TYPE "AssistantModelRole" ADD VALUE IF NOT EXISTS 'TTS_VOICE'`);

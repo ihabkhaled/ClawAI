@@ -33,6 +33,8 @@ export const PRICED_MEDIA_MODEL_KEYS_BY_PROVIDER: ReadonlyMap<
       'gemini-2.5-flash-preview-tts',
       'gemini-2.5-pro-preview-tts',
       'gemini-3.1-flash-tts-preview',
+      'gemini-3.8-flash-tts',
+      'gemini-3.8-flash-lite-tts',
       'lyria-3-clip-preview',
       'lyria-3-pro-preview',
       'lyria-3.5',
@@ -68,8 +70,9 @@ export const PRICED_MEDIA_MODEL_KEYS_BY_PROVIDER: ReadonlyMap<
 /**
  * Models the provider has SHUT DOWN (https://ai.google.dev/gemini-api/docs/deprecations, read
  * 2026-11-01): Veo 3.1 on 2026-10-22 (replacement gemini-omni-1.1-flash), the Gemini 3.x image
- * previews on 2026-06-25. They keep a price row for old receipts but are never priced-and-exposed
- * again, and a sync that no longer lists them lets them go REMOVED.
+ * previews on 2026-06-25, and the 2.5 and 3.1 preview TTS models on 2026-12-18 (read 2026-11-29;
+ * replacements gemini-3.8-flash-tts / -flash-lite-tts). They keep a price row for old receipts but
+ * are never priced-and-exposed again, and a sync that no longer lists them lets them go REMOVED.
  */
 export const RETIRED_MEDIA_MODEL_KEYS_BY_PROVIDER: ReadonlyMap<
   string,
@@ -86,6 +89,9 @@ export const RETIRED_MEDIA_MODEL_KEYS_BY_PROVIDER: ReadonlyMap<
       'veo-3.1-generate',
       'gemini-3.1-flash-image-preview',
       'gemini-3-pro-image-preview',
+      'gemini-2.5-flash-preview-tts',
+      'gemini-2.5-pro-preview-tts',
+      'gemini-3.1-flash-tts-preview',
     ]),
   ],
 ]);

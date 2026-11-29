@@ -6,6 +6,7 @@ import {
   geminiSpeechClient,
   openAiSpeechClient,
 } from '../../constants/audio-provider-clients.constants';
+import { wavDurationSeconds } from '../../utilities/audio-wav.utility';
 
 const http = vi.hoisted(() => ({ httpGet: vi.fn(), httpPost: vi.fn() }));
 
@@ -16,6 +17,30 @@ const gemini = {
   apiKey: 'g-key',
 };
 const openai = { baseUrl: 'https://api.openai.com/v1/', apiKey: 'o-key' };
+
+/** A finished WAV as Gemini 3.8 TTS sends it: `fmt `, `data`, then a C2PA chunk. */
+const finishedWav = (dataBytes: number): Buffer => {
+  const chunk = (id: string, body: Buffer): Buffer => {
+    const head = Buffer.alloc(8);
+    head.write(id, 0, 'ascii');
+    head.writeUInt32LE(body.length, 4);
+    return Buffer.concat([head, body]);
+  };
+  const fmt = Buffer.alloc(16);
+  fmt.writeUInt16LE(1, 0);
+  fmt.writeUInt16LE(1, 2);
+  fmt.writeUInt32LE(24_000, 4);
+  fmt.writeUInt32LE(48_000, 8);
+  fmt.writeUInt16LE(2, 12);
+  fmt.writeUInt16LE(16, 14);
+  const body = Buffer.concat([
+    Buffer.from('WAVE', 'ascii'),
+    chunk('fmt ', fmt),
+    chunk('data', Buffer.alloc(dataBytes, 1)),
+    chunk('C2PA', Buffer.alloc(64, 2)),
+  ]);
+  return chunk('RIFF', body);
+};
 
 describe('OpenAI speech client', () => {
   beforeEach(() => vi.clearAllMocks());
@@ -144,6 +169,29 @@ describe('Gemini speech client', () => {
     expect(result.usage).toEqual({ promptTokens: 10, completionTokens: 25 });
   });
 
+  it('keeps a finished WAV (3.8 TTS) byte for byte and times it from its data chunk', async () => {
+    const wav = finishedWav(120_000);
+    http.httpPost.mockResolvedValue({
+      candidates: [
+        {
+          content: {
+            parts: [{ inlineData: { mimeType: 'audio/wav', data: wav.toString('base64') } }],
+          },
+        },
+      ],
+    });
+
+    const result = await geminiSpeechClient.synthesize(gemini, {
+      model: 'gemini-3.8-flash-lite-tts',
+      prompt: 'Hello',
+      voice: 'Kore',
+      format: 'wav',
+    });
+
+    expect(result.bytes.equals(wav)).toBe(true);
+    expect(result.durationSeconds).toBe(3);
+  });
+
   it('reports a blocked prompt as a content rejection', async () => {
     http.httpPost.mockResolvedValue({ promptFeedback: { blockReason: 'SAFETY' } });
 
@@ -168,6 +216,12 @@ describe('Gemini speech client', () => {
         format: 'wav',
       }),
     ).rejects.toMatchObject({ code: AudioFailureCode.NO_AUDIO_RETURNED });
+  });
+});
+
+describe('wavDurationSeconds', () => {
+  it('reads 1 for a header it cannot follow', () => {
+    expect(wavDurationSeconds(Buffer.from('RIFF0000WAVEjunk', 'ascii'))).toBe(1);
   });
 });
 

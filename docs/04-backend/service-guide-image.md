@@ -478,11 +478,11 @@ for the design and `apps/claw-image-service/CLAUDE.md` for the invariants. Table
 Unlike video, the providers answer in ONE synchronous call, so the "async job, poll" is our own:
 the caller enqueues, the row runs in the background, the caller polls.
 
-| Provider       | Kind   | Endpoint                                                                                                                                                         | Metered as                 |
-| -------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| `AUDIO_OPENAI` | SPEECH | `POST {base}/audio/speech` (mp3 or wav; `tts-1`, `tts-1-hd`, `gpt-4o-mini-tts`)                                                                                  | `ttsCharacters` sent       |
-| `AUDIO_GEMINI` | SPEECH | `models/{id}:generateContent`, AUDIO modality (`gemini-2.5-flash-preview-tts`, `gemini-2.5-pro-preview-tts`, `gemini-3.1-flash-tts-preview`); PCM wrapped as WAV | `usageMetadata` tokens     |
-| `AUDIO_GEMINI` | MUSIC  | `POST {base}/interactions` (`lyria-3-clip-preview` 30 s, `lyria-3-pro-preview`, `lyria-3.5`)                                                                     | one song = `imageUnits: 1` |
+| Provider       | Kind   | Endpoint                                                                                                                                                        | Metered as                 |
+| -------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `AUDIO_OPENAI` | SPEECH | `POST {base}/audio/speech` (mp3 or wav; `tts-1`, `tts-1-hd`, `gpt-4o-mini-tts`)                                                                                 | `ttsCharacters` sent       |
+| `AUDIO_GEMINI` | SPEECH | `models/{id}:generateContent`, AUDIO modality (`gemini-3.8-flash-lite-tts` default, `gemini-3.8-flash-tts`); 3.8 returns a WAV kept as is, older PCM is wrapped | `usageMetadata` tokens     |
+| `AUDIO_GEMINI` | MUSIC  | `POST {base}/interactions` (`lyria-3-clip-preview` 30 s, `lyria-3-pro-preview`, `lyria-3.5`)                                                                    | one song = `imageUnits: 1` |
 
 xAI is NOT an audio provider: its docs list text to speech at $15 per 1M characters but publish
 no model id or request shape.
@@ -497,9 +497,9 @@ No `audio.generated` event: video publishes none either.
 
 Money: `PaygSurface.TTS`. Hold before the call, settle only after the asset row exists, release on
 every other exit. The plan gate is `ImagePlanGateManager`. Prices are in the routing cost seed, not
-here; `audio-payg.constants.ts` is the verified reference table. Only `tts-1`, `tts-1-hd` and
-`gemini-2.5-flash-preview-tts` are seeded; every other audio model is refused with
-`PAYG_MODEL_UNPRICED` until a row is added (fails closed). Music also needs a per-song unit in the
+here; `audio-payg.constants.ts` is the verified reference table. A model with no seeded row is
+refused with `PAYG_MODEL_UNPRICED` until one is added (fails closed). Google shuts the 2.5 and 3.1
+preview TTS models down on 2026-12-18; their rows stay for old receipts (cost seed v18). Music also needs a per-song unit in the
 meter (today it rides `imageUnits`), tracked as an open item. File-service stores only
 `audio/mpeg` and `audio/wav`.
 

@@ -22,6 +22,6 @@ export const AUDIO_KIND_MUSIC = 'MUSIC';
 /** The model used when the caller names none. Each speech one has a routing price row. */
 export const AUDIO_DEFAULT_MODELS: ReadonlyMap<string, string> = new Map([
   [`${AUDIO_KIND_SPEECH}:${AUDIO_PROVIDER_OPENAI}`, 'tts-1'],
-  [`${AUDIO_KIND_SPEECH}:${AUDIO_PROVIDER_GEMINI}`, 'gemini-2.5-flash-preview-tts'],
+  [`${AUDIO_KIND_SPEECH}:${AUDIO_PROVIDER_GEMINI}`, 'gemini-3.8-flash-lite-tts'],
   [`${AUDIO_KIND_MUSIC}:${AUDIO_PROVIDER_GEMINI}`, 'lyria-3-clip-preview'],
 ]);

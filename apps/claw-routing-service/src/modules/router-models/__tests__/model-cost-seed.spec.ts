@@ -416,9 +416,39 @@ describe('MODEL_COST_SEED_ENTRIES', () => {
     expect(find('GEMINI', 'gemini-2.5-flash-preview-tts')).toBeDefined();
   });
 
-  it('is version 17, so installs that ran v16 pick up the Nano Banana 2.1 image price', () => {
-    expect(MODEL_COST_SEED_VERSION).toBe(17);
-    expect(MODEL_COST_SEED_NAME).toBe('model-cost-list-prices-2026-v17');
+  it('is version 18, so installs that ran v17 pick up the December 2026 Gemini prices', () => {
+    expect(MODEL_COST_SEED_VERSION).toBe(18);
+    expect(MODEL_COST_SEED_NAME).toBe('model-cost-list-prices-2026-v18');
+  });
+
+  it('bills gemini-2.5-pro at the 3.8 Flash rates Google charges from 2026-12-01', () => {
+    const row = (key: string) =>
+      MODEL_COST_SEED_ENTRIES.find((e) => e.provider === 'GEMINI' && e.modelKey === key);
+    const flash = row('gemini-3.8-flash');
+    expect(flash).toMatchObject({
+      inputPerMillionMicroUsd: 1_500_000,
+      outputPerMillionMicroUsd: 7_500_000,
+    });
+    expect(row('gemini-2.5-pro')).toMatchObject({
+      inputPerMillionMicroUsd: flash?.inputPerMillionMicroUsd,
+      cachedInputPerMillionMicroUsd: flash?.cachedInputPerMillionMicroUsd,
+      outputPerMillionMicroUsd: flash?.outputPerMillionMicroUsd,
+      costClass: CostClass.PREMIUM,
+      supersedesSeededPrice: true,
+    });
+  });
+
+  it.each([
+    ['gemini-3.8-flash-tts', 18_000_000],
+    ['gemini-3.8-flash-lite-tts', 12_000_000],
+  ])('prices %s at the 2027 speech rate', (key, output) => {
+    expect(
+      MODEL_COST_SEED_ENTRIES.find((e) => e.provider === 'GEMINI' && e.modelKey === key),
+    ).toMatchObject({
+      inputPerMillionMicroUsd: 1_000_000,
+      outputPerMillionMicroUsd: output,
+      replacesFallbackRate: true,
+    });
   });
 
   it('prices gemini-nano-banana-2.1 at $1.50/M input and $30/M image output', () => {
@@ -556,7 +586,7 @@ describe('MODEL_COST_SEED_ENTRIES', () => {
 
     it('corrects the Gemini 2.5 cache-hit rates in place, without a second row', () => {
       expect(find('GEMINI', 'gemini-2.5-pro')).toMatchObject({
-        cachedInputPerMillionMicroUsd: 125_000,
+        cachedInputPerMillionMicroUsd: 150_000,
         supersedesSeededPrice: true,
       });
       expect(find('GEMINI', 'gemini-2.5-flash')).toMatchObject({

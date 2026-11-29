@@ -382,9 +382,6 @@
     "apps/claw-chat-service/src/modules/chat-messages/clients/__tests__/file-writer-candidates.client.spec.ts": {
       "@typescript-eslint/consistent-type-imports": 1
     },
-    "apps/claw-chat-service/src/modules/chat-messages/clients/__tests__/speech-clients.spec.ts": {
-      "@typescript-eslint/consistent-type-imports": 1
-    },
     "apps/claw-chat-service/src/modules/chat-messages/clients/__tests__/vision-helper-candidates.client.spec.ts": {
       "@typescript-eslint/consistent-type-imports": 1
     },
@@ -1318,9 +1315,6 @@
       "unicorn/prefer-ternary": 1
     },
     "apps/claw-routing-service/src/main.ts": {
-      "security/detect-non-literal-fs-filename": 2
-    },
-    "apps/claw-routing-service/src/modules/assistant-models/__tests__/assistant-model-seed.constants.spec.ts": {
       "security/detect-non-literal-fs-filename": 2
     },
     "apps/claw-routing-service/src/modules/classifier/constants/domain-keywords.constants.ts": {

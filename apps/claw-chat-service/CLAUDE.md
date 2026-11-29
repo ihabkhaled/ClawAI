@@ -2126,3 +2126,9 @@ parts or continue an answer in a surface manager.
   and media tools once per part.
 - Specs: `long-io-surfaces.spec.ts` (per surface: parts, continuation, old path, metering, Stop),
   `long-io-support.utility.spec.ts`.
+
+## "Read aloud" on Gemini 3.8 TTS (2026-11-29)
+
+The TTS_VOICE default is `gemini-3.8-flash-lite-tts` (Google shuts the 2.5 preview down 2026-12-18). Its
+audio arrives as a finished WAV: `SpeechProviderClient` passes it through (`looksLikeWav`) and wraps only
+raw PCM. All 30 saved Gemini voices were accepted by the new model (live, 2026-11-29).

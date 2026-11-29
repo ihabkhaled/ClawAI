@@ -104,6 +104,9 @@ export type AudioSynthesisRequest = {
 /** Token usage a provider reported (Gemini `usageMetadata`). */
 export type AudioProviderUsage = { promptTokens: number; completionTokens: number };
 
+/** A playable WAV and its length. */
+export type AudioClip = { bytes: Buffer; durationSeconds: number };
+
 export type AudioProviderResult = {
   bytes: Buffer;
   mimeType: string;

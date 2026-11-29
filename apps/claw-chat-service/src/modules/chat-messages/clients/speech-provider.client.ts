@@ -27,7 +27,7 @@ import {
   openAiSpeechUrl,
   speechProviderBaseUrl,
 } from '../utilities/speech-provider-url.utility';
-import { pcm16ToWav, pcmSampleRate } from '../utilities/wav-audio.utility';
+import { looksLikeWav, pcm16ToWav, pcmSampleRate } from '../utilities/wav-audio.utility';
 
 /**
  * The two text-to-speech adapters (multimodal batch 9). Each returns audio a
@@ -89,7 +89,7 @@ export class SpeechProviderClient {
     return { bytes: response.body, mimeType: SPEECH_MIME_MP3, usage: null };
   }
 
-  /** Gemini `generateContent` with AUDIO modality: base64 PCM + usageMetadata → WAV. */
+  /** Gemini `generateContent` with AUDIO modality: WAV (3.8) or PCM + usageMetadata → WAV. */
   private async gemini(request: SpeechProviderRequest): Promise<SynthesizedAudio> {
     const base = speechProviderBaseUrl(SpeechProvider.GEMINI, request.baseUrl);
     const url = geminiSpeechUrl(base, request.candidate.model);
@@ -127,10 +127,12 @@ export class SpeechProviderClient {
     if (inline?.data === undefined || inline.data.length === 0) {
       throw new SpeechProviderError('Gemini speech returned no audio', response.status, false);
     }
-    const pcm = Buffer.from(inline.data, 'base64');
+    const audio = Buffer.from(inline.data, 'base64');
     const usage = response.data.usageMetadata;
     return {
-      bytes: pcm16ToWav(pcm, pcmSampleRate(inline.mimeType ?? ''), GEMINI_TTS_CHANNELS),
+      bytes: looksLikeWav(audio)
+        ? audio
+        : pcm16ToWav(audio, pcmSampleRate(inline.mimeType ?? ''), GEMINI_TTS_CHANNELS),
       mimeType: SPEECH_MIME_WAV,
       usage:
         usage?.promptTokenCount === undefined || usage.candidatesTokenCount === undefined

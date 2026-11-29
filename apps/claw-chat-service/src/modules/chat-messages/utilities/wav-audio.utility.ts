@@ -35,6 +35,11 @@ export function pcm16ToWav(pcm: Buffer, sampleRate: number, channels: number): B
   return Buffer.concat([header, pcm.subarray(0, dataLength)]);
 }
 
+/** A finished RIFF/WAVE file (Gemini 3.8 TTS), which must not get a second header. */
+export function looksLikeWav(bytes: Buffer): boolean {
+  return bytes.length > WAV_HEADER_BYTES && bytes.toString('ascii', 0, 4) === 'RIFF';
+}
+
 /** The sample rate a PCM mime type declares (`...;rate=24000`), else Gemini's default. */
 export function pcmSampleRate(mimeType: string): number {
   const match = PCM_SAMPLE_RATE_PATTERN.exec(mimeType);

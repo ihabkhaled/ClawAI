@@ -30,6 +30,10 @@ export const GEMINI_DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.co
 /** Gemini TTS returns 16-bit little-endian mono PCM, 24 kHz unless the mime type says otherwise. */
 export const GEMINI_TTS_DEFAULT_SAMPLE_RATE = 24_000;
 export const GEMINI_TTS_CHANNELS = 1;
+/** RIFF layout: first chunk after `RIFF<size>WAVE`, 8-byte chunk header, byte rate inside `fmt `. */
+export const WAV_FIRST_CHUNK_OFFSET = 12;
+export const WAV_CHUNK_HEADER_BYTES = 8;
+export const WAV_FMT_BYTE_RATE_OFFSET = 8;
 export const PCM_BYTES_PER_SAMPLE = 2;
 export const PCM_SAMPLE_RATE_PATTERN = /rate=(\d{4,6})/iu;
 export const WAV_HEADER_BYTES = 44;

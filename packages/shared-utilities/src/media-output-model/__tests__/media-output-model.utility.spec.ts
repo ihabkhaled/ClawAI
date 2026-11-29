@@ -70,6 +70,8 @@ describe('isPricedMediaModel (production QA 2026-11-01 keys)', () => {
     ['OPENAI', 'gpt-4o-mini-tts-2025-03-20'],
     ['OPENAI', 'gpt-4o-mini-tts-2025-12-15'],
     ['gemini', 'models/lyria-3.5'],
+    ['GEMINI', 'models/gemini-3.8-flash-tts'],
+    ['GEMINI', 'models/gemini-3.8-flash-lite-tts'],
   ])('%s %s is priced media', (provider, key) => {
     expect(isPricedMediaModel(provider, key)).toBe(true);
   });
@@ -79,8 +81,8 @@ describe('isPricedMediaModel (production QA 2026-11-01 keys)', () => {
     ['GEMINI', 'models/veo-3.1-generate-preview'],
     ['GEMINI', 'models/veo-3.1-lite-generate-preview'],
     ['GEMINI', 'models/gemini-3.1-flash-image-preview'],
-    ['GEMINI', 'models/gemini-3.8-flash-tts'],
-    ['GEMINI', 'models/gemini-3.8-flash-lite-tts'],
+    ['GEMINI', 'models/gemini-2.5-flash-preview-tts'],
+    ['GEMINI', 'models/gemini-3.1-flash-tts-preview'],
     ['GEMINI', 'models/lyria-realtime-exp'],
     ['OPENROUTER', 'google/lyria-3-clip-preview'],
     ['OPENAI', 'gpt-4o'],

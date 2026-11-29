@@ -50,6 +50,22 @@ export const AUDIO_PRICE_TABLE: readonly AudioPriceEntry[] = [
     outputMicroUsd: 12_000_000,
     seeded: true,
   },
+  // Gemini 3.8 TTS at the 2027 price (routing seed v18). The 2.5 and 3.1 preview rows below stay for
+  // old receipts: Google shuts those models down on 2026-12-18.
+  {
+    model: 'gemini-3.8-flash-tts',
+    unit: 'PER_MILLION_TOKENS',
+    inputMicroUsd: 1_000_000,
+    outputMicroUsd: 18_000_000,
+    seeded: true,
+  },
+  {
+    model: 'gemini-3.8-flash-lite-tts',
+    unit: 'PER_MILLION_TOKENS',
+    inputMicroUsd: 1_000_000,
+    outputMicroUsd: 12_000_000,
+    seeded: true,
+  },
   {
     model: 'gemini-2.5-flash-preview-tts',
     unit: 'PER_MILLION_TOKENS',

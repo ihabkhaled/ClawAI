@@ -641,3 +641,10 @@ Gemini Nano Banana 2.1 (`gemini-nano-banana-2.1`) is a priced image model: input
 ## Stop during a blocking start (2026-11-01)
 
 Omni's `start` blocks for the whole clip, so a Stop can land before `onOperation` runs. `setOperation` now only moves an ACTIVE row; before 2026-11-01 it revived a CANCELLED row and the clip finished and was billed anyway (production, 11:13 UTC).
+
+## Gemini 3.8 TTS (2026-11-29)
+
+- The Gemini speech default is `gemini-3.8-flash-lite-tts`. `generateContent` is unchanged (live-checked,
+  all 30 voices), but 3.8 answers a finished WAV (plus a C2PA chunk): `toWavClip` keeps it byte for byte
+  and times it from its `data` chunk. Raw PCM (older models) still gets a header. Never wrap a WAV twice.
+- QA: `scripts/qa/live-gemini-38-speech.mjs` (local only).
