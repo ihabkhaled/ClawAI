@@ -39,6 +39,7 @@ const mockThreadWithCount = {
 const mockThreadsRepository = (): Record<keyof ChatThreadsRepository, Mock> => ({
   create: vi.fn(),
   createWithinDailyLimit: vi.fn(),
+  countCreatedToday: vi.fn(),
   createBranchWithinDailyLimit: vi.fn(),
   findById: vi.fn(),
   findOwnedSnapshotThread: vi.fn(),

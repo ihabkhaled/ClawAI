@@ -22,7 +22,6 @@ import { ModeExecutionGatewayManager } from './mode-execution-gateway.manager';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { MODE_HISTORY_MESSAGE_LIMIT } from '../constants/chat-context-gateway.constants';
-import { parseJudgeModel } from '../../../common/utilities/judge-model-parse.utility';
 import { TokenLedgerContext } from '@claw/shared-types';
 import { ResearchEnricherManager } from './research-enricher.manager';
 import type { RolePackMessageDto } from '../dto/role-pack-message.dto';
@@ -31,10 +30,12 @@ import type { ChatContextBundle } from '../types/chat-context-gateway.types';
 import type { ResearchOrchestrationResult } from '../types/research-enricher.types';
 import type { RoleMember, RoleMemberResult, RolePackResponse } from '../types/role-pack.types';
 import { RoutingMode } from '../../../generated/prisma';
-import { OLLAMA_PROVIDER } from '../../../common/constants';
 import { PAYG_WORKFLOW_ROLE_PACK } from '../constants/payg.constants';
 
 import { resolveOrchestrationThread } from '../utilities/orchestration-thread.utility';
+import { resolveLabCallTarget } from '../utilities/lab-model-target.utility';
+import { userFacingErrorText } from '../utilities/provider-http-failure.utility';
+import { PROVIDER_REQUEST_FAILED_MESSAGE } from '../constants/provider-credit.constants';
 
 /**
  * Orchestrates role-based ensemble execution.
@@ -135,7 +136,13 @@ export class RolePackManager {
       // Rule 42 §18: an attachment-only send's request IS the attachment —
       // spelled out once here for every stage below, never stored.
       const request = resolveContextTurnText(content, bundle.context);
-      const results = await this.runAllMembers(threadId, resolvedMembers, request, bundle);
+      const results = await this.runAllMembers(
+        threadId,
+        resolvedMembers,
+        request,
+        bundle,
+        resolvedSelection,
+      );
       const allFailed = results.every((r) => r.output === 'Role failed');
       if (allFailed) {
         throw new Error('All role pack members failed to produce output');
@@ -254,7 +261,7 @@ export class RolePackManager {
   }
 
   private async handleBackgroundFailure(threadId: string, error: unknown): Promise<void> {
-    const errorMsg = error instanceof Error ? error.message : 'Role pack execution failed';
+    const errorMsg = userFacingErrorText(error, PROVIDER_REQUEST_FAILED_MESSAGE);
     this.logger.error(`executeInBackground: failed for thread ${threadId} - ${errorMsg}`);
     this.safeEmitStage(threadId, {
       label: 'Role pack failed',
@@ -276,6 +283,7 @@ export class RolePackManager {
     members: RoleMember[],
     content: string,
     bundle: ChatContextBundle,
+    selection: AdvancedModelSelectionResolution,
   ): Promise<RoleMemberResult[]> {
     const fallbackModel = await this.resolveModel();
     const settled = await Promise.allSettled(
@@ -287,7 +295,7 @@ export class RolePackManager {
           detail: member.model ?? 'local-ollama',
           stageId,
         });
-        return this.runMember(member, content, bundle, members.length).then(
+        return this.runMember(member, content, bundle, members.length, selection).then(
           (value) => {
             this.safeEmitStage(threadId, {
               label: `Role ${member.role} returned`,
@@ -298,7 +306,7 @@ export class RolePackManager {
             return value;
           },
           (reason: unknown) => {
-            const errMsg = reason instanceof Error ? reason.message : 'Role failed';
+            const errMsg = userFacingErrorText(reason, PROVIDER_REQUEST_FAILED_MESSAGE);
             this.safeEmitStage(threadId, {
               label: `Role ${member.role} returned`,
               status: OrchestrationStageStatus.ERROR,
@@ -363,17 +371,17 @@ export class RolePackManager {
     content: string,
     bundle: ChatContextBundle,
     readingLanes: number,
+    selection: AdvancedModelSelectionResolution,
   ): Promise<RoleMemberResult> {
     const startTime = Date.now();
     const model = await this.resolveModel(member.model);
-    const parsed = parseJudgeModel(model);
-    const provider = parsed.provider ?? OLLAMA_PROVIDER;
+    const target = resolveLabCallTarget(model, selection);
 
     const response = await this.modeExecutionGateway.run({
       bundle: this.withMemberPersona(bundle, member.instruction),
       prompt: content,
-      provider,
-      model: parsed.model.length > 0 ? parsed.model : model,
+      provider: target.provider,
+      model: target.model,
       ledgerContext: TokenLedgerContext.ROLE_PACK,
       // A member answers as its role, so the files are read as notes for it.
       longIo: LongIoPolicy.NOTES,

@@ -170,6 +170,8 @@ export class PluginToolLoopManager {
         result = this.refusal('PLUGIN_CALL_LIMIT');
         this.noteOnce(state, PluginNoticeCode.LIMIT_REACHED);
       } else {
+        // A lane or candidate that ran out of time runs no further tool: nobody will read the answer.
+        args.context.callAbortSignal?.throwIfAborted();
         state.callsMade += 1;
         result = await this.invoke(args, tool, { call, tainted: state.tainted });
         if (this.needsCard(result)) {
@@ -257,6 +259,8 @@ export class PluginToolLoopManager {
     const answer = await this.awaitAnswer(args.context.userId, card);
     this.announce(args, tool, card, answer);
     if (answer === PluginConsentState.APPROVED) {
+      // An approval that arrives after the deadline runs nothing.
+      args.context.callAbortSignal?.throwIfAborted();
       return this.invoke(args, tool, {
         call,
         tainted,

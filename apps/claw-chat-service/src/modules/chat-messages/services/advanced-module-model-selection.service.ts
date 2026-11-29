@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 
+import { OLLAMA_PROVIDER } from '../../../common/constants/execution.constants';
 import { BusinessException } from '../../../common/errors';
+import { isGenerationProvider } from '../utilities/generation-provider.utility';
 import { ModelSelectionMode } from '../../../common/enums/model-selection-mode.enum';
 import type {
   AdvancedModelSelectionInput,
@@ -20,23 +22,39 @@ export class AdvancedModuleModelSelectionService {
     const requestedProvider = selection.requestedProvider?.trim();
     const requestedDisplayName = selection.requestedDisplayName?.trim();
     const selectedModelSource = selection.selectedModelSource ?? null;
-    if (!requestedModel || requestedModel === 'AUTO') {
-      return this.buildAutoResolution(
-        requestedProvider,
-        requestedDisplayName,
-        selectedModelSource,
-        fallbackModel,
-      );
+    return !requestedModel || requestedModel === 'AUTO'
+      ? this.buildAutoResolution(
+          requestedProvider,
+          requestedDisplayName,
+          selectedModelSource,
+          fallbackModel,
+        )
+      : this.buildManualResolution(
+          requestedModel,
+          requestedProvider,
+          requestedDisplayName,
+          selectedModelSource,
+        );
+  }
+
+  private async buildManualResolution(
+    requestedModel: string,
+    requestedProvider: string | undefined,
+    requestedDisplayName: string | undefined,
+    selectedModelSource: AdvancedModelSelectionInput['selectedModelSource'] | null,
+  ): Promise<AdvancedModelSelectionResolution> {
+    const connector = this.connectorProviderOf(requestedProvider);
+    if (connector === null) {
+      await this.assertModelInstalled(requestedModel);
     }
-    this.assertManualSelectionUsable(requestedProvider);
-    await this.assertModelInstalled(requestedModel);
+    const source = connector === null ? 'LOCAL' : 'CONNECTOR';
     return {
       modelSelectionMode: ModelSelectionMode.MANUAL_MODEL,
-      requestedProvider: requestedProvider ?? 'local-ollama',
+      requestedProvider: requestedProvider ?? OLLAMA_PROVIDER,
       requestedModel,
       requestedDisplayName: requestedDisplayName ?? requestedModel,
-      selectedModelSource: selectedModelSource ?? 'LOCAL',
-      actualProvider: 'local-ollama',
+      selectedModelSource: selectedModelSource ?? source,
+      actualProvider: connector ?? OLLAMA_PROVIDER,
       actualModel: requestedModel,
     };
   }
@@ -53,22 +71,28 @@ export class AdvancedModuleModelSelectionService {
       requestedModel: null,
       requestedDisplayName: requestedDisplayName ?? null,
       selectedModelSource: selectedModelSource ?? null,
-      actualProvider: 'local-ollama',
+      actualProvider: OLLAMA_PROVIDER,
       actualModel: await this.resolveFallbackModel(fallbackModel),
     };
   }
 
-  private assertManualSelectionUsable(requestedProvider: string | undefined): void {
-    if (
-      requestedProvider &&
-      requestedProvider.length > 0 &&
-      requestedProvider.toLowerCase() !== 'local-ollama'
-    ) {
+  /**
+   * The provider a lab dials for a model outside local Ollama, or null for a local one. Who may use a connector
+   * model, and at what price, is decided by the lab gate (`AccessControlService.assertCanUseLabModel`), at entry
+   * and again at the chokepoint. Image, video and file generation are not lab models.
+   */
+  private connectorProviderOf(requestedProvider: string | undefined): string | null {
+    const provider = requestedProvider ?? '';
+    if (provider.length === 0 || provider.toLowerCase() === OLLAMA_PROVIDER) {
+      return null;
+    }
+    if (isGenerationProvider(provider)) {
       throw new BusinessException(
-        `Advanced routing labs currently require a locally installed Ollama model. "${requestedProvider}" is not supported for manual execution in this workflow.`,
+        `"${provider}" makes files or media, so a routing lab cannot run it. Pick a chat model.`,
         'ADVANCED_MODULE_MODEL_PROVIDER_UNSUPPORTED',
       );
     }
+    return provider;
   }
 
   private async assertModelInstalled(requestedModel: string): Promise<void> {
@@ -82,9 +106,8 @@ export class AdvancedModuleModelSelectionService {
   }
 
   private async resolveFallbackModel(fallbackModel: string): Promise<string> {
-    if (fallbackModel !== 'AUTO') {
-      return fallbackModel;
-    }
-    return this.localModelSelection.resolveDefaultModel();
+    return fallbackModel === 'AUTO'
+      ? this.localModelSelection.resolveDefaultModel()
+      : fallbackModel;
   }
 }

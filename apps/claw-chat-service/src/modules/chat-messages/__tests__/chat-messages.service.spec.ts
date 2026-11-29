@@ -22,6 +22,7 @@ import { EventPattern } from '@claw/shared-types';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import { RepairType } from '../../../common/enums/repair-type.enum';
 import { ResearchMode } from '../../../common/enums/research-mode.enum';
+import { currentLocalOnlyTurn } from '../utilities/local-only-turn.utility';
 import { ATTACHMENT_ONLY_ROUTING_HINT } from '../constants/attachment-only-turn.constants';
 
 const mockThread = {
@@ -69,6 +70,7 @@ const mockMessagesRepository = (): Record<keyof ChatMessagesRepository, Mock> =>
   create: vi.fn(),
   findLatestByThreadIdAndRole: vi.fn(),
   createUserMessageWithinDailyLimit: vi.fn(),
+  countUserMessagesToday: vi.fn().mockResolvedValue(0),
   findQuotableInThread: vi.fn().mockResolvedValue([]),
   transitionContextSave: vi.fn().mockResolvedValue(true),
   findById: vi.fn(),
@@ -87,6 +89,7 @@ const mockMessagesRepository = (): Record<keyof ChatMessagesRepository, Mock> =>
 });
 
 const mockThreadsRepository = (): Partial<Record<keyof ChatThreadsRepository, Mock>> => ({
+  countCreatedToday: vi.fn().mockResolvedValue(0),
   findById: vi.fn(),
   update: vi.fn().mockResolvedValue(undefined),
 });
@@ -126,6 +129,7 @@ describe('ChatMessagesService', () => {
   let rabbitMQ: ReturnType<typeof mockRabbitMQ>;
   let streamService: Partial<Record<keyof ChatStreamService, Mock>>;
   let assertCanSendMessage: Mock;
+  let assertCanUseLabModel: Mock;
 
   beforeEach(() => {
     messagesRepo = mockMessagesRepository();
@@ -144,6 +148,7 @@ describe('ChatMessagesService', () => {
       plan: { limits: { messagesPerDay: 12 } },
       allowedModels: [],
     });
+    assertCanUseLabModel = vi.fn().mockResolvedValue(undefined);
     service = new ChatMessagesService(
       messagesRepo as unknown as ChatMessagesRepository,
       threadsRepo as unknown as ChatThreadsRepository,
@@ -168,6 +173,7 @@ describe('ChatMessagesService', () => {
       } as unknown as ConstructorParameters<typeof ChatMessagesService>[17],
       {
         assertCanSendMessage,
+        assertCanUseLabModel,
         assertResearchAccess: vi.fn(),
         hasResearchAccess: vi.fn().mockResolvedValue(true),
         recordUsage: vi.fn(),
@@ -790,6 +796,38 @@ describe('ChatMessagesService', () => {
       threadsRepo.findById!.mockResolvedValue(mockThread);
     });
 
+    it('refuses a lab whose connector model fails the gate, before anything is stored', async () => {
+      assertCanUseLabModel.mockRejectedValue(new Error('PAYG_MODEL_UNPRICED'));
+      threadsRepo.create = vi.fn();
+
+      await expect(
+        service.executeBestOfN(
+          'user-1',
+          { content: 'question', n: 2, models: ['OPENAI:gpt-5'] },
+          '',
+        ),
+      ).rejects.toThrow('PAYG_MODEL_UNPRICED');
+
+      expect(assertCanUseLabModel).toHaveBeenCalledWith(
+        'user-1',
+        { provider: 'OPENAI', model: 'gpt-5', role: 'ANSWER' },
+        expect.any(Number),
+        true,
+      );
+      expect(threadsRepo.create).not.toHaveBeenCalled();
+      expect(messagesRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('holds a lab run to the plan daily message limit', async () => {
+      messagesRepo.countUserMessagesToday!.mockResolvedValue(12);
+      threadsRepo.create = vi.fn();
+
+      await expect(
+        service.executeVerify('user-1', { content: 'question', maxRevisions: 1 }, ''),
+      ).rejects.toMatchObject({ code: 'PLAN_DAILY_MESSAGE_LIMIT_EXCEEDED' });
+      expect(threadsRepo.create).not.toHaveBeenCalled();
+    });
+
     it('createConsensusMessage requires CONSENSUS_MODE_USE + allowConsensusMode', async () => {
       await service.createConsensusMessage(
         'user-1',
@@ -1253,6 +1291,67 @@ describe('ChatMessagesService', () => {
 
   // pack §10/§88: an attached-image EDIT the router left on a chat model goes
   // to the first edit-capable image provider; a question or a PDF stays chat.
+  // 2026-11-29 privacy: the answer, the judge and every helper of a turn run inside this scope.
+  describe('local-only turns', () => {
+    const answered = {
+      content: 'ok',
+      provider: 'local-ollama',
+      model: 'gemma3:4b',
+      latencyMs: 5,
+      usedFallback: false,
+    };
+    const seenByExecution = async (threadMode: string, routingMode: string): Promise<unknown> => {
+      let seen: unknown = 'not run';
+      messagesRepo.findRecentByThreadId.mockResolvedValue([{ ...mockMessage, content: 'hello' }]);
+      threadsRepo.findById!.mockResolvedValue({ ...mockThread, routingMode: threadMode });
+      executionManager.execute!.mockImplementation(async () => {
+        seen = currentLocalOnlyTurn();
+        return answered;
+      });
+      messagesRepo.create.mockResolvedValue({ ...mockMessage, role: 'ASSISTANT' as const });
+      await service.handleMessageRouted({
+        messageId: 'msg-1',
+        threadId: 'thread-1',
+        selectedProvider: 'local-ollama',
+        selectedModel: 'gemma3:4b',
+        routingMode,
+        timestamp: new Date().toISOString(),
+      });
+      return seen;
+    };
+
+    it.each([
+      ['AUTO', 'LOCAL_ONLY'],
+      ['AUTO', 'PRIVACY_FIRST'],
+      ['LOCAL_ONLY', 'MANUAL_MODEL'],
+      ['PRIVACY_FIRST', 'AUTO'],
+    ])('thread %s, message %s: the answer runs as a local-only turn', async (thread, message) => {
+      expect(await seenByExecution(thread, message)).toBeDefined();
+    });
+
+    it('an ordinary turn runs without the scope', async () => {
+      expect(await seenByExecution('AUTO', 'AUTO')).toBeUndefined();
+    });
+
+    it('research done at send time on a local-only thread is part of the same scope', async () => {
+      let seen: unknown = 'not run';
+      vi.spyOn(service, 'runResearchForIntent').mockImplementation(async () => {
+        seen = currentLocalOnlyTurn();
+        return null;
+      });
+      threadsRepo.findById!.mockResolvedValue({ ...mockThread, routingMode: 'LOCAL_ONLY' });
+
+      await service.createMessage(
+        'user-1',
+        { threadId: 'thread-1', content: 'find my symptoms', researchMode: ResearchMode.AUTO },
+        'token',
+      );
+      await vi.waitFor(() => expect(rabbitMQ.publish).toHaveBeenCalled());
+
+      expect(seen).toBeDefined();
+    });
+  });
+
   describe('handleMessageRouted — attached-image edit intent', () => {
     const route = async (content: string, mimeTypes: string[]): Promise<unknown> => {
       const attachmentInfo = { mimeTypes: vi.fn().mockResolvedValue(mimeTypes), textOnly: vi.fn() };

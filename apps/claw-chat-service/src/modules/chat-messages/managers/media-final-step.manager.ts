@@ -17,6 +17,7 @@ import type { AssembledContext } from '../types/context.types';
 import type { ThreadSettings } from '../types/execution.types';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
 import { claimsMedia, stripMediaClaims } from '../utilities/media-claim.utility';
+import { bindLabRunStop } from '../utilities/lab-run.utility';
 import { turnAsksForMedia } from '../utilities/media-tool-eligibility.utility';
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
 import { ChatExecutionManager } from './chat-execution.manager';
@@ -53,7 +54,13 @@ export class MediaFinalStepManager {
    */
   async runScoped<T>(threadId: string, work: () => Promise<T>): Promise<T> {
     const controller = this.cancellation?.register(threadId);
-    if (controller !== undefined) this.turns.set(threadId, controller);
+    if (controller !== undefined) {
+      this.turns.set(threadId, controller);
+      bindLabRunStop(
+        () =>
+          controller.signal.aborted && !StreamCancellationService.wasReplaced(controller.signal),
+      );
+    }
     try {
       return await work();
     } finally {

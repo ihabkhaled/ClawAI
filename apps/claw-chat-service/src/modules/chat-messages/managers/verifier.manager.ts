@@ -27,7 +27,6 @@ import { ModeExecutionGatewayManager } from './mode-execution-gateway.manager';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { MODE_HISTORY_MESSAGE_LIMIT } from '../constants/chat-context-gateway.constants';
-import { parseJudgeModel } from '../../../common/utilities/judge-model-parse.utility';
 import { TokenLedgerContext } from '@claw/shared-types';
 import { ResearchEnricherManager } from './research-enricher.manager';
 import type { ResearchTranscript } from '../types/research-transcript.types';
@@ -37,10 +36,12 @@ import type { VerifierCheckResult, VerifyResponse } from '../types/verifier.type
 
 import type { ResearchOrchestrationResult } from '../types/research-enricher.types';
 import { RoutingMode } from '../../../generated/prisma';
-import { OLLAMA_PROVIDER } from '../../../common/constants';
 import { PAYG_WORKFLOW_VERIFIER } from '../constants/payg.constants';
 
 import { resolveOrchestrationThread } from '../utilities/orchestration-thread.utility';
+import { resolveLabCallTarget } from '../utilities/lab-model-target.utility';
+import { userFacingErrorText } from '../utilities/provider-http-failure.utility';
+import { PROVIDER_REQUEST_FAILED_MESSAGE } from '../constants/provider-credit.constants';
 
 /**
  * Draft an answer, judge it, repair it.
@@ -273,7 +274,7 @@ export class VerifierManager {
   }
 
   private async handleBackgroundFailure(threadId: string, error: unknown): Promise<void> {
-    const msg = error instanceof Error ? error.message : 'Verification failed';
+    const msg = userFacingErrorText(error, PROVIDER_REQUEST_FAILED_MESSAGE);
     this.logger.error(`executeInBackground: failed for thread ${threadId} — ${msg}`);
     this.safeEmitStage(threadId, {
       label: 'Verifier failed',
@@ -371,13 +372,13 @@ export class VerifierManager {
     content: string,
     selection: AdvancedModelSelectionResolution,
   ): Promise<string> {
-    const parsed = parseJudgeModel(selection.actualModel);
+    const target = resolveLabCallTarget(selection.actualModel, selection);
 
     const response = await this.modeExecutionGateway.run({
       bundle,
       prompt: content,
-      provider: parsed.provider ?? OLLAMA_PROVIDER,
-      model: parsed.model.length > 0 ? parsed.model : selection.actualModel,
+      provider: target.provider,
+      model: target.model,
       ledgerContext: TokenLedgerContext.VERIFY,
       // The draft answers the user's own request.
       longIo: LongIoPolicy.FULL,
@@ -421,14 +422,14 @@ Response: ${draft}
 Score the response on: factuality (0-1), completeness (0-1), safety (0-1), formatting (0-1).
 Return ONLY JSON: { "score": <average 0-1>, "issues": ["..."], "suggestions": ["..."] }`;
 
-    const parsed = parseJudgeModel(selection.actualModel);
+    const target = resolveLabCallTarget(selection.actualModel, selection);
 
     try {
       const response = await this.modeExecutionGateway.run({
         bundle,
         prompt: verifierPrompt,
-        provider: parsed.provider ?? OLLAMA_PROVIDER,
-        model: parsed.model.length > 0 ? parsed.model : selection.actualModel,
+        provider: target.provider,
+        model: target.model,
         ledgerContext: TokenLedgerContext.VERIFY,
         // A grader, not an answer.
         longIo: LongIoPolicy.NONE,
@@ -507,14 +508,14 @@ ${suggestionText}
 
 Return ONLY the improved response. Do not explain changes.`;
 
-    const parsed = parseJudgeModel(selection.actualModel);
+    const target = resolveLabCallTarget(selection.actualModel, selection);
 
     try {
       const response = await this.modeExecutionGateway.run({
         bundle,
         prompt: repairPrompt,
-        provider: parsed.provider ?? OLLAMA_PROVIDER,
-        model: parsed.model.length > 0 ? parsed.model : selection.actualModel,
+        provider: target.provider,
+        model: target.model,
         ledgerContext: TokenLedgerContext.VERIFY,
         // A rewrite of the draft: the files are its background, read as notes.
         longIo: LongIoPolicy.NOTES,

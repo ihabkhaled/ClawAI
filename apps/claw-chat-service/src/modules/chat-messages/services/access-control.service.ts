@@ -28,6 +28,7 @@ import {
   type UserEntitlements,
 } from '@claw/shared-entitlements';
 import {
+  BillingErrorCode,
   type ModelCostClass,
   type PaygFinalizeOutcome,
   PaygSurface,
@@ -36,7 +37,14 @@ import {
   QuotaWindow,
 } from '@claw/shared-types';
 import { estimateTextTokens } from '@claw/shared-utilities';
+import { ModelCapabilityClient } from '../clients/model-capability.client';
 import { ModelExposureClient } from '../clients/model-exposure.client';
+import { MediaCapabilityState } from '../../../common/enums/media-capability-state.enum';
+import {
+  HIGHLIGHT_PICK_NOT_ALLOWED_CODE,
+  HIGHLIGHT_PICK_NOT_PRICED_CODE,
+  HIGHLIGHT_PICK_NOT_VISION_CODE,
+} from '../constants/internal-generate.constants';
 import { costClassKey } from '../utilities/model-cost-class-key.utility';
 import { ModelAuthorizationDenialReason } from '../enums/model-authorization-denial-reason.enum';
 import { ModelAuthorizationMetricsService } from './model-authorization-metrics.service';
@@ -51,12 +59,33 @@ import {
   PAYG_CREDIT_FALLBACK_ERROR_MESSAGE,
 } from '../constants/payg.constants';
 import {
+  type HighlightPickAccessOptions,
   type ModelAccessEntry,
   type SendMessageAccessOptions,
 } from '../types/access-control.types';
 import { computeDefaultMaxTokensForProvider } from '../constants/output-token-bounds.constants';
 import type { PaygOrchestrationCall, PaygOrchestrationUsage } from '../types/payg.types';
-import { normalizePaygProvider } from '../utilities/payg-metering.utility';
+import { isPaygExemptProvider, normalizePaygProvider } from '../utilities/payg-metering.utility';
+import { MIN_USEFUL_OUTPUT_TOKENS } from '../../../common/constants/quota-headroom.constants';
+import { LabModelRole } from '../../../common/enums/lab-model-role.enum';
+import {
+  LAB_MODEL_NOT_ALLOWED_CODE,
+  LAB_MODEL_NOT_ALLOWED_MESSAGE,
+  LAB_RUN_BUDGET_EXHAUSTED_CODE,
+  LAB_RUN_BUDGET_EXHAUSTED_MESSAGE,
+  LAB_RUN_MAX_MODEL_CALLS,
+  LAB_RUN_MAX_TOKENS,
+  LAB_RUN_STOPPED_CODE,
+  LAB_RUN_STOPPED_MESSAGE,
+} from '../constants/lab-run.constants';
+import type {
+  LabCallAdmission,
+  LabCallAdmissionInput,
+  LabModelTarget,
+  LabRunState,
+} from '../types/lab-run.types';
+import { isLocalLabProvider } from '../utilities/lab-model-target.utility';
+import { currentLabRun, isLabRunStopped } from '../utilities/lab-run.utility';
 
 // Backend enforcement of plan model-access + daily token quota + plan-level
 // feature gates at the chat entry point. Fail-OPEN on entitlement-service
@@ -67,7 +96,10 @@ export class AccessControlService {
   private readonly logger = new Logger(AccessControlService.name);
   private readonly adapter: EntitlementsAdapter;
   private readonly exposure = new ModelExposureClient();
+  private readonly capabilities = new ModelCapabilityClient();
   private readonly metrics = new ModelAuthorizationMetricsService();
+  // Tokens each user's lab calls on this replica may still use, until their usage is recorded.
+  private readonly labTokensInFlight = new Map<string, number>();
 
   constructor(private readonly payg: PaygMeter) {
     this.adapter = new EntitlementsAdapter({
@@ -224,6 +256,262 @@ export class AccessControlService {
     }
     this.assertQuotaRemaining(ent, userId, opts.promptTokens ?? 0);
     return ent;
+  }
+
+  /**
+   * The gate of one Highlight Studio pick, on every call (the caller is never trusted to have
+   * checked): the send gate (plan access as a chosen model, exposure, quota), the plan's compare
+   * access, a published price of the model's own (a stand-in rate is not one) and, when images are
+   * sent, a model that is not known to be blind. Never substitutes another model.
+   */
+  async assertCanUseHighlightPick(userId: string, pick: HighlightPickAccessOptions): Promise<void> {
+    const { provider, model, promptTokens, hasImages } = pick;
+    if (isGenerationProvider(provider)) {
+      throw this.highlightPickRefusal(HIGHLIGHT_PICK_NOT_ALLOWED_CODE, userId, provider, model);
+    }
+    const ent = await this.assertCanSendMessage(userId, { provider, model, promptTokens });
+    const costClass =
+      ent.modelAccessMode === PlanModelAccessMode.ALLOW_COST_CLASSES
+        ? ((await this.exposure.getCostClass(provider, model)) ?? undefined)
+        : undefined;
+    if (!isModelAllowedForUsage(ent, provider, model, ModelUsageType.COMPARE, costClass)) {
+      throw this.highlightPickRefusal(HIGHLIGHT_PICK_NOT_ALLOWED_CODE, userId, provider, model);
+    }
+    if (!(await this.exposure.hasPublishedPrice(provider, model))) {
+      throw this.highlightPickRefusal(HIGHLIGHT_PICK_NOT_PRICED_CODE, userId, provider, model);
+    }
+    if (
+      hasImages &&
+      (await this.capabilities.resolve(provider, model)).vision === MediaCapabilityState.UNSUPPORTED
+    ) {
+      throw this.highlightPickRefusal(
+        HIGHLIGHT_PICK_NOT_VISION_CODE,
+        userId,
+        provider,
+        model,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
+  }
+
+  /**
+   * The gate of one connector model a lab will call: plan access (chosen-model and compare access, or judge
+   * access, with the cost class), exposure, the token quota for `promptTokens`, and a published price of the
+   * model's own when the provider is metered (a stand-in rate is not one). Local runtimes are not checked;
+   * generation providers are gated and billed by their own service. Never substitutes another model.
+   */
+  async assertCanUseLabModel(
+    userId: string,
+    target: LabModelTarget,
+    promptTokens = 0,
+    requireOwnPrice = true,
+  ): Promise<void> {
+    const { provider, model, role } = target;
+    if (isLocalLabProvider(provider) || isGenerationProvider(provider)) {
+      return;
+    }
+    const isJudge = role === LabModelRole.JUDGE;
+    const ent = await this.assertCanSendMessage(
+      userId,
+      isJudge ? { promptTokens } : { provider, model, promptTokens },
+    );
+    const usage = isJudge ? ModelUsageType.JUDGE : ModelUsageType.COMPARE;
+    await this.assertPlanAllowsUsage(ent, target, usage);
+    if (isJudge) {
+      await this.assertModelExposed(provider, model, userId);
+    }
+    if (requireOwnPrice) {
+      await this.assertLabModelPriced(userId, provider, model);
+    }
+  }
+
+  /**
+   * The gate of a judge or critic model the USER picked for a normal chat: judge plan access (with the cost
+   * class) and exposure. No price rule of its own: the credit hold still refuses a model it cannot price, and a
+   * stand-in rate bills as it did before. No quota check: the review runs after the answer it was admitted with. Local runtimes are not checked. A model the platform picks (the
+   * local default judge, the automatic critic) must never be passed here: it is not the user's choice and has to
+   * work on every plan. Fails closed when entitlements cannot be read.
+   */
+  async assertCanUsePickedReviewModel(
+    userId: string,
+    picked: { provider: string; model: string },
+  ): Promise<void> {
+    const { provider, model } = picked;
+    if (isLocalLabProvider(provider) || isGenerationProvider(provider)) {
+      return;
+    }
+    const ent = await this.resolve(userId);
+    const target = { provider, model, role: LabModelRole.JUDGE };
+    await this.assertPlanAllowsUsage(ent, target, ModelUsageType.JUDGE);
+    await this.assertModelExposed(provider, model, userId);
+  }
+
+  private async assertPlanAllowsUsage(
+    ent: UserEntitlements,
+    target: LabModelTarget,
+    usage: ModelUsageType,
+  ): Promise<void> {
+    const { provider, model } = target;
+    const costClass =
+      ent.modelAccessMode === PlanModelAccessMode.ALLOW_COST_CLASSES
+        ? ((await this.exposure.getCostClass(provider, model)) ?? undefined)
+        : undefined;
+    if (isModelAllowedForUsage(ent, provider, model, usage, costClass)) {
+      return;
+    }
+    this.logger.warn(`model not on plan user=${ent.userId} ${provider}/${model} usage=${usage}`);
+    throw new BusinessException(
+      LAB_MODEL_NOT_ALLOWED_MESSAGE,
+      LAB_MODEL_NOT_ALLOWED_CODE,
+      HttpStatus.FORBIDDEN,
+    );
+  }
+
+  private async assertLabModelPriced(
+    userId: string,
+    provider: string,
+    model: string,
+  ): Promise<void> {
+    if (
+      isPaygExemptProvider(provider) ||
+      (await this.exposure.hasPublishedPrice(provider, model))
+    ) {
+      return;
+    }
+    this.logger.warn(`lab model has no published price user=${userId} ${provider}/${model}`);
+    throw new BusinessException(
+      recordGet(PAYG_CREDIT_ERROR_MESSAGES, BillingErrorCode.PAYG_MODEL_UNPRICED) ??
+        PAYG_CREDIT_FALLBACK_ERROR_MESSAGE,
+      BillingErrorCode.PAYG_MODEL_UNPRICED,
+      HttpStatus.PAYMENT_REQUIRED,
+    );
+  }
+
+  /**
+   * Admits one lab model call at the chokepoint, before any hold: not stopped, the target allowed (once per
+   * run), the token quota counting the user's lab calls still in flight on this replica, and the run's call
+   * and token ceilings. The returned output ceiling must be sent to the provider, and `settle` must be called.
+   *
+   * The quota read fails open, like `resolveOutputCeiling`; the target check fails closed.
+   */
+  async admitLabCall(input: LabCallAdmissionInput): Promise<LabCallAdmission> {
+    const run = currentLabRun();
+    if (isLabRunStopped(run)) {
+      throw new BusinessException(
+        LAB_RUN_STOPPED_MESSAGE,
+        LAB_RUN_STOPPED_CODE,
+        HttpStatus.CONFLICT,
+      );
+    }
+    await this.assertLabTargetOnce(run, input);
+    const entitlements = await this.resolve(input.userId).catch(() => null);
+    // No await from here: the read of what is in flight and the claim must not be split.
+    return this.takeLabRoom(run, entitlements, input);
+  }
+
+  private async assertLabTargetOnce(
+    run: LabRunState | undefined,
+    input: LabCallAdmissionInput,
+  ): Promise<void> {
+    if (input.helper) {
+      return;
+    }
+    const { provider, model, role } = input.target;
+    const key = `${role}|${provider}|${model}`;
+    if (run?.admittedTargets.has(key) === true) {
+      return;
+    }
+    await this.assertCanUseLabModel(input.userId, input.target, 0, run?.requireOwnPrice ?? true);
+    run?.admittedTargets.add(key);
+  }
+
+  private takeLabRoom(
+    run: LabRunState | undefined,
+    entitlements: UserEntitlements | null,
+    input: LabCallAdmissionInput,
+  ): LabCallAdmission {
+    const { userId, promptTokens, requestedMaxOutputTokens } = input;
+    const inFlight = this.labTokensInFlight.get(userId) ?? 0;
+    const quotaCeiling = this.labQuotaCeiling(entitlements, userId, promptTokens + inFlight);
+    const ceiling = Math.min(
+      requestedMaxOutputTokens,
+      quotaCeiling ?? requestedMaxOutputTokens,
+      this.labRunRoom(run, userId, promptTokens),
+    );
+    const held = promptTokens + ceiling;
+    this.labTokensInFlight.set(userId, inFlight + held);
+    if (run !== undefined) {
+      run.calls += 1;
+      run.heldTokens += held;
+    }
+    let settled = false;
+    return {
+      maxOutputTokens: ceiling,
+      settle: (usedTokens, recorded) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        if (run !== undefined) {
+          run.heldTokens -= held;
+          run.spentTokens += usedTokens;
+        }
+        const free = (): void => this.freeLabTokens(userId, held);
+        void Promise.resolve(recorded).then(free, free);
+      },
+    };
+  }
+
+  // Throws the quota refusal chat throws; null when no window limits the user.
+  private labQuotaCeiling(
+    entitlements: UserEntitlements | null,
+    userId: string,
+    promptTokens: number,
+  ): number | null {
+    if (entitlements === null) {
+      return null;
+    }
+    this.assertQuotaRemaining(entitlements, userId, promptTokens);
+    return resolveQuotaHeadroom(entitlements.quota, promptTokens).maxOutputTokens;
+  }
+
+  // The output tokens this run may still ask for; unlimited outside a run.
+  private labRunRoom(run: LabRunState | undefined, userId: string, promptTokens: number): number {
+    if (run === undefined) {
+      return Number.MAX_SAFE_INTEGER;
+    }
+    const room = LAB_RUN_MAX_TOKENS - run.spentTokens - run.heldTokens - promptTokens;
+    if (run.calls < LAB_RUN_MAX_MODEL_CALLS && room >= MIN_USEFUL_OUTPUT_TOKENS) {
+      return room;
+    }
+    this.logger.warn(
+      `lab run ceiling reached user=${userId} calls=${String(run.calls)} spent=${String(run.spentTokens)} held=${String(run.heldTokens)}`,
+    );
+    throw new BusinessException(
+      LAB_RUN_BUDGET_EXHAUSTED_MESSAGE,
+      LAB_RUN_BUDGET_EXHAUSTED_CODE,
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
+  }
+
+  private freeLabTokens(userId: string, held: number): void {
+    const left = (this.labTokensInFlight.get(userId) ?? 0) - held;
+    if (left > 0) {
+      this.labTokensInFlight.set(userId, left);
+    } else {
+      this.labTokensInFlight.delete(userId);
+    }
+  }
+
+  private highlightPickRefusal(
+    code: string,
+    userId: string,
+    provider: string,
+    model: string,
+    status: HttpStatus = HttpStatus.FORBIDDEN,
+  ): BusinessException {
+    this.logger.warn(`highlight pick refused user=${userId} ${provider}/${model} code=${code}`);
+    return new BusinessException('The selected model cannot be used here', code, status);
   }
 
   /**

@@ -63,6 +63,15 @@ import {
   IMAGE_FOLLOW_UP_PREFIXES,
 } from '../constants/follow-up-detection.constants';
 import { isFollowUpPhrase } from '../utilities/follow-up-phrase.utility';
+import {
+  bestOfNLabTargets,
+  compareLabTargets,
+  listedLabTargets,
+  pipelineLabTargets,
+  selectedLabTargets,
+} from '../utilities/lab-model-target.utility';
+import { runAsLabRun, runAsLabRunKeepingStandInPrices } from '../utilities/lab-run.utility';
+import type { LabModelTarget } from '../types/lab-run.types';
 import { ChatMessagesRepository } from '../repositories/chat-messages.repository';
 import { type CursorPaginatedResult } from '../types/chat-messages.types';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
@@ -108,6 +117,8 @@ import {
 import { type MessageQuoteInput } from '../dto/quote-fields.dto';
 import { type RegenerateMessageDto } from '../dto/regenerate-message.dto';
 import { resolveRegenerateRouting } from '../utilities/regenerate-routing.utility';
+import { localOnlyTurnOf, runInLocalOnlyScope } from '../utilities/local-only-turn.utility';
+import { routedAnswerTargets } from '../utilities/routed-answer-targets.utility';
 import { type MessageQuote } from '../types/message-quote.types';
 import { type StoredContextMetadata } from '../types/message-citation.types';
 import { normaliseCitationMarkers, toStoredCitations } from '../utilities/stored-citations.utility';
@@ -367,15 +378,20 @@ export class ChatMessagesService implements OnModuleInit {
     // The publish is in `finally`: whatever research does - fails, throws,
     // times out - the turn still reaches the answering model, or the UI would
     // wait for an answer that never comes.
-    void this.runResearchThenPublish(
-      userId,
-      userToken,
-      dto,
-      message,
-      quotes,
-      routing.forcedProvider,
-      routing.forcedModel,
-      publish,
+    // On a local-only send or thread the research planner asks local models only.
+    void runInLocalOnlyScope(
+      localOnlyTurnOf(routing.effectiveRoutingMode, thread.routingMode, []),
+      () =>
+        this.runResearchThenPublish(
+          userId,
+          userToken,
+          dto,
+          message,
+          quotes,
+          routing.forcedProvider,
+          routing.forcedModel,
+          publish,
+        ),
     );
 
     return message;
@@ -873,7 +889,8 @@ export class ChatMessagesService implements OnModuleInit {
     dto: ParallelMessageDto,
     userToken: string,
   ): Promise<ParallelResponse> {
-    await this.assertCompareAccess(userId, dto);
+    const entitlements = await this.assertCompareAccess(userId, dto);
+    await this.assertLabEntry(userId, entitlements, dto, compareLabTargets(dto), false);
     const thread = await this.resolveCompareThread(userId, dto);
     const judgeConfig: ParallelJudgeConfig = {
       enabled: dto.judgeEnabled === true,
@@ -883,24 +900,30 @@ export class ChatMessagesService implements OnModuleInit {
       enabled: dto.criticEnabled === true,
       model: dto.criticModel ?? null,
     };
-    return this.parallelExecutionManager.executeParallel(
-      userId,
-      thread.id,
-      dto.content,
-      dto.models,
-      judgeConfig,
-      criticConfig,
-      dto.fileIds,
-      {
-        mode: dto.researchMode,
-        query: dto.researchQuery,
-        // `dto.researchProviderId` was never read here — the first of two
-        // independent places the user's provider choice was dropped on the
-        // compare path.
-        providerId: dto.researchProviderId,
-        userToken,
-      },
-      dto.pluginRefs,
+    // On a local-only thread only the lanes the user named may be cloud models.
+    const localOnly = localOnlyTurnOf(undefined, thread.routingMode, listedLabTargets(dto.models));
+    return runAsLabRunKeepingStandInPrices(() =>
+      runInLocalOnlyScope(localOnly, () =>
+        this.parallelExecutionManager.executeParallel(
+          userId,
+          thread.id,
+          dto.content,
+          dto.models,
+          judgeConfig,
+          criticConfig,
+          dto.fileIds,
+          {
+            mode: dto.researchMode,
+            query: dto.researchQuery,
+            // `dto.researchProviderId` was never read here — the first of two
+            // independent places the user's provider choice was dropped on the
+            // compare path.
+            providerId: dto.researchProviderId,
+            userToken,
+          },
+          dto.pluginRefs,
+        ),
+      ),
     );
   }
 
@@ -912,7 +935,10 @@ export class ChatMessagesService implements OnModuleInit {
   // unlocks it). Compare itself is gated by BOTH the plan-level
   // allowCompareMode flag AND the COMPARE_USE permission (parallel here with
   // research). Judge runs additionally require JUDGE_USE.
-  private async assertCompareAccess(userId: string, dto: ParallelMessageDto): Promise<void> {
+  private async assertCompareAccess(
+    userId: string,
+    dto: ParallelMessageDto,
+  ): Promise<UserEntitlements> {
     const features: PlanFeature[] = ['allowCompareMode'];
     if (dto.judgeEnabled === true) {
       features.push('allowJudgeMode');
@@ -927,7 +953,9 @@ export class ChatMessagesService implements OnModuleInit {
     if (dto.researchMode !== undefined && dto.researchMode !== ResearchMode.NONE) {
       features.push('allowResearchMode');
     }
-    await this.accessControlService.assertCanSendMessage(userId, { requireFeature: features });
+    const entitlements = await this.accessControlService.assertCanSendMessage(userId, {
+      requireFeature: features,
+    });
     // Backend-enforced RBAC permission gates. Frontend route guards already
     // hide the entry points; this is defense-in-depth so a direct API call
     // (curl, scripts, a custom client) cannot bypass the matrix.
@@ -943,6 +971,67 @@ export class ChatMessagesService implements OnModuleInit {
       await this.accessControlService.assertCanSendMessage(userId, {
         requirePermission: Permission.RESEARCH_USE,
       });
+    }
+    return entitlements;
+  }
+
+  // A lab run passes chat's own gates before anything is stored: the plan's daily chat and message limits, then
+  // every connector model it names (plan, cost class, exposure, own published price, token quota). Each model
+  // call is admitted again at the chokepoint, which also covers a model this list does not name.
+  private async assertLabEntry(
+    userId: string,
+    entitlements: UserEntitlements | null | undefined,
+    request: { content?: string | undefined; threadId?: string | undefined },
+    targets: readonly LabModelTarget[],
+    requireOwnPrice = true,
+  ): Promise<void> {
+    await this.assertLabDailyMessageLimit(userId, entitlements);
+    if (request.threadId === undefined || request.threadId.length === 0) {
+      await this.assertLabDailyChatLimit(userId, entitlements);
+    }
+    const promptTokens = estimateTokensFromText(request.content ?? '');
+    for (const target of targets) {
+      await this.accessControlService.assertCanUseLabModel(
+        userId,
+        target,
+        promptTokens,
+        requireOwnPrice,
+      );
+    }
+  }
+
+  private async assertLabDailyMessageLimit(
+    userId: string,
+    entitlements: UserEntitlements | null | undefined,
+  ): Promise<void> {
+    const limit = entitlements
+      ? resolvePlanLimit(entitlements, (limits) => limits.messagesPerDay)
+      : null;
+    if (
+      limit !== null &&
+      (await this.chatMessagesRepository.countUserMessagesToday(userId)) >= limit
+    ) {
+      throw new BusinessException(
+        'Daily message limit exceeded',
+        'PLAN_DAILY_MESSAGE_LIMIT_EXCEEDED',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
+  private async assertLabDailyChatLimit(
+    userId: string,
+    entitlements: UserEntitlements | null | undefined,
+  ): Promise<void> {
+    const limit = entitlements
+      ? resolvePlanLimit(entitlements, (limits) => limits.chatsPerDay)
+      : null;
+    if (limit !== null && (await this.chatThreadsRepository.countCreatedToday(userId)) >= limit) {
+      throw new BusinessException(
+        'Daily chat limit exceeded',
+        'PLAN_DAILY_CHAT_LIMIT_EXCEEDED',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
   }
 
@@ -960,11 +1049,12 @@ export class ChatMessagesService implements OnModuleInit {
     dto: ConsensusMessageDto,
     userToken: string,
   ): Promise<ConsensusResponse> {
-    await this.accessControlService.assertCanSendMessage(userId, {
+    const entitlements = await this.accessControlService.assertCanSendMessage(userId, {
       requirePermission: Permission.CONSENSUS_MODE_USE,
       requireFeature: 'allowConsensusMode',
     });
     await this.assertOrchestrationResearchGate(userId, dto.researchMode);
+    await this.assertLabEntry(userId, entitlements, dto, listedLabTargets(dto.models), false);
     const thread = await resolveOrchestrationThread(this.chatThreadsRepository, userId, {
       threadId: dto.threadId,
       title: orchestrationThreadTitle('Consensus', dto.content),
@@ -972,16 +1062,18 @@ export class ChatMessagesService implements OnModuleInit {
       contextPackIds: dto.contextPackIds,
     });
 
-    return this.consensusExecutionManager.executeConsensus(
-      userId,
-      thread.id,
-      dto.content,
-      dto.models,
-      dto.fileIds,
-      dto.researchMode,
-      dto.researchProviderId,
-      userToken,
-      dto.pluginRefs,
+    return runAsLabRunKeepingStandInPrices(() =>
+      this.consensusExecutionManager.executeConsensus(
+        userId,
+        thread.id,
+        dto.content,
+        dto.models,
+        dto.fileIds,
+        dto.researchMode,
+        dto.researchProviderId,
+        userToken,
+        dto.pluginRefs,
+      ),
     );
   }
 
@@ -997,11 +1089,12 @@ export class ChatMessagesService implements OnModuleInit {
       (step) => step.researchMode !== undefined && step.researchMode !== ResearchMode.NONE,
     );
     const chainResearchMode = researchStep?.researchMode;
-    await this.accessControlService.assertCanSendMessage(userId, {
+    const entitlements = await this.accessControlService.assertCanSendMessage(userId, {
       requirePermission: Permission.ESCALATION_CHAIN_USE,
       requireFeature: 'allowEscalationChain',
     });
     await this.assertOrchestrationResearchGate(userId, chainResearchMode);
+    await this.assertLabEntry(userId, entitlements, dto, listedLabTargets(dto.chain), false);
     const thread = await resolveOrchestrationThread(this.chatThreadsRepository, userId, {
       threadId: dto.threadId,
       title: orchestrationThreadTitle('Escalation', dto.content),
@@ -1009,16 +1102,18 @@ export class ChatMessagesService implements OnModuleInit {
       contextPackIds: dto.contextPackIds,
     });
 
-    return this.escalationChainManager.executeEscalationChain(
-      userId,
-      thread.id,
-      dto.content,
-      dto.chain,
-      dto.fileIds,
-      chainResearchMode,
-      userToken,
-      researchStep?.researchProviderId,
-      dto.pluginRefs,
+    return runAsLabRunKeepingStandInPrices(() =>
+      this.escalationChainManager.executeEscalationChain(
+        userId,
+        thread.id,
+        dto.content,
+        dto.chain,
+        dto.fileIds,
+        chainResearchMode,
+        userToken,
+        researchStep?.researchProviderId,
+        dto.pluginRefs,
+      ),
     );
   }
 
@@ -1027,12 +1122,21 @@ export class ChatMessagesService implements OnModuleInit {
     dto: RepairMessageDto,
     userToken: string,
   ): Promise<AnswerRepairResponse> {
-    await this.accessControlService.assertCanSendMessage(userId, {
+    const entitlements = await this.accessControlService.assertCanSendMessage(userId, {
       requirePermission: Permission.REPAIR_LAB_USE,
       requireFeature: 'allowRepairLab',
     });
     await this.assertOrchestrationResearchGate(userId, dto.researchMode);
-    return this.answerRepairManager.executeRepair(userId, dto, userToken);
+    await this.assertLabEntry(
+      userId,
+      entitlements,
+      dto,
+      selectedLabTargets(
+        dto.requestedProvider ?? dto.targetProvider,
+        dto.requestedModel ?? dto.targetModel,
+      ),
+    );
+    return runAsLabRun(() => this.answerRepairManager.executeRepair(userId, dto, userToken));
   }
 
   async executeDecomposition(
@@ -1040,12 +1144,16 @@ export class ChatMessagesService implements OnModuleInit {
     dto: DecomposeTaskDto,
     userToken: string,
   ): Promise<TaskDecompositionResponse> {
-    await this.accessControlService.assertCanSendMessage(userId, {
+    const entitlements = await this.accessControlService.assertCanSendMessage(userId, {
       requirePermission: Permission.TASK_DECOMPOSER_USE,
       requireFeature: 'allowTaskDecomposer',
     });
     await this.assertOrchestrationResearchGate(userId, dto.researchMode);
-    return this.taskDecompositionManager.executeDecomposition(userId, dto, userToken);
+    const targets = selectedLabTargets(dto.requestedProvider, dto.requestedModel);
+    await this.assertLabEntry(userId, entitlements, dto, targets);
+    return runAsLabRun(() =>
+      this.taskDecompositionManager.executeDecomposition(userId, dto, userToken),
+    );
   }
 
   async executeBestOfN(
@@ -1053,12 +1161,13 @@ export class ChatMessagesService implements OnModuleInit {
     dto: BestOfNMessageDto,
     userToken: string,
   ): Promise<BestOfNResponse> {
-    await this.accessControlService.assertCanSendMessage(userId, {
+    const entitlements = await this.accessControlService.assertCanSendMessage(userId, {
       requirePermission: Permission.BEST_OF_N_USE,
       requireFeature: 'allowBestOfN',
     });
     await this.assertOrchestrationResearchGate(userId, dto.researchMode);
-    return this.bestOfNManager.executeBestOfN(userId, dto, userToken);
+    await this.assertLabEntry(userId, entitlements, dto, bestOfNLabTargets(dto));
+    return runAsLabRun(() => this.bestOfNManager.executeBestOfN(userId, dto, userToken));
   }
 
   async executeCostEnsemble(
@@ -1066,12 +1175,14 @@ export class ChatMessagesService implements OnModuleInit {
     dto: CostEnsembleMessageDto,
     userToken: string,
   ): Promise<CostEnsembleResponse> {
-    await this.accessControlService.assertCanSendMessage(userId, {
+    const entitlements = await this.accessControlService.assertCanSendMessage(userId, {
       requirePermission: Permission.COST_ENSEMBLE_USE,
       requireFeature: 'allowCostEnsemble',
     });
     await this.assertOrchestrationResearchGate(userId, dto.researchMode);
-    return this.costEnsembleManager.executeCostEnsemble(userId, dto, userToken);
+    const targets = selectedLabTargets(dto.requestedProvider, dto.requestedModel);
+    await this.assertLabEntry(userId, entitlements, dto, targets);
+    return runAsLabRun(() => this.costEnsembleManager.executeCostEnsemble(userId, dto, userToken));
   }
 
   async executeVerify(
@@ -1084,12 +1195,14 @@ export class ChatMessagesService implements OnModuleInit {
     // per-lane Judge / Critic toggles inside compare mode (those keep
     // their own allowJudgeMode / allowCriticReview / JUDGE_USE checks),
     // which is why this endpoint does not depend on JUDGE_USE.
-    await this.accessControlService.assertCanSendMessage(userId, {
+    const entitlements = await this.accessControlService.assertCanSendMessage(userId, {
       requirePermission: Permission.VERIFIER_USE,
       requireFeature: 'allowVerifier',
     });
     await this.assertOrchestrationResearchGate(userId, dto.researchMode);
-    return this.verifierManager.executeVerify(userId, dto, userToken);
+    const targets = selectedLabTargets(dto.requestedProvider, dto.requestedModel);
+    await this.assertLabEntry(userId, entitlements, dto, targets);
+    return runAsLabRun(() => this.verifierManager.executeVerify(userId, dto, userToken));
   }
 
   async executePipeline(
@@ -1097,12 +1210,13 @@ export class ChatMessagesService implements OnModuleInit {
     dto: PipelineMessageDto,
     userToken: string,
   ): Promise<PipelineResponse> {
-    await this.accessControlService.assertCanSendMessage(userId, {
+    const entitlements = await this.accessControlService.assertCanSendMessage(userId, {
       requirePermission: Permission.PIPELINE_LAB_USE,
       requireFeature: 'allowPipelineLab',
     });
     await this.assertOrchestrationResearchGate(userId, dto.researchMode);
-    return this.pipelineManager.executePipeline(userId, dto, userToken);
+    await this.assertLabEntry(userId, entitlements, dto, pipelineLabTargets(dto));
+    return runAsLabRun(() => this.pipelineManager.executePipeline(userId, dto, userToken));
   }
 
   async executeRolePack(
@@ -1110,12 +1224,14 @@ export class ChatMessagesService implements OnModuleInit {
     dto: RolePackMessageDto,
     userToken: string,
   ): Promise<RolePackResponse> {
-    await this.accessControlService.assertCanSendMessage(userId, {
+    const entitlements = await this.accessControlService.assertCanSendMessage(userId, {
       requirePermission: Permission.ROLE_PACK_USE,
       requireFeature: 'allowRolePack',
     });
     await this.assertOrchestrationResearchGate(userId, dto.researchMode);
-    return this.rolePackManager.executeRolePack(userId, dto, userToken);
+    const targets = selectedLabTargets(dto.requestedProvider, dto.requestedModel);
+    await this.assertLabEntry(userId, entitlements, dto, targets);
+    return runAsLabRun(() => this.rolePackManager.executeRolePack(userId, dto, userToken));
   }
 
   /**
@@ -1595,6 +1711,22 @@ export class ChatMessagesService implements OnModuleInit {
     progress: MessageRoutedProgress,
   ): Promise<void> {
     await this.loadRoutedWindow(payload, progress);
+    // Everything from here (save judge, context, answer, judge, critic, follow-ups) is one turn.
+    await runInLocalOnlyScope(
+      localOnlyTurnOf(
+        payload.routingMode,
+        progress.thread?.routingMode,
+        routedAnswerTargets(payload),
+      ),
+      () => this.answerLoadedMessage(payload, startedAt, progress),
+    );
+  }
+
+  private async answerLoadedMessage(
+    payload: MessageRoutedData,
+    startedAt: number,
+    progress: MessageRoutedProgress,
+  ): Promise<void> {
     const { thread, routedMessages } = progress;
     // "Remember this / add this to my context" (ADR-134): a planner model
     // decides and the saves run before the answer, so the answering model

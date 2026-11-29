@@ -137,9 +137,15 @@ describe('PAYG credit — every orchestration lab bills through the shared choke
           start: number,
           evidence: string,
           userId: string,
+          readingLanes: number,
+          selection: unknown,
         ) => Promise<unknown>;
       }
-    ).runOneCandidate(bundle(), 'qwen3:1.7b', 'question', 0, '', 'user-1');
+    ).runOneCandidate(bundle(), 'qwen3:1.7b', 'question', 0, '', 'user-1', 1, {
+      modelSelectionMode: 'AUTO',
+      actualProvider: 'local-ollama',
+      actualModel: 'qwen3:1.7b',
+    });
 
     expect(g.run).toHaveBeenCalledTimes(1);
     expect(g.run.mock.calls[0]?.[0]).toMatchObject({

@@ -79,6 +79,83 @@ Rules:
 
 See `docs/03-architecture/universal-token-accounting.md` for the full picture.
 
+## Cloud models in the routing labs (2026-11-29)
+
+All ten lab surfaces run connector models. Full contract: service guide "Cloud models in the routing labs".
+
+- **Own price only where cloud is new.** The seven newly opened labs refuse a stand-in rate. Compare, Consensus and
+  Escalation start with `runAsLabRunKeepingStandInPrices` and pass `requireOwnPrice: false` at entry, because they
+  billed such models before (12 live ones on 2026-11-30). Do not tighten them without the owner.
+- **Two gates, one chokepoint.** `ChatMessagesService.assertLabEntry` (daily limits, then `assertCanUseLabModel` per
+  named model) and, per call, `admitIfLabCall` → `AccessControlService.admitLabCall` in BOTH `callProviderOnce` and
+  `streamCandidateOnce`, before the hold. Never add a lab model call outside the chokepoint.
+- **A new lab** wraps its manager call in `runAsLabRun`, adds its targets to `lab-model-target.utility.ts`, and adds
+  its ledger context to `LAB_LEDGER_CONTEXTS`. Miss one and its models skip the plan, price and quota checks.
+- **A lab hop gets provider and model from `resolveLabCallTarget(model, selection)`**, never `parseJudgeModel` plus a
+  local default: a cloud pick carries its provider in the selection, and its model id may hold a colon.
+- **`models[]` and custom pipeline stages accept `"PROVIDER:model"`.** Until 2026-11-29 they reached connectors with
+  no plan, cost-class or published-price check.
+- **Judge and critic use the JUDGE ledger chat shares**, so they are lab calls only inside a lab run
+  (AsyncLocalStorage, `utilities/lab-run.utility.ts`). Normal chat's judge is not admitted as a lab call; a judge or
+  critic the user picked there is checked in `JudgeRefereeManager` (see "Chat billing gaps").
+- **Ceilings:** 500 calls and 2,000,000 tokens a run. The in-flight quota hold is per replica: two runs on two
+  replicas can each spend the same headroom, as two chat sends can.
+- Specs: `lab-cloud-models.spec.ts`, `services/__tests__/access-control.lab.spec.ts`.
+
+## A background run never throws (2026-11-30)
+
+Compare answers 201 and finishes in the background, so nothing awaits it. Deleting the thread mid-run made the write
+fail, then the failure path's own write failed too, and the unhandled rejection ended the whole process (old bug,
+found live on the dev stack). Every write on a background task's failure path is inside `try/catch`
+(`storeRunFailure`, `handleBackgroundFailure` in Repair). Spec: `compare-deleted-thread.spec.ts`.
+
+## Chat billing gaps: quota, deadlines, caller holds, picked reviewers (2026-11-29)
+
+Four rules. Each had a failing spec first. Not run live.
+
+**1. Internal generate counts where it checks.** auth's credit settlement does not move the token-quota windows, so
+`generateOnce` / `generateOnceStream` call `recordInternalGenerateUsage`, which ends in the same
+`recordChokepointUsage` chat uses.
+
+- Counted: `INTERNAL_GENERATE_PLAN_GATED_SURFACES` (`LIVE_ENHANCE`, `HIGHLIGHT_MODELS`). One list for the check and
+  the count, so they cannot drift. `THREADS` and `WORKSPACE_ACTION` check no token quota and move none. Fixed-price
+  surfaces cannot take a hold here; platform-paid calls do not come here.
+- Once per settled call: finalize answering `settled: false` means a second call with the same `requestId` shared the
+  first one's hold, so it is not counted again. No reply (unmetered, or finalize failed) still counts.
+- A failed or released call counts nothing. A cancel after streamed text counts the estimate the credit settled on.
+
+**2. A deadline travels with the call.** `AssembledContext.callAbortSignal` is the caller's clock: a Compare lane that
+takes the buffered path (plugins, media tools, a provider that cannot stream) and a Consensus candidate. Set it only
+through `withCallDeadline`.
+
+- The chokepoint aborts the cloud, Ollama and llama.cpp request, takes no hold once it fired, never retries or counts
+  it against the provider breaker, and releases the aborted call's hold as `TIMEOUT`. Nothing was delivered or
+  measured, so that call is not billed and not counted. A round that finished before it stays billed.
+- The plugin loop starts no further tool, resumes no approved consent and asks no further model. The media loop
+  cancels the running generation. It must not mark the turn stopped: lanes share one turn key.
+- Never put the signal on a context shared by lanes: `VisionHelperManager.helperContext` strips it.
+- Streaming Compare lanes keep using `StreamContext.abortSignal` (partial text is billed, like Stop).
+
+**3. A caller's hold is used once or given back.** `callProvider` and `streamCandidate` run inside `withCallerHold`.
+A hold passed in `paygCall.hold` is taken by exactly one paid pass (`takeCallerHold`). Anything that ends the call
+first (circuit breaker, provider-key pre-flight, lab refusal, plan notice, deadline) releases it at once. A later pass
+that still carries a taken hold reserves a new one: the media loop's answer-without-tools retry used to reuse the
+released hold and was never charged.
+
+**4. A picked reviewer is checked; a platform one never is.** Normal chat's judge (`thread.judgeModel`) and critic
+(`criticModel`) pass `AccessControlService.assertCanUsePickedReviewModel` (judge plan access with cost class,
+exposure; no price rule and no quota check) inside their own `try`.
+
+- Platform picks: the local default judge (no `judgeModel`) and the automatic critic (`selectCriticModel`, no
+  `criticModel`). They are never refused. Local and generation providers are never checked.
+- A refusal keeps the answer: the judge is `UNAVAILABLE` (never "verified"), the critic shows its failure marker, both
+  with a "not available on your plan" summary. No other model is substituted.
+- Revision re-calls the generator that already answered, so it is not checked again.
+- Compare is unchanged: it checks its judge and critic at lab entry and at the chokepoint.
+
+Specs: `internal-generate-quota.spec.ts`, `lane-timeout-billing.chokepoint.spec.ts`,
+`compare-lane-hold-release.chokepoint.spec.ts`, `chat-review-plan-gate.spec.ts`.
+
 ## Image generation dispatch contract (batch 10a, 2026-09-25)
 
 `callImageService` → image-service `POST /api/v1/internal/images/generate`
@@ -685,9 +762,19 @@ described (`done` as `tool_calls` with zero calls) was not reachable. Six tests 
 
 ## Internal generate: silence is the signal, not the clock (ADR-175, 2026-10-13)
 
-**Plan gate (2026-11-29).** Surfaces in `INTERNAL_GENERATE_PLAN_GATED_SURFACES` (today `LIVE_ENHANCE`) pass
-`assertCanSendMessage` before the hold. Workspace actions check their own models and Threads jobs carry a
-budget; a new surface with no upstream check belongs in that list.
+**Plan gate (2026-11-29).** Surfaces in `INTERNAL_GENERATE_PLAN_GATED_SURFACES` (`LIVE_ENHANCE`,
+`HIGHLIGHT_MODELS`) pass `assertCanSendMessage` before the hold. Workspace actions check their own models and
+Threads jobs carry a budget; a new surface with no upstream check belongs in that list. The same list decides whose
+tokens count against the token quota (see "Chat billing gaps").
+
+**Highlight Studio picks.** `HIGHLIGHT_MODELS` also requires `requestId` and passes
+`AccessControlService.assertCanUseHighlightPick` (compare access, published non-stand-in price, vision when images
+are sent). Only it may send `images[]` (JPEG, 12, 300 KB each, 3 MB together). Each image is
+`INTERNAL_GENERATE_IMAGE_PROMPT_TOKENS` (2,000) in the hold; live-service reserves with the same figure, so change
+both together or a charge can pass its reserved maximum. `chat-body-parser.utility.ts` gives 6 MiB to
+`POST /internal/chat/generate` only, after checking the service token itself (it runs before every guard); never
+widen it to another path or to anonymous callers. Specs: `internal-generate-highlight.spec.ts`,
+`access-control.highlight-pick.spec.ts`, `chat-body-parser-internal-generate.integration.spec.ts`.
 
 `POST /internal/chat/generate-stream` is `generate` answered as NDJSON, for
 callers (thread-generation-service) that must tell a model that is still
@@ -2185,8 +2272,9 @@ touched; a cancelled answer is never continued. With no caller signal the code p
 single chat and every other surface are unchanged. Specs: `compare-lane-timeout-abort.spec.ts` (clock to signal, per lane)
 and `compare-lane-abort.chokepoint.spec.ts` (signal to the real `httpStream` against a local server: request closed in
 under 2 s, lane `cancelled` with the streamed text). Live (Gemini, 9 s lane clock): result at 9.0 s with 68 characters,
-nothing after; the same prompt with no clock ran 62.7 s and 2,431 characters. Still open: a lane that uses `@` plugins or
-media tools, and a Consensus candidate, go through `callProvider` and run on after their timeout.
+nothing after; the same prompt with no clock ran 62.7 s and 2,431 characters. A lane that uses `@` plugins or media
+tools, and a Consensus candidate, go through `callProvider`: since the billing-gap fix they stop through
+`callAbortSignal` ("Chat billing gaps" rule 2; specs only, not run live).
 
 **The council does not research small talk in a language it knows poorly (2026-11-29).** `HARNESS_COUNCIL_SYSTEM_PROMPT`
 lists "unfamiliar names, brands and technical terms" (not any unfamiliar word), says a short greeting, thanks, wish, farewell
@@ -2196,3 +2284,33 @@ times before and 6 after, while 59 of 59 lookups and 64 of 64 must-research mess
 against the running service). The tie rule (a 2-2 vote researches) is unchanged. Pinned by
 `common/constants/__tests__/harness-council-prompt.spec.ts`; a model run is not deterministic, so re-run the harness after
 any prompt edit. Planner URLs: none appeared on a message without a link in 706 harness decisions.
+
+## Local-only turns reach no cloud model (2026-11-29)
+
+A user-picked cloud judge or critic ran on a local-only turn, Compare's automatic critic picked a cloud model there,
+the shared planner asked Ollama Cloud, and the image-prompt helper sent the attached picture to Gemini.
+
+A turn is local-only when the MESSAGE or its THREAD is `LOCAL_ONLY` or `PRIVACY_FIRST`.
+
+- **The scope.** `utilities/local-only-turn.utility.ts` (AsyncLocalStorage). `localOnlyTurnOf(messageMode, threadMode,
+answerTargets)` + `runInLocalOnlyScope`. Set in `answerRoutedMessage` (everything after the window is loaded),
+  around the send-time research in `createMessage`, and around Compare. A new entry point that calls a model for a
+  thread starts the scope too.
+- **The chokepoint.** `callProvider` and `streamCandidate` call `assertLocalOnlyAllows` before any hold. A cloud
+  model passes only when it is one the turn ANSWERS with (`routedAnswerTargets`; Compare: the named lanes). A
+  `LOCAL_ONLY` message allows none. Why the exception: routing sends `PRIVACY_FIRST` to a cloud model when no local
+  runtime is up, and a manual pick on a local-only thread is the user's own choice for that message.
+- **Reviewers never use the exception.** A cloud judge or critic is refused by `assertReviewModelAllowed` (normal
+  chat) and `CompareJudgeManager.mustStayLocal`: the answer arrives, the judge is `UNAVAILABLE`, the critic shows its
+  failure marker, no other model is substituted.
+- **The shared planner.** `ResearchGateService.generate` (gate, council, planner, gap check, save judge, search-promise
+  judge, long-file judge, video planner) skips every cloud candidate; its verdict cache is kept apart.
+- **What counts as local:** `local-ollama`, `local-llamacpp`, `LLAMACPP`, never a `:cloud` / `-cloud` tag. The
+  `OLLAMA` connector is Ollama Cloud.
+- A new helper that calls a model goes through the chokepoint or `generate`, so it is covered. A direct HTTP call to a
+  model provider would not be.
+- **Not covered:** the nine lab pages (their models are the user's picks; they do not read the thread's mode), agent
+  (Runtime V2) runs, read-aloud, web search itself (queries go to search providers), file-service transcription at
+  upload, and routing's turn-intent classifier when only the thread is local-only (routing never sees the thread mode).
+- Specs: `__tests__/local-only-review-privacy.spec.ts`, `__tests__/local-only-chokepoint.spec.ts`,
+  `chat-messages.service.spec.ts` "local-only turns".

@@ -79,6 +79,14 @@ export type PaygOrchestrationUsage = {
  * retry. Only the output ceiling and the PAYG call identity change between the
  * first attempt and the retry; everything here stays the same.
  */
+/** What one model call adds to the user's token-quota windows. */
+export type ChokepointUsage = {
+  inputTokens?: number | undefined;
+  outputTokens?: number | undefined;
+  provider: string;
+  model: string;
+};
+
 export type ChokepointCall = {
   provider: string;
   model: string;

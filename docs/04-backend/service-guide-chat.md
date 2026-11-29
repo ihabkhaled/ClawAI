@@ -389,6 +389,27 @@ enforces `criticEnabled ⇒ criticModel != ''` AND
 `criticEnabled ⇒ judgeEnabled` before the request reaches the manager, so the
 gate above only has to make a positive selection.
 
+### Plan and price check on picked reviewers (2026-11-29)
+
+A judge or critic the **user** picked on the thread passes
+`AccessControlService.assertCanUsePickedReviewModel` right before its call: judge plan access with the cost class,
+and exposure. There is no price rule here: a stand-in rate bills as before, and the credit hold refuses a model it
+cannot price. There is no quota check, because the review runs after the answer it was admitted with. Entitlements that cannot be read refuse the review.
+
+| Reviewer             | Chosen by                             | Checked               |
+| -------------------- | ------------------------------------- | --------------------- |
+| Judge, `judgeModel`  | the user                              | yes (local ones skip) |
+| Judge, none set      | the platform: the local default model | never                 |
+| Critic, named        | the user (`criticModel`)              | yes (local ones skip) |
+| Critic, none named   | the platform: `selectCriticModel()`   | never                 |
+| Revision of a REVISE | the generator that already answered   | no second check       |
+
+A refusal skips only that review. The answer is kept, the judge is `UNAVAILABLE` (the muted badge, never
+"Verified"), the critic shows its failure marker, and the stored summary says the chosen model is not available on the
+plan. Nothing is substituted. A judge that routing switched on by category still uses the thread's stored
+`judgeModel`, so a stored pick the plan no longer allows now shows as unavailable. Compare checks its judge and critic
+at lab entry and at the chokepoint, unchanged. Spec: `__tests__/chat-review-plan-gate.spec.ts`.
+
 ### Critic output parsing
 
 `parseCriticOutput(content)` is fault-tolerant by design — critic models
@@ -914,7 +935,16 @@ Canonical home (the incident, `splitBufferedReasoning`, `parseOllamaChatResponse
 thinking; cancelling a job waited out the call in flight; a reasoning model
 returned an empty answer after spending its whole output budget thinking.
 
-**Endpoints.** `POST /api/v1/internal/chat/generate` is unchanged (workspace-service).
+**Highlight Studio picks and images (2026-11-29).** `surface: HIGHLIGHT_MODELS` requires `requestId` and passes the
+send gate plus `assertCanUseHighlightPick` before any hold: compare access, a published price of the model's own
+(`HIGHLIGHT_MODEL_NOT_PRICED`; the provider's stand-in rate is refused), not a media generator
+(`HIGHLIGHT_MODEL_NOT_ALLOWED`) and, with images, a model not known to be blind (422 `HIGHLIGHT_MODEL_NOT_VISION`).
+Only this surface may send `images: [{ base64 }]`: JPEG, at most 12, 300 KB each, 3 MB together. Each image is held as
+2,000 prompt tokens (also added when the provider reports no usage). OpenAI-compatible providers get `image_url` data
+parts, Ollama the native `images` field. `POST /internal/chat/generate` alone takes a body up to 6 MiB, and only from a
+caller whose service token the body parser itself verified; every other path and caller keeps 1 MiB.
+
+**Endpoints.** `POST /api/v1/internal/chat/generate` answers one JSON body (workspace-service, live-service).
 `POST /api/v1/internal/chat/generate-stream` takes the same body and answers
 `application/x-ndjson`: any number of `{"type":"activity"}` lines, written only when
 provider bytes arrived (at most one a second), then exactly one terminal line,
@@ -936,8 +966,26 @@ They are constants, not environment variables. `httpStream` takes `timeoutMs`
 (connector, then `reserveCredit`) and `settleInternalGenerate` (`finalizeCredit`), and
 release the hold on any failure: `TIMEOUT` for idle and ceiling, `CANCELLED` when the
 caller disconnected (the provider fetch is aborted with it), `PROVIDER_ERROR`
-otherwise. Settling a stream that was cut after tokens were billed is an open
-owner decision; the streamed character count is logged.
+otherwise. A caller that cancels after streamed text settles on the streamed-character
+estimate (ADR-175 addendum); every other failure releases, and the streamed character
+count is logged.
+
+**Token quota (2026-11-29).** auth's credit settlement does not move the token-quota windows, so a settled internal
+call records its tokens through the same `recordChokepointUsage` chat uses. Before this, Live Enhance and Highlight
+picks checked a quota they never used up.
+
+| Surface                                 | Quota checked here | Tokens counted | Why                                                       |
+| --------------------------------------- | ------------------ | -------------- | --------------------------------------------------------- |
+| `LIVE_ENHANCE`, `HIGHLIGHT_MODELS`      | yes                | yes            | The user's own per-token pick                             |
+| `THREADS`                               | no                 | no             | Limited by the Threads allowance and the job's spend cap  |
+| `WORKSPACE_ACTION`                      | no                 | no             | No service checks a token quota for it (open decision)    |
+| `HIGHLIGHT_STUDIO`, `LIVE_INTELLIGENCE` | not applicable     | no             | Fixed price: auth refuses a token hold, so they never run |
+
+One list (`INTERNAL_GENERATE_PLAN_GATED_SURFACES`) drives both columns. A finalize reply of `settled: false` means a
+second call with the same `requestId` shared the first one's hold: not counted again. A call with no finalize reply
+(unmetered, or the settle failed) is counted. A failed or released call is not. A cancel after text counts the same
+estimate the credit settles on. The record is not awaited and a failed one is only logged, as in chat. Internal
+generate still does not cap output to the quota left. Spec: `__tests__/internal-generate-quota.spec.ts`.
 
 **Codes.** `MODEL_IDLE_TIMEOUT`, `MODEL_HARD_CEILING` (504), `MODEL_REASONED_NO_ANSWER`
 (502; thinking with no answer, both endpoints), existing codes unchanged.
@@ -1131,6 +1179,51 @@ Every orchestration surface shares chat's pipeline: [rule 59](../../rules/59-cha
 the caller's is a 403 `FORBIDDEN_THREAD_ACCESS`. `contextPackIds` on a lab/compare/consensus/escalation
 request is stored on the thread it creates. Guard: `orchestration-parity.spec.ts`.
 
+## Cloud models in the routing labs (2026-11-29)
+
+The seven single-picker labs (Repair, Verify, Decompose, Best-of-N, Cost-Aware Ensemble, Role Pack, Pipeline) run
+connector models; before this they refused every provider but local Ollama. Compare, Consensus and Escalation
+already ran them. All ten bill through the one chat chokepoint (`callProvider` / `streamCandidate`): PAYG hold,
+settle or release, and the token-quota usage record. No second billing path.
+
+- **Entry gate** (`assertLabEntry`, before any thread or message): the plan's daily message limit, the daily chat
+  limit when the run opens a chat, then `AccessControlService.assertCanUseLabModel` for every connector model the
+  request names (`utilities/lab-model-target.utility.ts`: picks, lanes, candidates, tiers, `models[]`, custom
+  stages, Compare judge and critic).
+- **Per target:** chosen-model **and** compare access (a judge or critic: judge access) with the cost class,
+  exposure, the token quota, and, in the seven labs that are new to cloud models, a published price of the model's
+  own (a stand-in rate is refused: 402 `PAYG_MODEL_UNPRICED`). Compare, Consensus and Escalation ask no price rule
+  (`runAsLabRunKeepingStandInPrices`): on 2026-11-30, 12 working production models, Claude Sonnet 5.5 among them,
+  had only a stand-in rate, and refusing them there is an owner decision. Ollama Cloud (`OLLAMA`) is not metered here, as in chat, so no price is asked of it.
+  Local runtimes are not checked. Image, video and file providers are refused by the seven labs
+  (`ADVANCED_MODULE_MODEL_PROVIDER_UNSUPPORTED`); Compare image lanes are billed by image-service as before.
+- **Per call** (`admitLabCall`, before the hold; a lab ledger context, or any call inside a lab run): the target
+  again (once per run; helper surfaces `VISION_HELPER` and `FILE_GENERATION` are exempt from the plan check), the
+  token quota counting the user's lab calls still running **on this replica**, an output cap of what is left, and
+  the run's ceilings. A refusal releases a hold already taken (a Compare lane's).
+- **Run ceilings:** 500 model calls (`LAB_RUN_MAX_MODEL_CALLS`) and 2,000,000 prompt plus output tokens
+  (`LAB_RUN_MAX_TOKENS`), retries, continuations and long-file reading parts included:
+  `LAB_RUN_BUDGET_EXHAUSTED`. PAYG holds still stop a run at the user's credit.
+- **Calls one run makes** before retries, continuations of cut answers, reading parts, @mention plugin rounds and
+  the media final step: Compare up to 11 (5 lanes, 1 judge, 5 critic), Consensus 5, Escalation 5, Repair 1,
+  Verify 8, Decompose 7, Best-of-N 5, Cost-Ensemble 4, Role Pack 3, Pipeline 5.
+- **Caller holds (2026-11-29):** a hold taken before the call (a Compare lane's, the vision helper's) is used by one
+  paid pass or released at once, whatever ends the call first: the provider circuit breaker, the provider-key credit
+  pre-flight, a plan notice, a deadline. A later pass that still carries a used hold takes a new one (before this, the
+  media loop's answer-without-tools retry ran on a released hold and was free). Spec:
+  `__tests__/compare-lane-hold-release.chokepoint.spec.ts`.
+- **Lane deadlines (2026-11-29):** a timed-out Consensus candidate, and a timed-out Compare lane on the buffered path
+  (plugins, media tools, a provider that cannot stream), now abort the provider request
+  (`AssembledContext.callAbortSignal`). The aborted call delivered and measured nothing, so its hold is released
+  (`TIMEOUT`) and no tokens are counted; tool rounds that finished before it stay billed. No further model round or
+  plugin tool starts, and a running media generation is cancelled without marking the other lanes stopped. A provider
+  may still charge ClawAI for what it generated before the abort. Spec:
+  `__tests__/lane-timeout-billing.chokepoint.spec.ts`.
+- **Stop:** `POST .../stream/:threadId/cancel` makes the run call no further model (`LAB_RUN_STOPPED`) wherever the
+  run holds the thread's Stop key. A buffered call already sent is not aborted and is billed. Repair holds the key
+  only while reading a large file or continuing an answer.
+- **Errors:** lab rows, stages and stream errors store `userFacingErrorText` (never a provider URL or JSON body).
+
 ## @mentioned plugin tools (plugins batch 4, 2026-10-14)
 
 A message that `@`-mentions installed plugins gets ONLY those plugins' tools, as native tools, and
@@ -1316,8 +1409,8 @@ Routing publishes `turnIntent` on `message.routed`; `turn-intent.utility.ts` par
   provider request kept streaming and the whole answer was settled afterwards. Each lane now owns an `AbortController`; the
   clock aborts it with `LaneTimeoutError`; `StreamContext.abortSignal` carries it to `streamModelForLane` and the
   streaming routes; `withCallerAbort` merges it with Stop. The request closes, the provider stops, the hold settles on
-  what streamed (like Stop). Plugin or media-tool lanes and Consensus candidates (they go through `callProvider`) are not
-  yet aborted.
+  what streamed (like Stop). Plugin or media-tool lanes and Consensus candidates go through `callProvider`; they are
+  aborted since the billing-gap fix of the same day ("Lane deadlines" in "Cloud models in the routing labs").
 - **Over-research of small talk (council prompt).** The decision harness (the real `ResearchGateService` and
   `HarnessCouncilService` against the running stack, four council members and the admin planner list) showed the council
   researching greetings, thanks, maths and translations typed in languages a model knows poorly: 8 of 90 no-research cases in
@@ -1335,3 +1428,24 @@ Routing publishes `turnIntent` on `message.routed`; `turn-intent.utility.ts` par
 - **Invented planner URLs: not reproduced.** Across 714 harness decisions (706 messages without a link) the planner
   returned a URL on none of the 706; all 8 URLs came from the 8 messages in which the user wrote the link. `mergeUrls` already
   re-detects every model URL and drops one that points at a host an attachment mentioned.
+
+## Local-only turns (2026-11-29)
+
+A turn is local-only when the message or its thread is `LOCAL_ONLY` or `PRIVACY_FIRST`. On such a turn no reviewer or
+helper reaches a cloud model:
+
+| Call                                                      | On a local-only turn                                                        |
+| --------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Judge or critic the user picked (normal chat and Compare) | A cloud pick is not called. The answer arrives; the judge reads unavailable |
+| Automatic critic, default judge                           | Local (Compare's automatic critic used to pick a cloud model)               |
+| Research gate, council, planner, gap check, save judge,   | Local candidates only; with none, the usual fail-closed path runs           |
+| search-promise judge, long-file judge, video planner      |                                                                             |
+| Image-prompt helper (cloud vision model)                  | Not called; the user's own words are the prompt                             |
+| The answering model                                       | `LOCAL_ONLY`: local only. `PRIVACY_FIRST` or thread-only: routing's choice  |
+
+Mechanism: a turn scope (`local-only-turn.utility.ts`), a guard in both model-call chokepoints, a filter in the
+planner's one send, and an explicit check on each reviewer. A refused call is `LOCAL_ONLY_CLOUD_MODEL_BLOCKED`.
+
+Not covered: the nine lab pages, agent (Runtime V2) runs, read-aloud, web search queries, transcription at upload,
+and routing's turn-intent classifier when only the thread is local-only. `PRIVACY_FIRST` still answers with a cloud
+model when routing finds no local runtime (routing-service behaviour, unchanged).

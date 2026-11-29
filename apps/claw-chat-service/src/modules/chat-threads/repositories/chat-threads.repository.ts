@@ -23,6 +23,13 @@ export class ChatThreadsRepository {
     return this.prisma.chatThread.create({ data });
   }
 
+  /** Chats the user created since UTC midnight: what the daily chat limit counts. */
+  async countCreatedToday(userId: string): Promise<number> {
+    const start = new Date();
+    start.setUTCHours(0, 0, 0, 0);
+    return this.prisma.chatThread.count({ where: { userId, createdAt: { gte: start } } });
+  }
+
   async createWithinDailyLimit(
     data: CreateThreadData,
     limit: number | null,

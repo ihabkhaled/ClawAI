@@ -25,7 +25,6 @@ import { ModeExecutionGatewayManager } from './mode-execution-gateway.manager';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { MODE_HISTORY_MESSAGE_LIMIT } from '../constants/chat-context-gateway.constants';
-import { parseJudgeModel } from '../../../common/utilities/judge-model-parse.utility';
 import { TokenLedgerContext } from '@claw/shared-types';
 import { QualityCheckManager } from './quality-check.manager';
 import { ResearchEnricherManager } from './research-enricher.manager';
@@ -42,13 +41,15 @@ import type {
 } from '../types/cost-ensemble.types';
 import type { ResearchTranscript } from '../types/research-transcript.types';
 import { type Prisma, RoutingMode } from '../../../generated/prisma';
-import { OLLAMA_PROVIDER } from '../../../common/constants';
 import {
   PAYG_WORKFLOW_COST_ENSEMBLE,
   PAYG_WORKFLOW_COST_ENSEMBLE_CLASSIFY,
 } from '../constants/payg.constants';
 
 import { resolveOrchestrationThread } from '../utilities/orchestration-thread.utility';
+import { resolveLabCallTarget } from '../utilities/lab-model-target.utility';
+import { userFacingErrorText } from '../utilities/provider-http-failure.utility';
+import { PROVIDER_REQUEST_FAILED_MESSAGE } from '../constants/provider-credit.constants';
 
 /**
  * Classifies the request (complexity/risk/ambiguity), picks an ensemble tier
@@ -284,7 +285,7 @@ export class CostEnsembleManager {
   }
 
   private async handleBackgroundFailure(threadId: string, error: unknown): Promise<void> {
-    const errorMsg = error instanceof Error ? error.message : 'Cost ensemble generation failed';
+    const errorMsg = userFacingErrorText(error, PROVIDER_REQUEST_FAILED_MESSAGE);
     this.logger.error(`executeInBackground: failed for thread ${threadId} — ${errorMsg}`);
     this.safeEmitStage(threadId, {
       label: 'Cost ensemble failed',
@@ -369,15 +370,14 @@ export class CostEnsembleManager {
       `Task: ${content}`,
     ].join('\n');
 
-    const parsedModel = parseJudgeModel(selection.actualModel);
-    const provider = parsedModel.provider ?? OLLAMA_PROVIDER;
+    const target = resolveLabCallTarget(selection.actualModel, selection);
 
     try {
       const response = await this.modeExecutionGateway.run({
         bundle,
         prompt: classifyPrompt,
-        provider,
-        model: parsedModel.model.length > 0 ? parsedModel.model : selection.actualModel,
+        provider: target.provider,
+        model: target.model,
         ledgerContext: TokenLedgerContext.COST_ENSEMBLE,
         // A classifier, not an answer.
         longIo: LongIoPolicy.NONE,
@@ -438,7 +438,7 @@ export class CostEnsembleManager {
         detail: model,
         stageId,
       });
-      return this.runOneCall(bundle, content, model).then(
+      return this.runOneCall(bundle, content, model, selection).then(
         (value) => {
           this.safeEmitStage(threadId, {
             label: `Provider ${String(index + 1)}/${String(count)} returned`,
@@ -449,7 +449,7 @@ export class CostEnsembleManager {
           return value;
         },
         (reason: unknown) => {
-          const errMsg = reason instanceof Error ? reason.message : 'Call failed';
+          const errMsg = userFacingErrorText(reason, PROVIDER_REQUEST_FAILED_MESSAGE);
           this.safeEmitStage(threadId, {
             label: `Provider ${String(index + 1)}/${String(count)} returned`,
             status: OrchestrationStageStatus.ERROR,
@@ -506,16 +506,16 @@ export class CostEnsembleManager {
     bundle: ChatContextBundle,
     content: string,
     model: string,
+    selection: AdvancedModelSelectionResolution,
   ): Promise<EnsembleCandidate> {
     const start = Date.now();
-    const parsed = parseJudgeModel(model);
-    const provider = parsed.provider ?? OLLAMA_PROVIDER;
+    const target = resolveLabCallTarget(model, selection);
 
     const response = await this.modeExecutionGateway.run({
       bundle,
       prompt: content,
-      provider,
-      model: parsed.model.length > 0 ? parsed.model : model,
+      provider: target.provider,
+      model: target.model,
       ledgerContext: TokenLedgerContext.COST_ENSEMBLE,
       longIo: LongIoPolicy.FULL,
       paygCall: {

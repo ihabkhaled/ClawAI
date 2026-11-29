@@ -31,6 +31,15 @@ export class ChatMessagesRepository {
     });
   }
 
+  /** The user's own messages since UTC midnight, across every thread: what the daily message limit counts. */
+  async countUserMessagesToday(userId: string): Promise<number> {
+    const start = new Date();
+    start.setUTCHours(0, 0, 0, 0);
+    return this.prisma.chatMessage.count({
+      where: { role: 'USER', createdAt: { gte: start }, thread: { userId } },
+    });
+  }
+
   async findById(id: string): Promise<ChatMessage | null> {
     return this.prisma.chatMessage.findUnique({ where: { id } });
   }

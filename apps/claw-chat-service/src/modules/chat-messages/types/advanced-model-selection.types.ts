@@ -14,6 +14,7 @@ export type AdvancedModelSelectionResolution = {
   requestedModel: string | null;
   requestedDisplayName: string | null;
   selectedModelSource: 'LOCAL' | 'CONNECTOR' | null;
-  actualProvider: 'local-ollama';
+  /** 'local-ollama', or the connector provider the user picked. */
+  actualProvider: string;
   actualModel: string;
 };

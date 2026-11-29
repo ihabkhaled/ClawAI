@@ -115,6 +115,13 @@ export type JudgeRefereeResult = {
   tokenUsage?: JudgeTokenUsage;
 };
 
+/** One judge or critic to call. `pickedByUser` is what makes it pass the user's plan and price check. */
+export type ReviewModelTarget = {
+  provider: string;
+  model: string;
+  pickedByUser?: boolean;
+};
+
 export type JudgeRefereeConfig = {
   enabled: boolean;
   category: string | undefined;

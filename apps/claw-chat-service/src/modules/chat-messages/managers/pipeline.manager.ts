@@ -21,7 +21,6 @@ import { ModeExecutionGatewayManager } from './mode-execution-gateway.manager';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { MODE_HISTORY_MESSAGE_LIMIT } from '../constants/chat-context-gateway.constants';
-import { parseJudgeModel } from '../../../common/utilities/judge-model-parse.utility';
 import { TokenLedgerContext } from '@claw/shared-types';
 import { ResearchEnricherManager } from './research-enricher.manager';
 import type { PipelineMessageDto } from '../dto/pipeline-message.dto';
@@ -31,10 +30,12 @@ import type { ResearchOrchestrationResult } from '../types/research-enricher.typ
 import type { PipelineResponse, PipelineStage, PipelineStageResult } from '../types/pipeline.types';
 import type { ResearchTranscript } from '../types/research-transcript.types';
 import { type Prisma } from '../../../generated/prisma';
-import { OLLAMA_PROVIDER } from '../../../common/constants';
 import { PAYG_WORKFLOW_PIPELINE } from '../constants/payg.constants';
 
 import { resolveOrchestrationThread } from '../utilities/orchestration-thread.utility';
+import { resolveLabCallTarget } from '../utilities/lab-model-target.utility';
+import { userFacingErrorText } from '../utilities/provider-http-failure.utility';
+import { PROVIDER_REQUEST_FAILED_MESSAGE } from '../constants/provider-credit.constants';
 
 /**
  * Runs a multi-stage specialist pipeline (analyze → reason → format by default,
@@ -145,7 +146,13 @@ export class PipelineManager {
       // Rule 42 §18: an attachment-only send's request IS the attachment —
       // spelled out once here for every stage below, never stored.
       const request = resolveContextTurnText(content, bundle.context);
-      const stageResults = await this.runAllStages(threadId, stages, request, bundle);
+      const stageResults = await this.runAllStages(
+        threadId,
+        stages,
+        request,
+        bundle,
+        resolvedSelection,
+      );
       const finalOutput = stageResults.at(-1)?.output ?? content;
       const resolvedModel = resolvedSelection.actualModel;
 
@@ -160,6 +167,7 @@ export class PipelineManager {
         finalOutput,
         resolvedModel,
         Date.now() - startTime,
+        resolvedSelection.actualProvider,
         this.buildPipelineMetadata(
           dto,
           resolvedSelection,
@@ -176,7 +184,11 @@ export class PipelineManager {
         detail: `${String(stageResults.length)} stages produced final output`,
         stageId: 'pipeline:complete',
       });
-      this.chatStreamService.emitCompletion(threadId, 'local-ollama', resolvedModel);
+      this.chatStreamService.emitCompletion(
+        threadId,
+        resolvedSelection.actualProvider,
+        resolvedModel,
+      );
     } catch (error: unknown) {
       await this.handleBackgroundFailure(threadId, error);
     }
@@ -205,6 +217,7 @@ export class PipelineManager {
     content: string,
     model: string,
     latencyMs: number,
+    provider: string,
     metadata: Record<string, unknown>,
     final?: MediaFinalStepResult,
   ): Promise<void> {
@@ -212,7 +225,7 @@ export class PipelineManager {
       threadId,
       role: 'ASSISTANT',
       content: final?.content ?? content,
-      provider: 'local-ollama',
+      provider,
       model,
       latencyMs,
       usedFallback: false,
@@ -222,7 +235,7 @@ export class PipelineManager {
   }
 
   private async handleBackgroundFailure(threadId: string, error: unknown): Promise<void> {
-    const errorMsg = error instanceof Error ? error.message : 'Pipeline execution failed';
+    const errorMsg = userFacingErrorText(error, PROVIDER_REQUEST_FAILED_MESSAGE);
     this.logger.error(`executeInBackground: failed for thread ${threadId} - ${errorMsg}`);
     this.safeEmitStage(threadId, {
       label: 'Pipeline failed',
@@ -271,7 +284,7 @@ export class PipelineManager {
           },
           {
             stage: 'execution',
-            provider: 'local-ollama',
+            provider: resolvedSelection.actualProvider,
             model: resolvedModel,
             displayName: resolvedModel,
           },
@@ -296,7 +309,7 @@ export class PipelineManager {
           label: 'Response complete',
           description: 'Pipeline result saved to the thread.',
           actorType: 'model',
-          actorName: `local-ollama / ${resolvedModel}`,
+          actorName: `${resolvedSelection.actualProvider} / ${resolvedModel}`,
           status: 'completed',
         },
       ],
@@ -327,6 +340,7 @@ export class PipelineManager {
     stages: PipelineStage[],
     content: string,
     bundle: ChatContextBundle,
+    selection: AdvancedModelSelectionResolution,
   ): Promise<PipelineStageResult[]> {
     const results: PipelineStageResult[] = [];
     let previousOutput = content;
@@ -347,7 +361,7 @@ export class PipelineManager {
       });
       try {
         // Sequential on purpose: `previousOutput` is this stage's input.
-        const result = await this.runStage(stage, previousOutput, bundle);
+        const result = await this.runStage(stage, previousOutput, bundle, selection);
         results.push(result);
         previousOutput = result.output;
         this.safeEmitStage(threadId, {
@@ -357,7 +371,7 @@ export class PipelineManager {
           stageId,
         });
       } catch (error: unknown) {
-        const errMsg = error instanceof Error ? error.message : 'Stage failed';
+        const errMsg = userFacingErrorText(error, PROVIDER_REQUEST_FAILED_MESSAGE);
         this.safeEmitStage(threadId, {
           label: `Step ${String(stepNumber)}/${String(total)}: ${stage.name}`,
           status: OrchestrationStageStatus.ERROR,
@@ -408,17 +422,17 @@ export class PipelineManager {
     stage: PipelineStage,
     input: string,
     bundle: ChatContextBundle,
+    selection: AdvancedModelSelectionResolution,
   ): Promise<PipelineStageResult> {
     const startTime = Date.now();
     const model = await this.resolveModel(stage.model);
-    const parsed = parseJudgeModel(model);
-    const provider = parsed.provider ?? OLLAMA_PROVIDER;
+    const target = resolveLabCallTarget(model, selection);
 
     const response = await this.modeExecutionGateway.run({
       bundle: this.withStagePersona(bundle, stage.instruction),
       prompt: input,
-      provider,
-      model: parsed.model.length > 0 ? parsed.model : model,
+      provider: target.provider,
+      model: target.model,
       ledgerContext: TokenLedgerContext.PIPELINE,
       // A stage has its own instruction, so the files are read as notes for it.
       longIo: LongIoPolicy.NOTES,

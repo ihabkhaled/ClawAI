@@ -23,6 +23,14 @@ export type SendMessageAccessOptions = {
   requirePermission?: Permission;
 };
 
+/** One Highlight Studio pick about to be called through internal generate. */
+export type HighlightPickAccessOptions = {
+  provider: string;
+  model: string;
+  promptTokens: number;
+  hasImages: boolean;
+};
+
 // One model's answer for the picker: may this user choose it as the primary?
 export type ModelAccessEntry = {
   provider: string;

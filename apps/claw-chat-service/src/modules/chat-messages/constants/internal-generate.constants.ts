@@ -76,8 +76,50 @@ export const INTERNAL_GENERATE_UNREACHABLE_MESSAGE = 'The model provider could n
 /**
  * Internal-generate surfaces that must pass chat's send gate (plan model access, exposure, quota).
  * Workspace actions check their own models and Threads jobs carry their own budget; Live Enhance
- * had no check at all (2026-11-29).
+ * had no check at all (2026-11-29). A Highlight Studio pick passes a stricter one on top
+ * (`assertCanUseHighlightPick`): compare access, a published price and, with images, vision.
+ *
+ * The same list says whose tokens count against the token quota: a surface counts exactly where
+ * chat checks it here, once per settled call. The rule per surface:
+ * - LIVE_ENHANCE, HIGHLIGHT_MODELS: the user's per-token pick. Checked and counted.
+ * - THREADS (the plan's Threads allowance and the job's spend cap limit it) and WORKSPACE_ACTION
+ *   (no token quota is checked for it anywhere): billed per token in credit, not checked, not counted.
+ * - Fixed-price surfaces (HIGHLIGHT_STUDIO, LIVE_INTELLIGENCE) are not model tokens: auth refuses
+ *   their hold without a fixed cost, so they never run here. Platform-paid calls do not come here.
  */
 export const INTERNAL_GENERATE_PLAN_GATED_SURFACES: readonly PaygSurface[] = Object.freeze([
   PaygSurface.LIVE_ENHANCE,
+  PaygSurface.HIGHLIGHT_MODELS,
 ]);
+
+/** Surfaces whose caller must name the call: the id keys the credit hold. */
+export const INTERNAL_GENERATE_REQUEST_ID_SURFACES: readonly PaygSurface[] = Object.freeze([
+  PaygSurface.HIGHLIGHT_MODELS,
+]);
+
+/** The only surfaces that may send `images[]`. */
+export const INTERNAL_GENERATE_IMAGE_SURFACES: readonly PaygSurface[] = Object.freeze([
+  PaygSurface.HIGHLIGHT_MODELS,
+]);
+
+/** JPEG only: at most 12, 300 KB each, 3 MB together (decoded bytes). */
+export const INTERNAL_GENERATE_MAX_IMAGES = 12;
+export const INTERNAL_GENERATE_MAX_IMAGE_BYTES = 300 * 1024;
+export const INTERNAL_GENERATE_MAX_TOTAL_IMAGE_BYTES = 3 * 1024 * 1024;
+export const INTERNAL_GENERATE_MAX_IMAGE_BASE64_CHARS =
+  Math.ceil(INTERNAL_GENERATE_MAX_IMAGE_BYTES / 3) * 4;
+/** Base64 of an FF D8 FF (JPEG) start. */
+export const INTERNAL_GENERATE_JPEG_BASE64_PREFIX = '/9j/';
+/** One character class and a fixed tail: linear on any input. */
+export const INTERNAL_GENERATE_BASE64_PATTERN = /^[\d+/A-Za-z]+={0,2}$/;
+
+/**
+ * Prompt tokens held for one image, at the dear end of what providers bill: settlement is capped at
+ * the hold, so a hold that left images out would absorb their cost. live-service reserves the same
+ * figure against the job's cap (HIGHLIGHT_IMAGE_PROMPT_TOKENS); keep the two equal.
+ */
+export const INTERNAL_GENERATE_IMAGE_PROMPT_TOKENS = 2000;
+
+export const HIGHLIGHT_PICK_NOT_ALLOWED_CODE = 'HIGHLIGHT_MODEL_NOT_ALLOWED';
+export const HIGHLIGHT_PICK_NOT_PRICED_CODE = 'HIGHLIGHT_MODEL_NOT_PRICED';
+export const HIGHLIGHT_PICK_NOT_VISION_CODE = 'HIGHLIGHT_MODEL_NOT_VISION';

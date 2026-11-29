@@ -335,9 +335,6 @@
     "apps/claw-chat-service/src/modules/chat-messages/__tests__/chat-messages-module-optional-clients.spec.ts": {
       "security/detect-non-literal-fs-filename": 2
     },
-    "apps/claw-chat-service/src/modules/chat-messages/__tests__/compare-judge-plan-gates.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-chat-service/src/modules/chat-messages/__tests__/provider-stream-executor.manager.spec.ts": {
       "sort-imports": 1
     },
@@ -402,10 +399,6 @@
       "@typescript-eslint/prefer-optional-chain": 1,
       "security/detect-object-injection": 1
     },
-    "apps/claw-chat-service/src/modules/chat-messages/managers/judge-referee.manager.ts": {
-      "@typescript-eslint/prefer-nullish-coalescing": 1,
-      "max-lines-per-function": 1
-    },
     "apps/claw-chat-service/src/modules/chat-messages/managers/provider-stream-executor.manager.ts": {
       "security/detect-object-injection": 1
     },
@@ -423,9 +416,6 @@
     },
     "apps/claw-chat-service/src/modules/chat-messages/services/__tests__/research-gate.service.spec.ts": {
       "@typescript-eslint/consistent-type-imports": 1
-    },
-    "apps/claw-chat-service/src/modules/chat-messages/services/advanced-module-model-selection.service.ts": {
-      "unicorn/prefer-ternary": 1
     },
     "apps/claw-chat-service/src/modules/chat-messages/services/chat-stream-bus.service.ts": {
       "unicorn/prefer-ternary": 1

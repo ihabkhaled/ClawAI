@@ -25,7 +25,6 @@ import { ModeExecutionGatewayManager } from './mode-execution-gateway.manager';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { MODE_HISTORY_MESSAGE_LIMIT } from '../constants/chat-context-gateway.constants';
-import { parseJudgeModel } from '../../../common/utilities/judge-model-parse.utility';
 import { TokenLedgerContext } from '@claw/shared-types';
 import { ResearchEnricherManager } from './research-enricher.manager';
 import type { DecomposeTaskDto } from '../dto/decompose-task.dto';
@@ -39,10 +38,12 @@ import type {
 } from '../types/task-decomposition.types';
 import type { ResearchTranscript } from '../types/research-transcript.types';
 import { type Prisma } from '../../../generated/prisma';
-import { OLLAMA_PROVIDER } from '../../../common/constants';
 import { PAYG_WORKFLOW_TASK_DECOMPOSITION } from '../constants/payg.constants';
 
 import { resolveOrchestrationThread } from '../utilities/orchestration-thread.utility';
+import { resolveLabCallTarget } from '../utilities/lab-model-target.utility';
+import { userFacingErrorText } from '../utilities/provider-http-failure.utility';
+import { PROVIDER_REQUEST_FAILED_MESSAGE } from '../constants/provider-credit.constants';
 
 /**
  * Splits a task into sub-tasks, runs them, and merges the answers.
@@ -199,6 +200,7 @@ export class TaskDecompositionManager {
         mergedContent,
         resolvedModel,
         Date.now() - startTime,
+        resolvedSelection.actualProvider,
         this.buildDecomposeMetadata(
           resolvedSelection,
           resolvedModel,
@@ -208,15 +210,19 @@ export class TaskDecompositionManager {
         final,
       );
 
-      this.safeEmitStage(threadId, {
-        label: 'Complete',
-        status: OrchestrationStageStatus.COMPLETED,
-        stageId: 'decompose:complete',
-      });
-      this.chatStreamService.emitCompletion(threadId, 'local-ollama', resolvedModel);
+      this.announceComplete(threadId, resolvedSelection.actualProvider, resolvedModel);
     } catch (error: unknown) {
       await this.handleBackgroundFailure(threadId, error);
     }
+  }
+
+  private announceComplete(threadId: string, provider: string, model: string): void {
+    this.safeEmitStage(threadId, {
+      label: 'Complete',
+      status: OrchestrationStageStatus.COMPLETED,
+      stageId: 'decompose:complete',
+    });
+    this.chatStreamService.emitCompletion(threadId, provider, model);
   }
 
   private announceSubTasksPlanned(threadId: string, subTaskCount: number): void {
@@ -286,6 +292,7 @@ export class TaskDecompositionManager {
     content: string,
     model: string,
     latencyMs: number,
+    provider: string,
     metadata: Record<string, unknown>,
     final?: MediaFinalStepResult,
   ): Promise<void> {
@@ -293,7 +300,7 @@ export class TaskDecompositionManager {
       threadId,
       role: 'ASSISTANT',
       content: final?.content ?? content,
-      provider: 'local-ollama',
+      provider,
       model,
       latencyMs,
       usedFallback: false,
@@ -303,7 +310,7 @@ export class TaskDecompositionManager {
   }
 
   private async handleBackgroundFailure(threadId: string, error: unknown): Promise<void> {
-    const errorMsg = error instanceof Error ? error.message : 'Task decomposition failed';
+    const errorMsg = userFacingErrorText(error, PROVIDER_REQUEST_FAILED_MESSAGE);
     this.logger.error(`executeInBackground: failed for thread ${threadId} - ${errorMsg}`);
     this.safeEmitStage(threadId, {
       label: 'Decomposition failed',
@@ -349,7 +356,7 @@ export class TaskDecompositionManager {
           },
           {
             stage: 'execution',
-            provider: 'local-ollama',
+            provider: resolvedSelection.actualProvider,
             model: resolvedModel,
             displayName: resolvedModel,
           },
@@ -374,7 +381,7 @@ export class TaskDecompositionManager {
           label: 'Response complete',
           description: 'Merged result saved to the thread.',
           actorType: 'model',
-          actorName: `local-ollama / ${resolvedModel}`,
+          actorName: `${resolvedSelection.actualProvider} / ${resolvedModel}`,
           status: 'completed',
         },
       ],
@@ -398,15 +405,13 @@ export class TaskDecompositionManager {
     selection: AdvancedModelSelectionResolution,
     bundle: ChatContextBundle,
   ): Promise<SubTask[]> {
-    const model = selection.actualModel;
-    const parsed = parseJudgeModel(model);
-    const provider = parsed.provider ?? OLLAMA_PROVIDER;
+    const target = resolveLabCallTarget(selection.actualModel, selection);
 
     const response = await this.modeExecutionGateway.run({
       bundle: this.withPersona(bundle, this.buildPlannerPersona(maxSubTasks)),
       prompt: content,
-      provider,
-      model: parsed.model.length > 0 ? parsed.model : model,
+      provider: target.provider,
+      model: target.model,
       ledgerContext: TokenLedgerContext.TASK_DECOMPOSITION,
       longIo: LongIoPolicy.NOTES,
       paygCall: {
@@ -492,7 +497,7 @@ Return a JSON array of sub-tasks. Each sub-task must have: title (string), instr
             return value;
           },
           (reason: unknown) => {
-            const errMsg = reason instanceof Error ? reason.message : 'Sub-task failed';
+            const errMsg = userFacingErrorText(reason, PROVIDER_REQUEST_FAILED_MESSAGE);
             this.safeEmitStage(threadId, {
               label: `Sub-task ${String(index + 1)}/${String(total)}`,
               status: OrchestrationStageStatus.ERROR,
@@ -514,8 +519,8 @@ Return a JSON array of sub-tasks. Each sub-task must have: title (string), instr
         title: subTask?.title ?? 'Unknown',
         instruction: subTask?.instruction ?? '',
         category: subTask?.category ?? 'general',
-        result: `Sub-task failed: ${result.reason instanceof Error ? result.reason.message : 'Unknown error'}`,
-        provider: 'local-ollama',
+        result: `Sub-task failed: ${userFacingErrorText(result.reason, PROVIDER_REQUEST_FAILED_MESSAGE)}`,
+        provider: selection.actualProvider,
         model: fallbackModel,
         latencyMs: 0,
       };
@@ -559,15 +564,13 @@ Return a JSON array of sub-tasks. Each sub-task must have: title (string), instr
     bundle: ChatContextBundle,
   ): Promise<SubTaskResult> {
     const startTime = Date.now();
-    const model = selection.actualModel;
-    const parsed = parseJudgeModel(model);
-    const provider = parsed.provider ?? OLLAMA_PROVIDER;
+    const target = resolveLabCallTarget(selection.actualModel, selection);
 
     const response = await this.modeExecutionGateway.run({
       bundle,
       prompt: subTask.instruction,
-      provider,
-      model: parsed.model.length > 0 ? parsed.model : model,
+      provider: target.provider,
+      model: target.model,
       ledgerContext: TokenLedgerContext.TASK_DECOMPOSITION,
       longIo: LongIoPolicy.NOTES,
       paygCall: {
@@ -581,8 +584,8 @@ Return a JSON array of sub-tasks. Each sub-task must have: title (string), instr
       instruction: subTask.instruction,
       category: subTask.category,
       result: (response.content ?? '').trim(),
-      provider: 'local-ollama',
-      model,
+      provider: target.provider,
+      model: target.model,
       latencyMs: Date.now() - startTime,
     };
   }
@@ -601,9 +604,7 @@ Return a JSON array of sub-tasks. Each sub-task must have: title (string), instr
     selection: AdvancedModelSelectionResolution,
     bundle: ChatContextBundle,
   ): Promise<string> {
-    const model = selection.actualModel;
-    const parsed = parseJudgeModel(model);
-    const provider = parsed.provider ?? OLLAMA_PROVIDER;
+    const target = resolveLabCallTarget(selection.actualModel, selection);
 
     const subTasksSummary = subTaskResults
       .map((r, i) => `## Sub-task ${String(i + 1)}: ${r.title}\n${r.result}`)
@@ -624,8 +625,8 @@ Provide a unified, coherent response that integrates all sub-task results into a
     const response = await this.modeExecutionGateway.run({
       bundle: this.withPersona(bundle, this.buildSynthesisPersona()),
       prompt: mergePrompt,
-      provider,
-      model: parsed.model.length > 0 ? parsed.model : model,
+      provider: target.provider,
+      model: target.model,
       ledgerContext: TokenLedgerContext.TASK_DECOMPOSITION,
       longIo: LongIoPolicy.NOTES,
       paygCall: {

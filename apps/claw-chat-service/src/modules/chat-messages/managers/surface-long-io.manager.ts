@@ -14,6 +14,7 @@ import type {
 } from '../types/surface-long-io.types';
 import { fitContextToLane } from '../utilities/file-window-fit.utility';
 import { partsPerLane } from '../utilities/long-input.utility';
+import { bindLabRunStop } from '../utilities/lab-run.utility';
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
 import { openStopScope } from '../utilities/stop-scope.utility';
 import { LongInputReaderManager } from './long-input-reader.manager';
@@ -51,6 +52,7 @@ export class SurfaceLongIoManager {
   async underStop<T>(threadId: string, work: () => Promise<T>): Promise<T> {
     const scope = openStopScope(this.cancellation, threadId);
     this.runs.set(threadId, scope);
+    bindLabRunStop(scope.stopped);
     try {
       return await work();
     } finally {

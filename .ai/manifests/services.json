@@ -125,7 +125,7 @@
         "UserPlanAssignment",
         "WeightedUsageRecord"
       ],
-      "testFiles": 271,
+      "testFiles": 272,
       "testRunner": "vitest"
     },
     {
@@ -155,7 +155,7 @@
         "MessageAttachment",
         "PromptTemplate"
       ],
-      "testFiles": 398,
+      "testFiles": 410,
       "testRunner": "vitest"
     },
     {

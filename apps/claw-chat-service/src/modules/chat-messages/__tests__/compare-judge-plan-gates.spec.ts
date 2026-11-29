@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import type { PaygMeter } from '@claw/shared-entitlements';
 import { Permission, UserRole } from '@claw/shared-types';
 import { AccessControlService } from '../services/access-control.service';
@@ -37,6 +37,16 @@ import {
 //  - ADMIN bypass through every gate.
 
 const getEntitlements = vi.fn();
+
+// A picked critic is also checked for exposure and its own published price (2026-11-29).
+vi.mock('../clients/model-exposure.client', () => ({
+  ModelExposureClient: vi.fn(function () {
+    return {
+      isExposed: vi.fn().mockResolvedValue(true),
+      hasPublishedPrice: vi.fn().mockResolvedValue(true),
+    };
+  }),
+}));
 
 vi.mock('@claw/shared-entitlements', async () => {
   const actual = await vi.importActual('@claw/shared-entitlements');

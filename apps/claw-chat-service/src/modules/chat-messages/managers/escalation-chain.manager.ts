@@ -36,6 +36,8 @@ import { MODE_HISTORY_MESSAGE_LIMIT } from '../constants/chat-context-gateway.co
 import { QualityCheckManager } from './quality-check.manager';
 import { ResearchEnricherManager } from './research-enricher.manager';
 import { injectResearchEvidenceIntoContext } from '../utilities/research-prompt.utility';
+import { userFacingErrorText } from '../utilities/provider-http-failure.utility';
+import { PROVIDER_REQUEST_FAILED_MESSAGE } from '../constants/provider-credit.constants';
 
 @Injectable()
 export class EscalationChainManager {
@@ -138,7 +140,7 @@ export class EscalationChainManager {
       });
       this.chatStreamService.emitCompletion(threadId, result.finalProvider, result.finalModel);
     } catch (error: unknown) {
-      const msg = error instanceof Error ? error.message : 'Unknown error';
+      const msg = userFacingErrorText(error, PROVIDER_REQUEST_FAILED_MESSAGE);
       this.logger.error(`executeInBackground: escalation chain failed — ${msg}`);
       this.safeEmitStage(threadId, {
         label: 'Escalation failed',
@@ -334,7 +336,7 @@ export class EscalationChainManager {
         errorMessage: null,
       };
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      const errorMessage = userFacingErrorText(error, PROVIDER_REQUEST_FAILED_MESSAGE);
       this.logger.warn(
         `executeStep: step ${String(stepNumber)} ${step.provider}/${step.model} failed — ${errorMessage}`,
       );

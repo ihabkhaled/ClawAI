@@ -85,11 +85,16 @@ export const CREDIT_TTS_CHARACTERS_MAX = 100_000;
 //     the hold. Whether a reservation is fixed-price is derived from the
 //     surface on its RESERVATION ledger row, so no schema change is needed.
 
-/** Surfaces whose price the caller states as `fixedCostMicroUsd`. */
+/**
+ * Surfaces whose price the caller states as `fixedCostMicroUsd`. HIGHLIGHT_STUDIO is Highlight
+ * Studio's own work (source minutes, rendered clips), priced by live-service's versioned policy.
+ * HIGHLIGHT_MODELS is NOT here: the user's picked models are priced per token like chat.
+ */
 export const FIXED_PRICE_SURFACES: readonly PaygSurface[] = Object.freeze([
   PaygSurface.LIVE_INTELLIGENCE,
+  PaygSurface.HIGHLIGHT_STUDIO,
 ]);
-/** $100 in micro-USD: far above one 60-second Live block, low enough to stop a runaway figure. */
+/** $100 in micro-USD: far above one 60-second Live block or one 10-minute analysis block. */
 export const CREDIT_FIXED_COST_MICRO_USD_MAX = 100_000_000;
 export const CREDIT_FIXED_PRICE_NOT_ALLOWED = 'CREDIT_FIXED_PRICE_NOT_ALLOWED';
 export const CREDIT_FIXED_PRICE_REQUIRED = 'CREDIT_FIXED_PRICE_REQUIRED';

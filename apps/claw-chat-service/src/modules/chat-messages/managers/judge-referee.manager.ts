@@ -1,8 +1,16 @@
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { PaygSurface, TokenLedgerContext, TokenUsageSource } from '@claw/shared-types';
 
 import { OLLAMA_PROVIDER } from '../../../common/constants';
+import { BusinessException } from '../../../common/errors';
+import {
+  CRITIC_MODEL_LOCAL_ONLY_SUMMARY,
+  JUDGE_MODEL_LOCAL_ONLY_SUMMARY,
+  LOCAL_ONLY_BLOCKED_CODE,
+  LOCAL_ONLY_BLOCKED_MESSAGE,
+} from '../constants/local-only.constants';
+import { isLocalOnlyRefusal, isOnPremiseModel } from '../utilities/local-only-turn.utility';
 import { firstToLastBraceSpan } from '../../../common/utilities/brace-span.utility';
 import { firstFencedBlock } from '../../../common/utilities/first-fenced-block.utility';
 import {
@@ -23,11 +31,13 @@ import {
 import {
   CRITIC_CLOUD_MODELS,
   CRITIC_LOCAL_MODEL,
+  CRITIC_MODEL_REFUSED_SUMMARY,
   CRITIC_PARSE_FAILURE_SCORE,
   CRITIC_PARSE_FAILURE_SUMMARY,
   JUDGE_CONFIDENCE_THRESHOLD,
   JUDGE_FILE_GROUNDING_CLAUSE,
   JUDGE_LOCAL_MODEL,
+  JUDGE_MODEL_REFUSED_SUMMARY,
   JUDGE_REFEREE_AUTO_CATEGORIES,
   JUDGE_SYSTEM_PROMPT,
   REVIEW_ORIGINAL_INSTRUCTIONS_FRAME,
@@ -50,11 +60,13 @@ import type {
   JudgeTokenUsage,
   JudgeVerdict,
   ParsedJudgeVerdict,
+  ReviewModelTarget,
 } from '../types/judge-referee.types';
 import type { ParsedJudgeModel } from '../../../common/types';
 import { ChatExecutionManager } from './chat-execution.manager';
 import { ChatStreamService } from '../services/chat-stream.service';
 import { resolveContextTurnText } from '../utilities/attachment-only-turn.utility';
+import { isReviewModelRefusal } from '../utilities/review-model-refusal.utility';
 
 @Injectable()
 export class JudgeRefereeManager {
@@ -109,14 +121,21 @@ export class JudgeRefereeManager {
     // "ANTHROPIC/claude-sonnet-4" as the critic for a critic that never ran.
     const criticEnabled = config.criticEnabled === true;
     const criticModelInfo = criticEnabled
-      ? await this.resolveCriticTarget(response.provider, config)
+      ? {
+          ...(await this.resolveCriticTarget(response.provider, config)),
+          // No named model means the platform picked the critic (`selectCriticModel`).
+          pickedByUser: (config.criticModel ?? '').trim().length > 0,
+        }
       : null;
     const criticModelLabel =
       criticModelInfo === null ? null : `${criticModelInfo.provider}/${criticModelInfo.model}`;
     const overrideJudgeModel = threadSettings?.judgeModel ?? null;
     // Feature 1 — a user-chosen cloud connector model now runs through the
     // normal provider path. AUTO / unset keeps the local-first default.
-    const judgeTarget = await this.resolveJudgeTarget(overrideJudgeModel ?? JUDGE_LOCAL_MODEL);
+    const judgeTarget = {
+      ...(await this.resolveJudgeTarget(overrideJudgeModel ?? JUDGE_LOCAL_MODEL)),
+      pickedByUser: overrideJudgeModel !== null,
+    };
     const judgeModelLabel = `${judgeTarget.provider}/${judgeTarget.model}`;
     this.chatStreamService.emitJudgeEvaluating(payload.threadId, criticModelLabel, judgeModelLabel);
 
@@ -192,7 +211,7 @@ export class JudgeRefereeManager {
     context: AssembledContext,
     payload: MessageRoutedData,
     threadSettings: ThreadSettings | undefined,
-    judgeTarget: { provider: string; model: string },
+    judgeTarget: ReviewModelTarget,
   ): Promise<JudgeRefereeResult> {
     if (result.judgeVerdict.decision === JudgeDecision.REVISE && this.executionManager) {
       result.revisedResponse = await this.attemptRevision(
@@ -221,7 +240,7 @@ export class JudgeRefereeManager {
   }
 
   private async runCriticEvaluation(
-    criticModelInfo: { provider: string; model: string } | null,
+    criticModelInfo: ReviewModelTarget | null,
     response: LlmResponse,
     context: AssembledContext,
     config: JudgeRefereeConfig,
@@ -307,7 +326,7 @@ export class JudgeRefereeManager {
     response: LlmResponse,
     context: AssembledContext,
     config: JudgeRefereeConfig,
-    criticModel: { provider: string; model: string },
+    criticModel: ReviewModelTarget,
     deliveryRecords?: FileDeliveryRecordView[],
   ): Promise<CriticEvaluation> {
     const startTime = Date.now();
@@ -337,6 +356,7 @@ export class JudgeRefereeManager {
       if (config.userId !== undefined && this.accessControlService) {
         await this.accessControlService.assertCanUseCritic(config.userId);
       }
+      await this.assertReviewModelAllowed(context.userId, criticModel, config);
       const criticResponse = await this.executionManager.callProvider(
         criticModel.provider,
         criticModel.model,
@@ -373,7 +393,7 @@ export class JudgeRefereeManager {
       return {
         feedback: [],
         score: CRITIC_PARSE_FAILURE_SCORE,
-        summary: CRITIC_PARSE_FAILURE_SUMMARY,
+        summary: this.criticFailureSummary(error),
         requested: true,
         parseFailed: true,
         category: config.category ?? 'generic',
@@ -381,6 +401,46 @@ export class JudgeRefereeManager {
         latencyMs: Date.now() - startTime,
       };
     }
+  }
+
+  /**
+   * On a local-only turn a reviewer runs on the operator's own runtime or not at all, whoever picked it. A
+   * reviewer the USER picked also passes the plan and price check any picked model passes; one the platform picked
+   * (the local default judge, the automatic critic) never fails that check. Called inside the reviewer's own try,
+   * so a refusal skips that review and keeps the answer.
+   */
+  private async assertReviewModelAllowed(
+    userId: string,
+    target: ReviewModelTarget,
+    config: JudgeRefereeConfig,
+  ): Promise<void> {
+    if (config.isLocalOnly && !isOnPremiseModel(target.provider, target.model)) {
+      throw new BusinessException(
+        LOCAL_ONLY_BLOCKED_MESSAGE,
+        LOCAL_ONLY_BLOCKED_CODE,
+        HttpStatus.CONFLICT,
+      );
+    }
+    if (target.pickedByUser === true) {
+      await this.accessControlService?.assertCanUsePickedReviewModel(userId, target);
+    }
+  }
+
+  private criticFailureSummary(error: unknown): string {
+    if (isLocalOnlyRefusal(error)) {
+      return CRITIC_MODEL_LOCAL_ONLY_SUMMARY;
+    }
+    return isReviewModelRefusal(error)
+      ? CRITIC_MODEL_REFUSED_SUMMARY
+      : CRITIC_PARSE_FAILURE_SUMMARY;
+  }
+
+  /** Why the judge was refused, or null when it failed for another reason. */
+  private judgeRefusalSummary(error: unknown): string | null {
+    if (isLocalOnlyRefusal(error)) {
+      return JUDGE_MODEL_LOCAL_ONLY_SUMMARY;
+    }
+    return isReviewModelRefusal(error) ? JUDGE_MODEL_REFUSED_SUMMARY : null;
   }
 
   // Used when the user did not opt into the critic for this run. We still
@@ -427,8 +487,8 @@ export class JudgeRefereeManager {
     response: LlmResponse,
     criticEval: CriticEvaluation,
     context: AssembledContext,
-    _config: JudgeRefereeConfig,
-    judgeTarget: { provider: string; model: string },
+    config: JudgeRefereeConfig,
+    judgeTarget: ReviewModelTarget,
     deliveryRecords?: FileDeliveryRecordView[],
   ): Promise<JudgeVerdict> {
     const startTime = Date.now();
@@ -442,6 +502,7 @@ export class JudgeRefereeManager {
       if (!this.executionManager) {
         throw new Error('ExecutionManager not set');
       }
+      await this.assertReviewModelAllowed(context.userId, judgeTarget, config);
       // Feature 1 — execute the judge (cloud or local) through the SAME
       // provider path as chat so its token usage is captured + estimated, and
       // tag it with the JUDGE context.
@@ -471,10 +532,11 @@ export class JudgeRefereeManager {
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : 'Unknown error';
       this.logger.warn(`callJudge: failed — ${msg}. Marking the judge unavailable.`);
+      const refusal = this.judgeRefusalSummary(error);
       return {
         decision: JudgeDecision.UNAVAILABLE,
-        summary: 'The judge could not complete a review.',
-        reasoning: 'The judge service was unavailable.',
+        summary: refusal ?? 'The judge could not complete a review.',
+        reasoning: refusal ?? 'The judge service was unavailable.',
         confidence: 0,
         response: '',
         responseType: 'unavailable',

@@ -213,8 +213,25 @@ export class ParallelExecutionManager {
       );
       this.chatStreamService.emitCompletion(threadId, 'parallel', 'parallel');
     } catch (error: unknown) {
-      const msg = error instanceof Error ? error.message : 'Unknown error';
+      const msg = userFacingErrorText(error, PROVIDER_REQUEST_FAILED_MESSAGE);
       this.logger.error(`executeInBackground: failed — ${msg}`);
+      await this.storeRunFailure(userId, threadId, parallelGroupId, msg, judgeConfig);
+      this.chatStreamService.emitError(threadId, `Parallel execution failed: ${msg}`);
+    }
+  }
+
+  /**
+   * Writes the one failed row of a run. It must never throw: nothing awaits the background task, and the write
+   * fails again when the failure was that the user deleted the thread, which used to end the whole process.
+   */
+  private async storeRunFailure(
+    userId: string,
+    threadId: string,
+    parallelGroupId: string,
+    msg: string,
+    judgeConfig: ParallelJudgeConfig,
+  ): Promise<void> {
+    try {
       await this.storeAssistantMessages(userId, threadId, parallelGroupId, [
         {
           ...this.buildFailedResponse('system', 'parallel', `Parallel execution failed: ${msg}`),
@@ -227,7 +244,9 @@ export class ParallelExecutionManager {
           judgeReview: null,
         },
       ]);
-      this.chatStreamService.emitError(threadId, `Parallel execution failed: ${msg}`);
+    } catch (storeError: unknown) {
+      const reason = storeError instanceof Error ? storeError.name : 'unknown error';
+      this.logger.error(`executeInBackground: failure not stored, thread=${threadId} (${reason})`);
     }
   }
 
@@ -574,7 +593,7 @@ export class ParallelExecutionManager {
       return this.buildFailedResponse(
         target?.provider ?? 'unknown',
         target?.model ?? 'unknown',
-        result.reason instanceof Error ? result.reason.message : 'Promise rejected',
+        userFacingErrorText(result.reason, PROVIDER_REQUEST_FAILED_MESSAGE),
       );
     });
 

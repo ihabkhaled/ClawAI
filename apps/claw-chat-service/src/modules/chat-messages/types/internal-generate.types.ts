@@ -13,6 +13,12 @@ export type InternalGenerateRequest = {
   maxTokens?: number;
   /** Narrows the surface to the specific action, e.g. the workspace AI action name. */
   workflow?: string;
+  /** JPEG images the model looks at; only the surfaces that allow them (validated by the DTO). */
+  images?: InternalGenerateImage[];
+};
+
+export type InternalGenerateImage = {
+  base64: string;
 };
 
 /** Everything `generateOnce` and `generateOnceStream` accept (the validated DTO). */
@@ -84,7 +90,11 @@ export type PreparedInternalGenerate = {
   /** False when the connector says the provider cannot stream. */
   streaming: boolean;
   promptTextForEstimate: string;
-  messages: { role: string; content: string }[];
+  systemPrompt: string;
+  userPrompt: string;
+  images: readonly InternalGenerateImage[];
+  /** What the images count as prompt tokens, in the hold and in any estimated usage. */
+  imagePromptTokens: number;
   cappedMaxTokens: number;
 };
 

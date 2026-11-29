@@ -21,7 +21,6 @@ import { ModeExecutionGatewayManager } from './mode-execution-gateway.manager';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { MODE_HISTORY_MESSAGE_LIMIT } from '../constants/chat-context-gateway.constants';
-import { parseJudgeModel } from '../../../common/utilities/judge-model-parse.utility';
 import { TokenLedgerContext } from '@claw/shared-types';
 import { QualityCheckManager } from './quality-check.manager';
 import { ResearchEnricherManager } from './research-enricher.manager';
@@ -31,10 +30,12 @@ import type { ResearchOrchestrationResult } from '../types/research-enricher.typ
 import type { BestOfNResponse, CandidateResult } from '../types/best-of-n.types';
 import type { ChatContextBundle } from '../types/chat-context-gateway.types';
 import { RoutingMode } from '../../../generated/prisma';
-import { OLLAMA_PROVIDER } from '../../../common/constants';
 import { PAYG_WORKFLOW_BEST_OF_N } from '../constants/payg.constants';
 
 import { resolveOrchestrationThread } from '../utilities/orchestration-thread.utility';
+import { resolveLabCallTarget } from '../utilities/lab-model-target.utility';
+import { userFacingErrorText } from '../utilities/provider-http-failure.utility';
+import { PROVIDER_REQUEST_FAILED_MESSAGE } from '../constants/provider-credit.constants';
 
 /**
  * Generates N candidate answers and picks the best via quality scoring.
@@ -153,6 +154,7 @@ export class BestOfNManager {
         enrichment.systemPrompt,
         userId,
         bundle,
+        resolvedSelection,
       );
       const { best, ranked } = this.scoreAndAnnounce(threadId, candidates, content);
 
@@ -176,7 +178,7 @@ export class BestOfNManager {
         status: OrchestrationStageStatus.COMPLETED,
         stageId: 'best-of-n:complete',
       });
-      this.chatStreamService.emitCompletion(threadId, 'local-ollama', best.model);
+      this.chatStreamService.emitCompletion(threadId, best.provider, best.model);
     } catch (error: unknown) {
       await this.handleBackgroundFailure(threadId, error);
     }
@@ -255,7 +257,7 @@ export class BestOfNManager {
       threadId,
       role: 'ASSISTANT',
       content: final?.content ?? best.content,
-      provider: 'local-ollama',
+      provider: best.provider,
       model: best.model,
       latencyMs: best.latencyMs,
       usedFallback: false,
@@ -276,7 +278,7 @@ export class BestOfNManager {
   }
 
   private async handleBackgroundFailure(threadId: string, error: unknown): Promise<void> {
-    const errorMsg = error instanceof Error ? error.message : 'Best-of-N generation failed';
+    const errorMsg = userFacingErrorText(error, PROVIDER_REQUEST_FAILED_MESSAGE);
     this.logger.error(`executeInBackground: failed for thread ${threadId} - ${errorMsg}`);
     this.safeEmitStage(threadId, {
       label: 'Best-of-N failed',
@@ -314,6 +316,7 @@ export class BestOfNManager {
     researchEvidence: string,
     userId: string,
     bundle: ChatContextBundle,
+    selection: AdvancedModelSelectionResolution,
   ): Promise<CandidateResult[]> {
     const resolvedModels = candidateModels.includes(DEFAULT_CANDIDATE_MODEL)
       ? ((await this.localModelSelection?.resolveModelList(candidateModels.length)) ??
@@ -337,6 +340,7 @@ export class BestOfNManager {
           researchEvidence,
           userId,
           new Set(resolvedModels).size,
+          selection,
         ).then(
           (value) => {
             this.safeEmitStage(threadId, {
@@ -348,7 +352,7 @@ export class BestOfNManager {
             return value;
           },
           (reason: unknown) => {
-            const errMsg = reason instanceof Error ? reason.message : 'Candidate failed';
+            const errMsg = userFacingErrorText(reason, PROVIDER_REQUEST_FAILED_MESSAGE);
             this.safeEmitStage(threadId, {
               label: `Sampling ${String(index + 1)}/${String(total)}`,
               status: OrchestrationStageStatus.ERROR,
@@ -412,16 +416,16 @@ export class BestOfNManager {
     _researchEvidence: string,
     _userId: string,
     readingLanes: number,
+    selection: AdvancedModelSelectionResolution,
   ): Promise<CandidateResult> {
     const candidateStart = Date.now();
-    const parsed = parseJudgeModel(model);
-    const provider = parsed.provider ?? OLLAMA_PROVIDER;
+    const target = resolveLabCallTarget(model, selection);
 
     const response = await this.modeExecutionGateway.run({
       bundle,
       prompt: content,
-      provider,
-      model: parsed.model.length > 0 ? parsed.model : model,
+      provider: target.provider,
+      model: target.model,
       ledgerContext: TokenLedgerContext.BEST_OF_N,
       // Each candidate is the user's own request, so a whole-document request is carried out part by part.
       longIo: LongIoPolicy.FULL,
@@ -442,8 +446,8 @@ export class BestOfNManager {
 
     return {
       content: responseContent,
-      provider,
-      model,
+      provider: target.provider,
+      model: target.model,
       latencyMs,
       qualityScore: qualityResult.score,
       qualityReasons: qualityResult.reasons,

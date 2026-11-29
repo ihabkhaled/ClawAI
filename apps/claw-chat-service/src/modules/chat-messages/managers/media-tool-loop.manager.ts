@@ -1,6 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { ToolChoiceMode } from '../../../common/enums/tool-choice-mode.enum';
+import { withCallerAbort } from '../../../common/utilities/abort-signal.utility';
 import {
   MEDIA_CANCELLED_TURN_TTL_MS,
   MEDIA_CLAIM_REMOVED_TEXT,
@@ -127,12 +128,21 @@ export class MediaToolLoopManager {
     const threadId = lastUser?.threadId;
     if (this.wasCancelled(state.turnKey)) return this.stoppedAnswer(args.planRefusal(), state);
     const stop = this.registerStop(args.context, threadId);
-    const controller = stop.controller;
+    // Stop, or the caller's deadline (a timed-out lane): either ends the wait and cancels the generation.
+    const signal = this.waitSignal(stop.controller, args.context.callAbortSignal);
     try {
-      return await this.toolRounds({ args, state, options, definitions, controller });
+      return await this.toolRounds({ args, state, options, definitions, signal });
     } finally {
       if (stop.owned && threadId !== undefined) this.cancellation?.release(threadId);
     }
+  }
+
+  /** The Stop controller's signal and the caller's deadline, as one signal; undefined when there is neither. */
+  private waitSignal(
+    controller: AbortController | undefined,
+    deadline: AbortSignal | undefined,
+  ): AbortSignal | undefined {
+    return controller === undefined ? deadline : withCallerAbort(controller.signal, deadline);
   }
 
   /**
@@ -249,13 +259,15 @@ export class MediaToolLoopManager {
     state: MediaLoopState;
     options: ExecutionOptions;
     definitions: readonly ToolDefinitionDto[];
-    controller: AbortController | undefined;
+    signal: AbortSignal | undefined;
   }): Promise<LlmResponse> {
-    const { args, state, options, definitions, controller } = input;
+    const { args, state, options, definitions, signal } = input;
     let toolChoice = ToolChoiceMode.AUTO;
     for (let round = 1; round <= MEDIA_TOOL_MAX_ROUNDS; round += 1) {
+      // The deadline passed: the caller has already given up, so there is no answer to write.
+      args.context.callAbortSignal?.throwIfAborted();
       // Stop pressed: no further model round.
-      if (isAbortedSignal(controller?.signal) || state.cancelled) {
+      if (isAbortedSignal(signal) || state.cancelled) {
         return this.stoppedAnswer(args.planRefusal(), state);
       }
       const response = await this.modelRound(args, state, round, {
@@ -276,7 +288,8 @@ export class MediaToolLoopManager {
         return this.finish(response, state);
       }
       toolChoice = ToolChoiceMode.AUTO;
-      const turn = await this.executeCalls(args, state, calls, controller?.signal);
+      const turn = await this.executeCalls(args, state, calls, signal);
+      args.context.callAbortSignal?.throwIfAborted();
       state.context = {
         ...state.context,
         toolTurns: [
@@ -289,6 +302,7 @@ export class MediaToolLoopManager {
       // A plan refusal on a clear single-lane request shows the existing upgrade notice.
       if (state.planDenied && this.showsPlanNotice(args)) return args.planRefusal();
     }
+    args.context.callAbortSignal?.throwIfAborted();
     // Still asking for tools after the cap: stop offering them and ask for the answer.
     const finalResponse = await args.callModel({
       round: MEDIA_TOOL_MAX_ROUNDS,
@@ -312,6 +326,7 @@ export class MediaToolLoopManager {
     try {
       return await args.callModel({ round: round - 1, context: state.context, options });
     } catch (error: unknown) {
+      if (isAbortedSignal(args.context.callAbortSignal)) throw error;
       if (round !== 1 && !state.claimRetried) throw error;
       this.logger.warn(
         `modelRound: first round with media tools failed, answering without them - ${error instanceof Error ? error.message : 'error'}`,
@@ -358,7 +373,7 @@ export class MediaToolLoopManager {
   ): Promise<MediaCallOutcome> {
     const kind = mediaKindOfTool(call.toolName);
     if (kind === undefined) return this.failure('TOOL_NOT_OFFERED', MEDIA_RESULT_HINT_UNKNOWN_TOOL);
-    if (state.cancelled || signal?.aborted === true) {
+    if (state.cancelled || isAbortedSignal(signal)) {
       state.cancelled = true;
       return this.failure('CANCELLED', MEDIA_RESULT_HINT_CANCELLED);
     }
@@ -392,7 +407,7 @@ export class MediaToolLoopManager {
     let last: MediaCallOutcome = this.failure('SERVICE_UNAVAILABLE', MEDIA_RESULT_HINT_FAILED);
     for (const [index, target] of targets.entries()) {
       // Stop pressed: no further provider attempt, ever.
-      if (isAbortedSignal(signal)) return this.cancelledOutcome(state);
+      if (isAbortedSignal(signal)) return this.cancelledOutcome(state, args.context);
       const attempt = await this.attempt({
         args,
         state,
@@ -403,7 +418,7 @@ export class MediaToolLoopManager {
       });
       if (attempt.done) return attempt.outcome;
       // A request aborted by Stop looks like an outage; it must not start the next provider.
-      if (isAbortedSignal(signal)) return this.cancelledOutcome(state);
+      if (isAbortedSignal(signal)) return this.cancelledOutcome(state, args.context);
       last = attempt.outcome;
     }
     return last;
@@ -478,7 +493,9 @@ export class MediaToolLoopManager {
       signal,
     );
     if (!started.ok) {
-      if (isAbortedSignal(signal)) return { done: true, outcome: this.cancelledOutcome(state) };
+      if (isAbortedSignal(signal)) {
+        return { done: true, outcome: this.cancelledOutcome(state, args.context) };
+      }
       const stops = started.reason === 'PLAN' || started.reason === 'PAYMENT';
       return { done: stops || isLast, outcome: this.startFailure(state, started) };
     }
@@ -491,7 +508,7 @@ export class MediaToolLoopManager {
     if (outcome.state === 'cancelled' || isAbortedSignal(signal)) {
       // Stop ends the wait AND the generation: ask the service to cancel it so no row stays RUNNING.
       await cancelMedia(toolArgs.kind, started.id, args.context.userId);
-      return { done: true, outcome: this.cancelledOutcome(state) };
+      return { done: true, outcome: this.cancelledOutcome(state, args.context) };
     }
     if (outcome.state === 'failed' && !isLast && this.isProviderFailure(outcome.snapshot)) {
       this.logger.warn(
@@ -531,9 +548,12 @@ export class MediaToolLoopManager {
     return expires !== undefined && expires > Date.now();
   }
 
-  private cancelledOutcome(state: MediaLoopState): MediaCallOutcome {
+  private cancelledOutcome(state: MediaLoopState, context: AssembledContext): MediaCallOutcome {
     state.cancelled = true;
-    this.cancelledTurns.set(state.turnKey, Date.now() + MEDIA_CANCELLED_TURN_TTL_MS);
+    // Only a Stop stops the turn. One lane timing out must not stop the other lanes of the same message.
+    if (!isAbortedSignal(context.callAbortSignal)) {
+      this.cancelledTurns.set(state.turnKey, Date.now() + MEDIA_CANCELLED_TURN_TTL_MS);
+    }
     return this.failure('CANCELLED', MEDIA_RESULT_HINT_CANCELLED);
   }
 

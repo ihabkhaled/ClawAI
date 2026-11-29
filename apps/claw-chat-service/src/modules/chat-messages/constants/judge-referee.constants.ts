@@ -34,6 +34,16 @@ export const CRITIC_PARSE_FAILURE_SUMMARY = 'Critic response could not be parsed
 
 export const MAX_REVISION_ATTEMPTS = 1;
 
+/** The refusals that mean "this picked reviewer is not yours to use", as opposed to a provider failure. */
+export const REVIEW_MODEL_REFUSAL_CODES: ReadonlySet<string> = new Set([
+  'MODEL_NOT_ALLOWED_FOR_PLAN',
+  'MODEL_NOT_EXPOSED',
+  'PAYG_MODEL_UNPRICED',
+]);
+export const JUDGE_MODEL_REFUSED_SUMMARY = 'The chosen judge model is not available on your plan.';
+export const CRITIC_MODEL_REFUSED_SUMMARY =
+  'The chosen critic model is not available on your plan.';
+
 export const JUDGE_CONFIDENCE_THRESHOLD = 0.6;
 
 // Appended to the judge system prompt when the AssembledContext carries file

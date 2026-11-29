@@ -114,7 +114,7 @@ carries the cost. Pinned by `credit-unit-metering.spec.ts`,
 free-allowance eligible. It exists because Enhance billed as `LIVE_INTELLIGENCE` and was refused every time.
 
 **Fixed-price surfaces (rule 37 item 25, ADR-221).** `FIXED_PRICE_SURFACES`
-(`credit.constants.ts`, today `LIVE_INTELLIGENCE`; `HIGHLIGHT_STUDIO` joins with the Highlight billing package, see "Highlight Studio" below) are priced by the CALLER's
+(`credit.constants.ts`, today `LIVE_INTELLIGENCE` and `HIGHLIGHT_STUDIO`, see "Highlight Studio" below) are priced by the CALLER's
 versioned policy: reserve and finalize carry `fixedCostMicroUsd` (integer,
 ≤ `CREDIT_FIXED_COST_MICRO_USD_MAX` = $100) with every count 0, enforced in the
 manager by `credit-fixed-price.utility.ts` with coded 400s
@@ -748,11 +748,11 @@ settled vs released holds, NOT an HTTP success rate. Only the health queries rea
   The switch is live-service's policy (`featureEnabled`, `killSwitch`, `plans[slug].enabled`, fail closed). ADMIN holds
   `HIGHLIGHTS_USE` and `ADMIN_HIGHLIGHTS_MANAGE` (admin role = every permission). The admin role matrix lists the two new
   permission codes.
-- **Billing surfaces.** `FIXED_PRICE_SURFACES` is still `LIVE_INTELLIGENCE` only. When the Highlight billing package lands it
-  adds `PaygSurface.HIGHLIGHT_STUDIO` (fixed price: source minutes and renditions) and never `HIGHLIGHT_MODELS` (token
-  priced, the user's picks), with a spec like `credit-live-enhance-surface.spec.ts`; neither is free-allowance eligible.
-  Until then a `HIGHLIGHT_STUDIO` reserve with `fixedCostMicroUsd` is refused (`CREDIT_FIXED_PRICE_NOT_ALLOWED`) and one
-  without it would fall to the normal classifier and go unmetered, so nothing may emit that surface before the list change.
+- **Billing surfaces.** `HIGHLIGHT_STUDIO` (source minutes, renditions) is in `FIXED_PRICE_SURFACES`; `HIGHLIGHT_MODELS`
+  (the user's picks) is token priced and must never be added there; neither is free-allowance eligible
+  (`credit-highlight-surfaces.spec.ts`). **Deploy auth before live-service emits either surface.** An older auth refuses a
+  fixed `HIGHLIGHT_STUDIO` reserve (`CREDIT_FIXED_PRICE_NOT_ALLOWED`). That spec also pins that a hold is reused by
+  requestId only while `RESERVED`: live-service's no-double-charge rule depends on it.
 
 ## Admin ban, password set, registration origin, presence (ADR-200, 2026-10-31)
 

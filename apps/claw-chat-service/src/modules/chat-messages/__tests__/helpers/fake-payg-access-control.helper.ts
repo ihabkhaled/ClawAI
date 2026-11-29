@@ -33,6 +33,8 @@ export type FakePaygAccessControl = {
   assertCanUseCritic: Mock;
   assertResearchAccess: Mock;
   resolveOutputCeiling: Mock;
+  admitLabCall: Mock;
+  assertCanUseLabModel: Mock;
   hasPlanFeatureFor: Mock;
 };
 
@@ -120,6 +122,12 @@ export function createFakePaygAccessControl(
     // null = no quota ceiling, which is what an unlimited/admin entitlement
     // resolves to. A test that wants the clamp asserts on it explicitly.
     resolveOutputCeiling: vi.fn(async () => null),
+    // A lab call is admitted with everything it asked for; a gate test overrides this.
+    admitLabCall: vi.fn(async (input: { requestedMaxOutputTokens: number }) => ({
+      maxOutputTokens: input.requestedMaxOutputTokens,
+      settle: vi.fn(),
+    })),
+    assertCanUseLabModel: vi.fn(async () => {}),
     // Every plan feature on unless the test locks one, so suites that predate
     // the media gates keep exercising the paid path they were written for.
     hasPlanFeatureFor: vi.fn(

@@ -473,7 +473,14 @@ export class VisionHelperManager {
     if (template === undefined) {
       return null;
     }
-    const { attachmentDelivery: _plan, toolTurns: _turns, ...base } = context;
+    // No lane deadline: one description is shared by every lane of the turn, so one lane timing out must not
+    // abort it for the others.
+    const {
+      attachmentDelivery: _plan,
+      toolTurns: _turns,
+      callAbortSignal: _deadline,
+      ...base
+    } = context;
     return {
       ...base,
       systemPrompt: VISION_HELPER_SYSTEM_PROMPT,

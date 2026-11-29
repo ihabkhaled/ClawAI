@@ -17,6 +17,7 @@ Walk this table before calling a chat change done.
 | Research evidence narration (how each page was read, `PAGE_READ`)                                   | `pageReadNarrations` via `ResearchOrchestratorManager` (AUTO + explicit modes) and `ContextAssemblyManager` (gateway path)                                                                                                                                                                                                                                                         |
 | Research (search, fetch, run; timeouts; error mapping; which providers searched; wait-before-model) | ONE gateway: `utilities/research-gateway.utility.ts` (ADR-212). Compare + the nine orchestration managers via `ResearchEnricherManager`, search-first, AUTO, explicit modes, labs/gateway context and the `web_search`/`web_fetch` tools all call it; `research-gateway-parity.spec.ts` fails on any other research client                                                         |
 | `@` plugin mentions (`pluginRefs`: stored on the user turn, offered as native tools, tool loop)     | `pluginFields` DTO fragment, `pluginRefsMetadata` on each surface's user message, `ChatContextGatewayManager` -> `AssembledContext.pluginRefs` -> `callProvider` -> `PluginToolLoopManager`                                                                                                                                                                                        |
+| Cloud models in a lab: plan, price, quota, run ceilings, Stop (2026-11-29)                          | `assertLabEntry` per request and `AccessControlService.admitLabCall` in both chokepoints; `runAsLabRun` marks the run. A new lab adds its targets (`lab-model-target.utility.ts`) and ledger context (`LAB_LEDGER_CONTEXTS`). Spec: `lab-cloud-models.spec.ts`                                                                                                                     |
 | UI request spread                                                                                   | `useOrchestrationComposer().sharedPayload` (carries `pluginRefs`)                                                                                                                                                                                                                                                                                                                  |
 | UI controls                                                                                         | the chat composer's `ComposerPlusMenu` + `RichPromptTextarea` (`@` picker) in `OrchestrationPageShell` (labs), `compare/page.tsx`, `in-thread-compare-panel.tsx`                                                                                                                                                                                                                   |
 | Files bigger than a model's window and answers cut by the output limit (ADR-231 amendment)          | One reader and one continuer, `LongInputReaderManager` + `LongOutputManager`, through `SurfaceLongIoManager`: Compare, Consensus and Escalation call it; the labs through `ModeExecutionGatewayManager.run`, where each call declares `longIo` (FULL, NOTES or NONE). Each model is refitted to its own window. Guards: `orchestration-parity.spec.ts`, `long-io-surfaces.spec.ts` |
@@ -88,7 +89,7 @@ Service entry points that create threads for Compare/Consensus/Escalation: `chat
      (`buildMediaMetaPart(final)`) and are linked to it once saved (`linkSaved`, image, video and audio). If the
      model makes no media the orchestrated answer is kept unchanged. A candidate that says "I generated an image"
      with no tool result is stripped by the claim guard. **When the answering model cannot call tools** (Ollama,
-     which is all the labs accept today, or any non-tool provider) the final step generates DIRECTLY
+     a local lab pick, or any non-tool provider) the final step generates DIRECTLY
      (`MediaToolLoopManager.generateDirect`): the kind comes from the shared classifiers on the user's request, the
      request is the prompt, and the same plan gate, per-message budget, fallback list and Stop apply; the card
      alone is the output (no new text). Normal chat with a non-tool model is not touched: the router redirect
@@ -129,3 +130,13 @@ Service entry points that create threads for Compare/Consensus/Escalation: `chat
 manager), `orchestration-page-shell-recorder.test.tsx`, `compare-page.test.tsx`,
 `in-thread-compare-panel.test.tsx`, `chat-surface-layout-contract.test.ts` (frontend). Skill:
 [propagate-a-chat-change-to-every-mode](../skills/propagate-a-chat-change-to-every-mode.md).
+
+## Local-only privacy (2026-11-29)
+
+A local-only message or thread reaches no cloud reviewer or helper (chat-service `CLAUDE.md`, "Local-only turns").
+
+| Surface                           | State                                                                                                     |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Normal chat, judge, critic        | Applied (turn scope, chokepoint, reviewer check)                                                          |
+| Compare and in-thread Compare     | Applied: the named lanes may be cloud, the judge, critic and helpers may not                              |
+| Consensus, Escalation, seven labs | NOT applied: their models are the user's picks and they never read the thread's mode. Open owner question |

@@ -3,6 +3,7 @@ import { HttpStatus, Injectable, Logger, type OnModuleInit, Optional } from '@ne
 import {
   BillingErrorCode,
   LocalModelRole,
+  type PaygFinalizeOutcome,
   PaygSurface,
   type ResolvedEffort,
   type ResolvedSpeed,
@@ -10,7 +11,7 @@ import {
   type TokenUsage,
   TokenUsageSource,
 } from '@claw/shared-types';
-import type { PaygHold } from '@claw/shared-entitlements';
+import type { PaygHold, PaygReleaseReason } from '@claw/shared-entitlements';
 import { randomUUID } from 'node:crypto';
 import {
   declaredHost,
@@ -77,6 +78,11 @@ import {
   type ResolvedProviderConfig,
   type ThreadSettings,
 } from '../types/execution.types';
+import {
+  buildInternalGenerateOllamaMessages,
+  buildInternalGenerateOpenAiMessages,
+  withEstimatedImageTokens,
+} from '../utilities/internal-generate-images.utility';
 import type {
   CandidateChainState,
   CandidateOutcome,
@@ -132,6 +138,7 @@ import type { FoldedProviderStream } from '../types/internal-generate-stream.typ
 import {
   INTERNAL_GENERATE_BUFFERED_MAX_MS,
   INTERNAL_GENERATE_IDLE_TIMEOUT_MS,
+  INTERNAL_GENERATE_IMAGE_PROMPT_TOKENS,
   INTERNAL_GENERATE_MAX_TOTAL_MS,
   INTERNAL_GENERATE_PLAN_GATED_SURFACES,
 } from '../constants/internal-generate.constants';
@@ -272,7 +279,8 @@ import { ModelUnavailableClient } from '../clients/model-unavailable.client';
 import { ProviderCircuitBreakerManager } from './provider-circuit-breaker.manager';
 import { MediaToolLoopManager } from './media-tool-loop.manager';
 import { PluginToolLoopManager } from './plugin-tool-loop.manager';
-import { mediaGenerationsField } from '../utilities/media-metadata.utility';
+import { isAbortedSignal, mediaGenerationsField } from '../utilities/media-metadata.utility';
+import { releaseReasonFor, withCallDeadline } from '../utilities/call-deadline.utility';
 import { wantsMediaTools } from '../utilities/media-tool-eligibility.utility';
 import { hasPluginRefs } from '../utilities/plugin-refs.utility';
 import { paygForPluginRound } from '../utilities/plugin-payg-round.utility';
@@ -349,13 +357,22 @@ import {
   readImageMaskRefusalCode,
   readMaskFileId,
 } from '../utilities/image-mask-refusal.utility';
-import type { ChokepointCall, PaygCallOptions } from '../types/payg.types';
+import type { ChokepointCall, ChokepointUsage, PaygCallOptions } from '../types/payg.types';
+import { LabModelRole } from '../../../common/enums/lab-model-role.enum';
+import { LAB_HELPER_SURFACES } from '../constants/lab-run.constants';
+import type { LabCallAdmission } from '../types/lab-run.types';
+import { isLabCall } from '../utilities/lab-run.utility';
 import { IMAGE_GENERATION_PLAN_FEATURE } from '../constants/plan-feature-refusal.constants';
 import {
   imagePlanRefusalResponse,
   isPlanFeatureDisabledResponse,
 } from '../utilities/plan-feature-refusal.utility';
 import { isGenerationProvider } from '../utilities/generation-provider.utility';
+import {
+  assertLocalOnlyAllows,
+  currentLocalOnlyTurn,
+  isLocalOnlyMode,
+} from '../utilities/local-only-turn.utility';
 import { VideoGenerationManager } from './video-generation.manager';
 import type { StoredVideoObservations } from '../types/video-memory.types';
 import { videoObservationsPart } from '../utilities/video-observation-memory.utility';
@@ -377,6 +394,8 @@ export class ChatExecutionManager implements OnModuleInit {
   // Compare-lane holds that were sized for the cache-write premium (ADR-153).
   // Identity-keyed: the hold object travels unchanged to the lane's own call.
   private readonly holdsCoveringCachePremium = new WeakSet<PaygHold>();
+  // Caller-taken holds already handed to a paid pass or given back (see `withCallerHold`).
+  private readonly takenCallerHolds = new WeakSet<PaygHold>();
 
   private readonly logger = new Logger(ChatExecutionManager.name);
   private readonly modelExposure = new ModelExposureClient();
@@ -1132,7 +1151,7 @@ export class ChatExecutionManager implements OnModuleInit {
       streamThreadId: payload.threadId,
       crawlRetrieval,
     });
-    this.recordChokepointUsage(context, response);
+    void this.recordChokepointUsage(context.userId, response);
     return { ...response, tokenContext: TokenLedgerContext.CHAT };
   }
 
@@ -1260,7 +1279,8 @@ export class ChatExecutionManager implements OnModuleInit {
       ? this.callProvider(
           provider,
           model,
-          context,
+          // The buffered path (plugins, media tools, a provider that cannot stream) must stop with the lane too.
+          withCallDeadline(context, streamContext.abortSignal),
           startTime,
           false,
           threadSettings,
@@ -1302,6 +1322,36 @@ export class ChatExecutionManager implements OnModuleInit {
     tokenContext?: TokenLedgerContext,
     paygCall?: PaygCallOptions,
   ): Promise<LlmResponse> {
+    return this.withCallerHold(paygCall, streamContext.abortSignal, async () => {
+      assertLocalOnlyAllows(candidate.provider, candidate.model);
+      return this.streamPreparedCandidate(
+        candidate,
+        laneInput,
+        startTime,
+        usedFallback,
+        threadSettings,
+        executionOptions,
+        streamContext,
+        tokenContext,
+        paygCall,
+      );
+    });
+  }
+
+  /** Attachment delivery once, then the streaming pass with its one recovery retry. */
+  private async streamPreparedCandidate(
+    candidate: { provider: string; model: string },
+    laneInput: AssembledContext,
+    startTime: number,
+    usedFallback: boolean,
+    threadSettings: ThreadSettings | undefined,
+    executionOptions: ExecutionOptions | undefined,
+    streamContext: StreamContext,
+    tokenContext: TokenLedgerContext | undefined,
+    paygCall: PaygCallOptions | undefined,
+  ): Promise<LlmResponse> {
+    // A lane that already ran out of time pays for nothing, not even a helper call.
+    streamContext.abortSignal?.throwIfAborted();
     const context = await this.withAttachmentDelivery(
       laneInput,
       candidate.provider,
@@ -1331,6 +1381,7 @@ export class ChatExecutionManager implements OnModuleInit {
       executionOptions,
       paygCall,
       attempt,
+      streamContext.abortSignal,
     );
   }
 
@@ -1346,7 +1397,7 @@ export class ChatExecutionManager implements OnModuleInit {
     tokenContext: TokenLedgerContext | undefined,
     paygCall: PaygCallOptions | undefined,
   ): Promise<LlmResponse> {
-    const executionOptions = await this.applyPromptCaching(
+    const limitedOptions = await this.applyPromptCaching(
       candidate.provider,
       candidate.model,
       await this.applyProviderLimits(
@@ -1358,11 +1409,53 @@ export class ChatExecutionManager implements OnModuleInit {
       paygCall,
     );
     const ledgerContext = tokenContext ?? TokenLedgerContext.CHAT;
+    const lab = await this.admitIfLabCall(
+      candidate.provider,
+      candidate.model,
+      context,
+      ledgerContext,
+      paygCall,
+      { requested: limitedOptions },
+    );
+    const executionOptions = this.withLabCeiling(lab, candidate.provider, context, limitedOptions);
+    try {
+      return await this.reserveStreamSettle(
+        candidate,
+        context,
+        startTime,
+        usedFallback,
+        threadSettings,
+        executionOptions,
+        streamContext,
+        ledgerContext,
+        paygCall,
+        lab,
+      );
+    } finally {
+      lab?.settle(0);
+    }
+  }
+
+  /** The paid part of one streaming pass: hold, stream, usage record and settlement. */
+  private async reserveStreamSettle(
+    candidate: { provider: string; model: string },
+    context: AssembledContext,
+    startTime: number,
+    usedFallback: boolean,
+    threadSettings: ThreadSettings | undefined,
+    executionOptions: ExecutionOptions | undefined,
+    streamContext: StreamContext,
+    ledgerContext: TokenLedgerContext,
+    paygCall: PaygCallOptions | undefined,
+    lab: LabCallAdmission | undefined,
+  ): Promise<LlmResponse> {
     const requestedMax = this.paygRequestedMaxOutputTokens(
       candidate.provider,
       context,
       executionOptions,
     );
+    // Already timed out: no hold (a free-allowance hold would use a slot) and no provider request.
+    streamContext.abortSignal?.throwIfAborted();
     const hold = await this.reservePaygHold({
       provider: candidate.provider,
       model: candidate.model,
@@ -1384,7 +1477,10 @@ export class ChatExecutionManager implements OnModuleInit {
         streamContext,
       );
     } catch (error: unknown) {
-      await this.accessControlService.releaseCredit(hold, 'PROVIDER_ERROR');
+      await this.accessControlService.releaseCredit(
+        hold,
+        releaseReasonFor(streamContext.abortSignal),
+      );
       throw error;
     }
     // Universal token deduction for the streaming path. The buffered
@@ -1402,7 +1498,7 @@ export class ChatExecutionManager implements OnModuleInit {
       ...(hold.clamped ? { paygClamped: true } : {}),
       ...this.fileDeliveryPart(context, candidate.provider, candidate.model),
     };
-    this.recordChokepointUsage(context, tagged);
+    this.settleLabCall(lab, tagged, this.recordChokepointUsage(context.userId, tagged));
     await this.settlePaygHold(hold, tagged, streamContext.threadId);
     return tagged;
   }
@@ -2609,7 +2705,8 @@ export class ChatExecutionManager implements OnModuleInit {
           : null,
       category: payload.detectedCategory,
       routingMode: payload.routingMode,
-      isLocalOnly: LOCAL_ONLY_ROUTING_MODES.has(payload.routingMode),
+      // The turn scope also covers a local-only THREAD whose message used another mode.
+      isLocalOnly: isLocalOnlyMode(payload.routingMode) || currentLocalOnlyTurn() !== undefined,
     };
 
     if (!this.judgeRefereeManager.shouldActivate(config)) {
@@ -2662,6 +2759,38 @@ export class ChatExecutionManager implements OnModuleInit {
     tokenContext?: TokenLedgerContext,
     paygCall?: PaygCallOptions,
   ): Promise<LlmResponse> {
+    return this.withCallerHold(paygCall, laneInput.callAbortSignal, async () => {
+      laneInput.callAbortSignal?.throwIfAborted();
+      // Before any hold or dial: a local-only turn reaches no cloud model it does not answer with.
+      assertLocalOnlyAllows(provider, model);
+      return this.routeProviderCall(
+        provider,
+        model,
+        laneInput,
+        startTime,
+        usedFallback,
+        threadSettings,
+        routingMode,
+        executionOptions,
+        tokenContext,
+        paygCall,
+      );
+    });
+  }
+
+  /** The plugin loop, the media tool loop, or one buffered model call with its single recovery retry. */
+  private async routeProviderCall(
+    provider: string,
+    model: string,
+    laneInput: AssembledContext,
+    startTime: number,
+    usedFallback: boolean,
+    threadSettings: ThreadSettings | undefined,
+    routingMode: string | undefined,
+    executionOptions: ExecutionOptions | undefined,
+    tokenContext: TokenLedgerContext | undefined,
+    paygCall: PaygCallOptions | undefined,
+  ): Promise<LlmResponse> {
     // @mentioned plugins (rule 59): the one place every surface's model call passes.
     // Each tool round re-enters here without `pluginRefs`, as its own metered call.
     if (this.pluginToolLoop !== undefined && hasPluginRefs(laneInput)) {
@@ -2710,7 +2839,42 @@ export class ChatExecutionManager implements OnModuleInit {
         tokenContext,
         call,
       );
-    return this.withProviderRecovery(provider, model, executionOptions, paygCall, attempt);
+    return this.withProviderRecovery(
+      provider,
+      model,
+      executionOptions,
+      paygCall,
+      attempt,
+      laneInput.callAbortSignal,
+    );
+  }
+
+  /**
+   * A hold the caller took before the call (a Compare lane's, the vision helper's) is handed to exactly one paid
+   * pass, which settles or releases it. Whatever ends the call first (the circuit breaker, a pre-flight refusal,
+   * a plan notice, a deadline) gives it back here, at once, instead of leaving it to auth's sweeper.
+   */
+  private async withCallerHold<T>(
+    paygCall: PaygCallOptions | undefined,
+    deadline: AbortSignal | undefined,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await work();
+    } finally {
+      await this.releaseUntakenHold(paygCall?.hold, releaseReasonFor(deadline, 'CANCELLED'));
+    }
+  }
+
+  private async releaseUntakenHold(
+    hold: PaygHold | undefined,
+    reason: PaygReleaseReason,
+  ): Promise<void> {
+    if (hold === undefined || this.takenCallerHolds.has(hold)) {
+      return;
+    }
+    this.takenCallerHolds.add(hold);
+    await this.accessControlService.releaseCredit(hold, reason);
   }
 
   /**
@@ -2738,6 +2902,7 @@ export class ChatExecutionManager implements OnModuleInit {
       options: ExecutionOptions | undefined,
       call: PaygCallOptions | undefined,
     ) => Promise<LlmResponse>,
+    deadline?: AbortSignal,
   ): Promise<LlmResponse> {
     if (!(await this.providerBreaker.allowsCall(provider))) {
       this.logger.warn(
@@ -2748,6 +2913,10 @@ export class ChatExecutionManager implements OnModuleInit {
     try {
       return await this.trackBreaker(provider, await attempt(executionOptions, paygCall));
     } catch (error: unknown) {
+      // We gave up, the provider did not answer: it says nothing about its account, and there is no retry.
+      if (isAbortedSignal(deadline)) {
+        throw error;
+      }
       await this.providerBreaker.recordOutcome(provider, isAccountExhaustion(error));
       if (error instanceof ProviderModelUnavailableException) {
         await this.modelUnavailable?.record(provider, model);
@@ -2909,15 +3078,38 @@ export class ChatExecutionManager implements OnModuleInit {
     tokenContext: TokenLedgerContext | undefined,
     paygCall: PaygCallOptions | undefined,
   ): Promise<LlmResponse> {
-    const { provider, model, context, startTime, usedFallback, threadSettings, routingMode } = call;
-    const executionOptions = await this.applyPromptCaching(
+    const { provider, model, context } = call;
+    const limitedOptions = await this.applyPromptCaching(
       provider,
       model,
       await this.applyProviderLimits(provider, model, context, requestedOptions),
       paygCall,
     );
     const ledgerContext = tokenContext ?? TokenLedgerContext.CHAT;
+    const lab = await this.admitIfLabCall(provider, model, context, ledgerContext, paygCall, {
+      requested: limitedOptions,
+    });
+    const executionOptions = this.withLabCeiling(lab, provider, context, limitedOptions);
+    try {
+      return await this.reserveDispatchSettle(call, executionOptions, ledgerContext, paygCall, lab);
+    } finally {
+      // A call that never produced usage frees its quota and run hold (no-op once settled).
+      lab?.settle(0);
+    }
+  }
+
+  /** The paid part of one buffered pass: hold, provider call, usage record and settlement. */
+  private async reserveDispatchSettle(
+    call: ChokepointCall,
+    executionOptions: ExecutionOptions | undefined,
+    ledgerContext: TokenLedgerContext,
+    paygCall: PaygCallOptions | undefined,
+    lab: LabCallAdmission | undefined,
+  ): Promise<LlmResponse> {
+    const { provider, model, context, startTime, usedFallback, threadSettings, routingMode } = call;
     const requestedMax = this.paygRequestedMaxOutputTokens(provider, context, executionOptions);
+    // Timed out while the call was being prepared: no hold and no provider request.
+    context.callAbortSignal?.throwIfAborted();
     const hold = await this.reservePaygHold({
       provider,
       model,
@@ -2942,7 +3134,10 @@ export class ChatExecutionManager implements OnModuleInit {
     } catch (error: unknown) {
       // The user got nothing, so the money goes back. Idempotent on the auth
       // side: a double release is a no-op, not a double refund.
-      await this.accessControlService.releaseCredit(hold, 'PROVIDER_ERROR');
+      await this.accessControlService.releaseCredit(
+        hold,
+        releaseReasonFor(context.callAbortSignal),
+      );
       throw error;
     }
     // Feature 2 - tag the produced usage with the call context (CHAT default).
@@ -2957,12 +3152,76 @@ export class ChatExecutionManager implements OnModuleInit {
       ...(hold.clamped ? { paygClamped: true } : {}),
       ...this.fileDeliveryPart(context, provider, model),
     };
-    this.recordChokepointUsage(context, tagged);
+    this.settleLabCall(lab, tagged, this.recordChokepointUsage(context.userId, tagged));
     const settledCost = await this.settlePaygHold(hold, tagged, paygCall?.threadId);
     // F108: the cost rides on the response only when auth-service named the
     // user PAYG. Absent otherwise, so a subscriber's response is byte-identical
     // to what it was before this existed.
     return settledCost === undefined ? tagged : { ...tagged, settledCostMicroUsd: settledCost };
+  }
+
+  /**
+   * A lab's call is admitted once more before its hold (`AccessControlService.admitLabCall`): plan, exposure and
+   * price of its model, the token quota and the run's ceilings. A refusal gives back a hold the caller already
+   * took (a compare lane's). Undefined for chat, for generation services (they gate and bill themselves) and for
+   * a call with nobody to bill (the chokepoint refuses a paid one itself).
+   */
+  private async admitIfLabCall(
+    provider: string,
+    model: string,
+    context: AssembledContext,
+    ledgerContext: TokenLedgerContext,
+    paygCall: PaygCallOptions | undefined,
+    options: { requested: ExecutionOptions | undefined },
+  ): Promise<LabCallAdmission | undefined> {
+    const userId: string | undefined = context.userId;
+    if (!isLabCall(ledgerContext) || isPaygDelegatedProvider(provider) || !userId) {
+      return undefined;
+    }
+    try {
+      return await this.accessControlService.admitLabCall({
+        userId,
+        target: {
+          provider,
+          model,
+          role:
+            ledgerContext === TokenLedgerContext.JUDGE ? LabModelRole.JUDGE : LabModelRole.ANSWER,
+        },
+        helper:
+          ledgerContext === TokenLedgerContext.FILE_GENERATION ||
+          (paygCall?.surface !== undefined && LAB_HELPER_SURFACES.has(paygCall.surface)),
+        promptTokens: this.estimatePromptTokens(context),
+        requestedMaxOutputTokens: this.paygRequestedMaxOutputTokens(
+          provider,
+          context,
+          options.requested,
+        ),
+      });
+    } catch (error: unknown) {
+      await this.releaseUntakenHold(paygCall?.hold, 'CANCELLED');
+      throw error;
+    }
+  }
+
+  /** The options with the lab admission's output ceiling, only when it is below what would have been asked. */
+  private withLabCeiling(
+    lab: LabCallAdmission | undefined,
+    provider: string,
+    context: AssembledContext,
+    options: ExecutionOptions | undefined,
+  ): ExecutionOptions | undefined {
+    return lab === undefined ||
+      lab.maxOutputTokens >= this.paygRequestedMaxOutputTokens(provider, context, options)
+      ? options
+      : withOutputCeiling(options, lab.maxOutputTokens);
+  }
+
+  private settleLabCall(
+    lab: LabCallAdmission | undefined,
+    response: LlmResponse,
+    recorded: Promise<void>,
+  ): void {
+    lab?.settle((response.inputTokens ?? 0) + (response.outputTokens ?? 0), recorded);
   }
 
   /**
@@ -3107,8 +3366,9 @@ export class ChatExecutionManager implements OnModuleInit {
     paygCall: PaygCallOptions | undefined;
     executionOptions?: ExecutionOptions;
   }): Promise<PaygHold> {
-    if (args.paygCall?.hold !== undefined) {
-      return args.paygCall.hold;
+    const supplied = this.takeCallerHold(args.paygCall?.hold);
+    if (supplied !== undefined) {
+      return supplied;
     }
     // image-service and file-generation-service meter their own provider calls.
     // Reserving here as well would debit one generation twice, and the response
@@ -3154,6 +3414,18 @@ export class ChatExecutionManager implements OnModuleInit {
             : {}),
           requestedMaxOutputTokens: args.requestedMax,
         });
+  }
+
+  /**
+   * The caller's hold, once only: a hold an earlier pass settled or released pays for nothing, so a later pass
+   * that still carries it (the media loop answering again without tools) takes a new one, or its answer is free.
+   */
+  private takeCallerHold(hold: PaygHold | undefined): PaygHold | undefined {
+    if (hold === undefined || this.takenCallerHolds.has(hold)) {
+      return undefined;
+    }
+    this.takenCallerHolds.add(hold);
+    return hold;
   }
 
   /**
@@ -3284,7 +3556,26 @@ export class ChatExecutionManager implements OnModuleInit {
     response: LlmResponse,
     threadId?: string,
   ): Promise<number | undefined> {
-    const outcome = await this.accessControlService.finalizeCredit(
+    const outcome = await this.finalizePaygHold(hold, response);
+    this.emitPaygClampedNotice(hold, threadId);
+    return this.disclosableCostOf(hold, outcome);
+  }
+
+  // Unmetered (a local model, an administrator, metering off) never carries a
+  // cost, whatever a reply claims: nothing was charged.
+  private disclosableCostOf(
+    hold: PaygHold,
+    outcome: PaygFinalizeOutcome | undefined,
+  ): number | undefined {
+    return hold.metered ? paygDisclosableCost(outcome) : undefined;
+  }
+
+  /** Settles one hold on the usage the provider reported; returns what auth-service answered, if it did. */
+  private async finalizePaygHold(
+    hold: PaygHold,
+    response: LlmResponse,
+  ): Promise<PaygFinalizeOutcome | undefined> {
+    return this.accessControlService.finalizeCredit(
       hold,
       {
         promptTokens: response.inputTokens ?? 0,
@@ -3302,10 +3593,6 @@ export class ChatExecutionManager implements OnModuleInit {
       },
       { toolCalls: response.toolTranscript?.turns.length ?? response.toolCalls?.length ?? 0 },
     );
-    this.emitPaygClampedNotice(hold, threadId);
-    // Unmetered (a local model, an administrator, metering off) never carries a
-    // cost, whatever a reply claims: nothing was charged.
-    return hold.metered ? paygDisclosableCost(outcome) : undefined;
   }
 
   /**
@@ -3334,12 +3621,12 @@ export class ChatExecutionManager implements OnModuleInit {
   // flows through callProvider, so recording here guarantees all modes consume
   // the user's daily quota, not just normal chat. Fail-soft; generation
   // responses are excluded above (no token usage).
-  private recordChokepointUsage(context: AssembledContext, response: LlmResponse): void {
-    if (!context.userId) {
-      return;
+  private recordChokepointUsage(userId: string, response: ChokepointUsage): Promise<void> {
+    if (!userId) {
+      return Promise.resolve();
     }
-    void this.accessControlService.recordUsage({
-      userId: context.userId,
+    return this.accessControlService.recordUsage({
+      userId,
       planId: null,
       inputTokens: response.inputTokens ?? 0,
       outputTokens: response.outputTokens ?? 0,
@@ -3429,6 +3716,8 @@ export class ChatExecutionManager implements OnModuleInit {
         usedFallback,
         threadSettings,
         executionOptions,
+        undefined,
+        context.callAbortSignal,
       );
     }
     if (provider === OLLAMA_PROVIDER) {
@@ -3439,6 +3728,7 @@ export class ChatExecutionManager implements OnModuleInit {
         usedFallback,
         threadSettings,
         executionOptions,
+        context.callAbortSignal,
       );
     }
     if (provider === LLAMACPP_PROVIDER || provider === LLAMACPP_CONNECTOR_PROVIDER) {
@@ -3461,6 +3751,8 @@ export class ChatExecutionManager implements OnModuleInit {
       usedFallback,
       threadSettings,
       executionOptions,
+      undefined,
+      context.callAbortSignal,
     );
   }
 
@@ -3537,7 +3829,7 @@ export class ChatExecutionManager implements OnModuleInit {
       startTime: Date.now(),
       timeoutMs: AppConfig.get().OLLAMA_GENERATE_TIMEOUT_MS,
     });
-    return this.settleInternalGenerate(prepared.hold, parsed);
+    return this.settleInternalGenerate(args, prepared.hold, parsed);
   }
 
   /**
@@ -3561,7 +3853,7 @@ export class ChatExecutionManager implements OnModuleInit {
     const prepared = await this.prepareInternalGenerate(args);
     const startTime = Date.now();
     const response = prepared.streaming
-      ? await this.streamGenerateOnce({ prepared, thinking: args.thinking, startTime, options })
+      ? await this.streamGenerateOnce({ prepared, request: args, startTime, options })
       : await this.postGenerateOnce({
           prepared,
           body: this.buildInternalGenerateBody(prepared, args.thinking, false),
@@ -3569,7 +3861,7 @@ export class ChatExecutionManager implements OnModuleInit {
           timeoutMs: INTERNAL_GENERATE_BUFFERED_MAX_MS,
           clientSignal: options.signal,
         });
-    return this.settleInternalGenerate(prepared.hold, response);
+    return this.settleInternalGenerate(args, prepared.hold, response);
   }
 
   // Surfaces with no model check upstream pass chat's own send gate before any money is held.
@@ -3578,6 +3870,15 @@ export class ChatExecutionManager implements OnModuleInit {
     promptTokens: number,
   ): Promise<void> {
     if (!INTERNAL_GENERATE_PLAN_GATED_SURFACES.includes(args.surface)) {
+      return;
+    }
+    if (args.surface === PaygSurface.HIGHLIGHT_MODELS) {
+      await this.accessControlService.assertCanUseHighlightPick(args.userId, {
+        provider: args.provider,
+        model: args.model,
+        promptTokens,
+        hasImages: (args.images?.length ?? 0) > 0,
+      });
       return;
     }
     await this.accessControlService.assertCanSendMessage(args.userId, {
@@ -3602,7 +3903,10 @@ export class ChatExecutionManager implements OnModuleInit {
       await this.resolveProviderConfig(provider);
     const isOllamaConnector = provider === OLLAMA_CONNECTOR_PROVIDER;
     const promptTextForEstimate = `${systemPrompt}\n${userPrompt}`;
-    await this.assertInternalPlanGate(args, estimateTokensFromText(promptTextForEstimate));
+    const images = args.images ?? [];
+    const imagePromptTokens = images.length * INTERNAL_GENERATE_IMAGE_PROMPT_TOKENS;
+    const promptTokens = estimateTokensFromText(promptTextForEstimate) + imagePromptTokens;
+    await this.assertInternalPlanGate(args, promptTokens);
     // Defensive default: same rationale as buildOllamaChatRequestBody — Ollama
     // Cloud's server-side num_predict default is too low for long answers.
     // Bug-hunt 2026-05-31, Fix 4 — pick the ctx baseline by provider so
@@ -3619,7 +3923,7 @@ export class ChatExecutionManager implements OnModuleInit {
       model,
       surface: args.surface,
       workflow: args.workflow ?? PAYG_WORKFLOW_INTERNAL_GENERATE,
-      promptTokens: estimateTokensFromText(promptTextForEstimate),
+      promptTokens,
       cachedPromptTokens: 0,
       requestedMaxOutputTokens: requestedMaxTokens,
     });
@@ -3639,10 +3943,10 @@ export class ChatExecutionManager implements OnModuleInit {
       isOllamaConnector,
       streaming: supportsStreaming !== false,
       promptTextForEstimate,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt },
-      ],
+      systemPrompt,
+      userPrompt,
+      images,
+      imagePromptTokens,
       // Always the hold's ceiling, never the one we asked for.
       cappedMaxTokens: Math.min(requestedMaxTokens, hold.maxOutputTokens),
     };
@@ -3663,11 +3967,11 @@ export class ChatExecutionManager implements OnModuleInit {
     thinking: boolean | undefined,
     stream: boolean,
   ): OpenAiChatRequest | OllamaChatRequest {
-    const { model, messages, cappedMaxTokens } = prepared;
+    const { model, cappedMaxTokens } = prepared;
     if (prepared.isOllamaConnector) {
       return {
         model,
-        messages,
+        messages: buildInternalGenerateOllamaMessages(prepared),
         stream,
         options: { num_predict: cappedMaxTokens },
         think: thinking ?? false,
@@ -3675,7 +3979,7 @@ export class ChatExecutionManager implements OnModuleInit {
     }
     return {
       model,
-      messages,
+      messages: buildInternalGenerateOpenAiMessages(prepared),
       stream,
       // Asks for the closing usage frame, so a streamed call settles on
       // measured tokens rather than an estimate.
@@ -3685,10 +3989,13 @@ export class ChatExecutionManager implements OnModuleInit {
   }
 
   private async settleInternalGenerate(
+    args: InternalGenerateArgs,
     hold: PaygHold,
     response: LlmResponse,
   ): Promise<InternalGenerateResponse> {
-    const settledCost = await this.settlePaygHold(hold, response);
+    const outcome = await this.finalizePaygHold(hold, response);
+    this.recordInternalGenerateUsage(args, response, outcome);
+    const settledCost = this.disclosableCostOf(hold, outcome);
     return {
       content: response.content,
       provider: response.provider,
@@ -3699,6 +4006,28 @@ export class ChatExecutionManager implements OnModuleInit {
       clamped: hold.clamped,
       ...(settledCost === undefined ? {} : { costMicroUsd: settledCost }),
     };
+  }
+
+  /**
+   * Moves the token quota for one settled internal call. auth's credit settlement does not touch the token
+   * windows, so without this a surface checks a quota it never uses up.
+   *
+   * A surface counts exactly where chat checks its quota (`INTERNAL_GENERATE_PLAN_GATED_SURFACES`). Once per
+   * settled call: `settled: false` means another call with the same request id shared this hold and settled it,
+   * and it was counted there. No reply (an unmetered call, a failed settle) is still a model call that ran.
+   */
+  private recordInternalGenerateUsage(
+    args: InternalGenerateArgs,
+    usage: ChokepointUsage,
+    outcome: PaygFinalizeOutcome | undefined,
+  ): void {
+    if (
+      !INTERNAL_GENERATE_PLAN_GATED_SURFACES.includes(args.surface) ||
+      outcome?.settled === false
+    ) {
+      return;
+    }
+    void this.recordChokepointUsage(args.userId, usage);
   }
 
   /**
@@ -3745,7 +4074,10 @@ export class ChatExecutionManager implements OnModuleInit {
           fallbackMessage: `Provider ${prepared.provider} returned ${String(response.status)}`,
         });
       }
-      return this.parseInternalGenerateReply(response.data, prepared, args.startTime);
+      return withEstimatedImageTokens(
+        this.parseInternalGenerateReply(response.data, prepared, args.startTime),
+        prepared.imagePromptTokens,
+      );
     } catch (error: unknown) {
       if (args.clientSignal === undefined) {
         await this.accessControlService.releaseCredit(prepared.hold, 'PROVIDER_ERROR');
@@ -3798,7 +4130,7 @@ export class ChatExecutionManager implements OnModuleInit {
    */
   private async streamGenerateOnce(args: {
     prepared: PreparedInternalGenerate;
-    thinking: boolean | undefined;
+    request: InternalGenerateArgs;
     startTime: number;
     options: InternalGenerateStreamOptions;
   }): Promise<LlmResponse> {
@@ -3813,7 +4145,7 @@ export class ChatExecutionManager implements OnModuleInit {
           { Authorization: `Bearer ${prepared.apiKey}` },
           prepared.gatewayHeaders,
         ),
-        body: this.buildInternalGenerateBody(prepared, args.thinking, true),
+        body: this.buildInternalGenerateBody(prepared, args.request.thinking, true),
         timeoutMs: INTERNAL_GENERATE_IDLE_TIMEOUT_MS,
         maxTotalMs: INTERNAL_GENERATE_MAX_TOTAL_MS,
         signal: options.signal,
@@ -3848,21 +4180,41 @@ export class ChatExecutionManager implements OnModuleInit {
         `generateOnceStream: ${prepared.provider}/${prepared.model} failed after ${String(Date.now() - args.startTime)}ms, streamedChars=${String(streamedChars)}, hold ${settleCancelled ? 'settled on the streamed-character estimate' : `released as ${failure.releaseReason}`}`,
       );
       if (settleCancelled) {
-        const usage = estimateCancelledStreamUsage({
-          streamedChars,
-          promptText: prepared.promptTextForEstimate,
-          outputCeilingTokens: prepared.cappedMaxTokens,
-        });
-        await this.accessControlService.finalizeCredit(prepared.hold, {
-          ...usage,
-          cachedPromptTokens: 0,
-          reasoningTokens: 0,
-        });
+        await this.settleCancelledGenerate(args.request, prepared, streamedChars);
       } else {
         await this.accessControlService.releaseCredit(prepared.hold, failure.releaseReason);
       }
       throw failure.error;
     }
+  }
+
+  /** A cancel after text: credit and token quota both settle on the same streamed-character estimate. */
+  private async settleCancelledGenerate(
+    request: InternalGenerateArgs,
+    prepared: PreparedInternalGenerate,
+    streamedChars: number,
+  ): Promise<void> {
+    const estimate = estimateCancelledStreamUsage({
+      streamedChars,
+      promptText: prepared.promptTextForEstimate,
+      outputCeilingTokens: prepared.cappedMaxTokens,
+    });
+    const usage = { ...estimate, promptTokens: estimate.promptTokens + prepared.imagePromptTokens };
+    const outcome = await this.accessControlService.finalizeCredit(prepared.hold, {
+      ...usage,
+      cachedPromptTokens: 0,
+      reasoningTokens: 0,
+    });
+    this.recordInternalGenerateUsage(
+      request,
+      {
+        inputTokens: usage.promptTokens,
+        outputTokens: usage.completionTokens,
+        provider: prepared.provider,
+        model: prepared.model,
+      },
+      outcome,
+    );
   }
 
   /** The folded stream as the response the settlement and the caller read. */
@@ -3891,7 +4243,9 @@ export class ChatExecutionManager implements OnModuleInit {
       model: prepared.model,
       // The provider's own count, else an estimate: a settlement on zero would
       // bill a measured call at nothing.
-      inputTokens: folded.promptTokens ?? estimateTokensFromText(prepared.promptTextForEstimate),
+      inputTokens:
+        folded.promptTokens ??
+        estimateTokensFromText(prepared.promptTextForEstimate) + prepared.imagePromptTokens,
       outputTokens: folded.completionTokens ?? estimateTokensFromText(`${content}${reasoning}`),
       // Absent stays absent: "the provider told us nothing" is not a zero.
       ...(folded.cachedPromptTokens === undefined
@@ -4162,6 +4516,7 @@ export class ChatExecutionManager implements OnModuleInit {
       headers: { Authorization: buildInterServiceAuthHeader() },
       body: requestBody,
       timeoutMs: config.OLLAMA_GENERATE_TIMEOUT_MS,
+      ...(context.callAbortSignal === undefined ? {} : { signal: context.callAbortSignal }),
     });
 
     if (!response.ok) {

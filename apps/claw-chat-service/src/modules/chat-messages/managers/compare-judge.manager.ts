@@ -41,6 +41,7 @@ import {
   missingFilesForLane,
   parseCompareJudgeOutput,
 } from '../utilities/compare-judge.utility';
+import { currentLocalOnlyTurn, isOnPremiseModel } from '../utilities/local-only-turn.utility';
 import { estimateTokensFromText } from '../utilities/token-estimator.utility';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
 import { JudgeRefereeManager } from './judge-referee.manager';
@@ -81,10 +82,11 @@ export class CompareJudgeManager {
         ? (request.judgeModel ?? JUDGE_LOCAL_MODEL)
         : `${target.provider}/${target.model}`;
 
-    if (target === null || request.lanes.length < COMPARE_JUDGE_MIN_LANES) {
+    const keptLocal = target !== null && this.mustStayLocal(target);
+    if (target === null || keptLocal || request.lanes.length < COMPARE_JUDGE_MIN_LANES) {
       const notEnough = request.lanes.length < COMPARE_JUDGE_MIN_LANES;
       this.logger.log(
-        `judge: run=${request.runId} not called — lanes=${String(request.lanes.length)} targetResolved=${String(target !== null)}`,
+        `judge: run=${request.runId} not called — lanes=${String(request.lanes.length)} targetResolved=${String(target !== null)} localOnlyRefused=${String(keptLocal)}`,
       );
       return buildUnrankedVerdict({
         status: notEnough
@@ -118,6 +120,11 @@ export class CompareJudgeManager {
     return verdict;
   }
 
+  /** A cloud judge on a local-only thread: it reads unavailable, and nothing is sent to it. */
+  private mustStayLocal(target: CompareJudgeTarget): boolean {
+    return currentLocalOnlyTurn() !== undefined && !isOnPremiseModel(target.provider, target.model);
+  }
+
   // Null when the selection cannot be resolved (no local default model, say).
   // The run then reports "judge unavailable" without dialling anything.
   private async resolveTarget(rawModel: string | null): Promise<CompareJudgeTarget | null> {
@@ -140,7 +147,7 @@ export class CompareJudgeManager {
       enabled: true,
       category: undefined,
       routingMode: 'MANUAL_MODEL',
-      isLocalOnly: false,
+      isLocalOnly: currentLocalOnlyTurn() !== undefined,
       criticEnabled: true,
       criticModel: request.critic.model,
       userId: request.userId,

@@ -256,6 +256,12 @@ export type AssembledContext = {
   mediaLocalOnly?: boolean;
   /** Set on the helper's own call, so it can never recurse into another helper. */
   visionHelperCall?: boolean;
+  /**
+   * The caller's deadline for the calls made with this context: a Compare lane or a Consensus candidate that ran
+   * out of time. The `callProvider` chokepoint aborts the provider request with it and calls no further model; the
+   * plugin and media tool loops start no further tool or round. Never set on a context shared between lanes.
+   */
+  callAbortSignal?: AbortSignal;
 };
 
 export type ContextAssemblyRequest = {

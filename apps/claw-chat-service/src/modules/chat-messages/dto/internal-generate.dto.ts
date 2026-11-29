@@ -1,6 +1,14 @@
 import { PaygSurface } from '@claw/shared-types';
 import { z } from 'zod';
 
+import {
+  INTERNAL_GENERATE_IMAGE_SURFACES,
+  INTERNAL_GENERATE_MAX_IMAGE_BASE64_CHARS,
+  INTERNAL_GENERATE_MAX_IMAGES,
+  INTERNAL_GENERATE_REQUEST_ID_SURFACES,
+} from '../constants/internal-generate.constants';
+import { internalGenerateImagesViolation } from '../utilities/internal-generate-images.utility';
+
 /**
  * `userId` and `surface` are REQUIRED, and callers that omit them are refused
  * at the pipe rather than served an unbilled frontier completion.
@@ -30,6 +38,16 @@ export const internalGenerateSchema = z
      * answer (kimi, 2026-10-13). Ignored by providers with no such switch.
      */
     thinking: z.boolean().optional(),
+    /** JPEG frames or contact sheets for the model to look at (Highlight Studio picks only). */
+    images: z
+      .array(
+        z
+          .object({ base64: z.string().min(1).max(INTERNAL_GENERATE_MAX_IMAGE_BASE64_CHARS) })
+          .strict(),
+      )
+      .min(1)
+      .max(INTERNAL_GENERATE_MAX_IMAGES)
+      .optional(),
   })
   .strict()
   .superRefine((value, context) => {
@@ -38,6 +56,21 @@ export const internalGenerateSchema = z
         code: 'custom',
         message: 'Threads model calls require an idempotency request and active job budget',
       });
+    }
+    if (INTERNAL_GENERATE_REQUEST_ID_SURFACES.includes(value.surface) && !value.requestId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['requestId'],
+        message: 'This surface requires an idempotency request id',
+      });
+    }
+    if (value.images !== undefined) {
+      const violation = INTERNAL_GENERATE_IMAGE_SURFACES.includes(value.surface)
+        ? internalGenerateImagesViolation(value.images)
+        : 'This surface does not accept images';
+      if (violation !== null) {
+        context.addIssue({ code: 'custom', path: ['images'], message: violation });
+      }
     }
     if (value.surface !== PaygSurface.THREADS && value.threadJobBudgetId) {
       context.addIssue({

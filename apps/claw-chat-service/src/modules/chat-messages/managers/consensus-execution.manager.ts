@@ -50,6 +50,8 @@ import { MODE_HISTORY_MESSAGE_LIMIT } from '../constants/chat-context-gateway.co
 import { ResearchEnricherManager } from './research-enricher.manager';
 import { injectResearchEvidenceIntoContext } from '../utilities/research-prompt.utility';
 import { userFacingErrorText } from '../utilities/provider-http-failure.utility';
+import { withCallDeadline } from '../utilities/call-deadline.utility';
+import { LaneTimeoutError } from '../../../common/errors';
 import { PROVIDER_REQUEST_FAILED_MESSAGE } from '../constants/provider-credit.constants';
 
 @Injectable()
@@ -255,7 +257,7 @@ export class ConsensusExecutionManager {
     consensusGroupId: string,
     error: unknown,
   ): Promise<void> {
-    const msg = error instanceof Error ? error.message : 'Unknown error';
+    const msg = userFacingErrorText(error, PROVIDER_REQUEST_FAILED_MESSAGE);
     this.logger.error(`executeInBackground: consensus failed — ${msg}`);
     this.safeEmitStage(threadId, {
       label: 'Consensus failed',
@@ -322,7 +324,7 @@ export class ConsensusExecutionManager {
       return this.buildFailedResponse(
         target?.provider ?? 'unknown',
         target?.model ?? 'unknown',
-        result.reason instanceof Error ? result.reason.message : 'Promise rejected',
+        userFacingErrorText(result.reason, PROVIDER_REQUEST_FAILED_MESSAGE),
       );
     });
   }
@@ -351,15 +353,24 @@ export class ConsensusExecutionManager {
       readingLanes: totalCandidates,
       lane,
     });
+    // A candidate nobody waits for must stop generating (2026-11-29): the timeout aborts its provider request,
+    // which used to run on to the end and bill the whole answer.
+    const deadline = new AbortController();
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
     const timeoutPromise = new Promise<never>((_resolve, reject) => {
-      timeoutHandle = setTimeout(
-        () => reject(new Error(`Timeout after ${String(this.timeoutMs)}ms`)),
-        this.timeoutMs,
-      );
+      timeoutHandle = setTimeout(() => {
+        reject(new Error(`Timeout after ${String(this.timeoutMs)}ms`));
+        deadline.abort(new LaneTimeoutError(this.timeoutMs));
+      }, this.timeoutMs);
     });
-    const modelPromise = this.executeSingleModel(target, context, threadSettings, read, lane, () =>
-      clearTimeout(timeoutHandle),
+    const modelPromise = this.executeSingleModel(
+      target,
+      context,
+      threadSettings,
+      read,
+      lane,
+      () => clearTimeout(timeoutHandle),
+      deadline.signal,
     ).then((result) => {
       this.safeEmitStage(threadId, {
         label: `Candidate ${String(candidateIndex)}/${String(totalCandidates)} returned`,
@@ -447,6 +458,7 @@ export class ConsensusExecutionManager {
     read?: LongInputResult,
     lane?: LongLane,
     onAnswer?: () => void,
+    deadline?: AbortSignal,
   ): Promise<ParallelModelResponse> {
     const startTime = Date.now();
     const candidateContext = read?.context ?? context;
@@ -461,7 +473,7 @@ export class ConsensusExecutionManager {
       this.chatExecutionManager.callProvider(
         target.provider,
         target.model,
-        callContext,
+        withCallDeadline(callContext, deadline),
         Date.now(),
         false,
         threadSettings,

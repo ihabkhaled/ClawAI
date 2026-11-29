@@ -37,7 +37,9 @@ import type {
   ResearchGateVerdict,
   ResearchPlan,
 } from '../types/research-gate.types';
+import { CLOUD_FORWARDED_MODEL_TAG } from '../constants/local-only.constants';
 import { RESEARCH_GAP_CHECK_FAILED_CLOSED } from '../constants/research-gap-check.constants';
+import { currentLocalOnlyTurn } from '../utilities/local-only-turn.utility';
 import { parseResearchGateVerdict } from '../utilities/research-gate.utility';
 import { applyCouncilToPlan, currentDateLine } from '../utilities/harness-council.utility';
 import {
@@ -199,13 +201,19 @@ export class ResearchGateService {
     return verdict;
   }
 
+  /** A local-only turn asks fewer models, so its verdicts are kept apart from everyone else's. */
+  private cacheKey(message: string): string {
+    return currentLocalOnlyTurn() === undefined ? message : `local-only\u0001${message}`;
+  }
+
   private readCache(message: string): ResearchGateVerdict | null {
-    const entry = this.cache.get(message);
+    const key = this.cacheKey(message);
+    const entry = this.cache.get(key);
     if (entry === undefined) {
       return null;
     }
     if (entry.expiresAt <= Date.now()) {
-      this.cache.delete(message);
+      this.cache.delete(key);
       return null;
     }
     return entry.verdict;
@@ -218,7 +226,10 @@ export class ResearchGateService {
         this.cache.delete(oldest.value);
       }
     }
-    this.cache.set(message, { verdict, expiresAt: Date.now() + RESEARCH_GATE_CACHE_TTL_MS });
+    this.cache.set(this.cacheKey(message), {
+      verdict,
+      expiresAt: Date.now() + RESEARCH_GATE_CACHE_TTL_MS,
+    });
   }
 
   /**
@@ -469,6 +480,11 @@ ${message}`,
     prompt: string,
     minOutputTokens: number,
   ): Promise<string | null> {
+    // Every helper question (planner, council, gap check, save and search judges) is sent here.
+    if (currentLocalOnlyTurn() !== undefined && !this.isOnPremiseCandidate(candidate)) {
+      this.logger.debug(`generate: ${candidate.modelAlias} skipped - the turn is local-only`);
+      return null;
+    }
     if (candidate.provider === OLLAMA_CLOUD_PROVIDER) {
       return this.generateOnOllamaCloud(candidate, prompt, minOutputTokens);
     }
@@ -507,6 +523,14 @@ ${message}`,
       this.logger.debug(`ask: ${candidate.modelAlias} failed - ${(error as Error).message}`);
       return null;
     }
+  }
+
+  /** A candidate the local runtime itself runs: not hosted Ollama, and not a tag it forwards there. */
+  private isOnPremiseCandidate(candidate: ResearchGateCandidate): boolean {
+    return (
+      candidate.provider !== OLLAMA_CLOUD_PROVIDER &&
+      !CLOUD_FORWARDED_MODEL_TAG.test(candidate.modelAlias)
+    );
   }
 
   /**

@@ -22,7 +22,6 @@ import { ModeExecutionGatewayManager } from './mode-execution-gateway.manager';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { MODE_HISTORY_MESSAGE_LIMIT } from '../constants/chat-context-gateway.constants';
-import { parseJudgeModel } from '../../../common/utilities/judge-model-parse.utility';
 import { TokenLedgerContext } from '@claw/shared-types';
 import { ResearchEnricherManager } from './research-enricher.manager';
 import type { RepairMessageDto } from '../dto/repair-message.dto';
@@ -30,10 +29,12 @@ import type { ResearchOrchestrationResult } from '../types/research-enricher.typ
 import type { AnswerRepairResponse } from '../types/answer-repair.types';
 import type { AdvancedModelSelectionResolution } from '../types/advanced-model-selection.types';
 import type { ChatContextBundle } from '../types/chat-context-gateway.types';
-import { OLLAMA_PROVIDER } from '../../../common/constants';
 import { PAYG_WORKFLOW_ANSWER_REPAIR } from '../constants/payg.constants';
 
 import { resolveOrchestrationThread } from '../utilities/orchestration-thread.utility';
+import { resolveLabCallTarget } from '../utilities/lab-model-target.utility';
+import { userFacingErrorText } from '../utilities/provider-http-failure.utility';
+import { PROVIDER_REQUEST_FAILED_MESSAGE } from '../constants/provider-credit.constants';
 
 /**
  * Repairs an answer — with the conversation that produced it.
@@ -283,7 +284,7 @@ export class AnswerRepairManager {
   }
 
   private async handleBackgroundFailure(threadId: string, error: unknown): Promise<void> {
-    const msg = error instanceof Error ? error.message : 'Unknown error';
+    const msg = userFacingErrorText(error, PROVIDER_REQUEST_FAILED_MESSAGE);
     this.logger.error(`executeInBackground: repair failed for thread ${threadId} — ${msg}`);
     this.safeEmitStage(threadId, {
       label: 'Repair failed',
@@ -316,15 +317,13 @@ export class AnswerRepairManager {
     repairTypes: RepairType[],
     selection: AdvancedModelSelectionResolution,
   ): Promise<string> {
-    const model = selection.actualModel;
-    const parsed = parseJudgeModel(model);
-    const provider = parsed.provider ?? OLLAMA_PROVIDER;
+    const target = resolveLabCallTarget(selection.actualModel, selection);
 
     const response = await this.modeExecutionGateway.run({
       bundle: this.withRepairPersona(bundle, this.buildRepairPersona(repairTypes)),
       prompt: originalContent,
-      provider,
-      model: parsed.model.length > 0 ? parsed.model : model,
+      provider: target.provider,
+      model: target.model,
       ledgerContext: TokenLedgerContext.REPAIR,
       // A rewrite of an existing answer: the files are its background, read as notes.
       longIo: LongIoPolicy.NOTES,

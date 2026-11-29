@@ -35,6 +35,11 @@ const modelCostClassSchema = z.object({
   costClass: z.nativeEnum(ModelCostClass),
   isPriced: z.boolean(),
 });
+// True when the rates are the provider's dearest stand-in. Absent (an older routing) reads false.
+const modelPublishedPriceSchema = z.object({
+  isPriced: z.boolean(),
+  isFallbackRate: z.boolean().default(false),
+});
 
 @Injectable()
 export class ModelExposureClient {
@@ -70,6 +75,27 @@ export class ModelExposureClient {
       return costClass;
     } catch {
       return null;
+    }
+  }
+
+  /**
+   * True only when the model has a published price of its own: priced, and not the provider's
+   * dearest rate standing in. Fails CLOSED (false) when routing cannot answer. Never cached, so a
+   * price an administrator publishes or withdraws applies to the next call.
+   */
+  async hasPublishedPrice(provider: string, model: string): Promise<boolean> {
+    try {
+      const response = await httpRequest<unknown>({
+        url: `${AppConfig.get().ROUTING_SERVICE_URL}/api/v1/internal/router-models/costs/${encodeURIComponent(provider)}/${encodeURIComponent(model)}`,
+        method: HttpMethod.GET,
+        headers: { Authorization: buildInterServiceAuthHeader() },
+        timeoutMs: MODEL_EXPOSURE_TIMEOUT_MS,
+      });
+      const parsed = response.ok ? modelPublishedPriceSchema.safeParse(response.data) : null;
+      return parsed?.success === true && parsed.data.isPriced && !parsed.data.isFallbackRate;
+    } catch {
+      this.logger.error(`hasPublishedPrice: routing unreachable ${provider}/${model}`);
+      return false;
     }
   }
 
