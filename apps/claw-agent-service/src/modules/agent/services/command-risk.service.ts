@@ -23,6 +23,12 @@ import {
   DUAL_WRITE_COMMAND_PREVIEW_LENGTH,
 } from '../../../common/constants/capability.constants';
 import { compilePolicyPattern } from '../../../common/utilities/policy-regex.utility';
+import { assertPolicyInputCheckable } from '../../../common/utilities/policy-input-limit.utility';
+import {
+  createPatternBudget,
+  runWithinPatternBudget,
+} from '../../../common/utilities/pattern-budget.utility';
+import type { PatternBudget } from '../../../common/types/pattern-budget.types';
 import { CapabilityDualWriteMetricsService } from './capability-dual-write-metrics.service';
 import { CapabilityRiskService } from './capability-risk.service';
 import { PolicyRepository } from '../repositories/policy.repository';
@@ -53,11 +59,13 @@ export class CommandRiskService implements OnModuleInit {
 
   async assess(command: string): Promise<RiskAssessment> {
     const policies = await this.repo.findActive();
-    const legacyResult = this.evaluate(command, policies);
+    const budget = createPatternBudget();
+    const commandRules = policies.filter((policy) => this.isCommandRule(policy));
+    const legacyResult = this.evaluate(command, commandRules, budget);
     if (this.dualWriteEnabled()) {
       // Fire-and-forget parallel call; never block the legacy path on
       // capability service errors. Divergence is logged for soak.
-      void this.compareAgainstCapabilityPath(command, legacyResult);
+      void this.compareAgainstCapabilityPath(command, legacyResult, budget);
     }
     return legacyResult;
   }
@@ -81,19 +89,23 @@ export class CommandRiskService implements OnModuleInit {
   private async compareAgainstCapabilityPath(
     command: string,
     legacy: RiskAssessment,
+    budget: PatternBudget,
   ): Promise<void> {
     const commandPreview = command.slice(0, DUAL_WRITE_COMMAND_PREVIEW_LENGTH);
     try {
-      const capabilityResult = await this.capabilityRiskService.assess({
-        capabilityClass: CapabilityClass.TERMINAL,
-        capabilityOperation: CapabilityOperation.SPAWN,
-        targetDescriptor: { command },
-        payload: {},
-        blastRadius: CapabilityBlastRadius.USER_SCOPE,
-        reversibility: CapabilityReversibility.IRREVERSIBLE,
-        userId: 'dual-write-comparison',
-        deviceId: 'dual-write-comparison',
-      });
+      const capabilityResult = await this.capabilityRiskService.assess(
+        {
+          capabilityClass: CapabilityClass.TERMINAL,
+          capabilityOperation: CapabilityOperation.SPAWN,
+          targetDescriptor: { command },
+          payload: {},
+          blastRadius: CapabilityBlastRadius.USER_SCOPE,
+          reversibility: CapabilityReversibility.IRREVERSIBLE,
+          userId: 'dual-write-comparison',
+          deviceId: 'dual-write-comparison',
+        },
+        budget,
+      );
       this.metrics.recordDecision({
         commandPreview,
         legacyDecision: this.legacyToCapabilityStatus(legacy),
@@ -109,7 +121,24 @@ export class CommandRiskService implements OnModuleInit {
     }
   }
 
-  private evaluate(command: string, policies: AccessPolicy[]): RiskAssessment {
+  /**
+   * Which stored rows are terminal command rules (ADR-029): a row with no
+   * capability class. A TERMINAL row counts when it has a pattern; without one it
+   * has only a matcher, and an empty pattern would match every command. Rows of
+   * other classes also carry an empty pattern: read here, their DENY rules once
+   * rejected every command.
+   */
+  private isCommandRule(policy: AccessPolicy): boolean {
+    const isTerminalPattern =
+      String(policy.capabilityClass) === String(CapabilityClass.TERMINAL) && policy.pattern !== '';
+    return policy.capabilityClass === null || isTerminalPattern;
+  }
+
+  private evaluate(
+    command: string,
+    policies: AccessPolicy[],
+    budget: PatternBudget,
+  ): RiskAssessment {
     const reasons: string[] = [];
     const baseScore = this.heuristicBaseScore(command, reasons);
     const acc: EvaluationAccumulator = {
@@ -119,7 +148,7 @@ export class CommandRiskService implements OnModuleInit {
       reasons,
     };
     for (const policy of policies) {
-      if (!this.safeMatch(policy.pattern, command)) continue;
+      if (!this.safeMatch(policy.pattern, command, budget)) continue;
       this.applyMatch(acc, policy);
       if ((policy.kind as PolicyKind) === PolicyKind.DENY) break;
     }
@@ -128,7 +157,10 @@ export class CommandRiskService implements OnModuleInit {
 
   private applyMatch(acc: EvaluationAccumulator, policy: AccessPolicy): void {
     acc.reasons.push(`Policy "${policy.name}" matched (${policy.kind})`);
-    acc.matchedPolicy ??= policy;
+    // A DENY decides, whatever matched before it; otherwise the first match does.
+    if (acc.matchedPolicy === null || (policy.kind as PolicyKind) === PolicyKind.DENY) {
+      acc.matchedPolicy = policy;
+    }
     if (policy.riskScore > acc.riskScore) acc.riskScore = policy.riskScore;
     const policyLabel = policy.riskLabel as RiskLabel;
     if (this.rankOf(policyLabel) > this.rankOf(acc.riskLabel)) {
@@ -190,14 +222,23 @@ export class CommandRiskService implements OnModuleInit {
     return score >= RISK_SCORE_MEDIUM_THRESHOLD ? RiskLabel.MEDIUM : RiskLabel.LOW;
   }
 
-  private safeMatch(pattern: string, command: string): boolean {
+  private safeMatch(pattern: string, command: string, budget: PatternBudget): boolean {
+    const compiled = this.compileOrNull(pattern);
+    if (compiled === null) return false;
+    // Not inside a try: a command that is over-long, or that a rule cannot check
+    // in time, is refused, never "no match".
+    assertPolicyInputCheckable(pattern, command);
+    return runWithinPatternBudget(budget, () => compiled.test(command));
+  }
+
+  private compileOrNull(pattern: string): RegExp | null {
     try {
-      return compilePolicyPattern(pattern).test(command);
+      return compilePolicyPattern(pattern);
     } catch (error) {
       this.logger.warn(
         `Invalid policy regex "${pattern}": ${error instanceof Error ? error.message : 'unknown'}`,
       );
-      return false;
+      return null;
     }
   }
 }

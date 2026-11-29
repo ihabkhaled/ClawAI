@@ -1,3 +1,5 @@
+import type { PatternBudget } from './pattern-budget.types';
+
 export type RecipeExpressionContext = {
   params: Record<string, unknown>;
   steps: Record<string, { output: Record<string, unknown> }>;
@@ -15,4 +17,4 @@ export type RecipeToken =
     }
   | { kind: 'PAREN'; value: '(' | ')' };
 
-export type RecipeParserCursor = { i: number; tokens: RecipeToken[] };
+export type RecipeParserCursor = { i: number; tokens: RecipeToken[]; budget: PatternBudget };

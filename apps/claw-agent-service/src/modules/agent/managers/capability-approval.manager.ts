@@ -6,6 +6,8 @@ import { CAPABILITY_QUEUE_EXPIRY_MINUTES_DEFAULT } from '../../../common/constan
 import { CapabilityClass } from '../../../common/enums/capability-class.enum';
 import { CapabilityInvocationStatus } from '../../../common/enums/capability-invocation-status.enum';
 import { BusinessException } from '../../../common/errors/business.exception';
+import { createPatternBudget } from '../../../common/utilities/pattern-budget.utility';
+import type { PatternBudget } from '../../../common/types/pattern-budget.types';
 import { EntityNotFoundException } from '../../../common/errors/entity-not-found.exception';
 import { CapabilityInvocationRepository } from '../repositories/capability-invocation.repository';
 import { PolicyRepository } from '../repositories/policy.repository';
@@ -56,12 +58,17 @@ export class CapabilityApprovalManager {
     private readonly rabbitMQ: RabbitMQService,
   ) {}
 
-  async propose(userId: string, dto: ProposeCapabilityDto): Promise<CapabilityProposalResult> {
+  async propose(
+    userId: string,
+    dto: ProposeCapabilityDto,
+    budget: PatternBudget = createPatternBudget(),
+  ): Promise<CapabilityProposalResult> {
     const deviceAge = await this.repo.deviceAgeDays(dto.deviceId);
     const userClassCount = await this.repo.countForUserClass(userId, dto.capabilityClass);
     const orgIds = await this.policyRepo.findOrgIdsForUser(userId);
     const assessment = await this.riskService.assess(
       this.toAssessmentInput(userId, dto, deviceAge, userClassCount, orgIds),
+      budget,
     );
     const expiresAt = new Date(Date.now() + CAPABILITY_QUEUE_EXPIRY_MINUTES_DEFAULT * 60 * 1000);
     const created = await this.repo.create(this.toCreateInput(userId, dto, assessment, expiresAt));

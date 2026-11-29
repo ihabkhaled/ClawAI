@@ -18,7 +18,13 @@ export const RECIPE_PARAM_NAME_PATTERN = /^[a-z][a-z0-9_]*$/;
 
 export const RECIPE_DSL_SCHEMA_VERSION = '1';
 
+/** Why a `~=` was not run. The failed step's `errorMessage` starts with the code. */
+export const RECIPE_PATTERN_REFUSED_CODE = 'RECIPE_PATTERN_REFUSED';
+export const RECIPE_PATTERN_INPUT_TOO_LONG_CODE = 'RECIPE_PATTERN_INPUT_TOO_LONG';
+export const RECIPE_PATTERN_TIMED_OUT_CODE = 'RECIPE_PATTERN_TIMED_OUT';
+
 export const RECIPE_PATH_REGEX =
+  // eslint-disable-next-line security/detect-unsafe-regex -- every repetition starts with ".", which no segment can hold; the source is at most 500 characters
   /^\$(params|steps)\.[a-zA-Z_][a-zA-Z0-9_-]*(\.[a-zA-Z_][a-zA-Z0-9_-]*|\.\d+)*/;
 
 /**
@@ -26,8 +32,7 @@ export const RECIPE_PATH_REGEX =
  * the DSL step does not declare them. Conservative defaults — most
  * non-trivial steps should override these on a per-step basis.
  */
-export const RECIPE_DEFAULT_BLAST: CapabilityBlastRadius =
-  CapabilityBlastRadius.SINGLE_RESOURCE;
+export const RECIPE_DEFAULT_BLAST: CapabilityBlastRadius = CapabilityBlastRadius.SINGLE_RESOURCE;
 
 export const RECIPE_DEFAULT_REVERSIBILITY: CapabilityReversibility =
   CapabilityReversibility.COMPENSATABLE;

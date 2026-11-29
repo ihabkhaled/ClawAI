@@ -54,3 +54,35 @@ export const SAML_QUOTE = '"';
 
 /** What an attribute's name is written after, inside its opening tag. */
 export const SAML_ATTRIBUTE_NAME_MARKER = 'Name="';
+
+/** A certificate fingerprint as it is stored and compared: SHA-256, 64 hex characters. */
+export const SAML_FINGERPRINT_PATTERN = /^[0-9a-f]{64}$/;
+
+/** The longest spelling of a fingerprint the metadata route reads (95 with colons). */
+export const SAML_FINGERPRINT_INPUT_MAX_LENGTH = 200;
+
+/**
+ * The strict reader's grammar. Both are sticky (tried at one position only) and
+ * their neighbouring character classes never overlap, so they read in linear time.
+ */
+// eslint-disable-next-line security/detect-unsafe-regex -- sticky; the optional part starts with ":", which the part before cannot match
+export const SAML_XML_NAME_PATTERN = /[A-Za-z_][\w.-]*(?::[A-Za-z_][\w.-]*)?/y;
+export const SAML_XML_ATTRIBUTE_PATTERN =
+  // eslint-disable-next-line security/detect-unsafe-regex -- sticky; neighbouring character classes never overlap
+  /\s+([A-Za-z_][\w.-]*(?::[A-Za-z_][\w.-]*)?)="([^"<>]*)"/y;
+export const SAML_XML_DECLARATION_START = '<?xml ';
+export const SAML_XML_DECLARATION_END = '?>';
+
+/** A real response has a few dozen elements, a few deep. */
+export const SAML_XML_MAX_ELEMENTS = 5000;
+export const SAML_XML_MAX_DEPTH = 32;
+
+/** The attributes an XML signature reference can resolve to. */
+export const SAML_ID_ATTRIBUTES: readonly string[] = ['ID', 'Id', 'id', 'xml:id'];
+
+export const SAML_SIGNATURE_METHOD_RSA_SHA256 = 'http://www.w3.org/2001/04/xmldsig-more#rsa-sha256';
+export const SAML_DIGEST_METHOD_SHA256 = 'http://www.w3.org/2001/04/xmlenc#sha256';
+export const SAML_ALLOWED_TRANSFORMS: readonly string[] = [
+  'http://www.w3.org/2000/09/xmldsig#enveloped-signature',
+  'http://www.w3.org/2001/10/xml-exc-c14n#',
+];

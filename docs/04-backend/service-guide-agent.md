@@ -426,6 +426,136 @@ closing tag instead of searching for it, so the same texts take 5 ms and 20 ms. 
 comparison against the old patterns on 6,080,840 generated texts found no difference, and the spec now times four such
 shapes at 1,000,000 characters.
 
-**Not covered.** A pattern an administrator or a user writes (`~=` in a recipe, an access-policy `contentRegex`) is run by
-the engine on up to 100 kB; only the nested-quantifier check guards it. `verifySamlSignature` never compares
-`acceptedFingerprintsSha256`; fix that before the callback creates a session.
+Patterns that a person writes, and the SAML signature check, were not part of that work; see the sections below.
+
+## Written patterns: input and time limits (2026-11-29)
+
+A recipe `~=` (any signed-in user; the pattern may also be a parameter or an earlier step's output), the access-policy
+regexes (the `pattern` column on terminal commands, every `*Regex` key of `targetMatcherJson`) and the policy globs run
+on the JavaScript engine. A pattern that is not run to an answer is **refused**: nothing is truncated, and it is never
+read as "no match", so it cannot walk past a DENY rule or reach an AUTO_APPROVE.
+
+| Limit                                        | Value                                   | Constant (`policy-regex.constants.ts`) |
+| -------------------------------------------- | --------------------------------------- | -------------------------------------- |
+| Text a regex or `~=` runs on                 | 4,096 characters (globs have no length) | `MAX_POLICY_INPUT_LENGTH`              |
+| One bounded run (a regex, `~=` or glob list) | 100 ms                                  | `PATTERN_RUN_TIMEOUT_MS`               |
+| Time inside patterns for one request         | 250 ms                                  | `PATTERN_REQUEST_BUDGET_MS`            |
+| Bounded runs for one request                 | 2,000                                   | `PATTERN_REQUEST_MAX_RUNS`             |
+
+| Where                   | What the caller gets                                                                                                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Capability or command   | HTTP 413 `POLICY_INPUT_TOO_LONG` (`agent.policy.input_too_long`) or 422 `POLICY_CHECK_TIMED_OUT` (`agent.policy.check_timed_out`); nothing stored or published                                   |
+| Recipe `when` with `~=` | The step is **FAILED** (not SKIPPED: a skipped step satisfies the steps after it) with `RECIPE_PATTERN_INPUT_TOO_LONG`, `RECIPE_PATTERN_TIMED_OUT` or `RECIPE_PATTERN_REFUSED` in `errorMessage` |
+| Recipe step proposal    | The step fails with `POLICY_INPUT_TOO_LONG` or `POLICY_CHECK_TIMED_OUT`                                                                                                                          |
+
+`on_error` applies to a refused step, except that **a refusal is never retried**: the same values would be refused again
+and every retry starts with a fresh budget, so a step that asks for a retry fails the run. `~=` also applies the policy
+pattern check (256 characters, no nested quantifiers); before, it ran any pattern. A pattern that does not parse still
+reads as `when = false`. The length limit applies only where a regex would run; 4,096 is the command limit of the
+command routes, so no valid terminal command is refused by it. The only active regex matchers on the dev database are the
+two seeded `binaryNameRegex` rules (PROCESS). File writes use globs.
+
+**One budget per request.** A command assessment shares it with its dual-write comparison. One pass of the recipe runner
+(`advance`) shares it between every ready step's `when` and the policy check of every proposal, so 100 slow steps cost
+the same 250 ms as three.
+
+**How the time limit works** (`pattern-budget.utility.ts`). `node:vm` `runInContext(..., { timeout })` is only the
+watchdog: its script is the constant `task()`, and no pattern or text is compiled as code. V8 stops a backtracking
+regex in the middle: on Node 24 (Windows) and Node 26 (the container), before and after native compilation, every slow
+shape below was stopped at 100 to 111 ms against 100 ms, and 100 interrupts in a row all fired. No dependency was added.
+The budget is charged for time **inside** the pattern only. The watchdog's start-up (about 0.1 ms idle) waits for a free
+processor: with all 28 cores busy a trivial bounded run took 17 ms median, and charging that refused an ordinary
+command. The run count bounds it instead.
+
+**Measured through the services** (Windows host, 2026-11-29):
+
+| Case                                                   | Result                                    |
+| ------------------------------------------------------ | ----------------------------------------- |
+| One slow rule, or one slow `~=`                        | refused after 107 to 116 ms               |
+| 200 slow rules (the first refusal ends the request)    | refused after 107 to 111 ms               |
+| 400 rules that each pass (quadratic, 4,000 characters) | refused after 262 to 266 ms               |
+| 3,000 trivial rules (the run cap)                      | refused after 320 to 369 ms               |
+| Seeded rules, idle: command / 4,096 characters / file  | median 2.9 / 8.4 / 0.9 ms, no refusal     |
+| Seeded rules, all cores busy: 100 assessments          | no refusal; median 155 / 157 / 52 ms      |
+| 100 file-delete assessments on one budget, idle / busy | no refusal; 400 runs, 12 to 23 ms charged |
+
+**So one request holds the event loop for at most about 0.4 s of pattern work** (250 ms inside patterns plus watchdog
+start-up for at most 2,000 runs; the worst measured was 369 ms). Live through nginx, a recipe dry run with 40 steps of
+`(a|a)*$`: every one `RECIPE_PATTERN_TIMED_OUT`, the run settled within 523 ms of the start call, and the slowest of 12
+other requests made meanwhile took 336 ms (median 8 ms).
+
+**Not covered.** The bound is per request, not across requests. Runs are synchronous on the event loop, so someone who
+sends many slow requests can still slow the service; the global throttle is the only limit on that. Moving pattern runs
+to a worker thread would take them off the loop. A timeout is wall-clock time, so a pattern preempted for most of 100 ms
+on an overloaded host is refused too (fail closed; not seen in the loaded runs above).
+
+Why a length limit alone was not enough (one run on hostile text, Node 24; the nested-quantifier check allows all):
+
+| Shape                         | 1,024                        | 4,096 | 100,000 |
+| ----------------------------- | ---------------------------- | ----- | ------- |
+| Quadratic (`a.*b`, `\s+$`)    | 0.3 ms                       | 5 ms  | 2.8 s   |
+| Cubic (`a.*a.*b`, `\s*\s*!$`) | 0.13 s                       | 7.1 s | not run |
+| Quartic (`a.*a.*a.*b`)        | over 2 s from 512 characters |       |         |
+
+| Shape                                              | Length that passes 1 s |
+| -------------------------------------------------- | ---------------------- |
+| `(a\|a)*$`, `(a*)+$`, `(a{1,}){1,}$`, `(\w\|\d)+$` | 25 to 27 characters    |
+| `^(a\|a?)+$`, `(a\|aa)+$`                          | 26 and 38 characters   |
+| `^a*` repeated 12 times, then `b$`                 | 25 characters          |
+
+## Which policies apply to a terminal command (2026-11-29)
+
+`CommandRiskService` reads only **terminal command rules** (ADR-029): rows with no `capabilityClass`, and `TERMINAL`
+rows that have a pattern. Before, it read every active row. The capability seeds have an empty pattern, which matches
+every command, so the DENY `deny-process-kill-pid-1` (priority 990) rejected **every ordinary command** as 100/CRITICAL,
+and hid the real `curl | sh`, shutdown and `chmod 777` rules behind its name (reproduced on the dev stack through
+`POST /agent/commands`). A matching DENY now also decides whatever matched before it; before, a DENY of lower priority
+than a matching ALLOW or AUTO_APPROVE did not block (no seeded rule was placed that way).
+
+Seeded rows that apply: the 13 of `policy.constants.ts`, and `catch-all-capability-pending`. After the fix, through the
+real route: ordinary commands are `PENDING_APPROVAL`; `pwd`, `git status` and `node --version` are auto-approved; the six
+DENY rules reject under their own names. `ls` is **not** auto-approved: the nested-quantifier check refuses the
+`auto-approve-ls` pattern, so it never runs (left as it is; it fails safe).
+
+**Unclear intent, left in place.** `catch-all-capability-pending` has no class, so ADR-029 makes it a command rule, but
+it is seeded with the capability rules and worded for them ("anything not matched by class-specific policies"). It is an
+ALLOW: it cannot deny or approve. Its one effect on commands is a floor of risk 40 / MEDIUM, `pwd` included, and its
+name as the matched policy of unmatched commands. The capability path never reads it (it queries one class at a time).
+
+## SAML sign-in verification (2026-11-29)
+
+Before this change the callback trusted whatever key the response carried, never compared
+`acceptedFingerprintsSha256`, and never checked the digest: a response signed with the caller's own key, or a genuine one
+with its NameID rewritten, was accepted. Now every one of these must hold, or the answer is 401
+`SAML_VERIFICATION_FAILED` with the reason in the `SamlService` log line only:
+
+| Check                                                                                 | Reason when it fails                |
+| ------------------------------------------------------------------------------------- | ----------------------------------- |
+| Response and assertion name the saved `expectedIssuer`                                | `missing_issuer`, `issuer_mismatch` |
+| The organization saved at least one fingerprint                                       | `no_trusted_certificate_configured` |
+| One readable, wrapping-proof shape (below)                                            | `unsupported_response:<what>`       |
+| The key arrives as an X509 certificate (a bare public key is refused) with an RSA key | `certificate_invalid`               |
+| SHA-256 of that certificate is a saved one                                            | `certificate_not_trusted`           |
+| `SignedInfo` is signed by it (RSA-SHA256)                                             | `signature_invalid`                 |
+| `DigestValue` is the SHA-256 of the assertion with its `Signature` cut out            | `assertion_digest_mismatch`         |
+
+The shape: strict XML (`saml-strict-xml.utility.ts`: no comments, CDATA, DOCTYPE or processing instructions, no `<` or
+`>` in an attribute value, one root), one `Assertion`, one `Signature` directly inside it, one `Reference` naming that
+assertion's unique `ID`, only the enveloped-signature and exclusive-C14N transforms, one `NameID` under
+`Assertion > Subject` without entities. NameID and attributes are read from the digested bytes only.
+
+Fingerprints are accepted with colons, spaces and capitals and stored as 64 lower-case hex characters. **Organizations
+that saved none are refused until they save one**; `POST .../sso/metadata` still accepts a body without any.
+
+**Limits, stated plainly.**
+
+- There is **no XML canonicalization**. The bytes are checked as received, so only a response that already arrives in
+  the signed form passes. **No real identity provider (Okta, Entra, Auth0) has been verified**; expect
+  `signature_invalid`, `assertion_digest_mismatch` or `unsupported_response` from one that reformats on the wire, signs
+  only the `Response`, or signs both. That is fail closed. Production SSO needs a maintained SAML library.
+- `NotOnOrAfter`, audience, recipient, `InResponseTo` and replay are **not checked**. **Nothing may create a session
+  from this callback** until they are. Nothing does today.
+
+Live (dev stack through nginx, 2026-11-29): a forged response to an SSO-enabled organization with no saved fingerprint
+answered 401 in 61 ms with `reason=no_trusted_certificate_configured`. Cost: 0.15 ms for a genuine response, about 40 ms
+for 1 MB of hostile XML (service function, not through HTTP; the HTTP body limit is about 100 kB).

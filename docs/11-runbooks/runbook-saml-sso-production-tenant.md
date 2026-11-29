@@ -2,7 +2,14 @@
 
 **Audience:** Fleet/Org administrators bringing their tenant onto ClawAI
 **Service:** `claw-agent-service` Stream 40 — `FleetModule` + `SamlController`
-**Status:** Mock IdP harness live-tested 2026-05-09; production-tenant rollout requires the steps in this doc.
+**Status (2026-11-29):** NOT ready for a production tenant. Only responses from the mock IdP are verified. Read the
+box below before configuring anything.
+
+> The verifier does **no XML canonicalization**: it accepts a response only when the IdP sends `SignedInfo` and the
+> assertion byte for byte in the form it signed. **Okta, Entra, Auth0, Keycloak and Google Workspace are unverified.**
+> It does not check `NotOnOrAfter`, audience, recipient, `InResponseTo` or replay, and the callback requires `organizationSlug` beside `SAMLResponse`, which
+> an IdP's form POST does not send. Nothing creates a session from it, and nothing may until these are fixed. The IdP-side steps
+> in section 2 are kept for that work.
 
 ---
 
@@ -13,12 +20,16 @@
 - Controller: [apps/claw-agent-service/src/modules/fleet/controllers/saml.controller.ts](../../apps/claw-agent-service/src/modules/fleet/controllers/saml.controller.ts)
 - Mock IdP harness: `qa/saml-mock-idp.mjs` — a local, gitignored script (`qa/*` is not committed), so it exists only on a machine that has it.
 
-The verifier is intentionally library-free: a forward-scan extractor (`saml-xml-scan.utility.ts`) + Node `crypto.createVerify`. It accepts SAML responses from Okta, Microsoft Entra ID (formerly Azure AD), Auth0, Keycloak, Google Workspace, and any other SAML 2.0 IdP that signs the response with RSA-SHA256.
+The verifier is library-free: a strict forward-only XML reader (`saml-strict-xml.utility.ts`), the wrapping checks in
+`saml-signed-assertion.utility.ts` and Node `crypto`. It refuses, with 401, unless the organization saved the
+certificate's SHA-256 fingerprint, that certificate signed `SignedInfo` (RSA-SHA256) and the digest covers the one
+assertion the NameID and attributes are read from. All reasons:
+[service guide](../04-backend/service-guide-agent.md#saml-sign-in-verification-2026-11-29).
 
 ## 1. Prerequisites
 
 - Admin access to your IdP tenant (Okta / Entra / Auth0).
-- Admin JWT for ClawAI (any user with the `ADMIN` role on the org).
+- A ClawAI JWT of an OWNER or ADMIN of that organization (a platform admin who is not a member gets 404).
 - An ACS URL: `https://<your-claw-host>/api/v1/agent/organizations/<org-slug>/sso/callback`.
 - An entityId for ClawAI: `claw-fleet-<org-slug>` (free-form; must match what the IdP sends back).
 
@@ -80,7 +91,8 @@ openssl x509 -in idp-cert.pem -noout -fingerprint -sha256 \
   | tr -d ':' | awk -F= '{print tolower($2)}'
 ```
 
-The output is a 64-char hex string (no colons, lowercase). Save as `IDP_CERT_SHA256`.
+The output is a 64-char hex string. Save as `IDP_CERT_SHA256`. The route also accepts the colon and capital spelling
+`openssl` prints. Without a saved fingerprint every sign-in is refused.
 
 ## 4. ClawAI-side wiring
 
@@ -105,7 +117,7 @@ curl -fsS -X POST $CLAW/api/v1/agent/organizations/acme/sso/metadata \
   -H 'content-type: application/json' \
   -d "{
     \"expectedIssuer\": \"$IDP_ISSUER\",
-    \"x509CertSha256\": \"$IDP_CERT_SHA256\"
+    \"acceptedFingerprintsSha256\": [\"$IDP_CERT_SHA256\"]
   }"
 # Expected: HTTP 204 No Content
 ```
@@ -114,61 +126,53 @@ curl -fsS -X POST $CLAW/api/v1/agent/organizations/acme/sso/metadata \
 
 ## 5. Verify
 
-1. Configure the IdP's app to log a test user in.
-2. Hit the IdP login URL → IdP sends `SAMLResponse` POST to the ClawAI callback.
-3. Watch `claw-agent-service` logs (`./scripts/claw.sh logs claw-agent-service | grep saml`) — expect a single info-level entry per callback, no error.
-4. Response body: `{ nameId: "<user-email>", orgId: "<id>", attributes: [{name, values}, ...] }`.
-5. The frontend's downstream session creation (in `claw-auth-service`) consumes `nameId` to mint a Claw JWT.
+1. Send a response as JSON `{"organizationSlug":"<slug>","SAMLResponse":"<base64>"}` to the callback.
+2. Success is 200 `{ nameId, orgId, attributes }`. It creates no user and no session.
+3. A refusal is logged as `handleCallback: SAML verification failed slug=<slug> reason=<reason>`.
 
 ## 6. Troubleshooting
 
-| Symptom                           | Likely cause                                             | Fix                                                                                                                              |
-| --------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| HTTP 400 `INVALID_SAML_RESPONSE`  | Base64 not URL-decoded, or response truncated            | Confirm IdP is using POST binding (not Redirect); body should be a single line of base64                                         |
-| HTTP 401 `SAML_SIGNATURE_INVALID` | Wrong cert fingerprint                                   | Re-compute SHA-256 with the section-3 command; double-check it matches the IdP's _active_ signing cert (not the encryption cert) |
-| HTTP 401 `SAML_ISSUER_MISMATCH`   | `expectedIssuer` doesn't match the response's `<Issuer>` | Look at the IdP response's `<saml:Issuer>` element; copy verbatim — including any trailing slash                                 |
-| HTTP 200 but `attributes: []`     | IdP not configured to send claims                        | Add an `email` and `role` claim mapping in the IdP app config                                                                    |
-| Cert rotation breaks logins       | IdP rolled to a new signing key                          | Run section-3 against the new PEM and re-`POST` `/sso/metadata`                                                                  |
+Every verification failure is HTTP 401 with code `SAML_VERIFICATION_FAILED`; read `reason=` in the log.
+
+| `reason=`                           | Meaning and fix                                                                                                                                                |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `issuer_mismatch`                   | `expectedIssuer` is not the `<saml:Issuer>` of both the response and the assertion; copy it verbatim                                                           |
+| `no_trusted_certificate_configured` | No fingerprint is saved: run section 3 and section 4 step 3                                                                                                    |
+| `certificate_not_trusted`           | The response is signed with another certificate. Check the IdP's **active signing** certificate yourself. Never copy the fingerprint out of a failing response |
+| `certificate_invalid`               | `X509Certificate` is not a certificate (a bare public key is refused), or its key is not RSA                                                                   |
+| `signature_invalid`                 | `SignedInfo` was not signed by that key, or arrived in another form than it was signed in                                                                      |
+| `assertion_digest_mismatch`         | The assertion changed after signing, or it needs canonicalization, which this verifier does not do                                                             |
+| `unsupported_response:<what>`       | A shape the verifier refuses: comments, two assertions or signatures, a signature on the `Response`, SHA-1                                                     |
+
+HTTP 403 `SSO_DISABLED`: no metadata is saved. HTTP 400 `SAML_SLUG_MISMATCH`: the body and path slugs differ. HTTP 429:
+the callback allows 30 requests a minute per address.
 
 ## 7. Cert rotation
 
-Most IdPs roll signing certs every 1–2 years. ClawAI stores ONE fingerprint per org, so on a rotation:
-
-1. Download the new cert PEM from your IdP admin console.
-2. Run section-3 to compute its sha256.
-3. `POST /sso/metadata` with the new fingerprint (replaces the old one).
-4. Test a fresh login. Old sessions stay valid (the verifier only matters at login-time).
-
-For zero-downtime rotation, briefly accept _both_ fingerprints — pass them as a comma-separated string to `x509CertSha256` until the IdP is fully cut over to the new key. (The verifier accepts a comma-separated list.)
+`acceptedFingerprintsSha256` holds up to 10 fingerprints. For a rotation with no gap, `POST /sso/metadata` with both the
+old and the new one, switch the IdP, then post again with only the new one. Each post replaces the whole setting.
 
 ## 8. Testing without an IdP tenant
 
-`qa/saml-mock-idp.mjs` generates a self-signed cert + valid SAML response on demand. The full flow:
+`qa/saml-mock-idp.mjs` makes a throwaway key and self-signed certificate and signs a response:
 
 ```bash
-# 1. Get an admin JWT (same as above)
+# 1. Get a JWT and create the organization (section 4, steps 1 and 2)
 
-# 2. Create an org
-curl -fsS -X POST $CLAW/api/v1/agent/organizations \
-  -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
-  -d '{"slug":"qa-org","name":"QA Org"}'
-
-# 3. Generate a mock IdP response
+# 2. Generate a mock IdP response
 IDP=$(node qa/saml-mock-idp.mjs --user qa@org.test --org qa-org)
-ISSUER=$(echo "$IDP" | jq -r .expectedIssuer)
-CERT_FP=$(echo "$IDP" | jq -r .metadata.x509CertSha256)
-SAML=$(echo "$IDP" | jq -r .samlResponseBase64)
 
-# 4. Register the mock metadata
+# 3. Save its issuer and certificate fingerprint
 curl -fsS -X POST $CLAW/api/v1/agent/organizations/qa-org/sso/metadata \
   -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
-  -d "{\"expectedIssuer\":\"$ISSUER\",\"x509CertSha256\":\"$CERT_FP\"}"
+  -d "$(echo "$IDP" | jq -c .ssoMetadata)"
 
-# 5. Fire the callback
+# 4. Fire the callback
+SAML=$(echo "$IDP" | jq -r .samlResponseBase64)
 curl -fsS -X POST $CLAW/api/v1/agent/organizations/qa-org/sso/callback \
   -H 'content-type: application/json' \
   -d "{\"organizationSlug\":\"qa-org\",\"SAMLResponse\":\"$SAML\"}"
-# → 200 { nameId, orgId, attributes: [...] }
+# 200 { nameId, orgId, attributes: [...] }
 ```
 
-Live-verified end-to-end on 2026-05-09. The IdP-tenant section above is the _only_ delta between dev/staging and production.
+Each run makes a new key, so step 3 has to be repeated with each new response.

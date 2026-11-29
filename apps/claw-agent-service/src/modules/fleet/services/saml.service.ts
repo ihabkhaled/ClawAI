@@ -44,7 +44,7 @@ export class SamlService {
     const org = await this.loadEnabledOrg(organizationSlug);
     const meta = this.requireSsoMetadata(org.ssoMetadataJson as Prisma.JsonValue, organizationSlug);
     const parsed = parseSamlResponse(dto.SAMLResponse);
-    const result: SamlVerificationResult = verifySamlSignature(parsed, meta.expectedIssuer);
+    const result: SamlVerificationResult = verifySamlSignature(parsed, meta);
     if (!result.ok) {
       this.logger.warn(
         `handleCallback: SAML verification failed slug=${organizationSlug} reason=${result.reason}`,

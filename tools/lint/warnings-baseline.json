@@ -3,16 +3,8 @@
     "apps/claw-agent-service/src/app/pipes/zod-validation.pipe.ts": {
       "security/detect-object-injection": 1
     },
-    "apps/claw-agent-service/src/common/constants/recipe.constants.ts": {
-      "security/detect-unsafe-regex": 1
-    },
     "apps/claw-agent-service/src/common/utilities/cron-expression.utility.ts": {
       "security/detect-object-injection": 2
-    },
-    "apps/claw-agent-service/src/common/utilities/recipe-expression.utility.ts": {
-      "security/detect-non-literal-regexp": 1,
-      "security/detect-unsafe-regex": 1,
-      "unicorn/prefer-ternary": 1
     },
     "apps/claw-agent-service/src/common/utilities/risk-status.utility.ts": {
       "unicorn/prefer-ternary": 1
@@ -47,13 +39,6 @@
     "apps/claw-agent-service/src/modules/agent/services/agent-command.service.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-agent-service/src/modules/agent/services/capability-risk.service.ts": {
-      "security/detect-unsafe-regex": 1,
-      "unicorn/prefer-ternary": 2
-    },
-    "apps/claw-agent-service/src/modules/agent/services/command-risk.service.ts": {
-      "unicorn/prefer-ternary": 2
-    },
     "apps/claw-agent-service/src/modules/agent/services/device-code.service.ts": {
       "unicorn/prefer-ternary": 1
     },
@@ -66,18 +51,8 @@
     "apps/claw-agent-service/src/modules/fleet/constants/runner-policy.constants.ts": {
       "security/detect-unsafe-regex": 1
     },
-    "apps/claw-agent-service/src/modules/fleet/utilities/saml-verifier.utility.ts": {
-      "security/detect-non-literal-regexp": 2,
-      "unicorn/prefer-string-replace-all": 2
-    },
     "apps/claw-agent-service/src/modules/marketplace/repositories/marketplace.repository.ts": {
       "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-agent-service/src/modules/recipes/managers/__tests__/recipe-runner.manager.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-agent-service/src/modules/recipes/managers/recipe-runner.manager.ts": {
-      "unicorn/prefer-ternary": 2
     },
     "apps/claw-agent-service/src/modules/recipes/services/__tests__/recipe.service.spec.ts": {
       "sort-imports": 1

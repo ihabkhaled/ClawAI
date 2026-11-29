@@ -19,7 +19,13 @@ import {
   type RecipeRunStep,
   type RecipeRunStepStatus,
 } from '../../../generated/prisma';
-import { evaluateRecipeExpression } from '../../../common/utilities/recipe-expression.utility';
+import {
+  evaluateRecipeExpression,
+  RecipeExpressionRefusedError,
+} from '../../../common/utilities/recipe-expression.utility';
+import { PolicyCheckRefusedException } from '../../../common/errors/policy-check-refused.exception';
+import { createPatternBudget } from '../../../common/utilities/pattern-budget.utility';
+import type { PatternBudget } from '../../../common/types/pattern-budget.types';
 import { RecipeRepository } from '../repositories/recipe.repository';
 import { RecipeRunRepository } from '../repositories/recipe-run.repository';
 import { dslFromJson } from '../utilities/dsl-cast.utility';
@@ -155,7 +161,15 @@ export class RecipeRunnerManager {
 
   // ---------------------------------------------------------------------------
 
-  private async advance(runId: string): Promise<void> {
+  /**
+   * One pass over a run, started by one request or event. Every pattern it runs,
+   * in `when` expressions and in the policy check of each proposal, draws on one
+   * time budget, however many steps are ready.
+   */
+  private async advance(
+    runId: string,
+    budget: PatternBudget = createPatternBudget(),
+  ): Promise<void> {
     const run = await this.runRepo.findRunByIdInternal(runId);
     if (run === null) return;
     if (RecipeRunRepository.RUN_TERMINAL.has(run.status)) return;
@@ -187,12 +201,12 @@ export class RecipeRunnerManager {
 
     // Propose every ready step concurrently.
     const results = await Promise.all(
-      ready.map((step) => this.processStep(run, recipe, dsl, params, step)),
+      ready.map((step) => this.processStep(run, recipe, dsl, params, step, budget)),
     );
-    // If any step was SKIPPED synchronously, re-run advance to check
+    // If any step was SKIPPED or FAILED synchronously, re-run advance to check
     // whether the run can now reach a terminal state.
-    if (results.includes(ProcessStepResult.SKIPPED)) {
-      await this.advance(runId);
+    if (results.some((result) => result !== ProcessStepResult.PROPOSED)) {
+      await this.advance(runId, budget);
     }
   }
 
@@ -232,6 +246,7 @@ export class RecipeRunnerManager {
     dsl: RecipeDsl,
     params: Record<string, unknown>,
     stepRow: RecipeRunStep,
+    budget: PatternBudget,
   ): Promise<ProcessStepResult> {
     const dslStep = findStepById(dsl, stepRow.stepId);
     if (dslStep === undefined) {
@@ -239,7 +254,14 @@ export class RecipeRunnerManager {
       return ProcessStepResult.FAILED;
     }
     const ctx = await this.buildContext(run.id, params);
-    if (dslStep.when !== undefined && !this.evaluateWhen(dslStep.when, ctx)) {
+    const wanted = dslStep.when === undefined || this.evaluateWhen(dslStep.when, ctx, budget);
+    // A `when` that could not be checked is a failure, not a skip: a SKIPPED
+    // step satisfies the steps after it, and they must not run on a guess.
+    if (wanted instanceof RecipeExpressionRefusedError) {
+      await this.handleStepFailure(stepRow, `${wanted.code}: ${wanted.message}`, false);
+      return ProcessStepResult.FAILED;
+    }
+    if (!wanted) {
       await this.runRepo.updateStep(stepRow.id, {
         status: 'SKIPPED',
         completedAt: new Date(),
@@ -248,14 +270,11 @@ export class RecipeRunnerManager {
       this.logger.debug(`processStep: stepId=${dslStep.id} when=false → SKIPPED`);
       return ProcessStepResult.SKIPPED;
     }
-    await this.proposeStep(run, recipe, dsl, ctx, stepRow, dslStep);
+    await this.proposeStep(run, recipe, ctx, stepRow, dslStep, budget);
     // Dry-run synchronously completes the step inside proposeStep —
     // return SKIPPED so the outer advance() loop re-checks readiness
     // and propagates the synthesised output to downstream steps.
-    if (run.dryRun) {
-      return ProcessStepResult.SKIPPED;
-    }
-    return ProcessStepResult.PROPOSED;
+    return run.dryRun ? ProcessStepResult.SKIPPED : ProcessStepResult.PROPOSED;
   }
 
   private async completeDryRunStep(
@@ -278,11 +297,19 @@ export class RecipeRunnerManager {
     );
   }
 
-  private evaluateWhen(when: string, ctx: RecipeExpressionContext): boolean {
+  private evaluateWhen(
+    when: string,
+    ctx: RecipeExpressionContext,
+    budget: PatternBudget,
+  ): boolean | RecipeExpressionRefusedError {
     try {
-      const result = evaluateRecipeExpression(when, ctx);
+      const result = evaluateRecipeExpression(when, ctx, budget);
       return Boolean(result);
     } catch (error) {
+      if (error instanceof RecipeExpressionRefusedError) {
+        this.logger.warn(`evaluateWhen: refused (${error.code}): ${error.message}`);
+        return error;
+      }
       this.logger.warn(
         `evaluateWhen: '${when}' threw — treating as false: ${(error as Error).message}`,
       );
@@ -293,10 +320,10 @@ export class RecipeRunnerManager {
   private async proposeStep(
     run: RecipeRun,
     recipe: Recipe,
-    _dsl: RecipeDsl,
     ctx: RecipeExpressionContext,
     stepRow: RecipeRunStep,
     dslStep: RecipeStep,
+    budget: PatternBudget,
   ): Promise<void> {
     const target = resolvePlaceholders(dslStep.target, ctx) as Record<string, unknown>;
     const payload = resolvePlaceholders(dslStep.payload ?? {}, ctx) as Record<string, unknown>;
@@ -305,18 +332,22 @@ export class RecipeRunnerManager {
       return;
     }
     try {
-      const proposal = await this.approvalManager.propose(run.userId, {
-        deviceId: run.deviceId,
-        capabilityClass: dslStep.capabilityClass as CapabilityClass,
-        capabilityOperation: dslStep.capabilityOperation as CapabilityOperation,
-        targetDescriptor: target,
-        payload,
-        blastRadius: RECIPE_DEFAULT_BLAST,
-        reversibility: RECIPE_DEFAULT_REVERSIBILITY,
-        requiredScopes: [],
-        recipeRunId: run.id,
-        metadata: { recipeId: recipe.id, stepId: dslStep.id },
-      });
+      const proposal = await this.approvalManager.propose(
+        run.userId,
+        {
+          deviceId: run.deviceId,
+          capabilityClass: dslStep.capabilityClass as CapabilityClass,
+          capabilityOperation: dslStep.capabilityOperation as CapabilityOperation,
+          targetDescriptor: target,
+          payload,
+          blastRadius: RECIPE_DEFAULT_BLAST,
+          reversibility: RECIPE_DEFAULT_REVERSIBILITY,
+          requiredScopes: [],
+          recipeRunId: run.id,
+          metadata: { recipeId: recipe.id, stepId: dslStep.id },
+        },
+        budget,
+      );
       const md = this.metadata(stepRow);
       await this.runRepo.updateStep(stepRow.id, {
         status: 'RUNNING',
@@ -343,15 +374,25 @@ export class RecipeRunnerManager {
       this.logger.error(
         `proposeStep: failed to propose stepId=${dslStep.id}: ${(error as Error).message}`,
       );
-      await this.handleStepFailure(stepRow, (error as Error).message);
+      const refused = error instanceof PolicyCheckRefusedException;
+      const reason = refused ? error.code : (error as Error).message;
+      await this.handleStepFailure(stepRow, reason, !refused);
     }
   }
 
   /**
    * Single point of failure handling. Routes the failed step through
    * its declared `on_error` policy, then advances the run.
+   *
+   * `retryable` is false for a refused pattern check: the same values would be
+   * refused again, and every retry starts a pass with a fresh pattern budget. A
+   * step that asks for a retry then fails the run, as an exhausted retry does.
    */
-  private async handleStepFailure(stepRow: RecipeRunStep, errorMessage: string): Promise<void> {
+  private async handleStepFailure(
+    stepRow: RecipeRunStep,
+    errorMessage: string,
+    retryable = true,
+  ): Promise<void> {
     const run = await this.runRepo.findRunByIdInternal(stepRow.recipeRunId);
     if (run === null) return;
     const recipe = await this.recipeRepo.findByIdForUser(run.recipeId, run.userId);
@@ -368,7 +409,7 @@ export class RecipeRunnerManager {
       await this.markStepFailed(stepRow, errorMessage);
       return; // run stays RUNNING; siblings continue
     }
-    if (typeof policy === 'object' && 'retry' in policy) {
+    if (retryable && typeof policy === 'object' && 'retry' in policy) {
       await this.scheduleRetry(stepRow, policy.retry, errorMessage);
       return;
     }

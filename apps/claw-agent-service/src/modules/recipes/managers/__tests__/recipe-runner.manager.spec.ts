@@ -167,6 +167,8 @@ describe('RecipeRunnerManager', () => {
           targetDescriptor: { path: '/home/u/Documents/x.txt' },
           recipeRunId: 'run1',
         }),
+        // The pass's shared pattern budget.
+        expect.objectContaining({ spentMs: expect.any(Number) }),
       );
     });
 
@@ -290,6 +292,7 @@ describe('RecipeRunnerManager', () => {
           targetDescriptor: { path: '/tmp/out.txt' },
           payload: { contentBase64: 'aGVsbG8=' },
         }),
+        expect.objectContaining({ spentMs: expect.any(Number) }),
       );
     });
 

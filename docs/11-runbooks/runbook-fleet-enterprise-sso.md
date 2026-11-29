@@ -4,95 +4,63 @@
 > Added: 2026-05-24
 
 ClawAgent's fleet layer (`apps/claw-agent-service/src/modules/fleet/`)
-ships with a SAML 2.0 verifier and a mock IdP harness validated
-end-to-end on the local stack. This runbook covers what operators must
-do to wire a real production IdP (Okta, Microsoft Entra, Auth0) plus
-the device-governance levers available today.
+ships a SAML 2.0 response check and a mock IdP harness.
 
-## SAML verifier — what's in the box
+> **Not ready for a production identity provider (2026-11-29).** The check does no XML canonicalization and has not
+> been verified against Okta, Microsoft Entra or Auth0. It does not check `NotOnOrAfter`, audience, recipient,
+> `InResponseTo` or replay. The callback creates no user and no session, and nothing may build one on it until those
+> are done. Full list of checks and reason codes:
+> [service guide, SAML sign-in verification](../04-backend/service-guide-agent.md#saml-sign-in-verification-2026-11-29).
 
-| Component                                          | Status                                                          |
-| -------------------------------------------------- | --------------------------------------------------------------- |
-| `utilities/saml-verifier.utility.ts`               | Real RSA-SHA256 verify via `node:crypto`, no `passport-saml`    |
-| `services/saml.service.ts` + `saml.controller.ts`  | `/organizations/:slug/sso/metadata` + `/sso/callback` endpoints |
-| `qa/saml-mock-idp.mjs`                             | Generates a key pair, signs a SAML response, posts to callback  |
-| Org-scoped SSO toggle (`Organization.ssoEnabled`)  | Live since Round 7                                              |
-| Org-scoped IdP metadata XML                        | Live; pasted into `/sso/metadata` per org                       |
-| Just-in-time user provisioning                     | Live; new users created on first successful callback            |
+## SAML verifier: what exists
 
-The mock IdP test (Round 8 evidence) exercises every code path of the
-production flow EXCEPT the actual cross-network handshake. That gap is
-what this runbook closes.
+| Component                                         | Status                                                                                  |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `utilities/saml-verifier.utility.ts`              | RSA-SHA256 via `node:crypto`: pinned certificate, signature and assertion digest        |
+| `services/saml.service.ts` + `saml.controller.ts` | `/organizations/:slug/sso/metadata` + `/sso/callback` endpoints                         |
+| `qa/saml-mock-idp.mjs`                            | Makes a key and certificate, signs a response, prints the metadata to save (not posted) |
+| Org-scoped SSO toggle (`Organization.ssoEnabled`) | Set by saving metadata                                                                  |
+| Org-scoped IdP settings (`ssoMetadataJson`)       | JSON: `expectedIssuer` + `acceptedFingerprintsSha256`. No metadata XML is read          |
+| Just-in-time user provisioning and role mapping   | **Not built.** The callback returns `nameId`, `orgId` and `attributes` only             |
 
-## Production IdP rollout
+## Registering an identity provider
 
-### Step 1 — pull IdP metadata
+### Step 1: get two values from the IdP
 
-Every IdP exposes a SAML Service Provider metadata XML. ClawAgent
-consumes the metadata at one URL per tenant.
-
-- **Okta**: Admin Console → Applications → ClawAgent app → Sign On
-  → Identity Provider metadata. Save as `<tenant>-okta.xml`.
-- **Microsoft Entra (Azure AD)**: Enterprise applications → ClawAgent
-  → Single sign-on → SAML Signing Certificate → Federation Metadata
-  XML.
-- **Auth0**: Applications → ClawAgent → Addons → SAML2 → Identity
-  Provider Metadata.
-
-### Step 2 — register the metadata with ClawAgent
+The exact `<saml:Issuer>` string, and the SHA-256 fingerprint of the **active signing** certificate:
 
 ```bash
-# As an admin user in the target organization
+openssl x509 -in idp-signing-cert.pem -noout -fingerprint -sha256
+```
+
+### Step 2: save them
+
+```bash
+# As an OWNER or ADMIN of the organization. Colons and capitals are accepted.
 curl -X POST \
-  -H "Authorization: Bearer <admin JWT>" \
-  -H "Content-Type: application/xml" \
-  -d @<tenant>-okta.xml \
-  https://api.clawai.dev/api/v1/agent/organizations/<org-slug>/sso/metadata
+  -H "Authorization: Bearer <JWT>" \
+  -H "Content-Type: application/json" \
+  -d '{"expectedIssuer":"<issuer>","acceptedFingerprintsSha256":["AB:CD:..."]}' \
+  https://<your-claw-host>/api/v1/agent/organizations/<org-slug>/sso/metadata
 ```
 
-This sets `Organization.ssoMetadataXml` and computes the
-`signingCertFingerprint` server-side; future callbacks for that org
-verify against this pinned fingerprint, so a man-in-the-middle that
-serves a forged metadata XML cannot succeed.
+204 on success. **With no fingerprint saved every sign-in is refused.** Organizations configured before 2026-11-29
+without one must run this again. The list holds up to 10, so save the old and the new one during a certificate rotation.
+Whoever can call this route decides which certificate is trusted.
 
-### Step 3 — assertion consumer service URL
-
-Give the IdP the ACS URL:
+### Step 3: assertion consumer service URL
 
 ```
-https://api.clawai.dev/api/v1/agent/organizations/<org-slug>/sso/callback
+https://<your-claw-host>/api/v1/agent/organizations/<org-slug>/sso/callback
 ```
 
-For Okta / Entra / Auth0, this is the "Sign-On URL" or "Reply URL"
-field. ClawAgent expects POST-binding (the IdP HTTP-POSTs the signed
-assertion).
+The route requires `organizationSlug` in the body beside `SAMLResponse`, which an IdP's HTTP-POST form does not send, so an IdP cannot
+post to it directly today.
 
-### Step 4 — test the round trip
+### Step 4: read the result
 
-```bash
-# Open the IdP-initiated SSO URL in a browser; the IdP redirects you
-# to /sso/callback, which validates the assertion, creates / re-uses
-# the user, and returns a ClawAI session JWT.
-open "https://<idp-host>/app/clawagent/sso"
-```
-
-A successful callback log line is `[saml] verified assertion for
-nameId=<email> orgId=<id>`. A failed verify logs the specific
-failure (signature mismatch, expired NotOnOrAfter, etc.) — paste it
-into the support ticket if rolling back.
-
-### Step 5 — JIT provisioning + role mapping
-
-By default, a successful SAML callback creates a new ClawAI user
-(ROLE=OPERATOR) and adds them as an OrganizationMember of the matching
-org with role=MEMBER. To override:
-
-- Pass a `groups` SAML attribute. If it contains `clawai-admins`, the
-  user is added as OWNER.
-- Pass a `claw_role` SAML attribute (`ADMIN` / `OPERATOR` / `VIEWER`)
-  to set the platform-level user role.
-
-These mappings are tunable in `services/saml.service.ts:applyAssertionAttributes`.
+200 returns `{ nameId, orgId, attributes }`. A refusal is 401 `SAML_VERIFICATION_FAILED`; the reason is only in the
+log line `handleCallback: SAML verification failed slug=<slug> reason=<reason>`.
 
 ## Device governance
 
@@ -101,8 +69,8 @@ The desktop agent fleet is governed via:
 1. **Per-org default policies** seeded at org-create time
    (`PolicyRepository.findActiveForCapabilityClass(class, orgIds)`).
    Org-scoped policies override the global default; the highest
-   `priority` field wins. Edit via the existing
-   `POST /agent/policies` endpoint with `orgId` set.
+   `priority` field wins. There is no HTTP route that creates or edits an
+   `AccessPolicy`; rows come from the startup seeds or the database.
 2. **Device matrix** — `GET /agent/organizations/:id/devices` (V2
    Stream 07) lists every Device row whose owner is a member of the
    org. Includes `lastSeenAt`, `status`, `agentVersion`, paired-OS, and
@@ -118,18 +86,18 @@ The desktop agent fleet is governed via:
 
 ## Rollback procedure
 
-If a production IdP rollout breaks the SSO callback:
+If the SSO callback has to be turned off:
 
-1. **Disable SSO** for the affected org:
+1. **Disable SSO** for the affected organization:
    ```sql
-   UPDATE "Organization" SET "ssoEnabled" = false WHERE id = '<orgId>';
+   UPDATE organizations SET "ssoEnabled" = false WHERE id = '<orgId>';
    ```
-   All members fall back to email/password login until the metadata
-   issue is fixed.
-2. **Don't delete `ssoMetadataXml`** — keep it so the failed
-   fingerprint is preserved for debugging.
-3. Capture the failing callback request body + claw-agent-service log
-   lines tagged `[saml]`, file with your IdP vendor support.
+   The callback then answers 403 `SSO_DISABLED`. Email and password sign-in does not depend on it.
+2. Keep `ssoMetadataJson` for debugging.
+3. Collect the `SamlService` log line with its `reason=`. Never paste a whole SAML response into a ticket: it holds
+   personal data.
+
+Do not fix a refusal by weakening a check.
 
 ## See also
 

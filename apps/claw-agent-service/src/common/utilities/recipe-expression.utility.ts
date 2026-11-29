@@ -12,7 +12,16 @@
  *      • string match ~= "regex"
  *  - No function calls. No member-of-Object literal. No template strings.
  *    No bracket-access in input strings (only via path nodes).
- *  - All inputs come from a Zod-validated DSL string ≤ 500 chars.
+ *  - All inputs come from a Zod-validated DSL string ≤ 500 chars. The VALUES
+ *    do not: the text and the pattern of `~=` may be a parameter or an earlier
+ *    step's output.
+ *  - `~=` runs a pattern only after it passes `compilePolicyPattern` (256
+ *    characters, no nested quantifiers) on at most `MAX_POLICY_INPUT_LENGTH`
+ *    characters, and under the time limits of `runWithinPatternBudget` (that
+ *    check and that length do not make every pattern fast). Otherwise it throws
+ *    `RecipeExpressionRefusedError`: it never answers true or false for
+ *    something it did not check. `node:vm` is only the timer there; the
+ *    expression itself is never evaluated as code.
  *
  * Tested with 30+ injection vectors (constructor.constructor("…")(),
  * polluted prototypes, base64-encoded payloads). Any token outside the
@@ -21,12 +30,26 @@
 
 import { Logger } from '@nestjs/common';
 
-import { RECIPE_PATH_REGEX } from '../constants/recipe.constants';
+import {
+  MAX_POLICY_INPUT_LENGTH,
+  MAX_POLICY_PATTERN_LENGTH,
+} from '../constants/policy-regex.constants';
+import {
+  RECIPE_PATH_REGEX,
+  RECIPE_PATTERN_INPUT_TOO_LONG_CODE,
+  RECIPE_PATTERN_REFUSED_CODE,
+  RECIPE_PATTERN_TIMED_OUT_CODE,
+} from '../constants/recipe.constants';
+import { PolicyPatternTimeoutException } from '../errors/policy-pattern-timeout.exception';
+import { createPatternBudget, runWithinPatternBudget } from './pattern-budget.utility';
+import { hasSuspiciousNestedQuantifier } from './nested-quantifier.utility';
+import { compilePolicyPattern } from './policy-regex.utility';
 import type {
   RecipeParserCursor as Cursor,
   RecipeExpressionContext,
   RecipeToken as Token,
 } from '../types/recipe-parser.types';
+import type { PatternBudget } from '../types/pattern-budget.types';
 
 export type { RecipeExpressionContext } from '../types/recipe-parser.types';
 
@@ -34,6 +57,56 @@ const logger = new Logger('RecipeExpressionUtility');
 
 export class RecipeExpressionParseError extends Error {}
 export class RecipeExpressionEvalError extends Error {}
+
+/** A `~=` that was not run because it cannot be run safely. */
+export class RecipeExpressionRefusedError extends RecipeExpressionEvalError {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function matchRecipePattern(text: string, pattern: string, budget: PatternBudget): boolean {
+  if (pattern.length > MAX_POLICY_PATTERN_LENGTH || hasSuspiciousNestedQuantifier(pattern)) {
+    throw new RecipeExpressionRefusedError(
+      RECIPE_PATTERN_REFUSED_CODE,
+      `The ~= pattern is longer than ${String(MAX_POLICY_PATTERN_LENGTH)} characters or has nested quantifiers`,
+    );
+  }
+  let compiled: RegExp;
+  try {
+    compiled = compilePolicyPattern(pattern);
+  } catch {
+    throw new RecipeExpressionEvalError('Invalid regex on right side of ~=');
+  }
+  if (text.length > MAX_POLICY_INPUT_LENGTH) {
+    throw new RecipeExpressionRefusedError(
+      RECIPE_PATTERN_INPUT_TOO_LONG_CODE,
+      `The ~= text has ${String(text.length)} characters; the limit is ${String(MAX_POLICY_INPUT_LENGTH)}`,
+    );
+  }
+  return testWithinBudget(compiled, text, budget);
+}
+
+/** Any failure to finish is a refusal: the caller must not read it as "false". */
+function testWithinBudget(compiled: RegExp, text: string, budget: PatternBudget): boolean {
+  try {
+    return runWithinPatternBudget(budget, () => compiled.test(text));
+  } catch (error) {
+    if (error instanceof PolicyPatternTimeoutException) {
+      throw new RecipeExpressionRefusedError(
+        RECIPE_PATTERN_TIMED_OUT_CODE,
+        'The ~= pattern did not finish within the pattern time limit',
+      );
+    }
+    throw new RecipeExpressionRefusedError(
+      RECIPE_PATTERN_REFUSED_CODE,
+      'The ~= pattern could not be run',
+    );
+  }
+}
 
 /**
  * Tokeniser — purposely strict; anything unexpected throws.
@@ -310,12 +383,7 @@ function evalEquality(c: Cursor, ctx: RecipeExpressionContext): unknown {
       if (typeof left !== 'string' || typeof right !== 'string') {
         throw new RecipeExpressionEvalError('~= requires both sides string');
       }
-      try {
-        const re = new RegExp(right);
-        left = re.test(left);
-      } catch {
-        throw new RecipeExpressionEvalError('Invalid regex on right side of ~=');
-      }
+      left = matchRecipePattern(left, right, c.budget);
     }
   }
 }
@@ -354,12 +422,13 @@ function evalOr(c: Cursor, ctx: RecipeExpressionContext): unknown {
 export function evaluateRecipeExpression(
   source: string,
   context: RecipeExpressionContext,
+  budget: PatternBudget = createPatternBudget(),
 ): unknown {
   if (source.length > 500) {
     throw new RecipeExpressionParseError('Expression exceeds 500-char cap');
   }
   const tokens = tokenise(source);
-  const cursor: Cursor = { i: 0, tokens };
+  const cursor: Cursor = { i: 0, tokens, budget };
   const value = evalOr(cursor, context);
   if (cursor.i !== tokens.length) {
     logger.warn(`Trailing tokens after expression at ${String(cursor.i)}`);
@@ -376,10 +445,8 @@ export function evaluateRecipeExpression(
 export function resolveRecipePath(source: string, context: RecipeExpressionContext): unknown {
   const trimmed = source.trim();
   const match = trimmed.match(
+    // eslint-disable-next-line security/detect-unsafe-regex -- every repetition starts with ".", which no segment can hold
     /^\$(params|steps)\.[a-zA-Z_][a-zA-Z0-9_-]*(\.[a-zA-Z_][a-zA-Z0-9_-]*|\.\d+)*$/,
   );
-  if (match === null) {
-    return undefined;
-  }
-  return resolvePath(trimmed.slice(1).split('.'), context);
+  return match === null ? undefined : resolvePath(trimmed.slice(1).split('.'), context);
 }

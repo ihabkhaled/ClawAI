@@ -91,6 +91,9 @@ rate window, never reads the body into the prompt, and answers one 401 for every
 - CommandRiskService scores every createCommand: heuristic base score + highest-priority
   policy match. DENY → REJECTED + blockedByPolicy. AUTO_APPROVE → APPROVED + autoApproved.
 - New event: agent.policy_violated (published on DENY).
+- Commands read only rules with no capability class, plus `TERMINAL` rules with a pattern (never the other capability
+  rows, whose empty pattern matches everything: that rejected every command until 2026-11-29). A matching DENY always
+  decides.
 - Default policies in src/common/constants/policy.constants.ts (admin-editable later).
 
 ## Commands
@@ -220,10 +223,13 @@ code on thousands of small generated texts and times 200,000 hostile characters 
   (`BANNED_TERMINAL_PATTERNS` entries are `{ source, test }`; a finding still prints the old pattern's `source`).
 
 Never put an old pattern back. A new check on text a user, a model or a fetched page controls is a scan helper with a
-parity spec, or a pattern with no unbounded `*` or `+` that can be retried from many starts. Patterns that an
-administrator or a user WRITES (`~=` in a recipe, an access-policy regex) still run on the engine: only the
-nested-quantifier check guards them.
+parity spec, or a pattern with no unbounded `*` or `+` that can be retried from many starts.
 
-**Known gap (not a regex).** `verifySamlSignature` accepts a response that is signed by the key the response itself
-carries and names the expected issuer; `acceptedFingerprintsSha256` is stored and never compared. Nothing creates a
-session from the callback yet; compare the fingerprint before anything does.
+**Patterns a person writes** (`~=`, access-policy regexes, policy globs) run only through `runWithinPatternBudget`
+(100 ms a run, 250 ms and 2,000 runs a request); regexes and `~=` also stop at 4,096 characters. A refusal
+(`PolicyCheckRefusedException`, `RecipeExpressionRefusedError`) is never caught as "no match" and never retried.
+`node:vm` is only the timer. The bound is per request: they still run on the main thread.
+
+**SAML** needs a saved certificate fingerprint, a valid signature and a matching assertion digest. There is no XML
+canonicalization, and expiry, audience, recipient and replay are unchecked, so create no session from the callback.
+See the service guide.

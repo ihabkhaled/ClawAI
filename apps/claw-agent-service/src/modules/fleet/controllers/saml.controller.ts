@@ -28,12 +28,13 @@ export class SamlController {
   }
 
   /**
-   * SAML POST-binding callback. Public — the IdP signs the response and
-   * the verifier checks the signature against the org's stored
-   * `ssoMetadataJson.expectedIssuer`. The response payload is
-   * intentionally minimal (just the validated nameId + attributes); a
-   * production rollout layers this with session creation in
-   * claw-auth-service.
+   * SAML POST-binding callback. Public — the IdP signs the response and the
+   * verifier requires the org's saved issuer AND a certificate whose SHA-256
+   * fingerprint the org saved, with the signature covering the returned
+   * identity (`saml-verifier.utility.ts`; none saved means refused). The
+   * response payload is intentionally minimal (just the validated nameId +
+   * attributes). Nothing may create a session from it yet: conditions and
+   * replay are not checked.
    */
   @Post('callback')
   @AgentAuthRateLimit(AgentAuthRateLimitPolicy.SSO_CALLBACK)

@@ -23,6 +23,8 @@ import { CapabilityReversibility } from '../../../common/enums/capability-revers
 import { PolicyKind } from '../../../common/enums/policy-kind.enum';
 import { RiskLabel } from '../../../common/enums/risk-label.enum';
 import { matchesCapabilityTarget } from '../../../common/utilities/policy-target-matcher.utility';
+import { createPatternBudget } from '../../../common/utilities/pattern-budget.utility';
+import type { PatternBudget } from '../../../common/types/pattern-budget.types';
 import { PolicyRepository } from '../repositories/policy.repository';
 import type { AccessPolicy } from '../../../generated/prisma';
 import type { TextPattern } from '../../../common/types/text-pattern.types';
@@ -43,19 +45,26 @@ export class CapabilityRiskService {
 
   constructor(private readonly policyRepo: PolicyRepository) {}
 
-  async assess(input: RiskAssessmentInput): Promise<RiskAssessmentResult> {
+  async assess(
+    input: RiskAssessmentInput,
+    budget: PatternBudget = createPatternBudget(),
+  ): Promise<RiskAssessmentResult> {
     const orgIds = input.orgIds ?? [];
     const policies = await this.policyRepo.findActiveForCapabilityClass(
       input.capabilityClass,
       orgIds,
     );
-    return this.evaluate(input, policies);
+    return this.evaluate(input, policies, budget);
   }
 
-  private evaluate(input: RiskAssessmentInput, policies: AccessPolicy[]): RiskAssessmentResult {
+  private evaluate(
+    input: RiskAssessmentInput,
+    policies: AccessPolicy[],
+    budget: PatternBudget,
+  ): RiskAssessmentResult {
     const reasons: string[] = [];
     const baseScore = this.computeHeuristicRiskScore(input, reasons);
-    const matched = this.matchFirstPolicy(input, policies, reasons);
+    const matched = this.matchFirstPolicy(input, policies, reasons, budget);
     const finalScore = this.combineScore(baseScore, matched);
     const finalLabel = this.labelFromScore(finalScore);
     const status = this.decideStatus(matched, finalScore);
@@ -175,11 +184,12 @@ export class CapabilityRiskService {
     input: RiskAssessmentInput,
     policies: AccessPolicy[],
     reasons: string[],
+    budget: PatternBudget,
   ): AccessPolicy | null {
     let firstAutoApprove: AccessPolicy | null = null;
     let firstAllow: AccessPolicy | null = null;
     for (const policy of policies) {
-      if (!this.targetMatches(policy, input)) {
+      if (!this.targetMatches(policy, input, budget)) {
         continue;
       }
       reasons.push(`policy:${policy.name}:${policy.kind}`);
@@ -195,7 +205,11 @@ export class CapabilityRiskService {
     return firstAutoApprove ?? firstAllow;
   }
 
-  private targetMatches(policy: AccessPolicy, input: RiskAssessmentInput): boolean {
+  private targetMatches(
+    policy: AccessPolicy,
+    input: RiskAssessmentInput,
+    budget: PatternBudget,
+  ): boolean {
     // capabilityClass must match (or null = legacy/global)
     if (
       policy.capabilityClass !== null &&
@@ -213,7 +227,7 @@ export class CapabilityRiskService {
     // structured target matcher (per-class json)
     if (policy.targetMatcherJson !== null && policy.targetMatcherJson !== undefined) {
       const matcher = policy.targetMatcherJson as Record<string, unknown>;
-      if (!matchesCapabilityTarget(matcher, input)) {
+      if (!matchesCapabilityTarget(matcher, input, budget)) {
         return false;
       }
     }

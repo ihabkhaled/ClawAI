@@ -1,7 +1,11 @@
 import { Logger } from '@nestjs/common';
 import picomatch from 'picomatch';
 
+import { POLICY_GLOB_OPTIONS } from '../constants/policy-regex.constants';
 import { CapabilityClass } from '../enums/capability-class.enum';
+import { createPatternBudget, runWithinPatternBudget } from './pattern-budget.utility';
+import { assertPolicyInputCheckable } from './policy-input-limit.utility';
+import type { PatternBudget } from '../types/pattern-budget.types';
 import type { RiskAssessmentInput } from '../../modules/agent/types/capability.types';
 
 const logger = new Logger('PolicyTargetMatcherUtility');
@@ -14,55 +18,69 @@ const logger = new Logger('PolicyTargetMatcherUtility');
  *
  * Hard rules:
  *  - Glob match uses picomatch with case-insensitive default for FS.
- *  - All regex matchers compile via `safeMatch` with try/catch — bad
+ *  - All regex matchers compile via `safeRegexTest` with try/catch — bad
  *    regex falls back to false (logged once).
+ *  - A regex never runs on more than `MAX_POLICY_INPUT_LENGTH` characters:
+ *    the call THROWS (`POLICY_INPUT_TOO_LONG`) instead of answering "no match",
+ *    so over-long input cannot walk past a DENY rule.
+ *  - Every regex and every glob list runs under the request's pattern time
+ *    budget (`runWithinPatternBudget`) and throws the same way on timeout.
  *  - Unknown matcher keys are ignored (forward-compat).
  */
 export function matchesCapabilityTarget(
   matcher: Record<string, unknown>,
   input: RiskAssessmentInput,
+  budget: PatternBudget = createPatternBudget(),
 ): boolean {
   switch (input.capabilityClass) {
     case CapabilityClass.FILESYSTEM:
-      return matchesFilesystem(matcher, input);
+      return matchesFilesystem(matcher, input, budget);
     case CapabilityClass.PROCESS:
-      return matchesProcess(matcher, input);
+      return matchesProcess(matcher, input, budget);
     case CapabilityClass.BROWSER:
-      return matchesBrowser(matcher, input);
+      return matchesBrowser(matcher, input, budget);
     case CapabilityClass.SCREEN:
-      return matchesScreen(matcher, input);
+      return matchesScreen(matcher, input, budget);
     case CapabilityClass.CLIPBOARD:
-      return matchesClipboard(matcher, input);
+      return matchesClipboard(matcher, input, budget);
     case CapabilityClass.APPLICATION:
-      return matchesApplication(matcher, input);
+      return matchesApplication(matcher, input, budget);
     case CapabilityClass.AUDIO:
-      return matchesAudio(matcher, input);
+      return matchesAudio(matcher, input, budget);
     default:
-      return matchesGeneric(matcher, input);
+      return matchesGeneric(matcher, input, budget);
   }
 }
 
-function matchesFilesystem(matcher: Record<string, unknown>, input: RiskAssessmentInput): boolean {
+function matchesFilesystem(
+  matcher: Record<string, unknown>,
+  input: RiskAssessmentInput,
+  budget: PatternBudget,
+): boolean {
   const path = readString(input.targetDescriptor, 'path');
   if (path === undefined) {
-    return matchesGeneric(matcher, input);
+    return matchesGeneric(matcher, input, budget);
   }
   const denyGlobs = readStringArray(matcher, 'pathDenyGlob');
-  if (denyGlobs !== undefined && globMatchesAny(denyGlobs, path)) {
+  if (denyGlobs !== undefined && globMatchesAny(denyGlobs, path, budget)) {
     return true;
   }
   const allowGlobs = readStringArray(matcher, 'pathGlob');
   if (allowGlobs !== undefined) {
-    return globMatchesAny(allowGlobs, path);
+    return globMatchesAny(allowGlobs, path, budget);
   }
   if (matcher['payloadFlag'] !== undefined) {
     const flagName = String(matcher['payloadFlag']);
     return Boolean(readUnknown(input.payload as Record<string, unknown>, flagName));
   }
-  return matchesGeneric(matcher, input);
+  return matchesGeneric(matcher, input, budget);
 }
 
-function matchesProcess(matcher: Record<string, unknown>, input: RiskAssessmentInput): boolean {
+function matchesProcess(
+  matcher: Record<string, unknown>,
+  input: RiskAssessmentInput,
+  budget: PatternBudget,
+): boolean {
   if (matcher['pidRange'] !== undefined) {
     const range = matcher['pidRange'] as [number, number];
     const pid = readNumber(input.targetDescriptor, 'pid');
@@ -76,7 +94,9 @@ function matchesProcess(matcher: Record<string, unknown>, input: RiskAssessmentI
       readString(input.targetDescriptor, 'binaryName') ??
       readString(input.targetDescriptor, 'binary') ??
       readString(input.targetDescriptor, 'command');
-    return binary === undefined ? false : safeRegexTest(String(matcher['binaryNameRegex']), binary);
+    return binary === undefined
+      ? false
+      : safeRegexTest(String(matcher['binaryNameRegex']), binary, budget);
   }
   if (matcher['managedByAgent'] === true) {
     return Boolean(input.targetDescriptor['managedByAgent']);
@@ -99,61 +119,85 @@ function matchesProcess(matcher: Record<string, unknown>, input: RiskAssessmentI
       typeof input.targetDescriptor['jobId'] === 'string';
     return !ownedJob;
   }
-  return matchesGeneric(matcher, input);
+  return matchesGeneric(matcher, input, budget);
 }
 
-function matchesBrowser(matcher: Record<string, unknown>, input: RiskAssessmentInput): boolean {
+function matchesBrowser(
+  matcher: Record<string, unknown>,
+  input: RiskAssessmentInput,
+  budget: PatternBudget,
+): boolean {
   const url = readString(input.targetDescriptor, 'url');
   if (url === undefined) {
-    return matchesGeneric(matcher, input);
+    return matchesGeneric(matcher, input, budget);
   }
   const denyGlobs = readStringArray(matcher, 'urlDenyGlob');
-  if (denyGlobs !== undefined && globMatchesAny(denyGlobs, url)) {
+  if (denyGlobs !== undefined && globMatchesAny(denyGlobs, url, budget)) {
     return true;
   }
   const allowGlobs = readStringArray(matcher, 'urlGlob');
-  if (allowGlobs !== undefined && !globMatchesAny(allowGlobs, url)) {
+  if (allowGlobs !== undefined && !globMatchesAny(allowGlobs, url, budget)) {
     return false;
   }
   return matcher['urlPathRegex'] !== undefined
-    ? safeRegexTest(String(matcher['urlPathRegex']), url)
-    : matchesGeneric(matcher, input);
+    ? safeRegexTest(String(matcher['urlPathRegex']), url, budget)
+    : matchesGeneric(matcher, input, budget);
 }
 
-function matchesScreen(matcher: Record<string, unknown>, input: RiskAssessmentInput): boolean {
+function matchesScreen(
+  matcher: Record<string, unknown>,
+  input: RiskAssessmentInput,
+  budget: PatternBudget,
+): boolean {
   if (matcher['activeAppDenyRegex'] !== undefined) {
     const app = readString(input.targetDescriptor, 'activeApp');
-    return app === undefined ? false : safeRegexTest(String(matcher['activeAppDenyRegex']), app);
+    return app === undefined
+      ? false
+      : safeRegexTest(String(matcher['activeAppDenyRegex']), app, budget);
   }
   return matcher['payloadHasRegion'] === true
     ? input.payload['regionDimensions'] !== undefined
-    : matchesGeneric(matcher, input);
+    : matchesGeneric(matcher, input, budget);
 }
 
-function matchesClipboard(matcher: Record<string, unknown>, input: RiskAssessmentInput): boolean {
+function matchesClipboard(
+  matcher: Record<string, unknown>,
+  input: RiskAssessmentInput,
+  budget: PatternBudget,
+): boolean {
   if (matcher['payloadFlag'] !== undefined) {
     const flag = String(matcher['payloadFlag']);
     return Boolean(readUnknown(input.payload, flag));
   }
-  return matchesGeneric(matcher, input);
+  return matchesGeneric(matcher, input, budget);
 }
 
-function matchesApplication(matcher: Record<string, unknown>, input: RiskAssessmentInput): boolean {
+function matchesApplication(
+  matcher: Record<string, unknown>,
+  input: RiskAssessmentInput,
+  budget: PatternBudget,
+): boolean {
   if (matcher['binaryNameRegex'] !== undefined) {
     const binary = readString(input.targetDescriptor, 'binaryName');
-    return binary !== undefined && safeRegexTest(String(matcher['binaryNameRegex']), binary);
+    return (
+      binary !== undefined && safeRegexTest(String(matcher['binaryNameRegex']), binary, budget)
+    );
   }
   if (matcher['windowTitleRegex'] !== undefined) {
     const title =
       readString(input.targetDescriptor, 'windowTitleRegex') ??
       readString(input.targetDescriptor, 'windowTitle');
     // Missing titles fail closed, including mandatory keystroke operations.
-    return title !== undefined && safeRegexTest(String(matcher['windowTitleRegex']), title);
+    return title !== undefined && safeRegexTest(String(matcher['windowTitleRegex']), title, budget);
   }
-  return matchesGeneric(matcher, input);
+  return matchesGeneric(matcher, input, budget);
 }
 
-function matchesAudio(matcher: Record<string, unknown>, input: RiskAssessmentInput): boolean {
+function matchesAudio(
+  matcher: Record<string, unknown>,
+  input: RiskAssessmentInput,
+  budget: PatternBudget,
+): boolean {
   if (matcher['routesToCloud'] === true) {
     return input.payload['routeToCloud'] === true;
   }
@@ -163,21 +207,25 @@ function matchesAudio(matcher: Record<string, unknown>, input: RiskAssessmentInp
       return false;
     }
     const globs = matcher['sourcePathGlob'] as string[];
-    return globMatchesAny(globs, path);
+    return globMatchesAny(globs, path, budget);
   }
-  return matchesGeneric(matcher, input);
+  return matchesGeneric(matcher, input, budget);
 }
 
-function matchesGeneric(matcher: Record<string, unknown>, input: RiskAssessmentInput): boolean {
+function matchesGeneric(
+  matcher: Record<string, unknown>,
+  input: RiskAssessmentInput,
+  budget: PatternBudget,
+): boolean {
   if (matcher['contentRegex'] !== undefined) {
     const haystack = `${JSON.stringify(input.targetDescriptor)}${JSON.stringify(input.payload)}`;
-    return safeRegexTest(String(matcher['contentRegex']), haystack);
+    return safeRegexTest(String(matcher['contentRegex']), haystack, budget);
   }
   if (matcher['recipientDomainRegex'] !== undefined) {
     const domain = readString(input.payload, 'recipientDomain');
     return domain === undefined
       ? false
-      : safeRegexTest(String(matcher['recipientDomainRegex']), domain);
+      : safeRegexTest(String(matcher['recipientDomainRegex']), domain, budget);
   }
   // No matcher keys — treat as catch-all match
   return Object.keys(matcher).length === 0;
@@ -203,25 +251,42 @@ function readStringArray(o: Record<string, unknown>, key: string): string[] | un
   return Array.isArray(v) && v.every((x) => typeof x === 'string') ? (v as string[]) : undefined;
 }
 
-function globMatchesAny(globs: string[], value: string): boolean {
-  for (const g of globs) {
-    try {
-      if (picomatch.isMatch(value, g, { nocase: true, dot: true })) {
-        return true;
-      }
-    } catch (error) {
-      logger.warn(`Bad glob "${g}": ${error instanceof Error ? error.message : 'unknown'}`);
-    }
-  }
-  return false;
+/** One bounded run for the whole list; a glob that does not compile is left out. */
+function globMatchesAny(globs: string[], value: string, budget: PatternBudget): boolean {
+  const usable = globs.filter((glob) => isUsableGlob(glob));
+  return (
+    usable.length > 0 &&
+    runWithinPatternBudget(budget, () =>
+      usable.some((glob) => picomatch.isMatch(value, glob, POLICY_GLOB_OPTIONS)),
+    )
+  );
 }
 
-function safeRegexTest(pattern: string, value: string): boolean {
+function isUsableGlob(glob: string): boolean {
+  try {
+    picomatch.makeRe(glob, POLICY_GLOB_OPTIONS);
+    return true;
+  } catch (error) {
+    logger.warn(`Bad glob "${glob}": ${error instanceof Error ? error.message : 'unknown'}`);
+    return false;
+  }
+}
+
+function safeRegexTest(pattern: string, value: string, budget: PatternBudget): boolean {
+  const compiled = compileMatcherRegex(pattern);
+  if (compiled === null) return false;
+  // Outside any try on purpose: a refusal must not read as "no match".
+  assertPolicyInputCheckable(pattern, value);
+  // Any error of the run propagates: a run that did not finish is never "no match".
+  return runWithinPatternBudget(budget, () => compiled.test(value));
+}
+
+function compileMatcherRegex(pattern: string): RegExp | null {
   try {
     // eslint-disable-next-line security/detect-non-literal-regexp
-    return new RegExp(pattern).test(value);
+    return new RegExp(pattern);
   } catch (error) {
     logger.warn(`Bad regex "${pattern}": ${error instanceof Error ? error.message : 'unknown'}`);
-    return false;
+    return null;
   }
 }

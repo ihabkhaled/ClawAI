@@ -1,7 +1,5 @@
-import { createSign, generateKeyPairSync } from 'node:crypto';
-
 import { elapsedMs } from '../../../../common/utilities/__tests__/text-samples.helper';
-import { parseSamlResponse, verifySamlSignature } from '../saml-verifier.utility';
+import { parseSamlResponse } from '../saml-verifier.utility';
 import { digestOfAnswers, samlSampleTexts } from './saml-samples.helper';
 
 function encode(xml: string): string {
@@ -161,42 +159,5 @@ describe('parseSamlResponse on hostile responses', () => {
     expect(parsed.attributes).toHaveLength(2_500);
     expect(parsed.attributes[2_499]).toEqual({ name: 'n', values: ['v'] });
     expect(elapsedMs(parseSamlResponse, encode(block.repeat(2_500)))).toBeLessThan(500);
-  });
-});
-
-describe('verifySamlSignature', () => {
-  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-  const certificate = publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
-  const signer = createSign('RSA-SHA256');
-  signer.update(SIGNED_INFO);
-  signer.end();
-  const signature = signer.sign(privateKey).toString('base64');
-
-  it('accepts a response whose SignedInfo was signed by the key it carries', () => {
-    const parsed = parseSamlResponse(encode(responseXml(signature, certificate)));
-    expect(verifySamlSignature(parsed, 'idp-one')).toEqual({
-      ok: true,
-      nameId: 'alice@acme.test',
-      attributes: [
-        { name: 'email', values: ['alice@acme.test'] },
-        { name: 'groups', values: ['a', 'b'] },
-        { name: 'empty', values: [] },
-      ],
-    });
-  });
-
-  it('refuses another issuer and a changed SignedInfo', () => {
-    const parsed = parseSamlResponse(encode(responseXml(signature, certificate)));
-    expect(verifySamlSignature(parsed, 'idp-two')).toEqual({
-      ok: false,
-      reason: 'issuer_mismatch',
-    });
-    const forged = parseSamlResponse(
-      encode(responseXml(signature, certificate).replace('URI=""', 'URI="#x"')),
-    );
-    expect(verifySamlSignature(forged, 'idp-one')).toEqual({
-      ok: false,
-      reason: 'signature_invalid',
-    });
   });
 });
