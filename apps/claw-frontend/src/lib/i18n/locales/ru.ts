@@ -5661,6 +5661,7 @@ export const ru: TranslationDictionary = {
         TRANSCRIPTION: 'Транскрипция',
         TRANSCRIPTION_READ: 'Чтение транскрипции аудио/видео',
         LIVE_INTELLIGENCE: 'Live Intelligence (анализ прямых трансляций)',
+        LIVE_ENHANCE: 'Улучшение карточки трансляции (выбранная модель)',
         VISION_HELPER: 'Помощник описания изображений',
         THREADS: 'Публикации Threads',
         TTS: 'Чтение вслух (синтез речи)',

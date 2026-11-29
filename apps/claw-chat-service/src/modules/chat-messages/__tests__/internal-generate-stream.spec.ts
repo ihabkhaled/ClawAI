@@ -648,3 +648,66 @@ describe('generateOnce (the buffered endpoint)', () => {
     expect(streamed.clamped).toBe(buffered.clamped);
   });
 });
+
+// Live "Enhance" is a user-billed model call with no model check anywhere upstream, so chat applies
+// its own send gate (plan model access, exposure, quota) before any money is held (2026-11-29).
+describe('internal generate: Live Enhance passes the plan send gate', () => {
+  const enhance: InternalGenerateArgs = {
+    userId: 'user-1',
+    requestId: 'enhance-1',
+    surface: PaygSurface.LIVE_ENHANCE,
+    provider: 'OLLAMA',
+    model: 'kimi-k2.6',
+    systemPrompt: 'sys',
+    userPrompt: 'improve this card',
+    workflow: 'live-enhance',
+  };
+  const setup = (gate: Mock) => {
+    vi.clearAllMocks();
+    appConfigGet.mockReturnValue(APP_CONFIG);
+    const access = Object.assign(createFakePaygAccessControl(), { assertCanSendMessage: gate });
+    httpRequest.mockResolvedValue(connector());
+    httpStream.mockResolvedValue(streamOk(...OLLAMA_ANSWER));
+    return { access, manager: buildExecution(access) };
+  };
+  const run = (manager: ChatExecutionManager, args: InternalGenerateArgs) =>
+    manager.generateOnceStream(args, {
+      signal: new AbortController().signal,
+      onActivity: vi.fn(),
+    });
+
+  it('checks the model before taking the hold', async () => {
+    const gate = vi.fn().mockResolvedValue({});
+    const { access, manager } = setup(gate);
+
+    await run(manager, enhance);
+
+    expect(gate).toHaveBeenCalledWith('user-1', {
+      provider: 'OLLAMA',
+      model: 'kimi-k2.6',
+      promptTokens: expect.any(Number),
+    });
+    expect(gate.mock.invocationCallOrder[0] ?? 0).toBeLessThan(
+      access.reserveCredit.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it('holds and calls nothing when the plan refuses the model', async () => {
+    const refusal = new BusinessException('not on your plan', 'MODEL_NOT_ALLOWED_FOR_PLAN', 403);
+    const { access, manager } = setup(vi.fn().mockRejectedValue(refusal));
+
+    await expect(run(manager, enhance)).rejects.toBe(refusal);
+
+    expect(access.reserveCredit).not.toHaveBeenCalled();
+    expect(httpStream).not.toHaveBeenCalled();
+  });
+
+  it('leaves the other internal surfaces to their own gates', async () => {
+    const gate = vi.fn();
+    const { manager } = setup(gate);
+
+    await run(manager, { ...ARGS });
+
+    expect(gate).not.toHaveBeenCalled();
+  });
+});

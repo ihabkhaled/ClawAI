@@ -5378,6 +5378,7 @@ export const zh: TranslationDictionary = {
         TRANSCRIPTION: '语音转写',
         TRANSCRIPTION_READ: '读取音频/视频转写',
         LIVE_INTELLIGENCE: '实时智能（直播分析）',
+        LIVE_ENHANCE: '直播卡片优化（所选模型）',
         VISION_HELPER: '图像描述助手',
         THREADS: 'Threads 文章',
         TTS: '朗读（文本转语音）',

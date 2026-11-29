@@ -50,6 +50,12 @@ View (TSX) -> Controller (Hook) -> Service -> Repository/API
 
 ---
 
+## A new billing surface needs a usage label (2026-11-29)
+
+Every `PaygSurface` has a line on the usage page: add it to the surface label map in
+`constants/credit.constants.ts`, to `billing.credit.surface.*` in `types/i18n.types.ts` and in all
+13 locales. `LIVE_ENHANCE` (Live "Enhance") is the latest.
+
 ## Library Wrapping Rule
 
 Every third-party library MUST be wrapped in a dedicated module. Components, hooks, services, and repositories NEVER import third-party packages directly — they import the wrapper. If the library changes, only the wrapper file needs updating.

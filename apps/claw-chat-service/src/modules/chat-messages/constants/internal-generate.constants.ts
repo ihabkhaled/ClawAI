@@ -1,3 +1,5 @@
+import { PaygSurface } from '@claw/shared-types';
+
 /**
  * Time limits for the internal `generate-stream` endpoint (ADR-175).
  *
@@ -70,3 +72,12 @@ export const INTERNAL_GENERATE_ERROR_MESSAGE_MAX_CHARS = 300;
 
 export const INTERNAL_GENERATE_FAILED_MESSAGE = 'The model call failed';
 export const INTERNAL_GENERATE_UNREACHABLE_MESSAGE = 'The model provider could not be reached';
+
+/**
+ * Internal-generate surfaces that must pass chat's send gate (plan model access, exposure, quota).
+ * Workspace actions check their own models and Threads jobs carry their own budget; Live Enhance
+ * had no check at all (2026-11-29).
+ */
+export const INTERNAL_GENERATE_PLAN_GATED_SURFACES: readonly PaygSurface[] = Object.freeze([
+  PaygSurface.LIVE_ENHANCE,
+]);

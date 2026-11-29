@@ -131,6 +131,7 @@ import {
   INTERNAL_GENERATE_BUFFERED_MAX_MS,
   INTERNAL_GENERATE_IDLE_TIMEOUT_MS,
   INTERNAL_GENERATE_MAX_TOTAL_MS,
+  INTERNAL_GENERATE_PLAN_GATED_SURFACES,
 } from '../constants/internal-generate.constants';
 import { classifyGenerateFailure } from '../utilities/internal-generate-failure.utility';
 import {
@@ -3537,6 +3538,21 @@ export class ChatExecutionManager implements OnModuleInit {
     return this.settleInternalGenerate(prepared.hold, response);
   }
 
+  // Surfaces with no model check upstream pass chat's own send gate before any money is held.
+  private async assertInternalPlanGate(
+    args: InternalGenerateArgs,
+    promptTokens: number,
+  ): Promise<void> {
+    if (!INTERNAL_GENERATE_PLAN_GATED_SURFACES.includes(args.surface)) {
+      return;
+    }
+    await this.accessControlService.assertCanSendMessage(args.userId, {
+      provider: args.provider,
+      model: args.model,
+      promptTokens,
+    });
+  }
+
   /**
    * Resolves the connector, sizes the request and takes the hold.
    *
@@ -3552,6 +3568,7 @@ export class ChatExecutionManager implements OnModuleInit {
       await this.resolveProviderConfig(provider);
     const isOllamaConnector = provider === OLLAMA_CONNECTOR_PROVIDER;
     const promptTextForEstimate = `${systemPrompt}\n${userPrompt}`;
+    await this.assertInternalPlanGate(args, estimateTokensFromText(promptTextForEstimate));
     // Defensive default: same rationale as buildOllamaChatRequestBody — Ollama
     // Cloud's server-side num_predict default is too low for long answers.
     // Bug-hunt 2026-05-31, Fix 4 — pick the ctx baseline by provider so

@@ -5608,6 +5608,7 @@ export const fa: TranslationDictionary = {
         TRANSCRIPTION: 'رونویسی صوتی',
         TRANSCRIPTION_READ: 'خواندن متن صوت/ویدیو',
         LIVE_INTELLIGENCE: 'هوش زنده (تحلیل پخش زنده)',
+        LIVE_ENHANCE: 'بهبود کارت پخش زنده (با مدل انتخابی شما)',
         VISION_HELPER: 'دستیار توصیف تصویر',
         THREADS: 'نوشته‌های تردز',
         TTS: 'بلندخوانی (تبدیل متن به گفتار)',

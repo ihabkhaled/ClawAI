@@ -5495,6 +5495,7 @@ export const ar: TranslationDictionary = {
         TRANSCRIPTION: 'النسخ الصوتي',
         TRANSCRIPTION_READ: 'قراءة نص الصوت/الفيديو',
         LIVE_INTELLIGENCE: 'الذكاء المباشر (تحليل البث المباشر)',
+        LIVE_ENHANCE: 'تحسين بطاقة البث المباشر (بالنموذج الذي تختاره)',
         VISION_HELPER: 'مساعد وصف الصور',
         THREADS: 'منشورات ثريدز',
         TTS: 'القراءة بصوت عالٍ (تحويل النص إلى كلام)',

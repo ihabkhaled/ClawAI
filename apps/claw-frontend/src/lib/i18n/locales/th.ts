@@ -5418,6 +5418,7 @@ export const th: TranslationDictionary = {
         TRANSCRIPTION: 'การถอดเสียง',
         TRANSCRIPTION_READ: 'การอ่านถอดเสียงจากเสียง/วิดีโอ',
         LIVE_INTELLIGENCE: 'Live Intelligence (วิเคราะห์การถ่ายทอดสด)',
+        LIVE_ENHANCE: 'ปรับปรุงการ์ดถ่ายทอดสด (โมเดลที่เลือก)',
         VISION_HELPER: 'ผู้ช่วยอธิบายรูปภาพ',
         THREADS: 'โพสต์ Threads',
         TTS: 'อ่านออกเสียง (แปลงข้อความเป็นเสียงพูด)',

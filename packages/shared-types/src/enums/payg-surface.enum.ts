@@ -77,6 +77,13 @@ export enum PaygSurface {
    * Never free-allowance eligible (per-unit, like TRANSCRIPTION_READ).
    */
   LIVE_INTELLIGENCE = 'LIVE_INTELLIGENCE',
+  /**
+   * The user-billed model call behind Live "Enhance" (live-service), priced per
+   * token like chat. Separate from LIVE_INTELLIGENCE, which is a fixed-price
+   * surface: a token-priced call under it is refused for everyone, which is why
+   * Enhance never worked until 2026-11-29. Not free-allowance eligible.
+   */
+  LIVE_ENHANCE = 'LIVE_ENHANCE',
 }
 
 // Deliberately NOT a member: RESEARCH. Research enrichment reaches search SaaS

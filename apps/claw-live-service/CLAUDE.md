@@ -40,6 +40,9 @@ this file disagree, fix one in the same change) - decision:
 - **history** - `GET /live/history`, `/history/:id/events`, `/events/:id/versions`, `POST /history/:id/export` (PDF, Markdown,
   TXT). PDF is rendered by file-generation `POST /api/v1/internal/file-generations/render-pdf`. The download header is built with `contentDispositionHeader` from `@claw/shared-utilities` (rules/07 §8), never by hand.
 - **enhance** - `POST /live/events/:eventId/enhance` (estimate first, then `confirm=true`, user-picked model, idempotent).
+  The model call goes to chat `internal/chat/generate` under `PaygSurface.LIVE_ENHANCE` (token-priced). Never send it
+  as `LIVE_INTELLIGENCE`: that surface is fixed-price and refuses token calls, so Enhance never worked until
+  2026-11-29. chat applies the plan's send gate to `LIVE_ENHANCE`.
 - **deletion** - `DELETE /live/history` and `/history/:sessionId`, the `user.deleted` consumer, and the orphan-run
   sweeper (every 300 s, Redis lock, 20 runs a pass: tombstones finished runs that no session or coverage references).
 - **admin and policy** - `GET /live/admin/overview`, `POST /live/admin/runs/:runId/stop`, `GET/PUT /live/admin/policy`,

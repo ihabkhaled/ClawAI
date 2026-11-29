@@ -5728,6 +5728,7 @@ export const de: TranslationDictionary = {
         TRANSCRIPTION: 'Transkription',
         TRANSCRIPTION_READ: 'Audio-/Video-Transkript lesen',
         LIVE_INTELLIGENCE: 'Live Intelligence (Livestream-Analyse)',
+        LIVE_ENHANCE: 'Live-Karte verbessern (gewähltes Modell)',
         VISION_HELPER: 'Bildbeschreibungs-Helfer',
         THREADS: 'Threads',
         TTS: 'Vorlesen (Text-zu-Sprache)',

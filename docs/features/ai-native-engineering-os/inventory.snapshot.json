@@ -10447,7 +10447,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6377
+        "value": 6378
       },
       "localeCount": 13,
       "locales": [
@@ -13040,7 +13040,7 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 268
+        "testFiles": 269
       },
       "claw-chat-service": {
         "runner": "vitest",
@@ -14006,7 +14006,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3213,
+    "totalTestFiles": 3214,
     "workspaceCount": 29
   }
 }

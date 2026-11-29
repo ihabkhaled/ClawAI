@@ -685,6 +685,10 @@ described (`done` as `tool_calls` with zero calls) was not reachable. Six tests 
 
 ## Internal generate: silence is the signal, not the clock (ADR-175, 2026-10-13)
 
+**Plan gate (2026-11-29).** Surfaces in `INTERNAL_GENERATE_PLAN_GATED_SURFACES` (today `LIVE_ENHANCE`) pass
+`assertCanSendMessage` before the hold. Workspace actions check their own models and Threads jobs carry a
+budget; a new surface with no upstream check belongs in that list.
+
 `POST /internal/chat/generate-stream` is `generate` answered as NDJSON, for
 callers (thread-generation-service) that must tell a model that is still
 working from one that is stuck. `generate` is unchanged for workspace-service.

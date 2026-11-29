@@ -34,7 +34,9 @@ describe('enhance clients', () => {
     delete process.env['ROUTING_SERVICE_URL'];
   });
 
-  it('calls chat-service generate with the LIVE_INTELLIGENCE surface and Service auth', async () => {
+  // LIVE_INTELLIGENCE is a fixed-price surface: a token-priced call under it was refused for
+  // everyone, so "Enhance" never worked (reproduced 2026-11-29).
+  it('calls chat-service generate with the LIVE_ENHANCE surface and Service auth', async () => {
     http.mockResolvedValue({ ok: true, status: 200, data: { content: 'Hi', costMicroUsd: 5 } });
     const result = await new EnhanceModelClient().generate({
       userId: 'u1',
@@ -48,7 +50,7 @@ describe('enhance clients', () => {
     const call = http.mock.calls[0]![0];
     expect(call.url).toBe('http://chat:4002/api/v1/internal/chat/generate');
     expect(call.headers?.['Authorization']).toBe(`Service ${'x'.repeat(40)}`);
-    expect(call.body).toMatchObject({ surface: 'LIVE_INTELLIGENCE', userId: 'u1', requestId: 'r' });
+    expect(call.body).toMatchObject({ surface: 'LIVE_ENHANCE', userId: 'u1', requestId: 'r' });
   });
 
   it('passes wallet refusals through and maps other failures to 502', async () => {

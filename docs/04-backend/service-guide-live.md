@@ -169,3 +169,12 @@ deploy runs `migrate deploy` then the seeder.
 - TikTok share links (`vt.`/`vm.tiktok.com/<code>`, `tiktok.com/t/<code>`): the code is 5-32 characters of letters,
   digits, `-` and `_` (newer codes are ~20 characters with a dash; 2026-11-26). A share link to a LIVE that has ended
   resolves to TikTok and shows "can't be read right now", not "unsupported".
+
+## Enhance billing (2026-11-29)
+
+Enhance is a per-token model call on the user's own wallet: chat `internal/chat/generate` under
+`PaygSurface.LIVE_ENHANCE`. chat first applies the ordinary send gate (plan model access, model
+offered, token quota), so a model outside the plan is refused with `MODEL_NOT_ALLOWED_FOR_PLAN`
+before any money is held. Before this it billed as `LIVE_INTELLIGENCE`, a fixed-price surface,
+and every request was refused (`PAYG_PRICING_UNAVAILABLE`), administrators included.
+LIVE_ENHANCE is not on the free credit allowance.

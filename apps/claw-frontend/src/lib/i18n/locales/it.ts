@@ -5699,6 +5699,7 @@ export const it: TranslationDictionary = {
         TRANSCRIPTION: 'Trascrizione',
         TRANSCRIPTION_READ: 'Lettura trascrizione audio/video',
         LIVE_INTELLIGENCE: 'Live Intelligence (analisi di dirette streaming)',
+        LIVE_ENHANCE: 'Miglioramento scheda in diretta (modello scelto)',
         VISION_HELPER: 'Assistente descrizione immagini',
         THREADS: 'Pubblicazioni Threads',
         TTS: 'Lettura ad alta voce (sintesi vocale)',

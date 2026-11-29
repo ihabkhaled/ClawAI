@@ -110,6 +110,9 @@ are NOT persisted on `weighted_usage_records` (no column) — the ledger amount
 carries the cost. Pinned by `credit-unit-metering.spec.ts`,
 `credit-internal-units.dto.spec.ts`, `clients/__tests__/model-rate.client.spec.ts`.
 
+**Live Enhance is not Live Intelligence (2026-11-29).** `LIVE_ENHANCE` is token-priced like chat and not
+free-allowance eligible. It exists because Enhance billed as `LIVE_INTELLIGENCE` and was refused every time.
+
 **Fixed-price surfaces (rule 37 item 25, ADR-221).** `FIXED_PRICE_SURFACES`
 (`credit.constants.ts`, today `LIVE_INTELLIGENCE`) are priced by the CALLER's
 versioned policy: reserve and finalize carry `fixedCostMicroUsd` (integer,

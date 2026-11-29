@@ -5468,6 +5468,7 @@ export type TranslationDictionary = {
         TRANSCRIPTION: string;
         TRANSCRIPTION_READ: string;
         LIVE_INTELLIGENCE: string;
+        LIVE_ENHANCE: string;
         VISION_HELPER: string;
         TTS: string;
       };

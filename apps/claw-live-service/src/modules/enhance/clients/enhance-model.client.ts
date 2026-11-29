@@ -16,7 +16,8 @@ import type { GenerateRequest, GenerateResult } from '../types/enhance.types';
 
 /**
  * The user-billed model call: chat-service `POST /api/v1/internal/chat/generate`. It charges the
- * caller's own wallet (PAYG) under the LIVE_INTELLIGENCE surface and settles by `requestId`.
+ * caller's own wallet (PAYG) under the token-priced LIVE_ENHANCE surface and settles by
+ * `requestId`; chat applies the plan's model gate to it.
  */
 @Injectable()
 export class EnhanceModelClient {
@@ -31,7 +32,7 @@ export class EnhanceModelClient {
       body: {
         userId: request.userId,
         requestId: request.requestId,
-        surface: PaygSurface.LIVE_INTELLIGENCE,
+        surface: PaygSurface.LIVE_ENHANCE,
         provider: request.provider,
         model: request.model,
         systemPrompt: request.systemPrompt,
