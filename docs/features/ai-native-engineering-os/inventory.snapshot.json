@@ -13117,7 +13117,7 @@
       },
       "claw-thread-generation-service": {
         "runner": "vitest",
-        "testFiles": 102
+        "testFiles": 103
       },
       "claw-threads-service": {
         "runner": "vitest",
@@ -14011,7 +14011,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3223,
+    "totalTestFiles": 3224,
     "workspaceCount": 29
   }
 }

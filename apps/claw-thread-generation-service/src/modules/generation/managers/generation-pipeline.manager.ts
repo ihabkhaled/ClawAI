@@ -79,6 +79,7 @@ import {
   buildEvidenceGapQueries,
   buildFallbackResearchQueries,
   buildResearchQueries,
+  localQueryLocales,
 } from '../utilities/research-query.utility';
 import { conversationSeed } from '../utilities/article-brief-prompt.utility';
 import { researchQueryStep } from '../utilities/research-query-step.utility';
@@ -90,6 +91,7 @@ import { citationTable } from '../utilities/citation-table.utility';
 import { RoleHealer } from './role-healer';
 import type { ResearchPassBase } from '../types/research-queries.types';
 import { ArticleFormatter } from './article-formatter';
+import type { ResearchLocale } from '../types/article-brief.types';
 import { ArticleBriefPlanner } from './article-brief-planner';
 import { TopicReader } from './topic-reader';
 import { TOPIC_PART_EVIDENCE_HASH } from '../constants/topic-reading.constants';
@@ -137,6 +139,11 @@ export class GenerationPipelineManager {
   private readonly topicReader: TopicReader;
   /** The article subject the planner named, per job attempt, for the evidence-gap queries. */
   private readonly researchSubjects = new WeakMap<GenerationPipelineInput, string>();
+  /** The language and country of each local query of a job's first research pass. */
+  private readonly researchLocales = new WeakMap<
+    GenerationPipelineInput,
+    Map<string, ResearchLocale>
+  >();
   /** The model that really answered each review, per job attempt: a fallback is named, not hidden. */
   private readonly reviewerModels = new WeakMap<
     GenerationPipelineInput,
@@ -359,7 +366,13 @@ export class GenerationPipelineManager {
     const { checkBudget, ...stepBase } = base;
     let started = 0;
     const results = await runResearchQueries(queries, {
-      run: (intent) => this.research.run(job.ownerId, intent, job.correlationId),
+      run: (intent) =>
+        this.research.run(
+          job.ownerId,
+          intent,
+          job.correlationId,
+          this.researchLocales.get(job)?.get(intent.toLowerCase()),
+        ),
       // The first pass always sends its first query; later queries stop at the spend ceiling.
       overBudget: async () => {
         started += 1;
@@ -767,6 +780,7 @@ export class GenerationPipelineManager {
       return buildFallbackResearchQueries(job.topic, conversationSeed(job.sourceSnapshot));
     }
     this.researchSubjects.set(job, brief.subject);
+    this.researchLocales.set(job, localQueryLocales(brief));
     return buildBriefResearchQueries(job.topic, brief);
   }
 

@@ -4,10 +4,20 @@ import {
   RESEARCH_GAP_SUBJECT_TERMS,
   RESEARCH_KEYWORDS_MAX,
   RESEARCH_QUERIES_MAX,
+  RESEARCH_QUERIES_WITH_LOCAL_MAX,
   RESEARCH_SHORT_TOPIC_CHARS,
 } from '../constants/research-queries.constants';
-import { BRIEF_QUERIES_MAX } from '../constants/article-brief.constants';
-import type { ArticleBrief } from '../types/article-brief.types';
+import type {
+  ArticleBrief,
+  LocalResearchQuery,
+  ResearchLocale,
+} from '../types/article-brief.types';
+import {
+  BRIEF_COUNTRY_PATTERN,
+  BRIEF_LANGUAGE_PATTERN,
+  BRIEF_LOCAL_QUERIES_MAX,
+  BRIEF_QUERIES_MAX,
+} from '../constants/article-brief.constants';
 import { extractRepositories, extractSourceHints } from './research-hints.utility';
 import { clampQuery, significantWords, topicSubject } from './research-text.utility';
 
@@ -15,7 +25,10 @@ function repositoryQueries(topic: string): string[] {
   return extractRepositories(topic).map((name) => `https://github.com/${name}`);
 }
 
-function uniqueQueries(candidates: readonly string[]): string[] {
+function uniqueQueries(
+  candidates: readonly string[],
+  max: number = RESEARCH_QUERIES_MAX,
+): string[] {
   const seen = new Set<string>();
   const queries: string[] = [];
   for (const candidate of candidates) {
@@ -25,7 +38,44 @@ function uniqueQueries(candidates: readonly string[]): string[] {
     seen.add(key);
     queries.push(query);
   }
-  return queries.slice(0, RESEARCH_QUERIES_MAX);
+  return queries.slice(0, max);
+}
+
+/** One of each in turn, so a spend stop part-way keeps both lists. */
+function takeTurns(first: readonly string[], second: readonly string[]): string[] {
+  const merged: string[] = [];
+  for (let index = 0; index < Math.max(first.length, second.length); index += 1) {
+    for (const list of [first, second]) {
+      const query = list.at(index);
+      if (query !== undefined) merged.push(query);
+    }
+  }
+  return merged;
+}
+
+/** The planner's local queries with usable codes; anything badly formed is left out. */
+export function localQueriesOf(
+  raw: ReadonlyArray<{ query: string; lang: string; country: string }>,
+): LocalResearchQuery[] {
+  return raw
+    .flatMap((entry): LocalResearchQuery[] => {
+      const query = entry.query.trim();
+      const language = entry.lang.trim().toLowerCase();
+      const country = entry.country.trim().toLowerCase();
+      if (query.length === 0 || !BRIEF_LANGUAGE_PATTERN.test(language)) return [];
+      return [{ query, language, ...(BRIEF_COUNTRY_PATTERN.test(country) ? { country } : {}) }];
+    })
+    .slice(0, BRIEF_LOCAL_QUERIES_MAX);
+}
+
+/** Which language and country each local query is searched in, by the query as it is sent. */
+export function localQueryLocales(brief: ArticleBrief): Map<string, ResearchLocale> {
+  return new Map(
+    (brief.localQueries ?? []).map(({ query, language, country }) => [
+      clampQuery(query).toLowerCase(),
+      { language, ...(country === undefined ? {} : { country }) },
+    ]),
+  );
 }
 
 /**
@@ -78,12 +128,16 @@ export function buildEvidenceGapQueries(topic: string, blockers: readonly string
  */
 export function buildBriefResearchQueries(topic: string, brief: ArticleBrief): string[] {
   const flat = topic.trim();
-  return uniqueQueries([
+  const english = [
     ...extractSourceHints(flat),
     ...repositoryQueries(flat),
     ...brief.researchQueries.slice(0, BRIEF_QUERIES_MAX),
     topicSubject(brief.subject),
-  ]);
+  ];
+  const local = (brief.localQueries ?? []).map(({ query }) => query);
+  return local.length === 0
+    ? uniqueQueries(english)
+    : uniqueQueries(takeTurns(english, local), RESEARCH_QUERIES_WITH_LOCAL_MAX);
 }
 
 /**

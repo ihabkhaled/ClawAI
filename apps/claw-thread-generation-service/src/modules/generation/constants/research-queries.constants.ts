@@ -6,6 +6,8 @@
 
 /** Queries one research pass may send. */
 export const RESEARCH_QUERIES_MAX = 6;
+/** Queries one pass may send when the planner adds the story's own languages (2026-11-29). */
+export const RESEARCH_QUERIES_WITH_LOCAL_MAX = 12;
 /** Longest single query, in characters. */
 export const RESEARCH_QUERY_MAX_CHARS = 160;
 /** Longest query text written to the step log. */

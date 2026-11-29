@@ -13,6 +13,7 @@ import type { GenerationPipelineInput, ModelRole } from '../types/generation-pip
 import { buildBriefUserPrompt } from '../utilities/article-brief-prompt.utility';
 import { GenerationAttemptTimeoutError } from '../utilities/generation-attempt-timeout.error';
 import { parseModelJson } from '../utilities/parse-model-json.utility';
+import { localQueriesOf } from '../utilities/research-query.utility';
 import { ThreadGenerationCancelledError } from '../utilities/thread-generation-cancelled.error';
 import { ThreadGenerationLeaseLostError } from '../utilities/thread-generation-lease-lost.error';
 
@@ -52,7 +53,11 @@ export class ArticleBriefPlanner {
           round: 1,
           prompt: {
             systemPrompt: BRIEF_SYSTEM_PROMPT,
-            userPrompt: buildBriefUserPrompt(input.topic, input.sourceSnapshot),
+            userPrompt: buildBriefUserPrompt(
+              input.topic,
+              input.sourceSnapshot,
+              input.contentLocale,
+            ),
           },
           accepts: articleBriefSchema,
           shapeHint: BRIEF_REPLY_SHAPE,
@@ -62,11 +67,13 @@ export class ArticleBriefPlanner {
         parseModelJson(response.content, articleBriefSchema),
       );
       if (!parsed.success) return null;
+      const localQueries = localQueriesOf(parsed.data.localQueries);
       return {
         subject: parsed.data.subject,
         researchQueries: parsed.data.researchQueries
           .map((query) => query.trim())
           .filter((query) => query.length > 0),
+        ...(localQueries.length === 0 ? {} : { localQueries }),
       };
     } catch (error: unknown) {
       if (isCancellation(error, input)) throw error;

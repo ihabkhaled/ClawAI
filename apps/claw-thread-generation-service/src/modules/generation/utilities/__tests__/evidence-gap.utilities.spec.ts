@@ -1,4 +1,8 @@
-import { EVIDENCE_GAP_MAX_NEW_ITEMS } from '../../constants/evidence-gap.constants';
+import {
+  EVIDENCE_BUNDLE_MAX_ITEMS,
+  EVIDENCE_GAP_MAX_NEW_ITEMS,
+} from '../../constants/evidence-gap.constants';
+
 import type { StepRow } from '../../types/step-recorder.types';
 import { buildEvidenceGapQuery } from '../evidence-gap-query.utility';
 import { isCitableEvidenceUrl, mergeEvidenceBundles } from '../evidence-merge.utility';
@@ -47,7 +51,7 @@ describe('mergeEvidenceBundles', () => {
 
   it('never lets the bundle pass its item cap', () => {
     const full = {
-      items: Array.from({ length: 29 }, (_, index) =>
+      items: Array.from({ length: EVIDENCE_BUNDLE_MAX_ITEMS - 1 }, (_, index) =>
         item(`o${String(index)}`, `https://example.org/old-${String(index)}`),
       ),
     };

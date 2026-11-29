@@ -122,3 +122,11 @@ The first production retry on v1.220.0 failed every author with HTTP 400. chat-s
 allowed 400,000 characters, and the bundle is the one part of a role prompt the healer cannot
 shrink. `EVIDENCE_BUNDLE_MAX_CHARS` is now 100,000 (under half of the gateway limit), and a spec
 fails if the cap or the merged size goes past it.
+
+## Addendum 2026-11-29: the story's own languages and countries
+
+Owner request: Threads should find more content and context, in several languages and from several countries. The
+planner (the one existing planning call) now also writes up to six queries in the languages and for the countries
+the story involves; the search engines receive that language and country. Up to 12 queries and 45 sources per pass,
+inside the unchanged 100,000-character bundle. Cost: up to twice the searches per generation. Rejected: translating
+the English queries with a second model call (extra cost, and translation loses local names and terms).

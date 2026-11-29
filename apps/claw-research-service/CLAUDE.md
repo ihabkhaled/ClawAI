@@ -358,3 +358,8 @@ code. The strategy attempt record carries `httpStatus`, so "No fetch strategy co
 `BusinessException` for user-visible text (rule 41: every failed web step is SAID).
 
 - **Embedded-data scans are linear and capped** (security review 2026-11-23): script blocks and React Router stream chunks are found with `indexOf`, never a lazy regex over the raw page; input is capped at 5,000,000 chars and 500 script blocks (`embedded-content.constants.ts`).
+
+## Country-targeted Google searches (2026-11-29)
+
+`filters.country` (`SERPAPI_COUNTRY_PATTERN`, two lower-case letters) is sent as SerpAPI `gl`, beside `hl` from
+`filters.language`. thread-generation-service sends both for its local-language queries. Brave stays `us`.

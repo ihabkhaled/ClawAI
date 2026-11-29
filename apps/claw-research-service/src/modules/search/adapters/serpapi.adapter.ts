@@ -4,6 +4,7 @@ import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
 import { RESEARCH_LANGUAGE_CODE_PATTERN } from '../../../common/constants/research-engine.constants';
 import {
   HEALTH_CHECK_TIMEOUT_MS,
+  SERPAPI_COUNTRY_PATTERN,
   SERPAPI_DEFAULT_BASE,
   SERPAPI_HL_ALIASES,
   SERPAPI_SEARCH_PATH,
@@ -102,6 +103,10 @@ export class SerpApiAdapter implements SearchAdapter {
     const language = request.filters?.['language'];
     if (typeof language === 'string' && RESEARCH_LANGUAGE_CODE_PATTERN.test(language)) {
       params.set('hl', SERPAPI_HL_ALIASES.get(language) ?? language);
+    }
+    const country = request.filters?.['country'];
+    if (typeof country === 'string' && SERPAPI_COUNTRY_PATTERN.test(country)) {
+      params.set('gl', country);
     }
     // `root` is the operator-configured base URL or this adapter's own default
     // literal — the BASE, never the request being built — so declaring its host

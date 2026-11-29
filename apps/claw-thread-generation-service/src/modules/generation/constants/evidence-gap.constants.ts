@@ -23,7 +23,7 @@ export const EVIDENCE_GAP_MAX_PASSES_PER_ATTEMPT = 1;
 /** New evidence items one targeted pass may add to the bundle. */
 export const EVIDENCE_GAP_MAX_NEW_ITEMS = 10;
 /** Items the bundle may hold after a merge. */
-export const EVIDENCE_BUNDLE_MAX_ITEMS = 30;
+export const EVIDENCE_BUNDLE_MAX_ITEMS = 45;
 /**
  * Serialized bundle size after a merge; an item that would pass it is left out. The bundle goes
  * into every role's prompt next to the source and the drafts and cannot be shrunk, so it stays

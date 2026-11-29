@@ -38,6 +38,8 @@ export const SERPAPI_RESULTS_PER_PAGE = 10;
  * ISO 639 base codes SerpApi's `hl` does not list under that name. Google's own codes: Chinese needs a variant,
  * Hebrew is `iw`. Every other code is passed as given.
  */
+/** Google `gl`: an ISO 3166-1 alpha-2 country code in lower case. */
+export const SERPAPI_COUNTRY_PATTERN = /^[a-z]{2}$/u;
 export const SERPAPI_HL_ALIASES: ReadonlyMap<string, string> = new Map<string, string>([
   ['zh', 'zh-cn'],
   ['he', 'iw'],

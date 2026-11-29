@@ -1,4 +1,5 @@
 import {
+  BRIEF_ARTICLE_LANGUAGE_LEAD,
   BRIEF_CONVERSATION_LEAD,
   BRIEF_NOTE_LEAD,
   BRIEF_SEED_MAX_CHARS,
@@ -29,7 +30,11 @@ function compactMessage(message: unknown): unknown {
 }
 
 /** The planner's user prompt: the owner's note as data, then the whole conversation fitted to its budget. */
-export function buildBriefUserPrompt(topic: string, snapshot: Record<string, unknown>): string {
+export function buildBriefUserPrompt(
+  topic: string,
+  snapshot: Record<string, unknown>,
+  articleLanguage?: string,
+): string {
   const fitted = fitConversation(messagesOf(snapshot).map(compactMessage), BRIEF_SOURCE_MAX_CHARS);
   const conversation = JSON.stringify({
     messages: fitted.messages,
@@ -38,7 +43,9 @@ export function buildBriefUserPrompt(topic: string, snapshot: Record<string, unk
       ? { attachmentNote: snapshot['attachmentNote'] }
       : {}),
   });
-  return `${BRIEF_NOTE_LEAD}${JSON.stringify(topic.trim())}${BRIEF_TITLE_LEAD}${JSON.stringify(titleOf(snapshot))}${BRIEF_CONVERSATION_LEAD}${conversation}`;
+  const language =
+    articleLanguage === undefined ? '' : `${BRIEF_ARTICLE_LANGUAGE_LEAD}${articleLanguage}`;
+  return `${BRIEF_NOTE_LEAD}${JSON.stringify(topic.trim())}${language}${BRIEF_TITLE_LEAD}${JSON.stringify(titleOf(snapshot))}${BRIEF_CONVERSATION_LEAD}${conversation}`;
 }
 
 function clip(text: string, maxChars: number): string {

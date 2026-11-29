@@ -4,6 +4,7 @@ import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
 import { z } from 'zod';
 
 import { AppConfig } from '../../app/config/app.config';
+import type { ResearchLocale } from '../generation/types/article-brief.types';
 import { stableJson } from '../generation/utilities/stable-json.utility';
 
 const researchRunSchema = z.object({
@@ -21,7 +22,12 @@ export type ResearchEvidence = {
 
 @Injectable()
 export class ResearchClient {
-  async run(userId: string, intent: string, correlationId: string): Promise<ResearchEvidence> {
+  async run(
+    userId: string,
+    intent: string,
+    correlationId: string,
+    locale?: ResearchLocale,
+  ): Promise<ResearchEvidence> {
     const config = AppConfig.get();
     const url = `${config.RESEARCH_SERVICE_URL}/api/v1/internal/research/runs`;
     assertSafeRequestUrl(url, declaredHost(config.RESEARCH_SERVICE_URL));
@@ -42,6 +48,8 @@ export class ResearchClient {
           workflow: 'SEARCH_FETCH_EXTRACT',
           mode: 'detailed',
           correlationId,
+          // Search engines read these (Google `hl`/`gl`, SearXNG `language`).
+          ...(locale === undefined ? {} : { filters: { ...locale } }),
         }),
         signal: AbortSignal.timeout(120_000),
       });

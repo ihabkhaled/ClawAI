@@ -92,6 +92,28 @@ describe('SerpApiAdapter (Google through SerpApi, ADR-228)', () => {
     expect(sentParams().has('hl')).toBe(false);
   });
 
+  // Owner 2026-11-29: a story is searched from the countries it involves.
+  it.each([
+    ['eg', 'eg'],
+    ['us', 'us'],
+  ])('filters.country %s is sent as gl', async (country, gl) => {
+    await adapter.search({ query: 'q', maxResults: 10, filters: { country } }, context);
+
+    expect(sentParams().get('gl')).toBe(gl);
+  });
+
+  it.each([
+    ['upper case', 'EG'],
+    ['a name', 'egypt'],
+    ['an empty string', ''],
+    ['a number', 20],
+    ['nothing', undefined],
+  ])('%s is not a country code, so no gl is sent', async (_name, country) => {
+    await adapter.search({ query: 'q', maxResults: 10, filters: { country } }, context);
+
+    expect(sentParams().has('gl')).toBe(false);
+  });
+
   it('records exactly one network call per search (one paid unit per page)', async () => {
     await adapter.search({ query: 'q', maxResults: 10 }, context);
     await adapter.search({ query: 'q', maxResults: 10, start: 10 }, context);

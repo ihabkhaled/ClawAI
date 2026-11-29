@@ -254,3 +254,15 @@ The topic box takes up to 1,000,000 characters (`TOPIC_MAX_LENGTH` in `constants
 - Each part is ONE call of the cheapest allowed model through `RoleHealer.call` (metered like the brief planner: one retry, no pool, skipped at 85 percent of the cap) with role key `topic-part-<n>` (step stage BRIEF). Reply `{ "notes": string }`; the part's prompt asks for every fact, number, name, link, quote and owner instruction. Each reply is saved as a `thread_model_communications` row (evidence hash `topic-reading`), so an attempt retry does not pay again; a changed topic changes the input hash and rereads.
 - The topic every later stage sees (`job.topic`: brief planner, research queries, authors' `authorInstructions`, reviewers) becomes the first 2,000 characters of the raw topic plus the notes. A part that fails or is skipped for the spend cap leaves the line `[Part n of m could not be read.]` / `... was not read to stay under the spend cap.]`; reading never fails the job (cancel, lease loss and the attempt ceiling still propagate).
 - Progress: step code `TOPIC_READING` (stage BRIEF, role SYSTEM), excerpt `{done,total}` (SKIPPED rows add `part`). Frontend key `topicReading` in `THREAD_GENERATION_CODE_KEYS` and all 13 locales (code and hint).
+
+## Research in the story's own languages and countries (2026-11-29, ADR-195 addendum)
+
+- The brief planner also returns `localQueries` (at most 6, each with `lang` and `country`), for the countries and
+  languages the story involves plus the article language (sent in the planner prompt). Badly formed entries are
+  dropped (`localQueriesOf`), never the reply.
+- The first pass interleaves English and local queries (so a spend stop keeps both), at most
+  `RESEARCH_QUERIES_WITH_LOCAL_MAX` = 12; without local queries it is the old 6. Gap passes are unchanged.
+- `ResearchClient.run(..., locale)` sends `filters: { language, country }`; research-service sets Google `hl`/`gl`
+  and SearXNG `language`. Brave keeps `us` (its supported country list is partial).
+- The bundle keeps up to 45 sources (was 30) in the same 100,000 characters (half the gateway prompt limit).
+- QA: `scripts/qa/live-thread-local-research.mjs` (local only; cancels after research).
