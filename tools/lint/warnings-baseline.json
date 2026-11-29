@@ -1241,9 +1241,6 @@
     "apps/claw-research-service/src/modules/fetch/services/fetch-strategy-bootstrap.service.ts": {
       "security/detect-object-injection": 5
     },
-    "apps/claw-research-service/src/modules/fetch/utilities/__tests__/fetch-helpers.utility.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-research-service/src/modules/fetch/utilities/escalation-helpers.utility.ts": {
       "security/detect-object-injection": 1
     },
@@ -1258,9 +1255,6 @@
     },
     "apps/claw-research-service/src/modules/research/managers/site-audit.manager.ts": {
       "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-research-service/src/modules/search/adapters/__tests__/ollama-web.adapter.spec.ts": {
-      "sort-imports": 1
     },
     "apps/claw-research-service/src/modules/search/adapters/__tests__/searxng.adapter.spec.ts": {
       "sort-imports": 1
