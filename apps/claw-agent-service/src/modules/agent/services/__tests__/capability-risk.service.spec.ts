@@ -429,3 +429,34 @@ describe('CapabilityRiskService.assess', () => {
     expect(unflagged.matchedPolicyName).toBeNull();
   });
 });
+
+describe('CapabilityRiskService content patterns', () => {
+  // Built from pieces so this file never holds a token-shaped literal.
+  const header = ['ey', 'J'].join('');
+
+  it('scores a JWT-shaped value as one secret pattern', async () => {
+    const service = new CapabilityRiskService(fakeRepoWith([]));
+    const result = await service.assess(fsInput({ payload: { token: `${header}hd.pl.sg` } }));
+    expect(result.reasons.filter((reason) => reason === 'secret_pattern')).toHaveLength(1);
+  });
+
+  it('scores a card-like number as one PII pattern', async () => {
+    const service = new CapabilityRiskService(fakeRepoWith([]));
+    const result = await service.assess(fsInput({ payload: { card: '1234 5678 9012 3456' } }));
+    expect(result.reasons.filter((reason) => reason === 'pii_pattern')).toHaveLength(1);
+  });
+
+  // A proposal is any signed-in user's JSON, up to the 100 kB body limit. On 100 kB of repeated
+  // JWT header the former pattern alone took about 1.2 seconds (measured 2026-11-29).
+  it.each([
+    ['repeated JWT header', header.repeat(33_000)],
+    ['header, dash and dot runs', `${header}a-`.repeat(14_000) + `${header}a.b `.repeat(2_000)],
+    ['digit groups that never reach 13', `${'1-'.repeat(12)}a `.repeat(3_800)],
+  ])('assesses 100 kB of %s in under 500 ms', async (_name, content) => {
+    const service = new CapabilityRiskService(fakeRepoWith([]));
+    const started = performance.now();
+    const result = await service.assess(fsInput({ payload: { content } }));
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(result.reasons).not.toContain('secret_pattern');
+  });
+});

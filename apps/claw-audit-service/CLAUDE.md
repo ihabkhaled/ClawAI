@@ -50,3 +50,16 @@ Never echo the email, never read a client-sent user id/role, never reveal accoun
 (rule 43). Tickets carry `source`, `reporterName`, `reporterEmail`; `userId` is null for
 public ones, so any `userId`-scoped code must tolerate that. nginx zone `public_feedback`
 lives in `nginx.conf` and `nginx.distributed.conf.template`.
+
+## Feedback text is read in linear time (2026-11-29, rules/69)
+
+Public feedback is anonymous (up to 20,000 characters) and `toSearchText` runs on every ticket, public or signed in. Its
+image, link, blockquote and tag steps used patterns that re-read the rest of the text from every unclosed `[`, `![`, `<` or
+blank-line start (200,000 characters: 13 to 25 s of blocked event loop). They are forward scans with the same results:
+`modules/feedback/utilities/markdown-link-unwrap.utility.ts`, `blockquote-marker.utility.ts`, `angle-tag.utility.ts`. The
+spec compares the old steps with the new on 60,000 generated texts (the tag step against recorded results, since a tag
+pattern is not kept in a test) and times 200,000 hostile characters (budget 500 ms). The emphasis, fence, heading and
+code-span patterns stay: a start that fails there can only be the last opener of its kind on its line.
+
+A numeric entity past U+10FFFF in a link target (the entity `&#x110000;`) now decodes to U+FFFD (`codePointText`).
+`String.fromCodePoint` throws a RangeError on it, which was a 500 on the anonymous route.

@@ -190,3 +190,40 @@ Every controller under `internal/...` here has a class-level `@UseGuards(Service
 user JWT), and every call this service makes to another service's internal route sends
 `Authorization: Service <INTER_SERVICE_AUTH_TOKEN>`. The repo test `tools/__tests__/internal-controllers-guarded.test.mjs`
 fails on an unguarded internal controller. An anonymous call to a sibling's internal route now gets 401.
+
+## Hostile text is read in linear time (2026-11-29, rules/69)
+
+A regex that is retried from every position of a run (an end-anchored `[...]+$`, a `.*`, `[^x]*` or `[\s\S]*?` before a
+closer that may be missing, a `\s*` that crosses lines) costs the square of the text, or the cube. The text here is
+anyone's: a signed-in user's proposal (up to the 100 kB JSON body), a posted SAML response (a public route), a marketplace
+listing's steps. So these are forward scans, never patterns, and each has a spec that compares the old pattern with the new
+code on thousands of small generated texts and times 200,000 hostile characters (budget 500 ms):
+
+- **Policy pattern check** (`compilePolicyPattern`): `common/utilities/nested-quantifier.utility.ts`. The old check took
+  41 to 55 s on 200,000 `(`.
+- **JWT shape in a proposal**: `common/utilities/jwt-shape.utility.ts`, listed in
+  `common/constants/capability-content-patterns.constants.ts` (`TextPattern`: anything with a `test`). The card-number
+  shape stays one pattern: it is bounded (`{13,16}`) and measured under 5 ms on 200,000 characters of every hostile shape
+  tried, so it carries a lint-disable with that reason instead of a rewrite.
+- **Trailing slashes** (channel keyring `publicOrigin`, the extension-policy fixture):
+  `common/utilities/trailing-characters.utility.ts`.
+- **SAML response** (public `POST agent/organizations/:slug/sso/callback`):
+  `modules/fleet/utilities/saml-xml-scan.utility.ts`, element spellings in `modules/fleet/constants/saml.constants.ts`.
+  It gives the same answers as the seven patterns it replaced, malformed XML included (spec: one digest of the old answers
+  on 895,923 generated texts, so no element-matching pattern lives in a test). The rules it keeps: an opening tag ends at
+  the FIRST `>` after its name, the first closing tag after that closes the element, a closing tag may use another
+  prefix, and an `Attribute` takes the LAST `Name="` of its tag that lets the rest match (the name may hold a `>`).
+  A `Name="` candidate asks the one-pass index (`lastTagEndBeforeClosing`), not the text, whether a `>` lies before the
+  last closing tag, so thousands of markers and one far `>` cost one search, not one per marker (the first review found
+  that search repeated: 1,000,000 characters took 1.3 s, 3,200,000 took 13 s; now 5 ms and 20 ms).
+- **Marketplace sandbox terminal checks**: `modules/marketplace/utilities/terminal-shape.utility.ts`
+  (`BANNED_TERMINAL_PATTERNS` entries are `{ source, test }`; a finding still prints the old pattern's `source`).
+
+Never put an old pattern back. A new check on text a user, a model or a fetched page controls is a scan helper with a
+parity spec, or a pattern with no unbounded `*` or `+` that can be retried from many starts. Patterns that an
+administrator or a user WRITES (`~=` in a recipe, an access-policy regex) still run on the engine: only the
+nested-quantifier check guards them.
+
+**Known gap (not a regex).** `verifySamlSignature` accepts a response that is signed by the key the response itself
+carries and names the expected issuer; `acceptedFingerprintsSha256` is stored and never compared. Nothing creates a
+session from the callback yet; compare the fingerprint before anything does.

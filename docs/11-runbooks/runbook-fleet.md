@@ -12,6 +12,7 @@ Backend at `apps/claw-agent-service/src/modules/fleet/`. Routes:
 ## Fleet RBAC + capability scoping
 
 `AccessPolicy.orgId` lets policies be scoped to a specific organization. The capability risk service queries `findActiveForCapabilityClass(class, orgIds)` — a user sees:
+
 - Global policies (`orgId = null`) — system defaults
 - Policies scoped to any org they're a member of
 
@@ -19,7 +20,7 @@ A policy with `orgId` set is invisible to non-members. This is the fleet RBAC en
 
 ## SAML SSO
 
-The verifier at `utilities/saml-verifier.utility.ts` parses SAML POST-binding responses and validates the RSA-SHA256 signature against the X509 cert (or fallback SPKI public-key) embedded in the response. It does **not** depend on `passport-saml` or `samlify` — implementation is ~120 LOC of regex + `crypto.createVerify`.
+The verifier at `utilities/saml-verifier.utility.ts` parses SAML POST-binding responses and validates the RSA-SHA256 signature against the X509 cert (or fallback SPKI public-key) embedded in the response. It does **not** depend on `passport-saml` or `samlify` — implementation is a forward-scan extractor (`saml-xml-scan.utility.ts`) + `crypto.createVerify`.
 
 ### Configuring SSO for an org
 
@@ -44,6 +45,7 @@ https://<your-claw-host>/api/v1/agent/organizations/<slug>/sso/callback
 ```
 
 with form params:
+
 - `organizationSlug` — repeated in body for path-mismatch check
 - `SAMLResponse` — base64-encoded SAML response
 
@@ -61,6 +63,7 @@ node qa/saml-mock-idp.mjs --user qa@example.test --org my-org
 ### "SAML_VERIFICATION_FAILED with reason=signature_invalid"
 
 The signed payload was tampered with OR the IdP's signing cert doesn't match the expected one. Check:
+
 - `ssoMetadataJson.expectedIssuer` matches the `<saml:Issuer>` in the response
 - The X509Certificate in the response is the IdP's actual cert (not a mock)
 

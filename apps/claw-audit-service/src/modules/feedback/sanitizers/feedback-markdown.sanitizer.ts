@@ -6,8 +6,13 @@ import {
 import {
   FEEDBACK_DANGEROUS_URL_SCHEMES,
   FEEDBACK_HTML_ENTITY_REPLACEMENTS,
+  FEEDBACK_MAX_CODE_POINT,
   FEEDBACK_MAX_DECODE_PASSES,
+  FEEDBACK_REPLACEMENT_CHARACTER,
 } from '../constants/feedback-sanitizer.constants';
+import { replaceAngleTags } from '../utilities/angle-tag.utility';
+import { stripBlockquoteMarkers } from '../utilities/blockquote-marker.utility';
+import { unwrapMarkdownLinks } from '../utilities/markdown-link-unwrap.utility';
 
 // THE authoritative sanitizer. Anything the client does is convenience only —
 // feedback content is hostile input and is cleaned here before it is stored.
@@ -32,6 +37,13 @@ function stripControlCharacters(value: string): string {
   return output;
 }
 
+// A numeric entity's character; past U+10FFFF it is U+FFFD, never a RangeError.
+function codePointText(codePoint: number): string {
+  return codePoint > FEEDBACK_MAX_CODE_POINT
+    ? FEEDBACK_REPLACEMENT_CHARACTER
+    : String.fromCodePoint(codePoint);
+}
+
 // Decodes percent- and entity-encoded forms repeatedly so an obfuscated
 // `java&#115;cript:` or `java%73cript:` is judged on what it actually resolves
 // to. Used for the DECISION only — the stored text keeps the author's spelling.
@@ -48,10 +60,10 @@ function fullyDecode(target: string): string {
       // A malformed percent-escape simply ends the decode loop.
     }
     current = current.replaceAll(/&#x([0-9A-Fa-f]+);?/gi, (_match: string, hex: string) =>
-      String.fromCodePoint(Number.parseInt(hex, 16)),
+      codePointText(Number.parseInt(hex, 16)),
     );
     current = current.replaceAll(/&#(\d+);?/g, (_match: string, decimal: string) =>
-      String.fromCodePoint(Number.parseInt(decimal, 10)),
+      codePointText(Number.parseInt(decimal, 10)),
     );
     current = current.replaceAll(
       /&([a-zA-Z0-9]+);?/g,
@@ -186,17 +198,22 @@ export function sanitizeFeedbackMarkdown(input: string): string {
   return result.slice(0, FEEDBACK_MAX_CONTENT_LENGTH);
 }
 
+// Feedback is anonymous input (up to 20,000 characters). The image, link,
+// blockquote and tag steps used patterns that rescanned the rest of the text
+// from every unclosed opener or blank line start (20,000 blank lines: 165 ms);
+// they are forward scans with the same results now. The remaining patterns are
+// linear: a start that fails can only be the last opener of its kind on a line.
 export function toSearchText(markdown: string): string {
-  return markdown
+  const withoutEmphasis = markdown
     .replaceAll(/```[\s\S]*?```/g, ' ')
     .replaceAll(/^#{1,6}\s+/gm, '')
     .replaceAll(/(\*\*|__)(.*?)\1/g, '$2')
-    .replaceAll(/(\*|_)(.*?)\1/g, '$2')
-    .replaceAll(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replaceAll(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replaceAll(/`([^`]+)`/g, '$1')
-    .replaceAll(/^\s*>\s+/gm, '')
-    .replaceAll(/<[^>]*>/g, ' ')
+    .replaceAll(/(\*|_)(.*?)\1/g, '$2');
+  const withoutLinks = unwrapMarkdownLinks(
+    unwrapMarkdownLinks(withoutEmphasis, '!['),
+    '[',
+  ).replaceAll(/`([^`]+)`/g, '$1');
+  return replaceAngleTags(stripBlockquoteMarkers(withoutLinks), ' ')
     .replaceAll(/\s+/g, ' ')
     .trim()
     .toLowerCase();

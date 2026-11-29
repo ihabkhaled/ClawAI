@@ -41,7 +41,7 @@
         "ScheduledCommand",
         "TerminalCommand"
       ],
-      "testFiles": 69,
+      "testFiles": 75,
       "testRunner": "vitest"
     },
     {
@@ -66,7 +66,7 @@
       "port": 4007,
       "portSource": "shared-constants",
       "prismaModels": [],
-      "testFiles": 39,
+      "testFiles": 42,
       "testRunner": "vitest"
     },
     {
@@ -717,7 +717,7 @@
         "WorkspaceProviderDefinition",
         "WorkspaceSyncRun"
       ],
-      "testFiles": 118,
+      "testFiles": 124,
       "testRunner": "vitest"
     }
   ]

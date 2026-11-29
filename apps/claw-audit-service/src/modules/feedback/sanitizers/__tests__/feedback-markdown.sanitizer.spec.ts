@@ -5,6 +5,7 @@ import {
   sanitizeFeedbackPlainText,
   toSearchText,
 } from '../feedback-markdown.sanitizer';
+import { sampleTexts } from '../../utilities/__tests__/text-samples.helper';
 
 // Feedback content is hostile input. These are the payloads an attacker would
 // actually try, including the encoded and nested forms that defeat naive
@@ -258,5 +259,104 @@ describe('sanitizeFeedbackMarkdown link scan', () => {
 
     expect(performance.now() - started).toBeLessThan(1000);
     expect(output).toBe(input.slice(0, FEEDBACK_MAX_CONTENT_LENGTH));
+  });
+});
+
+// The steps toSearchText ran before 2026-11-29, kept only to prove the linear ones answer the
+// same. The tag step is left out: the generated texts below hold no "<", so it changed nothing
+// there; texts with "<" are checked against recorded results instead.
+function formerSearchTextWithoutTags(markdown: string): string {
+  return markdown
+    .replaceAll(/```[\s\S]*?```/g, ' ')
+    .replaceAll(/^#{1,6}\s+/gm, '')
+    .replaceAll(/(\*\*|__)(.*?)\1/g, '$2')
+    .replaceAll(/(\*|_)(.*?)\1/g, '$2')
+    .replaceAll(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replaceAll(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replaceAll(/`([^`]+)`/g, '$1')
+    .replaceAll(/^\s*>\s+/gm, '')
+    .replaceAll(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+describe('toSearchText — linear steps, same results', () => {
+  it('answers as the former steps on 60,000 generated texts', () => {
+    const alphabet = [
+      '[',
+      ']',
+      '(',
+      ')',
+      '!',
+      '`',
+      '```',
+      '*',
+      '**',
+      '_',
+      '#',
+      '# ',
+      '> ',
+      '>',
+      ' ',
+      '\n',
+      '\r',
+      '\t',
+      'a',
+      'B',
+      '&amp;',
+      '[a](b)',
+      '![i](u)',
+    ];
+    const texts = sampleTexts(alphabet, 60_000, 24);
+    expect(
+      texts.filter((text) => toSearchText(text) !== formerSearchTextWithoutTags(text)),
+    ).toEqual([]);
+  });
+
+  // Recorded from the former function (2026-11-29).
+  it.each([
+    ['<b>Bold</b> and > not a quote', 'bold and > not a quote'],
+    ['> <i>Quoted</i> line', 'quoted line'],
+    ['a <br> b <', 'a b <'],
+    ['1 < 2 and [x](<y>)', '1 < 2 and x'],
+    ['![<img>](a) <<>>', '>'],
+  ])('reads %j as %j, as the former function did', (markdown, expected) => {
+    expect(toSearchText(markdown)).toBe(expected);
+  });
+
+  // Measured 2026-11-29 on the former function at 200,000 characters: blank lines 18 s, "[" 15 s,
+  // "![" 16 s, "<" 16 s. A public ticket is anonymous, so each one could hold the thread.
+  it.each([
+    ['blank lines', `${'\n'.repeat(199_999)}x`],
+    ['link openers', '['.repeat(200_000)],
+    ['image openers', '!['.repeat(100_000)],
+    ['link heads without a target end', '[]('.repeat(66_667)],
+    ['open angle brackets', '<'.repeat(200_000)],
+  ])('reads 200,000 characters of %s in under 500 ms', (_name, markdown) => {
+    const started = performance.now();
+    toSearchText(markdown);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it.each([
+    ['blank lines', `${'\n'.repeat(19_999)}x`],
+    ['link openers', '['.repeat(20_000)],
+    ['image openers', '!['.repeat(10_000)],
+  ])('sanitizes and indexes a 20,000-character ticket of %s in under 500 ms', (_name, message) => {
+    const started = performance.now();
+    toSearchText(sanitizeFeedbackMarkdown(message));
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+});
+
+// Found while checking the decode patterns: String.fromCodePoint throws on these, so one
+// anonymous ticket was a server error instead of a stored ticket. They decode to U+FFFD now.
+describe('numeric entities past U+10FFFF in a link target', () => {
+  it.each([
+    ['[a](&#x110000;)', '[a](&amp;#x110000;)'],
+    ['[a](&#99999999;)', '[a](&amp;#99999999;)'],
+    ['[x](java&#x110000;script:alert(1))', 'x'],
+  ])('sanitizes %j to %j without throwing', (input, expected) => {
+    expect(sanitizeFeedbackMarkdown(input)).toBe(expected);
   });
 });

@@ -394,3 +394,38 @@ A phone gets a narrower device credential: `devices.tokenClass = 'mobile'`, scop
 - **Audit.** `agent.mobile_action` per approve/reject/cancel (success or refused); `agent.device_paired` and
   `agent.device_revoked` carry `tokenClass`. Consumed by claw-audit-service (`AGENT_MOBILE_ACTION`).
 - **Migration.** `20261001120000_add_device_token_class` (idempotent). No new env vars.
+
+## Linear text scans (2026-11-29)
+
+**Slow regex work.** A regex that is retried from every start position of a run costs the square of the text (the cube for
+the SAML attribute pattern). The agent service reads three kinds of hostile text: a signed-in user's capability proposal
+(up to the 100 kB JSON body), a posted SAML response (the callback is `@Public()`, rate limited to 30 a minute per address),
+and a marketplace listing's steps. Each pattern that could be driven past a second is a forward scan with the same answers;
+every one has a spec that runs the old pattern and the new code on small generated texts and times 200,000 hostile
+characters (budget 500 ms).
+
+| Where                                                                       | Old pattern                                                 | Now                                                 | Old at 200,000                   | New at 200,000 |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------- | -------------------------------- | -------------- |
+| Policy pattern check (`policy-regex.utility.ts`)                            | `/(\(.*\+\).*\+\|\(.*\*\).*\*\|\(.*\+\).*\{)/`              | `hasSuspiciousNestedQuantifier`                     | 41 to 55 s                       | 14 ms          |
+| JWT secret in a proposal (`capability-risk.service.ts`)                     | `/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/`       | `containsJwtShape`                                  | 8.8 to 10.6 s                    | 2 ms           |
+| App URL and extension marketplace trims                                     | `/\/+$/`, `/[\\/]+$/u`                                      | `trimTrailingCharacters`                            | 13 to 16 s                       | under 1 ms     |
+| SAML: `Attribute` with a `Name` (callback)                                  | `<Attribute[^>]*Name="([^"]+)"[^>]*>([\s\S]*?)</Attribute>` | `findAttributeBlocks`                               | 3.7 s at 20,000; 105 s at 60,000 | 2 ms           |
+| SAML: `Issuer`, `NameID`, `X509Certificate`, `SignedInfo`, `SignatureValue` | one `<Name[^>]*>…</Name>` pattern each                      | `findElementText`, `findElement`                    | 0.7 s at 75,000; 3.9 s           | 4 to 8 ms      |
+| Sandbox: `$(…)`, `curl … \| sh`, `wget … \| sh`                             | three patterns in `BANNED_TERMINAL_PATTERNS`                | `containsCommandSubstitution`, `containsPipedShell` | 3.7 to 9.3 s                     | under 1 ms     |
+
+The card-number pattern (`/\b(?:\d[ -]*?){13,16}\b/`) stays: a start reads at most 16 digits and the separators between
+them, so it is linear (under 5 ms on 200,000 characters of eleven hostile shapes). The SAML spec compares the scan with the
+old patterns through one digest of their answers on 895,923 generated texts (`saml-samples.helper.ts`), and a signed
+mock-IdP response still verifies end to end. Live (dev stack, 2026-11-29): hostile SAML responses answer 401 in 12 to 17 ms,
+a genuine one 200 in 14 ms, a 99 kB proposal of repeated JWT headers 201 in 22 ms.
+
+The review pass measured the `Attribute` scan at sizes the first run had not used and found it still quadratic when a text
+holds thousands of `Name="` markers and one far `>` (each marker searched to that `>`): 1,000,000 characters took 1.3 s and
+3,200,000 took 13 s. The scan now asks the one-pass index (`lastTagEndBeforeClosing`) whether a `>` lies before the last
+closing tag instead of searching for it, so the same texts take 5 ms and 20 ms. Answers did not change: an independent
+comparison against the old patterns on 6,080,840 generated texts found no difference, and the spec now times four such
+shapes at 1,000,000 characters.
+
+**Not covered.** A pattern an administrator or a user writes (`~=` in a recipe, an access-policy `contentRegex`) is run by
+the engine on up to 100 kB; only the nested-quantifier check guards it. `verifySamlSignature` never compares
+`acceptedFingerprintsSha256`; fix that before the callback creates a session.

@@ -14,6 +14,7 @@ import { z } from 'zod';
  *  - src/core/plugin-marketplace.ts      `marketplaceLocation`, `normalizeMarketplace`, `marketplaceAllowed`
  *  - src/core/plugin-git-marketplace.ts  `gitMarketplaceLocation`, `validRef`
  *  - src/core/plugin-git-marketplace.constants.ts  `GIT_REF_PATTERN`
+ *  - src/core/trim-characters.ts         `trimTrailing`
  *
  * Update this file only by copying from those sources again.
  */
@@ -117,8 +118,15 @@ export function extensionReadMarketplaceAllowlist(
     : (extensionMarketplaceAllowlistSchema.safeParse(candidate).data ?? []);
 }
 
+/** `trimTrailing`: the trailing run of `characters`, removed in one pass back from the end. */
+function extensionTrimTrailing(text: string, characters: string): string {
+  let end = text.length;
+  while (end > 0 && characters.includes(text.charAt(end - 1))) end -= 1;
+  return text.slice(0, end);
+}
+
 function extensionNormalizeMarketplace(source: string): string {
-  return source.trim().replace(/[\\/]+$/u, '');
+  return extensionTrimTrailing(source.trim(), '\\/');
 }
 
 /** `marketplaceAllowed`: no list is no policy; a list, even empty, allows only what it names. */

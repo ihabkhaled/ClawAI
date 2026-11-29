@@ -131,7 +131,12 @@ export const SEARCH_MAX_QUERY_LENGTH = 500;
 export const JIRA_KEY_PATTERN = /\b[A-Z][A-Z0-9]+-\d+\b/g;
 export const GITHUB_PR_URL_PATTERN = /https?:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/g;
 export const GITHUB_ISSUE_URL_PATTERN = /https?:\/\/github\.com\/[^/]+\/[^/]+\/issues\/\d+/g;
-export const SLACK_CHANNEL_PATTERN = /<#[A-Z0-9]+\|[^>]+>/g;
+// A Slack channel reference, `<#C024BE91L|general>`, is found by a forward scan
+// (slack-channel-reference.utility.ts): the pattern it replaced was quadratic on
+// text written by anyone in the workspace.
+export const SLACK_REFERENCE_OPENER = '<#';
+export const SLACK_REFERENCE_SEPARATOR = '|';
+export const SLACK_REFERENCE_CLOSER = '>';
 
 export const OAUTH_PROVIDERS: ReadonlySet<WorkspaceProvider> = new Set([
   'GITHUB',

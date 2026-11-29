@@ -310,3 +310,16 @@ AUTO model choice (`ModelCatalogResolverManager.filterToPlan`) passes each model
 ## Webhook delivery list has no raw bodies (2026-11-29, rules/07 item 9)
 
 `WebhookDeliveryRepository.list` omits `rawPayload` (the admin row shows `bodyBytes`); replay reads by id.
+
+## Provider and mail text is read in linear time (2026-11-29, rules/69)
+
+Mail HTML, GitLab payload URLs, Slack and Jira text and draft bodies are user or hostile text (a payload is up to the 10 MB
+body limit). A pattern that is retried from every position of a run costs the square of it: 200,000 characters held the
+service's only thread for 4 to 19 s. Now: `common/utilities/nested-quantifier.utility.ts` (the check in
+`compilePolicyPattern`), `common/utilities/trailing-characters.utility.ts` (the GitLab `baseUrl` trims in
+`gitlab.adapter.ts` and `gitlab-write-actions.helper.ts`), `common/utilities/html-tag-strip.utility.ts`
+(`extractBodyText`, mail HTML), `trimEnd()` for a draft body's trailing whitespace (`gmail-compose.helper.ts`), and
+`modules/workspace/utilities/slack-channel-reference.utility.ts` (Slack references in stored object content). Each has a
+spec that compares the old pattern with the new code and times 200,000 hostile characters (budget 500 ms).
+`stripImages` (`/<img\b[^>]*>/`) runs only on DOMPurify output, where an unclosed `<img` cannot survive (probed), so it
+stays. A tag-like old pattern is never kept in a test (CodeQL `js/bad-tag-filter`): assert recorded outputs instead.

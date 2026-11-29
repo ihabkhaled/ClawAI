@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { guardedFetch } from '../../../common/utilities/guarded-fetch.utility';
+import { trimTrailingCharacters } from '../../../common/utilities/trailing-characters.utility';
 
 import { GITLAB_DEFAULT_API_BASE } from '../../../common/constants/workspace.constants';
 import { WorkspaceActionType } from '../../../common/enums/workspace-action-type.enum';
@@ -52,7 +53,8 @@ export class GitLabWriteActionsHelper {
     if (baseUrl === undefined || baseUrl.length === 0) {
       return GITLAB_DEFAULT_API_BASE;
     }
-    const trimmed = baseUrl.replace(/\/+$/, '');
+    // A linear trim: `baseUrl` is payload text, and `/\/+$/` was quadratic on it.
+    const trimmed = trimTrailingCharacters(baseUrl, '/');
     return trimmed.endsWith('/api/v4') ? trimmed : `${trimmed}/api/v4`;
   }
 

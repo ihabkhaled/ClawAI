@@ -45,6 +45,39 @@ describe('GmailComposeHelper', () => {
       if (d1.allowed) expect(d1.body).toBe('hello');
       if (d2.allowed) expect(d2.body).toBe('hello');
     });
+
+    // The body's trailing whitespace used to be removed with /\s+$/; trimEnd() removes the same
+    // characters (every one JavaScript's \s matches) in one pass from the end.
+    it('trims exactly the characters the former /\\s+$/ trimmed', () => {
+      const differs: number[] = [];
+      for (let code = 0; code <= 0xff_ff; code += 1) {
+        const text = `a${String.fromCharCode(code)}`;
+        if (text.trimEnd() !== text.replace(/\s+$/, '')) differs.push(code);
+      }
+      expect(differs).toEqual([]);
+      const decision = helper.evaluate('u1', {
+        to: 'a@b.com',
+        subject: 'Hi',
+        body: 'hello \t\n\u00a0\u2028\ufeff',
+        signature: 'Best',
+      });
+      if (decision.allowed) expect(decision.body).toBe('hello\n\n-- \nBest');
+    });
+
+    // A draft body is user or model text up to the 10 MB body limit. On a long run of spaces
+    // before a final character the former pattern took 15 seconds at 200,000 (2026-11-29).
+    it('signs a 200,000-character body of spaces ending in a letter in under 500 ms', () => {
+      const body = `${' '.repeat(199_999)}x`;
+      const started = performance.now();
+      const decision = helper.evaluate('u1', {
+        to: 'a@b.com',
+        subject: 'Hi',
+        body,
+        signature: 'B',
+      });
+      expect(performance.now() - started).toBeLessThan(500);
+      expect(decision.allowed && decision.body).toBe(`${body}\n\n-- \nB`);
+    });
   });
 
   describe('anti-loop — subject Re: pattern', () => {

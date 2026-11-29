@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AppConfig } from '../../../app/config/app.config';
+import { trimTrailingCharacters } from '../../../common/utilities/trailing-characters.utility';
 import { ChannelKeyring } from './channel-keyring';
 
 /** The production keyring: the service encryption key and the public app URL. */
@@ -10,6 +11,6 @@ export class AppConfigChannelKeyring extends ChannelKeyring {
   }
 
   publicOrigin(): string {
-    return AppConfig.get().NEXT_PUBLIC_APP_URL.replace(/\/+$/, '');
+    return trimTrailingCharacters(AppConfig.get().NEXT_PUBLIC_APP_URL, '/');
   }
 }

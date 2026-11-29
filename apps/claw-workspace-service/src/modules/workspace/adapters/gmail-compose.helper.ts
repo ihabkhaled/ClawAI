@@ -146,8 +146,8 @@ export class GmailComposeHelper {
     if (signature === undefined || signature.trim().length === 0) return body;
     // RFC 3676 §4.3 signature separator: "-- " (note trailing space).
     // If body already ends with the separator, don't double it.
-    return body.includes('\n-- \n')
-      ? body
-      : `${body.replace(/\s+$/, '')}\n\n-- \n${signature.trim()}`;
+    // `trimEnd()` removes exactly what `/\s+$/` did, in one pass from the end; the
+    // pattern was quadratic on a long run of spaces before a final character.
+    return body.includes('\n-- \n') ? body : `${body.trimEnd()}\n\n-- \n${signature.trim()}`;
   }
 }

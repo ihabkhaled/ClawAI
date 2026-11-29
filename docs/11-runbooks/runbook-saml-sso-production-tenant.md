@@ -13,7 +13,7 @@
 - Controller: [apps/claw-agent-service/src/modules/fleet/controllers/saml.controller.ts](../../apps/claw-agent-service/src/modules/fleet/controllers/saml.controller.ts)
 - Mock IdP harness: `qa/saml-mock-idp.mjs` — a local, gitignored script (`qa/*` is not committed), so it exists only on a machine that has it.
 
-The verifier is intentionally library-free: a tight regex extractor + Node `crypto.createVerify`. It accepts SAML responses from Okta, Microsoft Entra ID (formerly Azure AD), Auth0, Keycloak, Google Workspace, and any other SAML 2.0 IdP that signs the response with RSA-SHA256.
+The verifier is intentionally library-free: a forward-scan extractor (`saml-xml-scan.utility.ts`) + Node `crypto.createVerify`. It accepts SAML responses from Okta, Microsoft Entra ID (formerly Azure AD), Auth0, Keycloak, Google Workspace, and any other SAML 2.0 IdP that signs the response with RSA-SHA256.
 
 ## 1. Prerequisites
 

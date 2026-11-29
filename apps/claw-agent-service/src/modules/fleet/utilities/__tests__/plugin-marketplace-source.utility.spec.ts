@@ -167,6 +167,31 @@ describe('contract with the extension (apps/claw-coding-agent)', () => {
     expect(extensionMarketplaceAllowed('https://plugins.acme.example', [])).toBe(false);
   });
 
+  // The copy follows the extension's `trimTrailing`, which replaced `/[\\/]+$/u`: that pattern
+  // took 13.9 seconds on 200,000 separators ending in a letter (measured 2026-11-29).
+  it('compares like the former trailing-separator pattern, in linear time', () => {
+    const formerNormalize = (source: string): string => source.trim().replace(/[\\/]+$/u, '');
+    const texts: string[] = [''];
+    for (let size = 1; size <= 4; size += 1) {
+      for (const prefix of texts.filter((text) => text.length === size - 1)) {
+        for (const piece of ['/', '\\', 'a', ' ']) texts.push(prefix + piece);
+      }
+    }
+    const disagreements = texts.flatMap((source) =>
+      texts.filter(
+        (allowed) =>
+          extensionMarketplaceAllowed(source, [allowed]) !==
+          (formerNormalize(source) === formerNormalize(allowed)),
+      ),
+    );
+    expect(disagreements).toEqual([]);
+
+    const hostile = `${'/'.repeat(199_999)}x`;
+    const started = performance.now();
+    expect(extensionMarketplaceAllowed(`${hostile}\\/`, [hostile])).toBe(true);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   // The extension is the source of the format, so a property over generated
   // input is a cheap way to find a string the service accepts that it rejects.
   it('holds for 5000 seeded random strings: accepted implies resolvable, stable and idempotent', () => {

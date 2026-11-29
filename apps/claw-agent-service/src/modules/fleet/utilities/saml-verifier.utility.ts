@@ -2,14 +2,18 @@ import { createPublicKey, createVerify } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 
 import {
-  ATTRIBUTE_BLOCK_REGEX,
-  ATTRIBUTE_VALUE_REGEX,
-  ISSUER_REGEX,
-  NAMEID_REGEX,
-  SIGNATURE_VALUE_REGEX,
-  SIGNED_INFO_REGEX,
-  X509_CERT_REGEX,
+  SAML_ISSUER_ELEMENT,
+  SAML_NAME_ID_ELEMENT,
+  SAML_SIGNATURE_VALUE_ELEMENT,
+  SAML_SIGNED_INFO_ELEMENT,
+  SAML_X509_CERTIFICATE_ELEMENT,
 } from '../constants/saml.constants';
+import {
+  findAttributeBlocks,
+  findAttributeValues,
+  findElement,
+  findElementText,
+} from './saml-xml-scan.utility';
 import type {
   ParsedSamlResponse,
   SamlAttribute,
@@ -36,7 +40,8 @@ import type {
  *      (sha256) embedded in the org's `ssoMetadataJson`.
  *
  * The implementation does NOT depend on an external SAML library —
- * we use a tight regex-based extractor + Node's `crypto.createVerify`.
+ * we use a tight forward-scan extractor (`saml-xml-scan.utility.ts`, linear
+ * time on any input) + Node's `crypto.createVerify`.
  * That is sufficient for the verification path; full SAML
  * functionality (request signing, IdP-initiated login, etc.) is
  * deferred until production integration tests show a need.
@@ -48,34 +53,25 @@ import type {
 
 export function parseSamlResponse(samlResponseBase64: string): ParsedSamlResponse {
   const xml = Buffer.from(samlResponseBase64, 'base64').toString('utf8');
-  const issuer = ISSUER_REGEX.exec(xml)?.[1]?.trim() ?? null;
-  const nameId = NAMEID_REGEX.exec(xml)?.[1]?.trim() ?? null;
-  const x509 = X509_CERT_REGEX.exec(xml)?.[1]?.replace(/\s+/g, '') ?? null;
-  const signedInfo = SIGNED_INFO_REGEX.exec(xml)?.[0] ?? null;
-  const signatureValue = SIGNATURE_VALUE_REGEX.exec(xml)?.[1]?.replace(/\s+/g, '') ?? null;
+  const issuer = findElementText(xml, SAML_ISSUER_ELEMENT)?.trim() ?? null;
+  const nameId = findElementText(xml, SAML_NAME_ID_ELEMENT)?.trim() ?? null;
+  const x509 = findElementText(xml, SAML_X509_CERTIFICATE_ELEMENT)?.replaceAll(/\s+/g, '') ?? null;
+  const signedInfoAt = findElement(xml, SAML_SIGNED_INFO_ELEMENT, 0);
+  const signedInfo = signedInfoAt === null ? null : xml.slice(signedInfoAt.start, signedInfoAt.end);
+  const signatureAt = findElement(xml, SAML_SIGNATURE_VALUE_ELEMENT, 0);
+  const signatureValue =
+    signatureAt === null
+      ? null
+      : xml.slice(signatureAt.innerStart, signatureAt.innerEnd).replaceAll(/\s+/g, '');
   const attributes = parseAttributes(xml);
   return { xml, issuer, nameId, x509, signedInfo, signatureValue, attributes };
 }
 
 function parseAttributes(xml: string): SamlAttribute[] {
-  const out: SamlAttribute[] = [];
-  let match: RegExpExecArray | null;
-  // Reset regex state by creating a fresh instance
-  const blockRegex = new RegExp(ATTRIBUTE_BLOCK_REGEX.source, 'g');
-  while ((match = blockRegex.exec(xml)) !== null) {
-    const name = match[1];
-    const inner = match[2] ?? '';
-    if (name === undefined) continue;
-    const valueRegex = new RegExp(ATTRIBUTE_VALUE_REGEX.source, 'g');
-    const values: string[] = [];
-    let v: RegExpExecArray | null;
-    while ((v = valueRegex.exec(inner)) !== null) {
-      const val = v[1];
-      if (val !== undefined) values.push(val.trim());
-    }
-    out.push({ name, values });
-  }
-  return out;
+  return findAttributeBlocks(xml).map((block) => ({
+    name: block.name,
+    values: findAttributeValues(block.inner),
+  }));
 }
 
 export function verifySamlSignature(

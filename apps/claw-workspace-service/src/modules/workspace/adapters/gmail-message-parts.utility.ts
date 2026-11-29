@@ -1,3 +1,4 @@
+import { stripHtmlTags } from '../../../common/utilities/html-tag-strip.utility';
 import type { GmailHeader, GmailMessagePart } from '../types/gmail-api.types';
 
 /**
@@ -13,8 +14,9 @@ export function extractBodyText(part: GmailMessagePart | undefined): string {
     const raw = Buffer.from(part.body.data, 'base64url').toString('utf-8');
     if (part.mimeType === 'text/plain') return raw.slice(0, 30_000);
     if (part.mimeType === 'text/html') {
-      return raw
-        .replaceAll(/<[^>]+>/g, ' ')
+      // The sender wrote this HTML: tags are stripped by a forward scan, never a
+      // pattern that rescans from every unclosed `<`.
+      return stripHtmlTags(raw, ' ')
         .replaceAll(/\s{2,}/g, ' ')
         .trim()
         .slice(0, 30_000);
@@ -30,14 +32,11 @@ export function extractBodyText(part: GmailMessagePart | undefined): string {
 export function extractAttachmentNames(part: GmailMessagePart | undefined): string[] {
   if (part === undefined) return [];
   const fromParts = (part.parts ?? []).flatMap((p) => extractAttachmentNames(p));
-  if (
-    part.filename !== undefined &&
+  return part.filename !== undefined &&
     part.filename.length > 0 &&
     part.body?.attachmentId !== undefined
-  ) {
-    return [part.filename, ...fromParts];
-  }
-  return fromParts;
+    ? [part.filename, ...fromParts]
+    : fromParts;
 }
 
 export function header(headers: GmailHeader[] | undefined, name: string): string | undefined {

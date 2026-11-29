@@ -143,3 +143,26 @@ approve, reject or cancel taken with a mobile device token, MEDIUM on success an
 
 Recent-window failures (`GET /audits/failures`) and metadata-only tracing (`GET /usage/tracing`), plus the audited
 admin read events `admin.usage.viewed` / `admin.usage.exported`: see [admin usage explorer endpoints](admin-usage-explorer-endpoints.md).
+
+## Linear feedback search text (2026-11-29)
+
+`toSearchText` builds the search text of every ticket, public (anonymous, up to 20,000 characters) or signed in. Four of its
+steps used patterns that re-read the rest of the text from every unclosed opener or blank-line start, so one anonymous
+ticket could hold the service's only thread (CodeQL `js/polynomial-redos`). They are forward scans with the same results;
+the spec compares the old steps with the new on 60,000 generated texts and times 200,000 hostile characters (budget 500 ms).
+
+| Step               | Old pattern                 | Now                            | Old at 200,000 | New at 200,000 |
+| ------------------ | --------------------------- | ------------------------------ | -------------- | -------------- |
+| Blockquote markers | `/^\s*>\s+/gm`              | `stripBlockquoteMarkers`       | 18 to 25 s     | 7 ms           |
+| Markdown links     | `/\[([^\]]*)\]\([^)]*\)/g`  | `unwrapMarkdownLinks(…, '[')`  | 13 to 18 s     | 37 ms          |
+| Markdown images    | `/!\[([^\]]*)\]\([^)]*\)/g` | `unwrapMarkdownLinks(…, '![')` | 19 s           | 3 ms           |
+| Angle-bracket tags | the generic `<…>` pattern   | `replaceAngleTags`             | 15 to 21 s     | 6 ms           |
+
+The emphasis, fence, heading and code-span patterns are unchanged (a failed start there can only be the last opener of its
+kind on a line). The tag step is checked against recorded results, not the old pattern, because a tag-like pattern is not
+kept in a test.
+
+**Bug fixed on the way.** A numeric entity past U+10FFFF in a link target (the entity `&#x110000;`) made
+`String.fromCodePoint` throw, a 500 on `POST /feedback/public`. `fullyDecode` now turns it into U+FFFD (`codePointText`), as
+HTML does, so the ticket is stored. Live (dev stack, 2026-11-29): public tickets of 7,000 blank lines, 15,000 `[` and
+7,500 `![` answer 201 in 14 to 22 ms; the entity message answers 201; a signed-in ticket of 20,000 blank lines 201 in 28 ms.

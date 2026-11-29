@@ -7,10 +7,10 @@ import {
   JIRA_KEY_PATTERN,
   OBJECT_CONTENT_MAX_LENGTH,
   OBJECT_UPSERT_BATCH_SIZE,
-  SLACK_CHANNEL_PATTERN,
 } from '../../../common/constants/workspace.constants';
 import { GITHUB_REFERENCE_LINK_TYPES } from '../constants/workspace-object-link-resolution.constants';
 import { WorkspaceObjectRepository } from '../repositories/workspace-object.repository';
+import { findSlackChannelReferences } from '../utilities/slack-channel-reference.utility';
 import type { Prisma, WorkspaceObject } from '../../../generated/prisma';
 import type { SyncedObject, WorkspaceObjectUpsertResult } from '../types/workspace.types';
 
@@ -100,12 +100,8 @@ export class WorkspaceObjectManager {
       }
     }
 
-    const slackMatches = [...content.matchAll(SLACK_CHANNEL_PATTERN)];
-    for (const match of slackMatches) {
-      const ref = match[0];
-      if (ref !== undefined) {
-        await this.safeLinkCreate(objectId, ref, WorkspaceObjectLinkType.SLACK_MENTION, 0.85);
-      }
+    for (const ref of findSlackChannelReferences(content)) {
+      await this.safeLinkCreate(objectId, ref, WorkspaceObjectLinkType.SLACK_MENTION, 0.85);
     }
   }
 

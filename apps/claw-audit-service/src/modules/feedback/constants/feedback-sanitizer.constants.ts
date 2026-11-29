@@ -23,6 +23,12 @@ export const FEEDBACK_HTML_ENTITY_REPLACEMENTS: Readonly<Record<string, string>>
 // Bounded so a deliberately self-referential encoding cannot spin the loop.
 export const FEEDBACK_MAX_DECODE_PASSES = 5;
 
+// A numeric entity past the last Unicode code point decodes to U+FFFD, as HTML
+// and CommonMark decode it. String.fromCodePoint throws a RangeError on it, which
+// turned `[a](&#x110000;)` in anonymous feedback into a server error.
+export const FEEDBACK_MAX_CODE_POINT = 0x10_ff_ff;
+export const FEEDBACK_REPLACEMENT_CHARACTER = String.fromCodePoint(0xff_fd);
+
 // A search term shaped like FDB-000123 is an exact ticket-number lookup. Mongo
 // tokenises the hyphen in a $text search, so `FDB` matched every ticket and a
 // number search returned the whole table.

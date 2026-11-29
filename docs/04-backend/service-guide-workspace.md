@@ -447,3 +447,24 @@ AUTO ranks the best model per provider from connector-service's public catalog. 
 - [Services Index](services-index.md)
 - [Inter-Service Communication](inter-service-communication.md)
 - [API Reference](../12-reference/api-reference.md)
+
+## Linear text scans (2026-11-29)
+
+**Slow regex work.** The service reads hostile text: mail HTML a stranger wrote, GitLab payload URLs and draft bodies (up
+to the 10 MB body limit), Slack and Jira text in stored objects (up to 65,536 characters each). A pattern retried from
+every start position of a run costs the square of it, and the service has one thread. Each is now a forward scan or a
+built-in with the same results; every one has a spec that compares the old pattern with the new code on generated texts and
+times 200,000 hostile characters (budget 500 ms).
+
+| Where                                                                      | Old pattern                   | Now                                                               | Old at 200,000          | New at 200,000 |
+| -------------------------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------- | ----------------------- | -------------- |
+| Policy pattern check (`policy-regex.utility.ts`)                           | the nested-quantifier pattern | `hasSuspiciousNestedQuantifier`                                   | 41 to 55 s              | 14 ms          |
+| GitLab `baseUrl` (`gitlab-write-actions.helper.ts`, `gitlab.adapter.ts`)   | `/\/+$/`                      | `trimTrailingCharacters`                                          | 13 to 16 s              | under 1 ms     |
+| Gmail signature on a draft body (`gmail-compose.helper.ts`)                | `/\s+$/`                      | `trimEnd()` (same characters, proven for all 65,536 UTF-16 codes) | 15 to 17 s              | under 1 ms     |
+| Mail HTML body (`gmail-message-parts.utility.ts`)                          | the generic `<…>` pattern     | `stripHtmlTags`                                                   | 15 to 19 s              | under 1 ms     |
+| Slack channel references in object content (`workspace-object.manager.ts`) | `/<#[A-Z0-9]+\|[^>]+>/g`      | `findSlackChannelReferences`                                      | 0.37 s at 65,536; 5.7 s | under 1 ms     |
+
+`stripImages` (`/<img\b[^>]*>/gi`) stays: it runs on DOMPurify output, which never holds an unclosed `<img` (probed on 64,000
+characters of `<img` in an attribute). The tag-like old patterns are not kept in tests (CodeQL `js/bad-tag-filter`); their
+specs assert recorded outputs. Live (dev stack, 2026-11-29): policy `(a+)+` and a run of `(` are still refused
+(`POLICY_REGEX_UNSAFE`, 400), a safe one is stored.

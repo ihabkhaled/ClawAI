@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { guardedFetch } from '../../../common/utilities/guarded-fetch.utility';
+import { trimTrailingCharacters } from '../../../common/utilities/trailing-characters.utility';
 
 import { WorkspaceActionType } from '../../../common/enums/workspace-action-type.enum';
 import {
@@ -302,14 +303,15 @@ export class GitLabAdapter implements WorkspaceAdapter {
     if (baseUrl === undefined || baseUrl.length === 0) {
       return GITLAB_DEFAULT_API_BASE;
     }
-    const trimmed = baseUrl.replace(/\/+$/, '');
+    // Linear trims: object metadata can carry `apiBaseUrl`, and `/\/+$/` was quadratic on it.
+    const trimmed = trimTrailingCharacters(baseUrl, '/');
     return trimmed.endsWith('/api/v4') ? trimmed : `${trimmed}/api/v4`;
   }
 
   private resolveHost(baseUrl?: string): string {
     return baseUrl === undefined || baseUrl.length === 0
       ? GITLAB_DEFAULT_HOST
-      : baseUrl.replace(/\/+$/, '').replace(/\/api\/v4$/, '');
+      : trimTrailingCharacters(baseUrl, '/').replace(/\/api\/v4$/, '');
   }
 
   private normalizeTokenResponse(data: GitLabTokenResponse): OAuthTokenSet {
