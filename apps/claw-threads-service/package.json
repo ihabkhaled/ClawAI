@@ -1,6 +1,6 @@
 {
   "name": "claw-threads-service",
-  "version": "1.251.2",
+  "version": "1.251.3",
   "private": true,
   "description": "ClawAI Threads publication and community service",
   "license": "UNLICENSED",
