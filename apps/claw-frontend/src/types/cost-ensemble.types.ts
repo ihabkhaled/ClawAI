@@ -6,6 +6,7 @@ import type {
 } from './advanced-model-selection.types';
 import type { UseOrchestrationComposerReturn } from './hook.types';
 import type { TranslateFunction } from './i18n.types';
+import type { NarrationEntry } from './narration.types';
 import type { OrchestrationStage } from './orchestration.types';
 import type { OrchestrationResearchPayload } from './research.types';
 
@@ -85,6 +86,8 @@ export type UseCostEnsemblePageReturn = {
   // SSE channel. Mapped from `orchestration_stage` events the cost-ensemble
   // manager emits during classification / candidate runs / synthesis.
   stages: OrchestrationStage[];
+  /** The work log while the lab runs: big files read in parts, long answers written in parts. */
+  narration: NarrationEntry[];
   // True iff at least one orchestration stage has arrived. Lets the shell
   // swap the loading skeleton for the live progress timeline.
   hasProgress: boolean;

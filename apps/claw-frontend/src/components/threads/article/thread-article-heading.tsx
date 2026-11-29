@@ -8,6 +8,7 @@ import type { ThreadArticleHeadingProps } from '@/types/thread-article.types';
 export function ThreadArticleHeading({
   level,
   id,
+  dir,
   labels,
   children,
 }: ThreadArticleHeadingProps): ReactElement {
@@ -15,6 +16,7 @@ export function ThreadArticleHeading({
   return (
     <Tag
       id={id}
+      dir={dir}
       className={cn(
         'group scroll-mt-24 font-semibold tracking-tight text-balance',
         level === 2 ? 'mt-10 mb-3 border-b pb-2 text-2xl' : 'mt-8 mb-2 text-xl',

@@ -8,7 +8,9 @@ import type {
   StreamEvent,
   UseOrchestrationStagesResult,
 } from '@/types';
+import type { NarrationEntry } from '@/types/narration.types';
 import { connectSse, logger, mapVisibleStatusToOrchestrationStatus } from '@/utilities';
+import { appendNarrationEntry } from '@/utilities/narration.utility';
 
 // Generic SSE -> OrchestrationStage[] projector shared by every
 // orchestration lab page that adopts <OrchestrationPageShell>.
@@ -37,11 +39,13 @@ export function useOrchestrationStages(
 ): UseOrchestrationStagesResult {
   const [stages, setStages] = useState<OrchestrationStage[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [narration, setNarration] = useState<NarrationEntry[]>([]);
   const connectionRef = useRef<SseConnection | null>(null);
 
   const reset = useCallback((): void => {
     setStages([]);
     setErrorMessage(null);
+    setNarration([]);
   }, []);
 
   const upsertStage = useCallback((event: StreamEvent): void => {
@@ -85,6 +89,11 @@ export function useOrchestrationStages(
       onMessage: (data: string) => {
         try {
           const parsed = JSON.parse(data) as StreamEvent;
+          if (parsed.type === StreamEventType.NARRATION) {
+            // The work log rides the same stream: big files read in parts, long answers continued.
+            setNarration((prev) => appendNarrationEntry(prev, parsed.narration));
+            return;
+          }
           if (parsed.type === StreamEventType.ERROR) {
             const errorText =
               parsed.error !== undefined && parsed.error !== '' ? parsed.error : 'Stream error';
@@ -135,5 +144,5 @@ export function useOrchestrationStages(
     };
   }, [threadId, isActive, reset, upsertStage]);
 
-  return { stages, hasProgress: stages.length > 0, errorMessage, reset };
+  return { stages, hasProgress: stages.length > 0, errorMessage, reset, narration };
 }

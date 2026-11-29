@@ -5,6 +5,7 @@ import { ComposerAttachmentTray } from '@/components/chat/composer-attachment-tr
 import { ComposerDropzone } from '@/components/chat/composer-dropzone';
 import { ComposerPlusMenu } from '@/components/chat/composer-plus-menu';
 import { ComposerResearchChip } from '@/components/chat/composer-research-chip';
+import { NarrationLog } from '@/components/chat/narration-log';
 import { OrchestrationPageHeader } from '@/components/chat/orchestration/orchestration-page-header';
 import { OrchestrationSingleModelSelect } from '@/components/chat/orchestration/orchestration-single-model-select';
 import { OrchestrationStageTimeline } from '@/components/chat/orchestration/orchestration-stage-timeline';
@@ -66,6 +67,7 @@ export function OrchestrationPageShell({
   isPending,
   hasProgress,
   stages,
+  narration,
   resultSlot,
   emptySlot,
   errorMessage,
@@ -121,7 +123,9 @@ export function OrchestrationPageShell({
           badge={headerBadge}
         />
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] md:gap-6">
+        {/* Two columns from `lg`, not `md`: at 768px the open sidebar leaves about 460px, which gave
+            the output column 88px (one letter per line). Below `lg` the output sits under the form. */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-6">
           {/* ─── Input column ────────────────────────────────────── */}
           <section
             aria-label={t('orchestrationShell.inputColumnLabel')}
@@ -293,6 +297,10 @@ export function OrchestrationPageShell({
                 </CardContent>
               </Card>
             ) : null}
+
+            {/* The run's work log, the one chat shows (rules/59): big files read in parts, long
+                answers written in parts. Open while the run is pending, collapsed once it is done. */}
+            <NarrationLog entries={narration ?? []} isLive={isPending} t={t} />
 
             {hasError ? (
               <Alert

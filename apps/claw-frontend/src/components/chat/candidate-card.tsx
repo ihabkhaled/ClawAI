@@ -1,3 +1,4 @@
+import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { CandidateCardProps } from '@/types';
@@ -23,7 +24,7 @@ export function CandidateCard({ candidate, t }: CandidateCardProps) {
         </div>
       </CardHeader>
       <CardContent>
-        <p className="whitespace-pre-wrap text-sm text-foreground">{candidate.content}</p>
+        <BidiPlainText content={candidate.content} className="text-foreground text-sm" />
       </CardContent>
     </Card>
   );

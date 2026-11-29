@@ -1,14 +1,19 @@
 import {
+  MARKDOWN_IMAGE_SHAPE,
+  MARKDOWN_LINK_LOOSE_SHAPE,
+} from '@/constants/markdown-scan.constants';
+import {
   THREAD_READING_CHARACTERS_PER_MINUTE,
   THREAD_READING_WORDS_PER_MINUTE,
   THREAD_TOC_MAX_LEVEL,
   THREAD_UNSPACED_LOCALES,
 } from '@/constants/thread-article.constants';
 import type { ThreadTocItem } from '@/types/thread-article.types';
+import { readAtxHeading } from '@/utilities/atx-heading.utility';
+import { replaceMarkdownLinks } from '@/utilities/markdown-link-scan.utility';
 import { createHeadingSlugger } from '@/utilities/thread-heading-slug.utility';
 
 const FENCE = /^\s*(?:```|~~~)/u;
-const ATX_HEADING = /^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/u;
 
 /**
  * Removes every `<...>` segment in one left-to-right scan. A regex such as `/<[^>]*>/g` can be
@@ -31,11 +36,18 @@ function stripAngleSegments(text: string): string {
   return out.replaceAll('>', '');
 }
 
-/** Plain text of a heading's inline markdown: links keep their label, emphasis and code lose their marks. */
+/**
+ * Plain text of a heading's inline markdown: links keep their label, emphasis and code lose their
+ * marks. Images and links are found in one pass (2026-11-29): their regexes re-read the heading from
+ * every `[`, 18 s for a 200,000-character heading on a public Thread page.
+ */
 export function plainHeadingText(inline: string): string {
-  return stripAngleSegments(inline)
-    .replaceAll(/!\[([^\]]*)\]\([^)]*\)/gu, '$1')
-    .replaceAll(/\[([^\]]*)\]\([^)]*\)/gu, '$1')
+  const withoutImages = replaceMarkdownLinks(
+    stripAngleSegments(inline),
+    MARKDOWN_IMAGE_SHAPE,
+    (alt) => alt,
+  );
+  return replaceMarkdownLinks(withoutImages, MARKDOWN_LINK_LOOSE_SHAPE, (label) => label)
     .replaceAll(/(?<!\\)[`*_~]/gu, '')
     .replaceAll(/\\([\\`*_{}[\]()#+\-.!|~>])/gu, '$1')
     .replaceAll(/\s+/gu, ' ')
@@ -65,12 +77,12 @@ export function extractThreadToc(markdown: string, title?: string): ThreadTocIte
       inFence = !inFence;
       continue;
     }
-    const match = inFence ? null : ATX_HEADING.exec(line);
-    if (!match?.[1] || match[2] === undefined) {
+    const heading = inFence ? null : readAtxHeading(line);
+    if (heading === null) {
       continue;
     }
-    const text = plainHeadingText(match[2]);
-    const level = match[1].length;
+    const text = plainHeadingText(heading.text);
+    const level = heading.level;
     const isFirst = first;
     first = false;
     if (level === 1 && isFirst && sameHeadingText(text, title)) {

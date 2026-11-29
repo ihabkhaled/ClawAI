@@ -11,6 +11,7 @@ export function ThreadArticleTable({
 }: React.JSX.IntrinsicElements['table']): ReactElement {
   return (
     <div
+      dir={props.dir}
       className="border-border my-6 max-h-[32rem] break-inside-avoid overflow-auto rounded-lg border"
       data-thread-table
     >

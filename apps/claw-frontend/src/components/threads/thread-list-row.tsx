@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { useThreadListText } from '@/hooks/threads/use-thread-list-text';
 import { useTranslation } from '@/lib/i18n';
 import type { ThreadListRowProps } from '@/types/thread-list.types';
+import { resolveTextDirection } from '@/utilities/text-direction.utility';
 import { formatThreadListDate } from '@/utilities/thread-list-text.utility';
 import { threadReviewPath } from '@/utilities/thread-review-path.utility';
 
@@ -29,7 +30,11 @@ export function ThreadListRow({
       data-testid="thread-list-row"
     >
       <div className="flex min-w-0 flex-col gap-1">
-        <Link href={threadReviewPath(item.id)} className="font-medium break-words hover:underline">
+        <Link
+          href={threadReviewPath(item.id)}
+          dir={resolveTextDirection(title)}
+          className="font-medium break-words hover:underline"
+        >
           {title}
         </Link>
         <time className="text-muted-foreground text-xs" dateTime={item.createdAt}>

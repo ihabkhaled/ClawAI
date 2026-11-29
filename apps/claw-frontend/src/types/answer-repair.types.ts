@@ -5,6 +5,7 @@ import type {
 } from '@/types/advanced-model-selection.types';
 import type { UseOrchestrationComposerReturn } from '@/types/hook.types';
 import type { TranslateFunction } from '@/types/i18n.types';
+import type { NarrationEntry } from '@/types/narration.types';
 import type { OrchestrationStage } from '@/types/orchestration.types';
 import type { OrchestrationResearchPayload } from '@/types/research.types';
 
@@ -79,6 +80,8 @@ export type UseRepairPageReturn = {
   // Populated while a run is in flight; the shell renders it inside the
   // live-progress panel above the loading skeleton.
   stages: OrchestrationStage[];
+  /** The work log while the lab runs: big files read in parts, long answers written in parts. */
+  narration: NarrationEntry[];
   // True iff at least one stage row has arrived — gates the swap from
   // the loading skeleton to the live-progress timeline inside the
   // orchestration shell.

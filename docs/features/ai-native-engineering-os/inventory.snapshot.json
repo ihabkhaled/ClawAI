@@ -13178,7 +13178,7 @@
       },
       "@claw/shared-utilities": {
         "runner": "vitest",
-        "testFiles": 57
+        "testFiles": 58
       },
       "claw-agent-service": {
         "runner": "vitest",
@@ -13214,7 +13214,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1125
+        "testFiles": 1135
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14156,7 +14156,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3318,
+    "totalTestFiles": 3329,
     "workspaceCount": 29
   }
 }

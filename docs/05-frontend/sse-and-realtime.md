@@ -319,3 +319,17 @@ The same configuration applies to image generation SSE (`/api/v1/images/`) and f
     Fix the aborts, not the headers. There _is_ a real CORS trap, but only when
     browsing the dev frontend on plain-HTTP `localhost:3000`, an origin absent
     from `CORS_ORIGINS`.
+
+11. **The orchestration labs show the work log too** (2026-11-29). Best of N, Consensus, Cost
+    ensemble, Decompose, Escalation, Pipeline, Repair, Role pack and Verify subscribe to the same
+    `/chat-messages/stream/:threadId` channel as chat, and chat-service writes the "Reading all N
+    parts of x.txt" (`LONG_INPUT`) and "The answer is long - writing part N" (`LONG_OUTPUT`) lines to
+    it through `NarrationService.append(threadId, ...)` for every surface. The labs' stage hooks
+    (`useOrchestrationStages`, `useBestOfNStream`, `useRolePackStages`) used to drop
+    `StreamEventType.NARRATION` frames. They now keep them with `appendNarrationEntry` (a replayed
+    frame is not added twice; Pipeline already read them through `useChatStream` and only passes them
+    on), Decompose reads them from a second subscription (its stage rows come from the poll), and
+    `OrchestrationPageShell`
+    draws the one `NarrationLog` chat uses: open while the run is pending, collapsed once the
+    result arrives. A new lab must read `narration` from its hook and pass it to the shell
+    (`lab-work-log-contract.test.ts` fails otherwise).

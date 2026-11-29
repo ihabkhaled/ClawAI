@@ -23,6 +23,7 @@ export default function BestOfNPage(): React.ReactElement {
     isPending,
     isPolling,
     stages,
+    narration,
     hasProgress,
     errorMessage,
     isBestOfNReady,
@@ -58,6 +59,7 @@ export default function BestOfNPage(): React.ReactElement {
       isPending={isRunning}
       hasProgress={hasProgress}
       stages={stages}
+      narration={narration}
       resultSlot={resultSlot}
       emptySlot={
         <>

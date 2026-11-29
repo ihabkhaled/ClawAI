@@ -36,15 +36,15 @@ export function createThreadArticleComponents(labels: ThreadArticleLabels): Comp
     ol: ThreadArticleOrderedList,
     hr: ThreadArticleRule,
     table: ThreadArticleTable,
-    h2: ({ node: _node, children, id }: NodeProps & { id?: string }) =>
-      createElement(ThreadArticleHeading, { level: 2, id, labels }, children),
-    h3: ({ node: _node, children, id }: NodeProps & { id?: string }) =>
-      createElement(ThreadArticleHeading, { level: 3, id, labels }, children),
-    blockquote: ({ node, children }: NodeProps) => {
+    h2: ({ node: _node, children, id, dir }: NodeProps & { id?: string; dir?: string }) =>
+      createElement(ThreadArticleHeading, { level: 2, id, dir, labels }, children),
+    h3: ({ node: _node, children, id, dir }: NodeProps & { id?: string; dir?: string }) =>
+      createElement(ThreadArticleHeading, { level: 3, id, dir, labels }, children),
+    blockquote: ({ node, children, dir }: NodeProps & { dir?: string }) => {
       const kind = calloutKindOf(asHast(node));
       return kind === null
-        ? createElement(ThreadArticleQuote, null, children)
-        : createElement(ThreadArticleCallout, { kind, labels }, children);
+        ? createElement(ThreadArticleQuote, { dir }, children)
+        : createElement(ThreadArticleCallout, { kind, dir, labels }, children);
     },
   };
 }

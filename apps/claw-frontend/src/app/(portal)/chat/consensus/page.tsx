@@ -35,6 +35,7 @@ export default function ConsensusPage(): React.ReactElement {
     synthesisMessage,
     handleViewInThread,
     stages,
+    narration,
     hasProgress,
     errorMessage,
     composer,
@@ -66,6 +67,7 @@ export default function ConsensusPage(): React.ReactElement {
       isPending={isPending}
       hasProgress={hasProgress}
       stages={stages}
+      narration={narration}
       resultSlot={
         synthesisMessage !== null ? (
           <>

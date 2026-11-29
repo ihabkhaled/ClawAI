@@ -5,6 +5,7 @@ import type {
 import type { ModelSelection } from './component.types';
 import type { UseOrchestrationComposerReturn } from './hook.types';
 import type { TranslateFunction } from './i18n.types';
+import type { NarrationEntry } from './narration.types';
 import type { OrchestrationStage } from './orchestration.types';
 import type { OrchestrationResearchPayload } from './research.types';
 
@@ -85,6 +86,8 @@ export type UseBestOfNPageReturn = {
   // channel. Empty until the first submission arrives; reset on
   // re-submission.
   stages: OrchestrationStage[];
+  /** The work log while the lab runs: big files read in parts, long answers written in parts. */
+  narration: NarrationEntry[];
   hasProgress: boolean;
   // Resolved user-facing error string (mutation error OR SSE error OR
   // poll-detected backend error). `null` when no error condition is

@@ -229,3 +229,8 @@ spawn a tool without it, and add a variable to the list only when a tool provabl
 - QA: `scripts/qa/live-context-export.mjs` (`LIVE_QA_URL`, `LIVE_QA_LANGUAGE`).
 - Local trap: a live container image older than the Dockerfile has no `yt-dlp`; every platform then reads
   `SERVER_PULL_UNAVAILABLE`. Rebuild `live-service`.
+
+## History rows say when a summary starts (2026-11-29)
+
+`toSessionView` sends `summary` and `mediaStartAt` (run start in epoch ms, null for live sessions), the same
+origin `history-export.service.ts` uses. The frontend turns a summary's card times into video offsets.

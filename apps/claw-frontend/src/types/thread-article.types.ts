@@ -40,6 +40,8 @@ export type ThreadArticleTocProps = { items: ThreadTocItem[]; label: string };
 export type ThreadArticleHeadingProps = {
   level: number;
   id?: string;
+  /** The heading's own reading direction, set by `rehypeTextDirection` from its text. */
+  dir?: string;
   labels: ThreadArticleLabels;
   children?: React.ReactNode;
 };
@@ -49,5 +51,7 @@ export type ThreadHeadingCopyLinkProps = { id: string; label: string; copiedLabe
 export type ThreadArticleCalloutProps = {
   kind: ThreadCalloutKind;
   labels: ThreadArticleLabels;
+  /** The box's own reading direction, set by `rehypeTextDirection` from its text. */
+  dir?: string;
   children?: React.ReactNode;
 };

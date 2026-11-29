@@ -12,6 +12,7 @@ import type { ThreadArticleCalloutProps } from '@/types/thread-article.types';
 export function ThreadArticleCallout({
   kind,
   labels,
+  dir,
   children,
 }: ThreadArticleCalloutProps): ReactElement {
   const isWarning = kind === ThreadCalloutKind.Warning;
@@ -28,6 +29,7 @@ export function ThreadArticleCallout({
   return (
     <blockquote
       data-callout={kind}
+      dir={dir}
       className={cn(
         'my-6 flex break-inside-avoid gap-3 rounded-lg border border-s-4 p-4',
         kind === ThreadCalloutKind.Note &&

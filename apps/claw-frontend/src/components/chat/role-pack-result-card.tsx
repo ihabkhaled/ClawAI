@@ -2,6 +2,7 @@
 
 import { ExternalLink } from 'lucide-react';
 
+import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { RolePackMemberCard } from '@/components/chat/role-pack-member-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -29,13 +30,13 @@ export function RolePackResultCard({
           </div>
         </CardHeader>
         <CardContent>
-          <p className="whitespace-pre-wrap text-sm text-foreground">{result.content}</p>
+          <BidiPlainText content={result.content} className="text-foreground text-sm" />
         </CardContent>
       </Card>
 
       {result.metadata.members.length > 0 ? (
         <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-muted-foreground">
+          <h3 className="text-muted-foreground text-sm font-semibold">
             {t('rolePack.teamBreakdown')}
           </h3>
           {result.metadata.members.map((member, i) => (

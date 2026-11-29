@@ -48,7 +48,11 @@ export default function LivePage(): ReactElement {
         onCancel={controller.summary.closeSummary}
       />
       {controller.detailId ? (
-        <LiveHistoryDetailDialog sessionId={controller.detailId} onClose={controller.closeDetail} />
+        <LiveHistoryDetailDialog
+          sessionId={controller.detailId}
+          clockOrigin={controller.detailClockOrigin}
+          onClose={controller.closeDetail}
+        />
       ) : null}
     </div>
   );

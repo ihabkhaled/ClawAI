@@ -24,6 +24,7 @@ export default function CostEnsemblePage(): React.ReactElement {
     costEnsembleResult,
     handleViewInThread,
     stages,
+    narration,
     hasProgress,
     composer,
   } = useCostEnsemblePage();
@@ -77,6 +78,7 @@ export default function CostEnsemblePage(): React.ReactElement {
       isPending={isRunning}
       hasProgress={hasProgress}
       stages={stages}
+      narration={narration}
       resultSlot={resultSlot}
       emptySlot={emptySlot}
       errorMessage={errorMessage}

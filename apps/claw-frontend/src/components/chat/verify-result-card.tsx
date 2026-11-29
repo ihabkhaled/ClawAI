@@ -2,10 +2,12 @@
 
 import { CheckCircle2, ExternalLink, ShieldCheck } from 'lucide-react';
 
+import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { VerifyResultCardProps } from '@/types';
+import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 // Result card rendered in the verify lab page's `resultSlot`. Matches the
 // visual language of the other orchestration result cards
@@ -30,7 +32,7 @@ export function VerifyResultCard({
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-base">
-            <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
+            <ShieldCheck className="text-primary h-4 w-4" aria-hidden="true" />
             {t('verify.verified')}
           </CardTitle>
           <div className="flex flex-wrap items-center gap-2">
@@ -45,16 +47,19 @@ export function VerifyResultCard({
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="whitespace-pre-wrap rounded-md bg-muted p-3 text-sm text-foreground">
-          {result.content}
-        </div>
+        <BidiPlainText
+          content={result.content}
+          className="bg-muted text-foreground rounded-md p-3 text-sm"
+        />
 
         {hasIssues ? (
           <div>
-            <p className="mb-1 text-sm font-medium text-muted-foreground">{t('verify.issues')}</p>
-            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
+            <p className="text-muted-foreground mb-1 text-sm font-medium">{t('verify.issues')}</p>
+            <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
               {result.metadata.verifierIssues.map((issue) => (
-                <li key={issue}>{issue}</li>
+                <li key={issue} dir={resolveTextDirection(issue)}>
+                  {issue}
+                </li>
               ))}
             </ul>
           </div>

@@ -30,6 +30,9 @@ export function toSessionView(row: SessionRowWithStream, userId: string): Histor
     startedAt: row.startedAt.toISOString(),
     detachedAt: row.detachedAt?.toISOString() ?? null,
     billedSeconds: row.billedSeconds,
+    summary: row.summary,
+    // Same origin the export uses (history-export.service.ts videoStartMs).
+    mediaStartAt: row.summary ? (row.run?.startedAt.getTime() ?? null) : null,
   };
 }
 

@@ -25,7 +25,7 @@ export function useRolePackPage(): UseRolePackPageReturn {
     useRolePackPoll(threadId);
 
   const stagesEnabled = isPending || isPolling || (threadId !== null && !isRolePackReady);
-  const { stages } = useRolePackStages(threadId, stagesEnabled);
+  const { stages, narration } = useRolePackStages(threadId, stagesEnabled);
 
   const canSend =
     hasSendableInput(content, composer.selectedFileIds.length, ROLE_PACK_CONTENT_MIN_LENGTH) &&
@@ -78,6 +78,7 @@ export function useRolePackPage(): UseRolePackPageReturn {
     isRolePackReady,
     handleViewInThread,
     stages,
+    narration,
     errorMessage,
     composer,
   };

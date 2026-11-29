@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { API_BASE_URL } from '@/constants';
+import { StreamEventType } from '@/enums';
 import { useTranslation } from '@/lib/i18n';
 import type { SseConnection, StreamEvent } from '@/types/chat.types';
+import type { NarrationEntry } from '@/types/narration.types';
 import type { OrchestrationStage } from '@/types/orchestration.types';
 import type { UseRolePackStagesResult } from '@/types/role-pack-stages.types';
 import {
@@ -11,6 +13,7 @@ import {
   connectSse,
   logger,
 } from '@/utilities';
+import { appendNarrationEntry } from '@/utilities/narration.utility';
 
 // Subscribes to /chat-messages/stream/:threadId once a threadId is known,
 // then maps incoming SSE events into the three-row role-pack pipeline
@@ -28,6 +31,7 @@ export function useRolePackStages(
 ): UseRolePackStagesResult {
   const { t } = useTranslation();
   const [stages, setStages] = useState<OrchestrationStage[]>([]);
+  const [narration, setNarration] = useState<NarrationEntry[]>([]);
   const connectionRef = useRef<SseConnection | null>(null);
 
   useEffect(() => {
@@ -40,6 +44,7 @@ export function useRolePackStages(
     }
 
     setStages(buildInitialRolePackStages(t));
+    setNarration([]);
 
     const url = `${API_BASE_URL}/chat-messages/stream/${threadId}`;
     logger.debug({
@@ -53,6 +58,11 @@ export function useRolePackStages(
       onMessage: (data: string) => {
         try {
           const parsed = JSON.parse(data) as StreamEvent;
+          if (parsed.type === StreamEventType.NARRATION) {
+            // The work log (big files read in parts, long answers continued) rides the same stream.
+            setNarration((prev) => appendNarrationEntry(prev, parsed.narration));
+            return;
+          }
           setStages((current) => applyStreamEventToRolePackStages(current, parsed));
         } catch {
           // Heartbeat / non-JSON frames are ignored.
@@ -75,5 +85,5 @@ export function useRolePackStages(
     };
   }, [threadId, enabled, t]);
 
-  return { stages };
+  return { stages, narration };
 }

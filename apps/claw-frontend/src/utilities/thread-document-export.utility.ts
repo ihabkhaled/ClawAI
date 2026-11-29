@@ -1,6 +1,18 @@
+import {
+  MARKDOWN_BULLET_MARKER,
+  MARKDOWN_LINK_NO_SPACE_SHAPE,
+  MARKDOWN_QUOTE_MARKER,
+} from '@/constants/markdown-scan.constants';
 import { ThreadExportListKind } from '@/enums/thread-export-list-kind.enum';
 import type { ThreadExportSource } from '@/types/thread-export.types';
+import { replaceLineMarkers } from '@/utilities/markdown-line-marker.utility';
+import { replaceMarkdownLinks } from '@/utilities/markdown-link-scan.utility';
 import { safeThreadCitationUrl } from '@/utilities/thread-citation.utility';
+import {
+  exportBulletItemOf,
+  exportHeadingOf,
+  exportOrderedItemOf,
+} from '@/utilities/thread-export-line.utility';
 
 const AMPERSAND = /&/gu;
 const LESS_THAN = /</gu;
@@ -17,16 +29,17 @@ export function escapeHtml(value: string): string {
 
 /** Bold, italic, inline code and links inside one already-escaped line. */
 function renderInline(escapedLine: string): string {
-  return escapedLine
+  const marked = escapedLine
     .replaceAll(/`([^`]+)`/gu, '<code>$1</code>')
     .replaceAll(/\*\*([^*]+)\*\*/gu, '<strong>$1</strong>')
-    .replaceAll(/(^|[^*])\*([^*\s][^*]*)\*/gu, '$1<em>$2</em>')
-    .replaceAll(/\[([^\]]+)\]\(([^)\s]+)\)/gu, (_match, label: string, rawUrl: string) => {
-      const safe = safeThreadCitationUrl(unescapeAmpersand(rawUrl));
-      return safe === null
-        ? label
-        : `<a href="${escapeHtml(safe)}" rel="noopener noreferrer">${label}</a>`;
-    });
+    .replaceAll(/(^|[^*])\*([^*\s][^*]*)\*/gu, '$1<em>$2</em>');
+  // Links are found in one pass: the regex that did this re-read the line from every `[`.
+  return replaceMarkdownLinks(marked, MARKDOWN_LINK_NO_SPACE_SHAPE, (label, rawUrl) => {
+    const safe = safeThreadCitationUrl(unescapeAmpersand(rawUrl));
+    return safe === null
+      ? label
+      : `<a href="${escapeHtml(safe)}" rel="noopener noreferrer">${label}</a>`;
+  });
 }
 
 function unescapeAmpersand(value: string): string {
@@ -77,20 +90,20 @@ export function markdownToHtml(markdown: string): string {
       state.code.push(escaped);
       continue;
     }
-    const heading = /^(#{1,6})\s+(.*)$/u.exec(escaped);
-    const unordered = /^\s*[-*+]\s+(.*)$/u.exec(escaped);
-    const ordered = /^\s*\d+[.)]\s+(.*)$/u.exec(escaped);
+    const heading = exportHeadingOf(escaped);
+    const unordered = exportBulletItemOf(escaped);
+    const ordered = exportOrderedItemOf(escaped);
     const quote = /^&gt;\s?(.*)$/u.exec(escaped);
-    if (heading?.[1] !== undefined && heading[2] !== undefined) {
+    if (heading !== null) {
       closeList(state);
-      const level = heading[1].length;
-      state.html.push(`<h${String(level)}>${renderInline(heading[2])}</h${String(level)}>`);
-    } else if (unordered?.[1] !== undefined) {
+      const level = String(heading.level);
+      state.html.push(`<h${level}>${renderInline(heading.text)}</h${level}>`);
+    } else if (unordered !== null) {
       openList(state, ThreadExportListKind.Unordered);
-      state.html.push(`<li>${renderInline(unordered[1])}</li>`);
-    } else if (ordered?.[1] !== undefined) {
+      state.html.push(`<li>${renderInline(unordered)}</li>`);
+    } else if (ordered !== null) {
       openList(state, ThreadExportListKind.Ordered);
-      state.html.push(`<li>${renderInline(ordered[1])}</li>`);
+      state.html.push(`<li>${renderInline(ordered)}</li>`);
     } else if (quote?.[1] !== undefined) {
       closeList(state);
       state.html.push(`<blockquote>${renderInline(quote[1])}</blockquote>`);
@@ -111,18 +124,29 @@ export function markdownToHtml(markdown: string): string {
   return state.html.join('\n');
 }
 
-/** Markdown with its markup removed, for a plain text file. */
+/**
+ * Markdown with its markup removed, for a plain text file. Quotes, bullets and links are found by
+ * linear scans (2026-11-29): the regexes they replace re-read the text from every blank line or
+ * every `[`, which froze the tab for over 20 s on a 200,000-character draft.
+ */
 export function markdownToPlainText(markdown: string): string {
-  return markdown
+  const withoutBlocks = markdown
     .replaceAll(/\r\n?/gu, '\n')
     .replaceAll(/^```.*$/gmu, '')
-    .replaceAll(/^#{1,6}\s+/gmu, '')
-    .replaceAll(/^\s*>\s?/gmu, '')
-    .replaceAll(/^\s*([-*+])\s+/gmu, '- ')
+    .replaceAll(/^#{1,6}\s+/gmu, '');
+  const withoutLines = replaceLineMarkers(
+    replaceLineMarkers(withoutBlocks, MARKDOWN_QUOTE_MARKER, ''),
+    MARKDOWN_BULLET_MARKER,
+    '- ',
+  )
     .replaceAll(/\*\*([^*]+)\*\*/gu, '$1')
     .replaceAll(/(^|[^*])\*([^*\s][^*]*)\*/gu, '$1$2')
-    .replaceAll(/`([^`]+)`/gu, '$1')
-    .replaceAll(/\[([^\]]+)\]\(([^)\s]+)\)/gu, '$1 ($2)')
+    .replaceAll(/`([^`]+)`/gu, '$1');
+  return replaceMarkdownLinks(
+    withoutLines,
+    MARKDOWN_LINK_NO_SPACE_SHAPE,
+    (label, url) => `${label} (${url})`,
+  )
     .replaceAll(/\n{3,}/gu, '\n\n')
     .trim();
 }

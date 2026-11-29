@@ -26,9 +26,37 @@ Unicode script property, so presentation forms are included.
 | User bubble, streaming answer, reasoning panels               | `BidiPlainText` (one direction per line)   |
 | Quoted text above a user turn                                 | `resolveTextDirection` per quote           |
 | Composer and edit-message field                               | `textFieldDirection` (`auto` once typed)   |
+| Lab result cards (see below)                                  | `BidiPlainText` per card text              |
+| Compare and expanded-answer raw view                          | `BidiPlainText` (monospace, per line)      |
+| Work log (`NarrationLog`)                                     | `BidiPlainText` per line                   |
+| Thread article body                                           | `rehypeTextDirection` per block            |
+| Thread board card, list row, comments, suggestions            | `resolveTextDirection` on the text element |
 
-The Thread article renderer is unchanged: it takes its direction from the locale
-of the translated article.
+### Lab result cards (2026-11-29)
+
+Best of N (answer and candidates), Consensus (final answer, agreements,
+disagreements, contradictions, rationale), Cost ensemble (answer and classifier
+reasoning), Decomposition (answer, sub-task title and result), Pipeline (answer
+and stage previews), Repair, Role pack (answer and member outputs) and Verify
+(answer and each issue) render model text through `BidiPlainText`. A title or a
+list item that is not a block of lines (`CardTitle`, a `li`) takes
+`dir={resolveTextDirection(text)}` directly. The Escalation card already used
+`MarkdownRenderer`. A line with no letters inherits the direction of its block.
+
+### Thread article (2026-11-29)
+
+The article keeps the direction of its language on its `<article>` (from
+`contentLocale`), and every block inside now takes its own direction as well:
+`ThreadArticleMarkdown` runs `rehypeTextDirection` after `rehypeThreadHeadings`.
+An English quotation in an Arabic article reads left to right, an Arabic aside
+in an English article reads right to left. The plugin only writes `dir` while
+walking the tree and parses no HTML (`skipHtml` still drops raw HTML), so it
+cannot let model text set a direction. The heading, callout and table
+components pass `dir` through (`ThreadArticleHeadingProps.dir`,
+`ThreadArticleCalloutProps.dir`, and the table's scroll box). Board cards and the
+owner's Threads list set `dir` on the title and the excerpt from their own text,
+so an Arabic title on the English UI is right to left even though the card
+itself is not.
 
 ## The plugin
 
@@ -45,14 +73,18 @@ headings, quotes, tables, cells, `details` and `summary`.
 - A table's scroll box takes the table's direction, so a wide right-to-left table
   opens at its first column.
 
-## Not covered
+## Still plain
 
-The lab result cards (best of N, consensus candidates, cost ensemble,
-decomposition, pipeline, repair, role pack, verify), the raw-text toggle on the
-compare card and the live work log still render plain text with no direction.
-Use `BidiPlainText` when one of them is changed.
+Text that is not model or user prose (model ids, provider names, latency,
+counts) takes the direction of its block. The Thread owner's step excerpts and
+the reviewer's blocker quotes keep `dir="auto"` (first letter decides). Use
+`BidiPlainText` when a new surface shows model or user text.
 
 ## Tests
 
 `utilities/__tests__/text-direction.utility.test.ts` (sentences from the
-production report) and `lib/markdown/__tests__/markdown-renderer-bidi.test.tsx`.
+production report), `lib/markdown/__tests__/markdown-renderer-bidi.test.tsx`,
+`components/chat/__tests__/lab-result-cards-bidi.test.tsx` (every lab card and
+the Compare raw view), `components/chat/__tests__/narration-log.test.tsx` (work
+log lines) and `components/threads/__tests__/thread-mixed-direction.test.tsx`
+(article blocks, board card, list row, comment).

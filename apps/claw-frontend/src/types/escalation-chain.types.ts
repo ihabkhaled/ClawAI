@@ -1,6 +1,7 @@
 import type { EscalationChainStatus } from '@/enums';
 import type { UseOrchestrationComposerReturn } from '@/types/hook.types';
 import type { TranslateFunction } from '@/types/i18n.types';
+import type { NarrationEntry } from '@/types/narration.types';
 import type { OrchestrationStage } from '@/types/orchestration.types';
 import type { OrchestrationResearchPayload } from '@/types/research.types';
 
@@ -104,6 +105,8 @@ export type UseEscalationPageReturn = {
   // Live progress projected from chat-service SSE `orchestration_stage`
   // events for the current threadId. Drives the shell's stage timeline.
   stages: OrchestrationStage[];
+  /** The work log while the lab runs: big files read in parts, long answers written in parts. */
+  narration: NarrationEntry[];
   synthesisMessage: EscalationChainSynthesisState | null;
   isPolling: boolean;
   isSynthesisReady: boolean;

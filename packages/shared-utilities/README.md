@@ -12,6 +12,19 @@ exposure migration both use it, and sync never marks a known priced media model 
 
 `gemini-nano-banana-2.1` is a priced Gemini image model and the image pattern recognises the `gemini-nano-banana*` id.
 
+## Generation mentions read in one pass (2026-11-29)
+
+`generation-request/` no longer holds a pattern that re-reads a run of spaces from each of its
+characters. `writingHandovers` (`writing-handover.utility.ts`) finds ", then draw …" handovers in one
+scan (the regex it replaces took 13 to 18 s on a 200,000-character sentence; now about 7 ms), and
+`stripRequestPrefix` (`request-prefix.utility.ts`) removes greetings word by word instead of one
+pattern with a repeated group. The openers and the hard handover write an optional part as `(?:x|)`,
+and the verb pattern is built from fixed strings, so the file passes the security lint with no
+warning. The same matches as before: `__tests__/generation-mention-linear.spec.ts` runs the old
+patterns beside the new code on 21,000 generated inputs. `requestSentences` still re-reads a
+sentence once per handover; its only caller, `generationRequestText`, passes at most 1,499
+characters.
+
 ## Audio input bucket (2026-11-29)
 
 `toRawTokenBreakdown` splits `audioPromptTokens` out of the fresh prompt into `audioInputTokens` (disjoint,

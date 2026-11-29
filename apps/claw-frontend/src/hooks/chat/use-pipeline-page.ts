@@ -47,7 +47,7 @@ export function usePipelinePage(): UsePipelinePageReturn {
     usePipelinePoll(threadId);
 
   const streamActive = threadId !== null && !isPipelineReady && !isPipelineError;
-  const { progressStages, streamError } = useChatStream(threadId ?? '', streamActive);
+  const { progressStages, streamError, narration } = useChatStream(threadId ?? '', streamActive);
 
   const stages = useMemo(
     () => mapVisibleProgressStagesToOrchestrationStages(progressStages),
@@ -113,6 +113,7 @@ export function usePipelinePage(): UsePipelinePageReturn {
     isPolling,
     isPipelineReady,
     stages,
+    narration,
     hasProgress,
     errorMessage,
     handleViewInThread,

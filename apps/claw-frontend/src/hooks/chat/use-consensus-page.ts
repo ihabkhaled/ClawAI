@@ -47,6 +47,7 @@ export function useConsensusPage(): UseConsensusPageReturn {
     stages,
     hasProgress,
     errorMessage: streamErrorMessage,
+    narration,
   } = useOrchestrationStages(threadId, isStreamActive);
 
   const trimmedPrompt = prompt.trim();
@@ -155,6 +156,7 @@ export function useConsensusPage(): UseConsensusPageReturn {
     isSynthesisReady,
     handleViewInThread,
     stages,
+    narration,
     hasProgress,
     errorMessage,
     composer,

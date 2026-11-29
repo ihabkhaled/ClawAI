@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useThreadSuggestionClamp } from '@/hooks/threads/use-thread-suggestion-clamp';
 import { useTranslation } from '@/lib/i18n';
 import type { ThreadChangeRequestSuggestionTextProps } from '@/types/thread-publication.types';
+import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 /** A reader's suggestion; one over 600 characters is clamped with a Show more / Show less toggle. */
 export function ThreadChangeRequestSuggestionText({
@@ -16,7 +17,12 @@ export function ThreadChangeRequestSuggestionText({
 
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <p className="min-w-0 font-medium break-words whitespace-pre-wrap">{clamp.visibleText}</p>
+      <p
+        dir={resolveTextDirection(text)}
+        className="min-w-0 font-medium break-words whitespace-pre-wrap"
+      >
+        {clamp.visibleText}
+      </p>
       {clamp.isLong ? (
         <Button
           type="button"

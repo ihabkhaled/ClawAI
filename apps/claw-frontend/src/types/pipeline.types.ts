@@ -4,6 +4,7 @@ import type {
 } from './advanced-model-selection.types';
 import type { UseOrchestrationComposerReturn } from './hook.types';
 import type { TranslateFunction } from './i18n.types';
+import type { NarrationEntry } from './narration.types';
 import type { OrchestrationStage } from './orchestration.types';
 import type { OrchestrationResearchPayload } from './research.types';
 
@@ -72,6 +73,8 @@ export type UsePipelinePageReturn = {
   isPolling: boolean;
   isPipelineReady: boolean;
   stages: OrchestrationStage[];
+  /** The work log while the lab runs: big files read in parts, long answers written in parts. */
+  narration: NarrationEntry[];
   hasProgress: boolean;
   errorMessage: string | null;
   handleViewInThread: () => void;

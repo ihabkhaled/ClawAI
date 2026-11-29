@@ -74,6 +74,12 @@ export type ModelScaleText = {
   title: string;
 };
 
+/** One half of a runtime's size string as written: "7.6" and "B" for " 7.6 B ". */
+export type RuntimeSizeText = {
+  amount: string;
+  unit: string;
+};
+
 /** A parameter count read from a runtime's own string ("7.6B", "671B (37B active)"). */
 export type ParsedParameterCount = {
   totalBillions: number;

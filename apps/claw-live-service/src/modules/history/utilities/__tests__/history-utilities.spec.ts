@@ -119,6 +119,31 @@ describe('history views', () => {
       'u1',
     );
     expect(session).toMatchObject({ id: 's1', billedSeconds: 120, detachedAt: null });
+    expect(session).toMatchObject({ summary: false, mediaStartAt: null });
+    const summary = toSessionView(
+      {
+        id: 's2',
+        userId: 'u1',
+        runId: 'r2',
+        streamId: 'st1',
+        mode: 'AUDIO',
+        language: 'en',
+        state: 'DETACHED',
+        startedAt: new Date('2026-11-22T10:05:00Z'),
+        createdAt: new Date('2026-11-22T10:05:00Z'),
+        detachedAt: null,
+        billedSeconds: 60,
+        summary: true,
+        run: { startedAt: new Date('2026-11-22T10:00:00Z') },
+        stream,
+      },
+      'u1',
+    );
+    // A summary's card times are offsets from the video start, like the export.
+    expect(summary).toMatchObject({
+      summary: true,
+      mediaStartAt: Date.parse('2026-11-22T10:00:00Z'),
+    });
     const event = toEventView(
       {
         id: 'e1',

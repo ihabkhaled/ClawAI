@@ -20,6 +20,7 @@ import { BadgeVariant } from '@/enums/badge-variant.enum';
 import { useBoardItemHref } from '@/hooks/threads/board/use-board-item-href';
 import { useTranslation } from '@/lib/i18n';
 import type { BoardCardProps } from '@/types/thread-board-view.types';
+import { resolveTextDirection } from '@/utilities/text-direction.utility';
 import { boardLanguageLabel, boardTypeLabelKey } from '@/utilities/thread-board-view.utility';
 
 export function BoardCard({ item }: BoardCardProps): ReactElement {
@@ -49,10 +50,17 @@ export function BoardCard({ item }: BoardCardProps): ReactElement {
           href={itemHref(item.slug)}
           className="flex min-h-11 items-center rounded-sm outline-none after:absolute after:inset-0"
         >
-          <span className="line-clamp-2">{item.title}</span>
+          <span className="line-clamp-2 w-full text-start" dir={resolveTextDirection(item.title)}>
+            {item.title}
+          </span>
         </Link>
       </h2>
-      <p className="text-muted-foreground line-clamp-3 text-sm">{item.excerpt}</p>
+      <p
+        className="text-muted-foreground line-clamp-3 text-sm"
+        dir={resolveTextDirection(item.excerpt)}
+      >
+        {item.excerpt}
+      </p>
       {item.owner ? <ThreadAuthorBadge author={item.owner} compact /> : null}
       <ul className="text-muted-foreground mt-auto flex flex-wrap gap-x-3 gap-y-1 text-xs">
         {stats.map(({ Icon, text }) => (

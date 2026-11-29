@@ -36,6 +36,7 @@ export default function EscalationPage(): React.ReactElement {
     canSubmit,
     selectionError,
     stages,
+    narration,
     synthesisMessage,
     isPolling,
     isSynthesisReady,
@@ -101,6 +102,7 @@ export default function EscalationPage(): React.ReactElement {
       isPending={isRunning}
       hasProgress={hasProgress}
       stages={stages}
+      narration={narration}
       resultSlot={resultSlot}
       emptySlot={emptySlot}
       errorMessage={errorMessage}

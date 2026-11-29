@@ -3,7 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { API_BASE_URL } from '@/constants';
 import { OrchestrationStageStatus, StreamEventType } from '@/enums';
 import type { OrchestrationStage, SseConnection, StreamEvent } from '@/types';
+import type { NarrationEntry } from '@/types/narration.types';
+import type { UseBestOfNStreamResult } from '@/types/orchestration.types';
 import { connectSse, logger, mapVisibleStatusToOrchestrationStatus } from '@/utilities';
+import { appendNarrationEntry } from '@/utilities/narration.utility';
 
 // Subscribes to the chat-service SSE channel for the given threadId and
 // projects orchestration_stage events (carried over RESPONSE_STREAMING
@@ -20,13 +23,10 @@ import { connectSse, logger, mapVisibleStatusToOrchestrationStatus } from '@/uti
 // Reconnect strategy is handled by the shared `connectSse` utility — we
 // just open the stream when `threadId` becomes non-null and close it on
 // `DONE` / `ERROR` / unmount.
-export function useBestOfNStream(threadId: string | null): {
-  stages: OrchestrationStage[];
-  hasProgress: boolean;
-  streamError: string | null;
-} {
+export function useBestOfNStream(threadId: string | null): UseBestOfNStreamResult {
   const [stages, setStages] = useState<OrchestrationStage[]>([]);
   const [streamError, setStreamError] = useState<string | null>(null);
+  const [narration, setNarration] = useState<NarrationEntry[]>([]);
   const connectionRef = useRef<SseConnection | null>(null);
 
   useEffect(() => {
@@ -34,11 +34,13 @@ export function useBestOfNStream(threadId: string | null): {
       // Reset on threadId clear so a second submission starts fresh.
       setStages([]);
       setStreamError(null);
+      setNarration([]);
       return;
     }
 
     setStages([]);
     setStreamError(null);
+    setNarration([]);
 
     const url = `${API_BASE_URL}/chat-messages/stream/${threadId}`;
 
@@ -53,6 +55,12 @@ export function useBestOfNStream(threadId: string | null): {
       onMessage: (data: string): void => {
         try {
           const parsed = JSON.parse(data) as StreamEvent;
+
+          // The work log (big files read in parts, long answers continued) rides the same stream.
+          if (parsed.type === StreamEventType.NARRATION) {
+            setNarration((prev) => appendNarrationEntry(prev, parsed.narration));
+            return;
+          }
 
           // The chat-service folds orchestration_stage into the
           // RESPONSE_STREAMING type with a stageId + label + status.
@@ -128,5 +136,6 @@ export function useBestOfNStream(threadId: string | null): {
     stages,
     hasProgress: stages.length > 0,
     streamError,
+    narration,
   };
 }

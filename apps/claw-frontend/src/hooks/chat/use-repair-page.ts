@@ -29,7 +29,7 @@ export function useRepairPage(): UseRepairPageReturn {
   // the lifecycle gate (`isPending || isPolling`) so the connection
   // auto-closes once the repair lane finishes.
   const isRunActive = (isPending || isPolling) && !isRepairReady && !isRepairError;
-  const { stages, reset: resetStages } = useOrchestrationStages(threadId, isRunActive);
+  const { stages, reset: resetStages, narration } = useOrchestrationStages(threadId, isRunActive);
 
   // When the host page kicks off a new run (a new threadId arrives),
   // make sure any residual stages from the previous run are cleared.
@@ -98,6 +98,7 @@ export function useRepairPage(): UseRepairPageReturn {
     isRepairReady,
     handleViewInThread,
     stages,
+    narration,
     hasProgress,
     errorMessage,
     composer,

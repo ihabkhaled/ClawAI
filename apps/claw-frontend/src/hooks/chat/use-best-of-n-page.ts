@@ -23,7 +23,7 @@ export function useBestOfNPage(): UseBestOfNPageReturn {
   const { bestOfNResult, isPolling, isBestOfNReady, isBestOfNError, handleViewInThread } =
     useBestOfNPoll(threadId);
 
-  const { stages, hasProgress, streamError } = useBestOfNStream(threadId);
+  const { stages, hasProgress, streamError, narration } = useBestOfNStream(threadId);
 
   // Legacy flag — kept on the return shape so existing callers still
   // compile. The shell drives its submit button off `canSubmit` instead
@@ -91,6 +91,7 @@ export function useBestOfNPage(): UseBestOfNPageReturn {
     isPending,
     isError,
     stages,
+    narration,
     hasProgress,
     errorMessage,
     bestOfNResult,

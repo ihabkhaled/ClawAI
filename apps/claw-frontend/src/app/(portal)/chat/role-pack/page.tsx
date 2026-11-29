@@ -34,6 +34,7 @@ export default function RolePackPage(): React.ReactElement {
     rolePackResult,
     handleViewInThread,
     stages,
+    narration,
     errorMessage,
     composer,
   } = useRolePackPage();
@@ -105,6 +106,7 @@ export default function RolePackPage(): React.ReactElement {
       isPending={isRunning}
       hasProgress={hasProgress}
       stages={stages}
+      narration={narration}
       resultSlot={resultSlot}
       emptySlot={emptySlot}
       errorMessage={errorMessage}

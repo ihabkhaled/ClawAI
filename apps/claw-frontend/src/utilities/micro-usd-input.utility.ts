@@ -1,3 +1,5 @@
+import { trimEndWhere } from '@/utilities/char-trim.utility';
+
 const MICRO_USD_PER_USD = 1_000_000;
 const MAX_MICRO_USD = 1_000_000_000;
 const WHOLE_DIGITS_PATTERN = /^\d+$/u;
@@ -37,8 +39,9 @@ export function microUsdToUsdInput(micro: number | null | undefined): string {
     return '';
   }
   const whole = Math.trunc(micro / MICRO_USD_PER_USD);
-  const fraction = String(micro % MICRO_USD_PER_USD)
-    .padStart(6, '0')
-    .replace(/0+$/u, '');
+  const fraction = trimEndWhere(
+    String(micro % MICRO_USD_PER_USD).padStart(6, '0'),
+    (char) => char === '0',
+  );
   return fraction === '' ? String(whole) : `${String(whole)}.${fraction}`;
 }

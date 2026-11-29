@@ -2,19 +2,26 @@ import {
   THREAD_HEADING_ID_FALLBACK,
   THREAD_HEADING_ID_MAX,
 } from '@/constants/thread-article.constants';
+import { trimEndWhere, trimWhere } from '@/utilities/char-trim.utility';
 
 /**
  * An anchor id for a heading, in the heading's own script: letters, marks and numbers of any
  * language stay (Arabic and Japanese headings keep their words), everything else becomes a
- * single dash. Never empty, so a heading that is only symbols still gets an anchor.
+ * single dash. Never empty, so a heading that is only symbols still gets an anchor. The edge
+ * dashes are trimmed by a character loop, not a `-+$` regex (2026-11-29).
  */
 export function slugifyHeading(text: string): string {
-  const cleaned = text
-    .normalize('NFKC')
-    .toLowerCase()
-    .replaceAll(/[^\p{L}\p{M}\p{N}]+/gu, '-')
-    .replaceAll(/^-+|-+$/gu, '');
-  const cut = [...cleaned].slice(0, THREAD_HEADING_ID_MAX).join('').replaceAll(/-+$/gu, '');
+  const cleaned = trimWhere(
+    text
+      .normalize('NFKC')
+      .toLowerCase()
+      .replaceAll(/[^\p{L}\p{M}\p{N}]+/gu, '-'),
+    (char) => char === '-',
+  );
+  const cut = trimEndWhere(
+    [...cleaned].slice(0, THREAD_HEADING_ID_MAX).join(''),
+    (char) => char === '-',
+  );
   return cut === '' ? THREAD_HEADING_ID_FALLBACK : cut;
 }
 

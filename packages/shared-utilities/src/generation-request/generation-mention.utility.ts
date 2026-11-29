@@ -6,13 +6,13 @@ import {
   MENTION_HARD_HANDOVER,
   MENTION_LIST_MARKER,
   MENTION_OPENERS,
-  MENTION_REQUEST_PREFIX,
   MENTION_SENTENCE_SPLIT,
   MENTION_TOPIC_MARKERS,
-  MENTION_WRITING_HANDOVER,
   MENTION_WRITING_VERBS,
   MENTION_WRITTEN_DELIVERABLES,
 } from './generation-mention.constants';
+import { stripRequestPrefix } from './request-prefix.utility';
+import { writingHandovers } from './writing-handover.utility';
 
 function verbIndexes(lower: string): number[] {
   return [...lower.matchAll(MENTION_GENERATION_VERB)].map((match) => match.index ?? 0);
@@ -20,7 +20,7 @@ function verbIndexes(lower: string): number[] {
 
 /** Whether the sentence OPENS with a generation verb once greetings and politeness are removed. */
 function opensWithVerb(lower: string): boolean {
-  const rest = lower.trim().replace(MENTION_REQUEST_PREFIX, '');
+  const rest = stripRequestPrefix(lower.trim());
   const first = verbIndexes(rest).at(0);
   return first === 0;
 }
@@ -80,14 +80,17 @@ function isWritingTask(lower: string): boolean {
  * In a writing task ("write a post about …") the generation words are the
  * topic. Only a separate, single request handed over afterwards survives:
  * "write a post and draw a cat to go with it" keeps "draw a cat to go with it".
+ *
+ * Each handover re-reads the sentence, so the work grows with handovers times
+ * length; `generationRequestText` (the only caller of `requestSentences`) never
+ * passes more than 1,499 characters, a pasted document only its short envelope.
  */
 function writingTaskRequest(sentence: string): string | null {
   const lower = sentence.toLowerCase();
-  const handover = new RegExp(MENTION_WRITING_HANDOVER.source, 'gu');
-  for (const match of lower.matchAll(handover)) {
-    const head = lower.slice(0, match.index ?? 0);
-    if (MENTION_TOPIC_MARKERS.test(head) && !MENTION_HARD_HANDOVER.test(match[0])) continue;
-    const tail = sentence.slice((match.index ?? 0) + match[0].length);
+  for (const match of writingHandovers(lower)) {
+    const head = lower.slice(0, match.index);
+    if (MENTION_TOPIC_MARKERS.test(head) && !MENTION_HARD_HANDOVER.test(match.text)) continue;
+    const tail = sentence.slice(match.index + match.text.length);
     const tailLower = tail.toLowerCase();
     if (
       opensWithVerb(tailLower) &&

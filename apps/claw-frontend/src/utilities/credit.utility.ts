@@ -20,6 +20,7 @@ import {
   PAYG_SURFACE_LABEL_KEYS,
 } from '@/constants/credit.constants';
 import type { TranslateFunction } from '@/types/i18n.types';
+import { trimEndWhere } from '@/utilities/char-trim.utility';
 
 const MICRO_USD_PER_USD_BIG = BigInt(MICRO_USD_PER_USD);
 const PERCENT_SCALE = 100n;
@@ -305,7 +306,7 @@ export function formatCreditRatePercent(bps: number): string {
   if (remainder === 0) {
     return String(whole);
   }
-  const fraction = String(remainder).padStart(2, '0').replace(/0+$/u, '');
+  const fraction = trimEndWhere(String(remainder).padStart(2, '0'), (char) => char === '0');
   return `${String(whole)}.${fraction}`;
 }
 

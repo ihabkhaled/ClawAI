@@ -26,6 +26,7 @@ export default function DecomposePage(): React.ReactElement {
     isDecompositionReady,
     handleViewInThread,
     stages,
+    narration,
     hasProgress,
     errorMessage,
     composer,
@@ -84,6 +85,7 @@ export default function DecomposePage(): React.ReactElement {
       isPending={isRunning}
       hasProgress={hasProgress}
       stages={stages}
+      narration={narration}
       resultSlot={resultSlot}
       emptySlot={emptySlot}
       errorMessage={errorMessage}

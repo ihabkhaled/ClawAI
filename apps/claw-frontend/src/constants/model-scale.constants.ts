@@ -34,6 +34,21 @@ export const MODEL_SCALE_SUFFIX = Object.freeze({
 /** Between the context part and the parameter part of a label. */
 export const MODEL_SCALE_SEPARATOR = ' · ';
 
-/** What a local runtime writes: "7.6B", "671B (37B active)", "1T". Split at the "(" so neither half nests a quantifier. */
-export const RUNTIME_TOTAL_PATTERN = /^\s*(\d+\.?\d*)\s*([kmbt])\s*$/i;
-export const RUNTIME_ACTIVE_PATTERN = /^\s*(\d+\.?\d*)\s*([kmbt])\s*active\s*\)\s*$/i;
+/**
+ * What a local runtime writes: "7.6B", "671B (37B active)", "1T". The text is split at the "(" and
+ * each half is read by `readRuntimeSizeText`, a character scan: the patterns it replaces tried every
+ * way to split a run of digits (60 s on 200,000 of them, 2026-11-29). Routing reads the same strings.
+ */
+export const RUNTIME_SIZE_UNITS: ReadonlySet<string> = new Set([
+  'k',
+  'K',
+  'm',
+  'M',
+  'b',
+  'B',
+  't',
+  'T',
+]);
+
+/** The words after the active share, inside its brackets: "37B active)". Letters match either case. */
+export const RUNTIME_ACTIVE_SUFFIX: readonly string[] = ['active', ')'];

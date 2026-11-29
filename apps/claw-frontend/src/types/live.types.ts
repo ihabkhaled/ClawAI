@@ -156,6 +156,13 @@ export type LiveHistoryItem = {
   startedAt: string;
   detachedAt: string | null;
   billedSeconds: number;
+  /**
+   * A one-click video summary: its cards read as offsets into the video, as in the live modal. Read
+   * defensively (absent from live-service builds that do not send it, which then show clock times).
+   */
+  summary?: boolean;
+  /** Epoch ms of the summary's video second 0 (its run's start); null or absent otherwise. */
+  mediaStartAt?: number | null;
 };
 
 /** `GET /history/:sessionId/events` item; title/body are already translated when `translated`. */
@@ -438,6 +445,8 @@ export type UseLivePageResult = {
   usage: UseLiveUsageResult;
   sessionInput: LiveCreateSessionInput | null;
   detailId: string | null;
+  /** The open history session's video start when it is a summary (times as offsets), else null. */
+  detailClockOrigin: number | null;
   start: () => void;
   closeModal: () => void;
   openDetail: (id: string) => void;
@@ -651,6 +660,8 @@ export type LiveHistoryRowProps = {
 
 export type LiveHistoryDetailDialogProps = {
   sessionId: string | null;
+  /** A summary's video start: card times are shown as offsets from it, like the live modal. */
+  clockOrigin: number | null;
   onClose: () => void;
 };
 

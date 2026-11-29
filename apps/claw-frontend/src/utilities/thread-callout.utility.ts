@@ -1,15 +1,18 @@
 import { THREAD_CALLOUT_WORDS, ThreadCalloutKind } from '@/constants/thread-article.constants';
 import type { ThreadHastNode } from '@/types/thread-article.types';
+import { trimEndWhere } from '@/utilities/char-trim.utility';
+import { isWhitespaceChar } from '@/utilities/text-scan.utility';
 
 function firstElement(node: ThreadHastNode | undefined, tag: string): ThreadHastNode | undefined {
   return (node?.children ?? []).find((child) => child.type === 'element' && child.tagName === tag);
 }
 
+/** The label without its trailing colons and spaces, read from the end (a regex retried a long run of spaces). */
 function normalise(label: string): string {
-  return label
-    .normalize('NFKC')
-    .replaceAll(/[:：\s]+$/gu, '')
-    .toLowerCase();
+  return trimEndWhere(
+    label.normalize('NFKC'),
+    (char) => char === ':' || char === '：' || isWhitespaceChar(char),
+  ).toLowerCase();
 }
 
 /**

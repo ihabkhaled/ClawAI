@@ -22,6 +22,10 @@ export type HistorySessionView = {
   startedAt: string;
   detachedAt: string | null;
   billedSeconds: number;
+  /** A one-click video summary: its card times are offsets from mediaStartAt, not wall-clock times. */
+  summary: boolean;
+  /** Epoch ms of the video's start for a summary session (the run start), else null. */
+  mediaStartAt: number | null;
 };
 
 export type HistoryPage<T> = { items: T[]; nextCursor: string | null };

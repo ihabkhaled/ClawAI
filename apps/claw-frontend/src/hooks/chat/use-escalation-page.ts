@@ -30,10 +30,11 @@ export function useEscalationPage(): UseEscalationPageReturn {
   // consumed by <OrchestrationPageShell>. Active while the mutation is
   // in flight OR the poll has not yet seen the synthesis row.
   const isStreamActive = isPending || (isPolling && !isSynthesisReady);
-  const { stages, errorMessage: streamErrorMessage } = useOrchestrationStages(
-    threadId,
-    isStreamActive,
-  );
+  const {
+    stages,
+    errorMessage: streamErrorMessage,
+    narration,
+  } = useOrchestrationStages(threadId, isStreamActive);
 
   // Resolve a user-visible error message, same precedence as the other
   // orchestration labs: a live SSE ERROR event first (most specific), then
@@ -164,6 +165,7 @@ export function useEscalationPage(): UseEscalationPageReturn {
     canSubmit,
     selectionError,
     stages,
+    narration,
     synthesisMessage,
     isPolling,
     isSynthesisReady,

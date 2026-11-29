@@ -2,6 +2,7 @@
 
 import { ExternalLink } from 'lucide-react';
 
+import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import type { RepairResultCardProps } from '@/types';
 
 import { Badge } from '../ui/badge';
@@ -30,14 +31,14 @@ export function RepairResultCard({
             </Badge>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-muted-foreground text-xs">
           {t('repair.provider')}: {result.metadata.repairProvider} &middot; {t('repair.model')}:{' '}
           {result.metadata.repairModel}
         </p>
       </CardHeader>
       <CardContent>
-        <div className="rounded-md bg-muted/40 p-3">
-          <p className="whitespace-pre-wrap text-sm">{result.content}</p>
+        <div className="bg-muted/40 rounded-md p-3">
+          <BidiPlainText content={result.content} className="text-sm" />
         </div>
       </CardContent>
     </Card>

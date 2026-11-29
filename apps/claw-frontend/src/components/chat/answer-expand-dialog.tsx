@@ -1,5 +1,6 @@
 import { Maximize2 } from 'lucide-react';
 
+import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { CopyButton } from '@/components/common/copy-button';
 import { Button } from '@/components/ui/button';
 import {
@@ -50,13 +51,9 @@ export function AnswerExpandDialog({ content, t }: AnswerExpandDialogProps): Rea
             <MarkdownRenderer content={content} />
           </TabsContent>
           <TabsContent value="raw" className="min-h-0 flex-1 overflow-y-auto">
-            <pre
-              className="bg-muted rounded-md p-4 font-mono text-xs break-words whitespace-pre-wrap"
-              dir="auto"
-              data-testid="answer-raw"
-            >
-              {content}
-            </pre>
+            <div className="bg-muted rounded-md p-4" data-testid="answer-raw">
+              <BidiPlainText content={content} className="font-mono text-xs" />
+            </div>
           </TabsContent>
         </Tabs>
       </DialogContent>

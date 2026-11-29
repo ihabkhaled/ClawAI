@@ -204,6 +204,32 @@ viewer still gets a browser-chosen name. Use the Download button.
 
 ---
 
+## Linear text scans (2026-11-29)
+
+Text a user, a model or a fetched page controls is never read by a regex that can re-read the same
+characters from many start positions. A frozen tab is a bug: the old patterns took 10 to 46 seconds
+on a hostile 200,000-character input (bullets, quotes and pipes 12 to 16 s, links 10 to 12 s,
+runtime sizes 46 s). Each replacement returns the same text as the pattern it replaced
+(a parity test keeps the old pattern beside the new code on thousands of small generated inputs) and
+finishes a 200,000-character hostile input in under 500 ms.
+
+| File                              | Replaces                                                                     |
+| --------------------------------- | ---------------------------------------------------------------------------- |
+| `text-scan.utility.ts`            | `isWhitespaceChar` (the regex `\s`), `skipWhitespace`, `runLength`           |
+| `char-trim.utility.ts`            | `trimEndWhere`, `trimWhere`: `/0+$/`, `/,+$/`, `/-+$/`, `/^-+\|-+$/`         |
+| `markdown-link-scan.utility.ts`   | `replaceMarkdownLinks`: rewrites Markdown links and images                   |
+| `markdown-line-marker.utility.ts` | `replaceLineMarkers`: `^\s*[-*+]\s+`, `^\s*>\s?` (multiline)                 |
+| `atx-heading.utility.ts`          | `readAtxHeading`: the table-of-contents heading pattern                      |
+| `thread-export-line.utility.ts`   | heading, bullet and numbered-item lines of the Thread HTML export            |
+| `runtime-size-text.utility.ts`    | `readRuntimeSizeText`: "7.6B", "671B (37B active)" (same strings as routing) |
+
+The shapes the scanners read live in `constants/markdown-scan.constants.ts` and
+`types/markdown-scan.types.ts`. Write a new regex over such text only when it cannot backtrack (a
+bounded quantifier, or one class between fixed characters), and add a hostile-input time test with
+text that does not end with the closing character.
+
+---
+
 ## Notes
 
 - All utilities are pure functions — no React hooks, no side effects (except `logger.utility.ts` which batches)

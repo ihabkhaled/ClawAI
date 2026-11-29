@@ -26,6 +26,7 @@ export default function RepairPage(): React.ReactElement {
     isRepairReady,
     handleViewInThread,
     stages,
+    narration,
     hasProgress,
     errorMessage,
     composer,
@@ -64,6 +65,7 @@ export default function RepairPage(): React.ReactElement {
       isPending={isRunActive}
       hasProgress={hasProgress}
       stages={stages}
+      narration={narration}
       resultSlot={
         showResult ? (
           <RepairResultCard result={repairMessage} onViewInThread={handleViewInThread} t={t} />

@@ -10,9 +10,13 @@ import {
 import { useLiveHistoryDetail } from '@/hooks/live/use-live-history-detail';
 import type { LiveHistoryDetailDialogProps } from '@/types/live.types';
 
-/** A past session's feed, limited to what the viewer actually watched with analysis. */
+/**
+ * A past session's feed, limited to what the viewer actually watched with analysis. A one-click
+ * summary's cards show their place in the video (`clockOrigin`), never the clock time of processing.
+ */
 export function LiveHistoryDetailDialog({
   sessionId,
+  clockOrigin,
   onClose,
 }: LiveHistoryDetailDialogProps): React.ReactElement {
   const detail = useLiveHistoryDetail(sessionId);
@@ -38,7 +42,13 @@ export function LiveHistoryDetailDialog({
         <ul className="flex flex-col gap-2">
           {detail.events.map((card) => (
             <li key={card.eventId}>
-              <LiveFeedCardItem card={card} t={t} locale={detail.locale} allowEnhance />
+              <LiveFeedCardItem
+                card={card}
+                t={t}
+                locale={detail.locale}
+                clockOrigin={clockOrigin}
+                allowEnhance
+              />
             </li>
           ))}
         </ul>

@@ -10,6 +10,7 @@ import {
   THREAD_SOURCE_MARKER_ADDRESS_ANY,
   THREAD_SOURCE_MARKER_TOKEN_SEPARATOR,
 } from '@/constants/thread-source-marker.constants';
+import { trimEndWhere } from '@/utilities/char-trim.utility';
 import { safeThreadCitationUrl } from '@/utilities/thread-citation.utility';
 
 function foldDigits(text: string): string {
@@ -74,7 +75,7 @@ function resolveAddressIdBracket(
   const tokens = text
     .slice(open + 1, close)
     .split(THREAD_SOURCE_MARKER_TOKEN_SEPARATOR)
-    .map((part) => part.replace(/,+$/u, ''))
+    .map((part) => trimEndWhere(part, (char) => char === ','))
     .filter(Boolean);
   if (tokens.length < 2) {
     return null;

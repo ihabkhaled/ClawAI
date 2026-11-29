@@ -1,5 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 
+import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { CostTierBadge } from '@/components/chat/cost-tier-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -34,24 +35,24 @@ export function CostEnsembleResultCard({
         <CardContent className="space-y-4">
           <div className="grid grid-cols-3 gap-3 text-sm">
             <div>
-              <p className="font-medium text-muted-foreground">{t('costEnsemble.complexity')}</p>
+              <p className="text-muted-foreground font-medium">{t('costEnsemble.complexity')}</p>
               <p className="font-semibold">{(classification.complexity * 100).toFixed(0)}%</p>
             </div>
             <div>
-              <p className="font-medium text-muted-foreground">{t('costEnsemble.risk')}</p>
+              <p className="text-muted-foreground font-medium">{t('costEnsemble.risk')}</p>
               <p className="font-semibold">{(classification.risk * 100).toFixed(0)}%</p>
             </div>
             <div>
-              <p className="font-medium text-muted-foreground">{t('costEnsemble.ambiguity')}</p>
+              <p className="text-muted-foreground font-medium">{t('costEnsemble.ambiguity')}</p>
               <p className="font-semibold">{(classification.ambiguity * 100).toFixed(0)}%</p>
             </div>
           </div>
           <div className="text-sm">
-            <p className="font-medium text-muted-foreground">{t('costEnsemble.reasoning')}</p>
-            <p className="mt-1 text-foreground">{classification.reasoning}</p>
+            <p className="text-muted-foreground font-medium">{t('costEnsemble.reasoning')}</p>
+            <BidiPlainText content={classification.reasoning} className="text-foreground mt-1" />
           </div>
           <div className="text-sm">
-            <p className="font-medium text-muted-foreground">
+            <p className="text-muted-foreground font-medium">
               {t('costEnsemble.candidates')}: {String(candidates.length)}
             </p>
           </div>
@@ -65,7 +66,7 @@ export function CostEnsembleResultCard({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="whitespace-pre-wrap text-sm text-foreground">{result.content}</p>
+          <BidiPlainText content={result.content} className="text-foreground text-sm" />
         </CardContent>
       </Card>
     </div>

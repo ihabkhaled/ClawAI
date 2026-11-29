@@ -2,6 +2,7 @@
 
 import { Bot, Circle } from 'lucide-react';
 
+import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { useNarrationLog } from '@/hooks/chat/use-narration-log';
 import { cn } from '@/lib/utils';
 import type { NarrationLogProps } from '@/types/narration.types';
@@ -55,14 +56,15 @@ export function NarrationLog({ entries, isLive, t }: NarrationLogProps): React.R
                   aria-hidden="true"
                 />
               )}
-              <span
+              {/* Each line takes its own direction: the planner writes in the reader's language,
+                  and a file or site name can read the other way (mixed-direction-text.md). */}
+              <BidiPlainText
+                content={describe(entry)}
                 className={cn(
-                  'min-w-0 break-words whitespace-pre-wrap',
+                  'min-w-0',
                   aiVoice ? 'text-foreground italic' : 'text-muted-foreground',
                 )}
-              >
-                {describe(entry)}
-              </span>
+              />
             </li>
           );
         })}

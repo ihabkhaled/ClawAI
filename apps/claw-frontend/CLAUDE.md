@@ -519,6 +519,10 @@ that 403s on every call.
 - The edit dialog's form is seeded ONCE from the row, so `ModelCostEditForm` is
   mounted with `key={provider:modelKey}`. Without that key, reopening on a
   different model publishes the previous model's rates under the new key.
+- The page edits input, output, cached input and **audio input** rates (2026-11-29). The audio field is sent with every
+  publish as integer micro-USD, `null` when empty (never `0`, which would make audio free); the table shows "No rate" for a
+  model with none. Keys: `adminModelCosts.table.audioInputRate`, `adminModelCosts.form.audioInputRate`,
+  `adminModelCosts.form.audioInputHelp`.
 - Publishing mints a new immutable version and pins the model as an admin
   override; the help text says so, because automated sync will then never
   refresh it.
@@ -1455,3 +1459,24 @@ Details: `docs/05-frontend/mixed-direction-text.md`.
 - Only archive expansion makes a file an archive (`fileEntryCount`), not any stored details.
 - Every upload goes through `useChunkedUpload` (chat and Files page). Never send a user's file as one
   base64 request: at phone speed it outlives the 30 s client timeout.
+
+## Long text is read in one pass (2026-11-29)
+
+Text a user, a model or a fetched page controls is never read by a regular expression that re-reads characters
+from many start positions (nested or trailing quantifiers, `x+$` trims, link patterns): a 200,000-character
+answer froze the tab for seconds. Use the scanners in `utilities/` (text-scan, char-trim, markdown-link-scan,
+markdown-line-marker, atx-heading, thread-export-line, runtime-size-text); every replacement has a parity test
+against the old pattern and a 200,000-character hostile time test (`docs/05-frontend/utilities-reference.md`).
+Known, not fixed: remark-gfm parses a huge table quadratically (100,000 characters of table cells take about
+30 s); it needs a product decision (cut or render without GFM above a few thousand table rows).
+
+## Lab pages show the work log, and text direction everywhere (2026-11-29)
+
+- A lab hook returns `narration` and the page passes it to `OrchestrationPageShell`
+  (`lab-work-log-contract.test.ts` enforces it on all nine labs); the lab grid is two columns from `lg`.
+- Model or user text in cards goes through `BidiPlainText` or `resolveTextDirection`; the Thread article runs
+  `rehypeTextDirection` (lab cards, Compare and expanded raw views, work log, Thread article, board card, list
+  row, comments, suggestions).
+- A summary session opened from Live history shows card times as offsets from the video start:
+  `LiveHistoryItem.summary` and `mediaStartAt` (sent by live-service) feed `liveHistoryClockOrigin`,
+  `useLivePage.detailClockOrigin` and `LiveHistoryDetailDialog.clockOrigin`.

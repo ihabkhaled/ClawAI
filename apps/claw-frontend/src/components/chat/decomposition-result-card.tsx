@@ -1,5 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 
+import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { SubTaskResultCard } from '@/components/chat/sub-task-result-card';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,13 +24,13 @@ export function DecompositionResultCard({
           </div>
         </CardHeader>
         <CardContent>
-          <p className="whitespace-pre-wrap text-sm text-foreground">{result.content}</p>
+          <BidiPlainText content={result.content} className="text-foreground text-sm" />
         </CardContent>
       </Card>
 
       {result.metadata.subTasks.length > 0 ? (
         <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-muted-foreground">
+          <h3 className="text-muted-foreground text-sm font-semibold">
             {t('decompose.subTasksHeader')}
           </h3>
           {result.metadata.subTasks.map((subTask, i) => (

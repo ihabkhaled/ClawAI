@@ -1,5 +1,6 @@
 import { MessageRole } from '@/enums';
 import type { ChatMessage, ThreadMarkdownInput } from '@/types';
+import { trimWhere } from '@/utilities/char-trim.utility';
 
 /**
  * The label a role gets in the exported file.
@@ -61,11 +62,10 @@ export function buildThreadMarkdown(input: ThreadMarkdownInput): string {
  * `conversation.md` in one downloads folder is the failure this avoids.
  */
 export function buildThreadExportFilename(title: string, threadId: string): string {
-  const slug = title
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9]+/g, '-')
-    .replaceAll(/^-+|-+$/g, '')
-    .slice(0, 60);
+  const slug = trimWhere(
+    title.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-'),
+    (char) => char === '-',
+  ).slice(0, 60);
 
   return `clawai-${slug.length > 0 ? slug : threadId}.md`;
 }

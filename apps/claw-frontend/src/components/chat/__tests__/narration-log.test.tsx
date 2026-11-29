@@ -85,8 +85,30 @@ describe('NarrationLog', () => {
       />,
     );
 
-    const line = screen.getByText('They want the pricing explained, so the site comes first.');
-    expect(line).toHaveClass('italic');
+    // The words sit in a per-line span; the voice styling is on the line's block (BidiPlainText).
+    const words = screen.getByText('They want the pricing explained, so the site comes first.');
+    expect(words.parentElement).toHaveClass('italic');
+  });
+
+  // Mixed-direction text (2026-11-29): each work-log line takes its own direction, so an Arabic
+  // line that names an English site reads right to left, and an English line stays left to right.
+  it('gives each line its own direction', () => {
+    render(
+      <NarrationLog
+        entries={[
+          entry(NarrationKind.PLANNED, { text: 'سأقرأ موقع Anthropic أولاً ثم أبحث عن الأسعار' }),
+          entry(NarrationKind.PLANNED, { text: 'I will read the pricing page first.' }),
+        ]}
+        isLive={false}
+        t={t}
+      />,
+    );
+
+    const arabic = screen.getByText('سأقرأ موقع Anthropic أولاً ثم أبحث عن الأسعار');
+    const english = screen.getByText('I will read the pricing page first.');
+    expect(arabic.parentElement).toHaveAttribute('dir', 'rtl');
+    expect(arabic).toHaveAttribute('dir', 'rtl');
+    expect(english.parentElement).toHaveAttribute('dir', 'ltr');
   });
 
   // Open while the turn runs; collapsed once the answer is there, so the log

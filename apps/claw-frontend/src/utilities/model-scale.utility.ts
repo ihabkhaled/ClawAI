@@ -3,8 +3,7 @@ import {
   MODEL_SCALE_SUFFIX,
   MODEL_SIZE_PROVIDER_ALIASES,
   PARAMETER_BILLIONS_PER_TRILLION,
-  RUNTIME_ACTIVE_PATTERN,
-  RUNTIME_TOTAL_PATTERN,
+  RUNTIME_ACTIVE_SUFFIX,
   TOKEN_MILLIONS_ROUNDING_FLOOR,
   TOKEN_UNIT_KIBI,
   TOKEN_UNIT_MEBI,
@@ -20,6 +19,7 @@ import type {
   ModelSizeLookup,
   ParsedParameterCount,
 } from '@/types/model-scale.types';
+import { readRuntimeSizeText } from '@/utilities/runtime-size-text.utility';
 
 // ADR-234. Every number is formatted in Latin digits whatever the locale: the
 // suffix letters (K, M, B, T) are Latin, and an Arabic-Indic digit glued to a
@@ -136,16 +136,16 @@ export function parseParameterCountText(
   text: string | null | undefined,
 ): ParsedParameterCount | null {
   const [head, tail, ...extra] = (text ?? '').split('(');
-  const totalMatch = RUNTIME_TOTAL_PATTERN.exec(head ?? '');
-  const activeMatch = tail === undefined ? null : RUNTIME_ACTIVE_PATTERN.exec(tail);
+  const totalMatch = readRuntimeSizeText(head ?? '', []);
+  const activeMatch = tail === undefined ? null : readRuntimeSizeText(tail, RUNTIME_ACTIVE_SUFFIX);
   if (totalMatch === null || extra.length > 0 || (tail !== undefined && activeMatch === null)) {
     return null;
   }
-  const total = toBillions(totalMatch[1], totalMatch[2]);
+  const total = toBillions(totalMatch.amount, totalMatch.unit);
   if (total === null) {
     return null;
   }
-  const active = activeMatch === null ? null : toBillions(activeMatch[1], activeMatch[2]);
+  const active = activeMatch === null ? null : toBillions(activeMatch.amount, activeMatch.unit);
   return {
     totalBillions: total,
     activeBillions: active !== null && active < total ? active : null,

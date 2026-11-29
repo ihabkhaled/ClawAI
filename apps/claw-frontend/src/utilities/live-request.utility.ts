@@ -15,7 +15,7 @@ import {
 } from '@/constants/marketing-videos.constants';
 import { LiveCapability, LiveFeedTab, LiveMode } from '@/enums/live.enum';
 import type { LiveExportFormat } from '@/enums/live.enum';
-import type { LiveSummaryEstimate, LiveUsage } from '@/types/live.types';
+import type { LiveHistoryItem, LiveSummaryEstimate, LiveUsage } from '@/types/live.types';
 
 /** Query params for a cursor page: no cursor on the first page, never an empty `cursor=`. */
 export function buildLiveCursorParams(cursor: string | null): Record<string, string> | undefined {
@@ -54,6 +54,14 @@ export function formatLiveClock(
   } catch {
     return new Date(mediaAt).toISOString();
   }
+}
+
+/**
+ * The clock origin of a past session in history: a one-click summary's video start, so its cards
+ * read `4:05` into the video exactly as the live modal showed them; null (clock times) otherwise.
+ */
+export function liveHistoryClockOrigin(item: LiveHistoryItem | undefined): number | null {
+  return item?.summary === true ? (item.mediaStartAt ?? null) : null;
 }
 
 export function formatLiveDate(iso: string, locale: string): string {

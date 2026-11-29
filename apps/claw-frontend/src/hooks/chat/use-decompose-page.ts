@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { DECOMPOSE_CONTENT_MIN_LENGTH, DECOMPOSE_DEFAULT_MAX_SUB_TASKS } from '@/constants';
 import { useDecomposePoll } from '@/hooks/chat/use-decompose-poll';
 import { useOrchestrationComposer } from '@/hooks/chat/use-orchestration-composer';
+import { useOrchestrationStages } from '@/hooks/chat/use-orchestration-stages';
 import { useSendDecompose } from '@/hooks/chat/use-send-decompose';
 import { useTranslation } from '@/lib/i18n';
 import type { AdvancedModuleModelSelection, UseDecomposePageReturn } from '@/types';
@@ -27,6 +28,8 @@ export function useDecomposePage(): UseDecomposePageReturn {
     isDecompositionError,
     handleViewInThread,
   } = useDecomposePoll(threadId);
+  // The stage rows come from the poll; the stream is read only for the run's work log.
+  const { narration } = useOrchestrationStages(threadId, isPolling);
 
   // Legacy `canSend` gate stays in place for the in-place button label
   // logic. New `canSubmit` is the orchestration shell's gate: it requires
@@ -94,6 +97,7 @@ export function useDecomposePage(): UseDecomposePageReturn {
     isDecompositionError,
     handleViewInThread,
     stages,
+    narration,
     hasProgress,
     errorMessage,
     composer,

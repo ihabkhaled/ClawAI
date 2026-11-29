@@ -3,6 +3,7 @@
 import { CheckCircle, Clock, Trophy, XCircle, Zap } from 'lucide-react';
 
 import { AttachmentDeliveryChip } from '@/components/chat/attachments/attachment-delivery-chip';
+import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { CompareJudgeBadges } from '@/components/chat/compare-judge-badges';
 import { CompareResultActions } from '@/components/chat/compare-result-actions';
 import { JudgeRefereeDetails } from '@/components/chat/judge-referee-details';
@@ -131,7 +132,7 @@ export function CompareResultCard({
                 <MarkdownRenderer content={response.content} />
               </div>
             ) : (
-              <pre className="text-sm break-words whitespace-pre-wrap">{response.content}</pre>
+              <BidiPlainText content={response.content} className="font-mono text-sm" />
             )}
           </div>
         ) : null}
@@ -179,7 +180,7 @@ export function CompareResultCard({
                 <MarkdownRenderer content={response.content} />
               </div>
             ) : (
-              <pre className="text-sm break-words whitespace-pre-wrap">{response.content}</pre>
+              <BidiPlainText content={response.content} className="font-mono text-sm" />
             )}
           </div>
         </DialogContent>

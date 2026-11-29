@@ -27,7 +27,7 @@ export function useVerifyPage(): UseVerifyPageReturn {
   // streaming sub-stages. We turn it off as soon as the result lands or
   // the run fails so the connection drops cleanly.
   const isRunning = isPending || (isPolling && !isVerifyReady && !isVerifyError);
-  const { stages } = useOrchestrationStages(threadId, isRunning);
+  const { stages, narration } = useOrchestrationStages(threadId, isRunning);
 
   const trimmedContent = content.trim();
   const meetsMinLength = hasSendableInput(
@@ -77,6 +77,7 @@ export function useVerifyPage(): UseVerifyPageReturn {
     isVerifyError,
     handleViewInThread,
     stages,
+    narration,
     hasProgress,
     isRunning,
     composer,

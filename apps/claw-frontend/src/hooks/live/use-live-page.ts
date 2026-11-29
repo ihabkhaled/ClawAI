@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { useLiveHistory } from '@/hooks/live/use-live-history';
 import { useLiveHistoryActions } from '@/hooks/live/use-live-history-actions';
@@ -9,6 +9,7 @@ import { useLiveUsage } from '@/hooks/live/use-live-usage';
 import { useTranslation } from '@/lib/i18n';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { LiveCreateSessionInput, UseLivePageResult } from '@/types/live.types';
+import { liveHistoryClockOrigin } from '@/utilities/live-request.utility';
 
 /** Controller for /live: the start form, the modal's input, history, history detail and usage. */
 export function useLivePage(): UseLivePageResult {
@@ -22,6 +23,11 @@ export function useLivePage(): UseLivePageResult {
   const [detailId, setDetailId] = useState<string | null>(null);
   const { buildSessionInput } = form;
   const summary = useLiveSummaryStart(form, usage, setSessionInput);
+  // A summary's history shows its cards as offsets into the video, as the modal did (2026-11-29).
+  const detailClockOrigin = useMemo(
+    () => liveHistoryClockOrigin(history.items.find((item) => item.id === detailId)),
+    [history.items, detailId],
+  );
 
   const start = useCallback((): void => {
     const input = buildSessionInput();
@@ -45,6 +51,7 @@ export function useLivePage(): UseLivePageResult {
     usage,
     sessionInput,
     detailId,
+    detailClockOrigin,
     start,
     closeModal,
     summary,

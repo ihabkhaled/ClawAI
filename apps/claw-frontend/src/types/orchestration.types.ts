@@ -5,6 +5,7 @@ import type { TranslateFunction } from '@/types/i18n.types';
 
 import type { ModelSelection } from './component.types';
 import type { UseOrchestrationComposerReturn } from './hook.types';
+import type { NarrationEntry } from './narration.types';
 
 // One row in the OrchestrationStageTimeline. Per-page hooks (e.g.
 // useConsensusPoll, useEscalationPoll, useRepairPoll …) project their
@@ -37,6 +38,19 @@ export type UseOrchestrationStagesResult = {
   hasProgress: boolean;
   errorMessage: string | null;
   reset: () => void;
+  /**
+   * The run's work log from the same stream (NARRATION frames): "Reading all 12 parts of x.txt",
+   * "The answer is long — writing part 2". Cleared with the stages.
+   */
+  narration: NarrationEntry[];
+};
+
+/** `useBestOfNStream`: the Best-of-N stage timeline, its stream error and the run's work log. */
+export type UseBestOfNStreamResult = {
+  stages: OrchestrationStage[];
+  hasProgress: boolean;
+  streamError: string | null;
+  narration: NarrationEntry[];
 };
 
 export type OrchestrationStageTimelineProps = {
@@ -158,6 +172,11 @@ export type OrchestrationPageShellProps = {
   // the loading skeleton or the live progress panel is shown.
   hasProgress: boolean;
   stages: OrchestrationStage[];
+  /**
+   * The run's work log (long files read in parts, long answers continued), shown as the same
+   * collapsible log chat shows: open while the run is pending, collapsed once the result is in.
+   */
+  narration?: readonly NarrationEntry[];
 
   // ─── Output ─────────────────────────────────────────────────
   // Pure render. Shown when not pending and the per-page result is

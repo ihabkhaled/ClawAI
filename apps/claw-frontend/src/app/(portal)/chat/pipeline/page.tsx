@@ -32,6 +32,7 @@ export default function PipelinePage(): React.ReactElement {
     isPolling,
     isPipelineReady,
     stages,
+    narration,
     hasProgress,
     errorMessage,
     handleViewInThread,
@@ -100,6 +101,7 @@ export default function PipelinePage(): React.ReactElement {
       isPending={shellIsPending}
       hasProgress={hasProgress}
       stages={stages}
+      narration={narration}
       resultSlot={resultSlot}
       emptySlot={emptySlot}
       errorMessage={errorMessage}

@@ -9,6 +9,7 @@ import {
   MASK_PAINT_ALPHA_THRESHOLD,
 } from '@/constants/image-mask-editor.constants';
 import type { ClientRectLike, ImagePoint, ImageSize } from '@/types/image-mask-editor.types';
+import { trimWhere } from '@/utilities/char-trim.utility';
 
 const CHANNELS = 4;
 const ALPHA_OFFSET = 3;
@@ -126,6 +127,9 @@ export function dataUrlToBase64(dataUrl: string): string {
 /** `photo.jpg` -> `mask-photo.png`; a name with nothing usable becomes `mask-image.png`. */
 export function maskFilenameFor(sourceFilename: string | undefined): string {
   const withoutExtension = (sourceFilename ?? '').replace(/\.[^./\\]+$/u, '');
-  const safe = withoutExtension.replaceAll(/[^\p{L}\p{N}_-]+/gu, '-').replaceAll(/^-+|-+$/gu, '');
+  const safe = trimWhere(
+    withoutExtension.replaceAll(/[^\p{L}\p{N}_-]+/gu, '-'),
+    (char) => char === '-',
+  );
   return `${MASK_FILENAME_PREFIX}${safe.length > 0 ? safe : MASK_FILENAME_FALLBACK}.png`;
 }

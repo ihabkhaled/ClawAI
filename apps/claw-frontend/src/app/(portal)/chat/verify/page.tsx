@@ -34,6 +34,7 @@ export default function VerifyPage(): React.ReactElement {
     verifyResult,
     handleViewInThread,
     stages,
+    narration,
     hasProgress,
     composer,
   } = useVerifyPage();
@@ -106,6 +107,7 @@ export default function VerifyPage(): React.ReactElement {
       isPending={isRunning}
       hasProgress={hasProgress}
       stages={stages}
+      narration={narration}
       resultSlot={resultSlot}
       emptySlot={emptySlot}
       errorMessage={errorMessage}

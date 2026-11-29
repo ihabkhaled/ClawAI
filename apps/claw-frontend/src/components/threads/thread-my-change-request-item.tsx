@@ -14,6 +14,7 @@ import { useLocalizedHref } from '@/hooks/common/use-localized-href';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { ThreadMyChangeRequestItemProps } from '@/types/thread-publication.types';
+import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 /** One of the person's own suggestions: the Thread, what they wrote, the status and the owner's reply. */
 export function ThreadMyChangeRequestItem({
@@ -47,13 +48,23 @@ export function ThreadMyChangeRequestItem({
           </Badge>
         </div>
       </div>
-      <p className="min-w-0 break-words whitespace-pre-wrap">{request.suggestion}</p>
+      <p
+        dir={resolveTextDirection(request.suggestion)}
+        className="min-w-0 break-words whitespace-pre-wrap"
+      >
+        {request.suggestion}
+      </p>
       {request.ownerResponse ? (
         <div className="bg-muted/40 rounded-md p-3 text-sm">
           <p className="text-muted-foreground text-xs font-medium">
             {t('chat.threadCrMineOwnerReply')}
           </p>
-          <p className="break-words whitespace-pre-wrap">{request.ownerResponse}</p>
+          <p
+            dir={resolveTextDirection(request.ownerResponse)}
+            className="break-words whitespace-pre-wrap"
+          >
+            {request.ownerResponse}
+          </p>
         </div>
       ) : null}
       {request.thread.isPublic ? (
