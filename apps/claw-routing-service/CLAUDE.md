@@ -481,11 +481,18 @@ role is refilled on the next boot, so switch members off rather than deleting th
 - From 2026-12-01 Google answers `gemini-2.5-pro` with 3.8 Flash and bills 3.8 Flash rates, so its row is
   corrected in place to $1.50/M in, $7.50/M out, $0.15/M cached (the 2027 price; half price until
   2026-12-31, same policy as the 3.x rows). `gemini-2.5-flash` -> 3.5 Flash-Lite needs no price change.
-  `gemini-2.5-flash-lite` stays; its $0.30/M AUDIO input is still billed at the $0.10 text rate (open:
-  needs an audio-input rate).
+  `gemini-2.5-flash-lite` stays; its audio rate is v19 below.
 - `gemini-3.8-flash-tts` $1/$18 and `gemini-3.8-flash-lite-tts` $1/$12 (2027 price). The TTS_VOICE default
   is the Lite one (closest in price to the 2.5 preview). Migration
   `20261129130000_move_tts_voice_to_gemini_38` moves only a row still holding the old default.
 - The 2.5 / 3.1 preview TTS models shut down 2026-12-18: they are in
   `RETIRED_MEDIA_MODEL_KEYS_BY_PROVIDER`, so a sync that no longer lists them lets them go REMOVED.
 - Source: ai.google.dev/gemini-api/docs/pricing and /deprecations, read 2026-11-29.
+
+## Audio input rate (cost seed v19, 2026-11-29)
+
+`ModelCostVersion.audioInputPerMillionMicroUsd` (migration `20261129140000_add_audio_input_rate`, NULL = the
+input rate). Seeded for the models Google prices apart: `gemini-2.5-flash-lite` $0.30 (text $0.10),
+`gemini-3.1-flash-lite` $0.50 ($0.25), `gemini-3-flash-preview` $1.00 ($0.50). A provider price sync carries
+the active audio rate over; an admin publish without it clears it (the admin form has no audio field yet).
+Cached audio is billed at the text cache rate (Google lists a dearer audio cache rate; not modelled).

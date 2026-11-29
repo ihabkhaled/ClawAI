@@ -45,6 +45,7 @@ export function applyPlanCallLimits(
     promptTokens: request.promptTokens,
     cachedPromptTokens: request.cachedPromptTokens,
     cacheWritePromptTokens: request.cacheWritePromptTokens,
+    audioPromptTokens: request.audioPromptTokens,
     requestedMaxOutputTokens: ceiling,
     minViableOutputTokens: PAYG_MIN_VIABLE_OUTPUT_TOKENS,
     imageUnits: request.imageUnits,

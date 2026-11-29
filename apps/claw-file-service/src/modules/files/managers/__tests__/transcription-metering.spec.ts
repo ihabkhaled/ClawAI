@@ -253,6 +253,8 @@ describe('TranscriptionManager — PAYG metering', () => {
       requestId: 'transcription:file-1:GEMINI',
       surface: PaygSurface.TRANSCRIPTION,
       promptTokens: RESERVED_SECONDS * 32 + 128,
+      // The audio part of that prompt, held at the model's audio input rate.
+      audioPromptTokens: RESERVED_SECONDS * 32,
       requestedMaxOutputTokens: 1_048,
     });
     expect(h.wire()[0]?.body).not.toHaveProperty('audioSeconds');

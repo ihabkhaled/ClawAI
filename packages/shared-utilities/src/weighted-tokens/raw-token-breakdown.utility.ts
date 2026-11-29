@@ -43,10 +43,15 @@ export function toRawTokenBreakdown(
     Math.max(0, usage.promptTokens - cachedInputTokens),
   );
 
+  const freshTokens = Math.max(0, usage.promptTokens - cachedInputTokens - cacheWriteInputTokens);
+  // Audio is the slice of the fresh prompt priced at the audio rate; cached audio stays cached.
+  const audioInputTokens = Math.min(Math.max(0, usage.audioPromptTokens ?? 0), freshTokens);
+
   return {
-    inputTokens: Math.max(0, usage.promptTokens - cachedInputTokens - cacheWriteInputTokens),
+    inputTokens: freshTokens - audioInputTokens,
     cachedInputTokens,
     ...(cacheWriteInputTokens > 0 ? { cacheWriteInputTokens } : {}),
+    ...(audioInputTokens > 0 ? { audioInputTokens } : {}),
     reasoningTokens,
     outputTokens: Math.max(0, usage.completionTokens - reasoningTokens),
     toolCalls: Math.max(0, calls.toolCalls ?? 0),

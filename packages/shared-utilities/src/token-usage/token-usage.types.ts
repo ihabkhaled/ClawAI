@@ -20,6 +20,8 @@ export type NormalizeTokenUsageInput = {
    * prompt is not already a cache read, so the two can never sum past it.
    */
   cacheCreationPromptTokens?: number;
+  /** Subset of `promptTokens` that is audio input (Gemini). Clamped to the prompt. */
+  audioPromptTokens?: number;
   /**
    * Subset of `completionTokens` spent on reasoning / thinking. Clamped the
    * same way.

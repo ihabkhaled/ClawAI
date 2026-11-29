@@ -13,6 +13,7 @@ import {
   type TranscriptionReserveOutcome,
 } from '../types/transcription.types';
 import {
+  estimateGeminiAudioTokens,
   estimateGeminiPromptTokens,
   estimateTranscriptOutputTokens,
   holdAudioSeconds,
@@ -82,6 +83,7 @@ export class TranscriptionMeterManager {
         surface,
         promptTokens,
         cachedPromptTokens: 0,
+        ...(perSecond ? {} : { audioPromptTokens: estimateGeminiAudioTokens(seconds) }),
         requestedMaxOutputTokens: perSecond
           ? TRANSCRIPTION_PAYG_UNIT_PRICED_OUTPUT_TOKENS
           : estimateTranscriptOutputTokens(seconds),

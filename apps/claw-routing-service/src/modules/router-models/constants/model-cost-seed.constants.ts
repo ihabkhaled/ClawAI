@@ -86,8 +86,13 @@ import { AGGREGATOR_COST_ROWS } from './model-cost-seed-aggregators.constants';
 /// the replacements for the 2.5 and 3.1 preview TTS models that shut down 2026-12-18, are new keys. All at
 /// the 2027 price (half price until 2026-12-31). Source: ai.google.dev/gemini-api/docs/pricing and
 /// /deprecations, read 2026-11-29. `gemini-2.5-flash` already matches its replacement 3.5 Flash-Lite.
-export const MODEL_COST_SEED_NAME = 'model-cost-list-prices-2026-v18';
-export const MODEL_COST_SEED_VERSION = 18;
+///
+/// v19 (2026-11-29): AUDIO input rates for the Gemini models that charge audio apart from text
+/// (`audioInputPerMillionMicroUsd`; Google's pricing page, Standard tier, read 2026-11-29):
+/// 2.5 Flash-Lite $0.30 (text $0.10), 3.1 Flash-Lite $0.50 (text $0.25), 3 Flash preview $1.00 (text
+/// $0.50). Before v19 their audio was billed at the text rate. Corrected in place.
+export const MODEL_COST_SEED_NAME = 'model-cost-list-prices-2026-v19';
+export const MODEL_COST_SEED_VERSION = 19;
 
 /// Next in routing-service's 740_040_00N advisory-lock block (001 = deployment
 /// backfill, 002 = router chain). Distinct from payment-service's 740_018_001
@@ -279,6 +284,7 @@ const LISTED_COST_SEED_ENTRIES: readonly ModelCostSeedEntry[] = Object.freeze([
   Object.freeze({
     provider: 'GEMINI',
     modelKey: 'gemini-2.5-flash-lite',
+    audioInputPerMillionMicroUsd: 300_000,
     inputPerMillionMicroUsd: 100_000,
     cachedInputPerMillionMicroUsd: 10_000,
     outputPerMillionMicroUsd: 400_000,
@@ -1592,6 +1598,7 @@ const LISTED_COST_SEED_ENTRIES: readonly ModelCostSeedEntry[] = Object.freeze([
   Object.freeze({
     provider: 'GEMINI',
     modelKey: 'gemini-3.1-flash-lite',
+    audioInputPerMillionMicroUsd: 500_000,
     inputPerMillionMicroUsd: 250_000,
     cachedInputPerMillionMicroUsd: 25_000,
     outputPerMillionMicroUsd: 1_500_000,
@@ -1599,6 +1606,7 @@ const LISTED_COST_SEED_ENTRIES: readonly ModelCostSeedEntry[] = Object.freeze([
     cacheWritePerMillionMicroUsd: null,
     costClass: CostClass.STANDARD,
     replacesFallbackRate: true,
+    supersedesSeededPrice: true,
   }),
   Object.freeze({
     provider: 'GEMINI',
@@ -1625,6 +1633,7 @@ const LISTED_COST_SEED_ENTRIES: readonly ModelCostSeedEntry[] = Object.freeze([
   Object.freeze({
     provider: 'GEMINI',
     modelKey: 'gemini-3-flash-preview',
+    audioInputPerMillionMicroUsd: 1_000_000,
     inputPerMillionMicroUsd: 500_000,
     cachedInputPerMillionMicroUsd: 50_000,
     outputPerMillionMicroUsd: 3_000_000,
@@ -1632,6 +1641,7 @@ const LISTED_COST_SEED_ENTRIES: readonly ModelCostSeedEntry[] = Object.freeze([
     cacheWritePerMillionMicroUsd: null,
     costClass: CostClass.STANDARD,
     replacesFallbackRate: true,
+    supersedesSeededPrice: true,
   }),
   Object.freeze({
     provider: 'GEMINI',

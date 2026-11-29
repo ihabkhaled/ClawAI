@@ -89,6 +89,8 @@ describe('transcription PAYG utility', () => {
     it('falls back to the reserved prompt and a character-derived completion, never zero', () => {
       expect(measuredTokenUsage({ text: 'abcdefghi' }, 224)).toEqual({
         promptTokens: 224,
+        // The reserved prompt minus the 128-token instruction is the audio.
+        audioPromptTokens: 96,
         completionTokens: 3,
         cachedPromptTokens: 0,
         reasoningTokens: 0,

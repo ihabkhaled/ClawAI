@@ -80,6 +80,11 @@ export function estimateGeminiPromptTokens(seconds: number): number {
   return seconds * GEMINI_AUDIO_TOKENS_PER_SECOND + TRANSCRIPTION_PAYG_INSTRUCTION_TOKENS;
 }
 
+/** The audio part of a Gemini prompt for a clip of `seconds`: priced at the audio rate. */
+export function estimateGeminiAudioTokens(seconds: number): number {
+  return seconds * GEMINI_AUDIO_TOKENS_PER_SECOND;
+}
+
 /** Output ceiling requested for a token-priced transcript of `seconds`. */
 export function estimateTranscriptOutputTokens(seconds: number): number {
   return (
@@ -114,6 +119,8 @@ export function measuredTokenUsage(
   return (
     result.usage ?? {
       promptTokens: reservedPromptTokens,
+      // The reserved prompt is the audio plus the instruction.
+      audioPromptTokens: Math.max(0, reservedPromptTokens - TRANSCRIPTION_PAYG_INSTRUCTION_TOKENS),
       completionTokens: Math.ceil(result.text.length / TRANSCRIPTION_PAYG_CHARS_PER_TOKEN),
       cachedPromptTokens: 0,
       reasoningTokens: 0,

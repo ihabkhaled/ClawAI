@@ -37,6 +37,7 @@ export function toModelCostSnapshot(record: ModelCostVersion): ModelCostSnapshot
     inputPerMillionMicroUsd: toSafeNumber(record.inputPerMillionMicroUsd),
     outputPerMillionMicroUsd: toSafeNumber(record.outputPerMillionMicroUsd),
     cachedInputPerMillionMicroUsd: toSafeNumber(record.cachedInputPerMillionMicroUsd),
+    audioInputPerMillionMicroUsd: toSafeNumber(record.audioInputPerMillionMicroUsd),
     cacheWritePerMillionMicroUsd: toSafeNumber(record.cacheWritePerMillionMicroUsd),
     reasoningPerMillionMicroUsd: toSafeNumber(record.reasoningPerMillionMicroUsd),
     imagePerUnitMicroUsd: toSafeNumber(record.imagePerUnitMicroUsd),
@@ -68,6 +69,7 @@ export function ratesAreUnchanged(record: ModelCostVersion, incoming: ModelCostR
     record.inputPerMillionMicroUsd === incoming.inputPerMillionMicroUsd &&
     record.outputPerMillionMicroUsd === incoming.outputPerMillionMicroUsd &&
     record.cachedInputPerMillionMicroUsd === incoming.cachedInputPerMillionMicroUsd &&
+    record.audioInputPerMillionMicroUsd === incoming.audioInputPerMillionMicroUsd &&
     record.cacheWritePerMillionMicroUsd === incoming.cacheWritePerMillionMicroUsd &&
     record.reasoningPerMillionMicroUsd === incoming.reasoningPerMillionMicroUsd &&
     record.imagePerUnitMicroUsd === incoming.imagePerUnitMicroUsd &&

@@ -348,7 +348,8 @@ per audio token. whisper-1's $0.006/min is `100` micro-USD per second.
 Prices live only in `ModelCostVersion` rows (seeded list prices in
 `model-cost-seed.constants.ts`, seed v4 for the OpenAI image rows, seed v5 for
 whisper-1, seed v6 for tts-1 / tts-1-hd / gemini-2.5-flash-preview-tts, seed v18 for the 3.8 TTS
-models and the December 2026 `gemini-2.5-pro` price, seed
+models and the December 2026 `gemini-2.5-pro` price, seed v19 for Gemini's separate AUDIO input rates
+(`audioInputPerMillionMicroUsd`; audio tokens are held and settled apart from text), seed
 v7 for the sized `gpt-image-1@<w>x<h>` rows, seed v8 for Grok Imagine:
 `grok-imagine-image` $0.02, `grok-imagine-image-2.0` $0.08 — its top tier,
 since image-service pins no xAI quality/resolution; an unknown Grok image model

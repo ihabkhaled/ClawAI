@@ -511,3 +511,9 @@ fails on an unguarded internal controller. An anonymous call to a sibling's inte
 
 `runMediaProcess` gives ffmpeg/ffprobe only `childEnvironment()` (`common/constants/child-process.constants.ts`):
 they parse user uploads, so no database URL, token or key may reach them.
+
+## Audio tokens in transcription billing (2026-11-29)
+
+A Gemini transcription holds `seconds * 32` as `audioPromptTokens` and settles on Google's
+`promptTokensDetails` AUDIO count (`extractGeminiUsage`; without usage, the reserved prompt minus the
+128-token instruction). Platform-paid chunk estimates use the same rate card.

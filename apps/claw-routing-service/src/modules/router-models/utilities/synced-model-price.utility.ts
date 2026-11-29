@@ -89,6 +89,7 @@ export function buildSyncedPriceInput(
     outputPerMillionMicroUsd: BigInt(output),
     cachedInputPerMillionMicroUsd:
       cached === undefined ? (active?.cachedInputPerMillionMicroUsd ?? null) : BigInt(cached),
+    audioInputPerMillionMicroUsd: active?.audioInputPerMillionMicroUsd ?? null,
     cacheWritePerMillionMicroUsd: active?.cacheWritePerMillionMicroUsd ?? null,
     reasoningPerMillionMicroUsd: active?.reasoningPerMillionMicroUsd ?? null,
     imagePerUnitMicroUsd: null,

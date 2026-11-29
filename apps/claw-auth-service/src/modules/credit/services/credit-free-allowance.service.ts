@@ -188,6 +188,7 @@ export class CreditFreeAllowanceService {
       balanceMicroUsd: toSafeBalanceNumber(ceiling),
       promptTokens: input.promptTokens,
       cachedPromptTokens: input.cachedPromptTokens,
+      audioPromptTokens: input.audioPromptTokens,
       requestedMaxOutputTokens: input.requestedMaxOutputTokens,
       minViableOutputTokens: PAYG_MIN_VIABLE_OUTPUT_TOKENS,
     });

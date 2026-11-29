@@ -52,6 +52,7 @@ export type CreditReserveInput = {
   cachedPromptTokens: number;
   /** Most of the prompt that could be billed as a cache write; absent means zero (F093). */
   cacheWritePromptTokens?: number;
+  audioPromptTokens?: number;
   requestedMaxOutputTokens: number;
   /** Expected per-unit quantities; absent means zero. Sizes the hold. */
   imageUnits?: number;
@@ -77,6 +78,7 @@ export type CreditFinalizeInput = {
   cachedPromptTokens: number;
   /** Prompt tokens the provider wrote into its cache; absent means zero (F093). */
   cacheCreationPromptTokens?: number;
+  audioPromptTokens?: number;
   reasoningTokens: number;
   toolCalls: number;
   searchCalls: number;

@@ -56,6 +56,8 @@ export const reserveCreditSchema = z.object({
   // Sent only when the request asks the provider to cache; absent means zero,
   // so a caller that predates it is unchanged. Held at the write rate.
   cacheWritePromptTokens: z.number().int().min(0).max(CREDIT_TOKEN_COUNT_MAX).default(0),
+  // Prompt tokens expected to be audio; held at the audio rate. Absent means zero.
+  audioPromptTokens: z.number().int().min(0).max(CREDIT_TOKEN_COUNT_MAX).default(0),
   requestedMaxOutputTokens: z.number().int().min(1).max(CREDIT_MAX_OUTPUT_TOKENS_MAX),
   // A Threads call names its job budget so the hold is sized to what is left of the cap.
   threadJobBudgetId: z.string().min(1).max(64).optional(),
@@ -80,6 +82,8 @@ export const finalizeCreditSchema = z.object({
     // Disjoint from `cachedPromptTokens`; priced at the write rate only when
     // the model's rate row publishes one. Absent means zero.
     cacheCreationPromptTokens: z.number().int().min(0).max(CREDIT_TOKEN_COUNT_MAX).default(0),
+    // The audio subset of `promptTokens`; priced at the audio rate when the model has one.
+    audioPromptTokens: z.number().int().min(0).max(CREDIT_TOKEN_COUNT_MAX).default(0),
     reasoningTokens: z.number().int().min(0).max(CREDIT_TOKEN_COUNT_MAX),
   }),
   toolCalls: z.number().int().min(0).max(CREDIT_CALL_COUNT_MAX).default(0),

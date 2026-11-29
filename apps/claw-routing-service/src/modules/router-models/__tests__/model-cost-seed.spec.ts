@@ -84,6 +84,7 @@ const V3_GPT_IMAGE_ROW = {
   inputPerMillionMicroUsd: 10_000_000n,
   outputPerMillionMicroUsd: 20_385_742n,
   cachedInputPerMillionMicroUsd: null,
+  audioInputPerMillionMicroUsd: null,
   cacheWritePerMillionMicroUsd: null,
   reasoningPerMillionMicroUsd: null,
   imagePerUnitMicroUsd: null,
@@ -113,6 +114,7 @@ const GPT_IMAGE_V4_ENTRY = {
   inputPerMillionMicroUsd: 5_000_000,
   outputPerMillionMicroUsd: 0,
   cachedInputPerMillionMicroUsd: null,
+  audioInputPerMillionMicroUsd: null,
   cacheWritePerMillionMicroUsd: null,
   reasoningPerMillionMicroUsd: null,
   costClass: CostClass.PREMIUM,
@@ -416,9 +418,23 @@ describe('MODEL_COST_SEED_ENTRIES', () => {
     expect(find('GEMINI', 'gemini-2.5-flash-preview-tts')).toBeDefined();
   });
 
-  it('is version 18, so installs that ran v17 pick up the December 2026 Gemini prices', () => {
-    expect(MODEL_COST_SEED_VERSION).toBe(18);
-    expect(MODEL_COST_SEED_NAME).toBe('model-cost-list-prices-2026-v18');
+  it('is version 19, so installs that ran v18 pick up the Gemini audio input rates', () => {
+    expect(MODEL_COST_SEED_VERSION).toBe(19);
+    expect(MODEL_COST_SEED_NAME).toBe('model-cost-list-prices-2026-v19');
+  });
+
+  it.each([
+    ['gemini-2.5-flash-lite', 100_000, 300_000],
+    ['gemini-3.1-flash-lite', 250_000, 500_000],
+    ['gemini-3-flash-preview', 500_000, 1_000_000],
+  ])('prices %s audio input apart from its text input', (key, input, audio) => {
+    expect(
+      MODEL_COST_SEED_ENTRIES.find((e) => e.provider === 'GEMINI' && e.modelKey === key),
+    ).toMatchObject({
+      inputPerMillionMicroUsd: input,
+      audioInputPerMillionMicroUsd: audio,
+      supersedesSeededPrice: true,
+    });
   });
 
   it('bills gemini-2.5-pro at the 3.8 Flash rates Google charges from 2026-12-01', () => {

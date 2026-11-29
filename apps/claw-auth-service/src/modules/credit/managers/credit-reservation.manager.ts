@@ -226,6 +226,9 @@ export class CreditReservationManager {
         ...(input.cacheCreationPromptTokens === undefined
           ? {}
           : { cacheCreationPromptTokens: input.cacheCreationPromptTokens }),
+        ...(input.audioPromptTokens === undefined
+          ? {}
+          : { audioPromptTokens: input.audioPromptTokens }),
         reasoningTokens: input.reasoningTokens,
         estimated: false,
         // Settlement prices what the provider actually reported, so the counts
@@ -254,7 +257,8 @@ export class CreditReservationManager {
           );
     const moved = await this.usage.markFinalized({
       reservationId: input.reservationId,
-      rawInputTokens: breakdown.inputTokens,
+      // Reports count every fresh prompt token; audio is only priced apart.
+      rawInputTokens: breakdown.inputTokens + (breakdown.audioInputTokens ?? 0),
       rawCachedTokens: breakdown.cachedInputTokens,
       rawCacheWriteTokens: breakdown.cacheWriteInputTokens ?? 0,
       rawReasoningTokens: breakdown.reasoningTokens,
@@ -530,6 +534,7 @@ export class CreditReservationManager {
       cachedPromptTokens: input.cachedPromptTokens,
       // F093: held at the write rate, because settlement is capped at the hold.
       cacheWritePromptTokens: input.cacheWritePromptTokens,
+      audioPromptTokens: input.audioPromptTokens,
       requestedMaxOutputTokens: input.requestedMaxOutputTokens,
       minViableOutputTokens: PAYG_MIN_VIABLE_OUTPUT_TOKENS,
       // EXPECTED units, fixed before the call: held up front like the prompt,
@@ -672,6 +677,7 @@ export class CreditReservationManager {
         promptTokens: input.promptTokens,
         cachedPromptTokens: input.cachedPromptTokens,
         cacheWritePromptTokens: input.cacheWritePromptTokens,
+        audioPromptTokens: input.audioPromptTokens,
         requestedMaxOutputTokens: input.requestedMaxOutputTokens,
         imageUnits: input.imageUnits,
         audioSeconds: input.audioSeconds,

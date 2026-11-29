@@ -29,6 +29,7 @@ const record = (overrides: Partial<ModelCostVersion> = {}): ModelCostVersion =>
     inputPerMillionMicroUsd: 2_500_000n,
     outputPerMillionMicroUsd: 10_000_000n,
     cachedInputPerMillionMicroUsd: 1_250_000n,
+    audioInputPerMillionMicroUsd: null,
     cacheWritePerMillionMicroUsd: 3_000_000n,
     reasoningPerMillionMicroUsd: null,
     imagePerUnitMicroUsd: null,
@@ -73,6 +74,7 @@ describe('buildSyncedPriceInput', () => {
       inputPerMillionMicroUsd: 2_600_000n,
       outputPerMillionMicroUsd: 10_400_000n,
       cachedInputPerMillionMicroUsd: 1_250_000n,
+      audioInputPerMillionMicroUsd: null,
       cacheWritePerMillionMicroUsd: 3_000_000n,
       costClass: 'PREMIUM',
     });

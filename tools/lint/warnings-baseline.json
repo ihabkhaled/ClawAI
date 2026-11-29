@@ -213,10 +213,6 @@
     "apps/claw-auth-service/src/modules/credit/services/__tests__/credit-topup-inbox.service.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-auth-service/src/modules/credit/services/credit-free-allowance.service.ts": {
-      "complexity": 1,
-      "max-lines-per-function": 1
-    },
     "apps/claw-auth-service/src/modules/credit/services/credit-topup-inbox.service.ts": {
       "unicorn/prefer-ternary": 1
     },

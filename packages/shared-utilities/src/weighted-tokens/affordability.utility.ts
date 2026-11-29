@@ -28,6 +28,7 @@ export function estimateInputCostMicroUsd(
   cachedPromptTokens: number,
   rates: ModelCostRates,
   cacheWritePromptTokens = 0,
+  audioPromptTokens = 0,
 ): number {
   const inputRate = rates.inputPerMillionMicroUsd ?? 0;
   const cachedRate = rates.cachedInputPerMillionMicroUsd ?? rates.inputPerMillionMicroUsd ?? 0;
@@ -35,9 +36,13 @@ export function estimateInputCostMicroUsd(
   const fresh = Math.max(0, promptTokens) - cached;
   const written = Math.min(Math.max(0, cacheWritePromptTokens), fresh);
   const writeRate = Math.max(effectiveCacheWriteRate(rates) ?? 0, inputRate);
+  // Audio is held at the dearer of its own rate and the input rate, like a cache write.
+  const audio = Math.min(Math.max(0, audioPromptTokens), fresh - written);
+  const audioRate = Math.max(rates.audioInputPerMillionMicroUsd ?? 0, inputRate);
 
   return (
-    Math.ceil(((fresh - written) * inputRate) / TOKENS_PER_PRICING_UNIT) +
+    Math.ceil(((fresh - written - audio) * inputRate) / TOKENS_PER_PRICING_UNIT) +
+    Math.ceil((audio * audioRate) / TOKENS_PER_PRICING_UNIT) +
     Math.ceil((written * writeRate) / TOKENS_PER_PRICING_UNIT) +
     Math.ceil((cached * cachedRate) / TOKENS_PER_PRICING_UNIT)
   );
@@ -101,6 +106,7 @@ export function clampOutputTokensToBalance(input: AffordabilityInput): Affordabi
       input.cachedPromptTokens,
       input.rates,
       input.cacheWritePromptTokens,
+      input.audioPromptTokens,
     ) +
     calculateUnitCostMicroUsd(
       {

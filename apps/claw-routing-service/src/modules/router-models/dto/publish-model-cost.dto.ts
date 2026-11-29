@@ -14,6 +14,7 @@ export const publishModelCostSchema = z
     inputPerMillionMicroUsd: rateSchema.default(null),
     outputPerMillionMicroUsd: rateSchema.default(null),
     cachedInputPerMillionMicroUsd: rateSchema.default(null),
+    audioInputPerMillionMicroUsd: rateSchema.default(null),
     cacheWritePerMillionMicroUsd: rateSchema.default(null),
     reasoningPerMillionMicroUsd: rateSchema.default(null),
     imagePerUnitMicroUsd: rateSchema.default(null),

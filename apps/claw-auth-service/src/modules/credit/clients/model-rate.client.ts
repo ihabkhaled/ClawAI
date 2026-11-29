@@ -169,6 +169,7 @@ export class ModelRateClient {
       inputPerMillionMicroUsd: payload.inputPerMillionMicroUsd,
       outputPerMillionMicroUsd: payload.outputPerMillionMicroUsd,
       cachedInputPerMillionMicroUsd: payload.cachedInputPerMillionMicroUsd,
+      audioInputPerMillionMicroUsd: payload.audioInputPerMillionMicroUsd,
       cacheWritePerMillionMicroUsd: payload.cacheWritePerMillionMicroUsd,
       reasoningPerMillionMicroUsd: payload.reasoningPerMillionMicroUsd,
       imagePerUnitMicroUsd: payload.imagePerUnitMicroUsd,

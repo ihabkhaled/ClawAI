@@ -190,6 +190,7 @@ import { withConnectorGatewayHeaders } from '../utilities/connector-gateway-head
 import { buildGeminiRequestBody } from '../utilities/gemini-request-builder.utility';
 import {
   hasNativeAudioDelivery,
+  nativeAudioTokenEstimate,
   nativeMediaTokenEstimate,
 } from '../utilities/native-audio.utility';
 import {
@@ -3115,6 +3116,10 @@ export class ChatExecutionManager implements OnModuleInit {
           workflow: args.paygCall?.workflow ?? paygWorkflowForTokenContext(args.ledgerContext),
           promptTokens: this.estimatePromptTokens(args.context) + cachedToolTokens,
           cachedPromptTokens: 0,
+          // Native audio is held at the model's audio rate when it has one.
+          ...(nativeAudioTokenEstimate(args.context) > 0
+            ? { audioPromptTokens: nativeAudioTokenEstimate(args.context) }
+            : {}),
           // F093: a call that asks Anthropic to cache could be billed the whole
           // prompt as a cache WRITE. Settlement is capped at the hold, so the
           // hold must already cover that premium or it is silently absorbed.
@@ -3264,6 +3269,9 @@ export class ChatExecutionManager implements OnModuleInit {
         ...(response.cacheCreationPromptTokens === undefined
           ? {}
           : { cacheCreationPromptTokens: response.cacheCreationPromptTokens }),
+        ...(response.audioPromptTokens === undefined
+          ? {}
+          : { audioPromptTokens: response.audioPromptTokens }),
         reasoningTokens: response.reasoningTokens ?? 0,
       },
       { toolCalls: response.toolTranscript?.turns.length ?? response.toolCalls?.length ?? 0 },
@@ -6244,6 +6252,7 @@ export class ChatExecutionManager implements OnModuleInit {
     outputTokens: number;
     cachedPromptTokens: number;
     cacheCreationPromptTokens?: number;
+    audioPromptTokens?: number;
     reasoningTokens: number;
     tokenEstimated: boolean;
     tokenSource: TokenUsageSource;
@@ -6260,6 +6269,9 @@ export class ChatExecutionManager implements OnModuleInit {
       ...(usage.cacheCreationPromptTokens === undefined
         ? {}
         : { cacheCreationPromptTokens: usage.cacheCreationPromptTokens }),
+      ...(usage.audioPromptTokens === undefined
+        ? {}
+        : { audioPromptTokens: usage.audioPromptTokens }),
       reasoningTokens: usage.reasoningTokens,
       tokenEstimated: usage.estimated,
       tokenSource: usage.source,

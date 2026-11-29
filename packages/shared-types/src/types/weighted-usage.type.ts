@@ -11,6 +11,10 @@ export type RawTokenBreakdown = {
   // at `cacheWritePerMillionMicroUsd` when that rate is published, else at the
   // plain input rate. Optional: absent means zero.
   cacheWriteInputTokens?: number;
+  // Fresh AUDIO input tokens, DISJOINT from `inputTokens`. Priced at
+  // `audioInputPerMillionMicroUsd` when published, else the plain input rate.
+  // Optional: absent means zero.
+  audioInputTokens?: number;
   reasoningTokens: number;
   outputTokens: number;
   toolCalls: number;
@@ -45,6 +49,9 @@ export type ModelCostRates = {
   inputPerMillionMicroUsd: number | null;
   outputPerMillionMicroUsd: number | null;
   cachedInputPerMillionMicroUsd: number | null;
+  // Per million AUDIO input tokens, only where a provider prices audio apart
+  // from text (some Gemini models). Absent or null = the plain input rate.
+  audioInputPerMillionMicroUsd?: number | null;
   cacheWritePerMillionMicroUsd: number | null;
   reasoningPerMillionMicroUsd: number | null;
   // Per generated image.

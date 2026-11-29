@@ -20,6 +20,10 @@ export type TokenUsage = {
   // row is published; otherwise it stays ordinary input. Optional and omitted
   // when zero, so every usage built before F093 is unchanged.
   cacheCreationPromptTokens?: number;
+  // Subset of `promptTokens` that is audio input, as the provider reported it
+  // (Gemini `promptTokensDetails`). Priced apart when the model has an audio
+  // rate. Optional and omitted when zero.
+  audioPromptTokens?: number;
   // Subset of `completionTokens` the model spent thinking rather than
   // answering. On o-series, Gemini thinking and DeepSeek-reasoner this is
   // routinely the LARGER half of the completion and is the single most

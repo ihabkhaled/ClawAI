@@ -194,6 +194,7 @@ export class PaygMeter {
           'cacheWritePromptTokens',
           Math.floor(input.cacheWritePromptTokens ?? 0),
         ),
+        ...PaygMeter.positiveField('audioPromptTokens', Math.floor(input.audioPromptTokens ?? 0)),
         requestedMaxOutputTokens: Math.max(1, Math.floor(input.requestedMaxOutputTokens)),
         // A Threads call names its job budget so auth sizes the hold to what is left of the cap.
         ...(input.threadJobBudgetId ? { threadJobBudgetId: input.threadJobBudgetId } : {}),
@@ -279,6 +280,10 @@ export class PaygMeter {
             ...PaygMeter.positiveField(
               'cacheCreationPromptTokens',
               Math.floor(usage.cacheCreationPromptTokens ?? 0),
+            ),
+            ...PaygMeter.positiveField(
+              'audioPromptTokens',
+              Math.floor(usage.audioPromptTokens ?? 0),
             ),
             reasoningTokens: Math.max(0, Math.floor(usage.reasoningTokens)),
           },

@@ -840,3 +840,10 @@ admin route, and the token and session audit table).
 - The `POST /internal/abuse/signals` route is for other services. Since 2026-11-28, live, plugin, research and
   workspace report `SSRF_REFUSED` when a URL the user typed points at an internal address (ADR-233 amendment "signal
   reporters": what each one reports and why chat-pasted links are not counted yet). Their own 429s and 403s are not wired.
+
+## Audio input in the credit path (2026-11-29)
+
+`reserve` takes `audioPromptTokens` and `finalize` takes `usage.audioPromptTokens` (default 0). The hold
+prices that slice at the dearer of the audio and input rates, because settlement is capped at the hold; the
+settle prices it at `audioInputPerMillionMicroUsd` (else the input rate). `rawInputTokens` on the ledger row
+still counts audio, so reports keep every token. Live: `scripts/qa/live-audio-input-rate.mjs`.

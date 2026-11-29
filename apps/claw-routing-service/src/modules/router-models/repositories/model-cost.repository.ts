@@ -97,6 +97,7 @@ export class ModelCostRepository {
           inputPerMillionMicroUsd: input.inputPerMillionMicroUsd,
           outputPerMillionMicroUsd: input.outputPerMillionMicroUsd,
           cachedInputPerMillionMicroUsd: input.cachedInputPerMillionMicroUsd,
+          audioInputPerMillionMicroUsd: input.audioInputPerMillionMicroUsd,
           cacheWritePerMillionMicroUsd: input.cacheWritePerMillionMicroUsd,
           reasoningPerMillionMicroUsd: input.reasoningPerMillionMicroUsd,
           imagePerUnitMicroUsd: input.imagePerUnitMicroUsd,

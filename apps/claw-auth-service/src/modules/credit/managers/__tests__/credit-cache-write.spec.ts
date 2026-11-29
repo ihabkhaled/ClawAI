@@ -227,6 +227,7 @@ describe('PAYG credit: prompt-cache writes (F093)', () => {
       completionTokens: number;
       cachedPromptTokens: number;
       cacheCreationPromptTokens?: number;
+      audioPromptTokens?: number;
     },
   ): Promise<{ charged: bigint; markArg: Record<string, unknown> }> {
     usage.findByReservationId.mockResolvedValue(record(held));
@@ -275,6 +276,33 @@ describe('PAYG credit: prompt-cache writes (F093)', () => {
       wallets.applyHold.mockClear();
       await manager.reserve(reserveInput({ requestId: 'req-2', cacheWritePromptTokens: 0 }));
       expect(heldTotal()).toBe(absent);
+    });
+  });
+
+  describe('audio input is held and billed at its own rate', () => {
+    const audio = (): PaygRateSnapshot => {
+      const base = sonnet(null);
+      return { ...base, rates: { ...base.rates, audioInputPerMillionMicroUsd: 9_000_000 } };
+    };
+
+    it('holds the expected audio tokens at the audio rate and settles them there', async () => {
+      manager = build(audio());
+      await manager.reserve(reserveInput({ audioPromptTokens: 6_000 }));
+      expect(heldTotal()).toBe(
+        refCost(2_000, 3_000_000) + refCost(6_000, 9_000_000) + refCost(2_000, 15_000_000),
+      );
+
+      const { charged, markArg } = await finalizeCharge(RICH, {
+        promptTokens: 8_000,
+        completionTokens: 450,
+        cachedPromptTokens: 0,
+        audioPromptTokens: 6_000,
+      });
+      expect(charged).toBe(
+        refCost(2_000, 3_000_000) + refCost(6_000, 9_000_000) + refCost(450, 15_000_000),
+      );
+      // Reports still count every fresh prompt token.
+      expect(markArg).toMatchObject({ rawInputTokens: 8_000 });
     });
   });
 

@@ -17,6 +17,7 @@ export const modelRateResponseSchema = z.object({
   inputPerMillionMicroUsd: rateSchema,
   outputPerMillionMicroUsd: rateSchema,
   cachedInputPerMillionMicroUsd: rateSchema,
+  audioInputPerMillionMicroUsd: rateSchema.default(null),
   cacheWritePerMillionMicroUsd: rateSchema,
   reasoningPerMillionMicroUsd: rateSchema,
   imagePerUnitMicroUsd: rateSchema,

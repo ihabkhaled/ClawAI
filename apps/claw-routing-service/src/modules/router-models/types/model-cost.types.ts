@@ -12,6 +12,7 @@ export type ModelCostRateInput = {
   inputPerMillionMicroUsd: bigint | null;
   outputPerMillionMicroUsd: bigint | null;
   cachedInputPerMillionMicroUsd: bigint | null;
+  audioInputPerMillionMicroUsd: bigint | null;
   cacheWritePerMillionMicroUsd: bigint | null;
   reasoningPerMillionMicroUsd: bigint | null;
   imagePerUnitMicroUsd: bigint | null;
@@ -88,6 +89,7 @@ export type ModelCostRateDto = {
   inputPerMillionMicroUsd: number | null;
   outputPerMillionMicroUsd: number | null;
   cachedInputPerMillionMicroUsd: number | null;
+  audioInputPerMillionMicroUsd: number | null;
   cacheWritePerMillionMicroUsd: number | null;
   reasoningPerMillionMicroUsd: number | null;
   imagePerUnitMicroUsd: number | null;

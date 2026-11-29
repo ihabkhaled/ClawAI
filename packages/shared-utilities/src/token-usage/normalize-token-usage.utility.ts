@@ -81,12 +81,15 @@ export function normalizeTokenUsage(input: NormalizeTokenUsageInput): TokenUsage
     prompt.tokens - cachedPromptTokens,
   );
 
+  const audioPromptTokens = resolveSubCount(input.audioPromptTokens, prompt);
+
   return {
     promptTokens: prompt.tokens,
     completionTokens: completion.tokens,
     totalTokens: prompt.tokens + completion.tokens,
     cachedPromptTokens,
     ...(cacheCreationPromptTokens > 0 ? { cacheCreationPromptTokens } : {}),
+    ...(audioPromptTokens > 0 ? { audioPromptTokens } : {}),
     reasoningTokens: resolveSubCount(input.reasoningTokens, completion),
     estimated,
     source,

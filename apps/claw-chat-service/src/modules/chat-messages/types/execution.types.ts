@@ -160,6 +160,8 @@ export type LlmResponse = {
    * finalize bills the write at the model's cache-write rate; absent means none.
    */
   cacheCreationPromptTokens?: number;
+  /** Audio input tokens the provider reported (Gemini); billed at the audio rate. */
+  audioPromptTokens?: number;
   reasoningTokens?: number;
   /**
    * True when the output ceiling was cut down to what the remaining PAYG credit

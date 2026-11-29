@@ -12,6 +12,7 @@ export type PlanCallRequest = {
   promptTokens: number;
   cachedPromptTokens: number;
   cacheWritePromptTokens?: number;
+  audioPromptTokens?: number;
   requestedMaxOutputTokens: number;
   imageUnits?: number;
   audioSeconds?: number;

@@ -11,3 +11,10 @@ exposure migration both use it, and sync never marks a known priced media model 
 ## Nano Banana 2.1 (2026-11-01)
 
 `gemini-nano-banana-2.1` is a priced Gemini image model and the image pattern recognises the `gemini-nano-banana*` id.
+
+## Audio input bucket (2026-11-29)
+
+`toRawTokenBreakdown` splits `audioPromptTokens` out of the fresh prompt into `audioInputTokens` (disjoint,
+never counting cached tokens twice); `calculateCostMicroUsd` and `estimateInputCostMicroUsd` price it at
+`audioInputPerMillionMicroUsd`, else the input rate. `extractGeminiUsage` reads it from
+`promptTokensDetails` (modality `AUDIO`).

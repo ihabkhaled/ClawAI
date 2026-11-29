@@ -19,6 +19,8 @@ export type AffordabilityInput = {
    * premium. Absent means zero — the request does not ask the provider to cache.
    */
   cacheWritePromptTokens?: number;
+  /** Prompt tokens expected to be audio, held at the audio rate. */
+  audioPromptTokens?: number;
   /** The ceiling the caller would have used if money were no object. */
   requestedMaxOutputTokens: number;
   /**

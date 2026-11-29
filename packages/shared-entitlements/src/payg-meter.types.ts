@@ -33,6 +33,8 @@ export type PaygReserveInput = {
    * an under-sized hold silently absorbs the write premium. Omit otherwise.
    */
   cacheWritePromptTokens?: number;
+  /** Prompt tokens expected to be audio; held at the model's audio rate when it has one. */
+  audioPromptTokens?: number;
   requestedMaxOutputTokens: number;
   /**
    * The caller's stated price in integer micro-USD, ONLY for a fixed-price
@@ -91,6 +93,8 @@ export type PaygFinalizeUsage = {
    * sent on the wire only when positive.
    */
   cacheCreationPromptTokens?: number;
+  /** Subset of `promptTokens` that was audio input. Sent only when positive. */
+  audioPromptTokens?: number;
   reasoningTokens: number;
 };
 

@@ -37,6 +37,8 @@ export interface ModelCostSeedEntry {
   costClass: CostClass;
   imagePerUnitMicroUsd?: number | null;
   audioPerUnitMicroUsd?: number | null;
+  /** Per million AUDIO input tokens, where audio is priced apart from text. */
+  audioInputPerMillionMicroUsd?: number | null;
   ttsPerCharacterMicroUsd?: number | null;
   /** Per SECOND of generated video (ADR-137). */
   videoPerUnitMicroUsd?: number | null;
