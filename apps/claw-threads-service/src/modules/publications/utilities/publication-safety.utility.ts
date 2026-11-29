@@ -10,6 +10,12 @@ import {
 } from '../constants/publication-safety.constants';
 import { resolveCitationMarkers } from './citation-marker.utility';
 import { foldDigits } from './digit-folding.utility';
+import { passesLuhn } from './publication-luhn.utility';
+import {
+  cardKindOf,
+  isConsentableKind,
+  withoutConsentedValues,
+} from './publication-sensitive-spans.utility';
 import type {
   PublicationSafetyFinding,
   PublicationSafetyReason,
@@ -37,23 +43,6 @@ export function stripNonProse(markdown: string): string {
     .replaceAll(/\bwww\.[^\s<>)\]]{1,2048}/giu, blank);
 }
 
-/** The Luhn checksum every real payment card number satisfies. */
-export function passesLuhn(digits: string): boolean {
-  if (!/^\d{13,19}$/u.test(digits)) return false;
-  let sum = 0;
-  let double = false;
-  for (let index = digits.length - 1; index >= 0; index -= 1) {
-    let value = digits.charCodeAt(index) - 48;
-    if (double) {
-      value *= 2;
-      if (value > 9) value -= 9;
-    }
-    sum += value;
-    double = !double;
-  }
-  return sum % 10 === 0;
-}
-
 function excerptAround(text: string, start: number, end: number, shown: string): string {
   const before = text.slice(Math.max(0, start - PUBLICATION_FINDING_CONTEXT_CHARS), start);
   const after = text.slice(end, end + PUBLICATION_FINDING_CONTEXT_CHARS);
@@ -74,6 +63,7 @@ function collectFindings(markdown: string, urls: readonly string[]): Publication
       reason: kind === 'SECRET' ? 'POSSIBLE_SECRET' : 'POSSIBLE_PII',
       kind,
       excerpt,
+      consentable: isConsentableKind(kind),
     });
   };
 
@@ -91,7 +81,10 @@ function collectFindings(markdown: string, urls: readonly string[]): Publication
   for (const candidate of prose.matchAll(PUBLICATION_CARD_CANDIDATE_PATTERN)) {
     if (passesLuhn(candidate[0].replaceAll(/\D/gu, ''))) {
       const end = candidate.index + candidate[0].length;
-      add('CARD', excerptAround(prose, candidate.index, end, maskCard(candidate[0])));
+      add(
+        cardKindOf(candidate[0]),
+        excerptAround(prose, candidate.index, end, maskCard(candidate[0])),
+      );
     }
   }
   const ssn = PUBLICATION_SSN_PATTERN.exec(prose);
@@ -115,8 +108,9 @@ function reasonsOf(findings: PublicationSafetyFinding[]): PublicationSafetyReaso
 export function evaluatePublicationSafety(
   markdown: string,
   urls: readonly string[] = [],
+  consented: ReadonlySet<string> = new Set(),
 ): PublicationSafetyResult {
-  const reasons = reasonsOf(collectFindings(markdown, urls));
+  const reasons = reasonsOf(collectFindings(withoutConsentedValues(markdown, consented), urls));
   return { approved: reasons.length === 0, reasons };
 }
 
@@ -124,8 +118,9 @@ export function evaluatePublicationSafety(
 export function describePublicationSafety(
   markdown: string,
   urls: readonly string[] = [],
+  consented: ReadonlySet<string> = new Set(),
 ): PublicationSafetyReport {
-  const findings = collectFindings(markdown, urls);
+  const findings = collectFindings(withoutConsentedValues(markdown, consented), urls);
   const reasons = reasonsOf(findings);
   return {
     approved: reasons.length === 0,

@@ -1260,6 +1260,11 @@ export const de: TranslationDictionary = {
           'Ein Textfeld enthält ein Zeichen, das nicht gespeichert werden kann. Entferne ungewöhnliche Zeichen und versuche es erneut.',
         revisionInProgress:
           'Deine vorherige Änderung wird noch geprüft. Das Ergebnis erscheint hier, sobald es fertig ist.',
+        safetyNotBlocked: 'In diesem Entwurf ist nichts mehr gesperrt. Lade die Seite neu.',
+        safetyNotConsentable:
+          'Ein Passwort, Schlüssel, eine Karten- oder Ausweisnummer darf nie veröffentlicht werden. Blende sie stattdessen aus.',
+        safetyUnresolvable:
+          'Etwas Markiertes steckt in einem Quellenlink. Bearbeite den Entwurf und entferne es.',
       },
       error: {
         conflict: 'Brich zuerst die Erstellung ab oder versuche es gleich noch einmal.',

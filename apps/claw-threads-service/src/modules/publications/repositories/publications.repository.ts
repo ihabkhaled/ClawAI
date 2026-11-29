@@ -32,6 +32,7 @@ import {
 import { withSerializationRetry } from '../../../common/utilities/with-serialization-retry.utility';
 import { OWNER_LIST_REVISION_WINDOW } from '../constants/publication-owner-list.constants';
 import { latestRevisionContentSchema } from '../schemas/latest-revision-content.schema';
+import { hashPublicationContent } from '../utilities/publication-content-hash.utility';
 import type {
   LatestRevisionDraft,
   OwnedPublicationListItem,
@@ -528,7 +529,7 @@ export class PublicationsRepository {
           revision: latest.revision + 1,
           title,
           content,
-          contentHash: this.hashPublicationContent(content),
+          contentHash: hashPublicationContent(content),
           editIdempotencyKey: input.idempotencyKey,
           editRequestHash: this.hashEditRequest(input),
           reviewStatus: RevisionReviewStatus.PENDING,
@@ -1267,20 +1268,6 @@ export class PublicationsRepository {
 
   private publicPublicationWhere(slug: string): Prisma.ThreadPublicationWhereInput {
     return publicPublicationWhere(slug);
-  }
-
-  private hashPublicationContent(content: {
-    markdown: string;
-    citations: Array<{ evidenceId: string; url: string }>;
-  }): string {
-    return createHash('sha256')
-      .update(
-        JSON.stringify({
-          markdown: content.markdown,
-          citations: content.citations.map(({ evidenceId, url }) => ({ evidenceId, url })),
-        }),
-      )
-      .digest('hex');
   }
 
   private hashEditRequest(input: EditPublicationRevisionDto): string {

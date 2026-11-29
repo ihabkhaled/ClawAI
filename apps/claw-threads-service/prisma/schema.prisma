@@ -102,6 +102,8 @@ model ThreadPublication {
   viewCount                  Int                              @default(0) @map("view_count")
   /// Distinct signed-in readers. A count only: who they are is never exposed.
   readerCount                Int                              @default(0) @map("reader_count")
+  /// Values the owner consented to publish, as hashes with their kind and time (never the values).
+  safetyConsents             Json                             @default("[]") @map("safety_consents")
   createdAt                  DateTime                         @default(now()) @map("created_at")
   updatedAt                  DateTime                         @updatedAt @map("updated_at")
   views                      ThreadPublicationView[]

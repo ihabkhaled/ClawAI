@@ -4453,6 +4453,11 @@
       },
       {
         "method": "POST",
+        "route": "/thread-publications/:publicationId/safety-resolution",
+        "source": "apps/claw-threads-service/src/modules/publications/controllers/publication-owner.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/thread-publications/:publicationId/unpublish",
         "source": "apps/claw-threads-service/src/modules/publications/controllers/publication-owner.controller.ts"
       },
@@ -5136,5 +5141,5 @@
     ]
   },
   "generated": true,
-  "total": 1018
+  "total": 1019
 }

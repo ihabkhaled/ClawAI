@@ -225,3 +225,16 @@ A plan with `ALLOW_COST_CLASSES` refuses every model when `isModelAllowedForUsag
 - `generation-state.pendingRevisionId` lets the page follow the review after a reload. The refusal while it runs is
   coded `THREAD_REVISION_REVIEW_IN_PROGRESS`.
 - QA: `scripts/qa/live-thread-unwatched-review.mjs` (local only).
+
+## A blocked draft can be hidden or consented to (2026-11-29, ADR-236)
+
+- `POST thread-publications/:id/safety-resolution` (`PublicationSafetyResolutionService`): `REDACT` masks only the
+  flagged spans; `CONSENT` needs `acknowledged: true` and every open value consentable (IBAN, e-mail, account;
+  never secret, card network number or national id).
+- Positions come from `findSensitiveSpans` (length-preserving mask; `redactSensitive` must leave a text the scan
+  passes). A new scan pattern is added to BOTH `collectFindings` and `findSensitiveSpans`, with its consent class.
+- Consents are hashes on the publication; `evaluatePublicationSafety(md, urls, consented)` blanks only consentable
+  consented values. Every owner-side scan passes the consents.
+- Reviewed drafts (Judge 80+, Critic 75+) get a new approved revision; others go through `editRevision`.
+- Never log values; the log line carries the id and a count.
+- QA: `scripts/qa/live-thread-safety-resolution.mjs` (local only).

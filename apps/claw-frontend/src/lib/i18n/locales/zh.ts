@@ -1134,6 +1134,9 @@ export const zh: TranslationDictionary = {
         topicInvalid: '主题为空，或包含无法保存的字符。请修改后重试。',
         textInvalid: '某个文本字段包含无法保存的字符。请删除不常见的字符后重试。',
         revisionInProgress: '您上一次的修改仍在审核中。结果一出来就会显示在这里。',
+        safetyNotBlocked: '此草稿中已没有被拦截的内容。请刷新页面。',
+        safetyNotConsentable: '密码、密钥、银行卡号或身份证号永远不能发布。请改为隐藏。',
+        safetyUnresolvable: '被标记的内容在来源链接中。请编辑草稿将其删除。',
       },
       error: {
         conflict: '请先取消生成，或稍后再试。',

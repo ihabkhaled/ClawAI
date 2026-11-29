@@ -23,8 +23,8 @@ change type needs (`rules/23-git-commits-hooks-and-release-gates.md`, gate matri
 - Port: 4019
 - Database: postgresql
 - Prisma models: ThreadBoardWord, ThreadDeletedAccount, ThreadFormatPass, ThreadPublication, ThreadPublicationChangeRequest, ThreadPublicationComment, ThreadPublicationCommentMention, ThreadPublicationCommentReaction, ThreadPublicationReaction, ThreadPublicationReader, ThreadPublicationReport, ThreadPublicationRevision, ThreadPublicationSearchDoc, ThreadPublicationTranslation, ThreadPublicationView
-- API endpoints: 45 (see `.ai/manifests/api-endpoints.json`)
-- Test files: 140 (vitest)
+- API endpoints: 46 (see `.ai/manifests/api-endpoints.json`)
+- Test files: 142 (vitest)
 - Depends on: @claw/shared-auth, @claw/shared-constants, @claw/shared-entitlements, @claw/shared-rabbitmq, @claw/shared-types, @claw/shared-utilities
 
 ## Before editing

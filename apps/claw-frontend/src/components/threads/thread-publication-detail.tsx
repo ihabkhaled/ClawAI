@@ -132,7 +132,10 @@ export function ThreadPublicationDetail({
           ) : null}
           <ThreadFormatPanel detail={detail} />
           {generation.data.safetyBlock ? (
-            <ThreadSafetyBlockNotice block={generation.data.safetyBlock} />
+            <ThreadSafetyBlockNotice
+              publicationId={detail.publicationId}
+              block={generation.data.safetyBlock}
+            />
           ) : null}
           {generation.data.review?.authorAgreementPercent !== undefined ? (
             <p role="status" data-testid="thread-author-agreement">

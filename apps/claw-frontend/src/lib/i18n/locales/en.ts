@@ -1201,6 +1201,11 @@ export const en: TranslationDictionary = {
           'A text field has a character that cannot be saved. Remove unusual characters and try again.',
         revisionInProgress:
           'Your previous edit is still being reviewed. The result appears here as soon as it is ready.',
+        safetyNotBlocked: 'Nothing in this draft is blocked any more. Reload the page.',
+        safetyNotConsentable:
+          'A password, key, card or national ID number can never be published. Hide it instead.',
+        safetyUnresolvable:
+          'Something flagged is inside a source link. Edit the draft to remove it.',
       },
       error: {
         conflict: 'Cancel the generation first, or try again in a moment.',

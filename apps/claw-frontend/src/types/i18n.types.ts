@@ -1090,6 +1090,9 @@ export type TranslationDictionary = {
         topicInvalid: string;
         textInvalid: string;
         revisionInProgress: string;
+        safetyNotBlocked: string;
+        safetyNotConsentable: string;
+        safetyUnresolvable: string;
       };
       error: {
         conflict: string;
@@ -8526,6 +8529,11 @@ export type ThreadFixesLocaleTranslation = {
   threadFixSafetyKindCard: string;
   threadFixSafetyKindSsn: string;
   threadFixSafetyKindIban: string;
+  threadFixSafetyKindAccount: string;
+  threadFixSafetyHide: string;
+  threadFixSafetyHideHint: string;
+  threadFixSafetyConsent: string;
+  threadFixSafetyKeep: string;
   threadFixQueueNext: string;
   threadFixQueueAhead: string;
   threadFixQueueWaiting: string;

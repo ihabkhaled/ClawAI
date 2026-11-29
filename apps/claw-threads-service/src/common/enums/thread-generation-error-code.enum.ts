@@ -39,4 +39,10 @@ export enum ThreadGenerationErrorCode {
   REQUEST_INVALID = 'THREAD_REQUEST_INVALID',
   /** An edit was submitted while the previous edit's review is still running. */
   REVISION_REVIEW_IN_PROGRESS = 'THREAD_REVISION_REVIEW_IN_PROGRESS',
+  /** A safety resolution was asked for a draft that nothing blocks. */
+  SAFETY_NOT_BLOCKED = 'THREAD_SAFETY_NOT_BLOCKED',
+  /** Consent was asked for a value that may never be published (secret, card, national id). */
+  SAFETY_NOT_CONSENTABLE = 'THREAD_SAFETY_NOT_CONSENTABLE',
+  /** A flagged value sits in a source link, which hiding or consent cannot resolve. */
+  SAFETY_UNRESOLVABLE = 'THREAD_SAFETY_UNRESOLVABLE',
 }

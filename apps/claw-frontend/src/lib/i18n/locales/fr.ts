@@ -1247,6 +1247,11 @@ export const fr: TranslationDictionary = {
           'Un champ de texte contient un caractère qui ne peut pas être enregistré. Supprimez les caractères inhabituels et réessayez.',
         revisionInProgress:
           'Votre modification précédente est encore en cours de relecture. Le résultat s’affichera ici dès qu’il sera prêt.',
+        safetyNotBlocked: 'Plus rien n’est bloqué dans ce brouillon. Rechargez la page.',
+        safetyNotConsentable:
+          'Un mot de passe, une clé, un numéro de carte ou d’identité ne peut jamais être publié. Masquez-le.',
+        safetyUnresolvable:
+          'Un élément signalé se trouve dans un lien source. Modifiez le brouillon pour le retirer.',
       },
       error: {
         conflict: 'Annulez d’abord la génération ou réessayez dans un instant.',

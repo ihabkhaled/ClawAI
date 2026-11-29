@@ -1205,6 +1205,12 @@ export const ja: TranslationDictionary = {
         textInvalid:
           '保存できない文字がテキスト欄に含まれています。特殊な文字を取り除いてもう一度お試しください。',
         revisionInProgress: '前回の編集はまだ審査中です。結果が出るとすぐにここに表示されます。',
+        safetyNotBlocked:
+          'この下書きでブロックされている内容はもうありません。ページを再読み込みしてください。',
+        safetyNotConsentable:
+          'パスワード、キー、カード番号、身分証番号は公開できません。代わりに伏せてください。',
+        safetyUnresolvable:
+          '指摘された内容が出典リンク内にあります。下書きを編集して削除してください。',
       },
       error: {
         conflict: '先に生成をキャンセルするか、少し待ってからやり直してください。',

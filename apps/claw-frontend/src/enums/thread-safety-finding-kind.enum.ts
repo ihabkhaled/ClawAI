@@ -3,6 +3,7 @@ export enum ThreadSafetyFindingKind {
   Secret = 'SECRET',
   Email = 'EMAIL',
   Card = 'CARD',
+  Account = 'ACCOUNT',
   Ssn = 'SSN',
   Iban = 'IBAN',
 }

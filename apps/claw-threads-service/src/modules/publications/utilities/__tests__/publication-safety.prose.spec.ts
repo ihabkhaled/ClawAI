@@ -1,7 +1,7 @@
+import { passesLuhn } from '../publication-luhn.utility';
 import {
   describePublicationSafety,
   evaluatePublicationSafety,
-  passesLuhn,
   stripNonProse,
 } from '../publication-safety.utility';
 

@@ -119,6 +119,9 @@ export const THREAD_START_ERROR_KEYS: Readonly<Record<string, string>> = {
   THREAD_TOPIC_INVALID: 'topicInvalid',
   THREAD_TEXT_INVALID: 'textInvalid',
   THREAD_REVISION_REVIEW_IN_PROGRESS: 'revisionInProgress',
+  THREAD_SAFETY_NOT_BLOCKED: 'safetyNotBlocked',
+  THREAD_SAFETY_NOT_CONSENTABLE: 'safetyNotConsentable',
+  THREAD_SAFETY_UNRESOLVABLE: 'safetyUnresolvable',
 };
 
 export const THREAD_STEP_OUTCOME_KEYS: Readonly<Record<ThreadGenerationStepOutcome, string>> = {

@@ -11,6 +11,7 @@ import type { ThreadPublicationReaction } from '@/enums/thread-publication-react
 import type { ThreadPublicationReportReason } from '@/enums/thread-publication-report-reason.enum';
 import type { ThreadPublicationStatus } from '@/enums/thread-publication-status.enum';
 import type { ThreadRevisionField } from '@/enums/thread-revision-field.enum';
+import type { ThreadSafetyAction } from '@/enums/thread-safety-action.enum';
 import type { ThreadSafetyFindingKind } from '@/enums/thread-safety-finding-kind.enum';
 import type { ModelSelection } from '@/types/component.types';
 import type {
@@ -36,10 +37,33 @@ export type OwnedThreadPublication = {
 /** What the sensitive-details scan flagged in the newest text (secrets and cards are masked). */
 export type ThreadSafetyBlock = {
   reasons: string[];
-  findings: Array<{ reason: string; kind: ThreadSafetyFindingKind; excerpt: string }>;
+  findings: Array<{
+    reason: string;
+    kind: ThreadSafetyFindingKind;
+    excerpt: string;
+    consentable?: boolean;
+  }>;
+  /** What the owner can do about it; absent from older responses. */
+  canRedact?: boolean;
+  canConsent?: boolean;
 };
 
-export type ThreadSafetyBlockNoticeProps = { block: ThreadSafetyBlock };
+export type ThreadSafetyBlockNoticeProps = { publicationId: string; block: ThreadSafetyBlock };
+
+export type ThreadSafetyResolutionRequest = {
+  action: ThreadSafetyAction;
+  /** Sent with a consent only: the author's explicit confirmation. */
+  acknowledged?: true;
+  capMicroUsd: number;
+  idempotencyKey: string;
+  correlationId: string;
+};
+
+export type ThreadSafetyResolutionResult = {
+  revisionId: string;
+  status: string;
+  reviewJobId: string | null;
+};
 
 export type ThreadGenerationState = {
   publicationId: string;

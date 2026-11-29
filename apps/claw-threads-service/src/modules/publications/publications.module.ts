@@ -14,6 +14,8 @@ import { PublicationOwnerPageRepository } from './repositories/publication-owner
 import { PublicationChangeRequestsRepository } from './repositories/publication-change-requests.repository';
 import { PublicationChangeRequestViewsService } from './services/publication-change-request-views.service';
 import { PublicationLifecycleService } from './services/publication-lifecycle.service';
+import { PublicationSafetyResolutionService } from './services/publication-safety-resolution.service';
+import { PublicationSafetyRepository } from './repositories/publication-safety.repository';
 import { ThreadsGenerationClient } from './services/threads-generation.client';
 import { PublicationGenerationController } from './controllers/publication-generation.controller';
 import { PublicationPublicController } from './controllers/publication-public.controller';
@@ -74,6 +76,8 @@ import { PublicationGenerationRepairController } from './controllers/publication
     ThreadNotificationService,
     ThreadGenerationEventsConsumer,
     PublicationLifecycleService,
+    PublicationSafetyResolutionService,
+    PublicationSafetyRepository,
     PublicationGenerationOwnerService,
     PublicationOwnerListService,
     GenerationProgressStreamService,

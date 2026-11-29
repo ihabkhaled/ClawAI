@@ -25,6 +25,29 @@ export const PUBLICATION_CARD_CANDIDATE_PATTERN =
 export const PUBLICATION_SSN_PATTERN = /(?<![\p{L}\p{N}_])\d{3}-\d{2}-\d{4}(?![\p{L}\p{N}_])/u;
 export const PUBLICATION_IBAN_PATTERN = /\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/u;
 
+/**
+ * Payment card networks by prefix and length. A checksum number matching none of these is treated
+ * as an account number, which its author may consent to publish; a card never.
+ */
+export const PUBLICATION_CARD_NETWORK_PATTERNS: readonly RegExp[] = [
+  /^4(?:\d{12}|\d{15}|\d{18})$/u,
+  /^5[1-5]\d{14}$/u,
+  /^2(?:22[1-9]|2[3-9]\d|[3-6]\d\d|7[01]\d|720)\d{12}$/u,
+  /^3[47]\d{13}$/u,
+  /^6(?:011\d{12}|5\d{14}|4[4-9]\d{13})\d{0,3}$/u,
+  /^3(?:0[0-5]|[68]\d)\d{11}\d{0,5}$/u,
+  /^35(?:2[89]|[3-8]\d)\d{12}\d{0,3}$/u,
+  /^62\d{14}\d{0,3}$/u,
+  /^(?:50|5[6-9]|6[37])\d{10}\d{0,7}$/u,
+];
+/** What an author may consent to publish. Secrets, card numbers and national ids never. */
+export const PUBLICATION_CONSENTABLE_KINDS: readonly string[] = ['IBAN', 'ACCOUNT', 'EMAIL'];
+/** A bracketed evidence id (or a list of them): its digits are never a personal number. */
+export const PUBLICATION_EVIDENCE_MARKER_PATTERN = /\[{1,2}[0-9a-f]{16}[0-9a-f,\s[\]]{0,600}\]/giu;
+export const PUBLICATION_MASK = '\u2022\u2022\u2022\u2022';
+export const PUBLICATION_EMAIL_MASK = '\u2022\u2022\u2022@\u2022\u2022\u2022';
+export const PUBLICATION_MASK_VISIBLE_CHARS = 4;
+
 /** Characters of context shown on each side of a flagged passage. */
 export const PUBLICATION_FINDING_CONTEXT_CHARS = 28;
 export const PUBLICATION_MAX_FINDINGS = 5;

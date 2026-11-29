@@ -38,7 +38,12 @@ import type {
   PublishedPublication,
   RevisionReviewSaver,
 } from '../types/publication.types';
-import type { PublicationSafetyFinding } from '../types/publication-safety.types';
+import type {
+  PublicationSafetyBlock,
+  PublicationSafetyFinding,
+} from '../types/publication-safety.types';
+import { PublicationSafetyRepository } from '../repositories/publication-safety.repository';
+import { safetyResolutionOptions } from '../utilities/publication-safety-options.utility';
 import type { PrivateGenerationState } from '../types/generation.types';
 import { describePublicationSafety } from '../utilities/publication-safety.utility';
 import { withLatestRevision } from '../utilities/latest-revision-state.utility';
@@ -61,6 +66,7 @@ export class PublicationLifecycleService {
     @Optional() private readonly healingPool?: HealingPoolService,
     @Optional() private readonly changeRequests?: PublicationChangeRequestsRepository,
     @Optional() private readonly communityNotices?: CommunityNotificationService,
+    @Optional() private readonly safetyConsents?: PublicationSafetyRepository,
   ) {}
 
   listOwned(ownerId: string): ReturnType<PublicationsRepository['findOwnedPublications']> {
@@ -125,7 +131,7 @@ export class PublicationLifecycleService {
     safeErrorCode: string | null;
     terminal: boolean;
     /** Set when the safety scan blocked the newest revision: what was flagged, for the editor. */
-    safetyBlock: { reasons: string[]; findings: PublicationSafetyFinding[] } | null;
+    safetyBlock: PublicationSafetyBlock | null;
     /** An edit whose review is still running: the page follows it, also after a reload. */
     pendingRevisionId: string | null;
     draft: {
@@ -173,21 +179,24 @@ export class PublicationLifecycleService {
     state: PrivateGenerationState,
   ): Promise<{
     current: PrivateGenerationState;
-    safetyBlock: { reasons: string[]; findings: PublicationSafetyFinding[] } | null;
+    safetyBlock: PublicationSafetyBlock | null;
   }> {
     if (!state.draft) return { current: state, safetyBlock: null };
     const latest = await this.publications.findLatestRevisionSafety(publicationId, ownerId);
     if (!latest?.blocked) return { current: state, safetyBlock: null };
-    const report = describePublicationSafety(
-      latest.markdown,
-      latest.citations.map(({ url }) => url),
-    );
+    const urls = latest.citations.map(({ url }) => url);
+    const consented = await this.consentedValues(publicationId, ownerId);
+    const report = describePublicationSafety(latest.markdown, urls, consented);
     return {
       current: {
         ...state,
         draft: { ...state.draft, markdown: latest.markdown, citations: latest.citations },
       },
-      safetyBlock: { reasons: report.reasons, findings: report.findings },
+      safetyBlock: {
+        reasons: report.reasons,
+        findings: report.findings,
+        ...safetyResolutionOptions(latest.markdown, urls, consented),
+      },
     };
   }
 
@@ -305,6 +314,7 @@ export class PublicationLifecycleService {
     const safety = describePublicationSafety(
       input.markdown,
       input.citations.map(({ url }) => url),
+      await this.consentedValues(publicationId, ownerId),
     );
     await this.settlePendingReview(publicationId, ownerId);
     const revision = await this.publications.createEditedRevision(publicationId, ownerId, input, {
@@ -590,8 +600,12 @@ export class PublicationLifecycleService {
     return { unpublished: true };
   }
 
+  private async consentedValues(publicationId: string, ownerId: string): Promise<Set<string>> {
+    return (await this.safetyConsents?.findConsentHashes(publicationId, ownerId)) ?? new Set();
+  }
+
   /** The Board row follows the publication; a failure is logged and the 60 s reconcile heals it. */
-  private async syncBoard(publicationId: string): Promise<void> {
+  async syncBoard(publicationId: string): Promise<void> {
     try {
       await this.boardIndex?.syncPublication(publicationId);
     } catch {

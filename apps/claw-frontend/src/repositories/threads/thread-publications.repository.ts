@@ -18,6 +18,8 @@ import type {
   ThreadPublicationExport,
   ThreadRevisionRequestResult,
   ThreadRevisionReviewState,
+  ThreadSafetyResolutionRequest,
+  ThreadSafetyResolutionResult,
   ThreadGenerationState,
   ThreadPublicationChangeRequest,
   ThreadPublicationChangeRequestResolution,
@@ -209,6 +211,16 @@ export const threadPublicationsRepository = {
   ): Promise<ThreadRevisionRequestResult> {
     const response = await apiClient.post<ThreadRevisionRequestResult>(
       `/thread-publications/${encodeURIComponent(publicationId)}/revisions`,
+      request,
+    );
+    return response.data;
+  },
+  async resolveSafety(
+    publicationId: string,
+    request: ThreadSafetyResolutionRequest,
+  ): Promise<ThreadSafetyResolutionResult> {
+    const response = await apiClient.post<ThreadSafetyResolutionResult>(
+      `/thread-publications/${encodeURIComponent(publicationId)}/safety-resolution`,
       request,
     );
     return response.data;

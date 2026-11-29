@@ -1249,6 +1249,11 @@ export const it: TranslationDictionary = {
           'Un campo di testo contiene un carattere che non può essere salvato. Rimuovi i caratteri insoliti e riprova.',
         revisionInProgress:
           'La modifica precedente è ancora in revisione. Il risultato apparirà qui appena sarà pronto.',
+        safetyNotBlocked: 'In questa bozza non c’è più nulla di bloccato. Ricarica la pagina.',
+        safetyNotConsentable:
+          'Una password, una chiave, un numero di carta o di documento non può mai essere pubblicato. Nascondilo.',
+        safetyUnresolvable:
+          'Qualcosa di segnalato è dentro un link alla fonte. Modifica la bozza per rimuoverlo.',
       },
       error: {
         conflict: 'Annulla prima la generazione o riprova tra un momento.',

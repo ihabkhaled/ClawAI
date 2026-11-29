@@ -928,6 +928,13 @@ chat" grants are listed with Revoke on the Installed page (`PluginChatGrantsList
 `plugin-consent-translations.ts` (13 locales). The `plugin_consent_*` stream frames are an additive hint; the
 card does not depend on them. Decision: [ADR-185](../../docs/13-adr/adr-185-the-in-chat-consent-card-parks-the-turn-on-a-stored-argument-bound-request.md).
 
+## A blocked Thread draft offers two fixes (2026-11-29, ADR-236)
+
+`ThreadSafetyBlockNotice` (`useThreadSafetyResolution`) shows "Hide these details and approve" when `canRedact`,
+and a confirmation checkbox with "Keep them as written and approve" when `canConsent`; the server decides both.
+Only a consent sends `acknowledged: true` (`createThreadSafetyRequest`). Copy: `chat.threadFixSafety*` and
+`chat.threadProgress.startError.safety*` (13 locales).
+
 ## A Thread edit review survives a reload (2026-11-29)
 
 `useThreadPublicationDetail` follows `activeRevisionId || generation-state.pendingRevisionId`; the id was only in

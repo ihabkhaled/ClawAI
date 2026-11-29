@@ -20,6 +20,7 @@ describe('PublicationOwnerController generation routes', () => {
       community as never,
       views as never,
       generationOwner as never,
+      {} as never,
     );
     return { controller, generationOwner, community, views };
   }

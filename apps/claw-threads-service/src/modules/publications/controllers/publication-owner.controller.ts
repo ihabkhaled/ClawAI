@@ -4,6 +4,11 @@ import { CurrentUser } from '@claw/shared-auth';
 import type { AuthenticatedUser } from '@claw/shared-types';
 
 import { PublicationLifecycleService } from '../services/publication-lifecycle.service';
+import { PublicationSafetyResolutionService } from '../services/publication-safety-resolution.service';
+import {
+  type ResolvePublicationSafetyDto,
+  resolvePublicationSafetySchema,
+} from '../dto/resolve-publication-safety.dto';
 import {
   type EditPublicationRevisionDto,
   editPublicationRevisionSchema,
@@ -30,6 +35,7 @@ export class PublicationOwnerController {
     private readonly community: PublicationCommunityService,
     private readonly changeRequestViews: PublicationChangeRequestViewsService,
     private readonly generationOwner: PublicationGenerationOwnerService,
+    private readonly safetyResolution: PublicationSafetyResolutionService,
   ) {}
 
   @Post('publish')
@@ -47,6 +53,15 @@ export class PublicationOwnerController {
     @CurrentUser() user: AuthenticatedUser,
   ): ReturnType<PublicationLifecycleService['editRevision']> {
     return this.lifecycle.editRevision(publicationId, user.id, body);
+  }
+
+  @Post('safety-resolution')
+  resolveSafety(
+    @Param('publicationId') publicationId: string,
+    @Body(new ZodValidationPipe(resolvePublicationSafetySchema)) body: ResolvePublicationSafetyDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): ReturnType<PublicationSafetyResolutionService['resolve']> {
+    return this.safetyResolution.resolve(publicationId, user.id, body);
   }
 
   @Get('revisions/:revisionId/revalidation-state')

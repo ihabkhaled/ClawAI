@@ -4480,6 +4480,11 @@
         },
         {
           "method": "POST",
+          "route": "/thread-publications/:publicationId/safety-resolution",
+          "source": "apps/claw-threads-service/src/modules/publications/controllers/publication-owner.controller.ts"
+        },
+        {
+          "method": "POST",
           "route": "/thread-publications/:publicationId/unpublish",
           "source": "apps/claw-threads-service/src/modules/publications/controllers/publication-owner.controller.ts"
         },
@@ -10447,7 +10452,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6379
+        "value": 6382
       },
       "localeCount": 13,
       "locales": [
@@ -13116,7 +13121,7 @@
       },
       "claw-threads-service": {
         "runner": "vitest",
-        "testFiles": 140
+        "testFiles": 142
       },
       "claw-workspace-service": {
         "runner": "vitest",
@@ -13994,7 +13999,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 60,
-    "endpointCount": 1018,
+    "endpointCount": 1019,
     "envVarCount": 403,
     "eventCount": 191,
     "frontendRouteCount": 193,
@@ -14006,7 +14011,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3221,
+    "totalTestFiles": 3223,
     "workspaceCount": 29
   }
 }

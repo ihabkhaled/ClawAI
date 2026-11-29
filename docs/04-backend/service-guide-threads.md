@@ -183,6 +183,11 @@ Account deletion removes the person's comment votes and mentions, nulls `replyTo
 
 ## Production bug batch (ADR-183, 2026-10-14)
 
+- **Ways past a block (2026-11-29, ADR-236).** `POST thread-publications/:id/safety-resolution` with `REDACT` (mask
+  only the flagged values) or `CONSENT` + `acknowledged: true` (IBAN, e-mail, account numbers only). Errors:
+  `THREAD_SAFETY_NOT_BLOCKED`, `THREAD_SAFETY_NOT_CONSENTABLE`, `THREAD_SAFETY_UNRESOLVABLE`. `safetyBlock` adds
+  `canRedact`, `canConsent` and per-finding `consentable`; kinds add `ACCOUNT`. Migration
+  `20261129120000_threads_safety_consents` (hashes only).
 - **Safety scan.** Secrets and e-mails: whole text. Card, SSN, IBAN: prose only (link targets, bare URLs and evidence markers are removed first); a card needs word edges and a Luhn pass, digits of any script are folded. A blocked `DRAFT` stays editable: `POST thread-publications/:id/revisions` accepts a `DRAFT` that holds a stored revision, answers `REVIEW_REQUIRED` with `findings[{ reason, kind: SECRET|EMAIL|CARD|SSN|IBAN, excerpt }]` when the new text still trips the scan (secrets and cards masked), and `GET generation-state` returns `safetyBlock` with the newest stored text. A passing review moves the publication to `READY_FOR_REVIEW`.
 - **Topic.** `THREAD_TOPIC_INVALID` now means fewer than 10 letters or numbers (4 for Chinese, Japanese or Korean), counted per user-perceived character, or an unsavable character.
 - **Slug.** Combining marks stay (Devanagari, Thai, Tamil, Bengali, Arabic harakat, Hebrew niqqud); 60 code points of title, cut per grapheme, plus `-` and 8 id characters.
