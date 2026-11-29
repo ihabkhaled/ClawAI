@@ -53,6 +53,31 @@ describe('LiveResearchClient', () => {
     });
   });
 
+  // Security review 2026-11-29: a page's link would pass the "the source had it" check and could
+  // become clickable in a PDF export.
+  it('removes every link and markup from web text before it reaches a prompt', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({
+        status: 'COMPLETED',
+        bundle: {
+          items: [
+            {
+              title: 'Win [here](https://evil.test/a) <b>now</b>',
+              url: 'https://www.news.example.org/story',
+              snippet: 'Pay at www.evil.test/pay or https://evil.test <script>x</script> today.',
+            },
+          ],
+        },
+      }),
+    );
+
+    const [note] = await new LiveResearchClient().search('q', 'r4');
+
+    expect(note?.title).toBe('Win now');
+    expect(note?.snippet).toBe('Pay at or x today.');
+    expect(note?.host).toBe('news.example.org');
+  });
+
   it('returns no context on an error status, a bad body or a network failure', async () => {
     fetchMock
       .mockResolvedValueOnce(json({}, 502))

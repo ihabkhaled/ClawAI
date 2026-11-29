@@ -37,7 +37,8 @@ describe('mergeKeywords', () => {
   it('drops empty, over-long and link-like entries, and keeps at most the limit', () => {
     const many = Array.from({ length: 400 }, (_, index) => `term ${String(index)}`);
 
-    const merged = mergeKeywords([[' ', 'x'.repeat(200), 'https://x.test', ...many]], 300);
+    const unsafe = ['https://x.test', 'www.evil.test/pay', '[pay](evil)', '<b>x</b>'];
+    const merged = mergeKeywords([[' ', 'x'.repeat(200), ...unsafe, ...many]], 300);
 
     expect(merged).toHaveLength(300);
     expect(merged[0]).toBe('term 0');

@@ -1,4 +1,5 @@
 import { baseLanguage } from '../../../common/utilities/language.utility';
+import { carriesLinkOrMarkup } from '../../../common/utilities/plain-text.utility';
 import {
   CONTEXT_FALLBACK_KEYWORDS_PER_QUERY,
   CONTEXT_KEYWORD_MAX_CHARS,
@@ -47,7 +48,8 @@ export function mergeKeywords(lists: readonly (readonly string[])[], max: number
   const found = new Map<string, { term: string; count: number; order: number }>();
   for (const raw of lists.flat()) {
     const term = raw.normalize('NFC').replaceAll(/\s+/gu, ' ').trim();
-    if (term === '' || term.length > CONTEXT_KEYWORD_MAX_CHARS || term.includes('://')) continue;
+    if (term === '' || term.length > CONTEXT_KEYWORD_MAX_CHARS || carriesLinkOrMarkup(term))
+      continue;
     const key = term.toLowerCase();
     const entry = found.get(key);
     if (entry === undefined) found.set(key, { term, count: 1, order: found.size });

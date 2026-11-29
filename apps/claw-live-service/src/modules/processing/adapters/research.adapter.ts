@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
 
 import { AppConfig } from '../../../app/config/app.config';
+import { withoutLinksOrMarkup } from '../../../common/utilities/plain-text.utility';
 import {
   CONTEXT_MAX_SOURCES,
   CONTEXT_RESEARCH_MAX_RESULTS,
@@ -107,8 +108,14 @@ export class LiveResearchClient {
       if (!parsed.success) return [];
       return parsed.data.bundle.items.flatMap((item) => {
         const host = webHost(item.url);
-        const title = readableTitle(item.title ?? '');
-        return host === null || title === '' ? [] : [{ title, host, excerpt: item.snippet }];
+        // The one door for web text: no link or markup from a page may reach a prompt, a card or
+        // an export (a planted link would otherwise pass the "the source had it" check).
+        const title = withoutLinksOrMarkup(readableTitle(item.title ?? ''));
+        if (host === null || title === '') return [];
+        // Without `www.` a host is a name, not a link, in a Markdown or PDF export.
+        return [
+          { title, host: host.replace(/^www\./u, ''), excerpt: withoutLinksOrMarkup(item.snippet) },
+        ];
       });
     } catch {
       this.logger.warn(`research ${requestId} failed`);

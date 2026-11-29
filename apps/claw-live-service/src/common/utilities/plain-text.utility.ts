@@ -14,3 +14,16 @@ export function introducesLinksOrMarkup(output: string, source: string): boolean
   const added = [...tokens(LINK_PATTERN, output), ...tokens(MARKUP_PATTERN, output)];
   return added.some((token) => !lowerSource.includes(token));
 }
+
+/** Third-party text with every link and markup removed, before it reaches a prompt or a card. */
+export function withoutLinksOrMarkup(text: string): string {
+  return text
+    .replaceAll(MARKUP_PATTERN, ' ')
+    .replaceAll(LINK_PATTERN, ' ')
+    .replaceAll(/ {2,}/gu, ' ')
+    .trim();
+}
+
+export function carriesLinkOrMarkup(text: string): boolean {
+  return withoutLinksOrMarkup(text) !== text.replaceAll(/ {2,}/gu, ' ').trim();
+}

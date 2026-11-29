@@ -154,6 +154,10 @@ spawn a tool without it, and add a variable to the list only when a tool provabl
   list, written in the viewer's language. A fact without a real source number is dropped (`citedFacts`). Live
   streams: first after 5 min, then every `refreshSeconds`, beside the summary job. Summary runs: once, after the
   report. Limits and on/off: policy `contextBrief`.
+- **Web text has one door** (`LiveResearchClient`): every page title and excerpt is stripped of links and markup
+  (`withoutLinksOrMarkup`) and hosts lose `www.` before any prompt, card or export. Never feed web text to a
+  prompt another way: a planted link would pass the "the source had it" check and turn clickable in a PDF
+  (security review 2026-11-29).
 - **The workflow name is research-service's.** `research-workflow.contract.spec.ts` reads its enum: a made-up name is
   a silent 400 and a card with no sources (that happened).
 - **The end of a run holds its lease** (`RunWorker.holdingLease`). The report and context are one long loop pass;
