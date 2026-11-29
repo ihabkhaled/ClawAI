@@ -98,7 +98,7 @@
     },
     "claw-routing-service": {
       "runner": "vitest",
-      "testFiles": 140
+      "testFiles": 141
     },
     "claw-server-logs-service": {
       "runner": "vitest",
@@ -118,5 +118,5 @@
     }
   },
   "generated": true,
-  "total": 3337
+  "total": 3338
 }

@@ -138,14 +138,14 @@ describe('ModelCostSeedService — re-priced models', () => {
 });
 
 describe('model-cost DTOs — unit metering fields', () => {
-  it('accepts a per-character tts rate and defaults it to null', () => {
+  it('accepts a per-character tts rate and leaves an unsent one unmentioned', () => {
     const base = {
       provider: 'OPENAI',
       modelKey: 'tts-1',
       inputPerMillionMicroUsd: 0,
       outputPerMillionMicroUsd: 0,
     };
-    expect(publishModelCostSchema.parse(base).ttsPerCharacterMicroUsd).toBeNull();
+    expect(publishModelCostSchema.parse(base)).not.toHaveProperty('ttsPerCharacterMicroUsd');
     expect(
       publishModelCostSchema.parse({ ...base, ttsPerCharacterMicroUsd: 15 })
         .ttsPerCharacterMicroUsd,

@@ -173,6 +173,16 @@ seeder does not publish: there is nothing cached to bust.
 
 ## Model cost prices (`ModelCostVersion`)
 
+**A publish keeps the rates it does not mention (2026-11-29).** On `POST /router-models/costs` a number sets a rate, an
+explicit `null` clears it, and a rate or `costClass` left out of the body is copied from the version being replaced
+(`carryOverRates`, applied inside the publish transaction). A model with no row of its own copies from the row it was
+billed from (`models/` prefixed or dated-snapshot id, the same match `getSnapshot` uses), never from the provider
+fallback row, which is another model. Input and output are mentioned together, and set or cleared together. The
+provider price sync follows the same rule for a first dated or prefixed row, and refuses one (`NOT_A_TOKEN_MODEL`)
+when that row is priced per unit. `currency`, `localComputeOwnership` and `notes` still describe the new version only.
+Never add `.default(...)` to a rate in `publishModelCostSchema`: it turns "not mentioned" into "clear it". Rows
+published before this fix are not repaired by it.
+
 `ModelCostSeedService` seeds public LIST prices on first boot from
 `router-models/constants/model-cost-seed.constants.ts` — the original 16
 (OpenAI ×6, Anthropic ×3, Gemini ×3, DeepSeek ×2, Grok ×2) plus the image-gen
@@ -605,5 +615,5 @@ parameterCountBillions, activeParameterCountBillions }` for every live row, noth
 - **Audio input rate.** `GET /router-models/costs/catalog` now carries `audioInputPerMillionMicroUsd` on every row (null =
   audio is billed at the input rate, never free). `POST /router-models/costs` already accepted it
   (`publishModelCostSchema`, integer micro-USD 0 to 1,000,000,000 or null); the Model Prices page now sends it, so an admin
-  edit keeps the audio rate a seed (v19) or a provider sync set. Other rates the page does not carry (cache write, reasoning,
-  per-unit rates) are still cleared by an admin publish, because a publish mints a whole new version from the body.
+  edit keeps the audio rate a seed (v19) or a provider sync set. Rates the page does not carry (cache write, reasoning,
+  per-unit rates) are carried over by the server, see "A publish keeps the rates it does not mention" above.

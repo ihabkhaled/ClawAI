@@ -10,6 +10,67 @@ export function toBigInt(value: number | null): bigint | null {
   return value === null ? null : BigInt(value);
 }
 
+// `toBigInt` for a rate a request may leave out. "Not mentioned" has to survive
+// the widening, or it cannot be told apart from "clear this rate".
+export function toOptionalBigInt(value: number | null | undefined): bigint | null | undefined {
+  return value === undefined ? undefined : toBigInt(value);
+}
+
+// The rates of the next version: what the writer said, and for every rate it did
+// not mention, the one in the version being replaced. An explicit null stays
+// null. A rate lost here is not "unknown" downstream: usage is then billed at
+// the plain input or output rate, or not at all for a per-unit quantity.
+export function carryOverRates(
+  requested: Partial<ModelCostRateInput>,
+  replaced: ModelCostVersion | null,
+): ModelCostRateInput {
+  const next = (
+    value: bigint | null | undefined,
+    kept: bigint | null | undefined,
+  ): bigint | null => (value === undefined ? (kept ?? null) : value);
+  return {
+    inputPerMillionMicroUsd: next(
+      requested.inputPerMillionMicroUsd,
+      replaced?.inputPerMillionMicroUsd,
+    ),
+    outputPerMillionMicroUsd: next(
+      requested.outputPerMillionMicroUsd,
+      replaced?.outputPerMillionMicroUsd,
+    ),
+    cachedInputPerMillionMicroUsd: next(
+      requested.cachedInputPerMillionMicroUsd,
+      replaced?.cachedInputPerMillionMicroUsd,
+    ),
+    audioInputPerMillionMicroUsd: next(
+      requested.audioInputPerMillionMicroUsd,
+      replaced?.audioInputPerMillionMicroUsd,
+    ),
+    cacheWritePerMillionMicroUsd: next(
+      requested.cacheWritePerMillionMicroUsd,
+      replaced?.cacheWritePerMillionMicroUsd,
+    ),
+    reasoningPerMillionMicroUsd: next(
+      requested.reasoningPerMillionMicroUsd,
+      replaced?.reasoningPerMillionMicroUsd,
+    ),
+    imagePerUnitMicroUsd: next(requested.imagePerUnitMicroUsd, replaced?.imagePerUnitMicroUsd),
+    audioPerUnitMicroUsd: next(requested.audioPerUnitMicroUsd, replaced?.audioPerUnitMicroUsd),
+    videoPerUnitMicroUsd: next(requested.videoPerUnitMicroUsd, replaced?.videoPerUnitMicroUsd),
+    toolCallPerUnitMicroUsd: next(
+      requested.toolCallPerUnitMicroUsd,
+      replaced?.toolCallPerUnitMicroUsd,
+    ),
+    searchCallPerUnitMicroUsd: next(
+      requested.searchCallPerUnitMicroUsd,
+      replaced?.searchCallPerUnitMicroUsd,
+    ),
+    ttsPerCharacterMicroUsd: next(
+      requested.ttsPerCharacterMicroUsd,
+      replaced?.ttsPerCharacterMicroUsd,
+    ),
+  };
+}
+
 // BigInt → number at the boundary. Every rate is micro-USD per million tokens,
 // which for even the most expensive frontier model is ~10^8 — comfortably
 // inside the safe-integer range. The DB column stays BigInt so a future

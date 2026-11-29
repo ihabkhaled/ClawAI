@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { type ModelCostVersion } from '../../../generated/prisma';
-import { type PublishModelCostInput } from '../types/model-cost.types';
+import { CostClass, type ModelCostVersion } from '../../../generated/prisma';
+import { type ModelCostPublishRequest } from '../types/model-cost.types';
+import { carryOverRates } from '../utilities/model-cost-record.utility';
 
 @Injectable()
 export class ModelCostRepository {
@@ -78,7 +79,14 @@ export class ModelCostRepository {
   // Retires the current active row and inserts the next version in ONE
   // transaction. Two concurrent publishes cannot both leave an active row —
   // the partial-unique active_key index rejects the loser.
-  async publish(input: PublishModelCostInput): Promise<ModelCostVersion> {
+  //
+  // Rates the request does not mention come from the retired row, read inside the
+  // same transaction. `billedFrom` is the alias or dated-family row this model is
+  // priced from when it has no row of its own: read for rates, never retired.
+  async publish(
+    input: ModelCostPublishRequest,
+    billedFrom: ModelCostVersion | null = null,
+  ): Promise<ModelCostVersion> {
     const activeKey = `${input.provider}:${input.modelKey}`;
     return this.prisma.$transaction(async (tx) => {
       const previous = await tx.modelCostVersion.findUnique({ where: { activeKey } });
@@ -88,25 +96,15 @@ export class ModelCostRepository {
           data: { isActive: false, activeKey: null, retiredAt: new Date() },
         });
       }
+      const replaced = previous ?? billedFrom;
       return tx.modelCostVersion.create({
         data: {
           provider: input.provider,
           modelKey: input.modelKey,
           version: (previous?.version ?? 0) + 1,
           currency: input.currency,
-          inputPerMillionMicroUsd: input.inputPerMillionMicroUsd,
-          outputPerMillionMicroUsd: input.outputPerMillionMicroUsd,
-          cachedInputPerMillionMicroUsd: input.cachedInputPerMillionMicroUsd,
-          audioInputPerMillionMicroUsd: input.audioInputPerMillionMicroUsd,
-          cacheWritePerMillionMicroUsd: input.cacheWritePerMillionMicroUsd,
-          reasoningPerMillionMicroUsd: input.reasoningPerMillionMicroUsd,
-          imagePerUnitMicroUsd: input.imagePerUnitMicroUsd,
-          audioPerUnitMicroUsd: input.audioPerUnitMicroUsd,
-          videoPerUnitMicroUsd: input.videoPerUnitMicroUsd,
-          toolCallPerUnitMicroUsd: input.toolCallPerUnitMicroUsd,
-          searchCallPerUnitMicroUsd: input.searchCallPerUnitMicroUsd,
-          ttsPerCharacterMicroUsd: input.ttsPerCharacterMicroUsd,
-          costClass: input.costClass,
+          ...carryOverRates(input, replaced),
+          costClass: input.costClass ?? replaced?.costClass ?? CostClass.STANDARD,
           confidence: input.confidence,
           source: input.source,
           isAdminOverride: input.isAdminOverride,

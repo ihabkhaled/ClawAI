@@ -297,6 +297,7 @@ describe('ModelCostService', () => {
       await service.applySyncedRates(syncInput({ isAdminOverride: true }));
       expect(repository.publish).toHaveBeenCalledWith(
         expect.objectContaining({ isAdminOverride: false }),
+        null,
       );
     });
   });
@@ -406,6 +407,7 @@ describe('ModelCostService', () => {
     await service.publishFromDto(dto, ModelCostSource.ADMIN_OVERRIDE, true);
     expect(repository.publish).toHaveBeenLastCalledWith(
       expect.objectContaining({ audioInputPerMillionMicroUsd: 300_000n, isAdminOverride: true }),
+      null,
     );
 
     await service.publishFromDto(
@@ -415,6 +417,7 @@ describe('ModelCostService', () => {
     );
     expect(repository.publish).toHaveBeenLastCalledWith(
       expect.objectContaining({ audioInputPerMillionMicroUsd: null }),
+      null,
     );
   });
   // auth-service caches a provider rate for 300 s while reserving PAYG credit.

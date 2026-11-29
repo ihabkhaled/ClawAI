@@ -163,6 +163,7 @@ describe('ModelCostService.applyPublishedPrices', () => {
     expect(outcome).toEqual({ applied: true, version: 4 });
     expect(repository.publish).toHaveBeenCalledWith(
       expect.objectContaining({ source: 'PROVIDER_SYNC', isAdminOverride: false }),
+      null,
     );
     expect(rabbit.publish).toHaveBeenCalledTimes(1);
   });

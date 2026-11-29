@@ -494,7 +494,8 @@ role is refilled on the next boot, so switch members off rather than deleting th
 `ModelCostVersion.audioInputPerMillionMicroUsd` (migration `20261129140000_add_audio_input_rate`, NULL = the
 input rate). Seeded for the models Google prices apart: `gemini-2.5-flash-lite` $0.30 (text $0.10),
 `gemini-3.1-flash-lite` $0.50 ($0.25), `gemini-3-flash-preview` $1.00 ($0.50). A provider price sync carries
-the active audio rate over; an admin publish without it clears it. The Model Prices form (2026-11-29) now has the audio
+the active audio rate over; an admin publish without it keeps it too (only an explicit `null` clears it, and the
+same holds for every rate and the cost class). The Model Prices form (2026-11-29) now has the audio
 field and sends it with every publish, and `GET /router-models/costs/catalog` rows carry it (null = the input rate).
 Cached audio is billed at the text cache rate (Google lists a dearer audio cache rate; not modelled).
 

@@ -50,11 +50,15 @@ function isImplausibleMove(previous: bigint | null, next: number): boolean {
  * negative, non-integer and absurd prices are refused (a zero would make a
  * model free), as are per-unit (image/audio/video/tts) rows, which a token
  * price cannot describe. Columns the provider does not publish are carried over
- * from the active row so a sync never erases a cache-write or reasoning rate.
+ * from the row being replaced so a sync never erases a cache-write or reasoning
+ * rate. `billedFrom` is that row: the active one, or the alias or dated-family
+ * row a model with no row of its own is priced from. Only `active` decides who
+ * may be replaced.
  */
 export function buildSyncedPriceInput(
   prices: PublishedModelPrices,
   active: ModelCostVersion | null,
+  billedFrom: ModelCostVersion | null = active,
 ): PublishModelCostInput | SyncedPriceRejection {
   const { inputPerMillionMicroUsd: input, outputPerMillionMicroUsd: output } = prices;
   if (!isUsablePrice(input) || !isUsablePrice(output)) {
@@ -71,34 +75,35 @@ export function buildSyncedPriceInput(
     if (active.source === ModelCostSource.PROVIDER_REPORTED) {
       return { applied: false, reason: 'PROVIDER_REPORTED_ACTIVE' };
     }
-    if (hasUnitPrice(active)) {
-      return { applied: false, reason: 'NOT_A_TOKEN_MODEL' };
-    }
-    if (
-      isImplausibleMove(active.inputPerMillionMicroUsd, input) ||
-      isImplausibleMove(active.outputPerMillionMicroUsd, output)
-    ) {
-      return { applied: false, reason: 'IMPLAUSIBLE_CHANGE' };
-    }
+  }
+  if (billedFrom !== null && hasUnitPrice(billedFrom)) {
+    return { applied: false, reason: 'NOT_A_TOKEN_MODEL' };
+  }
+  if (
+    active !== null &&
+    (isImplausibleMove(active.inputPerMillionMicroUsd, input) ||
+      isImplausibleMove(active.outputPerMillionMicroUsd, output))
+  ) {
+    return { applied: false, reason: 'IMPLAUSIBLE_CHANGE' };
   }
   return {
     provider: prices.provider,
     modelKey: prices.modelKey,
-    currency: active?.currency ?? 'USD',
+    currency: billedFrom?.currency ?? 'USD',
     inputPerMillionMicroUsd: BigInt(input),
     outputPerMillionMicroUsd: BigInt(output),
     cachedInputPerMillionMicroUsd:
-      cached === undefined ? (active?.cachedInputPerMillionMicroUsd ?? null) : BigInt(cached),
-    audioInputPerMillionMicroUsd: active?.audioInputPerMillionMicroUsd ?? null,
-    cacheWritePerMillionMicroUsd: active?.cacheWritePerMillionMicroUsd ?? null,
-    reasoningPerMillionMicroUsd: active?.reasoningPerMillionMicroUsd ?? null,
+      cached === undefined ? (billedFrom?.cachedInputPerMillionMicroUsd ?? null) : BigInt(cached),
+    audioInputPerMillionMicroUsd: billedFrom?.audioInputPerMillionMicroUsd ?? null,
+    cacheWritePerMillionMicroUsd: billedFrom?.cacheWritePerMillionMicroUsd ?? null,
+    reasoningPerMillionMicroUsd: billedFrom?.reasoningPerMillionMicroUsd ?? null,
     imagePerUnitMicroUsd: null,
     audioPerUnitMicroUsd: null,
     videoPerUnitMicroUsd: null,
-    toolCallPerUnitMicroUsd: active?.toolCallPerUnitMicroUsd ?? null,
-    searchCallPerUnitMicroUsd: active?.searchCallPerUnitMicroUsd ?? null,
+    toolCallPerUnitMicroUsd: billedFrom?.toolCallPerUnitMicroUsd ?? null,
+    searchCallPerUnitMicroUsd: billedFrom?.searchCallPerUnitMicroUsd ?? null,
     ttsPerCharacterMicroUsd: null,
-    costClass: active?.costClass ?? CostClass.STANDARD,
+    costClass: billedFrom?.costClass ?? CostClass.STANDARD,
     confidence: CostConfidence.EXACT,
     source: ModelCostSource.PROVIDER_SYNC,
     isAdminOverride: false,

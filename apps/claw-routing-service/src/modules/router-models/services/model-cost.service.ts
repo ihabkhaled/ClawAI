@@ -14,6 +14,7 @@ import {
   CostConfidence,
   LocalComputeOwnership,
   ModelCostSource,
+  type ModelCostVersion,
 } from '../../../generated/prisma';
 import {
   AGGREGATOR_COST_PROVIDERS,
@@ -28,13 +29,14 @@ import { ModelCostRepository } from '../repositories/model-cost.repository';
 import { buildSyncedPriceInput, isRejection } from '../utilities/synced-model-price.utility';
 import {
   ratesAreUnchanged,
-  toBigInt,
   toModelCostSnapshot,
+  toOptionalBigInt,
 } from '../utilities/model-cost-record.utility';
 import { MODEL_COST_CATALOG_BATCH_SIZE } from '../constants/model-cost-catalog.constants';
 import { type ModelCostQuote, type ResolvedCostClass } from '../types/model-cost-quote.types';
 import {
   type ApplySyncedCostResult,
+  type ModelCostPublishRequest,
   type ModelCostRateDto,
   type ModelCostSnapshot,
   type PublishedModelPrices,
@@ -71,6 +73,16 @@ export class ModelCostService {
     if (record) {
       return toModelCostSnapshot(record);
     }
+    const aliased = await this.findAliasRecord(provider, modelKey);
+    return aliased ? toModelCostSnapshot(aliased) : this.unpricedSnapshot(provider, modelKey);
+  }
+
+  // The model's OWN price written under another spelling of its id. Never
+  // another model's row, so a publish may carry rates over from it.
+  private async findAliasRecord(
+    provider: string,
+    modelKey: string,
+  ): Promise<ModelCostVersion | null> {
     // Providers decorate their own ids. Gemini answers `models/gemini-2.5-flash`
     // where the price row is written `gemini-2.5-flash`, so an exact-match
     // lookup called a PRICED model unpriced and the reservation refused it.
@@ -80,8 +92,8 @@ export class ModelCostService {
     if (normalized !== modelKey.toLowerCase()) {
       const byNormalized = await this.repository.findActive(provider, normalized);
       if (byNormalized) {
-        this.logger.debug(`getSnapshot: matched ${modelKey} as ${normalized}`);
-        return toModelCostSnapshot(byNormalized);
+        this.logger.debug(`findAliasRecord: matched ${modelKey} as ${normalized}`);
+        return byNormalized;
       }
     }
     // A dated snapshot is the SAME model as its family, released on a date.
@@ -93,11 +105,11 @@ export class ModelCostService {
     if (family !== normalized) {
       const byFamily = await this.repository.findActive(provider, family);
       if (byFamily) {
-        this.logger.debug(`getSnapshot: matched dated ${modelKey} as family ${family}`);
-        return toModelCostSnapshot(byFamily);
+        this.logger.debug(`findAliasRecord: matched dated ${modelKey} as family ${family}`);
+        return byFamily;
       }
     }
-    return this.unpricedSnapshot(provider, modelKey);
+    return null;
   }
 
   async getKnownCostClass(provider: string, modelKey: string): Promise<string | undefined> {
@@ -296,8 +308,12 @@ export class ModelCostService {
   // Administrator publish. Always mints a new version — history is never
   // rewritten, so a past usage record can still be re-priced with the rates that
   // were in force when it ran.
-  async publish(input: PublishModelCostInput): Promise<number> {
-    const record = await this.repository.publish(input);
+  async publish(input: ModelCostPublishRequest): Promise<number> {
+    // The first row under an exact id takes over from the alias row the model was
+    // billed from, so its rates carry over too. An exact row, if there is one,
+    // wins over this inside the repository's transaction.
+    const aliased = await this.findAliasRecord(input.provider, input.modelKey);
+    const record = await this.repository.publish(input, aliased);
     this.logger.log(
       `publish: ${input.provider}/${input.modelKey} v${record.version} source=${input.source} override=${input.isAdminOverride}`,
     );
@@ -362,7 +378,8 @@ export class ModelCostService {
   // when a rate actually changed (applySyncedRates owns that).
   async applyPublishedPrices(prices: PublishedModelPrices): Promise<ApplySyncedCostResult> {
     const active = await this.repository.findActive(prices.provider, prices.modelKey);
-    const built = buildSyncedPriceInput(prices, active);
+    const billedFrom = active ?? (await this.findAliasRecord(prices.provider, prices.modelKey));
+    const built = buildSyncedPriceInput(prices, active, billedFrom);
     return isRejection(built) ? built : this.applySyncedRates(built);
   }
 
@@ -376,18 +393,18 @@ export class ModelCostService {
       provider: dto.provider,
       modelKey: dto.modelKey,
       currency: dto.currency,
-      inputPerMillionMicroUsd: toBigInt(dto.inputPerMillionMicroUsd),
-      outputPerMillionMicroUsd: toBigInt(dto.outputPerMillionMicroUsd),
-      cachedInputPerMillionMicroUsd: toBigInt(dto.cachedInputPerMillionMicroUsd),
-      audioInputPerMillionMicroUsd: toBigInt(dto.audioInputPerMillionMicroUsd),
-      cacheWritePerMillionMicroUsd: toBigInt(dto.cacheWritePerMillionMicroUsd),
-      reasoningPerMillionMicroUsd: toBigInt(dto.reasoningPerMillionMicroUsd),
-      imagePerUnitMicroUsd: toBigInt(dto.imagePerUnitMicroUsd),
-      audioPerUnitMicroUsd: toBigInt(dto.audioPerUnitMicroUsd),
-      videoPerUnitMicroUsd: toBigInt(dto.videoPerUnitMicroUsd),
-      toolCallPerUnitMicroUsd: toBigInt(dto.toolCallPerUnitMicroUsd),
-      searchCallPerUnitMicroUsd: toBigInt(dto.searchCallPerUnitMicroUsd),
-      ttsPerCharacterMicroUsd: toBigInt(dto.ttsPerCharacterMicroUsd),
+      inputPerMillionMicroUsd: toOptionalBigInt(dto.inputPerMillionMicroUsd),
+      outputPerMillionMicroUsd: toOptionalBigInt(dto.outputPerMillionMicroUsd),
+      cachedInputPerMillionMicroUsd: toOptionalBigInt(dto.cachedInputPerMillionMicroUsd),
+      audioInputPerMillionMicroUsd: toOptionalBigInt(dto.audioInputPerMillionMicroUsd),
+      cacheWritePerMillionMicroUsd: toOptionalBigInt(dto.cacheWritePerMillionMicroUsd),
+      reasoningPerMillionMicroUsd: toOptionalBigInt(dto.reasoningPerMillionMicroUsd),
+      imagePerUnitMicroUsd: toOptionalBigInt(dto.imagePerUnitMicroUsd),
+      audioPerUnitMicroUsd: toOptionalBigInt(dto.audioPerUnitMicroUsd),
+      videoPerUnitMicroUsd: toOptionalBigInt(dto.videoPerUnitMicroUsd),
+      toolCallPerUnitMicroUsd: toOptionalBigInt(dto.toolCallPerUnitMicroUsd),
+      searchCallPerUnitMicroUsd: toOptionalBigInt(dto.searchCallPerUnitMicroUsd),
+      ttsPerCharacterMicroUsd: toOptionalBigInt(dto.ttsPerCharacterMicroUsd),
       costClass: dto.costClass,
       confidence: ModelCostService.defaultConfidence(source),
       source,

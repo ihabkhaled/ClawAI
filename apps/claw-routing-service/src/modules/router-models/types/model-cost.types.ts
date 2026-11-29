@@ -36,6 +36,14 @@ export type PublishModelCostInput = ModelCostRateInput & {
   notes: string | null;
 };
 
+// What a writer asks to publish. A rate or class left `undefined` is carried over
+// from the version being replaced; `null` clears a rate.
+export type ModelCostPublishRequest = Omit<
+  PublishModelCostInput,
+  keyof ModelCostRateInput | 'costClass'
+> &
+  Partial<ModelCostRateInput> & { costClass?: CostClass };
+
 // Why a synced rate was or was not applied. `skippedAdminOverride` is the case
 // that matters: an automated scrape must never silently replace a
 // hand-negotiated enterprise rate.
@@ -81,24 +89,13 @@ export type ModelCostSnapshot = ModelCostRates & {
 
 // The numeric shape a validated DTO delivers, before it is widened to the
 // BigInt columns. Kept separate from ModelCostRateInput so the conversion
-// boundary is explicit rather than implied.
-export type ModelCostRateDto = {
+// boundary is explicit rather than implied. An absent rate is one the request
+// did not mention.
+export type ModelCostRateDto = Partial<Record<keyof ModelCostRateInput, number | null>> & {
   provider: string;
   modelKey: string;
   currency: string;
-  inputPerMillionMicroUsd: number | null;
-  outputPerMillionMicroUsd: number | null;
-  cachedInputPerMillionMicroUsd: number | null;
-  audioInputPerMillionMicroUsd: number | null;
-  cacheWritePerMillionMicroUsd: number | null;
-  reasoningPerMillionMicroUsd: number | null;
-  imagePerUnitMicroUsd: number | null;
-  audioPerUnitMicroUsd: number | null;
-  videoPerUnitMicroUsd: number | null;
-  toolCallPerUnitMicroUsd: number | null;
-  searchCallPerUnitMicroUsd: number | null;
-  ttsPerCharacterMicroUsd: number | null;
-  costClass: CostClass;
+  costClass?: CostClass;
   localComputeOwnership: LocalComputeOwnership | null;
   notes: string | null;
 };
