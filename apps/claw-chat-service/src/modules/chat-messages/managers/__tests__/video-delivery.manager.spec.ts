@@ -17,7 +17,10 @@ import {
   VIDEO_FRAMES_PER_VIDEO_MAX,
   VIDEO_FRAMES_TRANSCRIPT_ONLY_NOTE,
 } from '../../constants/video-delivery.constants';
-import { VISION_HELPER_MAX_IMAGES_PER_TURN } from '../../constants/vision-helper.constants';
+import {
+  VISION_HELPER_MAX_IMAGES_PER_TURN,
+  VISION_HELPER_MAX_VIDEO_FRAMES_PER_TURN,
+} from '../../constants/vision-helper.constants';
 import type { AssembledContext, FileContentResponse } from '../../types/context.types';
 import type { LlmResponse } from '../../types/execution.types';
 import type { ModelMediaCapabilities } from '../../types/model-capability.types';
@@ -323,7 +326,7 @@ describe('VideoDeliveryManager', () => {
       const plan = lane.attachmentDelivery;
 
       expect(invoke).toHaveBeenCalledTimes(
-        Math.min(VISION_HELPER_MAX_IMAGES_PER_TURN, expectedTimestamps.length),
+        Math.min(VISION_HELPER_MAX_VIDEO_FRAMES_PER_TURN, expectedTimestamps.length),
       );
       expect(invoke.mock.calls.map(([call]) => call.requestId)).toContain(
         'turn-1:vision:vid-1@20000',
@@ -375,26 +378,64 @@ describe('VideoDeliveryManager', () => {
       );
     });
 
-    it('spends the per-turn helper cap on attached images first', async () => {
+    // 2026-11-29: 3 attached images took 3 of 4 shared slots and 5 videos got one frame.
+    it('gives video frames their own helper budget, whatever the images used', async () => {
       const { run, invoke } = build();
-      const images = ['a', 'b', 'c'].map(picture);
+      const images = Array.from({ length: VISION_HELPER_MAX_IMAGES_PER_TURN }, (_, index) =>
+        picture(`img-${String(index)}`),
+      );
 
       const lane = await run(contextWith([...images, clip()]), 'DEEPSEEK', 'deepseek-chat');
       const frameCalls = invoke.mock.calls.filter(([call]) => call.requestId.includes('vid-1@'));
 
-      expect(frameCalls).toHaveLength(VISION_HELPER_MAX_IMAGES_PER_TURN - images.length);
+      expect(frameCalls).toHaveLength(
+        Math.min(VISION_HELPER_MAX_VIDEO_FRAMES_PER_TURN, expectedTimestamps.length),
+      );
       expect(lane.attachmentDelivery?.decisions.at(-1)?.frameDelivery).toBe(
         VideoFrameDelivery.HELPER_OBSERVATIONS,
       );
     });
 
-    it('describes no frame once images used the whole cap, and says why', async () => {
-      const { run, framesClient } = build();
-      const images = ['a', 'b', 'c', 'd'].map(picture);
+    it('describes frames of every attached video, within the turn budget', async () => {
+      const { run, invoke } = build();
+      const videos = Array.from({ length: 5 }, (_, index) =>
+        clip({ id: `vid-${String(index)}`, filename: `clip-${String(index)}.mp4` }),
+      );
 
-      const lane = await run(contextWith([...images, clip()]), 'DEEPSEEK', 'deepseek-chat');
+      const lane = await run(
+        contextWith(videos, 'What do these show?'),
+        'DEEPSEEK',
+        'deepseek-chat',
+      );
+      const perVideo = videos.map(
+        (video) =>
+          invoke.mock.calls.filter(([call]) => call.requestId.includes(`${video.id}@`)).length,
+      );
 
-      expect(framesClient.fetchFrames).not.toHaveBeenCalled();
+      expect(Math.min(...perVideo)).toBeGreaterThanOrEqual(2);
+      expect(perVideo.reduce((total, count) => total + count, 0)).toBeLessThanOrEqual(
+        VISION_HELPER_MAX_VIDEO_FRAMES_PER_TURN,
+      );
+      expect(
+        lane.attachmentDelivery?.decisions.every(
+          (decision) => decision.frameDelivery === VideoFrameDelivery.HELPER_OBSERVATIONS,
+        ),
+      ).toBe(true);
+    });
+
+    it('says why a video past the helper budget has no described frame', async () => {
+      const { run } = build();
+      const videos = Array.from(
+        { length: VISION_HELPER_MAX_VIDEO_FRAMES_PER_TURN + 1 },
+        (_, index) => clip({ id: `vid-${String(index)}`, filename: `clip-${String(index)}.mp4` }),
+      );
+
+      const lane = await run(
+        contextWith(videos, 'What do these show?'),
+        'DEEPSEEK',
+        'deepseek-chat',
+      );
+
       expect(lane.attachmentDelivery?.decisions.at(-1)).toMatchObject({
         frameDelivery: VideoFrameDelivery.NONE,
         reason: 'file_delivery.reason.vision_helper_limit',

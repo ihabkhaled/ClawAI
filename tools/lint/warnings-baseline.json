@@ -441,12 +441,6 @@
     "apps/claw-chat-service/src/modules/chat-messages/managers/provider-stream-executor.manager.ts": {
       "security/detect-object-injection": 1
     },
-    "apps/claw-chat-service/src/modules/chat-messages/managers/video-delivery.manager.ts": {
-      "security/detect-object-injection": 2
-    },
-    "apps/claw-chat-service/src/modules/chat-messages/managers/vision-helper.manager.ts": {
-      "complexity": 1
-    },
     "apps/claw-chat-service/src/modules/chat-messages/repositories/__tests__/file-delivery-record.repository.spec.ts": {
       "sort-imports": 1
     },
@@ -571,9 +565,6 @@
     },
     "apps/claw-chat-service/src/modules/chat-messages/utilities/token-estimator.utility.ts": {
       "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-chat-service/src/modules/chat-messages/utilities/video-delivery.utility.ts": {
-      "security/detect-object-injection": 1
     },
     "apps/claw-chat-service/src/modules/chat-messages/validators/local-only-attachment.validator.ts": {
       "unicorn/prefer-ternary": 1

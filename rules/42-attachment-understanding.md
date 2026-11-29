@@ -434,3 +434,11 @@ voice notes: [`docs/11-runbooks/runbook-voice-note-transcription-failed.md`](../
 carries an image object. Under-threshold real text (a one-line letter) keeps its
 text instead of going to OCR and coming back as `[Image file: ...]`. Check page
 text, not `result.text`: the parser adds `-- N of M --` markers to it.
+
+25. **Every attached video gets frames, and no file is dismissed unweighed
+    (2026-11-29).** Frame and helper budgets are shared evenly across videos, and
+    video frames never compete with images for helper slots. The attachment
+    pointer asks for indirect and thematic links and per-file coverage, with
+    length following the user's own request. Enforced by
+    `video-frame-selection.utility.spec.ts`, `video-delivery.manager.spec.ts` and
+    `attachment-awareness.utility.spec.ts`.

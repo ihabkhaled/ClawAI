@@ -1183,7 +1183,8 @@ conversational model; the message's `provider`/`model` are never replaced.
   the role row) → `TIMED_OUT`, no next candidate (the late call settles its own
   hold). Any other error, including an image rejection → next candidate.
   Local helpers come back `metered: false`.
-- **Limits**: `VISION_HELPER_MAX_IMAGES_PER_TURN` = 4; the rest keep OCR with
+- **Limits**: `VISION_HELPER_MAX_IMAGES_PER_TURN` = 4 images and, separately,
+  `VISION_HELPER_MAX_VIDEO_FRAMES_PER_TURN` = 12 video frames (shared evenly); the rest keep OCR with
   reason `vision_helper_limit`. The helper gets only the fixed instruction
   (`VISION_HELPER_SYSTEM_PROMPT`) and the one image — no history, memories or
   user question.
@@ -1231,7 +1232,8 @@ the strategy its OWN model allows — rule 42 item 16, ADR-120 addendum
 "video strategy + AUTO modality fit". The resolver
 (`resolveAttachmentDelivery`, pure) decides; `VideoDeliveryManager`
 (`managers/video-delivery.manager.ts`) runs at the chokepoint AFTER
-`VisionHelperManager` (images spend the per-turn helper cap first).
+`VisionHelperManager`. Images and video frames have separate helper budgets (2026-11-29:
+three images left five videos one described frame).
 
 | Video state / lane                                                                                                                                                                                             | `FileDeliveryMode`            | The lane receives                                                                                                                     |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1258,7 +1260,8 @@ the strategy its OWN model allows — rule 42 item 16, ADR-120 addendum
   `minute 4`, Arabic-Indic digits, `الدقيقة ٣`) → clusters t, t-4 s, t+4 s …;
   none → uniform begin/middle/end 0.5 s in from each edge. Ratios (`3:1`,
   `16:9`), decimals, `10:30 am`, and unit numbers without a cue ("a 5 minute
-  video") never match. ≤ 6 frames per video, ≤ 8 per turn (`allocateTurnFrames`).
+  video") never match. ≤ 6 frames per video, ≤ 16 per turn, shared evenly so every video gets some
+  (`allocateTurnFrames`; a blind lane's 12 described frames are shared the same way).
 - **Fetch**: `VideoFramesClient` → `POST /internal/files/:id/video-frames`,
   service token, 15 s, never throws. ONE fetch per (user, turn, video) shared
   by every lane, the judge and the critic (`turnId`, 10 min cache).
@@ -1758,6 +1761,14 @@ research planner decided with no attachment facts and its `thinking` was shown a
 - A new prompt, lab stage or plan reads these helpers; it never re-decides from the user's words.
 - Tests: `context-assembly-attachment-awareness.spec.ts`, `vision-helper-description-reuse.spec.ts`,
   `research-gate.service.spec.ts` "attachments (ADR-152)". Rule: rules/42 item 23.
+
+## Every file is weighed, not dismissed (2026-11-29, rules/42 item 25)
+
+`ATTACHMENT_ANALYSIS_GUIDANCE` follows the pointer lead on every surface: weigh indirect and thematic links
+(themes, dialogue, on-screen text, pictures) before calling a file unrelated, go through each file when there are
+several or the user shares them to support a point, and stay detailed unless the user asked for a short answer.
+Prod cause: movie scenes about judgement and corruption read as "not directly related" while 4 of 5 videos had no
+frames. Keep the length rule tied to the user's own request, never a keyword list (rule 67).
 
 ## Retired model = substitutable failure (ADR-151 addendum)
 

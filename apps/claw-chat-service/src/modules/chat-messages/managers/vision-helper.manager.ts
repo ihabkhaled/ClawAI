@@ -26,6 +26,10 @@ import {
 } from '../constants/vision-helper.constants';
 import { AccessControlService } from '../services/access-control.service';
 import { DerivedImageDescriptionStore } from '../services/derived-image-description-store.service';
+import type {
+  AttachmentDeliveryDecision,
+  AttachmentDeliveryPlan,
+} from '../types/attachment-delivery.types';
 import type { AssembledContext, FileContentResponse } from '../types/context.types';
 import type {
   VideoFrameDescriptionBatch,
@@ -87,36 +91,10 @@ export class VisionHelperManager {
     invoke: VisionHelperInvoker,
   ): Promise<AssembledContext> {
     const plan = context.attachmentDelivery;
-    if (
-      plan === undefined ||
-      plan.derivedImages !== undefined ||
-      context.visionHelperCall === true ||
-      context.userId.length === 0
-    ) {
+    if (plan === undefined || !this.mayDescribeImages(context, plan)) {
       return context;
     }
-    const allBlind = blindImageDecisions(plan);
-    // Images carried from an earlier turn are only ever REUSED from the store.
-    // The store is per replica, so a miss here is common on a multi-replica
-    // deployment; paying the helper again for every older image on every
-    // follow-up is not acceptable. A miss keeps OCR + the honest note.
-    const earlierIds = new Set(context.earlierFileIds ?? []);
-    const blind = allBlind.filter((decision) => !earlierIds.has(decision.fileId));
-    const remembered = allBlind.flatMap((decision): VisionHelperResult[] => {
-      const observation = earlierIds.has(decision.fileId)
-        ? this.descriptions?.get(context.userId, decision.fileId)
-        : undefined;
-      return observation === undefined
-        ? []
-        : [
-            {
-              fileId: decision.fileId,
-              outcome: VisionHelperOutcome.SUCCEEDED,
-              observation,
-              executions: [],
-            },
-          ];
-    });
+    const { blind, remembered } = this.splitBlindImages(context, plan);
     if (blind.length === 0 && remembered.length === 0) {
       return context;
     }
@@ -171,6 +149,44 @@ export class VisionHelperManager {
     return { ...context, fileContents: fit.fileContents, attachmentDelivery: upgraded };
   }
 
+  private mayDescribeImages(context: AssembledContext, plan: AttachmentDeliveryPlan): boolean {
+    return (
+      plan.derivedImages === undefined &&
+      context.visionHelperCall !== true &&
+      context.userId.length > 0
+    );
+  }
+
+  /**
+   * This turn's blind images, and the stored descriptions of earlier ones. Images carried from an
+   * earlier turn are only ever REUSED from the store: it is per replica, so a miss is common, and
+   * paying the helper again for every older image on every follow-up is not acceptable. A miss
+   * keeps OCR + the honest note.
+   */
+  private splitBlindImages(
+    context: AssembledContext,
+    plan: AttachmentDeliveryPlan,
+  ): { blind: AttachmentDeliveryDecision[]; remembered: VisionHelperResult[] } {
+    const allBlind = blindImageDecisions(plan);
+    const earlierIds = new Set(context.earlierFileIds ?? []);
+    const remembered = allBlind.flatMap((decision): VisionHelperResult[] => {
+      const observation = earlierIds.has(decision.fileId)
+        ? this.descriptions?.get(context.userId, decision.fileId)
+        : undefined;
+      return observation === undefined
+        ? []
+        : [
+            {
+              fileId: decision.fileId,
+              outcome: VisionHelperOutcome.SUCCEEDED,
+              observation,
+              executions: [],
+            },
+          ];
+    });
+    return { blind: allBlind.filter((decision) => !earlierIds.has(decision.fileId)), remembered };
+  }
+
   /**
    * Describes a video's sampled frames for a lane that cannot see (multimodal
    * batch 8). The same plan gate (ADR-122), candidates, metering and per-turn
@@ -181,7 +197,7 @@ export class VisionHelperManager {
    * The frames are LOADED only once the plan and a helper candidate allow a
    * description, so a free plan's text-only lane never makes file-service
    * decode frames it could not use. The loader decides how many frames (the
-   * caller spends `VISION_HELPER_MAX_IMAGES_PER_TURN`).
+   * caller spends `VISION_HELPER_MAX_VIDEO_FRAMES_PER_TURN`).
    */
   async describeVideoFrames(
     context: AssembledContext,

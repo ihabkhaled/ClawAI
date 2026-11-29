@@ -1,5 +1,6 @@
 import { FileDeliveryMode } from '../../../common/enums/file-delivery-mode.enum';
 import {
+  ATTACHMENT_ANALYSIS_GUIDANCE,
   ATTACHMENT_POINTER_DESCRIBED_IMAGES,
   ATTACHMENT_POINTER_EARLIER,
   ATTACHMENT_POINTER_LEAD,
@@ -134,6 +135,7 @@ export function buildAttachmentTurnPointer(context: AttachmentPointerContext): s
   if (current.length > 0) {
     const names = current.map((file) => `"${file.filename}" (${attachmentKindOf(file)})`);
     lines.push(ATTACHMENT_POINTER_LEAD, `Attached: ${names.join(', ')}.`);
+    lines.push(ATTACHMENT_ANALYSIS_GUIDANCE);
   }
   const currentIds = new Set(current.flatMap((file) => (file.id === undefined ? [] : [file.id])));
   const decisions = (context.attachmentDelivery?.decisions ?? []).filter((decision) =>

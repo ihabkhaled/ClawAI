@@ -11,7 +11,7 @@ import {
   VIDEO_FRAMES_RESULT_CACHE_MAX_ENTRIES,
   VIDEO_FRAMES_RESULT_TTL_MS,
 } from '../constants/video-delivery.constants';
-import { VISION_HELPER_MAX_IMAGES_PER_TURN } from '../constants/vision-helper.constants';
+import { VISION_HELPER_MAX_VIDEO_FRAMES_PER_TURN } from '../constants/vision-helper.constants';
 import type {
   AttachmentDeliveryDecision,
   AttachmentDeliveryPlan,
@@ -31,7 +31,6 @@ import {
   currentQuestion,
   describedFrameSet,
   fitVideoObservations,
-  imagesAttemptedByHelper,
   nativeFrameCap,
   nativeFrameSet,
   transcriptOnlySet,
@@ -87,17 +86,14 @@ export class VideoDeliveryManager {
     }
     const allocation = allocateTurnFrames(videos.length);
     const question = currentQuestion(context);
-    let helperBudget = Math.max(
-      0,
-      VISION_HELPER_MAX_IMAGES_PER_TURN - imagesAttemptedByHelper(plan),
-    );
+    let helperBudget = VISION_HELPER_MAX_VIDEO_FRAMES_PER_TURN;
     const outcomes: VideoLaneOutcome[] = [];
-    // Sequential on purpose: the per-turn helper cap is spent in attachment
-    // order, so every lane of the turn describes the same frames.
+    // Sequential on purpose: each video takes an even share of what is left, in attachment order,
+    // so every lane of the turn describes the same frames and an unused share passes on.
     for (const [index, decision] of videos.entries()) {
       const outcome = await this.resolveVideo(context, plan, decision, {
-        maxFrames: allocation[index] ?? 0,
-        helperBudget,
+        maxFrames: allocation.at(index) ?? 0,
+        helperBudget: Math.ceil(helperBudget / (videos.length - index)),
         question,
         invoke,
       });
@@ -116,7 +112,7 @@ export class VideoDeliveryManager {
         strategy: FileDeliveryMode.VIDEO_FRAMES_AND_TRANSCRIPT,
         frameDelivery: set.frameDelivery,
         frames: set.frames.length + set.observations.length,
-        latencyMs: outcomes[index]?.latencyMs ?? 0,
+        latencyMs: outcomes.at(index)?.latencyMs ?? 0,
         reason: set.reason ?? null,
       });
     }

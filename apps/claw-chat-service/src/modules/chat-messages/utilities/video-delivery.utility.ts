@@ -1,5 +1,4 @@
 import { FileDeliveryMode } from '../../../common/enums/file-delivery-mode.enum';
-import { HelperExecutionKind } from '../../../common/enums/helper-execution-kind.enum';
 import { VideoFrameDelivery } from '../../../common/enums/video-frame-delivery.enum';
 import { VisionHelperOutcome } from '../../../common/enums/vision-helper-outcome.enum';
 import {
@@ -40,15 +39,6 @@ export function videoFrameDecisions(plan: AttachmentDeliveryPlan): AttachmentDel
   return plan.decisions.filter(
     (decision) => decision.mode === FileDeliveryMode.VIDEO_FRAMES_AND_TRANSCRIPT,
   );
-}
-
-/** Images the vision helper already took on for this lane — they spend the per-turn cap first. */
-export function imagesAttemptedByHelper(plan: AttachmentDeliveryPlan): number {
-  return new Set(
-    (plan.helperExecutions ?? [])
-      .filter((execution) => execution.kind === HelperExecutionKind.VISION)
-      .map((execution) => execution.fileId),
-  ).size;
 }
 
 /**

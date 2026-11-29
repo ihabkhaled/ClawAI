@@ -400,3 +400,16 @@ Revisit if providers expose input modalities on their list endpoints (then the
 catalog syncs facts instead of heuristics), or if routing-service becomes the
 per-request capability authority (then chat-service reads it from the routed
 decision instead of the snapshot).
+
+## Addendum 5 — every video gets frames, every file is weighed (2026-11-29)
+
+Production: five videos (movie scenes about judgement and corruption), three images and two documents on a
+text-only 1M-window model. The helper's four slots were shared with the images, frames went to videos in
+attachment order (6, 2, 0, 0, 0), so four videos had no picture at all, and the model called them unrelated.
+
+- Frames: 16 per turn (was 8), shared evenly, at most 6 per video.
+- A blind lane describes up to 12 video frames per turn, its own budget, shared evenly; images keep 4. This raises
+  the most a turn can pay for helper calls from 4 to 16.
+- Every prompt with attachments now asks the model to weigh indirect and thematic links, go through each file when
+  there are several or they support a point, and stay detailed unless the user asked for a short answer. A keyword
+  list for "short" was rejected (rule 67): the answering model reads the user's own request.

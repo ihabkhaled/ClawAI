@@ -115,9 +115,10 @@ describe('selectVideoFrameTimestamps', () => {
     expect(selectVideoFrameTimestamps(duration, 'at 0:10', max)).toEqual([]);
   });
 
-  it('never exceeds the per-turn cap however many are asked for', () => {
+  it('never exceeds the per-video cap however many are asked for', () => {
+    // One frames request carries one video, and file-service takes at most 8 timestamps.
     expect(selectVideoFrameTimestamps(600_000, 'describe', 50)).toHaveLength(
-      VIDEO_FRAMES_PER_TURN_MAX,
+      VIDEO_FRAMES_PER_VIDEO_MAX,
     );
   });
 
@@ -130,14 +131,18 @@ describe('selectVideoFrameTimestamps', () => {
 });
 
 describe('allocateTurnFrames', () => {
-  it('gives each video its share in order until the turn cap is spent', () => {
+  it('shares the turn cap evenly, so no video is left without frames', () => {
     expect(allocateTurnFrames(1)).toEqual([VIDEO_FRAMES_PER_VIDEO_MAX]);
-    expect(allocateTurnFrames(3)).toEqual([
-      VIDEO_FRAMES_PER_VIDEO_MAX,
-      VIDEO_FRAMES_PER_TURN_MAX - VIDEO_FRAMES_PER_VIDEO_MAX,
-      0,
-    ]);
+    // 2026-11-29: five attached videos got 6, 2, 0, 0, 0 and read as "not related".
+    expect(allocateTurnFrames(5)).toEqual([4, 3, 3, 3, 3]);
     expect(allocateTurnFrames(0)).toEqual([]);
+  });
+
+  it('gives at least one frame each until videos outnumber the cap', () => {
+    const many = allocateTurnFrames(VIDEO_FRAMES_PER_TURN_MAX + 2);
+
+    expect(many.filter((frames) => frames === 1)).toHaveLength(VIDEO_FRAMES_PER_TURN_MAX);
+    expect(many.reduce((total, frames) => total + frames, 0)).toBe(VIDEO_FRAMES_PER_TURN_MAX);
   });
 });
 

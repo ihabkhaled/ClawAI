@@ -38,7 +38,7 @@ export function selectVideoFrameTimestamps(
   question: string,
   maxFrames: number,
 ): number[] {
-  const cap = Math.min(Math.floor(maxFrames), VIDEO_FRAMES_PER_TURN_MAX);
+  const cap = Math.min(Math.floor(maxFrames), VIDEO_FRAMES_PER_VIDEO_MAX);
   if (!Number.isFinite(durationMs) || durationMs <= 0 || cap <= 0) {
     return [];
   }
@@ -70,15 +70,15 @@ export function parseQuestionTimestamps(question: string): number[] {
 }
 
 /**
- * How many frames each attached video may take this turn: in attachment
- * order, each up to `VIDEO_FRAMES_PER_VIDEO_MAX`, until the per-turn cap is
- * spent. A video past the cap gets 0 and is served by its transcript.
+ * How many frames each attached video may take this turn: the per-turn cap shared evenly, each up
+ * to `VIDEO_FRAMES_PER_VIDEO_MAX`. Only when videos outnumber the cap does a video get 0 and rely
+ * on its transcript.
  */
 export function allocateTurnFrames(videoCount: number): number[] {
   const allocation: number[] = [];
   let remaining = VIDEO_FRAMES_PER_TURN_MAX;
   for (let index = 0; index < videoCount; index += 1) {
-    const share = Math.min(VIDEO_FRAMES_PER_VIDEO_MAX, remaining);
+    const share = Math.min(VIDEO_FRAMES_PER_VIDEO_MAX, Math.ceil(remaining / (videoCount - index)));
     allocation.push(share);
     remaining -= share;
   }

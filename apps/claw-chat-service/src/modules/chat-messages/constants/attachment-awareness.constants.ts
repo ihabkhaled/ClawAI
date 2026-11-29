@@ -37,6 +37,13 @@ export const DERIVED_DESCRIPTION_MAX_ENTRIES = 500;
 export const ATTACHMENT_POINTER_LEAD =
   'The user attached the file(s) below to this message. Their content is already in this conversation. Read and use it to answer, even though the user did not say "look at the file" — attaching it is the request for you to read it.';
 
+/**
+ * Owner 2026-11-29: film scenes about judgement and corruption, attached to support a real
+ * incident, were dismissed as "not directly related". Length follows the user's own request.
+ */
+export const ATTACHMENT_ANALYSIS_GUIDANCE =
+  'Work out what each file adds to what the user is discussing, including indirect and thematic links: a film scene about judgement, government failure or corruption can speak directly to a real incident. Weigh its themes, its dialogue, any on-screen text and what it shows before judging whether it relates, and never dismiss a file only because it does not name the topic. When there are several files, or the user shares them to support or explain a point, go through each one: what it shows, its key lines or facts, and what it adds; then use the meaningful ones in your answer and say plainly if one truly adds nothing. Be as detailed as the material deserves, unless the user asked for a short or summarised answer.';
+
 /** Blind lane with a helper description: the explicit instruction. {COUNT} is replaced. */
 export const ATTACHMENT_POINTER_DESCRIBED_IMAGES =
   'The user attached {COUNT} image(s). You cannot see pixels, but a vision assistant described them in the derived observations of this conversation. Answer the user from that description. Never tell the user you cannot view images, and never ask them to describe an image, unless the description itself says it was unreadable.';

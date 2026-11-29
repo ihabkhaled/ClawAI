@@ -8,10 +8,10 @@
 export const VIDEO_FRAMES_PER_VIDEO_MAX = 6;
 
 /**
- * At most this many frames per turn across every attached video. Also the
- * file-service endpoint's own per-request cap (`VIDEO_FRAMES_MAX_TIMESTAMPS`).
+ * At most this many frames per turn across every attached video, shared evenly. One frames request
+ * carries one video, so it stays under file-service's `VIDEO_FRAMES_MAX_TIMESTAMPS` (8).
  */
-export const VIDEO_FRAMES_PER_TURN_MAX = 8;
+export const VIDEO_FRAMES_PER_TURN_MAX = 16;
 
 /** Around a timestamp the user named, frames are taken this far apart (t-4s, t, t+4s …). */
 export const VIDEO_FRAME_CLUSTER_STEP_MS = 4_000;

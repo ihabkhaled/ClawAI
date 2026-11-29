@@ -1,4 +1,5 @@
 import {
+  ATTACHMENT_ANALYSIS_GUIDANCE,
   EARLIER_ATTACHMENT_TEXT_MAX_CHARS,
   EARLIER_ATTACHMENTS_MAX_FILES,
 } from '../../constants/attachment-awareness.constants';
@@ -95,6 +96,20 @@ describe('claimsCannotViewAttachment', () => {
 });
 
 describe('buildAttachmentTurnPointer', () => {
+  // 2026-11-29: movie scenes about judgement and corruption were called "not directly related".
+  it('asks to weigh themes, go through each file, and stay detailed unless asked short', () => {
+    const pointer = buildAttachmentTurnPointer({
+      fileContents: [
+        { id: 'v1', filename: 'scene.mp4', mimeType: 'video/mp4', extractedText: 'x' } as never,
+      ],
+    });
+
+    expect(pointer).toContain(ATTACHMENT_ANALYSIS_GUIDANCE);
+    expect(ATTACHMENT_ANALYSIS_GUIDANCE).toMatch(/themat/iu);
+    expect(ATTACHMENT_ANALYSIS_GUIDANCE).toMatch(/each one/iu);
+    expect(ATTACHMENT_ANALYSIS_GUIDANCE).toMatch(/short or summari/iu);
+  });
+
   it('is empty with nothing attached', () => {
     expect(buildAttachmentTurnPointer({ fileContents: [] })).toBe('');
     expect(withAttachmentPointer('hello', { fileContents: [] })).toBe('hello');

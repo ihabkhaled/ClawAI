@@ -20,6 +20,13 @@ export const VISION_HELPER_CANDIDATES_TTL_MS = 60_000;
 export const VISION_HELPER_MAX_IMAGES_PER_TURN = 4;
 
 /**
+ * Described video frames per turn, shared evenly across the videos and separate from the images'
+ * budget: on 2026-11-29 three images left five videos one described frame between them. Each frame
+ * is one paid call.
+ */
+export const VISION_HELPER_MAX_VIDEO_FRAMES_PER_TURN = 12;
+
+/**
  * One description per (user, turn, image) is reused by every lane and the judge
  * of that turn — one paid call, one hold. Kept this long so a compare judge
  * that runs after the lanes still hits it; bounded so the map cannot grow.
