@@ -1,3 +1,5 @@
+import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
+
 /**
  * Reads `publicConfig.baseUrl` from a strategy's DB row, falling back to the
  * built-in default. Only http(s) values are accepted — a config row is
@@ -18,7 +20,10 @@ export function resolveStrategyBaseUrl(
   return fallback;
 }
 
-/** Joins a base URL and a path without doubling or dropping the slash. */
+/**
+ * Joins a base URL and a path without doubling or dropping the slash. Both trims are linear: the
+ * leading one is anchored, the trailing one is a loop (`/\/+$/u` was quadratic, 2026-11-29).
+ */
 export function joinUrl(baseUrl: string, path: string): string {
-  return `${baseUrl.replace(/\/+$/u, '')}/${path.replace(/^\/+/u, '')}`;
+  return `${trimTrailing(baseUrl, '/')}/${path.replace(/^\/+/u, '')}`;
 }

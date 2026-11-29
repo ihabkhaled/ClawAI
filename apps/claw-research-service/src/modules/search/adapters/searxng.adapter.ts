@@ -7,6 +7,7 @@ import {
 } from '../../../common/constants/search.constants';
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { sha1Short } from '../../../common/utilities/hash.utility';
+import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type { SearxngResponse } from '../types/searxng.types';
 import type {
@@ -91,7 +92,7 @@ export class SearxngAdapter implements SearchAdapter {
     // which this guard allows because it is declared; it still refuses file:,
     // embedded credentials and the metadata address.
     return assertSafeRequestUrl(
-      `${baseUrl.replace(/\/+$/, '')}${SEARXNG_SEARCH_PATH}?${params.toString()}`,
+      `${trimTrailing(baseUrl, '/')}${SEARXNG_SEARCH_PATH}?${params.toString()}`,
       declaredHost(baseUrl),
     );
   }

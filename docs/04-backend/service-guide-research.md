@@ -585,3 +585,27 @@ are too deep or tag-heavy (they keep their plain text), and addresses over 8,192
 dropped. In the running service, 2 MB hostile pages now take 8-95 ms. Compared on 11 real pages
 (Wikipedia in English and Arabic, MDN, BBC, GitHub, arXiv, python.org, two news feeds, a 14,906-entry
 sitemap), results are identical, except that a `data-…-href` attribute is no longer read as the link.
+
+## Update 2026-11-29 - end tags, the search fallbacks and Brave's country
+
+- **End tags as a browser reads them.** Every closer (`html-extract`, `scrape-patterns`, `feed`, `sitemap`,
+  `official-api-xml` constants) now finds only where an end tag starts: `</name` followed by a space, tab, newline,
+  `/` or `>`. `elementBlocks` ends the tag at the next `>` with indexOf, and no `>` after it means the element is
+  unclosed. So `</script >`, `</script foo="bar">` and the XML `</loc >` close their element, as in a browser or an
+  XML parser; before, `<p>a</p><script>x</script ><p>b</p>` read as "a x b", now "a b". A no-break space after the
+  name still does not end it (browsers agree). The CodeQL `js/bad-tag-filter` alert on the old test oracle (it did
+  not accept `</script >`) is gone: the oracles now accept such end tags. On the 12 saved real pages (Wikipedia, MDN,
+  BBC, GitHub, arXiv, python.org, feeds, a sitemap) every result is unchanged.
+- **The keyless search fallbacks are linear.** The DuckDuckGo HTML page is read by `duckDuckGoResults`
+  (`modules/search/utilities/duckduckgo-html.utility.ts`); the single pattern it replaces was cubic (52 s for 64 KB of
+  result links without a snippet). The Bing RSS items and fields are read by `lazySpans` (`common/utilities/lazy-span.utility.ts`;
+  1.2 s for 200 KB of unclosed items before). Both read exactly what the patterns read: parity specs compare them on
+  20,000 and 5,000 generated pages. The quirk that a result with no snippet takes the next result's snippet is kept.
+- **Linear trims and dedupe keys.** `trimTrailing` replaces every `/\/+$/` and `/[.-]+$/u` (11 s on 200,000 characters):
+  provider base URLs, `joinUrl`, keyword queries and both `canonicalUrlKey`s. The search `canonicalUrlKey` also drops
+  tracking parameters in one pass (one delete per name re-wrote the query each time: 21 s for 20,000). Keys are
+  identical: checked against the old function on 643 URL shapes.
+- **Brave's country.** `filters.country` (two lower-case letters, `SERPAPI_COUNTRY_PATTERN`) is sent as Brave's
+  `country` when it is in `BRAVE_SEARCH_COUNTRIES` (36 codes, the `country` enum of Brave's own MCP server, read
+  2026-11-29; Greece and Egypt are not in it); any other value keeps `us`, so a country Brave does not serve cannot
+  fail the search. `search_lang` stays `en`.

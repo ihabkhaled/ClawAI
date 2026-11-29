@@ -17,11 +17,13 @@ const banInlineEnum = {
   message: 'Extract enums to common/enums/ directory.',
 };
 const banTopLevelConst = {
-  selector: 'Program > VariableDeclaration[kind="const"] > VariableDeclarator[init.type!="NewExpression"]',
+  selector:
+    'Program > VariableDeclaration[kind="const"] > VariableDeclarator[init.type!="NewExpression"]',
   message: 'Extract top-level constants to a dedicated constants/ file.',
 };
 const banExportedTopLevelConst = {
-  selector: 'Program > ExportNamedDeclaration > VariableDeclaration[kind="const"] > VariableDeclarator[init.type!="NewExpression"][init.type!="ArrowFunctionExpression"]',
+  selector:
+    'Program > ExportNamedDeclaration > VariableDeclaration[kind="const"] > VariableDeclarator[init.type!="NewExpression"][init.type!="ArrowFunctionExpression"]',
   message: 'Extract exported constants to a dedicated constants/ file.',
 };
 const banFunctionDeclaration = {
@@ -46,7 +48,8 @@ const logicFileRestrictions = [
 export default tseslint.config(
   {
     ignores: [
-      'dist/**', 'src/generated/**',
+      'dist/**',
+      'src/generated/**',
       'node_modules/**',
       'coverage/**',
       'prisma/**',
@@ -78,14 +81,27 @@ export default tseslint.config(
     },
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
       '@typescript-eslint/no-non-null-assertion': 'error',
-      '@typescript-eslint/consistent-type-imports': ['warn', { prefer: 'type-imports', fixStyle: 'inline-type-imports' }],
+      '@typescript-eslint/consistent-type-imports': [
+        'warn',
+        { prefer: 'type-imports', fixStyle: 'inline-type-imports' },
+      ],
       '@typescript-eslint/no-shadow': 'warn',
       '@typescript-eslint/default-param-last': 'error',
       '@typescript-eslint/no-useless-empty-export': 'error',
       '@typescript-eslint/no-loop-func': 'error',
-      '@typescript-eslint/explicit-function-return-type': ['warn', { allowExpressions: true, allowTypedFunctionExpressions: true, allowHigherOrderFunctions: true }],
+      '@typescript-eslint/explicit-function-return-type': [
+        'warn',
+        {
+          allowExpressions: true,
+          allowTypedFunctionExpressions: true,
+          allowHigherOrderFunctions: true,
+        },
+      ],
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/no-misused-promises': 'error',
       '@typescript-eslint/prefer-nullish-coalescing': 'warn',
@@ -157,17 +173,33 @@ export default tseslint.config(
   {
     files: ['src/**/*.controller.ts'],
     rules: {
-      'no-restricted-syntax': ['error', ...logicFileRestrictions, { selector: 'TryStatement', message: 'Controllers must not use try/catch.' }, { selector: 'ThrowStatement', message: 'Controllers must not throw.' }],
+      'no-restricted-syntax': [
+        'error',
+        ...logicFileRestrictions,
+        { selector: 'TryStatement', message: 'Controllers must not use try/catch.' },
+        { selector: 'ThrowStatement', message: 'Controllers must not throw.' },
+      ],
     },
   },
   {
     files: ['src/**/*.repository.ts'],
     rules: {
-      'no-restricted-syntax': ['error', ...logicFileRestrictions, { selector: 'ThrowStatement', message: 'Repositories must not throw business exceptions.' }],
+      'no-restricted-syntax': [
+        'error',
+        ...logicFileRestrictions,
+        { selector: 'ThrowStatement', message: 'Repositories must not throw business exceptions.' },
+      ],
     },
   },
   {
-    files: ['src/**/*.module.ts', 'src/**/*.guard.ts', 'src/**/*.interceptor.ts', 'src/**/*.filter.ts', 'src/**/*.pipe.ts', 'src/**/*.adapter.ts'],
+    files: [
+      'src/**/*.module.ts',
+      'src/**/*.guard.ts',
+      'src/**/*.interceptor.ts',
+      'src/**/*.filter.ts',
+      'src/**/*.pipe.ts',
+      'src/**/*.adapter.ts',
+    ],
     rules: {
       'no-restricted-syntax': ['error', ...logicFileRestrictions],
     },
@@ -189,7 +221,6 @@ export default tseslint.config(
       'src/modules/scrape/adapters/article.extractor.ts',
       'src/modules/scrape/adapters/docs.extractor.ts',
       'src/modules/scrape/adapters/table.extractor.ts',
-      'src/modules/search/adapters/ollama-web.adapter.ts',
       'src/modules/search/adapters/searxng.adapter.ts',
     ],
     rules: {

@@ -9,6 +9,19 @@ import {
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { sha1Short } from '../../../common/utilities/hash.utility';
 import { stripTags } from '../../../common/utilities/html-scan.utility';
+import { lazySpans } from '../../../common/utilities/lazy-span.utility';
+import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
+import {
+  BING_RSS_DESCRIPTION_CLOSE_RE,
+  BING_RSS_DESCRIPTION_OPEN_RE,
+  BING_RSS_ITEM_CLOSE_RE,
+  BING_RSS_ITEM_OPEN_RE,
+  BING_RSS_LINK_CLOSE_RE,
+  BING_RSS_LINK_OPEN_RE,
+  BING_RSS_TITLE_CLOSE_RE,
+  BING_RSS_TITLE_OPEN_RE,
+} from '../constants/bing-rss.constants';
+import { duckDuckGoResults } from '../utilities/duckduckgo-html.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type { OllamaWebSearchResponse } from '../types/ollama-web.types';
 import type {
@@ -147,7 +160,7 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
   }
 
   private buildUrl(baseUrl: string): URL {
-    const root = baseUrl.length > 0 ? baseUrl.replace(/\/+$/, '') : OLLAMA_WEB_SEARCH_DEFAULT_BASE;
+    const root = baseUrl.length > 0 ? trimTrailing(baseUrl, '/') : OLLAMA_WEB_SEARCH_DEFAULT_BASE;
     // `root` is the operator-configured base URL or this adapter's own default
     // literal — the BASE, never the request being built — so declaring its host
     // is the connector pattern, not a URL authorising itself (TD-040).
@@ -241,26 +254,32 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
     return { results: parsed, latencyMs: 0 };
   }
 
+  /** Bing RSS is web input: items and fields are read by forward scans, never a lazy pattern. */
   private parseBingRssResults(rssXml: string, maxResults: number): SearchResult[] {
-    const itemRegex = /<item\b[\s\S]*?<\/item>/gi;
     const entries: Array<{
       title: string;
       url: string;
       snippet: string | null;
       raw: Record<string, unknown>;
     }> = [];
-    let itemMatch: RegExpExecArray | null;
-    while ((itemMatch = itemRegex.exec(rssXml)) !== null && entries.length < maxResults) {
-      const rawItem = itemMatch[0];
-      const title = this.readXmlTag(rawItem, 'title');
-      const url = this.readXmlTag(rawItem, 'link');
+    for (const item of lazySpans(rssXml, BING_RSS_ITEM_OPEN_RE, BING_RSS_ITEM_CLOSE_RE)) {
+      if (entries.length >= maxResults) {
+        break;
+      }
+      const rawItem = rssXml.slice(item.start, item.end);
+      const title = this.readXmlTag(rawItem, BING_RSS_TITLE_OPEN_RE, BING_RSS_TITLE_CLOSE_RE);
+      const url = this.readXmlTag(rawItem, BING_RSS_LINK_OPEN_RE, BING_RSS_LINK_CLOSE_RE);
       if (title.length === 0) {
         continue;
       }
       if (url.length === 0) {
         continue;
       }
-      const snippet = this.readXmlTag(rawItem, 'description');
+      const snippet = this.readXmlTag(
+        rawItem,
+        BING_RSS_DESCRIPTION_OPEN_RE,
+        BING_RSS_DESCRIPTION_CLOSE_RE,
+      );
       entries.push({
         title,
         url,
@@ -486,20 +505,21 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
     return { results: parsed, latencyMs: 0 };
   }
 
+  /** DuckDuckGo's page is web input: read by forward scans (`duckDuckGoResults`), never one pattern. */
   private parseDuckDuckGoHtmlResults(html: string, maxResults: number): SearchResult[] {
-    const resultRegex =
-      /<a[^>]*class="result__a"[^>]*href="(?<url>[^"]+)"[^>]*>(?<title>[\s\S]*?)<\/a>[\s\S]*?<a[^>]*class="result__snippet"[^>]*>(?<snippet>[\s\S]*?)<\/a>/gi;
     const entries: Array<{
       title: string;
       url: string;
       snippet: string | null;
       raw: Record<string, unknown>;
     }> = [];
-    let match: RegExpExecArray | null;
-    while ((match = resultRegex.exec(html)) !== null && entries.length < maxResults) {
-      const title = this.decodeHtml(match.groups?.title ?? '').trim();
-      const resolvedUrl = this.unwrapDuckDuckGoUrl(match.groups?.url ?? '');
-      const snippet = this.decodeHtml(match.groups?.snippet ?? '').trim();
+    for (const result of duckDuckGoResults(html)) {
+      if (entries.length >= maxResults) {
+        break;
+      }
+      const title = this.decodeHtml(result.title).trim();
+      const resolvedUrl = this.unwrapDuckDuckGoUrl(result.url);
+      const snippet = this.decodeHtml(result.snippet).trim();
       if (title.length === 0 || resolvedUrl.length === 0) {
         continue;
       }
@@ -527,14 +547,13 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
     }
   }
 
-  private readXmlTag(input: string, tagName: string): string {
-    const escaped = tagName.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const tagRegex = new RegExp(`<${escaped}>([\\s\\S]*?)<\\/${escaped}>`, 'i');
-    const match = tagRegex.exec(input);
-    if (match === null) {
+  /** The text of the first `<tag>…</tag>` in `input` (`open`, `close`: the tag's two literals). */
+  private readXmlTag(input: string, open: RegExp, close: RegExp): string {
+    const first = lazySpans(input, open, close).next();
+    if (first.done === true) {
       return '';
     }
-    const raw = match[1] ?? '';
+    const raw = input.slice(first.value.bodyStart, first.value.bodyEnd);
     const withoutCdata = raw
       .replace(/^<!\[CDATA\[/i, '')
       .replace(/\]\]>$/i, '')

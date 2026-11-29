@@ -25,4 +25,15 @@ describe('toKeywordQuery', () => {
     expect(toKeywordQuery('what is the best')).toBe('what is the best');
     expect(toKeywordQuery('2026')).toBe('2026');
   });
+
+  it('drops only the dots and dashes that end a word', () => {
+    expect(toKeywordQuery('node.js. vue-- a.-b.- 2026.')).toBe('node.js vue a.-b');
+  });
+
+  // 2026-11-29: the old /[.-]+$/u trim took 11 s on a word with 200,000 dots inside it.
+  it('reads a word of 200,000 dots and dashes in under 500 ms', () => {
+    const started = performance.now();
+    expect(toKeywordQuery(`rust a${'.-'.repeat(100_000)}b`)).toMatch(/^rust a\.-/u);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
 });

@@ -1,17 +1,21 @@
 export const HTML_BLOCKED_SCHEMES = ['javascript:', 'vbscript:', 'data:', 'mailto:', 'blob:'];
 
 // Openers and closers for the forward-only scans in `html-scan.utility.ts`. Never match a whole
-// element with one pattern: on a fetched page that is quadratic (2026-11-29).
+// element with one pattern: on a fetched page that is quadratic (2026-11-29). A closer finds only
+// where the end tag starts, `</name` and then a space, `/` or `>`, so `</script >` and
+// `</script x>` end the element as they do in a browser.
 export const HTML_REMOVED_BLOCK_OPENER_RE = /<(script|style|noscript|iframe|svg)\b/gi;
 export const HTML_REMOVED_BLOCK_CLOSERS: ReadonlyMap<string, RegExp> = new Map([
-  ['script', /<\/script>/gi],
-  ['style', /<\/style>/gi],
-  ['noscript', /<\/noscript>/gi],
-  ['iframe', /<\/iframe>/gi],
-  ['svg', /<\/svg>/gi],
+  ['script', /<\/script(?=[\t\n\f\r />])/gi],
+  ['style', /<\/style(?=[\t\n\f\r />])/gi],
+  ['noscript', /<\/noscript(?=[\t\n\f\r />])/gi],
+  ['iframe', /<\/iframe(?=[\t\n\f\r />])/gi],
+  ['svg', /<\/svg(?=[\t\n\f\r />])/gi],
 ]);
 export const HTML_TITLE_OPENER_RE = /<(title)/gi;
-export const HTML_TITLE_CLOSERS: ReadonlyMap<string, RegExp> = new Map([['title', /<\/title>/gi]]);
+export const HTML_TITLE_CLOSERS: ReadonlyMap<string, RegExp> = new Map([
+  ['title', /<\/title(?=[\t\n\f\r />])/gi],
+]);
 export const HTML_ANCHOR_OPENER_RE = /<(a)\b/gi;
 /** The `href` of an anchor, never a `data-href`. */
 export const HTML_ANCHOR_HREF_RE = /(?<![\w-])href\s*=\s*["']([^"']+)["']/i;
@@ -31,7 +35,7 @@ export const HTML_META_OPENER_RE = /<(meta)\b/gi;
 export const HTML_LINK_OPENER_RE = /<(link)\b/gi;
 export const HTML_SCRIPT_OPENER_RE = /<(script)\b/gi;
 export const HTML_SCRIPT_CLOSERS: ReadonlyMap<string, RegExp> = new Map([
-  ['script', /<\/script>/gi],
+  ['script', /<\/script(?=[\t\n\f\r />])/gi],
 ]);
 export const HTML_JSON_LD_TYPE_RE = /type\s*=\s*["']application\/ld\+json["']/i;
 

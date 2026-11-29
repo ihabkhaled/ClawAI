@@ -14,14 +14,15 @@ export const FEED_PUBDATE_OPENER_RE = /<(pubDate)\b/gi;
 export const FEED_UPDATED_OPENER_RE = /<(updated)\b/gi;
 export const FEED_PUBLISHED_OPENER_RE = /<(published)\b/gi;
 
+/** Where each end tag starts; `</title >` is a valid XML end tag (`S?` before the `>`). */
 export const FEED_CLOSERS: ReadonlyMap<string, RegExp> = new Map([
-  ['item', /<\/item>/gi],
-  ['entry', /<\/entry>/gi],
-  ['title', /<\/title>/gi],
-  ['link', /<\/link>/gi],
-  ['pubdate', /<\/pubDate>/gi],
-  ['updated', /<\/updated>/gi],
-  ['published', /<\/published>/gi],
+  ['item', /<\/item(?=[\t\n\f\r />])/gi],
+  ['entry', /<\/entry(?=[\t\n\f\r />])/gi],
+  ['title', /<\/title(?=[\t\n\f\r />])/gi],
+  ['link', /<\/link(?=[\t\n\f\r />])/gi],
+  ['pubdate', /<\/pubDate(?=[\t\n\f\r />])/gi],
+  ['updated', /<\/updated(?=[\t\n\f\r />])/gi],
+  ['published', /<\/published(?=[\t\n\f\r />])/gi],
 ]);
 
 export const FEED_CDATA_RE = /^<!\[CDATA\[([\s\S]*?)\]\]>$/i;

@@ -11,6 +11,7 @@ import {
 } from '../../../common/constants/search.constants';
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { sha1Short } from '../../../common/utilities/hash.utility';
+import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type { SerpApiResponse } from '../types/serpapi.types';
 import type {
@@ -90,7 +91,7 @@ export class SerpApiAdapter implements SearchAdapter {
    */
   private buildUrl(request: SearchRequest, context: SearchAdapterContext): URL {
     const baseUrl = context.baseUrl;
-    const root = baseUrl.length > 0 ? baseUrl.replace(/\/+$/, '') : SERPAPI_DEFAULT_BASE;
+    const root = baseUrl.length > 0 ? trimTrailing(baseUrl, '/') : SERPAPI_DEFAULT_BASE;
     const params = new URLSearchParams({
       engine: 'google',
       q: request.query,

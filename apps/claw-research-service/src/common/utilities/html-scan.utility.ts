@@ -6,7 +6,11 @@
 // (2026-11-29). Every scan here only moves forward, so the cost grows in a straight line.
 //
 // An `opener` is a global pattern naming the tag in its first group, e.g. `/<(script|style)\b/gi`.
-// A `closer` is a global literal pattern, e.g. `/<\/script>/gi`.
+// A `closer` is a global pattern for where the end tag STARTS: the name and one character that ends
+// a tag name, e.g. `/<\/script(?=[\t\n\f\r />])/gi`. The end tag then runs to the next `>`, found
+// with indexOf, so `</script >` and `</script x>` close the element as in a browser or an XML
+// parser. Never let one pattern read the whole end tag (`<\/script\b[^>]*>`): when the `>` never
+// comes, every candidate rescans to the end.
 
 import type { HtmlBlock, HtmlOpenTag, HtmlSpan } from '../types/html-scan.types';
 
@@ -56,7 +60,7 @@ export function openTags(html: string, opener: RegExp): HtmlOpenTag[] {
 }
 
 /**
- * Every `<name ...>inner</name>`, as a global lazy-body pattern would find them. A name whose
+ * Every `<name ...>inner</name ...>`, as a global lazy-body pattern would find them. A name whose
  * closing tag never comes is searched for once, never again.
  */
 export function elementBlocks(
@@ -117,6 +121,7 @@ export function removeBlocks(
   return parts.join('');
 }
 
+/** The first end tag at or after `from`, up to its `>`. Null when none starts or none ends. */
 function findFrom(html: string, closer: RegExp | undefined, from: number): HtmlSpan | null {
   if (closer === undefined) {
     return null;
@@ -124,5 +129,10 @@ function findFrom(html: string, closer: RegExp | undefined, from: number): HtmlS
   closer.lastIndex = from;
   const match = closer.exec(html);
   closer.lastIndex = 0;
-  return match === null ? null : { start: match.index, end: match.index + match[0].length };
+  if (match === null) {
+    return null;
+  }
+  // No `>` after this end tag means none after any later one either: the element is unclosed.
+  const tagEnd = html.indexOf('>', match.index + match[0].length);
+  return tagEnd === -1 ? null : { start: match.index, end: tagEnd + 1 };
 }

@@ -29,17 +29,63 @@ export const FIRECRAWL_SEARCH_PATH = '/v2/search';
 /** Brave Search API. */
 export const BRAVE_SEARCH_API_DEFAULT_BASE = 'https://api.search.brave.com';
 export const BRAVE_SEARCH_PATH = '/res/v1/web/search';
+/** Brave's `country` when the caller names no country Brave lists. */
+export const BRAVE_DEFAULT_COUNTRY = 'us';
+/**
+ * The countries Brave's web search accepts for `country`, in lower case: the 36 codes of the `country`
+ * enum in Brave's own MCP server (brave-search-mcp-server, `src/tools/web/params.ts`, read 2026-11-29;
+ * Brave's API page names no list). Greece and Egypt are not in it. Another two-letter code keeps `us`,
+ * so a country Brave does not serve can never turn a search into an error.
+ */
+export const BRAVE_SEARCH_COUNTRIES: ReadonlySet<string> = new Set([
+  'ar',
+  'at',
+  'au',
+  'be',
+  'br',
+  'ca',
+  'ch',
+  'cl',
+  'cn',
+  'de',
+  'dk',
+  'es',
+  'fi',
+  'fr',
+  'gb',
+  'hk',
+  'id',
+  'in',
+  'it',
+  'jp',
+  'kr',
+  'mx',
+  'my',
+  'nl',
+  'no',
+  'nz',
+  'ph',
+  'pl',
+  'pt',
+  'ru',
+  'sa',
+  'se',
+  'tr',
+  'tw',
+  'us',
+  'za',
+]);
 /** SerpApi Google Search API. */
 export const SERPAPI_DEFAULT_BASE = 'https://serpapi.com';
 export const SERPAPI_SEARCH_PATH = '/search.json';
 /** Organic results one SerpApi Google page holds (Google no longer honours `num` above this). */
 export const SERPAPI_RESULTS_PER_PAGE = 10;
+/** Google `gl` (and Brave `country`): an ISO 3166-1 alpha-2 country code in lower case. */
+export const SERPAPI_COUNTRY_PATTERN = /^[a-z]{2}$/u;
 /**
  * ISO 639 base codes SerpApi's `hl` does not list under that name. Google's own codes: Chinese needs a variant,
  * Hebrew is `iw`. Every other code is passed as given.
  */
-/** Google `gl`: an ISO 3166-1 alpha-2 country code in lower case. */
-export const SERPAPI_COUNTRY_PATTERN = /^[a-z]{2}$/u;
 export const SERPAPI_HL_ALIASES: ReadonlyMap<string, string> = new Map<string, string>([
   ['zh', 'zh-cn'],
   ['he', 'iw'],

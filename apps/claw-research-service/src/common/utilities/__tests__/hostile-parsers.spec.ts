@@ -5,8 +5,16 @@ import { ArticleExtractor } from '../../../modules/scrape/adapters/article.extra
 import { DocsExtractor } from '../../../modules/scrape/adapters/docs.extractor';
 import { GenericHtmlExtractor } from '../../../modules/scrape/adapters/generic-html.extractor';
 import { TableExtractor } from '../../../modules/scrape/adapters/table.extractor';
+import {
+  BING_RSS_ITEM_CLOSE_RE,
+  BING_RSS_ITEM_OPEN_RE,
+  BING_RSS_TITLE_CLOSE_RE,
+  BING_RSS_TITLE_OPEN_RE,
+} from '../../../modules/search/constants/bing-rss.constants';
+import { duckDuckGoResults } from '../../../modules/search/utilities/duckduckgo-html.utility';
 import { filterPromptInjection } from '../content-safety.utility';
 import { parseFeedXml } from '../feed.utility';
+import { lazySpans } from '../lazy-span.utility';
 import { parseSitemapXml } from '../sitemap.utility';
 
 // 2026-11-29: the feed, sitemap, scraper and safety-check patterns rescanned a page from every
@@ -64,7 +72,25 @@ describe('parse time on hostile input', () => {
     ['locations', `<urlset><url>${repeated('<loc>')}</url>`],
     ['alternate links', `<urlset><url><loc>https://a.example/</loc>${repeated('<link ')}</url>`],
     ['sitemap index entries', `<sitemapindex>${repeated('<sitemap>')}`],
+    ['end tags', `<urlset><url><loc>x${repeated('</loc ')}`],
   ])('a sitemap of unclosed %s', (_name, xml) => within(() => parseSitemapXml(xml)), 120_000);
+
+  it.each([
+    ['result links with no snippet', repeated('<a class="result__a" href="x">t</a>')],
+    ['unfinished anchors', repeated('<a ')],
+    ['hrefs that run past their tags', repeated('<a class="result__a" href="a>b')],
+  ])(
+    'a DuckDuckGo page of %s',
+    (_name, html) => within(() => [...duckDuckGoResults(html)]),
+    120_000,
+  );
+
+  it('a Bing RSS answer of unclosed items and titles', () => {
+    within(() => [...lazySpans(repeated('<item>'), BING_RSS_ITEM_OPEN_RE, BING_RSS_ITEM_CLOSE_RE)]);
+    within(() => [
+      ...lazySpans(`<item>${repeated('<title>')}`, BING_RSS_TITLE_OPEN_RE, BING_RSS_TITLE_CLOSE_RE),
+    ]);
+  }, 120_000);
 
   it('page data strings full of unclosed tags', () => {
     within(() => harvestProse([`Some words that read like prose, ${repeated('<a')}`], 10_000));

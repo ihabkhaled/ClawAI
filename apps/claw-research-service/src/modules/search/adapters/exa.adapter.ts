@@ -8,6 +8,7 @@ import {
 } from '../../../common/constants/search.constants';
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { sha1Short } from '../../../common/utilities/hash.utility';
+import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type { ExaSearchResponse } from '../types/exa.types';
 import type {
@@ -89,7 +90,7 @@ export class ExaAdapter implements SearchAdapter {
   }
 
   private buildUrl(baseUrl: string): URL {
-    const root = baseUrl.length > 0 ? baseUrl.replace(/\/+$/, '') : EXA_API_DEFAULT_BASE;
+    const root = baseUrl.length > 0 ? trimTrailing(baseUrl, '/') : EXA_API_DEFAULT_BASE;
     // `root` is the operator-configured base URL or this adapter's own default
     // literal — the BASE, never the request being built — so declaring its host
     // is the connector pattern, not a URL authorising itself (TD-040).

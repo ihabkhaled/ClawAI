@@ -367,17 +367,32 @@ before it crashed.
 
 - Read tags and elements only with `common/utilities/html-scan.utility.ts` (`stripTags`, `openTags`,
   `elementBlocks`, `removeBlocks`), openers and closers as constants. Never a lazy element regex.
+- **End tags are read as a browser reads them (2026-11-29).** A closer finds only where the end tag
+  starts, `/<\/script(?=[\t\n\f\r />])/gi`, and `elementBlocks` ends it at the next `>` (indexOf; no
+  `>` = unclosed). So `</script >`, `</script x>` and `</loc >` close their element. Never write
+  `<\/name\b[^>]*>` (quadratic when the `>` never comes). A spec oracle must accept `</script >` too:
+  CodeQL `js/bad-tag-filter` fails CI on one that does not (6568cc180).
+- **Other web text is linear too.** Trailing trims use `trimTrailing` (`common/utilities/trim-trailing.utility.ts`),
+  never `/\/+$/` or `/[.-]+$/u` (11 s at 200,000 characters); fixed `open…close` pairs use `lazySpans`
+  (`lazy-span.utility.ts`: the Bing RSS fallback); the DuckDuckGo fallback page is read by `duckDuckGoResults`
+  (`modules/search/utilities/duckduckgo-html.utility.ts`, the old pattern was cubic: 52 s at 64 KB). Both
+  `canonicalUrlKey`s are linear (the search one filtered tracking parameters with one delete per name: 21 s for
+  20,000 of them). Each replacement has a parity spec against the old pattern on small generated inputs.
 - Readability runs only on pages with at most `READABILITY_MAX_TAG_OPENERS` "<", nested at most
   `READABILITY_MAX_DEPTH` deep with at most `READABILITY_MAX_ELEMENTS` elements; others keep the
   plain text. Addresses over `HTML_MAX_URL_CHARS` are dropped.
 - Every new parser of fetched content gets a case in `hostile-page-extraction.spec.ts` or
   `hostile-parsers.spec.ts` (400 KB, under 1 s, never ending with the closing tag).
-  `html-scan.utility.spec.ts` proves the scans match the old patterns on random pages.
+  `html-scan.utility.spec.ts` proves the scans match reference patterns (end tags with spaces and
+  attributes included) on random pages.
 
 ## Country-targeted Google searches (2026-11-29)
 
 `filters.country` (`SERPAPI_COUNTRY_PATTERN`, two lower-case letters) is sent as SerpAPI `gl`, beside `hl` from
-`filters.language`. thread-generation-service sends both for its local-language queries. Brave stays `us`.
+`filters.language`. thread-generation-service sends both for its local-language queries. Brave sends the same code as
+`country` when it is in `BRAVE_SEARCH_COUNTRIES` (the 36 codes of the `country` enum in Brave's own MCP server;
+Brave's API page names no list; Greece and Egypt are not in it); any other code, or none, keeps `us`, so a
+country Brave does not serve never turns a Brave search into an error. Brave's `search_lang` stays `en`.
 
 ## Fetch job list has no page text (2026-11-29, rules/07 item 9)
 

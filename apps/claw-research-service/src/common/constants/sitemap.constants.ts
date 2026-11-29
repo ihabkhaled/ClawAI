@@ -10,13 +10,14 @@ export const SITEMAP_LASTMOD_OPENER_RE = /<(lastmod)\b/gi;
 export const SITEMAP_CHANGEFREQ_OPENER_RE = /<(changefreq)\b/gi;
 export const SITEMAP_PRIORITY_OPENER_RE = /<(priority)\b/gi;
 
+/** Where each end tag starts; `</loc >` is a valid XML end tag (`S?` before the `>`). */
 export const SITEMAP_CLOSERS: ReadonlyMap<string, RegExp> = new Map([
-  ['sitemap', /<\/sitemap>/gi],
-  ['url', /<\/url>/gi],
-  ['loc', /<\/loc>/gi],
-  ['lastmod', /<\/lastmod>/gi],
-  ['changefreq', /<\/changefreq>/gi],
-  ['priority', /<\/priority>/gi],
+  ['sitemap', /<\/sitemap(?=[\t\n\f\r />])/gi],
+  ['url', /<\/url(?=[\t\n\f\r />])/gi],
+  ['loc', /<\/loc(?=[\t\n\f\r />])/gi],
+  ['lastmod', /<\/lastmod(?=[\t\n\f\r />])/gi],
+  ['changefreq', /<\/changefreq(?=[\t\n\f\r />])/gi],
+  ['priority', /<\/priority(?=[\t\n\f\r />])/gi],
 ]);
 
 /**

@@ -2,12 +2,16 @@ import { Injectable, Logger } from '@nestjs/common';
 import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
 
 import {
+  BRAVE_DEFAULT_COUNTRY,
   BRAVE_SEARCH_API_DEFAULT_BASE,
+  BRAVE_SEARCH_COUNTRIES,
   BRAVE_SEARCH_PATH,
   HEALTH_CHECK_TIMEOUT_MS,
+  SERPAPI_COUNTRY_PATTERN,
 } from '../../../common/constants/search.constants';
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { sha1Short } from '../../../common/utilities/hash.utility';
+import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type { BraveSearchResponse } from '../types/brave.types';
 import type {
@@ -54,7 +58,7 @@ export class BraveAdapter implements SearchAdapter {
     const start = Date.now();
     await context.onNetworkCall?.();
     const response = await fetch(
-      this.buildUrl(context.baseUrl, request.query, request.maxResults),
+      this.buildUrl(context.baseUrl, request.query, request.maxResults, this.countryOf(request)),
       {
         headers: this.buildHeaders(context),
         signal: AbortSignal.timeout(context.timeoutMs),
@@ -81,13 +85,31 @@ export class BraveAdapter implements SearchAdapter {
     return { results, latencyMs: Date.now() - start };
   }
 
-  private buildUrl(baseUrl: string, query: string, count: number): URL {
-    const root = baseUrl.length > 0 ? baseUrl.replace(/\/+$/, '') : BRAVE_SEARCH_API_DEFAULT_BASE;
+  /**
+   * The caller's `filters.country` (the same two-letter code SerpApi sends as `gl`) when Brave
+   * lists it, else `us`.
+   */
+  private countryOf(request: SearchRequest): string {
+    const country = request.filters?.['country'];
+    return typeof country === 'string' &&
+      SERPAPI_COUNTRY_PATTERN.test(country) &&
+      BRAVE_SEARCH_COUNTRIES.has(country)
+      ? country
+      : BRAVE_DEFAULT_COUNTRY;
+  }
+
+  private buildUrl(
+    baseUrl: string,
+    query: string,
+    count: number,
+    country = BRAVE_DEFAULT_COUNTRY,
+  ): URL {
+    const root = baseUrl.length > 0 ? trimTrailing(baseUrl, '/') : BRAVE_SEARCH_API_DEFAULT_BASE;
     const params = new URLSearchParams({
       q: query,
       count: String(count),
       search_lang: 'en',
-      country: 'us',
+      country,
     });
     // `root` is the operator-configured base URL or this adapter's own default
     // literal — the BASE, never the request being built — so declaring its host

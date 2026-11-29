@@ -177,4 +177,56 @@ describe('OllamaWebSearchAdapter', () => {
 
     expect(onNetworkCall).toHaveBeenCalledTimes(3);
   });
+
+  it('reads the Bing RSS fallback items, CDATA and entities included', async () => {
+    (global.fetch as Mock)
+      .mockResolvedValueOnce({ ok: false, status: 401 })
+      .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: async () => `<rss><channel>
+          <item><title><![CDATA[Release notes &amp; known issues]]></title>
+            <link>https://example.com/release</link><description>Release <b>notes</b></description></item>
+          <item><title>No link here</title></item>
+          <item><title>Platform release history</title><link>https://example.com/history</link></item>
+        </channel></rss>`,
+      });
+
+    const response = await adapter.search(
+      { query: 'platform release notes', maxResults: 5 },
+      context,
+    );
+
+    const read = response.results
+      .map((result) => [result.url, result.title, result.snippet])
+      .sort(([left], [right]) => String(left).localeCompare(String(right)));
+    expect(read).toEqual([
+      ['https://example.com/history', 'Platform release history', null],
+      ['https://example.com/release', 'Release notes & known issues', 'Release  notes'],
+    ]);
+  });
+
+  // 2026-11-29: the old DuckDuckGo pattern took 52 s on 64 KB of result links with no snippet,
+  // and the Bing item pattern 1.2 s on 200 KB of unclosed items. Both fallbacks are web input.
+  it('both keyless fallbacks read 400 KB hostile answers in under a second', async () => {
+    (global.fetch as Mock)
+      .mockResolvedValueOnce({ ok: false, status: 401 })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: async () => '<a class="result__a" href="x">t</a>'.repeat(11_500),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: async () => `<rss>${'<item><title>'.repeat(31_000)}`,
+      });
+
+    const started = performance.now();
+    const response = await adapter.search({ query: 'q', maxResults: 5 }, context);
+
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(response.results).toEqual([]);
+  });
 });

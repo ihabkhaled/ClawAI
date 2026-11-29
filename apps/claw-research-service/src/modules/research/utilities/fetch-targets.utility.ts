@@ -1,10 +1,12 @@
 import { hostLaneKey } from './fetch-batch.utility';
+import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
 
 const TRACKING_PARAM = /^(utm_|fbclid$|gclid$|mc_cid$|mc_eid$|ref$|ref_src$)/iu;
 
 /**
  * One key per page: scheme, `www.`, fragment, tracking parameters, parameter
- * order and a trailing slash do not make a different page.
+ * order and a trailing slash do not make a different page. Linear in the URL: the
+ * slash trim is a loop, not `/\/+$/u` (16 s on a 200,000-slash path, 2026-11-29).
  */
 export function canonicalUrlKey(raw: string): string {
   try {
@@ -13,7 +15,7 @@ export function canonicalUrlKey(raw: string): string {
       .filter(([name]) => !TRACKING_PARAM.test(name))
       .sort(([a], [b]) => a.localeCompare(b));
     const query = kept.map(([k, v]) => `${k}=${v}`).join('&');
-    const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/u, '') : '';
+    const path = url.pathname.length > 1 ? trimTrailing(url.pathname, '/') : '';
     const port = url.port === '' ? '' : `:${url.port}`;
     return `${hostLaneKey(raw)}${port}${path}${query === '' ? '' : `?${query}`}`.toLowerCase();
   } catch {

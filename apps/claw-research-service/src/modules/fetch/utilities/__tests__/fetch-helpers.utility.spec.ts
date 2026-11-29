@@ -1,7 +1,7 @@
 import { extractPageContent } from '../page-content.utility';
 import { assertPublicThirdPartyUrl } from '../public-url.utility';
 import { joinUrl, resolveStrategyBaseUrl } from '../strategy-config.utility';
-import { readBodyPrefix, readLimitedBody, parseMimeType } from '../limited-body.utility';
+import { parseMimeType, readBodyPrefix, readLimitedBody } from '../limited-body.utility';
 import { toRawSnapshotUrl, waybackTimestampToIso } from '../wayback-snapshot.utility';
 import { buildResultFromRawBody } from '../raw-body-result.utility';
 import { followRedirectsSafely } from '../safe-redirect.utility';
@@ -72,6 +72,17 @@ describe('resolveStrategyBaseUrl / joinUrl', () => {
 
   it('joins without doubling slashes', () => {
     expect(joinUrl('http://a/', '/b')).toBe('http://a/b');
+    expect(joinUrl('http://a', 'b')).toBe('http://a/b');
+    expect(joinUrl('http://a///', '///b/')).toBe('http://a/b/');
+  });
+
+  // 2026-11-29: the old trailing trim took 11 s on 200,000 slashes followed by a letter.
+  it('joins 200,000-slash parts in under 500 ms', () => {
+    const slashes = '/'.repeat(200_000);
+    const started = performance.now();
+    expect(joinUrl(`http://a${slashes}`, `${slashes}b`)).toBe('http://a/b');
+    expect(joinUrl(`${slashes}x`, 'b')).toBe(`${slashes}x/b`);
+    expect(performance.now() - started).toBeLessThan(500);
   });
 });
 

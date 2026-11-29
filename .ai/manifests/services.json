@@ -536,7 +536,7 @@
         "SearchProvider",
         "SearchRun"
       ],
-      "testFiles": 104,
+      "testFiles": 110,
       "testRunner": "vitest"
     },
     {

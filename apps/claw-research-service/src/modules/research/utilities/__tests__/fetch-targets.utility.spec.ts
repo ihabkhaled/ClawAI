@@ -16,6 +16,27 @@ describe('canonicalUrlKey', () => {
       canonicalUrlKey('https://example.com/b'),
     );
   });
+
+  it.each([
+    ['https://example.com', 'example.com'],
+    ['https://example.com/', 'example.com'],
+    ['https://example.com//', 'example.com'],
+    ['https://example.com/a//', 'example.com/a'],
+    ['https://example.com//a', 'example.com//a'],
+    ['https://example.com:8080/a/?b=1', 'example.com:8080/a?b=1'],
+  ])('trims only the trailing slashes of %s', (url, key) => {
+    expect(canonicalUrlKey(url)).toBe(key);
+  });
+
+  // 2026-11-29: the old `/\/+$/u` trim took 16 s on a 200,000-slash path followed by a letter.
+  it.each([
+    ['200,000 slashes and a letter', `https://example.com/${'/'.repeat(200_000)}a`],
+    ['200,000 trailing slashes', `https://example.com/a${'/'.repeat(200_000)}`],
+  ])('a path of %s takes under 500 ms', (_name, url) => {
+    const started = performance.now();
+    canonicalUrlKey(url);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
 });
 
 describe('selectFetchTargets', () => {
