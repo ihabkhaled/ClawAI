@@ -24,4 +24,5 @@ export const HIGHLIGHT_SSE_HEADERS: Readonly<Record<string, string>> = {
   'Cache-Control': 'no-cache, no-transform',
   Connection: 'keep-alive',
   'X-Accel-Buffering': 'no',
+  'X-Content-Type-Options': 'nosniff',
 };

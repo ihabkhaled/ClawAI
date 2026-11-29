@@ -27,7 +27,12 @@ export function parseStreamFrame(raw: string, jobId: string): HighlightStreamEve
   return valid ? (record as HighlightStreamEvent) : null;
 }
 
-/** One SSE frame: `id`, `event` (the type) and a single JSON data line. */
+/**
+ * One SSE frame: `id`, `event` (the type) and a single JSON data line. A `<` is written as its JSON
+ * escape: the parsed value is the same, and the bytes can never be read as markup.
+ */
 export function formatStreamFrame(event: HighlightStreamEvent): string {
-  return `id: ${event.id}\nevent: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
+  const frame = `id: ${event.id}\nevent: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
+  // eslint-disable-next-line unicorn/prefer-string-replace-all -- CodeQL reads only the regex form as an HTML escape
+  return frame.replace(/</g, '\\u003c');
 }
