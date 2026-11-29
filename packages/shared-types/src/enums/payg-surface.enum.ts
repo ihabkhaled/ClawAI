@@ -84,6 +84,20 @@ export enum PaygSurface {
    * Enhance never worked until 2026-11-29. Not free-allowance eligible.
    */
   LIVE_ENHANCE = 'LIVE_ENHANCE',
+  /**
+   * Highlight Studio platform work (live-service highlights): source minutes
+   * analysed and clip renditions produced. A fixed admin price in integer
+   * micro-USD (no tokens), one short hold per unit of work. Never free-allowance
+   * eligible. A separate surface from HIGHLIGHT_MODELS because one surface
+   * cannot be both fixed-price and token-priced.
+   */
+  HIGHLIGHT_STUDIO = 'HIGHLIGHT_STUDIO',
+  /**
+   * The models a user picked for a Highlight Studio job (judging and copy),
+   * priced per token like chat, on top of HIGHLIGHT_STUDIO and inside the job's
+   * approved maximum. Never free-allowance eligible.
+   */
+  HIGHLIGHT_MODELS = 'HIGHLIGHT_MODELS',
 }
 
 // Deliberately NOT a member: RESEARCH. Research enrichment reaches search SaaS

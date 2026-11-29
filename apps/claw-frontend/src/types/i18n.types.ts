@@ -5473,6 +5473,8 @@ export type TranslationDictionary = {
         TRANSCRIPTION_READ: string;
         LIVE_INTELLIGENCE: string;
         LIVE_ENHANCE: string;
+        HIGHLIGHT_STUDIO: string;
+        HIGHLIGHT_MODELS: string;
         VISION_HELPER: string;
         TTS: string;
       };
@@ -7425,6 +7427,7 @@ export type AdminModelCostsLocaleTranslation = AdminModelCostsNeedsPriceTranslat
     inputRate: string;
     outputRate: string;
     cachedInputRate: string;
+    audioInputRate: string;
     pricingSource: string;
     version: string;
     actions: string;
@@ -7448,6 +7451,8 @@ export type AdminModelCostsLocaleTranslation = AdminModelCostsNeedsPriceTranslat
     outputRate: string;
     cachedInputRate: string;
     cachedInputHelp: string;
+    audioInputRate: string;
+    audioInputHelp: string;
     costClass: string;
     ratePlaceholder: string;
     publishHelp: string;
@@ -7936,6 +7941,9 @@ export type NotificationsLocaleTranslation = {
     THREAD_CHANGE_DECLINED: NotificationKindTranslation;
     MCP_SERVER_APPROVED: NotificationKindTranslation;
     MCP_SERVER_REJECTED: NotificationKindTranslation;
+    HIGHLIGHTS_READY: NotificationKindTranslation;
+    HIGHLIGHTS_FAILED: NotificationKindTranslation;
+    YOUTUBE_REAUTH_REQUIRED: NotificationKindTranslation;
   };
   preferences: {
     title: string;

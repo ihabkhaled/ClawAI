@@ -5699,6 +5699,8 @@ export const es: TranslationDictionary = {
         TRANSCRIPTION_READ: 'Lectura de transcripción de audio/vídeo',
         LIVE_INTELLIGENCE: 'Live Intelligence (análisis de transmisiones en directo)',
         LIVE_ENHANCE: 'Mejora de tarjetas en directo (modelo elegido)',
+        HIGHLIGHT_STUDIO: 'Highlight Studio (procesamiento y renderizado)',
+        HIGHLIGHT_MODELS: 'Highlight Studio (modelos elegidos)',
         VISION_HELPER: 'Asistente de descripción de imágenes',
         THREADS: 'Publicaciones de Threads',
         TTS: 'Lectura en voz alta (texto a voz)',

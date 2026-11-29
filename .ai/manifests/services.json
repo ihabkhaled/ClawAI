@@ -125,7 +125,7 @@
         "UserPlanAssignment",
         "WeightedUsageRecord"
       ],
-      "testFiles": 269,
+      "testFiles": 271,
       "testRunner": "vitest"
     },
     {
@@ -315,6 +315,31 @@
       "port": 4022,
       "portSource": "shared-constants",
       "prismaModels": [
+        "HighlightAsset",
+        "HighlightCandidate",
+        "HighlightClip",
+        "HighlightJob",
+        "HighlightJobModel",
+        "HighlightModelCall",
+        "HighlightOauthState",
+        "HighlightObservation",
+        "HighlightPolicyVersion",
+        "HighlightProviderCost",
+        "HighlightPublication",
+        "HighlightRendition",
+        "HighlightResearchNote",
+        "HighlightRightsAttestation",
+        "HighlightSignalBucket",
+        "HighlightStageRun",
+        "HighlightTombstone",
+        "HighlightTranscriptSegment",
+        "HighlightUsageCharge",
+        "HighlightVote",
+        "HighlightWorkUnit",
+        "HighlightYoutubeAccount",
+        "HighlightYoutubeAppConfig",
+        "HighlightYoutubeQuotaDay",
+        "HighlightYoutubeUserQuotaDay",
         "LiveBillingState",
         "LiveEnhancement",
         "LiveFeedEvent",
@@ -332,7 +357,7 @@
         "LiveUsageMonth",
         "LiveViewerSession"
       ],
-      "testFiles": 100,
+      "testFiles": 111,
       "testRunner": "vitest"
     },
     {

@@ -1,3 +1,7 @@
+vi.mock('../../../../app/config/app.config', () => ({
+  AppConfig: { get: () => ({ LIVE_ROLE: 'api' }) },
+}));
+
 import { OrphanRunSweeperService } from '../orphan-run-sweeper.service';
 
 function build(lock: 'OK' | null, swept = 2) {

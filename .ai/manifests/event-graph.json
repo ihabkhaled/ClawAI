@@ -939,6 +939,18 @@
     },
     {
       "consumers": [],
+      "key": "HIGHLIGHT_JOB_FINISHED",
+      "pattern": "highlight.job_finished",
+      "producers": []
+    },
+    {
+      "consumers": [],
+      "key": "HIGHLIGHT_PUBLICATION_FINISHED",
+      "pattern": "highlight.publication_finished",
+      "producers": []
+    },
+    {
+      "consumers": [],
       "key": "IMAGE_FAILED",
       "pattern": "image.failed",
       "producers": [

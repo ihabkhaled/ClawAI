@@ -37,6 +37,11 @@ describe('rbac.constants', () => {
       expect(USER_DEFAULT_PERMISSIONS).not.toContain(Permission.ADMIN_LIVE_MANAGE);
     });
 
+    it('grants HIGHLIGHTS_USE to every signed-in USER and withholds ADMIN_HIGHLIGHTS_MANAGE', () => {
+      expect(USER_DEFAULT_PERMISSIONS).toContain(Permission.HIGHLIGHTS_USE);
+      expect(USER_DEFAULT_PERMISSIONS).not.toContain(Permission.ADMIN_HIGHLIGHTS_MANAGE);
+    });
+
     it('does NOT include any ADMIN_* permission (admin-only writes must stay locked)', () => {
       for (const perm of USER_DEFAULT_PERMISSIONS) {
         expect(perm.startsWith('ADMIN_')).toBe(false);
@@ -69,6 +74,12 @@ describe('rbac.constants', () => {
       const adminSeed = SYSTEM_ROLE_SEED.find((r) => r.slug === 'ADMIN');
       expect(adminSeed?.permissions).toContain(Permission.LIVE_USE);
       expect(adminSeed?.permissions).toContain(Permission.ADMIN_LIVE_MANAGE);
+    });
+
+    it('grants ADMIN both Highlight Studio permissions', () => {
+      const adminSeed = SYSTEM_ROLE_SEED.find((r) => r.slug === 'ADMIN');
+      expect(adminSeed?.permissions).toContain(Permission.HIGHLIGHTS_USE);
+      expect(adminSeed?.permissions).toContain(Permission.ADMIN_HIGHLIGHTS_MANAGE);
     });
 
     it('grants the USER role the USER_DEFAULT_PERMISSIONS set', () => {

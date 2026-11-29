@@ -1,3 +1,33 @@
+## Highlight Studio contracts (2026-11-29)
+
+The shared half of Highlight Studio (live-service `highlights` module, routes `/api/v1/highlights`).
+
+- **Enums** (`src/enums/highlight-*.enum.ts`): job, stage, stage status, pause reason, aspect, rendition
+  aspect, visibility, category and category pack, clip, rendition, publication, YouTube account status and
+  availability, `HighlightErrorCode` (every stable code, translated client-side), SSE `HighlightEventType`,
+  activity kind, agreement, boundary quality, verification status, moderation flag, media kind and
+  disposition, and `HighlightModelApiStyle` (platform model chains).
+- **Wire types** (`src/types/highlight-*.type.ts`): REST requests and responses (probe, estimate, jobs,
+  clips, media tokens, publications, YouTube accounts, config, admin), the versioned policy shape
+  (`HighlightPolicyConfig`, `HighlightPlanPolicy`) and the SSE frames (`HighlightStreamEvent`). Money is an
+  integer number of micro-USD; offsets are integer milliseconds.
+- **Billing:** `PaygSurface.HIGHLIGHT_STUDIO` is a fixed price (source minutes and renditions);
+  `PaygSurface.HIGHLIGHT_MODELS` is token-priced (the user's picks). Neither is free-allowance eligible.
+- **RBAC:** `Permission.HIGHLIGHTS_USE` (every user) and `Permission.ADMIN_HIGHLIGHTS_MANAGE` (admin).
+- **Events:** `highlight.job_finished` (`HighlightJobFinishedPayload`) and
+  `highlight.publication_finished` (`HighlightPublicationFinishedPayload`): ids, status and counts only.
+- **Notification kinds:** `HIGHLIGHTS_READY`, `HIGHLIGHTS_FAILED`, `YOUTUBE_REAUTH_REQUIRED`
+  (`HighlightNotificationParams`: a ready count only, never a title or any other text; the email and
+  in-app copy is fixed; `HIGHLIGHTS_FAILED` is sent only for FAILED).
+- **Feature gate:** `HIGHLIGHTS_USE` never opens the feature alone; the live-service policy does, on the
+  server. `featureEnabled: false` or `killSwitch` blocks new work (probe, estimate, create, resume,
+  re-render, publish) and stops running jobs, while a user's own job reads, clip downloads and deletes stay
+  allowed; `plans[slug].enabled: false` blocks creating new jobs only; `GET /highlights/config` always
+  works (lead decisions 2026-11-29). The frontend shows the nav only with `HIGHLIGHTS_USE` and
+  `config.featureAvailable`, and the create form only with `planAllowed`. The comments on `Permission` and
+  `HighlightConfigResponse` still say "every route except config" and are to be aligned by the jobs
+  package.
+
 ## Audio input fields (2026-11-29)
 
 `ModelCostRates.audioInputPerMillionMicroUsd` (optional; absent = the input rate),

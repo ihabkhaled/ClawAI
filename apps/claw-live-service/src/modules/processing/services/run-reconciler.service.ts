@@ -3,6 +3,7 @@ import { hostname } from 'node:os';
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 
 import { AppConfig } from '../../../app/config/app.config';
+import { currentRoleRunsLiveLoops } from '../../../common/utilities/live-role.utility';
 import { RECONCILE_INTERVAL_MS } from '../constants/processing.constants';
 import { ProcessingRunRepository } from '../repositories/processing-run.repository';
 import type { RunWorker } from '../workers/run-worker';
@@ -12,7 +13,8 @@ import { RunWorkerFactory } from './run-worker-factory.service';
  * Every 2 s, claims runs whose lease expired (PENDING/ACTIVE/DELAYED/STOPPING), up to
  * LIVE_WORKER_MAX_CONCURRENCY workers per replica (section 3). A crashed replica's runs
  * are taken over within one lease (15 s). On shutdown the workers stop and the leases are
- * released so another replica picks the runs up at once.
+ * released so another replica picks the runs up at once. Runs only for LIVE_ROLE api and all: a
+ * highlight-worker never claims a Live run.
  */
 @Injectable()
 export class RunReconcilerService implements OnModuleInit, OnModuleDestroy {
@@ -28,6 +30,12 @@ export class RunReconcilerService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
+    if (!currentRoleRunsLiveLoops()) {
+      this.logger.log(
+        'The Live run reconciler is off: this LIVE_ROLE does not run Live background work',
+      );
+      return;
+    }
     this.timer = setInterval(() => void this.tick(), RECONCILE_INTERVAL_MS);
     this.timer.unref();
   }

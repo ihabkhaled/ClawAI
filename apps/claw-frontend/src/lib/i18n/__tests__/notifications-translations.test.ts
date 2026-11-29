@@ -66,6 +66,21 @@ describe('notifications translations', () => {
     });
   });
 
+  it('keeps the Highlight Studio notification texts free of any title placeholder, in all 13 locales', () => {
+    // A Highlight notification carries a count only: a video or channel title is untrusted, and the
+    // row outlives the job the user deletes. So no text may take one.
+    const kinds = ['HIGHLIGHTS_READY', 'HIGHLIGHTS_FAILED', 'YOUTUBE_REAUTH_REQUIRED'] as const;
+    for (const locale of Object.values(Locale)) {
+      for (const kind of kinds) {
+        const copy = NOTIFICATIONS_TRANSLATIONS[locale].kinds[kind];
+        for (const text of [copy.title, copy.body]) {
+          expect(text.trim().length).toBeGreaterThan(0);
+          expect(text).not.toMatch(/\{[a-zA-Z]+\}/u);
+        }
+      }
+    }
+  });
+
   it('writes real translations, not the English text, for every other locale', () => {
     const english = NOTIFICATIONS_TRANSLATIONS[Locale.EN];
     for (const locale of Object.values(Locale)) {

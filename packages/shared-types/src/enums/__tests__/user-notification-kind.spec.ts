@@ -23,7 +23,7 @@ describe('UserNotificationKind', () => {
     }
   });
 
-  it('has exactly fourteen kinds, so a new one cannot slip in without a test and copy', () => {
-    expect(Object.values(UserNotificationKind)).toHaveLength(14);
+  it('has exactly seventeen kinds, so a new one cannot slip in without a test and copy', () => {
+    expect(Object.values(UserNotificationKind)).toHaveLength(17);
   });
 });

@@ -24,12 +24,13 @@ describe('Live AppModule', () => {
     const { AppModule } = await import('../app.module');
     const { HealthModule } = await import('../../modules/health/health.module');
     const { RedisModule } = await import('../../infrastructure/redis/redis.module');
+    const { HighlightsModule } = await import('../../modules/highlights/highlights.module');
     const imports = Reflect.getMetadata('imports', AppModule) as unknown[];
     const providers = Reflect.getMetadata('providers', AppModule) as Array<{
       useClass?: unknown;
     }>;
 
-    expect(imports).toEqual(expect.arrayContaining([HealthModule, RedisModule]));
+    expect(imports).toEqual(expect.arrayContaining([HealthModule, RedisModule, HighlightsModule]));
     expect(providers.some((provider) => provider.useClass === AuthGuard)).toBe(true);
     expect(providers.some((provider) => provider.useClass === SessionRevocationGuard)).toBe(true);
   });

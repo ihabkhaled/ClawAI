@@ -60,6 +60,28 @@ describe('buildNotificationRowText', () => {
   });
 });
 
+describe('buildNotificationRowText for Highlight Studio kinds', () => {
+  const t = (key: string, params?: Record<string, string | number>): string =>
+    `${key}|${JSON.stringify(params ?? {})}`;
+
+  it.each([
+    UserNotificationKind.HIGHLIGHTS_READY,
+    UserNotificationKind.HIGHLIGHTS_FAILED,
+    UserNotificationKind.YOUTUBE_REAUTH_REQUIRED,
+  ])('shows the fixed %s text with no subject line (a count only, never a title)', (kind) => {
+    const text = buildNotificationRowText(
+      item({ kind, link: '/highlights/job1', params: { readyCount: '3' } }),
+      t,
+      'en',
+      NOW,
+    );
+    expect(text.kind).toBe(kind);
+    expect(text.title).toContain(`notifications.kinds.${kind}.title`);
+    expect(text.subject).toBeNull();
+    expect(text.title).toContain('"title":""');
+  });
+});
+
 describe('buildNotificationRowText for community kinds', () => {
   const t = (key: string, params?: Record<string, string | number>): string =>
     `${key}|${JSON.stringify(params ?? {})}`;

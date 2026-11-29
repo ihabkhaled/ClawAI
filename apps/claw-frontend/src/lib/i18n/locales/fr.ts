@@ -5733,6 +5733,8 @@ export const fr: TranslationDictionary = {
         TRANSCRIPTION_READ: 'Lecture de transcription audio/vidéo',
         LIVE_INTELLIGENCE: 'Live Intelligence (analyse de flux en direct)',
         LIVE_ENHANCE: 'Amélioration d’une carte en direct (modèle choisi)',
+        HIGHLIGHT_STUDIO: 'Highlight Studio (traitement et rendu)',
+        HIGHLIGHT_MODELS: 'Highlight Studio (modèles choisis)',
         VISION_HELPER: "Assistant de description d'images",
         THREADS: 'Publications Threads',
         TTS: 'Lecture à voix haute (synthèse vocale)',

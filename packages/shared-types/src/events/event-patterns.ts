@@ -69,6 +69,12 @@ export enum EventPattern {
   // ends (live-service -> audit-service; consumers must tolerate redelivery).
   // Carries ids, timings and totals only, never transcript or summary text.
   LIVE_RUN_ENDED = 'live.run_ended',
+  // Highlight Studio (live-service -> audit-service). Published once per job that
+  // reaches a terminal state and once per YouTube upload that ends, retried from
+  // a pending marker (consumers must tolerate redelivery). Ids, status and counts
+  // only: never a URL, title, transcript or token.
+  HIGHLIGHT_JOB_FINISHED = 'highlight.job_finished',
+  HIGHLIGHT_PUBLICATION_FINISHED = 'highlight.publication_finished',
   // Any service asks auth-service to tell one user something: in-app, email and push.
   USER_NOTIFICATION_REQUESTED = 'user.notification_requested',
   MEMORY_EXTRACTED = 'memory.extracted',

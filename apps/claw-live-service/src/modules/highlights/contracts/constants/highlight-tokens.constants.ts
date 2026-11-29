@@ -1,0 +1,42 @@
+// Nest injection tokens of the Highlight Studio ports (contracts/ports). The sub-module named in
+// each comment provides AND exports the token; it is @Global, so no consumer imports it.
+
+/** engine: HighlightStageRegistryPort. */
+export const HIGHLIGHT_STAGE_REGISTRY = Symbol('HIGHLIGHT_STAGE_REGISTRY');
+/** engine: HighlightEngineHealthPort (read by GET /health; an optional dependency of Live's HealthService). */
+export const HIGHLIGHT_ENGINE_HEALTH_PORT = Symbol('HIGHLIGHT_ENGINE_HEALTH_PORT');
+/** engine: HighlightFencedWriterPort. */
+export const HIGHLIGHT_FENCED_WRITER = Symbol('HIGHLIGHT_FENCED_WRITER');
+/** realtime: EventPort. */
+export const HIGHLIGHT_EVENT_PORT = Symbol('HIGHLIGHT_EVENT_PORT');
+/** policy: HighlightPolicyPort. */
+export const HIGHLIGHT_POLICY_PORT = Symbol('HIGHLIGHT_POLICY_PORT');
+/** jobs: JobViewPort. */
+export const HIGHLIGHT_JOB_VIEW_PORT = Symbol('HIGHLIGHT_JOB_VIEW_PORT');
+/** jobs: RightsPort. */
+export const HIGHLIGHT_RIGHTS_PORT = Symbol('HIGHLIGHT_RIGHTS_PORT');
+/**
+ * retention: HighlightUserPurgePort (an optional dependency of Live's DeletionService, which calls it
+ * from the one user.deleted handler).
+ */
+export const HIGHLIGHT_USER_PURGE_PORT = Symbol('HIGHLIGHT_USER_PURGE_PORT');
+/** retention: DeletionPort. */
+export const HIGHLIGHT_DELETION_PORT = Symbol('HIGHLIGHT_DELETION_PORT');
+/** billing: ChargePort. */
+export const HIGHLIGHT_CHARGE_PORT = Symbol('HIGHLIGHT_CHARGE_PORT');
+/** billing: EstimatePort. */
+export const HIGHLIGHT_ESTIMATE_PORT = Symbol('HIGHLIGHT_ESTIMATE_PORT');
+/** models: ModelGatewayPort. */
+export const HIGHLIGHT_MODEL_GATEWAY_PORT = Symbol('HIGHLIGHT_MODEL_GATEWAY_PORT');
+/** media: SourceProbePort. */
+export const HIGHLIGHT_SOURCE_PROBE_PORT = Symbol('HIGHLIGHT_SOURCE_PROBE_PORT');
+/** media: MediaWorkspacePort. */
+export const HIGHLIGHT_MEDIA_WORKSPACE_PORT = Symbol('HIGHLIGHT_MEDIA_WORKSPACE_PORT');
+/** media: MediaToolPort. */
+export const HIGHLIGHT_MEDIA_TOOL_PORT = Symbol('HIGHLIGHT_MEDIA_TOOL_PORT');
+/** research: ResearchPort. */
+export const HIGHLIGHT_RESEARCH_PORT = Symbol('HIGHLIGHT_RESEARCH_PORT');
+/** delivery: ClipStorePort. */
+export const HIGHLIGHT_CLIP_STORE_PORT = Symbol('HIGHLIGHT_CLIP_STORE_PORT');
+/** youtube: PublicationPort. */
+export const HIGHLIGHT_PUBLICATION_PORT = Symbol('HIGHLIGHT_PUBLICATION_PORT');

@@ -309,5 +309,50 @@ export const ES_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'Recibes este mensaje porque añadiste un servidor MCP en ClawAI. Puedes desactivar estos correos en los ajustes de notificaciones.',
     },
+    [AuthEmailKind.HIGHLIGHTS_READY]: {
+      subject: 'Tus clips destacados están listos',
+      preheader: 'Abre Highlight Studio para verlos y descargarlos.',
+      heading: 'Tus clips destacados están listos',
+      intro: 'Highlight Studio terminó tu trabajo.',
+      bodyLines: [
+        'Previsualiza tus clips, edita sus títulos y etiquetas y descárgalos. Los clips se guardan durante un tiempo limitado, así que guarda los que quieras conservar.',
+      ],
+      actionLabel: 'Abrir mis clips destacados',
+      fallbackNote:
+        'Si el botón no funciona, copie la dirección que figura a continuación en su navegador:',
+      expiryNote: null,
+      securityNote:
+        'Recibes este mensaje porque iniciaste un trabajo en Highlight Studio en ClawAI. Puedes desactivar estos correos en los ajustes de notificaciones.',
+    },
+    [AuthEmailKind.HIGHLIGHTS_FAILED]: {
+      subject: 'Tu trabajo de clips no generó ningún clip',
+      preheader: 'Abre el trabajo para ver qué ocurrió.',
+      heading: 'No se creó ningún clip',
+      intro: 'Highlight Studio no pudo crear clips a partir de tu video.',
+      bodyLines: [
+        'Abre el trabajo para ver el motivo. Puedes iniciar uno nuevo con otro vídeo u otros ajustes.',
+      ],
+      actionLabel: 'Abrir el trabajo',
+      fallbackNote:
+        'Si el botón no funciona, copie la dirección que figura a continuación en su navegador:',
+      expiryNote: null,
+      securityNote:
+        'Recibes este mensaje porque iniciaste un trabajo en Highlight Studio en ClawAI. Puedes desactivar estos correos en los ajustes de notificaciones.',
+    },
+    [AuthEmailKind.YOUTUBE_REAUTH_REQUIRED]: {
+      subject: 'Vuelve a conectar tu canal de YouTube',
+      preheader: 'Las subidas están en pausa hasta que vuelvas a conectarlo.',
+      heading: 'Tu canal de YouTube debe volver a conectarse',
+      intro: 'ClawAI ya no puede acceder a tu canal de YouTube vinculado.',
+      bodyLines: [
+        'Las subidas que esperan a este canal están en pausa. Vuelve a conectarlo en Highlight Studio para continuar. Tus clips se pueden seguir descargando.',
+      ],
+      actionLabel: 'Volver a conectar YouTube',
+      fallbackNote:
+        'Si el botón no funciona, copie la dirección que figura a continuación en su navegador:',
+      expiryNote: null,
+      securityNote:
+        'Recibes este mensaje porque vinculaste un canal de YouTube a Highlight Studio en ClawAI. Puedes desactivar estos correos en los ajustes de notificaciones.',
+    },
   },
 };

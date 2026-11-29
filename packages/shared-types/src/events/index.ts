@@ -8,6 +8,11 @@ export type {
 } from './thread-generation-events.types';
 export type { LiveRunEndedPayload } from './live-events.types';
 export type {
+  HighlightJobFinishedPayload,
+  HighlightPublicationFinishedPayload,
+} from './highlight-events.types';
+export type {
+  HighlightNotificationParams,
   ThreadCommunityNotificationParams,
   UserNotificationRequestedPayload,
 } from './user-notification-events.types';

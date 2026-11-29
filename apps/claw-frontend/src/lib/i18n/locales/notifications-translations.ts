@@ -5,13 +5,15 @@ import type { NotificationsLocaleTranslation } from '@/types/i18n.types';
  * In-app notifications (the bell in the top bar and the notification settings), in all 13
  * locales. One file, like usage-analytics-translations.ts: each locale file imports from here,
  * so a missing locale is a compile error. Real translations, not English placeholders.
- * `{placeholders}` must be kept as they are; "Thread" is the product's own word.
+ * `{placeholders}` must be kept as they are; "Thread" is the product's own word. The empty state and
+ * the settings line stay generic: Threads and Highlight Studio both notify (2026-11-29).
  */
 export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTranslation> = {
   [Locale.EN]: {
     bellLabel: 'Notifications',
     title: 'Notifications',
-    empty: 'Nothing new yet. We will tell you here when a Thread is ready, published or fails.',
+    empty:
+      'Nothing new yet. We will tell you here when something you started is ready or needs you.',
     loading: 'Loading…',
     error: 'Could not load notifications.',
     retry: 'Try again',
@@ -76,10 +78,22 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Your MCP server was not approved',
         body: 'Reason: {excerpt}',
       },
+      HIGHLIGHTS_READY: {
+        title: 'Your highlight clips are ready',
+        body: 'Open Highlight Studio to preview and download them.',
+      },
+      HIGHLIGHTS_FAILED: {
+        title: 'Your highlight job made no clips',
+        body: 'Open the job to see what happened.',
+      },
+      YOUTUBE_REAUTH_REQUIRED: {
+        title: 'Reconnect your YouTube channel',
+        body: 'Uploads are on hold until you reconnect.',
+      },
     },
     preferences: {
       title: 'Notifications',
-      description: 'Choose how we tell you when a Thread is ready, published or fails.',
+      description: 'Choose how we tell you when something you started is ready or needs you.',
       inApp: 'In the app',
       inAppHint: 'A bell in the top bar.',
       email: 'By email',
@@ -95,7 +109,7 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
   [Locale.AR]: {
     bellLabel: 'الإشعارات',
     title: 'الإشعارات',
-    empty: 'لا جديد حتى الآن. سنخبرك هنا عندما يصبح Thread جاهزًا أو يُنشر أو يتعذّر إكماله.',
+    empty: 'لا جديد حتى الآن. سنخبرك هنا عندما يجهز شيء بدأته أو يحتاج إليك.',
     loading: 'جارٍ التحميل…',
     error: 'تعذّر تحميل الإشعارات.',
     retry: 'حاول مرة أخرى',
@@ -160,10 +174,22 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'لم تتم الموافقة على خادم MCP الخاص بك',
         body: 'السبب: {excerpt}',
       },
+      HIGHLIGHTS_READY: {
+        title: 'مقاطعك المميزة جاهزة',
+        body: 'افتح Highlight Studio لمعاينتها وتنزيلها.',
+      },
+      HIGHLIGHTS_FAILED: {
+        title: 'لم تُنتج مهمتك أي مقطع',
+        body: 'افتح المهمة لمعرفة ما حدث.',
+      },
+      YOUTUBE_REAUTH_REQUIRED: {
+        title: 'أعد ربط قناتك على YouTube',
+        body: 'عمليات الرفع متوقفة مؤقتًا حتى تعيد الربط.',
+      },
     },
     preferences: {
       title: 'الإشعارات',
-      description: 'اختر كيف نخبرك عندما يصبح Thread جاهزًا أو يُنشر أو يتعذّر إكماله.',
+      description: 'اختر كيف نخبرك عندما يجهز شيء بدأته أو يحتاج إليك.',
       inApp: 'داخل التطبيق',
       inAppHint: 'جرس في الشريط العلوي.',
       email: 'بالبريد الإلكتروني',
@@ -179,7 +205,7 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
     bellLabel: 'Notifications',
     title: 'Notifications',
     empty:
-      'Rien de nouveau. Nous vous le dirons ici quand un Thread sera prêt, publié ou en échec.',
+      'Rien de nouveau pour l’instant. Nous vous préviendrons ici quand quelque chose que vous avez lancé sera prêt ou aura besoin de vous.',
     loading: 'Chargement…',
     error: 'Impossible de charger les notifications.',
     retry: 'Réessayer',
@@ -244,11 +270,23 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: "Votre serveur MCP n'a pas été approuvé",
         body: 'Raison : {excerpt}',
       },
+      HIGHLIGHTS_READY: {
+        title: 'Vos clips marquants sont prêts',
+        body: 'Ouvrez Highlight Studio pour les prévisualiser et les télécharger.',
+      },
+      HIGHLIGHTS_FAILED: {
+        title: 'Votre tâche n’a produit aucun clip',
+        body: 'Ouvrez la tâche pour voir ce qui s’est passé.',
+      },
+      YOUTUBE_REAUTH_REQUIRED: {
+        title: 'Reconnectez votre chaîne YouTube',
+        body: 'Les envois sont suspendus jusqu’à la reconnexion.',
+      },
     },
     preferences: {
       title: 'Notifications',
       description:
-        'Choisissez comment nous vous prévenons quand un Thread est prêt, publié ou en échec.',
+        'Choisissez comment nous vous prévenons quand quelque chose que vous avez lancé est prêt ou a besoin de vous.',
       inApp: 'Dans l’application',
       inAppHint: 'Une cloche dans la barre du haut.',
       email: 'Par e-mail',
@@ -264,7 +302,8 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
   [Locale.IT]: {
     bellLabel: 'Notifiche',
     title: 'Notifiche',
-    empty: 'Niente di nuovo. Ti avviseremo qui quando un Thread sarà pronto, pubblicato o fallito.',
+    empty:
+      'Ancora nessuna novità. Ti avviseremo qui quando qualcosa che hai avviato sarà pronto o avrà bisogno di te.',
     loading: 'Caricamento…',
     error: 'Impossibile caricare le notifiche.',
     retry: 'Riprova',
@@ -329,10 +368,23 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Il tuo server MCP non è stato approvato',
         body: 'Motivo: {excerpt}',
       },
+      HIGHLIGHTS_READY: {
+        title: 'Le tue clip migliori sono pronte',
+        body: 'Apri Highlight Studio per vederle in anteprima e scaricarle.',
+      },
+      HIGHLIGHTS_FAILED: {
+        title: 'Il tuo lavoro non ha prodotto clip',
+        body: 'Apri il lavoro per vedere cosa è successo.',
+      },
+      YOUTUBE_REAUTH_REQUIRED: {
+        title: 'Ricollega il tuo canale YouTube',
+        body: 'I caricamenti sono in pausa finché non lo ricolleghi.',
+      },
     },
     preferences: {
       title: 'Notifiche',
-      description: 'Scegli come avvisarti quando un Thread è pronto, pubblicato o fallito.',
+      description:
+        'Scegli come avvisarti quando qualcosa che hai avviato è pronto o ha bisogno di te.',
       inApp: 'Nell’app',
       inAppHint: 'Una campanella nella barra in alto.',
       email: 'Per e-mail',
@@ -349,7 +401,7 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
     bellLabel: 'Benachrichtigungen',
     title: 'Benachrichtigungen',
     empty:
-      'Noch nichts Neues. Wir sagen dir hier Bescheid, wenn ein Thread fertig, veröffentlicht oder fehlgeschlagen ist.',
+      'Noch nichts Neues. Wir sagen dir hier Bescheid, wenn etwas, das du gestartet hast, fertig ist oder dich braucht.',
     loading: 'Wird geladen…',
     error: 'Benachrichtigungen konnten nicht geladen werden.',
     retry: 'Erneut versuchen',
@@ -414,11 +466,23 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Ihr MCP-Server wurde nicht genehmigt',
         body: 'Grund: {excerpt}',
       },
+      HIGHLIGHTS_READY: {
+        title: 'Ihre Highlight-Clips sind fertig',
+        body: 'Öffnen Sie Highlight Studio, um sie anzusehen und herunterzuladen.',
+      },
+      HIGHLIGHTS_FAILED: {
+        title: 'Ihr Highlight-Auftrag hat keine Clips erzeugt',
+        body: 'Öffnen Sie den Auftrag, um zu sehen, was passiert ist.',
+      },
+      YOUTUBE_REAUTH_REQUIRED: {
+        title: 'Verbinden Sie Ihren YouTube-Kanal erneut',
+        body: 'Uploads sind angehalten, bis Sie sich erneut verbinden.',
+      },
     },
     preferences: {
       title: 'Benachrichtigungen',
       description:
-        'Lege fest, wie wir dir Bescheid geben, wenn ein Thread fertig, veröffentlicht oder fehlgeschlagen ist.',
+        'Wähle, wie wir dir Bescheid geben, wenn etwas, das du gestartet hast, fertig ist oder dich braucht.',
       inApp: 'In der App',
       inAppHint: 'Eine Glocke in der oberen Leiste.',
       email: 'Per E-Mail',
@@ -435,7 +499,8 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
   [Locale.ES]: {
     bellLabel: 'Notificaciones',
     title: 'Notificaciones',
-    empty: 'Nada nuevo todavía. Te avisaremos aquí cuando un Thread esté listo, publicado o falle.',
+    empty:
+      'Nada nuevo por ahora. Te avisaremos aquí cuando algo que iniciaste esté listo o te necesite.',
     loading: 'Cargando…',
     error: 'No se pudieron cargar las notificaciones.',
     retry: 'Reintentar',
@@ -500,10 +565,22 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Tu servidor MCP no fue aprobado',
         body: 'Motivo: {excerpt}',
       },
+      HIGHLIGHTS_READY: {
+        title: 'Tus clips destacados están listos',
+        body: 'Abre Highlight Studio para verlos y descargarlos.',
+      },
+      HIGHLIGHTS_FAILED: {
+        title: 'Tu trabajo de clips no generó ningún clip',
+        body: 'Abre el trabajo para ver qué ocurrió.',
+      },
+      YOUTUBE_REAUTH_REQUIRED: {
+        title: 'Vuelve a conectar tu canal de YouTube',
+        body: 'Las subidas están en pausa hasta que vuelvas a conectarlo.',
+      },
     },
     preferences: {
       title: 'Notificaciones',
-      description: 'Elige cómo te avisamos cuando un Thread esté listo, publicado o falle.',
+      description: 'Elige cómo te avisamos cuando algo que iniciaste esté listo o te necesite.',
       inApp: 'En la aplicación',
       inAppHint: 'Una campana en la barra superior.',
       email: 'Por correo',
@@ -520,7 +597,7 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
     bellLabel: 'Notificações',
     title: 'Notificações',
     empty:
-      'Nada de novo ainda. Avisaremos aqui quando um Thread estiver pronto, publicado ou falhar.',
+      'Nada de novo por enquanto. Avisaremos aqui quando algo que você iniciou estiver pronto ou precisar de você.',
     loading: 'Carregando…',
     error: 'Não foi possível carregar as notificações.',
     retry: 'Tentar de novo',
@@ -585,10 +662,23 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'O seu servidor MCP não foi aprovado',
         body: 'Motivo: {excerpt}',
       },
+      HIGHLIGHTS_READY: {
+        title: 'Os seus clipes em destaque estão prontos',
+        body: 'Abra o Highlight Studio para os pré-visualizar e transferir.',
+      },
+      HIGHLIGHTS_FAILED: {
+        title: 'A sua tarefa não produziu clipes',
+        body: 'Abra a tarefa para ver o que aconteceu.',
+      },
+      YOUTUBE_REAUTH_REQUIRED: {
+        title: 'Volte a ligar o seu canal do YouTube',
+        body: 'Os carregamentos estão em pausa até voltar a ligar.',
+      },
     },
     preferences: {
       title: 'Notificações',
-      description: 'Escolha como avisamos quando um Thread estiver pronto, publicado ou falhar.',
+      description:
+        'Escolha como avisamos você quando algo que você iniciou estiver pronto ou precisar de você.',
       inApp: 'No aplicativo',
       inAppHint: 'Um sino na barra superior.',
       email: 'Por e-mail',
@@ -605,7 +695,7 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
     bellLabel: 'Уведомления',
     title: 'Уведомления',
     empty:
-      'Пока ничего нового. Мы сообщим здесь, когда Thread будет готов, опубликован или не удастся.',
+      'Пока ничего нового. Мы сообщим здесь, когда то, что вы запустили, будет готово или потребует вашего участия.',
     loading: 'Загрузка…',
     error: 'Не удалось загрузить уведомления.',
     retry: 'Повторить',
@@ -670,10 +760,23 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Ваш MCP-сервер не одобрен',
         body: 'Причина: {excerpt}',
       },
+      HIGHLIGHTS_READY: {
+        title: 'Ваши клипы-хайлайты готовы',
+        body: 'Откройте Highlight Studio, чтобы просмотреть и скачать их.',
+      },
+      HIGHLIGHTS_FAILED: {
+        title: 'Ваша задача не создала ни одного клипа',
+        body: 'Откройте задачу, чтобы узнать, что произошло.',
+      },
+      YOUTUBE_REAUTH_REQUIRED: {
+        title: 'Подключите канал YouTube заново',
+        body: 'Загрузки приостановлены, пока вы не подключите его снова.',
+      },
     },
     preferences: {
       title: 'Уведомления',
-      description: 'Выберите, как сообщать вам, когда Thread готов, опубликован или не удался.',
+      description:
+        'Выберите, как сообщать вам, когда то, что вы запустили, готово или требует вашего участия.',
       inApp: 'В приложении',
       inAppHint: 'Колокольчик в верхней панели.',
       email: 'По электронной почте',
@@ -689,7 +792,7 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
   [Locale.ZH]: {
     bellLabel: '通知',
     title: '通知',
-    empty: '暂时没有新消息。当 Thread 准备好、已发布或失败时，我们会在这里告诉你。',
+    empty: '暂时没有新消息。你发起的任务完成或需要你处理时，我们会在这里通知你。',
     loading: '加载中…',
     error: '无法加载通知。',
     retry: '重试',
@@ -754,10 +857,22 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: '你的 MCP 服务器未获批准',
         body: '原因：{excerpt}',
       },
+      HIGHLIGHTS_READY: {
+        title: '你的精彩片段已准备好',
+        body: '打开 Highlight Studio 即可预览和下载。',
+      },
+      HIGHLIGHTS_FAILED: {
+        title: '你的任务没有生成任何片段',
+        body: '打开任务查看发生了什么。',
+      },
+      YOUTUBE_REAUTH_REQUIRED: {
+        title: '请重新连接你的 YouTube 频道',
+        body: '在你重新连接之前，上传会暂停。',
+      },
     },
     preferences: {
       title: '通知',
-      description: '选择当 Thread 准备好、已发布或失败时，我们如何通知你。',
+      description: '选择当你发起的任务完成或需要你处理时，我们如何通知你。',
       inApp: '应用内',
       inAppHint: '顶部栏中的铃铛。',
       email: '通过邮件',
@@ -772,7 +887,8 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
   [Locale.JA]: {
     bellLabel: '通知',
     title: '通知',
-    empty: 'まだ新しいものはありません。Thread の準備完了・公開・失敗をここでお知らせします。',
+    empty:
+      'まだ新しいお知らせはありません。始めた作業が完了したときや、対応が必要なときにここでお知らせします。',
     loading: '読み込み中…',
     error: '通知を読み込めませんでした。',
     retry: '再試行',
@@ -837,10 +953,22 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'MCP サーバーは承認されませんでした',
         body: '理由: {excerpt}',
       },
+      HIGHLIGHTS_READY: {
+        title: 'ハイライトクリップの準備ができました',
+        body: 'Highlight Studio を開いてプレビューとダウンロードができます。',
+      },
+      HIGHLIGHTS_FAILED: {
+        title: 'ハイライトのジョブでクリップが作成されませんでした',
+        body: 'ジョブを開いて状況を確認してください。',
+      },
+      YOUTUBE_REAUTH_REQUIRED: {
+        title: 'YouTube チャンネルを再接続してください',
+        body: '再接続するまでアップロードは保留されます。',
+      },
     },
     preferences: {
       title: '通知',
-      description: 'Thread の準備完了・公開・失敗をどのようにお知らせするかを選びます。',
+      description: '始めた作業が完了したときや、対応が必要なときのお知らせ方法を選んでください。',
       inApp: 'アプリ内',
       inAppHint: '上部バーのベルで表示します。',
       email: 'メール',
@@ -856,7 +984,7 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
   [Locale.HI]: {
     bellLabel: 'सूचनाएँ',
     title: 'सूचनाएँ',
-    empty: 'अभी कुछ नया नहीं है। Thread तैयार, प्रकाशित या विफल होने पर हम यहीं बताएँगे।',
+    empty: 'अभी कुछ नया नहीं है। आपका शुरू किया कोई काम तैयार होने या आपकी ज़रूरत होने पर हम आपको यहीं बताएँगे।',
     loading: 'लोड हो रहा है…',
     error: 'सूचनाएँ लोड नहीं हो सकीं।',
     retry: 'फिर कोशिश करें',
@@ -921,10 +1049,22 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'आपका MCP सर्वर स्वीकृत नहीं हुआ',
         body: 'कारण: {excerpt}',
       },
+      HIGHLIGHTS_READY: {
+        title: 'आपके हाइलाइट क्लिप तैयार हैं',
+        body: 'उन्हें देखने और डाउनलोड करने के लिए Highlight Studio खोलें।',
+      },
+      HIGHLIGHTS_FAILED: {
+        title: 'आपके हाइलाइट काम से कोई क्लिप नहीं बना',
+        body: 'क्या हुआ, यह देखने के लिए काम खोलें।',
+      },
+      YOUTUBE_REAUTH_REQUIRED: {
+        title: 'अपना YouTube चैनल दोबारा जोड़ें',
+        body: 'दोबारा जोड़ने तक अपलोड रुके हुए हैं।',
+      },
     },
     preferences: {
       title: 'सूचनाएँ',
-      description: 'चुनें कि Thread तैयार, प्रकाशित या विफल होने पर हम आपको कैसे बताएँ।',
+      description: 'चुनें कि आपका शुरू किया कोई काम तैयार होने या आपकी ज़रूरत होने पर हम आपको कैसे बताएँ।',
       inApp: 'ऐप में',
       inAppHint: 'ऊपरी बार में एक घंटी।',
       email: 'ईमेल से',
@@ -939,7 +1079,7 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
   [Locale.TH]: {
     bellLabel: 'การแจ้งเตือน',
     title: 'การแจ้งเตือน',
-    empty: 'ยังไม่มีอะไรใหม่ เราจะแจ้งที่นี่เมื่อ Thread พร้อม เผยแพร่ หรือล้มเหลว',
+    empty: 'ยังไม่มีอะไรใหม่ เราจะแจ้งคุณที่นี่เมื่อสิ่งที่คุณเริ่มไว้พร้อมแล้วหรือต้องการให้คุณดำเนินการ',
     loading: 'กำลังโหลด…',
     error: 'โหลดการแจ้งเตือนไม่ได้',
     retry: 'ลองอีกครั้ง',
@@ -1004,10 +1144,22 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'เซิร์ฟเวอร์ MCP ของคุณไม่ได้รับการอนุมัติ',
         body: 'เหตุผล: {excerpt}',
       },
+      HIGHLIGHTS_READY: {
+        title: 'คลิปไฮไลต์ของคุณพร้อมแล้ว',
+        body: 'เปิด Highlight Studio เพื่อดูตัวอย่างและดาวน์โหลด',
+      },
+      HIGHLIGHTS_FAILED: {
+        title: 'งานไฮไลต์ของคุณไม่ได้สร้างคลิปใดเลย',
+        body: 'เปิดงานเพื่อดูว่าเกิดอะไรขึ้น',
+      },
+      YOUTUBE_REAUTH_REQUIRED: {
+        title: 'เชื่อมต่อช่อง YouTube ของคุณอีกครั้ง',
+        body: 'การอัปโหลดถูกพักไว้จนกว่าคุณจะเชื่อมต่อใหม่',
+      },
     },
     preferences: {
       title: 'การแจ้งเตือน',
-      description: 'เลือกวิธีที่เราแจ้งคุณเมื่อ Thread พร้อม เผยแพร่ หรือล้มเหลว',
+      description: 'เลือกวิธีที่เราจะแจ้งคุณเมื่อสิ่งที่คุณเริ่มไว้พร้อมแล้วหรือต้องการให้คุณดำเนินการ',
       inApp: 'ในแอป',
       inAppHint: 'กระดิ่งในแถบด้านบน',
       email: 'ทางอีเมล',
@@ -1022,7 +1174,8 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
   [Locale.FA]: {
     bellLabel: 'اعلان‌ها',
     title: 'اعلان‌ها',
-    empty: 'هنوز چیز تازه‌ای نیست. وقتی Thread آماده، منتشر یا ناموفق شود همین‌جا خبرتان می‌کنیم.',
+    empty:
+      'هنوز خبر تازه‌ای نیست. وقتی کاری که شروع کرده‌اید آماده شد یا به شما نیاز داشت، همین‌جا خبرتان می‌کنیم.',
     loading: 'در حال بارگذاری…',
     error: 'بارگذاری اعلان‌ها ممکن نشد.',
     retry: 'دوباره تلاش کنید',
@@ -1087,10 +1240,23 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'سرور MCP شما تأیید نشد',
         body: 'دلیل: {excerpt}',
       },
+      HIGHLIGHTS_READY: {
+        title: 'کلیپ‌های برجسته شما آماده است',
+        body: 'برای پیش‌نمایش و دانلود، Highlight Studio را باز کنید.',
+      },
+      HIGHLIGHTS_FAILED: {
+        title: 'کار کلیپ‌سازی شما هیچ کلیپی نساخت',
+        body: 'کار را باز کنید تا ببینید چه شد.',
+      },
+      YOUTUBE_REAUTH_REQUIRED: {
+        title: 'کانال یوتیوب خود را دوباره متصل کنید',
+        body: 'تا زمان اتصال دوباره، آپلودها متوقف است.',
+      },
     },
     preferences: {
       title: 'اعلان‌ها',
-      description: 'انتخاب کنید وقتی Thread آماده، منتشر یا ناموفق شد چگونه خبرتان کنیم.',
+      description:
+        'انتخاب کنید وقتی کاری که شروع کرده‌اید آماده شد یا به شما نیاز داشت، چگونه خبرتان کنیم.',
       inApp: 'در برنامه',
       inAppHint: 'یک زنگ در نوار بالا.',
       email: 'با ایمیل',

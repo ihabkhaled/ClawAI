@@ -1,0 +1,375 @@
+{
+  "description": "Highlight Studio test corpus for owner requirement R12 (more than 10 videos from different platforms). Read by scripts/qa/live-highlight-studio.mjs and explained in docs/09-testing/highlight-studio-test-corpus.md. Every entry is a public recorded video that is clearly fine to analyse: a first-party Creative Commons upload, a public-domain work, or an official public upload by the rights holder. Clips made from them are for local QA only and are never uploaded.",
+  "verifiedAt": "2026-11-29",
+  "verifiedWith": "POST /api/v1/live/sources/resolve on the local stack as the admin, 2026-11-29: all 18 links answered 200 RECORDED (live-service image, yt-dlp 2026.10.26)",
+  "entries": [
+    {
+      "id": "HS01",
+      "url": "https://www.youtube.com/watch?v=f2pTkW-1JkE",
+      "platform": "YOUTUBE",
+      "sourceKind": "YOUTUBE",
+      "kind": "RECORDED",
+      "durationSeconds": 468,
+      "portrait": false,
+      "title": "Character Rigging - Blender 2.80 Fundamentals",
+      "uploader": "Blender (official channel)",
+      "licence": "CC BY: YouTube licence field reads Creative Commons Attribution",
+      "content": ["tutorial"],
+      "spokenLanguage": "en",
+      "job": {
+        "outputLanguage": "es",
+        "aspect": "LANDSCAPE",
+        "clipCount": 3,
+        "categories": ["PRACTICAL_TIP", "LIVE_DEMO", "INFORMATIVE"]
+      }
+    },
+    {
+      "id": "HS02",
+      "url": "https://www.youtube.com/watch?v=i2H63TbgZw0",
+      "platform": "YOUTUBE",
+      "sourceKind": "YOUTUBE",
+      "kind": "RECORDED",
+      "durationSeconds": 241,
+      "portrait": false,
+      "title": "A Salute to the Armed Forces of the United States of America - Thomas Knox - U.S. Marine Band",
+      "uploader": "United States Marine Band (official channel)",
+      "licence": "Public domain: a performance and recording by a US government band (17 U.S.C. 105); official upload",
+      "content": ["music performance", "no speech"],
+      "spokenLanguage": "none",
+      "job": {
+        "outputLanguage": "fr",
+        "aspect": "PORTRAIT",
+        "clipCount": 2,
+        "categories": ["PEAK_PERFORMANCE", "EMOTIONAL", "COOL"]
+      }
+    },
+    {
+      "id": "HS03",
+      "url": "https://www.youtube.com/watch?v=KQHcR1vXADI",
+      "platform": "YOUTUBE",
+      "sourceKind": "YOUTUBE",
+      "kind": "RECORDED",
+      "durationSeconds": 583,
+      "portrait": false,
+      "title": "FULL OVERTIME | Canada vs. United States | Women's Ice Hockey Final #MilanoCortina2026",
+      "uploader": "Olympic Games (official IOC channel)",
+      "licence": "Official public upload by the rights holder (standard YouTube licence)",
+      "content": ["sports"],
+      "spokenLanguage": "en",
+      "job": {
+        "outputLanguage": "pt",
+        "aspect": "BOTH",
+        "clipCount": 3,
+        "categories": ["SCORING_PLAY", "SKILL", "CELEBRATION", "DRAMA", "EMOTIONAL"]
+      }
+    },
+    {
+      "id": "HS04",
+      "url": "https://www.youtube.com/shorts/vQuZQh2bbk0",
+      "platform": "YOUTUBE",
+      "sourceKind": "YOUTUBE",
+      "kind": "RECORDED",
+      "durationSeconds": 75,
+      "portrait": true,
+      "title": "Artemis Daily Wrap: Flight Day 8",
+      "uploader": "NASA (official channel)",
+      "licence": "Public domain: NASA media (no logos or third-party material used as an endorsement)",
+      "content": ["vertical portrait", "news"],
+      "spokenLanguage": "en",
+      "job": {
+        "outputLanguage": "hi",
+        "aspect": "PORTRAIT",
+        "clipCount": 2,
+        "clipMinMs": 15000,
+        "clipMaxMs": 30000,
+        "categories": ["INFORMATIVE", "COOL", "VIRAL_POTENTIAL"]
+      }
+    },
+    {
+      "id": "HS05",
+      "url": "https://edition.cnn.com/2026/11/27/business/video/fcc-authorizes-spacex-data-centers-in-space",
+      "platform": "CNN",
+      "sourceKind": "PLATFORM",
+      "kind": "RECORDED",
+      "durationSeconds": 322,
+      "portrait": false,
+      "title": "What happens now after the US authorizes data centers in space",
+      "uploader": "CNN (official site)",
+      "licence": "Official public upload by the rights holder; analysed locally, never republished",
+      "content": ["news"],
+      "spokenLanguage": "en",
+      "job": {
+        "outputLanguage": "de",
+        "aspect": "LANDSCAPE",
+        "clipCount": 2,
+        "categories": ["KEY_DEVELOPMENT", "CONTEXT_EXPLAINED", "DIRECT_QUOTE", "INFORMATIVE"]
+      }
+    },
+    {
+      "id": "HS06",
+      "url": "https://odysee.com/@OdyseeTutorials:5/odyseesynctooltutorial:e",
+      "platform": "ODYSEE",
+      "sourceKind": "PLATFORM",
+      "kind": "RECORDED",
+      "durationSeconds": 357,
+      "portrait": false,
+      "title": "Odysee Sync Tool Tutorial - Automate YouTube Odysee Syncing",
+      "uploader": "@OdyseeTutorials (Odysee's own tutorial channel)",
+      "licence": "CC BY-NC-SA 4.0: Odysee claim licence field",
+      "content": ["tutorial"],
+      "spokenLanguage": "en",
+      "job": {
+        "outputLanguage": "it",
+        "aspect": "PORTRAIT",
+        "clipCount": 2,
+        "categories": ["PRACTICAL_TIP", "LIVE_DEMO", "INFORMATIVE"]
+      }
+    },
+    {
+      "id": "HS07",
+      "url": "https://framatube.org/videos/watch/0bb1d449-5150-41b4-a184-a178bb18a07a",
+      "platform": "PEERTUBE",
+      "sourceKind": "PLATFORM",
+      "kind": "RECORDED",
+      "durationSeconds": 1010,
+      "portrait": false,
+      "title": "Let's Play SuperTux! Part 1: EAT MY STARDUST!!!",
+      "uploader": "Benrob0329 (framatube.org)",
+      "licence": "CC BY-SA: PeerTube licence field; SuperTux is a free game (GPL, CC BY-SA art)",
+      "content": ["gaming", "commentary"],
+      "spokenLanguage": "en",
+      "job": {
+        "outputLanguage": "ja",
+        "aspect": "PORTRAIT",
+        "clipCount": 4,
+        "categories": ["BEST_PLAY", "FAIL", "RAGE_REACTION", "FUNNY", "HILARIOUS"]
+      }
+    },
+    {
+      "id": "HS08",
+      "url": "https://www.ted.com/talks/sir_ken_robinson_do_schools_kill_creativity",
+      "platform": "TED",
+      "sourceKind": "PLATFORM",
+      "kind": "RECORDED",
+      "durationSeconds": 1151,
+      "portrait": false,
+      "title": "Do schools kill creativity?",
+      "uploader": "TED (official site)",
+      "licence": "CC BY-NC-ND 4.0: TED Talks usage policy",
+      "content": ["talk"],
+      "spokenLanguage": "en",
+      "job": {
+        "outputLanguage": "ar",
+        "aspect": "PORTRAIT",
+        "clipCount": 4,
+        "categories": ["QUOTABLE", "STORY", "HOT_TAKE", "FUNNY", "INFORMATIVE"]
+      }
+    },
+    {
+      "id": "HS09",
+      "url": "https://www.youtube.com/watch?v=VZ5022VaMmA",
+      "platform": "YOUTUBE",
+      "sourceKind": "YOUTUBE",
+      "kind": "RECORDED",
+      "durationSeconds": 1791,
+      "portrait": false,
+      "title": "Keynote — Blender Conference 2024",
+      "uploader": "Blender (official channel)",
+      "licence": "CC BY: YouTube licence field reads Creative Commons Attribution",
+      "content": ["talk", "tech"],
+      "spokenLanguage": "en",
+      "job": {
+        "outputLanguage": "fa",
+        "aspect": "BOTH",
+        "clipCount": 5,
+        "categories": ["REVEAL", "LIVE_DEMO", "QUOTABLE", "VIRAL_POTENTIAL"]
+      }
+    },
+    {
+      "id": "HS10",
+      "url": "https://rutube.ru/video/7d802c61d6cc307052f522ed15014706/",
+      "platform": "RUTUBE",
+      "sourceKind": "PLATFORM",
+      "kind": "RECORDED",
+      "durationSeconds": 2963,
+      "portrait": false,
+      "title": "Автоматизированные конвейеры для небольших команд — Blender Conference 2025",
+      "uploader": "Blender на русском (Rutube)",
+      "licence": "CC BY: a Russian-language upload of a Blender Conference talk (Blender publishes the talks under CC BY)",
+      "content": ["talk", "non-English"],
+      "spokenLanguage": "ru",
+      "job": {
+        "outputLanguage": "ru",
+        "aspect": "LANDSCAPE",
+        "clipCount": 5,
+        "categories": ["EXPERT_INSIGHT", "QUOTABLE", "PRACTICAL_TIP", "INFORMATIVE"]
+      }
+    },
+    {
+      "id": "HS11",
+      "url": "https://www.bilibili.com/video/BV14MWVzZEyD",
+      "platform": "BILIBILI",
+      "sourceKind": "PLATFORM",
+      "kind": "RECORDED",
+      "durationSeconds": 3279,
+      "portrait": false,
+      "title": "DOGWALK 的制作 — Blender Conference 2025",
+      "uploader": "Blender官方 (Blender's official Bilibili account)",
+      "licence": "Official public upload by the rights holder; Blender publishes conference talks under CC BY",
+      "content": ["talk", "tech"],
+      "spokenLanguage": "en",
+      "job": {
+        "outputLanguage": "zh",
+        "aspect": "PORTRAIT",
+        "clipCount": 5,
+        "categories": ["REVEAL", "LIVE_DEMO", "STORY", "COOL"]
+      }
+    },
+    {
+      "id": "HS12",
+      "url": "https://www.dailymotion.com/video/x8ee8pd",
+      "platform": "DAILYMOTION",
+      "sourceKind": "PLATFORM",
+      "kind": "RECORDED",
+      "durationSeconds": 3571,
+      "portrait": false,
+      "title": "مؤتمر صحفي",
+      "uploader": "beIN SPORTS MENA (official Dailymotion channel)",
+      "licence": "Official public upload by the rights holder; analysed locally, never republished",
+      "content": ["sports", "press conference", "non-English"],
+      "spokenLanguage": "ar",
+      "job": {
+        "outputLanguage": "en",
+        "aspect": "LANDSCAPE",
+        "clipCount": 5,
+        "categories": ["DIRECT_QUOTE", "CONFRONTATION", "KEY_DEVELOPMENT", "DRAMA", "EMOTIONAL"]
+      }
+    },
+    {
+      "id": "HS13",
+      "url": "https://archive.org/details/TheGeneral",
+      "platform": "ARCHIVE_ORG",
+      "sourceKind": "PLATFORM",
+      "kind": "RECORDED",
+      "durationSeconds": 4040,
+      "portrait": false,
+      "title": "The General (Buster Keaton, 1926)",
+      "uploader": "Internet Archive (silent_films collection)",
+      "licence": "Public domain: item licence URL creativecommons.org/licenses/publicdomain",
+      "content": ["mostly silent", "film", "comedy"],
+      "spokenLanguage": "none",
+      "job": {
+        "outputLanguage": "th",
+        "aspect": "LANDSCAPE",
+        "clipCount": 5,
+        "categories": ["BEST_SCENE", "HILARIOUS", "COOL", "SURPRISING"]
+      }
+    },
+    {
+      "id": "HS14",
+      "url": "https://www.twitch.tv/videos/919215638",
+      "platform": "TWITCH",
+      "sourceKind": "PLATFORM",
+      "kind": "RECORDED",
+      "durationSeconds": 7188,
+      "portrait": false,
+      "title": "Watch the Perseverance Mars Rover Landing",
+      "uploader": "NASA (official Twitch channel)",
+      "licence": "Public domain: NASA media",
+      "content": ["news", "live event"],
+      "spokenLanguage": "en",
+      "job": {
+        "outputLanguage": "en",
+        "aspect": "BOTH",
+        "clipCount": 8,
+        "categories": ["KEY_DEVELOPMENT", "EVIDENCE_SHOWN", "CELEBRATION", "EMOTIONAL", "COOL"]
+      }
+    },
+    {
+      "id": "HS15",
+      "url": "https://webtv.un.org/en/asset/k1q/k1qs0v6r19",
+      "platform": "UN_WEB_TV",
+      "sourceKind": "PLATFORM",
+      "kind": "RECORDED",
+      "durationSeconds": 7974,
+      "portrait": false,
+      "title": "General Assembly: 112th Plenary meeting, 80th session",
+      "uploader": "United Nations (UN Web TV)",
+      "licence": "Official public upload by the rights holder (United Nations); analysed locally, never republished",
+      "content": ["news", "politics", "multilingual"],
+      "spokenLanguage": "multi",
+      "job": {
+        "outputLanguage": "fr",
+        "aspect": "LANDSCAPE",
+        "clipCount": 8,
+        "categories": [
+          "KEY_DEVELOPMENT",
+          "DIRECT_QUOTE",
+          "CONFRONTATION",
+          "DEBATE_CLASH",
+          "QUOTABLE"
+        ]
+      }
+    },
+    {
+      "id": "HS16",
+      "url": "https://www.youtube.com/watch?v=sTBdadU23F4",
+      "platform": "YOUTUBE",
+      "sourceKind": "YOUTUBE",
+      "kind": "RECORDED",
+      "durationSeconds": 7280,
+      "portrait": false,
+      "title": "KCM 2026 Season 4 Week 7 - Starcraft Broodwar",
+      "uploader": "SaiyanKCM (the casters' channel)",
+      "licence": "CC BY: YouTube licence field reads Creative Commons Attribution",
+      "content": ["gaming", "esports cast"],
+      "spokenLanguage": "en",
+      "job": {
+        "outputLanguage": "ru",
+        "aspect": "BOTH",
+        "clipCount": 10,
+        "categories": ["BEST_PLAY", "CLUTCH", "SWEATY", "BEST_KILL", "VIRAL_POTENTIAL"]
+      }
+    },
+    {
+      "id": "HS17",
+      "url": "https://garr.tv/videos/watch/2172c404-f3cc-4410-9476-6fea44b8f7bc",
+      "platform": "PEERTUBE",
+      "sourceKind": "PLATFORM",
+      "kind": "RECORDED",
+      "durationSeconds": 5635,
+      "portrait": false,
+      "title": "Dall'Information Literacy all'AI Literacy. Orientarsi nella conoscenza nell'era dell'Intelligenza Artificiale - modulo 1",
+      "uploader": "Gabriella Paolini / LearningGARR (garr.tv)",
+      "licence": "CC BY-NC-SA 4.0: PeerTube licence field",
+      "content": ["lecture", "tutorial", "non-English"],
+      "spokenLanguage": "it",
+      "job": {
+        "outputLanguage": "it",
+        "aspect": "PORTRAIT",
+        "clipCount": 6,
+        "categories": ["EXPERT_INSIGHT", "QUOTABLE", "PRACTICAL_TIP", "COMPARISON", "INFORMATIVE"]
+      }
+    },
+    {
+      "id": "HS18",
+      "url": "https://www.youtube.com/watch?v=C7u6NebjkcY",
+      "platform": "YOUTUBE",
+      "sourceKind": "YOUTUBE",
+      "kind": "RECORDED",
+      "durationSeconds": 10417,
+      "portrait": false,
+      "title": "Ancien Patron de la DGSE sans filtres ? Alain Juillet [EN DIRECT]",
+      "uploader": "Thinkerview (the show's channel)",
+      "licence": "CC BY-NC-SA: YouTube description; the licence field reads Creative Commons Attribution",
+      "content": ["news", "interview", "non-English"],
+      "spokenLanguage": "fr",
+      "job": {
+        "outputLanguage": "en",
+        "aspect": "PORTRAIT",
+        "clipCount": 10,
+        "categories": ["HOT_TAKE", "STORY", "QUOTABLE", "EXPERT_INSIGHT", "KEY_DEVELOPMENT"]
+      }
+    }
+  ]
+}

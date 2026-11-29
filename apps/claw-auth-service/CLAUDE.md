@@ -114,7 +114,7 @@ carries the cost. Pinned by `credit-unit-metering.spec.ts`,
 free-allowance eligible. It exists because Enhance billed as `LIVE_INTELLIGENCE` and was refused every time.
 
 **Fixed-price surfaces (rule 37 item 25, ADR-221).** `FIXED_PRICE_SURFACES`
-(`credit.constants.ts`, today `LIVE_INTELLIGENCE`) are priced by the CALLER's
+(`credit.constants.ts`, today `LIVE_INTELLIGENCE`; `HIGHLIGHT_STUDIO` joins with the Highlight billing package, see "Highlight Studio" below) are priced by the CALLER's
 versioned policy: reserve and finalize carry `fixedCostMicroUsd` (integer,
 ≤ `CREDIT_FIXED_COST_MICRO_USD_MAX` = $100) with every count 0, enforced in the
 manager by `credit-fixed-price.utility.ts` with coded 400s
@@ -724,6 +724,35 @@ settled vs released holds, NOT an HTTP success rate. Only the health queries rea
 - **Free refund cap can overshoot (known, by design).** `THREAD_FREE_REFUNDS_PER_DAY` (5) is checked by counting recent refunds and then writing the refund; the count and the write are not atomic across concurrent closes. Several `PLATFORM_FAILED` closes of the same user that run at the same moment can all read a count below the cap, so the cap can be exceeded by at most `MAX_ACTIVE_GENERATIONS_PER_OWNER - 1` (active-generations cap 3 minus 1 = 2) refunds. Each refund is still exactly-once per job (`free_refunded_at` claim) and bounded by the Free meter, so the overshoot is capped and harmless; do not "fix" it with a global lock without a decision.
 
 - **Per-call plan limits are admin-editable (ADR-197).** `maxInputTokensPerCall`, `maxOutputTokensPerCall` (int 0..10,000,000) and `maxCostPerCallMicroUsd` (int 0..1,000,000,000, BigInt column, returned as a number) are accepted by the create/update plan DTOs and returned in `PlanView`. `null` = no cap, `0` = refuse every call; an update that omits a field leaves it untouched, `null` clears it.
+
+## Highlight Studio: notifications, permissions, role lists (2026-11-29)
+
+- **Three notification kinds**: `HIGHLIGHTS_READY`, `HIGHLIGHTS_FAILED`, `YOUTUBE_REAUTH_REQUIRED` (sent by live-service). Same
+  path as the Thread kinds: `UserNotificationKind`, `AuthEmailKind`, `NOTIFICATION_EMAIL_KIND` and the 13 `copy/*.copy.ts`
+  files (39 strings). **Counts only**: `HighlightNotificationParams` is `{ readyCount }` (a decimal string; "0" for
+  `HIGHLIGHTS_FAILED`, none for the reauth kind). A notification never carries a video title, channel name, link or
+  token, because a title is chosen by whoever uploaded the video and a stored row or sent email outlives the job the user
+  later deletes. The email intros therefore have no `{value}`; `auth-email-highlight-notices.spec.ts` proves a hostile
+  title never reaches the mail.
+- **Rules the sender follows**: `HIGHLIGHTS_FAILED` only when a job ended FAILED, never for a cancel or a delete (a deleted
+  job's link is a 404). Auth keeps `(userId, dedupeKey)` unique and silently drops a repeat, so the keys are
+  `hl:<jobId>:finished` for the two job kinds and `hl-yt-reauth:<accountId>:<tokenVersion>` for the reauth kind, which
+  lets a channel that needs reconnecting a second time notify again.
+- **Role permission lists are capped at the catalogue size.** `ROLE_PERMISSIONS_MAX = Object.values(Permission).length`
+  (`modules/roles/constants/role-permissions.constants.ts`) bounds `permissions` in `create-role.dto.ts` and
+  `set-permissions.dto.ts`. It was a fixed 100 against a 98-entry catalogue, so two more permissions would have made
+  saving a role that holds everything (ADMIN, or any "all" custom role) fail with 400. Pinned by
+  `role-permissions-max.spec.ts` (a role with every permission validates; one longer than the catalogue is refused).
+- **`HIGHLIGHTS_USE` never opens the feature by itself.** It is in `USER_DEFAULT_PERMISSIONS` (every user) and the add-only
+  reconciler puts it back at every boot, even if an admin unticks it, so it cannot hide or switch Highlight Studio off.
+  The switch is live-service's policy (`featureEnabled`, `killSwitch`, `plans[slug].enabled`, fail closed). ADMIN holds
+  `HIGHLIGHTS_USE` and `ADMIN_HIGHLIGHTS_MANAGE` (admin role = every permission). The admin role matrix lists the two new
+  permission codes.
+- **Billing surfaces.** `FIXED_PRICE_SURFACES` is still `LIVE_INTELLIGENCE` only. When the Highlight billing package lands it
+  adds `PaygSurface.HIGHLIGHT_STUDIO` (fixed price: source minutes and renditions) and never `HIGHLIGHT_MODELS` (token
+  priced, the user's picks), with a spec like `credit-live-enhance-surface.spec.ts`; neither is free-allowance eligible.
+  Until then a `HIGHLIGHT_STUDIO` reserve with `fixedCostMicroUsd` is refused (`CREDIT_FIXED_PRICE_NOT_ALLOWED`) and one
+  without it would fall to the normal classifier and go unmetered, so nothing may emit that surface before the list change.
 
 ## Admin ban, password set, registration origin, presence (ADR-200, 2026-10-31)
 

@@ -5736,6 +5736,8 @@ export const de: TranslationDictionary = {
         TRANSCRIPTION_READ: 'Audio-/Video-Transkript lesen',
         LIVE_INTELLIGENCE: 'Live Intelligence (Livestream-Analyse)',
         LIVE_ENHANCE: 'Live-Karte verbessern (gewähltes Modell)',
+        HIGHLIGHT_STUDIO: 'Highlight Studio (Verarbeitung und Rendering)',
+        HIGHLIGHT_MODELS: 'Highlight Studio (gewählte Modelle)',
         VISION_HELPER: 'Bildbeschreibungs-Helfer',
         THREADS: 'Threads',
         TTS: 'Vorlesen (Text-zu-Sprache)',

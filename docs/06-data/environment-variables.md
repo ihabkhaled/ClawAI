@@ -179,6 +179,8 @@ That blocked the 2026-11-27 release until two hand-edited production values were
 - connector-service reads `ROUTING_SERVICE_URL` (default `http://routing-service:4004`, 2026-11-22) only for the admin "Why hidden?" model diagnostic (`GET /internal/router-models/visibility`, service token); the shared `.env` value is used, no new variable.
 - The plugin service uses `PLUGIN_DATABASE_URL`; the installer derives its password from `PG_PLUGIN_PASSWORD`.
 - The live service uses `LIVE_DATABASE_URL`; the installer derives its password from `PG_LIVE_PASSWORD`. It also reads `REDIS_URL`, `FILE_SERVICE_URL`, `CONNECTOR_SERVICE_URL`, `AUTH_SERVICE_URL`, `CHAT_SERVICE_URL`, `FILE_GENERATION_SERVICE_URL` and `INTER_SERVICE_AUTH_TOKEN` (shared values), plus `LIVE_ALLOW_HTTP_SOURCES` (default `false`; `true` lets dev and QA use plain `http://` streams) `LIVE_WORKER_MAX_CONCURRENCY` (default `4`; processing runs one replica works at once) and `LIVE_TWITCH_CLIENT_ID` (2026-11-23; Twitch's public web-player client id for Twitch server pull, not a secret; empty = Twitch server pull off, browser or microphone capture instead; kept out of code because gitleaks' `twitch-api-token` rule matches it). The default policy is a DB row (`live_policy_versions`, seeded as version 1), not an env var.
+- `LIVE_ROLE` (live-service, 2026-11-29, **new**): `api` | `highlight-worker` | `all`; **unset means `api`**. It picks what a process runs: `api` is the HTTP API and Live Intelligence, `highlight-worker` is the Highlight Studio engine only (no Live background work), `all` runs both in one process. Compose sets it per container (dev `all`; prod `api` for `live-service` and `highlight-worker` for the worker), so it is **not set in `.env`** (a value in `.env.example` is only a commented example, and compose overrides it). Only `api`, `all` or unset migrate and seed; an unknown value stops the entrypoint (exit 64) and the service refuses to boot. See [service-guide-live](../04-backend/service-guide-live.md) and the highlight worker runbook (ships with the worker).
+- live-service also reads the shared `ENCRYPTION_KEY` (below, 2026-11-29): optional at boot, 64 hex characters and not all zeros when set (a blank value counts as unset), and **refused when `LIVE_ROLE=highlight-worker`**. `JWT_SECRET` is required for `api` and `all` and **optional for `highlight-worker`**. Compose blanks both for the worker, which downloads and decodes untrusted media.
 - Memory service uses pgvector extension for embedding similarity search.
 
 ---
@@ -248,6 +250,7 @@ That blocked the 2026-11-27 release until two hand-edited production values were
 
 - Generate with: `openssl rand -base64 48`
 - Every microservice validates JWTs independently using `@claw/shared-auth`.
+- live-service needs `JWT_SECRET` (it keys the session close token) except when `LIVE_ROLE=highlight-worker`: the Highlight Studio worker decodes hostile media and must not be able to sign an access token, so the variable is optional there and compose leaves it empty (2026-11-29).
 
 ---
 
@@ -275,6 +278,7 @@ That blocked the 2026-11-27 release until two hand-edited production values were
 **Notes:**
 
 - Used by Connector service to encrypt provider API keys at rest.
+- Also read by live-service since 2026-11-29 (Highlight Studio seals YouTube tokens and the Google OAuth secret with it, bound to the record they belong to; no new variable). live-service validates it at boot: 64 hex characters, not all zeros, a blank value counts as unset, and production's `ensure-prod-env.sh` requires a valid one for `live-service`. It is **refused for `LIVE_ROLE=highlight-worker`** (the boot error names the variable, never the value): only the API container holds it.
 - Generate with: `openssl rand -hex 32`
 - Never commit this value to version control.
 
@@ -693,7 +697,7 @@ indistinguishable from analytics never having been installed.
 
 ## Upgrading an existing install
 
-The live service (ADR-221) added `LIVE_*` and `PG_LIVE_*` the same way and no secret: generate `PG_LIVE_PASSWORD`, derive `LIVE_DATABASE_URL`, or run `scripts/ensure-prod-env.sh`.
+The live service (ADR-221) added `LIVE_*` and `PG_LIVE_*` the same way and no secret: generate `PG_LIVE_PASSWORD`, derive `LIVE_DATABASE_URL`, or run `scripts/ensure-prod-env.sh`. Highlight Studio (2026-11-29) added no variable to `.env`: `LIVE_ROLE` is set by the compose files, and live-service now reads the `ENCRYPTION_KEY` the install already has (check it with `bash scripts/ensure-prod-env.sh --check` before the deploy: a malformed key stops live-service from booting).
 
 The plugin service added variables (`PLUGIN_*`, `PG_PLUGIN_*`, and the bootstrap secret `PLUGIN_ENCRYPTION_KEY`). An existing `.env` is
 never rewritten, so add them by hand. The steps, including how to generate the key and re-issue the certificate, live in the

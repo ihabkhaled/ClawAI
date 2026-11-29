@@ -1,0 +1,48 @@
+import { Module } from '@nestjs/common';
+
+import { HighlightAdminModule } from './admin/highlight-admin.module';
+import { HighlightAnalysisModule } from './analysis/highlight-analysis.module';
+import { HighlightBillingModule } from './billing/highlight-billing.module';
+import { HighlightCopyModule } from './copy/highlight-copy.module';
+import { HighlightDeliveryModule } from './delivery/highlight-delivery.module';
+import { HighlightEngineModule } from './engine/highlight-engine.module';
+import { HighlightJobsModule } from './jobs/highlight-jobs.module';
+import { HighlightMediaModule } from './media/highlight-media.module';
+import { HighlightModelsModule } from './models/highlight-models.module';
+import { HighlightPolicyModule } from './policy/highlight-policy.module';
+import { HighlightRealtimeModule } from './realtime/highlight-realtime.module';
+import { HighlightRenderModule } from './render/highlight-render.module';
+import { HighlightResearchModule } from './research/highlight-research.module';
+import { HighlightRetentionModule } from './retention/highlight-retention.module';
+import { HighlightSelectionModule } from './selection/highlight-selection.module';
+import { HighlightYoutubeModule } from './youtube/highlight-youtube.module';
+
+/**
+ * Highlight Studio: a long recorded video becomes highlight clips with a title, description and tags,
+ * ready to download and, where it applies, to upload to the user's YouTube. Routes
+ * `/api/v1/highlights/**`; tables `highlight_*` in `claw_live`.
+ *
+ * Sub-modules see only `contracts/` and the ports each provides (all @Global). `LIVE_ROLE` decides
+ * which process runs the engine (WP2).
+ */
+@Module({
+  imports: [
+    HighlightEngineModule,
+    HighlightRealtimeModule,
+    HighlightJobsModule,
+    HighlightPolicyModule,
+    HighlightAdminModule,
+    HighlightRetentionModule,
+    HighlightBillingModule,
+    HighlightModelsModule,
+    HighlightMediaModule,
+    HighlightAnalysisModule,
+    HighlightResearchModule,
+    HighlightSelectionModule,
+    HighlightCopyModule,
+    HighlightRenderModule,
+    HighlightDeliveryModule,
+    HighlightYoutubeModule,
+  ],
+})
+export class HighlightsModule {}

@@ -1,0 +1,53 @@
+import 'reflect-metadata';
+import { describe, expect, it } from 'vitest';
+
+import { HighlightAdminModule } from '../admin/highlight-admin.module';
+import { HighlightAnalysisModule } from '../analysis/highlight-analysis.module';
+import { HighlightBillingModule } from '../billing/highlight-billing.module';
+import { HighlightCopyModule } from '../copy/highlight-copy.module';
+import { HighlightDeliveryModule } from '../delivery/highlight-delivery.module';
+import { HighlightEngineModule } from '../engine/highlight-engine.module';
+import { HighlightsModule } from '../highlights.module';
+import { HighlightJobsModule } from '../jobs/highlight-jobs.module';
+import { HighlightMediaModule } from '../media/highlight-media.module';
+import { HighlightModelsModule } from '../models/highlight-models.module';
+import { HighlightPolicyModule } from '../policy/highlight-policy.module';
+import { HighlightRealtimeModule } from '../realtime/highlight-realtime.module';
+import { HighlightRenderModule } from '../render/highlight-render.module';
+import { HighlightResearchModule } from '../research/highlight-research.module';
+import { HighlightRetentionModule } from '../retention/highlight-retention.module';
+import { HighlightSelectionModule } from '../selection/highlight-selection.module';
+import { HighlightYoutubeModule } from '../youtube/highlight-youtube.module';
+
+const SUB_MODULES = [
+  HighlightEngineModule,
+  HighlightRealtimeModule,
+  HighlightJobsModule,
+  HighlightPolicyModule,
+  HighlightAdminModule,
+  HighlightRetentionModule,
+  HighlightBillingModule,
+  HighlightModelsModule,
+  HighlightMediaModule,
+  HighlightAnalysisModule,
+  HighlightResearchModule,
+  HighlightSelectionModule,
+  HighlightCopyModule,
+  HighlightRenderModule,
+  HighlightDeliveryModule,
+  HighlightYoutubeModule,
+];
+
+describe('HighlightsModule', () => {
+  it('imports the sixteen sub-modules and nothing else', () => {
+    const imports = Reflect.getMetadata('imports', HighlightsModule) as unknown[];
+    expect(imports).toHaveLength(16);
+    expect(imports).toEqual(expect.arrayContaining(SUB_MODULES));
+  });
+
+  it('makes every sub-module global, so a port needs no import between modules', () => {
+    for (const module of SUB_MODULES) {
+      expect(Reflect.getMetadata('__module:global__', module)).toBe(true);
+    }
+  });
+});

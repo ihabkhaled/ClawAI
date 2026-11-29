@@ -1,5 +1,5 @@
 vi.mock('../../../../app/config/app.config', () => ({
-  AppConfig: { get: () => ({ LIVE_WORKER_MAX_CONCURRENCY: 2 }) },
+  AppConfig: { get: () => ({ LIVE_WORKER_MAX_CONCURRENCY: 2, LIVE_ROLE: 'api' }) },
 }));
 
 import { RunReconcilerService } from '../run-reconciler.service';

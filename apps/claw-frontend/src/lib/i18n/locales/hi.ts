@@ -5502,6 +5502,8 @@ export const hi: TranslationDictionary = {
         TRANSCRIPTION_READ: 'ऑडियो/वीडियो ट्रांसक्रिप्ट पढ़ना',
         LIVE_INTELLIGENCE: 'लाइव इंटेलिजेंस (लाइव स्ट्रीम विश्लेषण)',
         LIVE_ENHANCE: 'लाइव कार्ड सुधार (आपका चुना हुआ मॉडल)',
+        HIGHLIGHT_STUDIO: 'Highlight Studio (प्रोसेसिंग और रेंडरिंग)',
+        HIGHLIGHT_MODELS: 'Highlight Studio (आपके चुने हुए मॉडल)',
         VISION_HELPER: 'छवि विवरण सहायक',
         THREADS: 'थ्रेड्स पोस्ट',
         TTS: 'पढ़कर सुनाना (टेक्स्ट-टू-स्पीच)',

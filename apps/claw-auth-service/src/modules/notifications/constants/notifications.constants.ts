@@ -41,6 +41,9 @@ export const NOTIFICATION_EMAIL_KIND: Readonly<Record<UserNotificationKind, Auth
   [UserNotificationKind.THREAD_CHANGE_DECLINED]: AuthEmailKind.THREAD_CHANGE_DECLINED,
   [UserNotificationKind.MCP_SERVER_APPROVED]: AuthEmailKind.MCP_SERVER_APPROVED,
   [UserNotificationKind.MCP_SERVER_REJECTED]: AuthEmailKind.MCP_SERVER_REJECTED,
+  [UserNotificationKind.HIGHLIGHTS_READY]: AuthEmailKind.HIGHLIGHTS_READY,
+  [UserNotificationKind.HIGHLIGHTS_FAILED]: AuthEmailKind.HIGHLIGHTS_FAILED,
+  [UserNotificationKind.YOUTUBE_REAUTH_REQUIRED]: AuthEmailKind.YOUTUBE_REAUTH_REQUIRED,
 };
 
 /** What a person gets before they change anything: in-app and email on, push opt-in. */

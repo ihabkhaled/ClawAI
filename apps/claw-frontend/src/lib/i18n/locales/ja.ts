@@ -5623,6 +5623,8 @@ export const ja: TranslationDictionary = {
         TRANSCRIPTION_READ: '音声・動画の文字起こしの読み取り',
         LIVE_INTELLIGENCE: 'ライブインテリジェンス（ライブ配信の分析）',
         LIVE_ENHANCE: 'ライブカードの改善（選択したモデル）',
+        HIGHLIGHT_STUDIO: 'Highlight Studio（処理とレンダリング）',
+        HIGHLIGHT_MODELS: 'Highlight Studio（選択したモデル）',
         VISION_HELPER: '画像説明ヘルパー',
         THREADS: 'Threads の投稿',
         TTS: '読み上げ（音声合成）',

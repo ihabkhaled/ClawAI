@@ -508,3 +508,798 @@ model LiveRunTombstone {
 
   @@map("live_run_tombstones")
 }
+
+// =============================================================================
+// Highlight Studio (src/modules/highlights): long recorded video to highlight
+// clips. cuid ids; money is BigInt integer micro-USD; media offsets are integer
+// milliseconds. Job content cascades with HighlightJob; the money and rights rows
+// (HighlightRightsAttestation, HighlightUsageCharge, HighlightProviderCost) and
+// HighlightTombstone hold plain ids and are never deleted with a job.
+// Enum values mirror @claw/shared-types (a spec keeps them equal).
+// =============================================================================
+
+enum HighlightJobStatus {
+  QUEUED
+  RUNNING
+  PAUSED_CREDITS
+  CANCELLING
+  CANCELLED
+  COMPLETED
+  COMPLETED_PARTIAL
+  FAILED
+  DELETING
+}
+
+enum HighlightStage {
+  PREFLIGHT
+  ACQUIRE
+  SCAN
+  TRANSCRIBE
+  RESEARCH
+  OBSERVE
+  CANDIDATES
+  JUDGE
+  COPY
+  RENDER
+  FINALIZE
+}
+
+enum HighlightStageStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  SKIPPED
+  DEGRADED
+  FAILED
+}
+
+enum HighlightWorkUnitStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+}
+
+enum HighlightPauseReason {
+  CREDITS
+  APPROVED_CAP
+}
+
+enum HighlightAspect {
+  PORTRAIT
+  LANDSCAPE
+  BOTH
+}
+
+enum HighlightRenditionAspect {
+  PORTRAIT
+  LANDSCAPE
+}
+
+enum HighlightVisibility {
+  PRIVATE
+  UNLISTED
+  PUBLIC
+}
+
+enum HighlightCategory {
+  VIRAL_POTENTIAL
+  BEST_SCENE
+  HILARIOUS
+  FUNNY
+  COOL
+  EMOTIONAL
+  INFORMATIVE
+  SURPRISING
+  BEST_KILL
+  BEST_PLAY
+  CLUTCH
+  SWEATY
+  THUG_LIFE
+  FAIL
+  RAGE_REACTION
+  SCORING_PLAY
+  SKILL
+  DRAMA
+  CELEBRATION
+  KEY_DEVELOPMENT
+  DIRECT_QUOTE
+  EVIDENCE_SHOWN
+  CONFRONTATION
+  CONTEXT_EXPLAINED
+  REVEAL
+  LIVE_DEMO
+  VERDICT
+  PRACTICAL_TIP
+  COMPARISON
+  HOT_TAKE
+  STORY
+  DEBATE_CLASH
+  QUOTABLE
+  EXPERT_INSIGHT
+  PEAK_PERFORMANCE
+  CROWD_MOMENT
+}
+
+enum HighlightAssetKind {
+  SOURCE
+  AUDIO
+  FRAMES
+  CLIP_VIDEO
+  THUMBNAIL
+  CAPTIONS
+}
+
+enum HighlightTranscriptSource {
+  CAPTION_MANUAL
+  CAPTION_AUTO
+  STT
+}
+
+enum HighlightTranscriptTiming {
+  WORD
+  SENTENCE
+  CHUNK
+}
+
+enum HighlightCandidateStatus {
+  PROPOSED
+  SELECTED
+  REJECTED
+}
+
+enum HighlightClipStatus {
+  PENDING
+  RENDERING
+  READY
+  FAILED
+  EXPIRED
+  DELETED
+}
+
+enum HighlightRenditionStatus {
+  PENDING
+  RENDERING
+  READY
+  FAILED
+  CANCELLED
+  EXPIRED
+  DELETED
+}
+
+enum HighlightYoutubeAccountStatus {
+  ACTIVE
+  REAUTH_REQUIRED
+  REVOKED
+}
+
+enum HighlightPublicationStatus {
+  QUEUED
+  WAITING_QUOTA
+  UPLOADING
+  PROCESSING
+  PUBLISHED
+  FAILED
+  OUTCOME_UNKNOWN
+  CANCELLED
+}
+
+enum HighlightChargeKind {
+  ANALYSIS
+  MODEL
+  RENDER
+  CORRECTION
+}
+
+enum HighlightRightsStage {
+  CREATE
+  PUBLISH
+}
+
+/// One long recorded video and everything the user asked for. The lease columns
+/// (leaseOwner, leaseExpiresAt, generation) are the fencing token of the engine.
+model HighlightJob {
+  id              String             @id @default(cuid())
+  userId          String             @map("user_id")
+  /// The plan the job was admitted under; its limits and price come from the pinned policy version.
+  planSlug        String             @map("plan_slug")
+  status          HighlightJobStatus @default(QUEUED)
+  currentStage    HighlightStage?    @map("current_stage")
+  progressPercent Int                @default(0) @map("progress_percent")
+  idempotencyKey  String             @map("idempotency_key")
+  /// sha256 of the canonical create request: the same key with another hash is a 409.
+  requestHash     String             @map("request_hash")
+
+  /// PRIVATE: may carry a share token. Never returned, logged or sent in an event.
+  sourceUrl      String       @map("source_url")
+  sourceIdentity String       @map("source_identity")
+  platform       LivePlatform
+  /// The canonical watch URL we built: the only URL a download tool receives.
+  watchUrl       String       @map("watch_url")
+  title          String?
+  durationMs     Int          @map("duration_ms")
+
+  outputLanguage String              @map("output_language")
+  aspect         HighlightAspect
+  clipCount      Int                 @map("clip_count")
+  clipMinMs      Int                 @map("clip_min_ms")
+  clipMaxMs      Int                 @map("clip_max_ms")
+  categories     HighlightCategory[]
+  /// At most 500 characters of untrusted user text.
+  userNote       String?             @map("user_note")
+
+  visibility       HighlightVisibility @default(PRIVATE)
+  autoUpload       Boolean             @default(false) @map("auto_upload")
+  /// Plain id: ownership is checked in the service, and an unlinked account keeps the job.
+  youtubeAccountId String?             @map("youtube_account_id")
+  /// ONLY the upload declarations: { madeForKids, paidPromotion, syntheticMedia, notifySubscribers }
+  /// (HighlightPublishDeclarations). Visibility, auto-upload and the account are the three columns
+  /// above, the single source of truth; HighlightJobRuntime.publish is built from all four.
+  publishDefaults  Json                @default("{}") @map("publish_defaults")
+
+  policyVersion        Int    @map("policy_version")
+  estimateLowMicroUsd  BigInt @map("estimate_low_micro_usd")
+  estimateHighMicroUsd BigInt @map("estimate_high_micro_usd")
+  approvedMaxMicroUsd  BigInt @map("approved_max_micro_usd")
+  chargedMicroUsd      BigInt @default(0) @map("charged_micro_usd")
+  /// Disk bytes reserved for this job by admission (global disk budget).
+  reservedDiskBytes    BigInt @default(0) @map("reserved_disk_bytes")
+
+  /// The research brief, schema-validated; untrusted data wherever it is read.
+  contextBrief Json? @map("context_brief")
+
+  leaseOwner     String?               @map("lease_owner")
+  leaseExpiresAt DateTime?             @map("lease_expires_at")
+  /// Fencing token: bumped on every lease claim; every worker write must match it.
+  generation     Int                   @default(0)
+  /// Claims since the last committed write; above the limit the job is FAILED (poison).
+  staleClaims    Int                   @default(0) @map("stale_claims")
+  resumeAt       DateTime?             @map("resume_at")
+  pauseReason    HighlightPauseReason? @map("pause_reason")
+
+  cancelRequestedAt DateTime? @map("cancel_requested_at")
+  deleteRequestedAt DateTime? @map("delete_requested_at")
+  /// A HighlightErrorCode.
+  failureCode       String?   @map("failure_code")
+
+  queuedAt               DateTime  @default(now()) @map("queued_at")
+  startedAt              DateTime? @map("started_at")
+  finishedAt             DateTime? @map("finished_at")
+  sourceExpiresAt        DateTime? @map("source_expires_at")
+  clipsExpireAt          DateTime? @map("clips_expire_at")
+  /// Set with the terminal status; cleared once the finished event and notification are sent.
+  finishedEventPendingAt DateTime? @map("finished_event_pending_at")
+  createdAt              DateTime  @default(now()) @map("created_at")
+  updatedAt              DateTime  @updatedAt @map("updated_at")
+
+  models             HighlightJobModel[]
+  modelCalls         HighlightModelCall[]
+  stageRuns          HighlightStageRun[]
+  workUnits          HighlightWorkUnit[]
+  assets             HighlightAsset[]
+  transcriptSegments HighlightTranscriptSegment[]
+  signalBuckets      HighlightSignalBucket[]
+  observations       HighlightObservation[]
+  researchNotes      HighlightResearchNote[]
+  candidates         HighlightCandidate[]
+  clips              HighlightClip[]
+  publications       HighlightPublication[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt, id])
+  @@index([status, resumeAt, leaseExpiresAt])
+  @@index([finishedEventPendingAt])
+  @@map("highlight_jobs")
+}
+
+/// One of the user's 3-5 picks. Position 0 (range 0..4, checked in SQL) leads and writes copy.
+model HighlightJobModel {
+  id             String  @id @default(cuid())
+  jobId          String  @map("job_id")
+  position       Int
+  provider       String
+  model          String
+  supportsVision Boolean @default(false) @map("supports_vision")
+
+  job HighlightJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, provider, model])
+  @@unique([jobId, position])
+  @@map("highlight_job_models")
+}
+
+model HighlightStageRun {
+  id         String               @id @default(cuid())
+  jobId      String               @map("job_id")
+  stage      HighlightStage
+  status     HighlightStageStatus @default(PENDING)
+  unitsTotal Int                  @default(0) @map("units_total")
+  unitsDone  Int                  @default(0) @map("units_done")
+  errorCode  String?              @map("error_code")
+  startedAt  DateTime?            @map("started_at")
+  finishedAt DateTime?            @map("finished_at")
+  updatedAt  DateTime             @updatedAt @map("updated_at")
+
+  job HighlightJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, stage])
+  @@map("highlight_stage_runs")
+}
+
+/// One resumable piece of a stage. Its result and DONE commit in one fenced transaction.
+/// `phase` orders the units of one stage: the engine starts phase k+1 only after every phase-k unit
+/// has ended, and a stage's `planPhase` plans the later phases from the finished earlier ones
+/// (RESEARCH: identify, then query:N, then brief; CANDIDATES: window:N, then merge).
+model HighlightWorkUnit {
+  id            String                  @id @default(cuid())
+  jobId         String                  @map("job_id")
+  stage         HighlightStage
+  /// 0 for a stage with one wave of units (checked >= 0 in SQL).
+  phase         Int                     @default(0)
+  unitKey       String                  @map("unit_key")
+  status        HighlightWorkUnitStatus @default(PENDING)
+  attempts      Int                     @default(0)
+  nextAttemptAt DateTime?               @map("next_attempt_at")
+  input         Json                    @default("{}")
+  result        Json?
+  errorCode     String?                 @map("error_code")
+  createdAt     DateTime                @default(now()) @map("created_at")
+  updatedAt     DateTime                @updatedAt @map("updated_at")
+
+  job HighlightJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, stage, unitKey])
+  @@index([jobId, stage, phase, status])
+  @@map("highlight_work_units")
+}
+
+/// A file on the highlight volumes. relativePath is built from validated ids and fixed names only.
+model HighlightAsset {
+  id            String             @id @default(cuid())
+  jobId         String             @map("job_id")
+  kind          HighlightAssetKind
+  relativePath  String             @unique @map("relative_path")
+  bytes         BigInt             @default(0)
+  sha256        String
+  /// The stage that can rebuild a missing or corrupt file (rewind once).
+  producerStage HighlightStage?    @map("producer_stage")
+  expiresAt     DateTime?          @map("expires_at")
+  deletedAt     DateTime?          @map("deleted_at")
+  createdAt     DateTime           @default(now()) @map("created_at")
+
+  job HighlightJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, kind])
+  @@index([expiresAt, deletedAt])
+  @@map("highlight_assets")
+}
+
+model HighlightTranscriptSegment {
+  id       String                     @id @default(cuid())
+  jobId    String                     @map("job_id")
+  seq      Int
+  startMs  Int                        @map("start_ms")
+  endMs    Int                        @map("end_ms")
+  text     String
+  language String?
+  isLyric  Boolean                    @default(false) @map("is_lyric")
+  source   HighlightTranscriptSource?
+  timing   HighlightTranscriptTiming?
+  /// Optional word offsets, when a transcript gives them.
+  words    Json?
+
+  job HighlightJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, seq])
+  @@index([jobId, startMs])
+  @@map("highlight_transcript_segments")
+}
+
+/// Local per-second signals for 300 seconds of the source.
+model HighlightSignalBucket {
+  id          String @id @default(cuid())
+  jobId       String @map("job_id")
+  bucketIndex Int    @map("bucket_index")
+  data        Json
+
+  job HighlightJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, bucketIndex])
+  @@map("highlight_signal_buckets")
+}
+
+/// What a vision model saw in one window.
+model HighlightObservation {
+  id        String   @id @default(cuid())
+  jobId     String   @map("job_id")
+  unitKey   String   @map("unit_key")
+  startMs   Int      @map("start_ms")
+  endMs     Int      @map("end_ms")
+  modelKey  String   @map("model_key")
+  summary   String
+  events    Json     @default("[]")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  job HighlightJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, unitKey, modelKey])
+  @@index([jobId, startMs])
+  @@map("highlight_observations")
+}
+
+/// Untrusted web text found about the video's topic.
+model HighlightResearchNote {
+  id        String   @id @default(cuid())
+  jobId     String   @map("job_id")
+  query     String
+  title     String
+  snippet   String
+  host      String
+  /// Display link only: a URL never enters a model prompt.
+  url       String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  job HighlightJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+  @@map("highlight_research_notes")
+}
+
+model HighlightCandidate {
+  id           String                   @id @default(cuid())
+  jobId        String                   @map("job_id")
+  candidateKey String                   @map("candidate_key")
+  startMs      Int                      @map("start_ms")
+  endMs        Int                      @map("end_ms")
+  category     HighlightCategory
+  reason       String
+  evidence     Json                     @default("[]")
+  localScore   Float                    @default(0) @map("local_score")
+  finalScore   Float?                   @map("final_score")
+  rank         Int?
+  status       HighlightCandidateStatus @default(PROPOSED)
+  /// Selection internals: support, agreement, boundary, verification, flags, drop reason.
+  details      Json?
+  createdAt    DateTime                 @default(now()) @map("created_at")
+  updatedAt    DateTime                 @updatedAt @map("updated_at")
+
+  job   HighlightJob    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  votes HighlightVote[]
+  clip  HighlightClip?
+
+  @@unique([jobId, candidateKey])
+  @@index([jobId, status, rank])
+  @@map("highlight_candidates")
+}
+
+/// One judge model's score (range 0..100, checked in SQL) of one candidate.
+model HighlightVote {
+  id            String             @id @default(cuid())
+  candidateId   String             @map("candidate_id")
+  modelPosition Int                @map("model_position")
+  score         Int
+  category      HighlightCategory?
+  comment       String?
+  /// Per-dimension scores and flags.
+  details       Json?
+  createdAt     DateTime           @default(now()) @map("created_at")
+
+  candidate HighlightCandidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@unique([candidateId, modelPosition])
+  @@map("highlight_votes")
+}
+
+model HighlightClip {
+  id           String              @id @default(cuid())
+  jobId        String              @map("job_id")
+  rank         Int
+  candidateId  String              @unique @map("candidate_id")
+  startMs      Int                 @map("start_ms")
+  endMs        Int                 @map("end_ms")
+  category     HighlightCategory
+  status       HighlightClipStatus @default(PENDING)
+  /// At most 100 characters.
+  title        String              @default("")
+  /// At most 5000 UTF-8 bytes.
+  description  String              @default("")
+  /// One comma-separated string, at most 500 characters.
+  tags         String              @default("")
+  language     String
+  /// Optimistic lock for the three text fields.
+  copyVersion  Int                 @default(1) @map("copy_version")
+  editedByUser Boolean             @default(false) @map("edited_by_user")
+  /// The clip explanation without the votes (those come from highlight_votes).
+  explanation  Json?
+  /// Caption cues for burned-in text and SRT.
+  captions     Json?
+  errorCode    String?             @map("error_code")
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
+
+  job        HighlightJob         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  candidate  HighlightCandidate   @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  renditions HighlightRendition[]
+
+  @@unique([jobId, rank])
+  @@map("highlight_clips")
+}
+
+/// One output file of a clip. A re-render is a new renderVersion; the old one stays playable.
+model HighlightRendition {
+  id               String                   @id @default(cuid())
+  clipId           String                   @map("clip_id")
+  aspect           HighlightRenditionAspect
+  renderVersion    Int                      @default(1) @map("render_version")
+  status           HighlightRenditionStatus @default(PENDING)
+  /// HighlightAsset ids (the assets cascade with the job).
+  videoAssetId     String?                  @map("video_asset_id")
+  thumbnailAssetId String?                  @map("thumbnail_asset_id")
+  captionsAssetId  String?                  @map("captions_asset_id")
+  sizeBytes        BigInt?                  @map("size_bytes")
+  durationMs       Int?                     @map("duration_ms")
+  width            Int?
+  height           Int?
+  /// The render plan (layout, boxes, loudness) the file was made from.
+  spec             Json?
+  errorCode        String?                  @map("error_code")
+  createdAt        DateTime                 @default(now()) @map("created_at")
+  updatedAt        DateTime                 @updatedAt @map("updated_at")
+
+  clip         HighlightClip          @relation(fields: [clipId], references: [id], onDelete: Cascade)
+  publications HighlightPublication[]
+
+  @@unique([clipId, aspect, renderVersion])
+  @@map("highlight_renditions")
+}
+
+/// The Google OAuth app (singleton row id "singleton"). The secret is write-only.
+model HighlightYoutubeAppConfig {
+  id                 String   @id @default("singleton")
+  clientId           String?  @map("client_id")
+  /// encryptWithAad(ENCRYPTION_KEY) with AAD bound to this row. Never returned or logged.
+  clientSecretCipher String?  @map("client_secret_cipher")
+  redirectUri        String?  @map("redirect_uri")
+  enabled            Boolean  @default(false)
+  updatedBy          String?  @map("updated_by")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@map("highlight_youtube_app_config")
+}
+
+model HighlightYoutubeAccount {
+  id                    String                        @id @default(cuid())
+  userId                String                        @map("user_id")
+  channelId             String                        @map("channel_id")
+  channelTitle          String                        @map("channel_title")
+  /// encryptWithAad(ENCRYPTION_KEY) with AAD bound to user and channel. Never logged.
+  refreshTokenCipher    String                        @map("refresh_token_cipher")
+  scopes                String[]
+  status                HighlightYoutubeAccountStatus @default(ACTIVE)
+  consentVersion        String?                       @map("consent_version")
+  consentedAt           DateTime?                     @map("consented_at")
+  lastVerifiedAt        DateTime?                     @map("last_verified_at")
+  /// Compare-and-set version and short lease for token refresh across replicas.
+  tokenVersion          Int                           @default(0) @map("token_version")
+  refreshLeaseExpiresAt DateTime?                     @map("refresh_lease_expires_at")
+  createdAt             DateTime                      @default(now()) @map("created_at")
+  updatedAt             DateTime                      @updatedAt @map("updated_at")
+
+  publications HighlightPublication[]
+
+  @@unique([userId, channelId])
+  @@index([channelId])
+  @@map("highlight_youtube_accounts")
+}
+
+/// Single-use, user-bound OAuth state (stored hashed) with the sealed PKCE verifier.
+model HighlightOauthState {
+  id                 String    @id @default(cuid())
+  stateHash          String    @unique @map("state_hash")
+  userId             String    @map("user_id")
+  pkceVerifierCipher String    @map("pkce_verifier_cipher")
+  consentVersion     String?   @map("consent_version")
+  expiresAt          DateTime  @map("expires_at")
+  usedAt             DateTime? @map("used_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+
+  @@index([expiresAt])
+  @@map("highlight_oauth_states")
+}
+
+/// One YouTube upload. videos.insert has no idempotency key, so an unknown outcome is never retried.
+model HighlightPublication {
+  id             String                     @id @default(cuid())
+  jobId          String                     @map("job_id")
+  clipId         String                     @map("clip_id")
+  renditionId    String                     @map("rendition_id")
+  accountId      String?                    @map("account_id")
+  userId         String                     @map("user_id")
+  status         HighlightPublicationStatus @default(QUEUED)
+  /// "renditionId:accountId", cleared only when the upload is FAILED or CANCELLED.
+  activeKey      String?                    @unique @map("active_key")
+  idempotencyKey String                     @map("idempotency_key")
+
+  /// Frozen metadata snapshot, exactly as the user approved it.
+  title             String
+  description       String
+  tags              String
+  language          String
+  visibility        HighlightVisibility
+  madeForKids       Boolean             @map("made_for_kids")
+  paidPromotion     Boolean             @map("paid_promotion")
+  syntheticMedia    Boolean             @map("synthetic_media")
+  notifySubscribers Boolean             @default(false) @map("notify_subscribers")
+
+  /// The sealed resumable session URL.
+  uploadSessionCipher    String?   @map("upload_session_cipher")
+  bytesSent              BigInt    @default(0) @map("bytes_sent")
+  totalBytes             BigInt?   @map("total_bytes")
+  videoId                String?   @map("video_id")
+  errorCode              String?   @map("error_code")
+  attempts               Int       @default(0)
+  nextAttemptAt          DateTime? @map("next_attempt_at")
+  leaseOwner             String?   @map("lease_owner")
+  leaseExpiresAt         DateTime? @map("lease_expires_at")
+  generation             Int       @default(0)
+  publishedAt            DateTime? @map("published_at")
+  /// Set with a final status; cleared once the finished event is sent.
+  finishedEventPendingAt DateTime? @map("finished_event_pending_at")
+  createdAt              DateTime  @default(now()) @map("created_at")
+  updatedAt              DateTime  @updatedAt @map("updated_at")
+
+  job       HighlightJob             @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  rendition HighlightRendition       @relation(fields: [renditionId], references: [id], onDelete: Cascade)
+  account   HighlightYoutubeAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, idempotencyKey, renditionId])
+  @@index([status, nextAttemptAt, leaseExpiresAt])
+  @@index([userId, createdAt])
+  @@index([jobId])
+  @@index([renditionId])
+  @@index([accountId, status])
+  @@index([finishedEventPendingAt])
+  @@map("highlight_publications")
+}
+
+/// videos.insert calls per Pacific calendar day: the project-wide quota. `day` is built only by
+/// highlightQuotaDay (contracts) and is checked as YYYY-MM-DD in SQL.
+model HighlightYoutubeQuotaDay {
+  day         String   @id
+  insertCount Int      @default(0) @map("insert_count")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("highlight_youtube_quota_days")
+}
+
+/// videos.insert calls per user per Pacific day (userDailyUploadCap). A plain user id and no
+/// relation: the count survives deleting a job or a clip, so deleting cannot reset a user's cap.
+/// Incremented in the same transaction as the project-day row; retention sweeps old days.
+model HighlightYoutubeUserQuotaDay {
+  userId      String   @map("user_id")
+  day         String
+  insertCount Int      @default(0) @map("insert_count")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@id([userId, day])
+  @@index([day])
+  @@map("highlight_youtube_user_quota_days")
+}
+
+/// One answered call to a model the user picked (ModelGatewayPort.invokePicked), kept under its
+/// requestId before the call returns. A unit retried after its call settled finds the record and
+/// never calls chat again, so a retry cannot be billed twice. It holds the validated reply, which
+/// is derived from the user's video, so it cascades with the job.
+model HighlightModelCall {
+  id               String         @id @default(cuid())
+  /// hlm:<job>:<unit>:<position> (highlightModelRequestId). Unique.
+  requestId        String         @unique @map("request_id")
+  jobId            String         @map("job_id")
+  stage            HighlightStage
+  provider         String
+  model            String
+  /// The reply after schema validation, never the raw provider response.
+  reply            Json
+  inputTokens      Int?           @map("input_tokens")
+  outputTokens     Int?           @map("output_tokens")
+  /// What counts against the job's approved maximum: the disclosed cost, or the reserved maximum
+  /// when the cost was not disclosed (a non-PAYG user's call). Never null.
+  chargedMicroUsd  BigInt         @map("charged_micro_usd")
+  /// False when chargedMicroUsd is the reserved maximum standing in for an undisclosed cost.
+  costDisclosed    Boolean        @map("cost_disclosed")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  job HighlightJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+  @@map("highlight_model_calls")
+}
+
+/// Immutable. What the user certified, when, for which source (hashed). Survives deletion.
+model HighlightRightsAttestation {
+  id         String               @id @default(cuid())
+  userId     String               @map("user_id")
+  /// Plain id, not a relation: the record outlives a deleted job.
+  jobId      String               @map("job_id")
+  /// The rights text version (a code constant tied to the text).
+  version    String
+  stage      HighlightRightsStage
+  sourceHash String               @map("source_hash")
+  locale     String?
+  ipHash     String?              @map("ip_hash")
+  attestedAt DateTime             @default(now()) @map("attested_at")
+
+  @@index([userId, jobId])
+  @@map("highlight_rights_attestations")
+}
+
+/// Immutable money ledger. Corrections are new CORRECTION rows; deletion never removes rows.
+model HighlightUsageCharge {
+  id             String              @id @default(cuid())
+  idempotencyKey String              @unique @map("idempotency_key")
+  userId         String              @map("user_id")
+  jobId          String              @map("job_id")
+  kind           HighlightChargeKind
+  /// Source minutes (ANALYSIS), renditions (RENDER) or model calls (MODEL).
+  units          Int                 @default(0)
+  microUsd       BigInt              @default(0) @map("micro_usd")
+  reservationId  String?             @map("reservation_id")
+  policyVersion  Int                 @map("policy_version")
+  correctsId     String?             @map("corrects_id")
+  createdAt      DateTime            @default(now()) @map("created_at")
+
+  @@index([jobId])
+  @@index([userId, createdAt])
+  @@map("highlight_usage_charges")
+}
+
+/// What the platform paid a provider for Highlight Studio. Separate from live_provider_costs, so it
+/// never moves Live's daily budget stop.
+model HighlightProviderCost {
+  id             String          @id @default(cuid())
+  idempotencyKey String          @unique @map("idempotency_key")
+  jobId          String?         @map("job_id")
+  stage          HighlightStage?
+  provider       String
+  model          String?
+  units          Int             @default(0)
+  inputTokens    Int?            @map("input_tokens")
+  outputTokens   Int?            @map("output_tokens")
+  /// Null when the cost is unknown: unknown is not zero.
+  costMicroUsd   BigInt?         @map("cost_micro_usd")
+  latencyMs      Int?            @map("latency_ms")
+  succeeded      Boolean         @default(true)
+  createdAt      DateTime        @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([jobId])
+  @@map("highlight_provider_costs")
+}
+
+/// Versioned admin policy. Exactly one row has activeKey = 'active'.
+model HighlightPolicyVersion {
+  id        String   @id @default(cuid())
+  version   Int      @unique
+  activeKey String?  @unique @map("active_key")
+  /// HighlightPolicyConfig from @claw/shared-types.
+  config    Json
+  note      String?
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("highlight_policy_versions")
+}
+
+/// A deleted job: a late worker can never recreate rows under it. userId and jobCreatedAt keep the
+/// per-day and per-month job limits correct after deletion and retention.
+model HighlightTombstone {
+  jobId        String   @id @map("job_id")
+  userId       String   @map("user_id")
+  jobCreatedAt DateTime @map("job_created_at")
+  deletedAt    DateTime @default(now()) @map("deleted_at")
+
+  @@index([userId, jobCreatedAt])
+  @@map("highlight_tombstones")
+}

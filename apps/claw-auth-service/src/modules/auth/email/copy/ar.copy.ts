@@ -281,5 +281,45 @@ export const AR_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'تصلك هذه الرسالة لأنك أضفت خادم MCP على ClawAI. يمكنك إيقاف هذه الرسائل من إعدادات الإشعارات.',
     },
+    [AuthEmailKind.HIGHLIGHTS_READY]: {
+      subject: 'مقاطعك المميزة جاهزة',
+      preheader: 'افتح Highlight Studio لمعاينتها وتنزيلها.',
+      heading: 'مقاطعك المميزة جاهزة',
+      intro: 'أنهى Highlight Studio معالجة مهمتك.',
+      bodyLines: [
+        'عاين مقاطعك، وعدّل عناوينها ووسومها، ثم نزّلها. تُحفظ المقاطع لمدة محدودة، لذا احفظ ما تريده منها.',
+      ],
+      actionLabel: 'فتح مقاطعي المميزة',
+      fallbackNote: 'إذا لم يعمل الزر، يُرجى نسخ العنوان التالي ولصقه في متصفحك:',
+      expiryNote: null,
+      securityNote:
+        'تصلك هذه الرسالة لأنك بدأت مهمة في Highlight Studio على ClawAI. يمكنك إيقاف هذه الرسائل من إعدادات الإشعارات.',
+    },
+    [AuthEmailKind.HIGHLIGHTS_FAILED]: {
+      subject: 'لم تُنتج مهمتك أي مقطع',
+      preheader: 'افتح المهمة لمعرفة ما حدث.',
+      heading: 'لم يتم إنشاء أي مقطع',
+      intro: 'تعذّر على Highlight Studio إنشاء مقاطع من الفيديو الخاص بك.',
+      bodyLines: ['افتح المهمة لمعرفة السبب. يمكنك بدء مهمة جديدة بفيديو مختلف أو بإعدادات أخرى.'],
+      actionLabel: 'فتح المهمة',
+      fallbackNote: 'إذا لم يعمل الزر، يُرجى نسخ العنوان التالي ولصقه في متصفحك:',
+      expiryNote: null,
+      securityNote:
+        'تصلك هذه الرسالة لأنك بدأت مهمة في Highlight Studio على ClawAI. يمكنك إيقاف هذه الرسائل من إعدادات الإشعارات.',
+    },
+    [AuthEmailKind.YOUTUBE_REAUTH_REQUIRED]: {
+      subject: 'أعد ربط قناتك على YouTube',
+      preheader: 'عمليات الرفع متوقفة مؤقتًا حتى تعيد الربط.',
+      heading: 'يجب إعادة ربط قناتك على YouTube',
+      intro: 'لم يعد بإمكان ClawAI الوصول إلى قناة YouTube المرتبطة بك.',
+      bodyLines: [
+        'عمليات الرفع المنتظرة لهذه القناة متوقفة مؤقتًا. أعد ربطها من Highlight Studio للمتابعة. لا يزال بإمكانك تنزيل مقاطعك.',
+      ],
+      actionLabel: 'إعادة ربط YouTube',
+      fallbackNote: 'إذا لم يعمل الزر، يُرجى نسخ العنوان التالي ولصقه في متصفحك:',
+      expiryNote: null,
+      securityNote:
+        'تصلك هذه الرسالة لأنك ربطت قناة YouTube بـ Highlight Studio على ClawAI. يمكنك إيقاف هذه الرسائل من إعدادات الإشعارات.',
+    },
   },
 };

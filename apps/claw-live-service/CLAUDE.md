@@ -15,7 +15,7 @@ this file disagree, fix one in the same change) - decision:
 
 - **Foundation.** `GET /api/v1/health` (public); Zod `AppConfig` (`LIVE_DATABASE_URL`, `REDIS_URL`, `RABBITMQ_URL`, the AUTH,
   CHAT, CONNECTOR, FILE and FILE_GENERATION URLs, `INTER_SERVICE_AUTH_TOKEN`, `JWT_SECRET`, `LIVE_ALLOW_HTTP_SOURCES`,
-  `LIVE_WORKER_MAX_CONCURRENCY`, `LIVE_TWITCH_CLIENT_ID` (empty = Twitch server pull off)); global `AuthGuard`, `SessionRevocationGuard` (ADR-112), `RolesGuard`, `ThrottlerGuard`;
+  `LIVE_WORKER_MAX_CONCURRENCY`, `LIVE_TWITCH_CLIENT_ID` (empty = Twitch server pull off), `LIVE_ROLE` (see the next section), optional `ENCRYPTION_KEY`); global `AuthGuard`, `SessionRevocationGuard` (ADR-112), `RolesGuard`, `ThrottlerGuard`;
   `PrismaService` and the global ioredis client (`LIVE_REDIS_CLIENT`). Migrations `20261122000000_live_init` and `20261122120000_live_platforms_capture` (platforms, capture) and the
   idempotent seeder `prisma/seeders/live-policy.seeder.cjs` (policy version 1 only when the table is empty).
 - **sources** - `POST /live/sources/resolve` (the platform registry: `constants/platform-registry.constants.ts` plus one
@@ -47,6 +47,63 @@ this file disagree, fix one in the same change) - decision:
   sweeper (every 300 s, Redis lock, 20 runs a pass: tombstones finished runs that no session or coverage references).
 - **admin and policy** - `GET /live/admin/overview`, `POST /live/admin/runs/:runId/stop`, `GET/PUT /live/admin/policy`,
   `POST /live/admin/policy/rollback` (every change is a new immutable `LivePolicyVersion`).
+
+## Highlight Studio contracts and LIVE_ROLE (2026-11-29, work package 1)
+
+Highlight Studio lives in `src/modules/highlights/` (16 `@Global()` sub-modules that see only `contracts/` and the
+ports each provides). Contracts are frozen for the later work packages; a change goes through the lead. Tables are
+`highlight_*` in `claw_live` (migrations `20261129200000_highlight_studio` and `20261129210000_highlight_contract_fixes`).
+
+- **`LIVE_ROLE`** = `api` (default) | `highlight-worker` | `all` (dev). `api` and `all` run Live's background work (run
+  reconciler, session reaper, orphan sweeper, the `user.deleted` consumer); `highlight-worker` runs none of it. The
+  Highlight engine and the work-volume sweeper run for `highlight-worker` and `all` only; YouTube OAuth, the uploader and
+  the retention row sweeper for `api` and `all` only. Each loop skips its own start (the module graph is the same in
+  every role); the predicates are in `common/utilities/live-role.utility.ts`, the table in `common/enums/live-role.enum.ts`.
+  A container with no `LIVE_ROLE` is `api`, never the engine.
+- **The worker holds no secrets.** `AppConfig` makes `JWT_SECRET` optional for `highlight-worker` (read it with
+  `AppConfig.jwtSecret()`, which throws there) and refuses a non-empty `ENCRYPTION_KEY` with a boot error that names the
+  variable and never its value. `api` and `all` are unchanged.
+- **Shutdown.** `main.ts` uses `forceCloseConnections: true` and `enableShutdownHooks(['SIGTERM', 'SIGINT'])`: open SSE
+  streams no longer hold the HTTP close. Release leases in `onModuleDestroy` or `beforeApplicationShutdown`, never in
+  `onApplicationShutdown`.
+- **Stages run in phases.** `UnitSpec.phase` (stored in `highlight_work_units.phase`): phase k+1 starts only after every
+  phase-k unit ended; `planPhase` plans later waves from earlier results (RESEARCH: identify, query:N, brief; CANDIDATES:
+  window:N, merge). JUDGE has `maxFailedUnitRatio` 1; its handler enforces at least `minJudgeModels` picks with 90% of
+  their own batches done. FINALIZE belongs to the jobs package. A duplicate stage fails boot; a missing stage only disables
+  the engine (`GET /health` reports `highlights: "degraded"`).
+- **Money.** Every priced call first `ChargePort.reserveSpend` (atomic per job, checks `charged + open reservations + next`),
+  then `settleSpend`; an undisclosed cost counts at its reserved maximum. A picked-model call is stored in
+  `highlight_model_calls` under its request id before it returns, and a repeated request id returns that record without
+  calling chat. Analysis charge keys name the source range (`hl:<job>:analysis:<start>-<end>`); one OBSERVE unit is one block.
+- **YouTube quota days** are Pacific dates from `highlightQuotaDay` (contracts), one row per project day and one per user
+  day (`highlight_youtube_user_quota_days`, no foreign key, so deleting a job never lowers a user's count).
+- **`user.deleted`** has one subscriber (`AccountDeletionConsumer`). `DeletionService.handleUserDeleted` deletes Live data,
+  then calls the optional `HighlightUserPurgePort` (retention provides it); a missing port changes nothing, a throwing
+  port fails the event after Live's work is committed so the broker retries.
+- **The gate (lead decisions 2026-11-29, binding for the routes).** `HIGHLIGHTS_USE` (every user holds it) never opens the
+  feature alone. `featureEnabled: false` or `killSwitch` blocks NEW work (probe, estimate, create, resume, re-render,
+  publish) and stops running jobs; a user's OWN job reads, clip downloads (media tokens) and deletes stay allowed so people
+  can take their clips. `plans[slug].enabled: false` blocks creating new jobs only. `GET /highlights/config` always
+  works. A plan slug with no row is refused. (Older comments in shared-types say "every route except config checks all
+  three flags"; align them when the jobs package builds the routes.)
+- **Decided, not built yet:** open spend reservations are a DB row each (recovered or released after a crash), not lease-holder
+  memory; the estimate uses the same rule as the spend check (an undisclosed cost counts at its reserved maximum);
+  `YOUTUBE_REAUTH_REQUIRED` links to `/highlights?panel=youtube`; `MARKUP_PATTERN` gets bounded repeats like `LINK_PATTERN`
+  (`[^>]{0,2000}`, `[^\]]{0,500}`, `[^)]{0,2000}`, a longer tag stays as text; still unbounded today).
+- **Two production containers, one image** (`live-service` `LIVE_ROLE=api`; `highlight-worker` `LIVE_ROLE=highlight-worker`,
+  2 CPUs, 3 GiB, no swap, pids 256, no port). The worker writes a heartbeat file every 10 s (not built yet: until it is,
+  never deploy the worker container). Runbook: the highlight worker runbook (ships with the worker).
+- **QA:** the corpus and runner for "more than 10 videos on different platforms" are
+  [highlight-studio-test-corpus](../../docs/09-testing/highlight-studio-test-corpus.md) and
+  `scripts/qa/live-highlight-studio.mjs` (local stack only; it stops with exit 2 until the routes exist).
+- Notifications carry counts only, never a title (the email and bell copy is fixed).
+- **Json columns written by a model are read through the schemas in `contracts/schemas`** (research brief, observation
+  events, candidate evidence and details, vote details) with `safeParse`; a failure means "absent". Every free-text field
+  is built with `highlightPlainText(max)`: the length is checked BEFORE the link and markup scan, because zod runs a
+  refinement even after `.max()` failed and `MARKUP_PATTERN` (`common/utilities/plain-text.constants.ts`) is quadratic on
+  a pump with no closer (`<a<a<a`, `[[[[`, `![![`: about 0.5 s for 64 000 characters, 4.4 s for 128 000 `[`). Never call
+  `carriesLinkOrMarkup` or `withoutLinksOrMarkup` on text you did not bound first. The brief is also capped at
+  `HIGHLIGHT_BRIEF_MAX_BYTES` (UTF-8 bytes of its JSON).
 
 ## Constraints that bite
 

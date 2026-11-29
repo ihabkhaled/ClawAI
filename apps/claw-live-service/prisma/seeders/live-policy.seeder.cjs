@@ -5,10 +5,13 @@
 // Two exceptions, also idempotent: the 2026-11-24 and 2026-11-26 upgrades (see `upgrade`).
 // `activeKey = 'active'` is the emulated partial unique index that marks the one live version.
 //
-// Run: `npm run seed` (dev entrypoint, `prisma db seed` when SEED_ON_START=true in prod).
+// Run: `npm run seed` (dev entrypoint, `prisma db seed` when SEED_ON_START=true in prod). It also
+// seeds the Highlight Studio policy (highlight-policy.seeder.cjs), so there is one seed entrypoint.
 
 const fs = require('node:fs');
 const path = require('node:path');
+
+const highlightPolicySeeder = require('./highlight-policy.seeder.cjs');
 
 const ACTIVE_KEY = 'active';
 const SEED_NOTE = 'seed v1 (owner decision 2026-11-22)';
@@ -249,6 +252,34 @@ function loadGeneratedClient() {
   return require(found);
 }
 
+/**
+ * Runs the Live seed and the Highlight seed independently: a throw in one never skips the other
+ * (production swallows a non-zero exit, and a skipped highlight seed would leave the admin without
+ * a base policy version). Every failure is logged by name. Returns the names of the seeders that
+ * failed; the caller sets a non-zero exit code after both were attempted.
+ */
+async function seedAll(prisma, log = console) {
+  const failures = [];
+  try {
+    const outcome = await run(prisma);
+    log.log(`[live-policy.seeder] ${outcome.reason}`);
+  } catch (error) {
+    failures.push('live-policy.seeder');
+    log.error('[live-policy.seeder] failed:', error instanceof Error ? error.message : error);
+  }
+  try {
+    const highlight = await highlightPolicySeeder.run(prisma);
+    log.log(`[highlight-policy.seeder] ${highlight.reason}`);
+  } catch (error) {
+    failures.push('highlight-policy.seeder');
+    log.error('[highlight-policy.seeder] failed:', error instanceof Error ? error.message : error);
+  }
+  if (failures.length > 0) {
+    log.error(`[live-policy.seeder] seeders that failed: ${failures.join(', ')}`);
+  }
+  return failures;
+}
+
 async function main() {
   const url = process.env.LIVE_DATABASE_URL;
   if (!url) {
@@ -258,8 +289,8 @@ async function main() {
   const { PrismaPg } = require('@prisma/adapter-pg');
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
   try {
-    const outcome = await run(prisma);
-    console.log(`[live-policy.seeder] ${outcome.reason}`);
+    const failures = await seedAll(prisma);
+    if (failures.length > 0) process.exitCode = 1;
   } finally {
     await prisma.$disconnect();
   }
@@ -275,6 +306,7 @@ if (require.main === module) {
 module.exports = {
   PLATFORMS_ADDED_2026_11_26,
   run,
+  seedAll,
   DEFAULT_POLICY_CONFIG,
   ACTIVE_KEY,
   SEED_NOTE,

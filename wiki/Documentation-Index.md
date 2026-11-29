@@ -198,6 +198,7 @@ See also: [[Communication-Style]], [[Agent-Discipline]], [[Akinator-Method]] (wi
 - [docs/09-testing/file-chat-matrix.md](https://github.com/ihabkhaled/ClawAI/blob/main/docs/09-testing/file-chat-matrix.md)
 - [docs/09-testing/file-model-matrix.md](https://github.com/ihabkhaled/ClawAI/blob/main/docs/09-testing/file-model-matrix.md)
 - [docs/09-testing/frontend-testing-guide.md](https://github.com/ihabkhaled/ClawAI/blob/main/docs/09-testing/frontend-testing-guide.md)
+- [docs/09-testing/highlight-studio-test-corpus.md](https://github.com/ihabkhaled/ClawAI/blob/main/docs/09-testing/highlight-studio-test-corpus.md)
 - [docs/09-testing/lighthouse-ci.md](https://github.com/ihabkhaled/ClawAI/blob/main/docs/09-testing/lighthouse-ci.md)
 - [docs/09-testing/quality-gates.md](https://github.com/ihabkhaled/ClawAI/blob/main/docs/09-testing/quality-gates.md)
 - [docs/09-testing/test-data-fixtures.md](https://github.com/ihabkhaled/ClawAI/blob/main/docs/09-testing/test-data-fixtures.md)

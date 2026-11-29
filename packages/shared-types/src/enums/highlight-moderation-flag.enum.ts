@@ -1,0 +1,12 @@
+/** A concern a judge model raised about a clip. */
+export enum HighlightModerationFlag {
+  NEEDS_CONTEXT = 'NEEDS_CONTEXT',
+  MISLEADING_CUT = 'MISLEADING_CUT',
+  WEAK_HOOK = 'WEAK_HOOK',
+  AD_OR_SPONSOR = 'AD_OR_SPONSOR',
+  MINOR_AT_RISK = 'MINOR_AT_RISK',
+  PRIVATE_INFO = 'PRIVATE_INFO',
+  GRAPHIC = 'GRAPHIC',
+  SELF_HARM = 'SELF_HARM',
+  HATE_OR_HARASSMENT = 'HATE_OR_HARASSMENT',
+}

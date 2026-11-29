@@ -4,6 +4,10 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const seeder = require('../live-policy.seeder.cjs') as {
   run: (prisma: unknown) => Promise<{ inserted: boolean; reason: string }>;
+  seedAll: (
+    prisma: unknown,
+    log: { log: (...args: unknown[]) => void; error: (...args: unknown[]) => void },
+  ) => Promise<string[]>;
   PLATFORMS_ADDED_2026_11_24: string[];
   PLATFORMS_ADDED_2026_11_26: string[];
   DEFAULT_COUNCIL_MODEL_CHAIN: unknown[];
@@ -13,6 +17,56 @@ const seeder = require('../live-policy.seeder.cjs') as {
     plans: Record<string, { freeSecondsPerMonth: number; paidMicroUsdPerMinute: number }>;
   };
 };
+
+describe('seedAll: the Live and the Highlight seed are independent', () => {
+  const quiet = () => ({ log: vi.fn(), error: vi.fn() });
+
+  it('still seeds the highlight policy when the Live seed throws, and names the failure', async () => {
+    const prisma = {
+      livePolicyVersion: { count: vi.fn().mockRejectedValue(new Error('live table missing')) },
+      highlightPolicyVersion: { count: vi.fn().mockResolvedValue(0), create: vi.fn() },
+    };
+    const log = quiet();
+
+    const failures = await seeder.seedAll(prisma, log);
+
+    expect(failures).toEqual(['live-policy.seeder']);
+    expect(prisma.highlightPolicyVersion.create).toHaveBeenCalledTimes(1);
+    expect(log.error).toHaveBeenCalledWith('[live-policy.seeder] failed:', 'live table missing');
+  });
+
+  it('still runs the Live seed when the Highlight seed throws', async () => {
+    const prisma = {
+      livePolicyVersion: {
+        count: vi.fn().mockResolvedValue(1),
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
+      highlightPolicyVersion: { count: vi.fn().mockRejectedValue(new Error('no such table')) },
+    };
+    const log = quiet();
+
+    const failures = await seeder.seedAll(prisma, log);
+
+    expect(failures).toEqual(['highlight-policy.seeder']);
+    expect(prisma.livePolicyVersion.count).toHaveBeenCalled();
+    expect(log.error).toHaveBeenCalledWith('[highlight-policy.seeder] failed:', 'no such table');
+  });
+
+  it('reports no failure when both seeds find their table already seeded (idempotent rerun)', async () => {
+    const prisma = {
+      livePolicyVersion: {
+        count: vi.fn().mockResolvedValue(1),
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
+      highlightPolicyVersion: { count: vi.fn().mockResolvedValue(1), create: vi.fn() },
+    };
+
+    const failures = await seeder.seedAll(prisma, quiet());
+
+    expect(failures).toEqual([]);
+    expect(prisma.highlightPolicyVersion.create).not.toHaveBeenCalled();
+  });
+});
 
 describe('live policy seeder', () => {
   it('inserts the active version 1 when the table is empty', async () => {

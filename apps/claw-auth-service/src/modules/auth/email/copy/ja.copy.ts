@@ -304,5 +304,48 @@ export const JA_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'このメールは、ClawAI で MCP サーバーを追加したためお送りしています。通知設定でこのメールを停止できます。',
     },
+    [AuthEmailKind.HIGHLIGHTS_READY]: {
+      subject: 'ハイライトクリップの準備ができました',
+      preheader: 'Highlight Studio を開いてプレビューとダウンロードができます。',
+      heading: 'ハイライトの準備ができました',
+      intro: 'Highlight Studio があなたのジョブの処理を完了しました。',
+      bodyLines: [
+        'クリップをプレビューし、タイトルやタグを編集してダウンロードできます。クリップは一定期間のみ保存されるため、必要なものは保存してください。',
+      ],
+      actionLabel: 'ハイライトを開く',
+      fallbackNote:
+        'ボタンが機能しない場合は、下記のアドレスをコピーしてブラウザーに貼り付けてください。',
+      expiryNote: null,
+      securityNote:
+        'このメールは、ClawAI の Highlight Studio でジョブを開始したためお送りしています。通知設定でこのメールを停止できます。',
+    },
+    [AuthEmailKind.HIGHLIGHTS_FAILED]: {
+      subject: 'ハイライトのジョブでクリップが作成されませんでした',
+      preheader: 'ジョブを開いて状況を確認してください。',
+      heading: 'クリップは作成されませんでした',
+      intro: 'Highlight Studio はあなたの動画からクリップを作成できませんでした。',
+      bodyLines: ['ジョブを開いて理由を確認してください。別の動画や別の設定で新しくやり直せます。'],
+      actionLabel: 'ジョブを開く',
+      fallbackNote:
+        'ボタンが機能しない場合は、下記のアドレスをコピーしてブラウザーに貼り付けてください。',
+      expiryNote: null,
+      securityNote:
+        'このメールは、ClawAI の Highlight Studio でジョブを開始したためお送りしています。通知設定でこのメールを停止できます。',
+    },
+    [AuthEmailKind.YOUTUBE_REAUTH_REQUIRED]: {
+      subject: 'YouTube チャンネルを再接続してください',
+      preheader: '再接続するまでアップロードは保留されます。',
+      heading: 'YouTube チャンネルの再接続が必要です',
+      intro: 'ClawAI は連携している YouTube チャンネルにアクセスできなくなりました。',
+      bodyLines: [
+        'このチャンネル宛てのアップロードは保留中です。続けるには Highlight Studio で再接続してください。クリップのダウンロードは引き続き可能です。',
+      ],
+      actionLabel: 'YouTube を再接続',
+      fallbackNote:
+        'ボタンが機能しない場合は、下記のアドレスをコピーしてブラウザーに貼り付けてください。',
+      expiryNote: null,
+      securityNote:
+        'このメールは、ClawAI の Highlight Studio に YouTube チャンネルを連携したためお送りしています。通知設定でこのメールを停止できます。',
+    },
   },
 };

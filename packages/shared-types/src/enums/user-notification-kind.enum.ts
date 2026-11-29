@@ -25,4 +25,10 @@ export enum UserNotificationKind {
   MCP_SERVER_APPROVED = 'MCP_SERVER_APPROVED',
   /** An admin rejected a remote MCP server the user registered (the reason travels in params.excerpt). */
   MCP_SERVER_REJECTED = 'MCP_SERVER_REJECTED',
+  /** A Highlight Studio job finished with at least one clip ready. */
+  HIGHLIGHTS_READY = 'HIGHLIGHTS_READY',
+  /** A Highlight Studio job ended FAILED with no clip (never sent for a cancel or a delete). */
+  HIGHLIGHTS_FAILED = 'HIGHLIGHTS_FAILED',
+  /** The linked YouTube channel must be connected again; queued uploads are held. */
+  YOUTUBE_REAUTH_REQUIRED = 'YOUTUBE_REAUTH_REQUIRED',
 }

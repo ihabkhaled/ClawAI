@@ -453,6 +453,11 @@ Use before releases. Every item must be checked.
 Both runbooks are in
 [`skills/run-the-file-model-matrix.md`](../../skills/run-the-file-model-matrix.md).
 
+- **Highlight Studio corpus (R12):** 18 recorded videos on 11 platforms (more than 10 videos on different platforms,
+  with a 2 h+ video, Arabic and 5 spoken languages) and the runner `scripts/qa/live-highlight-studio.mjs`, which stops
+  with "Highlight Studio is not deployed here" until the routes exist. Data, choice rules, how to run and how to keep it
+  current: [highlight-studio-test-corpus.md](highlight-studio-test-corpus.md).
+
 ## Test only what changed (2026-10)
 
 `git diff --name-only HEAD` -> `npx eslint <files>` and `npx vitest related <files>`;

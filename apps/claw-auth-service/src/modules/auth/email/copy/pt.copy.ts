@@ -291,5 +291,47 @@ export const PT_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'Recebe esta mensagem porque adicionou um servidor MCP no ClawAI. Pode desativar estes e-mails nas definições de notificações.',
     },
+    [AuthEmailKind.HIGHLIGHTS_READY]: {
+      subject: 'Os seus clipes em destaque estão prontos',
+      preheader: 'Abra o Highlight Studio para os pré-visualizar e transferir.',
+      heading: 'Os seus destaques estão prontos',
+      intro: 'O Highlight Studio concluiu o seu trabalho.',
+      bodyLines: [
+        'Pré-visualize os clipes, edite os títulos e as etiquetas e transfira-os. Os clipes ficam guardados por tempo limitado, por isso guarde os que quer manter.',
+      ],
+      actionLabel: 'Abrir os meus destaques',
+      fallbackNote: 'Se o botão não funcionar, copie o endereço abaixo para o seu navegador:',
+      expiryNote: null,
+      securityNote:
+        'Recebe esta mensagem porque iniciou uma tarefa no Highlight Studio no ClawAI. Pode desativar estes e-mails nas definições de notificações.',
+    },
+    [AuthEmailKind.HIGHLIGHTS_FAILED]: {
+      subject: 'A sua tarefa não produziu clipes',
+      preheader: 'Abra a tarefa para ver o que aconteceu.',
+      heading: 'Não foi criado nenhum clipe',
+      intro: 'O Highlight Studio não conseguiu criar clipes a partir do seu vídeo.',
+      bodyLines: [
+        'Abra a tarefa para ver o motivo. Pode iniciar uma nova com outro vídeo ou outras definições.',
+      ],
+      actionLabel: 'Abrir a tarefa',
+      fallbackNote: 'Se o botão não funcionar, copie o endereço abaixo para o seu navegador:',
+      expiryNote: null,
+      securityNote:
+        'Recebe esta mensagem porque iniciou uma tarefa no Highlight Studio no ClawAI. Pode desativar estes e-mails nas definições de notificações.',
+    },
+    [AuthEmailKind.YOUTUBE_REAUTH_REQUIRED]: {
+      subject: 'Volte a ligar o seu canal do YouTube',
+      preheader: 'Os carregamentos estão em pausa até voltar a ligar.',
+      heading: 'O seu canal do YouTube tem de ser ligado novamente',
+      intro: 'O ClawAI já não consegue aceder ao seu canal do YouTube associado.',
+      bodyLines: [
+        'Os carregamentos em espera para este canal estão em pausa. Volte a ligá-lo no Highlight Studio para continuar. Pode continuar a transferir os seus clipes.',
+      ],
+      actionLabel: 'Voltar a ligar o YouTube',
+      fallbackNote: 'Se o botão não funcionar, copie o endereço abaixo para o seu navegador:',
+      expiryNote: null,
+      securityNote:
+        'Recebe esta mensagem porque ligou um canal do YouTube ao Highlight Studio no ClawAI. Pode desativar estes e-mails nas definições de notificações.',
+    },
   },
 };

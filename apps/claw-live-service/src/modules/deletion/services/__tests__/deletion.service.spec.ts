@@ -1,9 +1,15 @@
+vi.mock('../../../../app/config/app.config', () => ({
+  AppConfig: { get: () => ({ LIVE_ROLE: 'api' }) },
+}));
+
 import { ConflictException, NotFoundException } from '@nestjs/common';
 
 import { DeletionService } from '../deletion.service';
 import { AccountDeletionConsumer } from '../../consumers/account-deletion.consumer';
 
-function build() {
+const USER_DELETED = { eventId: 'ev1', userId: 'u9', deletedAt: '2026-11-22T10:00:00.000Z' };
+
+function build(highlightPurge?: { purgeUser: ReturnType<typeof vi.fn> }) {
   const repository = {
     findOwnedSession: vi.fn(),
     deleteForScope: vi
@@ -11,7 +17,11 @@ function build() {
       .mockResolvedValue({ sessionsDeleted: 2, skippedActive: 1, tombstonedRunIds: ['r1', 'r2'] }),
   };
   const redis = { del: vi.fn().mockResolvedValue(2) };
-  return { repository, redis, service: new DeletionService(repository as never, redis as never) };
+  return {
+    repository,
+    redis,
+    service: new DeletionService(repository as never, redis as never, highlightPurge as never),
+  };
 }
 
 describe('DeletionService', () => {
@@ -93,6 +103,49 @@ describe('DeletionService', () => {
     await expect(service.handleUserDeleted({ nope: true })).rejects.toThrow(
       'Invalid user deletion event',
     );
+  });
+});
+
+describe('DeletionService and the Highlight Studio purge port', () => {
+  it('still deletes Live history when no purge port is provided', async () => {
+    const { service, repository } = build();
+    await expect(service.handleUserDeleted(USER_DELETED)).resolves.toBeUndefined();
+    expect(repository.deleteForScope).toHaveBeenCalledTimes(1);
+  });
+
+  it('purges Highlight Studio data after Live history, for the same user', async () => {
+    const purge = { purgeUser: vi.fn().mockResolvedValue(undefined) };
+    const { service, repository } = build(purge);
+    await service.handleUserDeleted(USER_DELETED);
+    expect(purge.purgeUser).toHaveBeenCalledWith('u9');
+    expect(repository.deleteForScope.mock.invocationCallOrder[0]).toBeLessThan(
+      purge.purgeUser.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('keeps the committed Live deletion and fails the event when the purge throws, so the broker retries', async () => {
+    const purge = { purgeUser: vi.fn().mockRejectedValue(new Error('disk gone')) };
+    const { service, repository, redis } = build(purge);
+    await expect(service.handleUserDeleted(USER_DELETED)).rejects.toThrow('Highlight purge failed');
+    expect(repository.deleteForScope).toHaveBeenCalledTimes(1);
+    expect(redis.del).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not purge for a malformed event or for a plain history delete', async () => {
+    const purge = { purgeUser: vi.fn().mockResolvedValue(undefined) };
+    const { service } = build(purge);
+    await expect(service.handleUserDeleted({ nope: true })).rejects.toThrow(
+      'Invalid user deletion event',
+    );
+    await service.deleteAllHistory('u1');
+    expect(purge.purgeUser).not.toHaveBeenCalled();
+  });
+
+  it('keeps one user.deleted subscriber: the consumer registers exactly one handler', async () => {
+    const subscribe = vi.fn();
+    const deletion = { handleUserDeleted: vi.fn().mockResolvedValue(undefined) };
+    await new AccountDeletionConsumer({ subscribe } as never, deletion as never).onModuleInit();
+    expect(subscribe).toHaveBeenCalledTimes(1);
   });
 });
 

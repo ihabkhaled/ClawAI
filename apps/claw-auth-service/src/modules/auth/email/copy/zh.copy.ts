@@ -269,5 +269,45 @@ export const ZH_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         '你收到此邮件，是因为你在 ClawAI 上添加了 MCP 服务器。你可以在通知设置中关闭这些邮件。',
     },
+    [AuthEmailKind.HIGHLIGHTS_READY]: {
+      subject: '你的精彩片段已准备好',
+      preheader: '打开 Highlight Studio 即可预览和下载。',
+      heading: '你的精彩片段已准备好',
+      intro: 'Highlight Studio 已处理完你的任务。',
+      bodyLines: [
+        '预览片段、编辑标题和标签，然后下载。片段只保留一段有限的时间，请保存你想留下的。',
+      ],
+      actionLabel: '打开我的精彩片段',
+      fallbackNote: '如果按钮无法使用，请复制下方地址并粘贴至您的浏览器中打开。',
+      expiryNote: null,
+      securityNote:
+        '你收到此邮件，是因为你在 ClawAI 的 Highlight Studio 中启动了一个任务。你可以在通知设置中关闭这些邮件。',
+    },
+    [AuthEmailKind.HIGHLIGHTS_FAILED]: {
+      subject: '你的任务没有生成任何片段',
+      preheader: '打开任务查看发生了什么。',
+      heading: '没有生成片段',
+      intro: 'Highlight Studio 无法从你的视频生成片段。',
+      bodyLines: ['打开任务查看原因。你可以换一个视频或其他设置重新开始。'],
+      actionLabel: '打开任务',
+      fallbackNote: '如果按钮无法使用，请复制下方地址并粘贴至您的浏览器中打开。',
+      expiryNote: null,
+      securityNote:
+        '你收到此邮件，是因为你在 ClawAI 的 Highlight Studio 中启动了一个任务。你可以在通知设置中关闭这些邮件。',
+    },
+    [AuthEmailKind.YOUTUBE_REAUTH_REQUIRED]: {
+      subject: '请重新连接你的 YouTube 频道',
+      preheader: '在你重新连接之前，上传会暂停。',
+      heading: '需要重新连接你的 YouTube 频道',
+      intro: 'ClawAI 已无法访问你关联的 YouTube 频道。',
+      bodyLines: [
+        '等待该频道的上传已暂停。请在 Highlight Studio 中重新连接以继续。你仍然可以下载片段。',
+      ],
+      actionLabel: '重新连接 YouTube',
+      fallbackNote: '如果按钮无法使用，请复制下方地址并粘贴至您的浏览器中打开。',
+      expiryNote: null,
+      securityNote:
+        '你收到此邮件，是因为你在 ClawAI 上将一个 YouTube 频道关联到了 Highlight Studio。你可以在通知设置中关闭这些邮件。',
+    },
   },
 };

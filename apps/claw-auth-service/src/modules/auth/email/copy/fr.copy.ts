@@ -310,5 +310,50 @@ export const FR_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'Vous recevez ce message parce que vous avez ajouté un serveur MCP sur ClawAI. Vous pouvez désactiver ces e-mails dans vos paramètres de notifications.',
     },
+    [AuthEmailKind.HIGHLIGHTS_READY]: {
+      subject: 'Vos clips marquants sont prêts',
+      preheader: 'Ouvrez Highlight Studio pour les prévisualiser et les télécharger.',
+      heading: 'Vos clips marquants sont prêts',
+      intro: 'Highlight Studio a terminé votre tâche.',
+      bodyLines: [
+        'Prévisualisez vos clips, modifiez leurs titres et leurs tags, puis téléchargez-les. Les clips sont conservés pendant une durée limitée : enregistrez ceux que vous voulez garder.',
+      ],
+      actionLabel: 'Ouvrir mes clips marquants',
+      fallbackNote:
+        "Si le bouton ne fonctionne pas, copiez l'adresse ci-dessous dans votre navigateur :",
+      expiryNote: null,
+      securityNote:
+        'Vous recevez ce message parce que vous avez lancé une tâche dans Highlight Studio sur ClawAI. Vous pouvez désactiver ces e-mails dans vos paramètres de notifications.',
+    },
+    [AuthEmailKind.HIGHLIGHTS_FAILED]: {
+      subject: 'Votre tâche n’a produit aucun clip',
+      preheader: 'Ouvrez la tâche pour voir ce qui s’est passé.',
+      heading: 'Aucun clip n’a été créé',
+      intro: 'Highlight Studio n’a pas pu créer de clips à partir de votre vidéo.',
+      bodyLines: [
+        'Ouvrez la tâche pour en voir la raison. Vous pouvez en lancer une nouvelle avec une autre vidéo ou d’autres réglages.',
+      ],
+      actionLabel: 'Ouvrir la tâche',
+      fallbackNote:
+        "Si le bouton ne fonctionne pas, copiez l'adresse ci-dessous dans votre navigateur :",
+      expiryNote: null,
+      securityNote:
+        'Vous recevez ce message parce que vous avez lancé une tâche dans Highlight Studio sur ClawAI. Vous pouvez désactiver ces e-mails dans vos paramètres de notifications.',
+    },
+    [AuthEmailKind.YOUTUBE_REAUTH_REQUIRED]: {
+      subject: 'Reconnectez votre chaîne YouTube',
+      preheader: 'Les envois sont suspendus jusqu’à la reconnexion.',
+      heading: 'Votre chaîne YouTube doit être reconnectée',
+      intro: 'ClawAI n’a plus accès à votre chaîne YouTube associée.',
+      bodyLines: [
+        'Les envois en attente pour cette chaîne sont suspendus. Reconnectez-la dans Highlight Studio pour continuer. Vous pouvez toujours télécharger vos clips.',
+      ],
+      actionLabel: 'Reconnecter YouTube',
+      fallbackNote:
+        "Si le bouton ne fonctionne pas, copiez l'adresse ci-dessous dans votre navigateur :",
+      expiryNote: null,
+      securityNote:
+        'Vous recevez ce message parce que vous avez associé une chaîne YouTube à Highlight Studio sur ClawAI. Vous pouvez désactiver ces e-mails dans vos paramètres de notifications.',
+    },
   },
 };

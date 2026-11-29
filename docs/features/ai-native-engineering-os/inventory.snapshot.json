@@ -8135,6 +8135,16 @@
         "source": "packages/shared-types/src/events/event-patterns.ts"
       },
       {
+        "key": "HIGHLIGHT_JOB_FINISHED",
+        "pattern": "highlight.job_finished",
+        "source": "packages/shared-types/src/events/event-patterns.ts"
+      },
+      {
+        "key": "HIGHLIGHT_PUBLICATION_FINISHED",
+        "pattern": "highlight.publication_finished",
+        "source": "packages/shared-types/src/events/event-patterns.ts"
+      },
+      {
         "key": "IMAGE_FAILED",
         "pattern": "image.failed",
         "source": "packages/shared-types/src/events/event-patterns.ts"
@@ -10452,7 +10462,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6382
+        "value": 6384
       },
       "localeCount": 13,
       "locales": [
@@ -10981,6 +10991,11 @@
       {
         "confidence": "verified",
         "source": "packages/shared-types/src/enums/permission.enum.ts",
+        "value": "ADMIN_HIGHLIGHTS_MANAGE"
+      },
+      {
+        "confidence": "verified",
+        "source": "packages/shared-types/src/enums/permission.enum.ts",
         "value": "ADMIN_LIVE_MANAGE"
       },
       {
@@ -11147,6 +11162,11 @@
         "confidence": "verified",
         "source": "packages/shared-types/src/enums/permission.enum.ts",
         "value": "FILES_USE"
+      },
+      {
+        "confidence": "verified",
+        "source": "packages/shared-types/src/enums/permission.enum.ts",
+        "value": "HIGHLIGHTS_USE"
       },
       {
         "confidence": "verified",
@@ -12062,6 +12082,131 @@
       },
       "claw-live-service": {
         "models": [
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightAsset"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightCandidate"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightClip"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightJob"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightJobModel"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightModelCall"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightOauthState"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightObservation"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightPolicyVersion"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightProviderCost"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightPublication"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightRendition"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightResearchNote"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightRightsAttestation"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightSignalBucket"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightStageRun"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightTombstone"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightTranscriptSegment"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightUsageCharge"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightVote"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightWorkUnit"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightYoutubeAccount"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightYoutubeAppConfig"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightYoutubeQuotaDay"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightYoutubeUserQuotaDay"
+          },
           {
             "confidence": "verified",
             "source": "apps/claw-live-service/prisma/schema.prisma",
@@ -13029,7 +13174,7 @@
       },
       "@claw/shared-types": {
         "runner": "vitest",
-        "testFiles": 7
+        "testFiles": 8
       },
       "@claw/shared-utilities": {
         "runner": "vitest",
@@ -13045,7 +13190,7 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 269
+        "testFiles": 271
       },
       "claw-chat-service": {
         "runner": "vitest",
@@ -13081,7 +13226,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 100
+        "testFiles": 111
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -14001,17 +14146,17 @@
     "dockerServiceCount": 60,
     "endpointCount": 1019,
     "envVarCount": 403,
-    "eventCount": 191,
+    "eventCount": 193,
     "frontendRouteCount": 193,
     "localeCount": 13,
     "nginxRouteCount": 75,
-    "permissionCount": 96,
+    "permissionCount": 98,
     "portCount": 20,
     "portCoverageGapCount": 2,
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3286,
+    "totalTestFiles": 3300,
     "workspaceCount": 29
   }
 }

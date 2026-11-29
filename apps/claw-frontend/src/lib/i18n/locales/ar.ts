@@ -5501,6 +5501,8 @@ export const ar: TranslationDictionary = {
         TRANSCRIPTION_READ: 'قراءة نص الصوت/الفيديو',
         LIVE_INTELLIGENCE: 'الذكاء المباشر (تحليل البث المباشر)',
         LIVE_ENHANCE: 'تحسين بطاقة البث المباشر (بالنموذج الذي تختاره)',
+        HIGHLIGHT_STUDIO: 'Highlight Studio (المعالجة والتصيير)',
+        HIGHLIGHT_MODELS: 'Highlight Studio (النماذج التي اخترتها)',
         VISION_HELPER: 'مساعد وصف الصور',
         THREADS: 'منشورات ثريدز',
         TTS: 'القراءة بصوت عالٍ (تحويل النص إلى كلام)',

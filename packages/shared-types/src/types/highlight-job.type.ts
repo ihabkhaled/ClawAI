@@ -1,0 +1,186 @@
+import type { HighlightAspect } from '../enums/highlight-aspect.enum';
+import type { HighlightCategory } from '../enums/highlight-category.enum';
+import type { HighlightErrorCode } from '../enums/highlight-error-code.enum';
+import type { HighlightJobStatus } from '../enums/highlight-job-status.enum';
+import type { HighlightPauseReason } from '../enums/highlight-pause-reason.enum';
+import type { HighlightStage } from '../enums/highlight-stage.enum';
+import type { HighlightStageStatus } from '../enums/highlight-stage-status.enum';
+import type { HighlightVisibility } from '../enums/highlight-visibility.enum';
+import type { HighlightYoutubeAvailability } from '../enums/highlight-youtube-availability.enum';
+import type { Locale } from '../enums/locale.enum';
+
+// REST contract of `/api/v1/highlights`. Money is integer micro-USD, offsets are
+// integer milliseconds and times are ISO-8601 strings.
+
+/** One model the user picked. */
+export type HighlightModelRef = {
+  provider: string;
+  model: string;
+};
+
+/** A pick as the job stored it. Position 0 leads and writes the copy. */
+export type HighlightJobModelView = HighlightModelRef & {
+  position: number;
+  supportsVision: boolean;
+};
+
+export type HighlightJobSettings = {
+  /** Language of titles, descriptions, tags and explanations. */
+  outputLanguage: Locale;
+  aspect: HighlightAspect;
+  clipCount: number;
+  clipMinMs: number;
+  clipMaxMs: number;
+  categories: HighlightCategory[];
+  /** Optional free text, at most 500 characters. Treated as untrusted data. */
+  userNote?: string | null;
+};
+
+/**
+ * Publishing choices. Download is always available; upload is optional. The three
+ * declarations must all be answered before `autoUpload` can be true.
+ */
+export type HighlightPublishSettings = {
+  visibility: HighlightVisibility;
+  autoUpload: boolean;
+  youtubeAccountId?: string | null;
+  madeForKids?: boolean | null;
+  paidPromotion?: boolean | null;
+  syntheticMedia?: boolean | null;
+  notifySubscribers?: boolean;
+};
+
+/** The rights attestation. `rightsVersion` is the one `GET /highlights/config` returns. */
+export type HighlightRightsInput = {
+  accepted: boolean;
+  rightsVersion: string;
+};
+
+/** `POST /highlights/jobs/:id/rights` */
+export type HighlightAttestRightsRequest = HighlightRightsInput;
+
+/** `POST /highlights/sources/probe` */
+export type HighlightProbeRequest = {
+  /** At most 2048 characters. */
+  url: string;
+};
+
+export type HighlightProbeResponse = {
+  /** Signed, bound to the user, valid for 10 minutes. */
+  probeToken: string;
+  expiresAt: string;
+  platform: string;
+  watchUrl: string;
+  title: string | null;
+  durationMs: number;
+  width: number | null;
+  height: number | null;
+  youtubeUpload: HighlightYoutubeAvailability;
+};
+
+/** `POST /highlights/estimates` */
+export type HighlightEstimateRequest = {
+  probeToken: string;
+  settings: HighlightJobSettings;
+  models: HighlightModelRef[];
+};
+
+/** Whether one pick may be used. No rate, token count or per-model price is shown. */
+export type HighlightModelAdmissionView = HighlightModelRef & {
+  supportsVision: boolean;
+  refusal: HighlightErrorCode | null;
+};
+
+export type HighlightEstimateResponse = {
+  lowMicroUsd: number;
+  highMicroUsd: number;
+  policyVersion: number;
+  defaultApprovedMaxMicroUsd: number;
+  maxApprovedMaxMicroUsd: number;
+  sourceMinutes: number;
+  renditionCount: number;
+  models: HighlightModelAdmissionView[];
+};
+
+/** `POST /highlights/jobs` (header `Idempotency-Key` required). */
+export type HighlightCreateJobRequest = {
+  probeToken: string;
+  settings: HighlightJobSettings;
+  /** 3 to 5 distinct picks, at least 2 with vision. */
+  models: HighlightModelRef[];
+  publish: HighlightPublishSettings;
+  rights?: HighlightRightsInput;
+  /** Must be at least the estimate's high value. */
+  approvedMaxMicroUsd: number;
+  /** Echo of the estimate's policy version. */
+  policyVersion: number;
+};
+
+/** `POST /highlights/jobs/:id/resume` */
+export type HighlightResumeJobRequest = {
+  approvedMaxMicroUsd: number;
+  policyVersion: number;
+};
+
+export type HighlightStageView = {
+  stage: HighlightStage;
+  status: HighlightStageStatus;
+  unitsTotal: number;
+  unitsDone: number;
+  errorCode: HighlightErrorCode | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+};
+
+export type HighlightResearchNoteView = {
+  query: string;
+  /** Untrusted web text: render as plain text. */
+  title: string;
+  snippet: string;
+  host: string;
+  /** For a safe external link only. */
+  url: string | null;
+};
+
+/** One row of `GET /highlights/jobs`. */
+export type HighlightJobSummary = {
+  id: string;
+  status: HighlightJobStatus;
+  currentStage: HighlightStage | null;
+  progressPercent: number;
+  title: string | null;
+  platform: string;
+  watchUrl: string;
+  durationMs: number;
+  aspect: HighlightAspect;
+  clipCountRequested: number;
+  clipCountReady: number;
+  chargedMicroUsd: number;
+  approvedMaxMicroUsd: number;
+  pauseReason: HighlightPauseReason | null;
+  failureCode: HighlightErrorCode | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  sourceExpiresAt: string | null;
+  clipsExpireAt: string | null;
+};
+
+export type HighlightJobDetail = HighlightJobSummary & {
+  settings: HighlightJobSettings;
+  models: HighlightJobModelView[];
+  publish: HighlightPublishSettings;
+  policyVersion: number;
+  estimateLowMicroUsd: number;
+  estimateHighMicroUsd: number;
+  rightsAttested: boolean;
+  youtubeUpload: HighlightYoutubeAvailability;
+  stages: HighlightStageView[];
+  researchNotes: HighlightResearchNoteView[];
+};
+
+/** `GET /highlights/jobs?cursor&limit` (limit at most 50). */
+export type HighlightJobListResponse = {
+  items: HighlightJobSummary[];
+  nextCursor: string | null;
+};

@@ -311,5 +311,50 @@ export const DE_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'Sie erhalten diese Nachricht, weil Sie auf ClawAI einen MCP-Server hinzugefügt haben. In Ihren Benachrichtigungseinstellungen können Sie diese E-Mails abschalten.',
     },
+    [AuthEmailKind.HIGHLIGHTS_READY]: {
+      subject: 'Ihre Highlight-Clips sind fertig',
+      preheader: 'Öffnen Sie Highlight Studio, um sie anzusehen und herunterzuladen.',
+      heading: 'Ihre Highlights sind fertig',
+      intro: 'Highlight Studio hat Ihren Auftrag fertig bearbeitet.',
+      bodyLines: [
+        'Sehen Sie sich Ihre Clips an, bearbeiten Sie Titel und Tags und laden Sie sie herunter. Clips werden nur begrenzte Zeit aufbewahrt – sichern Sie, was Sie behalten möchten.',
+      ],
+      actionLabel: 'Meine Highlights öffnen',
+      fallbackNote:
+        'Falls die Schaltfläche nicht funktioniert, kopieren Sie die untenstehende Adresse in Ihren Browser:',
+      expiryNote: null,
+      securityNote:
+        'Sie erhalten diese Nachricht, weil Sie auf ClawAI einen Auftrag in Highlight Studio gestartet haben. In Ihren Benachrichtigungseinstellungen können Sie diese E-Mails abschalten.',
+    },
+    [AuthEmailKind.HIGHLIGHTS_FAILED]: {
+      subject: 'Ihr Highlight-Auftrag hat keine Clips erzeugt',
+      preheader: 'Öffnen Sie den Auftrag, um zu sehen, was passiert ist.',
+      heading: 'Es wurden keine Clips erstellt',
+      intro: 'Highlight Studio konnte aus Ihrem Video keine Clips erstellen.',
+      bodyLines: [
+        'Öffnen Sie den Auftrag, um den Grund zu sehen. Sie können einen neuen mit einem anderen Video oder anderen Einstellungen starten.',
+      ],
+      actionLabel: 'Auftrag öffnen',
+      fallbackNote:
+        'Falls die Schaltfläche nicht funktioniert, kopieren Sie die untenstehende Adresse in Ihren Browser:',
+      expiryNote: null,
+      securityNote:
+        'Sie erhalten diese Nachricht, weil Sie auf ClawAI einen Auftrag in Highlight Studio gestartet haben. In Ihren Benachrichtigungseinstellungen können Sie diese E-Mails abschalten.',
+    },
+    [AuthEmailKind.YOUTUBE_REAUTH_REQUIRED]: {
+      subject: 'Verbinden Sie Ihren YouTube-Kanal erneut',
+      preheader: 'Uploads sind angehalten, bis Sie sich erneut verbinden.',
+      heading: 'Ihr YouTube-Kanal muss erneut verbunden werden',
+      intro: 'ClawAI hat keinen Zugriff mehr auf Ihren verknüpften YouTube-Kanal.',
+      bodyLines: [
+        'Uploads, die auf diesen Kanal warten, sind angehalten. Verbinden Sie ihn in Highlight Studio erneut, um fortzufahren. Ihre Clips können Sie weiterhin herunterladen.',
+      ],
+      actionLabel: 'YouTube erneut verbinden',
+      fallbackNote:
+        'Falls die Schaltfläche nicht funktioniert, kopieren Sie die untenstehende Adresse in Ihren Browser:',
+      expiryNote: null,
+      securityNote:
+        'Sie erhalten diese Nachricht, weil Sie auf ClawAI einen YouTube-Kanal mit Highlight Studio verknüpft haben. In Ihren Benachrichtigungseinstellungen können Sie diese E-Mails abschalten.',
+    },
   },
 };

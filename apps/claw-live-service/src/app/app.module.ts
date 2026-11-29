@@ -18,6 +18,7 @@ import { BillingModule } from '../modules/billing/billing.module';
 import { DeletionModule } from '../modules/deletion/deletion.module';
 import { EnhanceModule } from '../modules/enhance/enhance.module';
 import { HealthModule } from '../modules/health/health.module';
+import { HighlightsModule } from '../modules/highlights/highlights.module';
 import { HistoryModule } from '../modules/history/history.module';
 import { PolicyModule } from '../modules/policy/policy.module';
 import { ProcessingModule } from '../modules/processing/processing.module';
@@ -76,6 +77,7 @@ import { RedisModule } from '../infrastructure/redis/redis.module';
     EnhanceModule,
     DeletionModule,
     AdminModule,
+    HighlightsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },

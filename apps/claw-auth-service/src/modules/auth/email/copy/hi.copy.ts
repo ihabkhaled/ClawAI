@@ -283,5 +283,47 @@ export const HI_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'आपको यह संदेश इसलिए मिला है क्योंकि आपने ClawAI पर एक MCP सर्वर जोड़ा था। आप सूचना सेटिंग में ये ईमेल बंद कर सकते हैं।',
     },
+    [AuthEmailKind.HIGHLIGHTS_READY]: {
+      subject: 'आपके हाइलाइट क्लिप तैयार हैं',
+      preheader: 'उन्हें देखने और डाउनलोड करने के लिए Highlight Studio खोलें।',
+      heading: 'आपके हाइलाइट तैयार हैं',
+      intro: 'Highlight Studio ने आपका काम पूरा कर लिया है।',
+      bodyLines: [
+        'अपने क्लिप देखें, उनके शीर्षक और टैग बदलें और उन्हें डाउनलोड करें। क्लिप सीमित समय तक ही रखे जाते हैं, इसलिए जो चाहिए उन्हें सहेज लें।',
+      ],
+      actionLabel: 'मेरे हाइलाइट खोलें',
+      fallbackNote: 'यदि बटन काम न करे, तो नीचे दिया गया पता अपने ब्राउज़र में कॉपी करें:',
+      expiryNote: null,
+      securityNote:
+        'आपको यह संदेश इसलिए मिला है क्योंकि आपने ClawAI पर Highlight Studio में एक काम शुरू किया था। आप सूचना सेटिंग में ये ईमेल बंद कर सकते हैं।',
+    },
+    [AuthEmailKind.HIGHLIGHTS_FAILED]: {
+      subject: 'आपके हाइलाइट काम से कोई क्लिप नहीं बना',
+      preheader: 'क्या हुआ, यह देखने के लिए काम खोलें।',
+      heading: 'कोई क्लिप नहीं बना',
+      intro: 'Highlight Studio आपके वीडियो से क्लिप नहीं बना सका।',
+      bodyLines: [
+        'कारण देखने के लिए काम खोलें। आप किसी दूसरे वीडियो या अन्य सेटिंग के साथ नया काम शुरू कर सकते हैं।',
+      ],
+      actionLabel: 'काम खोलें',
+      fallbackNote: 'यदि बटन काम न करे, तो नीचे दिया गया पता अपने ब्राउज़र में कॉपी करें:',
+      expiryNote: null,
+      securityNote:
+        'आपको यह संदेश इसलिए मिला है क्योंकि आपने ClawAI पर Highlight Studio में एक काम शुरू किया था। आप सूचना सेटिंग में ये ईमेल बंद कर सकते हैं।',
+    },
+    [AuthEmailKind.YOUTUBE_REAUTH_REQUIRED]: {
+      subject: 'अपना YouTube चैनल दोबारा जोड़ें',
+      preheader: 'दोबारा जोड़ने तक अपलोड रुके हुए हैं।',
+      heading: 'आपका YouTube चैनल दोबारा जोड़ना होगा',
+      intro: 'ClawAI अब आपके जुड़े हुए YouTube चैनल तक नहीं पहुँच पा रहा है।',
+      bodyLines: [
+        'इस चैनल के लिए प्रतीक्षा कर रहे अपलोड रुके हुए हैं। जारी रखने के लिए इसे Highlight Studio में दोबारा जोड़ें। आप अपने क्लिप अब भी डाउनलोड कर सकते हैं।',
+      ],
+      actionLabel: 'YouTube दोबारा जोड़ें',
+      fallbackNote: 'यदि बटन काम न करे, तो नीचे दिया गया पता अपने ब्राउज़र में कॉपी करें:',
+      expiryNote: null,
+      securityNote:
+        'आपको यह संदेश इसलिए मिला है क्योंकि आपने ClawAI पर Highlight Studio से एक YouTube चैनल जोड़ा था। आप सूचना सेटिंग में ये ईमेल बंद कर सकते हैं।',
+    },
   },
 };

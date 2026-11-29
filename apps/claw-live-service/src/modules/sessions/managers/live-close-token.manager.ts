@@ -13,7 +13,7 @@ import { signCloseToken, verifyCloseToken } from '../utilities/live-close-token.
 @Injectable()
 export class LiveCloseTokenManager {
   issue(sessionId: string, userId: string, now = Date.now()): string {
-    return signCloseToken(AppConfig.get().JWT_SECRET, {
+    return signCloseToken(AppConfig.jwtSecret(), {
       sessionId,
       userId,
       expiresAt: now + LIVE_CLOSE_TOKEN_TTL_MS,
@@ -22,7 +22,7 @@ export class LiveCloseTokenManager {
 
   /** The claims when the token is valid, unexpired and names this session; else null. */
   verify(token: string, sessionId: string, now = Date.now()): LiveCloseTokenClaims | null {
-    const claims = verifyCloseToken(AppConfig.get().JWT_SECRET, token, now);
+    const claims = verifyCloseToken(AppConfig.jwtSecret(), token, now);
     return claims?.sessionId === sessionId ? claims : null;
   }
 }

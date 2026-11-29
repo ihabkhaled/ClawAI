@@ -87,4 +87,16 @@ export const NOTIFICATION_TEXT_KEYS: Readonly<
     titleKey: 'notifications.kinds.MCP_SERVER_REJECTED.title',
     bodyKey: 'notifications.kinds.MCP_SERVER_REJECTED.body',
   },
+  [UserNotificationKind.HIGHLIGHTS_READY]: {
+    titleKey: 'notifications.kinds.HIGHLIGHTS_READY.title',
+    bodyKey: 'notifications.kinds.HIGHLIGHTS_READY.body',
+  },
+  [UserNotificationKind.HIGHLIGHTS_FAILED]: {
+    titleKey: 'notifications.kinds.HIGHLIGHTS_FAILED.title',
+    bodyKey: 'notifications.kinds.HIGHLIGHTS_FAILED.body',
+  },
+  [UserNotificationKind.YOUTUBE_REAUTH_REQUIRED]: {
+    titleKey: 'notifications.kinds.YOUTUBE_REAUTH_REQUIRED.title',
+    bodyKey: 'notifications.kinds.YOUTUBE_REAUTH_REQUIRED.body',
+  },
 };

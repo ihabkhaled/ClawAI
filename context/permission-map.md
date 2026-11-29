@@ -43,6 +43,16 @@ seconds and the PAYG meter on `PaygSurface.LIVE_INTELLIGENCE` do the per-tier
 limiting), `ADMIN_LIVE_MANAGE` (ADMIN-only: sources, capacity, policy, global
 provider budget). Both are seeded in `seed.cjs` and `seed-permissions.cjs`.
 
+**Highlight Studio (2026-11-29)**
+`HIGHLIGHTS_USE` (granted to every USER by default and put back by the add-only
+reconciler at every auth boot, so it is **never the off switch**: the live-service
+policy's `featureEnabled`, `killSwitch` and per-plan `enabled` decide, and fail
+closed; the frontend shows the nav only with `HIGHLIGHTS_USE` and
+`config.featureAvailable`), `ADMIN_HIGHLIGHTS_MANAGE` (ADMIN-only: the Highlight
+policy, every job, the YouTube OAuth app). Both are in `seed.cjs`,
+`seed-permissions.cjs` and `rbac.constants.ts`. A role's permission list is capped
+at the catalogue size (`ROLE_PERMISSIONS_MAX`, auth-service), not a fixed number.
+
 `ADMIN_PLANS_MANAGE` is the server-side gate for plan CRUD, immutable price
 versions, subscriber counts, provider-cost and margin dashboards, refunds, and
 manual reconciliation. Hiding the `/admin/billing` or plan-price navigation is
@@ -56,7 +66,7 @@ Seeded from `USER_DEFAULT_PERMISSIONS` in
 `CHAT_READ_OWN`, `CHAT_DELETE_OWN`, `WORKSPACE_VIEW`, `WORKSPACE_APP_CONFIG_VIEW`,
 `WORKSPACE_CONNECT_OWN`, `WORKSPACE_READ_OWN`, `WORKSPACE_SYNC_OWN`,
 `WORKSPACE_ACTION_OWN`, `MODEL_USE_ALLOWED`, `AGENT_USE`, `RESEARCH_USE`,
-`LIVE_USE` (ADR-221), among others. The constant is the full list.
+`LIVE_USE` (ADR-221), `HIGHLIGHTS_USE` (2026-11-29), among others. The constant is the full list.
 Everything else (memory/context management pages, files, observability, admin) is
 withheld by default and admin-grantable per role.
 

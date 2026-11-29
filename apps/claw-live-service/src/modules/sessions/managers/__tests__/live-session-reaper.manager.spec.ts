@@ -1,3 +1,7 @@
+vi.mock('../../../../app/config/app.config', () => ({
+  AppConfig: { get: () => ({ LIVE_ROLE: 'api' }) },
+}));
+
 import { LiveSessionReaperManager } from '../live-session-reaper.manager';
 
 const NOW = 1_800_000_000_000;

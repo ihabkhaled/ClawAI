@@ -1,0 +1,59 @@
+import type { HighlightErrorCode } from '../enums/highlight-error-code.enum';
+import type { HighlightPublicationStatus } from '../enums/highlight-publication-status.enum';
+import type { HighlightRenditionAspect } from '../enums/highlight-rendition-aspect.enum';
+import type { HighlightVisibility } from '../enums/highlight-visibility.enum';
+
+/** `POST /highlights/clips/:id/publications` (header `Idempotency-Key` required). */
+export type HighlightCreatePublicationRequest = {
+  accountId: string;
+  aspect: HighlightRenditionAspect;
+  visibility: HighlightVisibility;
+  /** The three declarations are required and have no default. */
+  madeForKids: boolean;
+  paidPromotion: boolean;
+  syntheticMedia: boolean;
+  notifySubscribers?: boolean;
+};
+
+/** `POST /highlights/jobs/:id/publications`: the same choices for many clips. */
+export type HighlightCreateJobPublicationsRequest = HighlightCreatePublicationRequest & {
+  /** Absent = every READY clip of the job. */
+  clipIds?: string[];
+};
+
+/** `POST /highlights/publications/:id/retry` */
+export type HighlightRetryPublicationRequest = {
+  /** Required when the status is OUTCOME_UNKNOWN. */
+  acceptDuplicateRisk?: boolean;
+};
+
+/** `POST /highlights/publications/:id/visibility` (only before the upload starts). */
+export type HighlightPublicationVisibilityRequest = {
+  visibility: HighlightVisibility;
+};
+
+export type HighlightPublicationView = {
+  id: string;
+  jobId: string;
+  clipId: string;
+  renditionId: string;
+  accountId: string | null;
+  channelTitle: string | null;
+  aspect: HighlightRenditionAspect;
+  status: HighlightPublicationStatus;
+  visibility: HighlightVisibility;
+  madeForKids: boolean;
+  paidPromotion: boolean;
+  syntheticMedia: boolean;
+  videoId: string | null;
+  progressPercent: number;
+  errorCode: HighlightErrorCode | null;
+  /** When a waiting upload is tried again. */
+  nextAttemptAt: string | null;
+  createdAt: string;
+  publishedAt: string | null;
+};
+
+export type HighlightPublicationListResponse = {
+  items: HighlightPublicationView[];
+};

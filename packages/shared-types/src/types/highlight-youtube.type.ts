@@ -1,0 +1,37 @@
+import type { HighlightYoutubeAccountStatus } from '../enums/highlight-youtube-account-status.enum';
+import type { HighlightYoutubeAvailability } from '../enums/highlight-youtube-availability.enum';
+
+export type HighlightYoutubeAccountView = {
+  id: string;
+  channelId: string;
+  channelTitle: string;
+  status: HighlightYoutubeAccountStatus;
+  connectedAt: string;
+};
+
+/** `GET /highlights/youtube/accounts` */
+export type HighlightYoutubeAccountsResponse = {
+  availability: HighlightYoutubeAvailability;
+  items: HighlightYoutubeAccountView[];
+};
+
+/** `POST /highlights/youtube/oauth/start` */
+export type HighlightYoutubeOauthStartRequest = {
+  /** Version of the consent text the user accepted. */
+  consentVersion: string;
+};
+
+export type HighlightYoutubeOauthStartResponse = {
+  /** Always an `https://accounts.google.com/` URL. */
+  authorizationUrl: string;
+  expiresAt: string;
+};
+
+/**
+ * `POST /highlights/youtube/oauth/complete`. Google redirects to a frontend page
+ * that posts these with the user's bearer token. The response is the account view.
+ */
+export type HighlightYoutubeOauthCompleteRequest = {
+  code: string;
+  state: string;
+};

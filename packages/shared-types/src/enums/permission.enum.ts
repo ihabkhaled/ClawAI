@@ -163,4 +163,18 @@ export enum Permission {
   // global provider budget, and is ADMIN-only.
   LIVE_USE = 'LIVE_USE',
   ADMIN_LIVE_MANAGE = 'ADMIN_LIVE_MANAGE',
+
+  // Highlight Studio. HIGHLIGHTS_USE is granted to every signed-in role (the
+  // policy's per-plan `enabled` flag does the tier gating and fails closed);
+  // ADMIN_HIGHLIGHTS_MANAGE covers the policy, jobs and the YouTube OAuth app,
+  // and is ADMIN-only.
+  // HIGHLIGHTS_USE alone never opens the feature: it is re-added to every role
+  // at each auth boot, so it cannot hide or switch the feature off. The server
+  // checks the policy: featureEnabled=false or killSwitch blocks new work
+  // (probe, estimate, create, resume, re-render, publish) with a 403, while a
+  // user's own job reads, clip downloads and deletes stay allowed;
+  // plans[slug].enabled=false blocks creating jobs only. The frontend shows the
+  // nav and the routes only with HIGHLIGHTS_USE and config.featureAvailable.
+  HIGHLIGHTS_USE = 'HIGHLIGHTS_USE',
+  ADMIN_HIGHLIGHTS_MANAGE = 'ADMIN_HIGHLIGHTS_MANAGE',
 }

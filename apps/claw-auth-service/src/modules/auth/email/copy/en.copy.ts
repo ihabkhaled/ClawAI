@@ -286,5 +286,47 @@ export const EN_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'You are getting this because you added an MCP server on ClawAI. You can turn these emails off in your notification settings.',
     },
+    [AuthEmailKind.HIGHLIGHTS_READY]: {
+      subject: 'Your highlight clips are ready',
+      preheader: 'Open Highlight Studio to preview and download them.',
+      heading: 'Your highlights are ready',
+      intro: 'Highlight Studio finished your job.',
+      bodyLines: [
+        'Preview your clips, edit their titles and tags, and download them. Clips are kept for a limited time, so save the ones you want.',
+      ],
+      actionLabel: 'Open my highlights',
+      fallbackNote: 'If the button does not work, copy the address below into your browser:',
+      expiryNote: null,
+      securityNote:
+        'You are getting this because you started a job in Highlight Studio on ClawAI. You can turn these emails off in your notification settings.',
+    },
+    [AuthEmailKind.HIGHLIGHTS_FAILED]: {
+      subject: 'Your highlight job made no clips',
+      preheader: 'Open the job to see what happened.',
+      heading: 'No clips were made',
+      intro: 'Highlight Studio could not make clips from your video.',
+      bodyLines: [
+        'Open the job to see the reason. You can start a new one with a different video or other settings.',
+      ],
+      actionLabel: 'Open the job',
+      fallbackNote: 'If the button does not work, copy the address below into your browser:',
+      expiryNote: null,
+      securityNote:
+        'You are getting this because you started a job in Highlight Studio on ClawAI. You can turn these emails off in your notification settings.',
+    },
+    [AuthEmailKind.YOUTUBE_REAUTH_REQUIRED]: {
+      subject: 'Reconnect your YouTube channel',
+      preheader: 'Uploads are on hold until you reconnect.',
+      heading: 'Your YouTube channel needs to be reconnected',
+      intro: 'ClawAI can no longer reach your linked YouTube channel.',
+      bodyLines: [
+        'Uploads waiting for this channel are on hold. Reconnect it in Highlight Studio to continue. Your clips can still be downloaded.',
+      ],
+      actionLabel: 'Reconnect YouTube',
+      fallbackNote: 'If the button does not work, copy the address below into your browser:',
+      expiryNote: null,
+      securityNote:
+        'You are getting this because you linked a YouTube channel to Highlight Studio on ClawAI. You can turn these emails off in your notification settings.',
+    },
   },
 };

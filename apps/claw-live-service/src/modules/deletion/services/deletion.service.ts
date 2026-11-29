@@ -1,9 +1,18 @@
-import { ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import type Redis from 'ioredis';
 
 import { LiveHistoryErrorCode } from '../../../common/enums/live-history-error-code.enum';
 import { LiveSessionState } from '../../../generated/prisma';
 import { LIVE_REDIS_CLIENT } from '../../../infrastructure/redis/constants/redis.constants';
+import { HIGHLIGHT_USER_PURGE_PORT } from '../../highlights/contracts/constants/highlight-tokens.constants';
+import type { HighlightUserPurgePort } from '../../highlights/contracts/ports/highlight-user-purge.port';
 import { REPLAY_KEY_PREFIX } from '../constants/deletion.constants';
 import { DeletionRepository } from '../repositories/deletion.repository';
 import { userDeletedEventSchema } from '../schemas/user-deleted-event.schema';
@@ -16,6 +25,10 @@ export class DeletionService {
   constructor(
     private readonly repository: DeletionRepository,
     @Inject(LIVE_REDIS_CLIENT) private readonly redis: Redis,
+    /** Highlight Studio's purge (retention provides it). Absent until that package lands. */
+    @Optional()
+    @Inject(HIGHLIGHT_USER_PURGE_PORT)
+    private readonly highlightPurge?: HighlightUserPurgePort,
   ) {}
 
   /** `DELETE /history`: every detached session; sessions still attached are skipped and counted. */
@@ -47,6 +60,12 @@ export class DeletionService {
    * `user.deleted`: the same path for every session, attached or not, plus the billing grace state.
    * Usage months, charges and provider costs are financial records and stay. Running it again finds
    * nothing, so a redelivered event is harmless. The log carries the event id, never the account id.
+   *
+   * Highlight Studio's data is purged by the same handler (never a second subscriber: every
+   * subscriber of one pattern shares one queue, so a second handler would get about half of the
+   * events). Live's deletion is committed first; an absent purge port changes nothing; a purge that
+   * throws fails the event after Live's work is done, so the broker redelivers it and both halves
+   * run again.
    */
   async handleUserDeleted(rawEvent: unknown): Promise<void> {
     const parsed = userDeletedEventSchema.safeParse(rawEvent);
@@ -59,6 +78,17 @@ export class DeletionService {
     this.logger.log(
       `handleUserDeleted: event=${parsed.data.eventId} sessions=${String(summary.sessionsDeleted)} runs=${String(summary.runsDeleted)}`,
     );
+    await this.purgeHighlights(parsed.data.userId, parsed.data.eventId);
+  }
+
+  private async purgeHighlights(userId: string, eventId: string): Promise<void> {
+    if (this.highlightPurge === undefined) return;
+    try {
+      await this.highlightPurge.purgeUser(userId);
+    } catch {
+      this.logger.error(`handleUserDeleted: highlight purge failed event=${eventId}`);
+      throw new Error('Highlight purge failed');
+    }
   }
 
   /** Orphan sweep (see ORPHAN_SWEEP_INTERVAL_MS). Returns how many runs were tombstoned. */

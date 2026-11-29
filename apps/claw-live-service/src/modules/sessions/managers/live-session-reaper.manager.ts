@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import type Redis from 'ioredis';
 
+import { currentRoleRunsLiveLoops } from '../../../common/utilities/live-role.utility';
 import { LIVE_REDIS_CLIENT } from '../../../infrastructure/redis/constants/redis.constants';
 import {
   LIVE_LOCK_RELEASE_SCRIPT,
@@ -41,6 +42,12 @@ export class LiveSessionReaperManager implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
+    if (!currentRoleRunsLiveLoops()) {
+      this.logger.log(
+        'The Live session reaper is off: this LIVE_ROLE does not run Live background work',
+      );
+      return;
+    }
     this.timer = setInterval(() => {
       void this.tick();
     }, LIVE_REAPER_INTERVAL_MS);

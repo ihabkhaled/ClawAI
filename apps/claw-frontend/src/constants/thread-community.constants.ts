@@ -5,6 +5,7 @@ import {
   CheckCheck,
   CircleCheck,
   CircleX,
+  Clapperboard,
   FilePenLine,
   Heart,
   MessageCircle,
@@ -42,4 +43,7 @@ export const NOTIFICATION_KIND_ICONS: Readonly<Record<UserNotificationKind, Luci
   [UserNotificationKind.THREAD_CHANGE_DECLINED]: CircleX,
   [UserNotificationKind.MCP_SERVER_APPROVED]: ServerCog,
   [UserNotificationKind.MCP_SERVER_REJECTED]: ServerCog,
+  [UserNotificationKind.HIGHLIGHTS_READY]: Clapperboard,
+  [UserNotificationKind.HIGHLIGHTS_FAILED]: CircleX,
+  [UserNotificationKind.YOUTUBE_REAUTH_REQUIRED]: Bell,
 };

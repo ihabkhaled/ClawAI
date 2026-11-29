@@ -188,3 +188,83 @@ export type {
   AdminAuditRowView,
   PluginAdminCurationErrorCode,
 } from './plugin-admin-curation.type';
+// === Highlight Studio (REST + SSE) ===
+export type {
+  HighlightPlanPolicy,
+  HighlightPlatformModelChains,
+  HighlightPlatformModelRef,
+  HighlightPolicyConfig,
+} from './highlight-policy.type';
+export type {
+  HighlightAttestRightsRequest,
+  HighlightCreateJobRequest,
+  HighlightEstimateRequest,
+  HighlightEstimateResponse,
+  HighlightJobDetail,
+  HighlightJobListResponse,
+  HighlightJobModelView,
+  HighlightJobSettings,
+  HighlightJobSummary,
+  HighlightModelAdmissionView,
+  HighlightModelRef,
+  HighlightProbeRequest,
+  HighlightProbeResponse,
+  HighlightPublishSettings,
+  HighlightResearchNoteView,
+  HighlightResumeJobRequest,
+  HighlightRightsInput,
+  HighlightStageView,
+} from './highlight-job.type';
+export type {
+  HighlightClipExplanation,
+  HighlightClipListResponse,
+  HighlightClipView,
+  HighlightClipVoteView,
+  HighlightEvidenceView,
+  HighlightMediaTokenRequest,
+  HighlightMediaTokenResponse,
+  HighlightRenditionView,
+  HighlightUpdateClipRequest,
+} from './highlight-clip.type';
+export type {
+  HighlightCreateJobPublicationsRequest,
+  HighlightCreatePublicationRequest,
+  HighlightPublicationListResponse,
+  HighlightPublicationView,
+  HighlightPublicationVisibilityRequest,
+  HighlightRetryPublicationRequest,
+} from './highlight-publication.type';
+export type {
+  HighlightYoutubeAccountView,
+  HighlightYoutubeAccountsResponse,
+  HighlightYoutubeOauthCompleteRequest,
+  HighlightYoutubeOauthStartRequest,
+  HighlightYoutubeOauthStartResponse,
+} from './highlight-youtube.type';
+export type {
+  HighlightCategoryPackView,
+  HighlightConfigResponse,
+  HighlightLimitsView,
+} from './highlight-config.type';
+export type {
+  HighlightAdminJobListResponse,
+  HighlightAdminJobView,
+  HighlightAdminOverview,
+  HighlightAdminPolicyRollbackRequest,
+  HighlightAdminPolicyUpdateRequest,
+  HighlightAdminPolicyView,
+  HighlightAdminYoutubeAppUpdateRequest,
+  HighlightAdminYoutubeAppView,
+} from './highlight-admin.type';
+export type {
+  HighlightActivityData,
+  HighlightBillingUpdatedData,
+  HighlightClipUpdatedData,
+  HighlightJobSnapshotData,
+  HighlightJobStatusData,
+  HighlightPublicationUpdatedData,
+  HighlightRenditionState,
+  HighlightStageProgressData,
+  HighlightStreamEnvelope,
+  HighlightStreamEvent,
+} from './highlight-stream.type';

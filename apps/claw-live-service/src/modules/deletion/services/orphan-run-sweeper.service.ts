@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import type Redis from 'ioredis';
 
+import { currentRoleRunsLiveLoops } from '../../../common/utilities/live-role.utility';
 import { LIVE_REDIS_CLIENT } from '../../../infrastructure/redis/constants/redis.constants';
 import { LIVE_LOCK_RELEASE_SCRIPT } from '../../sessions/constants/live-session.constants';
 import {
@@ -32,6 +33,12 @@ export class OrphanRunSweeperService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
+    if (!currentRoleRunsLiveLoops()) {
+      this.logger.log(
+        'The orphan-run sweeper is off: this LIVE_ROLE does not run Live background work',
+      );
+      return;
+    }
     this.timer = setInterval(() => {
       void this.tick();
     }, ORPHAN_SWEEP_INTERVAL_MS);

@@ -70,6 +70,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       inputRate: 'Input / 1M tokens',
       outputRate: 'Output / 1M tokens',
       cachedInputRate: 'Cached input / 1M tokens',
+      audioInputRate: 'Audio input / 1M tokens',
       pricingSource: 'Pricing source',
       version: 'Version',
       actions: 'Actions',
@@ -94,6 +95,8 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       outputRate: 'Output rate ($ per 1M tokens)',
       cachedInputRate: 'Cached input rate ($ per 1M tokens)',
       cachedInputHelp: 'Leave empty when the provider does not bill cached input separately.',
+      audioInputRate: 'Audio input rate ($ per 1M tokens)',
+      audioInputHelp: 'Leave empty when audio input is billed at the input rate.',
       costClass: 'Cost class',
       ratePlaceholder: 'e.g. 2.50',
       publishHelp:
@@ -159,6 +162,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       inputRate: 'الإدخال / مليون رمز',
       outputRate: 'الإخراج / مليون رمز',
       cachedInputRate: 'الإدخال المخزَّن / مليون رمز',
+      audioInputRate: 'إدخال الصوت / مليون رمز',
       pricingSource: 'مصدر التسعير',
       version: 'الإصدار',
       actions: 'إجراءات',
@@ -183,6 +187,8 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       outputRate: 'سعر الإخراج (دولار لكل مليون رمز)',
       cachedInputRate: 'سعر الإدخال المخزَّن (دولار لكل مليون رمز)',
       cachedInputHelp: 'اتركه فارغًا إذا كان المزود لا يحاسب على الإدخال المخزَّن بشكل منفصل.',
+      audioInputRate: 'سعر إدخال الصوت (دولار لكل مليون رمز)',
+      audioInputHelp: 'اتركه فارغًا إذا كان إدخال الصوت يُحاسَب بسعر الإدخال العادي.',
       costClass: 'فئة التكلفة',
       ratePlaceholder: 'مثال: 2.50',
       publishHelp:
@@ -252,6 +258,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       inputRate: 'Eingabe / 1 Mio. Token',
       outputRate: 'Ausgabe / 1 Mio. Token',
       cachedInputRate: 'Zwischengespeicherte Eingabe / 1 Mio. Token',
+      audioInputRate: 'Audio-Eingabe / 1 Mio. Token',
       pricingSource: 'Preisquelle',
       version: 'Fassung',
       actions: 'Aktionen',
@@ -277,6 +284,9 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       cachedInputRate: 'Preis für zwischengespeicherte Eingabe ($ pro 1 Mio. Token)',
       cachedInputHelp:
         'Leer lassen, wenn der Anbieter zwischengespeicherte Eingaben nicht getrennt abrechnet.',
+      audioInputRate: 'Preis für Audio-Eingabe ($ pro 1 Mio. Token)',
+      audioInputHelp:
+        'Leer lassen, wenn die Audio-Eingabe zum normalen Eingabepreis abgerechnet wird.',
       costClass: 'Kostenklasse',
       ratePlaceholder: 'z. B. 2.50',
       publishHelp:
@@ -347,6 +357,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       inputRate: 'Entrada / 1 M tokens',
       outputRate: 'Salida / 1 M tokens',
       cachedInputRate: 'Entrada en caché / 1 M tokens',
+      audioInputRate: 'Entrada de audio / 1 M tokens',
       pricingSource: 'Origen del precio',
       version: 'Versión',
       actions: 'Acciones',
@@ -371,6 +382,8 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       outputRate: 'Tarifa de salida ($ por 1 M tokens)',
       cachedInputRate: 'Tarifa de entrada en caché ($ por 1 M tokens)',
       cachedInputHelp: 'Déjalo vacío si el proveedor no factura la entrada en caché por separado.',
+      audioInputRate: 'Tarifa de entrada de audio ($ por 1 M tokens)',
+      audioInputHelp: 'Déjalo vacío si la entrada de audio se factura a la tarifa de entrada.',
       costClass: 'Clase de coste',
       ratePlaceholder: 'p. ej. 2.50',
       publishHelp:
@@ -439,6 +452,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       inputRate: 'ورودی / هر یک میلیون توکن',
       outputRate: 'خروجی / هر یک میلیون توکن',
       cachedInputRate: 'ورودی کش‌شده / هر یک میلیون توکن',
+      audioInputRate: 'ورودی صوتی / هر یک میلیون توکن',
       pricingSource: 'منبع قیمت',
       version: 'نسخه',
       actions: 'کنش‌ها',
@@ -464,6 +478,8 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       cachedInputRate: 'نرخ ورودی کش‌شده (دلار به ازای هر یک میلیون توکن)',
       cachedInputHelp:
         'اگر ارائه‌دهنده ورودی کش‌شده را جداگانه حساب نمی‌کند، این فیلد را خالی بگذارید.',
+      audioInputRate: 'نرخ ورودی صوتی (دلار به ازای هر یک میلیون توکن)',
+      audioInputHelp: 'اگر ورودی صوتی با نرخ ورودی معمولی محاسبه می‌شود، خالی بگذارید.',
       costClass: 'ردهٔ هزینه',
       ratePlaceholder: 'مثلاً 2.50',
       publishHelp:
@@ -533,6 +549,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       inputRate: 'Entrée / 1 M jetons',
       outputRate: 'Sortie / 1 M jetons',
       cachedInputRate: 'Entrée en cache / 1 M jetons',
+      audioInputRate: 'Entrée audio / 1 M jetons',
       pricingSource: 'Source de tarification',
       version: 'Version',
       actions: 'Actions',
@@ -558,6 +575,8 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       cachedInputRate: 'Tarif en entrée mise en cache ($ par 1 M jetons)',
       cachedInputHelp:
         'Laissez vide si le fournisseur ne facture pas séparément l’entrée mise en cache.',
+      audioInputRate: 'Tarif en entrée audio ($ par 1 M jetons)',
+      audioInputHelp: 'Laissez vide si l’entrée audio est facturée au tarif d’entrée.',
       costClass: 'Classe de coût',
       ratePlaceholder: 'ex. 2.50',
       publishHelp:
@@ -623,6 +642,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       inputRate: 'इनपुट / 10 लाख टोकन',
       outputRate: 'आउटपुट / 10 लाख टोकन',
       cachedInputRate: 'कैश्ड इनपुट / 10 लाख टोकन',
+      audioInputRate: 'ऑडियो इनपुट / 10 लाख टोकन',
       pricingSource: 'मूल्य स्रोत',
       version: 'संस्करण',
       actions: 'कार्रवाइयाँ',
@@ -647,6 +667,8 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       outputRate: 'आउटपुट दर (डॉलर प्रति 10 लाख टोकन)',
       cachedInputRate: 'कैश्ड इनपुट दर (डॉलर प्रति 10 लाख टोकन)',
       cachedInputHelp: 'यदि प्रदाता कैश्ड इनपुट का अलग शुल्क नहीं लेता तो इसे ख़ाली छोड़ें।',
+      audioInputRate: 'ऑडियो इनपुट दर (डॉलर प्रति 10 लाख टोकन)',
+      audioInputHelp: 'यदि ऑडियो इनपुट सामान्य इनपुट दर पर ही बिल होता है तो इसे ख़ाली छोड़ें।',
       costClass: 'लागत श्रेणी',
       ratePlaceholder: 'जैसे 2.50',
       publishHelp:
@@ -717,6 +739,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       inputRate: 'Input / 1 M token',
       outputRate: 'Output / 1 M token',
       cachedInputRate: 'Input in cache / 1 M token',
+      audioInputRate: 'Input audio / 1 M token',
       pricingSource: 'Origine del prezzo',
       version: 'Versione',
       actions: 'Azioni',
@@ -741,6 +764,8 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       outputRate: 'Tariffa di output ($ per 1 M token)',
       cachedInputRate: 'Tariffa di input in cache ($ per 1 M token)',
       cachedInputHelp: 'Lascia vuoto se il fornitore non fattura separatamente l’input in cache.',
+      audioInputRate: 'Tariffa di input audio ($ per 1 M token)',
+      audioInputHelp: 'Lascia vuoto se l’input audio è fatturato alla tariffa di input.',
       costClass: 'Classe di costo',
       ratePlaceholder: 'es. 2.50',
       publishHelp:
@@ -810,6 +835,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       inputRate: '入力 / 100万トークン',
       outputRate: '出力 / 100万トークン',
       cachedInputRate: 'キャッシュ入力 / 100万トークン',
+      audioInputRate: '音声入力 / 100万トークン',
       pricingSource: '料金の取得元',
       version: 'バージョン',
       actions: '操作',
@@ -835,6 +861,8 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       cachedInputRate: 'キャッシュ入力レート（100万トークンあたりのドル）',
       cachedInputHelp:
         'プロバイダーがキャッシュ入力を別途課金しない場合は空欄のままにしてください。',
+      audioInputRate: '音声入力レート（100万トークンあたりのドル）',
+      audioInputHelp: '音声入力が通常の入力レートで請求される場合は空欄のままにしてください。',
       costClass: 'コスト区分',
       ratePlaceholder: '例: 2.50',
       publishHelp:
@@ -902,6 +930,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       inputRate: 'Entrada / 1 M tokens',
       outputRate: 'Saída / 1 M tokens',
       cachedInputRate: 'Entrada em cache / 1 M tokens',
+      audioInputRate: 'Entrada de áudio / 1 M tokens',
       pricingSource: 'Origem do preço',
       version: 'Versão',
       actions: 'Ações',
@@ -927,6 +956,8 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       cachedInputRate: 'Tarifa de entrada em cache ($ por 1 M tokens)',
       cachedInputHelp:
         'Deixe vazio quando o fornecedor não fatura a entrada em cache separadamente.',
+      audioInputRate: 'Tarifa de entrada de áudio ($ por 1 M tokens)',
+      audioInputHelp: 'Deixe vazio se a entrada de áudio é cobrada pela tarifa de entrada.',
       costClass: 'Classe de custo',
       ratePlaceholder: 'ex.: 2.50',
       publishHelp:
@@ -996,6 +1027,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       inputRate: 'Ввод / 1 млн токенов',
       outputRate: 'Вывод / 1 млн токенов',
       cachedInputRate: 'Кэшированный ввод / 1 млн токенов',
+      audioInputRate: 'Аудиоввод / 1 млн токенов',
       pricingSource: 'Источник цены',
       version: 'Версия',
       actions: 'Действия',
@@ -1021,6 +1053,8 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       cachedInputRate: 'Ставка за кэшированный ввод (долл. за 1 млн токенов)',
       cachedInputHelp:
         'Оставьте пустым, если поставщик не тарифицирует кэшированный ввод отдельно.',
+      audioInputRate: 'Ставка за аудиоввод (долл. за 1 млн токенов)',
+      audioInputHelp: 'Оставьте пустым, если аудиоввод тарифицируется по ставке обычного ввода.',
       costClass: 'Класс стоимости',
       ratePlaceholder: 'например, 2.50',
       publishHelp:
@@ -1086,6 +1120,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       inputRate: 'อินพุต / 1 ล้านโทเคน',
       outputRate: 'เอาต์พุต / 1 ล้านโทเคน',
       cachedInputRate: 'อินพุตที่แคชไว้ / 1 ล้านโทเคน',
+      audioInputRate: 'อินพุตเสียง / 1 ล้านโทเคน',
       pricingSource: 'แหล่งที่มาของราคา',
       version: 'เวอร์ชัน',
       actions: 'การดำเนินการ',
@@ -1110,6 +1145,8 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       outputRate: 'อัตราเอาต์พุต (ดอลลาร์ต่อ 1 ล้านโทเคน)',
       cachedInputRate: 'อัตราอินพุตที่แคชไว้ (ดอลลาร์ต่อ 1 ล้านโทเคน)',
       cachedInputHelp: 'เว้นว่างไว้หากผู้ให้บริการไม่คิดค่าอินพุตที่แคชไว้แยกต่างหาก',
+      audioInputRate: 'อัตราอินพุตเสียง (ดอลลาร์ต่อ 1 ล้านโทเคน)',
+      audioInputHelp: 'เว้นว่างไว้หากอินพุตเสียงคิดค่าบริการตามอัตราอินพุตปกติ',
       costClass: 'ระดับต้นทุน',
       ratePlaceholder: 'เช่น 2.50',
       publishHelp:
@@ -1175,6 +1212,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       inputRate: '输入 / 每百万词元',
       outputRate: '输出 / 每百万词元',
       cachedInputRate: '缓存输入 / 每百万词元',
+      audioInputRate: '音频输入 / 每百万词元',
       pricingSource: '定价来源',
       version: '版本',
       actions: '操作',
@@ -1198,6 +1236,8 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       outputRate: '输出费率（美元／每百万词元）',
       cachedInputRate: '缓存输入费率（美元／每百万词元）',
       cachedInputHelp: '如果供应商不单独对缓存输入计费，请留空。',
+      audioInputRate: '音频输入费率（美元／每百万词元）',
+      audioInputHelp: '如果音频输入按普通输入费率计费，请留空。',
       costClass: '成本等级',
       ratePlaceholder: '例如 2.50',
       publishHelp:

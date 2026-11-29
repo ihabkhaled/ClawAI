@@ -2,13 +2,14 @@
 
 ## Overview
 
-| Property   | Value                                                                    |
-| ---------- | ------------------------------------------------------------------------ |
-| Port       | 4022                                                                     |
-| Database   | PostgreSQL (`claw_live`), plus Redis for presence and SSE fan-out        |
-| Public API | `/api/v1/live` (sources, sessions, SSE stream, history, usage, admin)    |
-| Secrets    | none of its own (`INTER_SERVICE_AUTH_TOKEN` and `JWT_SECRET` are shared) |
-| Runtime    | needs `ffmpeg` and `ffprobe` in the container image                      |
+| Property   | Value                                                                                                                                                                              |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Port       | 4022                                                                                                                                                                               |
+| Database   | PostgreSQL (`claw_live`), plus Redis for presence and SSE fan-out                                                                                                                  |
+| Public API | `/api/v1/live` (sources, sessions, SSE stream, history, usage, admin)                                                                                                              |
+| Secrets    | none of its own: `INTER_SERVICE_AUTH_TOKEN`, `JWT_SECRET` and (since 2026-11-29) `ENCRYPTION_KEY` are shared. The Highlight worker holds neither `JWT_SECRET` nor `ENCRYPTION_KEY` |
+| Runtime    | needs `ffmpeg` and `ffprobe` in the container image                                                                                                                                |
+| Role       | `LIVE_ROLE` picks what a process runs: `api` (default), `highlight-worker`, `all` (see "Highlight Studio contracts")                                                               |
 
 Live Intelligence analyses a live stream once and shares the result: viewers of the same source and mode attach to one
 processing run, one transcript and one summary stream. The decision is
@@ -35,6 +36,7 @@ design (about 7-12 s).
 | enhance       | user-picked model rewrite of one card, estimate first                                                                                                                                     |
 | deletion      | history deletion, `user.deleted` consumer, orphan-run sweeper                                                                                                                             |
 | admin, policy | overview, stop a run, versioned policy (`LivePolicyVersion`), rollback                                                                                                                    |
+| highlights    | Highlight Studio (2026-11-29): 16 global sub-modules and the frozen `contracts/`. Contracts, tables, seed and role gating only so far: no route, engine or screen yet                     |
 
 ## API (`/api/v1/live`, user auth unless noted)
 
@@ -117,9 +119,13 @@ workers never report: those hosts are not the viewer's choice (a public stream i
   The prod block sets `SEED_ON_START=true` so the entrypoint seeds policy version 1.
 - Images: both Dockerfiles install ffmpeg (Debian package) and build every `@claw/shared-*` package the service declares.
 - Environment: `LIVE_SERVICE_PORT`, `LIVE_SERVICE_URL`, `LIVE_DATABASE_URL`, `PG_LIVE_*`, `LIVE_ALLOW_HTTP_SOURCES`,
-  `LIVE_WORKER_MAX_CONCURRENCY`, `LIVE_TWITCH_CLIENT_ID` (Twitch's native server pull; empty = Twitch goes through yt-dlp), and the shared `REDIS_URL`, `RABBITMQ_URL`, `AUTH_SERVICE_URL`, `CHAT_SERVICE_URL`,
+  `LIVE_WORKER_MAX_CONCURRENCY`, `LIVE_TWITCH_CLIENT_ID` (Twitch's native server pull; empty = Twitch goes through yt-dlp), `LIVE_ROLE` (set per container by compose, default `api`), the shared `ENCRYPTION_KEY` (optional here, 64 hex characters when set) and the shared `REDIS_URL`, `RABBITMQ_URL`, `AUTH_SERVICE_URL`, `CHAT_SERVICE_URL`,
   `CONNECTOR_SERVICE_URL`, `FILE_SERVICE_URL`, `FILE_GENERATION_SERVICE_URL`
   (see [environment-variables](../06-data/environment-variables.md)).
+- Production runs this one image as two containers: `live-service` (`LIVE_ROLE=api`) and `highlight-worker`
+  (`LIVE_ROLE=highlight-worker`, 2 CPUs, 3 GiB, no swap, 256 processes, no port). Development runs one container with
+  `LIVE_ROLE=all`. The worker, its volumes, its heartbeat and the deploy order are in
+  the highlight worker runbook (ships with the worker).
 - Gateway: `location /api/v1/live` plus two regex locations in `infra/nginx/locations.conf` and the distributed template
   (`CLAW_LIVE_ORIGIN`): the session SSE stream (`/api/v1/live/sessions/:id/stream`) and the HLS proxy
   (`/api/v1/live/streams/:id/hls/*`), both with `proxy_buffering off`, placed before the prefix.
@@ -193,3 +199,210 @@ LIVE_ENHANCE is not on the free credit allowance.
 
 A run that finds fewer than `minTranscriptChars` of speech, or whose speech grew by less than 15% since the last
 context, costs nothing. If research finds nothing, the card shows no facts and no sources.
+
+## Highlight Studio contracts (2026-11-29)
+
+Highlight Studio turns a long recorded video into highlight clips (lead decisions 2026-11-29; public page:
+[flagship-features](../02-business-product/flagship-features.md) section 18). What exists today is the base the next
+work packages build on: the shared types, the frozen contracts, 25 tables, the seeded policy, role gating of Live's
+background work and the account-deletion hook. **There is no Highlight route, engine or screen yet and the feature is
+seeded off**, so nothing is visible to users. `GET /api/v1/highlights/config` answers 404 on the dev stack.
+
+The code is in `src/modules/highlights/`: 16 `@Global()` sub-modules (engine, realtime, jobs, policy, admin, retention,
+billing, models, media, analysis, research, selection, copy, render, delivery, youtube) that see only `contracts/` and
+the ports each one provides. Contracts are frozen: a later package that needs a change writes it down for the lead.
+
+### `LIVE_ROLE`: one image, three roles
+
+| What runs                                                                                          | `api` (default) | `highlight-worker` | `all` (dev) |
+| -------------------------------------------------------------------------------------------------- | --------------- | ------------------ | ----------- |
+| HTTP routes, SSE, admin                                                                            | yes             | health only        | yes         |
+| Live run reconciler, session reaper, orphan-run sweeper                                            | yes             | no                 | yes         |
+| `user.deleted` consumer (Live's deletion, then the Highlight purge)                                | yes             | no                 | yes         |
+| Highlight engine: job claim, lease heartbeat, stage handlers, ffmpeg and yt-dlp, work-file sweeper | no              | yes                | yes         |
+| Highlight publishing: YouTube OAuth, uploader, retention sweepers (they need `ENCRYPTION_KEY`)     | yes             | no                 | yes         |
+
+- A container with no `LIVE_ROLE` is `api`, never the engine. Before this change the variable was parsed and nothing
+  read it, and the default was `all`, so a stray container would have run the engine next to live captions.
+- Each loop skips its own start (no timer, no subscription) and logs one line, for example "The Live run reconciler is
+  off: this LIVE_ROLE does not run Live background work". The module graph is the same in every role, so a role never
+  changes dependency injection. The predicates are in `common/utilities/live-role.utility.ts`, the table in
+  `common/enums/live-role.enum.ts`.
+- `api` and `all` do exactly the same Live work: 12 role-matrix tests (3 roles x 4 loops, fake timers) show three ticks
+  each, and none at all for the worker.
+- Compose sets `LIVE_ROLE=all` in development and `api` and `highlight-worker` in production. Only `api`, `all` or an
+  unset role migrate and seed; the worker never does, and an unknown value stops the entrypoint (exit 64) before any
+  migration.
+
+### Secrets: what the worker must not hold
+
+The worker downloads and decodes hostile media. If it held `JWT_SECRET`, an exploit could sign an access token for any
+user; if it held `ENCRYPTION_KEY`, it could read the YouTube tokens. So:
+
+- `JWT_SECRET` is optional only for `highlight-worker` (blank counts as unset). Code reads it through
+  `AppConfig.jwtSecret()`, which throws in that role. `api` and `all` still require it (32 characters or more); it keys
+  the session close token.
+- `ENCRYPTION_KEY` is the shared at-rest key (the same one other services use; no new variable). It is reserved for
+  sealing YouTube tokens and the Google OAuth secret, bound to what they belong to (that sealing code is not built yet,
+  and the service reads the key but uses it for nothing today). It is optional at boot (without it uploads stay off);
+  when set it must be 64 hex characters and not all zeros, and a blank value counts as unset.
+  **A set `ENCRYPTION_KEY` is refused for `highlight-worker`**: the boot error names the variable and never prints the
+  value. The production manifest requires a valid key for `live-service`.
+- Compose blanks both values for the worker. The worker still receives the rest of `.env` through `env_file` (database,
+  Redis, RabbitMQ, inter-service token): an explicit environment list and an egress limit are open gaps, written in the
+  runbook.
+
+### Shutdown
+
+`main.ts` starts Nest with `forceCloseConnections: true` and `enableShutdownHooks(['SIGTERM', 'SIGINT'])`. Open SSE
+streams (Live captions, Highlight job progress) used to keep the HTTP close waiting, so the shutdown hooks never ran and
+Docker killed the container after 10 s (exit 137); now they close and clients reconnect with `Last-Event-ID`. Anything
+that holds a lease or a child process releases it in `onModuleDestroy` or `beforeApplicationShutdown`, never in
+`onApplicationShutdown`, which Nest runs only after the server has closed. CORS also allows the `Idempotency-Key` and
+`Last-Event-ID` headers.
+
+### Tables and migrations
+
+25 `highlight_*` tables in `claw_live` and 19 enum types, in two additive migrations (no existing row is rewritten, no
+`live_*` table is touched):
+
+| Migration                                 | Adds                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `20261129200000_highlight_studio`         | 23 tables, 19 enums, 3 range checks (model position 0 to 4, vote score 0 to 100, progress 0 to 100)                                                                                                                                                                                                                                                                                |
+| `20261129210000_highlight_contract_fixes` | the `phase` column on work units (default 0, check 0 or more) and a new index on `(job_id, stage, phase, status)` that replaces the old one; tables `highlight_youtube_user_quota_days` and `highlight_model_calls`; two publication indexes (`rendition_id`, `(account_id, status)`); a `YYYY-MM-DD` check on both quota-day tables; a not-below-zero check on the charged amount |
+
+| Group               | Tables                                                                                                                                   |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Jobs and stages     | `highlight_jobs`, `_job_models`, `_stage_runs`, `_work_units`                                                                            |
+| Media and analysis  | `highlight_assets`, `_transcript_segments`, `_signal_buckets`, `_observations`, `_research_notes`                                        |
+| Picking and clips   | `highlight_candidates`, `_votes`, `_clips`, `_renditions`                                                                                |
+| YouTube             | `highlight_youtube_app_config`, `_youtube_accounts`, `_oauth_states`, `_publications`, `_youtube_quota_days`, `_youtube_user_quota_days` |
+| Money and rights    | `highlight_rights_attestations`, `_usage_charges`, `_provider_costs`, `_model_calls`                                                     |
+| Policy and deletion | `highlight_policy_versions`, `_tombstones`                                                                                               |
+
+- Money is a `BigInt` in micro-USD; offsets are an `Int` in milliseconds.
+- Job content (assets, transcript, candidates, clips, renditions, publications, model calls) is deleted with the job.
+  Rights attestations, usage charges, provider costs, tombstones and the per-user YouTube day counts hold plain ids with
+  no foreign key, so deleting a job or an account never lowers a count or erases a financial row.
+- Stages run in phases: `highlight_work_units.phase`. The engine starts phase k+1 only after every phase-k unit ended, and
+  an optional `planPhase` plans a later wave from earlier results (research: identify, then `query:N`, then `brief`;
+  candidates: `window:N`, then `merge`).
+- YouTube quota days are Pacific dates built by one function, `highlightQuotaDay` (`America/Los_Angeles`, tested on the
+  2026-03-08 and 2026-11-01 clock changes). One row per project day and one per user day, incremented in the same
+  transaction. The per-user row has no foreign key, so deleting jobs does not reset a user's daily upload cap.
+- `highlight_model_calls` stores a picked model's validated reply and charged amount under its unique request id before
+  the call returns; a repeated request id returns the stored record without calling chat, so a retried unit never pays
+  twice.
+- Applied on the dev database through the live container: the first deploy applied the second migration, the second
+  deploy said "No pending migrations", `prisma migrate diff` said "No difference detected" and `prisma validate` is
+  valid. In production the API container runs `prisma migrate deploy` (the worker never does). Rollback is
+  `featureEnabled: false` or the kill switch; the schema is additive.
+
+### Seeded policy (feature off)
+
+`prisma/seeders/highlight-policy.seeder.cjs` inserts `highlight_policy_versions` version 1 with `activeKey = 'active'`
+only when the table is empty, so an administrator's later versions are never overwritten. `live-policy.seeder.cjs`
+calls it through `seedAll`: the Live and Highlight seeds run independently, each failure is logged by name and the exit
+code is 1 only after both ran, so one failing seed never leaves the other without its base policy.
+
+Defaults: `featureEnabled` **false**, `killSwitch` false, `uploadsEnabled` false (YouTube uploads stay off until an admin
+configures a Google OAuth app). Prices in micro-USD: 12,000 per source minute and 30,000 per clip rendition; the models
+a user picks are token-priced on top. Per-plan limits (every plan: 3 jobs a day, 10 GiB stored):
+
+| Plan                      | Jobs per month | Longest video | Clips | Height | Running at once | Price (source minute / rendition) |
+| ------------------------- | -------------- | ------------- | ----- | ------ | --------------- | --------------------------------- |
+| free                      | 1              | 15 min        | 3     | 720p   | 1               | 0 / 0 (the platform pays)         |
+| starter, trial            | 2              | 30 min        | 5     | 720p   | 1               | 12,000 / 30,000                   |
+| plus                      | 4              | 60 min        | 10    | 720p   | 1               | 12,000 / 30,000                   |
+| pro                       | 15             | 120 min       | 20    | 1080p  | 1               | 12,000 / 30,000                   |
+| team, scale               | 40             | 240 min       | 30    | 1080p  | 2               | 12,000 / 30,000                   |
+| unlimited, admin          | no limit       | 240 min       | 30    | 1080p  | 2               | 12,000 / 30,000                   |
+| any other (`defaultPlan`) | refused        | -             | -     | -      | -               | a plan with no row is refused     |
+
+A zero price is valid only on the free plan. The staff slug `admin` has its own row, as in the Live policy.
+
+Other values: clips 15 to 180 s (default 20 to 60 s); approved maximum per job $50 by default and $100 at most; platform
+daily budget $20; 3 to 5 picked models, at least 2 with vision and at least 2 judges; 2 active jobs and 1 worker slot;
+`ffmpegThreads` 2 (the worker has 2 CPUs; a policy seeded earlier keeps its 4, change it with a policy PUT); source
+height up to 1080 and 8 GiB; disk budget 100 GiB with 20 GiB always free; source files kept 24 h after the job ends,
+clips 7 days, job rows 90 days; a job may run 24 h; YouTube 100 inserts a day for the project and 10 a day per user;
+platform model chains: vision Gemini `gemini-3.1-flash-lite`, text Ollama `gemma4:31b` then that Gemini model.
+
+### Who may use it (gate rules)
+
+- Permission `HIGHLIGHTS_USE` goes to every user and is added back at each auth boot, so it can never hide or switch the
+  feature off. `ADMIN_HIGHLIGHTS_MANAGE` is ADMIN-only. The switch is the policy.
+- `featureEnabled: false` or `killSwitch` blocks new work (probe, estimate, create, resume, re-render, publish) and stops
+  running jobs. A user's own job reads, clip downloads (media tokens) and deletes stay allowed, so people can take their
+  clips.
+- `plans[slug].enabled: false` blocks creating new jobs only. A plan slug with no row is refused (fail closed).
+- `GET /highlights/config` always works. The frontend shows the navigation only with `HIGHLIGHTS_USE` and
+  `config.featureAvailable`, and the create form only with `planAllowed`.
+- The shared-types comments and the older contract text say "every route except config checks the three flags". The lead
+  decision above is the rule for the routes; the comments are to be aligned when the jobs package builds them.
+
+### Health, account deletion and events
+
+- `GET /health` gains `highlights`: `"ready"` (the engine runs), `"degraded"` (it should run but is off, for example a
+  stage has no handler) or `"off"` (this process does not run it). It is absent while no engine is installed, which is
+  today, and it never lowers the overall status: Live captions and the Docker health check keep working. A duplicate
+  stage handler fails boot; a missing one only disables the engine.
+- **One `user.deleted` subscriber.** Every subscriber of one pattern in a service shares one queue
+  (`claw.live.live-service.user.deleted`), so a second handler would receive about half of the events and would be lost
+  after a broker reconnect. `DeletionService.handleUserDeleted` deletes Live data first, then calls the optional
+  `HighlightUserPurgePort` (the retention module provides it). With no port nothing changes. If the port throws, Live's
+  deletion is already committed, the event fails and the broker retries (3 retries, then the dead-letter queue); both
+  halves are safe to run again. The log carries the event id, never the account id.
+- Events `highlight.job_finished` and `highlight.publication_finished` (ids, status and counts only; audit consumes
+  them) and the notification kinds `HIGHLIGHTS_READY`, `HIGHLIGHTS_FAILED` and `YOUTUBE_REAUTH_REQUIRED` are in
+  [event-flow-map](../../context/event-flow-map.md). Notifications carry a count and no text: no video title, channel
+  name or link.
+
+### Rules the contracts set for the next packages
+
+- Money: every priced call first reserves spend against the job's approved maximum (`reserveSpend`, atomic per job:
+  charged plus open reservations plus the next amount must fit) and then settles it (`settleSpend`). A cost the provider
+  does not disclose counts at its reserved maximum, and the estimate uses the same rule. The two surfaces are
+  `PaygSurface.HIGHLIGHT_STUDIO` (fixed price) and `PaygSurface.HIGHLIGHT_MODELS` (per token); neither is on the free
+  allowance. An analysis charge key is `hl:<job>:analysis:<startSec>-<endSec>` and one analysis unit is one block.
+- A judge stage does not fail a job because one pick is down: the unit failure ratio is 1 and the handler requires at
+  least `minJudgeModels` picks with 90% of their own batches done. The jobs package owns the FINALIZE stage.
+- Text a model wrote (research brief, observations, candidate evidence, votes) is read through the schemas in
+  `contracts/schemas` with `safeParse`; a failure means "absent". Every free-text field is built with
+  `highlightPlainText(max)`, which checks the length before the link and markup scan. The brief is capped at 64 KB of
+  UTF-8. Never call `carriesLinkOrMarkup` or `withoutLinksOrMarkup` on text you did not bound first: `MARKUP_PATTERN`
+  (`common/utilities/plain-text.constants.ts`) is quadratic on a run with no closing character (128,000 `[` took 4.4 s;
+  through the new schemas the same input takes 0.1 ms).
+- Child tools see no secrets: `spawnProcess` gives ffmpeg and yt-dlp only `childEnvironment()`.
+
+Live history rows (`GET /live/history`) carry `summary` (boolean) and `mediaStartAt` (the run's start in epoch
+milliseconds for a one-click summary, else null; the same origin the export uses), so the history dialog shows video
+offsets such as 4:05 instead of clock times (2026-11-29, `history-view.utility.ts`).
+
+### Decided but not built yet
+
+These are the lead's decisions after the contracts review (plus one request from the frontend). They bind the next
+packages and are **not** in the code or the schema yet:
+
+- Spend reservations become a database row each (recovered or released after a crash), not memory of the lease holder.
+  Today the contract says the lease holder keeps them, so a worker crash between reserve and settle would forget one.
+  The billing package owns it; the schema change goes through the lead.
+- `YOUTUBE_REAUTH_REQUIRED` links to `/highlights?panel=youtube` (the shared-types comment still says `/highlights`).
+- `MARKUP_PATTERN` gets bounded repeats like `LINK_PATTERN` (`[^>]{0,2000}`, `[^\]]{0,500}`, `[^)]{0,2000}`); a longer tag
+  stays as text. It is still unbounded today and affects every Live caller; the engine package owns the change.
+- The admin YouTube app update accepts only the redirect `https://<CLAW_HOSTNAME>/highlights/youtube/callback` and
+  requires a new client secret whenever the client id changes. Documented on the request type; the server code belongs
+  to the jobs and YouTube packages.
+- The auth fixed-price list (`FIXED_PRICE_SURFACES`) and chat's plan-gated list for `HIGHLIGHT_STUDIO` and
+  `HIGHLIGHT_MODELS`, and removing the temporary exemption in `tools/__tests__/payg-surface-exhaustiveness.test.mjs`,
+  come with the billing package; until then the test names the two surfaces as pending and fails as soon as one gets a
+  producer.
+- Before the worker container is deployed, the engine package must write its heartbeat file (see the runbook): without it
+  the container is unhealthy by design.
+
+### QA
+
+Test corpus and runner for the owner's "more than 10 videos on different platforms" requirement:
+[highlight-studio-test-corpus](../09-testing/highlight-studio-test-corpus.md) and `scripts/qa/live-highlight-studio.mjs`.
+It stops with "Highlight Studio is not deployed here" (exit 2) until the routes exist. Evidence for the contracts:
+`docs/qa-evidence/2026-11-29-highlight-contracts.md`.
