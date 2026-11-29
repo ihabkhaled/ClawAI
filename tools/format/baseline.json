@@ -169,7 +169,6 @@
     "apps/claw-file-service/src/common/errors/business.exception.ts": "1d39e53724d1068824215f79a9e37a78f1706e0f4d01c3c15f48a5c42c1c01f2",
     "apps/claw-file-service/src/common/types/authenticated-request.type.ts": "96c5be2afe12a699684a3e2b9cbb881f2ca80f9c77a813ba1cf647126fac5e5d",
     "apps/claw-file-service/src/common/types/jwt-payload.type.ts": "cfbe238869b72050c73e1c16b017811dc19135df5ba95534491f1f270991dd84",
-    "apps/claw-file-service/src/common/utilities/index.ts": "d71dd7eca1d640f23a1b8c1f851d02bd8b0230a9dc2d8ba25f39f36ee5aba6a8",
     "apps/claw-file-service/src/infrastructure/database/prisma/prisma.module.ts": "02b450aceff810c4e49bf6d038ca599d2044bf608d757e17d0394e620abdfa1a",
     "apps/claw-file-service/src/infrastructure/database/prisma/prisma.service.ts": "6aeec1e2fd05480d268b70fc891840abfcdfc849a27374731abeaa0a73b99b8e",
     "apps/claw-file-service/src/infrastructure/redis/redis.module.ts": "4cf9ef0c248a0a35b0e798da41740065eda9a07b16cad4fc3cf919266e4d3cff",

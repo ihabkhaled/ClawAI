@@ -71,6 +71,7 @@ import {
   estimateTranscriptOutputTokens,
   holdAudioSeconds,
 } from '../utilities/transcription-payg.utility';
+import { type FileRow } from '../types/files.types';
 
 /**
  * B6b — turns an uploaded audio file into a transcript, out of band.
@@ -889,7 +890,7 @@ export class TranscriptionManager implements OnModuleInit {
   }
 
   /** Exported shape of the job this manager consumes, for the producer side. */
-  static buildRequest(file: File): FileTranscribeRequestedPayload {
+  static buildRequest(file: FileRow): FileTranscribeRequestedPayload {
     return {
       fileId: file.id,
       userId: file.userId,

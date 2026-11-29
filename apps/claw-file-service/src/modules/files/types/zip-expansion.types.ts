@@ -1,4 +1,5 @@
-import type { File, FileIngestionStatus } from '../../../generated/prisma';
+import { type FileRow } from './files.types';
+import type { FileIngestionStatus } from '../../../generated/prisma';
 import type { ArchiveEntryStatus } from '../../../common/enums/archive-entry-status.enum';
 
 export type ZipExtractionThresholds = {
@@ -123,8 +124,8 @@ export type ArchivePasswordRetryOutcome = {
 // emitted metadata `Object` instead of the class, so nothing is read from the
 // half-initialised module. Do not widen it back to the class type.
 export type FileProcessingContract = {
-  processFile(file: File): Promise<void>;
+  processFile(file: FileRow): Promise<void>;
   updateIngestionStatus(fileId: string, status: FileIngestionStatus): Promise<void>;
   /** Batch 7 — (re-)queues the video job; a no-op for anything that is not a video. */
-  requestVideoProcessing(file: File): Promise<void>;
+  requestVideoProcessing(file: FileRow): Promise<void>;
 };

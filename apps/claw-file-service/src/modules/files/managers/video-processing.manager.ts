@@ -58,6 +58,7 @@ import { VideoMediaManager } from './video-media.manager';
 import { VideoPlanLimitManager } from './video-plan-limit.manager';
 import { TranscriptionManager } from './transcription.manager';
 import { VideoCancellationManager } from './video-cancellation.manager';
+import { type FileRow } from '../types/files.types';
 
 /**
  * Multimodal batch 7 — turns a stored video into a timestamped document.
@@ -123,7 +124,7 @@ export class VideoProcessingManager implements OnModuleInit {
   }
 
   /** The job this manager consumes, for the producer side. */
-  static buildRequest(file: File): FileVideoProcessRequestedPayload {
+  static buildRequest(file: FileRow): FileVideoProcessRequestedPayload {
     return {
       fileId: file.id,
       userId: file.userId,

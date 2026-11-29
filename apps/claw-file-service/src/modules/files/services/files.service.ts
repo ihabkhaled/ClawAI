@@ -22,7 +22,13 @@ import { type File, FileIngestionStatus } from '../../../generated/prisma';
 import { type StoreGeneratedAudioDto } from '../dto/store-generated-audio.dto';
 import { type StoreGeneratedVideoDto } from '../dto/store-generated-video.dto';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
-import { deleteFile, readFile, saveFile } from '../../../common/utilities';
+import {
+  deleteFile,
+  openStoredFile,
+  readFile,
+  saveFile,
+  sendStoredFile,
+} from '../../../common/utilities';
 import { resolveUploadMimeType } from '../../../common/utilities/archive-format.utility';
 import {
   documentTextExtension,
@@ -43,6 +49,7 @@ import {
   isVideoPlaceholderRow,
   resolveEffectiveIngestionStatus,
   withOwnerFacingIngestionStatus,
+  withPlaceholderMarker,
 } from '../utilities/effective-ingestion.utility';
 import { type PublishedCopyResult } from '../types/published-copy.types';
 import { type PaginatedResult } from '../../../common/types';
@@ -63,7 +70,12 @@ import {
   type FileIngestionState,
   type InternalFileContentResponse,
 } from '../types/internal-file.types';
-import { ALLOWED_MIME_TYPES, type ExtractedTextResult, MAX_FILE_SIZE } from '../types/files.types';
+import {
+  ALLOWED_MIME_TYPES,
+  type ExtractedTextResult,
+  type FileRow,
+  MAX_FILE_SIZE,
+} from '../types/files.types';
 import { type ExtractTextDto } from '../dto/extract-text.dto';
 import { EXTRACT_TEXT_SCANNED_PAGE_MIN_CHARS } from '../constants/extract-text.constants';
 import { extractTextFromPdf } from '../../../common/utilities/pdf-parser.utility';
@@ -265,7 +277,7 @@ export class FilesService {
    * file" reply: FileProcessingManager existed and was correct, but nothing on
    * the upload path ever called it.
    */
-  private startExtraction(file: File): void {
+  private startExtraction(file: FileRow): void {
     void this.fileProcessingManager.processFile(file).catch((error: unknown) => {
       // processFile already records FAILED and publishes the failure event; this
       // catch exists only so an unexpected throw cannot become an unhandled
@@ -363,9 +375,11 @@ export class FilesService {
       this.filesRepository.findAll(filters, query.page, query.limit),
       this.filesRepository.countAll(filters),
     ]);
-    const childCounts = await this.filesRepository.countChildrenByParent(
-      files.map((file) => file.id),
-    );
+    const ids = files.map((file) => file.id);
+    const [childCounts, placeholderIds] = await Promise.all([
+      this.filesRepository.countChildrenByParent(ids),
+      this.filesRepository.findPlaceholderIds(ids),
+    ]);
 
     this.logger.debug(
       `getFiles: returned ${String(files.length)} of ${String(total)} files for user ${userId}`,
@@ -375,7 +389,9 @@ export class FilesService {
       // reports (rule 42 items 12/15), bounded so a lost job never pins the
       // list's poll open forever.
       data: files.map((file) => ({
-        ...toOwnerFileView(withOwnerFacingIngestionStatus(file, now)),
+        ...toOwnerFileView(
+          withOwnerFacingIngestionStatus(withPlaceholderMarker(file, placeholderIds), now),
+        ),
         childCount: childCounts.get(file.id) ?? 0,
       })),
       meta: {
@@ -395,7 +411,10 @@ export class FilesService {
     }
     this.validateOwnership(file, userId);
     this.logger.debug(`getFile: found file ${id} "${file.filename}" (${file.mimeType})`);
-    return toOwnerFileView(withOwnerFacingIngestionStatus(file));
+    const placeholderIds = await this.filesRepository.findPlaceholderIds([id]);
+    return toOwnerFileView(
+      withOwnerFacingIngestionStatus(withPlaceholderMarker(file, placeholderIds)),
+    );
   }
 
   async getFileContent(
@@ -404,7 +423,7 @@ export class FilesService {
     options: FileContentOptions = { includeContent: true },
   ): Promise<InternalFileContentResponse> {
     this.logger.debug(`getFileContent: fetching owned content for file ${id}, user ${userId}`);
-    const file = await this.filesRepository.findById(id);
+    const file = await this.filesRepository.findRowById(id);
     if (file?.userId !== userId) {
       throw new EntityNotFoundException('File', id);
     }
@@ -414,7 +433,7 @@ export class FilesService {
       id: file.id,
       filename: file.filename,
       mimeType: file.mimeType,
-      content: options.includeContent ? file.content : null,
+      content: options.includeContent ? await this.filesRepository.findStoredContent(id) : null,
       extractedText: file.extractedText,
       ingestionStatus: status,
       extractionError: file.extractionError,
@@ -435,7 +454,7 @@ export class FilesService {
    * caller is told PROCESSING rather than COMPLETED, which routes it into the
    * same bounded wait a fresh upload uses.
    */
-  private healLegacyRowIfNeeded(file: File): FileIngestionStatus {
+  private healLegacyRowIfNeeded(file: FileRow): FileIngestionStatus {
     const alreadyResolved =
       file.ingestionStatus !== FileIngestionStatus.COMPLETED || file.extractedText !== null;
     if (alreadyResolved || !this.needsTextExtraction(file.mimeType)) {
@@ -468,7 +487,8 @@ export class FilesService {
    * pay for it on every attempt.
    */
   async getIngestionState(id: string, userId: string): Promise<FileIngestionState> {
-    const file = await this.filesRepository.findById(id);
+    // Polled every few seconds while a turn waits: never the stored bytes or the chunks.
+    const file = await this.filesRepository.findRowById(id);
     if (file?.userId !== userId) {
       throw new EntityNotFoundException('File', id);
     }
@@ -490,7 +510,7 @@ export class FilesService {
    * 42 item 10). Started, not awaited (item 3). A duplicate is harmless: the
    * job is idempotent and holds a per-file lock.
    */
-  private healStalledVideoIfNeeded(file: File): void {
+  private healStalledVideoIfNeeded(file: FileRow): void {
     const stalled =
       isVideoPlaceholderRow(file) &&
       file.ingestionStatus === FileIngestionStatus.COMPLETED &&
@@ -601,19 +621,9 @@ export class FilesService {
     }
     this.validateOwnership(file, userId);
 
-    const buffer = readFile(file.storagePath);
-    const isImage = file.mimeType.startsWith('image/');
-    const disposition = isImage ? ContentDispositionType.INLINE : ContentDispositionType.ATTACHMENT;
-
-    res.set({
-      'Content-Type': file.mimeType,
-      'Content-Disposition': contentDispositionHeader(disposition, file.filename),
-      'Content-Length': String(buffer.length),
-      'Cache-Control': 'private, max-age=3600',
-    });
-    res.send(buffer);
+    const sizeBytes = await this.streamStoredFile(file, res, 'private, max-age=3600');
     this.logger.debug(
-      `downloadFile: completed — fileId=${id}, filename="${file.filename}", bytes=${String(buffer.length)}`,
+      `downloadFile: completed — fileId=${id}, filename="${file.filename}", bytes=${String(sizeBytes)}`,
     );
     this.publishFileDownloaded(file, userId, 'BROWSER');
   }
@@ -625,22 +635,32 @@ export class FilesService {
       throw new EntityNotFoundException('File', id);
     }
 
-    const buffer = readFile(file.storagePath);
+    const sizeBytes = await this.streamStoredFile(file, res, 'public, max-age=86400');
+    this.logger.debug(
+      `downloadFilePublic: completed — fileId=${id}, filename="${file.filename}", bytes=${String(sizeBytes)}`,
+    );
+    // Internal route — downloadedBy is 'system' (the service token).
+    this.publishFileDownloaded(file, 'system', 'INTERNAL_API');
+  }
+
+  /** Sends the stored bytes from disk as a stream; an image shows inline, anything else downloads. */
+  private async streamStoredFile(
+    file: OwnerFileView,
+    res: Response,
+    cacheControl: string,
+  ): Promise<number> {
+    const { stream, sizeBytes } = await openStoredFile(file.storagePath);
     const isImage = file.mimeType.startsWith('image/');
     const disposition = isImage ? ContentDispositionType.INLINE : ContentDispositionType.ATTACHMENT;
 
     res.set({
       'Content-Type': file.mimeType,
       'Content-Disposition': contentDispositionHeader(disposition, file.filename),
-      'Content-Length': String(buffer.length),
-      'Cache-Control': 'public, max-age=86400',
+      'Content-Length': String(sizeBytes),
+      'Cache-Control': cacheControl,
     });
-    res.send(buffer);
-    this.logger.debug(
-      `downloadFilePublic: completed — fileId=${id}, filename="${file.filename}", bytes=${String(buffer.length)}`,
-    );
-    // Internal route — downloadedBy is 'system' (the service token).
-    this.publishFileDownloaded(file, 'system', 'INTERNAL_API');
+    await sendStoredFile(stream, res);
+    return sizeBytes;
   }
 
   // Slice D backend 3 — file-download lifecycle event.

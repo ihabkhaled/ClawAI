@@ -11,7 +11,7 @@ import {
   type FileOcrStartedPayload,
   FileIngestionStatus as SharedFileIngestionStatus,
 } from '@claw/shared-types';
-import { type File, FileIngestionStatus } from '../../../generated/prisma';
+import { FileIngestionStatus } from '../../../generated/prisma';
 import { readFile } from '../../../common/utilities';
 import { extractTextFromPdf, renderPdfPages } from '../../../common/utilities/pdf-parser.utility';
 import { extractTextFromImage } from '../../../common/utilities/ocr-parser.utility';
@@ -24,7 +24,7 @@ import { extractTextFromRtf } from '../../../common/utilities/rtf-parser.utility
 import { AppConfig } from '../../../app/config/app.config';
 import { FilesRepository } from '../repositories/files.repository';
 import { FileChunksRepository } from '../repositories/file-chunks.repository';
-import { type ChunkData } from '../types/files.types';
+import { type ChunkData, type FileRow } from '../types/files.types';
 import {
   type OcrExtractionOptions,
   type OcrExtractionResult,
@@ -57,7 +57,7 @@ export class FileProcessingManager {
     private readonly zipExpansionManager: ZipExpansionManager,
   ) {}
 
-  async processFile(file: File): Promise<void> {
+  async processFile(file: FileRow): Promise<void> {
     this.logger.log(`processFile: starting processing for file ${file.id} (${file.mimeType})`);
 
     if (isArchiveMimeType(file.mimeType)) {
@@ -115,7 +115,7 @@ export class FileProcessingManager {
     await this.filesRepository.updateIngestionStatus(fileId, status);
   }
 
-  private async extractText(buffer: Buffer, file: File, storagePath: string): Promise<string> {
+  private async extractText(buffer: Buffer, file: FileRow, storagePath: string): Promise<string> {
     const { mimeType, filename } = file;
 
     if (mimeType === MIME_TYPE_PDF) {
@@ -186,7 +186,11 @@ export class FileProcessingManager {
   // tesseract.js/leptonica in this build has no PDF codec ("Pdf reading is not
   // supported"), so a scanned PDF is drawn page by page into PNGs first
   // (renderPdfPages) and each page goes through the same OCR an image does.
-  private async extractPdfText(buffer: Buffer, file: File, storagePath: string): Promise<string> {
+  private async extractPdfText(
+    buffer: Buffer,
+    file: FileRow,
+    storagePath: string,
+  ): Promise<string> {
     const cfg = AppConfig.get();
     const { text, isScanned } = await extractTextFromPdf(buffer, cfg.SCANNED_PDF_CHAR_THRESHOLD);
     this.logger.debug(
@@ -200,7 +204,7 @@ export class FileProcessingManager {
   // Slice D backend 3 — Image OCR branch.
   // Off by default (OCR_ENABLED=false → returns the legacy placeholder so
   // image attachments still appear in chunks the way they did pre-Slice D).
-  private async extractImageText(file: File, storagePath: string): Promise<string> {
+  private async extractImageText(file: FileRow, storagePath: string): Promise<string> {
     const cfg = AppConfig.get();
     if (!cfg.OCR_ENABLED) {
       this.logger.debug(`extractImageText: OCR disabled — fileId=${file.id} placeholder only`);
@@ -213,7 +217,7 @@ export class FileProcessingManager {
   // (or FILE_OCR_FAILED on error). Returns the OCR text on success; on
   // failure returns a safe placeholder so chunking still emits a row.
   private async runOcrFallback(
-    file: File,
+    file: FileRow,
     storagePath: string,
     isScannedPdf: boolean,
     pdfBuffer?: Buffer,
@@ -310,7 +314,7 @@ export class FileProcessingManager {
   // the placeholder into real text, and a fire-and-forget publish that lands in
   // a closed channel loses it with no trace. A broker outage must surface as a
   // recorded extractionError, not as a file that is quietly never transcribed.
-  private async requestTranscription(file: File): Promise<void> {
+  private async requestTranscription(file: FileRow): Promise<void> {
     if (!file.mimeType.startsWith('audio/')) {
       return;
     }
@@ -339,7 +343,7 @@ export class FileProcessingManager {
    * only thing that will ever replace the placeholder, so a broker outage is
    * recorded on the row instead of being lost.
    */
-  async requestVideoProcessing(file: File): Promise<void> {
+  async requestVideoProcessing(file: FileRow): Promise<void> {
     if (!file.mimeType.startsWith('video/')) {
       return;
     }
@@ -364,7 +368,7 @@ export class FileProcessingManager {
   // Slice D backend 3 — extraction failure publisher.
   // Emits BOTH the new FILE_EXTRACTION_FAILED (more specific) and the legacy
   // FILE_FAILED (deprecated, kept for one cycle for backward compat).
-  private publishExtractionFailure(file: File, errorMessage: string): void {
+  private publishExtractionFailure(file: FileRow, errorMessage: string): void {
     const extractionPayload: FileExtractionFailedPayload = {
       fileId: file.id,
       userId: file.userId,

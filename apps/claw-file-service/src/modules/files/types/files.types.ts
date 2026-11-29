@@ -36,6 +36,9 @@ export interface ChunkData {
   content: string;
 }
 
+/** A row with its text but without the stored base64 bytes. */
+export type FileRow = Omit<File, 'content'>;
+
 export type FileWithChunks = File & {
   chunks: FileChunk[];
 };

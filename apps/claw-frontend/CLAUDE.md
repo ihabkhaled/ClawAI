@@ -1453,3 +1453,5 @@ Details: `docs/05-frontend/mixed-direction-text.md`.
 - Choosing saved files in the library sends their ids only; nothing is re-uploaded or downloaded.
 - The text viewer uses `GET /files/:id/chunks` (`useFileChunks`) and shows a "first part" note when cut.
 - Only archive expansion makes a file an archive (`fileEntryCount`), not any stored details.
+- Every upload goes through `useChunkedUpload` (chat and Files page). Never send a user's file as one
+  base64 request: at phone speed it outlives the 30 s client timeout.

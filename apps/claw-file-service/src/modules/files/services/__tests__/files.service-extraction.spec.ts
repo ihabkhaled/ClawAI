@@ -1,3 +1,4 @@
+import { toOwnerFileView } from '../../utilities/owner-file-view.utility';
 import { type Mock, vi } from 'vitest';
 // The defect this file exists to prevent from returning:
 //
@@ -66,6 +67,9 @@ describe('FilesService extraction wiring', () => {
     filesRepo = {
       create: vi.fn().mockResolvedValue(buildFile()),
       findById: vi.fn(),
+      findRowById: vi.fn(),
+      findStoredContent: vi.fn().mockResolvedValue(null),
+      findPlaceholderIds: vi.fn().mockResolvedValue(new Set<string>()),
       findAll: vi.fn(),
       updateIngestionStatus: vi.fn(),
       saveExtractionResult: vi.fn(),
@@ -170,9 +174,10 @@ describe('FilesService extraction wiring', () => {
 
   describe('getFileContent', () => {
     it('serves the extracted text alongside the original bytes', async () => {
-      filesRepo['findById']?.mockResolvedValue(
+      filesRepo['findRowById']?.mockResolvedValue(
         buildFile({ ingestionStatus: 'COMPLETED', extractedText: 'Ihab Khaled — Senior Engineer' }),
       );
+      filesRepo['findStoredContent']?.mockResolvedValue('JVBERi0xLjM=');
 
       const result = await service.getFileContent('file-1', USER_ID);
 
@@ -181,7 +186,7 @@ describe('FilesService extraction wiring', () => {
     });
 
     it('reports the failure reason so the caller can say what went wrong', async () => {
-      filesRepo['findById']?.mockResolvedValue(
+      filesRepo['findRowById']?.mockResolvedValue(
         buildFile({ ingestionStatus: 'FAILED', extractionError: 'PDF is password protected' }),
       );
 
@@ -192,7 +197,7 @@ describe('FilesService extraction wiring', () => {
     });
 
     it('refuses to serve a file owned by another user', async () => {
-      filesRepo['findById']?.mockResolvedValue(buildFile({ userId: 'someone-else' }));
+      filesRepo['findRowById']?.mockResolvedValue(buildFile({ userId: 'someone-else' }));
 
       await expect(service.getFileContent('file-1', USER_ID)).rejects.toThrow();
     });
@@ -204,7 +209,7 @@ describe('FilesService extraction wiring', () => {
   // forever and kept the file-list poller running against a 4.2 MB endpoint.
   describe('legacy rows', () => {
     it('re-extracts a document row that claims COMPLETED but holds no text', async () => {
-      filesRepo['findById']?.mockResolvedValue(
+      filesRepo['findRowById']?.mockResolvedValue(
         buildFile({ ingestionStatus: 'COMPLETED', extractedText: null }),
       );
 
@@ -215,7 +220,7 @@ describe('FilesService extraction wiring', () => {
     });
 
     it('leaves a text file alone, because its bytes were always readable', async () => {
-      filesRepo['findById']?.mockResolvedValue(
+      filesRepo['findRowById']?.mockResolvedValue(
         buildFile({ mimeType: 'text/plain', ingestionStatus: 'COMPLETED', extractedText: null }),
       );
 
@@ -226,7 +231,7 @@ describe('FilesService extraction wiring', () => {
     });
 
     it('does not re-extract a row that already has text', async () => {
-      filesRepo['findById']?.mockResolvedValue(
+      filesRepo['findRowById']?.mockResolvedValue(
         buildFile({ ingestionStatus: 'COMPLETED', extractedText: 'already done' }),
       );
 
@@ -236,7 +241,7 @@ describe('FilesService extraction wiring', () => {
     });
 
     it('does not re-extract a row that is still in flight', async () => {
-      filesRepo['findById']?.mockResolvedValue(buildFile({ ingestionStatus: 'PROCESSING' }));
+      filesRepo['findRowById']?.mockResolvedValue(buildFile({ ingestionStatus: 'PROCESSING' }));
 
       await service.getFileContent('file-1', USER_ID);
 
@@ -244,7 +249,7 @@ describe('FilesService extraction wiring', () => {
     });
 
     it('does not retry a row that already failed', async () => {
-      filesRepo['findById']?.mockResolvedValue(
+      filesRepo['findRowById']?.mockResolvedValue(
         buildFile({ ingestionStatus: 'FAILED', extractionError: 'corrupt' }),
       );
 
@@ -256,7 +261,7 @@ describe('FilesService extraction wiring', () => {
 
   describe('getIngestionState', () => {
     it('reports the text length without shipping the text', async () => {
-      filesRepo['findById']?.mockResolvedValue(
+      filesRepo['findRowById']?.mockResolvedValue(
         buildFile({ ingestionStatus: 'COMPLETED', extractedText: 'abcdef' }),
       );
 
@@ -267,7 +272,7 @@ describe('FilesService extraction wiring', () => {
     });
 
     it('refuses a file owned by another user', async () => {
-      filesRepo['findById']?.mockResolvedValue(buildFile({ userId: 'someone-else' }));
+      filesRepo['findRowById']?.mockResolvedValue(buildFile({ userId: 'someone-else' }));
 
       await expect(service.getIngestionState('file-1', USER_ID)).rejects.toThrow();
     });
@@ -294,14 +299,14 @@ describe('FilesService extraction wiring', () => {
         });
 
       it('reports PROCESSING until the timestamped document lands', async () => {
-        filesRepo['findById']?.mockResolvedValue(videoRow());
+        filesRepo['findRowById']?.mockResolvedValue(videoRow());
         const state = await service.getIngestionState('file-1', USER_ID);
         expect(state.ingestionStatus).toBe('PROCESSING');
         expect(processing.requestVideoProcessing).not.toHaveBeenCalled();
       });
 
       it('reports FAILED once queuing it has failed', async () => {
-        filesRepo['findById']?.mockResolvedValue(
+        filesRepo['findRowById']?.mockResolvedValue(
           videoRow({ extractionError: 'Video processing could not be queued: channel closed' }),
         );
         const state = await service.getIngestionState('file-1', USER_ID);
@@ -309,7 +314,7 @@ describe('FilesService extraction wiring', () => {
       });
 
       it('reports COMPLETED once the document has landed', async () => {
-        filesRepo['findById']?.mockResolvedValue(
+        filesRepo['findRowById']?.mockResolvedValue(
           videoRow({
             extractedText: 'Video "clip.mp4" — length 00:12, 1280×720.\nNo audio track.',
           }),
@@ -320,14 +325,14 @@ describe('FilesService extraction wiring', () => {
 
       it('re-queues a placeholder that has gone stale (legacy row / lost job) — on use, not in bulk', async () => {
         const stale = videoRow({ updatedAt: new Date(Date.now() - 11 * 60 * 1000) });
-        filesRepo['findById']?.mockResolvedValue(stale);
+        filesRepo['findRowById']?.mockResolvedValue(stale);
         const state = await service.getIngestionState('file-1', USER_ID);
         expect(state.ingestionStatus).toBe('PROCESSING');
         expect(processing.requestVideoProcessing).toHaveBeenCalledWith(stale);
       });
 
       it('never re-queues a CANCELLED video, however stale, and reports it FAILED', async () => {
-        filesRepo['findById']?.mockResolvedValue(
+        filesRepo['findRowById']?.mockResolvedValue(
           videoRow({
             ingestionStatus: 'FAILED',
             extractedText: null,
@@ -342,7 +347,7 @@ describe('FilesService extraction wiring', () => {
       });
 
       it('does not re-queue a video whose processing already FAILED', async () => {
-        filesRepo['findById']?.mockResolvedValue(
+        filesRepo['findRowById']?.mockResolvedValue(
           videoRow({ ingestionStatus: 'FAILED', extractedText: null, updatedAt: new Date(0) }),
         );
         await service.getIngestionState('file-1', USER_ID);
@@ -352,7 +357,7 @@ describe('FilesService extraction wiring', () => {
 
     describe('an audio row still carrying the transcription placeholder', () => {
       it('reports PROCESSING instead of the persisted COMPLETED, so chat-service keeps waiting', async () => {
-        filesRepo['findById']?.mockResolvedValue(
+        filesRepo['findRowById']?.mockResolvedValue(
           buildFile({
             mimeType: 'audio/mpeg',
             ingestionStatus: 'COMPLETED',
@@ -367,7 +372,7 @@ describe('FilesService extraction wiring', () => {
       });
 
       it('reports FAILED, not PROCESSING, once transcription has actually failed', async () => {
-        filesRepo['findById']?.mockResolvedValue(
+        filesRepo['findRowById']?.mockResolvedValue(
           buildFile({
             mimeType: 'audio/mpeg',
             ingestionStatus: 'COMPLETED',
@@ -382,7 +387,7 @@ describe('FilesService extraction wiring', () => {
       });
 
       it('reports COMPLETED, unchanged, once a real transcript has landed', async () => {
-        filesRepo['findById']?.mockResolvedValue(
+        filesRepo['findRowById']?.mockResolvedValue(
           buildFile({
             mimeType: 'audio/mpeg',
             ingestionStatus: 'COMPLETED',
@@ -403,7 +408,7 @@ describe('FilesService extraction wiring', () => {
           extractedText: '[Audio file: memo.mp3]',
           extractionError: null,
         });
-        filesRepo['findById']?.mockResolvedValue(file);
+        filesRepo['findRowById']?.mockResolvedValue(file);
 
         await service.getIngestionState('file-1', USER_ID);
 
@@ -412,7 +417,7 @@ describe('FilesService extraction wiring', () => {
       });
 
       it('leaves a non-audio COMPLETED row alone', async () => {
-        filesRepo['findById']?.mockResolvedValue(
+        filesRepo['findRowById']?.mockResolvedValue(
           buildFile({ mimeType: PDF_MIME, ingestionStatus: 'COMPLETED', extractedText: 'body' }),
         );
 
@@ -449,8 +454,16 @@ describe('FilesService extraction wiring', () => {
         updatedAt: new Date(),
         ...overrides,
       });
+    // The list and the detail read no text: the database answers which rows still carry a marker.
+    const serveWithoutText = (row: File): void => {
+      const waiting = /^\[(?:Video|Audio) file: /.test(row.extractedText ?? '');
+      filesRepo['findById']?.mockResolvedValue(toOwnerFileView(row));
+      filesRepo['findRowById']?.mockResolvedValue(row);
+      filesRepo['findPlaceholderIds']?.mockResolvedValue(new Set(waiting ? [row.id] : []));
+    };
     const listOne = async (row: File) => {
-      filesRepo['findAll']?.mockResolvedValue([row]);
+      serveWithoutText(row);
+      filesRepo['findAll']?.mockResolvedValue([toOwnerFileView(row)]);
       filesRepo['countAll']?.mockResolvedValue(1);
       const page = await service.getFiles(USER_ID, LIST_QUERY);
       return page.data[0];
@@ -463,7 +476,7 @@ describe('FilesService extraction wiring', () => {
       const row = make();
       expect((await listOne(row))?.ingestionStatus).toBe('PROCESSING');
 
-      filesRepo['findById']?.mockResolvedValue(row);
+      serveWithoutText(row);
       expect((await service.getFile('file-1', USER_ID)).ingestionStatus).toBe('PROCESSING');
     });
 
@@ -476,7 +489,7 @@ describe('FilesService extraction wiring', () => {
       expect(listed?.ingestionStatus).toBe('FAILED');
       expect(listed?.extractionError).toBe(reason);
 
-      filesRepo['findById']?.mockResolvedValue(row);
+      serveWithoutText(row);
       const detail = await service.getFile('file-1', USER_ID);
       expect(detail.ingestionStatus).toBe('FAILED');
       expect(detail.extractionError).toBe(reason);
@@ -487,13 +500,13 @@ describe('FilesService extraction wiring', () => {
         extractedText: 'Video "qa-clip.mp4" — length 00:04, 160×120.\n[00:00–00:04] tone',
       });
       expect((await listOne(row))?.ingestionStatus).toBe('COMPLETED');
-      filesRepo['findById']?.mockResolvedValue(row);
+      serveWithoutText(row);
       expect((await service.getFile('file-1', USER_ID)).ingestionStatus).toBe('COMPLETED');
     });
 
     it('agrees with getIngestionState for the same row, and never writes the row', async () => {
       const row = placeholderVideo();
-      filesRepo['findById']?.mockResolvedValue(row);
+      serveWithoutText(row);
       const internal = await service.getIngestionState('file-1', USER_ID);
       const detail = await service.getFile('file-1', USER_ID);
 

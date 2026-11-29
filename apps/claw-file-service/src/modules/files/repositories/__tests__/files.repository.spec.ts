@@ -3,7 +3,10 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { FilesRepository } from '../files.repository';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { FileIngestionStatus } from '../../../../generated/prisma';
-import { effectiveIngestionStatusWhere } from '../../utilities/effective-ingestion-filter.utility';
+import {
+  effectiveIngestionStatusWhere,
+  placeholderRowWhere,
+} from '../../utilities/effective-ingestion-filter.utility';
 
 describe('FilesRepository', () => {
   let repository: FilesRepository;
@@ -61,6 +64,47 @@ describe('FilesRepository', () => {
     expect(args.include.chunks.orderBy).toEqual({ chunkIndex: 'asc' });
   });
 
+  it('findById with metadataOnly reads neither the bytes, the text nor the chunks', async () => {
+    await repository.findById('f1', { metadataOnly: true });
+    expect(prismaMock.file.findUnique).toHaveBeenCalledWith({
+      where: { id: 'f1' },
+      omit: { content: true, extractedText: true },
+    });
+  });
+
+  it('findRowById keeps the text but never the bytes or the chunks', async () => {
+    await repository.findRowById('f1');
+    expect(prismaMock.file.findUnique).toHaveBeenCalledWith({
+      where: { id: 'f1' },
+      omit: { content: true },
+    });
+  });
+
+  it('findStoredContent reads the stored bytes alone', async () => {
+    prismaMock.file.findUnique.mockResolvedValue({ content: 'QUJD' });
+    await expect(repository.findStoredContent('f1')).resolves.toBe('QUJD');
+    expect(prismaMock.file.findUnique).toHaveBeenCalledWith({
+      where: { id: 'f1' },
+      select: { content: true },
+    });
+  });
+
+  describe('findPlaceholderIds', () => {
+    it('lets the database check the marker and returns ids only', async () => {
+      prismaMock.file.findMany.mockResolvedValue([{ id: 'f2' }]);
+      await expect(repository.findPlaceholderIds(['f1', 'f2'])).resolves.toEqual(new Set(['f2']));
+      expect(prismaMock.file.findMany).toHaveBeenCalledWith({
+        where: { AND: [{ id: { in: ['f1', 'f2'] } }, placeholderRowWhere()] },
+        select: { id: true },
+      });
+    });
+
+    it('asks nothing for an empty page', async () => {
+      await expect(repository.findPlaceholderIds([])).resolves.toEqual(new Set());
+      expect(prismaMock.file.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('saveVideoExtractionResult (conditional, pack section 72)', () => {
     const write = {
       extractedText: null,
@@ -100,8 +144,9 @@ describe('FilesRepository', () => {
       expect(args.skip).toBe(10);
       expect(args.take).toBe(10);
       expect(args.orderBy).toEqual({ createdAt: 'desc' });
-      // The list never reads the stored bytes: they are megabytes per row.
-      expect(args.omit).toEqual({ content: true });
+      // The list never reads the stored bytes or the text: a 45 MB text upload is stored whole as
+      // both, and one page of them took the service to 5 GB (stress test 2026-11-29).
+      expect(args.omit).toEqual({ content: true, extractedText: true });
     });
 
     it('applies the ingestionStatus filter as the EFFECTIVE status, not the stored column', async () => {

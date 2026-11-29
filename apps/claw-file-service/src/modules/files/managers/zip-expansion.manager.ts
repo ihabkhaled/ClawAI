@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
@@ -12,7 +11,7 @@ import { type File, FileIngestionStatus } from '../../../generated/prisma';
 import { AppConfig } from '../../../app/config/app.config';
 import { BusinessException } from '../../../common/errors/business.exception';
 import { ArchiveEntryStatus } from '../../../common/enums/archive-entry-status.enum';
-import { saveFile } from '../../../common/utilities/file-storage.utility';
+import { readStagedEntry, saveFile } from '../../../common/utilities/file-storage.utility';
 import {
   prepareExtractionDir,
   removeExtractionDir,
@@ -46,6 +45,7 @@ import type {
   ZipExtractionResult,
   ZipExtractionThresholds,
 } from '../types/zip-expansion.types';
+import { type FileRow } from '../types/files.types';
 
 @Injectable()
 export class ZipExpansionManager {
@@ -80,7 +80,7 @@ export class ZipExpansionManager {
    * never logged, stored beyond `passwordAttempts` itself, or put in an event.
    */
   async expandArchive(
-    parentFile: File,
+    parentFile: FileRow,
     context?: ZipExtractionContext,
     password?: string,
     passwordAttempts = 0,
@@ -118,7 +118,7 @@ export class ZipExpansionManager {
   }
 
   private async expandInto(
-    parentFile: File,
+    parentFile: FileRow,
     destDir: string,
     context: ZipExtractionContext,
     password?: string,
@@ -157,7 +157,7 @@ export class ZipExpansionManager {
   }
 
   private async onboardExtractedEntries(
-    parentFile: File,
+    parentFile: FileRow,
     entries: ReadonlyArray<ExtractedEntry>,
     context: ZipExtractionContext,
   ): Promise<ArchiveManifestRow[]> {
@@ -169,12 +169,12 @@ export class ZipExpansionManager {
   }
 
   private async onboardSingleEntry(
-    parentFile: File,
+    parentFile: FileRow,
     entry: ExtractedEntry,
     context: ZipExtractionContext,
   ): Promise<ArchiveManifestRow> {
     const filename = path.basename(entry.archivePath);
-    const buffer = fs.readFileSync(entry.path);
+    const buffer = readStagedEntry(entry.path);
     // An entry's MIME comes from its extension; an archive named without one
     // ("backup", "data.bin") is recognised by its bytes, as an upload is.
     const mimeType = await resolveUploadMimeType(entry.mimeType, buffer);
@@ -249,7 +249,7 @@ export class ZipExpansionManager {
   }
 
   private async finalize(
-    parentFile: File,
+    parentFile: FileRow,
     childRows: ReadonlyArray<ArchiveManifestRow>,
     extraction: ZipExtractionResult,
     context: ZipExtractionContext,
@@ -311,7 +311,7 @@ export class ZipExpansionManager {
   // but it still carries the manifest, so a model attached to it says "this
   // archive is encrypted" instead of "this file could not be parsed".
   private async finalizeAllEncrypted(
-    parentFile: File,
+    parentFile: FileRow,
     manifest: string,
     encryptedCount: number,
   ): Promise<void> {
@@ -326,7 +326,7 @@ export class ZipExpansionManager {
   }
 
   private async handleExtractionFailure(
-    parentFile: File,
+    parentFile: FileRow,
     error: unknown,
     passwordAttempts = 0,
   ): Promise<void> {
@@ -358,7 +358,7 @@ export class ZipExpansionManager {
   // PREVIOUS attempt recorded (child counts etc. are stale but harmless; they
   // describe an archive that never delivered anything either way).
   private async recordFailedPasswordAttempt(
-    parentFile: File,
+    parentFile: FileRow,
     passwordAttempts: number,
   ): Promise<void> {
     const previous = parentFile.extractionMetadata as ArchiveExtractionMetadata | null;
@@ -374,7 +374,7 @@ export class ZipExpansionManager {
     });
   }
 
-  private publishFailure(parentFile: File, errorMessage: string): void {
+  private publishFailure(parentFile: FileRow, errorMessage: string): void {
     const payload: FileFailedPayload = {
       fileId: parentFile.id,
       userId: parentFile.userId,

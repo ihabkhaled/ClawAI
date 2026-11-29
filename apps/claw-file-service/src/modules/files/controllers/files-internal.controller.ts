@@ -15,7 +15,7 @@ import { type Response } from 'express';
 import { Public } from '../../../app/decorators/public.decorator';
 import { ServiceTokenGuard } from '../../../app/guards/service-token.guard';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
-import { type File, type FileChunk } from '../../../generated/prisma';
+import { type FileChunk } from '../../../generated/prisma';
 import {
   type InternalFileContentQueryDto,
   internalFileContentQuerySchema,
@@ -44,6 +44,7 @@ import type {
   InternalFileContentResponse,
 } from '../types/internal-file.types';
 import { type PublishedCopyResult } from '../types/published-copy.types';
+import { type OwnerFileView } from '../types/owner-file-view.types';
 
 /**
  * Service-to-service only. `@Public()` on each route lifts the user JWT; the class-level
@@ -243,7 +244,8 @@ export class FilesInternalController {
 
   @Public()
   @Get('metadata-internal/:id')
-  async metadataInternal(@Param('id') id: string): Promise<File | null> {
-    return this.filesRepository.findById(id);
+  async metadataInternal(@Param('id') id: string): Promise<OwnerFileView | null> {
+    // Metadata only: its callers read the name, type, size and owner.
+    return this.filesRepository.findById(id, { metadataOnly: true });
   }
 }

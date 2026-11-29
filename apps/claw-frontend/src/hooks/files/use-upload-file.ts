@@ -1,24 +1,26 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { useChunkedUpload } from '@/hooks/files/use-chunked-upload';
 import { useTranslation } from '@/lib/i18n';
-import { filesRepository } from '@/repositories/files/files.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
-import type { UploadFileRequest } from '@/types';
 import { logger, showToast } from '@/utilities';
 
 export function useUploadFile() {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
+  const { upload, progress } = useChunkedUpload();
 
   const mutation = useMutation({
-    mutationFn: (data: UploadFileRequest) => {
+    // The chat's upload path: above 4 MB the file goes up in 2 MB pieces with retries. One request
+    // holding a large file outlived the 30 s timeout on phones (2026-11-29).
+    mutationFn: (file: File) => {
       logger.info({
         component: 'files',
         action: 'upload-file',
         message: 'Uploading file',
-        details: { filename: data.filename, mimeType: data.mimeType, sizeBytes: data.sizeBytes },
+        details: { filename: file.name, sizeBytes: file.size },
       });
-      return filesRepository.uploadFile(data);
+      return upload(file);
     },
     onSuccess: () => {
       logger.info({ component: 'files', action: 'upload-file-success', message: 'File uploaded' });
@@ -38,5 +40,7 @@ export function useUploadFile() {
     isPending: mutation.isPending,
     isError: mutation.isError,
     error: mutation.error,
+    /** Percent of the upload in flight, or 0. */
+    progressPercent: progress?.percent ?? 0,
   };
 }

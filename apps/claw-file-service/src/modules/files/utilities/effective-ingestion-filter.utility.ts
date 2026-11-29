@@ -11,7 +11,7 @@ import { VIDEO_PLACEHOLDER_PREFIX } from '../constants/video-processing.constant
 // Pure — it builds a filter object, it does not query.
 
 /** An audio or video row still carrying its placeholder (stored COMPLETED). */
-function placeholderRow(): Prisma.FileWhereInput {
+export function placeholderRowWhere(): Prisma.FileWhereInput {
   return {
     OR: [
       {
@@ -31,7 +31,7 @@ function placeholderShownProcessing(cutoff: Date): Prisma.FileWhereInput {
   return {
     AND: [
       { ingestionStatus: FileIngestionStatus.COMPLETED },
-      placeholderRow(),
+      placeholderRowWhere(),
       { extractionError: null },
       { updatedAt: { gte: cutoff } },
     ],
@@ -43,7 +43,7 @@ function placeholderShownFailed(): Prisma.FileWhereInput {
   return {
     AND: [
       { ingestionStatus: FileIngestionStatus.COMPLETED },
-      placeholderRow(),
+      placeholderRowWhere(),
       { extractionError: { not: null } },
     ],
   };
@@ -88,8 +88,14 @@ export function effectiveIngestionStatusWhere(
           {
             OR: [
               { extractedText: null },
-              { NOT: placeholderRow() },
-              { AND: [placeholderRow(), { extractionError: null }, { updatedAt: { lt: cutoff } }] },
+              { NOT: placeholderRowWhere() },
+              {
+                AND: [
+                  placeholderRowWhere(),
+                  { extractionError: null },
+                  { updatedAt: { lt: cutoff } },
+                ],
+              },
             ],
           },
         ],

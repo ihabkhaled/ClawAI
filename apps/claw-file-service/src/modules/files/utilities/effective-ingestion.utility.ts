@@ -7,6 +7,20 @@ import {
   type EffectiveIngestionRow,
 } from '../types/effective-ingestion.types';
 
+/**
+ * For a row whose text was never read: the marker stands in for a placeholder's text, the only part
+ * of it the status mapping reads.
+ */
+export function withPlaceholderMarker<T extends { id: string; mimeType: string }>(
+  row: T,
+  placeholderIds: ReadonlySet<string>,
+): T & { extractedText: string | null } {
+  const marker = row.mimeType.startsWith('video/')
+    ? VIDEO_PLACEHOLDER_PREFIX
+    : AUDIO_PLACEHOLDER_PREFIX;
+  return { ...row, extractedText: placeholderIds.has(row.id) ? marker : null };
+}
+
 /** A video row whose timestamped document has not landed yet. */
 export function isVideoPlaceholderRow(row: EffectiveIngestionRow): boolean {
   return (

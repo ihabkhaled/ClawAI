@@ -24,6 +24,22 @@ This is the File microservice for the Claw platform. It owns file upload, storag
   text/plain + CSP sandbox; never return 404/405/501 for a publish refusal (the
   extension reads those as "route missing"). See `docs/04-backend/service-guide-file.md`.
 
+## A row can be 100 MB (2026-11-29)
+
+A plain text upload is stored whole twice: base64 in `content`, the full text in `extractedText`
+(up to 50 MB; parsed documents up to 20M characters). Pick the narrowest read:
+
+| Need                                | Read                                   |
+| ----------------------------------- | -------------------------------------- |
+| a list page                         | `findAll` (no bytes, no text)          |
+| name, type, size, owner, status     | `findById(id, { metadataOnly: true })` |
+| the text, not the bytes             | `findRowById`                          |
+| the stored bytes                    | `findStoredContent`                    |
+| bytes, text and every chunk at once | `findById(id)`                         |
+
+A list or detail that needs the audio or video "still processing" status asks `findPlaceholderIds`:
+the database checks the marker and no text leaves it.
+
 ## The one thing that surprises everyone here
 
 **`files.content` is base64 of the original bytes. `files.extractedText` is the
@@ -521,8 +537,10 @@ A Gemini transcription holds `seconds * 32` as `audioPromptTokens` and settles o
 ## Browser responses are metadata only (2026-11-29, rules/07 item 9)
 
 - Never return a `File` row to a user route: `toOwnerFileView` drops `content` (base64 of the whole file)
-  and `extractedText`. The list repository `omit`s `content`; `findById(id, { metadataOnly: true })`
-  reads neither bytes nor chunks (single file, delete, download, chunk ownership check).
+  and `extractedText`. The list repository and `findById(id, { metadataOnly: true })` do not even
+  read either column (list, single file, delete, download, chunk ownership check, no chunks).
+- Downloads stream from disk (`openStoredFile` + `sendStoredFile`). Never `readFile` a stored file
+  to send it: that holds the whole file in memory and blocks every other request while it reads.
 - `GET /files/:id` has no chunks. `GET /files/:id/chunks` is the viewer's preview, cut at
   `CHUNK_PREVIEW_MAX_CHARS` (200,000) with `truncated` on the cut piece. chat-service reads the
   internal routes, which are unchanged.

@@ -71,6 +71,9 @@ const mockFilesRepository = (): Record<keyof FilesRepository, Mock> => ({
   create: vi.fn(),
   saveVideoExtractionResult: vi.fn(),
   findById: vi.fn(),
+  findRowById: vi.fn(),
+  findStoredContent: vi.fn().mockResolvedValue(null),
+  findPlaceholderIds: vi.fn().mockResolvedValue(new Set<string>()),
   findAll: vi.fn(),
   updateIngestionStatus: vi.fn(),
   saveExtractionResult: vi.fn(),
@@ -439,10 +442,10 @@ describe('FilesService', () => {
 
   describe('getFileContent', () => {
     it('returns only the owned file content contract', async () => {
-      filesRepo.findById.mockResolvedValue({
-        ...mockFile,
-        content: Buffer.from('private tenant content').toString('base64'),
-      });
+      filesRepo.findRowById.mockResolvedValue(mockFile);
+      filesRepo.findStoredContent.mockResolvedValue(
+        Buffer.from('private tenant content').toString('base64'),
+      );
 
       const result = await service.getFileContent('file-1', 'user-1');
 
@@ -460,11 +463,10 @@ describe('FilesService', () => {
     });
 
     it("adds a processed video's probe facts, never its thumbnail, and can omit the bytes", async () => {
-      filesRepo.findById.mockResolvedValue({
+      filesRepo.findRowById.mockResolvedValue({
         ...mockFile,
         mimeType: 'video/mp4',
         filename: 'clip.mp4',
-        content: 'dmlkZW8=',
         ingestionStatus: 'COMPLETED',
         extractedText: 'Video "clip.mp4" — length 00:42.',
         extractionMetadata: {
@@ -483,6 +485,7 @@ describe('FilesService', () => {
       const result = await service.getFileContent('file-1', 'user-1', { includeContent: false });
 
       expect(result.content).toBeNull();
+      expect(filesRepo.findStoredContent).not.toHaveBeenCalled();
       expect(result.media).toEqual({
         durationMs: 42_000,
         width: 1280,
@@ -494,7 +497,7 @@ describe('FilesService', () => {
     });
 
     it('hides an existing file from a different tenant', async () => {
-      filesRepo.findById.mockResolvedValue(mockFile);
+      filesRepo.findRowById.mockResolvedValue(mockFile);
 
       await expect(service.getFileContent('file-1', 'other-user')).rejects.toThrow(
         EntityNotFoundException,
@@ -502,7 +505,7 @@ describe('FilesService', () => {
     });
 
     it('rejects a missing requester identity', async () => {
-      filesRepo.findById.mockResolvedValue(mockFile);
+      filesRepo.findRowById.mockResolvedValue(mockFile);
 
       await expect(service.getFileContent('file-1', '')).rejects.toThrow(EntityNotFoundException);
     });

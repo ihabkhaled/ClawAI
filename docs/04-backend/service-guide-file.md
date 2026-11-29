@@ -912,4 +912,23 @@ cap are unchanged. New dependencies mean the image needs a rebuild (`service:reb
 `GET /files`, `GET /files/:id`, `POST /files/upload`, the chunked-upload completion and
 `DELETE /files/:id` answer metadata only: no `content` and no `extractedText`. `GET /files/:id` no longer
 includes `chunks`; `GET /files/:id/chunks` returns at most 200,000 characters, the cut piece marked
-`truncated`. Bytes come from `GET /files/download/:id`. Internal service-token routes are unchanged.
+`truncated`. Bytes come from `GET /files/download/:id`.
+
+### What each read loads (2026-11-29, after the stress test)
+
+A plain text upload is stored whole as base64 and as text, so a row can be over 100 MB. The list and
+the details read neither column: `findPlaceholderIds` lets PostgreSQL check which audio and video
+rows still carry their "processing" marker. With 8 files of 45 MB on the first page, the old list
+read about 360 MB to answer 10 KB, and 30 users at once took the service to 5 GB of memory.
+
+The internal routes read only what they send: `/ingestion-state` (polled while a chat turn waits)
+and `/content` without bytes never load the base64 copy or the chunks, and `/metadata-internal/:id`
+now answers metadata only (its two callers read name, type, size and owner).
+
+Downloads stream from disk instead of being read into memory first. A reader who leaves
+mid-download is logged as a warning.
+
+The Files page uploads through the chunked routes, the same as the chat. One request holding a 50 MB
+file outlived the browser's 30 second timeout on a phone.
+
+Proof: `node --env-file=.env scripts/qa/stress-files.mjs` against the local stack.

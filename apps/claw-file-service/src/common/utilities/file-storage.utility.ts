@@ -1,7 +1,10 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { type Readable, type Writable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { Logger } from '@nestjs/common';
 import { AppConfig } from '../../app/config/app.config';
+import { type StoredFileStream } from '../types/stored-file.types';
 
 const logger = new Logger('FileStorageUtility');
 
@@ -57,6 +60,30 @@ export function deleteFile(storagePath: string): void {
   } else {
     logger.debug('deleteFile: file does not exist, skipping');
   }
+}
+
+/** A download as a stream: the file is never held whole in memory or read in one blocking call. */
+export async function openStoredFile(storagePath: string): Promise<StoredFileStream> {
+  const config = AppConfig.get();
+  ensureWithinStorageRoot(storagePath, config.FILE_STORAGE_PATH);
+  const { size } = await fs.promises.stat(storagePath);
+  return { stream: fs.createReadStream(storagePath), sizeBytes: size };
+}
+
+/** A reader who leaves mid-download is logged, not a failed request: the headers are already sent. */
+export async function sendStoredFile(stream: Readable, target: Writable): Promise<void> {
+  try {
+    await pipeline(stream, target);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'unknown error';
+    logger.warn(`sendStoredFile: download not completed — ${message}`);
+  }
+}
+
+/** One extracted archive entry, read from the temporary staging directory and nowhere else. */
+export function readStagedEntry(entryPath: string): Buffer {
+  ensureWithinStorageRoot(entryPath, AppConfig.get().ZIP_TEMP_EXTRACTION_PATH);
+  return fs.readFileSync(entryPath);
 }
 
 export function readFile(storagePath: string): Buffer {

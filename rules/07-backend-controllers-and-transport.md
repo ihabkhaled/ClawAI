@@ -38,6 +38,9 @@ logic is testable without HTTP, and errors are handled in exactly one place.
    "Could not load your files". Each list repository has a spec asserting its `omit`
    (`files`, `file-generation`, `context-pack-version`, `fetch-job`, `webhook-delivery`);
    `scripts/qa/live-files-response-size.mjs` proves file routes up to 50 MB.
+   Leaving a column out of the reply is not enough: leave it out of the query. A text upload is
+   stored whole in `extractedText`, so a list that only dropped it from the reply read 360 MB to
+   answer 10 KB (stress test 2026-11-29; `scripts/qa/stress-files.mjs`).
 
 ## Prohibited patterns
 

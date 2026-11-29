@@ -727,9 +727,6 @@
     "apps/claw-file-service/src/main.ts": {
       "security/detect-non-literal-fs-filename": 2
     },
-    "apps/claw-file-service/src/modules/files/managers/zip-expansion.manager.ts": {
-      "security/detect-non-literal-fs-filename": 1
-    },
     "apps/claw-file-service/src/modules/files/repositories/__tests__/file-chunks.repository.spec.ts": {
       "sort-imports": 1
     },

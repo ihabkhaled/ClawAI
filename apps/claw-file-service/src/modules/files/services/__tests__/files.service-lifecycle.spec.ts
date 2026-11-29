@@ -28,6 +28,8 @@ vi.mock('../../../../common/utilities', () => ({
   saveFile: vi.fn().mockReturnValue('/data/uploads/test-file.txt'),
   deleteFile: vi.fn(),
   readFile: vi.fn().mockReturnValue(Buffer.from('test content')),
+  openStoredFile: vi.fn().mockResolvedValue({ stream: 'stored-stream', sizeBytes: 12 }),
+  sendStoredFile: vi.fn().mockResolvedValue(void 0),
 }));
 
 vi.mock('../../../../app/config/app.config', () => ({
@@ -40,8 +42,16 @@ vi.mock('../../../../app/config/app.config', () => ({
   },
 }));
 
-const { deleteFile: mockedDeleteFile } = (await vi.importMock('../../../../common/utilities')) as {
+const {
+  deleteFile: mockedDeleteFile,
+  readFile: mockedReadFile,
+  openStoredFile: mockedOpenStoredFile,
+  sendStoredFile: mockedSendStoredFile,
+} = (await vi.importMock('../../../../common/utilities')) as {
   deleteFile: Mock;
+  readFile: Mock;
+  openStoredFile: Mock;
+  sendStoredFile: Mock;
 };
 
 const buildFile = (overrides: Partial<File> = {}): File =>
@@ -67,6 +77,9 @@ const mockFilesRepository = (): Record<keyof FilesRepository, Mock> => ({
   create: vi.fn(),
   saveVideoExtractionResult: vi.fn(),
   findById: vi.fn(),
+  findRowById: vi.fn(),
+  findStoredContent: vi.fn().mockResolvedValue(null),
+  findPlaceholderIds: vi.fn().mockResolvedValue(new Set<string>()),
   findAll: vi.fn(),
   updateIngestionStatus: vi.fn(),
   saveExtractionResult: vi.fn(),
@@ -264,6 +277,24 @@ describe('FilesService lifecycle events (Slice D backend 3)', () => {
       expect(header).toContain(`filename*=UTF-8''${encodeURIComponent(filename)}`);
       expect(header).toMatch(/^attachment; /);
     });
+
+    // Stress test 2026-11-29: each 45 MB download was read into memory in one blocking call.
+    it.each(['downloadFile', 'downloadFilePublic'])(
+      '%s streams the stored file and never reads it whole',
+      async (method) => {
+        filesRepo.findById.mockResolvedValue(buildFile({ id: 'file-s', userId: 'user-1' }));
+        const res = buildResponse();
+
+        await (method === 'downloadFile'
+          ? service.downloadFile('file-s', 'user-1', res)
+          : service.downloadFilePublic('file-s', res));
+
+        expect(mockedOpenStoredFile).toHaveBeenCalledWith('/data/uploads/doc.txt');
+        expect(mockedSendStoredFile).toHaveBeenCalledWith('stored-stream', res);
+        expect(mockedReadFile).not.toHaveBeenCalled();
+        expect(sentHeader(res, 'Content-Length')).toBe('12');
+      },
+    );
 
     it('shows an image inline', async () => {
       filesRepo.findById.mockResolvedValue(

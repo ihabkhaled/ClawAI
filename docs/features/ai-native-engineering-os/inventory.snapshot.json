@@ -9692,7 +9692,7 @@
           "file": "rules/06-frontend-queries-and-cache.md"
         },
         {
-          "bytes": 4123,
+          "bytes": 4389,
           "file": "rules/07-backend-controllers-and-transport.md"
         },
         {
@@ -13065,11 +13065,11 @@
       },
       "claw-file-service": {
         "runner": "vitest",
-        "testFiles": 90
+        "testFiles": 91
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1122
+        "testFiles": 1123
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14011,7 +14011,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3232,
+    "totalTestFiles": 3234,
     "workspaceCount": 29
   }
 }
