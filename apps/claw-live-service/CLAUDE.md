@@ -145,3 +145,24 @@ this file disagree, fix one in the same change) - decision:
 `spawnProcess` gives ffmpeg and yt-dlp only `childEnvironment()`: the names in `CHILD_PROCESS_ENV_ALLOWLIST`
 (`process.constants.ts`). They parse untrusted pages and media, so no database URL, token or key may reach them. Never
 spawn a tool without it, and add a variable to the list only when a tool provably needs it.
+
+## Researched context and the full export (2026-11-29, ADR-221 addendum)
+
+- **CONTEXT card** (`ContextBriefManager`, one per run, `eventKey: context`, version bumps on rewrite): keywords per
+  transcript window, up to `maxQueries` planned searches, one `SEARCH_THEN_FETCH` research run (20 pages read),
+  keywords again from those pages, then topic, background, explained terms, **cited** facts, sources and the keyword
+  list, written in the viewer's language. A fact without a real source number is dropped (`citedFacts`). Live
+  streams: first after 5 min, then every `refreshSeconds`, beside the summary job. Summary runs: once, after the
+  report. Limits and on/off: policy `contextBrief`.
+- **The workflow name is research-service's.** `research-workflow.contract.spec.ts` reads its enum: a made-up name is
+  a silent 400 and a card with no sources (that happened).
+- **The end of a run holds its lease** (`RunWorker.holdingLease`). The report and context are one long loop pass;
+  without renewal the 15 s lease expires, another worker claims the run and the work is lost. Put any new end-of-run
+  step inside `completeAnalysis`.
+- **Export** sections, in order: summary (final + video report, else the summary cards), context and research,
+  highlights, timeline, captions (translated when a translation exists, up to 20,000). Headings in 13 languages
+  (`export-labels.constants.ts`). A one-click summary prints video positions (`videoStartMs`), never clock times.
+  PDF text is cut at 600,000 characters, captions first (they are last).
+- QA: `scripts/qa/live-context-export.mjs` (`LIVE_QA_URL`, `LIVE_QA_LANGUAGE`).
+- Local trap: a live container image older than the Dockerfile has no `yt-dlp`; every platform then reads
+  `SERVER_PULL_UNAVAILABLE`. Rebuild `live-service`.

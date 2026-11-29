@@ -1,10 +1,17 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 
 import { LiveHistoryErrorCode } from '../../../common/enums/live-history-error-code.enum';
-import { EVENT_CURSOR_DIGITS, VERSIONS_MAX_ROWS } from '../constants/history.constants';
+import { baseLanguage } from '../../../common/utilities/language.utility';
+import {
+  CAPTION_TRANSLATION_BATCH,
+  EVENT_CURSOR_DIGITS,
+  VERSIONS_MAX_ROWS,
+} from '../constants/history.constants';
 import type { HistoryEventsQuery, HistoryListQuery } from '../dto/history.dto';
 import { HistoryRepository } from '../repositories/history.repository';
 import type {
+  CaptionRow,
+  ExportCaption,
   HistoryCursor,
   HistoryEventView,
   HistoryPage,
@@ -85,15 +92,54 @@ export class HistoryService {
     sessionId: string,
     pageSize: number,
     maxEvents: number,
+    language?: string,
   ): Promise<{ events: HistoryEventView[]; truncated: boolean }> {
     const events: HistoryEventView[] = [];
     let cursor: string | undefined;
     do {
-      const page = await this.listEvents(userId, sessionId, { cursor, limit: pageSize });
+      const query = { cursor, limit: pageSize, ...(language === undefined ? {} : { language }) };
+      const page = await this.listEvents(userId, sessionId, query);
       events.push(...page.items);
       cursor = page.nextCursor ?? undefined;
     } while (cursor !== undefined && events.length < maxEvents);
     return { events: events.slice(0, maxEvents), truncated: cursor !== undefined };
+  }
+
+  /** The spoken lines the viewer watched, in their language where a translation was made. */
+  async collectCaptions(
+    userId: string,
+    sessionId: string,
+    language: string | null,
+    max: number,
+  ): Promise<{ captions: ExportCaption[]; truncated: boolean }> {
+    const session = await this.requireOwnedSession(userId, sessionId);
+    if (session.runId === null) return { captions: [], truncated: false };
+    const rows = await this.repository.captionsInCoverage(session.runId, sessionId, max + 1);
+    const kept = rows.slice(0, max);
+    const translated = await this.translatedCaptions(kept, language);
+    return {
+      captions: kept.map((row) => ({
+        startAt: Number(row.startAt),
+        text: translated.get(row.id) ?? row.text,
+      })),
+      truncated: rows.length > max,
+    };
+  }
+
+  private async translatedCaptions(
+    rows: readonly CaptionRow[],
+    language: string | null,
+  ): Promise<ReadonlyMap<string, string>> {
+    const texts = new Map<string, string>();
+    if (language === null) return texts;
+    const ids = rows.filter((row) => baseLanguage(row.language) !== language).map((row) => row.id);
+    for (let start = 0; start < ids.length; start += CAPTION_TRANSLATION_BATCH) {
+      const batch = ids.slice(start, start + CAPTION_TRANSLATION_BATCH);
+      for (const row of await this.repository.captionTranslations(batch, language)) {
+        texts.set(row.targetId, row.text);
+      }
+    }
+    return texts;
   }
 
   async listVersions(userId: string, eventId: string): Promise<HistoryVersionView[]> {

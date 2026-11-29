@@ -3,6 +3,13 @@ import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
 
 import { AppConfig } from '../../../app/config/app.config';
 import {
+  CONTEXT_MAX_SOURCES,
+  CONTEXT_RESEARCH_MAX_RESULTS,
+  CONTEXT_RESEARCH_TIMEOUT_MS,
+  CONTEXT_RESEARCH_WORKFLOW,
+  CONTEXT_SOURCE_EXCERPT_CHARS,
+} from '../constants/context-brief.constants';
+import {
   RESEARCH_MAX_RESULTS,
   RESEARCH_PLATFORM_USER,
   RESEARCH_RUNS_PATH,
@@ -10,7 +17,9 @@ import {
   RESEARCH_TIMEOUT_MS,
 } from '../constants/processing.constants';
 import { researchRunReplySchema } from '../schemas/processing.schemas';
+import type { ContextResearchRequest, ContextSource } from '../types/context-brief.types';
 import type { WebNote } from '../types/processing.types';
+import { readableTitle } from '../utilities/context-brief.utility';
 import { webHost } from '../utilities/stream-prompt.utility';
 
 /**
@@ -24,6 +33,57 @@ export class LiveResearchClient {
   private readonly logger = new Logger(LiveResearchClient.name);
 
   async search(query: string, requestId: string): Promise<WebNote[]> {
+    const items = await this.run(
+      {
+        intent: query,
+        workflow: 'SEARCH_ONLY',
+        mode: 'compressed',
+        maxResults: RESEARCH_MAX_RESULTS,
+      },
+      requestId,
+      RESEARCH_TIMEOUT_MS,
+    );
+    return items.slice(0, RESEARCH_MAX_RESULTS).map((item) => ({
+      query,
+      title: item.title,
+      snippet: item.excerpt.slice(0, RESEARCH_SNIPPET_MAX_CHARS).trim(),
+      host: item.host,
+    }));
+  }
+
+  /** The context research: many queries at once, the pages read, longer excerpts. */
+  async deepSearch(request: ContextResearchRequest): Promise<ContextSource[]> {
+    const [primary, ...expansions] = request.queries;
+    if (primary === undefined) return [];
+    const items = await this.run(
+      {
+        intent: primary,
+        searchQuery: primary,
+        queries: expansions,
+        depth: request.depth,
+        languages: request.languages,
+        workflow: CONTEXT_RESEARCH_WORKFLOW,
+        mode: 'detailed',
+        maxResults: CONTEXT_RESEARCH_MAX_RESULTS,
+      },
+      request.requestId,
+      CONTEXT_RESEARCH_TIMEOUT_MS,
+    );
+    return items
+      .filter((item) => item.excerpt.trim() !== '')
+      .slice(0, CONTEXT_MAX_SOURCES)
+      .map((item) => ({
+        ...item,
+        excerpt: item.excerpt.slice(0, CONTEXT_SOURCE_EXCERPT_CHARS).trim(),
+      }));
+  }
+
+  /** One platform-paid run; any failure is an empty list. */
+  private async run(
+    body: Record<string, unknown>,
+    requestId: string,
+    timeoutMs: number,
+  ): Promise<ContextSource[]> {
     const app = AppConfig.get();
     const url = `${app.RESEARCH_SERVICE_URL}${RESEARCH_RUNS_PATH}`;
     try {
@@ -36,14 +96,8 @@ export class LiveResearchClient {
           Authorization: `Service ${app.INTER_SERVICE_AUTH_TOKEN}`,
           'x-request-id': requestId,
         },
-        body: JSON.stringify({
-          userId: RESEARCH_PLATFORM_USER,
-          intent: query,
-          workflow: 'SEARCH_ONLY',
-          mode: 'compressed',
-          maxResults: RESEARCH_MAX_RESULTS,
-        }),
-        signal: AbortSignal.timeout(RESEARCH_TIMEOUT_MS),
+        body: JSON.stringify({ userId: RESEARCH_PLATFORM_USER, ...body }),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (!response.ok) {
         this.logger.warn(`research ${requestId} answered ${String(response.status)}`);
@@ -51,13 +105,10 @@ export class LiveResearchClient {
       }
       const parsed = researchRunReplySchema.safeParse(await response.json().catch(() => null));
       if (!parsed.success) return [];
-      return parsed.data.bundle.items.slice(0, RESEARCH_MAX_RESULTS).flatMap((item) => {
+      return parsed.data.bundle.items.flatMap((item) => {
         const host = webHost(item.url);
-        const title = (item.title ?? '').trim();
-        if (host === null || title === '') return [];
-        return [
-          { query, title, snippet: item.snippet.slice(0, RESEARCH_SNIPPET_MAX_CHARS).trim(), host },
-        ];
+        const title = readableTitle(item.title ?? '');
+        return host === null || title === '' ? [] : [{ title, host, excerpt: item.snippet }];
       });
     } catch {
       this.logger.warn(`research ${requestId} failed`);

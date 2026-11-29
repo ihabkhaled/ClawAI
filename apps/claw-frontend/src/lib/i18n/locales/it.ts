@@ -1247,6 +1247,8 @@ export const it: TranslationDictionary = {
           'L’argomento è vuoto o contiene un carattere che non può essere salvato. Modificalo e riprova.',
         textInvalid:
           'Un campo di testo contiene un carattere che non può essere salvato. Rimuovi i caratteri insoliti e riprova.',
+        revisionInProgress:
+          'La modifica precedente è ancora in revisione. Il risultato apparirà qui appena sarà pronto.',
       },
       error: {
         conflict: 'Annulla prima la generazione o riprova tra un momento.',

@@ -146,7 +146,8 @@ Stateless Markdown to PDF render. Nothing is stored and no generation row is wri
 { "content": "# Markdown text", "title": "Optional title" }
 ```
 
-`content` is 1 to 200,000 characters; `title` is at most 120 characters.
+`content` is 1 to 600,000 characters (`RENDER_PDF_MAX_CONTENT_CHARS`, a long transcript); `title` is at most 120
+characters.
 
 **Response 200**: `application/pdf` bytes, `Cache-Control: private, no-store`.
 **Errors**: 400 invalid body; 422 `PDF_RENDER_FAILED`.

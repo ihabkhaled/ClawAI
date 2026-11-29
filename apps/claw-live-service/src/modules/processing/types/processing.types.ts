@@ -98,6 +98,8 @@ export interface RunMemory {
   /** Web search results the summarizer asked for, newest last (bounded). */
   webNotes: WebNote[];
   research: ResearchState;
+  /** When the context card was last built and how much speech it read. */
+  contextBrief: { lastWallAt: number; sourceChars: number };
 }
 
 /** One web search result the summarizer reads as context (title + snippet + host, never a URL). */

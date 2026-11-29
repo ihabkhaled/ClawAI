@@ -10,6 +10,7 @@ import {
   SERVER_PULL_PLATFORMS,
 } from '../../sources/constants/server-pull.constants';
 import {
+  CONTEXT_BRIEF_DEFAULTS,
   LIVE_COUNCIL_DEFAULT_AGENT,
   LIVE_COUNCIL_MAX,
   LIVE_COUNCIL_MIN,
@@ -79,6 +80,20 @@ export const livePolicySchema = z.object({
    * Longest recorded video the server downloads and plays along (ADR-221 batch 6, owner decision
    * 2026-11-24: 3 hours). 0 turns recorded videos off; absent in older versions = the 3-hour default.
    */
+  /**
+   * The research-backed context card (2026-11-29, owner: "research with hundreds of key words").
+   * Platform-paid, so the budgets are policy. Absent in older versions = the defaults.
+   */
+  contextBrief: z
+    .object({
+      enabled: z.boolean(),
+      maxKeywords: z.number().int().min(20).max(500),
+      maxQueries: z.number().int().min(1).max(12),
+      researchDepth: z.number().int().min(0).max(5),
+      refreshSeconds: z.number().int().min(300).max(7_200),
+      minTranscriptChars: z.number().int().min(100).max(20_000),
+    })
+    .default({ ...CONTEXT_BRIEF_DEFAULTS }),
   recordedVideoMaxSeconds: z
     .number()
     .int()

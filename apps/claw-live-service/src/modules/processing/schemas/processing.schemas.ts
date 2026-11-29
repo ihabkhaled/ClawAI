@@ -112,3 +112,33 @@ export const reportOverviewReplySchema = z.object({
     .optional()
     .default([]),
 });
+
+export const contextKeywordsReplySchema = z.object({ keywords: z.array(z.string()).max(1_000) });
+
+export const contextQueriesReplySchema = z.object({
+  queries: z.array(z.string().trim().min(2)).min(1).max(40),
+});
+
+export const contextBriefReplySchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  topic: z.string().trim().min(1).max(2_000),
+  context: z.string().trim().max(8_000).default(''),
+  explanation: z
+    .array(
+      z.object({
+        term: z.string().trim().min(1).max(120),
+        text: z.string().trim().min(1).max(800),
+      }),
+    )
+    .max(80)
+    .default([]),
+  facts: z
+    .array(
+      z.object({
+        text: z.string().trim().min(1).max(900),
+        sources: z.array(z.number().int()).max(10).default([]),
+      }),
+    )
+    .max(120)
+    .default([]),
+});

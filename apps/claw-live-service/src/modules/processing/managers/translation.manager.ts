@@ -17,6 +17,7 @@ import {
   TRANSLATION_MAX_ATTEMPTS,
   TRANSLATION_MAX_OUTPUT_TOKENS,
 } from '../constants/processing.constants';
+import { cardTranslationTokens } from '../utilities/card-translation.utility';
 import {
   CAPTION_TRANSLATION_SYSTEM_PROMPT,
   CARD_TRANSLATION_SYSTEM_PROMPT,
@@ -254,6 +255,7 @@ export class TranslationManager {
       context,
       CARD_TRANSLATION_SYSTEM_PROMPT,
       `TARGET_LANGUAGE: ${language}\n${streamDataBlock(source)}`,
+      cardTranslationTokens(source),
     );
     // No model answered: another try would fail the same way.
     if (!reply) return { done: true, value: null };
@@ -310,13 +312,14 @@ export class TranslationManager {
     context: WorkerContext,
     system: string,
     user: string,
+    maxTokens = TRANSLATION_MAX_OUTPUT_TOKENS,
   ): Promise<ModelReply | null> {
     const { config } = await this.policy.active();
     try {
       return await this.model.complete(config.summaryModelChain, {
         system,
         user,
-        maxTokens: TRANSLATION_MAX_OUTPUT_TOKENS,
+        maxTokens,
       });
     } catch {
       const failed = { content: '', connector: 'none', model: 'none', latencyMs: 0 };

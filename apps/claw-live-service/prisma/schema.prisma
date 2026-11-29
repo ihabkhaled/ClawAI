@@ -150,6 +150,8 @@ enum LiveFeedEventKind {
   FINAL
   /// The detailed report of a one-click video summary (timestamped moments, chapters, quotes).
   REPORT
+  /// The research-backed context: topic, background, terms, facts with sources, keywords.
+  CONTEXT
 }
 
 enum LiveHighlightType {

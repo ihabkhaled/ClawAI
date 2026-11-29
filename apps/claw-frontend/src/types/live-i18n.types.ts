@@ -217,6 +217,7 @@ export type LiveLocaleTranslation = {
     kindGap: string;
     kindFinal: string;
     kindReport: string;
+    kindContext: string;
     importance: string;
     translating: string;
     originalLanguage: string;

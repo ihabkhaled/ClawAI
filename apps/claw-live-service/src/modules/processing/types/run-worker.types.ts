@@ -1,4 +1,5 @@
 import type { RunLifecycleManager } from '../managers/run-lifecycle.manager';
+import type { ContextBriefManager } from '../managers/context-brief.manager';
 import type { ReportManager } from '../managers/report.manager';
 import type { SummaryManager } from '../managers/summary.manager';
 import type { TranscriptManager } from '../managers/transcript.manager';
@@ -13,6 +14,7 @@ export interface RunWorkerDeps {
   transcripts: TranscriptManager;
   summaries: SummaryManager;
   reports: ReportManager;
+  contexts: ContextBriefManager;
   translations: TranslationManager;
   vision: VisionManager;
 }

@@ -1258,6 +1258,8 @@ export const de: TranslationDictionary = {
           'Das Thema ist leer oder enthält ein Zeichen, das nicht gespeichert werden kann. Bearbeite es und versuche es erneut.',
         textInvalid:
           'Ein Textfeld enthält ein Zeichen, das nicht gespeichert werden kann. Entferne ungewöhnliche Zeichen und versuche es erneut.',
+        revisionInProgress:
+          'Deine vorherige Änderung wird noch geprüft. Das Ergebnis erscheint hier, sobald es fertig ist.',
       },
       error: {
         conflict: 'Brich zuerst die Erstellung ab oder versuche es gleich noch einmal.',

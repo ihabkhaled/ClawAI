@@ -18,3 +18,13 @@ export const LIVE_COUNCIL_DEFAULT_AGENT = {
   model: 'gemini-3.1-flash-lite',
   style: 'OPENAI_COMPAT',
 } as const;
+
+/** The context card's budgets when a policy version does not set them. */
+export const CONTEXT_BRIEF_DEFAULTS = {
+  enabled: true,
+  maxKeywords: 300,
+  maxQueries: 12,
+  researchDepth: 3,
+  refreshSeconds: 900,
+  minTranscriptChars: 600,
+} as const;

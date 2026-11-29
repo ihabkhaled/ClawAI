@@ -39,6 +39,7 @@ describe('RunWorkerFactory', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
     runs.findRunWithStream.mockResolvedValueOnce({
       id: 'run-1',
@@ -74,6 +75,7 @@ describe('RunWorkerFactory', () => {
     const fetcher = { fetchObject: vi.fn() };
     const factory = new RunWorkerFactory(
       runs as never,
+      {} as never,
       {} as never,
       {} as never,
       {} as never,
@@ -133,6 +135,7 @@ describe('RunWorkerFactory', () => {
     };
     const factory = new RunWorkerFactory(
       runs as never,
+      {} as never,
       {} as never,
       {} as never,
       {} as never,

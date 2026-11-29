@@ -1229,6 +1229,8 @@ export const pt: TranslationDictionary = {
           'O tópico está vazio ou tem um caractere que não pode ser salvo. Edite-o e tente de novo.',
         textInvalid:
           'Um campo de texto tem um caractere que não pode ser salvo. Remova os caracteres incomuns e tente de novo.',
+        revisionInProgress:
+          'Sua edição anterior ainda está em revisão. O resultado aparece aqui assim que ficar pronto.',
       },
       error: {
         conflict: 'Cancele primeiro a geração ou tente de novo daqui a pouco.',

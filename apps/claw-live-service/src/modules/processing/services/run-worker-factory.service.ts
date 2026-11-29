@@ -18,6 +18,7 @@ import {
   WORKER_TEMP_PREFIX,
 } from '../constants/processing.constants';
 import { RunLifecycleManager } from '../managers/run-lifecycle.manager';
+import { ContextBriefManager } from '../managers/context-brief.manager';
 import { ReportManager } from '../managers/report.manager';
 import { SummaryManager } from '../managers/summary.manager';
 import { TranscriptManager } from '../managers/transcript.manager';
@@ -46,6 +47,7 @@ export class RunWorkerFactory {
     private readonly transcripts: TranscriptManager,
     private readonly summaries: SummaryManager,
     private readonly reports: ReportManager,
+    private readonly contexts: ContextBriefManager,
     private readonly translations: TranslationManager,
     private readonly vision: VisionManager,
     private readonly fetcher: HlsFetcherService,
@@ -81,6 +83,7 @@ export class RunWorkerFactory {
         transcripts: this.transcripts,
         summaries: this.summaries,
         reports: this.reports,
+        contexts: this.contexts,
         translations: this.translations,
         vision: this.vision,
       },

@@ -49,6 +49,8 @@ export type ThreadGenerationState = {
   canRepublish?: boolean;
   /** Set when the newest revision was blocked by the scan; absent from older responses. */
   safetyBlock?: ThreadSafetyBlock | null;
+  /** An edit whose review is still running; absent from older responses. */
+  pendingRevisionId?: string | null;
   jobId: string;
   status: string;
   stage: string;

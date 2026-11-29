@@ -1245,6 +1245,8 @@ export const fr: TranslationDictionary = {
           'Le sujet est vide ou contient un caractère qui ne peut pas être enregistré. Modifiez-le et réessayez.',
         textInvalid:
           'Un champ de texte contient un caractère qui ne peut pas être enregistré. Supprimez les caractères inhabituels et réessayez.',
+        revisionInProgress:
+          'Votre modification précédente est encore en cours de relecture. Le résultat s’affichera ici dès qu’il sera prêt.',
       },
       error: {
         conflict: 'Annulez d’abord la génération ou réessayez dans un instant.',

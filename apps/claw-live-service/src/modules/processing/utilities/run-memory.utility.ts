@@ -19,5 +19,6 @@ export function createRunMemory(now: number): RunMemory {
     spokenLanguage: null,
     webNotes: [],
     research: { lastWallAt: 0, count: 0, queries: [], lyricSearches: 0 },
+    contextBrief: { lastWallAt: 0, sourceChars: 0 },
   };
 }

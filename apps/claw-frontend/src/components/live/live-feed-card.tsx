@@ -7,8 +7,9 @@ import {
   LIVE_FEED_KIND_KEYS,
   LIVE_HIGHLIGHT_TYPE_KEYS,
   LIVE_IMPORTANCE_DOTS,
+  LIVE_SECTIONED_CARD_KINDS,
 } from '@/constants/live.constants';
-import { LiveCardLanguageState, LiveFeedEventKind } from '@/enums/live.enum';
+import { LiveCardLanguageState } from '@/enums/live.enum';
 import type { LiveFeedCardProps } from '@/types/live.types';
 import { cn } from '@/utilities';
 import { formatLiveClock } from '@/utilities/live-request.utility';
@@ -77,7 +78,7 @@ export function LiveFeedCardItem({
               {card.translatedTitle ?? card.title}
             </h3>
           ) : null}
-          {card.kind === LiveFeedEventKind.REPORT ? (
+          {LIVE_SECTIONED_CARD_KINDS.has(card.kind) ? (
             <LiveReportBody body={card.translatedBody ?? card.body} />
           ) : (
             <p

@@ -162,3 +162,9 @@ export const PIPE_TABLE_SEPARATOR_CELL = /^:?-{3,}:?$/u;
 
 /** A fenced code block's opening or closing line. */
 export const CODE_FENCE_LINE = /^\s*(?:```|~~~)/u;
+
+/**
+ * The stateless internal PDF render (live-service session exports): a long video's summary, report
+ * and captions. Fits the JSON body limit at the worst bytes per character.
+ */
+export const RENDER_PDF_MAX_CONTENT_CHARS = 600_000;

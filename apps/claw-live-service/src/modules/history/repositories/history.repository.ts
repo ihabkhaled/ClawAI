@@ -4,6 +4,7 @@ import { LiveTranslationTarget, Prisma } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { SESSION_INCLUDE } from '../constants/history.constants';
 import type {
+  CaptionRow,
   CoverageInterval,
   HistoryCursor,
   SessionRowWithStream,
@@ -80,6 +81,38 @@ export class HistoryRepository {
       LIMIT ${take}
     `);
     return rows.map((row) => row.id);
+  }
+
+  /** The run's spoken lines inside the session's coverage, oldest first; `take` bounds the export. */
+  captionsInCoverage(runId: string, sessionId: string, take: number): Promise<CaptionRow[]> {
+    return this.prisma.$queryRaw<CaptionRow[]>(Prisma.sql`
+      SELECT s.id, s.start_at AS "startAt", s.text, s.language
+      FROM live_transcript_segments s
+      WHERE s.run_id = ${runId}
+        AND EXISTS (
+          SELECT 1 FROM live_session_coverage c
+          WHERE c.session_id = ${sessionId}
+            AND c.from_at <= s.end_at
+            AND c.to_at >= s.start_at
+        )
+      ORDER BY s.start_at ASC, s.seq ASC
+      LIMIT ${take}
+    `);
+  }
+
+  captionTranslations(
+    ids: string[],
+    language: string,
+  ): Promise<{ targetId: string; text: string }[]> {
+    return this.prisma.liveTranslation.findMany({
+      where: {
+        targetKind: LiveTranslationTarget.SEGMENT,
+        targetId: { in: ids },
+        language,
+        sourceVersion: 1,
+      },
+      select: { targetId: true, text: true },
+    });
   }
 
   async eventsByIds(ids: string[]): Promise<StoredEventRow[]> {

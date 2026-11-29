@@ -10,6 +10,7 @@ import type { PublicationsRepository } from '../../repositories/publications.rep
 describe('PublicationLifecycleService', () => {
   it('lists only publications owned by the authenticated account', async () => {
     const publications = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
       findOwnedPublications: vi.fn().mockResolvedValue([{ id: 'private-1' }]),
     };
     const service = new PublicationLifecycleService(
@@ -39,6 +40,7 @@ describe('PublicationLifecycleService', () => {
 
   it('publishes only a review-ready publication owned by the caller', async () => {
     const repository = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
       publishReadyRevision: vi.fn().mockResolvedValue(published(publication)),
     };
     const service = new PublicationLifecycleService(
@@ -53,7 +55,10 @@ describe('PublicationLifecycleService', () => {
   });
 
   it('does not publish another owner’s or non-ready publication', async () => {
-    const repository = { publishReadyRevision: vi.fn().mockResolvedValue(null) };
+    const repository = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
+      publishReadyRevision: vi.fn().mockResolvedValue(null),
+    };
     const service = new PublicationLifecycleService(
       repository as unknown as PublicationsRepository,
       {} as never,
@@ -67,7 +72,10 @@ describe('PublicationLifecycleService', () => {
   });
 
   it('tells the owner once the article is live', async () => {
-    const repository = { publishReadyRevision: vi.fn().mockResolvedValue(published(publication)) };
+    const repository = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
+      publishReadyRevision: vi.fn().mockResolvedValue(published(publication)),
+    };
     const notifications = { notifyPublished: vi.fn().mockResolvedValue(undefined) };
     const service = new PublicationLifecycleService(
       repository as unknown as PublicationsRepository,
@@ -82,7 +90,10 @@ describe('PublicationLifecycleService', () => {
   });
 
   it('does not turn an approval into an error when the notice cannot be sent', async () => {
-    const repository = { publishReadyRevision: vi.fn().mockResolvedValue(published(publication)) };
+    const repository = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
+      publishReadyRevision: vi.fn().mockResolvedValue(published(publication)),
+    };
     const notifications = { notifyPublished: vi.fn().mockRejectedValue(new Error('down')) };
     const service = new PublicationLifecycleService(
       repository as unknown as PublicationsRepository,
@@ -96,6 +107,7 @@ describe('PublicationLifecycleService', () => {
 
   it('keeps public response fields in the repository allow-list', async () => {
     const repository = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
       publishReadyRevision: vi.fn().mockResolvedValue(published(publication)),
     };
     const service = new PublicationLifecycleService(
@@ -114,6 +126,7 @@ describe('PublicationLifecycleService', () => {
 
   it('queues generation for the authenticated owner and persists a private publication', async () => {
     const publications = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
       createQueuedPublication: vi.fn().mockResolvedValue({ id: 'pub_opaque', slug: 'slug' }),
     };
     const generation = {
@@ -200,6 +213,7 @@ describe('PublicationLifecycleService', () => {
       criticScore: 79,
     };
     const publications = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
       findOwnedGeneration: vi.fn().mockResolvedValue({
         generationJobId: 'job-private',
         status: 'READY_FOR_REVIEW',
@@ -238,7 +252,10 @@ describe('PublicationLifecycleService', () => {
   });
 
   it('does not query a generation job when the caller does not own its publication', async () => {
-    const publications = { findOwnedGeneration: vi.fn().mockResolvedValue(null) };
+    const publications = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
+      findOwnedGeneration: vi.fn().mockResolvedValue(null),
+    };
     const generation = { getPrivateState: vi.fn() };
     const service = new PublicationLifecycleService(
       publications as never,
@@ -259,6 +276,7 @@ describe('PublicationLifecycleService', () => {
       citations: [{ evidenceId: 'evidence-1', url: 'https://example.test/source' }],
     };
     const publications = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
       createEditedRevision: vi.fn().mockResolvedValue({
         id: 'revision-2',
         generationJobId: 'generation-1',
@@ -312,6 +330,7 @@ describe('PublicationLifecycleService', () => {
 
   it('keeps an unsafe owner edit private without starting paid review', async () => {
     const publications = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
       createEditedRevision: vi.fn().mockResolvedValue({
         id: 'revision-2',
         generationJobId: 'generation-1',
@@ -344,6 +363,7 @@ describe('PublicationLifecycleService', () => {
   it('marks only the exact reviewed candidate ready for owner approval', async () => {
     const hash = 'a'.repeat(64);
     const publications = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
       findOwnedRevisionReview: vi.fn().mockResolvedValue({
         contentHash: hash,
         reviewStatus: 'PENDING',
@@ -394,6 +414,7 @@ describe('PublicationLifecycleService', () => {
 
   it('keeps a failed revalidation private and records no provider detail', async () => {
     const publications = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
       findOwnedRevisionReview: vi.fn().mockResolvedValue({
         contentHash: 'b'.repeat(64),
         reviewStatus: 'PENDING',
@@ -438,7 +459,10 @@ describe('PublicationLifecycleService', () => {
   });
 
   it('does not query a review job when the caller does not own the revision', async () => {
-    const publications = { findOwnedRevisionReview: vi.fn().mockResolvedValue(null) };
+    const publications = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
+      findOwnedRevisionReview: vi.fn().mockResolvedValue(null),
+    };
     const generation = { getPrivateState: vi.fn() };
     const service = new PublicationLifecycleService(
       publications as never,
@@ -455,6 +479,7 @@ describe('PublicationLifecycleService', () => {
 
   it('rejects reuse of an edit idempotency key with changed content', async () => {
     const publications = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
       createEditedRevision: vi.fn().mockResolvedValue({
         id: 'revision-2',
         generationJobId: 'generation-1',

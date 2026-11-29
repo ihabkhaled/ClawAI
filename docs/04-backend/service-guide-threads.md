@@ -222,3 +222,9 @@ Format passes: only `FORMATTED` counts toward the 3-a-day limit; skips and failu
 ## Topic limit 1,000,000 characters (2026-11-28, ADR-231)
 
 `topic` on start and retry accepts 1 to 1,000,000 characters (was 10,000), minimum unchanged; the progress `selections.topic` allows the same. The service's Express JSON limit is 8 MB; nginx uses the global 75 MB for `/api/v1/thread-publications`. Long topics are read in parts by thread-generation-service.
+
+## Edit reviews are settled by the server (2026-11-29)
+
+Reading the owner state, submitting an edit and publishing each first record the verdict of a finished edit review.
+The owner state carries `pendingRevisionId` while a review still runs. Submitting another edit then answers
+`409 THREAD_REVISION_REVIEW_IN_PROGRESS`. A review whose job no longer exists is closed as failed.

@@ -84,10 +84,43 @@ export type ExportDocument = {
   sourceKind: LiveSourceKind;
   sourceUrl: string | null;
   startedAt: Date;
+  /** A one-click summary's video second 0 (its run's start); times then read as video offsets. */
+  videoStartMs: number | null;
   language: string;
   events: HistoryEventView[];
+  captions: ExportCaption[];
+  captionsTruncated: boolean;
   truncated: boolean;
 };
+
+/** One spoken line the viewer watched, translated into their language when a translation exists. */
+export type ExportCaption = { startAt: number; text: string };
+
+export type ExportLabels = {
+  liveSession: string;
+  source: string;
+  started: string;
+  language: string;
+  timeRange: string;
+  noCards: string;
+  summary: string;
+  context: string;
+  highlights: string;
+  timeline: string;
+  captions: string;
+  gap: string;
+  truncated: string;
+  captionsCut: string;
+};
+
+export type ExportEntry =
+  | { kind: 'card'; time: string | null; title: string; body: string }
+  | { kind: 'line'; time: string; text: string }
+  | { kind: 'note'; text: string };
+
+export type ExportSection = { title: string; entries: ExportEntry[] };
+
+export type CaptionRow = { id: string; startAt: bigint; text: string; language: string | null };
 
 export type SessionRowWithStream = {
   id: string;
@@ -101,6 +134,8 @@ export type SessionRowWithStream = {
   createdAt: Date;
   detachedAt: Date | null;
   billedSeconds: number;
+  summary: boolean;
+  run: { startedAt: Date } | null;
   stream: {
     title: string | null;
     sourceKind: LiveSourceKind;

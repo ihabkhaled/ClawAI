@@ -112,6 +112,8 @@ describe('history views', () => {
         createdAt: new Date('2026-11-22T10:00:00Z'),
         detachedAt: null,
         billedSeconds: 120,
+        summary: false,
+        run: null,
         stream,
       },
       'u1',
@@ -146,12 +148,15 @@ describe('history views', () => {
 
 describe('export builders', () => {
   const doc: ExportDocument = {
+    videoStartMs: null,
     sessionId: 's1',
     title: 'Launch keynote',
     sourceKind: 'HLS',
     sourceUrl: 'https://example.com/live.m3u8',
     startedAt: new Date('2026-11-22T10:00:00Z'),
     language: 'en',
+    captions: [],
+    captionsTruncated: false,
     truncated: true,
     events: [
       view({ id: 'a', title: 'Opening', body: 'Welcome everyone.' }),
@@ -176,8 +181,8 @@ describe('export builders', () => {
     const md = buildMarkdownExport(doc);
     expect(md).toContain('# Launch keynote');
     expect(md).toContain('Source: HLS (https://example.com/live.m3u8)');
-    expect(md).toContain('## 10:00:00-10:01:00 Opening');
-    expect(md).toContain('## 10:00:00 Highlight: Pricing');
+    expect(md).toContain('### 10:00:00-10:01:00 Opening');
+    expect(md).toContain('## Highlights\n\n### 10:00:00 Pricing');
     expect(md).toContain('not analyzed');
     expect(md).toContain('cut at the maximum');
   });
@@ -192,8 +197,8 @@ describe('export builders', () => {
     });
     expect(txt).toContain('Live session');
     expect(txt).toContain('no cards recorded');
-    expect(buildTextExport(doc)).toContain('[10:00:00] Highlight: Pricing');
-    expect(buildTextExport(doc)).toContain('Not analyzed');
+    expect(buildTextExport(doc)).toContain('HIGHLIGHTS\n\n[10:00:00] Pricing');
+    expect(buildTextExport(doc)).toContain('not analyzed');
   });
 
   it('builds a header-safe file name', () => {

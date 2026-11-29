@@ -6,6 +6,7 @@ const EDIT_HASH = 'b'.repeat(64);
 
 function build(latest: object | null): PublicationLifecycleService {
   const repository = {
+    findPendingRevisionReview: vi.fn().mockResolvedValue(null),
     findOwnedGeneration: vi
       .fn()
       .mockResolvedValue({ id: 'p1', generationJobId: 'j1', status: 'PUBLISHED' }),

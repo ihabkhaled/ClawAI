@@ -175,6 +175,8 @@ export enum LiveFeedEventKind {
   FINAL = 'FINAL',
   /** The detailed report of a one-click video summary (moments about every 10 s, chapters). */
   REPORT = 'REPORT',
+  /** The research-backed context: topic, background, terms, cited facts, sources, keywords. */
+  CONTEXT = 'CONTEXT',
 }
 
 export enum LiveHighlightType {

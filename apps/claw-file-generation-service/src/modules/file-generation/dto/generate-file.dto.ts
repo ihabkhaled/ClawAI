@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { FileFormat } from '../../../generated/prisma';
+import { RENDER_PDF_MAX_CONTENT_CHARS } from '../constants/document-render.constants';
 import {
   EXPORT_MAX_CONTENT_CHARS,
   GENERATE_MAX_CONTENT_CHARS,
@@ -45,7 +46,7 @@ export type ExportFileDto = z.infer<typeof exportFileSchema>;
 
 /** Stateless internal PDF render (no storage): Markdown in, PDF bytes out. */
 export const renderPdfSchema = z.object({
-  content: z.string().min(1).max(EXPORT_MAX_CONTENT_CHARS),
+  content: z.string().min(1).max(RENDER_PDF_MAX_CONTENT_CHARS),
   title: z.string().trim().max(120).optional(),
 });
 

@@ -23,6 +23,7 @@ import {
 import { threadExportBody } from '@/utilities/thread-export-download.utility';
 import { isThreadPublishable } from '@/utilities/thread-publish-eligibility.utility';
 import { createThreadRevisionRequest } from '@/utilities/thread-revision-request.utility';
+import { threadStatePollMs } from '@/utilities/thread-state-poll.utility';
 
 /**
  * Everything the owner does with one publication after generation starts: follow
@@ -50,18 +51,15 @@ export function useThreadPublicationDetail(
     queryKey: ['thread-publications', publicationId, 'generation-state'],
     queryFn: () => threadPublicationsRepository.getGenerationState(publicationId),
     enabled: publicationId !== '',
-    refetchInterval: (query) =>
-      query.state.data?.status === 'WAITING_FOR_REVIEW' ||
-      query.state.data?.status === 'FAILED' ||
-      query.state.data?.status === 'CANCELLED'
-        ? false
-        : 3000,
+    refetchInterval: (query) => threadStatePollMs(query.state.data),
   });
+  // After a reload the id comes from the server, so a running review stays visible.
+  const reviewRevisionId = activeRevisionId || (generation.data?.pendingRevisionId ?? '');
   const revisionReview = useQuery({
-    queryKey: ['thread-publications', publicationId, 'revisions', activeRevisionId],
+    queryKey: ['thread-publications', publicationId, 'revisions', reviewRevisionId],
     queryFn: () =>
-      threadPublicationsRepository.getRevisionReviewState(publicationId, activeRevisionId),
-    enabled: publicationId !== '' && activeRevisionId !== '',
+      threadPublicationsRepository.getRevisionReviewState(publicationId, reviewRevisionId),
+    enabled: publicationId !== '' && reviewRevisionId !== '',
     refetchInterval: (query) => {
       const status = query.state.data?.status;
       return query.state.data?.ready || THREAD_REVISION_TERMINAL_STATUSES.includes(status ?? '')
@@ -224,7 +222,7 @@ export function useThreadPublicationDetail(
     setEditingRevision,
     revisionMarkdown,
     revisionCapUsd,
-    activeRevisionId,
+    activeRevisionId: reviewRevisionId,
     hasDraft: Boolean(generation.data?.draft),
     generationFailed: generation.data?.status === 'FAILED',
     generationCancelled: generation.data?.status === 'CANCELLED',

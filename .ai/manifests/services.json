@@ -332,7 +332,7 @@
         "LiveUsageMonth",
         "LiveViewerSession"
       ],
-      "testFiles": 95,
+      "testFiles": 99,
       "testRunner": "vitest"
     },
     {
@@ -668,7 +668,7 @@
         "ThreadPublicationTranslation",
         "ThreadPublicationView"
       ],
-      "testFiles": 139,
+      "testFiles": 140,
       "testRunner": "vitest"
     },
     {

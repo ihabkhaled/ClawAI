@@ -10447,7 +10447,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6378
+        "value": 6379
       },
       "localeCount": 13,
       "locales": [
@@ -13064,7 +13064,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1120
+        "testFiles": 1121
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -13076,7 +13076,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 95
+        "testFiles": 99
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -13116,7 +13116,7 @@
       },
       "claw-threads-service": {
         "runner": "vitest",
-        "testFiles": 139
+        "testFiles": 140
       },
       "claw-workspace-service": {
         "runner": "vitest",
@@ -14006,7 +14006,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3214,
+    "totalTestFiles": 3220,
     "workspaceCount": 29
   }
 }

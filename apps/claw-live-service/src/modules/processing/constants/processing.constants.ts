@@ -162,6 +162,8 @@ export const TRANSLATION_LANGUAGE_CACHE_MS = 5000;
 export const TRANSLATION_CAPTION_BATCH = 2;
 export const TRANSLATION_CAPTION_MAX_WAIT_MS = 3000;
 export const TRANSLATION_MAX_OUTPUT_TOKENS = 1200;
+/** A video report or context card is long: its translation budget grows with it, up to this. */
+export const LONG_CARD_TRANSLATION_MAX_TOKENS = 8_000;
 /** A translation that is unusable or not really in the target language is asked again, at most this often. */
 export const TRANSLATION_MAX_ATTEMPTS = 3;
 

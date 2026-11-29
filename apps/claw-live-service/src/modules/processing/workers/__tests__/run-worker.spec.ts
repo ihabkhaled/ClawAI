@@ -32,6 +32,7 @@ describe('RunWorker', () => {
     },
     vision: { maybeSample: vi.fn() },
     reports: { writeReport: vi.fn() },
+    contexts: { refresh: vi.fn(async () => {}), write: vi.fn(async () => {}) },
   };
   const source = { poll: vi.fn(), dispose: vi.fn() };
   const worker = (): RunWorker => new RunWorker(deps as never, context, source as never);
@@ -40,6 +41,8 @@ describe('RunWorker', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     deps.summaries.shouldSummarize.mockReturnValue(false);
+    deps.contexts.refresh.mockResolvedValue(undefined);
+    deps.contexts.write.mockResolvedValue(undefined);
     deps.writer.renew.mockResolvedValue(LiveRunStatus.ACTIVE);
     source.poll.mockResolvedValue({ chunks: [], ended: false, latestSegmentFile: null });
   });
@@ -118,6 +121,27 @@ describe('RunWorker', () => {
       'SOURCE_ENDED',
       0,
     );
+  });
+
+  // 2026-11-29: research ran longer than the 15 s lease, a second worker claimed the run and the
+  // context card was lost.
+  it('keeps renewing the lease while the end work runs, and stops afterwards', async () => {
+    vi.useFakeTimers();
+    try {
+      source.poll.mockResolvedValueOnce({ chunks: [], ended: true, latestSegmentFile: null });
+      deps.contexts.write.mockImplementation(
+        () => new Promise<void>((resolve) => setTimeout(resolve, 60_000)),
+      );
+      const running = worker().run();
+      await vi.advanceTimersByTimeAsync(60_000);
+      await running;
+      const renewals = deps.writer.renew.mock.calls.length;
+      expect(renewals).toBeGreaterThanOrEqual(12);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(deps.writer.renew).toHaveBeenCalledTimes(renewals);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('never re-summarizes at the end when everything was already summarized', async () => {

@@ -80,6 +80,7 @@ describe('RunWorker in capture mode (LPOP → STT → transcript commit)', () =>
       summaries: { shouldSummarize: vi.fn(() => false), maybeSnapshot: vi.fn() },
       translations: { enqueueCaption: vi.fn(), flushCaptions: vi.fn(), dropRun: vi.fn() },
       vision: { maybeSample: vi.fn() },
+      contexts: { refresh: vi.fn(async () => {}) },
     };
     const worker = new RunWorker(
       deps as never,

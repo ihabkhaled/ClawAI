@@ -30,6 +30,14 @@ const validConfig = {
   ],
   serverPullPlatforms: ['TWITCH'],
   recordedVideoMaxSeconds: 10800,
+  contextBrief: {
+    enabled: true,
+    maxKeywords: 300,
+    maxQueries: 12,
+    researchDepth: 3,
+    refreshSeconds: 900,
+    minTranscriptChars: 600,
+  },
 };
 
 const row = (version: number, active: boolean, config: unknown = validConfig) => ({

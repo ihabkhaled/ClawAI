@@ -34,6 +34,7 @@ function build(
 describe('publish right after progress says WAITING_FOR_REVIEW (N-03)', () => {
   it('saves the finished draft, then publishes instead of answering 409', async () => {
     const repository = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
       publishReadyRevision: vi
         .fn()
         .mockResolvedValueOnce({ kind: 'NOT_READY' })
@@ -55,6 +56,7 @@ describe('publish right after progress says WAITING_FOR_REVIEW (N-03)', () => {
 
   it('keeps the honest 409 when the job has not finished', async () => {
     const repository = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
       publishReadyRevision: vi.fn().mockResolvedValue({ kind: 'NOT_READY' }),
       findOwnedGeneration: vi
         .fn()
@@ -76,6 +78,7 @@ describe('publish right after progress says WAITING_FOR_REVIEW (N-03)', () => {
 describe('unpublish is idempotent (N-04)', () => {
   it('answers 200 again for an article that is already unpublished', async () => {
     const repository = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
       unpublishOwned: vi.fn().mockResolvedValue(false),
       findOwnedGeneration: vi.fn().mockResolvedValue({ id: 'p1', status: 'UNPUBLISHED' }),
     };
@@ -85,6 +88,7 @@ describe('unpublish is idempotent (N-04)', () => {
 
   it('says what state a never-published draft is in, with a code', async () => {
     const repository = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
       unpublishOwned: vi.fn().mockResolvedValue(false),
       findOwnedGeneration: vi.fn().mockResolvedValue({ id: 'p1', status: 'DRAFT' }),
     };
@@ -96,6 +100,7 @@ describe('unpublish is idempotent (N-04)', () => {
 
   it('still answers 404 for a publication the caller does not own', async () => {
     const repository = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
       unpublishOwned: vi.fn().mockResolvedValue(false),
       findOwnedGeneration: vi.fn().mockResolvedValue(null),
     };
@@ -107,6 +112,7 @@ describe('unpublish is idempotent (N-04)', () => {
 describe('owner state tells the page what it may do (D-L2-05)', () => {
   const stateFor = (status: string) => {
     const repository = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
       findOwnedGeneration: vi.fn().mockResolvedValue({ id: 'p1', generationJobId: 'j1', status }),
       hasPublishableRevision: vi.fn().mockResolvedValue(true),
       findLatestRevisionSafety: vi.fn().mockResolvedValue(null),
@@ -143,6 +149,7 @@ describe('owner edit refusal is truthful (D-L2-07)', () => {
       enqueueRevisionReview: vi.fn().mockRejectedValue(new ForbiddenException('x')),
     };
     const repository = {
+      findPendingRevisionReview: vi.fn().mockResolvedValue(null),
       createEditedRevision: vi.fn().mockResolvedValue({
         id: 'r1',
         generationJobId: 'j1',

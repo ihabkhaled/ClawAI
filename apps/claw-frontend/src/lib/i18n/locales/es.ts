@@ -1237,6 +1237,8 @@ export const es: TranslationDictionary = {
           'El tema está vacío o tiene un carácter que no se puede guardar. Edítalo e inténtalo de nuevo.',
         textInvalid:
           'Un campo de texto tiene un carácter que no se puede guardar. Quita los caracteres inusuales e inténtalo de nuevo.',
+        revisionInProgress:
+          'Tu edición anterior todavía se está revisando. El resultado aparecerá aquí en cuanto esté listo.',
       },
       error: {
         conflict: 'Cancela primero la generación o inténtalo de nuevo en un momento.',

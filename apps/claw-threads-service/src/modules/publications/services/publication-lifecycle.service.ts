@@ -8,7 +8,7 @@ import {
   Optional,
 } from '@nestjs/common';
 
-import { PublicationStatus } from '../../../generated/prisma';
+import { PublicationStatus, RevisionReviewStatus } from '../../../generated/prisma';
 import { PublicationChangeRequestsRepository } from '../repositories/publication-change-requests.repository';
 import { CommunityNotificationService } from './community-notification.service';
 import { BoardIndexService } from '../../board-index/services/board-index.service';
@@ -126,6 +126,8 @@ export class PublicationLifecycleService {
     terminal: boolean;
     /** Set when the safety scan blocked the newest revision: what was flagged, for the editor. */
     safetyBlock: { reasons: string[]; findings: PublicationSafetyFinding[] } | null;
+    /** An edit whose review is still running: the page follows it, also after a reload. */
+    pendingRevisionId: string | null;
     draft: {
       markdown: string;
       citations: Array<{ evidenceId: string; url: string }>;
@@ -135,6 +137,7 @@ export class PublicationLifecycleService {
   }> {
     const publication = await this.publications.findOwnedGeneration(publicationId, ownerId);
     if (!publication?.generationJobId) throw new NotFoundException('Publication not found');
+    const pendingRevisionId = await this.settlePendingReview(publicationId, ownerId);
     const state = await this.generation.getPrivateState(publication.generationJobId, ownerId);
     let publicationStatus: PublicationStatus = publication.status;
     if (state.status === 'WAITING_FOR_REVIEW' && state.draft) {
@@ -149,6 +152,7 @@ export class PublicationLifecycleService {
       publicationId,
       publicationStatus,
       safetyBlock,
+      pendingRevisionId,
       canPublish:
         PUBLISHABLE_PUBLICATION_STATUSES.includes(publicationStatus) &&
         (await this.publications.hasPublishableRevision(publicationId, ownerId)),
@@ -227,6 +231,7 @@ export class PublicationLifecycleService {
   }
 
   async approveAndPublish(publicationId: string, ownerId: string): Promise<PublishedPublication> {
+    await this.settlePendingReview(publicationId, ownerId);
     let outcome = await this.publications.publishReadyRevision(publicationId, ownerId);
     if (outcome?.kind === 'NOT_READY' && (await this.recordFinishedDraft(publicationId, ownerId))) {
       // Progress said WAITING_FOR_REVIEW before the draft was saved here: save it, then decide.
@@ -301,6 +306,7 @@ export class PublicationLifecycleService {
       input.markdown,
       input.citations.map(({ url }) => url),
     );
+    await this.settlePendingReview(publicationId, ownerId);
     const revision = await this.publications.createEditedRevision(publicationId, ownerId, input, {
       approved: safety.approved,
       reasons: safety.reasons,
@@ -336,13 +342,62 @@ export class PublicationLifecycleService {
       };
     }
 
-    const state = await this.generation.getPrivateState(revision.revalidationJobId, ownerId);
+    let state: PrivateGenerationState;
+    try {
+      state = await this.generation.getPrivateState(revision.revalidationJobId, ownerId);
+    } catch (error: unknown) {
+      if (!(error instanceof NotFoundException)) throw error;
+      return this.closeLostReview(publicationId, revisionId, ownerId, revision);
+    }
     return this.resolveRevisionReviewState(publicationId, revisionId, ownerId, revision, state);
+  }
+
+  /** A review job that no longer exists can never answer: a pending edit is closed as failed. */
+  private async closeLostReview(
+    publicationId: string,
+    revisionId: string,
+    ownerId: string,
+    revision: OwnedRevisionReviewRecord,
+  ): Promise<PublicationRevisionReviewState> {
+    if (revision.reviewStatus !== RevisionReviewStatus.PENDING) {
+      const ready = revision.reviewStatus !== RevisionReviewStatus.STALE && revision.safetyApproved;
+      return { revisionId, status: revision.reviewStatus, ready, reasons: revision.safetyReasons };
+    }
+    await this.saveRevisionReview(revisionId, publicationId, ownerId, revision, false, null, null);
+    return { revisionId, status: 'FAILED', ready: false, reasons: ['REVALIDATION_FAILED'] };
+  }
+
+  /**
+   * Records the verdict of an edit review wherever the owner touches the draft. It used to be saved
+   * only while the owner's page polled for it, so a page that stopped polling left the edit PENDING
+   * for good and every later edit answered "already in progress". Returns the revision id while the
+   * review is really still running (or cannot be read right now).
+   */
+  private async settlePendingReview(
+    publicationId: string,
+    ownerId: string,
+  ): Promise<string | null> {
+    const pending = await this.publications.findPendingRevisionReview(publicationId, ownerId);
+    if (!pending) return null;
+    try {
+      await this.getRevisionReviewState(publicationId, pending.id, ownerId);
+    } catch {
+      this.logger.warn(`Edit review state could not be read for ${publicationId}`);
+      return pending.id;
+    }
+    const still = await this.publications.findPendingRevisionReview(publicationId, ownerId);
+    return still?.id ?? null;
   }
 
   private assertEditCanProceed(revision: EditedRevisionRecord): void {
     if (revision.editInProgress) {
-      throw new ConflictException('An edit review is already in progress');
+      throw new ConflictException(
+        codedErrorBody(
+          'The previous edit is still being reviewed.',
+          ThreadGenerationErrorCode.REVISION_REVIEW_IN_PROGRESS,
+          HttpStatus.CONFLICT,
+        ),
+      );
     }
     if (!revision.requestMatches) {
       throw new ConflictException('Idempotency key was already used for a different edit');

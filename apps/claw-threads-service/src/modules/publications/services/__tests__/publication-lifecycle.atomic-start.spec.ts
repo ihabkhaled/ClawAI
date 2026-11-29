@@ -28,6 +28,7 @@ const input = {
 
 function setup() {
   const publications = {
+    findPendingRevisionReview: vi.fn().mockResolvedValue(null),
     createQueuedPublication: vi.fn().mockResolvedValue({ id: 'pub-1', slug: 'slug' }),
     findByGenerationJobId: vi.fn().mockResolvedValue(null),
     findOwnedGeneration: vi.fn(),

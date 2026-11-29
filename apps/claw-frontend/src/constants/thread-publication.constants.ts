@@ -81,6 +81,14 @@ export const THREAD_CHANGE_REQUEST_STATUS_BADGES: Readonly<
 /** Where this browser remembers a signed-in reader's own reaction, per user and Thread. */
 export const THREAD_VIEWER_REACTION_STORAGE_PREFIX = 'claw.thread-reaction:';
 
+export const THREAD_STATE_POLL_MS = 3_000;
+/** Generation states that will not change by themselves. */
+export const THREAD_STATE_SETTLED_STATUSES: string[] = [
+  'WAITING_FOR_REVIEW',
+  'FAILED',
+  'CANCELLED',
+];
+
 /** Revision review states after which the owner can edit or publish again. */
 export const THREAD_REVISION_TERMINAL_STATUSES: string[] = [
   'FAILED',

@@ -208,6 +208,7 @@ export const LIVE_CARD_ACCENT_CLASSES: Record<LiveFeedEventKind, string> = {
   [LiveFeedEventKind.HIGHLIGHT]: 'border-s-warning',
   [LiveFeedEventKind.FINAL]: 'border-s-success',
   [LiveFeedEventKind.REPORT]: 'border-s-success',
+  [LiveFeedEventKind.CONTEXT]: 'border-s-info',
   [LiveFeedEventKind.VISUAL]: 'border-s-info',
   [LiveFeedEventKind.GAP]: 'border-s-border',
 };
@@ -280,6 +281,7 @@ export const LIVE_FEED_KIND_KEYS: Record<LiveFeedEventKind, string> = {
   [LiveFeedEventKind.GAP]: 'live.card.kindGap',
   [LiveFeedEventKind.FINAL]: 'live.card.kindFinal',
   [LiveFeedEventKind.REPORT]: 'live.card.kindReport',
+  [LiveFeedEventKind.CONTEXT]: 'live.card.kindContext',
 };
 
 export const LIVE_EMPTY_FEED_STATE: LiveFeedState = {
@@ -630,6 +632,12 @@ export const LIVE_EMPTY_EMBED_VIEW: LiveEmbedView = {
 };
 
 /** A report line that starts with a video time (`0:44 `, `1:02:03 `), then an optional dash. */
+/** Cards whose body is headed sections (blank line between them), drawn as such. */
+export const LIVE_SECTIONED_CARD_KINDS: ReadonlySet<LiveFeedEventKind> = new Set([
+  LiveFeedEventKind.REPORT,
+  LiveFeedEventKind.CONTEXT,
+]);
+
 export const LIVE_REPORT_CLOCK_LINE = /^([\d:]{4,8}) (.*)$/u;
 /** The time itself: `m:ss`, `mm:ss` or `h:mm:ss`. */
 export const LIVE_REPORT_CLOCK = /^\d{1,2}:\d{2}$|^\d{1,2}:\d{2}:\d{2}$/u;

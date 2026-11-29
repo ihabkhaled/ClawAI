@@ -1199,6 +1199,8 @@ export const en: TranslationDictionary = {
           'The topic is empty or has a character that cannot be saved. Edit it and try again.',
         textInvalid:
           'A text field has a character that cannot be saved. Remove unusual characters and try again.',
+        revisionInProgress:
+          'Your previous edit is still being reviewed. The result appears here as soon as it is ready.',
       },
       error: {
         conflict: 'Cancel the generation first, or try again in a moment.',

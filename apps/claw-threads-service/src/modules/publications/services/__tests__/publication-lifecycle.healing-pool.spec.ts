@@ -32,6 +32,7 @@ function build(healingPool?: { forOwner: ReturnType<typeof vi.fn> }) {
     cancel: vi.fn(),
   };
   const publications = {
+    findPendingRevisionReview: vi.fn().mockResolvedValue(null),
     createQueuedPublication: vi.fn().mockResolvedValue({ id: 'pub-1' }),
     findByGenerationJobId: vi.fn(),
   };

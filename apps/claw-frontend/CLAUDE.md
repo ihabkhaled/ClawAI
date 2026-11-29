@@ -928,6 +928,13 @@ chat" grants are listed with Revoke on the Installed page (`PluginChatGrantsList
 `plugin-consent-translations.ts` (13 locales). The `plugin_consent_*` stream frames are an additive hint; the
 card does not depend on them. Decision: [ADR-185](../../docs/13-adr/adr-185-the-in-chat-consent-card-parks-the-turn-on-a-stored-argument-bound-request.md).
 
+## A Thread edit review survives a reload (2026-11-29)
+
+`useThreadPublicationDetail` follows `activeRevisionId || generation-state.pendingRevisionId`; the id was only in
+React state, so a reload or a sleeping phone tab lost the running review. `threadStatePollMs` keeps reading the owner
+state while `pendingRevisionId` is set (that read also records the verdict). A new settled generation status goes in
+`THREAD_STATE_SETTLED_STATUSES`.
+
 ## Threads generation failure codes
 
 `thread-generation-progress.constants.ts` maps each step failure code to a translation key. The context-window
@@ -1273,6 +1280,10 @@ A public Thread page reads `?lang=` (an app language only; `readRequestedThreadL
   card (the one-click summary's detailed report) renders through `LiveReportBody` (`parseLiveReportBody`: a heading
   per blank-line section, `0:44` times on the start side). `/admin/live` picks the main, vision and 1-3 agent models
   with the chat `ModelPicker` (`admin-live-model-chain.tsx`); only Ollama and Gemini connectors are callable by Live.
+
+- 2026-11-29: a `CONTEXT` card ("Context and research") renders like the report: `LIVE_SECTIONED_CARD_KINDS`
+  (REPORT, CONTEXT) go through `LiveReportBody`. The server separates sections with one blank line, so a section
+  never contains one. A new headed card kind is added to that set, its accent and its label map.
 
 ## Sign-up abuse defences (2026-11-27, ADR-222)
 

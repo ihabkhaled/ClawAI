@@ -1089,6 +1089,7 @@ export type TranslationDictionary = {
         notPublished: string;
         topicInvalid: string;
         textInvalid: string;
+        revisionInProgress: string;
       };
       error: {
         conflict: string;

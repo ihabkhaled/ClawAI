@@ -40,6 +40,7 @@ function build(owned = true) {
       ? vi.fn().mockResolvedValue(session)
       : vi.fn().mockRejectedValue(new NotFoundException()),
     collectEvents: vi.fn().mockResolvedValue({ events, truncated: false }),
+    collectCaptions: vi.fn().mockResolvedValue({ captions: [], truncated: false }),
   };
   const pdfRenderer = { render: vi.fn().mockResolvedValue(Buffer.from('%PDF-1.7')) };
   return {
@@ -66,7 +67,7 @@ describe('HistoryExportService', () => {
     const file = await service.export('u1', 's1', LiveExportFormat.TXT);
     expect(file.mimeType).toBe('text/plain; charset=utf-8');
     expect(file.fileName).toBe('live-s1.txt');
-    expect(file.body.toString('utf8')).toContain('[10:00:00] Card: Opening');
+    expect(file.body.toString('utf8')).toContain('[10:00:00] Opening');
   });
 
   it('renders PDF from the markdown export through file-generation', async () => {

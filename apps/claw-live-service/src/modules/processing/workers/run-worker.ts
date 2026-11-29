@@ -5,6 +5,7 @@ import { LiveRunEndReason } from '../../../common/enums/live-run-end-reason.enum
 import { LiveStatusCode } from '../../../common/enums/live-status-code.enum';
 import { LiveRunStatus } from '../../../generated/prisma';
 import {
+  RUN_LEASE_MS,
   WORKER_DELAYED_AFTER_MS,
   WORKER_MAX_POLL_FAILURES,
   WORKER_POLL_MS,
@@ -37,6 +38,7 @@ export class RunWorker {
   private lastProgressWallAt = Date.now();
   private pollFailures = 0;
   private background: Promise<void> | null = null;
+  private contextJob: Promise<void> | null = null;
 
   constructor(
     private readonly deps: RunWorkerDeps,
@@ -64,6 +66,7 @@ export class RunWorker {
       await this.onError(error);
     } finally {
       await this.background?.catch(() => {});
+      await this.contextJob?.catch(() => {});
       this.deps.translations.dropRun(this.runId);
       await this.source.dispose();
     }
@@ -83,16 +86,40 @@ export class RunWorker {
     }
     await this.updateDelay();
     if (poll.ended) {
-      await this.background?.catch(() => {});
-      await this.deps.translations.flushCaptions(this.context, true);
-      await this.summarizeTheRest(poll.latestSegmentFile);
-      await this.deps.summaries.summarizeFinal(this.context, this.memory);
-      await this.writeReport();
+      await this.holdingLease(() => this.completeAnalysis(poll.latestSegmentFile));
       await this.finish(LiveRunStatus.ENDED, LiveRunEndReason.SOURCE_ENDED);
       return true;
     }
     this.kickBackground(poll.latestSegmentFile);
+    this.kickContextRefresh();
     return false;
+  }
+
+  /** Everything still owed once the source ends: summaries, the report, then the context. */
+  private async completeAnalysis(segmentFile: string | null): Promise<void> {
+    await this.background?.catch(() => {});
+    await this.contextJob?.catch(() => {});
+    await this.deps.translations.flushCaptions(this.context, true);
+    await this.summarizeTheRest(segmentFile);
+    await this.deps.summaries.summarizeFinal(this.context, this.memory);
+    await this.writeReport();
+    await this.writeContext();
+  }
+
+  /**
+   * The loop renews the lease once per pass, but the end of a run is one long pass (report, web
+   * research). Without this another worker claimed the run after 15 s and the work was lost.
+   * A renewal that fails is ignored here: the next write of the work fails the same way.
+   */
+  private async holdingLease(work: () => Promise<void>): Promise<void> {
+    const beat = setInterval(() => {
+      void this.deps.writer.renew(this.context.lease).catch(() => {});
+    }, RUN_LEASE_MS / 3);
+    try {
+      await work();
+    } finally {
+      clearInterval(beat);
+    }
   }
 
   private async pollSource(): Promise<ChunkPoll> {
@@ -148,6 +175,20 @@ export class RunWorker {
       });
   }
 
+  /** Research takes a minute, so a live stream's context refresh never holds the summaries back. */
+  private kickContextRefresh(): void {
+    if (this.contextJob) return;
+    this.contextJob = this.deps.contexts
+      .refresh(this.context, this.memory)
+      .catch((error: unknown) => {
+        if (error instanceof LeaseLostError) this.stopped = true;
+        else this.logger.warn(`run ${this.runId}: context refresh failed`);
+      })
+      .finally(() => {
+        this.contextJob = null;
+      });
+  }
+
   private async runBackground(segmentFile: string | null): Promise<void> {
     await this.deps.translations.flushCaptions(this.context);
     // summarize translates each changed card before publishing it.
@@ -176,6 +217,16 @@ export class RunWorker {
     } catch (error: unknown) {
       if (error instanceof LeaseLostError) throw error;
       this.logger.warn(`run ${this.runId}: video report failed`);
+    }
+  }
+
+  /** The context card over the whole run; a failure never keeps the run from ending. */
+  private async writeContext(): Promise<void> {
+    try {
+      await this.deps.contexts.write(this.context, this.memory);
+    } catch (error: unknown) {
+      if (error instanceof LeaseLostError) throw error;
+      this.logger.warn(`run ${this.runId}: context card failed`);
     }
   }
 

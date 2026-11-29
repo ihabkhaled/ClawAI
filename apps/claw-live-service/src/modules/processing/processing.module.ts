@@ -5,6 +5,7 @@ import { LiveModelClient } from './adapters/live-model.adapter';
 import { LiveResearchClient } from './adapters/research.adapter';
 import { TranscriptionAdapter } from './adapters/transcription.adapter';
 import { RunLifecycleManager } from './managers/run-lifecycle.manager';
+import { ContextBriefManager } from './managers/context-brief.manager';
 import { ReportManager } from './managers/report.manager';
 import { SummaryManager } from './managers/summary.manager';
 import { LiveCouncilService } from './services/live-council.service';
@@ -36,6 +37,7 @@ import { RunWorkerFactory } from './services/run-worker-factory.service';
     TranscriptManager,
     SummaryManager,
     ReportManager,
+    ContextBriefManager,
     LiveCouncilService,
     TranslationManager,
     VisionManager,

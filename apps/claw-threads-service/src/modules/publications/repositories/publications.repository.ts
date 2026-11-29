@@ -677,6 +677,22 @@ export class PublicationsRepository {
     return current?.revalidationJobId === revalidationJobId;
   }
 
+  /** The newest revision when its paid review has no recorded verdict yet; that one blocks edits. */
+  async findPendingRevisionReview(
+    publicationId: string,
+    ownerId: string,
+  ): Promise<{ id: string; contentHash: string } | null> {
+    const latest = await this.prisma.threadPublicationRevision.findFirst({
+      where: { publicationId, publication: { ownerId } },
+      orderBy: { revision: 'desc' },
+      select: { id: true, contentHash: true, reviewStatus: true, revalidationJobId: true },
+    });
+    return latest?.reviewStatus === RevisionReviewStatus.PENDING &&
+      latest.revalidationJobId !== null
+      ? { id: latest.id, contentHash: latest.contentHash }
+      : null;
+  }
+
   async findOwnedRevisionReview(
     publicationId: string,
     revisionId: string,

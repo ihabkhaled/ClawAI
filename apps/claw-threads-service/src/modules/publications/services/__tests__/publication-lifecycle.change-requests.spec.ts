@@ -5,6 +5,7 @@ const article = { id: 'pub-1', slug: 'a-slug' };
 
 function build(markApplied: () => Promise<string[]>) {
   const publications = {
+    findPendingRevisionReview: vi.fn().mockResolvedValue(null),
     publishReadyRevision: vi
       .fn()
       .mockResolvedValue({ kind: 'PUBLISHED', publication: article, newlyPublished: false }),

@@ -9,6 +9,7 @@ type FakeRevision = { id: string; status: 'READY' | 'PENDING' | 'STALE' };
 function fakeRepository() {
   const revisions: FakeRevision[] = [{ id: 'r1', status: 'READY' }];
   return {
+    findPendingRevisionReview: vi.fn().mockResolvedValue(null),
     revisions,
     createEditedRevision: vi.fn(() => {
       revisions.push({ id: 'r2', status: 'PENDING' });

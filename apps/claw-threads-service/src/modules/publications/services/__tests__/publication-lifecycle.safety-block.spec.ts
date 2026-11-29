@@ -19,6 +19,7 @@ function build(latest: object | null): {
     editInProgress: false,
   });
   const repository = {
+    findPendingRevisionReview: vi.fn().mockResolvedValue(null),
     findOwnedGeneration: vi
       .fn()
       .mockResolvedValue({ id: 'p1', generationJobId: 'j1', status: 'DRAFT' }),

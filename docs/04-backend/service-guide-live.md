@@ -38,23 +38,23 @@ design (about 7-12 s).
 
 ## API (`/api/v1/live`, user auth unless noted)
 
-| Method and path                                                         | Purpose                                                               |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `POST /sources/resolve`                                                 | `{ url }` to `{ sourceKind, capability, embedUrl, reasonCode }`       |
-| `GET /streams/:streamId/hls/p`, `GET /streams/:streamId/hls/:file`      | HLS proxy, host-pinned to the stream                                  |
-| `POST /sessions`                                                        | start or attach: `{ url, language, mode, attestRights }`              |
-| `POST /sessions/:id/heartbeat`                                          | playback state and position                                           |
-| `POST /sessions/:id/approve-credits`                                    | `{ spendingCapMicroUsd? }`                                            |
-| `PATCH /sessions/:id`, `DELETE /sessions/:id`                           | change language or mode, explicit close                               |
-| `POST /sessions/:id/close`                                              | `sendBeacon` close with the close token (`@Public()`)                 |
-| `GET /sessions/:id/stream`                                              | SSE: captions, cards, highlights, status                              |
-| `GET /usage`                                                            | free seconds, price, grace, policy version                            |
-| `GET /history`, `GET /history/:id/events`                               | cursor-paginated sessions and the feed within coverage                |
-| `GET /events/:id/versions`, `POST /events/:id/enhance`                  | card versions, enhance (`confirm=false` estimate, `confirm=true` run) |
-| `POST /history/:id/export`                                              | `{ format: PDF, MARKDOWN or TXT }`, attachment                        |
-| `DELETE /history`, `DELETE /history/:id`                                | delete history; financial rows stay                                   |
-| `GET /admin/overview`, `POST /admin/runs/:runId/stop`                   | staff: live runs, lag, money; stop one run                            |
-| `GET /admin/policy`, `PUT /admin/policy`, `POST /admin/policy/rollback` | versioned policy                                                      |
+| Method and path                                                         | Purpose                                                                    |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `POST /sources/resolve`                                                 | `{ url }` to `{ sourceKind, capability, embedUrl, reasonCode }`            |
+| `GET /streams/:streamId/hls/p`, `GET /streams/:streamId/hls/:file`      | HLS proxy, host-pinned to the stream                                       |
+| `POST /sessions`                                                        | start or attach: `{ url, language, mode, attestRights }`                   |
+| `POST /sessions/:id/heartbeat`                                          | playback state and position                                                |
+| `POST /sessions/:id/approve-credits`                                    | `{ spendingCapMicroUsd? }`                                                 |
+| `PATCH /sessions/:id`, `DELETE /sessions/:id`                           | change language or mode, explicit close                                    |
+| `POST /sessions/:id/close`                                              | `sendBeacon` close with the close token (`@Public()`)                      |
+| `GET /sessions/:id/stream`                                              | SSE: captions, cards, highlights, status                                   |
+| `GET /usage`                                                            | free seconds, price, grace, policy version                                 |
+| `GET /history`, `GET /history/:id/events`                               | cursor-paginated sessions and the feed within coverage                     |
+| `GET /events/:id/versions`, `POST /events/:id/enhance`                  | card versions, enhance (`confirm=false` estimate, `confirm=true` run)      |
+| `POST /history/:id/export`                                              | `{ format: PDF, MARKDOWN or TXT }`: summary, context, highlights, captions |
+| `DELETE /history`, `DELETE /history/:id`                                | delete history; financial rows stay                                        |
+| `GET /admin/overview`, `POST /admin/runs/:runId/stop`                   | staff: live runs, lag, money; stop one run                                 |
+| `GET /admin/policy`, `PUT /admin/policy`, `POST /admin/policy/rollback` | versioned policy                                                           |
 
 Full request and response shapes: [architecture section 9](../03-architecture/live-intelligence-architecture.md).
 
@@ -178,3 +178,18 @@ offered, token quota), so a model outside the plan is refused with `MODEL_NOT_AL
 before any money is held. Before this it billed as `LIVE_INTELLIGENCE`, a fixed-price surface,
 and every request was refused (`PAYG_PRICING_UNAVAILABLE`), administrators included.
 LIVE_ENHANCE is not on the free credit allowance.
+
+## Researched context and the full export (2026-11-29)
+
+| What           | How                                                                                                                                                                                                                                 |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CONTEXT` card | Migration `20261129100000_live_context_brief` adds the enum value. One per run: topic, background, terms, cited facts, sources, keywords                                                                                            |
+| When           | Live stream: after 5 minutes, then every `refreshSeconds`. One-click summary: once, after the video report                                                                                                                          |
+| Research       | One platform-paid `SEARCH_THEN_FETCH` run, `detailed` mode, up to 12 queries, 25 results, 20 pages of 1,500 characters kept, 90 s timeout                                                                                           |
+| Policy         | `contextBrief`: `enabled` true, `maxKeywords` 300 (20-500), `maxQueries` 12 (1-12), `researchDepth` 3 (0-5), `refreshSeconds` 900 (300-7200), `minTranscriptChars` 600 (100-20000). An older policy version reads as these defaults |
+| Cost           | Platform-paid model calls and web searches; at depth 3 each rewrite asks Google about four times. Lower `researchDepth` or raise `refreshSeconds` to spend less                                                                     |
+| Export         | Summary, context and research, highlights, timeline, captions. 13 heading languages. One-click summaries print video positions                                                                                                      |
+| PDF limit      | 600,000 characters (file-generation `RENDER_PDF_MAX_CONTENT_CHARS`); the captions are cut first                                                                                                                                     |
+
+A run that finds fewer than `minTranscriptChars` of speech, or whose speech grew by less than 15% since the last
+context, costs nothing. If research finds nothing, the card shows no facts and no sources.

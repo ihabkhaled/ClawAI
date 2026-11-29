@@ -61,6 +61,8 @@ npm run prisma:generate  # Regenerate Prisma client
   100 kB.** Raising a DTO `.max()` means checking `http.constants.spec.ts`
   still passes (rules/11 §8). Under the old default, every file over about
   100k characters failed as a 500.
+- `render-pdf` accepts `RENDER_PDF_MAX_CONTENT_CHARS` (600,000, Live exports with captions); the user export keeps
+  its own smaller cap.
 - The internal `generate` prompt must accept chat's whole message (100k). A
   `format` is `z.nativeEnum(FileFormat)` everywhere.
 

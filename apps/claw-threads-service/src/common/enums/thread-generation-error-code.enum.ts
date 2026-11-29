@@ -37,4 +37,6 @@ export enum ThreadGenerationErrorCode {
   ACCEPTED_GAP_NOT_A_BLOCKER = 'ACCEPTED_GAP_NOT_A_BLOCKER',
   /** Any other start or retry field that failed validation (missing, wrong type, too long). */
   REQUEST_INVALID = 'THREAD_REQUEST_INVALID',
+  /** An edit was submitted while the previous edit's review is still running. */
+  REVISION_REVIEW_IN_PROGRESS = 'THREAD_REVISION_REVIEW_IN_PROGRESS',
 }

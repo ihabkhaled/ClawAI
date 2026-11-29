@@ -7,6 +7,7 @@ const publication = { id: 'pub-1', slug: 'a-slug' };
 
 function build(overrides: { sync?: () => Promise<boolean>; remove?: () => Promise<void> } = {}) {
   const repository = {
+    findPendingRevisionReview: vi.fn().mockResolvedValue(null),
     publishReadyRevision: vi
       .fn()
       .mockResolvedValue({ kind: 'PUBLISHED', publication, newlyPublished: false }),

@@ -351,3 +351,19 @@ summary was not detailed. Owner decisions (2026-11-26):
   live platforms; 22 are verified today.
 - **TikTok share codes (owner link, 2026-11-26):** newer `vt.tiktok.com` codes are up to ~20 characters with `-`; the
   pattern was 5-16 alphanumerics, so the link read as unsupported. Now 5-32 with `-` and `_`.
+
+## Addendum 2026-11-29: researched context and a full export
+
+Owner request: an export carries the highlights, captions and summary, and every summary of a video or live stream
+gains context, topic, explanation and research from hundreds of keywords.
+
+- **One `CONTEXT` card per run.** Keywords come from every part of the speech; up to 12 searches are planned from
+  them; the pages are read; keywords are taken from those pages too; the brief is written from the speech cards and
+  the numbered pages. A fact is shown only with a source number that exists. A link or markup the source text did
+  not have rejects the whole brief. Alternative rejected: grounding inside the model call (no source list to check
+  against, and no way to keep unsupported facts out).
+- **Budgets are policy** (`contextBrief`), because the research and model calls are platform-paid.
+- **The end of a run keeps its lease.** The 15 s lease was renewed only once per loop pass; research made the last
+  pass outlast it, a second worker claimed the run and stopped it. The worker now renews while the end work runs.
+- **Export** is ordered summary, context, highlights, timeline, captions, so a cut at the PDF limit loses captions
+  first.

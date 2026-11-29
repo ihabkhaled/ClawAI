@@ -213,3 +213,15 @@ A plan with `ALLOW_COST_CLASSES` refuses every model when `isModelAllowedForUsag
 ## Topic limit 1,000,000 characters (2026-11-28, ADR-231)
 
 `TOPIC_MAX_LENGTH` (`constants/topic-length.constants.ts`) is 1,000,000 for the start and retry DTOs and the progress schema's `selections.topic`; the minimum is unchanged. `isTopicLongEnough` stops counting once the minimum is met, so a million-character topic is not segmented in full. `main.ts` sets the Express JSON limit to 8 MB (default 100 KB). nginx `/api/v1/thread-publications` has no own `client_max_body_size`, so the global 75 MB applies. The topic lives in JSON/text columns only (no length limit). thread-generation-service reads a topic too long for the models in parts (see its CLAUDE.md).
+
+## An edit review is settled by the server (2026-11-29)
+
+- Production: a review passed at 02:25:38 while the owner's page had stopped polling at 02:25:02. The verdict was
+  saved only by that poll, so the revision stayed PENDING and every later submit was 409 "already in progress".
+- `settlePendingReview` runs in `getGenerationState`, `editRevision` and `approveAndPublish`. A new owner action that
+  depends on the newest revision calls it too. Never record a verdict only on a browser request for that revision.
+- A review job that answers 404 can never finish: a pending revision is closed as failed, a recorded one answers its
+  stored verdict (`closeLostReview`). Any other read error leaves it pending.
+- `generation-state.pendingRevisionId` lets the page follow the review after a reload. The refusal while it runs is
+  coded `THREAD_REVISION_REVIEW_IN_PROGRESS`.
+- QA: `scripts/qa/live-thread-unwatched-review.mjs` (local only).
