@@ -9,6 +9,7 @@ import {
   Module,
   type Provider,
 } from '@nestjs/common';
+import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
 import { APP_GUARD } from '@nestjs/core';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { ENTITLEMENTS_ADAPTER } from '@claw/shared-entitlements';
@@ -126,7 +127,9 @@ export class HighlightWorld {
   }
 
   async call(method: string, path: string, options: FakeCallOptions = {}): Promise<FakeCallResult> {
-    const response = await fetch(`${this.base}${path}`, {
+    const url = `${this.base}${path}`;
+    assertSafeRequestUrl(url, declaredHost(this.base));
+    const response = await fetch(url, {
       method,
       headers: {
         'content-type': 'application/json',
