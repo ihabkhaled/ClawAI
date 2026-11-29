@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { AppConfig } from '../../../app/config/app.config';
 import { httpRequest, throughCircuit } from '../../../common/utilities';
 import { buildInterServiceAuthHeader } from '../../../common/utilities/inter-service-auth.utility';
+import { outerJsonArrayText } from '../../../common/utilities/outer-json-array-text.utility';
 import {
   CIRCUIT_OLLAMA_GENERATE,
   EXTRACTION_PROMPT,
@@ -75,14 +76,15 @@ export class MemoryExtractionManager {
   private parseResponse(raw: string): ExtractedMemory[] {
     this.logger.debug(`parseResponse: parsing extraction response (length=${String(raw.length)})`);
     try {
-      const jsonMatch = raw.match(/\[[\s\S]*\]/);
-      if (!jsonMatch) {
+      // Index lookups, not /\[[\s\S]*\]/: the regex was quadratic on a long reply with no `]`.
+      const arrayText = outerJsonArrayText(raw);
+      if (arrayText === null) {
         this.logger.debug('parseResponse: no JSON array found in response');
         return [];
       }
 
       this.logger.debug('parseResponse: JSON array extracted — validating with schema');
-      const parsed = JSON.parse(jsonMatch[0]) as unknown;
+      const parsed = JSON.parse(arrayText) as unknown;
       const validated = extractionResultSchema.safeParse(parsed);
 
       if (!validated.success) {

@@ -26,7 +26,7 @@ describe('ChunkedUploadManager', () => {
     fs.rmSync(storageRoot, { recursive: true, force: true });
   });
 
-  it('reassembles chunks uploaded in order into the exact original bytes', () => {
+  it('reassembles chunks uploaded in order into the exact original bytes', async () => {
     const part1 = Buffer.from('hello ');
     const part2 = Buffer.from('world');
     const session = manager.init('user-1', {
@@ -39,12 +39,12 @@ describe('ChunkedUploadManager', () => {
     manager.receiveChunk('user-1', session.uploadId, 0, part1.toString('base64'));
     manager.receiveChunk('user-1', session.uploadId, 1, part2.toString('base64'));
 
-    const { buffer, manifest } = manager.reassemble('user-1', session.uploadId);
+    const { buffer, manifest } = await manager.reassemble('user-1', session.uploadId);
     expect(buffer.toString()).toBe('hello world');
     expect(manifest.sizeBytes).toBe(11);
   });
 
-  it('reassembles correctly when chunks arrive out of order (resume mid-session)', () => {
+  it('reassembles correctly when chunks arrive out of order (resume mid-session)', async () => {
     const part1 = Buffer.from('AAAA');
     const part2 = Buffer.from('BBBB');
     const part3 = Buffer.from('CCCC');
@@ -59,8 +59,47 @@ describe('ChunkedUploadManager', () => {
     manager.receiveChunk('user-1', session.uploadId, 0, part1.toString('base64'));
     manager.receiveChunk('user-1', session.uploadId, 1, part2.toString('base64'));
 
-    const { buffer } = manager.reassemble('user-1', session.uploadId);
+    const { buffer } = await manager.reassemble('user-1', session.uploadId);
     expect(buffer.toString()).toBe('AAAABBBBCCCC');
+  });
+
+  it('reads many chunks into one buffer of the exact size, byte for byte', async () => {
+    const original = Buffer.from(
+      Array.from({ length: 40 * 1000 }, (_, index) => (index * 7) % 251),
+    );
+    const chunkBytes = 1000;
+    const session = manager.init('user-1', {
+      filename: 'big.bin',
+      mimeType: 'application/octet-stream',
+      sizeBytes: original.length,
+      totalChunks: original.length / chunkBytes,
+    });
+    for (let index = session.totalChunks - 1; index >= 0; index -= 1) {
+      const part = original.subarray(index * chunkBytes, (index + 1) * chunkBytes);
+      manager.receiveChunk('user-1', session.uploadId, index, part.toString('base64'));
+    }
+
+    const { buffer } = await manager.reassemble('user-1', session.uploadId);
+    expect(buffer.length).toBe(original.length);
+    expect(buffer.equals(original)).toBe(true);
+  });
+
+  it('refuses a size mismatch from the chunk sizes alone, before reading a chunk', async () => {
+    const session = manager.init('user-1', {
+      filename: 'a.bin',
+      mimeType: 'application/octet-stream',
+      sizeBytes: 4,
+      totalChunks: 2,
+    });
+    manager.receiveChunk('user-1', session.uploadId, 0, Buffer.from('aaaa').toString('base64'));
+    manager.receiveChunk('user-1', session.uploadId, 1, Buffer.from('bbbb').toString('base64'));
+    const readSpy = vi.spyOn(fs.promises, 'readFile');
+
+    await expect(manager.reassemble('user-1', session.uploadId)).rejects.toThrow(
+      /Reassembled size 8 does not match declared size 4/,
+    );
+    expect(readSpy).not.toHaveBeenCalled();
+    readSpy.mockRestore();
   });
 
   it('re-uploading the same chunk index is idempotent and does not duplicate it in the manifest', () => {
@@ -105,7 +144,7 @@ describe('ChunkedUploadManager', () => {
     ).toThrow(/out of range|outside session bounds/i);
   });
 
-  it('refuses to reassemble a session another user owns, same as a missing session', () => {
+  it('refuses to reassemble a session another user owns, same as a missing session', async () => {
     const session = manager.init('user-1', {
       filename: 'a.webm',
       mimeType: 'audio/webm',
@@ -114,11 +153,28 @@ describe('ChunkedUploadManager', () => {
     });
     manager.receiveChunk('user-1', session.uploadId, 0, Buffer.from('data').toString('base64'));
 
-    expect(() => manager.reassemble('user-2', session.uploadId)).toThrow(/not found/i);
+    await expect(manager.reassemble('user-2', session.uploadId)).rejects.toThrow(/not found/i);
     expect(() => manager.getStatus('user-2', session.uploadId)).toThrow(/not found/i);
   });
 
-  it('refuses to reassemble an incomplete session', () => {
+  it('declares the size the session was opened with, to its owner only', () => {
+    const session = manager.init('user-1', {
+      filename: 'note.txt',
+      mimeType: 'text/plain',
+      sizeBytes: 11,
+      totalChunks: 2,
+    });
+
+    expect(manager.declaredSizeBytes('user-1', session.uploadId)).toBe(11);
+    // A stranger's session reads exactly like a missing one.
+    expect(() => manager.declaredSizeBytes('user-2', session.uploadId)).toThrow(/not found/i);
+    expect(() =>
+      manager.declaredSizeBytes('user-1', '11111111-2222-3333-4444-555555555555'),
+    ).toThrow(/not found/i);
+    expect(() => manager.declaredSizeBytes('user-1', '../etc')).toThrow(/invalid upload id/i);
+  });
+
+  it('refuses to reassemble an incomplete session', async () => {
     const session = manager.init('user-1', {
       filename: 'a.webm',
       mimeType: 'audio/webm',
@@ -127,10 +183,10 @@ describe('ChunkedUploadManager', () => {
     });
     manager.receiveChunk('user-1', session.uploadId, 0, Buffer.from('aaaa').toString('base64'));
 
-    expect(() => manager.reassemble('user-1', session.uploadId)).toThrow(/missing/i);
+    await expect(manager.reassemble('user-1', session.uploadId)).rejects.toThrow(/missing/i);
   });
 
-  it('rejects reassembly when the reassembled size does not match the declared size', () => {
+  it('rejects reassembly when the reassembled size does not match the declared size', async () => {
     const session = manager.init('user-1', {
       filename: 'a.webm',
       mimeType: 'audio/webm',
@@ -139,7 +195,7 @@ describe('ChunkedUploadManager', () => {
     });
     manager.receiveChunk('user-1', session.uploadId, 0, Buffer.from('short').toString('base64'));
 
-    expect(() => manager.reassemble('user-1', session.uploadId)).toThrow(
+    await expect(manager.reassemble('user-1', session.uploadId)).rejects.toThrow(
       /does not match declared size/i,
     );
   });
@@ -219,12 +275,12 @@ describe('ChunkedUploadManager', () => {
       String.raw`..\..\windows`,
     ];
 
-    it.each(traversalIds)('rejects upload id %j before any fs access', (badId) => {
+    it.each(traversalIds)('rejects upload id %j before any fs access', async (badId) => {
       expect(() => manager.getStatus('user-1', badId)).toThrow(/invalid upload id/i);
       expect(() =>
         manager.receiveChunk('user-1', badId, 0, Buffer.from('x').toString('base64')),
       ).toThrow(/invalid upload id/i);
-      expect(() => manager.reassemble('user-1', badId)).toThrow(/invalid upload id/i);
+      await expect(manager.reassemble('user-1', badId)).rejects.toThrow(/invalid upload id/i);
       expect(() => manager.cleanup(badId)).toThrow(/invalid upload id/i);
       expect(manager.abort('user-1', badId)).toEqual({ uploadId: badId, aborted: false });
     });

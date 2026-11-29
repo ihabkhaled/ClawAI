@@ -21,12 +21,14 @@
 import { HttpStatus, Logger } from '@nestjs/common';
 import StreamZip from 'node-stream-zip';
 import { BusinessException } from '../errors/business.exception';
+import { displayEntryName } from './display-entry-name.utility';
 import { elementsOf } from './xml-elements.utility';
 import {
   DOCX_DOCUMENT_ENTRY,
   OOXML_MAX_ENTRY_COUNT,
   OOXML_MAX_TOTAL_TEXT_BYTES,
   OOXML_MAX_UNCOMPRESSED_ENTRY_BYTES,
+  OOXML_PART_SUFFIX,
   PPTX_NOTES_ENTRY_PATTERN,
   PPTX_SLIDE_ENTRY_PATTERN,
   XLSX_SHARED_STRINGS_ENTRY,
@@ -124,7 +126,7 @@ export async function extractTextFromPptx(filePath: string): Promise<string> {
       const xml = await readEntryText(zip, entryName, budget);
       const paragraphs = parseDrawingParagraphs(xml);
       if (paragraphs.length > 0) {
-        notesBySlide.set(trailingNumber(entryName), paragraphs.join('\n'));
+        notesBySlide.set(trailingPartNumber(entryName), paragraphs.join('\n'));
       }
     }
 
@@ -132,7 +134,7 @@ export async function extractTextFromPptx(filePath: string): Promise<string> {
     for (const [index, entryName] of slideEntries.entries()) {
       const xml = await readEntryText(zip, entryName, budget);
       const paragraphs = parseDrawingParagraphs(xml);
-      const notes = notesBySlide.get(trailingNumber(entryName));
+      const notes = notesBySlide.get(trailingPartNumber(entryName));
       if (paragraphs.length === 0 && notes === undefined) {
         continue;
       }
@@ -278,12 +280,28 @@ function parseDrawingParagraphs(xml: string): string[] {
 // `slide10.xml` must sort after `slide2.xml`. A plain string sort puts it
 // second, which silently reorders any deck or workbook with ten or more parts.
 function byTrailingNumber(a: string, b: string): number {
-  return trailingNumber(a) - trailingNumber(b);
+  return trailingPartNumber(a) - trailingPartNumber(b);
 }
 
-function trailingNumber(entryName: string): number {
-  const digits = /(\d+)\.xml$/.exec(entryName)?.[1];
-  return digits === undefined ? 0 : Number.parseInt(digits, 10);
+/**
+ * The number before `.xml` in a part name (`ppt/slides/slide12.xml` → 12), or 0: what
+ * `/(\d+)\.xml$/` captured, read backwards from the end. The regex was quadratic on a long digit
+ * run that does not end in `.xml` (2026-11-29); the names come from an uploaded file.
+ */
+export function trailingPartNumber(entryName: string): number {
+  if (!entryName.endsWith(OOXML_PART_SUFFIX)) {
+    return 0;
+  }
+  const end = entryName.length - OOXML_PART_SUFFIX.length;
+  let start = end;
+  while (start > 0 && isAsciiDigit(entryName.charCodeAt(start - 1))) {
+    start -= 1;
+  }
+  return start === end ? 0 : Number.parseInt(entryName.slice(start, end), 10);
+}
+
+function isAsciiDigit(code: number): boolean {
+  return code >= 0x30 && code <= 0x39;
 }
 
 /**
@@ -300,7 +318,7 @@ class EntryBudget {
     this.remaining -= bytes;
     if (this.remaining < 0) {
       throw new BusinessException(
-        `Document text exceeds ${String(OOXML_MAX_TOTAL_TEXT_BYTES)} bytes (at ${entryName})`,
+        `Document text exceeds ${String(OOXML_MAX_TOTAL_TEXT_BYTES)} bytes (at ${displayEntryName(entryName)})`,
         'OOXML_TEXT_TOO_LARGE',
         HttpStatus.BAD_REQUEST,
       );
@@ -323,7 +341,7 @@ async function readEntryText(
   const declaredSize = entry?.size ?? 0;
   if (declaredSize > OOXML_MAX_UNCOMPRESSED_ENTRY_BYTES) {
     throw new BusinessException(
-      `Archive entry ${entryName} declares ${String(declaredSize)} bytes (limit ${String(OOXML_MAX_UNCOMPRESSED_ENTRY_BYTES)})`,
+      `Archive entry ${displayEntryName(entryName)} declares ${String(declaredSize)} bytes (limit ${String(OOXML_MAX_UNCOMPRESSED_ENTRY_BYTES)})`,
       'OOXML_ENTRY_TOO_LARGE',
       HttpStatus.BAD_REQUEST,
     );
@@ -333,7 +351,7 @@ async function readEntryText(
   // The header is a claim, not a guarantee; the inflated buffer is the truth.
   if (data.length > OOXML_MAX_UNCOMPRESSED_ENTRY_BYTES) {
     throw new BusinessException(
-      `Archive entry ${entryName} inflated to ${String(data.length)} bytes (limit ${String(OOXML_MAX_UNCOMPRESSED_ENTRY_BYTES)})`,
+      `Archive entry ${displayEntryName(entryName)} inflated to ${String(data.length)} bytes (limit ${String(OOXML_MAX_UNCOMPRESSED_ENTRY_BYTES)})`,
       'OOXML_ENTRY_TOO_LARGE',
       HttpStatus.BAD_REQUEST,
     );

@@ -55,6 +55,55 @@ describe('FilesRepository', () => {
     expect(prismaMock.file.create).toHaveBeenCalled();
   });
 
+  // 2026-11-29: a 45 MB upload's writes pulled the whole row (base64 and text) back through pg
+  // three times; six at once peaked the service near 1.5 GB. No caller reads those columns back.
+  describe('writes never read the stored bytes or the text back', () => {
+    it('create returns the row without its bytes, and still stores them', async () => {
+      const data = {
+        userId: 'u1',
+        filename: 'a.txt',
+        mimeType: 'text/plain',
+        sizeBytes: 3,
+        storagePath: '/x',
+        content: 'YWJj',
+      };
+      await repository.create(data as never);
+      expect(prismaMock.file.create).toHaveBeenCalledWith({ data, omit: { content: true } });
+    });
+
+    it('saveExtractionResult selects the id alone', async () => {
+      await repository.saveExtractionResult('f1', {
+        extractedText: 'text',
+        extractionError: null,
+        status: FileIngestionStatus.COMPLETED,
+      });
+      expect(prismaMock.file.update).toHaveBeenCalledWith({
+        where: { id: 'f1' },
+        data: { extractedText: 'text', extractionError: null, ingestionStatus: 'COMPLETED' },
+        select: { id: true },
+      });
+    });
+
+    it('markAsExtractedChild selects the id alone', async () => {
+      await repository.markAsExtractedChild('c1', 'p1', 'dir/a.txt');
+      expect(prismaMock.file.update).toHaveBeenCalledWith({
+        where: { id: 'c1' },
+        data: { parentFileId: 'p1', isExtracted: true, archivePath: 'dir/a.txt' },
+        select: { id: true },
+      });
+    });
+
+    it('recordExtractionMetadata selects the id alone: the parent row holds the whole upload', async () => {
+      const metadata = { childFileCount: 1, totalExtractedBytes: 6 } as never;
+      await repository.recordExtractionMetadata('p1', metadata);
+      expect(prismaMock.file.update).toHaveBeenCalledWith({
+        where: { id: 'p1' },
+        data: { extractionMetadata: metadata },
+        select: { id: true },
+      });
+    });
+  });
+
   it('findById includes chunks ordered by chunkIndex asc', async () => {
     await repository.findById('f1');
     const argsCall = prismaMock.file.findUnique.mock.calls[0];
@@ -210,12 +259,16 @@ describe('FilesRepository', () => {
     expect(prismaMock.file.update).toHaveBeenCalledWith({
       where: { id: 'f1' },
       data: { ingestionStatus: 'COMPLETED' },
+      select: { id: true },
     });
   });
 
   it('delete delegates to prisma', async () => {
     await repository.delete('f1');
-    expect(prismaMock.file.delete).toHaveBeenCalledWith({ where: { id: 'f1' } });
+    expect(prismaMock.file.delete).toHaveBeenCalledWith({
+      where: { id: 'f1' },
+      omit: { content: true, extractedText: true },
+    });
   });
 
   describe('archive reads', () => {

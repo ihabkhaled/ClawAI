@@ -48,6 +48,26 @@ export function saveFile(filename: string, content: Buffer): string {
   return storagePath;
 }
 
+/**
+ * `saveFile` without blocking the event loop: the upload path writes whole files of up to 50 MB,
+ * and a synchronous write held every other request (the Files list among them) for its length.
+ */
+export async function writeStoredFile(filename: string, content: Buffer): Promise<string> {
+  const config = AppConfig.get();
+  const storagePath = path.join(config.FILE_STORAGE_PATH, sanitizeFilename(filename));
+  ensureWithinStorageRoot(storagePath, config.FILE_STORAGE_PATH);
+  await fs.promises.mkdir(path.dirname(storagePath), { recursive: true });
+  await fs.promises.writeFile(storagePath, content);
+  logger.log(`writeStoredFile: saved ${String(content.length)} bytes at "${storagePath}"`);
+  return storagePath;
+}
+
+/** `readFile` without blocking the event loop, for the extraction path. */
+export async function readStoredFile(storagePath: string): Promise<Buffer> {
+  ensureWithinStorageRoot(storagePath, AppConfig.get().FILE_STORAGE_PATH);
+  return fs.promises.readFile(storagePath);
+}
+
 export function deleteFile(storagePath: string): void {
   logger.log(`deleteFile: deleting file at "${storagePath}"`);
   const config = AppConfig.get();

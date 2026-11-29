@@ -932,3 +932,45 @@ The Files page uploads through the chunked routes, the same as the chat. One req
 file outlived the browser's 30 second timeout on a phone.
 
 Proof: `node --env-file=.env scripts/qa/stress-files.mjs` against the local stack.
+
+## Memory budget and linear names (2026-11-29)
+
+**Whole files wait for memory.** Finishing a 45 MB upload holds the file several times: the reassembled bytes,
+the base64 copy for the `content` column and the copies the database driver makes writing it; extracting its
+text holds the bytes, the decoded text and the driver copies again. Six uploads finishing together peaked the
+service near 1.5 GB. Every piece of work on a whole file now runs inside one `ByteBudget`
+(`wholeFileMemoryBudget`, 64 MiB, files under 1 MiB never wait): `completeChunkedUpload`, `persistUploadedFile`,
+`createInternalFile` and `FileProcessingManager.extractAndStore`. One file of any size up to the 50 MB cap runs
+at a time (two of up to 32 MB); the rest wait their turn, first come first served; a file bigger than the budget
+runs alone; a file that has waited 90 s (`WHOLE_FILE_MEMORY_MAX_WAIT_MS`) starts anyway, so one stuck place
+cannot stop every later upload.
+A waiting completion reads nothing: `ChunkedUploadManager.declaredSizeBytes` gives the size from the manifest.
+The log line `withinMemoryBudget: ... waits for memory, N already queued` shows a file waiting.
+
+**What changed under it.** `reassemble` is async and reads every chunk into one buffer of the exact size (it used
+to read all chunks, then `Buffer.concat` them); uploads write and read the stored file without blocking
+(`writeStoredFile`, `readStoredFile`); `create` omits the `content` column from its answer, the status,
+extraction, child and archive-metadata writes select the id only, and `delete` omits `content` and
+`extractedText`. What is stored and what a route answers are the same as before.
+
+**Names are trimmed with loops.** `trimTrailingSlashes` (archive entry names, base URLs, `PUBLIC_SITE_URL`),
+`trailingPartNumber` (slide and sheet order) and `findShadowingLink` (an archive file written through a link)
+replace regexes and string building that were quadratic on one hostile name from an upload: a 200,000-slash
+entry name took 17 s, a 65,535-character `a/a/a/...` entry took 5.3 s and 1 GB of heap. `detectMimeFromName`
+reads its own keys only (`x.constructor` used to answer the `Object` function as a MIME type).
+
+Proof, `node --env-file=.env scripts/qa/stress-files.mjs` on the local stack, a fresh container each time, the
+committed upload path against this one:
+
+| Six 45 MB uploads at once                          | Before                   | After                   |
+| -------------------------------------------------- | ------------------------ | ----------------------- |
+| file-service peak memory (docker stats)            | 1534 MiB                 | 629 MiB                 |
+| peak RSS of the process, fresh (`VmHWM`, probe)    | 2325 MiB                 | 1125 MiB                |
+| the six uploads finish (p50 / p95)                 | 7.8 s / 9.3 s            | 9.7 s / 12.9 s          |
+| Files list during them (requests, p50 / p95 / max) | 227, 134 / 723 / 1717 ms | 1315, 35 / 125 / 362 ms |
+| Files list, 30 users at once (p95)                 | 274 ms                   | 176 ms                  |
+
+The uploads take longer because they now finish one after another; the rest of the service stays fast. What is
+left above an idle service (about 200 MiB) is mostly garbage the runtime has not collected yet: a profile with a
+collection after every step peaked at 379 MiB for one 45 MB file instead of 613 MiB. Specs and the other
+measurements: `docs/changes/2026-11-29-files-linear-text.md`.

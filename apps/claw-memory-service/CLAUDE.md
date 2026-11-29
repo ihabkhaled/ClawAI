@@ -136,3 +136,16 @@ npm run prisma:generate  # Regenerate Prisma client
 
 `listForPack` omits `payloadJson` (a whole pack per version; the UI never read it). One version still
 returns its snapshot.
+
+## Secret masking and model replies stay linear (2026-11-29)
+
+- Every pre-filter pattern must stay linear on 250,000 characters, the memory content cap. The JWT shape is a
+  scanner, `findJwtSpans` (`common/utilities/jwt-span.utility.ts`), not a regex: no regex can skip the restarts
+  inside one long `eyJ-eyJ-...` run, and one create took about 20 s. `SensitivityPattern.pattern` is a `RegExp` or a
+  `TextSpanFinder`; `maskSecrets` replaces the spans of either with the same length-preserving mask. The card
+  pattern is `\b(?:\d[ -]|\d){13,19}\b`: the same matches as the old nested quantifier.
+- The JSON array of an extraction reply and the object of a classifier reply are cut out with
+  `outerJsonArrayText` and `firstJsonObjectText` (index lookups), not `/\[[\s\S]*\]/` and `/\{[\s\S]*?\}/`: a model
+  reply of 200,000 openers with no closer took 7 to 13 s.
+- Specs: `common/utilities/__tests__/secret-span-finders.spec.ts`, `json-reply-text.utility.spec.ts` and
+  `modules/memory/__tests__/model-reply-parsing.spec.ts` compare with the old code and time the hostile inputs.

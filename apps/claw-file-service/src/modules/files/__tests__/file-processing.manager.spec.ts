@@ -7,12 +7,17 @@ import { type RabbitMQService } from '@claw/shared-rabbitmq';
 import { EventPattern } from '@claw/shared-types';
 import { FileIngestionStatus } from '../../../generated/prisma';
 
-vi.mock('../../../common/utilities', () => ({
-  verifyAccessToken: vi.fn(),
-  saveFile: vi.fn().mockReturnValue('/data/uploads/test-file.txt'),
-  deleteFile: vi.fn(),
-  readFile: vi.fn().mockReturnValue(Buffer.from('default')),
-}));
+vi.mock('../../../common/utilities', () => {
+  const readFile = vi.fn().mockReturnValue(Buffer.from('default'));
+  return {
+    verifyAccessToken: vi.fn(),
+    saveFile: vi.fn().mockReturnValue('/data/uploads/test-file.txt'),
+    deleteFile: vi.fn(),
+    readFile,
+    // The extraction path reads without blocking; the tests keep driving `readFile`.
+    readStoredFile: vi.fn(async (storagePath: string) => readFile(storagePath)),
+  };
+});
 
 const { readFile } = (await vi.importMock('../../../common/utilities')) as {
   readFile: Mock;

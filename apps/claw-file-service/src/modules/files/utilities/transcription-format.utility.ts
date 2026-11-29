@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from '../../../common/utilities/trim-trailing-slashes.utility';
 import { GEMINI_OPENAI_COMPAT_SUFFIX } from '../constants/transcription.constants';
 
 /**
@@ -8,7 +9,7 @@ import { GEMINI_OPENAI_COMPAT_SUFFIX } from '../constants/transcription.constant
  * connector config — changing it there would break every existing chat call.
  */
 export function toGeminiNativeBaseUrl(baseUrl: string): string {
-  const trimmed = baseUrl.replace(/\/+$/, '');
+  const trimmed = trimTrailingSlashes(baseUrl);
   return trimmed.endsWith(GEMINI_OPENAI_COMPAT_SUFFIX)
     ? trimmed.slice(0, -GEMINI_OPENAI_COMPAT_SUFFIX.length)
     : trimmed;
@@ -27,9 +28,9 @@ export function audioFilenameForMimeType(mimeType: string): string {
   return `audio.${extension.toLowerCase()}`;
 }
 
-/** Trims the trailing slashes an operator-typed base URL often carries. */
+/** Trims the trailing slashes an operator-typed base URL often carries (a loop, never a regex). */
 export function normalizeBaseUrl(baseUrl: string): string {
-  return baseUrl.replace(/\/+$/, '');
+  return trimTrailingSlashes(baseUrl);
 }
 
 /**

@@ -28,8 +28,10 @@ import {
   readFile,
   saveFile,
   sendStoredFile,
+  writeStoredFile,
 } from '../../../common/utilities';
 import { resolveUploadMimeType } from '../../../common/utilities/archive-format.utility';
+import { wholeFileMemoryBudget } from '../../../common/utilities/whole-file-memory-budget.utility';
 import {
   documentTextExtension,
   extractTextFromDocument,
@@ -72,6 +74,7 @@ import {
 } from '../types/internal-file.types';
 import {
   ALLOWED_MIME_TYPES,
+  type CreateFileData,
   type ExtractedTextResult,
   type FileRow,
   MAX_FILE_SIZE,
@@ -114,35 +117,38 @@ export class FilesService {
    * claw-workspace-service for Gmail attachments. Runs the full
    * FileSecurityManager pipeline (ClamAV + magic byte + extension blocklist).
    */
-  async createInternalFile(body: CreateInternalFileBody): Promise<File> {
+  async createInternalFile(body: CreateInternalFileBody): Promise<FileRow> {
     this.logger.log(
       `createInternalFile: ingest "${body.filename}" mimeType=${body.mimeType} sourceObjectId=${body.sourceWorkspaceObjectId ?? 'none'}`,
     );
     this.validateMimeType(body.mimeType);
     const buffer = Buffer.from(body.contentBase64, 'base64');
     this.validateFileSize(buffer.length);
-    const declaredMimeType = await resolveUploadMimeType(body.mimeType, buffer);
-    await this.runSecurityChecks(body.filename, declaredMimeType, buffer);
-    // HEIC / AVIF / TIFF / BMP are stored as the JPEG every model can read.
-    const stored = await normalizeImageUpload({
-      filename: body.filename,
-      mimeType: declaredMimeType,
-      buffer,
+    return this.withinMemoryBudget(body.filename, buffer.length, async () => {
+      const declaredMimeType = await resolveUploadMimeType(body.mimeType, buffer);
+      await this.runSecurityChecks(body.filename, declaredMimeType, buffer);
+      // HEIC / AVIF / TIFF / BMP are stored as the JPEG every model can read.
+      const stored = await normalizeImageUpload({
+        filename: body.filename,
+        mimeType: declaredMimeType,
+        buffer,
+      });
+      const safeName = this.fileSecurityManager.getSanitizedFilename(stored.filename);
+      // Written without blocking, like every upload: a synchronous write stalls every request.
+      const storagePath = await writeStoredFile(`${String(Date.now())}-${safeName}`, stored.buffer);
+      const file = await this.filesRepository.create({
+        userId: body.userId,
+        filename: safeName,
+        mimeType: stored.mimeType,
+        sizeBytes: stored.buffer.length,
+        storagePath,
+        content: stored.converted ? stored.buffer.toString('base64') : body.contentBase64,
+        retentionExpiresAt: this.computeRetentionExpiry(),
+      });
+      this.publishUploadCompleted(file);
+      this.startExtraction(file);
+      return file;
     });
-    const safeName = this.fileSecurityManager.getSanitizedFilename(stored.filename);
-    const storagePath = saveFile(`${String(Date.now())}-${safeName}`, stored.buffer);
-    const file = await this.filesRepository.create({
-      userId: body.userId,
-      filename: safeName,
-      mimeType: stored.mimeType,
-      sizeBytes: stored.buffer.length,
-      storagePath,
-      content: stored.converted ? stored.buffer.toString('base64') : body.contentBase64,
-      retentionExpiresAt: this.computeRetentionExpiry(),
-    });
-    this.publishUploadCompleted(file);
-    this.startExtraction(file);
-    return file;
   }
 
   async uploadFile(userId: string, dto: UploadFileDto): Promise<OwnerFileView> {
@@ -195,20 +201,46 @@ export class FilesService {
    * Reassembles every chunk and runs the SAME security + persistence pipeline
    * as a single-shot upload — a payload split across chunk boundaries is
    * scanned whole, never per-chunk.
+   *
+   * The row is written after `prepareChunkedUpload` has returned, so the
+   * reassembled bytes are already unreachable while the base64 copy goes to the
+   * database: only one whole copy of the file is held per upload at that point.
    */
   async completeChunkedUpload(userId: string, uploadId: string): Promise<OwnerFileView> {
-    const { manifest, buffer } = this.chunkedUploadManager.reassemble(userId, uploadId);
+    // Reading the pieces, the checks and the database write each hold the whole file; finishing
+    // several large uploads together peaked the service near 1.5 GB. This one waits for its place
+    // in the memory budget BEFORE any piece is read (a stranger's session throws here, as before).
+    const sizeBytes = this.chunkedUploadManager.declaredSizeBytes(userId, uploadId);
+    return this.withinMemoryBudget(uploadId, sizeBytes, async () => {
+      const record = await this.prepareChunkedUpload(userId, uploadId);
+      return toOwnerFileView(await this.saveUploadRecord(record));
+    });
+  }
+
+  private withinMemoryBudget<T>(
+    label: string,
+    sizeBytes: number,
+    task: () => Promise<T>,
+  ): Promise<T> {
+    if (wholeFileMemoryBudget.wouldWait(sizeBytes)) {
+      this.logger.log(
+        `withinMemoryBudget: ${label} (${String(sizeBytes)} bytes) waits for memory, ${String(wholeFileMemoryBudget.queued)} already queued`,
+      );
+    }
+    return wholeFileMemoryBudget.run(sizeBytes, task);
+  }
+
+  /**
+   * A missing, unfinished or someone else's session throws in `reassemble` and is
+   * kept, as before; once the bytes are read, the session goes whatever happens next.
+   */
+  private async prepareChunkedUpload(userId: string, uploadId: string): Promise<CreateFileData> {
+    const { manifest, buffer } = await this.chunkedUploadManager.reassemble(userId, uploadId);
     this.logger.log(
       `completeChunkedUpload: reassembled ${String(manifest.totalChunks)} chunks for "${manifest.filename}" (${String(buffer.length)} bytes)`,
     );
     try {
-      const file = await this.persistUploadedFile(
-        userId,
-        manifest.filename,
-        manifest.mimeType,
-        buffer,
-      );
-      return toOwnerFileView(file);
+      return await this.prepareUpload(userId, manifest.filename, manifest.mimeType, buffer);
     } finally {
       this.chunkedUploadManager.cleanup(uploadId);
     }
@@ -220,7 +252,21 @@ export class FilesService {
     filename: string,
     declaredMimeType: string,
     contentBuffer: Buffer,
-  ): Promise<File> {
+  ): Promise<FileRow> {
+    return this.withinMemoryBudget(filename, contentBuffer.length, async () =>
+      this.saveUploadRecord(
+        await this.prepareUpload(userId, filename, declaredMimeType, contentBuffer),
+      ),
+    );
+  }
+
+  /** Resolve mime, scan, store the bytes on disk; returns the row to create, base64 copy included. */
+  private async prepareUpload(
+    userId: string,
+    filename: string,
+    declaredMimeType: string,
+    contentBuffer: Buffer,
+  ): Promise<CreateFileData> {
     this.publishUploadStarted({
       fileId: '',
       userId,
@@ -242,26 +288,28 @@ export class FilesService {
       mimeType: resolvedMimeType,
       buffer: contentBuffer,
     });
-    const mimeType = stored.mimeType;
     const safeName = this.fileSecurityManager.getSanitizedFilename(stored.filename);
-    const storagePath = saveFile(`${String(Date.now())}-${safeName}`, stored.buffer);
-
-    const file = await this.filesRepository.create({
+    // Written without blocking: a synchronous 45 MB write stalled every other request.
+    const storagePath = await writeStoredFile(`${String(Date.now())}-${safeName}`, stored.buffer);
+    return {
       userId,
       filename: safeName,
-      mimeType,
+      mimeType: stored.mimeType,
       sizeBytes: stored.buffer.length,
       storagePath,
       content: stored.buffer.length > 0 ? stored.buffer.toString('base64') : null,
       retentionExpiresAt: this.computeRetentionExpiry(),
-    });
+    };
+  }
 
+  /** Create the row, then publish and start extraction, as every upload path does. */
+  private async saveUploadRecord(record: CreateFileData): Promise<FileRow> {
+    const file = await this.filesRepository.create(record);
     this.logger.log(
-      `persistUploadedFile: uploaded file ${file.id} "${safeName}" (security checks passed)`,
+      `persistUploadedFile: uploaded file ${file.id} "${file.filename}" (security checks passed)`,
     );
     this.publishUploadCompleted(file);
     this.startExtraction(file);
-
     return file;
   }
 
@@ -311,7 +359,7 @@ export class FilesService {
   // FILE_UPLOADED (deprecated, kept for one release cycle). New consumers
   // should subscribe to FILE_UPLOAD_COMPLETED; existing consumers continue to
   // work without changes.
-  private publishUploadCompleted(file: File): void {
+  private publishUploadCompleted(file: FileRow): void {
     // The new + legacy payload shapes share the same field set (alias type in
     // shared-types). threadId is unknown at this layer — pass empty string.
     const completedPayload: FileUploadCompletedPayload = {
@@ -556,7 +604,11 @@ export class FilesService {
   // Published by user-driven deletes (reason='USER'). The retention sweeper
   // publishes its own FILE_DELETED via the FileRetentionSweeperManager so
   // every delete path lands a single canonical event in the audit trail.
-  private publishFileDeleted(file: File, deletedBy: string, reason: FileDeletionReason): void {
+  private publishFileDeleted(
+    file: OwnerFileView,
+    deletedBy: string,
+    reason: FileDeletionReason,
+  ): void {
     const payload: FileDeletedPayload = {
       fileId: file.id,
       userId: file.userId,

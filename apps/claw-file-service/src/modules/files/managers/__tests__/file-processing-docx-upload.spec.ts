@@ -17,6 +17,7 @@ import { OOXML_MAX_UNCOMPRESSED_ENTRY_BYTES } from '../../constants/ooxml.consta
 
 vi.mock('../../../../common/utilities', () => ({
   readFile: vi.fn(() => Buffer.from('docx-bytes')),
+  readStoredFile: vi.fn(async () => Buffer.from('docx-bytes')),
 }));
 // The dependency is gone from package.json; the mock only proves nothing reaches
 // for it, so it must not need the package to resolve.

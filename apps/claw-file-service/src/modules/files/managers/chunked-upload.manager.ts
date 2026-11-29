@@ -205,11 +205,30 @@ export class ChunkedUploadManager {
     };
   }
 
-  /** Reassembles every chunk in order and returns the manifest + the whole buffer. Caller finalizes and calls cleanup(). */
-  reassemble(
+  /**
+   * The size the session declared, for the caller that must find a place in the memory budget
+   * before `reassemble` reads the file. Throws what `reassemble` throws for a missing session or
+   * someone else's, so the answer to a stranger is the same.
+   */
+  declaredSizeBytes(userId: string, uploadId: string): number {
+    const manifest = this.readManifest(uploadId);
+    this.assertOwner(manifest, userId);
+    return manifest.sizeBytes;
+  }
+
+  /**
+   * Reassembles every chunk in order and returns the manifest + the whole buffer. Caller
+   * finalizes and calls cleanup().
+   *
+   * The chunk sizes are summed from the directory first, so a size mismatch is refused before a
+   * byte is read, and the file is read straight into ONE buffer of its exact size, one chunk at a
+   * time and without blocking (2026-11-29). Reading every chunk and then `Buffer.concat` held the
+   * file twice, in synchronous reads that stalled every other request.
+   */
+  async reassemble(
     userId: string,
     uploadId: string,
-  ): { manifest: ChunkedUploadManifest; buffer: Buffer } {
+  ): Promise<{ manifest: ChunkedUploadManifest; buffer: Buffer }> {
     const manifest = this.readManifest(uploadId);
     this.assertOwner(manifest, userId);
     if (manifest.receivedChunks.length !== manifest.totalChunks) {
@@ -219,14 +238,36 @@ export class ChunkedUploadManager {
         HttpStatus.CONFLICT,
       );
     }
-    const parts: Buffer[] = [];
-    for (let index = 0; index < manifest.totalChunks; index += 1) {
-      parts.push(fs.readFileSync(this.chunkPath(uploadId, index)));
-    }
-    const buffer = Buffer.concat(parts);
-    if (buffer.length !== manifest.sizeBytes) {
+    const chunkPaths = Array.from({ length: manifest.totalChunks }, (_, index) =>
+      this.chunkPath(uploadId, index),
+    );
+    const sizes = await Promise.all(
+      chunkPaths.map(async (chunkPath) => (await fs.promises.stat(chunkPath)).size),
+    );
+    const totalBytes = sizes.reduce((sum, size) => sum + size, 0);
+    if (totalBytes !== manifest.sizeBytes) {
       throw new BusinessException(
-        `Reassembled size ${String(buffer.length)} does not match declared size ${String(manifest.sizeBytes)}`,
+        `Reassembled size ${String(totalBytes)} does not match declared size ${String(manifest.sizeBytes)}`,
+        'FILE_SIZE_MISMATCH',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    const buffer = Buffer.alloc(totalBytes);
+    let offset = 0;
+    for (const chunkPath of chunkPaths) {
+      const chunk = await fs.promises.readFile(chunkPath);
+      if (offset + chunk.length > totalBytes) {
+        throw new BusinessException(
+          `Upload session ${uploadId} changed while it was being reassembled`,
+          'FILE_SIZE_MISMATCH',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      offset += chunk.copy(buffer, offset);
+    }
+    if (offset !== totalBytes) {
+      throw new BusinessException(
+        `Upload session ${uploadId} changed while it was being reassembled`,
         'FILE_SIZE_MISMATCH',
         HttpStatus.BAD_REQUEST,
       );

@@ -3,6 +3,7 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { AppConfig } from '../../../app/config/app.config';
 import { BusinessException } from '../../../common/errors';
 import { type PaginatedResult } from '../../../common/types';
+import { trimTrailingSlashes } from '../../../common/utilities/trim-trailing-slashes.utility';
 import { MAX_ARTIFACT_BYTES, PUBLIC_ARTIFACT_PATH } from '../constants/artifact.constants';
 import { type PublishArtifactDto } from '../dto/publish-artifact.dto';
 import { ArtifactErrorCode } from '../enums/artifact-error-code.enum';
@@ -141,7 +142,7 @@ export class ArtifactsService {
 
   /** Built from configuration, never from a request Host header. */
   private publicUrl(publicId: string): string {
-    const origin = AppConfig.get().PUBLIC_SITE_URL.replace(/\/+$/u, '');
+    const origin = trimTrailingSlashes(AppConfig.get().PUBLIC_SITE_URL);
     return `${origin}${PUBLIC_ARTIFACT_PATH}/${publicId}`;
   }
 }

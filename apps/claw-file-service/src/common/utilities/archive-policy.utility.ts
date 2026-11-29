@@ -21,6 +21,9 @@ import type {
   ZipExtractionContext,
   ZipExtractionThresholds,
 } from '../../modules/files/types/zip-expansion.types';
+import { displayEntryName } from './display-entry-name.utility';
+import { buildLinkPathIndex, findShadowingLink } from './link-shadowing.utility';
+import { trimTrailingSlashes } from './trim-trailing-slashes.utility';
 
 const logger = new Logger('ArchivePolicy');
 
@@ -78,17 +81,18 @@ function rejectLinkShadowing(entries: ReadonlyArray<ArchiveEntryHeader>): void {
   if (linkPaths.size === 0) {
     return;
   }
+  const linkIndex = buildLinkPathIndex(linkPaths);
   for (const entry of entries) {
     if (entry.isLink === true || entry.isSpecialFile === true) {
       continue;
     }
-    const shadowed = pathAndAncestors(normalizedEntryPath(entry.name)).find((candidate) =>
-      linkPaths.has(candidate),
-    );
+    const shadowed = findShadowingLink(normalizedEntryPath(entry.name), linkIndex);
     if (shadowed !== undefined) {
-      logger.warn(`rejectLinkShadowing: "${entry.name}" is written through link "${shadowed}"`);
+      logger.warn(
+        `rejectLinkShadowing: "${displayEntryName(entry.name)}" is written through link "${displayEntryName(shadowed)}"`,
+      );
       throw new BusinessException(
-        `Archive entry "${entry.name}" would be written through the link "${shadowed}"`,
+        `Archive entry "${displayEntryName(entry.name)}" would be written through the link "${displayEntryName(shadowed)}"`,
         ZIP_PATH_TRAVERSAL_ERROR_CODE,
         HttpStatus.BAD_REQUEST,
       );
@@ -96,16 +100,11 @@ function rejectLinkShadowing(entries: ReadonlyArray<ArchiveEntryHeader>): void {
   }
 }
 
-/** `a/b/c` → `['a/b/c', 'a/b', 'a']`. */
-function pathAndAncestors(entryPath: string): string[] {
-  const segments = entryPath.split('/');
-  return segments.map((_segment, index) => segments.slice(0, segments.length - index).join('/'));
-}
-
+// Both steps are linear in the name (2026-11-29). A trailing `/\/+$/` was quadratic on a run of
+// slashes that does not reach the end, and listing every ancestor (`a/b/c`, `a/b`, `a`) as a string
+// cost length times depth: a 65,535-character `a/a/a/…` took 5.3 s and 1 GB of heap.
 function normalizedEntryPath(rawName: string): string {
-  return toArchivePath(rawName)
-    .replace(/^(\.\/)+/, '')
-    .replace(/\/+$/, '');
+  return trimTrailingSlashes(toArchivePath(rawName).replace(/^(\.\/)+/, ''));
 }
 
 function rejectUnsafePath(rawName: string): void {
@@ -119,9 +118,11 @@ function rejectUnsafePath(rawName: string): void {
     rawName.startsWith('\\') ||
     /^[a-zA-Z]:[/\\]/.test(rawName)
   ) {
-    logger.warn(`rejectUnsafePath: traversal/absolute path entry blocked — "${rawName}"`);
+    logger.warn(
+      `rejectUnsafePath: traversal/absolute path entry blocked — "${displayEntryName(rawName)}"`,
+    );
     throw new BusinessException(
-      `Archive contains unsafe entry path: ${rawName}`,
+      `Archive contains unsafe entry path: ${displayEntryName(rawName)}`,
       ZIP_PATH_TRAVERSAL_ERROR_CODE,
       HttpStatus.BAD_REQUEST,
     );
@@ -135,10 +136,10 @@ function rejectBombRatio(entry: ArchiveEntryHeader, thresholds: ZipExtractionThr
   const ratio = entry.size / entry.compressedSize;
   if (ratio > thresholds.compressionRatioThreshold) {
     logger.warn(
-      `rejectBombRatio: entry "${entry.name}" ratio=${String(ratio)} exceeds threshold ${String(thresholds.compressionRatioThreshold)}`,
+      `rejectBombRatio: entry "${displayEntryName(entry.name)}" ratio=${String(ratio)} exceeds threshold ${String(thresholds.compressionRatioThreshold)}`,
     );
     throw new BusinessException(
-      `Archive entry "${entry.name}" has suspicious compression ratio ${String(Math.round(ratio))}:1`,
+      `Archive entry "${displayEntryName(entry.name)}" has suspicious compression ratio ${String(Math.round(ratio))}:1`,
       ZIP_BOMB_RATIO_ERROR_CODE,
       HttpStatus.BAD_REQUEST,
     );
@@ -211,7 +212,7 @@ export function planExtraction(
     if (status === ArchiveEntryStatus.SKIPPED_ENCRYPTED) {
       plan.encryptedEntryCount += 1;
     }
-    logger.warn(`planExtraction: skipping "${entry.name}" status=${status}`);
+    logger.warn(`planExtraction: skipping "${displayEntryName(entry.name)}" status=${status}`);
     plan.skipped.push({ archivePath: toArchivePath(entry.name), sizeBytes: entry.size, status });
   }
   return plan;
@@ -305,9 +306,11 @@ export function resolveSafeOutputPath(destDir: string, rawName: string): string 
   const normalizedRoot = path.resolve(destDir);
   const resolved = path.resolve(normalizedRoot, rawName);
   if (!resolved.startsWith(normalizedRoot + path.sep) && resolved !== normalizedRoot) {
-    logger.error(`resolveSafeOutputPath: resolved="${resolved}" outside root="${normalizedRoot}"`);
+    logger.error(
+      `resolveSafeOutputPath: resolved="${displayEntryName(resolved)}" outside root="${normalizedRoot}"`,
+    );
     throw new BusinessException(
-      `Archive entry path "${rawName}" resolves outside destination`,
+      `Archive entry path "${displayEntryName(rawName)}" resolves outside destination`,
       ZIP_PATH_TRAVERSAL_ERROR_CODE,
       HttpStatus.BAD_REQUEST,
     );
@@ -328,5 +331,7 @@ export function detectMimeFromName(name: string): string {
     return DEFAULT_EXTRACTED_MIME_TYPE;
   }
   const ext = name.slice(dotIdx + 1).toLowerCase();
-  return EXTENSION_TO_MIME[ext] ?? DEFAULT_EXTRACTED_MIME_TYPE;
+  // Own keys only: a bracket read gave `x.constructor` the Object function as its MIME type.
+  const known = Object.entries(EXTENSION_TO_MIME).find(([extension]) => extension === ext);
+  return known?.[1] ?? DEFAULT_EXTRACTED_MIME_TYPE;
 }

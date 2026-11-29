@@ -1,4 +1,5 @@
 import type { SensitivityPattern } from '../types/sensitivity-pattern.types';
+import { findJwtSpans } from '../utilities/jwt-span.utility';
 import { isLuhnValid, looksLikeSecretToken } from '../utilities/sensitivity-validators.utility';
 
 /**
@@ -10,6 +11,10 @@ import { isLuhnValid, looksLikeSecretToken } from '../utilities/sensitivity-vali
  * on ordinary prose: a 40-character run of `[A-Za-z0-9/+]` is any long URL
  * path, and 13–19 digits is any order number. Before the checks, one such false
  * positive in a 45K-char spec replaced the whole memory with a 256-char stub.
+ *
+ * Every pattern here must stay linear on the 250,000-character content cap. The JWT is a scanner
+ * (`findJwtSpans`, the same matches as its old regex) because no regex can skip the restarts
+ * inside one long `eyJ-eyJ-…` run, which cost seconds per create (2026-11-29).
  */
 export const SENSITIVITY_PRE_FILTER_PATTERNS: readonly SensitivityPattern[] = [
   { name: 'aws_access_key', pattern: /\bAKIA[0-9A-Z]{16}\b/g },
@@ -22,9 +27,11 @@ export const SENSITIVITY_PRE_FILTER_PATTERNS: readonly SensitivityPattern[] = [
     name: 'private_key_block',
     pattern: /-----BEGIN (?:RSA|EC|OPENSSH|DSA|PGP)?\s?PRIVATE KEY-----/g,
   },
-  { name: 'jwt', pattern: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g },
+  { name: 'jwt', pattern: findJwtSpans },
   { name: 'ssn_us', pattern: /\b\d{3}-\d{2}-\d{4}\b/g },
-  { name: 'credit_card', pattern: /\b(?:\d[ -]?){13,19}\b/g, accept: isLuhnValid },
+  // `(?:\d[ -]|\d)`, not `(?:\d[ -]?)`: the same two branches in the same order (separator first),
+  // so the same matches, without the nested quantifier security/detect-unsafe-regex refuses.
+  { name: 'credit_card', pattern: /\b(?:\d[ -]|\d){13,19}\b/g, accept: isLuhnValid },
   { name: 'google_api_key', pattern: /\bAIza[0-9A-Za-z_-]{35}\b/g },
   { name: 'github_token', pattern: /\bgh[pousr]_[0-9A-Za-z]{30,}\b/g },
   // Bound the upper repetition to avoid ReDoS (security/detect-unsafe-regex).

@@ -16,6 +16,7 @@ import { extractTextFromImage } from '../../../../common/utilities/ocr-parser.ut
 
 vi.mock('../../../../common/utilities', () => ({
   readFile: vi.fn(() => Buffer.from('pdf-bytes')),
+  readStoredFile: vi.fn(async () => Buffer.from('pdf-bytes')),
 }));
 vi.mock('../../../../common/utilities/pdf-parser.utility', () => ({
   extractTextFromPdf: vi.fn(),

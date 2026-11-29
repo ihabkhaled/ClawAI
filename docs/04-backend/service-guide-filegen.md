@@ -197,3 +197,11 @@ Both title and description are stored. Downloads send `filename=` (ASCII) plus
 Security pass: `scripts/qa-lab/file-pentest.mjs` (31 cases). Model × format
 quality: `scripts/qa-lab/file-model-matrix.mjs`. Both runbooks are in
 `skills/run-the-file-model-matrix.md`.
+
+## Names and titles are trimmed with loops (2026-11-29)
+
+`filenameBase`, `safeDownloadFilename`, `safeSheetName` and `titleFromPrompt` trim their edge characters with
+`trimChars` and `trimEndChars` instead of `[...]+$` regexes, which were quadratic on a long run that does not reach
+the end (a 100,000-character prompt word of dots: about 3.8 s; a 200,000-character name: 17 to 22 s). The answers
+are identical; the four functions are compared with the old code on 8,000 generated inputs each, and a
+200,000-character hostile input now finishes in a few milliseconds.

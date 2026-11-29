@@ -13,12 +13,16 @@ import {
   ANTIVIRUS_UNAVAILABLE_REASON,
 } from '../../../../common/constants/clamav.constants';
 
-vi.mock('../../../../common/utilities', () => ({
-  verifyAccessToken: vi.fn(),
-  saveFile: vi.fn().mockReturnValue('/data/uploads/x.txt'),
-  deleteFile: vi.fn(),
-  readFile: vi.fn(),
-}));
+vi.mock('../../../../common/utilities', () => {
+  const saveFile = vi.fn().mockReturnValue('/data/uploads/x.txt');
+  return {
+    verifyAccessToken: vi.fn(),
+    saveFile,
+    writeStoredFile: vi.fn(async (name: string, content: Buffer) => saveFile(name, content)),
+    deleteFile: vi.fn(),
+    readFile: vi.fn(),
+  };
+});
 
 vi.mock('../../../../app/config/app.config', () => ({
   AppConfig: { get: vi.fn(() => ({ FILE_RETENTION_DAYS: 0 })) },
@@ -60,6 +64,7 @@ describe('FilesService when the antivirus scanner is unavailable', () => {
       { publish: vi.fn() } as never,
       { runAllChecks, getSanitizedFilename: vi.fn((name: string) => name) } as never,
       {
+        declaredSizeBytes: vi.fn().mockReturnValue(1),
         reassemble: vi.fn(() => ({
           manifest: { filename: 'big.txt', mimeType: 'text/plain', totalChunks: 2 },
           buffer: TEXT,

@@ -51,12 +51,36 @@ function tarHeader(entry: TarFixtureEntry, size: number): Buffer {
   return header;
 }
 
-/** A POSIX ustar archive. */
+/** One PAX record, `<length> <key>=<value>\n`, where the length counts its own digits. */
+function paxRecord(key: string, value: string): Buffer {
+  const body = ` ${key}=${value}\n`;
+  const bodyBytes = Buffer.byteLength(body);
+  let length = bodyBytes + 1;
+  while (String(length).length + bodyBytes !== length) {
+    length = String(length).length + bodyBytes;
+  }
+  return Buffer.from(`${String(length)}${body}`);
+}
+
+/** A name longer than ustar's 100 bytes goes in a PAX extended header (`x`) before its entry. */
+function paxHeaderFor(entry: TarFixtureEntry): Buffer[] {
+  if (Buffer.byteLength(entry.name) <= 100) {
+    return [];
+  }
+  const record = paxRecord('path', entry.name);
+  return [
+    tarHeader({ name: 'PaxHeader', type: 'x' }, record.length),
+    record,
+    Buffer.alloc((TAR_BLOCK - (record.length % TAR_BLOCK)) % TAR_BLOCK),
+  ];
+}
+
+/** A POSIX ustar archive (pax for names past 100 bytes). */
 export function buildTar(entries: TarFixtureEntry[]): Buffer {
   const parts: Buffer[] = [];
   for (const entry of entries) {
     const data = Buffer.from(entry.data ?? '');
-    parts.push(tarHeader(entry, data.length));
+    parts.push(...paxHeaderFor(entry), tarHeader(entry, data.length));
     if (data.length > 0) {
       parts.push(data, Buffer.alloc((TAR_BLOCK - (data.length % TAR_BLOCK)) % TAR_BLOCK));
     }

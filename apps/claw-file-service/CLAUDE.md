@@ -545,3 +545,39 @@ A Gemini transcription holds `seconds * 32` as `audioPromptTokens` and settles o
   `CHUNK_PREVIEW_MAX_CHARS` (200,000) with `truncated` on the cut piece. chat-service reads the
   internal routes, which are unchanged.
 - Production before this: the list answered 41-113 MB and the app gave up after 30 s.
+
+## Whole files wait for memory, and names are trimmed by loops (2026-11-29)
+
+- **A byte budget for whole files.** Finishing an upload and extracting its text each hold the whole file
+  several times over: the bytes, the base64 copy for `content`, the decoded text, and the copies the
+  database driver makes while it writes either. Six 45 MB uploads finishing together peaked the service
+  near 1.5 GB. All of that work now runs inside `wholeFileMemoryBudget`
+  (`common/utilities/whole-file-memory-budget.utility.ts`, a `ByteBudget`, 64 MiB: one file of any size up to
+  the 50 MB cap or two of up to 32 MB; files under 1 MiB never wait): `completeChunkedUpload` (it asks `ChunkedUploadManager.declaredSizeBytes` first, so nothing is read
+  while it waits), `persistUploadedFile`, `createInternalFile` and `FileProcessingManager.extractAndStore`.
+  Waiting is first come, first served; a file bigger than the budget runs alone; a file that has waited
+  90 s starts anyway (`WHOLE_FILE_MEMORY_MAX_WAIT_MS`), so one stuck place cannot stop every later upload.
+  A new path that holds a whole file in memory must go through it. Nothing stored or returned changes,
+  only when each file runs. Measured with `scripts/qa/stress-files.mjs`: six 45 MB uploads at once peaked
+  at 1534 MiB before and 629 MiB after, and the Files list answered in p95 125 ms during them (was 723 ms).
+- **One copy while reassembling.** `reassemble` is async: it adds up the chunk sizes on disk first (a size
+  mismatch is refused before a byte is read), then reads each chunk into ONE buffer of the exact size.
+  It no longer reads every chunk and joins them with `Buffer.concat`, which held the file twice.
+- **Async disk for uploads.** `writeStoredFile` and `readStoredFile` are the promise twins of `saveFile` and
+  `readFile` (same root check, same name rules). Generated audio and video and share copies still use the
+  synchronous pair.
+- **Writes never read the row back.** `create` omits `content`; the status, extraction, child and archive
+  metadata writes select the id only; `delete` omits `content` and `extractedText`. No caller read those
+  columns back, and each read pulled the whole base64 or text through the driver.
+- **Names from an upload are never trimmed with a regex.** `trimTrailingSlashes` replaces `/\/+$/` (archive
+  entry names, base URLs, the public site URL), `trailingPartNumber` replaces `/(\d+)\.xml$/`, and
+  `findShadowingLink` (a rolling hash over the path, every hit confirmed by comparing the text) replaces
+  building every ancestor of an entry path as a string. A 200,000-slash entry name took 17 s, and a
+  65,535-character `a/a/a/...` name took 5.3 s and 1 GB of heap. Specs in `common/utilities/__tests__`
+  compare each with the old code on generated inputs and time 200,000 hostile characters.
+- **A message or log line that names an archive entry uses `displayEntryName`** (200 characters plus the
+  length), never the raw name: policy refusals, the listing parser, `resolveSafeOutputPath`,
+  `collectedSkipStatus` and the OOXML size errors all do. `extractionError` is handed to the model by chat,
+  so a 200,000-character name must not reach it. `seven-zip-extraction.utility.ts` joined
+  `archive-policy.utility.ts` in the `security/detect-non-literal-fs-filename` waiver (eslint.config.mjs): its
+  paths are the stored temp archive or `resolveSafeOutputPath`-confined staging paths.

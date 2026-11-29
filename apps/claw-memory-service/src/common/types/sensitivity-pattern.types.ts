@@ -1,7 +1,12 @@
+import type { TextSpanFinder } from './text-span.types';
+
 export type SensitivityPattern = {
   name: string;
-  /** Must carry the `g` flag: every occurrence is masked, not only the first. */
-  pattern: RegExp;
+  /**
+   * Every occurrence is masked, not only the first: a RegExp must carry the `g` flag. A finder
+   * replaces a regex that can only scan the shape in quadratic time (the JWT, 2026-11-29).
+   */
+  pattern: RegExp | TextSpanFinder;
   /** Second-stage check for patterns that also match ordinary prose. */
   accept?: (match: string) => boolean;
 };

@@ -1,3 +1,4 @@
+import { trimChars } from '../../../common/utilities/trim-chars.utility';
 import { LOCAL_TOOL_NAME_MAX } from '../constants/mcp.constants';
 
 /**
@@ -7,11 +8,12 @@ import { LOCAL_TOOL_NAME_MAX } from '../constants/mcp.constants';
  * caller keeps the first and skips the rest.
  */
 export function toLocalToolName(remoteName: string): string | null {
-  const folded = remoteName
+  const collapsed = remoteName
     .toLowerCase()
     .replaceAll(/[^a-z0-9_]/g, '_')
     .replaceAll(/_+/g, '_')
-    .slice(0, LOCAL_TOOL_NAME_MAX)
-    .replaceAll(/^_+|_+$/g, '');
+    .slice(0, LOCAL_TOOL_NAME_MAX);
+  // A loop, not /^_+|_+$/g: the same result, linear on any input (the slice keeps it short today).
+  const folded = trimChars(collapsed, '_');
   return folded === '' ? null : folded;
 }

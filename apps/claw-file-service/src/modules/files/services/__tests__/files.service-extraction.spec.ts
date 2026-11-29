@@ -16,12 +16,16 @@ import { type FileSecurityManager } from '../../managers/file-security.manager';
 import { type FileProcessingContract } from '../../types/zip-expansion.types';
 import { type File } from '../../../../generated/prisma';
 
-vi.mock('../../../../common/utilities', () => ({
-  verifyAccessToken: vi.fn(),
-  saveFile: vi.fn().mockReturnValue('/data/files/stored'),
-  deleteFile: vi.fn(),
-  readFile: vi.fn().mockReturnValue(Buffer.from('bytes')),
-}));
+vi.mock('../../../../common/utilities', () => {
+  const saveFile = vi.fn().mockReturnValue('/data/files/stored');
+  return {
+    verifyAccessToken: vi.fn(),
+    saveFile,
+    writeStoredFile: vi.fn(async (name: string, content: Buffer) => saveFile(name, content)),
+    deleteFile: vi.fn(),
+    readFile: vi.fn().mockReturnValue(Buffer.from('bytes')),
+  };
+});
 
 vi.mock('../../../../app/config/app.config', () => ({
   AppConfig: {
@@ -105,6 +109,7 @@ describe('FilesService extraction wiring', () => {
         receiveChunk: vi.fn(),
         getStatus: vi.fn(),
         reassemble: vi.fn(),
+        declaredSizeBytes: vi.fn().mockReturnValue(1),
         cleanup: vi.fn(),
       } as never,
       processing,

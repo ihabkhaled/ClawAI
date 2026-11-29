@@ -3,6 +3,8 @@ import {
   MAX_DOWNLOAD_FILENAME_LENGTH,
   SAFE_FILENAME_PATTERN,
 } from '../constants/file-asset.constants';
+import { DOWNLOAD_FILENAME_EDGE_CHARS } from '../constants/name-trim.constants';
+import { trimChars } from '../../../common/utilities/trim-chars.utility';
 import { filenameBase } from './file-identity.utility';
 import type {
   AssetExpiryFields,
@@ -21,12 +23,14 @@ export function fileAssetDownloadPath(generationId: string, assetId: string): st
  * format implies, never one the model or user typed.
  */
 export function safeDownloadFilename(requested: string | null, extension: string): string {
-  const base = (requested ?? '')
+  const cleaned = (requested ?? '')
     .replace(/\.[A-Za-z0-9]{1,8}$/u, '')
     .replace(SAFE_FILENAME_PATTERN, '-')
-    .replaceAll(/-{2,}/gu, '-')
-    .replaceAll(/^[-. ]+|[-. ]+$/gu, '')
-    .slice(0, MAX_DOWNLOAD_FILENAME_LENGTH);
+    .replaceAll(/-{2,}/gu, '-');
+  const base = trimChars(cleaned, DOWNLOAD_FILENAME_EDGE_CHARS).slice(
+    0,
+    MAX_DOWNLOAD_FILENAME_LENGTH,
+  );
   return `${base.length > 0 ? base : 'claw-file'}.${extension}`;
 }
 

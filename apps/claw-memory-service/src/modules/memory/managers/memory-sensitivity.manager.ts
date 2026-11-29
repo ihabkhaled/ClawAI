@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { MemorySensitivity } from '../../../generated/prisma';
 import { SENSITIVITY_SOFT_HINTS } from '../../../common/constants/memory-sensitivity.constants';
+import { firstJsonObjectText } from '../../../common/utilities/first-json-object-text.utility';
 import { maskSecrets } from '../../../common/utilities/mask-secrets.utility';
 import {
   SENSITIVITY_CLASSIFIER_MAX_INPUT,
@@ -108,13 +109,14 @@ export class MemorySensitivityManager {
   }
 
   private parseClassifierResponse(raw: string, fallback: SensitivityVerdict): SensitivityVerdict {
-    const jsonMatch = raw.match(/\{[\s\S]*?\}/);
-    if (!jsonMatch) {
+    // Index lookups, not /\{[\s\S]*?\}/: the regex was quadratic on a long reply with no `}`.
+    const objectText = firstJsonObjectText(raw);
+    if (objectText === null) {
       return fallback;
     }
     let parsed: unknown;
     try {
-      parsed = JSON.parse(jsonMatch[0]);
+      parsed = JSON.parse(objectText);
     } catch {
       return fallback;
     }

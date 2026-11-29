@@ -18,6 +18,7 @@ import {
 } from '../../modules/files/constants/archive-formats.constants';
 import type { SevenZipListingBlock } from '../../modules/files/types/archive-engine.types';
 import type { ArchiveEntryHeader } from '../../modules/files/types/zip-expansion.types';
+import { displayEntryName } from './display-entry-name.utility';
 
 // Turns `7z l -slt` text into the entry headers the archive policy decides on.
 //
@@ -127,11 +128,13 @@ function parseListingNumber(text: string, entryName: string): number {
     return 0;
   }
   if (!/^\d+$/.test(text)) {
-    throw invalidListing(`entry "${entryName}" has a malformed size "${text.slice(0, 40)}"`);
+    throw invalidListing(
+      `entry "${displayEntryName(entryName)}" has a malformed size "${text.slice(0, 40)}"`,
+    );
   }
   const value = Number(text);
   if (!Number.isSafeInteger(value)) {
-    throw invalidListing(`entry "${entryName}" declares an impossible size`);
+    throw invalidListing(`entry "${displayEntryName(entryName)}" declares an impossible size`);
   }
   return value;
 }

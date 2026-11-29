@@ -13061,11 +13061,11 @@
       },
       "claw-file-generation-service": {
         "runner": "vitest",
-        "testFiles": 21
+        "testFiles": 22
       },
       "claw-file-service": {
         "runner": "vitest",
-        "testFiles": 91
+        "testFiles": 98
       },
       "claw-frontend": {
         "runner": "vitest",
@@ -13089,7 +13089,7 @@
       },
       "claw-memory-service": {
         "runner": "vitest",
-        "testFiles": 27
+        "testFiles": 30
       },
       "claw-ollama-service": {
         "runner": "vitest",
@@ -13101,7 +13101,7 @@
       },
       "claw-plugin-service": {
         "runner": "vitest",
-        "testFiles": 94
+        "testFiles": 95
       },
       "claw-research-service": {
         "runner": "vitest",
@@ -14011,7 +14011,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3274,
+    "totalTestFiles": 3286,
     "workspaceCount": 29
   }
 }

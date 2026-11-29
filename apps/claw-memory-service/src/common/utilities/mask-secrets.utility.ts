@@ -1,5 +1,6 @@
 import { SENSITIVITY_PRE_FILTER_PATTERNS } from '../constants/memory-sensitivity.constants';
 import type { MaskSecretsResult } from '../types/sensitivity-pattern.types';
+import { replaceSpans } from './replace-spans.utility';
 
 /** Length-preserving mask: keeps 2 leading and 4 trailing characters. */
 function mask(match: string): string {
@@ -19,11 +20,15 @@ export function maskSecrets(content: string): MaskSecretsResult {
   let masked = content;
   for (const { name, pattern, accept } of SENSITIVITY_PRE_FILTER_PATTERNS) {
     let hit = false;
-    masked = masked.replaceAll(pattern, (match) => {
+    const replace = (match: string): string => {
       if (accept !== undefined && !accept(match)) return match;
       hit = true;
       return mask(match);
-    });
+    };
+    masked =
+      typeof pattern === 'function'
+        ? replaceSpans(masked, pattern(masked), replace)
+        : masked.replaceAll(pattern, replace);
     if (hit) matched.push(name);
   }
   return { masked, matched };

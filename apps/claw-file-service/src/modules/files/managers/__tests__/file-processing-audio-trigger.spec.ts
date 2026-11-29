@@ -16,6 +16,7 @@ import { type File, FileIngestionStatus } from '../../../../generated/prisma';
 
 vi.mock('../../../../common/utilities', () => ({
   readFile: vi.fn(() => Buffer.from('binary-audio-bytes')),
+  readStoredFile: vi.fn(async () => Buffer.from('binary-audio-bytes')),
 }));
 
 vi.mock('../../../../app/config/app.config', () => ({

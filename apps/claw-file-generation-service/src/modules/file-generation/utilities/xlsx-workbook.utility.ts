@@ -12,9 +12,11 @@ import {
   XLSX_MAX_SHEET_NAME,
   XLSX_MAX_SHEETS,
   XLSX_MIN_COLUMN_WIDTH,
+  XLSX_SHEET_NAME_EDGE_CHARS,
   XLSX_SHEET_NAME_FORBIDDEN,
   XML_INVALID_CODE_POINTS,
 } from '../constants/document-render.constants';
+import { trimChars } from '../../../common/utilities/trim-chars.utility';
 import { BlockKind } from '../enums/document-node.enum';
 import type { DocumentBlock, DocumentMeta, TableBlock } from '../types/markdown-document.types';
 import type { SheetSpec } from '../types/office-document.types';
@@ -88,10 +90,12 @@ export function columnName(index: number): string {
 
 /** A sheet name Excel accepts: no []:*?/\, not blank, at most 31 characters. */
 export function safeSheetName(name: string): string {
-  const cleaned = name
-    .replaceAll(XLSX_SHEET_NAME_FORBIDDEN, ' ')
-    .replaceAll(/^'+|'+$/gu, '')
-    .trim();
+  // A loop, not /^'+|'+$/gu: the name is a model's heading, and the regex was quadratic on a long
+  // apostrophe run that does not reach the end.
+  const cleaned = trimChars(
+    name.replaceAll(XLSX_SHEET_NAME_FORBIDDEN, ' '),
+    XLSX_SHEET_NAME_EDGE_CHARS,
+  ).trim();
   return (cleaned.length > 0 ? cleaned : 'Sheet').slice(0, XLSX_MAX_SHEET_NAME);
 }
 

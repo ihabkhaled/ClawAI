@@ -131,3 +131,13 @@ When the chat service assembles context, it calls the memory service's internal 
 
 - `POST /api/v1/internal/memories/save-from-chat` `{ userId, type, content, sourceThreadId, sourceMessageId }` → `{ memory, created }`. Idempotent: an existing memory with the same `(userId, sourceMessageId)` is returned. Same masking, plan gate and item limit as a manual create.
 - `POST /api/v1/internal/context-packs/save-from-chat` `{ userId, name, content, sourceMessageId }` → `{ created, packId, name }`. Creates a USER-scope pack (on for every chat) with one MARKDOWN item, tagged `chat:<messageId>` as the idempotency key.
+
+## Secret masking and model replies are linear (2026-11-29)
+
+A memory can be 250,000 characters, and `maskSecrets` runs on every create and update. The JWT pattern
+(`eyJ...` three dot-separated runs) was a regex that rescanned a long `eyJ-eyJ-...` run from every `eyJ` and took
+about 20 s; it is now the scanner `findJwtSpans` with the same matches (compared on 6,000 generated inputs).
+`SensitivityPattern.pattern` accepts a regex or a span finder. The card pattern lost its nested quantifier with
+the same matches. The extraction reply's JSON array and the classifier reply's JSON object are cut out by index
+lookups (`outerJsonArrayText`, `firstJsonObjectText`); a 200,000-character reply with no closing bracket used to
+take 7 to 13 s.

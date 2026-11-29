@@ -70,6 +70,8 @@ export const PLAIN_NUMBER_FRACTION = /^\d{1,15}$/u;
 
 /** Excel refuses these in sheet names, and names longer than 31 characters. */
 export const XLSX_SHEET_NAME_FORBIDDEN = /[[\]:*?/\\]/gu;
+/** Excel refuses a sheet name that starts or ends with an apostrophe; those go (trimChars). */
+export const XLSX_SHEET_NAME_EDGE_CHARS = "'";
 export const XLSX_MAX_SHEET_NAME = 31;
 export const XLSX_MAX_SHEETS = 50;
 /** Column width in characters, bounded so one long cell cannot hide the rest. */

@@ -98,3 +98,13 @@ npm run prisma:generate  # Regenerate Prisma client
 
 `toGenerationView` drops `content` (up to 1M characters, fetched by the chat on every generation event),
 and the list query `omit`s it. Internal reads by id still have it.
+
+## Names and titles are trimmed with loops, never regexes (2026-11-29)
+
+`filenameBase`, `safeDownloadFilename`, `safeSheetName` and `titleFromPrompt` trim with `trimChars` and
+`trimEndChars` (`common/utilities/trim-chars.utility.ts`; the characters are in
+`constants/name-trim.constants.ts` and `XLSX_SHEET_NAME_EDGE_CHARS`). They replaced `[...]+$` regexes, which
+are quadratic on a long run that does not reach the end: one word of a 100,000-character prompt made of dots
+took about 3.8 s, a 200,000-character name 17 to 22 s. The results are the same (`__tests__/linear-name-trims.spec.ts`
+compares the four functions with the old code on 8,000 generated inputs each and times 200,000 hostile
+characters). Do not put `x+$` or `^x+|x+$` back on a name, a title or a prompt.

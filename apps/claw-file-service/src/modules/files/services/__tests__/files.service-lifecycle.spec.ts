@@ -23,14 +23,18 @@ import { type FileSecurityManager } from '../../managers/file-security.manager';
 import { FileRetentionSweeperManager } from '../../managers/file-retention-sweeper.manager';
 import { type File, FileIngestionStatus } from '../../../../generated/prisma';
 
-vi.mock('../../../../common/utilities', () => ({
-  verifyAccessToken: vi.fn(),
-  saveFile: vi.fn().mockReturnValue('/data/uploads/test-file.txt'),
-  deleteFile: vi.fn(),
-  readFile: vi.fn().mockReturnValue(Buffer.from('test content')),
-  openStoredFile: vi.fn().mockResolvedValue({ stream: 'stored-stream', sizeBytes: 12 }),
-  sendStoredFile: vi.fn().mockResolvedValue(void 0),
-}));
+vi.mock('../../../../common/utilities', () => {
+  const saveFile = vi.fn().mockReturnValue('/data/uploads/test-file.txt');
+  return {
+    verifyAccessToken: vi.fn(),
+    saveFile,
+    writeStoredFile: vi.fn(async (name: string, content: Buffer) => saveFile(name, content)),
+    deleteFile: vi.fn(),
+    readFile: vi.fn().mockReturnValue(Buffer.from('test content')),
+    openStoredFile: vi.fn().mockResolvedValue({ stream: 'stored-stream', sizeBytes: 12 }),
+    sendStoredFile: vi.fn().mockResolvedValue(void 0),
+  };
+});
 
 vi.mock('../../../../app/config/app.config', () => ({
   AppConfig: {
@@ -148,6 +152,7 @@ describe('FilesService lifecycle events (Slice D backend 3)', () => {
         receiveChunk: vi.fn(),
         getStatus: vi.fn(),
         reassemble: vi.fn(),
+        declaredSizeBytes: vi.fn().mockReturnValue(1),
         cleanup: vi.fn(),
       } as never,
       mockProcessingManager(),

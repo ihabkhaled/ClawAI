@@ -18,11 +18,13 @@ const banInlineEnum = {
   message: 'Extract enums to common/enums/ directory.',
 };
 const banTopLevelConst = {
-  selector: 'Program > VariableDeclaration[kind="const"] > VariableDeclarator[init.type!="NewExpression"]',
+  selector:
+    'Program > VariableDeclaration[kind="const"] > VariableDeclarator[init.type!="NewExpression"]',
   message: 'Extract top-level constants to a dedicated constants/ file.',
 };
 const banExportedTopLevelConst = {
-  selector: 'Program > ExportNamedDeclaration > VariableDeclaration[kind="const"] > VariableDeclarator[init.type!="NewExpression"][init.type!="ArrowFunctionExpression"]',
+  selector:
+    'Program > ExportNamedDeclaration > VariableDeclaration[kind="const"] > VariableDeclarator[init.type!="NewExpression"][init.type!="ArrowFunctionExpression"]',
   message: 'Extract exported constants to a dedicated constants/ file.',
 };
 const banFunctionDeclaration = {
@@ -48,7 +50,8 @@ export default tseslint.config(
   // ── Global ignores ─────────────────────────────────────────────────────────
   {
     ignores: [
-      'dist/**', 'src/generated/**',
+      'dist/**',
+      'src/generated/**',
       'node_modules/**',
       'coverage/**',
       'prisma/**',
@@ -263,12 +266,16 @@ export default tseslint.config(
         banInlineTypeAlias,
         banInlineEnum,
         {
-          selector: 'Program > VariableDeclaration[kind="const"] > VariableDeclarator[init.type!="NewExpression"]',
-          message: 'Extract top-level constants to a dedicated constants/ file. Logger instances (new Logger) are allowed.',
+          selector:
+            'Program > VariableDeclaration[kind="const"] > VariableDeclarator[init.type!="NewExpression"]',
+          message:
+            'Extract top-level constants to a dedicated constants/ file. Logger instances (new Logger) are allowed.',
         },
         {
-          selector: 'Program > ExportNamedDeclaration > VariableDeclaration[kind="const"] > VariableDeclarator[init.type!="NewExpression"]',
-          message: 'Extract exported constants to a dedicated constants/ file. Logger instances are allowed.',
+          selector:
+            'Program > ExportNamedDeclaration > VariableDeclaration[kind="const"] > VariableDeclarator[init.type!="NewExpression"]',
+          message:
+            'Extract exported constants to a dedicated constants/ file. Logger instances are allowed.',
         },
       ],
     },
@@ -294,6 +301,14 @@ export default tseslint.config(
       // mkdtemp dir; the extension comes from a four-value allowlist and the
       // user's filename never reaches it (document-text.utility).
       'src/common/utilities/document-text.utility.ts',
+      // 2026-11-29 — ensureDirectoryExists only creates the per-archive temp
+      // dir (`<ZIP_TEMP_EXTRACTION_PATH>/<file id>`) or the parent of a path
+      // resolveSafeOutputPath has already confined to it.
+      'src/common/utilities/archive-policy.utility.ts',
+      // 2026-11-29 — the archive is the stored temp file the manager passes in; every
+      // staged path is `resolveSafeOutputPath(destDir, name)` (confined to the per-archive
+      // temp dir) or a path 7-Zip printed inside it. No request value is a path here.
+      'src/common/utilities/seven-zip-extraction.utility.ts',
     ],
     rules: {
       'security/detect-non-literal-fs-filename': 'off',
@@ -301,8 +316,14 @@ export default tseslint.config(
   },
 
   // ── Test file overrides ────────────────────────────────────────────────────
+  // Fixture builders under __tests__/__fixtures__ are test code: only specs import them.
   {
-    files: ['**/*.spec.ts', '**/*.e2e-spec.ts', 'test/**/*.ts'],
+    files: [
+      '**/*.spec.ts',
+      '**/*.e2e-spec.ts',
+      'test/**/*.ts',
+      'src/**/__tests__/__fixtures__/**/*.ts',
+    ],
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-non-null-assertion': 'off',

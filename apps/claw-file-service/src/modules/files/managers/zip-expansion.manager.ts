@@ -7,7 +7,7 @@ import {
   type FileArchiveExpandedPayload,
   type FileFailedPayload,
 } from '@claw/shared-types';
-import { type File, FileIngestionStatus } from '../../../generated/prisma';
+import { FileIngestionStatus } from '../../../generated/prisma';
 import { AppConfig } from '../../../app/config/app.config';
 import { BusinessException } from '../../../common/errors/business.exception';
 import { ArchiveEntryStatus } from '../../../common/enums/archive-entry-status.enum';
@@ -217,7 +217,7 @@ export class ZipExpansionManager {
     // repository contract narrow while still persisting the relationship.
     await this.filesRepository.markAsExtractedChild(child.id, parentFile.id, entry.archivePath);
 
-    const linkedChild: File = {
+    const linkedChild: FileRow = {
       ...child,
       parentFileId: parentFile.id,
       isExtracted: true,
@@ -240,7 +240,7 @@ export class ZipExpansionManager {
   // was never enforced. The extractor skipped a nested archive at the depth
   // limit by its extension, and onboardSingleEntry by its bytes, so one that
   // reaches this point may be opened.
-  private async processChild(child: File, context: ZipExtractionContext): Promise<void> {
+  private async processChild(child: FileRow, context: ZipExtractionContext): Promise<void> {
     if (isArchiveMimeType(child.mimeType)) {
       await this.expandArchive(child, { depth: context.depth + 1, budget: context.budget });
       return;

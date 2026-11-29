@@ -10,6 +10,9 @@ export const DOCX_DOCUMENT_ENTRY = 'word/document.xml';
 export const PPTX_SLIDE_ENTRY_PATTERN = /^ppt\/slides\/slide\d+\.xml$/;
 export const PPTX_NOTES_ENTRY_PATTERN = /^ppt\/notesSlides\/notesSlide\d+\.xml$/;
 
+/** The suffix a numbered part ends in; the digits before it order slides and sheets. */
+export const OOXML_PART_SUFFIX = '.xml';
+
 // Zip-bomb bounds for the OOXML path.
 //
 // An .xlsx is a ZIP and is user input, so it gets the same treatment as any

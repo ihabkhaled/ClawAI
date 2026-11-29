@@ -32,6 +32,7 @@ import {
 } from './archive-policy.utility';
 import { isStreamCodec, readArchiveFormat, streamMemberName } from './archive-format.utility';
 import { parseSevenZipListing } from './archive-listing.utility';
+import { displayEntryName } from './display-entry-name.utility';
 import {
   extractSevenZipEntries,
   listSevenZipArchive,
@@ -250,10 +251,10 @@ function collectedSkipStatus(
   }
   if (sizeBytes > entry.size) {
     logger.warn(
-      `collectedSkipStatus: "${entry.name}" wrote ${String(sizeBytes)} bytes but declared ${String(entry.size)}`,
+      `collectedSkipStatus: "${displayEntryName(entry.name)}" wrote ${String(sizeBytes)} bytes but declared ${String(entry.size)}`,
     );
     throw new BusinessException(
-      `Archive entry "${entry.name}" inflated past its declared size`,
+      `Archive entry "${displayEntryName(entry.name)}" inflated past its declared size`,
       ZIP_BOMB_RATIO_ERROR_CODE,
       HttpStatus.BAD_REQUEST,
     );

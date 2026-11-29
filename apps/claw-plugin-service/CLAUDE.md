@@ -124,3 +124,10 @@ ADR: [ADR-186](../../docs/13-adr/adr-186-plugins-are-imported-from-github-or-an-
 - **Regexes over hostile input must be linear** (HTML, SSE, tool results). `html-to-text.utility.spec` times pathological pages.
 - Tests run under Vitest with the `unplugin-swc` plugin. If Windows Smart App Control blocks the swc binary, run the
   specs with a swc-free config (esbuild with `experimentalDecorators`); the specs build their providers with `new`.
+
+## Tool names are trimmed with a loop (2026-11-29)
+
+`toLocalToolName` trims underscores with `trimChars` (`common/utilities/trim-chars.utility.ts`), not `/^_+|_+$/g`:
+the regex is quadratic on a long run that does not reach the end (200,000 underscores took 16 s). The name is cut
+to `LOCAL_TOOL_NAME_MAX` first today, so a real server cannot hit it, but the loop does not depend on that.
+`modules/mcp-servers/utilities/__tests__/to-local-tool-name-linear.spec.ts` compares it with the old code.

@@ -13,6 +13,11 @@ import {
   TITLE_FILE_EXTENSION,
   UNSAFE_FILENAME_CHARS,
 } from '../constants/file-asset.constants';
+import {
+  FILENAME_BASE_EDGE_CHARS,
+  TITLE_TRAILING_PUNCTUATION,
+} from '../constants/name-trim.constants';
+import { trimChars, trimEndChars } from '../../../common/utilities/trim-chars.utility';
 import { BlockKind } from '../enums/document-node.enum';
 import type { FileIdentity } from '../types/file-generation.types';
 import { inlineText, parseMarkdownDocument } from './markdown-document.utility';
@@ -52,15 +57,13 @@ export function deriveFileIdentity(content: string, prompt: string, format: stri
  * characters). It is sent as RFC 5987 `filename*`, beside an ASCII fallback.
  */
 export function filenameBase(title: string): string {
-  const base = title
+  const spaced = title
     .replaceAll(UNSAFE_FILENAME_CHARS, ' ')
     .replaceAll(DOT_RUN, ' ')
     .replaceAll(EXECUTABLE_SEGMENT, ' $1')
     .replaceAll(/\s+/gu, ' ')
-    .trim()
-    .replaceAll(/^[. ]+|[. ]+$/gu, '')
-    .slice(0, FILENAME_BASE_MAX_CHARS)
     .trim();
+  const base = trimChars(spaced, FILENAME_BASE_EDGE_CHARS).slice(0, FILENAME_BASE_MAX_CHARS).trim();
   return base.length > 0 ? base : DEFAULT_FILENAME_BASE;
 }
 
@@ -86,10 +89,12 @@ export function titleFromPrompt(prompt: string): string {
   if (start < 0) {
     return '';
   }
-  const title = words
-    .slice(start, start + PROMPT_TITLE_MAX_WORDS)
-    .join(' ')
-    .replaceAll(/[.,;:!?]+$/gu, '');
+  // A loop, not /[.,;:!?]+$/gu: one word of the prompt can be 100,000 dots, and the regex was
+  // quadratic on a run that does not reach the end (about 3.8 s at the prompt cap).
+  const title = trimEndChars(
+    words.slice(start, start + PROMPT_TITLE_MAX_WORDS).join(' '),
+    TITLE_TRAILING_PUNCTUATION,
+  );
   return clip(title.charAt(0).toLocaleUpperCase() + title.slice(1), FILE_TITLE_MAX_CHARS);
 }
 

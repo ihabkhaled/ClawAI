@@ -27,11 +27,15 @@ import {
   buildWithSevenZip,
 } from '../../../../common/utilities/__tests__/__fixtures__/archive-fixtures';
 
-vi.mock('../../../../common/utilities', () => ({
-  saveFile: vi.fn().mockReturnValue('/data/uploads/stored.bin'),
-  deleteFile: vi.fn(),
-  readFile: vi.fn(),
-}));
+vi.mock('../../../../common/utilities', () => {
+  const saveFile = vi.fn().mockReturnValue('/data/uploads/stored.bin');
+  return {
+    saveFile,
+    writeStoredFile: vi.fn(async (name: string, content: Buffer) => saveFile(name, content)),
+    deleteFile: vi.fn(),
+    readFile: vi.fn(),
+  };
+});
 
 vi.mock('../../../../app/config/app.config', () => ({
   AppConfig: { get: vi.fn(() => ({ FILE_RETENTION_DAYS: 0, CLAMAV_ENABLED: false })) },
@@ -91,6 +95,7 @@ describe('FilesService archive uploads (magic-byte routing)', () => {
         receiveChunk: vi.fn(),
         getStatus: vi.fn(),
         reassemble: vi.fn(),
+        declaredSizeBytes: vi.fn().mockReturnValue(1),
         cleanup: vi.fn(),
       } as never,
       processing,

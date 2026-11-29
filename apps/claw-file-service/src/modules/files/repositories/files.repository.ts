@@ -24,9 +24,15 @@ export class FilesRepository {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(data: CreateFileData): Promise<File> {
+  // Writes on the upload and extraction path never read the stored bytes or text back
+  // (2026-11-29). Each used to return the whole row: a 45 MB upload's create, status update
+  // and extraction save pulled about 225 MB back through pg into strings no caller read, and
+  // six uploads at once peaked the service at about 1.5 GB.
+
+  /** The new row without its stored bytes. */
+  async create(data: CreateFileData): Promise<FileRow> {
     this.logger.debug(`create: filename=${data.filename}`);
-    return this.prisma.file.create({ data });
+    return this.prisma.file.create({ data, omit: { content: true } });
   }
 
   findById(id: string): Promise<FileWithChunks | null>;
@@ -91,10 +97,11 @@ export class FilesRepository {
     });
   }
 
-  async updateIngestionStatus(id: string, status: FileIngestionStatus): Promise<File> {
-    return this.prisma.file.update({
+  async updateIngestionStatus(id: string, status: FileIngestionStatus): Promise<void> {
+    await this.prisma.file.update({
       where: { id },
       data: { ingestionStatus: status },
+      select: { id: true },
     });
   }
 
@@ -113,14 +120,15 @@ export class FilesRepository {
       extractionError: string | null;
       status: FileIngestionStatus;
     },
-  ): Promise<File> {
-    return this.prisma.file.update({
+  ): Promise<void> {
+    await this.prisma.file.update({
       where: { id },
       data: {
         extractedText: result.extractedText,
         extractionError: result.extractionError,
         ingestionStatus: result.status,
       },
+      select: { id: true },
     });
   }
 
@@ -206,8 +214,9 @@ export class FilesRepository {
     return count === 1;
   }
 
-  async delete(id: string): Promise<File> {
-    return this.prisma.file.delete({ where: { id } });
+  /** The deleted row's metadata: the owner's answer never carried the bytes or the text. */
+  async delete(id: string): Promise<OwnerFileView> {
+    return this.prisma.file.delete({ where: { id }, omit: { content: true, extractedText: true } });
   }
 
   // Slice C backend 2 — ZIP archive expansion.
@@ -216,11 +225,12 @@ export class FilesRepository {
   // contract stays narrow (CreateFileData remains the upload-only shape).
   // `archivePath` is the entry's path inside the archive; `filename` is only
   // its basename.
-  async markAsExtractedChild(id: string, parentFileId: string, archivePath: string): Promise<File> {
+  async markAsExtractedChild(id: string, parentFileId: string, archivePath: string): Promise<void> {
     this.logger.debug(`markAsExtractedChild: id=${id} parentFileId=${parentFileId}`);
-    return this.prisma.file.update({
+    await this.prisma.file.update({
       where: { id },
       data: { parentFileId, isExtracted: true, archivePath },
+      select: { id: true },
     });
   }
 
@@ -252,13 +262,15 @@ export class FilesRepository {
   // Slice C backend 2 — ZIP archive expansion.
   // Records the aggregate extraction outcome on the PARENT archive row
   // (child count, total uncompressed bytes, expansion timestamp, skip counts).
-  async recordExtractionMetadata(id: string, metadata: ArchiveExtractionMetadata): Promise<File> {
+  async recordExtractionMetadata(id: string, metadata: ArchiveExtractionMetadata): Promise<void> {
     this.logger.debug(
       `recordExtractionMetadata: id=${id} children=${String(metadata.childFileCount)} bytes=${String(metadata.totalExtractedBytes)}`,
     );
-    return this.prisma.file.update({
+    // The parent is the archive itself, whose row holds the whole upload as base64.
+    await this.prisma.file.update({
       where: { id },
       data: { extractionMetadata: metadata },
+      select: { id: true },
     });
   }
 

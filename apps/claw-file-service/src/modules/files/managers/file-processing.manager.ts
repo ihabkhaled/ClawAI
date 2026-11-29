@@ -12,7 +12,8 @@ import {
   FileIngestionStatus as SharedFileIngestionStatus,
 } from '@claw/shared-types';
 import { FileIngestionStatus } from '../../../generated/prisma';
-import { readFile } from '../../../common/utilities';
+import { readStoredFile } from '../../../common/utilities';
+import { wholeFileMemoryBudget } from '../../../common/utilities/whole-file-memory-budget.utility';
 import { extractTextFromPdf, renderPdfPages } from '../../../common/utilities/pdf-parser.utility';
 import { extractTextFromImage } from '../../../common/utilities/ocr-parser.utility';
 import {
@@ -69,29 +70,21 @@ export class FileProcessingManager {
     await this.updateIngestionStatus(file.id, FileIngestionStatus.PROCESSING);
 
     try {
-      const rawBuffer = readFile(file.storagePath);
-      const textContent = await this.extractText(rawBuffer, file, file.storagePath);
-      const chunks = this.splitIntoChunks(textContent, file.mimeType, file.id);
-
-      await this.fileChunksRepository.createMany(chunks);
-      // The text is persisted on the row as well as chunked. Chunks serve
-      // retrieval and are lossy as a reconstruction of the document; the column
-      // is what gets attached to a chat turn verbatim.
-      await this.filesRepository.saveExtractionResult(file.id, {
-        extractedText: textContent,
-        extractionError: null,
-        status: FileIngestionStatus.COMPLETED,
-      });
+      // Holds the bytes, the text and the chunks of the whole file, so it waits for its place in
+      // the memory budget: six 45 MB uploads extracting together peaked the service near 1.5 GB.
+      const chunkCount = await wholeFileMemoryBudget.run(file.sizeBytes, () =>
+        this.extractAndStore(file),
+      );
 
       const chunkedPayload: FileChunkedPayload = {
         fileId: file.id,
-        chunkCount: chunks.length,
+        chunkCount,
         status: SharedFileIngestionStatus.COMPLETED,
         timestamp: new Date().toISOString(),
       };
       void this.rabbitMQService.publish(EventPattern.FILE_CHUNKED, chunkedPayload);
 
-      this.logger.log(`File ${file.id} processed: ${String(chunks.length)} chunks created`);
+      this.logger.log(`File ${file.id} processed: ${String(chunkCount)} chunks created`);
 
       await this.requestTranscription(file);
       await this.requestVideoProcessing(file);
@@ -108,6 +101,32 @@ export class FileProcessingManager {
       });
       this.publishExtractionFailure(file, errorMessage);
     }
+  }
+
+  /**
+   * The memory-heavy part of `processFile`: reads the stored file, extracts and chunks its text and
+   * writes both. Returns the chunk count. The bytes are read without blocking and are not kept in
+   * this frame: once the text exists they are garbage while the chunks and the text are written
+   * (2026-11-29).
+   */
+  private async extractAndStore(file: FileRow): Promise<number> {
+    const textContent = await this.extractText(
+      await readStoredFile(file.storagePath),
+      file,
+      file.storagePath,
+    );
+    const chunks = this.splitIntoChunks(textContent, file.mimeType, file.id);
+
+    await this.fileChunksRepository.createMany(chunks);
+    // The text is persisted on the row as well as chunked. Chunks serve
+    // retrieval and are lossy as a reconstruction of the document; the column
+    // is what gets attached to a chat turn verbatim.
+    await this.filesRepository.saveExtractionResult(file.id, {
+      extractedText: textContent,
+      extractionError: null,
+      status: FileIngestionStatus.COMPLETED,
+    });
+    return chunks.length;
   }
 
   async updateIngestionStatus(fileId: string, status: FileIngestionStatus): Promise<void> {
