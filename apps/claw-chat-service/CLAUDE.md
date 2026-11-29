@@ -2137,3 +2137,13 @@ raw PCM. All 30 saved Gemini voices were accepted by the new model (live, 2026-1
 
 A Gemini turn's `usage.audioPromptTokens` rides `LlmResponse` into `finalizeCredit`, and the hold sends
 `nativeAudioTokenEstimate` as `audioPromptTokens` (rules/37: the hold must cover the settle).
+
+## Follow-ups remember video frames; identical copies merge (2026-11-29, rules/42 item 26)
+
+- `videoObservationsPart(plan.videoFrames)` puts the blind lane's frame descriptions on the `LlmResponse`;
+  single chat and Compare lanes store them as `metadata.videoObservations` (bounded, no helper model ids).
+- `assemble()` reads them from earlier ASSISTANT rows (`rememberedVideoObservations`, newest wins,
+  defensive) and `earlierVideoAsTranscript` puts them before the transcript, so a window cut keeps them.
+- `dedupeAttachments` merges same-name same-content copies (current and earlier) before delivery;
+  `requestedAttachmentCount` excludes the merged copies.
+- QA: `scripts/qa/live-chat-video-follow-up.mjs` (local only).

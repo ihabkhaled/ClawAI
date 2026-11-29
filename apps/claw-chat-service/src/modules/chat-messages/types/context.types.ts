@@ -288,6 +288,8 @@ export type PreparedContextAssembly = {
   fetched: FetchedContextInputs;
   filteredFileContents: FileContentResponse[];
   earlierDelivered: string[];
+  /** This turn's attached files that were identical copies of another and were merged. */
+  mergedAttachmentCopies: number;
   researchWarnings: string[];
   researchEvidence: ResearchEvidenceCitation[];
   researchToolsUsed: string[];

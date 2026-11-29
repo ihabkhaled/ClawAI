@@ -934,6 +934,9 @@ export class ParallelExecutionManager {
       ...(llmResponse.helperExecutions === undefined
         ? {}
         : { helperExecutions: llmResponse.helperExecutions }),
+      ...(llmResponse.videoObservations === undefined
+        ? {}
+        : { videoObservations: llmResponse.videoObservations }),
       ...mediaGenerationsField(llmResponse),
     };
   }
@@ -1095,6 +1098,9 @@ export class ParallelExecutionManager {
       ...(response.helperExecutions && response.helperExecutions.length > 0
         ? { helperExecutions: response.helperExecutions }
         : {}),
+      ...(response.videoObservations === undefined
+        ? {}
+        : { videoObservations: response.videoObservations }),
       routeRoadmap: this.buildParallelRouteRoadmap(response),
       progressSummary: this.buildParallelProgressSummary(response),
     };

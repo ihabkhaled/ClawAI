@@ -8,6 +8,7 @@ import type { MediaGenerationRef } from './media-tools.types';
 import type { ResearchTranscript } from './research-transcript.types';
 import type { SurfaceFit } from './surface-long-io.types';
 import type { HelperExecution } from './vision-helper.types';
+import type { StoredVideoObservations } from './video-memory.types';
 
 export type ParallelModelTarget = {
   provider: string;
@@ -62,6 +63,8 @@ export type ParallelModelResponse = {
   // Helper-vision calls behind this lane's DERIVED_IMAGE_TEXT files. One call
   // per image per turn, so the same execution appears on every lane it served.
   helperExecutions?: HelperExecution[];
+  /** Frame descriptions saved on the lane's message for later turns. */
+  videoObservations?: StoredVideoObservations[];
   // Shared enricher transcript persisted on every assistant message produced
   // by this lane. Identical across all lanes by construction — the enricher
   // is invoked ONCE before fan-out and the transcript is replayed onto every

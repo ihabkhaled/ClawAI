@@ -39,6 +39,7 @@ import type {
   OpenAiToolChoice,
   OpenAiToolSpec,
 } from './provider-tool.types';
+import type { StoredVideoObservations } from './video-memory.types';
 
 export type RouteRoadmapStep = {
   stage: 'router' | 'decision' | 'research' | 'tool' | 'execution' | 'fallback';
@@ -279,6 +280,8 @@ export type LlmResponse = {
    * as `metadata.helperExecutions`.
    */
   helperExecutions?: HelperExecution[];
+  /** Frame descriptions to save on the answer for later turns. */
+  videoObservations?: StoredVideoObservations[];
   /**
    * Set when the user's PICKED model failed and a substitute answered instead.
    * Persisted as `metadata.pickedModelFallback` so the bubble says which model

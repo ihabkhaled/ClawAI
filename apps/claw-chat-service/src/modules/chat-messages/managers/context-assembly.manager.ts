@@ -146,6 +146,9 @@ import {
   limitEarlierFile,
   withAttachmentPointer,
 } from '../utilities/attachment-awareness.utility';
+import type { StoredVideoFrame } from '../types/video-memory.types';
+import { dedupeAttachments } from '../utilities/attachment-dedupe.utility';
+import { rememberedVideoObservations } from '../utilities/video-observation-memory.utility';
 
 @Injectable()
 export class ContextAssemblyManager {
@@ -209,6 +212,7 @@ export class ContextAssemblyManager {
     const fetched = await this.fetchAssembledInputs({
       userId,
       earlierFileIds,
+      rememberedFrames: rememberedVideoObservations(threadMessages),
       lastUserContent,
       skipExpensiveContext,
       contextPackIds,
@@ -222,12 +226,13 @@ export class ContextAssemblyManager {
       // memory-service may return; the composer then budgets the whole prompt.
       memoryTokenBudget: MEMORY_RETRIEVE_TOKEN_BUDGET,
     });
+    const unique = this.mergeIdenticalAttachments(fetched);
     const filteredFileContents = await this.applyLocalOnlyAttachmentGate(
-      [...fetched.fileContents, ...fetched.earlierFileContents],
+      [...unique.current, ...unique.earlier],
       routingMode,
       userId,
     );
-    const carriedEarlierIds = new Set(fetched.earlierFileContents.map((file) => file.id));
+    const carriedEarlierIds = new Set(unique.earlier.map((file) => file.id));
     const earlierDelivered = filteredFileContents
       .filter((file) => carriedEarlierIds.has(file.id))
       .map((file) => file.id);
@@ -262,6 +267,7 @@ export class ContextAssemblyManager {
       fetched,
       filteredFileContents,
       earlierDelivered,
+      mergedAttachmentCopies: unique.currentDropped,
       researchWarnings,
       researchEvidence,
       researchToolsUsed,
@@ -408,7 +414,7 @@ export class ContextAssemblyManager {
       // An attachment-only turn whose files had nothing readable yet still
       // tells the model a file was sent (rule 42 §18).
       ...(fileIds !== undefined && fileIds.length > 0
-        ? { requestedAttachmentCount: fileIds.length }
+        ? { requestedAttachmentCount: fileIds.length - prepared.mergedAttachmentCopies }
         : {}),
       ...(earlierDelivered.length > 0 ? { earlierFileIds: earlierDelivered } : {}),
       // Shared by every lane / judge / critic that spreads this context, so a
@@ -551,6 +557,7 @@ ${citation.snippet ?? ''}`);
     contextPackIds: string[] | undefined;
     fileIds: string[] | undefined;
     earlierFileIds: string[];
+    rememberedFrames: ReadonlyMap<string, StoredVideoFrame[]>;
     research: ResearchOptions | undefined;
     lastUserMessage: ChatMessage | undefined;
     threadId: string | undefined;
@@ -586,6 +593,7 @@ ${citation.snippet ?? ''}`);
     const earlierFileContents = await this.fetchEarlierFileContents(
       args.earlierFileIds,
       args.userId,
+      args.rememberedFrames,
     );
     return {
       memories,
@@ -595,6 +603,20 @@ ${citation.snippet ?? ''}`);
       workspaceCitations,
       researchRun,
     };
+  }
+
+  /** The same file attached twice is delivered once (rules/42 item 26). */
+  private mergeIdenticalAttachments(
+    fetched: FetchedContextInputs,
+  ): ReturnType<typeof dedupeAttachments> {
+    const unique = dedupeAttachments(fetched.fileContents, fetched.earlierFileContents);
+    const earlierDropped = fetched.earlierFileContents.length - unique.earlier.length;
+    if (unique.currentDropped > 0 || earlierDropped > 0) {
+      this.logger.log(
+        `attachments: merged identical copies (current=${String(unique.currentDropped)} earlier=${String(earlierDropped)})`,
+      );
+    }
+    return unique;
   }
 
   /**
@@ -607,6 +629,7 @@ ${citation.snippet ?? ''}`);
   private async fetchEarlierFileContents(
     earlierFileIds: string[],
     userId: string,
+    rememberedFrames: ReadonlyMap<string, StoredVideoFrame[]>,
   ): Promise<FileContentResponse[]> {
     if (earlierFileIds.length === 0) {
       return [];
@@ -614,7 +637,7 @@ ${citation.snippet ?? ''}`);
     const files = await this.fetchFileContents(earlierFileIds, userId);
     return files.flatMap((file) => {
       const carried = this.isVideoFile(file)
-        ? earlierVideoAsTranscript(file)
+        ? earlierVideoAsTranscript(file, rememberedFrames.get(file.id))
         : limitEarlierFile(file);
       return carried === null ? [] : [carried];
     });

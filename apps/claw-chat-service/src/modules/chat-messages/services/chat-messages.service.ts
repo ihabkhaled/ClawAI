@@ -2725,6 +2725,10 @@ export class ChatMessagesService implements OnModuleInit {
         ? {}
         : { fileDelivery: llmResponse.fileDelivery }),
       ...(helperExecutions.length > 0 ? { helperExecutions } : {}),
+      // What each video's frames showed, so a follow-up still knows (rules/42 item 26).
+      ...(llmResponse.videoObservations === undefined
+        ? {}
+        : { videoObservations: llmResponse.videoObservations }),
     };
   }
 

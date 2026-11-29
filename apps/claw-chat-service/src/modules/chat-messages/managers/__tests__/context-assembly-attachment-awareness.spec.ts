@@ -10,6 +10,7 @@ import {
   EARLIER_ATTACHMENT_HEADER_SUFFIX,
   EARLIER_ATTACHMENT_TEXT_MAX_CHARS,
   EARLIER_ATTACHMENTS_MAX_FILES,
+  EARLIER_VIDEO_FRAMES_LEAD,
   EARLIER_VIDEO_TRANSCRIPT_LEAD,
 } from '../../constants/attachment-awareness.constants';
 import { ATTACHMENT_ONLY_TURN_MARKER } from '../../constants/attachment-only-turn.constants';
@@ -346,6 +347,55 @@ describe('assemble() carries earlier attachments', () => {
     expect(video?.extractedText).toContain('the blue car turns left');
     expect(video?.extractedText).toContain(EARLIER_VIDEO_TRANSCRIPT_LEAD);
     expect(context.requestedAttachmentCount).toBeUndefined();
+  });
+
+  it('gives a follow-up what the video frames showed when it was first answered', async () => {
+    const { manager } = managerWith({
+      'f-vid': {
+        ...pdf,
+        id: 'f-vid',
+        mimeType: 'video/mp4',
+        filename: 'trial.mp4',
+        extractedText: `TRANSCRIPT (timestamped):\n00:01 ${'x'.repeat(EARLIER_ATTACHMENT_TEXT_MAX_CHARS * 2)}`,
+      },
+    });
+    const answer = {
+      ...row('m2', 'ASSISTANT', 'ok'),
+      metadata: {
+        videoObservations: [
+          { fileId: 'f-vid', frames: [{ timestampMs: 65_000, text: 'a judge slams the gavel' }] },
+        ],
+      },
+    } as ChatMessage;
+
+    const context = await manager.assemble('u1', [
+      row('m1', 'USER', 'watch this', ['f-vid']),
+      answer,
+      row('m3', 'USER', 'what did the judge do?'),
+    ]);
+
+    // The long transcript is shortened without cutting the saved frames off.
+    expect(context.fileContents[0]?.extractedText).toContain(EARLIER_VIDEO_FRAMES_LEAD);
+    expect(context.fileContents[0]?.extractedText).toContain('[01:05] a judge slams the gavel');
+  });
+
+  it('delivers a video attached twice once, and does not report the copy as unreadable', async () => {
+    const copy = { ...pdf, mimeType: 'video/mp4', filename: 'trial.mp4', content: 'AAAA' };
+    const { manager } = managerWith({
+      'f-a': { ...copy, id: 'f-a' },
+      'f-b': { ...copy, id: 'f-b' },
+    });
+
+    const context = await manager.assemble(
+      'u1',
+      [row('m1', 'USER', 'these', ['f-a', 'f-b'])],
+      undefined,
+      undefined,
+      ['f-a', 'f-b'],
+    );
+
+    expect(context.fileContents.map((file) => file.id)).toEqual(['f-a']);
+    expect(context.requestedAttachmentCount).toBe(1);
   });
 
   it('a failing earlier file never costs the turn its own files', async () => {

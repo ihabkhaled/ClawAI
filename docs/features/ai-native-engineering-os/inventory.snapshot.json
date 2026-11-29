@@ -9844,7 +9844,7 @@
           "file": "rules/41-web-evidence-truthfulness.md"
         },
         {
-          "bytes": 41836,
+          "bytes": 42478,
           "file": "rules/42-attachment-understanding.md"
         },
         {
@@ -13049,7 +13049,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 391
+        "testFiles": 393
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -14011,7 +14011,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3225,
+    "totalTestFiles": 3227,
     "workspaceCount": 29
   }
 }

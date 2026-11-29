@@ -10,6 +10,7 @@ import {
   CANNOT_VIEW_ATTACHMENT_PATTERN,
   EARLIER_ATTACHMENT_TEXT_MAX_CHARS,
   EARLIER_ATTACHMENT_TRUNCATION_NOTE,
+  EARLIER_VIDEO_FRAMES_LEAD,
   EARLIER_VIDEO_TRANSCRIPT_LEAD,
 } from '../constants/attachment-awareness.constants';
 import {
@@ -21,7 +22,9 @@ import type {
   AttachmentPointerContext,
 } from '../types/attachment-only-turn.types';
 import type { FileContentResponse } from '../types/context.types';
+import type { StoredVideoFrame } from '../types/video-memory.types';
 import { attachmentKindOf } from './attachment-only-turn.utility';
+import { formatVideoClock } from './video-context.utility';
 
 /**
  * File ids attached in EARLIER user turns of the thread, newest first, so a
@@ -77,19 +80,36 @@ export function limitEarlierFile(file: FileContentResponse): FileContentResponse
 }
 
 /**
- * An earlier turn's video as plain text: its transcript document only, so a follow-up knows what was said and shown
- * without re-sending frames. Null when there is nothing readable (still processing, failed, placeholder).
+ * An earlier turn's video as plain text: its transcript document, so a follow-up knows what was said
+ * without re-sending frames, plus the frame descriptions saved when it was first answered. Null when
+ * there is nothing readable (still processing, failed, placeholder).
  */
-export function earlierVideoAsTranscript(file: FileContentResponse): FileContentResponse | null {
+export function earlierVideoAsTranscript(
+  file: FileContentResponse,
+  frames: readonly StoredVideoFrame[] = [],
+): FileContentResponse | null {
   const text = (file.extractedText ?? '').trim();
-  if (text.length === 0 || text.startsWith(VIDEO_FILE_PLACEHOLDER_PREFIX)) {
+  const readable = text.length > 0 && !text.startsWith(VIDEO_FILE_PLACEHOLDER_PREFIX);
+  if (!readable && frames.length === 0) {
     return null;
   }
-  return limitEarlierFile({
+  // The transcript is shortened on its own, so it can never cut the saved frames off.
+  const transcript = limitEarlierFile({
     ...file,
     mimeType: 'text/plain',
-    extractedText: `${EARLIER_VIDEO_TRANSCRIPT_LEAD}\n${text}`,
+    extractedText: readable ? `${EARLIER_VIDEO_TRANSCRIPT_LEAD}\n${text}` : '',
   });
+  if (frames.length === 0) {
+    return transcript;
+  }
+  const seen = frames.map((frame) => `[${formatVideoClock(frame.timestampMs)}] ${frame.text}`);
+  // First, so a window fit that cuts the end of a long file keeps what the frames showed.
+  return {
+    ...transcript,
+    extractedText: [EARLIER_VIDEO_FRAMES_LEAD, ...seen, transcript.extractedText ?? '']
+      .filter((line) => line.length > 0)
+      .join('\n'),
+  };
 }
 
 /**

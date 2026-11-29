@@ -93,3 +93,13 @@ was around them:
 from the helper description with the owner's wording, French, and ".", on AUTO research and
 on AUTO routing; a PDF and a DOCX follow-up with no file answered from the earlier file;
 a PNG follow-up ran no second helper call.
+
+## Addendum 2026-11-29: follow-ups remember video frames
+
+A follow-up carried an earlier video as its transcript only, so a silent or mostly visual clip was
+forgotten on the next turn. The helper's frame descriptions (already paid for) are now saved on the answer
+and re-sent as text with the transcript. Saved in message metadata rather than the per-replica description
+cache (production runs four chat replicas). Shared chats still drop all metadata except file ids and the
+error flag, and zero retention redacts it. Lanes that see the frames natively save nothing: their answer is
+the record. Consensus, Escalation and the labs do not store delivery provenance today, so they do not save
+descriptions; they read saved ones like every surface. Also merged: the same file attached twice.

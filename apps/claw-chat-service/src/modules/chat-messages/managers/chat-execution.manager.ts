@@ -355,6 +355,8 @@ import {
 } from '../utilities/plan-feature-refusal.utility';
 import { isGenerationProvider } from '../utilities/generation-provider.utility';
 import { VideoGenerationManager } from './video-generation.manager';
+import type { StoredVideoObservations } from '../types/video-memory.types';
+import { videoObservationsPart } from '../utilities/video-observation-memory.utility';
 
 @Injectable()
 export class ChatExecutionManager implements OnModuleInit {
@@ -2989,7 +2991,11 @@ export class ChatExecutionManager implements OnModuleInit {
     context: AssembledContext,
     provider: string,
     model: string,
-  ): { fileDelivery?: FileDeliveryEntry[]; helperExecutions?: HelperExecution[] } {
+  ): {
+    fileDelivery?: FileDeliveryEntry[];
+    helperExecutions?: HelperExecution[];
+    videoObservations?: StoredVideoObservations[];
+  } {
     const plan = context.attachmentDelivery;
     if (plan?.provider !== provider || plan.model !== model || plan.decisions.length === 0) {
       return {};
@@ -2998,6 +3004,7 @@ export class ChatExecutionManager implements OnModuleInit {
     return {
       fileDelivery: deliveryEntriesOf(plan.decisions),
       ...(helperExecutions.length > 0 ? { helperExecutions } : {}),
+      ...videoObservationsPart(plan.videoFrames),
     };
   }
 
