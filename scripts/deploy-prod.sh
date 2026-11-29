@@ -216,6 +216,13 @@ ACTIVE_PROFILES=""
 
 # Plan outputs, populated by compute_plan.
 PLAN_SERVICES=()
+# The planned services whose image is actually BUILT: PLAN_SERVICES minus every
+# service that names the same image as an earlier one (plan_image_builds).
+# live-service and highlight-worker are ONE image run as two containers; it is
+# built once and both are recreated from it.
+PLAN_BUILD_SERVICES=()
+# One `image: service service ...` line per image shared by planned services.
+PLAN_SHARED_IMAGES=()
 # Image-only containers this deployment must (re)create. They have no `build:`,
 # so they never appear in PLAN_SERVICES, and before 2026-09-20 nothing could
 # deploy them at all: a change to their config was silently a no-op forever.
@@ -546,7 +553,9 @@ build_services() {
   local service output_file attempt status delay elapsed remaining stall_retried
   local build_started_at="$SECONDS"
 
-  for service in "${PLAN_SERVICES[@]}"; do
+  # One build per IMAGE, not per container: a service that shares its image
+  # with an earlier planned service is recreated from that build.
+  for service in "${PLAN_BUILD_SERVICES[@]}"; do
     output_file="$TMP_DIR/build-output-$service"
     stall_retried=0
     attempt=0
@@ -676,6 +685,52 @@ parse_compose_services() {
     END {
       if (svc != "") print svc "|" dockerfile "|" profiles
     }
+  ' "$1"
+}
+
+# Emits one `service|image|dockerfile` record per compose service that BUILDS
+# the image it NAMES (`build.dockerfile` plus a service-level `image:`).
+# Services naming one image share it: plan_image_builds builds it once and
+# every one of them is recreated from it. Image-only services (no Dockerfile)
+# are not listed: they pull, they never build.
+parse_compose_images() {
+  awk '
+    function flush() {
+      if (svc != "" && image != "" && dockerfile != "") print svc "|" image "|" dockerfile
+      svc = ""
+    }
+    /^[^[:space:]#]/ {
+      flush()
+      in_services = ($0 ~ /^services:[[:space:]]*$/) ? 1 : 0
+      next
+    }
+    in_services && /^  [A-Za-z0-9_.-]+:[[:space:]]*$/ {
+      flush()
+      svc = $0
+      sub(/^  /, "", svc)
+      sub(/:[[:space:]]*$/, "", svc)
+      image = ""
+      dockerfile = ""
+      next
+    }
+    in_services && svc != "" && /^    image:[[:space:]]*[^[:space:]]/ {
+      line = $0
+      sub(/^    image:[[:space:]]*/, "", line)
+      sub(/[[:space:]]+#.*$/, "", line)
+      gsub(/["'"'"']/, "", line)
+      sub(/[[:space:]]+$/, "", line)
+      image = line
+      next
+    }
+    in_services && svc != "" && /^[[:space:]]+dockerfile:[[:space:]]*/ {
+      line = $0
+      sub(/^[[:space:]]+dockerfile:[[:space:]]*/, "", line)
+      gsub(/["'"'"']/, "", line)
+      sub(/[[:space:]]+$/, "", line)
+      dockerfile = line
+      next
+    }
+    END { flush() }
   ' "$1"
 }
 
@@ -809,6 +864,8 @@ compute_plan() {
   CATALOGUE_FILE="$TMP_DIR/catalogue"
   parse_compose_services "$COMPOSE_SNAPSHOT" >"$CATALOGUE_FILE"
   [ -s "$CATALOGUE_FILE" ] || die "no services found in $SVC_COMPOSE_REL — refusing to guess"
+  IMAGES_FILE="$TMP_DIR/images"
+  parse_compose_images "$COMPOSE_SNAPSHOT" >"$IMAGES_FILE"
 
   local svc dockerfile profiles dir
   local nginx_present=0
@@ -868,13 +925,16 @@ compute_plan() {
       AGENTS.md | */AGENTS.md) continue ;;
     esac
 
+    # EVERY service built from the directory, never just the first one.
+    # live-service and highlight-worker both build
+    # apps/claw-live-service/Dockerfile; stopping at the first match rebuilt
+    # live-service and left the worker silently on the old code (2026-11-29).
     matched=0
     while IFS='|' read -r map_dir map_svc; do
       case "$file" in
         "$map_dir"/*)
           select_service "$map_svc"
           matched=1
-          break
           ;;
       esac
     done <"$dir_map"
@@ -988,7 +1048,23 @@ compute_plan() {
 # drops anything that is not a buildable service there.
 finalize_plan() {
   local nginx_present="$1"
-  local svc dockerfile profiles
+  local svc dockerfile profiles image sibling sibling_image
+  # A rebuilt image must never leave a container on the old one: a selected
+  # service that names a shared image selects every service naming it, however
+  # it was selected (directory, package fan-out, or by name like the GPU
+  # overlays). One pass suffices: a service's siblings are its whole image set.
+  while IFS='|' read -r svc image _; do
+    case "$PLAN_SELECTED" in
+      *"|$svc|"*) ;;
+      *) continue ;;
+    esac
+    while IFS='|' read -r sibling sibling_image _; do
+      if [ "$sibling_image" = "$image" ]; then
+        select_service "$sibling"
+      fi
+    done <"$IMAGES_FILE"
+  done <"$IMAGES_FILE"
+
   while IFS='|' read -r svc dockerfile profiles; do
     [ -n "$svc" ] || continue
     # Belt and braces: nothing selected by any earlier path may outlive its
@@ -1007,6 +1083,52 @@ finalize_plan() {
   if [ "$PLAN_NGINX_RELOAD" = "1" ] && [ "$nginx_present" != "1" ]; then
     PLAN_NGINX_RELOAD=0
   fi
+  plan_image_builds
+}
+
+# PLAN_BUILD_SERVICES: PLAN_SERVICES in order, minus every service whose image
+# an earlier planned service already builds; PLAN_SHARED_IMAGES names each
+# shared image and its services. Two services may name one image only when
+# they build the same Dockerfile; anything else would run one service's code in
+# the other's container, so the deploy refuses before anything is built.
+plan_image_builds() {
+  PLAN_BUILD_SERVICES=()
+  PLAN_SHARED_IMAGES=()
+  [ "${#PLAN_SERVICES[@]}" -gt 0 ] || return 0
+  local order="$TMP_DIR/plan-order" kind value
+  printf '%s\n' "${PLAN_SERVICES[@]}" >"$order"
+  while IFS='|' read -r kind value; do
+    case "$kind" in
+      build) PLAN_BUILD_SERVICES+=("$value") ;;
+      shared) PLAN_SHARED_IMAGES+=("$value") ;;
+      conflict) die "$value — refusing to guess which code that image holds" ;;
+    esac
+  done < <(awk -F'|' '
+    FILENAME == ARGV[1] { image[$1] = $2; dockerfile[$1] = $3; next }
+    $0 == "" { next }
+    !($0 in image) { print "build|" $0; next }
+    {
+      name = image[$0]
+      if (!(name in owner)) {
+        owner[name] = $0
+        built_from[name] = dockerfile[$0]
+        users[name] = $0
+        images[++count] = name
+        print "build|" $0
+        next
+      }
+      if (built_from[name] != dockerfile[$0]) {
+        print "conflict|" owner[name] " and " $0 " both name image " name " but build " built_from[name] " and " dockerfile[$0]
+        next
+      }
+      users[name] = users[name] " " $0
+    }
+    END {
+      for (i = 1; i <= count; i++) {
+        if (index(users[images[i]], " ") > 0) print "shared|" images[i] ": " users[images[i]]
+      }
+    }
+  ' "$IMAGES_FILE" "$order")
 }
 
 # =============================================================================
@@ -1794,6 +1916,12 @@ run_plan_mode() {
   else
     printf '  %s\n' "${PLAN_SERVICES[@]}"
   fi
+  if [ "${#PLAN_SHARED_IMAGES[@]}" -gt 0 ]; then
+    log "builds:"
+    printf '  %s\n' "${PLAN_BUILD_SERVICES[@]}"
+    log "shared images:"
+    printf '  %s\n' "${PLAN_SHARED_IMAGES[@]}"
+  fi
   if [ "${#PLAN_IMAGE_SERVICES[@]}" -gt 0 ]; then
     log "image-only services (recreated, never built):"
     printf '  %s\n' "${PLAN_IMAGE_SERVICES[@]}"
@@ -2012,6 +2140,10 @@ main() {
   fi
   if [ -n "$PLAN_REASON" ]; then
     log "  ($PLAN_REASON)"
+  fi
+  if [ "${#PLAN_SHARED_IMAGES[@]}" -gt 0 ]; then
+    log "Shared images (built once, every service using one is recreated from it):"
+    printf '  %s\n' "${PLAN_SHARED_IMAGES[@]}"
   fi
   if [ "$PLAN_NGINX_RELOAD" = "1" ]; then
     log "- nginx (configuration reload only, no rebuild)"

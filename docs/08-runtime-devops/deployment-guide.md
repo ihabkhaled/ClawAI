@@ -363,3 +363,35 @@ script the rehearsal fails 19 assertions).
 To add a new profiled service: give it a profile, and if it is not `local-ai`,
 add the profile name to BOTH the `CLAW_SCRAPER_PROFILES` validation in
 `scripts/claw.sh` and `resolve_active_profiles` in `scripts/deploy-prod.sh`.
+
+## One image, several containers (2026-11-29)
+
+A compose service may name the image it builds (`image:` beside `build:`). Two
+services that build the same Dockerfile into the same named image are ONE image
+run as several containers. The first pair is Highlight Studio's: `live-service`
+(`LIVE_ROLE=api`) and `highlight-worker` (`LIVE_ROLE=highlight-worker`), both
+built from `apps/claw-live-service/Dockerfile` into `claw-live-service`
+(its runbook ships with the worker).
+
+`scripts/deploy-prod.sh` plans such a pair as one unit:
+
+| Step     | What the deployer does                                                                                                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Select   | A change under a Dockerfile's directory selects EVERY service built from it. A selected service that names a shared image selects every service naming it, however it was selected.         |
+| Build    | `plan_image_builds`: one `compose build` per image. The first planned service builds it; the others are listed under "Shared images" in the log (`builds:` / `shared images:` in `--plan`). |
+| Recreate | Every planned service is recreated from that build (`up -d --no-deps --no-build`) and health-waited, as before.                                                                             |
+| Refuse   | Two services naming one image but building different Dockerfiles stop the plan with "refusing to guess", before anything is built.                                                          |
+
+**The bug this fixed.** The directory map stopped at the FIRST service built from
+a directory, so a change under `apps/claw-live-service/` rebuilt and recreated
+`live-service` while a second container from the same directory silently kept
+the old code. Tests: five planner tests in `tools/__tests__/deploy-prod.test.mjs`
+(fixture compose, through the real `--plan` entry point; all five failed on the
+old planner) and the Linux rehearsal `tools/__tests__/deploy-prod-e2e.sh`.
+
+**Order of releases.** A deploy runs the copy of `deploy-prod.sh` that was on
+disk when it started (self-copy re-exec). The release that DECLARES a new
+container also edits the compose file, a broad-impact path, so even the old
+planner selects every service then (it only builds the shared image twice, the
+second time from cache). Every later release is planned by the fixed copy.
+Shipping the planner fix first is still the clean order.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -98,7 +98,8 @@ test('deploy-prod.sh applies an explicit Docker Compose build concurrency limit'
   assert.match(script, /BUILD_PARALLEL_LIMIT="\$\{COMPOSE_PARALLEL_LIMIT:-1\}"/u);
   assert.match(script, /docker compose --parallel "\$BUILD_PARALLEL_LIMIT"[^\n]* build/u);
   assert.match(script, /compose_build_bounded "\$remaining" "\$service"/u);
-  assert.match(script, /for service in "\$\{PLAN_SERVICES\[@\]\}"; do/u);
+  // One build per image: services sharing an image are recreated from one build.
+  assert.match(script, /for service in "\$\{PLAN_BUILD_SERVICES\[@\]\}"; do/u);
   assert.match(deploymentRehearsal, /--env-file \| --parallel \| -p \| -f\) shift 2/u);
   assert.match(script, /must be an integer from 1 to 4/u);
 });
@@ -750,4 +751,174 @@ test('compute_plan gates profiled services BEFORE the image-only branch', () => 
   assert.ok(gate > -1, 'compute_plan no longer applies the profile gate');
   assert.ok(gate < imageOnly, 'the profile gate must run before the image-only branch');
   assert.doesNotMatch(script, /\/local-ai\/ \{/u, 'the parser must not special-case local-ai');
+});
+
+// --- Two services built from one Dockerfile directory (2026-11-29) ---------------------------------------------
+// Highlight Studio runs one image as two containers: live-service (the API) and highlight-worker (the engine), both
+// built from apps/claw-live-service/Dockerfile and both naming image claw-live-service. compute_plan mapped a
+// Dockerfile directory to the FIRST service built from it and stopped there, so a change under
+// apps/claw-live-service/ rebuilt and recreated live-service while the worker kept running the old code, silently.
+
+const toBashPath = (path) => path.replaceAll('\\', '/');
+
+const SHARED_IMAGE_FIXTURE = [
+  'name: claw',
+  'services:',
+  '  auth-service:',
+  '    build:',
+  '      context: ..',
+  '      dockerfile: apps/claw-auth-service/Dockerfile',
+  '  live-service:',
+  '    build:',
+  '      context: ..',
+  '      dockerfile: apps/claw-live-service/Dockerfile',
+  '    image: claw-live-service',
+  '  highlight-worker:',
+  '    build:',
+  '      context: ..',
+  '      dockerfile: apps/claw-live-service/Dockerfile',
+  "    image: 'claw-live-service' # the same image, run with LIVE_ROLE=highlight-worker",
+  '  nginx:',
+  '    image: nginx:alpine',
+  'networks:',
+  '  claw-network:',
+  '    external: true',
+  '',
+].join('\n');
+
+/**
+ * Runs the REAL planner through its own entry point (`deploy-prod.sh --plan`, no git, no Docker) against a fixture
+ * production checkout. Returns the exit status, the whole output and every `name:` section as a list of lines.
+ */
+function planFor(compose, changedFiles, { args = [], env = {} } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'claw-plan-shared-'));
+  try {
+    mkdirSync(join(root, 'docker'), { recursive: true });
+    mkdirSync(join(root, '.ai', 'manifests'), { recursive: true });
+    writeFileSync(join(root, 'docker', 'docker-compose.prod.services.yml'), compose);
+    writeFileSync(
+      join(root, '.ai', 'manifests', 'workspace-dependency-graph.json'),
+      '{"edges":[]}\n',
+    );
+    writeFileSync(join(root, 'changed.txt'), changedFiles.map((file) => `${file}\n`).join(''));
+    const result = spawnSync(
+      bashBinary,
+      [
+        'scripts/deploy-prod.sh',
+        '--plan',
+        '--changed-files',
+        toBashPath(join(root, 'changed.txt')),
+        ...args,
+      ],
+      {
+        cwd: repoPath(),
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          CLAW_DEPLOY_ROOT: toBashPath(root),
+          CLAW_LOCAL_AI: 'false',
+          CLAW_SCRAPER_PROFILES: '',
+          ...env,
+        },
+      },
+    );
+    const output = `${result.stdout}${result.stderr}`.replaceAll('\r', '');
+    const sections = {};
+    let current = null;
+    for (const line of output.split('\n')) {
+      const header = /^([a-z][a-z -]*):\s*$/u.exec(line);
+      if (header) {
+        current = header[1];
+        sections[current] = [];
+      } else if (current && line.startsWith('  ')) {
+        sections[current].push(line.trim());
+      } else {
+        current = null;
+      }
+    }
+    return { status: result.status, output, sections };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test('a change under a Dockerfile directory plans EVERY service built from it, not the first one', () => {
+  const plan = planFor(SHARED_IMAGE_FIXTURE, ['apps/claw-live-service/src/main.ts']);
+  assert.equal(plan.status, 0, plan.output);
+  assert.deepEqual(
+    plan.sections.services,
+    ['live-service', 'highlight-worker'],
+    'the worker built from the same directory must be planned too, or it keeps running the old code',
+  );
+});
+
+test('an image two planned services share is built once, and both containers are recreated from it', () => {
+  const plan = planFor(SHARED_IMAGE_FIXTURE, ['apps/claw-live-service/src/main.ts']);
+  assert.equal(plan.status, 0, plan.output);
+  assert.deepEqual(plan.sections.builds, ['live-service'], 'one build for the shared image');
+  assert.deepEqual(plan.sections['shared images'], [
+    'claw-live-service: live-service highlight-worker',
+  ]);
+
+  const first = planFor(SHARED_IMAGE_FIXTURE, [], { args: ['--first-deployment'] });
+  assert.equal(first.status, 0, first.output);
+  assert.deepEqual(first.sections.services, ['auth-service', 'live-service', 'highlight-worker']);
+  assert.deepEqual(first.sections.builds, ['auth-service', 'live-service']);
+});
+
+test('a service that shares an image with a planned one is planned with it, whatever selected the first', () => {
+  // The GPU overlays select llamacpp-service by NAME, not by directory: a service sharing its image must come along,
+  // or a rebuilt image leaves the second container on the old one.
+  const compose = [
+    'name: claw',
+    'services:',
+    '  llamacpp-service:',
+    '    build:',
+    '      dockerfile: apps/claw-llamacpp-service/Dockerfile',
+    '    image: claw-llamacpp-service',
+    '  llamacpp-sidecar:',
+    '    build:',
+    '      dockerfile: apps/claw-llamacpp-service/Dockerfile',
+    '    image: claw-llamacpp-service',
+    '',
+  ].join('\n');
+  const plan = planFor(compose, ['docker/docker-compose.prod.gpu-nvidia.yml'], {
+    env: { CLAW_LOCAL_AI: 'true' },
+  });
+  assert.equal(plan.status, 0, plan.output);
+  assert.deepEqual(plan.sections.services, ['llamacpp-service', 'llamacpp-sidecar']);
+  assert.deepEqual(plan.sections.builds, ['llamacpp-service']);
+});
+
+test('two services that name one image but build different Dockerfiles are refused, never guessed', () => {
+  const compose = SHARED_IMAGE_FIXTURE.replace(
+    "      dockerfile: apps/claw-live-service/Dockerfile\n    image: 'claw-live-service'",
+    "      dockerfile: apps/claw-other-service/Dockerfile\n    image: 'claw-live-service'",
+  );
+  assert.notEqual(compose, SHARED_IMAGE_FIXTURE, 'the fixture edit must apply');
+  const plan = planFor(compose, [
+    'apps/claw-live-service/src/main.ts',
+    'apps/claw-other-service/src/a.ts',
+  ]);
+  assert.notEqual(plan.status, 0, plan.output);
+  assert.match(plan.output, /live-service and highlight-worker both name image claw-live-service/u);
+  assert.match(plan.output, /refusing to guess/u);
+});
+
+test('build_services runs one build per image, never one per container', () => {
+  const out = runBash(
+    [
+      bashFunction('build_services'),
+      'err() { printf "%s\\n" "$*" >&2; }',
+      'run_build_with_stall_watchdog() { printf "build %s\\n" "$2"; }',
+      'TMP_DIR=$(mktemp -d)',
+      'BUILD_TIMEOUT_SECONDS=600',
+      'BUILD_STALL_STATUS=97',
+      'PLAN_SERVICES=(auth-service live-service highlight-worker)',
+      'PLAN_BUILD_SERVICES=(auth-service live-service)',
+      'build_services',
+      'rm -rf "$TMP_DIR"',
+    ].join('\n'),
+  );
+  assert.deepEqual(out.trim().split('\n'), ['build auth-service', 'build live-service']);
 });
