@@ -26,9 +26,10 @@ function embeddedIpv4(high: number, low: number): number[] {
 }
 
 /**
- * True only for global-unicast IPv6 (2000::/3) outside the reserved blocks inside it. Every form
- * that carries an IPv4 address (mapped ::ffff:0:0/96, NAT64 64:ff9b::/96, 6to4 2002::/16) is
- * judged by the IPv4 address it carries, so ::ffff:127.0.0.1 and 64:ff9b::7f00:1 are refused.
+ * True only for global-unicast IPv6 (2000::/3) outside the reserved blocks inside it, 6to4
+ * (2002::/16) among them. The two forms that only wrap an IPv4 address (mapped ::ffff:0:0/96 and
+ * NAT64 64:ff9b::/96) are judged by that address, so ::ffff:127.0.0.1 and 64:ff9b::7f00:1 are
+ * refused.
  */
 export function isPublicIpv6(groups: readonly number[]): boolean {
   const [g0 = 0, g1 = 0, g2 = 0, g3 = 0, g4 = 0, g5 = 0, g6 = 0, g7 = 0] = groups;
@@ -42,7 +43,7 @@ export function isPublicIpv6(groups: readonly number[]): boolean {
   }
   // Only 2000::/3 is global unicast: fc00::/7, fe80::/10, fec0::/10, ff00::/8 and the rest fall out here.
   if ((g0 & 0xe0_00) !== 0x20_00) return false;
-  if (g0 === 0x20_02) return isPublicIpv4(embeddedIpv4(g1, g2));
+  if (g0 === 0x20_02) return false;
   return g0 === 0x20_01 && (g1 < 0x02_00 || g1 === 0x0d_b8)
     ? false
     : !(g0 === 0x3f_ff && (g1 & 0xf0_00) === 0);

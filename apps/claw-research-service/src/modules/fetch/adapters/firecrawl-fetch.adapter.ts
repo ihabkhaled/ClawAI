@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { FETCH_DEFAULT_TIMEOUT_MS } from '../../../common/constants/fetch.constants';
+import { resolvePinnedAddress } from '../../../common/utilities/dns-guard.utility';
 import { assertSafeOutboundUrl } from '../../../common/utilities/url-safety.utility';
 import { FetchStrategyKind } from '../../../generated/prisma';
 import { SIDECAR_DEFAULT_BASE_URL } from '../constants/fetch-strategy.constants';
@@ -25,6 +26,8 @@ export class FirecrawlFetchAdapter implements FetchStrategyAdapter {
   async fetchPage(request: FetchRequest): Promise<FetchResult> {
     const startedAt = Date.now();
     const target = assertSafeOutboundUrl(request.url, { allowPrivateHosts: false });
+    // The sidecar resolves the name itself, so a name pointing inside is refused here.
+    await resolvePinnedAddress(target.hostname, { allowPrivate: false });
     const timeoutMs = request.timeoutMs ?? FETCH_DEFAULT_TIMEOUT_MS;
     const baseUrl = resolveStrategyBaseUrl(
       request.strategyConfig,

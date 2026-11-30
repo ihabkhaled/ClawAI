@@ -447,3 +447,8 @@ is wired is [skills/add-a-new-service.md](../../skills/add-a-new-service.md).
 with a loop instead of `/^_+|_+$/g`, which was quadratic on a long run of underscores (200,000: 16 s). The result is
 the same for every input (compared on 20,000 generated names); the name is cut to `LOCAL_TOOL_NAME_MAX` first, so
 the loop is a safeguard.
+
+## 6to4 is refused whole (2026-11-30)
+
+A resolved address in `2002::/16` is refused even when the IPv4 address inside it is public, matching the other
+outbound guards. Before this only a non-public embedded address was refused.

@@ -176,6 +176,13 @@ different answer than the one asked for.
 - private and loopback addresses in **every spelling a URL parser accepts**:
   `127.0.0.1`, `2130706433`, `0x7f.0.0.1`, `0177.0.0.1`, `127.1`, `[::1]`,
   `fd00::/8`, `fe80::/10`, `::ffff:127.0.0.1`
+- every IPv6 address outside global unicast (`2000::/3`: IPv4-compatible `::/96`,
+  site-local `fec0::/10`, SRv6 and unassigned space among them), and inside it
+  `2001::/23`, `2001:db8::/32`, `2002::/16` (6to4, whole) and `3fff::/20`.
+  `::ffff:0:0/96` and `64:ff9b::/96` are judged by the IPv4 address they carry.
+  The table is `packages/shared-utilities/src/network-address/`
+- a trailing root dot (`localhost.`, `vault.internal.`) names the same host, and a
+  metadata endpoint stays blocked when an IPv6 address carries it, allowlisted or not
 - internal-only name suffixes (`.internal`, `.local`, `.lan`, `.home.arpa`) and
   bare LAN labels with no dot (`http://router/`, `http://claw-auth-service/`)
 - carrier-grade NAT (`100.64/10`), which reaches other tenants on shared hosting
@@ -204,6 +211,19 @@ send function that exact address. `pinnedFetch` connects to it with a custom
 the vitest setup stubs it so unit tests never touch DNS. **Residual:** the
 `impit` TLS-impersonation tier cannot pin the socket and only validates at
 resolve time.
+
+**Strategies that hand the URL to another client (2026-11-30).** The headless
+browser and the Crawl4AI, FlareSolverr and Firecrawl sidecars used to check the
+URL's text only. A name resolving inside the network was refused by the plain
+tier, the escalation chain read that as an unknown error, and a later tier could
+fetch it. All four now resolve and check the name before handing it over; the
+sidecars check the final URL they report, and the headless adapter checks every
+in-page request and every URL of the navigation's redirect chain. An operator
+allowlisted host keeps its private access in the headless adapter (the sidecars
+never had it). **Residual (TD-047):** none of the four can pin the connection,
+the sidecars follow redirects themselves, and in Chromium a redirect hop is
+requested before the chain is checked (the content is then discarded).
+Playwright's `page.route` does not see WebSockets.
 
 ### Reporting refused URLs (ADR-233)
 

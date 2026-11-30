@@ -5,6 +5,7 @@ import {
   FETCH_MAX_LINKS,
   SIDECAR_MAX_RESPONSE_BYTES,
 } from '../../../common/constants/fetch.constants';
+import { resolvePinnedAddress } from '../../../common/utilities/dns-guard.utility';
 import {
   assertSafeOutboundUrl,
   isCloudMetadataHost,
@@ -94,8 +95,9 @@ export async function probeSidecarReachable(
  * made that request inside its isolated network — see ADR-121 §6 for why
  * that network cannot reach our services.)
  */
-export function buildSidecarResult(page: SidecarPage): FetchResult {
-  assertSafeOutboundUrl(page.finalUrl, { allowPrivateHosts: false });
+export async function buildSidecarResult(page: SidecarPage): Promise<FetchResult> {
+  const finalTarget = assertSafeOutboundUrl(page.finalUrl, { allowPrivateHosts: false });
+  await resolvePinnedAddress(finalTarget.hostname, { allowPrivate: false });
   const extracted =
     page.html !== null && page.html.length > 0
       ? extractPageContent(page.html, page.finalUrl)

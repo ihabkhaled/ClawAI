@@ -117,7 +117,6 @@ describe('isPublicIpAddress', () => {
     '2a00:1450:4001:81b::200e',
     '::ffff:8.8.8.8',
     '64:ff9b::808:808',
-    '2002:808:808::1',
   ])('treats %s as public', (address) => {
     expect(isPublicIpAddress(address)).toBe(true);
   });
@@ -161,6 +160,8 @@ describe('isPublicIpAddress', () => {
     '64:ff9b:1::1',
     '2002:7f00:1::',
     '2002:a00:1::1',
+    // 6to4 is refused whole, a public embedded IPv4 included.
+    '2002:808:808::1',
     '2001::1',
     '2001:0:4136:e378:8000:63bf:3fff:fdd2',
     '2001:1::1',

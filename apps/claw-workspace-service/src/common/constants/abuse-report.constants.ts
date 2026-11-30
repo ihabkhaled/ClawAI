@@ -8,31 +8,3 @@ export const ABUSE_REPORT_TIMEOUT_MS = 2000;
 export const ABUSE_REPORT_THROTTLE_MS = 60_000;
 /** Bound on remembered (code, user) pairs; past it expired ones are dropped and, if still full, new ones are not reported. */
 export const ABUSE_REPORT_MAX_TRACKED = 10_000;
-
-/** Name suffixes that only ever name something inside a network. */
-export const INTERNAL_HOST_SUFFIXES: readonly string[] = [
-  '.localhost',
-  '.local',
-  '.internal',
-  '.localdomain',
-];
-
-/** IPv4 ranges that are never a public destination (loopback, private, link-local, carrier NAT). */
-export const INTERNAL_IPV4_SUBNETS: ReadonlyArray<readonly [string, number]> = [
-  ['0.0.0.0', 8],
-  ['10.0.0.0', 8],
-  ['100.64.0.0', 10],
-  ['127.0.0.0', 8],
-  ['169.254.0.0', 16],
-  ['172.16.0.0', 12],
-  ['192.168.0.0', 16],
-];
-
-/** IPv6 ranges that are never a public destination (unspecified, loopback, ULA, link-local, IPv4-mapped). */
-export const INTERNAL_IPV6_SUBNETS: ReadonlyArray<readonly [string, number]> = [
-  ['::', 128],
-  ['::1', 128],
-  ['fc00::', 7],
-  ['fe80::', 10],
-  ['::ffff:0:0', 96],
-];

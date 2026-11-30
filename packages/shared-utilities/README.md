@@ -31,3 +31,16 @@ characters.
 never counting cached tokens twice); `calculateCostMicroUsd` and `estimateInputCostMicroUsd` price it at
 `audioInputPerMillionMicroUsd`, else the input rate. `extractGeminiUsage` reads it from
 `promptTokensDetails` (modality `AUDIO`).
+
+## network-address (SSRF range table, 2026-11-30)
+
+`isPublicIpAddress`, `isPublicUrlHost`, `isCloudMetadataHost`, `isInternalHostname`, `unbracketHost`. The one table of
+non-public ranges for the research, workspace, connector and image guards, and for the metadata refusal in
+`assertSafeRequestUrl` (which before this matched metadata by exact text, so `[fd00:ec2::254]`,
+`[::ffff:a9fe:a9fe]`, `100.100.100.200` and `metadata.google.internal.` passed). `isPublicIpAddress` fails closed on
+anything that is not an IP. The host checks read text only: a caller that resolves a name must check every answer and
+connect to the address it checked. plugin-service and live-service keep their own copies, so add a range in all three.
+`FORBIDDEN_REQUEST_HOSTS` was removed (no importer outside this package).
+
+New exports: rebuild this package before restarting a dev service that imports them. The dev containers watch service
+source, not this package's `dist`.

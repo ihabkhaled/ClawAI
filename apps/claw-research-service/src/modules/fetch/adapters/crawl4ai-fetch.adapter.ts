@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import { AppConfig } from '../../../app/config/app.config';
 import { FETCH_DEFAULT_TIMEOUT_MS } from '../../../common/constants/fetch.constants';
+import { resolvePinnedAddress } from '../../../common/utilities/dns-guard.utility';
 import { assertSafeOutboundUrl } from '../../../common/utilities/url-safety.utility';
 import { FetchStrategyKind } from '../../../generated/prisma';
 import {
@@ -48,6 +49,8 @@ export class Crawl4AiFetchAdapter implements FetchStrategyAdapter {
       throw new Error(CRAWL4AI_TOKEN_MISSING_MESSAGE);
     }
     const target = assertSafeOutboundUrl(request.url, { allowPrivateHosts: false });
+    // The sidecar resolves the name itself, so a name pointing inside is refused here.
+    await resolvePinnedAddress(target.hostname, { allowPrivate: false });
     const timeoutMs = request.timeoutMs ?? FETCH_DEFAULT_TIMEOUT_MS;
     const baseUrl = resolveStrategyBaseUrl(
       request.strategyConfig,
@@ -68,7 +71,7 @@ export class Crawl4AiFetchAdapter implements FetchStrategyAdapter {
       { Authorization: `Bearer ${credential}` },
     );
     const page = reply.results?.[0];
-    if (reply.success !== true || page === undefined || page.success !== true) {
+    if (reply.success !== true || page?.success !== true) {
       throw new Error(`Crawl4AI failed: ${page?.error_message ?? 'no result'}`);
     }
     const markdown =

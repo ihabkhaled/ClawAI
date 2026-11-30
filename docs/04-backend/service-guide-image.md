@@ -521,3 +521,10 @@ the missing-id 404, idempotent, safe on finished rows):
 by walking back from the end. The pattern it replaced (`/\/+$/`) retried a slash run from every start and cost the square of the
 run (200,000 slashes: 12 to 14 s, measured 2026-11-29). Same result, linear. Use it for every new base-URL trim; each service
 keeps its own copy (services do not share code outside the `@claw/shared-*` packages).
+
+## Provider image links: which hosts may be downloaded (2026-11-30)
+
+`providerImageDownloadHosts` (also used for Grok video downloads) now uses the shared table
+(`packages/shared-utilities/src/network-address/`). Before this it refused three names and some dotted IPv4 ranges, so
+IPv6 literals, `100.64.0.0/10` and internal names such as `claw-auth-service` passed. It still reads text only: a
+public-looking name that resolves inside the network passes, and the connection is not pinned (TD-047).

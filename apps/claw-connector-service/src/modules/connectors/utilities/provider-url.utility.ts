@@ -1,3 +1,12 @@
+import { isPublicUrlHost } from '@claw/shared-utilities';
+
+/**
+ * A provider-definition link must be a public https URL. The host ranges (IPv4, IPv6, internal
+ * and metadata names) live in `@claw/shared-utilities` (`network-address/`).
+ *
+ * Text only: a public-looking name that resolves inside the network passes here. This does NOT
+ * apply to a connector's own `baseUrl`, which an administrator may point at a local runtime.
+ */
 export function isAllowedCloudProviderUrl(value: string): boolean {
   let url: URL;
   try {
@@ -6,47 +15,14 @@ export function isAllowedCloudProviderUrl(value: string): boolean {
     return false;
   }
 
-  if (url.protocol !== 'https:' || url.username.length > 0 || url.password.length > 0) {
-    return false;
-  }
-
-  const hostname = url.hostname.toLowerCase();
-  if (
-    hostname === 'localhost' ||
-    hostname.endsWith('.localhost') ||
-    hostname.endsWith('.local') ||
-    hostname.endsWith('.internal') ||
-    hostname === 'metadata.google.internal' ||
-    hostname === '169.254.169.254' ||
-    isPrivateIpv4(hostname) ||
-    hostname === '[::1]' ||
-    hostname.startsWith('[fc') ||
-    hostname.startsWith('[fd') ||
-    hostname.startsWith('[fe80:')
-  ) {
-    return false;
-  }
-
-  return true;
+  return (
+    url.protocol === 'https:' &&
+    url.username.length === 0 &&
+    url.password.length === 0 &&
+    isPublicUrlHost(url.hostname)
+  );
 }
 
 export function isSafeEndpointPath(value: string): boolean {
   return value.startsWith('/') && !value.startsWith('//') && !value.includes('\\');
-}
-
-function isPrivateIpv4(hostname: string): boolean {
-  const segments = hostname.split('.').map(Number);
-  if (segments.length !== 4 || segments.some((segment) => !Number.isInteger(segment))) {
-    return false;
-  }
-
-  const [first, second] = segments;
-  return first === undefined || second === undefined
-    ? false
-    : first === 0 ||
-        first === 10 ||
-        first === 127 ||
-        (first === 169 && second === 254) ||
-        (first === 172 && second >= 16 && second <= 31) ||
-        (first === 192 && second === 168);
 }

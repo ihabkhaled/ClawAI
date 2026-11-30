@@ -9,54 +9,46 @@
  *
  * What this does NOT do, stated plainly so nobody assumes otherwise: it does
  * not resolve DNS. A hostname an attacker controls can resolve to 127.0.0.1 and
- * pass every check here. The layer that closes that is a socket-level guard in
- * the HTTP client, and it is not built yet — see TD-031 in
- * `docs/14-risk-debt/technical-debt.md`. Everything below is the syntactic
- * half, made as tight as syntax allows.
+ * pass every check here. `dns-guard.utility.ts` is the other half: the fetchers
+ * that open their own socket pin it to the checked address, and the ones that
+ * delegate (headless browser, sidecars) check DNS but cannot pin. The address
+ * ranges live in `@claw/shared-utilities` (`network-address/`).
  */
 
-import {
-  ALLOWED_OUTBOUND_PROTOCOLS,
-  CLOUD_METADATA_HOSTS,
-  PRIVATE_HOST_SUFFIXES,
-  PRIVATE_HOSTNAMES,
-} from '../constants/url-safety.constants';
-import { isNonPublicIpv4, isNonPublicIpv6 } from './ip-address.utility';
+import { isCloudMetadataHost, isInternalHostname, unbracketHost } from '@claw/shared-utilities';
+
+import { ALLOWED_OUTBOUND_PROTOCOLS } from '../constants/url-safety.constants';
+import { isNonPublicIp } from './ip-address.utility';
 import type { UrlSafetyOptions } from '../types/url-safety.types';
 
-/** Whether the host is a cloud metadata endpoint. Never allowed, anywhere. */
-export function isCloudMetadataHost(host: string): boolean {
-  return CLOUD_METADATA_HOSTS.has(stripBrackets(host).toLowerCase());
-}
+export { isCloudMetadataHost };
 
 export function isPrivateOrLoopbackHost(host: string): boolean {
-  if (host.length === 0) {
+  const normalized = stripTrailingDots(unbracketHost(host.toLowerCase()));
+  if (normalized.length === 0 || isCloudMetadataHost(normalized)) {
     return true;
   }
-  const normalized = host.toLowerCase();
-  if (PRIVATE_HOSTNAMES.has(normalized)) {
-    return true;
+  // An IPv6 literal is judged on the address bytes: `[::1]` is loopback and
+  // `[::ffff:127.0.0.1]` is loopback wearing an IPv4 costume, which the URL parser
+  // rewrites to `[::ffff:7f00:1]`.
+  if (normalized.includes(':')) {
+    return isNonPublicIp(normalized);
   }
-  if (isCloudMetadataHost(normalized)) {
-    return true;
-  }
-  if (PRIVATE_HOST_SUFFIXES.some((suffix) => normalized.endsWith(suffix))) {
-    return true;
-  }
-  // A bare label with no dot is a LAN name (`http://router/`, `http://vault/`),
-  // which is never a public address.
-  if (!normalized.includes('.') && !normalized.includes(':')) {
-    return true;
-  }
-  if (isPrivateIpv6(normalized)) {
+  // `localhost`, an internal suffix, or a bare label with no dot (`http://vault/`).
+  if (isInternalHostname(normalized)) {
     return true;
   }
   const octets = parseIpv4(normalized);
-  return octets === null ? false : isPrivateIpv4(octets);
+  return octets === null ? false : isNonPublicIp(octets.join('.'));
 }
 
-function stripBrackets(host: string): string {
-  return host.replace(/^\[/u, '').replace(/\]$/u, '');
+/** `localhost.` is `localhost`: a trailing root dot names the same host. */
+function stripTrailingDots(host: string): string {
+  let end = host.length;
+  while (end > 0 && host[end - 1] === '.') {
+    end -= 1;
+  }
+  return host.slice(0, end);
 }
 
 /**
@@ -112,22 +104,6 @@ function parseIpPart(part: string): number | null {
     return null;
   }
   return Number.isFinite(value) ? value : null;
-}
-
-function isPrivateIpv4(octets: number[]): boolean {
-  return isNonPublicIpv4(octets);
-}
-
-/**
- * IPv6 literals that are never public, judged on the address bytes.
- *
- * `http://[::1]/` is loopback and `http://[::ffff:127.0.0.1]/` is loopback
- * wearing an IPv4 costume; the URL parser rewrites the latter to
- * `[::ffff:7f00:1]`, which a dotted-quad regex never matched.
- */
-function isPrivateIpv6(host: string): boolean {
-  const bare = stripBrackets(host);
-  return bare.includes(':') && isNonPublicIpv6(bare);
 }
 
 function hostMatchesAllowlist(host: string, allowed: readonly string[]): boolean {

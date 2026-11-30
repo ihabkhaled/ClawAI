@@ -1,12 +1,14 @@
 import { Logger } from '@nestjs/common';
 import { httpRequest } from '@claw/shared-utilities';
+import type * as SharedUtilities from '@claw/shared-utilities';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PinnedAddress } from '../../types/ip-address.types';
 import { hostResolution } from '../../utilities/dns-guard.utility';
 import { AbuseSignalReporter } from '../abuse-signal-reporter.service';
 
-vi.mock('@claw/shared-utilities', () => ({
+vi.mock('@claw/shared-utilities', async (importOriginal) => ({
+  ...(await importOriginal<typeof SharedUtilities>()),
   httpRequest: vi.fn(),
   declaredHost: vi.fn(() => new Set(['auth:4001'])),
 }));

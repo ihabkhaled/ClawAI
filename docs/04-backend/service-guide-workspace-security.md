@@ -14,10 +14,21 @@ Rejects:
 
 - Malformed URLs
 - Non-http(s) protocols (`file://`, `ftp://`, `gopher://`, …)
-- IPv4 literals in private ranges: `127/8`, `10/8`, `172.16/12`, `192.168/16`, `169.254/16` (AWS metadata), `0.0.0.0`
-- IPv6 loopback `::1`
-- Bare hostnames `localhost`
+- Every non-public IPv4 and IPv6 literal, brackets included (before 2026-11-30 a bracketed IPv6 host was never
+  refused). The table is `packages/shared-utilities/src/network-address/`: private, loopback, link-local, carrier NAT,
+  documentation, benchmarking and multicast IPv4; every IPv6 address outside `2000::/3`, plus `2001::/23`,
+  `2001:db8::/32`, `2002::/16` and `3fff::/20`; `::ffff:0:0/96` and `64:ff9b::/96` judged by the IPv4 address
+  they carry
+- `localhost`, internal suffixes (`.local`, `.internal`, `.lan`, ...) and single-label service names, trailing dot or not
 - Hosts not on the provided `allowedHosts` list (with `*.example.com` wildcard support)
+
+Cloud metadata is refused in every spelling, **always**, `allowPrivateHosts` or not: the IPv4 and IPv6 endpoints, an
+IPv6 address carrying the IPv4 one, and `metadata.google.internal` / `metadata.goog`. Before 2026-11-30 only the
+exact text `169.254.169.254` was.
+
+**Deliberate allowance:** both callers pass `allowPrivateHosts: true` so a self-hosted GitLab, Jira or Confluence on
+the operator's network keeps working. Everything above except metadata is then permitted, `0.0.0.0` included. A user's
+typed `test-pat` base URL must also match a host an administrator configured (table in 1a).
 
 Wired into:
 
@@ -48,8 +59,11 @@ the OAuth app probe and the internal service clients call
 - **Graph file downloads** (`/content` on OneDrive and SharePoint) answer 302
   to a pre-authenticated CDN URL whose host changes per tenant.
   `guardedDownloadFetch` follows that ONE hop only to a public https DNS name
-  (no IP literal, no private host, no credentials), sends it with **no
-  headers** (our bearer never reaches the CDN), and refuses a second redirect.
+  (no IP literal, no private or internal name, no credentials) whose name
+  resolves to public addresses only (a name that does not resolve is refused;
+  `download-hop-resolution.utility.ts`, stubbed in `vitest.setup.ts`). `fetch`
+  resolves the name again, so the hop is not pinned (TD-047). It is sent with
+  **no headers** (our bearer never reaches the CDN), and refuses a second redirect.
   Errors name the host, never the signed URL.
 
 Where a base URL comes from decides whether it may be declared:

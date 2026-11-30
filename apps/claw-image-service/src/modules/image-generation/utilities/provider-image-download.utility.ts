@@ -1,9 +1,4 @@
-import { declaredHost } from '@claw/shared-utilities';
-
-import {
-  IPV4_LITERAL_PATTERN,
-  PRIVATE_IMAGE_DOWNLOAD_HOSTNAMES,
-} from '../constants/provider-image-download.constants';
+import { declaredHost, isPublicUrlHost } from '@claw/shared-utilities';
 
 /**
  * The allowlist for downloading an image the PROVIDER named.
@@ -39,31 +34,10 @@ export function providerImageDownloadHosts(url: string): ReadonlySet<string> {
   } catch {
     throw new Error('providerImageDownloadHosts: refusing an image URL that is not absolute');
   }
-  if (isPrivateOrLoopbackHost(parsed.hostname)) {
+  if (!isPublicUrlHost(parsed.hostname)) {
     throw new Error(
       `providerImageDownloadHosts: refusing a private image host: ${parsed.hostname}`,
     );
   }
   return declaredHost(url);
-}
-
-function isPrivateOrLoopbackHost(host: string): boolean {
-  const normalized = host.toLowerCase();
-  if (normalized.length === 0 || PRIVATE_IMAGE_DOWNLOAD_HOSTNAMES.has(normalized)) {
-    return true;
-  }
-  if (!IPV4_LITERAL_PATTERN.test(normalized)) {
-    return false;
-  }
-  const [a, b] = normalized.split('.').map((part) => Number.parseInt(part, 10));
-  if (a === undefined || b === undefined) {
-    return true;
-  }
-  if (a === 0 || a === 10 || a === 127) {
-    return true;
-  }
-  if (a === 169 && b === 254) {
-    return true;
-  }
-  return a === 172 && b >= 16 && b <= 31 ? true : a === 192 && b === 168;
 }

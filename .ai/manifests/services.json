@@ -205,7 +205,7 @@
         "ConnectorProviderDefinition",
         "ModelSyncRun"
       ],
-      "testFiles": 69,
+      "testFiles": 70,
       "testRunner": "vitest"
     },
     {
@@ -297,7 +297,7 @@
         "VideoGeneration",
         "VideoGenerationAsset"
       ],
-      "testFiles": 59,
+      "testFiles": 60,
       "testRunner": "vitest"
     },
     {
@@ -564,7 +564,7 @@
         "SearchProvider",
         "SearchRun"
       ],
-      "testFiles": 112,
+      "testFiles": 114,
       "testRunner": "vitest"
     },
     {
@@ -745,7 +745,7 @@
         "WorkspaceProviderDefinition",
         "WorkspaceSyncRun"
       ],
-      "testFiles": 124,
+      "testFiles": 125,
       "testRunner": "vitest"
     }
   ]

@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { AppConfig } from '../../../../app/config/app.config';
 import { HeadlessFetchAdapter } from '../headless-fetch.adapter';
 
@@ -13,7 +13,7 @@ type RouteHandler = (route: {
   request: () => { url: () => string; resourceType: () => string };
   abort: () => Promise<void>;
   continue: () => Promise<void>;
-}) => void;
+}) => Promise<void>;
 
 const { chromium } = (await vi.importMock('patchright')) as {
   chromium: { launch: Mock };
@@ -121,7 +121,7 @@ describe('HeadlessFetchAdapter.fetchPage', () => {
 
     const abort = vi.fn().mockResolvedValue(undefined);
     const continueRoute = vi.fn().mockResolvedValue(undefined);
-    routeHandler?.({
+    await routeHandler?.({
       request: () => ({
         url: () => 'http://169.254.169.254/latest/meta-data/',
         resourceType: () => 'fetch',
@@ -139,7 +139,7 @@ describe('HeadlessFetchAdapter.fetchPage', () => {
 
     const abort = vi.fn().mockResolvedValue(undefined);
     const continueRoute = vi.fn().mockResolvedValue(undefined);
-    routeHandler?.({
+    await routeHandler?.({
       request: () => ({ url: () => 'https://example.com/api/data', resourceType: () => 'xhr' }),
       abort,
       continue: continueRoute,
@@ -154,7 +154,7 @@ describe('HeadlessFetchAdapter.fetchPage', () => {
 
     const abort = vi.fn().mockResolvedValue(undefined);
     const continueRoute = vi.fn().mockResolvedValue(undefined);
-    routeHandler?.({
+    await routeHandler?.({
       request: () => ({ url: () => 'https://example.com/logo.png', resourceType: () => 'image' }),
       abort,
       continue: continueRoute,

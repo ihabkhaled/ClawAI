@@ -1,11 +1,12 @@
 import { isIP } from 'node:net';
 
-import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
+import { assertSafeRequestUrl, declaredHost, isPublicIpAddress } from '@claw/shared-utilities';
 
 import {
   DOWNLOAD_HOP_PROTOCOL,
   DOWNLOAD_REDIRECT_STATUSES,
 } from '../constants/guarded-fetch.constants';
+import { downloadHopResolution } from './download-hop-resolution.utility';
 import { isPrivateOrLoopbackHost } from './url-safety.utility';
 
 /**
@@ -59,8 +60,10 @@ export async function guardedFetch(
  *
  * The first request is checked exactly like `guardedFetch`. Its redirect is
  * followed at most once, and only when the hop is https, a DNS name (never an
- * IP literal) and not a private or loopback host — the "any public host, never
- * a private one" check a response-supplied URL needs. The hop is sent with NO
+ * IP literal), not a private or internal name, and every address the name
+ * resolves to is public — the "any public host, never a private one" check a
+ * response-supplied URL needs. `fetch` resolves the name again, so the
+ * connection is not pinned to the checked address. The hop is sent with NO
  * headers: the link is pre-authenticated, and our bearer token must never
  * reach a host the provider chose at runtime. A second redirect is refused.
  */
@@ -79,6 +82,7 @@ export async function guardedDownloadFetch(
     return first;
   }
   const hop = checkedDownloadHop(location, target);
+  await assertHopResolvesPublic(hop);
   return fetch(hop.href, { signal: init.signal, redirect: 'error' });
 }
 
@@ -96,6 +100,16 @@ export function checkedRequestUrl(declaredBase: string, url: string): URL {
     );
   }
   return target;
+}
+
+/** Fails closed: a name that does not resolve is refused like one that resolves inside. */
+async function assertHopResolvesPublic(hop: URL): Promise<void> {
+  const answers = await downloadHopResolution.resolve(hop.hostname).catch((): string[] => []);
+  if (answers.length === 0 || !answers.every((address) => isPublicIpAddress(address))) {
+    throw new Error(
+      `download redirect refused: ${hop.host} does not resolve to public addresses only`,
+    );
+  }
 }
 
 function checkedDownloadHop(location: string, from: URL): URL {

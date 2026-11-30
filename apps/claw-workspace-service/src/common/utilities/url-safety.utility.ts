@@ -6,51 +6,18 @@
  * target, webhook callback origin).
  */
 
-import {
-  ALLOWED_OUTBOUND_PROTOCOLS,
-  AWS_METADATA_IP,
-  PRIVATE_HOSTNAMES,
-} from '../constants/url-safety.constants';
+import { isCloudMetadataHost, isPublicUrlHost } from '@claw/shared-utilities';
+
+import { ALLOWED_OUTBOUND_PROTOCOLS } from '../constants/url-safety.constants';
 import type { UrlSafetyOptions } from '../types/url-safety.types';
 
+/**
+ * True for a host that is not a public destination on its text alone: a non-public IP literal
+ * (bracketed IPv6 included), a cloud-metadata endpoint, `localhost`, an internal suffix or a
+ * single-label service name. The ranges live in `@claw/shared-utilities` (`network-address/`).
+ */
 export function isPrivateOrLoopbackHost(host: string): boolean {
-  if (host.length === 0) {
-    return true;
-  }
-  const normalized = host.toLowerCase();
-  if (PRIVATE_HOSTNAMES.has(normalized)) {
-    return true;
-  }
-  if (normalized === AWS_METADATA_IP) {
-    return true;
-  }
-
-  if (!isIpv4(normalized)) {
-    return false;
-  }
-
-  const parts = normalized.split('.').map((p) => Number.parseInt(p, 10));
-  const [a, b] = parts;
-  if (a === undefined || b === undefined) {
-    return false;
-  }
-  if (a === 0 || a === 10 || a === 127) {
-    return true;
-  }
-  if (a === 169 && b === 254) {
-    return true;
-  }
-  if (a === 172 && b >= 16 && b <= 31) {
-    return true;
-  }
-  if (a === 192 && b === 168) {
-    return true;
-  }
-  return false;
-}
-
-function isIpv4(host: string): boolean {
-  return /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host);
+  return !isPublicUrlHost(host);
 }
 
 function hostMatchesAllowlist(host: string, allowed: string[]): boolean {
@@ -75,10 +42,9 @@ function hostMatchesAllowlist(host: string, allowed: string[]): boolean {
  * on the allowlist.
  *
  * NOTE: this is a syntactic check plus IP-literal detection. It does NOT
- * perform DNS resolution. For full defense, adapters should also bind the
- * HTTP client to a safe agent that refuses to connect to private IPs after
- * DNS resolves them. The `http-client` wrapper in `@common/utilities` is
- * expected to be the next layer of defense.
+ * perform DNS resolution, so a public-looking name that resolves inside the
+ * network passes here. `guardedDownloadFetch` resolves its redirect hop; no
+ * caller of this function pins the connection to a checked address.
  */
 export function assertSafeOutboundUrl(rawUrl: string, options: UrlSafetyOptions = {}): URL {
   let parsed: URL;
@@ -92,7 +58,7 @@ export function assertSafeOutboundUrl(rawUrl: string, options: UrlSafetyOptions 
   }
   // Cloud metadata endpoints are never legitimate targets — even on
   // self-hosted deployments that otherwise allow private hosts.
-  if (parsed.hostname.toLowerCase() === AWS_METADATA_IP) {
+  if (isCloudMetadataHost(parsed.hostname)) {
     throw new Error(`URL resolves to cloud-metadata endpoint: ${parsed.hostname}`);
   }
   if (options.allowPrivateHosts !== true && isPrivateOrLoopbackHost(parsed.hostname)) {

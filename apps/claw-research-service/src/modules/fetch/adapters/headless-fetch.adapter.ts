@@ -12,6 +12,7 @@ import {
   FETCH_MAX_CONTENT_LENGTH,
   FETCH_MAX_LINKS,
 } from '../../../common/constants/fetch.constants';
+import { resolvePinnedAddress } from '../../../common/utilities/dns-guard.utility';
 import {
   assertSafeOutboundUrl,
   isHostExplicitlyAllowlisted,
@@ -47,7 +48,7 @@ export class HeadlessFetchAdapter implements FetchStrategyAdapter, OnModuleDestr
     const start = Date.now();
     const allowedHosts = AppConfig.get().RESEARCH_DOMAIN_ALLOWLIST;
     const allowPrivateHosts = isHostExplicitlyAllowlisted(request.url, allowedHosts);
-    assertSafeOutboundUrl(request.url, { allowPrivateHosts });
+    await this.assertDestinationAllowed(request.url, allowPrivateHosts);
 
     const browser = await this.getBrowser();
     const context = await browser.newContext({
@@ -55,9 +56,7 @@ export class HeadlessFetchAdapter implements FetchStrategyAdapter, OnModuleDestr
     });
     try {
       const page = await context.newPage();
-      await page.route('**/*', (route) => {
-        this.guardInPageRequest(route, allowPrivateHosts);
-      });
+      await page.route('**/*', (route) => this.guardInPageRequest(route, allowPrivateHosts));
       const timeoutMs = request.timeoutMs ?? HEADLESS_RENDER_NAVIGATION_TIMEOUT_MS;
       const response = await page.goto(request.url, { timeout: timeoutMs, waitUntil: 'load' });
       // A page that keeps a socket open never goes "idle"; waiting a bounded
@@ -66,7 +65,7 @@ export class HeadlessFetchAdapter implements FetchStrategyAdapter, OnModuleDestr
         .waitForLoadState('networkidle', { timeout: HEADLESS_IDLE_WAIT_MS })
         .catch(() => null);
       const finalUrl = page.url();
-      this.assertRedirectChainSafe(response, finalUrl, allowedHosts);
+      await this.assertRedirectChainSafe(response, finalUrl, allowedHosts);
 
       const html = await page.content();
       if (html.length > HEADLESS_RENDER_MAX_BYTES) {
@@ -103,11 +102,11 @@ export class HeadlessFetchAdapter implements FetchStrategyAdapter, OnModuleDestr
    * the second, independent check that nothing we are about to return came
    * from, or passed through, a host we would have refused.
    */
-  private assertRedirectChainSafe(
+  private async assertRedirectChainSafe(
     response: PageResponse | null,
     finalUrl: string,
     allowedHosts: readonly string[],
-  ): void {
+  ): Promise<void> {
     const urls = [finalUrl];
     let hop = response?.request().redirectedFrom() ?? null;
     while (hop !== null) {
@@ -115,20 +114,27 @@ export class HeadlessFetchAdapter implements FetchStrategyAdapter, OnModuleDestr
       hop = hop.redirectedFrom();
     }
     for (const url of urls) {
-      assertSafeOutboundUrl(url, {
-        allowPrivateHosts: isHostExplicitlyAllowlisted(url, allowedHosts),
-      });
+      await this.assertDestinationAllowed(url, isHostExplicitlyAllowlisted(url, allowedHosts));
     }
   }
 
-  private guardInPageRequest(route: Route, allowPrivateHosts: boolean): void {
+  /**
+   * The syntactic guard, then DNS. Chromium resolves the name again itself, so
+   * this refuses a name that points inside but cannot pin the connection.
+   */
+  private async assertDestinationAllowed(url: string, allowPrivate: boolean): Promise<void> {
+    const target = assertSafeOutboundUrl(url, { allowPrivateHosts: allowPrivate });
+    await resolvePinnedAddress(target.hostname, { allowPrivate });
+  }
+
+  private async guardInPageRequest(route: Route, allowPrivateHosts: boolean): Promise<void> {
     const request = route.request();
     if (HEADLESS_BLOCKED_RESOURCE_TYPES.has(request.resourceType())) {
       void route.abort();
       return;
     }
     try {
-      assertSafeOutboundUrl(request.url(), { allowPrivateHosts });
+      await this.assertDestinationAllowed(request.url(), allowPrivateHosts);
     } catch {
       this.logger.warn(`Blocked in-page request to unsafe target ${request.url()}`);
       void route.abort();

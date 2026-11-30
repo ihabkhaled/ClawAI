@@ -28,3 +28,4 @@ export * from './tool-dialect-provider';
 export * from './generation-request';
 export * from './metrics';
 export * from './aes-gcm';
+export * from './network-address';

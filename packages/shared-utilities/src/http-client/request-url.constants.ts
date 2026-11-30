@@ -17,19 +17,6 @@ export const INTERNAL_HOST_ENV_SUFFIXES: readonly string[] = [
 ];
 
 /**
- * Addresses that are never a service call, whatever the configuration says.
- *
- * The cloud metadata endpoints hand out instance credentials to anything that
- * can reach them, which is the prize in most SSRF reports.
- */
-export const FORBIDDEN_REQUEST_HOSTS: readonly string[] = [
-  '169.254.169.254',
-  'metadata.google.internal',
-  'metadata.goog',
-  'fd00:ec2::254',
-];
-
-/**
  * Third-party APIs this platform calls at a host that is written down in code
  * rather than in the environment.
  *

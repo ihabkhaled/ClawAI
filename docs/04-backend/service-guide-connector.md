@@ -453,3 +453,13 @@ An Ollama model with no entry in `OLLAMA_CLOUD_MODEL_METADATA` gets its window f
 by walking back from the end. The pattern it replaced (`/\/+$/`) retried a slash run from every start and cost the square of the
 run (200,000 slashes: 12 to 14 s, measured 2026-11-29). Same result, linear. Use it for every new base-URL trim; each service
 keeps its own copy (services do not share code outside the `@claw/shared-*` packages).
+
+## Which connector URLs may be private (SSRF, 2026-11-30)
+
+- **Provider-definition links** (`defaultBaseUrl`, `registerUrl`, `apiKeyUrl`, `pricingUrl`, `docsUrl`) must be public
+  https. `isAllowedCloudProviderUrl` uses the shared table (`packages/shared-utilities/src/network-address/`). Before this
+  it knew three IPv6 prefixes and missed `100.64.0.0/10`, trailing-dot names and single-label service names.
+- **A connector's own `baseUrl`** (`ADMIN_CONNECTORS_MANAGE`) may still be private on purpose: local Ollama, llama.cpp
+  and self-hosted gateways. Only cloud metadata is refused, in every spelling, by `assertSafeRequestUrl` at request time.
+- **Gap (TD-047):** both checks read text. A public-looking name that resolves inside the network passes, and nothing
+  pins the connection. Redirects are refused (`redirect: 'error'`).

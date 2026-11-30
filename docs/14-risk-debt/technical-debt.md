@@ -65,6 +65,21 @@ Last updated: 2026-09-10
   `fetch` with no guard at all. That was TD-038, closed 2026-09-22. The
   scattered single `fetch` calls in the remaining services are TD-040.
 
+### TD-047: Some outbound paths check an address they do not connect to (2026-11-30)
+
+- **Severity**: Medium · **Effort**: Medium · **Priority**: Next
+- **Pinned today**: research-service's plain, official-API, robots, archive-snapshot and platform fetches
+  (`pinnedFetch`), and plugin-service's `SafeEgressManager`.
+- **DNS checked, not pinned (a rebinding answer can still reach a private address)**: research-service's `impit` tier,
+  headless Chromium and the Crawl4AI / FlareSolverr / Firecrawl sidecars; workspace-service's download redirect hop.
+  Chromium requests a redirect hop before the chain is checked and `page.route` does not see WebSockets; sidecars follow
+  redirects themselves (their compose network isolation is the containment, ADR-121 §6).
+- **No DNS check at all (text only)**: `assertSafeRequestUrl` in shared-utilities, connector-service's
+  provider-definition URLs, image-service's provider image and video links, workspace-service's configured base URLs
+  (private is allowed there on purpose, but a name resolving to a metadata address is not seen either).
+- **The fix**: one pinned client for any URL not chosen by the platform, and an egress proxy for the browser and
+  sidecar tiers.
+
 ### TD-042: Grafana is served from the app's own origin (2026-09-23)
 
 - **Severity**: Low · **Effort**: Medium · **Priority**: Planned

@@ -1,4 +1,5 @@
-import { EXTERNAL_ENDPOINT_HOSTS, FORBIDDEN_REQUEST_HOSTS } from './request-url.constants';
+import { isCloudMetadataHost } from '../network-address/network-address.utility';
+import { EXTERNAL_ENDPOINT_HOSTS } from './request-url.constants';
 import { internalHostAllowlist } from './internal-hosts.utility';
 
 const ALLOWED_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:']);
@@ -21,7 +22,9 @@ const ALLOWED_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:']);
  *    make a hostile host look like a trusted one at a glance, and they leak into
  *    every log line that prints the URL.
  *  - The cloud metadata endpoints, always, whatever the configuration says.
- *    They hand instance credentials to whoever asks.
+ *    They hand instance credentials to whoever asks. Judged by
+ *    `isCloudMetadataHost`: every spelling, an IPv6 address carrying the IPv4
+ *    endpoint included.
  *  - **Any host that is not on the allowlist. This is unconditional.** The
  *    allowlist is the union of three sources: the hosts named by this process's
  *    own environment (`*_SERVICE_URL` and friends), the third-party endpoints
@@ -49,7 +52,7 @@ export function assertSafeRequestUrl(url: string, allowedHosts?: ReadonlySet<str
   if (parsed.username !== '' || parsed.password !== '') {
     throw new Error('httpRequest: refusing a URL with embedded credentials');
   }
-  if (FORBIDDEN_REQUEST_HOSTS.includes(parsed.hostname.toLowerCase())) {
+  if (isCloudMetadataHost(parsed.hostname)) {
     throw new Error('httpRequest: refusing a cloud metadata address');
   }
 
