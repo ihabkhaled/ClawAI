@@ -47,7 +47,7 @@
     "@nestjs/testing": "^12.6.3",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
-    "eslint": "^10.15.0",
+    "eslint": "^10.16.0",
     "nodemon": "^3.1.14",
     "pg": "^8.23.1",
     "prettier": "^3.10.1",
