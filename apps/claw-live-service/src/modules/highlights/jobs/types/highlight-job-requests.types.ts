@@ -13,9 +13,12 @@ import type {
   highlightCreateJobBodySchema,
   highlightEstimateBodySchema,
   highlightJobListQuerySchema,
+  highlightModelEligibilityBodySchema,
   highlightResumeBodySchema,
   highlightSettingsSchema,
 } from '../dto/highlight-job.dto';
+
+export type HighlightModelEligibilityBody = z.infer<typeof highlightModelEligibilityBodySchema>;
 
 export type HighlightJobListQuery = z.infer<typeof highlightJobListQuerySchema>;
 export type HighlightSettingsBody = z.infer<typeof highlightSettingsSchema>;

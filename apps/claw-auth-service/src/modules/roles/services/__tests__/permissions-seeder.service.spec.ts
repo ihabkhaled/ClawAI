@@ -10,7 +10,9 @@ import { USER_DEFAULT_PERMISSIONS } from '../../../../common/constants/rbac.cons
 // are stubbed; everything else throws if hit, so tests catch accidental
 // dependency growth.
 type PrismaDouble = {
-  role: { findUnique: Mock };
+  $transaction: Mock;
+  $queryRaw: Mock;
+  role: { findUnique: Mock; update: Mock };
   rolePermission: {
     findMany: Mock;
     createMany: Mock;
@@ -18,14 +20,19 @@ type PrismaDouble = {
   };
 };
 
-const makePrismaDouble = (): PrismaDouble => ({
-  role: { findUnique: vi.fn() },
-  rolePermission: {
-    findMany: vi.fn(),
-    createMany: vi.fn(),
-    deleteMany: vi.fn(),
-  },
-});
+const makePrismaDouble = (): PrismaDouble => {
+  const double: PrismaDouble = {
+    $transaction: vi.fn((work: (tx: PrismaDouble) => unknown) => work(double)),
+    $queryRaw: vi.fn(),
+    role: { findUnique: vi.fn(), update: vi.fn() },
+    rolePermission: {
+      findMany: vi.fn(),
+      createMany: vi.fn(),
+      deleteMany: vi.fn(),
+    },
+  };
+  return double;
+};
 
 // AppConfig.get() is called inside reconcile() — stub it per test so we can
 // flip SEED_RECONCILE_PERMISSIONS without touching real env vars.
@@ -87,17 +94,16 @@ describe('PermissionsSeederService', () => {
       });
       prisma.rolePermission.findMany.mockImplementation(
         ({ where }: { where: { roleId: string } }) => {
-          if (where.roleId === adminRoleId) {
-            return Promise.resolve(Object.values(Permission).map((p) => ({ permission: p })));
-          }
           // USER is behind the seed by COMPARE_USE + FILES_USE (the exact live
           // prod drift this PR fixes). Derive the "present" set from the
           // canonical constant minus those two so the fixture self-updates when
           // USER_DEFAULT_PERMISSIONS grows.
           return Promise.resolve(
-            USER_DEFAULT_PERMISSIONS.filter(
-              (p) => p !== Permission.COMPARE_USE && p !== Permission.FILES_USE,
-            ).map((permission) => ({ permission })),
+            where.roleId === adminRoleId
+              ? Object.values(Permission).map((p) => ({ permission: p }))
+              : USER_DEFAULT_PERMISSIONS.filter(
+                  (p) => p !== Permission.COMPARE_USE && p !== Permission.FILES_USE,
+                ).map((permission) => ({ permission })),
           );
         },
       );
@@ -238,12 +244,13 @@ describe('PermissionsSeederService', () => {
       });
       prisma.rolePermission.findMany.mockImplementation(
         ({ where }: { where: { roleId: string } }) => {
-          if (where.roleId === 'role-admin') {
-            return Promise.resolve(Object.values(Permission).map((p) => ({ permission: p })));
-          }
           // Derive from the canonical constant so this "no drift" fixture
           // never goes stale when USER_DEFAULT_PERMISSIONS gains a permission.
-          return Promise.resolve(USER_DEFAULT_PERMISSIONS.map((permission) => ({ permission })));
+          return Promise.resolve(
+            where.roleId === 'role-admin'
+              ? Object.values(Permission).map((p) => ({ permission: p }))
+              : USER_DEFAULT_PERMISSIONS.map((permission) => ({ permission })),
+          );
         },
       );
 

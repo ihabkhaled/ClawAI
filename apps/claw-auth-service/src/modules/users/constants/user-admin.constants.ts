@@ -3,6 +3,15 @@ export const ACCOUNT_BANNED_CODE = 'ACCOUNT_BANNED';
 export const CANNOT_BAN_SELF_CODE = 'CANNOT_BAN_SELF';
 export const USER_NOT_BANNED_CODE = 'USER_NOT_BANNED';
 export const CANNOT_SET_OWN_PASSWORD_CODE = 'CANNOT_SET_OWN_PASSWORD';
+/** A custom role whose `isAssignable` is off. */
+export const ROLE_NOT_ASSIGNABLE_CODE = 'ROLE_NOT_ASSIGNABLE';
+
+/** A role id is a cuid; the bound only keeps hostile input short. */
+export const ROLE_ID_MAX_LENGTH = 64;
+/** The characters a role id uses. It is client input that reaches a log line, so nothing else passes. */
+export const ROLE_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
+export const ROLE_SELECTION_EXACTLY_ONE_MESSAGE = 'Send exactly one of role or roleId';
+export const ROLE_SELECTION_NOT_BOTH_MESSAGE = 'Send role or roleId, not both';
 
 /** Seen within this long ago = "online now". */
 export const PRESENCE_ONLINE_WINDOW_MS = 5 * 60 * 1000;

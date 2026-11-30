@@ -10,12 +10,15 @@ import { HIGHLIGHT_ENTITLEMENTS_ADAPTER } from './constants/highlight-models-tok
 import { HighlightModelAdmissionManager } from './managers/highlight-model-admission.manager';
 import { HighlightPickedCallManager } from './managers/highlight-picked-call.manager';
 import { HighlightPlatformCallManager } from './managers/highlight-platform-call.manager';
+import { HighlightPlatformPickManager } from './managers/highlight-platform-pick.manager';
 import { HighlightModelCallRepository } from './repositories/highlight-model-call.repository';
 import { HighlightModelGatewayService } from './services/highlight-model-gateway.service';
+import { HighlightPlatformBudgetService } from './services/highlight-platform-budget.service';
 
 /**
- * Highlight Studio model calls: platform chains (platform-paid), the user's picks through chat-service
- * (HIGHLIGHT_MODELS) with a durable record per request id, and pick admission. Provides and exports
+ * Highlight Studio model calls: platform chains (platform-paid), the user's picks with a durable
+ * record per request id (through chat-service as HIGHLIGHT_MODELS for a paid job, with the
+ * platform's own key for a Free one), and pick admission. Provides and exports
  * HIGHLIGHT_MODEL_GATEWAY_PORT; @Global, so no other module imports it. It injects the spend and
  * pricing ports of the billing module.
  */
@@ -36,6 +39,8 @@ import { HighlightModelGatewayService } from './services/highlight-model-gateway
     HighlightModelCallRepository,
     HighlightModelAdmissionManager,
     HighlightPickedCallManager,
+    HighlightPlatformPickManager,
+    HighlightPlatformBudgetService,
     HighlightPlatformCallManager,
     HighlightModelGatewayService,
     { provide: HIGHLIGHT_MODEL_GATEWAY_PORT, useExisting: HighlightModelGatewayService },

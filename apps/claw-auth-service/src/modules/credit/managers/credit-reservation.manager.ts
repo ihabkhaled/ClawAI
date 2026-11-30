@@ -229,6 +229,9 @@ export class CreditReservationManager {
         ...(input.audioPromptTokens === undefined
           ? {}
           : { audioPromptTokens: input.audioPromptTokens }),
+        ...(input.cachedAudioPromptTokens === undefined
+          ? {}
+          : { cachedAudioPromptTokens: input.cachedAudioPromptTokens }),
         reasoningTokens: input.reasoningTokens,
         estimated: false,
         // Settlement prices what the provider actually reported, so the counts
@@ -257,9 +260,9 @@ export class CreditReservationManager {
           );
     const moved = await this.usage.markFinalized({
       reservationId: input.reservationId,
-      // Reports count every fresh prompt token; audio is only priced apart.
+      // Reports count every fresh and cached prompt token; audio is only priced apart.
       rawInputTokens: breakdown.inputTokens + (breakdown.audioInputTokens ?? 0),
-      rawCachedTokens: breakdown.cachedInputTokens,
+      rawCachedTokens: breakdown.cachedInputTokens + (breakdown.cachedAudioInputTokens ?? 0),
       rawCacheWriteTokens: breakdown.cacheWriteInputTokens ?? 0,
       rawReasoningTokens: breakdown.reasoningTokens,
       rawOutputTokens: breakdown.outputTokens,

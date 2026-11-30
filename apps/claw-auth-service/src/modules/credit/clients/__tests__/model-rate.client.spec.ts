@@ -72,6 +72,17 @@ describe('ModelRateClient — per-unit rows', () => {
     vi.mocked(httpRequest).mockResolvedValue({ ok: true, status: 200, data: payload });
   }
 
+  it.each([
+    [30_000, 30_000],
+    [undefined, null],
+  ])('keeps the cached audio rate routing sends (%s)', async (sent, expected) => {
+    answer(costPayload(sent === undefined ? {} : { cachedAudioInputPerMillionMicroUsd: sent }));
+
+    const snapshot = await client.findRate('GEMINI', 'gemini-2.5-flash-lite');
+
+    expect(snapshot?.rates.cachedAudioInputPerMillionMicroUsd).toBe(expected);
+  });
+
   it('does NOT mistake a per-image row with zero token rates for the local zero-rate fallback', async () => {
     answer(costPayload({ imagePerUnitMicroUsd: 167_000 }));
 

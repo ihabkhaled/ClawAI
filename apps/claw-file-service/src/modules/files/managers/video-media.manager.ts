@@ -1,9 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { VideoProcessingFailureReason } from '@claw/shared-types';
-import { type File } from '../../../generated/prisma';
 import { MediaProcessStatus } from '../../../common/enums';
 import { MediaSourceUnreadableError } from '../../../common/errors';
-import { readFile } from '../../../common/utilities';
+import { copyStoredFile } from '../../../common/utilities';
 import {
   createMediaTempDir,
   mediaTempPath,
@@ -31,10 +30,12 @@ import { MAX_TRANSCRIBABLE_AUDIO_BYTES } from '../constants/transcription.consta
 import {
   type MediaProcessResult,
   type MediaWorkspace,
+  type StoredMediaSource,
   type VideoProbeOutcome,
 } from '../types/video-processing.types';
 import { parseProbeOutput } from '../utilities/video-probe.utility';
 import { parseMaxVolumeDb } from '../utilities/volume-detect.utility';
+import { FilesRepository } from '../repositories/files.repository';
 
 /**
  * Everything ffmpeg does to a video, inside one per-job temp dir (batch 7).
@@ -49,10 +50,15 @@ import { parseMaxVolumeDb } from '../utilities/volume-detect.utility';
 export class VideoMediaManager {
   private readonly logger = new Logger(VideoMediaManager.name);
 
-  async withWorkspace<T>(file: File, work: (workspace: MediaWorkspace) => Promise<T>): Promise<T> {
+  constructor(private readonly filesRepository: FilesRepository) {}
+
+  async withWorkspace<T>(
+    file: StoredMediaSource,
+    work: (workspace: MediaWorkspace) => Promise<T>,
+  ): Promise<T> {
     const dir = await createMediaTempDir();
     try {
-      const inputPath = await writeMediaTempFile(dir, MEDIA_TEMP_INPUT_NAME, this.readSource(file));
+      const inputPath = await this.stageSource(dir, file);
       return await work({ dir, inputPath });
     } finally {
       await removeMediaTempDir(dir);
@@ -221,16 +227,21 @@ export class VideoMediaManager {
   }
 
   /**
-   * The uploaded bytes. `files.content` is base64 of the original upload (rule
-   * 42 item 1); the on-disk copy is the fallback for a row stored without it.
+   * Puts the uploaded bytes in the workspace. The copy on disk is the same bytes as the base64 in
+   * `files.content` (rule 42 item 1) and the filesystem copies it without this process holding
+   * them (2026-11-30: reading the column and decoding it held a 45 MB video about three times over
+   * for every frames request). The column is the fallback when the disk copy cannot be read.
    */
-  private readSource(file: File): Buffer {
-    if (typeof file.content === 'string' && file.content.length > 0) {
-      return Buffer.from(file.content, 'base64');
-    }
+  private async stageSource(dir: string, file: StoredMediaSource): Promise<string> {
+    const target = mediaTempPath(dir, MEDIA_TEMP_INPUT_NAME);
     try {
-      return readFile(file.storagePath);
+      await copyStoredFile(file.storagePath, target);
+      return target;
     } catch (error: unknown) {
+      const content = file.content ?? (await this.filesRepository.findStoredContent(file.id));
+      if (typeof content === 'string' && content.length > 0) {
+        return writeMediaTempFile(dir, MEDIA_TEMP_INPUT_NAME, Buffer.from(content, 'base64'));
+      }
       throw new MediaSourceUnreadableError(error instanceof Error ? error.message : 'unreadable');
     }
   }

@@ -17,12 +17,15 @@ import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
 import type { PublicationPort } from '../../contracts/ports/highlight-publication.port';
 import { highlightCallerPlanSlug } from '../../shared/utilities/highlight-plan-slug.utility';
+import { HIGHLIGHT_PROBES_PER_USER_PER_DAY } from '../constants/highlight-source.constants';
+import { HighlightProbeQuotaRepository } from '../repositories/highlight-probe-quota.repository';
 import { HighlightSourceProbeService } from './highlight-source-probe.service';
 
 /**
  * `POST /highlights/sources/probe`. It is new work: refused while the feature is off or killed. The
  * length limit is the caller's plan; a platform the policy denies is refused before any fetch. A
- * disabled plan still probes (it only refuses creating a job). One probe per user at a time.
+ * disabled plan still probes (it only refuses creating a job). One probe per user at a time and 60
+ * per user per UTC day; a counter that cannot be kept refuses the probe.
  */
 @Injectable()
 export class HighlightProbeRouteService {
@@ -31,6 +34,7 @@ export class HighlightProbeRouteService {
 
   constructor(
     private readonly probes: HighlightSourceProbeService,
+    private readonly quota: HighlightProbeQuotaRepository,
     @Inject(HIGHLIGHT_POLICY_PORT) private readonly policy: HighlightPolicyPort,
     @Inject(ENTITLEMENTS_ADAPTER) private readonly entitlements: EntitlementsAdapter,
     @Optional()
@@ -61,6 +65,7 @@ export class HighlightProbeRouteService {
   ): Promise<HighlightProbeResponse> {
     const planSlug = await highlightCallerPlanSlug(this.entitlements, userId, this.logger);
     const plan = this.policy.planPolicy(config, planSlug);
+    await this.countAgainstToday(userId);
     const { probe } = await this.probes.probeDetailed({
       userId,
       url,
@@ -78,6 +83,20 @@ export class HighlightProbeRouteService {
       height: probe.height,
       youtubeUpload: await this.youtubeAvailability(userId, probe.platform),
     };
+  }
+
+  /** Counted just before the source is read, so every probe that reaches it counts. */
+  private async countAgainstToday(userId: string): Promise<void> {
+    const count = await this.quota
+      .countProbe(userId, new Date().toISOString().slice(0, 10))
+      .catch(() => null);
+    if (count === null) {
+      this.logger.warn('the daily probe counter is unavailable');
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_CAPACITY);
+    }
+    if (count > HIGHLIGHT_PROBES_PER_USER_PER_DAY) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_DAILY_PROBE_LIMIT);
+    }
   }
 
   /** A YouTube-link source is never uploaded, whatever the publishing package would say. */

@@ -1,4 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Put } from '@nestjs/common';
+import { Permission } from '@claw/shared-types';
+import { RequirePermissions } from '../../../app/decorators/permissions.decorator';
 import { Roles } from '../../../app/decorators/roles.decorator';
 import { CurrentUser } from '../../../app/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
@@ -34,6 +36,8 @@ import { type PlanPriceVersionView } from '../types/plan-catalog.types';
 
 @Controller('admin/plans')
 @Roles(UserRole.ADMIN)
+// Plans, prices and user grants are a money surface: the ADMIN role enum alone is not enough.
+@RequirePermissions(Permission.ADMIN_PLANS_MANAGE)
 export class PlansController {
   constructor(
     private readonly plansService: PlansService,

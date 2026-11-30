@@ -74,6 +74,22 @@ function start(initial: HighlightStartInput) {
 }
 
 describe('useHighlightStart', () => {
+  // Owner decision 2026-11-30: ClawAI pays a Free video, so there is nothing to approve.
+  it('approves nothing, and can start, when ClawAI pays for the whole video', () => {
+    const { result } = start(
+      input({
+        estimate: highlightEstimate({
+          lowMicroUsd: 0,
+          highMicroUsd: 0,
+          modelsPaidByClawAi: true,
+        }),
+      }),
+    );
+
+    expect(result.current.approvedMaxMicroUsd).toBe(0);
+    expect(result.current.canStart).toBe(true);
+  });
+
   it('suggests the default maximum and refuses one below the estimate', () => {
     const { result } = start(input());
     expect(result.current.approvedMaxMicroUsd).toBe(50_000_000);

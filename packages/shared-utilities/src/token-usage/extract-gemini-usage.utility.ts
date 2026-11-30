@@ -21,7 +21,11 @@ import type { ExtractUsageOptions } from './token-usage.types';
  *   Reading `candidatesTokenCount` alone is what made a thinking model look
  *   cheap: on a hard prompt the thoughts routinely exceed the answer.
  */
-/** The AUDIO entries of Gemini's `promptTokensDetails: [{ modality, tokenCount }]`. */
+/**
+ * The AUDIO entries of a Gemini modality list (`[{ modality, tokenCount }]`):
+ * `promptTokensDetails` covers the whole prompt, cached part included, and
+ * `cacheTokensDetails` the cached part alone.
+ */
 function readAudioTokens(details: unknown): number | undefined {
   if (!Array.isArray(details)) {
     return undefined;
@@ -44,6 +48,7 @@ export function extractGeminiUsage(response: unknown, opts?: ExtractUsageOptions
     cachedPromptTokens: readCount(metadata, 'cachedContentTokenCount'),
     reasoningTokens: thoughts,
     audioPromptTokens: readAudioTokens(metadata?.['promptTokensDetails']),
+    cachedAudioPromptTokens: readAudioTokens(metadata?.['cacheTokensDetails']),
     promptText: opts?.promptText,
     completionText: opts?.completionText,
   });

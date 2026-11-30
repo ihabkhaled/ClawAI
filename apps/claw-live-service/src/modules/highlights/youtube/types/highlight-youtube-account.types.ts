@@ -47,6 +47,8 @@ export type HighlightAccountLink = {
   refreshTokenCipher: string;
   scopes: string[];
   consentVersion: string | null;
+  /** When the user accepted that consent version. */
+  consentedAt: Date;
   at: Date;
   maxAccounts: number;
 };

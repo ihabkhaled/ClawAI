@@ -236,7 +236,7 @@ export class HighlightYoutubeAccountRepository {
       scopes: link.scopes,
       status: HighlightYoutubeAccountStatus.ACTIVE,
       consentVersion: link.consentVersion,
-      consentedAt: link.at,
+      consentedAt: link.consentedAt,
       lastVerifiedAt: link.at,
       refreshLeaseExpiresAt: null,
     };

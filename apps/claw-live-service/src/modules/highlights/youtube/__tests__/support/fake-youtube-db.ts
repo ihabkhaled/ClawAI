@@ -196,6 +196,8 @@ export class FakeYoutubeDb {
       bytesSent: 0n,
       totalBytes: null,
       videoId: null,
+      videoCheckedAt: null,
+      videoIdRemovedAt: null,
       attempts: 0,
       nextAttemptAt: null,
       leaseOwner: null,

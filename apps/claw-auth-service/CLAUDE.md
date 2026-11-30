@@ -98,6 +98,13 @@ non-trial `FREE_DEFAULT` is `PAYG`, `PAID_SUBSCRIPTION` is `SUBSCRIPTION`, EVERY
 with no cost and no lookup. Pinned by `credit-reservation.manager.spec.ts` ("finalize outcome"),
 `credit-billing-mode.{utility,service}.spec.ts`.
 
+**Job debit lookup (Highlight Studio, 2026-11-30).** `POST internal/credit/job-debits`
+`{ userId, since, groups: [{ key, requestIds }] }` -> `{ items: [{ key, debitedMicroUsd }] }`
+(`CreditDebitLookupService`, service token; at most 50 groups and 2,000 ids). It sums that user's `CONSUMPTION` rows
+(net of `PROVIDER_FAILURE_REFUND`) under the holds those request ids took: read only, totals only, the same debits
+`credit/me/ledger` lists. Never add a rate, a priced cost or another user's rows. Deploy auth before live-service.
+Pinned by `credit-debit-lookup.service.spec.ts`.
+
 **Unit metering (rule 37 item 17).** Reserve and finalize accept optional
 `imageUnits` (≤ 10), `audioSeconds` (≤ 7,200, seconds of INPUT audio) and
 `ttsCharacters` (≤ 100,000), defaulted to 0 in `credit-internal.dto.ts`. The
@@ -284,13 +291,27 @@ npm run prisma:generate  # Regenerate Prisma client
 
 `PermissionsSeederService` (`src/modules/roles/services/permissions-seeder.service.ts`) runs on every auth-service boot via `OnModuleInit`. It diffs the canonical `SYSTEM_ROLE_SEED` in `src/common/constants/rbac.constants.ts` against the in-DB `role_permissions` rows for the two system roles (ADMIN, USER) and reconciles drift:
 
-- **Adds** any permission present in the seed but missing from the DB (e.g., when a new permission is appended to `USER_DEFAULT_PERMISSIONS` after the initial deploy).
+- **Adds** a seed permission that is missing AND was never offered to the role (`Role.offeredPermissions`), so a permission newly appended to `USER_DEFAULT_PERMISSIONS` arrives once and **a default an administrator removed stays removed** (ADR-240). The same decision runs in `prisma/role-permission-reconcile.cjs` for `seed.cjs` and `seed-permissions.cjs`; change both, `system-role-reconcile.utility.spec.ts` runs them over the same cases.
 - **Removes** extras gated by `SEED_RECONCILE_PERMISSIONS` (default `false` = ADD-only, so admin-granted extras like `JUDGE_USE` on USER survive every `docker up`). Set to `true` to hard-reconcile both system roles back to the canonical seed (adds AND removes).
 - Emits a structured warn log per role on drift: `roleSlug=… added=[…] removed=[…] finalGrantCount=…`
 - Custom (non-system) roles are NEVER touched — admins manage those via the role→permission matrix UI.
 - `onModuleInit` soft-fails: a transient DB error logs but does not crash auth-service startup.
 
 Operators can run the reconciler standalone (no full deploy) via `npm run seed:permissions` (backed by `prisma/seed-permissions.cjs`). Useful for rolling a permission catalog change out to an existing install.
+
+## Role assignment and role permissions (ADR-240, 2026-11-30)
+
+[Service guide](../../docs/04-backend/service-guide-auth.md#role-assignment-and-role-permissions-adr-240).
+
+- **`users.role` and `users.role_id` move only together, through `UserRoleRepository`**: one transaction, row locks,
+  every open session closed (`ACCOUNT_CHANGED`), ids published to the revocation cache. Never put `role` in
+  `updateById`.
+- A request names `role` (enum, the system role) or `roleId` (any role). A custom role stores the enum `USER`.
+- **Admin-class** = enum `ADMIN`, any `ADMIN_*` permission or `PLUGINS_ADMIN`. Giving or taking it needs the super
+  administrator, and so does a custom role with users gaining it.
+- `RolesGuard` resolves permissions from the account row (`resolvePermissionsForRequest`), not the token's role.
+- `/admin/plans` needs `ADMIN_PLANS_MANAGE`.
+- Audit: `rbac.role_assigned` / `rbac.role_permissions_changed` to audit-service. Ids, slugs, permission names only.
 
 ## Super-Administrator Authority (2026-08-27)
 
@@ -776,8 +797,8 @@ settled vs released holds, NOT an HTTP success rate. Only the health queries rea
   `set-permissions.dto.ts`. It was a fixed 100 against a 98-entry catalogue, so two more permissions would have made
   saving a role that holds everything (ADMIN, or any "all" custom role) fail with 400. Pinned by
   `role-permissions-max.spec.ts` (a role with every permission validates; one longer than the catalogue is refused).
-- **`HIGHLIGHTS_USE` never opens the feature by itself.** It is in `USER_DEFAULT_PERMISSIONS` (every user) and the add-only
-  reconciler puts it back at every boot, even if an admin unticks it, so it cannot hide or switch Highlight Studio off.
+- **`HIGHLIGHTS_USE` never opens the feature by itself.** It is in `USER_DEFAULT_PERMISSIONS` (every user). Since ADR-240
+  an admin who unticks it keeps it removed, but live-service does not use that as the off switch.
   The switch is live-service's policy (`featureEnabled`, `killSwitch`, `plans[slug].enabled`, fail closed). ADMIN holds
   `HIGHLIGHTS_USE` and `ADMIN_HIGHLIGHTS_MANAGE` (admin role = every permission). The admin role matrix lists the two new
   permission codes.
@@ -910,3 +931,11 @@ admin route, and the token and session audit table).
 prices that slice at the dearer of the audio and input rates, because settlement is capped at the hold; the
 settle prices it at `audioInputPerMillionMicroUsd` (else the input rate). `rawInputTokens` on the ledger row
 still counts audio, so reports keep every token. Live: `scripts/qa/live-audio-input-rate.mjs`.
+
+## Cached audio in the credit path (2026-11-30)
+
+`finalize` takes `usage.cachedAudioPromptTokens` (default 0): audio served from the prompt cache, part of BOTH
+`cachedPromptTokens` and `audioPromptTokens`. `toRawTokenBreakdown` takes it out of both, so it is billed once, at
+`cachedAudioInputPerMillionMicroUsd` (else the cached rate, else the input rate). `rawCachedTokens` on the ledger row
+still counts it. The rate client defaults a missing rate to null. A caller that does not send the count is billed as
+before. Tests: `credit-cache-write.spec.ts` ("cached audio"), `model-rate.client.spec.ts`.

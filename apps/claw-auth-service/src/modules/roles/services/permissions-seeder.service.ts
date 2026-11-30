@@ -8,6 +8,7 @@ import {
   type PermissionsReconciliationSummary,
   type RolePermissionReconciliationResult,
 } from '../types/permissions-seeder.types';
+import { planSystemRoleReconcile } from '../utilities/system-role-reconcile.utility';
 
 // Boot-time reconciler for the two system roles (ADMIN, USER). Runs once on
 // service startup AND can be invoked standalone via `npm run seed:permissions`
@@ -20,12 +21,13 @@ import {
 // UI silently denies new features for upgraded installs.
 //
 // This service closes that gap: every boot it diffs the canonical
-// SYSTEM_ROLE_SEED against role_permissions and inserts the missing grants.
-// Removing extras that aren't in the seed is gated behind
-// SEED_RECONCILE_PERMISSIONS (default 'false' = add-only), so permissions an
-// admin granted via the UI — e.g. JUDGE_USE on the USER role — survive every
-// `docker up`. Set the flag to 'true' to hard-reconcile back to the seed.
-// Custom (non-system) roles are NEVER touched either way.
+// SYSTEM_ROLE_SEED against role_permissions and inserts the defaults the role
+// has never been offered (Role.offeredPermissions), so a default an admin
+// removed stays removed. Removing extras that aren't in the seed is gated
+// behind SEED_RECONCILE_PERMISSIONS (default 'false' = add-only), so
+// permissions an admin granted via the UI — e.g. JUDGE_USE on the USER role —
+// survive every `docker up`. Set the flag to 'true' to hard-reconcile back to
+// the seed. Custom (non-system) roles are NEVER touched either way.
 @Injectable()
 export class PermissionsSeederService implements OnModuleInit {
   private readonly logger = new Logger(PermissionsSeederService.name);
@@ -44,9 +46,7 @@ export class PermissionsSeederService implements OnModuleInit {
       // point already retries `prisma migrate deploy` 10 times before this
       // module ever boots, but we still soft-fail so a transient blip doesn't
       // take the whole auth service down.
-      this.logger.error(
-        `onModuleInit: reconciliation failed — ${(error as Error).message}`,
-      );
+      this.logger.error(`onModuleInit: reconciliation failed — ${(error as Error).message}`);
     }
   }
 
@@ -81,33 +81,11 @@ export class PermissionsSeederService implements OnModuleInit {
       return { roleSlug: slug, added: [], removed: [], finalGrantCount: 0 };
     }
 
-    const existing = await this.prisma.rolePermission.findMany({
-      where: { roleId: role.id },
-      select: { permission: true },
-    });
-    const wantedSet = new Set<string>(wantedPermissions);
-    const existingSet = new Set(existing.map((g) => g.permission));
-
-    const toAdd: Permission[] = wantedPermissions.filter((p) => !existingSet.has(p));
-    const toRemove: Permission[] = reconcileEnabled
-      ? existing
-          .map((g) => g.permission as Permission)
-          .filter((p): p is Permission => !wantedSet.has(p))
-      : [];
-
-    if (toAdd.length > 0) {
-      await this.prisma.rolePermission.createMany({
-        data: toAdd.map((permission) => ({ roleId: role.id, permission })),
-        skipDuplicates: true,
-      });
-    }
-    if (toRemove.length > 0) {
-      await this.prisma.rolePermission.deleteMany({
-        where: { roleId: role.id, permission: { in: toRemove } },
-      });
-    }
-
-    const finalGrantCount = existingSet.size + toAdd.length - toRemove.length;
+    const { toAdd, toRemove, finalGrantCount } = await this.applyPlan(
+      role.id,
+      wantedPermissions,
+      reconcileEnabled,
+    );
     if (toAdd.length > 0 || toRemove.length > 0) {
       // Structured warning so observability picks it up and ops can audit the
       // exact permission delta a deploy applied. Never logs token-shaped data.
@@ -115,12 +93,55 @@ export class PermissionsSeederService implements OnModuleInit {
         `reconcileRole: drift detected — roleSlug=${slug} added=[${toAdd.join(',')}] removed=[${toRemove.join(',')}] finalGrantCount=${finalGrantCount}`,
       );
     } else {
-      this.logger.debug(
-        `reconcileRole: no drift — roleSlug=${slug} grantCount=${finalGrantCount}`,
-      );
+      this.logger.debug(`reconcileRole: no drift — roleSlug=${slug} grantCount=${finalGrantCount}`);
     }
 
     return { roleSlug: slug, added: toAdd, removed: toRemove, finalGrantCount };
+  }
+
+  // Reads, decides and writes in one transaction, under the same row lock the
+  // admin role-permission write takes, so a removal in flight is never undone.
+  private async applyPlan(
+    roleId: string,
+    wanted: readonly Permission[],
+    hardReconcile: boolean,
+  ): Promise<{ toAdd: Permission[]; toRemove: Permission[]; finalGrantCount: number }> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "roles" WHERE "id" = ${roleId} FOR NO KEY UPDATE`;
+      const role = await tx.role.findUnique({
+        where: { id: roleId },
+        select: { offeredPermissions: true },
+      });
+      const existing = await tx.rolePermission.findMany({
+        where: { roleId },
+        select: { permission: true },
+      });
+      const plan = planSystemRoleReconcile({
+        wanted,
+        granted: existing.map((grant) => grant.permission),
+        offered: role?.offeredPermissions ?? [],
+        hardReconcile,
+      });
+      if (plan.toAdd.length > 0) {
+        await tx.rolePermission.createMany({
+          data: plan.toAdd.map((permission) => ({ roleId, permission })),
+          skipDuplicates: true,
+        });
+      }
+      if (plan.toRemove.length > 0) {
+        await tx.rolePermission.deleteMany({
+          where: { roleId, permission: { in: plan.toRemove } },
+        });
+      }
+      if (plan.offeredChanged) {
+        await tx.role.update({ where: { id: roleId }, data: { offeredPermissions: plan.offered } });
+      }
+      return {
+        toAdd: plan.toAdd,
+        toRemove: plan.toRemove as Permission[],
+        finalGrantCount: existing.length + plan.toAdd.length - plan.toRemove.length,
+      };
+    });
   }
 
   // Reads SEED_RECONCILE_PERMISSIONS via AppConfig (Zod-validated) so the

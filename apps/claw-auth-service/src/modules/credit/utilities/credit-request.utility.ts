@@ -48,6 +48,7 @@ export function toCreditFinalizeInput(dto: FinalizeCreditDto): CreditFinalizeInp
     cachedPromptTokens: dto.usage.cachedPromptTokens,
     cacheCreationPromptTokens: dto.usage.cacheCreationPromptTokens,
     audioPromptTokens: dto.usage.audioPromptTokens,
+    cachedAudioPromptTokens: dto.usage.cachedAudioPromptTokens,
     reasoningTokens: dto.usage.reasoningTokens,
     toolCalls: dto.toolCalls,
     searchCalls: dto.searchCalls,

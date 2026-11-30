@@ -1,3 +1,4 @@
+import { AdminHighlightPolicyProblem } from '@/components/admin/highlights/admin-highlight-policy-problem';
 import { Input } from '@/components/ui/input';
 import type { AdminHighlightPolicyRowsProps } from '@/types/highlight-admin.types';
 
@@ -20,10 +21,18 @@ export function AdminHighlightPolicyRows({
             inputMode="decimal"
             dir="ltr"
             value={row.value}
-            error={row.isInvalid}
+            error={row.isInvalid || row.problem !== null}
+            aria-describedby={row.problem === null ? undefined : `policy-${row.path}-problem`}
             placeholder={row.isOptional ? t('highlights.admin.blankNoLimit') : undefined}
             onChange={(event) => onChange(row.path, event.target.value)}
           />
+          {row.problem === null ? null : (
+            <AdminHighlightPolicyProblem
+              id={`policy-${row.path}-problem`}
+              problem={row.problem}
+              t={t}
+            />
+          )}
         </div>
       ))}
     </div>

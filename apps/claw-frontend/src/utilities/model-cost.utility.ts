@@ -1,5 +1,7 @@
 import {
   MICRO_USD_DECIMALS,
+  MODEL_COST_ISOLATE_CLOSE,
+  MODEL_COST_LTR_ISOLATE_OPEN,
   MICRO_USD_PER_USD,
   MODEL_COST_EMPTY_SOURCE_COUNTS,
   MODEL_COST_RATE_MAX_MICRO_USD,
@@ -48,6 +50,11 @@ export function formatMicroUsdPerMillionAsUsd(microUsd: number | null): string |
     return null;
   }
   return `$${microUsdToDecimalString(microUsd)}`;
+}
+
+/** An amount that keeps its own direction when interpolated into translated text. */
+export function isolateLtrAmount(amount: string): string {
+  return `${MODEL_COST_LTR_ISOLATE_OPEN}${amount}${MODEL_COST_ISOLATE_CLOSE}`;
 }
 
 /** Prefills a rate field. Empty string, not "0", when the rate is unknown. */

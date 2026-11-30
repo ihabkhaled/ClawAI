@@ -1729,8 +1729,8 @@ threads are NOT covered yet (own repo).
 
 **Self-crawl on AUTO (2026-10-01).** `runAutoResearch` passes `selfSiteUrl` (PUBLIC_SITE_URL)
 to the orchestrator when `buildSelfInspectIntent` matches ("what is this webapp", "crawl
-yourself", "what can ClawAI do"); the orchestrator crawls it directly, no planner (still behind
-`hasResearchAccess`), narrating PLANNED + CRAWL_STARTED/DONE. Any crawl/search that READ zero
+yourself", "what can ClawAI do") AND a model confirms it (`confirmsPlatformQuestion`, 2026-11-30); the orchestrator
+crawls it directly, no planner (still behind `hasResearchAccess`), narrating PLANNED + CRAWL_STARTED/DONE. Any crawl/search that READ zero
 items (robots Disallow, unreachable private dev host) narrates `RESEARCH_FAILED` and returns
 null, so no empty bundle gets cited as "[1]" / "pages you provided". The extra
 `crawl_progress` lines come from research-service's progress channel, not from here.
@@ -1896,8 +1896,8 @@ A blind model said "I cannot view images" for screenshots the helper had describ
 research planner decided with no attachment facts and its `thinking` was shown as the assistant's.
 
 - **Planner:** `buildAttachmentDigest` (one bounded line per file, any wording) +
-  `RESEARCH_PLANNER_ATTACHMENT_RULE`; `parseResearchPlan(raw, userUrls, { hasAttachments, excludedUrls })`
-  drops "cannot view" reasoning and never crawls a link read out of an attachment.
+  `RESEARCH_PLANNER_ATTACHMENT_RULE`; `parseResearchPlan(raw, userUrls, { hasAttachments, provenance })`
+  drops "cannot view" reasoning and never crawls a link read out of an attachment (it is no address proof).
 - **Final turn:** `withAttachmentPointer` (`attachment-awareness.utility.ts`) appends `[Attachments]` to the last
   real USER turn in `userTurnText` (not for a tool result, not for a typed-nothing turn). Blind lane with a
   description: answer from it, never say you cannot view images. Helper failed / files unreadable: say so plainly.
@@ -1965,12 +1965,32 @@ read `choice.message.*` without checking it: `OpenAiChatChoice.message` is optio
 - `applyAnthropicPromptCache` is applied ONLY when `promptCache` is true; the legacy
   `ENABLE_ANTHROPIC_NATIVE_PDF` body must not carry breakpoints (its usage is read as OpenAI).
 
+## Which addresses may be fetched, and who decides AUTO (2026-11-30, ADR-239, rule 50 §12-13)
+
+- **A model-written URL needs proof** (`utilities/research-url-provenance.utility.ts`): user text, stored research
+  items, links in their snippets and citations (`conversationProvenance`), or the `PUBLIC_SITE_URL` host. Never an
+  assistant's own text, a saved memory or (for the planner) an attachment. Same address = scheme, `www.`, trailing
+  slash and fragment ignored; path and query compared.
+- **Planner:** `parseResearchPlan(raw, userUrls, { hasAttachments, provenance })`. Without `provenance` only this
+  message's links survive. `ResearchGateService.plan(message, digest, conversation, known)`; a new caller that has
+  history passes `known`, or the user's earlier links are dropped too. A drop clears `narration` and `thinking`.
+- **`web_fetch` tool:** `assertProvenFetchAddress` runs before usage is recorded, over `toolLoopProvenance` (user and
+  system turns, tool results that carry a `web_source` fence, crawled pages, stored research). The refusal never
+  repeats the address, or the next call could call it "seen". A new web tool result must be fenced to count.
+- **No phrase match overrules a model.** `isExplicitWebRequest` is only the no-model backstop. The self-crawl phrases
+  (`asksAboutThisPlatform`) only find a candidate; `confirmsPlatformQuestion` decides (no model answering keeps it).
+- **Compare and the labs on AUTO** call `needsWeb` (`ResearchEnricherManager.resolveMode`). The marker lists below
+  apply only when the verdict is `unanswered`.
+- Specs: `research-plan-provenance.utility.spec.ts`, `research-url-provenance.utility.spec.ts`,
+  `research-gate-provenance.spec.ts`, `research-enricher-auto.manager.spec.ts`.
+
 ## AUTO research markers (2026-10-03)
 
 `AUTO_RESEARCH_RECENCY_MARKERS` / `AUTO_RESEARCH_REQUEST_MARKERS` now cover the 13 locales and match whole words
-(`research-marker-match.utility.ts`; CJK and Thai stay substrings). They only drive the lab/parallel lanes
-(`resolveEffectiveResearchMode` from the research enricher). The main chat turn uses the RESEARCH_GATE model
-(`needsWeb`, `plan`) and a pasted URL is always crawled when the plan has research access.
+(`research-marker-match.utility.ts`; CJK and Thai stay substrings). Since 2026-11-30 they are only the degraded
+mode of the lab/parallel lanes: those lanes ask `needsWeb`, and `resolveEffectiveResearchMode`'s markers count only
+when no model answered. The main chat turn uses `plan`, and a pasted URL is always crawled when the plan has research
+access.
 
 ## Chat surfaces are one pipeline (2026-10-03, rule 59)
 
@@ -2048,7 +2068,8 @@ Each vote is `{needsWeb, depth, languages, subQuestions, platforms, reason}`; pl
 members named them (unknown values dropped). `HarnessCouncilService` asks every `HARNESS_COUNCIL` member (routing assistant models, 60 s cache) in parallel and
 decides at the first strict majority of members ASKED (`isCouncilDecided`); a tie researches. It borrows the gate's
 `generate` (JSON, thinking off). `ResearchGateService.needsWeb` asks it first; `plan` runs it beside the planner and
-`applyCouncilToPlan` applies the majority (never over a user link or a plain order to search). Null → the single-model
+`applyCouncilToPlan` applies the majority (never over a user link; since 2026-11-30 a phrase match no longer
+protects a "plain order to search" - the prompts tell the members). Null → the single-model
 chain. Log: `council: needsWeb=… depth=… answered=x/y majority=[…] languages=[…] ms=…`. Specs:
 `services/__tests__/harness-council.spec.ts`.
 
@@ -2127,9 +2148,9 @@ user pressed Stop|research budget spent (Xms)`, `rounds: round N read nothing ne
   `gapCheck: done=… queries=…`.
 - Specs: `research-orchestrator-rounds.manager.spec.ts`, `research-gap-check.utility.spec.ts`,
   `research-gate-gap-check.spec.ts`, `research-request.utility.spec.ts`.
-- **Rule 59 gap (unchanged)**: Compare, Consensus, Escalation and the labs still decide AUTO research from markers
-  (`resolveEffectiveResearchMode` in the enricher) and the context-gateway path runs one `needsWeb`-gated run; neither
-  reaches the orchestrator, so neither gets the council plan or rounds yet. They do get the untrusted fence.
+- **Rule 59 gap**: Compare, Consensus, Escalation and the labs decide AUTO with `needsWeb` (council included) since
+  2026-11-30, but neither they nor the context-gateway path reach the orchestrator, so they get no planner query, no
+  depth and no rounds yet. They do get the untrusted fence.
 
 ## Media tools (2026-10-31)
 

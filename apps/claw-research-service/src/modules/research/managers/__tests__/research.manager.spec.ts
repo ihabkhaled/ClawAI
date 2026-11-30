@@ -41,7 +41,7 @@ describe('ResearchManager', () => {
     extract: Mock;
   };
   let manager: ResearchManager;
-  let researchUsage: { record: Mock };
+  let researchUsage: { reserve: Mock; settle: Mock };
   let siteCrawlManager: { crawl: Mock };
   let siteAuditManager: { analyze: Mock };
   let evidenceStore: { persistInBackground: Mock; loadThreadSources: Mock };
@@ -100,7 +100,7 @@ describe('ResearchManager', () => {
         warnings: [],
       })),
     };
-    researchUsage = { record: vi.fn(async () => {}) };
+    researchUsage = { reserve: vi.fn(async () => 'hold-1'), settle: vi.fn(async () => {}) };
     siteCrawlManager = { crawl: vi.fn(async () => []) };
     siteAuditManager = { analyze: vi.fn(() => []) };
     evidenceStore = { persistInBackground: vi.fn(), loadThreadSources: vi.fn(async () => []) };
@@ -125,7 +125,7 @@ describe('ResearchManager', () => {
     });
 
     expect(scrapeService.extract).toHaveBeenCalledTimes(1);
-    expect(researchUsage.record).toHaveBeenCalledWith(
+    expect(researchUsage.reserve).toHaveBeenCalledWith(
       'u1',
       'WEB_EXTRACT',
       expect.stringMatching(/^run-1:extract:/),
@@ -173,10 +173,10 @@ describe('ResearchManager', () => {
     };
     const extractTrace = (updatePayload.trace ?? []).find((entry) => entry.phase === 'extract');
     expect(extractTrace?.status).toBe('skipped');
-    expect(researchUsage.record).not.toHaveBeenCalled();
+    expect(researchUsage.reserve).not.toHaveBeenCalled();
   });
 
-  it('meters an attempted non-empty extraction even when scraping fails', async () => {
+  it('gives the unit back when our own scraper fails', async () => {
     scrapeService.extract.mockImplementationOnce(() => {
       throw new Error('parser failed');
     });
@@ -186,11 +186,12 @@ describe('ResearchManager', () => {
       workflow: ResearchWorkflowKind.SEARCH_FETCH_EXTRACT,
     });
 
-    expect(researchUsage.record).toHaveBeenCalledWith(
+    expect(researchUsage.reserve).toHaveBeenCalledWith(
       'u1',
       'WEB_EXTRACT',
       expect.stringMatching(/^run-1:extract:/),
     );
+    expect(researchUsage.settle).toHaveBeenCalledWith('hold-1', 'RELEASE');
   });
 
   describe('a URL the user wrote', () => {

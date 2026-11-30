@@ -2,6 +2,7 @@ import { HighlightPolicyFieldKind, HighlightPolicySwitch } from '@/enums/highlig
 import type {
   HighlightPolicyField,
   HighlightPolicyGlobalNumberKey,
+  HighlightPolicyOrderRule,
   HighlightPolicyPlanNumberKey,
 } from '@/types/highlight-admin.types';
 
@@ -76,4 +77,19 @@ export const HIGHLIGHT_POLICY_GLOBAL_FIELDS: ReadonlyArray<
     kind: INTEGER,
   },
   { key: 'userDailyUploadCap', labelKey: 'highlights.admin.userDailyUploadCap', kind: INTEGER },
+];
+
+/** The only plan whose price may be zero (live-service refuses any other). */
+export const HIGHLIGHT_FREE_PLAN_SLUG = 'free';
+
+/** The server's rules over two fields; the problem is shown on `field`. */
+export const HIGHLIGHT_POLICY_ORDER_RULES: ReadonlyArray<HighlightPolicyOrderRule> = [
+  { field: 'defaultClipMinMs', other: 'minClipMs', mustBeAtLeast: true },
+  { field: 'defaultClipMaxMs', other: 'defaultClipMinMs', mustBeAtLeast: true },
+  { field: 'defaultClipMaxMs', other: 'maxClipMs', mustBeAtLeast: false },
+  { field: 'defaultApprovedMaxMicroUsd', other: 'maxApprovedMaxMicroUsd', mustBeAtLeast: false },
+  { field: 'maxPickedModels', other: 'minPickedModels', mustBeAtLeast: true },
+  { field: 'minVisionModels', other: 'minPickedModels', mustBeAtLeast: false },
+  { field: 'minJudgeModels', other: 'minPickedModels', mustBeAtLeast: false },
+  { field: 'jobRetentionDays', other: 'clipRetentionDays', mustBeAtLeast: true },
 ];

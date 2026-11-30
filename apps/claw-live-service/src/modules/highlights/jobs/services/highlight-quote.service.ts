@@ -3,6 +3,7 @@ import {
   HighlightErrorCode,
   type HighlightEstimateResponse,
   type HighlightModelAdmissionView,
+  type HighlightModelEligibilityResponse,
   type HighlightModelRef,
 } from '@claw/shared-types';
 
@@ -13,6 +14,7 @@ import {
 } from '../../contracts/constants/highlight-tokens.constants';
 import { HIGHLIGHT_USER_NOTE_MAX_CHARS } from '../../contracts/constants/highlight-limits.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
+import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
 import type { EstimatePort } from '../../contracts/ports/highlight-estimate.port';
 import type { ModelGatewayPort } from '../../contracts/ports/highlight-model-gateway.port';
 import type { SourceProbePort } from '../../contracts/ports/highlight-source-probe.port';
@@ -66,7 +68,20 @@ export class HighlightQuoteService {
       sourceMinutes: quote.estimate.sourceMinutes,
       renditionCount: quote.estimate.renditionCount,
       models: quote.admissions,
+      modelsPaidByClawAi: isHighlightPlatformPaidPlan(caller.planSlug),
     };
+  }
+
+  /**
+   * `POST /highlights/models/eligibility`, for the model picker: the same admission the estimate and
+   * the create call run, so the picker offers nothing they would refuse. New work.
+   */
+  async eligibility(
+    userId: string,
+    models: readonly HighlightModelRef[],
+  ): Promise<HighlightModelEligibilityResponse> {
+    await this.access.requireNewWork();
+    return { models: await this.admit(userId, models) };
   }
 
   async quote(
@@ -89,7 +104,7 @@ export class HighlightQuoteService {
         config,
         plan: caller.plan,
         sourceDurationMs: claims.durationMs,
-      }) ?? highlightPicksShapeError(body.models, config);
+      }) ?? highlightPicksShapeError(body.models, config, caller.planSlug);
     if (invalid !== null) throw new HighlightError(invalid);
     const admissions = await this.admit(userId, body.models);
     const estimate = await this.required(this.estimates).estimate({

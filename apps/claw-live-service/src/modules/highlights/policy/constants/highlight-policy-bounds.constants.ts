@@ -1,0 +1,92 @@
+import type { HighlightPolicyBounds } from '@claw/shared-types';
+
+import {
+  HIGHLIGHT_CLIP_COUNT_CEILING,
+  HIGHLIGHT_CLIP_MAX_MS_CEILING,
+  HIGHLIGHT_CLIP_MIN_MS_FLOOR,
+  HIGHLIGHT_JUDGES_MIN,
+  HIGHLIGHT_PICKS_MAX,
+  HIGHLIGHT_PICKS_MIN,
+  HIGHLIGHT_SOURCE_SECONDS_CEILING,
+  HIGHLIGHT_VISION_PICKS_MIN,
+} from '../../contracts/constants/highlight-limits.constants';
+import {
+  HIGHLIGHT_ACTIVE_JOBS_CEILING,
+  HIGHLIGHT_APPROVED_MAX_CEILING_MICRO_USD,
+  HIGHLIGHT_CLIP_RETENTION_DAYS_CEILING,
+  HIGHLIGHT_CONCURRENT_JOBS_CEILING,
+  HIGHLIGHT_DISK_BYTES_CEILING,
+  HIGHLIGHT_FFMPEG_THREADS_CEILING,
+  HIGHLIGHT_FIXED_HOLD_CEILING_MICRO_USD,
+  HIGHLIGHT_JOB_RETENTION_DAYS_CEILING,
+  HIGHLIGHT_JOB_RUN_HOURS_CEILING,
+  HIGHLIGHT_JOBS_PER_DAY_CEILING,
+  HIGHLIGHT_JOBS_PER_MONTH_CEILING,
+  HIGHLIGHT_OUTPUT_HEIGHTS,
+  HIGHLIGHT_PLATFORM_BUDGET_CEILING_MICRO_USD,
+  HIGHLIGHT_POLICY_BLOCK_MINUTES,
+  HIGHLIGHT_SOURCE_BYTES_CEILING,
+  HIGHLIGHT_SOURCE_HEIGHT_CEILING,
+  HIGHLIGHT_SOURCE_HEIGHT_FLOOR,
+  HIGHLIGHT_SOURCE_RETENTION_HOURS_CEILING,
+  HIGHLIGHT_USER_UPLOAD_CAP_CEILING,
+  HIGHLIGHT_WORKER_SLOTS_CEILING,
+  HIGHLIGHT_YOUTUBE_INSERT_CAP_CEILING,
+} from './highlight-policy-schema.constants';
+
+const between = (min: number, max: number): { min: number; max: number } => ({ min, max });
+const clipMs = between(HIGHLIGHT_CLIP_MIN_MS_FLOOR, HIGHLIGHT_CLIP_MAX_MS_CEILING);
+const approval = between(0, HIGHLIGHT_APPROVED_MAX_CEILING_MICRO_USD);
+
+/**
+ * Every number's range, in one table: the schema is built from it and the admin policy view sends
+ * it to the editor, so the two cannot disagree. Rules over more than one field are in
+ * `highlight-policy-rules.utility.ts`.
+ */
+export const HIGHLIGHT_POLICY_BOUNDS: HighlightPolicyBounds = {
+  global: {
+    minClipMs: clipMs,
+    maxClipMs: clipMs,
+    defaultClipMinMs: clipMs,
+    defaultClipMaxMs: clipMs,
+    defaultApprovedMaxMicroUsd: approval,
+    maxApprovedMaxMicroUsd: approval,
+    platformDailyBudgetMicroUsd: between(0, HIGHLIGHT_PLATFORM_BUDGET_CEILING_MICRO_USD),
+    minPickedModels: between(HIGHLIGHT_PICKS_MIN, HIGHLIGHT_PICKS_MAX),
+    maxPickedModels: between(HIGHLIGHT_PICKS_MIN, HIGHLIGHT_PICKS_MAX),
+    minVisionModels: between(HIGHLIGHT_VISION_PICKS_MIN, HIGHLIGHT_PICKS_MAX),
+    minJudgeModels: between(HIGHLIGHT_JUDGES_MIN, HIGHLIGHT_PICKS_MAX),
+    maxActiveJobs: between(1, HIGHLIGHT_ACTIVE_JOBS_CEILING),
+    workerSlots: between(1, HIGHLIGHT_WORKER_SLOTS_CEILING),
+    ffmpegThreads: between(1, HIGHLIGHT_FFMPEG_THREADS_CEILING),
+    maxSourceHeight: between(HIGHLIGHT_SOURCE_HEIGHT_FLOOR, HIGHLIGHT_SOURCE_HEIGHT_CEILING),
+    maxSourceBytes: between(1, HIGHLIGHT_SOURCE_BYTES_CEILING),
+    diskBudgetBytes: between(1, HIGHLIGHT_DISK_BYTES_CEILING),
+    minFreeDiskBytes: between(0, HIGHLIGHT_DISK_BYTES_CEILING),
+    sourceRetentionHours: between(1, HIGHLIGHT_SOURCE_RETENTION_HOURS_CEILING),
+    clipRetentionDays: between(1, HIGHLIGHT_CLIP_RETENTION_DAYS_CEILING),
+    jobRetentionDays: between(1, HIGHLIGHT_JOB_RETENTION_DAYS_CEILING),
+    jobMaxRunHours: between(1, HIGHLIGHT_JOB_RUN_HOURS_CEILING),
+    youtubeDailyInsertCap: between(0, HIGHLIGHT_YOUTUBE_INSERT_CAP_CEILING),
+    userDailyUploadCap: between(0, HIGHLIGHT_USER_UPLOAD_CAP_CEILING),
+  },
+  plan: {
+    jobsPerMonth: between(0, HIGHLIGHT_JOBS_PER_MONTH_CEILING),
+    jobsPerDay: between(0, HIGHLIGHT_JOBS_PER_DAY_CEILING),
+    concurrentJobs: between(0, HIGHLIGHT_CONCURRENT_JOBS_CEILING),
+    maxSourceSeconds: between(1, HIGHLIGHT_SOURCE_SECONDS_CEILING),
+    maxClips: between(1, HIGHLIGHT_CLIP_COUNT_CEILING),
+    maxOutputHeight: {
+      min: Math.min(...HIGHLIGHT_OUTPUT_HEIGHTS),
+      max: Math.max(...HIGHLIGHT_OUTPUT_HEIGHTS),
+      allowed: [...HIGHLIGHT_OUTPUT_HEIGHTS],
+    },
+    // One analysis block is one hold, and no hold passes the ceiling.
+    priceMicroUsdPerSourceMinute: between(
+      0,
+      Math.floor(HIGHLIGHT_FIXED_HOLD_CEILING_MICRO_USD / HIGHLIGHT_POLICY_BLOCK_MINUTES),
+    ),
+    priceMicroUsdPerRendition: between(0, HIGHLIGHT_FIXED_HOLD_CEILING_MICRO_USD),
+    maxStoredBytes: between(0, HIGHLIGHT_DISK_BYTES_CEILING),
+  },
+};

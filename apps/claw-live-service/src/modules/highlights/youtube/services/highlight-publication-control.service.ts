@@ -26,6 +26,7 @@ import { highlightActiveKey } from '../utilities/highlight-publication-build.uti
 import {
   highlightEndedPatch,
   isHighlightFinalDispatched,
+  wasHighlightVideoReceived,
 } from '../utilities/highlight-publication-state.utility';
 import { highlightRetryPatch } from '../utilities/highlight-publication-retry.utility';
 import { isHighlightYoutubeText } from '../utilities/highlight-youtube-content.utility';
@@ -70,7 +71,7 @@ export class HighlightPublicationControlService {
     request: HighlightRetryPublicationRequest,
   ): Promise<HighlightPublicationView> {
     const row = await this.owned(userId, publicationId);
-    if (!HIGHLIGHT_RETRYABLE_STATUSES.includes(row.status) || row.videoId !== null) {
+    if (!HIGHLIGHT_RETRYABLE_STATUSES.includes(row.status) || wasHighlightVideoReceived(row)) {
       throw this.invalidState();
     }
     if (

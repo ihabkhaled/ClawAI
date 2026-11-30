@@ -50,8 +50,9 @@ export class RolesController {
   @Post()
   async create(
     @Body(new ZodValidationPipe(createRoleSchema)) dto: CreateRoleDto,
+    @CurrentUser() actor: AuthenticatedUser,
   ): Promise<RoleWithPermissions> {
-    return this.rolesService.createRole(dto);
+    return this.rolesService.createRole(dto, actor.id);
   }
 
   @Patch(':id')
@@ -73,7 +74,7 @@ export class RolesController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id') id: string): Promise<void> {
-    return this.rolesService.deleteRole(id);
+  async remove(@Param('id') id: string, @CurrentUser() actor: AuthenticatedUser): Promise<void> {
+    return this.rolesService.deleteRole(id, actor.id);
   }
 }

@@ -100,7 +100,8 @@ describe('parseResearchPlan', () => {
       },
       ['https://example.com/'],
     );
-    expect(result?.urls).toEqual(['https://example.com/', 'https://docs.example.com/']);
+    // `docs.example.com` is a web address nobody provided: the model invented it.
+    expect(result?.urls).toEqual(['https://example.com/']);
   });
 
   it('downgrades a crawl with no URL at all to a search', () => {

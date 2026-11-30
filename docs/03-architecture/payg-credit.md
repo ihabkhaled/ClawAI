@@ -614,3 +614,18 @@ reserve(call)
 - [`docs/11-runbooks/runbook-payg-credit.md`](../11-runbooks/runbook-payg-credit.md) — deploying it
 - [`docs/03-architecture/universal-token-accounting.md`](universal-token-accounting.md) — the chokepoint this rides on
 - [`docs/03-architecture/billing-threat-model.md`](billing-threat-model.md)
+
+## Cached audio tokens (2026-11-30)
+
+Gemini reports the audio inside a cached prompt in `usageMetadata.cacheTokensDetails`, and `promptTokensDetails`
+counts that audio again as part of the whole prompt. `finalize` therefore takes `usage.cachedAudioPromptTokens` and
+prices cached audio as its own bucket (`cachedAudioInputPerMillionMicroUsd`, else the cached rate), apart from fresh
+text, fresh audio and cached text. Without the count, cached audio is billed at the cache rate and the same number of
+fresh TEXT tokens can be billed at the audio rate. Example (2.5 Flash-Lite, 1.1M prompt, 900k of 1M audio cached):
+69,000 micro-USD before, 67,000 at Google's list rates now, 49,000 with no cached audio rate. Each caller has to
+forward the count; a caller that omits it is billed as before. The reading that `promptTokensDetails` includes the
+cached part follows from `promptTokenCount` including it (Google's API reference does not say so in words); it was
+not confirmed with a live Gemini cache hit.
+
+file-service transcription forwards both audio counts since 2026-11-30. Before that its Gemini adapter
+dropped them, so a settlement on reported usage priced the audio at the text input rate.

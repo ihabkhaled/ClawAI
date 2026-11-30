@@ -15,6 +15,7 @@ import { HighlightDownloadManager } from './managers/highlight-download.manager'
 import { HighlightProbeRunnerManager } from './managers/highlight-probe-runner.manager';
 import { HighlightSheetManager } from './managers/highlight-sheet.manager';
 import { HighlightMediaRepository } from './repositories/highlight-media.repository';
+import { HighlightProbeQuotaRepository } from './repositories/highlight-probe-quota.repository';
 import { HighlightAcquireStageService } from './services/highlight-acquire-stage.service';
 import { HighlightFfmpegRunnerService } from './services/highlight-ffmpeg-runner.service';
 import { HighlightMediaToolService } from './services/highlight-media-tool.service';
@@ -39,6 +40,7 @@ import { HighlightSourceProbeService } from './services/highlight-source-probe.s
     { provide: HIGHLIGHT_MEDIA_ROOT, useValue: HIGHLIGHT_DATA_ROOT },
     HighlightMediaFilesAdapter,
     HighlightMediaRepository,
+    HighlightProbeQuotaRepository,
     HighlightDownloadWatchdogManager,
     HighlightDownloadManager,
     HighlightProbeRunnerManager,

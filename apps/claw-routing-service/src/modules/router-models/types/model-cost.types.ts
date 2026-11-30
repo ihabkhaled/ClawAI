@@ -13,6 +13,7 @@ export type ModelCostRateInput = {
   outputPerMillionMicroUsd: bigint | null;
   cachedInputPerMillionMicroUsd: bigint | null;
   audioInputPerMillionMicroUsd: bigint | null;
+  cachedAudioInputPerMillionMicroUsd: bigint | null;
   cacheWritePerMillionMicroUsd: bigint | null;
   reasoningPerMillionMicroUsd: bigint | null;
   imagePerUnitMicroUsd: bigint | null;

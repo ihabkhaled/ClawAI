@@ -532,7 +532,12 @@ that 403s on every call.
 - The page edits input, output, cached input and **audio input** rates (2026-11-29). The audio field is sent with every
   publish as integer micro-USD, `null` when empty (never `0`, which would make audio free); the table shows "No rate" for a
   model with none. Keys: `adminModelCosts.table.audioInputRate`, `adminModelCosts.form.audioInputRate`,
-  `adminModelCosts.form.audioInputHelp`.
+  `adminModelCosts.form.audioInputHelp`. The form also edits **cached audio input** (2026-11-30, same rules, no table
+  column).
+- **A stand-in price is never a form value (2026-11-30).** A `PROVIDER_FALLBACK` row holds another model's rates: the
+  form starts empty, `ModelCostStandInNotice` shows them as text, and `isMissingOwnRates` keeps Publish disabled for a
+  stand-in or unpriced row until input and output are typed. Never pre-fill from a row whose `pricingSource` says the
+  rates are not the model's own.
 - Publishing mints a new immutable version and pins the model as an admin
   override; the help text says so, because automated sync will then never
   refresh it.
@@ -1538,7 +1543,14 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
 - Copy: one file per locale in `lib/i18n/locales/highlights/`, typed by `HighlightsLocaleTranslation`.
 - The YouTube callback exchange is a `useQuery` on purpose: it is sent once in Strict Mode and its result is not lost.
 - `HIGHLIGHT_YOUTUBE_CONSENT_VERSION` comes from `@claw/shared-types` (live-service refuses any other version).
-- An upload row offers Retry only without a `videoId`, and Cancel only below 100% (the server refuses it once the
+- Spend is `walletChargeMicroUsd` through `highlightWalletMessage`, never `chargedMicroUsd` (reserved maximums). A
+  video ClawAI covers (Free) asks no approval. `HighlightNarratedNote` stays on the new-job screen and price card.
+- The picker shows only what `POST /highlights/models/eligibility` accepts; never re-derive eligibility in the browser.
+- The admin policy editor takes its ranges from the policy's `bounds`; a new two-field server rule also goes into
+  `HIGHLIGHT_POLICY_ORDER_RULES`.
+- The dev container bakes the built `@claw/shared-types`: it may import new TYPES from it after a restart, a new
+  runtime value only after its image is rebuilt.
+- An upload row offers Retry only without a `videoId` and `videoIdRemoved`, and Cancel only below 100% (the server refuses it once the
   last part is on its way). Any action, also a refused one, reloads the clips (`canRetryHighlightPublication`,
   `canCancelHighlightPublication`). Page note: `docs/05-frontend/highlight-studio.md`.
 - `npm run typecheck` is incremental and once printed nothing while 12 locale files were missing a key. After a

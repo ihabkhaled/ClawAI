@@ -92,8 +92,22 @@ over a user.
     The acting user's identity must reach the table so "this row is the super
     administrator" and "this row is me" are distinguishable.
 
+12. **A role has two columns and one writer.** `users.role` and `users.role_id`
+    change only through `UserRoleRepository`, in one transaction that also closes
+    the account's sessions
+    ([ADR-240](../docs/13-adr/adr-240-a-role-change-is-one-locked-write-that-ends-the-sessions.md)).
+    A custom role never stores the `ADMIN` enum.
+
+13. **Authority is judged by what a role grants, not by its name.** A role with the
+    `ADMIN` enum, any `ADMIN_*` permission or `PLUGINS_ADMIN` is
+    administrator-class: assigning it, removing it, creating a user with it, and
+    giving it to a custom role that has users all need the super administrator. The
+    check runs under the role's row lock.
+
 ## Prohibited patterns
 
+- Writing `role` without `role_id` (a demoted administrator kept every
+  permission this way).
 - A guarded path that checks `user.isSuperAdmin` inline instead of calling the
   predicate.
 - Relaxing the target rule without stating the actor rule in the same change.

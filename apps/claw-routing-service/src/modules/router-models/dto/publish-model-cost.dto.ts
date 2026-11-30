@@ -9,7 +9,21 @@ import { CostClass, LocalComputeOwnership } from '../../../generated/prisma';
 // and a rate the request does not mention is carried over from the version being
 // replaced. So no `.default(...)` here: a default would turn "not mentioned"
 // into "clear it".
-const rateSchema = z.coerce.number().int().min(0).max(1_000_000_000).nullable().optional();
+//
+// Never `z.coerce`: `Number('')`, `Number('  ')`, `Number(false)` and
+// `Number([])` are all 0, so a blank value published a free rate. Only a number,
+// or a string of digits, is a rate; anything else is refused. A free rate is
+// written as 0.
+const RATE_DIGITS_PATTERN = /^\d{1,10}$/;
+
+const rateSchema = z
+  .preprocess(
+    (value) =>
+      typeof value === 'string' && RATE_DIGITS_PATTERN.test(value) ? Number(value) : value,
+    z.number().int().min(0).max(1_000_000_000),
+  )
+  .nullable()
+  .optional();
 
 export const publishModelCostSchema = z
   .object({
@@ -20,6 +34,7 @@ export const publishModelCostSchema = z
     outputPerMillionMicroUsd: rateSchema,
     cachedInputPerMillionMicroUsd: rateSchema,
     audioInputPerMillionMicroUsd: rateSchema,
+    cachedAudioInputPerMillionMicroUsd: rateSchema,
     cacheWritePerMillionMicroUsd: rateSchema,
     reasoningPerMillionMicroUsd: rateSchema,
     imagePerUnitMicroUsd: rateSchema,

@@ -31,7 +31,15 @@ import {
   writeStoredFile,
 } from '../../../common/utilities';
 import { resolveUploadMimeType } from '../../../common/utilities/archive-format.utility';
-import { wholeFileMemoryBudget } from '../../../common/utilities/whole-file-memory-budget.utility';
+import {
+  contentReadBudget,
+  wholeFileMemoryBudget,
+} from '../../../common/utilities/whole-file-memory-budget.utility';
+import {
+  sendJsonAndWait,
+  sendJsonWithBase64Field,
+} from '../../../common/utilities/streamed-json.utility';
+import { type StoredFileStream } from '../../../common/types/stored-file.types';
 import {
   documentTextExtension,
   extractTextFromDocument,
@@ -78,6 +86,8 @@ import {
   type ExtractedTextResult,
   type FileRow,
   MAX_FILE_SIZE,
+  type SiblingStoredExtra,
+  type SiblingStoredFile,
 } from '../types/files.types';
 import { type ExtractTextDto } from '../dto/extract-text.dto';
 import { EXTRACT_TEXT_SCANNED_PAGE_MIN_CHARS } from '../constants/extract-text.constants';
@@ -490,6 +500,67 @@ export class FilesService {
   }
 
   /**
+   * `getFileContent`, written to the response with a bounded amount of memory (2026-11-30). The
+   * answer holds the row's text, so it waits for a place in the read budget and keeps it until the
+   * reader has everything. The bytes are encoded from the stored file as they go out: loading the
+   * `content` column put a 60 MB string, the driver's copies of it and a 110 MB JSON string in
+   * memory for one 45 MB file. A stranger's id is refused before anything waits.
+   */
+  async sendFileContent(
+    id: string,
+    userId: string,
+    options: FileContentOptions,
+    res: Response,
+  ): Promise<void> {
+    const owner = await this.filesRepository.findById(id, { metadataOnly: true });
+    if (owner?.userId !== userId) {
+      throw new EntityNotFoundException('File', id);
+    }
+    if (contentReadBudget.wouldWait(owner.sizeBytes)) {
+      this.logger.log(
+        `sendFileContent: ${id} (${String(owner.sizeBytes)} bytes) waits for memory, ${String(contentReadBudget.queued)} already queued`,
+      );
+    }
+    await contentReadBudget.run(owner.sizeBytes, () => this.writeFileContent(owner, options, res));
+  }
+
+  private async writeFileContent(
+    file: OwnerFileView,
+    options: FileContentOptions,
+    res: Response,
+  ): Promise<void> {
+    const { id, userId } = file;
+    // A reader that gave up while it waited is not worth reading a large row for.
+    if (res.destroyed) {
+      return;
+    }
+    const hasBytes = options.includeContent && (await this.filesRepository.hasStoredContent(id));
+    const stored = hasBytes ? await this.openStoredContent(file) : null;
+    if (hasBytes && stored === null) {
+      // No copy on disk to read: the stored base64 column is the only one left.
+      await sendJsonAndWait(res, await this.getFileContent(id, userId));
+      return;
+    }
+    const answer = await this.getFileContent(id, userId, { includeContent: false });
+    if (stored === null) {
+      await sendJsonAndWait(res, answer);
+      return;
+    }
+    const { content: _omitted, ...withoutContent } = answer;
+    await sendJsonWithBase64Field(res, withoutContent, 'content', stored.stream, stored.sizeBytes);
+  }
+
+  private async openStoredContent(file: OwnerFileView): Promise<StoredFileStream | null> {
+    try {
+      return await openStoredFile(file.storagePath);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'unreadable';
+      this.logger.warn(`openStoredContent: fileId=${file.id} not readable on disk — ${message}`);
+      return null;
+    }
+  }
+
+  /**
    * Re-extracts a row that predates the extraction pipeline, on first use.
    *
    * Every file uploaded before this pipeline was wired sits at COMPLETED with no
@@ -745,25 +816,44 @@ export class FilesService {
     this.validateMimeType(data.mimeType);
     const contentBuffer = Buffer.from(data.base64Data, 'base64');
     this.validateFileSize(contentBuffer.length);
-    await this.runSecurityChecks(data.filename, data.mimeType, contentBuffer);
-
-    const safeName = this.fileSecurityManager.getSanitizedFilename(data.filename);
-    const storagePath = saveFile(`${String(Date.now())}-${safeName}`, contentBuffer);
-
-    const file = await this.filesRepository.create({
-      userId: data.userId,
-      filename: safeName,
-      mimeType: data.mimeType,
-      sizeBytes: contentBuffer.length,
-      storagePath,
-      content: data.base64Data,
-      retentionExpiresAt: this.computeRetentionExpiry(),
-    });
+    const file = await this.storeSiblingBytes(
+      { userId: data.userId, filename: data.filename, mimeType: data.mimeType },
+      contentBuffer,
+      data.base64Data,
+      {},
+    );
 
     this.logger.log(
-      `storeImage: stored ${file.id} "${safeName}" (${String(contentBuffer.length)} bytes, security checks passed)`,
+      `storeImage: stored ${file.id} "${file.filename}" (${String(contentBuffer.length)} bytes, security checks passed)`,
     );
     return { fileId: file.id };
+  }
+
+  /**
+   * The tail the three "a sibling service made these bytes" routes share: scan, store on disk,
+   * create the row, inside the whole-file budget like any upload (2026-11-30). No extraction here.
+   */
+  private storeSiblingBytes(
+    file: SiblingStoredFile,
+    buffer: Buffer,
+    base64Data: string,
+    extra: SiblingStoredExtra,
+  ): Promise<FileRow> {
+    return this.withinMemoryBudget(file.filename, buffer.length, async () => {
+      await this.runSecurityChecks(file.filename, file.mimeType, buffer);
+      const safeName = this.fileSecurityManager.getSanitizedFilename(file.filename);
+      const storagePath = await writeStoredFile(`${String(Date.now())}-${safeName}`, buffer);
+      return this.filesRepository.create({
+        userId: file.userId,
+        filename: safeName,
+        mimeType: file.mimeType,
+        sizeBytes: buffer.length,
+        storagePath,
+        content: base64Data,
+        retentionExpiresAt: this.computeRetentionExpiry(),
+        ...extra,
+      });
+    });
   }
 
   /**
@@ -776,20 +866,12 @@ export class FilesService {
   async storeGeneratedAudio(data: StoreGeneratedAudioDto): Promise<{ fileId: string }> {
     const buffer = Buffer.from(data.base64Data, 'base64');
     this.validateFileSize(buffer.length);
-    await this.runSecurityChecks(data.filename, data.mimeType, buffer);
-    const safeName = this.fileSecurityManager.getSanitizedFilename(data.filename);
-    const storagePath = saveFile(`${String(Date.now())}-${safeName}`, buffer);
-    const file = await this.filesRepository.create({
-      userId: data.userId,
-      filename: safeName,
-      mimeType: data.mimeType,
-      sizeBytes: buffer.length,
-      storagePath,
-      content: data.base64Data,
-      retentionExpiresAt: this.computeRetentionExpiry(),
-      ingestionStatus: FileIngestionStatus.COMPLETED,
-      extractedText: data.transcript ?? null,
-    });
+    const file = await this.storeSiblingBytes(
+      { userId: data.userId, filename: data.filename, mimeType: data.mimeType },
+      buffer,
+      data.base64Data,
+      { ingestionStatus: FileIngestionStatus.COMPLETED, extractedText: data.transcript ?? null },
+    );
     this.logger.log(
       `storeGeneratedAudio: stored ${file.id} (${data.mimeType}, ${String(buffer.length)} bytes)`,
     );
@@ -804,20 +886,12 @@ export class FilesService {
   async storeGeneratedVideo(data: StoreGeneratedVideoDto): Promise<{ fileId: string }> {
     const buffer = Buffer.from(data.base64Data, 'base64');
     this.validateFileSize(buffer.length);
-    await this.runSecurityChecks(data.filename, data.mimeType, buffer);
-    const safeName = this.fileSecurityManager.getSanitizedFilename(data.filename);
-    const storagePath = saveFile(`${String(Date.now())}-${safeName}`, buffer);
-    const file = await this.filesRepository.create({
-      userId: data.userId,
-      filename: safeName,
-      mimeType: data.mimeType,
-      sizeBytes: buffer.length,
-      storagePath,
-      content: data.base64Data,
-      retentionExpiresAt: this.computeRetentionExpiry(),
-      ingestionStatus: FileIngestionStatus.COMPLETED,
-      extractedText: null,
-    });
+    const file = await this.storeSiblingBytes(
+      { userId: data.userId, filename: data.filename, mimeType: data.mimeType },
+      buffer,
+      data.base64Data,
+      { ingestionStatus: FileIngestionStatus.COMPLETED, extractedText: null },
+    );
     this.logger.log(
       `storeGeneratedVideo: stored ${file.id} (${data.mimeType}, ${String(buffer.length)} bytes)`,
     );
@@ -899,7 +973,7 @@ export class FilesService {
    * while a blob without a row is unreachable garbage nobody will ever find.
    */
   async deletePublishedCopy(fileId: string): Promise<void> {
-    const file = await this.filesRepository.findById(fileId);
+    const file = await this.filesRepository.findById(fileId, { metadataOnly: true });
     if (!file) {
       this.logger.debug(`deletePublishedCopy: ${fileId} already gone`);
       return;

@@ -33,6 +33,7 @@ import { HighlightYoutubeGateService } from './highlight-youtube-gate.service';
 import { HighlightYoutubeRevocationService } from './highlight-youtube-revocation.service';
 import { HighlightYoutubeSealerService } from './highlight-youtube-sealer.service';
 import { HighlightYoutubeVerificationService } from './highlight-youtube-verification.service';
+import { HighlightYoutubeVideoDataService } from './highlight-youtube-video-data.service';
 
 /**
  * The upload loop, for LIVE_ROLE api and all only. Each tick does the housekeeping (expiry, status
@@ -59,6 +60,7 @@ export class HighlightUploaderService implements OnModuleInit, OnModuleDestroy {
     private readonly expiry: HighlightUploadExpiryService,
     private readonly revocations: HighlightYoutubeRevocationService,
     private readonly verification: HighlightYoutubeVerificationService,
+    private readonly videoData: HighlightYoutubeVideoDataService,
     private readonly events: HighlightPublicationEventService,
     @Inject(HIGHLIGHT_YOUTUBE_TIMINGS) private readonly timings: HighlightYoutubeTimings,
     @Optional()
@@ -81,11 +83,18 @@ export class HighlightUploaderService implements OnModuleInit, OnModuleDestroy {
     await this.queue.releaseOwned(this.owner);
   }
 
-  /** How many uploads this tick started. Without ENCRYPTION_KEY nothing runs. */
+  /**
+   * How many uploads this tick started. Without ENCRYPTION_KEY nothing is sent to Google, but old
+   * YouTube data is still deleted.
+   */
   async tick(now: Date = new Date()): Promise<number> {
-    if (this.running || this.shutdown.signal.aborted || !this.sealer.isReady()) return 0;
+    if (this.running || this.shutdown.signal.aborted) return 0;
     this.running = true;
     try {
+      if (!this.sealer.isReady()) {
+        await this.removeStaleApiData(now);
+        return 0;
+      }
       await this.housekeeping(now);
       return await this.dispatch(now);
     } catch {
@@ -107,7 +116,16 @@ export class HighlightUploaderService implements OnModuleInit, OnModuleDestroy {
     await this.step('processing', () => this.processing.poll(now));
     await this.step('revocations', () => this.revocations.retryDue(now));
     await this.step('channel checks', () => this.verification.run(now));
+    await this.step('video data refresh', () => this.videoData.refresh(now));
+    // After the refresh, so an id due today gets its check before it is deleted.
+    await this.step('stale video data', () => this.videoData.expire(now));
     await this.step('finished events', () => this.events.flushFinished(now));
+  }
+
+  /** What YouTube's storage policy requires even when no token can be opened. */
+  private async removeStaleApiData(now: Date): Promise<void> {
+    await this.step('stale video data', () => this.videoData.expire(now));
+    await this.step('stale channels', () => this.verification.removeUnverifiable(now));
   }
 
   private async step(name: string, run: () => Promise<void>): Promise<void> {

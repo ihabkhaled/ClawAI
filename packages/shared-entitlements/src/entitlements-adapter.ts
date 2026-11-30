@@ -63,9 +63,9 @@ export type FeatureUsageInput = {
 
 /**
  * Features that are reserved before the work and settled after (F3d, ADR-110):
- * AI-written files, and research-service's web search and web fetch.
+ * AI-written files, and research-service's web search, web fetch and web extraction.
  */
-export type ReservedFeature = 'FILE_GENERATION' | 'WEB_SEARCH' | 'WEB_FETCH';
+export type ReservedFeature = 'FILE_GENERATION' | 'WEB_SEARCH' | 'WEB_FETCH' | 'WEB_EXTRACT';
 
 export type FeatureReservationInput = {
   userId: string;

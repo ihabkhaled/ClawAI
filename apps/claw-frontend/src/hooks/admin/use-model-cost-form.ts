@@ -11,6 +11,7 @@ import type {
 import {
   buildModelCostFormState,
   buildPublishModelCostRequest,
+  isMissingOwnRates,
   isModelCostFormValid,
   resolveModelCostFormErrors,
 } from '@/utilities/model-cost-form.utility';
@@ -42,12 +43,16 @@ export function useModelCostForm(row: ModelCostCatalogRow | null): UseModelCostF
     setState((previous) => ({ ...previous, audioInputDollarsPerMillion: value }));
   }, []);
 
+  const setCachedAudioInputDollarsPerMillion = useCallback((value: string): void => {
+    setState((previous) => ({ ...previous, cachedAudioInputDollarsPerMillion: value }));
+  }, []);
+
   const setCostClass = useCallback((value: CostClass): void => {
     setState((previous) => ({ ...previous, costClass: value }));
   }, []);
 
   const errors = resolveModelCostFormErrors(state, t);
-  const isValid = isModelCostFormValid(errors);
+  const isValid = isModelCostFormValid(errors) && !isMissingOwnRates(row, state);
 
   const buildRequest = useCallback(
     (): PublishModelCostRequest | null => buildPublishModelCostRequest(row, state, t),
@@ -62,6 +67,7 @@ export function useModelCostForm(row: ModelCostCatalogRow | null): UseModelCostF
     setOutputDollarsPerMillion,
     setCachedInputDollarsPerMillion,
     setAudioInputDollarsPerMillion,
+    setCachedAudioInputDollarsPerMillion,
     setCostClass,
     buildRequest,
   };

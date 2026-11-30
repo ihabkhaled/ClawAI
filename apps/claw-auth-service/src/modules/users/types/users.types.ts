@@ -85,6 +85,8 @@ export interface SafeUser {
  * Ban fields describe the EFFECTIVE state: an expired timed ban reads as not banned.
  */
 export interface AdminUser extends SafeUser {
+  /** The assigned role row. It differs from the `role` enum for a custom role (enum USER). */
+  roleId: string | null;
   registrationIp: string | null;
   registrationCountryCode: string | null;
   lastSeenAt: Date | null;

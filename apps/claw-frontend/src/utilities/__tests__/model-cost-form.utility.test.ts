@@ -77,6 +77,7 @@ describe('the audio input rate in the edit form', () => {
       outputPerMillionMicroUsd: 400_000,
       cachedInputPerMillionMicroUsd: 10_000,
       audioInputPerMillionMicroUsd: 300_000,
+      cachedAudioInputPerMillionMicroUsd: null,
       costClass: CostClass.CHEAP,
     });
   });

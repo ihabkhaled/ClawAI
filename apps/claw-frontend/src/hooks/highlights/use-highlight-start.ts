@@ -8,6 +8,7 @@ import {
   buildHighlightCreateRequest,
   highlightEstimateProblems,
   highlightPublishBlocker,
+  isHighlightFullyCovered,
   suggestHighlightApproval,
 } from '@/utilities/highlight-wizard.utility';
 import { microUsdToDecimalString } from '@/utilities/model-cost.utility';
@@ -23,13 +24,15 @@ export function useHighlightStart(input: HighlightStartInput): UseHighlightStart
     estimate === null ? '' : microUsdToDecimalString(suggestHighlightApproval(estimate));
   const approvedText = typed ?? suggested;
   const parsed = parseMajorToMicroUsd(approvedText);
-  const approved =
+  const typedApproval =
     estimate !== null &&
     parsed !== null &&
     parsed >= estimate.highMicroUsd &&
     parsed <= estimate.maxApprovedMaxMicroUsd
       ? parsed
       : null;
+  // A video ClawAI pays for is approved at nothing.
+  const approved = estimate !== null && isHighlightFullyCovered(estimate) ? 0 : typedApproval;
   const rightsAccepted = probe !== null && rightsFor === probe.probeToken;
   const blocker = highlightPublishBlocker({
     availability: probe?.youtubeUpload ?? HighlightYoutubeAvailability.NOT_CONFIGURED,

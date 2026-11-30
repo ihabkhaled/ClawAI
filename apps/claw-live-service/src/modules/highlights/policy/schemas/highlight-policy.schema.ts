@@ -1,58 +1,38 @@
-import { HighlightModelApiStyle, type HighlightPolicyConfig } from '@claw/shared-types';
+import {
+  HighlightModelApiStyle,
+  type HighlightNumberBound,
+  type HighlightPolicyConfig,
+} from '@claw/shared-types';
 import { z } from 'zod';
 
 import { LivePlatform } from '../../../../generated/prisma';
+import { HIGHLIGHT_POLICY_BOUNDS } from '../constants/highlight-policy-bounds.constants';
 import {
-  HIGHLIGHT_CLIP_COUNT_CEILING,
-  HIGHLIGHT_CLIP_MAX_MS_CEILING,
-  HIGHLIGHT_CLIP_MIN_MS_FLOOR,
-  HIGHLIGHT_JUDGES_MIN,
-  HIGHLIGHT_PICKS_MAX,
-  HIGHLIGHT_PICKS_MIN,
-  HIGHLIGHT_SOURCE_SECONDS_CEILING,
-  HIGHLIGHT_VISION_PICKS_MIN,
-} from '../../contracts/constants/highlight-limits.constants';
-import {
-  HIGHLIGHT_ACTIVE_JOBS_CEILING,
-  HIGHLIGHT_APPROVED_MAX_CEILING_MICRO_USD,
   HIGHLIGHT_CHAIN_MAX_MODELS,
-  HIGHLIGHT_CLIP_RETENTION_DAYS_CEILING,
-  HIGHLIGHT_CONCURRENT_JOBS_CEILING,
   HIGHLIGHT_CONNECTOR_PATTERN,
-  HIGHLIGHT_DISK_BYTES_CEILING,
-  HIGHLIGHT_FFMPEG_THREADS_CEILING,
-  HIGHLIGHT_FIXED_HOLD_CEILING_MICRO_USD,
-  HIGHLIGHT_JOB_RETENTION_DAYS_CEILING,
-  HIGHLIGHT_JOB_RUN_HOURS_CEILING,
-  HIGHLIGHT_JOBS_PER_DAY_CEILING,
-  HIGHLIGHT_JOBS_PER_MONTH_CEILING,
   HIGHLIGHT_MODEL_NAME_PATTERN,
   HIGHLIGHT_OUTPUT_HEIGHTS,
   HIGHLIGHT_PLAN_SLUG_PATTERN,
-  HIGHLIGHT_PLATFORM_BUDGET_CEILING_MICRO_USD,
   HIGHLIGHT_POLICY_MAX_PLANS,
-  HIGHLIGHT_SOURCE_BYTES_CEILING,
-  HIGHLIGHT_SOURCE_HEIGHT_CEILING,
-  HIGHLIGHT_SOURCE_HEIGHT_FLOOR,
-  HIGHLIGHT_SOURCE_RETENTION_HOURS_CEILING,
-  HIGHLIGHT_USER_UPLOAD_CAP_CEILING,
-  HIGHLIGHT_WORKER_SLOTS_CEILING,
-  HIGHLIGHT_YOUTUBE_INSERT_CAP_CEILING,
 } from '../constants/highlight-policy-schema.constants';
 import { highlightPolicyRuleIssues } from '../utilities/highlight-policy-rules.utility';
 import { wholeNumberBetween } from '../utilities/highlight-policy-number.utility';
 
+const { global, plan } = HIGHLIGHT_POLICY_BOUNDS;
+const within = (bound: HighlightNumberBound): z.ZodNumber =>
+  wholeNumberBetween(bound.min, bound.max);
+
 export const highlightPlanPolicySchema = z.strictObject({
   enabled: z.boolean(),
-  jobsPerMonth: wholeNumberBetween(0, HIGHLIGHT_JOBS_PER_MONTH_CEILING).nullable(),
-  jobsPerDay: wholeNumberBetween(0, HIGHLIGHT_JOBS_PER_DAY_CEILING),
-  concurrentJobs: wholeNumberBetween(0, HIGHLIGHT_CONCURRENT_JOBS_CEILING),
-  maxSourceSeconds: wholeNumberBetween(1, HIGHLIGHT_SOURCE_SECONDS_CEILING),
-  maxClips: wholeNumberBetween(1, HIGHLIGHT_CLIP_COUNT_CEILING),
+  jobsPerMonth: within(plan.jobsPerMonth).nullable(),
+  jobsPerDay: within(plan.jobsPerDay),
+  concurrentJobs: within(plan.concurrentJobs),
+  maxSourceSeconds: within(plan.maxSourceSeconds),
+  maxClips: within(plan.maxClips),
   maxOutputHeight: z.number().pipe(z.literal(HIGHLIGHT_OUTPUT_HEIGHTS)),
-  priceMicroUsdPerSourceMinute: wholeNumberBetween(0, HIGHLIGHT_FIXED_HOLD_CEILING_MICRO_USD),
-  priceMicroUsdPerRendition: wholeNumberBetween(0, HIGHLIGHT_FIXED_HOLD_CEILING_MICRO_USD),
-  maxStoredBytes: wholeNumberBetween(0, HIGHLIGHT_DISK_BYTES_CEILING),
+  priceMicroUsdPerSourceMinute: within(plan.priceMicroUsdPerSourceMinute),
+  priceMicroUsdPerRendition: within(plan.priceMicroUsdPerRendition),
+  maxStoredBytes: within(plan.maxStoredBytes),
 });
 
 const modelRefSchema = z.strictObject({
@@ -75,33 +55,30 @@ const policyShapeSchema = z.strictObject({
       'too many plan rows',
     ),
   defaultPlan: highlightPlanPolicySchema,
-  minClipMs: wholeNumberBetween(HIGHLIGHT_CLIP_MIN_MS_FLOOR, HIGHLIGHT_CLIP_MAX_MS_CEILING),
-  maxClipMs: wholeNumberBetween(HIGHLIGHT_CLIP_MIN_MS_FLOOR, HIGHLIGHT_CLIP_MAX_MS_CEILING),
-  defaultClipMinMs: wholeNumberBetween(HIGHLIGHT_CLIP_MIN_MS_FLOOR, HIGHLIGHT_CLIP_MAX_MS_CEILING),
-  defaultClipMaxMs: wholeNumberBetween(HIGHLIGHT_CLIP_MIN_MS_FLOOR, HIGHLIGHT_CLIP_MAX_MS_CEILING),
-  defaultApprovedMaxMicroUsd: wholeNumberBetween(0, HIGHLIGHT_APPROVED_MAX_CEILING_MICRO_USD),
-  maxApprovedMaxMicroUsd: wholeNumberBetween(0, HIGHLIGHT_APPROVED_MAX_CEILING_MICRO_USD),
-  platformDailyBudgetMicroUsd: wholeNumberBetween(0, HIGHLIGHT_PLATFORM_BUDGET_CEILING_MICRO_USD),
-  minPickedModels: wholeNumberBetween(HIGHLIGHT_PICKS_MIN, HIGHLIGHT_PICKS_MAX),
-  maxPickedModels: wholeNumberBetween(HIGHLIGHT_PICKS_MIN, HIGHLIGHT_PICKS_MAX),
-  minVisionModels: wholeNumberBetween(HIGHLIGHT_VISION_PICKS_MIN, HIGHLIGHT_PICKS_MAX),
-  minJudgeModels: wholeNumberBetween(HIGHLIGHT_JUDGES_MIN, HIGHLIGHT_PICKS_MAX),
-  maxActiveJobs: wholeNumberBetween(1, HIGHLIGHT_ACTIVE_JOBS_CEILING),
-  workerSlots: wholeNumberBetween(1, HIGHLIGHT_WORKER_SLOTS_CEILING),
-  ffmpegThreads: wholeNumberBetween(1, HIGHLIGHT_FFMPEG_THREADS_CEILING),
-  maxSourceHeight: wholeNumberBetween(
-    HIGHLIGHT_SOURCE_HEIGHT_FLOOR,
-    HIGHLIGHT_SOURCE_HEIGHT_CEILING,
-  ),
-  maxSourceBytes: wholeNumberBetween(1, HIGHLIGHT_SOURCE_BYTES_CEILING),
-  diskBudgetBytes: wholeNumberBetween(1, HIGHLIGHT_DISK_BYTES_CEILING),
-  minFreeDiskBytes: wholeNumberBetween(0, HIGHLIGHT_DISK_BYTES_CEILING),
-  sourceRetentionHours: wholeNumberBetween(1, HIGHLIGHT_SOURCE_RETENTION_HOURS_CEILING),
-  clipRetentionDays: wholeNumberBetween(1, HIGHLIGHT_CLIP_RETENTION_DAYS_CEILING),
-  jobRetentionDays: wholeNumberBetween(1, HIGHLIGHT_JOB_RETENTION_DAYS_CEILING),
-  jobMaxRunHours: wholeNumberBetween(1, HIGHLIGHT_JOB_RUN_HOURS_CEILING),
-  youtubeDailyInsertCap: wholeNumberBetween(0, HIGHLIGHT_YOUTUBE_INSERT_CAP_CEILING),
-  userDailyUploadCap: wholeNumberBetween(0, HIGHLIGHT_USER_UPLOAD_CAP_CEILING),
+  minClipMs: within(global.minClipMs),
+  maxClipMs: within(global.maxClipMs),
+  defaultClipMinMs: within(global.defaultClipMinMs),
+  defaultClipMaxMs: within(global.defaultClipMaxMs),
+  defaultApprovedMaxMicroUsd: within(global.defaultApprovedMaxMicroUsd),
+  maxApprovedMaxMicroUsd: within(global.maxApprovedMaxMicroUsd),
+  platformDailyBudgetMicroUsd: within(global.platformDailyBudgetMicroUsd),
+  minPickedModels: within(global.minPickedModels),
+  maxPickedModels: within(global.maxPickedModels),
+  minVisionModels: within(global.minVisionModels),
+  minJudgeModels: within(global.minJudgeModels),
+  maxActiveJobs: within(global.maxActiveJobs),
+  workerSlots: within(global.workerSlots),
+  ffmpegThreads: within(global.ffmpegThreads),
+  maxSourceHeight: within(global.maxSourceHeight),
+  maxSourceBytes: within(global.maxSourceBytes),
+  diskBudgetBytes: within(global.diskBudgetBytes),
+  minFreeDiskBytes: within(global.minFreeDiskBytes),
+  sourceRetentionHours: within(global.sourceRetentionHours),
+  clipRetentionDays: within(global.clipRetentionDays),
+  jobRetentionDays: within(global.jobRetentionDays),
+  jobMaxRunHours: within(global.jobMaxRunHours),
+  youtubeDailyInsertCap: within(global.youtubeDailyInsertCap),
+  userDailyUploadCap: within(global.userDailyUploadCap),
   platformModelChains: z.strictObject({ vision: modelChainSchema, text: modelChainSchema }),
 });
 

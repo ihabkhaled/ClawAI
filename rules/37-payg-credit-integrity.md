@@ -227,6 +227,10 @@ paid model, rule 1 applies to it like anything else.
     and the only place it leaves chat-service is the `run.usage` event's `costMicros`.
     The decision stays in auth-service (item 9): never branch on a plan in a caller
     ([ADR-078 addendum](../docs/13-adr/adr-078-payg-connector-credit.md), F108).
+    One more reader (owner decision 2026-11-30): Highlight Studio shows a user the TOTAL of
+    their own ledger debits for their own job (`internal/credit/job-debits`, the rows
+    `credit/me/ledger` already lists). A total of what left the wallet, never a call's priced
+    cost; a platform-paid Free job shows nothing taken ([ADR-237](../docs/13-adr/adr-237-highlight-studio.md) point 11).
 24. **A prompt-cache write is billed from its own rate row or as plain input, and the
     hold covers it.** `calculateCostMicroUsd` prices `cacheWriteInputTokens` at
     `cacheWritePerMillionMicroUsd` ONLY when that rate is present and positive; null,

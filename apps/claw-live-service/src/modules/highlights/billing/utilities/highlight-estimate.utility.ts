@@ -5,6 +5,7 @@ import type {
   HighlightEstimateInput,
 } from '../../contracts/types/highlight-charge.types';
 import { HIGHLIGHT_ESTIMATE_RETRY_ONE_IN } from '../constants/highlight-estimate.constants';
+import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
 import { highlightCallMaxMicroUsd } from './highlight-call-cost.utility';
 import {
   HIGHLIGHT_CANDIDATES_PER_BATCH,
@@ -62,8 +63,8 @@ function copyCost(rate: HighlightModelRate, calls: number): bigint {
 }
 
 /**
- * The price range of a job: the plan's fixed fees plus the picks' calls, each at its reserved
- * maximum, which is what an undisclosed cost counts as. Low assumes the fewest calls; high assumes
+ * What the user may pay for a job: the plan's fixed fees plus the picks' calls (none for a Free
+ * job), each at its reserved maximum, which is what an undisclosed cost counts as. Low assumes the fewest calls; high assumes
  * a full shortlist and repairs. `rates` are in the order of `input.picks` (pick #1 first).
  */
 export function highlightEstimate(
@@ -80,12 +81,14 @@ export function highlightEstimate(
     input.clipCount,
     Math.min(input.clipCount * HIGHLIGHT_CANDIDATES_PER_CLIP, HIGHLIGHT_MAX_CANDIDATES),
   );
-  const lead = rates[0];
+  // A Free job's picks are ClawAI's to pay (owner 2026-11-30): the user is asked for none of it.
+  const billed = isHighlightPlatformPaidPlan(input.planSlug) ? [] : rates;
+  const lead = billed[0];
   const lowCopy = lead === undefined ? 0n : copyCost(lead, input.clipCount);
   const highCopy = lead === undefined ? 0n : copyCost(lead, withRetries(input.clipCount));
   return {
-    lowMicroUsd: fixed + judgeCost(input, rates, judgeBatches(input.clipCount)) + lowCopy,
-    highMicroUsd: fixed + judgeCost(input, rates, withRetries(judgeBatches(shortlist))) + highCopy,
+    lowMicroUsd: fixed + judgeCost(input, billed, judgeBatches(input.clipCount)) + lowCopy,
+    highMicroUsd: fixed + judgeCost(input, billed, withRetries(judgeBatches(shortlist))) + highCopy,
     sourceMinutes,
     renditionCount,
   };

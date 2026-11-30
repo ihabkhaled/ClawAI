@@ -45,6 +45,10 @@ export function carryOverRates(
       requested.audioInputPerMillionMicroUsd,
       replaced?.audioInputPerMillionMicroUsd,
     ),
+    cachedAudioInputPerMillionMicroUsd: next(
+      requested.cachedAudioInputPerMillionMicroUsd,
+      replaced?.cachedAudioInputPerMillionMicroUsd,
+    ),
     cacheWritePerMillionMicroUsd: next(
       requested.cacheWritePerMillionMicroUsd,
       replaced?.cacheWritePerMillionMicroUsd,
@@ -99,6 +103,7 @@ export function toModelCostSnapshot(record: ModelCostVersion): ModelCostSnapshot
     outputPerMillionMicroUsd: toSafeNumber(record.outputPerMillionMicroUsd),
     cachedInputPerMillionMicroUsd: toSafeNumber(record.cachedInputPerMillionMicroUsd),
     audioInputPerMillionMicroUsd: toSafeNumber(record.audioInputPerMillionMicroUsd),
+    cachedAudioInputPerMillionMicroUsd: toSafeNumber(record.cachedAudioInputPerMillionMicroUsd),
     cacheWritePerMillionMicroUsd: toSafeNumber(record.cacheWritePerMillionMicroUsd),
     reasoningPerMillionMicroUsd: toSafeNumber(record.reasoningPerMillionMicroUsd),
     imagePerUnitMicroUsd: toSafeNumber(record.imagePerUnitMicroUsd),
@@ -131,6 +136,7 @@ export function ratesAreUnchanged(record: ModelCostVersion, incoming: ModelCostR
     record.outputPerMillionMicroUsd === incoming.outputPerMillionMicroUsd &&
     record.cachedInputPerMillionMicroUsd === incoming.cachedInputPerMillionMicroUsd &&
     record.audioInputPerMillionMicroUsd === incoming.audioInputPerMillionMicroUsd &&
+    record.cachedAudioInputPerMillionMicroUsd === incoming.cachedAudioInputPerMillionMicroUsd &&
     record.cacheWritePerMillionMicroUsd === incoming.cacheWritePerMillionMicroUsd &&
     record.reasoningPerMillionMicroUsd === incoming.reasoningPerMillionMicroUsd &&
     record.imagePerUnitMicroUsd === incoming.imagePerUnitMicroUsd &&

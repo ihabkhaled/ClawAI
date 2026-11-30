@@ -4,6 +4,8 @@ import { declaredHost, httpRequest, modelMatchKey } from '@claw/shared-utilities
 
 import { AppConfig } from '../../../../app/config/app.config';
 import {
+  HIGHLIGHT_CATALOG_MAX_MODEL_CHARS,
+  HIGHLIGHT_CATALOG_MAX_PROVIDER_CHARS,
   HIGHLIGHT_CATALOG_TIMEOUT_MS,
   HIGHLIGHT_IMAGE_INPUT_MODALITY,
   HIGHLIGHT_MODELS_SNAPSHOT_PATH,
@@ -22,8 +24,15 @@ export class HighlightModelCatalogClient {
 
   /** The pick keys connector-service offers to users right now. */
   async exposedKeys(picks: readonly HighlightModelRef[]): Promise<Set<string> | null> {
+    // One over-long pair would make connector-service refuse the whole question.
+    const askable = picks.filter(
+      ({ provider, model }) =>
+        provider.length <= HIGHLIGHT_CATALOG_MAX_PROVIDER_CHARS &&
+        model.length <= HIGHLIGHT_CATALOG_MAX_MODEL_CHARS,
+    );
+    if (askable.length === 0) return new Set();
     const response = await this.call(HIGHLIGHT_VALIDATE_EXPOSED_PATH, HttpMethod.POST, {
-      pairs: picks.map(({ provider, model }) => ({ provider, model })),
+      pairs: askable.map(({ provider, model }) => ({ provider, model })),
     });
     const parsed = highlightExposedSchema.safeParse(response);
     return parsed.success ? new Set(parsed.data.valid.map((pair) => highlightPickKey(pair))) : null;

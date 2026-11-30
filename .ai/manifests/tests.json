@@ -10,7 +10,7 @@
     },
     "@claw/shared-entitlements": {
       "runner": "vitest",
-      "testFiles": 13
+      "testFiles": 14
     },
     "@claw/shared-rabbitmq": {
       "runner": "vitest",
@@ -22,7 +22,7 @@
     },
     "@claw/shared-utilities": {
       "runner": "vitest",
-      "testFiles": 60
+      "testFiles": 61
     },
     "claw-agent-service": {
       "runner": "vitest",
@@ -30,15 +30,15 @@
     },
     "claw-audit-service": {
       "runner": "vitest",
-      "testFiles": 43
+      "testFiles": 44
     },
     "claw-auth-service": {
       "runner": "vitest",
-      "testFiles": 282
+      "testFiles": 288
     },
     "claw-chat-service": {
       "runner": "vitest",
-      "testFiles": 420
+      "testFiles": 424
     },
     "claw-client-logs-service": {
       "runner": "vitest",
@@ -54,11 +54,11 @@
     },
     "claw-file-service": {
       "runner": "vitest",
-      "testFiles": 98
+      "testFiles": 103
     },
     "claw-frontend": {
       "runner": "vitest",
-      "testFiles": 1157
+      "testFiles": 1160
     },
     "claw-health-service": {
       "runner": "vitest",
@@ -70,7 +70,7 @@
     },
     "claw-live-service": {
       "runner": "vitest",
-      "testFiles": 188
+      "testFiles": 192
     },
     "claw-llamacpp-service": {
       "runner": "vitest",
@@ -94,11 +94,11 @@
     },
     "claw-research-service": {
       "runner": "vitest",
-      "testFiles": 114
+      "testFiles": 115
     },
     "claw-routing-service": {
       "runner": "vitest",
-      "testFiles": 142
+      "testFiles": 145
     },
     "claw-server-logs-service": {
       "runner": "vitest",
@@ -118,5 +118,5 @@
     }
   },
   "generated": true,
-  "total": 3484
+  "total": 3513
 }

@@ -305,6 +305,11 @@ services:
       dockerfile: apps/claw-file-service/Dockerfile.dev
     container_name: claw-file-service
     restart: unless-stopped
+    # Memory cap (2026-11-30). Every path that holds a whole file is bounded in the service; under a
+    # combined load of 35 large requests at once, three rounds, with this cap applied and no swap,
+    # server + ffmpeg + tmpfs peaked at 3,669 MiB with no OOM kill. See
+    # docs/04-backend/service-guide-file.md, "The container memory limit".
+    mem_limit: 6g
     env_file: ../.env
     # Slice D foundation 3 — OCR pipeline. env_file already loads everything
     # from root .env; this explicit passthrough block is a documentation hint

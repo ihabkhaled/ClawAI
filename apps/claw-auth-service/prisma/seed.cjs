@@ -16,6 +16,7 @@ const argon2 = require('argon2');
 const path = require('path');
 const { runVersionedSeeder } = require('./seed-runner.cjs');
 const { reconcileExistingSuperAdmin } = require('./seed-super-admin.cjs');
+const { reconcileRolePermissions } = require('./role-permission-reconcile.cjs');
 const planCatalogSeeder = require('./seeders/plan-catalog.seeder.cjs');
 const planPaygAllowanceSeeder = require('./seeders/plan-payg-allowance.seeder.cjs');
 const planTeamDescriptionSeeder = require('./seeders/plan-team-description.seeder.cjs');
@@ -360,31 +361,22 @@ async function upsertSystemRole(def) {
   // took those grants back. Measured 2026-09-19: an admin grant of MEMORY_USE
   // on User (53 grants) was logged "Reconciled role USER: +0 -9 (now 44)" by a
   // plain `docker restart`, so users lost memory and context packs again on
-  // every deploy. Missing baseline grants are still added; removing an admin's
-  // extras is the explicit, opt-in SEED_RECONCILE_PERMISSIONS=true.
-  const reconcileEnabled =
+  // every deploy. Removing an admin's extras is the explicit, opt-in
+  // SEED_RECONCILE_PERMISSIONS=true.
+  //
+  // The mirror of that bug: a default the admin REMOVED came back on the next
+  // boot. A seed default is now added only if the role was never offered it
+  // (Role.offeredPermissions).
+  const hardReconcile =
     (process.env.SEED_RECONCILE_PERMISSIONS ?? 'false').toLowerCase() === 'true';
-  const wanted = new Set(def.permissions);
-  const existing = await prisma.rolePermission.findMany({ where: { roleId: role.id } });
-  const existingSet = new Set(existing.map((g) => g.permission));
-  const toAdd = def.permissions.filter((permission) => !existingSet.has(permission));
-  const toRemove = reconcileEnabled
-    ? existing.filter((g) => !wanted.has(g.permission)).map((g) => g.permission)
-    : [];
-  if (toAdd.length > 0) {
-    await prisma.rolePermission.createMany({
-      data: toAdd.map((permission) => ({ roleId: role.id, permission })),
-      skipDuplicates: true,
-    });
-  }
-  if (toRemove.length > 0) {
-    await prisma.rolePermission.deleteMany({
-      where: { roleId: role.id, permission: { in: toRemove } },
-    });
-  }
-  if (toAdd.length > 0 || toRemove.length > 0) {
+  const { added, removed, finalGrantCount } = await reconcileRolePermissions(prisma, {
+    roleId: role.id,
+    wanted: def.permissions,
+    hardReconcile,
+  });
+  if (added.length > 0 || removed.length > 0) {
     console.warn(
-      `Reconciled role ${def.slug}: +${toAdd.length} -${toRemove.length} (now ${existing.length + toAdd.length - toRemove.length} grants)`,
+      `Reconciled role ${def.slug}: +${added.length} -${removed.length} (now ${finalGrantCount} grants)`,
     );
   }
   return role;

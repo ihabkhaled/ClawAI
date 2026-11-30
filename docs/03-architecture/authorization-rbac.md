@@ -219,7 +219,14 @@ This section documents the SaaS-ification layer added in 2026-05.
   `GET/POST/PATCH/DELETE /api/v1/admin/roles`, `GET /api/v1/admin/roles/permissions`
   (catalog), `PUT /api/v1/admin/roles/:id/permissions` (set grants). System roles
   cannot be deleted; ADMIN cannot be stripped of `ADMIN_PERMISSIONS_MANAGE` (lockout
-  guard).
+  guard). A default removed from a system role stays removed
+  (`Role.offeredPermissions`).
+- Assigning a role ([ADR-240](../13-adr/adr-240-a-role-change-is-one-locked-write-that-ends-the-sessions.md)): `PATCH /api/v1/users/:id/role`, `PATCH
+/api/v1/users/:id` and `POST /api/v1/users` take `role` (enum) or `roleId`.
+  `User.role` and `User.roleId` are written together and the user's sessions are
+  revoked. A custom role stores the enum `USER`. Giving or taking admin-class
+  authority (`ADMIN_*`, `PLUGINS_ADMIN`, the ADMIN role) needs the super
+  administrator. Both changes are audited.
 
 ### Plans, quota & per-plan model access
 
@@ -227,7 +234,8 @@ This section documents the SaaS-ification layer added in 2026-05.
   allowJudgeMode, allowWorkspaces, allowMemory, allowContextPacks), `PlanModelAccess`
   (provider/model + allowAsPrimary/Fallback/Judge/InCompare), `UserPlanAssignment`,
   `TokenUsageLedger`. Seeded plans: **free / pro / team**.
-- Admin plan management (auth-service `plans` module, `@Roles(ADMIN)`) under
+- Admin plan management (auth-service `plans` module, `@Roles(ADMIN)` +
+  `ADMIN_PLANS_MANAGE`) under
   `/api/v1/admin/plans` — CRUD, activate/deactivate, set-default, reorder,
   `PUT /:id/model-access`, assign-user.
 - **Quota** is a Redis-atomic reserve→finalize→release counter keyed

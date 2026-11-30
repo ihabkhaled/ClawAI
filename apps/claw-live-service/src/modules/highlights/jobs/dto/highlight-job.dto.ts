@@ -19,6 +19,7 @@ import {
 import { HIGHLIGHT_PATH_ID_PATTERN } from '../../contracts/constants/highlight-storage.constants';
 import {
   HIGHLIGHT_CURSOR_MAX_CHARS,
+  HIGHLIGHT_ELIGIBILITY_MAX_MODELS,
   HIGHLIGHT_PROBE_TOKEN_MAX_CHARS,
 } from '../constants/highlight-job.constants';
 
@@ -56,6 +57,10 @@ const modelRefSchema = z.strictObject({
 });
 
 const modelPicksSchema = z.array(modelRefSchema).min(HIGHLIGHT_PICKS_MIN).max(HIGHLIGHT_PICKS_MAX);
+
+export const highlightModelEligibilityBodySchema = z.strictObject({
+  models: z.array(modelRefSchema).min(1).max(HIGHLIGHT_ELIGIBILITY_MAX_MODELS),
+});
 
 const publishSchema = z.strictObject({
   visibility: z.enum(HighlightVisibility),

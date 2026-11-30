@@ -15,11 +15,13 @@ import {
 } from '../../contracts/constants/highlight-limits.constants';
 import { HIGHLIGHT_RIGHTS_VERSION } from '../../contracts/constants/highlight-policy.constants';
 import { HIGHLIGHT_NO_LIMITS } from '../constants/highlight-config.constants';
+import { highlightMaxPicks } from './highlight-picks.utility';
 
 export function toHighlightLimits(
   config: HighlightPolicyConfig,
   plan: HighlightPlanPolicy,
   jobsUsedThisMonth: number,
+  planSlug: string | null,
 ): HighlightLimitsView {
   return {
     maxSourceSeconds: Math.min(plan.maxSourceSeconds, HIGHLIGHT_SOURCE_SECONDS_CEILING),
@@ -34,7 +36,7 @@ export function toHighlightLimits(
     defaultClipMinMs: config.defaultClipMinMs,
     defaultClipMaxMs: config.defaultClipMaxMs,
     minModels: config.minPickedModels,
-    maxModels: config.maxPickedModels,
+    maxModels: highlightMaxPicks(config, planSlug),
     minVisionModels: config.minVisionModels,
     userNoteMaxChars: HIGHLIGHT_USER_NOTE_MAX_CHARS,
   };

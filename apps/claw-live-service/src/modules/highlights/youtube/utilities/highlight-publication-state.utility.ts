@@ -11,6 +11,14 @@ import type {
   HighlightUploadedVideo,
 } from '../types/highlight-publication.types';
 
+/** YouTube gave an id for this upload, whether or not we still keep it: never send it again. */
+export function wasHighlightVideoReceived(row: {
+  videoId: string | null;
+  videoIdRemovedAt: Date | null;
+}): boolean {
+  return row.videoId !== null || row.videoIdRemovedAt !== null;
+}
+
 /**
  * True when the last chunk was sent (its bytes were stored first) and no video id came back:
  * YouTube may already have the video, so nothing may send it again.
@@ -94,6 +102,7 @@ export function highlightUploadedPatch(
 ): HighlightPublicationPatch {
   const kept = {
     videoId: uploaded.videoId,
+    videoCheckedAt: uploaded.now,
     bytesSent: uploaded.totalBytes,
     ...(uploaded.visibility === null ? {} : { visibility: uploaded.visibility }),
   };

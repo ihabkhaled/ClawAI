@@ -14,13 +14,16 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     open: '開く',
     untitled: '無題の動画',
     clipsReady: 'クリップ {requested} 本中 {ready} 本が完成',
-    spent: '利用額 最大 {amount}',
+    spent: 'ウォレットから{amount}',
     clipsDeletedOn: 'クリップは {date} に削除されます',
     deleteTitle: 'このジョブを削除しますか？',
     deleteDescription:
       'クリップとファイルは削除され、元に戻せません。YouTube にアップロード済みの動画はそのまま残ります。',
     deleted: 'ジョブを削除しています。',
     deleteError: 'ジョブを削除できませんでした。',
+    spentCovered: 'ClawAIが負担',
+    spentNothing: 'ウォレットからの支払いなし',
+    spentUnknown: '請求額を取得できません',
   },
   gate: {
     featureOff:
@@ -70,6 +73,9 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     invalidClipLength: '{min}～{max} 秒の整数を、短いほうから順に入力してください。',
     invalidCategories: '場面の種類を 1 つ以上選んでください。',
     invalidModels: '続けるにはモデルを {min} 個以上選んでください。',
+    narratedNote:
+      'クリップはナレーション動画で最もうまく作れます。インタビュー、ポッドキャスト、ライブ番組のような台本のない会話では、クリップが文の途中で始まったり終わったりすることがあります。',
+    modelsError: '利用できるモデルの一覧を読み込めませんでした。',
   },
   publish: {
     title: '自分の YouTube にアップロード（任意）',
@@ -120,6 +126,9 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     visionNeeded: '選んだモデルのうち {vision} 個以上は画像を認識できる必要があります。',
     priceNote: '料金は実施した作業分のみです。',
     start: '開始',
+    covered:
+      'この動画の費用は、AI審査員の分も含めてClawAIが負担します。ウォレットからは何も引かれません。',
+    modelsCovered: 'AI審査員の費用はClawAIが負担します。この料金は動画の処理分です。',
   },
   categories: {
     VIRAL_POTENTIAL: '拡散されそうな場面',
@@ -250,11 +259,10 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     activityTitle: '現在：',
     researchTitle: '調査でわかったこと',
     judgedBy: '審査モデル：',
-    spent: '承認額 {cap} のうち最大 {amount} を利用',
     cancel: 'ジョブをキャンセル',
     cancelTitle: 'このジョブをキャンセルしますか？',
     cancelDescription:
-      '作業は停止します。実施済みの作業分は請求されます。完成したクリップは引き続き使えます。',
+      '作業は停止します。実施済みの作業は返金されません。完成したクリップは引き続き利用できます。',
     cancelConfirm: 'ジョブを停止',
     cancelError: 'ジョブをキャンセルできませんでした。',
     pausedTitle: 'ジョブは一時停止中です',
@@ -268,6 +276,11 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     failedTitle: 'このジョブは完了しませんでした',
     partialNote:
       '基準を満たしたクリップは {requested} 本中 {ready} 本だけでした。本数を埋めるために弱い場面を加えることはありません。',
+    walletCharged: 'これまでにウォレットから引かれた額: {amount}',
+    walletCovered: 'この動画の費用はClawAIが負担します。ウォレットからは何も引かれません。',
+    walletNothing: 'ウォレットからは何も引かれていません。',
+    walletUnknown: '現在、ウォレットの請求額を取得できません。',
+    approvedCap: '承認した上限: {cap}',
   },
   clips: {
     title: 'クリップ',
@@ -342,6 +355,8 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     changeVisibility: 'アップロード開始前に公開範囲を変更',
     automaticPrivate: '非公開：自動アップロードは常に非公開です。',
     actionError: 'アップロードを変更できませんでした。',
+    linkRemoved:
+      'YouTubeのデータは確認なしでは30日間しか保持できないため、ClawAIは保存していたこの動画のリンクを削除しました。YouTube Studioで確認してください。',
   },
   youtube: {
     cardTitle: 'YouTube アップロード（任意）',
@@ -389,7 +404,7 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     columnStatus: '状態',
     columnPlatform: 'プラットフォーム',
     columnProgress: '進行状況',
-    columnCharged: '請求額',
+    columnCharged: '上限への算入額',
     columnCreated: '作成日時',
     stop: '停止',
     stopTitle: 'このジョブを停止しますか？',
@@ -449,7 +464,7 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     chainRemove: 'モデルを削除',
     noteLabel: 'この変更のメモ（任意）',
     save: '保存',
-    invalidValues: '正しい数値でない項目があります。',
+    invalidValues: '使用できない値があります。印の付いた項目を確認してください。',
     conflict: '編集中にポリシーが変更されました。再読み込みしてやり直してください。',
     rollbackLabel: '戻すバージョン番号',
     rollback: 'ロールバック',
@@ -462,6 +477,12 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     redirectUri: 'Google に登録するリダイレクト先',
     copyRedirectUri: 'アドレスをコピー',
     appEnabled: 'このアプリを使う',
+    outOfRange: '{min}から{max}までの数値を入力してください。',
+    oneOf: '次のいずれかの値を使用してください: {values}',
+    notBelow: '「{field}」を下回ることはできません。',
+    notAbove: '「{field}」を超えることはできません。',
+    freeOnlyZero: '料金を0にできるのは無料プランだけです。',
+    defaultPlanOff: '既定プランはオフのままにする必要があります。',
   },
   errors: {
     featureDisabled: '現在、ハイライトスタジオは停止中です。',
@@ -515,5 +536,6 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     youtubeLimit: 'YouTube のアップロード上限に達しました。後で再試行します。',
     youtubeRejected: 'YouTube がアップロードを受け付けませんでした。',
     unknown: '問題が発生しました。もう一度お試しください。',
+    dailyProbeLimit: '本日確認した動画リンクが多すぎます。明日もう一度お試しください。',
   },
 };

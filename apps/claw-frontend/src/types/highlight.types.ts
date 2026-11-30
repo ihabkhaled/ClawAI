@@ -149,7 +149,16 @@ export type UseHighlightSourceStepResult = {
   check: () => void;
 };
 
+export type UseHighlightModelEligibilityResult = {
+  groups: GroupedModels[];
+  isLoading: boolean;
+  isError: boolean;
+  retry: () => void;
+};
+
 export type UseHighlightModelStepResult = {
+  isError: boolean;
+  retry: () => void;
   groups: GroupedModels[];
   isLoading: boolean;
   query: string;

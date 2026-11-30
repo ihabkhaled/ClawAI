@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { HighlightErrorCode } from '@claw/shared-types';
 
-import type { HighlightModelCall, Prisma } from '../../../../generated/prisma';
+import type { HighlightModelCall } from '../../../../generated/prisma';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import { HighlightModelResultKind } from '../../contracts/enums/highlight-model-result-kind.enum';
 import { HighlightSpendOutcomeKind } from '../../contracts/enums/highlight-spend-outcome-kind.enum';
@@ -10,6 +10,7 @@ import type {
   HighlightModelResult,
   HighlightPickedModelRequest,
 } from '../../contracts/types/highlight-model.types';
+import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
 import { HighlightChatGenerateClient } from '../clients/highlight-chat-generate.client';
 import { HighlightChatOutcomeKind } from '../enums/highlight-chat-outcome-kind.enum';
 import { HighlightModelCallRepository } from '../repositories/highlight-model-call.repository';
@@ -21,7 +22,11 @@ import {
   highlightRejectionResult,
   highlightTransient,
 } from '../utilities/highlight-call-failure.utility';
-import { parseHighlightReply } from '../utilities/highlight-model-reply.utility';
+import { HighlightPlatformPickManager } from './highlight-platform-pick.manager';
+import {
+  highlightStorableReply,
+  parseHighlightReply,
+} from '../utilities/highlight-model-reply.utility';
 import { assertHighlightModelRequest } from '../utilities/highlight-model-request.utility';
 import {
   HIGHLIGHT_MODEL_REPAIR_INSTRUCTION,
@@ -36,9 +41,10 @@ import type { HighlightModelSpendPort } from '../../contracts/ports/highlight-mo
 import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
 
 /**
- * One user-billed call, in the order of the port's contract: replay a stored record; else reserve the
- * call's maximum, call chat, validate, store the reply and the charged amount, settle. An invalid
- * reply is asked for once more, with its own reservation and its own chat request id.
+ * One pick call, in the order of the port's contract: replay a stored record. A job the platform
+ * pays for (Free) then goes to HighlightPlatformPickManager. Every other job is billed to the user:
+ * reserve the call's maximum, call chat, validate, store the reply and the charged amount, settle.
+ * An invalid reply is asked for once more, with its own reservation and its own chat request id.
  */
 @Injectable()
 export class HighlightPickedCallManager {
@@ -47,6 +53,7 @@ export class HighlightPickedCallManager {
   constructor(
     private readonly calls: HighlightModelCallRepository,
     private readonly chat: HighlightChatGenerateClient,
+    private readonly platformPicks: HighlightPlatformPickManager,
     @Inject(HIGHLIGHT_MODEL_SPEND_PORT) private readonly spend: HighlightModelSpendPort,
     @Inject(HIGHLIGHT_CALL_PRICING_PORT) private readonly pricing: HighlightCallPricingPort,
   ) {}
@@ -58,6 +65,9 @@ export class HighlightPickedCallManager {
     const stored = await this.calls.findByRequestId(request.requestId);
     if (stored !== null) return this.replay(request, stored);
     if (request.signal.aborted) return highlightTransient();
+    if (isHighlightPlatformPaidPlan(await this.calls.jobPlanSlug(request.jobId))) {
+      return this.platformPicks.invoke(request);
+    }
     const rate = await this.pricing.rateFor(request.provider, request.model);
     if (rate === null) return highlightTransient();
     if (!rate.isPriced || rate.isFallbackRate) {
@@ -136,7 +146,7 @@ export class HighlightPickedCallManager {
         stage: request.stage,
         provider: request.provider,
         model: request.model,
-        reply: this.storable(parsed.value),
+        reply: highlightStorableReply(parsed.value),
         inputTokens: answer.inputTokens,
         outputTokens: answer.outputTokens,
         chargedMicroUsd: charged,
@@ -190,10 +200,5 @@ export class HighlightPickedCallManager {
       chargedMicroUsd: stored.chargedMicroUsd,
       replayed: true,
     };
-  }
-
-  /** Exactly what a Json column keeps. */
-  private storable(value: unknown): Prisma.InputJsonValue {
-    return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
   }
 }

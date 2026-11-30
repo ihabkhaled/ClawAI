@@ -42,18 +42,19 @@ The audit service records all significant actions across the platform and mainta
 
 ## Audit Actions (10 Event Types)
 
-| Action            | Source Service | Severity | Description                |
-| ----------------- | -------------- | -------- | -------------------------- |
-| USER_LOGIN        | auth           | INFO     | Successful login           |
-| USER_LOGOUT       | auth           | INFO     | Logout                     |
-| USER_CREATED      | auth           | INFO     | New user registration      |
-| USER_ROLE_CHANGED | auth           | WARNING  | Role escalation/demotion   |
-| CONNECTOR_CREATED | connector      | INFO     | New provider added         |
-| CONNECTOR_UPDATED | connector      | INFO     | Provider config changed    |
-| CONNECTOR_DELETED | connector      | WARNING  | Provider removed           |
-| MESSAGE_COMPLETED | chat           | INFO     | AI response generated      |
-| IMAGE_GENERATED   | image          | INFO     | Image generation completed |
-| ROUTING_DECISION  | routing        | INFO     | Routing decision recorded  |
+| Action                   | Source Service | Severity | Description                 |
+| ------------------------ | -------------- | -------- | --------------------------- |
+| USER_LOGIN               | auth           | INFO     | Successful login            |
+| USER_LOGOUT              | auth           | INFO     | Logout                      |
+| USER_CREATED             | auth           | INFO     | New user registration       |
+| USER_ROLE_ASSIGNED       | auth           | HIGH     | Actor, target, before/after |
+| ROLE_PERMISSIONS_CHANGED | auth           | HIGH     | Actor, role, before/after   |
+| CONNECTOR_CREATED        | connector      | INFO     | New provider added          |
+| CONNECTOR_UPDATED        | connector      | INFO     | Provider config changed     |
+| CONNECTOR_DELETED        | connector      | WARNING  | Provider removed            |
+| MESSAGE_COMPLETED        | chat           | INFO     | AI response generated       |
+| IMAGE_GENERATED          | image          | INFO     | Image generation completed  |
+| ROUTING_DECISION         | routing        | INFO     | Routing decision recorded   |
 
 ## API Endpoints
 
@@ -76,24 +77,25 @@ The audit service records all significant actions across the platform and mainta
 
 The audit service subscribes to events from multiple services:
 
-| Event                        | Processing                                                                   |
-| ---------------------------- | ---------------------------------------------------------------------------- |
-| user.login                   | Create audit log (INFO)                                                      |
-| user.logout                  | Create audit log (INFO)                                                      |
-| user.created                 | Create audit log (INFO)                                                      |
-| user.role_changed            | Create audit log (WARNING)                                                   |
-| connector.created            | Create audit log (INFO)                                                      |
-| connector.updated            | Create audit log (INFO)                                                      |
-| connector.deleted            | Create audit log (WARNING)                                                   |
-| message.completed            | Create audit log + usage ledger entry                                        |
-| routing.decision_made        | Create audit log (INFO)                                                      |
-| image.generated              | Create audit log + usage ledger entry                                        |
-| image.failed                 | Create audit log (WARNING)                                                   |
-| file.generated               | Create audit log (INFO)                                                      |
-| file_generation.failed       | Create audit log (WARNING)                                                   |
-| file.video_process_requested | Audit row `file`, LOW — `mimeType` only (no filename)                        |
-| file.video_process_completed | Audit row `file`, LOW — duration, audio status, segment count, processing ms |
-| file.video_process_failed    | Audit row `file`, ERROR — `reasonCode` only (free-text `reason` dropped)     |
+| Event                         | Processing                                                                   |
+| ----------------------------- | ---------------------------------------------------------------------------- |
+| user.login                    | Create audit log (INFO)                                                      |
+| user.logout                   | Create audit log (INFO)                                                      |
+| user.created                  | Create audit log (INFO)                                                      |
+| rbac.role_assigned            | Create audit log `USER_ROLE_ASSIGNED` (HIGH)                                 |
+| rbac.role_permissions_changed | Create audit log `ROLE_PERMISSIONS_CHANGED` (HIGH)                           |
+| connector.created             | Create audit log (INFO)                                                      |
+| connector.updated             | Create audit log (INFO)                                                      |
+| connector.deleted             | Create audit log (WARNING)                                                   |
+| message.completed             | Create audit log + usage ledger entry                                        |
+| routing.decision_made         | Create audit log (INFO)                                                      |
+| image.generated               | Create audit log + usage ledger entry                                        |
+| image.failed                  | Create audit log (WARNING)                                                   |
+| file.generated                | Create audit log (INFO)                                                      |
+| file_generation.failed        | Create audit log (WARNING)                                                   |
+| file.video_process_requested  | Audit row `file`, LOW — `mimeType` only (no filename)                        |
+| file.video_process_completed  | Audit row `file`, LOW — duration, audio status, segment count, processing ms |
+| file.video_process_failed     | Audit row `file`, ERROR — `reasonCode` only (free-text `reason` dropped)     |
 
 The three `file.video_process_*` rows come from `VideoProcessAuditConsumer`
 (`src/modules/audits/consumers/video-process.consumer.ts`, added 2026-09-29).

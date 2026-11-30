@@ -873,7 +873,7 @@ Administrative functions for platform management.
 - PATCH /api/v1/users/:id updates user details (ADMIN only).
 - DELETE /api/v1/users/:id deactivates a user (ADMIN only). Cannot deactivate self.
 - PATCH /api/v1/users/:id/reactivate restores a deactivated user (ADMIN only).
-- PATCH /api/v1/users/:id/role changes a user's role (ADMIN only). Cannot change own role.
+- PATCH /api/v1/users/:id/role changes a user's role (`role` or a custom `roleId`), ends that user's sessions, and needs the super administrator for admin-class changes (ADR-240).
 
 ### 11.2 System Settings
 

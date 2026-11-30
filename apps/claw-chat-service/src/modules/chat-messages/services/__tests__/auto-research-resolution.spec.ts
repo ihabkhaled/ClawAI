@@ -26,6 +26,7 @@ const RUN = {
  */
 describe('ChatMessagesService research modes', () => {
   let hasResearchAccess: ReturnType<typeof vi.fn>;
+  let confirmsPlatformQuestion: ReturnType<typeof vi.fn>;
   let orchestratorRun: ReturnType<typeof vi.fn>;
   let emitResearchCompleted: ReturnType<typeof vi.fn>;
   let narratePagesRead: ReturnType<typeof vi.fn>;
@@ -51,7 +52,8 @@ describe('ChatMessagesService research modes', () => {
     const args: unknown[] = new Array(22).fill({});
     args[14] = { emitResearchStarted: vi.fn(), emitResearchCompleted, emitResearchFailed: vi.fn() };
     args[18] = { hasResearchAccess };
-    args[20] = { run: orchestratorRun, narratePagesRead };
+    confirmsPlatformQuestion = vi.fn().mockResolvedValue(true);
+    args[20] = { run: orchestratorRun, narratePagesRead, confirmsPlatformQuestion };
     args[21] = { reset: vi.fn(), append: vi.fn(), read: vi.fn().mockResolvedValue([]) };
     service = new ctor(...args);
   });
@@ -182,6 +184,23 @@ describe('ChatMessagesService research modes', () => {
       hasResearchAccess.mockResolvedValue(false);
       await expect(run('what is this app?', ResearchMode.NONE)).resolves.toBeNull();
       expect(mockedRunResearch).not.toHaveBeenCalled();
+      expect(confirmsPlatformQuestion).not.toHaveBeenCalled();
+    });
+
+    // The phrase alone cannot tell a question about the app from text to translate (rule 67).
+    it('reads nothing when the model says the words are not a question about this app', async () => {
+      confirmsPlatformQuestion.mockResolvedValue(false);
+      await expect(
+        run('translate into French: what is this app?', ResearchMode.NONE),
+      ).resolves.toBeNull();
+      expect(mockedRunResearch).not.toHaveBeenCalled();
+    });
+
+    it('asks no model about a message that names no part of this app', async () => {
+      await expect(
+        run('translate this into French: good morning', ResearchMode.NONE),
+      ).resolves.toBeNull();
+      expect(confirmsPlatformQuestion).not.toHaveBeenCalled();
     });
   });
 });

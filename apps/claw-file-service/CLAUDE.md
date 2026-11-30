@@ -34,11 +34,40 @@ A plain text upload is stored whole twice: base64 in `content`, the full text in
 | a list page                         | `findAll` (no bytes, no text)          |
 | name, type, size, owner, status     | `findById(id, { metadataOnly: true })` |
 | the text, not the bytes             | `findRowById`                          |
+| whether it keeps a stored copy      | `hasStoredContent`                     |
 | the stored bytes                    | `findStoredContent`                    |
 | bytes, text and every chunk at once | `findById(id)`                         |
 
 A list or detail that needs the audio or video "still processing" status asks `findPlaceholderIds`:
 the database checks the marker and no text leaves it.
+
+## Every path that holds a whole file is bounded (2026-11-30)
+
+A new route or job that holds file bytes, a row's text, an ffmpeg child or an archive on tmpfs takes a
+bound from `common/utilities/whole-file-memory-budget.utility.ts`; the numbers and their measurements are
+in `whole-file-memory.constants.ts`. Nothing is refused, only delayed, and every wait has a limit.
+
+| Path                                                                                  | Bound                                                  |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| upload completion, extraction, `upload-internal`, `store-image` / `-audio` / `-video` | `wholeFileMemoryBudget` (64 MiB)                       |
+| `GET /internal/files/:id/content`                                                     | `contentReadBudget` (64 MiB), held until sent          |
+| any request body declaring 8 MiB or more                                              | `requestBodyBudget` (96 MiB), BEFORE the body parser   |
+| uploaded archive expansion                                                            | `archiveExpansionSlots` (1); nested ones run inside it |
+| on-demand video frames                                                                | `videoFrameSlots` (2)                                  |
+
+- **Content bytes are encoded from the stored file** (`sendJsonWithBase64Field`), never loaded from
+  `files.content`. The column is read only when the disk copy cannot be opened. A row with no column
+  (an archive child) still answers `content: null`.
+- **A video workspace copies the stored file** (`copyStoredFile`); `content` is the fallback.
+- **Keep the order:** a holder of any bound may wait for `wholeFileMemoryBudget`; nothing holding
+  that one may wait for another, or they lock each other.
+- **A send that holds a budget must end when the reader leaves.** `sendJsonWithBase64Field` destroys the
+  source on `close`; without it an idle read keeps the place for ever.
+- **A cached resource caches its promise.** The OCR pool was cached after it was built, so images
+  arriving together each built one (8 workers, 1,657 MiB from a 236 KB image).
+- **Compose caps this container at 6 GiB** (dev and prod). Measurements, what the bounds do not cover
+  and why 6: `docs/04-backend/service-guide-file.md` → "What else holds a whole file" and "The container
+  memory limit".
 
 ## The one thing that surprises everyone here
 
@@ -535,6 +564,15 @@ A Gemini transcription holds `seconds * 32` as `audioPromptTokens` and settles o
 `promptTokensDetails` AUDIO count (`extractGeminiUsage`; without usage, the reserved prompt minus the
 128-token instruction). Platform-paid chunk estimates use the same rate card.
 
+**The adapter must copy every usage field it settles on (fixed 2026-11-30).** `transcribeWithGemini`
+builds its own usage object, and both settlements read that object, not Google's answer. It kept four
+fields and dropped `audioPromptTokens`, so every reported-usage settlement priced the clip at the TEXT
+input rate (gemini-2.5-flash-lite: audio $0.30 per million, charged as $0.10); only the no-usage fallback
+used the audio rate. It now forwards `audioPromptTokens` and `cachedAudioPromptTokens`. A new field in
+the shared usage type is added in the adapter too, and
+`adapters/__tests__/gemini-transcription-audio-billing.spec.ts` runs Google's metadata through to the
+finalize input and the chunk cost. Not confirmed against a live Gemini bill.
+
 ## Browser responses are metadata only (2026-11-29, rules/07 item 9)
 
 - Never return a `File` row to a user route: `toOwnerFileView` drops `content` (base64 of the whole file)
@@ -565,8 +603,8 @@ A Gemini transcription holds `seconds * 32` as `audioPromptTokens` and settles o
   mismatch is refused before a byte is read), then reads each chunk into ONE buffer of the exact size.
   It no longer reads every chunk and joins them with `Buffer.concat`, which held the file twice.
 - **Async disk for uploads.** `writeStoredFile` and `readStoredFile` are the promise twins of `saveFile` and
-  `readFile` (same root check, same name rules). Generated audio and video and share copies still use the
-  synchronous pair.
+  `readFile` (same root check, same name rules). Share copies (12 MB cap) and archive children still use the
+  synchronous pair; generated audio, video and images moved to the async one on 2026-11-30.
 - **Writes never read the row back.** `create` omits `content`; the status, extraction, child and archive
   metadata writes select the id only; `delete` omits `content` and `extractedText`. No caller read those
   columns back, and each read pulled the whole base64 or text through the driver.

@@ -59,6 +59,10 @@ export interface TranscriptionTokenUsage {
   completionTokens: number;
   cachedPromptTokens: number;
   reasoningTokens: number;
+  /** The AUDIO part of `promptTokens`, priced at the model's audio input rate where it has one. */
+  audioPromptTokens?: number;
+  /** Audio served from the prompt cache: part of both cached and audio prompt tokens. */
+  cachedAudioPromptTokens?: number;
 }
 
 /**

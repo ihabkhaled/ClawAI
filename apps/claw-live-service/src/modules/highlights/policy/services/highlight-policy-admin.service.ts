@@ -8,6 +8,7 @@ import {
 import { HIGHLIGHT_POLICY_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
+import { HIGHLIGHT_POLICY_BOUNDS } from '../constants/highlight-policy-bounds.constants';
 import { HIGHLIGHT_POLICY_ERROR_LIMIT } from '../constants/highlight-policy-schema.constants';
 import { HighlightPolicyRepository } from '../repositories/highlight-policy.repository';
 import { highlightPolicySchema } from '../schemas/highlight-policy.schema';
@@ -87,6 +88,7 @@ export class HighlightPolicyAdminService {
     return {
       version: row.version,
       config,
+      bounds: HIGHLIGHT_POLICY_BOUNDS,
       note: row.note,
       createdBy: row.createdBy,
       createdAt: row.createdAt.toISOString(),

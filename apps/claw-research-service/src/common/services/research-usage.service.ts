@@ -3,7 +3,6 @@ import {
   ENTITLEMENTS_ADAPTER,
   type EntitlementsAdapter,
   type FeatureSettlementOutcome,
-  type ResearchUsageFeature,
 } from '@claw/shared-entitlements';
 
 import { ResearchErrorCode } from '../enums/research-error-code.enum';
@@ -71,17 +70,6 @@ export class ResearchUsageService {
     } catch (error) {
       this.logger.error(
         `settle: reservation=${reservationId} outcome=${outcome} failed: ${(error as Error).message}`,
-      );
-    }
-  }
-
-  /** Counts a unit without a verdict. Only for `WEB_EXTRACT`, which no limit applies to. */
-  async record(userId: string, feature: ResearchUsageFeature, requestId: string): Promise<void> {
-    try {
-      await this.entitlements.recordFeatureUsage({ userId, feature, requestId });
-    } catch (error) {
-      this.logger.warn(
-        `record: feature=${feature} request=${requestId} failed: ${(error as Error).message}`,
       );
     }
   }

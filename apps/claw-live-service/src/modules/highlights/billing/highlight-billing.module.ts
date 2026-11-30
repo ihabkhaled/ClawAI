@@ -8,8 +8,10 @@ import {
   HIGHLIGHT_ESTIMATE_PORT,
   HIGHLIGHT_MODEL_SPEND_PORT,
   HIGHLIGHT_SPLIT_CHARGE_PORT,
+  HIGHLIGHT_WALLET_CHARGE_PORT,
 } from '../contracts/constants/highlight-tokens.constants';
 import { HighlightKeyedQueueService } from '../shared/services/highlight-keyed-queue.service';
+import { HighlightAuthDebitClient } from './clients/highlight-auth-debit.client';
 import { HighlightModelRateClient } from './clients/highlight-model-rate.client';
 import { HIGHLIGHT_PAYG_METER } from './constants/highlight-billing-tokens.constants';
 import { HighlightFixedChargeManager } from './managers/highlight-fixed-charge.manager';
@@ -22,6 +24,7 @@ import { HighlightCallPricingService } from './services/highlight-call-pricing.s
 import { HighlightChargeService } from './services/highlight-charge.service';
 import { HighlightEstimateService } from './services/highlight-estimate.service';
 import { HighlightSpendRecoveryService } from './services/highlight-spend-recovery.service';
+import { HighlightWalletChargeService } from './services/highlight-wallet-charge.service';
 
 /**
  * Highlight Studio money: fixed-price holds (HIGHLIGHT_STUDIO), persisted spend reservations against
@@ -44,6 +47,9 @@ import { HighlightSpendRecoveryService } from './services/highlight-spend-recove
     },
     HighlightSpendRepository,
     HighlightModelRateClient,
+    HighlightAuthDebitClient,
+    HighlightWalletChargeService,
+    { provide: HIGHLIGHT_WALLET_CHARGE_PORT, useExisting: HighlightWalletChargeService },
     HighlightSpendRecoveryManager,
     HighlightSpendManager,
     HighlightFixedHoldManager,
@@ -66,6 +72,7 @@ import { HighlightSpendRecoveryService } from './services/highlight-spend-recove
     HIGHLIGHT_MODEL_SPEND_PORT,
     HIGHLIGHT_CALL_PRICING_PORT,
     HIGHLIGHT_SPLIT_CHARGE_PORT,
+    HIGHLIGHT_WALLET_CHARGE_PORT,
   ],
 })
 export class HighlightBillingModule {}

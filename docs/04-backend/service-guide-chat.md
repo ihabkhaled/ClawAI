@@ -1470,7 +1470,21 @@ returns `{needsWeb, depth 0-5, languages, subQuestions, platforms, reason}`; the
 members asked (a tie researches), depth = upper median of the winners, languages by count, sub-questions interleaved.
 `needsWeb` uses it first; `plan` runs it beside the planner and `applyCouncilToPlan` lets the majority decide whether
 and how deep (page floor per depth `HARNESS_COUNCIL_DEPTH_MIN_PAGES`), keeping the planner's query/URLs and never
-overruling a user link or a plain order to search. No council or no answer → the single-model `RESEARCH_GATE` chain.
+overruling a user link. No council or no answer → the single-model `RESEARCH_GATE` chain.
+
+## Which addresses research may open, and who decides AUTO (ADR-239, 2026-11-30)
+
+- **Proof, not trust.** A model-written URL is fetched only when the user typed it, a search or a read page returned
+  it, or it is on `PUBLIC_SITE_URL`. The planner's other URLs are dropped (the plan searches instead and shows no
+  sentence about reading them). The `web_fetch` tool refuses them before metering and tells the model to
+  `web_search`; links in the user's turns, the system prompt, fenced web results and crawled pages are followed.
+- **Not proof:** an assistant's own text, saved memory and (for the planner) attachment text.
+- **Over-research.** No phrase match overrules a model: "paraphrase: we search the web ..." no longer searches.
+  Compare and the labs on AUTO ask the same gate as chat. The platform's own site is read only after a model confirms
+  the question is about this app. Word lists apply only when no model answers.
+- **Debugging.** A planner search where you expected a crawl: the planner's URL had no proof. A `web_fetch` turn with
+  `ok: false` and "web_fetch refused": same. Logs: `plan: action=...`, `confirmsPlatformQuestion: ...`,
+  `resolveMode: AUTO needsWeb=... answered=...`.
 
 ## Research rounds, depth and the web-source fence (ADR-224, 2026-11-28)
 

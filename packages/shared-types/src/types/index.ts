@@ -196,6 +196,10 @@ export type {
   HighlightPlatformModelChains,
   HighlightPlatformModelRef,
   HighlightPolicyConfig,
+  HighlightNumberBound,
+  HighlightPlanNumberKey,
+  HighlightPolicyBounds,
+  HighlightPolicyNumberKey,
 } from './highlight-policy.type';
 export type {
   HighlightAttestRightsRequest,
@@ -216,6 +220,8 @@ export type {
   HighlightResumeJobRequest,
   HighlightRightsInput,
   HighlightStageView,
+  HighlightModelEligibilityRequest,
+  HighlightModelEligibilityResponse,
 } from './highlight-job.type';
 export type {
   HighlightClipExplanation,

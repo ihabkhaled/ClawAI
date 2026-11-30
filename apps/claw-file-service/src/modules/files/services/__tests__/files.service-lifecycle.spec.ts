@@ -83,6 +83,7 @@ const mockFilesRepository = (): Record<keyof FilesRepository, Mock> => ({
   findById: vi.fn(),
   findRowById: vi.fn(),
   findStoredContent: vi.fn().mockResolvedValue(null),
+  hasStoredContent: vi.fn().mockResolvedValue(false),
   findPlaceholderIds: vi.fn().mockResolvedValue(new Set<string>()),
   findAll: vi.fn(),
   updateIngestionStatus: vi.fn(),

@@ -34,24 +34,33 @@ export function toRawTokenBreakdown(
   usage: TokenUsage,
   calls: BillableCallCounts = {},
 ): RawTokenBreakdown {
-  const cachedInputTokens = Math.max(0, usage.cachedPromptTokens);
+  const cachedTokens = Math.max(0, usage.cachedPromptTokens);
   const reasoningTokens = Math.max(0, usage.reasoningTokens);
   // Clamped to what the read left over, so the three prompt slices can never
   // sum past `promptTokens` even for a hand-built or malformed usage.
   const cacheWriteInputTokens = Math.min(
     Math.max(0, usage.cacheCreationPromptTokens ?? 0),
-    Math.max(0, usage.promptTokens - cachedInputTokens),
+    Math.max(0, usage.promptTokens - cachedTokens),
   );
 
-  const freshTokens = Math.max(0, usage.promptTokens - cachedInputTokens - cacheWriteInputTokens);
-  // Audio is the slice of the fresh prompt priced at the audio rate; cached audio stays cached.
-  const audioInputTokens = Math.min(Math.max(0, usage.audioPromptTokens ?? 0), freshTokens);
+  const freshTokens = Math.max(0, usage.promptTokens - cachedTokens - cacheWriteInputTokens);
+  const audioTokens = Math.max(0, usage.audioPromptTokens ?? 0);
+  const cachedAudioInputTokens = Math.min(
+    Math.max(0, usage.cachedAudioPromptTokens ?? 0),
+    cachedTokens,
+    audioTokens,
+  );
+  // The audio count covers the whole prompt. Without taking the cached part out,
+  // that audio is billed twice over: once as cached, and again by filling the
+  // fresh audio bucket with fresh TEXT tokens at the audio rate.
+  const audioInputTokens = Math.min(audioTokens - cachedAudioInputTokens, freshTokens);
 
   return {
     inputTokens: freshTokens - audioInputTokens,
-    cachedInputTokens,
+    cachedInputTokens: cachedTokens - cachedAudioInputTokens,
     ...(cacheWriteInputTokens > 0 ? { cacheWriteInputTokens } : {}),
     ...(audioInputTokens > 0 ? { audioInputTokens } : {}),
+    ...(cachedAudioInputTokens > 0 ? { cachedAudioInputTokens } : {}),
     reasoningTokens,
     outputTokens: Math.max(0, usage.completionTokens - reasoningTokens),
     toolCalls: Math.max(0, calls.toolCalls ?? 0),

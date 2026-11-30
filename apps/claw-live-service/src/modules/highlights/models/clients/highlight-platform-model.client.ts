@@ -9,7 +9,6 @@ import {
   OLLAMA_DEFAULT_BASE_URL,
 } from '../../../processing/constants/processing.constants';
 import { ollamaBase, openAiCompatBase } from '../../../processing/utilities/model-url.utility';
-import type { HighlightPlatformModelRequest } from '../../contracts/types/highlight-model.types';
 import {
   HIGHLIGHT_CONNECTOR_CONFIG_CACHE_MS,
   HIGHLIGHT_CONNECTOR_CONFIG_PATH,
@@ -25,6 +24,7 @@ import {
 } from '../schemas/highlight-model-service.schema';
 import type {
   HighlightConnectorConfig,
+  HighlightPlatformDialRequest,
   HighlightPlatformOutcome,
 } from '../types/highlight-models.types';
 import {
@@ -45,9 +45,9 @@ export class HighlightPlatformModelClient {
   >();
 
   /** Null when the connector is not configured: nothing was called. */
-  async complete<TReply>(
+  async complete(
     ref: HighlightPlatformModelRef,
-    request: HighlightPlatformModelRequest<TReply>,
+    request: HighlightPlatformDialRequest,
   ): Promise<HighlightPlatformOutcome | null> {
     const config = await this.configFor(ref.connector);
     if (config === null) return null;
@@ -118,9 +118,9 @@ export class HighlightPlatformModelClient {
       : { kind: HighlightChatOutcomeKind.UNKNOWN };
   }
 
-  private openAiBody<TReply>(
+  private openAiBody(
     ref: HighlightPlatformModelRef,
-    request: HighlightPlatformModelRequest<TReply>,
+    request: HighlightPlatformDialRequest,
   ): Record<string, unknown> {
     const content =
       request.images.length === 0
@@ -143,9 +143,9 @@ export class HighlightPlatformModelClient {
     };
   }
 
-  private ollamaBody<TReply>(
+  private ollamaBody(
     ref: HighlightPlatformModelRef,
-    request: HighlightPlatformModelRequest<TReply>,
+    request: HighlightPlatformDialRequest,
   ): Record<string, unknown> {
     const images = request.images.map((image) => image.base64);
     return {

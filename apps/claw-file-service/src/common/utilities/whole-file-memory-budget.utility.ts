@@ -1,4 +1,13 @@
 import {
+  ARCHIVE_EXPANSION_MAX_WAIT_MS,
+  ARCHIVE_EXPANSION_SLOTS,
+  CONTENT_READ_BUDGET_BYTES,
+  CONTENT_READ_MAX_WAIT_MS,
+  REQUEST_BODY_BUDGET_BYTES,
+  REQUEST_BODY_BYPASS_BYTES,
+  REQUEST_BODY_MAX_WAIT_MS,
+  VIDEO_FRAME_SLOT_MAX_WAIT_MS,
+  VIDEO_FRAME_SLOTS,
   WHOLE_FILE_MEMORY_BUDGET_BYTES,
   WHOLE_FILE_MEMORY_BYPASS_BYTES,
   WHOLE_FILE_MEMORY_MAX_WAIT_MS,
@@ -15,3 +24,32 @@ export const wholeFileMemoryBudget = new ByteBudget(
   WHOLE_FILE_MEMORY_BYPASS_BYTES,
   WHOLE_FILE_MEMORY_MAX_WAIT_MS,
 );
+
+/*
+ * The bounds below are separate on purpose. A holder of one may wait for the shared budget above
+ * (a large upload body, the files inside an archive), and nothing holding the shared budget ever
+ * waits for one of these, so they cannot lock each other.
+ */
+
+/** Held while one internal content answer is read and sent. */
+export const contentReadBudget = new ByteBudget(
+  CONTENT_READ_BUDGET_BYTES,
+  WHOLE_FILE_MEMORY_BYPASS_BYTES,
+  CONTENT_READ_MAX_WAIT_MS,
+);
+
+/** Held from before a large request body is read until its response closes. */
+export const requestBodyBudget = new ByteBudget(
+  REQUEST_BODY_BUDGET_BYTES,
+  REQUEST_BODY_BYPASS_BYTES,
+  REQUEST_BODY_MAX_WAIT_MS,
+);
+
+/** Counted slots: every task weighs 1. */
+export const archiveExpansionSlots = new ByteBudget(
+  ARCHIVE_EXPANSION_SLOTS,
+  0,
+  ARCHIVE_EXPANSION_MAX_WAIT_MS,
+);
+
+export const videoFrameSlots = new ByteBudget(VIDEO_FRAME_SLOTS, 0, VIDEO_FRAME_SLOT_MAX_WAIT_MS);

@@ -185,6 +185,11 @@ export function buildHighlightCreateRequest(input: {
   };
 }
 
+/** ClawAI pays the whole video (a Free job): there is no price and nothing to approve. */
+export function isHighlightFullyCovered(estimate: HighlightEstimateResponse): boolean {
+  return estimate.modelsPaidByClawAi && estimate.highMicroUsd === 0;
+}
+
 /** The suggested approval: the default cap, never below the high estimate, never above the maximum. */
 export function suggestHighlightApproval(estimate: HighlightEstimateResponse): number {
   return Math.min(

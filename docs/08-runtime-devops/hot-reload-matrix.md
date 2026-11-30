@@ -8,7 +8,7 @@
 
 | Change Type              | Action Required                                  | Downtime | Command                                  |
 | ------------------------ | ------------------------------------------------ | -------- | ---------------------------------------- |
-| Backend source (`src/`)  | None -- auto-detected by `node --watch`          | 0s       | (automatic)                              |
+| Backend source (`src/`)  | None -- auto-detected by nodemon                 | 0s       | (automatic)                              |
 | Frontend source (`src/`) | None -- auto-detected by Turbopack HMR           | 0s       | (automatic)                              |
 | Prisma schema            | Rebuild container (migration runs in entrypoint) | ~30s     | `docker compose up -d --build <service>` |
 | `package.json` deps      | Rebuild container                                | ~60s     | `docker compose up -d --build <service>` |
@@ -36,28 +36,42 @@ exec npm run dev             # every service
 ```
 
 `npm run dev` is the workspace's `dev` script (from the MOUNTED `package.json`, so a restart picks up an
-edit): `nodemon --legacy-watch ... --watch src --signal SIGTERM --exec "npm run build && node dist/main.js"`.
-nodemon polls the mounted `src/`, rebuilds and restarts the service on a change. The process tree is
-`npm run dev` (PID 1) → `sh -c nodemon ...` → nodemon → `sh -c "npm run build && node dist/main.js"` →
-`node dist/main.js` (read from `/proc` in claw-health-service and claw-chat-service-1, 2026-11-29).
+edit): `nodemon --legacy-watch ... --watch src --signal SIGTERM ../../tools/dev/serve-dev.mjs`. nodemon
+polls the mounted `src/` and, on a change, restarts one plain node file. It **forks** that file, with no
+`sh -c` in between, and the file ([`tools/dev/serve-dev.mjs`](../../tools/dev/serve-dev.mjs), from the
+mounted `tools/`) runs `npm run build` and then loads `dist/main.js` **in the same process**. The tree is
+`npm run dev` (PID 1) → `sh -c nodemon ...` → nodemon → `node ../../tools/dev/serve-dev.mjs`, and that
+last process is the server. Production images start `node dist/main.js` and never see the runner.
 
-#### An old node keeps answering after an edit (EADDRINUSE)
+- **Restart.** SIGTERM reaches the server itself, and nodemon starts the next one only after it has
+  exited. An app with no signal handler stops at once. One that drains (chat-service has shutdown
+  hooks) gets 8 s and is then ended, so an open stream cannot stop the reload.
+- **A change during the build** stops the whole build (its process group) before the next one starts.
+- **A failed build** leaves nothing serving: nodemon prints "app crashed - waiting for file changes".
+- **In the process list** the server shows as `serve-dev.mjs`, not `dist/main.js`.
 
-On a change nodemon sends SIGTERM to its child, the `sh -c` wrapper. The shell dies at once, nodemon
-starts the new build, and the OLD `node dist/main.js`, still running its shutdown hooks with the port
-open, is orphaned. The new one dies with `EADDRINUSE`, nodemon prints "app crashed - waiting for file
-changes", and the old code keeps answering until it exits (then nothing answers). Reproduced
-2026-11-29 in a throwaway container from the claw-health-service image (its own nodemon and `/bin/sh`)
-with a server that drains 4 s on SIGTERM: the old v1 answered after the edit, 2 × `EADDRINUSE`, then
-no server. With `exec` before `node` the shell IS node, nodemon waits for it to drain, and v2 took
-over with no `EADDRINUSE`.
+`tools/__tests__/dev-server-single-process.test.mjs` fails on any dev script that goes back to
+`--exec`, a shell chain or starting `dist/main.js` itself.
 
-- **Fix (pending, lead-owned `package.json` files):** in every service's `dev` script,
-  `--exec "npm run build && exec node dist/main.js"`. The `package.json` is mounted, so a
-  `docker restart <container>` applies it; no rebuild.
-- **Until then:** before a live check after an edit, `docker restart <container>` (a restart clears
-  the whole process namespace), or confirm a single `node dist/main.js` in `/proc` whose PID matches
-  the log.
+#### Why: an old node kept answering after an edit (EADDRINUSE), fixed 2026-11-30
+
+The old script was `--exec "npm run build && node dist/main.js"`, so nodemon's child was a shell and
+the server its grandchild. The dev images have no `ps`, so nodemon 3.1.14 finds descendants through
+`pstree.remy`'s `/proc` fallback: it lists `/proc` in **text** order and walks the list once, keeping
+a process only when its parent has already been seen. A child whose PID sorts before its parent's as
+text (`10049` under `9990`) is invisible; run against the library in a dev container,
+`pidsForTree` returned the shell alone. nodemon then signalled only the shell. The node was never
+told to stop: it was adopted by PID 1 and kept the port, the new one died with `EADDRINUSE`, and the
+old code kept answering. On 2026-11-30 the claw-file-generation-service container held such a node,
+19 hours old, with `EADDRINUSE :::4013` in its log. A server slow to drain gave the same symptom a
+second way (reproduced 2026-11-29). Adding `exec` would have fixed only part of it and broken
+`npm run dev` on a Windows host, where the shell is `cmd`.
+
+A container started before this change keeps the old script until it is restarted:
+`docker restart <container>` (the `package.json` is mounted; no rebuild).
+
+Dev containers' PID 1 (`npm`) does not reap adopted children, so a long-running container can list
+zombie processes. They hold no memory or port; a container restart clears them.
 
 ### Frontend (Next.js)
 
@@ -156,7 +170,7 @@ docker exec claw-chat-service npx prisma migrate deploy
 
 ### "I changed a service method"
 
-Nothing to do. `node --watch` auto-restarts.
+Nothing to do. nodemon rebuilds and restarts the service.
 
 ### "I added a new npm dependency"
 

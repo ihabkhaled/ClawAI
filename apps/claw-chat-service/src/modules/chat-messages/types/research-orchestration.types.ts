@@ -1,4 +1,11 @@
 import type { ResearchPlatformCategory } from '../../../common/enums/research-platform-category.enum';
+import type { ResearchKnownAddresses } from './research-url-provenance.types';
+
+/** What a research plan reads of the chat: its text, and the addresses it proves. */
+export type ResearchConversationContext = {
+  conversation: string;
+  knownAddresses: ResearchKnownAddresses;
+};
 
 /** The parts of a stored message a research plan may read. */
 export type ResearchConversationMessage = {
@@ -10,6 +17,8 @@ export type ResearchConversationMessage = {
 export type ResearchOrchestrationInput = {
   /** Earlier turns, oldest first (`buildResearchConversation`); '' on a first message. */
   conversation?: string;
+  /** The addresses those turns prove (`conversationProvenance`): all the planner may add besides the platform's. */
+  knownAddresses?: ResearchKnownAddresses;
   userId: string;
   userToken: string;
   threadId: string;

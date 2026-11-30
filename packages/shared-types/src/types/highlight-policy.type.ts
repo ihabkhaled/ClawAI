@@ -87,3 +87,19 @@ export type HighlightPolicyConfig = {
 
   platformModelChains: HighlightPlatformModelChains;
 };
+
+/** One policy number's range; `allowed` when only some values in it exist. */
+export type HighlightNumberBound = { min: number; max: number; allowed?: number[] };
+
+/** The policy's own numbers (a plan's are in HighlightPlanNumberKey). */
+export type HighlightPolicyNumberKey = {
+  [Key in keyof HighlightPolicyConfig]: HighlightPolicyConfig[Key] extends number ? Key : never;
+}[keyof HighlightPolicyConfig];
+
+export type HighlightPlanNumberKey = Exclude<keyof HighlightPlanPolicy, 'enabled'>;
+
+/** What the policy validator accepts, for the admin editor. Cross-field rules are not in it. */
+export type HighlightPolicyBounds = {
+  global: Record<HighlightPolicyNumberKey, HighlightNumberBound>;
+  plan: Record<HighlightPlanNumberKey, HighlightNumberBound>;
+};

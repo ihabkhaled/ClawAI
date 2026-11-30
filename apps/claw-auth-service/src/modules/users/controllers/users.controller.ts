@@ -235,7 +235,7 @@ export class UsersController {
     @Body(new ZodValidationPipe(changeRoleSchema)) dto: ChangeRoleDto,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<AdminUser> {
-    return this.usersService.changeRole(id, dto.role, user.id);
+    return this.usersService.changeRole(id, dto, user.id);
   }
 
   @Post(':id/ban')

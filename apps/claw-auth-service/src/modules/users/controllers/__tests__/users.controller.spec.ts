@@ -255,6 +255,6 @@ describe('UsersController', () => {
 
   it('changeRole forwards id, role, and acting user id', async () => {
     await controller.changeRole('u1', { role: UserRole.OPERATOR } as never, adminUser as never);
-    expect(usersMock.changeRole).toHaveBeenCalledWith('u1', UserRole.OPERATOR, 'admin-1');
+    expect(usersMock.changeRole).toHaveBeenCalledWith('u1', { role: UserRole.OPERATOR }, 'admin-1');
   });
 });

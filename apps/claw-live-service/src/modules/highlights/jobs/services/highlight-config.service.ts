@@ -43,7 +43,7 @@ export class HighlightConfigService {
 
   private async build(userId: string): Promise<HighlightConfigResponse> {
     const active = await this.access.requireActivePolicy();
-    const { plan } = await this.access.callerPlan(userId, active);
+    const { plan, planSlug } = await this.access.callerPlan(userId, active);
     const featureAvailable = this.access.featureAvailable(active.config);
     const [used, youtubeUpload] = await Promise.all([
       this.jobs.monthlyJobsSince(userId, highlightUsageWindow(new Date()).monthStart),
@@ -54,7 +54,7 @@ export class HighlightConfigService {
       planAllowed: featureAvailable && plan.enabled,
       refusal: this.refusal(featureAvailable, plan),
       policyVersion: active.version,
-      limits: toHighlightLimits(active.config, plan, used),
+      limits: toHighlightLimits(active.config, plan, used, planSlug),
       categoryPacks: HIGHLIGHT_CATEGORY_PACKS.map((view) => ({
         pack: view.pack,
         categories: [...view.categories],

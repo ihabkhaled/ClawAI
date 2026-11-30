@@ -3,6 +3,7 @@ import type { HighlightConfigResponse, HighlightYoutubeAvailability } from '@cla
 /** What a job view needs beyond its own rows. */
 export type HighlightJobViewFacts = {
   rightsAttested: boolean;
+  walletChargeMicroUsd: number | null;
   youtubeUpload: HighlightYoutubeAvailability;
 };
 

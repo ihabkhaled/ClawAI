@@ -111,11 +111,22 @@ describe('highlightEstimate', () => {
     expect(estimate.highMicroUsd).toBe(FIXED + (JUDGE_VISION * 2n + JUDGE_TEXT) * 5n + COPY * 13n);
   });
 
-  it('charges a free plan no fixed fee and still shows the model cost', () => {
+  // Owner decision 2026-11-30: ClawAI pays the picks of a Free job.
+  it('asks a Free user for nothing: no fixed fee and no model cost', () => {
     const free = highlightEstimate({ ...INPUT, planSlug: 'free' }, RATES);
-    const paid = highlightEstimate(INPUT, RATES);
-    expect(paid.highMicroUsd - free.highMicroUsd).toBe(FIXED);
-    expect(free.lowMicroUsd).toBeGreaterThan(0n);
+
+    expect(free.lowMicroUsd).toBe(0n);
+    expect(free.highMicroUsd).toBe(0n);
+    expect(free).toMatchObject({ sourceMinutes: 30, renditionCount: 20 });
+  });
+
+  it('still shows a Free user the fixed fees if an administrator ever prices them', () => {
+    const policy = { ...POLICY, plans: { pro: PLAN, free: PLAN } } as HighlightPolicyConfig;
+
+    const priced = highlightEstimate({ ...INPUT, planSlug: 'free', policy }, RATES);
+
+    expect(priced.lowMicroUsd).toBe(FIXED);
+    expect(priced.highMicroUsd).toBe(FIXED);
   });
 
   it('uses the default row for a plan with no row, never a prototype key', () => {

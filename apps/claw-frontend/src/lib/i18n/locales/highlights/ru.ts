@@ -15,13 +15,16 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     open: 'Открыть',
     untitled: 'Видео без названия',
     clipsReady: 'Готово клипов: {ready} из {requested}',
-    spent: 'Потрачено: не больше {amount}',
+    spent: '{amount} с вашего баланса',
     clipsDeletedOn: 'Клипы будут удалены {date}',
     deleteTitle: 'Удалить эту задачу?',
     deleteDescription:
       'Клипы и файлы будут удалены без возможности восстановления. Уже загруженные на YouTube видео останутся там.',
     deleted: 'Задача удаляется.',
     deleteError: 'Не удалось удалить задачу.',
+    spentCovered: 'Оплачивает ClawAI',
+    spentNothing: 'С баланса ничего не списано',
+    spentUnknown: 'Сумма списания недоступна',
   },
   gate: {
     featureOff:
@@ -71,6 +74,9 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     invalidClipLength: 'Укажите целые секунды от {min} до {max}, сначала меньшее значение.',
     invalidCategories: 'Выберите хотя бы один вид моментов.',
     invalidModels: 'Чтобы продолжить, выберите минимум {min} моделей.',
+    narratedNote:
+      'Лучше всего клипы получаются из видео с дикторским текстом. В свободной речи, например в интервью, подкастах или прямых эфирах, клип может начаться или закончиться посреди фразы.',
+    modelsError: 'Не удалось загрузить список доступных вам моделей.',
   },
   publish: {
     title: 'Загрузить на мой YouTube (необязательно)',
@@ -120,6 +126,9 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     visionNeeded: 'Минимум {vision} ваших моделей должны видеть изображения.',
     priceNote: 'Вы платите только за выполненную работу.',
     start: 'Запустить',
+    covered:
+      'Это видео, включая ИИ-судей, оплачивает ClawAI. С вашего баланса ничего не списывается.',
+    modelsCovered: 'ИИ-судей оплачивает ClawAI. Эта цена за обработку видео.',
   },
   categories: {
     VIRAL_POTENTIAL: 'Вирусный потенциал',
@@ -251,11 +260,10 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     activityTitle: 'Сейчас:',
     researchTitle: 'Что нашёл поиск',
     judgedBy: 'Судят:',
-    spent: 'Потрачено не больше {amount} из разрешённых {cap}',
     cancel: 'Отменить задачу',
     cancelTitle: 'Отменить эту задачу?',
     cancelDescription:
-      'Работа остановится. Выполненная часть оплачивается. Готовые клипы останутся доступны.',
+      'Работа остановится. Уже выполненная работа не возвращается. Готовые клипы останутся доступны.',
     cancelConfirm: 'Остановить задачу',
     cancelError: 'Не удалось отменить задачу.',
     pausedTitle: 'Задача приостановлена',
@@ -269,6 +277,11 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     failedTitle: 'Задача не завершилась',
     partialNote:
       'Достаточно хорошими оказались только {ready} из {requested} клипов. Мы никогда не добавляем слабые моменты ради количества.',
+    walletCharged: 'Списано с вашего баланса на данный момент: {amount}',
+    walletCovered: 'Это видео оплачивает ClawAI. С вашего баланса ничего не списывается.',
+    walletNothing: 'С вашего баланса ничего не списано.',
+    walletUnknown: 'Сейчас не удаётся получить сумму списания.',
+    approvedCap: 'Одобренный вами максимум: {cap}',
   },
   clips: {
     title: 'Клипы',
@@ -343,6 +356,8 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     changeVisibility: 'Изменить доступ до начала загрузки',
     automaticPrivate: 'Приватно: автоматические загрузки всегда приватные.',
     actionError: 'Не удалось изменить загрузку.',
+    linkRemoved:
+      'ClawAI удалил сохранённую ссылку на это видео: данные YouTube можно хранить без проверки не более 30 дней. Найдите его в YouTube Studio.',
   },
   youtube: {
     cardTitle: 'Загрузка на YouTube (необязательно)',
@@ -390,7 +405,7 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     columnStatus: 'Статус',
     columnPlatform: 'Платформа',
     columnProgress: 'Ход работы',
-    columnCharged: 'Списано',
+    columnCharged: 'Учтено в одобренном лимите',
     columnCreated: 'Создана',
     stop: 'Остановить',
     stopTitle: 'Остановить эту задачу?',
@@ -451,7 +466,7 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     chainRemove: 'Убрать модель',
     noteLabel: 'Примечание к изменению (необязательно)',
     save: 'Сохранить',
-    invalidValues: 'Некоторые значения не являются числами.',
+    invalidValues: 'Некоторые значения недопустимы. Проверьте отмеченные поля.',
     conflict: 'Политика изменилась во время редактирования. Обновите и повторите.',
     rollbackLabel: 'Вернуться к версии номер',
     rollback: 'Откатить',
@@ -464,6 +479,12 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     redirectUri: 'Адрес переадресации для регистрации в Google',
     copyRedirectUri: 'Копировать адрес',
     appEnabled: 'Использовать это приложение',
+    outOfRange: 'Введите число от {min} до {max}.',
+    oneOf: 'Используйте одно из значений: {values}.',
+    notBelow: 'Не должно быть меньше поля «{field}».',
+    notAbove: 'Не должно превышать поле «{field}».',
+    freeOnlyZero: 'Нулевая цена допустима только на бесплатном тарифе.',
+    defaultPlanOff: 'Тариф по умолчанию должен оставаться выключенным.',
   },
   errors: {
     featureDisabled: 'Студия хайлайтов сейчас отключена.',
@@ -518,5 +539,7 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     youtubeLimit: 'Достигнут лимит загрузок YouTube. Повторим позже.',
     youtubeRejected: 'YouTube отклонил загрузку.',
     unknown: 'Что-то пошло не так. Повторите попытку.',
+    dailyProbeLimit:
+      'Сегодня вы проверили слишком много ссылок на видео. Повторите попытку завтра.',
   },
 };

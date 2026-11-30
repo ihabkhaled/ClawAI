@@ -21,6 +21,7 @@ import { HighlightOauthStateRepository } from './repositories/highlight-oauth-st
 import { HighlightPublicationRepository } from './repositories/highlight-publication.repository';
 import { HighlightPublishSourceRepository } from './repositories/highlight-publish-source.repository';
 import { HighlightUploadQueueRepository } from './repositories/highlight-upload-queue.repository';
+import { HighlightVideoDataRepository } from './repositories/highlight-video-data.repository';
 import { HighlightYoutubeAccountRepository } from './repositories/highlight-youtube-account.repository';
 import { HighlightYoutubeAppRepository } from './repositories/highlight-youtube-app.repository';
 import { HighlightYoutubeQuotaRepository } from './repositories/highlight-youtube-quota.repository';
@@ -44,6 +45,7 @@ import { HighlightYoutubeRevocationService } from './services/highlight-youtube-
 import { HighlightYoutubeSealerService } from './services/highlight-youtube-sealer.service';
 import { HighlightYoutubeTokenService } from './services/highlight-youtube-token.service';
 import { HighlightYoutubeVerificationService } from './services/highlight-youtube-verification.service';
+import { HighlightYoutubeVideoDataService } from './services/highlight-youtube-video-data.service';
 
 /**
  * Optional "upload to my YouTube": the admin's Google app, OAuth with PKCE, linked channels,
@@ -78,6 +80,7 @@ import { HighlightYoutubeVerificationService } from './services/highlight-youtub
     HighlightPublicationRepository,
     HighlightPublishSourceRepository,
     HighlightUploadQueueRepository,
+    HighlightVideoDataRepository,
     HighlightYoutubeAccountRepository,
     HighlightYoutubeAppRepository,
     HighlightYoutubeQuotaRepository,
@@ -90,6 +93,7 @@ import { HighlightYoutubeVerificationService } from './services/highlight-youtub
     HighlightYoutubeAccountService,
     HighlightYoutubeConnectService,
     HighlightYoutubeVerificationService,
+    HighlightYoutubeVideoDataService,
     HighlightPublicationEventService,
     HighlightPublicationAdmissionService,
     HighlightPublicationCreateService,

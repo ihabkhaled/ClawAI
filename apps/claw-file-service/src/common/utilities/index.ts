@@ -7,4 +7,5 @@ export {
   openStoredFile,
   sendStoredFile,
   writeStoredFile,
+  copyStoredFile,
 } from './file-storage.utility';

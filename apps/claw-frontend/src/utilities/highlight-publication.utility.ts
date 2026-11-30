@@ -15,10 +15,15 @@ import { HighlightDeclarationAnswer } from '@/enums/highlight.enum';
 import type { HighlightPublishForm } from '@/types/highlight.types';
 import { readyHighlightRenditions } from '@/utilities/highlight-clip.utility';
 
-/** A video YouTube already has an id for is never sent again, so there is nothing to retry. */
+/**
+ * A video YouTube already received is never sent again, also after ClawAI deleted the saved id, so
+ * there is nothing to retry.
+ */
 export function canRetryHighlightPublication(publication: HighlightPublicationView): boolean {
   return (
-    publication.videoId === null && HIGHLIGHT_RETRYABLE_PUBLICATION_STATUSES.has(publication.status)
+    publication.videoId === null &&
+    !publication.videoIdRemoved &&
+    HIGHLIGHT_RETRYABLE_PUBLICATION_STATUSES.has(publication.status)
   );
 }
 

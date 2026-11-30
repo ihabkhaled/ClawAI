@@ -6,6 +6,7 @@ import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { PageHeader } from '@/components/common/page-header';
 import { HighlightGateNotice } from '@/components/highlights/highlight-gate-notice';
 import { HighlightModelsStep } from '@/components/highlights/highlight-models-step';
+import { HighlightNarratedNote } from '@/components/highlights/highlight-narrated-note';
 import { HighlightOutputStep } from '@/components/highlights/highlight-output-step';
 import { HighlightPublishStep } from '@/components/highlights/highlight-publish-step';
 import { HighlightSourceStep } from '@/components/highlights/highlight-source-step';
@@ -38,6 +39,8 @@ export default function NewHighlightPage(): React.ReactElement {
         </div>
       ) : null}
       {config === null ? null : <HighlightGateNotice config={config} t={t} />}
+      {/* The last step's price card carries the same note. */}
+      {step === HighlightWizardStep.PUBLISH ? null : <HighlightNarratedNote t={t} />}
       {config?.featureAvailable === true && config.planAllowed ? (
         <>
           <ol aria-label={t('highlights.wizard.stepsLabel')} className="flex flex-wrap gap-2">

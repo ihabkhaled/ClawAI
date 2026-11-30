@@ -32,8 +32,8 @@ proof `research-routes-plan-gate.spec`).
 
 1. CLOSED 2026-11-30: the `WEB_SEARCH` and `WEB_FETCH` allowances are enforced (reserve before the call, settle after;
    [research guide](../04-backend/service-guide-research.md#the-web-search-and-web-fetch-allowance-2026-11-30)).
-   Still open: the seeded `RESEARCH_MODE` run limit (Free: 1 for life) is read by neither chat nor research, and a
-   `LIMITED` `WEB_EXTRACT` rule is not enforced.
+   `WEB_EXTRACT` is enforced the same way since later that day. Still open: the seeded `RESEARCH_MODE` run limit
+   (Free: 1 for life) is read by neither chat nor research.
 2. Retention is a DB-level `retentionDays` on `runtime_crawl_configs` (default 7; admin `PATCH /research/runtime-crawl/config`; `null` = keep forever, `0` = keep nothing beyond the 24 h cap window). `RuntimeCrawlRetentionService` purges finished runs hourly, idempotently; a RUNNING run is never deleted; pages go by FK cascade.
 3. The `impit` TLS-impersonation tier (and its robots.txt fallback) cannot pin the socket; it resolves and validates just before connecting, so a sub-second rebind window remains on that one tier.
 4. DEFERRED: an admin page for `GET/PATCH /research/runtime-crawl/config`. The frontend has no fetch-strategy admin page to copy (none exists under `apps/claw-frontend/src`), so it would be a first-of-kind admin surface: route, hooks, repository, query keys, nav entry and 13 locales plus `i18n.types.ts`. Until then admins use the API.

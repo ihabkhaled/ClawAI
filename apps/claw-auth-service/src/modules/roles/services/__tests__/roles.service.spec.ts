@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { Permission, UserRole } from '@claw/shared-types';
 import { RolesService } from '../roles.service';
 import { type RolesRepository } from '../../repositories/roles.repository';
@@ -27,15 +27,21 @@ const customRole = {
   permissions: [{ permission: Permission.ADMIN_USAGE_VIEW }],
 };
 
+const replaced = {
+  role: { ...customRole, permissions: [{ permission: Permission.CHAT_USE }] },
+  before: [Permission.ADMIN_USAGE_VIEW],
+  userCount: 0,
+};
+
 const mockRepo = (): Record<keyof RolesRepository, Mock> => ({
   findAll: vi.fn(),
   findById: vi.fn(),
   findBySlug: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
-  delete: vi.fn(),
+  deleteUnlessAssigned: vi.fn(),
   replacePermissions: vi.fn(),
-  countUsersWithRole: vi.fn(),
+  findUserRoleFacts: vi.fn(),
   isSuperAdminActor: vi.fn().mockResolvedValue(true),
 });
 
@@ -45,7 +51,10 @@ describe('RolesService', () => {
 
   beforeEach(() => {
     repo = mockRepo();
-    service = new RolesService(repo as unknown as RolesRepository);
+    service = new RolesService(
+      repo as unknown as RolesRepository,
+      { recordRolePermissions: vi.fn() } as never,
+    );
   });
 
   describe('resolvePermissionsForUser', () => {
@@ -89,12 +98,13 @@ describe('RolesService', () => {
 
     it('allows editing a custom role freely', async () => {
       repo.findById.mockResolvedValue(customRole);
-      repo.replacePermissions.mockResolvedValue({
-        ...customRole,
-        permissions: [{ permission: Permission.CHAT_USE }],
-      });
+      repo.replacePermissions.mockResolvedValue(replaced);
       await service.setPermissions('role-support', [Permission.CHAT_USE], 'admin-2');
-      expect(repo.replacePermissions).toHaveBeenCalledWith('role-support', [Permission.CHAT_USE]);
+      expect(repo.replacePermissions).toHaveBeenCalledWith(
+        'role-support',
+        [Permission.CHAT_USE],
+        expect.any(Function),
+      );
     });
 
     it('refuses a non-super administrator editing a SYSTEM role, before the lockout guard', async () => {
@@ -113,34 +123,35 @@ describe('RolesService', () => {
     it('lets a non-super administrator edit a CUSTOM role', async () => {
       repo.findById.mockResolvedValue(customRole);
       repo.isSuperAdminActor.mockResolvedValue(false);
-      repo.replacePermissions.mockResolvedValue({
-        ...customRole,
-        permissions: [{ permission: Permission.CHAT_USE }],
-      });
+      repo.replacePermissions.mockResolvedValue(replaced);
 
       await service.setPermissions('role-support', [Permission.CHAT_USE], 'admin-2');
 
-      expect(repo.replacePermissions).toHaveBeenCalledWith('role-support', [Permission.CHAT_USE]);
+      expect(repo.replacePermissions).toHaveBeenCalledWith(
+        'role-support',
+        [Permission.CHAT_USE],
+        expect.any(Function),
+      );
     });
   });
 
   describe('deleteRole', () => {
     it('refuses to delete a system role', async () => {
       repo.findById.mockResolvedValue(adminRole);
-      await expect(service.deleteRole('role-admin')).rejects.toThrow(/System roles/);
+      await expect(service.deleteRole('role-admin', 'a')).rejects.toThrow(/System roles/);
     });
 
     it('refuses to delete a role with assigned users', async () => {
       repo.findById.mockResolvedValue(customRole);
-      repo.countUsersWithRole.mockResolvedValue(2);
-      await expect(service.deleteRole('role-support')).rejects.toThrow(/still assigned/);
+      repo.deleteUnlessAssigned.mockResolvedValue(2);
+      await expect(service.deleteRole('role-support', 'a')).rejects.toThrow(/still assigned/);
     });
 
     it('deletes an empty custom role', async () => {
       repo.findById.mockResolvedValue(customRole);
-      repo.countUsersWithRole.mockResolvedValue(0);
-      await service.deleteRole('role-support');
-      expect(repo.delete).toHaveBeenCalledWith('role-support');
+      repo.deleteUnlessAssigned.mockResolvedValue(0);
+      await service.deleteRole('role-support', 'a');
+      expect(repo.deleteUnlessAssigned).toHaveBeenCalledWith('role-support');
     });
   });
 
@@ -148,8 +159,36 @@ describe('RolesService', () => {
     it('rejects a duplicate slug', async () => {
       repo.findBySlug.mockResolvedValue(customRole);
       await expect(
-        service.createRole({ slug: 'SUPPORT', name: 'x', isAssignable: true, permissions: [] }),
+        service.createRole(
+          { slug: 'SUPPORT', name: 'x', isAssignable: true, permissions: [] },
+          'a',
+        ),
       ).rejects.toThrow(/already exists/);
+    });
+
+    it('records who created the role and what it grants', async () => {
+      const recordRolePermissions = vi.fn();
+      const audited = new RolesService(
+        repo as unknown as RolesRepository,
+        { recordRolePermissions } as never,
+      );
+      repo.findBySlug.mockResolvedValue(null);
+      repo.create.mockResolvedValue(customRole);
+
+      await audited.createRole(
+        { slug: 'SUPPORT', name: 'x', isAssignable: true, permissions: [] },
+        'admin-9',
+      );
+
+      expect(recordRolePermissions).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actorUserId: 'admin-9',
+          roleId: 'role-support',
+          change: 'ROLE_CREATED',
+          before: [],
+          after: [Permission.ADMIN_USAGE_VIEW],
+        }),
+      );
     });
   });
 });

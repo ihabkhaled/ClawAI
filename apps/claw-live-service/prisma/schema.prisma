@@ -1147,6 +1147,10 @@ model HighlightPublication {
   bytesSent              BigInt    @default(0) @map("bytes_sent")
   totalBytes             BigInt?   @map("total_bytes")
   videoId                String?   @map("video_id")
+  /// When YouTube last confirmed `videoId`. API data is refreshed or deleted within 30 days.
+  videoCheckedAt         DateTime? @map("video_checked_at")
+  /// Set when `videoId` was deleted under that rule: YouTube once had the video, so never resend it.
+  videoIdRemovedAt       DateTime? @map("video_id_removed_at")
   errorCode              String?   @map("error_code")
   attempts               Int       @default(0)
   nextAttemptAt          DateTime? @map("next_attempt_at")

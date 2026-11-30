@@ -88,6 +88,11 @@ export class ResearchOrchestratorManager {
     return plan.query ?? undefined;
   }
 
+  /** A model confirms a message is about this app before the platform's own site is read. */
+  async confirmsPlatformQuestion(message: string): Promise<boolean> {
+    return this.planner.confirmsPlatformQuestion(message);
+  }
+
   async run(input: ResearchOrchestrationInput): Promise<ResearchRunResponse | null> {
     return this.withStop(input.threadId, (turn) => this.runTurn(input, turn));
   }
@@ -145,6 +150,7 @@ export class ResearchOrchestratorManager {
       input.intent,
       input.attachmentDigest ?? '',
       input.conversation ?? '',
+      ...(input.knownAddresses === undefined ? ([] as const) : ([input.knownAddresses] as const)),
     );
     await this.narrateThought(input.threadId, plan.thinking);
     if (plan.narration.length > 0) {

@@ -976,3 +976,73 @@ The uploads take longer because they now finish one after another; the rest of t
 left above an idle service (about 200 MiB) is mostly garbage the runtime has not collected yet: a profile with a
 collection after every step peaked at 379 MiB for one 45 MB file instead of 613 MiB. Specs and the other
 measurements: `docs/changes/2026-11-29-files-linear-text.md`.
+
+## What else holds a whole file (2026-11-30)
+
+The budget above covered finishing an upload and extracting it. Measured on the dev stack, other paths
+still held whole files with no bound. Each row is a fresh process (idle about 200 MiB), six requests at
+once unless noted. The number is the peak of the server process, its child processes and tmpfs, sampled
+from inside the container every 50 ms, plus the process's `VmHWM`.
+
+| Path (45 MB files)                               | Before  | After | What changed                                         |
+| ------------------------------------------------ | ------- | ----- | ---------------------------------------------------- |
+| internal content with bytes                      | 2,091   | 1,046 | read budget held until sent; bytes encoded from disk |
+| internal content, text only                      | 1,244   | 981   | read budget                                          |
+| three archives, 400 MB of text each when opened  | 1,976 * | 1,454 | one archive at a time                                |
+| OCR, four 236 KB images of 6000 x 4500 pixels    | 1,657   | 1,086 | one tesseract pool (a leak)                          |
+| video frames                                     | 1,574   | 661   | no row bytes loaded; two ffmpeg at a time            |
+| `upload-internal`                                | 1,528   | 1,231 | large-body admission before the parser               |
+| single-shot upload                               | 1,489   | 1,314 | large-body admission                                 |
+| `store-generated-video`                          | 1,445   | 1,008 | admission, shared budget, async disk write           |
+| chunked upload (not changed, the comparison row) | 1,125   | 1,171 | nothing                                              |
+
+MiB. * One of the three failed with `ENOSPC`: 1,000 MiB of the 1 GiB tmpfs was in use. After the change
+all three completed, in 96 s instead of 34 s for the two that used to succeed.
+
+- **The leak.** `getScheduler` cached the tesseract pool only after its workers had started, so images
+  arriving together each built a pool and all but the last were never terminated.
+- **Content.** `sendFileContent` checks the owner on a metadata read, waits for `contentReadBudget`, and
+  sends the same JSON object as before with `content` encoded from the stored file as it goes out, with an
+  exact `Content-Length`. A reader who leaves ends the file read and frees the place. The `content` column
+  is read only when the disk copy cannot be opened.
+- **Large bodies.** `createRequestBodyAdmission` runs before the body parser. A request declaring 8 MiB or
+  more waits for a place in 96 MiB; its unread bytes stay with the sender. After 25 s it is read anyway.
+
+What these bounds do **not** cover:
+
+- Every wait ends: after its limit a task starts anyway (content 20 s, bodies 25 s, frames 8 s, archives
+  300 s, shared budget 90 s). Sustained overload goes past the bound.
+- Bodies under 8 MiB and files under 1 MiB are never delayed, so very many at once are not bounded here.
+- The body admission runs before authentication, as the parser does. A slow sender of a large body can
+  delay other large bodies by up to 25 s.
+- OCR memory follows pixels, not bytes. Two workers bound how many images are decoded, not how large one
+  is; no larger image than 6000 x 4500 was measured.
+- Transcription and video-processing jobs still load the whole row (`findById`).
+- `/files/extract-text` accepts at most about 15 MB (636 MiB for six at once) and was left as it was.
+
+## The container memory limit (2026-11-30)
+
+Both compose files give file-service `mem_limit: 6g`
+(`tools/__tests__/file-service-memory-limit.test.mjs` keeps them equal).
+
+The load that decided it, three rounds without a restart: 35 large requests at once (four chunked and
+three single-shot 45 MB uploads, three `upload-internal`, three generated clips, six content reads with
+bytes, six frame requests, two archives, four OCR images, four downloads).
+
+| Run                           | Server + ffmpeg + tmpfs, peak per round, MiB | Result                                           |
+| ----------------------------- | -------------------------------------------- | ------------------------------------------------ |
+| no limit, V8 heap 4,192 MiB   | 3,708 / 3,711 / 3,689                        | 105 of 105 answered, no growth between rounds    |
+| 6 GiB, no swap, V8 heap 2,144 | 3,601 / 3,655 / 3,669                        | 105 of 105, `oom_kill 0`, no JavaScript heap OOM |
+
+- **A cap also shrinks V8's heap** (Node 26 in the dev image: 2 GiB cap, 1,072 MiB; 3 GiB, 1,632; 4 GiB
+  and above, 2,144; no cap, 4,192). A cap chosen from process memory alone can still crash the heap.
+- **Why 6 GiB:** about 2.4 GiB above the measured peak. The tmpfs is charged to the same cap and the run
+  filled 400 MiB of its 1 GiB. 4 GiB would leave under 400 MiB, less than the unused tmpfs.
+- With the cap, the cgroup total reached 6 GiB: that is the page cache of the files written, which the
+  kernel takes back, not memory the service needs.
+- **Not measured:** the production host (16 GB, 8 CPUs in
+  [the overload runbook](../11-runbooks/runbook-server-overloaded-by-builds.md)) and what its other
+  containers use. The cap limits what file-service can take; it reserves nothing. The measured run used
+  no swap; compose with `mem_limit` alone also allows swap up to the same size, which is more lenient.
+- A kill at the cap restarts the container (`restart: unless-stopped`): requests in flight fail. Check
+  `docker inspect -f '{{.State.OOMKilled}}' claw-file-service`.

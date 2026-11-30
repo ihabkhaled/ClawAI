@@ -22,6 +22,7 @@ export function unpricedRowToCatalogRow(row: UnpricedModelRow): ModelCostCatalog
     outputPerMillionMicroUsd: null,
     cachedInputPerMillionMicroUsd: null,
     audioInputPerMillionMicroUsd: null,
+    cachedAudioInputPerMillionMicroUsd: null,
     costClass: 'STANDARD',
     isAdminOverride: false,
     version: 0,

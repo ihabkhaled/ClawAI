@@ -5,17 +5,29 @@ import {
   type HighlightPolicyConfig,
 } from '@claw/shared-types';
 
+import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
+
 function pickKey(pick: HighlightModelRef): string {
   return JSON.stringify([pick.provider, pick.model]);
+}
+
+/**
+ * The most picks a plan may choose. ClawAI pays a Free job's picks, so Free takes the smallest count
+ * a job can run with (lead decision: "the user's 3 picks").
+ */
+export function highlightMaxPicks(config: HighlightPolicyConfig, planSlug: string | null): number {
+  return isHighlightPlatformPaidPlan(planSlug) ? config.minPickedModels : config.maxPickedModels;
 }
 
 /** The count and the distinctness of the picks, before anything is asked about them. */
 export function highlightPicksShapeError(
   picks: readonly HighlightModelRef[],
   config: HighlightPolicyConfig,
+  planSlug: string | null,
 ): HighlightErrorCode | null {
   const distinct = new Set(picks.map(pickKey)).size === picks.length;
-  const counted = picks.length >= config.minPickedModels && picks.length <= config.maxPickedModels;
+  const counted =
+    picks.length >= config.minPickedModels && picks.length <= highlightMaxPicks(config, planSlug);
   return distinct && counted ? null : HighlightErrorCode.HIGHLIGHT_MODELS_INVALID;
 }
 

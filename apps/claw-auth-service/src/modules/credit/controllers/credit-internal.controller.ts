@@ -30,13 +30,16 @@ import {
   type ReserveCreditDto,
   reserveCreditSchema,
 } from '../dto/credit-internal.dto';
+import { type CreditDebitLookupDto, creditDebitLookupSchema } from '../dto/credit-debit-lookup.dto';
 import { CreditReservationManager } from '../managers/credit-reservation.manager';
 import { CreditAccountService } from '../services/credit-account.service';
+import { CreditDebitLookupService } from '../services/credit-debit-lookup.service';
 import { CreditPackageService } from '../services/credit-package.service';
+import { type CreditDebitLookupResult } from '../types/credit-debit-lookup.types';
 import { toCreditFinalizeInput, toCreditReserveInput } from '../utilities/credit-request.utility';
 
 /**
- * The four internal routes every metered provider call goes through.
+ * The internal routes every metered provider call goes through, and the reads beside them.
  *
  * `@Public()` removes the user-JWT requirement — the caller is a service acting
  * on a user's behalf — and `ServiceTokenGuard` then requires the shared
@@ -53,6 +56,7 @@ export class CreditInternalController {
     private readonly reservations: CreditReservationManager,
     private readonly accounts: CreditAccountService,
     private readonly packages: CreditPackageService,
+    private readonly debitLookup: CreditDebitLookupService,
   ) {}
 
   @Post('reserve')
@@ -83,6 +87,16 @@ export class CreditInternalController {
     @Body(new ZodValidationPipe(releaseCreditSchema)) dto: ReleaseCreditDto,
   ): Promise<void> {
     await this.reservations.release(dto.reservationId, dto.reason);
+  }
+
+  // A read for live-service: what one user's wallet paid for named holds. It moves no money and
+  // answers totals only (the same debits the user's credit history already lists).
+  @Post('job-debits')
+  @HttpCode(HttpStatus.OK)
+  async jobDebits(
+    @Body(new ZodValidationPipe(creditDebitLookupSchema)) dto: CreditDebitLookupDto,
+  ): Promise<CreditDebitLookupResult> {
+    return this.debitLookup.debits({ ...dto, since: new Date(dto.since) });
   }
 
   @Get('wallet/:userId')

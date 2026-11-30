@@ -50,13 +50,38 @@ by", each judge's vote and a refused pick) are shown without the catalog's `mode
 
 ## Money and pauses
 
-- The job figure is an **upper bound**: "Up to {amount} spent". A picked model's real cost is disclosed to
-  live-service only for a pay-as-you-go account; for every other account the call counts at its reserved maximum,
-  so the wallet is debited that much or less (first real jobs: $0.31 shown, $0.26 debited; $0.064 shown, $0.015
-  debited). Do not write "spent {amount}" without "up to" until live-service knows the settled cost.
+- Spend is `walletChargeMicroUsd` only (`highlightWalletMessage`), four digits like the credit history: charged,
+  "covered by ClawAI" (nothing approved and ClawAI pays the models), "nothing from your wallet", or "unavailable"
+  when it cannot be read. `chargedMicroUsd` is the amount counted against the approval and is never shown to a user;
+  the admin list labels it "Counted toward approval". The finished notification carries no amount.
+- A Free estimate shows no price and no approval field; Start sends an approval of 0
+  (`isHighlightFullyCovered`).
 - A `CREDITS` pause also covers a used-up plan AI allowance (chat answers `QUOTA_*`), so the panel names both.
-  Adding credit does not lift a daily token limit.
+  Adding credit does not lift a daily token limit. A Free job never pauses for either.
 - A paused job never says that work continues.
+
+## Narrated-video label
+
+`HighlightNarratedNote` (owner decision 2026-11-30) is on the new-job screen and on the price card: clips work best on
+narrated video; unscripted talk can cut mid-sentence. Keep it until the cutter handles unscripted talk.
+
+## Model picker
+
+Cloud chat models from the shared catalog, then only what `POST /highlights/models/eligibility` accepts
+(`useHighlightModelEligibility`, asked in 200s, cached): accepted rows selectable, "not allowed" rows locked with the
+app's "Not on your plan" look, everything else hidden, and who can see comes from the server. Nothing is offered until
+it answers; a failure shows Retry. Free picks are capped by the config's `maxModels`.
+
+## Admin policy bounds
+
+The editor marks what the server would refuse (`highlightPolicyProblems`): ranges come with the policy (`bounds`);
+the two-field rules, "only Free may be unpriced" and "the default plan stays off" mirror
+`highlight-policy-rules.utility.ts`. Save stays off while anything is marked. The server still validates.
+
+## Uploads whose link was deleted
+
+A row with `videoIdRemoved` (YouTube's 30-day rule) says ClawAI deleted the saved link, and offers no retry and no
+visibility.
 
 ## Errors and live updates
 
@@ -72,6 +97,4 @@ is a `useQuery` on purpose, so Strict Mode sends it once.
 
 ## Not built
 
-Re-render, trim and caption settings, source previews, removing a saved Google secret from the admin form, range
-validation in the policy editor, and a list of models eligible as picks (the picker shows every cloud chat model; the
-server refuses an ineligible one).
+Re-render, trim and caption settings, source previews, and removing a saved Google secret from the admin form.

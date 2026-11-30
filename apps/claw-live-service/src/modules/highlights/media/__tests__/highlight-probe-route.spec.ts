@@ -7,6 +7,7 @@ import { Test } from '@nestjs/testing';
 import { ENTITLEMENTS_ADAPTER } from '@claw/shared-entitlements';
 import { HighlightErrorCode, Permission } from '@claw/shared-types';
 
+import { LIVE_REDIS_CLIENT } from '../../../../infrastructure/redis/constants/redis.constants';
 import { ShareLinkService } from '../../../sources/services/share-link.service';
 import {
   HIGHLIGHT_POLICY_PORT,
@@ -15,6 +16,7 @@ import {
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import { HighlightSourceProbeController } from '../controllers/highlight-source-probe.controller';
 import { HighlightProbeRunnerManager } from '../managers/highlight-probe-runner.manager';
+import { HighlightProbeQuotaRepository } from '../repositories/highlight-probe-quota.repository';
 import { HighlightProbeRouteService } from '../services/highlight-probe-route.service';
 import { HighlightSourceProbeService } from '../services/highlight-source-probe.service';
 
@@ -65,6 +67,36 @@ const entitlements = {
 };
 const runner = { read: vi.fn() };
 const publications = { availability: vi.fn(() => Promise.resolve('AVAILABLE')) };
+/** The two commands the daily counter sends, in one transaction. */
+const counters = new Map<string, number>();
+const ttls = new Map<string, number>();
+const redisState = { isDown: false };
+const redis = {
+  multi: () => {
+    const queued: (() => unknown)[] = [];
+    const chain = {
+      incr: (key: string) => {
+        queued.push(() => {
+          counters.set(key, (counters.get(key) ?? 0) + 1);
+          return counters.get(key);
+        });
+        return chain;
+      },
+      expire: (key: string, seconds: number) => {
+        queued.push(() => {
+          ttls.set(key, seconds);
+          return 1;
+        });
+        return chain;
+      },
+      exec: () =>
+        redisState.isDown
+          ? Promise.reject(new Error('redis is down'))
+          : Promise.resolve(queued.map((run) => [null, run()])),
+    };
+    return chain;
+  },
+};
 const facts = {
   durationMs: 19_000,
   title: 'Me at the zoo',
@@ -83,6 +115,8 @@ beforeAll(async () => {
     providers: [
       HighlightSourceProbeService,
       HighlightProbeRouteService,
+      HighlightProbeQuotaRepository,
+      { provide: LIVE_REDIS_CLIENT, useValue: redis },
       { provide: HighlightProbeRunnerManager, useValue: runner },
       { provide: ShareLinkService, useValue: { follow: (value: unknown) => value } },
       { provide: HIGHLIGHT_POLICY_PORT, useValue: policy },
@@ -106,6 +140,9 @@ beforeEach(() => {
   runner.read.mockReset();
   runner.read.mockResolvedValue(facts);
   publications.availability.mockClear();
+  counters.clear();
+  ttls.clear();
+  redisState.isDown = false;
 });
 
 async function call(body: unknown, user = 'alice') {
@@ -236,6 +273,70 @@ describe('POST /highlights/sources/probe', () => {
     );
     for (const release of releases) release();
     expect((await Promise.all(running)).map((answer) => answer.status)).toEqual([200, 200, 200]);
+  });
+});
+
+describe('at most 60 probes per user per UTC day', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function probeTimes(times: number, user = 'alice'): Promise<number[]> {
+    const statuses: number[] = [];
+    for (let index = 0; index < times; index += 1) {
+      statuses.push((await call({ url: YOUTUBE }, user)).status);
+    }
+    return statuses;
+  }
+
+  it('answers 60, then refuses the 61st with its own code before fetching', async () => {
+    expect(new Set(await probeTimes(60))).toEqual(new Set([200]));
+    runner.read.mockClear();
+
+    const refused = await call({ url: YOUTUBE });
+
+    expect(refused).toMatchObject({
+      status: 429,
+      body: { errorCode: 'HIGHLIGHT_DAILY_PROBE_LIMIT' },
+    });
+    expect(runner.read).not.toHaveBeenCalled();
+    expect((await call({ url: YOUTUBE }, 'bob')).status).toBe(200);
+  });
+
+  it('counts a probe the source refused, and starts again on the next UTC day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-30T23:00:00.000Z'));
+    runner.read.mockRejectedValue(new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_IS_LIVE));
+    expect(new Set(await probeTimes(60))).toEqual(new Set([422]));
+    expect((await call({ url: YOUTUBE })).status).toBe(429);
+
+    vi.setSystemTime(new Date('2026-12-01T00:00:01.000Z'));
+
+    expect((await call({ url: YOUTUBE })).status).toBe(422);
+    // A counter outlives its own day and then goes by itself.
+    for (const seconds of ttls.values()) {
+      expect(seconds).toBeGreaterThanOrEqual(86_400);
+      expect(seconds).toBeLessThanOrEqual(172_800);
+    }
+  });
+
+  it('counts nothing while the feature is off', async () => {
+    config.featureEnabled = false;
+    await probeTimes(3);
+
+    expect(counters.size).toBe(0);
+  });
+
+  it('fails closed when the counter cannot be kept', async () => {
+    redisState.isDown = true;
+
+    const refused = await call({ url: YOUTUBE });
+
+    expect(refused).toMatchObject({
+      status: 503,
+      body: { errorCode: HighlightErrorCode.HIGHLIGHT_CAPACITY },
+    });
+    expect(runner.read).not.toHaveBeenCalled();
   });
 });
 

@@ -42,6 +42,7 @@ function publication(overrides: Partial<HighlightPublicationView> = {}): Highlig
     paidPromotion: false,
     syntheticMedia: false,
     videoId: null,
+    videoIdRemoved: false,
     isAutomatic: false,
     progressPercent: 0,
     errorCode: null,
@@ -146,5 +147,17 @@ describe('HighlightPublicationRow cancel', () => {
         queryKey: queryKeys.highlights.clips('job-1'),
       }),
     );
+  });
+});
+
+// YouTube allows 30 days without a refresh, so ClawAI may have deleted the video's link.
+describe('an upload whose saved video link was deleted', () => {
+  it('says so, shows no link or visibility, and offers no second upload', () => {
+    mount(publication({ videoIdRemoved: true, visibility: HighlightVisibility.PRIVATE }));
+
+    expect(screen.getByText(/ClawAI deleted its saved link to this video/u)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByText(englishT('highlights.visibility.PRIVATE'))).not.toBeInTheDocument();
   });
 });

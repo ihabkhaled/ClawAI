@@ -38,11 +38,7 @@ import {
   storeGeneratedVideoSchema,
 } from '../dto/store-generated-video.dto';
 import { type VideoFrame } from '../types/video-processing.types';
-import type {
-  CreateInternalFileBody,
-  FileIngestionState,
-  InternalFileContentResponse,
-} from '../types/internal-file.types';
+import type { CreateInternalFileBody, FileIngestionState } from '../types/internal-file.types';
 import { type PublishedCopyResult } from '../types/published-copy.types';
 import { type OwnerFileView } from '../types/owner-file-view.types';
 
@@ -89,10 +85,14 @@ export class FilesInternalController {
     @Param('id') fileId: string,
     @Query(new ZodValidationPipe(internalFileContentQuerySchema))
     query: InternalFileContentQueryDto,
-  ): Promise<InternalFileContentResponse> {
-    return this.filesService.getFileContent(fileId, query.userId, {
-      includeContent: query.includeContent !== 'false',
-    });
+    @Res() res: Response,
+  ): Promise<void> {
+    return this.filesService.sendFileContent(
+      fileId,
+      query.userId,
+      { includeContent: query.includeContent !== 'false' },
+      res,
+    );
   }
 
   /**

@@ -73,6 +73,7 @@ export function highlightEstimate(
     maxApprovedMaxMicroUsd: 100_000_000,
     sourceMinutes: 30,
     renditionCount: 5,
+    modelsPaidByClawAi: false,
     models: [1, 2, 3].map((index) => ({
       provider: 'GEMINI',
       model: `m${String(index)}`,
@@ -135,6 +136,8 @@ export function highlightJob(overrides: Partial<HighlightJobDetail> = {}): Highl
     clipCountReady: 0,
     chargedMicroUsd: 100,
     approvedMaxMicroUsd: 50_000_000,
+    walletChargeMicroUsd: 0,
+    modelsPaidByClawAi: false,
     pauseReason: null,
     failureCode: null,
     createdAt: '2026-11-29T10:00:00.000Z',

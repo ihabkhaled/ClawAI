@@ -44,3 +44,11 @@ connect to the address it checked. plugin-service and live-service keep their ow
 
 New exports: rebuild this package before restarting a dev service that imports them. The dev containers watch service
 source, not this package's `dist`.
+
+## Cached audio bucket (2026-11-30)
+
+`extractGeminiUsage` reads cached audio from `cacheTokensDetails` (modality `AUDIO`). `toRawTokenBreakdown` takes it
+out of both the cached and the fresh audio counts, so it never moves fresh text onto the audio rate;
+`calculateCostMicroUsd` prices it at `cachedAudioInputPerMillionMicroUsd`, else the cached rate. No new export. A
+dev container built before this needs this package and `shared-types` rebuilt, or the services that name the new
+fields fail to compile.

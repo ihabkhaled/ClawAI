@@ -96,9 +96,10 @@ describe('UserAdminActionsService', () => {
       rabbit as never,
       {} as never,
       {} as never,
-      {} as never,
       { deleteAccount: vi.fn() },
       { revoke } as unknown as SessionRevocationCacheService,
+      {} as never,
+      {} as never,
     );
     service = new UserAdminActionsService(
       repo as unknown as UsersRepository,

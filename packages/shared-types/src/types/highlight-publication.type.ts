@@ -55,6 +55,11 @@ export type HighlightPublicationView = {
   paidPromotion: boolean;
   syntheticMedia: boolean;
   videoId: string | null;
+  /**
+   * True once ClawAI deleted the stored video id (YouTube allows 30 days without a refresh). The
+   * video was received, so the upload is never retried.
+   */
+  videoIdRemoved: boolean;
   progressPercent: number;
   errorCode: HighlightErrorCode | null;
   /** When a waiting upload is tried again. */

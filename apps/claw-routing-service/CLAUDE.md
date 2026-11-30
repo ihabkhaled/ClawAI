@@ -507,7 +507,7 @@ input rate). Seeded for the models Google prices apart: `gemini-2.5-flash-lite` 
 the active audio rate over; an admin publish without it keeps it too (only an explicit `null` clears it, and the
 same holds for every rate and the cost class). The Model Prices form (2026-11-29) now has the audio
 field and sends it with every publish, and `GET /router-models/costs/catalog` rows carry it (null = the input rate).
-Cached audio is billed at the text cache rate (Google lists a dearer audio cache rate; not modelled).
+Cached audio has its own rate since 2026-11-30 (below).
 
 ## Text is read in one pass, never by a backtracking pattern (2026-11-29)
 
@@ -535,3 +535,20 @@ thousands of small generated texts) and a 200,000-character hostile test that mu
 - The runtime size strings are read by the frontend too (`apps/claw-frontend/src/constants/model-scale.constants.ts`,
   `utilities/runtime-size-text.utility.ts`). Both accept the same text: spaces, a number (`12`, `7.6`, `1.`), spaces, one of
   `k m b t` in either case, and for the active share `active` then `)`. Keep them in step.
+
+## Price correctness (2026-11-30)
+
+- **An empty value is never a rate.** `publishModelCostSchema` has no `z.coerce`: `Number('')`, `Number('  ')`,
+  `Number(false)` and `Number([])` are 0, so a blank value published a free rate. A rate is a number or a digit
+  string; anything else is a 400. Free is written `0`. `null` still clears, an omitted rate is still carried over.
+- **A first synced price can raise the class.** With no row to carry a class from, `buildSyncedPriceInput` uses the
+  aggregator bands but only ever RAISES above STANDARD (dearer rate $6 to under $40 per million PREMIUM, $40 and
+  up ULTRA). A cheap first price stays STANDARD, so no plan gains a model. Rows already published keep their class.
+- **Media models are not priced from a listing.** An id that classifies as media output once its vendor prefix is
+  removed (`google/gemini-3-pro-image`) answers `NOT_A_TOKEN_MODEL`: the list's `completion` is the TEXT output
+  price, and the image output price is up to 20 times it. A model with no row stays unpriced, so it is refused. A row
+  published before this change stays until an administrator retires or corrects it.
+- **Cached audio rate**: `cachedAudioInputPerMillionMicroUsd` (migration `20261130120000_add_cached_audio_input_rate`,
+  NULL = the cached input rate, then the input rate). Same carry-over rules as every rate. No seed sets it and no
+  price was changed. Rate-card figures for an administrator are in
+  [the routing service guide](../../docs/04-backend/service-guide-routing.md#price-correctness-2026-11-30).

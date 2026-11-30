@@ -15,6 +15,7 @@ import {
   VIDEO_FRAME_MAX_WIDTH,
   VIDEO_FRAMES_RESPONSE_MAX_BYTES,
 } from '../../constants/video-processing.constants';
+import { VIDEO_FRAME_SLOTS } from '../../../../common/constants/whole-file-memory.constants';
 
 const processedVideo = (overrides: Partial<File> = {}): File =>
   ({
@@ -32,6 +33,7 @@ interface Harness {
   store: Map<string, string>;
   redis: { get: Mock; set: Mock };
   media: { withWorkspace: Mock; extractFrame: Mock };
+  files: { findById: Mock };
 }
 
 const buildHarness = (file: File | null): Harness => {
@@ -56,7 +58,7 @@ const buildHarness = (file: File | null): Harness => {
     redis as unknown as RedisService,
     media as unknown as VideoMediaManager,
   );
-  return { service, store, redis, media };
+  return { service, store, redis, media, files };
 };
 
 const expectBusiness = async (
@@ -217,5 +219,34 @@ describe('VideoFramesService', () => {
       HttpStatus.CONFLICT,
       'VIDEO_NOT_READY',
     );
+  });
+
+  // 2026-11-30: six frame requests at once ran six ffmpeg processes and loaded six whole rows.
+  it('reads the row without its bytes or text', async () => {
+    const h = buildHarness(processedVideo());
+    await h.service.getFrames('video-1', { userId: 'owner-1', timestampsMs: [1_000] });
+    expect(h.files.findById).toHaveBeenCalledWith('video-1', { metadataOnly: true });
+  });
+
+  it('runs only a few extractions at once, and every request is still answered', async () => {
+    const h = buildHarness(processedVideo());
+    let running = 0;
+    let peak = 0;
+    h.media.extractFrame.mockImplementation(async () => {
+      running += 1;
+      peak = Math.max(peak, running);
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      running -= 1;
+      return Buffer.from('jpeg');
+    });
+
+    const answers = await Promise.all(
+      [1, 2, 3, 4, 5, 6].map((n) =>
+        h.service.getFrames('video-1', { userId: 'owner-1', timestampsMs: [n * 1_000] }),
+      ),
+    );
+
+    expect(answers.every((frames) => frames.length === 1)).toBe(true);
+    expect(peak).toBe(VIDEO_FRAME_SLOTS);
   });
 });

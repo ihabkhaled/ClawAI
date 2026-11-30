@@ -20,6 +20,7 @@ import type {
   HighlightReserveRecord,
   HighlightSpendRequest,
 } from '../types/highlight-billing.types';
+import type { HighlightHoldKey } from '../types/highlight-wallet.types';
 
 /**
  * `highlight_spend_reservations`, `highlight_usage_charges` and the job's charged counter. Every
@@ -49,6 +50,14 @@ export class HighlightSpendRepository {
   /** Check and reserve in one step: `charged + open + next <= approved`. */
   reserve(request: HighlightSpendRequest): Promise<HighlightReserveRecord> {
     return this.prisma.$transaction((tx) => this.reserveLocked(tx, request));
+  }
+
+  /** Every hold id these jobs ever reserved under, settled ones included. */
+  listHoldKeys(jobIds: readonly string[]): Promise<HighlightHoldKey[]> {
+    return this.prisma.highlightSpendReservation.findMany({
+      where: { jobId: { in: [...jobIds] } },
+      select: { jobId: true, kind: true, reservationKey: true },
+    });
   }
 
   /** The job's open reservations, with the job's current lease generation. */

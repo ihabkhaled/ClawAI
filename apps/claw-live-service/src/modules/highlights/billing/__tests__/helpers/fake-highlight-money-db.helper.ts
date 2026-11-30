@@ -17,7 +17,11 @@ function matches(row: Row, where: Row): boolean {
     if (expected === null || typeof expected !== 'object' || expected instanceof Date) {
       return actual === expected;
     }
-    const condition = expected as { gte?: Date; lt?: Date };
+    const condition = expected as { gte?: Date; lt?: Date; startsWith?: string; in?: unknown[] };
+    if (condition.in !== undefined) return condition.in.includes(actual);
+    if (condition.startsWith !== undefined) {
+      return typeof actual === 'string' && actual.startsWith(condition.startsWith);
+    }
     return condition.gte === undefined
       ? condition.lt !== undefined && actual !== null && (actual as Date) < condition.lt
       : (actual as Date) >= condition.gte;
@@ -183,13 +187,17 @@ export class FakeHighlightMoneyDb {
           where,
           take,
         }: {
-          where: { jobId?: string; createdAt?: { lt: Date }; job?: { OR: unknown[] } };
+          where: {
+            jobId?: string | { in: string[] };
+            createdAt?: { lt: Date };
+            job?: { OR: unknown[] };
+          };
           take?: number;
         }) => {
           const { job: leaseFilter, ...columns } = where;
           const cutoff = columns.createdAt?.lt;
           return this.reservations.rows
-            .filter((row) => matches(row, { settledAt: null, ...columns } as Row))
+            .filter((row) => matches(row, columns as Row))
             .map(reservationJob)
             .filter((row) => {
               if (leaseFilter === undefined || cutoff === undefined) return true;

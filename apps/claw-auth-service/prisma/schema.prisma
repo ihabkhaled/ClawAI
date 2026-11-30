@@ -565,6 +565,9 @@ model Role {
   description  String?
   isSystem     Boolean  @default(false) @map("is_system")
   isAssignable Boolean  @default(true) @map("is_assignable")
+  /// Default permissions a SYSTEM role has already been offered. A seed default listed here is never
+  /// added again, so an administrator's removal stays; a new default is added once. Unused on custom roles.
+  offeredPermissions String[] @default([]) @map("offered_permissions")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 

@@ -8,7 +8,7 @@ import { storeGeneratedVideoSchema } from '../../dto/store-generated-video.dto';
 
 vi.mock('../../../../common/utilities', () => ({
   verifyAccessToken: vi.fn(),
-  saveFile: vi.fn().mockReturnValue('/data/uploads/clip.mp4'),
+  writeStoredFile: vi.fn().mockResolvedValue('/data/uploads/clip.mp4'),
   deleteFile: vi.fn(),
   readFile: vi.fn(),
 }));

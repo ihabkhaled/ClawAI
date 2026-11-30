@@ -286,6 +286,10 @@ export class PaygMeter {
               'audioPromptTokens',
               Math.floor(usage.audioPromptTokens ?? 0),
             ),
+            ...PaygMeter.positiveField(
+              'cachedAudioPromptTokens',
+              Math.floor(usage.cachedAudioPromptTokens ?? 0),
+            ),
             reasoningTokens: Math.max(0, Math.floor(usage.reasoningTokens)),
           },
           toolCalls: Math.max(0, Math.floor(calls.toolCalls ?? 0)),

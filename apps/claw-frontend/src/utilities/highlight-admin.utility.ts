@@ -12,6 +12,7 @@ import type {
   HighlightPolicyBuild,
   HighlightPolicyDraft,
   HighlightPolicyPlanSection,
+  HighlightPolicyProblem,
   HighlightPolicyRow,
 } from '@/types/highlight-admin.types';
 import { parseMajorToMicroUsd } from '@/utilities/credit.utility';
@@ -77,6 +78,7 @@ function policyRow(
     value: typed ?? formatHighlightPolicyValue(value, kind),
     isInvalid: typed !== undefined && parseHighlightPolicyValue(typed, kind) === undefined,
     isOptional: kind === HighlightPolicyFieldKind.OPTIONAL_INTEGER,
+    problem: null,
   };
 }
 
@@ -94,6 +96,7 @@ function planSection(
   return {
     slug,
     enabled: plan.enabled,
+    enabledProblem: null,
     rows: HIGHLIGHT_POLICY_PLAN_FIELDS.map((field) =>
       policyRow(draft, planPath(slug, field.key), plan[field.key], field.labelKey, field.kind),
     ),
@@ -166,4 +169,26 @@ export function parseHighlightPlatformList(text: string): string[] {
     .split(',')
     .map((item) => item.trim())
     .filter((item) => item !== '');
+}
+
+/** The rows with what the server would refuse written on them. */
+export function withHighlightRowProblems(
+  rows: readonly HighlightPolicyRow[],
+  problems: ReadonlyMap<string, HighlightPolicyProblem>,
+): HighlightPolicyRow[] {
+  return rows.map((row) => ({ ...row, problem: problems.get(row.path) ?? null }));
+}
+
+export function withHighlightPlanProblems(
+  sections: readonly HighlightPolicyPlanSection[],
+  problems: ReadonlyMap<string, HighlightPolicyProblem>,
+): HighlightPolicyPlanSection[] {
+  return sections.map((section) => ({
+    ...section,
+    enabledProblem:
+      section.slug === null
+        ? (problems.get(`${HIGHLIGHT_DEFAULT_PLAN_PATH}.enabled`) ?? null)
+        : null,
+    rows: withHighlightRowProblems(section.rows, problems),
+  }));
 }

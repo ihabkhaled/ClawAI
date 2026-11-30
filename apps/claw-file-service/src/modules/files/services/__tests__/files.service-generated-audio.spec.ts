@@ -7,7 +7,7 @@ import { type File, FileIngestionStatus } from '../../../../generated/prisma';
 
 vi.mock('../../../../common/utilities', () => ({
   verifyAccessToken: vi.fn(),
-  saveFile: vi.fn().mockReturnValue('/data/uploads/reply.wav'),
+  writeStoredFile: vi.fn().mockResolvedValue('/data/uploads/reply.wav'),
   deleteFile: vi.fn(),
   readFile: vi.fn(),
 }));

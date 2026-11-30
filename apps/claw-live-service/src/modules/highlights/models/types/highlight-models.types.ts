@@ -1,7 +1,11 @@
-import type { PaygSurface } from '@claw/shared-types';
+import type { HighlightPlatformModelRef, PaygSurface } from '@claw/shared-types';
 
 import type { HighlightStage, Prisma } from '../../../../generated/prisma';
-import type { HighlightModelImage } from '../../contracts/types/highlight-model.types';
+import type {
+  HighlightModelImage,
+  HighlightModelRequest,
+} from '../../contracts/types/highlight-model.types';
+import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
 import type { HighlightChatOutcomeKind } from '../enums/highlight-chat-outcome-kind.enum';
 
 /** The body chat-service's internal generate takes for a pick. */
@@ -82,3 +86,16 @@ export type HighlightPlatformSpend = {
   knownMicroUsd: bigint;
   unknownCalls: number;
 };
+
+/** One platform-paid pick: how to call it, its price and today's ceiling. */
+export type HighlightPlatformPickDial = {
+  ref: HighlightPlatformModelRef;
+  rate: HighlightModelRate;
+  budgetMicroUsd: number;
+};
+
+/** All a platform call reads of a request. */
+export type HighlightPlatformDialRequest = Pick<
+  HighlightModelRequest<unknown>,
+  'prompt' | 'images' | 'maxOutputTokens' | 'signal'
+>;

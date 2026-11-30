@@ -18,13 +18,16 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     open: 'Ouvrir',
     untitled: 'Vidéo sans titre',
     clipsReady: '{ready} extraits prêts sur {requested}',
-    spent: 'Dépensé : au plus {amount}',
+    spent: '{amount} de votre solde',
     clipsDeletedOn: 'Les extraits sont supprimés le {date}',
     deleteTitle: 'Supprimer ce traitement ?',
     deleteDescription:
       'Ses extraits et fichiers sont effacés et irrécupérables. Les vidéos déjà envoyées sur YouTube y restent.',
     deleted: 'Le traitement est en cours de suppression.',
     deleteError: 'Impossible de supprimer le traitement.',
+    spentCovered: 'Pris en charge par ClawAI',
+    spentNothing: 'Rien de votre solde',
+    spentUnknown: 'Montant débité indisponible',
   },
   gate: {
     featureOff:
@@ -75,6 +78,9 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     invalidClipLength: 'Utilisez des secondes entières de {min} à {max}, la plus courte d’abord.',
     invalidCategories: 'Choisissez au moins un type de moment.',
     invalidModels: 'Choisissez au moins {min} modèles pour continuer.',
+    narratedNote:
+      'Les extraits sont les meilleurs sur une vidéo narrée. Dans une parole non écrite, comme une interview, un podcast ou une émission en direct, un extrait peut commencer ou finir au milieu d’une phrase.',
+    modelsError: 'Impossible de charger la liste des modèles disponibles.',
   },
   publish: {
     title: 'Envoyer sur ma chaîne YouTube (facultatif)',
@@ -127,6 +133,8 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     visionNeeded: 'Au moins {vision} de vos modèles doivent voir les images.',
     priceNote: 'Vous ne payez que le travail effectué.',
     start: 'Lancer',
+    covered: 'ClawAI paie cette vidéo, juges IA compris. Rien n’est prélevé sur votre solde.',
+    modelsCovered: 'ClawAI paie les juges IA. Ce prix concerne le traitement de la vidéo.',
   },
   categories: {
     VIRAL_POTENTIAL: 'Potentiel viral',
@@ -258,11 +266,10 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     activityTitle: 'En ce moment :',
     researchTitle: 'Résultats de la recherche',
     judgedBy: 'Jugé par :',
-    spent: 'Au plus {amount} dépensés sur {cap} autorisés',
     cancel: 'Annuler le traitement',
     cancelTitle: 'Annuler ce traitement ?',
     cancelDescription:
-      'Le travail s’arrête. Le travail déjà fait reste facturé. Les extraits prêts restent disponibles.',
+      'Le travail s’arrête. Le travail déjà fait n’est pas remboursé. Les extraits prêts restent disponibles.',
     cancelConfirm: 'Arrêter le traitement',
     cancelError: 'Impossible d’annuler le traitement.',
     pausedTitle: 'Le traitement est en pause',
@@ -276,6 +283,11 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     failedTitle: 'Ce traitement n’a pas abouti',
     partialNote:
       'Seuls {ready} extraits sur {requested} étaient assez bons. Nous n’ajoutons jamais de moments faibles pour atteindre le nombre.',
+    walletCharged: 'Prélevé sur votre solde à ce jour : {amount}',
+    walletCovered: 'ClawAI paie cette vidéo. Rien n’est prélevé sur votre solde.',
+    walletNothing: 'Rien n’a été prélevé sur votre solde.',
+    walletUnknown: 'Le montant débité ne peut pas être lu pour le moment.',
+    approvedCap: 'Maximum que vous avez approuvé : {cap}',
   },
   clips: {
     title: 'Vos extraits',
@@ -350,6 +362,8 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     changeVisibility: 'Changer la visibilité avant le début de l’envoi',
     automaticPrivate: 'Privé : les mises en ligne automatiques sont toujours privées.',
     actionError: 'Impossible de modifier l’envoi.',
+    linkRemoved:
+      'ClawAI a supprimé le lien enregistré vers cette vidéo, car les données YouTube ne peuvent être conservées que 30 jours sans vérification. Retrouvez-la dans YouTube Studio.',
   },
   youtube: {
     cardTitle: 'Envoi vers YouTube (facultatif)',
@@ -397,7 +411,7 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     columnStatus: 'État',
     columnPlatform: 'Plateforme',
     columnProgress: 'Avancement',
-    columnCharged: 'Facturé',
+    columnCharged: 'Compté sur le maximum approuvé',
     columnCreated: 'Créé le',
     stop: 'Arrêter',
     stopTitle: 'Arrêter ce traitement ?',
@@ -458,7 +472,7 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     chainRemove: 'Retirer le modèle',
     noteLabel: 'Note sur cette modification (facultative)',
     save: 'Enregistrer',
-    invalidValues: 'Certaines valeurs ne sont pas des nombres valides.',
+    invalidValues: 'Certaines valeurs ne sont pas autorisées. Vérifiez les champs signalés.',
     conflict: 'La politique a changé pendant la saisie. Rechargez puis réessayez.',
     rollbackLabel: 'Revenir à la révision numéro',
     rollback: 'Restaurer',
@@ -471,6 +485,12 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     redirectUri: 'Adresse de redirection à déclarer chez Google',
     copyRedirectUri: 'Copier l’adresse',
     appEnabled: 'Utiliser cette application',
+    outOfRange: 'Saisissez un nombre de {min} à {max}.',
+    oneOf: 'Utilisez l’une de ces valeurs : {values}.',
+    notBelow: 'Ne doit pas être inférieur à « {field} ».',
+    notAbove: 'Ne doit pas dépasser « {field} ».',
+    freeOnlyZero: 'Seul le forfait gratuit peut avoir un prix nul.',
+    defaultPlanOff: 'Le forfait par défaut doit rester désactivé.',
   },
   errors: {
     featureDisabled: 'Le Studio des temps forts est désactivé pour le moment.',
@@ -527,5 +547,6 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     youtubeLimit: 'La limite d’envoi de YouTube est atteinte. Un nouvel essai suivra.',
     youtubeRejected: 'YouTube a refusé l’envoi.',
     unknown: 'Un problème est survenu. Réessayez.',
+    dailyProbeLimit: 'Vous avez vérifié trop de liens vidéo aujourd’hui. Réessayez demain.',
   },
 };

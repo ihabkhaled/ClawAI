@@ -4,6 +4,7 @@ import { PrismaService } from '../../../infrastructure/database/prisma/prisma.se
 import { type CreditLedgerEntry, CreditLedgerKind } from '../../../generated/prisma';
 import { FREE_ALLOWANCE_LEDGER_REASON_USED_UNCOUNTED } from '../constants/credit-free-allowance.constants';
 import { type CreditLedgerPageQuery, type CreditMonthConsumptionRow } from '../types/credit.types';
+import { type CreditHoldRow, type CreditSpendRow } from '../types/credit-debit-lookup.types';
 
 /**
  * Read access to the append-only ledger.
@@ -105,6 +106,40 @@ export class CreditLedgerRepository {
       GROUP BY 1
       ORDER BY 1 DESC
     `;
+  }
+
+  /** The holds this user's requests took, by their request ids. */
+  async findHoldsByRequestIds(
+    userId: string,
+    requestIds: readonly string[],
+    since: Date,
+  ): Promise<CreditHoldRow[]> {
+    return this.prisma.creditLedgerEntry.findMany({
+      where: {
+        userId,
+        occurredAt: { gte: since },
+        kind: CreditLedgerKind.RESERVATION,
+        requestId: { in: [...requestIds] },
+      },
+      select: { requestId: true, reservationId: true },
+    });
+  }
+
+  /** What was settled under those holds: the spend, and a refund of it. */
+  async findSpendByReservationIds(
+    userId: string,
+    reservationIds: readonly string[],
+    since: Date,
+  ): Promise<CreditSpendRow[]> {
+    return this.prisma.creditLedgerEntry.findMany({
+      where: {
+        userId,
+        occurredAt: { gte: since },
+        kind: { in: [CreditLedgerKind.CONSUMPTION, CreditLedgerKind.PROVIDER_FAILURE_REFUND] },
+        reservationId: { in: [...reservationIds] },
+      },
+      select: { reservationId: true, amountMicroUsd: true },
+    });
   }
 
   async findByReservationId(reservationId: string): Promise<CreditLedgerEntry[]> {

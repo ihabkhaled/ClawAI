@@ -27,6 +27,7 @@ const snapshot = (overrides: Partial<ModelCostSnapshot> = {}): ModelCostSnapshot
     outputPerMillionMicroUsd: 10_000_000,
     cachedInputPerMillionMicroUsd: 1_250_000,
     audioInputPerMillionMicroUsd: null,
+    cachedAudioInputPerMillionMicroUsd: null,
     cacheWritePerMillionMicroUsd: null,
     reasoningPerMillionMicroUsd: null,
     imagePerUnitMicroUsd: null,

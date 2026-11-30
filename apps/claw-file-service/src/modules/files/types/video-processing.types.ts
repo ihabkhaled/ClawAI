@@ -40,6 +40,16 @@ export type MediaWorkspace = {
   inputPath: string;
 };
 
+/**
+ * What a workspace needs of a stored file. `content` is only a fallback for a row whose copy on
+ * disk cannot be read, so a caller does not need to load it.
+ */
+export type StoredMediaSource = {
+  id: string;
+  storagePath: string;
+  content?: string | null;
+};
+
 /** What ffprobe said about the container, before any policy is applied. */
 export type VideoProbeSummary = {
   hasVideo: boolean;

@@ -4,6 +4,14 @@ import { HighlightErrorCode } from '@claw/shared-types';
 export const HIGHLIGHT_PROBE_MAX_CONCURRENT = 3;
 /** `POST /highlights/sources/probe`: per client and minute. */
 export const HIGHLIGHT_PROBE_THROTTLE = { default: { limit: 6, ttl: 60_000 } };
+/**
+ * Probes one user may start in a UTC day (design 02-ingest): an abuse counter, so a probe the source
+ * refuses counts too. It is not money and not a plan limit.
+ */
+export const HIGHLIGHT_PROBES_PER_USER_PER_DAY = 60;
+export const HIGHLIGHT_PROBE_COUNTER_KEY_PREFIX = 'claw:highlight:probes:';
+/** Two days: past the day the key counts, then Redis drops it. */
+export const HIGHLIGHT_PROBE_COUNTER_TTL_SECONDS = 172_800;
 
 export const HIGHLIGHT_PROBE_TITLE_MAX_CHARS = 200;
 /** The longest raw title read before it is cut; a longer one is refused by the schema. */

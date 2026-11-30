@@ -39,6 +39,8 @@ export interface ModelCostSeedEntry {
   audioPerUnitMicroUsd?: number | null;
   /** Per million AUDIO input tokens, where audio is priced apart from text. */
   audioInputPerMillionMicroUsd?: number | null;
+  /** Per million CACHED audio tokens, where listed apart. No entry sets it yet. */
+  cachedAudioInputPerMillionMicroUsd?: number | null;
   ttsPerCharacterMicroUsd?: number | null;
   /** Per SECOND of generated video (ADR-137). */
   videoPerUnitMicroUsd?: number | null;

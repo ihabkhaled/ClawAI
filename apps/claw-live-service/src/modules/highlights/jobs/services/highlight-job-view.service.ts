@@ -1,11 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   HighlightErrorCode,
   type HighlightJobDetail,
   type HighlightJobListResponse,
 } from '@claw/shared-types';
 
+import { HIGHLIGHT_WALLET_CHARGE_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
+import type { HighlightWalletChargePort } from '../../contracts/ports/highlight-wallet-charge.port';
+import type { HighlightWalletJob } from '../../contracts/types/highlight-wallet.types';
 import type { JobViewPort } from '../../contracts/ports/highlight-job-view.port';
 import { HighlightJobRepository } from '../repositories/highlight-job.repository';
 import type { HighlightListPosition } from '../types/highlight-job-records.types';
@@ -24,18 +27,24 @@ import { HighlightYoutubeStatusService } from './highlight-youtube-status.servic
 /** The owner's own jobs. Reads stay available when the feature is off. */
 @Injectable()
 export class HighlightJobViewService implements JobViewPort {
+  private readonly logger = new Logger(HighlightJobViewService.name);
+
   constructor(
     private readonly jobs: HighlightJobRepository,
     private readonly rights: HighlightRightsService,
     private readonly youtube: HighlightYoutubeStatusService,
+    @Optional()
+    @Inject(HIGHLIGHT_WALLET_CHARGE_PORT)
+    private readonly wallet?: HighlightWalletChargePort,
   ) {}
 
   async list(userId: string, query: HighlightJobListQuery): Promise<HighlightJobListResponse> {
     const rows = await this.jobs.listOwned(userId, this.position(query.cursor), query.limit + 1);
     const page = rows.slice(0, query.limit);
     const last = page.at(-1);
+    const charges = await this.walletCharges(userId, page);
     return {
-      items: page.map(toHighlightJobSummary),
+      items: page.map((row) => toHighlightJobSummary(row, charges.get(row.id) ?? null)),
       nextCursor: rows.length > query.limit && last ? encodeHighlightCursor(last) : null,
     };
   }
@@ -50,11 +59,26 @@ export class HighlightJobViewService implements JobViewPort {
   async snapshot(userId: string, jobId: string): Promise<HighlightJobDetail | null> {
     const row = await this.jobs.findOwned(userId, jobId);
     if (row === null) return null;
-    const [rightsAttested, youtubeUpload] = await Promise.all([
+    const [rightsAttested, youtubeUpload, charges] = await Promise.all([
       this.rights.hasAttestation(userId, jobId),
       this.youtube.availability(userId, row.platform),
+      this.walletCharges(userId, [row]),
     ]);
-    return toHighlightJobDetail(row, { rightsAttested, youtubeUpload });
+    const walletChargeMicroUsd = charges.get(row.id) ?? null;
+    return toHighlightJobDetail(row, { rightsAttested, youtubeUpload, walletChargeMicroUsd });
+  }
+
+  /** A figure that cannot be read never fails a read of the job: the view says it is unknown. */
+  private async walletCharges(
+    userId: string,
+    jobs: readonly HighlightWalletJob[],
+  ): Promise<ReadonlyMap<string, number | null>> {
+    try {
+      return (await this.wallet?.chargesFor(userId, jobs)) ?? new Map<string, number | null>();
+    } catch {
+      this.logger.warn('wallet charges could not be read');
+      return new Map<string, number | null>();
+    }
   }
 
   private position(cursor: string | undefined): HighlightListPosition | null {

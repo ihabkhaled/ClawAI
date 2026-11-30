@@ -114,4 +114,32 @@ describe('FilesService finishes large uploads inside the memory budget', () => {
     await expect(first).rejects.toThrow('chunk missing');
     await expect(second).resolves.toMatchObject({ id: 'file-1' });
   });
+
+  // 2026-11-30: the sibling-service store routes held whole files with no bound.
+  it('stores one large generated clip at a time', async () => {
+    const clip = Buffer.alloc(45 * MIB).toString('base64');
+    let storing = 0;
+    let most = 0;
+    create.mockImplementation(async () => {
+      storing += 1;
+      most = Math.max(most, storing);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      storing -= 1;
+      return { id: 'clip-1', userId: 'user-1' };
+    });
+
+    await Promise.all(
+      [1, 2, 3].map(() =>
+        service.storeGeneratedVideo({
+          userId: 'user-1',
+          filename: 'clip.mp4',
+          mimeType: 'video/mp4',
+          base64Data: clip,
+        }),
+      ),
+    );
+
+    expect(create).toHaveBeenCalledTimes(3);
+    expect(most).toBe(1);
+  });
 });

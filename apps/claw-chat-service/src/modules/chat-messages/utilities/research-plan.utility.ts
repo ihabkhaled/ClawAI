@@ -18,7 +18,13 @@ import type {
   ResearchPlan,
   ResearchPlanOptions,
 } from '../types/research-gate.types';
+import type { ResearchUrlProvenance } from '../types/research-url-provenance.types';
 import { claimsCannotViewAttachment } from './attachment-awareness.utility';
+import {
+  buildResearchAddressIndex,
+  isProvenAddress,
+  researchAddressKey,
+} from './research-url-provenance.utility';
 
 const ACTIONS = new Set<string>(Object.values(PlannedResearchAction));
 
@@ -33,8 +39,11 @@ const ACTIONS = new Set<string>(Object.values(PlannedResearchAction));
  * - Every URL the user wrote is kept and must be opened (rule 41: a link is
  *   opened, never merely searched for). A model that answers "search" for
  *   "summarise example.com" is overruled to crawl-then-search.
- * - Any URL the model adds must be a real web URL; `javascript:` and friends
- *   are dropped, because these are about to be fetched by the server.
+ * - A URL the model adds is kept only when something other than a model provides
+ *   it (`isProvenAddress`): the user typed it, a search or a read page returned
+ *   it, or it is the platform's own site. An invented one is dropped and, when
+ *   that leaves nothing to crawl, the plan searches instead. Without
+ *   `options.provenance` only this message's links survive.
  */
 export function parseResearchPlan(
   raw: string,
@@ -46,7 +55,7 @@ export function parseResearchPlan(
     return null;
   }
   let action = parsed['action'] as PlannedResearchAction;
-  const urls = mergeUrls(userUrls, parsed['urls'], options.excludedUrls ?? []);
+  const { urls, dropped } = mergeUrls(userUrls, parsed['urls'], options.provenance);
 
   if (
     userUrls.length > 0 &&
@@ -60,6 +69,8 @@ export function parseResearchPlan(
   ) {
     action = PlannedResearchAction.SEARCH;
   }
+  // Its sentences describe reading a page that will not be read (rule 41, rule 50 §8).
+  const narrates = dropped === 0;
 
   return {
     action,
@@ -70,11 +81,13 @@ export function parseResearchPlan(
     query: readQuery(parsed['query']),
     maxPages: readMaxPages(parsed['maxPages']),
     ...readRenderHint(parsed['render'], action),
-    narration: readNarration(parsed['narration']),
-    thinking: guardThinking(
-      readThinking(parsed['thinking']),
-      options.hasAttachments === true && action === PlannedResearchAction.ANSWER,
-    ),
+    narration: narrates ? readNarration(parsed['narration']) : '',
+    thinking: narrates
+      ? guardThinking(
+          readThinking(parsed['thinking']),
+          options.hasAttachments === true && action === PlannedResearchAction.ANSWER,
+        )
+      : '',
     decidedBy: null,
     // The planner writes no sub-questions, languages or depth: the council fills them (`applyCouncilToPlan`).
     subQuestions: [],
@@ -132,55 +145,43 @@ function extractJsonObject(raw: string): Record<string, unknown> | null {
   }
 }
 
+/**
+ * The user's links, then the model's additions that something other than a model provides. `dropped` counts the
+ * rest: addresses the model invented.
+ */
 function mergeUrls(
   userUrls: readonly string[],
   modelUrls: unknown,
-  excludedUrls: readonly string[],
-): string[] {
-  const merged = [...userUrls];
-  if (Array.isArray(modelUrls)) {
-    for (const value of modelUrls) {
-      if (typeof value !== 'string') {
-        continue;
-      }
-      // Re-detected, not trusted: the same detector that reads user text, so a
-      // model-written URL passes exactly the checks a user-written one does.
-      for (const url of detectUrlsInText(value, { max: 1 })) {
-        if (!merged.includes(url) && !isExcluded(url, userUrls, excludedUrls)) {
-          merged.push(url);
-        }
-      }
+  provenance: ResearchUrlProvenance | undefined,
+): { urls: string[]; dropped: number } {
+  const index = buildResearchAddressIndex({
+    typedTexts: provenance?.typedTexts ?? [],
+    readUrls: [...userUrls, ...(provenance?.readUrls ?? [])],
+    ...(provenance?.siteUrl === undefined ? {} : { siteUrl: provenance.siteUrl }),
+  });
+  const urls = [...userUrls];
+  const listed = new Set(userUrls.map(researchAddressKey));
+  let dropped = 0;
+  for (const url of detectedModelUrls(modelUrls)) {
+    if (!isProvenAddress(url, index)) {
+      dropped += 1;
+    } else if (!listed.has(researchAddressKey(url))) {
+      listed.add(researchAddressKey(url));
+      urls.push(url);
     }
   }
-  return merged;
+  return { urls, dropped };
 }
 
 /**
- * A planner URL that points at a site an attachment mentioned (same host as a
- * link read out of it) is dropped, unless the user wrote a link to that host.
+ * Re-detected, not trusted: the same detector that reads user text, so a
+ * model-written URL passes exactly the checks a user-written one does.
  */
-function isExcluded(
-  url: string,
-  userUrls: readonly string[],
-  excludedUrls: readonly string[],
-): boolean {
-  if (excludedUrls.length === 0) {
-    return false;
-  }
-  const host = hostOf(url);
-  const userHosts = new Set(userUrls.map(hostOf));
-  return (
-    !userHosts.has(host) &&
-    excludedUrls.some((excluded) => excluded === url || hostOf(excluded) === host)
+function detectedModelUrls(modelUrls: unknown): string[] {
+  const values: unknown[] = Array.isArray(modelUrls) ? modelUrls : [];
+  return values.flatMap((value) =>
+    typeof value === 'string' ? detectUrlsInText(value, { max: 1 }) : [],
   );
-}
-
-function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname.toLowerCase();
-  } catch {
-    return url;
-  }
 }
 
 function readQuery(value: unknown): string | null {

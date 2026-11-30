@@ -15,11 +15,13 @@
 //                     directly, so SEARCH_EXTRACT temporarily routes through
 //                     fetch with a larger excerpt budget.
 
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 
 import { AiStreamStage } from '../../../common/enums';
 import { ResearchMode } from '../../../common/enums/research-mode.enum';
 import { resolveEffectiveResearchMode } from '../utilities/auto-research-mode.utility';
+import { isTrivialUserText } from '../utilities/attachment-only-turn.utility';
+import { ResearchGateService } from '../services/research-gate.service';
 import {
   GITHUB_REPOSITORY_COVERAGE_NOTE,
   RESEARCH_GROUNDING_NO_INVENT_INSTRUCTION,
@@ -69,7 +71,35 @@ import {
 export class ResearchEnricherManager {
   private readonly logger = new Logger(ResearchEnricherManager.name);
 
-  constructor(private readonly chatStreamService: ChatStreamService) {}
+  constructor(
+    private readonly chatStreamService: ChatStreamService,
+    /** Decides AUTO. Optional so a hand-built enricher (specs) keeps the marker rule. */
+    @Optional() private readonly researchGate?: ResearchGateService,
+  ) {}
+
+  /**
+   * AUTO as a concrete mode, for Compare and every lab. A MODEL decides whether the web is needed, exactly as normal
+   * chat (rules 59 and 67): the marker lists searched the web for "translate: the latest iPhone price" and missed a
+   * plain Arabic order to search. They remain only for when no model answers. A link the user wrote is opened, and a
+   * turn with nothing typed searches nothing; neither asks a model.
+   */
+  private async resolveMode(mode: ResearchMode | undefined, query: string): Promise<ResearchMode> {
+    const unasked = resolveEffectiveResearchMode(mode, query);
+    if (
+      mode !== ResearchMode.AUTO ||
+      this.researchGate === undefined ||
+      unasked === ResearchMode.SEARCH_FETCH ||
+      isTrivialUserText(query)
+    ) {
+      return unasked;
+    }
+    const verdict = await this.researchGate.needsWeb(query);
+    const degraded = verdict.unanswered === true && unasked === ResearchMode.SEARCH;
+    this.logger.log(
+      `resolveMode: AUTO needsWeb=${String(verdict.needsWeb)} answered=${String(verdict.unanswered !== true)}`,
+    );
+    return verdict.needsWeb || degraded ? ResearchMode.SEARCH : ResearchMode.NONE;
+  }
 
   async enrich(input: ResearchEnrichInput): Promise<ResearchEnrichResult> {
     this.logger.debug(
@@ -77,7 +107,7 @@ export class ResearchEnricherManager {
     );
     // AUTO is resolved here, before anything downstream can see it: the rest
     // of this manager branches on concrete modes only.
-    const mode = resolveEffectiveResearchMode(input.mode, input.query);
+    const mode = await this.resolveMode(input.mode, input.query);
     if (mode === ResearchMode.NONE) {
       return {
         evidence: '',
@@ -166,7 +196,7 @@ export class ResearchEnricherManager {
   async enrichForOrchestration(
     input: ResearchOrchestrationInput,
   ): Promise<ResearchOrchestrationResult> {
-    const mode = resolveEffectiveResearchMode(input.mode, input.query);
+    const mode = await this.resolveMode(input.mode, input.query);
     if (mode === ResearchMode.NONE) {
       return { transcript: null, systemPrompt: '' };
     }

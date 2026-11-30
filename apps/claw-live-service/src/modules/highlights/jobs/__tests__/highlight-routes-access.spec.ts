@@ -6,6 +6,7 @@ import {
   NOBODY,
   seededPolicy,
 } from './fixtures/highlight-world.fixture';
+import { HIGHLIGHT_POLICY_BOUNDS } from '../../policy/constants/highlight-policy-bounds.constants';
 
 vi.mock('../../../../common/utilities/live-role.utility', () => ({
   currentRoleRunsHighlightEngine: () => false,
@@ -209,6 +210,12 @@ describe('permissions', () => {
     expect(world.prisma.highlightPolicyVersion.rows).toHaveLength(1);
   });
 
+  it('sends the admin editor the bounds the policy validator enforces', async () => {
+    const view = await world.call('GET', '/highlights/admin/policy', { user: ADMIN });
+
+    expect(view.body['bounds']).toEqual(HIGHLIGHT_POLICY_BOUNDS);
+  });
+
   it('lets an admin see jobs without source or title, stop one, publish and roll back', async () => {
     const created = await create(ALICE, 'admin-view');
     const jobId = String(created.body['id']);
@@ -255,6 +262,57 @@ describe('permissions', () => {
     });
     expect(rolledBack.body['version']).toBe(3);
     expect(world.prisma.highlightPolicyVersion.rows).toHaveLength(3);
+  });
+});
+
+// The picker asks the server, so it never offers a model the create call would refuse.
+describe('POST /highlights/models/eligibility', () => {
+  const ask = (body: unknown, user: string = ALICE) =>
+    world.call('POST', '/highlights/models/eligibility', { user, body });
+  const refs = (count: number) =>
+    Array.from({ length: count }, (_unused, index) => ({ provider: 'A', model: `m${index}` }));
+
+  it("answers the server's own admission for the caller, model by model", async () => {
+    world.ports.models.admitPicks.mockResolvedValueOnce([
+      { provider: 'A', model: 'm0', supportsVision: true, refusal: null },
+      {
+        provider: 'A',
+        model: 'm1',
+        supportsVision: false,
+        refusal: 'HIGHLIGHT_MODEL_NOT_ALLOWED',
+      },
+    ]);
+
+    const answer = await ask({ models: refs(2) });
+
+    expect(answer.status).toBe(200);
+    expect(answer.body).toEqual({
+      models: [
+        { provider: 'A', model: 'm0', supportsVision: true, refusal: null },
+        {
+          provider: 'A',
+          model: 'm1',
+          supportsVision: false,
+          refusal: 'HIGHLIGHT_MODEL_NOT_ALLOWED',
+        },
+      ],
+    });
+    expect(world.ports.models.admitPicks).toHaveBeenLastCalledWith(ALICE, refs(2));
+  });
+
+  it.each([
+    ['no model', { models: [] }],
+    ['201 models', { models: refs(201) }],
+    ['an unknown field', { models: refs(1), userId: BOB }],
+    ['a model that is not a pair', { models: ['A/m0'] }],
+  ])('refuses %s with 400', async (_label, body) => {
+    expect((await ask(body)).status).toBe(400);
+  });
+
+  it('is new work: refused while the feature is off, and without the permission', async () => {
+    expect((await ask({ models: refs(1) }, NOBODY)).status).toBe(403);
+    world.usePolicy({ killSwitch: true });
+    expect((await ask({ models: refs(1) })).body['errorCode']).toBe('HIGHLIGHT_FEATURE_DISABLED');
   });
 });
 

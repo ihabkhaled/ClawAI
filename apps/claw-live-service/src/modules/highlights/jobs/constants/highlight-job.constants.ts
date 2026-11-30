@@ -62,3 +62,8 @@ export const HIGHLIGHT_JOB_DETAIL_INCLUDE = {
   stageRuns: true,
   researchNotes: { orderBy: { createdAt: 'asc' }, take: HIGHLIGHT_RESEARCH_NOTE_LIMIT },
 } satisfies Prisma.HighlightJobInclude;
+
+/** connector-service answers at most this many pairs a question. */
+export const HIGHLIGHT_ELIGIBILITY_MAX_MODELS = 200;
+/** `POST /highlights/models/eligibility`: per client and minute (a catalog takes a few requests). */
+export const HIGHLIGHT_ELIGIBILITY_THROTTLE = { default: { limit: 30, ttl: 60_000 } };

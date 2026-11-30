@@ -7460,6 +7460,10 @@ export type AdminModelCostsLocaleTranslation = AdminModelCostsNeedsPriceTranslat
     cachedInputHelp: string;
     audioInputRate: string;
     audioInputHelp: string;
+    cachedAudioInputRate: string;
+    cachedAudioInputHelp: string;
+    noOwnPrice: string;
+    standInRates: string;
     costClass: string;
     ratePlaceholder: string;
     publishHelp: string;

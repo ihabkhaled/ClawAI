@@ -1,5 +1,6 @@
 import type { ResearchPlatformCategory } from '../../../common/enums/research-platform-category.enum';
 import type { HarnessCouncilVerdict } from './harness-council.types';
+import type { ResearchUrlProvenance } from './research-url-provenance.types';
 import type { PlannedResearchAction } from '../../../common/enums/planned-research-action.enum';
 import type { ResearchRenderHint } from '../../../common/enums/research-render-hint.enum';
 
@@ -11,6 +12,13 @@ export type ResearchGateVerdict = {
   reason: string;
   /** Present when the harness council decided (depth, languages, sub-questions, who voted). */
   council?: HarnessCouncilVerdict;
+  /** No model answered: `needsWeb` is the outage backstop, so a surface may add its own degraded rule (rule 67). */
+  unanswered?: boolean;
+};
+
+/** Whether a message asks about this app itself, as a model judged it. */
+export type PlatformQuestionVerdict = {
+  aboutThisApp: boolean;
 };
 
 /** The only field the gate reads back from the runtime's generate endpoint. */
@@ -87,6 +95,9 @@ export type OllamaCloudChatReply = {
 export type ResearchPlanOptions = {
   /** Files travel with the turn: the planner's "answer" reasoning is dropped, never shown as a claim. */
   hasAttachments?: boolean;
-  /** Links read out of an attachment; never added to the crawl by the planner. */
-  excludedUrls?: readonly string[];
+  /**
+   * Where an address the model adds may come from. A link inside an attachment is not in it: it is data about the
+   * file, not a site the user asked for. Absent: only this message's own links are crawled.
+   */
+  provenance?: ResearchUrlProvenance;
 };

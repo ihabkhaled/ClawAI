@@ -25,6 +25,7 @@ export const modelCostResponseSchema = z.object({
   cachedInputPerMillionMicroUsd: rateSchema,
   // DEFAULTED so a routing-service (or cached entry) without the column still parses.
   audioInputPerMillionMicroUsd: rateSchema.default(null),
+  cachedAudioInputPerMillionMicroUsd: rateSchema.default(null),
   cacheWritePerMillionMicroUsd: rateSchema,
   reasoningPerMillionMicroUsd: rateSchema,
   imagePerUnitMicroUsd: rateSchema,

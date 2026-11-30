@@ -96,6 +96,52 @@ describe('ModelCostTable audio input column', () => {
   });
 });
 
+describe('ModelCostEditForm cached audio input rate', () => {
+  const submitted = async (
+    source: ModelCostCatalogRow,
+    edit?: (field: HTMLElement) => Promise<void>,
+  ): Promise<ReturnType<typeof vi.fn>> => {
+    const onSubmit = vi.fn();
+    render(
+      <ModelCostEditForm
+        row={source}
+        isSubmitting={false}
+        submitError={null}
+        onCancel={vi.fn()}
+        onSubmit={onSubmit}
+        t={t}
+      />,
+    );
+    await edit?.(screen.getByLabelText('adminModelCosts.form.cachedAudioInputRate'));
+    await userEvent.click(screen.getByRole('button', { name: 'adminModelCosts.form.publish' }));
+    return onSubmit;
+  };
+
+  it('is prefilled with the row rate and publishes it unchanged', async () => {
+    const onSubmit = await submitted(row({ cachedAudioInputPerMillionMicroUsd: 30_000 }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ cachedAudioInputPerMillionMicroUsd: 30_000 }),
+    );
+  });
+
+  it('publishes the typed rate as integer micro-USD', async () => {
+    const onSubmit = await submitted(row(), (field) => userEvent.type(field, '0.05'));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ cachedAudioInputPerMillionMicroUsd: 50_000 }),
+    );
+  });
+
+  it('publishes null, never 0, when the field is empty', async () => {
+    const onSubmit = await submitted(row());
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ cachedAudioInputPerMillionMicroUsd: null }),
+    );
+  });
+});
+
 describe('ModelCostEditForm audio input rate', () => {
   function renderForm(source: ModelCostCatalogRow): { onSubmit: ReturnType<typeof vi.fn> } {
     const onSubmit = vi.fn();
@@ -125,6 +171,7 @@ describe('ModelCostEditForm audio input rate', () => {
       outputPerMillionMicroUsd: 400_000,
       cachedInputPerMillionMicroUsd: 10_000,
       audioInputPerMillionMicroUsd: 300_000,
+      cachedAudioInputPerMillionMicroUsd: null,
       costClass: CostClass.CHEAP,
     });
   });

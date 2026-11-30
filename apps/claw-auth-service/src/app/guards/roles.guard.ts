@@ -37,7 +37,7 @@ export class RolesGuard implements CanActivate {
 
     const roleAllowed = !requiredRoles?.length || requiredRoles.includes(user.role);
     const effectivePermissions = requiredPermissions?.length
-      ? await this.rolesService.resolvePermissionsBySlug(user.role)
+      ? await this.rolesService.resolvePermissionsForRequest(user.id)
       : [];
     const permissionsAllowed =
       !requiredPermissions?.length ||

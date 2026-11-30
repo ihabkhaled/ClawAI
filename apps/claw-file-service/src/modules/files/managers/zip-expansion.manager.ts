@@ -10,6 +10,7 @@ import {
 import { FileIngestionStatus } from '../../../generated/prisma';
 import { AppConfig } from '../../../app/config/app.config';
 import { BusinessException } from '../../../common/errors/business.exception';
+import { archiveExpansionSlots } from '../../../common/utilities/whole-file-memory-budget.utility';
 import { ArchiveEntryStatus } from '../../../common/enums/archive-entry-status.enum';
 import { readStagedEntry, saveFile } from '../../../common/utilities/file-storage.utility';
 import {
@@ -85,7 +86,30 @@ export class ZipExpansionManager {
     password?: string,
     passwordAttempts = 0,
   ): Promise<void> {
-    const expansion = context ?? this.createRootContext();
+    if (context !== undefined) {
+      // An archive inside an archive runs in its parent's turn: waiting for a second one would
+      // wait for itself.
+      await this.expandNow(parentFile, context, password, passwordAttempts);
+      return;
+    }
+    // The extraction directory is tmpfs, which is memory, so uploaded archives take turns. The
+    // row stays PENDING ("not yet") while it waits.
+    if (archiveExpansionSlots.wouldWait(1)) {
+      this.logger.log(
+        `expandArchive: parentFileId=${parentFile.id} waits for its turn, ${String(archiveExpansionSlots.queued)} already queued`,
+      );
+    }
+    await archiveExpansionSlots.run(1, () =>
+      this.expandNow(parentFile, this.createRootContext(), password, passwordAttempts),
+    );
+  }
+
+  private async expandNow(
+    parentFile: FileRow,
+    expansion: ZipExtractionContext,
+    password: string | undefined,
+    passwordAttempts: number,
+  ): Promise<void> {
     this.logger.log(
       `expandArchive: starting parentFileId=${parentFile.id} filename=${parentFile.filename} depth=${String(expansion.depth)}`,
     );

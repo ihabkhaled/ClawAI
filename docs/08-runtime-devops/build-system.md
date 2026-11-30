@@ -74,13 +74,16 @@ Backend services (`apps/claw-auth-service/package.json` is representative):
 
 | Script      | Command                                                                                                                                                          |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dev`       | `nodemon --legacy-watch --polling-interval 2000 --watch src --ext ts,json --delay 1500ms --signal SIGTERM --exec "npm run build && node dist/main.js"`           |
+| `dev`       | `nodemon --legacy-watch --polling-interval 2000 --watch src --ext ts,json --delay 1500ms --signal SIGTERM ../../tools/dev/serve-dev.mjs`                         |
 | `build`     | `node ../../tools/typescript/run-ts7.mjs -p tsconfig.build.json && node ../../tools/typescript/copy-generated-prisma.mjs && tsc-alias -p tsconfig.build.json -f` |
 | `typecheck` | `node ../../tools/typescript/run-ts7.mjs --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/typecheck.tsbuildinfo`                                 |
 | `start`     | `node dist/main.js`                                                                                                                                              |
 
-`dev` watches `src/` and, on every change, rebuilds and restarts node. The
-1500ms nodemon delay debounces bursts of saves. (Services without Prisma omit the
+`dev` watches `src/` and, on every change, rebuilds and restarts node:
+`tools/dev/serve-dev.mjs` builds and then serves in the process nodemon forked, so exactly
+one server process exists
+([why](hot-reload-matrix.md#why-an-old-node-kept-answering-after-an-edit-eaddrinuse-fixed-2026-11-30)).
+The 1500ms nodemon delay debounces bursts of saves. (Services without Prisma omit the
 `copy-generated-prisma.mjs` step.)
 
 Polling (`--legacy-watch`) is required: on Docker Desktop for Windows, file events

@@ -37,18 +37,34 @@ export type HighlightPolicyDraftChange = (draft: HighlightPolicyDraft) => Highli
 
 export type HighlightPolicyBuild = { config: HighlightPolicyConfig; invalidPaths: string[] };
 
+/** Why the server would refuse a value. `fieldLabelKey` names the other field of a two-field rule. */
+export type HighlightPolicyProblem = {
+  messageKey: string;
+  params: Record<string, string>;
+  fieldLabelKey?: string;
+};
+
+export type HighlightPolicyOrderRule = {
+  field: HighlightPolicyGlobalNumberKey;
+  other: HighlightPolicyGlobalNumberKey;
+  /** True: `field` may not be below `other`. False: not above it. */
+  mustBeAtLeast: boolean;
+};
+
 export type HighlightPolicyRow = {
   path: string;
   labelKey: string;
   value: string;
   isInvalid: boolean;
   isOptional: boolean;
+  problem: HighlightPolicyProblem | null;
 };
 
 export type HighlightPolicyPlanSection = {
   /** Null for `defaultPlan`. */
   slug: string | null;
   enabled: boolean;
+  enabledProblem: HighlightPolicyProblem | null;
   rows: HighlightPolicyRow[];
 };
 
@@ -124,6 +140,12 @@ export type AdminHighlightSectionProps = { controller: UseAdminHighlightsResult 
 
 export type AdminHighlightPolicySectionProps = {
   policy: UseAdminHighlightPolicyResult;
+  t: TranslateFunction;
+};
+
+export type AdminHighlightPolicyProblemProps = {
+  id: string;
+  problem: HighlightPolicyProblem;
   t: TranslateFunction;
 };
 

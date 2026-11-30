@@ -15,6 +15,8 @@ import { type CreditGrantService } from '../../services/credit-grant.service';
 import { type CreditWalletService } from '../../services/credit-wallet.service';
 import { type PaygRateSnapshot } from '../../types/credit.types';
 import { CreditReservationManager } from '../credit-reservation.manager';
+import { finalizeCreditSchema } from '../../dto/credit-internal.dto';
+import { toCreditFinalizeInput } from '../../utilities/credit-request.utility';
 
 /**
  * F093: Anthropic prompt-cache WRITES in the PAYG money path.
@@ -303,6 +305,70 @@ describe('PAYG credit: prompt-cache writes (F093)', () => {
       );
       // Reports still count every fresh prompt token.
       expect(markArg).toMatchObject({ rawInputTokens: 8_000 });
+    });
+  });
+
+  // Gemini reports audio served from the cache apart (`cacheTokensDetails`), and
+  // Google lists a dearer cache rate for it. The count and the rate both have to
+  // survive the real finalize body, its mapper and the manager.
+  describe('cached audio is billed at its own rate', () => {
+    const flashLite = (cachedAudio: number | null): PaygRateSnapshot => {
+      const base = sonnet(null);
+      return {
+        ...base,
+        rates: {
+          ...base.rates,
+          inputPerMillionMicroUsd: 100_000,
+          outputPerMillionMicroUsd: 400_000,
+          reasoningPerMillionMicroUsd: null,
+          cachedInputPerMillionMicroUsd: 10_000,
+          audioInputPerMillionMicroUsd: 300_000,
+          cachedAudioInputPerMillionMicroUsd: cachedAudio,
+        },
+      };
+    };
+
+    const settledCharge = async (): Promise<{ charged: bigint; markArg: unknown }> => {
+      usage.findByReservationId.mockResolvedValue(record(RICH));
+      await manager.finalize(
+        toCreditFinalizeInput(
+          finalizeCreditSchema.parse({
+            reservationId: '6f1a2b3c-4d5e-4f60-8a9b-0c1d2e3f4a5b',
+            usage: {
+              promptTokens: 1_100_000,
+              completionTokens: 0,
+              cachedPromptTokens: 900_000,
+              audioPromptTokens: 1_000_000,
+              cachedAudioPromptTokens: 900_000,
+              reasoningTokens: 0,
+            },
+          }),
+        ),
+      );
+      const settle = wallets.applySettlement.mock.calls[0]?.[0] as { actualMicroUsd: bigint };
+      return { charged: settle.actualMicroUsd, markArg: usage.markFinalized.mock.calls[0]?.[0] };
+    };
+
+    it('charges fresh text, fresh audio and cached audio each at their own rate', async () => {
+      manager = build(flashLite(30_000));
+
+      const { charged, markArg } = await settledCharge();
+
+      expect(charged).toBe(
+        refCost(100_000, 100_000) + refCost(100_000, 300_000) + refCost(900_000, 30_000),
+      );
+      // Reports still count every cached token and every fresh one.
+      expect(markArg).toMatchObject({ rawInputTokens: 200_000, rawCachedTokens: 900_000 });
+    });
+
+    it('without a cached audio rate charges the cache rate and no text as audio', async () => {
+      manager = build(flashLite(null));
+
+      const { charged } = await settledCharge();
+
+      expect(charged).toBe(
+        refCost(100_000, 100_000) + refCost(100_000, 300_000) + refCost(900_000, 10_000),
+      );
     });
   });
 

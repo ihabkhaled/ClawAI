@@ -42,6 +42,18 @@
    the user's length; a cut that falls in speech gives way to any clean one. Outro, advert and call-to-action
    sentences are never in a clip. No new model call, no file-service change.
 
+10. **Free: ClawAI pays the picks (owner, 2026-11-30).** A Free job's judge and copy calls are platform-paid inside
+    live-service with the platform's key, bounded by the platform daily budget and the Free limits. chat checks and
+    counts the daily token quota inside its generate route, so sending them through chat could not exempt them without
+    a chat change. Cost: Free may pick only providers a policy chain names, and Live now speaks to those providers for
+    user picks too. The better long-term shape is a platform-paid mode on chat's internal generate (no quota, no hold),
+    which would lift the provider limit.
+11. **Users see the real wallet charge (owner, 2026-11-30).** The job total of the user's own ledger debits, read
+    through a new auth route. This shows a job total to subscribers too; rule 37 item 23 withholds per-call cost from
+    them, and their credit history already lists each of these debits (ADR-078 addendum, "residual").
+12. **Launch label (owner, 2026-11-30).** The new-job screen and the price card say clips work best on narrated video;
+    unscripted talk can cut mid-sentence.
+
 ## Worker isolation (2026-11-30)
 
 The worker runs untrusted decoders and yt-dlp. Before this decision it held the whole shared `.env`: the inter-service
@@ -144,12 +156,13 @@ speech and the shown "why" were wrong and are fixed. Open before switching on: h
 - A failure that is really the user's but not in the list does not count. The daily limit is the bound.
 - A crash after a block was charged and before its unit was saved: the retry views it again and charges nothing more,
   even if it then views less.
-- Not built: smart reframing, re-render and trim, caption settings, word timing, a probe daily cap, download resume,
-  Google's 30-day refresh rule for stored video ids, automatic refunds (v1 is an admin credit).
+- Not built: smart reframing, re-render and trim, caption settings, word timing, download resume, automatic refunds
+  (v1 is an admin credit). Built 2026-11-30: the probe daily cap, YouTube's 30-day rule for stored video ids, the
+  eligible-model picker and the policy editor's bounds.
 - Production runs two more small containers of the same image (the relay and the egress proxy). Either one down
   stops Highlight jobs, never Live Intelligence.
 - Sentence cuts are reliable on narration and not yet on unscripted talk: measured speech-to-text pieces of at most
   12 s are the next step, at about 3 times the platform's speech calls (not built, needs the owner).
-- **Open before enabling:** the Free-plan decision above, a real-Google run, and clip edges on unscripted talk. A
-  31:46 job ran on 2026-11-30 (about 5 minutes).
+- **Open before enabling:** a real-Google run, and a platform budget split so Free jobs cannot use up the platform
+  calls of paid jobs. Unscripted talk ships with the label above. A 31:46 job ran on 2026-11-30 (about 5 minutes).
 - Reversal: `featureEnabled: false` or the kill switch. The schema is additive.

@@ -15,6 +15,13 @@ export const MICRO_USD_PER_USD = 1_000_000;
 export const MICRO_USD_DECIMALS = 6;
 
 /** Cents are always shown, so $2.5 reads as $2.50 and columns line up. */
+/**
+ * Unicode left-to-right isolate and its closer. An amount placed inside a
+ * right-to-left sentence otherwise reorders ("$15.00" reads "15.00$").
+ */
+export const MODEL_COST_LTR_ISOLATE_OPEN = '\u2066';
+export const MODEL_COST_ISOLATE_CLOSE = '\u2069';
+
 export const MODEL_COST_RATE_MIN_DECIMALS = 2;
 
 /**

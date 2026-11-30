@@ -12,6 +12,9 @@ import type {
   HighlightJobListResponse,
   HighlightMediaTokenRequest,
   HighlightMediaTokenResponse,
+  HighlightModelAdmissionView,
+  HighlightModelEligibilityResponse,
+  HighlightModelRef,
   HighlightProbeRequest,
   HighlightProbeResponse,
   HighlightResumeJobRequest,
@@ -27,6 +30,7 @@ import {
 } from '@/constants/highlight.constants';
 import { apiClient } from '@/services/shared/api-client';
 import type { ApiClientRequestOptions } from '@/types';
+import { chunkHighlightModelRefs } from '@/utilities/highlight-eligibility.utility';
 
 /** Highlight Studio user API (`/api/v1/highlights`). One function per endpoint. */
 export const highlightRepository = {
@@ -50,6 +54,22 @@ export const highlightRepository = {
       options,
     );
     return response.data;
+  },
+
+  /** Which of these models the server accepts as judges for this user, in requests of 200. */
+  async checkModelEligibility(
+    models: readonly HighlightModelRef[],
+  ): Promise<HighlightModelAdmissionView[]> {
+    const answers = await Promise.all(
+      chunkHighlightModelRefs(models).map(async (chunk) => {
+        const response = await apiClient.post<HighlightModelEligibilityResponse>(
+          HIGHLIGHT_API.MODEL_ELIGIBILITY,
+          { models: chunk },
+        );
+        return response.data.models;
+      }),
+    );
+    return answers.flat();
   },
 
   async createJob(

@@ -652,12 +652,13 @@ Until 2026-11-30 research-service called auth's `features/consume`, which answer
 refused it, so a `LIMITED` or `DISABLED` plan rule stopped nothing. It now holds each unit before the work
 (`internal/quota/features/reserve`) and settles it after (`features/settle`).
 
-| Call                                                    | Unit         | Consumed when                                         |
-| ------------------------------------------------------- | ------------ | ----------------------------------------------------- |
-| One search provider network request                     | `WEB_SEARCH` | That provider answered and the run reached the caller |
-| One official platform API request                       | `WEB_SEARCH` | That platform call answered                           |
-| One live page read (`FetchService`, every caller)       | `WEB_FETCH`  | The page was fetched and stored                       |
-| Page cache hit, search cache hit, robots/domain refusal | none         |                                                       |
+| Call                                                    | Unit          | Consumed when                                         |
+| ------------------------------------------------------- | ------------- | ----------------------------------------------------- |
+| One search provider network request                     | `WEB_SEARCH`  | That provider answered and the run reached the caller |
+| One official platform API request                       | `WEB_SEARCH`  | That platform call answered                           |
+| One live page read (`FetchService`, every caller)       | `WEB_FETCH`   | The page was fetched and stored                       |
+| One page extraction (`SEARCH_FETCH_EXTRACT`)            | `WEB_EXTRACT` | The extractor returned text for the page              |
+| Page cache hit, search cache hit, robots/domain refusal | none          |                                                       |
 
 - **Failed work is given back (`RELEASE`)**: a provider error or timeout, every fetch tier failing, a failure while
   storing the page, a run that ends empty because of our own error.
@@ -669,10 +670,17 @@ refused it, so a `LIMITED` or `DISABLED` plan rule stopped nothing. It now holds
 - **auth-service unreachable**: the work runs and nothing is settled (ADR-110). An auth answer that cannot be read is
   503 `ENTITLEMENTS_UNAVAILABLE`.
 - **A plan with no rule** is uncapped (auth). Administrators and users without a plan are counted, never refused.
-- `WEB_EXTRACT` is still only counted (`features/consume`).
+- **`WEB_EXTRACT`** (enforced since 2026-11-30): one unit per page, held before extraction. A refusal stops
+  extraction for the rest of the run and is a run warning ("Extraction stopped: ..."); the run completes and the
+  pages keep the text that was read. `web_extract` is named in `toolsUsed` only when extraction ran. Our extractor
+  throwing or returning no text gives the unit back. Before this, `features/consume` refused to count a unit over the
+  limit and research extracted anyway: with `LIMITED` 1 a month, two local runs extracted 6 pages. All seven seeded
+  plans allow it without a limit; no migration is needed because auth treats a missing rule as uncapped. Spec:
+  `modules/research/managers/__tests__/research-extract-allowance.manager.spec.ts`.
 - A settlement that fails leaves the unit held until its period ends; it is logged at error level.
 - A page that finishes after its batch deadline is consumed although the run did not use it.
-- **Deploy auth-service first.** An older auth refuses a reserve for a plan that has no rule.
+- **Deploy auth-service first.** An older auth refuses a reserve for a plan that has no rule (for `WEB_EXTRACT`
+  that means every plan made in the admin editor would silently lose extraction until auth is updated).
 
 Code: `common/services/research-usage.service.ts`, `common/utilities/research-usage-lease.utility.ts`.
 Test: `common/services/__tests__/research-allowance.enforcement.spec.ts`.

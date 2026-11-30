@@ -7,7 +7,7 @@ import { PERMISSIONS_KEY } from '../../decorators/permissions.decorator';
 import { RolesGuard } from '../roles.guard';
 
 describe('RolesGuard permission enforcement', () => {
-  const resolvePermissionsBySlug = vi.fn();
+  const resolvePermissionsForRequest = vi.fn();
   function permissionProtectedHandler(): void {}
   Reflect.defineMetadata(
     PERMISSIONS_KEY,
@@ -16,19 +16,19 @@ describe('RolesGuard permission enforcement', () => {
   );
 
   beforeEach(() => {
-    resolvePermissionsBySlug.mockReset();
+    resolvePermissionsForRequest.mockReset();
   });
 
   it('allows an administrator with ADMIN_USERS_MANAGE through the route', async () => {
-    resolvePermissionsBySlug.mockResolvedValue([Permission.ADMIN_USERS_MANAGE]);
-    const guard = new RolesGuard(new Reflector(), { resolvePermissionsBySlug } as never);
+    resolvePermissionsForRequest.mockResolvedValue([Permission.ADMIN_USERS_MANAGE]);
+    const guard = new RolesGuard(new Reflector(), { resolvePermissionsForRequest } as never);
     const context = createContext(UserRole.ADMIN);
     await expect(guard.canActivate(context)).resolves.toBe(true);
   });
 
   it('denies an administrator without ADMIN_USERS_MANAGE through the route', async () => {
-    resolvePermissionsBySlug.mockResolvedValue([Permission.ADMIN_USAGE_VIEW]);
-    const guard = new RolesGuard(new Reflector(), { resolvePermissionsBySlug } as never);
+    resolvePermissionsForRequest.mockResolvedValue([Permission.ADMIN_USAGE_VIEW]);
+    const guard = new RolesGuard(new Reflector(), { resolvePermissionsForRequest } as never);
     const context = createContext(UserRole.ADMIN);
     await expect(guard.canActivate(context)).resolves.toBe(false);
   });

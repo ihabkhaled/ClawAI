@@ -49,8 +49,18 @@ import { randomBytes } from 'node:crypto';
 import { AuthEmailAdapter } from '../../auth/adapters/auth-email.adapter';
 import { SessionRevocationCacheService } from '../../auth/services/session-revocation-cache.service';
 import { SessionTerminationReason } from '../../sessions/enums/session-termination-reason.enum';
-import { RolesService } from '../../roles/services/roles.service';
 import { PlansRepository } from '../../plans/repositories/plans.repository';
+import { UserRoleRepository } from '../repositories/user-role.repository';
+import { resolveAssignedRole, toRoleSelection } from '../service.utilities/role-selection.utility';
+import {
+  type AssignedRole,
+  type RoleChangeInput,
+  type RoleDecisionFacts,
+  type RoleSelection,
+} from '../types/user-role.types';
+import { RbacAuditChange } from '../../roles/enums/rbac-audit-change.enum';
+import { RbacAuditService } from '../../roles/services/rbac-audit.service';
+import { isAdminClassRole } from '../../roles/utilities/admin-class-permission.utility';
 
 @Injectable()
 export class UsersService {
@@ -60,22 +70,25 @@ export class UsersService {
     private readonly usersRepository: UsersRepository,
     private readonly rabbitMQService: RabbitMQService,
     private readonly authEmailAdapter: AuthEmailAdapter,
-    private readonly rolesService: RolesService,
     private readonly plansRepository: PlansRepository,
     @Inject(UserDeletionOutboxRepository)
     private readonly userDeletionOutbox: Pick<UserDeletionOutboxRepository, 'deleteAccount'>,
     private readonly revocationCache: SessionRevocationCacheService,
+    private readonly userRoles: UserRoleRepository,
+    private readonly rbacAudit: RbacAuditService,
   ) {}
 
   async create(dto: CreateUserDto, actorId: string): Promise<AdminUser> {
+    const selection = toRoleSelection(dto) ?? { role: UserRole.VIEWER };
     this.logger.log(
-      `create: creating user email=${dto.email} role=${dto.role} by actor ${actorId}`,
+      `create: creating user role=${selection.role ?? selection.roleId} by actor ${actorId}`,
     );
     // Minting an administrator is an administrator-class mutation even though no
     // existing row is touched: without this gate any holder of ADMIN_USERS_MANAGE
     // could create a peer administrator, which is the same escalation that
     // changeRole already refuses.
-    await this.assertSuperAdminActorForAdminMutation(actorId, dto.role === UserRole.ADMIN);
+    // A role picked by id is judged on its permissions inside the write, under its lock.
+    await this.assertSuperAdminActorForAdminMutation(actorId, selection.role === UserRole.ADMIN);
     const passwordResult = validatePasswordStrength(dto.password);
     if (!passwordResult.valid) {
       throw new BusinessException(
@@ -96,27 +109,12 @@ export class UsersService {
     }
 
     const passwordHash = await hashPassword(dto.password);
-    const roleId = await this.rolesService.getRoleIdBySlug(dto.role);
 
     // An administrator vouching for an address is the verification. Creating the
     // row PENDING with emailVerifiedAt null — which is what this did before —
     // stranded the account behind an email wall it was never sent a link for,
     // and login hard-blocks anything that is not ACTIVE.
-    const user = await this.usersRepository.create({
-      email: dto.email,
-      username: dto.username,
-      passwordHash,
-      firstName: dto.firstName,
-      lastName: dto.lastName,
-      phone: dto.phone,
-      role: dto.role,
-      ...(roleId ? { roleRef: { connect: { id: roleId } } } : {}),
-      status: UserStatus.ACTIVE,
-      emailVerifiedAt: new Date(),
-      // The creating administrator knows this password. Forcing the rotation
-      // stops an administrator-known credential from becoming the standing one.
-      mustChangePassword: true,
-    });
+    const user = await this.createAccount(dto, passwordHash, selection, actorId);
 
     await this.assignSignupPlan(user.id);
 
@@ -129,6 +127,40 @@ export class UsersService {
     });
 
     return toAdminUser(user);
+  }
+
+  /** The row, with both role columns, and its audit entry. */
+  private async createAccount(
+    dto: CreateUserDto,
+    passwordHash: string,
+    selection: RoleSelection,
+    actorId: string,
+  ): Promise<User> {
+    const { user, after } = await this.userRoles.createWithRole({
+      data: {
+        email: dto.email,
+        username: dto.username,
+        passwordHash,
+        firstName: dto.firstName,
+        lastName: dto.lastName,
+        phone: dto.phone,
+        status: UserStatus.ACTIVE,
+        emailVerifiedAt: new Date(),
+        // The creating administrator knows this password. Forcing the rotation
+        // stops an administrator-known credential from becoming the standing one.
+        mustChangePassword: true,
+      },
+      selection,
+      decide: (facts) => this.decideRole(selection, actorId, facts),
+    });
+    await this.rbacAudit.recordRoleAssignment({
+      actorUserId: actorId,
+      targetUserId: user.id,
+      change: RbacAuditChange.USER_CREATED,
+      before: null,
+      after,
+    });
+    return user;
   }
 
   async findById(id: string): Promise<SafeUser> {
@@ -191,23 +223,8 @@ export class UsersService {
       throw new EntityNotFoundException('User', id);
     }
 
-    // This endpoint carries three different classes of change behind one body.
-    // Assert each against its own scope: the super administrator may rename
-    // themselves here, but role and status stay locked even for them, and a
-    // non-super administrator may not reach role or status on any administrator
-    // at all — which was the hole that made every other protection decorative.
-    this.assertMutable(user, actorId, SuperAdminMutationScope.PROFILE);
-    if (dto.role !== undefined) {
-      this.assertMutable(user, actorId, SuperAdminMutationScope.ROLE);
-    }
-    if (dto.status !== undefined) {
-      this.assertMutable(user, actorId, SuperAdminMutationScope.STATUS);
-    }
-    await this.assertSuperAdminActorForAdminMutation(
-      actorId,
-      (dto.role !== undefined || dto.status !== undefined) &&
-        (user.role === UserRole.ADMIN || dto.role === UserRole.ADMIN),
-    );
+    const selection = toRoleSelection(dto);
+    await this.assertUpdateAllowed(user, dto, actorId);
 
     if (dto.username && dto.username !== user.username) {
       const existing = await this.usersRepository.findByUsername(dto.username);
@@ -216,14 +233,16 @@ export class UsersService {
       }
     }
 
-    const updated = await this.usersRepository.updateById(id, {
+    const profile = {
       username: dto.username,
       firstName: dto.firstName,
       lastName: dto.lastName,
       phone: dto.phone,
-      role: dto.role,
       status: dto.status,
-    });
+    };
+    const updated = selection
+      ? await this.applyRoleChange(id, selection, actorId, profile)
+      : await this.usersRepository.updateById(id, profile);
 
     // Was USER_CREATED with an actorId field, which satisfies no payload type
     // and which nothing subscribes to — an update is not a creation.
@@ -234,6 +253,33 @@ export class UsersService {
     });
 
     return toAdminUser(updated);
+  }
+
+  /**
+   * This endpoint carries three different classes of change behind one body. Each is asserted
+   * against its own scope: the super administrator may rename themselves here, but role and status
+   * stay locked even for them, and a non-super administrator may not reach role or status on any
+   * administrator at all, which was the hole that made every other protection decorative.
+   */
+  private async assertUpdateAllowed(
+    user: User,
+    dto: UpdateUserDto,
+    actorId: string,
+  ): Promise<void> {
+    const changesRole = toRoleSelection(dto) !== null;
+    const changesStatus = dto.status !== undefined;
+    this.assertMutable(user, actorId, SuperAdminMutationScope.PROFILE);
+    if (changesRole) {
+      this.assertMutable(user, actorId, SuperAdminMutationScope.ROLE);
+    }
+    if (changesStatus) {
+      this.assertMutable(user, actorId, SuperAdminMutationScope.STATUS);
+    }
+    await this.assertSuperAdminActorForAdminMutation(
+      actorId,
+      (changesRole || changesStatus) &&
+        (user.role === UserRole.ADMIN || dto.role === UserRole.ADMIN),
+    );
   }
 
   async updateOwnProfile(
@@ -504,8 +550,10 @@ export class UsersService {
     );
   }
 
-  async changeRole(id: string, role: UserRole, actorId: string): Promise<AdminUser> {
-    this.logger.log(`changeRole: changing role for user ${id} to ${role} by actor ${actorId}`);
+  async changeRole(id: string, selection: RoleSelection, actorId: string): Promise<AdminUser> {
+    this.logger.log(
+      `changeRole: user ${id} to role=${selection.role ?? selection.roleId} by actor ${actorId}`,
+    );
     const user = await this.usersRepository.findById(id);
     if (!user) {
       throw new EntityNotFoundException('User', id);
@@ -513,22 +561,70 @@ export class UsersService {
     this.assertMutable(user, actorId, SuperAdminMutationScope.ROLE);
     await this.assertSuperAdminActorForAdminMutation(
       actorId,
-      user.role === UserRole.ADMIN || role === UserRole.ADMIN,
+      user.role === UserRole.ADMIN || selection.role === UserRole.ADMIN,
     );
 
-    const previousRole = user.role;
-    this.logger.log(`changeRole: user ${id} role changing from ${previousRole} to ${role}`);
-    const updated = await this.usersRepository.updateById(id, { role });
+    return toAdminUser(await this.applyRoleChange(id, selection, actorId, {}));
+  }
 
+  /**
+   * The one path that moves an account's role. Both role columns and the session closure commit
+   * together; the closed ids are then published, so every service refuses the old access token
+   * (ADR-112). A token carries the role claim and its ADMIN bypass, so it must not outlive it.
+   */
+  private async applyRoleChange(
+    userId: string,
+    selection: RoleSelection,
+    actorId: string,
+    profile: RoleChangeInput['profile'],
+  ): Promise<User> {
+    const reason = SessionTerminationReason.ACCOUNT_CHANGED;
+    const outcome = await this.userRoles.changeRole({
+      userId,
+      actorUserId: actorId,
+      selection,
+      profile,
+      reason,
+      decide: (facts) => this.decideRole(selection, actorId, facts),
+    });
+    if (!outcome) throw new EntityNotFoundException('User', userId);
+    if (!outcome.changed) return outcome.user;
+
+    // A refresh that raced the commit can have opened one more session; close it too.
+    const raced = await this.usersRepository.revokeSessionsReturningIds(userId, reason);
+    await this.revocationCache.revoke([...outcome.revokedSessionIds, ...raced]);
+    await this.rbacAudit.recordRoleAssignment({
+      actorUserId: actorId,
+      targetUserId: userId,
+      change: RbacAuditChange.USER_ROLE_CHANGED,
+      before: outcome.before,
+      after: outcome.after,
+    });
     await this.rabbitMQService.publish(EventPattern.USER_ROLE_CHANGED, {
-      userId: id,
-      previousRole,
-      newRole: role,
+      userId,
+      previousRole: outcome.before.role,
+      newRole: outcome.after.role,
       changedBy: actorId,
       timestamp: new Date().toISOString(),
     });
+    return outcome.user;
+  }
 
-    return toAdminUser(updated);
+  /**
+   * Judged under the role locks. Giving admin authority, or taking it from someone who holds it,
+   * needs the super administrator.
+   */
+  private async decideRole(
+    selection: RoleSelection,
+    actorId: string,
+    { before, target }: RoleDecisionFacts,
+  ): Promise<AssignedRole> {
+    const after = resolveAssignedRole(selection, target);
+    await this.assertSuperAdminActorForAdminMutation(
+      actorId,
+      isAdminClassRole(after) || (before !== null && isAdminClassRole(before)),
+    );
+    return after;
   }
 
   async issueTemporaryPassword(id: string, actorId: string): Promise<void> {

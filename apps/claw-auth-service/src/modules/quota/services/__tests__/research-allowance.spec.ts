@@ -10,12 +10,16 @@ import { PlansRepository } from '../../../plans/repositories/plans.repository';
 import { FeaturePolicyService } from '../feature-policy.service';
 
 /**
- * research-service now RESERVES web search and web fetch, so auth's answer is
+ * research-service now RESERVES web search, web fetch and web extraction, so auth's answer is
  * enforced. A plan that never had a rule for them could search yesterday, and
  * must still be able to: only a configured LIMITED or DISABLED rule refuses.
  */
 describe('web search and web fetch plan allowance', () => {
-  const RESEARCH = [PlanFeatureKey.WEB_SEARCH, PlanFeatureKey.WEB_FETCH];
+  const RESEARCH = [
+    PlanFeatureKey.WEB_SEARCH,
+    PlanFeatureKey.WEB_FETCH,
+    PlanFeatureKey.WEB_EXTRACT,
+  ];
 
   const policy = (rule: unknown) => {
     const usage = {
@@ -94,7 +98,7 @@ describe('web search and web fetch plan allowance', () => {
     );
   });
 
-  it('writes an uncapped rule for both when a plan is created', async () => {
+  it('writes an uncapped rule for each when a plan is created', async () => {
     const upsert = vi.fn(async (_args: { create: unknown }) => ({}));
     const prisma = {
       plan: { findUnique: vi.fn(async () => ({ id: 'plan-new' })) },
@@ -119,9 +123,9 @@ describe('web search and web fetch plan allowance', () => {
   });
 
   // Enforcement changes nothing for a seeded plan while this holds. A catalog
-  // change that limits either feature is a product decision, made here on purpose.
+  // change that limits one of them is a product decision, made here on purpose.
   it.each(planCatalog.plans.map((plan) => [plan.slug, plan] as const))(
-    'seeded plan %s allows both without a cap',
+    'seeded plan %s allows all three without a cap',
     (_slug, plan) => {
       for (const feature of RESEARCH) {
         expect(plan.features[feature]).toEqual({

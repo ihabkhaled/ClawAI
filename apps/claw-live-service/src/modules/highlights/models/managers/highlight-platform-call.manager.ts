@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { HighlightErrorCode, type HighlightPlatformModelRef } from '@claw/shared-types';
-import { calculateCostMicroUsd } from '@claw/shared-utilities';
 
 import { HighlightModelResultKind } from '../../contracts/enums/highlight-model-result-kind.enum';
 import { HighlightPlatformChain } from '../../contracts/enums/highlight-platform-chain.enum';
@@ -10,21 +9,18 @@ import type {
   HighlightModelResult,
   HighlightPlatformModelRequest,
 } from '../../contracts/types/highlight-model.types';
-import { HIGHLIGHT_PLATFORM_UNKNOWN_COST_MICRO_USD } from '../constants/highlight-models.constants';
 import { HighlightPlatformModelClient } from '../clients/highlight-platform-model.client';
 import { HighlightChatOutcomeKind } from '../enums/highlight-chat-outcome-kind.enum';
 import { HighlightModelCallRepository } from '../repositories/highlight-model-call.repository';
-import type {
-  HighlightPlatformOutcome,
-  HighlightProviderAnswer,
-} from '../types/highlight-models.types';
+import { HighlightPlatformBudgetService } from '../services/highlight-platform-budget.service';
+import type { HighlightPlatformOutcome } from '../types/highlight-models.types';
 import {
   highlightInvalidReply,
   highlightTransient,
 } from '../utilities/highlight-call-failure.utility';
 import { parseHighlightReply } from '../utilities/highlight-model-reply.utility';
 import { assertHighlightModelRequest } from '../utilities/highlight-model-request.utility';
-import { highlightUtcDayStart } from '../utilities/highlight-utc-day.utility';
+import { highlightProviderCostMicroUsd } from '../utilities/highlight-provider-cost.utility';
 import { HIGHLIGHT_CALL_PRICING_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import type { HighlightCallPricingPort } from '../../contracts/ports/highlight-call-pricing.port';
 
@@ -40,6 +36,7 @@ export class HighlightPlatformCallManager {
   constructor(
     private readonly calls: HighlightModelCallRepository,
     private readonly client: HighlightPlatformModelClient,
+    private readonly budget: HighlightPlatformBudgetService,
     @Inject(HIGHLIGHT_CALL_PRICING_PORT) private readonly pricing: HighlightCallPricingPort,
   ) {}
 
@@ -47,7 +44,7 @@ export class HighlightPlatformCallManager {
     request: HighlightPlatformModelRequest<TReply>,
   ): Promise<HighlightModelResult<TReply>> {
     assertHighlightModelRequest(request);
-    if (await this.budgetSpent(request.policy.platformDailyBudgetMicroUsd)) {
+    if (await this.budget.isSpent(request.policy.platformDailyBudgetMicroUsd)) {
       this.logger.error(`the platform daily budget is spent jobId=${request.jobId}`);
       return highlightTransient(HighlightErrorCode.HIGHLIGHT_CAPACITY);
     }
@@ -82,45 +79,16 @@ export class HighlightPlatformCallManager {
     return invalid ? highlightInvalidReply() : highlightTransient();
   }
 
-  private async budgetSpent(budgetMicroUsd: number): Promise<boolean> {
-    const spent = await this.calls.platformSpendSince(highlightUtcDayStart(new Date()));
-    const total =
-      spent.knownMicroUsd + BigInt(spent.unknownCalls) * HIGHLIGHT_PLATFORM_UNKNOWN_COST_MICRO_USD;
-    return total >= BigInt(budgetMicroUsd);
-  }
-
   /** 0 for a call that was refused or never sent; null when the cost cannot be known. */
   private async cost(
     ref: HighlightPlatformModelRef,
     outcome: HighlightPlatformOutcome,
   ): Promise<bigint | null> {
     if (outcome.kind === HighlightChatOutcomeKind.OK) {
-      return this.priced(ref, outcome.answer);
+      const rate = await this.pricing.rateFor(ref.connector, ref.model);
+      return highlightProviderCostMicroUsd(rate, outcome.answer);
     }
     return outcome.kind === HighlightChatOutcomeKind.UNKNOWN ? null : 0n;
-  }
-
-  private async priced(
-    ref: HighlightPlatformModelRef,
-    answer: HighlightProviderAnswer,
-  ): Promise<bigint | null> {
-    if (answer.inputTokens === null || answer.outputTokens === null) return null;
-    const rate = await this.pricing.rateFor(ref.connector, ref.model);
-    if (!rate?.isPriced) return null;
-    return BigInt(
-      calculateCostMicroUsd(
-        {
-          inputTokens: answer.inputTokens,
-          cachedInputTokens: 0,
-          reasoningTokens: 0,
-          outputTokens: answer.outputTokens,
-          toolCalls: 0,
-          searchCalls: 0,
-          imageUnits: 0,
-        },
-        rate.rates,
-      ),
-    );
   }
 
   private async record<TReply>(

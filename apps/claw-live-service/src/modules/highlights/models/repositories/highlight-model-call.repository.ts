@@ -30,6 +30,22 @@ export class HighlightModelCallRepository {
     await this.prisma.highlightProviderCost.create({ data: input });
   }
 
+  /** The plan a job was admitted under; it says who pays the job's picks. */
+  async jobPlanSlug(jobId: string): Promise<string | null> {
+    const job = await this.prisma.highlightJob.findUnique({
+      where: { id: jobId },
+      select: { planSlug: true },
+    });
+    return job?.planSlug ?? null;
+  }
+
+  /** Cost rows whose key starts with `keyPrefix`: how often one thing was dialled. */
+  countProviderCosts(keyPrefix: string): Promise<number> {
+    return this.prisma.highlightProviderCost.count({
+      where: { idempotencyKey: { startsWith: keyPrefix } },
+    });
+  }
+
   async platformSpendSince(since: Date): Promise<HighlightPlatformSpend> {
     const [known, unknownCalls] = await Promise.all([
       this.prisma.highlightProviderCost.aggregate({

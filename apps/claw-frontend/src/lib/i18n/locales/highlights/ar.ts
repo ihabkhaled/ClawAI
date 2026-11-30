@@ -14,13 +14,16 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     open: 'فتح',
     untitled: 'فيديو بلا عنوان',
     clipsReady: 'المقاطع الجاهزة: {ready} من {requested}',
-    spent: 'المصروف حتى {amount}',
+    spent: 'خُصم {amount} من محفظتك',
     clipsDeletedOn: 'تُحذف المقاطع في {date}',
     deleteTitle: 'حذف هذه المهمة؟',
     deleteDescription:
       'ستُحذف مقاطعها وملفاتها ولا يمكن استرجاعها. تبقى الفيديوهات المرفوعة إلى YouTube هناك.',
     deleted: 'جارٍ حذف المهمة.',
     deleteError: 'تعذّر حذف المهمة.',
+    spentCovered: 'تتحمل ClawAI التكلفة',
+    spentNothing: 'لم يُخصم شيء من محفظتك',
+    spentUnknown: 'تعذّر معرفة المبلغ المخصوم',
   },
   gate: {
     featureOff:
@@ -69,6 +72,9 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     invalidClipLength: 'استخدم ثواني صحيحة من {min} إلى {max}، الأقصر أولًا.',
     invalidCategories: 'اختر نوعًا واحدًا على الأقل من اللحظات.',
     invalidModels: 'اختر {min} نماذج على الأقل للمتابعة.',
+    narratedNote:
+      'تعطي المقاطع أفضل النتائج في الفيديو المروي. في الحديث العفوي، مثل المقابلات أو البودكاست أو البث المباشر، قد يبدأ المقطع أو ينتهي في منتصف جملة.',
+    modelsError: 'تعذّر تحميل قائمة النماذج المتاحة لك.',
   },
   publish: {
     title: 'الرفع إلى قناتي على YouTube (اختياري)',
@@ -115,6 +121,9 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     visionNeeded: 'يجب أن يرى {vision} من نماذجك على الأقل الصور.',
     priceNote: 'تدفع فقط مقابل العمل المنجز.',
     start: 'ابدأ',
+    covered:
+      'تتحمل ClawAI تكلفة هذا الفيديو، بما فيها حكّام الذكاء الاصطناعي. لا يُخصم شيء من محفظتك.',
+    modelsCovered: 'تتحمل ClawAI تكلفة حكّام الذكاء الاصطناعي. هذا السعر لمعالجة الفيديو.',
   },
   categories: {
     VIRAL_POTENTIAL: 'قابلية الانتشار',
@@ -245,10 +254,9 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     activityTitle: 'الآن:',
     researchTitle: 'ما وجده البحث',
     judgedBy: 'التحكيم بواسطة:',
-    spent: 'صُرف ما لا يزيد على {amount} من أصل {cap} المعتمد',
     cancel: 'إلغاء المهمة',
     cancelTitle: 'إلغاء هذه المهمة؟',
-    cancelDescription: 'يتوقف العمل. تدفع مقابل ما أُنجز. تبقى المقاطع الجاهزة متاحة.',
+    cancelDescription: 'يتوقف العمل. لا يُسترد ثمن العمل المنجز. تبقى المقاطع الجاهزة متاحة.',
     cancelConfirm: 'أوقف المهمة',
     cancelError: 'تعذّر إلغاء المهمة.',
     pausedTitle: 'المهمة متوقفة مؤقتًا',
@@ -262,6 +270,11 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     failedTitle: 'لم تكتمل هذه المهمة',
     partialNote:
       'المقاطع الجيدة بما يكفي: {ready} من {requested}. لا نضيف لحظات ضعيفة لإكمال العدد.',
+    walletCharged: 'المخصوم من محفظتك حتى الآن: {amount}',
+    walletCovered: 'تتحمل ClawAI تكلفة هذا الفيديو. لا يُخصم شيء من محفظتك.',
+    walletNothing: 'لم يُخصم أي شيء من محفظتك.',
+    walletUnknown: 'يتعذّر قراءة المبلغ المخصوم من المحفظة حاليًا.',
+    approvedCap: 'الحد الأقصى الذي وافقت عليه: {cap}',
   },
   clips: {
     title: 'المقاطع',
@@ -335,6 +348,8 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     changeVisibility: 'تغيير الظهور قبل بدء الرفع',
     automaticPrivate: 'خاص: الرفع التلقائي خاص دائمًا.',
     actionError: 'تعذّر تعديل الرفع.',
+    linkRemoved:
+      'حذفت ClawAI الرابط المحفوظ لهذا الفيديو، لأن بيانات يوتيوب لا يجوز حفظها أكثر من 30 يومًا دون تحقق. ستجده في استوديو YouTube.',
   },
   youtube: {
     cardTitle: 'الرفع إلى YouTube (اختياري)',
@@ -381,7 +396,7 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     columnStatus: 'الحالة',
     columnPlatform: 'المنصة',
     columnProgress: 'التقدم',
-    columnCharged: 'المبلغ المحسوب',
+    columnCharged: 'المحتسب من الحد الموافق عليه',
     columnCreated: 'تاريخ الإنشاء',
     stop: 'إيقاف',
     stopTitle: 'إيقاف هذه المهمة؟',
@@ -441,7 +456,7 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     chainRemove: 'إزالة النموذج',
     noteLabel: 'ملاحظة عن هذا التغيير (اختيارية)',
     save: 'حفظ',
-    invalidValues: 'بعض القيم ليست أرقامًا صالحة.',
+    invalidValues: 'بعض القيم غير مسموح بها. راجع الحقول المعلَّمة.',
     conflict: 'تغيّرت السياسة أثناء التعديل. أعد التحميل ثم حاول مجددًا.',
     rollbackLabel: 'العودة إلى الإصدار رقم',
     rollback: 'استرجاع',
@@ -454,6 +469,12 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     redirectUri: 'عنوان إعادة التوجيه الذي يجب تسجيله لدى Google',
     copyRedirectUri: 'نسخ العنوان',
     appEnabled: 'استخدم هذا التطبيق',
+    outOfRange: 'أدخل رقمًا من {min} إلى {max}.',
+    oneOf: 'استخدم إحدى هذه القيم: {values}.',
+    notBelow: 'يجب ألا تقل عن «{field}».',
+    notAbove: 'يجب ألا تزيد على «{field}».',
+    freeOnlyZero: 'الخطة المجانية وحدها يمكن أن يكون سعرها صفرًا.',
+    defaultPlanOff: 'يجب أن تبقى الخطة الافتراضية متوقفة.',
   },
   errors: {
     featureDisabled: 'استوديو اللقطات متوقف حاليًا.',
@@ -506,5 +527,6 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     youtubeLimit: 'بلغنا حد الرفع في YouTube. ستُعاد المحاولة لاحقًا.',
     youtubeRejected: 'لم يقبل YouTube عملية الرفع.',
     unknown: 'حدث خطأ ما. حاول مجددًا.',
+    dailyProbeLimit: 'تحققت من عدد كبير جدًا من روابط الفيديو اليوم. حاول مرة أخرى غدًا.',
   },
 };

@@ -4,28 +4,18 @@ import {
   HIGHLIGHT_ADMIN_PLAN_SLUG,
   HIGHLIGHT_FREE_PLAN_SLUG,
 } from '../../contracts/constants/highlight-policy.constants';
-import {
-  HIGHLIGHT_FIXED_HOLD_CEILING_MICRO_USD,
-  HIGHLIGHT_POLICY_BLOCK_MINUTES,
-} from '../constants/highlight-policy-schema.constants';
 import type { HighlightPolicyRuleIssue } from '../types/highlight-policy.types';
 
 function issue(path: (string | number)[], message: string): HighlightPolicyRuleIssue {
   return { path, message };
 }
 
-/** An enabled plan must be priced, unless it is the free plan; no single hold passes 100 USD. */
+/** An enabled plan must be priced, unless it is the free plan. */
 function planIssues(slug: string, plan: HighlightPlanPolicy): HighlightPolicyRuleIssue[] {
   const issues: HighlightPolicyRuleIssue[] = [];
   const unpriced = plan.priceMicroUsdPerSourceMinute === 0 || plan.priceMicroUsdPerRendition === 0;
   if (plan.enabled && unpriced && slug !== HIGHLIGHT_FREE_PLAN_SLUG) {
     issues.push(issue(['plans', slug], 'only the free plan may have a zero price'));
-  }
-  const blockPrice = plan.priceMicroUsdPerSourceMinute * HIGHLIGHT_POLICY_BLOCK_MINUTES;
-  if (blockPrice > HIGHLIGHT_FIXED_HOLD_CEILING_MICRO_USD) {
-    issues.push(
-      issue(['plans', slug, 'priceMicroUsdPerSourceMinute'], 'a 10-minute block passes 100 USD'),
-    );
   }
   return issues;
 }

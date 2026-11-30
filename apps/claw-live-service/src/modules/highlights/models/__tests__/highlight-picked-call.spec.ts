@@ -8,6 +8,7 @@ import { HighlightModelResultKind } from '../../contracts/enums/highlight-model-
 import type { HighlightPickedModelRequest } from '../../contracts/types/highlight-model.types';
 import { HighlightChatGenerateClient } from '../clients/highlight-chat-generate.client';
 import { HighlightPickedCallManager } from '../managers/highlight-picked-call.manager';
+import type { HighlightPlatformPickManager } from '../managers/highlight-platform-pick.manager';
 import { HighlightModelCallRepository } from '../repositories/highlight-model-call.repository';
 import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
 
@@ -82,6 +83,8 @@ beforeEach(() => {
   manager = new HighlightPickedCallManager(
     new HighlightModelCallRepository(harness.db.asPrisma()),
     new HighlightChatGenerateClient(),
+    // Never reached here: these jobs are billed to the user.
+    {} as HighlightPlatformPickManager,
     harness.billing,
     { rateFor: async () => rate, maxCallMicroUsd: highlightCallMaxMicroUsd },
   );
@@ -218,6 +221,21 @@ describe('invokePicked: billing through chat as HIGHLIGHT_MODELS', () => {
   ])('a %i %s refusal costs nothing', async (status, code, expected) => {
     answers = [refusal(status, code)];
     await expect(manager.invoke(request())).resolves.toMatchObject(expected);
+    expect(charged()).toBe(0n);
+    expect(sent).toHaveLength(1);
+  });
+
+  // chat answers 402 for two things that are ours, not the user's: auth could not price or check
+  // the call, or we never published the model's price. A pause would be failed later as "never
+  // resumed" and counted against the user's month.
+  it.each([
+    ['PAYG_PRICING_UNAVAILABLE', 'TRANSIENT', 'HIGHLIGHT_BILLING_UNAVAILABLE'],
+    ['PAYG_MODEL_UNPRICED', 'REFUSED', 'HIGHLIGHT_MODEL_NOT_PRICED'],
+  ])('never pauses the job for our own 402 %s', async (code, kind, errorCode) => {
+    answers = [refusal(402, code)];
+
+    await expect(manager.invoke(request())).resolves.toEqual({ kind, errorCode });
+
     expect(charged()).toBe(0n);
     expect(sent).toHaveLength(1);
   });

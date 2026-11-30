@@ -24,15 +24,33 @@ import { type OcrExtractionOptions, type OcrExtractionResult } from '../types/oc
 
 const logger = new Logger('OcrParserUtility');
 
-let cachedScheduler: Scheduler | undefined;
+// The PROMISE is cached, not the finished pool (2026-11-30). Building takes seconds, and images
+// uploaded together each built their own pool while the first was still starting: every pool but
+// the last was never terminated, and four uploads of one 236 KB image left eight tesseract workers
+// and took the service from 200 MiB to 1,657 MiB.
+let cachedScheduler: Promise<Scheduler> | undefined;
 let cachedWorkerCount = 0;
 
-async function getScheduler(workerCount: number, language: string): Promise<Scheduler> {
+function getScheduler(workerCount: number, language: string): Promise<Scheduler> {
   if (cachedScheduler && cachedWorkerCount === workerCount) {
     return cachedScheduler;
   }
+  const building = buildScheduler(workerCount, language).catch((error: unknown) => {
+    // A pool that failed to start is not kept: the next image builds one again.
+    if (cachedScheduler === building) {
+      cachedScheduler = undefined;
+      cachedWorkerCount = 0;
+    }
+    throw error;
+  });
+  cachedScheduler = building;
+  cachedWorkerCount = workerCount;
+  return building;
+}
+
+async function buildScheduler(workerCount: number, language: string): Promise<Scheduler> {
   logger.debug(
-    `getScheduler: building scheduler workers=${String(workerCount)} language=${language}`,
+    `buildScheduler: building scheduler workers=${String(workerCount)} language=${language}`,
   );
   const scheduler = createScheduler();
   for (let i = 0; i < workerCount; i += 1) {
@@ -54,8 +72,6 @@ async function getScheduler(workerCount: number, language: string): Promise<Sche
     });
     scheduler.addWorker(worker);
   }
-  cachedScheduler = scheduler;
-  cachedWorkerCount = workerCount;
   return scheduler;
 }
 
@@ -129,7 +145,8 @@ export async function extractTextFromImage(
 // Test-only — lets unit tests reset the singleton worker pool between cases.
 export async function __resetOcrSchedulerForTests(): Promise<void> {
   if (cachedScheduler) {
-    await cachedScheduler.terminate();
+    const scheduler = await cachedScheduler.catch(() => null);
+    await scheduler?.terminate();
   }
   cachedScheduler = undefined;
   cachedWorkerCount = 0;

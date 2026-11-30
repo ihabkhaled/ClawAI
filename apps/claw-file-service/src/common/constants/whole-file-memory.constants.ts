@@ -27,3 +27,47 @@ export const WHOLE_FILE_MEMORY_BYPASS_BYTES = 1024 * 1024;
  * budget existed. Below the 150 s nginx allows a request on `/api/v1/files`.
  */
 export const WHOLE_FILE_MEMORY_MAX_WAIT_MS = 90_000;
+
+/*
+ * The paths below held whole files too, with no bound (measured 2026-11-30, six at once, from an
+ * idle service of about 200 MiB; docs/04-backend/service-guide-file.md, "What else holds a whole
+ * file").
+ */
+
+/**
+ * `GET /internal/files/:id/content`: one answer holds the row's text and the JSON built from it
+ * until the reader has it all. Its own budget, so a chat turn never waits behind an upload. Same
+ * size as the budget above. Six reads of 45 MB files with their bytes peaked at 2,091 MiB.
+ */
+export const CONTENT_READ_BUDGET_BYTES = 64 * 1024 * 1024;
+
+/** Below chat-service's 30 s content timeout (`FILE_CONTENT_FETCH_TIMEOUT_MS`). */
+export const CONTENT_READ_MAX_WAIT_MS = 20_000;
+
+/**
+ * Large request bodies. A body is parsed whole (raw bytes, the string, the object) before any route
+ * or guard runs, so nothing inside a route can bound it: every concurrent 60 MB upload added its
+ * own copies. A request that declares this much waits before its body is read, and the unread bytes
+ * stay with the sender. 96 MiB: one body of the largest accepted size (75 MB) or several mid-sized
+ * ones. The bypass lets upload chunks (about 3 MB) and transcription chunks through untouched.
+ */
+export const REQUEST_BODY_BUDGET_BYTES = 96 * 1024 * 1024;
+export const REQUEST_BODY_BYPASS_BYTES = 8 * 1024 * 1024;
+
+/** Below the browser's 30 s upload timeout. */
+export const REQUEST_BODY_MAX_WAIT_MS = 25_000;
+
+/**
+ * Archive expansion writes up to `ZIP_MAX_EXTRACTED_SIZE_MB` (500 MB) into a 1 GiB tmpfs, which is
+ * memory. Three at once filled it: 1,000 MiB of tmpfs, and one archive failed with ENOSPC. One at a
+ * time; an archive inside an archive runs in its parent's turn.
+ */
+export const ARCHIVE_EXPANSION_SLOTS = 1;
+export const ARCHIVE_EXPANSION_MAX_WAIT_MS = 300_000;
+
+/**
+ * Each on-demand video frame request runs ffmpeg (about 100 MiB each; six at once added 621 MiB of
+ * child processes). The wait stays below chat-service's 15 s `VIDEO_FRAMES_FETCH_TIMEOUT_MS`.
+ */
+export const VIDEO_FRAME_SLOTS = 2;
+export const VIDEO_FRAME_SLOT_MAX_WAIT_MS = 8_000;

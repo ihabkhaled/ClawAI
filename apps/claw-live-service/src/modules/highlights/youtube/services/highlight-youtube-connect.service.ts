@@ -168,6 +168,8 @@ export class HighlightYoutubeConnectService {
       ),
       scopes: tokens.scopes,
       consentVersion: state.consentVersion,
+      // Accepted when the sign-in was started with that version, not when Google came back.
+      consentedAt: state.createdAt,
       at: new Date(),
       maxAccounts: HIGHLIGHT_YOUTUBE_MAX_ACCOUNTS,
     });

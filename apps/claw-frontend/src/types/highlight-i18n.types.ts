@@ -38,6 +38,9 @@ export type HighlightsLocaleTranslation = {
     deleteDescription: string;
     deleted: string;
     deleteError: string;
+    spentCovered: string;
+    spentNothing: string;
+    spentUnknown: string;
   };
   gate: { featureOff: string; planBlocked: string; planLink: string };
   wizard: {
@@ -81,6 +84,8 @@ export type HighlightsLocaleTranslation = {
     invalidClipLength: string;
     invalidCategories: string;
     invalidModels: string;
+    narratedNote: string;
+    modelsError: string;
   };
   publish: {
     title: string;
@@ -124,6 +129,8 @@ export type HighlightsLocaleTranslation = {
     visionNeeded: string;
     priceNote: string;
     start: string;
+    covered: string;
+    modelsCovered: string;
   };
   categories: Record<HighlightCategory, string>;
   packs: Record<HighlightCategoryPack, string>;
@@ -150,7 +157,11 @@ export type HighlightsLocaleTranslation = {
     activityTitle: string;
     researchTitle: string;
     judgedBy: string;
-    spent: string;
+    walletCharged: string;
+    walletCovered: string;
+    walletNothing: string;
+    walletUnknown: string;
+    approvedCap: string;
     cancel: string;
     cancelTitle: string;
     cancelDescription: string;
@@ -237,6 +248,7 @@ export type HighlightsLocaleTranslation = {
     changeVisibility: string;
     automaticPrivate: string;
     actionError: string;
+    linkRemoved: string;
   };
   youtube: {
     cardTitle: string;
@@ -355,6 +367,12 @@ export type HighlightsLocaleTranslation = {
     redirectUri: string;
     copyRedirectUri: string;
     appEnabled: string;
+    outOfRange: string;
+    oneOf: string;
+    notBelow: string;
+    notAbove: string;
+    freeOnlyZero: string;
+    defaultPlanOff: string;
   };
   errors: Record<HighlightErrorMessage, string>;
 };

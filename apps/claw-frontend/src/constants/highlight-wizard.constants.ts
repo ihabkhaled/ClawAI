@@ -53,5 +53,8 @@ export const HIGHLIGHT_EXCLUDED_MODEL_BADGES: ReadonlySet<ModelCapabilityBadge> 
   ModelCapabilityBadge.AudioOutput,
 ]);
 
+/** The most models one eligibility request may name (the server's bound). */
+export const HIGHLIGHT_ELIGIBILITY_CHUNK = 200;
+
 /** The estimate is asked for after the last change has settled. */
 export const HIGHLIGHT_ESTIMATE_DEBOUNCE_MS = 500;

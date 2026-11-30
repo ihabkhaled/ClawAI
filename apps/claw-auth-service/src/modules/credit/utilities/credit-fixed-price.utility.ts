@@ -74,6 +74,7 @@ export function finalizeFixedPriceViolation(
     input.cachedPromptTokens,
     input.cacheCreationPromptTokens,
     input.audioPromptTokens,
+    input.cachedAudioPromptTokens,
     input.reasoningTokens,
     input.toolCalls,
     input.searchCalls,

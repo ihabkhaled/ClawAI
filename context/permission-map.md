@@ -9,6 +9,9 @@ services, and by the `useFeatureGates` hook on the frontend.
 
 RBAC roles: **ADMIN, OPERATOR, VIEWER, USER**. Permissions are granted per role;
 admins manage grants via `PUT /api/v1/admin/roles/:id/permissions`.
+A seed default a system role was already offered is never added again, and giving or
+taking `ADMIN_*` / `PLUGINS_ADMIN` needs the super administrator
+([ADR-240](../docs/13-adr/adr-240-a-role-change-is-one-locked-write-that-ends-the-sessions.md)).
 
 ## The 38 permissions (from the manifest)
 
@@ -44,8 +47,8 @@ limiting), `ADMIN_LIVE_MANAGE` (ADMIN-only: sources, capacity, policy, global
 provider budget). Both are seeded in `seed.cjs` and `seed-permissions.cjs`.
 
 **Highlight Studio (2026-11-29)**
-`HIGHLIGHTS_USE` (granted to every USER by default and put back by the add-only
-reconciler at every auth boot, so it is **never the off switch**: the live-service
+`HIGHLIGHTS_USE` (granted to every USER by default; since ADR-240 an admin removal
+stays, but it is still **never the off switch**: the live-service
 policy's `featureEnabled`, `killSwitch` and per-plan `enabled` decide, and fail
 closed; the frontend shows the nav only with `HIGHLIGHTS_USE` and
 `config.featureAvailable`), `ADMIN_HIGHLIGHTS_MANAGE` (ADMIN-only: the Highlight

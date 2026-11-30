@@ -5,14 +5,14 @@ import { RelativeTime } from '@/components/shared/relative-time';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants/routes.constants';
-import { HighlightEnumSection } from '@/enums/highlight.enum';
+import { HighlightEnumSection, HighlightWalletScope } from '@/enums/highlight.enum';
 import type { HighlightJobRowProps } from '@/types/highlight-component.types';
-import { formatMicroUsd } from '@/utilities/credit.utility';
 import {
   formatHighlightDate,
   formatHighlightTime,
   highlightEnumKey,
 } from '@/utilities/highlight-format.utility';
+import { highlightWalletMessage } from '@/utilities/highlight-wallet.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 /** One job in the history list. */
@@ -49,7 +49,7 @@ export function HighlightJobRow({
             })}
           </span>
           <span>
-            {t('highlights.list.spent', { amount: formatMicroUsd(job.chargedMicroUsd, locale) })}
+            {highlightWalletMessage({ job, scope: HighlightWalletScope.LIST, t, locale })}
           </span>
           {job.clipsExpireAt === null ? null : (
             <span>

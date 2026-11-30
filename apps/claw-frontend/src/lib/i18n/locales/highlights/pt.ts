@@ -18,13 +18,16 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     open: 'Abrir',
     untitled: 'Vídeo sem título',
     clipsReady: '{ready} de {requested} cortes prontos',
-    spent: 'Gasto: até {amount}',
+    spent: '{amount} do seu saldo',
     clipsDeletedOn: 'Os cortes são apagados em {date}',
     deleteTitle: 'Excluir este trabalho?',
     deleteDescription:
       'Os cortes e arquivos são removidos e não podem ser recuperados. Vídeos já enviados ao YouTube permanecem lá.',
     deleted: 'O trabalho está sendo excluído.',
     deleteError: 'Não foi possível excluir o trabalho.',
+    spentCovered: 'Pago pela ClawAI',
+    spentNothing: 'Nada do seu saldo',
+    spentUnknown: 'Cobrança indisponível',
   },
   gate: {
     featureOff:
@@ -74,6 +77,9 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     invalidClipLength: 'Use segundos inteiros de {min} a {max}, o menor primeiro.',
     invalidCategories: 'Escolha pelo menos um tipo de momento.',
     invalidModels: 'Escolha pelo menos {min} modelos para continuar.',
+    narratedNote:
+      'Os clipes funcionam melhor em vídeos narrados. Em falas sem roteiro, como entrevistas, podcasts ou programas ao vivo, um clipe pode começar ou terminar no meio de uma frase.',
+    modelsError: 'Não foi possível carregar a lista de modelos que você pode usar.',
   },
   publish: {
     title: 'Enviar ao meu YouTube (opcional)',
@@ -123,6 +129,8 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     visionNeeded: 'Pelo menos {vision} dos seus modelos precisam ver imagens.',
     priceNote: 'Você paga apenas pelo trabalho feito.',
     start: 'Começar',
+    covered: 'A ClawAI paga este vídeo, incluindo os juízes de IA. Nada é descontado do seu saldo.',
+    modelsCovered: 'A ClawAI paga os juízes de IA. Este preço é pelo processamento do vídeo.',
   },
   categories: {
     VIRAL_POTENTIAL: 'Potencial de viralizar',
@@ -253,11 +261,10 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     activityTitle: 'Agora:',
     researchTitle: 'O que a pesquisa encontrou',
     judgedBy: 'Avaliado por:',
-    spent: 'Até {amount} gastos de {cap} autorizados',
     cancel: 'Cancelar trabalho',
     cancelTitle: 'Cancelar este trabalho?',
     cancelDescription:
-      'O trabalho para. O que já foi feito é cobrado. Os cortes prontos continuam disponíveis.',
+      'O trabalho é interrompido. O que já foi feito não é reembolsado. Os clipes prontos continuam disponíveis.',
     cancelConfirm: 'Parar o trabalho',
     cancelError: 'Não foi possível cancelar o trabalho.',
     pausedTitle: 'O trabalho está pausado',
@@ -271,6 +278,11 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     failedTitle: 'Este trabalho não terminou',
     partialNote:
       'Só {ready} de {requested} cortes foram bons o bastante. Nunca colocamos momentos fracos para completar o número.',
+    walletCharged: 'Descontado do seu saldo até agora: {amount}',
+    walletCovered: 'A ClawAI paga este vídeo. Nada é descontado do seu saldo.',
+    walletNothing: 'Nada foi descontado do seu saldo.',
+    walletUnknown: 'Não é possível ler a cobrança do saldo agora.',
+    approvedCap: 'Máximo que você aprovou: {cap}',
   },
   clips: {
     title: 'Seus cortes',
@@ -345,6 +357,8 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     changeVisibility: 'Mudar a visibilidade antes de o envio começar',
     automaticPrivate: 'Privado: os envios automáticos são sempre privados.',
     actionError: 'Não foi possível alterar o envio.',
+    linkRemoved:
+      'A ClawAI excluiu o link salvo deste vídeo, porque dados do YouTube só podem ser mantidos por 30 dias sem verificação. Procure-o no YouTube Studio.',
   },
   youtube: {
     cardTitle: 'Envio ao YouTube (opcional)',
@@ -391,7 +405,7 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     columnStatus: 'Situação',
     columnPlatform: 'Plataforma',
     columnProgress: 'Progresso',
-    columnCharged: 'Cobrado',
+    columnCharged: 'Contado no máximo aprovado',
     columnCreated: 'Criado em',
     stop: 'Parar',
     stopTitle: 'Parar este trabalho?',
@@ -452,7 +466,7 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     chainRemove: 'Remover modelo',
     noteLabel: 'Nota sobre esta alteração (opcional)',
     save: 'Salvar',
-    invalidValues: 'Alguns valores não são números válidos.',
+    invalidValues: 'Alguns valores não são permitidos. Verifique os campos marcados.',
     conflict: 'A política mudou durante a edição. Recarregue e tente de novo.',
     rollbackLabel: 'Voltar para a versão número',
     rollback: 'Reverter',
@@ -465,6 +479,12 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     redirectUri: 'Endereço de redirecionamento a cadastrar no Google',
     copyRedirectUri: 'Copiar endereço',
     appEnabled: 'Usar este app',
+    outOfRange: 'Digite um número de {min} a {max}.',
+    oneOf: 'Use um destes valores: {values}.',
+    notBelow: 'Não pode ser menor que “{field}”.',
+    notAbove: 'Não pode ser maior que “{field}”.',
+    freeOnlyZero: 'Somente o plano gratuito pode ter preço zero.',
+    defaultPlanOff: 'O plano padrão deve continuar desativado.',
   },
   errors: {
     featureDisabled: 'O Estúdio de destaques está desligado no momento.',
@@ -518,5 +538,6 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     youtubeLimit: 'O limite de envios do YouTube foi atingido. Tentaremos depois.',
     youtubeRejected: 'O YouTube não aceitou o envio.',
     unknown: 'Algo deu errado. Tente novamente.',
+    dailyProbeLimit: 'Você verificou links de vídeo demais hoje. Tente novamente amanhã.',
   },
 };

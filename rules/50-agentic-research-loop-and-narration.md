@@ -23,7 +23,8 @@ the frontend `NarrationLog`.
    the plan's research unlock.
 3. **A link the user wrote is opened** — unless the site refused it.
    `parseResearchPlan` overrules a planner that says "answer" or "search" when
-   the user wrote a URL; do not relax this to trust the model. What "opened"
+   the user wrote a URL; do not relax this to trust the model. The reverse also
+   holds (item 12): an address the model ADDS needs proof. What "opened"
    means is bounded by research-service's fetch invariants (ADR-121): robots.txt
    is honoured on every fetch (a Disallow is a 403 `FETCH_ROBOTS_DISALLOWED`,
    and the failure is narrated as `RESEARCH_FAILED`, never retried another way; a
@@ -58,12 +59,15 @@ the frontend `NarrationLog`.
 8a. **A down gate still obeys a plain order to search.** When no classifier or planner
 answers, `isExplicitWebRequest` (a lookup verb AND a web word, or "google it") turns
 `needsWeb` to yes and `plan` to a search of the user's own words. It is a backstop for
-an outage, never a second detector: a model verdict, yes or no, always wins. Without it
+an outage, never a second detector: a model verdict, yes or no, always wins (until
+2026-11-30 the phrase match overruled a unanimous council "no" and searched the web for "paraphrase: we search the
+web ..."; the council, planner and gate PROMPTS now say that an order to search needs research and that words inside
+text to translate or rewrite are not an order). Without it
 the model answers "I cannot search the internet" to "please search internet for X".
 
 8b. **A council decides first** ([ADR-223](../docs/13-adr/adr-223-harness-council-decides-research.md)). When the admin's
 `HARNESS_COUNCIL` role has members, they are asked in parallel and the majority decides `needsWeb` and the depth;
-`plan` keeps the planner's query and URLs but follows the majority. A user's link and a plain order to search are never
+`plan` keeps the planner's query and URLs but follows the majority. A user's link is never
 overruled. The single-model gate is the fallback, never removed.
 
 8c. **Depth sizes the run; rounds fill the gaps** ([ADR-224](../docs/13-adr/adr-224-evidence-store-multi-query-and-research-rounds.md)).
@@ -109,7 +113,22 @@ is an adapter with its host on the allow-list and a parser test.
     research-service's internal fetch route (robots, SSRF, escalation tiers apply) and never
     falls back to a hosted fetch (ADR-121 addendum 4).
 
+12. **Code decides which addresses may be fetched** ([ADR-239](../docs/13-adr/adr-239-code-decides-which-addresses-research-may-open.md)).
+    A model-written URL is fetched only with proof from outside the model: the user typed it, a search or a read page
+    returned it, or it is the platform's `PUBLIC_SITE_URL` (`research-url-provenance.utility.ts`). An assistant's own
+    text proves nothing. The planner's unproven URL is dropped, the plan searches, and its sentence about reading it is
+    not shown. The `web_fetch` tool applies the same proof over what the model was given (user turns, system prompt,
+    fenced web results, crawled pages, stored research) and refuses otherwise, telling the model to `web_search`. A domain
+    the user typed proves its front page, never a path under it. A new path from model output to a fetch applies this
+    check in the same change.
+
+13. **A model decides every AUTO research** (rule 67). Compare and the labs ask the same gate as chat
+    (`ResearchEnricherManager.resolveMode`), and the platform's own site is read only after a model confirms the question
+    is about this app (`confirmsPlatformQuestion`). Word and phrase lists decide only when no model answers.
+
 ## Prohibited
+
+- Fetching a URL because a model wrote it.
 
 - A URL regex outside `url-detection.utility.ts`.
 - Forwarding a user token to research-service from chat.
@@ -124,25 +143,27 @@ is an adapter with its host on the allow-list and a parser test.
 
 ## Enforcement
 
-| Mechanism | What it checks                                                                                                                                                                |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit      | `packages/shared-utilities/src/url-detection/__tests__/url-detection.utility.spec.ts` — bare domains, and every false-positive class (files, properties, versions, emails)    |
-| Unit      | `research-plan.utility.spec.ts` — null on unusable replies, user URLs never dropped, bounds                                                                                   |
-| Unit      | `research-gate.service.spec.ts` — the walk moves on after a bad reply; outage still crawls the user's link                                                                    |
-| Unit      | `research-orchestrator.manager.spec.ts` — crawl → back to AI → search only when asked; failures narrated                                                                      |
-| Unit      | `research-orchestrator-rounds.manager.spec.ts` — rounds stop on done / no new query / nothing new / cap / budget / Stop; Stop carried to the answer; query budget per depth   |
-| Unit      | `research-gap-check.utility.spec.ts` + `research-request.utility.spec.ts` — gap-check replies (fenced, truncated, junk); request fields sent only when set                    |
-| Unit      | research-service `platform-adapters.spec.ts` + `research-platform.service.spec.ts` + `keyword-query.utility.spec.ts` — allow-listed hosts only, parsers, admin rules          |
-| Unit      | `stream-cancellation.service.spec.ts` — a carried Stop starts the next run aborted, once; a replaced run is never carried                                                     |
-| Unit      | research-service `research-engine.spec.ts` + `search-engine-cache.spec.ts` — depth budgets, expansion only on expansion providers, fusion, cache hit = no unit, thread memory |
-| Live      | `scripts/qa-lab/research-eval/` — 336-case, 26-language decision and citation evaluation (README there)                                                                       |
-| Unit      | `context-assembly-evidence-fit.spec.ts` — a 150-page crawl fits a 16k model, dropped pages are announced, history budget stays above 0                                        |
-| Unit      | `site-crawl.manager.spec.ts` — link hops fill a large budget on a site with no sitemap; ceiling 200                                                                           |
-| Unit      | `auto-research-resolution.spec.ts` — plan gate before everything, including a URL                                                                                             |
-| Unit      | `research-progress-bridge.service.spec.ts` — one dedupe key per tick across replicas                                                                                          |
-| Unit      | `research-client.utility.spec.ts` — internal route, service token, no user bearer                                                                                             |
-| Unit      | `research-fetch-provenance.utility.spec.ts` + `evidence-builder.spec.ts` (`fetchProvenanceOf`) — provenance is kind/outcome only, capped, absent on cache hits                |
-| Unit      | `escalation-policy.utility.spec.ts` — refusals stop, captcha/429/404 go archive-only, FlareSolverr only after a JS challenge                                                  |
-| Unit      | `fetch-strategy-orchestrator.service.spec.ts` — attempt ceiling, wall clock, thin fallback, `fetch.served` line has no query string                                           |
-| Unit      | `fetch.service.escalation.spec.ts` + `robots-policy.service.spec.ts` — robots Disallow refuses before any strategy; RFC 9309 wildcards                                        |
-| Live      | [skills/verify-the-research-loop-live.md](../skills/verify-the-research-loop-live.md) · [skills/add-a-fetch-strategy.md](../skills/add-a-fetch-strategy.md) (live tier proof) |
+| Mechanism | What it checks                                                                                                                                                                                                                                    |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit      | `packages/shared-utilities/src/url-detection/__tests__/url-detection.utility.spec.ts` — bare domains, and every false-positive class (files, properties, versions, emails)                                                                        |
+| Unit      | `research-plan.utility.spec.ts` — null on unusable replies, user URLs never dropped, bounds                                                                                                                                                       |
+| Unit      | `research-plan-provenance.utility.spec.ts`, `research-url-provenance.utility.spec.ts`, `research-gate-provenance.spec.ts`, `chat-execution-crawl-retrieval.manager.spec.ts` — invented addresses are dropped or refused; given links are followed |
+| Unit      | `research-enricher-auto.manager.spec.ts`, `harness-council.spec.ts` — AUTO asks a model on labs; words inside text never overrule the council                                                                                                     |
+| Unit      | `research-gate.service.spec.ts` — the walk moves on after a bad reply; outage still crawls the user's link                                                                                                                                        |
+| Unit      | `research-orchestrator.manager.spec.ts` — crawl → back to AI → search only when asked; failures narrated                                                                                                                                          |
+| Unit      | `research-orchestrator-rounds.manager.spec.ts` — rounds stop on done / no new query / nothing new / cap / budget / Stop; Stop carried to the answer; query budget per depth                                                                       |
+| Unit      | `research-gap-check.utility.spec.ts` + `research-request.utility.spec.ts` — gap-check replies (fenced, truncated, junk); request fields sent only when set                                                                                        |
+| Unit      | research-service `platform-adapters.spec.ts` + `research-platform.service.spec.ts` + `keyword-query.utility.spec.ts` — allow-listed hosts only, parsers, admin rules                                                                              |
+| Unit      | `stream-cancellation.service.spec.ts` — a carried Stop starts the next run aborted, once; a replaced run is never carried                                                                                                                         |
+| Unit      | research-service `research-engine.spec.ts` + `search-engine-cache.spec.ts` — depth budgets, expansion only on expansion providers, fusion, cache hit = no unit, thread memory                                                                     |
+| Live      | `scripts/qa-lab/research-eval/` — 336-case, 26-language decision and citation evaluation (README there)                                                                                                                                           |
+| Unit      | `context-assembly-evidence-fit.spec.ts` — a 150-page crawl fits a 16k model, dropped pages are announced, history budget stays above 0                                                                                                            |
+| Unit      | `site-crawl.manager.spec.ts` — link hops fill a large budget on a site with no sitemap; ceiling 200                                                                                                                                               |
+| Unit      | `auto-research-resolution.spec.ts` — plan gate before everything, including a URL                                                                                                                                                                 |
+| Unit      | `research-progress-bridge.service.spec.ts` — one dedupe key per tick across replicas                                                                                                                                                              |
+| Unit      | `research-client.utility.spec.ts` — internal route, service token, no user bearer                                                                                                                                                                 |
+| Unit      | `research-fetch-provenance.utility.spec.ts` + `evidence-builder.spec.ts` (`fetchProvenanceOf`) — provenance is kind/outcome only, capped, absent on cache hits                                                                                    |
+| Unit      | `escalation-policy.utility.spec.ts` — refusals stop, captcha/429/404 go archive-only, FlareSolverr only after a JS challenge                                                                                                                      |
+| Unit      | `fetch-strategy-orchestrator.service.spec.ts` — attempt ceiling, wall clock, thin fallback, `fetch.served` line has no query string                                                                                                               |
+| Unit      | `fetch.service.escalation.spec.ts` + `robots-policy.service.spec.ts` — robots Disallow refuses before any strategy; RFC 9309 wildcards                                                                                                            |
+| Live      | [skills/verify-the-research-loop-live.md](../skills/verify-the-research-loop-live.md) · [skills/add-a-fetch-strategy.md](../skills/add-a-fetch-strategy.md) (live tier proof)                                                                     |

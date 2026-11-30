@@ -123,7 +123,17 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
     refusal pauses the job with `CREDITS` (there is no separate quota reason).
   - `withFixedCharge(charge, work, dueFor)` reserves and holds the whole price and settles what `dueFor` says is due for
     the work, never more than the hold. auth finalizes `min(stated, held)`.
+  - **Free: ClawAI pays the picks (owner 2026-11-30).** The job's pinned plan decides
+    (`isHighlightPlatformPaidPlan`): `HighlightPlatformPickManager` dials the provider with the platform's key, never
+    chat (no wallet, no token quota), re-admits the pick on every call, stops at the daily budget and at 3 dials per
+    request id, records `highlight_provider_costs` (`pick:<id>#…`) and **never pauses** and never touches
+    `charged_micro_usd`. Only providers a policy chain names are callable, so admission refuses the rest for Free; Free
+    picks are capped at `minPickedModels`; the estimate shows Free nothing. Keep paid billing on the chat path.
+  - **A user is shown `walletChargeMicroUsd` only** (auth ledger via `POST internal/credit/job-debits`, null when
+    unreadable). `chargedMicroUsd` includes reserved maximums: never label it spend.
+  - chat's 402 `PAYG_PRICING_UNAVAILABLE` and `PAYG_MODEL_UNPRICED` are OUR faults: retried / refused, never a pause.
   - Picks need the plan (PRIMARY and COMPARE, cost class), exposure and a published price (a stand-in rate is refused).
+    The picker asks `POST /highlights/models/eligibility`, which is this same admission.
     An invalid pick reply is asked for once more (`<requestId>:repair`); both calls are counted. Platform calls stop at
     `platformDailyBudgetMicroUsd`; a call of unknown cost counts 50,000 micro-USD there, never zero.
 - **Two production containers, one image** (`live-service` `LIVE_ROLE=api`; `highlight-worker` `LIVE_ROLE=highlight-worker`,
@@ -193,7 +203,8 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
   (`PublicationPort.enqueueForJob`, so it must be idempotent), publishes `highlight.job_finished` and the notification,
   retries each minute and gives up after a day.
 - **Policy** (`highlights/policy`): `highlightPolicySchema` is strict at every level and annotated with
-  `HighlightPolicyConfig`. `defaultPlan` must stay disabled, the `admin` row is required, only `free` may be enabled at
+  `HighlightPolicyConfig`. Every number's range is in `HIGHLIGHT_POLICY_BOUNDS`, which builds the schema and is sent
+  to the admin editor: change a bound there. The editor mirrors the two-field rules: change both. `defaultPlan` must stay disabled, the `admin` row is required, only `free` may be enabled at
   a zero price, no fixed hold or job approval passes 100 USD. Add a policy key in the type, the schema and the seed
   together. A publish and a rollback each write a new version (the audit record).
 - **Deletion and retention** (`highlights/retention`): purge writes the tombstone and deletes rows first (fenced), then
@@ -241,8 +252,13 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
   change a video after upload (`videos.update`), delete one or upload captions.
 - **Secrets** are sealed with `encryptWithAad`, each bound to its row; access tokens stay in memory. Google bodies,
   tokens, codes and session URLs are never logged. Endpoints are constants (specs override the DI token).
+- **YouTube data ages out (policy III.E.4, 30 days).** A stored `video_id` is re-read weekly and deleted when YouTube
+  no longer lists it or after 25 days unconfirmed (`HighlightYoutubeVideoDataService`); deletion runs also without
+  `ENCRYPTION_KEY`. `video_id_removed_at` keeps the upload from ever being resent: test
+  `wasHighlightVideoReceived`, never `videoId` alone. Any new column holding YouTube API data needs the same rule.
 - **Grant upkeep.** A disconnect deletes the channel's uploads at once; a failed revoke keeps a `REVOKED` row (there
-  `last_verified_at` = disconnected at, `refresh_lease_expires_at` = next try) for at most 7 days. Channels are checked
+  `last_verified_at` = disconnected at, `refresh_lease_expires_at` = next try) for at most 6 days (deletion is due
+  within 7). Channels are checked
   weekly and disconnected after 25 days without a good check. Never throttle that check on `updated_at`: every token
   refresh writes the row.
 - Specs: `youtube/__tests__` (the real module over HTTP against `support/fake-google.ts`; the database is a fake, so
@@ -353,7 +369,8 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
   folder-size and 180 s stall watchdog; works in `download.part-<generation>/`, keeps only `source.<ext>`.
   A failed download restarts from zero (no resume).
 - **Probe** (`POST /highlights/sources/probe`): feature gate, denied platform before any fetch, caller plan length
-  (a disabled plan may probe), one per user and three per replica, 6 a minute; no 60-a-day cap yet. The token is
+  (a disabled plan may probe), one per user and three per replica, 6 a minute and 60 per user per UTC day (counted in
+  Redis just before the read, refused probes included; an unavailable counter refuses). The token is
   HMAC-signed with a key derived from `JWT_SECRET` (the worker never signs or reads one).
 - **Stages** PREFLIGHT (re-probe, reserve disk), ACQUIRE (download, verify, SOURCE asset; reused on replay), SCAN
   (`bucket:N`, 300 s each, signals plus sweep sheets `work/<jobId>/sheets-<N>/sheet-<i>.jpg`; the unit result holds

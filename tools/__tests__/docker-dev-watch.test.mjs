@@ -69,7 +69,8 @@ test('every development backend service enables cross-platform polling watchers'
       manifest.scripts.dev,
       /nodemon --legacy-watch --polling-interval 2000 --watch src/u,
     );
-    assert.match(manifest.scripts.dev, /--exec "npm run build && node dist\/main\.js"/u);
+    // The full shape of the script is dev-server-single-process.test.mjs.
+    assert.match(manifest.scripts.dev, / \.\.\/\.\.\/tools\/dev\/serve-dev\.mjs$/u);
     assert.ok(
       block
         .split(/\r?\n/u)

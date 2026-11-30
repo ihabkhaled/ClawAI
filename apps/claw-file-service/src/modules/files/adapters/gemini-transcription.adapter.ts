@@ -119,6 +119,14 @@ export const transcribeWithGemini = async (
           completionTokens: reported.completionTokens,
           cachedPromptTokens: reported.cachedPromptTokens,
           reasoningTokens: reported.reasoningTokens,
+          // Both settlements read this object, so a field left out here is billed at the TEXT
+          // rate: the AUDIO count is what puts the clip on the model's audio rate.
+          ...(reported.audioPromptTokens === undefined
+            ? {}
+            : { audioPromptTokens: reported.audioPromptTokens }),
+          ...(reported.cachedAudioPromptTokens === undefined
+            ? {}
+            : { cachedAudioPromptTokens: reported.cachedAudioPromptTokens }),
         },
       };
 };

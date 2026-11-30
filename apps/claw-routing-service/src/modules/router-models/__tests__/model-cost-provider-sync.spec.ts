@@ -30,6 +30,7 @@ const record = (overrides: Partial<ModelCostVersion> = {}): ModelCostVersion =>
     outputPerMillionMicroUsd: 10_000_000n,
     cachedInputPerMillionMicroUsd: 1_250_000n,
     audioInputPerMillionMicroUsd: null,
+    cachedAudioInputPerMillionMicroUsd: null,
     cacheWritePerMillionMicroUsd: 3_000_000n,
     reasoningPerMillionMicroUsd: null,
     imagePerUnitMicroUsd: null,
@@ -75,6 +76,7 @@ describe('buildSyncedPriceInput', () => {
       outputPerMillionMicroUsd: 10_400_000n,
       cachedInputPerMillionMicroUsd: 1_250_000n,
       audioInputPerMillionMicroUsd: null,
+      cachedAudioInputPerMillionMicroUsd: null,
       cacheWritePerMillionMicroUsd: 3_000_000n,
       costClass: 'PREMIUM',
     });
@@ -83,7 +85,8 @@ describe('buildSyncedPriceInput', () => {
   it('creates a priced row when none exists', () => {
     const built = buildSyncedPriceInput(prices(), null);
 
-    expect(built).toMatchObject({ costClass: 'STANDARD', inputPerMillionMicroUsd: 2_600_000n });
+    // $10.40 per million output is PREMIUM by the seed's own bands ($6 to under $40).
+    expect(built).toMatchObject({ costClass: 'PREMIUM', inputPerMillionMicroUsd: 2_600_000n });
   });
 
   it('never replaces an administrator override', () => {

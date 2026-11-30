@@ -10,7 +10,8 @@ import { validatePasswordStrength } from '../service.utilities/password-policy.u
 import { verifyPassword } from '@common/utilities';
 import { updateUserSchema } from '../dto/update-user.dto';
 import { type AuthEmailAdapter } from '../../auth/adapters/auth-email.adapter';
-import { type RolesService } from '../../roles/services/roles.service';
+import { type RbacAuditService } from '../../roles/services/rbac-audit.service';
+import { type UserRoleRepository } from '../repositories/user-role.repository';
 import { type PlansRepository } from '../../plans/repositories/plans.repository';
 import { type SessionRevocationCacheService } from '../../auth/services/session-revocation-cache.service';
 
@@ -98,7 +99,8 @@ describe('UsersService', () => {
   let repository: ReturnType<typeof mockRepository>;
   let rabbitMQ: ReturnType<typeof mockRabbitMQ>;
   let authEmailAdapter: { sendTemporaryPassword: Mock };
-  let rolesService: { getRoleIdBySlug: Mock };
+  let userRoles: { createWithRole: Mock; changeRole: Mock };
+  let rbacAudit: { recordRoleAssignment: Mock };
   let plansRepository: {
     findDefault: Mock;
     assignDefaultPlan: Mock;
@@ -111,7 +113,8 @@ describe('UsersService', () => {
     repository = mockRepository();
     rabbitMQ = mockRabbitMQ();
     authEmailAdapter = { sendTemporaryPassword: vi.fn() };
-    rolesService = { getRoleIdBySlug: vi.fn().mockResolvedValue('role-1') };
+    userRoles = { createWithRole: vi.fn(), changeRole: vi.fn() };
+    rbacAudit = { recordRoleAssignment: vi.fn() };
     plansRepository = {
       findDefault: vi.fn().mockResolvedValue(null),
       assignDefaultPlan: vi.fn(),
@@ -125,10 +128,11 @@ describe('UsersService', () => {
       repository as unknown as UsersRepository,
       rabbitMQ as unknown as RabbitMQService,
       authEmailAdapter as unknown as AuthEmailAdapter,
-      rolesService as unknown as RolesService,
       plansRepository as unknown as PlansRepository,
       userDeletionOutbox,
       { revoke: revokeCache } as unknown as SessionRevocationCacheService,
+      userRoles as unknown as UserRoleRepository,
+      rbacAudit as unknown as RbacAuditService,
     );
   });
 
@@ -378,17 +382,26 @@ describe('UsersService', () => {
       repository.findById.mockResolvedValue({ ...mockUser, isSuperAdmin: true });
 
       await expect(
-        service.changeRole('super-admin', UserRole.USER, 'admin-1'),
+        service.changeRole('super-admin', { role: UserRole.USER }, 'admin-1'),
       ).rejects.toMatchObject({ code: 'SUPER_ADMIN_IMMUTABLE' });
-      expect(repository.updateById).not.toHaveBeenCalled();
+      expect(userRoles.changeRole).not.toHaveBeenCalled();
     });
 
     it('should change role and publish event', async () => {
       const updated = { ...mockUser, role: UserRole.OPERATOR };
       repository.findById.mockResolvedValue(mockUser);
-      repository.updateById.mockResolvedValue(updated);
+      userRoles.changeRole.mockResolvedValue({
+        user: updated,
+        before: { role: UserRole.VIEWER, roleId: null, roleSlug: null, permissions: [] },
+        after: { role: UserRole.OPERATOR, roleId: 'r', roleSlug: 'USER', permissions: [] },
+        changed: true,
+        revokedSessionIds: ['s0'],
+      });
 
-      const result = await service.changeRole('user-1', UserRole.OPERATOR, 'admin-1');
+      const result = await service.changeRole('user-1', { role: UserRole.OPERATOR }, 'admin-1');
+
+      // The ids closed in the transaction, plus any a racing refresh opened.
+      expect(revokeCache).toHaveBeenCalledWith(['s0', 's1', 's2']);
 
       expect(result.role).toBe(UserRole.OPERATOR);
       expect(rabbitMQ.publish).toHaveBeenCalledWith(
@@ -405,9 +418,9 @@ describe('UsersService', () => {
     it('should throw EntityNotFoundException if user not found', async () => {
       repository.findById.mockResolvedValue(null);
 
-      await expect(service.changeRole('nonexistent', UserRole.ADMIN, 'admin-1')).rejects.toThrow(
-        EntityNotFoundException,
-      );
+      await expect(
+        service.changeRole('nonexistent', { role: UserRole.ADMIN }, 'admin-1'),
+      ).rejects.toThrow(EntityNotFoundException);
     });
   });
 
@@ -460,12 +473,15 @@ describe('UsersService', () => {
     it('creates user, persists hash, and publishes USER_CREATED', async () => {
       repository.findByEmail.mockResolvedValue(null);
       repository.findByUsername.mockResolvedValue(null);
-      repository.create.mockResolvedValue({
-        ...mockUser,
-        id: 'new-1',
-        email: 'new@b.c',
-        username: 'newuser',
-        role: UserRole.OPERATOR,
+      userRoles.createWithRole.mockResolvedValue({
+        user: {
+          ...mockUser,
+          id: 'new-1',
+          email: 'new@b.c',
+          username: 'newuser',
+          role: UserRole.OPERATOR,
+        },
+        after: { role: UserRole.OPERATOR, roleId: 'r', roleSlug: 'USER', permissions: [] },
       });
 
       const result = await service.create(
@@ -482,19 +498,21 @@ describe('UsersService', () => {
       );
 
       expect(result.id).toBe('new-1');
-      expect(repository.create).toHaveBeenCalledWith(
+      expect(userRoles.createWithRole).toHaveBeenCalledWith(
         expect.objectContaining({
-          email: 'new@b.c',
-          username: 'newuser',
-          firstName: 'Ada',
-          lastName: 'Lovelace',
-          phone: '+441234567890',
-          role: UserRole.OPERATOR,
-          status: 'ACTIVE',
-          mustChangePassword: true,
+          selection: { role: UserRole.OPERATOR },
+          data: expect.objectContaining({
+            email: 'new@b.c',
+            username: 'newuser',
+            firstName: 'Ada',
+            lastName: 'Lovelace',
+            phone: '+441234567890',
+            status: 'ACTIVE',
+            mustChangePassword: true,
+          }),
         }),
       );
-      const calledArgs = repository.create.mock.calls[0]?.[0];
+      const calledArgs = userRoles.createWithRole.mock.calls[0]?.[0].data;
       expect(calledArgs.passwordHash).not.toBe('StrongPass1'); // must be hashed
       expect(rabbitMQ.publish).toHaveBeenCalledWith(
         EventPattern.USER_CREATED,
@@ -1002,19 +1020,24 @@ describe('UsersService', () => {
         service.updateUser('admin-2', { role: UserRole.ADMIN }, 'admin-2'),
       ).rejects.toMatchObject({ code: 'SUPER_ADMIN_REQUIRED' });
       expect(repository.updateById).not.toHaveBeenCalled();
+      expect(userRoles.changeRole).not.toHaveBeenCalled();
     });
 
     it('lets the super administrator promote someone through PATCH /users/:id', async () => {
       actorIsSuperAdmin(repository, mockUser);
       repository.findByUsername.mockResolvedValue(null);
-      repository.updateById.mockResolvedValue({ ...mockUser, role: UserRole.ADMIN });
+      userRoles.changeRole.mockResolvedValue({
+        user: { ...mockUser, role: UserRole.ADMIN },
+        changed: false,
+      });
 
       await service.updateUser('user-1', { role: UserRole.ADMIN }, SUPER_ADMIN_ID);
 
-      expect(repository.updateById).toHaveBeenCalledWith(
-        'user-1',
-        expect.objectContaining({ role: UserRole.ADMIN }),
+      expect(userRoles.changeRole).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 'user-1', selection: { role: UserRole.ADMIN } }),
       );
+      // The role never goes through the plain column write, which cannot move role_id.
+      expect(repository.updateById).not.toHaveBeenCalled();
     });
 
     it('refuses a non-super administrator creating another administrator', async () => {
@@ -1031,7 +1054,7 @@ describe('UsersService', () => {
           'admin-2',
         ),
       ).rejects.toMatchObject({ code: 'SUPER_ADMIN_REQUIRED' });
-      expect(repository.create).not.toHaveBeenCalled();
+      expect(userRoles.createWithRole).not.toHaveBeenCalled();
     });
 
     it('refuses a non-super administrator deactivating another administrator', async () => {

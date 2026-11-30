@@ -19,6 +19,7 @@ import {
   type HighlightEstimateResponse,
   type HighlightJobDetail,
   type HighlightJobListResponse,
+  type HighlightModelEligibilityResponse,
   Permission,
 } from '@claw/shared-types';
 import { Throttle } from '@nestjs/throttler';
@@ -26,6 +27,7 @@ import { Throttle } from '@nestjs/throttler';
 import { ZodValidationPipe } from '../../../../app/pipes/zod-validation.pipe';
 import {
   HIGHLIGHT_CREATE_THROTTLE,
+  HIGHLIGHT_ELIGIBILITY_THROTTLE,
   HIGHLIGHT_ESTIMATE_THROTTLE,
 } from '../constants/highlight-job.constants';
 import {
@@ -34,6 +36,7 @@ import {
   highlightEstimateBodySchema,
   highlightIdParamSchema,
   highlightJobListQuerySchema,
+  highlightModelEligibilityBodySchema,
   highlightResumeBodySchema,
 } from '../dto/highlight-job.dto';
 import { HighlightErrorFilter } from '../../shared/filters/highlight-error.filter';
@@ -46,6 +49,7 @@ import type {
   HighlightCreateJobBody,
   HighlightEstimateBody,
   HighlightJobListQuery,
+  HighlightModelEligibilityBody,
   HighlightResumeBody,
 } from '../types/highlight-job-requests.types';
 
@@ -70,6 +74,17 @@ export class HighlightJobsController {
     @Body(new ZodValidationPipe(highlightEstimateBodySchema)) body: HighlightEstimateBody,
   ): Promise<HighlightEstimateResponse> {
     return this.quotes.estimate(user.id, body);
+  }
+
+  @Post('models/eligibility')
+  @HttpCode(HttpStatus.OK)
+  @Throttle(HIGHLIGHT_ELIGIBILITY_THROTTLE)
+  eligibility(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(highlightModelEligibilityBodySchema))
+    body: HighlightModelEligibilityBody,
+  ): Promise<HighlightModelEligibilityResponse> {
+    return this.quotes.eligibility(user.id, body.models);
   }
 
   @Post('jobs')

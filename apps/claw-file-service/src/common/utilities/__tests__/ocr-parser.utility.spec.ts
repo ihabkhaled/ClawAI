@@ -110,6 +110,36 @@ describe('extractTextFromImage', () => {
     expect(tesseract.createWorker).toHaveBeenCalledTimes(2);
   });
 
+  // 2026-11-30: four images uploaded together built four pools (eight workers); three leaked.
+  it('builds one pool when images arrive together, before the first pool is ready', async () => {
+    addJob.mockImplementation(() => Promise.resolve(buildRecognizeResult('text', [80])));
+
+    await Promise.all(
+      ['a', 'b', 'c', 'd'].map((name) =>
+        extractTextFromImage(Buffer.from(name), 'image/png', DEFAULT_OPTS),
+      ),
+    );
+
+    expect(tesseract.createScheduler).toHaveBeenCalledTimes(1);
+    expect(tesseract.createWorker).toHaveBeenCalledTimes(2);
+    expect(addJob).toHaveBeenCalledTimes(4);
+  });
+
+  it('builds a pool again after one failed to start', async () => {
+    addJob.mockImplementation(() => Promise.resolve(buildRecognizeResult('text', [80])));
+    tesseract.createWorker.mockImplementationOnce(async () => {
+      throw new Error('language data missing');
+    });
+
+    await expect(extractTextFromImage(Buffer.from('a'), 'image/png', DEFAULT_OPTS)).rejects.toThrow(
+      'language data missing',
+    );
+    const result = await extractTextFromImage(Buffer.from('b'), 'image/png', DEFAULT_OPTS);
+
+    expect(result.text).toBe('text');
+    expect(tesseract.createScheduler).toHaveBeenCalledTimes(2);
+  });
+
   it('throws a clear OCR-timeout error when recognise exceeds the configured timeout', async () => {
     // Never-resolving job so the timeout wins the race.
     addJob.mockImplementation(() => new Promise(() => {}));

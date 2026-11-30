@@ -1,11 +1,13 @@
 import type {
   HighlightClipView,
   HighlightConfigResponse,
+  HighlightEstimateResponse,
   HighlightJobDetail,
   HighlightJobSummary,
   HighlightPublicationView,
   HighlightResearchNoteView,
   HighlightStageView,
+  HighlightVisibility,
 } from '@claw/shared-types';
 
 import type { HighlightDeclarationAnswer, HighlightPublishBlocker } from '@/enums/highlight.enum';
@@ -109,5 +111,20 @@ export type HighlightPublishDialogProps = HighlightPublishDialogInput;
 export type HighlightClipEditFormProps = {
   clip: HighlightClipView;
   edit: UseHighlightClipEditResult;
+  t: TranslateFunction;
+};
+
+export type HighlightNarratedNoteProps = { t: TranslateFunction };
+
+export type HighlightApprovalFieldProps = {
+  estimate: HighlightEstimateResponse;
+  start: HighlightWizardStepProps['wizard']['start'];
+  t: TranslateFunction;
+  locale: string;
+};
+
+export type HighlightPublicationVisibilityProps = {
+  publication: HighlightPublicationView;
+  onChange: (visibility: HighlightVisibility) => void;
   t: TranslateFunction;
 };

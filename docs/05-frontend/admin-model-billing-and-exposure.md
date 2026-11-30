@@ -100,6 +100,18 @@ shows and edits it:
 - Money still moves by string slicing (`utilities/model-cost.utility.ts`); `utilities/__tests__/model-cost-form.utility.test.ts`
   round-trips the audio rate, and `components/admin/model-costs/__tests__/model-cost-audio-rate.test.tsx` covers the column and
   the form.
-- A publish mints a whole new version from the request body, so it still clears rates this page does not carry (cache write,
-  reasoning, per-unit rates).
+- A publish mints a new version; routing carries over every rate the request does not mention (cache write, reasoning,
+  per-unit rates).
 - Copy: `adminModelCosts.table.audioInputRate`, `adminModelCosts.form.audioInputRate`, `adminModelCosts.form.audioInputHelp`.
+
+## A model with no price of its own, and cached audio (2026-11-30)
+
+- A `PROVIDER_FALLBACK` row carries ANOTHER model's rates (the stand-in billing uses). The edit dialog no longer fills
+  them in: every rate field is empty, a note says the model has no price of its own, and the stand-in input and output
+  rates appear as read-only text (`ModelCostStandInNotice`; each amount is isolated left-to-right for Arabic and
+  Persian). The cost class stays pre-selected, because it is the class gating plan access now.
+- For a stand-in or unpriced row, Publish stays disabled until both input and output are typed. Publishing them empty
+  would pin an empty price as an admin override: the model is refused, and sync never refreshes it.
+- New field "Cached audio input" (`cachedAudioInputPerMillionMicroUsd`), sent with every publish; empty is `null`.
+  The table has no column for it.
+- Copy: `adminModelCosts.form.{noOwnPrice,standInRates,cachedAudioInputRate,cachedAudioInputHelp}` (13 locales).

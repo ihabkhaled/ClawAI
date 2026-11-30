@@ -6,11 +6,14 @@ import type {
   HighlightModelPaused,
 } from '../../contracts/types/highlight-model.types';
 import {
+  HIGHLIGHT_CHAT_METER_UNAVAILABLE_CODE,
   HIGHLIGHT_CHAT_NOT_PRICED_CODE,
   HIGHLIGHT_CHAT_NOT_VISION_CODE,
   HIGHLIGHT_CHAT_PROVIDER_EXHAUSTED_CODE,
   HIGHLIGHT_CHAT_QUOTA_CODE_PREFIX,
+  HIGHLIGHT_CHAT_UNPRICED_CODE,
   HIGHLIGHT_NOT_SENT_ERROR_CODES,
+  HIGHLIGHT_PLATFORM_RETRYABLE_STATUSES,
 } from '../constants/highlight-models.constants';
 import { HighlightChatOutcomeKind } from '../enums/highlight-chat-outcome-kind.enum';
 import type { HighlightCallFailureOutcome } from '../types/highlight-models.types';
@@ -34,6 +37,20 @@ export function highlightInvalidReply(): HighlightModelFailure {
 
 export function highlightPausedForCredit(): HighlightModelPaused {
   return { kind: HighlightModelResultKind.PAUSED, reason: HighlightPauseReason.CREDITS };
+}
+
+/**
+ * A failed platform-paid pick. It never pauses the job: our key, our account, our budget and the
+ * provider's outage are nothing the user could fix. A plain 4xx means this model cannot take this
+ * request, so asking again is spend for nothing.
+ */
+export function highlightPlatformPickFailure(
+  outcome: HighlightCallFailureOutcome,
+): HighlightModelFailure {
+  return outcome.kind === HighlightChatOutcomeKind.REJECTED &&
+    !HIGHLIGHT_PLATFORM_RETRYABLE_STATUSES.includes(outcome.status)
+    ? highlightRefused(HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE)
+    : highlightTransient();
 }
 
 /** The code of a network error that happened before anything was sent. */
@@ -66,6 +83,13 @@ export function highlightRejectionResult(
   status: number,
   code: string | null,
 ): HighlightModelFailure | HighlightModelPaused {
+  // Read before the status: both are 402s, and a pause would be counted against the user.
+  if (code === HIGHLIGHT_CHAT_METER_UNAVAILABLE_CODE) {
+    return highlightTransient(HighlightErrorCode.HIGHLIGHT_BILLING_UNAVAILABLE);
+  }
+  if (code === HIGHLIGHT_CHAT_UNPRICED_CODE) {
+    return highlightRefused(HighlightErrorCode.HIGHLIGHT_MODEL_NOT_PRICED);
+  }
   if (status === 402 || code?.startsWith(HIGHLIGHT_CHAT_QUOTA_CODE_PREFIX) === true) {
     return highlightPausedForCredit();
   }

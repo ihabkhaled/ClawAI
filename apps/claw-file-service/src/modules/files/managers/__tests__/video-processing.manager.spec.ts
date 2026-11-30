@@ -38,9 +38,9 @@ vi.mock('../../adapters/media-tool.adapter', () => ({
   extractVideoFrame: vi.fn(),
 }));
 
-// Only the on-disk fallback is mocked: rows with `content` never reach it.
+// No row here has a copy on disk, so the workspace is staged from the stored column.
 vi.mock('../../../../common/utilities', () => ({
-  readFile: vi.fn(() => {
+  copyStoredFile: vi.fn(async () => {
     throw new Error('ENOENT: no such file or directory');
   }),
 }));
@@ -115,7 +115,12 @@ const buildFile = (overrides: Partial<File> = {}): File =>
 
 interface Harness {
   manager: VideoProcessingManager;
-  files: { findById: Mock; saveVideoExtractionResult: Mock; saveExtractionResult: Mock };
+  files: {
+    findById: Mock;
+    findStoredContent: Mock;
+    saveVideoExtractionResult: Mock;
+    saveExtractionResult: Mock;
+  };
   rabbit: { publish: Mock; subscribe: Mock };
   redis: { setIfAbsent: Mock; del: Mock; get: Mock; set: Mock };
   /** The shared Redis every replica reads: the cancel flag lives here. */
@@ -130,6 +135,7 @@ interface Harness {
 const buildHarness = (file: File | null): Harness => {
   const files = {
     findById: vi.fn().mockResolvedValue(file),
+    findStoredContent: vi.fn().mockResolvedValue(null),
     saveVideoExtractionResult: vi.fn().mockResolvedValue(true),
     saveExtractionResult: vi.fn(),
   };
@@ -185,7 +191,7 @@ const buildHarness = (file: File | null): Harness => {
     files as never,
     rabbit as never,
     redis as never,
-    new VideoMediaManager(),
+    new VideoMediaManager(files as never),
     plan as never,
     transcription as never,
     cancellation,

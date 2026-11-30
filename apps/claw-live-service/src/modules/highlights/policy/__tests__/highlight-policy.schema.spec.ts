@@ -3,6 +3,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { z } from 'zod';
 
 import { seededPolicy } from '../../jobs/__tests__/fixtures/highlight-world.fixture';
+import { HIGHLIGHT_POLICY_BOUNDS } from '../constants/highlight-policy-bounds.constants';
 import {
   highlightPlanPolicySchema,
   highlightPolicySchema,
@@ -89,5 +90,47 @@ describe('highlightPolicySchema and the seed', () => {
     ['concurrentJobs', 1.5],
   ])('refuses a plan with %s = %d', (key, value) => {
     expect(highlightPolicySchema.safeParse(withPlan('pro', { [key]: value })).success).toBe(false);
+  });
+});
+
+// The admin editor is sent these bounds, so they must be the ones the validator enforces.
+describe('HIGHLIGHT_POLICY_BOUNDS', () => {
+  const numberKeys = (value: object): string[] =>
+    Object.entries(value)
+      .filter(([, item]) => item === null || typeof item === 'number')
+      .map(([key]) => key)
+      .sort();
+
+  const issuePaths = (config: unknown): string[] =>
+    highlightPolicySchema.safeParse(config).error?.issues.map((found) => found.path.join('.')) ??
+    [];
+
+  it('covers every number of the policy and of a plan', () => {
+    expect(Object.keys(HIGHLIGHT_POLICY_BOUNDS.global).sort()).toEqual(numberKeys(seed()));
+    expect(Object.keys(HIGHLIGHT_POLICY_BOUNDS.plan).sort()).toEqual(numberKeys(plan('pro')));
+  });
+
+  it.each(Object.entries(HIGHLIGHT_POLICY_BOUNDS.global))(
+    'refuses %s just outside its range',
+    (key, bound) => {
+      expect(issuePaths({ ...seed(), [key]: bound.min - 1 })).toContain(key);
+      expect(issuePaths({ ...seed(), [key]: bound.max + 1 })).toContain(key);
+    },
+  );
+
+  it.each(Object.entries(HIGHLIGHT_POLICY_BOUNDS.plan))(
+    'refuses a plan %s just outside its range',
+    (key, bound) => {
+      const path = `plans.pro.${key}`;
+      expect(issuePaths(withPlan('pro', { [key]: bound.min - 1 }))).toContain(path);
+      expect(issuePaths(withPlan('pro', { [key]: bound.max + 1 }))).toContain(path);
+    },
+  );
+
+  it('names the only output heights there are', () => {
+    expect(HIGHLIGHT_POLICY_BOUNDS.plan.maxOutputHeight.allowed).toEqual([720, 1080]);
+    expect(issuePaths(withPlan('pro', { maxOutputHeight: 900 }))).toContain(
+      'plans.pro.maxOutputHeight',
+    );
   });
 });

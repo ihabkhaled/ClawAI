@@ -7,12 +7,18 @@ import { useAdminHighlightPolicySave } from '@/hooks/admin/highlights/use-admin-
 import { highlightAdminRepository } from '@/repositories/highlights/highlight-admin.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { TranslateFunction } from '@/types';
-import type { UseAdminHighlightPolicyResult } from '@/types/highlight-admin.types';
+import type {
+  HighlightPolicyProblem,
+  UseAdminHighlightPolicyResult,
+} from '@/types/highlight-admin.types';
 import {
   buildHighlightPolicyConfig,
   highlightPolicyGlobalRows,
   highlightPolicyPlanSections,
+  withHighlightPlanProblems,
+  withHighlightRowProblems,
 } from '@/utilities/highlight-admin.utility';
+import { highlightPolicyProblems } from '@/utilities/highlight-policy-bounds.utility';
 import { highlightPolicyEditors } from '@/utilities/highlight-policy-edit.utility';
 
 /** The policy editor: switches, plans, limits, platform model chains, save and rollback. */
@@ -31,6 +37,11 @@ export function useAdminHighlightPolicy(t: TranslateFunction): UseAdminHighlight
   });
   const { draft } = edit;
   const build = draft === null ? null : buildHighlightPolicyConfig(draft);
+  const problems =
+    build === null
+      ? new Map<string, HighlightPolicyProblem>()
+      : highlightPolicyProblems(build.config, view?.bounds);
+  const isRefused = (build?.invalidPaths.length ?? 0) > 0 || problems.size > 0;
   const target = Number(rollbackVersion);
 
   return {
@@ -39,21 +50,23 @@ export function useAdminHighlightPolicy(t: TranslateFunction): UseAdminHighlight
     isError: query.isError,
     version: view?.version ?? null,
     config: draft?.config ?? null,
-    globalRows: draft === null ? [] : highlightPolicyGlobalRows(draft),
-    plans: draft === null ? [] : highlightPolicyPlanSections(draft),
+    globalRows:
+      draft === null ? [] : withHighlightRowProblems(highlightPolicyGlobalRows(draft), problems),
+    plans:
+      draft === null ? [] : withHighlightPlanProblems(highlightPolicyPlanSections(draft), problems),
     deniedPlatforms:
       draft?.texts[HIGHLIGHT_DENIED_PLATFORMS_PATH] ??
       draft?.config.deniedPlatforms.join(', ') ??
       '',
     note,
     isDirty: edit.isDirty,
-    hasInvalid: (build?.invalidPaths.length ?? 0) > 0,
+    hasInvalid: isRefused,
     isSaving: saving.isSaving,
     rollbackVersion,
     setNote,
     setRollbackVersion,
     save: () => {
-      if (view !== null && build !== null && build.invalidPaths.length === 0 && edit.isDirty) {
+      if (view !== null && build !== null && !isRefused && edit.isDirty) {
         const trimmed = note.trim();
         saving.save({
           baseVersion: view.version,

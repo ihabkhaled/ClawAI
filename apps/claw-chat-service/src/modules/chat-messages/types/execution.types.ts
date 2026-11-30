@@ -30,6 +30,7 @@ import type {
   OllamaCloudToolCall,
   OllamaCloudToolDefinition,
   OllamaToolTranscript,
+  OllamaToolTranscriptTurn,
 } from './ollama-cloud-tool.types';
 import type {
   AnthropicToolChoice,
@@ -347,6 +348,15 @@ export type OllamaChatMessage = {
   images?: string[];
   tool_call_id?: string;
   tool_calls?: OllamaCloudToolCall[];
+};
+
+/** What the turns of one Ollama Cloud tool loop produced. */
+export type ToolLoopOutcome = {
+  iteration: number;
+  capReached: boolean;
+  turns: OllamaToolTranscriptTurn[];
+  messages: OllamaChatMessage[];
+  lastData: OllamaChatResponse | undefined;
 };
 
 export type OllamaChatRequest = {

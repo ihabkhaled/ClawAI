@@ -17,13 +17,16 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     open: 'Apri',
     untitled: 'Video senza titolo',
     clipsReady: '{ready} clip pronte su {requested}',
-    spent: 'Speso: al massimo {amount}',
+    spent: '{amount} dal tuo credito',
     clipsDeletedOn: 'Le clip vengono eliminate il {date}',
     deleteTitle: 'Eliminare questo lavoro?',
     deleteDescription:
       'Clip e file vengono rimossi e non si possono recuperare. I video già caricati su YouTube restano lì.',
     deleted: 'Eliminazione del lavoro in corso.',
     deleteError: 'Impossibile eliminare il lavoro.',
+    spentCovered: 'Coperto da ClawAI',
+    spentNothing: 'Niente dal tuo credito',
+    spentUnknown: 'Addebito non disponibile',
   },
   gate: {
     featureOff:
@@ -73,6 +76,9 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     invalidClipLength: 'Usa secondi interi da {min} a {max}, prima il più breve.',
     invalidCategories: 'Scegli almeno un tipo di momento.',
     invalidModels: 'Scegli almeno {min} modelli per continuare.',
+    narratedNote:
+      'Le clip riescono meglio con i video narrati. Nel parlato senza copione, come interviste, podcast o dirette, un clip può iniziare o finire a metà frase.',
+    modelsError: 'Impossibile caricare l’elenco dei modelli che puoi usare.',
   },
   publish: {
     title: 'Carica sul mio YouTube (facoltativo)',
@@ -123,6 +129,9 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     visionNeeded: 'Almeno {vision} dei tuoi modelli devono vedere le immagini.',
     priceNote: 'Paghi solo il lavoro svolto.',
     start: 'Avvia',
+    covered:
+      'ClawAI paga questo video, giudici IA compresi. Dal tuo credito non viene prelevato nulla.',
+    modelsCovered: 'ClawAI paga i giudici IA. Questo prezzo è per l’elaborazione del video.',
   },
   categories: {
     VIRAL_POTENTIAL: 'Potenziale virale',
@@ -258,11 +267,10 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     activityTitle: 'Adesso:',
     researchTitle: 'Cosa ha trovato la ricerca',
     judgedBy: 'Giudicato da:',
-    spent: 'Spesi al massimo {amount} su {cap} autorizzati',
     cancel: 'Annulla lavoro',
     cancelTitle: 'Annullare questo lavoro?',
     cancelDescription:
-      'Il lavoro si ferma. Il lavoro già svolto si paga. Le clip pronte restano disponibili.',
+      'Il lavoro si ferma. Il lavoro già fatto non viene rimborsato. I clip pronti restano disponibili.',
     cancelConfirm: 'Ferma il lavoro',
     cancelError: 'Impossibile annullare il lavoro.',
     pausedTitle: 'Il lavoro è in pausa',
@@ -276,6 +284,11 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     failedTitle: 'Questo lavoro non è terminato',
     partialNote:
       'Solo {ready} clip su {requested} erano abbastanza buone. Non aggiungiamo mai momenti deboli per raggiungere il numero.',
+    walletCharged: 'Prelevato finora dal tuo credito: {amount}',
+    walletCovered: 'ClawAI paga questo video. Dal tuo credito non viene prelevato nulla.',
+    walletNothing: 'Non è stato prelevato nulla dal tuo credito.',
+    walletUnknown: 'Al momento non è possibile leggere l’addebito.',
+    approvedCap: 'Massimo che hai approvato: {cap}',
   },
   clips: {
     title: 'Le tue clip',
@@ -350,6 +363,8 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     changeVisibility: 'Cambia la visibilità prima che inizi il caricamento',
     automaticPrivate: 'Privato: i caricamenti automatici sono sempre privati.',
     actionError: 'Impossibile modificare il caricamento.',
+    linkRemoved:
+      'ClawAI ha eliminato il link salvato a questo video, perché i dati di YouTube si possono conservare solo 30 giorni senza verifica. Lo trovi in YouTube Studio.',
   },
   youtube: {
     cardTitle: 'Caricamento su YouTube (facoltativo)',
@@ -397,7 +412,7 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     columnStatus: 'Stato',
     columnPlatform: 'Piattaforma',
     columnProgress: 'Avanzamento',
-    columnCharged: 'Addebitato',
+    columnCharged: 'Conteggiato sul massimo approvato',
     columnCreated: 'Creato',
     stop: 'Ferma',
     stopTitle: 'Fermare questo lavoro?',
@@ -458,7 +473,7 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     chainRemove: 'Rimuovi modello',
     noteLabel: 'Nota su questa modifica (facoltativa)',
     save: 'Salva',
-    invalidValues: 'Alcuni valori non sono numeri validi.',
+    invalidValues: 'Alcuni valori non sono consentiti. Controlla i campi evidenziati.',
     conflict: 'I criteri sono cambiati mentre li modificavi. Ricarica e riprova.',
     rollbackLabel: 'Torna alla versione numero',
     rollback: 'Ripristina',
@@ -471,6 +486,12 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     redirectUri: 'Indirizzo di reindirizzamento da registrare in Google',
     copyRedirectUri: 'Copia indirizzo',
     appEnabled: 'Usa questa app',
+    outOfRange: 'Inserisci un numero da {min} a {max}.',
+    oneOf: 'Usa uno di questi valori: {values}.',
+    notBelow: 'Non deve essere inferiore a “{field}”.',
+    notAbove: 'Non deve superare “{field}”.',
+    freeOnlyZero: 'Solo il piano gratuito può avere prezzo zero.',
+    defaultPlanOff: 'Il piano predefinito deve restare disattivato.',
   },
   errors: {
     featureDisabled: 'Lo Studio dei momenti migliori è al momento disattivato.',
@@ -525,5 +546,6 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     youtubeLimit: 'Raggiunto il limite di caricamento di YouTube. Si riproverà più tardi.',
     youtubeRejected: 'YouTube non ha accettato il caricamento.',
     unknown: 'Qualcosa è andato storto. Riprova.',
+    dailyProbeLimit: 'Oggi hai controllato troppi link video. Riprova domani.',
   },
 };

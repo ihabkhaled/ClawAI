@@ -197,6 +197,20 @@ describe('OAuth with PKCE and a single-use state', () => {
     );
   });
 
+  it('stores the consent version and the time the user accepted it', async () => {
+    const { code, state } = await signIn(ALICE);
+    // The user ticked the consent box and pressed connect five minutes before Google came back.
+    const acceptedAt = new Date(Date.now() - 5 * 60_000);
+    world.db.highlightOauthState.rows[0]!['createdAt'] = acceptedAt;
+
+    expect((await complete(ALICE, code, state)).status).toBe(200);
+
+    expect(world.db.highlightYoutubeAccount.rows[0]).toMatchObject({
+      consentVersion: CONSENT.consentVersion,
+      consentedAt: acceptedAt,
+    });
+  });
+
   it('refuses a replayed state', async () => {
     const { code, state } = await signIn(ALICE);
     await complete(ALICE, code, state);
@@ -375,6 +389,18 @@ describe('disconnect and account deletion', () => {
     expect(world.db.highlightYoutubeAccount.rows).toHaveLength(1);
     world.google.fault('revoke', { status: 503 });
     await world.tick(new Date(Date.now() + 8 * 24 * 60 * 60_000));
+    expect(world.db.highlightYoutubeAccount.rows).toHaveLength(0);
+  });
+
+  it('destroys an unrevoked token before the 7-day deletion deadline', async () => {
+    world.linkChannel(ALICE);
+    world.google.fault('revoke', { status: 503 }, { status: 503 });
+    await world.call('DELETE', '/highlights/youtube/accounts/acc-user-alice', { user: ALICE });
+    world.google.fault('revoke', { status: 503 });
+
+    // The next hourly retry after this one would already be past seven days.
+    await world.tick(new Date(Date.now() + 6 * 24 * 60 * 60_000 + 60_000));
+
     expect(world.db.highlightYoutubeAccount.rows).toHaveLength(0);
   });
 

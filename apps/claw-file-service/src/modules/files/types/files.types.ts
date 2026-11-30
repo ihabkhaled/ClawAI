@@ -19,6 +19,12 @@ export interface CreateFileData {
   extractedText?: string | null;
 }
 
+/** Who a file made by a sibling service belongs to and what it is. */
+export type SiblingStoredFile = Pick<CreateFileData, 'userId' | 'filename' | 'mimeType'>;
+
+/** What differs between the sibling-service store routes. */
+export type SiblingStoredExtra = Partial<Pick<CreateFileData, 'ingestionStatus' | 'extractedText'>>;
+
 export interface FileFilters {
   userId: string;
   /** Matched against the OWNER-FACING effective status, not the stored column. */

@@ -15,6 +15,7 @@ export function toAdminUser(user: UserWithPresence, now: Date = new Date()): Adm
   const active = ban.status === 'ACTIVE';
   return {
     ...toSafeUser(user),
+    roleId: user.roleId,
     registrationIp: user.registrationIp,
     registrationCountryCode: user.registrationCountryCode,
     lastSeenAt: user.lastSeenAt,

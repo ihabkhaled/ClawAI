@@ -3,6 +3,7 @@ import { UsersController } from './controllers/users.controller';
 import { UsersInternalController } from './controllers/users-internal.controller';
 import { UsersService } from './services/users.service';
 import { UsersRepository } from './repositories/users.repository';
+import { UserRoleRepository } from './repositories/user-role.repository';
 import { AbuseDefenseModule } from '../abuse-defense/abuse-defense.module';
 import { AuthModule } from '../auth/auth.module';
 import { RolesModule } from '../roles/roles.module';
@@ -12,9 +13,8 @@ import { UserDeletionOutboxPublisher } from './services/user-deletion-outbox.pub
 import { UserAdminActionsService } from './services/user-admin-actions.service';
 
 @Module({
-  // Roles and plans are imported for one reason each: an administrator-created
-  // account must get the same roleRef and signup plan that self-registration
-  // grants, instead of being born with neither. PlansRepository is used rather
+  // Roles and plans are imported for one reason each: the role audit trail, and the
+  // signup plan an administrator-created account gets like a self-registered one. PlansRepository is used rather
   // than PlansService because PlansService now depends on UsersService for the
   // super-administrator target check, and the pair would form a cycle.
   imports: [AuthModule, RolesModule, PlansModule, AbuseDefenseModule],
@@ -23,6 +23,7 @@ import { UserAdminActionsService } from './services/user-admin-actions.service';
     UsersService,
     UserAdminActionsService,
     UsersRepository,
+    UserRoleRepository,
     UserDeletionOutboxRepository,
     UserDeletionOutboxPublisher,
   ],

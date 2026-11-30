@@ -636,4 +636,38 @@ describe('ZipExpansionManager', () => {
       warnSpy.mockRestore();
     });
   });
+
+  // 2026-11-30: three archives expanding at once filled the 1 GiB tmpfs (memory), one with ENOSPC.
+  describe('one uploaded archive at a time', () => {
+    it('does not extract the next uploaded archive until the first has finished', async () => {
+      let running = 0;
+      let peak = 0;
+      const extract = extractInto([{ archivePath: 'a.txt', body: 'alpha' }]);
+      mockedExtract.mockImplementation(async (zip: string, destDir: string) => {
+        running += 1;
+        peak = Math.max(peak, running);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        const result = await extract(zip, destDir);
+        running -= 1;
+        return result;
+      });
+
+      await Promise.all(
+        ['zip-1', 'zip-2', 'zip-3'].map((id) => manager.expandArchive(buildFile({ id }))),
+      );
+
+      expect(mockedExtract).toHaveBeenCalledTimes(3);
+      expect(peak).toBe(1);
+    });
+
+    it('gives its turn back when an expansion fails', async () => {
+      mockedExtract.mockRejectedValueOnce(new Error('broken archive'));
+      mockedExtract.mockImplementation(extractInto([{ archivePath: 'a.txt', body: 'alpha' }]));
+
+      await Promise.all(['zip-1', 'zip-2'].map((id) => manager.expandArchive(buildFile({ id }))));
+
+      expect(savedResultFor('zip-1')?.['status']).toBe(FileIngestionStatus.FAILED);
+      expect(savedResultFor('zip-2')?.['status']).toBe(FileIngestionStatus.COMPLETED);
+    });
+  });
 });

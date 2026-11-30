@@ -1,3 +1,4 @@
+import { ModelPricingSource } from '@/enums/model-pricing-source.enum';
 import { CostClass } from '@/enums/router-models.enum';
 import type { TranslateFunction } from '@/types/i18n.types';
 import type {
@@ -13,19 +14,48 @@ import {
 } from '@/utilities/model-cost.utility';
 
 /**
- * Prefills the edit dialog from the row's RESOLVED rates.
+ * True when the row's rates belong to ANOTHER model: routing bills a model nobody
+ * priced at a stand-in (the provider's dearest rate). They are what is charged
+ * today, but they are not this model's price.
+ */
+export function isStandInPriceRow(row: ModelCostCatalogRow | null): boolean {
+  return row?.pricingSource === ModelPricingSource.PROVIDER_FALLBACK;
+}
+
+/**
+ * True while a model with no price of its own still lacks the input or output
+ * rate. Publishing it like that would pin an empty price as an admin override,
+ * which refuses the model and stops automatic sync from ever pricing it.
+ */
+export function isMissingOwnRates(
+  row: ModelCostCatalogRow | null,
+  state: ModelCostFormState,
+): boolean {
+  const hasNoOwnPrice =
+    isStandInPriceRow(row) || row?.pricingSource === ModelPricingSource.UNPRICED;
+  return (
+    hasNoOwnPrice &&
+    (state.inputDollarsPerMillion.trim() === '' || state.outputDollarsPerMillion.trim() === '')
+  );
+}
+
+/**
+ * Prefills the edit dialog from the model's OWN rates.
  *
- * A fallback row is prefilled with the fallback's numbers on purpose: they are
- * what the wallet is charging right now, so they are the honest starting point
- * for the operator to correct — and a blank form would invite publishing a
- * half-remembered rate instead of adjusting a known one.
+ * A stand-in row starts empty. Its numbers are another model's: as editable
+ * values, one click on Publish saved them as this model's own price. The cost
+ * class is kept, because it is the class gating plan access right now.
  */
 export function buildModelCostFormState(row: ModelCostCatalogRow | null): ModelCostFormState {
+  const own = isStandInPriceRow(row) ? null : row;
   return {
-    inputDollarsPerMillion: microUsdToRateInput(row?.inputPerMillionMicroUsd ?? null),
-    outputDollarsPerMillion: microUsdToRateInput(row?.outputPerMillionMicroUsd ?? null),
-    cachedInputDollarsPerMillion: microUsdToRateInput(row?.cachedInputPerMillionMicroUsd ?? null),
-    audioInputDollarsPerMillion: microUsdToRateInput(row?.audioInputPerMillionMicroUsd ?? null),
+    inputDollarsPerMillion: microUsdToRateInput(own?.inputPerMillionMicroUsd ?? null),
+    outputDollarsPerMillion: microUsdToRateInput(own?.outputPerMillionMicroUsd ?? null),
+    cachedInputDollarsPerMillion: microUsdToRateInput(own?.cachedInputPerMillionMicroUsd ?? null),
+    audioInputDollarsPerMillion: microUsdToRateInput(own?.audioInputPerMillionMicroUsd ?? null),
+    cachedAudioInputDollarsPerMillion: microUsdToRateInput(
+      own?.cachedAudioInputPerMillionMicroUsd ?? null,
+    ),
     costClass: toCostClass(row?.costClass),
   };
 }
@@ -62,6 +92,9 @@ export function resolveModelCostFormErrors(
     audioInputDollarsPerMillion: isValidRateInput(state.audioInputDollarsPerMillion)
       ? null
       : t('adminModelCosts.form.invalidRate'),
+    cachedAudioInputDollarsPerMillion: isValidRateInput(state.cachedAudioInputDollarsPerMillion)
+      ? null
+      : t('adminModelCosts.form.invalidRate'),
   };
 }
 
@@ -81,7 +114,8 @@ export function isModelCostFormValid(errors: ModelCostFormErrors): boolean {
     errors.inputDollarsPerMillion === null &&
     errors.outputDollarsPerMillion === null &&
     errors.cachedInputDollarsPerMillion === null &&
-    errors.audioInputDollarsPerMillion === null
+    errors.audioInputDollarsPerMillion === null &&
+    errors.cachedAudioInputDollarsPerMillion === null
   );
 }
 
@@ -90,7 +124,11 @@ export function buildPublishModelCostRequest(
   state: ModelCostFormState,
   t: TranslateFunction,
 ): PublishModelCostRequest | null {
-  if (row === null || !isModelCostFormValid(resolveModelCostFormErrors(state, t))) {
+  if (
+    row === null ||
+    isMissingOwnRates(row, state) ||
+    !isModelCostFormValid(resolveModelCostFormErrors(state, t))
+  ) {
     return null;
   }
   return {
@@ -100,6 +138,9 @@ export function buildPublishModelCostRequest(
     outputPerMillionMicroUsd: dollarsPerMillionToMicroUsd(state.outputDollarsPerMillion),
     cachedInputPerMillionMicroUsd: dollarsPerMillionToMicroUsd(state.cachedInputDollarsPerMillion),
     audioInputPerMillionMicroUsd: dollarsPerMillionToMicroUsd(state.audioInputDollarsPerMillion),
+    cachedAudioInputPerMillionMicroUsd: dollarsPerMillionToMicroUsd(
+      state.cachedAudioInputDollarsPerMillion,
+    ),
     costClass: state.costClass,
   };
 }

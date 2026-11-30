@@ -59,7 +59,13 @@ export class FilesRepository {
     return this.prisma.file.findUnique({ where: { id }, omit: { content: true } });
   }
 
-  /** The stored base64 copy alone, for the one caller that sends the bytes on. */
+  /** Whether the row keeps a base64 copy, asked without reading it. Archive children keep none. */
+  async hasStoredContent(id: string): Promise<boolean> {
+    const rows = await this.prisma.file.count({ where: { id, content: { not: null } } });
+    return rows > 0;
+  }
+
+  /** The stored base64 copy alone, for when the copy on disk cannot be read. */
   async findStoredContent(id: string): Promise<string | null> {
     const row = await this.prisma.file.findUnique({ where: { id }, select: { content: true } });
     return row?.content ?? null;

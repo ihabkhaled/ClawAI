@@ -176,13 +176,15 @@ type JwtPayload = {
 
 ## Events Published
 
-| Event             | Trigger            | Consumers |
-| ----------------- | ------------------ | --------- |
-| user.login        | Successful login   | audit     |
-| user.logout       | Logout             | audit     |
-| user.created      | Admin creates user | audit     |
-| user.role_changed | Admin changes role | audit     |
-| user.deactivated  | Admin deactivates  | audit     |
+| Event                         | Trigger                       | Consumers |
+| ----------------------------- | ----------------------------- | --------- |
+| user.login                    | Successful login              | audit     |
+| user.logout                   | Logout                        | audit     |
+| user.created                  | Admin creates user            | audit     |
+| user.role_changed             | Admin changes role            | none      |
+| rbac.role_assigned            | Role set on create or change  | audit     |
+| rbac.role_permissions_changed | Role created, edited, deleted | audit     |
+| user.deactivated              | Admin deactivates             | audit     |
 
 ## Key Dependencies
 
@@ -1079,3 +1081,28 @@ research-service keeps working against this auth.
 - **Deploy auth-service before research-service.** An older auth answers a reserve for a rule-less plan with
   `FEATURE_DISABLED`, which the new research-service refuses.
 - Tests: `modules/quota/services/__tests__/research-allowance.spec.ts`.
+- **`WEB_EXTRACT` joined the list later the same day** (`RESEARCH_ALLOWANCE_FEATURES`): research-service reserves it
+  per extracted page. No new migration: the fallback above already makes a missing rule behave as before, and all
+  seven seeded plans allow it without a cap. A plan created by this auth also gets an uncapped `WEB_EXTRACT` rule.
+  Deploy auth-service first here too, or plans made in the admin editor would be refused extraction.
+
+## Role assignment and role permissions (ADR-240)
+
+Decision and migration notes: [ADR-240](../13-adr/adr-240-a-role-change-is-one-locked-write-that-ends-the-sessions.md).
+
+| Route                              | Body                                      | Notes                                                    |
+| ---------------------------------- | ----------------------------------------- | -------------------------------------------------------- |
+| `PATCH /users/:id/role`            | exactly one of `role`, `roleId`           | answers the admin user view, which now carries `roleId`  |
+| `POST /users`                      | `role` or `roleId` (neither means VIEWER) | both is 400                                              |
+| `PATCH /users/:id`                 | optional `role` or `roleId`               | both is 400; other fields commit in the same transaction |
+| `PUT /admin/roles/:id/permissions` | `permissions[]`                           | a custom role with users gaining admin class: super only |
+
+- Refusals: `SUPER_ADMIN_REQUIRED` (403), `SUPER_ADMIN_IMMUTABLE` / `SUPER_ADMIN_SELF_LOCKED` (403),
+  `ENTITY_NOT_FOUND` (404, unknown role id), `ROLE_NOT_ASSIGNABLE` (400), `ROLE_HAS_USERS` (409 on delete).
+- A change of either column revokes every session of that user (`ACCOUNT_CHANGED`); every service then answers 401
+  `Session revoked`. The same role saved again changes nothing and signs nobody out.
+- `RolesGuard` reads the account row on each permission-gated request.
+- `roles.offered_permissions` is the ledger the three reconcilers use. To hand a removed default back, grant it in
+  the role editor.
+- `/admin/plans` routes need `ADMIN_PLANS_MANAGE`.
+- Audit rows are in audit-service: `USER_ROLE_ASSIGNED`, `ROLE_PERMISSIONS_CHANGED`.

@@ -1,5 +1,7 @@
 import { HighlightJobStatus, HighlightPublicationStatus } from '@claw/shared-types';
 
+import { HighlightWalletScope } from '@/enums/highlight.enum';
+
 /** Mirrors of the server limits. Title: code points. Description: UTF-8 bytes. */
 export const HIGHLIGHT_TITLE_LIMIT_CHARS = 100;
 export const HIGHLIGHT_DESCRIPTION_LIMIT_BYTES = 5000;
@@ -11,6 +13,7 @@ export const HIGHLIGHT_API = {
   CONFIG: '/highlights/config',
   PROBE: '/highlights/sources/probe',
   ESTIMATES: '/highlights/estimates',
+  MODEL_ELIGIBILITY: '/highlights/models/eligibility',
   JOBS: '/highlights/jobs',
   JOB: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}`,
   JOB_STREAM: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/stream`,
@@ -134,3 +137,21 @@ export const HIGHLIGHT_DRAFT_STORAGE_PREFIX = 'claw.highlights.draft.';
 
 /** The prefix the connector catalog puts on some model keys; it is not shown. */
 export const HIGHLIGHT_MODEL_KEY_PREFIX = 'models/';
+
+/** The strings of a job's wallet charge, by where they are written. */
+export const HIGHLIGHT_WALLET_KEYS: Readonly<
+  Record<HighlightWalletScope, Record<'charged' | 'covered' | 'nothing' | 'unknown', string>>
+> = {
+  [HighlightWalletScope.LIST]: {
+    charged: 'highlights.list.spent',
+    covered: 'highlights.list.spentCovered',
+    nothing: 'highlights.list.spentNothing',
+    unknown: 'highlights.list.spentUnknown',
+  },
+  [HighlightWalletScope.JOB]: {
+    charged: 'highlights.job.walletCharged',
+    covered: 'highlights.job.walletCovered',
+    nothing: 'highlights.job.walletNothing',
+    unknown: 'highlights.job.walletUnknown',
+  },
+};

@@ -40,7 +40,7 @@ npm run typecheck   # node ../../tools/typescript/run-ts7.mjs --noEmit --increme
 npm run lint        # eslint src/ --concurrency=4 --cache   (lint:strict adds --max-warnings 0)
 npm run build       # run-ts7.mjs -p tsconfig.build.json [&& copy-generated-prisma.mjs] && tsc-alias -p tsconfig.build.json -f
 npm test            # vitest run — an empty suite fails   (test:cov = vitest run --coverage)
-npm run dev         # nodemon: on every src/ change, npm run build && node dist/main.js
+npm run dev         # nodemon + tools/dev/serve-dev.mjs: on every src/ change, build, then serve in one process
 npm start           # node dist/main.js
 ```
 

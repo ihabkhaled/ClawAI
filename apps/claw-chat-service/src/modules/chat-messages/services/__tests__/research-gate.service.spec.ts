@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppConfig } from '../../../../app/config/app.config';
 import { httpRequest } from '../../../../common/utilities';
 import { ResearchGateService } from '../research-gate.service';
+import type * as CommonUtilities from '../../../../common/utilities';
 
 vi.mock('../../../../common/utilities', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../../common/utilities')>()),
+  ...(await importOriginal<typeof CommonUtilities>()),
   httpRequest: vi.fn(),
 }));
 
@@ -94,6 +95,7 @@ describe('ResearchGateService', () => {
     await expect(service.needsWeb('latest news')).resolves.toEqual({
       needsWeb: false,
       reason: 'no classifier configured',
+      unanswered: true,
     });
   });
 
@@ -117,6 +119,7 @@ describe('ResearchGateService', () => {
     await expect(service.needsWeb('hello')).resolves.toEqual({
       needsWeb: false,
       reason: 'no classifier reachable',
+      unanswered: true,
     });
   });
 
@@ -130,6 +133,7 @@ describe('ResearchGateService', () => {
     await expect(service.needsWeb('please search internet for node 26 release')).resolves.toEqual({
       needsWeb: true,
       reason: 'explicit web request, no classifier reachable',
+      unanswered: true,
     });
   });
 

@@ -46,6 +46,9 @@ import type {
 } from '../types/evidence-bundle.types';
 import type { FetchBatchOutcome } from '../types/fetch-batch.types';
 import type { FetchResult } from '../../fetch/types/fetch.types';
+import type { FeatureSettlementOutcome } from '@claw/shared-entitlements';
+import type { ExtractionHold } from '../../../common/types/research-usage.types';
+import { pushOnce } from '../../../common/utilities/push-once.utility';
 
 @Injectable()
 export class ResearchManager {
@@ -668,7 +671,6 @@ export class ResearchManager {
     }
 
     const profileTool = `scrape:${profile.toLowerCase()}`;
-    toolsUsed.push('web_extract', profileTool);
     let extractedCount = 0;
     let skippedCount = 0;
     let attemptedCount = 0;
@@ -682,6 +684,19 @@ export class ResearchManager {
         continue;
       }
       attemptedCount += 1;
+      // One `WEB_EXTRACT` unit held before the work: consumed only when the page gave text, else given back.
+      const hold = await this.holdExtraction(
+        userId,
+        `${runId}:extract:${String(attemptedCount)}:${sha1Short(item.url)}`,
+      );
+      if (!hold.allowed) {
+        warnings.push(`Extraction stopped: ${hold.reason} Pages keep the text that was read.`);
+        trace.push(traceEntry(profileTool, 'warning', Date.now() - start, hold.reason));
+        break;
+      }
+      // Named only once extraction really runs: a refused run never claims it (rule 41).
+      pushOnce(toolsUsed, 'web_extract', profileTool);
+      let outcome: FeatureSettlementOutcome = 'RELEASE';
       try {
         const out = this.scrapeService.extract(rawHtml, item.url, profile);
         item.source = 'scrape';
@@ -693,6 +708,7 @@ export class ResearchManager {
           item.snippet = out.text;
         }
         extractedCount += 1;
+        outcome = out.text.length > 0 ? 'CONSUME' : 'RELEASE';
         warnings.push(...out.warnings.map((warning) => `scrape(${item.url}): ${warning}`));
         trace.push(
           traceEntry(
@@ -708,11 +724,7 @@ export class ResearchManager {
         warnings.push(`Scrape failed for ${item.url}: ${message}`);
         trace.push(traceEntry(profileTool, 'warning', Date.now() - start, message));
       } finally {
-        await this.researchUsage.record(
-          userId,
-          'WEB_EXTRACT',
-          `${runId}:extract:${String(attemptedCount)}:${sha1Short(item.url)}`,
-        );
+        await this.researchUsage.settle(hold.reservationId, outcome);
       }
     }
 
@@ -725,6 +737,16 @@ export class ResearchManager {
         `extracted=${String(extractedCount)} skipped=${String(skippedCount)} profile=${profile}`,
       ),
     );
+  }
+
+  /** Never fails the run: a plan refusal (or an unreadable answer) stops extraction and is said in the warnings. */
+  private async holdExtraction(userId: string, requestId: string): Promise<ExtractionHold> {
+    try {
+      const reservationId = await this.researchUsage.reserve(userId, 'WEB_EXTRACT', requestId);
+      return { allowed: true, reservationId };
+    } catch (error) {
+      return { allowed: false, reason: describeFetchFailure(error) };
+    }
   }
 
   private finalize(

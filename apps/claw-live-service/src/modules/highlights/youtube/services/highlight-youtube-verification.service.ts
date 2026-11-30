@@ -54,7 +54,8 @@ export class HighlightYoutubeVerificationService {
       .slice(0, HIGHLIGHT_ACCOUNT_BATCH);
   }
 
-  private async removeUnverifiable(now: Date): Promise<void> {
+  /** Deleting needs no key and no Google. */
+  async removeUnverifiable(now: Date): Promise<void> {
     const before = new Date(now.getTime() - HIGHLIGHT_ACCOUNT_PURGE_AFTER_MS);
     for (const stale of await this.accounts.listUnverifiable(before, HIGHLIGHT_ACCOUNT_BATCH)) {
       await this.links.disconnect(stale.userId, stale.id, now);

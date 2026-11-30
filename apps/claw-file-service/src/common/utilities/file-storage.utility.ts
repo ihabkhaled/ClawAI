@@ -68,6 +68,12 @@ export async function readStoredFile(storagePath: string): Promise<Buffer> {
   return fs.promises.readFile(storagePath);
 }
 
+/** A copy of a stored file made by the filesystem: its bytes never enter this process. */
+export async function copyStoredFile(storagePath: string, destination: string): Promise<void> {
+  ensureWithinStorageRoot(storagePath, AppConfig.get().FILE_STORAGE_PATH);
+  await fs.promises.copyFile(storagePath, destination);
+}
+
 export function deleteFile(storagePath: string): void {
   logger.log(`deleteFile: deleting file at "${storagePath}"`);
   const config = AppConfig.get();

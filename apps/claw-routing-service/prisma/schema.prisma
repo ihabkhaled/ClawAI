@@ -1241,6 +1241,8 @@ model ModelCostVersion {
   cachedInputPerMillionMicroUsd BigInt? @map("cached_input_per_million_micro_usd")
   /// Per million AUDIO input tokens, where audio is priced apart. NULL = the input rate.
   audioInputPerMillionMicroUsd  BigInt? @map("audio_input_per_million_micro_usd")
+  /// Per million CACHED audio tokens, where listed apart. NULL = the cached input rate.
+  cachedAudioInputPerMillionMicroUsd BigInt? @map("cached_audio_input_per_million_micro_usd")
   cacheWritePerMillionMicroUsd  BigInt? @map("cache_write_per_million_micro_usd")
   reasoningPerMillionMicroUsd   BigInt? @map("reasoning_per_million_micro_usd")
 

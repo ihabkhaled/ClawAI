@@ -257,7 +257,10 @@ describe('ChatMessagesService', () => {
       vi.spyOn(AppConfig, 'get').mockReturnValue({
         PUBLIC_SITE_URL: 'https://claw.test/',
       } as unknown as ReturnType<typeof AppConfig.get>);
-      const orchestrator = { run: vi.fn().mockResolvedValue(null) };
+      const orchestrator = {
+        run: vi.fn().mockResolvedValue(null),
+        confirmsPlatformQuestion: vi.fn().mockResolvedValue(true),
+      };
       Object.assign(service, { researchOrchestrator: orchestrator });
 
       await service.createMessage(

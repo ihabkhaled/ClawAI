@@ -39,6 +39,8 @@ export type ModelCostCatalogRow = {
   // is billed at the input rate, not that it is free. Optional so an older routing-service
   // that does not send it still renders.
   audioInputPerMillionMicroUsd?: number | null;
+  // Cached audio tokens, where listed apart. Null means they are billed like any cached input.
+  cachedAudioInputPerMillionMicroUsd?: number | null;
   costClass: string;
   isAdminOverride: boolean;
   version: number;
@@ -82,6 +84,7 @@ export type PublishModelCostRequest = {
   // Always sent: the form's value is the operator's answer. Null clears the rate (audio is then
   // billed at the input rate); a publish that left the field out would keep the old rate.
   audioInputPerMillionMicroUsd: number | null;
+  cachedAudioInputPerMillionMicroUsd: number | null;
   costClass: CostClass;
 };
 
@@ -102,6 +105,7 @@ export type ModelCostFormState = {
   outputDollarsPerMillion: string;
   cachedInputDollarsPerMillion: string;
   audioInputDollarsPerMillion: string;
+  cachedAudioInputDollarsPerMillion: string;
   costClass: CostClass;
 };
 
@@ -110,6 +114,7 @@ export type ModelCostFormErrors = {
   outputDollarsPerMillion: string | null;
   cachedInputDollarsPerMillion: string | null;
   audioInputDollarsPerMillion: string | null;
+  cachedAudioInputDollarsPerMillion: string | null;
 };
 
 export type UseModelCostFormResult = {
@@ -120,6 +125,7 @@ export type UseModelCostFormResult = {
   setOutputDollarsPerMillion: (value: string) => void;
   setCachedInputDollarsPerMillion: (value: string) => void;
   setAudioInputDollarsPerMillion: (value: string) => void;
+  setCachedAudioInputDollarsPerMillion: (value: string) => void;
   setCostClass: (value: CostClass) => void;
   buildRequest: () => PublishModelCostRequest | null;
 };
@@ -291,6 +297,11 @@ export type ModelCostEditFormProps = {
   submitError: Error | null;
   onCancel: () => void;
   onSubmit: (request: PublishModelCostRequest) => void;
+  t: TranslateFunction;
+};
+
+export type ModelCostStandInNoticeProps = {
+  row: ModelCostCatalogRow;
   t: TranslateFunction;
 };
 

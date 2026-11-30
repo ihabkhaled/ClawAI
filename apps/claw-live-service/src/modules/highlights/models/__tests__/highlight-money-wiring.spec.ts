@@ -10,6 +10,7 @@ import {
   HIGHLIGHT_CHARGE_PORT,
   HIGHLIGHT_ESTIMATE_PORT,
   HIGHLIGHT_MODEL_GATEWAY_PORT,
+  HIGHLIGHT_POLICY_PORT,
 } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightModelsModule } from '../highlight-models.module';
 
@@ -25,7 +26,14 @@ vi.mock('../../../../app/config/app.config', () => ({
 }));
 
 @Global()
-@Module({ providers: [{ provide: PrismaService, useValue: {} }], exports: [PrismaService] })
+// In the app the policy module is global; admission reads it for a Free job's picks.
+@Module({
+  providers: [
+    { provide: PrismaService, useValue: {} },
+    { provide: HIGHLIGHT_POLICY_PORT, useValue: {} },
+  ],
+  exports: [PrismaService, HIGHLIGHT_POLICY_PORT],
+})
 class FakePrismaModule {}
 
 describe('billing and models wiring', () => {

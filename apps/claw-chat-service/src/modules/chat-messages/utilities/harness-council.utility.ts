@@ -315,7 +315,7 @@ export function buildCouncilPrompt(
 
 /**
  * Lets the council's majority decide WHETHER and how deep a turn researches, keeping the planner's query, URLs,
- * render hint and narration. A user's own link and a plain order to search are never overruled; a "research" majority
+ * render hint and narration. A user's own link is never overruled; a "research" majority
  * turns a planner's "just answer" into a search led by the council's first sub-question. A researching council also
  * hands the plan its sub-questions, languages and depth (clamped to `RESEARCH_MAX_DEPTH`), which the search step
  * sends to research-service (research engine B1). Returns the same object when the council changes nothing.
@@ -323,17 +323,14 @@ export function buildCouncilPrompt(
 export function applyCouncilToPlan(
   plan: ResearchPlan,
   council: HarnessCouncilVerdict | undefined,
-  facts: { message: string; hasUserLinks: boolean; explicitWebRequest: boolean },
+  facts: { message: string; hasUserLinks: boolean },
 ): ResearchPlan {
   if (council === undefined) {
     return plan;
   }
   const decidedBy = `council ${String(council.majority.length)}/${String(council.answered)} of ${String(council.asked)}`;
   if (!council.needsWeb) {
-    const keep =
-      facts.hasUserLinks ||
-      facts.explicitWebRequest ||
-      plan.action === PlannedResearchAction.ANSWER;
+    const keep = facts.hasUserLinks || plan.action === PlannedResearchAction.ANSWER;
     return keep
       ? plan
       : {

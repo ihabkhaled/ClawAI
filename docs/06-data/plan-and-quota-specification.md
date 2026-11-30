@@ -129,7 +129,8 @@ disabled); its rule row is derived from it and written in the same transaction a
 (free, starter, plus, pro, team, scale, unlimited) allow both without a cap. A plan with no rule for them is uncapped
 too, and a new plan is created with the two uncapped rules. A `LIMITED` figure counts units: one per search provider
 call (one search with four providers is four) and one per live page read, the crawler's robots.txt, feed and sitemap
-reads included. Only delivered calls are counted. `WEB_EXTRACT` is counted, not enforced.
+reads included. Only delivered calls are counted. `WEB_EXTRACT` is enforced the same way (2026-11-30): one unit per
+page extracted, given back when extraction returned no text; a refusal skips extraction and warns, the run completes.
 
 ### Daily chats and messages
 

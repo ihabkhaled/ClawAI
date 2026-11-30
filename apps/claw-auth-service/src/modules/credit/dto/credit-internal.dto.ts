@@ -92,6 +92,9 @@ export const finalizeCreditSchema = z.object({
     cacheCreationPromptTokens: z.number().int().min(0).max(CREDIT_TOKEN_COUNT_MAX).default(0),
     // The audio subset of `promptTokens`; priced at the audio rate when the model has one.
     audioPromptTokens: z.number().int().min(0).max(CREDIT_TOKEN_COUNT_MAX).default(0),
+    // Audio served from the cache: part of both `cachedPromptTokens` and
+    // `audioPromptTokens`. Absent means zero.
+    cachedAudioPromptTokens: z.number().int().min(0).max(CREDIT_TOKEN_COUNT_MAX).default(0),
     reasoningTokens: z.number().int().min(0).max(CREDIT_TOKEN_COUNT_MAX),
   }),
   toolCalls: z.number().int().min(0).max(CREDIT_CALL_COUNT_MAX).default(0),

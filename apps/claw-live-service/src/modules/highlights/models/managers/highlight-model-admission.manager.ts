@@ -17,19 +17,29 @@ import { modelMatchKey } from '@claw/shared-utilities';
 
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import { HighlightModelCatalogClient } from '../clients/highlight-model-catalog.client';
+import { HIGHLIGHT_ADMISSION_CONCURRENCY } from '../constants/highlight-models.constants';
 import { HIGHLIGHT_ENTITLEMENTS_ADAPTER } from '../constants/highlight-models-tokens.constants';
 import {
   highlightPickKey,
   isHighlightGenerationProvider,
 } from '../utilities/highlight-pick.utility';
-import { HIGHLIGHT_CALL_PRICING_PORT } from '../../contracts/constants/highlight-tokens.constants';
+import {
+  HIGHLIGHT_CALL_PRICING_PORT,
+  HIGHLIGHT_POLICY_PORT,
+} from '../../contracts/constants/highlight-tokens.constants';
+import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
+import {
+  highlightPlatformStyle,
+  isHighlightPlatformPaidPlan,
+} from '../../contracts/utilities/highlight-platform-paid.utility';
 import type { HighlightCallPricingPort } from '../../contracts/ports/highlight-call-pricing.port';
 import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
 
 /**
  * Whether each pick may be used, before a job exists: offered, priced with its own published price,
  * allowed by the plan as a chosen and compared model (cost class included), and whether it reads
- * images. chat-service checks the same again on every call. Any fact that cannot be read refuses the
+ * images. A Free pick must also be one the platform can call with its own key. chat-service checks
+ * the plan facts again on every call of a paid job; HighlightPlatformPickManager on a Free one. Any fact that cannot be read refuses the
  * whole request. No rate leaves this class.
  */
 @Injectable()
@@ -38,6 +48,7 @@ export class HighlightModelAdmissionManager {
     @Inject(HIGHLIGHT_ENTITLEMENTS_ADAPTER) private readonly entitlements: EntitlementsAdapter,
     private readonly catalog: HighlightModelCatalogClient,
     @Inject(HIGHLIGHT_CALL_PRICING_PORT) private readonly pricing: HighlightCallPricingPort,
+    @Inject(HIGHLIGHT_POLICY_PORT) private readonly policy: HighlightPolicyPort,
   ) {}
 
   async admit(
@@ -51,22 +62,40 @@ export class HighlightModelAdmissionManager {
       this.catalog.visionKeys(),
     ]);
     if (exposed === null || vision === null) throw this.unavailable();
-    const seen = new Set<string>();
-    const views: HighlightModelAdmissionView[] = [];
-    for (const pick of picks) {
-      const key = highlightPickKey(pick);
-      const refusal = seen.has(key)
-        ? HighlightErrorCode.HIGHLIGHT_MODELS_INVALID
-        : await this.refusalOf(plan, pick, exposed.has(key));
-      seen.add(key);
-      views.push({
+    const platformCalls = await this.platformCallRule(plan);
+    const keys = picks.map((pick) => highlightPickKey(pick));
+    const viewOf = async (
+      pick: HighlightModelRef,
+      index: number,
+    ): Promise<HighlightModelAdmissionView> => {
+      const key = keys.at(index) ?? '';
+      const refusal =
+        keys.indexOf(key) < index
+          ? HighlightErrorCode.HIGHLIGHT_MODELS_INVALID
+          : await this.refusalOf(plan, pick, exposed.has(key) && platformCalls(pick.provider));
+      return {
         provider: pick.provider,
         model: pick.model,
         supportsVision: vision.has(modelMatchKey(pick.provider, pick.model)),
         refusal,
-      });
+      };
+    };
+    const views: HighlightModelAdmissionView[] = [];
+    // Each answer may need a price lookup, and the picker asks about a whole catalog.
+    for (let start = 0; start < picks.length; start += HIGHLIGHT_ADMISSION_CONCURRENCY) {
+      const batch = picks.slice(start, start + HIGHLIGHT_ADMISSION_CONCURRENCY);
+      views.push(...(await Promise.all(batch.map((pick, index) => viewOf(pick, start + index)))));
     }
     return views;
+  }
+
+  /** A Free job's picks are paid by the platform, which can only call some providers itself. */
+  private async platformCallRule(
+    plan: UserEntitlements | null,
+  ): Promise<(provider: string) => boolean> {
+    if (!isHighlightPlatformPaidPlan(plan?.plan?.slug)) return () => true;
+    const { config } = await this.policy.active();
+    return (provider) => highlightPlatformStyle(config, provider) !== null;
   }
 
   /** Null for an ended trial: that plan gives no AI. Any other failure refuses the whole request. */

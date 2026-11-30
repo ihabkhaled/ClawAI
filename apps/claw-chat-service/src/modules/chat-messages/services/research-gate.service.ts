@@ -36,11 +36,17 @@ import type {
   ResearchGateModelReply,
   ResearchGateVerdict,
   ResearchPlan,
+  ResearchPlanOptions,
 } from '../types/research-gate.types';
+import type { ResearchKnownAddresses } from '../types/research-url-provenance.types';
 import { CLOUD_FORWARDED_MODEL_TAG } from '../constants/local-only.constants';
 import { RESEARCH_GAP_CHECK_FAILED_CLOSED } from '../constants/research-gap-check.constants';
 import { currentLocalOnlyTurn } from '../utilities/local-only-turn.utility';
-import { parseResearchGateVerdict } from '../utilities/research-gate.utility';
+import {
+  buildPlatformQuestionPrompt,
+  parsePlatformQuestion,
+  parseResearchGateVerdict,
+} from '../utilities/research-gate.utility';
 import { applyCouncilToPlan, currentDateLine } from '../utilities/harness-council.utility';
 import {
   buildGapCheckPrompt,
@@ -121,8 +127,12 @@ export class ResearchGateService {
       // gate off by emptying the list, and that means "never research", which
       // is the same answer failing closed gives.
       const verdict: ResearchGateVerdict = isExplicitWebRequest(message)
-        ? { needsWeb: true, reason: 'explicit web request, no classifier configured' }
-        : { needsWeb: false, reason: 'no classifier configured' };
+        ? {
+            needsWeb: true,
+            reason: 'explicit web request, no classifier configured',
+            unanswered: true,
+          }
+        : { needsWeb: false, reason: 'no classifier configured', unanswered: true };
       this.writeCache(message, verdict);
       return verdict;
     }
@@ -143,8 +153,12 @@ export class ResearchGateService {
       `needsWeb: no classifier answered (tried ${candidates.map((c) => c.modelAlias).join(', ')}) - assuming ${explicit ? 'yes (explicit request)' : 'no'}`,
     );
     const verdict: ResearchGateVerdict = explicit
-      ? { needsWeb: true, reason: 'explicit web request, no classifier reachable' }
-      : { needsWeb: false, reason: 'no classifier reachable' };
+      ? {
+          needsWeb: true,
+          reason: 'explicit web request, no classifier reachable',
+          unanswered: true,
+        }
+      : { needsWeb: false, reason: 'no classifier reachable', unanswered: true };
     // Cached too: if no classifier is reachable for this message, the second
     // caller in the same turn will not reach one either, and re-proving that
     // costs another full round of timeouts.
@@ -153,8 +167,10 @@ export class ResearchGateService {
   }
 
   /**
-   * The council's verdict as a gate verdict, or null when no council is configured or none of it answered. A plain
-   * order to use the internet always researches, whatever the vote: refusing it is the "I cannot search" bug.
+   * The council's verdict as a gate verdict, or null when no council is configured or none of it answered. The vote
+   * stands (rule 67): its prompt says an order to search needs research and that words inside text to translate or
+   * rewrite are not an order. The phrase match that used to overrule it searched the web for "paraphrase: we search
+   * the web ..." (measured 2026-11-30); it now decides only when no model answered.
    */
   private async askCouncil(
     message: string,
@@ -169,13 +185,6 @@ export class ResearchGateService {
       return null;
     }
     const tally = `${String(council.majority.length)}/${String(council.answered)} of ${String(council.asked)}`;
-    if (!council.needsWeb && isExplicitWebRequest(message)) {
-      return {
-        needsWeb: true,
-        reason: `explicit web request overrides the council (${tally} said no)`,
-        council: { ...council, needsWeb: true, depth: Math.max(council.depth, 1) },
-      };
-    }
     return {
       needsWeb: council.needsWeb,
       reason: `council ${tally} (${council.majority.join(', ')}) depth ${String(council.depth)}`,
@@ -281,16 +290,27 @@ export class ResearchGateService {
    * excerpt of the attachments' derived text — a clip's transcript, an
    * image's OCR — so "listen to this and research the person mentioned" can
    * be planned. It is framed as data, and URLs inside it are never crawled on
-   * their own: only the user's message is scanned for links.
+   * their own: the digest is not an address source.
+   *
+   * `known` is what the earlier conversation proves (`conversationProvenance`).
+   * An address the planner adds is kept only when it is in there, in this
+   * message, or on the platform's own site (rule 50 §12): the conversation TEXT
+   * the planner reads also holds earlier AI answers, whose links prove nothing.
    */
-  async plan(message: string, attachmentDigest = '', conversation = ''): Promise<ResearchPlan> {
+  async plan(
+    message: string,
+    attachmentDigest = '',
+    conversation = '',
+    known?: ResearchKnownAddresses,
+  ): Promise<ResearchPlan> {
     const userUrls = detectPromptUrls(message);
-    // A link read out of an attachment (OCR, a document) is data about the
-    // file, not a site the user asked for: the planner may not crawl it.
-    const attachmentUrls = attachmentDigest.length > 0 ? detectPromptUrls(attachmentDigest) : [];
     const planOptions = {
       hasAttachments: attachmentDigest.length > 0,
-      excludedUrls: attachmentUrls.filter((url) => !userUrls.includes(url)),
+      provenance: {
+        typedTexts: [message, ...(known?.typedTexts ?? [])],
+        readUrls: known?.readUrls ?? [],
+        siteUrl: AppConfig.get().PUBLIC_SITE_URL,
+      },
     };
     // The council and the planner run side by side: the planner writes the query, URLs and narration, the
     // council's majority decides WHETHER to research and how deep (research engine, 2026-11-27).
@@ -301,7 +321,6 @@ export class ResearchGateService {
     const plan = applyCouncilToPlan(planned, verdict?.council, {
       message,
       hasUserLinks: userUrls.length > 0,
-      explicitWebRequest: isExplicitWebRequest(message),
     });
     if (plan !== planned) {
       this.logger.log(
@@ -316,7 +335,7 @@ export class ResearchGateService {
     message: string,
     context: { attachmentDigest: string; conversation: string },
     userUrls: string[],
-    planOptions: { hasAttachments: boolean; excludedUrls: string[] },
+    planOptions: ResearchPlanOptions,
   ): Promise<ResearchPlan> {
     const candidates = await this.resolveCandidates();
     const digestBlock =
@@ -433,6 +452,23 @@ ${summary}`,
     }
     this.logger.log(`gapCheck: done=${String(gap.done)} queries=${String(gap.queries.length)}`);
     return gap;
+  }
+
+  /**
+   * Is the user asking about this app itself, so that its own site should be read? The phrase match that finds a
+   * candidate cannot tell "what is this app?" from "translate: what is this app?" (rule 67), so a model confirms.
+   * With no model answering, the candidate stands, as before.
+   */
+  async confirmsPlatformQuestion(message: string): Promise<boolean> {
+    const verdict = await this.askPlanner(
+      buildPlatformQuestionPrompt(message),
+      RESEARCH_PLANNER_MIN_OUTPUT_TOKENS,
+      parsePlatformQuestion,
+    );
+    this.logger.log(
+      `confirmsPlatformQuestion: ${verdict === null ? 'no model answered, keeping the phrase match' : String(verdict.aboutThisApp)}`,
+    );
+    return verdict?.aboutThisApp ?? true;
   }
 
   /**

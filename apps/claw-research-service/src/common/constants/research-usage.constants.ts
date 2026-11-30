@@ -8,4 +8,5 @@ export const RESEARCH_ALLOWANCE_REFUSAL_MESSAGES: ReadonlyMap<ReservedResearchFe
   new Map<ReservedResearchFeature, string>([
     ['WEB_SEARCH', 'The web search allowance of your plan does not cover this search.'],
     ['WEB_FETCH', 'The web page reading allowance of your plan does not cover this page.'],
+    ['WEB_EXTRACT', 'The web extraction allowance of your plan does not cover this page.'],
   ]);

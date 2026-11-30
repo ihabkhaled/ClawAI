@@ -86,6 +86,8 @@ export type CreditFinalizeInput = {
   /** Prompt tokens the provider wrote into its cache; absent means zero (F093). */
   cacheCreationPromptTokens?: number;
   audioPromptTokens?: number;
+  /** Cached audio, part of both the cached and the audio count; absent means zero. */
+  cachedAudioPromptTokens?: number;
   reasoningTokens: number;
   toolCalls: number;
   searchCalls: number;

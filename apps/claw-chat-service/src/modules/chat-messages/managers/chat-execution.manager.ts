@@ -78,6 +78,7 @@ import {
   type OpenAiChatResponse,
   type ResolvedProviderConfig,
   type ThreadSettings,
+  type ToolLoopOutcome,
 } from '../types/execution.types';
 import {
   buildInternalGenerateOllamaMessages,
@@ -274,6 +275,15 @@ import {
   buildGetCrawledPageToolDefinition,
   executeGetCrawledPage,
 } from '../utilities/crawl-retrieval-tool.utility';
+import {
+  assertProvenFetchAddress,
+  buildResearchAddressIndex,
+  toolLoopProvenance,
+} from '../utilities/research-url-provenance.utility';
+import type {
+  ResearchAddressIndex,
+  ResearchAddressMessage,
+} from '../types/research-url-provenance.types';
 import type { CrawlRetrievalContext } from '../types/crawl-retrieval.types';
 import type {
   OllamaCloudToolCall,
@@ -5195,6 +5205,7 @@ export class ChatExecutionManager implements OnModuleInit {
       startTime,
       generateTimeoutMs: config.OLLAMA_GENERATE_TIMEOUT_MS,
       crawlRetrieval: args.crawlRetrieval,
+      storedMessages: args.context.threadMessages,
     });
     // At either cap with pending tool_calls, one final POST with NO `tools` makes
     // the model answer from the evidence already gathered.
@@ -5253,15 +5264,10 @@ export class ChatExecutionManager implements OnModuleInit {
     usageRunId: string;
     promptText: string;
     crawlRetrieval?: CrawlRetrievalContext;
+    storedMessages: readonly ResearchAddressMessage[]; // prove what `web_fetch` may read
     holdLedger: ToolLoopHoldLedger;
     stopSignal?: AbortSignal | undefined;
-  }): Promise<{
-    iteration: number;
-    capReached: boolean;
-    turns: OllamaToolTranscriptTurn[];
-    messages: OllamaChatMessage[];
-    lastData: OllamaChatResponse | undefined;
-  }> {
+  }): Promise<ToolLoopOutcome> {
     const messages: OllamaChatMessage[] = [...args.initialBody.messages];
     const turns: OllamaToolTranscriptTurn[] = [];
     let iteration = 0;
@@ -5307,6 +5313,7 @@ export class ChatExecutionManager implements OnModuleInit {
         userId: args.userId,
         usageRunId: args.usageRunId,
         crawlRetrieval: args.crawlRetrieval,
+        storedMessages: args.storedMessages,
       });
     }
     if (this.toolLoopExhaustedWithPendingCalls(iteration, lastData, args.maxIterations)) {
@@ -5609,8 +5616,18 @@ export class ChatExecutionManager implements OnModuleInit {
     userId: string;
     usageRunId: string;
     crawlRetrieval?: CrawlRetrievalContext;
+    storedMessages: readonly ResearchAddressMessage[];
   }): Promise<void> {
     const { messages, turns, turnContent, toolCalls } = args;
+    // Decided before this turn's calls run, from what the model was given until now (rule 50 §12).
+    const provenAddresses = buildResearchAddressIndex(
+      toolLoopProvenance({
+        wireMessages: messages,
+        storedMessages: args.storedMessages,
+        crawlPages: args.crawlRetrieval?.pages,
+        siteUrl: AppConfig.get().PUBLIC_SITE_URL,
+      }),
+    );
     messages.push({ role: 'assistant', content: turnContent, tool_calls: toolCalls });
     const toolResults = await this.executeToolCalls({
       toolCalls,
@@ -5624,6 +5641,7 @@ export class ChatExecutionManager implements OnModuleInit {
       userId: args.userId,
       usageRunId: args.usageRunId,
       crawlRetrieval: args.crawlRetrieval,
+      provenAddresses,
     });
     for (const entry of toolResults) {
       messages.push({ role: 'tool', content: entry.result, tool_call_id: entry.toolCallId });
@@ -5733,6 +5751,7 @@ export class ChatExecutionManager implements OnModuleInit {
       usageRunId: string;
       iteration: number;
       crawlRetrieval?: CrawlRetrievalContext;
+      provenAddresses: ResearchAddressIndex;
     },
   ): Promise<string> {
     if (toolName === TOOL_GET_CRAWLED_PAGE) {
@@ -5741,6 +5760,7 @@ export class ChatExecutionManager implements OnModuleInit {
         : executeGetCrawledPage(call, args.crawlRetrieval);
     }
     if (toolName === TOOL_WEB_FETCH) {
+      assertProvenFetchAddress(call, args.provenAddresses);
       return executeResearchWebFetch(call, {
         userId: args.userId,
         onDispatch: async () =>
@@ -5793,6 +5813,7 @@ export class ChatExecutionManager implements OnModuleInit {
     userId: string;
     usageRunId: string;
     crawlRetrieval?: CrawlRetrievalContext;
+    provenAddresses: ResearchAddressIndex;
   }): Promise<
     Array<{ toolCallId: string; result: string; transcriptTurn: OllamaToolTranscriptTurn }>
   > {
@@ -5813,6 +5834,7 @@ export class ChatExecutionManager implements OnModuleInit {
       userId: string;
       usageRunId: string;
       crawlRetrieval?: CrawlRetrievalContext;
+      provenAddresses: ResearchAddressIndex;
     },
   ): Promise<{ toolCallId: string; result: string; transcriptTurn: OllamaToolTranscriptTurn }> {
     const callStart = Date.now();

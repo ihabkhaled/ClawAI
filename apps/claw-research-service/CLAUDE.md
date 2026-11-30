@@ -90,16 +90,19 @@ Controller → Service → Repository (data access)
   `research-routes-plan-gate.spec.ts` (a real HTTP app: global `PermissionGuard`, guards, pipes, filter).
 - The guard reads entitlements with `enforceTrial: false`, so an expired trial is judged by the fallback plan.
   chat-service refuses an expired trial outright.
-- The `WEB_SEARCH` / `WEB_FETCH` allowance is enforced (next section).
+- The `WEB_SEARCH` / `WEB_FETCH` / `WEB_EXTRACT` allowance is enforced (next section).
 
-## The web search and web fetch allowance (2026-11-30)
+## The web search, fetch and extraction allowance (2026-11-30)
 
 [Guide](../../docs/04-backend/service-guide-research.md#the-web-search-and-web-fetch-allowance-2026-11-30).
 
 - **Reserve before the network call, settle after.** `ResearchUsageService.reserve` / `settle`, or a
-  `ResearchUsageLease` for one provider or platform call. Never `record` for these two: it gets no verdict.
+  `ResearchUsageLease` for one provider or platform call. A count without a verdict stops nothing.
 - **Consume only what was delivered.** Everything else is `RELEASE`.
 - **A plan refusal is `PLAN_FEATURE_DISABLED` (`isAllowanceRefusal`)**, never a provider failure: no breaker count.
+- **`WEB_EXTRACT` too:** one unit per page in `ResearchManager.runExtract`, consumed only when extraction returned
+  text. A refusal never fails the run: warn, stop extracting, keep the read text, never name `web_extract` unless it
+  ran. There is no `record` (count without a verdict) any more; do not bring it back.
 - Unreachable auth allows; an unreadable answer is a 503. Deploy auth-service first.
 
 ## SSRF refusal reports (ADR-233)

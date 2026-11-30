@@ -18,6 +18,7 @@ import {
 import type { HighlightResearchNote, HighlightStageRun } from '../../../../generated/prisma';
 import { HIGHLIGHT_STAGE_ORDER } from '../../contracts/constants/highlight-stage.constants';
 import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
+import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
 import { HIGHLIGHT_RESEARCH_URL_MAX_CHARS } from '../constants/highlight-job.constants';
 import { highlightStoredDeclarationsSchema } from '../schemas/highlight-stored-json.schema';
 import type {
@@ -43,7 +44,10 @@ export function safeHighlightLink(url: string | null): string | null {
   return web && parsed.username === '' && parsed.password === '' ? parsed.href : null;
 }
 
-export function toHighlightJobSummary(row: HighlightJobSummaryRow): HighlightJobSummary {
+export function toHighlightJobSummary(
+  row: HighlightJobSummaryRow,
+  walletChargeMicroUsd: number | null,
+): HighlightJobSummary {
   return {
     id: row.id,
     status: toEnumMember(HighlightJobStatus, row.status) ?? HighlightJobStatus.FAILED,
@@ -58,6 +62,8 @@ export function toHighlightJobSummary(row: HighlightJobSummaryRow): HighlightJob
     clipCountReady: row._count.clips,
     chargedMicroUsd: Number(row.chargedMicroUsd),
     approvedMaxMicroUsd: Number(row.approvedMaxMicroUsd),
+    walletChargeMicroUsd,
+    modelsPaidByClawAi: isHighlightPlatformPaidPlan(row.planSlug),
     pauseReason:
       row.pauseReason === null ? null : toEnumMember(HighlightPauseReason, row.pauseReason),
     failureCode: errorCodeOf(row.failureCode),
@@ -116,7 +122,7 @@ export function toHighlightJobDetail(
   facts: HighlightJobViewFacts,
 ): HighlightJobDetail {
   return {
-    ...toHighlightJobSummary(row),
+    ...toHighlightJobSummary(row, facts.walletChargeMicroUsd),
     settings: {
       outputLanguage:
         Object.values(Locale).find((locale) => String(locale) === row.outputLanguage) ?? Locale.EN,

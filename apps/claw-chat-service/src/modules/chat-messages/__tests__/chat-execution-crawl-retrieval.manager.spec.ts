@@ -17,6 +17,13 @@ import type { LocalModelSelectionService } from '../services/local-model-selecti
 import type { AssembledContext } from '../types/context.types';
 import type { CrawlRetrievalContext } from '../types/crawl-retrieval.types';
 import { createFakePaygAccessControl } from './helpers/fake-payg-access-control.helper';
+import type * as ResearchGatewayUtility from '../utilities/research-gateway.utility';
+
+const { toolFetch } = vi.hoisted(() => ({ toolFetch: vi.fn() }));
+vi.mock('../utilities/research-gateway.utility', async (importOriginal) => ({
+  ...(await importOriginal<typeof ResearchGatewayUtility>()),
+  gatewayToolFetch: toolFetch,
+}));
 
 vi.mock('../clients/model-exposure.client', () => ({
   ModelExposureClient: vi.fn(function () {
@@ -197,6 +204,47 @@ describe('ChatExecutionManager — mid-generation crawl retrieval', () => {
     expect(result.content).toContain('About page full text');
     expect(result.toolTranscript?.turns).toHaveLength(1);
     expect(result.toolTranscript?.turns[0]).toMatchObject({ tool: 'get_crawled_page', ok: true });
+  });
+
+  const fetchTurn = async (url: string): ReturnType<ChatExecutionManager['execute']> => {
+    toolFetch.mockResolvedValue({
+      ok: true,
+      view: { url, title: 't', content: 'page text', links: [], servedBy: null, archivedAt: null },
+    });
+    httpRequest
+      .mockResolvedValueOnce(connectorConfigResponse)
+      .mockResolvedValueOnce(toolCallTurn('web_fetch', { url }))
+      .mockResolvedValueOnce(finalTurn('Done.'));
+    return manager.execute(
+      {
+        messageId: 'msg-fetch',
+        threadId: 'thread-1',
+        selectedProvider: 'OLLAMA',
+        selectedModel: 'deepseek-v4-pro',
+        routingMode: 'MANUAL_MODEL',
+        timestamp: new Date().toISOString(),
+      },
+      makeContext(),
+      undefined,
+      CRAWL_RETRIEVAL,
+    );
+  };
+
+  // Rule 50 §12: a model may follow a link it was given, never one it composed.
+  it('refuses a web_fetch for an address the model was never given, and tells it to search', async () => {
+    const result = await fetchTurn('https://example.com/pricing-the-model-guessed');
+
+    expect(toolFetch).not.toHaveBeenCalled();
+    expect(result.toolTranscript?.turns[0]).toMatchObject({ tool: 'web_fetch', ok: false });
+    expect(result.toolTranscript?.turns[0]?.error).toContain('web_search');
+    expect(result.content).toBe('Done.');
+  });
+
+  it('reads a web_fetch for an address this turn was given', async () => {
+    const result = await fetchTurn('https://example.com/about');
+
+    expect(toolFetch).toHaveBeenCalledTimes(1);
+    expect(result.toolTranscript?.turns[0]).toMatchObject({ tool: 'web_fetch', ok: true });
   });
 
   it('attaches get_crawled_page to the request with every crawled URL listed', async () => {

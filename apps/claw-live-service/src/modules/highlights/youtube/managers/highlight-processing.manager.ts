@@ -65,7 +65,9 @@ export class HighlightProcessingManager {
         highlightRemoteVisibility(video?.privacyStatus ?? null),
         now,
       );
-      if (patch !== null && (await this.queue.settleProcessing(row.id, patch))) {
+      // A listed video is a fresh confirmation of the id we keep (YouTube's 30-day rule).
+      const seen = video === null ? {} : { videoCheckedAt: now };
+      if (patch !== null && (await this.queue.settleProcessing(row.id, { ...patch, ...seen }))) {
         await this.events.announce(row.id);
       }
     }

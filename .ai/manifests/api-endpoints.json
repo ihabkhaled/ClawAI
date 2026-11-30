@@ -1226,6 +1226,11 @@
         "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/internal/credit/job-debits",
+        "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/internal/credit/packages",
         "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
@@ -2705,6 +2710,11 @@
         "method": "GET",
         "route": "/highlights/media/:token",
         "source": "apps/claw-live-service/src/modules/highlights/delivery/controllers/highlight-media.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/highlights/models/eligibility",
+        "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
       },
       {
         "method": "POST",
@@ -5366,5 +5376,5 @@
     ]
   },
   "generated": true,
-  "total": 1064
+  "total": 1066
 }

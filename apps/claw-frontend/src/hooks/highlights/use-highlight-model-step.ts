@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 
 import { useAvailableModels } from '@/hooks/chat/use-available-models';
 import { useParallelModelList } from '@/hooks/chat/use-parallel-model-list';
+import { useHighlightModelEligibility } from '@/hooks/highlights/use-highlight-model-eligibility';
 import type { TranslateFunction } from '@/types';
 import type { HighlightFormPatch, UseHighlightModelStepResult } from '@/types/highlight.types';
 import { highlightModelName } from '@/utilities/highlight-format.utility';
@@ -11,7 +12,10 @@ import {
   eligibleHighlightModelGroups,
 } from '@/utilities/highlight-wizard.utility';
 
-/** The same model list Compare uses, narrowed to cloud chat models and capped by the policy. */
+/**
+ * The same model list Compare uses, narrowed to cloud chat models, then to what the server accepts as
+ * a judge for this user (locked when the plan refuses it), and capped by the policy.
+ */
 export function useHighlightModelStep(
   picks: HighlightModelRef[],
   maxModels: number,
@@ -19,10 +23,12 @@ export function useHighlightModelStep(
   t: TranslateFunction,
 ): UseHighlightModelStepResult {
   const available = useAvailableModels();
-  const groups = useMemo(
+  const candidates = useMemo(
     () => eligibleHighlightModelGroups(available.groupedModels),
     [available.groupedModels],
   );
+  const eligibility = useHighlightModelEligibility(candidates);
+  const { groups } = eligibility;
   const remove = (provider: string, model: string): void =>
     patch({
       models: picks.filter((pick) => pick.provider !== provider || pick.model !== model),
@@ -42,7 +48,9 @@ export function useHighlightModelStep(
 
   return {
     groups,
-    isLoading: available.isLoading,
+    isLoading: available.isLoading || eligibility.isLoading,
+    isError: eligibility.isError,
+    retry: eligibility.retry,
     query: list.query,
     setQuery: list.setQuery,
     rows: list.rows,

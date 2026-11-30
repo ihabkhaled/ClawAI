@@ -18,6 +18,8 @@ import { HighlightPlatformModelClient } from '../clients/highlight-platform-mode
 import { HighlightModelAdmissionManager } from '../managers/highlight-model-admission.manager';
 import { HighlightPlatformCallManager } from '../managers/highlight-platform-call.manager';
 import { HighlightModelCallRepository } from '../repositories/highlight-model-call.repository';
+import { HighlightPlatformBudgetService } from '../services/highlight-platform-budget.service';
+import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
 import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
 
 vi.mock('../../../../app/config/app.config', () => ({
@@ -93,9 +95,11 @@ describe('invokePlatform', () => {
       dialled.push({ url, body: JSON.parse(init.body ?? '{}') as Record<string, unknown> });
       return providerAnswers.shift() ?? new Response('{}', { status: 500 });
     });
+    const calls = new HighlightModelCallRepository(db.asPrisma());
     manager = new HighlightPlatformCallManager(
-      new HighlightModelCallRepository(db.asPrisma()),
+      calls,
       new HighlightPlatformModelClient(),
+      new HighlightPlatformBudgetService(calls),
       { rateFor: async () => priced(), maxCallMicroUsd: highlightCallMaxMicroUsd },
     );
   });
@@ -164,6 +168,7 @@ describe('admitPicks', () => {
   const rates = new Map<string, HighlightModelRate | null>();
   let entitlements: () => Promise<unknown>;
   let exposed: Set<string> | null;
+  let slowPrice: () => Promise<void>;
   let admission: HighlightModelAdmissionManager;
 
   const plan = (overrides: Record<string, unknown> = {}): unknown => ({
@@ -176,6 +181,7 @@ describe('admitPicks', () => {
 
   beforeEach(() => {
     rates.clear();
+    slowPrice = async () => {};
     entitlements = async () => plan();
     exposed = new Set(['["A","one"]', '["A","two"]', '["IMAGE_GEMINI","pic"]']);
     admission = new HighlightModelAdmissionManager(
@@ -185,10 +191,24 @@ describe('admitPicks', () => {
         visionKeys: async () => new Set(['a:one']),
       } as unknown as HighlightModelCatalogClient,
       {
-        rateFor: async (_provider: string, model: string) =>
-          rates.has(model) ? (rates.get(model) ?? null) : priced(),
+        rateFor: async (_provider: string, model: string) => {
+          await slowPrice();
+          return rates.has(model) ? (rates.get(model) ?? null) : priced();
+        },
         maxCallMicroUsd: highlightCallMaxMicroUsd,
       },
+      // The platform can call A (a chain uses it) and nothing else.
+      {
+        active: async () => ({
+          version: 1,
+          config: {
+            platformModelChains: {
+              vision: [{ connector: 'A', model: 'watcher', style: 'OPENAI_COMPAT' }],
+              text: [],
+            },
+          },
+        }),
+      } as unknown as HighlightPolicyPort,
     );
   });
 
@@ -248,6 +268,45 @@ describe('admitPicks', () => {
         ],
       });
     await expect(refusals([['A', 'one']])).resolves.toEqual(['HIGHLIGHT_MODEL_NOT_ALLOWED']);
+  });
+
+  it('offers a Free user only picks the platform can call itself; a paid plan is unchanged', async () => {
+    exposed = new Set(['["A","one"]', '["B","other"]']);
+    const picks: Array<[string, string]> = [
+      ['A', 'one'],
+      ['B', 'other'],
+    ];
+
+    entitlements = async () => plan({ plan: { slug: 'free' } });
+    await expect(refusals(picks)).resolves.toEqual([null, 'HIGHLIGHT_MODEL_NOT_ALLOWED']);
+
+    entitlements = async () => plan({ plan: { slug: 'pro' } });
+    await expect(refusals(picks)).resolves.toEqual([null, null]);
+  });
+
+  it('prices a whole catalog a few at a time and answers in the order asked', async () => {
+    const picks: Array<[string, string]> = Array.from({ length: 40 }, (_unused, index) => [
+      'A',
+      `bulk-${String(index)}`,
+    ]);
+    exposed = new Set(picks.map(([provider, model]) => JSON.stringify([provider, model])));
+    let running = 0;
+    let most = 0;
+    slowPrice = async () => {
+      running += 1;
+      most = Math.max(most, running);
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      running -= 1;
+    };
+
+    const views = await admission.admit(
+      'user1',
+      picks.map(([provider, model]) => ({ provider, model })),
+    );
+
+    expect(views.map((view) => view.model)).toEqual(picks.map(([, model]) => model));
+    expect(most).toBeGreaterThan(1);
+    expect(most).toBeLessThanOrEqual(8);
   });
 
   it('refuses every pick for an ended trial', async () => {

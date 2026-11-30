@@ -455,7 +455,7 @@ input, else 422.
 | `HIGHLIGHT_STUDIO` | Fixed price (`fixedCostMicroUsd`): 12,000 micro-USD a source minute, 30,000 a rendition (policy). In auth `FIXED_PRICE_SURFACES`. Ledger labels `CLAW_HIGHLIGHTS`/`highlight-studio`        |
 | Analyzed share     | An analysis block's whole price is held; only the viewed share is settled, rounded down (union of the viewed sheets over the block's real length). Failed and unscanned parts are free      |
 | Meter outage       | `HIGHLIGHT_BILLING_UNAVAILABLE` (503, retried), never a pause and never free work. A chat quota refusal pauses the job with `CREDITS`                                                       |
-| `HIGHLIGHT_MODELS` | The user's picks, token PAYG through chat `internal/chat/generate` (plan-gated there, `requestId` required, `images[]` allowed). Not fixed-price. Neither surface is free-allowance         |
+| `HIGHLIGHT_MODELS` | A paid job's picks, token PAYG through chat `internal/chat/generate` (plan-gated there, `requestId` required, `images[]` allowed). A Free job's picks never go there (next section)         |
 | No double charge   | auth reuses only an OPEN hold. `highlight_usage_charges` (unique key) is read before a hold and written before finalize; a picked reply is stored in `highlight_model_calls`                |
 | Spend cap          | `charged + open rows + next <= approved`, under a lock on the job row. Table `highlight_spend_reservations`, migration `20261129220000_highlight_spend_reservations`                        |
 | Crash recovery     | A new claim closes older-generation rows before reserving; a 60 s sweep (roles `api`, `all`: where the money is) closes rows of jobs with no lease. FIXED counts 0, MODEL its record or max |
@@ -663,19 +663,62 @@ across both restarts; a cancel charged the analyzed block and the judge calls al
 that failed with `HIGHLIGHT_DISK_UNAVAILABLE` did not count against the month; the sweeper removed a YouTube source
 and its frames once the retention time passed (forced by moving `source_expires_at` back).
 
-Still open (do not switch Free on before the first one is decided):
+Still open after those jobs, and fixed in "Before switching on" below: Free could not finish a job, the job's figure
+was above the wallet debit, and the pick list showed models the estimate would refuse. Also:
 
-- **Free cannot finish a job.** Processing and rendering cost 0, but the picks are paid from the wallet (a Free wallet
-  is empty, and `HIGHLIGHT_MODELS` is not on the free allowance), and chat's Free daily token quota (20,000) ran out
-  between JUDGE and COPY on a 5-minute video. Both pause as `CREDITS`, after the platform paid for the analysis. A
-  pause that is never resumed counts against the user's month.
-- **The job's figure is above the wallet debit** for any account that is not pay-as-you-go: auth discloses no settled
-  cost, so a pick counts at its reserved maximum (about 4 times the real cost on these picks). The screen now says
-  "up to". The approved maximum is used up just as fast.
 - ~~Cuts fall inside sentences~~ fixed the same day (see "Where a clip is cut" and
   [the sentence-cut record](../qa-evidence/2026-11-30-highlight-sentence-cuts.md)).
-- The pick list shows models the estimate will refuse. ("Judged by" now hides the `models/` prefix.)
+- ("Judged by" now hides the `models/` prefix.)
 - In the dev container `docker restart` does not reach node (PID 1 is npm), so a restarted job waits for its 60 s lease.
+
+### Before switching on (2026-11-30, owner decisions and pre-launch gaps)
+
+**Free: ClawAI pays the picks.** A job whose pinned plan is `free` (`isHighlightPlatformPaidPlan`) sends judge and
+copy calls to `HighlightPlatformPickManager`, never to chat: no wallet hold, no daily token quota read or counted,
+nothing added to `charged_micro_usd`. The connector's own key calls the provider with the request style a policy chain
+already uses for it (`highlightPlatformStyle`), so **a Free user may pick only providers the policy's chains name**
+(seed: `GEMINI`, `OLLAMA`); admission refuses the rest as not allowed. An administrator opens a provider by adding it
+to a chain. Free picks are capped at `minPickedModels` (3). Before each dial the pick is re-admitted (plan, exposure,
+own price, vision). No failure pauses the job. Each dial writes a `highlight_provider_costs` row
+(`pick:<requestId>#<uuid>`); the replay record stores `charged 0`. The estimate asks a Free user for nothing.
+
+What bounds the platform's spend on Free:
+
+| Bound                       | Value (seed)                                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Per account                 | 1 job a month (a job that failed because of our error does not count), 3 a day (all count), 1 at a time             |
+| Per job                     | 15 minutes, 3 clips, 720p, 3 picks; each request id dialled at most 3 times, and again at most 3 times for a repair |
+| All accounts together       | `platformDailyBudgetMicroUsd` (20 USD a UTC day) stops platform model calls; 1 job at a time (`maxActiveJobs`)      |
+| Probes                      | 60 a user a UTC day, 6 a minute                                                                                     |
+| Not stopped by the budget   | speech to text and web search (pre-existing: failed speech and searches are not even recorded)                      |
+| Known overshoot             | the budget is checked before a call, so calls in flight pass it by their own cost                                   |
+| **Open risk for the owner** | the budget is shared: enough Free jobs in a day stop the platform calls of PAID jobs too (`HIGHLIGHT_CAPACITY`)     |
+
+**What users see as spent** is `walletChargeMicroUsd`: the total of the `CONSUMPTION` rows in auth's ledger under the
+job's own hold ids (`POST internal/credit/job-debits`, `HighlightWalletChargeService`), the same debits the user's
+credit history lists. Null means it could not be read. `chargedMicroUsd` (what counts against the approval, reserved
+maximums included) is shown to nobody as spend; the admin list calls it "Counted toward approval".
+
+**Other fixes.**
+
+- chat answers HTTP 402 also for `PAYG_PRICING_UNAVAILABLE` (the meter could not check) and `PAYG_MODEL_UNPRICED`
+  (we published no price). Both paused the job as `CREDITS`, which counts against the month if never resumed. They now
+  retry (`HIGHLIGHT_BILLING_UNAVAILABLE`) or refuse the pick (`HIGHLIGHT_MODEL_NOT_PRICED`).
+- **YouTube storage rule** (Developer Policies III.E.4: stored API data is refreshed or deleted within 30 days). The
+  channel id and name were already checked weekly and removed after 25 days. Uploaded video ids were kept 90 days
+  unchecked. Now `highlight_publications.video_checked_at` is set when YouTube returns or lists the id; the uploader
+  asks again after 7 days; a video YouTube no longer lists loses its id at once; an id unconfirmed for 25 days is
+  deleted, also without `ENCRYPTION_KEY` (as are unverifiable channels). `video_id_removed_at` keeps the upload from
+  ever being sent again; the reported visibility falls back to private. Migration
+  `20261130200000_highlight_video_data_age` (two nullable columns; the worker has no grant on this table). A revoked
+  grant's token is now destroyed after 6 days, inside the 7-day deletion rule (III.D.2).
+- Consent: `consent_version` and `consented_at` were already stored; `consented_at` is now when the user accepted (the
+  start of the sign-in), not when Google came back.
+- 60 source probes per user per UTC day (`HIGHLIGHT_DAILY_PROBE_LIMIT`, 429; Redis `claw:highlight:probes:<day>:<user>`;
+  an unavailable counter refuses).
+- `POST /highlights/models/eligibility` (1 to 200 models, 30 a minute) answers the same admission as estimate and
+  create; the picker shows only what it accepts, plan refusals locked.
+- `GET /highlights/admin/policy` sends `bounds` (`HIGHLIGHT_POLICY_BOUNDS`, which the schema is built from).
 
 ### QA
 

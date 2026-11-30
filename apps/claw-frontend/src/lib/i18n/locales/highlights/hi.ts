@@ -14,13 +14,16 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     open: 'खोलें',
     untitled: 'बिना शीर्षक वाला वीडियो',
     clipsReady: '{requested} में से {ready} क्लिप तैयार',
-    spent: 'खर्च: अधिकतम {amount}',
+    spent: 'आपके वॉलेट से {amount}',
     clipsDeletedOn: 'क्लिप {date} को हटा दी जाएँगी',
     deleteTitle: 'यह काम हटाएँ?',
     deleteDescription:
       'इसकी क्लिप और फ़ाइलें हट जाएँगी और वापस नहीं आएँगी। YouTube पर पहले से अपलोड वीडियो वहीं रहेंगे।',
     deleted: 'काम हटाया जा रहा है।',
     deleteError: 'काम हटाया नहीं जा सका।',
+    spentCovered: 'खर्च ClawAI ने उठाया',
+    spentNothing: 'आपके वॉलेट से कुछ नहीं',
+    spentUnknown: 'वॉलेट शुल्क उपलब्ध नहीं',
   },
   gate: {
     featureOff:
@@ -69,6 +72,9 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     invalidClipLength: '{min} से {max} तक पूरे सेकंड लिखें, छोटा पहले।',
     invalidCategories: 'कम से कम एक तरह का पल चुनें।',
     invalidModels: 'आगे बढ़ने के लिए कम से कम {min} मॉडल चुनें।',
+    narratedNote:
+      'क्लिप नैरेशन वाले वीडियो पर सबसे अच्छी बनती हैं। बिना स्क्रिप्ट की बातचीत, जैसे इंटरव्यू, पॉडकास्ट या लाइव शो में, क्लिप किसी वाक्य के बीच से शुरू या खत्म हो सकती है।',
+    modelsError: 'आपके लिए उपलब्ध मॉडलों की सूची लोड नहीं हो सकी।',
   },
   publish: {
     title: 'मेरे YouTube पर अपलोड करें (वैकल्पिक)',
@@ -117,6 +123,8 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     visionNeeded: 'आपके कम से कम {vision} मॉडल तस्वीरें देख सकने वाले होने चाहिए।',
     priceNote: 'आप केवल हुए काम का भुगतान करते हैं।',
     start: 'शुरू करें',
+    covered: 'इस वीडियो का खर्च, AI जजों सहित, ClawAI उठाता है। आपके वॉलेट से कुछ नहीं कटेगा।',
+    modelsCovered: 'AI जजों का खर्च ClawAI उठाता है। यह कीमत वीडियो प्रोसेसिंग की है।',
   },
   categories: {
     VIRAL_POTENTIAL: 'वायरल होने की क्षमता',
@@ -247,10 +255,9 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     activityTitle: 'अभी:',
     researchTitle: 'खोजबीन में क्या मिला',
     judgedBy: 'निर्णायक:',
-    spent: 'स्वीकृत {cap} में से अधिकतम {amount} खर्च',
     cancel: 'काम रद्द करें',
     cancelTitle: 'यह काम रद्द करें?',
-    cancelDescription: 'काम रुक जाएगा। हो चुके काम का शुल्क लगेगा। तैयार क्लिप उपलब्ध रहेंगी।',
+    cancelDescription: 'काम रुक जाता है। हो चुके काम का पैसा वापस नहीं होता। तैयार क्लिप उपलब्ध रहती हैं।',
     cancelConfirm: 'काम रोकें',
     cancelError: 'काम रद्द नहीं हो सका।',
     pausedTitle: 'काम रुका हुआ है',
@@ -264,6 +271,11 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     failedTitle: 'यह काम पूरा नहीं हुआ',
     partialNote:
       '{requested} में से केवल {ready} क्लिप पर्याप्त अच्छी थीं। गिनती पूरी करने के लिए कमज़ोर पल कभी नहीं जोड़े जाते।',
+    walletCharged: 'अब तक आपके वॉलेट से कटा: {amount}',
+    walletCovered: 'इस वीडियो का खर्च ClawAI उठाता है। आपके वॉलेट से कुछ नहीं कटता।',
+    walletNothing: 'आपके वॉलेट से कुछ नहीं कटा है।',
+    walletUnknown: 'अभी वॉलेट से कटी राशि पढ़ी नहीं जा सकती।',
+    approvedCap: 'आपकी मंज़ूर की हुई अधिकतम राशि: {cap}',
   },
   clips: {
     title: 'आपकी क्लिप',
@@ -337,6 +349,8 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     changeVisibility: 'अपलोड शुरू होने से पहले दृश्यता बदलें',
     automaticPrivate: 'निजी: अपने-आप होने वाले अपलोड हमेशा निजी होते हैं।',
     actionError: 'अपलोड बदला नहीं जा सका।',
+    linkRemoved:
+      'ClawAI ने इस वीडियो का सहेजा हुआ लिंक हटा दिया है, क्योंकि YouTube डेटा बिना जाँच के केवल 30 दिन रखा जा सकता है। इसे YouTube Studio में देखें।',
   },
   youtube: {
     cardTitle: 'YouTube अपलोड (वैकल्पिक)',
@@ -382,7 +396,7 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     columnStatus: 'स्थिति',
     columnPlatform: 'प्लेटफ़ॉर्म',
     columnProgress: 'प्रगति',
-    columnCharged: 'लिया गया शुल्क',
+    columnCharged: 'मंज़ूर सीमा में गिना गया',
     columnCreated: 'बनाया गया',
     stop: 'रोकें',
     stopTitle: 'यह काम रोकें?',
@@ -442,7 +456,7 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     chainRemove: 'मॉडल हटाएँ',
     noteLabel: 'इस बदलाव पर नोट (वैकल्पिक)',
     save: 'सहेजें',
-    invalidValues: 'कुछ मान सही संख्या नहीं हैं।',
+    invalidValues: 'कुछ मान अनुमत नहीं हैं। चिह्नित फ़ील्ड जाँचें।',
     conflict: 'संपादन के दौरान नीति बदल गई। दोबारा लोड करके कोशिश करें।',
     rollbackLabel: 'इस संस्करण संख्या पर लौटें',
     rollback: 'वापस लौटाएँ',
@@ -455,6 +469,12 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     redirectUri: 'Google में दर्ज करने वाला रीडायरेक्ट पता',
     copyRedirectUri: 'पता कॉपी करें',
     appEnabled: 'यह ऐप इस्तेमाल करें',
+    outOfRange: '{min} से {max} तक की संख्या डालें।',
+    oneOf: 'इनमें से कोई एक मान चुनें: {values}.',
+    notBelow: '“{field}” से कम नहीं हो सकता।',
+    notAbove: '“{field}” से अधिक नहीं हो सकता।',
+    freeOnlyZero: 'केवल मुफ़्त प्लान की कीमत शून्य हो सकती है।',
+    defaultPlanOff: 'डिफ़ॉल्ट प्लान बंद ही रहना चाहिए।',
   },
   errors: {
     featureDisabled: 'हाइलाइट स्टूडियो अभी बंद है।',
@@ -507,5 +527,6 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     youtubeLimit: 'YouTube अपलोड सीमा पूरी हो गई है। बाद में फिर कोशिश होगी।',
     youtubeRejected: 'YouTube ने अपलोड स्वीकार नहीं किया।',
     unknown: 'कुछ गड़बड़ हो गई। फिर कोशिश करें।',
+    dailyProbeLimit: 'आपने आज बहुत सारे वीडियो लिंक जाँचे हैं। कल फिर कोशिश करें।',
   },
 };

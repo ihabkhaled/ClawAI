@@ -5,9 +5,13 @@ import { type Role } from '../../../generated/prisma';
 import { RolesRepository } from '../repositories/roles.repository';
 import {
   type CreateRoleData,
+  type RolePermissionWriteFacts,
   type RoleWithPermissions,
   type UpdateRoleData,
 } from '../types/roles.types';
+import { RbacAuditChange } from '../enums/rbac-audit-change.enum';
+import { gainsAdminClassPermission } from '../utilities/admin-class-permission.utility';
+import { RbacAuditService } from './rbac-audit.service';
 import {
   SUPER_ADMIN_REFUSED_ACTOR_ACTION,
   SUPER_ADMIN_REQUIRED_CODE,
@@ -18,7 +22,10 @@ import {
 export class RolesService {
   private readonly logger = new Logger(RolesService.name);
 
-  constructor(private readonly rolesRepository: RolesRepository) {}
+  constructor(
+    private readonly rolesRepository: RolesRepository,
+    private readonly rbacAudit: RbacAuditService,
+  ) {}
 
   async listRoles(): Promise<RoleWithPermissions[]> {
     const roles = await this.rolesRepository.findAll();
@@ -61,21 +68,29 @@ export class RolesService {
     return this.resolvePermissionsBySlug(fallbackSlug);
   }
 
+  /**
+   * Permissions for one authenticated request, from the account's row as it is NOW rather than the
+   * token's role claim: a custom role is honoured, and a token issued before a demotion no longer
+   * passes a permission check even if its revocation never reached Redis. An ADMIN keeps resolving
+   * through the ADMIN system role.
+   */
+  async resolvePermissionsForRequest(userId: string): Promise<Permission[]> {
+    const facts = await this.rolesRepository.findUserRoleFacts(userId);
+    if (!facts) {
+      return [];
+    }
+    return facts.role === UserRole.ADMIN
+      ? this.resolvePermissionsBySlug(UserRole.ADMIN)
+      : this.resolvePermissionsForUser(facts.roleId, facts.role);
+  }
+
   // Returns the USER system role id, used as the default for registration.
   async getDefaultUserRoleId(): Promise<string | null> {
     const role = await this.rolesRepository.findBySlug(UserRole.USER);
     return role?.id ?? null;
   }
 
-  // Returns the system role id matching a legacy role slug, so an
-  // administrator-created account gets the same roleRef self-registration does
-  // instead of being born with none.
-  async getRoleIdBySlug(slug: string): Promise<string | null> {
-    const role = await this.rolesRepository.findBySlug(slug);
-    return role?.id ?? null;
-  }
-
-  async createRole(data: CreateRoleData): Promise<RoleWithPermissions> {
+  async createRole(data: CreateRoleData, actorId: string): Promise<RoleWithPermissions> {
     const existing = await this.rolesRepository.findBySlug(data.slug);
     if (existing) {
       throw new BusinessException(
@@ -85,8 +100,17 @@ export class RolesService {
       );
     }
     this.logger.log(`createRole: slug=${data.slug} perms=${data.permissions.length}`);
-    const role = await this.rolesRepository.create(data);
-    return this.toView(role);
+    const view = this.toView(await this.rolesRepository.create(data));
+    await this.rbacAudit.recordRolePermissions({
+      actorUserId: actorId,
+      roleId: view.id,
+      roleSlug: view.slug,
+      change: RbacAuditChange.ROLE_CREATED,
+      before: [],
+      after: view.permissions,
+      affectedUserCount: 0,
+    });
+    return view;
   }
 
   async updateRole(id: string, data: UpdateRoleData): Promise<RoleWithPermissions> {
@@ -96,7 +120,7 @@ export class RolesService {
     return this.toView(updated);
   }
 
-  async deleteRole(id: string): Promise<void> {
+  async deleteRole(id: string, actorId: string): Promise<void> {
     const role = await this.getRole(id);
     if (role.isSystem) {
       throw new BusinessException(
@@ -105,7 +129,7 @@ export class RolesService {
         HttpStatus.FORBIDDEN,
       );
     }
-    const userCount = await this.rolesRepository.countUsersWithRole(id);
+    const userCount = await this.rolesRepository.deleteUnlessAssigned(id);
     if (userCount > 0) {
       throw new BusinessException(
         'Cannot delete a role that is still assigned to users',
@@ -113,8 +137,16 @@ export class RolesService {
         HttpStatus.CONFLICT,
       );
     }
-    await this.rolesRepository.delete(id);
     this.logger.log(`deleteRole: id=${id}`);
+    await this.rbacAudit.recordRolePermissions({
+      actorUserId: actorId,
+      roleId: id,
+      roleSlug: role.slug,
+      change: RbacAuditChange.ROLE_DELETED,
+      before: role.permissions,
+      after: [],
+      affectedUserCount: 0,
+    });
   }
 
   async setPermissions(
@@ -129,12 +161,36 @@ export class RolesService {
     // never touches the super administrator's user row.
     await this.assertSuperAdminActorForSystemRole(role.isSystem, actorId);
     this.assertNoAdminLockout(role.slug, permissions);
-    const updated = await this.rolesRepository.replacePermissions(id, permissions);
-    if (!updated) {
+    const replaced = await this.rolesRepository.replacePermissions(id, permissions, (facts) =>
+      this.assertSuperAdminActorForAdminGain(facts, permissions, actorId),
+    );
+    if (!replaced) {
       throw new EntityNotFoundException('Role', id);
     }
     this.logger.log(`setPermissions: id=${id} count=${permissions.length}`);
-    return this.toView(updated);
+    const view = this.toView(replaced.role);
+    await this.rbacAudit.recordRolePermissions({
+      actorUserId: actorId,
+      roleId: id,
+      roleSlug: view.slug,
+      change: RbacAuditChange.ROLE_PERMISSIONS_SET,
+      before: replaced.before,
+      after: view.permissions,
+      affectedUserCount: replaced.userCount,
+    });
+    return view;
+  }
+
+  // Editing a custom role people already hold is the same escalation as assigning
+  // it to them, so gaining admin authority needs the same super administrator.
+  private async assertSuperAdminActorForAdminGain(
+    facts: RolePermissionWriteFacts,
+    permissions: readonly Permission[],
+    actorId: string,
+  ): Promise<void> {
+    if (facts.isSystem || facts.userCount === 0) return;
+    if (!gainsAdminClassPermission(facts.before, permissions)) return;
+    await this.assertSuperAdminActor(actorId, 'attempted to give an assigned role admin authority');
   }
 
   private async assertSuperAdminActorForSystemRole(
@@ -142,10 +198,12 @@ export class RolesService {
     actorId: string,
   ): Promise<void> {
     if (!isSystem) return;
+    await this.assertSuperAdminActor(actorId, 'attempted a system-role permission change');
+  }
+
+  private async assertSuperAdminActor(actorId: string, attempt: string): Promise<void> {
     if (await this.rolesRepository.isSuperAdminActor(actorId)) return;
-    this.logger.warn(
-      `${SUPER_ADMIN_REFUSED_ACTOR_ACTION}: actor=${actorId} attempted a system-role permission change`,
-    );
+    this.logger.warn(`${SUPER_ADMIN_REFUSED_ACTOR_ACTION}: actor=${actorId} ${attempt}`);
     throw new BusinessException(
       SUPER_ADMIN_REQUIRED_MESSAGE,
       SUPER_ADMIN_REQUIRED_CODE,

@@ -73,17 +73,42 @@ describe('HighlightProgress, as the first real jobs showed it (2026-11-30)', () 
     expect(screen.getByText(/resets/i)).toBeInTheDocument();
   });
 
-  // A picked model whose real cost the billing service does not disclose counts at its reserved
-  // maximum: the wallet is debited that much or less, never more.
-  it('shows the job figure as an upper bound, not as the exact debit', () => {
+  // Owner decision 2026-11-30: the real wallet charge. What counts against the approval includes
+  // reserved maximums, so it is never shown as spend.
+  it("shows the wallet's own figure and the approval, never the counted amount", () => {
     mount(
       highlightJob({
         status: HighlightJobStatus.COMPLETED,
+        walletChargeMicroUsd: 257_000,
         chargedMicroUsd: 308_572,
         approvedMaxMicroUsd: 500_000,
       }),
     );
 
-    expect(screen.getByText(/^Up to \$0\.31 spent of \$0\.50 approved$/)).toBeInTheDocument();
+    expect(screen.getByText('Taken from your wallet so far: $0.2570')).toBeInTheDocument();
+    expect(screen.getByText('Maximum you approved: $0.50')).toBeInTheDocument();
+    expect(screen.queryByText(/0\.30|0\.31/u)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      { walletChargeMicroUsd: 0, modelsPaidByClawAi: true, approvedMaxMicroUsd: 0 },
+      'ClawAI pays for this video. Nothing is taken from your wallet.',
+    ],
+    [
+      { walletChargeMicroUsd: 0, modelsPaidByClawAi: false },
+      'Nothing has been taken from your wallet.',
+    ],
+    [{ walletChargeMicroUsd: null }, 'The wallet charge cannot be read right now.'],
+  ])('says what is true for %o', (overrides, text) => {
+    mount(highlightJob({ status: HighlightJobStatus.COMPLETED, ...overrides }));
+
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it('shows no approval line for a job that approved nothing (a Free video)', () => {
+    mount(highlightJob({ approvedMaxMicroUsd: 0, modelsPaidByClawAi: true }));
+
+    expect(screen.queryByText(/Maximum you approved/u)).not.toBeInTheDocument();
   });
 });

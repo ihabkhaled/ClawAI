@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { HIGHLIGHT_CANCELLABLE_JOB_STATUSES } from '@/constants/highlight.constants';
-import { HighlightEnumSection } from '@/enums/highlight.enum';
+import { HighlightEnumSection, HighlightWalletScope } from '@/enums/highlight.enum';
 import type { HighlightProgressProps } from '@/types/highlight-component.types';
 import { formatMicroUsd } from '@/utilities/credit.utility';
 import {
@@ -17,9 +17,10 @@ import {
   highlightModelName,
 } from '@/utilities/highlight-format.utility';
 import { isHighlightJobTerminal } from '@/utilities/highlight-stream.utility';
+import { highlightWalletMessage } from '@/utilities/highlight-wallet.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
-/** Status, real progress, what is happening now, money spent, and the job's actions. */
+/** Status, real progress, what is happening now, the wallet charge, and the job's actions. */
 export function HighlightProgress({ page, job }: HighlightProgressProps): React.ReactElement {
   const { t, locale, data, actions, deletion } = page;
   const isTerminal = isHighlightJobTerminal(job);
@@ -90,11 +91,15 @@ export function HighlightProgress({ page, job }: HighlightProgressProps): React.
         <bdi dir="ltr">{job.models.map((model) => highlightModelName(model.model)).join(', ')}</bdi>
       </p>
       <p className="text-sm">
-        {t('highlights.job.spent', {
-          amount: formatMicroUsd(job.chargedMicroUsd, locale),
-          cap: formatMicroUsd(job.approvedMaxMicroUsd, locale),
-        })}
+        {highlightWalletMessage({ job, scope: HighlightWalletScope.JOB, t, locale })}
       </p>
+      {job.approvedMaxMicroUsd === 0 ? null : (
+        <p className="text-muted-foreground text-xs">
+          {t('highlights.job.approvedCap', {
+            cap: formatMicroUsd(job.approvedMaxMicroUsd, locale),
+          })}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         {HIGHLIGHT_CANCELLABLE_JOB_STATUSES.has(job.status) ? (
           <Button variant="outline" onClick={actions.askCancel}>

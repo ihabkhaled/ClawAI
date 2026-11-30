@@ -16,3 +16,5 @@ when it is known, so an older caller and an older server see the same bodies as 
 delivered, `RELEASE` when it did not). `recordFeatureUsage` returns no verdict, so it cannot enforce a limit; it
 stays for `WEB_EXTRACT`. Type-only change: the routes and the adapter methods already existed. Deploy auth-service
 first: an older auth refuses a reserve for a plan that has no rule for the feature.
+
+`PaygFinalizeUsage.cachedAudioPromptTokens` (2026-11-30) is sent to `credit/finalize` only when positive.

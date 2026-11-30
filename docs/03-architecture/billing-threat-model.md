@@ -36,6 +36,15 @@ evidence that counts is a server-side capture read or a verified webhook.
 | Swap `currency` to a weaker one | Currency is compared exactly at verification; a mismatch is a refusal                                      |
 | Replay an old, cheaper price    | Prices are versioned and the session stores the version id, not the number                                 |
 
+Model price book (2026-11-30):
+
+| Attack or failure                                                          | Control                                                                              |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| A blank rate in a publish call becomes 0, so a model or token kind is free | No numeric coercion: only a number or digit string is a rate; free is written `0`    |
+| An administrator saves another model's stand-in price as this model's      | The form never fills stand-in rates in, and needs both rates typed                   |
+| A dear model first priced by sync is open to STANDARD plans                | A first synced price is raised to PREMIUM or ULTRA by rate                           |
+| An image model priced at its text output rate                              | A listing price is refused for media model ids, so the model stays unpriced, refused |
+
 ### Payment forgery
 
 | Attack                                   | Control                                                                                                                                 |
@@ -156,6 +165,10 @@ event does not add a door; it also does not close that one.
 | Unpaid images (hold sized on text only)          | Each image is held as 2,000 prompt tokens                                                                                                                                                                      |
 | Anonymous callers make chat buffer a large body  | The 6 MiB parser is mounted on one path and verifies the service token itself; everything else stays at 1 MiB                                                                                                  |
 | Platform-paid vision runs without bound          | The policy's daily budget; a call of unknown cost counts 50,000 micro-USD, never zero                                                                                                                          |
+| Free accounts farm platform-paid judges          | 1 job a month, 3 a day, 15 min, 3 clips, 3 picks, re-admitted per call, 3 dials per request id, the daily budget. Residual: the budget is shared with paid jobs; speech and search are not stopped by it       |
+| A paid job is billed to the platform             | The payer is the job's stored plan, read in the API role; the worker's database role cannot change it                                                                                                          |
+| A job total reveals a margin to a subscriber     | Only the sum of the user's own ledger debits for their own job, which their credit history already lists; no rate, priced cost or provider leaves auth                                                         |
+| Our price outage is billed as the user's pause   | 402 `PAYG_PRICING_UNAVAILABLE` / `PAYG_MODEL_UNPRICED` retry or refuse; they never pause a job                                                                                                                 |
 
 **Residual.** A hold auth reclaimed before finalize leaves a unit in the ledger that was never collected (logged as an
 error; no reconciler). A crash between chat's answer and live's record pays the provider twice on retry (the user's cap

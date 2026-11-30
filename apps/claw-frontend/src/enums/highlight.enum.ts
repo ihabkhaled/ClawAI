@@ -64,6 +64,7 @@ export enum HighlightErrorMessage {
   BILLING_UNAVAILABLE = 'billingUnavailable',
   CONCURRENCY_LIMIT = 'concurrencyLimit',
   DAILY_LIMIT = 'dailyLimit',
+  DAILY_PROBE_LIMIT = 'dailyProbeLimit',
   MONTHLY_LIMIT = 'monthlyLimit',
   STORAGE_LIMIT = 'storageLimit',
   REQUEST_CONFLICT = 'requestConflict',
@@ -125,4 +126,10 @@ export enum HighlightPolicySwitch {
 export enum HighlightPolicyChain {
   VISION = 'vision',
   TEXT = 'text',
+}
+
+/** Where a job's wallet charge is written: a history row or the job page. */
+export enum HighlightWalletScope {
+  LIST = 'LIST',
+  JOB = 'JOB',
 }

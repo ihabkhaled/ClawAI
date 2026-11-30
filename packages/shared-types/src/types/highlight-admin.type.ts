@@ -1,7 +1,7 @@
 import type { HighlightErrorCode } from '../enums/highlight-error-code.enum';
 import type { HighlightJobStatus } from '../enums/highlight-job-status.enum';
 import type { HighlightStage } from '../enums/highlight-stage.enum';
-import type { HighlightPolicyConfig } from './highlight-policy.type';
+import type { HighlightPolicyBounds, HighlightPolicyConfig } from './highlight-policy.type';
 
 // REST contract of `/api/v1/highlights/admin` (permission ADMIN_HIGHLIGHTS_MANAGE).
 
@@ -48,6 +48,8 @@ export type HighlightAdminJobListResponse = {
 export type HighlightAdminPolicyView = {
   version: number;
   config: HighlightPolicyConfig;
+  /** The ranges a new version is validated against. */
+  bounds: HighlightPolicyBounds;
   note: string | null;
   createdBy: string | null;
   createdAt: string;

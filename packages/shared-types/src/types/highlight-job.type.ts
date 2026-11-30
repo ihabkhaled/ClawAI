@@ -91,6 +91,18 @@ export type HighlightModelAdmissionView = HighlightModelRef & {
   refusal: HighlightErrorCode | null;
 };
 
+/**
+ * `POST /highlights/models/eligibility`: which of these models the caller may pick, answered by the
+ * same check the estimate and the create call run. At most 200 models a request.
+ */
+export type HighlightModelEligibilityRequest = {
+  models: HighlightModelRef[];
+};
+
+export type HighlightModelEligibilityResponse = {
+  models: HighlightModelAdmissionView[];
+};
+
 export type HighlightEstimateResponse = {
   lowMicroUsd: number;
   highMicroUsd: number;
@@ -100,6 +112,8 @@ export type HighlightEstimateResponse = {
   sourceMinutes: number;
   renditionCount: number;
   models: HighlightModelAdmissionView[];
+  /** ClawAI pays the judge and copy models (a Free job): they are in neither figure above. */
+  modelsPaidByClawAi: boolean;
 };
 
 /** `POST /highlights/jobs` (header `Idempotency-Key` required). */
@@ -155,8 +169,19 @@ export type HighlightJobSummary = {
   aspect: HighlightAspect;
   clipCountRequested: number;
   clipCountReady: number;
+  /**
+   * What counts against the approved maximum. A call whose cost was not disclosed counts at its
+   * reserved maximum, so this is NOT what the user paid and is never shown as spend.
+   */
   chargedMicroUsd: number;
   approvedMaxMicroUsd: number;
+  /**
+   * What really left the user's wallet for this job, from auth's ledger. 0 = nothing. Null = it
+   * cannot be read right now.
+   */
+  walletChargeMicroUsd: number | null;
+  /** ClawAI pays the judge and copy models of this job (a Free job). */
+  modelsPaidByClawAi: boolean;
   pauseReason: HighlightPauseReason | null;
   failureCode: HighlightErrorCode | null;
   createdAt: string;

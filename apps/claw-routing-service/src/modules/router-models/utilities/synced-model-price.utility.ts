@@ -1,9 +1,11 @@
+import { isMediaOutputModel } from '@claw/shared-utilities';
 import {
   CostClass,
   CostConfidence,
   ModelCostSource,
   type ModelCostVersion,
 } from '../../../generated/prisma';
+import { costClassForRates } from './aggregator-cost-seed.utility';
 import {
   SYNCED_PRICE_MAX_CHANGE_FACTOR,
   SYNCED_PRICE_MAX_MICRO_USD_PER_MTOK,
@@ -42,6 +44,28 @@ function isImplausibleMove(previous: bigint | null, next: number): boolean {
 }
 
 /**
+ * A listing publishes one text token price per model. An image, video or audio
+ * model bills its media output at another rate the list does not map to
+ * `completion` (OpenRouter `google/gemini-3-pro-image`: $12 completion against
+ * $120 per million image tokens), so that price would under-charge. The id is
+ * read without its vendor prefix (`google/…`), which is what an aggregator adds.
+ */
+function isListedMediaModel(modelKey: string): boolean {
+  return isMediaOutputModel(modelKey.slice(modelKey.lastIndexOf('/') + 1));
+}
+
+/**
+ * The class of a model's FIRST price, when no row exists to carry one over. It
+ * is only ever raised above STANDARD (by the same bands the aggregator seed
+ * uses): STANDARD for every first price handed a dear model to plans that stop
+ * at STANDARD, and lowering a cheap one would give a plan a model it never had.
+ */
+function firstSyncedCostClass(input: number, output: number): CostClass {
+  const byRate = costClassForRates(input, output);
+  return byRate === CostClass.PREMIUM || byRate === CostClass.ULTRA ? byRate : CostClass.STANDARD;
+}
+
+/**
  * Turns provider-published token prices into a publishable rate set, or says
  * why not.
  *
@@ -76,7 +100,7 @@ export function buildSyncedPriceInput(
       return { applied: false, reason: 'PROVIDER_REPORTED_ACTIVE' };
     }
   }
-  if (billedFrom !== null && hasUnitPrice(billedFrom)) {
+  if (isListedMediaModel(prices.modelKey) || (billedFrom !== null && hasUnitPrice(billedFrom))) {
     return { applied: false, reason: 'NOT_A_TOKEN_MODEL' };
   }
   if (
@@ -95,6 +119,7 @@ export function buildSyncedPriceInput(
     cachedInputPerMillionMicroUsd:
       cached === undefined ? (billedFrom?.cachedInputPerMillionMicroUsd ?? null) : BigInt(cached),
     audioInputPerMillionMicroUsd: billedFrom?.audioInputPerMillionMicroUsd ?? null,
+    cachedAudioInputPerMillionMicroUsd: billedFrom?.cachedAudioInputPerMillionMicroUsd ?? null,
     cacheWritePerMillionMicroUsd: billedFrom?.cacheWritePerMillionMicroUsd ?? null,
     reasoningPerMillionMicroUsd: billedFrom?.reasoningPerMillionMicroUsd ?? null,
     imagePerUnitMicroUsd: null,
@@ -103,7 +128,7 @@ export function buildSyncedPriceInput(
     toolCallPerUnitMicroUsd: billedFrom?.toolCallPerUnitMicroUsd ?? null,
     searchCallPerUnitMicroUsd: billedFrom?.searchCallPerUnitMicroUsd ?? null,
     ttsPerCharacterMicroUsd: null,
-    costClass: billedFrom?.costClass ?? CostClass.STANDARD,
+    costClass: billedFrom?.costClass ?? firstSyncedCostClass(input, output),
     confidence: CostConfidence.EXACT,
     source: ModelCostSource.PROVIDER_SYNC,
     isAdminOverride: false,

@@ -640,3 +640,35 @@ Image, video and file routes stay as they were (the plan gates them by feature w
 
 Not covered: the event carries only allowed rows, so a per-model deny or a primary-use flag on a cost-class plan is
 invisible to routing.
+
+## Price correctness (2026-11-30)
+
+| Path                                                                     | Before                                                                                           | Now                                                                   |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `POST /router-models/costs` with `""`, blanks, `false` or `[]` as a rate | coerced to 0 and published                                                                       | 400; free is written `0`                                              |
+| First price from a provider listing                                      | always `STANDARD`                                                                                | raised to `PREMIUM` or `ULTRA` by rate, never lowered                 |
+| Listing price for an image or video model (`google/gemini-3-pro-image`)  | text `completion` rate used for image output                                                     | `NOT_A_TOKEN_MODEL`, so the model stays unpriced and refused          |
+| Cached audio tokens                                                      | text cache rate, and the same count of fresh text tokens could be billed at the fresh audio rate | own bucket; `cachedAudioInputPerMillionMicroUsd`, else the cache rate |
+
+**Deploy order** for the cached audio rate: routing-service (migration `20261130120000_add_cached_audio_input_rate`,
+additive and nullable) and auth-service in either order; both default the field to null or 0. A caller's tokens are
+split only once it forwards `usage.cachedAudioPromptTokens` to `credit/finalize`. Publish a cached audio rate only
+after routing and auth both run this build.
+
+**Gemini through OpenRouter** is priced only from `OPENROUTER` rows (seed v14, then the provider listing); an
+unpriced one is refused, never billed at a `GEMINI` row. On 2026-11-30 the 22 seeded `google/gemini-*` rows matched
+`https://openrouter.ai/api/v1/models` (input, output, cached input). Not modelled: the list's `audio` and
+`input_audio_cache` prices (chat sends native audio to the direct Gemini connector only), the over-200,000-token tier
+of the Pro models (also true of the direct connector), and `web_search`. auth-service strips `:batch` from a model id
+before the rate lookup, so a `:batch` id is billed at the full rate (never under).
+
+**Cached audio list prices** (paid tier, Standard, per 1M tokens,
+https://ai.google.dev/gemini-api/docs/pricing read 2026-11-30). This change publishes none of them; an administrator
+decides:
+
+| Direct `GEMINI` model                                                    | Cached text | Cached audio               |
+| ------------------------------------------------------------------------ | ----------- | -------------------------- |
+| `gemini-2.5-flash-lite`                                                  | $0.01       | $0.03                      |
+| `gemini-3.1-flash-lite`                                                  | $0.025      | $0.05                      |
+| `gemini-3-flash-preview`                                                 | $0.05       | $0.10                      |
+| `gemini-3.5-flash-lite` (also serves `gemini-2.5-flash` from 2026-12-01) | $0.03       | one cached price, no split |

@@ -9,6 +9,7 @@ import { ObservabilityController } from './controllers/observability.controller'
 import { ObservabilityService } from './services/observability.service';
 import { ObservabilityRepository } from './repositories/observability.repository';
 import { AdminUsageAuditConsumer } from './consumers/admin-usage-audit.consumer';
+import { RbacAuditConsumer } from './consumers/rbac-audit.consumer';
 import { AuditEventManager } from './managers/audit-event.manager';
 import { AiActionAuditConsumer } from './consumers/ai-action.consumer';
 import { ChatShareAuditConsumer } from './consumers/chat-share.consumer';
@@ -37,6 +38,7 @@ import { UsageLedger, UsageLedgerSchema } from './schemas/usage-ledger.schema';
     ObservabilityService,
     ObservabilityRepository,
     AdminUsageAuditConsumer,
+    RbacAuditConsumer,
     AuditEventManager,
     WorkspaceSyncAuditConsumer,
     WorkspaceActionAuditConsumer,

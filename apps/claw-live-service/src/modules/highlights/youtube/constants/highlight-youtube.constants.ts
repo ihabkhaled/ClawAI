@@ -55,8 +55,11 @@ export const HIGHLIGHT_ACCESS_TOKEN_CACHE_MAX = 1000;
 export const HIGHLIGHT_REFRESH_LEASE_MS = 30_000;
 export const HIGHLIGHT_REFRESH_WAIT_TRIES = 10;
 
-/** A disconnected grant is retried this long, then its sealed token is destroyed anyway. */
-export const HIGHLIGHT_REVOCATION_DEADLINE_MS = 7 * 24 * 60 * 60_000;
+/**
+ * A disconnected grant is retried this long, then its sealed token is destroyed anyway. The data of
+ * a revoked consent must be gone within 7 days (YouTube policy III.D.2), so this stays a day under.
+ */
+export const HIGHLIGHT_REVOCATION_DEADLINE_MS = 6 * 24 * 60 * 60_000;
 export const HIGHLIGHT_REVOCATION_RETRY_MS = 60 * 60_000;
 /** A grant revoked during an account deletion is tried this many times in the request. */
 export const HIGHLIGHT_PURGE_REVOKE_TRIES = 3;
@@ -65,6 +68,15 @@ export const HIGHLIGHT_ACCOUNT_VERIFY_AFTER_MS = 7 * 24 * 60 * 60_000;
 export const HIGHLIGHT_ACCOUNT_VERIFY_RETRY_MS = 60 * 60_000;
 export const HIGHLIGHT_ACCOUNT_PURGE_AFTER_MS = 25 * 24 * 60 * 60_000;
 export const HIGHLIGHT_ACCOUNT_BATCH = 5;
+/**
+ * An uploaded video's id and what YouTube said about it (policy III.E.4: refresh or delete within
+ * 30 days): asked about again after a week, deleted when nobody could confirm it for 25 days.
+ */
+export const HIGHLIGHT_VIDEO_DATA_REFRESH_AFTER_MS = 7 * 24 * 60 * 60_000;
+export const HIGHLIGHT_VIDEO_DATA_PURGE_AFTER_MS = 25 * 24 * 60 * 60_000;
+export const HIGHLIGHT_VIDEO_DATA_RETRY_MS = 60 * 60_000;
+/** Due uploads looked at per pass, so ones tried recently never starve the rest. */
+export const HIGHLIGHT_VIDEO_DATA_CANDIDATES = 200;
 /** Due channels looked at per pass, so ones tried recently never starve the rest. */
 export const HIGHLIGHT_ACCOUNT_VERIFY_CANDIDATES = 100;
 

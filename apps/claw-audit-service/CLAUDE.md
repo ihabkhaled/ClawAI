@@ -68,3 +68,11 @@ A numeric entity past U+10FFFF in a link target (the entity `&#x110000;`) now de
 
 `message.completed` usage rows keep `metadata.client`; coding-agent calls use context `CODING_AGENT` and carry no
 text. `LOGIN` / `LOGOUT` rows keep `details.client`. Never store event content in the usage ledger.
+
+## Role and permission trail (ADR-240, 2026-11-30)
+
+`RbacAuditConsumer` subscribes to auth-service's `rbac.role_assigned` and `rbac.role_permissions_changed` and writes
+`USER_ROLE_ASSIGNED` (entity `user`) and `ROLE_PERMISSIONS_CHANGED` (entity `role`), severity HIGH, `userId` = actor.
+Only the listed detail keys are copied. A failed write is **rethrown** (retry, then dead letter), unlike the usage-read
+consumer: this trail must not be dropped. The event strings are duplicated in auth's `rbac-audit.constants.ts`.
+`user.role_changed` has no consumer.

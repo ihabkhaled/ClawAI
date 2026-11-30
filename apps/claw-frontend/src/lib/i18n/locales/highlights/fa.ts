@@ -14,13 +14,16 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     open: 'باز کردن',
     untitled: 'ویدیوی بی‌عنوان',
     clipsReady: '{ready} از {requested} کلیپ آماده است',
-    spent: 'هزینه‌شده: حداکثر {amount}',
+    spent: '{amount} از کیف پول شما',
     clipsDeletedOn: 'کلیپ‌ها در {date} پاک می‌شوند',
     deleteTitle: 'این کار حذف شود؟',
     deleteDescription:
       'کلیپ‌ها و فایل‌های آن پاک می‌شوند و برنمی‌گردند. ویدیوهای بارگذاری‌شده در YouTube همان‌جا می‌مانند.',
     deleted: 'کار در حال حذف است.',
     deleteError: 'حذف کار انجام نشد.',
+    spentCovered: 'هزینه با ClawAI',
+    spentNothing: 'چیزی از کیف پول شما کم نشده',
+    spentUnknown: 'مبلغ برداشت در دسترس نیست',
   },
   gate: {
     featureOff:
@@ -69,6 +72,9 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     invalidClipLength: 'ثانیهٔ صحیح از {min} تا {max} وارد کنید و کوتاه‌تر را اول بنویسید.',
     invalidCategories: 'دست‌کم یک نوع لحظه انتخاب کنید.',
     invalidModels: 'برای ادامه دست‌کم {min} مدل انتخاب کنید.',
+    narratedNote:
+      'کلیپ‌ها روی ویدیوی روایت‌شده بهترین نتیجه را می‌دهند. در گفت‌وگوی بدون متن، مانند مصاحبه، پادکست یا برنامهٔ زنده، ممکن است کلیپ وسط یک جمله شروع یا تمام شود.',
+    modelsError: 'فهرست مدل‌هایی که می‌توانید استفاده کنید بارگیری نشد.',
   },
   publish: {
     title: 'بارگذاری در YouTube من (اختیاری)',
@@ -117,6 +123,9 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     visionNeeded: 'دست‌کم {vision} مدل شما باید تصویر را ببینند.',
     priceNote: 'فقط برای کار انجام‌شده پول می‌دهید.',
     start: 'شروع',
+    covered:
+      'هزینهٔ این ویدیو، از جمله داوران هوش مصنوعی، با ClawAI است. چیزی از کیف پول شما کم نمی‌شود.',
+    modelsCovered: 'هزینهٔ داوران هوش مصنوعی با ClawAI است. این قیمت برای پردازش ویدیو است.',
   },
   categories: {
     VIRAL_POTENTIAL: 'احتمال همه‌گیر شدن',
@@ -247,11 +256,10 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     activityTitle: 'اکنون:',
     researchTitle: 'یافته‌های پژوهش',
     judgedBy: 'داوری با:',
-    spent: 'حداکثر {amount} از {cap} تأییدشده هزینه شد',
     cancel: 'لغو کار',
     cancelTitle: 'این کار لغو شود؟',
     cancelDescription:
-      'کار متوقف می‌شود. هزینهٔ کار انجام‌شده را می‌پردازید. کلیپ‌های آماده می‌مانند.',
+      'کار متوقف می‌شود. هزینهٔ کار انجام‌شده بازگردانده نمی‌شود. کلیپ‌های آماده در دسترس می‌مانند.',
     cancelConfirm: 'کار را متوقف کن',
     cancelError: 'لغو کار انجام نشد.',
     pausedTitle: 'کار موقتاً متوقف است',
@@ -265,6 +273,11 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     failedTitle: 'این کار تمام نشد',
     partialNote:
       'فقط {ready} از {requested} کلیپ به اندازهٔ کافی خوب بود. برای پر کردن تعداد هرگز لحظهٔ ضعیف نمی‌افزاییم.',
+    walletCharged: 'برداشت‌شده از کیف پول شما تا کنون: {amount}',
+    walletCovered: 'هزینهٔ این ویدیو با ClawAI است. چیزی از کیف پول شما کم نمی‌شود.',
+    walletNothing: 'چیزی از کیف پول شما برداشت نشده است.',
+    walletUnknown: 'اکنون نمی‌توان مبلغ برداشت از کیف پول را خواند.',
+    approvedCap: 'سقفی که تأیید کردید: {cap}',
   },
   clips: {
     title: 'کلیپ‌ها',
@@ -339,6 +352,8 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     changeVisibility: 'تغییر میزان نمایش پیش از شروع بارگذاری',
     automaticPrivate: 'خصوصی: بارگذاری خودکار همیشه خصوصی است.',
     actionError: 'تغییر بارگذاری انجام نشد.',
+    linkRemoved:
+      'ClawAI پیوند ذخیره‌شدهٔ این ویدیو را حذف کرد، زیرا داده‌های یوتیوب بدون بررسی فقط ۳۰ روز می‌توانند نگه داشته شوند. آن را در YouTube Studio پیدا کنید.',
   },
   youtube: {
     cardTitle: 'بارگذاری در YouTube (اختیاری)',
@@ -385,7 +400,7 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     columnStatus: 'وضعیت',
     columnPlatform: 'سکو',
     columnProgress: 'پیشرفت',
-    columnCharged: 'مبلغ حساب‌شده',
+    columnCharged: 'محاسبه‌شده از سقف تأییدشده',
     columnCreated: 'زمان ساخت',
     stop: 'توقف',
     stopTitle: 'این کار متوقف شود؟',
@@ -445,7 +460,7 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     chainRemove: 'حذف مدل',
     noteLabel: 'یادداشت دربارهٔ این تغییر (اختیاری)',
     save: 'ذخیره',
-    invalidValues: 'برخی مقدارها عدد معتبر نیستند.',
+    invalidValues: 'برخی مقادیر مجاز نیستند. فیلدهای علامت‌خورده را بررسی کنید.',
     conflict: 'هنگام ویرایش، سیاست تغییر کرد. دوباره بارگیری و امتحان کنید.',
     rollbackLabel: 'بازگشت به نسخهٔ شمارهٔ',
     rollback: 'بازگردانی',
@@ -458,6 +473,12 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     redirectUri: 'نشانی بازگشتی که باید در Google ثبت شود',
     copyRedirectUri: 'رونوشت نشانی',
     appEnabled: 'از این برنامه استفاده کن',
+    outOfRange: 'عددی از {min} تا {max} وارد کنید.',
+    oneOf: 'یکی از این مقادیر را به کار ببرید: {values}.',
+    notBelow: 'نباید کمتر از «{field}» باشد.',
+    notAbove: 'نباید بیشتر از «{field}» باشد.',
+    freeOnlyZero: 'فقط طرح رایگان می‌تواند قیمت صفر داشته باشد.',
+    defaultPlanOff: 'طرح پیش‌فرض باید خاموش بماند.',
   },
   errors: {
     featureDisabled: 'استودیوی برگزیده‌ها فعلاً خاموش است.',
@@ -511,5 +532,6 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     youtubeLimit: 'به سقف بارگذاری YouTube رسیدیم. بعداً دوباره تلاش می‌شود.',
     youtubeRejected: 'YouTube بارگذاری را نپذیرفت.',
     unknown: 'مشکلی پیش آمد. دوباره امتحان کنید.',
+    dailyProbeLimit: 'امروز پیوندهای ویدیویی زیادی را بررسی کرده‌اید. فردا دوباره امتحان کنید.',
   },
 };

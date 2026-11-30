@@ -250,7 +250,9 @@ Reactivate a previously deactivated user.
 
 **Auth Required:** Yes | **Role:** ADMIN
 
-Change a user's role. Cannot change own role.
+Change a user's role. Send exactly one of `role` or `roleId` (a custom role). The
+user's sessions are revoked when the role moves; admin-class changes need the super
+administrator ([ADR-240](../13-adr/adr-240-a-role-change-is-one-locked-write-that-ends-the-sessions.md)).
 
 **Request Body:**
 

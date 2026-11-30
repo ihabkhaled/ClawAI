@@ -1253,6 +1253,11 @@
           "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
         },
         {
+          "method": "POST",
+          "route": "/internal/credit/job-debits",
+          "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/internal/credit/packages",
           "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
@@ -2732,6 +2737,11 @@
           "method": "GET",
           "route": "/highlights/media/:token",
           "source": "apps/claw-live-service/src/modules/highlights/delivery/controllers/highlight-media.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/models/eligibility",
+          "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
         },
         {
           "method": "POST",
@@ -10099,7 +10109,7 @@
           "file": "rules/34-gate-economy-and-machine-resources.md"
         },
         {
-          "bytes": 6821,
+          "bytes": 7613,
           "file": "rules/35-super-administrator-and-privilege-boundaries.md"
         },
         {
@@ -10107,7 +10117,7 @@
           "file": "rules/36-floating-ui-and-toast-clearance.md"
         },
         {
-          "bytes": 38109,
+          "bytes": 38502,
           "file": "rules/37-payg-credit-integrity.md"
         },
         {
@@ -10159,7 +10169,7 @@
           "file": "rules/49-qa-team-discipline-and-test-evidence.md"
         },
         {
-          "bytes": 13403,
+          "bytes": 17010,
           "file": "rules/50-agentic-research-loop-and-narration.md"
         },
         {
@@ -13466,7 +13476,7 @@
       },
       "@claw/shared-entitlements": {
         "runner": "vitest",
-        "testFiles": 13
+        "testFiles": 14
       },
       "@claw/shared-rabbitmq": {
         "runner": "vitest",
@@ -13478,7 +13488,7 @@
       },
       "@claw/shared-utilities": {
         "runner": "vitest",
-        "testFiles": 60
+        "testFiles": 61
       },
       "claw-agent-service": {
         "runner": "vitest",
@@ -13486,15 +13496,15 @@
       },
       "claw-audit-service": {
         "runner": "vitest",
-        "testFiles": 43
+        "testFiles": 44
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 282
+        "testFiles": 288
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 420
+        "testFiles": 424
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -13510,11 +13520,11 @@
       },
       "claw-file-service": {
         "runner": "vitest",
-        "testFiles": 98
+        "testFiles": 103
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1157
+        "testFiles": 1160
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -13526,7 +13536,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 188
+        "testFiles": 192
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -13550,11 +13560,11 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 114
+        "testFiles": 115
       },
       "claw-routing-service": {
         "runner": "vitest",
-        "testFiles": 142
+        "testFiles": 145
       },
       "claw-server-logs-service": {
         "runner": "vitest",
@@ -14444,7 +14454,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 63,
-    "endpointCount": 1064,
+    "endpointCount": 1066,
     "envVarCount": 404,
     "eventCount": 193,
     "frontendRouteCount": 198,
@@ -14456,7 +14466,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3484,
+    "totalTestFiles": 3513,
     "workspaceCount": 29
   }
 }

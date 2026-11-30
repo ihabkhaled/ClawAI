@@ -213,16 +213,23 @@ Reactivate a suspended user. Admin only.
 
 ## PATCH /users/:id/role
 
-Change a user's role. Admin only.
+Change a user's role. Admin only (`ADMIN_USERS_MANAGE`). Revokes the user's sessions
+when the role moves. Giving or taking admin-class authority needs the super
+administrator ([ADR-240](../13-adr/adr-240-a-role-change-is-one-locked-write-that-ends-the-sessions.md)).
 
 **Auth**: Bearer token (ADMIN role required)
-**Request Body**:
+**Request Body** (exactly one of the two):
 
 ```json
 { "role": "OPERATOR" }
 ```
 
-**Response 200**: Updated SafeUser
+```json
+{ "roleId": "cm0customrole" }
+```
+
+**Response 200**: the admin user view, including `role` and `roleId`
+**Errors**: 403 `SUPER_ADMIN_REQUIRED`, 404 unknown user or role, 400 `ROLE_NOT_ASSIGNABLE`
 
 ---
 

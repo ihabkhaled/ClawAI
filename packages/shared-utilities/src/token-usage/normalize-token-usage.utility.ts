@@ -82,6 +82,12 @@ export function normalizeTokenUsage(input: NormalizeTokenUsageInput): TokenUsage
   );
 
   const audioPromptTokens = resolveSubCount(input.audioPromptTokens, prompt);
+  // Cached audio is inside both the cache read and the audio, so neither may be smaller.
+  const cachedAudioPromptTokens = Math.min(
+    resolveSubCount(input.cachedAudioPromptTokens, prompt),
+    cachedPromptTokens,
+    audioPromptTokens,
+  );
 
   return {
     promptTokens: prompt.tokens,
@@ -90,6 +96,7 @@ export function normalizeTokenUsage(input: NormalizeTokenUsageInput): TokenUsage
     cachedPromptTokens,
     ...(cacheCreationPromptTokens > 0 ? { cacheCreationPromptTokens } : {}),
     ...(audioPromptTokens > 0 ? { audioPromptTokens } : {}),
+    ...(cachedAudioPromptTokens > 0 ? { cachedAudioPromptTokens } : {}),
     reasoningTokens: resolveSubCount(input.reasoningTokens, completion),
     estimated,
     source,

@@ -13,6 +13,7 @@
 
 const { PrismaPg } = require('@prisma/adapter-pg');
 const path = require('path');
+const { reconcileRolePermissions } = require('./role-permission-reconcile.cjs');
 
 const distPrismaPath = path.resolve(__dirname, '..', 'dist', 'generated', 'prisma');
 const { PrismaClient } = require(distPrismaPath);
@@ -185,8 +186,10 @@ if (!connectionString) {
   throw new Error('AUTH_DATABASE_URL must be set when running seed-permissions');
 }
 
-// Add-only by default (matches prisma/seed.ts + PermissionsSeederService): only
-// hard-reconcile (remove extras) when SEED_RECONCILE_PERMISSIONS=true.
+// Add-only by default (matches prisma/seed.ts + PermissionsSeederService): a
+// default is added only if the role was never offered it, so an admin's removal
+// stays. Hard-reconcile (restore the seed exactly) when
+// SEED_RECONCILE_PERMISSIONS=true.
 const reconcileEnabled =
   (process.env.SEED_RECONCILE_PERMISSIONS ?? 'false').toLowerCase() === 'true';
 
@@ -199,33 +202,20 @@ async function reconcileRole(def) {
     return { slug: def.slug, added: 0, removed: 0 };
   }
 
-  const existing = await prisma.rolePermission.findMany({ where: { roleId: role.id } });
-  const wantedSet = new Set(def.permissions);
-  const existingSet = new Set(existing.map((g) => g.permission));
-  const toAdd = def.permissions.filter((p) => !existingSet.has(p));
-  const toRemove = reconcileEnabled
-    ? existing.filter((g) => !wantedSet.has(g.permission)).map((g) => g.permission)
-    : [];
+  const { added, removed } = await reconcileRolePermissions(prisma, {
+    roleId: role.id,
+    wanted: def.permissions,
+    hardReconcile: reconcileEnabled,
+  });
 
-  if (toAdd.length > 0) {
-    await prisma.rolePermission.createMany({
-      data: toAdd.map((permission) => ({ roleId: role.id, permission })),
-      skipDuplicates: true,
-    });
-  }
-  if (toRemove.length > 0) {
-    await prisma.rolePermission.deleteMany({
-      where: { roleId: role.id, permission: { in: toRemove } },
-    });
-  }
-  if (toAdd.length > 0 || toRemove.length > 0) {
+  if (added.length > 0 || removed.length > 0) {
     console.warn(
-      `seed-permissions: roleSlug=${def.slug} added=[${toAdd.join(',')}] removed=[${toRemove.join(',')}]`,
+      `seed-permissions: roleSlug=${def.slug} added=[${added.join(',')}] removed=[${removed.join(',')}]`,
     );
   } else {
     console.warn(`seed-permissions: roleSlug=${def.slug} no drift`);
   }
-  return { slug: def.slug, added: toAdd.length, removed: toRemove.length };
+  return { slug: def.slug, added: added.length, removed: removed.length };
 }
 
 async function run() {

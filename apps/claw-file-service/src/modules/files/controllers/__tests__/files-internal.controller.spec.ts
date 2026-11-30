@@ -14,7 +14,7 @@ describe('FilesInternalController', () => {
   let chunkServiceMock: { transcribeChunk: Mock };
   let serviceMock: {
     downloadFilePublic: Mock;
-    getFileContent: Mock;
+    sendFileContent: Mock;
     storeImage: Mock;
     deleteFile: Mock;
   };
@@ -25,7 +25,7 @@ describe('FilesInternalController', () => {
     chunkServiceMock = { transcribeChunk: vi.fn() };
     serviceMock = {
       downloadFilePublic: vi.fn(),
-      getFileContent: vi.fn(),
+      sendFileContent: vi.fn(),
       storeImage: vi.fn(),
       deleteFile: vi.fn(),
     };
@@ -76,34 +76,29 @@ describe('FilesInternalController', () => {
     expect(result).toEqual([{ id: 'c1' }]);
   });
 
-  it('getContent delegates ownership enforcement to FilesService', async () => {
-    serviceMock.getFileContent.mockResolvedValue({
-      id: 'f1',
-      filename: 'a.pdf',
-      mimeType: 'application/pdf',
-      content: 'hello',
-    });
-    const result = await controller.getContent('f1', { userId: 'user-1' });
+  it('getContent delegates ownership enforcement and the answer to FilesService', async () => {
+    const res = {} as never;
+    await controller.getContent('f1', { userId: 'user-1' }, res);
 
-    expect(serviceMock.getFileContent).toHaveBeenCalledWith('f1', 'user-1', {
-      includeContent: true,
-    });
+    expect(serviceMock.sendFileContent).toHaveBeenCalledWith(
+      'f1',
+      'user-1',
+      { includeContent: true },
+      res,
+    );
     expect(filesRepoMock.findById).not.toHaveBeenCalled();
-    expect(result).toEqual({
-      id: 'f1',
-      filename: 'a.pdf',
-      mimeType: 'application/pdf',
-      content: 'hello',
-    });
   });
 
   it('getContent leaves the bytes out when the caller asks for text only', async () => {
-    serviceMock.getFileContent.mockResolvedValue({ id: 'f1', content: null });
-    await controller.getContent('f1', { userId: 'user-1', includeContent: 'false' });
+    const res = {} as never;
+    await controller.getContent('f1', { userId: 'user-1', includeContent: 'false' }, res);
 
-    expect(serviceMock.getFileContent).toHaveBeenCalledWith('f1', 'user-1', {
-      includeContent: false,
-    });
+    expect(serviceMock.sendFileContent).toHaveBeenCalledWith(
+      'f1',
+      'user-1',
+      { includeContent: false },
+      res,
+    );
   });
 
   it('download delegates to FilesService.downloadFilePublic', async () => {

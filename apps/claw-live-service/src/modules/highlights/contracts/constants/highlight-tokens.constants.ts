@@ -28,6 +28,8 @@ export const HIGHLIGHT_CHARGE_PORT = Symbol('HIGHLIGHT_CHARGE_PORT');
 export const HIGHLIGHT_SPLIT_CHARGE_PORT = Symbol('HIGHLIGHT_SPLIT_CHARGE_PORT');
 /** engine: HighlightLeaseBoardPort, the leases this process holds right now. */
 export const HIGHLIGHT_LEASE_BOARD = Symbol('HIGHLIGHT_LEASE_BOARD');
+/** billing: HighlightWalletChargePort, what jobs really took from a wallet. */
+export const HIGHLIGHT_WALLET_CHARGE_PORT = Symbol('HIGHLIGHT_WALLET_CHARGE_PORT');
 /** billing: EstimatePort. */
 export const HIGHLIGHT_ESTIMATE_PORT = Symbol('HIGHLIGHT_ESTIMATE_PORT');
 /** billing: HighlightModelSpendPort, the reservation keyed by a picked call's request id. */

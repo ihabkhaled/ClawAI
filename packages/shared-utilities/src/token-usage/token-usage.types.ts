@@ -22,6 +22,8 @@ export type NormalizeTokenUsageInput = {
   cacheCreationPromptTokens?: number;
   /** Subset of `promptTokens` that is audio input (Gemini). Clamped to the prompt. */
   audioPromptTokens?: number;
+  /** Cached audio: part of both the cache read and the audio. Clamped to the smaller. */
+  cachedAudioPromptTokens?: number;
   /**
    * Subset of `completionTokens` spent on reasoning / thinking. Clamped the
    * same way.

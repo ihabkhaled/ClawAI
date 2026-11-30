@@ -106,6 +106,35 @@ describe('ResearchOrchestratorManager', () => {
     ]);
   });
 
+  // Rule 50 §12: what the earlier turns prove must reach the planner, or their links are dropped as invented.
+  it('hands the planner the addresses the earlier turns prove, and asks it about this platform', async () => {
+    plan.mockResolvedValue({
+      action: PlannedResearchAction.ANSWER,
+      urls: [],
+      query: null,
+      maxPages: 1,
+      narration: '',
+      thinking: '',
+      decidedBy: 'm1',
+      subQuestions: [],
+      languages: [],
+      depth: 0,
+    });
+    const knownAddresses = { typedTexts: ['see example.com'], readUrls: ['https://a.test/'] };
+
+    await manager.run({ ...input, conversation: 'User: see example.com', knownAddresses });
+
+    expect(plan).toHaveBeenCalledWith(input.intent, '', 'User: see example.com', knownAddresses);
+
+    const confirmsPlatformQuestion = vi.fn().mockResolvedValue(false);
+    const other = new ResearchOrchestratorManager(
+      { confirmsPlatformQuestion } as never,
+      { append } as never,
+    );
+    await expect(other.confirmsPlatformQuestion('translate: where are we?')).resolves.toBe(false);
+    expect(confirmsPlatformQuestion).toHaveBeenCalledWith('translate: where are we?');
+  });
+
   // The whole point of the loop: after reading the site, go BACK to the AI,
   // and search only if the pages did not answer the question.
   it('crawls, goes back to the AI, then searches only because it asked to', async () => {

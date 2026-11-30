@@ -37,7 +37,7 @@ Complete reference for every controller across all 13 ClawAI services.
 | PATCH  | `/users/:id`            | ADMIN  | Update user            | `UpdateUserDto`                          | `SafeUser`                  |
 | DELETE | `/users/:id`            | ADMIN  | Deactivate user        | None                                     | `SafeUser`                  |
 | PATCH  | `/users/:id/reactivate` | ADMIN  | Reactivate user        | None                                     | `SafeUser`                  |
-| PATCH  | `/users/:id/role`       | ADMIN  | Change user role       | `{ role }`                               | `SafeUser`                  |
+| PATCH  | `/users/:id/role`       | ADMIN  | Change user role       | `{ role }` or `{ roleId }`               | `AdminUser`                 |
 | PATCH  | `/users/me/preferences` | Bearer | Update own preferences | `UpdatePreferencesDto`                   | `SafeUser`                  |
 | PATCH  | `/users/me/password`    | Bearer | Change own password    | `ChangePasswordDto`                      | 204 No Content              |
 

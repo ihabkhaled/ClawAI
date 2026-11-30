@@ -2,6 +2,7 @@
 
 import type { ReactElement } from 'react';
 
+import { ModelCostStandInNotice } from '@/components/admin/model-costs/model-cost-stand-in-notice';
 import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -48,6 +49,8 @@ export function ModelCostEditForm({
         }
       }}
     >
+      <ModelCostStandInNotice row={row} t={t} />
+
       <div className="grid grid-cols-1 gap-1">
         <label className="text-sm font-medium" htmlFor="model-cost-input-rate">
           {t('adminModelCosts.form.inputRate')}
@@ -122,6 +125,28 @@ export function ModelCostEditForm({
         {form.errors.audioInputDollarsPerMillion === null ? null : (
           <p className="text-destructive text-xs" role="alert">
             {form.errors.audioInputDollarsPerMillion}
+          </p>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 gap-1">
+        <label className="text-sm font-medium" htmlFor="model-cost-cached-audio-rate">
+          {t('adminModelCosts.form.cachedAudioInputRate')}
+        </label>
+        <Input
+          id="model-cost-cached-audio-rate"
+          inputMode="decimal"
+          value={form.state.cachedAudioInputDollarsPerMillion}
+          placeholder={t('adminModelCosts.form.ratePlaceholder')}
+          aria-invalid={form.errors.cachedAudioInputDollarsPerMillion !== null}
+          onChange={(event) => form.setCachedAudioInputDollarsPerMillion(event.target.value)}
+        />
+        <p className="text-muted-foreground text-xs">
+          {t('adminModelCosts.form.cachedAudioInputHelp')}
+        </p>
+        {form.errors.cachedAudioInputDollarsPerMillion === null ? null : (
+          <p className="text-destructive text-xs" role="alert">
+            {form.errors.cachedAudioInputDollarsPerMillion}
           </p>
         )}
       </div>

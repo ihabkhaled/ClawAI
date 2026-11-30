@@ -1,4 +1,5 @@
 import { AdminHighlightModelChain } from '@/components/admin/highlights/admin-highlight-model-chain';
+import { AdminHighlightPolicyProblem } from '@/components/admin/highlights/admin-highlight-policy-problem';
 import { AdminHighlightPolicyRows } from '@/components/admin/highlights/admin-highlight-policy-rows';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -83,6 +84,13 @@ export function AdminHighlightPolicy({
                   />
                   {t('highlights.admin.planEnabled')}
                 </label>
+                {plan.enabledProblem === null ? null : (
+                  <AdminHighlightPolicyProblem
+                    id="policy-default-plan-problem"
+                    problem={plan.enabledProblem}
+                    t={t}
+                  />
+                )}
                 <AdminHighlightPolicyRows rows={plan.rows} onChange={policy.setText} t={t} />
               </div>
             </details>

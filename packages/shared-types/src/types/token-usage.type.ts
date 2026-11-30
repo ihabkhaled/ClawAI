@@ -24,6 +24,11 @@ export type TokenUsage = {
   // (Gemini `promptTokensDetails`). Priced apart when the model has an audio
   // rate. Optional and omitted when zero.
   audioPromptTokens?: number;
+  // Subset of BOTH `cachedPromptTokens` and `audioPromptTokens`: audio served
+  // from the prompt cache (Gemini `cacheTokensDetails`). `audioPromptTokens`
+  // counts it too, so it must be taken out of the fresh audio. Optional and
+  // omitted when zero.
+  cachedAudioPromptTokens?: number;
   // Subset of `completionTokens` the model spent thinking rather than
   // answering. On o-series, Gemini thinking and DeepSeek-reasoner this is
   // routinely the LARGER half of the completion and is the single most

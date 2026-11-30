@@ -151,6 +151,8 @@ import type {
   SearchContinuationRecord,
 } from '../types/search-continuation.types';
 import { userAllowedWeb, withPromisedSearch } from '../utilities/search-continuation.utility';
+import { conversationProvenance } from '../utilities/research-url-provenance.utility';
+import type { ResearchConversationContext } from '../types/research-orchestration.types';
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
 import {
   asksAboutThisPlatform,
@@ -736,10 +738,14 @@ export class ChatMessagesService implements OnModuleInit {
     // "Listen to this clip and research the person mentioned": the planner
     // sees a SHORT digest of the attachments' derived text (multimodal batch 8).
     const attachmentDigest = await this.attachmentDigest(userId, options.fileIds);
-    const conversation = await this.researchConversation(userId, threadId, intent);
+    const { conversation, knownAddresses } = await this.researchConversation(
+      userId,
+      threadId,
+      intent,
+    );
     // A question about the platform itself crawls its own public site, even on AUTO.
     const selfSiteUrl =
-      buildSelfInspectIntent(intent, AppConfig.get().PUBLIC_SITE_URL) === null
+      (await this.selfInspectIntent(intent)) === null
         ? undefined
         : trimTrailingSlashes(AppConfig.get().PUBLIC_SITE_URL.trim());
     const run = await this.researchOrchestrator.run({
@@ -752,7 +758,7 @@ export class ChatMessagesService implements OnModuleInit {
       forcedProvider: options.forcedProvider,
       forcedModel: options.forcedModel,
       ...(attachmentDigest.length > 0 ? { attachmentDigest } : {}),
-      ...(conversation.length > 0 ? { conversation } : {}),
+      ...(conversation.length > 0 ? { conversation, knownAddresses } : {}),
     });
     if (run !== null) {
       const bundle = this.extractResearchBundle(run);
@@ -764,6 +770,17 @@ export class ChatMessagesService implements OnModuleInit {
       );
     }
     return run;
+  }
+
+  /**
+   * The intent that reads the platform's own site, or null. The phrase match only finds a candidate; a model confirms
+   * it, so "translate: what can ClawAI do?" reads nothing (rule 67).
+   */
+  private async selfInspectIntent(intent: string): Promise<string | null> {
+    const candidate = buildSelfInspectIntent(intent, AppConfig.get().PUBLIC_SITE_URL);
+    return candidate !== null && (await this.researchOrchestrator.confirmsPlatformQuestion(intent))
+      ? candidate
+      : null;
   }
 
   /**
@@ -815,12 +832,12 @@ export class ChatMessagesService implements OnModuleInit {
   ): Promise<ResearchRunResponse | null> {
     const commanded =
       resolveExplicitFetchMode(intent) ?? this.modeForPickedProvider(options.providerId);
+    if (commanded === null && !asksAboutThisPlatform(intent)) return null;
+    if (!(await this.accessControlService.hasResearchAccess(userId))) return null;
     // A question about the app itself ("what is the current webapp?") crawls the
     // platform's OWN public site, so the answer comes from its pages (ADR-136).
-    const selfInspect =
-      commanded === null ? buildSelfInspectIntent(intent, AppConfig.get().PUBLIC_SITE_URL) : null;
+    const selfInspect = commanded === null ? await this.selfInspectIntent(intent) : null;
     if (commanded === null && selfInspect === null) return null;
-    if (!(await this.accessControlService.hasResearchAccess(userId))) return null;
     return this.runResearchForIntent(userId, userToken, threadId, selfInspect ?? intent, {
       ...options,
       mode: commanded ?? ResearchMode.SEARCH_FETCH,
@@ -885,7 +902,7 @@ export class ChatMessagesService implements OnModuleInit {
     if (workflow === ResearchWorkflow.SITE_CRAWL || detectPromptUrls(intent).length > 0) {
       return undefined;
     }
-    const conversation = await this.researchConversation(userId, threadId, intent);
+    const { conversation } = await this.researchConversation(userId, threadId, intent);
     return conversation.length === 0
       ? undefined
       : this.researchOrchestrator.standaloneQuery(intent, conversation);
@@ -3686,22 +3703,22 @@ export class ChatMessagesService implements OnModuleInit {
     userId: string,
     threadId: string,
     intent: string,
-  ): Promise<string> {
+  ): Promise<ResearchConversationContext> {
     try {
       const recent = await this.chatMessagesRepository.findRecentByThreadId(
         threadId,
         RESEARCH_CONVERSATION_MAX_MESSAGES + 1,
       );
-      return buildResearchConversation(
-        recent,
-        intent,
-        await this.researchMemories(userId, threadId, intent),
-      );
+      const memories = await this.researchMemories(userId, threadId, intent);
+      return {
+        conversation: buildResearchConversation(recent, intent, memories),
+        knownAddresses: conversationProvenance(recent),
+      };
     } catch (error) {
       this.logger.warn(
         `research: conversation unavailable for ${threadId} - ${(error as Error).message}`,
       );
-      return '';
+      return { conversation: '', knownAddresses: { typedTexts: [], readUrls: [] } };
     }
   }
 

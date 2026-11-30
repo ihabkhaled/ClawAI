@@ -17,6 +17,7 @@ export const HIGHLIGHT_ERROR_MESSAGES: Readonly<Record<HighlightErrorCode, Highl
     [HighlightErrorCode.HIGHLIGHT_BILLING_UNAVAILABLE]: HighlightErrorMessage.BILLING_UNAVAILABLE,
     [HighlightErrorCode.HIGHLIGHT_CONCURRENCY_LIMIT]: HighlightErrorMessage.CONCURRENCY_LIMIT,
     [HighlightErrorCode.HIGHLIGHT_DAILY_JOB_LIMIT]: HighlightErrorMessage.DAILY_LIMIT,
+    [HighlightErrorCode.HIGHLIGHT_DAILY_PROBE_LIMIT]: HighlightErrorMessage.DAILY_PROBE_LIMIT,
     [HighlightErrorCode.HIGHLIGHT_MONTHLY_JOB_LIMIT]: HighlightErrorMessage.MONTHLY_LIMIT,
     [HighlightErrorCode.HIGHLIGHT_STORAGE_LIMIT]: HighlightErrorMessage.STORAGE_LIMIT,
     [HighlightErrorCode.HIGHLIGHT_DISK_UNAVAILABLE]: HighlightErrorMessage.CAPACITY,

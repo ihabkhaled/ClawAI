@@ -190,6 +190,9 @@ export class ModelCostSeedRepository {
       outputPerMillionMicroUsd: toBigInt(entry.outputPerMillionMicroUsd),
       cachedInputPerMillionMicroUsd: toBigInt(entry.cachedInputPerMillionMicroUsd),
       audioInputPerMillionMicroUsd: toBigInt(entry.audioInputPerMillionMicroUsd ?? null),
+      cachedAudioInputPerMillionMicroUsd: toBigInt(
+        entry.cachedAudioInputPerMillionMicroUsd ?? null,
+      ),
       cacheWritePerMillionMicroUsd: toBigInt(entry.cacheWritePerMillionMicroUsd),
       reasoningPerMillionMicroUsd: toBigInt(entry.reasoningPerMillionMicroUsd),
       imagePerUnitMicroUsd: toBigInt(entry.imagePerUnitMicroUsd ?? null),

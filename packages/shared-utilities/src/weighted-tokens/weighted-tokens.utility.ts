@@ -119,12 +119,14 @@ export function calculateCostMicroUsd(raw: RawTokenBreakdown, rates: ModelCostRa
   const cacheWriteRate = effectiveCacheWriteRate(rates);
   const audioRate = rates.audioInputPerMillionMicroUsd ?? rates.inputPerMillionMicroUsd;
   const reasoningRate = rates.reasoningPerMillionMicroUsd ?? rates.outputPerMillionMicroUsd;
+  const cachedAudioRate = rates.cachedAudioInputPerMillionMicroUsd ?? cachedRate;
 
   const tokens =
     BigInt(costForUnits(raw.inputTokens, rates.inputPerMillionMicroUsd)) +
     BigInt(costForUnits(raw.cachedInputTokens, cachedRate)) +
     BigInt(costForUnits(raw.cacheWriteInputTokens ?? 0, cacheWriteRate)) +
     BigInt(costForUnits(raw.audioInputTokens ?? 0, audioRate)) +
+    BigInt(costForUnits(raw.cachedAudioInputTokens ?? 0, cachedAudioRate)) +
     BigInt(costForUnits(raw.reasoningTokens, reasoningRate)) +
     BigInt(costForUnits(raw.outputTokens, rates.outputPerMillionMicroUsd));
   const calls =

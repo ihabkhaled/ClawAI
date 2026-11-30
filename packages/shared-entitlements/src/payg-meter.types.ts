@@ -105,6 +105,11 @@ export type PaygFinalizeUsage = {
   cacheCreationPromptTokens?: number;
   /** Subset of `promptTokens` that was audio input. Sent only when positive. */
   audioPromptTokens?: number;
+  /**
+   * Audio served from the prompt cache: part of both `cachedPromptTokens` and
+   * `audioPromptTokens`. Sent only when positive.
+   */
+  cachedAudioPromptTokens?: number;
   reasoningTokens: number;
 };
 

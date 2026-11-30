@@ -85,8 +85,9 @@ beforeAll(async () => {
       {
         provide: RolesService,
         useValue: {
-          resolvePermissionsBySlug: async (slug: string): Promise<Permission[]> =>
-            ROLE_PERMISSIONS[slug] ?? [],
+          // Each token's subject is `user-<ROLE>` (see bearer()).
+          resolvePermissionsForRequest: async (userId: string): Promise<Permission[]> =>
+            ROLE_PERMISSIONS[userId.replace('user-', '')] ?? [],
         },
       },
       { provide: AbuseSignalService, useValue: { record: vi.fn() } },

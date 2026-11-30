@@ -43,3 +43,9 @@ from `inputTokens`). All optional, so older callers and rows are unchanged.
 `ClientSurface` is `WEB`, `VSCODE`, `CLI` or `UNKNOWN` (`resolveClientSurface` turns anything else into `UNKNOWN`,
 never `WEB`). It rides the access token, usage rows, message events, sign-in events (`UserLoginPayload`,
 `UserLogoutPayload`) and the admin usage-by-app types. It is for reporting only: never use it to allow, limit or price.
+
+## Cached audio fields (2026-11-30)
+
+`TokenUsage.cachedAudioPromptTokens` (part of both the cached and the audio count),
+`RawTokenBreakdown.cachedAudioInputTokens` (disjoint) and `ModelCostRates.cachedAudioInputPerMillionMicroUsd`
+(optional; absent = the cached input rate). All optional: a producer that omits them behaves as before.

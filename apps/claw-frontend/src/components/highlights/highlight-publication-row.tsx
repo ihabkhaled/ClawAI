@@ -1,17 +1,11 @@
 'use client';
 
-import { HighlightPublicationStatus, HighlightVisibility } from '@claw/shared-types';
+import { HighlightPublicationStatus } from '@claw/shared-types';
 
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
+import { HighlightPublicationVisibility } from '@/components/highlights/highlight-publication-visibility';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { HighlightEnumSection } from '@/enums/highlight.enum';
 import { useHighlightPublicationRow } from '@/hooks/highlights/use-highlight-publication-row';
 import type { HighlightPublicationRowProps } from '@/types/highlight-component.types';
@@ -26,7 +20,6 @@ import {
 } from '@/utilities/highlight-link.utility';
 import {
   canCancelHighlightPublication,
-  canChangeHighlightVisibility,
   canRetryHighlightPublication,
 } from '@/utilities/highlight-publication.utility';
 
@@ -68,37 +61,14 @@ export function HighlightPublicationRow({
           })}
         </p>
       )}
-      {canChangeHighlightVisibility(publication) ? (
-        <Select
-          name={`highlight-visibility-${publication.id}`}
-          value={publication.visibility}
-          onValueChange={(value) => {
-            const next = Object.values(HighlightVisibility).find((item) => item === value);
-            if (next !== undefined) {
-              row.changeVisibility(next);
-            }
-          }}
-        >
-          <SelectTrigger
-            className="w-full sm:w-48"
-            aria-label={t('highlights.publication.changeVisibility')}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {Object.values(HighlightVisibility).map((item) => (
-              <SelectItem key={item} value={item}>
-                {t(highlightEnumKey(HighlightEnumSection.VISIBILITY, item))}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      {publication.videoIdRemoved ? (
+        <p className="text-muted-foreground text-xs">{t('highlights.publication.linkRemoved')}</p>
       ) : (
-        <p className="text-muted-foreground text-xs">
-          {publication.isAutomatic
-            ? t('highlights.publication.automaticPrivate')
-            : t(highlightEnumKey(HighlightEnumSection.VISIBILITY, publication.visibility))}
-        </p>
+        <HighlightPublicationVisibility
+          publication={publication}
+          onChange={row.changeVisibility}
+          t={t}
+        />
       )}
       <div className="flex flex-wrap gap-2">
         {watchUrl === null ? null : (

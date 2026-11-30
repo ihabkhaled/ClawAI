@@ -37,6 +37,7 @@ export function toHighlightPublicationView(row: HighlightPublicationRow): Highli
     paidPromotion: row.paidPromotion,
     syntheticMedia: row.syntheticMedia,
     videoId: row.videoId,
+    videoIdRemoved: row.videoIdRemovedAt !== null,
     progressPercent: uploadPercent(row),
     errorCode: row.errorCode === null ? null : toEnumMember(HighlightErrorCode, row.errorCode),
     nextAttemptAt: row.nextAttemptAt?.toISOString() ?? null,

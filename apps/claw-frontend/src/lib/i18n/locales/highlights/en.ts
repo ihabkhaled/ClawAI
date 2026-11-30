@@ -14,13 +14,16 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     open: 'Open',
     untitled: 'Untitled video',
     clipsReady: '{ready} of {requested} clips ready',
-    spent: 'Spent up to {amount}',
+    spent: '{amount} from your wallet',
     clipsDeletedOn: 'Clips are deleted on {date}',
     deleteTitle: 'Delete this job?',
     deleteDescription:
       'Its clips and files are removed and cannot be recovered. Videos already uploaded to YouTube stay there.',
     deleted: 'The job is being deleted.',
     deleteError: 'The job could not be deleted.',
+    spentCovered: 'Covered by ClawAI',
+    spentNothing: 'Nothing from your wallet',
+    spentUnknown: 'Wallet charge unavailable',
   },
   gate: {
     featureOff:
@@ -69,6 +72,9 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     invalidClipLength: 'Use whole seconds from {min} to {max}, shortest first.',
     invalidCategories: 'Choose at least one kind of moment.',
     invalidModels: 'Pick at least {min} models to continue.',
+    narratedNote:
+      'Clips work best on narrated video. In unscripted talk, such as interviews, podcasts or live shows, a clip can start or end in the middle of a sentence.',
+    modelsError: 'The list of models you can use could not be loaded.',
   },
   publish: {
     title: 'Upload to my YouTube (optional)',
@@ -118,6 +124,9 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     visionNeeded: 'At least {vision} of your models must be able to see images.',
     priceNote: 'You pay only for the work that is done.',
     start: 'Start',
+    covered:
+      'ClawAI pays for this video, including the AI judges. Nothing is taken from your wallet.',
+    modelsCovered: 'ClawAI pays for the AI judges. This price is for processing the video.',
   },
   categories: {
     VIRAL_POTENTIAL: 'Viral potential',
@@ -252,11 +261,10 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     activityTitle: 'Now:',
     researchTitle: 'What the research found',
     judgedBy: 'Judged by:',
-    spent: 'Up to {amount} spent of {cap} approved',
     cancel: 'Cancel job',
     cancelTitle: 'Cancel this job?',
     cancelDescription:
-      'Work stops. You still pay for the work already done. Clips that are ready stay available.',
+      'Work stops. Work already done is not refunded. Clips that are ready stay available.',
     cancelConfirm: 'Stop the job',
     cancelError: 'The job could not be cancelled.',
     pausedTitle: 'The job is paused',
@@ -270,6 +278,11 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     failedTitle: 'This job did not finish',
     partialNote:
       'Only {ready} of {requested} clips were good enough. Weak moments are never added to fill the number.',
+    walletCharged: 'Taken from your wallet so far: {amount}',
+    walletCovered: 'ClawAI pays for this video. Nothing is taken from your wallet.',
+    walletNothing: 'Nothing has been taken from your wallet.',
+    walletUnknown: 'The wallet charge cannot be read right now.',
+    approvedCap: 'Maximum you approved: {cap}',
   },
   clips: {
     title: 'Clips',
@@ -344,6 +357,8 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     changeVisibility: 'Change visibility before the upload starts',
     automaticPrivate: 'Private: automatic uploads are always private.',
     actionError: 'The upload could not be changed.',
+    linkRemoved:
+      'ClawAI deleted its saved link to this video, because YouTube data may be kept for only 30 days without a check. Find it in YouTube Studio.',
   },
   youtube: {
     cardTitle: 'YouTube upload (optional)',
@@ -390,7 +405,7 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     columnStatus: 'Status',
     columnPlatform: 'Platform',
     columnProgress: 'Progress',
-    columnCharged: 'Charged',
+    columnCharged: 'Counted toward approval',
     columnCreated: 'Created',
     stop: 'Stop',
     stopTitle: 'Stop this job?',
@@ -450,7 +465,7 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     chainRemove: 'Remove model',
     noteLabel: 'Note about this change (optional)',
     save: 'Save',
-    invalidValues: 'Some values are not valid numbers.',
+    invalidValues: 'Some values are not allowed. Check the marked fields.',
     conflict: 'The policy changed while you were editing. Reload and try again.',
     rollbackLabel: 'Return to version number',
     rollback: 'Roll back',
@@ -463,6 +478,12 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     redirectUri: 'Redirect address to register at Google',
     copyRedirectUri: 'Copy address',
     appEnabled: 'Use this app',
+    outOfRange: 'Enter a number from {min} to {max}.',
+    oneOf: 'Use one of these values: {values}.',
+    notBelow: 'Must not be below “{field}”.',
+    notAbove: 'Must not be above “{field}”.',
+    freeOnlyZero: 'Only the free plan may have a zero price.',
+    defaultPlanOff: 'The default plan must stay off.',
   },
   errors: {
     featureDisabled: 'Highlight Studio is switched off right now.',
@@ -516,5 +537,6 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     youtubeLimit: 'The YouTube upload limit is reached. It is tried again later.',
     youtubeRejected: 'YouTube did not accept the upload.',
     unknown: 'Something went wrong. Try again.',
+    dailyProbeLimit: 'You checked too many video links today. Try again tomorrow.',
   },
 };

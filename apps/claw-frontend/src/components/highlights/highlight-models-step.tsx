@@ -67,7 +67,15 @@ export function HighlightModelsStep({
       {models.isLoading ? (
         <p className="text-muted-foreground text-sm">{t('common.loading')}</p>
       ) : null}
-      {!models.isLoading && total === 0 ? (
+      {models.isError ? (
+        <div role="alert" className="flex flex-wrap items-center gap-3">
+          <p className="text-destructive text-sm">{t('highlights.wizard.modelsError')}</p>
+          <Button variant="outline" size="sm" onClick={models.retry}>
+            {t('common.retry')}
+          </Button>
+        </div>
+      ) : null}
+      {!models.isLoading && !models.isError && total === 0 ? (
         <p className="text-sm">{t('highlights.wizard.modelsEmpty')}</p>
       ) : null}
       {!models.isLoading && total > 0 && total < limits.minModels ? (

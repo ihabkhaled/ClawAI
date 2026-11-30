@@ -1,7 +1,9 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { type File, FileIngestionStatus } from '../../../generated/prisma';
+import { FileIngestionStatus } from '../../../generated/prisma';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
+import { videoFrameSlots } from '../../../common/utilities/whole-file-memory-budget.utility';
+import { type OwnerFileView } from '../types/owner-file-view.types';
 import { FilesRepository } from '../repositories/files.repository';
 import { VideoMediaManager } from '../managers/video-media.manager';
 import { type VideoFramesDto, videoFramesMetadataSchema } from '../dto/video-frames.dto';
@@ -43,7 +45,8 @@ export class VideoFramesService {
   ) {}
 
   async getFrames(fileId: string, dto: VideoFramesDto): Promise<VideoFrame[]> {
-    const file = await this.filesRepository.findById(fileId);
+    // Metadata only: this answers every sampled turn, and the row's bytes and text are large.
+    const file = await this.filesRepository.findById(fileId, { metadataOnly: true });
     if (file?.userId !== dto.userId) {
       throw new EntityNotFoundException('File', fileId);
     }
@@ -59,7 +62,8 @@ export class VideoFramesService {
     const frames = await this.readCache(fileId, wanted);
     const missing = wanted.filter((timestampMs) => !frames.has(timestampMs));
     if (missing.length > 0) {
-      const fresh = await this.extract(file, missing, durationMs);
+      // Each extraction runs ffmpeg, so only a few run at once; cached frames never wait.
+      const fresh = await videoFrameSlots.run(1, () => this.extract(file, missing, durationMs));
       for (const [timestampMs, base64] of fresh) {
         frames.set(timestampMs, base64);
         await this.writeCache(fileId, timestampMs, base64);
@@ -73,7 +77,7 @@ export class VideoFramesService {
   }
 
   /** The processed duration, or a refusal: not a video, or not (successfully) processed. */
-  private readyDuration(file: File): number {
+  private readyDuration(file: OwnerFileView): number {
     if (!file.mimeType.startsWith('video/')) {
       throw new BusinessException(
         VIDEO_FRAMES_NOT_A_VIDEO_MESSAGE,
@@ -98,7 +102,7 @@ export class VideoFramesService {
 
   /** One temp dir for every missing timestamp; removed before this returns. */
   private async extract(
-    file: File,
+    file: OwnerFileView,
     timestamps: number[],
     durationMs: number,
   ): Promise<Map<number, string>> {

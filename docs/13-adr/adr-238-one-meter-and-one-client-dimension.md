@@ -89,6 +89,10 @@ event or admin page could say which app had made a request.
 6. **Deploy order:** auth-service (migration `20261130150000`) before research-service. chat-service (migration
    `20261130120000`) is independent of both.
 
+**Amendment (2026-11-30, `WEB_EXTRACT`).** Decision 2 now covers web extraction too: research-service reserves
+`WEB_EXTRACT` per page before extracting and settles it after; auth lists it with the two features whose missing rule
+means uncapped. No migration. Deploy auth-service before research-service.
+
 ## Alternatives rejected
 
 - Deciding the app from the user agent: a guess, and it would have to turn unknown clients into something.
