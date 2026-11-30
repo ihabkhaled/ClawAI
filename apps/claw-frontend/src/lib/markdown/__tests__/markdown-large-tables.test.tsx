@@ -182,7 +182,9 @@ describe('large tables on the server render', () => {
         <ThreadArticleMarkdown markdown={markdown} labels={ARTICLE_LABELS} truncatedLabel="cut" />,
       );
 
-      expect(performance.now() - started).toBeLessThan(5_000);
+      // Under coverage on a shared CI runner this took 5.06 s once (2026-11-30). Without the cut the
+      // same input takes about 17 s on a desktop without coverage, so 10 s still catches a regression.
+      expect(performance.now() - started).toBeLessThan(10_000);
       expect(html).toContain('data-testid="shortened-table-notice"');
       expect(html.split(/<t[hd][ >]/).length - 1).toBeLessThanOrEqual(5_000);
     },
