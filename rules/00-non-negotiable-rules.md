@@ -71,6 +71,10 @@ Every workspace — every `apps/claw-*` service, `apps/claw-frontend`, every
     change's threats tested through the real entry point, and no scanner or
     GitHub alert left red; a check that could not run is reported as SKIPPED,
     never as passed ([rules/69](69-security-pass-on-every-change.md)).
+18. **Dependencies only move up.** No `package.json` spec, locked version or
+    action pin goes down; open dependency PRs are applied together, never merged
+    one by one; `npm run deps:check` proves it
+    ([rules/70](70-dependency-upgrades-only-move-up.md)).
 
 ## Prohibited patterns
 

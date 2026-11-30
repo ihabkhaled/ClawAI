@@ -13,7 +13,7 @@
       "file": "cursor.md"
     },
     {
-      "bytes": 5952,
+      "bytes": 6057,
       "file": "AGENTS.md"
     },
     {
@@ -62,7 +62,7 @@
       "file": "rules/00-master-rules.md"
     },
     {
-      "bytes": 8598,
+      "bytes": 8861,
       "file": "rules/00-non-negotiable-rules.md"
     },
     {
@@ -190,7 +190,7 @@
       "file": "rules/22-testing-and-coverage.md"
     },
     {
-      "bytes": 13932,
+      "bytes": 14413,
       "file": "rules/23-git-commits-hooks-and-release-gates.md"
     },
     {
@@ -374,17 +374,21 @@
       "file": "rules/68-internal-surfaces-stay-internal.md"
     },
     {
-      "bytes": 9304,
+      "bytes": 9730,
       "file": "rules/69-security-pass-on-every-change.md"
     },
     {
-      "bytes": 10278,
+      "bytes": 9002,
+      "file": "rules/70-dependency-upgrades-only-move-up.md"
+    },
+    {
+      "bytes": 10665,
       "file": "rules/README.md"
     }
   ],
   "skills": [
     {
-      "bytes": 40942,
+      "bytes": 41264,
       "file": "skills/00-index.md"
     },
     {
@@ -810,6 +814,10 @@
     {
       "bytes": 4977,
       "file": "skills/trace-request-end-to-end.md"
+    },
+    {
+      "bytes": 9897,
+      "file": "skills/upgrade-or-merge-a-dependency-pr.md"
     },
     {
       "bytes": 5124,

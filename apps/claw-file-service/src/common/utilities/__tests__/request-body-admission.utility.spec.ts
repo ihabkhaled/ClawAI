@@ -37,7 +37,8 @@ describe('createRequestBodyAdmission', () => {
     app.post('/:name', (req, res) => {
       const name = String(req.params['name']);
       arrived.push(name);
-      finish.set(name, () => res.status(201).end(String(String(req.body).length)));
+      // Only the status is read; nothing from the request is sent back.
+      finish.set(name, () => res.status(201).end());
     });
     server = createServer(app);
     await new Promise<void>((resolve) => server?.listen(0, resolve));

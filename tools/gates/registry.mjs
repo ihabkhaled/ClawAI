@@ -37,6 +37,16 @@ export const GATES = [
     },
   },
   {
+    id: 'dependency-no-downgrade',
+    what: 'no package.json spec, action pin or directly locked dependency version goes down (rules/70)',
+    ci: [{ workflow: CI, job: 'changes', step: 'Dependencies and actions only move up' }],
+    local: { point: 'pre-push', via: 'tools/gates/pre-push.mjs', invokes: 'downgradeProblem' },
+    failable: 'yes-needs-judgment',
+    autofix: { kind: 'none', how: '' },
+    human:
+      'keep the higher version; a real rollback (broken or compromised release) needs a reviewed, expiring waiver',
+  },
+  {
     id: 'typecheck',
     what: 'tsc/tsgo typecheck of every workspace the change affects',
     ci: [],

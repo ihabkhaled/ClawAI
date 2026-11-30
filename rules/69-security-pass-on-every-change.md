@@ -33,7 +33,11 @@ needs no hand-run scan: the hooks below already run the automatic part, and the 
    makes SKIPPED fail (CI, the weekly workflow).
 4. **No alert stays open.** A red CI security job, a GitHub alert or a failing weekly scan is the next task,
    before new work. A false positive is dismissed on GitHub with a written reason and, for CodeQL, listed with
-   its reason in `tools/security/codeql-accepted.json`. An advisory with no patched release gets an entry in
+   its reason in `tools/security/codeql-accepted.json`. **What stops a release (owner decision 2026-11-30):**
+   a CodeQL finding in code that ships, or that runs in CI or deploy. A finding only in a test file
+   (`__tests__/`, `*.spec.*`, `*.test.*`) or a local QA script (`scripts/qa/`, `scripts/qa-lab/`) is a
+   warning on the run (`tools/security/sarif-gate.mjs`, `sarif-gate-test-only.test.mjs`): it does not block,
+   and it is still an open alert to fix in the next change. An advisory with no patched release gets an entry in
    `tools/security/audit-allowlist.json` with reason, reviewer and an expiry. **Never allowlist a real
    finding**: a real secret is rotated first, then removed.
 5. **Dependencies stay current and pinned.** Production advisories are pinned by `npm run security:fix`

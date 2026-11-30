@@ -45,6 +45,20 @@ jobs:
         with:
           node-version-file: .nvmrc
 
+      # Runs here because this job is required by "CI success" and needs no
+      # install: the checker is Node standard library only (rules/70).
+      - name: Dependencies and actions only move up
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$BASE_SHA" ] && ! [[ "$BASE_SHA" =~ ^0+$ ]] && git merge-base "$BASE_SHA" HEAD >/dev/null 2>&1; then
+            node tools/deps/no-downgrade.mjs --base="$BASE_SHA" --head=HEAD --lockfile
+          else
+            echo "::warning::No comparable base; the downgrade check was SKIPPED, not passed."
+          fi
+
       - name: Calculate affected matrix
         id: affected
         env:
@@ -473,7 +487,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-      - uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
           languages: javascript-typescript
           build-mode: none
@@ -483,7 +497,7 @@ jobs:
               - '**/dist/**'
               - '**/src/generated/**'
               - '**/.next/**'
-      - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
           category: /language:javascript-typescript
           upload: never

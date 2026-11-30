@@ -27,9 +27,9 @@
     "@claw/shared-rabbitmq": "*",
     "@claw/shared-types": "*",
     "@claw/shared-utilities": "*",
-    "@nestjs/common": "^12.5.1",
-    "@nestjs/core": "^12.5.1",
-    "@nestjs/platform-express": "^12.5.1",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
     "@nestjs/throttler": "^6.8.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
@@ -42,19 +42,19 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@nestjs/testing": "^12.5.1",
+    "@nestjs/testing": "^12.6.3",
     "@types/express": "^5.0.6",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "eslint": "^10.15.0",
     "nodemon": "^3.1.14",
     "pg": "^8.23.1",
     "prettier": "^3.10.1",
     "prisma": "^7.10.1",
-    "tsc-alias": "^1.9.10",
+    "tsc-alias": "^1.9.12",
     "typescript": "6.0.3",
-    "typescript-eslint": "^8.73.0",
+    "typescript-eslint": "^8.74.0",
     "unplugin-swc": "^2.0.0",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   },
   "type": "module"
 }

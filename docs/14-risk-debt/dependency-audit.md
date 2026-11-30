@@ -12,9 +12,9 @@ Last updated: 2026-04-11
 
 | Package                  | Version | License    | Used By              | Purpose                          |
 | ------------------------ | ------- | ---------- | -------------------- | -------------------------------- |
-| @nestjs/core             | 10.4.x  | MIT        | All backend services | NestJS core framework            |
-| @nestjs/common           | 10.4.x  | MIT        | All backend services | Common decorators, pipes, guards |
-| @nestjs/platform-express | 10.4.x  | MIT        | All backend services | Express HTTP adapter             |
+| @nestjs/core             | 12.6.x  | MIT        | All backend services | NestJS core framework            |
+| @nestjs/common           | 12.6.x  | MIT        | All backend services | Common decorators, pipes, guards |
+| @nestjs/platform-express | 12.6.x  | MIT        | All backend services | Express HTTP adapter             |
 | next                     | 16.2.x  | MIT        | Frontend             | React meta-framework             |
 | react                    | 19.2.x  | MIT        | Frontend             | UI library                       |
 | react-dom                | 19.2.x  | MIT        | Frontend             | React DOM renderer               |
@@ -97,9 +97,9 @@ Last updated: 2026-04-11
 
 | Package          | Version | License    | Used By              | Purpose               |
 | ---------------- | ------- | ---------- | -------------------- | --------------------- |
-| vitest           | 5.0.1   | MIT        | All workspaces       | Test runner (ADR-099) |
-| @nestjs/testing  | 10.4.x  | MIT        | All backend services | NestJS test utilities |
-| vitest           | Latest  | MIT        | Frontend             | Frontend test runner  |
+| vitest           | 5.1.2   | MIT        | All workspaces       | Test runner (ADR-099) |
+| @nestjs/testing  | 12.6.x  | MIT        | All backend services | NestJS test utilities |
+| vitest           | 5.1.2   | MIT        | Frontend             | Frontend test runner  |
 | @playwright/test | Latest  | Apache-2.0 | E2E tests            | Browser automation    |
 
 ---

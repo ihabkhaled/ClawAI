@@ -484,7 +484,10 @@ describe('InvoiceTable', () => {
     expect(container.firstElementChild).toHaveClass('min-w-0');
     expect(container.querySelector('ul')).toHaveClass('touch:block');
     expect(container.querySelector('table')).not.toHaveClass('min-w-[42rem]');
-    expect(container.querySelector('.touch\:hidden')?.querySelector('table')).not.toBeNull();
+    // One descendant selector, so no match is `null` and fails. The `?.` chain
+    // used here before yielded `undefined`, which passes `not.toBeNull()`: with
+    // an unescaped colon it matched nothing and never checked anything.
+    expect(container.querySelector('.touch\\:hidden table')).not.toBeNull();
   });
 
   it('offers an authenticated download even without a hosted provider URL', async () => {

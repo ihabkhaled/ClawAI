@@ -4,6 +4,8 @@
 // repository; this gate makes the same findings block CI and the release.
 // A finding dismissed there after review is listed, with its reason, in
 // tools/security/codeql-accepted.json (rule + path) and does not fail.
+// A finding in a file that never ships (a test, or a local QA script) is printed
+// as a warning and does not fail either (owner decision 2026-11-30, rules/69).
 //
 //   node tools/security/sarif-gate.mjs <sarif-dir>
 import { readFileSync, readdirSync } from 'node:fs';
@@ -32,10 +34,28 @@ export function sarifFindings(log) {
   return findings;
 }
 
-/** Split findings into blocking ones and ones accepted after review. */
+// Only these never reach production and never run in CI or deploy. `tools/` and every other script stay
+// blocking: they run with repository or server credentials.
+const TEST_ONLY_PATHS = [
+  /(?:^|\/)__tests__\//u,
+  /\.(?:spec|test)\.(?:ts|tsx|mjs|js)$/u,
+  /^scripts\/qa(?:-lab)?\//u,
+];
+
+/** True for a file that is only ever a test or a QA script. A path with `..` is never trusted. */
+export function isTestOnlyPath(path) {
+  return !path.split('/').includes('..') && TEST_ONLY_PATHS.some((pattern) => pattern.test(path));
+}
+
+/** Split findings into blocking ones, ones accepted after review and test-only warnings. */
 export function partitionFindings(findings, accepted) {
   const isAccepted = (f) => accepted.some((a) => a.rule === f.rule && a.path === f.path);
-  return { blocking: findings.filter((f) => !isAccepted(f)), known: findings.filter(isAccepted) };
+  const open = findings.filter((f) => !isAccepted(f));
+  return {
+    blocking: open.filter((f) => !isTestOnlyPath(f.path)),
+    known: findings.filter(isAccepted),
+    testOnly: open.filter((f) => isTestOnlyPath(f.path)),
+  };
 }
 
 function main() {
@@ -51,14 +71,21 @@ function main() {
   }
   const accepted = readJson(repoPath('tools/security/codeql-accepted.json'))?.accepted ?? [];
   const all = files.flatMap((file) => sarifFindings(JSON.parse(readFileSync(join(dir, file), 'utf8'))));
-  const { blocking, known } = partitionFindings(all, accepted);
+  const { blocking, known, testOnly } = partitionFindings(all, accepted);
   for (const finding of known) console.log(`  · accepted: ${finding.text}`);
+  // `::warning` shows on the run page, so a warning is seen and still gets fixed.
+  for (const finding of testOnly) {
+    console.log(`::warning file=${finding.path}::CodeQL (test-only, not blocking) ${finding.rule}`);
+    console.log(`  ! test-only, not blocking: ${finding.text}`);
+  }
   if (blocking.length > 0) {
     console.error(`CodeQL FAILED — ${blocking.length} finding(s):`);
     for (const finding of blocking) console.error(`  ✖ ${finding.text}`);
     process.exit(1);
   }
-  console.log(`CodeQL OK — 0 new findings across ${files.length} SARIF file(s) (${known.length} accepted)`);
+  console.log(
+    `CodeQL OK — 0 blocking findings across ${files.length} SARIF file(s) (${known.length} accepted, ${testOnly.length} test-only warning(s))`,
+  );
 }
 
 if (isMain(import.meta.url)) main();

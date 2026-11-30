@@ -6,7 +6,8 @@
 // Before any gate, the security step (tools/security/pre-push-security.mjs,
 // rules/69) judges what is being pushed and is never skipped by a receipt:
 // gitleaks over the outgoing commits, npm audit over every dependency, and
-// SHA-pinned workflow actions.
+// SHA-pinned workflow actions. So is the downgrade check
+// (tools/deps/no-downgrade.mjs, rules/70) over the same pushed ranges.
 //
 // For the checked-out tree it runs, skipping only what a matching receipt
 // proves already ran (rules/34):
@@ -27,6 +28,7 @@ import {
   runGate,
   runRootChecks,
 } from '../affected/index.mjs';
+import { downgradeProblem } from '../deps/no-downgrade.mjs';
 import { parsePrePushRefs, resolveDefaultBase, treeOf } from '../lib/git.mjs';
 import { isMain } from '../lib/repo.mjs';
 import { runPrePushSecurity } from '../security/pre-push-security.mjs';
@@ -131,6 +133,11 @@ export async function prePush(stdinText, { security = runPrePushSecurity } = {})
   const qaProblem = qaEvidenceProblem(ranges);
   if (qaProblem) {
     console.error(`✖ pre-push: ${qaProblem}`);
+    return false;
+  }
+  const downgrade = downgradeProblem(ranges);
+  if (downgrade) {
+    console.error(`✖ pre-push: ${downgrade}`);
     return false;
   }
   if (!security(ranges)) {

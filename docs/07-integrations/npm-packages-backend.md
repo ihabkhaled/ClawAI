@@ -6,9 +6,9 @@ All 13 backend NestJS services share a common dependency set. This document cata
 
 | Package                    | Version | Purpose                                 | Used By      |
 | -------------------------- | ------- | --------------------------------------- | ------------ |
-| `@nestjs/common`           | ^11.1.0 | Core NestJS decorators, pipes, guards   | All services |
-| `@nestjs/core`             | ^11.1.0 | NestJS application bootstrap            | All services |
-| `@nestjs/platform-express` | ^11.1.0 | Express HTTP adapter for NestJS         | All services |
+| `@nestjs/common`           | ^12.6.3 | Core NestJS decorators, pipes, guards   | All services |
+| `@nestjs/core`             | ^12.6.3 | NestJS application bootstrap            | All services |
+| `@nestjs/platform-express` | ^12.6.3 | Express HTTP adapter for NestJS         | All services |
 | `rxjs`                     | ^7.8.1  | Reactive extensions (NestJS internals)  | All services |
 | `reflect-metadata`         | ^0.2.2  | Decorator metadata (required by NestJS) | All services |
 
@@ -28,15 +28,15 @@ All 13 backend NestJS services share a common dependency set. This document cata
 | ------------------ | -------- | ------------------------------------- | --------------------------------------------------------------------- |
 | `@prisma/client`   | ^5.20-22 | Prisma ORM client (type-safe queries) | auth, chat, connector, routing, memory, file, ollama, image, file-gen |
 | `prisma`           | ^5.20-22 | Prisma CLI (migrations, generate)     | Same as @prisma/client                                                |
-| `@nestjs/mongoose` | ^11.0.0  | NestJS Mongoose integration module    | audit, client-logs, server-logs                                       |
-| `mongoose`         | ^8.0.0   | MongoDB ODM                           | audit, client-logs, server-logs                                       |
+| `@nestjs/mongoose` | ^12.0.2  | NestJS Mongoose integration module    | audit, client-logs, server-logs                                       |
+| `mongoose`         | ^9.13.1  | MongoDB ODM                           | audit, client-logs, server-logs                                       |
 
 ## Messaging and Caching
 
 | Package   | Version | Purpose                               | Used By           |
 | --------- | ------- | ------------------------------------- | ----------------- |
-| `amqplib` | ^0.10.4 | RabbitMQ client (AMQP 0-9-1)          | All except health |
-| `ioredis` | ^5.4.0  | Redis client (session cache, caching) | All except health |
+| `amqplib` | ^2.4.2  | RabbitMQ client (AMQP 0-9-1)          | All except health |
+| `ioredis` | ^6.1.0  | Redis client (session cache, caching) | All except health |
 
 ## HTTP Client
 
@@ -86,7 +86,7 @@ export type CreateUserDto = z.infer<typeof createUserSchema>;
 | Package         | Version | Purpose                     | Used By  |
 | --------------- | ------- | --------------------------- | -------- |
 | `pdfkit`        | ^0.15.0 | PDF document generation     | file-gen |
-| `docx`          | ^9.0.0  | Microsoft Word DOCX builder | file-gen |
+| `docx`          | ^9.16.1 | Microsoft Word DOCX builder | file-gen |
 | `csv-stringify` | ^6.5.0  | CSV formatting              | file-gen |
 | `markdown-it`   | ^14.1.0 | Markdown to HTML conversion | file-gen |
 
@@ -104,18 +104,18 @@ export type CreateUserDto = z.infer<typeof createUserSchema>;
 | Package                      | Version          | Purpose                                 |
 | ---------------------------- | ---------------- | --------------------------------------- |
 | `@nestjs/cli`                | ^11.0.19         | NestJS CLI (build, generate)            |
-| `@nestjs/schematics`         | ^11.0.10         | NestJS code generators                  |
-| `@nestjs/testing`            | ^11.1.0          | Testing utilities                       |
+| `@nestjs/schematics`         | ^12.0.17         | NestJS code generators                  |
+| `@nestjs/testing`            | ^12.6.3          | Testing utilities                       |
 | `typescript`                 | ^5.6.0           | TypeScript compiler                     |
-| `vitest`                     | 5.0.1            | Test runner (ADR-099)                   |
+| `vitest`                     | 5.1.2            | Test runner (ADR-099)                   |
 | `unplugin-swc` + `@swc/core` | ^1.6.0 / ^1.16.2 | Decorator-metadata transform for Vitest |
 | `eslint`                     | ^9.11.0          | Linter                                  |
 | `prettier`                   | ^3.3.0           | Code formatter                          |
-| `typescript-eslint`          | ^8.7.0           | TypeScript ESLint integration           |
+| `typescript-eslint`          | ^8.74.0          | TypeScript ESLint integration           |
 | `eslint-plugin-security`     | ^3.0.1           | Security-focused lint rules             |
 | `eslint-plugin-unicorn`      | ^56.0.0          | Miscellaneous best practices            |
 | `eslint-plugin-import-x`     | ^4.3.0           | Import ordering and validation          |
-| `@types/node`                | ^22.7.0          | Node.js type definitions                |
+| `@types/node`                | ^26.6.11         | Node.js type definitions                |
 | `@types/express`             | ^4.17.21         | Express type definitions                |
-| `@types/amqplib`             | ^0.10.5          | AMQP type definitions                   |
+| `@types/amqplib`             | ^2.2.1           | AMQP type definitions                   |
 | `@types/jsonwebtoken`        | ^9.0.7           | JWT type definitions                    |

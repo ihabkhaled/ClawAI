@@ -6,12 +6,27 @@
 //     any stale shared package
 // Each is skipped only when a receipt for the exact staged tree proves it ran
 // (rules/34). A docs-only commit affects no workspace and runs neither.
-import { computeAffected, planGate, loadWorkspaces, runGate, runRootChecks } from '../affected/index.mjs';
+// Before them, and never skipped by a receipt: no dependency, action pin or
+// directly locked version may go down (rules/70).
+import {
+  computeAffected,
+  planGate,
+  loadWorkspaces,
+  runGate,
+  runRootChecks,
+} from '../affected/index.mjs';
+import { checkRange, describe } from '../deps/no-downgrade.mjs';
 import { git } from '../lib/git.mjs';
 import { isMain } from '../lib/repo.mjs';
 import { receiptCovers } from './receipt.mjs';
 
 export async function preCommit() {
+  const { blocking } = checkRange({ base: 'HEAD', head: 'index' });
+  if (blocking.length > 0) {
+    console.error('✖ pre-commit: a dependency or action moved DOWN (rules/70):');
+    for (const finding of blocking) console.error(`  ${describe(finding)}`);
+    return false;
+  }
   const tree = git(['write-tree']);
   const result = computeAffected(undefined, { staged: true });
 

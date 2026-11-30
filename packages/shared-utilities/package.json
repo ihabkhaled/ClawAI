@@ -34,7 +34,7 @@
   "dependencies": {
     "@claw/shared-constants": "1.260.2",
     "@claw/shared-types": "1.260.2",
-    "@nestjs/common": "^12.5.1",
+    "@nestjs/common": "^12.6.3",
     "axios": "^1.21.1",
     "jsonwebtoken": "^9.0.3",
     "nodemailer": "^10.6.0"
@@ -43,15 +43,15 @@
     "@eslint/js": "^9.39.4",
     "@swc/core": "^1.16.22",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/nodemailer": "^8.0.2",
     "babel-plugin-transform-import-meta": "^3.1.0",
     "eslint": "^10.15.0",
     "eslint-plugin-unicorn": "80.0.0",
-    "tsc-alias": "^1.9.10",
+    "tsc-alias": "^1.9.12",
     "typescript": "6.0.3",
     "unplugin-swc": "^2.0.0",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   },
   "type": "module"
 }
