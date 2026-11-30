@@ -233,7 +233,7 @@ export const MODEL_COST_CORRECTIONS_V20: readonly ModelCostSeedCorrection[] = Ob
       },
     },
   },
-  // https://openrouter.ai/api/v1/models (`pricing`, and `pricing.overrides[].min_prompt_tokens` for the tier)
+  // Source: OpenRouter's public models API (`pricing`, and `pricing.overrides[].min_prompt_tokens` for the tier)
   {
     provider: 'OPENROUTER',
     modelKey: 'anthracite-org/magnum-v4-72b',
