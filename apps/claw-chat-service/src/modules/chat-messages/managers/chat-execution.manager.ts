@@ -143,6 +143,7 @@ import {
   INTERNAL_GENERATE_IMAGE_PROMPT_TOKENS,
   INTERNAL_GENERATE_MAX_TOTAL_MS,
   INTERNAL_GENERATE_PLAN_GATED_SURFACES,
+  INTERNAL_GENERATE_QUOTA_ONLY_SURFACES,
 } from '../constants/internal-generate.constants';
 import { classifyGenerateFailure } from '../utilities/internal-generate-failure.utility';
 import {
@@ -168,6 +169,7 @@ import { ChatStreamService } from '../services/chat-stream.service';
 import { StreamCancellationService } from '../services/stream-cancellation.service';
 import { isUserStopSignal } from '../utilities/user-stop.utility';
 import { isOllamaTransport, openCallStop, openStreamStop } from '../utilities/ollama-stop.utility';
+import { audioUsageOf } from '../utilities/audio-usage.utility';
 import { stoppedReplayResponse } from '../utilities/stopped-replay.utility';
 import {
   stoppedToolLoopResult,
@@ -399,6 +401,7 @@ import {
   imagePlanRefusalResponse,
   isPlanFeatureDisabledResponse,
 } from '../utilities/plan-feature-refusal.utility';
+import { assertNotPrivacyRefused } from '../utilities/privacy-first-refusal.utility';
 import { isGenerationProvider } from '../utilities/generation-provider.utility';
 import {
   assertLocalOnlyAllows,
@@ -579,6 +582,7 @@ export class ChatExecutionManager implements OnModuleInit {
     this.logger.log(
       `execute: starting for message ${payload.messageId} with provider=${payload.selectedProvider} model=${payload.selectedModel}`,
     );
+    assertNotPrivacyRefused(payload.routingRefusalCode);
     if (payload.selectedProvider === 'UNAVAILABLE') {
       // The plan refused and nothing is down: do not tell the user to enable a connector.
       if (payload.routingRefusalCode === BillingErrorCode.MODEL_NOT_ALLOWED_FOR_PLAN) {
@@ -1107,7 +1111,7 @@ export class ChatExecutionManager implements OnModuleInit {
       // The media tool loop holds the thread's Stop key itself.
       return this.offersMediaTools(context, candidate.provider, candidate.model, executionOptions)
         ? await answer(context)
-        : await this.underOllamaTurnStop(candidate.provider, context, threadId, answer);
+        : await this.underTurnStop(candidate.provider, context, threadId, answer);
     } finally {
       stopProgressHeartbeat();
     }
@@ -1146,7 +1150,7 @@ export class ChatExecutionManager implements OnModuleInit {
       candidate.model,
     );
     try {
-      return await this.underOllamaTurnStop(
+      return await this.underTurnStop(
         candidate.provider,
         executionContext,
         payload.threadId,
@@ -1965,14 +1969,14 @@ export class ChatExecutionManager implements OnModuleInit {
       if (!stop.stopped() || isAbortedSignal(streamContext.abortSignal)) {
         throw error;
       }
-      return this.cancelledOllamaCall(target, reachedProvider);
+      return this.cancelledCall(target, reachedProvider);
     } finally {
       stop.close();
     }
   }
 
   /** The answer of an Ollama call Stop ended: nothing delivered, the prompt billed only when the model had it. */
-  private cancelledOllamaCall(call: CancelledCallSource, reachedProvider: boolean): LlmResponse {
+  private cancelledCall(call: CancelledCallSource, reachedProvider: boolean): LlmResponse {
     return {
       content: '',
       provider: call.provider,
@@ -2000,10 +2004,13 @@ export class ChatExecutionManager implements OnModuleInit {
     if (cancellation === undefined) {
       throw new BusinessException('Streaming dependencies unavailable', 'STREAM_NOT_AVAILABLE');
     }
-    const cancelKey = streamContext.laneId ?? streamContext.threadId;
-    const controller = cancellation.register(cancelKey);
-    // Stop aborts the registered controller; a timed-out Compare lane aborts the caller's signal.
-    const signal = withCallerAbort(controller.signal, streamContext.abortSignal);
+    const stop = openStreamStop(
+      cancellation,
+      streamContext.laneId ?? streamContext.threadId,
+      streamContext.threadId,
+    );
+    // Stop aborts the key's signal; a timed-out Compare lane aborts the caller's signal.
+    const signal = withCallerAbort(stop.signal, streamContext.abortSignal);
     try {
       const buffered = await this.callCloudProvider(
         provider,
@@ -2048,7 +2055,7 @@ export class ChatExecutionManager implements OnModuleInit {
       }
       throw error;
     } finally {
-      cancellation.release(cancelKey);
+      stop.close();
     }
   }
 
@@ -2064,13 +2071,13 @@ export class ChatExecutionManager implements OnModuleInit {
       throw new BusinessException('Streaming dependencies unavailable', 'STREAM_NOT_AVAILABLE');
     }
     // Lane runs (parallel/compare) register under their laneId so each model
-    // can be cancelled independently; single-chat runs key off threadId.
-    const cancelKey = base.laneId ?? base.threadId;
-    const controller = cancellation.register(cancelKey);
-    // Stop aborts the registered controller. A caller that gives up on its own
-    // clock (a timed-out Compare lane) aborts `callerSignal`; either one stops
-    // the provider request, so a lane nobody waits for stops generating.
-    const signal = withCallerAbort(controller.signal, callerSignal);
+    // can be cancelled independently; single-chat runs key off threadId. A lane
+    // also follows the run's thread key, the only key the web Stop can name.
+    const stop = openStreamStop(cancellation, base.laneId ?? base.threadId, base.threadId);
+    // A caller that gives up on its own clock (a timed-out Compare lane) aborts
+    // `callerSignal`; either one stops the provider request, so a lane nobody
+    // waits for stops generating.
+    const signal = withCallerAbort(stop.signal, callerSignal);
     try {
       const result = await executor.run({ ...base, abortSignal: signal });
       // The stream's protocol determines the tool dialect: an OpenAI-SSE run
@@ -2117,7 +2124,7 @@ export class ChatExecutionManager implements OnModuleInit {
       }
       throw error;
     } finally {
-      cancellation.release(cancelKey);
+      stop.close();
     }
   }
 
@@ -2201,6 +2208,7 @@ export class ChatExecutionManager implements OnModuleInit {
         ? {}
         : { cacheCreationPromptTokens: result.cacheCreationPromptTokens }),
       ...(result.reasoningTokens === undefined ? {} : { reasoningTokens: result.reasoningTokens }),
+      ...audioUsageOf(result),
       latencyMs: Date.now() - base.startMs,
       finishReason,
       usedFallback,
@@ -3255,13 +3263,13 @@ export class ChatExecutionManager implements OnModuleInit {
     context.callAbortSignal?.throwIfAborted();
     const webStop = isRuntimeAgentCall(paygCall)
       ? undefined
-      : this.openBufferedOllamaStop(call, paygCall);
+      : this.openBufferedStop(call, paygCall);
     let hold: PaygHold;
     let response: LlmResponse;
     try {
       // Stopped before this call (an earlier round of the same answer): no hold and no request.
       if (webStop?.stopped() === true) {
-        return { ...this.cancelledOllamaCall(call, false), tokenContext: ledgerContext };
+        return { ...this.cancelledCall(call, false), tokenContext: ledgerContext };
       }
       ({ hold, response } = await this.holdAndDispatch(
         { call, executionOptions, ledgerContext, paygCall, lab, requestedMax },
@@ -3269,7 +3277,7 @@ export class ChatExecutionManager implements OnModuleInit {
       ));
     } finally {
       if (webStop !== undefined) {
-        this.closeBufferedOllamaStop(webStop, call, paygCall);
+        this.closeBufferedStop(webStop, call, paygCall);
       }
     }
     // Feature 2 - tag the produced usage with the call context (CHAT default).
@@ -3314,26 +3322,34 @@ export class ChatExecutionManager implements OnModuleInit {
     return paygCall?.threadId ?? context.pluginTurn?.threadId ?? fromHistory;
   }
 
-  /** The web Stop of one buffered Ollama call; undefined for every other provider. */
-  private openBufferedOllamaStop(
+  /**
+   * The web Stop of one buffered call, whichever provider answers it. Undefined for media and file generation,
+   * which their own services stop, and for a call with no thread.
+   */
+  private openBufferedStop(
     call: ChokepointCall,
     paygCall: PaygCallOptions | undefined,
   ): OllamaStop | undefined {
     const cancellation = this.streamCancellation;
-    if (cancellation === undefined || !isOllamaTransport(call.provider)) {
+    if (cancellation === undefined || isPaygDelegatedProvider(call.provider)) {
       return undefined;
     }
     const threadId = this.stopThreadOf(call.context, paygCall);
     return threadId === undefined
       ? undefined
-      : openCallStop(cancellation, threadId, call.context.userStopSignal);
+      : openCallStop(
+          cancellation,
+          threadId,
+          call.context.userStopSignal,
+          !isOllamaTransport(call.provider),
+        );
   }
 
   /**
    * Closes a buffered call's Stop. A vision helper runs before the answer it serves: when it took the thread's key
    * itself and was stopped, the Stop is handed on so that answer starts stopped too (`carryStop`).
    */
-  private closeBufferedOllamaStop(
+  private closeBufferedStop(
     stop: OllamaStop,
     call: ChokepointCall,
     paygCall: PaygCallOptions | undefined,
@@ -3368,20 +3384,25 @@ export class ChatExecutionManager implements OnModuleInit {
   }
 
   /**
-   * Holds the thread's Stop key across a whole buffered Ollama answer (plugin rounds, the crawled-page loop), so a
-   * Stop that arrives between two model calls is not lost. Other providers run unchanged.
+   * Holds the thread's Stop key across a whole buffered answer (plugin rounds, the crawled-page loop), so a Stop
+   * that arrives between two model calls is not lost.
    */
-  private async underOllamaTurnStop<T>(
+  private async underTurnStop<T>(
     provider: string,
     context: AssembledContext,
     threadId: string,
     work: (context: AssembledContext) => Promise<T>,
   ): Promise<T> {
     const cancellation = this.streamCancellation;
-    if (cancellation === undefined || !isOllamaTransport(provider)) {
+    if (cancellation === undefined || isPaygDelegatedProvider(provider)) {
       return work(context);
     }
-    const stop = openCallStop(cancellation, threadId, context.userStopSignal);
+    const stop = openCallStop(
+      cancellation,
+      threadId,
+      context.userStopSignal,
+      !isOllamaTransport(provider),
+    );
     try {
       return await work({ ...context, userStopSignal: stop.signal });
     } finally {
@@ -3425,7 +3446,7 @@ export class ChatExecutionManager implements OnModuleInit {
       return { hold, response };
     } catch (error: unknown) {
       return webStop?.stopped() === true && !isAbortedSignal(context.callAbortSignal)
-        ? { hold, response: this.cancelledOllamaCall(call, reachedProvider) }
+        ? { hold, response: this.cancelledCall(call, reachedProvider) }
         : this.abandonDispatch(pass, hold, reachedProvider, error);
     }
   }
@@ -3949,9 +3970,7 @@ export class ChatExecutionManager implements OnModuleInit {
         ...(response.cacheCreationPromptTokens === undefined
           ? {}
           : { cacheCreationPromptTokens: response.cacheCreationPromptTokens }),
-        ...(response.audioPromptTokens === undefined
-          ? {}
-          : { audioPromptTokens: response.audioPromptTokens }),
+        ...audioUsageOf(response),
         reasoningTokens: response.reasoningTokens ?? 0,
       },
       { toolCalls: response.toolTranscript?.turns.length ?? response.toolCalls?.length ?? 0 },
@@ -4232,21 +4251,29 @@ export class ChatExecutionManager implements OnModuleInit {
     return this.settleInternalGenerate(args, prepared.hold, response);
   }
 
-  // Surfaces with no model check upstream pass chat's own send gate before any money is held.
+  // Surfaces with no model check upstream pass chat's own send gate before any money is held; a quota-only
+  // surface passes just the token quota.
   private async assertInternalPlanGate(
     args: InternalGenerateArgs,
     promptTokens: number,
   ): Promise<void> {
+    if (INTERNAL_GENERATE_QUOTA_ONLY_SURFACES.includes(args.surface)) {
+      await this.accessControlService.assertCanSendMessage(args.userId, { promptTokens });
+      return;
+    }
     if (!INTERNAL_GENERATE_PLAN_GATED_SURFACES.includes(args.surface)) {
       return;
     }
     if (args.surface === PaygSurface.HIGHLIGHT_MODELS) {
-      await this.accessControlService.assertCanUseHighlightPick(args.userId, {
+      const pick = {
         provider: args.provider,
         model: args.model,
         promptTokens,
         hasImages: (args.images?.length ?? 0) > 0,
-      });
+      };
+      await (args.platformPaid === true
+        ? this.accessControlService.assertCanUsePlatformHighlightPick(args.userId, pick)
+        : this.accessControlService.assertCanUseHighlightPick(args.userId, pick));
       return;
     }
     await this.accessControlService.assertCanSendMessage(args.userId, {
@@ -4283,18 +4310,7 @@ export class ChatExecutionManager implements OnModuleInit {
       maxTokens ??
       computeDefaultMaxTokensForProvider(provider, estimateTokensFromText(promptTextForEstimate));
     const requestedMaxTokens = Math.min(effectiveMaxTokens, HARD_MAX_OUTPUT_TOKENS);
-    const hold = await this.accessControlService.reserveCredit({
-      userId: args.userId,
-      requestId: args.requestId ?? randomUUID(),
-      ...(args.threadJobBudgetId ? { threadJobBudgetId: args.threadJobBudgetId } : {}),
-      provider: normalizePaygProvider(provider),
-      model,
-      surface: args.surface,
-      workflow: args.workflow ?? PAYG_WORKFLOW_INTERNAL_GENERATE,
-      promptTokens,
-      cachedPromptTokens: 0,
-      requestedMaxOutputTokens: requestedMaxTokens,
-    });
+    const hold = await this.reserveInternalHold(args, promptTokens, requestedMaxTokens);
     return {
       hold,
       provider,
@@ -4318,6 +4334,35 @@ export class ChatExecutionManager implements OnModuleInit {
       // Always the hold's ceiling, never the one we asked for.
       cappedMaxTokens: Math.min(requestedMaxTokens, hold.maxOutputTokens),
     };
+  }
+
+  /**
+   * The user's credit hold. A platform-paid call takes none: no wallet moves, and the unmetered shape makes
+   * every later finalize and release a no-op. Its output is bounded by the `maxTokens` the caller stated.
+   */
+  private async reserveInternalHold(
+    args: InternalGenerateArgs,
+    promptTokens: number,
+    requestedMaxTokens: number,
+  ): Promise<PaygHold> {
+    if (args.platformPaid === true) {
+      this.logger.log(
+        `generateOnce: platform-paid surface=${args.surface} requestId=${args.requestId ?? 'none'} ${args.provider}/${args.model} maxTokens=${String(requestedMaxTokens)}`,
+      );
+      return paygUnmeteredHold(requestedMaxTokens);
+    }
+    return this.accessControlService.reserveCredit({
+      userId: args.userId,
+      requestId: args.requestId ?? randomUUID(),
+      ...(args.threadJobBudgetId ? { threadJobBudgetId: args.threadJobBudgetId } : {}),
+      provider: normalizePaygProvider(args.provider),
+      model: args.model,
+      surface: args.surface,
+      workflow: args.workflow ?? PAYG_WORKFLOW_INTERNAL_GENERATE,
+      promptTokens,
+      cachedPromptTokens: 0,
+      requestedMaxOutputTokens: requestedMaxTokens,
+    });
   }
 
   /**
@@ -4373,6 +4418,7 @@ export class ChatExecutionManager implements OnModuleInit {
       durationMs: response.latencyMs,
       clamped: hold.clamped,
       ...(settledCost === undefined ? {} : { costMicroUsd: settledCost }),
+      ...(args.platformPaid === true ? { platformPaid: true as const } : {}),
     };
   }
 
@@ -4390,10 +4436,10 @@ export class ChatExecutionManager implements OnModuleInit {
     hold: PaygHold,
     outcome: PaygFinalizeOutcome | undefined,
   ): void {
-    if (
-      !INTERNAL_GENERATE_PLAN_GATED_SURFACES.includes(args.surface) ||
-      outcome?.settled === false
-    ) {
+    const counted =
+      INTERNAL_GENERATE_PLAN_GATED_SURFACES.includes(args.surface) ||
+      INTERNAL_GENERATE_QUOTA_ONLY_SURFACES.includes(args.surface);
+    if (args.platformPaid === true || !counted || outcome?.settled === false) {
       return;
     }
     void this.recordChokepointUsage(args.userId, usage, settledHoldIds(hold, outcome));
@@ -4625,6 +4671,7 @@ export class ChatExecutionManager implements OnModuleInit {
         ? {}
         : { cacheCreationPromptTokens: folded.cacheCreationPromptTokens }),
       ...(folded.reasoningTokens === undefined ? {} : { reasoningTokens: folded.reasoningTokens }),
+      ...audioUsageOf(folded),
       latencyMs: Date.now() - startTime,
       finishReason: folded.finishReason,
       usedFallback: false,
@@ -5314,6 +5361,7 @@ export class ChatExecutionManager implements OnModuleInit {
         usageRunId: args.usageRunId,
         crawlRetrieval: args.crawlRetrieval,
         storedMessages: args.storedMessages,
+        stopSignal: args.stopSignal,
       });
     }
     if (this.toolLoopExhaustedWithPendingCalls(iteration, lastData, args.maxIterations)) {
@@ -5617,6 +5665,7 @@ export class ChatExecutionManager implements OnModuleInit {
     usageRunId: string;
     crawlRetrieval?: CrawlRetrievalContext;
     storedMessages: readonly ResearchAddressMessage[];
+    stopSignal?: AbortSignal | undefined;
   }): Promise<void> {
     const { messages, turns, turnContent, toolCalls } = args;
     // Decided before this turn's calls run, from what the model was given until now (rule 50 §12).
@@ -5642,6 +5691,7 @@ export class ChatExecutionManager implements OnModuleInit {
       usageRunId: args.usageRunId,
       crawlRetrieval: args.crawlRetrieval,
       provenAddresses,
+      stopSignal: args.stopSignal,
     });
     for (const entry of toolResults) {
       messages.push({ role: 'tool', content: entry.result, tool_call_id: entry.toolCallId });
@@ -5752,6 +5802,7 @@ export class ChatExecutionManager implements OnModuleInit {
       iteration: number;
       crawlRetrieval?: CrawlRetrievalContext;
       provenAddresses: ResearchAddressIndex;
+      stopSignal?: AbortSignal | undefined;
     },
   ): Promise<string> {
     if (toolName === TOOL_GET_CRAWLED_PAGE) {
@@ -5775,6 +5826,7 @@ export class ChatExecutionManager implements OnModuleInit {
       baseUrl: args.baseUrl,
       apiKey: args.apiKey,
       timeoutMs: args.timeoutMs,
+      signal: args.stopSignal,
     };
     const recordUsage = async (): Promise<void> =>
       this.accessControlService.recordFeatureUsage(
@@ -5814,6 +5866,7 @@ export class ChatExecutionManager implements OnModuleInit {
     usageRunId: string;
     crawlRetrieval?: CrawlRetrievalContext;
     provenAddresses: ResearchAddressIndex;
+    stopSignal?: AbortSignal | undefined;
   }): Promise<
     Array<{ toolCallId: string; result: string; transcriptTurn: OllamaToolTranscriptTurn }>
   > {
@@ -5835,6 +5888,7 @@ export class ChatExecutionManager implements OnModuleInit {
       usageRunId: string;
       crawlRetrieval?: CrawlRetrievalContext;
       provenAddresses: ResearchAddressIndex;
+      stopSignal?: AbortSignal | undefined;
     },
   ): Promise<{ toolCallId: string; result: string; transcriptTurn: OllamaToolTranscriptTurn }> {
     const callStart = Date.now();
@@ -7068,6 +7122,7 @@ export class ChatExecutionManager implements OnModuleInit {
     cachedPromptTokens: number;
     cacheCreationPromptTokens?: number;
     audioPromptTokens?: number;
+    cachedAudioPromptTokens?: number;
     reasoningTokens: number;
     tokenEstimated: boolean;
     tokenSource: TokenUsageSource;
@@ -7084,9 +7139,7 @@ export class ChatExecutionManager implements OnModuleInit {
       ...(usage.cacheCreationPromptTokens === undefined
         ? {}
         : { cacheCreationPromptTokens: usage.cacheCreationPromptTokens }),
-      ...(usage.audioPromptTokens === undefined
-        ? {}
-        : { audioPromptTokens: usage.audioPromptTokens }),
+      ...audioUsageOf(usage),
       reasoningTokens: usage.reasoningTokens,
       tokenEstimated: usage.estimated,
       tokenSource: usage.source,

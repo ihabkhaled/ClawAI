@@ -35,6 +35,11 @@ export type ModelCostCatalogRow = {
   // audio is billed at the input rate, not that it is free.
   audioInputPerMillionMicroUsd: number | null;
   cachedAudioInputPerMillionMicroUsd: number | null;
+  // Long-prompt tier: over the threshold the whole request bills at these rates. Null = none.
+  longContextThresholdTokens: number | null;
+  longContextInputPerMillionMicroUsd: number | null;
+  longContextCachedInputPerMillionMicroUsd: number | null;
+  longContextOutputPerMillionMicroUsd: number | null;
   costClass: string;
   isAdminOverride: boolean;
   version: number;

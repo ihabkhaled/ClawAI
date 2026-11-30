@@ -3,6 +3,7 @@ import type { HighlightCategoryPack } from '../enums/highlight-category-pack.enu
 import type { HighlightErrorCode } from '../enums/highlight-error-code.enum';
 import type { HighlightYoutubeAvailability } from '../enums/highlight-youtube-availability.enum';
 import type { Locale } from '../enums/locale.enum';
+import type { FeatureDenialReason } from '../feature-access/feature-denial-reason.enum';
 
 export type HighlightCategoryPackView = {
   pack: HighlightCategoryPack;
@@ -31,11 +32,12 @@ export type HighlightLimitsView = {
 /**
  * `GET /highlights/config`. The only `/highlights` route that answers while the feature is off.
  *
- * Besides the HIGHLIGHTS_USE permission (held by every user, so it can never hide the feature) the
- * server checks the policy: `featureEnabled` false or `killSwitch` on blocks new work (probe,
- * estimates, create, resume, re-render, publish) with 403, while a user's own job reads, clip
- * downloads and deletes stay allowed; `plans[slug].enabled` false blocks creating jobs only. The
- * frontend shows the nav and the routes only with HIGHLIGHTS_USE and `featureAvailable`, and the
+ * It answers a caller who is denied too. New work (probe, estimates, create, resume, rights, YouTube
+ * connect, publish, retry and visibility) needs the feature-access rule: the platform switches on,
+ * and for a non-administrator both the role permission and the plan state ENABLED. A user's own job
+ * reads, clip downloads, deletes, upload cancels and channel disconnects stay allowed.
+ * `plans[slug].enabled` false (retired, kept so older servers read the policy) can only refuse
+ * creating a job. The frontend decides what to show from `accessAllowed` and `reason`, and shows the
  * create form only with `planAllowed`.
  */
 export type HighlightConfigResponse = {
@@ -43,6 +45,10 @@ export type HighlightConfigResponse = {
   featureAvailable: boolean;
   /** False when the caller's plan may not create a job. */
   planAllowed: boolean;
+  /** The feature-access decision. Optional: an older server sends none. */
+  accessAllowed?: boolean;
+  /** Why access is refused; null when allowed or when it could not be checked. */
+  reason?: FeatureDenialReason | null;
   refusal: HighlightErrorCode | null;
   policyVersion: number;
   limits: HighlightLimitsView;

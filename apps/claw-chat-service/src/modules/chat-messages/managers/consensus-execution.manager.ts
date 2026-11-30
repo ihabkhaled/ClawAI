@@ -41,6 +41,9 @@ import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import type { PluginRef } from '../types/plugin-tools.types';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
 import { SurfaceLongIoManager } from './surface-long-io.manager';
+import { SurfacePromisedSearchManager } from './surface-promised-search.manager';
+import type { SurfacePromisedSearchRun } from '../types/surface-promised-search.types';
+import { promisedSearchPart, searchRunFor } from '../utilities/surface-search-run.utility';
 import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
 import { MEDIA_STOPPED_TEXT } from '../constants/media-tools.constants';
 import type { LongInputResult, LongLane } from '../types/long-input.types';
@@ -73,6 +76,8 @@ export class ConsensusExecutionManager {
     // Reads a file a candidate cannot hold in parts and continues a cut candidate (ADR-231). Optional so hand-built
     // specs keep their shape; without it a candidate answers from the shared fitted cut, as before.
     @Optional() private readonly longIo?: SurfaceLongIoManager,
+    // Finishes a search a candidate only promised (ADR-227, rule 59). Optional for the same reason.
+    @Optional() private readonly promisedSearch?: SurfacePromisedSearchManager,
   ) {
     this.timeoutMs = AppConfig.get().OLLAMA_GENERATE_TIMEOUT_MS;
   }
@@ -144,6 +149,11 @@ export class ConsensusExecutionManager {
         context,
         threadSettings,
         consensusGroupId,
+        searchRunFor(userId, threadId, resolveContextTurnText(content, context), {
+          researchMode,
+          userToken,
+          providerId: researchProviderId,
+        }),
       );
 
       await this.storeModelMessages(threadId, consensusGroupId, responses, enrichment.transcript);
@@ -200,6 +210,7 @@ export class ConsensusExecutionManager {
     context: AssembledContext,
     threadSettings: ThreadSettings | undefined,
     runKey: string,
+    searchRun?: SurfacePromisedSearchRun,
   ): Promise<{ responses: ParallelModelResponse[]; completedResponses: ParallelModelResponse[] }> {
     this.safeEmitStage(threadId, {
       label: 'Dispatching candidates',
@@ -213,6 +224,7 @@ export class ConsensusExecutionManager {
       context,
       threadSettings,
       runKey,
+      searchRun,
     );
     const completedResponses = responses.filter((r) => r.status === 'completed');
     this.safeEmitStage(threadId, {
@@ -306,6 +318,7 @@ export class ConsensusExecutionManager {
     context: AssembledContext,
     threadSettings: ThreadSettings | undefined,
     runKey?: string,
+    searchRun?: SurfacePromisedSearchRun,
   ): Promise<ParallelModelResponse[]> {
     const promises = models.map((target, index) =>
       this.executeWithTimeout(
@@ -316,6 +329,7 @@ export class ConsensusExecutionManager {
         context,
         threadSettings,
         runKey,
+        searchRun,
       ),
     );
     const settled = await Promise.allSettled(promises);
@@ -340,6 +354,7 @@ export class ConsensusExecutionManager {
     context: AssembledContext,
     threadSettings: ThreadSettings | undefined,
     runKey = threadId,
+    searchRun?: SurfacePromisedSearchRun,
   ): Promise<ParallelModelResponse> {
     const stageId = `consensus:candidate:${String(candidateIndex)}`;
     this.safeEmitStage(threadId, {
@@ -374,6 +389,7 @@ export class ConsensusExecutionManager {
       lane,
       () => clearTimeout(timeoutHandle),
       deadline.signal,
+      searchRun,
     ).then((result) => {
       this.safeEmitStage(threadId, {
         label: `Candidate ${String(candidateIndex)}/${String(totalCandidates)} returned`,
@@ -462,6 +478,7 @@ export class ConsensusExecutionManager {
     lane?: LongLane,
     onAnswer?: () => void,
     deadline?: AbortSignal,
+    searchRun?: SurfacePromisedSearchRun,
   ): Promise<ParallelModelResponse> {
     const startTime = Date.now();
     const candidateContext = read?.context ?? context;
@@ -487,8 +504,15 @@ export class ConsensusExecutionManager {
       );
     const laneCall = { surface: PaygSurface.ORCHESTRATION, workflow: PAYG_WORKFLOW_CONSENSUS };
     try {
-      const first = readAnswer ?? (await call(candidateContext, laneCall));
+      const initial = readAnswer ?? (await call(candidateContext, laneCall));
       onAnswer?.();
+      const first = await this.keepSearchPromise(
+        initial,
+        candidateContext,
+        // An answer written part by part is already whole.
+        readAnswer === null ? searchRun : undefined,
+        async (followUp) => call(followUp, continuationPaygCall(laneCall, '')),
+      );
       const llmResponse =
         this.longIo === undefined
           ? first
@@ -512,6 +536,7 @@ export class ConsensusExecutionManager {
         outputTokens: llmResponse.outputTokens ?? null,
         status: 'completed',
         errorMessage: null,
+        ...promisedSearchPart(first),
       };
     } catch (error: unknown) {
       // Stored as the lane's reply — never provider JSON or a URL (ADR-125).
@@ -523,6 +548,18 @@ export class ConsensusExecutionManager {
         Date.now() - startTime,
       );
     }
+  }
+
+  // A candidate that only promised a search runs it and answers again, as normal chat does.
+  private async keepSearchPromise(
+    response: LlmResponse,
+    context: AssembledContext,
+    run: SurfacePromisedSearchRun | undefined,
+    again: (followUp: AssembledContext) => Promise<LlmResponse>,
+  ): Promise<LlmResponse> {
+    return this.promisedSearch === undefined || run === undefined
+      ? response
+      : this.promisedSearch.finish({ response, context, run, again });
   }
 
   private async synthesize(
@@ -874,6 +911,7 @@ Rules: agreementScore 0.0-1.0, confidenceLevel must be HIGH/MEDIUM/LOW, max 3 it
           consensusExecution: true,
           consensusGroupId,
           status: r.status,
+          ...(r.promisedSearch === undefined ? {} : { promisedSearch: r.promisedSearch }),
           ...(researchTranscript === null ? {} : { researchTranscript }),
         },
       }),

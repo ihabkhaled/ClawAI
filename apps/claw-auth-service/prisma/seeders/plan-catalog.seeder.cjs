@@ -131,6 +131,17 @@ function pluginGateProjections(plugins) {
   };
 }
 
+// The Thread allowance columns (ADR-242), from a plan's `threads` block: per UTC month and for the
+// life of the account, null = no cap, 0 = none. They are NOT feature rules. Existing rows are moved
+// by migration 20261130220100_plan_feature_access_and_thread_allowance.
+function threadAllowanceProjection(threads) {
+  const block = threads ?? {};
+  return {
+    maxThreadGenerationsPerMonth: block.perMonth ?? null,
+    maxThreadGenerationsLifetime: block.lifetime ?? null,
+  };
+}
+
 // Free credit-connector requests per month (ADR-142). A missing value is 0 --
 // never null, which would mean unlimited. Fresh installs only (create/upgrade
 // branches); existing rows are moved by migration
@@ -201,6 +212,7 @@ function planColumns(definition) {
     // 20261013100000_add_plugins_plan_gate.
     ...pluginGateProjections(definition.plugins),
     ...creditAllowanceProjection(definition),
+    ...threadAllowanceProjection(definition.threads),
   };
 }
 
@@ -386,5 +398,6 @@ module.exports = {
   mediaGateProjections,
   pluginGateProjections,
   creditAllowanceProjection,
+  threadAllowanceProjection,
   computeDiscountedIntervalMinor,
 };

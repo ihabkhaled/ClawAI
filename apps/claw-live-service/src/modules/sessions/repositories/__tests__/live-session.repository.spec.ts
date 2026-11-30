@@ -19,6 +19,38 @@ function prisma() {
 }
 
 describe('LiveSessionRepository', () => {
+  it.each([
+    [2, null],
+    [1, { id: 's9' }],
+  ])(
+    'with %i open of 2 allowed, counts under the user’s lock before it writes',
+    async (count, expected) => {
+      const order: string[] = [];
+      const tx = {
+        $executeRaw: vi.fn(async () => order.push('lock')),
+        liveViewerSession: {
+          count: vi.fn(async () => {
+            order.push('count');
+            return count;
+          }),
+          create: vi.fn(async () => {
+            order.push('create');
+            return { id: 's9' };
+          }),
+        },
+      };
+      const db = { $transaction: vi.fn((work: (client: unknown) => unknown) => work(tx)) };
+      await expect(
+        new LiveSessionRepository(db as never).createWithinLimit({ userId: 'u1' } as never, 2),
+      ).resolves.toEqual(expected);
+      expect(order).toEqual(expected === null ? ['lock', 'count'] : ['lock', 'count', 'create']);
+      expect(JSON.stringify(tx.$executeRaw.mock.calls)).toContain('live:sessions:user:u1');
+      expect(tx.liveViewerSession.count).toHaveBeenCalledWith({
+        where: { userId: 'u1', state: { in: expect.arrayContaining([LiveSessionState.ACTIVE]) } },
+      });
+    },
+  );
+
   it('scopes owned reads by user', async () => {
     const db = prisma();
     await new LiveSessionRepository(db as never).findOwned('s1', 'u1');

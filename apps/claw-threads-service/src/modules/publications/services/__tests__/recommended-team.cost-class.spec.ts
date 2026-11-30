@@ -1,12 +1,21 @@
 import type { UserEntitlements } from '@claw/shared-entitlements';
-import { ModelCostClass, PlanModelAccessMode } from '@claw/shared-types';
+import {
+  FeatureAccessState,
+  ModelCostClass,
+  Permission,
+  PlanModelAccessMode,
+  ProductFeature,
+} from '@claw/shared-types';
 
 import { costClassKey } from '../../utilities/model-cost-class.utility';
+import { accessFor } from '../../../generation-access/__tests__/access.fixture';
 import { RecommendedTeamService } from '../recommended-team.service';
 
 const free = {
   userId: 'owner-1',
   isAdmin: false,
+  permissions: [Permission.THREAD_GENERATION_USE],
+  featureAccess: { [ProductFeature.THREAD_GENERATION]: FeatureAccessState.ENABLED },
   modelAccessMode: PlanModelAccessMode.ALLOW_COST_CLASSES,
   allowedCostClasses: [ModelCostClass.FREE, ModelCostClass.CHEAP],
   allowedModels: [],
@@ -20,7 +29,7 @@ const models = [
 
 function setup(forPlan: ReturnType<typeof vi.fn>) {
   return new RecommendedTeamService(
-    { getEntitlements: vi.fn().mockResolvedValue(free) } as never,
+    accessFor({ getEntitlements: vi.fn().mockResolvedValue(free) }),
     { listModels: vi.fn().mockResolvedValue(models) } as never,
     { forPlan } as never,
   );

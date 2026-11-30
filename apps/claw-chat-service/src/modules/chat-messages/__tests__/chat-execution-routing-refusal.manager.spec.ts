@@ -54,6 +54,20 @@ describe('ChatExecutionManager on a routing refusal', () => {
     expect((failure as { getStatus: () => number }).getStatus()).toBe(HttpStatus.FORBIDDEN);
   });
 
+  it('answers a privacy-first refusal with its own code, message and translation key', async () => {
+    const failure = await buildExecution()
+      .execute(refused('PRIVACY_FIRST_NO_LOCAL_MODEL'), context)
+      .catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({
+      code: 'PRIVACY_FIRST_NO_LOCAL_MODEL',
+      messageKey: 'chat.errors.privacyFirstNoLocalModel',
+      message:
+        'Privacy-first mode only uses models on this server, and no local model is available. Start a local model or choose another routing mode.',
+    });
+    expect((failure as { getStatus: () => number }).getStatus()).toBe(HttpStatus.CONFLICT);
+  });
+
   it.each([undefined, 'SOMETHING_ELSE'])(
     'keeps NO_REACHABLE_EXECUTION_MODEL when the refusal code is %s',
     async (code) => {

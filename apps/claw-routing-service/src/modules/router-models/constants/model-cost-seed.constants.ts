@@ -1,7 +1,12 @@
 import { CostClass } from '../../../generated/prisma';
 import { type ModelCostSeedEntry } from '../types/model-cost-seed.types';
 import { buildAggregatorCostSeedEntries } from '../utilities/aggregator-cost-seed.utility';
+import { applySeedCorrections } from '../utilities/model-cost-seed-correction.utility';
 import { AGGREGATOR_COST_ROWS } from './model-cost-seed-aggregators.constants';
+import {
+  MODEL_COST_CORRECTIONS_V20,
+  MODEL_COST_NEW_ENTRIES_V20,
+} from './model-cost-seed-corrections.constants';
 
 /// Identity of the first-install price bootstrap. Bumping the version re-runs
 /// the seed; changing the payload without bumping it is a checksum mismatch,
@@ -91,8 +96,15 @@ import { AGGREGATOR_COST_ROWS } from './model-cost-seed-aggregators.constants';
 /// (`audioInputPerMillionMicroUsd`; Google's pricing page, Standard tier, read 2026-11-29):
 /// 2.5 Flash-Lite $0.30 (text $0.10), 3.1 Flash-Lite $0.50 (text $0.25), 3 Flash preview $1.00 (text
 /// $0.50). Before v19 their audio was billed at the text rate. Corrected in place.
-export const MODEL_COST_SEED_NAME = 'model-cost-list-prices-2026-v19';
-export const MODEL_COST_SEED_VERSION = 19;
+///
+/// v20 (2026-11-30): production price corrections from the providers' own cards, read 2026-11-30:
+/// the long-prompt tier (Gemini Pro, OpenAI GPT-5.4 and later, xAI, Claude Haiku 5.5, OpenRouter's
+/// `overrides`), Google's cached AUDIO rates, changed OpenRouter list prices, three Gemini image
+/// input rates, and rows for three models that billed at another model's price. The list is
+/// `model-cost-seed-corrections.constants.ts`; the before/after table is
+/// docs/changes/2026-11-30-production-price-corrections.md.
+export const MODEL_COST_SEED_NAME = 'model-cost-list-prices-2026-v20';
+export const MODEL_COST_SEED_VERSION = 20;
 
 /// Next in routing-service's 740_040_00N advisory-lock block (001 = deployment
 /// backfill, 002 = router chain). Distinct from payment-service's 740_018_001
@@ -125,10 +137,9 @@ export const MODEL_COST_SEED_NOTES =
 // guaranteed current — provider price cards move and this file does not. They
 // are ESTIMATES an operator is expected to verify against their own invoices
 // before treating the wallet's arithmetic as a margin number. Regional
-// surcharges, long-context tiers (Gemini above 200k, Anthropic above 200k),
-// batch discounts and volume commitments are all deliberately out of scope: a
-// single per-model rate cannot express them, and pretending otherwise would be
-// worse than an estimate that admits it is one.
+// surcharges, batch discounts and volume commitments are out of scope. A
+// long-prompt tier is expressed by `longContext` (seed v20); only its first
+// level is stored where a card names two.
 //
 // TWO INVARIANTS THAT MUST SURVIVE EVERY EDIT.
 //  1. `isAdminOverride: false` and `source: SEED`, so a later automated sync
@@ -1757,6 +1768,9 @@ const LISTED_COST_SEED_ENTRIES: readonly ModelCostSeedEntry[] = Object.freeze([
 ]);
 
 export const MODEL_COST_SEED_ENTRIES: readonly ModelCostSeedEntry[] = Object.freeze([
-  ...LISTED_COST_SEED_ENTRIES,
-  ...buildAggregatorCostSeedEntries(AGGREGATOR_COST_ROWS),
+  ...applySeedCorrections(
+    [...LISTED_COST_SEED_ENTRIES, ...buildAggregatorCostSeedEntries(AGGREGATOR_COST_ROWS)],
+    MODEL_COST_CORRECTIONS_V20,
+  ),
+  ...MODEL_COST_NEW_ENTRIES_V20,
 ]);

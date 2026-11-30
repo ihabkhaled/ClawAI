@@ -6,6 +6,11 @@ export const putPolicyBodySchema = z.object({
   /** Validated against livePolicySchema by the service, so the errors name the failing fields. */
   config: z.record(z.string(), z.unknown()),
   note: noteSchema,
+  /**
+   * The version the editor started from; a stale one is a 409. Optional for one release, so an
+   * editor that predates it still saves.
+   */
+  baseVersion: z.number().int().min(1).optional(),
 });
 
 export const rollbackPolicyBodySchema = z.object({

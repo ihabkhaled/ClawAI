@@ -230,6 +230,16 @@ choice, never refused). A failed quota record is only logged, as in chat.
 
 ---
 
+### Long-prompt price tiers (2026-11-30)
+
+- **Attack:** send prompts just over a provider's threshold, billed to the platform at up to five times the rate the
+  wallet charged. **Control:** the tier is a column on the price row, settlement applies it from the measured prompt,
+  and every hold applies it from 80% of the threshold. **Residual:** a prompt estimated under that margin and measured
+  over it is capped at its base-rate hold. **Related:** a price keyed `models/<id>` is now matched, so a model no
+  longer settles at another model's dearest rate.
+
+---
+
 ## 3. What ClawAI is _not_
 
 **Tokenization does not make this PCI compliant.** Using hosted checkout means

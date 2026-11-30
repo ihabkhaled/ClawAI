@@ -122,6 +122,15 @@ export const LIVE_CLOSE_TOKEN_CONTEXT = 'claw-live-close-v1';
 /** Largest beacon body read when the token arrives as text/plain. */
 export const LIVE_BEACON_MAX_BYTES = 4096;
 
+/** A finished session: it consumes nothing and cannot be changed. */
+export const LIVE_CLOSED_SESSION_STATES: readonly LiveSessionState[] = [
+  LiveSessionState.DETACHED,
+  LiveSessionState.UNSUPPORTED,
+];
+
+/** `pg_advisory_xact_lock` key prefix of one user's session creation. */
+export const LIVE_SESSION_LOCK_PREFIX = 'live:sessions:user:';
+
 /** Sessions that still count as open (concurrency limit, reaper). */
 export const LIVE_OPEN_SESSION_STATES: readonly LiveSessionState[] = [
   LiveSessionState.CONNECTING,

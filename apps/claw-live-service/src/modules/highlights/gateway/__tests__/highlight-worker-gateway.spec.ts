@@ -821,6 +821,35 @@ describe('research, speech and job events through the gateway', () => {
     expect(roles.outside.callsTo('file.test')).toHaveLength(1);
   });
 
+  it.each([
+    ['pro', false],
+    ['free', true],
+  ])(
+    'forwards no speech of a %s job once its own daily cap is spent',
+    async (planSlug, freeJob) => {
+      reset({ planSlug });
+      const signal = new AbortController().signal;
+      // The other bucket's spend never blocks this job.
+      roles.money.providerCosts.insert({
+        idempotencyKey: 'other',
+        costMicroUsd: 900_000_000n,
+        freeJob: !freeJob,
+      });
+      await expect(roles.speech.transcribe(wav, `hl:${JOB_ID}:1`, signal)).resolves.toMatchObject({
+        kind: 'OK',
+      });
+      roles.money.providerCosts.insert({
+        idempotencyKey: 'own',
+        costMicroUsd: 900_000_000n,
+        freeJob,
+      });
+      await expect(roles.speech.transcribe(wav, `hl:${JOB_ID}:2`, signal)).resolves.toMatchObject({
+        kind: 'TRANSIENT',
+      });
+      expect(roles.outside.callsTo('file.test')).toHaveLength(1);
+    },
+  );
+
   const activity = {
     type: HighlightEventType.ACTIVITY,
     data: {

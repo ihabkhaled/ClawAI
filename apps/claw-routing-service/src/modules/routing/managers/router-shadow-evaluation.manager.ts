@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
-import { EntityNotFoundException } from '../../../common/errors';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { RoutingRefusalCode } from '@claw/shared-types';
+import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import { type RoutingOutcomeRecord } from '../../../generated/prisma';
 import {
   CLOUD_COST_UNAVAILABLE_REASON,
@@ -30,6 +31,8 @@ import type {
 import type { EligibleDeploymentRecord } from '../types/model-deployment.types';
 import type { ReplayFilters } from '../types/replay.types';
 import type { RoutingContext, RoutingDecisionWithOutcomes } from '../types/routing.types';
+import { PRIVACY_REPLAY_REFUSED_MESSAGE } from '../constants/local-only-routing.constants';
+import { isLocalOnlyRoutingMode } from '../utilities/local-only-routing.utility';
 
 /**
  * Runs a historical `RoutingDecision` as a CHALLENGER through
@@ -102,6 +105,14 @@ export class RouterShadowEvaluationManager {
   private async compareOne(
     decision: RoutingDecisionWithOutcomes,
   ): Promise<LegacyVsCloudComparison> {
+    // A stored local-only prompt is never replayed against the cloud router.
+    if (isLocalOnlyRoutingMode(decision.routingMode)) {
+      throw new BusinessException(
+        PRIVACY_REPLAY_REFUSED_MESSAGE,
+        RoutingRefusalCode.PRIVACY_FIRST_NO_LOCAL_MODEL,
+        HttpStatus.CONFLICT,
+      );
+    }
     const context = this.buildContextFromDecision(decision);
     const { result, eligible } = await this.runChallenger(context);
     const cloud = this.buildCloudSummary(result, eligible);
@@ -206,17 +217,15 @@ export class RouterShadowEvaluationManager {
   }
 
   private buildLegacyCost(costClass: string | null): ComparisonCostSignal {
-    if (!costClass) {
-      return { available: false, unavailableReason: LEGACY_COST_UNAVAILABLE_REASON };
-    }
-    return { available: true, costClass };
+    return !costClass
+      ? { available: false, unavailableReason: LEGACY_COST_UNAVAILABLE_REASON }
+      : { available: true, costClass };
   }
 
   private buildLegacyLatency(routingDurationMs: number | null): ComparisonLatencySignal {
-    if (routingDurationMs === null) {
-      return { available: false };
-    }
-    return { available: true, latencyMs: routingDurationMs };
+    return routingDurationMs === null
+      ? { available: false }
+      : { available: true, latencyMs: routingDurationMs };
   }
 
   private buildLegacyFailure(outcomes: readonly RoutingOutcomeRecord[]): ComparisonFailureSignal {
@@ -297,13 +306,10 @@ export class RouterShadowEvaluationManager {
   }
 
   private choiceAgrees(legacy: LegacyRouteSummary, cloud: CloudRouteSummary): boolean {
-    if (!cloud.available || !cloud.provider || !cloud.model) {
-      return false;
-    }
-    return (
-      legacy.provider.toUpperCase() === cloud.provider.toUpperCase() &&
-      legacy.model.toUpperCase() === cloud.model.toUpperCase()
-    );
+    return !cloud.available || !cloud.provider || !cloud.model
+      ? false
+      : legacy.provider.toUpperCase() === cloud.provider.toUpperCase() &&
+          legacy.model.toUpperCase() === cloud.model.toUpperCase();
   }
 
   private buildBatchResult(results: LegacyVsCloudComparison[]): LegacyVsCloudBatchResult {

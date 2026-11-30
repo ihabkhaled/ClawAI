@@ -67,6 +67,10 @@
       "memoryItems": 10,
       "modelAccessMode": "ALLOW_COST_CLASSES",
       "allowedCostClasses": ["FREE", "CHEAP", "STANDARD"],
+      "threads": {
+        "perMonth": null,
+        "lifetime": 1
+      },
       "features": {
         "COMPARE_MODE": {
           "accessMode": "LIMITED",
@@ -180,6 +184,10 @@
       "memoryItems": 50,
       "modelAccessMode": "ALLOW_COST_CLASSES",
       "allowedCostClasses": ["FREE", "CHEAP", "STANDARD"],
+      "threads": {
+        "perMonth": 1,
+        "lifetime": null
+      },
       "features": {
         "COMPARE_MODE": {
           "accessMode": "LIMITED",
@@ -291,6 +299,10 @@
       "memoryItems": 200,
       "modelAccessMode": "ALLOW_COST_CLASSES",
       "allowedCostClasses": ["FREE", "CHEAP", "STANDARD", "PREMIUM"],
+      "threads": {
+        "perMonth": 5,
+        "lifetime": null
+      },
       "features": {
         "COMPARE_MODE": {
           "accessMode": "LIMITED",
@@ -402,6 +414,10 @@
       "memoryItems": 1000,
       "modelAccessMode": "ALLOW_COST_CLASSES",
       "allowedCostClasses": ["FREE", "CHEAP", "STANDARD", "PREMIUM", "ULTRA"],
+      "threads": {
+        "perMonth": 50,
+        "lifetime": null
+      },
       "features": {
         "COMPARE_MODE": {
           "accessMode": "LIMITED",
@@ -513,6 +529,10 @@
       "memoryItems": 5000,
       "modelAccessMode": "ALLOW_COST_CLASSES",
       "allowedCostClasses": ["FREE", "CHEAP", "STANDARD", "PREMIUM", "ULTRA"],
+      "threads": {
+        "perMonth": null,
+        "lifetime": null
+      },
       "features": {
         "COMPARE_MODE": {
           "accessMode": "ENABLED",
@@ -624,6 +644,10 @@
       "memoryItems": 25000,
       "modelAccessMode": "ALLOW_COST_CLASSES",
       "allowedCostClasses": ["FREE", "CHEAP", "STANDARD", "PREMIUM", "ULTRA"],
+      "threads": {
+        "perMonth": null,
+        "lifetime": null
+      },
       "features": {
         "COMPARE_MODE": {
           "accessMode": "ENABLED",
@@ -735,6 +759,10 @@
       "memoryItems": 100000,
       "modelAccessMode": "ALLOW_COST_CLASSES",
       "allowedCostClasses": ["FREE", "CHEAP", "STANDARD", "PREMIUM", "ULTRA"],
+      "threads": {
+        "perMonth": null,
+        "lifetime": null
+      },
       "features": {
         "COMPARE_MODE": {
           "accessMode": "ENABLED",

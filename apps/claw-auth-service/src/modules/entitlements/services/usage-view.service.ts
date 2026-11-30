@@ -10,10 +10,12 @@ import {
   type FeatureAllowanceView,
   type UsageDateRange,
   type UsagePlanContext,
+  type UsagePlanLimits,
   type UsageWindowView,
   type UserUsageView,
 } from '../types/usage-view.types';
 import { buildUsageDateRanges } from '../utilities/usage-date-range.utility';
+import { ThreadAllowanceService } from '../../quota/services/thread-allowance.service';
 import { PlanFeatureKey } from '../../../generated/prisma';
 
 /**
@@ -32,6 +34,7 @@ export class UsageViewService {
     private readonly users: AuthRepository,
     private readonly plans: PlansRepository,
     private readonly features: FeaturePolicyService,
+    private readonly threads: ThreadAllowanceService,
   ) {}
 
   async getForUser(userId: string): Promise<UserUsageView> {
@@ -55,11 +58,7 @@ export class UsageViewService {
       day,
       week,
       month,
-      features: await this.readFeatures(
-        userId,
-        context.plan?.id ?? null,
-        context.observeUnmeteredFeatures,
-      ),
+      features: await this.readFeatures(userId, context.plan, context.observeUnmeteredFeatures),
     };
   }
 
@@ -96,7 +95,7 @@ export class UsageViewService {
 
   private async readFeatures(
     userId: string,
-    planId: string | null,
+    plan: UsagePlanLimits | null,
     observeUnmetered: boolean,
   ): Promise<FeatureAllowanceView[]> {
     // billingPeriodKey stays null: the policy service derives the right bucket
@@ -107,7 +106,15 @@ export class UsageViewService {
         if (observeUnmetered) {
           return this.features.evaluateObserved({ userId, feature });
         }
-        return this.features.evaluate({ userId, planId, feature, billingPeriodKey: null });
+        // Threads are capped by two plan columns, not by a feature rule (ADR-242).
+        return feature === PlanFeatureKey.THREAD_GENERATION && plan !== null
+          ? this.threads.snapshot(userId, plan)
+          : this.features.evaluate({
+              userId,
+              planId: plan?.id ?? null,
+              feature,
+              billingPeriodKey: null,
+            });
       }),
     );
   }

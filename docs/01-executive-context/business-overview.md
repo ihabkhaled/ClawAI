@@ -185,7 +185,7 @@ ClawAI is positioned as one AI workspace for individuals, teams and business cus
 | #     | Rule                                                                                               | Enforcement                                                 |
 | ----- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | BR-11 | AUTO mode uses Ollama router with a 10-second timeout; falls back to heuristic if timeout exceeded | Timeout configuration, fallback logic in routing-service    |
-| BR-12 | PRIVACY_FIRST mode never sends data to cloud providers if local Ollama is healthy                  | Routing logic checks Ollama health before considering cloud |
+| BR-12 | PRIVACY_FIRST mode never sends a prompt to a cloud provider                                        | No local model: refused with `PRIVACY_FIRST_NO_LOCAL_MODEL` |
 | BR-13 | LOCAL_ONLY mode always uses local-ollama, even if it produces inferior results                     | Hard-coded provider selection, no fallback to cloud         |
 | BR-14 | Routing policies are applied in priority order and can override the thread's routing mode          | Policies sorted by priority field, applied sequentially     |
 | BR-15 | Every routing decision records confidence score, reason tags, privacy class, and cost class        | Mandatory fields on RoutingDecision entity                  |

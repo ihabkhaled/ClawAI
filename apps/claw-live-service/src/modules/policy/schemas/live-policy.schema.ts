@@ -16,12 +16,26 @@ import {
   LIVE_COUNCIL_MIN,
   LIVE_MODEL_CHAIN_MAX,
   LIVE_MODEL_CHAIN_MIN,
+  LIVE_PLAN_CONCURRENT_SESSIONS_MAX,
+  LIVE_TWITCH_CLIENT_ID_PATTERN,
 } from '../constants/live-policy.constants';
 
-/** Per-plan price and free quota. Money is integer micro-USD (rule 28). */
+/**
+ * Per-plan price, free quota and limits. Money is integer micro-USD (rule 28). The two limits are
+ * optional: a row without them keeps the platform-wide value (LivePlanFeatureLimits).
+ */
 export const livePlanPolicySchema = z.object({
   freeSecondsPerMonth: z.number().int().min(0),
   paidMicroUsdPerMinute: z.number().int().min(0),
+  /** Longest recorded video this plan may play along with, in seconds. 0 = none. */
+  recordedVideoMaxSeconds: z
+    .number()
+    .int()
+    .min(0)
+    .max(RECORDED_VIDEO_MAX_SECONDS_CEILING)
+    .optional(),
+  /** Live sessions one user of this plan may run at once. */
+  maxConcurrentSessions: z.number().int().min(1).max(LIVE_PLAN_CONCURRENT_SESSIONS_MAX).optional(),
 });
 
 /** A cheap model the platform pays for; walked in order, first answer wins. */
@@ -76,6 +90,11 @@ export const livePolicySchema = z.object({
       },
     )
     .default([...SERVER_PULL_DEFAULT_PLATFORMS]),
+  /**
+   * Twitch's public web-player client id (server pull). Absent or empty falls back to the
+   * LIVE_TWITCH_CLIENT_ID env value for one release (2026-11-30).
+   */
+  twitchClientId: z.string().regex(LIVE_TWITCH_CLIENT_ID_PATTERN).optional(),
   /**
    * Longest recorded video the server downloads and plays along (ADR-221 batch 6, owner decision
    * 2026-11-24: 3 hours). 0 turns recorded videos off; absent in older versions = the 3-hour default.

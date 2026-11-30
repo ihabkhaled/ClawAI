@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 
-import { RoutingMode } from '../../../generated/prisma';
 import type { RoutingContext, RoutingDecisionResult } from '../types/routing.types';
+import { mustStayOnPremise } from '../utilities/local-only-routing.utility';
 import {
   buildPlanRefusalDecision,
   buildPlanSubstituteDecision,
@@ -28,7 +28,7 @@ export class PlanUnsatisfiedDecisionManager {
     decision: RoutingDecisionResult,
     context: RoutingContext,
   ): Promise<RoutingDecisionResult> {
-    if (decision.routingMode === RoutingMode.LOCAL_ONLY || decision.privacyClass === 'local') {
+    if (mustStayOnPremise(decision)) {
       return buildPlanRefusalDecision(decision);
     }
     try {

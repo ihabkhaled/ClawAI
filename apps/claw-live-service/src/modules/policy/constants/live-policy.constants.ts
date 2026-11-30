@@ -4,6 +4,15 @@ export const LIVE_POLICY_ACTIVE_KEY = 'active';
 /** How long a replica trusts its cached copy of the active policy. */
 export const LIVE_POLICY_CACHE_MS = 10_000;
 
+/** The most live sessions one plan may let a user run at once. */
+export const LIVE_PLAN_CONCURRENT_SESSIONS_MAX = 100;
+
+/** A Twitch client id is letters and digits; it is sent as a request header, so nothing else passes. */
+export const LIVE_TWITCH_CLIENT_ID_PATTERN = /^[\dA-Za-z]{0,64}$/u;
+
+/** `pg_advisory_xact_lock` key text of the one policy writer. */
+export const LIVE_POLICY_LOCK_KEY = 'live:policy';
+
 /** A model chain is walked in order: the first model, then its fallbacks (1..5 in all). */
 export const LIVE_MODEL_CHAIN_MIN = 1;
 export const LIVE_MODEL_CHAIN_MAX = 5;

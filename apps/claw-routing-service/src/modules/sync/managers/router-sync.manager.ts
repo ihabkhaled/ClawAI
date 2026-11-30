@@ -18,6 +18,7 @@ import {
   type SyncRunResult,
   type UpstreamModelSnapshot,
 } from '../types/sync.types';
+import { toPublishedLongContext } from '../utilities/published-long-context.utility';
 import { fetchSnapshot } from '../utilities/snapshot-fetcher.utility';
 import {
   buildCreateInput,
@@ -124,6 +125,10 @@ export class RouterSyncManager {
         inputPerMillionMicroUsd: upstream.inputCostPerMTokMicroUsd,
         outputPerMillionMicroUsd: upstream.outputCostPerMTokMicroUsd,
         cachedInputPerMillionMicroUsd: upstream.cachedInputCostPerMTokMicroUsd,
+        audioInputPerMillionMicroUsd: upstream.audioInputCostPerMTokMicroUsd,
+        cachedAudioInputPerMillionMicroUsd: upstream.cachedAudioInputCostPerMTokMicroUsd,
+        imageOutputPerMillionMicroUsd: upstream.imageOutputCostPerMTokMicroUsd,
+        longContext: toPublishedLongContext(upstream.longContextPrices),
       });
       if (outcome.applied) {
         this.logger.log(

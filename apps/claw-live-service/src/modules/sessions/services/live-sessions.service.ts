@@ -10,6 +10,10 @@ import {
   type LiveStream,
   type LiveViewerSession,
 } from '../../../generated/prisma';
+import { LIVE_ACCESS_REVOKED_REASON } from '../../access/constants/live-access.constants';
+import { LiveAccessService } from '../../access/services/live-access.service';
+import type { LiveAccessGrant } from '../../access/types/live-access.types';
+import { toRecordedLengthLimit } from '../../access/utilities/live-plan-limits.utility';
 import { BillingService } from '../../billing/services/billing.service';
 import { NO_RUN_CAPABILITIES } from '../../processing/constants/processing.constants';
 import { RunCoordinatorService } from '../../processing/services/run-coordinator.service';
@@ -18,6 +22,7 @@ import type { ActiveLivePolicy } from '../../policy/types/live-policy.types';
 import { SourcesService } from '../../sources/services/sources.service';
 import type { SourceResolution } from '../../sources/types/source-resolution.types';
 import {
+  LIVE_CLOSED_SESSION_STATES,
   LIVE_PLAYBACK_PATH_PREFIX,
   LIVE_PLAYBACK_PATH_SUFFIX,
 } from '../constants/live-session.constants';
@@ -45,7 +50,10 @@ import type {
 import { playbackPath, readBeaconToken } from '../utilities/live-beacon.utility';
 import { summaryResolution } from '../utilities/live-summary.utility';
 
-/** Viewer sessions: start/attach, heartbeat, approval, language/mode change, close. */
+/**
+ * Viewer sessions: start/attach, heartbeat, approval, language/mode change, close. Everything that
+ * starts or continues analysis asks LiveAccessService first; closing a session never does.
+ */
 @Injectable()
 export class LiveSessionsService {
   constructor(
@@ -60,11 +68,13 @@ export class LiveSessionsService {
     private readonly closeTokens: LiveCloseTokenManager,
     private readonly presenter: LiveSessionPresenterManager,
     private readonly billing: BillingService,
+    private readonly access: LiveAccessService,
   ) {}
 
   /** No DB write and no URL in the answer, so a PRIVATE url is never echoed anywhere. */
   async resolve(url: string, userId: string): Promise<LiveSourceResolutionView> {
-    const resolution = await this.sources.resolve(url, userId);
+    const grant = await this.access.requireNewWork(userId, await this.policies.active());
+    const resolution = await this.sources.resolve(url, userId, toRecordedLengthLimit(grant));
     return {
       sourceKind: resolution.sourceKind,
       capability: resolution.capability,
@@ -77,8 +87,8 @@ export class LiveSessionsService {
 
   async create(userId: string, body: CreateSessionBody): Promise<LiveSessionCreatedView> {
     const policy = await this.policies.active();
-    this.admission.assertFeatureEnabled(policy);
-    const resolved = await this.sources.resolve(body.url, userId);
+    const grant = await this.access.requireNewWork(userId, policy);
+    const resolved = await this.sources.resolve(body.url, userId, toRecordedLengthLimit(grant));
     const resolution = body.summarize ? summaryResolution(resolved, userId) : resolved;
     // PLAYER_ONLY and LINK_ONLY: recorded as UNSUPPORTED, no run, no admission, no billing.
     if (NO_RUN_CAPABILITIES.includes(resolution.capability)) {
@@ -93,7 +103,7 @@ export class LiveSessionsService {
       });
       return this.created(session, stream, resolution);
     }
-    return this.createAnalysed(userId, body, policy, resolution);
+    return this.createAnalysed(userId, body, policy, resolution, grant);
   }
 
   async heartbeat(
@@ -101,7 +111,15 @@ export class LiveSessionsService {
     userId: string,
     body: HeartbeatBody,
   ): Promise<LiveHeartbeatView> {
-    return this.heartbeats.beat(await this.owned(sessionId, userId), body);
+    const session = await this.owned(sessionId, userId);
+    // A finished session consumes nothing: its view needs no permission.
+    if (!this.isRunning(session)) return this.heartbeats.beat(session, body);
+    const decision = await this.access.runningDecision(userId);
+    if (decision.allowed) return this.heartbeats.beat(session, body);
+    // Access is gone: what was delivered is settled and the session leaves its run.
+    await this.detacher.detach(session, LIVE_ACCESS_REVOKED_REASON);
+    const view = await this.heartbeats.beat(await this.owned(sessionId, userId), body);
+    return { ...view, accessReason: decision.reason };
   }
 
   async approveCredits(
@@ -111,6 +129,7 @@ export class LiveSessionsService {
   ): Promise<LiveSessionStateView> {
     const session = await this.owned(sessionId, userId);
     this.assertOpen(session);
+    await this.access.requireNewWork(userId, await this.policies.active());
     const resumable: LiveSessionState[] = [
       LiveSessionState.CREDITS_REQUIRED,
       LiveSessionState.EXHAUSTED,
@@ -127,6 +146,7 @@ export class LiveSessionsService {
   ): Promise<LiveSessionStateView> {
     const session = await this.owned(sessionId, userId);
     this.assertOpen(session);
+    await this.access.requireNewWork(userId, await this.policies.active());
     if (body.language !== undefined && body.language !== session.language) {
       await this.sessions.updateLanguage(session.id, body.language);
     }
@@ -165,10 +185,12 @@ export class LiveSessionsService {
     body: CreateSessionBody,
     policy: ActiveLivePolicy,
     resolution: SourceResolution,
+    grant: LiveAccessGrant,
   ): Promise<LiveSessionCreatedView> {
+    const maxSessions = grant.limits.maxConcurrentSessions;
     this.admission.assertProcessingAllowed(policy);
     this.admission.assertAttestation(resolution, body.attestRights);
-    await this.admission.assertLimits(userId, policy);
+    await this.admission.assertLimits(userId, policy, maxSessions);
     await this.admission.assertCapacity();
     const stream = await this.sources.upsertStream(resolution);
     // Tab audio carries no frames: a capture session always runs AUDIO.
@@ -181,18 +203,26 @@ export class LiveSessionsService {
         ? LiveSessionState.ACTIVE
         : LiveSessionState.CREDITS_REQUIRED;
     const now = new Date();
-    const session = await this.sessions.create({
-      userId,
-      streamId: stream.id,
-      runId,
-      language: body.language,
-      mode,
-      state,
-      rightsAttestedAt: body.attestRights ? now : null,
-      policyVersion: policy.version,
-      lastHeartbeatAt: now,
-      summary: body.summarize,
-    });
+    // Counted again inside the write, so two creates at once cannot both pass the limit.
+    const session = await this.sessions.createWithinLimit(
+      {
+        userId,
+        streamId: stream.id,
+        runId,
+        language: body.language,
+        mode,
+        state,
+        rightsAttestedAt: body.attestRights ? now : null,
+        policyVersion: policy.version,
+        lastHeartbeatAt: now,
+        summary: body.summarize,
+      },
+      maxSessions,
+    );
+    if (session === null) {
+      await this.detacher.leaveRun(runId);
+      throw this.admission.limitReached();
+    }
     if (capture) await this.coordinator.assignCaptureSession(runId, session.id);
     await this.presence.touch(runId, session.id, now.getTime());
     return this.created(session, stream, resolution);
@@ -272,9 +302,12 @@ export class LiveSessionsService {
     return session;
   }
 
+  private isRunning(session: LiveViewerSession): boolean {
+    return session.runId !== null && !LIVE_CLOSED_SESSION_STATES.includes(session.state);
+  }
+
   private assertOpen(session: LiveViewerSession): void {
-    const closed: LiveSessionState[] = [LiveSessionState.DETACHED, LiveSessionState.UNSUPPORTED];
-    if (closed.includes(session.state)) {
+    if (LIVE_CLOSED_SESSION_STATES.includes(session.state)) {
       throw new NotFoundException({
         message: 'Live session is closed',
         errorCode: LiveErrorCode.LIVE_SESSION_CLOSED,

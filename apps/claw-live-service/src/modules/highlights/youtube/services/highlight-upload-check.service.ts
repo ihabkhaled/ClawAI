@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ENTITLEMENTS_ADAPTER, type EntitlementsAdapter } from '@claw/shared-entitlements';
-import { HighlightErrorCode, Permission } from '@claw/shared-types';
+import { FeatureDenialReason, HighlightErrorCode } from '@claw/shared-types';
 
 import {
   HighlightClipStatus,
@@ -9,6 +8,7 @@ import {
 } from '../../../../generated/prisma';
 import { HIGHLIGHT_RIGHTS_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import type { RightsPort } from '../../contracts/ports/highlight-rights.port';
+import { HighlightAccessService } from '../../shared/services/highlight-access.service';
 import type { HighlightUploadRow } from '../types/highlight-publication.types';
 import type { HighlightUploadRun } from '../types/highlight-upload.types';
 import {
@@ -19,15 +19,16 @@ import { HighlightUploadOutcomeService } from './highlight-upload-outcome.servic
 
 /**
  * Everything checked again before any byte goes to YouTube: the job, the source, the channel, the
- * clip, the rights attestation, the text and the user's permission. An unreadable answer waits; it
- * never passes. (The feature, the kill switch and the app are the gate.)
+ * clip, the rights attestation, the text and the user's access (role permission and plan state; an
+ * administrator needs neither). An unreadable answer waits; it never passes. (The feature, the kill
+ * switch and the app are the gate: a closed platform waits too.)
  */
 @Injectable()
 export class HighlightUploadCheckService {
   constructor(
     private readonly outcomes: HighlightUploadOutcomeService,
     @Inject(HIGHLIGHT_RIGHTS_PORT) private readonly rights: RightsPort,
-    @Inject(ENTITLEMENTS_ADAPTER) private readonly entitlements: EntitlementsAdapter,
+    private readonly access: HighlightAccessService,
   ) {}
 
   /** True when the upload may go on; otherwise the row has been settled. */
@@ -64,9 +65,12 @@ export class HighlightUploadCheckService {
     if (!(await this.rights.hasAttestation(row.userId, row.jobId))) {
       return HighlightErrorCode.HIGHLIGHT_RIGHTS_REQUIRED;
     }
-    const granted = await this.entitlements.getEntitlements(row.userId, { enforceTrial: false });
-    return granted.isAdmin || granted.permissions.includes(Permission.HIGHLIGHTS_USE)
-      ? null
-      : HighlightErrorCode.HIGHLIGHT_PLAN_NOT_ALLOWED;
+    const active = await this.access.requireActivePolicy();
+    const { decision } = await this.access.callerAccess(row.userId, active);
+    if (decision.reason === FeatureDenialReason.PLATFORM_CLOSED) {
+      // Switched off for everyone: the upload waits, it does not fail.
+      throw new Error('the platform is closed');
+    }
+    return decision.allowed ? null : HighlightErrorCode.HIGHLIGHT_PLAN_NOT_ALLOWED;
   }
 }

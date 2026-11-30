@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { REQUIRE_PERMISSIONS_KEY } from '@claw/shared-entitlements';
-import { HighlightErrorCode, HighlightEventType, Permission } from '@claw/shared-types';
+import { HighlightErrorCode, HighlightEventType } from '@claw/shared-types';
 import {
   HttpException,
   Logger,
@@ -156,10 +156,9 @@ describe('who may open a stream', () => {
     expect(world.channels.size).toBe(0);
   });
 
-  it('requires the HIGHLIGHTS_USE permission and a bounded id', () => {
-    expect(Reflect.getMetadata(REQUIRE_PERMISSIONS_KEY, HighlightStreamController)).toEqual([
-      Permission.HIGHLIGHTS_USE,
-    ]);
+  // Reading the own job needs no feature permission (design 19); the manager scopes by owner.
+  it('requires no feature permission and a bounded id', () => {
+    expect(Reflect.getMetadata(REQUIRE_PERMISSIONS_KEY, HighlightStreamController)).toBeUndefined();
     expect(highlightStreamJobIdSchema.safeParse('cm1abc').success).toBe(true);
     for (const bad of ['../x', 'a b', 'a'.repeat(129), '']) {
       expect(highlightStreamJobIdSchema.safeParse(bad).success).toBe(false);

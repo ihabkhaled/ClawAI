@@ -31,7 +31,7 @@ import {
 } from '../utilities/highlight-picks.utility';
 import { highlightSettingsError } from '../utilities/highlight-settings.utility';
 import { cleanHighlightLine } from '../utilities/highlight-text.utility';
-import { HighlightAccessService } from './highlight-access.service';
+import { HighlightAccessService } from '../../shared/services/highlight-access.service';
 
 /**
  * Checks a request (signed probe, settings, picks) and prices it through the estimate port. Both
@@ -54,10 +54,10 @@ export class HighlightQuoteService {
     private readonly estimates?: EstimatePort,
   ) {}
 
-  /** `POST /highlights/estimates`: new work, so the feature must be on. A refused pick is listed. */
+  /** `POST /highlights/estimates`: new work, so it needs access. A refused pick is listed. */
   async estimate(userId: string, body: HighlightEstimateBody): Promise<HighlightEstimateResponse> {
-    const active = await this.access.requireNewWork();
-    const caller = await this.access.callerPlan(userId, active);
+    const caller = await this.access.requireNewWork(userId);
+    const active = caller.policy;
     const quote = await this.quote(userId, body, caller);
     return {
       lowMicroUsd: Number(quote.estimate.lowMicroUsd),
@@ -80,7 +80,7 @@ export class HighlightQuoteService {
     userId: string,
     models: readonly HighlightModelRef[],
   ): Promise<HighlightModelEligibilityResponse> {
-    await this.access.requireNewWork();
+    await this.access.requireNewWork(userId);
     return { models: await this.admit(userId, models) };
   }
 

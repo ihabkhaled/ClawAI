@@ -8,16 +8,13 @@ import {
   Param,
   Patch,
   UseFilters,
-  UseGuards,
 } from '@nestjs/common';
 import { CurrentUser } from '@claw/shared-auth';
-import { PermissionGuard, RequirePermissions } from '@claw/shared-entitlements';
 import {
   type AuthenticatedUser,
   type HighlightClipListResponse,
   type HighlightClipView,
   type HighlightUpdateClipRequest,
-  Permission,
 } from '@claw/shared-types';
 
 import { ZodValidationPipe } from '../../../../app/pipes/zod-validation.pipe';
@@ -26,9 +23,10 @@ import { highlightIdParamSchema } from '../dto/highlight-job.dto';
 import { HighlightErrorFilter } from '../../shared/filters/highlight-error.filter';
 import { HighlightClipService } from '../services/highlight-clip.service';
 
-/** The caller's own clips. Media tokens and downloads belong to the delivery module. */
-@UseGuards(PermissionGuard)
-@RequirePermissions(Permission.HIGHLIGHTS_USE)
+/**
+ * The caller's own clips: read, edit and delete stay open to their owner whatever their access is.
+ * Media tokens and downloads belong to the delivery module.
+ */
 @UseFilters(HighlightErrorFilter)
 @Controller('highlights')
 export class HighlightClipsController {

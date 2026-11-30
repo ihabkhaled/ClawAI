@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { AppConfig } from '../../../app/config/app.config';
 import { httpRequest } from '../../../common/utilities/http-client.utility';
 import { buildInterServiceAuthHeader } from '../../../common/utilities/inter-service-auth.utility';
+import { CLOUD_FORWARDED_MODEL_TAG } from '../constants/local-only.constants';
 import { isLocalVisionModel } from '../constants/local-vision-heuristics.constants';
 import type {
   InstalledModelInfo,
@@ -120,7 +121,12 @@ export class LocalModelSelectionService {
         timeoutMs: 5_000,
       });
 
-      return !response.ok ? [] : (response.data.models ?? []);
+      // An Ollama `:cloud` / `-cloud` tag is installed here but answers from ollama.com: not a local model.
+      return !response.ok
+        ? []
+        : (response.data.models ?? []).filter(
+            (model) => !CLOUD_FORWARDED_MODEL_TAG.test(`${model.name}:${model.tag}`),
+          );
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : 'Unknown error';
       this.logger.warn(`fetchInstalledModels: ${msg}`);

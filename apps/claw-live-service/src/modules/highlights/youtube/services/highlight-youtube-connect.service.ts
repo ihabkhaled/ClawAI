@@ -43,6 +43,7 @@ import {
   highlightScopesGranted,
 } from '../utilities/highlight-youtube-oauth.utility';
 import { toHighlightAccountView } from '../utilities/highlight-youtube-view.utility';
+import { HighlightAccessService } from '../../shared/services/highlight-access.service';
 import { HighlightYoutubeGateService } from './highlight-youtube-gate.service';
 import { HighlightYoutubeSealerService } from './highlight-youtube-sealer.service';
 
@@ -56,6 +57,7 @@ export class HighlightYoutubeConnectService {
 
   constructor(
     private readonly gate: HighlightYoutubeGateService,
+    private readonly access: HighlightAccessService,
     private readonly states: HighlightOauthStateRepository,
     private readonly accounts: HighlightYoutubeAccountRepository,
     private readonly sealer: HighlightYoutubeSealerService,
@@ -71,6 +73,7 @@ export class HighlightYoutubeConnectService {
     if (request.consentVersion !== HIGHLIGHT_YOUTUBE_CONSENT_VERSION) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_SETTINGS_INVALID);
     }
+    await this.access.requireNewWork(userId);
     const { credentials } = await this.gate.requirePublishing();
     const state = highlightOauthRandom();
     const verifier = highlightOauthRandom();
@@ -99,6 +102,8 @@ export class HighlightYoutubeConnectService {
     userId: string,
     request: HighlightYoutubeOauthCompleteRequest,
   ): Promise<HighlightYoutubeAccountView> {
+    // Checked before the one-time state is spent, so a passing outage does not waste the sign-in.
+    await this.access.requireNewWork(userId);
     const state = await this.states.consume(sha256Hex(request.state), userId, new Date());
     if (state === null) throw this.invalidState();
     const { credentials } = await this.gate.requirePublishing();

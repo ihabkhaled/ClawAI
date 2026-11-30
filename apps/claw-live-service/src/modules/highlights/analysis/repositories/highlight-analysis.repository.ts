@@ -9,6 +9,7 @@ import {
 } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import type { FencedTx } from '../../contracts/types/highlight-stage.types';
+import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
 import { HIGHLIGHT_OBSERVE_MAX_SEGMENTS } from '../constants/highlight-analysis.constants';
 import type {
   HighlightObservationRow,
@@ -97,6 +98,11 @@ export class HighlightAnalysisRepository {
     jobId: string,
     cost: HighlightTranscribeUnitResult['cost'],
   ): Promise<void> {
+    // A Free job's speech counts against the Free daily cap. The worker role may read the job.
+    const job = await tx.highlightJob.findUnique({
+      where: { id: jobId },
+      select: { planSlug: true },
+    });
     await tx.highlightProviderCost.createMany({
       data: [
         {
@@ -109,6 +115,7 @@ export class HighlightAnalysisRepository {
           costMicroUsd: cost.costMicroUsd === null ? null : BigInt(cost.costMicroUsd),
           latencyMs: cost.latencyMs,
           succeeded: true,
+          freeJob: isHighlightPlatformPaidPlan(job?.planSlug),
         },
       ],
       skipDuplicates: true,

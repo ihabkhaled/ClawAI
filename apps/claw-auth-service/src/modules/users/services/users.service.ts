@@ -243,6 +243,7 @@ export class UsersService {
     const updated = selection
       ? await this.applyRoleChange(id, selection, actorId, profile)
       : await this.usersRepository.updateById(id, profile);
+    await this.cutOffWhenNotActive(user, dto.status, actorId);
 
     // Was USER_CREATED with an actorId field, which satisfies no payload type
     // and which nothing subscribes to — an update is not a creation.
@@ -253,6 +254,25 @@ export class UsersService {
     });
 
     return toAdminUser(updated);
+  }
+
+  /**
+   * A status other than ACTIVE set through PATCH cuts the account off like DELETE does: every
+   * session closes and the ids are published, so the access tokens die now (ADR-112).
+   */
+  private async cutOffWhenNotActive(
+    before: User,
+    status: UpdateUserDto['status'],
+    actorId: string,
+  ): Promise<void> {
+    if (status === undefined || status === UserStatus.ACTIVE) return;
+    await this.closeSessions(before.id, SessionTerminationReason.ACCOUNT_DEACTIVATED);
+    if (status !== UserStatus.SUSPENDED || before.status === UserStatus.SUSPENDED) return;
+    await this.rabbitMQService.publish(EventPattern.USER_DEACTIVATED, {
+      userId: before.id,
+      deactivatedBy: actorId,
+      timestamp: new Date().toISOString(),
+    });
   }
 
   /**
@@ -275,11 +295,26 @@ export class UsersService {
     if (changesStatus) {
       this.assertMutable(user, actorId, SuperAdminMutationScope.STATUS);
     }
-    await this.assertSuperAdminActorForAdminMutation(
-      actorId,
-      (changesRole || changesStatus) &&
-        (user.role === UserRole.ADMIN || dto.role === UserRole.ADMIN),
-    );
+    if (!changesRole && !changesStatus) return;
+    await (dto.role === UserRole.ADMIN
+      ? this.assertSuperAdminActor(actorId)
+      : this.assertSuperAdminForAdminTarget(user, actorId));
+  }
+
+  /**
+   * Cutting off or re-keying an account that holds administrator authority needs the super
+   * administrator: the ADMIN enum, or a custom role with any admin-class permission.
+   */
+  async assertSuperAdminForAdminTarget(user: User, actorId: string): Promise<void> {
+    await this.assertSuperAdminActorForAdminMutation(actorId, await this.isAdminClassAccount(user));
+  }
+
+  private async isAdminClassAccount(user: User): Promise<boolean> {
+    if (user.role === UserRole.ADMIN) return true;
+    // No role id means the USER system role: there is no custom role to judge.
+    return user.roleId === null
+      ? false
+      : isAdminClassRole(await this.userRoles.describeAccount(user.role as UserRole, user.roleId));
   }
 
   async updateOwnProfile(
@@ -327,7 +362,7 @@ export class UsersService {
       throw new EntityNotFoundException('User', id);
     }
     this.assertMutable(user, actorId, SuperAdminMutationScope.STATUS);
-    await this.assertSuperAdminActorForAdminMutation(actorId, user.role === UserRole.ADMIN);
+    await this.assertSuperAdminForAdminTarget(user, actorId);
 
     const updated = await this.usersRepository.updateById(id, {
       status: UserStatus.SUSPENDED,
@@ -351,7 +386,7 @@ export class UsersService {
       throw new EntityNotFoundException('User', id);
     }
     this.assertMutable(user, actorId, SuperAdminMutationScope.STATUS);
-    await this.assertSuperAdminActorForAdminMutation(actorId, user.role === UserRole.ADMIN);
+    await this.assertSuperAdminForAdminTarget(user, actorId);
 
     const updated = await this.usersRepository.updateById(id, {
       status: UserStatus.ACTIVE,
@@ -384,7 +419,7 @@ export class UsersService {
       throw new EntityNotFoundException('User', id);
     }
     this.assertMutable(user, actorId, SuperAdminMutationScope.STATUS);
-    await this.assertSuperAdminActorForAdminMutation(actorId, user.role === UserRole.ADMIN);
+    await this.assertSuperAdminForAdminTarget(user, actorId);
 
     if (user.status !== UserStatus.PENDING) {
       throw new BusinessException(
@@ -631,7 +666,7 @@ export class UsersService {
     const user = await this.usersRepository.findById(id);
     if (!user) throw new EntityNotFoundException('User', id);
     this.assertMutable(user, actorId, SuperAdminMutationScope.TEMPORARY_PASSWORD);
-    await this.assertSuperAdminActorForAdminMutation(actorId, user.role === UserRole.ADMIN);
+    await this.assertSuperAdminForAdminTarget(user, actorId);
     const temporaryPassword = `${randomBytes(12).toString('base64url')}!Aa1`;
     const passwordHash = await hashPassword(temporaryPassword);
     await this.authEmailAdapter.sendTemporaryPassword(
@@ -683,10 +718,8 @@ export class UsersService {
     const user = await this.usersRepository.findById(targetId);
     if (!user) throw new EntityNotFoundException('User', targetId);
     this.assertMutable(user, actorId, SuperAdminMutationScope.SESSIONS);
-    await this.assertSuperAdminActorForAdminMutation(
-      actorId,
-      user.role === UserRole.ADMIN && user.id !== actorId,
-    );
+    if (user.id === actorId) return;
+    await this.assertSuperAdminForAdminTarget(user, actorId);
   }
 
   /**

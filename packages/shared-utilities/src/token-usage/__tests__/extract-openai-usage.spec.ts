@@ -66,6 +66,49 @@ describe('extractOpenAiCompatibleUsage', () => {
     expect(usage.source).toBe(TokenUsageSource.ESTIMATED);
   });
 
+  it('reads the audio share of the prompt and of its cached part', () => {
+    const usage = extractOpenAiCompatibleUsage({
+      usage: {
+        prompt_tokens: 1000,
+        completion_tokens: 10,
+        prompt_tokens_details: {
+          cached_tokens: 300,
+          audio_tokens: 600,
+          cached_tokens_details: { audio_tokens: 200 },
+        },
+      },
+    });
+
+    expect(usage.audioPromptTokens).toBe(600);
+    expect(usage.cachedAudioPromptTokens).toBe(200);
+  });
+
+  it('never lets an audio count exceed the prompt or the cached part', () => {
+    const usage = extractOpenAiCompatibleUsage({
+      usage: {
+        prompt_tokens: 100,
+        completion_tokens: 1,
+        prompt_tokens_details: {
+          cached_tokens: 20,
+          audio_tokens: 500,
+          cached_tokens_details: { audio_tokens: 90 },
+        },
+      },
+    });
+
+    expect(usage.audioPromptTokens).toBe(100);
+    expect(usage.cachedAudioPromptTokens).toBe(20);
+  });
+
+  it('carries no audio field for a reply without audio', () => {
+    const usage = extractOpenAiCompatibleUsage({
+      usage: { prompt_tokens: 5, completion_tokens: 1 },
+    });
+
+    expect(usage).not.toHaveProperty('audioPromptTokens');
+    expect(usage).not.toHaveProperty('cachedAudioPromptTokens');
+  });
+
   it('does not throw for malformed (non-object / array / string) responses', () => {
     expect(() => extractOpenAiCompatibleUsage('garbage')).not.toThrow();
     expect(() => extractOpenAiCompatibleUsage(42)).not.toThrow();

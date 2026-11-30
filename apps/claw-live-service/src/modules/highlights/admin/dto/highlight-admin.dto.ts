@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
+import { HIGHLIGHT_PATH_ID_PATTERN } from '../../contracts/constants/highlight-storage.constants';
 import { HIGHLIGHT_ADMIN_NOTE_MAX_CHARS } from '../constants/highlight-admin.constants';
+
+export const highlightAdminUserIdSchema = z.string().regex(HIGHLIGHT_PATH_ID_PATTERN);
 
 export const highlightPolicyUpdateBodySchema = z.strictObject({
   /** The version the editor started from. A stale value is a 409. */

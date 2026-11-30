@@ -16,6 +16,10 @@ export type ModelCostRateInput = {
   cachedAudioInputPerMillionMicroUsd: bigint | null;
   cacheWritePerMillionMicroUsd: bigint | null;
   reasoningPerMillionMicroUsd: bigint | null;
+  longContextThresholdTokens: bigint | null;
+  longContextInputPerMillionMicroUsd: bigint | null;
+  longContextCachedInputPerMillionMicroUsd: bigint | null;
+  longContextOutputPerMillionMicroUsd: bigint | null;
   imagePerUnitMicroUsd: bigint | null;
   audioPerUnitMicroUsd: bigint | null;
   videoPerUnitMicroUsd: bigint | null;
@@ -23,6 +27,15 @@ export type ModelCostRateInput = {
   searchCallPerUnitMicroUsd: bigint | null;
   ttsPerCharacterMicroUsd: bigint | null;
 };
+
+// The four columns of a long-prompt tier.
+export type ModelCostLongContextInput = Pick<
+  ModelCostRateInput,
+  | 'longContextThresholdTokens'
+  | 'longContextInputPerMillionMicroUsd'
+  | 'longContextCachedInputPerMillionMicroUsd'
+  | 'longContextOutputPerMillionMicroUsd'
+>;
 
 export type PublishModelCostInput = ModelCostRateInput & {
   provider: string;
@@ -68,6 +81,20 @@ export type PublishedModelPrices = {
   inputPerMillionMicroUsd: number | undefined;
   outputPerMillionMicroUsd: number | undefined;
   cachedInputPerMillionMicroUsd: number | undefined;
+  // Published by some listings only (OpenRouter); absent keeps the stored rate.
+  audioInputPerMillionMicroUsd?: number;
+  cachedAudioInputPerMillionMicroUsd?: number;
+  // The image OUTPUT token price of an image model, which `completion` does not carry.
+  imageOutputPerMillionMicroUsd?: number;
+  longContext?: PublishedLongContextPrices;
+};
+
+// A listing's long-prompt tier. Absent keeps the stored tier.
+export type PublishedLongContextPrices = {
+  thresholdTokens: number;
+  inputPerMillionMicroUsd?: number;
+  cachedInputPerMillionMicroUsd?: number;
+  outputPerMillionMicroUsd?: number;
 };
 
 // What the chat service needs to price a request. `null` rates are propagated

@@ -1,3 +1,4 @@
+import { type ThreadAllowanceLimits } from '../../quota/types/quota.types';
 import { type PlanWithAccess } from '../../plans/types/plans.types';
 
 // Plan-derived projections used by EntitlementsService.getForUser. ALLOW_ALL
@@ -16,4 +17,12 @@ export function resolveFreeCreditCeiling(
 ): number | null {
   const ceiling = plan?.creditConnectorFreeMaxModelOutputMicroUsd;
   return isAdmin || ceiling === null || ceiling === undefined ? null : Number(ceiling);
+}
+
+/** The two Thread caps as the payload carries them (ADR-242). */
+export function pickThreadAllowance(plan: ThreadAllowanceLimits): ThreadAllowanceLimits {
+  return {
+    maxThreadGenerationsPerMonth: plan.maxThreadGenerationsPerMonth,
+    maxThreadGenerationsLifetime: plan.maxThreadGenerationsLifetime,
+  };
 }

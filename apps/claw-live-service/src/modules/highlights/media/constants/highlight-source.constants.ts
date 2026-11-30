@@ -8,7 +8,6 @@ export const HIGHLIGHT_PROBE_THROTTLE = { default: { limit: 6, ttl: 60_000 } };
  * Probes one user may start in a UTC day (design 02-ingest): an abuse counter, so a probe the source
  * refuses counts too. It is not money and not a plan limit.
  */
-export const HIGHLIGHT_PROBES_PER_USER_PER_DAY = 60;
 export const HIGHLIGHT_PROBE_COUNTER_KEY_PREFIX = 'claw:highlight:probes:';
 /** Two days: past the day the key counts, then Redis drops it. */
 export const HIGHLIGHT_PROBE_COUNTER_TTL_SECONDS = 172_800;

@@ -1,3 +1,4 @@
+import { type FeatureAccessMap } from '@claw/shared-types';
 import { type BillingIntervalKind, type PlanFeatureKey } from '../../../generated/prisma';
 
 /**
@@ -104,6 +105,11 @@ export type PlanCatalogEntry = {
   maxInstalledPlugins: number | null;
   maxUserMcpServers: number | null;
   maxPluginCallsPerDay: number | null;
+  /** Which whole features the plan includes; an upgrade offer names a plan that says ENABLED. */
+  featureAccess: FeatureAccessMap;
+  /** The Thread allowance: per UTC month and for the life of the account. Null = no cap, 0 = none. */
+  maxThreadGenerationsPerMonth: number | null;
+  maxThreadGenerationsLifetime: number | null;
   /** Free requests per credit connector per UTC month. Null = unlimited, 0 = none. */
   creditConnectorFreeRequestsPerMonth: number | null;
   featureGates: PlanFeatureGatesView;

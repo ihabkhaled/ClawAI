@@ -18,6 +18,7 @@ import { HighlightSourceProbeController } from '../controllers/highlight-source-
 import { HighlightProbeRunnerManager } from '../managers/highlight-probe-runner.manager';
 import { HighlightProbeQuotaRepository } from '../repositories/highlight-probe-quota.repository';
 import { HighlightProbeRouteService } from '../services/highlight-probe-route.service';
+import { HighlightAccessService } from '../../shared/services/highlight-access.service';
 import { HighlightSourceProbeService } from '../services/highlight-source-probe.service';
 
 const { secret } = vi.hoisted(() => ({ secret: { available: true } }));
@@ -62,6 +63,7 @@ const entitlements = {
       isAdmin: false,
       permissions: userId === 'nobody' ? [] : [Permission.HIGHLIGHTS_USE],
       plan: { slug: userId === 'alice' ? 'pro' : 'free' },
+      featureAccess: { HIGHLIGHTS: userId === 'locked' ? 'LOCKED' : 'ENABLED' },
     }),
   ),
 };
@@ -116,6 +118,7 @@ beforeAll(async () => {
       HighlightSourceProbeService,
       HighlightProbeRouteService,
       HighlightProbeQuotaRepository,
+      HighlightAccessService,
       { provide: LIVE_REDIS_CLIENT, useValue: redis },
       { provide: HighlightProbeRunnerManager, useValue: runner },
       { provide: ShareLinkService, useValue: { follow: (value: unknown) => value } },
@@ -193,7 +196,7 @@ describe('POST /highlights/sources/probe', () => {
       const answer = await call({ url: YOUTUBE });
       expect(answer).toMatchObject({
         status: 403,
-        body: { errorCode: HighlightErrorCode.HIGHLIGHT_FEATURE_DISABLED },
+        body: { errorCode: 'FEATURE_PLATFORM_CLOSED' },
       });
       expect(runner.read).not.toHaveBeenCalled();
     },
@@ -239,23 +242,21 @@ describe('POST /highlights/sources/probe', () => {
     },
   );
 
-  it('needs the permission', async () => {
-    expect((await call({ url: YOUTUBE }, 'nobody')).status).toBe(403);
+  it.each([
+    ['nobody', 'FEATURE_NOT_PERMITTED'],
+    ['locked', 'FEATURE_NOT_IN_PLAN'],
+  ])('is new work: %s is refused with %s before anything is fetched', async (user, errorCode) => {
+    expect(await call({ url: YOUTUBE }, user)).toMatchObject({ status: 403, body: { errorCode } });
     expect(runner.read).not.toHaveBeenCalled();
+    expect(counters.size).toBe(0);
   });
 
-  it('refuses when the plan cannot be looked up', async () => {
-    entitlements.getEntitlements
-      .mockResolvedValueOnce({
-        isAdmin: false,
-        permissions: [Permission.HIGHLIGHTS_USE],
-        plan: { slug: 'pro' },
-      })
-      .mockRejectedValueOnce(new Error('auth is down'));
+  it('answers 503, never 403, when access cannot be checked', async () => {
+    entitlements.getEntitlements.mockRejectedValueOnce(new Error('auth is down'));
     const answer = await call({ url: YOUTUBE });
     expect(answer).toMatchObject({
       status: 503,
-      body: { errorCode: HighlightErrorCode.HIGHLIGHT_POLICY_UNAVAILABLE },
+      body: { errorCode: 'FEATURE_ACCESS_UNAVAILABLE' },
     });
     expect(runner.read).not.toHaveBeenCalled();
   });
@@ -279,6 +280,12 @@ describe('POST /highlights/sources/probe', () => {
 describe('at most 60 probes per user per UTC day', () => {
   afterEach(() => {
     vi.useRealTimers();
+    Reflect.deleteProperty(config, 'probesPerUserPerDay');
+  });
+
+  it('takes the number from the policy when an administrator set one', async () => {
+    Object.assign(config, { probesPerUserPerDay: 2 });
+    expect(await probeTimes(3)).toEqual([200, 200, 429]);
   });
 
   async function probeTimes(times: number, user = 'alice'): Promise<number[]> {

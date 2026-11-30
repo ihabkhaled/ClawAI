@@ -11,6 +11,7 @@ import {
 import { BusinessException } from '../../../../common/errors/business.exception';
 import * as ollamaClient from '../../utilities/ollama-generation-client.utility';
 import * as cloudClient from '../../utilities/cloud-generation-client.utility';
+import { CloudGenerationError } from '../../utilities/cloud-generation-error';
 import { AiActionExecutionManager } from '../ai-action-execution.manager';
 
 const mockConfig = {
@@ -31,6 +32,7 @@ function makeManager(
   router: { resolve: Mock };
   resolver: { resolveDefaults: Mock };
   automationPreferences: { fetchLearned: Mock };
+  localMeter: { run: Mock };
 } {
   const router = {
     resolve: vi.fn().mockResolvedValue({
@@ -43,12 +45,16 @@ function makeManager(
     resolveDefaults: vi.fn().mockResolvedValue({ primary: null, fallbackChain: [] }),
   };
   const automationPreferences = { fetchLearned: vi.fn().mockResolvedValue([]) };
+  const localMeter = {
+    run: vi.fn(async (_input: unknown, generate: () => Promise<unknown>) => generate()),
+  };
   const manager = new AiActionExecutionManager(
     router as never,
     resolver as never,
     automationPreferences as never,
+    localMeter as never,
   );
-  return { manager, router, resolver, automationPreferences };
+  return { manager, router, resolver, automationPreferences, localMeter };
 }
 
 describe('AiActionExecutionManager.run', () => {
@@ -209,6 +215,26 @@ describe('AiActionExecutionManager.run', () => {
     );
     const callArgs = callSpy.mock.calls[0]?.[0] as { systemPrompt: string };
     expect(callArgs.systemPrompt).toContain('User prefers concise drafts');
+  });
+
+  it('ends at once with the quota code when chat-service says the allowance is used up', async () => {
+    const { manager } = makeManager({
+      fallbackChain: [{ provider: 'OPENAI', model: 'gpt-5-mini', displayName: 'mini' }],
+      mode: AiActionMode.AUTO,
+    });
+    callSpy.mockRejectedValue(
+      new CloudGenerationError(429, '{"statusCode":429,"code":"QUOTA_DAILY_EXCEEDED"}'),
+    );
+
+    await expect(
+      manager.run({
+        userId: 'user-1',
+        actionKind: AiActionKind.SUMMARIZE,
+        context: 'ticket',
+        privacyClass: AiActionPrivacyClass.INTERNAL,
+      }),
+    ).rejects.toMatchObject({ code: 'QUOTA_DAILY_EXCEEDED', status: 429 });
+    expect(callSpy).toHaveBeenCalledTimes(1);
   });
 
   it('throws a BusinessException when every model in the attempt chain fails', async () => {

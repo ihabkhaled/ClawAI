@@ -14,6 +14,7 @@ import { type ThreadSettings } from '../types/execution.types';
 import { withAttachmentOnlyUserTurn } from '../utilities/attachment-only-turn.utility';
 import { injectResearchEvidenceIntoContext } from '../utilities/research-prompt.utility';
 import { PLUGIN_TOOL_SURFACES } from '../constants/plugin-tools.constants';
+import { currentLocalOnlyTurn } from '../utilities/local-only-turn.utility';
 import { pluginRefsFor, withPluginRefs } from '../utilities/plugin-refs.utility';
 import { ContextAssemblyManager } from './context-assembly.manager';
 
@@ -108,6 +109,7 @@ export class ChatContextGatewayManager {
         {
           ...this.withPersona(withEvidence, request.personaInstruction),
           platformSurface: request.surface,
+          ...this.localOnlyMediaPart(),
         },
         pluginRefs,
         request.threadId === null ? undefined : { threadId: request.threadId },
@@ -118,6 +120,11 @@ export class ChatContextGatewayManager {
       fileIds,
       latestUserMetadata: this.latestUserMetadata(windowed),
     };
+  }
+
+  // Inside a local-only run (a lab on such a conversation) only local helpers may read attachments.
+  private localOnlyMediaPart(): { mediaLocalOnly?: true } {
+    return currentLocalOnlyTurn() === undefined ? {} : { mediaLocalOnly: true };
   }
 
   private async loadThreadMaterial(

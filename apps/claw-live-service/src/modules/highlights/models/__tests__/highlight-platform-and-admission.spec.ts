@@ -18,8 +18,8 @@ import { HighlightPlatformModelClient } from '../clients/highlight-platform-mode
 import { HighlightModelAdmissionManager } from '../managers/highlight-model-admission.manager';
 import { HighlightPlatformCallManager } from '../managers/highlight-platform-call.manager';
 import { HighlightModelCallRepository } from '../repositories/highlight-model-call.repository';
+import { HighlightPlatformBudgetRepository } from '../repositories/highlight-platform-budget.repository';
 import { HighlightPlatformBudgetService } from '../services/highlight-platform-budget.service';
-import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
 import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
 
 vi.mock('../../../../app/config/app.config', () => ({
@@ -99,7 +99,9 @@ describe('invokePlatform', () => {
     manager = new HighlightPlatformCallManager(
       calls,
       new HighlightPlatformModelClient(),
-      new HighlightPlatformBudgetService(calls),
+      new HighlightPlatformBudgetService(new HighlightPlatformBudgetRepository(db.asPrisma()), {
+        active: async () => ({ version: 1, config: POLICY }),
+      } as never),
       { rateFor: async () => priced(), maxCallMicroUsd: highlightCallMaxMicroUsd },
     );
   });
@@ -197,18 +199,6 @@ describe('admitPicks', () => {
         },
         maxCallMicroUsd: highlightCallMaxMicroUsd,
       },
-      // The platform can call A (a chain uses it) and nothing else.
-      {
-        active: async () => ({
-          version: 1,
-          config: {
-            platformModelChains: {
-              vision: [{ connector: 'A', model: 'watcher', style: 'OPENAI_COMPAT' }],
-              text: [],
-            },
-          },
-        }),
-      } as unknown as HighlightPolicyPort,
     );
   });
 
@@ -270,7 +260,8 @@ describe('admitPicks', () => {
     await expect(refusals([['A', 'one']])).resolves.toEqual(['HIGHLIGHT_MODEL_NOT_ALLOWED']);
   });
 
-  it('offers a Free user only picks the platform can call itself; a paid plan is unchanged', async () => {
+  // Owner 2026-11-30: a Free job may use any provider its plan allows (chat calls it for us).
+  it('offers a Free user every provider the plan allows, whatever the policy chains use', async () => {
     exposed = new Set(['["A","one"]', '["B","other"]']);
     const picks: Array<[string, string]> = [
       ['A', 'one'],
@@ -278,9 +269,6 @@ describe('admitPicks', () => {
     ];
 
     entitlements = async () => plan({ plan: { slug: 'free' } });
-    await expect(refusals(picks)).resolves.toEqual([null, 'HIGHLIGHT_MODEL_NOT_ALLOWED']);
-
-    entitlements = async () => plan({ plan: { slug: 'pro' } });
     await expect(refusals(picks)).resolves.toEqual([null, null]);
   });
 

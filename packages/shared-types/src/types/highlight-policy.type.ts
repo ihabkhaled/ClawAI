@@ -98,8 +98,28 @@ export type HighlightPolicyNumberKey = {
 
 export type HighlightPlanNumberKey = Exclude<keyof HighlightPlanPolicy, 'enabled'>;
 
+/**
+ * Policy numbers added after version 1, kept apart from HighlightPolicyConfig on purpose. Absent
+ * means the server's default (see `bounds` and `defaults` of the admin view). The policy schema is
+ * strict, so an older live-service refuses a version that carries one: nothing writes them on its
+ * own, and an administrator sets them only once a rollback past this release is no longer wanted.
+ */
+export type HighlightPolicyAddedSettings = {
+  /** Stop for what the platform pays on Free jobs per UTC day. Default 5 USD. */
+  platformFreeDailyBudgetMicroUsd?: number;
+  /** Source checks one user may make per UTC day. Default 60. */
+  probesPerUserPerDay?: number;
+};
+
+export type HighlightPolicyAddedNumberKey = keyof HighlightPolicyAddedSettings;
+
+/** What a stored policy version may hold. */
+export type HighlightPolicySettings = HighlightPolicyConfig & HighlightPolicyAddedSettings;
+
 /** What the policy validator accepts, for the admin editor. Cross-field rules are not in it. */
 export type HighlightPolicyBounds = {
   global: Record<HighlightPolicyNumberKey, HighlightNumberBound>;
   plan: Record<HighlightPlanNumberKey, HighlightNumberBound>;
+  /** The ranges of the optional settings. An older server sends none. */
+  added?: Record<HighlightPolicyAddedNumberKey, HighlightNumberBound>;
 };

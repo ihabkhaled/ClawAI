@@ -184,7 +184,7 @@ There is no language or length check in the author schema; the causes were three
 
 ## Allowance refusal pass-through (2026-10-14)
 
-`ThreadBudgetClient.reserve` keeps the body of auth-service's 403 `THREAD_ALLOWANCE_UNAVAILABLE` (`feature`, `reason`, `used`, `limit`, `window`, parsed by `threadAllowanceRefusalSchema`) so threads-service can tell the owner how much is used and when it frees up. A `FEATURE_DISABLED` refusal and any other 403 stay the plain "not permitted" 403. Do not drop the body again.
+`ThreadBudgetClient.reserve` keeps the body of auth-service's 403 `THREAD_ALLOWANCE_UNAVAILABLE` (`feature`, `reason`, `used`, `limit`, `window`, parsed by `threadAllowanceRefusalSchema`) so threads-service can tell the owner how much is used and when it frees up. Since ADR-242 it also keeps the role or plan refusal (`FEATURE_NOT_PERMITTED`, `FEATURE_NOT_IN_PLAN`, `FEATURE_PLATFORM_CLOSED`, parsed by `threadFeatureAccessRefusalSchema`) and every `FEATURE_DISABLED` allowance body: a mode the plan switches off (a plan made in the admin editor has no research rule) and a monthly Thread allowance of 0. Any other 403 stays the plain "not permitted" 403. Only fields the schemas list travel on. Do not drop the body again.
 
 ## Self-healing and resume at the failed phase (ADR-181, 2026-10-14)
 

@@ -57,8 +57,24 @@ function ownedStop(cancellation: StreamCancellationService, key: string): Ollama
   };
 }
 
+/** An owned key that only a user's Stop ends: a newer run taking the key over leaves this work running. */
+function userOnlyOwnedStop(cancellation: StreamCancellationService, key: string): OllamaStop {
+  const owned = ownedStop(cancellation, key);
+  const followed = followUserStop(owned.signal);
+  return {
+    signal: followed.signal,
+    stopped: () => followed.signal.aborted,
+    owned: true,
+    close: () => {
+      followed.detach();
+      owned.close();
+    },
+  };
+}
+
 /**
- * The Stop of one buffered Ollama call, or of one buffered answer with its rounds.
+ * The Stop of one buffered call, or of one buffered answer with its rounds. Every provider that answers whole
+ * (Ollama, and since 2026-11-30 any other buffered provider) has to have its request aborted by Stop.
  *
  * A step that already holds the thread's Stop key (a lab run, a Compare run, the media loop, a long reading, the
  * answer's own turn scope) keeps it and this one listens. Registering again would abort that step. With nobody
@@ -69,18 +85,21 @@ export function openCallStop(
   cancellation: StreamCancellationService,
   threadId: string,
   turnSignal: AbortSignal | undefined,
+  userOnly = false,
 ): OllamaStop {
   if (turnSignal?.aborted === true) {
     return { signal: turnSignal, stopped: () => true, owned: false, close: () => {} };
   }
   const held = cancellation.getController(threadId);
-  return held === undefined ? ownedStop(cancellation, threadId) : followedStop(held);
+  if (held !== undefined) {
+    return followedStop(held);
+  }
+  return userOnly ? userOnlyOwnedStop(cancellation, threadId) : ownedStop(cancellation, threadId);
 }
 
 /**
- * The Stop of one streamed Ollama answer. It registers its own key (the lane, else the thread) as every other
- * streamed answer does; a Compare lane also listens to the run that holds the thread's key, which is the only key
- * the web Stop can name.
+ * The Stop of one streamed answer of any provider. It registers its own key (the lane, else the thread); a Compare
+ * lane also listens to the run that holds the thread's key, which is the only key the web Stop can name.
  */
 export function openStreamStop(
   cancellation: StreamCancellationService,

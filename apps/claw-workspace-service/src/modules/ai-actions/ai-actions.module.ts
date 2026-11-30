@@ -13,6 +13,7 @@ import { AiActionRiskScorerManager } from './managers/ai-action-risk-scorer.mana
 import { AiActionUserRateLimiterManager } from './managers/ai-action-user-rate-limiter.manager';
 import { AutoRouterManager } from './managers/auto-router.manager';
 import { ModelCatalogResolverManager } from './managers/model-catalog-resolver.manager';
+import { LocalGenerationMeterManager } from './managers/local-generation-meter.manager';
 import { ModelCostClassResolverManager } from './managers/model-cost-class-resolver.manager';
 import { MultiModelReviewOrchestratorManager } from './managers/multi-model-review-orchestrator.manager';
 import { AiActionApprovalQueueRepository } from './repositories/ai-action-approval-queue.repository';
@@ -33,6 +34,7 @@ import { AutomationPreferenceService } from './services/automation-preference.se
     ModelCostClassResolverManager,
     ModelCatalogResolverManager,
     AutoRouterManager,
+    LocalGenerationMeterManager,
     AiActionExecutionManager,
     MultiModelReviewOrchestratorManager,
     AiActionRiskScorerManager,
@@ -49,6 +51,7 @@ import { AutomationPreferenceService } from './services/automation-preference.se
     AutomationPreferenceService,
   ],
   exports: [
+    LocalGenerationMeterManager,
     AutoRouterManager,
     AiActionExecutionManager,
     AiActionApprovalManager,

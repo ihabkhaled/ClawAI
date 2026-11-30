@@ -40,7 +40,10 @@ describe('PlansService PLUGIN_CALLS cap', () => {
     repo.findBySlug.mockResolvedValue(null);
     repo.create.mockResolvedValue(planRow(20));
 
-    const view = await service.createPlan({ name: 'X', slug: 'x', dailyTokenQuota: 1 } as never);
+    const view = await service.createPlan(
+      { name: 'X', slug: 'x', dailyTokenQuota: 1 } as never,
+      'admin-1',
+    );
 
     expect(repo.create).toHaveBeenCalledTimes(1);
     expect(view.maxPluginCallsPerDay).toBe(20);
@@ -51,7 +54,7 @@ describe('PlansService PLUGIN_CALLS cap', () => {
     repo.findById.mockResolvedValue(planRow(20));
     repo.update.mockResolvedValue(planRow(750));
 
-    const view = await service.updatePlan('plan-x', { maxPluginCallsPerDay: 750 });
+    const view = await service.updatePlan('plan-x', { maxPluginCallsPerDay: 750 }, 'admin-1');
 
     expect(repo.update).toHaveBeenCalledTimes(1);
     expect(repo.update).toHaveBeenCalledWith('plan-x', { maxPluginCallsPerDay: 750 });
@@ -63,9 +66,9 @@ describe('PlansService PLUGIN_CALLS cap', () => {
     repo.findById.mockResolvedValue(planRow(20));
 
     repo.update.mockResolvedValueOnce(planRow(null));
-    const unlimited = await service.updatePlan('plan-x', { maxPluginCallsPerDay: null });
+    const unlimited = await service.updatePlan('plan-x', { maxPluginCallsPerDay: null }, 'admin-1');
     repo.update.mockResolvedValueOnce(planRow(0));
-    const disabled = await service.updatePlan('plan-x', { maxPluginCallsPerDay: 0 });
+    const disabled = await service.updatePlan('plan-x', { maxPluginCallsPerDay: 0 }, 'admin-1');
 
     expect(unlimited.maxPluginCallsPerDay).toBeNull();
     expect(disabled.maxPluginCallsPerDay).toBe(0);
@@ -76,8 +79,8 @@ describe('PlansService PLUGIN_CALLS cap', () => {
     repo.findById.mockResolvedValue(planRow(20));
     repo.update.mockRejectedValue(new Error('transaction rolled back'));
 
-    await expect(service.updatePlan('plan-x', { maxPluginCallsPerDay: 5 })).rejects.toThrow(
-      'transaction rolled back',
-    );
+    await expect(
+      service.updatePlan('plan-x', { maxPluginCallsPerDay: 5 }, 'admin-1'),
+    ).rejects.toThrow('transaction rolled back');
   });
 });

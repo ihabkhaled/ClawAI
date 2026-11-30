@@ -1,7 +1,7 @@
 import { LivePlanResolverManager } from '../live-plan-resolver.manager';
 
 function setup() {
-  const entitlements = { getEntitlements: vi.fn().mockResolvedValue({ plan: { slug: 'pro' } }) };
+  const entitlements = { recent: vi.fn().mockResolvedValue({ planSlug: 'pro' }) };
   const policies = {
     planPolicy: vi.fn().mockReturnValue({ freeSecondsPerMonth: 1, paidMicroUsdPerMinute: 2 }),
   };
@@ -13,23 +13,23 @@ function setup() {
 }
 
 describe('LivePlanResolverManager', () => {
-  it('resolves the plan slug without enforcing the trial and caches it', async () => {
+  it('reads the plan from an entitlements answer at most a minute old', async () => {
     const { manager, entitlements } = setup();
     await expect(manager.planSlug('u1')).resolves.toBe('pro');
-    await expect(manager.planSlug('u1')).resolves.toBe('pro');
-    expect(entitlements.getEntitlements).toHaveBeenCalledTimes(1);
-    expect(entitlements.getEntitlements).toHaveBeenCalledWith('u1', { enforceTrial: false });
+    expect(entitlements.recent).toHaveBeenCalledWith('u1', 60_000);
   });
 
-  it('falls back to the default plan (null slug) when auth is unreachable', async () => {
-    const { manager, entitlements } = setup();
-    entitlements.getEntitlements.mockRejectedValue(new Error('down'));
-    await expect(manager.planSlug('u2')).resolves.toBeNull();
+  it('fails, and never answers "no plan", when the plan is unknown', async () => {
+    const { manager, entitlements, policies } = setup();
+    entitlements.recent.mockRejectedValue(new Error('unavailable'));
+    await expect(manager.planSlug('u2')).rejects.toThrow('unavailable');
+    await expect(manager.planPolicy({ version: 1, config: {} } as never, 'u2')).rejects.toThrow();
+    expect(policies.planPolicy).not.toHaveBeenCalled();
   });
 
-  it('maps a user without a plan to null', async () => {
+  it('keeps null for a user who really has no plan', async () => {
     const { manager, entitlements } = setup();
-    entitlements.getEntitlements.mockResolvedValue({ plan: null });
+    entitlements.recent.mockResolvedValue({ planSlug: null });
     await expect(manager.planSlug('u3')).resolves.toBeNull();
   });
 

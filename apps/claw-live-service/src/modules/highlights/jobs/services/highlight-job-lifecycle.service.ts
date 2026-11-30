@@ -17,14 +17,14 @@ import type {
 } from '../types/highlight-job-requests.types';
 import { highlightRightsVersionError } from '../utilities/highlight-publish.utility';
 import { highlightResumeError } from '../utilities/highlight-resume.utility';
-import { HighlightAccessService } from './highlight-access.service';
+import { HighlightAccessService } from '../../shared/services/highlight-access.service';
 import { HighlightJobViewService } from './highlight-job-view.service';
 import { HighlightLiveUpdatesService } from './highlight-live-updates.service';
 import { HighlightRightsService } from './highlight-rights.service';
 
 /**
- * Cancel, resume, attest and delete. Cancel and delete always work (also with the feature off);
- * resume and a later attestation are new work and need the feature on. The engine does the actual
+ * Cancel, resume, attest and delete. Cancel and delete always work (also with the feature off or
+ * no access); resume and a later attestation are new work and need the feature-access rule. The engine does the actual
  * stopping and removing: these routes only record the request.
  */
 @Injectable()
@@ -69,7 +69,7 @@ export class HighlightJobLifecycleService {
     body: HighlightResumeBody,
   ): Promise<HighlightJobDetail> {
     const job = await this.owned(userId, jobId);
-    const active = await this.access.requireNewWork();
+    const { policy: active } = await this.access.requireNewWork(userId);
     const errorCode = highlightResumeError({
       job,
       body,
@@ -89,7 +89,7 @@ export class HighlightJobLifecycleService {
 
   async attestRights(command: HighlightAttestCommand): Promise<HighlightJobDetail> {
     const job = await this.owned(command.userId, command.jobId);
-    await this.access.requireNewWork();
+    await this.access.requireNewWork(command.userId);
     if (!command.body.accepted) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_RIGHTS_REQUIRED);
     }

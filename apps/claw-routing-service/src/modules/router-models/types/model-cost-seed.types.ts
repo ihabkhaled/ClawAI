@@ -39,9 +39,11 @@ export interface ModelCostSeedEntry {
   audioPerUnitMicroUsd?: number | null;
   /** Per million AUDIO input tokens, where audio is priced apart from text. */
   audioInputPerMillionMicroUsd?: number | null;
-  /** Per million CACHED audio tokens, where listed apart. No entry sets it yet. */
+  /** Per million CACHED audio tokens, where listed apart. */
   cachedAudioInputPerMillionMicroUsd?: number | null;
   ttsPerCharacterMicroUsd?: number | null;
+  /** The long-prompt tier, where the provider's card names one. */
+  longContext?: ModelCostSeedLongContext;
   /** Per SECOND of generated video (ADR-137). */
   videoPerUnitMicroUsd?: number | null;
   /**
@@ -67,6 +69,35 @@ export interface ModelCostSeedEntry {
    */
   replacesFallbackRate?: boolean;
 }
+
+/** Over `thresholdTokens` of prompt the whole request bills at these rates, output included. */
+export interface ModelCostSeedLongContext {
+  thresholdTokens: number;
+  inputPerMillionMicroUsd: number;
+  /** Null when the card publishes no cached rate for the tier. */
+  cachedInputPerMillionMicroUsd: number | null;
+  outputPerMillionMicroUsd: number;
+}
+
+/** The rates one correction replaces on an existing seed entry; every other field is kept. */
+export type ModelCostSeedCorrectedRates = Partial<
+  Pick<
+    ModelCostSeedEntry,
+    | 'inputPerMillionMicroUsd'
+    | 'outputPerMillionMicroUsd'
+    | 'cachedInputPerMillionMicroUsd'
+    | 'cacheWritePerMillionMicroUsd'
+    | 'audioInputPerMillionMicroUsd'
+    | 'cachedAudioInputPerMillionMicroUsd'
+    | 'longContext'
+  >
+>;
+
+export type ModelCostSeedCorrection = {
+  provider: string;
+  modelKey: string;
+  rates: ModelCostSeedCorrectedRates;
+};
 
 /** One model the seed re-priced, so the caller can bust downstream rate caches. */
 export interface ModelCostSeedRepricedModel {

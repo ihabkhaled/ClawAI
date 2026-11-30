@@ -200,6 +200,9 @@ export type {
   HighlightPlanNumberKey,
   HighlightPolicyBounds,
   HighlightPolicyNumberKey,
+  HighlightPolicyAddedNumberKey,
+  HighlightPolicyAddedSettings,
+  HighlightPolicySettings,
 } from './highlight-policy.type';
 export type {
   HighlightAttestRightsRequest,
@@ -261,6 +264,7 @@ export type {
   HighlightAdminPolicyRollbackRequest,
   HighlightAdminPolicyUpdateRequest,
   HighlightAdminPolicyView,
+  HighlightAdminUserUsage,
   HighlightAdminYoutubeAppUpdateRequest,
   HighlightAdminYoutubeAppView,
 } from './highlight-admin.type';

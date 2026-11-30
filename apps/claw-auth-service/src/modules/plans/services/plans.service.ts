@@ -19,6 +19,13 @@ import {
   PLAN_TRIAL_SUPERSEDED,
 } from '../constants/plan-trial.constants';
 import { addTrialDays, resolveExtendedTrialEnd } from '../utilities/trial-expiry.utility';
+import {
+  toFeatureAccessSnapshot,
+  toPlanFeatureFields,
+  toPlanWriteData,
+} from '../utilities/plan-feature-access.utility';
+import { PLAN_FEATURE_ACCESS_CHANGED_ACTION } from '../constants/plan-feature-access.constants';
+import { type PlanFeatureAccessSnapshot } from '../types/plan-feature-access.types';
 import { toNumberOrNull } from '../utilities/plan-bigint.utility';
 import { resolveTrialDaysRemaining } from '../../admin-statistics/utilities/trial-days-remaining.utility';
 import {
@@ -118,7 +125,7 @@ export class PlansService {
     );
   }
 
-  async createPlan(dto: CreatePlanDto): Promise<PlanView> {
+  async createPlan(dto: CreatePlanDto, actorId: string): Promise<PlanView> {
     this.assertQuotaWindowsCoherent(dto, dto.slug);
     const existing = await this.plansRepository.findBySlug(dto.slug);
     if (existing) {
@@ -129,11 +136,12 @@ export class PlansService {
       );
     }
     this.logger.log(`createPlan: slug=${dto.slug}`);
-    const plan = await this.plansRepository.create(dto);
-    return this.toView(plan);
+    const view = this.toView(await this.plansRepository.create(toPlanWriteData(dto)));
+    this.auditFeatureAccess(view.id, actorId, null, toFeatureAccessSnapshot(view));
+    return view;
   }
 
-  async updatePlan(id: string, dto: UpdatePlanDto): Promise<PlanView> {
+  async updatePlan(id: string, dto: UpdatePlanDto, actorId: string): Promise<PlanView> {
     const current = await this.getPlan(id);
     // Merged against the stored row, not checked alone: an update carries only
     // what changed, so raising the weekly cap on its own would otherwise be
@@ -147,9 +155,32 @@ export class PlansService {
       current.slug,
     );
     this.assertTrialLengthCoherent(dto, current);
-    const plan = await this.plansRepository.update(id, dto);
+    const view = this.toView(await this.plansRepository.update(id, toPlanWriteData(dto)));
     this.logger.log(`updatePlan: id=${id}`);
-    return this.toView(plan);
+    this.auditFeatureAccess(
+      id,
+      actorId,
+      toFeatureAccessSnapshot(current),
+      toFeatureAccessSnapshot(view),
+    );
+    return view;
+  }
+
+  /** Who changed which feature of a plan, before and after. Silent when neither moved. */
+  private auditFeatureAccess(
+    planId: string,
+    actorId: string,
+    before: PlanFeatureAccessSnapshot | null,
+    after: PlanFeatureAccessSnapshot,
+  ): void {
+    if (before !== null && JSON.stringify(before) === JSON.stringify(after)) return;
+    this.structuredLogger.logAction({
+      level: LogLevel.INFO,
+      message: `Plan feature access set on plan ${planId}`,
+      action: PLAN_FEATURE_ACCESS_CHANGED_ACTION,
+      service: PlansService.name,
+      metadata: { planId, actorId, before, after },
+    });
   }
 
   /**
@@ -621,6 +652,7 @@ export class PlansService {
       maxInstalledPlugins: plan.maxInstalledPlugins,
       maxUserMcpServers: plan.maxUserMcpServers,
       maxPluginCallsPerDay: plan.maxPluginCallsPerDay,
+      ...toPlanFeatureFields(plan),
       creditConnectorFreeRequestsPerMonth: plan.creditConnectorFreeRequestsPerMonth,
       creditConnectorFreeBudgetMicroUsd: toNumberOrNull(plan.creditConnectorFreeBudgetMicroUsd),
       creditConnectorFreeMaxModelOutputMicroUsd: toNumberOrNull(

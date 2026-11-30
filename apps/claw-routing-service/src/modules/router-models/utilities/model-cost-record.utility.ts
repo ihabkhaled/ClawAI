@@ -57,6 +57,22 @@ export function carryOverRates(
       requested.reasoningPerMillionMicroUsd,
       replaced?.reasoningPerMillionMicroUsd,
     ),
+    longContextThresholdTokens: next(
+      requested.longContextThresholdTokens,
+      replaced?.longContextThresholdTokens,
+    ),
+    longContextInputPerMillionMicroUsd: next(
+      requested.longContextInputPerMillionMicroUsd,
+      replaced?.longContextInputPerMillionMicroUsd,
+    ),
+    longContextCachedInputPerMillionMicroUsd: next(
+      requested.longContextCachedInputPerMillionMicroUsd,
+      replaced?.longContextCachedInputPerMillionMicroUsd,
+    ),
+    longContextOutputPerMillionMicroUsd: next(
+      requested.longContextOutputPerMillionMicroUsd,
+      replaced?.longContextOutputPerMillionMicroUsd,
+    ),
     imagePerUnitMicroUsd: next(requested.imagePerUnitMicroUsd, replaced?.imagePerUnitMicroUsd),
     audioPerUnitMicroUsd: next(requested.audioPerUnitMicroUsd, replaced?.audioPerUnitMicroUsd),
     videoPerUnitMicroUsd: next(requested.videoPerUnitMicroUsd, replaced?.videoPerUnitMicroUsd),
@@ -112,6 +128,12 @@ export function toModelCostSnapshot(record: ModelCostVersion): ModelCostSnapshot
     toolCallPerUnitMicroUsd: toSafeNumber(record.toolCallPerUnitMicroUsd),
     searchCallPerUnitMicroUsd: toSafeNumber(record.searchCallPerUnitMicroUsd),
     ttsPerCharacterMicroUsd: toSafeNumber(record.ttsPerCharacterMicroUsd),
+    longContextThresholdTokens: toSafeNumber(record.longContextThresholdTokens),
+    longContextInputPerMillionMicroUsd: toSafeNumber(record.longContextInputPerMillionMicroUsd),
+    longContextCachedInputPerMillionMicroUsd: toSafeNumber(
+      record.longContextCachedInputPerMillionMicroUsd,
+    ),
+    longContextOutputPerMillionMicroUsd: toSafeNumber(record.longContextOutputPerMillionMicroUsd),
     costClass: PRISMA_TO_SHARED_COST_CLASS[record.costClass],
     isAdminOverride: record.isAdminOverride,
     effectiveFrom: record.effectiveFrom.toISOString(),
@@ -139,6 +161,11 @@ export function ratesAreUnchanged(record: ModelCostVersion, incoming: ModelCostR
     record.cachedAudioInputPerMillionMicroUsd === incoming.cachedAudioInputPerMillionMicroUsd &&
     record.cacheWritePerMillionMicroUsd === incoming.cacheWritePerMillionMicroUsd &&
     record.reasoningPerMillionMicroUsd === incoming.reasoningPerMillionMicroUsd &&
+    record.longContextThresholdTokens === incoming.longContextThresholdTokens &&
+    record.longContextInputPerMillionMicroUsd === incoming.longContextInputPerMillionMicroUsd &&
+    record.longContextCachedInputPerMillionMicroUsd ===
+      incoming.longContextCachedInputPerMillionMicroUsd &&
+    record.longContextOutputPerMillionMicroUsd === incoming.longContextOutputPerMillionMicroUsd &&
     record.imagePerUnitMicroUsd === incoming.imagePerUnitMicroUsd &&
     record.audioPerUnitMicroUsd === incoming.audioPerUnitMicroUsd &&
     record.videoPerUnitMicroUsd === incoming.videoPerUnitMicroUsd &&

@@ -1,5 +1,6 @@
 import { GenerationStartGate } from '../generation-start-gate.service';
 import { PublicationLifecycleService } from '../publication-lifecycle.service';
+import { allowedAccess } from '../../../generation-access/__tests__/access.fixture';
 
 const article = { id: 'pub-1', slug: 'a-slug' };
 
@@ -17,8 +18,8 @@ function build(markApplied: () => Promise<string[]>) {
     {} as never,
     { notifyPublished: vi.fn().mockResolvedValue(undefined) } as never,
     new GenerationStartGate(),
+    allowedAccess(),
     { syncPublication: vi.fn().mockResolvedValue(true) } as never,
-    undefined,
     undefined,
     changeRequests as never,
     communityNotices as never,

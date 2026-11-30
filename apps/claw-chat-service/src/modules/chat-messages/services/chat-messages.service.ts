@@ -100,6 +100,7 @@ import { THREAD_HISTORY_FETCH_LIMIT, VIDEO_PROVIDER_PREFIX } from '../../../comm
 import { ModelContextWindowClient } from '../clients/model-context-window.client';
 import { ChatStreamService } from './chat-stream.service';
 import { AccessControlService } from './access-control.service';
+import { PastedLinkAbuseService } from './pasted-link-abuse.service';
 import {
   keepsRoutedImageProvider,
   selectImageEditor,
@@ -119,8 +120,27 @@ import {
 import { type MessageQuoteInput } from '../dto/quote-fields.dto';
 import { type RegenerateMessageDto } from '../dto/regenerate-message.dto';
 import { resolveRegenerateRouting } from '../utilities/regenerate-routing.utility';
-import { localOnlyTurnOf, runInLocalOnlyScope } from '../utilities/local-only-turn.utility';
+import {
+  isLocalOnlyMode,
+  localOnlyTurnOf,
+  runInLocalOnlyScope,
+} from '../utilities/local-only-turn.utility';
 import { routedAnswerTargets } from '../utilities/routed-answer-targets.utility';
+import {
+  bestOfNChoices,
+  cloudChoices,
+  compareChoices,
+  listedChoices,
+  pipelineChoices,
+  singlePickChoices,
+} from '../utilities/local-only-lab.utility';
+import {
+  LOCAL_ONLY_BLOCKED_CODE,
+  LOCAL_ONLY_LAB_REFUSED_MESSAGE,
+  LOCAL_ONLY_LAB_REFUSED_MESSAGE_KEY,
+} from '../constants/local-only.constants';
+import { isLocalRuntimeProvider } from '../utilities/local-runtime-model.utility';
+import type { LocalOnlyTurn } from '../types/local-only.types';
 import { type MessageQuote } from '../types/message-quote.types';
 import { type StoredContextMetadata } from '../types/message-citation.types';
 import { normaliseCitationMarkers, toStoredCitations } from '../utilities/stored-citations.utility';
@@ -257,6 +277,10 @@ import {
   withTurnIntent,
 } from '../utilities/turn-intent.utility';
 import { routingRefusalField } from '../utilities/routing-refusal.utility';
+import {
+  assertNotPrivacyRefused,
+  privacyFirstRefusal,
+} from '../utilities/privacy-first-refusal.utility';
 import { IMAGE_TURN_INTENTS, PREVIOUS_TURN_LOOKBACK } from '../constants/turn-intent.constants';
 import type { PreviousTurnAnchor, PreviousTurnKind } from '../types/turn-intent.types';
 import {
@@ -324,6 +348,8 @@ export class ChatMessagesService implements OnModuleInit {
     // Optional for the same reason, and last for the same reason. Absent → usage
     // rows of routed answers name no app.
     @Optional() private readonly turnClients?: TurnClientStore,
+    // Added after it, so it is last. Absent → pasted internal links count as no abuse signal.
+    @Optional() private readonly pastedLinkAbuse?: PastedLinkAbuseService,
   ) {
     this.structuredLogger = new StructuredLogger(
       this.rabbitMQService,
@@ -359,6 +385,7 @@ export class ChatMessagesService implements OnModuleInit {
       routing.forcedProvider,
       routing.forcedModel,
     );
+    this.reportPastedLinks(userId, dto.content, dto.researchMode);
     const quotes = await this.resolveQuotes(dto.threadId, dto.quotes);
 
     const message = await this.openTurn(
@@ -403,6 +430,15 @@ export class ChatMessagesService implements OnModuleInit {
     );
 
     return message;
+  }
+
+  // ADR-233: only what the user typed, never quotes, files or model output. Never delays the turn.
+  private reportPastedLinks(
+    userId: string,
+    content: string,
+    researchMode: ResearchMode | undefined,
+  ): void {
+    void this.pastedLinkAbuse?.report({ userId, content, researchMode });
   }
 
   private logResolvedRouting(dto: CreateMessageDto, routing: ResolvedMessageRouting): void {
@@ -931,6 +967,7 @@ export class ChatMessagesService implements OnModuleInit {
     const entitlements = await this.assertCompareAccess(userId, dto);
     // As every other lab: AUTO on a plan without research runs without it.
     const researchMode = await this.gateOrchestrationResearch(userId, dto.researchMode);
+    const localOnly = await this.checkLabPicks(userId, dto.threadId, compareChoices(dto));
     await this.assertLabEntry(userId, entitlements, dto, compareLabTargets(dto), false);
     const thread = await this.resolveCompareThread(userId, dto);
     const judgeConfig: ParallelJudgeConfig = {
@@ -941,8 +978,6 @@ export class ChatMessagesService implements OnModuleInit {
       enabled: dto.criticEnabled === true,
       model: dto.criticModel ?? null,
     };
-    // On a local-only thread only the lanes the user named may be cloud models.
-    const localOnly = localOnlyTurnOf(undefined, thread.routingMode, listedLabTargets(dto.models));
     return runAsLabRunKeepingStandInPrices(() =>
       runInLocalOnlyScope(localOnly, () =>
         this.parallelExecutionManager.executeParallel(
@@ -1021,16 +1056,77 @@ export class ChatMessagesService implements OnModuleInit {
     return entitlements;
   }
 
+  /**
+   * Every model the user named for a lab, before anything is stored. A local one must be installed and on the plan
+   * (cloud ones pass `assertLabEntry`). On a local-only conversation a pick that would leave this server is
+   * refused, and the whole run (judge, critic, planners, helpers, media) gets a scope that allows no cloud model.
+   */
+  private async checkLabPicks(
+    userId: string,
+    threadId: string | undefined,
+    picks: readonly LabModelTarget[],
+  ): Promise<LocalOnlyTurn | undefined> {
+    const localOnly = await this.localOnlyLabTurn(userId, threadId, picks);
+    for (const pick of picks.filter((entry) => isLocalRuntimeProvider(entry.provider))) {
+      await this.accessControlService.assertCanUsePickedLocalModel(userId, pick);
+    }
+    return localOnly;
+  }
+
+  /** The scope of a lab on a local-only conversation. A missing or foreign thread is left to the lab's own check. */
+  private async localOnlyLabTurn(
+    userId: string,
+    threadId: string | undefined,
+    choices: readonly LabModelTarget[],
+  ): Promise<LocalOnlyTurn | undefined> {
+    if (threadId === undefined || threadId.length === 0) {
+      return undefined;
+    }
+    const thread = await this.chatThreadsRepository.findById(threadId);
+    if (thread?.userId !== userId || !isLocalOnlyMode(thread.routingMode)) {
+      return undefined;
+    }
+    await this.assertPrivacyFirstCanRun(thread.routingMode);
+    if (cloudChoices(choices).length > 0) {
+      throw new BusinessException(
+        LOCAL_ONLY_LAB_REFUSED_MESSAGE,
+        LOCAL_ONLY_BLOCKED_CODE,
+        HttpStatus.CONFLICT,
+        LOCAL_ONLY_LAB_REFUSED_MESSAGE_KEY,
+      );
+    }
+    return localOnlyTurnOf(RoutingMode.LOCAL_ONLY, thread.routingMode, []);
+  }
+
+  // Same refusal as a chat turn there: with no local model at all, no pick could run.
+  private async assertPrivacyFirstCanRun(threadMode: RoutingMode): Promise<void> {
+    if (threadMode !== RoutingMode.PRIVACY_FIRST) {
+      return;
+    }
+    const { models } = await this.accessControlService.listLocalModels();
+    if (models.length === 0) {
+      throw privacyFirstRefusal();
+    }
+  }
+
   // A lab run passes chat's own gates before anything is stored: the plan's daily chat and message limits, then
   // every connector model it names (plan, cost class, exposure, own published price, token quota). Each model
   // call is admitted again at the chokepoint, which also covers a model this list does not name.
   private async assertLabEntry(
     userId: string,
     entitlements: UserEntitlements | null | undefined,
-    request: { content?: string | undefined; threadId?: string | undefined },
+    request: {
+      content?: string | undefined;
+      threadId?: string | undefined;
+      researchMode?: ResearchMode | undefined;
+    },
     targets: readonly LabModelTarget[],
     requireOwnPrice = true,
   ): Promise<void> {
+    // A lab opens a pasted link only with research on, so a command alone counts nothing here.
+    if (request.researchMode !== undefined && request.researchMode !== ResearchMode.NONE) {
+      this.reportPastedLinks(userId, request.content ?? '', request.researchMode);
+    }
     await this.assertLabDailyMessageLimit(userId, entitlements);
     if (request.threadId === undefined || request.threadId.length === 0) {
       await this.assertLabDailyChatLimit(userId, entitlements);
@@ -1100,6 +1196,7 @@ export class ChatMessagesService implements OnModuleInit {
       requireFeature: 'allowConsensusMode',
     });
     const researchMode = await this.gateOrchestrationResearch(userId, dto.researchMode);
+    const localOnly = await this.checkLabPicks(userId, dto.threadId, listedChoices(dto.models));
     await this.assertLabEntry(userId, entitlements, dto, listedLabTargets(dto.models), false);
     const thread = await resolveOrchestrationThread(this.chatThreadsRepository, userId, {
       threadId: dto.threadId,
@@ -1109,16 +1206,18 @@ export class ChatMessagesService implements OnModuleInit {
     });
 
     return runAsLabRunKeepingStandInPrices(() =>
-      this.consensusExecutionManager.executeConsensus(
-        userId,
-        thread.id,
-        dto.content,
-        dto.models,
-        dto.fileIds,
-        researchMode,
-        dto.researchProviderId,
-        userToken,
-        dto.pluginRefs,
+      runInLocalOnlyScope(localOnly, () =>
+        this.consensusExecutionManager.executeConsensus(
+          userId,
+          thread.id,
+          dto.content,
+          dto.models,
+          dto.fileIds,
+          researchMode,
+          dto.researchProviderId,
+          userToken,
+          dto.pluginRefs,
+        ),
       ),
     );
   }
@@ -1140,7 +1239,9 @@ export class ChatMessagesService implements OnModuleInit {
       requireFeature: 'allowEscalationChain',
     });
     const researchMode = await this.gateOrchestrationResearch(userId, chainResearchMode);
-    await this.assertLabEntry(userId, entitlements, dto, listedLabTargets(dto.chain), false);
+    const localOnly = await this.checkLabPicks(userId, dto.threadId, listedChoices(dto.chain));
+    const typed = { ...dto, researchMode: chainResearchMode };
+    await this.assertLabEntry(userId, entitlements, typed, listedLabTargets(dto.chain), false);
     const thread = await resolveOrchestrationThread(this.chatThreadsRepository, userId, {
       threadId: dto.threadId,
       title: orchestrationThreadTitle('Escalation', dto.content),
@@ -1149,16 +1250,18 @@ export class ChatMessagesService implements OnModuleInit {
     });
 
     return runAsLabRunKeepingStandInPrices(() =>
-      this.escalationChainManager.executeEscalationChain(
-        userId,
-        thread.id,
-        dto.content,
-        dto.chain,
-        dto.fileIds,
-        researchMode,
-        userToken,
-        researchStep?.researchProviderId,
-        dto.pluginRefs,
+      runInLocalOnlyScope(localOnly, () =>
+        this.escalationChainManager.executeEscalationChain(
+          userId,
+          thread.id,
+          dto.content,
+          dto.chain,
+          dto.fileIds,
+          researchMode,
+          userToken,
+          researchStep?.researchProviderId,
+          dto.pluginRefs,
+        ),
       ),
     );
   }
@@ -1173,16 +1276,19 @@ export class ChatMessagesService implements OnModuleInit {
       requireFeature: 'allowRepairLab',
     });
     const request = await this.withGatedResearch(userId, dto);
-    await this.assertLabEntry(
+    const provider = dto.requestedProvider ?? dto.targetProvider;
+    const model = dto.requestedModel ?? dto.targetModel;
+    const localOnly = await this.checkLabPicks(
       userId,
-      entitlements,
-      dto,
-      selectedLabTargets(
-        dto.requestedProvider ?? dto.targetProvider,
-        dto.requestedModel ?? dto.targetModel,
+      dto.threadId,
+      singlePickChoices(provider, model),
+    );
+    await this.assertLabEntry(userId, entitlements, dto, selectedLabTargets(provider, model));
+    return runAsLabRun(() =>
+      runInLocalOnlyScope(localOnly, () =>
+        this.answerRepairManager.executeRepair(userId, request, userToken),
       ),
     );
-    return runAsLabRun(() => this.answerRepairManager.executeRepair(userId, request, userToken));
   }
 
   async executeDecomposition(
@@ -1195,10 +1301,17 @@ export class ChatMessagesService implements OnModuleInit {
       requireFeature: 'allowTaskDecomposer',
     });
     const request = await this.withGatedResearch(userId, dto);
+    const localOnly = await this.checkLabPicks(
+      userId,
+      dto.threadId,
+      singlePickChoices(dto.requestedProvider, dto.requestedModel),
+    );
     const targets = selectedLabTargets(dto.requestedProvider, dto.requestedModel);
     await this.assertLabEntry(userId, entitlements, dto, targets);
     return runAsLabRun(() =>
-      this.taskDecompositionManager.executeDecomposition(userId, request, userToken),
+      runInLocalOnlyScope(localOnly, () =>
+        this.taskDecompositionManager.executeDecomposition(userId, request, userToken),
+      ),
     );
   }
 
@@ -1212,8 +1325,13 @@ export class ChatMessagesService implements OnModuleInit {
       requireFeature: 'allowBestOfN',
     });
     const request = await this.withGatedResearch(userId, dto);
+    const localOnly = await this.checkLabPicks(userId, dto.threadId, bestOfNChoices(dto));
     await this.assertLabEntry(userId, entitlements, dto, bestOfNLabTargets(dto));
-    return runAsLabRun(() => this.bestOfNManager.executeBestOfN(userId, request, userToken));
+    return runAsLabRun(() =>
+      runInLocalOnlyScope(localOnly, () =>
+        this.bestOfNManager.executeBestOfN(userId, request, userToken),
+      ),
+    );
   }
 
   async executeCostEnsemble(
@@ -1226,10 +1344,17 @@ export class ChatMessagesService implements OnModuleInit {
       requireFeature: 'allowCostEnsemble',
     });
     const request = await this.withGatedResearch(userId, dto);
+    const localOnly = await this.checkLabPicks(
+      userId,
+      dto.threadId,
+      singlePickChoices(dto.requestedProvider, dto.requestedModel),
+    );
     const targets = selectedLabTargets(dto.requestedProvider, dto.requestedModel);
     await this.assertLabEntry(userId, entitlements, dto, targets);
     return runAsLabRun(() =>
-      this.costEnsembleManager.executeCostEnsemble(userId, request, userToken),
+      runInLocalOnlyScope(localOnly, () =>
+        this.costEnsembleManager.executeCostEnsemble(userId, request, userToken),
+      ),
     );
   }
 
@@ -1248,9 +1373,18 @@ export class ChatMessagesService implements OnModuleInit {
       requireFeature: 'allowVerifier',
     });
     const request = await this.withGatedResearch(userId, dto);
+    const localOnly = await this.checkLabPicks(
+      userId,
+      dto.threadId,
+      singlePickChoices(dto.requestedProvider, dto.requestedModel),
+    );
     const targets = selectedLabTargets(dto.requestedProvider, dto.requestedModel);
     await this.assertLabEntry(userId, entitlements, dto, targets);
-    return runAsLabRun(() => this.verifierManager.executeVerify(userId, request, userToken));
+    return runAsLabRun(() =>
+      runInLocalOnlyScope(localOnly, () =>
+        this.verifierManager.executeVerify(userId, request, userToken),
+      ),
+    );
   }
 
   async executePipeline(
@@ -1263,8 +1397,13 @@ export class ChatMessagesService implements OnModuleInit {
       requireFeature: 'allowPipelineLab',
     });
     const request = await this.withGatedResearch(userId, dto);
+    const localOnly = await this.checkLabPicks(userId, dto.threadId, pipelineChoices(dto));
     await this.assertLabEntry(userId, entitlements, dto, pipelineLabTargets(dto));
-    return runAsLabRun(() => this.pipelineManager.executePipeline(userId, request, userToken));
+    return runAsLabRun(() =>
+      runInLocalOnlyScope(localOnly, () =>
+        this.pipelineManager.executePipeline(userId, request, userToken),
+      ),
+    );
   }
 
   async executeRolePack(
@@ -1277,9 +1416,18 @@ export class ChatMessagesService implements OnModuleInit {
       requireFeature: 'allowRolePack',
     });
     const request = await this.withGatedResearch(userId, dto);
+    const localOnly = await this.checkLabPicks(
+      userId,
+      dto.threadId,
+      singlePickChoices(dto.requestedProvider, dto.requestedModel),
+    );
     const targets = selectedLabTargets(dto.requestedProvider, dto.requestedModel);
     await this.assertLabEntry(userId, entitlements, dto, targets);
-    return runAsLabRun(() => this.rolePackManager.executeRolePack(userId, request, userToken));
+    return runAsLabRun(() =>
+      runInLocalOnlyScope(localOnly, () =>
+        this.rolePackManager.executeRolePack(userId, request, userToken),
+      ),
+    );
   }
 
   /**
@@ -1768,6 +1916,8 @@ export class ChatMessagesService implements OnModuleInit {
     progress: MessageRoutedProgress,
   ): Promise<void> {
     await this.loadRoutedWindow(payload, progress);
+    // Before any helper, follow-up override or model call: a refused privacy-first turn reaches nothing.
+    assertNotPrivacyRefused(payload.routingRefusalCode);
     // Everything from here (save judge, context, answer, judge, critic, follow-ups) is one turn.
     await runInLocalOnlyScope(
       localOnlyTurnOf(
@@ -3973,8 +4123,7 @@ export class ChatMessagesService implements OnModuleInit {
     userId: string | undefined,
   ): Promise<MessageRoutedData> {
     if (userId === undefined) return payload;
-    // A video model with an image attached is image-to-video, never an image edit.
-    if (payload.selectedProvider.startsWith(VIDEO_PROVIDER_PREFIX)) return payload;
+    if (this.neverBecomesImageEdit(payload)) return payload;
     const turn = this.latestAttachmentTurn(messages);
     if (turn === null) return payload;
     if (keepsRoutedImageProvider(payload.selectedProvider, turn.hasMask)) return payload;
@@ -3990,6 +4139,17 @@ export class ChatMessagesService implements OnModuleInit {
       `Image edit of an attachment: ${String(turn.fileIds.length)} files → ${editor.provider}/${editor.editModel}`,
     );
     return { ...payload, selectedProvider: editor.provider, selectedModel: editor.editModel };
+  }
+
+  /**
+   * On a local-only or privacy-first message: the editors are cloud models, and a generation provider passes the
+   * local-only chokepoint. A video model with an image attached is image-to-video, never an image edit.
+   */
+  private neverBecomesImageEdit(payload: MessageRoutedData): boolean {
+    return (
+      isLocalOnlyMode(payload.routingMode) ||
+      payload.selectedProvider.startsWith(VIDEO_PROVIDER_PREFIX)
+    );
   }
 
   /** A MODEL IMAGE_EDIT intent over a real image is an edit; otherwise the shared classifier. */

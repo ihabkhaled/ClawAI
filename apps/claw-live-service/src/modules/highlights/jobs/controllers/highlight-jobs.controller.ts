@@ -10,17 +10,14 @@ import {
   Post,
   Query,
   UseFilters,
-  UseGuards,
 } from '@nestjs/common';
 import { CurrentUser } from '@claw/shared-auth';
-import { PermissionGuard, RequirePermissions } from '@claw/shared-entitlements';
 import {
   type AuthenticatedUser,
   type HighlightEstimateResponse,
   type HighlightJobDetail,
   type HighlightJobListResponse,
   type HighlightModelEligibilityResponse,
-  Permission,
 } from '@claw/shared-types';
 import { Throttle } from '@nestjs/throttler';
 
@@ -53,9 +50,10 @@ import type {
   HighlightResumeBody,
 } from '../types/highlight-job-requests.types';
 
-/** Estimates and the caller's own jobs. A foreign id is always a 404. */
-@UseGuards(PermissionGuard)
-@RequirePermissions(Permission.HIGHLIGHTS_USE)
+/**
+ * Estimates and the caller's own jobs. A foreign id is always a 404. New work is gated inside its
+ * service (HighlightAccessService); reading, cancelling and deleting stay open to the owner.
+ */
 @UseFilters(HighlightErrorFilter)
 @Controller('highlights')
 export class HighlightJobsController {

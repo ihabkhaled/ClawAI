@@ -6,6 +6,7 @@ import { PublicationsRepository } from '../../repositories/publications.reposito
 import { canOwnerDelete, canOwnerPublish } from '../../utilities/owner-page-status.utility';
 import { GenerationStartGate } from '../generation-start-gate.service';
 import { PublicationGenerationOwnerService } from '../publication-generation-owner.service';
+import { allowedAccess } from '../../../generation-access/__tests__/access.fixture';
 
 /**
  * The list's canPublish and canDelete are not a second copy of the rules: these tests run the real
@@ -36,6 +37,7 @@ describe('owner list parity with the real publish and delete rules (ADR-205)', (
       {} as never,
       {} as never,
       new GenerationStartGate(),
+      allowedAccess(),
     );
     try {
       await service.delete('p', 'o');

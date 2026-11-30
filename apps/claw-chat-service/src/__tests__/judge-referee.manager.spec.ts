@@ -100,31 +100,39 @@ describe('JudgeRefereeManager', () => {
   });
 
   describe('selectCriticModel', () => {
+    // The automatic critic only runs a model the user's plan allows (2026-11-30): here, every one.
+    beforeEach(() => {
+      manager = new JudgeRefereeManager(
+        {} as any,
+        { resolveDefaultModel: vi.fn().mockResolvedValue('gemma3:4b') } as any,
+        { mayPlatformReviewWith: vi.fn().mockResolvedValue(true) } as any,
+      );
+    });
+
     it('should return local model for local-only mode', async () => {
       const result = await manager.selectCriticModel('ANTHROPIC', true);
-      expect(result.provider).toBe('local-ollama');
-      expect(result.model).toBe('AUTO');
+      expect(result).toEqual({ provider: 'local-ollama', model: 'gemma3:4b' });
     });
 
     it('should return a different provider than generator', async () => {
       const result = await manager.selectCriticModel('ANTHROPIC', false);
-      expect(result.provider).not.toBe('ANTHROPIC');
+      expect(result?.provider).not.toBe('ANTHROPIC');
     });
 
     it('should skip generator provider in cloud models', async () => {
       const result = await manager.selectCriticModel('ANTHROPIC', false);
-      expect(result.provider).toBe('GEMINI');
+      expect(result?.provider).toBe('GEMINI');
     });
 
     it('should return first available when generator is not in critic list', async () => {
       const result = await manager.selectCriticModel('DEEPSEEK', false);
-      expect(result.provider).toBe('ANTHROPIC');
+      expect(result?.provider).toBe('ANTHROPIC');
     });
 
     it('should fallback to local when all cloud models match generator', async () => {
       // Edge case: generator is ANTHROPIC, but our list starts with ANTHROPIC
       const result = await manager.selectCriticModel('ANTHROPIC', false);
-      expect(result.provider).not.toBe('ANTHROPIC');
+      expect(result?.provider).not.toBe('ANTHROPIC');
     });
   });
 

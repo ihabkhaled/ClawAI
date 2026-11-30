@@ -57,17 +57,19 @@ export class PlansController {
 
   @Post()
   async create(
+    @CurrentUser() admin: AuthenticatedUser,
     @Body(new ZodValidationPipe(createPlanSchema)) dto: CreatePlanDto,
   ): Promise<PlanView> {
-    return this.plansService.createPlan(dto);
+    return this.plansService.createPlan(dto, admin.id);
   }
 
   @Patch(':id')
   async update(
     @Param('id') id: string,
+    @CurrentUser() admin: AuthenticatedUser,
     @Body(new ZodValidationPipe(updatePlanSchema)) dto: UpdatePlanDto,
   ): Promise<PlanView> {
-    return this.plansService.updatePlan(id, dto);
+    return this.plansService.updatePlan(id, dto, admin.id);
   }
 
   @Post(':id/activate')

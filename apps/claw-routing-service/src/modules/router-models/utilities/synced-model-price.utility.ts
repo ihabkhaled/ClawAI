@@ -1,4 +1,4 @@
-import { isMediaOutputModel } from '@claw/shared-utilities';
+import { classifyMediaOutputModel, isMediaOutputModel } from '@claw/shared-utilities';
 import {
   CostClass,
   CostConfidence,
@@ -11,6 +11,7 @@ import {
   SYNCED_PRICE_MAX_MICRO_USD_PER_MTOK,
 } from '../constants/model-cost.constants';
 import {
+  type ModelCostLongContextInput,
   type PublishedModelPrices,
   type PublishModelCostInput,
   type SyncedPriceRejection,
@@ -23,6 +24,66 @@ function isUsablePrice(value: number | undefined): value is number {
     value > 0 &&
     value <= SYNCED_PRICE_MAX_MICRO_USD_PER_MTOK
   );
+}
+
+function isTokenCount(value: number): boolean {
+  return Number.isSafeInteger(value) && value > 0;
+}
+
+// Absent is fine (the stored rate is kept); a published rate must be usable.
+function optionalPricesAreUsable(prices: PublishedModelPrices): boolean {
+  const tier = prices.longContext;
+  if (tier !== undefined && !isTokenCount(tier.thresholdTokens)) {
+    return false;
+  }
+  return [
+    prices.cachedInputPerMillionMicroUsd,
+    prices.audioInputPerMillionMicroUsd,
+    prices.cachedAudioInputPerMillionMicroUsd,
+    prices.imageOutputPerMillionMicroUsd,
+    tier?.inputPerMillionMicroUsd,
+    tier?.cachedInputPerMillionMicroUsd,
+    tier?.outputPerMillionMicroUsd,
+  ].every((value) => value === undefined || isUsablePrice(value));
+}
+
+/** The listing's own rate, else the one in the row being replaced. */
+function publishedOr(value: number | undefined, kept: bigint | null | undefined): bigint | null {
+  return value === undefined ? (kept ?? null) : BigInt(value);
+}
+
+/** The listing's tier as a whole (a missing side is "not published"), else the stored tier. */
+function syncedTier(
+  prices: PublishedModelPrices,
+  billedFrom: ModelCostVersion | null,
+): ModelCostLongContextInput {
+  const tier = prices.longContext;
+  if (tier === undefined) {
+    return {
+      longContextThresholdTokens: billedFrom?.longContextThresholdTokens ?? null,
+      longContextInputPerMillionMicroUsd: billedFrom?.longContextInputPerMillionMicroUsd ?? null,
+      longContextCachedInputPerMillionMicroUsd:
+        billedFrom?.longContextCachedInputPerMillionMicroUsd ?? null,
+      longContextOutputPerMillionMicroUsd: billedFrom?.longContextOutputPerMillionMicroUsd ?? null,
+    };
+  }
+  return {
+    longContextThresholdTokens: BigInt(tier.thresholdTokens),
+    longContextInputPerMillionMicroUsd: publishedOr(tier.inputPerMillionMicroUsd, null),
+    longContextCachedInputPerMillionMicroUsd: publishedOr(tier.cachedInputPerMillionMicroUsd, null),
+    longContextOutputPerMillionMicroUsd: publishedOr(tier.outputPerMillionMicroUsd, null),
+  };
+}
+
+/**
+ * The output rate a listed IMAGE model may be billed at: its published image output price, never
+ * below the text rate, charged for all of its output. Undefined for every other media model and
+ * for an image model whose listing publishes no image price: those stay unpriced, so refused.
+ */
+function listedImageOutputRate(prices: PublishedModelPrices, textRate: number): number | undefined {
+  const image = prices.imageOutputPerMillionMicroUsd;
+  const kind = classifyMediaOutputModel(bareModelId(prices.modelKey))?.kind;
+  return image === undefined || kind !== 'IMAGE' ? undefined : Math.max(image, textRate);
 }
 
 function hasUnitPrice(active: ModelCostVersion): boolean {
@@ -51,7 +112,11 @@ function isImplausibleMove(previous: bigint | null, next: number): boolean {
  * read without its vendor prefix (`google/…`), which is what an aggregator adds.
  */
 function isListedMediaModel(modelKey: string): boolean {
-  return isMediaOutputModel(modelKey.slice(modelKey.lastIndexOf('/') + 1));
+  return isMediaOutputModel(bareModelId(modelKey));
+}
+
+function bareModelId(modelKey: string): string {
+  return modelKey.slice(modelKey.lastIndexOf('/') + 1);
 }
 
 /**
@@ -84,14 +149,13 @@ export function buildSyncedPriceInput(
   active: ModelCostVersion | null,
   billedFrom: ModelCostVersion | null = active,
 ): PublishModelCostInput | SyncedPriceRejection {
-  const { inputPerMillionMicroUsd: input, outputPerMillionMicroUsd: output } = prices;
-  if (!isUsablePrice(input) || !isUsablePrice(output)) {
+  const { inputPerMillionMicroUsd: input, outputPerMillionMicroUsd: textOutput } = prices;
+  if (!isUsablePrice(input) || !isUsablePrice(textOutput) || !optionalPricesAreUsable(prices)) {
     return { applied: false, reason: 'INVALID_PRICE' };
   }
-  const cached = prices.cachedInputPerMillionMicroUsd;
-  if (cached !== undefined && !isUsablePrice(cached)) {
-    return { applied: false, reason: 'INVALID_PRICE' };
-  }
+  const isMedia = isListedMediaModel(prices.modelKey);
+  const mediaOutput = isMedia ? listedImageOutputRate(prices, textOutput) : undefined;
+  const output = mediaOutput ?? textOutput;
   if (active !== null) {
     if (active.isAdminOverride || active.source === ModelCostSource.ADMIN_OVERRIDE) {
       return { applied: false, reason: 'ADMIN_OVERRIDE_ACTIVE' };
@@ -100,7 +164,7 @@ export function buildSyncedPriceInput(
       return { applied: false, reason: 'PROVIDER_REPORTED_ACTIVE' };
     }
   }
-  if (isListedMediaModel(prices.modelKey) || (billedFrom !== null && hasUnitPrice(billedFrom))) {
+  if ((isMedia && mediaOutput === undefined) || (billedFrom !== null && hasUnitPrice(billedFrom))) {
     return { applied: false, reason: 'NOT_A_TOKEN_MODEL' };
   }
   if (
@@ -116,10 +180,19 @@ export function buildSyncedPriceInput(
     currency: billedFrom?.currency ?? 'USD',
     inputPerMillionMicroUsd: BigInt(input),
     outputPerMillionMicroUsd: BigInt(output),
-    cachedInputPerMillionMicroUsd:
-      cached === undefined ? (billedFrom?.cachedInputPerMillionMicroUsd ?? null) : BigInt(cached),
-    audioInputPerMillionMicroUsd: billedFrom?.audioInputPerMillionMicroUsd ?? null,
-    cachedAudioInputPerMillionMicroUsd: billedFrom?.cachedAudioInputPerMillionMicroUsd ?? null,
+    cachedInputPerMillionMicroUsd: publishedOr(
+      prices.cachedInputPerMillionMicroUsd,
+      billedFrom?.cachedInputPerMillionMicroUsd,
+    ),
+    audioInputPerMillionMicroUsd: publishedOr(
+      prices.audioInputPerMillionMicroUsd,
+      billedFrom?.audioInputPerMillionMicroUsd,
+    ),
+    cachedAudioInputPerMillionMicroUsd: publishedOr(
+      prices.cachedAudioInputPerMillionMicroUsd,
+      billedFrom?.cachedAudioInputPerMillionMicroUsd,
+    ),
+    ...syncedTier(prices, billedFrom),
     cacheWritePerMillionMicroUsd: billedFrom?.cacheWritePerMillionMicroUsd ?? null,
     reasoningPerMillionMicroUsd: billedFrom?.reasoningPerMillionMicroUsd ?? null,
     imagePerUnitMicroUsd: null,

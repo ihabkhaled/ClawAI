@@ -1,3 +1,4 @@
+import { type FeatureAccessMap } from '@claw/shared-types';
 import {
   type EntitlementGrantType,
   type Plan,
@@ -79,6 +80,12 @@ export type PlanView = {
   maxUserMcpServers: number | null;
   /** Plugin tool calls per UTC day. Null = unlimited, 0 = disabled. */
   maxPluginCallsPerDay: number | null;
+  /** ENABLED, LOCKED (upgrade offer) or HIDDEN per product feature (ADR-242). */
+  featureAccess: FeatureAccessMap;
+  /** Thread generations per UTC month. Null = no monthly cap, 0 = none. */
+  maxThreadGenerationsPerMonth: number | null;
+  /** Thread generations for the life of the account. Null = no such cap, 0 = none. */
+  maxThreadGenerationsLifetime: number | null;
   /** Free requests per credit connector per UTC month (ADR-142). Null = unlimited, 0 = none. */
   creditConnectorFreeRequestsPerMonth: number | null;
   creditConnectorFreeBudgetMicroUsd: number | null;
@@ -141,6 +148,9 @@ export type CreatePlanData = {
   maxInstalledPlugins?: number | null;
   maxUserMcpServers?: number | null;
   maxPluginCallsPerDay?: number | null;
+  featureAccess?: Partial<FeatureAccessMap>;
+  maxThreadGenerationsPerMonth?: number | null;
+  maxThreadGenerationsLifetime?: number | null;
   creditConnectorFreeRequestsPerMonth?: number | null;
   creditConnectorFreeBudgetMicroUsd?: number | null;
   creditConnectorFreeMaxModelOutputMicroUsd?: number | null;

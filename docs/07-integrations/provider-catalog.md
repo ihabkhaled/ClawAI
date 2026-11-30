@@ -146,7 +146,7 @@ Anthropic provides the Claude family of models, known for strong code generation
 
 - Anthropic is the preferred provider for coding tasks and deep reasoning in AUTO mode.
 - Claude models excel at following complex instructions and generating well-structured code.
-- The PRIVACY_FIRST routing mode uses Anthropic as the cloud fallback due to its privacy-favorable data policies.
+- The PRIVACY_FIRST routing mode never uses a cloud provider, Anthropic included.
 
 ---
 
@@ -307,7 +307,7 @@ Ollama is a local AI runtime that runs models on the user's hardware. No data le
 | Routing Mode  | Behavior                                                                                                                            |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | LOCAL_ONLY    | Always uses local-ollama/gemma3:4b. No data leaves the machine.                                                                     |
-| PRIVACY_FIRST | Uses local models when Ollama is healthy. Falls back to Anthropic only if local is unavailable.                                     |
+| PRIVACY_FIRST | Local only; with no local model the turn is refused (`PRIVACY_FIRST_NO_LOCAL_MODEL`), never sent to a cloud model.                  |
 | COST_SAVER    | Uses local models when healthy. Falls back to cheapest cloud provider.                                                              |
 | AUTO          | The router model (gemma3:4b) analyzes each message. Routes simple Q&A, translations, and privacy-sensitive content to local models. |
 
@@ -344,7 +344,7 @@ Ollama is a local AI runtime that runs models on the user's hardware. No data le
 
 - GET /api/v1/ollama/health?runtime=OLLAMA returns the runtime health status.
 - Health is checked by the health aggregator and reported on the Observability dashboard.
-- If Ollama is unhealthy, PRIVACY_FIRST and COST_SAVER modes fall back to cloud providers.
+- If no local model is available, COST_SAVER falls back to cloud providers and PRIVACY_FIRST refuses the turn.
 
 ### Notes
 

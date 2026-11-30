@@ -44,6 +44,7 @@ export class LivePolicyAdminService {
     adminId: string,
     config: unknown,
     note: string | undefined,
+    baseVersion?: number,
   ): Promise<PolicyVersionView> {
     const parsed = livePolicySchema.safeParse(config);
     if (!parsed.success) {
@@ -55,7 +56,7 @@ export class LivePolicyAdminService {
         })),
       });
     }
-    return this.activate(parsed.data, note ?? null, adminId);
+    return this.activate(parsed.data, note ?? null, adminId, baseVersion ?? null);
   }
 
   async rollback(
@@ -69,16 +70,29 @@ export class LivePolicyAdminService {
     if (!parsed.success) {
       throw new UnprocessableEntityException(LiveHistoryErrorCode.POLICY_INVALID);
     }
-    return this.activate(parsed.data, note ?? `Rollback to version ${String(version)}`, adminId);
+    return this.activate(
+      parsed.data,
+      note ?? `Rollback to version ${String(version)}`,
+      adminId,
+      null,
+    );
   }
 
   private async activate(
     config: unknown,
     note: string | null,
     adminId: string,
+    expectedActiveVersion: number | null,
   ): Promise<PolicyVersionView> {
     try {
-      const row = await this.repository.createAndActivate(config, note, adminId);
+      const row = await this.repository.createAndActivate(
+        config,
+        note,
+        adminId,
+        expectedActiveVersion,
+      );
+      // Somebody saved since this editor read the policy: nothing was written.
+      if (row === null) throw new ConflictException(LiveHistoryErrorCode.POLICY_CONFLICT);
       this.policy.invalidate();
       return this.toView(row);
     } catch (error) {

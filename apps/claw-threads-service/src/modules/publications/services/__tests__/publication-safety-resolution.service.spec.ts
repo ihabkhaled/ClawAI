@@ -2,6 +2,7 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 
 import { hashSensitiveValue } from '../../utilities/publication-sensitive-spans.utility';
 import { PublicationSafetyResolutionService } from '../publication-safety-resolution.service';
+import { allowedAccess } from '../../../generation-access/__tests__/access.fixture';
 
 // Owner 2026-11-29: a blocked draft with a public bank account is published after an explicit
 // consent, or with only that part hidden and auto-approved.
@@ -30,7 +31,11 @@ function setup(latest: object | null = blocked) {
       .mockResolvedValue({ revisionId: 'r2', status: 'QUEUED', reviewJobId: 'j' }),
     syncBoard: vi.fn(),
   };
-  const service = new PublicationSafetyResolutionService(safety as never, lifecycle as never);
+  const service = new PublicationSafetyResolutionService(
+    safety as never,
+    lifecycle as never,
+    allowedAccess(),
+  );
   return { service, safety, lifecycle };
 }
 

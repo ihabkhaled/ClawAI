@@ -5,6 +5,7 @@ import {
   INTERNAL_GENERATE_IMAGE_SURFACES,
   INTERNAL_GENERATE_MAX_IMAGE_BASE64_CHARS,
   INTERNAL_GENERATE_MAX_IMAGES,
+  INTERNAL_GENERATE_PLATFORM_PAID_SURFACES,
   INTERNAL_GENERATE_REQUEST_ID_SURFACES,
 } from '../constants/internal-generate.constants';
 import { internalGenerateImagesViolation } from '../utilities/internal-generate-images.utility';
@@ -38,6 +39,12 @@ export const internalGenerateSchema = z
      * answer (kimi, 2026-10-13). Ignored by providers with no such switch.
      */
     thinking: z.boolean().optional(),
+    /**
+     * ClawAI pays this call (a Free Highlight job): the user's token quota is neither checked nor
+     * counted and no credit is held. Only this service-token route accepts it; no user DTO has it.
+     * Only `true` is a value: leave it out for a call the user pays.
+     */
+    platformPaid: z.literal(true).optional(),
     /** JPEG frames or contact sheets for the model to look at (Highlight Studio picks only). */
     images: z
       .array(
@@ -70,6 +77,22 @@ export const internalGenerateSchema = z
         : 'This surface does not accept images';
       if (violation !== null) {
         context.addIssue({ code: 'custom', path: ['images'], message: violation });
+      }
+    }
+    if (value.platformPaid === true) {
+      if (!INTERNAL_GENERATE_PLATFORM_PAID_SURFACES.includes(value.surface)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['platformPaid'],
+          message: 'This surface cannot be paid by the platform',
+        });
+      }
+      if (value.maxTokens === undefined) {
+        context.addIssue({
+          code: 'custom',
+          path: ['maxTokens'],
+          message: 'A platform-paid call must state its output bound',
+        });
       }
     }
     if (value.surface !== PaygSurface.THREADS && value.threadJobBudgetId) {

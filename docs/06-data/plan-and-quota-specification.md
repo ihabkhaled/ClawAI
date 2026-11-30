@@ -132,6 +132,31 @@ call (one search with four providers is four) and one per live page read, the cr
 reads included. Only delivered calls are counted. `WEB_EXTRACT` is enforced the same way (2026-11-30): one unit per
 page extracted, given back when extraction returned no text; a refusal skips extraction and warns, the run completes.
 
+### Thread allowance (ADR-242)
+
+Two numbers on the plan, edited in the plan admin, and the **only** plan limits on Thread generation:
+`maxThreadGenerationsPerMonth` (per UTC month) and `maxThreadGenerationsLifetime` (for the life of the account).
+`null` is no cap, `0` is none, and both apply. A Thread is not counted against, or blocked by, the Research, Judge
+or Critic allowances above; those stay chat's and the labs'.
+
+| Plan                   | Per month | Lifetime |
+| ---------------------- | --------- | -------- |
+| Free                   | no cap    | 1        |
+| Starter                | 1         | no cap   |
+| Plus                   | 5         | no cap   |
+| Pro                    | 50        | no cap   |
+| Team, Scale, Unlimited | no cap    | no cap   |
+
+An existing database is backfilled from its own Research, Judge and Critic rules, which is what bounded a Thread
+before, and Threads already generated are counted. A new plan starts with no cap. A run that is released, or that
+failed on our side, is given back.
+
+### Whole features per plan (ADR-242)
+
+Live and Videos, Highlight Studio and Thread generation each have a plan state: `ENABLED`, `LOCKED` (off, upgrade
+offered) or `HIDDEN`. Every existing and new plan starts `ENABLED`. The role must allow as well; administrators are
+always allowed; platform switches still apply. Content already made stays readable and manageable.
+
 ### Daily chats and messages
 
 `maxChatsPerDay` and `maxMessagesPerDay` count what the user did today (UTC), kept by chat-service in

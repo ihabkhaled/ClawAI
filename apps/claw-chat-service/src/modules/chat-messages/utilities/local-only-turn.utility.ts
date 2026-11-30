@@ -30,10 +30,9 @@ function localOnlyTargetKey(provider: string, model: string): string {
 
 /**
  * The local-only state of a turn, or undefined when neither the message nor its thread is
- * local-only. A LOCAL_ONLY message allows no cloud model at all. Otherwise (PRIVACY_FIRST, or a
- * local-only thread with another message mode) the models chosen to ANSWER may still run:
- * routing sends PRIVACY_FIRST to a cloud model when no local runtime is up, and a manual pick is
- * the user's own choice for that message.
+ * local-only. A LOCAL_ONLY or PRIVACY_FIRST message allows no cloud model at all (routing refuses
+ * privacy-first with no local model). On a local-only thread with another message mode the models
+ * chosen to ANSWER may still run: a manual pick is the user's own choice for that message.
  */
 export function localOnlyTurnOf(
   messageMode: string | null | undefined,
@@ -43,7 +42,7 @@ export function localOnlyTurnOf(
   if (!isLocalOnlyMode(messageMode) && !isLocalOnlyMode(threadMode)) {
     return undefined;
   }
-  const allowed = messageMode === 'LOCAL_ONLY' ? [] : answerTargets;
+  const allowed = isLocalOnlyMode(messageMode) ? [] : answerTargets;
   return {
     allowedAnswerTargets: new Set(
       allowed.map((target) => localOnlyTargetKey(target.provider, target.model)),

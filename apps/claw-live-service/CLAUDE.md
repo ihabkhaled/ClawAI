@@ -581,3 +581,30 @@ spawn a tool without it, and add a variable to the list only when a tool provabl
 
 `toSessionView` sends `summary` and `mediaStartAt` (run start in epoch ms, null for live sessions), the same
 origin `history-export.service.ts` uses. The frontend turns a summary's card times into video offsets.
+
+## Feature access, limits and platform caps (2026-11-30)
+
+Full contract: [service-guide-live](../../docs/04-backend/service-guide-live.md), "Feature access, per-plan limits and
+the platform caps". It replaces the older gate text above wherever they differ (`HIGHLIGHTS_USE` on owner routes,
+`plans[slug].enabled` as a switch, Free picks dialled with the platform's key).
+
+- **One rule, new work only** (`resolveEntitlementFeatureAccess`). Live: `modules/access` (`LiveAccessService`).
+  Highlight: `highlights/shared/services/highlight-access.service.ts`, called **inside** each new-work service. Never
+  put a feature permission on a controller: it also blocks reading one's own content. **A new route must be added to
+  `access/__tests__/route-gates.spec.ts` with its gate**, or that spec fails.
+- **Unknown is never a default.** An auth that cannot be asked is `FeatureAccessUnavailableException` (503). A running
+  Live session keeps the last good answer for at most 5 minutes; billing settles nothing while the plan is unknown.
+  Never make a plan lookup return null on failure again (that priced people under `defaultPlan`).
+- **Concurrency-safe by advisory lock**, proven on real Postgres by `access/__tests__/live-access-locks.pg.spec.ts`
+  (it fails with any of the three locks removed): the Live session limit (`createWithinLimit`), the daily platform
+  budget and dial cap (`HighlightPlatformBudgetRepository.claim`) and the Live policy `baseVersion`.
+- **Platform spend is reserved, then settled.** Every platform-paid model call goes through
+  `HighlightPlatformBudgetService.reserve` first; never write a `highlight_provider_costs` row for a model call any
+  other way. `free_job` picks the bucket (the Free cap or the other one). Speech is checked, then recorded.
+- **Free picks are chat calls** with `platformPaid: true`. chat keeps no replay for them. A 200 without
+  `platformPaid: true` is not used. chat deploys before live.
+- **The Highlight policy schema is strict.** `platformFreeDailyBudgetMicroUsd` and `probesPerUserPerDay` are optional
+  and written by nothing; do not add them to the seeder (an older image would refuse the version). A new key of this
+  kind goes in `HighlightPolicyAddedSettings`, not in `HighlightPolicyConfig` (the frontend maps that type's keys).
+- **Dev trap:** a new `@claw/shared-*` symbol needs a rebuild of the `live-service` image, and every source edit makes
+  the container regenerate `src/generated/prisma`, so a host test run started at that moment fails to import it.

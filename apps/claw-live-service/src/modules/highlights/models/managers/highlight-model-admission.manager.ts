@@ -23,24 +23,16 @@ import {
   highlightPickKey,
   isHighlightGenerationProvider,
 } from '../utilities/highlight-pick.utility';
-import {
-  HIGHLIGHT_CALL_PRICING_PORT,
-  HIGHLIGHT_POLICY_PORT,
-} from '../../contracts/constants/highlight-tokens.constants';
-import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
-import {
-  highlightPlatformStyle,
-  isHighlightPlatformPaidPlan,
-} from '../../contracts/utilities/highlight-platform-paid.utility';
+import { HIGHLIGHT_CALL_PRICING_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import type { HighlightCallPricingPort } from '../../contracts/ports/highlight-call-pricing.port';
 import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
 
 /**
  * Whether each pick may be used, before a job exists: offered, priced with its own published price,
  * allowed by the plan as a chosen and compared model (cost class included), and whether it reads
- * images. A Free pick must also be one the platform can call with its own key. chat-service checks
- * the plan facts again on every call of a paid job; HighlightPlatformPickManager on a Free one. Any fact that cannot be read refuses the
- * whole request. No rate leaves this class.
+ * images. A Free pick may be any provider the Free plan allows (chat calls it for the platform).
+ * chat-service checks the plan facts again on every call, platform-paid ones included. Any fact
+ * that cannot be read refuses the whole request. No rate leaves this class.
  */
 @Injectable()
 export class HighlightModelAdmissionManager {
@@ -48,7 +40,6 @@ export class HighlightModelAdmissionManager {
     @Inject(HIGHLIGHT_ENTITLEMENTS_ADAPTER) private readonly entitlements: EntitlementsAdapter,
     private readonly catalog: HighlightModelCatalogClient,
     @Inject(HIGHLIGHT_CALL_PRICING_PORT) private readonly pricing: HighlightCallPricingPort,
-    @Inject(HIGHLIGHT_POLICY_PORT) private readonly policy: HighlightPolicyPort,
   ) {}
 
   async admit(
@@ -62,7 +53,6 @@ export class HighlightModelAdmissionManager {
       this.catalog.visionKeys(),
     ]);
     if (exposed === null || vision === null) throw this.unavailable();
-    const platformCalls = await this.platformCallRule(plan);
     const keys = picks.map((pick) => highlightPickKey(pick));
     const viewOf = async (
       pick: HighlightModelRef,
@@ -72,7 +62,7 @@ export class HighlightModelAdmissionManager {
       const refusal =
         keys.indexOf(key) < index
           ? HighlightErrorCode.HIGHLIGHT_MODELS_INVALID
-          : await this.refusalOf(plan, pick, exposed.has(key) && platformCalls(pick.provider));
+          : await this.refusalOf(plan, pick, exposed.has(key));
       return {
         provider: pick.provider,
         model: pick.model,
@@ -87,15 +77,6 @@ export class HighlightModelAdmissionManager {
       views.push(...(await Promise.all(batch.map((pick, index) => viewOf(pick, start + index)))));
     }
     return views;
-  }
-
-  /** A Free job's picks are paid by the platform, which can only call some providers itself. */
-  private async platformCallRule(
-    plan: UserEntitlements | null,
-  ): Promise<(provider: string) => boolean> {
-    if (!isHighlightPlatformPaidPlan(plan?.plan?.slug)) return () => true;
-    const { config } = await this.policy.active();
-    return (provider) => highlightPlatformStyle(config, provider) !== null;
   }
 
   /** Null for an ended trial: that plan gives no AI. Any other failure refuses the whole request. */

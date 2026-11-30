@@ -37,7 +37,14 @@ function makeDeps(
       fallbackChain: opts.fallbackChain ?? [],
     }),
   };
-  const manager = new ChainNlDraftManager(connectorRepo as never, modelResolver as never);
+  const localMeter = {
+    run: vi.fn(async (_input: unknown, generate: () => Promise<unknown>) => generate()),
+  };
+  const manager = new ChainNlDraftManager(
+    connectorRepo as never,
+    modelResolver as never,
+    localMeter as never,
+  );
   return { manager, connectorRepo, modelResolver };
 }
 

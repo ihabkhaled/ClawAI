@@ -46,6 +46,7 @@ import { toToolTurnCall } from '../utilities/provider-tool-translation.utility';
 import { withoutPluginRefs } from '../utilities/plugin-refs.utility';
 import { fencePluginResult, pluginResultExcerpt } from '../utilities/plugin-result-fence.utility';
 import { toolsAllowedByRefs, toToolCatalog } from '../utilities/plugin-tool-definition.utility';
+import { isUserStopSignal } from '../utilities/user-stop.utility';
 
 /**
  * Runs a message that @mentioned plugins: offers ONLY the mentioned plugins' tools to
@@ -164,7 +165,10 @@ export class PluginToolLoopManager {
     for (const call of calls) {
       const tool = byName.get(call.nativeName);
       let result: PluginInvokeResult;
-      if (tool === undefined) {
+      if (isUserStopSignal(args.context.userStopSignal)) {
+        // The user pressed Stop: nothing more runs, and nobody will read the answer.
+        result = this.refusal('PLUGIN_STOPPED');
+      } else if (tool === undefined) {
         result = this.refusal('PLUGIN_TOOL_NOT_OFFERED');
       } else if (state.callsMade >= maxCallsPerTurn) {
         result = this.refusal('PLUGIN_CALL_LIMIT');

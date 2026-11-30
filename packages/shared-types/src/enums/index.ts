@@ -12,6 +12,7 @@ export { ConnectorCreditHeadroomFormat } from './connector-credit-headroom-forma
 export { ConnectorModelsResponseFormat } from './connector-models-response-format.enum';
 export { ModelLifecycle } from './model-lifecycle.enum';
 export { RoutingMode } from './routing-mode.enum';
+export { RoutingRefusalCode } from './routing-refusal-code.enum';
 export { MessageRole } from './message-role.enum';
 export { MemoryType } from './memory-type.enum';
 export { FileIngestionStatus } from './file-ingestion-status.enum';
@@ -92,6 +93,8 @@ export { HighlightStageStatus } from './highlight-stage-status.enum';
 export { HighlightVerificationStatus } from './highlight-verification-status.enum';
 export { HighlightVisibility } from './highlight-visibility.enum';
 export { HighlightYoutubeAccountStatus } from './highlight-youtube-account-status.enum';
+export { HighlightYoutubeAppRequirement } from './highlight-youtube-app-requirement.enum';
+export { HighlightYoutubeAppState } from './highlight-youtube-app-state.enum';
 export { HighlightYoutubeAvailability } from './highlight-youtube-availability.enum';
 export { HIGHLIGHT_YOUTUBE_CONSENT_VERSION } from './highlight-youtube-consent.constants';
 export { TranscribeChunkPayer } from './transcribe-chunk-payer.enum';

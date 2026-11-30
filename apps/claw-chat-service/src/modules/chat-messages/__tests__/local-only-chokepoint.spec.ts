@@ -33,8 +33,11 @@ vi.mock('../../../app/config/app.config', () => ({
 }));
 
 const strict = () => localOnlyTurnOf('LOCAL_ONLY', 'AUTO', []);
-const privacyFirst = () =>
-  localOnlyTurnOf('PRIVACY_FIRST', 'AUTO', [{ provider: 'ANTHROPIC', model: 'claude-sonnet-4' }]);
+// A manual pick on a privacy-first or local-only conversation: the user's own choice for that message.
+const pickedOnPrivateThread = () =>
+  localOnlyTurnOf('MANUAL_MODEL', 'PRIVACY_FIRST', [
+    { provider: 'ANTHROPIC', model: 'claude-sonnet-4' },
+  ]);
 
 const context = {
   userId: 'u1',
@@ -75,8 +78,17 @@ describe('which cloud models a local-only turn may reach', () => {
     });
   });
 
-  it('PRIVACY_FIRST and a local-only thread keep only the answering models', () => {
-    runInLocalOnlyScope(privacyFirst(), () => {
+  it('a PRIVACY_FIRST message reaches no cloud model, even one routing named', () => {
+    const turn = localOnlyTurnOf('PRIVACY_FIRST', 'AUTO', [{ provider: 'GEMINI', model: 'flash' }]);
+
+    runInLocalOnlyScope(turn, () => {
+      expect(refusal('GEMINI', 'flash')).toBe(LOCAL_ONLY_BLOCKED_CODE);
+      expect(refusal('local-ollama', 'gemma3:4b')).toBeNull();
+    });
+  });
+
+  it('a manual pick on a local-only thread keeps only the answering models', () => {
+    runInLocalOnlyScope(pickedOnPrivateThread(), () => {
       expect(refusal('ANTHROPIC', 'claude-sonnet-4')).toBeNull();
       expect(refusal('ANTHROPIC', 'claude-opus-4')).toBe(LOCAL_ONLY_BLOCKED_CODE);
       expect(refusal('GEMINI', 'gemini-2.5-flash')).toBe(LOCAL_ONLY_BLOCKED_CODE);
@@ -153,9 +165,9 @@ describe('the model-call chokepoint', () => {
     expect(streamed).not.toHaveBeenCalled();
   });
 
-  it('lets a local model and the routed PRIVACY_FIRST answer through', async () => {
+  it('lets a local model and the picked answer on a private thread through', async () => {
     await runInLocalOnlyScope(strict(), () => call('local-ollama', 'gemma3:4b'));
-    await runInLocalOnlyScope(privacyFirst(), () => call('ANTHROPIC', 'claude-sonnet-4'));
+    await runInLocalOnlyScope(pickedOnPrivateThread(), () => call('ANTHROPIC', 'claude-sonnet-4'));
 
     expect(dialled).toHaveBeenCalledTimes(2);
   });

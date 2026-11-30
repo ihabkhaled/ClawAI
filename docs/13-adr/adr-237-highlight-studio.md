@@ -166,3 +166,23 @@ speech and the shown "why" were wrong and are fixed. Open before switching on: h
 - **Open before enabling:** a real-Google run, and a platform budget split so Free jobs cannot use up the platform
   calls of paid jobs. Unscripted talk ships with the label above. A 31:46 job ran on 2026-11-30 (about 5 minutes).
 - Reversal: `featureEnabled: false` or the kill switch. The schema is additive.
+
+## Addendum 2026-11-30: feature access, a separate Free cap, Free picks through chat
+
+- New work follows [ADR-242](adr-242-one-feature-access-rule-and-a-monthly-thread-allowance.md); owner reads,
+  downloads, deletes, cancels and disconnects carry no permission. `plans[slug].enabled` is retired: it stays in the
+  strict schema and can only refuse, so switching a plan off in the plan editor and then publishing the flag true can
+  never open anything by itself. This closes "Permission cannot hide the feature".
+- **Free picks go through chat with `platformPaid`** (owner 2026-11-30: any provider the Free plan allows), replacing
+  the platform's own provider dial and its "only providers a policy chain names" limit. chat keeps no replay for
+  these calls, so live's record, its per-request dial cap and its reservation stay the only guards.
+- **Two daily platform caps, reserved atomically.** Free jobs have their own (5 USD, admin-editable), so Free use
+  never stops a paid job. The reservation is the provider cost row itself, written with the call's maximum under a
+  per-bucket advisory lock. Rejected: a separate counter table (a second ledger to reconcile) and a check without a
+  reservation (calls in flight passed the cap together). This closes the open point "a platform budget split".
+- New policy numbers are optional and written by nothing, because the schema is strict and an older image would refuse
+  a version that carries them.
+- The YouTube app answers "waiting for keys" until an administrator enters them.
+
+Details: [service-guide-live](../04-backend/service-guide-live.md), "Feature access, per-plan limits and the platform
+caps".

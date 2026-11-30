@@ -66,5 +66,8 @@ Repair one account by saving its correct role again (`PATCH /api/v1/users/:id/ro
 
 ## Not covered
 
-- Status changes, password sets and bans of a user holding an admin-class custom role are not super-only.
-- `PATCH /users/:id` with `status: SUSPENDED` still does not revoke sessions (`DELETE /users/:id` does).
+Both points below were closed by [ADR-242](adr-242-one-feature-access-rule-and-a-monthly-thread-allowance.md)
+(2026-11-30): they are super-only now, and a status other than `ACTIVE` revokes every session.
+
+- Status changes, password sets and bans of a user holding an admin-class custom role were not super-only.
+- `PATCH /users/:id` with `status: SUSPENDED` did not revoke sessions (`DELETE /users/:id` did).

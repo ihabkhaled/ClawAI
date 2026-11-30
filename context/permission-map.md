@@ -41,17 +41,24 @@ taking `ADMIN_*` / `PLUGINS_ADMIN` needs the super administrator
 `ADMIN_LOGS_VIEW`, `ADMIN_SYSTEM_VIEW`
 
 **Live Intelligence (ADR-221)**
-`LIVE_USE` (granted to every signed-in USER by default; the plan's free monthly
-seconds and the PAYG meter on `PaygSurface.LIVE_INTELLIGENCE` do the per-tier
-limiting), `ADMIN_LIVE_MANAGE` (ADMIN-only: sources, capacity, policy, global
-provider budget). Both are seeded in `seed.cjs` and `seed-permissions.cjs`.
+`LIVE_USE` (granted to every signed-in USER by default). live-service enforces it since
+2026-11-30 with the one feature-access rule (platform switch, and for a non-admin both
+`LIVE_USE` and the plan state `ENABLED`) on resolve, create, approve credits, mode or
+language change, enhance, and for a running session (heartbeat, audio; last good answer
+for at most 5 minutes of an auth outage). History, export, delete and close need no
+permission (owner-scoped). Every route and its gate:
+`apps/claw-live-service/src/modules/access/__tests__/route-gates.spec.ts`. The plan's free
+monthly seconds and the PAYG meter on `PaygSurface.LIVE_INTELLIGENCE` do the per-tier
+usage limiting, `ADMIN_LIVE_MANAGE` (ADMIN-only: sources, capacity, policy, global
+provider budget, per-user usage). Both are seeded in `seed.cjs` and `seed-permissions.cjs`.
 
 **Highlight Studio (2026-11-29)**
 `HIGHLIGHTS_USE` (granted to every USER by default; since ADR-240 an admin removal
-stays, but it is still **never the off switch**: the live-service
-policy's `featureEnabled`, `killSwitch` and per-plan `enabled` decide, and fail
-closed; the frontend shows the nav only with `HIGHLIGHTS_USE` and
-`config.featureAvailable`), `ADMIN_HIGHLIGHTS_MANAGE` (ADMIN-only: the Highlight
+stays). Since 2026-11-30 live-service applies the one feature-access rule to **new work
+only** (`featureEnabled` and no `killSwitch`; for a non-admin both `HIGHLIGHTS_USE` and
+the plan state `ENABLED`); the retired policy flag `plans[slug].enabled` can only refuse
+creating a job. Owner reads, stream, downloads, deletes, cancels and channel
+disconnects need no permission. `ADMIN_HIGHLIGHTS_MANAGE` (ADMIN-only: the Highlight
 policy, every job, the YouTube OAuth app). Both are in `seed.cjs`,
 `seed-permissions.cjs` and `rbac.constants.ts`. A role's permission list is capped
 at the catalogue size (`ROLE_PERMISSIONS_MAX`, auth-service), not a fixed number.
@@ -193,7 +200,8 @@ Plugins and MCP use `PLUGINS_USE` (browse and call), `PLUGINS_INSTALL` (install 
 every plan. `PLUGINS_ADMIN` (catalog, approvals, host rules, settings, audit) is ADMIN only. Frontend: `/plugins`
 needs `PLUGINS_USE` plus `allowPlugins`; `/admin/plugins` needs `PLUGINS_ADMIN`.
 
-Threads generation requires `THREAD_GENERATION_USE` and existing research,
-Judge, and Critic plan reservations. Publication read/create/update/publish are
+New Thread generation requires `THREAD_GENERATION_USE`, the plan's `THREAD_GENERATION` feature state `ENABLED`
+(ADR-242; administrators always pass), and room in the plan's Thread allowance (per month and lifetime). Live
+(`LIVE_USE`) and Highlight Studio (`HIGHLIGHTS_USE`) follow the same rule, `resolveFeatureAccess`. Publication read/create/update/publish are
 user permissions; report moderation requires `THREAD_PUBLICATIONS_MODERATE`.
 Authenticated public contributions do not require generation entitlement.

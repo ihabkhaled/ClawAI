@@ -59,6 +59,7 @@ export const highlightYoutubeAppBodySchema = z.strictObject({
     .max(HIGHLIGHT_CLIENT_SECRET_MAX_CHARS)
     .regex(HIGHLIGHT_PRINTABLE_TOKEN_PATTERN)
     .optional(),
-  redirectUri: z.string().min(1).max(HIGHLIGHT_REDIRECT_URI_MAX_CHARS),
+  // Optional: the server has one address. A different one is refused.
+  redirectUri: z.string().min(1).max(HIGHLIGHT_REDIRECT_URI_MAX_CHARS).optional(),
   enabled: z.boolean(),
 });

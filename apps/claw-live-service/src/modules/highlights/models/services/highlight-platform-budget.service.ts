@@ -1,22 +1,71 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 
-import { HIGHLIGHT_PLATFORM_UNKNOWN_COST_MICRO_USD } from '../constants/highlight-models.constants';
-import { HighlightModelCallRepository } from '../repositories/highlight-model-call.repository';
+import { HIGHLIGHT_DEFAULT_FREE_DAILY_BUDGET_MICRO_USD } from '../../contracts/constants/highlight-policy.constants';
+import { HIGHLIGHT_POLICY_PORT } from '../../contracts/constants/highlight-tokens.constants';
+import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
+import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
+import { HighlightBudgetBucket } from '../enums/highlight-budget-bucket.enum';
+import type { HighlightBudgetOutcome } from '../enums/highlight-budget-outcome.enum';
+import { HighlightPlatformBudgetRepository } from '../repositories/highlight-platform-budget.repository';
+import type {
+  HighlightBudgetReservation,
+  HighlightBudgetSettlement,
+} from '../types/highlight-models.types';
 import { highlightUtcDayStart } from '../utilities/highlight-utc-day.utility';
 
 /**
- * The policy's daily ceiling on what the platform pays for Highlight Studio. A call of unknown cost
- * counts at a fixed figure, never zero. It is checked before a call, so calls already in flight may
- * pass it by their own cost.
+ * The policy's two daily ceilings on what the platform pays for Highlight Studio (UTC days): one for
+ * Free jobs and one for every other job, so Free use never stops a paid job. A call reserves its
+ * maximum before it is dialled, atomically, so calls in flight cannot pass a cap together. The cap
+ * is the ACTIVE policy's, so an administrator's change applies at once.
  */
 @Injectable()
 export class HighlightPlatformBudgetService {
-  constructor(private readonly calls: HighlightModelCallRepository) {}
+  constructor(
+    private readonly ledger: HighlightPlatformBudgetRepository,
+    @Inject(HIGHLIGHT_POLICY_PORT) private readonly policy: HighlightPolicyPort,
+  ) {}
 
-  async isSpent(budgetMicroUsd: number): Promise<boolean> {
-    const spent = await this.calls.platformSpendSince(highlightUtcDayStart(new Date()));
-    const total =
-      spent.knownMicroUsd + BigInt(spent.unknownCalls) * HIGHLIGHT_PLATFORM_UNKNOWN_COST_MICRO_USD;
-    return total >= BigInt(budgetMicroUsd);
+  /** The job's pinned plan decides the bucket, so a plan change mid-job moves nothing. */
+  bucketOf(planSlug: string | null): HighlightBudgetBucket {
+    return isHighlightPlatformPaidPlan(planSlug)
+      ? HighlightBudgetBucket.FREE
+      : HighlightBudgetBucket.PAID;
+  }
+
+  async reserve(reservation: HighlightBudgetReservation): Promise<HighlightBudgetOutcome> {
+    return this.ledger.claim({
+      ...reservation,
+      freeJob: reservation.bucket === HighlightBudgetBucket.FREE,
+      capMicroUsd: await this.capOf(reservation.bucket),
+      since: highlightUtcDayStart(new Date()),
+    });
+  }
+
+  settle(idempotencyKey: string, facts: HighlightBudgetSettlement): Promise<void> {
+    return this.ledger.settle(idempotencyKey, facts);
+  }
+
+  /** For a reservation whose call was never made. */
+  discard(idempotencyKey: string): Promise<void> {
+    return this.ledger.remove(idempotencyKey);
+  }
+
+  /** A check without a reservation, for spend that is recorded afterwards (speech-to-text). */
+  async isSpent(bucket: HighlightBudgetBucket): Promise<boolean> {
+    const spent = await this.ledger.spentMicroUsd(
+      bucket === HighlightBudgetBucket.FREE,
+      highlightUtcDayStart(new Date()),
+    );
+    return spent >= (await this.capOf(bucket));
+  }
+
+  private async capOf(bucket: HighlightBudgetBucket): Promise<bigint> {
+    const { config } = await this.policy.active();
+    return BigInt(
+      bucket === HighlightBudgetBucket.FREE
+        ? (config.platformFreeDailyBudgetMicroUsd ?? HIGHLIGHT_DEFAULT_FREE_DAILY_BUDGET_MICRO_USD)
+        : config.platformDailyBudgetMicroUsd,
+    );
   }
 }

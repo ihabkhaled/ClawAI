@@ -9,6 +9,8 @@ import { HighlightTranscriptionClient } from '../../analysis/clients/highlight-t
 import type { HighlightTranscriptionOutcome } from '../../analysis/types/highlight-analysis.types';
 import { HIGHLIGHT_RESEARCH_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import type { ResearchPort } from '../../contracts/ports/highlight-research.port';
+import { HighlightPlatformBudgetService } from '../../models/services/highlight-platform-budget.service';
+import { HighlightTranscriptionOutcomeKind } from '../../analysis/enums/highlight-transcription-outcome-kind.enum';
 import type { HighlightResearchNoteInput } from '../../contracts/types/highlight-research.types';
 import {
   HIGHLIGHT_GATEWAY_MAX_SEARCHES_PER_JOB,
@@ -31,8 +33,9 @@ import { HighlightGatewayLeaseManager } from './highlight-gateway-lease.manager'
 
 /**
  * Web search and speech-to-text for a running job. Both are platform-paid, so each job has a count
- * ceiling; the search client sanitizes the query again, and the speech route forwards only a WAV
- * chunk under a request id the API builds.
+ * ceiling, and speech also stops at the job's daily cap (Free or not); the search client sanitizes
+ * the query again, and the speech route forwards only a WAV chunk under a request id the API builds.
+ * A search has no known cost, so it counts against no cap.
  */
 @Injectable()
 export class HighlightGatewaySourceManager {
@@ -42,6 +45,7 @@ export class HighlightGatewaySourceManager {
     private readonly leases: HighlightGatewayLeaseManager,
     private readonly counter: HighlightGatewayCounterService,
     private readonly transcription: HighlightTranscriptionClient,
+    private readonly budget: HighlightPlatformBudgetService,
     @Inject(HIGHLIGHT_RESEARCH_PORT) private readonly research: ResearchPort,
   ) {}
 
@@ -84,6 +88,12 @@ export class HighlightGatewaySourceManager {
       chunks * HIGHLIGHT_GATEWAY_SPEECH_ATTEMPTS_PER_CHUNK,
     );
     if (!isAllowed) throw highlightScopeRefusal('the job used its speech ceiling');
+    // Its cost is recorded after the call, so this is a check, not a reservation: calls already
+    // in flight may pass the cap by their own cost.
+    if (await this.budget.isSpent(this.budget.bucketOf(job.planSlug))) {
+      this.logger.error(`the daily budget is spent, no speech call jobId=${job.id}`);
+      return { kind: HighlightTranscriptionOutcomeKind.TRANSIENT };
+    }
     const requestId = `${HIGHLIGHT_STT_REQUEST_PREFIX}:${job.id}:${String(body.seq)}`;
     return this.transcription.transcribe(wav, requestId, signal);
   }

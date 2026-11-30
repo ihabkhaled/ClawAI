@@ -45,14 +45,14 @@ export function fakeGatewayPrisma(
     },
     highlightProviderCost: {
       ...base['highlightProviderCost'],
-      // The gateway counts a job's model calls; the budget counts calls of unknown cost today.
-      count: async ({ where }: { where: { jobId?: string; stage?: { not: string } } }) =>
-        where.jobId === undefined
-          ? 0
+      // The gateway counts a job's model calls; the daily caps use the money table's own count
+      // and aggregate.
+      count: async (args: { where: { jobId?: string; stage?: { not: string } } }) =>
+        args.where.jobId === undefined
+          ? (money.providerCosts.api()['count'] as (given: unknown) => Promise<number>)(args)
           : money.providerCosts.rows.filter(
-              (row) => row['jobId'] === where.jobId && row['stage'] !== where.stage?.not,
+              (row) => row['jobId'] === args.where.jobId && row['stage'] !== args.where.stage?.not,
             ).length,
-      aggregate: async () => ({ _sum: { costMicroUsd: 0n } }),
     },
     highlightTombstone: {
       findUnique: async ({ where }: { where: { jobId: string } }) =>

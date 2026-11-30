@@ -1,7 +1,7 @@
 import {
   HighlightModelApiStyle,
   type HighlightNumberBound,
-  type HighlightPolicyConfig,
+  type HighlightPolicySettings,
 } from '@claw/shared-types';
 import { z } from 'zod';
 
@@ -18,7 +18,7 @@ import {
 import { highlightPolicyRuleIssues } from '../utilities/highlight-policy-rules.utility';
 import { wholeNumberBetween } from '../utilities/highlight-policy-number.utility';
 
-const { global, plan } = HIGHLIGHT_POLICY_BOUNDS;
+const { global, plan, added } = HIGHLIGHT_POLICY_BOUNDS;
 const within = (bound: HighlightNumberBound): z.ZodNumber =>
   wholeNumberBetween(bound.min, bound.max);
 
@@ -80,14 +80,17 @@ const policyShapeSchema = z.strictObject({
   youtubeDailyInsertCap: within(global.youtubeDailyInsertCap),
   userDailyUploadCap: within(global.userDailyUploadCap),
   platformModelChains: z.strictObject({ vision: modelChainSchema, text: modelChainSchema }),
+  // Added after version 1 and never written on their own: an older server refuses unknown keys.
+  platformFreeDailyBudgetMicroUsd: within(added.platformFreeDailyBudgetMicroUsd).optional(),
+  probesPerUserPerDay: within(added.probesPerUserPerDay).optional(),
 });
 
 /**
  * `HighlightPolicyVersion.config`. The annotation pins the schema to the shared type: a key added to
- * HighlightPolicyConfig and not here stops the compile. Every object is strict, so an unknown key is
+ * HighlightPolicySettings and not here stops the compile. Every object is strict, so an unknown key is
  * refused instead of silently dropped.
  */
-export const highlightPolicySchema: z.ZodType<HighlightPolicyConfig> =
+export const highlightPolicySchema: z.ZodType<HighlightPolicySettings> =
   policyShapeSchema.superRefine((config, ctx) => {
     for (const found of highlightPolicyRuleIssues(config)) {
       ctx.addIssue({ code: 'custom', path: found.path, message: found.message });

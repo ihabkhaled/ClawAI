@@ -2,7 +2,7 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { EventPattern } from '@claw/shared-types';
 import { hashPassword } from '@common/utilities';
-import { BanDurationUnit, UserRole } from '../../../common/enums';
+import { BanDurationUnit } from '../../../common/enums';
 import { SuperAdminMutationScope } from '../../../common/enums/super-admin-mutation-scope.enum';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import { AbuseSuspensionService } from '../../abuse-defense/services/abuse-suspension.service';
@@ -57,10 +57,7 @@ export class UserAdminActionsService {
       );
     }
     this.usersService.assertMutable(user, actorId, SuperAdminMutationScope.BAN);
-    await this.usersService.assertSuperAdminActorForAdminMutation(
-      actorId,
-      user.role === UserRole.ADMIN,
-    );
+    await this.usersService.assertSuperAdminForAdminTarget(user, actorId);
 
     const now = new Date();
     const bannedUntil = computeBannedUntil(dto.unit, dto.amount, now);
@@ -87,10 +84,7 @@ export class UserAdminActionsService {
     const user = await this.usersRepository.findById(id);
     if (!user) throw new EntityNotFoundException('User', id);
     this.usersService.assertMutable(user, actorId, SuperAdminMutationScope.BAN);
-    await this.usersService.assertSuperAdminActorForAdminMutation(
-      actorId,
-      user.role === UserRole.ADMIN,
-    );
+    await this.usersService.assertSuperAdminForAdminTarget(user, actorId);
     if (user.bannedAt === null) {
       throw new BusinessException(
         'This account is not banned',
@@ -129,10 +123,7 @@ export class UserAdminActionsService {
       );
     }
     this.usersService.assertMutable(user, actorId, SuperAdminMutationScope.TEMPORARY_PASSWORD);
-    await this.usersService.assertSuperAdminActorForAdminMutation(
-      actorId,
-      user.role === UserRole.ADMIN,
-    );
+    await this.usersService.assertSuperAdminForAdminTarget(user, actorId);
 
     const password = dto.mode === 'GENERATE' ? generateStrongPassword() : dto.password;
     const strength = validatePasswordStrength(password);

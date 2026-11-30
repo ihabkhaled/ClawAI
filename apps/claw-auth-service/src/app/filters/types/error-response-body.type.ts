@@ -19,5 +19,13 @@ export interface ErrorResponseBody {
   // for SIGNUP_TEMPORARILY_LIMITED, the wait that is also sent as Retry-After.
   field?: string;
   retryAfterSeconds?: number;
+  // Thread budget refusals (THREAD_ALLOWANCE_UNAVAILABLE, FEATURE_*): which feature or allowance,
+  // why, how much of it is used and, for a plan refusal, whether to offer an upgrade (LOCKED).
+  feature?: string;
+  reason?: string;
+  featureState?: string;
+  used?: number;
+  limit?: number;
+  window?: string | null;
   timestamp: string;
 }

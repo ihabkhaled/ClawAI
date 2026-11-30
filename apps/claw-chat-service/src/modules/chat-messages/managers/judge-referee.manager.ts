@@ -32,6 +32,7 @@ import {
   CRITIC_CLOUD_MODELS,
   CRITIC_LOCAL_MODEL,
   CRITIC_MODEL_REFUSED_SUMMARY,
+  CRITIC_NO_ALLOWED_MODEL_SUMMARY,
   CRITIC_PARSE_FAILURE_SCORE,
   CRITIC_PARSE_FAILURE_SUMMARY,
   JUDGE_CONFIDENCE_THRESHOLD,
@@ -120,13 +121,12 @@ export class JudgeRefereeManager {
     // from CRITIC_CLOUD_MODELS and reported it, so the judge panel displayed
     // "ANTHROPIC/claude-sonnet-4" as the critic for a critic that never ran.
     const criticEnabled = config.criticEnabled === true;
-    const criticModelInfo = criticEnabled
-      ? {
-          ...(await this.resolveCriticTarget(response.provider, config)),
-          // No named model means the platform picked the critic (`selectCriticModel`).
-          pickedByUser: (config.criticModel ?? '').trim().length > 0,
-        }
+    const criticTarget = criticEnabled
+      ? await this.resolveCriticTarget(response.provider, config, context.userId)
       : null;
+    // No named model means the platform picked the critic (`selectCriticModel`).
+    const pickedByUser = (config.criticModel ?? '').trim().length > 0;
+    const criticModelInfo = criticTarget === null ? null : { ...criticTarget, pickedByUser };
     const criticModelLabel =
       criticModelInfo === null ? null : `${criticModelInfo.provider}/${criticModelInfo.model}`;
     const overrideJudgeModel = threadSettings?.judgeModel ?? null;
@@ -151,14 +151,17 @@ export class JudgeRefereeManager {
     // gets its own active/completed pair on the orchestration timeline so the
     // UI shows which of the two is running, not one merged "verifying" blob —
     // and nothing is emitted for the critic step when it is disabled.
-    const criticEvaluation = await this.runCriticEvaluation(
-      criticModelInfo,
-      response,
-      context,
-      config,
-      payload.threadId,
-      deliveryRecords,
-    );
+    const criticEvaluation =
+      criticEnabled && criticModelInfo === null
+        ? this.buildUnavailableCriticEvaluation(config)
+        : await this.runCriticEvaluation(
+            criticModelInfo,
+            response,
+            context,
+            config,
+            payload.threadId,
+            deliveryRecords,
+          );
 
     this.emitReviewStage(
       payload.threadId,
@@ -318,8 +321,10 @@ export class JudgeRefereeManager {
     context: AssembledContext,
     config: JudgeRefereeConfig,
   ): Promise<CriticEvaluation> {
-    const target = await this.resolveCriticTarget(response.provider, config);
-    return this.callCriticWithModel(response, context, config, target);
+    const target = await this.resolveCriticTarget(response.provider, config, context.userId);
+    return target === null
+      ? this.buildUnavailableCriticEvaluation(config)
+      : this.callCriticWithModel(response, context, config, target);
   }
 
   private async callCriticWithModel(
@@ -456,6 +461,20 @@ export class JudgeRefereeManager {
       summary: '',
       requested: false,
       parseFailed: false,
+      category: config.category ?? 'generic',
+      model: '',
+      latencyMs: 0,
+    };
+  }
+
+  /** The critic was asked for but no automatic model is the user's to use: said plainly, never faked. */
+  private buildUnavailableCriticEvaluation(config: JudgeRefereeConfig): CriticEvaluation {
+    return {
+      feedback: [],
+      score: CRITIC_PARSE_FAILURE_SCORE,
+      summary: CRITIC_NO_ALLOWED_MODEL_SUMMARY,
+      requested: true,
+      parseFailed: true,
       category: config.category ?? 'generic',
       model: '',
       latencyMs: 0,
@@ -832,7 +851,8 @@ export class JudgeRefereeManager {
   async resolveCriticTarget(
     generatorProvider: string,
     config: JudgeRefereeConfig,
-  ): Promise<{ provider: string; model: string }> {
+    userId = '',
+  ): Promise<{ provider: string; model: string } | null> {
     const userSelected = config.criticEnabled === true ? (config.criticModel ?? '').trim() : '';
     if (userSelected.length > 0) {
       const parsed: ParsedJudgeModel = parseJudgeModel(userSelected);
@@ -846,22 +866,38 @@ export class JudgeRefereeManager {
       const localModel = parsed.model.length > 0 ? parsed.model : CRITIC_LOCAL_MODEL;
       return { provider: OLLAMA_PROVIDER, model: await this.resolveModel(localModel) };
     }
-    return this.selectCriticModel(generatorProvider, config.isLocalOnly);
+    return this.selectCriticModel(generatorProvider, config.isLocalOnly, userId);
   }
 
+  /**
+   * The automatic critic: the first cloud critic of another provider that the user's plan allows, else the
+   * installed local default when the plan allows it, else none. It may charge the user, so it is checked like a
+   * pick of theirs (`mayPlatformReviewWith`).
+   */
   async selectCriticModel(
     generatorProvider: string,
     isLocalOnly: boolean,
-  ): Promise<{ provider: string; model: string }> {
-    if (isLocalOnly) {
-      return { provider: OLLAMA_PROVIDER, model: await this.resolveModel(CRITIC_LOCAL_MODEL) };
+    userId = '',
+  ): Promise<{ provider: string; model: string } | null> {
+    const cloud = isLocalOnly
+      ? []
+      : CRITIC_CLOUD_MODELS.filter((entry) => entry.provider !== generatorProvider);
+    for (const candidate of cloud) {
+      if (await this.mayPlatformUse(userId, candidate)) {
+        return candidate;
+      }
     }
+    const model = await this.resolveModel(CRITIC_LOCAL_MODEL);
+    const local = { provider: OLLAMA_PROVIDER, model };
+    return model !== 'AUTO' && (await this.mayPlatformUse(userId, local)) ? local : null;
+  }
 
-    const available = CRITIC_CLOUD_MODELS.find((c) => c.provider !== generatorProvider);
-
-    return (
-      available ?? { provider: OLLAMA_PROVIDER, model: await this.resolveModel(CRITIC_LOCAL_MODEL) }
-    );
+  // Without the access service nothing can be proven allowed, so nothing automatic is used.
+  private async mayPlatformUse(
+    userId: string,
+    target: { provider: string; model: string },
+  ): Promise<boolean> {
+    return (await this.accessControlService?.mayPlatformReviewWith(userId, target)) === true;
   }
 
   private async resolveModel(model: string): Promise<string> {

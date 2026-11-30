@@ -30,7 +30,29 @@ export const openAICompatibleModelEntrySchema = z.object({
   // OpenRouter publishes USD PER TOKEN as decimal strings; read as text so the
   // money path stays integer (see usd-per-token-price.utility).
   pricing: z
-    .object({ prompt: priceText, completion: priceText, input_cache_read: priceText })
+    .object({
+      prompt: priceText,
+      completion: priceText,
+      input_cache_read: priceText,
+      // Per token as well: audio input, cached audio input, image OUTPUT.
+      audio: priceText,
+      input_audio_cache: priceText,
+      image_output: priceText,
+      // Long-prompt tiers carry `min_prompt_tokens`; other overrides (time of
+      // day) carry none and are ignored. A shape change must not cost the model
+      // its base price, so a bad list reads as no list.
+      overrides: z
+        .array(
+          z.object({
+            min_prompt_tokens: z.number().int().positive().nullish(),
+            prompt: priceText,
+            completion: priceText,
+            input_cache_read: priceText,
+          }),
+        )
+        .nullish()
+        .catch(undefined),
+    })
     .nullish(),
   tags: stringList,
   supported_parameters: stringList,

@@ -1,4 +1,19 @@
+import { FeatureAccessState } from '@claw/shared-types';
 import { type UserEntitlements } from '../types/entitlements.types';
+
+/** Administrators are always allowed; each service's platform switch still applies. */
+export const ADMIN_FEATURE_ACCESS: UserEntitlements['featureAccess'] = {
+  LIVE_VIDEOS: FeatureAccessState.ENABLED,
+  HIGHLIGHTS: FeatureAccessState.ENABLED,
+  THREAD_GENERATION: FeatureAccessState.ENABLED,
+};
+
+/** An account with no plan includes no feature. */
+export const NO_PLAN_FEATURE_ACCESS: UserEntitlements['featureAccess'] = {
+  LIVE_VIDEOS: FeatureAccessState.HIDDEN,
+  HIGHLIGHTS: FeatureAccessState.HIDDEN,
+  THREAD_GENERATION: FeatureAccessState.HIDDEN,
+};
 
 export const ADMIN_ENTITLEMENT_PLAN: NonNullable<UserEntitlements['plan']> = {
   id: 'admin-unlimited',
@@ -20,6 +35,8 @@ export const ADMIN_ENTITLEMENT_PLAN: NonNullable<UserEntitlements['plan']> = {
     maxInstalledPlugins: null,
     maxUserMcpServers: null,
     maxPluginCallsPerDay: null,
+    maxThreadGenerationsPerMonth: null,
+    maxThreadGenerationsLifetime: null,
   },
   featureGates: {
     allowCompareMode: true,

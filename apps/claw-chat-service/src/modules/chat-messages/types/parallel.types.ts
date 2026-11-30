@@ -1,3 +1,7 @@
+import type {
+  PromisedSearchRecord,
+  SurfacePromisedSearchRun,
+} from './surface-promised-search.types';
 import type { TokenLedgerContext, TokenUsageSource } from '@claw/shared-types';
 import type { CompareJudgeState, ResearchMode } from '../../../common/enums';
 import type { AssembledContext } from './context.types';
@@ -20,6 +24,8 @@ export type CompareLaneSlot = {
   index: number;
   count: number;
   fit: SurfaceFit | undefined;
+  /** The run's facts for finishing a search a lane only promised. */
+  searchRun?: SurfacePromisedSearchRun | undefined;
 };
 
 export type ParallelModelResponse = {
@@ -65,6 +71,8 @@ export type ParallelModelResponse = {
   helperExecutions?: HelperExecution[];
   /** Frame descriptions saved on the lane's message for later turns. */
   videoObservations?: StoredVideoObservations[];
+  /** The lane first only promised a search; whether it then ran. */
+  promisedSearch?: PromisedSearchRecord;
   // Shared enricher transcript persisted on every assistant message produced
   // by this lane. Identical across all lanes by construction — the enricher
   // is invoked ONCE before fan-out and the transcript is replayed onto every

@@ -92,6 +92,8 @@ export type ExecuteOllamaCloudToolCallOptions = {
   timeoutMs: number;
   /** Called immediately before a validated tool request reaches the network. */
   onDispatch?: () => Promise<void>;
+  /** The turn's web Stop: a hosted request in flight is aborted by it. */
+  signal?: AbortSignal | undefined;
 };
 
 // Options for the research-gateway-backed web_search (executeResearchWebSearch, ADR-212).

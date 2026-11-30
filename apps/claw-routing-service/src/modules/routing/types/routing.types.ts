@@ -2,6 +2,7 @@ import type {
   BillingErrorCode,
   NamedModelNoticePayload,
   RequiredModality,
+  RoutingRefusalCode,
   TurnIntentPayload,
 } from '@claw/shared-types';
 import {
@@ -172,7 +173,7 @@ export interface RoutingDecisionResult {
    * Set when routing refused the turn because no model on the plan can answer.
    * The decision is then `UNAVAILABLE/NONE` with an empty fallback chain.
    */
-  routingRefusalCode?: BillingErrorCode;
+  routingRefusalCode?: BillingErrorCode | RoutingRefusalCode;
   /**
    * What this turn asks to be produced (ADR-218): MODEL when the classifier
    * answered, HEURISTIC when keywords decided a generation. Absent = keywords

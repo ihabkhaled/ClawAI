@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import {
   type HighlightConfigResponse,
   HighlightErrorCode,
-  type HighlightPlanPolicy,
   type HighlightPolicyConfig,
   Locale,
 } from '@claw/shared-types';
@@ -17,12 +16,15 @@ import {
   toHighlightLimits,
   unavailableHighlightConfig,
 } from '../utilities/highlight-config.utility';
-import { HighlightAccessService } from './highlight-access.service';
+import { HighlightAccessService } from '../../shared/services/highlight-access.service';
+import type { HighlightCallerAccess } from '../../shared/types/highlight-access.types';
+import { FeatureAccessUnavailableException } from '../../../../common/errors/feature-access.exceptions';
 import { HighlightYoutubeStatusService } from './highlight-youtube-status.service';
 
 /**
- * `GET /highlights/config`. It answers in every state: feature off, plan off, and even when the
- * policy or the plan lookup fails, where it says the feature is not available and why.
+ * `GET /highlights/config`. It answers in every state: feature off, access refused (`accessAllowed`
+ * and `reason`), and even when the policy or the account service cannot be read, where it says the
+ * feature is not available and why.
  */
 @Injectable()
 export class HighlightConfigService {
@@ -36,6 +38,9 @@ export class HighlightConfigService {
     try {
       return await this.build(userId);
     } catch (error: unknown) {
+      if (error instanceof FeatureAccessUnavailableException) {
+        return unavailableHighlightConfig(HighlightErrorCode.HIGHLIGHT_POLICY_UNAVAILABLE);
+      }
       if (!(error instanceof HighlightError)) throw error;
       return unavailableHighlightConfig(error.code);
     }
@@ -43,7 +48,8 @@ export class HighlightConfigService {
 
   private async build(userId: string): Promise<HighlightConfigResponse> {
     const active = await this.access.requireActivePolicy();
-    const { plan, planSlug } = await this.access.callerPlan(userId, active);
+    const caller = await this.access.callerAccess(userId, active);
+    const { plan, planSlug, decision } = caller;
     const featureAvailable = this.access.featureAvailable(active.config);
     const [used, youtubeUpload] = await Promise.all([
       this.jobs.monthlyJobsSince(userId, highlightUsageWindow(new Date()).monthStart),
@@ -51,8 +57,10 @@ export class HighlightConfigService {
     ]);
     return {
       featureAvailable,
-      planAllowed: featureAvailable && plan.enabled,
-      refusal: this.refusal(featureAvailable, plan),
+      planAllowed: this.planAllowed(caller),
+      accessAllowed: decision.allowed,
+      reason: decision.reason,
+      refusal: this.refusal(featureAvailable, caller),
       policyVersion: active.version,
       limits: toHighlightLimits(active.config, plan, used, planSlug),
       categoryPacks: HIGHLIGHT_CATEGORY_PACKS.map((view) => ({
@@ -66,9 +74,17 @@ export class HighlightConfigService {
     };
   }
 
-  private refusal(featureAvailable: boolean, plan: HighlightPlanPolicy): HighlightErrorCode | null {
+  /** Whether this caller may create a job: access, and a plan row that does not refuse it. */
+  private planAllowed({ decision, plan, isAdmin }: HighlightCallerAccess): boolean {
+    return decision.allowed && (plan.enabled || isAdmin);
+  }
+
+  private refusal(
+    featureAvailable: boolean,
+    caller: HighlightCallerAccess,
+  ): HighlightErrorCode | null {
     if (!featureAvailable) return HighlightErrorCode.HIGHLIGHT_FEATURE_DISABLED;
-    return plan.enabled ? null : HighlightErrorCode.HIGHLIGHT_PLAN_NOT_ALLOWED;
+    return this.planAllowed(caller) ? null : HighlightErrorCode.HIGHLIGHT_PLAN_NOT_ALLOWED;
   }
 
   private approvals(config: HighlightPolicyConfig): HighlightApprovalDefaults {

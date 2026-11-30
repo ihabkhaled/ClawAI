@@ -9,6 +9,7 @@ export const highlightChatReplySchema = z.object({
   outputTokens: tokenCount.optional(),
   clamped: z.boolean().default(false),
   costMicroUsd: tokenCount.optional(),
+  platformPaid: z.boolean().default(false),
 });
 
 /** chat-service error body. */

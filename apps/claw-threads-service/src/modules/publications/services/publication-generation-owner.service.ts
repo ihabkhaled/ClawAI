@@ -8,6 +8,7 @@ import {
   PUBLICATION_NOT_FOUND_MESSAGE,
   RETRYABLE_GENERATION_JOB_STATUSES,
 } from '../constants/publication-generation-owner.constants';
+import { ThreadGenerationAccessService } from '../../generation-access/services/thread-generation-access.service';
 import type { RetryThreadGenerationDto } from '../dto/retry-thread-generation.dto';
 import { PublicationsRepository } from '../repositories/publications.repository';
 import type {
@@ -31,6 +32,7 @@ export class PublicationGenerationOwnerService {
     private readonly preflight: GenerationPreflightService,
     private readonly activeCap: GenerationActiveCapService,
     private readonly gate: GenerationStartGate,
+    private readonly access: ThreadGenerationAccessService,
     @Optional() private readonly healingPool?: HealingPoolService,
   ) {}
 
@@ -70,7 +72,9 @@ export class PublicationGenerationOwnerService {
     ownerId: string,
     input: RetryThreadGenerationDto,
   ): Promise<RetryGenerationResult> {
+    // Ownership first: a stranger still reads 404, whatever their own access is.
     const owned = await this.requireOwned(publicationId, ownerId);
+    await this.access.assertCanGenerate(ownerId);
     if (owned.status !== PublicationStatus.DRAFT) {
       throw new ConflictException('Only a draft generation can be retried');
     }
@@ -90,17 +94,13 @@ export class PublicationGenerationOwnerService {
     ownerId: string,
     input: RetryThreadGenerationDto,
   ): Promise<{ jobId: string; status: string }> {
-    try {
-      const healing = await this.healingPool?.forOwner(ownerId);
-      return await this.generation.retry(
-        previousJobId,
-        ownerId,
-        { ...input, idempotencyKey: scopedIdempotencyKey(ownerId, input.idempotencyKey) },
-        healing,
-      );
-    } catch (error: unknown) {
-      throw (await this.preflight.explainBudgetDenial(ownerId, error)) ?? error;
-    }
+    const healing = await this.healingPool?.forOwner(ownerId);
+    return this.generation.retry(
+      previousJobId,
+      ownerId,
+      { ...input, idempotencyKey: scopedIdempotencyKey(ownerId, input.idempotencyKey) },
+      healing,
+    );
   }
 
   private async attachRetry(

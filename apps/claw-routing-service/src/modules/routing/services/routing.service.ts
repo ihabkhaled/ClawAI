@@ -92,6 +92,7 @@ import type {
 } from '../types/routing-education.types';
 import { parseAttachmentModality } from '../utilities/attachment-modality.utility';
 import { parsePreviousTurnKind } from '../utilities/turn-intent.utility';
+import { mustStayOnPremise } from '../utilities/local-only-routing.utility';
 
 @Injectable()
 export class RoutingService implements OnModuleInit {
@@ -860,6 +861,9 @@ export class RoutingService implements OnModuleInit {
 
     this.logRoutingDecision(messageId, threadId, decision);
     this.publishMessageRoutedEvent(messageId, threadId, decision, fallback, messageContent);
+
+    // A local-only prompt is handed to no analyzer or planner: their router model may be hosted.
+    if (mustStayOnPremise(decision)) return;
 
     // Phase 2 shadow — fire-and-forget. Analyzer runs in the background,
     // patches semantic_analysis on the decision row when done. Failures

@@ -1,3 +1,4 @@
+import type { HighlightAdminUserUsage } from '@claw/shared-types';
 import type { z } from 'zod';
 
 import type { Prisma } from '../../../../generated/prisma';
@@ -30,4 +31,20 @@ export type HighlightAdminCounts = {
   storedBytes: bigint;
   youtubeInsertsToday: number;
   providerCostTodayMicroUsd: bigint;
+  freeProviderCostTodayMicroUsd: bigint;
 };
+
+/** What the database holds about one user's use of Highlight Studio. */
+export type HighlightAdminUserCounts = {
+  jobsLast24Hours: number;
+  activeJobs: number;
+  storedClipBytes: bigint;
+  platformCostThisMonthMicroUsd: bigint;
+  recentJobs: HighlightAdminJobRow[];
+};
+
+/** The plan half of the per-user view; every field is null when the plan is unknown. */
+export type HighlightAdminUserPlan = Pick<
+  HighlightAdminUserUsage,
+  'planKnown' | 'planSlug' | 'accessAllowed' | 'reason' | 'limits'
+>;

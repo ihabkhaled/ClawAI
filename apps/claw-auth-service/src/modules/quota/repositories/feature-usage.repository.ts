@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { type FeatureCapReservation } from '../types/quota.types';
+import {
+  type FeatureCap,
+  type FeatureCapReservation,
+  type FeatureCapsReservation,
+  type FeatureHoldInput,
+} from '../types/quota.types';
 import {
   type FeatureUsageRecord,
   FeatureUsageState,
@@ -44,9 +49,21 @@ export class FeatureUsageRepository {
     });
   }
 
-  // Count and write happen in one transaction under a per-(user, feature) advisory
+  /** One cap over the run's own period; `limit: null` means uncapped. */
+  async reserveWithinLimit(
+    params: FeatureHoldInput & { limit: number | null },
+  ): Promise<FeatureCapReservation> {
+    const { limit, ...hold } = params;
+    const caps =
+      limit === null ? [] : [{ limit, window: hold.window, where: { periodKey: hold.periodKey } }];
+    const outcome = await this.reserveWithinCaps(hold, caps);
+    return outcome.held ? outcome : { held: false, used: outcome.used };
+  }
+
+  // Counts and write happen in one transaction under a per-(user, feature) advisory
   // lock, so two concurrent reservations cannot both read "under the cap" and both
-  // insert. The lock is released at commit. `limit: null` means uncapped.
+  // insert. The lock is released at commit. Caps are checked in order and the first
+  // full one is reported; no cap means uncapped.
   //
   // Retry semantics, keyed by requestId:
   //  - RESERVED or CONSUMED row: returned as is, with no cap check. The retry is the
@@ -54,15 +71,10 @@ export class FeatureUsageRepository {
   //  - RELEASED row: revived to RESERVED, but only after the cap check, since the
   //    freed slot may have been taken meanwhile.
   //  - no row: cap check, then insert.
-  async reserveWithinLimit(params: {
-    userId: string;
-    planId: string | null;
-    feature: PlanFeatureKey;
-    window: PlanFeatureWindow;
-    periodKey: string;
-    requestId: string;
-    limit: number | null;
-  }): Promise<FeatureCapReservation> {
+  async reserveWithinCaps(
+    params: FeatureHoldInput,
+    caps: readonly FeatureCap[],
+  ): Promise<FeatureCapsReservation> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw(
         Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${params.userId}::text || ${params.feature}::text))`,
@@ -79,17 +91,17 @@ export class FeatureUsageRepository {
       if (existing && existing.state !== FeatureUsageState.RELEASED) {
         return { held: true, record: existing };
       }
-      if (params.limit !== null) {
+      for (const cap of caps) {
         const used = await tx.featureUsageRecord.count({
           where: {
             userId: params.userId,
             feature: params.feature,
-            periodKey: params.periodKey,
+            ...cap.where,
             state: { in: [FeatureUsageState.RESERVED, FeatureUsageState.CONSUMED] },
           },
         });
-        if (used >= params.limit) {
-          return { held: false, used };
+        if (used >= cap.limit) {
+          return { held: false, used, cap };
         }
       }
       if (existing) {
@@ -118,6 +130,15 @@ export class FeatureUsageRepository {
         },
       });
       return { held: true, record: created };
+    });
+  }
+
+  /** Reserved or delivered runs matching one cap's filter. */
+  async countWhere(
+    where: { userId: string; feature: PlanFeatureKey } & FeatureCap['where'],
+  ): Promise<number> {
+    return this.prisma.featureUsageRecord.count({
+      where: { ...where, state: { in: [FeatureUsageState.RESERVED, FeatureUsageState.CONSUMED] } },
     });
   }
 

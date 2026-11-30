@@ -32,6 +32,7 @@ import { highlightRetryPatch } from '../utilities/highlight-publication-retry.ut
 import { isHighlightYoutubeText } from '../utilities/highlight-youtube-content.utility';
 import { HighlightPublicationAdmissionService } from './highlight-publication-admission.service';
 import { HighlightPublicationEventService } from './highlight-publication-event.service';
+import { HighlightAccessService } from '../../shared/services/highlight-access.service';
 import { HighlightYoutubeGateService } from './highlight-youtube-gate.service';
 
 /** Cancel (always allowed), retry and the visibility of an upload that has not started. */
@@ -43,6 +44,7 @@ export class HighlightPublicationControlService {
     private readonly sources: HighlightPublishSourceRepository,
     private readonly publications: HighlightPublicationRepository,
     private readonly events: HighlightPublicationEventService,
+    private readonly access: HighlightAccessService,
   ) {}
 
   /** Refused once the last chunk is on its way: YouTube may already have the video. */
@@ -80,6 +82,7 @@ export class HighlightPublicationControlService {
     ) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_YOUTUBE_OUTCOME_UNKNOWN);
     }
+    await this.access.requireNewWork(userId);
     await this.gate.requirePublishing();
     const account = await this.admission.requireAccount(userId, row.accountId);
     const text = await this.retryText(userId, row);
@@ -102,6 +105,7 @@ export class HighlightPublicationControlService {
     visibility: HighlightVisibility,
   ): Promise<HighlightPublicationView> {
     const row = await this.owned(userId, publicationId);
+    await this.access.requireNewWork(userId);
     await this.gate.requirePublishing();
     if (
       isHighlightAutomaticUpload(row) ||

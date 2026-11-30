@@ -235,6 +235,9 @@ export class ProviderStreamExecutor {
       state.cacheCreationPromptTokens =
         fragment.cacheCreationPromptTokens ?? state.cacheCreationPromptTokens;
       state.reasoningTokens = fragment.reasoningTokens ?? state.reasoningTokens;
+      state.audioPromptTokens = fragment.audioPromptTokens ?? state.audioPromptTokens;
+      state.cachedAudioPromptTokens =
+        fragment.cachedAudioPromptTokens ?? state.cachedAudioPromptTokens;
       return;
     }
     if (fragment.kind === 'tool-calls') {
@@ -450,6 +453,12 @@ export class ProviderStreamExecutor {
         ? {}
         : { cacheCreationPromptTokens: state.cacheCreationPromptTokens }),
       reasoningTokens: state.reasoningTokens,
+      ...(state.audioPromptTokens === undefined
+        ? {}
+        : { audioPromptTokens: state.audioPromptTokens }),
+      ...(state.cachedAudioPromptTokens === undefined
+        ? {}
+        : { cachedAudioPromptTokens: state.cachedAudioPromptTokens }),
       finishReason: state.finishReason,
       cancelled: state.cancelled,
       ...(state.toolCalls === undefined ? {} : { toolCalls: state.toolCalls }),

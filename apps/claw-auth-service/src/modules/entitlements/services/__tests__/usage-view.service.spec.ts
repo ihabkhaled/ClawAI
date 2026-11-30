@@ -47,6 +47,9 @@ describe('UsageViewService', () => {
       users as never,
       plans as never,
       features as never,
+      {
+        snapshot: vi.fn().mockResolvedValue({ feature: PlanFeatureKey.THREAD_GENERATION }),
+      } as never,
     );
 
     const result = await service.getForUser('user-1');
@@ -93,6 +96,9 @@ describe('UsageViewService', () => {
       users as never,
       plans as never,
       features as never,
+      {
+        snapshot: vi.fn().mockResolvedValue({ feature: PlanFeatureKey.THREAD_GENERATION }),
+      } as never,
     );
 
     const result = await service.getForUser('user-1');
@@ -125,6 +131,9 @@ describe('UsageViewService', () => {
       users as never,
       plans as never,
       features as never,
+      {
+        snapshot: vi.fn().mockResolvedValue({ feature: PlanFeatureKey.THREAD_GENERATION }),
+      } as never,
     );
 
     const result = await service.getForUser('admin-1');
@@ -134,5 +143,37 @@ describe('UsageViewService', () => {
     expect(result.month).toMatchObject({ used: 321, limit: null, remaining: null });
     expect(plans.findEffectiveForUser).not.toHaveBeenCalled();
     expect(features.evaluate).not.toHaveBeenCalled();
+  });
+});
+
+describe('UsageViewService Thread allowance row', () => {
+  const plan = { id: 'p', maxThreadGenerationsPerMonth: 5, maxThreadGenerationsLifetime: null };
+  const allowanceRow = {
+    feature: PlanFeatureKey.THREAD_GENERATION,
+    allowed: true,
+    limit: 5,
+    used: 1,
+    remaining: 4,
+    window: 'MONTH',
+  };
+
+  it('shows the allowance as it is, whatever the research, judge and critic rules have left', async () => {
+    const evaluate = vi.fn(({ feature }: { feature: string }) =>
+      Promise.resolve({ feature, allowed: false, limit: 0, used: 0, remaining: 0, window: null }),
+    );
+    const snapshot = vi.fn().mockResolvedValue(allowanceRow);
+    const service = new UsageViewService(
+      { sumTotalTokens: vi.fn().mockResolvedValue(0) } as never,
+      { findUserById: vi.fn().mockResolvedValue({ role: 'USER', activePlanId: 'p' }) } as never,
+      { findEffectiveForUser: vi.fn().mockResolvedValue(plan) } as never,
+      { evaluate } as never,
+      { snapshot } as never,
+    );
+
+    const view = await service.getForUser('u1');
+
+    expect(view.features.find((row) => row.feature === 'THREAD_GENERATION')).toEqual(allowanceRow);
+    expect(snapshot).toHaveBeenCalledWith('u1', plan);
+    expect(evaluate.mock.calls.map(([input]) => input.feature)).not.toContain('THREAD_GENERATION');
   });
 });

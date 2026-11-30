@@ -76,7 +76,7 @@ Full request and response shapes: [architecture section 9](../03-architecture/li
   `LIVE_YOUTUBE_HANDLE_UNSUPPORTED`.
 - Every platform except Discord is `SERVER_PULL` while the stream is live and the policy's `serverPullPlatforms`
   lists it (default: all): the server reads the public playlist itself (`ServerPullResolverService`; Twitch natively when
-  `LIVE_TWITCH_CLIENT_ID` is set, everything else through the pinned `yt-dlp` binary), one `PUBLIC` run for every viewer.
+  a client id is set (policy `twitchClientId`, else the `LIVE_TWITCH_CLIENT_ID` env value), everything else through the pinned `yt-dlp` binary), one `PUBLIC` run for every viewer.
   A live link-only platform (TikTok, Rumble, …) becomes `SERVER_PULL` with no embed; offline it stays `LINK_ONLY`. Offline or a
   forbidden token → one more read after 2 s, then `LINK_ONLY` with `SERVER_PULL_UNAVAILABLE`. Resolve does a token call plus one
   playlist fetch (5 s timeouts each). The worker's pin is a host-suffix list (`ttvnw.net`, `live-video.net`). Device
@@ -125,7 +125,7 @@ workers never report: those hosts are not the viewer's choice (a public stream i
   The prod block sets `SEED_ON_START=true` so the entrypoint seeds policy version 1.
 - Images: both Dockerfiles install ffmpeg (Debian package) and build every `@claw/shared-*` package the service declares.
 - Environment: `LIVE_SERVICE_PORT`, `LIVE_SERVICE_URL`, `LIVE_DATABASE_URL`, `PG_LIVE_*`, `LIVE_ALLOW_HTTP_SOURCES`,
-  `LIVE_WORKER_MAX_CONCURRENCY`, `LIVE_TWITCH_CLIENT_ID` (Twitch's native server pull; empty = Twitch goes through yt-dlp), `LIVE_ROLE` (set per container by compose, default `api`), the shared `ENCRYPTION_KEY` (optional here, 64 hex characters when set) and the shared `REDIS_URL`, `RABBITMQ_URL`, `AUTH_SERVICE_URL`, `CHAT_SERVICE_URL`,
+  `LIVE_WORKER_MAX_CONCURRENCY`, `LIVE_TWITCH_CLIENT_ID` (kept for one release as the fallback of the policy's `twitchClientId`; both empty = Twitch goes through yt-dlp), `LIVE_ROLE` (set per container by compose, default `api`), the shared `ENCRYPTION_KEY` (optional here, 64 hex characters when set) and the shared `REDIS_URL`, `RABBITMQ_URL`, `AUTH_SERVICE_URL`, `CHAT_SERVICE_URL`,
   `CONNECTOR_SERVICE_URL`, `FILE_SERVICE_URL`, `FILE_GENERATION_SERVICE_URL`
   (see [environment-variables](../06-data/environment-variables.md)).
 - Production runs this one image as four containers: `live-service` (`LIVE_ROLE=api`), `highlight-worker`
@@ -371,14 +371,19 @@ platform model chains: vision Gemini `gemini-3.1-flash-lite`, text Ollama `gemma
 
 ### Who may use it (gate rules)
 
-- Permission `HIGHLIGHTS_USE` goes to every user and is added back at each auth boot, so it can never hide or switch the
-  feature off. `ADMIN_HIGHLIGHTS_MANAGE` is ADMIN-only. The switch is the policy.
-- `featureEnabled: false` or `killSwitch` blocks new work (probe, estimate, create, resume, re-render, publish) and stops
-  running jobs. A user's own job reads, clip downloads (media tokens) and deletes stay allowed, so people can take their
-  clips.
-- `plans[slug].enabled: false` blocks creating new jobs only. A plan slug with no row is refused (fail closed).
-- `GET /highlights/config` always works. The frontend shows the navigation only with `HIGHLIGHTS_USE` and
-  `config.featureAvailable`, and the create form only with `planAllowed`.
+Since 2026-11-30 (ADR-242, section "Feature access" below):
+
+- New work (probe, estimate, model eligibility, create, resume, rights, YouTube connect, publish, retry and visibility,
+  and the check before an upload sends bytes) needs the one feature-access rule: `featureEnabled` and no `killSwitch`
+  for everyone, and for a non-administrator **both** `HIGHLIGHTS_USE` **and** the plan state `ENABLED`.
+  `ADMIN_HIGHLIGHTS_MANAGE` is ADMIN-only.
+- `featureEnabled: false` or `killSwitch` also stops running jobs. Queued and running jobs of a user who lost access
+  finish; they cannot be resumed.
+- A user's own job reads, stream, clip edits, downloads (media tokens), deletes, cancels, upload cancels and channel
+  disconnects need no permission and no plan; they are owner-scoped (a foreign id is a 404).
+- `plans[slug].enabled` is **retired** in favour of the plan state. It stays in the policy so an older image reads every
+  version, and it can only refuse creating a job (never an administrator's). A plan slug with no row is still refused.
+- `GET /highlights/config` always works and answers `accessAllowed` and `reason`.
 
 **Plan limits** (`POST /highlights/jobs`, under a per-user lock): jobs running at once, jobs per UTC day, jobs per
 calendar month and stored clip bytes. The daily limit counts every job, deleted ones too. The monthly limit counts
@@ -674,25 +679,28 @@ was above the wallet debit, and the pick list showed models the estimate would r
 ### Before switching on (2026-11-30, owner decisions and pre-launch gaps)
 
 **Free: ClawAI pays the picks.** A job whose pinned plan is `free` (`isHighlightPlatformPaidPlan`) sends judge and
-copy calls to `HighlightPlatformPickManager`, never to chat: no wallet hold, no daily token quota read or counted,
-nothing added to `charged_micro_usd`. The connector's own key calls the provider with the request style a policy chain
-already uses for it (`highlightPlatformStyle`), so **a Free user may pick only providers the policy's chains name**
-(seed: `GEMINI`, `OLLAMA`); admission refuses the rest as not allowed. An administrator opens a provider by adding it
-to a chain. Free picks are capped at `minPickedModels` (3). Before each dial the pick is re-admitted (plan, exposure,
-own price, vision). No failure pauses the job. Each dial writes a `highlight_provider_costs` row
-(`pick:<requestId>#<uuid>`); the replay record stores `charged 0`. The estimate asks a Free user for nothing.
+copy calls to `HighlightPlatformPickManager`, which asks chat's internal generate with `platformPaid: true`: no wallet
+hold, no daily token quota read or counted, nothing added to `charged_micro_usd`, and **any provider the Free plan
+allows** (chat re-checks the pick on every call). Free picks are capped at `minPickedModels` (3). Before each dial the
+pick is re-admitted (plan, exposure, own price, vision) and its maximum is reserved against the Free daily cap. No
+failure pauses the job. Each dial writes a `highlight_provider_costs` row (`pick:<requestId>#<uuid>`), priced by
+live-service from the reported tokens (chat names no cost); the replay record stores `charged 0` (chat keeps no replay
+for these calls). The estimate asks a Free user for nothing.
 
 What bounds the platform's spend on Free:
 
-| Bound                       | Value (seed)                                                                                                        |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Per account                 | 1 job a month (a job that failed because of our error does not count), 3 a day (all count), 1 at a time             |
-| Per job                     | 15 minutes, 3 clips, 720p, 3 picks; each request id dialled at most 3 times, and again at most 3 times for a repair |
-| All accounts together       | `platformDailyBudgetMicroUsd` (20 USD a UTC day) stops platform model calls; 1 job at a time (`maxActiveJobs`)      |
-| Probes                      | 60 a user a UTC day, 6 a minute                                                                                     |
-| Not stopped by the budget   | speech to text and web search (pre-existing: failed speech and searches are not even recorded)                      |
-| Known overshoot             | the budget is checked before a call, so calls in flight pass it by their own cost                                   |
-| **Open risk for the owner** | the budget is shared: enough Free jobs in a day stop the platform calls of PAID jobs too (`HIGHLIGHT_CAPACITY`)     |
+| Bound                      | Value (seed)                                                                                                        |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Per account                | 1 job a month (a job that failed because of our error does not count), 3 a day (all count), 1 at a time             |
+| Per job                    | 15 minutes, 3 clips, 720p, 3 picks; each request id dialled at most 3 times, and again at most 3 times for a repair |
+| All Free accounts together | their own daily cap (`platformFreeDailyBudgetMicroUsd`, 5 USD a UTC day); paid jobs never count against it          |
+| All other jobs together    | `platformDailyBudgetMicroUsd` (20 USD a UTC day); Free use never counts against it                                  |
+| Probes                     | `probesPerUserPerDay` (60) a user a UTC day, 6 a minute                                                             |
+| Counted, not reserved      | speech to text: checked against the cap before each call, its cost recorded after (calls in flight can pass it)     |
+| Not counted by any cap     | web search (research-service names no cost; at most 40 searches a job). Failed speech calls are not recorded        |
+
+The table above and the paragraph before it were rewritten on 2026-11-30: a Free job's picks now go through chat
+(see "Feature access" below).
 
 **What users see as spent** is `walletChargeMicroUsd`: the total of the `CONSUMPTION` rows in auth's ledger under the
 job's own hold ids (`POST internal/credit/job-debits`, `HighlightWalletChargeService`), the same debits the user's
@@ -714,8 +722,8 @@ maximums included) is shown to nobody as spend; the admin list calls it "Counted
   grant's token is now destroyed after 6 days, inside the 7-day deletion rule (III.D.2).
 - Consent: `consent_version` and `consented_at` were already stored; `consented_at` is now when the user accepted (the
   start of the sign-in), not when Google came back.
-- 60 source probes per user per UTC day (`HIGHLIGHT_DAILY_PROBE_LIMIT`, 429; Redis `claw:highlight:probes:<day>:<user>`;
-  an unavailable counter refuses).
+- Source probes per user per UTC day: policy `probesPerUserPerDay`, 60 when unset (`HIGHLIGHT_DAILY_PROBE_LIMIT`, 429;
+  Redis `claw:highlight:probes:<day>:<user>`; an unavailable counter refuses).
 - `POST /highlights/models/eligibility` (1 to 200 models, 30 a minute) answers the same admission as estimate and
   create; the picker shows only what it accepts, plan refusals locked.
 - `GET /highlights/admin/policy` sends `bounds` (`HIGHLIGHT_POLICY_BOUNDS`, which the schema is built from).
@@ -726,3 +734,82 @@ Test corpus and runner for the owner's "more than 10 videos on different platfor
 [highlight-studio-test-corpus](../09-testing/highlight-studio-test-corpus.md) and `scripts/qa/live-highlight-studio.mjs`.
 It stops with "Highlight Studio is not deployed here" (exit 2) until the routes exist. Evidence for the contracts:
 `docs/qa-evidence/2026-11-29-highlight-contracts.md`.
+
+## Feature access, per-plan limits and the platform caps (2026-11-30)
+
+Rule and contract: [ADR-242](../13-adr/adr-242-one-feature-access-rule-and-a-monthly-thread-allowance.md).
+`allowed = platformOpen AND (isAdmin OR (role has the permission AND plan state == ENABLED))`; `platformOpen` is
+`featureEnabled` for Live and `featureEnabled` without `killSwitch` for Highlight Studio. It gates **new work only**.
+Every route and its gate is listed, and checked against the controllers, in
+`src/modules/access/__tests__/route-gates.spec.ts`.
+
+**Refusals** (`{ message, errorCode, reason }`): `FEATURE_NOT_PERMITTED` and `FEATURE_NOT_IN_PLAN` (403,
+`reason` `ROLE` | `PLAN_LOCKED` | `PLAN_HIDDEN`), `FEATURE_PLATFORM_CLOSED` (403, administrators too),
+`FEATURE_ACCESS_UNAVAILABLE` (503: auth-service did not answer; never a 403, never a default plan). An auth-service
+that does not send `featureAccess` yet reads as `HIDDEN`, so deploy auth first.
+
+**Live.** `LiveAccessService` asks auth on resolve, session create, approve-credits, language or mode change and
+Enhance (a replay of a stored enhancement needs nothing). A running session (heartbeat, browser audio) uses an answer
+at most 15 s old; when auth cannot be asked, the last good answer holds for **at most 5 minutes**, then heartbeat and
+audio answer 503 (the reaper detaches the silent session after 30 s). A heartbeat that finds access gone detaches the
+session with reason `ACCESS_REVOKED`, settles what was delivered, and answers 200 with state `DETACHED` and
+`accessReason`. History, events, export, delete, close and the beacon close ask nothing.
+`GET /live/config` answers `{ featureAvailable, accessAllowed, reason, limits }` to a denied caller too, and 503 when
+it cannot check. The 403 `FEATURE_PLATFORM_CLOSED` replaces the former 503 `LIVE_DISABLED` for the feature switch;
+the kill switch still answers 503 `LIVE_DISABLED`.
+
+**Bug fixed.** A failed plan lookup used to price a block under the policy's default plan (0 free seconds), so an auth
+outage turned a Free user's included minutes into "credits required". The plan now comes from the same cached answer
+(at most a minute old, or the last good one for 5 minutes); an unknown plan settles nothing (`DEFERRED`, the seconds
+stay pending) and `GET /live/usage` answers 503. Known limit: seconds still pending when a session closes during an
+outage longer than 5 minutes are never billed (the user keeps them).
+
+**Per-plan Live limits** (policy plan rows, both optional): `recordedVideoMaxSeconds` (0 to 43,200; 0 = no recorded
+videos) and `maxConcurrentSessions` (1 to 100). Absent means the platform-wide `recordedVideoMaxSeconds` and
+`maxSessionsPerUser`, so an older policy changes nothing. A platform-wide recorded length of 0 turns recorded videos
+off for everyone. A plan capped **below** the platform-wide length also refuses a video whose length the site does not
+report. The session limit is checked again inside the insert, under a per-user advisory lock.
+
+**Live policy.** `PUT /live/admin/policy` takes `baseVersion`; a stale one is a 409 `POLICY_CONFLICT` and writes
+nothing (checked under a lock; optional for one release). `twitchClientId` (letters and digits, 64 at most) replaces
+`LIVE_TWITCH_CLIENT_ID`; absent or empty falls back to the env value for one release. The Live schema is not strict:
+an older image ignores the new keys, and a policy it publishes drops them.
+`GET /live/admin/users/:userId/usage` (`ADMIN_LIVE_MANAGE`): plan, decision, plan limits, open sessions, this month's
+charges and the last 12 months of free and paid seconds. `planKnown: false` with null fields while auth is down.
+
+**Highlight policy keys, and why a rollback needs care.** `platformFreeDailyBudgetMicroUsd` (default 5,000,000) and
+`probesPerUserPerDay` (default 60, 1 to 10,000) are **optional**, because the policy schema is strict: an older image
+refuses a version that carries a key it does not know, and the feature then fails closed. So nothing writes them: not
+the seeder, not an upgrade. The admin view sends `defaults` and `bounds.added`. Set them only after this release is
+there to stay; before rolling live-service back past it, publish (or roll the policy back to) a version without them.
+
+**Retiring `plans[slug].enabled` (safe order).** The code reads both: the plan state from auth, and the old flag, which
+can only refuse. So there is no order in which a plan opens by itself. (1) For every plan whose policy row has
+`enabled: false`, set the plan's Highlights state to `LOCKED` or `HIDDEN` in the plan editor. (2) Publish a policy with
+every row `enabled: true` (`defaultPlan` stays `false`: a slug with no row has no price). The key stays in the schema;
+a later release removes it.
+
+**Two daily caps on the platform's spend.** Each platform-paid model call first **reserves** its maximum as a
+`highlight_provider_costs` row, under a per-bucket advisory lock, then replaces it with what it cost. The bucket is
+the job's pinned plan: `free` jobs against `platformFreeDailyBudgetMicroUsd`, every other job against
+`platformDailyBudgetMicroUsd`, so **Free use never stops a paid job**. A crash leaves the maximum counted. The cap
+read is the active policy's. Speech-to-text is counted in the same buckets (`free_job`, migration
+`20261130300000_highlight_free_budget`) and checked before each call, not reserved. Web search has no known cost and
+is not counted. `GET /highlights/admin/overview` adds `freeProviderCostTodayMicroUsd`.
+
+**Free picks go through chat** (`platformPaid: true` on `POST /internal/chat/generate`, surface `HIGHLIGHT_MODELS`).
+Refusals asking again cannot change end the pick (not allowed, ended trial, no own price, not vision, retired model,
+too large). Everything else is retried and never pauses; an older chat answers 400 `VALIDATION_FAILED` before dialling.
+A 200 without `platformPaid: true` is not used and counts as unknown cost. **chat must be live before or with
+live-service; roll live back before chat.**
+
+**YouTube waits for keys.** `PUT /highlights/admin/youtube-app` takes `clientId`, a write-only `clientSecret` and
+`enabled` (`redirectUri` optional; only the server's own is accepted). `GET` returns the exact `redirectUri` to copy,
+`configured`, `state` (`NOT_CONFIGURED` | `DISABLED` | `READY`), `missing` (`ENCRYPTION_KEY`, `CLIENT_ID`,
+`CLIENT_SECRET`, `REDIRECT_URI`) and `uploadsEnabledByPolicy`. Until it is configured every publishing route answers
+`HIGHLIGHT_YOUTUBE_NOT_CONFIGURED` and the availability is `NOT_CONFIGURED`, also while the policy's `uploadsEnabled`
+is still false. Uploading needs both the app `enabled` and the policy's `uploadsEnabled`.
+
+**Admin per-user Highlight usage:** `GET /highlights/admin/users/:userId/usage` (`ADMIN_HIGHLIGHTS_MANAGE`): plan,
+decision, plan limits, jobs this month and in 24 hours, active jobs, stored clip bytes, probes today, the platform's
+known cost this month and the last 20 jobs without title, URL or transcript.

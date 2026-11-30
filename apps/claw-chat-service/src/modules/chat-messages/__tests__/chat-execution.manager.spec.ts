@@ -598,6 +598,7 @@ describe('ChatExecutionManager', () => {
     const cancellation = {
       register: vi.fn().mockReturnValue(cancellationController),
       release: releaseCancellation,
+      getController: vi.fn(),
     };
     const cancellableManager = new ChatExecutionManager(
       contextAssembly as unknown as ContextAssemblyManager,

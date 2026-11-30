@@ -1,15 +1,13 @@
 import { CurrentUser } from '@claw/shared-auth';
-import { PermissionGuard, RequirePermissions } from '@claw/shared-entitlements';
-import { type AuthenticatedUser, Permission } from '@claw/shared-types';
-import { Controller, Get, Param, Res, UseGuards } from '@nestjs/common';
+import { type AuthenticatedUser } from '@claw/shared-types';
+import { Controller, Get, Param, Res } from '@nestjs/common';
 import type { Response } from 'express';
 
 import { ZodValidationPipe } from '../../../../app/pipes/zod-validation.pipe';
 import { highlightStreamJobIdSchema } from '../dto/highlight-stream-param.dto';
 import { HighlightSseManager } from '../managers/highlight-sse.manager';
 
-@UseGuards(PermissionGuard)
-@RequirePermissions(Permission.HIGHLIGHTS_USE)
+/** The owner's own job (a foreign id is a 404): reading it needs no feature access. */
 @Controller('highlights/jobs')
 export class HighlightStreamController {
   constructor(private readonly sse: HighlightSseManager) {}

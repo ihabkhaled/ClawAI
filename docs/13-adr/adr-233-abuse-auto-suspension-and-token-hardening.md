@@ -208,6 +208,13 @@ four reporting services run one replica.
 
 ### Open item: chat's pasted links
 
+**Closed 2026-11-30 inside chat-service.** Instead of the DTO field proposed below, chat-service reports the signal
+itself: `PastedLinkAbuseService` reads only the user's typed message, and only when it would open it (research on, or
+a commanded "crawl <url>" in chat, on a plan with research). An address that is internal by name or form, or resolves
+to a non-public IP, posts `SSRF_REFUSED` with source `chat-service` to `/internal/abuse/signals`, at most once a
+minute per user across replicas. The platform's own host is excluded. Quotes, attachments, model output, search
+results, regenerate and edit are never read. The original analysis follows.
+
 The main real-world path, a user pasting an internal URL into chat, is refused by research-service but **not
 counted**, because only chat-service knows which URLs the user typed. The fix is an additive field on the two
 internal research DTOs (for example `userTypedUrls`), filled by chat-service only from the URLs detected in the

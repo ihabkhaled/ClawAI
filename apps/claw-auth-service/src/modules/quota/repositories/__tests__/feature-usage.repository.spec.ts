@@ -20,6 +20,15 @@ type Row = {
   releasedAt: Date | null;
 };
 
+type CountWhere = {
+  userId: string;
+  feature: string;
+  periodKey?: string;
+  window?: string;
+  planId?: { not: null };
+  state: { in: string[] };
+};
+
 type UniqueWhere = {
   userId_feature_requestId: { userId: string; feature: string; requestId: string };
 };
@@ -55,17 +64,15 @@ const buildFake = (options: { enforceLock: boolean; seed?: Row[] }) => {
           ) ?? null
         );
       },
-      count: async ({
-        where,
-      }: {
-        where: { userId: string; feature: string; periodKey: string; state: { in: string[] } };
-      }) => {
+      count: async ({ where }: { where: CountWhere }) => {
         await tick();
         return rows.filter(
           (r) =>
             r.userId === where.userId &&
             r.feature === where.feature &&
-            r.periodKey === where.periodKey &&
+            (where.periodKey === undefined || r.periodKey === where.periodKey) &&
+            (where.window === undefined || r.window === where.window) &&
+            (where.planId === undefined || r.planId !== null) &&
             where.state.in.includes(r.state),
         ).length;
       },
@@ -292,5 +299,73 @@ describe('FeatureUsageRepository.reserveWithinLimit', () => {
         held: true,
       });
     });
+  });
+});
+
+describe('FeatureUsageRepository.reserveWithinCaps (month and lifetime together)', () => {
+  const params = (requestId: string) => ({
+    userId: 'u1',
+    planId: 'free',
+    feature: PlanFeatureKey.THREAD_GENERATION,
+    window: PlanFeatureWindow.LIFETIME,
+    periodKey: '2026-11',
+    requestId,
+  });
+  const caps = (life: number, month: number) => [
+    {
+      limit: life,
+      window: PlanFeatureWindow.LIFETIME,
+      where: { window: PlanFeatureWindow.LIFETIME, planId: { not: null } },
+    },
+    { limit: month, window: PlanFeatureWindow.MONTH, where: { periodKey: '2026-11' } },
+  ];
+  const thread = (overrides: Partial<Row>): Row =>
+    row({
+      feature: PlanFeatureKey.THREAD_GENERATION,
+      window: PlanFeatureWindow.LIFETIME,
+      periodKey: '2026-10',
+      ...overrides,
+    });
+
+  it('lets exactly the lower cap through when twenty arrive at once', async () => {
+    const { repository, rows } = buildFake({ enforceLock: true });
+
+    const outcomes = await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        repository.reserveWithinCaps(params(`c-${i}`), caps(2, 5)),
+      ),
+    );
+
+    expect(outcomes.filter((o) => o.held)).toHaveLength(2);
+    expect(rows).toHaveLength(2);
+  });
+
+  it('counts a lifetime run from an earlier month, and reports that cap', async () => {
+    const { repository } = buildFake({ enforceLock: true, seed: [thread({})] });
+
+    const outcome = await repository.reserveWithinCaps(params('new'), caps(1, 5));
+
+    expect(outcome).toMatchObject({ held: false, used: 1, cap: { window: 'LIFETIME' } });
+  });
+
+  it('does not count a monthly-plan run or an unmetered one against the lifetime', async () => {
+    const seed = [
+      thread({ id: 'paid', requestId: 'p', window: PlanFeatureWindow.MONTH }),
+      thread({ id: 'admin', requestId: 'a', planId: null }),
+    ];
+    const { repository } = buildFake({ enforceLock: true, seed });
+
+    await expect(repository.reserveWithinCaps(params('new'), caps(1, 5))).resolves.toMatchObject({
+      held: true,
+    });
+  });
+
+  it('counts every run of this month against the monthly cap', async () => {
+    const seed = [thread({ window: PlanFeatureWindow.MONTH, periodKey: '2026-11' })];
+    const { repository } = buildFake({ enforceLock: true, seed });
+
+    const outcome = await repository.reserveWithinCaps(params('new'), caps(9, 1));
+
+    expect(outcome).toMatchObject({ held: false, used: 1, cap: { window: 'MONTH' } });
   });
 });

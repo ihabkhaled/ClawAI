@@ -39,19 +39,52 @@ step events yet; a per-step event would replace the polling read inside the watc
 
 `thread_publication_search_docs` is the only source for the Board list and suggest endpoints. A row exists only while the publication passes the public discovery predicate; every state change that can remove visibility (unpublish, revoke, safety change) must delete or update the row in the same transaction. Use the one shared visibility predicate, parameterised SQL only, and the one pure search normaliser for both index and query (never strip marks for Devanagari or Thai). Counters are denormalised: bump them in the existing write paths and let the reconcile job heal drift. Revoke is `POST thread-publications-moderation/publications/:id/revoke`. Board items carry `owner { username, displayName } | null` (named by auth-service, never an id or email; ADR-180). See [service guide](../../docs/04-backend/service-guide-threads.md) and ADR-177.
 
+## Thread generation access (ADR-242)
+
+Creating can be switched off per role or plan. Reading and taking part never can.
+
+- **One gate:** `ThreadGenerationAccessService.assertCanGenerate(ownerId)` (`modules/generation-access/`) runs the shared
+  rule (`resolveEntitlementFeatureAccess`, `THREAD_GENERATION`): administrators always, else the role permission AND the
+  plan state `ENABLED`. A missing `featureAccess` (older auth-service) is HIDDEN, so **deploy auth before this service**.
+  Entitlements are read on every call (`enforceTrial: false`), never cached. Threads has no platform switch of its own.
+- **Gated, before the first write:** start (after the idempotent replay, which still answers its job), retry (after the
+  owner 404), `editRevision` (so an AI accept of a suggestion is gated too and the suggestion stays `PENDING`), safety
+  resolution of a never-reviewed draft (before consents are stored), format preview (before the day's pass is reserved),
+  recommended team (before its cache).
+- **Never gated:** public reading, comments, reactions, viewer, credits, suggestions, reports, views, the Board; owner
+  `mine`, state, progress, stream, review state, cancel, unpublish, delete, export, publishing approved content,
+  declining or hand-accepting a suggestion, hiding or consenting on an already-reviewed draft (no model runs);
+  moderation. None of these reads entitlements, so they work while auth is down.
+- **Refusals** (`{ message, code, statusCode, feature, reason, featureState }`, the fields auth-service sends): 403
+  `FEATURE_NOT_PERMITTED` (role, always `HIDDEN`), 403 `FEATURE_NOT_IN_PLAN` (`LOCKED` = offer an upgrade, `HIDDEN` =
+  show nothing), 503 `FEATURE_ACCESS_UNAVAILABLE` (never a 403, never an assumed plan).
+- **The budget's refusals pass through** both HTTP clients (`budgetRefusalFrom`): the same two 403 codes, and
+  `THREAD_GENERATION_ALLOWANCE_UNAVAILABLE` for a used-up allowance, including the monthly Thread allowance of 0
+  (`feature: THREAD_GENERATION`, `window` `MONTH` or `LIFETIME`). Only that allowance limits a Thread: never gate or
+  explain a Thread from `allowResearchMode`, `allowJudgeMode` or `allowCriticReview`. A 403 that names no cause is
+  `THREAD_GENERATION_NOT_IN_PLAN` with a sentence that names no mode. auth-service owns the meter; do not count
+  Threads here.
+- **A new route** must be added to `app/__tests__/route-access.fixture.ts` with its class, or the inventory spec fails.
+  `feature-access-over-gating.spec.ts` then calls it over real HTTP. **Never** put `@RequirePermissions` on a mixed
+  controller; only moderation controllers carry it. A new path that makes a model write calls the gate first.
+- Specs: `modules/generation-access/__tests__/`, `app/__tests__/`, `budget-refusal.passthrough.spec.ts`.
+  Live (local only): `scripts/qa/live-thread-generation-access.mjs`.
+
 ## Start checks (ADR-174)
 
 `POST /thread-publications/generations` goes controller -> `PublicationGenerationStartService.start`
--> `GenerationPreflightService.assertCanStart` -> `PublicationLifecycleService.enqueueGeneration`.
+-> `ThreadGenerationAccessService.assertCanGenerate` -> `GenerationPreflightService.prepareStart` ->
+`PublicationLifecycleService.enqueueGeneration`.
 The preflight runs before any job, budget or publication exists and never calls a model:
 spend cap >= `MIN_THREAD_SPEND_CAP_MICRO_USD` (10,000, one cent; a retry's `spendCapUsd` has the
-same floor), `THREAD_GENERATION_USE` permission, every provider/model (fallbacks too) known to
+same floor), every provider/model (fallbacks too) known to
 `ModelCatalogClient` (routing-service `context-window` lookup, `known`), and every seat's primary on
 the caller's plan (`isModelAllowedForUsage(..., PRIMARY)`, the chat test). Plan or catalog
 unreadable -> 503 (fail closed). Refusals use `codedErrorBody` = `{ message, code, statusCode, ...own
 request fields }`; codes live in `ThreadGenerationErrorCode`. Never put another user's data, a
 plan list or a secret in a refusal. A missing or foreign source chat thread is `404 Source thread
-not found` (same body); a budget 403 from auth-service maps to `THREAD_GENERATION_NOT_IN_PLAN`.
+not found` (same body); a budget 403 from auth-service that names no cause maps to
+`THREAD_GENERATION_NOT_IN_PLAN` (see "Thread generation access" for the ones that do).
 `CONNECTOR_SERVICE_URL` is the shared `.env` value (default `http://connector-service:4003`); the
 catalog check is an exact match against its public picker catalog, never the routing context-window
 heuristic. The frontend still shows one generic sentence for any 403 on start; mapping these codes to
@@ -62,7 +95,7 @@ Start and retry bodies go through `ZodValidationPipe(schema, ThreadGenerationErr
 ## Atomic, idempotent, capped start and retry (ADR-174 addendum 2026-10-14)
 
 - **Retry runs the same preflight** (`assertCanRetry`: stored seats plus `models[]` overrides,
-  fallbacks included, spend cap, permission). Never add a second path that queues a job without it.
+  fallbacks included, spend cap), after the access gate. Never add a second path that queues a job without both.
 - **One owner request at a time** through `GenerationStartGate` (keyed mutex, 8 queued max, then
   429). It assumes one replica. The gate also lists jobs being attached so the orphan repair skips them.
 - **Idempotency is per owner.** Upstream key = `scopedIdempotencyKey(ownerId, key)`; the hash and a
@@ -132,7 +165,7 @@ Start and retry bodies go through `ZodValidationPipe(schema, ThreadGenerationErr
 
 ## Allowance refusal pass-through (2026-10-14)
 
-`ThreadsGenerationClient.request` maps a 403 that carries `THREAD_ALLOWANCE_UNAVAILABLE` (`generationAllowanceRefusalSchema`) to `THREAD_GENERATION_ALLOWANCE_UNAVAILABLE` with the auth message plus `feature`, `used`, `limit`, `window`. Any other 403 is still `THREAD_GENERATION_NOT_IN_PLAN`. The frontend already maps the new code (`allowanceUnavailable`); it may read the numbers from the body.
+`budgetRefusalFrom` (used by `ThreadsGenerationClient` and `ThreadsFormatClient`) maps a 403 that carries `THREAD_ALLOWANCE_UNAVAILABLE` (`generationAllowanceRefusalSchema`) to `THREAD_GENERATION_ALLOWANCE_UNAVAILABLE` with the auth message plus `feature`, `used`, `limit`, `window`. Any other 403 is still `THREAD_GENERATION_NOT_IN_PLAN`. The frontend already maps the new code (`allowanceUnavailable`); it may read the numbers from the body.
 
 ## Community: threads, votes, mentions, notices (ADR-180, 2026-10-14)
 

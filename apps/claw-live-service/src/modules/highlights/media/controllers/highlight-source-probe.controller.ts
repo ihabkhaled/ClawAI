@@ -1,20 +1,10 @@
-import {
-  Body,
-  Controller,
-  HttpCode,
-  HttpStatus,
-  Post,
-  UseFilters,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Post, UseFilters } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '@claw/shared-auth';
-import { PermissionGuard, RequirePermissions } from '@claw/shared-entitlements';
 import {
   type AuthenticatedUser,
   type HighlightProbeRequest,
   type HighlightProbeResponse,
-  Permission,
 } from '@claw/shared-types';
 
 import { ZodValidationPipe } from '../../../../app/pipes/zod-validation.pipe';
@@ -23,8 +13,6 @@ import { HIGHLIGHT_PROBE_THROTTLE } from '../constants/highlight-source.constant
 import { highlightProbeBodySchema } from '../dto/highlight-source-probe.dto';
 import { HighlightProbeRouteService } from '../services/highlight-probe-route.service';
 
-@UseGuards(PermissionGuard)
-@RequirePermissions(Permission.HIGHLIGHTS_USE)
 @UseFilters(HighlightErrorFilter)
 @Controller('highlights/sources')
 export class HighlightSourceProbeController {

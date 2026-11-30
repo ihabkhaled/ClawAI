@@ -10,6 +10,7 @@ import {
 
 import { LiveErrorCode } from '../../../common/enums/live-error-code.enum';
 import { LiveCapability } from '../../../generated/prisma';
+import { LiveAccessService } from '../../access/services/live-access.service';
 import {
   LIVE_CAPTURE_ACCEPTING_STATES,
   LIVE_CAPTURE_HEARTBEAT_FRESH_MS,
@@ -23,14 +24,15 @@ import { parseCaptureWav, parseChunkStartAt } from '../utilities/live-capture-wa
 /**
  * Browser capture: accepts one tab-audio WAV chunk from the viewer's own browser and queues
  * it for the run's worker. Checks, in order: owner (404), session open (409), source is
- * BROWSER_CAPTURE (422), this session owns the run's audio (409), rate (429), WAV (422),
- * chunk time (422). Media time = X-Chunk-Start-At, end = start + WAV duration.
+ * BROWSER_CAPTURE (422), this session owns the run's audio (409), the owner may still use Live
+ * (403, or 503 after five minutes without an answer), rate (429), WAV (422), chunk time (422). Media time = X-Chunk-Start-At, end = start + WAV duration.
  */
 @Injectable()
 export class LiveCaptureService {
   constructor(
     private readonly targets: LiveCaptureRepository,
     private readonly capture: LiveCaptureManager,
+    private readonly access: LiveAccessService,
   ) {}
 
   async ingest(
@@ -47,6 +49,8 @@ export class LiveCaptureService {
       });
     }
     const runId = this.assertCaptureOwner(target);
+    // Audio is transcribed at the platform's cost: only while the owner may still use Live.
+    await this.access.requireRunning(userId);
     if (!(await this.capture.claimRateSlot(sessionId))) {
       throw new HttpException(
         {

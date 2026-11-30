@@ -1,12 +1,20 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import type { UserEntitlements } from '@claw/shared-entitlements';
-import { PlanModelAccessMode } from '@claw/shared-types';
+import {
+  FeatureAccessState,
+  Permission,
+  PlanModelAccessMode,
+  ProductFeature,
+} from '@claw/shared-types';
 
+import { accessFor } from '../../../generation-access/__tests__/access.fixture';
 import { RecommendedTeamService } from '../recommended-team.service';
 
 const entitlements = {
   userId: 'owner-1',
   isAdmin: false,
+  permissions: [Permission.THREAD_GENERATION_USE],
+  featureAccess: { [ProductFeature.THREAD_GENERATION]: FeatureAccessState.ENABLED },
   modelAccessMode: PlanModelAccessMode.ALLOW_ALL,
   allowedModels: [],
   plan: { name: 'Free', slug: 'free' },
@@ -22,7 +30,7 @@ function setup() {
       ]),
   };
   const service = new RecommendedTeamService(
-    adapter as never,
+    accessFor(adapter),
     catalog as never,
     { forPlan: vi.fn().mockResolvedValue(new Map()) } as never,
   );
@@ -44,20 +52,22 @@ describe('RecommendedTeamService', () => {
     expect(adapter.getEntitlements).toHaveBeenCalledWith('owner-1', { enforceTrial: false });
   });
 
-  it('caches per owner for 60 seconds, then reads again', async () => {
+  it('caches the team per owner for 60 seconds, and reads access on every call', async () => {
     vi.useFakeTimers();
-    const { service, adapter } = setup();
+    const { service, adapter, catalog } = setup();
 
     await service.get('owner-1');
     await service.get('owner-1');
-    expect(adapter.getEntitlements).toHaveBeenCalledTimes(1);
+    expect(catalog.listModels).toHaveBeenCalledTimes(1);
+    // Access is never cached: switching a role or plan off applies to the next request.
+    expect(adapter.getEntitlements).toHaveBeenCalledTimes(2);
 
     await service.get('owner-2');
-    expect(adapter.getEntitlements).toHaveBeenCalledTimes(2);
+    expect(catalog.listModels).toHaveBeenCalledTimes(2);
 
     vi.advanceTimersByTime(60_001);
     await service.get('owner-1');
-    expect(adapter.getEntitlements).toHaveBeenCalledTimes(3);
+    expect(catalog.listModels).toHaveBeenCalledTimes(3);
   });
 
   it('fails closed with 503 when the plan lookup fails, and caches nothing', async () => {

@@ -10,3 +10,18 @@ export const JUDGE_MODEL_LOCAL_ONLY_SUMMARY =
   'This conversation is local-only, so the cloud judge was not used.';
 export const CRITIC_MODEL_LOCAL_ONLY_SUMMARY =
   'This conversation is local-only, so the cloud critic was not used.';
+
+/** The image generators that run on the operator's own hardware (the `local-ai` compose profile). */
+export const LOCAL_ONLY_LAB_IMAGE_PROVIDERS: ReadonlySet<string> = new Set([
+  'IMAGE_LOCAL',
+  'IMAGE_LOCAL_COMFYUI',
+]);
+
+/** Routing's refusal of a privacy-first turn with no local model (`routingRefusalCode`). */
+export const PRIVACY_FIRST_REFUSED_MESSAGE =
+  'Privacy-first mode only uses models on this server, and no local model is available. Start a local model or choose another routing mode.';
+export const PRIVACY_FIRST_REFUSED_MESSAGE_KEY = 'chat.errors.privacyFirstNoLocalModel';
+
+export const LOCAL_ONLY_LAB_REFUSED_MESSAGE =
+  'This conversation is local-only. Pick only models that run on this server.';
+export const LOCAL_ONLY_LAB_REFUSED_MESSAGE_KEY = 'chat.errors.localOnlyConversationCloudModel';

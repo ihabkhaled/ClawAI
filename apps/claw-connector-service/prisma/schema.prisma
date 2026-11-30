@@ -183,48 +183,56 @@ model ConnectorProviderDefinition {
 }
 
 model ConnectorModel {
-  id                       String            @id @default(cuid())
-  connectorId              String            @map("connector_id")
-  provider                 ConnectorProvider
-  modelKey                 String            @map("model_key")
-  displayName              String            @map("display_name")
-  lifecycle                ModelLifecycle    @default(ACTIVE)
-  supportsStreaming        Boolean           @default(false) @map("supports_streaming")
-  supportsTools            Boolean           @default(false) @map("supports_tools")
-  supportsVision           Boolean           @default(false) @map("supports_vision")
-  supportsAudio            Boolean           @default(false) @map("supports_audio")
-  supportsVideoInput       Boolean           @default(false) @map("supports_video_input")
-  supportsStructuredOutput Boolean           @default(false) @map("supports_structured_output")
-  maxContextTokens         Int?              @map("max_context_tokens")
+  id                                  String            @id @default(cuid())
+  connectorId                         String            @map("connector_id")
+  provider                            ConnectorProvider
+  modelKey                            String            @map("model_key")
+  displayName                         String            @map("display_name")
+  lifecycle                           ModelLifecycle    @default(ACTIVE)
+  supportsStreaming                   Boolean           @default(false) @map("supports_streaming")
+  supportsTools                       Boolean           @default(false) @map("supports_tools")
+  supportsVision                      Boolean           @default(false) @map("supports_vision")
+  supportsAudio                       Boolean           @default(false) @map("supports_audio")
+  supportsVideoInput                  Boolean           @default(false) @map("supports_video_input")
+  supportsStructuredOutput            Boolean           @default(false) @map("supports_structured_output")
+  maxContextTokens                    Int?              @map("max_context_tokens")
   // Output ceiling the provider's catalog publishes (a sync overwrites it).
-  maxOutputTokens          Int?              @map("max_output_tokens")
+  maxOutputTokens                     Int?              @map("max_output_tokens")
   // Output ceiling learned from a provider refusal: only ever lowered, never
   // touched by a sync (ADR-125). NULL = unknown, not unlimited.
-  learnedMaxOutputTokens   Int?              @map("learned_max_output_tokens")
-  learnedMaxOutputAt       DateTime?         @map("learned_max_output_at")
-  usageTier                ModelUsageTier    @default(UNKNOWN) @map("usage_tier")
-  inputUsdPerMillion       Decimal?          @map("input_usd_per_million") @db.Decimal(12, 6)
-  cachedInputUsdPerMillion Decimal?          @map("cached_input_usd_per_million") @db.Decimal(12, 6)
-  outputUsdPerMillion      Decimal?          @map("output_usd_per_million") @db.Decimal(12, 6)
-  syncedAt                 DateTime          @default(now()) @map("synced_at")
-  exposure                 ModelExposure     @default(UNEXPOSED)
-  kind                     ModelKind         @default(CHAT)
+  learnedMaxOutputTokens              Int?              @map("learned_max_output_tokens")
+  learnedMaxOutputAt                  DateTime?         @map("learned_max_output_at")
+  usageTier                           ModelUsageTier    @default(UNKNOWN) @map("usage_tier")
+  inputUsdPerMillion                  Decimal?          @map("input_usd_per_million") @db.Decimal(12, 6)
+  cachedInputUsdPerMillion            Decimal?          @map("cached_input_usd_per_million") @db.Decimal(12, 6)
+  outputUsdPerMillion                 Decimal?          @map("output_usd_per_million") @db.Decimal(12, 6)
+  // Published by some listings only (OpenRouter). NULL = not published.
+  audioInputUsdPerMillion             Decimal?          @map("audio_input_usd_per_million") @db.Decimal(12, 6)
+  cachedAudioInputUsdPerMillion       Decimal?          @map("cached_audio_input_usd_per_million") @db.Decimal(12, 6)
+  imageOutputUsdPerMillion            Decimal?          @map("image_output_usd_per_million") @db.Decimal(12, 6)
+  longContextThresholdTokens          Int?              @map("long_context_threshold_tokens")
+  longContextInputUsdPerMillion       Decimal?          @map("long_context_input_usd_per_million") @db.Decimal(12, 6)
+  longContextCachedInputUsdPerMillion Decimal?          @map("long_context_cached_input_usd_per_million") @db.Decimal(12, 6)
+  longContextOutputUsdPerMillion      Decimal?          @map("long_context_output_usd_per_million") @db.Decimal(12, 6)
+  syncedAt                            DateTime          @default(now()) @map("synced_at")
+  exposure                            ModelExposure     @default(UNEXPOSED)
+  kind                                ModelKind         @default(CHAT)
   // Why a sync classified the model as non-CHAT, in words an admin can act on
   // ("Google lists only: createDecision"). NULL for chat models and for rows no
   // sync has classified since the column was added.
-  kindReason               String?           @map("kind_reason")
-  lastSeenAt               DateTime?         @map("last_seen_at")
+  kindReason                          String?           @map("kind_reason")
+  lastSeenAt                          DateTime?         @map("last_seen_at")
   // Provider answers of "model does not exist" reported by chat-service inside
   // the retire window (ADR-151). A sync never resets it.
-  unavailableCount         Int               @default(0) @map("unavailable_count")
-  unavailableAt            DateTime?         @map("unavailable_at")
+  unavailableCount                    Int               @default(0) @map("unavailable_count")
+  unavailableAt                       DateTime?         @map("unavailable_at")
   // F093: ask the provider to cache this model's prompt (Anthropic Messages API
   // `cache_control`). DEFAULT OFF and never touched by a sync. Turning it on
   // changes what a request costs, because a cache WRITE is billed at the
   // model's `cacheWritePerMillionMicroUsd` rate in routing-service, so it is an
   // administrator decision per model, never inferred. Only ANTHROPIC rows can
   // carry it.
-  promptCaching            Boolean           @default(false) @map("prompt_caching")
+  promptCaching                       Boolean           @default(false) @map("prompt_caching")
 
   connector Connector @relation(fields: [connectorId], references: [id], onDelete: Cascade)
 

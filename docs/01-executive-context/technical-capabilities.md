@@ -70,7 +70,7 @@ This document summarizes ClawAI's technical capabilities for business stakeholde
 | AUTO           | Default -- system selects best model | Variable | Variable     |
 | MANUAL_MODEL   | User knows which model they want     | Variable | Variable     |
 | LOCAL_ONLY     | Sensitive data, no cloud access      | Free     | Maximum      |
-| PRIVACY_FIRST  | Prefer local, cloud as fallback      | Low      | High         |
+| PRIVACY_FIRST  | Local only, refused without one      | None     | High         |
 | LOW_LATENCY    | Need fastest response                | Low      | Cloud        |
 | HIGH_REASONING | Complex analysis, architecture       | High     | Cloud        |
 | COST_SAVER     | Minimize spending                    | Lowest   | Prefer local |

@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 
 import { GenerationStartGate } from '../generation-start-gate.service';
 import { PublicationLifecycleService } from '../publication-lifecycle.service';
+import { allowedAccess } from '../../../generation-access/__tests__/access.fixture';
 
 const publication = { id: 'pub-1', slug: 'a-slug' };
 
@@ -34,6 +35,7 @@ function build(overrides: { sync?: () => Promise<boolean>; remove?: () => Promis
     generation as never,
     notifications as never,
     new GenerationStartGate(),
+    allowedAccess(),
     boardIndex as never,
   );
   return { service, repository, boardIndex };
@@ -80,6 +82,7 @@ describe('PublicationLifecycleService Board index sync', () => {
       {} as never,
       {} as never,
       new GenerationStartGate(),
+      allowedAccess(),
     );
 
     await expect(service.unpublish('pub-1', 'owner-1')).resolves.toEqual({ unpublished: true });

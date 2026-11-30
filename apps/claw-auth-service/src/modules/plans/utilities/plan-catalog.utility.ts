@@ -4,6 +4,7 @@ import {
   type PlanPriceVersionView,
 } from '../types/plan-catalog.types';
 import { type Plan, type PlanFeatureRule, type PlanPriceVersion } from '../../../generated/prisma';
+import { toPlanFeatureFields } from './plan-feature-access.utility';
 
 export function toPriceVersionView(price: PlanPriceVersion): PlanPriceVersionView {
   return {
@@ -73,6 +74,7 @@ export function toCatalogEntry(
     maxInstalledPlugins: plan.maxInstalledPlugins,
     maxUserMcpServers: plan.maxUserMcpServers,
     maxPluginCallsPerDay: plan.maxPluginCallsPerDay,
+    ...toPlanFeatureFields(plan),
     creditConnectorFreeRequestsPerMonth: plan.creditConnectorFreeRequestsPerMonth,
     featureGates: {
       allowCompareMode: plan.allowCompareMode,

@@ -1,5 +1,6 @@
 import { PublicationLifecycleService } from '../publication-lifecycle.service';
 import { GenerationStartGate } from '../generation-start-gate.service';
+import { allowedAccess } from '../../../generation-access/__tests__/access.fixture';
 
 const ORIGINAL_HASH = 'a'.repeat(64);
 const EDIT_HASH = 'b'.repeat(64);
@@ -36,6 +37,7 @@ function build(latest: object | null): PublicationLifecycleService {
     generation as never,
     { notifyPublished: vi.fn() } as never,
     new GenerationStartGate(),
+    allowedAccess(),
   );
 }
 

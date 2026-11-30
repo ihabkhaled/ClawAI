@@ -100,6 +100,7 @@ function build(
     {
       register: () => new AbortController(),
       release: vi.fn(),
+      getController: vi.fn(),
     } as unknown as StreamCancellationService,
     undefined,
     undefined,

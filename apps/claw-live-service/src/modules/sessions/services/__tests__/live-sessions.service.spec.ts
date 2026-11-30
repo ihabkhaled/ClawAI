@@ -64,9 +64,10 @@ function setup(
       updateLanguage: vi.fn(),
       switchRun: vi.fn(),
       findStreamCapability: vi.fn().mockResolvedValue(capability),
+      createWithinLimit: vi.fn(),
     },
     admission: {
-      assertFeatureEnabled: vi.fn(),
+      limitReached: vi.fn(),
       assertProcessingAllowed: vi.fn(),
       assertAttestation: vi.fn(),
       assertLimits: vi.fn(),
@@ -82,7 +83,19 @@ function setup(
     closeTokens: { issue: vi.fn().mockReturnValue('tok'), verify: vi.fn() },
     presenter: { usage: vi.fn().mockResolvedValue({ billedSeconds: 0 }) },
     billing: { usage: vi.fn().mockResolvedValue({ freeSecondsUsed: 0, freeSecondsTotal: 1800 }) },
+    access: {
+      requireNewWork: vi.fn().mockResolvedValue({
+        planSlug: 'pro',
+        limits: { recordedVideoMaxSeconds: 10_800, maxConcurrentSessions: 3 },
+        recordedLengthCappedByPlan: false,
+      }),
+      runningDecision: vi.fn().mockResolvedValue({ allowed: true, reason: null }),
+    },
   };
+  // An analysed session is written under the concurrency limit; the row is the same.
+  deps.sessions.createWithinLimit.mockImplementation((data: Record<string, unknown>) =>
+    deps.sessions.create(data),
+  );
   const service = new LiveSessionsService(
     deps.policies as never,
     deps.sources as never,
@@ -95,6 +108,7 @@ function setup(
     deps.closeTokens as never,
     deps.presenter as never,
     deps.billing as never,
+    deps.access as never,
   );
   return { service, ...deps };
 }

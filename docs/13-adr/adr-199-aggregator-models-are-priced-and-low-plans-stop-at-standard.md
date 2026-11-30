@@ -28,3 +28,10 @@ Starter plan could reach models that cost $30 per million output tokens.
 - Starter users lose PREMIUM and ULTRA models they could pick before; the picker shows them dimmed.
 
 Ledger: [model-price-ledger-2026-10-31](../03-architecture/model-price-ledger-2026-10-31.md).
+
+## Amendment, 2026-11-30: long-prompt tiers are stored
+
+The ledger of 2026-10-31 said long-prompt tiers could not be expressed. They can now: four nullable columns on the
+price row, one shared calculator for hold and settlement, and the first published tier filled by seed v20. A seeded
+price correction never lowers a cost class. See the
+[routing service guide](../04-backend/service-guide-routing.md#long-prompt-price-tier-2026-11-30).

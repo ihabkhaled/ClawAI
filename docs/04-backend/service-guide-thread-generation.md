@@ -268,7 +268,11 @@ in `GenerationJobsService`. Tests: `non-english-author-output.spec.ts`, `generat
 
 ### Allowance refusal body (2026-10-14)
 
-When auth-service refuses the budget reservation because a plan allowance is used up or held, `ThreadBudgetClient.reserve` forwards its 403 body (`code` `THREAD_ALLOWANCE_UNAVAILABLE`, `feature`, `reason`, `used`, `limit`, `window`, `message`). A feature the plan switches off (`FEATURE_DISABLED`) stays the plain 403. Tests: `thread-budget.client.spec.ts`.
+When auth-service refuses the budget reservation because a plan allowance is used up or held, `ThreadBudgetClient.reserve` forwards its 403 body (`code` `THREAD_ALLOWANCE_UNAVAILABLE`, `feature`, `reason`, `used`, `limit`, `window`, `message`). Since ADR-242 two more things are forwarded: the role or plan refusal (`code` `FEATURE_NOT_PERMITTED`,
+`FEATURE_NOT_IN_PLAN` or `FEATURE_PLATFORM_CLOSED`, with `feature`, `featureState`, `reason`), and a feature the plan
+switches off (`FEATURE_DISABLED`), which earlier stayed the plain 403. Since the Thread allowance became the only
+plan limit on a Thread, that is a month or lifetime number of 0 (`feature` `THREAD_GENERATION`). Tests: `thread-budget.client.spec.ts`,
+`thread-budget.client.access-refusal.spec.ts`.
 
 ## Self-healing and resume at the failed phase (ADR-181, 2026-10-14)
 

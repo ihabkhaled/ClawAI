@@ -10,6 +10,8 @@ export type FoldedProviderStream = {
   cachedPromptTokens?: number;
   cacheCreationPromptTokens?: number;
   reasoningTokens?: number;
+  audioPromptTokens?: number;
+  cachedAudioPromptTokens?: number;
   toolCallCount: number;
   /** True once the reader has produced at least one fragment. */
   sawFragment: boolean;

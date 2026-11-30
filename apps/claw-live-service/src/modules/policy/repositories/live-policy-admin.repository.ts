@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { LIVE_POLICY_ACTIVE_KEY } from '../constants/live-policy.constants';
+import { LIVE_POLICY_ACTIVE_KEY, LIVE_POLICY_LOCK_KEY } from '../constants/live-policy.constants';
 import type { StoredPolicyVersion } from '../types/live-policy-admin.types';
 
 @Injectable()
@@ -25,13 +25,24 @@ export class LivePolicyAdminRepository {
   /**
    * Inserts version = max + 1 and moves the active key to it in one transaction: the old holder is
    * cleared first, so the unique `activeKey` never has two owners and a reader never sees none.
+   * With an `expectedActiveVersion`, writes happen one at a time and null (nothing written) means
+   * another version became active first.
    */
   createAndActivate(
     config: unknown,
     note: string | null,
     createdBy: string | null,
-  ): Promise<StoredPolicyVersion> {
+    expectedActiveVersion: number | null = null,
+  ): Promise<StoredPolicyVersion | null> {
     return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${LIVE_POLICY_LOCK_KEY}, 0))`;
+      if (expectedActiveVersion !== null) {
+        const active = await tx.livePolicyVersion.findUnique({
+          where: { activeKey: LIVE_POLICY_ACTIVE_KEY },
+          select: { version: true },
+        });
+        if (active?.version !== expectedActiveVersion) return null;
+      }
       const latest = await tx.livePolicyVersion.aggregate({ _max: { version: true } });
       await tx.livePolicyVersion.updateMany({
         where: { activeKey: LIVE_POLICY_ACTIVE_KEY },

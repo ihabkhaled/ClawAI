@@ -161,6 +161,20 @@ function dialled(routed: Routed): string[] {
 }
 
 describe('routing plan gate, message.created to message.routed', () => {
+  // Owner decision 2026-11-30. The plan gate runs after routing: it must neither relabel the
+  // privacy refusal as a plan one nor offer the eligible cloud model it has to hand.
+  it('publishes the privacy-first refusal with its own code and no cloud substitute', async () => {
+    const { route, eligibility } = await harness([
+      { id: 'a', provider: 'GEMINI', providerModelId: 'allowed-a' },
+    ]);
+
+    const routed = await route({ ...FREE_PLAN, routingMode: RoutingMode.PRIVACY_FIRST });
+
+    expect(dialled(routed)).toEqual(['UNAVAILABLE/NONE']);
+    expect(routed.routingRefusalCode).toBe('PRIVACY_FIRST_NO_LOCAL_MODEL');
+    expect(eligibility.resolveEligibleDeployments).not.toHaveBeenCalled();
+  });
+
   it('never publishes a model outside the plan when AUTO has nothing it can allow', async () => {
     const { route } = await harness();
 

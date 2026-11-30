@@ -9,6 +9,7 @@ import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
 import { z } from 'zod';
 
 import { AppConfig } from '../../../app/config/app.config';
+import { budgetRefusalFrom } from '../../publications/utilities/budget-refusal.utility';
 import { FORMAT_REQUEST_TIMEOUT_MS } from '../constants/publication-format.constants';
 import type { FormatCitation, FormatPreviewReply } from '../types/publication-format.types';
 
@@ -52,17 +53,21 @@ export class ThreadsFormatClient {
     } catch {
       throw new ServiceUnavailableException('Formatting is unavailable right now');
     }
-    if (!response.ok) throw this.refusal(response.status);
+    if (!response.ok) throw await this.refusal(response);
     const parsed = replySchema.safeParse(await response.json().catch(() => null));
     if (!parsed.success) throw new ServiceUnavailableException('Formatting response is invalid');
     return parsed.data;
   }
 
-  private refusal(status: number): Error {
+  private async refusal(response: Response): Promise<Error> {
+    const { status } = response;
     if (status === 400) return new BadRequestException('Formatting request is invalid');
     if (status === 403) {
-      return new ForbiddenException(
-        'Your plan or allowance does not cover an AI formatting pass right now.',
+      return (
+        budgetRefusalFrom(await response.json().catch(() => null)) ??
+        new ForbiddenException(
+          'Your plan or allowance does not cover an AI formatting pass right now.',
+        )
       );
     }
     return status === 404

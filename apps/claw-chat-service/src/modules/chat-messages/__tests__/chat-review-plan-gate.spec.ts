@@ -3,7 +3,10 @@ import type { PaygMeter } from '@claw/shared-entitlements';
 import { ModelCostClass, Permission, PlanModelAccessMode, UserRole } from '@claw/shared-types';
 
 import { JudgeDecision } from '../../../common/enums';
-import { CRITIC_CLOUD_MODELS } from '../constants/judge-referee.constants';
+import {
+  CRITIC_CLOUD_MODELS,
+  CRITIC_NO_ALLOWED_MODEL_SUMMARY,
+} from '../constants/judge-referee.constants';
 import { JudgeRefereeManager } from '../managers/judge-referee.manager';
 import { AccessControlService } from '../services/access-control.service';
 import type { ChatExecutionManager } from '../managers/chat-execution.manager';
@@ -12,17 +15,19 @@ import type { LocalModelSelectionService } from '../services/local-model-selecti
 import type { AssembledContext } from '../types/context.types';
 import type { LlmResponse, MessageRoutedData, ThreadSettings } from '../types/execution.types';
 import type { JudgeRefereeConfig } from '../types/judge-referee.types';
+import { costClassKey } from '../utilities/model-cost-class-key.utility';
 
 // 2026-11-29 billing gap: normal chat's judge and critic had no per-model plan
 // check. A model the USER picked now passes the same plan access and
-// own-published-price check as any other model. A model the PLATFORM picks (the
-// local default judge, the automatic critic) is never refused.
+// own-published-price check as any other model. The local default judge is never
+// refused; since 2026-11-30 the automatic critic only runs a model the plan allows.
 
 const getEntitlements = vi.fn();
 const exposure = vi.hoisted(() => ({
   isExposed: vi.fn(),
   hasPublishedPrice: vi.fn(),
   getCostClass: vi.fn(),
+  getModelsAboveFreeCap: vi.fn(),
 }));
 
 vi.mock('../clients/model-exposure.client', () => ({
@@ -137,6 +142,7 @@ describe('normal chat judge and critic: per-model plan and price check', () => {
     exposure.isExposed.mockResolvedValue(true);
     exposure.hasPublishedPrice.mockResolvedValue(true);
     exposure.getCostClass.mockResolvedValue(ModelCostClass.CHEAP);
+    exposure.getModelsAboveFreeCap.mockResolvedValue(new Set());
     callProvider = vi.fn(async (provider: string, model: string, reviewContext: unknown) => {
       const system = String((reviewContext as AssembledContext).systemPrompt);
       return {
@@ -238,20 +244,97 @@ describe('normal chat judge and critic: per-model plan and price check', () => {
     },
   );
 
-  it('the platform-picked critic is never refused, on any plan', async () => {
-    getEntitlements.mockResolvedValue(
-      entitlements({ modelAccessMode: PlanModelAccessMode.DENY_ALL, allowedModels: [] }),
-    );
-    exposure.hasPublishedPrice.mockResolvedValue(false);
+  // Owner decision 2026-11-30: the automatic critic spends the user's credit, so it may only use a model
+  // the user's plan allows, checked like a pick (judge access with the cost class, exposure, own price).
+  describe('the automatic critic', () => {
+    const critic = { criticEnabled: true, criticModel: null };
+    const costClassPlan = (classes: ModelCostClass[]): unknown =>
+      entitlements({
+        modelAccessMode: PlanModelAccessMode.ALLOW_COST_CLASSES,
+        allowedCostClasses: classes,
+        allowedModels: [],
+      });
+    const automatic = CRITIC_CLOUD_MODELS.filter((entry) => entry.provider !== answer.provider);
+    const label = (entry: { provider: string; model: string } | undefined): string =>
+      `${String(entry?.provider)}/${String(entry?.model)}`;
 
-    await evaluate(undefined, { criticEnabled: true, criticModel: null });
+    it('uses the first cloud critic the plan allows, never one it refuses', async () => {
+      getEntitlements.mockResolvedValue(
+        entitlements({
+          allowedModels: [allowed(automatic[1]?.provider ?? '', automatic[1]?.model ?? '')],
+        }),
+      );
 
-    // The automatic critic is the first cloud critic that is not the generator's provider.
-    const automatic = CRITIC_CLOUD_MODELS.find((entry) => entry.provider !== answer.provider);
-    expect(dialled()).toEqual([
-      `${String(automatic?.provider)}/${String(automatic?.model)}`,
-      'local-ollama/gemma3:4b',
-    ]);
+      await evaluate(undefined, critic);
+
+      expect(dialled()).toEqual([label(automatic[1]), 'local-ollama/gemma3:4b']);
+    });
+
+    it('falls back to the installed local model when the plan allows no cloud critic', async () => {
+      getEntitlements.mockResolvedValue(costClassPlan([ModelCostClass.FREE]));
+      exposure.getCostClass.mockImplementation(async (provider: string) =>
+        provider === 'OLLAMA' ? ModelCostClass.FREE : ModelCostClass.PREMIUM,
+      );
+
+      await evaluate(undefined, critic);
+
+      expect(dialled()).toEqual(['local-ollama/gemma3:4b', 'local-ollama/gemma3:4b']);
+    });
+
+    it('skips with an honest note when no critic model is on the plan', async () => {
+      getEntitlements.mockResolvedValue(
+        entitlements({ modelAccessMode: PlanModelAccessMode.DENY_ALL, allowedModels: [] }),
+      );
+
+      const result = await evaluate(undefined, critic);
+
+      expect(dialled()).toEqual(['local-ollama/gemma3:4b']);
+      expect(result.criticEvaluation).toMatchObject({
+        requested: true,
+        parseFailed: true,
+        model: '',
+        summary: CRITIC_NO_ALLOWED_MODEL_SUMMARY,
+      });
+      expect(result.judgeVerdict.decision).toBe(JudgeDecision.ACCEPT);
+    });
+
+    it('never uses a cloud critic that only has a stand-in rate', async () => {
+      exposure.hasPublishedPrice.mockResolvedValue(false);
+      getEntitlements.mockResolvedValue(
+        entitlements({ modelAccessMode: PlanModelAccessMode.ALLOW_ALL, allowedModels: [] }),
+      );
+
+      await evaluate(undefined, critic);
+
+      expect(dialled()).toEqual(['local-ollama/gemma3:4b', 'local-ollama/gemma3:4b']);
+    });
+
+    it('never uses a model above the free plan price limit, which would spend credit', async () => {
+      getEntitlements.mockResolvedValue(
+        entitlements({
+          modelAccessMode: PlanModelAccessMode.ALLOW_ALL,
+          allowedModels: [],
+          freeCreditMaxModelOutputMicroUsd: 1_000_000,
+        }),
+      );
+      exposure.getModelsAboveFreeCap.mockImplementation(
+        async (pairs: Array<{ provider: string; model: string }>) =>
+          new Set(pairs.map((pair) => costClassKey(pair.provider, pair.model))),
+      );
+
+      await evaluate(undefined, critic);
+
+      expect(dialled()).toEqual(['local-ollama/gemma3:4b', 'local-ollama/gemma3:4b']);
+    });
+
+    it('skips when entitlements cannot be read', async () => {
+      getEntitlements.mockRejectedValue(new Error('auth down'));
+
+      const result = await evaluate(undefined, critic);
+
+      expect(result.criticEvaluation.summary).toBe(CRITIC_NO_ALLOWED_MODEL_SUMMARY);
+      expect(dialled()).toEqual(['local-ollama/gemma3:4b']);
+    });
   });
 
   it('an administrator may pick any judge', async () => {

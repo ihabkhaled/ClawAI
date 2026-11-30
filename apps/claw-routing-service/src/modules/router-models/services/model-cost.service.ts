@@ -22,6 +22,7 @@ import {
   LOCAL_COST_PROVIDERS,
   PRISMA_TO_SHARED_COST_CLASS,
 } from '../constants/model-cost.constants';
+import { MODEL_ID_PATH_PREFIXES } from '../constants/model-discovery.constants';
 import { normalizeModelId } from '../utilities/model-alias-matching.utility';
 import { dearestMediaSibling } from '../utilities/media-fallback-rate.utility';
 import { stripDatedSnapshot } from '../utilities/model-family.utility';
@@ -107,6 +108,24 @@ export class ModelCostService {
       if (byFamily) {
         this.logger.debug(`findAliasRecord: matched dated ${modelKey} as family ${family}`);
         return byFamily;
+      }
+    }
+    return this.findDecoratedRecord(provider, normalized);
+  }
+
+  // The other direction: the row was written WITH the provider's decoration
+  // (`models/gemini-4-argon`, as the Gemini catalog spells it) and the caller asks
+  // without it, as auth-service does for every reservation. Last, so a row under
+  // the bare id always wins.
+  private async findDecoratedRecord(
+    provider: string,
+    normalized: string,
+  ): Promise<ModelCostVersion | null> {
+    for (const prefix of MODEL_ID_PATH_PREFIXES) {
+      const decorated = await this.repository.findActive(provider, `${prefix}${normalized}`);
+      if (decorated) {
+        this.logger.debug(`findDecoratedRecord: matched ${normalized} as ${prefix}${normalized}`);
+        return decorated;
       }
     }
     return null;
@@ -295,6 +314,10 @@ export class ModelCostService {
       toolCallPerUnitMicroUsd: null,
       searchCallPerUnitMicroUsd: null,
       ttsPerCharacterMicroUsd: null,
+      longContextThresholdTokens: null,
+      longContextInputPerMillionMicroUsd: null,
+      longContextCachedInputPerMillionMicroUsd: null,
+      longContextOutputPerMillionMicroUsd: null,
       costClass: PRISMA_TO_SHARED_COST_CLASS[CostClass.STANDARD],
       isAdminOverride: false,
       effectiveFrom: new Date(0).toISOString(),
@@ -407,6 +430,14 @@ export class ModelCostService {
       toolCallPerUnitMicroUsd: toOptionalBigInt(dto.toolCallPerUnitMicroUsd),
       searchCallPerUnitMicroUsd: toOptionalBigInt(dto.searchCallPerUnitMicroUsd),
       ttsPerCharacterMicroUsd: toOptionalBigInt(dto.ttsPerCharacterMicroUsd),
+      longContextThresholdTokens: toOptionalBigInt(dto.longContextThresholdTokens),
+      longContextInputPerMillionMicroUsd: toOptionalBigInt(dto.longContextInputPerMillionMicroUsd),
+      longContextCachedInputPerMillionMicroUsd: toOptionalBigInt(
+        dto.longContextCachedInputPerMillionMicroUsd,
+      ),
+      longContextOutputPerMillionMicroUsd: toOptionalBigInt(
+        dto.longContextOutputPerMillionMicroUsd,
+      ),
       costClass: dto.costClass,
       confidence: ModelCostService.defaultConfidence(source),
       source,

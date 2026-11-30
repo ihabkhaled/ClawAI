@@ -405,6 +405,16 @@ model Plan {
   // Plugin tool calls per UTC day (PLUGIN_CALLS). NULL = unlimited, 0 = disabled; the default is the
   // Free value. The PLUGIN_CALLS plan_feature_rules row is derived from this column.
   maxPluginCallsPerDay                Int?                @default(20) @map("max_plugin_calls_per_day")
+  // Whole product features (ADR-242). ENABLED, or off as LOCKED (shown with an upgrade offer) or
+  // HIDDEN. The role must allow too. DEFAULT ENABLED: a new plan switches nothing off by omission.
+  liveVideosAccess                    PlanFeatureAccessState @default(ENABLED) @map("live_videos_access")
+  highlightsAccess                    PlanFeatureAccessState @default(ENABLED) @map("highlights_access")
+  threadGenerationAccess              PlanFeatureAccessState @default(ENABLED) @map("thread_generation_access")
+  // The Thread allowance (ADR-242), the ONLY plan numbers that limit Thread generation: per UTC
+  // calendar month and for the life of the account. NULL = no cap, 0 = none; both apply. The
+  // RESEARCH_MODE, JUDGE_MODE and CRITIC_REVIEW rules never count or block a Thread.
+  maxThreadGenerationsPerMonth        Int?                @map("max_thread_generations_per_month")
+  maxThreadGenerationsLifetime        Int?                @map("max_thread_generations_lifetime")
   // Free requests per UTC calendar month, PER credit connector, that the platform
   // absorbs when the user has no credit to cover a token-priced call (ADR-142).
   // NULL = unlimited, 0 = none. DEFAULT 0 so a plan created without the field
@@ -776,6 +786,15 @@ enum PlanFeatureKey {
   FILE_GENERATION
   /// One plugin or MCP tool call (plugins-and-mcp-design.md section 5). Reserved by plugin-service per invoke.
   PLUGIN_CALLS
+  /// One Thread generation job (ADR-242), capped by the plan's two Thread columns; it has no feature rule.
+  THREAD_GENERATION
+}
+
+/// What a plan says about a whole product feature (ADR-242).
+enum PlanFeatureAccessState {
+  ENABLED
+  LOCKED
+  HIDDEN
 }
 
 enum PlanFeatureAccessMode {

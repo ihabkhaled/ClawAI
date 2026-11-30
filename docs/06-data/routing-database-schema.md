@@ -137,7 +137,7 @@ Versioned prompt-consumable snapshots of the current education state.
 AUTO           — Dynamic: Ollama router + category detection + heuristic fallback
 MANUAL_MODEL   — User-selected provider + model
 LOCAL_ONLY     — Category-aware local model selection
-PRIVACY_FIRST  — Local if healthy, else Anthropic
+PRIVACY_FIRST  — Local only, refused without a local model
 LOW_LATENCY    — OpenAI gpt-4o-mini
 HIGH_REASONING — Anthropic claude-opus-4
 COST_SAVER     — Local if healthy, else cheapest cloud

@@ -1,5 +1,5 @@
 import { type QuotaWindowUsage } from '../../quota/types/quota.types';
-import { type ModelCostClass, type Permission } from '@claw/shared-types';
+import { type FeatureAccessMap, type ModelCostClass, type Permission } from '@claw/shared-types';
 import { type CreditFallbackMode, type PlanModelAccessMode } from '../../../generated/prisma';
 import { type PlanFeatureGates, type PlanModelAccessView } from '../../plans/types/plans.types';
 
@@ -32,9 +32,15 @@ export type UserEntitlements = {
       maxInstalledPlugins: number | null;
       maxUserMcpServers: number | null;
       maxPluginCallsPerDay: number | null;
+      // The Thread allowance: per UTC month and for the life of the account. null = no cap, 0 = none.
+      maxThreadGenerationsPerMonth: number | null;
+      maxThreadGenerationsLifetime: number | null;
     };
     featureGates: PlanFeatureGates;
   } | null;
+  // The PLAN's state per product feature (ADR-242). Never read it alone: the rule also needs the
+  // role and the service's platform switch (resolveFeatureAccess). No plan = HIDDEN.
+  featureAccess: FeatureAccessMap;
   // The explicit mode disambiguates unrestricted access from an empty
   // allow-list or deny-all policy.
   modelAccessMode: PlanModelAccessMode;

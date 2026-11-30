@@ -5,8 +5,8 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { Permission } from '@claw/shared-types';
-import { type ThreadJobBudget } from '../../../generated/prisma';
+import { ProductFeature, resolveFeatureAccess } from '@claw/shared-types';
+import { PlanFeatureKey, type ThreadJobBudget } from '../../../generated/prisma';
 import { EntitlementsService } from '../../entitlements/services/entitlements.service';
 import { ThreadJobBudgetRepository } from '../../entitlements/repositories/thread-job-budget.repository';
 import {
@@ -23,17 +23,20 @@ import {
   SerializationRetryExhaustedError,
 } from '../../entitlements/utilities/serializable-retry.utility';
 import { FeatureUsageConsumptionService } from '../../quota/services/feature-usage-consumption.service';
+import { ThreadAllowanceService } from '../../quota/services/thread-allowance.service';
 import { FeatureSettlement } from '../../quota/enums/feature-settlement.enum';
 import {
   THREAD_BUDGET_BUSY_CODE,
   THREAD_FREE_REFUND_WINDOW_MS,
   THREAD_FREE_REFUNDS_PER_DAY,
-  THREAD_JOB_REQUIRED_FEATURES,
 } from '../constants/thread-job-budget.constants';
 import { ThreadJobBudgetCloseStatus } from '../enums/thread-job-budget-close-status.enum';
 import { CreditReservationManager } from '../managers/credit-reservation.manager';
 import { ThreadJobBudgetFreeMeterRepository } from '../repositories/thread-job-budget-free-meter.repository';
-import { threadAllowanceRefusal } from '../utilities/thread-job-budget-refusal.utility';
+import {
+  threadAccessRefusal,
+  threadAllowanceRefusal,
+} from '../utilities/thread-job-budget-refusal.utility';
 
 @Injectable()
 export class ThreadJobBudgetService {
@@ -45,6 +48,7 @@ export class ThreadJobBudgetService {
     private readonly repository: ThreadJobBudgetRepository,
     private readonly credit: CreditReservationManager,
     private readonly freeMeter: ThreadJobBudgetFreeMeterRepository,
+    private readonly allowance: ThreadAllowanceService,
   ) {}
 
   async reserve(input: {
@@ -55,23 +59,21 @@ export class ThreadJobBudgetService {
     if (input.capMicroUsd < 0n) throw new ForbiddenException('spend cap must be non-negative');
     const existing = await this.repository.findByRequest(input.userId, input.requestId);
     if (existing) return this.adoptExisting(existing, input.capMicroUsd);
-    const user = await this.entitlements.getEnforcedForUser(input.userId);
-    if (!user.permissions.includes(Permission.THREAD_GENERATION_USE))
-      throw new ForbiddenException('Threads generation is not permitted');
+    const planId = await this.assertMayGenerate(input.userId);
     const reservations: string[] = [];
     let committed = false;
     try {
-      for (const feature of THREAD_JOB_REQUIRED_FEATURES) {
-        const result = await this.featureUsage.reserve({
-          userId: input.userId,
-          feature,
-          requestId: `${input.requestId}:${feature}`,
-        });
-        if (!result.allowed) throw threadAllowanceRefusal(feature, result);
-        if (result.reservationId) reservations.push(result.reservationId);
-      }
+      // The plan's Thread allowance is the ONLY plan number that limits a Thread (ADR-242): the
+      // research, judge and critic rules belong to chat and the labs and are not touched here.
+      const hold = await this.allowance.reserve({
+        userId: input.userId,
+        planId,
+        requestId: `${input.requestId}:${PlanFeatureKey.THREAD_GENERATION}`,
+      });
+      if (!hold.allowed) throw threadAllowanceRefusal(hold);
+      if (hold.reservationId) reservations.push(hold.reservationId);
       const budget = await this.createOrAdopt(input, reservations);
-      // From here the budget (ours or a parallel winner's) owns the plan holds.
+      // From here the budget (ours or a parallel winner's) owns the plan hold.
       committed = true;
       return this.adoptExisting(budget, input.capMicroUsd);
     } finally {
@@ -79,6 +81,24 @@ export class ThreadJobBudgetService {
       // must not keep the user's plan allowance.
       if (!committed) await this.releaseFeatures(reservations);
     }
+  }
+
+  /**
+   * The whole feature rule (role AND plan, administrators always) at the one place every new Thread
+   * job must pass. Auth has no platform switch for Threads, so the platform side is open here.
+   * Answers the plan the run is counted against; null for an unmetered caller.
+   */
+  private async assertMayGenerate(userId: string): Promise<string | null> {
+    const user = await this.entitlements.getEnforcedForUser(userId);
+    const access = resolveFeatureAccess({
+      feature: ProductFeature.THREAD_GENERATION,
+      isAdmin: user.isAdmin,
+      permissions: user.permissions,
+      planState: user.featureAccess?.THREAD_GENERATION,
+      platformOpen: true,
+    });
+    if (access.reason !== null) throw threadAccessRefusal(access, access.reason);
+    return user.isAdmin || user.plan === null ? null : user.plan.id;
   }
 
   /**

@@ -25,6 +25,16 @@ const rateSchema = z
   .nullable()
   .optional();
 
+// A token count, read like a rate (no coercion), and never 0.
+const thresholdSchema = z
+  .preprocess(
+    (value) =>
+      typeof value === 'string' && RATE_DIGITS_PATTERN.test(value) ? Number(value) : value,
+    z.number().int().min(1).max(1_000_000_000),
+  )
+  .nullable()
+  .optional();
+
 export const publishModelCostSchema = z
   .object({
     provider: z.string().min(1).max(64),
@@ -43,6 +53,11 @@ export const publishModelCostSchema = z
     toolCallPerUnitMicroUsd: rateSchema,
     searchCallPerUnitMicroUsd: rateSchema,
     ttsPerCharacterMicroUsd: rateSchema,
+    // Long-prompt tier. The threshold is a token count (never 0); null clears.
+    longContextThresholdTokens: thresholdSchema,
+    longContextInputPerMillionMicroUsd: rateSchema,
+    longContextCachedInputPerMillionMicroUsd: rateSchema,
+    longContextOutputPerMillionMicroUsd: rateSchema,
     // Not mentioned = the replaced version's class (STANDARD for a first price).
     // It gates plan access, so it is never reset by omission.
     costClass: z.nativeEnum(CostClass).optional(),
@@ -56,6 +71,11 @@ export const publishModelCostSchema = z
     ({ inputPerMillionMicroUsd: input, outputPerMillionMicroUsd: output }) =>
       (input === undefined) === (output === undefined) && (input === null) === (output === null),
     { message: 'input and output rates must be supplied together' },
+  )
+  .refine(
+    ({ longContextInputPerMillionMicroUsd: input, longContextOutputPerMillionMicroUsd: output }) =>
+      (input === undefined) === (output === undefined) && (input === null) === (output === null),
+    { message: 'long-prompt input and output rates must be supplied together' },
   );
 
 export type PublishModelCostDto = z.infer<typeof publishModelCostSchema>;

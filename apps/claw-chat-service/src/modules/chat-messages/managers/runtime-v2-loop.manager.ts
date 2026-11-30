@@ -36,6 +36,7 @@ import { RuntimeV2Store } from '../repositories/runtime-v2.store';
 import type { MessageRoutedData } from '../types/execution.types';
 import type { RuntimeV2BoundInput } from '../types/runtime-v2-store.types';
 import type { RuntimeV2ModelTurn } from '../types/runtime-v2-turn.types';
+import { assertNotPrivacyRefused } from '../utilities/privacy-first-refusal.utility';
 import {
   createRuntimeV2Identity,
   createRuntimeV2PaidCallId,
@@ -1001,6 +1002,7 @@ export class RuntimeV2LoopManager {
     });
 
     try {
+      assertNotPrivacyRefused(payload.routingRefusalCode);
       // A model ROUTING chose is checked against the plan before it is called;
       // a model the user named was checked when the run was admitted.
       if (payload.routingMode !== RoutingMode.MANUAL_MODEL) {

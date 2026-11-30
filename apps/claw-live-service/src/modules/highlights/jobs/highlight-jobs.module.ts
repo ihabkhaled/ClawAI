@@ -12,7 +12,7 @@ import { HighlightFinalizeRepository } from './repositories/highlight-finalize.r
 import { HighlightJobRepository } from './repositories/highlight-job.repository';
 import { HighlightOutboxRepository } from './repositories/highlight-outbox.repository';
 import { HighlightRightsRepository } from './repositories/highlight-rights.repository';
-import { HighlightAccessService } from './services/highlight-access.service';
+import { HighlightAccessService } from '../shared/services/highlight-access.service';
 import { HighlightClipService } from './services/highlight-clip.service';
 import { HighlightConfigService } from './services/highlight-config.service';
 import { HighlightFinalizeStageService } from './services/highlight-finalize-stage.service';
@@ -39,9 +39,9 @@ import { HighlightYoutubeStatusService } from './services/highlight-youtube-stat
  * PublicationPort.enqueueForJob. `DELETE /clips/:id` stops that clip's uploads through
  * PublicationPort.cancelForClip.
  *
- * The gate: `featureEnabled: false` or the kill switch refuses new work (estimates, create, resume,
- * rights); reads, edits, cancel and delete stay allowed. A plan that is not enabled refuses create
- * only. `GET /highlights/config` always answers.
+ * The gate (HighlightAccessService, inside each new-work service, not a class decorator): estimates,
+ * eligibility, create, resume and rights need the feature-access rule; config, reads, clip edits,
+ * cancel and delete are open to the owner. `GET /highlights/config` always answers.
  */
 @Global()
 @Module({

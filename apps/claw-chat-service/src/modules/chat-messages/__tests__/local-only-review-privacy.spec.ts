@@ -102,6 +102,7 @@ beforeEach(() => {
     {
       assertCanUseCritic: vi.fn(),
       assertCanUsePickedReviewModel: vi.fn(),
+      mayPlatformReviewWith: vi.fn().mockResolvedValue(true),
     } as unknown as AccessControlService,
   );
   referee.setExecutionManager({ callProvider } as unknown as ChatExecutionManager);

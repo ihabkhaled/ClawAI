@@ -1,6 +1,11 @@
 /** The literal held by the one active HighlightPolicyVersion row (emulated partial unique). */
 export const HIGHLIGHT_POLICY_ACTIVE_KEY = 'active';
 /** The only plan whose price may be zero: the platform pays, and its limits cap it. */
+/** Used while a policy version carries no `platformFreeDailyBudgetMicroUsd`: 5 USD (owner 2026-11-30). */
+export const HIGHLIGHT_DEFAULT_FREE_DAILY_BUDGET_MICRO_USD = 5_000_000;
+/** Used while a policy version carries no `probesPerUserPerDay`. */
+export const HIGHLIGHT_DEFAULT_PROBES_PER_USER_PER_DAY = 60;
+
 export const HIGHLIGHT_FREE_PLAN_SLUG = 'free';
 /** Staff plan slug; the policy must have a row for it. */
 export const HIGHLIGHT_ADMIN_PLAN_SLUG = 'admin';

@@ -47,6 +47,9 @@ export function unavailableHighlightConfig(refusal: HighlightErrorCode): Highlig
   return {
     featureAvailable: false,
     planAllowed: false,
+    accessAllowed: false,
+    // Not known: nothing was refused for a reason.
+    reason: null,
     refusal,
     policyVersion: 0,
     limits: { ...HIGHLIGHT_NO_LIMITS },

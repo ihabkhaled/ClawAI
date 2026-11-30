@@ -2,6 +2,7 @@ import { ForbiddenException } from '@nestjs/common';
 
 import { PublicationLifecycleService } from '../publication-lifecycle.service';
 import { GenerationStartGate } from '../generation-start-gate.service';
+import { allowedAccess } from '../../../generation-access/__tests__/access.fixture';
 
 type FakeRevision = { id: string; status: 'READY' | 'PENDING' | 'STALE' };
 
@@ -78,14 +79,14 @@ const jobState = {
   draft: null,
 };
 
-function build(repository: object, generation: object, preflight?: object) {
+function build(repository: object, generation: object) {
   return new PublicationLifecycleService(
     repository as never,
     generation as never,
     { notifyPublished: vi.fn() } as never,
     new GenerationStartGate(),
+    allowedAccess(),
     undefined,
-    preflight as never,
   );
 }
 
@@ -106,12 +107,10 @@ describe('edit state machine keeps the approved revision publishable', () => {
     const repository = fakeRepository();
     const refusal = new ForbiddenException({ code: 'THREAD_GENERATION_ALLOWANCE_UNAVAILABLE' });
     const generation = {
-      enqueueRevisionReview: vi.fn().mockRejectedValue(new ForbiddenException('x')),
+      enqueueRevisionReview: vi.fn().mockRejectedValue(refusal),
       getPrivateState: vi.fn().mockResolvedValue(jobState),
     };
-    const service = build(repository, generation, {
-      explainBudgetDenial: vi.fn().mockResolvedValue(refusal),
-    });
+    const service = build(repository, generation);
 
     await expect(service.editRevision('p1', 'o1', edit)).rejects.toBe(refusal);
 

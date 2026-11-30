@@ -755,7 +755,7 @@ Routes (service token, `/api/v1/internal/threads/budgets`): `reserve`, `calls/re
 | A failed enqueue leaked a budget and a Free allowance hold                                       | `reserve` releases its plan holds in `finally`; a lost create race adopts the winner without releasing the shared holds; `ThreadJobBudgetSweeperService` closes budgets ACTIVE for more than 12 h and releases allowance holds stranded on closed budgets.                                                                                     |
 | A platform-failed Free Thread (no draft) used up the meter and the one lifetime Thread           | `close` accepts `PLATFORM_FAILED`: the lifetime plan hold is released and `ThreadJobBudgetFreeMeterRepository.refundFinishedCalls` returns the finished free calls' cost to the month meter exactly once (marker `free_refunded_at`, same transaction). `summary` adds `freeAllowanceMicroUsd`. Migrations `20261014090000`, `20261014090100`. |
 
-Free plan: `THREADS` is allowance-eligible; its calls ride the monthly money meter and price limit (when the plan has them) but never the monthly request count, under every plan shape (ADR-162 addendum, D-P5-01). A refused plan feature answers 403 `THREAD_ALLOWANCE_UNAVAILABLE` with `feature`, `used`, `limit`, `window`. No new environment variable, table or migration.
+Free plan: `THREADS` is allowance-eligible; its calls ride the monthly money meter and price limit (when the plan has them) but never the monthly request count, under every plan shape (ADR-162 addendum, D-P5-01). A refused Thread allowance answers 403 `THREAD_ALLOWANCE_UNAVAILABLE` with `feature`, `used`, `limit`, `window`; since [ADR-242](../13-adr/adr-242-one-feature-access-rule-and-a-monthly-thread-allowance.md) the allowance is the plan's two Thread numbers. No new environment variable, table or migration.
 
 ## Per-plan call limits (ADR-197, 2026-10-30)
 
@@ -1106,3 +1106,44 @@ Decision and migration notes: [ADR-240](../13-adr/adr-240-a-role-change-is-one-l
   the role editor.
 - `/admin/plans` routes need `ADMIN_PLANS_MANAGE`.
 - Audit rows are in audit-service: `USER_ROLE_ASSIGNED`, `ROLE_PERMISSIONS_CHANGED`.
+
+## Feature access and the Thread allowance (ADR-242)
+
+Decision, rollout and rollback: [ADR-242](../13-adr/adr-242-one-feature-access-rule-and-a-monthly-thread-allowance.md).
+Rule: `allowed = platformOpen AND (isAdmin OR (role permission AND plan state ENABLED))`, for new work only.
+
+| Product feature     | Permission              | Plan column                |
+| ------------------- | ----------------------- | -------------------------- |
+| `LIVE_VIDEOS`       | `LIVE_USE`              | `live_videos_access`       |
+| `HIGHLIGHTS`        | `HIGHLIGHTS_USE`        | `highlights_access`        |
+| `THREAD_GENERATION` | `THREAD_GENERATION_USE` | `thread_generation_access` |
+
+| Route                                                               | What it carries                                                                                                                                                                 |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /admin/plans`, `PATCH /admin/plans/:id`                       | optional `featureAccess` (any subset, `ENABLED` / `LOCKED` / `HIDDEN`, unknown key = 400), `maxThreadGenerationsPerMonth`, `maxThreadGenerationsLifetime` (0..100000 or `null`) |
+| `GET /admin/plans`, `GET /admin/plans/:id`                          | `featureAccess` (all three) and both Thread numbers                                                                                                                             |
+| `GET /internal/plans/catalog`                                       | the same, per public plan                                                                                                                                                       |
+| `GET /auth/me/entitlements`, `GET /internal/users/:id/entitlements` | top-level `featureAccess` (the PLAN's state); both Thread numbers in `plan.limits`                                                                                              |
+| `GET /auth/me/usage`                                                | a `features[]` row `THREAD_GENERATION`: the cap that leaves the least (`window` `MONTH` or `LIFETIME`)                                                                          |
+
+All `/admin/plans` routes need the ADMIN role and `ADMIN_PLANS_MANAGE`.
+
+### Thread budget `reserve` refusals (403)
+
+| `code`                         | When                                                    | Extra fields                                   |
+| ------------------------------ | ------------------------------------------------------- | ---------------------------------------------- |
+| `FEATURE_NOT_PERMITTED`        | the role lacks `THREAD_GENERATION_USE`                  | `feature`, `featureState: HIDDEN`, `reason`    |
+| `FEATURE_NOT_IN_PLAN`          | the plan says `LOCKED` or `HIDDEN`, or there is no plan | `feature`, `featureState`, `reason`            |
+| `THREAD_ALLOWANCE_UNAVAILABLE` | the monthly allowance or an older rule                  | `feature`, `reason`, `used`, `limit`, `window` |
+
+- The Thread allowance is the only plan number checked: `maxThreadGenerationsPerMonth` and
+  `maxThreadGenerationsLifetime` (`null` no cap, `0` none). Research, judge and critic rules are not touched.
+- An ACTIVE budget asked for again with the same request id is answered without the check: a running job finishes.
+- A `RELEASED` or `PLATFORM_FAILED` close returns the run; `FINALIZED` counts it.
+- Only these codes carry the extra fields (`pickFeatureRefusalFields`). Before this change none reached the wire.
+
+### Accounts with administrator-class custom roles
+
+Cutting off or re-keying one (deactivate, reactivate, activate, status, ban, unban, passwords, sessions) answers
+`403 SUPER_ADMIN_REQUIRED` to an ordinary administrator. `PATCH /users/:id` with a status other than `ACTIVE`
+revokes every session (`ACCOUNT_DEACTIVATED`) and, for a new suspension, publishes `user.deactivated`.

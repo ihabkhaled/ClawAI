@@ -1,4 +1,5 @@
 import type {
+  FeatureAccessMap,
   ModelCostClass,
   Permission,
   PlanModelAccessMode,
@@ -88,9 +89,18 @@ export type UserEntitlements = {
       // Plugin tool calls per UTC day (metered as PLUGIN_CALLS by auth-service). `null` =
       // unlimited, `0` = disabled. Read it through `resolvePlanLimit`, never `?? 0`.
       maxPluginCallsPerDay: number | null;
+      // The Thread allowance, per UTC month and for the life of the account. `null` = no cap,
+      // `0` = none. Enforced by auth-service at the Thread budget. Optional: an older
+      // auth-service omits them.
+      maxThreadGenerationsPerMonth?: number | null;
+      maxThreadGenerationsLifetime?: number | null;
     };
     featureGates: PlanFeatureGates;
   } | null;
+  // The plan's state per product feature. Never read it alone: pass it through
+  // `resolveEntitlementFeatureAccess`, which also checks the role and the platform
+  // switch. A missing map or entry is HIDDEN (deny).
+  featureAccess?: Partial<FeatureAccessMap>;
   // Optional during rolling upgrades; explicit modes disambiguate unrestricted
   // access from an empty allow-list or deny-all policy.
   // The user's choice when a picked credit model is used up (ADR-161). Absent reads as

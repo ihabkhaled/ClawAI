@@ -205,7 +205,7 @@ Intelligent routing determines which AI provider and model should handle each me
 | AUTO           | Ollama router analyzes the message (temp=0, Zod-validated schema, 10s timeout) and selects the optimal provider/model. Falls back to heuristic routing on timeout or failure. |
 | MANUAL_MODEL   | User selects a specific provider and model. No routing intelligence applied.                                                                                                  |
 | LOCAL_ONLY     | Always routes to local-ollama/gemma3:4b. No data leaves the local infrastructure.                                                                                             |
-| PRIVACY_FIRST  | Uses local models when healthy. Falls back to Anthropic (best privacy terms) only if local is unavailable.                                                                    |
+| PRIVACY_FIRST  | Local only; with no local model the turn is refused (`PRIVACY_FIRST_NO_LOCAL_MODEL`), never sent to a cloud model.                                                            |
 | LOW_LATENCY    | Routes to OpenAI/gpt-4o-mini for fastest response times.                                                                                                                      |
 | HIGH_REASONING | Routes to Anthropic/claude-opus-4 for deepest reasoning capability.                                                                                                           |
 | COST_SAVER     | Uses local models when healthy. Falls back to the cheapest available cloud provider.                                                                                          |

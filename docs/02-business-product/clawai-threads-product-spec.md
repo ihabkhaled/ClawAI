@@ -83,9 +83,23 @@ AI-written Thread articles are laid out as clean GitHub-flavoured Markdown and d
 
 Known gaps: no "last updated" line yet (the public API carries only the publish date); the daily pass limit is a constant, not an admin setting.
 
+## Switching Thread creation off (ADR-242)
+
+An administrator can switch Thread **creation** off for a role or for a plan. For a plan the choice is to show it
+locked with an upgrade offer, or to hide it. A role that does not allow it never sees an offer. Administrators can
+always create.
+
+Only creating stops: starting, retrying, a new edit review (also when it comes from accepting a reader's suggestion),
+"Improve formatting with AI", the recommended team, and clearing a safety block on a draft that was never reviewed.
+Everything already made stays: owners open, publish approved versions, unpublish, delete, export and answer
+suggestions, and can hide or consent to flagged details on a reviewed draft. Public reading, the Board, comments,
+reactions, suggestions, reports and views are never switched off.
+
+If access cannot be checked, creating answers "try again" instead of "not allowed".
+
 ## Budget and plan enforcement
 
-Reserve the existing research, judge, and critic plan allowances once per job.
+Reserve one run of the plan's Thread allowance once per job (ADR-242).
 Each paid model call reserves its existing wallet hold against the selected job
 cap before provider execution. A denied sub-hold releases the wallet hold. A
 successful call settles actual cost into the aggregate; failed calls release
@@ -140,9 +154,10 @@ Generation intent or a private draft alone does not make content public.
 ## Plans
 
 Threads is open to every plan and to administrators (owner decision 2026-10-07). Creating one
-reserves one research, one Judge and one Critic review from the plan's Threads allowance, which is
-the catalog's: Free 1 for life, Starter 2 a month (1 Critic), Plus 10 a month (5 Critic), Pro and
-above by their own rules. Administrators are not counted. A Free Thread's model calls ride the plan's free credit allowance (its money meter and price limit, not its monthly request count; ADR-162 addendum). A person who has used the allowance sees
+uses one run of the plan's Thread allowance, the only plan number that limits it (owner decision 2026-11-30): Free 1
+for life, Starter 1 a month, Plus 5 a month, Pro 50 a month, Team, Scale and Unlimited no cap. An administrator can
+change both the monthly and the lifetime number, and can switch Thread creation off per plan or role. Administrators
+are not counted. A Free Thread's model calls ride the plan's free credit allowance (its money meter and price limit, not its monthly request count; ADR-162 addendum). A person who has used the allowance sees
 that the plan does not include (or has used up) Threads, with a link to the plans page. Chat's own
 Research, Judge and Critic switches are unchanged. Reading, commenting, reacting and suggesting
 changes are open to every signed-in account.

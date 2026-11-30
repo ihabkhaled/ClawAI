@@ -38,6 +38,7 @@ import type {
   SemanticIntentAnalysisRecord,
   SemanticIntentAnalyzerInput,
 } from '../types/semantic-intent-analysis.types';
+import { isLocalOnlyRoutingMode } from '../../routing/utilities/local-only-routing.utility';
 
 @Injectable()
 export class SemanticIntentAnalyzerManager {
@@ -65,6 +66,11 @@ export class SemanticIntentAnalyzerManager {
   ): Promise<SemanticIntentAnalysisRecord> {
     const start = Date.now();
     const config = AppConfig.get();
+
+    // Local-only modes: the prompt is not handed to the router model, which may be hosted.
+    if (isLocalOnlyRoutingMode(input.routingMode)) {
+      return this.buildSkipped('SKIPPED_ROUTER_UNAVAILABLE', config.OLLAMA_ROUTER_MODEL, start);
+    }
 
     if (!force && !config.ROUTING_SEMANTIC_ANALYZER_ENABLED) {
       return this.buildSkipped('SKIPPED_FLAG_DISABLED', config.OLLAMA_ROUTER_MODEL, start);

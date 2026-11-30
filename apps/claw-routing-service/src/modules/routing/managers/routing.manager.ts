@@ -106,6 +106,11 @@ import {
   VIDEO_AUDIO_KEYWORDS,
 } from '../constants/routing.constants';
 import type { InstalledModelInfo } from '../types/installed-model.types';
+import {
+  buildPrivacyRefusalDecision,
+  isRouterOnlyLocalModel,
+  onPremiseModels,
+} from '../utilities/local-only-routing.utility';
 import { detectFileIntent } from '../utilities/file-intent.utility';
 import { routerModelFromAttempts } from '../utilities/router-model-label.utility';
 import { modalityFitReasonTag } from '../utilities/modality-fit.utility';
@@ -212,10 +217,54 @@ export class RoutingManager {
   ): Promise<RoutingDecisionResult> {
     if (mode !== RoutingMode.AUTO) {
       const fileDecision = await this.detectExplicitModeFileRequest(mode, context);
-      if (fileDecision) return fileDecision;
+      if (fileDecision) return this.keepPrivacyPromise(mode, fileDecision, context);
     }
     const handler = this.modeHandlers.get(mode);
     return handler ? handler(context) : this.handleAuto(context);
+  }
+
+  /**
+   * A privacy-first file request needs a model to write the file, so with no local model it is
+   * refused like a text turn. A local image route needs no language model and stays.
+   */
+  private async keepPrivacyPromise(
+    mode: RoutingMode,
+    decision: RoutingDecisionResult,
+    context: RoutingContext,
+  ): Promise<RoutingDecisionResult> {
+    if (mode !== RoutingMode.PRIVACY_FIRST || decision.selectedProvider === IMAGE_PROVIDER_LOCAL) {
+      return decision;
+    }
+    return (await this.privacyFirstModel(context)) === null
+      ? buildPrivacyRefusalDecision()
+      : decision;
+  }
+
+  /**
+   * The local model a privacy-first turn may use, or null when there is none. The evidence is the
+   * runtime's own installed list, read now: routing only hears `OLLAMA` is healthy when a model is
+   * pulled, so after a restart the health is unknown and the cached list may be stale. It refuses
+   * when the runtime is known to be down or too slow, cannot be read, lists nothing, or lists only
+   * models that forward to a hosted cloud. `AUTO` unless a forwarding model is installed beside an
+   * on-premise one, in which case that one is named so the runtime cannot pick the other.
+   */
+  private async privacyFirstModel(context: RoutingContext): Promise<string | null> {
+    if (
+      recordGet(context.runtimeHealth, 'OLLAMA') === false ||
+      this.isProviderCircuitOpen(LOCAL_PROVIDER, context)
+    ) {
+      return null;
+    }
+    const installed = await this.promptBuilder.fetchInstalledModels();
+    const onPremise = onPremiseModels(installed);
+    const [first] = onPremise;
+    if (first === undefined) return null;
+    if (onPremise.length === installed.length) return LOCAL_MODEL_DEFAULT;
+    const named =
+      onPremise.find((model) => this.isGenericChatModel(model)) ??
+      onPremise.find((model) => !isRouterOnlyLocalModel(model)) ??
+      first;
+    return `${named.name}:${named.tag}`;
   }
 
   /**
@@ -682,45 +731,28 @@ export class RoutingManager {
     };
   }
 
-  private handlePrivacyFirst(context: RoutingContext): RoutingDecisionResult {
-    const localHealthy = this.isRuntimeHealthy('OLLAMA', context);
-    this.logger.debug(`handlePrivacyFirst: localHealthy=${String(localHealthy)}`);
-
-    if (localHealthy) {
-      this.logger.debug('handlePrivacyFirst: using local provider (privacy preferred)');
-      const primary = { provider: LOCAL_PROVIDER, model: LOCAL_MODEL_DEFAULT };
-      return {
-        selectedProvider: LOCAL_PROVIDER,
-        selectedModel: LOCAL_MODEL_DEFAULT,
-        routingMode: RoutingMode.PRIVACY_FIRST,
-        confidence: 0.85,
-        reasonTags: ['privacy_first', 'local_preferred'],
-        privacyClass: 'local',
-        costClass: 'free',
-        // A privacy-first request must never egress. This chain was returned
-        // unfiltered while handleLocalOnly filtered its own, so a local model
-        // that simply failed to load would hand the prompt to whatever cloud
-        // provider came next. The execution side does not filter either: it
-        // logs "never add cloud providers for privacy-sensitive routing modes"
-        // and then returns the chain unchanged. Filter it here, at the source,
-        // exactly as handleLocalOnly does.
-        fallbackChain: this.buildFallbackChain(primary, context).filter(
-          (entry) => entry.provider === LOCAL_PROVIDER,
-        ),
-      };
+  /** Never a cloud model (owner decision, 2026-11-30): local, or an honest refusal. */
+  private async handlePrivacyFirst(context: RoutingContext): Promise<RoutingDecisionResult> {
+    const selectedModel = await this.privacyFirstModel(context);
+    if (selectedModel === null) {
+      this.logger.warn('handlePrivacyFirst: no local model available - refusing');
+      return buildPrivacyRefusalDecision();
     }
-
-    this.logger.debug('handlePrivacyFirst: local unavailable — falling back to Anthropic');
-    const primary = { provider: CLOUD_PROVIDER_ANTHROPIC, model: CLOUD_MODEL_DEFAULT };
+    this.logger.debug('handlePrivacyFirst: using local provider');
+    const primary = { provider: LOCAL_PROVIDER, model: selectedModel };
     return {
-      selectedProvider: CLOUD_PROVIDER_ANTHROPIC,
-      selectedModel: CLOUD_MODEL_DEFAULT,
+      selectedProvider: LOCAL_PROVIDER,
+      selectedModel,
       routingMode: RoutingMode.PRIVACY_FIRST,
-      confidence: 0.6,
-      reasonTags: ['privacy_first', 'local_unavailable', 'cloud_fallback'],
-      privacyClass: 'cloud',
-      costClass: 'medium',
-      fallbackChain: this.buildFallbackChain(primary, context),
+      confidence: 0.85,
+      reasonTags: ['privacy_first', 'local_preferred'],
+      privacyClass: 'local',
+      costClass: 'free',
+      // A privacy-first request must never egress, so no cloud entry may follow: chat-service
+      // walks this chain without asking again.
+      fallbackChain: this.buildFallbackChain(primary, context).filter(
+        (entry) => entry.provider === LOCAL_PROVIDER,
+      ),
     };
   }
 

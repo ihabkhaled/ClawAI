@@ -1,7 +1,5 @@
-import { ENTITLEMENTS_ADAPTER, type EntitlementsAdapter } from '@claw/shared-entitlements';
 import {
   HighlightErrorCode,
-  type HighlightPolicyConfig,
   type HighlightProbeResponse,
   HighlightYoutubeAvailability,
 } from '@claw/shared-types';
@@ -9,23 +7,20 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import { LivePlatform } from '../../../../generated/prisma';
 import { HIGHLIGHT_SOURCE_SECONDS_CEILING } from '../../contracts/constants/highlight-limits.constants';
-import {
-  HIGHLIGHT_POLICY_PORT,
-  HIGHLIGHT_PUBLICATION_PORT,
-} from '../../contracts/constants/highlight-tokens.constants';
+import { HIGHLIGHT_DEFAULT_PROBES_PER_USER_PER_DAY } from '../../contracts/constants/highlight-policy.constants';
+import { HIGHLIGHT_PUBLICATION_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
-import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
 import type { PublicationPort } from '../../contracts/ports/highlight-publication.port';
-import { highlightCallerPlanSlug } from '../../shared/utilities/highlight-plan-slug.utility';
-import { HIGHLIGHT_PROBES_PER_USER_PER_DAY } from '../constants/highlight-source.constants';
+import { HighlightAccessService } from '../../shared/services/highlight-access.service';
+import type { HighlightCallerAccess } from '../../shared/types/highlight-access.types';
 import { HighlightProbeQuotaRepository } from '../repositories/highlight-probe-quota.repository';
 import { HighlightSourceProbeService } from './highlight-source-probe.service';
 
 /**
- * `POST /highlights/sources/probe`. It is new work: refused while the feature is off or killed. The
- * length limit is the caller's plan; a platform the policy denies is refused before any fetch. A
- * disabled plan still probes (it only refuses creating a job). One probe per user at a time and 60
- * per user per UTC day; a counter that cannot be kept refuses the probe.
+ * `POST /highlights/sources/probe`. It is new work: it needs the feature-access rule. The length
+ * limit is the caller's plan; a platform the policy denies is refused before any fetch. The retired
+ * plan `enabled` flag does not stop a probe. One probe per user at a time and the policy's
+ * `probesPerUserPerDay` (60 when unset) per UTC day; a counter that cannot be kept refuses.
  */
 @Injectable()
 export class HighlightProbeRouteService {
@@ -35,24 +30,19 @@ export class HighlightProbeRouteService {
   constructor(
     private readonly probes: HighlightSourceProbeService,
     private readonly quota: HighlightProbeQuotaRepository,
-    @Inject(HIGHLIGHT_POLICY_PORT) private readonly policy: HighlightPolicyPort,
-    @Inject(ENTITLEMENTS_ADAPTER) private readonly entitlements: EntitlementsAdapter,
+    private readonly access: HighlightAccessService,
     @Optional()
     @Inject(HIGHLIGHT_PUBLICATION_PORT)
     private readonly publications?: PublicationPort,
   ) {}
 
   async probe(userId: string, url: string): Promise<HighlightProbeResponse> {
-    const { config } = await this.policy.active();
-    if (!config.featureEnabled || config.killSwitch) {
-      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_FEATURE_DISABLED);
-    }
     if (this.probing.has(userId)) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_CONCURRENCY_LIMIT);
     }
     this.probing.add(userId);
     try {
-      return await this.probeAs(userId, url, config);
+      return await this.probeAs(userId, url, await this.access.requireNewWork(userId));
     } finally {
       this.probing.delete(userId);
     }
@@ -61,11 +51,10 @@ export class HighlightProbeRouteService {
   private async probeAs(
     userId: string,
     url: string,
-    config: HighlightPolicyConfig,
+    { plan, policy }: HighlightCallerAccess,
   ): Promise<HighlightProbeResponse> {
-    const planSlug = await highlightCallerPlanSlug(this.entitlements, userId, this.logger);
-    const plan = this.policy.planPolicy(config, planSlug);
-    await this.countAgainstToday(userId);
+    const { config } = policy;
+    await this.countAgainstToday(userId, config.probesPerUserPerDay);
     const { probe } = await this.probes.probeDetailed({
       userId,
       url,
@@ -86,7 +75,7 @@ export class HighlightProbeRouteService {
   }
 
   /** Counted just before the source is read, so every probe that reaches it counts. */
-  private async countAgainstToday(userId: string): Promise<void> {
+  private async countAgainstToday(userId: string, allowed: number | undefined): Promise<void> {
     const count = await this.quota
       .countProbe(userId, new Date().toISOString().slice(0, 10))
       .catch(() => null);
@@ -94,7 +83,7 @@ export class HighlightProbeRouteService {
       this.logger.warn('the daily probe counter is unavailable');
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_CAPACITY);
     }
-    if (count > HIGHLIGHT_PROBES_PER_USER_PER_DAY) {
+    if (count > (allowed ?? HIGHLIGHT_DEFAULT_PROBES_PER_USER_PER_DAY)) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_DAILY_PROBE_LIMIT);
     }
   }

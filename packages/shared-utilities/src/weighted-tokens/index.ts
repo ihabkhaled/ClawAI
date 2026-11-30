@@ -9,6 +9,8 @@ export {
   isPerUnitPriced,
 } from './weighted-tokens.utility';
 export { emptyTokenBreakdown, toRawTokenBreakdown } from './raw-token-breakdown.utility';
+export { ratesForHeldPrompt, ratesForPromptTokens } from './long-context-rates.utility';
+export { LONG_CONTEXT_HOLD_MARGIN_PERCENT } from './long-context.constants';
 export {
   affordableOutputTokens,
   clampOutputTokensToBalance,

@@ -42,7 +42,7 @@ All messages are routed to the local Ollama instance. No data leaves the user's 
 
 #### LOCAL_ONLY + attachments (Slice B — drop + warn behavior)
 
-When a user attaches images to a thread that resolves to `LOCAL_ONLY` (or to `PRIVACY_FIRST` when the cloud fallback is not taken), the orchestrator must decide whether the local model can actually see those images. The rule is **drop + warn** by default, never silent forwarding:
+When a user attaches images to a thread that resolves to `LOCAL_ONLY` or `PRIVACY_FIRST`, the orchestrator must decide whether the local model can actually see those images. The rule is **drop + warn** by default, never silent forwarding:
 
 1. **Vision-capability probe** — the chat orchestrator asks `ollama-service` (per-model registry) which installed models advertise `supportsVision=true`. A model is considered vision-capable iff its name matches `OLLAMA_MULTIMODAL_MODEL_PATTERNS` (currently: `llava`, `bakllava`, `moondream`, `minicpm-v`, `cogvlm`, `llama3.2-vision`, `*-vision`, `*-multimodal`). The probe is bounded by `LOCAL_VISION_MODEL_DETECTION_TIMEOUT_MS` (default 3000 ms); on timeout the registry is treated as having no vision model.
 2. **Decision matrix:**
@@ -54,13 +54,20 @@ When a user attaches images to a thread that resolves to `LOCAL_ONLY` (or to `PR
 
 ### PRIVACY_FIRST
 
-Prefers local processing. Falls back to the most privacy-respecting cloud provider only if local Ollama is unhealthy.
+Local models only. It never sends a prompt to a cloud model (owner decision, 2026-11-30).
 
-- Primary: `local-ollama` / `gemma3:4b`
-- Fallback: `anthropic` / `claude-sonnet-4` (Anthropic has strong data privacy commitments)
-- Privacy class: HIGH
+- **A local model is available** when the runtime's installed list, read for this turn, holds a model that does not
+  forward to a hosted cloud (an Ollama `:cloud` or `-cloud` tag does), the runtime is not reported down and its latency
+  circuit is closed.
+- **Available:** `local-ollama` / `AUTO`. When a forwarding model is installed beside it, an on-premise one is named
+  (a general chat model first, never a router-only one if another exists). The fallback chain holds local entries only.
+- **Not available:** `UNAVAILABLE` / `NONE`, empty chain, `routingRefusalCode: PRIVACY_FIRST_NO_LOCAL_MODEL`. A file
+  request is refused the same way; an image request keeps the local image runtime (`IMAGE_LOCAL`).
+- **After the decision** the same promise holds: learned calibration never changes a local pick, the plan gate never
+  substitutes a cloud model, the semantic analyzer and route planner are not called, and the cloud-router replay
+  refuses a stored local-only message. `LOCAL_ONLY` gets those four protections too.
 
-The `LOCAL_ONLY + attachments` rule above applies verbatim to `PRIVACY_FIRST` whenever the local primary is healthy and the cloud fallback is _not_ taken. Once the cloud fallback engages (e.g., the user did not opt into the local-only forward), the cloud provider's native vision support handles attachments normally and no drop/warn is emitted.
+The `LOCAL_ONLY + attachments` rule above applies verbatim to `PRIVACY_FIRST`.
 
 ### LOW_LATENCY
 

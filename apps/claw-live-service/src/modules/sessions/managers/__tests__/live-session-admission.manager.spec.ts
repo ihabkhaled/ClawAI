@@ -43,18 +43,15 @@ async function errorOf(promise: Promise<unknown> | (() => void)) {
 }
 
 describe('LiveSessionAdmissionManager', () => {
-  it('refuses when the feature is off or the kill switch is on (503)', async () => {
+  // The feature switch itself is the access rule's (LiveAccessService); this is the pause.
+  it('refuses while the kill switch is on (503)', async () => {
     const { manager } = setup();
-    const off = await errorOf(() =>
-      manager.assertFeatureEnabled(policy({ featureEnabled: false })),
-    );
-    expect(off.getStatus()).toBe(HttpStatus.SERVICE_UNAVAILABLE);
-    expect(off.getResponse().errorCode).toBe(LiveErrorCode.LIVE_DISABLED);
     const killed = await errorOf(() =>
       manager.assertProcessingAllowed(policy({ killSwitch: true })),
     );
     expect(killed.getStatus()).toBe(HttpStatus.SERVICE_UNAVAILABLE);
-    expect(() => manager.assertFeatureEnabled(policy())).not.toThrow();
+    expect(killed.getResponse().errorCode).toBe(LiveErrorCode.LIVE_DISABLED);
+    expect(() => manager.assertProcessingAllowed(policy())).not.toThrow();
   });
 
   it('requires the rights attestation for HLS only (422)', async () => {
@@ -72,10 +69,12 @@ describe('LiveSessionAdmissionManager', () => {
     ).not.toThrow();
   });
 
-  it('enforces the concurrent-session limit (429)', async () => {
+  it('enforces the caller’s concurrent-session limit (429)', async () => {
     const { manager, sessions, presence } = setup();
     sessions.countOpen.mockResolvedValue(2);
-    const error = await errorOf(manager.assertLimits('u1', policy()));
+    await expect(manager.assertLimits('u1', policy(), 3)).resolves.toBeUndefined();
+    presence.countHourlyStart.mockClear();
+    const error = await errorOf(manager.assertLimits('u1', policy(), 2));
     expect(error.getStatus()).toBe(HttpStatus.TOO_MANY_REQUESTS);
     expect(error.getResponse().errorCode).toBe(LiveErrorCode.LIVE_SESSION_LIMIT);
     expect(presence.countHourlyStart).not.toHaveBeenCalled();
@@ -84,7 +83,7 @@ describe('LiveSessionAdmissionManager', () => {
   it('enforces the hourly start limit (429)', async () => {
     const { manager, presence } = setup();
     presence.countHourlyStart.mockResolvedValue(6);
-    const error = await errorOf(manager.assertLimits('u1', policy()));
+    const error = await errorOf(manager.assertLimits('u1', policy(), 2));
     expect(error.getResponse().errorCode).toBe(LiveErrorCode.LIVE_SESSION_RATE_LIMITED);
   });
 

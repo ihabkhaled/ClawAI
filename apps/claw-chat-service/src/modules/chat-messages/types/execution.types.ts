@@ -1,3 +1,4 @@
+import type { PromisedSearchRecord } from './surface-promised-search.types';
 import type { PlanFeature } from '@claw/shared-entitlements';
 import type { ImageMaskRefusalCode } from '../../../common/enums';
 import type {
@@ -167,7 +168,14 @@ export type LlmResponse = {
   cacheCreationPromptTokens?: number;
   /** Audio input tokens the provider reported (Gemini); billed at the audio rate. */
   audioPromptTokens?: number;
+  /**
+   * Audio served from the prompt cache: part of both `cachedPromptTokens` and `audioPromptTokens`, billed at the
+   * cached-audio rate and taken out of the fresh audio.
+   */
+  cachedAudioPromptTokens?: number;
   reasoningTokens?: number;
+  /** Set when this answer followed a promised search on a Compare or Consensus lane (ADR-227). */
+  promisedSearch?: PromisedSearchRecord;
   /**
    * True when the output ceiling was cut down to what the remaining PAYG credit
    * could pay for.

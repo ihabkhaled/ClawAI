@@ -1,4 +1,3 @@
-import { PlanFeatureKey } from '../../../../generated/prisma';
 import { threadAllowanceRefusal } from '../thread-job-budget-refusal.utility';
 
 const refused = (overrides: Record<string, unknown> = {}) => ({
@@ -10,51 +9,48 @@ const refused = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+const messageOf = (overrides: Record<string, unknown> = {}): string =>
+  (threadAllowanceRefusal(refused(overrides)).getResponse() as { message: string }).message;
+
 describe('threadAllowanceRefusal', () => {
-  it('names used and limit and says a lifetime allowance frees up when the running generation ends', () => {
-    const body = threadAllowanceRefusal(PlanFeatureKey.RESEARCH_MODE, refused()).getResponse();
-    expect(body).toMatchObject({
+  it('names the Thread allowance with used, limit and window', () => {
+    expect(threadAllowanceRefusal(refused()).getResponse()).toMatchObject({
       statusCode: 403,
       code: 'THREAD_ALLOWANCE_UNAVAILABLE',
-      feature: 'RESEARCH_MODE',
+      feature: 'THREAD_GENERATION',
+      reason: 'FEATURE_TRIAL_EXHAUSTED',
       used: 1,
       limit: 1,
       window: 'LIFETIME',
     });
-    const message = (body as { message: string }).message;
-    expect(message).toContain('allows 1 Thread generation with web research');
+  });
+
+  it('never promises that a lifetime allowance renews', () => {
+    const message = messageOf();
+
+    expect(message).toContain('allows 1 Thread generation for the life of the account');
     expect(message).toContain('1 is used or held');
-    expect(message).toContain('life of the account');
-    expect(message).toContain('ends or fails on our side');
+    expect(message).toContain('only if the running generation ends or fails on our side');
+    expect(message).not.toMatch(/renews|month/u);
+  });
+
+  it('says a monthly allowance renews with the UTC month', () => {
+    const message = messageOf({ window: 'MONTH', used: 3, limit: 3 });
+
+    expect(message).toContain('allows 3 Thread generations a month, and 3 are used or held');
+    expect(message).toContain('first day of the next month (UTC)');
   });
 
   it.each([
-    ['MONTH', 'plan month'],
-    ['WEEK', 'every week'],
-    ['DAY', 'every day'],
-    [null, 'renews with your plan period'],
-    ['SOMETHING_NEW', 'renews with your plan period'],
-  ])('says when a %s allowance renews', (window, text) => {
-    const message = (
-      threadAllowanceRefusal(
-        PlanFeatureKey.JUDGE_MODE,
-        refused({ window, used: 3, limit: 3 }),
-      ).getResponse() as { message: string }
-    ).message;
-    expect(message).toContain('3 Thread generations with Judge review');
-    expect(message).toContain('3 are used or held');
-    expect(message).toContain(text);
+    ['MONTH', 'Your plan allows no Thread generations a month.'],
+    ['LIFETIME', 'Your plan allows no Thread generations.'],
+  ])('says a %s cap of zero plainly', (window, message) => {
+    expect(messageOf({ reason: 'FEATURE_DISABLED', used: 0, limit: 0, window })).toBe(message);
   });
 
-  it('says a switched-off feature is not in the plan, without used and limit prose', () => {
-    const message = (
-      threadAllowanceRefusal(
-        PlanFeatureKey.CRITIC_REVIEW,
-        refused({ reason: 'FEATURE_DISABLED', used: 0, limit: 0, window: null }),
-      ).getResponse() as { message: string }
-    ).message;
-    expect(message).toBe(
-      'Your plan does not include Critic review, which Thread generation needs.',
-    );
+  it('never names research, Judge or Critic', () => {
+    for (const window of ['MONTH', 'LIFETIME']) {
+      expect(messageOf({ window })).not.toMatch(/research|judge|critic/iu);
+    }
   });
 });

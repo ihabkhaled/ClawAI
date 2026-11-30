@@ -13,6 +13,8 @@ import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import type { PluginRef } from '../types/plugin-tools.types';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
 import { SurfaceLongIoManager } from './surface-long-io.manager';
+import { SurfacePromisedSearchManager } from './surface-promised-search.manager';
+import type { SurfacePromisedSearchRun } from '../types/surface-promised-search.types';
 import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
 import type { LongInputResult, LongLane } from '../types/long-input.types';
 import type { SurfaceFit } from '../types/surface-long-io.types';
@@ -92,6 +94,8 @@ export class ParallelExecutionManager {
     // Reads a file a lane cannot hold in parts and continues a cut lane answer (ADR-231). Optional so hand-built
     // specs keep their shape; without it a lane answers from the shared fitted cut, as before.
     @Optional() private readonly longIo?: SurfaceLongIoManager,
+    // Finishes a search a lane only promised (ADR-227, rule 59). Optional for the same reason.
+    @Optional() private readonly promisedSearch?: SurfacePromisedSearchManager,
   ) {
     this.timeoutMs = AppConfig.get().OLLAMA_GENERATE_TIMEOUT_MS;
   }
@@ -201,6 +205,15 @@ export class ParallelExecutionManager {
           answerHolds,
           fileIds,
           fits,
+          {
+            userId,
+            threadId,
+            request: userMessageContent,
+            researchMode: researchOptions?.mode,
+            userToken: researchOptions?.userToken ?? '',
+            providerId: researchOptions?.providerId,
+            searches: new Map(),
+          },
         );
       });
       // Replay the shared enricher transcript onto every lane response so the
@@ -569,6 +582,7 @@ export class ParallelExecutionManager {
     laneHolds: ReadonlyArray<PaygHold | undefined>,
     fileIds?: string[],
     fits?: readonly SurfaceFit[],
+    searchRun?: SurfacePromisedSearchRun,
   ): Promise<ParallelModelResponse[]> {
     const promises = models.map((target, index) =>
       this.executeWithTimeout(
@@ -578,7 +592,7 @@ export class ParallelExecutionManager {
         parallelGroupId,
         threadId,
         laneHolds.at(index),
-        { index, count: models.length, fit: fits?.at(index) },
+        { index, count: models.length, fit: fits?.at(index), searchRun },
       ),
     );
 
@@ -719,6 +733,7 @@ export class ParallelExecutionManager {
       read,
       () => clearTimeout(timeoutHandle),
       laneAbort.signal,
+      slot?.searchRun,
     );
 
     try {
@@ -799,6 +814,7 @@ export class ParallelExecutionManager {
     laneHold: PaygHold | undefined,
     readAnswer: LlmResponse | null,
     onAnswer: (() => void) | undefined,
+    searchRun?: SurfacePromisedSearchRun,
   ): Promise<LlmResponse> {
     const stream = async (
       laneContext: AssembledContext,
@@ -827,16 +843,28 @@ export class ParallelExecutionManager {
         ...(laneHold === undefined ? {} : { hold: laneHold }),
       }));
     onAnswer?.();
+    const continuation = (): PaygCallOptions =>
+      continuationPaygCall(laneCall, streamContext.threadId);
+    // A lane that only promised a search runs it and answers again, as normal chat does. A part-by-part answer
+    // read the whole file and is never one.
+    const answered =
+      readAnswer !== null || this.promisedSearch === undefined || searchRun === undefined
+        ? first
+        : await this.promisedSearch.finish({
+            response: first,
+            context,
+            run: searchRun,
+            again: async (followUp) => stream(followUp, continuation()),
+          });
     if (this.longIo === undefined) {
-      return first;
+      return answered;
     }
     return this.longIo.finish({
-      response: first,
+      response: answered,
       context,
       policy: LongIoPolicy.FULL,
       lane: { laneId: streamContext.messageId, provider: target.provider, model: target.model },
-      next: async (continuation) =>
-        stream(continuation, continuationPaygCall(laneCall, streamContext.threadId)),
+      next: async (rest) => stream(rest, continuation()),
     });
   }
 
@@ -900,6 +928,7 @@ export class ParallelExecutionManager {
     read?: LongInputResult,
     onAnswer?: () => void,
     abortSignal?: AbortSignal,
+    searchRun?: SurfacePromisedSearchRun,
   ): Promise<ParallelModelResponse> {
     const modelStart = Date.now();
     const { laneId } = this.laneOf(parallelGroupId, target);
@@ -926,6 +955,7 @@ export class ParallelExecutionManager {
         laneHold,
         readAnswer,
         onAnswer,
+        searchRun,
       );
 
       return await this.completedLane(llmResponse, laneContext, readAnswer);
@@ -968,6 +998,9 @@ export class ParallelExecutionManager {
       ...(llmResponse.videoObservations === undefined
         ? {}
         : { videoObservations: llmResponse.videoObservations }),
+      ...(llmResponse.promisedSearch === undefined
+        ? {}
+        : { promisedSearch: llmResponse.promisedSearch }),
       ...mediaGenerationsField(llmResponse),
     };
   }
@@ -1129,11 +1162,19 @@ export class ParallelExecutionManager {
       ...(response.helperExecutions && response.helperExecutions.length > 0
         ? { helperExecutions: response.helperExecutions }
         : {}),
+      ...this.buildLaneFindingsMetaPart(response),
+      routeRoadmap: this.buildParallelRouteRoadmap(response),
+      progressSummary: this.buildParallelProgressSummary(response),
+    };
+  }
+
+  private buildLaneFindingsMetaPart(response: ParallelModelResponse): Record<string, unknown> {
+    return {
       ...(response.videoObservations === undefined
         ? {}
         : { videoObservations: response.videoObservations }),
-      routeRoadmap: this.buildParallelRouteRoadmap(response),
-      progressSummary: this.buildParallelProgressSummary(response),
+      // Not `searchContinuation`: that key marks a stored promise that later prompts leave out.
+      ...(response.promisedSearch === undefined ? {} : { promisedSearch: response.promisedSearch }),
     };
   }
 

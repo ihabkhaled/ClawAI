@@ -4,6 +4,7 @@ import { PublicationGenerationState, PublicationStatus } from '../../../../gener
 import { canOwnerDelete } from '../../utilities/owner-page-status.utility';
 import { GenerationStartGate } from '../generation-start-gate.service';
 import { PublicationGenerationOwnerService } from '../publication-generation-owner.service';
+import { allowedAccess } from '../../../generation-access/__tests__/access.fixture';
 
 function setup(owned: { status: PublicationStatus; generationJobId: string | null } | null) {
   const publications = {
@@ -19,6 +20,7 @@ function setup(owned: { status: PublicationStatus; generationJobId: string | nul
     {} as never,
     {} as never,
     new GenerationStartGate(),
+    allowedAccess(),
   );
   return { service, publications, generation };
 }

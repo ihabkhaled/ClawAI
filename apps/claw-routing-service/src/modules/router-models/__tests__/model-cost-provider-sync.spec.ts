@@ -39,6 +39,10 @@ const record = (overrides: Partial<ModelCostVersion> = {}): ModelCostVersion =>
     toolCallPerUnitMicroUsd: null,
     searchCallPerUnitMicroUsd: null,
     ttsPerCharacterMicroUsd: null,
+    longContextThresholdTokens: null,
+    longContextInputPerMillionMicroUsd: null,
+    longContextCachedInputPerMillionMicroUsd: null,
+    longContextOutputPerMillionMicroUsd: null,
     costClass: 'PREMIUM',
     confidence: 'ESTIMATED',
     source: 'SEED',
@@ -159,7 +163,10 @@ describe('ModelCostService.applyPublishedPrices', () => {
   });
 
   it('publishes a PROVIDER_SYNC version over a SEED row and announces it', async () => {
-    repository.findActive.mockResolvedValue(record());
+    // Answers by key, as the table does: no row sits under a decorated spelling.
+    repository.findActive.mockImplementation(async (_provider: string, modelKey: string) =>
+      modelKey === 'gpt-4o' ? record() : null,
+    );
 
     const outcome = await service.applyPublishedPrices(prices());
 

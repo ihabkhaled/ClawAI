@@ -208,6 +208,62 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
     expect(result.plan?.featureGates).toEqual(expect.objectContaining({ allowPlugins: false }));
   });
 
+  describe('feature access and the Thread allowance (ADR-242)', () => {
+    const gated = {
+      ...freePlanWithNoModelAccess,
+      liveVideosAccess: 'LOCKED',
+      highlightsAccess: 'HIDDEN',
+      threadGenerationAccess: 'ENABLED',
+      maxThreadGenerationsPerMonth: 5,
+      maxThreadGenerationsLifetime: 1,
+    } as unknown as PlanWithAccess;
+
+    it('publishes the plan state of every product feature and the monthly Threads', async () => {
+      plansRepoMock.findEffectiveForUser.mockResolvedValue(gated);
+
+      const result = await service.getForUser('u1');
+
+      expect(result.featureAccess).toEqual({
+        LIVE_VIDEOS: 'LOCKED',
+        HIGHLIGHTS: 'HIDDEN',
+        THREAD_GENERATION: 'ENABLED',
+      });
+      expect(result.plan?.limits.maxThreadGenerationsPerMonth).toBe(5);
+      expect(result.plan?.limits.maxThreadGenerationsLifetime).toBe(1);
+    });
+
+    it('publishes everything open for an administrator', async () => {
+      authRepoMock.findUserById.mockResolvedValue({
+        ...baseUser,
+        role: UserRole.ADMIN,
+      } as unknown as Awaited<ReturnType<AuthRepository['findUserById']>>);
+
+      const result = await service.getForUser('u1');
+
+      expect(result.featureAccess).toEqual({
+        LIVE_VIDEOS: 'ENABLED',
+        HIGHLIGHTS: 'ENABLED',
+        THREAD_GENERATION: 'ENABLED',
+      });
+      expect(result.plan?.limits.maxThreadGenerationsPerMonth).toBeNull();
+    });
+
+    it('publishes everything hidden for a user with no plan', async () => {
+      authRepoMock.findUserById.mockResolvedValue({
+        ...baseUser,
+        activePlanId: null,
+      } as unknown as Awaited<ReturnType<AuthRepository['findUserById']>>);
+
+      const result = await service.getForUser('u1');
+
+      expect(result.featureAccess).toEqual({
+        LIVE_VIDEOS: 'HIDDEN',
+        HIGHLIGHTS: 'HIDDEN',
+        THREAD_GENERATION: 'HIDDEN',
+      });
+    });
+  });
+
   describe('freeCreditMaxModelOutputMicroUsd (ADR-162)', () => {
     beforeEach(() => {
       walletMock.getBalances.mockResolvedValue({ availableMicroUsd: 0n } as never);
@@ -473,6 +529,8 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
         maxInstalledPlugins: null,
         maxUserMcpServers: null,
         maxPluginCallsPerDay: null,
+        maxThreadGenerationsPerMonth: null,
+        maxThreadGenerationsLifetime: null,
       },
       featureGates: {
         allowCompareMode: true,

@@ -8,6 +8,7 @@
 ## 1. Current-State Assessment
 
 ### Routing Flow
+
 ```
 message.created event
   → routing-service handleMessageCreated()
@@ -18,7 +19,7 @@ message.created event
       AUTO → OllamaRouterManager.route() → fallback to heuristic
       MANUAL_MODEL → use forcedProvider/forcedModel
       LOCAL_ONLY → hardcoded local-ollama/tinyllama
-      PRIVACY_FIRST → local if healthy, else Anthropic
+      PRIVACY_FIRST → local, else refused (never cloud)
       LOW_LATENCY → hardcoded OpenAI/gpt-4o-mini
       HIGH_REASONING → hardcoded Anthropic/claude-opus-4
       COST_SAVER → local if healthy, else cheapest cloud
@@ -27,6 +28,7 @@ message.created event
 ```
 
 ### What's REAL
+
 - 7 routing modes with deterministic behavior
 - Ollama-assisted AUTO routing (calls local model for decisions)
 - Anti-hallucination: temperature=0, Zod schema validation, provider allowlist
@@ -38,46 +40,47 @@ message.created event
 
 ### What's MISSING/BROKEN
 
-| Issue | Severity | Impact |
-|-------|----------|--------|
-| Routing policies never evaluated | P0 | Policies are decorative CRUD |
-| No post-decision validation | P0 | Stale health = route to dead provider |
-| RoutingContext dead fields | P1 | threadHistory, memory, contextPacks never populated |
-| Health cache can be stale | P1 | No TTL, no refresh mechanism |
-| forcedProvider not in HTTP API | P1 | Dead code in evaluate endpoint |
-| Only first fallback persisted | P2 | Full chain lost in DB |
-| Confidence scores are arbitrary | P2 | No real calculation basis |
+| Issue                            | Severity | Impact                                              |
+| -------------------------------- | -------- | --------------------------------------------------- |
+| Routing policies never evaluated | P0       | Policies are decorative CRUD                        |
+| No post-decision validation      | P0       | Stale health = route to dead provider               |
+| RoutingContext dead fields       | P1       | threadHistory, memory, contextPacks never populated |
+| Health cache can be stale        | P1       | No TTL, no refresh mechanism                        |
+| forcedProvider not in HTTP API   | P1       | Dead code in evaluate endpoint                      |
+| Only first fallback persisted    | P2       | Full chain lost in DB                               |
+| Confidence scores are arbitrary  | P2       | No real calculation basis                           |
 
 ---
 
 ## 2. Anti-Hallucination Controls (Current)
 
-| Control | Status | Assessment |
-|---------|--------|------------|
-| Temperature = 0 | REAL | Strongest control — deterministic output |
-| Response length limit (200 tokens) | REAL | Prevents verbose hallucination |
-| JSON regex extraction | REAL | Finds JSON object in response |
-| Zod schema validation | REAL | Validates structure (provider, model, confidence, reason) |
-| Provider allowlist (VALID_PROVIDERS) | REAL | Blocks hallucinated providers |
-| Health-aware validation | REAL | Blocks unhealthy providers |
-| Timeout (configurable, default 5s) | REAL | Kills slow router, falls back to heuristic |
-| Graceful fallback to heuristic | REAL | Any failure → handleAutoHeuristic |
+| Control                              | Status | Assessment                                                |
+| ------------------------------------ | ------ | --------------------------------------------------------- |
+| Temperature = 0                      | REAL   | Strongest control — deterministic output                  |
+| Response length limit (200 tokens)   | REAL   | Prevents verbose hallucination                            |
+| JSON regex extraction                | REAL   | Finds JSON object in response                             |
+| Zod schema validation                | REAL   | Validates structure (provider, model, confidence, reason) |
+| Provider allowlist (VALID_PROVIDERS) | REAL   | Blocks hallucinated providers                             |
+| Health-aware validation              | REAL   | Blocks unhealthy providers                                |
+| Timeout (configurable, default 5s)   | REAL   | Kills slow router, falls back to heuristic                |
+| Graceful fallback to heuristic       | REAL   | Any failure → handleAutoHeuristic                         |
 
 ### Missing Anti-Hallucination Controls
 
-| Control | Impact | Remediation |
-|---------|--------|-------------|
-| Model existence validation | Router can return non-existent model names | Add model registry check |
-| Capability matching | Router may route vision task to text-only model | Add modality check |
-| Stuck-route detection | Router may always pick same provider | Add diversity logging/alerting |
-| Contradicted health data | Cache says healthy, actual call fails | Add per-call health re-check |
-| Policy violation check | Router ignores user-defined policies | Wire policies into validation |
+| Control                    | Impact                                          | Remediation                    |
+| -------------------------- | ----------------------------------------------- | ------------------------------ |
+| Model existence validation | Router can return non-existent model names      | Add model registry check       |
+| Capability matching        | Router may route vision task to text-only model | Add modality check             |
+| Stuck-route detection      | Router may always pick same provider            | Add diversity logging/alerting |
+| Contradicted health data   | Cache says healthy, actual call fails           | Add per-call health re-check   |
+| Policy violation check     | Router ignores user-defined policies            | Wire policies into validation  |
 
 ---
 
 ## 3. Router Contract
 
 ### Input (RoutingContext)
+
 ```typescript
 {
   message: string;                          // User's message (required)
@@ -94,6 +97,7 @@ message.created event
 ```
 
 ### Output (RoutingDecisionResult)
+
 ```typescript
 {
   selectedProvider: string;        // "local-ollama" | "OPENAI" | "ANTHROPIC" | etc.
@@ -116,6 +120,7 @@ message.created event
 **Goal**: Make policies actually influence routing decisions.
 
 Read active policies before evaluateRoute. If a policy matches the current context:
+
 - Override the default mode behavior
 - Apply policy-specific constraints (e.g., "never use OPENAI", "always prefer local")
 - Add policy ID to reason tags for auditability
@@ -157,27 +162,27 @@ Change RoutingDecision schema to store `fallbackChain Json` instead of `fallback
 
 ## 6. Routing Quality Metrics
 
-| Metric | How to Measure | Target |
-|--------|---------------|--------|
-| Ollama router success rate | Count decisions with "ollama_router" in reasonTags / total AUTO decisions | >70% |
-| Average routing latency | Time from message.created to message.routed | <3s |
-| Fallback usage rate | Count usedFallback=true messages / total | <15% |
-| Provider diversity | Unique providers used in last 100 decisions | >2 |
-| Confidence distribution | Histogram of confidence values | Spread across 0.5-1.0, not single value |
-| Health cache freshness | Time since last CONNECTOR_HEALTH_CHECKED event | <5 minutes |
-| Policy compliance | Decisions that respect active policies / total | 100% (once wired) |
+| Metric                     | How to Measure                                                            | Target                                  |
+| -------------------------- | ------------------------------------------------------------------------- | --------------------------------------- |
+| Ollama router success rate | Count decisions with "ollama_router" in reasonTags / total AUTO decisions | >70%                                    |
+| Average routing latency    | Time from message.created to message.routed                               | <3s                                     |
+| Fallback usage rate        | Count usedFallback=true messages / total                                  | <15%                                    |
+| Provider diversity         | Unique providers used in last 100 decisions                               | >2                                      |
+| Confidence distribution    | Histogram of confidence values                                            | Spread across 0.5-1.0, not single value |
+| Health cache freshness     | Time since last CONNECTOR_HEALTH_CHECKED event                            | <5 minutes                              |
+| Policy compliance          | Decisions that respect active policies / total                            | 100% (once wired)                       |
 
 ---
 
 ## 7. Release Gates
 
-| Gate | Status |
-|------|--------|
-| Ollama router functional (calls Ollama, validates, falls back) | PASS |
-| Anti-hallucination (temp=0, Zod, provider allowlist, timeout) | PASS |
-| Health-aware routing | PASS (but stale cache risk) |
-| Routing policies evaluated | FAIL (decorative) |
-| Post-decision health validation | FAIL (trusts cache) |
-| Full fallback chain persisted | FAIL (only first entry) |
-| forcedProvider in HTTP API | FAIL (dead code) |
-| Comprehensive test coverage | FAIL (happy paths only) |
+| Gate                                                           | Status                      |
+| -------------------------------------------------------------- | --------------------------- |
+| Ollama router functional (calls Ollama, validates, falls back) | PASS                        |
+| Anti-hallucination (temp=0, Zod, provider allowlist, timeout)  | PASS                        |
+| Health-aware routing                                           | PASS (but stale cache risk) |
+| Routing policies evaluated                                     | FAIL (decorative)           |
+| Post-decision health validation                                | FAIL (trusts cache)         |
+| Full fallback chain persisted                                  | FAIL (only first entry)     |
+| forcedProvider in HTTP API                                     | FAIL (dead code)            |
+| Comprehensive test coverage                                    | FAIL (happy paths only)     |

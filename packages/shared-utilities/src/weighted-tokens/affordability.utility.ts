@@ -4,6 +4,7 @@ import type { ModelCostRates } from '@claw/shared-types';
 import { MoneyError } from '../money/money-error';
 import { MoneyErrorCode } from '../money/money-error-code.enum';
 import type { AffordabilityInput, AffordabilityOutcome } from './affordability.types';
+import { ratesForHeldPrompt } from './long-context-rates.utility';
 import { calculateUnitCostMicroUsd, effectiveCacheWriteRate } from './weighted-tokens.utility';
 
 /**
@@ -22,14 +23,18 @@ import { calculateUnitCostMicroUsd, effectiveCacheWriteRate } from './weighted-t
  * a margin loss no ledger row shows. Those tokens are therefore held at the
  * dearer of the write rate and the input rate. With no published write rate the
  * premium is zero and the figure is exactly what it was before F093.
+ *
+ * A model with a long-prompt tier is held at the tier rates from a margin under
+ * its threshold (`ratesForHeldPrompt`).
  */
 export function estimateInputCostMicroUsd(
   promptTokens: number,
   cachedPromptTokens: number,
-  rates: ModelCostRates,
+  listed: ModelCostRates,
   cacheWritePromptTokens = 0,
   audioPromptTokens = 0,
 ): number {
+  const rates = ratesForHeldPrompt(listed, promptTokens);
   const inputRate = rates.inputPerMillionMicroUsd ?? 0;
   const cachedRate = rates.cachedInputPerMillionMicroUsd ?? rates.inputPerMillionMicroUsd ?? 0;
   const cached = Math.min(Math.max(0, cachedPromptTokens), Math.max(0, promptTokens));
@@ -98,13 +103,16 @@ export function clampOutputTokensToBalance(input: AffordabilityInput): Affordabi
     throw new MoneyError(MoneyErrorCode.NEGATIVE_AMOUNT, 'balanceMicroUsd must be non-negative');
   }
 
+  // One rate set for the whole hold: the output of a long prompt is dearer too.
+  const rates = ratesForHeldPrompt(input.rates, input.promptTokens);
+
   // Per-unit artifacts are charged whether or not a single token is produced,
   // so they join the prompt on the fixed side of the ledger.
   const fixedCostMicroUsd =
     estimateInputCostMicroUsd(
       input.promptTokens,
       input.cachedPromptTokens,
-      input.rates,
+      rates,
       input.cacheWritePromptTokens,
       input.audioPromptTokens,
     ) +
@@ -115,22 +123,22 @@ export function clampOutputTokensToBalance(input: AffordabilityInput): Affordabi
         ttsCharacters: input.ttsCharacters,
         videoSeconds: input.videoSeconds,
       },
-      input.rates,
+      rates,
     );
   if (fixedCostMicroUsd > input.balanceMicroUsd) {
     return { status: 'PROMPT_UNAFFORDABLE', promptCostMicroUsd: fixedCostMicroUsd };
   }
 
   const remaining = input.balanceMicroUsd - fixedCostMicroUsd;
-  const affordable = affordableOutputTokens(remaining, input.rates);
+  const affordable = affordableOutputTokens(remaining, rates);
   if (affordable < input.minViableOutputTokens) {
     return { status: 'OUTPUT_UNAFFORDABLE', affordableOutputTokens: affordable };
   }
 
   const maxOutputTokens = Math.min(input.requestedMaxOutputTokens, affordable);
   const outputRate = Math.max(
-    input.rates.outputPerMillionMicroUsd ?? 0,
-    input.rates.reasoningPerMillionMicroUsd ?? 0,
+    rates.outputPerMillionMicroUsd ?? 0,
+    rates.reasoningPerMillionMicroUsd ?? 0,
   );
 
   return {

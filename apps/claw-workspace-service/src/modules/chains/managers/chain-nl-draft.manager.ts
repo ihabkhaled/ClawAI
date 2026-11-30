@@ -9,6 +9,9 @@ import { ModelCatalogResolverManager } from '../../ai-actions/managers/model-cat
 import type { ModelChoice } from '../../ai-actions/types/ai-action.types';
 import { callCloudGenerate } from '../../ai-actions/utilities/cloud-generation-client.utility';
 import { callOllamaGenerate } from '../../ai-actions/utilities/ollama-generation-client.utility';
+import { tokenQuotaRefusalCode } from '../../ai-actions/utilities/token-quota.utility';
+import { TOKEN_QUOTA_MESSAGE_KEY } from '../../ai-actions/constants/token-quota.constants';
+import { LocalGenerationMeterManager } from '../../ai-actions/managers/local-generation-meter.manager';
 import { WorkspaceConnectorRepository } from '../../workspace/repositories/workspace-connector.repository';
 import {
   MAX_NL_DRAFT_ATTEMPTS_PER_MODEL,
@@ -44,6 +47,7 @@ export class ChainNlDraftManager {
   constructor(
     private readonly connectorRepo: WorkspaceConnectorRepository,
     private readonly modelResolver: ModelCatalogResolverManager,
+    private readonly localMeter: LocalGenerationMeterManager,
   ) {}
 
   async draft(userId: string, prompt: string): Promise<ChainDsl> {
@@ -93,6 +97,7 @@ export class ChainNlDraftManager {
           const dsl = this.parseAndValidate(content, connectorIds);
           return dsl;
         } catch (error) {
+          this.rethrowQuotaRefusal(error);
           lastError = error instanceof Error ? error.message : String(error);
           this.logger.warn(
             `draft: ${model.provider}/${model.model} attempt ${String(attempt)} failed — ${lastError}`,
@@ -108,6 +113,14 @@ export class ChainNlDraftManager {
       HttpStatus.UNPROCESSABLE_ENTITY,
       { lastError },
     );
+  }
+
+  // A used-up allowance refuses every model alike: no retry and no next model.
+  private rethrowQuotaRefusal(error: unknown): void {
+    const code = tokenQuotaRefusalCode(error);
+    if (code !== null) {
+      throw new BusinessException(TOKEN_QUOTA_MESSAGE_KEY, code, HttpStatus.TOO_MANY_REQUESTS);
+    }
   }
 
   private async loadAuthenticatedConnectors(
@@ -137,15 +150,18 @@ export class ChainNlDraftManager {
   ): Promise<string> {
     const config = AppConfig.get();
     if (model.provider === AI_ACTION_FALLBACK_LOCAL_PROVIDER) {
-      const result = await callOllamaGenerate({
-        baseUrl: config.OLLAMA_SERVICE_URL,
-        model: model.model,
-        prompt: `${systemPrompt}\n\n${userPrompt}`,
-        timeoutMs: Math.min(
-          config.AI_ACTION_REQUEST_TIMEOUT_MS,
-          Math.max(1, deadlineAt - Date.now()),
-        ),
-      });
+      const prompt = `${systemPrompt}\n\n${userPrompt}`;
+      const result = await this.localMeter.run({ userId, model: model.model, prompt }, async () =>
+        callOllamaGenerate({
+          baseUrl: config.OLLAMA_SERVICE_URL,
+          model: model.model,
+          prompt,
+          timeoutMs: Math.min(
+            config.AI_ACTION_REQUEST_TIMEOUT_MS,
+            Math.max(1, deadlineAt - Date.now()),
+          ),
+        }),
+      );
       return result.content;
     }
     const result = await callCloudGenerate({

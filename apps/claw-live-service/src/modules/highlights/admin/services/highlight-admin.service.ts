@@ -42,9 +42,8 @@ export class HighlightAdminService {
 
   async overview(now: Date = new Date()): Promise<HighlightAdminOverview> {
     const active = await this.policy.active();
-    const { storedBytes, providerCostTodayMicroUsd, ...counts } = await this.repository.counts(
-      highlightAdminWindows(now),
-    );
+    const { storedBytes, providerCostTodayMicroUsd, freeProviderCostTodayMicroUsd, ...counts } =
+      await this.repository.counts(highlightAdminWindows(now));
     const disk = await this.disk();
     const freeBytes = disk?.freeBytes ?? null;
     return {
@@ -57,6 +56,7 @@ export class HighlightAdminService {
       freeDiskBytes: freeBytes === null ? null : Number(freeBytes),
       youtubeDailyInsertCap: active.config.youtubeDailyInsertCap,
       providerCostTodayMicroUsd: Number(providerCostTodayMicroUsd),
+      freeProviderCostTodayMicroUsd: Number(freeProviderCostTodayMicroUsd),
     };
   }
 

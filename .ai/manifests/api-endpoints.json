@@ -1688,6 +1688,11 @@
         "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/model-access.controller.ts"
       },
       {
+        "method": "GET",
+        "route": "/chat-messages/model-access/local",
+        "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/model-access.controller.ts"
+      },
+      {
         "method": "POST",
         "route": "/chat-messages/parallel",
         "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
@@ -2618,6 +2623,11 @@
       },
       {
         "method": "GET",
+        "route": "/highlights/admin/users/:userId/usage",
+        "source": "apps/claw-live-service/src/modules/highlights/admin/controllers/highlight-admin.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/highlights/admin/youtube-app",
         "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-youtube-app.controller.ts"
       },
@@ -2780,6 +2790,16 @@
         "method": "POST",
         "route": "/live/admin/runs/:runId/stop",
         "source": "apps/claw-live-service/src/modules/admin/controllers/admin.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/live/admin/users/:userId/usage",
+        "source": "apps/claw-live-service/src/modules/admin/controllers/admin.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/live/config",
+        "source": "apps/claw-live-service/src/modules/access/controllers/live-config.controller.ts"
       },
       {
         "method": "POST",
@@ -5376,5 +5396,5 @@
     ]
   },
   "generated": true,
-  "total": 1066
+  "total": 1070
 }

@@ -29,7 +29,7 @@ export class LivePolicyAdminController {
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(putPolicyBodySchema)) body: PutPolicyBody,
   ): Promise<PolicyVersionView> {
-    return this.admin.publish(user.id, body.config, body.note);
+    return this.admin.publish(user.id, body.config, body.note, body.baseVersion);
   }
 
   @Post('rollback')

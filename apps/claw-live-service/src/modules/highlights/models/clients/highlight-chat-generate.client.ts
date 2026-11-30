@@ -24,8 +24,9 @@ import {
 } from '../utilities/highlight-call-failure.utility';
 
 /**
- * One call to a user's pick through chat-service, billed there as HIGHLIGHT_MODELS: chat checks the
- * pick, holds, settles and releases. Never logs a prompt, an image or a reply.
+ * One call to a user's pick through chat-service as HIGHLIGHT_MODELS: chat checks the pick, and for
+ * a paid job holds, settles and releases; with `platformPaid` it takes nothing from the user. Never
+ * logs a prompt, an image or a reply.
  */
 @Injectable()
 export class HighlightChatGenerateClient {
@@ -35,6 +36,7 @@ export class HighlightChatGenerateClient {
     request: HighlightPickedModelRequest<TReply>,
     chatRequestId: string,
     userPrompt: string,
+    platformPaid = false,
   ): Promise<HighlightChatOutcome> {
     const base = AppConfig.get().CHAT_SERVICE_URL;
     const url = `${base}${HIGHLIGHT_CHAT_GENERATE_PATH}`;
@@ -47,7 +49,11 @@ export class HighlightChatGenerateClient {
           'content-type': 'application/json',
           authorization: `Service ${AppConfig.get().INTER_SERVICE_AUTH_TOKEN}`,
         },
-        body: JSON.stringify(this.body(request, chatRequestId, userPrompt)),
+        body: JSON.stringify({
+          ...this.body(request, chatRequestId, userPrompt),
+          // chat takes the literal true only; a paid call leaves the field out.
+          ...(platformPaid ? { platformPaid: true } : {}),
+        }),
         signal: AbortSignal.any([
           request.signal,
           AbortSignal.timeout(HIGHLIGHT_CHAT_GENERATE_TIMEOUT_MS),
@@ -74,7 +80,7 @@ export class HighlightChatGenerateClient {
   private answer(payload: unknown): HighlightChatOutcome {
     const parsed = highlightChatReplySchema.safeParse(payload);
     if (!parsed.success) return { kind: HighlightChatOutcomeKind.UNKNOWN };
-    const { content, inputTokens, outputTokens, clamped, costMicroUsd } = parsed.data;
+    const { content, inputTokens, outputTokens, clamped, costMicroUsd, platformPaid } = parsed.data;
     return {
       kind: HighlightChatOutcomeKind.OK,
       answer: {
@@ -82,6 +88,7 @@ export class HighlightChatGenerateClient {
         inputTokens: inputTokens ?? null,
         outputTokens: outputTokens ?? null,
         clamped,
+        platformPaid,
         costMicroUsd: costMicroUsd === undefined ? null : BigInt(costMicroUsd),
       },
     };

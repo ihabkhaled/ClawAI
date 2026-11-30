@@ -1,5 +1,6 @@
 import { PublicationLifecycleService } from '../publication-lifecycle.service';
 import { GenerationStartGate } from '../generation-start-gate.service';
+import { allowedAccess } from '../../../generation-access/__tests__/access.fixture';
 
 const FLAGGED = 'Reach the author at person@example.com for details.';
 
@@ -46,6 +47,7 @@ function build(latest: object | null): {
     generation as never,
     { notifyPublished: vi.fn() } as never,
     new GenerationStartGate(),
+    allowedAccess(),
   );
   return { service, createEditedRevision };
 }

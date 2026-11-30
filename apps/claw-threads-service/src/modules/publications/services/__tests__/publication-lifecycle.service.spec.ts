@@ -6,6 +6,7 @@ import { PublicationLifecycleService } from '../publication-lifecycle.service';
 import { GenerationStartGate } from '../generation-start-gate.service';
 import { Locale, ThreadPublicationType } from '@claw/shared-types';
 import type { PublicationsRepository } from '../../repositories/publications.repository';
+import { allowedAccess } from '../../../generation-access/__tests__/access.fixture';
 
 describe('PublicationLifecycleService', () => {
   it('lists only publications owned by the authenticated account', async () => {
@@ -18,6 +19,7 @@ describe('PublicationLifecycleService', () => {
       {} as never,
       {} as never,
       new GenerationStartGate(),
+      allowedAccess(),
     );
 
     await expect(service.listOwned('owner-1')).resolves.toEqual([{ id: 'private-1' }]);
@@ -48,6 +50,7 @@ describe('PublicationLifecycleService', () => {
       {} as never,
       {} as never,
       new GenerationStartGate(),
+      allowedAccess(),
     );
 
     await expect(service.approveAndPublish('pub_opaque', 'owner-1')).resolves.toEqual(publication);
@@ -64,6 +67,7 @@ describe('PublicationLifecycleService', () => {
       {} as never,
       {} as never,
       new GenerationStartGate(),
+      allowedAccess(),
     );
 
     await expect(service.approveAndPublish('pub_opaque', 'owner-2')).rejects.toBeInstanceOf(
@@ -82,6 +86,7 @@ describe('PublicationLifecycleService', () => {
       {} as never,
       notifications as never,
       new GenerationStartGate(),
+      allowedAccess(),
     );
 
     await service.approveAndPublish('pub_opaque', 'owner-1');
@@ -100,6 +105,7 @@ describe('PublicationLifecycleService', () => {
       {} as never,
       notifications as never,
       new GenerationStartGate(),
+      allowedAccess(),
     );
 
     await expect(service.approveAndPublish('pub_opaque', 'owner-1')).resolves.toEqual(publication);
@@ -115,6 +121,7 @@ describe('PublicationLifecycleService', () => {
       {} as never,
       {} as never,
       new GenerationStartGate(),
+      allowedAccess(),
     );
 
     const result = await service.approveAndPublish('pub_opaque', 'owner-1');
@@ -137,6 +144,7 @@ describe('PublicationLifecycleService', () => {
       generation as never,
       {} as never,
       new GenerationStartGate(),
+      allowedAccess(),
     );
 
     await expect(
@@ -238,6 +246,7 @@ describe('PublicationLifecycleService', () => {
       generation as never,
       {} as never,
       new GenerationStartGate(),
+      allowedAccess(),
     );
 
     await expect(service.getGenerationState('pub-1', 'owner-1')).resolves.toMatchObject({
@@ -262,6 +271,7 @@ describe('PublicationLifecycleService', () => {
       generation as never,
       {} as never,
       new GenerationStartGate(),
+      allowedAccess(),
     );
 
     await expect(service.getGenerationState('pub-other', 'owner-1')).rejects.toBeInstanceOf(
@@ -295,6 +305,7 @@ describe('PublicationLifecycleService', () => {
       generation as never,
       {} as never,
       new GenerationStartGate(),
+      allowedAccess(),
     );
     const input = {
       ...draft,
@@ -346,6 +357,7 @@ describe('PublicationLifecycleService', () => {
       generation as never,
       {} as never,
       new GenerationStartGate(),
+      allowedAccess(),
     );
 
     await expect(
@@ -394,6 +406,7 @@ describe('PublicationLifecycleService', () => {
       generation as never,
       {} as never,
       new GenerationStartGate(),
+      allowedAccess(),
     );
 
     await expect(service.getRevisionReviewState('pub-1', 'revision-2', 'owner-1')).resolves.toEqual(
@@ -440,6 +453,7 @@ describe('PublicationLifecycleService', () => {
       generation as never,
       {} as never,
       new GenerationStartGate(),
+      allowedAccess(),
     );
 
     await expect(service.getRevisionReviewState('pub-1', 'revision-2', 'owner-1')).resolves.toEqual(
@@ -469,6 +483,7 @@ describe('PublicationLifecycleService', () => {
       generation as never,
       {} as never,
       new GenerationStartGate(),
+      allowedAccess(),
     );
 
     await expect(
@@ -496,6 +511,7 @@ describe('PublicationLifecycleService', () => {
       generation as never,
       {} as never,
       new GenerationStartGate(),
+      allowedAccess(),
     );
 
     await expect(
@@ -522,6 +538,7 @@ describe('PublicationLifecycleService', () => {
         {} as never,
         {} as never,
         new GenerationStartGate(),
+        allowedAccess(),
       );
 
     it('returns the canonical JSON untouched', async () => {

@@ -1,11 +1,19 @@
 import type { UserEntitlements } from '@claw/shared-entitlements';
-import { PlanModelAccessMode } from '@claw/shared-types';
+import {
+  FeatureAccessState,
+  Permission,
+  PlanModelAccessMode,
+  ProductFeature,
+} from '@claw/shared-types';
 
+import { accessFor } from '../../../generation-access/__tests__/access.fixture';
 import { RecommendedTeamService } from '../recommended-team.service';
 
 const entitlements = {
   userId: 'owner-1',
   isAdmin: false,
+  permissions: [Permission.THREAD_GENERATION_USE],
+  featureAccess: { [ProductFeature.THREAD_GENERATION]: FeatureAccessState.ENABLED },
   modelAccessMode: PlanModelAccessMode.ALLOW_ALL,
   allowedModels: [],
   plan: { name: 'Free', slug: 'free' },
@@ -25,7 +33,7 @@ describe('RecommendedTeamService with model health', () => {
       current: vi.fn().mockResolvedValue(new Map([['GEMINI/flash', { ok: 0, failed: 8 }]])),
     };
     const service = new RecommendedTeamService(
-      adapter as never,
+      accessFor(adapter),
       catalog as never,
       { forPlan: vi.fn().mockResolvedValue(new Map()) } as never,
       health as never,

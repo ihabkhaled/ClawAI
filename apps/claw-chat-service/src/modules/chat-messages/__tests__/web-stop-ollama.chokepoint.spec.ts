@@ -1,4 +1,4 @@
-import { createServer, type Server } from 'node:http';
+import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { resetInternalHostAllowlist } from '@claw/shared-utilities';
 import { type Mock, vi } from 'vitest';
@@ -53,6 +53,8 @@ const THREAD = 'thread-1';
 const PROMPT = 'Explain how a write-ahead log makes a database crash safe, with an example.';
 const ANSWER = 'A write-ahead log records every change before it is applied. '.repeat(20);
 
+const FIRST_WORDS = 'First words of the answer. '.repeat(24).trim();
+
 type ModelCall = { path: string; closedByCaller: boolean; answered: boolean };
 type Reply = { afterMs: number; body: Record<string, unknown> };
 
@@ -80,6 +82,18 @@ const cloudReply = (
   eval_count: 200,
 });
 
+function defaultReply(path: string): Record<string, unknown> {
+  if (path.endsWith('/generate')) {
+    return generateReply(ANSWER);
+  }
+  return path.endsWith('/chat/completions')
+    ? {
+        choices: [{ message: { content: ANSWER }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 40, completion_tokens: 200 },
+      }
+    : cloudReply(ANSWER);
+}
+
 let server: Server;
 let origin: string;
 let calls: ModelCall[];
@@ -89,8 +103,15 @@ const realFetch = globalThis.fetch;
 
 beforeAll(async () => {
   server = createServer((request, response) => {
-    request.resume();
+    let received = '';
+    request.on('data', (chunk: Buffer) => {
+      received += chunk.toString('utf8');
+    });
     const path = request.url ?? '';
+    const answer = (): void => handle(path, received, response);
+    request.on('end', answer);
+  });
+  const handle = (path: string, received: string, response: ServerResponse): void => {
     const send = (body: Record<string, unknown>): void => {
       response.writeHead(200, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify(body));
@@ -101,9 +122,27 @@ beforeAll(async () => {
     }
     const call: ModelCall = { path, closedByCaller: false, answered: false };
     calls.push(call);
+    if (path.endsWith('/chat/completions') && received.includes('"stream":true')) {
+      // An OpenAI stream that sends its first words at once and then keeps generating.
+      response.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      // Past the reasoning splitter's 512-character hold, so the text reaches the lane at once.
+      const first = { choices: [{ delta: { content: FIRST_WORDS } }] };
+      response.write(`data: ${JSON.stringify(first)}\n\n`);
+      const finish = setTimeout(() => {
+        call.answered = true;
+        response.end('data: [DONE]\n\n');
+      }, GENERATES_FOR_MS);
+      response.on('close', () => {
+        if (!response.writableEnded) {
+          call.closedByCaller = true;
+          clearTimeout(finish);
+        }
+      });
+      return;
+    }
     const reply = replies.shift() ?? {
       afterMs: GENERATES_FOR_MS,
-      body: path.endsWith('/generate') ? generateReply(ANSWER) : cloudReply(ANSWER),
+      body: defaultReply(path),
     };
     const timer = setTimeout(() => {
       call.answered = true;
@@ -115,7 +154,7 @@ beforeAll(async () => {
         clearTimeout(timer);
       }
     });
-  });
+  };
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   origin = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
   // Declared as a deployment declares them: httpRequest's host allowlist is read once from the environment.
@@ -569,6 +608,136 @@ describe('web Stop on the Ollama Cloud crawled-page tool loop', () => {
     await expect(pending).resolves.toMatchObject({ finishReason: 'cancelled', content: '' });
     expect(calls).toHaveLength(1);
     expectBilledOnceOnThePrompt(harness);
+  });
+});
+
+// 2026-11-30: the gaps left after the Ollama fix. A Compare lane streaming from another provider could not be
+// stopped (it registered only its lane key, which the web Stop cannot name), buffered plugin and lab calls to other
+// providers ignored Stop, and the hosted web search inside the crawl loop ran on.
+describe('web Stop on other cloud providers', () => {
+  const lane = (harness: Harness, signal: AbortSignal) =>
+    harness.manager.streamModelForLane('OPENAI', 'gpt-4o', makeContext(), Date.now(), undefined, {
+      threadId: THREAD,
+      messageId: 'group-1:OPENAI:gpt-4o',
+      laneId: 'group-1:OPENAI:gpt-4o',
+      parallelGroupId: 'group-1',
+      abortSignal: signal,
+    });
+
+  it('stops a streaming Compare lane by the thread Stop and bills what it streamed, once', async () => {
+    const harness = await build();
+    harness.stop.register(THREAD);
+
+    const pending = lane(harness, new AbortController().signal);
+    await modelCallArrives();
+    await vi.waitFor(() => expect(harness.events.get('emitContentDelta')).toHaveBeenCalled(), {
+      timeout: 5_000,
+      interval: 5,
+    });
+    await harness.stop.cancel(THREAD);
+
+    await requestClosed();
+    await expect(pending).resolves.toMatchObject({
+      finishReason: 'cancelled',
+      content: FIRST_WORDS,
+    });
+    expect(harness.access.finalizeCredit).toHaveBeenCalledTimes(1);
+    expect(harness.access.releaseCredit).not.toHaveBeenCalled();
+    const usage = harness.access.finalizeCredit.mock.calls[0]?.[1] as {
+      promptTokens: number;
+      completionTokens: number;
+    };
+    expect(usage.promptTokens).toBeGreaterThan(0);
+    expect(usage.completionTokens).toBeGreaterThan(0);
+    expect(harness.access.recordUsage).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops a buffered lab call to another provider, billed on the prompt alone', async () => {
+    const harness = await build();
+    harness.stop.register(THREAD);
+
+    const pending = harness.manager.callProvider(
+      'OPENAI',
+      'gpt-4o',
+      makeContext(),
+      Date.now(),
+      false,
+    );
+    await modelCallArrives();
+    await harness.stop.cancel(THREAD);
+
+    await requestClosed();
+    await expect(pending).resolves.toMatchObject({ finishReason: 'cancelled', content: '' });
+    expectBilledOnceOnThePrompt(harness);
+  });
+
+  it('stops a buffered plugin turn on another provider, and runs no tool after the Stop', async () => {
+    const invoke = vi.fn();
+    const harness = await build({ plugin: pluginLoop(invoke) });
+
+    const pending = singleChat(harness, 'OPENAI', 'gpt-4o', withPlugins());
+    await modelCallArrives();
+    const wasRunning = await harness.stop.cancel(THREAD);
+
+    expect(wasRunning).toBe(true);
+    await requestClosed();
+    await expect(pending).resolves.toMatchObject({ finishReason: 'cancelled' });
+    expect(calls).toHaveLength(1);
+    expect(invoke).not.toHaveBeenCalled();
+    expectBilledOnceOnThePrompt(harness);
+  });
+
+  it('is not stopped by a newer run that only takes the key over', async () => {
+    const harness = await build();
+    replies = [{ afterMs: 100, body: defaultReply('/chat/completions') }];
+
+    const pending = harness.manager.callProvider(
+      'OPENAI',
+      'gpt-4o',
+      makeContext(),
+      Date.now(),
+      false,
+    );
+    await modelCallArrives();
+    harness.stop.register(THREAD);
+
+    await expect(pending).resolves.toMatchObject({ content: ANSWER });
+  });
+
+  it('aborts the hosted web search of the crawl loop that a Stop arrives in', async () => {
+    const harness = await build();
+    replies = [
+      {
+        afterMs: 0,
+        body: cloudReply('', [
+          { id: 'call-1', function: { name: 'web_search', arguments: { query: 'wal' } } },
+        ]),
+      },
+    ];
+
+    const pending = harness.manager.execute(
+      {
+        messageId: 'm1',
+        threadId: THREAD,
+        selectedProvider: 'OLLAMA',
+        selectedModel: 'glm-5.3',
+        routingMode: 'MANUAL_MODEL',
+        timestamp: new Date().toISOString(),
+      },
+      makeContext(),
+      undefined,
+      {
+        pages: [{ url: 'https://example.com/a', title: 'A', content: 'Page A text' }],
+      } as unknown as Parameters<ChatExecutionManager['execute']>[3],
+    );
+    // The model turn, then the hosted search (research-service is not reachable here).
+    await modelCallArrives(2);
+    expect(calls[1]?.path).toBe('/api/web_search');
+    await harness.stop.cancel(THREAD);
+
+    await requestClosed(1);
+    await expect(pending).resolves.toMatchObject({ finishReason: 'cancelled' });
+    expect(calls).toHaveLength(2);
   });
 });
 

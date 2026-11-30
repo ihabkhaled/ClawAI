@@ -2,6 +2,7 @@ import { ConflictException, ForbiddenException, NotFoundException } from '@nestj
 
 import { PublicationLifecycleService } from '../publication-lifecycle.service';
 import { GenerationStartGate } from '../generation-start-gate.service';
+import { allowedAccess } from '../../../generation-access/__tests__/access.fixture';
 
 const published = {
   kind: 'PUBLISHED' as const,
@@ -16,18 +17,14 @@ const published = {
 };
 const draft = { markdown: '# t', citations: [], judgeScore: 9, criticScore: 9 };
 
-function build(
-  repository: object,
-  generation: object = {},
-  preflight?: object,
-): PublicationLifecycleService {
+function build(repository: object, generation: object = {}): PublicationLifecycleService {
   return new PublicationLifecycleService(
     repository as never,
     generation as never,
     { notifyPublished: vi.fn() } as never,
     new GenerationStartGate(),
+    allowedAccess(),
     undefined,
-    preflight as never,
   );
 }
 
@@ -142,12 +139,9 @@ describe('owner state tells the page what it may do (D-L2-05)', () => {
 });
 
 describe('owner edit refusal is truthful (D-L2-07)', () => {
-  it('explains a refused review from the plan instead of "not in plan"', async () => {
-    const explained = new ForbiddenException({ code: 'THREAD_GENERATION_ALLOWANCE_UNAVAILABLE' });
-    const preflight = { explainBudgetDenial: vi.fn().mockResolvedValue(explained) };
-    const generation = {
-      enqueueRevisionReview: vi.fn().mockRejectedValue(new ForbiddenException('x')),
-    };
+  it('keeps the allowance refusal of a refused review', async () => {
+    const refusal = new ForbiddenException({ code: 'THREAD_GENERATION_ALLOWANCE_UNAVAILABLE' });
+    const generation = { enqueueRevisionReview: vi.fn().mockRejectedValue(refusal) };
     const repository = {
       findPendingRevisionReview: vi.fn().mockResolvedValue(null),
       createEditedRevision: vi.fn().mockResolvedValue({
@@ -161,13 +155,13 @@ describe('owner edit refusal is truthful (D-L2-07)', () => {
     };
 
     await expect(
-      build(repository, generation, preflight).editRevision('p1', 'o1', {
+      build(repository, generation).editRevision('p1', 'o1', {
         markdown: '# edited',
         citations: [],
         idempotencyKey: 'k',
         correlationId: 'c',
         capMicroUsd: 100_000,
       } as never),
-    ).rejects.toBe(explained);
+    ).rejects.toBe(refusal);
   });
 });

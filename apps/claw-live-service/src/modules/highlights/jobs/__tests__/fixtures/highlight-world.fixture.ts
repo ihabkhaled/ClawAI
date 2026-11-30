@@ -14,7 +14,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { ENTITLEMENTS_ADAPTER } from '@claw/shared-entitlements';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
-import { type HighlightPolicyConfig, Permission } from '@claw/shared-types';
+import { FeatureAccessState, type HighlightPolicyConfig, Permission } from '@claw/shared-types';
 import type { Request } from 'express';
 import type { Mock } from 'vitest';
 
@@ -94,13 +94,17 @@ export class HighlightWorld {
     [ADMIN, 'admin'],
     [NOBODY, 'pro'],
   ]);
+  /** What each user's plan says about Highlights; a user not listed is ENABLED. */
+  readonly planStates = new Map<string, FeatureAccessState>();
+  readonly withoutPermission = new Set<string>([NOBODY]);
   readonly entitlements: { getEntitlements: Mock<(userId: string) => Promise<unknown>> } = {
     getEntitlements: vi.fn((userId: string): Promise<unknown> => {
       const slug = this.plans.get(userId) ?? null;
       return Promise.resolve({
         isAdmin: userId === ADMIN,
-        permissions: userId === NOBODY ? [] : [Permission.HIGHLIGHTS_USE],
+        permissions: this.withoutPermission.has(userId) ? [] : [Permission.HIGHLIGHTS_USE],
         plan: slug === null ? null : { slug },
+        featureAccess: { HIGHLIGHTS: this.planStates.get(userId) ?? FeatureAccessState.ENABLED },
       });
     }),
   };
@@ -148,7 +152,11 @@ export class HighlightWorld {
 
   private providers(): { provide: string | symbol | typeof RabbitMQService; useValue: unknown }[] {
     return [
-      { provide: LIVE_REDIS_CLIENT, useValue: { set: vi.fn(), eval: vi.fn() } },
+      {
+        provide: LIVE_REDIS_CLIENT,
+        // `get` answers the day's probe count.
+        useValue: { set: vi.fn(), eval: vi.fn(), get: vi.fn().mockResolvedValue('4') },
+      },
       { provide: RabbitMQService, useValue: { publishConfirmed: vi.fn(), publish: vi.fn() } },
       { provide: ENTITLEMENTS_ADAPTER, useValue: this.entitlements },
       { provide: HIGHLIGHT_SOURCE_PROBE_PORT, useValue: this.ports.probe },

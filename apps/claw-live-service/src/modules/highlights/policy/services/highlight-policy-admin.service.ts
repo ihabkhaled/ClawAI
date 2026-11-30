@@ -2,9 +2,13 @@ import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common'
 import {
   type HighlightAdminPolicyView,
   HighlightErrorCode,
-  type HighlightPolicyConfig,
+  type HighlightPolicySettings,
 } from '@claw/shared-types';
 
+import {
+  HIGHLIGHT_DEFAULT_FREE_DAILY_BUDGET_MICRO_USD,
+  HIGHLIGHT_DEFAULT_PROBES_PER_USER_PER_DAY,
+} from '../../contracts/constants/highlight-policy.constants';
 import { HIGHLIGHT_POLICY_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
@@ -60,7 +64,7 @@ export class HighlightPolicyAdminService {
     });
   }
 
-  private parse(config: unknown): HighlightPolicyConfig {
+  private parse(config: unknown): HighlightPolicySettings {
     const parsed = highlightPolicySchema.safeParse(config);
     if (parsed.success) return parsed.data;
     throw new BadRequestException({
@@ -83,12 +87,16 @@ export class HighlightPolicyAdminService {
 
   private toView(
     row: StoredHighlightPolicyVersion,
-    config: HighlightPolicyConfig,
+    config: HighlightPolicySettings,
   ): HighlightAdminPolicyView {
     return {
       version: row.version,
       config,
       bounds: HIGHLIGHT_POLICY_BOUNDS,
+      defaults: {
+        platformFreeDailyBudgetMicroUsd: HIGHLIGHT_DEFAULT_FREE_DAILY_BUDGET_MICRO_USD,
+        probesPerUserPerDay: HIGHLIGHT_DEFAULT_PROBES_PER_USER_PER_DAY,
+      },
       note: row.note,
       createdBy: row.createdBy,
       createdAt: row.createdAt.toISOString(),

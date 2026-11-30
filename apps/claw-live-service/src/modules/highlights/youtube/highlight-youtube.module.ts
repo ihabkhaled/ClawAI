@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 
 import { HIGHLIGHT_PUBLICATION_PORT } from '../contracts/constants/highlight-tokens.constants';
+import { HighlightAccessService } from '../shared/services/highlight-access.service';
 import { HighlightGoogleHttpClient } from './clients/highlight-google-http.client';
 import { HighlightGoogleOauthClient } from './clients/highlight-google-oauth.client';
 import { HighlightYoutubeApiClient } from './clients/highlight-youtube-api.client';
@@ -84,6 +85,7 @@ import { HighlightYoutubeVideoDataService } from './services/highlight-youtube-v
     HighlightYoutubeAccountRepository,
     HighlightYoutubeAppRepository,
     HighlightYoutubeQuotaRepository,
+    HighlightAccessService,
     HighlightYoutubeSealerService,
     HighlightYoutubeAppService,
     HighlightYoutubeGateService,

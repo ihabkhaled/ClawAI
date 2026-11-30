@@ -78,4 +78,12 @@ declare module '*/plan-catalog.seeder.cjs' {
     creditConnectorFreeBudgetMicroUsd?: number | null;
     creditConnectorFreeMaxModelOutputMicroUsd?: number | null;
   }): PlanCreditAllowanceColumn;
+
+  /** The Plan columns a `threads` block projects to (ADR-242). */
+  export function threadAllowanceProjection(
+    threads: { perMonth?: number | null; lifetime?: number | null } | undefined,
+  ): {
+    maxThreadGenerationsPerMonth: number | null;
+    maxThreadGenerationsLifetime: number | null;
+  };
 }

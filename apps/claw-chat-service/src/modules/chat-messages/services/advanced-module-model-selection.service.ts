@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { OLLAMA_PROVIDER } from '../../../common/constants/execution.constants';
 import { BusinessException } from '../../../common/errors';
 import { isGenerationProvider } from '../utilities/generation-provider.utility';
+import { isInstalledSpelling } from '../utilities/local-runtime-model.utility';
 import { ModelSelectionMode } from '../../../common/enums/model-selection-mode.enum';
 import type {
   AdvancedModelSelectionInput,
@@ -97,7 +98,7 @@ export class AdvancedModuleModelSelectionService {
 
   private async assertModelInstalled(requestedModel: string): Promise<void> {
     const installedModels = await this.localModelSelection.listInstalledModelNames();
-    if (!installedModels.includes(requestedModel)) {
+    if (!isInstalledSpelling(requestedModel, new Set(installedModels))) {
       throw new BusinessException(
         `The selected local model "${requestedModel}" is not installed or is unavailable.`,
         'ADVANCED_MODULE_MODEL_UNAVAILABLE',

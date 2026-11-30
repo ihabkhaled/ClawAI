@@ -44,7 +44,7 @@ describe('PlansService per-call limits', () => {
     service = new PlansService(
       repo as unknown as PlansRepository,
       { findExposed: vi.fn() } as unknown as ExposedModelClient,
-      { publish: vi.fn() } as unknown as RabbitMQService,
+      { publish: vi.fn(async () => {}) } as unknown as RabbitMQService,
     );
   });
 
@@ -73,12 +73,8 @@ describe('PlansService per-call limits', () => {
   it('passes the limits to the repository on create and update, null clearing a cap', async () => {
     repo.findBySlug.mockResolvedValue(null);
     repo.create.mockResolvedValue(row({ maxCostPerCallMicroUsd: 1_000n }));
-    const created = await service.createPlan({
-      name: 'X',
-      slug: 'x',
-      dailyTokenQuota: 1,
-      maxCostPerCallMicroUsd: 1_000,
-    } as never);
+    const input = { name: 'X', slug: 'x', dailyTokenQuota: 1, maxCostPerCallMicroUsd: 1_000 };
+    const created = await service.createPlan(input as never, 'admin-1');
     expect(repo.create).toHaveBeenCalledWith(
       expect.objectContaining({ maxCostPerCallMicroUsd: 1_000 }),
     );
@@ -86,7 +82,7 @@ describe('PlansService per-call limits', () => {
 
     repo.findById.mockResolvedValue(row({ maxInputTokensPerCall: 8000 }));
     repo.update.mockResolvedValue(row());
-    const updated = await service.updatePlan('plan-x', { maxInputTokensPerCall: null });
+    const updated = await service.updatePlan('plan-x', { maxInputTokensPerCall: null }, 'admin-1');
     expect(repo.update).toHaveBeenCalledWith('plan-x', { maxInputTokensPerCall: null });
     expect(updated.maxInputTokensPerCall).toBeNull();
   });

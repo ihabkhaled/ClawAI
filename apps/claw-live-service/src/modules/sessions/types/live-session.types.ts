@@ -1,3 +1,5 @@
+import type { FeatureDenialReason } from '@claw/shared-types';
+
 import type { LiveStatusCode } from '../../../common/enums/live-status-code.enum';
 import type {
   LiveCapability,
@@ -63,6 +65,8 @@ export interface LiveHeartbeatView {
   state: LiveSessionState;
   statusCode: LiveStatusCode;
   usage: LiveSessionUsageView;
+  /** Present only when this beat ended the session because its owner may no longer use Live. */
+  accessReason?: FeatureDenialReason | null;
 }
 
 export interface LiveSessionStateView {

@@ -123,3 +123,54 @@ describe('AccessControlService.assertCanUseHighlightPick', () => {
     });
   });
 });
+
+describe('AccessControlService.assertCanUsePlatformHighlightPick', () => {
+  const service = new AccessControlService({} as unknown as PaygMeter);
+  const run = (pick = PICK): Promise<void> => service.assertCanUsePlatformHighlightPick('u1', pick);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getEntitlements.mockResolvedValue(entitlements());
+    isExposed.mockResolvedValue(true);
+    getCostClass.mockResolvedValue(ModelCostClass.STANDARD);
+    hasPublishedPrice.mockResolvedValue(true);
+    resolveCapabilities.mockResolvedValue({ vision: MediaCapabilityState.SUPPORTED });
+  });
+
+  it('passes for a user with no token quota left: the platform pays', async () => {
+    getEntitlements.mockResolvedValue(
+      entitlements({ quota: { dailyLimit: 100, used: 100, remaining: 0, unlimited: false } }),
+    );
+
+    await expect(run()).resolves.toBeUndefined();
+    await expect(service.assertCanUseHighlightPick('u1', PICK)).rejects.toMatchObject({
+      status: 429,
+    });
+  });
+
+  it.each([
+    ['a cost class outside the plan', () => getCostClass.mockResolvedValue(ModelCostClass.PREMIUM)],
+    ['an unexposed model', () => isExposed.mockResolvedValue(false)],
+  ])('answers HIGHLIGHT_MODEL_NOT_ALLOWED for %s', async (_label, arrange) => {
+    arrange();
+
+    await expect(run()).rejects.toMatchObject({ code: 'HIGHLIGHT_MODEL_NOT_ALLOWED', status: 403 });
+  });
+
+  it('keeps the price and vision refusals and refuses media generators', async () => {
+    hasPublishedPrice.mockResolvedValue(false);
+    await expect(run()).rejects.toMatchObject({ code: 'HIGHLIGHT_MODEL_NOT_PRICED', status: 403 });
+    hasPublishedPrice.mockResolvedValue(true);
+    resolveCapabilities.mockResolvedValue({ vision: MediaCapabilityState.UNSUPPORTED });
+    await expect(run()).rejects.toMatchObject({ code: 'HIGHLIGHT_MODEL_NOT_VISION', status: 422 });
+    await expect(run({ ...PICK, provider: 'VIDEO_GEMINI' })).rejects.toMatchObject({
+      code: 'HIGHLIGHT_MODEL_NOT_ALLOWED',
+    });
+  });
+
+  it('fails closed when entitlements cannot be read', async () => {
+    getEntitlements.mockRejectedValue(new Error('auth down'));
+
+    await expect(run()).rejects.toMatchObject({ code: 'ENTITLEMENTS_UNAVAILABLE', status: 503 });
+  });
+});

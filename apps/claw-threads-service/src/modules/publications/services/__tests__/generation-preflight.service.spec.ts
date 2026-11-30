@@ -125,16 +125,6 @@ describe('GenerationPreflightService', () => {
     });
   });
 
-  it('refuses an account whose role lacks the permission', async () => {
-    const { service } = setup({ entitlements: freeEntitlements({ permissions: [] }) });
-
-    const failure = await service.prepareStart('owner-1', request).catch((error: unknown) => error);
-
-    expect((failure as ForbiddenException).getResponse()).toMatchObject({
-      code: 'THREAD_GENERATION_NOT_PERMITTED',
-    });
-  });
-
   it('fails closed with 503 when the plan lookup fails', async () => {
     const { service, adapter } = setup();
     adapter.getEntitlements.mockRejectedValue(new Error('auth down'));

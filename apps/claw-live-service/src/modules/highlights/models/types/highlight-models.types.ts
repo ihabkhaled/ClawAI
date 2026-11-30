@@ -1,11 +1,12 @@
-import type { HighlightPlatformModelRef, PaygSurface } from '@claw/shared-types';
+import type { PaygSurface } from '@claw/shared-types';
 
 import type { HighlightStage, Prisma } from '../../../../generated/prisma';
+import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import type {
   HighlightModelImage,
   HighlightModelRequest,
 } from '../../contracts/types/highlight-model.types';
-import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
+import type { HighlightBudgetBucket } from '../enums/highlight-budget-bucket.enum';
 import type { HighlightChatOutcomeKind } from '../enums/highlight-chat-outcome-kind.enum';
 
 /** The body chat-service's internal generate takes for a pick. */
@@ -21,6 +22,8 @@ export type HighlightChatGenerateBody = {
   thinking: boolean;
   workflow: string;
   images?: HighlightModelImage[];
+  /** ClawAI pays (a Free job): chat takes no wallet hold and counts no token quota. */
+  platformPaid?: true;
 };
 
 export type HighlightProviderAnswer = {
@@ -34,6 +37,8 @@ export type HighlightChatAnswer = HighlightProviderAnswer & {
   costMicroUsd: bigint | null;
   /** The answer was cut to fit the user's balance. */
   clamped: boolean;
+  /** chat confirms the user paid nothing for this call. */
+  platformPaid: boolean;
 };
 
 export type HighlightCallFailureOutcome =
@@ -68,30 +73,54 @@ export type HighlightRecordedCallInput = {
   costDisclosed: boolean;
 };
 
-export type HighlightProviderCostInput = {
+/** The cost row a reservation writes before its call. */
+export type HighlightBudgetRow = {
   idempotencyKey: string;
   jobId: string;
   stage: HighlightStage;
   provider: string;
   model: string;
   units: number;
+};
+
+export type HighlightBudgetDialLimit = { keyPrefix: string; max: number };
+
+export type HighlightBudgetReservation = {
+  bucket: HighlightBudgetBucket;
+  /** What the call counts while it runs. */
+  reservedMicroUsd: bigint;
+  row: HighlightBudgetRow;
+  /** At most `max` dials of the keys that start with `keyPrefix`. */
+  dialLimit?: HighlightBudgetDialLimit;
+};
+
+/** One reservation with today's cap, as the ledger takes it. */
+export type HighlightBudgetClaim = HighlightBudgetReservation & {
+  freeJob: boolean;
+  capMicroUsd: bigint;
+  since: Date;
+};
+
+/** What replaces a reservation once its call ended. */
+export type HighlightBudgetSettlement = {
+  costMicroUsd: bigint | null;
   inputTokens: number | null;
   outputTokens: number | null;
-  costMicroUsd: bigint | null;
   latencyMs: number;
   succeeded: boolean;
 };
+
+export type HighlightBudgetClient = Pick<PrismaService, 'highlightProviderCost'>;
 
 export type HighlightPlatformSpend = {
   knownMicroUsd: bigint;
   unknownCalls: number;
 };
 
-/** One platform-paid pick: how to call it, its price and today's ceiling. */
+/** One dial of a platform-paid pick: chat's request id and the user prompt it sends. */
 export type HighlightPlatformPickDial = {
-  ref: HighlightPlatformModelRef;
-  rate: HighlightModelRate;
-  budgetMicroUsd: number;
+  dialId: string;
+  userPrompt: string;
 };
 
 /** All a platform call reads of a request. */

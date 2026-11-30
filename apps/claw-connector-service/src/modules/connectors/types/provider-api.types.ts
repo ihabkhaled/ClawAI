@@ -115,6 +115,18 @@ export type PresetModelListEntry = {
   inputCostPerMTokMicroUsd?: number;
   outputCostPerMTokMicroUsd?: number;
   cachedInputCostPerMTokMicroUsd?: number;
+  audioInputCostPerMTokMicroUsd?: number;
+  cachedAudioInputCostPerMTokMicroUsd?: number;
+  imageOutputCostPerMTokMicroUsd?: number;
+  longContextPrices?: PublishedLongContextPrices;
+};
+
+/** A listing's long-prompt tier, integer micro-USD per million tokens. */
+export type PublishedLongContextPrices = {
+  thresholdTokens: number;
+  inputCostPerMTokMicroUsd?: number;
+  cachedInputCostPerMTokMicroUsd?: number;
+  outputCostPerMTokMicroUsd?: number;
 };
 
 /**

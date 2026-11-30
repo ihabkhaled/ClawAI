@@ -7,7 +7,6 @@ import { ThreadGenerationRoleKind } from '../../../../common/enums/thread-genera
 import { MIN_THREAD_SPEND_CAP_MICRO_USD } from '../../constants/generation-preflight.constants';
 import type { StartThreadGenerationDto } from '../../dto/start-thread-generation.dto';
 import {
-  assertGenerationPermitted,
   assertModelsKnown,
   assertModelsOnPlan,
   assertSpendCapAllowed,
@@ -173,21 +172,6 @@ describe('assertSpendCapAllowed', () => {
       BadRequestException,
     );
     expect(() => assertSpendCapAllowed(5_000_000)).not.toThrow();
-  });
-});
-
-describe('assertGenerationPermitted', () => {
-  it('refuses a role without the Thread generation permission with a 403 code', () => {
-    const result = refusal(() => assertGenerationPermitted(entitlements({ permissions: [] })));
-
-    expect(result.status).toBe(403);
-    expect(result.body).toMatchObject({ code: ThreadGenerationErrorCode.NOT_PERMITTED });
-  });
-
-  it('lets an administrator through without listing the permission', () => {
-    expect(() =>
-      assertGenerationPermitted(entitlements({ permissions: [], isAdmin: true })),
-    ).not.toThrow();
   });
 });
 

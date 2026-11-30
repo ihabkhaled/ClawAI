@@ -225,7 +225,7 @@ Get routing decisions for a specific thread.
 | `AUTO`           | Dynamic: Ollama router + category detection + heuristic fallback     |
 | `MANUAL_MODEL`   | Uses forcedProvider + forcedModel from thread settings               |
 | `LOCAL_ONLY`     | Category-aware: coding -> LOCAL_CODING, reasoning -> LOCAL_REASONING |
-| `PRIVACY_FIRST`  | Local if healthy, else Anthropic                                     |
+| `PRIVACY_FIRST`  | Local only; else `PRIVACY_FIRST_NO_LOCAL_MODEL`                      |
 | `LOW_LATENCY`    | OpenAI gpt-4o-mini                                                   |
 | `HIGH_REASONING` | Anthropic claude-opus-4                                              |
 | `COST_SAVER`     | Local if healthy, else cheapest cloud                                |

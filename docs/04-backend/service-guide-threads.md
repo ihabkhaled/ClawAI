@@ -46,6 +46,39 @@ migrations.
 - Secret/PII matches store machine-readable reason codes without matched text and keep the revision pending.
 - Threads validates `THREAD_GENERATION_SERVICE_URL`, `CONNECTOR_SERVICE_URL` (default `http://connector-service:4003`, already in `.env.example`; the model-existence check reads its public catalog, ADR-174 addendum) and `INTER_SERVICE_AUTH_TOKEN`; generation validates `AUTH_SERVICE_URL` and the same token. These values already exist in `.env.example` and deployment configuration.
 
+## Thread generation access (ADR-242)
+
+Creating a Thread can be switched off for a role or a plan. Public reading and community interaction cannot.
+The rule is the shared one: administrators always; everyone else needs the `THREAD_GENERATION_USE` permission **and** a
+plan whose `THREAD_GENERATION` state is `ENABLED`. It is read from auth-service on every request. An entitlements reply
+with no `featureAccess` reads as hidden, so auth-service is deployed first and rolled back last.
+
+| Route (under `/api/v1/thread-publications`)   | Gated                                                                   |
+| --------------------------------------------- | ----------------------------------------------------------------------- |
+| `POST generations`                            | Yes. A repeated idempotency key still answers the job it made.          |
+| `POST :id/retry-generation`                   | Yes. A stranger still reads 404.                                        |
+| `POST :id/revisions`                          | Yes, before any read or write.                                          |
+| `POST :id/change-requests/:requestId`         | Only an accept that carries a `revision`; the suggestion stays pending. |
+| `POST :id/safety-resolution`                  | Only for a never-reviewed draft, before consents are stored.            |
+| `POST :id/format-preview`                     | Yes, before one of the day's passes is reserved.                        |
+| `GET recommended-team`                        | Yes, before the cached answer.                                          |
+| Public, community, Board and owner-management | Never. They do not read entitlements.                                   |
+| `/api/v1/thread-publications-moderation/*`    | No. They keep `THREAD_PUBLICATIONS_MODERATE`.                           |
+
+Refusal body: `{ message, code, statusCode, feature: "THREAD_GENERATION", reason, featureState }` with `reason` one of
+`ROLE`, `PLAN_LOCKED`, `PLAN_HIDDEN`. The 503 carries `feature` only. Show an upgrade offer only for
+`featureState: "LOCKED"`.
+
+auth-service also checks the same rule when it reserves the job budget, and meters the plan's Thread allowance
+(per UTC month and for the life of the account). Those refusals travel through thread-generation-service unchanged in
+meaning: the two 403 codes above, or `THREAD_GENERATION_ALLOWANCE_UNAVAILABLE` with `feature: "THREAD_GENERATION"`,
+`used`, `limit`, `window` (`MONTH` or `LIFETIME`; `limit: 0` when the plan includes none). Nothing else in the plan
+limits a Thread: the research, Judge and Critic allowances are chat's.
+
+Tests: `thread-generation-access.service.spec.ts`, `gated-entries.spec.ts`, `route-access.inventory.spec.ts` (every
+route must declare an access class), `feature-access-over-gating.spec.ts` (every route over real HTTP with auth down
+and with nothing allowed). Live, local only: `scripts/qa/live-thread-generation-access.mjs`.
+
 ## Start checks and error codes (ADR-174)
 
 `POST /api/v1/thread-publications/generations` runs `GenerationPreflightService` before any job, budget or publication exists. It reads the plan (auth-service entitlements) and the model catalog (routing-service `context-window` lookup, `known`); it never calls a model. Refusals carry the shared error body `{ message, code, statusCode, ... }`.
@@ -54,11 +87,13 @@ migrations.
 | ------ | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 400    | `THREAD_SPEND_CAP_TOO_LOW`                    | `capMicroUsd` is below 10,000 micro-USD (one US cent, `MIN_THREAD_SPEND_CAP_MICRO_USD`). A retry's `spendCapUsd` has the same floor (zod 400).                                                                                                                                                                                                                                                                 |
 | 400    | `THREAD_MODEL_UNKNOWN`                        | A role, or one of its fallbacks, names a provider/model the catalog does not know. Body adds `role`, `roleId`, `provider`, `model`.                                                                                                                                                                                                                                                                            |
-| 403    | `THREAD_GENERATION_NOT_PERMITTED`             | The role lacks `THREAD_GENERATION_USE`.                                                                                                                                                                                                                                                                                                                                                                        |
+| 403    | `FEATURE_NOT_PERMITTED`                       | The role does not allow creating Threads (see Thread generation access below).                                                                                                                                                                                                                                                                                                                                 |
+| 403    | `FEATURE_NOT_IN_PLAN`                         | The plan does not include creating Threads. `featureState` is `LOCKED` or `HIDDEN`.                                                                                                                                                                                                                                                                                                                            |
+| 503    | `FEATURE_ACCESS_UNAVAILABLE`                  | Access could not be checked because auth-service did not answer.                                                                                                                                                                                                                                                                                                                                               |
 | 403    | `MODEL_NOT_ALLOWED_FOR_PLAN`                  | A model of a seat, primary or fallback, is not on the caller's plan (same test chat uses; fallbacks are checked as FALLBACK because nothing downstream re-checks the plan). Message: `Author 2 uses GROQ/x, which your Free plan does not include. Pick a model your plan includes, or upgrade to a plan that lists it.` Body adds `role`, `roleId`, `provider`, `model`, `plan` (the caller's own plan slug). |
-| 403    | `THREAD_GENERATION_NOT_IN_PLAN`               | The budget step in auth-service refused: the plan lacks web research, Judge or Critic review.                                                                                                                                                                                                                                                                                                                  |
+| 403    | `THREAD_GENERATION_NOT_IN_PLAN`               | The budget step in auth-service refused without naming a cause (for example an ended trial).                                                                                                                                                                                                                                                                                                                   |
 | 400    | `THREAD_TOPIC_INVALID`, `THREAD_TEXT_INVALID` | The topic is empty after trimming or under 10 characters, or a text field holds a NUL byte or a lone surrogate.                                                                                                                                                                                                                                                                                                |
-| 403    | `THREAD_GENERATION_ALLOWANCE_UNAVAILABLE`     | The plan has the features but the allowance is used up or held by a running generation.                                                                                                                                                                                                                                                                                                                        |
+| 403    | `THREAD_GENERATION_ALLOWANCE_UNAVAILABLE`     | The plan's Thread allowance is none, used up, or held by a running generation.                                                                                                                                                                                                                                                                                                                                 |
 | 409    | `THREAD_IDEMPOTENCY_KEY_REUSED`               | The owner reused a key for a different request.                                                                                                                                                                                                                                                                                                                                                                |
 | 429    | `THREAD_GENERATION_TOO_MANY_ACTIVE`           | The owner already has 3 generations queued or running (`limit`, `active` in the body), or too many of their requests are waiting.                                                                                                                                                                                                                                                                              |
 | 404    | none                                          | The source chat thread is missing or belongs to another user; the body is `Source thread not found` in both cases.                                                                                                                                                                                                                                                                                             |
@@ -134,7 +169,7 @@ Both controllers call one `BoardService`, so SQL, visibility (only rows in `thre
 
 ### Allowance refusal body (2026-10-14)
 
-A start or retry refused by the budget step for a used-up or held allowance answers 403 `THREAD_GENERATION_ALLOWANCE_UNAVAILABLE` with the real message and `feature`, `used`, `limit`, `window` (forwarded from auth-service through thread-generation-service) instead of the generic plan sentence. Tests: `threads-generation.client.spec.ts`.
+A start, retry, edit review or format preview refused by the budget step for a used-up or held allowance answers 403 `THREAD_GENERATION_ALLOWANCE_UNAVAILABLE` with the real message and `feature`, `used`, `limit`, `window` (forwarded from auth-service through thread-generation-service) instead of the generic plan sentence. Tests: `threads-generation.client.spec.ts`.
 
 ## Threaded comments, comment votes, mentions and community notifications (ADR-180, 2026-10-14)
 

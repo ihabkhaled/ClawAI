@@ -2,6 +2,7 @@ import { ConflictException, HttpStatus, Injectable } from '@nestjs/common';
 
 import { ThreadGenerationErrorCode } from '../../../common/enums/thread-generation-error-code.enum';
 import { codedErrorBody } from '../../../common/utilities/coded-error-body.utility';
+import { ThreadGenerationAccessService } from '../../generation-access/services/thread-generation-access.service';
 import type { StartThreadGenerationDto } from '../dto/start-thread-generation.dto';
 import { PublicationsRepository } from '../repositories/publications.repository';
 import type { PublicationStartIdentity, StartGenerationResult } from '../types/publication.types';
@@ -17,8 +18,9 @@ import { ThreadsGenerationClient } from './threads-generation.client';
 
 /**
  * Starting a generation: one request per owner at a time; a repeated key returns the job it
- * already made; otherwise refuse what cannot succeed, refuse an owner who is at the active cap,
- * then queue the job and its publication (undoing the job if the publication cannot be saved).
+ * already made (it creates nothing); otherwise refuse a caller who may not create, refuse what
+ * cannot succeed, refuse an owner who is at the active cap, then queue the job and its publication
+ * (undoing the job if the publication cannot be saved).
  */
 @Injectable()
 export class PublicationGenerationStartService {
@@ -29,6 +31,7 @@ export class PublicationGenerationStartService {
     private readonly activeCap: GenerationActiveCapService,
     private readonly publications: PublicationsRepository,
     private readonly generation: ThreadsGenerationClient,
+    private readonly access: ThreadGenerationAccessService,
   ) {}
 
   start(ownerId: string, input: StartThreadGenerationDto): Promise<StartGenerationResult> {
@@ -45,18 +48,15 @@ export class PublicationGenerationStartService {
     };
     const replay = await this.replayStartedGeneration(ownerId, identity);
     if (replay) return replay;
+    await this.access.assertCanGenerate(ownerId);
     // The queued request carries only fallbacks that can run; the fingerprint stays the client's.
     const usable = await this.preflight.prepareStart(ownerId, input);
     await this.activeCap.assertBelowCap(ownerId);
-    try {
-      return await this.lifecycle.enqueueGeneration(
-        ownerId,
-        { ...usable, idempotencyKey: identity.keyHash },
-        identity,
-      );
-    } catch (error: unknown) {
-      throw (await this.preflight.explainBudgetDenial(ownerId, error)) ?? error;
-    }
+    return this.lifecycle.enqueueGeneration(
+      ownerId,
+      { ...usable, idempotencyKey: identity.keyHash },
+      identity,
+    );
   }
 
   /** The same owner repeating a start gets the job it already has, never a second one. */

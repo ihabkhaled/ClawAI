@@ -49,3 +49,12 @@ never `WEB`). It rides the access token, usage rows, message events, sign-in eve
 `TokenUsage.cachedAudioPromptTokens` (part of both the cached and the audio count),
 `RawTokenBreakdown.cachedAudioInputTokens` (disjoint) and `ModelCostRates.cachedAudioInputPerMillionMicroUsd`
 (optional; absent = the cached input rate). All optional: a producer that omits them behaves as before.
+
+## Feature access, price tiers and Live limits (2026-11-30)
+
+- `src/feature-access/`: `ProductFeature`, `FeatureAccessState` (`ENABLED`, `LOCKED`, `HIDDEN`),
+  `resolveFeatureAccess` and its denial and error codes, shared by every service and the web app (ADR-242).
+  A missing plan state means hidden.
+- `RoutingRefusalCode` gains `PRIVACY_FIRST_NO_LOCAL_MODEL`; token usage and rate types carry the long-prompt
+  tier fields; the Highlight and Live policy types gain the Free daily budget, probes per day, per-plan Live
+  limits and the YouTube app states (the new policy keys are optional: an older image rejects them).

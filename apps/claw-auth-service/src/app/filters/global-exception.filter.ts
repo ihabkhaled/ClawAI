@@ -16,6 +16,8 @@ import { AbuseSignalService } from '../../modules/abuse-defense/services/abuse-s
 import { classifyAbuseSignal } from '../../modules/abuse-defense/utilities/abuse-signal-classifier.utility';
 import { RETRY_AFTER_HEADER } from '../../modules/auth/constants/auth-rate-limit.constants';
 import { ErrorResponseBody } from './types/error-response-body.type';
+import { type FeatureRefusalFields } from './types/feature-refusal-fields.type';
+import { pickFeatureRefusalFields } from './utilities/feature-refusal-fields.utility';
 
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
@@ -37,6 +39,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     let code: string | undefined;
     let errors: unknown[] | undefined;
     let details: BusinessExceptionDetails | undefined;
+    let refusal: FeatureRefusalFields | undefined;
 
     if (exception instanceof BusinessException) {
       status = exception.getStatus();
@@ -56,6 +59,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         errors = responseObj['errors'] as unknown[] | undefined;
         const rawCode = responseObj['code'];
         code = typeof rawCode === 'string' ? rawCode : undefined;
+        refusal = pickFeatureRefusalFields(code, responseObj);
       } else {
         message = exception.message;
       }
@@ -95,6 +99,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     if (errors) {
       body.errors = errors;
     }
+
+    Object.assign(body, refusal);
 
     if (details) {
       this.copyDetails(body, details);

@@ -14,7 +14,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { ENTITLEMENTS_ADAPTER } from '@claw/shared-entitlements';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
-import { type HighlightPolicyConfig, Permission } from '@claw/shared-types';
+import { FeatureAccessState, type HighlightPolicyConfig, Permission } from '@claw/shared-types';
 import type { Request } from 'express';
 
 import { highlightWorkerTestEnv } from '../../../../../common/utilities/__tests__/highlight-worker-env.helper';
@@ -142,6 +142,10 @@ export class YoutubeHarness {
     [ADMIN, [Permission.HIGHLIGHTS_USE, Permission.ADMIN_HIGHLIGHTS_MANAGE]],
   ]);
   config: HighlightPolicyConfig = openPolicy();
+  /** What each user's plan says about Highlights; a user not listed is ENABLED. */
+  readonly planStates = new Map<string, FeatureAccessState>();
+  /** Set to make the account service unreachable. */
+  isAuthDown = false;
   app!: INestApplication;
   testing!: TestingModule;
   private base = '';
@@ -334,15 +338,26 @@ export class YoutubeHarness {
       {
         provide: ENTITLEMENTS_ADAPTER,
         useValue: {
-          getEntitlements: async (userId: string) => ({
-            isAdmin: false,
-            permissions: this.permissions.get(userId) ?? [],
-          }),
+          getEntitlements: async (userId: string) => {
+            if (this.isAuthDown) throw new Error('auth is down');
+            return {
+              isAdmin: false,
+              permissions: this.permissions.get(userId) ?? [],
+              plan: { slug: 'pro' },
+              featureAccess: {
+                HIGHLIGHTS: this.planStates.get(userId) ?? FeatureAccessState.ENABLED,
+              },
+            };
+          },
         },
       },
       {
         provide: HIGHLIGHT_POLICY_PORT,
-        useValue: { active: async () => ({ version: 1, config: this.config }) },
+        useValue: {
+          active: async () => ({ version: 1, config: this.config }),
+          planPolicy: (config: HighlightPolicyConfig, slug: string | null) =>
+            new Map(Object.entries(config.plans)).get(slug ?? '') ?? config.defaultPlan,
+        },
       },
       { provide: HIGHLIGHT_RIGHTS_PORT, useValue: { hasAttestation: this.attested } },
       { provide: HIGHLIGHT_CLIP_STORE_PORT, useValue: this.clipStore ?? store },

@@ -200,3 +200,46 @@ describe('ProviderStreamReader — Ollama NDJSON', () => {
     expect(doneFrag.finishReason).toBe('length');
   });
 });
+
+describe('ProviderStreamReader audio token counts (2026-11-30)', () => {
+  const usageOf = (usage: Record<string, unknown>): unknown => {
+    const reader = new ProviderStreamReader(AiStreamProtocol.OPENAI_SSE);
+    const frags = reader.push(`data: ${JSON.stringify({ choices: [{ delta: {} }], usage })}\n\n`);
+    return frags.find((frag) => frag.kind === 'usage');
+  };
+
+  it('reads the audio part of the prompt and the cached part of that audio', () => {
+    expect(
+      usageOf({
+        prompt_tokens: 1000,
+        completion_tokens: 10,
+        prompt_tokens_details: {
+          cached_tokens: 400,
+          audio_tokens: 700,
+          cached_tokens_details: { audio_tokens: 300 },
+        },
+      }),
+    ).toMatchObject({ audioPromptTokens: 700, cachedAudioPromptTokens: 300 });
+  });
+
+  it('never reports more audio than the prompt, nor more cached audio than the cache or the audio', () => {
+    expect(
+      usageOf({
+        prompt_tokens: 100,
+        completion_tokens: 1,
+        prompt_tokens_details: {
+          cached_tokens: 20,
+          audio_tokens: 900,
+          cached_tokens_details: { audio_tokens: 500 },
+        },
+      }),
+    ).toMatchObject({ audioPromptTokens: 100, cachedAudioPromptTokens: 20 });
+  });
+
+  it('leaves both absent when the provider reports no audio', () => {
+    const usage = usageOf({ prompt_tokens: 10, completion_tokens: 1 });
+
+    expect(usage).not.toHaveProperty('audioPromptTokens');
+    expect(usage).not.toHaveProperty('cachedAudioPromptTokens');
+  });
+});

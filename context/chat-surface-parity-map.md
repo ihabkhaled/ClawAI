@@ -50,8 +50,11 @@ Service entry points that create threads for Compare/Consensus/Escalation: `chat
 - **Read it all, write it all (ADR-231, closed for every surface 2026-11-28).** Remaining, by design or open: graders
   (Compare judge, Verify check, Cost-Ensemble classifier) are `NONE` and see the fitted cut; Consensus synthesis
   (TD-044) is unchanged, so a candidate written in full is kept whole as the final answer; lab pages do not draw the
-  work log (Compare lane cards and thread pages do); Compare lane streams are still stopped only by their own lane
-  key; Runtime V2 and the ADR-227 promise continuation are not covered.
+  work log (Compare lane cards and thread pages do); Runtime V2 is not covered.
+- **Final chat batch (2026-11-30).** On every surface: the thread's local-only mode (labs call `checkLabPicks` and run
+  in `runInLocalOnlyScope`), the web Stop (Compare lanes included) and pasted-internal-link abuse reports (lab entry
+  with research on). Promised search (ADR-227) runs in normal chat, Compare and Consensus; Escalation and the seven
+  labs do not continue it yet.
 
 - **Save proposals (ADR-168, rule 57 item 11)** Only normal chat proposes "remember this" saves:
   `contextSaveMode` lives on the create-message DTO alone (edit and regenerate re-run the same

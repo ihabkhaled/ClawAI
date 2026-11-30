@@ -25,6 +25,7 @@ import {
   HIGHLIGHT_OUTPUT_HEIGHTS,
   HIGHLIGHT_PLATFORM_BUDGET_CEILING_MICRO_USD,
   HIGHLIGHT_POLICY_BLOCK_MINUTES,
+  HIGHLIGHT_PROBES_PER_DAY_CEILING,
   HIGHLIGHT_SOURCE_BYTES_CEILING,
   HIGHLIGHT_SOURCE_HEIGHT_CEILING,
   HIGHLIGHT_SOURCE_HEIGHT_FLOOR,
@@ -43,7 +44,12 @@ const approval = between(0, HIGHLIGHT_APPROVED_MAX_CEILING_MICRO_USD);
  * it to the editor, so the two cannot disagree. Rules over more than one field are in
  * `highlight-policy-rules.utility.ts`.
  */
-export const HIGHLIGHT_POLICY_BOUNDS: HighlightPolicyBounds = {
+export const HIGHLIGHT_POLICY_BOUNDS: Required<HighlightPolicyBounds> = {
+  // Optional settings: a version without one uses the server default.
+  added: {
+    platformFreeDailyBudgetMicroUsd: between(0, HIGHLIGHT_PLATFORM_BUDGET_CEILING_MICRO_USD),
+    probesPerUserPerDay: between(1, HIGHLIGHT_PROBES_PER_DAY_CEILING),
+  },
   global: {
     minClipMs: clipMs,
     maxClipMs: clipMs,

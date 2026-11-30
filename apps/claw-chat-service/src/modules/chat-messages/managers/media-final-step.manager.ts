@@ -18,6 +18,7 @@ import type { ThreadSettings } from '../types/execution.types';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
 import { claimsMedia, stripMediaClaims } from '../utilities/media-claim.utility';
 import { bindLabRunStop } from '../utilities/lab-run.utility';
+import { currentLocalOnlyTurn } from '../utilities/local-only-turn.utility';
 import { turnAsksForMedia } from '../utilities/media-tool-eligibility.utility';
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
 import { ChatExecutionManager } from './chat-execution.manager';
@@ -125,6 +126,8 @@ export class MediaFinalStepManager {
     // A turn that did not ask for media is left exactly as the orchestration produced it.
     if (!turnAsksForMedia(context, userText)) return { content: answer };
     const clean = this.withoutClaims(answer);
+    // A local-only conversation: the media generators are cloud services, so none is made.
+    if (currentLocalOnlyTurn() !== undefined) return { content: clean };
     if (!modelCanCallMediaTools(provider, model)) {
       return this.directMedia(context, clean, stopSignal);
     }

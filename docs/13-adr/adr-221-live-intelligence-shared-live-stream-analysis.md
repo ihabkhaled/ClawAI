@@ -367,3 +367,21 @@ gains context, topic, explanation and research from hundreds of keywords.
   pass outlast it, a second worker claimed the run and stopped it. The worker now renews while the end work runs.
 - **Export** is ordered summary, context, highlights, timeline, captions, so a cut at the PDF limit loses captions
   first.
+
+## Addendum 2026-11-30: feature access, per-plan limits, and an unknown plan
+
+- Live now enforces the one feature-access rule of
+  [ADR-242](adr-242-one-feature-access-rule-and-a-monthly-thread-allowance.md) on new work and on a running session.
+  A running session keeps its last good answer for at most 5 minutes of an auth outage. Keep-and-manage routes
+  (history, events, export, delete, close) ask nothing.
+- **Decision: an unknown plan prices nothing.** The earlier "fall back to the default plan rather than blocking
+  playback" is withdrawn: the default plan has no free seconds, so the fallback charged or stopped people during an
+  outage. Settlement is deferred; the user keeps what cannot be priced.
+- Two per-plan limits join the policy (longest recorded video, concurrent sessions), optional so an old version keeps
+  its behaviour. The Twitch client id moves from the environment into the policy (env fallback for one release).
+- Rejected: a stored copy of each user's plan in `claw_live` (a second source of truth that a role or plan change would
+  have to invalidate), and billing deferred seconds later with a sweeper (it would charge a closed session at a plan
+  read afterwards).
+
+Details: [service-guide-live](../04-backend/service-guide-live.md), "Feature access, per-plan limits and the platform
+caps".

@@ -23,15 +23,6 @@ export class LiveSessionAdmissionManager {
     private readonly coordinator: RunCoordinatorService,
   ) {}
 
-  assertFeatureEnabled(policy: ActiveLivePolicy): void {
-    if (!policy.config.featureEnabled) {
-      throw new ServiceUnavailableException({
-        message: 'Live Intelligence is not available',
-        errorCode: LiveErrorCode.LIVE_DISABLED,
-      });
-    }
-  }
-
   assertProcessingAllowed(policy: ActiveLivePolicy): void {
     if (policy.config.killSwitch) {
       throw new ServiceUnavailableException({
@@ -51,14 +42,20 @@ export class LiveSessionAdmissionManager {
     }
   }
 
-  async assertLimits(userId: string, policy: ActiveLivePolicy): Promise<void> {
-    const open = await this.sessions.countOpen(userId);
-    if (open >= policy.config.maxSessionsPerUser) {
-      throw new HttpException(
-        { message: 'Too many live sessions open', errorCode: LiveErrorCode.LIVE_SESSION_LIMIT },
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
+  /** The 429 of the concurrent-session limit. */
+  limitReached(): HttpException {
+    return new HttpException(
+      { message: 'Too many live sessions open', errorCode: LiveErrorCode.LIVE_SESSION_LIMIT },
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
+  }
+
+  /**
+   * Refuses early, before a run is attached; the limit is checked again when the session is
+   * written. `maxOpen` is the caller's plan limit.
+   */
+  async assertLimits(userId: string, policy: ActiveLivePolicy, maxOpen: number): Promise<void> {
+    if ((await this.sessions.countOpen(userId)) >= maxOpen) throw this.limitReached();
     const started = await this.presence.countHourlyStart(userId, Date.now());
     if (started > policy.config.sessionsPerUserPerHour) {
       throw new HttpException(

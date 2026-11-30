@@ -11,9 +11,15 @@ import { CreditWalletService } from '../../credit/services/credit-wallet.service
 import { SystemSettingService } from '../../system-settings/services/system-setting.service';
 import { QuotaService } from '../../quota/services/quota.service';
 import { type UserEntitlements } from '../types/entitlements.types';
-import { ADMIN_ENTITLEMENT_PLAN } from '../constants/admin-entitlements.constants';
+import {
+  ADMIN_ENTITLEMENT_PLAN,
+  ADMIN_FEATURE_ACCESS,
+  NO_PLAN_FEATURE_ACCESS,
+} from '../constants/admin-entitlements.constants';
+import { toFeatureAccessMap } from '../../plans/utilities/plan-feature-access.utility';
 import {
   pickAllowedModelAccess,
+  pickThreadAllowance,
   resolveFreeCreditCeiling,
 } from '../utilities/entitlement-projection.utility';
 
@@ -53,6 +59,7 @@ export class EntitlementsService {
       isAdmin,
       permissions,
       plan: this.resolveEntitlementPlan(isAdmin, plan, trial),
+      featureAccess: this.resolvePlanFeatureAccess(isAdmin, plan),
       modelAccessMode: this.resolveModelAccessMode(isAdmin, plan?.modelAccessMode),
       allowedCostClasses: isAdmin
         ? []
@@ -137,6 +144,16 @@ export class EntitlementsService {
     return plan === null ? null : this.toEntitlementPlan(plan, trial);
   }
 
+  private resolvePlanFeatureAccess(
+    isAdmin: boolean,
+    plan: PlanWithAccess | null,
+  ): UserEntitlements['featureAccess'] {
+    if (isAdmin) {
+      return ADMIN_FEATURE_ACCESS;
+    }
+    return plan === null ? NO_PLAN_FEATURE_ACCESS : toFeatureAccessMap(plan);
+  }
+
   private async resolveTrialState(userId: string, now: Date): Promise<ActiveTrialState | null> {
     const trial = await this.plansRepository.findActiveTrialState(userId);
     if (trial?.isTrial && trial.expiresAt !== null && now >= trial.expiresAt) {
@@ -180,6 +197,7 @@ export class EntitlementsService {
         maxInstalledPlugins: plan.maxInstalledPlugins,
         maxUserMcpServers: plan.maxUserMcpServers,
         maxPluginCallsPerDay: plan.maxPluginCallsPerDay,
+        ...pickThreadAllowance(plan),
       },
       featureGates: {
         allowCompareMode: plan.allowCompareMode,

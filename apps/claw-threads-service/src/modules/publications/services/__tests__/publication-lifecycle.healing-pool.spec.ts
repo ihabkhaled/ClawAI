@@ -3,6 +3,7 @@ import { Locale, ThreadPublicationType } from '@claw/shared-types';
 import type { StartThreadGenerationDto } from '../../dto/start-thread-generation.dto';
 import { GenerationStartGate } from '../generation-start-gate.service';
 import { PublicationLifecycleService } from '../publication-lifecycle.service';
+import { allowedAccess } from '../../../generation-access/__tests__/access.fixture';
 
 const seat = (id: string) => ({
   id,
@@ -41,7 +42,7 @@ function build(healingPool?: { forOwner: ReturnType<typeof vi.fn> }) {
     generation as never,
     {} as never,
     new GenerationStartGate(),
-    undefined,
+    allowedAccess(),
     undefined,
     healingPool as never,
   );

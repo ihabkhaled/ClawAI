@@ -15,6 +15,16 @@ import {
 export class HighlightProbeQuotaRepository {
   constructor(@Inject(LIVE_REDIS_CLIENT) private readonly redis: Redis) {}
 
+  /** The probes already counted for `day`, without counting one. Null when it cannot be read. */
+  async probesOn(userId: string, day: string): Promise<number | null> {
+    try {
+      const stored = await this.redis.get(`${HIGHLIGHT_PROBE_COUNTER_KEY_PREFIX}${day}:${userId}`);
+      return Number(stored ?? 0);
+    } catch {
+      return null;
+    }
+  }
+
   /** The user's count for `day` (`YYYY-MM-DD`, UTC), this probe included. Null when unknown. */
   async countProbe(userId: string, day: string): Promise<number | null> {
     const key = `${HIGHLIGHT_PROBE_COUNTER_KEY_PREFIX}${day}:${userId}`;

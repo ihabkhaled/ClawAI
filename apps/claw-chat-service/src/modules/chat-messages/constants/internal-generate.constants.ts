@@ -79,16 +79,35 @@ export const INTERNAL_GENERATE_UNREACHABLE_MESSAGE = 'The model provider could n
  * had no check at all (2026-11-29). A Highlight Studio pick passes a stricter one on top
  * (`assertCanUseHighlightPick`): compare access, a published price and, with images, vision.
  *
- * The same list says whose tokens count against the token quota: a surface counts exactly where
- * chat checks it here, once per settled call. The rule per surface:
- * - LIVE_ENHANCE, HIGHLIGHT_MODELS: the user's per-token pick. Checked and counted.
- * - THREADS (the plan's Threads allowance and the job's spend cap limit it) and WORKSPACE_ACTION
- *   (no token quota is checked for it anywhere): billed per token in credit, not checked, not counted.
+ * This list and `INTERNAL_GENERATE_QUOTA_ONLY_SURFACES` say whose tokens count against the token
+ * quota: a surface counts exactly where chat checks it here, once per settled call. Per surface:
+ * - LIVE_ENHANCE, HIGHLIGHT_MODELS: the user's per-token pick. Model and quota checked, counted.
+ * - WORKSPACE_ACTION (owner decision 2026-11-30): quota checked and counted; the model is checked
+ *   by workspace-service.
+ * - THREADS (the plan's Threads allowance and the job's spend cap limit it): billed per token in
+ *   credit, not checked, not counted.
  * - Fixed-price surfaces (HIGHLIGHT_STUDIO, LIVE_INTELLIGENCE) are not model tokens: auth refuses
- *   their hold without a fixed cost, so they never run here. Platform-paid calls do not come here.
+ *   their hold without a fixed cost, so they never run here.
+ *
+ * A platform-paid call (`INTERNAL_GENERATE_PLATFORM_PAID_SURFACES`) is the exception: never counted.
  */
 export const INTERNAL_GENERATE_PLAN_GATED_SURFACES: readonly PaygSurface[] = Object.freeze([
   PaygSurface.LIVE_ENHANCE,
+  PaygSurface.HIGHLIGHT_MODELS,
+]);
+
+/** Surfaces whose token quota chat checks and counts, but whose model another service checks. */
+export const INTERNAL_GENERATE_QUOTA_ONLY_SURFACES: readonly PaygSurface[] = Object.freeze([
+  PaygSurface.WORKSPACE_ACTION,
+]);
+
+/**
+ * The only surfaces whose caller may send `platformPaid: true` (owner decision 2026-11-30: ClawAI pays the
+ * model calls of a Free Highlight job). Such a call checks the pick as the user's plan allows it, but no user
+ * quota is read or counted and no wallet hold is taken. The caller bounds the total spend (live-service's daily
+ * platform budget and its per-request dial cap); chat bounds one call to the stated `maxTokens`.
+ */
+export const INTERNAL_GENERATE_PLATFORM_PAID_SURFACES: readonly PaygSurface[] = Object.freeze([
   PaygSurface.HIGHLIGHT_MODELS,
 ]);
 

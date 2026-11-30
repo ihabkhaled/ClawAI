@@ -188,10 +188,15 @@ describe('two users: a foreign id is a 404 and changes nothing', () => {
 });
 
 describe('permissions', () => {
-  it('needs HIGHLIGHTS_USE on user routes, even the config', async () => {
+  // The feature permission gates new work only (highlight-feature-access.spec.ts); the config
+  // answers everyone signed in, and owner reads are owner-scoped.
+  it('answers the config without HIGHLIGHTS_USE and lists nothing of anybody else', async () => {
+    await create(ALICE, 'owned');
     const response = await world.call('GET', '/highlights/config', { user: NOBODY });
-    expect(response.status).toBe(403);
-    expect((await world.call('GET', '/highlights/jobs', {})).status).toBe(401);
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ accessAllowed: false, reason: 'ROLE' });
+    const jobs = await world.call('GET', '/highlights/jobs', { user: NOBODY });
+    expect(jobs.body['items']).toEqual([]);
   });
 
   it('keeps every admin route from a normal user', async () => {
@@ -310,9 +315,11 @@ describe('POST /highlights/models/eligibility', () => {
   });
 
   it('is new work: refused while the feature is off, and without the permission', async () => {
-    expect((await ask({ models: refs(1) }, NOBODY)).status).toBe(403);
+    expect((await ask({ models: refs(1) }, NOBODY)).body['errorCode']).toBe(
+      'FEATURE_NOT_PERMITTED',
+    );
     world.usePolicy({ killSwitch: true });
-    expect((await ask({ models: refs(1) })).body['errorCode']).toBe('HIGHLIGHT_FEATURE_DISABLED');
+    expect((await ask({ models: refs(1) })).body['errorCode']).toBe('FEATURE_PLATFORM_CLOSED');
   });
 });
 
@@ -346,7 +353,7 @@ describe('the feature gate', () => {
       for (const [path, body, headers] of blocked) {
         const response = await world.call('POST', path, { user: ALICE, body, headers });
         expect([path, response.status]).toEqual([path, 403]);
-        expect(response.body['errorCode']).toBe('HIGHLIGHT_FEATURE_DISABLED');
+        expect(response.body['errorCode']).toBe('FEATURE_PLATFORM_CLOSED');
       }
 
       // A repeat of the create that already happened is a read, not new work.

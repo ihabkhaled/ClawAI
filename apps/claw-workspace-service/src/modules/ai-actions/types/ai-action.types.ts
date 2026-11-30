@@ -153,3 +153,10 @@ export type RunAiActionEnvelope =
         matchedPolicyName: string | null;
       };
     };
+
+/** One local (Ollama) generation whose tokens count against the acting user. */
+export type LocalGenerationInput = {
+  userId: string;
+  model: string;
+  prompt: string;
+};

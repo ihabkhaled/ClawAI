@@ -178,7 +178,17 @@ describe('TRANSCRIBE', () => {
       stage: 'TRANSCRIBE',
       costMicroUsd: null,
       units: 29,
+      freeJob: false,
     });
+  });
+
+  // Speech is platform spend: a Free job's counts against the Free daily cap (owner 2026-11-30).
+  it('marks a Free job’s speech cost for the Free daily cap', async () => {
+    world.db.insert('highlightJob', { id: JOB_ID, planSlug: 'free' });
+    world.transcription.transcribe.mockResolvedValueOnce(reply('hello there'));
+    const outcome = await world.transcribe.run(stageContext(), unit, new AbortController().signal);
+    await world.transcribe.persist(world.db.client, JOB_ID, doneResult(outcome));
+    expect(world.db.rows('highlightProviderCost')[0]).toMatchObject({ freeJob: true });
   });
 });
 

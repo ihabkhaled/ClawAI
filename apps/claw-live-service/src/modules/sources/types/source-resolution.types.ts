@@ -1,5 +1,12 @@
 import type { LiveCapability, LivePlatform, LiveSourceKind } from '../../../generated/prisma';
 
+/** The longest recorded video one caller may play along with (their plan's, else everyone's). */
+export interface RecordedLengthLimit {
+  maxSeconds: number;
+  /** True when the plan caps it below the platform-wide value: an unreported length is refused. */
+  cappedByPlan: boolean;
+}
+
 /** Result of SourcesService.resolve(url, userId). Owned by the sources module. */
 export interface SourceResolution {
   sourceKind: LiveSourceKind;

@@ -20,7 +20,7 @@ import { toHighlightNewJob, toHighlightNewModels } from '../utilities/highlight-
 import { highlightAdmissionError } from '../utilities/highlight-picks.utility';
 import { highlightRightsVersionError } from '../utilities/highlight-publish.utility';
 import { highlightRequestHash } from '../utilities/highlight-request-hash.utility';
-import { HighlightAccessService } from './highlight-access.service';
+import { HighlightAccessService } from '../../shared/services/highlight-access.service';
 import { HighlightJobViewService } from './highlight-job-view.service';
 import { HighlightPublishCheckService } from './highlight-publish-check.service';
 import { HighlightQuoteService } from './highlight-quote.service';
@@ -29,7 +29,8 @@ import { HighlightRightsService } from './highlight-rights.service';
 /**
  * `POST /highlights/jobs`. A repeated Idempotency-Key returns the first job (another body is a
  * 409) before anything else is checked, so a retry never fails on an expired probe token. A new
- * job needs the feature on, the plan enabled, the estimate's policy version, admitted picks, an
+ * job needs feature access, a plan row that does not refuse it (the retired `enabled` flag can
+ * only refuse, and never an administrator), the estimate's policy version, admitted picks, an
  * approved maximum that covers the estimate and room under the plan's limits.
  */
 @Injectable()
@@ -73,12 +74,11 @@ export class HighlightJobCreateService {
   }
 
   private async admittedCaller(command: HighlightCreateCommand): Promise<HighlightCallerPlan> {
-    const active = await this.access.requireNewWork();
-    if (command.body.policyVersion !== active.version) {
+    const caller = await this.access.requireNewWork(command.userId);
+    if (command.body.policyVersion !== caller.policy.version) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_POLICY_CHANGED);
     }
-    const caller = await this.access.callerPlan(command.userId, active);
-    if (!caller.plan.enabled || caller.planSlug === null) {
+    if (caller.planSlug === null || !(caller.plan.enabled || caller.isAdmin)) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_PLAN_NOT_ALLOWED);
     }
     this.refuse(highlightRightsVersionError(command.body.rights));

@@ -39,6 +39,7 @@ import {
 import { estimateTextTokens } from '@claw/shared-utilities';
 import { ModelCapabilityClient } from '../clients/model-capability.client';
 import { ModelExposureClient } from '../clients/model-exposure.client';
+import type { LocalModelsAvailability } from '../types/local-models-availability.types';
 import { MediaCapabilityState } from '../../../common/enums/media-capability-state.enum';
 import {
   HIGHLIGHT_PICK_NOT_ALLOWED_CODE,
@@ -90,6 +91,7 @@ import type {
   QuotaRoomRequest,
 } from '../types/lab-run.types';
 import { isLocalLabProvider } from '../utilities/lab-model-target.utility';
+import { isLocalRuntimeProvider } from '../utilities/local-runtime-model.utility';
 import { currentClientKind } from '../utilities/client-surface.utility';
 import { currentLabRun, isLabRunStopped } from '../utilities/lab-run.utility';
 
@@ -273,11 +275,47 @@ export class AccessControlService {
    * sent, a model that is not known to be blind. Never substitutes another model.
    */
   async assertCanUseHighlightPick(userId: string, pick: HighlightPickAccessOptions): Promise<void> {
-    const { provider, model, promptTokens, hasImages } = pick;
+    const { provider, model, promptTokens } = pick;
     if (isGenerationProvider(provider)) {
       throw this.highlightPickRefusal(HIGHLIGHT_PICK_NOT_ALLOWED_CODE, userId, provider, model);
     }
     const ent = await this.assertCanSendMessage(userId, { provider, model, promptTokens });
+    await this.assertHighlightPickFacts(ent, userId, pick);
+  }
+
+  /**
+   * The same gate for a call the platform pays (a Free Highlight job): the user's plan must still allow the
+   * model as a chosen and a compared one, and ClawAI must offer it, price it and see with it. No quota is read:
+   * the user pays nothing. Every plan or exposure refusal answers HIGHLIGHT_MODEL_NOT_ALLOWED. Fails closed:
+   * unreadable entitlements throw, and an ended trial keeps its own code.
+   */
+  async assertCanUsePlatformHighlightPick(
+    userId: string,
+    pick: HighlightPickAccessOptions,
+  ): Promise<void> {
+    const { provider, model } = pick;
+    if (isGenerationProvider(provider)) {
+      throw this.highlightPickRefusal(HIGHLIGHT_PICK_NOT_ALLOWED_CODE, userId, provider, model);
+    }
+    const ent = await this.resolve(userId);
+    try {
+      await this.assertModelAllowed(ent, provider, model, userId);
+      await this.assertModelExposed(provider, model, userId);
+    } catch (error: unknown) {
+      if (error instanceof BusinessException && error.getStatus() === 403) {
+        throw this.highlightPickRefusal(HIGHLIGHT_PICK_NOT_ALLOWED_CODE, userId, provider, model);
+      }
+      throw error;
+    }
+    await this.assertHighlightPickFacts(ent, userId, pick);
+  }
+
+  private async assertHighlightPickFacts(
+    ent: UserEntitlements,
+    userId: string,
+    pick: HighlightPickAccessOptions,
+  ): Promise<void> {
+    const { provider, model, hasImages } = pick;
     const costClass =
       ent.modelAccessMode === PlanModelAccessMode.ALLOW_COST_CLASSES
         ? ((await this.exposure.getCostClass(provider, model)) ?? undefined)
@@ -354,6 +392,66 @@ export class AccessControlService {
     await this.assertModelExposed(provider, model, userId);
   }
 
+  /** The models installed on this server's own runtimes, from the same lists a send is checked against. */
+  async listLocalModels(): Promise<LocalModelsAvailability> {
+    return this.exposure.localAvailability();
+  }
+
+  /**
+   * The gate of a local model the user picked for a lab or as a lab's judge or critic: installed on this server and
+   * allowed by the plan as that use, its cost class asked under the catalog name routing prices it by. No price rule
+   * and no quota check here (the run's admission counts quota). The platform's own local picks never come here.
+   */
+  async assertCanUsePickedLocalModel(userId: string, target: LabModelTarget): Promise<void> {
+    const ent = await this.resolve(userId);
+    const usage =
+      target.role === LabModelRole.JUDGE ? ModelUsageType.JUDGE : ModelUsageType.COMPARE;
+    await this.assertPlanAllowsUsage(ent, target, usage);
+    await this.assertModelExposed(target.provider, target.model, userId);
+  }
+
+  /**
+   * Whether the platform may spend this user's allowance or credit on a reviewer IT picks (the automatic critic,
+   * owner decision 2026-11-30). Checked like a user pick, and stricter: judge access with the cost class,
+   * exposure (installed, for a local one), a published price of the model's own, and, on a plan with a price
+   * limit (Free), not above it, so no automatic review ever draws credit the plan does not cover. Any doubt,
+   * unreadable entitlements included, is a no.
+   */
+  async mayPlatformReviewWith(
+    userId: string,
+    picked: { provider: string; model: string },
+  ): Promise<boolean> {
+    const { provider, model } = picked;
+    try {
+      if (isLocalRuntimeProvider(provider)) {
+        await this.assertCanUsePickedLocalModel(userId, {
+          provider,
+          model,
+          role: LabModelRole.JUDGE,
+        });
+        return true;
+      }
+      await this.assertCanUsePickedReviewModel(userId, picked);
+      if (isPaygExemptProvider(provider)) {
+        return true;
+      }
+      if (!(await this.exposure.hasPublishedPrice(provider, model))) {
+        return false;
+      }
+      const cap = (await this.resolve(userId)).freeCreditMaxModelOutputMicroUsd;
+      if (typeof cap !== 'number') {
+        return true;
+      }
+      const above = await this.exposure.getModelsAboveFreeCap([picked], cap);
+      return above.size === 0;
+    } catch (error: unknown) {
+      this.logger.log(
+        `mayPlatformReviewWith: ${provider}/${model} not used for user=${userId} - ${error instanceof Error ? error.message : 'unknown'}`,
+      );
+      return false;
+    }
+  }
+
   private async assertPlanAllowsUsage(
     ent: UserEntitlements,
     target: LabModelTarget,
@@ -362,7 +460,7 @@ export class AccessControlService {
     const { provider, model } = target;
     const costClass =
       ent.modelAccessMode === PlanModelAccessMode.ALLOW_COST_CLASSES
-        ? ((await this.exposure.getCostClass(provider, model)) ?? undefined)
+        ? ((await this.exposure.getCostClass(normalizePaygProvider(provider), model)) ?? undefined)
         : undefined;
     if (isModelAllowedForUsage(ent, provider, model, usage, costClass)) {
       return;
@@ -833,9 +931,15 @@ export class AccessControlService {
     models: ReadonlyArray<{ provider: string; model: string }>,
   ): Promise<ModelAccessEntry[]> {
     const ent = await this.resolve(userId);
+    // A local pick is priced (and classed) under its catalog name, exactly as the send gate asks it.
+    const priced = models.map(({ provider, model }) => ({
+      provider: normalizePaygProvider(provider),
+      model,
+    }));
+    const notInstalled = await this.notInstalledLocalPicks(models);
     // Always asked: the picker shows the cost band on every plan. One cached, batched call that
     // never throws; an unanswered model simply carries no band.
-    const classes = await this.exposure.getCostClasses(models).catch(() => {
+    const classes = await this.exposure.getCostClasses(priced).catch(() => {
       this.logger.warn('listModelAccess: cost classes unavailable, entries carry no band');
       return new Map<string, ModelCostClass | null>();
     });
@@ -843,14 +947,18 @@ export class AccessControlService {
     const priceCap = ent.freeCreditMaxModelOutputMicroUsd;
     const aboveCap =
       typeof priceCap === 'number'
-        ? await this.exposure.getModelsAboveFreeCap(models, priceCap).catch(() => {
+        ? await this.exposure.getModelsAboveFreeCap(priced, priceCap).catch(() => {
             this.logger.warn('listModelAccess: price limit unavailable, no model marked dear');
             return new Set<string>();
           })
         : new Set<string>();
     return models.map(({ provider, model }) => {
-      const costClass = classes.get(costClassKey(provider, model));
-      const allowed = this.isPrimaryModelAllowed(ent, provider, model, costClass);
+      const key = costClassKey(normalizePaygProvider(provider), model);
+      const costClass = classes.get(key);
+      // A local model the runtime does not have would be refused on send, whatever the plan says.
+      const allowed =
+        !notInstalled.has(costClassKey(provider, model)) &&
+        this.isPrimaryModelAllowed(ent, provider, model, costClass);
       return {
         provider,
         model,
@@ -859,9 +967,21 @@ export class AccessControlService {
         // Allowed on the plan (or admin) means included, so no credit is spent; a refused model
         // is never "covered". On a plan with a price limit (ADR-162) a model above it is allowed
         // but not covered: its request would draw credit instead of the free allowance.
-        coveredByAllowance: allowed && !aboveCap.has(costClassKey(provider, model)),
+        coveredByAllowance: allowed && !aboveCap.has(key),
       };
     });
+  }
+
+  private async notInstalledLocalPicks(
+    models: ReadonlyArray<{ provider: string; model: string }>,
+  ): Promise<Set<string>> {
+    const missing = new Set<string>();
+    for (const { provider, model } of models) {
+      if (isLocalRuntimeProvider(provider) && !(await this.exposure.isExposed(provider, model))) {
+        missing.add(costClassKey(provider, model));
+      }
+    }
+    return missing;
   }
 
   private async assertModelAllowed(
@@ -869,7 +989,7 @@ export class AccessControlService {
     provider: string,
     model: string,
     userId: string,
-    costProvider: string = provider,
+    costProvider: string = normalizePaygProvider(provider),
   ): Promise<void> {
     const costClass =
       ent.modelAccessMode === PlanModelAccessMode.ALLOW_COST_CLASSES

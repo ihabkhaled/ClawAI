@@ -1,4 +1,11 @@
-import { type ModelCostClass, type Permission, PlanModelAccessMode } from '@claw/shared-types';
+import {
+  type FeatureAccessDecision,
+  type ModelCostClass,
+  type Permission,
+  PlanModelAccessMode,
+  type ProductFeature,
+  resolveFeatureAccess,
+} from '@claw/shared-types';
 import { CREDIT_UNLOCKABLE_FEATURES } from './credit-unlockable-features.constants';
 import { ModelUsageType, type PlanFeature, type UserEntitlements } from './types';
 
@@ -127,4 +134,23 @@ export function resolvePlanLimit(
     return null;
   }
   return !ent.plan ? 0 : select(ent.plan.limits);
+}
+
+/**
+ * May this user start new work on a product feature? `platformOpen` is the calling
+ * service's own platform switch. Never call it for reading or managing content the
+ * user already made, or for a public Thread route.
+ */
+export function resolveEntitlementFeatureAccess(
+  ent: Pick<UserEntitlements, 'isAdmin' | 'permissions' | 'featureAccess'>,
+  feature: ProductFeature,
+  platformOpen: boolean,
+): FeatureAccessDecision {
+  return resolveFeatureAccess({
+    feature,
+    isAdmin: ent.isAdmin,
+    permissions: ent.permissions,
+    planState: Object.entries(ent.featureAccess ?? {}).find(([key]) => key === feature)?.[1],
+    platformOpen,
+  });
 }

@@ -1,5 +1,3 @@
-import type { PlanFeature } from '@claw/shared-entitlements';
-
 /** One US dollar in micro-USD, the unit of every spend cap. */
 export const MICRO_USD_PER_USD = 1_000_000;
 
@@ -29,10 +27,3 @@ export const GENERATION_JOB_NOT_FOUND_MESSAGE = 'Generation job not found';
 
 /** Request fields that name or trace a start but do not change what it asks for. */
 export const FINGERPRINT_EXCLUDED_FIELDS: readonly string[] = ['idempotencyKey', 'correlationId'];
-
-/** The three plan features every Thread generation reserves, with the words a person would use. */
-export const THREAD_REQUIRED_FEATURES: ReadonlyArray<{ feature: PlanFeature; label: string }> = [
-  { feature: 'allowResearchMode', label: 'web research' },
-  { feature: 'allowJudgeMode', label: 'Judge review' },
-  { feature: 'allowCriticReview', label: 'Critic review' },
-];

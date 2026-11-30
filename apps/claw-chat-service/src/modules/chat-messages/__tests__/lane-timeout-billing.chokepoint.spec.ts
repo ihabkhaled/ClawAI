@@ -157,6 +157,7 @@ function buildExecution(
     {} as unknown as ProviderStreamExecutor,
     {
       register: () => new AbortController(),
+      getController: vi.fn(),
       release: vi.fn(),
     } as unknown as StreamCancellationService,
     undefined,

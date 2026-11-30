@@ -136,7 +136,7 @@ describe('internal generate records token-quota usage', () => {
     expect(access.recordUsage.mock.calls[0]?.[0]).not.toHaveProperty('settledReservationIds');
   });
 
-  it.each([PaygSurface.THREADS, PaygSurface.WORKSPACE_ACTION])(
+  it.each([PaygSurface.THREADS])(
     '%s: no quota is checked here, so none is moved',
     async (surface) => {
       await manager.generateOnce(args({ surface }));
@@ -145,6 +145,31 @@ describe('internal generate records token-quota usage', () => {
       expect(access.recordUsage).not.toHaveBeenCalled();
     },
   );
+
+  // Owner decision 2026-11-30: Workspace AI actions count against the user's token limits.
+  it('WORKSPACE_ACTION: the token quota is checked before the call and counted after it', async () => {
+    await manager.generateOnce(args({ surface: PaygSurface.WORKSPACE_ACTION }));
+
+    // The quota only: workspace-service checks the model against the plan itself.
+    expect(access['assertCanSendMessage']).toHaveBeenCalledWith('user-1', {
+      promptTokens: expect.any(Number),
+    });
+    expect(access.recordUsage).toHaveBeenCalledTimes(1);
+    expect(access.recordUsage).toHaveBeenCalledWith(
+      expect.objectContaining({ inputTokens: 300, outputTokens: 40 }),
+    );
+  });
+
+  it('WORKSPACE_ACTION: a used-up allowance calls no provider and takes no hold', async () => {
+    (access['assertCanSendMessage'] as Mock).mockRejectedValue(new Error('QUOTA_DAILY_EXCEEDED'));
+
+    await expect(
+      manager.generateOnce(args({ surface: PaygSurface.WORKSPACE_ACTION })),
+    ).rejects.toThrow('QUOTA_DAILY_EXCEEDED');
+
+    expect(access.reserveCredit).not.toHaveBeenCalled();
+    expect(access.recordUsage).not.toHaveBeenCalled();
+  });
 
   it('counts an unmetered call too (local model, administrator, metering off)', async () => {
     access.finalizeCredit.mockResolvedValue(undefined);

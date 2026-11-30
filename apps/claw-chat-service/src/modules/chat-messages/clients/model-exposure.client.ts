@@ -5,7 +5,10 @@ import { z } from 'zod';
 
 import { AppConfig } from '../../../app/config/app.config';
 import { buildInterServiceAuthHeader } from '../../../common/utilities';
+import type { LocalModelsAvailability } from '../types/local-models-availability.types';
 import { costClassKey } from '../utilities/model-cost-class-key.utility';
+import { isLocalRuntimeProvider } from '../utilities/local-runtime-model.utility';
+import { LocalRuntimeModelsClient } from './local-runtime-models.client';
 import {
   MODEL_COST_CLASSES_BATCH_SIZE,
   MODEL_COST_CLASSES_PATH,
@@ -44,6 +47,7 @@ const modelPublishedPriceSchema = z.object({
 @Injectable()
 export class ModelExposureClient {
   private readonly logger = new Logger(ModelExposureClient.name);
+  private readonly localRuntime = new LocalRuntimeModelsClient();
   // Shared across every instance in this process on purpose. Two collaborators
   // hold their own client — the access gate and the execution chokepoint — and
   // an administrator unexposing a model has to reach both. A per-instance cache
@@ -53,6 +57,10 @@ export class ModelExposureClient {
     string,
     { costClass: ModelCostClass | null; expiresAt: number }
   >();
+
+  async localAvailability(): Promise<LocalModelsAvailability> {
+    return this.localRuntime.availability();
+  }
 
   async getCostClass(provider: string, model: string): Promise<ModelCostClass | null> {
     const key = costClassKey(provider, model);
@@ -199,6 +207,7 @@ export class ModelExposureClient {
   static invalidateAll(): void {
     ModelExposureClient.cache.clear();
     ModelExposureClient.costClassCache.clear();
+    LocalRuntimeModelsClient.invalidateAll();
   }
 
   // Whether this exact deployment is currently offerable to users.
@@ -213,6 +222,10 @@ export class ModelExposureClient {
   // not exposed: refusing one message is recoverable, executing an unexposed
   // model is not.
   async isExposed(provider: string, model: string): Promise<boolean> {
+    // The registry has no row for the operator's own runtimes: a local pick is offered when it is installed.
+    if (isLocalRuntimeProvider(provider)) {
+      return this.localRuntime.isInstalled(provider, model);
+    }
     const key = `${provider}/${model}`;
     const hit = ModelExposureClient.cache.get(key);
     const now = Date.now();

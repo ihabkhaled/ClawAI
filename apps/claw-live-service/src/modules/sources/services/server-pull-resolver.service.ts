@@ -4,6 +4,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { AppConfig } from '../../../app/config/app.config';
 import { pinnedGet } from '../../../common/utilities/pinned-request.utility';
 import { LivePlatform } from '../../../generated/prisma';
+import { LivePolicyService } from '../../policy/services/live-policy.service';
 import {
   SERVER_PULL_CACHE_MAX_ENTRIES,
   SERVER_PULL_CACHE_TTL_MS,
@@ -36,7 +37,8 @@ import { logSafeId } from '../utilities/log-redaction.utility';
 
 /**
  * Turns a platform stream into its live HLS playlist (server pull). Twitch: the token its own web
- * player asks for (when LIVE_TWITCH_CLIENT_ID is set). Every other platform, and Twitch without the
+ * player asks for (when a client id is set: the policy's `twitchClientId`, else the
+ * LIVE_TWITCH_CLIENT_ID env value for one release). Every other platform, and Twitch without the
  * id: yt-dlp on the canonical watch URL we built, never the raw input. Every playlist and segment
  * is then fetched through the SSRF guard. Null = not live or unreadable: the caller falls back.
  *
@@ -53,6 +55,7 @@ export class ServerPullResolverService {
     private readonly guard: SourceUrlGuardService,
     private readonly fetcher: HlsFetcherService,
     private readonly ytdlp: YtdlpRunnerService,
+    private readonly policies: LivePolicyService,
   ) {}
 
   supports(platform: LivePlatform | null): boolean {
@@ -102,14 +105,22 @@ export class ServerPullResolverService {
           });
   }
 
-  private lookup(platform: LivePlatform, match: PlatformMatch): Promise<ResolvedPull | null> {
+  private async lookup(platform: LivePlatform, match: PlatformMatch): Promise<ResolvedPull | null> {
     // A past broadcast or a clip (`video:…`, `clip:…`) is not a channel: never ask Twitch's token for it.
     const channel = !match.id.includes(':');
-    return platform === LivePlatform.TWITCH &&
-      channel &&
-      AppConfig.get().LIVE_TWITCH_CLIENT_ID !== ''
-      ? this.resolveTwitch(match.id)
-      : this.resolveWithYtdlp(platform, match.watchUrl);
+    const clientId = platform === LivePlatform.TWITCH && channel ? await this.twitchClientId() : '';
+    return clientId === ''
+      ? this.resolveWithYtdlp(platform, match.watchUrl)
+      : this.resolveTwitch(match.id, clientId);
+  }
+
+  /** The policy's id; an absent or empty one (or an unreadable policy) keeps the env value. */
+  private async twitchClientId(): Promise<string> {
+    const stored = await this.policies
+      .active()
+      .then(({ config }) => config.twitchClientId ?? '')
+      .catch(() => '');
+    return stored === '' ? AppConfig.get().LIVE_TWITCH_CLIENT_ID : stored;
   }
 
   private remember(key: string, pull: Promise<ResolvedPull | null>): void {
@@ -155,7 +166,7 @@ export class ServerPullResolverService {
   }
 
   /** The anonymous playback token the twitch.tv player asks for, then the usher master playlist. */
-  private async resolveTwitch(login: string): Promise<ResolvedPull | null> {
+  private async resolveTwitch(login: string, clientId: string): Promise<ResolvedPull | null> {
     const gql = new URL(TWITCH_GQL_URL);
     const addresses = await this.guard.assertSafeOnSuffixes(gql, TWITCH_GQL_HOST_SUFFIXES);
     const reply = await pinnedGet(gql, addresses, {
@@ -163,7 +174,7 @@ export class ServerPullResolverService {
       timeoutMs: SERVER_PULL_REQUEST_TIMEOUT_MS,
       maxBytes: TWITCH_TOKEN_MAX_BYTES,
       headers: {
-        'client-id': AppConfig.get().LIVE_TWITCH_CLIENT_ID,
+        'client-id': clientId,
         'content-type': 'application/json',
       },
       body: JSON.stringify({

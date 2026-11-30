@@ -7,17 +7,14 @@ import {
   Param,
   Post,
   UseFilters,
-  UseGuards,
 } from '@nestjs/common';
 import { CurrentUser } from '@claw/shared-auth';
-import { PermissionGuard, RequirePermissions } from '@claw/shared-entitlements';
 import {
   type AuthenticatedUser,
   type HighlightPublicationListResponse,
   type HighlightPublicationView,
   type HighlightPublicationVisibilityRequest,
   type HighlightRetryPublicationRequest,
-  Permission,
 } from '@claw/shared-types';
 import { Throttle } from '@nestjs/throttler';
 
@@ -38,9 +35,10 @@ import type {
   HighlightPublicationBody,
 } from '../types/highlight-publication.types';
 
-/** The caller's own uploads. Another user's clip, job or publication is a 404. */
-@UseGuards(PermissionGuard)
-@RequirePermissions(Permission.HIGHLIGHTS_USE)
+/**
+ * The caller's own uploads. Another user's clip, job or publication is a 404. Publish, retry and
+ * visibility are new work (gated in their services); cancelling is always open to the owner.
+ */
 @UseFilters(HighlightErrorFilter)
 @Controller('highlights')
 export class HighlightPublicationsController {

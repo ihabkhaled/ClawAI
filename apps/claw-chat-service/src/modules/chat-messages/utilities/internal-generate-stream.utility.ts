@@ -76,6 +76,9 @@ function applyFragment(folded: FoldedProviderStream, fragment: NormalizedStreamF
     folded.cacheCreationPromptTokens =
       fragment.cacheCreationPromptTokens ?? folded.cacheCreationPromptTokens;
     folded.reasoningTokens = fragment.reasoningTokens ?? folded.reasoningTokens;
+    folded.audioPromptTokens = fragment.audioPromptTokens ?? folded.audioPromptTokens;
+    folded.cachedAudioPromptTokens =
+      fragment.cachedAudioPromptTokens ?? folded.cachedAudioPromptTokens;
     return;
   }
   if (fragment.kind === 'tool-calls') {

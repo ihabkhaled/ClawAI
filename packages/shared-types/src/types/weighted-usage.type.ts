@@ -71,6 +71,13 @@ export type ModelCostRates = {
   searchCallPerUnitMicroUsd: number | null;
   // Per character of text synthesised (text-to-speech).
   ttsPerCharacterMicroUsd: number | null;
+  // Long-prompt price tier (Gemini Pro and GPT-5.x above a size their card names).
+  // A request whose WHOLE prompt (fresh + cached + written + audio) is over the
+  // threshold is billed at these rates, output included. All absent or null: one price.
+  longContextThresholdTokens?: number | null;
+  longContextInputPerMillionMicroUsd?: number | null;
+  longContextCachedInputPerMillionMicroUsd?: number | null;
+  longContextOutputPerMillionMicroUsd?: number | null;
   costClass: ModelCostClass;
   // True when an administrator pinned these values; automated sync must NEVER
   // overwrite an active admin override.

@@ -136,7 +136,7 @@ Each pack is a predefined set of tests grouped by feature area. Engineers select
 | R6  | AUTO mode -- general chat            | Routes to chat model                                   |
 | R7  | MANUAL_MODEL mode                    | Routes to user-specified provider/model                |
 | R8  | LOCAL_ONLY mode                      | Always uses local Ollama model                         |
-| R9  | PRIVACY_FIRST mode                   | Local if healthy, Anthropic fallback                   |
+| R9  | PRIVACY_FIRST mode                   | Local, or refused; never cloud                         |
 | R10 | LOW_LATENCY mode                     | Routes to fastest model (OpenAI gpt-4o-mini)           |
 | R11 | HIGH_REASONING mode                  | Routes to strongest reasoning model (claude-opus-4)    |
 | R12 | COST_SAVER mode                      | Local if healthy, cheapest cloud fallback              |

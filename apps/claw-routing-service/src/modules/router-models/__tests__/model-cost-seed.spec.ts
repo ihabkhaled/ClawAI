@@ -94,6 +94,10 @@ const V3_GPT_IMAGE_ROW = {
   toolCallPerUnitMicroUsd: null,
   searchCallPerUnitMicroUsd: null,
   ttsPerCharacterMicroUsd: null,
+  longContextThresholdTokens: null,
+  longContextInputPerMillionMicroUsd: null,
+  longContextCachedInputPerMillionMicroUsd: null,
+  longContextOutputPerMillionMicroUsd: null,
   costClass: CostClass.PREMIUM,
   confidence: CostConfidence.ESTIMATED,
   source: ModelCostSource.SEED,
@@ -420,9 +424,9 @@ describe('MODEL_COST_SEED_ENTRIES', () => {
     expect(find('GEMINI', 'gemini-2.5-flash-preview-tts')).toBeDefined();
   });
 
-  it('is version 19, so installs that ran v18 pick up the Gemini audio input rates', () => {
-    expect(MODEL_COST_SEED_VERSION).toBe(19);
-    expect(MODEL_COST_SEED_NAME).toBe('model-cost-list-prices-2026-v19');
+  it('is version 20, so installs that ran v19 pick up the price corrections', () => {
+    expect(MODEL_COST_SEED_VERSION).toBe(20);
+    expect(MODEL_COST_SEED_NAME).toBe('model-cost-list-prices-2026-v20');
   });
 
   it.each([

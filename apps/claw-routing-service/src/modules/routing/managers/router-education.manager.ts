@@ -35,6 +35,7 @@ import {
   computeWilsonScoreInterval,
   computeWinsorizedWeightedAverage,
 } from '../utilities/routing-education-statistics.utility';
+import { mustStayOnPremise } from '../utilities/local-only-routing.utility';
 
 @Injectable()
 export class RouterEducationManager {
@@ -84,21 +85,26 @@ export class RouterEducationManager {
       workspaceId: payload.workspaceId ?? null,
     });
 
-    if (payload.workspaceId) {
-      // V6 learning evolution (ADR-070) — no current caller populates this,
-      // so this branch is untaken in production today; exercised directly
-      // by unit tests.
-      await this.workspacePrior.ingestOutcome({
-        workspaceId: payload.workspaceId,
-        provider: payload.provider,
-        model: payload.model,
-        taskFamily: payload.detectedCategory ?? 'general',
-        executionSuccess,
-        scoreVersion: payload.evaluatorVersion ?? null,
-      });
-    }
+    await this.ingestWorkspaceOutcome(payload, executionSuccess);
 
     await this.rebuildCalibrationSnapshot();
+  }
+
+  // V6 learning evolution (ADR-070) — no current caller populates a workspace id, so this does
+  // nothing in production today; exercised directly by unit tests.
+  private async ingestWorkspaceOutcome(
+    payload: RoutingCompletedEventPayload,
+    executionSuccess: boolean,
+  ): Promise<void> {
+    if (!payload.workspaceId) return;
+    await this.workspacePrior.ingestOutcome({
+      workspaceId: payload.workspaceId,
+      provider: payload.provider,
+      model: payload.model,
+      taskFamily: payload.detectedCategory ?? 'general',
+      executionSuccess,
+      scoreVersion: payload.evaluatorVersion ?? null,
+    });
   }
 
   async ingestFeedbackSignal(payload: RoutingFeedbackEventPayload): Promise<void> {
@@ -233,6 +239,11 @@ export class RouterEducationManager {
     context: RoutingContext,
   ): Promise<LearnedDecisionCalibration> {
     if (decision.selectedProvider === 'UNAVAILABLE') {
+      return { decision, changed: false };
+    }
+    // A learned profile may name any provider, so a decision kept on the machine is never
+    // recalibrated: a privacy or local-only pick scores below the override cut.
+    if (mustStayOnPremise(decision)) {
       return { decision, changed: false };
     }
     const taskFamily = decision.detectedCategory ?? 'general';
@@ -886,10 +897,6 @@ export class RouterEducationManager {
   }
 
   private decimalToNumber(value: { toNumber: () => number } | number): number {
-    if (typeof value === 'number') {
-      return value;
-    }
-
-    return value.toNumber();
+    return typeof value === 'number' ? value : value.toNumber();
   }
 }

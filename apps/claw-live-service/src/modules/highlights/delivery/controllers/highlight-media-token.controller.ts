@@ -1,10 +1,8 @@
 import { CurrentUser } from '@claw/shared-auth';
-import { PermissionGuard, RequirePermissions } from '@claw/shared-entitlements';
 import {
   type AuthenticatedUser,
   type HighlightMediaTokenRequest,
   type HighlightMediaTokenResponse,
-  Permission,
 } from '@claw/shared-types';
 import {
   Body,
@@ -15,7 +13,6 @@ import {
   Param,
   Post,
   UseFilters,
-  UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 
@@ -28,8 +25,7 @@ import {
 import { HighlightMediaErrorFilter } from '../filters/highlight-media-error.filter';
 import { HighlightMediaTokenService } from '../services/highlight-media-token.service';
 
-@UseGuards(PermissionGuard)
-@RequirePermissions(Permission.HIGHLIGHTS_USE)
+/** The owner's download links: no permission or plan gate, so people can always take their clips. */
 @UseFilters(HighlightMediaErrorFilter)
 @Controller('highlights/clips')
 export class HighlightMediaTokenController {

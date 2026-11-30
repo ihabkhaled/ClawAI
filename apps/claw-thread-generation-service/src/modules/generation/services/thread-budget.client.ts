@@ -5,8 +5,8 @@ import { z } from 'zod';
 import { AppConfig } from '../../../app/config/app.config';
 import { GenerationBudgetCloseStatus } from '../../../common/enums/generation-budget-close-status.enum';
 import {
-  THREAD_FEATURE_DISABLED_REASON,
   threadAllowanceRefusalSchema,
+  threadFeatureAccessRefusalSchema,
 } from '../schemas/thread-allowance-refusal.schema';
 import { ThreadBudgetCloseRefusedError } from '../utilities/thread-budget-close-refused.error';
 
@@ -46,15 +46,7 @@ export class ThreadBudgetClient {
       throw new ServiceUnavailableException('Threads budget service is unavailable');
     }
     if (response.status === 403) {
-      // An allowance that is used up or held names how much is used and when it frees up: keep
-      // that body so the owner reads it. Every other 403 stays the plain refusal.
-      const refusal = threadAllowanceRefusalSchema.safeParse(
-        await response.json().catch(() => null),
-      );
-      if (refusal.success && refusal.data.reason !== THREAD_FEATURE_DISABLED_REASON) {
-        throw new ForbiddenException({ statusCode: 403, ...refusal.data });
-      }
-      throw new ForbiddenException('Threads generation is not permitted');
+      throw this.forbidden(await response.json().catch(() => null));
     }
     if (!response.ok) {
       throw new ServiceUnavailableException(
@@ -72,6 +64,22 @@ export class ThreadBudgetClient {
       throw new ServiceUnavailableException('Threads budget response is invalid');
     }
     return { id: parsed.data.id };
+  }
+
+  /**
+   * A 403 that names its cause keeps its body: a role or plan that may not create Threads, an
+   * allowance that is used up or held, and a feature or monthly allowance the plan switches off.
+   * Only the fields the schemas list travel on. Every other 403 stays the plain refusal.
+   */
+  private forbidden(body: unknown): ForbiddenException {
+    const access = threadFeatureAccessRefusalSchema.safeParse(body);
+    if (access.success) return new ForbiddenException(access.data);
+    const allowance = threadAllowanceRefusalSchema.safeParse(body);
+    return new ForbiddenException(
+      allowance.success
+        ? { statusCode: 403, ...allowance.data }
+        : 'Threads generation is not permitted',
+    );
   }
 
   async close(budgetId: string, status: GenerationBudgetCloseStatus): Promise<void> {

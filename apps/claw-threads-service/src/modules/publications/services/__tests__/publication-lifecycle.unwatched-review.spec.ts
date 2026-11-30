@@ -2,6 +2,7 @@ import { ConflictException, NotFoundException, ServiceUnavailableException } fro
 
 import { PublicationLifecycleService } from '../publication-lifecycle.service';
 import { GenerationStartGate } from '../generation-start-gate.service';
+import { allowedAccess } from '../../../generation-access/__tests__/access.fixture';
 
 // Production 2026-11-29: an edit review passed at 02:25:38, but the owner's page had stopped polling
 // at 02:25:02. The verdict was saved only by that poll, so the edit stayed PENDING for good and
@@ -83,6 +84,7 @@ function setup(reviewState: () => Promise<unknown>) {
     generation as never,
     { notifyPublished: vi.fn() } as never,
     new GenerationStartGate(),
+    allowedAccess(),
   );
   return { service, publications, generation };
 }

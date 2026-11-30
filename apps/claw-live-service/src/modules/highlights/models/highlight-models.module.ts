@@ -12,13 +12,14 @@ import { HighlightPickedCallManager } from './managers/highlight-picked-call.man
 import { HighlightPlatformCallManager } from './managers/highlight-platform-call.manager';
 import { HighlightPlatformPickManager } from './managers/highlight-platform-pick.manager';
 import { HighlightModelCallRepository } from './repositories/highlight-model-call.repository';
+import { HighlightPlatformBudgetRepository } from './repositories/highlight-platform-budget.repository';
 import { HighlightModelGatewayService } from './services/highlight-model-gateway.service';
 import { HighlightPlatformBudgetService } from './services/highlight-platform-budget.service';
 
 /**
  * Highlight Studio model calls: platform chains (platform-paid), the user's picks with a durable
- * record per request id (through chat-service as HIGHLIGHT_MODELS for a paid job, with the
- * platform's own key for a Free one), and pick admission. Provides and exports
+ * record per request id (through chat-service as HIGHLIGHT_MODELS: billed to the user for a paid
+ * job, `platformPaid` for a Free one), the two daily platform caps, and pick admission. Provides and exports
  * HIGHLIGHT_MODEL_GATEWAY_PORT; @Global, so no other module imports it. It injects the spend and
  * pricing ports of the billing module.
  */
@@ -40,6 +41,7 @@ import { HighlightPlatformBudgetService } from './services/highlight-platform-bu
     HighlightModelAdmissionManager,
     HighlightPickedCallManager,
     HighlightPlatformPickManager,
+    HighlightPlatformBudgetRepository,
     HighlightPlatformBudgetService,
     HighlightPlatformCallManager,
     HighlightModelGatewayService,

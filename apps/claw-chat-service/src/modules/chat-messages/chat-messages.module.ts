@@ -26,6 +26,7 @@ import { SearchContinuationManager } from './managers/search-continuation.manage
 import { LongInputReaderManager } from './managers/long-input-reader.manager';
 import { LongOutputManager } from './managers/long-output.manager';
 import { SurfaceLongIoManager } from './managers/surface-long-io.manager';
+import { SurfacePromisedSearchManager } from './managers/surface-promised-search.manager';
 import { ContextAssemblyManager } from './managers/context-assembly.manager';
 import { SaveToContextManager } from './managers/save-to-context.manager';
 import { ContextSaveOrchestratorManager } from './managers/context-save-orchestrator.manager';
@@ -100,6 +101,7 @@ import { RuntimeV2RunController } from './controllers/runtime-v2-run.controller'
 import { RuntimeV2Store } from './repositories/runtime-v2.store';
 import { ZeroRetentionMarkerStore } from './repositories/zero-retention-marker.store';
 import { TurnClientStore } from './repositories/turn-client.store';
+import { PastedLinkAbuseService } from './services/pasted-link-abuse.service';
 import { ZeroRetentionRepository } from './repositories/zero-retention.repository';
 import { ZeroRetentionService } from './services/zero-retention.service';
 import { RuntimeV2AccessService } from './services/runtime-v2-access.service';
@@ -149,6 +151,7 @@ import { RuntimeV2ThreadActivityService } from './services/runtime-v2-thread-act
     LongInputReaderManager,
     LongOutputManager,
     SurfaceLongIoManager,
+    SurfacePromisedSearchManager,
     ChatMessagesService,
     AnswerRepairManager,
     BestOfNManager,
@@ -230,6 +233,7 @@ import { RuntimeV2ThreadActivityService } from './services/runtime-v2-thread-act
     RuntimeV2Store,
     ZeroRetentionMarkerStore,
     TurnClientStore,
+    PastedLinkAbuseService,
     ZeroRetentionRepository,
     ZeroRetentionService,
     RuntimeV2AccessService,

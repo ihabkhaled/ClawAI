@@ -87,7 +87,8 @@ export const SERVER_PULL_CACHE_MAX_ENTRIES = 256;
 
 export const TWITCH_GQL_URL = 'https://gql.twitch.tv/gql';
 export const TWITCH_GQL_HOST_SUFFIXES: readonly string[] = ['gql.twitch.tv'];
-// The client id the token call sends is LIVE_TWITCH_CLIENT_ID (env): Twitch's public web-player id.
+// The client id the token call sends is Twitch's public web-player id: the Live policy's
+// `twitchClientId`, else the LIVE_TWITCH_CLIENT_ID env value (kept for one release, 2026-11-30).
 // It is not kept in code because the secret scanner's twitch-api-token rule matches it.
 export const TWITCH_PLAYBACK_TOKEN_QUERY =
   'query PlaybackAccessToken($login:String!){streamPlaybackAccessToken(channelName:$login,' +

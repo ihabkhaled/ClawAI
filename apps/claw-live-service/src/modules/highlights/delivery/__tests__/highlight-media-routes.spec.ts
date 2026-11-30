@@ -229,11 +229,13 @@ describe('POST /highlights/clips/:id/media-tokens', () => {
     expect(foreign.body).toBe(missing.body);
   });
 
-  it('needs a user who holds the permission', async () => {
+  // Design 19: people keep and download what they made, with or without the feature permission.
+  // Ownership alone decides: another user, permission or not, gets a 404.
+  it('needs a signed-in owner and no feature permission', async () => {
     await expect(
       call('POST', '/highlights/clips/clip1/media-tokens', { body: VIDEO }),
     ).resolves.toMatchObject({ status: 401 });
-    await expect(askToken('nobody')).resolves.toMatchObject({ status: 403 });
+    await expect(askToken('nobody')).resolves.toMatchObject({ status: 404 });
   });
 
   it.each([

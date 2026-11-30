@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { GenerationAccessModule } from '../generation-access/generation-access.module';
 import { AuthorIdentityModule } from '../author-identity/author-identity.module';
 import { BoardIndexModule } from '../board-index/board-index.module';
 import { PublicationModerationModule } from '../publication-moderation/publication-moderation.module';
@@ -53,6 +54,7 @@ import { PublicationGenerationRepairController } from './controllers/publication
 @Module({
   imports: [
     PrismaModule,
+    GenerationAccessModule,
     AuthorIdentityModule,
     BoardIndexModule,
     PublicationModerationModule,

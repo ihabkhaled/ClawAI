@@ -37,6 +37,11 @@ export const modelCostResponseSchema = z.object({
   // (or a cached entry) that predates the column still parses: null means "not
   // published", which prices the unit at zero rather than failing the lookup.
   ttsPerCharacterMicroUsd: rateSchema.default(null),
+  // Long-prompt tier. DEFAULTED so an older routing-service or cache entry still parses: no tier.
+  longContextThresholdTokens: rateSchema.default(null),
+  longContextInputPerMillionMicroUsd: rateSchema.default(null),
+  longContextCachedInputPerMillionMicroUsd: rateSchema.default(null),
+  longContextOutputPerMillionMicroUsd: rateSchema.default(null),
   costClass: z.nativeEnum(ModelCostClass),
   isAdminOverride: z.boolean(),
   effectiveFrom: z.string().min(1).max(64),

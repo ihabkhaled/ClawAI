@@ -71,6 +71,7 @@ export async function executeOllamaCloudToolCall(
       headers: { Authorization: `Bearer ${options.apiKey}` },
       body: payload,
       timeoutMs: options.timeoutMs,
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'unknown';
@@ -166,6 +167,10 @@ export async function executeResearchWebSearch(
     query: payload.query,
     maxResults: payload.max_results ?? RESEARCH_TOOL_SEARCH_DEFAULT_MAX_RESULTS,
   });
+  // A Stop that arrived while the gateway searched: no hosted search is started after it.
+  if (options.hosted.signal?.aborted === true) {
+    throw new BusinessException('Ollama tool call web_search stopped', 'OLLAMA_TOOL_CALL_FAILED');
+  }
   if (!outcome.ok || isNoProviderConfigured(outcome)) {
     logger.warn(
       `executeResearchWebSearch: gateway unavailable (${outcome.failure ?? 'no provider'}) - using the hosted search`,

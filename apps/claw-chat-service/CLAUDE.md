@@ -142,7 +142,8 @@ Four rules. Each had a failing spec first. Not run live.
 `recordChokepointUsage` chat uses.
 
 - Counted: `INTERNAL_GENERATE_PLAN_GATED_SURFACES` (`LIVE_ENHANCE`, `HIGHLIGHT_MODELS`). One list for the check and
-  the count, so they cannot drift. `THREADS` and `WORKSPACE_ACTION` check no token quota and move none. Fixed-price
+  the count, so they cannot drift. `WORKSPACE_ACTION` is checked (quota only) and counted since 2026-11-30
+  (`INTERNAL_GENERATE_QUOTA_ONLY_SURFACES`). `THREADS` checks no token quota and moves none. Fixed-price
   surfaces cannot take a hold here; platform-paid calls do not come here.
 - Once per settled call: finalize answering `settled: false` means a second call with the same `requestId` shared the
   first one's hold, so it is not counted again. No reply (unmetered, or finalize failed) still counts.
@@ -166,12 +167,14 @@ first (circuit breaker, provider-key pre-flight, lab refusal, plan notice, deadl
 that still carries a taken hold reserves a new one: the media loop's answer-without-tools retry used to reuse the
 released hold and was never charged.
 
-**4. A picked reviewer is checked; a platform one never is.** Normal chat's judge (`thread.judgeModel`) and critic
+**4. Reviewers follow the plan.** Normal chat's judge (`thread.judgeModel`) and critic
 (`criticModel`) pass `AccessControlService.assertCanUsePickedReviewModel` (judge plan access with cost class,
 exposure; no price rule and no quota check) inside their own `try`.
 
-- Platform picks: the local default judge (no `judgeModel`) and the automatic critic (`selectCriticModel`, no
-  `criticModel`). They are never refused. Local and generation providers are never checked.
+- Platform picks: the local default judge (no `judgeModel`) is never refused. The automatic critic
+  (`selectCriticModel`, no `criticModel`) is chosen only if `mayPlatformReviewWith` allows it (2026-11-30): judge
+  plan access, exposure, own published price, not above the free-credit output price cap; else an installed local
+  default; else no critic, with `CRITIC_NO_ALLOWED_MODEL_SUMMARY`. It fails closed.
 - A refusal keeps the answer: the judge is `UNAVAILABLE` (never "verified"), the critic shows its failure marker, both
   with a "not available on your plan" summary. No other model is substituted.
 - Revision re-calls the generator that already answered, so it is not checked again.
@@ -2252,7 +2255,7 @@ transcript only (`earlierVideoAsTranscript`); `withQuotedContext` appends an ear
 (`earlierSourcesBlock`, ≤ 8 lines) and `estimateMessageTokens` counts them. Every planning prompt states today's date
 (`currentDateLine`).
 
-Not yet: Compare, Consensus, Escalation, labs (rule 59 gap). Specs: `search-continuation-turn.spec.ts`,
+Compare and Consensus do the same since 2026-11-30 (see "Final chat batch"). Not yet: Escalation, labs. Specs: `search-continuation-turn.spec.ts`,
 `search-continuation.manager.spec.ts`, `pending-search.utility.spec.ts`, `search-continuation.utility.spec.ts`,
 `earlier-sources.utility.spec.ts`, `planner-date.utility.spec.ts`, `context-assembly-attachment-awareness.spec.ts`.
 
@@ -2385,8 +2388,17 @@ answerTargets)` + `runInLocalOnlyScope`. Set in `answerRoutedMessage` (everythin
   thread starts the scope too.
 - **The chokepoint.** `callProvider` and `streamCandidate` call `assertLocalOnlyAllows` before any hold. A cloud
   model passes only when it is one the turn ANSWERS with (`routedAnswerTargets`; Compare: the named lanes). A
-  `LOCAL_ONLY` message allows none. Why the exception: routing sends `PRIVACY_FIRST` to a cloud model when no local
-  runtime is up, and a manual pick on a local-only thread is the user's own choice for that message.
+  `LOCAL_ONLY` or `PRIVACY_FIRST` message allows none. Why the exception: a manual pick on a local-only
+  thread is the user's own choice for that message. The attached-image edit override never runs on such a message
+  (its editors are cloud models and a generation provider passes this guard).
+- **Privacy-first with no local model is a refusal, never a cloud fallback** (owner, 2026-11-30). Routing publishes
+  `routingRefusalCode: PRIVACY_FIRST_NO_LOCAL_MODEL`; `assertNotPrivacyRefused` runs first in
+  `answerRoutedMessage` (before any helper or override), in the chat execution and in the agent loop. It is 409 with
+  that code and `chat.errors.privacyFirstNoLocalModel`. A lab on a `PRIVACY_FIRST` thread gives the same refusal when
+  no local model is installed.
+- **Which local models exist** is `GET /chat-messages/model-access/local` (any signed-in user):
+  `{privacyFirstAvailable, models}`. `privacyFirstAvailable` mirrors routing (a non-cloud Ollama model); change both
+  rules together.
 - **Reviewers never use the exception.** A cloud judge or critic is refused by `assertReviewModelAllowed` (normal
   chat) and `CompareJudgeManager.mustStayLocal`: the answer arrives, the judge is `UNAVAILABLE`, the critic shows its
   failure marker, no other model is substituted.
@@ -2396,8 +2408,9 @@ answerTargets)` + `runInLocalOnlyScope`. Set in `answerRoutedMessage` (everythin
   `OLLAMA` connector is Ollama Cloud.
 - A new helper that calls a model goes through the chokepoint or `generate`, so it is covered. A direct HTTP call to a
   model provider would not be.
-- **Not covered:** the nine lab pages (their models are the user's picks; they do not read the thread's mode), agent
-  (Runtime V2) runs, read-aloud, web search itself (queries go to search providers), file-service transcription at
+- **Labs** (Compare, Consensus, Escalation, the seven lab pages) obey the thread's mode since 2026-11-30 (see
+  "Final chat batch").
+- **Not covered:** agent (Runtime V2) runs, read-aloud, web search itself (queries go to search providers), file-service transcription at
   upload, and routing's turn-intent classifier when only the thread is local-only (routing never sees the thread mode).
 - Specs: `__tests__/local-only-review-privacy.spec.ts`, `__tests__/local-only-chokepoint.spec.ts`,
   `chat-messages.service.spec.ts` "local-only turns".
@@ -2410,3 +2423,28 @@ answerTargets)` + `runInLocalOnlyScope`. Set in `answerRoutedMessage` (everythin
 - A new way to create a thread or a USER message goes through the two repositories, which count it
   (`takeDailyUsage`, under the advisory lock, before the insert, in the same transaction).
 - A delete gives nothing back. `deleteById` returns a count only for a runtime start still `pending` publication.
+
+## Final chat batch (2026-11-30)
+
+Tables and the platform-paid contract:
+[service guide](../../docs/04-backend/service-guide-chat.md#final-chat-batch-2026-11-30).
+
+- **Local-only labs.** A new lab entry calls `checkLabPicks` (with its `utilities/local-only-lab.utility.ts`
+  choices) before anything is stored and runs inside `runInLocalOnlyScope` with an EMPTY allowed set. A cloud pick
+  is 409 `LOCAL_ONLY_CLOUD_MODEL_BLOCKED`. Cloud media generators are off in that scope; fallbacks of a local pick
+  stay local.
+- **Local models are real picks.** The connector exposure registry has no local rows, so
+  `ModelExposureClient.isExposed` asks the local runtime (`LocalRuntimeModelsClient`, 60 s cache, fail closed) for
+  `local-ollama` / `local-llamacpp`. A `:cloud` tag is never "installed". Plan cost class is asked under
+  `normalizePaygProvider` (`OLLAMA`, `LLAMACPP`). Never add a name that is not installed.
+- **Stop.** Every buffered provider call and every streamed lane now takes a scope from `ollama-stop.utility.ts`
+  (non-Ollama calls end on a USER Stop only). A cancellation double in a spec needs `getController`. Plugin tools
+  are refused (`PLUGIN_STOPPED`) and the hosted search is aborted after Stop.
+- **Promised search on lanes.** `SurfacePromisedSearchManager.finish` (Compare, Consensus): research on, token and
+  plan, one search per query per run, one extra round. Lane metadata is `promisedSearch`, never
+  `searchContinuation` (that key hides the message from later prompts).
+- **Pasted internal links** are reported to auth as `SSRF_REFUSED` (`PastedLinkAbuseService`, ADR-233). Only typed
+  text, only when it would be opened. A new send path passes `dto.content`, never quotes, files or model output.
+- **Platform-paid internal generate** (`platformPaid: true`, `HIGHLIGHT_MODELS` only): no user quota check or
+  record and no hold. No user DTO may ever carry the flag.
+- **Audio tokens** go through `audioUsageOf` everywhere a reply or a credit finalize is built.

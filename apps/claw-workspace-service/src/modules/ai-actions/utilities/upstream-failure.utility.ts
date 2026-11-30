@@ -1,4 +1,5 @@
 import { CloudGenerationError } from './cloud-generation-error';
+import { tokenQuotaRefusalCode } from './token-quota.utility';
 
 export type UpstreamFailureCode =
   | 'UPSTREAM_AUTH_FAILED'
@@ -8,7 +9,8 @@ export type UpstreamFailureCode =
   | 'UPSTREAM_TIMEOUT'
   | 'UPSTREAM_UNAVAILABLE'
   | 'UPSTREAM_BAD_REQUEST'
-  | 'UPSTREAM_ERROR';
+  | 'UPSTREAM_ERROR'
+  | 'UPSTREAM_QUOTA_EXCEEDED';
 
 export type UpstreamFailure = { code: UpstreamFailureCode; message: string };
 
@@ -30,6 +32,8 @@ function plainMessage(code: UpstreamFailureCode): string {
       return 'The model could not handle this request.';
     case 'UPSTREAM_ERROR':
       return 'The model could not answer.';
+    case 'UPSTREAM_QUOTA_EXCEEDED':
+      return 'Your token allowance is used up.';
   }
 }
 
@@ -59,6 +63,9 @@ function statusOf(error: unknown): number | null {
 export function describeUpstreamFailure(error: unknown): UpstreamFailure {
   if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
     return { code: 'UPSTREAM_TIMEOUT', message: plainMessage('UPSTREAM_TIMEOUT') };
+  }
+  if (tokenQuotaRefusalCode(error) !== null) {
+    return { code: 'UPSTREAM_QUOTA_EXCEEDED', message: plainMessage('UPSTREAM_QUOTA_EXCEEDED') };
   }
   const status = statusOf(error);
   const code = status === null ? 'UPSTREAM_ERROR' : codeForStatus(status);

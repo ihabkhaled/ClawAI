@@ -361,3 +361,13 @@ they are while Google lists them, and a later sync marks them REMOVED instead of
 by walking back from the end. The pattern it replaced (`/\/+$/`) retried a slash run from every start and cost the square of the
 run (200,000 slashes: 12 to 14 s, measured 2026-11-29). Same result, linear. Use it for every new base-URL trim; each service
 keeps its own copy (services do not share code outside the `@claw/shared-*` packages).
+
+## OpenRouter audio, image-output and long-prompt prices (2026-11-30)
+
+`utilities/preset-published-prices.utility.ts` also reads `pricing.audio`, `input_audio_cache`, `image_output` and
+`overrides[].min_prompt_tokens` (the lowest threshold wins; time-of-day overrides are ignored; a malformed list reads
+as none). A zero is "not published". An audio price over 50 times the text input price is dropped as not per token.
+Seven nullable `connector_models` columns (migration `20261130160000_add_connector_model_extra_prices`), written
+through `extraPriceColumns` on both upsert paths, and published on the models snapshot, which routing-service prices
+from. They stay NULL until the next model sync. Deploy connector-service and routing-service together or in either
+order: each ignores what it does not know.

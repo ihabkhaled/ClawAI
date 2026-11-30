@@ -272,9 +272,12 @@ to the time left, and once it passes no further model or attempt starts; the req
 fails with 504 `CHAIN_NL_DRAFT_TIMED_OUT`. Attempts stay sequential on purpose: each
 is a separately reserved paid call, and parallel attempts would multiply spend.
 
-**The local branches are free and stay unmetered.** `callOllamaGenerate` in
-`ai-action-execution.manager` and `chain-nl-draft.manager` runs on the operator's
-own hardware.
+**The local branches cost no credit but count toward the token quota (2026-11-30).** `callOllamaGenerate` in
+`ai-action-execution.manager` and `chain-nl-draft.manager` runs on the operator's own hardware, so it takes no hold.
+It goes through `LocalGenerationMeterManager`: the user's token quota is checked first and the tokens are recorded
+after. A quota refusal is rethrown as 429 with its `QUOTA_*` code
+(`workspace.ai_action.token_quota_exceeded`) and no further model is tried. A new local model call here goes through
+that meter. Cloud calls are checked and counted by chat-service (`WORKSPACE_ACTION`).
 
 **U12 (`ticket-planning/managers/impl-handoff.manager.ts`) has nothing to meter.**
 It calls chat-service `POST /internal/chat/threads/seeded` and agent-service

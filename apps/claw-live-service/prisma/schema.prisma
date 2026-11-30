@@ -1316,10 +1316,13 @@ model HighlightProviderCost {
   costMicroUsd   BigInt?         @map("cost_micro_usd")
   latencyMs      Int?            @map("latency_ms")
   succeeded      Boolean         @default(true)
+  /// A Free job's spend: it counts against the Free daily cap, every other row against the other.
+  freeJob        Boolean         @default(false) @map("free_job")
   createdAt      DateTime        @default(now()) @map("created_at")
 
   @@index([createdAt])
   @@index([jobId])
+  @@index([freeJob, createdAt])
   @@map("highlight_provider_costs")
 }
 

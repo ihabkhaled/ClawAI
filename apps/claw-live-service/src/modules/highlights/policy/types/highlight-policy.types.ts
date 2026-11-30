@@ -1,4 +1,4 @@
-import type { HighlightPolicyConfig } from '@claw/shared-types';
+import type { HighlightPolicySettings } from '@claw/shared-types';
 
 /** One cross-field rule the policy breaks. */
 export type HighlightPolicyRuleIssue = {
@@ -16,7 +16,7 @@ export type StoredHighlightPolicyVersion = {
 };
 
 export type NewHighlightPolicyVersion = {
-  config: HighlightPolicyConfig;
+  config: HighlightPolicySettings;
   note: string | null;
   createdBy: string;
   /** The version the editor started from; null skips the check (a rollback). */

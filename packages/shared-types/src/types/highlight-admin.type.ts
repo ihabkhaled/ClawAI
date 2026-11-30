@@ -1,7 +1,15 @@
 import type { HighlightErrorCode } from '../enums/highlight-error-code.enum';
+import type { FeatureDenialReason } from '../feature-access/feature-denial-reason.enum';
 import type { HighlightJobStatus } from '../enums/highlight-job-status.enum';
 import type { HighlightStage } from '../enums/highlight-stage.enum';
-import type { HighlightPolicyBounds, HighlightPolicyConfig } from './highlight-policy.type';
+import type { HighlightYoutubeAppRequirement } from '../enums/highlight-youtube-app-requirement.enum';
+import type { HighlightYoutubeAppState } from '../enums/highlight-youtube-app-state.enum';
+import type { HighlightLimitsView } from './highlight-config.type';
+import type {
+  HighlightPolicyAddedSettings,
+  HighlightPolicyBounds,
+  HighlightPolicyConfig,
+} from './highlight-policy.type';
 
 // REST contract of `/api/v1/highlights/admin` (permission ADMIN_HIGHLIGHTS_MANAGE).
 
@@ -21,6 +29,8 @@ export type HighlightAdminOverview = {
   youtubeInsertsToday: number;
   youtubeDailyInsertCap: number;
   providerCostTodayMicroUsd: number;
+  /** The part of it spent on Free jobs, which has its own daily cap. */
+  freeProviderCostTodayMicroUsd?: number;
 };
 
 /** A job as an administrator sees it. No source URL, title or transcript. */
@@ -50,6 +60,8 @@ export type HighlightAdminPolicyView = {
   config: HighlightPolicyConfig;
   /** The ranges a new version is validated against. */
   bounds: HighlightPolicyBounds;
+  /** What applies to an optional setting the version does not carry. */
+  defaults?: Required<HighlightPolicyAddedSettings>;
   note: string | null;
   createdBy: string | null;
   createdAt: string;
@@ -75,6 +87,13 @@ export type HighlightAdminYoutubeAppView = {
   redirectUri: string | null;
   enabled: boolean;
   updatedAt: string | null;
+  /** True when a usable client id and secret are stored. */
+  configured?: boolean;
+  state?: HighlightYoutubeAppState;
+  /** What is still missing before the app is usable. */
+  missing?: HighlightYoutubeAppRequirement[];
+  /** The policy's `uploadsEnabled`; null when the policy cannot be read. */
+  uploadsEnabledByPolicy?: boolean | null;
 };
 
 /**
@@ -88,10 +107,35 @@ export type HighlightAdminYoutubeAppUpdateRequest = {
    */
   clientSecret?: string;
   /**
-   * The server accepts only `https://<CLAW_HOSTNAME>/highlights/youtube/callback` (and returns it
-   * read-only in the view), so an administrator cannot point users' Google consent and
-   * authorization codes at another host.
+   * Optional. The server accepts only `https://<CLAW_HOSTNAME>/highlights/youtube/callback` (and
+   * returns it read-only in the view, to copy into Google), so an administrator cannot point users'
+   * consent and authorization codes at another host.
    */
-  redirectUri: string;
+  redirectUri?: string;
   enabled: boolean;
+};
+
+/**
+ * `GET /highlights/admin/users/:userId/usage`: one user's use of Highlight Studio. No title, URL or
+ * transcript. `planKnown` false means the account service could not be asked: the plan fields are
+ * null, never a default plan.
+ */
+export type HighlightAdminUserUsage = {
+  userId: string;
+  planKnown: boolean;
+  planSlug: string | null;
+  accessAllowed: boolean | null;
+  reason: FeatureDenialReason | null;
+  /** The plan's limits under the active policy, with the jobs counted this month. */
+  limits: HighlightLimitsView | null;
+  jobsUsedThisMonth: number;
+  jobsLast24Hours: number;
+  activeJobs: number;
+  storedClipBytes: number;
+  /** Null when the counter cannot be read. */
+  probesToday: number | null;
+  probesPerDay: number;
+  /** What the platform paid providers for this user's jobs this UTC month (known costs). */
+  platformCostThisMonthMicroUsd: number;
+  recentJobs: HighlightAdminJobView[];
 };

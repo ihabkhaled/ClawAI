@@ -82,6 +82,9 @@ export type NormalizedStreamFragment =
        */
       cacheCreationPromptTokens?: number;
       reasoningTokens?: number;
+      /** Audio part of the prompt, and the cached part of that audio, when the provider reports them. */
+      audioPromptTokens?: number;
+      cachedAudioPromptTokens?: number;
     }
   // Emitted ONCE per stream, immediately before the terminal `done` fragment,
   // carrying every tool call the model requested — fully merged. OpenAI-SSE

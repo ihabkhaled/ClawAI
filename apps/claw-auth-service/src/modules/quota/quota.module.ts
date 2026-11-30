@@ -3,6 +3,7 @@ import { RedisModule } from '../../infrastructure/redis/redis.module';
 import { PlansModule } from '../plans/plans.module';
 import { QuotaService } from './services/quota.service';
 import { FeaturePolicyService } from './services/feature-policy.service';
+import { ThreadAllowanceService } from './services/thread-allowance.service';
 import { TokenLedgerRepository } from './repositories/token-ledger.repository';
 import { WeightedUsageRepository } from './repositories/weighted-usage.repository';
 import { FeatureUsageRepository } from './repositories/feature-usage.repository';
@@ -22,6 +23,7 @@ import { ProviderCostMetricsService } from './services/provider-cost-metrics.ser
   providers: [
     QuotaService,
     FeaturePolicyService,
+    ThreadAllowanceService,
     TokenLedgerRepository,
     WeightedUsageRepository,
     FeatureUsageRepository,
@@ -30,6 +32,7 @@ import { ProviderCostMetricsService } from './services/provider-cost-metrics.ser
   exports: [
     QuotaService,
     FeaturePolicyService,
+    ThreadAllowanceService,
     TokenLedgerRepository,
     WeightedUsageRepository,
     FeatureUsageRepository,

@@ -3,6 +3,7 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { StartThreadGenerationDto } from '../../dto/start-thread-generation.dto';
 import { GenerationStartGate } from '../generation-start-gate.service';
 import { PublicationLifecycleService } from '../publication-lifecycle.service';
+import { allowedAccess } from '../../../generation-access/__tests__/access.fixture';
 
 const role = (id: string) => ({
   id,
@@ -46,6 +47,7 @@ function setup() {
     generation as never,
     notifications as never,
     gate,
+    allowedAccess(),
   );
   return { service, publications, generation, notifications, gate };
 }

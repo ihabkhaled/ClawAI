@@ -381,8 +381,11 @@ critic LLM call in this order:
    default local model.
 2. **Auto-pick fallback**. Otherwise `selectCriticModel()` returns the first
    entry of `CRITIC_CLOUD_MODELS` whose provider differs from the generator
-   (avoids self-critique bias), or the local Ollama default when
-   `isLocalOnly`. This is the legacy v1 behaviour preserved unchanged.
+   (avoids self-critique bias) **and that the user's plan allows** (judge access
+   with cost class, exposure, own published price, free-credit price cap;
+   2026-11-30). Else the installed local default if allowed. Else no critic runs
+   and the review stores "No critic ran: your plan includes none of the automatic
+   critic models." A local-only turn considers the local default only.
 
 The DTO refinement (`apps/claw-chat-service/.../parallel-message.dto.ts`)
 enforces `criticEnabled ⇒ criticModel != ''` AND
@@ -401,7 +404,7 @@ cannot price. There is no quota check, because the review runs after the answer 
 | Judge, `judgeModel`  | the user                              | yes (local ones skip) |
 | Judge, none set      | the platform: the local default model | never                 |
 | Critic, named        | the user (`criticModel`)              | yes (local ones skip) |
-| Critic, none named   | the platform: `selectCriticModel()`   | never                 |
+| Critic, none named   | the platform: `selectCriticModel()`   | yes, before the pick  |
 | Revision of a REVISE | the generator that already answered   | no second check       |
 
 A refusal skips only that review. The answer is kept, the judge is `UNAVAILABLE` (the muted badge, never
@@ -978,10 +981,10 @@ picks checked a quota they never used up.
 | --------------------------------------- | ------------------ | -------------- | --------------------------------------------------------- |
 | `LIVE_ENHANCE`, `HIGHLIGHT_MODELS`      | yes                | yes            | The user's own per-token pick                             |
 | `THREADS`                               | no                 | no             | Limited by the Threads allowance and the job's spend cap  |
-| `WORKSPACE_ACTION`                      | no                 | no             | No service checks a token quota for it (open decision)    |
+| `WORKSPACE_ACTION`                      | yes (quota only)   | yes            | Owner decision 2026-11-30: counts toward token limits     |
 | `HIGHLIGHT_STUDIO`, `LIVE_INTELLIGENCE` | not applicable     | no             | Fixed price: auth refuses a token hold, so they never run |
 
-One list (`INTERNAL_GENERATE_PLAN_GATED_SURFACES`) drives both columns. A finalize reply of `settled: false` means a
+`INTERNAL_GENERATE_PLAN_GATED_SURFACES` and `INTERNAL_GENERATE_QUOTA_ONLY_SURFACES` drive both columns. A finalize reply of `settled: false` means a
 second call with the same `requestId` shared the first one's hold: not counted again. A call with no finalize reply
 (unmetered, or the settle failed) is counted. A failed or released call is not. A cancel after text counts the same
 estimate the credit settles on. The record is not awaited and a failed one is only logged, as in chat. Internal
@@ -1280,10 +1283,11 @@ A stopped turn never falls back to another model, is not quality re-routed or ju
 unfinished reply asked for, writes no file, and keeps the first answer when a revision or escalation was stopped. An
 answer stopped before any text shows the existing "no visible final answer" notice, like any stream stopped that early.
 
-**Limits.** An Ollama answer arrives whole, so output generated before the abort is not billed. Compare lanes that
-stream from other cloud providers register only their lane key, which the web Stop cannot name, and buffered calls to
-non-Ollama providers still ignore Stop; neither changed here. The hosted Ollama web search inside the crawled-page loop
-is not aborted mid-call. The research gate's small local classification call has its own deadline.
+**Limits.** A buffered answer arrives whole, so output generated before the abort is not billed. Since 2026-11-30
+Stop also ends streamed Compare lanes of every provider, buffered calls to every provider, the hosted web search
+inside the crawled-page loop and further plugin tools. A stopped call bills as above. Image and file generation run
+in their own services and are not ended here. The research gate's small local classification call has its own
+deadline.
 
 Spec: `__tests__/web-stop-ollama.chokepoint.spec.ts` (real Stop registry, stream executor and `httpRequest` against a
 local server). Live: `QA_SECTIONS=webstop,replay` in `scripts/qa/live-shared-meter-m3.mjs`.
@@ -1405,8 +1409,8 @@ settle or release, and the token-quota usage record. No second billing path.
   may still charge ClawAI for what it generated before the abort. Spec:
   `__tests__/lane-timeout-billing.chokepoint.spec.ts`.
 - **Stop:** `POST .../stream/:threadId/cancel` makes the run call no further model (`LAB_RUN_STOPPED`) wherever the
-  run holds the thread's Stop key. A buffered call already sent is not aborted and is billed. Repair holds the key
-  only while reading a large file or continuing an answer.
+  run holds the thread's Stop key. A call already sent is aborted (2026-11-30) and billed as a stopped web call.
+  Repair holds the key only while reading a large file or continuing an answer.
 - **Errors:** lab rows, stages and stream errors store `userFacingErrorText` (never a provider URL or JSON body).
 
 ## @mentioned plugin tools (plugins batch 4, 2026-10-14)
@@ -1640,14 +1644,16 @@ helper reaches a cloud model:
 | Research gate, council, planner, gap check, save judge,   | Local candidates only; with none, the usual fail-closed path runs           |
 | search-promise judge, long-file judge, video planner      |                                                                             |
 | Image-prompt helper (cloud vision model)                  | Not called; the user's own words are the prompt                             |
-| The answering model                                       | `LOCAL_ONLY`: local only. `PRIVACY_FIRST` or thread-only: routing's choice  |
+| The answering model                                       | `LOCAL_ONLY` / `PRIVACY_FIRST`: local only. Thread-only: the manual pick    |
 
 Mechanism: a turn scope (`local-only-turn.utility.ts`), a guard in both model-call chokepoints, a filter in the
 planner's one send, and an explicit check on each reviewer. A refused call is `LOCAL_ONLY_CLOUD_MODEL_BLOCKED`.
 
-Not covered: the nine lab pages, agent (Runtime V2) runs, read-aloud, web search queries, transcription at upload,
-and routing's turn-intent classifier when only the thread is local-only. `PRIVACY_FIRST` still answers with a cloud
-model when routing finds no local runtime (routing-service behaviour, unchanged).
+Compare, Consensus, Escalation and the seven labs obey it since 2026-11-30 (below).
+
+Not covered: agent (Runtime V2) runs, read-aloud, web search queries, transcription at upload,
+and routing's turn-intent classifier when only the thread is local-only. `PRIVACY_FIRST` never answers with a cloud
+model: with no local model the turn is refused (below).
 
 ## Which app a turn came from (2026-11-30, ADR-238)
 
@@ -1697,3 +1703,60 @@ prompt) gave the allowance back and a user at the limit could carry on. They now
 
 A buffered cloud reply whose first choice has no `message` (Gemini `content_filter`) is the coded error
 `CLOUD_PROVIDER_EMPTY_RESPONSE`, not a 500. The credit hold is released and the usual fallback rules apply.
+
+## Final chat batch (2026-11-30)
+
+| Area                                            | Behaviour                                                                                                                                                                                                                                                                                    |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Labs on a `LOCAL_ONLY` / `PRIVACY_FIRST` thread | A cloud pick (judge and critic too) is 409 `LOCAL_ONLY_CLOUD_MODEL_BLOCKED` (`chat.errors.localOnlyConversationCloudModel`) before anything is stored. The run's scope allows no cloud model; no cloud media generation; only local attachment helpers                                       |
+| Hand-picked local model                         | Allowed when installed on the local runtime (Ollama installed list, llama.cpp loaded snapshot; 60 s cache, fail closed) and the plan allows the `OLLAMA` / `LLAMACPP` cost class. Anything else stays 403 `MODEL_NOT_EXPOSED`. `model-access` marks the same picks, so picker and send agree |
+| Automatic critic                                | Only a plan-allowed model, else an honest note                                                                                                                                                                                                                                               |
+| Workspace AI actions                            | Token quota checked and tokens counted, cloud (here) and local (workspace-service)                                                                                                                                                                                                           |
+| Audio tokens                                    | `audioPromptTokens` and `cachedAudioPromptTokens` reach the reply and the credit finalize. Buffered and streamed replies both read them                                                                                                                                                      |
+| Stop                                            | Streamed lanes and buffered calls of every provider, hosted search, plugin tools                                                                                                                                                                                                             |
+| Promised search                                 | Compare and Consensus run it once (research on and in the plan) and the lane answers again; otherwise the model is told the web is off. Lane metadata `promisedSearch {query, searched}`                                                                                                     |
+| Pasted internal link                            | A user-typed internal address that would be opened (research on, or "crawl <url>" in chat) with research on the plan posts `SSRF_REFUSED` (source `chat-service`) to auth, at most once a minute per user across replicas. Regenerate and edit are not counted                               |
+
+### Platform-paid internal generate
+
+For Free Highlight jobs. Caller: live-service, which enforces the daily platform spend cap.
+
+- **Request:** `POST /api/v1/internal/chat/generate` or `/generate-stream`, service token, the usual body plus
+  `"platformPaid": true` (the JSON literal; anything else is 400; leave it out for a user-paid call). `surface` must
+  be `HIGHLIGHT_MODELS`; `requestId` and `maxTokens` (at most 32768) are required.
+- **Effect:** no user token-quota check or record, no credit hold. Every call still checks that the plan allows the
+  model as chosen and as a compare model (cost class), that it is exposed, has its own published price and, with
+  images, is not known blind.
+- **Reply:** `{content, provider, model, inputTokens, outputTokens, durationMs, clamped: false, platformPaid: true}`.
+  `costMicroUsd` is never returned; the caller prices the tokens. A 200 without `platformPaid: true` is a contract
+  error.
+- **Errors** (`{statusCode, message, code}`; a stream ends with an NDJSON error line): 403
+  `HIGHLIGHT_MODEL_NOT_ALLOWED`; 403 `HIGHLIGHT_MODEL_NOT_PRICED` (also when routing cannot be reached); 422
+  `HIGHLIGHT_MODEL_NOT_VISION`; `PLAN_TRIAL_EXPIRED`; 503 `ENTITLEMENTS_UNAVAILABLE`; 503
+  `PROVIDER_CREDIT_EXHAUSTED`; provider 408/429/500/502/503/504 as 400 `CLOUD_PROVIDER_UNAVAILABLE`; another provider
+  failure 400 `CLOUD_PROVIDER_REQUEST_FAILED`; 404 `PROVIDER_MODEL_UNAVAILABLE`; 413 `PROVIDER_REQUEST_TOO_LARGE`; 400
+  `CLOUD_PROVIDER_EMPTY_RESPONSE` (the provider may have billed); 400 `MISSING_PROVIDER_API_KEY` /
+  `MISSING_PROVIDER_BASE_URL`; 400 `VALIDATION_FAILED`; 500 without a code on a transport timeout. No quota or 402
+  code occurs.
+- **No idempotency:** every request calls the provider again. The caller keeps the replay record and caps calls per
+  `requestId`.
+- **Deploy:** chat before or with live. An older chat answers 400 `VALIDATION_FAILED` before any call. Roll back live
+  before chat. Local models are not reachable on this route.
+
+### Privacy-first with no local model, and the local model list
+
+- Routing publishes `routingRefusalCode: PRIVACY_FIRST_NO_LOCAL_MODEL`. Chat answers 409 with that code and
+  `chat.errors.privacyFirstNoLocalModel`: "Privacy-first mode only uses models on this server, and no local model is
+  available. Start a local model or choose another routing mode." The check runs before context save, follow-up
+  overrides, long-file reading and any model call, on sends, regenerate, edit-and-rerun and the agent loop. A lab on a
+  `PRIVACY_FIRST` thread answers the same before anything is stored when no local model is installed.
+- The attached-image edit override does not run on a `LOCAL_ONLY` or `PRIVACY_FIRST` message: before this it could
+  send the picture to a cloud image editor.
+- `GET /api/v1/chat-messages/model-access/local` (any signed-in user):
+  `{ "privacyFirstAvailable": boolean, "models": [{ "provider": "local-ollama" | "local-llamacpp", "model": string }] }`.
+  Models come from the lists a send is checked against (60 s cache); `:cloud` / `-cloud` tags are left out; a runtime
+  that does not answer contributes nothing. `privacyFirstAvailable` is routing's rule: at least one non-cloud Ollama
+  model (llama.cpp alone does not count). It does not know routing's live health or circuit state, so a send can
+  still be refused. The list ignores the plan: ask `POST /chat-messages/model-access` for `allowed`.
+- shared-utilities `extractOpenAiCompatibleUsage` (buffered replies) now reads `prompt_tokens_details.audio_tokens`
+  and `cached_tokens_details.audio_tokens`, like the stream reader.

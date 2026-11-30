@@ -1,4 +1,4 @@
-import { BillingErrorCode } from '@claw/shared-types';
+import { BillingErrorCode, HighlightErrorCode } from '@claw/shared-types';
 
 /**
  * Mechanics of Highlight Studio model calls. Which models the platform pays for is policy data
@@ -39,8 +39,26 @@ export const HIGHLIGHT_CONNECTOR_CONFIG_CACHE_MS = 60_000;
 export const HIGHLIGHT_PLATFORM_CALL_TIMEOUT_MS = 3 * 60_000;
 /** Starts the cost row key of every dial of a pick the platform pays for. */
 export const HIGHLIGHT_PLATFORM_PICK_KEY_PREFIX = 'pick:';
-/** Provider answers about OUR key, account or load: worth another try later. */
-export const HIGHLIGHT_PLATFORM_RETRYABLE_STATUSES: readonly number[] = [401, 402, 403, 408, 429];
+/** chat could not ask auth about the user, so it dialled nobody: nothing was billed. */
+export const HIGHLIGHT_CHAT_NOT_DIALLED_CODE = 'ENTITLEMENTS_UNAVAILABLE';
+/** chat's refusals of a platform-paid call after which the provider may have billed us. */
+export const HIGHLIGHT_CHAT_MAYBE_BILLED_CODES: readonly string[] = [
+  'CLOUD_PROVIDER_EMPTY_RESPONSE',
+];
+/**
+ * chat's refusals of a platform-paid pick that asking again cannot change. Every other answer is
+ * retried later (our key, account, load or deploy order), never a pause.
+ */
+export const HIGHLIGHT_CHAT_PLATFORM_REFUSALS: ReadonlyMap<string, HighlightErrorCode> = new Map([
+  ['HIGHLIGHT_MODEL_NOT_ALLOWED', HighlightErrorCode.HIGHLIGHT_MODEL_NOT_ALLOWED],
+  ['PLAN_TRIAL_EXPIRED', HighlightErrorCode.HIGHLIGHT_MODEL_NOT_ALLOWED],
+  ['HIGHLIGHT_MODEL_NOT_PRICED', HighlightErrorCode.HIGHLIGHT_MODEL_NOT_PRICED],
+  ['HIGHLIGHT_MODEL_NOT_VISION', HighlightErrorCode.HIGHLIGHT_MODEL_NOT_VISION],
+  ['PROVIDER_MODEL_UNAVAILABLE', HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE],
+  ['PROVIDER_REQUEST_TOO_LARGE', HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE],
+]);
+/** `pg_advisory_xact_lock` key prefix of one daily budget bucket. */
+export const HIGHLIGHT_BUDGET_LOCK_PREFIX = 'highlight:platform-budget:';
 export const HIGHLIGHT_GEMINI_CONNECTOR = 'GEMINI';
 /** What a platform call of unknown cost counts against the daily budget. Unknown is never zero. */
 export const HIGHLIGHT_PLATFORM_UNKNOWN_COST_MICRO_USD = 50_000n;

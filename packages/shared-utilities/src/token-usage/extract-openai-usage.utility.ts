@@ -14,6 +14,8 @@ import type { ExtractUsageOptions } from './token-usage.types';
  * INCLUDED in their parent totals, so they pass through unmodified:
  * - `usage.prompt_tokens_details.cached_tokens` ⊆ `prompt_tokens`
  * - `usage.completion_tokens_details.reasoning_tokens` ⊆ `completion_tokens`
+ * - `usage.prompt_tokens_details.audio_tokens` ⊆ `prompt_tokens`, and
+ *   `…cached_tokens_details.audio_tokens` is its cached share; audio is priced at its own rate
  *
  * DeepSeek names the cache hit `prompt_cache_hit_tokens` at the top level of
  * `usage` instead of nesting it; both spellings are accepted so a DeepSeek
@@ -27,6 +29,7 @@ export function extractOpenAiCompatibleUsage(
   opts?: ExtractUsageOptions,
 ): TokenUsage {
   const usage = asRecord(asRecord(response)?.['usage']);
+  const promptDetails = asRecord(usage?.['prompt_tokens_details']);
   return normalizeTokenUsage({
     promptTokens: readCount(usage, 'prompt_tokens'),
     completionTokens: readCount(usage, 'completion_tokens'),
@@ -34,6 +37,12 @@ export function extractOpenAiCompatibleUsage(
       readNestedCount(usage, 'prompt_tokens_details', 'cached_tokens') ??
       readCount(usage, 'prompt_cache_hit_tokens'),
     reasoningTokens: readNestedCount(usage, 'completion_tokens_details', 'reasoning_tokens'),
+    audioPromptTokens: readCount(promptDetails, 'audio_tokens'),
+    cachedAudioPromptTokens: readNestedCount(
+      promptDetails,
+      'cached_tokens_details',
+      'audio_tokens',
+    ),
     promptText: opts?.promptText,
     completionText: opts?.completionText,
   });

@@ -52,3 +52,10 @@ out of both the cached and the fresh audio counts, so it never moves fresh text 
 `calculateCostMicroUsd` prices it at `cachedAudioInputPerMillionMicroUsd`, else the cached rate. No new export. A
 dev container built before this needs this package and `shared-types` rebuilt, or the services that name the new
 fields fail to compile.
+
+## Long-prompt tiers and audio tokens (2026-11-30)
+
+Weighted-token and affordability math price a prompt above a model's long-prompt threshold at its tier rates,
+and a hold switches to the tier at 80 percent of the threshold so it cannot be smaller than the charge.
+`extractOpenAiCompatibleUsage` reads audio and cached-audio prompt tokens, capped by the prompt and cached
+counts.

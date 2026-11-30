@@ -15,13 +15,13 @@ import { BoardIndexService } from '../../board-index/services/board-index.servic
 import { PublicationsRepository } from '../repositories/publications.repository';
 import { ThreadNotificationService } from './thread-notification.service';
 import { GenerationStartGate } from './generation-start-gate.service';
+import { ThreadGenerationAccessService } from '../../generation-access/services/thread-generation-access.service';
 import { ThreadGenerationErrorCode } from '../../../common/enums/thread-generation-error-code.enum';
 import { codedErrorBody } from '../../../common/utilities/coded-error-body.utility';
 import {
   ACTIVE_GENERATION_JOB_STATUSES,
   PUBLISHABLE_PUBLICATION_STATUSES,
 } from '../constants/publication-generation-owner.constants';
-import { GenerationPreflightService } from './generation-preflight.service';
 import { HealingPoolService } from './healing-pool.service';
 import { ThreadsGenerationClient } from './threads-generation.client';
 import type { EditPublicationRevisionDto } from '../dto/edit-publication-revision.dto';
@@ -61,8 +61,9 @@ export class PublicationLifecycleService {
     private readonly generation: ThreadsGenerationClient,
     private readonly notifications: ThreadNotificationService,
     private readonly gate: GenerationStartGate,
+    // Never optional: a missing gate must fail the boot, not open generation.
+    private readonly access: ThreadGenerationAccessService,
     @Optional() private readonly boardIndex?: BoardIndexService,
-    @Optional() private readonly preflight?: GenerationPreflightService,
     @Optional() private readonly healingPool?: HealingPoolService,
     @Optional() private readonly changeRequests?: PublicationChangeRequestsRepository,
     @Optional() private readonly communityNotices?: CommunityNotificationService,
@@ -311,6 +312,9 @@ export class PublicationLifecycleService {
     ownerId: string,
     input: EditPublicationRevisionDto,
   ): Promise<PublicationEditResult> {
+    // An edit is reviewed by a model. Refused before any write, so an accepted suggestion that
+    // came here stays pending and the approved revision stays current.
+    await this.access.assertCanGenerate(ownerId);
     const safety = describePublicationSafety(
       input.markdown,
       input.citations.map(({ url }) => url),
@@ -468,17 +472,13 @@ export class PublicationLifecycleService {
     input: EditPublicationRevisionDto,
     revision: EditedRevisionRecord,
   ): Promise<{ jobId: string; status: string }> {
-    try {
-      return await this.generation.enqueueRevisionReview(ownerId, {
-        parentJobId: revision.generationJobId,
-        idempotencyKey: input.idempotencyKey,
-        correlationId: input.correlationId,
-        spendCapMicroUsd: String(input.capMicroUsd),
-        draft: { markdown: input.markdown, citations: input.citations },
-      });
-    } catch (error: unknown) {
-      throw (await this.preflight?.explainBudgetDenial(ownerId, error)) ?? error;
-    }
+    return this.generation.enqueueRevisionReview(ownerId, {
+      parentJobId: revision.generationJobId,
+      idempotencyKey: input.idempotencyKey,
+      correlationId: input.correlationId,
+      spendCapMicroUsd: String(input.capMicroUsd),
+      draft: { markdown: input.markdown, citations: input.citations },
+    });
   }
 
   private resolveRevisionReviewState(

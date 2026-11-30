@@ -26,7 +26,7 @@ import {
   generationRetryResponseSchema,
 } from '../schemas/generation-progress.schema';
 import { acceptedGapRefusalSchema } from '../schemas/accepted-gap-refusal.schema';
-import { generationAllowanceRefusalSchema } from '../schemas/generation-allowance-refusal.schema';
+import { budgetRefusalFrom } from '../utilities/budget-refusal.utility';
 import type {
   GenerationEnqueueInput,
   ModelHealthEntry,
@@ -231,23 +231,13 @@ export class ThreadsGenerationClient {
     if (!response.ok) {
       if (response.status === 400) throw await this.badRequestFrom(response);
       if (response.status === 403) {
-        // A used-up or held allowance arrives with its numbers: keep them so the owner reads
-        // "1 of 1 used" and when it frees up, not the generic plan sentence.
-        const refusal = generationAllowanceRefusalSchema.safeParse(await readJsonOrNull(response));
-        if (refusal.success) {
-          const { message, feature, used, limit, window } = refusal.data;
-          throw new ForbiddenException(
-            codedErrorBody(
-              message,
-              ThreadGenerationErrorCode.ALLOWANCE_UNAVAILABLE,
-              HttpStatus.FORBIDDEN,
-              { feature, used, limit, ...(window ? { window } : {}) },
-            ),
-          );
-        }
+        // A refusal that names its cause is kept: "1 of 1 used" and when it frees up, or the
+        // role or plan that does not include Thread creation, never the generic plan sentence.
+        const refusal = budgetRefusalFrom(await readJsonOrNull(response));
+        if (refusal) throw refusal;
         throw new ForbiddenException(
           codedErrorBody(
-            'Your plan does not include everything Thread generation needs (web research, Judge and Critic review). Upgrade your plan or ask an administrator.',
+            'Thread generation is not available for your account right now. Check your plan or ask an administrator.',
             ThreadGenerationErrorCode.NOT_IN_PLAN,
             HttpStatus.FORBIDDEN,
           ),

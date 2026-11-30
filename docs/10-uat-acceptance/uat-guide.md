@@ -86,7 +86,7 @@ Last updated: 2026-04-09
 | ROUTE-01 | AUTO mode      | Send coding question with AUTO mode          | Routed to appropriate provider (e.g., Anthropic for coding); routing transparency shows decision |
 | ROUTE-02 | LOCAL_ONLY     | Set LOCAL_ONLY mode, send message            | Response from local Ollama model; no cloud provider used                                         |
 | ROUTE-03 | MANUAL_MODEL   | Select specific provider+model, send message | Response from exactly the selected provider and model                                            |
-| ROUTE-04 | PRIVACY_FIRST  | Set PRIVACY_FIRST, send message              | Routed to local Ollama if healthy; falls back to Anthropic if local unavailable                  |
+| ROUTE-04 | PRIVACY_FIRST  | Set PRIVACY_FIRST, send message              | Routed to a local model; with none, refused with a clear message and no cloud call               |
 | ROUTE-05 | LOW_LATENCY    | Set LOW_LATENCY, send message                | Routed to OpenAI/gpt-4o-mini                                                                     |
 | ROUTE-06 | HIGH_REASONING | Set HIGH_REASONING, send message             | Routed to Anthropic/claude-opus-4                                                                |
 | ROUTE-07 | COST_SAVER     | Set COST_SAVER, send message                 | Routed to local model if healthy; else cheapest cloud                                            |

@@ -23,7 +23,7 @@ const buildManager = (
     {} as never,
     {} as never,
     { run } as never,
-    { register: vi.fn().mockReturnValue(controller), release } as never,
+    { register: vi.fn().mockReturnValue(controller), release, getController: vi.fn() } as never,
   );
   const target = manager as unknown as { runExecutor: RunExecutorFn };
   return target.runExecutor.bind(manager);

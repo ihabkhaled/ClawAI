@@ -1,11 +1,9 @@
 import { BadRequestException, ForbiddenException, HttpStatus } from '@nestjs/common';
 import {
-  hasPermission,
   isModelAllowedForUsage,
   ModelUsageType,
   type UserEntitlements,
 } from '@claw/shared-entitlements';
-import { Permission } from '@claw/shared-types';
 
 import { ThreadGenerationErrorCode } from '../../../common/enums/thread-generation-error-code.enum';
 import { ThreadGenerationRoleKind } from '../../../common/enums/thread-generation-role-kind.enum';
@@ -138,17 +136,6 @@ export function assertSpendCapAllowed(capMicroUsd: number): void {
   );
 }
 
-export function assertGenerationPermitted(entitlements: UserEntitlements): void {
-  if (hasPermission(entitlements, Permission.THREAD_GENERATION_USE)) return;
-  throw new ForbiddenException(
-    codedErrorBody(
-      'Your account role does not include Thread generation. Ask an administrator to enable it.',
-      ThreadGenerationErrorCode.NOT_PERMITTED,
-      HttpStatus.FORBIDDEN,
-    ),
-  );
-}
-
 /** Every model is looked up; the first one the catalog does not know is named in the error. */
 export function assertModelsKnown(
   roles: readonly PreflightRole[],
@@ -251,41 +238,4 @@ export function retrySpendCapMicroUsd(
   newCapUsd: number | undefined,
 ): number {
   return newCapUsd === undefined ? Number(storedMicroUsd) : usdToMicroUsd(newCapUsd);
-}
-
-/** True for the generic 403 the budget step answers with when the plan or allowance refused. */
-export function isNotInPlanDenial(error: unknown): boolean {
-  if (!(error instanceof ForbiddenException)) return false;
-  const body = error.getResponse();
-  return (
-    typeof body === 'object' &&
-    'code' in body &&
-    body.code === ThreadGenerationErrorCode.NOT_IN_PLAN
-  );
-}
-
-/** The plan has Thread generation, yet the budget step refused: the allowance is the problem. */
-export function allowanceUnavailableDenial(): ForbiddenException {
-  return new ForbiddenException(
-    codedErrorBody(
-      'Your plan includes Thread generation, but its allowance is used up or is held by a generation that is still running. It frees up when that generation ends, and renews with your plan period.',
-      ThreadGenerationErrorCode.ALLOWANCE_UNAVAILABLE,
-      HttpStatus.FORBIDDEN,
-    ),
-  );
-}
-
-/** The plan lacks features a generation reserves; they are named in plain words. */
-export function missingFeaturesDenial(
-  planName: string,
-  missing: readonly string[],
-): ForbiddenException {
-  return new ForbiddenException(
-    codedErrorBody(
-      `Your ${planName} plan does not include ${missing.join(', ')}, which Thread generation needs. Upgrade your plan or ask an administrator.`,
-      ThreadGenerationErrorCode.NOT_IN_PLAN,
-      HttpStatus.FORBIDDEN,
-      { missingFeatures: missing.join(', ') },
-    ),
-  );
 }

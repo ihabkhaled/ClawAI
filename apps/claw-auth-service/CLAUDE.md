@@ -765,7 +765,7 @@ settled vs released holds, NOT an HTTP success rate. Only the health queries rea
 - **Refusal codes inside a Thread (D-L2-06).** `takeHold` tells three 402s apart: the job's cap has money but less than the call needs and the wallet could pay -> `PAYG_CAP_TOO_LOW` (`availableMicroUsd` is the cap left); the wallet is genuinely empty or the cap is fully spent -> `PAYG_CREDIT_EXHAUSTED`; a model with no usable price -> `PAYG_MODEL_UNPRICED` (refused in `classify` before any hold). The meter (`readThreadCallVerdict`) maps a `CAP_EXCEEDED` outcome with cap left to `PAYG_CAP_TOO_LOW` too. The wire is unchanged for older callers (a bare boolean unless `detailed: true`).
 - Free + Threads: `PaygSurface.THREADS` is in `FREE_ALLOWANCE_ELIGIBLE_SURFACES` and in `FREE_ALLOWANCE_COUNT_WAIVED_SURFACES`: its calls are bounded by the money meter and the price limit and take NO slot on the monthly request count under EVERY Free plan shape, with or without a meter (D-L2-04: one Thread had driven the counter to 12 of 10; D-P5-01 2026-10-14: production's Free plan had NO meter and a lower count, so the waiver that required a meter let the count end the first Thread at its Nth call with `PAYG_FREE_ALLOWANCE_EXHAUSTED`, 402, spent 6,475, no refund). The admission carries `countsSlot`, the usage ledger row is written `FREE_ALLOWANCE_USED:UNCOUNTED`, and a release reads that row (`findFreeAllowanceCountsSlot`) so it gives back the hold and no slot. See the ADR-162 addendum.
 - **Plan-config assumptions for Threads on Free (D-P5-01, ADR-162 addendum 2026-10-14).** Read from `plans`: `credit_connector_free_requests_per_month` (count; `0` = allowance off, so a Free Thread is refused `PAYG_CREDIT_EXHAUSTED`, `null` = unlimited), `credit_connector_free_budget_micro_usd` (meter, optional), `credit_connector_free_max_model_output_micro_usd` (price limit, optional), `monthly_provider_cost_ceiling_micro_usd` (per-request ceiling = min($0.15, ceiling / count)). The ADR-162 migration sets the meter ONLY on a Free row whose count is exactly 10 and whose meter and limit are unset, so a production row with another count (5, the 2 of ADR-142) has NO meter. Every shape must finish its one Thread: a Threads call is count-waived (limit lifted, no slot) whether or not a meter exists; what bounds it is the meter when present, else the plan's lifetime Thread allowance, the job's spend cap and the per-request ceiling. Chat on the same plan is still held to the count. The table-driven specs in `credit-free-allowance.service.spec.ts` pin five shapes. An admin who wants a hard monthly dollar bound on Free Threads must set the meter. The generation service closes a job that failed with `PAYG_FREE_ALLOWANCE_EXHAUSTED` as `PLATFORM_FAILED` (a Thread takes no slot, so that code is the platform's accounting), which returns the lifetime Thread and the meter money.
-- **Allowance refusal body.** When a plan feature a Thread reserves is off, or its allowance is used up or held by a running generation, `reserve` answers 403 `{code: THREAD_ALLOWANCE_UNAVAILABLE, message, feature, reason, used, limit, window}` (`threadAllowanceRefusal`); the message names used and limit and says when it frees up (a LIFETIME allowance frees only when the running generation ends or fails on our side). threads-service still collapses every 403 from generation into its own generic message; passing the body through is open (see the ADR addendum).
+- **Allowance refusal body.** When the plan's Thread allowance is none, used up or held by a running generation, `reserve` answers 403 `{code: THREAD_ALLOWANCE_UNAVAILABLE, message, feature: THREAD_GENERATION, reason, used, limit, window}` (`threadAllowanceRefusal`); `window` is `MONTH` or `LIFETIME`, and only a month is said to renew.
 - Specs: `entitlements/repositories/__tests__/thread-job-budget.repository.spec.ts` runs real `Promise.all` interleavings against `helpers/fake-thread-budget-prisma.helper.ts` (a snapshot-and-conflict stand-in for SERIALIZABLE Postgres).
 
 - Platform-failure refunds are capped at `THREAD_FREE_REFUNDS_PER_DAY` (5) per user per rolling 24 h (`THREAD_FREE_REFUND_WINDOW_MS`). Past the cap a `PLATFORM_FAILED` close is stored as `FINALIZED` (the attempt is used, no money refund), so deliberately failing jobs cannot be turned into unlimited free model calls (security review, 2026-10-14). A retried close of such a budget is answered as done.
@@ -939,3 +939,27 @@ still counts audio, so reports keep every token. Live: `scripts/qa/live-audio-in
 `cachedAudioInputPerMillionMicroUsd` (else the cached rate, else the input rate). `rawCachedTokens` on the ledger row
 still counts it. The rate client defaults a missing rate to null. A caller that does not send the count is billed as
 before. Tests: `credit-cache-write.spec.ts` ("cached audio"), `model-rate.client.spec.ts`.
+
+## Feature access and the Thread allowance (ADR-242, 2026-11-30)
+
+[Service guide](../../docs/04-backend/service-guide-auth.md#feature-access-and-the-thread-allowance-adr-242).
+
+- **One rule:** `resolveFeatureAccess` (`@claw/shared-types`). Never write a second predicate, and never read
+  `featureAccess` alone: it is only the plan's side. It gates new work, never reading or managing old content.
+- **Only `maxThreadGenerationsPerMonth` and `maxThreadGenerationsLifetime` limit a Thread** (`ThreadAllowanceService`).
+  Never reserve, count or check `RESEARCH_MODE`, `JUDGE_MODE` or `CRITIC_REVIEW` for a Thread, and never create a
+  `THREAD_GENERATION` feature rule.
+- **The lifetime cap counts rows with window `LIFETIME` and a plan id** (`toThreadAllowanceCaps`). Counting every
+  row would take a lifetime Thread from a user who made Threads on a paid month.
+- **`ADD VALUE` to `PlanFeatureKey` needs its own migration**, and the plan-catalog spec lists every key.
+- **A new refusal field needs the filter:** `GlobalExceptionFilter` copies only reviewed fields
+  (`pickFeatureRefusalFields`).
+- **Administrator authority is the role, not the enum:** use `assertSuperAdminForAdminTarget`, never
+  `user.role === ADMIN`, before cutting off or re-keying an account.
+- Run `prisma format` on nothing: it realigns the whole schema file. Edit the lines by hand.
+
+## Long-prompt price tier in the credit path (2026-11-30)
+
+`modelCostResponseSchema` and `ModelRateClient.toSnapshot` carry the four `longContext*` fields (default null). Do not
+drop them: the shared calculator holds at the tier from 80% of the threshold and settles at it above, and a missing
+field silently bills a long prompt at the short-prompt price. Pinned by `credit-long-context.spec.ts`.

@@ -76,6 +76,11 @@ class Table {
       },
       count: async ({ where }: { where: Row }) =>
         this.rows.filter((row) => matches(row, where)).length,
+      deleteMany: async ({ where }: { where: Row }) => {
+        const before = this.rows.length;
+        this.rows = this.rows.filter((row) => !matches(row, where));
+        return { count: before - this.rows.length };
+      },
       aggregate: async ({ where, _sum }: { where: Row; _sum: Row }) => {
         const column = Object.keys(_sum)[0] ?? '';
         const values = this.rows
@@ -98,7 +103,7 @@ export class FakeHighlightMoneyDb {
   }));
   readonly charges = new Table(['idempotencyKey']);
   readonly modelCalls = new Table(['requestId']);
-  readonly providerCosts = new Table(['idempotencyKey']);
+  readonly providerCosts = new Table(['idempotencyKey'], () => ({ freeJob: false }));
   /** Set to make the next transaction commit and then lose its answer. */
   loseNextCommitAnswer = false;
   private queue: Promise<unknown> = Promise.resolve();
@@ -142,7 +147,13 @@ export class FakeHighlightMoneyDb {
   }
 
   private async atomically<T>(work: () => Promise<T>): Promise<T> {
-    const tables = [this.jobs, this.reservations, this.charges, this.modelCalls];
+    const tables = [
+      this.jobs,
+      this.reservations,
+      this.charges,
+      this.modelCalls,
+      this.providerCosts,
+    ];
     const before = tables.map((table) => table.rows.map((row) => ({ ...row })));
     let result: T;
     try {
@@ -164,6 +175,8 @@ export class FakeHighlightMoneyDb {
     const reservationJob = (row: Row): Row => ({ ...row, job: this.job(row['jobId'] as string) });
     return {
       $queryRaw: async () => [],
+      // The advisory lock: transactions here already run one at a time.
+      $executeRaw: async () => 0,
       highlightUsageCharge: this.charges.api(),
       highlightModelCall: this.modelCalls.api(),
       highlightProviderCost: this.providerCosts.api(),

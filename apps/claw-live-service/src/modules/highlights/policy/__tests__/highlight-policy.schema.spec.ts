@@ -1,4 +1,8 @@
-import type { HighlightPlanPolicy, HighlightPolicyConfig } from '@claw/shared-types';
+import type {
+  HighlightPlanPolicy,
+  HighlightPolicyConfig,
+  HighlightPolicySettings,
+} from '@claw/shared-types';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { z } from 'zod';
 
@@ -28,8 +32,25 @@ describe('highlightPolicySchema and the seed', () => {
     expect(parsed).toEqual(seed());
   });
 
-  it('is pinned to HighlightPolicyConfig in both directions', () => {
-    expectTypeOf<z.output<typeof highlightPolicySchema>>().toEqualTypeOf<HighlightPolicyConfig>();
+  // The strict schema makes an older server refuse a new key: both are optional, a version without
+  // them parses unchanged, and nothing (the seed included) writes them on its own.
+  it('accepts the optional settings, adds neither on its own and refuses them out of range', () => {
+    const parsed = highlightPolicySchema.parse(seed());
+    expect(parsed).not.toHaveProperty('platformFreeDailyBudgetMicroUsd');
+    expect(parsed).not.toHaveProperty('probesPerUserPerDay');
+    const added = { platformFreeDailyBudgetMicroUsd: 5_000_000, probesPerUserPerDay: 60 };
+    expect(highlightPolicySchema.parse({ ...seed(), ...added })).toMatchObject(added);
+    for (const bad of [
+      { platformFreeDailyBudgetMicroUsd: -1 },
+      { probesPerUserPerDay: 0 },
+      { probesPerUserPerDay: 10_001 },
+    ]) {
+      expect(highlightPolicySchema.safeParse({ ...seed(), ...bad }).success).toBe(false);
+    }
+  });
+
+  it('is pinned to HighlightPolicySettings in both directions', () => {
+    expectTypeOf<z.output<typeof highlightPolicySchema>>().toEqualTypeOf<HighlightPolicySettings>();
     expectTypeOf<z.output<typeof highlightPlanPolicySchema>['jobsPerMonth']>().toEqualTypeOf<
       HighlightPlanPolicy['jobsPerMonth']
     >();

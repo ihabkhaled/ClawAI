@@ -1,3 +1,4 @@
+import { type PublishedLongContextPrices } from './provider-api.types';
 import {
   type Connector,
   type ConnectorAuthType,
@@ -198,6 +199,14 @@ export interface ModelUsageMetadata {
   inputUsdPerMillion: number | string | null;
   cachedInputUsdPerMillion: number | string | null;
   outputUsdPerMillion: number | string | null;
+  // Set only by a listing that can publish them; absent leaves the columns alone.
+  audioInputUsdPerMillion?: string | null;
+  cachedAudioInputUsdPerMillion?: string | null;
+  imageOutputUsdPerMillion?: string | null;
+  longContextThresholdTokens?: number | null;
+  longContextInputUsdPerMillion?: string | null;
+  longContextCachedInputUsdPerMillion?: string | null;
+  longContextOutputUsdPerMillion?: string | null;
 }
 
 export interface CreateHealthEventData {
@@ -321,12 +330,20 @@ export interface UpstreamModelSnapshotEntry {
   inputCostPerMTokMicroUsd?: number;
   outputCostPerMTokMicroUsd?: number;
   cachedInputCostPerMTokMicroUsd?: number;
+  audioInputCostPerMTokMicroUsd?: number;
+  cachedAudioInputCostPerMTokMicroUsd?: number;
+  imageOutputCostPerMTokMicroUsd?: number;
+  longContextPrices?: PublishedLongContextPrices;
 }
 
 export interface SnapshotPriceFields {
   inputCostPerMTokMicroUsd?: number;
   outputCostPerMTokMicroUsd?: number;
   cachedInputCostPerMTokMicroUsd?: number;
+  audioInputCostPerMTokMicroUsd?: number;
+  cachedAudioInputCostPerMTokMicroUsd?: number;
+  imageOutputCostPerMTokMicroUsd?: number;
+  longContextPrices?: PublishedLongContextPrices;
 }
 
 /** The stored price columns of a ConnectorModel row. */
@@ -334,6 +351,13 @@ export interface PricedModelRow {
   inputUsdPerMillion: { toFixed(digits: number): string } | null;
   outputUsdPerMillion: { toFixed(digits: number): string } | null;
   cachedInputUsdPerMillion: { toFixed(digits: number): string } | null;
+  audioInputUsdPerMillion: { toFixed(digits: number): string } | null;
+  cachedAudioInputUsdPerMillion: { toFixed(digits: number): string } | null;
+  imageOutputUsdPerMillion: { toFixed(digits: number): string } | null;
+  longContextThresholdTokens: number | null;
+  longContextInputUsdPerMillion: { toFixed(digits: number): string } | null;
+  longContextCachedInputUsdPerMillion: { toFixed(digits: number): string } | null;
+  longContextOutputUsdPerMillion: { toFixed(digits: number): string } | null;
 }
 
 export interface ScheduledSyncSummary {

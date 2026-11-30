@@ -255,6 +255,11 @@ paid model, rule 1 applies to it like anything else.
     settles up to the hold, a caller that delivers part of a unit holds the whole price and
     finalizes only what is due (Highlight Studio charges the viewed share of a 10-minute
     analysis block, ADR-237; `highlight-fixed-charge-replay.spec.ts`).
+26. **A hold prices a prompt the way settlement will.** A model with a long-prompt tier bills the whole request at the
+    tier above a prompt size. Price both sides through `@claw/shared-utilities` (`calculateCostMicroUsd`,
+    `clampOutputTokensToBalance`, `estimateInputCostMicroUsd`), which holds at the tier from 80% of the size, and pass
+    the whole rate row: dropping the `longContext*` fields bills a long prompt at the short-prompt price
+    (`long-context-billing.spec.ts`, `credit-long-context.spec.ts`).
 
 ## Prohibited patterns
 

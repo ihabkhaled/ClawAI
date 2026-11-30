@@ -8,7 +8,10 @@ import {
   type Prisma,
 } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { LIVE_OPEN_SESSION_STATES } from '../constants/live-session.constants';
+import {
+  LIVE_OPEN_SESSION_STATES,
+  LIVE_SESSION_LOCK_PREFIX,
+} from '../constants/live-session.constants';
 import type { LiveHeartbeatWrite, LiveRunAccrualView } from '../types/live-session.types';
 
 /** LiveViewerSession rows. Every user-facing read carries the owner in its WHERE clause. */
@@ -18,6 +21,23 @@ export class LiveSessionRepository {
 
   create(data: Prisma.LiveViewerSessionUncheckedCreateInput): Promise<LiveViewerSession> {
     return this.prisma.liveViewerSession.create({ data });
+  }
+
+  /**
+   * Creates the session only while the user has fewer than `maxOpen` open ones. The count and the
+   * insert run one at a time per user, across replicas; null means the limit was reached.
+   */
+  createWithinLimit(
+    data: Prisma.LiveViewerSessionUncheckedCreateInput,
+    maxOpen: number,
+  ): Promise<LiveViewerSession | null> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${LIVE_SESSION_LOCK_PREFIX}${data.userId}`}, 0))`;
+      const open = await tx.liveViewerSession.count({
+        where: { userId: data.userId, state: { in: [...LIVE_OPEN_SESSION_STATES] } },
+      });
+      return open >= maxOpen ? null : tx.liveViewerSession.create({ data });
+    });
   }
 
   findOwned(sessionId: string, userId: string): Promise<LiveViewerSession | null> {

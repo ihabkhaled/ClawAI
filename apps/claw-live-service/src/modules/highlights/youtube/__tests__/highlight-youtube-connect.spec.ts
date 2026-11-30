@@ -66,6 +66,60 @@ describe('admin youtube-app', () => {
     expect(JSON.stringify(row)).not.toContain(TEST_KEY);
   });
 
+  // The owner launches with uploading prepared and adds the keys later (2026-11-30).
+  it('is present and waiting for keys, with the address to copy into Google', async () => {
+    const read = await world.call('GET', '/highlights/admin/youtube-app', { user: ADMIN });
+
+    expect(read.status).toBe(200);
+    expect(read.body).toEqual({
+      clientId: null,
+      hasClientSecret: false,
+      redirectUri: REDIRECT_URI,
+      enabled: false,
+      updatedAt: null,
+      configured: false,
+      state: 'NOT_CONFIGURED',
+      missing: ['CLIENT_ID', 'CLIENT_SECRET'],
+      uploadsEnabledByPolicy: true,
+    });
+  });
+
+  it('saves a client id, secret and switch without the redirect address', async () => {
+    const saved = await world.call('PUT', '/highlights/admin/youtube-app', {
+      user: ADMIN,
+      body: { clientId: CLIENT_ID, clientSecret: world.google.clientSecret, enabled: false },
+    });
+
+    expect(saved.status).toBe(200);
+    expect(saved.body).toMatchObject({
+      redirectUri: REDIRECT_URI,
+      configured: true,
+      state: 'DISABLED',
+      missing: [],
+    });
+    expect((await world.configureApp()).body).toMatchObject({ configured: true, state: 'READY' });
+  });
+
+  it('asks for the secret again when the stored one can no longer be opened', async () => {
+    await world.configureApp();
+    Object.assign(world.db.highlightYoutubeAppConfig.rows[0]!, { clientSecretCipher: 'broken' });
+
+    const read = await world.call('GET', '/highlights/admin/youtube-app', { user: ADMIN });
+
+    expect(read.body).toMatchObject({
+      hasClientSecret: true,
+      configured: false,
+      state: 'NOT_CONFIGURED',
+      missing: ['CLIENT_SECRET'],
+    });
+  });
+
+  it('says when the policy keeps uploads off', async () => {
+    world.config.uploadsEnabled = false;
+    const saved = await world.configureApp();
+    expect(saved.body).toMatchObject({ state: 'READY', uploadsEnabledByPolicy: false });
+  });
+
   it('refuses another redirect address', async () => {
     const answer = await world.call('PUT', '/highlights/admin/youtube-app', {
       user: ADMIN,
@@ -106,6 +160,11 @@ describe('admin youtube-app', () => {
 });
 
 describe('the gate', () => {
+  it('says it waits for keys, not that uploads are off, while neither is set', async () => {
+    world.config.uploadsEnabled = false;
+    expect((await start()).body['errorCode']).toBe('HIGHLIGHT_YOUTUBE_NOT_CONFIGURED');
+  });
+
   it('reports NOT_CONFIGURED and refuses to connect before the admin sets the app up', async () => {
     const accounts = await world.call('GET', '/highlights/youtube/accounts', { user: ALICE });
     const started = await start();
@@ -116,8 +175,8 @@ describe('the gate', () => {
   });
 
   it.each([
-    ['feature off', { featureEnabled: false }, 403, 'HIGHLIGHT_FEATURE_DISABLED'],
-    ['kill switch', { killSwitch: true }, 403, 'HIGHLIGHT_FEATURE_DISABLED'],
+    ['feature off', { featureEnabled: false }, 403, 'FEATURE_PLATFORM_CLOSED'],
+    ['kill switch', { killSwitch: true }, 403, 'FEATURE_PLATFORM_CLOSED'],
     ['uploads off', { uploadsEnabled: false }, 422, 'HIGHLIGHT_YOUTUBE_UPLOADS_DISABLED'],
   ])('refuses a new connection with the %s', async (_name, change, status, code) => {
     await world.configureApp();

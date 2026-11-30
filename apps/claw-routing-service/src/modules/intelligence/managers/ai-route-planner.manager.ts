@@ -37,6 +37,7 @@ import type {
   PlannerCandidate,
 } from '../types/ai-route-plan.types';
 import { formatPlannerCandidateLine } from '../utilities/planner-candidate-line.utility';
+import { isLocalOnlyRoutingMode } from '../../routing/utilities/local-only-routing.utility';
 
 @Injectable()
 export class AIRoutePlannerManager {
@@ -49,15 +50,9 @@ export class AIRoutePlannerManager {
     // configured name is the fallback, not the authority.
     const routerModel = input.routerModel ?? config.OLLAMA_ROUTER_MODEL;
 
-    if (!config.ROUTING_AI_ROUTE_PLANNER_ENABLED) {
-      return this.buildSkipped('SKIPPED_FLAG_DISABLED', routerModel, start);
-    }
-
-    if (!input.semanticIntent) {
-      // Planner relies on the Phase 2 analyzer output to be meaningful.
-      // Without intent it would degenerate into "pick any model" — better
-      // to skip and let the v1 hot path handle it.
-      return this.buildSkipped('SKIPPED_NO_ANALYSIS', routerModel, start);
+    const skip = this.skipStatus(input, config.ROUTING_AI_ROUTE_PLANNER_ENABLED);
+    if (skip !== null) {
+      return this.buildSkipped(skip, routerModel, start);
     }
 
     this.logger.debug(
@@ -318,6 +313,15 @@ export class AIRoutePlannerManager {
         failureReason: reason,
       };
     }
+  }
+
+  /** Why this turn is not planned, or null to plan it. */
+  private skipStatus(input: AIRoutePlannerInput, enabled: boolean): AIRoutePlannerStatus | null {
+    // Local-only modes: the prompt is not handed to the router model, which may be hosted.
+    if (isLocalOnlyRoutingMode(input.routingMode)) return 'SKIPPED_NO_ANALYSIS';
+    if (!enabled) return 'SKIPPED_FLAG_DISABLED';
+    // The planner needs the analyzer's intent; without it it would be "pick any model".
+    return input.semanticIntent ? null : 'SKIPPED_NO_ANALYSIS';
   }
 
   private buildSkipped(

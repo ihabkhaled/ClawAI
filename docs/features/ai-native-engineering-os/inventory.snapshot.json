@@ -1715,6 +1715,11 @@
           "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/model-access.controller.ts"
         },
         {
+          "method": "GET",
+          "route": "/chat-messages/model-access/local",
+          "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/model-access.controller.ts"
+        },
+        {
           "method": "POST",
           "route": "/chat-messages/parallel",
           "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
@@ -2645,6 +2650,11 @@
         },
         {
           "method": "GET",
+          "route": "/highlights/admin/users/:userId/usage",
+          "source": "apps/claw-live-service/src/modules/highlights/admin/controllers/highlight-admin.controller.ts"
+        },
+        {
+          "method": "GET",
           "route": "/highlights/admin/youtube-app",
           "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-youtube-app.controller.ts"
         },
@@ -2807,6 +2817,16 @@
           "method": "POST",
           "route": "/live/admin/runs/:runId/stop",
           "source": "apps/claw-live-service/src/modules/admin/controllers/admin.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/live/admin/users/:userId/usage",
+          "source": "apps/claw-live-service/src/modules/admin/controllers/admin.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/live/config",
+          "source": "apps/claw-live-service/src/modules/access/controllers/live-config.controller.ts"
         },
         {
           "method": "POST",
@@ -10117,7 +10137,7 @@
           "file": "rules/36-floating-ui-and-toast-clearance.md"
         },
         {
-          "bytes": 38502,
+          "bytes": 39020,
           "file": "rules/37-payg-credit-integrity.md"
         },
         {
@@ -13484,7 +13504,7 @@
       },
       "@claw/shared-entitlements": {
         "runner": "vitest",
-        "testFiles": 14
+        "testFiles": 15
       },
       "@claw/shared-rabbitmq": {
         "runner": "vitest",
@@ -13492,11 +13512,11 @@
       },
       "@claw/shared-types": {
         "runner": "vitest",
-        "testFiles": 9
+        "testFiles": 10
       },
       "@claw/shared-utilities": {
         "runner": "vitest",
-        "testFiles": 61
+        "testFiles": 62
       },
       "claw-agent-service": {
         "runner": "vitest",
@@ -13508,11 +13528,11 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 288
+        "testFiles": 295
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 424
+        "testFiles": 429
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -13520,7 +13540,7 @@
       },
       "claw-connector-service": {
         "runner": "vitest",
-        "testFiles": 70
+        "testFiles": 71
       },
       "claw-file-generation-service": {
         "runner": "vitest",
@@ -13544,7 +13564,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 192
+        "testFiles": 201
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -13572,7 +13592,7 @@
       },
       "claw-routing-service": {
         "runner": "vitest",
-        "testFiles": 145
+        "testFiles": 148
       },
       "claw-server-logs-service": {
         "runner": "vitest",
@@ -13580,15 +13600,15 @@
       },
       "claw-thread-generation-service": {
         "runner": "vitest",
-        "testFiles": 109
+        "testFiles": 110
       },
       "claw-threads-service": {
         "runner": "vitest",
-        "testFiles": 147
+        "testFiles": 152
       },
       "claw-workspace-service": {
         "runner": "vitest",
-        "testFiles": 125
+        "testFiles": 126
       }
     },
     "workspaces": [
@@ -14462,7 +14482,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 63,
-    "endpointCount": 1066,
+    "endpointCount": 1070,
     "envVarCount": 404,
     "eventCount": 193,
     "frontendRouteCount": 198,
@@ -14474,7 +14494,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3513,
+    "totalTestFiles": 3548,
     "workspaceCount": 29
   }
 }

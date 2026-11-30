@@ -4,6 +4,7 @@ import type { ModelCostRates, RawTokenBreakdown } from '@claw/shared-types';
 import { MoneyError } from '../money/money-error';
 import { MoneyErrorCode } from '../money/money-error-code.enum';
 import { roundHalfUpDivide } from '../money/money.utility';
+import { ratesForHeldPrompt, ratesForPromptTokens } from './long-context-rates.utility';
 import type { BillableUnitCounts } from './weighted-tokens.types';
 
 // Cost of one modality: (quantity * ratePerMillion) / 1_000_000, rounded up.
@@ -114,7 +115,11 @@ export function effectiveCacheWriteRate(rates: ModelCostRates): number | null {
 // Token modalities are rounded UP once each (their rates are per MILLION);
 // per-unit quantities are exact products. The sum is accumulated in BigInt and
 // converted back to a number once, at the end.
-export function calculateCostMicroUsd(raw: RawTokenBreakdown, rates: ModelCostRates): number {
+//
+// A model with a long-prompt tier is billed at the tier rates for the WHOLE
+// request once the whole prompt is over the threshold.
+export function calculateCostMicroUsd(raw: RawTokenBreakdown, listed: ModelCostRates): number {
+  const rates = ratesForPromptTokens(listed, promptTokensOf(raw));
   const cachedRate = rates.cachedInputPerMillionMicroUsd ?? rates.inputPerMillionMicroUsd;
   const cacheWriteRate = effectiveCacheWriteRate(rates);
   const audioRate = rates.audioInputPerMillionMicroUsd ?? rates.inputPerMillionMicroUsd;
@@ -134,6 +139,17 @@ export function calculateCostMicroUsd(raw: RawTokenBreakdown, rates: ModelCostRa
     costForCalls(raw.searchCalls, rates.searchCallPerUnitMicroUsd);
 
   return toSafeMicroUsd(tokens + calls + unitCostMicroUsd(raw, rates), 'execution cost');
+}
+
+/** Every prompt slice of one request. The slices are disjoint, so their sum is the prompt. */
+function promptTokensOf(raw: RawTokenBreakdown): number {
+  return (
+    raw.inputTokens +
+    raw.cachedInputTokens +
+    (raw.cacheWriteInputTokens ?? 0) +
+    (raw.audioInputTokens ?? 0) +
+    (raw.cachedAudioInputTokens ?? 0)
+  );
 }
 
 // The normalization identity: 1_000_000 weighted tokens === $1.00 of provider
@@ -176,7 +192,8 @@ export function estimateWeightedTokens(
       searchCalls: 0,
       imageUnits: 0,
     },
-    rates,
+    // A hold, so a long-prompt tier applies a margin early.
+    ratesForHeldPrompt(rates, promptTokens),
   );
 }
 

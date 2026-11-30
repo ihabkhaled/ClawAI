@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
+  type CostClass,
   CostConfidence,
   ModelCostSource,
   type ModelCostVersion,
@@ -11,6 +12,7 @@ import {
   MODEL_COST_SEED_LOCK_ID,
   MODEL_COST_SEED_NOTES,
 } from '../constants/model-cost-seed.constants';
+import { COST_CLASSES_CHEAPEST_FIRST } from '../constants/model-cost.constants';
 import { SEED_STATUS_COMPLETED, SEED_STATUS_RUNNING } from '../constants/router-models.constants';
 import { ratesAreUnchanged, toBigInt } from '../utilities/model-cost-record.utility';
 import type {
@@ -19,7 +21,7 @@ import type {
   ModelCostSeedRepricedModel,
   ModelCostSeedResult,
 } from '../types/model-cost-seed.types';
-import type { ModelCostRateInput } from '../types/model-cost.types';
+import type { ModelCostLongContextInput, ModelCostRateInput } from '../types/model-cost.types';
 
 @Injectable()
 export class ModelCostSeedRepository {
@@ -165,11 +167,20 @@ export class ModelCostSeedRepository {
         data: { isActive: false, activeKey: null, retiredAt: new Date() },
       });
       await transaction.modelCostVersion.create({
-        data: ModelCostSeedRepository.seededRow(entry, version),
+        data: {
+          ...ModelCostSeedRepository.seededRow(entry, version),
+          costClass: ModelCostSeedRepository.keptCostClass(active.costClass, entry.costClass),
+        },
       });
       repriced.push({ provider: entry.provider, modelKey: entry.modelKey, version });
     }
     return repriced;
+  }
+
+  /** A price correction never opens a model to a plan that could not use it before. */
+  private static keptCostClass(current: CostClass, seeded: CostClass): CostClass {
+    const order = COST_CLASSES_CHEAPEST_FIRST;
+    return order.indexOf(seeded) > order.indexOf(current) ? seeded : current;
   }
 
   private static isSupersedable(
@@ -195,12 +206,25 @@ export class ModelCostSeedRepository {
       ),
       cacheWritePerMillionMicroUsd: toBigInt(entry.cacheWritePerMillionMicroUsd),
       reasoningPerMillionMicroUsd: toBigInt(entry.reasoningPerMillionMicroUsd),
+      ...ModelCostSeedRepository.longContextInput(entry),
       imagePerUnitMicroUsd: toBigInt(entry.imagePerUnitMicroUsd ?? null),
       audioPerUnitMicroUsd: toBigInt(entry.audioPerUnitMicroUsd ?? null),
       videoPerUnitMicroUsd: toBigInt(entry.videoPerUnitMicroUsd ?? null),
       toolCallPerUnitMicroUsd: null,
       searchCallPerUnitMicroUsd: null,
       ttsPerCharacterMicroUsd: toBigInt(entry.ttsPerCharacterMicroUsd ?? null),
+    };
+  }
+
+  private static longContextInput(entry: ModelCostSeedEntry): ModelCostLongContextInput {
+    const tier = entry.longContext;
+    return {
+      longContextThresholdTokens: toBigInt(tier?.thresholdTokens ?? null),
+      longContextInputPerMillionMicroUsd: toBigInt(tier?.inputPerMillionMicroUsd ?? null),
+      longContextCachedInputPerMillionMicroUsd: toBigInt(
+        tier?.cachedInputPerMillionMicroUsd ?? null,
+      ),
+      longContextOutputPerMillionMicroUsd: toBigInt(tier?.outputPerMillionMicroUsd ?? null),
     };
   }
 

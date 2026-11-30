@@ -8,6 +8,8 @@ export const generationAllowanceRefusalSchema = z.object({
   code: z.literal(GENERATION_ALLOWANCE_REFUSAL_CODE),
   message: z.string().min(1).max(1000),
   feature: z.string().min(1).max(64),
+  /** `FEATURE_DISABLED`: the plan includes none. Optional: an older sender omits it. */
+  reason: z.string().max(64).optional(),
   used: z.number().int().nonnegative().safe(),
   limit: z.number().int().nonnegative().safe(),
   window: z.string().max(64).nullable().optional(),

@@ -106,7 +106,7 @@ describe('PlansService', () => {
   it('createPlan rejects duplicate slug', async () => {
     repo.findBySlug.mockResolvedValue(freePlan);
     await expect(
-      service.createPlan({ name: 'Free', slug: 'free', dailyTokenQuota: 1 } as never),
+      service.createPlan({ name: 'Free', slug: 'free', dailyTokenQuota: 1 } as never, 'admin-1'),
     ).rejects.toThrow(/already exists/);
   });
 
@@ -309,9 +309,9 @@ describe('PlansService', () => {
         isTrial: false,
         trialDurationDays: null,
       });
-      await expect(service.updatePlan('plan-pro', { trialDurationDays: 90 })).rejects.toThrow(
-        /Only a trial plan/,
-      );
+      await expect(
+        service.updatePlan('plan-pro', { trialDurationDays: 90 }, 'admin-1'),
+      ).rejects.toThrow(/Only a trial plan/);
       expect(repo.update).not.toHaveBeenCalled();
     });
 
@@ -328,7 +328,7 @@ describe('PlansService', () => {
         isTrial: true,
         trialDurationDays: 90,
       });
-      const view = await service.updatePlan('plan-free', { trialDurationDays: 90 });
+      const view = await service.updatePlan('plan-free', { trialDurationDays: 90 }, 'admin-1');
       expect(repo.update).toHaveBeenCalledWith('plan-free', { trialDurationDays: 90 });
       expect(view.trialDurationDays).toBe(90);
     });

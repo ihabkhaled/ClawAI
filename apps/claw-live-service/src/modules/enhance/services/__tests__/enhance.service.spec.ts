@@ -53,14 +53,16 @@ function build() {
   };
   const model = { generate: vi.fn().mockResolvedValue({ content: 'Clearer.', costMicroUsd: 42 }) };
   const policy = { active: vi.fn().mockResolvedValue({ version: 7 }) };
+  const access = { requireNewWork: vi.fn().mockResolvedValue({}) };
   const service = new EnhanceService(
     repository as never,
     history as never,
     rates as never,
     model as never,
     policy as never,
+    access as never,
   );
-  return { repository, history, rates, model, policy, service };
+  return { repository, history, rates, model, policy, access, service };
 }
 
 const body = (confirm: boolean) => ({ modelId: 'openai/gpt-x', confirm });
@@ -130,6 +132,29 @@ describe('EnhanceService', () => {
     expect(result).toMatchObject({ replayed: true, enhancementId: 'enh1' });
     expect(model.generate).not.toHaveBeenCalled();
     expect(repository.save).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])(
+    'is new work: refused before any price or model call when access is refused (confirm %s)',
+    async (confirm) => {
+      const { service, access, rates, model } = build();
+      access.requireNewWork.mockRejectedValue(new Error('FEATURE_NOT_IN_PLAN'));
+      await expect(service.enhance('u1', 'e1', body(confirm), 'client-key-1')).rejects.toThrow(
+        'FEATURE_NOT_IN_PLAN',
+      );
+      expect(rates.findRates).not.toHaveBeenCalled();
+      expect(model.generate).not.toHaveBeenCalled();
+    },
+  );
+
+  it('gives back an answer the user already has without asking about access', async () => {
+    const { service, access, repository } = build();
+    repository.findByRequestId.mockResolvedValue(stored());
+    access.requireNewWork.mockRejectedValue(new Error('FEATURE_NOT_IN_PLAN'));
+    await expect(service.enhance('u1', 'e1', body(true), 'client-key-1')).resolves.toMatchObject({
+      replayed: true,
+    });
+    expect(access.requireNewWork).not.toHaveBeenCalled();
   });
 
   it('refuses a key reused for another event', async () => {

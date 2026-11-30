@@ -174,6 +174,11 @@ describe('ChatMessagesService', () => {
       {
         assertCanSendMessage,
         assertCanUseLabModel,
+        assertCanUsePickedLocalModel: vi.fn().mockResolvedValue(undefined),
+        listLocalModels: vi.fn().mockResolvedValue({
+          privacyFirstAvailable: true,
+          models: [{ provider: 'local-ollama', model: 'gemma3:4b' }],
+        }),
         assertResearchAccess: vi.fn(),
         hasResearchAccess: vi.fn().mockResolvedValue(true),
         recordUsage: vi.fn(),
@@ -1144,6 +1149,229 @@ describe('ChatMessagesService', () => {
       });
     });
 
+    describe('on a local-only thread (2026-11-30)', () => {
+      const cloud = [
+        { provider: 'OPENAI', model: 'gpt-4o' },
+        { provider: 'local-ollama', model: 'gemma3:4b' },
+      ];
+      const local = [
+        { provider: 'local-ollama', model: 'gemma3:4b' },
+        { provider: 'local-llamacpp', model: 'phi-4-mini:Q4_K_M' },
+      ];
+      const cloudRuns = [
+        ['createParallelMessage', 'parallelExecutionManager', 'executeParallel', { models: cloud }],
+        [
+          'createParallelMessage',
+          'parallelExecutionManager',
+          'executeParallel',
+          { models: local, judgeEnabled: true, judgeModel: 'ANTHROPIC:claude-sonnet-4' },
+        ],
+        [
+          'createParallelMessage',
+          'parallelExecutionManager',
+          'executeParallel',
+          { models: [local[0], { provider: 'local-ollama', model: 'kimi-k2.6:cloud' }] },
+        ],
+        [
+          'createConsensusMessage',
+          'consensusExecutionManager',
+          'executeConsensus',
+          { models: cloud },
+        ],
+        [
+          'createEscalationChainMessage',
+          'escalationChainManager',
+          'executeEscalationChain',
+          { chain: cloud },
+        ],
+        [
+          'createRepairMessage',
+          'answerRepairManager',
+          'executeRepair',
+          { targetProvider: 'OPENAI', targetModel: 'gpt-4o' },
+        ],
+        [
+          'executeDecomposition',
+          'taskDecompositionManager',
+          'executeDecomposition',
+          { requestedProvider: 'GEMINI', requestedModel: 'gemini-2.5-flash' },
+        ],
+        ['executeBestOfN', 'bestOfNManager', 'executeBestOfN', { models: ['OPENAI:gpt-4o'] }],
+        [
+          'executeCostEnsemble',
+          'costEnsembleManager',
+          'executeCostEnsemble',
+          { requestedProvider: 'OLLAMA', requestedModel: 'gpt-oss:120b' },
+        ],
+        [
+          'executeVerify',
+          'verifierManager',
+          'executeVerify',
+          { requestedProvider: 'OPENAI', requestedModel: 'gpt-4o' },
+        ],
+        [
+          'executePipeline',
+          'pipelineManager',
+          'executePipeline',
+          { template: 'custom', customStages: [{ name: 's', model: 'OPENAI:gpt-4o' }] },
+        ],
+        [
+          'executeRolePack',
+          'rolePackManager',
+          'executeRolePack',
+          { requestedProvider: 'ANTHROPIC', requestedModel: 'claude-sonnet-4' },
+        ],
+      ] as const;
+      const localThread = (routingMode: string): void => {
+        threadsRepo.findById!.mockResolvedValue({ ...mockThread, routingMode });
+      };
+
+      it.each(['LOCAL_ONLY', 'PRIVACY_FIRST'])(
+        'a %s thread refuses a cloud model in every lab before anything runs',
+        async (mode) => {
+          localThread(mode);
+
+          for (const [method, manager, run, extra] of cloudRuns) {
+            await expect(runLab(method, { ...base, ...extra })).rejects.toMatchObject({
+              code: 'LOCAL_ONLY_CLOUD_MODEL_BLOCKED',
+              status: 409,
+            });
+            expect(mocks()[manager]?.[run]).not.toHaveBeenCalled();
+          }
+        },
+      );
+
+      it('runs local models inside a scope that allows no cloud model at all', async () => {
+        localThread('LOCAL_ONLY');
+        const seen: unknown[] = [];
+        for (const [manager, run] of [
+          ['parallelExecutionManager', 'executeParallel'],
+          ['consensusExecutionManager', 'executeConsensus'],
+          ['bestOfNManager', 'executeBestOfN'],
+        ] as const) {
+          mocks()[manager]?.[run]?.mockImplementation(async () => {
+            seen.push(currentLocalOnlyTurn());
+            return {};
+          });
+        }
+
+        await runLab('createParallelMessage', { ...base, models: local });
+        await runLab('createConsensusMessage', { ...base, models: local });
+        await runLab('executeBestOfN', { ...base, models: ['gemma3:4b'] });
+
+        expect(seen).toEqual([
+          { allowedAnswerTargets: new Set() },
+          { allowedAnswerTargets: new Set() },
+          { allowedAnswerTargets: new Set() },
+        ]);
+      });
+
+      it('leaves another thread with cloud models alone', async () => {
+        localThread('AUTO');
+
+        await runLab('createConsensusMessage', { ...base, models: cloud });
+
+        expect(mocks()['consensusExecutionManager']?.['executeConsensus']).toHaveBeenCalled();
+      });
+
+      it("never reads another user's thread mode as a refusal", async () => {
+        threadsRepo.findById!.mockResolvedValue({
+          ...mockThread,
+          userId: 'someone-else',
+          routingMode: 'LOCAL_ONLY',
+        });
+
+        await runLab('executeVerify', {
+          ...base,
+          requestedProvider: 'OPENAI',
+          requestedModel: 'gpt-4o',
+        });
+
+        expect(mocks()['verifierManager']?.['executeVerify']).toHaveBeenCalled();
+      });
+
+      it('refuses a privacy-first thread with no local model with the privacy message', async () => {
+        localThread('PRIVACY_FIRST');
+        mocks()['accessControlService']?.['listLocalModels']?.mockResolvedValue({
+          privacyFirstAvailable: false,
+          models: [],
+        });
+
+        await expect(runLab('executeVerify', { ...base })).rejects.toMatchObject({
+          code: 'PRIVACY_FIRST_NO_LOCAL_MODEL',
+          status: 409,
+          messageKey: 'chat.errors.privacyFirstNoLocalModel',
+        });
+        expect(mocks()['verifierManager']?.['executeVerify']).not.toHaveBeenCalled();
+      });
+
+      it('does not ask for local models on a LOCAL_ONLY thread', async () => {
+        localThread('LOCAL_ONLY');
+
+        await runLab('executeVerify', { ...base });
+
+        expect(mocks()['accessControlService']?.['listLocalModels']).not.toHaveBeenCalled();
+      });
+
+      it('checks every local pick is installed and on the plan before the lab runs', async () => {
+        localThread('LOCAL_ONLY');
+
+        await runLab('createConsensusMessage', { ...base, models: local });
+
+        const check = mocks()['accessControlService']?.['assertCanUsePickedLocalModel'];
+        expect(check?.mock.calls).toMatchObject(local.map((pick) => ['user-1', pick]));
+      });
+    });
+
+    describe('pasted internal links (ADR-233)', () => {
+      const pasted = 'open http://127.0.0.1/';
+      const report = vi.fn().mockResolvedValue(undefined);
+      beforeEach(() => {
+        report.mockClear();
+        (service as unknown as { pastedLinkAbuse: unknown }).pastedLinkAbuse = { report };
+      });
+
+      it('a lab with research on reports the typed text', async () => {
+        await runLab('executeVerify', { ...auto, content: pasted });
+
+        expect(report).toHaveBeenCalledWith({
+          userId: 'user-1',
+          content: pasted,
+          researchMode: ResearchMode.AUTO,
+        });
+      });
+
+      it('a lab with research off opens nothing, so it reports nothing', async () => {
+        await runLab('executeVerify', { ...base, content: pasted });
+
+        expect(report).not.toHaveBeenCalled();
+      });
+
+      it('an escalation chain uses the research mode of its steps', async () => {
+        await runLab('createEscalationChainMessage', {
+          ...base,
+          content: pasted,
+          chain: [{ provider: 'OPENAI', model: 'gpt-4o-mini', researchMode: ResearchMode.SEARCH }],
+        });
+
+        expect(report).toHaveBeenCalledWith(
+          expect.objectContaining({ researchMode: ResearchMode.SEARCH }),
+        );
+      });
+
+      it('a chat send reports what was typed with the research mode it was sent with', async () => {
+        messagesRepo.create.mockResolvedValue(mockMessage);
+
+        await service.createMessage('user-1', { threadId: 'thread-1', content: pasted }, '');
+
+        expect(report).toHaveBeenCalledWith({
+          userId: 'user-1',
+          content: pasted,
+          researchMode: undefined,
+        });
+      });
+    });
+
     it('does not read the plan for a lab with research off', async () => {
       await runLab('executeVerify', { ...base, maxRevisions: 1 });
 
@@ -1461,6 +1689,42 @@ describe('ChatMessagesService', () => {
 
       expect(streamService.emitError).toHaveBeenCalled();
     });
+
+    it('stores a privacy-first refusal as it is, before any model, helper or override', async () => {
+      const attachmentInfo = { mimeTypes: vi.fn(), textOnly: vi.fn() };
+      const contextSaveOrchestrator = { handle: vi.fn() };
+      Object.assign(service, { attachmentInfo, contextSaveOrchestrator });
+      messagesRepo.findRecentByThreadId.mockResolvedValue([
+        { ...mockMessage, content: 'remove the background', metadata: { fileIds: ['file-1'] } },
+      ]);
+      threadsRepo.findById!.mockResolvedValue({ ...mockThread, routingMode: 'PRIVACY_FIRST' });
+      messagesRepo.create.mockResolvedValue({ ...mockMessage, role: 'ASSISTANT' as const });
+
+      await expect(
+        service.handleMessageRouted({
+          messageId: 'msg-1',
+          threadId: 'thread-1',
+          selectedProvider: 'UNAVAILABLE',
+          selectedModel: 'NONE',
+          routingMode: 'PRIVACY_FIRST',
+          routingRefusalCode: 'PRIVACY_FIRST_NO_LOCAL_MODEL',
+          timestamp: new Date().toISOString(),
+        }),
+      ).rejects.toMatchObject({ code: 'PRIVACY_FIRST_NO_LOCAL_MODEL' });
+
+      expect(streamService.emitError).toHaveBeenCalledWith(
+        'thread-1',
+        expect.stringContaining('Privacy-first mode only uses models on this server'),
+        {
+          code: 'PRIVACY_FIRST_NO_LOCAL_MODEL',
+          messageKey: 'chat.errors.privacyFirstNoLocalModel',
+        },
+      );
+      expect(contextSaveOrchestrator.handle).not.toHaveBeenCalled();
+      expect(contextAssembly.assemble).not.toHaveBeenCalled();
+      expect(attachmentInfo.mimeTypes).not.toHaveBeenCalled();
+      expect(executionManager.execute).not.toHaveBeenCalled();
+    });
   });
 
   // pack §10/§88: an attached-image EDIT the router left on a chat model goes
@@ -1527,7 +1791,11 @@ describe('ChatMessagesService', () => {
   });
 
   describe('handleMessageRouted — attached-image edit intent', () => {
-    const route = async (content: string, mimeTypes: string[]): Promise<unknown> => {
+    const route = async (
+      content: string,
+      mimeTypes: string[],
+      routingMode = 'AUTO',
+    ): Promise<unknown> => {
       const attachmentInfo = { mimeTypes: vi.fn().mockResolvedValue(mimeTypes), textOnly: vi.fn() };
       Object.assign(service, { attachmentInfo });
       messagesRepo.findRecentByThreadId.mockResolvedValue([
@@ -1547,11 +1815,20 @@ describe('ChatMessagesService', () => {
         threadId: 'thread-1',
         selectedProvider: 'GEMINI',
         selectedModel: 'gemini-2.5-flash',
-        routingMode: 'AUTO',
+        routingMode,
         timestamp: new Date().toISOString(),
       });
       return executionManager.execute!.mock.calls[0]?.[0];
     };
+
+    it.each(['LOCAL_ONLY', 'PRIVACY_FIRST'])(
+      'never sends the picture to a cloud image editor on a %s message',
+      async (mode) => {
+        expect(await route('remove the background', ['image/png'], mode)).toMatchObject({
+          selectedProvider: 'GEMINI',
+        });
+      },
+    );
 
     it.each([
       ['remove the background', ['image/png'], 'IMAGE_GEMINI'],

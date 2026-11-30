@@ -1,5 +1,5 @@
 import { ForbiddenException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
-import { Permission } from '@claw/shared-types';
+import { FeatureAccessState, Permission } from '@claw/shared-types';
 import { describe, expect, it, vi } from 'vitest';
 
 import { SerializationRetryExhaustedError } from '../../../entitlements/utilities/serializable-retry.utility';
@@ -16,6 +16,7 @@ describe('ThreadJobBudgetService', () => {
     reserve: vi.fn(),
     settle: vi.fn(),
   };
+  const allowance = { reserve: vi.fn() };
   const repository = {
     findByRequest: vi.fn(),
     create: vi.fn(),
@@ -39,6 +40,7 @@ describe('ThreadJobBudgetService', () => {
       repository as never,
       credit as never,
       freeMeter as never,
+      allowance as never,
     );
   }
 
@@ -47,9 +49,10 @@ describe('ThreadJobBudgetService', () => {
     entitlements.getEnforcedForUser.mockResolvedValue({
       isAdmin: false,
       permissions: [Permission.THREAD_GENERATION_USE],
+      featureAccess: { THREAD_GENERATION: FeatureAccessState.ENABLED },
       plan: { id: 'plan-1' },
     });
-    featureUsage.reserve.mockResolvedValue({ allowed: true, reservationId: 'feature-reservation' });
+    allowance.reserve.mockResolvedValue({ allowed: true, reservationId: 'feature-reservation' });
     featureUsage.settle.mockResolvedValue(undefined);
     credit.release.mockResolvedValue(undefined);
     freeMeter.chargedMicroUsd.mockResolvedValue(0n);
@@ -66,7 +69,7 @@ describe('ThreadJobBudgetService', () => {
     });
   }
 
-  it('reserves the existing research, judge, and critic plan allowances once per job', async () => {
+  it('holds one Thread allowance run per job, and never a research, judge or critic run', async () => {
     reset();
 
     const result = await build().reserve({
@@ -76,14 +79,12 @@ describe('ThreadJobBudgetService', () => {
     });
 
     expect(result.id).toBe('budget-1');
-    expect(featureUsage.reserve).toHaveBeenCalledTimes(3);
-    expect(featureUsage.reserve.mock.calls.map(([input]) => input.feature)).toEqual([
-      'RESEARCH_MODE',
-      'JUDGE_MODE',
-      'CRITIC_REVIEW',
+    expect(allowance.reserve.mock.calls).toEqual([
+      [{ userId: 'user-1', planId: 'plan-1', requestId: 'request-1:THREAD_GENERATION' }],
     ]);
+    expect(featureUsage.reserve).not.toHaveBeenCalled();
     expect(repository.create).toHaveBeenCalledWith(
-      expect.objectContaining({ capMicroUsd: 1_000_000n }),
+      expect.objectContaining({ featureReservationIds: ['feature-reservation'] }),
     );
     expect(featureUsage.settle).not.toHaveBeenCalled();
   });
@@ -99,74 +100,139 @@ describe('ThreadJobBudgetService', () => {
     await expect(
       build().reserve({ userId: 'user-1', requestId: 'request-1', capMicroUsd: 0n }),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(featureUsage.reserve).not.toHaveBeenCalled();
+    expect(allowance.reserve).not.toHaveBeenCalled();
     expect(repository.create).not.toHaveBeenCalled();
   });
 
-  it('releases earlier plan holds when a later plan feature is unavailable', async () => {
-    reset();
-    featureUsage.reserve
-      .mockResolvedValueOnce({ allowed: true, reservationId: 'research' })
-      .mockResolvedValueOnce({
-        allowed: false,
-        reason: 'FEATURE_TRIAL_EXHAUSTED',
-        used: 1,
-        limit: 1,
-        window: 'LIFETIME',
+  describe('feature access', () => {
+    const attempt = (): Promise<unknown> =>
+      build()
+        .reserve({ userId: 'user-1', requestId: 'request-1', capMicroUsd: 1_000_000n })
+        .catch((error: unknown) => error);
+    const account = (overrides: object): void => {
+      entitlements.getEnforcedForUser.mockResolvedValue({
+        isAdmin: false,
+        permissions: [Permission.THREAD_GENERATION_USE],
+        featureAccess: { THREAD_GENERATION: FeatureAccessState.ENABLED },
+        plan: { id: 'plan-1' },
+        ...overrides,
+      });
+    };
+    const body = async (): Promise<unknown> =>
+      ((await attempt()) as ForbiddenException).getResponse();
+
+    it('says "not permitted" when the role denies it, even on a plan that locks it', async () => {
+      reset();
+      account({
+        permissions: [],
+        featureAccess: { THREAD_GENERATION: FeatureAccessState.LOCKED },
       });
 
-    const refusal = await build()
-      .reserve({ userId: 'user-1', requestId: 'request-1', capMicroUsd: 0n })
-      .catch((error: unknown) => error);
-    expect(refusal).toBeInstanceOf(ForbiddenException);
-    // The 403 names used and limit so the owner is told how much is used and when it frees up.
-    expect((refusal as ForbiddenException).getResponse()).toMatchObject({
-      code: 'THREAD_ALLOWANCE_UNAVAILABLE',
-      feature: 'JUDGE_MODE',
-      used: 1,
-      limit: 1,
-      window: 'LIFETIME',
+      await expect(body()).resolves.toMatchObject({
+        code: 'FEATURE_NOT_PERMITTED',
+        feature: 'THREAD_GENERATION',
+        featureState: 'HIDDEN',
+        reason: 'ROLE',
+      });
+      expect(allowance.reserve).not.toHaveBeenCalled();
+      expect(repository.create).not.toHaveBeenCalled();
     });
-    expect(featureUsage.settle).toHaveBeenCalledWith('research', 'RELEASE');
-    expect(repository.create).not.toHaveBeenCalled();
+
+    it.each([
+      [{ THREAD_GENERATION: FeatureAccessState.LOCKED }, 'LOCKED', 'PLAN_LOCKED'],
+      [{ THREAD_GENERATION: FeatureAccessState.HIDDEN }, 'HIDDEN', 'PLAN_HIDDEN'],
+      [{}, 'HIDDEN', 'PLAN_HIDDEN'],
+      [undefined, 'HIDDEN', 'PLAN_HIDDEN'],
+    ])('says "not in plan" for %j', async (featureAccess, featureState, reason) => {
+      reset();
+      account({ featureAccess });
+
+      await expect(body()).resolves.toMatchObject({
+        code: 'FEATURE_NOT_IN_PLAN',
+        featureState,
+        reason,
+      });
+      expect(allowance.reserve).not.toHaveBeenCalled();
+    });
+
+    it('allows an administrator, who is only observed (no plan is passed on)', async () => {
+      reset();
+      account({
+        isAdmin: true,
+        permissions: [],
+        featureAccess: undefined,
+        plan: { id: 'admin-unlimited' },
+      });
+      allowance.reserve.mockResolvedValue({ allowed: true, reservationId: null });
+
+      await expect(attempt()).resolves.toMatchObject({ id: 'budget-1' });
+      expect(allowance.reserve).toHaveBeenCalledWith(expect.objectContaining({ planId: null }));
+    });
+
+    it('lets a running job re-open its own budget after the feature is switched off', async () => {
+      reset();
+      account({ featureAccess: { THREAD_GENERATION: FeatureAccessState.HIDDEN } });
+      const existing = { id: 'budget-1', capMicroUsd: 1_000_000n, status: 'ACTIVE' };
+      repository.findByRequest.mockResolvedValue(existing);
+
+      await expect(attempt()).resolves.toEqual(existing);
+    });
+
+    it.each([
+      [
+        { reason: 'FEATURE_TRIAL_EXHAUSTED', used: 5, limit: 5, window: 'MONTH' },
+        'Your plan allows 5 Thread generations a month, and 5 are used or held by a generation that is still running. It renews on the first day of the next month (UTC), and frees up sooner if the running generation ends or fails on our side.',
+      ],
+      [
+        { reason: 'FEATURE_TRIAL_EXHAUSTED', used: 1, limit: 1, window: 'LIFETIME' },
+        'Your plan allows 1 Thread generation for the life of the account, and 1 is used or held by a generation that is still running. It frees up only if the running generation ends or fails on our side.',
+      ],
+      [
+        { reason: 'FEATURE_DISABLED', used: 0, limit: 0, window: 'MONTH' },
+        'Your plan allows no Thread generations a month.',
+      ],
+      [
+        { reason: 'FEATURE_DISABLED', used: 0, limit: 0, window: 'LIFETIME' },
+        'Your plan allows no Thread generations.',
+      ],
+    ])('refuses with the allowance and its sentence: %j', async (refusal, message) => {
+      reset();
+      allowance.reserve.mockResolvedValue({ allowed: false, ...refusal });
+
+      await expect(body()).resolves.toMatchObject({
+        code: 'THREAD_ALLOWANCE_UNAVAILABLE',
+        feature: 'THREAD_GENERATION',
+        message,
+        ...refusal,
+      });
+      expect(repository.create).not.toHaveBeenCalled();
+    });
   });
 
-  it('releases every plan hold when the budget row cannot be written (D4)', async () => {
+  it('releases the allowance hold when the budget row cannot be written (D4)', async () => {
     reset();
-    featureUsage.reserve
-      .mockResolvedValueOnce({ allowed: true, reservationId: 'research' })
-      .mockResolvedValueOnce({ allowed: true, reservationId: 'judge' })
-      .mockResolvedValueOnce({ allowed: true, reservationId: 'critic' });
     repository.create.mockRejectedValue(new Error('db down'));
 
     await expect(
       build().reserve({ userId: 'user-1', requestId: 'request-1', capMicroUsd: 5n }),
     ).rejects.toThrow('db down');
-    expect(featureUsage.settle.mock.calls.map(([id]) => id).sort()).toEqual([
-      'critic',
-      'judge',
-      'research',
-    ]);
+    expect(featureUsage.settle.mock.calls).toEqual([['feature-reservation', 'RELEASE']]);
   });
 
-  it('still releases the others when one release fails, and surfaces the original error', async () => {
+  it('surfaces the original error when the release fails too', async () => {
     reset();
-    featureUsage.reserve
-      .mockResolvedValueOnce({ allowed: true, reservationId: 'research' })
-      .mockResolvedValueOnce({ allowed: true, reservationId: 'judge' })
-      .mockResolvedValueOnce({ allowed: true, reservationId: 'critic' });
     repository.create.mockRejectedValue(new Error('db down'));
     featureUsage.settle.mockRejectedValueOnce(new Error('release failed'));
 
     await expect(
       build().reserve({ userId: 'user-1', requestId: 'request-1', capMicroUsd: 5n }),
     ).rejects.toThrow('db down');
-    expect(featureUsage.settle).toHaveBeenCalledTimes(3);
+    expect(featureUsage.settle).toHaveBeenCalledTimes(1);
   });
 
-  it('releases the plan holds when the permission lookup itself throws', async () => {
+  it('writes no budget when the allowance lookup itself throws', async () => {
     reset();
-    featureUsage.reserve.mockRejectedValueOnce(new Error('policy store down'));
+    allowance.reserve.mockRejectedValueOnce(new Error('policy store down'));
 
     await expect(
       build().reserve({ userId: 'user-1', requestId: 'request-1', capMicroUsd: 5n }),
@@ -207,7 +273,7 @@ describe('ThreadJobBudgetService', () => {
     await expect(
       build().reserve({ userId: 'user-1', requestId: 'request-1', capMicroUsd: 5n }),
     ).resolves.toEqual(existing);
-    expect(featureUsage.reserve).not.toHaveBeenCalled();
+    expect(allowance.reserve).not.toHaveBeenCalled();
   });
 
   it('rejects an idempotency retry that tries to change the selected cap', async () => {

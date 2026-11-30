@@ -7,13 +7,14 @@ import type {
 } from '../../contracts/types/highlight-model.types';
 import {
   HIGHLIGHT_CHAT_METER_UNAVAILABLE_CODE,
+  HIGHLIGHT_CHAT_NOT_DIALLED_CODE,
   HIGHLIGHT_CHAT_NOT_PRICED_CODE,
   HIGHLIGHT_CHAT_NOT_VISION_CODE,
+  HIGHLIGHT_CHAT_PLATFORM_REFUSALS,
   HIGHLIGHT_CHAT_PROVIDER_EXHAUSTED_CODE,
   HIGHLIGHT_CHAT_QUOTA_CODE_PREFIX,
   HIGHLIGHT_CHAT_UNPRICED_CODE,
   HIGHLIGHT_NOT_SENT_ERROR_CODES,
-  HIGHLIGHT_PLATFORM_RETRYABLE_STATUSES,
 } from '../constants/highlight-models.constants';
 import { HighlightChatOutcomeKind } from '../enums/highlight-chat-outcome-kind.enum';
 import type { HighlightCallFailureOutcome } from '../types/highlight-models.types';
@@ -41,16 +42,15 @@ export function highlightPausedForCredit(): HighlightModelPaused {
 
 /**
  * A failed platform-paid pick. It never pauses the job: our key, our account, our budget and the
- * provider's outage are nothing the user could fix. A plain 4xx means this model cannot take this
- * request, so asking again is spend for nothing.
+ * provider's outage are nothing the user could fix. Only a refusal asking again cannot change ends
+ * the pick (HIGHLIGHT_CHAT_PLATFORM_REFUSALS).
  */
 export function highlightPlatformPickFailure(
   outcome: HighlightCallFailureOutcome,
 ): HighlightModelFailure {
-  return outcome.kind === HighlightChatOutcomeKind.REJECTED &&
-    !HIGHLIGHT_PLATFORM_RETRYABLE_STATUSES.includes(outcome.status)
-    ? highlightRefused(HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE)
-    : highlightTransient();
+  const code = outcome.kind === HighlightChatOutcomeKind.REJECTED ? outcome.code : null;
+  const refusal = code === null ? undefined : HIGHLIGHT_CHAT_PLATFORM_REFUSALS.get(code);
+  return refusal === undefined ? highlightTransient() : highlightRefused(refusal);
 }
 
 /** The code of a network error that happened before anything was sent. */
@@ -72,7 +72,9 @@ export function highlightStatusOutcome(
   code: string | null,
 ): HighlightCallFailureOutcome {
   const refused =
-    (status >= 400 && status < 500) || code === HIGHLIGHT_CHAT_PROVIDER_EXHAUSTED_CODE;
+    (status >= 400 && status < 500) ||
+    code === HIGHLIGHT_CHAT_PROVIDER_EXHAUSTED_CODE ||
+    code === HIGHLIGHT_CHAT_NOT_DIALLED_CODE;
   return refused
     ? { kind: HighlightChatOutcomeKind.REJECTED, status, code }
     : { kind: HighlightChatOutcomeKind.UNKNOWN };

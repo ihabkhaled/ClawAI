@@ -18,3 +18,10 @@ stays for `WEB_EXTRACT`. Type-only change: the routes and the adapter methods al
 first: an older auth refuses a reserve for a plan that has no rule for the feature.
 
 `PaygFinalizeUsage.cachedAudioPromptTokens` (2026-11-30) is sent to `credit/finalize` only when positive.
+
+## Feature access on entitlements (2026-11-30)
+
+`UserEntitlements.featureAccess` holds the PLAN state per product feature (missing means hidden) and the plan
+limits carry the monthly and lifetime Thread allowance. `resolveEntitlementFeatureAccess(ent, feature,
+platformOpen)` is the one way to ask whether a user may start new work; an unreachable auth-service is a 503,
+never a refusal and never a default plan (ADR-242).

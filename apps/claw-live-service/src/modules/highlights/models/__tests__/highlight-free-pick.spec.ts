@@ -1,7 +1,9 @@
-// Owner decision 2026-11-30: ClawAI pays the judge and clip-copy models of a Free job. Such a call
-// never goes to chat (so no wallet and no daily token quota can stop it), is bounded by the
-// platform daily budget, and never adds to what the user is shown as spent. A paid job's call is
-// unchanged. Only the network is faked.
+// Owner decision 2026-11-30: ClawAI pays the judge and clip-copy models of a Free job, with ANY
+// provider the Free plan allows. The call goes to chat's internal generate with `platformPaid: true`
+// (no wallet, no token quota; chat re-checks the pick), is reserved against the Free daily cap
+// before it is sent, and never adds to what the user is shown as spent. chat keeps no replay for
+// these calls, so live's record and per-request dial cap stand. A paid job's call is unchanged.
+// Only the network is faked.
 
 import {
   HighlightErrorCode,
@@ -18,20 +20,16 @@ import { HighlightModelResultKind } from '../../contracts/enums/highlight-model-
 import type { HighlightPickedModelRequest } from '../../contracts/types/highlight-model.types';
 import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
 import { HighlightChatGenerateClient } from '../clients/highlight-chat-generate.client';
-import { HighlightPlatformModelClient } from '../clients/highlight-platform-model.client';
 import type { HighlightModelAdmissionManager } from '../managers/highlight-model-admission.manager';
 import { HighlightPickedCallManager } from '../managers/highlight-picked-call.manager';
 import { HighlightPlatformPickManager } from '../managers/highlight-platform-pick.manager';
 import { HighlightModelCallRepository } from '../repositories/highlight-model-call.repository';
+import { HighlightPlatformBudgetRepository } from '../repositories/highlight-platform-budget.repository';
 import { HighlightPlatformBudgetService } from '../services/highlight-platform-budget.service';
 
 vi.mock('../../../../app/config/app.config', () => ({
   AppConfig: {
-    get: () => ({
-      CHAT_SERVICE_URL: 'http://chat.test',
-      CONNECTOR_SERVICE_URL: 'http://connector.test',
-      INTER_SERVICE_AUTH_TOKEN: 'token',
-    }),
+    get: () => ({ CHAT_SERVICE_URL: 'http://chat.test', INTER_SERVICE_AUTH_TOKEN: 'token' }),
   },
 }));
 
@@ -48,27 +46,29 @@ const RATE = {
   isFallbackRate: false,
 } as unknown as HighlightModelRate;
 
-const CONFIG = {
-  platformDailyBudgetMicroUsd: 1_000_000,
-  platformModelChains: {
-    vision: [{ connector: 'GEMINI', model: 'watcher', style: 'OPENAI_COMPAT' }],
-    text: [{ connector: 'OLLAMA', model: 'writer', style: 'OLLAMA' }],
-  },
-};
-
+let config: Record<string, unknown>;
 let harness: ReturnType<typeof highlightBillingHarness>;
 let manager: HighlightPickedCallManager;
-let answers: Array<Response | Error>;
+let budget: HighlightPlatformBudgetService;
+let answers: Array<Response | Error | (() => Promise<Response>)>;
 let dialled: Array<{ url: string; body: Record<string, unknown> }>;
 let refusal: HighlightErrorCode | null;
 let seesImages: boolean;
+let rate: HighlightModelRate;
 
 /** 10 input and 5 output tokens at 1 and 2 USD per million: 20 micro-USD. */
-const provider = (content: string): Response =>
+const chatReply = (content: string, extra: Record<string, unknown> = {}): Response =>
   Response.json({
-    choices: [{ message: { content } }],
-    usage: { prompt_tokens: 10, completion_tokens: 5 },
+    content,
+    inputTokens: 10,
+    outputTokens: 5,
+    clamped: false,
+    platformPaid: true,
+    ...extra,
   });
+
+const chatError = (status: number, code?: string): Response =>
+  Response.json({ statusCode: status, message: 'x', ...(code ? { code } : {}) }, { status });
 
 function request(
   overrides: Partial<HighlightPickedModelRequest<{ score: number }>> = {},
@@ -84,8 +84,8 @@ function request(
     maxOutputTokens: 1000,
     signal: new AbortController().signal,
     position: 0,
-    provider: 'GEMINI',
-    model: 'gemini-x',
+    provider: 'ANTHROPIC',
+    model: 'claude-small',
     ...overrides,
   };
 }
@@ -95,21 +95,20 @@ const costs = (): Array<Record<string, unknown>> => harness.db.providerCosts.row
 beforeEach(() => {
   harness = highlightBillingHarness();
   harness.db.addJob({ planSlug: 'free', approvedMaxMicroUsd: 0n });
+  config = { platformDailyBudgetMicroUsd: 20_000_000 };
   answers = [];
   dialled = [];
   refusal = null;
   seesImages = true;
+  rate = RATE;
   vi.stubGlobal('fetch', async (url: string, init: { body?: string }) => {
-    if (url.includes('/connectors/config')) {
-      return Response.json({ apiKey: 'platform-key', baseUrl: 'https://gemini.test/v1beta' });
-    }
     dialled.push({ url, body: JSON.parse(init.body ?? '{}') as Record<string, unknown> });
     const next = answers.shift() ?? new Error('no scripted answer');
     if (next instanceof Error) throw next;
-    return next;
+    return typeof next === 'function' ? next() : next;
   });
   const calls = new HighlightModelCallRepository(harness.db.asPrisma());
-  const pricing = { rateFor: async () => RATE, maxCallMicroUsd: highlightCallMaxMicroUsd };
+  const pricing = { rateFor: async () => rate, maxCallMicroUsd: highlightCallMaxMicroUsd };
   const admission = {
     admit: async (
       _userId: string,
@@ -117,30 +116,22 @@ beforeEach(() => {
     ): Promise<HighlightModelAdmissionView[]> =>
       picks.map((pick) => ({ ...pick, supportsVision: seesImages, refusal })),
   } as unknown as HighlightModelAdmissionManager;
-  const platformPicks = new HighlightPlatformPickManager(
-    calls,
-    new HighlightPlatformModelClient(),
-    admission,
-    new HighlightPlatformBudgetService(calls),
-    pricing,
-    { active: async () => ({ version: 1, config: CONFIG }) } as never,
+  budget = new HighlightPlatformBudgetService(
+    new HighlightPlatformBudgetRepository(harness.db.asPrisma()),
+    { active: async () => ({ version: 1, config }) } as never,
   );
-  manager = new HighlightPickedCallManager(
-    calls,
-    new HighlightChatGenerateClient(),
-    platformPicks,
-    harness.billing,
-    pricing,
-  );
+  const chat = new HighlightChatGenerateClient();
+  const platformPicks = new HighlightPlatformPickManager(calls, chat, admission, budget, pricing);
+  manager = new HighlightPickedCallManager(calls, chat, platformPicks, harness.billing, pricing);
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('a Free job: ClawAI pays its picks', () => {
-  it('calls the provider with the platform key, never chat, and takes nothing from the user', async () => {
-    answers = [provider('{"score": 7}')];
+describe('a Free job: ClawAI pays its picks through chat', () => {
+  it('asks chat with platformPaid for any provider, and takes nothing from the user', async () => {
+    answers = [chatReply('{"score": 7}')];
 
     const result = await manager.invoke(request());
 
@@ -148,22 +139,32 @@ describe('a Free job: ClawAI pays its picks', () => {
       kind: HighlightModelResultKind.OK,
       value: { score: 7 },
       chargedMicroUsd: 0n,
+      costMicroUsd: 0n,
     });
-    expect(dialled.map((call) => call.url)).toEqual([
-      'https://gemini.test/v1beta/openai/chat/completions',
+    expect(dialled).toEqual([
+      expect.objectContaining({ url: 'http://chat.test/api/v1/internal/chat/generate' }),
     ]);
-    expect(dialled[0]?.body).toMatchObject({ model: 'gemini-x', max_tokens: 1000 });
+    expect(dialled[0]?.body).toMatchObject({
+      platformPaid: true,
+      surface: 'HIGHLIGHT_MODELS',
+      requestId: 'hlm:job1:model:0:batch:0:0',
+      provider: 'ANTHROPIC',
+      model: 'claude-small',
+      maxTokens: 1000,
+    });
     expect(harness.db.reservations.rows).toHaveLength(0);
     expect(harness.db.job()['chargedMicroUsd']).toBe(0n);
     expect(harness.db.charges.rows).toHaveLength(0);
+    // Chat names no cost: live prices the reported tokens itself, in the Free bucket.
     expect(costs()).toEqual([
       expect.objectContaining({
         jobId: 'job1',
         stage: 'JUDGE',
-        provider: 'GEMINI',
-        model: 'gemini-x',
+        provider: 'ANTHROPIC',
+        model: 'claude-small',
         costMicroUsd: 20n,
         succeeded: true,
+        freeJob: true,
       }),
     ]);
     expect(harness.db.modelCalls.rows).toEqual([
@@ -171,18 +172,41 @@ describe('a Free job: ClawAI pays its picks', () => {
     ]);
   });
 
-  it('uses the native style for a provider the policy calls that way', async () => {
-    answers = [Response.json({ message: { content: '{"score": 1}' } })];
+  it('counts the call’s maximum against the Free cap while it is still running', async () => {
+    let duringTheCall: unknown;
+    answers = [
+      async () => {
+        duringTheCall = costs()[0]?.['costMicroUsd'];
+        return chatReply('{"score": 1}');
+      },
+    ];
+    await manager.invoke(request());
+    const maximum = highlightCallMaxMicroUsd(rate, {
+      promptChars: 'judge'.length + 'candidates'.length + 1,
+      imageCount: 1,
+      maxOutputTokens: 1000,
+    });
+    expect(duringTheCall).toBe(maximum);
+    expect(costs()[0]?.['costMicroUsd']).toBe(20n);
+  });
 
-    await manager.invoke(request({ provider: 'OLLAMA', model: 'judge-cloud' }));
-
-    expect(dialled[0]?.url).toMatch(/\/api\/chat$/u);
-    // An unreported usage is an unknown cost, never zero.
+  it('records an unreported usage as an unknown cost, never zero', async () => {
+    answers = [chatReply('{"score": 1}', { inputTokens: undefined, outputTokens: undefined })];
+    await manager.invoke(request());
     expect(costs()[0]).toMatchObject({ costMicroUsd: null });
   });
 
+  it('treats a 200 without platformPaid as a broken contract: unknown cost, no result', async () => {
+    answers = [Response.json({ content: '{"score": 9}', inputTokens: 1, outputTokens: 1 })];
+    await expect(manager.invoke(request())).resolves.toMatchObject({
+      kind: HighlightModelResultKind.TRANSIENT,
+    });
+    expect(costs()[0]).toMatchObject({ costMicroUsd: null, succeeded: false });
+    expect(harness.db.modelCalls.rows).toHaveLength(0);
+  });
+
   it('replays an answered call without dialling or paying again', async () => {
-    answers = [provider('{"score": 7}')];
+    answers = [chatReply('{"score": 7}')];
     await manager.invoke(request());
 
     const again = await manager.invoke(request());
@@ -192,8 +216,12 @@ describe('a Free job: ClawAI pays its picks', () => {
     expect(costs()).toHaveLength(1);
   });
 
-  it('stops at the platform daily budget without dialling', async () => {
-    harness.db.providerCosts.insert({ idempotencyKey: 'earlier', costMicroUsd: 1_000_000n });
+  it('stops at the Free daily cap, 5 USD while the policy sets none, without dialling', async () => {
+    harness.db.providerCosts.insert({
+      idempotencyKey: 'earlier',
+      costMicroUsd: 5_000_000n,
+      freeJob: true,
+    });
 
     await expect(manager.invoke(request())).resolves.toEqual({
       kind: HighlightModelResultKind.TRANSIENT,
@@ -202,18 +230,50 @@ describe('a Free job: ClawAI pays its picks', () => {
     expect(dialled).toHaveLength(0);
   });
 
+  it('uses the administrator’s Free cap', async () => {
+    config['platformFreeDailyBudgetMicroUsd'] = 100;
+    await expect(manager.invoke(request())).resolves.toMatchObject({
+      errorCode: HighlightErrorCode.HIGHLIGHT_CAPACITY,
+    });
+    expect(dialled).toHaveLength(0);
+  });
+
   it.each([
-    [402, HighlightModelResultKind.TRANSIENT],
-    [401, HighlightModelResultKind.TRANSIENT],
-    [429, HighlightModelResultKind.TRANSIENT],
-    [503, HighlightModelResultKind.TRANSIENT],
-    [400, HighlightModelResultKind.REFUSED],
-  ])('a provider %i never pauses the job', async (status, kind) => {
-    answers = [new Response('{}', { status })];
+    ['HIGHLIGHT_MODEL_NOT_ALLOWED', 403, 'HIGHLIGHT_MODEL_NOT_ALLOWED'],
+    ['PLAN_TRIAL_EXPIRED', 403, 'HIGHLIGHT_MODEL_NOT_ALLOWED'],
+    ['HIGHLIGHT_MODEL_NOT_PRICED', 403, 'HIGHLIGHT_MODEL_NOT_PRICED'],
+    ['HIGHLIGHT_MODEL_NOT_VISION', 422, 'HIGHLIGHT_MODEL_NOT_VISION'],
+    ['PROVIDER_MODEL_UNAVAILABLE', 404, 'HIGHLIGHT_MODEL_UNAVAILABLE'],
+    ['PROVIDER_REQUEST_TOO_LARGE', 413, 'HIGHLIGHT_MODEL_UNAVAILABLE'],
+  ])('refuses the pick on chat’s %s and counts nothing', async (code, status, errorCode) => {
+    answers = [chatError(status, code)];
 
-    const result = await manager.invoke(request());
+    await expect(manager.invoke(request())).resolves.toEqual({
+      kind: HighlightModelResultKind.REFUSED,
+      errorCode,
+    });
+    expect(costs()[0]).toMatchObject({ costMicroUsd: 0n });
+  });
 
-    expect(result).toEqual({ kind, errorCode: HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE });
+  it.each([
+    // An older chat refuses the unknown field: nothing was dialled or billed.
+    ['VALIDATION_FAILED', 400, 0n],
+    ['CLOUD_PROVIDER_UNAVAILABLE', 400, 0n],
+    ['CLOUD_PROVIDER_REQUEST_FAILED', 400, 0n],
+    ['MISSING_PROVIDER_API_KEY', 400, 0n],
+    ['ENTITLEMENTS_UNAVAILABLE', 503, 0n],
+    ['PROVIDER_CREDIT_EXHAUSTED', 503, 0n],
+    // The provider may have billed an empty answer: unknown, never zero.
+    ['CLOUD_PROVIDER_EMPTY_RESPONSE', 400, null],
+    [undefined, 500, null],
+  ])('retries later on %s and never pauses the job', async (code, status, cost) => {
+    answers = [chatError(status, code)];
+
+    await expect(manager.invoke(request())).resolves.toEqual({
+      kind: HighlightModelResultKind.TRANSIENT,
+      errorCode: HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE,
+    });
+    expect(costs()[0]).toMatchObject({ costMicroUsd: cost });
     expect(harness.db.job()['chargedMicroUsd']).toBe(0n);
   });
 
@@ -228,17 +288,20 @@ describe('a Free job: ClawAI pays its picks', () => {
   });
 
   it('asks once more for an unreadable reply, then gives up; both calls are platform costs', async () => {
-    answers = [provider('not json'), provider('still not')];
+    answers = [chatReply('not json'), chatReply('still not')];
 
     await expect(manager.invoke(request())).resolves.toMatchObject({
       kind: HighlightModelResultKind.INVALID_REPLY,
     });
-    expect(dialled).toHaveLength(2);
+    expect(dialled.map((call) => call.body['requestId'])).toEqual([
+      'hlm:job1:model:0:batch:0:0',
+      'hlm:job1:model:0:batch:0:0:repair',
+    ]);
     expect(costs()).toHaveLength(2);
     expect(harness.db.job()['chargedMicroUsd']).toBe(0n);
   });
 
-  it('checks the pick again at call time, as chat does for a paid job', async () => {
+  it('checks the pick again at call time, before reserving or dialling', async () => {
     refusal = HighlightErrorCode.HIGHLIGHT_MODEL_NOT_ALLOWED;
 
     await expect(manager.invoke(request())).resolves.toEqual({
@@ -246,6 +309,7 @@ describe('a Free job: ClawAI pays its picks', () => {
       errorCode: HighlightErrorCode.HIGHLIGHT_MODEL_NOT_ALLOWED,
     });
     expect(dialled).toHaveLength(0);
+    expect(costs()).toHaveLength(0);
   });
 
   it('never sends pictures to a pick that cannot read them', async () => {
@@ -257,10 +321,11 @@ describe('a Free job: ClawAI pays its picks', () => {
     expect(dialled).toHaveLength(0);
   });
 
-  it('refuses a provider the platform has no way to call', async () => {
-    await expect(
-      manager.invoke(request({ provider: 'ANTHROPIC', model: 'claude-x' })),
-    ).resolves.toMatchObject({ errorCode: HighlightErrorCode.HIGHLIGHT_MODEL_NOT_ALLOWED });
+  it('refuses a pick with only a stand-in price, so the cap is never blind', async () => {
+    rate = { ...RATE, isFallbackRate: true };
+    await expect(manager.invoke(request())).resolves.toMatchObject({
+      errorCode: HighlightErrorCode.HIGHLIGHT_MODEL_NOT_PRICED,
+    });
     expect(dialled).toHaveLength(0);
   });
 });
@@ -279,6 +344,7 @@ describe('a paid job is billed as before', () => {
 
     expect(dialled[0]?.url).toBe('http://chat.test/api/v1/internal/chat/generate');
     expect(dialled[0]?.body).toMatchObject({ surface: 'HIGHLIGHT_MODELS', userId: 'user1' });
+    expect(dialled[0]?.body).not.toHaveProperty('platformPaid');
     expect(harness.db.job()['chargedMicroUsd']).toBe(9n);
     expect(harness.db.reservations.rows).toHaveLength(1);
     expect(costs()).toHaveLength(0);

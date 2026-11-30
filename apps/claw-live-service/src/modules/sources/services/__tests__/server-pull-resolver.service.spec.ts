@@ -38,6 +38,7 @@ function ytdlpLine(line: string, exitCode = 0): { exitCode: number; stdout: Buff
 describe('ServerPullResolverService', () => {
   const guard = { assertSafeOnSuffixes: vi.fn().mockResolvedValue(['151.101.1.1']) };
   const fetcher = { fetchObject: vi.fn() };
+  const policies = { active: vi.fn() };
   let service: ServerPullResolverService;
 
   beforeEach(() => {
@@ -51,7 +52,30 @@ describe('ServerPullResolverService', () => {
         liveProxyUrl: () => Promise.resolve('http://127.0.0.1:1'),
         reportLiveRefusals: () => Promise.resolve(),
       } as never),
+      policies as never,
     );
+    policies.active.mockResolvedValue({ version: 1, config: {} });
+  });
+
+  it.each([
+    ['the policy’s id wins over the env value', 'fromThePolicy1', 'fromThePolicy1'],
+    ['an empty policy id falls back to the env value', '', 'public-web-player-id'],
+  ])('Twitch client id: %s', async (_label, stored, sent) => {
+    policies.active.mockResolvedValue({ version: 2, config: { twitchClientId: stored } });
+    pinnedGet.mockResolvedValueOnce({ status: 200, body: Buffer.from(allowed) });
+    await service.resolve(LivePlatform.TWITCH, twitch);
+    const [, , options] = pinnedGet.mock.calls[0] as [URL, string[], Record<string, unknown>];
+    expect(options).toMatchObject({ headers: expect.objectContaining({ 'client-id': sent }) });
+  });
+
+  it('Twitch client id: uses the env value while the policy cannot be read', async () => {
+    policies.active.mockRejectedValue(new Error('no policy'));
+    pinnedGet.mockResolvedValueOnce({ status: 200, body: Buffer.from(allowed) });
+    await expect(service.resolve(LivePlatform.TWITCH, twitch)).resolves.not.toBeNull();
+    const [, , options] = pinnedGet.mock.calls[0] as [URL, string[], Record<string, unknown>];
+    expect(options).toMatchObject({
+      headers: expect.objectContaining({ 'client-id': 'public-web-player-id' }),
+    });
   });
 
   it('supports every platform except Discord and a missing platform', () => {

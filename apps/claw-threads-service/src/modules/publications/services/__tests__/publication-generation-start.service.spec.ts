@@ -7,6 +7,7 @@ import {
 } from '../../utilities/generation-idempotency.utility';
 import { GenerationStartGate } from '../generation-start-gate.service';
 import { PublicationGenerationStartService } from '../publication-generation-start.service';
+import { allowedAccess } from '../../../generation-access/__tests__/access.fixture';
 
 const role = (id: string) => ({
   id,
@@ -44,7 +45,6 @@ function setup() {
         order.push('preflight');
         return dto;
       }),
-    explainBudgetDenial: vi.fn().mockResolvedValue(null),
   };
   const lifecycle = {
     enqueueGeneration: vi.fn().mockImplementation(async () => {
@@ -66,6 +66,7 @@ function setup() {
     activeCap as never,
     publications as never,
     generation as never,
+    allowedAccess(),
   );
   return { service, preflight, lifecycle, activeCap, publications, generation, order };
 }
@@ -180,15 +181,12 @@ describe('PublicationGenerationStartService', () => {
     expect(scopedIdempotencyKey('owner-2', 'request-1')).not.toBe(identity.keyHash);
   });
 
-  it('replaces the generic budget refusal with the explained one', async () => {
-    const { service, lifecycle, preflight } = setup();
-    const generic = new ForbiddenException('generic');
-    const explained = new ForbiddenException('allowance');
-    lifecycle.enqueueGeneration.mockRejectedValue(generic);
-    preflight.explainBudgetDenial.mockResolvedValue(explained);
+  it('hands a budget refusal to the owner exactly as it came', async () => {
+    const { service, lifecycle } = setup();
+    const refusal = new ForbiddenException('allowance');
+    lifecycle.enqueueGeneration.mockRejectedValue(refusal);
 
-    await expect(service.start('owner-1', input)).rejects.toBe(explained);
-    expect(preflight.explainBudgetDenial).toHaveBeenCalledWith('owner-1', generic);
+    await expect(service.start('owner-1', input)).rejects.toBe(refusal);
   });
 
   it('keeps any other enqueue failure as it is', async () => {

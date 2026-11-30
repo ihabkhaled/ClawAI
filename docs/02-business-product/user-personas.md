@@ -165,7 +165,7 @@ This document defines the primary user personas for ClawAI. Each persona represe
 ### Key Workflows
 
 1. **Confidential Document Review:** Set routing mode to LOCAL_ONLY before starting a thread. Upload a confidential document (redacted if necessary). Ask the local model (gemma3:4b) to summarize, identify risks, or extract key clauses. Verify in the routing transparency badge that the response came from local-ollama.
-2. **Privacy-First Routing:** For moderately sensitive work, use PRIVACY_FIRST mode. The system uses local models when healthy, falling back to Anthropic (which has stronger privacy terms) only if local is unavailable. Check the routing decision details to confirm the privacy classification.
+2. **Privacy-First Routing:** For sensitive work, use PRIVACY_FIRST mode. It uses only models on your own server. If none is available the message is refused with a clear notice; nothing is sent to a cloud model.
 3. **Compliance Audit Preparation:** Review the Audit Logs page filtered by their user ID. Export logs showing which provider handled each query. Use the routing decision history to prove that confidential threads used LOCAL_ONLY routing.
 4. **Non-Sensitive Research:** Switch to AUTO mode for general legal research, case law lookups, and non-confidential policy comparisons. Benefit from faster, more capable cloud models when privacy is not a concern.
 5. **Memory Management:** Regularly review auto-extracted memories to ensure no sensitive information has been stored as a persistent memory record. Toggle off or delete memories that contain confidential details.

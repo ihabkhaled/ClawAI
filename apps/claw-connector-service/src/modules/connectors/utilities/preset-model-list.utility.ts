@@ -25,10 +25,8 @@ import { CLOUDFLARE_CONTEXT_WINDOW_PROPERTY_ID } from '../constants/model-contex
 import { type NormalizedModel } from '../types/connectors.types';
 import { type PresetModelListEntry } from '../types/provider-api.types';
 import { formatModelDisplayName } from './model-display-name.utility';
-import {
-  microUsdToUsdPerMillionText,
-  usdPerTokenToMicroUsdPerMTok,
-} from './usd-per-token-price.utility';
+import { extraUsagePrices, publishedPrices } from './preset-published-prices.utility';
+import { microUsdToUsdPerMillionText } from './usd-per-token-price.utility';
 
 /**
  * Flattens any preset's model-list body into one entry shape (ADR-117).
@@ -159,6 +157,7 @@ function presetUsage(entry: PresetModelListEntry): Pick<NormalizedModel, 'usage'
           outputUsdPerMillion: microUsdToUsdPerMillionText(output),
           cachedInputUsdPerMillion:
             cached === undefined ? null : microUsdToUsdPerMillionText(cached),
+          ...extraUsagePrices(entry),
         },
       };
 }
@@ -238,17 +237,6 @@ function fromOpenAIEntry(entry: OpenAICompatibleModelEntry): PresetModelListEntr
       capabilityObject?.function_calling ?? (capabilityList.includes('tool_calling') || undefined),
     vision: capabilityObject?.vision ?? undefined,
     active: entry.active ?? undefined,
-  };
-}
-
-function publishedPrices(entry: OpenAICompatibleModelEntry): Partial<PresetModelListEntry> {
-  const input = usdPerTokenToMicroUsdPerMTok(entry.pricing?.prompt);
-  const output = usdPerTokenToMicroUsdPerMTok(entry.pricing?.completion);
-  const cached = usdPerTokenToMicroUsdPerMTok(entry.pricing?.input_cache_read);
-  return {
-    ...(input === null ? {} : { inputCostPerMTokMicroUsd: input }),
-    ...(output === null ? {} : { outputCostPerMTokMicroUsd: output }),
-    ...(cached === null ? {} : { cachedInputCostPerMTokMicroUsd: cached }),
   };
 }
 

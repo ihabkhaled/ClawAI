@@ -43,6 +43,8 @@ export type LoopState = {
   // provider reports one; carried to the PAYG finalize so the write is billed.
   cacheCreationPromptTokens?: number;
   reasoningTokens?: number;
+  audioPromptTokens?: number;
+  cachedAudioPromptTokens?: number;
   finishReason?: string;
   sawContent: boolean;
   lastMetricsAt: number;

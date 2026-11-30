@@ -21,7 +21,12 @@ function setup() {
     claimRateSlot: vi.fn().mockResolvedValue(true),
     enqueue: vi.fn().mockResolvedValue(undefined),
   };
-  return { service: new LiveCaptureService(targets as never, capture as never), targets, capture };
+  const access = { requireRunning: vi.fn().mockResolvedValue(undefined) };
+  return {
+    service: new LiveCaptureService(targets as never, capture as never, access as never),
+    targets,
+    capture,
+  };
 }
 
 describe('LiveCaptureService', () => {

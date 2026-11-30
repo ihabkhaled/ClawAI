@@ -18,6 +18,16 @@ export type UpstreamModelSnapshot = {
   inputCostPerMTokMicroUsd?: number;
   outputCostPerMTokMicroUsd?: number;
   cachedInputCostPerMTokMicroUsd?: number;
+  audioInputCostPerMTokMicroUsd?: number;
+  cachedAudioInputCostPerMTokMicroUsd?: number;
+  imageOutputCostPerMTokMicroUsd?: number;
+  // The listing's long-prompt tier: over the threshold the whole request bills at these.
+  longContextPrices?: {
+    thresholdTokens: number;
+    inputCostPerMTokMicroUsd?: number;
+    cachedInputCostPerMTokMicroUsd?: number;
+    outputCostPerMTokMicroUsd?: number;
+  };
   qualityTier?: QualityTier;
   privacySupport?: PrivacyClass;
   // A local runtime's own size string for the file it runs ("7.6B", "671B (37B

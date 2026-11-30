@@ -10,6 +10,7 @@ import {
 import { scopedIdempotencyKey } from '../../utilities/generation-idempotency.utility';
 import { GenerationStartGate } from '../generation-start-gate.service';
 import { PublicationGenerationOwnerService } from '../publication-generation-owner.service';
+import { allowedAccess } from '../../../generation-access/__tests__/access.fixture';
 
 const selections = {
   spendCapMicroUsd: '2000000',
@@ -44,7 +45,6 @@ function setup(
   };
   const preflight = {
     assertCanRetry: vi.fn().mockResolvedValue(undefined),
-    explainBudgetDenial: vi.fn().mockResolvedValue(null),
   };
   const activeCap = { assertBelowCap: vi.fn().mockResolvedValue(undefined) };
   const service = new PublicationGenerationOwnerService(
@@ -53,6 +53,7 @@ function setup(
     preflight as never,
     activeCap as never,
     new GenerationStartGate(),
+    allowedAccess(),
   );
   return { service, publications, generation, preflight, activeCap };
 }
@@ -325,15 +326,12 @@ describe('PublicationGenerationOwnerService retry preflight (ADR-176)', () => {
     expect(generation.retry).not.toHaveBeenCalled();
   });
 
-  it('replaces the budget refusal with the explained one', async () => {
-    const { service, generation, preflight } = setup(draft);
-    const generic = new ForbiddenException('generic');
-    const explained = new ForbiddenException('allowance used');
-    generation.retry.mockRejectedValue(generic);
-    preflight.explainBudgetDenial.mockResolvedValue(explained);
+  it('hands a budget refusal on a retry to the owner exactly as it came', async () => {
+    const { service, generation } = setup(draft);
+    const refusal = new ForbiddenException('allowance used');
+    generation.retry.mockRejectedValue(refusal);
 
-    await expect(service.retry('pub-1', 'owner-1', input)).rejects.toBe(explained);
-    expect(preflight.explainBudgetDenial).toHaveBeenCalledWith('owner-1', generic);
+    await expect(service.retry('pub-1', 'owner-1', input)).rejects.toBe(refusal);
   });
 
   it('keeps any other upstream failure as it is', async () => {

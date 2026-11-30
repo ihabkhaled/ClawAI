@@ -84,7 +84,12 @@ describe('LivePolicyAdminService', () => {
   it('publishes a valid config as a new version and invalidates the cache', async () => {
     const { service, repository, policy } = build();
     const view = await service.publish('admin1', validConfig, 'raise grace');
-    expect(repository.createAndActivate).toHaveBeenCalledWith(validConfig, 'raise grace', 'admin1');
+    expect(repository.createAndActivate).toHaveBeenCalledWith(
+      validConfig,
+      'raise grace',
+      'admin1',
+      null,
+    );
     expect(view).toMatchObject({ version: 3, active: true, note: 'raise grace' });
     expect(policy.invalidate).toHaveBeenCalledTimes(1);
   });
@@ -110,6 +115,7 @@ describe('LivePolicyAdminService', () => {
       { ...validConfig, serverPullPlatforms: [...SERVER_PULL_PLATFORMS] },
       null,
       'admin1',
+      null,
     );
     await service.publish('admin1', { ...validConfig, serverPullPlatforms: ['KICK'] }, undefined);
     await expect(
@@ -120,6 +126,7 @@ describe('LivePolicyAdminService', () => {
       { ...validConfig, serverPullPlatforms: [] },
       null,
       'admin1',
+      null,
     );
   });
 
@@ -131,6 +138,7 @@ describe('LivePolicyAdminService', () => {
       validConfig,
       'Rollback to version 1',
       'admin1',
+      null,
     );
     expect(view.version).toBe(3);
   });
@@ -159,10 +167,55 @@ describe('LivePolicyAdminService', () => {
   });
 });
 
+describe('LivePolicyAdminService and stale saves (baseVersion)', () => {
+  it('passes the version the editor started from to the write', async () => {
+    const { service, repository } = build();
+    await service.publish('admin1', validConfig, undefined, 2);
+    expect(repository.createAndActivate).toHaveBeenCalledWith(validConfig, null, 'admin1', 2);
+  });
+
+  it('answers 409 and keeps the cache when the editor’s version is no longer active', async () => {
+    const { service, repository, policy } = build();
+    repository.createAndActivate.mockResolvedValue(null);
+    await expect(service.publish('admin1', validConfig, undefined, 1)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(policy.invalidate).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing when the active version moved on, checked under the policy lock', async () => {
+    const order: string[] = [];
+    const tx = {
+      $executeRaw: vi.fn().mockImplementation(async () => order.push('lock')),
+      livePolicyVersion: {
+        findUnique: vi.fn().mockImplementation(async () => {
+          order.push('read');
+          return { version: 4 };
+        }),
+        aggregate: vi.fn().mockResolvedValue({ _max: { version: 4 } }),
+        updateMany: vi.fn(),
+        create: vi.fn().mockImplementation(async ({ data }: { data: unknown }) => data),
+      },
+    };
+    const prisma = { $transaction: vi.fn((fn: (client: unknown) => unknown) => fn(tx)) };
+    const repository = new LivePolicyAdminRepository(prisma as never);
+
+    await expect(repository.createAndActivate(validConfig, null, 'a1', 3)).resolves.toBeNull();
+    expect(order).toEqual(['lock', 'read']);
+    expect(tx.livePolicyVersion.updateMany).not.toHaveBeenCalled();
+    expect(tx.livePolicyVersion.create).not.toHaveBeenCalled();
+
+    await expect(repository.createAndActivate(validConfig, null, 'a1', 4)).resolves.toMatchObject({
+      version: 5,
+    });
+  });
+});
+
 describe('LivePolicyAdminRepository.createAndActivate', () => {
   it('clears the old active key before inserting max + 1 as the active one, in one transaction', async () => {
     const order: string[] = [];
     const tx = {
+      $executeRaw: vi.fn().mockImplementation(async () => order.push('lock')),
       livePolicyVersion: {
         aggregate: vi.fn().mockImplementation(async () => {
           order.push('max');
@@ -184,7 +237,7 @@ describe('LivePolicyAdminRepository.createAndActivate', () => {
       null,
       'a1',
     );
-    expect(order).toEqual(['max', 'clear', 'create']);
+    expect(order).toEqual(['lock', 'max', 'clear', 'create']);
     expect(tx.livePolicyVersion.updateMany).toHaveBeenCalledWith({
       where: { activeKey: 'active' },
       data: { activeKey: null },
@@ -194,6 +247,7 @@ describe('LivePolicyAdminRepository.createAndActivate', () => {
 
   it('starts at version 1 on an empty table and reads rows through the helpers', async () => {
     const tx = {
+      $executeRaw: vi.fn(),
       livePolicyVersion: {
         aggregate: vi.fn().mockResolvedValue({ _max: { version: null } }),
         updateMany: vi.fn(),

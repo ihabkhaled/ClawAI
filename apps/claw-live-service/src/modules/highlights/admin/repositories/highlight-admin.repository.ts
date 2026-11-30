@@ -34,6 +34,7 @@ export class HighlightAdminRepository {
       storedBytes: await this.storedBytes(),
       youtubeInsertsToday: await this.youtubeInserts(windows.quotaDay),
       providerCostTodayMicroUsd: await this.providerCostSince(windows.utcDayStart),
+      freeProviderCostTodayMicroUsd: await this.providerCostSince(windows.utcDayStart, true),
     };
   }
 
@@ -93,9 +94,9 @@ export class HighlightAdminRepository {
     return row?.insertCount ?? 0;
   }
 
-  private async providerCostSince(since: Date): Promise<bigint> {
+  private async providerCostSince(since: Date, freeJobsOnly = false): Promise<bigint> {
     const result = await this.prisma.highlightProviderCost.aggregate({
-      where: { createdAt: { gte: since } },
+      where: { createdAt: { gte: since }, ...(freeJobsOnly ? { freeJob: true } : {}) },
       _sum: { costMicroUsd: true },
     });
     return result._sum.costMicroUsd ?? 0n;

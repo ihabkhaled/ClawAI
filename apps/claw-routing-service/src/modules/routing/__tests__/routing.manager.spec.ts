@@ -37,6 +37,11 @@ const mockCloudRouterDeps = (): {
   cloudRouterPrompt: { buildPrompt: vi.fn().mockReturnValue('cloud router prompt') },
 });
 
+// A privacy-first turn needs a model the local runtime runs itself.
+const LOCAL_INVENTORY = [
+  { name: 'gemma3', tag: '4b', category: null, roles: [], capabilities: [], parameterCount: null },
+];
+
 const baseContext: RoutingContext = {
   message: 'Hello, how are you?',
   threadId: 'thread-1',
@@ -1023,6 +1028,7 @@ describe('RoutingManager', () => {
       RoutingMode.HIGH_REASONING,
       RoutingMode.COST_SAVER,
     ])('routes a file request in %s to FILE_GENERATION, keeping the mode', async (mode) => {
+      promptBuilder.fetchInstalledModels.mockResolvedValue(LOCAL_INVENTORY);
       const result = await manager.evaluateRoute({
         ...baseContext,
         message: 'export a CSV of the top 5 programming languages',
@@ -1078,6 +1084,10 @@ describe('RoutingManager', () => {
   });
 
   describe('evaluateRoute - PRIVACY_FIRST', () => {
+    beforeEach(() => {
+      promptBuilder.fetchInstalledModels.mockResolvedValue(LOCAL_INVENTORY);
+    });
+
     it('should prefer local when runtime is healthy', async () => {
       const context: RoutingContext = {
         ...baseContext,
@@ -1107,7 +1117,7 @@ describe('RoutingManager', () => {
       expect(result.fallbackChain.some((entry) => entry.provider === 'OLLAMA')).toBe(false);
     });
 
-    it('should fall back to cloud when local is unavailable', async () => {
+    it('refuses instead of using a cloud model when local is unavailable', async () => {
       const context: RoutingContext = {
         ...baseContext,
         runtimeHealth: { OLLAMA: false },
@@ -1116,8 +1126,9 @@ describe('RoutingManager', () => {
 
       const result = await manager.evaluateRoute(context);
 
-      expect(result.selectedProvider).toBe('ANTHROPIC');
-      expect(result.reasonTags).toContain('local_unavailable');
+      expect(result.selectedProvider).toBe('UNAVAILABLE');
+      expect(result.fallbackChain).toEqual([]);
+      expect(result.routingRefusalCode).toBe('PRIVACY_FIRST_NO_LOCAL_MODEL');
     });
   });
 

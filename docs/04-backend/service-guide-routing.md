@@ -56,15 +56,15 @@ The service now also owns router education artifacts: execution outcomes, thumbs
 
 ## 7 Routing Modes
 
-| Mode           | Logic                                                                                               |
-| -------------- | --------------------------------------------------------------------------------------------------- |
-| AUTO           | Dynamic prompt + category keywords + Ollama router + heuristic fallback                             |
-| MANUAL_MODEL   | User explicitly selects provider + model (forcedProvider/forcedModel)                               |
-| LOCAL_ONLY     | Category-aware: coding tasks go to LOCAL_CODING model, reasoning to LOCAL_REASONING, else gemma3:4b |
-| PRIVACY_FIRST  | Local if Ollama healthy; else Anthropic (most privacy-conscious cloud)                              |
-| LOW_LATENCY    | Routes to OpenAI gpt-4o-mini for fastest responses                                                  |
-| HIGH_REASONING | Routes to Anthropic claude-opus-4 for deep analysis                                                 |
-| COST_SAVER     | Local if healthy; else cheapest cloud model                                                         |
+| Mode           | Logic                                                                                                             |
+| -------------- | ----------------------------------------------------------------------------------------------------------------- |
+| AUTO           | Dynamic prompt + category keywords + Ollama router + heuristic fallback                                           |
+| MANUAL_MODEL   | User explicitly selects provider + model (forcedProvider/forcedModel)                                             |
+| LOCAL_ONLY     | Category-aware: coding tasks go to LOCAL_CODING model, reasoning to LOCAL_REASONING, else gemma3:4b               |
+| PRIVACY_FIRST  | Local only; with no local model the turn is refused (`PRIVACY_FIRST_NO_LOCAL_MODEL`), never sent to a cloud model |
+| LOW_LATENCY    | Routes to OpenAI gpt-4o-mini for fastest responses                                                                |
+| HIGH_REASONING | Routes to Anthropic claude-opus-4 for deep analysis                                                               |
+| COST_SAVER     | Local if healthy; else cheapest cloud model                                                                       |
 
 ## AUTO Mode Deep Dive
 
@@ -655,16 +655,13 @@ additive and nullable) and auth-service in either order; both default the field 
 split only once it forwards `usage.cachedAudioPromptTokens` to `credit/finalize`. Publish a cached audio rate only
 after routing and auth both run this build.
 
-**Gemini through OpenRouter** is priced only from `OPENROUTER` rows (seed v14, then the provider listing); an
-unpriced one is refused, never billed at a `GEMINI` row. On 2026-11-30 the 22 seeded `google/gemini-*` rows matched
-`https://openrouter.ai/api/v1/models` (input, output, cached input). Not modelled: the list's `audio` and
-`input_audio_cache` prices (chat sends native audio to the direct Gemini connector only), the over-200,000-token tier
-of the Pro models (also true of the direct connector), and `web_search`. auth-service strips `:batch` from a model id
+**Gemini through OpenRouter** is priced only from `OPENROUTER` rows (seed v14 and v20, then the provider listing); an
+unpriced one is refused, never billed at a `GEMINI` row. The list's `audio`, `input_audio_cache`, `image_output` and
+long-prompt prices are now read (below). Not modelled: `web_search`. auth-service strips `:batch` from a model id
 before the rate lookup, so a `:batch` id is billed at the full rate (never under).
 
 **Cached audio list prices** (paid tier, Standard, per 1M tokens,
-https://ai.google.dev/gemini-api/docs/pricing read 2026-11-30). This change publishes none of them; an administrator
-decides:
+https://ai.google.dev/gemini-api/docs/pricing read 2026-11-30). Seed v20 publishes the first three:
 
 | Direct `GEMINI` model                                                    | Cached text | Cached audio               |
 | ------------------------------------------------------------------------ | ----------- | -------------------------- |
@@ -672,3 +669,58 @@ decides:
 | `gemini-3.1-flash-lite`                                                  | $0.025      | $0.05                      |
 | `gemini-3-flash-preview`                                                 | $0.05       | $0.10                      |
 | `gemini-3.5-flash-lite` (also serves `gemini-2.5-flash` from 2026-12-01) | $0.03       | one cached price, no split |
+
+## Long-prompt price tier (2026-11-30)
+
+Some models charge more once the prompt passes a size, on the **whole** request, output included: Gemini Pro and xAI
+above 200,000 input tokens, OpenAI GPT-5.4 and later above 272,000, Claude Haiku 5.5 above 100,000.
+
+- **Columns** (`model_cost_versions`, migration `20261130160000_add_long_context_tier`, all nullable BigInt):
+  `long_context_threshold_tokens`, `long_context_input_per_million_micro_usd`,
+  `long_context_cached_input_per_million_micro_usd`, `long_context_output_per_million_micro_usd`. NULL = one price.
+- **One calculator** (`@claw/shared-utilities` `weighted-tokens/long-context-rates.utility.ts`). Settlement
+  (`calculateCostMicroUsd`) uses `ratesForPromptTokens`: tier when fresh + cached + cache-written + audio tokens are
+  over the threshold. Every hold (`estimateInputCostMicroUsd`, `clampOutputTokensToBalance`, `estimateWeightedTokens`)
+  uses `ratesForHeldPrompt`, which steps up 20% early (`LONG_CONTEXT_HOLD_MARGIN_PERCENT`), because the prompt count
+  before a call is an estimate and a charge never exceeds its hold. For equal counts a hold is never below the charge.
+- **Never cheaper than the base.** A tier rate below the base rate reads as the base. No tier cache price means the tier
+  input rate. Cache write, audio, cached audio and reasoning move by the same step as their base rate.
+- **Residual risk:** a prompt estimated under 80% of the threshold and measured over it is still held at the base rate,
+  and the platform absorbs the difference.
+- **API:** `POST /router-models/costs` takes the four fields (input and output together; threshold at least 1; omitted
+  = carried over; `null` = cleared). The cost snapshot and `GET /router-models/costs/catalog` rows carry them. The
+  admin form does not edit them yet.
+- **Not covered:** live-service's highlight estimate and file-service's chunk cost read rates through their own schemas,
+  which drop the four fields. The wallet charge is auth-service's and applies the tier.
+- A card with two thresholds (two Qwen models on OpenRouter) stores the first, so no prompt is billed above its price.
+
+## Cost seed v20 (2026-11-30)
+
+Production price corrections, every figure from a public price page read that day; before and after, with a URL per
+row, in [the change note](../changes/2026-11-30-production-price-corrections.md). The list is
+`model-cost-seed-corrections.constants.ts`, applied over the base entries by `applySeedCorrections` (a correction
+naming no entry throws). It supersedes only an active `SEED` row, and the new version keeps the higher of the two cost
+classes, so a correction never opens a model to a plan. Three models that billed at their provider's dearest row get
+their own price at the stand-in's class.
+
+**A price keyed with the provider's prefix is now found.** auth-service strips `models/` before it asks for a rate,
+so a row published as `models/gemini-4-argon` was never used and the model settled at the dearest Gemini row.
+`ModelCostService.findAliasRecord` now also looks under the decorated id, last, after exact, normalised and dated
+family. A row under the bare id still wins.
+
+**Provider listing sync** also takes `audioInputCostPerMTokMicroUsd`, `cachedAudioInputCostPerMTokMicroUsd`,
+`imageOutputCostPerMTokMicroUsd` and `longContextPrices` from the connector snapshot. A listed **image** model with an
+image output price is now priced, with that rate (never below the text rate) as its output rate; other media models,
+and an image model without one, still answer `NOT_A_TOKEN_MODEL`. An unpublished field keeps the stored rate.
+
+## Privacy-first never uses a cloud model (2026-11-30)
+
+Behaviour: [routing engine](../03-architecture/routing-engine.md#privacy_first). `routingRefusalCode` on
+`message.routed` and on `POST /routing/evaluate` can now be `PRIVACY_FIRST_NO_LOCAL_MODEL`
+(`RoutingRefusalCode`, `@claw/shared-types`). chat-service must map that code to its own error; until it does, the
+turn fails with `NO_REACHABLE_EXECUTION_MODEL` and still reaches no model.
+
+The availability check reads the runtime's installed list on every privacy-first turn. Cached health is not enough:
+routing hears `OLLAMA` is healthy only when a model is pulled, so after a restart it is unknown.
+**Open:** AUTO's enforced-local domains still read that health flag and so usually treat the runtime as down
+(rules/57 item 14 then routes them to the cloud). This change does not alter AUTO.

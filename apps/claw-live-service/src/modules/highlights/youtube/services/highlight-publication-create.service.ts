@@ -29,6 +29,7 @@ import {
 import { isHighlightYoutubeText } from '../utilities/highlight-youtube-content.utility';
 import { HighlightPublicationAdmissionService } from './highlight-publication-admission.service';
 import { HighlightPublicationEventService } from './highlight-publication-event.service';
+import { HighlightAccessService } from '../../shared/services/highlight-access.service';
 import { HighlightYoutubeGateService } from './highlight-youtube-gate.service';
 
 /**
@@ -44,6 +45,7 @@ export class HighlightPublicationCreateService {
     private readonly sources: HighlightPublishSourceRepository,
     private readonly publications: HighlightPublicationRepository,
     private readonly events: HighlightPublicationEventService,
+    private readonly access: HighlightAccessService,
   ) {}
 
   async forClip(command: HighlightClipPublishCommand): Promise<HighlightPublicationListResponse> {
@@ -89,6 +91,7 @@ export class HighlightPublicationCreateService {
     body: HighlightPublicationBody,
     idempotencyKey: string,
   ): Promise<HighlightPublicationChoice> {
+    await this.access.requireNewWork(userId);
     await this.gate.requirePublishing();
     const declarations = highlightDeclarations(body);
     if (declarations === null) {

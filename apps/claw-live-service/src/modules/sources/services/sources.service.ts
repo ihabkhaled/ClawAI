@@ -23,7 +23,7 @@ import { RESOLVE_RETRY_DELAY_MS } from '../constants/server-pull.constants';
 import { ServerPullProbe } from '../../../common/enums/live-server-pull-probe.enum';
 import type { PlatformMatch, PlatformResolution } from '../types/platform.types';
 import type { ServerPullOutcome } from '../types/server-pull.types';
-import type { SourceResolution } from '../types/source-resolution.types';
+import type { RecordedLengthLimit, SourceResolution } from '../types/source-resolution.types';
 import {
   assertAnalysable,
   platformReasonCode,
@@ -51,7 +51,12 @@ export class SourcesService {
     private readonly abuseSignals: AbuseSignalClient,
   ) {}
 
-  async resolve(rawUrl: string, userId: string): Promise<SourceResolution> {
+  /** `recordedLimit` is the caller's plan length; absent means the platform-wide value. */
+  async resolve(
+    rawUrl: string,
+    userId: string,
+    recordedLimit?: RecordedLengthLimit,
+  ): Promise<SourceResolution> {
     const input = rawUrl.trim();
     if (input.startsWith(FIXTURE_URL_PREFIX)) return this.resolveFixture(input);
     let url: URL;
@@ -63,7 +68,8 @@ export class SourcesService {
     const parsed = resolvePlatformUrl(url);
     if (parsed) {
       const platform = await this.shareLinks.follow(parsed);
-      return this.resolvePlatform(platform, userId, await this.serverPullFor(platform));
+      const outcome = await this.serverPullFor(platform, recordedLimit);
+      return this.resolvePlatform(platform, userId, outcome);
     }
     if (isYoutubeHandleUrl(url)) {
       throw new UnprocessableEntityException(LiveSourceErrorCode.YOUTUBE_HANDLE_UNSUPPORTED);
@@ -124,43 +130,49 @@ export class SourcesService {
    * video within the policy's length) or UNREACHABLE (offline, unreadable).
    * Link-only platforms are tried too: a readable one becomes SERVER_PULL or RECORDED.
    */
-  private async serverPullFor({
-    definition,
-    match,
-  }: PlatformResolution): Promise<ServerPullOutcome> {
+  private async serverPullFor(
+    { definition, match }: PlatformResolution,
+    recordedLimit: RecordedLengthLimit | undefined,
+  ): Promise<ServerPullOutcome> {
     const off = { probe: ServerPullProbe.NOT_ENABLED, videoId: null };
     if (definition.capability === null) return off;
     if (!this.serverPull.supports(definition.platform)) return off;
     const { config } = await this.policy.active();
     if (!config.serverPullPlatforms.includes(definition.platform)) return off;
-    const max = config.recordedVideoMaxSeconds;
-    const first = await this.readOnce(definition.platform, match, max, false);
+    const everyone = config.recordedVideoMaxSeconds;
+    // 0 for everyone turns recorded videos off: no probe at all.
+    const limit =
+      everyone === 0 ? null : (recordedLimit ?? { maxSeconds: everyone, cappedByPlan: false });
+    const first = await this.readOnce(definition.platform, match, limit, false);
     if (first.probe !== ServerPullProbe.UNREACHABLE) return first;
     // One more fresh try after a short pause: a platform's block is often momentary (2026-11-26).
     await new Promise((done) => setTimeout(done, RESOLVE_RETRY_DELAY_MS));
-    return this.readOnce(definition.platform, match, max, true);
+    return this.readOnce(definition.platform, match, limit, true);
   }
 
   /** Live first, then recorded; `fresh` skips the 60 s server-pull cache. */
   private async readOnce(
     platform: LivePlatform,
     match: PlatformMatch,
-    maxSeconds: number,
+    limit: RecordedLengthLimit | null,
     fresh: boolean,
   ): Promise<ServerPullOutcome> {
     const pull = await this.serverPull.probe(platform, match, fresh);
     return pull !== null
       ? { probe: ServerPullProbe.LIVE, videoId: pull.videoId }
-      : this.recordedFor(match, maxSeconds);
+      : this.recordedFor(match, limit);
   }
 
-  /** A recorded video within `maxSeconds` is RECORDED; longer is refused; unreadable stays UNREACHABLE. */
-  private async recordedFor(match: PlatformMatch, maxSeconds: number): Promise<ServerPullOutcome> {
+  /** A recorded video within the limit is RECORDED; longer is refused; unreadable stays UNREACHABLE. */
+  private async recordedFor(
+    match: PlatformMatch,
+    limit: RecordedLengthLimit | null,
+  ): Promise<ServerPullOutcome> {
     const unreachable = { probe: ServerPullProbe.UNREACHABLE, videoId: null };
-    if (maxSeconds === 0) return unreachable;
+    if (limit === null) return unreachable;
     const recorded = await this.recordedVideos.probe(match.watchUrl);
     if (recorded === null) return unreachable;
-    if (recorded.durationSeconds !== null && recorded.durationSeconds > maxSeconds) {
+    if (this.isOverLimit(recorded.durationSeconds, limit)) {
       throw new UnprocessableEntityException(LiveSourceErrorCode.RECORDED_TOO_LONG);
     }
     return {
@@ -169,6 +181,12 @@ export class SourcesService {
       durationSeconds: recorded.durationSeconds,
       portrait: recorded.portrait,
     };
+  }
+
+  private isOverLimit(durationSeconds: number | null, limit: RecordedLengthLimit): boolean {
+    if (limit.maxSeconds === 0) return true;
+    // A length the site does not report cannot be held to a plan's own cap.
+    return durationSeconds === null ? limit.cappedByPlan : durationSeconds > limit.maxSeconds;
   }
 
   /**

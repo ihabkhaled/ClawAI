@@ -297,7 +297,7 @@ describe('ThreadsGenerationClient', () => {
     expect((failure as ForbiddenException).getResponse()).toMatchObject({
       code: 'THREAD_GENERATION_NOT_IN_PLAN',
       statusCode: 403,
-      message: expect.stringContaining('web research, Judge and Critic review'),
+      message: expect.stringContaining('Thread generation is not available for your account'),
     });
   });
 

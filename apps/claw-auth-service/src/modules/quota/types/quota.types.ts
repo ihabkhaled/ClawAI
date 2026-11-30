@@ -4,7 +4,11 @@ import { type QuotaRejectionWindow } from '../../../common/enums/quota-rejection
 // (so the wire payload is unchanged), but Prisma models a native enum as a
 // string-literal union, which is not assignable to a TypeScript string enum.
 // Using the Prisma type here keeps the whole path cast-free.
-import { type FeatureUsageRecord, type PlanFeatureKey } from '../../../generated/prisma';
+import {
+  type FeatureUsageRecord,
+  type PlanFeatureKey,
+  type PlanFeatureWindow,
+} from '../../../generated/prisma';
 
 export type QuotaSnapshot = {
   dailyLimit: number;
@@ -199,6 +203,36 @@ export type FeatureReservationResult =
 // or the count that stopped it. A refusal is a value, never a throw.
 export type FeatureCapReservation =
   { held: true; record: FeatureUsageRecord } | { held: false; used: number };
+
+/** The run a reservation writes. */
+export type FeatureHoldInput = {
+  userId: string;
+  planId: string | null;
+  feature: PlanFeatureKey;
+  window: PlanFeatureWindow;
+  periodKey: string;
+  requestId: string;
+};
+
+/** One ceiling a new run must stay under: how many, and which of the user's runs count. */
+export type FeatureCap = {
+  limit: number;
+  /** What the refusal names. */
+  window: PlanFeatureWindow;
+  where: { periodKey?: string; window?: PlanFeatureWindow; planId?: { not: null } };
+};
+
+/** A cap with how many runs already count against it. */
+export type CountedFeatureCap = { cap: FeatureCap; used: number };
+
+export type FeatureCapsReservation =
+  { held: true; record: FeatureUsageRecord } | { held: false; used: number; cap: FeatureCap };
+
+/** The two plan columns that limit Thread generation (ADR-242). null = no cap, 0 = none. */
+export type ThreadAllowanceLimits = {
+  maxThreadGenerationsPerMonth: number | null;
+  maxThreadGenerationsLifetime: number | null;
+};
 
 export type ObservedFeatureUsageInput = {
   userId: string;

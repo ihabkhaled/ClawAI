@@ -400,6 +400,29 @@ function getBoolean(rec: Record<string, unknown>, key: string): boolean | undefi
  * `usage` instead of nesting it; both spellings are accepted, same as
  * `extractOpenAiCompatibleUsage`.
  */
+/**
+ * The audio parts of the prompt (`prompt_tokens_details.audio_tokens`, and its cached share in
+ * `cached_tokens_details.audio_tokens`). A part is clamped to its whole: more audio than prompt, or more cached
+ * audio than the cache or the audio, would under-charge. Absent stays absent.
+ */
+function readStreamAudioUsage(
+  record: Record<string, unknown>,
+  cached: number | undefined,
+): { audioPromptTokens?: number; cachedAudioPromptTokens?: number } {
+  const audio = readNestedCount(record, 'prompt_tokens_details', 'audio_tokens');
+  if (audio === undefined || audio <= 0) {
+    return {};
+  }
+  const audioPromptTokens = Math.min(audio, readCount(record, 'prompt_tokens') ?? audio);
+  const details = asRecord(record['prompt_tokens_details']);
+  const cachedAudio = readNestedCount(details ?? {}, 'cached_tokens_details', 'audio_tokens');
+  const cachedAudioPromptTokens = Math.min(cachedAudio ?? 0, cached ?? 0, audioPromptTokens);
+  return {
+    audioPromptTokens,
+    ...(cachedAudioPromptTokens > 0 ? { cachedAudioPromptTokens } : {}),
+  };
+}
+
 function readOpenAiStreamUsage(usage: Record<string, unknown>): NormalizedStreamFragment {
   // `usage` is already narrowed by the caller; re-wrapping it would only
   // reintroduce a nullable that every reader below would have to re-check.
@@ -409,6 +432,7 @@ function readOpenAiStreamUsage(usage: Record<string, unknown>): NormalizedStream
     readCount(record, 'prompt_cache_hit_tokens');
   const reasoning = readNestedCount(record, 'completion_tokens_details', 'reasoning_tokens');
   return {
+    ...readStreamAudioUsage(record, cached),
     kind: 'usage',
     promptTokens: readCount(record, 'prompt_tokens'),
     completionTokens: readCount(record, 'completion_tokens'),

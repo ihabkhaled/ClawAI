@@ -34,17 +34,11 @@ export const LIVE_METER_FAILURE_LIMIT = 3;
 export const LIVE_METER_FAILURE_KEY_PREFIX = 'live:meterfail:';
 export const LIVE_METER_FAILURE_TTL_SECONDS = 3600;
 
-/** How long a replica trusts a user's resolved plan slug. */
+/** How old a plan answer billing prices a block with, before it asks again. */
 export const LIVE_PLAN_CACHE_MS = 60_000;
-
-/** Upper bound on cached plan slugs per replica. */
-export const LIVE_PLAN_CACHE_MAX_ENTRIES = 5000;
 
 /** Reason carried on a CREDITS_REQUIRED status when the session's spending cap is reached. */
 export const LIVE_SPENDING_CAP_REASON = 'SPENDING_CAP';
 
 /** Prisma unique-constraint violation code (idempotency key already used). */
 export const PRISMA_UNIQUE_VIOLATION = 'P2002';
-
-/** Nest injection token for the EntitlementsAdapter used to resolve the plan slug. */
-export const LIVE_ENTITLEMENTS_ADAPTER = Symbol('LIVE_ENTITLEMENTS_ADAPTER');

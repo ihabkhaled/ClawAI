@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 
 import { LiveHistoryErrorCode } from '../../../common/enums/live-history-error-code.enum';
+import { LiveAccessService } from '../../access/services/live-access.service';
 import { HistoryRepository } from '../../history/repositories/history.repository';
 import { LivePolicyService } from '../../policy/services/live-policy.service';
 import { EnhanceModelClient } from '../clients/enhance-model.client';
@@ -35,9 +36,13 @@ export class EnhanceService {
     private readonly rates: ModelRateClient,
     private readonly model: EnhanceModelClient,
     private readonly policy: LivePolicyService,
+    private readonly access: LiveAccessService,
   ) {}
 
-  /** `confirm=false` quotes the cost; `confirm=true` runs the call on the user's own wallet. */
+  /**
+   * `confirm=false` quotes the cost; `confirm=true` runs the call on the user's own wallet. Both are
+   * new work and need Live access; a stored answer is the user's own and is always given back.
+   */
   async enhance(
     userId: string,
     eventId: string,
@@ -59,6 +64,7 @@ export class EnhanceService {
       const existing = await this.repository.findByRequestId(requestId);
       if (existing !== null) return this.replay(existing, eventId);
     }
+    await this.access.requireNewWork(userId, await this.policy.active());
     const prompt = buildEnhancePrompt(resolved.event);
     const estimate = await this.estimate(resolved.ref, prompt.systemPrompt, prompt.userPrompt);
     if (!body.confirm) {

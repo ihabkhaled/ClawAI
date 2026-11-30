@@ -629,3 +629,11 @@ not confirmed with a live Gemini cache hit.
 
 file-service transcription forwards both audio counts since 2026-11-30. Before that its Gemini adapter
 dropped them, so a settlement on reported usage priced the audio at the text input rate.
+
+## Long-prompt price tier (2026-11-30)
+
+`ModelRateClient` keeps the four `longContext*` rate fields (defaulted to null, so an older routing-service or cache
+entry still parses). Reserve and finalize price through the shared calculator, which holds at the tier from 80% of the
+threshold and settles at the tier above it. Mechanism and residual risk:
+[routing service guide](../04-backend/service-guide-routing.md#long-prompt-price-tier-2026-11-30). Pinned by
+`credit-long-context.spec.ts`.

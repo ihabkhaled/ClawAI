@@ -1,18 +1,14 @@
-import { Controller, Get, UseFilters, UseGuards } from '@nestjs/common';
+import { Controller, Get, UseFilters } from '@nestjs/common';
 import { CurrentUser } from '@claw/shared-auth';
-import { PermissionGuard, RequirePermissions } from '@claw/shared-entitlements';
-import {
-  type AuthenticatedUser,
-  type HighlightConfigResponse,
-  Permission,
-} from '@claw/shared-types';
+import { type AuthenticatedUser, type HighlightConfigResponse } from '@claw/shared-types';
 
 import { HighlightErrorFilter } from '../../shared/filters/highlight-error.filter';
 import { HighlightConfigService } from '../services/highlight-config.service';
 
-/** Answers while the feature is off: the frontend decides from it what to show. */
-@UseGuards(PermissionGuard)
-@RequirePermissions(Permission.HIGHLIGHTS_USE)
+/**
+ * Answers while the feature is off and to a caller without access: the frontend decides from it
+ * what to show. No permission on the route.
+ */
 @UseFilters(HighlightErrorFilter)
 @Controller('highlights')
 export class HighlightConfigController {

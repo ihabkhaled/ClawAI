@@ -27,6 +27,8 @@ export type InternalGenerateArgs = InternalGenerateRequest & {
   threadJobBudgetId?: string;
   /** Whether a reasoning model may think first. Absent means it may not. */
   thinking?: boolean;
+  /** ClawAI pays this call: see `INTERNAL_GENERATE_PLATFORM_PAID_SURFACES`. */
+  platformPaid?: boolean;
 };
 
 export type InternalGenerateResponse = {
@@ -53,6 +55,11 @@ export type InternalGenerateResponse = {
    * that failed, and `0` is a real value. Never an estimate.
    */
   costMicroUsd?: number;
+  /**
+   * `true` only when the platform paid: no user quota and no wallet moved. `costMicroUsd` is then never
+   * sent; the caller prices the measured token counts with its own rate to book the platform's spend.
+   */
+  platformPaid?: true;
 };
 
 /** What the controller hands the stream runner besides the request. */

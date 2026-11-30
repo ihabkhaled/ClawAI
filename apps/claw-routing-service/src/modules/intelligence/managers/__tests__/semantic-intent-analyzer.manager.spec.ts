@@ -222,11 +222,11 @@ describe('SemanticIntentAnalyzerManager', () => {
         status: 200,
         data: { response: validAnalysisJson },
       });
-      await manager.analyze(makeInput({ routingMode: 'PRIVACY_FIRST' as never }));
+      await manager.analyze(makeInput({ routingMode: 'HIGH_REASONING' as never }));
       const promptCall = mockedHttpRequest.mock.calls[0];
       expect(promptCall).toBeDefined();
       const prompt = promptCall?.[0].body.prompt as string;
-      expect(prompt).toContain('Routing mode: PRIVACY_FIRST');
+      expect(prompt).toContain('Routing mode: HIGH_REASONING');
     });
 
     it('lists keyword hints with their confidence boost and categories', async () => {

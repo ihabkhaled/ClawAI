@@ -65,6 +65,11 @@ export class UserRoleRepository {
     });
   }
 
+  /** The role an account holds right now, with its grants. Read-only, no locks. */
+  describeAccount(role: UserRole, roleId: string | null): Promise<AssignedRole> {
+    return this.describeCurrent(this.prisma, role, roleId);
+  }
+
   private async lockAndReadTarget(
     tx: Prisma.TransactionClient,
     selection: RoleSelection,

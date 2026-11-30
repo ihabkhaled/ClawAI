@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { formatPublicationSchema } from '../dto/format-publication.dto';
 import { PublicationFormatService } from '../services/publication-format.service';
+import { allowedAccess } from '../../generation-access/__tests__/access.fixture';
 
 const citations = [{ evidenceId: 'a1b2c3d4', url: 'https://example.com/a' }];
 const target = {
@@ -44,7 +45,11 @@ function make(
           },
         ),
   };
-  const service = new PublicationFormatService(passes as never, generation as never);
+  const service = new PublicationFormatService(
+    passes as never,
+    generation as never,
+    allowedAccess(),
+  );
   return { service, passes, generation };
 }
 

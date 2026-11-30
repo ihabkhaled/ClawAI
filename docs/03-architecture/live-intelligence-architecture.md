@@ -55,7 +55,7 @@ only, never a network call**, except the Twitch server-pull probe when the polic
   microphone instead (`getUserMedia`, echo cancellation / noise suppression / auto gain OFF) and posts the same chunks.
   Frontend only (`utilities/live-capture.utility.ts`, source picked by `pickLiveCaptureSource()`).
 - **Server pull (batch 3 Twitch, batch 4 every platform but Discord):** `services/server-pull-resolver.service.ts`
-  resolves a `ResolvedPull` (playlist + host suffixes). Twitch with `LIVE_TWITCH_CLIENT_ID`: the anonymous playback
+  resolves a `ResolvedPull` (playlist + host suffixes). Twitch with a client id (policy `twitchClientId`, else `LIVE_TWITCH_CLIENT_ID`): the anonymous playback
   token (honouring `forbidden`) and the usher master playlist. Everything else: `yt-dlp` (argv only, generic extractor
   off, 30 s, only an https HLS result) on the canonical watch URL; the pin is the result's registrable domain. Results
   are cached 60 s; link-only platforms are probed too (live → `SERVER_PULL` with no embed). Resolve probes it when the
@@ -179,6 +179,17 @@ the run's events intersected with the user's coverage — never retroactive.
 - Admission control: `maxActiveStreams`, per-user concurrent sessions, and a global daily provider
   budget; at 80 % new runs are refused (`CAPACITY`), at 100 % active runs stop.
 
+## 6a. Access and per-plan limits (2026-11-30)
+
+The one feature-access rule (ADR-242) gates resolve, session create, approve-credits, language and mode change,
+Enhance, and a running session's heartbeat and audio; history, events, export, delete and close are open to the owner.
+New work asks auth every time (503 `FEATURE_ACCESS_UNAVAILABLE` when it cannot); a running session keeps its last good
+answer for at most 5 minutes. A heartbeat that finds access gone settles and detaches (`ACCESS_REVOKED`). An unknown
+plan is never priced: settlement is deferred (section 6 never uses `defaultPlan` for a failed lookup). A plan row may
+set `recordedVideoMaxSeconds` and `maxConcurrentSessions` (absent = the platform-wide value); the session limit is
+re-checked inside the insert under a per-user lock. `PUT /admin/policy` takes `baseVersion` (stale = 409). Refusal
+bodies and the full contract: [service-guide-live](../04-backend/service-guide-live.md).
+
 ## 7. Data model (`claw_live`)
 
 `LiveStream` (`platform LivePlatform?`), `LiveProcessingRun` (`captureSessionId String?`), `LiveTranscriptSegment (runId, seq) @unique`,
@@ -225,6 +236,8 @@ behind when the last viewer's session ended after the run did.
 | `GET/PUT /admin/policy`, `POST /admin/policy/rollback`  | versioned policy                                                        |
 | `GET /streams/:id/hls/*`                                | same-origin HLS proxy (session-bound; HLS and FIXTURE only)             |
 | `POST /sessions/:id/audio`                              | browser capture: one raw `audio/wav` tab-audio chunk → `202`            |
+| `GET /config`                                           | `{ featureAvailable, accessAllowed, reason, limits }`, a denial too     |
+| `GET /admin/users/:userId/usage` (ADMIN_LIVE_MANAGE)    | one user: plan, decision, limits, open sessions, months, charges        |
 
 SSE event types: `caption`, `caption_translation`, `card`, `card_version`, `highlight`, `status`
 (any `LiveStatusCode`: run-wide `ANALYZING`, `DELAYED`, `RECOVERING`, `ENDED`, `CAPACITY`; session-scoped
@@ -259,7 +272,7 @@ pattern of chat-service `CHAT_STREAM_PUBLISH_SCRIPT`).
 | `GET /admin/overview`                                                 | `days` 1, 7 or 30 (default 1)                                                                                                                     | `{ windowDays, activeRuns: [{ runId, sourceKind, title, status, mode, viewers, startedAt, lastCommitAt, lagSeconds, failureCode, leaseOwner }], totals: { activeRuns, activeViewers, runsFailed, delayedRuns }, ai: { sttP50Ms, sttP95Ms, summaryP50Ms, summaryP95Ms, translationP95Ms, visionCalls, retryOrFailureRate, uncertainSegments }, money: { providerCostMicroUsd, revenueMicroUsd, grossMarginMicroUsd, … } }`                                                                                                                                                                                                                                    |
 | `POST /admin/runs/:runId/stop`                                        | —                                                                                                                                                 | `{ runId, status }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `GET /admin/policy`                                                   | —                                                                                                                                                 | `{ active: PolicyVersion\|null, versions: PolicyVersion[] }`, `PolicyVersion = { version, active, config, note, createdBy, createdAt }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `PUT /admin/policy`, `POST /admin/policy/rollback`                    | `{ config, note? }` / `{ version, note? }` (`note` 1..500 chars when present; omit when blank)                                                    | the new `PolicyVersion`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `PUT /admin/policy`, `POST /admin/policy/rollback`                    | `{ config, note?, baseVersion? }` / `{ version, note? }` (`note` 1..500 chars when present; omit when blank)                                      | the new `PolicyVersion`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 ## 10. Targets (benchmarks required, not guarantees)
 

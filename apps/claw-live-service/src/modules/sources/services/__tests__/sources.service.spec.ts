@@ -415,6 +415,36 @@ describe('SourcesService', () => {
       ).rejects.toThrow('LIVE_RECORDED_TOO_LONG');
     });
 
+    const reel = 'https://www.facebook.com/reel/4620908104798158';
+
+    it('applies the caller’s plan length instead of the platform-wide one', async () => {
+      recorded(601);
+      await expect(
+        service.resolve(reel, 'u1', { maxSeconds: 600, cappedByPlan: true }),
+      ).rejects.toThrow('LIVE_RECORDED_TOO_LONG');
+      recorded(20_000);
+      await expect(
+        service.resolve(reel, 'u1', { maxSeconds: 21_600, cappedByPlan: false }),
+      ).resolves.toMatchObject({ capability: LiveCapability.RECORDED });
+    });
+
+    it('refuses every recorded video to a plan whose length is 0', async () => {
+      recorded(30);
+      await expect(
+        service.resolve(reel, 'u1', { maxSeconds: 0, cappedByPlan: true }),
+      ).rejects.toThrow('LIVE_RECORDED_TOO_LONG');
+    });
+
+    it('refuses an unreported length only to a plan capped below the platform-wide one', async () => {
+      recorded(null as never);
+      await expect(
+        service.resolve(reel, 'u1', { maxSeconds: 600, cappedByPlan: true }),
+      ).rejects.toThrow('LIVE_RECORDED_TOO_LONG');
+      await expect(
+        service.resolve(reel, 'u1', { maxSeconds: 10_800, cappedByPlan: false }),
+      ).resolves.toMatchObject({ capability: LiveCapability.RECORDED });
+    });
+
     it('never probes for a recorded video when the policy turns them off (0)', async () => {
       recorded(60, 0);
       const result = await service.resolve('https://www.facebook.com/reel/4620908104798158', 'u1');

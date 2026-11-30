@@ -8,6 +8,7 @@ import {
 
 import { ThreadGenerationErrorCode } from '../../../common/enums/thread-generation-error-code.enum';
 import { codedErrorBody } from '../../../common/utilities/coded-error-body.utility';
+import { ThreadGenerationAccessService } from '../../generation-access/services/thread-generation-access.service';
 import {
   MIN_PUBLICATION_CRITIC_SCORE,
   MIN_PUBLICATION_JUDGE_SCORE,
@@ -30,7 +31,8 @@ import { PublicationLifecycleService } from './publication-lifecycle.service';
 /**
  * The owner's two ways past a sensitive-details block (2026-11-29): hide only the flagged values,
  * or consent to publish the ones that may be consented to. A draft that had already passed the
- * review is approved at once; one never reviewed goes through the ordinary paid review.
+ * review is approved at once; one never reviewed goes through the ordinary paid review, which only
+ * a caller who may create Threads can start.
  */
 @Injectable()
 export class PublicationSafetyResolutionService {
@@ -39,6 +41,7 @@ export class PublicationSafetyResolutionService {
   constructor(
     private readonly safety: PublicationSafetyRepository,
     private readonly lifecycle: PublicationLifecycleService,
+    private readonly access: ThreadGenerationAccessService,
   ) {}
 
   async resolve(
@@ -114,6 +117,9 @@ export class PublicationSafetyResolutionService {
       judgeScore >= MIN_PUBLICATION_JUDGE_SCORE &&
       criticScore >= MIN_PUBLICATION_CRITIC_SCORE;
     if (!passed) {
+      // A never-reviewed draft needs a paid review: ask before the consents are stored. A reviewed
+      // draft below calls no model, so hiding or consenting stays open to every owner.
+      await this.access.assertCanGenerate(ownerId);
       await this.safety.addConsents(publicationId, ownerId, consents);
       const { capMicroUsd, idempotencyKey, correlationId } = input;
       const edited = await this.lifecycle.editRevision(publicationId, ownerId, {

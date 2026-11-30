@@ -1,20 +1,12 @@
-import {
-  type ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import {
   ENTITLEMENTS_ADAPTER,
   type EntitlementsAdapter,
-  hasPlanFeature,
   type UserEntitlements,
 } from '@claw/shared-entitlements';
 
 import type { RetryThreadGenerationDto } from '../dto/retry-thread-generation.dto';
 import type { StartThreadGenerationDto } from '../dto/start-thread-generation.dto';
-import { THREAD_REQUIRED_FEATURES } from '../constants/generation-preflight.constants';
 import type { CostClassIndex } from '../types/model-cost-class.types';
 import type {
   ModelRef,
@@ -22,8 +14,6 @@ import type {
   StoredGenerationSelections,
 } from '../types/generation-preflight.types';
 import {
-  allowanceUnavailableDenial,
-  assertGenerationPermitted,
   assertModelsKnown,
   assertModelsOnPlan,
   assertSpendCapAllowed,
@@ -32,8 +22,6 @@ import {
   countFallbacks,
   distinctModelRefs,
   isFallbackOnPlan,
-  isNotInPlanDenial,
-  missingFeaturesDenial,
   modelKey,
   retrySpendCapMicroUsd,
   withUsableFallbacks,
@@ -44,8 +32,9 @@ import { ModelCostClassClient } from './model-cost-class.client';
 
 /**
  * Refuses a generation that cannot succeed before any job, budget or model call exists:
- * a spend cap below the minimum, a role without permission, a model the catalog does not know
- * and a model the caller's plan does not include. It reads the catalog and the plan only; it
+ * a spend cap below the minimum, a model the catalog does not know and a model the caller's plan
+ * does not include. Whether the caller may create at all is decided before it, by
+ * `ThreadGenerationAccessService` (ADR-242). It reads the catalog and the plan only; it
  * never calls a paid model. A start and a retry check the same things (ADR-176); a start drops an
  * unusable fallback instead of refusing, because its request can still be changed before queueing.
  */
@@ -76,7 +65,6 @@ export class GenerationPreflightService {
       this.loadEntitlements(ownerId),
       this.loadKnownKeys(roles),
     ]);
-    assertGenerationPermitted(entitlements);
     const primaries = roles.filter((role) => !role.isFallback);
     assertModelsKnown(primaries, knownKeys);
     const known = withUsableFallbacks(input, (fallback) => knownKeys.has(modelKey(fallback)));
@@ -111,28 +99,6 @@ export class GenerationPreflightService {
     );
   }
 
-  /**
-   * The budget step answers every refusal with the same 403. When the preflight above already
-   * proved the permission and the models, the plan itself is read again to say which of the two
-   * it was: a feature the plan lacks, or an allowance that is used up or held by a generation
-   * that is still running. Any other error answers null: keep it as it is.
-   */
-  async explainBudgetDenial(ownerId: string, error: unknown): Promise<ForbiddenException | null> {
-    if (!isNotInPlanDenial(error)) return null;
-    let entitlements: UserEntitlements;
-    try {
-      entitlements = await this.loadEntitlements(ownerId);
-    } catch {
-      return null;
-    }
-    const missing = THREAD_REQUIRED_FEATURES.filter(
-      ({ feature }) => !hasPlanFeature(entitlements, feature),
-    ).map(({ label }) => label);
-    return missing.length === 0
-      ? allowanceUnavailableDenial()
-      : missingFeaturesDenial(entitlements.plan?.name ?? 'current', missing);
-  }
-
   private async assertCanRun(
     ownerId: string,
     roles: readonly PreflightRole[],
@@ -143,7 +109,6 @@ export class GenerationPreflightService {
       this.loadEntitlements(ownerId),
       this.loadKnownKeys(roles),
     ]);
-    assertGenerationPermitted(entitlements);
     // A name the catalog has never heard of is reported as that, not as "not on your plan".
     assertModelsKnown(roles, knownKeys);
     // A cost-class plan decides by each model's price band, so the band is read from routing-service

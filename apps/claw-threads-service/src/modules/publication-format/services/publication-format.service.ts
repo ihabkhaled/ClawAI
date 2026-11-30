@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { ThreadFormatPreview } from '@claw/shared-types';
 
+import { ThreadGenerationAccessService } from '../../generation-access/services/thread-generation-access.service';
 import { codedErrorBody } from '../../../common/utilities/coded-error-body.utility';
 import {
   FORMAT_ALREADY_PRETTY_CODE,
@@ -35,6 +36,7 @@ export class PublicationFormatService {
   constructor(
     private readonly passes: FormatPassRepository,
     private readonly generation: ThreadsFormatClient,
+    private readonly access: ThreadGenerationAccessService,
   ) {}
 
   async preview(
@@ -53,6 +55,8 @@ export class PublicationFormatService {
         ),
       );
     }
+    // A formatting pass is generated text: refused before one of the day's passes is reserved.
+    await this.access.assertCanGenerate(ownerId);
     const reservation = await this.passes.reserve({
       publicationId,
       ownerId,

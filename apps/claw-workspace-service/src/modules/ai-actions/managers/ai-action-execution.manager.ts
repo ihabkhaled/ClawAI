@@ -20,6 +20,9 @@ import { buildAiActionPrompt, combineSystemAndUser } from '../utilities/ai-actio
 import { callCloudGenerate } from '../utilities/cloud-generation-client.utility';
 import { describeUpstreamFailure } from '../utilities/upstream-failure.utility';
 import { callOllamaGenerate } from '../utilities/ollama-generation-client.utility';
+import { tokenQuotaRefusalCode } from '../utilities/token-quota.utility';
+import { TOKEN_QUOTA_MESSAGE_KEY } from '../constants/token-quota.constants';
+import { LocalGenerationMeterManager } from './local-generation-meter.manager';
 
 import { AutoRouterManager } from './auto-router.manager';
 import { ModelCatalogResolverManager } from './model-catalog-resolver.manager';
@@ -32,6 +35,7 @@ export class AiActionExecutionManager {
     private readonly router: AutoRouterManager,
     private readonly resolver: ModelCatalogResolverManager,
     private readonly automationPreferences: AutomationPreferenceService,
+    private readonly localMeter: LocalGenerationMeterManager,
   ) {}
 
   async run(input: RunAiActionInput): Promise<AiActionResult> {
@@ -81,6 +85,8 @@ export class AiActionExecutionManager {
           outputTokens: generation.outputTokens,
         };
       } catch (error) {
+        // A used-up allowance refuses every model alike: say so, with the code, and try no other.
+        this.rethrowQuotaRefusal(error);
         lastError = error instanceof Error ? error : new Error(String(error));
         this.logger.warn(
           `run: ${model.provider}/${model.model} failed — ${lastError.message} — trying next`,
@@ -102,6 +108,13 @@ export class AiActionExecutionManager {
         upstreamCode: describeUpstreamFailure(lastError).code,
       },
     );
+  }
+
+  private rethrowQuotaRefusal(error: unknown): void {
+    const code = tokenQuotaRefusalCode(error);
+    if (code !== null) {
+      throw new BusinessException(TOKEN_QUOTA_MESSAGE_KEY, code, HttpStatus.TOO_MANY_REQUESTS);
+    }
   }
 
   // Builds a one-line, user-readable explanation of why the AI call failed.
@@ -178,8 +191,8 @@ export class AiActionExecutionManager {
   /**
    * One attempt against one model.
    *
-   * The local (Ollama) branch runs on the operator's own hardware and is never
-   * metered. The cloud branch hands `userId` to chat-service, which takes the
+   * The local (Ollama) branch runs on the operator's own hardware: no credit, but
+   * its tokens are checked and counted on the user's allowance. The cloud branch hands `userId` to chat-service, which takes the
    * PAYG reservation around the provider call it owns — the meter is NOT invoked
    * here, because a second hold on the same provider call would charge this
    * action twice (D5).
@@ -197,12 +210,14 @@ export class AiActionExecutionManager {
     const config = AppConfig.get();
     if (model.provider === AI_ACTION_FALLBACK_LOCAL_PROVIDER) {
       const prompt = combineSystemAndUser(systemPrompt, userPrompt);
-      const result = await callOllamaGenerate({
-        baseUrl: config.OLLAMA_SERVICE_URL,
-        model: model.model,
-        prompt,
-        timeoutMs: config.AI_ACTION_REQUEST_TIMEOUT_MS,
-      });
+      const result = await this.localMeter.run({ userId, model: model.model, prompt }, async () =>
+        callOllamaGenerate({
+          baseUrl: config.OLLAMA_SERVICE_URL,
+          model: model.model,
+          prompt,
+          timeoutMs: config.AI_ACTION_REQUEST_TIMEOUT_MS,
+        }),
+      );
       return {
         content: result.content,
         inputTokens: result.promptEvalCount,

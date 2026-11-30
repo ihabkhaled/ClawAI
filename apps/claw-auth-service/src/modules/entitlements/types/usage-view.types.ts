@@ -50,6 +50,8 @@ export type UsagePlanLimits = {
   dailyTokenQuota: number | null;
   weeklyTokenQuota: number | null;
   monthlyTokenQuota: number | null;
+  maxThreadGenerationsPerMonth: number | null;
+  maxThreadGenerationsLifetime: number | null;
 };
 
 export type UsageDateRange = {

@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 
 import { SourcesModule } from '../../sources/sources.module';
 import { HIGHLIGHT_DATA_ROOT } from '../contracts/constants/highlight-storage.constants';
+import { HighlightAccessService } from '../shared/services/highlight-access.service';
 import {
   HIGHLIGHT_MEDIA_TOOL_PORT,
   HIGHLIGHT_MEDIA_WORKSPACE_PORT,
@@ -49,6 +50,7 @@ import { HighlightSourceProbeService } from './services/highlight-source-probe.s
     HighlightMediaToolService,
     HighlightMediaWorkspaceService,
     HighlightSourceProbeService,
+    HighlightAccessService,
     HighlightProbeRouteService,
     HighlightPreflightStageService,
     HighlightAcquireStageService,

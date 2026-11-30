@@ -549,6 +549,29 @@ thousands of small generated texts) and a 200,000-character hostile test that mu
   price, and the image output price is up to 20 times it. A model with no row stays unpriced, so it is refused. A row
   published before this change stays until an administrator retires or corrects it.
 - **Cached audio rate**: `cachedAudioInputPerMillionMicroUsd` (migration `20261130120000_add_cached_audio_input_rate`,
-  NULL = the cached input rate, then the input rate). Same carry-over rules as every rate. No seed sets it and no
-  price was changed. Rate-card figures for an administrator are in
+  NULL = the cached input rate, then the input rate). Same carry-over rules as every rate. Seed v20 sets it for
+  Gemini 2.5 Flash-Lite, 3.1 Flash-Lite and 3 Flash preview. Rate-card figures are in
   [the routing service guide](../../docs/04-backend/service-guide-routing.md#price-correctness-2026-11-30).
+
+## Long-prompt tier and cost seed v20 (2026-11-30)
+
+[Guide](../../docs/04-backend/service-guide-routing.md#long-prompt-price-tier-2026-11-30) ·
+[before/after table](../../docs/changes/2026-11-30-production-price-corrections.md).
+
+- Four nullable `longContext*` columns. Settlement and hold both go through `@claw/shared-utilities`; never price a
+  prompt from the base columns by hand.
+- A price correction is a row in `model-cost-seed-corrections.constants.ts` plus a seed version bump. It supersedes
+  only an active `SEED` row and **never lowers a cost class**.
+- Raising a media row's class removes the model from the image, video and speech tools of Free and Starter
+  (chat-service filters media candidates by cost class). That is an owner decision, not a price fix.
+- A rate is also looked up under the decorated id (`models/<id>`), last. Add no other way to reach another row.
+
+## Privacy-first never uses a cloud model (2026-11-30)
+
+[Behaviour](../../docs/03-architecture/routing-engine.md#privacy_first).
+
+- Never add a cloud entry, fallback or substitute to a `PRIVACY_FIRST` decision. No local model: refuse with
+  `RoutingRefusalCode.PRIVACY_FIRST_NO_LOCAL_MODEL`.
+- Anything that runs after the decision (calibration, plan gate, shadow analyzers, replay) must check
+  `mustStayOnPremise` (`utilities/local-only-routing.utility.ts`) before it may touch the prompt or the pick.
+- "A local model" excludes `:cloud` / `-cloud` tags, and is read fresh from the installed list.

@@ -15,6 +15,16 @@ export const PRISMA_TO_SHARED_COST_CLASS: Record<CostClass, ModelCostClass> = {
   [CostClass.ULTRA]: ModelCostClass.ULTRA,
 };
 
+// Cheapest to dearest. A seeded correction may raise a row's class, never lower it:
+// lowering would give a plan a model it did not have.
+export const COST_CLASSES_CHEAPEST_FIRST: readonly CostClass[] = [
+  CostClass.FREE,
+  CostClass.CHEAP,
+  CostClass.STANDARD,
+  CostClass.PREMIUM,
+  CostClass.ULTRA,
+];
+
 // Local providers whose compute is not billed per token by an upstream vendor.
 // Their cost comes from the platform's own hardware configuration instead.
 export const LOCAL_COST_PROVIDERS: ReadonlyArray<string> = ['OLLAMA', 'LLAMACPP'];

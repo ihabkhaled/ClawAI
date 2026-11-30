@@ -8,10 +8,8 @@ import {
   Param,
   Post,
   UseFilters,
-  UseGuards,
 } from '@nestjs/common';
 import { CurrentUser } from '@claw/shared-auth';
-import { PermissionGuard, RequirePermissions } from '@claw/shared-entitlements';
 import {
   type AuthenticatedUser,
   type HighlightYoutubeAccountsResponse,
@@ -19,7 +17,6 @@ import {
   type HighlightYoutubeOauthCompleteRequest,
   type HighlightYoutubeOauthStartRequest,
   type HighlightYoutubeOauthStartResponse,
-  Permission,
 } from '@claw/shared-types';
 import { Throttle } from '@nestjs/throttler';
 
@@ -34,9 +31,10 @@ import {
 import { HighlightYoutubeAccountService } from '../services/highlight-youtube-account.service';
 import { HighlightYoutubeConnectService } from '../services/highlight-youtube-connect.service';
 
-/** The caller's own YouTube channels. The browser never receives a Google token. */
-@UseGuards(PermissionGuard)
-@RequirePermissions(Permission.HIGHLIGHTS_USE)
+/**
+ * The caller's own YouTube channels. The browser never receives a Google token. Connecting is new
+ * work (gated in its service); listing and disconnecting are always open to the owner.
+ */
 @UseFilters(HighlightErrorFilter)
 @Controller('highlights/youtube')
 export class HighlightYoutubeAccountsController {

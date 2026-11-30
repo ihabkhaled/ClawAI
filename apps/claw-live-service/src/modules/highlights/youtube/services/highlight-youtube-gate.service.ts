@@ -1,9 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import {
-  HighlightErrorCode,
-  type HighlightPolicyConfig,
-  HighlightYoutubeAvailability,
-} from '@claw/shared-types';
+import { HighlightErrorCode, HighlightYoutubeAvailability } from '@claw/shared-types';
 
 import { HIGHLIGHT_YOUTUBE_SOURCE_PLATFORM } from '../../contracts/constants/highlight-policy.constants';
 import { HIGHLIGHT_POLICY_PORT } from '../../contracts/constants/highlight-tokens.constants';
@@ -38,16 +34,20 @@ export class HighlightYoutubeGateService {
       : HighlightYoutubeAvailability.AVAILABLE;
   }
 
-  /** The gate for new publishing: connect, publish, retry and visibility. */
+  /**
+   * The gate for new publishing: connect, publish, retry and visibility. Missing keys are said
+   * first: until an administrator enters them, uploading is waiting for keys, not switched off.
+   */
   async requirePublishing(): Promise<HighlightPublishingGate> {
     const { config } = await this.policy.active();
-    const refusal = this.policyRefusal(config);
-    if (refusal !== null) throw new HighlightError(refusal);
+    if (!config.featureEnabled || config.killSwitch) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_FEATURE_DISABLED);
+    }
     const credentials = await this.app.credentials();
     if (credentials === null) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_YOUTUBE_NOT_CONFIGURED);
     }
-    if (!credentials.enabled) {
+    if (!config.uploadsEnabled || !credentials.enabled) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_YOUTUBE_UPLOADS_DISABLED);
     }
     return { policy: config, credentials };
@@ -61,12 +61,5 @@ export class HighlightYoutubeGateService {
       if (!(error instanceof HighlightError)) this.logger.warn('publishing gate could not be read');
       return null;
     }
-  }
-
-  private policyRefusal(config: HighlightPolicyConfig): HighlightErrorCode | null {
-    if (!config.featureEnabled || config.killSwitch) {
-      return HighlightErrorCode.HIGHLIGHT_FEATURE_DISABLED;
-    }
-    return config.uploadsEnabled ? null : HighlightErrorCode.HIGHLIGHT_YOUTUBE_UPLOADS_DISABLED;
   }
 }

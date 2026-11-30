@@ -207,14 +207,6 @@ describe('GenerationPreflightService.assertCanRetry (D-01)', () => {
     ).rejects.toMatchObject({ response: { code: 'THREAD_SPEND_CAP_TOO_LOW' } });
   });
 
-  it('refuses an owner who no longer has the permission', async () => {
-    const { service } = setup({ ent: entitlements({ permissions: [] }) });
-
-    await expect(service.assertCanRetry('owner-1', stored, retryInput)).rejects.toMatchObject({
-      response: { code: 'THREAD_GENERATION_NOT_PERMITTED' },
-    });
-  });
-
   it('fails closed when the plan cannot be read', async () => {
     const { service, adapter } = setup();
     adapter.getEntitlements.mockRejectedValue(new Error('down'));
@@ -240,77 +232,5 @@ describe('GenerationPreflightService.assertCanRetry (D-01)', () => {
     );
 
     expect(catalog.isKnown).not.toHaveBeenCalledWith({ provider: 'X', model: 'y' });
-  });
-});
-
-describe('GenerationPreflightService.explainBudgetDenial (D-09)', () => {
-  const notInPlan = new ForbiddenException({
-    message: 'generic',
-    code: 'THREAD_GENERATION_NOT_IN_PLAN',
-    statusCode: 403,
-  });
-
-  it('says the allowance is used up when the plan has every feature', async () => {
-    const { service } = setup();
-
-    const explained = await service.explainBudgetDenial('owner-1', notInPlan);
-
-    expect(explained?.getResponse()).toMatchObject({
-      code: 'THREAD_GENERATION_ALLOWANCE_UNAVAILABLE',
-      statusCode: 403,
-    });
-    expect(JSON.stringify(explained?.getResponse())).toMatch(/allowance is used up/u);
-    expect(JSON.stringify(explained?.getResponse())).not.toMatch(/does not include/u);
-  });
-
-  it('names the features a plan really lacks', async () => {
-    const base = entitlements();
-    const { service } = setup({
-      ent: {
-        ...base,
-        plan: base.plan
-          ? {
-              ...base.plan,
-              featureGates: gates({ allowJudgeMode: false, allowCriticReview: false }),
-            }
-          : null,
-      },
-    });
-
-    const explained = await service.explainBudgetDenial('owner-1', notInPlan);
-
-    expect(explained?.getResponse()).toMatchObject({
-      code: 'THREAD_GENERATION_NOT_IN_PLAN',
-      missingFeatures: 'Judge review, Critic review',
-    });
-    expect(JSON.stringify(explained?.getResponse())).toMatch(/Free plan does not include/u);
-  });
-
-  it('says not in plan when the account has no plan at all', async () => {
-    const { service } = setup({ ent: entitlements({ plan: null }) });
-
-    const explained = await service.explainBudgetDenial('owner-1', notInPlan);
-
-    expect(explained?.getResponse()).toMatchObject({ code: 'THREAD_GENERATION_NOT_IN_PLAN' });
-  });
-
-  it('leaves any other error alone and does not read the plan', async () => {
-    const { service, adapter } = setup();
-
-    await expect(service.explainBudgetDenial('owner-1', new Error('boom'))).resolves.toBeNull();
-    await expect(
-      service.explainBudgetDenial('owner-1', new ForbiddenException('other 403')),
-    ).resolves.toBeNull();
-    await expect(
-      service.explainBudgetDenial('owner-1', new BadRequestException('bad')),
-    ).resolves.toBeNull();
-    expect(adapter.getEntitlements).not.toHaveBeenCalled();
-  });
-
-  it('keeps the original answer when the plan cannot be read', async () => {
-    const { service, adapter } = setup();
-    adapter.getEntitlements.mockRejectedValue(new Error('down'));
-
-    await expect(service.explainBudgetDenial('owner-1', notInPlan)).resolves.toBeNull();
   });
 });

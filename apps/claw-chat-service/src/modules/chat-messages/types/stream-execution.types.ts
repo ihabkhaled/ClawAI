@@ -51,6 +51,8 @@ export type StreamExecutionResult = {
   // F093: prompt tokens written into the provider's cache, for the PAYG finalize.
   cacheCreationPromptTokens?: number;
   reasoningTokens?: number;
+  audioPromptTokens?: number;
+  cachedAudioPromptTokens?: number;
   finishReason?: string;
   cancelled: boolean;
   // Native tool calls, in the raw shape the stream's own protocol produced.
