@@ -22,6 +22,8 @@ const user: AdminUser = {
   registrationIp: '41.33.1.1',
   registrationCountryCode: 'EG',
   lastSeenAt: null,
+  onlineClients: [],
+  clientPresence: [],
   presence: PresenceState.OFFLINE,
   isBanned: false,
   banPermanent: false,

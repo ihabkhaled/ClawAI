@@ -113,6 +113,7 @@ function usageRecord(overrides: Partial<WeightedUsageRecord>): WeightedUsageReco
     id: 'row-1',
     userId: 'user-1',
     planId: null,
+    clientKind: null,
     subscriptionId: null,
     reservationId: 'res-1',
     requestId: 'live:sess-1:0',

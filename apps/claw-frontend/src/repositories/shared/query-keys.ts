@@ -208,6 +208,8 @@ export const queryKeys = {
       ['observability-explorer', 'leaderboard', scope, list] as const,
     timeseries: (scope: unknown, userId: string) =>
       ['observability-explorer', 'timeseries', scope, userId] as const,
+    clients: (scope: unknown, provider: string | null) =>
+      ['observability-explorer', 'clients', scope, provider] as const,
     userDetail: (userId: string, scope: unknown) =>
       ['observability-explorer', 'user', userId, scope] as const,
     userRequests: (userId: string, scope: unknown, list: unknown) =>
@@ -241,6 +243,9 @@ export const queryKeys = {
     dashboard: () => ['adminBilling', 'dashboard'] as const,
     priceVersionCounts: (planId: string) =>
       ['adminBilling', 'price-version-counts', planId] as const,
+  },
+  myUsage: {
+    byClient: ['my-usage', 'by-client'] as const,
   },
   adminDeployment: {
     all: ['adminDeployment'] as const,

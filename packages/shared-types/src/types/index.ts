@@ -51,6 +51,8 @@ export type {
   AdminUsageToolLine,
   AdminUsageTotals,
   AdminUsageUserLine,
+  AdminUsageClientLine,
+  AdminObsClientSplit,
   AdminUsageWorkflowLine,
   AdminUserUsageBreakdown,
 } from './admin-usage-analytics.type';

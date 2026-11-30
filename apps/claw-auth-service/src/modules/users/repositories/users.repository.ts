@@ -9,14 +9,18 @@ import {
   UserLanguagePreference,
   UserStatus,
 } from '../../../generated/prisma';
+import { type ClientSurface } from '@claw/shared-types';
 import { PresenceFilter, SortOrder } from '../../../common/enums';
 import { SessionTerminationReason } from '../../sessions/enums/session-termination-reason.enum';
 import { buildTerminationData } from '../../sessions/utilities/termination-data.utility';
 import { presenceCutoff } from '../service.utilities/presence.utility';
+import { CLIENT_PRESENCE_INCLUDE } from '../constants/user-admin.constants';
 import {
+  type PresenceSummary,
   type PublicProfileSource,
   type UpdateUserData,
   type UserFilters,
+  type UserWithPresence,
 } from '../types/users.types';
 
 @Injectable()
@@ -29,6 +33,11 @@ export class UsersRepository {
 
   async findById(id: string): Promise<User | null> {
     return this.prisma.user.findUnique({ where: { id } });
+  }
+
+  /** The admin view of one account: the row and where it has been seen. */
+  async findByIdWithPresence(id: string): Promise<UserWithPresence | null> {
+    return this.prisma.user.findUnique({ where: { id }, include: CLIENT_PRESENCE_INCLUDE });
   }
 
   async findByEmail(email: string): Promise<User | null> {
@@ -69,7 +78,7 @@ export class UsersRepository {
     filters?: UserFilters;
     sortBy?: string;
     sortOrder?: SortOrder;
-  }): Promise<{ users: User[]; total: number }> {
+  }): Promise<{ users: UserWithPresence[]; total: number }> {
     const where = this.buildWhereClause(params.filters);
     const orderBy = { [params.sortBy ?? 'createdAt']: params.sortOrder ?? SortOrder.DESC };
 
@@ -79,6 +88,7 @@ export class UsersRepository {
         skip: params.skip,
         take: params.take,
         orderBy,
+        include: CLIENT_PRESENCE_INCLUDE,
       }),
       this.prisma.user.count({ where }),
     ]);
@@ -172,9 +182,21 @@ export class UsersRepository {
       .$executeRaw`UPDATE "users" SET "last_seen_at" = ${now} WHERE "id" = ${id} AND ("last_seen_at" IS NULL OR "last_seen_at" < ${staleBefore})`;
   }
 
-  async countPresence(
+  /**
+   * Marks one (user, client) pair seen, creating it the first time. A pair seen
+   * after `staleBefore` is left alone. Returns the rows written (0 or 1).
+   */
+  async touchClientPresence(
+    userId: string,
+    client: ClientSurface,
     now: Date,
-  ): Promise<{ onlineNow: number; active24h: number; bannedNow: number }> {
+    staleBefore: Date,
+  ): Promise<number> {
+    return this.prisma
+      .$executeRaw`INSERT INTO "user_client_presence" ("user_id", "client", "last_seen_at") VALUES (${userId}, ${client}::"SessionClientKind", ${now}) ON CONFLICT ("user_id", "client") DO UPDATE SET "last_seen_at" = EXCLUDED."last_seen_at" WHERE "user_client_presence"."last_seen_at" < ${staleBefore}`;
+  }
+
+  async countPresence(now: Date): Promise<PresenceSummary> {
     const [onlineNow, active24h, bannedNow] = await this.prisma.$transaction([
       this.prisma.user.count({
         where: { lastSeenAt: { gte: presenceCutoff(PresenceFilter.ONLINE, now) } },
@@ -184,7 +206,22 @@ export class UsersRepository {
       }),
       this.prisma.user.count({ where: this.activeBanWhere(now) }),
     ]);
-    return { onlineNow, active24h, bannedNow };
+    const onlineByClient = await this.countOnlineByClient(now);
+    return { onlineNow, active24h, bannedNow, onlineByClient };
+  }
+
+  /** Accounts online now per app, every app present (0 when nobody). */
+  async countOnlineByClient(now: Date): Promise<Record<ClientSurface, number>> {
+    const rows = await this.prisma.userClientPresence.groupBy({
+      by: ['client'],
+      where: { lastSeenAt: { gte: presenceCutoff(PresenceFilter.ONLINE, now) } },
+      _count: { _all: true },
+    });
+    const counts: Record<ClientSurface, number> = { WEB: 0, VSCODE: 0, CLI: 0, UNKNOWN: 0 };
+    for (const row of rows) {
+      counts[row.client] = row._count._all;
+    }
+    return counts;
   }
 
   async countAll(filters?: UserFilters): Promise<number> {
@@ -239,6 +276,15 @@ export class UsersRepository {
 
     if (filters?.presence) {
       where.lastSeenAt = { gte: presenceCutoff(filters.presence, new Date()) };
+    }
+
+    if (filters?.client) {
+      where.clientPresences = {
+        some: {
+          client: filters.client,
+          lastSeenAt: { gte: presenceCutoff(PresenceFilter.ONLINE, new Date()) },
+        },
+      };
     }
 
     if (filters?.banned) {

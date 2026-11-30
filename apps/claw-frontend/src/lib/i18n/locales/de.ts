@@ -4,6 +4,7 @@ import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
+import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
@@ -1310,6 +1311,8 @@ export const de: TranslationDictionary = {
         'Das Guthaben beim Anbieter dieses Modells ist derzeit aufgebraucht. Wählen Sie ein anderes Modell oder versuchen Sie es später erneut.',
       providerModelUnavailable:
         'Dieses Modell ist bei seinem Anbieter nicht mehr verfügbar. Wähle ein anderes Modell.',
+      modelNotAllowedForPlan:
+        'Dein Tarif enthält kein Modell, das diese Nachricht beantworten kann. Wähle ein anderes Modell oder upgrade deinen Tarif.',
       providerRateLimited:
         'Dieses Modell ist bei seinem Anbieter gerade ausgelastet. Versuchen Sie es gleich erneut oder wählen Sie ein anderes Modell.',
       providerOutputLimit:
@@ -5107,6 +5110,7 @@ export const de: TranslationDictionary = {
   adminModelCosts: ADMIN_MODEL_COSTS_TRANSLATIONS.de,
   skippedProviders: SKIPPED_PROVIDERS_TRANSLATIONS.de,
   usageAnalytics: USAGE_ANALYTICS_TRANSLATIONS.de,
+  clientSurface: CLIENT_SURFACE_TRANSLATIONS.de,
   observabilityExplorer: OBSERVABILITY_EXPLORER_TRANSLATIONS.de,
   observabilityPages: OBSERVABILITY_PAGES_TRANSLATIONS.de,
   notifications: NOTIFICATIONS_TRANSLATIONS.de,

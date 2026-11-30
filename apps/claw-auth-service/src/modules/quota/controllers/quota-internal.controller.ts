@@ -43,10 +43,9 @@ export class QuotaInternalController {
     @Body(new ZodValidationPipe(reserveQuotaSchema)) dto: ReserveQuotaDto,
   ): Promise<ReserveResult> {
     const { dailyLimit, isAdmin } = await this.entitlementsService.resolveDailyLimit(dto.userId);
-    if (isAdmin) {
-      return { ok: true, reservationId: 'admin-bypass', estimate: 0 };
-    }
-    return this.quotaService.reserve(dto.userId, dailyLimit, dto.estimatedTokens);
+    return isAdmin
+      ? { ok: true, reservationId: 'admin-bypass', estimate: 0 }
+      : this.quotaService.reserve(dto.userId, dailyLimit, dto.estimatedTokens);
   }
 
   @Post('finalize')
@@ -64,6 +63,8 @@ export class QuotaInternalController {
       outputTokens: dto.outputTokens,
       provider: dto.provider,
       model: dto.model,
+      settledReservationIds: dto.settledReservationIds,
+      clientKind: dto.clientKind,
     });
   }
 

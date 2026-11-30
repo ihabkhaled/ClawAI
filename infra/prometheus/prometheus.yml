@@ -71,6 +71,22 @@ scrape_configs:
     static_configs:
       - targets: ['image-service:4012']
 
+  # Users online now and model requests, by app: web, VS Code, command line
+  # (the shared meter). Internal only, no user labels (rules/19). The online
+  # gauge is read from the database, so every auth replica reports the same
+  # figure: use max() over it, and sum() over the request counter.
+  - job_name: claw-auth-clients
+    metrics_path: /api/v1/metrics
+    scheme: https
+    tls_config:
+      ca_file: /certs/rootCA.pem
+      server_name: auth-service
+    dns_sd_configs:
+      - names: ['auth-service']
+        type: A
+        port: 4001
+        refresh_interval: 30s
+
   # Prometheus watching itself. A minute rather than 15 s on purpose: its own
   # ~1,200 series would otherwise dominate the disk this stack spends on
   # metrics, and nothing here needs 15-second resolution of the scraper.

@@ -38,6 +38,8 @@ function makeUser(overrides: Partial<AdminUser> = {}): AdminUser {
     registrationIp: '41.33.1.1',
     registrationCountryCode: 'EG',
     lastSeenAt: null,
+    onlineClients: [],
+    clientPresence: [],
     presence: PresenceState.OFFLINE,
     isBanned: false,
     banPermanent: false,
@@ -69,7 +71,12 @@ describe('PresenceSummaryCards', () => {
   it('shows the counts', () => {
     render(
       <PresenceSummaryCards
-        summary={{ onlineNow: 3, active24h: 12, bannedNow: 1 }}
+        summary={{
+          onlineNow: 3,
+          active24h: 12,
+          bannedNow: 1,
+          onlineByClient: { WEB: 0, VSCODE: 0, CLI: 0, UNKNOWN: 0 },
+        }}
         activeFilter={null}
         onSelectFilter={vi.fn()}
         t={t}

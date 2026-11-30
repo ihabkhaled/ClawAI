@@ -84,6 +84,17 @@ Other-mode entrypoints rely on the chokepoint deduction (post-hoc); when a user 
 exhausted mid-mode, the next normal chat request 429s. Hard-429 upfront on every
 mode is a follow-up.
 
+### The coding agent, and one usage row (2026-11-30)
+
+The sections above describe the first delivery. Today the chokepoint also gates a coding-agent call before it is made
+(`admitAgentCall`: the web's windows and output ceiling, calls in flight counted), and the agent's start admission
+only reads. After a call, chat settles the credit hold first and then records the tokens through
+`internal/quota/finalize`, which moves day, week, month and the daily ledger by the real tokens. A metered call's usage
+row is the hold's own (`settledReservationIds`, so finalize writes none); an unmetered call, or one whose credit
+finalize failed, gets finalize's row. See the
+[chat](../04-backend/service-guide-chat.md#one-meter-for-the-web-app-and-the-coding-agent-2026-11-30) and
+[auth](../04-backend/service-guide-auth.md#one-usage-row-per-metered-call-2026-11-30) guides.
+
 ## 2. Judge-as-a-role
 
 The judge is no longer "the local Ollama AUTO model." Any enabled cloud connector
@@ -137,10 +148,10 @@ pipeline, no `rehype-raw`.
 
 ## API additions
 
-| Endpoint | What changed |
-|---|---|
-| `GET /api/v1/usage?context=…` | New optional `context` filter (`CHAT`, `COMPARE`, `JUDGE`, …) on the audit usage list. |
-| `POST /api/v1/chat-messages/parallel` | `judgeModel` may now be `"PROVIDER:model"` for a cloud judge; plain names stay local. |
+| Endpoint                              | What changed                                                                           |
+| ------------------------------------- | -------------------------------------------------------------------------------------- |
+| `GET /api/v1/usage?context=…`         | New optional `context` filter (`CHAT`, `COMPARE`, `JUDGE`, …) on the audit usage list. |
+| `POST /api/v1/chat-messages/parallel` | `judgeModel` may now be `"PROVIDER:model"` for a cloud judge; plain names stay local.  |
 
 No new prefixes / nginx changes / env vars / migrations — by design all four
 features extend existing infrastructure (auth `Plan.dailyTokenQuota` + `QuotaService`,
@@ -155,3 +166,9 @@ JSON for judge metadata).
 - Live QA script: `qa/test-universal-judge-token-compare-markdown.sh` — snapshots
   `quota.remaining` before/after each mode (chat, compare per-model, compare+cloud-judge,
   consensus) and asserts strict decrease; checks `?context=` filter and `429`.
+
+## Which app, and the agent in audit usage (ADR-238, 2026-11-30)
+
+Usage rows carry a nullable `client_kind` (null = unknown) that no gate or price reads. Each paid coding-agent call
+also publishes a content-less `message.completed` (context `CODING_AGENT`), so the audit usage ledger and tracing
+count the agent too. Input and output totals everywhere include the cached, cache-write and reasoning slices.

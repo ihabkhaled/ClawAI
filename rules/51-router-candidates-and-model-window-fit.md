@@ -167,3 +167,13 @@ model was sent a 16.7k-token prompt.
     writing task ("write a LinkedIn post about our logo") needs an unmistakable
     request ("draw a cat", "create an image") to count. Add the false positive to
     `image-intent.utility.spec.ts` before widening any table.
+
+## Added 2026-11-30 (a web AUTO turn could be answered outside the plan)
+
+22. **Never publish a model routing chose that the plan does not allow.** An
+    `unsatisfiable` gate result is not publishable: take an eligible model
+    (items 1 and 13), else `UNAVAILABLE/NONE` with an empty fallback chain and
+    `routingRefusalCode`. Never rely on chat-service to block it: ordinary web
+    AUTO does not ask the plan again. A local pick is never swapped for a cloud
+    model. A new routing path or a new access mode gets a case in
+    `routing.plan-gate.spec.ts`.

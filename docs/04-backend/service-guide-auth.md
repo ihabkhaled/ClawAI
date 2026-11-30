@@ -662,14 +662,46 @@ than quietly showing an older run.
 - `GET /auth/me/usage/breakdown?from&to`: the caller's own weighted usage by
   surface (ledger `workflow`) and by model. The default window is 30 days,
   capped at 92. Integer totals. It lives under `/auth/me` because nginx sends
-  `/api/v1/usage` to audit-service. The chat path settles through the legacy
-  `/internal/quota/finalize`, which also writes a FINALIZED zero-cost
-  `weighted_usage_records` row (provider, model, raw tokens, weight = total
-  tokens); before that the ledger it reads stayed empty and every total was 0.
-  `surface` is "unattributed" on these rows (finalize carries no workflow).
+  `/api/v1/usage` to audit-service. A metered call's row is its credit hold's
+  (workflow, provider, model, token slices, cost; `weightedTokens` is the
+  cost-normalized figure). An unmetered call settles through
+  `/internal/quota/finalize`, which writes a FINALIZED zero-cost row (raw
+  tokens, weight = total tokens); its `surface` is "unattributed" (finalize
+  carries no workflow). Input and output here add every slice back (fresh,
+  cached and cache-write input; visible and reasoning output).
 - `GET /auth/me/organizations/:id/usage`: per-member and per-model totals for
   an org owner/admin. Membership comes from agent-service's internal
   usage-scope route (`AGENT_SERVICE_URL`), never from its database.
+
+## One usage row per metered call (2026-11-30)
+
+`POST internal/quota/finalize` takes an optional `settledReservationIds` (at most 128): the credit holds that already
+wrote and settled this call's `weighted_usage_records` row. The Redis day, week and month counters and the daily
+`token_usage_ledger` move as always; only the second (attribution) row is skipped, and only when EVERY named id is a
+FINALIZED credit or free-allowance hold of that user (`countSettledHolds`). Anything else, a failed check included,
+keeps the row, so a call is never lost. An older chat-service omits the field. Before this, every metered call counted
+twice in statistics. Old doubled rows were left as they are.
+
+A credit row stores disjoint token slices. The admin usage analytics sums (`USAGE_SUMS_SQL`) and the user and
+organization attribution add them back. So do the usage explorer and observability pages since M2: input is the whole
+prompt (fresh, cached and cache-write) and output the whole reply (visible and reasoning), so their input plus output
+equals what the quota counted. The slices stay readable as parts of those totals, and the cache hit rate is cached
+divided by the whole input.
+
+## Runtime admission only reads (2026-11-30)
+
+`POST internal/runtime/admissions` (service token) is asked once per coding-agent start. It checks `AGENT_USE`,
+`CHAT_USE`, the trial and the model, then refuses with 429 and the web's code (`QUOTA_DAILY_EXCEEDED`,
+`QUOTA_WEEKLY_EXCEEDED`, `QUOTA_MONTHLY_EXCEEDED`) when any window is used up (`usedUpQuotaWindow`, the same
+tightest-window selection chat's gate makes). **It writes no quota counter.** It used to add the prompt estimate plus
+4,096 tokens to the day key web chat uses and never settle it. Its only write is the idempotency record: a replayed
+admission is answered from it before the quota is looked at. `release` deletes the record, so a retry is judged again.
+`estimatedTokens` is still accepted and echoed (the wire shape is unchanged).
+
+**AUTO.** With the header `x-claw-runtime-plan-routing: 1` (chat-service sends it for an AUTO run, which it publishes
+to routing with the plan), AUTO is admitted when the plan grants routing something: allow-all, at least one cost
+class, or at least one primary model on an allow list. `DENY_ALL` and empty grants answer `RUNTIME_MODEL_DENIED`.
+Without the header AUTO is judged like a named model, as before. The header never widens a named model.
 
 ## Admin usage analytics (2026-10-05)
 
@@ -987,3 +1019,45 @@ utilities, controllers and DTO, admin view, repositories, retention job), `app/f
 victim is never punished), `app/__tests__/app-module-wiring.spec.ts` (compiles the real module graph),
 `managers/__tests__/password-reset.manager.spec.ts`, the token-session, screening, users and filter specs, and
 `prisma/seeders/__tests__/abuse-defense.seeder.spec.ts`.
+
+## One client dimension (2026-11-30, ADR-238)
+
+`ClientSurface` (`@claw/shared-types`): `WEB`, `VSCODE`, `CLI`, `UNKNOWN`. **Analytics only**: the client names itself,
+so nothing reads it for a permission, a limit, a plan gate or a price.
+
+**Where it comes from.** `sessions.client_kind` (enum `SessionClientKind`, now with `CLI` and `UNKNOWN`). `POST
+/auth/login` accepts `WEB`, `VSCODE` or `CLI`; naming none stores `UNKNOWN` (never `WEB`). `POST
+/auth/vscode/authorize/init` accepts an optional `clientKind` of `VSCODE` or `CLI`. Approval passes the approving
+session's app (`resolveAuthorizedClientKind`): a command-line approval (the CLI approving its own password session)
+makes a `CLI` session; anything else makes a `VSCODE` one, never a web one. The access token carries
+`clientSurface` from the session row; every guard copies it and reads a missing or unrecognised claim as `UNKNOWN`.
+
+**Presence.** `user_client_presence(user_id, client, last_seen_at)`, primary key `(user_id, client)`, cascades with the
+account. `UserPresenceService.touch(userId, client)` claims `auth:presence-touch:<userId>:<client>` for 60 s, upserts
+the pair (the SQL itself refuses a pair younger than 60 s), then moves `users.last_seen_at` forward, so it stays the
+latest of all. `POST /users/me/heartbeat` (no body) uses the session's app. **Rule for unattended work:** a `CLI`
+sign-in and a `CLI` token refresh mark nobody online, because the server cannot tell a CI job or a runner from a
+person; only the CLI heartbeat does, which the CLI sends during an interactive run. Every other kind keeps marking
+presence on sign-in and refresh (`HEARTBEAT_ONLY_PRESENCE_KINDS`).
+
+**Admin.** User rows carry `onlineClients` (seen within 5 minutes) and `clientPresence` (every app with its last
+time). `GET /users?client=VSCODE` lists the accounts online on that app. `GET /users/presence-summary` adds
+`onlineByClient` (one account can count on several apps). `toSafeUser` carries none of it.
+
+**Usage rows.** `weighted_usage_records.client_kind` is nullable; NULL means unknown (every older row, and calls by
+services that name no app). Credit reserve and quota finalize accept an optional `clientKind`; an unrecognised value
+is dropped, never refused.
+
+**Usage by app.** `AdminUsageClientLine` rows (requests, whole input and output tokens, weighted tokens, cost; rows with
+no app are `UNKNOWN`) are returned by `GET /admin/users/:id/usage-breakdown` (`clients`), `GET
+/admin/usage-explorer/users/:userId` (`clients`) and `GET /admin/observability/clients` (all shared filters), all
+`ADMIN_USAGE_VIEW`. `GET /auth/me/usage/breakdown` adds `byClient` for the caller only; the organization view has no
+per-app split.
+
+**Sign-in events.** `user.login` is published by password login (now with the address and user agent) and by the VS
+Code code exchange, both with `client`; `user.logout` names the app too. The device-code flow is not wired into any
+module, so it publishes nothing.
+
+**Metrics.** `GET /api/v1/metrics` (public inside the Docker network, no nginx route, not request-logged):
+`claw_auth_online_users{client}` (gauge read from the database; every replica answers the same, so use `max`) and
+`claw_auth_model_requests_total{client}` (per replica counter of quota records; use `sum`). Job `claw-auth-clients`.

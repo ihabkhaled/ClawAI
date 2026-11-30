@@ -88,6 +88,8 @@ describe('AuthGuard', () => {
         email: 'test@example.com',
         role: UserRole.ADMIN,
         sessionId: 'session-1',
+        // A token without the claim is UNKNOWN, never WEB.
+        clientSurface: 'UNKNOWN',
       });
       expect(verifyAccessToken).toHaveBeenCalledWith(
         'valid-token',

@@ -97,7 +97,7 @@ describe('TokenSessionManager with the ban gate (real AccountBanGateService)', (
       await expect(manager.issue(active, { kind: SessionClientKind.WEB })).resolves.toMatchObject({
         accessToken: 'access-token',
       });
-      expect(presence.touch).toHaveBeenCalledWith('user-1');
+      expect(presence.touch).toHaveBeenCalledWith('user-1', expect.any(String));
     });
 
     it('lets a user whose timed ban expired sign in again, and clears the ban', async () => {
@@ -128,7 +128,7 @@ describe('TokenSessionManager with the ban gate (real AccountBanGateService)', (
 
     it('touches presence on a successful refresh', async () => {
       await manager.rotate('raw');
-      expect(presence.touch).toHaveBeenCalledWith('user-1');
+      expect(presence.touch).toHaveBeenCalledWith('user-1', expect.any(String));
     });
 
     describe('a refresh token whose family the ban already closed', () => {

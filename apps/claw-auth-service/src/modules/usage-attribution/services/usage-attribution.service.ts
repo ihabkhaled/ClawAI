@@ -10,6 +10,7 @@ import {
   type UsageWindowQuery,
 } from '../types/usage-attribution.types';
 import {
+  clientLines,
   memberLines,
   modelLines,
   sumUsageRows,
@@ -34,9 +35,10 @@ export class UsageAttributionService {
   /** The caller's own usage. The user id comes from the token, never a parameter. */
   async breakdownForUser(userId: string, query: UsageWindowQuery): Promise<UsageBreakdownView> {
     const window = this.window(query);
-    const [bySurface, byModel] = await Promise.all([
+    const [bySurface, byModel, byClient] = await Promise.all([
       this.repo.sumByWorkflow([userId], window),
       this.repo.sumByModel([userId], window),
+      this.repo.sumByClient([userId], window),
     ]);
     return {
       from: window.from.toISOString(),
@@ -44,6 +46,7 @@ export class UsageAttributionService {
       totals: sumUsageRows(byModel),
       bySurface: surfaceLines(bySurface),
       byModel: modelLines(byModel),
+      byClient: clientLines(byClient),
     };
   }
 

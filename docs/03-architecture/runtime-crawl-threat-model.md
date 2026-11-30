@@ -25,10 +25,18 @@ research unlock, the platform's outbound fetch budget, and the model that later 
 | Fabricated sources                                                    | only pages actually read are stored; failures become warnings; an empty crawl is FAILED with the first real reason                                                                                                                                                                                                                       | manager spec failure cases                                                       |
 | Admin edits the limits to something unsafe                            | admin-only route, Zod bounds equal the code ceilings, `updatedBy` recorded                                                                                                                                                                                                                                                               | `runtime-crawl.controller.spec`                                                  |
 
+The same guard covers the two single-step routes, `POST /research/search` and `POST /research/fetch` (2026-11-30;
+proof `research-routes-plan-gate.spec`).
+
 ## Open items (owner decisions)
 
-1. The plan's `WEB_FETCH` allowance is counted, not enforced (same as chat). Enforcing it needs a reserve-then-release
-   probe, which means widening `ReservedFeature` in `@claw/shared-entitlements` to include `WEB_FETCH`.
+1. The plan's `WEB_SEARCH` and `WEB_FETCH` allowances are counted, not enforced (same as chat): research-service gets
+   no verdict from `features/consume`, so a `LIMITED` or `DISABLED` rule is passed without limit and the refused units
+   leave no row (seen live 2026-11-30: auth logged `record: rejected ... feature=WEB_FETCH` and the page was read).
+   Enforcing it needs `ReservedFeature` in `@claw/shared-entitlements` widened to both, reserve before the call and
+   settle after it here, and first a rule for every plan: plan creation writes only the `PLUGIN_CALLS` rule, and auth
+   reads a missing rule as disabled. The seeded `RESEARCH_MODE` run limit (Free: 1 for life) is read by neither chat
+   nor research.
 2. Retention is a DB-level `retentionDays` on `runtime_crawl_configs` (default 7; admin `PATCH /research/runtime-crawl/config`; `null` = keep forever, `0` = keep nothing beyond the 24 h cap window). `RuntimeCrawlRetentionService` purges finished runs hourly, idempotently; a RUNNING run is never deleted; pages go by FK cascade.
 3. The `impit` TLS-impersonation tier (and its robots.txt fallback) cannot pin the socket; it resolves and validates just before connecting, so a sub-second rebind window remains on that one tier.
 4. DEFERRED: an admin page for `GET/PATCH /research/runtime-crawl/config`. The frontend has no fetch-strategy admin page to copy (none exists under `apps/claw-frontend/src`), so it would be a first-of-kind admin surface: route, hooks, repository, query keys, nav entry and 13 locales plus `i18n.types.ts`. Until then admins use the API.

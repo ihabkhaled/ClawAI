@@ -4,6 +4,7 @@ import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
+import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
@@ -1256,6 +1257,8 @@ export const ja: TranslationDictionary = {
         'このモデルのプロバイダーのクレジットが現在不足しています。別のモデルを選択するか、しばらくしてからもう一度お試しください。',
       providerModelUnavailable:
         'このモデルはプロバイダーで利用できなくなりました。別のモデルを選んでください。',
+      modelNotAllowedForPlan:
+        'ご利用のプランには、このメッセージに回答できるモデルがありません。別のモデルを選ぶか、プランをアップグレードしてください。',
       providerRateLimited:
         'このモデルは現在プロバイダー側で混み合っています。しばらくしてから再試行するか、別のモデルを選択してください。',
       providerOutputLimit:
@@ -5000,6 +5003,7 @@ export const ja: TranslationDictionary = {
   adminModelCosts: ADMIN_MODEL_COSTS_TRANSLATIONS.ja,
   skippedProviders: SKIPPED_PROVIDERS_TRANSLATIONS.ja,
   usageAnalytics: USAGE_ANALYTICS_TRANSLATIONS.ja,
+  clientSurface: CLIENT_SURFACE_TRANSLATIONS.ja,
   observabilityExplorer: OBSERVABILITY_EXPLORER_TRANSLATIONS.ja,
   observabilityPages: OBSERVABILITY_PAGES_TRANSLATIONS.ja,
   notifications: NOTIFICATIONS_TRANSLATIONS.ja,

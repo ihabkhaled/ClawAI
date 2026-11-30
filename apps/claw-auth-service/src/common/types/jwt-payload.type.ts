@@ -1,3 +1,4 @@
+import { type ClientSurface } from '@claw/shared-types';
 import { type UserRole } from '../enums';
 
 export interface JwtPayload {
@@ -6,6 +7,7 @@ export interface JwtPayload {
   role: UserRole;
   tokenKind: 'user';
   sessionId: string;
+  clientSurface?: ClientSurface;
   iat?: number;
   exp?: number;
 }

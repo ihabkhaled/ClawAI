@@ -4,9 +4,9 @@ import { ModelCostClass, Permission, PlanModelAccessMode } from '@claw/shared-ty
 import { BusinessException } from '../../../common/errors';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import {
-  RUNTIME_ADMISSION_RELEASE_LUA,
+  RUNTIME_ADMISSION_QUOTA_CODE,
+  RUNTIME_ADMISSION_QUOTA_MESSAGE,
   RUNTIME_ADMISSION_RESERVE_LUA,
-  RUNTIME_ADMISSION_UNLIMITED,
 } from '../constants/runtime-admission.constants';
 import {
   runtimeAdmissionAckSchema,
@@ -15,14 +15,17 @@ import {
 } from '../dto/runtime-admission.dto';
 import type {
   RuntimeAdmissionAck,
+  RuntimeAdmissionOptions,
   RuntimeAdmissionRedisReply,
 } from '../types/runtime-admission.types';
 import {
+  isAutoRuntimeRoute,
+  planGrantsAnAutoRoute,
   runtimeAdmissionAck,
   runtimeAdmissionFingerprint,
   runtimeAdmissionKey,
-  runtimeAdmissionQuotaKey,
   runtimeAdmissionTtl,
+  usedUpQuotaWindow,
 } from '../utilities/runtime-admission.utility';
 import { EntitlementsService } from './entitlements.service';
 import { ModelRateClient } from '../../credit/clients/model-rate.client';
@@ -37,28 +40,30 @@ export class RuntimeAdmissionService {
     private readonly modelRates: ModelRateClient,
   ) {}
 
-  async reserve(input: RuntimeAdmissionDto): Promise<RuntimeAdmissionAck> {
+  /**
+   * May this run start? It only reads (shared-meter M1.1): it refuses when any
+   * quota window is already used up, with the code the web chat send answers
+   * with, and adds nothing to any counter. The tokens a run really uses are
+   * counted per model call by chat-service, which also gates each call.
+   */
+  async reserve(
+    input: RuntimeAdmissionDto,
+    options: RuntimeAdmissionOptions = { routingCarriesPlan: false },
+  ): Promise<RuntimeAdmissionAck> {
     const entitlement = await this.entitlements.getEnforcedForUser(input.userId);
     this.assertPermission(entitlement.isAdmin, entitlement.permissions, Permission.AGENT_USE);
     this.assertPermission(entitlement.isAdmin, entitlement.permissions, Permission.CHAT_USE);
-    await this.assertPrimaryModelAllowed(entitlement, input.provider, input.model);
+    await this.assertRouteAllowed(entitlement, input, options);
 
-    const now = new Date();
+    const usedUp = usedUpQuotaWindow(entitlement.quota);
     const acknowledgement = runtimeAdmissionAck(
       input,
       entitlement.plan?.id ?? null,
       entitlement.isAdmin,
     );
-    const reservedTokens = entitlement.isAdmin ? 0 : input.estimatedTokens;
-    const dailyLimit = entitlement.isAdmin
-      ? RUNTIME_ADMISSION_UNLIMITED
-      : entitlement.quota.dailyLimit;
-
     const reply = await this.reserveInRedis(
       input,
-      now,
-      reservedTokens,
-      dailyLimit,
+      (usedUp === null ? undefined : RUNTIME_ADMISSION_QUOTA_CODE.get(usedUp)) ?? '',
       acknowledgement,
     );
 
@@ -70,8 +75,9 @@ export class RuntimeAdmissionService {
       );
     }
     if (reply[0] === 'DENIED') {
+      this.logger.warn(`reserve: quota used up userId=${input.userId} code=${reply[1]}`);
       throw new BusinessException(
-        'Runtime token quota is exhausted',
+        RUNTIME_ADMISSION_QUOTA_MESSAGE.get(reply[1]) ?? 'Token quota exceeded',
         reply[1],
         HttpStatus.TOO_MANY_REQUESTS,
       );
@@ -80,17 +86,10 @@ export class RuntimeAdmissionService {
     return { ...stored, replayed: reply[0] === 'REPLAY' };
   }
 
+  /** Forgets the admission of a start that never happened, so a retry is judged again. */
   async release(input: RuntimeAdmissionReleaseDto): Promise<void> {
-    const now = new Date();
     try {
-      await this.redis
-        .getClient()
-        .eval(
-          RUNTIME_ADMISSION_RELEASE_LUA,
-          2,
-          runtimeAdmissionKey(input.userId, input.requestId),
-          runtimeAdmissionQuotaKey(input.userId, now),
-        );
+      await this.redis.getClient().del(runtimeAdmissionKey(input.userId, input.requestId));
     } catch {
       throw new BusinessException(
         'Runtime admission release is temporarily unavailable',
@@ -102,9 +101,7 @@ export class RuntimeAdmissionService {
 
   private async reserveInRedis(
     input: RuntimeAdmissionDto,
-    now: Date,
-    reservedTokens: number,
-    dailyLimit: number,
+    refusal: string,
     acknowledgement: RuntimeAdmissionAck,
   ): Promise<RuntimeAdmissionRedisReply> {
     try {
@@ -112,13 +109,11 @@ export class RuntimeAdmissionService {
         .getClient()
         .eval(
           RUNTIME_ADMISSION_RESERVE_LUA,
-          2,
+          1,
           runtimeAdmissionKey(input.userId, input.requestId),
-          runtimeAdmissionQuotaKey(input.userId, now),
           runtimeAdmissionFingerprint(input),
-          String(reservedTokens),
-          String(dailyLimit),
-          String(runtimeAdmissionTtl(now)),
+          refusal,
+          String(runtimeAdmissionTtl(new Date())),
           JSON.stringify(acknowledgement),
         );
       return this.parseReply(raw);
@@ -137,6 +132,27 @@ export class RuntimeAdmissionService {
         'RUNTIME_ADMISSION_UNAVAILABLE',
         HttpStatus.SERVICE_UNAVAILABLE,
       );
+    }
+  }
+
+  /**
+   * A named model must be on the plan. An AUTO run has no model yet: it is
+   * admitted only when chat-service says it sends the plan to routing (which
+   * filters candidates by it, and chat re-checks the routed pick) and the plan
+   * grants routing something to choose. Otherwise AUTO is judged like a named
+   * model, which a restricted plan refuses.
+   */
+  private async assertRouteAllowed(
+    entitlement: Awaited<ReturnType<EntitlementsService['getForUser']>>,
+    input: RuntimeAdmissionDto,
+    options: RuntimeAdmissionOptions,
+  ): Promise<void> {
+    if (!options.routingCarriesPlan || !isAutoRuntimeRoute(input.provider, input.model)) {
+      await this.assertPrimaryModelAllowed(entitlement, input.provider, input.model);
+      return;
+    }
+    if (!planGrantsAnAutoRoute(entitlement)) {
+      throw this.modelDenied();
     }
   }
 
@@ -168,12 +184,16 @@ export class RuntimeAdmissionService {
       costClass = rate?.isPriced === true ? rate.rates.costClass : undefined;
     }
     if (!this.isPrimaryModelAllowed(entitlement, provider, model, costClass)) {
-      throw new BusinessException(
-        'The selected model is not available for Runtime V2',
-        'RUNTIME_MODEL_DENIED',
-        HttpStatus.FORBIDDEN,
-      );
+      throw this.modelDenied();
     }
+  }
+
+  private modelDenied(): BusinessException {
+    return new BusinessException(
+      'The selected model is not available for Runtime V2',
+      'RUNTIME_MODEL_DENIED',
+      HttpStatus.FORBIDDEN,
+    );
   }
 
   private isPrimaryModelAllowed(

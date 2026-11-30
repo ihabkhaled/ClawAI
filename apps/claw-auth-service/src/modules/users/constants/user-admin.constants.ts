@@ -42,3 +42,8 @@ export const EMPTY_REGISTRATION_ORIGIN: { readonly ip: null; readonly countryCod
   ip: null,
   countryCode: null,
 };
+
+/** The presence rows an admin user view reads. */
+export const CLIENT_PRESENCE_INCLUDE = {
+  clientPresences: { select: { client: true, lastSeenAt: true } },
+} as const;

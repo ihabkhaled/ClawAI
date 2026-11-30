@@ -1,3 +1,4 @@
+import { type UserEntitlements } from '@claw/shared-entitlements';
 import { type RoutingMode } from '../../../generated/prisma';
 
 /**
@@ -10,4 +11,12 @@ export interface RuntimeV2RoutingSelection {
   readonly provider?: string;
   readonly model?: string;
   readonly allowedModels?: string[];
+}
+
+/** The plan, as an AUTO run's `message.created` carries it to routing. */
+export interface RuntimeV2AutoPlanFields {
+  readonly allowedModels: string[];
+  readonly modelAccessMode: UserEntitlements['modelAccessMode'];
+  readonly allowedCostClasses: NonNullable<UserEntitlements['allowedCostClasses']>;
+  readonly freeModelPriceCap: number | null;
 }

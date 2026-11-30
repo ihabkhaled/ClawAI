@@ -127,7 +127,6 @@ export function toObsDerived(
   const input = toCount(row.input_tokens);
   const output = toCount(row.output_tokens);
   const cached = toCount(row.cached_tokens);
-  const cacheWrite = toCount(row.cache_write_tokens);
   const cost = totalCostMicroUsd(row);
   const tokens = input + output;
   const accuracyEstimated = BigInt(row.accuracy_estimated_micro_usd);
@@ -138,7 +137,8 @@ export function toObsDerived(
     avgInputTokens: average(input, requests),
     avgOutputTokens: average(output, requests),
     toolCallsPerRequest: average(toCount(row.tool_calls), requests),
-    cacheHitRate: ratio(cached, input + cached + cacheWrite),
+    // `input` is the whole prompt, so the cached and cache-write slices are inside it.
+    cacheHitRate: ratio(cached, input),
     reasoningShare: ratio(toCount(row.reasoning_tokens), output),
     shareOfCostPct: percentOf(cost, base.costMicroUsd),
     shareOfRequestsPct: percentOf(BigInt(requests), BigInt(base.requests)),

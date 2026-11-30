@@ -4,6 +4,7 @@ import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
+import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
@@ -1249,6 +1250,8 @@ export const en: TranslationDictionary = {
         'This model’s provider is out of credit right now. Choose another model or try again later.',
       providerModelUnavailable:
         'This model is no longer available from its provider. Choose another model.',
+      modelNotAllowedForPlan:
+        'Your plan has no model that can answer this message. Choose another model or upgrade your plan.',
       providerRateLimited:
         'This model is busy at its provider right now. Try again in a moment or choose another model.',
       providerOutputLimit:
@@ -4960,6 +4963,7 @@ export const en: TranslationDictionary = {
   adminModelCosts: ADMIN_MODEL_COSTS_TRANSLATIONS.en,
   skippedProviders: SKIPPED_PROVIDERS_TRANSLATIONS.en,
   usageAnalytics: USAGE_ANALYTICS_TRANSLATIONS.en,
+  clientSurface: CLIENT_SURFACE_TRANSLATIONS.en,
   observabilityExplorer: OBSERVABILITY_EXPLORER_TRANSLATIONS.en,
   observabilityPages: OBSERVABILITY_PAGES_TRANSLATIONS.en,
   notifications: NOTIFICATIONS_TRANSLATIONS.en,

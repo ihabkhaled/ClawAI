@@ -14,6 +14,7 @@ export function useAdminUserFilters(): UseAdminUserFiltersReturn {
   const [planFilter, setPlanFilter] = useState('');
   const [verificationFilter, setVerificationFilter] = useState('');
   const [presenceFilter, setPresenceFilter] = useState<PresenceFilter | null>(null);
+  const [clientFilter, setClientFilter] = useState('');
 
   const updateSearch = (value: string) => {
     setSearch(value);
@@ -33,6 +34,11 @@ export function useAdminUserFilters(): UseAdminUserFiltersReturn {
   };
   const updateVerification = (value: string) => {
     setVerificationFilter(value);
+    reset();
+  };
+
+  const updateClient = (value: string) => {
+    setClientFilter(value);
     reset();
   };
 
@@ -58,5 +64,7 @@ export function useAdminUserFilters(): UseAdminUserFiltersReturn {
     setVerificationFilter: updateVerification,
     presenceFilter,
     setPresenceFilter: updatePresence,
+    clientFilter,
+    setClientFilter: updateClient,
   };
 }

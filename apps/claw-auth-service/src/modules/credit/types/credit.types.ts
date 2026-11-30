@@ -1,4 +1,9 @@
-import type { ModelCostRates, PaygLedgerEntryView, PaygSurface } from '@claw/shared-types';
+import type {
+  ClientSurface,
+  ModelCostRates,
+  PaygLedgerEntryView,
+  PaygSurface,
+} from '@claw/shared-types';
 import type { clampOutputTokensToBalance } from '@claw/shared-utilities';
 
 import type { CreditLedgerKind, Prisma, UserCreditWallet } from '../../../generated/prisma';
@@ -63,6 +68,8 @@ export type CreditReserveInput = {
   threadJobBudgetId?: string;
   /** The caller's stated price, only for a FIXED_PRICE_SURFACES call. Held exactly. */
   fixedCostMicroUsd?: number;
+  /** Which app asked. Analytics only; absent = unknown. */
+  clientKind?: ClientSurface;
 };
 
 /** The coded 400 a fixed-price contract violation answers with (`credit-fixed-price.utility.ts`). */

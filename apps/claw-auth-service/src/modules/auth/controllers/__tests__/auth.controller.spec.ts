@@ -105,7 +105,13 @@ describe('AuthController', () => {
     expect(serviceMock.login).toHaveBeenCalledWith(
       'a@b',
       'p',
-      { kind: SessionClientKind.WEB, name: 'ClawAI Web', persistent: true, origin: LOGIN_ORIGIN },
+      {
+        // A body that names no client is UNKNOWN, never the web app.
+        kind: SessionClientKind.UNKNOWN,
+        name: 'Unknown client',
+        persistent: true,
+        origin: LOGIN_ORIGIN,
+      },
       { botCheck: undefined, device: undefined },
     );
     expect(result).toBe(expected);
@@ -180,8 +186,9 @@ describe('AuthController', () => {
       email: 'a',
       role: UserRole.OPERATOR,
       sessionId: 'session-1',
-    });
-    expect(serviceMock.logout).toHaveBeenCalledWith('u1', 'session-1');
+      clientSurface: 'CLI',
+    } as never);
+    expect(serviceMock.logout).toHaveBeenCalledWith('u1', 'session-1', 'CLI');
   });
 
   it('me returns profile from service', async () => {

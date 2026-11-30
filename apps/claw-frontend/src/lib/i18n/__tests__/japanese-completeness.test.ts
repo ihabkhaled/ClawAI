@@ -57,6 +57,8 @@ const LEGITIMATE_UNCHANGED_VALUES = new Set([
   'CUDA',
   'ROCm',
   'GitHub',
+  // The editor's product name (the coding agent), written the same everywhere.
+  'VS Code',
   '© {year} ClawAI · v{version}',
   'X',
   'LinkedIn',

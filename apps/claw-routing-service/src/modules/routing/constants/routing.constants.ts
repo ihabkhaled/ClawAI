@@ -2270,3 +2270,5 @@ export const CONNECTOR_HEALTH_REHYDRATE_INTERVAL_MS = 15_000;
 
 /** The sentinel provider AUTO emits when no execution model is reachable. */
 export const UNAVAILABLE_PROVIDER = 'UNAVAILABLE';
+/** The model name that goes with `UNAVAILABLE_PROVIDER`. */
+export const UNAVAILABLE_MODEL = 'NONE';

@@ -4,6 +4,7 @@ import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
+import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
@@ -1254,6 +1255,8 @@ export const fa: TranslationDictionary = {
         'اعتبار ارائه‌دهندهٔ این مدل در حال حاضر تمام شده است. مدل دیگری انتخاب کنید یا بعداً دوباره تلاش کنید.',
       providerModelUnavailable:
         'این مدل دیگر نزد ارائه‌دهنده‌اش در دسترس نیست. مدل دیگری انتخاب کنید.',
+      modelNotAllowedForPlan:
+        'طرح شما مدلی ندارد که بتواند به این پیام پاسخ دهد. مدل دیگری انتخاب کنید یا طرح خود را ارتقا دهید.',
       providerRateLimited:
         'این مدل در حال حاضر نزد ارائه‌دهنده‌اش شلوغ است. کمی بعد دوباره تلاش کنید یا مدل دیگری انتخاب کنید.',
       providerOutputLimit:
@@ -4993,6 +4996,7 @@ export const fa: TranslationDictionary = {
   adminModelCosts: ADMIN_MODEL_COSTS_TRANSLATIONS.fa,
   skippedProviders: SKIPPED_PROVIDERS_TRANSLATIONS.fa,
   usageAnalytics: USAGE_ANALYTICS_TRANSLATIONS.fa,
+  clientSurface: CLIENT_SURFACE_TRANSLATIONS.fa,
   observabilityExplorer: OBSERVABILITY_EXPLORER_TRANSLATIONS.fa,
   observabilityPages: OBSERVABILITY_PAGES_TRANSLATIONS.fa,
   notifications: NOTIFICATIONS_TRANSLATIONS.fa,

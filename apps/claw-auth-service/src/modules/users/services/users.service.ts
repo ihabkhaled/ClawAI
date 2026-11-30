@@ -141,7 +141,7 @@ export class UsersService {
 
   /** Admin read of one account: the SafeUser plus registration origin, presence and ban state. */
   async findAdminById(id: string): Promise<AdminUser> {
-    const user = await this.usersRepository.findById(id);
+    const user = await this.usersRepository.findByIdWithPresence(id);
     if (!user) {
       throw new EntityNotFoundException('User', id);
     }
@@ -166,6 +166,7 @@ export class UsersService {
         planId: query.planId,
         verification: query.verification,
         presence: query.presence,
+        client: query.client,
         banned: query.banned,
       },
       sortBy: query.sortBy,

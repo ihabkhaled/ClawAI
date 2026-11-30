@@ -1,4 +1,4 @@
-import { PaygSurface } from '@claw/shared-types';
+import { ClientSurface, PaygSurface } from '@claw/shared-types';
 import { z } from 'zod';
 
 import {
@@ -33,6 +33,13 @@ const unitCountFields = {
   videoSeconds: z.number().int().min(0).max(CREDIT_VIDEO_SECONDS_MAX).default(0),
 };
 
+// Which app asked, as chat-service saved it (ClientSurface). Analytics only: it
+// never changes a hold or a price, and an unrecognised value is dropped rather
+// than refusing the call.
+const clientKindField = {
+  clientKind: z.nativeEnum(ClientSurface).optional().catch(undefined),
+};
+
 // A caller-stated price for a FIXED_PRICE_SURFACES call (Live Intelligence).
 // Integer micro-USD, bounded. Which surfaces may send it, and that it excludes
 // every count, is enforced by the reservation manager with coded 400s
@@ -61,6 +68,7 @@ export const reserveCreditSchema = z.object({
   requestedMaxOutputTokens: z.number().int().min(1).max(CREDIT_MAX_OUTPUT_TOKENS_MAX),
   // A Threads call names its job budget so the hold is sized to what is left of the cap.
   threadJobBudgetId: z.string().min(1).max(64).optional(),
+  ...clientKindField,
   // EXPECTED units: the hold is sized on them.
   ...unitCountFields,
   ...fixedCostField,

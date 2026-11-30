@@ -66,13 +66,13 @@
       "port": 4007,
       "portSource": "shared-constants",
       "prismaModels": [],
-      "testFiles": 42,
+      "testFiles": 43,
       "testRunner": "vitest"
     },
     {
       "database": "postgresql",
       "dir": "apps/claw-auth-service",
-      "endpointCount": 169,
+      "endpointCount": 171,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -117,6 +117,7 @@
         "ThreadJobBudgetCall",
         "TokenUsageLedger",
         "User",
+        "UserClientPresence",
         "UserCreditWallet",
         "UserDeletionOutboxEvent",
         "UserDevice",
@@ -125,7 +126,7 @@
         "UserPlanAssignment",
         "WeightedUsageRecord"
       ],
-      "testFiles": 272,
+      "testFiles": 281,
       "testRunner": "vitest"
     },
     {
@@ -155,7 +156,7 @@
         "MessageAttachment",
         "PromptTemplate"
       ],
-      "testFiles": 410,
+      "testFiles": 416,
       "testRunner": "vitest"
     },
     {
@@ -562,7 +563,7 @@
         "SearchProvider",
         "SearchRun"
       ],
-      "testFiles": 110,
+      "testFiles": 111,
       "testRunner": "vitest"
     },
     {
@@ -608,7 +609,7 @@
         "SeedExecution",
         "TaxonomyRole"
       ],
-      "testFiles": 141,
+      "testFiles": 142,
       "testRunner": "vitest"
     },
     {

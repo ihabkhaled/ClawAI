@@ -72,6 +72,17 @@ export type ExecuteResearchWebFetchOptions = {
   onDispatch?: () => Promise<void>;
 };
 
+/**
+ * The credit holds of one agentic loop, one per paid turn. The loop records its
+ * tokens once, so auth may skip that record's usage row only when EVERY metered
+ * turn wrote and settled its own.
+ */
+export type ToolLoopHoldLedger = {
+  settled: string[];
+  /** Metered turns whose credit finalize did not settle. */
+  unsettled: number;
+};
+
 // Options bag for executeOllamaCloudToolCall — passes the connector
 // base URL, decrypted apiKey, and per-call timeout into the runner so
 // it can dispatch the tool against /api/web_search or /api/web_fetch.

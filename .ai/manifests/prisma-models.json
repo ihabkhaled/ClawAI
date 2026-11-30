@@ -58,6 +58,7 @@
       "ThreadJobBudgetCall",
       "TokenUsageLedger",
       "User",
+      "UserClientPresence",
       "UserCreditWallet",
       "UserDeletionOutboxEvent",
       "UserDevice",

@@ -19,12 +19,14 @@ import type { GuardedRuntimeRequest } from '../types/runtime-crawl.types';
 
 /**
  * The plan's research unlock (`allowResearchMode`), asked BEFORE anything else
- * on every runtime-crawl route: before body validation, before the URL is
- * looked at, before a config row or a run row is read (rule 50 item 2).
+ * on every user route that spends a search or a page read: `POST
+ * /research/search`, `POST /research/fetch` and every runtime-crawl route.
+ * Before body validation, before the URL is looked at, before a config row or a
+ * run row is read (rule 50 item 2).
  *
- * research-service deliberately does not enforce the plan on its other user
- * routes (see `ResearchInternalController`); these routes are reachable by
- * runtime clients holding only a user token, so they enforce it here. ADMIN
+ * Those routes are reachable by runtime clients holding only a user token, so
+ * chat-service's own gate never runs for them. The service-token routes under
+ * `internal/` do not use this guard: their caller applies the plan gate. ADMIN
  * passes through `hasPlanFeature`. Fails CLOSED: an entitlements outage is a
  * 503, never a quiet unlock.
  */

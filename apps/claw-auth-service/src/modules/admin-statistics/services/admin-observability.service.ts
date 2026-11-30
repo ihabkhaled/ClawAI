@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  type AdminObsClientSplit,
   type AdminObsDetail,
   type AdminObsFilterOptions,
   type AdminObsGrain,
@@ -58,6 +59,7 @@ import {
   toOverviewDeltas,
 } from '../utilities/admin-observability-mapper.utility';
 import { normalizeProviderKey, providerLabel } from '../utilities/provider-label.utility';
+import { toClientLines } from '../utilities/client-split.utility';
 import { resolveUsageRange } from '../utilities/usage-range.utility';
 import { AdminUsageAuditService } from './admin-usage-audit.service';
 
@@ -213,6 +215,18 @@ export class AdminObservabilityService {
       models: models.map((row) => row.value),
       workflows: workflows.map((row) => row.value),
       plans: plans.map((row) => ({ value: row.id, label: row.name })),
+    };
+  }
+
+  /** How the filtered usage splits by app: web, VS Code, command line, unknown. */
+  async clients(query: ObservabilityScopeQueryDto): Promise<AdminObsClientSplit> {
+    const { scope, range, now } = this.resolve(query);
+    const rows = await this.repository.byClient(scope);
+    return {
+      from: range.from.toISOString(),
+      to: range.to.toISOString(),
+      generatedAt: now.toISOString(),
+      clients: toClientLines(rows),
     };
   }
 

@@ -1,3 +1,5 @@
+import { type ClientSurface } from '@claw/shared-types';
+
 /** Integer counts for one slice of the ledger. Never a cost: see UserUsageView. */
 export type UsageTotals = {
   requests: number;
@@ -9,6 +11,8 @@ export type UsageTotals = {
 export type UsageSurfaceLine = UsageTotals & { surface: string };
 export type UsageModelLine = UsageTotals & { provider: string; model: string };
 export type UsageMemberLine = UsageTotals & { userId: string };
+/** The caller's own usage on one app; UNKNOWN covers rows that name none. */
+export type UsageClientLine = UsageTotals & { client: ClientSurface };
 
 export type UsageWindow = { from: Date; to: Date };
 
@@ -21,6 +25,8 @@ export type UsageBreakdownView = {
   totals: UsageTotals;
   bySurface: UsageSurfaceLine[];
   byModel: UsageModelLine[];
+  /** Which app the usage came from. The caller's own view only, never an organization's. */
+  byClient: UsageClientLine[];
 };
 
 export type OrganizationUsageView = {
@@ -53,6 +59,9 @@ export type UsageGroupedSums = {
   _sum: {
     weightedTokens: number | null;
     rawInputTokens: number | null;
+    rawCachedTokens?: number | null;
+    rawCacheWriteTokens?: number | null;
     rawOutputTokens: number | null;
+    rawReasoningTokens?: number | null;
   };
 };

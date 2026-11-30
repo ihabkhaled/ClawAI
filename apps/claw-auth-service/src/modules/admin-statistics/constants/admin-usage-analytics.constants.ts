@@ -25,14 +25,18 @@ export const ADMIN_USAGE_USER_DEFAULT_DAYS = 30;
 export const ADMIN_USAGE_OVERVIEW_DEFAULT_DAYS = 1;
 
 /**
- * Aggregate columns shared by every grouped usage query. Cost is the settled
+ * Aggregate columns shared by every grouped usage query.
+ *
+ * A metered call's only row is its credit hold's, which stores disjoint token
+ * slices; these views show just input and output, so both add the slices back
+ * (an unmetered row has zero slices). Cost is the settled
  * figure when there is one, else the reservation estimate: one expression so
  * every query agrees on what "cost" means.
  */
 export const USAGE_SUMS_SQL = Prisma.sql`
   COUNT(*)::int AS requests,
-  COALESCE(SUM(raw_input_tokens), 0)::bigint AS input_tokens,
-  COALESCE(SUM(raw_output_tokens), 0)::bigint AS output_tokens,
+  COALESCE(SUM(raw_input_tokens + raw_cached_tokens + raw_cache_write_tokens), 0)::bigint AS input_tokens,
+  COALESCE(SUM(raw_output_tokens + raw_reasoning_tokens), 0)::bigint AS output_tokens,
   COALESCE(SUM(weighted_tokens), 0)::bigint AS weighted_tokens,
   COALESCE(SUM(COALESCE(actual_cost_micro_usd, estimated_cost_micro_usd)), 0)::text AS cost_micro_usd,
   COALESCE(SUM(tool_call_count), 0)::bigint AS tool_calls`;

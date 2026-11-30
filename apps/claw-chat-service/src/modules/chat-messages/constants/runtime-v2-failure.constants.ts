@@ -1,3 +1,5 @@
+import { BillingErrorCode } from '@claw/shared-types';
+
 // Bounded because the reason travels on an event whose payload is size-capped,
 // and because an unbounded provider message is a redaction risk.
 export const RUNTIME_V2_FAILURE_MESSAGE_CHARACTERS = 400;
@@ -80,3 +82,19 @@ export const RUNTIME_V2_UNREPAIRABLE_REQUEST_CODE = 'MODEL_TOOL_REQUEST_UNREPAIR
 
 export const RUNTIME_V2_UNREPAIRABLE_REQUEST_MESSAGE =
   'The model asked for a tool ClawAI could not act on, and its corrected attempt was no better. Try again, or choose a model proven to use tools. It sent:';
+
+/**
+ * Refusals about the ACCOUNT, not about the model's reply. Nothing the loop does
+ * next can change one, so no retry or correction may swallow it or rename it:
+ * the run ends carrying this code, the same one the web chat answers with. A
+ * credit refusal (402) belongs to the same family and is matched by status.
+ */
+export const RUNTIME_V2_ACCESS_REFUSAL_CODES: readonly string[] = [
+  BillingErrorCode.QUOTA_DAILY_EXCEEDED,
+  BillingErrorCode.QUOTA_WEEKLY_EXCEEDED,
+  BillingErrorCode.QUOTA_MONTHLY_EXCEEDED,
+  'PLAN_TRIAL_EXPIRED',
+  'MODEL_NOT_ALLOWED_FOR_PLAN',
+  'MODEL_NOT_EXPOSED',
+  'ENTITLEMENTS_UNAVAILABLE',
+];

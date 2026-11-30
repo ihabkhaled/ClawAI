@@ -1,3 +1,4 @@
+import { ClientSurface } from '@claw/shared-types';
 import { z } from 'zod';
 import { PresenceFilter, SortOrder, UserRole, UserStatus } from '../../../common/enums';
 
@@ -10,6 +11,8 @@ export const listUsersQuerySchema = z.object({
   planId: z.string().min(1).max(255).optional(),
   verification: z.enum(['VERIFIED', 'UNVERIFIED']).optional(),
   presence: z.nativeEnum(PresenceFilter).optional(),
+  // Only the accounts online on this app right now.
+  client: z.nativeEnum(ClientSurface).optional(),
   banned: z
     .enum(['true', 'false'])
     .transform((value) => value === 'true')

@@ -1,4 +1,9 @@
-import type { BillingErrorCode, PaygSurface, PaygUnitCounts } from '@claw/shared-types';
+import type {
+  BillingErrorCode,
+  ClientSurface,
+  PaygSurface,
+  PaygUnitCounts,
+} from '@claw/shared-types';
 
 /**
  * Everything the auth-service needs to price and gate one provider call.
@@ -43,6 +48,11 @@ export type PaygReserveInput = {
    * unit count to be 0; any other surface answers 400. Omit otherwise.
    */
   fixedCostMicroUsd?: number;
+  /**
+   * Which app asked (analytics only; auth stores it on the usage row and never
+   * prices on it). Sent only when known, so an older auth-service sees nothing new.
+   */
+  clientKind?: ClientSurface;
 } & PaygUnitCounts;
 
 /**

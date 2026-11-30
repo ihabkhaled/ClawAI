@@ -15,8 +15,8 @@ import { zeroRetentionErrorName } from '../utilities/zero-retention.utility';
  * A request carrying `X-Claw-Zero-Retention: 1` marks its turn; when the turn
  * is over for good its messages lose their content (see
  * `ZeroRetentionRepository`). Nothing is purged mid-turn: a Runtime V2 run
- * re-reads its own transcript between tool calls, and a paused run resumes
- * from it, so the purge waits for `completed`, `failed` or `cancelled`.
+ * re-reads its own transcript between tool calls, so the purge waits for an
+ * end state: `completed`, `failed`, `paused` or `cancelled`.
  *
  * Logs carry identifiers and counts only — never content.
  */

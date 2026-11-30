@@ -4,6 +4,7 @@ import { PrismaService } from '../../../infrastructure/database/prisma/prisma.se
 import { type WeightedUsageRecord, WeightedUsageState } from '../../../generated/prisma';
 import { type ProviderCostAggregateRow } from '../types/provider-cost.types';
 import { randomUUID } from 'node:crypto';
+import { toStoredClientKind } from '../../../common/utilities/stored-client-kind.utility';
 import {
   type SettledUsageInput,
   type WeightedFinalizeInput,
@@ -30,6 +31,7 @@ export class WeightedUsageRepository {
         provider: params.input.provider,
         model: params.input.model,
         workflow: params.input.workflow,
+        clientKind: toStoredClientKind(params.input.clientKind),
         weightedTokens: params.input.estimatedWeightedTokens,
         estimatedCostMicroUsd: params.input.estimatedCostMicroUsd,
         isPayg: params.input.isPayg,
@@ -62,6 +64,7 @@ export class WeightedUsageRepository {
         rawInputTokens: input.rawInputTokens,
         rawOutputTokens: input.rawOutputTokens,
         weightedTokens: input.weightedTokens,
+        clientKind: toStoredClientKind(input.clientKind),
         state: WeightedUsageState.FINALIZED,
         dayKey: input.dayKey,
         weekKey: input.weekKey,
@@ -89,6 +92,18 @@ export class WeightedUsageRepository {
         actualCostMicroUsd: input.actualCostMicroUsd,
         state: WeightedUsageState.FINALIZED,
         finalizedAt: new Date(),
+      },
+    });
+  }
+
+  /** How many of these ids are settled credit (or free-allowance) holds of this user. */
+  async countSettledHolds(userId: string, reservationIds: string[]): Promise<number> {
+    return this.prisma.weightedUsageRecord.count({
+      where: {
+        userId,
+        reservationId: { in: reservationIds },
+        state: WeightedUsageState.FINALIZED,
+        OR: [{ isPayg: true }, { isFreeAllowance: true }],
       },
     });
   }

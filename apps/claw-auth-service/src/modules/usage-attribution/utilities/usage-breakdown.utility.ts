@@ -1,9 +1,12 @@
+import { type ClientSurface, resolveClientSurface } from '@claw/shared-types';
+
 import {
   USAGE_BREAKDOWN_MAX_LINES,
   USAGE_UNATTRIBUTED_SURFACE,
 } from '../constants/usage-attribution.constants';
 import {
   type UsageAggregateRow,
+  type UsageClientLine,
   type UsageMemberLine,
   type UsageModelLine,
   type UsageSurfaceLine,
@@ -55,6 +58,16 @@ export function modelLines(rows: UsageAggregateRow[]): UsageModelLine[] {
       ...totalsOf(row),
     })),
   );
+}
+
+/** One line per app; a row with no app joins UNKNOWN. */
+export function clientLines(rows: UsageAggregateRow[]): UsageClientLine[] {
+  const byClient = new Map<ClientSurface, UsageAggregateRow[]>();
+  for (const row of rows) {
+    const client = resolveClientSurface(row.key['client']);
+    byClient.set(client, [...(byClient.get(client) ?? []), row]);
+  }
+  return largestFirst([...byClient].map(([client, group]) => ({ client, ...sumUsageRows(group) })));
 }
 
 export function memberLines(rows: UsageAggregateRow[]): UsageMemberLine[] {

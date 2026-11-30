@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { THREAD_CONTEXT_LIMIT } from '../../../../common/constants';
 import { RUNTIME_V2_CONTINUATION_HISTORY_MESSAGES } from '../../constants/runtime-v2-run.constants';
 import { RuntimeV2LoopManager } from '../runtime-v2-loop.manager';
@@ -40,6 +40,7 @@ describe('RuntimeV2LoopManager continuation history', () => {
     };
     const loop = new RuntimeV2LoopManager(
       messages as never,
+      {} as never,
       {} as never,
       {} as never,
       {} as never,

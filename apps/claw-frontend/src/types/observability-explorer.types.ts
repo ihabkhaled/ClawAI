@@ -1,3 +1,4 @@
+import type { AdminUsageClientLine } from '@claw/shared-types';
 import type { ReactNode } from 'react';
 
 import type { FailureSort } from '@/enums/failure-sort.enum';
@@ -121,6 +122,8 @@ export type AdminUsageFilterOptions = {
 };
 
 export type AdminUserConsumptionDetail = {
+  /** Which app the filtered requests came from; absent from an older auth-service. */
+  clients?: AdminUsageClientLine[];
   user: { userId: string; email: string; username: string; role: string; status: string };
   from: string;
   to: string;

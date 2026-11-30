@@ -426,6 +426,9 @@ export type UseAdminUserFiltersReturn = {
   /** null = no presence filter. */
   presenceFilter: PresenceFilter | null;
   setPresenceFilter: (value: PresenceFilter | null) => void;
+  /** '' = online on any app or none; else only accounts online on that app. */
+  clientFilter: string;
+  setClientFilter: (value: string) => void;
 };
 
 export type UseAdminUserMutationsReturn = {

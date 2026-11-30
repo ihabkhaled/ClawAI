@@ -45,6 +45,23 @@ describe('every message.created publisher carries the plan access mode', () => {
     },
   );
 
+  // The routed answer carries no token, so every publisher saves which app asked
+  // before the event goes out (shared meter M2).
+  it('saves the client before every publisher', () => {
+    const missing = files.filter((name) => {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed in-repo source file
+      const source = readFileSync(join(SERVICES_DIR, name), 'utf8');
+      const published = [...source.matchAll(PUBLISH)].length;
+      const direct = [...source.matchAll(/this\.turnClients\?\.remember\(/g)].length;
+      // `rerunEventFields` saves the client for the re-runs; its own save is not a publisher's.
+      const viaRerun = [...source.matchAll(/await this\.rerunEventFields\(/g)].length;
+      const remembered = viaRerun === 0 ? direct : direct - 1 + viaRerun;
+      return remembered < published;
+    });
+
+    expect(missing).toEqual([]);
+  });
+
   // 2026-11-23: the main send carried the mode but not the classes, so routing saw a Free
   // (ALLOW_COST_CLASSES) user as allowed nothing and offered a picked model no substitute.
   it.each(publishers.filter((entry) => !ALLOWED_WITHOUT_ACCESS_MODE.has(entry.name)))(

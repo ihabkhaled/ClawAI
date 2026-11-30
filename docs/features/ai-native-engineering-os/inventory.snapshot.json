@@ -799,6 +799,11 @@
         },
         {
           "method": "GET",
+          "route": "/admin/observability/clients",
+          "source": "apps/claw-auth-service/src/modules/admin-statistics/controllers/admin-observability.controller.ts"
+        },
+        {
+          "method": "GET",
           "route": "/admin/observability/filter-options",
           "source": "apps/claw-auth-service/src/modules/admin-statistics/controllers/admin-observability.controller.ts"
         },
@@ -1401,6 +1406,11 @@
           "method": "POST",
           "route": "/internal/users/public-profiles",
           "source": "apps/claw-auth-service/src/modules/users/controllers/users-internal.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/metrics",
+          "source": "apps/claw-auth-service/src/modules/metrics/controllers/metrics.controller.ts"
         },
         {
           "method": "GET",
@@ -10060,7 +10070,7 @@
           "file": "rules/45-display-currency-versus-settlement-currency.md"
         },
         {
-          "bytes": 3190,
+          "bytes": 4659,
           "file": "rules/46-token-quota-enforcement-and-window-integrity.md"
         },
         {
@@ -10076,11 +10086,11 @@
           "file": "rules/49-qa-team-discipline-and-test-evidence.md"
         },
         {
-          "bytes": 13256,
+          "bytes": 13403,
           "file": "rules/50-agentic-research-loop-and-narration.md"
         },
         {
-          "bytes": 10240,
+          "bytes": 10804,
           "file": "rules/51-router-candidates-and-model-window-fit.md"
         },
         {
@@ -10652,7 +10662,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6386
+        "value": 6388
       },
       "localeCount": 13,
       "locales": [
@@ -12046,6 +12056,11 @@
           {
             "confidence": "verified",
             "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "value": "UserClientPresence"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-auth-service/prisma/schema.prisma",
             "value": "UserCreditWallet"
           },
           {
@@ -13369,7 +13384,7 @@
       },
       "@claw/shared-types": {
         "runner": "vitest",
-        "testFiles": 8
+        "testFiles": 9
       },
       "@claw/shared-utilities": {
         "runner": "vitest",
@@ -13381,15 +13396,15 @@
       },
       "claw-audit-service": {
         "runner": "vitest",
-        "testFiles": 42
+        "testFiles": 43
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 272
+        "testFiles": 281
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 410
+        "testFiles": 416
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -13409,7 +13424,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1151
+        "testFiles": 1155
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -13445,11 +13460,11 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 110
+        "testFiles": 111
       },
       "claw-routing-service": {
         "runner": "vitest",
-        "testFiles": 141
+        "testFiles": 142
       },
       "claw-server-logs-service": {
         "runner": "vitest",
@@ -14339,7 +14354,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 60,
-    "endpointCount": 1052,
+    "endpointCount": 1054,
     "envVarCount": 403,
     "eventCount": 193,
     "frontendRouteCount": 198,
@@ -14351,7 +14366,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3432,
+    "totalTestFiles": 3455,
     "workspaceCount": 29
   }
 }

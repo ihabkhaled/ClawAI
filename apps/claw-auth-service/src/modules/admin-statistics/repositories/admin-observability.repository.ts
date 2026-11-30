@@ -19,10 +19,13 @@ import {
   OBS_TRANSACTION_TIMEOUT_MS,
 } from '../constants/admin-observability.constants';
 import {
+  CLIENT_SPLIT_COLUMNS_SQL,
+  CLIENT_SPLIT_LIMIT,
   LIKE_ESCAPE_PATTERN,
   ROW_BILLING_KIND_SQL,
   ROW_COST_SQL,
 } from '../constants/admin-usage-explorer.constants';
+import { type UsageClientRow } from '../types/admin-usage-analytics.types';
 import { ObservabilityEntity, UsageBillingKind } from '../enums/usage-cost-kind.enum';
 import {
   type ObservabilityActivityRow,
@@ -163,6 +166,17 @@ export class AdminObservabilityRepository {
       SELECT date_trunc(${trunc}, created_at) AS bucket_start, COUNT(*)::int AS total
       FROM users WHERE created_at >= ${from} AND created_at < ${to}
       GROUP BY 1 ORDER BY 1 ASC`,
+    );
+  }
+
+  /** The filtered ledger per client, under the same shared filters as every page. */
+  async byClient(scope: ObservabilityScope): Promise<UsageClientRow[]> {
+    return this.withTimeout(
+      (tx) =>
+        tx.$queryRaw<UsageClientRow[]>`
+      SELECT ${CLIENT_SPLIT_COLUMNS_SQL}
+      FROM ${OBS_FROM_SQL} WHERE ${this.where(scope)}
+      GROUP BY w.client_kind ORDER BY COUNT(*) DESC LIMIT ${CLIENT_SPLIT_LIMIT}`,
     );
   }
 

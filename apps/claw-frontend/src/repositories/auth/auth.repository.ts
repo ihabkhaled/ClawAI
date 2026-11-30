@@ -1,3 +1,4 @@
+import { WEB_LOGIN_CLIENT } from '@/constants/client-surface.constants';
 import { apiClient } from '@/services/shared/api-client';
 import type {
   LoginRequest,
@@ -18,7 +19,11 @@ import type {
 
 export const authRepository = {
   async login(data: LoginRequest): Promise<LoginResponse> {
-    const response = await apiClient.post<LoginResponse>('/auth/login', data);
+    const response = await apiClient.post<LoginResponse>('/auth/login', {
+      ...data,
+      // Names the web app on the session, for presence and usage by app (analytics only).
+      clientKind: WEB_LOGIN_CLIENT,
+    });
     return response.data;
   },
 

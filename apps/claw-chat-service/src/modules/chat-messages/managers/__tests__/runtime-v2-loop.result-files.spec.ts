@@ -96,6 +96,7 @@ function loop(): {
     store as never,
     { build } as never,
     { callProvider } as never,
+    {} as never,
   );
   return { manager, build, create, callProvider };
 }

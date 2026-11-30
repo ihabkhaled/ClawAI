@@ -1,7 +1,7 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from './decorators';
-import { type AuthenticatedRequest } from '@claw/shared-types';
+import { type AuthenticatedRequest, resolveClientSurface } from '@claw/shared-types';
 import { verifyUserAccessToken } from '@claw/shared-utilities';
 
 @Injectable()
@@ -47,6 +47,8 @@ export class AuthGuard implements CanActivate {
         email: payload.email,
         role: payload.role,
         sessionId: payload.sessionId,
+        // Analytics only; a token without the claim is UNKNOWN.
+        clientSurface: resolveClientSurface(payload.clientSurface),
       };
       return true;
     } catch {

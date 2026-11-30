@@ -1,5 +1,6 @@
 export { EventPattern } from './event-patterns';
 export type { UserDeletedPayload } from './event-payloads.type';
+export type { UserLoginPayload, UserLogoutPayload } from './user-sign-in-events.types';
 export type {
   ThreadGenerationRequestedPayload,
   ThreadGenerationCompletedPayload,
@@ -99,8 +100,6 @@ export type {
   WorkspaceActionBulkApprovedPayload,
   WorkspaceActionStaleBlockedPayload,
   UserCreatedPayload,
-  UserLoginPayload,
-  UserLogoutPayload,
   UserRoleChangedPayload,
   UserDeactivatedPayload,
   UserUpdatedPayload,

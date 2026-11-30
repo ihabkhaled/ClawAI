@@ -29,10 +29,9 @@ export function utcDateString(now: Date): string {
 // DAY window keeps the legacy `quota:<user>:<date>` shape (see quotaKey) so an
 // in-flight day's counter is not orphaned by this addition.
 export function quotaWindowKey(userId: string, window: QuotaWindow, periodKey: string): string {
-  if (window === QuotaWindow.DAY) {
-    return quotaKey(userId, periodKey);
-  }
-  return `quota:${userId}:${window.toLowerCase()}:${periodKey}`;
+  return window === QuotaWindow.DAY
+    ? quotaKey(userId, periodKey)
+    : `quota:${userId}:${window.toLowerCase()}:${periodKey}`;
 }
 
 // TTL for a window counter so it resets without a cron. WEEK expires at the
@@ -55,8 +54,10 @@ function windowEndMs(window: QuotaWindow, now: Date): number {
       0,
     );
   }
-  if (window === QuotaWindow.MONTH) {
-    return Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 0, 0, 0, 0);
-  }
-  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0, 0);
+  return window === QuotaWindow.MONTH
+    ? Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 0, 0, 0, 0)
+    : Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0, 0);
 }
+
+/** Most credit holds one quota finalize may name: one per paid turn of one call. */
+export const QUOTA_MAX_SETTLED_HOLDS = 128;

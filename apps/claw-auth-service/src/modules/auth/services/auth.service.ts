@@ -1,8 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { RabbitMQService, StructuredLogger } from '@claw/shared-rabbitmq';
-import { EventPattern, LogLevel } from '@claw/shared-types';
+import {
+  type ClientSurface,
+  EventPattern,
+  LogLevel,
+  resolveClientSurface,
+} from '@claw/shared-types';
 import { AuthManager } from '../managers/auth.manager';
-import { WEB_SESSION_CLIENT } from '../constants/token-session.constants';
+import { UNKNOWN_SESSION_CLIENT } from '../constants/token-session.constants';
 import {
   type LoginResult,
   type RefreshResult,
@@ -17,6 +22,7 @@ import { LoginScreeningService } from '../../anti-abuse/services/login-screening
 import { RegistrationScreeningService } from '../../anti-abuse/services/registration-screening.service';
 import type { LoginScreeningInput, ScreeningOrigin } from '../../anti-abuse/types/device.types';
 import { screeningOriginOf } from '../../anti-abuse/utilities/screening-origin.utility';
+import { buildLoginEvent } from '../utilities/login-event.utility';
 import { EmailVerificationService } from './email-verification.service';
 
 @Injectable()
@@ -105,7 +111,7 @@ export class AuthService {
   async login(
     email: string,
     password: string,
-    client: SessionClient = WEB_SESSION_CLIENT,
+    client: SessionClient = UNKNOWN_SESSION_CLIENT,
     screening: LoginScreeningInput = {},
   ): Promise<LoginResult> {
     this.logger.log(`login: attempting login for email=${email}`);
@@ -123,11 +129,10 @@ export class AuthService {
         userId: result.user.id,
       });
 
-      await this.rabbitMQService.publish(EventPattern.USER_LOGIN, {
-        userId: result.user.id,
-        email: result.user.email,
-        timestamp: new Date().toISOString(),
-      });
+      await this.rabbitMQService.publish(
+        EventPattern.USER_LOGIN,
+        buildLoginEvent(result.user, client),
+      );
 
       return result;
     } catch (error: unknown) {
@@ -159,12 +164,14 @@ export class AuthService {
     return result;
   }
 
-  async logout(userId: string, sessionId: string): Promise<void> {
+  async logout(userId: string, sessionId: string, client?: ClientSurface): Promise<void> {
     this.logger.log(`logout: logging out user ${userId}`);
     await this.authManager.logout(userId, sessionId);
 
     await this.rabbitMQService.publish(EventPattern.USER_LOGOUT, {
       userId,
+      // Which app signed out; the CLI ends its short-lived password session here.
+      client: resolveClientSurface(client),
       timestamp: new Date().toISOString(),
     });
   }

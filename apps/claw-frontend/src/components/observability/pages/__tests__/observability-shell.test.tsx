@@ -26,6 +26,11 @@ vi.mock('@/hooks/observability/use-observability-filter-options', () => ({
 vi.mock('@/components/observability/legacy-observability', () => ({
   LegacyObservability: () => <div>legacy-observability</div>,
 }));
+vi.mock('@/components/observability/pages/client-split-card', () => ({
+  ClientSplitCard: ({ provider }: { provider: string | null }) => (
+    <div data-testid="client-split-card">{provider ?? 'all-providers'}</div>
+  ),
+}));
 vi.mock('@/components/observability/open-grafana-button', () => ({
   OpenGrafanaButton: () => null,
 }));
@@ -190,5 +195,93 @@ describe('ObservabilityShell', () => {
     expect(mockReplace).toHaveBeenCalledWith('/observability');
     expect(screen.queryByTestId('child')).not.toBeInTheDocument();
     expect(screen.queryByText('legacy-observability')).not.toBeInTheDocument();
+  });
+});
+
+describe('ObservabilityShell: usage by app', () => {
+  const renderAt = (path: string): void => {
+    mockPath = path;
+    grant(Permission.ADMIN_USAGE_VIEW, Permission.ADMIN_SYSTEM_VIEW);
+    render(
+      <ObservabilityShell>
+        <Child />
+      </ObservabilityShell>,
+    );
+  };
+
+  it.each([
+    '/observability',
+    '/observability/consumption',
+    '/observability/users',
+    '/observability/models',
+    '/observability/models/detail',
+    '/observability/plans',
+    '/observability/surfaces',
+    '/observability/providers',
+  ])('answers how much came from each app on %s', (path) => {
+    renderAt(path);
+
+    expect(screen.getByTestId('client-split-card')).toHaveTextContent('all-providers');
+  });
+
+  it('narrows to the provider on its detail page', () => {
+    renderAt('/observability/providers/GEMINI');
+
+    expect(screen.getByTestId('client-split-card')).toHaveTextContent('GEMINI');
+  });
+
+  // These two read the audit log, which has no app on its failure rows.
+  it.each(['/observability/failures', '/observability/tracing'])(
+    'is not shown on %s, which reads another ledger',
+    (path) => {
+      renderAt(path);
+
+      expect(screen.queryByTestId('client-split-card')).not.toBeInTheDocument();
+    },
+  );
+});
+
+// The browser address carries the language (`/en/...`), and that is what usePathname returns.
+describe('ObservabilityShell: addresses with a language prefix', () => {
+  const renderAt = (path: string, ...allowed: Permission[]): void => {
+    mockPath = path;
+    grant(...allowed);
+    render(
+      <ObservabilityShell>
+        <Child />
+      </ObservabilityShell>,
+    );
+  };
+
+  it.each(['/en/observability/failures', '/ar/observability/tracing'])(
+    'shows no usage by app on %s',
+    (path) => {
+      renderAt(path, Permission.ADMIN_USAGE_VIEW);
+
+      expect(screen.queryByTestId('client-split-card')).not.toBeInTheDocument();
+    },
+  );
+
+  it('narrows to the provider and hides the ignored filters on its detail page', () => {
+    renderAt('/de/observability/providers/GEMINI', Permission.ADMIN_USAGE_VIEW);
+
+    expect(screen.getByTestId('client-split-card')).toHaveTextContent('GEMINI');
+    expect(screen.queryByLabelText('observabilityExplorer.filterProvider')).not.toBeInTheDocument();
+  });
+
+  it('keeps the hub page for an actor without ADMIN_USAGE_VIEW instead of redirecting', () => {
+    renderAt('/en/observability');
+
+    expect(screen.getByText('legacy-observability')).toBeInTheDocument();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('marks the tab of the current page', () => {
+    renderAt('/en/observability/tracing', Permission.ADMIN_USAGE_VIEW);
+
+    expect(screen.getByRole('link', { name: 'observabilityPages.navTracing' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 });

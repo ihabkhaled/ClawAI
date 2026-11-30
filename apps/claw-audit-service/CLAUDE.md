@@ -63,3 +63,8 @@ code-span patterns stay: a start that fails there can only be the last opener of
 
 A numeric entity past U+10FFFF in a link target (the entity `&#x110000;`) now decodes to U+FFFD (`codePointText`).
 `String.fromCodePoint` throws a RangeError on it, which was a 500 on the anonymous route.
+
+## Which app (ADR-238, 2026-11-30)
+
+`message.completed` usage rows keep `metadata.client`; coding-agent calls use context `CODING_AGENT` and carry no
+text. `LOGIN` / `LOGOUT` rows keep `details.client`. Never store event content in the usage ledger.

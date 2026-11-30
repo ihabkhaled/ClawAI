@@ -32,9 +32,10 @@ carried that counter **forever**.
    edit checks BEFORE it deletes anything) — and each carries `allowedModels` +
    `modelAccessMode` so routing's plan gate sees the real plan. Enforced by
    `message-created-publishers.spec.ts` (chat-service), which fails for a new
-   publisher without the access mode. One recorded exception: the Runtime V2
-   coding-agent start omits the mode, which routing reads as restricted
-   (fail-closed).
+   publisher without the access mode. One recorded exception: a Runtime V2
+   start that NAMES a model omits the mode, which routing reads as restricted
+   (fail-closed). A Runtime V2 AUTO start sends the whole plan, and the routed
+   pick is checked again before it is called.
 2. **Clamp the output to what is left.** `maxOutputTokens` is sized to the
    remaining allowance, so the reply physically cannot overrun. Below
    `MIN_USEFUL_OUTPUT_TOKENS` refuse instead of clamping — a three-token stub is
@@ -48,6 +49,26 @@ carried that counter **forever**.
    An older service build must degrade to less permissive, not more.
 6. **Every window counter moves together and gets its reset TTL on first
    write.** A counter with no expiry is a permanent ban.
+7. **Every client spends one meter through one gate.** A coding-agent model call
+   passes the same windows and output ceiling as a web send, at the chokepoint,
+   counting calls in flight (`admitAgentCall`, the lab seam). A gate at the
+   start of a run does not cover the calls after it.
+8. **An admission never writes a counter it will not settle.** The agent's start
+   added an estimate to the day key web chat uses and never took it back: one
+   2,864-token run moved the day counter by 6,974.
+9. **One metered call, one usage row.** The quota record names the credit hold
+   that already wrote and settled the row; any doubt keeps the row.
+10. **A refusal keeps its code on every client**, and no retry or correction may
+    swallow it. An agent run ends `run.failed` (quota, trial, plan) or
+    `run.paused` (credit); both are final.
+
+11. **Which app is a statistic, never a rule.** Sessions, presence and usage rows name the app (web, VS Code,
+    command line) as the client declared it. No window, gate or price may read it ([ADR-238](../docs/13-adr/adr-238-one-meter-and-one-client-dimension.md)).
+
+All four were live on 2026-11-30: with the week counter over its limit the web
+answered `429 QUOTA_WEEKLY_EXCEEDED` while a headless agent run completed, and
+every metered call wrote two usage rows. Acceptance:
+`scripts/qa/live-shared-meter.mjs`.
 
 ## Where this lives
 

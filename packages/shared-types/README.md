@@ -37,3 +37,9 @@ The shared half of Highlight Studio (live-service `highlights` module, routes `/
 `ModelCostRates.audioInputPerMillionMicroUsd` (optional; absent = the input rate),
 `TokenUsage.audioPromptTokens` (subset of the prompt) and `RawTokenBreakdown.audioInputTokens` (disjoint
 from `inputTokens`). All optional, so older callers and rows are unchanged.
+
+## Which app made the call (ADR-238, 2026-11-30)
+
+`ClientSurface` is `WEB`, `VSCODE`, `CLI` or `UNKNOWN` (`resolveClientSurface` turns anything else into `UNKNOWN`,
+never `WEB`). It rides the access token, usage rows, message events, sign-in events (`UserLoginPayload`,
+`UserLogoutPayload`) and the admin usage-by-app types. It is for reporting only: never use it to allow, limit or price.

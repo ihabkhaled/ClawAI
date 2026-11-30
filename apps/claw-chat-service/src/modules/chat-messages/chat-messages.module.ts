@@ -99,6 +99,7 @@ import { ContextReceiptsModule } from '../context-receipts/context-receipts.modu
 import { RuntimeV2RunController } from './controllers/runtime-v2-run.controller';
 import { RuntimeV2Store } from './repositories/runtime-v2.store';
 import { ZeroRetentionMarkerStore } from './repositories/zero-retention-marker.store';
+import { TurnClientStore } from './repositories/turn-client.store';
 import { ZeroRetentionRepository } from './repositories/zero-retention.repository';
 import { ZeroRetentionService } from './services/zero-retention.service';
 import { RuntimeV2AccessService } from './services/runtime-v2-access.service';
@@ -227,6 +228,7 @@ import { RuntimeV2ThreadActivityService } from './services/runtime-v2-thread-act
     ChatThreadsRepository,
     RuntimeV2Store,
     ZeroRetentionMarkerStore,
+    TurnClientStore,
     ZeroRetentionRepository,
     ZeroRetentionService,
     RuntimeV2AccessService,

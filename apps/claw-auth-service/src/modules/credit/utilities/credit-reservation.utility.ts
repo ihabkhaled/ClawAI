@@ -61,6 +61,7 @@ export function buildCreditReservationInput(
     messagesDelta: 0,
     concurrencyDelta: 0,
     billingPeriodKey: null,
+    ...(input.clientKind === undefined ? {} : { clientKind: input.clientKind }),
     isPayg: true,
     creditGrantMicroUsd: split.grantMicroUsd,
     creditPurchasedMicroUsd: split.purchasedMicroUsd,

@@ -772,6 +772,11 @@
       },
       {
         "method": "GET",
+        "route": "/admin/observability/clients",
+        "source": "apps/claw-auth-service/src/modules/admin-statistics/controllers/admin-observability.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/admin/observability/filter-options",
         "source": "apps/claw-auth-service/src/modules/admin-statistics/controllers/admin-observability.controller.ts"
       },
@@ -1374,6 +1379,11 @@
         "method": "POST",
         "route": "/internal/users/public-profiles",
         "source": "apps/claw-auth-service/src/modules/users/controllers/users-internal.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/metrics",
+        "source": "apps/claw-auth-service/src/modules/metrics/controllers/metrics.controller.ts"
       },
       {
         "method": "GET",
@@ -5306,5 +5316,5 @@
     ]
   },
   "generated": true,
-  "total": 1052
+  "total": 1054
 }

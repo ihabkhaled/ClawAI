@@ -38,9 +38,11 @@ the frontend `NarrationLog`.
    waiting for an answer that never comes when research throws.
 6. **Chat → research uses the internal route with the service token.** Never
    forward the user's bearer to `/research/runs` (admin-only) and never widen
-   that route: research-service does not enforce the plan. The one user-token
-   crawl surface is `/research/crawl/runs` ([ADR-150](../docs/13-adr/adr-150-runtime-crawl-for-authenticated-clients.md)),
-   which enforces the plan itself in `ResearchAccessGuard` before anything else.
+   that route: it has no plan gate. The one user-token crawl surface is
+   `/research/crawl/runs` ([ADR-150](../docs/13-adr/adr-150-runtime-crawl-for-authenticated-clients.md)).
+   It and the single-step `POST /research/search` and `/research/fetch` enforce the
+   plan in `ResearchAccessGuard` before anything else. A new user route that spends
+   a search or a page read takes that guard (`research-routes-plan-gate.spec.ts`).
 7. **Persist meaningful research milestones through `NarrationService.append`**,
    never by emitting a frame directly — append stores them after refresh. A tick
    every replica receives passes a `dedupeKey`.

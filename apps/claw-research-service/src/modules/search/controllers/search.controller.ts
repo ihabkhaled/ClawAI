@@ -1,9 +1,20 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { CurrentUser } from '@claw/shared-auth';
 import { RequirePermissions } from '@claw/shared-entitlements';
 import { Permission } from '@claw/shared-types';
 
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
+import { ResearchAccessGuard } from '../../runtime-crawl/guards/research-access.guard';
 import { type ExecuteSearchDto, executeSearchSchema } from '../dto/execute-search.dto';
 import { SearchExecutionService } from '../services/search-execution.service';
 import type { AuthenticatedUser } from '../../../common/types/auth.types';
@@ -15,12 +26,17 @@ import type { SearchExecutionResult } from '../types/search-execution-result.typ
 // RESEARCH_USE so normal users can use the feature. The GET runs endpoints
 // only back the standalone Research UI (admin observability) and are
 // method-overridden to ADMIN_SYSTEM_VIEW so they match the gated FE pages.
+//
+// The POST spends a search, and the coding agent calls it with only a user
+// token, so it also asks the plan's research unlock (`ResearchAccessGuard`,
+// before the body is read). Holding RESEARCH_USE alone is not enough.
 @Controller('research/search')
 @RequirePermissions(Permission.RESEARCH_USE)
 export class SearchController {
   constructor(private readonly service: SearchExecutionService) {}
 
   @Post()
+  @UseGuards(ResearchAccessGuard)
   @HttpCode(HttpStatus.OK)
   execute(
     @CurrentUser() user: AuthenticatedUser,

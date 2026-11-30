@@ -1,4 +1,4 @@
-import { type QuotaWindow } from '@claw/shared-types';
+import { type ClientSurface, type QuotaWindow } from '@claw/shared-types';
 import { type QuotaRejectionWindow } from '../../../common/enums/quota-rejection-window.enum';
 // The Prisma enum, not the shared-types one: the string VALUES are identical
 // (so the wire payload is unchanged), but Prisma models a native enum as a
@@ -44,6 +44,10 @@ export type FinalizeInput = {
   outputTokens: number;
   provider: string;
   model: string;
+  // Credit holds that already recorded this call (see finalizeQuotaSchema).
+  settledReservationIds?: readonly string[] | undefined;
+  // Which app made the call. Analytics only; absent = unknown.
+  clientKind?: ClientSurface | undefined;
 };
 
 // The plan-derived ceilings a reservation is checked against. `null` means
@@ -72,6 +76,8 @@ export type WeightedReservationInput = {
   provider: string;
   model: string;
   workflow: string | null;
+  // Which app made the call. Analytics only; never an input to a window or a price.
+  clientKind?: ClientSurface | undefined;
   // Cost-normalized estimate: 1,000,000 weighted tokens == $1.00.
   estimatedWeightedTokens: number;
   estimatedCostMicroUsd: bigint;
@@ -124,6 +130,7 @@ export type SettledUsageInput = {
   rawInputTokens: number;
   rawOutputTokens: number;
   weightedTokens: number;
+  clientKind?: ClientSurface | undefined;
   dayKey: string;
   weekKey: string;
   monthKey: string;

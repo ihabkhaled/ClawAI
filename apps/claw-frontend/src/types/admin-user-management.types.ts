@@ -1,3 +1,4 @@
+import type { ClientSurface } from '@claw/shared-types';
 import type { UseFormReturn } from 'react-hook-form';
 
 import type { BanDurationUnit } from '@/enums/ban-duration-unit.enum';
@@ -30,6 +31,8 @@ export type PresenceSummary = {
   onlineNow: number;
   active24h: number;
   bannedNow: number;
+  /** Accounts online now per app; one account can count on several. */
+  onlineByClient: Record<ClientSurface, number>;
 };
 
 export type PresenceSummaryCardProps = {

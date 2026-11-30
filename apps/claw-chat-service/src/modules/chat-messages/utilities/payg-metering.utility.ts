@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PaygHold } from '@claw/shared-entitlements';
 import { PAYG_EXEMPT_PROVIDERS } from '@claw/shared-constants';
-import { PaygSurface, type TokenLedgerContext } from '@claw/shared-types';
+import { type PaygFinalizeOutcome, PaygSurface, type TokenLedgerContext } from '@claw/shared-types';
 
 import {
   FILE_GENERATION_PROVIDER,
@@ -102,6 +102,25 @@ export function retryPaygCall(paygCall: PaygCallOptions | undefined): PaygCallOp
     hold: undefined,
     requestId: `${paygCall?.requestId ?? randomUUID()}${PROVIDER_RETRY_REQUEST_SUFFIX}`,
   };
+}
+
+/** True for a coding agent's (Runtime V2) model call: it runs as `CHAT` in the token ledger. */
+export function isRuntimeAgentCall(paygCall: PaygCallOptions | undefined): boolean {
+  return paygCall?.surface === PaygSurface.CODING_AGENT;
+}
+
+/**
+ * The credit hold that already wrote AND settled this call's usage row, for the
+ * quota record to name so auth writes no second one.
+ *
+ * Only a positive answer counts. An unmetered call has no hold row; a failed
+ * finalize leaves none settled; `settled: false` means another call shared the
+ * hold and was counted under it. Each of those keeps its own row.
+ */
+export function settledHoldIds(hold: PaygHold, outcome: PaygFinalizeOutcome | undefined): string[] {
+  return hold.metered && hold.reservationId !== null && outcome?.settled === true
+    ? [hold.reservationId]
+    : [];
 }
 
 /** The options with the output ceiling lowered to `ceiling` — never raised. */

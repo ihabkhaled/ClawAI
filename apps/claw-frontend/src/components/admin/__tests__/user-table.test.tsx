@@ -51,6 +51,8 @@ function makeUser(overrides: Partial<AdminUser> = {}): AdminUser {
     registrationIp: null,
     registrationCountryCode: null,
     lastSeenAt: null,
+    onlineClients: [],
+    clientPresence: [],
     presence: PresenceState.OFFLINE,
     isBanned: false,
     banPermanent: false,

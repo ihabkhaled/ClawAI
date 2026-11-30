@@ -1,3 +1,5 @@
+import { type ClientSurface } from '../enums';
+
 /**
  * Admin usage analytics: per-user breakdown and platform-wide observability.
  *
@@ -65,6 +67,29 @@ export type AdminCreditConnectorUsage = {
   freeAllowance: AdminFreeAllowanceUsage | null;
 };
 
+/**
+ * One app's share of a usage slice. UNKNOWN covers every row that names no app:
+ * rows from before the shared meter, and calls by services that do not say.
+ * "The coding agent" is VSCODE plus CLI.
+ */
+export type AdminUsageClientLine = {
+  client: ClientSurface;
+  requests: number;
+  inputTokens: number;
+  outputTokens: number;
+  weightedTokens: number;
+  /** Integer micro-USD as a decimal string. */
+  costMicroUsd: string;
+};
+
+/** `GET /admin/observability/clients`: the shared filters' usage, per app. */
+export type AdminObsClientSplit = {
+  from: string;
+  to: string;
+  generatedAt: string;
+  clients: AdminUsageClientLine[];
+};
+
 /** `GET /admin/users/:userId/usage-breakdown` */
 export type AdminUserUsageBreakdown = {
   userId: string;
@@ -77,6 +102,8 @@ export type AdminUserUsageBreakdown = {
   /** Sum of tool calls the model made in-turn; not named per tool. */
   toolCallCount: number;
   workflows: AdminUsageWorkflowLine[];
+  /** Which app the requests came from (web, VS Code, command line). */
+  clients: AdminUsageClientLine[];
   creditConnector: AdminCreditConnectorUsage;
   /** True when the model list was cut at the page size. */
   modelsTruncated: boolean;

@@ -4,6 +4,7 @@ import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
+import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
@@ -1214,6 +1215,8 @@ export const hi: TranslationDictionary = {
       providerCreditExhausted:
         'इस मॉडल के प्रदाता का क्रेडिट अभी समाप्त हो गया है। कोई दूसरा मॉडल चुनें या बाद में फिर से प्रयास करें।',
       providerModelUnavailable: 'यह मॉडल अब अपने प्रदाता के पास उपलब्ध नहीं है। कोई दूसरा मॉडल चुनें।',
+      modelNotAllowedForPlan:
+        'आपके प्लान में ऐसा कोई मॉडल नहीं है जो इस संदेश का जवाब दे सके। कोई दूसरा मॉडल चुनें या अपना प्लान अपग्रेड करें।',
       providerRateLimited:
         'यह मॉडल अभी अपने प्रदाता पर व्यस्त है। थोड़ी देर में फिर से प्रयास करें या कोई दूसरा मॉडल चुनें।',
       providerOutputLimit: 'यह मॉडल अनुरोधित लंबाई का उत्तर नहीं बना सका। कृपया फिर से प्रयास करें।',
@@ -4886,6 +4889,7 @@ export const hi: TranslationDictionary = {
   adminModelCosts: ADMIN_MODEL_COSTS_TRANSLATIONS.hi,
   skippedProviders: SKIPPED_PROVIDERS_TRANSLATIONS.hi,
   usageAnalytics: USAGE_ANALYTICS_TRANSLATIONS.hi,
+  clientSurface: CLIENT_SURFACE_TRANSLATIONS.hi,
   observabilityExplorer: OBSERVABILITY_EXPLORER_TRANSLATIONS.hi,
   observabilityPages: OBSERVABILITY_PAGES_TRANSLATIONS.hi,
   notifications: NOTIFICATIONS_TRANSLATIONS.hi,

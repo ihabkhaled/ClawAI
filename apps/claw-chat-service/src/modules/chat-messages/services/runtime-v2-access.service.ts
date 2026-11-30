@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import type { UserEntitlements } from '@claw/shared-entitlements';
 
 import { AppConfig } from '../../../app/config/app.config';
 import { BusinessException } from '../../../common/errors';
@@ -7,28 +8,49 @@ import { httpRequest } from '../../../common/utilities/http-client.utility';
 import { buildInterServiceAuthHeader } from '../../../common/utilities/inter-service-auth.utility';
 import { DEFAULT_MAX_OUTPUT_TOKENS } from '../constants/execution-fast-path.constants';
 import {
+  RUNTIME_V2_ADMISSION_PASSTHROUGH,
   RUNTIME_V2_ADMISSION_PATH,
   RUNTIME_V2_ADMISSION_TIMEOUT_MS,
+  RUNTIME_V2_PLAN_ROUTING_HEADER,
+  RUNTIME_V2_PLAN_ROUTING_HEADER_ON,
 } from '../constants/runtime-v2-access.constants';
 import type { RuntimeStartDto } from '../dto/runtime-v2.dto';
 import {
   type RuntimeV2AdmissionAck,
   runtimeV2AdmissionAckSchema,
+  runtimeV2AdmissionRefusalSchema,
 } from '../types/runtime-v2-access.types';
+import { resolveRuntimeRouting } from '../utilities/runtime-v2-routing.utility';
 import { estimateTokensFromText } from '../utilities/token-estimator.utility';
+import { AccessControlService } from './access-control.service';
 
 @Injectable()
 export class RuntimeV2AccessService {
+  constructor(private readonly accessControl: AccessControlService) {}
+
+  /** The owner's plan at the start: its daily message limit and what AUTO may route to. */
+  entitlementsFor(userId: string): Promise<UserEntitlements> {
+    return this.accessControl.entitlementsFor(userId);
+  }
+
   async reserveStart(userId: string, request: RuntimeStartDto): Promise<RuntimeV2AdmissionAck> {
     const estimatedTokens = estimateTokensFromText(request.prompt) + DEFAULT_MAX_OUTPUT_TOKENS;
-    const response = await this.requestAdmission('', {
-      userId,
-      requestId: request.clientRequestId,
-      provider: request.provider,
-      model: request.model,
-      estimatedTokens,
-    });
-    if (!response.ok) this.throwAdmissionError(response.status);
+    const routing = resolveRuntimeRouting(request.provider, request.model);
+    const response = await this.requestAdmission(
+      '',
+      {
+        userId,
+        requestId: request.clientRequestId,
+        provider: request.provider,
+        model: request.model,
+        estimatedTokens,
+      },
+      // No pinned provider means AUTO, which this build routes with the plan.
+      routing.provider === undefined
+        ? { [RUNTIME_V2_PLAN_ROUTING_HEADER]: RUNTIME_V2_PLAN_ROUTING_HEADER_ON }
+        : {},
+    );
+    if (!response.ok) this.throwAdmissionError(response.status, response.data);
     const acknowledgement = runtimeV2AdmissionAckSchema.safeParse(response.data);
     if (!acknowledgement.success || acknowledgement.data.requestId !== request.clientRequestId) {
       throw this.unavailable();
@@ -44,11 +66,12 @@ export class RuntimeV2AccessService {
   private requestAdmission(
     suffix: string,
     body: Readonly<Record<string, string | number>>,
+    headers: Readonly<Record<string, string>> = {},
   ): Promise<HttpResponse<unknown>> {
     return httpRequest<unknown>({
       url: `${AppConfig.get().AUTH_SERVICE_URL}${RUNTIME_V2_ADMISSION_PATH}${suffix}`,
       method: 'POST',
-      headers: { Authorization: buildInterServiceAuthHeader() },
+      headers: { ...headers, Authorization: buildInterServiceAuthHeader() },
       body,
       timeoutMs: RUNTIME_V2_ADMISSION_TIMEOUT_MS,
     }).catch(() => {
@@ -56,7 +79,13 @@ export class RuntimeV2AccessService {
     });
   }
 
-  private throwAdmissionError(status: number): never {
+  private throwAdmissionError(status: number, data: unknown): never {
+    const refusal = runtimeV2AdmissionRefusalSchema.safeParse(data);
+    const code = refusal.success ? refusal.data.code : undefined;
+    const passThrough = code === undefined ? undefined : RUNTIME_V2_ADMISSION_PASSTHROUGH.get(code);
+    if (code !== undefined && passThrough?.status === status) {
+      throw new BusinessException(passThrough.message, code, passThrough.status);
+    }
     if (status === HttpStatus.FORBIDDEN) {
       throw new BusinessException(
         'Runtime permission or model access is denied',

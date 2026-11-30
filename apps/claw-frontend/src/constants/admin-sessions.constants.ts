@@ -42,6 +42,8 @@ export const SESSION_DEVICE_KIND_LABEL_KEYS: Readonly<Record<string, string>> = 
 export const SESSION_CLIENT_KIND_LABEL_KEYS: Readonly<Record<string, string>> = {
   WEB: 'adminSessions.clientWeb',
   VSCODE: 'adminSessions.clientVscode',
+  CLI: 'clientSurface.labels.CLI',
+  UNKNOWN: 'clientSurface.labels.UNKNOWN',
 };
 
 /** Badge look per state: green live, grey finished by the clock, red ended on purpose. */

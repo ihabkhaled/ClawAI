@@ -1,5 +1,6 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { PaygSurface, TokenLedgerContext } from '@claw/shared-types';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
+import { RabbitMQService } from '@claw/shared-rabbitmq';
+import { EventPattern, PaygSurface, TokenLedgerContext } from '@claw/shared-types';
 
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import { MessageRole, RoutingMode } from '../../../generated/prisma';
@@ -31,7 +32,10 @@ import { RuntimeV2Store } from '../repositories/runtime-v2.store';
 import type { MessageRoutedData } from '../types/execution.types';
 import type { RuntimeV2BoundInput } from '../types/runtime-v2-store.types';
 import type { RuntimeV2ModelTurn } from '../types/runtime-v2-turn.types';
-import { createRuntimeV2Identity } from '../utilities/runtime-v2-identity.utility';
+import {
+  createRuntimeV2Identity,
+  createRuntimeV2PaidCallId,
+} from '../utilities/runtime-v2-identity.utility';
 import {
   delay,
   transientProviderBackoffMs,
@@ -42,6 +46,7 @@ import {
 } from '../utilities/runtime-v2-transcript.utility';
 import {
   excerpt,
+  isRuntimeV2AccessRefusal,
   repairAttemptsFor,
   repairDiagnosis,
   repairGuidance,
@@ -63,6 +68,8 @@ import {
   runtimeV2TurnExecutionOptions,
   settleNativeTurn,
 } from '../utilities/runtime-v2-native-tools.utility';
+import { buildAgentUsageEvent } from '../utilities/agent-usage-event.utility';
+import { AccessControlService } from '../services/access-control.service';
 import { ChatExecutionManager } from './chat-execution.manager';
 import { ContextAssemblyManager } from './context-assembly.manager';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
@@ -87,6 +94,9 @@ export class RuntimeV2LoopManager {
     private readonly store: RuntimeV2Store,
     private readonly chatContextGateway: ChatContextGatewayManager,
     private readonly execution: ChatExecutionManager,
+    private readonly access: AccessControlService,
+    // Optional so hand-built specs keep their shape. Absent: no usage event.
+    @Optional() private readonly rabbit?: RabbitMQService,
   ) {}
 
   async tryHandleRouted(payload: MessageRoutedData): Promise<boolean> {
@@ -132,10 +142,9 @@ export class RuntimeV2LoopManager {
       // that would never produce anything again — the agent simply stopped. A
       // provider returning empty content did exactly that. Ending the run with
       // the cause is what turns a hang into something the user can read.
-      // EDGE CASE E6. Credit running out pauses the run; everything else
-      // fails it. The distinction is the whole point: a paused run keeps its
-      // journal, its tool receipts and its context under the run's TTL, so
-      // topping up resumes work instead of repeating and re-paying for it.
+      // EDGE CASE E6. Credit running out ends the run as `paused`; everything
+      // else, a used-up quota window included, as `failed`, each carrying its
+      // own machine code. Both are END states: nothing resumes a run.
       await this.store.terminalize({
         ...binding,
         claimId: binding.claimId,
@@ -490,10 +499,11 @@ export class RuntimeV2LoopManager {
   ): Promise<Awaited<ReturnType<ChatExecutionManager['callProvider']>>> {
     for (let attempt = 0; ; attempt += 1) {
       try {
-        // One reservation PER TURN, not one per run. A supervised run is a
+        // One reservation PER PAID CALL, not one per run. A supervised run is a
         // sequence of independently paid completions whose transcript grows
         // every turn, so the later ones are the expensive ones; a single
-        // up-front hold would have to cover a length nobody can predict.
+        // up-front hold would have to cover a length nobody can predict. The
+        // chokepoint gates each of these calls on the token quota too.
         const response = await this.execution.callProvider(
           binding.provider,
           binding.model,
@@ -507,10 +517,11 @@ export class RuntimeV2LoopManager {
           {
             surface: PaygSurface.CODING_AGENT,
             workflow: PAYG_WORKFLOW_CODING_AGENT,
-            requestId: `${binding.runId}:turn:${binding.generation}:${String(attempt)}`,
+            requestId: `${binding.runId}:turn:${binding.generation}:${createRuntimeV2PaidCallId()}`,
             threadId: binding.threadId,
           },
         );
+        void this.publishUsage(binding, response, routingMode);
         await this.reportSettledCost(binding, response);
         return response;
       } catch (error: unknown) {
@@ -623,6 +634,9 @@ export class RuntimeV2LoopManager {
       try {
         corrected = await this.correctUnfulfilledIntent(binding, runtimeContext, routingMode);
       } catch (error: unknown) {
+        // A quota, credit or plan refusal is the answer: retrying it would
+        // change nothing and report it as "announced without acting".
+        if (isRuntimeV2AccessRefusal(error)) throw error;
         // This was `catch { return latest }`: one failed correction abandoned
         // the two attempts still owed AND stored the announcement as a
         // completed answer, logging nothing. The reasoning was that a failed
@@ -791,12 +805,38 @@ export class RuntimeV2LoopManager {
       {
         surface: PaygSurface.CODING_AGENT,
         workflow: PAYG_WORKFLOW_CODING_AGENT_REPAIR,
-        requestId: `${binding.runId}:repair:${binding.generation}:${String(attempt)}`,
+        requestId: `${binding.runId}:repair:${binding.generation}:${createRuntimeV2PaidCallId()}`,
         threadId: binding.threadId,
       },
     );
+    void this.publishUsage(binding, response, routingMode);
     await this.reportSettledCost(binding, response);
     return response;
+  }
+
+  /**
+   * Tells audit usage and tracing about one paid model call, with no text (see
+   * `buildAgentUsageEvent`). The money has already moved and the answer exists,
+   * so a broker failure is logged and never fails the turn.
+   */
+  private async publishUsage(
+    binding: RuntimeV2BoundInput,
+    response: Awaited<ReturnType<ChatExecutionManager['callProvider']>>,
+    routingMode: string,
+  ): Promise<void> {
+    if (this.rabbit === undefined) return;
+    try {
+      await this.rabbit.publish(
+        EventPattern.MESSAGE_COMPLETED,
+        buildAgentUsageEvent(binding, response, routingMode),
+      );
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Runtime V2 usage event not published for run ${binding.runId}: ${
+          error instanceof Error ? error.message : 'unknown error'
+        }`,
+      );
+    }
   }
 
   /**
@@ -900,6 +940,11 @@ export class RuntimeV2LoopManager {
     });
 
     try {
+      // A model ROUTING chose is checked against the plan before it is called;
+      // a model the user named was checked when the run was admitted.
+      if (payload.routingMode !== RoutingMode.MANUAL_MODEL) {
+        await this.access.assertRoutedAgentModel(binding.ownerId, binding.provider, binding.model);
+      }
       const runtimeContext = await this.buildFirstTurnContext(binding, payload, thread);
       // The claim rides on the binding the model calls use so each paid call can
       // publish its cost (F108). Everything else keeps the unclaimed binding, so

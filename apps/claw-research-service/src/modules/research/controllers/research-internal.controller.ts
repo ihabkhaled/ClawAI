@@ -20,11 +20,13 @@ import type { ResearchRun } from '../../../generated/prisma';
  * admin showed everything working. Measured live 2026-09-18: 403 for an
  * ordinary user, 200 for the same user on /research/search-providers.
  *
- * The user route is deliberately NOT widened to RESEARCH_USE. research-service
- * records usage but never enforces the plan, so opening it would let any
- * signed-in user reach crawling directly and skip chat-service's paid-feature
- * gate. Instead the only non-admin path is this one, which only a sibling
- * service holding the shared token can call — after it has applied that gate.
+ * The user route is deliberately NOT widened to RESEARCH_USE. It runs a whole
+ * workflow (crawl included) with no plan gate of its own, so opening it would
+ * let any signed-in user reach crawling directly and skip chat-service's
+ * paid-feature gate. Instead the only non-admin path to a workflow is this one,
+ * which only a sibling service holding the shared token can call — after it has
+ * applied that gate. (The single-step user routes, `research/search`,
+ * `research/fetch` and `research/crawl/runs`, apply `ResearchAccessGuard`.)
  *
  * It also lets a background job run research: a RabbitMQ consumer holds no
  * user token, so the user route was unreachable from it entirely.

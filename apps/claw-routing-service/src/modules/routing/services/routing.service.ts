@@ -5,6 +5,7 @@ import { AppConfig } from '../../../app/config/app.config';
 import {
   type Prisma,
   type ComplexityClass as PrismaComplexityClass,
+  RouterProvider,
   type RoutingMode,
 } from '../../../generated/prisma';
 import { EntityNotFoundException } from '../../../common/errors';
@@ -30,7 +31,14 @@ import {
   orderCandidatesForPrompt,
   toPlannerCandidate,
 } from '../utilities/planner-candidate.utility';
-import { applyPlanModelGate } from '../utilities/plan-model-gate.utility';
+import {
+  applyPlanModelGate,
+  isCapabilityRoute,
+  isUnrestrictedPlanMode,
+  mustHonourPlan,
+} from '../utilities/plan-model-gate.utility';
+import { buildPlanRefusalDecision } from '../utilities/plan-unsatisfied-decision.utility';
+import { PlanUnsatisfiedDecisionManager } from '../managers/plan-unsatisfied-decision.manager';
 import { applyFreeModelPriceGuard } from '../utilities/free-model-price-guard.utility';
 import { ModelOutputPriceService } from './model-output-price.service';
 import { ModelCostService } from '../../router-models/services/model-cost.service';
@@ -44,7 +52,10 @@ import type {
 } from '../../intelligence/types/semantic-intent-analysis.types';
 import { LiveWorkflowSelectorManager } from '../../workflows/managers/live-workflow-selector.manager';
 import { LLAMACPP_RUNTIME } from '../constants/llamacpp.constants';
-import { CONNECTOR_HEALTH_REHYDRATE_INTERVAL_MS } from '../constants/routing.constants';
+import {
+  CONNECTOR_HEALTH_REHYDRATE_INTERVAL_MS,
+  LOCAL_PROVIDER,
+} from '../constants/routing.constants';
 import { type CreatePolicyDto } from '../dto/create-policy.dto';
 import { type ReplayRoutingDto } from '../dto/replay-routing.dto';
 import { type UpdatePolicyDto } from '../dto/update-policy.dto';
@@ -53,6 +64,7 @@ import { type EvaluateRouteDto } from '../dto/evaluate-route.dto';
 import {
   type ManualPickFields,
   type OptionalRoutedFields,
+  type PlanGateFields,
   type RoutingContext,
   type RoutingDecision,
   type RoutingDecisionResult,
@@ -113,6 +125,8 @@ export class RoutingService implements OnModuleInit {
     // Optional: without it the free plan's price limit is not applied to AUTO decisions.
     @Optional() private readonly modelPrices?: ModelOutputPriceService,
     @Optional() private readonly modelCosts?: ModelCostService,
+    // Optional: without it an unsatisfiable plan is refused, with no substitute.
+    @Optional() private readonly planUnsatisfied?: PlanUnsatisfiedDecisionManager,
   ) {
     this.structuredLogger = new StructuredLogger(
       this.rabbitMQService,
@@ -477,12 +491,11 @@ export class RoutingService implements OnModuleInit {
 
     this.logMessageCreatedConsumed(messageId, threadId);
     const { context, decisionWithWorkflow } = await this.evaluateMessageRoute(parsed, payload);
-    const gatedDecision = await this.applyPlanAccessGate(
-      decisionWithWorkflow,
+    const gatedDecision = await this.applyPlanAccessGate(decisionWithWorkflow, context, {
       modelAccessMode,
-      parsed.allowedCostClasses,
+      allowedCostClasses: parsed.allowedCostClasses,
       allowedModels,
-    );
+    });
 
     // ADR-162: an AUTO choice for a free plan leaves out models above its price limit.
     // A manually selected model is checked when auth-service reserves the request.
@@ -541,7 +554,7 @@ export class RoutingService implements OnModuleInit {
       allowedModels,
       allowedCostClasses:
         modelAccessMode === 'ALLOW_COST_CLASSES' ? parsed.allowedCostClasses : undefined,
-      modelAccessAllowAll: modelAccessMode === 'ALLOW_ALL',
+      modelAccessAllowAll: isUnrestrictedPlanMode(modelAccessMode),
       freeModelPriceCap,
       runtimeV2,
       // ADR-218: what the previous assistant turn produced, so "regenerate"
@@ -577,10 +590,11 @@ export class RoutingService implements OnModuleInit {
 
   private async applyPlanAccessGate(
     decision: RoutingDecisionResult,
-    modelAccessMode: string | undefined,
-    allowedCostClasses: string[] | undefined,
-    allowedModels: string[],
+    context: RoutingContext,
+    { modelAccessMode, allowedCostClasses, allowedModels }: PlanGateFields,
   ): Promise<RoutingDecisionResult> {
+    // An image or file route is gated by plan feature where the work is done.
+    if (isCapabilityRoute(decision.selectedProvider)) return decision;
     const costClasses =
       modelAccessMode === 'ALLOW_COST_CLASSES'
         ? await this.loadKnownCostClasses(
@@ -595,7 +609,7 @@ export class RoutingService implements OnModuleInit {
     const gate = applyPlanModelGate(
       decision,
       allowedModels,
-      modelAccessMode === 'ALLOW_ALL',
+      isUnrestrictedPlanMode(modelAccessMode),
       modelAccessMode === 'ALLOW_COST_CLASSES' ? allowedCostClasses : undefined,
       (provider, model) => costClasses.get(`${provider}/${model}`),
     );
@@ -608,13 +622,26 @@ export class RoutingService implements OnModuleInit {
       this.logger.warn(
         `planModelGate: promoted ${gate.decision.selectedProvider}/${gate.decision.selectedModel} (primary was off-plan)`,
       );
-    } else if (gate.outcome === 'unsatisfiable') {
-      this.logger.error(
-        `planModelGate: plan allows none of the candidates — chat-service will block execution`,
-      );
     }
 
-    return gate.decision;
+    const offPlan =
+      gate.outcome === 'unsatisfiable' && mustHonourPlan(decision, modelAccessMode, allowedModels);
+    return offPlan ? this.replaceOffPlanDecision(gate.decision, context) : gate.decision;
+  }
+
+  /** The plan allows none of the candidates: another eligible model, or an honest refusal. */
+  private async replaceOffPlanDecision(
+    decision: RoutingDecisionResult,
+    context: RoutingContext,
+  ): Promise<RoutingDecisionResult> {
+    const replaced =
+      (await this.planUnsatisfied?.resolve(decision, context)) ??
+      buildPlanRefusalDecision(decision);
+    this.logger.warn(
+      `planModelGate: off-plan ${decision.selectedProvider}/${decision.selectedModel} replaced by ` +
+        `${replaced.selectedProvider}/${replaced.selectedModel} refusal=${replaced.routingRefusalCode ?? 'none'}`,
+    );
+    return replaced;
   }
 
   private async applyFreePriceLimit(
@@ -708,7 +735,11 @@ export class RoutingService implements OnModuleInit {
     if (!this.modelCosts) return result;
     await Promise.all(
       candidates.map(async ({ provider, model }) => {
-        const costClass = await this.modelCosts?.getKnownCostClass(provider, model);
+        // A local pick is priced under its catalog provider, as the candidate path does.
+        const costClass = await this.modelCosts?.getKnownCostClass(
+          provider === LOCAL_PROVIDER ? RouterProvider.OLLAMA : provider,
+          model,
+        );
         if (costClass !== undefined) result.set(`${provider}/${model}`, costClass);
       }),
     );
@@ -1163,6 +1194,10 @@ export class RoutingService implements OnModuleInit {
       // ADR-218: what this turn asks to be produced. Absent = keywords found no
       // generation; chat-service then keeps its legacy behaviour.
       ...(decision.turnIntent === undefined ? {} : { turnIntent: decision.turnIntent }),
+      // No model on the plan can answer: chat-service refuses with this code.
+      ...(decision.routingRefusalCode === undefined
+        ? {}
+        : { routingRefusalCode: decision.routingRefusalCode }),
     };
   }
 

@@ -12,6 +12,7 @@ import { UserLinkedAccountsDialog } from '@/components/admin/user-linked-account
 import { UserPresenceDot } from '@/components/admin/user-presence-dot';
 import { UserSubscriptionDialog } from '@/components/admin/user-statistics/user-subscription-dialog';
 import { UserUsageDialog } from '@/components/admin/user-statistics/user-usage-dialog';
+import { ClientBadges } from '@/components/common/client-badges';
 import { DataTable } from '@/components/common/data-table';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -113,6 +114,7 @@ export function UserTable({
             </AvatarFallback>
           </Avatar>
           <span className="font-medium">{user.username}</span>
+          <ClientBadges clients={user.onlineClients} t={t} />
         </div>
       ),
       renderMobileTitle: (user) => (
@@ -126,6 +128,7 @@ export function UserTable({
           <div className="flex min-w-0 flex-col">
             <span className="truncate">{user.username}</span>
             <span className="text-muted-foreground truncate text-xs font-normal">{user.email}</span>
+            <ClientBadges clients={user.onlineClients} t={t} />
           </div>
         </div>
       ),

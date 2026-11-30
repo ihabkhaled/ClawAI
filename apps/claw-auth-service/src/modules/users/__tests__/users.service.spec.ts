@@ -70,6 +70,9 @@ const mockRepository = (): Record<keyof UsersRepository, Mock> => ({
   clearBan: vi.fn(),
   touchLastSeen: vi.fn(),
   countPresence: vi.fn(),
+  touchClientPresence: vi.fn(),
+  countOnlineByClient: vi.fn(),
+  findByIdWithPresence: vi.fn(),
 });
 
 const mockRabbitMQ = (): Partial<Record<keyof RabbitMQService, Mock>> => ({

@@ -146,6 +146,18 @@ histogram_quantile(0.95, sum by (le, job) (rate(claw_file_media_queue_wait_secon
 
 Adding one: [`skills/add-a-service-metric.md`](../../skills/add-a-service-metric.md).
 
+## Users and requests by app (ADR-238, 2026-11-30)
+
+auth-service serves `GET /api/v1/metrics` (internal only, no nginx route), scraped as `claw-auth-clients` by DNS
+discovery.
+
+| Metric                           | Type    | Labels                               | Read it as                                                             |
+| -------------------------------- | ------- | ------------------------------------ | ---------------------------------------------------------------------- |
+| `claw_auth_online_users`         | gauge   | `client` (web, vscode, cli, unknown) | `max by (client) (...)`: read from the database, same on every replica |
+| `claw_auth_model_requests_total` | counter | `client` (web, vscode, cli, unknown) | `sum by (client) (rate(...))`: model calls recorded on the quota meter |
+
+No user, session or model label. No Grafana panel was added.
+
 ## Changing the configuration
 
 `infra/prometheus/prometheus.yml` is **bind-mounted as a single file**, so a

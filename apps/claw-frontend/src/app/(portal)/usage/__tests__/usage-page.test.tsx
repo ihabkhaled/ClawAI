@@ -1,8 +1,10 @@
+import { ClientSurface } from '@claw/shared-types';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import UsagePage from '@/app/(portal)/usage/page';
 import type { UseEntitlementsResult, UserEntitlements } from '@/types';
+import type { UseMyUsageByClientReturn } from '@/types/client-surface.types';
 
 const mockHook = vi.fn();
 
@@ -21,7 +23,10 @@ const sampleEntitlements = {
   quota: { dailyLimit: 1000, used: 250, remaining: 750, unlimited: false },
 } as unknown as UserEntitlements;
 
-type HookShape = UseEntitlementsResult & { t: (key: string) => string };
+type HookShape = UseEntitlementsResult & {
+  t: (key: string) => string;
+  clientUsage: UseMyUsageByClientReturn;
+};
 
 function baseHook(overrides: Partial<HookShape> = {}): HookShape {
   return {
@@ -31,6 +36,7 @@ function baseHook(overrides: Partial<HookShape> = {}): HookShape {
     isError: false,
     error: null,
     onRetry: vi.fn(),
+    clientUsage: { lines: null, isLoading: false, isError: false, refetch: vi.fn() },
     ...overrides,
   };
 }
@@ -71,5 +77,26 @@ describe('UsagePage', () => {
     );
     render(<UsagePage />);
     expect(screen.getByText('userUsage.noPlan')).toBeInTheDocument();
+  });
+});
+
+describe('UsagePage: where the usage came from', () => {
+  it('shows the signed-in user their usage split by app', () => {
+    mockHook.mockReturnValue(
+      baseHook({
+        clientUsage: {
+          lines: [{ client: ClientSurface.VSCODE, requests: 3, inputTokens: 9, outputTokens: 4 }],
+          isLoading: false,
+          isError: false,
+          refetch: vi.fn(),
+        },
+      }),
+    );
+
+    render(<UsagePage />);
+
+    expect(screen.getByText('clientSurface.myHeading')).toBeInTheDocument();
+    expect(screen.getByText('clientSurface.labels.VSCODE')).toBeInTheDocument();
+    expect(screen.queryByText('clientSurface.splitColCost')).not.toBeInTheDocument();
   });
 });

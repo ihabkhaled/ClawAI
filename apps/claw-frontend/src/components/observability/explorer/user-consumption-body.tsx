@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 
 import { AreaLineChart } from '@/components/charts/area-line-chart';
 import { StackedBarChart } from '@/components/charts/stacked-bar-chart';
+import { ClientSplitTable } from '@/components/common/client-split-table';
 import { BreakdownTable } from '@/components/observability/explorer/breakdown-table';
 import { CursorPager } from '@/components/observability/explorer/cursor-pager';
 import { ExplorerFiltersForm } from '@/components/observability/explorer/explorer-filters';
@@ -12,6 +13,7 @@ import { UserRequestsTable } from '@/components/observability/explorer/user-requ
 import { UsageLeaderboardDimension } from '@/enums/usage-leaderboard-dimension.enum';
 import { useUserConsumption } from '@/hooks/observability/use-user-consumption';
 import type { UserConsumptionBodyProps } from '@/types/observability-explorer.types';
+import { toSplitLines } from '@/utilities/observability-client.utility';
 import {
   buildBucketLabels,
   buildRequestPoints,
@@ -51,6 +53,11 @@ export function UserConsumptionBody({
               {detail.user.status}
             </p>
             <MetricCards totals={detail.totals} t={t} />
+
+            <section className="space-y-2" aria-label={t('clientSurface.splitHeading')}>
+              <h4 className="text-sm font-semibold">{t('clientSurface.splitHeading')}</h4>
+              <ClientSplitTable lines={toSplitLines(detail.clients)} t={t} />
+            </section>
 
             <section className="space-y-2" aria-label={t('observabilityExplorer.headingDaily')}>
               <h4 className="text-sm font-semibold">{t('observabilityExplorer.headingDaily')}</h4>

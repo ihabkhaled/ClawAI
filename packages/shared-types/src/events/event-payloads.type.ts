@@ -1,6 +1,7 @@
 import {
   type AuditAction,
   type AuditSeverity,
+  type ClientSurface,
   type ConnectorProvider,
   type ConnectorStatus,
   type ContextPackScope,
@@ -36,6 +37,7 @@ import type {
   FileVideoProcessRequestedPayload,
   ImageFailedPayload,
 } from './file-event-payloads.type';
+import type { UserLoginPayload, UserLogoutPayload } from './user-sign-in-events.types';
 import type {
   AgentCommandCancelledPayload,
   AgentCommandStreamedPayload,
@@ -85,17 +87,6 @@ export interface UserCreatedPayload extends BaseEventPayload {
   userId: string;
   email: string;
   role: UserRole;
-}
-
-export interface UserLoginPayload extends BaseEventPayload {
-  userId: string;
-  email: string;
-  ipAddress?: string;
-  userAgent?: string;
-}
-
-export interface UserLogoutPayload extends BaseEventPayload {
-  userId: string;
 }
 
 export interface UserDeletedPayload extends BaseEventPayload {
@@ -237,7 +228,11 @@ export interface MessageCompletedPayload extends BaseEventPayload {
    * from it either (SEC-006). Absent = an older publisher = treated as true.
    */
   useMemory?: boolean;
-  assistantMessageId: string;
+  /**
+   * Absent on a coding-agent turn: auth, usage and tracing get one event per
+   * paid model call, and a tool turn stores no assistant answer.
+   */
+  assistantMessageId?: string;
   provider: string;
   model: string;
   inputTokens?: number;
@@ -266,6 +261,8 @@ export interface MessageCompletedPayload extends BaseEventPayload {
   tokenContext?: string;
   tokenEstimated?: boolean;
   tokenSource?: string;
+  /** Which app asked (analytics only, see ClientSurface). Absent = unknown. */
+  clientSurface?: ClientSurface;
 }
 
 export interface MessageFeedbackSetPayload extends BaseEventPayload {

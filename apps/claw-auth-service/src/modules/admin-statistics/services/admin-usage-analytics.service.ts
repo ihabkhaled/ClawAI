@@ -19,6 +19,7 @@ import {
 } from '../dto/admin-usage-analytics.dto';
 import { AdminUsageAnalyticsRepository } from '../repositories/admin-usage-analytics.repository';
 import { type UsageQueryScope } from '../types/admin-usage-analytics.types';
+import { toClientLines } from '../utilities/client-split.utility';
 import { resolveUsageRange, utcDayStart } from '../utilities/usage-range.utility';
 import { maskEmail, toCount, toTotals } from '../utilities/usage-row-mapper.utility';
 import {
@@ -57,14 +58,17 @@ export class AdminUsageAnalyticsService {
     const page = ADMIN_USAGE_USER_MODELS_LIMIT;
     this.logger.debug(`getUserBreakdown: grain=${range.grain}`);
 
-    const [totals, credit, modelRows, tools, workflows, freeAllowance] = await Promise.all([
-      this.repository.totals(scope),
-      this.repository.creditSums(scope),
-      this.repository.byModel(scope, page + 1),
-      this.repository.tools(scope, page),
-      this.repository.byWorkflow(scope, page),
-      this.readFreeAllowance(userId, now),
-    ]);
+    const [totals, credit, modelRows, tools, workflows, freeAllowance, clients] = await Promise.all(
+      [
+        this.repository.totals(scope),
+        this.repository.creditSums(scope),
+        this.repository.byModel(scope, page + 1),
+        this.repository.tools(scope, page),
+        this.repository.byWorkflow(scope, page),
+        this.readFreeAllowance(userId, now),
+        this.repository.byClient(scope),
+      ],
+    );
 
     return {
       userId,
@@ -76,6 +80,7 @@ export class AdminUsageAnalyticsService {
       tools: tools.map(toToolLine),
       toolCallCount: toCount(totals?.tool_calls),
       workflows: workflows.map(toWorkflowLine),
+      clients: toClientLines(clients),
       creditConnector: toCreditConnector(credit, freeAllowance),
       modelsTruncated: modelRows.length > page,
     };

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { USER_TOKEN_KIND } from '@claw/shared-constants';
+import { type ClientSurface, resolveClientSurface } from '@claw/shared-types';
 import { hashBearerToken } from '@claw/shared-utilities';
 import { signAccessToken, signRefreshToken } from '@common/utilities';
 import { AppConfig } from '../../../app/config/app.config';
@@ -13,6 +14,7 @@ import { UserRole, UserStatus } from '../../../common/enums';
 import {
   DEFAULT_ACCESS_TOKEN_TTL_SECONDS,
   DEFAULT_REFRESH_TOKEN_TTL_SECONDS,
+  HEARTBEAT_ONLY_PRESENCE_KINDS,
   REFRESH_REUSE_GRACE_MS,
   SESSION_ONLY_REFRESH_TTL_SECONDS,
   TOKEN_TYPE,
@@ -65,7 +67,7 @@ export class TokenSessionManager {
       persistent: client.persistent ?? true,
       origin: client.origin ?? UNKNOWN_SESSION_ORIGIN,
     });
-    await this.presence.touch(user.id);
+    await this.markSeen(user.id, client.kind);
     return tokens;
   }
 
@@ -119,7 +121,7 @@ export class TokenSessionManager {
       await this.revokeFamily(currentSession.familyId, SessionTerminationReason.ACCOUNT_BANNED);
       throw error;
     }
-    await this.presence.touch(user.id);
+    await this.markSeen(user.id, currentSession.clientKind);
 
     if (currentSession.usedAt) {
       return this.issueSibling(user, currentSession);
@@ -145,8 +147,19 @@ export class TokenSessionManager {
       },
     });
     return replacementSession
-      ? this.createTokenPair(user, replacementSession.id, replacementRefreshToken, refreshExpiresIn)
+      ? this.createTokenPair(
+          user,
+          { id: replacementSession.id, client: resolveClientSurface(currentSession.clientKind) },
+          replacementRefreshToken,
+          refreshExpiresIn,
+        )
       : this.recoverLostRace(user, currentSession.id, currentSession.familyId);
+  }
+
+  /** A sign-in or a refresh says the person is on that app, unless the app also runs unattended. */
+  private async markSeen(userId: string, kind: SessionSeed['clientKind']): Promise<void> {
+    if (HEARTBEAT_ONLY_PRESENCE_KINDS.includes(kind)) return;
+    await this.presence.touch(userId, resolveClientSurface(kind));
   }
 
   /** Throws ACCOUNT_BANNED when the account is banned right now; any other state returns quietly. */
@@ -229,7 +242,12 @@ export class TokenSessionManager {
       expiresAt: new Date(Date.now() + refreshExpiresIn * 1000),
     });
 
-    return this.createTokenPair(user, session.id, refreshToken, refreshExpiresIn);
+    return this.createTokenPair(
+      user,
+      { id: session.id, client: resolveClientSurface(seed.clientKind) },
+      refreshToken,
+      refreshExpiresIn,
+    );
   }
 
   /** The reason a session row was closed on purpose, or null when it was not (or is a legacy row). */
@@ -247,7 +265,7 @@ export class TokenSessionManager {
 
   private createTokenPair(
     user: TokenSessionUser,
-    sessionId: string,
+    session: { id: string; client: ClientSurface },
     refreshToken: string,
     refreshExpiresIn: number,
   ): TokenPair {
@@ -259,7 +277,10 @@ export class TokenSessionManager {
         email: user.email,
         role: this.toUserRole(user.role),
         tokenKind: USER_TOKEN_KIND,
-        sessionId,
+        sessionId: session.id,
+        // Which app, from the session row. Analytics only: never read it for a
+        // permission, a limit or a price (the client named itself).
+        clientSurface: session.client,
       },
       config.JWT_SECRET,
       expiresIn,

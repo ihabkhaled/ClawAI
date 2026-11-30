@@ -23,6 +23,7 @@ import { PlansModule } from '../modules/plans/plans.module';
 import { QuotaModule } from '../modules/quota/quota.module';
 import { EntitlementsModule } from '../modules/entitlements/entitlements.module';
 import { UsersModule } from '../modules/users/users.module';
+import { MetricsModule } from '../modules/metrics/metrics.module';
 import { SessionsModule } from '../modules/sessions/sessions.module';
 import { HealthModule } from '../modules/health/health.module';
 import { DeploymentModule } from '../modules/deployment/deployment.module';
@@ -90,6 +91,7 @@ import { UsageAttributionModule } from '../modules/usage-attribution/usage-attri
     QuotaModule,
     EntitlementsModule,
     UsersModule,
+    MetricsModule,
     SessionsModule,
     HealthModule,
     DeploymentModule,

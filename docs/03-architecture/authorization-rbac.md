@@ -250,7 +250,7 @@ allowedModels[], allowedProviders[], quota{dailyLimit,used,remaining,unlimited} 
 | Layer                               | Enforcement                                                                                                                                                                                                                      |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | chat-service `AccessControlService` | 403 `MODEL_NOT_ALLOWED_FOR_PLAN` on a forbidden manual model; 429 `quota.dailyLimitExceeded` when the daily budget is exhausted. **Fail-open** on an entitlements outage (auth remains the hard backstop). ADMIN/unlimited pass. |
-| routing-service AUTO path           | `applyPlanModelGate(decision, allowedModels)` drops off-plan candidates and promotes the first allowed fallback; empty `allowedModels` = allow-all (preserves the v1 hot path).                                                  |
+| routing-service AUTO path           | `applyPlanModelGate` drops off-plan candidates and promotes the first allowed fallback; if none is allowed, an eligible model on the plan answers or the turn is refused. Only an unrestricted access mode means allow-all.      |
 | routing-service `RoutingController` | `@Roles(ADMIN, OPERATOR)` on the whole controller — `RoutingDecision` rows carry `messageContent` but no `userId`, so `decisions/detail/:id` is admin/operator-only to prevent a cross-user prompt leak.                         |
 
 ### ADMIN bypass

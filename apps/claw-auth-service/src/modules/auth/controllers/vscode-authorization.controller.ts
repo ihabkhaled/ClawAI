@@ -54,7 +54,8 @@ export class VscodeAuthorizationController {
     dto: VscodeAuthorizationRequestDto,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<VscodeAuthorizationApproval> {
-    return this.authorization.approve(dto.requestId, user.id);
+    // The approving session's app (a CLI approves with its own password session).
+    return this.authorization.approve(dto.requestId, user.id, user.clientSurface);
   }
 
   @Public()

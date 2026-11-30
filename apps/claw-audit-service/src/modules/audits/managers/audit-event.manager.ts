@@ -314,7 +314,13 @@ export class AuditEventManager implements OnModuleInit {
       entityType: 'user',
       entityId: payload.userId,
       severity: 'LOW',
-      details: { email: payload.email, ipAddress: payload.ipAddress, userAgent: payload.userAgent },
+      details: {
+        email: payload.email,
+        ipAddress: payload.ipAddress,
+        userAgent: payload.userAgent,
+        // Which app signed in (web, VS Code, command line).
+        ...(payload.client === undefined ? {} : { client: payload.client }),
+      },
       ipAddress: payload.ipAddress,
     });
   }
@@ -326,7 +332,7 @@ export class AuditEventManager implements OnModuleInit {
       entityType: 'user',
       entityId: payload.userId,
       severity: 'LOW',
-      details: {},
+      details: payload.client === undefined ? {} : { client: payload.client },
     });
   }
 
@@ -476,6 +482,7 @@ export class AuditEventManager implements OnModuleInit {
         context,
         estimated: payload.tokenEstimated,
         tokenSource: payload.tokenSource,
+        ...(payload.clientSurface === undefined ? {} : { client: payload.clientSurface }),
       },
     });
   }

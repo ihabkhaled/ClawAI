@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { AuthMetricsService } from '../../metrics/services/auth-metrics.service';
 import { randomUUID } from 'node:crypto';
 import { QuotaRejectionWindow } from '../../../common/enums/quota-rejection-window.enum';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
@@ -43,6 +44,7 @@ export class QuotaService {
     private readonly redis: RedisService,
     private readonly ledger: TokenLedgerRepository,
     private readonly weightedUsage: WeightedUsageRepository,
+    @Optional() private readonly metrics?: AuthMetricsService,
   ) {}
 
   // Reads all three legacy windows, not just the day. `remaining` stays the
@@ -146,6 +148,7 @@ export class QuotaService {
   // Reconcile the reservation with actual usage: adjust the Redis counter by
   // (actual - estimate) and persist to the durable ledger.
   async finalize(input: FinalizeInput): Promise<void> {
+    this.metrics?.recordModelRequest(input.clientKind);
     const now = new Date();
     const date = utcDateString(now);
     const delta = input.actualTotalTokens - input.estimate;
@@ -158,10 +161,32 @@ export class QuotaService {
       outputTokens: input.outputTokens,
       totalTokens: input.actualTotalTokens,
     });
-    await this.recordAttribution(input, now);
+    if (!(await this.recordedByCreditHold(input))) {
+      await this.recordAttribution(input, now);
+    }
     this.logger.debug(
       `finalize: user=${input.userId} actual=${input.actualTotalTokens} estimate=${input.estimate}`,
     );
+  }
+
+  // A metered call already has its usage row: the credit hold wrote it and
+  // settled it. Writing the attribution row as well counted every such call
+  // twice in statistics. The claim is checked here, not trusted: every named id
+  // must be a FINALIZED hold of this user, and a check that cannot be made
+  // keeps the row, so a call is never lost from statistics.
+  private async recordedByCreditHold(input: FinalizeInput): Promise<boolean> {
+    const holdIds = [...new Set(input.settledReservationIds ?? [])];
+    if (holdIds.length === 0) {
+      return false;
+    }
+    try {
+      return (await this.weightedUsage.countSettledHolds(input.userId, holdIds)) === holdIds.length;
+    } catch (error) {
+      this.logger.warn(
+        `finalize: credit hold check failed, keeping the attribution row — ${(error as Error).message}`,
+      );
+      return false;
+    }
   }
 
   // Best effort: attribution is reporting, the quota and ledger writes above are
@@ -176,6 +201,7 @@ export class QuotaService {
         rawInputTokens: input.inputTokens,
         rawOutputTokens: input.outputTokens,
         weightedTokens: input.actualTotalTokens,
+        clientKind: input.clientKind,
         ...buildPeriodKeys(now),
       });
     } catch (error) {

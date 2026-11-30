@@ -617,3 +617,26 @@ parameterCountBillions, activeParameterCountBillions }` for every live row, noth
   (`publishModelCostSchema`, integer micro-USD 0 to 1,000,000,000 or null); the Model Prices page now sends it, so an admin
   edit keeps the audio rate a seed (v19) or a provider sync set. Rates the page does not carry (cache write, reasoning,
   per-unit rates) are carried over by the server, see "A publish keeps the rates it does not mention" above.
+
+## AUTO never leaves the plan (2026-11-30)
+
+The heuristic, mode and capability paths name models without asking the plan. The gate then promotes an allowed
+fallback; when none is allowed it used to publish the pick unchanged, and chat-service answered ordinary web AUTO with
+it. Now, for every mode but `MANUAL_MODEL` and an event that carries a restricting plan, the first eligible model on
+the plan answers (`plan_substitute`), else the turn is refused (`plan_no_allowed_model`):
+
+| `message.routed` field | Refusal value                                    |
+| ---------------------- | ------------------------------------------------ |
+| `selectedProvider`     | `UNAVAILABLE`                                    |
+| `selectedModel`        | `NONE`                                           |
+| `fallbackChain`        | empty                                            |
+| `routingRefusalCode`   | `MODEL_NOT_ALLOWED_FOR_PLAN` (new, only on this) |
+
+chat-service reads `routingRefusalCode`: a web turn is stored as a failed reply with `MODEL_NOT_ALLOWED_FOR_PLAN` (403)
+and calls no model. An agent run is refused with the same code by chat's own check of the routed pick.
+
+Image, video and file routes stay as they were (the plan gates them by feature where the work runs).
+`LEGACY_UNRESTRICTED` is now unrestricted for routing too; before, its cloud-router candidate list was empty.
+
+Not covered: the event carries only allowed rows, so a per-model deny or a primary-use flag on a cost-class plan is
+invisible to routing.

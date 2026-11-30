@@ -1,11 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { QuotaWindow } from '@claw/shared-types';
 
-import {
-  quotaKey,
-  secondsUntilEndOfUtcDay,
-  utcDateString,
-} from '../../quota/constants/quota.constants';
+import { PlanModelAccessMode } from '../../../generated/prisma';
+import { secondsUntilEndOfUtcDay } from '../../quota/constants/quota.constants';
+import { RUNTIME_ADMISSION_AUTO_ROUTE_SENTINEL } from '../constants/runtime-admission.constants';
 import type { RuntimeAdmissionDto } from '../dto/runtime-admission.dto';
+import type { UserEntitlements } from '../types/entitlements.types';
 import type { RuntimeAdmissionAck } from '../types/runtime-admission.types';
 
 function sha256(value: string): string {
@@ -14,10 +14,6 @@ function sha256(value: string): string {
 
 export function runtimeAdmissionKey(userId: string, requestId: string): string {
   return `runtime-admission:{${sha256(userId)}}:${sha256(requestId)}`;
-}
-
-export function runtimeAdmissionQuotaKey(userId: string, now: Date): string {
-  return quotaKey(userId, utcDateString(now));
 }
 
 export function runtimeAdmissionFingerprint(input: RuntimeAdmissionDto): string {
@@ -49,4 +45,48 @@ export function runtimeAdmissionAck(
 
 export function runtimeAdmissionTtl(now: Date): number {
   return secondsUntilEndOfUtcDay(now);
+}
+
+/** True when either half asks the platform to route. */
+export function isAutoRuntimeRoute(provider: string, model: string): boolean {
+  return [provider, model].some(
+    (value) => value.trim().toUpperCase() === RUNTIME_ADMISSION_AUTO_ROUTE_SENTINEL,
+  );
+}
+
+/**
+ * The window that is used up, or null.
+ *
+ * The same selection chat-service's web gate makes (rules/46): every limited
+ * window counts and the one with the least left wins, so both sides name the
+ * same window. `limit: null` is unlimited, `0` is disabled, and a snapshot with
+ * no window list falls back to the day figures, never to "no limits".
+ */
+export function usedUpQuotaWindow(quota: UserEntitlements['quota']): QuotaWindow | null {
+  if (quota.unlimited || quota.adminBypass) return null;
+  const limited = (quota.windows ?? []).flatMap((entry) =>
+    entry.limit === null ? [] : [{ window: entry.window, left: entry.limit - entry.used }],
+  );
+  const candidates =
+    limited.length > 0
+      ? limited
+      : [{ window: QuotaWindow.DAY, left: quota.dailyLimit - quota.used }];
+  const tightest = candidates.reduce((tight, next) => (next.left < tight.left ? next : tight));
+  return tightest.left <= 0 ? tightest.window : null;
+}
+
+/** Whether the plan gives routing anything at all to choose from. */
+export function planGrantsAnAutoRoute(entitlement: UserEntitlements): boolean {
+  if (entitlement.isAdmin) return true;
+  switch (entitlement.modelAccessMode) {
+    case PlanModelAccessMode.ALLOW_ALL:
+    case PlanModelAccessMode.LEGACY_UNRESTRICTED:
+      return true;
+    case PlanModelAccessMode.ALLOW_COST_CLASSES:
+      return (entitlement.allowedCostClasses ?? []).length > 0;
+    case PlanModelAccessMode.ALLOW_LIST:
+      return entitlement.allowedModels.some((entry) => entry.isAllowed && entry.allowAsPrimary);
+    default:
+      return false;
+  }
 }

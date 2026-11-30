@@ -91,6 +91,8 @@ import { VerifierManager } from '../managers/verifier.manager';
 import { PipelineManager } from '../managers/pipeline.manager';
 import { RolePackManager } from '../managers/role-pack.manager';
 import { routerTraceEmittedSchema } from '../dto/router-trace.dto';
+import { TurnClientStore } from '../repositories/turn-client.store';
+import { currentClientKind, runWithClientSurface } from '../utilities/client-surface.utility';
 import { RouterTraceStreamService } from './router-trace-stream.service';
 import { RuntimeV2LoopManager } from '../managers/runtime-v2-loop.manager';
 import { ZeroRetentionService } from './zero-retention.service';
@@ -252,6 +254,7 @@ import {
   turnIntentField,
   withTurnIntent,
 } from '../utilities/turn-intent.utility';
+import { routingRefusalField } from '../utilities/routing-refusal.utility';
 import { IMAGE_TURN_INTENTS, PREVIOUS_TURN_LOOKBACK } from '../constants/turn-intent.constants';
 import type { PreviousTurnAnchor, PreviousTurnKind } from '../types/turn-intent.types';
 import {
@@ -316,6 +319,9 @@ export class ChatMessagesService implements OnModuleInit {
     @Optional() private readonly longInputReader?: LongInputReaderManager,
     // Optional for the same reason. Absent → an answer cut by the output limit stays cut.
     @Optional() private readonly longOutput?: LongOutputManager,
+    // Optional for the same reason, and last for the same reason. Absent → usage
+    // rows of routed answers name no app.
+    @Optional() private readonly turnClients?: TurnClientStore,
   ) {
     this.structuredLogger = new StructuredLogger(
       this.rabbitMQService,
@@ -484,6 +490,8 @@ export class ChatMessagesService implements OnModuleInit {
       Promise.resolve(this.planHasVision(entitlements)),
     );
     const previous = await this.previousTurnKindField(message);
+    // Saved before the event goes out: the answer has no token to read it from.
+    await this.turnClients?.remember(message.id);
     return (): void =>
       this.publishMessageCreatedForPlan(message, userId, routing, entitlements, {
         ...modality,
@@ -643,18 +651,32 @@ export class ChatMessagesService implements OnModuleInit {
   // allowResearchMode unlock with the RESEARCH_USE permission so a USER
   // without either is rejected with a 403 before any enricher hop runs.
   // No-op when researchMode is NONE / undefined, so v1 callers are unaffected.
-  private async assertOrchestrationResearchGate(
+  // Returns the mode the run may use. AUTO on a plan without research is not a
+  // request for it, so it becomes NONE: research-service would refuse it with
+  // PLAN_FEATURE_DISABLED and the run would carry a research-failed warning.
+  private async gateOrchestrationResearch(
     userId: string,
     researchMode: ResearchMode | undefined,
-  ): Promise<void> {
-    if (
-      researchMode === undefined ||
-      researchMode === ResearchMode.NONE ||
-      researchMode === ResearchMode.AUTO
-    ) {
-      return;
+  ): Promise<ResearchMode | undefined> {
+    if (researchMode === undefined || researchMode === ResearchMode.NONE) {
+      return researchMode;
+    }
+    if (researchMode === ResearchMode.AUTO) {
+      return (await this.accessControlService.hasResearchAccess(userId))
+        ? researchMode
+        : ResearchMode.NONE;
     }
     await this.accessControlService.assertResearchAccess(userId);
+    return researchMode;
+  }
+
+  /** The lab request with its research mode gated; the same object when nothing changed. */
+  private async withGatedResearch<T extends { researchMode?: ResearchMode | undefined }>(
+    userId: string,
+    dto: T,
+  ): Promise<T> {
+    const researchMode = await this.gateOrchestrationResearch(userId, dto.researchMode);
+    return researchMode === dto.researchMode ? dto : { ...dto, researchMode };
   }
 
   private async runResearchIfRequested(
@@ -1053,7 +1075,7 @@ export class ChatMessagesService implements OnModuleInit {
       requirePermission: Permission.CONSENSUS_MODE_USE,
       requireFeature: 'allowConsensusMode',
     });
-    await this.assertOrchestrationResearchGate(userId, dto.researchMode);
+    const researchMode = await this.gateOrchestrationResearch(userId, dto.researchMode);
     await this.assertLabEntry(userId, entitlements, dto, listedLabTargets(dto.models), false);
     const thread = await resolveOrchestrationThread(this.chatThreadsRepository, userId, {
       threadId: dto.threadId,
@@ -1069,7 +1091,7 @@ export class ChatMessagesService implements OnModuleInit {
         dto.content,
         dto.models,
         dto.fileIds,
-        dto.researchMode,
+        researchMode,
         dto.researchProviderId,
         userToken,
         dto.pluginRefs,
@@ -1093,7 +1115,7 @@ export class ChatMessagesService implements OnModuleInit {
       requirePermission: Permission.ESCALATION_CHAIN_USE,
       requireFeature: 'allowEscalationChain',
     });
-    await this.assertOrchestrationResearchGate(userId, chainResearchMode);
+    const researchMode = await this.gateOrchestrationResearch(userId, chainResearchMode);
     await this.assertLabEntry(userId, entitlements, dto, listedLabTargets(dto.chain), false);
     const thread = await resolveOrchestrationThread(this.chatThreadsRepository, userId, {
       threadId: dto.threadId,
@@ -1109,7 +1131,7 @@ export class ChatMessagesService implements OnModuleInit {
         dto.content,
         dto.chain,
         dto.fileIds,
-        chainResearchMode,
+        researchMode,
         userToken,
         researchStep?.researchProviderId,
         dto.pluginRefs,
@@ -1126,7 +1148,7 @@ export class ChatMessagesService implements OnModuleInit {
       requirePermission: Permission.REPAIR_LAB_USE,
       requireFeature: 'allowRepairLab',
     });
-    await this.assertOrchestrationResearchGate(userId, dto.researchMode);
+    const request = await this.withGatedResearch(userId, dto);
     await this.assertLabEntry(
       userId,
       entitlements,
@@ -1136,7 +1158,7 @@ export class ChatMessagesService implements OnModuleInit {
         dto.requestedModel ?? dto.targetModel,
       ),
     );
-    return runAsLabRun(() => this.answerRepairManager.executeRepair(userId, dto, userToken));
+    return runAsLabRun(() => this.answerRepairManager.executeRepair(userId, request, userToken));
   }
 
   async executeDecomposition(
@@ -1148,11 +1170,11 @@ export class ChatMessagesService implements OnModuleInit {
       requirePermission: Permission.TASK_DECOMPOSER_USE,
       requireFeature: 'allowTaskDecomposer',
     });
-    await this.assertOrchestrationResearchGate(userId, dto.researchMode);
+    const request = await this.withGatedResearch(userId, dto);
     const targets = selectedLabTargets(dto.requestedProvider, dto.requestedModel);
     await this.assertLabEntry(userId, entitlements, dto, targets);
     return runAsLabRun(() =>
-      this.taskDecompositionManager.executeDecomposition(userId, dto, userToken),
+      this.taskDecompositionManager.executeDecomposition(userId, request, userToken),
     );
   }
 
@@ -1165,9 +1187,9 @@ export class ChatMessagesService implements OnModuleInit {
       requirePermission: Permission.BEST_OF_N_USE,
       requireFeature: 'allowBestOfN',
     });
-    await this.assertOrchestrationResearchGate(userId, dto.researchMode);
+    const request = await this.withGatedResearch(userId, dto);
     await this.assertLabEntry(userId, entitlements, dto, bestOfNLabTargets(dto));
-    return runAsLabRun(() => this.bestOfNManager.executeBestOfN(userId, dto, userToken));
+    return runAsLabRun(() => this.bestOfNManager.executeBestOfN(userId, request, userToken));
   }
 
   async executeCostEnsemble(
@@ -1179,10 +1201,12 @@ export class ChatMessagesService implements OnModuleInit {
       requirePermission: Permission.COST_ENSEMBLE_USE,
       requireFeature: 'allowCostEnsemble',
     });
-    await this.assertOrchestrationResearchGate(userId, dto.researchMode);
+    const request = await this.withGatedResearch(userId, dto);
     const targets = selectedLabTargets(dto.requestedProvider, dto.requestedModel);
     await this.assertLabEntry(userId, entitlements, dto, targets);
-    return runAsLabRun(() => this.costEnsembleManager.executeCostEnsemble(userId, dto, userToken));
+    return runAsLabRun(() =>
+      this.costEnsembleManager.executeCostEnsemble(userId, request, userToken),
+    );
   }
 
   async executeVerify(
@@ -1199,10 +1223,10 @@ export class ChatMessagesService implements OnModuleInit {
       requirePermission: Permission.VERIFIER_USE,
       requireFeature: 'allowVerifier',
     });
-    await this.assertOrchestrationResearchGate(userId, dto.researchMode);
+    const request = await this.withGatedResearch(userId, dto);
     const targets = selectedLabTargets(dto.requestedProvider, dto.requestedModel);
     await this.assertLabEntry(userId, entitlements, dto, targets);
-    return runAsLabRun(() => this.verifierManager.executeVerify(userId, dto, userToken));
+    return runAsLabRun(() => this.verifierManager.executeVerify(userId, request, userToken));
   }
 
   async executePipeline(
@@ -1214,9 +1238,9 @@ export class ChatMessagesService implements OnModuleInit {
       requirePermission: Permission.PIPELINE_LAB_USE,
       requireFeature: 'allowPipelineLab',
     });
-    await this.assertOrchestrationResearchGate(userId, dto.researchMode);
+    const request = await this.withGatedResearch(userId, dto);
     await this.assertLabEntry(userId, entitlements, dto, pipelineLabTargets(dto));
-    return runAsLabRun(() => this.pipelineManager.executePipeline(userId, dto, userToken));
+    return runAsLabRun(() => this.pipelineManager.executePipeline(userId, request, userToken));
   }
 
   async executeRolePack(
@@ -1228,10 +1252,10 @@ export class ChatMessagesService implements OnModuleInit {
       requirePermission: Permission.ROLE_PACK_USE,
       requireFeature: 'allowRolePack',
     });
-    await this.assertOrchestrationResearchGate(userId, dto.researchMode);
+    const request = await this.withGatedResearch(userId, dto);
     const targets = selectedLabTargets(dto.requestedProvider, dto.requestedModel);
     await this.assertLabEntry(userId, entitlements, dto, targets);
-    return runAsLabRun(() => this.rolePackManager.executeRolePack(userId, dto, userToken));
+    return runAsLabRun(() => this.rolePackManager.executeRolePack(userId, request, userToken));
   }
 
   /**
@@ -1464,8 +1488,7 @@ export class ChatMessagesService implements OnModuleInit {
     );
     // Stored BEFORE the event goes out: the re-run reads the mode from the row.
     await this.applyContextSaveMode(target, dto.contextSaveMode);
-    const modality = await this.resolveRerunAttachmentModality(userId, target);
-    const previous = await this.previousTurnKindField(target);
+    const rerunFields = await this.rerunEventFields(userId, target);
     void this.rabbitMQService.publish(EventPattern.MESSAGE_CREATED, {
       messageId: target.id,
       threadId: target.threadId,
@@ -1481,12 +1504,24 @@ export class ChatMessagesService implements OnModuleInit {
       modelAccessMode: entitlements?.modelAccessMode,
       allowedCostClasses: entitlements?.allowedCostClasses ?? [],
       regenerate: true,
-      ...modality,
-      ...previous,
+      ...rerunFields,
       timestamp: new Date().toISOString(),
     });
 
     return message;
+  }
+
+  /**
+   * What a re-run event adds beyond the plan fields. It also saves which app
+   * asked, before the event goes out: the answer has no token to read it from.
+   */
+  private async rerunEventFields(
+    userId: string,
+    turn: ChatMessage,
+  ): Promise<AttachmentModalityFields & { previousTurnKind?: PreviousTurnKind }> {
+    await this.turnClients?.remember(turn.id);
+    const modality = await this.resolveRerunAttachmentModality(userId, turn);
+    return { ...modality, ...(await this.previousTurnKindField(turn)) };
   }
 
   // The user row an answer recorded as `metadata.sourceMessageId`, when it still exists.
@@ -1641,8 +1676,7 @@ export class ChatMessagesService implements OnModuleInit {
 
     // Stored BEFORE the event goes out: the re-run reads the mode from the row.
     const rerun = await this.applyContextSaveMode(message, contextSaveMode);
-    const modality = await this.resolveRerunAttachmentModality(userId, message);
-    const previous = await this.previousTurnKindField(message);
+    const rerunFields = await this.rerunEventFields(userId, message);
     void this.rabbitMQService.publish(EventPattern.MESSAGE_CREATED, {
       messageId: message.id,
       threadId: message.threadId,
@@ -1657,8 +1691,7 @@ export class ChatMessagesService implements OnModuleInit {
       // The same flag regeneration uses: routing must not bill this as a new
       // turn against the daily message ceiling, because it is the same turn.
       regenerate: true,
-      ...modality,
-      ...previous,
+      ...rerunFields,
       timestamp: new Date().toISOString(),
     });
   }
@@ -2387,9 +2420,13 @@ export class ChatMessagesService implements OnModuleInit {
       provider: parsed.selectedProvider,
       model: parsed.selectedModel,
     });
+    // Routed work has no token: it runs as the app saved when the turn was accepted.
+    const client = await this.turnClients?.recall(parsed.messageId);
     try {
-      if (await this.runtimeV2LoopManager.tryHandleRouted(parsed)) return;
-      await this.handleChatTurn(parsed);
+      await runWithClientSurface(client, async () => {
+        if (await this.runtimeV2LoopManager.tryHandleRouted(parsed)) return;
+        await this.handleChatTurn(parsed);
+      });
     } catch (error: unknown) {
       const errorMsg = redactProviderText(error instanceof Error ? error.message : 'Unknown error');
       this.logger.error(
@@ -2456,6 +2493,7 @@ export class ChatMessagesService implements OnModuleInit {
       // these, so undefined is normal and means "execute DIRECT_LLM".
       selectedWorkflow: (payload['selectedWorkflow'] as string | null | undefined) ?? null,
       workflowReason: (payload['workflowReason'] as string | null | undefined) ?? null,
+      ...routingRefusalField(payload['routingRefusalCode']),
       // F6 (ADR-119) — only on a manual FILE_GENERATION decision.
       ...fileWriterField(payload['fileWriter']),
       // MANUAL_MODEL smart fallback: what may answer if the pick fails.
@@ -3411,7 +3449,9 @@ export class ChatMessagesService implements OnModuleInit {
   // Feature 2 — usage attribution: tag the completed message with the call
   // context and whether the token counts were estimated / native / mixed.
   private buildPublishTokenPart(llmResponse: LlmResponse): Record<string, unknown> {
+    const clientSurface = currentClientKind();
     return {
+      ...(clientSurface === undefined ? {} : { clientSurface }),
       tokenContext: llmResponse.tokenContext ?? TokenLedgerContext.CHAT,
       ...(llmResponse.tokenEstimated === undefined
         ? {}

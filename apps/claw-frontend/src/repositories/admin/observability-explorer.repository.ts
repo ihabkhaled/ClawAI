@@ -1,4 +1,5 @@
 import type {
+  AdminObsClientSplit,
   AdminObsDetail,
   AdminObsFilterOptions,
   AdminObsHealthReport,
@@ -72,6 +73,15 @@ export const observabilityExplorerRepository = {
   async getHealth(range: ExplorerParams): Promise<AdminObsHealthReport> {
     const response = await apiClient.get<AdminObsHealthReport>(
       `${OBSERVABILITY}/health`,
+      toParams(range),
+    );
+    return response.data;
+  },
+
+  /** Usage by app under the same period and filters as every page. */
+  async getClients(range: ExplorerParams): Promise<AdminObsClientSplit> {
+    const response = await apiClient.get<AdminObsClientSplit>(
+      `${OBSERVABILITY}/clients`,
       toParams(range),
     );
     return response.data;

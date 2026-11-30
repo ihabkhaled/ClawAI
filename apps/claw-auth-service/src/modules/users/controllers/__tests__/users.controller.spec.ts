@@ -229,9 +229,11 @@ describe('UsersController', () => {
     });
   });
 
-  it('heartbeat touches the caller only and returns nothing', async () => {
-    await expect(controller.heartbeat(adminUser as never)).resolves.toBeUndefined();
-    expect(presenceMock.touch).toHaveBeenCalledWith('admin-1');
+  it('heartbeat marks the caller present on the client of the session', async () => {
+    await expect(
+      controller.heartbeat({ ...adminUser, clientSurface: 'VSCODE' } as never),
+    ).resolves.toBeUndefined();
+    expect(presenceMock.touch).toHaveBeenCalledWith('admin-1', 'VSCODE');
   });
 
   it.each(['ban', 'unban', 'setPassword', 'presenceSummary'])(

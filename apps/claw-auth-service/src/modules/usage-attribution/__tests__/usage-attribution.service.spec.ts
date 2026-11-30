@@ -15,6 +15,7 @@ function build() {
     sumByWorkflow: vi.fn(),
     sumByModel: vi.fn(),
     sumByUser: vi.fn(),
+    sumByClient: vi.fn().mockResolvedValue([]),
   };
   const organizations = { getUsageScope: vi.fn() };
   const service = new UsageAttributionService(
@@ -53,6 +54,41 @@ describe('UsageAttributionService', () => {
     expect(view.byModel[0]).toMatchObject({ provider: 'gemini', model: 'flash' });
     const span = Date.parse(view.to) - Date.parse(view.from);
     expect(span).toBe(30 * 86_400_000);
+  });
+
+  it('splits the caller own usage by app, rows with no app as UNKNOWN', async () => {
+    const { repo, service } = build();
+    repo.sumByWorkflow.mockResolvedValue([]);
+    repo.sumByModel.mockResolvedValue([]);
+    repo.sumByClient.mockResolvedValue([
+      row({ client: null }, 10),
+      row({ client: 'VSCODE' }, 900),
+      row({ client: 'UNKNOWN' }, 5),
+    ]);
+
+    const view = await service.breakdownForUser('user-1', {});
+
+    expect(repo.sumByClient.mock.calls[0]?.[0]).toEqual(['user-1']);
+    expect(view.byClient).toEqual([
+      { client: 'VSCODE', requests: 2, weightedTokens: 900, inputTokens: 10, outputTokens: 5 },
+      { client: 'UNKNOWN', requests: 4, weightedTokens: 15, inputTokens: 20, outputTokens: 10 },
+    ]);
+  });
+
+  // Which app a colleague uses is not the organization owner's to see.
+  it('never splits an organization view by app', async () => {
+    const { service, repo, organizations } = build();
+    organizations.getUsageScope.mockResolvedValue({
+      organizationId: 'org-1',
+      memberUserIds: ['member-2'],
+    });
+    repo.sumByUser.mockResolvedValue([]);
+    repo.sumByModel.mockResolvedValue([]);
+
+    const view = await service.breakdownForOrganization('org-1', 'admin-1', {});
+
+    expect(repo.sumByClient).not.toHaveBeenCalled();
+    expect(view).not.toHaveProperty('byClient');
   });
 
   it('refuses a window that runs backwards or is too wide', async () => {

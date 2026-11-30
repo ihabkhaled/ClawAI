@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { BusinessException } from '../../../../common/errors';
 import {
   RUNTIME_V2_ANNOUNCED_WITHOUT_ACTING_CODE,
@@ -68,6 +68,7 @@ describe('RuntimeV2LoopManager unfulfilled-intent correction', () => {
       {} as never,
       {} as never,
       { callProvider } as never,
+      {} as never,
     );
     return (
       loop as unknown as {
@@ -184,6 +185,7 @@ describe('RuntimeV2LoopManager transient provider retry', () => {
       {} as never,
       {} as never,
       { callProvider } as never,
+      {} as never,
     );
     return (
       loop as unknown as {

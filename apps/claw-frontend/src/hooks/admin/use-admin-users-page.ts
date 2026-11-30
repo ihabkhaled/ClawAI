@@ -8,6 +8,7 @@ import { plansRepository } from '@/repositories/admin/plans.repository';
 import { auditRepository } from '@/repositories/audit/audit.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { UseAdminUsersPageReturn } from '@/types';
+import { toClientFilter } from '@/utilities/client-surface.utility';
 
 import { useAdminUserFilters } from './use-admin-user-filters';
 import { useAdminUserMutations } from './use-admin-user-mutations';
@@ -33,6 +34,7 @@ export function useAdminUsersPage(): UseAdminUsersPageReturn {
     planId: filters.planFilter || undefined,
     verification: filters.verificationFilter as EmailVerificationFilter | undefined,
     presence: filters.presenceFilter ?? undefined,
+    client: toClientFilter(filters.clientFilter),
   };
 
   const usersQuery = useQuery({

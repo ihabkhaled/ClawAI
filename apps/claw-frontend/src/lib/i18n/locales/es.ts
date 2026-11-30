@@ -4,6 +4,7 @@ import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
+import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
@@ -1290,6 +1291,8 @@ export const es: TranslationDictionary = {
         'El proveedor de este modelo se ha quedado sin crédito por ahora. Elige otro modelo o inténtalo de nuevo más tarde.',
       providerModelUnavailable:
         'Este modelo ya no está disponible en su proveedor. Elige otro modelo.',
+      modelNotAllowedForPlan:
+        'Tu plan no incluye ningún modelo que pueda responder este mensaje. Elige otro modelo o mejora tu plan.',
       providerRateLimited:
         'Este modelo está saturado en su proveedor en este momento. Inténtalo de nuevo en un momento o elige otro modelo.',
       providerOutputLimit:
@@ -5073,6 +5076,7 @@ export const es: TranslationDictionary = {
   adminModelCosts: ADMIN_MODEL_COSTS_TRANSLATIONS.es,
   skippedProviders: SKIPPED_PROVIDERS_TRANSLATIONS.es,
   usageAnalytics: USAGE_ANALYTICS_TRANSLATIONS.es,
+  clientSurface: CLIENT_SURFACE_TRANSLATIONS.es,
   observabilityExplorer: OBSERVABILITY_EXPLORER_TRANSLATIONS.es,
   observabilityPages: OBSERVABILITY_PAGES_TRANSLATIONS.es,
   notifications: NOTIFICATIONS_TRANSLATIONS.es,

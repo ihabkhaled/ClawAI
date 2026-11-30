@@ -1,3 +1,4 @@
+import type { ClientSurface } from '@claw/shared-types';
 import type { EntitlementsLookupOptions } from './entitlements-lookup.types';
 import type { UserEntitlements } from './types';
 
@@ -42,6 +43,14 @@ export type QuotaFinalizeInput = {
   outputTokens: number;
   provider: string;
   model: string;
+  /**
+   * Credit holds that already wrote and settled the usage row of this call.
+   * auth-service then moves the counters and the daily ledger but writes no
+   * second row. Optional: an older auth-service ignores it and writes the row.
+   */
+  settledReservationIds?: string[];
+  /** Which app asked (analytics only). Optional: an older auth-service ignores it. */
+  clientKind?: ClientSurface;
 };
 
 export type ResearchUsageFeature = 'WEB_SEARCH' | 'WEB_FETCH' | 'WEB_EXTRACT';

@@ -1,6 +1,11 @@
 import { z } from 'zod';
-import { VSCODE_SESSION_CLIENT, WEB_SESSION_CLIENT } from '../constants/token-session.constants';
-import { SessionClientKind } from '../enums/session-client-kind.enum';
+import {
+  CLI_SESSION_CLIENT,
+  LOGIN_CLIENT_KINDS,
+  UNKNOWN_SESSION_CLIENT,
+  VSCODE_SESSION_CLIENT,
+  WEB_SESSION_CLIENT,
+} from '../constants/token-session.constants';
 import type { SessionClient } from '../types/token-session.types';
 import { botCheckSchema, deviceSchema } from '../../anti-abuse/dto/anti-abuse.dto';
 import type { LoginScreeningInput } from '../../anti-abuse/types/device.types';
@@ -9,7 +14,9 @@ export const loginSchema = z
   .object({
     email: z.string().email('Invalid email address').max(254),
     password: z.string().min(1, 'Password is required').max(1_024),
-    clientKind: z.nativeEnum(SessionClientKind).optional(),
+    // Optional so an older client keeps signing in. Saying nothing is recorded
+    // as UNKNOWN, never as the web app. Analytics only.
+    clientKind: z.enum(LOGIN_CLIENT_KINDS).optional(),
     clientName: z.string().trim().min(1).max(100).optional(),
     // "Remember me". Absent keeps the long session other clients always had.
     rememberMe: z.boolean().optional(),
@@ -28,11 +35,13 @@ export function loginScreeningInput(dto: LoginDto): LoginScreeningInput {
 }
 
 export function loginSessionClient(dto: LoginDto): SessionClient {
-  const fallback =
-    dto.clientKind === SessionClientKind.VSCODE ? VSCODE_SESSION_CLIENT : WEB_SESSION_CLIENT;
+  const named = [WEB_SESSION_CLIENT, VSCODE_SESSION_CLIENT, CLI_SESSION_CLIENT].find(
+    (candidate) => candidate.kind === dto.clientKind,
+  );
+  const client = named ?? UNKNOWN_SESSION_CLIENT;
   return {
-    kind: dto.clientKind ?? fallback.kind,
-    name: dto.clientName ?? fallback.name,
+    kind: client.kind,
+    name: dto.clientName ?? client.name,
     persistent: dto.rememberMe ?? true,
   };
 }

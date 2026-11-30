@@ -163,12 +163,42 @@ describe('AuthService', () => {
 
       expect(out).toBe(result);
       expect(managerMock.login).toHaveBeenCalledWith('a@b', 'p', {
-        kind: SessionClientKind.WEB,
-        name: 'ClawAI Web',
+        kind: SessionClientKind.UNKNOWN,
+        name: 'Unknown client',
       });
       expect(rabbitMock.publish).toHaveBeenCalledWith(
         EventPattern.USER_LOGIN,
         expect.objectContaining({ userId: 'u1', email: 'a@b' }),
+      );
+    });
+
+    it('audits where the sign-in came from and which app it was', async () => {
+      managerMock.login.mockResolvedValue({
+        accessToken: 'a',
+        refreshToken: 'r',
+        user: { id: 'u1', email: 'a@b', role: UserRole.OPERATOR },
+      });
+
+      await service.login('a@b', 'p', {
+        kind: SessionClientKind.CLI,
+        origin: {
+          ipAddress: '203.0.113.7',
+          countryCode: null,
+          userAgent: 'clawai-cli/1.0',
+          os: null,
+          browser: null,
+          deviceKind: null,
+        },
+      });
+
+      expect(rabbitMock.publish).toHaveBeenCalledWith(
+        EventPattern.USER_LOGIN,
+        expect.objectContaining({
+          userId: 'u1',
+          client: 'CLI',
+          ipAddress: '203.0.113.7',
+          userAgent: 'clawai-cli/1.0',
+        }),
       );
     });
 

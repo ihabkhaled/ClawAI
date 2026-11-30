@@ -263,6 +263,7 @@ import type {
   OllamaCloudToolCall,
   OllamaToolTranscript,
   OllamaToolTranscriptTurn,
+  ToolLoopHoldLedger,
 } from '../types/ollama-cloud-tool.types';
 import { delay, providerFailureCode } from '../utilities/runtime-v2-provider-failure.utility';
 import {
@@ -311,11 +312,13 @@ import {
 import {
   isPaygDelegatedProvider,
   isPaygExemptProvider,
+  isRuntimeAgentCall,
   normalizePaygProvider,
   paygSurfaceForTokenContext,
   paygUnmeteredHold,
   paygWorkflowForTokenContext,
   retryPaygCall,
+  settledHoldIds,
   withOutputCeiling,
 } from '../utilities/payg-metering.utility';
 import { paygDisclosableCost } from '../utilities/payg-cost-disclosure.utility';
@@ -362,7 +365,10 @@ import { LabModelRole } from '../../../common/enums/lab-model-role.enum';
 import { LAB_HELPER_SURFACES } from '../constants/lab-run.constants';
 import type { LabCallAdmission } from '../types/lab-run.types';
 import { isLabCall } from '../utilities/lab-run.utility';
-import { IMAGE_GENERATION_PLAN_FEATURE } from '../constants/plan-feature-refusal.constants';
+import {
+  IMAGE_GENERATION_PLAN_FEATURE,
+  PLAN_ROUTING_REFUSED_MESSAGE,
+} from '../constants/plan-feature-refusal.constants';
 import {
   imagePlanRefusalResponse,
   isPlanFeatureDisabledResponse,
@@ -548,6 +554,14 @@ export class ChatExecutionManager implements OnModuleInit {
       `execute: starting for message ${payload.messageId} with provider=${payload.selectedProvider} model=${payload.selectedModel}`,
     );
     if (payload.selectedProvider === 'UNAVAILABLE') {
+      // The plan refused and nothing is down: do not tell the user to enable a connector.
+      if (payload.routingRefusalCode === BillingErrorCode.MODEL_NOT_ALLOWED_FOR_PLAN) {
+        throw new BusinessException(
+          PLAN_ROUTING_REFUSED_MESSAGE,
+          BillingErrorCode.MODEL_NOT_ALLOWED_FOR_PLAN,
+          HttpStatus.FORBIDDEN,
+        );
+      }
       throw new BusinessException(
         'No reachable AI text model is available. Enable a cloud connector or start a local model runtime, then retry.',
         'NO_REACHABLE_EXECUTION_MODEL',
@@ -1138,7 +1152,9 @@ export class ChatExecutionManager implements OnModuleInit {
       ...(initialBody.tools ?? []),
       buildGetCrawledPageToolDefinition(crawlRetrieval),
     ];
+    const holdLedger: ToolLoopHoldLedger = { settled: [], unsettled: 0 };
     const response = await this.runOllamaCloudToolLoop({
+      holdLedger,
       provider: candidate.provider,
       model: candidate.model,
       initialBody,
@@ -1151,7 +1167,11 @@ export class ChatExecutionManager implements OnModuleInit {
       streamThreadId: payload.threadId,
       crawlRetrieval,
     });
-    void this.recordChokepointUsage(context.userId, response);
+    void this.recordChokepointUsage(
+      context.userId,
+      response,
+      holdLedger.unsettled === 0 ? holdLedger.settled : [],
+    );
     return { ...response, tokenContext: TokenLedgerContext.CHAT };
   }
 
@@ -1498,8 +1518,13 @@ export class ChatExecutionManager implements OnModuleInit {
       ...(hold.clamped ? { paygClamped: true } : {}),
       ...this.fileDeliveryPart(context, candidate.provider, candidate.model),
     };
-    this.settleLabCall(lab, tagged, this.recordChokepointUsage(context.userId, tagged));
-    await this.settlePaygHold(hold, tagged, streamContext.threadId);
+    const { recorded } = await this.settlePaygHold(
+      hold,
+      tagged,
+      context.userId,
+      streamContext.threadId,
+    );
+    this.settleLabCall(lab, tagged, recorded);
     return tagged;
   }
 
@@ -3152,8 +3177,18 @@ export class ChatExecutionManager implements OnModuleInit {
       ...(hold.clamped ? { paygClamped: true } : {}),
       ...this.fileDeliveryPart(context, provider, model),
     };
-    this.settleLabCall(lab, tagged, this.recordChokepointUsage(context.userId, tagged));
-    const settledCost = await this.settlePaygHold(hold, tagged, paygCall?.threadId);
+    const { settledCost, recorded } = await this.settlePaygHold(
+      hold,
+      tagged,
+      context.userId,
+      paygCall?.threadId,
+    );
+    this.settleLabCall(lab, tagged, recorded);
+    // The next turn of an agent run may be served by another replica, which has
+    // no in-flight claim of this call: its gate must find the tokens counted.
+    if (isRuntimeAgentCall(paygCall)) {
+      await recorded;
+    }
     // F108: the cost rides on the response only when auth-service named the
     // user PAYG. Absent otherwise, so a subscriber's response is byte-identical
     // to what it was before this existed.
@@ -3161,10 +3196,12 @@ export class ChatExecutionManager implements OnModuleInit {
   }
 
   /**
-   * A lab's call is admitted once more before its hold (`AccessControlService.admitLabCall`): plan, exposure and
-   * price of its model, the token quota and the run's ceilings. A refusal gives back a hold the caller already
-   * took (a compare lane's). Undefined for chat, for generation services (they gate and bill themselves) and for
-   * a call with nobody to bill (the chokepoint refuses a paid one itself).
+   * A lab's call and a coding agent's call are admitted once more before their hold, through one seam on
+   * `AccessControlService`: the token quota counting what is in flight, with the output ceiling it leaves. A lab
+   * call (`admitLabCall`) also checks plan, exposure and price of its model and the run's ceilings; an agent call
+   * (`admitAgentCall`) runs the gate a web send passes. A refusal gives back a hold the caller already took (a
+   * compare lane's). Undefined for chat (gated at its entry), for generation services (they gate and bill
+   * themselves) and for a call with nobody to bill (the chokepoint refuses a paid one itself).
    */
   private async admitIfLabCall(
     provider: string,
@@ -3175,10 +3212,22 @@ export class ChatExecutionManager implements OnModuleInit {
     options: { requested: ExecutionOptions | undefined },
   ): Promise<LabCallAdmission | undefined> {
     const userId: string | undefined = context.userId;
-    if (!isLabCall(ledgerContext) || isPaygDelegatedProvider(provider) || !userId) {
+    const agentCall = isRuntimeAgentCall(paygCall);
+    if ((!agentCall && !isLabCall(ledgerContext)) || isPaygDelegatedProvider(provider) || !userId) {
       return undefined;
     }
     try {
+      if (agentCall) {
+        return await this.accessControlService.admitAgentCall({
+          userId,
+          promptTokens: this.estimatePromptTokens(context),
+          requestedMaxOutputTokens: this.paygRequestedMaxOutputTokens(
+            provider,
+            context,
+            options.requested,
+          ),
+        });
+      }
       return await this.accessControlService.admitLabCall({
         userId,
         target: {
@@ -3545,20 +3594,31 @@ export class ChatExecutionManager implements OnModuleInit {
   }
 
   /**
-   * Reconciles the hold against measured usage and tells the user if we shortened
-   * the answer.
+   * Reconciles the hold against measured usage, THEN records the tokens on the
+   * quota, and tells the user if we shortened the answer. The order is what
+   * lets the quota record name a hold that already wrote the call's usage row,
+   * so auth does not write a second one. The tokens are recorded whatever the
+   * credit settlement did.
    *
-   * Returns the settled cost when - and only when - the user may be shown it
-   * (`paygDisclosableCost`: auth-service named them PAYG), else `undefined`.
+   * `settledCost` is present when - and only when - the user may be shown it
+   * (`paygDisclosableCost`: auth-service named them PAYG). `recorded` resolves
+   * when the quota counters have moved.
    */
   private async settlePaygHold(
     hold: PaygHold,
     response: LlmResponse,
+    userId: string,
     threadId?: string,
-  ): Promise<number | undefined> {
-    const outcome = await this.finalizePaygHold(hold, response);
+  ): Promise<{ settledCost: number | undefined; recorded: Promise<void> }> {
+    let outcome: PaygFinalizeOutcome | undefined;
+    let recorded: Promise<void> = Promise.resolve();
+    try {
+      outcome = await this.finalizePaygHold(hold, response);
+    } finally {
+      recorded = this.recordChokepointUsage(userId, response, settledHoldIds(hold, outcome));
+    }
     this.emitPaygClampedNotice(hold, threadId);
-    return this.disclosableCostOf(hold, outcome);
+    return { settledCost: this.disclosableCostOf(hold, outcome), recorded };
   }
 
   // Unmetered (a local model, an administrator, metering off) never carries a
@@ -3621,7 +3681,11 @@ export class ChatExecutionManager implements OnModuleInit {
   // flows through callProvider, so recording here guarantees all modes consume
   // the user's daily quota, not just normal chat. Fail-soft; generation
   // responses are excluded above (no token usage).
-  private recordChokepointUsage(userId: string, response: ChokepointUsage): Promise<void> {
+  private recordChokepointUsage(
+    userId: string,
+    response: ChokepointUsage,
+    settledReservationIds: readonly string[] = [],
+  ): Promise<void> {
     if (!userId) {
       return Promise.resolve();
     }
@@ -3632,6 +3696,7 @@ export class ChatExecutionManager implements OnModuleInit {
       outputTokens: response.outputTokens ?? 0,
       provider: response.provider,
       model: response.model,
+      ...(settledReservationIds.length === 0 ? {} : { settledReservationIds }),
     });
   }
 
@@ -3994,7 +4059,7 @@ export class ChatExecutionManager implements OnModuleInit {
     response: LlmResponse,
   ): Promise<InternalGenerateResponse> {
     const outcome = await this.finalizePaygHold(hold, response);
-    this.recordInternalGenerateUsage(args, response, outcome);
+    this.recordInternalGenerateUsage(args, response, hold, outcome);
     const settledCost = this.disclosableCostOf(hold, outcome);
     return {
       content: response.content,
@@ -4019,6 +4084,7 @@ export class ChatExecutionManager implements OnModuleInit {
   private recordInternalGenerateUsage(
     args: InternalGenerateArgs,
     usage: ChokepointUsage,
+    hold: PaygHold,
     outcome: PaygFinalizeOutcome | undefined,
   ): void {
     if (
@@ -4027,7 +4093,7 @@ export class ChatExecutionManager implements OnModuleInit {
     ) {
       return;
     }
-    void this.recordChokepointUsage(args.userId, usage);
+    void this.recordChokepointUsage(args.userId, usage, settledHoldIds(hold, outcome));
   }
 
   /**
@@ -4213,6 +4279,7 @@ export class ChatExecutionManager implements OnModuleInit {
         provider: prepared.provider,
         model: prepared.model,
       },
+      prepared.hold,
       outcome,
     );
   }
@@ -4793,8 +4860,10 @@ export class ChatExecutionManager implements OnModuleInit {
     context: AssembledContext;
     streamThreadId?: string;
     crawlRetrieval?: CrawlRetrievalContext;
+    holdLedger?: ToolLoopHoldLedger;
   }): Promise<LlmResponse> {
     const { provider, model, initialBody, baseUrl, apiKey, startTime, streamThreadId } = args;
+    const { holdLedger = { settled: [], unsettled: 0 } } = args;
     const config = AppConfig.get();
     const url = `${baseUrl}/chat`;
     // Declared once from the connector BASE url and threaded through every
@@ -4804,51 +4873,40 @@ export class ChatExecutionManager implements OnModuleInit {
     const totalTimeoutMs = config.OLLAMA_TOOL_LOOP_TOTAL_TIMEOUT_MS;
     const promptText = this.buildPromptTextForEstimate(args.context);
     const usageRunId = `${streamThreadId ?? 'buffered'}:${String(startTime)}`;
-    const loopResult = await this.driveToolLoopTurns({
+    // What every turn and the wrap-up POST share, hold ledger included.
+    const turnBase = {
       url,
       allowedHosts,
       apiKey,
       gatewayHeaders: args.gatewayHeaders,
-      baseUrl,
       provider,
       model,
       initialBody,
-      startTime,
       streamThreadId,
       maxIterations,
       totalTimeoutMs,
-      generateTimeoutMs: config.OLLAMA_GENERATE_TIMEOUT_MS,
       userId: args.context.userId,
       usageRunId,
       promptText,
+      holdLedger,
+    };
+    const loopResult = await this.driveToolLoopTurns({
+      ...turnBase,
+      baseUrl,
+      startTime,
+      generateTimeoutMs: config.OLLAMA_GENERATE_TIMEOUT_MS,
       crawlRetrieval: args.crawlRetrieval,
     });
-    // Graceful wrap-up — when we hit either cap with pending tool_calls,
-    // issue one final POST with NO `tools` so the model is forced to
-    // synthesize an answer from the evidence already gathered. Replaces
-    // the previous behaviour of returning a generic "safety cap" error
-    // string as the user-visible reply.
+    // At either cap with pending tool_calls, one final POST with NO `tools` makes
+    // the model answer from the evidence already gathered.
     let { lastData } = loopResult;
     let gracefullyWrapped = false;
     if (loopResult.capReached) {
       const wrapUp = await this.runToolLoopWrapUp({
-        url,
-        allowedHosts,
-        apiKey,
-        gatewayHeaders: args.gatewayHeaders,
-        initialBody,
+        ...turnBase,
         messages: loopResult.messages,
-        provider,
         timeoutMs: config.OLLAMA_GENERATE_TIMEOUT_MS,
-        streamThreadId,
-        maxIterations,
-        totalTimeoutMs,
-        userId: args.context.userId,
-        model,
-        usageRunId,
-        promptText,
-        // One past the last turn the loop ran, so the wrap-up gets its own hold
-        // instead of colliding with the turn that hit the cap.
+        // One past the last turn, so the wrap-up gets its own hold.
         iteration: loopResult.iteration + 1,
       });
       if (wrapUp !== null) {
@@ -4894,6 +4952,7 @@ export class ChatExecutionManager implements OnModuleInit {
     usageRunId: string;
     promptText: string;
     crawlRetrieval?: CrawlRetrievalContext;
+    holdLedger: ToolLoopHoldLedger;
   }): Promise<{
     iteration: number;
     capReached: boolean;
@@ -4926,6 +4985,7 @@ export class ChatExecutionManager implements OnModuleInit {
         model: args.model,
         baseRequestId: args.usageRunId,
         promptText: args.promptText,
+        holdLedger: args.holdLedger,
       });
       lastData = turnResult.data;
       if (turnResult.toolCalls.length === 0) {
@@ -4978,6 +5038,7 @@ export class ChatExecutionManager implements OnModuleInit {
     usageRunId: string;
     promptText: string;
     iteration: number;
+    holdLedger: ToolLoopHoldLedger;
   }): Promise<OllamaChatResponse | null> {
     const { url, apiKey, initialBody, messages, provider, timeoutMs, streamThreadId } = args;
     this.emitToolLoopCapReached(streamThreadId, args.maxIterations, args.totalTimeoutMs);
@@ -5025,7 +5086,13 @@ export class ChatExecutionManager implements OnModuleInit {
         return null;
       }
       const content = response.data.message?.content ?? '';
-      await this.finalizeToolLoopTurn(hold, response.data, args.promptText, content);
+      await this.finalizeToolLoopTurn(
+        hold,
+        response.data,
+        args.promptText,
+        content,
+        args.holdLedger,
+      );
       this.logger.log(
         `runToolLoopWrapUp: wrap-up synthesized ${String(content.length)} chars for ${provider}`,
       );
@@ -5094,6 +5161,7 @@ export class ChatExecutionManager implements OnModuleInit {
     model: string;
     baseRequestId: string;
     promptText: string;
+    holdLedger: ToolLoopHoldLedger;
   }): Promise<{ data: OllamaChatResponse; toolCalls: OllamaCloudToolCall[]; content: string }> {
     const { url, apiKey, initialBody, messages, provider, iteration, timeoutMs } = args;
     const body: OllamaChatRequest = { ...initialBody, messages };
@@ -5137,7 +5205,7 @@ export class ChatExecutionManager implements OnModuleInit {
     }
     const toolCalls = response.data.message?.tool_calls ?? [];
     const content = response.data.message?.content ?? '';
-    await this.finalizeToolLoopTurn(hold, response.data, args.promptText, content);
+    await this.finalizeToolLoopTurn(hold, response.data, args.promptText, content, args.holdLedger);
     this.logger.debug(
       `runOllamaCloudToolLoop: turn=${String(iteration)} contentLen=${String(content.length)} toolCalls=${String(toolCalls.length)}`,
     );
@@ -5177,14 +5245,20 @@ export class ChatExecutionManager implements OnModuleInit {
     data: OllamaChatResponse,
     promptText: string,
     completionText: string,
+    holdLedger: ToolLoopHoldLedger,
   ): Promise<void> {
     const usage = extractOllamaUsage(data, { promptText, completionText });
-    await this.accessControlService.finalizeCredit(hold, {
+    const outcome = await this.accessControlService.finalizeCredit(hold, {
       promptTokens: usage.promptTokens,
       completionTokens: usage.completionTokens,
       cachedPromptTokens: usage.cachedPromptTokens,
       reasoningTokens: usage.reasoningTokens,
     });
+    if (hold.metered) {
+      const settled = settledHoldIds(hold, outcome);
+      holdLedger.settled.push(...settled);
+      holdLedger.unsettled += settled.length === 0 ? 1 : 0;
+    }
   }
 
   // When the model emitted tool_calls in a turn, echo the assistant

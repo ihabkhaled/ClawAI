@@ -39,6 +39,7 @@ describe('AdminUsageAnalyticsService', () => {
       ]),
       byUser: vi.fn().mockResolvedValue([{ ...SUMS, user_id: 'u1' }]),
       byWorkflow: vi.fn().mockResolvedValue([{ workflow: null, requests: 2 }]),
+      byClient: vi.fn().mockResolvedValue([]),
       series: vi
         .fn()
         .mockResolvedValue([{ ...SUMS, bucket_start: new Date('2026-10-05T11:00:00Z') }]),

@@ -40,7 +40,7 @@ import { UpdatePreferencesDto, updatePreferencesSchema } from '../dto/update-pre
 import { Roles } from '../../../app/decorators/roles.decorator';
 import { CurrentUser } from '../../../app/decorators/current-user.decorator';
 import { UserRole } from '../../../common/enums';
-import { Permission } from '@claw/shared-types';
+import { Permission, resolveClientSurface } from '@claw/shared-types';
 import { RequirePermissions } from '../../../app/decorators/permissions.decorator';
 import {
   type DeleteOwnAccountDto,
@@ -86,13 +86,15 @@ export class UsersController {
     return this.usersService.getPresenceSummary();
   }
 
-  // The frontend pings this every 60 s while the tab is visible. Writes lastSeenAt at
-  // most once a minute (UserPresenceService). Authenticated like every other route, so a
-  // logged-out client gets a 401 it ignores; it is not plan usage and is not logged.
+  // Every client pings this every 60 s: the web while a tab is visible, the VS Code
+  // extension while signed in and running, the CLI during an interactive run. The
+  // client comes from the signed session claim, never from the request. Writes at
+  // most once a minute per client (UserPresenceService). Authenticated like every
+  // other route, so a logged-out client gets a 401 it ignores; it is not plan usage.
   @Post('me/heartbeat')
   @HttpCode(HttpStatus.NO_CONTENT)
   async heartbeat(@CurrentUser() user: AuthenticatedUser): Promise<void> {
-    await this.presence.touch(user.id);
+    await this.presence.touch(user.id, resolveClientSurface(user.clientSurface));
   }
 
   @Patch('me/preferences')

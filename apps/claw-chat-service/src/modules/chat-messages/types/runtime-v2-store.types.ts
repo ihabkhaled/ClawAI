@@ -99,13 +99,11 @@ export interface RuntimeV2TerminalInput extends RuntimeV2BoundInput {
    * How the run ended.
    *
    * `paused` exists for one reason: pay-as-you-go credit running out mid-run
-   * (edge case E6). A coding-agent run that dies as `failed` discards the whole
-   * point of the run - the transcript, the admitted tools, the edits already
-   * made - and the user has to start over after topping up, paying twice for
-   * the same work. `paused` writes the same terminal event through the same
-   * script, so the journal, the tool receipts and the context all survive under
-   * the run's TTL and the client can tell "add credit and pick this up" apart
-   * from "this run is dead".
+   * (edge case E6). It is an END state like `failed`: it writes its terminal
+   * event through the same script, which refuses every later command on the
+   * run, and no route resumes one. The separate name only lets a client say
+   * "add credit and start again" instead of "this run broke". A used-up quota
+   * window or plan limit ends as `failed`.
    */
   readonly status: 'completed' | 'failed' | 'paused';
   readonly completedAt: string;

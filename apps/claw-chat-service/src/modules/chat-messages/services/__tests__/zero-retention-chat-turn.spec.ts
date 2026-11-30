@@ -206,7 +206,7 @@ describe('ChatMessagesService with zero data retention', () => {
 
 describe('RuntimeV2RunService with zero data retention', () => {
   const zeroRetention = { markRuntimeRun: vi.fn(async () => {}) };
-  const createMessage = vi.fn(async () => {});
+  const createMessage = vi.fn(async () => ({ id: 'msg-1' }));
   let service: RuntimeV2RunService;
 
   beforeEach(async () => {
@@ -218,9 +218,18 @@ describe('RuntimeV2RunService with zero data retention', () => {
         { provide: ChatThreadsRepository, useValue: { findById: vi.fn(async () => thread) } },
         {
           provide: ChatMessagesRepository,
-          useValue: { create: createMessage, updateMetadata: vi.fn(async () => {}) },
+          useValue: {
+            createUserMessageWithinDailyLimit: createMessage,
+            updateMetadata: vi.fn(async () => {}),
+          },
         },
-        { provide: RuntimeV2AccessService, useValue: { reserveStart: vi.fn(async () => {}) } },
+        {
+          provide: RuntimeV2AccessService,
+          useValue: {
+            reserveStart: vi.fn(async () => {}),
+            entitlementsFor: vi.fn(async () => ({ isAdmin: true, plan: null })),
+          },
+        },
         {
           provide: RuntimeV2Store,
           useValue: {

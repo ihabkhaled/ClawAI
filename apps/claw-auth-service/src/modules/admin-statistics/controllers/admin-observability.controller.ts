@@ -1,5 +1,6 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import {
+  type AdminObsClientSplit,
   type AdminObsDetail,
   type AdminObsFilterOptions,
   type AdminObsHealthReport,
@@ -52,6 +53,15 @@ export class AdminObservabilityController {
     query: ObservabilityScopeQueryDto,
   ): Promise<AdminObsOverview> {
     return this.observability.overview(query);
+  }
+
+  /** Usage by app under the shared filters (`provider`, `model`, `userId` included). */
+  @Get('clients')
+  async clients(
+    @Query(new ZodValidationPipe(observabilityScopeQuerySchema))
+    query: ObservabilityScopeQueryDto,
+  ): Promise<AdminObsClientSplit> {
+    return this.observability.clients(query);
   }
 
   @Get('filter-options')

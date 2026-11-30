@@ -785,3 +785,9 @@ path (`isExplicitImageRequest`). Regression: the LinkedIn-post context paste.
 
 A named-model turn composes with the planner by order, not by a new stage: research runs before routing,
 then the named model answers with the evidence attached.
+
+## The plan gate's last step (2026-11-30)
+
+When the plan allows neither the pick nor any fallback of a decision routing chose, `PlanUnsatisfiedDecisionManager`
+answers with an eligible model on the plan or refuses with `routingRefusalCode`. Fields and exceptions:
+[service guide](../04-backend/service-guide-routing.md) "AUTO never leaves the plan".

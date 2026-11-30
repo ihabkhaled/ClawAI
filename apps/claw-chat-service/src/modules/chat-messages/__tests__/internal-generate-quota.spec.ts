@@ -122,9 +122,19 @@ describe('internal generate records token-quota usage', () => {
         outputTokens: 40,
         provider: 'OPENAI',
         model: 'gpt-5',
+        // The hold settled, so it already wrote this call's usage row.
+        settledReservationIds: ['res-1'],
       });
     },
   );
+
+  it('names no hold when the credit finalize gave no answer', async () => {
+    access.finalizeCredit.mockResolvedValue(undefined);
+
+    await manager.generateOnce(args());
+
+    expect(access.recordUsage.mock.calls[0]?.[0]).not.toHaveProperty('settledReservationIds');
+  });
 
   it.each([PaygSurface.THREADS, PaygSurface.WORKSPACE_ACTION])(
     '%s: no quota is checked here, so none is moved',

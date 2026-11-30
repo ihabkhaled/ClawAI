@@ -2,6 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 
 import { BusinessException } from '../../../common/errors';
 import {
+  RUNTIME_V2_ACCESS_REFUSAL_CODES,
   RUNTIME_V2_ANNOUNCEMENT_EXCERPT_CHARACTERS,
   RUNTIME_V2_FAILURE_MESSAGE_CHARACTERS,
   RUNTIME_V2_STREAM_ERROR_EVENT_TYPE,
@@ -139,16 +140,24 @@ export function repairGuidance(error: unknown, attempt: number): string {
 }
 
 /**
- * Whether this failure should pause the run instead of killing it.
+ * Whether this is a credit refusal, which ends the run as `run.paused`.
  *
- * Only an exhausted wallet qualifies. Everything else - a malformed tool
- * request, a provider that will not answer, a budget the run itself blew
- * through - is a real failure, and dressing it up as a pause would advertise a
- * resume that can never work. Credit is different: the run is fine, the wallet
- * is empty, and topping it up removes the obstacle.
+ * `paused` is an END state: there is no resume route, and the journal refuses
+ * every further command on the run. The separate event name only tells a client
+ * "add credit, then start again" apart from "this run broke". Every other
+ * refusal and fault ends as `run.failed`, a used-up quota window included, with
+ * its own machine code.
  */
 export function isRuntimeV2CreditPause(error: unknown): boolean {
   return error instanceof BusinessException && error.getStatus() === HttpStatus.PAYMENT_REQUIRED;
+}
+
+/** True for a refusal about the account (credit, quota, trial, plan), which no retry can change. */
+export function isRuntimeV2AccessRefusal(error: unknown): boolean {
+  return (
+    isRuntimeV2CreditPause(error) ||
+    (error instanceof BusinessException && RUNTIME_V2_ACCESS_REFUSAL_CODES.includes(error.code))
+  );
 }
 
 /** The terminal status for a failure: paused when credit ran out, failed otherwise. */

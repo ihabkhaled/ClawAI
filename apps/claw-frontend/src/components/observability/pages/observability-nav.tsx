@@ -6,6 +6,7 @@ import { OBSERVABILITY_NAV_ITEMS } from '@/constants/observability-pages.constan
 import { ROUTES } from '@/constants/routes.constants';
 import { cn } from '@/lib/utils';
 import type { ObservabilityNavProps } from '@/types/observability-pages.types';
+import { stripLocaleFromPathname } from '@/utilities/locale.utility';
 import { withQuery } from '@/utilities/observability-url.utility';
 
 /**
@@ -19,7 +20,7 @@ export function ObservabilityNav({
   sharedQuery,
   t,
 }: ObservabilityNavProps): ReactElement {
-  const pathname = usePathname();
+  const pathname = stripLocaleFromPathname(usePathname());
   const items = OBSERVABILITY_NAV_ITEMS.filter(
     (item) => item.requiresSystemView !== true || canViewSystem,
   );

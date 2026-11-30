@@ -2,11 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { type AdminUsageBucketGrain } from '@claw/shared-types';
 
 import { Prisma } from '../../../generated/prisma';
-import { USAGE_SUMS_SQL } from '../constants/admin-usage-analytics.constants';
+import {
+  ADMIN_USAGE_MAX_LIMIT,
+  USAGE_SUMS_SQL,
+} from '../constants/admin-usage-analytics.constants';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   type UsageActiveUsersRow,
   type UsageBucketRow,
+  type UsageClientRow,
   type UsageCreditRow,
   type UsageModelRow,
   type UsageQueryScope,
@@ -79,6 +83,14 @@ export class AdminUsageAnalyticsRepository {
       SELECT workflow, COUNT(*)::int AS requests
       FROM weighted_usage_records WHERE ${this.where(scope)}
       GROUP BY workflow ORDER BY COUNT(*) DESC LIMIT ${limit}`;
+  }
+
+  /** One line per client (at most five: four apps and rows with none). */
+  async byClient(scope: UsageQueryScope): Promise<UsageClientRow[]> {
+    return this.prisma.$queryRaw<UsageClientRow[]>`
+      SELECT client_kind::text AS client_kind, ${USAGE_SUMS_SQL}
+      FROM weighted_usage_records WHERE ${this.where(scope)}
+      GROUP BY client_kind ORDER BY COUNT(*) DESC LIMIT ${ADMIN_USAGE_MAX_LIMIT}`;
   }
 
   /** Buckets are bounded by the range cap: at most 168 hourly or 90 daily rows. */

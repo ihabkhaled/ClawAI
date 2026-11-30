@@ -1,5 +1,9 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
+import { ClientSurface } from '@claw/shared-types';
+
+import type { VscodeAuthorizationClientKind } from '../types/vscode-authorization.types';
+
 import {
   VSCODE_CALLBACK_AUTHORITY,
   VSCODE_CALLBACK_SCHEMES,
@@ -30,6 +34,20 @@ export function isAllowedVscodeCallback(value: string): boolean {
     port >= VSCODE_LOOPBACK_MIN_PORT &&
     port <= 65_535
   );
+}
+
+/**
+ * The app of the session an authorization creates. The command line approves its
+ * own request with the session of its password login, which is how it is known:
+ * that login (or an init that says so) makes it a CLI session. Anything else is
+ * the extension; a web approval is the extension asking, so never WEB.
+ * Analytics only: it decides no permission and no price.
+ */
+export function resolveAuthorizedClientKind(
+  requested: VscodeAuthorizationClientKind | undefined,
+  approver: ClientSurface | undefined,
+): VscodeAuthorizationClientKind | undefined {
+  return approver === ClientSurface.CLI ? ClientSurface.CLI : requested;
 }
 
 export function createPkceChallenge(verifier: string): string {

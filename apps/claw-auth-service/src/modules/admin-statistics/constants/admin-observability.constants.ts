@@ -3,6 +3,8 @@ import {
   EXPLORER_FROM_SQL,
   EXPLORER_SUMS_SQL,
   ROW_COST_SQL,
+  ROW_INPUT_TOKENS_SQL,
+  ROW_OUTPUT_TOKENS_SQL,
 } from './admin-usage-explorer.constants';
 import { ObservabilityEntity, ObservabilitySortField } from '../enums/usage-cost-kind.enum';
 import {
@@ -144,9 +146,9 @@ export const OBS_DIMENSION_SQL: Readonly<Record<ObservabilityEntity, Observabili
 /** Sort expressions over a grouped query. All numeric so one comparison fits every sort. */
 export const OBS_SORT_SQL: Readonly<Record<ObservabilitySortField, Prisma.Sql>> = {
   [ObservabilitySortField.REQUESTS]: Prisma.sql`COUNT(*)::numeric`,
-  [ObservabilitySortField.TOKENS]: Prisma.sql`COALESCE(SUM(w.raw_input_tokens + w.raw_output_tokens), 0)::numeric`,
-  [ObservabilitySortField.INPUT_TOKENS]: Prisma.sql`COALESCE(SUM(w.raw_input_tokens), 0)::numeric`,
-  [ObservabilitySortField.OUTPUT_TOKENS]: Prisma.sql`COALESCE(SUM(w.raw_output_tokens), 0)::numeric`,
+  [ObservabilitySortField.TOKENS]: Prisma.sql`COALESCE(SUM(${ROW_INPUT_TOKENS_SQL} + ${ROW_OUTPUT_TOKENS_SQL}), 0)::numeric`,
+  [ObservabilitySortField.INPUT_TOKENS]: Prisma.sql`COALESCE(SUM(${ROW_INPUT_TOKENS_SQL}), 0)::numeric`,
+  [ObservabilitySortField.OUTPUT_TOKENS]: Prisma.sql`COALESCE(SUM(${ROW_OUTPUT_TOKENS_SQL}), 0)::numeric`,
   [ObservabilitySortField.COST]: Prisma.sql`COALESCE(SUM(${ROW_COST_SQL}), 0)::numeric`,
   [ObservabilitySortField.COST_PER_REQUEST]: Prisma.sql`COALESCE(SUM(${ROW_COST_SQL}), 0)::numeric / NULLIF(COUNT(*), 0)`,
   [ObservabilitySortField.TOOL_CALLS]: Prisma.sql`COALESCE(SUM(w.tool_call_count), 0)::numeric`,

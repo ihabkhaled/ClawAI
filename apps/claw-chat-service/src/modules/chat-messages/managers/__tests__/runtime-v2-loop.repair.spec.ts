@@ -57,6 +57,7 @@ describe('RuntimeV2LoopManager repair on every turn', () => {
       {} as never,
       {} as never,
       { callProvider } as never,
+      {} as never,
     );
     return (
       loop as unknown as {

@@ -134,3 +134,33 @@ describe('refreshTokenSchema', () => {
     expect(result.success).toBe(false);
   });
 });
+
+describe('loginSessionClient: which app signed in', () => {
+  const credentials = { email: 'user@example.com', password: 'MyPassword123' };
+
+  it.each(['WEB', 'VSCODE', 'CLI'])('keeps a client that says %s', (clientKind) => {
+    const dto = loginSchema.parse({ ...credentials, clientKind });
+
+    expect(loginSessionClient(dto).kind).toBe(clientKind);
+  });
+
+  // An older web build or a script says nothing. It signs in exactly as before,
+  // but it is not counted as the web app.
+  it('records a client that says nothing as UNKNOWN, never WEB', () => {
+    const client = loginSessionClient(loginSchema.parse(credentials));
+
+    expect(client.kind).toBe(SessionClientKind.UNKNOWN);
+    expect(client.name).toBe('Unknown client');
+    expect(client.persistent).toBe(true);
+  });
+
+  it('names a command-line sign-in', () => {
+    const client = loginSessionClient(loginSchema.parse({ ...credentials, clientKind: 'CLI' }));
+
+    expect(client.name).toBe('ClawAI CLI');
+  });
+
+  it('still refuses a client kind it does not know', () => {
+    expect(loginSchema.safeParse({ ...credentials, clientKind: 'JETBRAINS' }).success).toBe(false);
+  });
+});

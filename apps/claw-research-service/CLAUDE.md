@@ -79,6 +79,19 @@ Controller → Service → Repository (data access)
 - How to add/enable/prove a tier: `skills/add-a-fetch-strategy.md`.
 - _(future)_ `EvidenceBundle`, `ScrapeProfile`, `CloneJob`.
 
+## The plan gate on user routes (2026-11-30)
+
+- Every user route that spends a search or a page read asks the plan's research unlock (`allowResearchMode`) through
+  `ResearchAccessGuard`: `POST /research/search`, `POST /research/fetch`, `research/crawl/runs`. `RESEARCH_USE` alone
+  is not enough (every user holds it, and the coding agent calls these routes with only a user token). 403
+  `PLAN_FEATURE_DISABLED` before the body is read; unreadable entitlements = 503 `ENTITLEMENTS_UNAVAILABLE`.
+- `internal/research/*` routes take the service token and no plan guard: their caller applies the gate.
+- A new user route that spends takes `@UseGuards(ResearchAccessGuard)` and a case in
+  `research-routes-plan-gate.spec.ts` (a real HTTP app: global `PermissionGuard`, guards, pipes, filter).
+- The guard reads entitlements with `enforceTrial: false`, so an expired trial is judged by the fallback plan.
+  chat-service refuses an expired trial outright.
+- The `WEB_SEARCH` / `WEB_FETCH` allowance is counted, not enforced: `recordFeatureUsage` gets no verdict back.
+
 ## SSRF refusal reports (ADR-233)
 
 - Only the runtime crawl reports (`RuntimeCrawlManager` via `common/services/abuse-signal-reporter.service.ts`).

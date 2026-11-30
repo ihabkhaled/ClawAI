@@ -1175,6 +1175,20 @@ shows the stream state (no new i18n key). See [ADR-201](../../docs/13-adr/adr-20
 - A refresh answered `ACCOUNT_BANNED` stores a one-shot notice (`ban-notice.utility.ts`, sessionStorage) so
   the sign-in page can explain. The login page message comes from the error code, never the server text.
 
+## Usage and presence by app (ADR-238, 2026-11-30)
+
+- One table, `components/common/client-split-table.tsx`, answers "how much came from the coding agent": admin user
+  usage dialog, explorer per-user view, the Observability shell (`ClientSplitCard`, every page with the shared
+  filters; not Failures or Tracing, which read the audit log) and the user's own `/usage`. Do not add it to
+  organization-owner pages.
+- `/admin/users`: online-app badges, an "Online now on" filter, per-app online counts, per-app last seen.
+- The web app signs in with `clientKind: 'WEB'`. The dashboard thread count adds `origin=CODING_AGENT`.
+- Input and output token totals already include cached, cache-write and reasoning: never add them again.
+- Strings: `lib/i18n/locales/client-surface-translations.ts` (13 locales).
+- **`usePathname()` keeps the language prefix** (`/en/observability/tracing`). Run it through
+  `stripLocaleFromPathname` before comparing it with `ROUTES`; mocked tests with bare paths hid this until a browser
+  run (observability shell and tabs, 2026-11-30).
+
 ## Threads list page (ADR-206, 2026-10-31)
 
 - `/threads` is a paged, searchable list: `useThreadList` composes URL state (`?q=&status=&page=`), `useThreadListQuery` (keepPreviousData, key under `['thread-publications','mine']`), debounced search, publish and delete.

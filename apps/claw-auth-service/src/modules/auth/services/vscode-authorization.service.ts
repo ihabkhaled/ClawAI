@@ -7,6 +7,8 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { RabbitMQService } from '@claw/shared-rabbitmq';
+import { type ClientSurface, EventPattern } from '@claw/shared-types';
 
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { UserStatus } from '../../../common/enums';
@@ -23,6 +25,8 @@ import {
   vscodeAuthorizationInitSchema,
 } from '../dto/vscode-authorization.dto';
 import type { SessionOrigin } from '../types/session.types';
+import type { SessionClient } from '../types/token-session.types';
+import { buildLoginEvent } from '../utilities/login-event.utility';
 import { TokenSessionManager } from '../managers/token-session.manager';
 import { AuthRepository } from '../repositories/auth.repository';
 import type {
@@ -36,6 +40,7 @@ import type {
 import {
   isAllowedVscodeCallback,
   matchesPkceChallenge,
+  resolveAuthorizedClientKind,
 } from '../utilities/vscode-authorization.utility';
 
 @Injectable()
@@ -44,6 +49,7 @@ export class VscodeAuthorizationService {
     private readonly redis: RedisService,
     private readonly authRepository: AuthRepository,
     private readonly tokenSessionManager: TokenSessionManager,
+    private readonly rabbitMQService: RabbitMQService,
   ) {}
 
   async initialize(
@@ -73,7 +79,11 @@ export class VscodeAuthorizationService {
     };
   }
 
-  async approve(requestId: string, userId: string): Promise<VscodeAuthorizationApproval> {
+  async approve(
+    requestId: string,
+    userId: string,
+    approverClient?: ClientSurface,
+  ): Promise<VscodeAuthorizationApproval> {
     const requestKey = `${VSCODE_AUTHORIZATION_REQUEST_PREFIX}${requestId}`;
     const serialized = await this.redis.getClient().getdel(requestKey);
     if (serialized === null) {
@@ -81,10 +91,12 @@ export class VscodeAuthorizationService {
     }
     const request = this.parseRequest(serialized);
     const code = randomBytes(32).toString('base64url');
+    const clientKind = resolveAuthorizedClientKind(request.clientKind, approverClient);
     const codeRecord: VscodeAuthorizationCodeRecord = {
       clientName: request.clientName,
       codeChallenge: request.codeChallenge,
       userId,
+      ...(clientKind === undefined ? {} : { clientKind }),
     };
     await this.redis.set(
       `${VSCODE_AUTHORIZATION_CODE_PREFIX}${code}`,
@@ -116,11 +128,14 @@ export class VscodeAuthorizationService {
     if (user?.status !== UserStatus.ACTIVE) {
       throw new UnauthorizedException('The ClawAI account is not active.');
     }
-    const tokens = await this.tokenSessionManager.issue(user, {
-      kind: VSCODE_AUTHORIZATION_CLIENT_KIND,
+    const client: SessionClient = {
+      kind: record.clientKind ?? VSCODE_AUTHORIZATION_CLIENT_KIND,
       name: record.clientName,
       ...(origin ? { origin } : {}),
-    });
+    };
+    const tokens = await this.tokenSessionManager.issue(user, client);
+    // The audit trail records this sign-in like a password one. It never fails it.
+    void this.rabbitMQService.publish(EventPattern.USER_LOGIN, buildLoginEvent(user, client));
     // The account travels with the tokens so the extension can tell a second
     // window of the SAME user from a different account taking over the shared
     // session slot. Only the id: nothing here needs the email or the name.

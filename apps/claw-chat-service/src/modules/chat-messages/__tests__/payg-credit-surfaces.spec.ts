@@ -187,6 +187,49 @@ describe('PAYG credit — the Ollama Cloud tool loop bills every turn', () => {
     });
   });
 
+  describe('the one usage record of the loop (shared-meter M1.4)', () => {
+    const twoTurns = (): void => {
+      httpRequest
+        .mockResolvedValueOnce(toolTurn('let me look that up', true))
+        .mockResolvedValueOnce({ ok: true, status: 200, data: { results: [{ title: 't' }] } })
+        .mockResolvedValueOnce(toolTurn('React 19 is the latest release.', false));
+    };
+    const runLoop = (holdLedger: { settled: string[]; unsettled: number }): Promise<unknown> =>
+      manager.runOllamaCloudToolLoop({
+        provider: 'OLLAMA',
+        model: 'deepseek-v4-pro',
+        initialBody: { model: 'deepseek-v4-pro', messages: [], stream: false },
+        baseUrl: 'https://ollama.com/api',
+        apiKey: 'k',
+        startTime: Date.now(),
+        usedFallback: false,
+        context: makeContext(),
+        holdLedger,
+      });
+
+    it('collects the hold of every turn that settled', async () => {
+      twoTurns();
+      accessControl.finalizeCredit.mockResolvedValue({ settled: true, billingMode: 'PAYG' });
+      const ledger = { settled: [] as string[], unsettled: 0 };
+
+      await runLoop(ledger);
+
+      expect(ledger).toEqual({ settled: ['res-1', 'res-1'], unsettled: 0 });
+    });
+
+    it('marks a turn whose finalize failed, so the record keeps its row', async () => {
+      twoTurns();
+      accessControl.finalizeCredit
+        .mockResolvedValueOnce({ settled: true, billingMode: 'PAYG' })
+        .mockResolvedValueOnce(undefined);
+      const ledger = { settled: [] as string[], unsettled: 0 };
+
+      await runLoop(ledger);
+
+      expect(ledger).toEqual({ settled: ['res-1'], unsettled: 1 });
+    });
+  });
+
   it('releases the turn hold when that turn fails', async () => {
     httpRequest.mockResolvedValueOnce({ ok: false, status: 502, data: { message: 'bad gateway' } });
 

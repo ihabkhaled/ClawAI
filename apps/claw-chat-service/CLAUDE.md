@@ -79,6 +79,30 @@ Rules:
 
 See `docs/03-architecture/universal-token-accounting.md` for the full picture.
 
+## One meter for web and agent (2026-11-30)
+
+Full contract and the refusal tables:
+[service guide](../../docs/04-backend/service-guide-chat.md#one-meter-for-the-web-app-and-the-coding-agent-2026-11-30).
+
+- **One gate.** A Runtime V2 call is admitted at the chokepoint by `admitAgentCall`, the lab seam (`takeLabRoom`):
+  every window, the whole prompt, the output ceiling, calls in flight. Never write a second quota check for the agent.
+  It fails closed. It is recognised by `paygCall.surface === CODING_AGENT`, so every Runtime V2 call must pass it.
+- **A refusal is never swallowed.** Any loop `catch` that retries must first rethrow `isRuntimeV2AccessRefusal`.
+- **Settle the hold, then record the tokens**, naming the settled hold (`settledHoldIds`). Recording first brings
+  back two usage rows per call.
+- **A new request id per paid call** (`createRuntimeV2PaidCallId`). auth answers a repeated id with the open hold.
+- **The first message uses the web's daily limit insert**; AUTO publishes the plan and the routed pick is checked.
+- **`run.paused` is an END.** Nothing resumes a run; do not write a message, comment or doc that says so.
+
+## Which app a turn came from (ADR-238, 2026-11-30)
+
+[Guide](../../docs/04-backend/service-guide-chat.md#which-app-a-turn-came-from-2026-11-30-adr-238). Analytics only.
+
+- **A new `message.created` publisher saves the app first** (`turnClients.remember`), or routed answers lose it.
+- **Spend only through `reserveCredit` / `recordUsage`;** they add `clientKind` from the request scope.
+- **The agent's `message.completed` never carries `content` or `userContent`** (`buildAgentUsageEvent`): memory
+  must learn nothing from it. One event per paid call; never publish it for web chat.
+
 ## Cloud models in the routing labs (2026-11-29)
 
 All ten lab surfaces run connector models. Full contract: service guide "Cloud models in the routing labs".
@@ -283,8 +307,9 @@ Regenerate AND edit-and-rerun now call `assertCanSendMessage` before
 publishing (the edit before it deletes anything) and put `allowedModels` +
 `modelAccessMode` on the event — both skipped it, so routing saw a
 restricted-to-nothing plan. `message-created-publishers.spec.ts` fails for any
-new publisher without the access mode (Runtime V2 is the allowlisted,
-fail-closed exception). The body is optional: no body = `{}`.
+new publisher without the access mode (a pinned Runtime V2 start is the
+allowlisted, fail-closed exception; its AUTO start sends the whole plan).
+The body is optional: no body = `{}`.
 
 `POST /chat-threads/:id/branch` takes `cut: INCLUDE | BEFORE` (`BranchCut`).
 BEFORE copies strictly older messages; the frontend's "Edit in a new branch"
@@ -715,12 +740,11 @@ taken if one does not fit, raising `PAYG_COMPARE_CREDIT_INSUFFICIENT`. A
 comparison with three error columns is not a comparison, and the user has still
 paid for the two that ran.
 
-**A coding-agent run PAUSES on exhaustion (E6).** `runtimeV2TerminalStatus`
-returns `'paused'` for a 402 and `'failed'` for everything else, so the journal,
-the tool receipts and the context survive under the run's TTL and topping up
-resumes work instead of repeating and re-paying for it. Only an exhausted wallet
-qualifies — dressing any other fault as a pause advertises a resume that cannot
-work.
+**A credit refusal ends a coding-agent run as `run.paused` (E6).**
+`runtimeV2TerminalStatus` returns `'paused'` for a 402 and `'failed'` for
+everything else, a used-up quota window included. Both are END states: there is
+no resume route and the journal refuses every later command. The separate event
+only lets a client say "add credit and start again".
 
 **Cached and reasoning tokens are load-bearing now.** `TokenUsage` carries
 `cachedPromptTokens` and `reasoningTokens`, `buildTokenUsageFields` puts both on
@@ -1744,8 +1768,8 @@ request-scoped boolean; no global state.
 - **Not covered yet:** compare/orchestration routes; the auto-derived thread
   title of an untitled thread; the Runtime V2 Redis journal (text lives until
   the run TTL); a message stored by a loop still mid-provider-call after a
-  cancel; a paused run that is never resumed; a Redis outage at purge time
-  (logged, content kept).
+  cancel; a Redis outage at purge time (logged, content kept). A paused run is
+  ended and is purged like a failed one (2026-11-30).
 
 ## Runtime V2 settled cost in the journal (F108, rule 37 item 23)
 

@@ -227,6 +227,8 @@ const MEDIA_SCRAPES = {
   'claw-chat-media': { host: 'chat-service', port: 4002 },
   'claw-file-media': { host: 'file-service', port: 4006 },
   'claw-image-media': { host: 'image-service', port: 4012 },
+  // Users online and model requests by app (shared meter).
+  'claw-auth-clients': { host: 'auth-service', port: 4001 },
 };
 
 test('Prometheus scrapes every media metrics endpoint over HTTPS with the stack CA', () => {

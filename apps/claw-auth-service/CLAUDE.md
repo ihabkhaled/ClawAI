@@ -139,6 +139,29 @@ incident.
 Deploy: **this service must be healthy before payment-service starts.** See
 `docs/11-runbooks/runbook-payg-credit.md`.
 
+## One meter for web and agent (2026-11-30)
+
+- **Runtime admission only reads.** Never `INCRBY` a quota key there; real tokens are counted per call by
+  chat-service. It refuses with the web's `QUOTA_*` code when any window is used up, and admits AUTO only with the
+  `x-claw-runtime-plan-routing` header and a plan that grants routing something.
+- **One usage row per metered call.** `quota/finalize` skips its attribution row only when every id in
+  `settledReservationIds` is a FINALIZED credit or free-allowance hold of that user; any doubt keeps the row.
+- **A credit row's token columns are disjoint slices.** A view with only input and output must add cached,
+  cache-write and reasoning back.
+
+Full contract: [service guide](../../docs/04-backend/service-guide-auth.md#runtime-admission-only-reads-2026-11-30).
+
+**Which app (ADR-238, 2026-11-30).** [Guide](../../docs/04-backend/service-guide-auth.md#one-client-dimension-2026-11-30-adr-238).
+
+- **`ClientSurface` is analytics only.** Never read it for a permission, a limit, a plan gate or a price.
+- **A silent login is `UNKNOWN`, never `WEB`.** Every path that signs a token takes the app from the session row.
+- **A CLI sign-in or refresh marks nobody online** (it also runs unattended); only its heartbeat does.
+- **The CLI chain stays CLI:** approval carries the approving session's app into the exchanged session.
+- **`clientKind` on credit reserve and quota finalize is dropped, never refused,** when unrecognised.
+- **Usage statistics count whole tokens:** `ROW_INPUT_TOKENS_SQL` / `ROW_OUTPUT_TOKENS_SQL`. The cached and
+  cache-write slices are inside input, so the cache hit rate is `cached / input`.
+- **Rollback:** an older image cannot read a session row holding `CLI` or `UNKNOWN`.
+
 ## Admin per-user statistics live in their own module (2026-09-06)
 
 `modules/admin-statistics/` serves the two panels the admin users page opens per
@@ -766,7 +789,8 @@ settled vs released holds, NOT an HTTP success rate. Only the health queries rea
   `toSafeUser`, `/auth/me`, a token or a public profile. The registration IP is personal data.
 - Client address: `resolveRegistrationOrigin` (shared trusted-proxy rule). Country: offline `geoip-country`
   through `common/utilities/geoip.utility.ts`; importing it loads 8 MB, so it is not in the utilities barrel.
-- Presence: `UserPresenceService.touch` (60 s throttle). `/users/me/heartbeat` is a routine route.
+- Presence: `UserPresenceService.touch(userId, client)`, throttled 60 s per (user, app) pair, in
+  `user_client_presence`; `users.last_seen_at` is the latest of all. `/users/me/heartbeat` is a routine route.
 - Generated passwords exist only in the `POST /users/:id/password` reply; never log or store one.
 
 ## Admin sessions and the system-wide kill (ADR-204, 2026-10-31)

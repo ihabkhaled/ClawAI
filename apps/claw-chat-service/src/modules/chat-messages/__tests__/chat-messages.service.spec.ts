@@ -977,6 +977,116 @@ describe('ChatMessagesService', () => {
     });
   });
 
+  describe('routing refusal code on message.routed', () => {
+    type Parser = { parseMessageRoutedPayload: (data: unknown) => Record<string, unknown> | null };
+    const wire = {
+      messageId: 'message-1',
+      threadId: 'thread-1',
+      selectedProvider: 'UNAVAILABLE',
+      selectedModel: 'NONE',
+      routingMode: 'AUTO',
+    };
+    const parse = (data: unknown): Record<string, unknown> | null =>
+      (service as unknown as Parser).parseMessageRoutedPayload(data);
+
+    it('carries the code routing published', () => {
+      const parsed = parse({ ...wire, routingRefusalCode: 'MODEL_NOT_ALLOWED_FOR_PLAN' });
+
+      expect(parsed?.['routingRefusalCode']).toBe('MODEL_NOT_ALLOWED_FOR_PLAN');
+    });
+
+    it('carries none when routing sent none, or sent a non-string', () => {
+      expect(parse(wire)).not.toHaveProperty('routingRefusalCode');
+      expect(parse({ ...wire, routingRefusalCode: 7 })).not.toHaveProperty('routingRefusalCode');
+    });
+  });
+
+  describe('AUTO research in the labs on a plan without research', () => {
+    // research-service refuses such a plan (PLAN_FEATURE_DISABLED), so a lab on AUTO must not
+    // call it: it runs without research and shows no research-failed warning.
+    type LabMocks = Record<string, Record<string, Mock>>;
+    const mocks = (): LabMocks => service as unknown as LabMocks;
+    const researchGate = (): Mock => mocks()['accessControlService']?.['hasResearchAccess'] as Mock;
+    const base = { threadId: 'thread-1', content: 'latest news today' };
+    const auto = { ...base, researchMode: ResearchMode.AUTO };
+    const dtoLabs = [
+      ['createRepairMessage', 'answerRepairManager', 'executeRepair'],
+      ['executeDecomposition', 'taskDecompositionManager', 'executeDecomposition'],
+      ['executeBestOfN', 'bestOfNManager', 'executeBestOfN'],
+      ['executeCostEnsemble', 'costEnsembleManager', 'executeCostEnsemble'],
+      ['executeVerify', 'verifierManager', 'executeVerify'],
+      ['executePipeline', 'pipelineManager', 'executePipeline'],
+      ['executeRolePack', 'rolePackManager', 'executeRolePack'],
+    ] as const;
+    const runLab = (method: string, dto: unknown): Promise<unknown> => {
+      const target = service as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+      return (target[method] as (...args: unknown[]) => Promise<unknown>).call(
+        service,
+        'user-1',
+        dto,
+        'token',
+      );
+    };
+
+    beforeEach(() => {
+      threadsRepo.findById!.mockResolvedValue(mockThread);
+    });
+
+    it.each(dtoLabs)('%s runs with research NONE', async (method, manager, run) => {
+      researchGate().mockResolvedValue(false);
+
+      await runLab(method, auto);
+
+      expect(mocks()[manager]?.[run]).toHaveBeenCalledWith(
+        'user-1',
+        expect.objectContaining({ researchMode: ResearchMode.NONE }),
+        'token',
+      );
+    });
+
+    it.each(dtoLabs)('%s keeps AUTO when the plan has research', async (method, manager, run) => {
+      await runLab(method, auto);
+
+      expect(mocks()[manager]?.[run]).toHaveBeenCalledWith('user-1', auto, 'token');
+    });
+
+    it('consensus runs with research NONE', async () => {
+      researchGate().mockResolvedValue(false);
+
+      await runLab('createConsensusMessage', {
+        ...auto,
+        models: [
+          { provider: 'OPENAI', model: 'gpt-4o' },
+          { provider: 'ANTHROPIC', model: 'claude-sonnet-4' },
+        ],
+      });
+
+      const args = mocks()['consensusExecutionManager']?.['executeConsensus']?.mock.calls[0];
+      expect(args?.[5]).toBe(ResearchMode.NONE);
+    });
+
+    it('an escalation chain runs with research NONE', async () => {
+      researchGate().mockResolvedValue(false);
+
+      await runLab('createEscalationChainMessage', {
+        ...base,
+        chain: [
+          { provider: 'OPENAI', model: 'gpt-4o-mini', researchMode: ResearchMode.AUTO },
+          { provider: 'ANTHROPIC', model: 'claude-sonnet-4' },
+        ],
+      });
+
+      const args = mocks()['escalationChainManager']?.['executeEscalationChain']?.mock.calls[0];
+      expect(args?.[5]).toBe(ResearchMode.NONE);
+    });
+
+    it('does not read the plan for a lab with research off', async () => {
+      await runLab('executeVerify', { ...base, maxRevisions: 1 });
+
+      expect(researchGate()).not.toHaveBeenCalled();
+    });
+  });
+
   describe('getMessages - edge cases', () => {
     it('should throw BusinessException when user does not own thread', async () => {
       threadsRepo.findById!.mockResolvedValue(mockThread);

@@ -1,3 +1,6 @@
+import { type ClientSurface } from '@claw/shared-types';
+
+import { type User } from '../../../generated/prisma';
 import {
   type PresenceFilter,
   type PresenceState,
@@ -86,6 +89,10 @@ export interface AdminUser extends SafeUser {
   registrationCountryCode: string | null;
   lastSeenAt: Date | null;
   presence: PresenceState;
+  /** The apps this account is online on right now, most recent first. */
+  onlineClients: ClientSurface[];
+  /** Every app this account has been seen on, most recent first. */
+  clientPresence: ClientPresenceView[];
   isBanned: boolean;
   banPermanent: boolean;
   bannedAt: Date | null;
@@ -94,10 +101,22 @@ export interface AdminUser extends SafeUser {
   bannedByUserId: string | null;
 }
 
+export type ClientPresenceView = {
+  client: ClientSurface;
+  lastSeenAt: Date;
+};
+
+/** A user row read together with its per-app presence. */
+export type UserWithPresence = User & {
+  clientPresences?: Array<{ client: string; lastSeenAt: Date }>;
+};
+
 export interface PresenceSummary {
   onlineNow: number;
   active24h: number;
   bannedNow: number;
+  /** Accounts online now per app. One account can count on several apps. */
+  onlineByClient: Record<ClientSurface, number>;
 }
 
 export interface UpdateUserData {
@@ -126,6 +145,8 @@ export interface UserFilters {
   planId?: string;
   verification?: 'VERIFIED' | 'UNVERIFIED';
   presence?: PresenceFilter;
+  /** Only accounts online on this app right now. */
+  client?: ClientSurface;
   /** true: only accounts with an active ban right now. */
   banned?: boolean;
 }

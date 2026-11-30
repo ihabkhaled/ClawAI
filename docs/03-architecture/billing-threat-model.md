@@ -179,6 +179,23 @@ then wallet) is not atomic (pre-existing). Refunds are a manual admin credit.
 either). A buffered call already sent when Stop is pressed is billed. A re-submitted lab request is a new,
 separately billed run.
 
+### One meter for web and agent (2026-11-30; `scripts/qa/live-shared-meter.mjs`)
+
+| Attack or failure                                      | Control                                                                                                                                                                                        |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Use the coding agent after the web is refused          | The same window and ceiling gate before every agent call; the start admission refuses a used-up window; the daily message limit insert is the web's                                            |
+| One long run passes a window                           | Each call is gated with its whole prompt and its output clamped; the next turn waits for the previous record                                                                                   |
+| Pick AUTO to reach a model outside the plan            | Auth admits AUTO only for a caller that routes with the plan; routing gets the plan; chat checks the routed pick before the call                                                               |
+| Send the plan-routing header yourself                  | It reaches only the service-token admission route, which the edge does not publish; chat builds its own headers; a named model is judged as before (live: 403)                                 |
+| Hide a call from statistics by naming another hold     | `settledReservationIds` is accepted only on the service-token route and skips the row only for a FINALIZED hold of the same user; counters and ledger move regardless; any doubt keeps the row |
+| A later turn runs on an earlier turn's open hold       | Every paid call has its own credit request id                                                                                                                                                  |
+| A refusal is retried or relabelled until it disappears | Loop retries rethrow account refusals; the run ends with the refusal's code                                                                                                                    |
+| Zero-retention content survives a credit pause         | `paused` is purged: nothing can resume a run                                                                                                                                                   |
+
+**Residual.** The in-flight count is per replica and a web send does not count agent calls in flight. Token quota still
+has no durable reservation. While chat-service is older than auth-service, an admitted run has no per-call gate
+(deploy chat right after auth).
+
 ### Chat billing gaps (2026-11-29; tests only, not run live)
 
 | Attack or failure                                                  | Control                                                                                                                                                            |

@@ -14,6 +14,7 @@ import { ENTITLEMENTS_TIMEOUT_MS } from '../common/constants';
 import { AppConfig } from './config/app.config';
 
 import { AuthGuard } from './guards/auth.guard';
+import { ClientSurfaceInterceptor } from './interceptors/client-surface.interceptor';
 import { RolesGuard } from './guards/roles.guard';
 import { GlobalExceptionFilter } from './filters/global-exception.filter';
 import { LoggingInterceptor } from './interceptors/logging.interceptor';
@@ -121,6 +122,11 @@ import { ContextPreviewModule } from '../modules/context-preview/context-preview
     {
       provide: APP_INTERCEPTOR,
       useClass: LoggingInterceptor,
+    },
+    {
+      // Attributes every request's model calls to the app in its token (analytics only).
+      provide: APP_INTERCEPTOR,
+      useClass: ClientSurfaceInterceptor,
     },
     {
       provide: APP_GUARD,

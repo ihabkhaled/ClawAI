@@ -1109,6 +1109,85 @@ The composer uploads a mask PNG as a file and sends its id as `maskFileId`. chat
   single-target tool's `targetId`. Its errors list the valid choices.
 - To check it live: `docker logs claw-chat-service-1 | grep -E 'attached [0-9]+ native tools|native tool call'`.
 
+## One meter for the web app and the coding agent (2026-11-30)
+
+A coding-agent (Runtime V2) run spends the same allowance as a web chat and is refused by the same limits.
+
+**The call gate.** Every Runtime V2 model call (first turn, continuation, repair, correction and retry) is admitted at
+the `callProvider` chokepoint, before the credit hold, by `AccessControlService.admitAgentCall`. It is the lab
+admission seam (`takeLabRoom`): all three windows, the whole prompt counted first (`estimatePromptTokens`, tool-result
+tail included), the output ceiling clamped to what is left, and the user's calls still in flight on this replica
+counted with the labs'. It fails closed, as the web send's entry gate does. The call's quota record is awaited before
+the turn ends, so the next turn finds the counters moved on any replica.
+
+**The start.** `RuntimeV2RunService.start` reads the plan (an expired trial keeps `PLAN_TRIAL_EXPIRED`), asks auth for
+the admission (read-only, see the auth guide), and stores the first message through
+`createUserMessageWithinDailyLimit`, the web's own daily message limit insert. Only a new start inserts.
+
+**AUTO.** An AUTO start publishes the plan on `message.created` exactly as a web send does (`allowedModels`,
+`modelAccessMode`, `allowedCostClasses`, `freeModelPriceCap`) and sends `x-claw-runtime-plan-routing: 1` to auth.
+Routing returns a decision it cannot satisfy unchanged, so the loop checks the routed model against the plan
+(`assertRoutedAgentModel`) before the first call.
+
+**Credit request ids.** `<runId>:turn:<generation>:<16 hex>` (`:repair:` for a repair turn): new for every paid call.
+
+**One usage row per metered call.** The credit hold settles first; the quota record then names it
+(`settledReservationIds`) and auth writes no second row. Nothing is named when the call is unmetered, the credit
+finalize failed, or another call settled the shared hold. The Ollama Cloud tool loop names its turn holds only when
+every metered turn settled.
+
+### How a refusal reaches an agent client
+
+At the start, as the HTTP answer of `POST /chat-messages/runtime/runs`; no run is returned:
+
+| Status | Code                                                                      | When                                                                              |
+| ------ | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 429    | `QUOTA_DAILY_EXCEEDED`, `QUOTA_WEEKLY_EXCEEDED`, `QUOTA_MONTHLY_EXCEEDED` | A window is used up                                                               |
+| 429    | `PLAN_DAILY_MESSAGE_LIMIT_EXCEEDED`                                       | The daily message limit. Only a start can raise it: a run stores one user message |
+| 403    | `PLAN_TRIAL_EXPIRED`                                                      | The trial is over                                                                 |
+| 403    | `RUNTIME_ADMISSION_DENIED`                                                | Permission or model not allowed                                                   |
+| 429    | `RUNTIME_QUOTA_EXCEEDED`                                                  | Only from an auth-service older than this change                                  |
+
+Once the run exists, as its terminal event, with `payload.reason = { code, message }`:
+
+| Event        | Codes                                                                                                                                                                                                 |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run.paused` | Any credit refusal (HTTP 402 family), for example `PAYG_CREDIT_EXHAUSTED`, `PAYG_FREE_ALLOWANCE_EXHAUSTED`. Read the code: not every 402 is solved by adding credit                                   |
+| `run.failed` | `QUOTA_DAILY_EXCEEDED`, `QUOTA_WEEKLY_EXCEEDED`, `QUOTA_MONTHLY_EXCEEDED`, `PLAN_TRIAL_EXPIRED`, `MODEL_NOT_ALLOWED_FOR_PLAN`, `MODEL_NOT_EXPOSED`, `ENTITLEMENTS_UNAVAILABLE`, and every other fault |
+
+**Both events end the run.** There is no resume route, and the journal answers `RUN_TERMINAL` to any later command. A
+client must close the stream on either. When the refused call is a continuation, the `POST .../results` that
+triggered it also answers with the refusal's status and code. No correction or retry swallows these refusals
+(`isRuntimeV2AccessRefusal`). Zero data retention purges a paused run like any other ended run.
+
+**Deploy order: auth-service first, then chat-service.** Both mixes are safe against overspend.
+
+| Mix                | What happens                                                                                                                                                                                                                                                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New auth, old chat | Starts are refused on any used-up window (old chat reports `RUNTIME_QUOTA_EXCEEDED`). Admission no longer charges its estimate, and old chat has no per-call gate, so one admitted run can pass a window until chat is deployed. AUTO stays refused on restricted plans (no header). Two rows per metered call remain |
+| New chat, old auth | Every call is gated. Old admission still adds its estimate to the day counter, so the gate sees less day allowance than is really left: it can clamp or refuse early, never late. Old auth ignores `settledReservationIds` and the header                                                                             |
+
+Known limits: the in-flight count is per replica, and a web send does not count agent calls in flight; the Ollama Cloud
+crawl tool loop records only its last turn's tokens on the quota (older than this change); a retried start HTTP request
+answers `409 START_REPLAY_CONFLICT` because the message id is new each time, so it stores nothing twice.
+
+Specs: `__tests__/runtime-v2-shared-meter.chokepoint.spec.ts`, `managers/__tests__/runtime-v2-loop.shared-meter.spec.ts`,
+`services/__tests__/runtime-v2-start.shared-meter.spec.ts`. Live: `scripts/qa/live-shared-meter.mjs`.
+
+### Plan refusals and plan gates around AUTO (2026-11-30)
+
+- **Routing's refusal.** `message.routed` with `UNAVAILABLE` / `NONE` and
+  `routingRefusalCode: MODEL_NOT_ALLOWED_FOR_PLAN` fails the turn with that code and 403. Without the code the failure
+  stays `NO_REACHABLE_EXECUTION_MODEL`. The web does not map this code to a translated chat message yet.
+- **Labs on AUTO research.** On a plan without research (`hasResearchAccess` false) Consensus, Escalation and the seven
+  other labs behind the same gate run with research `NONE`: research-service is not called and no research warning is
+  stored. An explicit research mode still answers 403. Compare keeps its own gate, which refuses AUTO there with 403.
+- **Cost class of a routed local pick.** An agent run's routed `local-ollama` pick is priced as `OLLAMA`, the name
+  routing's plan gate uses. Routing has no price under `local-ollama`, so a cost-class plan refused it before.
+
+Specs: `chat-execution-routing-refusal.manager.spec.ts`, `chat-messages.service.spec.ts`,
+`services/__tests__/access-control.routed-agent.spec.ts`.
+
 ## Runtime V2 settled cost in the journal (F108, rule 37 item 23)
 
 Canonical home: the "Runtime V2 settled cost in the journal (F108, rule 37 item 23)" section of [`apps/claw-chat-service/CLAUDE.md`](../../apps/claw-chat-service/CLAUDE.md).
@@ -1449,3 +1528,23 @@ planner's one send, and an explicit check on each reviewer. A refused call is `L
 Not covered: the nine lab pages, agent (Runtime V2) runs, read-aloud, web search queries, transcription at upload,
 and routing's turn-intent classifier when only the thread is local-only. `PRIVACY_FIRST` still answers with a cloud
 model when routing finds no local runtime (routing-service behaviour, unchanged).
+
+## Which app a turn came from (2026-11-30, ADR-238)
+
+**Analytics only** (`utilities/client-surface.utility.ts`). `ClientSurfaceInterceptor` runs every request inside an
+`AsyncLocalStorage` scope holding the token's `clientSurface`. Routed answers carry no token, so every
+`message.created` publisher first saves the app under the user message id (`TurnClientStore`, Redis
+`chat:turn-client:<messageId>`, 24 h; `message-created-publishers.spec.ts` fails a publisher that does not).
+`onMessageRouted` and the Runtime V2 result route run inside the saved app, so a run keeps the app that started it
+whoever posts the next result. Both Redis calls are bounded to 250 ms (the main client queues forever during an
+outage); a failure is logged and the turn continues unattributed.
+
+`AccessControlService.reserveCredit` and `recordUsage`, the only two spend points, add `clientKind` when it is known.
+Web completions carry `clientSurface`.
+
+**Agent usage events.** Each paid call of a run (turns and repair turns) publishes `message.completed` built by
+`buildAgentUsageEvent`: usage, latency, provider, model, `tokenContext: 'CODING_AGENT'`, `useMemory: false`, and
+**never** `content` or `userContent`, whatever the retention setting. memory-service stops at a completion without
+content. routing-service reads it as it reads a web completion (latency average and circuit, outcome record). A
+publish failure is logged and never fails the turn. Web chat never reaches this path and agent runs never reach
+`publishMessageCompleted`, so nothing is counted twice.

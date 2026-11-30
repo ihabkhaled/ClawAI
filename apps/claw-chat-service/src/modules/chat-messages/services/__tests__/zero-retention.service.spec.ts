@@ -146,12 +146,12 @@ describe('ZeroRetentionService — Runtime V2 runs', () => {
     },
   );
 
-  it('keeps a paused run whole: it resumes from its transcript', async () => {
+  it('purges a paused run too: it is an end state nothing resumes', async () => {
     const h = harness();
     await h.service.markRuntimeRun('run-1');
 
     await h.service.purgeRuntimeRun(notice('paused'));
-    expect(h.findMany).not.toHaveBeenCalled();
+    expect(h.findMany).toHaveBeenCalledTimes(1);
   });
 
   it('leaves an unmarked run alone', async () => {

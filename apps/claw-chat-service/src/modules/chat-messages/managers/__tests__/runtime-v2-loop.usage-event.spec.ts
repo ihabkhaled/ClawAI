@@ -56,6 +56,7 @@ describe('RuntimeV2LoopManager usage events (F108)', () => {
       { appendUsage } as never,
       {} as never,
       { callProvider } as never,
+      {} as never,
     ) as unknown as Internals;
   }
 
@@ -176,6 +177,7 @@ describe('RuntimeV2LoopManager usage events (F108)', () => {
           settledCostMicroUsd: 42_000,
         }),
       } as never,
+      {} as never,
     ) as unknown as {
       executeClaimedRun: (bound: unknown, payload: unknown) => Promise<void>;
     };

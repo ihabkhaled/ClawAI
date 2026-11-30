@@ -166,3 +166,11 @@ kept in a test.
 `String.fromCodePoint` throw, a 500 on `POST /feedback/public`. `fullyDecode` now turns it into U+FFFD (`codePointText`), as
 HTML does, so the ticket is stored. Live (dev stack, 2026-11-29): public tickets of 7,000 blank lines, 15,000 `[` and
 7,500 `![` answer 201 in 14 to 22 ms; the entity message answers 201; a signed-in ticket of 20,000 blank lines 201 in 28 ms.
+
+## Which app (2026-11-30, ADR-238)
+
+- `message.completed` rows in `usage_ledger` keep `metadata.client` (`WEB`, `VSCODE`, `CLI`) when the event names
+  one. Coding-agent calls arrive with context `CODING_AGENT` and no text, so Tracing's context view shows how much
+  came from the agent. Rows from before, and publishers that name no app, have no `client`.
+- `LOGIN` and `LOGOUT` audit rows keep `details.client`; a CLI sign-in records its password login, its VS Code
+  exchange and the logout of the short password session, all `CLI`.

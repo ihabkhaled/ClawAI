@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 import { UnauthorizedException } from '@nestjs/common';
 import type { Reflector } from '@nestjs/core';
-import { UserRole } from '@claw/shared-types';
+import { ClientSurface, UserRole } from '@claw/shared-types';
 import { verifyUserAccessToken } from '@claw/shared-utilities';
 import { AuthGuard } from '../auth.guard';
 
@@ -76,7 +76,28 @@ describe('AuthGuard', () => {
       email: 'user@example.com',
       role: UserRole.USER,
       sessionId: 'session-1',
+      clientSurface: ClientSurface.UNKNOWN,
     });
+  });
+
+  it.each([
+    [ClientSurface.VSCODE, ClientSurface.VSCODE],
+    [ClientSurface.CLI, ClientSurface.CLI],
+    [ClientSurface.WEB, ClientSurface.WEB],
+    ['SOMETHING_NEW', ClientSurface.UNKNOWN],
+  ])('copies the signed client claim %s onto the principal', (claim, expected) => {
+    mockedVerifyUserAccessToken.mockReturnValue({
+      sub: 'user-1',
+      email: 'user@example.com',
+      role: UserRole.USER,
+      tokenKind: 'user',
+      sessionId: 'session-1',
+      clientSurface: claim as ClientSurface,
+    });
+    const { context, request } = createContext('Bearer access-token');
+
+    expect(guard.canActivate(context)).toBe(true);
+    expect(request.user).toMatchObject({ clientSurface: expected });
   });
 
   it('rejects a token that fails strict verification', () => {

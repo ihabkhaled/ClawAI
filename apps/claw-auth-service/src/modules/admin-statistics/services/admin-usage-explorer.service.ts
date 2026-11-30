@@ -24,6 +24,7 @@ import { AdminUsageExplorerRepository } from '../repositories/admin-usage-explor
 import {
   type AdminUsageAuditPayload,
   type AdminUsageFilterOptions,
+  type AdminUsageGroupRow,
   type AdminUsageLeaderboardPage,
   type AdminUsageRequestsPage,
   type AdminUsageTimeseries,
@@ -32,11 +33,15 @@ import {
   type AdminUserConsumptionDetail,
   type ExplorerCursor,
   type ExplorerGroupRow,
+  type ExplorerPageHead,
+  type ExplorerRequestRow,
   type ExplorerResolvedScope,
   type ExplorerScope,
   type ExplorerScopeInput,
+  type ExplorerUserBreakdowns,
 } from '../types/admin-usage-explorer.types';
 import { type AdminUsageRange } from '../types/admin-usage-analytics.types';
+import { toClientLines } from '../utilities/client-split.utility';
 import { resolveUsageRange } from '../utilities/usage-range.utility';
 import { normalizeProviderKey, providerLabel } from '../utilities/provider-label.utility';
 import { decodeCursor, encodeCursor } from '../utilities/usage-cursor.utility';
@@ -191,42 +196,15 @@ export class AdminUsageExplorerService {
     }
     await this.audit.recordViewed(actorUserId, userId, this.auditFilters(range, query));
 
-    const optionScope: ExplorerScope = {
-      ...scope,
-      provider: null,
-      model: null,
-      workflow: null,
-      billing: null,
-    };
-    const breakdown = (dimension: UsageLeaderboardDimension): Promise<ExplorerGroupRow[]> =>
-      this.repository.groupPage({
-        scope,
-        dimension,
-        search: null,
-        sort: UsageSortField.COST,
-        descending: true,
-        limit: EXPLORER_BREAKDOWN_LIMIT + 1,
-        cursor: null,
-      });
-    const [totals, models, providers, workflows, series, heaviest, options] = await Promise.all([
+    const [totals, breakdowns, series, heaviest, options, clients] = await Promise.all([
       this.repository.totals(scope),
-      breakdown(UsageLeaderboardDimension.MODEL),
-      breakdown(UsageLeaderboardDimension.PROVIDER),
-      breakdown(UsageLeaderboardDimension.WORKFLOW),
+      this.userBreakdowns(scope),
       this.repository.series(scope, range.grain === 'HOUR'),
-      this.repository.requestPage({
-        scope,
-        search: null,
-        sort: UsageRequestSortField.TOKENS,
-        descending: true,
-        limit: EXPLORER_HEAVIEST_LIMIT,
-        cursor: null,
-      }),
-      this.filterOptions(optionScope),
+      this.heaviestRequests(scope),
+      this.filterOptions({ ...scope, provider: null, model: null, workflow: null, billing: null }),
+      this.repository.byClient(scope),
     ]);
 
-    const cut = (rows: ExplorerGroupRow[], dimension: UsageLeaderboardDimension) =>
-      rows.slice(0, EXPLORER_BREAKDOWN_LIMIT).map((row) => toGroupRow(row, dimension));
     return {
       user: {
         userId: identity.id,
@@ -246,16 +224,55 @@ export class AdminUsageExplorerService {
         billing: scope.billing,
       },
       totals: toMetrics(totals),
+      ...breakdowns,
+      clients: toClientLines(clients),
+      series: series.map(toSeriesPoint),
+      heaviestRequests: heaviest.map(toRequestRow),
+      filterOptions: options,
+    };
+  }
+
+  /** The models, providers and workflows tables of one user's view, cut at the table cap. */
+  private async userBreakdowns(scope: ExplorerScope): Promise<ExplorerUserBreakdowns> {
+    const read = (dimension: UsageLeaderboardDimension): Promise<ExplorerGroupRow[]> =>
+      this.repository.groupPage({
+        scope,
+        dimension,
+        search: null,
+        sort: UsageSortField.COST,
+        descending: true,
+        limit: EXPLORER_BREAKDOWN_LIMIT + 1,
+        cursor: null,
+      });
+    const [models, providers, workflows] = await Promise.all([
+      read(UsageLeaderboardDimension.MODEL),
+      read(UsageLeaderboardDimension.PROVIDER),
+      read(UsageLeaderboardDimension.WORKFLOW),
+    ]);
+    const cut = (
+      rows: ExplorerGroupRow[],
+      dimension: UsageLeaderboardDimension,
+    ): AdminUsageGroupRow[] =>
+      rows.slice(0, EXPLORER_BREAKDOWN_LIMIT).map((row) => toGroupRow(row, dimension));
+    return {
       models: cut(models, UsageLeaderboardDimension.MODEL),
       providers: cut(providers, UsageLeaderboardDimension.PROVIDER),
       workflows: cut(workflows, UsageLeaderboardDimension.WORKFLOW),
       breakdownTruncated: [models, providers, workflows].some(
         (rows) => rows.length > EXPLORER_BREAKDOWN_LIMIT,
       ),
-      series: series.map(toSeriesPoint),
-      heaviestRequests: heaviest.map(toRequestRow),
-      filterOptions: options,
     };
+  }
+
+  private heaviestRequests(scope: ExplorerScope): Promise<ExplorerRequestRow[]> {
+    return this.repository.requestPage({
+      scope,
+      search: null,
+      sort: UsageRequestSortField.TOKENS,
+      descending: true,
+      limit: EXPLORER_HEAVIEST_LIMIT,
+      cursor: null,
+    });
   }
 
   /** Paged, searchable request list for one user. The first page counts as an audited open. */
@@ -318,7 +335,13 @@ export class AdminUsageExplorerService {
     };
   }
 
-  private pageHead(range: AdminUsageRange, now: Date, sort: string, order: string, limit: number) {
+  private pageHead(
+    range: AdminUsageRange,
+    now: Date,
+    sort: string,
+    order: string,
+    limit: number,
+  ): ExplorerPageHead {
     return {
       from: range.from.toISOString(),
       to: range.to.toISOString(),

@@ -40,6 +40,8 @@ or say who is online. The owner asked for all four, plus phone editing and a per
    `updated_at`). Fed by login, refresh and `POST /users/me/heartbeat`, which the portal pings every
    60 s while the tab is visible. Online = seen within 5 minutes; "active 24 h" = within 24 hours.
    The heartbeat is an auth-service route (not plan usage) and is a routine route (no log line).
+   Amended by [ADR-238](adr-238-one-meter-and-one-client-dimension.md) (2026-11-30): presence is also kept per app, the
+   60 s throttle is per (user, app) pair, and a command-line sign-in or refresh marks nobody online.
 6. **Admin-only data.** `toAdminUser` (IP, country, presence, ban fields) is used by the admin
    endpoints only; `toSafeUser` and `/auth/me` never carry them. Ban and password actions need
    `ADMIN` + `ADMIN_USERS_MANAGE`, refuse yourself, refuse the super administrator

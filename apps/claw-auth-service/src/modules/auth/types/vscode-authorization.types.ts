@@ -1,16 +1,22 @@
+import type { VSCODE_AUTHORIZATION_CLIENT_KINDS } from '../constants/vscode-authorization.constants';
 import type { TokenPair } from './token-session.types';
+
+export type VscodeAuthorizationClientKind = (typeof VSCODE_AUTHORIZATION_CLIENT_KINDS)[number];
 
 export interface VscodeAuthorizationRequestRecord {
   callbackUri: string;
   clientName: string;
   codeChallenge: string;
   state: string;
+  /** Which app asked; absent = the extension. */
+  clientKind?: VscodeAuthorizationClientKind;
 }
 
 export interface VscodeAuthorizationCodeRecord {
   clientName: string;
   codeChallenge: string;
   userId: string;
+  clientKind?: VscodeAuthorizationClientKind;
 }
 
 export interface VscodeAuthorizationInitResult {

@@ -36,9 +36,14 @@ enum UserLanguagePreference {
   ZH
 }
 
+// The app a session belongs to, as the client named itself at sign-in. Also the
+// client column of presence and usage rows. ANALYTICS ONLY: never an input to a
+// permission, a limit or a price. UNKNOWN = the client said nothing (never WEB).
 enum SessionClientKind {
   WEB
   VSCODE
+  CLI
+  UNKNOWN
 }
 
 enum DeviceAuthorizationStatus {
@@ -147,6 +152,7 @@ model User {
   devices                 UserDevice[]
   abuseSignals            AbuseSignal[]
   abuseSuspensions        AbuseSuspension[]
+  clientPresences         UserClientPresence[]
 
   @@index([email])
   @@index([status])
@@ -156,6 +162,21 @@ model User {
   @@index([bannedUntil])
   @@index([registrationNetwork])
   @@map("users")
+}
+
+// When each app of an account was last seen. One row per (user, client), written
+// at most once per 60 s per pair; users.last_seen_at stays the latest of all.
+// Deleted with the account.
+model UserClientPresence {
+  userId     String            @map("user_id")
+  client     SessionClientKind
+  lastSeenAt DateTime          @map("last_seen_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, client])
+  @@index([client, lastSeenAt])
+  @@map("user_client_presence")
 }
 
 // A browser or app an account registered or signed in from (anti-abuse, incident
@@ -954,6 +975,10 @@ model WeightedUsageRecord {
   rawReasoningTokens      Int                @default(0) @map("raw_reasoning_tokens")
   rawOutputTokens         Int                @default(0) @map("raw_output_tokens")
   toolCallCount           Int                @default(0) @map("tool_call_count")
+  // Which app made the call, as chat-service saved it when it accepted the turn
+  // or run. NULL = unknown (every older row, and calls made by services that do
+  // not say). Analytics only.
+  clientKind              SessionClientKind? @map("client_kind")
   // PAYG credit attribution (ADR-080: one reservation, not two). A non-PAYG
   // request leaves all three at their defaults, so every historical row stays
   // valid and old code keeps running against the new schema.

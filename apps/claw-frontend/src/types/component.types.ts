@@ -602,6 +602,9 @@ export type UserFiltersProps = {
   setPlanFilter: (value: string) => void;
   verificationFilter: string;
   setVerificationFilter: (value: string) => void;
+  /** '' = no filter; else only accounts online on that app now. */
+  clientFilter: string;
+  setClientFilter: (value: string) => void;
 };
 
 export type UserTableProps = {

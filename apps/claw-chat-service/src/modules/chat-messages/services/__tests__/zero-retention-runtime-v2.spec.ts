@@ -230,7 +230,9 @@ describe('zero retention across a Runtime V2 run', () => {
     expect(run.update).toHaveBeenCalledTimes(3);
   });
 
-  it('keeps a paused run intact so it can resume', async () => {
+  // `paused` (credit ran out) is an end state: no route resumes a run, so
+  // keeping its transcript kept zero-retention content for good.
+  it('purges a paused run: nothing can resume it', async () => {
     const run = await startedRun(true);
 
     await run.store.terminalize({
@@ -241,7 +243,7 @@ describe('zero retention across a Runtime V2 run', () => {
       completedAt: '2026-08-02T10:00:04.000Z',
     });
     await settle();
-    expect(run.findMany).not.toHaveBeenCalled();
+    expect(run.update).toHaveBeenCalledTimes(3);
   });
 
   it('changes nothing for a run that did not ask for zero retention', async () => {

@@ -4,6 +4,7 @@ import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
+import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
@@ -1214,6 +1215,8 @@ export const ar: TranslationDictionary = {
       providerCreditExhausted:
         'نفد رصيد مزوّد هذا النموذج حاليًا. اختر نموذجًا آخر أو حاول مرة أخرى لاحقًا.',
       providerModelUnavailable: 'هذا النموذج لم يعد متاحًا لدى مزوّده. اختر نموذجًا آخر.',
+      modelNotAllowedForPlan:
+        'لا تتضمن خطتك نموذجًا يمكنه الرد على هذه الرسالة. اختر نموذجًا آخر أو قم بترقية خطتك.',
       providerRateLimited:
         'هذا النموذج مشغول لدى مزوّده حاليًا. حاول مرة أخرى بعد قليل أو اختر نموذجًا آخر.',
       providerOutputLimit:
@@ -4886,6 +4889,7 @@ export const ar: TranslationDictionary = {
   adminModelCosts: ADMIN_MODEL_COSTS_TRANSLATIONS.ar,
   skippedProviders: SKIPPED_PROVIDERS_TRANSLATIONS.ar,
   usageAnalytics: USAGE_ANALYTICS_TRANSLATIONS.ar,
+  clientSurface: CLIENT_SURFACE_TRANSLATIONS.ar,
   observabilityExplorer: OBSERVABILITY_EXPLORER_TRANSLATIONS.ar,
   observabilityPages: OBSERVABILITY_PAGES_TRANSLATIONS.ar,
   notifications: NOTIFICATIONS_TRANSLATIONS.ar,

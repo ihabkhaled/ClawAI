@@ -12,6 +12,7 @@ import type {
   PaymentMethodView,
   ProrationQuoteView,
 } from '@/types/billing.types';
+import type { MyUsageByClientResponse } from '@/types/client-surface.types';
 
 // The only place the browser talks to the billing API.
 //
@@ -43,6 +44,12 @@ class BillingRepository {
   // billing would put a second service on the path for data it does not own.
   async getUsage(): Promise<BillingUsage> {
     const response = await apiClient.get<BillingUsage>('/auth/me/usage');
+    return response.data;
+  }
+
+  /** The caller's own last 30 days, split by app (auth-service, no user id sent). */
+  async getMyUsageByClient(): Promise<MyUsageByClientResponse> {
+    const response = await apiClient.get<MyUsageByClientResponse>('/auth/me/usage/breakdown');
     return response.data;
   }
 

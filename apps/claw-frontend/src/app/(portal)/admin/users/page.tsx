@@ -112,6 +112,8 @@ export default function AdminUsersPage(): ReactElement {
         setStatusFilter={admin.setStatusFilter}
         verificationFilter={admin.verificationFilter}
         setVerificationFilter={admin.setVerificationFilter}
+        clientFilter={admin.clientFilter}
+        setClientFilter={admin.setClientFilter}
       />
       {content}
     </div>

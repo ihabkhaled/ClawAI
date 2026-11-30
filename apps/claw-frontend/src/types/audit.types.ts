@@ -1,7 +1,10 @@
+import type { ClientSurface } from '@claw/shared-types';
+
 import type { AuditAction, AuditSeverity } from '@/enums';
 import type { EmailVerificationFilter } from '@/enums/email-verification-filter.enum';
 import type { PresenceFilter } from '@/enums/presence-filter.enum';
 import type { PresenceState } from '@/enums/presence-state.enum';
+import type { ClientPresence } from '@/types/client-surface.types';
 
 export interface AuditLog {
   _id: string;
@@ -126,6 +129,9 @@ export interface AdminUser {
   registrationCountryCode: string | null;
   lastSeenAt: string | null;
   presence: PresenceState;
+  /** Apps online right now, and every app seen with its last time (admin-only). */
+  onlineClients: ClientSurface[];
+  clientPresence: ClientPresence[];
   // Effective ban state: an expired timed ban reads as not banned.
   isBanned: boolean;
   banPermanent: boolean;
@@ -145,6 +151,8 @@ export interface AdminUserQuery {
   planId?: string;
   verification?: EmailVerificationFilter;
   presence?: PresenceFilter;
+  /** Only accounts online on this app now. */
+  client?: ClientSurface;
 }
 
 export interface AdminUsersResponse {

@@ -1,6 +1,13 @@
 import { modelMatchKey } from '@claw/shared-utilities';
+import { RoutingMode } from '../../../generated/prisma';
+import {
+  CAPABILITY_ROUTE_PROVIDER_PREFIXES,
+  UNRESTRICTED_PLAN_ACCESS_MODES,
+} from '../constants/plan-gate.constants';
+import { FILE_GENERATION_PROVIDER, UNAVAILABLE_PROVIDER } from '../constants/routing.constants';
 import { type RoutingDecisionResult } from '../types/routing.types';
 import { type PlanModelGateResult } from '../types/plan-model-gate.types';
+import { catalogMatchKey } from './cloud-router-candidates.utility';
 
 // Filters a routing decision against a plan's allowed "provider/model" keys.
 //
@@ -13,8 +20,9 @@ import { type PlanModelGateResult } from '../types/plan-model-gate.types';
 //
 // If the primary is forbidden but an allowed fallback exists, promote the first
 // allowed fallback to primary. If the plan allows none of the candidates, the
-// decision is returned unchanged with outcome 'unsatisfiable' (chat-service
-// blocks execution as the hard backstop).
+// decision comes back unchanged with outcome 'unsatisfiable'. THE CALLER MUST
+// NOT PUBLISH THAT for a model routing chose (`mustHonourPlan`): chat-service
+// dials a web AUTO decision without asking the plan again.
 export function applyPlanModelGate(
   decision: RoutingDecisionResult,
   allowedModels: string[],
@@ -30,16 +38,19 @@ export function applyPlanModelGate(
     // A restricted plan with nothing on its list authorizes nothing.
     return { decision, outcome: 'unsatisfiable', excludedCandidates: totalCandidates };
   }
-  const allowed = new Set(allowedModels);
+  // Match keys, as the candidate path uses: `models/gemini-x` and `gemini-x`
+  // are one model, and a `local-ollama` pick is the catalog's `OLLAMA` row.
+  const allowed = new Set(allowedModels.map(planEntryMatchKey));
   const classes = new Set(allowedCostClasses ?? []);
   const isAllowed = (provider: string, model: string): boolean => {
     if (allowedCostClasses !== undefined) {
       const costClass = costClassOf?.(provider, model);
-      if (costClass === undefined || !classes.has(costClass)) return false;
+      return costClass !== undefined && classes.has(costClass);
     }
-    if (allowed.has(`${provider}/${model}`)) return true;
-    if (allowedCostClasses === undefined) return false;
-    return true;
+    return (
+      allowed.has(modelMatchKey(provider, model)) ||
+      allowed.has(catalogMatchKey({ provider, model }))
+    );
   };
   const filteredChain = (decision.fallbackChain ?? []).filter((e) =>
     isAllowed(e.provider, e.model),
@@ -77,4 +88,35 @@ export function applyPlanModelGate(
 export function planEntryMatchKey(entry: string): string {
   const slash = entry.indexOf('/');
   return modelMatchKey(entry.slice(0, slash), entry.slice(slash + 1));
+}
+
+export function isUnrestrictedPlanMode(modelAccessMode: string | undefined): boolean {
+  return modelAccessMode !== undefined && UNRESTRICTED_PLAN_ACCESS_MODES.has(modelAccessMode);
+}
+
+/** An image, video or file route, or no route at all: a plan's model list never names it. */
+export function isCapabilityRoute(provider: string): boolean {
+  return (
+    provider === FILE_GENERATION_PROVIDER ||
+    provider === UNAVAILABLE_PROVIDER ||
+    CAPABILITY_ROUTE_PROVIDER_PREFIXES.some((prefix) => provider.startsWith(prefix))
+  );
+}
+
+/**
+ * Whether an unsatisfiable decision must be replaced. It must when ROUTING chose
+ * the model (every mode but MANUAL_MODEL: chat-service checked a picked model at
+ * send) and the event carries a plan that restricts models. A mode this build
+ * does not know counts as restricting. An event with neither a mode nor a list
+ * carries no plan, and is published as before.
+ */
+export function mustHonourPlan(
+  decision: RoutingDecisionResult,
+  modelAccessMode: string | undefined,
+  allowedModels: readonly string[],
+): boolean {
+  if (decision.routingMode === RoutingMode.MANUAL_MODEL) return false;
+  return modelAccessMode === undefined
+    ? allowedModels.length > 0
+    : !isUnrestrictedPlanMode(modelAccessMode);
 }

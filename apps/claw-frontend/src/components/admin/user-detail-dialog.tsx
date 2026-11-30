@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { ReactElement } from 'react';
 
 import { UserAbusePanel } from '@/components/admin/abuse/user-abuse-panel';
+import { UserClientPresenceList } from '@/components/admin/user-client-presence-list';
 import { UserPresenceDot } from '@/components/admin/user-presence-dot';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -121,6 +122,12 @@ export function UserDetailDialog({
               {presence === PresenceState.ONLINE
                 ? t('admin.presenceActiveNow')
                 : t('admin.presenceOffline')}
+            </dd>
+          </div>
+          <div className="sm:col-span-2">
+            <dt className="text-muted-foreground">{t('clientSurface.detailApps')}</dt>
+            <dd data-testid="detail-apps">
+              <UserClientPresenceList presence={user.clientPresence ?? []} locale={locale} t={t} />
             </dd>
           </div>
           <div>

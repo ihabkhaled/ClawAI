@@ -1,9 +1,20 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { CurrentUser } from '@claw/shared-auth';
 import { RequirePermissions } from '@claw/shared-entitlements';
 import { Permission } from '@claw/shared-types';
 
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
+import { ResearchAccessGuard } from '../../runtime-crawl/guards/research-access.guard';
 import { type FetchRequestDto, fetchRequestSchema } from '../dto/fetch-request.dto';
 import { FetchService } from '../services/fetch.service';
 import type { AuthenticatedUser } from '../../../common/types/auth.types';
@@ -15,12 +26,18 @@ import type { FetchResult } from '../types/fetch.types';
 // or Search+Extract — stays on RESEARCH_USE. The GET jobs endpoints back
 // the standalone Research UI's history view (admin observability) and are
 // method-overridden to ADMIN_SYSTEM_VIEW.
+//
+// The POST spends a page read, and the coding agent calls it with only a user
+// token, so it also asks the plan's research unlock (`ResearchAccessGuard`,
+// before the body is read). Holding RESEARCH_USE alone is not enough. The
+// service-token route (`internal/research/fetch`) is not gated here.
 @Controller('research/fetch')
 @RequirePermissions(Permission.RESEARCH_USE)
 export class FetchController {
   constructor(private readonly service: FetchService) {}
 
   @Post()
+  @UseGuards(ResearchAccessGuard)
   @HttpCode(HttpStatus.OK)
   fetch(
     @CurrentUser() user: AuthenticatedUser,

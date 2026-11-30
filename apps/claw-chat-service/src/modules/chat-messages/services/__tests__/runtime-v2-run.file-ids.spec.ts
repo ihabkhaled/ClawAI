@@ -58,9 +58,12 @@ const ack = (replayed: boolean) => ({
 function build(replayed: boolean, existingMetadata: unknown = null) {
   const store: Record<string, unknown> = {};
   const messages = {
-    create: vi.fn(async (data: { metadata: Record<string, unknown> }) => {
-      store['metadata'] = data.metadata;
-    }),
+    createUserMessageWithinDailyLimit: vi.fn(
+      async (_userId: string, data: { metadata: Record<string, unknown> }) => {
+        store['metadata'] = data.metadata;
+        return { id: 'msg_1' };
+      },
+    ),
     findById: vi.fn(async () =>
       existingMetadata === null ? null : { id: 'msg_1', metadata: existingMetadata },
     ),
@@ -72,7 +75,11 @@ function build(replayed: boolean, existingMetadata: unknown = null) {
   const service = new RuntimeV2RunService(
     { findById: vi.fn(async () => ({ id: 't', userId: ownerId })) } as never,
     messages as never,
-    { reserveStart: vi.fn(), releaseStart: vi.fn() } as never,
+    {
+      entitlementsFor: vi.fn(async () => ({ isAdmin: true, plan: null })),
+      reserveStart: vi.fn(),
+      releaseStart: vi.fn(),
+    } as never,
     { start: vi.fn(async () => ack(replayed)), cancel: vi.fn() } as never,
     { publishConfirmed: vi.fn(() => Promise.resolve()) } as never,
   );

@@ -38,9 +38,13 @@ export const ZERO_RETENTION_RUN_KEY_PREFIX = 'chat:zero-retention:run:';
  */
 export const ZERO_RETENTION_MARKER_TTL_SECONDS = 86_400;
 
-/** Terminal states that end a run for good. `paused` is resumable, so its transcript must survive. */
+/**
+ * Terminal states that end a run for good. `paused` (credit ran out) is one:
+ * nothing resumes a run, so keeping its transcript kept content for ever.
+ */
 export const ZERO_RETENTION_PURGE_STATUSES: readonly string[] = [
   'completed',
   'failed',
+  'paused',
   'cancelled',
 ];

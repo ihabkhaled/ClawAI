@@ -47,9 +47,11 @@ describe('authRepository', () => {
         password: 'pass123',
       });
 
+      // The web app names itself, so its sessions are never counted as unknown.
       expect(mockPost).toHaveBeenCalledWith('/auth/login', {
         email: 'test@example.com',
         password: 'pass123',
+        clientKind: 'WEB',
       });
       expect(result).toEqual(loginResponse);
     });

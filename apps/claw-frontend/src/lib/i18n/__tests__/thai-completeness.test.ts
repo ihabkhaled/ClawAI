@@ -34,6 +34,8 @@ const LEGITIMATE_UNCHANGED_VALUES = new Set([
   'you@example.com',
   'Gmail',
   'GitHub',
+  // The editor's product name (the coding agent), written the same everywhere.
+  'VS Code',
   'ClawAI',
   'ClawAI v{version}',
   'PayPal',

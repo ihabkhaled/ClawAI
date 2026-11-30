@@ -28,6 +28,7 @@ export function toCreditReserveInput(dto: ReserveCreditDto): CreditReserveInput 
     ttsCharacters: dto.ttsCharacters,
     videoSeconds: dto.videoSeconds,
     ...(dto.threadJobBudgetId === undefined ? {} : { threadJobBudgetId: dto.threadJobBudgetId }),
+    ...(dto.clientKind === undefined ? {} : { clientKind: dto.clientKind }),
     ...(dto.fixedCostMicroUsd === undefined ? {} : { fixedCostMicroUsd: dto.fixedCostMicroUsd }),
   };
 }

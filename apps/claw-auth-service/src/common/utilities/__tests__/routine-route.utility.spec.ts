@@ -12,3 +12,9 @@ describe('isRoutineRoute', () => {
     expect(isRoutineRoute(url)).toBe(expected);
   });
 });
+
+describe('the metrics scrape', () => {
+  it('is routine, so a 15 second scrape writes no log line', () => {
+    expect(isRoutineRoute('/api/v1/metrics')).toBe(true);
+  });
+});

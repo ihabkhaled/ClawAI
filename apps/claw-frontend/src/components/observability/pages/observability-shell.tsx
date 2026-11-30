@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/common/page-header';
 import { UserConsumptionDialog } from '@/components/observability/explorer/user-consumption-dialog';
 import { LegacyObservability } from '@/components/observability/legacy-observability';
 import { OpenGrafanaButton } from '@/components/observability/open-grafana-button';
+import { ClientSplitCard } from '@/components/observability/pages/client-split-card';
 import { ObservabilityFilterBar } from '@/components/observability/pages/observability-filter-bar';
 import { ObservabilityNav } from '@/components/observability/pages/observability-nav';
 import { ROUTES } from '@/constants/routes.constants';
@@ -18,6 +19,11 @@ import { ObservabilityScopeContext } from '@/hooks/observability/use-observabili
 import { useObservabilityUrl } from '@/hooks/observability/use-observability-url';
 import { useTranslation } from '@/lib/i18n';
 import type { ObservabilityPagesContextValue } from '@/types/observability-pages.types';
+import { stripLocaleFromPathname } from '@/utilities/locale.utility';
+import {
+  providerFromDetailPath,
+  showsUsageByClient,
+} from '@/utilities/observability-client.utility';
 import { isProviderDetailPath } from '@/utilities/observability-url.utility';
 
 /**
@@ -30,7 +36,8 @@ import { isProviderDetailPath } from '@/utilities/observability-url.utility';
 export function ObservabilityShell({ children }: { children: ReactNode }): ReactElement {
   const { t } = useTranslation();
   const { can } = usePermissions();
-  const pathname = usePathname();
+  // The browser address keeps its language prefix (`/en/...`); the page rules compare routes.
+  const pathname = stripLocaleFromPathname(usePathname());
   const router = useRouter();
   const canViewUsage = can(Permission.ADMIN_USAGE_VIEW);
   const url = useObservabilityUrl();
@@ -108,6 +115,9 @@ export function ObservabilityShell({ children }: { children: ReactNode }): React
             hideProviderModel={isProviderDetailPath(pathname)}
             t={t}
           />
+          {showsUsageByClient(pathname) ? (
+            <ClientSplitCard provider={providerFromDetailPath(pathname)} t={t} />
+          ) : null}
           {children}
         </div>
         <UserConsumptionDialog

@@ -1,4 +1,6 @@
+import { TurnClientStore } from '../repositories/turn-client.store';
 import { HttpStatus, Injectable, Optional } from '@nestjs/common';
+import { resolvePlanLimit, type UserEntitlements } from '@claw/shared-entitlements';
 import { EventPattern } from '@claw/shared-types';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { randomBytes } from 'node:crypto';
@@ -13,7 +15,10 @@ import { RuntimeV2Store } from '../repositories/runtime-v2.store';
 import type { RuntimeV2RoutingSelection } from '../types/runtime-v2-routing.types';
 import type { RuntimeV2BoundInput, RuntimeV2StartAck } from '../types/runtime-v2-store.types';
 import { runtimeV2MessageMetadataSchema } from '../types/runtime-v2-run.types';
-import { resolveRuntimeRouting } from '../utilities/runtime-v2-routing.utility';
+import {
+  resolveRuntimeRouting,
+  runtimeV2AutoPlanFields,
+} from '../utilities/runtime-v2-routing.utility';
 import { RuntimeV2AccessService } from './runtime-v2-access.service';
 import { ZeroRetentionService } from './zero-retention.service';
 
@@ -28,6 +33,8 @@ export class RuntimeV2RunService {
     // Optional so hand-built specs keep their shape. Absent → the header is
     // ignored, exactly as before F055.
     @Optional() private readonly zeroRetention?: ZeroRetentionService,
+    // Optional for the same reason. Absent → the run's usage rows name no app.
+    @Optional() private readonly turnClients?: TurnClientStore,
   ) {}
 
   async start(
@@ -36,10 +43,12 @@ export class RuntimeV2RunService {
     zeroRetention?: boolean,
   ): Promise<RuntimeV2StartAck> {
     const thread = await this.threads.findById(request.threadId);
-    if (thread === null || thread.userId !== ownerId) {
+    if (thread?.userId !== ownerId) {
       throw new EntityNotFoundException('ChatThread', request.threadId);
     }
 
+    // The plan first: an expired trial is refused under its own code.
+    const entitlements = await this.access.entitlementsFor(ownerId);
     await this.access.reserveStart(ownerId, request);
     const messageId = `msg_${randomBytes(16).toString('hex')}`;
     let acknowledgement: RuntimeV2StartAck;
@@ -58,14 +67,66 @@ export class RuntimeV2RunService {
     const binding = this.binding(ownerId, acknowledgement, request);
     const routing = resolveRuntimeRouting(request.provider, request.model);
     if (acknowledgement.replayed) {
-      return this.completeReplay(ownerId, request, acknowledgement, routing);
+      return this.completeReplay(ownerId, request, acknowledgement, routing, entitlements);
     }
 
     try {
       // Marked before the prompt is stored or published, so however fast the
       // run ends, its terminal event finds the mark and purges it (F055).
       await this.markZeroRetention(zeroRetention, acknowledgement.runId);
-      await this.messages.create({
+      await this.storeFirstMessage(ownerId, request, acknowledgement, routing, entitlements);
+    } catch (error) {
+      await this.compensate(binding, false);
+      throw error;
+    }
+    await this.publishOrUndo(binding, request, acknowledgement, routing, entitlements);
+    try {
+      await this.markPublished(acknowledgement, request, this.attachmentMetadata(request));
+    } catch {
+      throw new BusinessException(
+        'Runtime start publication state is uncertain',
+        'RUNTIME_START_OUTCOME_UNCERTAIN',
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
+
+    return acknowledgement;
+  }
+
+  private async publishOrUndo(
+    binding: RuntimeV2BoundInput,
+    request: RuntimeStartDto,
+    acknowledgement: RuntimeV2StartAck,
+    routing: RuntimeV2RoutingSelection,
+    entitlements: UserEntitlements,
+  ): Promise<void> {
+    try {
+      await this.publish(binding.ownerId, request, acknowledgement, routing, entitlements);
+    } catch {
+      await this.compensate(binding, true);
+      throw new BusinessException(
+        'Runtime start could not be published',
+        'RUNTIME_START_PUBLISH_UNAVAILABLE',
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
+  }
+
+  /**
+   * The run's first user message, through the same daily message limit insert as
+   * a web send: it counts against that limit, so it must also be refused by it.
+   * Only a new start inserts, so a replayed one counts once.
+   */
+  private async storeFirstMessage(
+    ownerId: string,
+    request: RuntimeStartDto,
+    acknowledgement: RuntimeV2StartAck,
+    routing: RuntimeV2RoutingSelection,
+    entitlements: UserEntitlements,
+  ): Promise<void> {
+    const stored = await this.messages.createUserMessageWithinDailyLimit(
+      ownerId,
+      {
         id: acknowledgement.messageId,
         threadId: request.threadId,
         role: MessageRole.USER,
@@ -81,33 +142,16 @@ export class RuntimeV2RunService {
           ...this.runtimeMetadata(acknowledgement, request, false),
           ...this.attachmentMetadata(request),
         },
-      });
-    } catch (error) {
-      await this.compensate(binding, false);
-      throw error;
-    }
-
-    try {
-      await this.publish(ownerId, request, acknowledgement, routing);
-    } catch {
-      await this.compensate(binding, true);
+      },
+      resolvePlanLimit(entitlements, (limits) => limits.messagesPerDay),
+    );
+    if (stored === null) {
       throw new BusinessException(
-        'Runtime start could not be published',
-        'RUNTIME_START_PUBLISH_UNAVAILABLE',
-        HttpStatus.SERVICE_UNAVAILABLE,
+        'Daily message limit exceeded',
+        'PLAN_DAILY_MESSAGE_LIMIT_EXCEEDED',
+        HttpStatus.TOO_MANY_REQUESTS,
       );
     }
-    try {
-      await this.markPublished(acknowledgement, request, this.attachmentMetadata(request));
-    } catch {
-      throw new BusinessException(
-        'Runtime start publication state is uncertain',
-        'RUNTIME_START_OUTCOME_UNCERTAIN',
-        HttpStatus.SERVICE_UNAVAILABLE,
-      );
-    }
-
-    return acknowledgement;
   }
 
   private async markZeroRetention(requested: boolean | undefined, runId: string): Promise<void> {
@@ -121,6 +165,7 @@ export class RuntimeV2RunService {
     request: RuntimeStartDto,
     acknowledgement: RuntimeV2StartAck,
     routing: RuntimeV2RoutingSelection,
+    entitlements: UserEntitlements,
   ): Promise<RuntimeV2StartAck> {
     const existing = await this.messages.findById(acknowledgement.messageId);
     if (existing === null) {
@@ -139,18 +184,21 @@ export class RuntimeV2RunService {
       );
     }
     if (metadata.data.runtimeV2.publicationState === 'pending') {
-      await this.publish(ownerId, request, acknowledgement, routing);
+      await this.publish(ownerId, request, acknowledgement, routing, entitlements);
       await this.markPublished(acknowledgement, request, this.storedMetadata(existing.metadata));
     }
     return acknowledgement;
   }
 
-  private publish(
+  private async publish(
     ownerId: string,
     request: RuntimeStartDto,
     acknowledgement: RuntimeV2StartAck,
     routing: RuntimeV2RoutingSelection,
+    entitlements: UserEntitlements,
   ): Promise<void> {
+    // The run's app, saved before it is routed: every later model call uses it.
+    await this.turnClients?.remember(acknowledgement.messageId);
     return this.rabbit.publishConfirmed(EventPattern.MESSAGE_CREATED, {
       messageId: acknowledgement.messageId,
       threadId: request.threadId,
@@ -158,8 +206,9 @@ export class RuntimeV2RunService {
       content: request.prompt,
       runtimeV2: true,
       routingMode: routing.routingMode,
+      // AUTO carries the plan so routing offers only what it grants.
       ...(routing.provider === undefined
-        ? {}
+        ? runtimeV2AutoPlanFields(entitlements)
         : {
             forcedProvider: routing.provider,
             forcedModel: routing.model,

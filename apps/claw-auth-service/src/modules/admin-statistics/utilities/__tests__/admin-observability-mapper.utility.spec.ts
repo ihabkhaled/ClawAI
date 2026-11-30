@@ -22,10 +22,12 @@ import {
   totalCostMicroUsd,
 } from '../admin-observability-mapper.utility';
 
+// input_tokens and output_tokens are whole: the cached, cache-write and
+// reasoning slices are parts of them, not additions to them.
 const sums = {
   ...EMPTY_OBS_SUMS_ROW,
   requests: 3,
-  input_tokens: 2000n,
+  input_tokens: 3000n,
   output_tokens: 1000n,
   cached_tokens: 500n,
   cache_write_tokens: 500n,
@@ -53,8 +55,8 @@ describe('observability mapper', () => {
   it('derives money in BigInt and ratios as numbers', () => {
     const derived = toObsDerived(sums, { costMicroUsd: 2002n, requests: 6 });
     expect(derived.costPerRequestMicroUsd).toBe('334');
-    expect(derived.costPer1kTokensMicroUsd).toBe('334');
-    expect(derived.avgInputTokens).toBe(666.67);
+    expect(derived.costPer1kTokensMicroUsd).toBe('250');
+    expect(derived.avgInputTokens).toBe(1000);
     expect(derived.avgOutputTokens).toBe(333.33);
     expect(derived.toolCallsPerRequest).toBe(2);
     expect(derived.cacheHitRate).toBe(0.1667);

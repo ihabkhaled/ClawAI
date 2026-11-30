@@ -1,4 +1,5 @@
 import type {
+  BillingErrorCode,
   NamedModelNoticePayload,
   RequiredModality,
   TurnIntentPayload,
@@ -168,6 +169,11 @@ export interface RoutingDecisionResult {
   /** Set when the user named a model that could not answer (never a silent fallback). */
   namedModelNotice?: NamedModelNoticePayload;
   /**
+   * Set when routing refused the turn because no model on the plan can answer.
+   * The decision is then `UNAVAILABLE/NONE` with an empty fallback chain.
+   */
+  routingRefusalCode?: BillingErrorCode;
+  /**
    * What this turn asks to be produced (ADR-218): MODEL when the classifier
    * answered, HEURISTIC when keywords decided a generation. Absent = keywords
    * found nothing, and chat-service keeps its legacy behaviour.
@@ -298,8 +304,20 @@ export type { RoutingExplanation, ExplanationFactor, RejectedEntry } from './exp
 /** The `message.routed` fields present only when a decision carries them. */
 export type OptionalRoutedFields = Pick<
   RoutingDecisionResult,
-  'fileWriter' | 'pickedModelSubstitutes' | 'namedModelPrompt' | 'namedModelNotice' | 'turnIntent'
+  | 'fileWriter'
+  | 'pickedModelSubstitutes'
+  | 'namedModelPrompt'
+  | 'namedModelNotice'
+  | 'turnIntent'
+  | 'routingRefusalCode'
 >;
+
+/** The plan a `message.created` carries, as the plan gate reads it. */
+export interface PlanGateFields {
+  modelAccessMode: string | undefined;
+  allowedCostClasses: string[] | undefined;
+  allowedModels: string[];
+}
 
 /** What a `message.created` says about a manual pick. */
 export interface ManualPickFields {

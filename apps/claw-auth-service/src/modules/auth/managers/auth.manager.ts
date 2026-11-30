@@ -15,7 +15,7 @@ import { isUniqueViolationOn } from '../utilities/unique-violation.utility';
 import { RolesService } from '../../roles/services/roles.service';
 import { PlansRepository } from '../../plans/repositories/plans.repository';
 import { AuthRepository } from '../repositories/auth.repository';
-import { WEB_SESSION_CLIENT } from '../constants/token-session.constants';
+import { UNKNOWN_SESSION_CLIENT } from '../constants/token-session.constants';
 import { TokenSessionManager } from './token-session.manager';
 import {
   AuthUserSummary,
@@ -160,7 +160,7 @@ export class AuthManager {
   async login(
     email: string,
     password: string,
-    client: SessionClient = WEB_SESSION_CLIENT,
+    client: SessionClient = UNKNOWN_SESSION_CLIENT,
   ): Promise<LoginResult> {
     this.logger.log(`login: looking up user by email=${email}`);
     const user = await this.authRepository.findUserByEmail(email);

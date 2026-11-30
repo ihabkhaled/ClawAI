@@ -609,3 +609,23 @@ sitemap), results are identical, except that a `data-…-href` attribute is no l
   `country` when it is in `BRAVE_SEARCH_COUNTRIES` (36 codes, the `country` enum of Brave's own MCP server, read
   2026-11-29; Greece and Egypt are not in it); any other value keeps `us`, so a country Brave does not serve cannot
   fail the search. `search_lang` stays `en`.
+
+## Update 2026-11-30 - the plan research gate on the single-step user routes
+
+`POST /research/search` and `POST /research/fetch` asked only for `RESEARCH_USE`, which every user holds. Web chat
+also asks the plan (`allowResearchMode`), and the coding agent calls these two routes directly, so a plan with research
+off could still search and read pages. Both now carry `ResearchAccessGuard`, the guard of the runtime crawl.
+
+- Order: `RESEARCH_USE`, then the plan, then validation. 403 `PLAN_FEATURE_DISABLED`; 503
+  `ENTITLEMENTS_UNAVAILABLE` when the plan cannot be read. A refused call writes no job, no run and no usage record.
+- Admins pass. `internal/research/runs` and `internal/research/fetch` are unchanged (service token; the caller gates).
+- chat-service calls the two user routes from its compare and lab research enricher with the user's token. Compare
+  already asks the plan for every research mode. The lab gate skips `AUTO`, so an `AUTO` lab turn of a research-off
+  plan now gets a 403 here and answers without the web, with a research warning.
+- Not enforced: the `WEB_SEARCH` / `WEB_FETCH` allowance. auth's `features/consume` returns 204 whether it recorded
+  the unit or refused it, so a `LIMITED` or `DISABLED` rule stops neither the work nor the next one, and refused units
+  leave no usage row. Plans created through the admin API have no rule for either feature, which auth reads as
+  disabled, so enforcement has to settle that first. See the
+  [threat model](../03-architecture/runtime-crawl-threat-model.md) open item 1.
+
+Tests: `modules/runtime-crawl/__tests__/research-routes-plan-gate.spec.ts`.

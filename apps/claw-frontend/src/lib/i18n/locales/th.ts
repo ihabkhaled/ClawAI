@@ -4,6 +4,7 @@ import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
+import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
@@ -1185,6 +1186,7 @@ export const th: TranslationDictionary = {
       providerCreditExhausted:
         'เครดิตของผู้ให้บริการโมเดลนี้หมดแล้วในขณะนี้ โปรดเลือกโมเดลอื่นหรือลองอีกครั้งในภายหลัง',
       providerModelUnavailable: 'โมเดลนี้ไม่พร้อมใช้งานจากผู้ให้บริการอีกต่อไป โปรดเลือกโมเดลอื่น',
+      modelNotAllowedForPlan: 'แพ็กเกจของคุณไม่มีโมเดลที่ตอบข้อความนี้ได้ เลือกโมเดลอื่นหรืออัปเกรดแพ็กเกจของคุณ',
       providerRateLimited: 'โมเดลนี้กำลังมีผู้ใช้งานหนาแน่นที่ผู้ให้บริการ โปรดลองอีกครั้งในอีกสักครู่หรือเลือกโมเดลอื่น',
       providerOutputLimit: 'โมเดลนี้ไม่สามารถสร้างคำตอบตามความยาวที่ขอได้ โปรดลองอีกครั้ง',
     },
@@ -4816,6 +4818,7 @@ export const th: TranslationDictionary = {
   adminModelCosts: ADMIN_MODEL_COSTS_TRANSLATIONS.th,
   skippedProviders: SKIPPED_PROVIDERS_TRANSLATIONS.th,
   usageAnalytics: USAGE_ANALYTICS_TRANSLATIONS.th,
+  clientSurface: CLIENT_SURFACE_TRANSLATIONS.th,
   observabilityExplorer: OBSERVABILITY_EXPLORER_TRANSLATIONS.th,
   observabilityPages: OBSERVABILITY_PAGES_TRANSLATIONS.th,
   notifications: NOTIFICATIONS_TRANSLATIONS.th,

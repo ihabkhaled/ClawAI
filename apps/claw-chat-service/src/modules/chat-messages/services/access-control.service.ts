@@ -50,7 +50,11 @@ import { ModelAuthorizationDenialReason } from '../enums/model-authorization-den
 import { ModelAuthorizationMetricsService } from './model-authorization-metrics.service';
 import { AppConfig } from '../../../app/config/app.config';
 import { isGenerationProvider } from '../utilities/generation-provider.utility';
-import { ENTITLEMENTS_TIMEOUT_MS } from '../../../common/constants';
+import {
+  ENTITLEMENTS_TIMEOUT_MS,
+  OLLAMA_CONNECTOR_PROVIDER,
+  OLLAMA_PROVIDER,
+} from '../../../common/constants';
 import { toEntitlementsException } from '../../../common/utilities/entitlements-error.utility';
 import { recordGet } from '../../../common/utilities/record-lookup.utility';
 import { BusinessException } from '../../../common/errors';
@@ -83,8 +87,10 @@ import type {
   LabCallAdmissionInput,
   LabModelTarget,
   LabRunState,
+  QuotaRoomRequest,
 } from '../types/lab-run.types';
 import { isLocalLabProvider } from '../utilities/lab-model-target.utility';
+import { currentClientKind } from '../utilities/client-surface.utility';
 import { currentLabRun, isLabRunStopped } from '../utilities/lab-run.utility';
 
 // Backend enforcement of plan model-access + daily token quota + plan-level
@@ -127,8 +133,10 @@ export class AccessControlService {
    * "add credit" notice, not fifteen.
    */
   async reserveCredit(input: PaygReserveInput): Promise<PaygHold> {
+    const clientKind = currentClientKind();
     try {
-      return await this.payg.reserve(input);
+      // The app goes along for the usage row (analytics only; auth never prices on it).
+      return await this.payg.reserve(clientKind === undefined ? input : { ...input, clientKind });
     } catch (error: unknown) {
       throw this.toCreditException(error);
     }
@@ -409,6 +417,39 @@ export class AccessControlService {
     return this.takeLabRoom(run, entitlements, input);
   }
 
+  /**
+   * Admits one coding-agent (Runtime V2) model call at the chokepoint, before
+   * any hold, on the same terms as a web send (shared-meter M1.2): every quota
+   * window, the prompt counted first, the output ceiling sized to what is left,
+   * and the same in-flight count the labs use. `settle` must be called.
+   *
+   * Unlike a lab call it fails closed, as the web send's own gate does: an
+   * unreadable allowance calls no model, and an expired trial keeps its reason.
+   * The model's plan access is checked when the run is admitted and routed.
+   */
+  async admitAgentCall(input: QuotaRoomRequest): Promise<LabCallAdmission> {
+    const entitlements = await this.resolve(input.userId);
+    // No await from here: the read of what is in flight and the claim must not be split.
+    return this.takeLabRoom(undefined, entitlements, input);
+  }
+
+  /**
+   * The plan check of a model ROUTING chose for an AUTO agent run, made once
+   * more before it is called. The cost class is asked under the name routing
+   * priced it by: a `local-ollama` pick is the catalog's `OLLAMA` row, and
+   * routing has no price under `local-ollama`.
+   */
+  async assertRoutedAgentModel(userId: string, provider: string, model: string): Promise<void> {
+    const ent = await this.resolve(userId);
+    const costProvider = provider === OLLAMA_PROVIDER ? OLLAMA_CONNECTOR_PROVIDER : provider;
+    await this.assertModelAllowed(ent, provider, model, userId, costProvider);
+  }
+
+  /** The user's live entitlements. Throws what every plan gate throws, an expired trial included. */
+  async entitlementsFor(userId: string): Promise<UserEntitlements> {
+    return this.resolve(userId);
+  }
+
   private async assertLabTargetOnce(
     run: LabRunState | undefined,
     input: LabCallAdmissionInput,
@@ -428,7 +469,7 @@ export class AccessControlService {
   private takeLabRoom(
     run: LabRunState | undefined,
     entitlements: UserEntitlements | null,
-    input: LabCallAdmissionInput,
+    input: QuotaRoomRequest,
   ): LabCallAdmission {
     const { userId, promptTokens, requestedMaxOutputTokens } = input;
     const inFlight = this.labTokensInFlight.get(userId) ?? 0;
@@ -647,9 +688,13 @@ export class AccessControlService {
     outputTokens: number;
     provider: string;
     model: string;
+    /** Credit holds that already recorded this call; auth then writes no second usage row. */
+    settledReservationIds?: readonly string[];
   }): Promise<void> {
+    const clientKind = currentClientKind();
     try {
       await this.adapter.finalizeQuota({
+        ...(clientKind === undefined ? {} : { clientKind }),
         userId: params.userId,
         planId: params.planId,
         estimatedTokens: 0,
@@ -657,6 +702,9 @@ export class AccessControlService {
         outputTokens: params.outputTokens,
         provider: params.provider,
         model: params.model,
+        ...(params.settledReservationIds === undefined || params.settledReservationIds.length === 0
+          ? {}
+          : { settledReservationIds: [...params.settledReservationIds] }),
       });
     } catch (error) {
       this.logger.warn(
@@ -821,10 +869,11 @@ export class AccessControlService {
     provider: string,
     model: string,
     userId: string,
+    costProvider: string = provider,
   ): Promise<void> {
     const costClass =
       ent.modelAccessMode === PlanModelAccessMode.ALLOW_COST_CLASSES
-        ? await this.exposure.getCostClass(provider, model)
+        ? await this.exposure.getCostClass(costProvider, model)
         : undefined;
     if (this.isPrimaryModelAllowed(ent, provider, model, costClass)) {
       return;

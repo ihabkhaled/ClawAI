@@ -198,6 +198,7 @@ export class PaygMeter {
         requestedMaxOutputTokens: Math.max(1, Math.floor(input.requestedMaxOutputTokens)),
         // A Threads call names its job budget so auth sizes the hold to what is left of the cap.
         ...(input.threadJobBudgetId ? { threadJobBudgetId: input.threadJobBudgetId } : {}),
+        ...(input.clientKind === undefined ? {} : { clientKind: input.clientKind }),
         ...PaygMeter.unitWire(input),
         ...PaygMeter.fixedCostWire(input.fixedCostMicroUsd),
       });

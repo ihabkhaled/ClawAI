@@ -1,6 +1,7 @@
 import type { PaygWalletSnapshot } from '@claw/shared-types';
 
 import type { QuotaWindowKind } from '@/enums/quota-window-kind.enum';
+import type { UseMyUsageByClientReturn } from '@/types/client-surface.types';
 
 import type { PlanLifecycleStatus } from '../enums/plan-lifecycle-status.enum';
 import type { PlanModelAccessMode } from '../enums/plan-model-access-mode.enum';
@@ -494,6 +495,8 @@ export type UseUsagePageResult = UseEntitlementsResult & {
   wallet: PaygWalletSnapshot | null;
   t: TranslateFunction;
   locale: string;
+  /** The user's own usage split by app. */
+  clientUsage: UseMyUsageByClientReturn;
 };
 
 // ─── Component prop types ─────────────────────────────────────────────────────

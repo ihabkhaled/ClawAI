@@ -7,6 +7,7 @@ import { UsageToolsList } from '@/components/admin/usage-analytics/usage-tools-l
 import { UsageWorkflowsList } from '@/components/admin/usage-analytics/usage-workflows-list';
 import { UserUsageCreditConnectorCard } from '@/components/admin/usage-analytics/user-usage-credit-connector-card';
 import { UserUsageModelsTable } from '@/components/admin/usage-analytics/user-usage-models-table';
+import { ClientSplitTable } from '@/components/common/client-split-table';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { USER_USAGE_PRESETS } from '@/constants/usage-analytics.constants';
@@ -47,6 +48,10 @@ export function UserUsageBreakdownSection({
 
       {breakdown === null || isError ? null : (
         <div className="space-y-4">
+          <div className="space-y-2" data-testid="user-usage-by-client">
+            <h4 className="text-sm font-semibold">{t('clientSurface.splitHeading')}</h4>
+            <ClientSplitTable lines={breakdown.clients} t={t} />
+          </div>
           <div className="space-y-2">
             <h4 className="text-sm font-semibold">{t('usageAnalytics.modelsHeading')}</h4>
             <UserUsageModelsTable

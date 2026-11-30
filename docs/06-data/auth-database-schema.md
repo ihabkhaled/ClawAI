@@ -249,3 +249,19 @@ its device), `reason_code` (ADMIN_LIFETIME_BAN, BACKFILL_LIFETIME_BAN), `created
 `lifted_at` is null; unbanning the source account lifts its marks. Migration
 `20261128120000_abuse_auto_suspension_and_banned_devices` (additive, idempotent); the `abuse-defense` seeder v1 backfills
 accounts already banned for life.
+
+### user_client_presence and client columns (ADR-238, 2026-11-30)
+
+Migrations `20261130090000_add_cli_unknown_session_client_kinds` (adds `CLI` and `UNKNOWN` to `SessionClientKind`)
+and `20261130090100_add_client_presence_and_usage_client` (both additive and idempotent, no backfill).
+
+| Table / column                       | Type                             | Notes                                                        |
+| ------------------------------------ | -------------------------------- | ------------------------------------------------------------ |
+| `user_client_presence.user_id`       | TEXT, FK users ON DELETE CASCADE | primary key with `client`; deleted with the account          |
+| `user_client_presence.client`        | `SessionClientKind`              | `WEB`, `VSCODE`, `CLI` or `UNKNOWN`                          |
+| `user_client_presence.last_seen_at`  | TIMESTAMP(3)                     | written at most once per 60 s per pair; index (client, time) |
+| `weighted_usage_records.client_kind` | `SessionClientKind`, NULL        | NULL = unknown (every older row)                             |
+| `sessions.client_kind`               | `SessionClientKind`              | a silent sign-in is now `UNKNOWN`, not `WEB`                 |
+
+The column is a label for statistics only. Rollback: an older auth image cannot read a row holding `CLI` or
+`UNKNOWN`; rewrite or revoke those sessions first.

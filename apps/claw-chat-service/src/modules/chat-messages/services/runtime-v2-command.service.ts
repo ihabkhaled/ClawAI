@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
@@ -14,6 +14,8 @@ import { RUNTIME_V2_ACTIVE_TTL_SECONDS } from '../constants/runtime-v2-run.const
 import type { RuntimeCancelDto, RuntimeResultDto, RuntimeSteeringDto } from '../dto/runtime-v2.dto';
 import { RuntimeV2ToolCatalogStore } from '../repositories/runtime-v2-tool-catalog.store';
 import { RuntimeV2Store } from '../repositories/runtime-v2.store';
+import { TurnClientStore } from '../repositories/turn-client.store';
+import { currentClientKind, runWithClientSurface } from '../utilities/client-surface.utility';
 import type { RuntimeV2BoundInput, RuntimeV2MutationAck } from '../types/runtime-v2-store.types';
 import { RuntimeV2LoopManager } from '../managers/runtime-v2-loop.manager';
 
@@ -25,6 +27,7 @@ export class RuntimeV2CommandService {
     private readonly loop: RuntimeV2LoopManager,
     private readonly catalog: RuntimeV2ToolCatalogStore,
     private readonly attachments: AttachmentInfoClient,
+    @Optional() private readonly turnClients?: TurnClientStore,
   ) {}
 
   async submitResult(
@@ -37,8 +40,12 @@ export class RuntimeV2CommandService {
     await this.assertResultFilesOwned(ownerId, command.result.fileIds);
     const acknowledgement = await this.store.submitResult({ ...binding, command });
     if (!acknowledgement.replayed && command.result.continuation.action === 'continue') {
-      // The next turn sees every deferred tool loaded so far (F028).
-      await this.loop.continueAfterResult(await this.catalog.effectiveBinding(binding), command);
+      // The next turn sees every deferred tool loaded so far (F028). It runs as
+      // the app that started the run, whoever posted this result.
+      const client = (await this.turnClients?.recall(binding.messageId)) ?? currentClientKind();
+      await runWithClientSurface(client, async () =>
+        this.loop.continueAfterResult(await this.catalog.effectiveBinding(binding), command),
+      );
     }
     if (
       !acknowledgement.replayed &&

@@ -46,17 +46,16 @@ describe('VscodeAuthorizationController', () => {
     authorizationMock.approve.mockResolvedValue(approval);
 
     await expect(
-      controller.approve(
-        { requestId: 'request-id' },
-        {
-          id: 'user-1',
-          email: 'user@claw.local',
-          role: UserRole.ADMIN,
-          sessionId: 'session-1',
-        },
-      ),
+      controller.approve({ requestId: 'request-id' }, {
+        id: 'user-1',
+        email: 'user@claw.local',
+        role: UserRole.ADMIN,
+        sessionId: 'session-1',
+        clientSurface: 'CLI',
+      } as never),
     ).resolves.toBe(approval);
-    expect(authorizationMock.approve).toHaveBeenCalledWith('request-id', 'user-1');
+    // The approving session's app travels with the approval.
+    expect(authorizationMock.approve).toHaveBeenCalledWith('request-id', 'user-1', 'CLI');
   });
 
   it('limits the two public VS Code routes and not the signed-in ones', () => {

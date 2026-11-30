@@ -1,3 +1,5 @@
+import { type AdminUsageClientLine } from '@claw/shared-types';
+
 import { type AdminUsageRange, type AdminUsageRangeInput } from './admin-usage-analytics.types';
 import {
   type UsageBillingKind,
@@ -233,6 +235,8 @@ export type AdminUserConsumptionDetail = {
   models: AdminUsageGroupRow[];
   providers: AdminUsageGroupRow[];
   workflows: AdminUsageGroupRow[];
+  /** Which app the filtered requests came from. */
+  clients: AdminUsageClientLine[];
   /** True when a breakdown table hit its cap; the full set is on the leaderboard endpoint. */
   breakdownTruncated: boolean;
   series: AdminUsageSeriesPoint[];
@@ -247,6 +251,15 @@ export type AdminUsageAuditPayload = {
   at: string;
   filters: Record<string, string | number | boolean | null>;
 };
+
+/** The three capped tables of one user's consumption view. */
+export type ExplorerUserBreakdowns = Pick<
+  AdminUserConsumptionDetail,
+  'models' | 'providers' | 'workflows' | 'breakdownTruncated'
+>;
+
+/** What every explorer page answers besides its items. */
+export type ExplorerPageHead = Omit<AdminUsagePage<never>, 'items' | 'nextCursor'>;
 
 /** Range plus the filters a caller may send, before they are resolved against "now". */
 export type ExplorerScopeInput = AdminUsageRangeInput & {

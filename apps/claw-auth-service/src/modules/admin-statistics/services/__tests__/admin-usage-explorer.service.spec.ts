@@ -37,6 +37,7 @@ function build() {
     providerOptions: vi.fn().mockResolvedValue([{ value: 'LOCAL_OLLAMA' }]),
     modelOptions: vi.fn().mockResolvedValue([{ value: 'm1' }]),
     workflowOptions: vi.fn().mockResolvedValue([{ value: 'CHAT' }]),
+    byClient: vi.fn().mockResolvedValue([]),
     findUserIdentity: vi.fn().mockResolvedValue({
       id: 'u1',
       email: 'jane.doe@example.com',

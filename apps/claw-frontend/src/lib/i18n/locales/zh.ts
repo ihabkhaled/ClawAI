@@ -4,6 +4,7 @@ import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
+import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
@@ -1178,6 +1179,7 @@ export const zh: TranslationDictionary = {
         '视频附件在仅本地或隐私优先模式下不可用，因为没有配置支持本地视频的模型。',
       providerCreditExhausted: '该模型的提供商账户目前额度不足。请选择其他模型或稍后重试。',
       providerModelUnavailable: '该模型已不再由其提供商提供。请选择其他模型。',
+      modelNotAllowedForPlan: '您的套餐中没有可以回答此消息的模型。请选择其他模型或升级套餐。',
       providerRateLimited: '该模型的提供商当前繁忙。请稍后重试或选择其他模型。',
       providerOutputLimit: '该模型无法生成所请求长度的回答。请重试。',
     },
@@ -4779,6 +4781,7 @@ export const zh: TranslationDictionary = {
   adminModelCosts: ADMIN_MODEL_COSTS_TRANSLATIONS.zh,
   skippedProviders: SKIPPED_PROVIDERS_TRANSLATIONS.zh,
   usageAnalytics: USAGE_ANALYTICS_TRANSLATIONS.zh,
+  clientSurface: CLIENT_SURFACE_TRANSLATIONS.zh,
   observabilityExplorer: OBSERVABILITY_EXPLORER_TRANSLATIONS.zh,
   observabilityPages: OBSERVABILITY_PAGES_TRANSLATIONS.zh,
   notifications: NOTIFICATIONS_TRANSLATIONS.zh,

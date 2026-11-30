@@ -4,6 +4,7 @@ import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
+import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
@@ -1277,6 +1278,8 @@ export const ru: TranslationDictionary = {
         'У провайдера этой модели сейчас закончились средства. Выберите другую модель или повторите попытку позже.',
       providerModelUnavailable:
         'Эта модель больше недоступна у провайдера. Выберите другую модель.',
+      modelNotAllowedForPlan:
+        'В вашем тарифе нет модели, которая может ответить на это сообщение. Выберите другую модель или перейдите на тариф выше.',
       providerRateLimited:
         'Эта модель сейчас перегружена у провайдера. Повторите попытку чуть позже или выберите другую модель.',
       providerOutputLimit:
@@ -5045,6 +5048,7 @@ export const ru: TranslationDictionary = {
   adminModelCosts: ADMIN_MODEL_COSTS_TRANSLATIONS.ru,
   skippedProviders: SKIPPED_PROVIDERS_TRANSLATIONS.ru,
   usageAnalytics: USAGE_ANALYTICS_TRANSLATIONS.ru,
+  clientSurface: CLIENT_SURFACE_TRANSLATIONS.ru,
   observabilityExplorer: OBSERVABILITY_EXPLORER_TRANSLATIONS.ru,
   observabilityPages: OBSERVABILITY_PAGES_TRANSLATIONS.ru,
   notifications: NOTIFICATIONS_TRANSLATIONS.ru,

@@ -33,6 +33,12 @@ export type LabCallAdmissionInput = {
   requestedMaxOutputTokens: number;
 };
 
+/** What one call asks of the shared token quota. An agent call has no lab target or run. */
+export type QuotaRoomRequest = Pick<
+  LabCallAdmissionInput,
+  'userId' | 'promptTokens' | 'requestedMaxOutputTokens'
+>;
+
 export type LabCallAdmission = {
   /** Never above the requested figure; lower when the quota or the run has less left. */
   maxOutputTokens: number;

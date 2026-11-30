@@ -1,5 +1,5 @@
 import { type Mock, vi } from 'vitest';
-import { BillingErrorCode, PaygSurface } from '@claw/shared-types';
+import { BillingErrorCode, ClientSurface, PaygSurface } from '@claw/shared-types';
 
 import { PaygCreditExhaustedError } from '../payg-credit-exhausted.error';
 import { PaygMeter } from '../payg-meter';
@@ -302,5 +302,24 @@ describe('PaygMeter wire: prompt-cache fields (F093)', () => {
       reasoningTokens: 0,
     });
     expect(sentBody(plain).usage).not.toHaveProperty('cacheCreationPromptTokens');
+  });
+});
+
+describe('PaygMeter and the app that asked (shared meter M2)', () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+  const sentBody = (stub: Mock): Record<string, unknown> =>
+    JSON.parse((stub.mock.calls[0]?.[1] as { body: string }).body) as Record<string, unknown>;
+
+  it('sends the client only when it is known, so an older call is unchanged', async () => {
+    const stub = respondWith(200, { metered: false, reason: 'METERING_DISABLED' });
+    await meter().reserve(input({ clientKind: ClientSurface.CLI }));
+    expect(sentBody(stub)['clientKind']).toBe('CLI');
+
+    const plain = respondWith(200, { metered: false, reason: 'METERING_DISABLED' });
+    await meter().reserve(input());
+    expect(sentBody(plain)).not.toHaveProperty('clientKind');
   });
 });

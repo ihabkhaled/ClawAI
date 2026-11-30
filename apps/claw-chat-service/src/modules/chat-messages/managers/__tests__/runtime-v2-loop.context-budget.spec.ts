@@ -50,6 +50,7 @@ describe('RuntimeV2LoopManager context budget', () => {
       {} as never,
       { build } as never,
       {} as never,
+      {} as never,
     );
   }
 
@@ -156,6 +157,7 @@ describe('RuntimeV2LoopManager continuation ordering', () => {
       store as never,
       { build } as never,
       { callProvider } as never,
+      {} as never,
     );
     const binding = {
       ownerId: 'owner_1',
@@ -241,6 +243,7 @@ describe('RuntimeV2LoopManager intent correction fallback', () => {
       {} as never,
       {} as never,
       { callProvider } as never,
+      {} as never,
     );
     return (
       loop as unknown as {
@@ -323,6 +326,7 @@ describe('RuntimeV2LoopManager announced-without-acting', () => {
       {} as never,
       {} as never,
       { callProvider } as never,
+      {} as never,
     );
 
     await expect(
@@ -368,6 +372,7 @@ describe('RuntimeV2LoopManager announced-without-acting', () => {
       {} as never,
       {} as never,
       { callProvider } as never,
+      {} as never,
     );
 
     const result = (await (
@@ -407,6 +412,7 @@ describe('RuntimeV2LoopManager empty-response retry', () => {
       {} as never,
       {} as never,
       { callProvider } as never,
+      {} as never,
     );
     return (
       loop as unknown as {

@@ -10,6 +10,7 @@ import type {
   AdminSecurityTranslation,
   BotCheckAuthTranslation,
 } from '@/types/anti-abuse-i18n.types';
+import type { ClientSurfaceLocaleTranslation } from '@/types/client-surface.types';
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import type { FeedbackTranslation } from '@/types/i18n-feedback.types';
 import type { LiveLocaleTranslation } from '@/types/live-i18n.types';
@@ -1132,6 +1133,7 @@ export type TranslationDictionary = {
       videoAttachmentLocalModelUnavailable: string;
       providerCreditExhausted: string;
       providerModelUnavailable: string;
+      modelNotAllowedForPlan: string;
       providerRateLimited: string;
       providerOutputLimit: string;
     };
@@ -4735,6 +4737,7 @@ export type TranslationDictionary = {
   providerManagement?: ProviderManagementLocaleTranslation;
   skippedProviders: SkippedProvidersLocaleTranslation;
   usageAnalytics: UsageAnalyticsLocaleTranslation;
+  clientSurface: ClientSurfaceLocaleTranslation;
   observabilityExplorer: ObservabilityExplorerLocaleTranslation;
   observabilityPages: ObservabilityPagesLocaleTranslation;
   notifications: NotificationsLocaleTranslation;

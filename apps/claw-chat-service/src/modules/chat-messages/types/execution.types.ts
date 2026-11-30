@@ -106,6 +106,9 @@ export type MessageRoutedData = {
   // fall back to DIRECT_LLM execution (backward compatible).
   selectedWorkflow?: string | null;
   workflowReason?: string | null;
+  // Why routing answered UNAVAILABLE / NONE instead of picking a model, as a stable
+  // code (MODEL_NOT_ALLOWED_FOR_PLAN). Absent on every decision that picked one.
+  routingRefusalCode?: string;
   // Live UAT (2026-08-16) — see RouteRoadmap.confidence/costClass.
   confidence?: number | null;
   costClass?: string | null;

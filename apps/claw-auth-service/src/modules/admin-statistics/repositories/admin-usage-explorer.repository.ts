@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 
 import { Prisma } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { type UsageClientRow } from '../types/admin-usage-analytics.types';
 import {
+  CLIENT_SPLIT_COLUMNS_SQL,
+  CLIENT_SPLIT_LIMIT,
   EXPLORER_DIMENSION_SQL,
   EXPLORER_FILTER_OPTIONS_LIMIT,
   EXPLORER_FROM_SQL,
@@ -13,6 +16,8 @@ import {
   ROW_BILLING_KIND_SQL,
   ROW_COST_KIND_SQL,
   ROW_COST_SQL,
+  ROW_INPUT_TOKENS_SQL,
+  ROW_OUTPUT_TOKENS_SQL,
 } from '../constants/admin-usage-explorer.constants';
 import { UsageBillingKind, UsageLeaderboardDimension } from '../enums/usage-cost-kind.enum';
 import {
@@ -85,6 +90,14 @@ export class AdminUsageExplorerRepository {
       GROUP BY 1 ORDER BY 1 ASC`;
   }
 
+  /** The filtered ledger per client. */
+  async byClient(scope: ExplorerScope): Promise<UsageClientRow[]> {
+    return this.prisma.$queryRaw<UsageClientRow[]>`
+      SELECT ${CLIENT_SPLIT_COLUMNS_SQL}
+      FROM ${EXPLORER_FROM_SQL} WHERE ${this.where(scope)}
+      GROUP BY w.client_kind ORDER BY COUNT(*) DESC LIMIT ${CLIENT_SPLIT_LIMIT}`;
+  }
+
   /** One keyset page of single ledger rows. Safe fields only: no prompt, response or key ever lives here. */
   async requestPage(query: RequestPageQuery): Promise<ExplorerRequestRow[]> {
     const sortExpr = EXPLORER_ROW_SORT_SQL[query.sort];
@@ -99,7 +112,7 @@ export class AdminUsageExplorerRepository {
         t.cost_micro_usd, t.cost_kind, t.billing, t.sort_val
       FROM (
         SELECT w.id, w.created_at, w.provider, w.model, w.workflow, w.state::text AS state,
-          w.raw_input_tokens AS input_tokens, w.raw_output_tokens AS output_tokens,
+          ${ROW_INPUT_TOKENS_SQL} AS input_tokens, ${ROW_OUTPUT_TOKENS_SQL} AS output_tokens,
           w.raw_cached_tokens AS cached_tokens, w.raw_cache_write_tokens AS cache_write_tokens,
           w.raw_reasoning_tokens AS reasoning_tokens, w.weighted_tokens, w.tool_call_count,
           COALESCE(${ROW_COST_SQL}, 0)::text AS cost_micro_usd,

@@ -1,6 +1,8 @@
+import { ClientSurface } from '@claw/shared-types';
 import { z } from 'zod';
 
 import { PlanFeatureKey } from '../../../generated/prisma';
+import { QUOTA_MAX_SETTLED_HOLDS } from '../constants/quota.constants';
 import { FeatureSettlement } from '../enums/feature-settlement.enum';
 
 export const reserveQuotaSchema = z.object({
@@ -17,6 +19,16 @@ export const finalizeQuotaSchema = z.object({
   outputTokens: z.number().int().min(0).max(10_000_000),
   provider: z.string().min(1).max(64),
   model: z.string().min(1).max(128),
+  /**
+   * Credit holds that already wrote AND settled the usage row of this call
+   * (one per paid turn). Counters and the daily ledger move as always; only the
+   * second usage row is skipped. Absent (an older chat-service, an unmetered
+   * call, a failed credit finalize) keeps the row.
+   */
+  settledReservationIds: z.array(z.string().min(1).max(64)).max(QUOTA_MAX_SETTLED_HOLDS).optional(),
+  // Which app asked (ClientSurface), for the usage row. Analytics only: an
+  // unrecognised value is dropped, never a refused record.
+  clientKind: z.nativeEnum(ClientSurface).optional().catch(undefined),
 });
 export type FinalizeQuotaDto = z.infer<typeof finalizeQuotaSchema>;
 

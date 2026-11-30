@@ -78,7 +78,7 @@ export class AuthController {
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
   async logout(@CurrentUser() user: AuthenticatedUser): Promise<void> {
-    return this.authService.logout(user.id, user.sessionId);
+    return this.authService.logout(user.id, user.sessionId, user.clientSurface);
   }
 
   @Get('me')

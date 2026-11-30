@@ -12,3 +12,6 @@ export const runtimeV2AdmissionAckSchema = z
   .strict();
 
 export type RuntimeV2AdmissionAck = z.infer<typeof runtimeV2AdmissionAckSchema>;
+
+/** The part of an auth-service refusal body the start reads. */
+export const runtimeV2AdmissionRefusalSchema = z.object({ code: z.string().max(100) });

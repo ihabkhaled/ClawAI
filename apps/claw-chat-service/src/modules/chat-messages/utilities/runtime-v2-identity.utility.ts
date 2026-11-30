@@ -29,6 +29,18 @@ export function createRuntimeV2Identity(prefix: string): string {
   return `${prefix}_${randomBytes(16).toString('hex')}`;
 }
 
+/**
+ * The part of a credit request id that makes it this ONE paid call's.
+ *
+ * auth answers a repeated id with the open hold of the earlier call, so an id
+ * built only from the run, the generation and the attempt number (all the same
+ * on every turn) let a later turn run on an earlier turn's hold. Sixteen hex
+ * characters keep the whole id inside auth's 128.
+ */
+export function createRuntimeV2PaidCallId(): string {
+  return randomBytes(8).toString('hex');
+}
+
 export function runtimeV2Sha256(value: string): string {
   return `sha256:${createHash('sha256').update(value).digest('hex')}`;
 }
