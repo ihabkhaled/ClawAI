@@ -14,6 +14,7 @@ import type {
   UnitOutcome,
   WorkUnit,
 } from '../../contracts/types/highlight-stage.types';
+import { highlightSentenceLines } from '../../contracts/utilities/highlight-sentence.utility';
 import { highlightModelRequestId } from '../../contracts/utilities/highlight-charge-key.utility';
 import {
   HIGHLIGHT_JUDGE_MAX_OBSERVATIONS,
@@ -150,7 +151,9 @@ export class HighlightJudgeManager {
     const user = buildHighlightJudgePrompt({
       candidates,
       material: {
-        speech: await this.repository.listSpeech(job.id, whole, HIGHLIGHT_JUDGE_MAX_SPEECH_LINES),
+        speech: highlightSentenceLines(
+          await this.repository.listSpeech(job.id, whole, HIGHLIGHT_JUDGE_MAX_SPEECH_LINES),
+        ),
         rows: await this.repository.listObservations(
           job.id,
           whole,

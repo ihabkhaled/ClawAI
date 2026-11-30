@@ -1,6 +1,7 @@
 import type { HighlightRenditionAspect } from '@claw/shared-types';
 
 import { baseLanguage, resolveSpokenLanguage } from '../../../../common/utilities/language.utility';
+import { highlightSentenceLines } from '../../contracts/utilities/highlight-sentence.utility';
 import { highlightSpeechWithin } from '../../contracts/utilities/highlight-speech-window.utility';
 import {
   HIGHLIGHT_CAPTION_LINES_PER_CUE,
@@ -28,14 +29,13 @@ export function highlightClipPhrases(
   lines: readonly HighlightTranscriptLine[],
   cut: HighlightCutRange,
 ): HighlightSpokenPhrase[] {
-  const sorted = lines
-    .slice(0, HIGHLIGHT_CAPTION_MAX_LINES)
-    .sort((left, right) => left.startMs - right.startMs);
+  // By sentence, timed by the measured pauses: closer than a share of a whole chunk.
+  const sorted = highlightSentenceLines(lines.slice(0, HIGHLIGHT_CAPTION_MAX_LINES));
   const phrases: HighlightSpokenPhrase[] = [];
   let previousLanguage: string | null = null;
   let characterCount = 0;
   for (const line of sorted) {
-    // A line is a chunk of up to 29 s: only the words spoken inside the cut are shown.
+    // Only the words spoken inside the cut are shown.
     const spoken = highlightSpeechWithin(
       { startMs: line.startMs, endMs: line.endMs, text: highlightCaptionText(line.text) },
       cut.startMs,

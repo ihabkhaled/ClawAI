@@ -1,11 +1,16 @@
 // Every candidate scored, its cut moved where the judges agree, and the reason it cannot become a
 // clip, if any. The quality floor is never relaxed.
 
-import { HighlightBoundaryQuality, HighlightVerificationStatus } from '@claw/shared-types';
+import {
+  HighlightBoundaryQuality,
+  HighlightModerationFlag,
+  HighlightVerificationStatus,
+} from '@claw/shared-types';
 
 import {
   HIGHLIGHT_BETTER_EDGE_AGREEMENT_MS,
   HIGHLIGHT_BETTER_EDGE_QUORUM,
+  HIGHLIGHT_FLAG_QUORUM,
   HIGHLIGHT_MIN_RAW_QUALITY,
 } from '../constants/highlight-ranking.constants';
 import { HighlightDropReason } from '../enums/highlight-drop-reason.enum';
@@ -55,6 +60,8 @@ function refinedCut(
     startMs: candidate.startMs,
     endMs: candidate.endMs,
     boundary: candidate.boundary,
+    // A cut in speech reaches the shortlist only when no clean one exists, and moves stay clean.
+    midSpeech: false,
   };
   for (const isStart of [true, false]) {
     const toMs = highlightAgreedEdge(
@@ -69,11 +76,19 @@ function refinedCut(
       maxMs: input.maxMs,
     });
     if (moved === null) continue;
-    // A moved edge that found no clean point leaves the whole cut HARD.
+    // A moved edge that is not a measured place leaves the whole cut HARD.
     const boundary = moved.clean ? cut.boundary : HighlightBoundaryQuality.HARD;
-    cut = { startMs: moved.startMs, endMs: moved.endMs, boundary };
+    cut = { ...cut, startMs: moved.startMs, endMs: moved.endMs, boundary };
   }
   return cut;
+}
+
+/** Two judges or more, and at least half of them: an advert or a sign-off is never a highlight. */
+function isPromotional(votes: readonly HighlightJurorVote[]): boolean {
+  const said = votes.filter((vote) =>
+    vote.flags.includes(HighlightModerationFlag.AD_OR_SPONSOR),
+  ).length;
+  return said >= HIGHLIGHT_FLAG_QUORUM && said * 2 >= votes.length;
 }
 
 function dropReasonOf(parts: {
@@ -82,8 +97,10 @@ function dropReasonOf(parts: {
   raw: number;
   keeps: number;
   supported: boolean;
+  promotional: boolean;
 }): HighlightDropReason | null {
   if (parts.votes < parts.minJudges) return HighlightDropReason.UNDER_QUORUM;
+  if (parts.promotional) return HighlightDropReason.PROMOTIONAL;
   if (!parts.supported) return HighlightDropReason.UNSUPPORTED;
   if (parts.raw < HIGHLIGHT_MIN_RAW_QUALITY) return HighlightDropReason.LOW_QUALITY;
   return parts.keeps === 0 ? HighlightDropReason.NOT_RECOMMENDED : null;
@@ -130,6 +147,7 @@ function scoreCandidate(
       raw,
       keeps,
       supported: verification !== null,
+      promotional: isPromotional(votes),
     }),
   };
 }

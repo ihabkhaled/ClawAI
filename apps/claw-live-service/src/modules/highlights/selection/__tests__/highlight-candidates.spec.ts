@@ -152,7 +152,12 @@ describe('highlight clip cuts', () => {
       coreEndMs: 130_000,
       payoffMs: 120_000,
     });
-    expect(cut).toEqual({ startMs: 97_850, endMs: 131_300, boundary: 'SOFT' });
+    expect(cut).toEqual({
+      startMs: 97_850,
+      endMs: 131_300,
+      boundary: 'SOFT',
+      midSpeech: false,
+    });
   });
 
   it('trims a long setup but never cuts off the payoff', () => {
@@ -211,6 +216,7 @@ describe('the shortlist and the approved call bounds', () => {
       category: HighlightCategory.FUNNY,
       reason: '',
       boundary: HighlightBoundaryQuality.SOFT,
+      midSpeech: false,
       evidence: [],
     };
   }

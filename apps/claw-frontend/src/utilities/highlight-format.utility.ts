@@ -2,6 +2,7 @@ import type { HighlightErrorCode } from '@claw/shared-types';
 import { Locale as SharedLocale } from '@claw/shared-types';
 
 import { HIGHLIGHT_ERROR_MESSAGES } from '@/constants/highlight-error.constants';
+import { HIGHLIGHT_MODEL_KEY_PREFIX } from '@/constants/highlight.constants';
 import {
   type HighlightEnumSection,
   HighlightErrorMessage,
@@ -15,6 +16,14 @@ import type { TranslateFunction } from '@/types';
  */
 export function highlightEnumKey(section: HighlightEnumSection, value: string): string {
   return ['highlights', section, value].join('.');
+}
+
+/** A model's name as people read it: without the `models/` prefix its catalog key carries. */
+export function highlightModelName(model: string): string {
+  const name = model.startsWith(HIGHLIGHT_MODEL_KEY_PREFIX)
+    ? model.slice(HIGHLIGHT_MODEL_KEY_PREFIX.length)
+    : model;
+  return name === '' ? model : name;
 }
 
 /** The sentence that explains one upload blocker (`highlights.publish.*`). */

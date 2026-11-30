@@ -35,6 +35,7 @@ import {
   quietHighlightSeconds,
 } from '../utilities/highlight-chunk-plan.utility';
 import { readHighlightSignals } from '../utilities/highlight-signal-read.utility';
+import { highlightWavPauses } from '../utilities/highlight-speech-pause.utility';
 import { toHighlightTranscribeResult } from '../utilities/highlight-transcribe-result.utility';
 import { trimHighlightOverlap } from '../utilities/highlight-transcript-stitch.utility';
 import { HighlightAssetManager } from './highlight-asset.manager';
@@ -170,9 +171,12 @@ export class HighlightTranscribeManager {
     const requestId = `${HIGHLIGHT_STT_REQUEST_PREFIX}:${jobId}:${String(chunk.seq)}`;
     const outcome = await this.client.transcribe(wav, requestId, signal);
     if (outcome.kind === HighlightTranscriptionOutcomeKind.OK) {
+      const latencyMs = Date.now() - started;
+      // Speech-to-text gives no word times: where the voice stops is measured on the same audio.
+      const pauses = highlightWavPauses(wav, chunk.startMs);
       return {
         kind: HighlightUnitOutcomeKind.DONE,
-        result: toHighlightTranscribeResult(jobId, chunk, outcome.reply, Date.now() - started),
+        result: toHighlightTranscribeResult(jobId, chunk, outcome.reply, latencyMs, pauses),
       };
     }
     this.logger.warn(`chunk not transcribed jobId=${jobId} seq=${String(chunk.seq)}`);

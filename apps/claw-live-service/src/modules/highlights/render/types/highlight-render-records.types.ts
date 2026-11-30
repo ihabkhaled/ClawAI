@@ -47,4 +47,6 @@ export type HighlightTranscriptLine = {
   endMs: number;
   text: string;
   language: string | null;
+  /** The stored Json of the measured pauses. */
+  pauses?: unknown;
 };

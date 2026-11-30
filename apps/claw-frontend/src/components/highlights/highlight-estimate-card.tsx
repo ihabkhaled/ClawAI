@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { HighlightWizardStepProps } from '@/types/highlight-component.types';
 import { formatMicroUsd } from '@/utilities/credit.utility';
-import { highlightErrorMessageKey } from '@/utilities/highlight-format.utility';
+import { highlightErrorMessageKey, highlightModelName } from '@/utilities/highlight-format.utility';
 import { highlightEstimateProblems } from '@/utilities/highlight-wizard.utility';
 
 /** The price range, the maximum the user approves, any refused pick, and the start button. */
@@ -87,7 +87,7 @@ export function HighlightEstimateCard({ wizard }: HighlightWizardStepProps): Rea
           {problems.refused.map((model) => (
             <li key={`${model.provider}:${model.model}`}>
               {t('highlights.estimate.modelRefused', {
-                model: model.model,
+                model: highlightModelName(model.model),
                 reason: t(highlightErrorMessageKey(model.refusal)),
               })}
             </li>

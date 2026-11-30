@@ -7,7 +7,11 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { HighlightEnumSection } from '@/enums/highlight.enum';
 import type { HighlightClipSectionProps } from '@/types/highlight-component.types';
-import { formatHighlightTime, highlightEnumKey } from '@/utilities/highlight-format.utility';
+import {
+  formatHighlightTime,
+  highlightEnumKey,
+  highlightModelName,
+} from '@/utilities/highlight-format.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 /** Why this moment was chosen. Every sentence here is model text and is rendered as plain text. */
@@ -63,7 +67,7 @@ export function HighlightClipWhy({
               {why.votes.map((vote) => (
                 <li key={vote.position}>
                   <p className="flex justify-between gap-2">
-                    <bdi className="truncate">{vote.model}</bdi>
+                    <bdi className="truncate">{highlightModelName(vote.model)}</bdi>
                     <bdi dir="ltr" className="font-semibold">
                       {`${String(vote.score)}/100`}
                     </bdi>

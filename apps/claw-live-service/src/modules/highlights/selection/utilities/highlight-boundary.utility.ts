@@ -1,36 +1,35 @@
-// Where a clip starts and ends. Code owns every timestamp: a model's seconds are only a request, and
-// the cut lands on a measured pause or scene change, or keeps the time and says HARD.
+// Where a clip starts and ends. Code owns every timestamp: a model's seconds are only a request. A
+// clip is cut between two sentences, or on a measured pause or scene change where nobody speaks, and
+// stays inside the wanted length. Only when no such pair exists does a cut fall in speech; it is
+// marked so, and gives way to any clean one.
 
 import { HighlightBoundaryQuality } from '@claw/shared-types';
 
 import {
+  highlightSentenceLines,
+  highlightSpeechSpans,
+} from '../../contracts/utilities/highlight-sentence.utility';
+import {
   HIGHLIGHT_END_AFTER_PAYOFF_MS,
-  HIGHLIGHT_END_SEARCH_AFTER_MS,
-  HIGHLIGHT_END_SEARCH_BEFORE_MS,
   HIGHLIGHT_LEAD_PAD_MS,
-  HIGHLIGHT_PENALTY_INTO_MOMENT,
-  HIGHLIGHT_PENALTY_PER_SECOND_MOVED,
+  HIGHLIGHT_MOVE_SEARCH_MS,
+  HIGHLIGHT_PENALTY_FREE_POINT_MS,
+  HIGHLIGHT_PENALTY_SIGNAL_POINT_MS,
+  HIGHLIGHT_PROMO_TOLERANCE_MS,
   HIGHLIGHT_SETUP_LEAD_MS,
-  HIGHLIGHT_SPEECH_PAUSE_MS,
   HIGHLIGHT_START_BEFORE_PAYOFF_MS,
-  HIGHLIGHT_START_SEARCH_AFTER_MS,
-  HIGHLIGHT_START_SEARCH_BEFORE_MS,
   HIGHLIGHT_TAIL_PAD_MS,
-  HIGHLIGHT_WEIGHT_CUT_IN_SILENCE,
-  HIGHLIGHT_WEIGHT_CUT_NO_SPEECH,
-  HIGHLIGHT_WEIGHT_SILENCE,
-  HIGHLIGHT_WEIGHT_SPEECH_EDGE,
 } from '../constants/highlight-boundary.constants';
 import type {
   HighlightCut,
   HighlightCutRequest,
-  HighlightEdge,
   HighlightEdgePoint,
-  HighlightEdgeSearch,
-  HighlightSpeechLine,
+  HighlightSpan,
   HighlightTimeline,
   HighlightTimelineSources,
 } from '../types/highlight-selection.types';
+import { bestHighlightPair } from './highlight-cut-pair.utility';
+import { highlightPromoSpans } from './highlight-promo.utility';
 
 export function buildHighlightTimeline(sources: HighlightTimelineSources): HighlightTimeline {
   const silentSeconds = new Set<number>();
@@ -39,271 +38,171 @@ export function buildHighlightTimeline(sources: HighlightTimelineSources): Highl
     if (second.silent) silentSeconds.add(second.second);
     if (second.cuts > 0) cutSeconds.add(second.second);
   }
-  const speech = [...sources.speech].sort((first, second) => first.startMs - second.startMs);
-  return { durationMs: sources.durationMs, silentSeconds, cutSeconds, speech };
+  const lines = highlightSentenceLines(sources.speech);
+  return {
+    durationMs: sources.durationMs,
+    silentSeconds,
+    cutSeconds,
+    speech: highlightSpeechSpans(lines),
+    promos: highlightPromoSpans(lines, sources.durationMs),
+  };
 }
 
-/** The line that is being spoken at `ms`. Lines are sorted, so a binary search is enough. */
-function lineAt(speech: readonly HighlightSpeechLine[], ms: number): HighlightSpeechLine | null {
+/** True when `ms` is strictly inside speech. Spans are sorted, so a binary search is enough. */
+export function isHighlightMidSpeech(timeline: HighlightTimeline, ms: number): boolean {
   let low = 0;
-  let high = speech.length - 1;
+  let high = timeline.speech.length - 1;
   while (low <= high) {
     const middle = Math.floor((low + high) / 2);
-    const line = speech.at(middle);
-    if (line === undefined) return null;
-    if (ms < line.startMs) high = middle - 1;
-    else if (ms > line.endMs) low = middle + 1;
-    else return line;
+    const span = timeline.speech.at(middle);
+    if (span === undefined) return false;
+    if (ms <= span.startMs) high = middle - 1;
+    else if (ms >= span.endMs) low = middle + 1;
+    else return true;
   }
-  return null;
+  return false;
 }
 
-/** The silence before a line (a start) or after it (an end); the first and last line have one. */
-function pauseBeside(
-  speech: readonly HighlightSpeechLine[],
-  index: number,
-  isStart: boolean,
-): number {
-  const line = speech.at(index);
-  // `at(-1)` would read the last line as the one before the first.
-  const neighbour = isStart && index === 0 ? undefined : speech.at(isStart ? index - 1 : index + 1);
-  if (line === undefined || neighbour === undefined) return HIGHLIGHT_SPEECH_PAUSE_MS;
-  return isStart ? line.startMs - neighbour.endMs : neighbour.startMs - line.endMs;
-}
-
-/** Transcript edges with a real pause beside them. */
+/** Just before a sentence starts (a start) or just after it ends (an end). */
 function speechPoints(timeline: HighlightTimeline, isStart: boolean): HighlightEdgePoint[] {
-  return timeline.speech.flatMap((line, index) => {
-    if (pauseBeside(timeline.speech, index, isStart) < HIGHLIGHT_SPEECH_PAUSE_MS) return [];
-    return [{ ms: isStart ? line.startMs : line.endMs, weight: HIGHLIGHT_WEIGHT_SPEECH_EDGE }];
+  return timeline.speech.map((span, index) => {
+    // `at(-1)` would read the last span as the one before the first.
+    const previous = index === 0 ? undefined : timeline.speech.at(index - 1);
+    const next = timeline.speech.at(index + 1);
+    const ms = isStart
+      ? Math.max(previous?.endMs ?? 0, span.startMs - HIGHLIGHT_LEAD_PAD_MS)
+      : Math.min(next?.startMs ?? timeline.durationMs, span.endMs + HIGHLIGHT_TAIL_PAD_MS);
+    return { ms, penaltyMs: 0, clean: true };
   });
 }
 
-/** Where a silence ends (a start) or begins (an end). */
-function silencePoints(timeline: HighlightTimeline, isStart: boolean): HighlightEdgePoint[] {
-  return [...timeline.silentSeconds].flatMap((second) => {
+/** Where a silence ends (a start) or begins (an end), and every scene change, with the pads. */
+function signalPoints(timeline: HighlightTimeline, isStart: boolean): HighlightEdgePoint[] {
+  const silences = [...timeline.silentSeconds].flatMap((second) => {
     const beside = isStart ? second + 1 : second - 1;
     if (timeline.silentSeconds.has(beside)) return [];
-    return [{ ms: (isStart ? second + 1 : second) * 1_000, weight: HIGHLIGHT_WEIGHT_SILENCE }];
+    return [(isStart ? second + 1 : second) * 1_000];
   });
+  const cuts = [...timeline.cutSeconds].map((second) => second * 1_000);
+  const pad = isStart ? -HIGHLIGHT_LEAD_PAD_MS : HIGHLIGHT_TAIL_PAD_MS;
+  return [...silences, ...cuts]
+    .filter((ms) => !isHighlightMidSpeech(timeline, ms))
+    .map((ms) => ({ ms: ms + pad, penaltyMs: HIGHLIGHT_PENALTY_SIGNAL_POINT_MS, clean: true }));
 }
 
-function cutPoints(timeline: HighlightTimeline): HighlightEdgePoint[] {
-  return [...timeline.cutSeconds].flatMap((second) => {
-    const ms = second * 1_000;
-    if (timeline.silentSeconds.has(second)) {
-      return [{ ms, weight: HIGHLIGHT_WEIGHT_CUT_IN_SILENCE }];
-    }
-    return lineAt(timeline.speech, ms) === null
-      ? [{ ms, weight: HIGHLIGHT_WEIGHT_CUT_NO_SPEECH }]
-      : [];
-  });
-}
-
+/** Every place a start or an end may go without cutting into speech. */
 export function highlightEdgePoints(
   timeline: HighlightTimeline,
   isStart: boolean,
 ): HighlightEdgePoint[] {
-  return [
-    ...speechPoints(timeline, isStart),
-    ...silencePoints(timeline, isStart),
-    ...cutPoints(timeline),
-  ];
+  // The first and last frame of the source are clean edges by nature.
+  const sourceEdge = { ms: isStart ? 0 : timeline.durationMs, penaltyMs: 0, clean: true };
+  return [...speechPoints(timeline, isStart), ...signalPoints(timeline, isStart), sourceEdge]
+    .map((point) => ({ ...point, ms: Math.round(point.ms) }))
+    .filter(
+      (point) =>
+        point.ms >= 0 &&
+        point.ms <= timeline.durationMs &&
+        !isHighlightMidSpeech(timeline, point.ms),
+    )
+    .sort((first, second) => first.ms - second.ms);
 }
 
-/** The best clean point near the target, or the target itself, marked unclean. */
-export function snapHighlightEdge(search: HighlightEdgeSearch): HighlightEdge {
-  let best: { ms: number; score: number } | null = null;
-  for (const point of search.points) {
-    if (point.ms < search.fromMs || point.ms > search.toMs) continue;
-    const moved = Math.abs(point.ms - search.targetMs) / 1_000;
-    const cuts = search.intoMomentWhenLater
-      ? point.ms > search.targetMs
-      : point.ms < search.targetMs;
-    const score =
-      point.weight -
-      moved * HIGHLIGHT_PENALTY_PER_SECOND_MOVED -
-      (cuts ? HIGHLIGHT_PENALTY_INTO_MOMENT : 0);
-    if (score > 0 && (best === null || score > best.score)) best = { ms: point.ms, score };
-  }
-  if (best !== null) return { ms: best.ms, clean: true };
-  const kept = Math.min(search.toMs, Math.max(search.fromMs, search.targetMs));
-  return { ms: kept, clean: false };
+/** The aimed second itself, when nobody speaks there. Not measured, so the cut is not SOFT. */
+function freePoint(timeline: HighlightTimeline, ms: number): HighlightEdgePoint[] {
+  return isHighlightMidSpeech(timeline, ms)
+    ? []
+    : [{ ms, penaltyMs: HIGHLIGHT_PENALTY_FREE_POINT_MS, clean: false }];
 }
 
-/** The first and last frame of the source are clean edges by nature. */
-function padded(edge: HighlightEdge, isStart: boolean, durationMs: number): HighlightEdge {
-  const pad = edge.clean ? (isStart ? -HIGHLIGHT_LEAD_PAD_MS : HIGHLIGHT_TAIL_PAD_MS) : 0;
-  const ms = Math.min(durationMs, Math.max(0, Math.round(edge.ms + pad)));
-  const atSourceEdge = isStart ? ms === 0 : ms === durationMs;
-  return { ms, clean: edge.clean || atSourceEdge };
-}
-
-function snapStart(
-  timeline: HighlightTimeline,
-  targetMs: number,
-  fromMs: number,
-  toMs: number,
-): HighlightEdge {
-  if (targetMs <= 0) return { ms: 0, clean: true };
-  const low = Math.max(0, fromMs);
-  const edge = snapHighlightEdge({
-    points: highlightEdgePoints(timeline, true),
-    targetMs,
-    fromMs: low,
-    toMs: Math.max(low, toMs),
-    intoMomentWhenLater: true,
-  });
-  return padded(edge, true, timeline.durationMs);
-}
-
-function snapEnd(
-  timeline: HighlightTimeline,
-  targetMs: number,
-  fromMs: number,
-  toMs: number,
-): HighlightEdge {
-  if (targetMs >= timeline.durationMs) return { ms: timeline.durationMs, clean: true };
-  const high = Math.min(timeline.durationMs, toMs);
-  const edge = snapHighlightEdge({
-    points: highlightEdgePoints(timeline, false),
-    targetMs,
-    fromMs: Math.min(high, fromMs),
-    toMs: high,
-    intoMomentWhenLater: false,
-  });
-  return padded(edge, false, timeline.durationMs);
-}
-
-/** Grows the clip to the shortest wanted length: the tail first, then the lead. */
-function lengthen(
-  timeline: HighlightTimeline,
-  start: HighlightEdge,
-  end: HighlightEdge,
-  request: HighlightCutRequest,
-): [HighlightEdge, HighlightEdge] {
-  const wantedEnd = Math.min(timeline.durationMs, start.ms + request.minMs);
-  const grownEnd = snapEnd(
-    timeline,
-    Math.max(end.ms, wantedEnd),
-    Math.max(end.ms, wantedEnd),
-    Math.min(start.ms + request.maxMs, wantedEnd + HIGHLIGHT_END_SEARCH_AFTER_MS),
+export function touchesHighlightPromo(timeline: HighlightTimeline, span: HighlightSpan): boolean {
+  return timeline.promos.some(
+    (promo) =>
+      Math.min(span.endMs, promo.endMs) - Math.max(span.startMs, promo.startMs) >
+      HIGHLIGHT_PROMO_TOLERANCE_MS,
   );
-  const newEnd = grownEnd.ms >= end.ms ? grownEnd : end;
-  if (newEnd.ms - start.ms >= request.minMs) return [start, newEnd];
-  const wantedStart = Math.max(0, newEnd.ms - request.minMs);
-  const grownStart = snapStart(
-    timeline,
-    wantedStart,
-    Math.max(newEnd.ms - request.maxMs, wantedStart - HIGHLIGHT_START_SEARCH_BEFORE_MS),
-    wantedStart,
-  );
-  return [grownStart, newEnd];
 }
 
-/** Shrinks to the longest allowed length: the reaction first, then setup the payoff can spare. */
-function shorten(
-  timeline: HighlightTimeline,
-  start: HighlightEdge,
-  end: HighlightEdge,
-  request: HighlightCutRequest,
-): [HighlightEdge, HighlightEdge] {
+/** The clip as it would be cut with no places to cut at: the setup, the moment and its reaction. */
+function aimedSpan(timeline: HighlightTimeline, request: HighlightCutRequest): HighlightSpan {
+  const setup = Math.max(0, request.coreStartMs - HIGHLIGHT_SETUP_LEAD_MS);
+  const latestStart = Math.max(0, request.payoffMs - HIGHLIGHT_START_BEFORE_PAYOFF_MS);
   const earliestEnd = request.payoffMs + HIGHLIGHT_END_AFTER_PAYOFF_MS;
-  const wantedEnd = Math.min(end.ms, Math.max(earliestEnd, start.ms + request.maxMs));
-  let newEnd = end;
-  if (wantedEnd !== end.ms) {
-    const snapped = snapEnd(
-      timeline,
-      wantedEnd,
-      Math.max(earliestEnd, wantedEnd - HIGHLIGHT_END_SEARCH_AFTER_MS),
-      wantedEnd - HIGHLIGHT_TAIL_PAD_MS,
-    );
-    // With no clean point, the time itself is kept: no pad is taken off the payoff's reaction.
-    newEnd = snapped.clean ? snapped : { ms: wantedEnd, clean: false };
+  let startMs = Math.min(setup, latestStart);
+  let endMs = Math.min(timeline.durationMs, Math.max(request.coreEndMs, earliestEnd));
+  if (endMs - startMs > request.maxMs) {
+    // The reaction goes first, then setup the payoff can spare.
+    endMs = Math.min(timeline.durationMs, Math.max(earliestEnd, startMs + request.maxMs));
+    startMs = Math.max(startMs, endMs - request.maxMs);
   }
-  if (newEnd.ms - start.ms <= request.maxMs) return [start, newEnd];
-  const wantedStart = Math.max(0, newEnd.ms - request.maxMs);
-  const newStart = snapStart(
-    timeline,
-    wantedStart,
-    wantedStart + HIGHLIGHT_LEAD_PAD_MS,
-    wantedStart + HIGHLIGHT_START_SEARCH_BEFORE_MS,
-  );
-  return [newStart, newEnd];
-}
-
-/** Keeps the clip inside the wanted length whatever the snapping did. */
-function clampLength(
-  timeline: HighlightTimeline,
-  start: HighlightEdge,
-  end: HighlightEdge,
-  request: HighlightCutRequest,
-): HighlightCut | null {
-  let from = start;
-  let to = end;
-  if (to.ms - from.ms > request.maxMs) {
-    from = { ms: Math.max(0, to.ms - request.maxMs), clean: false };
+  if (endMs - startMs < request.minMs) {
+    // The tail grows first, then the lead.
+    endMs = Math.min(timeline.durationMs, startMs + request.minMs);
+    startMs = Math.max(0, endMs - request.minMs);
   }
-  if (from.ms > request.payoffMs) {
-    from = { ms: Math.max(0, request.payoffMs - HIGHLIGHT_START_BEFORE_PAYOFF_MS), clean: false };
-    to = { ms: Math.min(timeline.durationMs, from.ms + request.maxMs), clean: false };
-  }
-  if (to.ms - from.ms < request.minMs) {
-    to = { ms: Math.min(timeline.durationMs, from.ms + request.minMs), clean: false };
-    from = { ms: Math.max(0, to.ms - request.minMs), clean: false };
-  }
-  // A source shorter than the shortest wanted clip holds no clip.
-  if (to.ms - from.ms < request.minMs) return null;
-  const boundary =
-    from.clean && to.clean ? HighlightBoundaryQuality.SOFT : HighlightBoundaryQuality.HARD;
-  return { startMs: from.ms, endMs: to.ms, boundary };
+  return { startMs, endMs };
 }
 
 /**
- * The cut around one observed moment, inside the user's clip length. Null only when the source
- * cannot hold a clip that long.
+ * The cut around one observed moment, inside the user's clip length. Null when the source cannot
+ * hold a clip that long, or the moment is in an outro or sponsor part.
  */
 export function cutHighlightClip(
   timeline: HighlightTimeline,
   request: HighlightCutRequest,
 ): HighlightCut | null {
-  const setup = Math.max(0, request.coreStartMs - HIGHLIGHT_SETUP_LEAD_MS);
-  const latestStart = Math.max(0, request.payoffMs - HIGHLIGHT_START_BEFORE_PAYOFF_MS);
-  let start = snapStart(
-    timeline,
-    Math.min(setup, latestStart),
-    setup - HIGHLIGHT_START_SEARCH_BEFORE_MS,
-    Math.min(latestStart, setup + HIGHLIGHT_START_SEARCH_AFTER_MS),
-  );
-  const reaction = Math.min(timeline.durationMs, request.coreEndMs);
-  const earliestEnd = request.payoffMs + HIGHLIGHT_END_AFTER_PAYOFF_MS;
-  let end = snapEnd(
-    timeline,
-    Math.max(reaction, earliestEnd),
-    Math.max(earliestEnd, reaction - HIGHLIGHT_END_SEARCH_BEFORE_MS),
-    Math.max(earliestEnd, reaction + HIGHLIGHT_END_SEARCH_AFTER_MS),
-  );
-  if (end.ms - start.ms < request.minMs) [start, end] = lengthen(timeline, start, end, request);
-  if (end.ms - start.ms > request.maxMs) [start, end] = shorten(timeline, start, end, request);
-  return clampLength(timeline, start, end, request);
+  const { payoffMs } = request;
+  if (timeline.promos.some((promo) => payoffMs >= promo.startMs && payoffMs < promo.endMs)) {
+    return null;
+  }
+  const aim = aimedSpan(timeline, request);
+  if (aim.endMs - aim.startMs < request.minMs) return null;
+  const pair = bestHighlightPair({
+    starts: [...highlightEdgePoints(timeline, true), ...freePoint(timeline, aim.startMs)],
+    ends: [...highlightEdgePoints(timeline, false), ...freePoint(timeline, aim.endMs)],
+    aim,
+    request,
+    allowed: (span) => !touchesHighlightPromo(timeline, span),
+  });
+  if (pair !== null) {
+    const boundary =
+      pair.start.clean && pair.end.clean
+        ? HighlightBoundaryQuality.SOFT
+        : HighlightBoundaryQuality.HARD;
+    return { startMs: pair.start.ms, endMs: pair.end.ms, boundary, midSpeech: false };
+  }
+  if (touchesHighlightPromo(timeline, aim)) return null;
+  const midSpeech =
+    isHighlightMidSpeech(timeline, aim.startMs) || isHighlightMidSpeech(timeline, aim.endMs);
+  return { ...aim, boundary: HighlightBoundaryQuality.HARD, midSpeech };
+}
+
+/** The clean place nearest to a judge's second, else that second when nobody speaks there. */
+function nearestEdge(
+  timeline: HighlightTimeline,
+  isStart: boolean,
+  toMs: number,
+): HighlightEdgePoint | null {
+  let best: HighlightEdgePoint | null = null;
+  for (const point of highlightEdgePoints(timeline, isStart)) {
+    const away = Math.abs(point.ms - toMs);
+    if (away > HIGHLIGHT_MOVE_SEARCH_MS) continue;
+    if (best === null || away < Math.abs(best.ms - toMs)) best = point;
+  }
+  return best ?? freePoint(timeline, toMs)[0] ?? null;
 }
 
 /**
- * Moves one edge to another second the judges asked for, snapped to a clean point near it. Null when
- * the result would break the length or cut off the payoff.
+ * Moves one edge to another second the judges asked for. Null when that would cut into speech or an
+ * outro, break the length or cut off the payoff: the clip then keeps the edge it had.
  */
 export function moveHighlightEdge(
   timeline: HighlightTimeline,
   cut: HighlightCut,
   edge: { isStart: boolean; toMs: number; payoffMs: number; minMs: number; maxMs: number },
 ): { startMs: number; endMs: number; clean: boolean } | null {
-  const snap = edge.isStart ? snapStart : snapEnd;
-  const moved = snap(
-    timeline,
-    edge.toMs,
-    edge.toMs - HIGHLIGHT_START_SEARCH_AFTER_MS,
-    edge.toMs + HIGHLIGHT_START_SEARCH_AFTER_MS,
-  );
+  const moved = nearestEdge(timeline, edge.isStart, edge.toMs);
+  if (moved === null) return null;
   const startMs = edge.isStart ? moved.ms : cut.startMs;
   const endMs = edge.isStart ? cut.endMs : moved.ms;
   const length = endMs - startMs;
@@ -311,6 +210,7 @@ export function moveHighlightEdge(
     length >= edge.minMs &&
     length <= edge.maxMs &&
     startMs <= edge.payoffMs &&
-    endMs >= edge.payoffMs;
+    endMs >= edge.payoffMs &&
+    !touchesHighlightPromo(timeline, { startMs, endMs });
   return fits ? { startMs, endMs, clean: moved.clean } : null;
 }

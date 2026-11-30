@@ -12,6 +12,7 @@ import type {
   UnitOutcome,
   WorkUnit,
 } from '../../contracts/types/highlight-stage.types';
+import { highlightSentenceLines } from '../../contracts/utilities/highlight-sentence.utility';
 import { highlightModelRequestId } from '../../contracts/utilities/highlight-charge-key.utility';
 import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
 import { HighlightSelectionRepository } from '../../selection/repositories/highlight-selection.repository';
@@ -105,7 +106,9 @@ export class HighlightCopyManager {
       userNote: job.userNote,
       reason: this.reasonOf(clip),
       material: {
-        speech: await this.material.listSpeech(job.id, range, HIGHLIGHT_COPY_MAX_SPEECH_LINES),
+        speech: highlightSentenceLines(
+          await this.material.listSpeech(job.id, range, HIGHLIGHT_COPY_MAX_SPEECH_LINES),
+        ),
         rows: await this.material.listObservations(job.id, range, HIGHLIGHT_COPY_MAX_OBSERVATIONS),
       },
       brief: job.contextBrief,

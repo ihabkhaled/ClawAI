@@ -131,3 +131,6 @@ export const HIGHLIGHTS_YOUTUBE_PANEL = 'youtube';
 export const HIGHLIGHTS_YOUTUBE_PANEL_ID = 'highlights-youtube';
 
 export const HIGHLIGHT_DRAFT_STORAGE_PREFIX = 'claw.highlights.draft.';
+
+/** The prefix the connector catalog puts on some model keys; it is not shown. */
+export const HIGHLIGHT_MODEL_KEY_PREFIX = 'models/';

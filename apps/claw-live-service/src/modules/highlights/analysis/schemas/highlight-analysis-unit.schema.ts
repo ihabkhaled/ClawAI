@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { HIGHLIGHT_OBSERVATION_MAX_EVENTS } from '../../contracts/constants/highlight-schema.constants';
 import { highlightObservationEventSchema } from '../../contracts/schemas/highlight-observation-event.schema';
+import { highlightPausesSchema } from '../../contracts/schemas/highlight-pause.schema';
 
 // The Json this package stores in unit inputs, unit results and signal buckets, read back with the
 // same care as any stored Json.
@@ -43,6 +44,8 @@ export const highlightTranscribeUnitResultSchema = highlightAudioChunkSchema.ext
   text: z.string().max(4_000),
   language: z.string().max(16).nullable(),
   isLyric: z.boolean(),
+  // A unit result stored before pauses were measured has none.
+  pauses: highlightPausesSchema.nullable().default(null),
   cost: z.object({
     key: z.string().min(1).max(200),
     provider: z.string().max(64),

@@ -506,7 +506,7 @@ account. `upload outcome unknown, not retried` (WARN): never re-queue it by hand
 
 | Stage      | Units                                | What it does                                                                                                                                             |
 | ---------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TRANSCRIBE | `chunk:N`                            | Speech in chunks of at most 29 s cut at measured pauses, through file-service with the Highlight payer. Platform-paid                                    |
+| TRANSCRIBE | `chunk:N`                            | Speech in chunks of at most 29 s cut at measured pauses, through file-service with the Highlight payer; pauses in each. Platform-paid                    |
 | RESEARCH   | `identify`, `query:N`, `brief`       | Names the topic (platform text chain), searches (`SEARCH_ONLY`, `platform:highlight-studio`), writes a brief whose entries are quoted                    |
 | OBSERVE    | `window:N` = one 10 min charge block | The platform vision chain views the 1 fps sweep sheets SCAN wrote; local detectors add loudness, motion and cut events. Only the viewed share is charged |
 
@@ -575,15 +575,49 @@ The last engine package: with it every stage has exactly one handler (`selection
 boots the real module and runs one job from QUEUED to COMPLETED over fake edges).
 
 **CANDIDATES** (`window:N`, then `merge`) is plain code and calls no model. It groups what SCAN, TRANSCRIBE and OBSERVE
-stored into moments (a cluster compares with its anchor only), cuts each to the user's clip length on measured pauses or
-scene changes (`SOFT`, else the time is kept and the clip is `HARD`) and keeps at most
-`max(clips, min(3 x clips, 60))`, the best of every 10-minute window first. Nothing observed means `HIGHLIGHT_NO_CLIPS`.
+stored into moments (a cluster compares with its anchor only), cuts each to the user's clip length between sentences
+(see "Where a clip is cut") and keeps at most `max(clips, min(3 x clips, 60))`, the best of every 10-minute window
+first. Nothing observed means `HIGHLIGHT_NO_CLIPS`.
+
+#### Where a clip is cut (2026-11-30)
+
+1. **TRANSCRIBE measures pauses.** file-service answers with text only (Gemini has no timestamps), so the stage
+   measures the silences in the 16 kHz WAV it already sends: 20 ms frames, quiet relative to the chunk's own levels
+   (narration over music never reaches a fixed level), at least 240 ms. Stored in
+   `highlight_transcript_segments.pauses` (migration `20261130100000_highlight_transcript_pauses`, nullable; the worker's
+   table grant covers it). No model call and no file-service change.
+2. **Sentences.** Each chunk's text is cut at its full stops and commas; each place is matched to a pause (monotonic
+   match over expected second = share of letters over voiced time). A sentence edge is `clean` only where a full stop
+   and a pause agree: the pause is at least 300 ms, within 1.2 s of where the neighbouring matches put it, and no
+   clearly longer pause within 2 s went unused. A join of overlapping chunks is never clean (speech-to-text ends every
+   chunk with a full stop), and a title or initial ("Dr.") ends nothing. Text without punctuation is split only at
+   pauses of 700 ms or more. Captions, judges, copy and OBSERVE read these sentence lines too.
+3. **The cut.** The start and end are chosen together, inside the user's length, only outside speech: sentence
+   boundaries first, then measured silences and scene changes where nobody speaks (`SOFT`), then the aimed second when
+   nobody speaks there (`HARD`). The aim is the setup, the moment and its reaction. When no pair fits, the cut is
+   marked as in speech and dropped while any clean proposal exists.
+4. **Outros and adverts.** A sign-off, sponsor read or request to subscribe, follow or visit (patterns in 13
+   languages) is a part no clip may touch; in the last 15% of the video (at least 60 s, at most 5 minutes) it takes
+   everything after it. The OBSERVE and judge prompts
+   refuse them too, and two judges that are at least half of the panel flagging `AD_OR_SPONSOR` drop the candidate
+   (`PROMOTIONAL`).
+
+A transcript stored before the migration has no pauses: only the gaps between chunks count, as before.
+
+**Measured (2026-11-30, [record](../qa-evidence/2026-11-30-highlight-sentence-cuts.md)).** Two 4 to 5 minute NASA
+narrations: starts clean 6 of 6, ends 4 of 6; both bad ends are a real pause where speech-to-text wrote a full stop
+and the script has a comma or semicolon. A 31:46 unscripted live show, judged by ear and captions: starts 7 of 10,
+ends 6 of 10. People pause mid-sentence when they talk freely, and a full stop's second is only estimated inside a
+29 s chunk. Speech-to-text also wrote fake running clocks ("00:04 seconds.") into 2 of its 79 chunks; they are now
+removed.
+
+**Deploy:** `live-service` only (the migration runs at its start). The worker uses the same image, so recreate both.
 
 **JUDGE** (`model:P:batch:N`, then `select`): the user's 3 to 5 picks score batches of 8 blind, each in its own order.
 A pick qualifies with 90% of its own batches or all but one of them, so one provider error does not fail a paid job.
 `select` is code: per-judge
 percentiles, an absolute quality floor (median 5.5 of 10), no moment twice, variety caps that give way before a place is
-left empty. The floor never gives way, so a job can end with fewer clips than asked. Vision picks get one sweep sheet a
+left empty. Variety decides which clips are taken; their ranks follow the score, so "Best first" is true. The floor never gives way, so a job can end with fewer clips than asked. Vision picks get one sweep sheet a
 candidate and their answers double as the frame check (`PASS`, `DISPUTED`, `UNAVAILABLE`; two rejections drop it).
 
 **COPY** (`clip:R`): the first pick writes the title, description and one tags string in the job's output language.
@@ -638,9 +672,9 @@ Still open (do not switch Free on before the first one is decided):
 - **The job's figure is above the wallet debit** for any account that is not pay-as-you-go: auth discloses no settled
   cost, so a pick counts at its reserved maximum (about 4 times the real cost on these picks). The screen now says
   "up to". The approved maximum is used up just as fast.
-- **Cuts fall inside sentences.** With narration over music SCAN measures no pause, so most cuts were `HARD`, often
-  exactly the shortest length asked for, and an outro ("for more...") was picked as a clip.
-- The pick list shows models the estimate will refuse; "Judged by" shows catalog keys (`models/...`).
+- ~~Cuts fall inside sentences~~ fixed the same day (see "Where a clip is cut" and
+  [the sentence-cut record](../qa-evidence/2026-11-30-highlight-sentence-cuts.md)).
+- The pick list shows models the estimate will refuse. ("Judged by" now hides the `models/` prefix.)
 - In the dev container `docker restart` does not reach node (PID 1 is npm), so a restarted job waits for its 60 s lease.
 
 ### QA

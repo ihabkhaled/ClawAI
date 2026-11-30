@@ -5,6 +5,7 @@ import {
   HighlightTranscriptSource,
   HighlightTranscriptTiming,
   HighlightWorkUnitStatus,
+  Prisma,
 } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import type { FencedTx } from '../../contracts/types/highlight-stage.types';
@@ -48,7 +49,7 @@ export class HighlightAnalysisRepository {
       where: { jobId, startMs: { lt: range.endMs }, endMs: { gt: range.startMs } },
       orderBy: { seq: 'asc' },
       take: HIGHLIGHT_OBSERVE_MAX_SEGMENTS,
-      select: { seq: true, startMs: true, endMs: true, text: true },
+      select: { seq: true, startMs: true, endMs: true, text: true, pauses: true },
     });
   }
 
@@ -71,8 +72,9 @@ export class HighlightAnalysisRepository {
       language: segment.language,
       isLyric: segment.isLyric,
       source: HighlightTranscriptSource.STT,
-      // Speech-to-text gives no word times: only the chunk's own edges are measured.
+      // Speech-to-text gives no word times: the chunk's edges and its pauses are what is measured.
       timing: HighlightTranscriptTiming.CHUNK,
+      pauses: segment.pauses ?? Prisma.DbNull,
     };
     await tx.highlightTranscriptSegment.upsert({
       where: { jobId_seq: { jobId, seq: segment.seq } },

@@ -36,6 +36,11 @@
    upload keeps the user's choice.
 8. **Gate.** `HIGHLIGHTS_USE` plus the policy: switch off or kill switch refuses new work; a user's own reads,
    downloads and deletes always work; a disabled plan refuses create only.
+9. **Cuts between sentences (2026-11-30).** Speech-to-text gives no word or sentence times, so TRANSCRIBE measures
+   the pauses in the chunk audio it already holds, and a sentence boundary counts only where the transcript's
+   punctuation and a measured pause agree. The cutter picks start and end together from places outside speech, inside
+   the user's length; a cut that falls in speech gives way to any clean one. Outro, advert and call-to-action
+   sentences are never in a clip. No new model call, no file-service change.
 
 ## Worker isolation (2026-11-30)
 
@@ -111,6 +116,12 @@ speech and the shown "why" were wrong and are fixed. Open before switching on: h
 
 - A new service: another database, queue and deploy unit for work that reuses Live's source, speech and billing code.
 - One flat price for everything: cannot cover arbitrary user-picked models.
+- Sentence times from the transcription model (Gemini): it has no segment API, and asking it for times in the prompt
+  would let a model own a timestamp.
+- Word timestamps from the local speech container (whisper): a new file-service contract, minutes of CPU on the
+  one production host for every long video, and word starts that run early into the silence before them. Used only as
+  an independent check.
+- SCAN's `silencedetect`: a fixed level that narration over music never reaches, rounded to whole seconds.
 - Charging a whole analysis block whatever was viewed: the user would pay for parts nobody looked at.
 - Counting every failed job against the month: a Free user whose only job failed by our fault would have none left.
 - Classifying failures the other way (count unless clearly ours): a new or misread code would silently cost the user.
@@ -137,5 +148,8 @@ speech and the shown "why" were wrong and are fixed. Open before switching on: h
   Google's 30-day refresh rule for stored video ids, automatic refunds (v1 is an admin credit).
 - Production runs two more small containers of the same image (the relay and the egress proxy). Either one down
   stops Highlight jobs, never Live Intelligence.
-- **Open before enabling:** the Free-plan decision above, a real-Google run, and a real job longer than 5 minutes.
+- Sentence cuts are reliable on narration and not yet on unscripted talk: measured speech-to-text pieces of at most
+  12 s are the next step, at about 3 times the platform's speech calls (not built, needs the owner).
+- **Open before enabling:** the Free-plan decision above, a real-Google run, and clip edges on unscripted talk. A
+  31:46 job ran on 2026-11-30 (about 5 minutes).
 - Reversal: `featureEnabled: false` or the kill switch. The schema is additive.

@@ -8,6 +8,7 @@ import type { HighlightModelImage } from '../../contracts/types/highlight-model.
 import type { highlightObserveReplySchema } from '../schemas/highlight-observe-reply.schema';
 import type { HighlightTranscriptionOutcomeKind } from '../enums/highlight-transcription-outcome-kind.enum';
 import type { TranscribeReply } from '../../../processing/types/processing.types';
+import type { HighlightPause } from '../../contracts/types/highlight-speech.types';
 
 export type HighlightTimeRange = {
   startMs: number;
@@ -42,12 +43,23 @@ export type HighlightTranscribeUnitResult = HighlightAudioChunk & {
   text: string;
   language: string | null;
   isLyric: boolean;
+  /** Measured in the chunk's own audio; null when it could not be read. */
+  pauses: HighlightPause[] | null;
   cost: HighlightTranscriptionCost;
 };
 
 export type HighlightSegmentRow = HighlightTimeRange & {
   seq: number;
   text: string;
+  /** The stored Json of the measured pauses. */
+  pauses?: unknown;
+};
+
+/** The samples of a 16-bit PCM WAV. */
+export type HighlightPcmAudio = {
+  data: Buffer;
+  sampleRate: number;
+  channels: number;
 };
 
 export type HighlightTranscriptionOutcome =

@@ -1529,6 +1529,8 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
 - A clip always shows download plus title, description and one comma-separated tags string with copy buttons. Upload is
   offered only when `youtubeUpload === AVAILABLE` (never for a YouTube link). The three declarations have no default,
   visibility starts PRIVATE, the rights tick is never saved and belongs to one probe token.
+- A model name is shown through `highlightModelName` (the `models/` catalog prefix is not for people). "Best first"
+  sorts by `rank`; live-service ranks by score, so never re-rank in the browser.
 - Model, research and server text: text nodes with `resolveTextDirection` / `BidiPlainText`. Errors are shown by CODE
   (`constants/highlight-error.constants.ts`), never the server message. A new code fails the typecheck until mapped.
 - Media: only a URL under `/api/v1/highlights/media/` is played or downloaded (`resolveHighlightMediaUrl`); one player

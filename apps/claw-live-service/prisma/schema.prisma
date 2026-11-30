@@ -895,6 +895,8 @@ model HighlightTranscriptSegment {
   timing   HighlightTranscriptTiming?
   /// Optional word offsets, when a transcript gives them.
   words    Json?
+  /// Where the voice stops inside the chunk (`[{startMs,endMs}]`, source ms). Null = not measured.
+  pauses   Json?
 
   job HighlightJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
 

@@ -8,6 +8,7 @@ import {
   type Prisma,
 } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import type { HighlightSpeechSegment } from '../../contracts/types/highlight-speech.types';
 import type { FencedTx } from '../../contracts/types/highlight-stage.types';
 import {
   HIGHLIGHT_CANDIDATE_ROW_SELECT,
@@ -20,7 +21,6 @@ import type {
   HighlightObservedRow,
   HighlightSelectedClip,
   HighlightSpan,
-  HighlightSpeechLine,
   HighlightStageUnitRow,
 } from '../types/highlight-selection.types';
 
@@ -56,7 +56,8 @@ export class HighlightSelectionRepository {
     return rows.map((row) => row.data);
   }
 
-  listSpeech(jobId: string, range: HighlightSpan, take: number): Promise<HighlightSpeechLine[]> {
+  /** The transcript chunks that touch the range, each with the pauses measured in it. */
+  listSpeech(jobId: string, range: HighlightSpan, take: number): Promise<HighlightSpeechSegment[]> {
     return this.prisma.highlightTranscriptSegment.findMany({
       where: { jobId, startMs: { lt: range.endMs }, endMs: { gt: range.startMs } },
       orderBy: { seq: 'asc' },

@@ -160,6 +160,19 @@ describe('panel scores', () => {
     expect(scored?.cut.boundary).toBe('HARD');
   });
 
+  it('drops a moment half the panel or more calls an advert or a sign-off', () => {
+    const a = candidateOf(0);
+    const flagged = (count: number): HighlightJurorVote[] =>
+      panel(a, [9, 9, 9]).map((vote, index) => ({
+        ...vote,
+        flags: index < count ? [HighlightModerationFlag.AD_OR_SPONSOR] : [],
+      }));
+    expect(scoreHighlightCandidates(inputOf([a], flagged(2)))[0]?.dropReason).toBe(
+      HighlightDropReason.PROMOTIONAL,
+    );
+    expect(scoreHighlightCandidates(inputOf([a], flagged(1)))[0]?.dropReason).toBeNull();
+  });
+
   it('takes the category two judges named, with the best fit among those', () => {
     const a = candidateOf(0);
     const votes = [
@@ -189,6 +202,23 @@ describe('the final pick', () => {
     expect(
       verdicts.filter((item) => item.details.dropReason === HighlightDropReason.DUPLICATE),
     ).toHaveLength(2);
+  });
+
+  it('ranks the chosen clips by score, even when variety picked them in another order', () => {
+    // Three clips of one category near each other: variety takes a weaker far one second.
+    const near = [0, 1].map((index) => candidateOf(index));
+    const far = candidateOf(12, { category: HighlightCategory.CLUTCH });
+    const all = [...near, far];
+    const votes = [
+      ...panel(near[0] ?? far, [10, 10, 10]),
+      ...panel(near[1] ?? far, [9, 9, 9]),
+      ...panel(far, [8, 8, 8]),
+    ];
+    const scored = scoreHighlightCandidates(inputOf(all, votes));
+    const pick = pickHighlightClips({ eligible: scored, clipCount: 3, durationMs: 1_800_000 });
+    const scores = pick.chosen.map((item) => item.finalScore);
+    expect(scores).toHaveLength(3);
+    expect(scores).toEqual([...scores].sort((first, second) => second - first));
   });
 
   it('drops a pair two judges call the same moment', () => {

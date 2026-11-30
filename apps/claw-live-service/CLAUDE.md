@@ -361,13 +361,31 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
 - **Disk budget:** `reserveDisk` takes `pg_advisory_xact_lock`; a job counts the larger of its reservation and its
   files; only unended jobs reserve. `removeJobFiles` succeeds where a volume is absent (the API container).
 
-- **A transcript line is a whole chunk, never a sentence (first real jobs, 2026-11-30).** It has no word timing and
-  runs to about 500 characters. Anything that wants the words of a time range (captions, clip copy, judges) goes
-  through `highlightSpeechWithin` (`contracts/utilities`): it places a word by its share of the line's characters and
-  keeps it when its middle is inside the range (measured against a video's official captions: median 0.8 s off, at
-  most 2 s over 38 lines). Never send or burn `line.text` for a range that does not hold the whole line: captions
-  showed sentences nobody says in the clip. Cap a speech line in a prompt with `HIGHLIGHT_SPEECH_LINE_MAX_CHARS`,
-  never a shorter limit (300 cut the end off most lines).
+- **A stored transcript segment is a whole chunk, never a sentence (first real jobs, 2026-11-30).** It has no word
+  timing and runs to about 500 characters. Never send or burn its text for a range that does not hold the whole chunk:
+  captions showed sentences nobody says in the clip. Cap a speech line in a prompt with
+  `HIGHLIGHT_SPEECH_LINE_MAX_CHARS`, never a shorter limit (300 cut the end off most lines).
+- **Sentences come from pauses TRANSCRIBE measures (2026-11-30).** file-service returns text only (Gemini gives no
+  timestamps), so TRANSCRIBE measures the silences of the same WAV it sends (`analysis/utilities/highlight-speech-pause`:
+  20 ms frames, a level relative to each chunk, 240 ms minimum) and stores them in
+  `highlight_transcript_segments.pauses` (NULL = not measured). SCAN's `silencedetect` is useless for this: narration
+  over music never drops to -35 dB, and per-second flags lose short gaps.
+  `highlightSentenceLines` (`contracts/utilities`) cuts each chunk at its punctuation, matches each place to a pause
+  (expected second = share of letters over voiced time) and marks an edge `clean` only where both agree. A match is
+  clean only when its pause is at least 300 ms, lies within 1.2 s of where the matches on either side put it, and no
+  clearly longer unused pause is within 2 s (live speech moved full stops onto hesitations; a slow list put "elves."
+  on a comma). **Never trust a full stop by itself:** speech-to-text ends every chunk with one, so overlapping chunks
+  are never a clean join; titles and initials ("Dr.", "J.") end nothing. Captions, judges, copy and OBSERVE all read
+  these lines; then `highlightSpeechWithin` places the words of a range by their share of the line. **Change a limit
+  only with the real transcripts** (`contracts/__tests__/support/`) and a sweep against independent word times.
+  **Known limit:** a speaker who runs through a full stop and hesitates just after it, or a full stop speech-to-text
+  writes at a mid-sentence breath, still cuts mid-sentence. On unscripted talk (a 31:46 live show) about one clip
+  edge in three still fell inside a sentence; narration was clean. The tested next step is speech-to-text pieces of
+  at most 12 s cut at pauses (offline: 3 of the 4 hand-confirmed bad places gone; about 3 times the calls, so it is
+  an owner decision).
+- **Speech-to-text writes fake clocks.** Gemini put "00:00 minutes. 00:01 seconds. …" into 2 of 79 chunks of a real
+  job: burned into captions, and each full stop was a false sentence end. `stripHighlightClockStamps` removes
+  `00:SS` stamps when a chunk holds two or more.
 
 ## Highlight Studio selection and copy (2026-11-29, work package 7: built, tested on fakes, no real model or Postgres)
 
@@ -382,9 +400,19 @@ fake edges; keep it green when a stage's inputs or ports change.
 - **No double or useless spend.** An INVALID_REPLY or REFUSED unit fails at once (the gateway already repaired it); a
   pick that can no longer finish enough of its batches (90%, or all but one), or a job that can no longer reach
   `minJudgeModels`, is not called.
-- **CANDIDATES** (`window:N`, `merge`): code owns every timestamp. A cut lands on a measured pause or scene change
-  (`SOFT`) or keeps the time (`HARD`). Clusters compare with their anchor only. A detector's English `why` is never
-  shown. No observed moment is `HIGHLIGHT_NO_CLIPS`.
+- **CANDIDATES** (`window:N`, `merge`): code owns every timestamp. `cutHighlightClip` picks the start and end TOGETHER
+  inside the user's length (`highlight-cut-pair`), only from places outside speech: between two sentences, or a
+  measured silence or scene change where nobody speaks (`SOFT`); the aimed second when it is outside speech is `HARD`.
+  With no such pair the cut is `midSpeech` and the merge drops it while any clean proposal exists (kept, `HARD`, only
+  when the whole video has none). Never lengthen a clip by adding seconds to an edge: that gave every clip exactly the
+  minimum, mid-sentence. A judge's suggested edge moves only to a clean place. Clusters compare with their anchor only.
+  A detector's English `why` is never shown. No observed moment is `HIGHLIGHT_NO_CLIPS`.
+- **No outro, sponsor or call to action** (`highlight-promo.constants`, 13 languages): such a sentence is a part no clip
+  may touch, in the last 15% (60 s to 5 min) everything after it too, and a moment peaking there is dropped. The OBSERVE and judge prompts
+  say the same, and `AD_OR_SPONSOR` from two judges that are at least half of them drops the candidate (`PROMOTIONAL`).
+  New patterns stay bounded and go through the time-budget spec.
+- **Ranks follow the score.** `pickHighlightClips` chooses with variety, then ranks the chosen ones by score, because
+  the UI's "Best first" sorts by rank.
 - **JUDGE** (`model:P:batch:N`, `select` in phase 1): `select` creates the clips WITH template text, so no clip ever
   lacks copy. The quality floor and the overlap rule are never relaxed; the variety caps are. `explanation.proposedBy`
   is the number of judges who would publish it (judges do not propose). A judge's frame claim counts only when it was

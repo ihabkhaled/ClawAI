@@ -10,4 +10,9 @@ export const HIGHLIGHT_CANDIDATE_ROW_SELECT = {
   details: true,
 } as const;
 
-export const HIGHLIGHT_SPEECH_SELECT = { startMs: true, endMs: true, text: true } as const;
+export const HIGHLIGHT_SPEECH_SELECT = {
+  startMs: true,
+  endMs: true,
+  text: true,
+  pauses: true,
+} as const;

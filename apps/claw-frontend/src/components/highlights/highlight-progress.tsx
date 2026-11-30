@@ -11,7 +11,11 @@ import { HIGHLIGHT_CANCELLABLE_JOB_STATUSES } from '@/constants/highlight.consta
 import { HighlightEnumSection } from '@/enums/highlight.enum';
 import type { HighlightProgressProps } from '@/types/highlight-component.types';
 import { formatMicroUsd } from '@/utilities/credit.utility';
-import { highlightEnumKey, highlightErrorMessageKey } from '@/utilities/highlight-format.utility';
+import {
+  highlightEnumKey,
+  highlightErrorMessageKey,
+  highlightModelName,
+} from '@/utilities/highlight-format.utility';
 import { isHighlightJobTerminal } from '@/utilities/highlight-stream.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
@@ -83,7 +87,7 @@ export function HighlightProgress({ page, job }: HighlightProgressProps): React.
       <HighlightResearchList notes={job.researchNotes} t={t} />
       <p className="text-muted-foreground text-xs">
         {t('highlights.job.judgedBy')}{' '}
-        <bdi dir="ltr">{job.models.map((model) => model.model).join(', ')}</bdi>
+        <bdi dir="ltr">{job.models.map((model) => highlightModelName(model.model)).join(', ')}</bdi>
       </p>
       <p className="text-sm">
         {t('highlights.job.spent', {

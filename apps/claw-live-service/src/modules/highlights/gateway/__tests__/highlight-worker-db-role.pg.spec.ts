@@ -201,10 +201,19 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     await media.liveAssets(jobId, [HighlightAssetKind.SOURCE]);
 
     const analysis = new HighlightAnalysisRepository(db);
-    const segment = { seq: 0, startMs: 0, endMs: 1000, text: 'hi', language: 'en', isLyric: false };
+    const segment = {
+      seq: 0,
+      startMs: 0,
+      endMs: 1000,
+      text: 'hi',
+      language: 'en',
+      isLyric: false,
+      pauses: [{ startMs: 200, endMs: 500 }],
+    };
     await worker.$transaction(async (tx) => {
       await analysis.saveSegment(tx, jobId, segment);
-      await analysis.saveSegment(tx, jobId, segment);
+      // A second write, with nothing measured, keeps the column NULL.
+      await analysis.saveSegment(tx, jobId, { ...segment, pauses: null });
       await analysis.findSegment(tx, jobId, 0);
       await analysis.setSegmentText(tx, jobId, 0, 'hello');
       await analysis.removeSegment(tx, jobId, 1);

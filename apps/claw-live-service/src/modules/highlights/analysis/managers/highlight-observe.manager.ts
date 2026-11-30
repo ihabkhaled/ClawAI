@@ -20,6 +20,7 @@ import {
   HIGHLIGHT_OBSERVE_DEADLINE_MS,
 } from '../constants/highlight-analysis.constants';
 import { HIGHLIGHT_DETECT_RADIUS_SECONDS } from '../constants/highlight-signal-detect.constants';
+import { highlightSentenceLines } from '../../contracts/utilities/highlight-sentence.utility';
 import { HighlightAnalysisRepository } from '../repositories/highlight-analysis.repository';
 import {
   highlightAnalysisBlockSchema,
@@ -206,10 +207,12 @@ export class HighlightObserveManager {
       categories: ctx.job.categories,
       userNote: ctx.job.userNote,
       brief: ctx.job.contextBrief,
-      speech: await this.repository.listSpeech(ctx.job.id, {
-        startMs: block.startSec * 1_000,
-        endMs: block.endSec * 1_000,
-      }),
+      speech: highlightSentenceLines(
+        await this.repository.listSpeech(ctx.job.id, {
+          startMs: block.startSec * 1_000,
+          endMs: block.endSec * 1_000,
+        }),
+      ),
       hints: detectHighlightSignalEvents(signals, block.startSec, block.endSec),
     };
   }

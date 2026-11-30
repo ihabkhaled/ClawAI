@@ -16,6 +16,7 @@ import type {
   HighlightCandidateEvidence,
 } from '../../contracts/schemas/highlight-candidate.schema';
 import type { HighlightSignalSecond } from '../../contracts/types/highlight-signal.types';
+import type { HighlightSpeechSegment } from '../../contracts/types/highlight-speech.types';
 import type { HighlightDropReason } from '../enums/highlight-drop-reason.enum';
 import type {
   highlightJudgeEnvelopeSchema,
@@ -64,37 +65,42 @@ export type HighlightSeedCluster = {
   members: HighlightSeed[];
 };
 
-/** What the cut rules read: the pauses and cuts SCAN measured and the transcript lines. */
+/** What the cut rules read: where somebody speaks, the outro and the measured signals. */
 export type HighlightTimeline = {
   durationMs: number;
   silentSeconds: ReadonlySet<number>;
   cutSeconds: ReadonlySet<number>;
-  speech: readonly HighlightSpeechLine[];
+  /** Stretches of speech with no clean place inside, in time order. */
+  speech: readonly HighlightSpan[];
+  /** Outro, sponsor and call-to-action parts no clip may touch. */
+  promos: readonly HighlightSpan[];
 };
 
 export type HighlightTimelineSources = {
   durationMs: number;
   signals: readonly HighlightSignalSecond[];
-  speech: readonly HighlightSpeechLine[];
+  speech: readonly HighlightSpeechSegment[];
 };
 
+/** A place a clip may be cut, and what choosing it costs. `clean` means measured. */
 export type HighlightEdgePoint = {
   ms: number;
-  weight: number;
-};
-
-export type HighlightEdgeSearch = {
-  points: readonly HighlightEdgePoint[];
-  targetMs: number;
-  fromMs: number;
-  toMs: number;
-  /** A point later than the target (a start) or earlier (an end) cuts into the moment. */
-  intoMomentWhenLater: boolean;
-};
-
-export type HighlightEdge = {
-  ms: number;
+  penaltyMs: number;
   clean: boolean;
+};
+
+export type HighlightPair = {
+  start: HighlightEdgePoint;
+  end: HighlightEdgePoint;
+};
+
+export type HighlightPairSearch = {
+  starts: readonly HighlightEdgePoint[];
+  ends: readonly HighlightEdgePoint[];
+  /** Where the clip would be cut with no places to choose from. */
+  aim: HighlightSpan;
+  request: HighlightCutRequest;
+  allowed: (span: HighlightSpan) => boolean;
 };
 
 export type HighlightCutRequest = {
@@ -107,15 +113,16 @@ export type HighlightCutRequest = {
 
 export type HighlightCut = HighlightSpan & {
   boundary: HighlightBoundaryQuality;
+  /** An edge falls inside speech: no clean pair fitted. Such a cut gives way to any clean one. */
+  midSpeech: boolean;
 };
 
 /** A moment one window proposes, already cut to the user's clip length. */
-export type HighlightProposal = HighlightSpan & {
+export type HighlightProposal = HighlightCut & {
   payoffMs: number;
   score: number;
   category: HighlightCategory;
   reason: string;
-  boundary: HighlightBoundaryQuality;
   evidence: HighlightCandidateEvidence;
 };
 

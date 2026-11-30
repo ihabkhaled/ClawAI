@@ -30,6 +30,9 @@ A clip always offers download, title, description and one comma-separated tags s
 URL under `/api/v1/highlights/media/` is played or downloaded (`resolveHighlightMediaUrl`), one player at a time.
 Model, research and server text is rendered as text with a resolved direction, never HTML.
 
+"Best first" sorts by the server's rank, which follows the score (2026-11-30). Model names (the pick chips, "Judged
+by", each judge's vote and a refused pick) are shown without the catalog's `models/` prefix (`highlightModelName`).
+
 ## YouTube upload
 
 - Offered only when `youtubeUpload === AVAILABLE`, never for a YouTube link.

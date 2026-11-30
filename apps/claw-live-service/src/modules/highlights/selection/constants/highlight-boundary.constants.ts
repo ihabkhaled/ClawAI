@@ -1,26 +1,33 @@
-// Where a clip may be cut (06-selection.md, step 5). A cut is clean on a pause or a scene change;
-// when none is near, the time is kept and the boundary is HARD.
+// Where a clip may be cut (06-selection.md, step 5). A clean cut is between two sentences of the
+// transcript, or on a measured pause or scene change where nobody is speaking. Never inside speech
+// while another place fits the wanted length.
 
 /** The setup is taken this long before the observed moment starts. */
 export const HIGHLIGHT_SETUP_LEAD_MS = 2_000;
-export const HIGHLIGHT_START_SEARCH_BEFORE_MS = 4_000;
-export const HIGHLIGHT_START_SEARCH_AFTER_MS = 1_500;
-/** A clip never starts later than this before its payoff. */
+/** A clip is aimed to start at least this long before its payoff and end this long after it. */
 export const HIGHLIGHT_START_BEFORE_PAYOFF_MS = 3_000;
-export const HIGHLIGHT_END_SEARCH_BEFORE_MS = 1_000;
-export const HIGHLIGHT_END_SEARCH_AFTER_MS = 5_000;
-/** A clip never ends earlier than this after its payoff. */
 export const HIGHLIGHT_END_AFTER_PAYOFF_MS = 2_000;
+/** Closer to the payoff than this on either side is a poor cut, though still a clean one. */
+export const HIGHLIGHT_PAYOFF_MARGIN_MS = 1_000;
+export const HIGHLIGHT_PENALTY_NEAR_PAYOFF_MS = 4_000;
 
 export const HIGHLIGHT_LEAD_PAD_MS = 150;
 export const HIGHLIGHT_TAIL_PAD_MS = 300;
-/** A gap between two transcript lines this long is a pause. */
-export const HIGHLIGHT_SPEECH_PAUSE_MS = 300;
 
-export const HIGHLIGHT_WEIGHT_SPEECH_EDGE = 1;
-export const HIGHLIGHT_WEIGHT_CUT_IN_SILENCE = 0.9;
-export const HIGHLIGHT_WEIGHT_SILENCE = 0.7;
-export const HIGHLIGHT_WEIGHT_CUT_NO_SPEECH = 0.6;
-export const HIGHLIGHT_PENALTY_PER_SECOND_MOVED = 0.1;
-/** Cutting into the moment costs more than adding to it. */
-export const HIGHLIGHT_PENALTY_INTO_MOMENT = 0.2;
+/**
+ * What a place costs, in milliseconds of distance from where the clip was aimed: a second that cuts
+ * into the moment counts twice, and adding after the moment is a little cheaper than before it.
+ */
+export const HIGHLIGHT_COST_INTO_MOMENT = 2;
+export const HIGHLIGHT_COST_EARLIER_START = 1;
+export const HIGHLIGHT_COST_LATER_END = 0.8;
+/** A scene change or a silence outside speech is clean, but a sentence boundary is better. */
+export const HIGHLIGHT_PENALTY_SIGNAL_POINT_MS = 500;
+/** The aimed second itself, when nobody speaks there: not mid-sentence, but not measured. */
+export const HIGHLIGHT_PENALTY_FREE_POINT_MS = 6_000;
+
+/** A judge's suggested edge moves only to a clean place this close to what it asked for. */
+export const HIGHLIGHT_MOVE_SEARCH_MS = 2_500;
+
+/** A cut may touch an outro or sponsor sentence by this much (its time is an estimate). */
+export const HIGHLIGHT_PROMO_TOLERANCE_MS = 200;

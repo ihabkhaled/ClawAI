@@ -226,6 +226,12 @@ export function proposeHighlightWindow(material: HighlightWindowMaterial): Highl
       return peak >= window.ownFromMs && peak < window.ownToMs;
     })
     .flatMap((cluster) => toProposal(cluster, material) ?? [])
-    .sort((first, second) => second.score - first.score || first.startMs - second.startMs)
+    .sort(
+      (first, second) =>
+        // A cut between sentences first, so a window's limit never keeps only cuts in speech.
+        Number(first.midSpeech) - Number(second.midSpeech) ||
+        second.score - first.score ||
+        first.startMs - second.startMs,
+    )
     .slice(0, HIGHLIGHT_CANDIDATE_MAX_PER_WINDOW);
 }

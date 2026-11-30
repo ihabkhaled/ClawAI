@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { baseLanguage } from '../../../../common/utilities/language.utility';
+import type { HighlightPause } from '../../contracts/types/highlight-speech.types';
 import { cleanHighlightText } from '../../research/utilities/highlight-untrusted-text.utility';
 import type { TranscribeReply } from '../../../processing/types/processing.types';
 import {
@@ -8,6 +9,7 @@ import {
   HIGHLIGHT_STT_COST_PREFIX,
   HIGHLIGHT_SUNG_LINE_MARK,
 } from '../constants/highlight-analysis.constants';
+import { stripHighlightClockStamps } from './highlight-clock-stamp.utility';
 import type {
   HighlightAudioChunk,
   HighlightTranscribeUnitResult,
@@ -22,8 +24,11 @@ export function toHighlightTranscribeResult(
   chunk: HighlightAudioChunk,
   reply: TranscribeReply,
   latencyMs: number,
+  pauses: HighlightPause[] | null,
 ): HighlightTranscribeUnitResult {
-  const text = reply.noSpeech ? '' : cleanHighlightText(reply.text, HIGHLIGHT_SEGMENT_MAX_CHARS);
+  const text = reply.noSpeech
+    ? ''
+    : stripHighlightClockStamps(cleanHighlightText(reply.text, HIGHLIGHT_SEGMENT_MAX_CHARS));
   return {
     seq: chunk.seq,
     startMs: chunk.startMs,
@@ -31,6 +36,7 @@ export function toHighlightTranscribeResult(
     text,
     language: baseLanguage(reply.language),
     isLyric: text.startsWith(HIGHLIGHT_SUNG_LINE_MARK),
+    pauses,
     cost: {
       key: `${HIGHLIGHT_STT_COST_PREFIX}:${jobId}:${String(chunk.seq)}:${randomUUID()}`,
       provider: reply.provider.slice(0, 64),

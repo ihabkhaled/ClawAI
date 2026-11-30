@@ -28,6 +28,8 @@ export const highlightProposalSchema = z.object({
   category: z.enum(HighlightCategory),
   reason: z.string().max(HIGHLIGHT_CANDIDATE_REASON_MAX_CHARS),
   boundary: z.enum(HighlightBoundaryQuality),
+  // A window result stored before cuts were checked against sentences has none.
+  midSpeech: z.boolean().default(false),
   evidence: highlightCandidateEvidenceSchema,
 });
 

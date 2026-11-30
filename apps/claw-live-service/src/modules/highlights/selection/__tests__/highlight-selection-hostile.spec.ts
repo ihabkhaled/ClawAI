@@ -26,6 +26,7 @@ import {
   toHighlightJudgeVotes,
 } from '../utilities/highlight-judge-reply.utility';
 import { highlightJudgePosition } from '../utilities/highlight-judge-plan.utility';
+import { highlightPromoSpans } from '../utilities/highlight-promo.utility';
 import { candidateOf, emptyTimeline, replyItem } from './support/highlight-selection-fixtures';
 
 const MEGABYTE = 1_048_576;
@@ -207,5 +208,21 @@ describe('selection and copy against hostile text', () => {
         }),
       ),
     ).toBeLessThan(BUDGET_MS * 3);
+  });
+
+  it('reads every sentence for an outro or a sponsor in time', () => {
+    const lines = PUMPS.flatMap((pump) =>
+      Array.from({ length: 200 }, (_u, index) => ({
+        startMs: index * 1_000,
+        endMs: index * 1_000 + 900,
+        text: pump.slice(0, 2_000),
+      })),
+    );
+    const bait = ['for more ', 'please ', 'subscribe to ', 'visit ', 'thank you ', 'اشترك ']
+      .map((piece) => piece.repeat(100))
+      .map((text) => ({ startMs: 0, endMs: 900, text }));
+    expect(timed(() => highlightPromoSpans([...bait, ...lines], 3_600_000))).toBeLessThan(
+      BUDGET_MS * 2,
+    );
   });
 });

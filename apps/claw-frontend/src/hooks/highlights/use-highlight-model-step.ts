@@ -5,6 +5,7 @@ import { useAvailableModels } from '@/hooks/chat/use-available-models';
 import { useParallelModelList } from '@/hooks/chat/use-parallel-model-list';
 import type { TranslateFunction } from '@/types';
 import type { HighlightFormPatch, UseHighlightModelStepResult } from '@/types/highlight.types';
+import { highlightModelName } from '@/utilities/highlight-format.utility';
 import {
   countHighlightVisionPicks,
   eligibleHighlightModelGroups,
@@ -48,10 +49,11 @@ export function useHighlightModelStep(
     itemContent: list.itemContent,
     selected: picks.map((pick) => ({
       ...pick,
-      label:
+      label: highlightModelName(
         groups
           .find((group) => group.provider === pick.provider)
           ?.models.find((model) => model.model === pick.model)?.displayName ?? pick.model,
+      ),
     })),
     visionCount: countHighlightVisionPicks(groups, picks),
     remove,

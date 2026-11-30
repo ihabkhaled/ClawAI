@@ -50,9 +50,14 @@ export function mergeHighlightProposals(
   clipCount: number,
 ): HighlightProposal[] {
   const size = highlightShortlistSize(clipCount);
-  const all = distinct(windows.flat());
+  const clean = windows.some((proposals) => proposals.some((item) => !item.midSpeech));
+  // A cut in speech is kept only when the whole video has no cut between sentences to offer.
+  const usable = clean
+    ? windows.map((proposals) => proposals.filter((item) => !item.midSpeech))
+    : windows;
+  const all = distinct(usable.flat());
   const surviving = new Set(all);
-  const leaders = windows
+  const leaders = usable
     .flatMap((proposals) => [...proposals].sort(byScore).find((item) => surviving.has(item)) ?? [])
     .sort(byScore)
     .slice(0, size);

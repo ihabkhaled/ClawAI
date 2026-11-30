@@ -25,6 +25,7 @@ import {
   isHighlightRepeatedText,
   isSameHighlightMoment,
 } from './highlight-moment.utility';
+import { compareHighlightScored } from './highlight-ranking.utility';
 
 /** Judges who said one of the two is the other again. */
 function calledSame(first: HighlightScoredCandidate, second: HighlightScoredCandidate): number {
@@ -120,5 +121,7 @@ export function pickHighlightClips(request: HighlightPickRequest): HighlightPick
       return !repeated;
     });
   }
-  return { chosen, duplicates };
+  // Variety decides which clips are taken; the ranks they get follow the score, so "Best first"
+  // never lists a lower score above a higher one.
+  return { chosen: chosen.sort(compareHighlightScored), duplicates };
 }
