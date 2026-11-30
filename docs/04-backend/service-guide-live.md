@@ -213,8 +213,9 @@ context, costs nothing. If research finds nothing, the card shows no facts and n
 Highlight Studio turns a long recorded video into highlight clips
 ([ADR-237](../13-adr/adr-237-highlight-studio.md), screens: [highlight-studio](../05-frontend/highlight-studio.md),
 public page: [flagship-features](../02-business-product/flagship-features.md) section 18). The routes, the engine and
-every stage are built. **The feature is seeded off and has never run end to end on a real video**; it was tested on
-fakes, with real ffmpeg and yt-dlp in the dev container, and the engine on a temporary Postgres database.
+every stage are built. **The feature is seeded off.** It first ran end to end on real videos on the local stack on
+2026-11-30 ("First real jobs" below); before that it was tested on fakes, with real ffmpeg and yt-dlp in the dev
+container, and the engine on a temporary Postgres database.
 
 The code is in `src/modules/highlights/`: 16 `@Global()` sub-modules (engine, realtime, jobs, policy, admin, retention,
 billing, models, media, analysis, research, selection, copy, render, delivery, youtube) that talk through `contracts/`
@@ -606,6 +607,41 @@ reservation.
 Not built: a juror proposal pass, a separate verify or rerank pass (neither is in the approved estimate), the upload
 ranking (`uploadRank`) and a platform category classifier. Flags, the frame check and `HARD` cuts decide which clips
 may upload by themselves.
+
+### First real jobs (2026-11-30, local stack, real providers)
+
+Five jobs ran to completion on NASA recordings of 4 to 5 minutes (one through archive.org in English, two through
+YouTube in Arabic and English), about 2.5 minutes each; one cancel, one `docker restart` and one `SIGKILL` mid-job, and
+one forced server failure. Evidence: [QA record](../qa-evidence/2026-11-30-highlight-real-video.md). There is **no
+file upload**: a source is always a link.
+
+Fixed because of them:
+
+| Defect                                                                                       | Fix                                                                   |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Captions showed a whole transcript chunk squeezed into its overlap with the clip             | `highlightSpeechWithin` keeps and times only the words inside the cut |
+| Judges and copy got every speech line cut at 300 characters, with words from outside the cut | Same function; `HIGHLIGHT_SPEECH_LINE_MAX_CHARS` is 1,000             |
+| A judge's reason claimed words said after the clip                                           | Speech before and after a candidate is labelled as not in it          |
+| The clip's "why" named internal candidate ids                                                | `highlightWhyWithoutIds`, and the prompt forbids it                   |
+
+What held: reservation and per-unit charges matched the estimate rules; analysis and each render were charged once
+across both restarts; a cancel charged the analyzed block and the judge calls already made; no hold stayed open; a job
+that failed with `HIGHLIGHT_DISK_UNAVAILABLE` did not count against the month; the sweeper removed a YouTube source
+and its frames once the retention time passed (forced by moving `source_expires_at` back).
+
+Still open (do not switch Free on before the first one is decided):
+
+- **Free cannot finish a job.** Processing and rendering cost 0, but the picks are paid from the wallet (a Free wallet
+  is empty, and `HIGHLIGHT_MODELS` is not on the free allowance), and chat's Free daily token quota (20,000) ran out
+  between JUDGE and COPY on a 5-minute video. Both pause as `CREDITS`, after the platform paid for the analysis. A
+  pause that is never resumed counts against the user's month.
+- **The job's figure is above the wallet debit** for any account that is not pay-as-you-go: auth discloses no settled
+  cost, so a pick counts at its reserved maximum (about 4 times the real cost on these picks). The screen now says
+  "up to". The approved maximum is used up just as fast.
+- **Cuts fall inside sentences.** With narration over music SCAN measures no pause, so most cuts were `HARD`, often
+  exactly the shortest length asked for, and an outro ("for more...") was picked as a clip.
+- The pick list shows models the estimate will refuse; "Judged by" shows catalog keys (`models/...`).
+- In the dev container `docker restart` does not reach node (PID 1 is npm), so a restarted job waits for its 60 s lease.
 
 ### QA
 

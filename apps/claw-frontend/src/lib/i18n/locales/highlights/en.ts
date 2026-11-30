@@ -14,7 +14,7 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     open: 'Open',
     untitled: 'Untitled video',
     clipsReady: '{ready} of {requested} clips ready',
-    spent: 'Spent {amount}',
+    spent: 'Spent up to {amount}',
     clipsDeletedOn: 'Clips are deleted on {date}',
     deleteTitle: 'Delete this job?',
     deleteDescription:
@@ -252,7 +252,7 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     activityTitle: 'Now:',
     researchTitle: 'What the research found',
     judgedBy: 'Judged by:',
-    spent: 'Spent {amount} of {cap} approved',
+    spent: 'Up to {amount} spent of {cap} approved',
     cancel: 'Cancel job',
     cancelTitle: 'Cancel this job?',
     cancelDescription:
@@ -260,7 +260,8 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     cancelConfirm: 'Stop the job',
     cancelError: 'The job could not be cancelled.',
     pausedTitle: 'The job is paused',
-    pausedCredits: 'There was not enough credit for the next step.',
+    pausedCredits:
+      'The next step needs more credit or your plan’s AI allowance. Add credit, or resume after the allowance resets.',
     pausedCap: 'The next step would pass the maximum you approved.',
     addCredit: 'Add credit',
     resumeAmountLabel: 'New approved maximum (USD)',

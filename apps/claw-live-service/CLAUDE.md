@@ -361,6 +361,14 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
 - **Disk budget:** `reserveDisk` takes `pg_advisory_xact_lock`; a job counts the larger of its reservation and its
   files; only unended jobs reserve. `removeJobFiles` succeeds where a volume is absent (the API container).
 
+- **A transcript line is a whole chunk, never a sentence (first real jobs, 2026-11-30).** It has no word timing and
+  runs to about 500 characters. Anything that wants the words of a time range (captions, clip copy, judges) goes
+  through `highlightSpeechWithin` (`contracts/utilities`): it places a word by its share of the line's characters and
+  keeps it when its middle is inside the range (measured against a video's official captions: median 0.8 s off, at
+  most 2 s over 38 lines). Never send or burn `line.text` for a range that does not hold the whole line: captions
+  showed sentences nobody says in the clip. Cap a speech line in a prompt with `HIGHLIGHT_SPEECH_LINE_MAX_CHARS`,
+  never a shorter limit (300 cut the end off most lines).
+
 ## Highlight Studio selection and copy (2026-11-29, work package 7: built, tested on fakes, no real model or Postgres)
 
 `highlights/selection` registers CANDIDATES and JUDGE, `highlights/copy` registers COPY: with them every stage has one
@@ -384,6 +392,9 @@ fake edges; keep it green when a stage's inputs or ports change.
 - **COPY** (`clip:R`, pick 0): the update is conditional on `editedByUser: false` and a live clip. Only a wallet or cap
   answer pauses. No link, address, @mention or angle bracket survives; tags are one string of at most 500 characters
   counted both as stored and as YouTube counts them.
+- **What a judge writes is read by the user.** The prompt keeps the clip's own speech (`SPEECH:`) apart from
+  `BEFORE THE CLIP, NOT IN IT:` and `AFTER THE CLIP, NOT IN IT:` (one list let a judge claim words said after the
+  clip), and `highlightWhyWithoutIds` cuts any clause naming a candidate id (`c04`) from `why`.
 - **Replay:** the judge and copy reply schemas accept their own output (no transform): the gateway validates a stored
   reply again.
 - **Flags, `verification` and `boundary` decide auto-upload** (see "Highlight Studio YouTube upload"). Changing what

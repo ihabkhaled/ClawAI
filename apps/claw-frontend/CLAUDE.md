@@ -63,6 +63,9 @@ directory of the build output that user owns, so Next.js can keep its fetch, ima
 it production logged `unhandledRejection: EACCES ... mkdir .next/cache` and cached nothing. Never widen the
 ownership to the server code (`chown -R`, `--chown`): `tools/__tests__/frontend-dockerfile-cache.test.mjs` fails.
 
+The runtime stage also runs `apt-get upgrade` and removes the bundled npm: it never runs there, and its libraries
+failed CI's image scan on 2026-11-30. Do not add a runtime step that needs `npm` or `npx`.
+
 ## Library Wrapping Rule
 
 Every third-party library MUST be wrapped in a dedicated module. Components, hooks, services, and repositories NEVER import third-party packages directly — they import the wrapper. If the library changes, only the wrapper file needs updating.

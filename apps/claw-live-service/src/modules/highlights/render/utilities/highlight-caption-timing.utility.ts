@@ -1,6 +1,7 @@
 import type { HighlightRenditionAspect } from '@claw/shared-types';
 
 import { baseLanguage, resolveSpokenLanguage } from '../../../../common/utilities/language.utility';
+import { highlightSpeechWithin } from '../../contracts/utilities/highlight-speech-window.utility';
 import {
   HIGHLIGHT_CAPTION_LINES_PER_CUE,
   HIGHLIGHT_CAPTION_MAX_CLIP_CHARS,
@@ -19,8 +20,9 @@ import { highlightCaptionText } from './highlight-caption-sanitize.utility';
 import { highlightCaptionLineLimit, wrapHighlightCaption } from './highlight-caption-wrap.utility';
 
 /**
- * The clip's phrases from the transcript lines that overlap it: cleaned, timed from the start of
- * the clip, in order and never overlapping (a line ends where the next one starts).
+ * The clip's phrases from the transcript lines that overlap it: cleaned, cut to the words spoken
+ * inside the clip, timed from its start, in order and never overlapping (a phrase ends where the
+ * next one starts).
  */
 export function highlightClipPhrases(
   lines: readonly HighlightTranscriptLine[],
@@ -33,9 +35,16 @@ export function highlightClipPhrases(
   let previousLanguage: string | null = null;
   let characterCount = 0;
   for (const line of sorted) {
-    const startMs = Math.max(0, line.startMs - cut.startMs);
-    const endMs = Math.min(cut.durationMs, line.endMs - cut.startMs);
-    const text = highlightCaptionText(line.text);
+    // A line is a chunk of up to 29 s: only the words spoken inside the cut are shown.
+    const spoken = highlightSpeechWithin(
+      { startMs: line.startMs, endMs: line.endMs, text: highlightCaptionText(line.text) },
+      cut.startMs,
+      cut.startMs + cut.durationMs,
+    );
+    if (spoken === null) continue;
+    const startMs = spoken.startMs - cut.startMs;
+    const endMs = spoken.endMs - cut.startMs;
+    const { text } = spoken;
     if (endMs - startMs < HIGHLIGHT_CAPTION_MIN_PHRASE_MS || text === '') continue;
     characterCount += text.length;
     if (characterCount > HIGHLIGHT_CAPTION_MAX_CLIP_CHARS) break;

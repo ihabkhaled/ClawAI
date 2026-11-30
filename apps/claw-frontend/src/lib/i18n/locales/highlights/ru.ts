@@ -15,7 +15,7 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     open: 'Открыть',
     untitled: 'Видео без названия',
     clipsReady: 'Готово клипов: {ready} из {requested}',
-    spent: 'Потрачено: {amount}',
+    spent: 'Потрачено: не больше {amount}',
     clipsDeletedOn: 'Клипы будут удалены {date}',
     deleteTitle: 'Удалить эту задачу?',
     deleteDescription:
@@ -251,7 +251,7 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     activityTitle: 'Сейчас:',
     researchTitle: 'Что нашёл поиск',
     judgedBy: 'Судят:',
-    spent: 'Потрачено {amount} из разрешённых {cap}',
+    spent: 'Потрачено не больше {amount} из разрешённых {cap}',
     cancel: 'Отменить задачу',
     cancelTitle: 'Отменить эту задачу?',
     cancelDescription:
@@ -259,7 +259,8 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     cancelConfirm: 'Остановить задачу',
     cancelError: 'Не удалось отменить задачу.',
     pausedTitle: 'Задача приостановлена',
-    pausedCredits: 'Не хватило средств на следующий шаг.',
+    pausedCredits:
+      'Для следующего шага нужны средства на счёте или лимит ИИ по вашему тарифу. Пополните счёт или продолжите после обновления лимита.',
     pausedCap: 'Следующий шаг превысил бы разрешённый вами максимум.',
     addCredit: 'Пополнить баланс',
     resumeAmountLabel: 'Новый разрешённый максимум (USD)',

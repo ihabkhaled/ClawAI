@@ -19,7 +19,7 @@
 
 import { spawnSync } from 'node:child_process';
 import console from 'node:console';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:https';
 import { tmpdir } from 'node:os';
@@ -34,7 +34,7 @@ import { repoPath } from '../../tools/lib/repo.mjs';
 const IMAGE = process.env.HIGHLIGHT_PROOF_IMAGE ?? 'claw-live-service:latest';
 const PREFIX = `hlproof-${randomBytes(3).toString('hex')}`;
 const APP = '/app/apps/claw-live-service';
-const HOST_PORT = 39_000 + (randomBytes(1)[0] % 200);
+const HOST_PORT = 39_000 + randomInt(200);
 const STAND_IN_EXTRA_PORTS = [80, 443];
 // A probe closes as soon as it is connected: without an error handler the first reset would end the listener
 // and every later "blocked" would only mean "nobody is there".

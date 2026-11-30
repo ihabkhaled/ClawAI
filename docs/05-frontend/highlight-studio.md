@@ -1,7 +1,8 @@
 # Highlight Studio in the frontend
 
-Built 2026-11-29 and 2026-11-30, tested with component, hook and utility tests. **No browser run and no live backend
-yet.** The feature is seeded off. Decision: [ADR-237](../13-adr/adr-237-highlight-studio.md). Backend:
+Built 2026-11-29 and 2026-11-30, tested with component, hook and utility tests, and on 2026-11-30 driven headless
+against the local stack with real jobs at 1440, 768 and 390 px and in Arabic
+([QA record](../qa-evidence/2026-11-30-highlight-real-video.md)). The feature is seeded off. Decision: [ADR-237](../13-adr/adr-237-highlight-studio.md). Backend:
 [service-guide-live](../04-backend/service-guide-live.md).
 
 ## Routes
@@ -43,6 +44,16 @@ Model, research and server text is rendered as text with a resolved direction, n
   below 100% (`HIGHLIGHT_UPLOAD_ALL_SENT_PERCENT`: from there the server answers 409). Every action, also a refused one,
   reloads the clips, so a stale row corrects itself (`canRetryHighlightPublication`, `canCancelHighlightPublication`,
   `canChangeHighlightVisibility`).
+
+## Money and pauses
+
+- The job figure is an **upper bound**: "Up to {amount} spent". A picked model's real cost is disclosed to
+  live-service only for a pay-as-you-go account; for every other account the call counts at its reserved maximum,
+  so the wallet is debited that much or less (first real jobs: $0.31 shown, $0.26 debited; $0.064 shown, $0.015
+  debited). Do not write "spent {amount}" without "up to" until live-service knows the settled cost.
+- A `CREDITS` pause also covers a used-up plan AI allowance (chat answers `QUOTA_*`), so the panel names both.
+  Adding credit does not lift a daily token limit.
+- A paused job never says that work continues.
 
 ## Errors and live updates
 

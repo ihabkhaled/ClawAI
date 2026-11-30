@@ -18,7 +18,7 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     open: 'Ouvrir',
     untitled: 'Vidéo sans titre',
     clipsReady: '{ready} extraits prêts sur {requested}',
-    spent: 'Dépensé : {amount}',
+    spent: 'Dépensé : au plus {amount}',
     clipsDeletedOn: 'Les extraits sont supprimés le {date}',
     deleteTitle: 'Supprimer ce traitement ?',
     deleteDescription:
@@ -258,7 +258,7 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     activityTitle: 'En ce moment :',
     researchTitle: 'Résultats de la recherche',
     judgedBy: 'Jugé par :',
-    spent: '{amount} dépensés sur {cap} autorisés',
+    spent: 'Au plus {amount} dépensés sur {cap} autorisés',
     cancel: 'Annuler le traitement',
     cancelTitle: 'Annuler ce traitement ?',
     cancelDescription:
@@ -266,7 +266,8 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     cancelConfirm: 'Arrêter le traitement',
     cancelError: 'Impossible d’annuler le traitement.',
     pausedTitle: 'Le traitement est en pause',
-    pausedCredits: 'Le crédit ne suffisait pas pour l’étape suivante.',
+    pausedCredits:
+      'L’étape suivante demande plus de crédit ou de quota IA de votre forfait. Ajoutez du crédit, ou reprenez quand le quota est renouvelé.',
     pausedCap: 'L’étape suivante dépasserait le maximum que vous avez autorisé.',
     addCredit: 'Ajouter du crédit',
     resumeAmountLabel: 'Nouveau maximum autorisé (USD)',

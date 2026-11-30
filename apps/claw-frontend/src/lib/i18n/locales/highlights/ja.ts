@@ -14,7 +14,7 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     open: '開く',
     untitled: '無題の動画',
     clipsReady: 'クリップ {requested} 本中 {ready} 本が完成',
-    spent: '利用額 {amount}',
+    spent: '利用額 最大 {amount}',
     clipsDeletedOn: 'クリップは {date} に削除されます',
     deleteTitle: 'このジョブを削除しますか？',
     deleteDescription:
@@ -250,7 +250,7 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     activityTitle: '現在：',
     researchTitle: '調査でわかったこと',
     judgedBy: '審査モデル：',
-    spent: '承認額 {cap} のうち {amount} を利用',
+    spent: '承認額 {cap} のうち最大 {amount} を利用',
     cancel: 'ジョブをキャンセル',
     cancelTitle: 'このジョブをキャンセルしますか？',
     cancelDescription:
@@ -258,7 +258,8 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     cancelConfirm: 'ジョブを停止',
     cancelError: 'ジョブをキャンセルできませんでした。',
     pausedTitle: 'ジョブは一時停止中です',
-    pausedCredits: '次の手順に必要なクレジットが不足していました。',
+    pausedCredits:
+      '次の手順にはクレジットか、プランの AI 利用枠がさらに必要です。クレジットを追加するか、利用枠がリセットされてから再開してください。',
     pausedCap: '次の手順は承認した上限額を超えます。',
     addCredit: 'クレジットを追加',
     resumeAmountLabel: '新しい承認上限額（USD）',

@@ -2,6 +2,8 @@
 // title and the research brief, all cleaned and inside the data block. A fact newer than the video
 // (afterUpload or BREAKING) never reaches a title. No address is part of the material.
 
+import { HIGHLIGHT_SPEECH_LINE_MAX_CHARS } from '../../contracts/constants/highlight-speech.constants';
+import { highlightSpeechWithin } from '../../contracts/utilities/highlight-speech-window.utility';
 import { streamDataBlock } from '../../../processing/utilities/stream-prompt.utility';
 import type { HighlightResearchBrief } from '../../contracts/schemas/highlight-research-brief.schema';
 import { cleanHighlightText } from '../../research/utilities/highlight-untrusted-text.utility';
@@ -80,9 +82,21 @@ export function buildHighlightCopyPrompt(input: HighlightCopyPromptInput): strin
   const room = Math.max(0, highlightCopyUserBudget() - head.length - facts.length - 100);
   const range = { startMs: input.startMs, endMs: input.endMs };
   const speech = fitHighlightLines(
-    input.material.speech
-      .filter((line) => line.startMs < range.endMs && line.endMs > range.startMs)
-      .map((line) => cleanHighlightText(line.text, HIGHLIGHT_COPY_REQUEST_LINE_MAX_CHARS)),
+    // Only what the clip itself says: the title and description must not describe anything else.
+    input.material.speech.flatMap((line) => {
+      // Overlap first: cleaning every line of a six-hour video is too slow.
+      if (line.startMs >= range.endMs || line.endMs <= range.startMs) return [];
+      const spoken = highlightSpeechWithin(
+        {
+          startMs: line.startMs,
+          endMs: line.endMs,
+          text: cleanHighlightText(line.text, HIGHLIGHT_SPEECH_LINE_MAX_CHARS),
+        },
+        range.startMs,
+        range.endMs,
+      );
+      return spoken === null ? [] : [spoken.text];
+    }),
     Math.floor(room * HIGHLIGHT_COPY_SPEECH_SHARE),
   );
   const notes = fitHighlightLines(

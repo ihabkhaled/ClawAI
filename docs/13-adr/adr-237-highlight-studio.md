@@ -1,7 +1,7 @@
 # ADR-237: Highlight Studio turns a long recorded video into clips, on live-service, fail closed
 
-- Status: Accepted (2026-11-30). Built and tested on fakes and real tools in the dev container; **not live**. The
-  policy is seeded with `featureEnabled: false`. The open items below block switching it on.
+- Status: Accepted (2026-11-30). Built and tested on fakes and real tools in the dev container, then with real jobs on the
+  local stack (2026-11-30); **not live**. The policy is seeded with `featureEnabled: false`. The open items below block switching it on.
 - Owner request: a long video in, short clips out, each with a recommended title, description and one comma-separated
   tags string in the user's language, always downloadable; optional upload to the user's own YouTube channel, never for
   a YouTube-link source.
@@ -102,6 +102,11 @@ flight and the worker keeps its lease, that request id's reservation stays open 
 retries fail (money stays bounded; a deploy recreates both and releases leases). One live-service replica is
 assumed for the in-flight join.
 
+**First real jobs (2026-11-30).** The pipeline completed on real recordings with real models. Captions, judge and copy
+speech and the shown "why" were wrong and are fixed. Open before switching on: how a Free account pays its picks
+(it cannot finish a job today), and cuts that fall inside sentences. See "First real jobs" in the
+[service guide](../04-backend/service-guide-live.md).
+
 ## Alternatives rejected
 
 - A new service: another database, queue and deploy unit for work that reuses Live's source, speech and billing code.
@@ -132,5 +137,5 @@ assumed for the in-flight join.
   Google's 30-day refresh rule for stored video ids, automatic refunds (v1 is an admin credit).
 - Production runs two more small containers of the same image (the relay and the egress proxy). Either one down
   stops Highlight jobs, never Live Intelligence.
-- **Open before enabling:** real-video, real-model, real-Google and browser runs.
+- **Open before enabling:** the Free-plan decision above, a real-Google run, and a real job longer than 5 minutes.
 - Reversal: `featureEnabled: false` or the kill switch. The schema is additive.

@@ -15,7 +15,7 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     open: 'Öffnen',
     untitled: 'Video ohne Titel',
     clipsReady: '{ready} von {requested} Clips fertig',
-    spent: '{amount} ausgegeben',
+    spent: 'Bis zu {amount} ausgegeben',
     clipsDeletedOn: 'Clips werden am {date} gelöscht',
     deleteTitle: 'Diesen Auftrag löschen?',
     deleteDescription:
@@ -254,7 +254,7 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     activityTitle: 'Gerade:',
     researchTitle: 'Ergebnisse der Recherche',
     judgedBy: 'Bewertet von:',
-    spent: '{amount} von genehmigten {cap} ausgegeben',
+    spent: 'Bis zu {amount} von genehmigten {cap} ausgegeben',
     cancel: 'Auftrag abbrechen',
     cancelTitle: 'Diesen Auftrag abbrechen?',
     cancelDescription:
@@ -262,7 +262,8 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     cancelConfirm: 'Auftrag stoppen',
     cancelError: 'Der Auftrag konnte nicht abgebrochen werden.',
     pausedTitle: 'Der Auftrag ist pausiert',
-    pausedCredits: 'Das Guthaben reichte nicht für den nächsten Schritt.',
+    pausedCredits:
+      'Für den nächsten Schritt fehlt Guthaben oder KI-Kontingent deines Tarifs. Lade Guthaben auf oder setze fort, sobald das Kontingent erneuert ist.',
     pausedCap: 'Der nächste Schritt würde dein genehmigtes Maximum überschreiten.',
     addCredit: 'Guthaben aufladen',
     resumeAmountLabel: 'Neues genehmigtes Maximum (USD)',

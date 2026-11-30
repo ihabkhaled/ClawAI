@@ -5,6 +5,8 @@
 
 import { type HighlightCategory, type Locale } from '@claw/shared-types';
 
+import { HIGHLIGHT_SPEECH_LINE_MAX_CHARS } from '../../contracts/constants/highlight-speech.constants';
+import { highlightSpeechWithin } from '../../contracts/utilities/highlight-speech-window.utility';
 import { streamDataBlock } from '../../../processing/utilities/stream-prompt.utility';
 import type { HighlightResearchBrief } from '../../contracts/schemas/highlight-research-brief.schema';
 import { highlightObservationEventSchema } from '../../contracts/schemas/highlight-observation-event.schema';
@@ -29,6 +31,8 @@ import {
 } from '../constants/highlight-judge.constants';
 import {
   HIGHLIGHT_CATEGORY_DEFINITIONS,
+  HIGHLIGHT_JUDGE_AFTER_LINE,
+  HIGHLIGHT_JUDGE_BEFORE_LINE,
   HIGHLIGHT_JUDGE_CANDIDATE_LINE,
   HIGHLIGHT_JUDGE_CATEGORY_LINE,
   HIGHLIGHT_JUDGE_LANGUAGE_LINE,
@@ -87,10 +91,22 @@ function overlaps(item: HighlightSpan, range: HighlightSpan): boolean {
   return item.startMs < range.endMs && item.endMs > range.startMs;
 }
 
+/** The speech inside the range only: a transcript line is a long chunk that may start before it. */
 function speechLines(material: HighlightJudgeMaterial, range: HighlightSpan): string[] {
   return material.speech
     .filter((item) => overlaps(item, range))
-    .map((item) => `[${second(item.startMs)}] ${promptLine(item.text)}`);
+    .flatMap((item) => {
+      const spoken = highlightSpeechWithin(
+        {
+          startMs: item.startMs,
+          endMs: item.endMs,
+          text: cleanHighlightText(item.text, HIGHLIGHT_SPEECH_LINE_MAX_CHARS),
+        },
+        range.startMs,
+        range.endMs,
+      );
+      return spoken === null ? [] : [`[${second(spoken.startMs)}] ${spoken.text}`];
+    });
 }
 
 /** True when a stored event's own numbers put it in the range. */
@@ -147,15 +163,25 @@ function candidateBlock(
   };
   const head = `${HIGHLIGHT_JUDGE_CANDIDATE_LINE} ${candidate.candidateKey}: clip is seconds ${second(candidate.startMs)} to ${second(candidate.endMs)}`;
   const room = Math.max(0, maxChars - head.length - 40);
-  const speech = fitHighlightLines(
-    speechLines(material, range),
-    Math.floor(room * HIGHLIGHT_JUDGE_SPEECH_SHARE),
-  );
+  const speechRoom = Math.floor(room * HIGHLIGHT_JUDGE_SPEECH_SHARE);
+  // The clip's own words first: what is around it only gets the room they leave.
+  const speech = fitHighlightLines(speechLines(material, candidate), speechRoom);
+  const aroundRoom = Math.floor(Math.max(0, speechRoom - speech.length) / 2);
+  const around = (label: string, span: HighlightSpan): string[] => {
+    const heard = fitHighlightLines(speechLines(material, span), aroundRoom);
+    return heard === '' ? [] : [label, heard];
+  };
+  const spoken = [
+    'SPEECH:',
+    speech || '(no speech)',
+    ...around(HIGHLIGHT_JUDGE_BEFORE_LINE, { startMs: range.startMs, endMs: candidate.startMs }),
+    ...around(HIGHLIGHT_JUDGE_AFTER_LINE, { startMs: candidate.endMs, endMs: range.endMs }),
+  ].join('\n');
   const seen = fitHighlightLines(
     highlightSeenLines(material, range),
-    Math.max(0, room - speech.length),
+    Math.max(0, room - spoken.length),
   );
-  return [head, 'SPEECH:', speech || '(no speech)', 'NOTES:', seen || '(none)'].join('\n');
+  return [head, spoken, 'NOTES:', seen || '(none)'].join('\n');
 }
 
 /** The name a model is asked to write in. */

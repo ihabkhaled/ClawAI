@@ -14,7 +14,7 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     open: 'باز کردن',
     untitled: 'ویدیوی بی‌عنوان',
     clipsReady: '{ready} از {requested} کلیپ آماده است',
-    spent: 'هزینه‌شده: {amount}',
+    spent: 'هزینه‌شده: حداکثر {amount}',
     clipsDeletedOn: 'کلیپ‌ها در {date} پاک می‌شوند',
     deleteTitle: 'این کار حذف شود؟',
     deleteDescription:
@@ -247,7 +247,7 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     activityTitle: 'اکنون:',
     researchTitle: 'یافته‌های پژوهش',
     judgedBy: 'داوری با:',
-    spent: '{amount} از {cap} تأییدشده هزینه شد',
+    spent: 'حداکثر {amount} از {cap} تأییدشده هزینه شد',
     cancel: 'لغو کار',
     cancelTitle: 'این کار لغو شود؟',
     cancelDescription:
@@ -255,7 +255,8 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     cancelConfirm: 'کار را متوقف کن',
     cancelError: 'لغو کار انجام نشد.',
     pausedTitle: 'کار موقتاً متوقف است',
-    pausedCredits: 'اعتبار برای گام بعد کافی نبود.',
+    pausedCredits:
+      'گام بعد به اعتبار بیشتر یا سهمیهٔ هوش مصنوعی طرح شما نیاز دارد. اعتبار اضافه کنید، یا پس از تازه شدن سهمیه ادامه دهید.',
     pausedCap: 'گام بعد از سقف تأییدشدهٔ شما بیشتر می‌شد.',
     addCredit: 'افزودن اعتبار',
     resumeAmountLabel: 'سقف تأییدشدهٔ جدید (دلار)',

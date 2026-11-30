@@ -1,16 +1,18 @@
-import { createHmac } from 'node:crypto';
+import { hkdfSync } from 'node:crypto';
 
 import {
-  HIGHLIGHT_WORKER_DB_PASSWORD_LABEL,
+  HIGHLIGHT_WORKER_DB_DERIVATION_INFO,
   HIGHLIGHT_WORKER_DB_ROLE,
 } from '../constants/highlight-worker-access.constants';
 
 /**
- * The restricted role's password: an HMAC of the worker token, so one secret serves both and no
- * second value can drift. Both containers that hold the token compute the same one.
+ * The restricted role's password: derived from the worker token with HKDF, so one secret serves both and
+ * no second value can drift. Both containers that hold the token compute the same one. The token is 256
+ * random bits, so this is key derivation, not the hashing of a password somebody chose.
  */
 export function deriveHighlightWorkerDbPassword(workerToken: string): string {
-  return createHmac('sha256', workerToken).update(HIGHLIGHT_WORKER_DB_PASSWORD_LABEL).digest('hex');
+  const key = hkdfSync('sha256', workerToken, '', HIGHLIGHT_WORKER_DB_DERIVATION_INFO, 32);
+  return Buffer.from(key).toString('hex');
 }
 
 /**

@@ -114,8 +114,12 @@ RUN npm run build
 FROM base AS runner
 # The compose healthcheck is `wget`, which bookworm-slim does not ship (Alpine's busybox did).
 # Without it the container serves traffic but is marked unhealthy and every deploy rolls back.
-RUN apt-get update && apt-get install -y --no-install-recommends wget \
-  && rm -rf /var/lib/apt/lists/*
+# `upgrade` takes the Debian security updates the base image does not have yet. The server runs `node` only, so
+# the bundled npm goes: it carries its own libraries, which failed CI's image scan on 2026-11-30.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+  && apt-get install -y --no-install-recommends wget \
+  && rm -rf /var/lib/apt/lists/* \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 ENV NODE_ENV=production
 
 RUN addgroup --system --gid 1001 nextjs
@@ -130,7 +134,8 @@ COPY --from=builder /app/apps/claw-frontend/public ./apps/claw-frontend/public
 
 # Next.js writes its fetch, image and ISR cache here at runtime. It is the only directory of the build
 # output the unprivileged user may write; the server code stays read-only.
-RUN mkdir -p ./apps/claw-frontend/.next/cache \n  && chown nextjs:nextjs ./apps/claw-frontend/.next/cache
+RUN mkdir -p ./apps/claw-frontend/.next/cache \
+  && chown nextjs:nextjs ./apps/claw-frontend/.next/cache
 
 USER nextjs
 EXPOSE 3000

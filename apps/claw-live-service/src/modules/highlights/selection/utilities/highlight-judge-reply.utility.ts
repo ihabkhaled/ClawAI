@@ -28,6 +28,7 @@ import type {
   HighlightJudgeVote,
   HighlightStoredCandidate,
 } from '../types/highlight-selection.types';
+import { highlightWhyWithoutIds } from './highlight-judge-why.utility';
 
 function whole(score: number): number {
   return Math.round(score);
@@ -66,7 +67,10 @@ function toVote(
     Object.fromEntries(context.allowed.map((value) => [value, value])),
     item.category ?? '',
   );
-  const why = cleanHighlightText(item.why, HIGHLIGHT_VOTE_MAX_WHY_CHARS);
+  const why = highlightWhyWithoutIds(
+    cleanHighlightText(item.why, HIGHLIGHT_VOTE_MAX_WHY_CHARS),
+    context.batch.keys(),
+  );
   const duplicate = item.duplicateOf;
   const knownDuplicate =
     duplicate !== null && duplicate !== candidate.candidateKey && context.batch.has(duplicate);

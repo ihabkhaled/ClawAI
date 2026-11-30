@@ -264,10 +264,11 @@ async function request(method, route, { body, headers = {}, auth = true } = {}) 
       }
       const text = await res.text();
       const code = errorCode(res.status, text);
-      // A 502 or 503 is a restarting container, unless the body carries a Highlight refusal
-      // (HIGHLIGHT_DISK_UNAVAILABLE, a tool that is down): that answer is the result, not a retry.
+      // A 502 or 503 is a restarting container and a bare 429 is a route throttle (probes: 6 a
+      // minute), unless the body carries a Highlight refusal (HIGHLIGHT_DISK_UNAVAILABLE, a plan
+      // limit): that answer is the result, not a retry.
       if (
-        (res.status === 502 || res.status === 503) &&
+        (res.status === 429 || res.status === 502 || res.status === 503) &&
         attempt < RETRIES &&
         !isHighlightCode(code)
       ) {

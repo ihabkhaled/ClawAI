@@ -17,7 +17,7 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     open: 'Apri',
     untitled: 'Video senza titolo',
     clipsReady: '{ready} clip pronte su {requested}',
-    spent: 'Speso: {amount}',
+    spent: 'Speso: al massimo {amount}',
     clipsDeletedOn: 'Le clip vengono eliminate il {date}',
     deleteTitle: 'Eliminare questo lavoro?',
     deleteDescription:
@@ -258,7 +258,7 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     activityTitle: 'Adesso:',
     researchTitle: 'Cosa ha trovato la ricerca',
     judgedBy: 'Giudicato da:',
-    spent: 'Spesi {amount} su {cap} autorizzati',
+    spent: 'Spesi al massimo {amount} su {cap} autorizzati',
     cancel: 'Annulla lavoro',
     cancelTitle: 'Annullare questo lavoro?',
     cancelDescription:
@@ -266,7 +266,8 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     cancelConfirm: 'Ferma il lavoro',
     cancelError: 'Impossibile annullare il lavoro.',
     pausedTitle: 'Il lavoro è in pausa',
-    pausedCredits: 'Il credito non bastava per il passaggio successivo.',
+    pausedCredits:
+      'Il passaggio successivo richiede altro credito o altra quota IA del tuo piano. Aggiungi credito, oppure riprendi quando la quota si rinnova.',
     pausedCap: 'Il passaggio successivo supererebbe il massimo che hai autorizzato.',
     addCredit: 'Aggiungi credito',
     resumeAmountLabel: 'Nuovo massimo autorizzato (USD)',

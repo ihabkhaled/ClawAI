@@ -6,7 +6,7 @@
 /** The restricted Postgres role of the worker on `claw_live`. live-service creates and grants it. */
 export const HIGHLIGHT_WORKER_DB_ROLE = 'claw_highlight_worker';
 /** Domain separation: the database password is derived from the worker token, never the token. */
-export const HIGHLIGHT_WORKER_DB_PASSWORD_LABEL = 'claw:highlight-worker:postgres:v1';
+export const HIGHLIGHT_WORKER_DB_DERIVATION_INFO = 'claw:highlight-worker:postgres:v1';
 
 /**
  * Variables the worker refuses to start with. Each one opens something the worker must never open;

@@ -18,7 +18,7 @@
     {
       "rule": "js/request-forgery",
       "path": "apps/claw-live-service/src/common/utilities/pinned-request.utility.ts",
-      "reason": "Reviewed 2026-11-24 (ADR-221 batch 5): live-service's one outbound chokepoint. Every caller passes the URL through SourceUrlGuardService first (declared host, or a server-pull CDN suffix with public-IP DNS checks) and the connection is pinned to those addresses. The flagged flow is a CDN 302 Location, followed at most 3 times, https only, each hop re-guarded on the same suffixes (hls-fetcher.service.spec.ts)."
+      "reason": "Reviewed 2026-11-24 (ADR-221 batch 5): live-service's one outbound chokepoint. Every caller passes the URL through SourceUrlGuardService first (declared host, or a server-pull CDN suffix with public-IP DNS checks) and the connection is pinned to those addresses. The flagged flow is a CDN 302 Location, followed at most 3 times, https only, each hop re-guarded on the same suffixes (hls-fetcher.service.spec.ts). Re-reviewed 2026-11-30: in the highlight worker, which has no route out, the share-link request may use an existing stream instead: a CONNECT tunnel through highlight-egress, which resolves and refuses non-public addresses itself, with TLS verified against the URL's own host (share-link.service.spec.ts, egress-upstream.spec.ts)."
     }
   ]
 }

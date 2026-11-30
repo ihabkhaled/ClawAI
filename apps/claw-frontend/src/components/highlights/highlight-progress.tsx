@@ -41,7 +41,10 @@ export function HighlightProgress({ page, job }: HighlightProgressProps): React.
       <p className="text-muted-foreground text-xs">
         {t('highlights.job.progressLabel', { percent: job.progressPercent })}
       </p>
-      {isTerminal ? null : <p className="text-sm">{t('highlights.job.canLeave')}</p>}
+      {/* A paused job does nothing until the user resumes it, so it must not say work goes on. */}
+      {isTerminal || job.status === HighlightJobStatus.PAUSED_CREDITS ? null : (
+        <p className="text-sm">{t('highlights.job.canLeave')}</p>
+      )}
       {data.isReconnecting ? (
         <p className="text-muted-foreground text-sm">{t('highlights.job.reconnecting')}</p>
       ) : null}

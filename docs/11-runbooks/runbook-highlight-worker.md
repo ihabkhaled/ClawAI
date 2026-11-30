@@ -81,7 +81,7 @@ asked it to stop. The user, models, prices, surface, system prompts and policy c
 
 `live-service` (`LIVE_ROLE=api`) writes the role `claw_highlight_worker` at every boot, after migrations and
 before it listens. Log line: `the highlight worker database role is written`. Its password is derived from
-`HIGHLIGHT_WORKER_TOKEN` (stored as a SCRAM verifier). It has no superuser, no role membership, nothing on
+`HIGHLIGHT_WORKER_TOKEN` with HKDF-SHA256 (the token is 256 random bits) and stored as a SCRAM verifier. It has no superuser, no role membership, nothing on
 the `live_*` tables, the money tables (charges, spend reservations, model calls), rights or YouTube tables.
 On `highlight_jobs` it may update only lease, progress, state and artifact columns, never the owner, picks,
 price, policy version or approved maximum, and it cannot insert a job. Triggers stop it from restarting an

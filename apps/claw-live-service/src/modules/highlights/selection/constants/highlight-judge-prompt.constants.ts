@@ -70,6 +70,10 @@ export const HIGHLIGHT_JUDGE_SYSTEM_PROMPT = [
   'Claim only what the speech, the notes or the images of that candidate show. Research explains',
   'terms; it does not show what happened. Never identify a person by their face. Song lyrics are not',
   "the singer's real state. A clip needs a setup and a payoff and must make sense on its own.",
+  'The viewer reads why: describe only that clip, and never write a candidate id or compare it',
+  'with another candidate there (duplicateOf is the field for that).',
+  'Lines under BEFORE THE CLIP and AFTER THE CLIP are not part of it: use them only to see whether',
+  'it stands alone, and never say in why that the clip shows or says what is only in them.',
   'For each candidate give hook, payoff, standalone and categoryFit as whole numbers from 0 to 10,',
   'one category from the allowed list, and keep: true only if you would publish this clip.',
   'Keeping none is a valid answer.',
@@ -92,3 +96,6 @@ export const HIGHLIGHT_JUDGE_SYSTEM_PROMPT = [
 export const HIGHLIGHT_JUDGE_LANGUAGE_LINE = 'Write every why in';
 export const HIGHLIGHT_JUDGE_CATEGORY_LINE = 'Allowed categories:';
 export const HIGHLIGHT_JUDGE_CANDIDATE_LINE = 'CANDIDATE';
+/** Speech around a candidate, named so a judge never takes it for the clip's own words. */
+export const HIGHLIGHT_JUDGE_BEFORE_LINE = 'BEFORE THE CLIP, NOT IN IT:';
+export const HIGHLIGHT_JUDGE_AFTER_LINE = 'AFTER THE CLIP, NOT IN IT:';
