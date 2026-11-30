@@ -1,13 +1,12 @@
-import { randomUUID } from 'node:crypto';
-
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type Redis from 'ioredis';
 
-import { LIVE_REDIS_CLIENT } from '../../../../infrastructure/redis/constants/redis.constants';
-import { LIVE_LOCK_RELEASE_SCRIPT } from '../../../sessions/constants/live-session.constants';
 import { HIGHLIGHT_POLICY_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
-import { HIGHLIGHT_SWEEP_LOCK_TTL_MS } from '../constants/highlight-retention.constants';
+import {
+  HIGHLIGHT_SWEEP_LOCK,
+  HIGHLIGHT_SWEEP_LOCK_TTL_MS,
+} from '../constants/highlight-retention.constants';
+import type { HighlightSweepLock } from '../types/highlight-sweep-lock.types';
 import type {
   HighlightRetentionCutoffs,
   HighlightSweepStep,
@@ -20,7 +19,7 @@ export class HighlightSweepRunnerService {
   private readonly logger = new Logger(HighlightSweepRunnerService.name);
 
   constructor(
-    @Inject(LIVE_REDIS_CLIENT) private readonly redis: Redis,
+    @Inject(HIGHLIGHT_SWEEP_LOCK) private readonly lock: HighlightSweepLock,
     @Inject(HIGHLIGHT_POLICY_PORT) private readonly policy: HighlightPolicyPort,
   ) {}
 
@@ -37,14 +36,13 @@ export class HighlightSweepRunnerService {
 
   /** Runs the steps while holding `lockKey`; one failing step never stops the others. */
   async runLocked(lockKey: string, steps: readonly HighlightSweepStep[]): Promise<number> {
-    const token = randomUUID();
     try {
-      const locked = await this.redis.set(lockKey, token, 'PX', HIGHLIGHT_SWEEP_LOCK_TTL_MS, 'NX');
-      if (locked !== 'OK') return 0;
+      const release = await this.lock.acquire(lockKey, HIGHLIGHT_SWEEP_LOCK_TTL_MS);
+      if (release === null) return 0;
       try {
         return await this.runSteps(steps);
       } finally {
-        await this.redis.eval(LIVE_LOCK_RELEASE_SCRIPT, 1, lockKey, token);
+        await release();
       }
     } catch {
       this.logger.warn(`sweep ${lockKey} did not run`);

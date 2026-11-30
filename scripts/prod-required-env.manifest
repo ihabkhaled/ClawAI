@@ -44,6 +44,14 @@ live-service|-|database|claw-pg-live
 live-service|-|cert-san|live-service
 health-service|LIVE_SERVICE_URL|literal|https://live-service:4022
 live-service|LIVE_SERVICE_URL|literal|https://live-service:4022
+# Highlight Studio: live-service seals YouTube tokens with the shared ENCRYPTION_KEY (a set value must be
+# valid, or the service refuses to boot). highlight-worker is the same image as live-service but gets no
+# platform secret and not the database owner's password (ADR-237). Its one secret is HIGHLIGHT_WORKER_TOKEN,
+# which both containers read: it opens the worker gateway, and its database password is derived from it.
+live-service|ENCRYPTION_KEY|hex64|
+live-service|HIGHLIGHT_WORKER_TOKEN|hex64|
+highlight-worker|HIGHLIGHT_WORKER_TOKEN|hex64|
+highlight-worker|-|database|claw-pg-live
 # Firecrawl's own stores (ADR-232): no default guest user, no passwordless Redis.
 firecrawl-api|FIRECRAWL_REDIS_PASSWORD|password|
 firecrawl-api|FIRECRAWL_RABBITMQ_PASSWORD|password|

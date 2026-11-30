@@ -792,6 +792,8 @@ REDIS_PASS=$(gen_secret_hex)
 RABBIT_PASS=$(gen_password)
 ADMIN_PASS=$(gen_password)
 INTER_SERVICE_AUTH_TOKEN=$(gen_secret_hex)
+# The highlight worker's only secret (ADR-237): never the same value as the one above.
+HIGHLIGHT_WORKER_TOKEN=$(gen_secret_hex)
 GITHUB_WEBHOOK_SECRET=$(gen_secret_hex)
 FIRECRAWL_POSTGRES_PASSWORD=$(gen_secret_hex)
 # Each Firecrawl store has its own password (rules/68): its Redis and RabbitMQ answered with none / guest.
@@ -1792,6 +1794,9 @@ FIGMA_WEBHOOK_SECRET=${FIGMA_WEBHOOK_SECRET}
 
 # Stream 22 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â service-to-service auth (file-service /upload-internal + /download-internal)
 INTER_SERVICE_AUTH_TOKEN=${INTER_SERVICE_AUTH_TOKEN}
+
+# Highlight Studio's media worker (ADR-237): opens live-service's worker gateway only.
+HIGHLIGHT_WORKER_TOKEN=${HIGHLIGHT_WORKER_TOKEN}
 
 # Trusted reverse proxies (ADR-146, rules/58 item 3). Services believe the
 # X-Real-IP header only when the socket peer is loopback, the docker address

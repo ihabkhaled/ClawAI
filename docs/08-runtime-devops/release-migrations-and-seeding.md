@@ -23,6 +23,17 @@ npm run release:prepare   # both, in order
 The service list is **derived** from which apps ship a `prisma/schema.prisma`,
 so a newly added service cannot be forgotten here.
 
+**One image, two containers: only one migrates.** Production runs the live-service
+image twice. `live-service` (`LIVE_ROLE=api`) runs migrations and seeds on boot;
+`highlight-worker` (`LIVE_ROLE=highlight-worker`) never does: its entrypoint
+(`apps/claw-live-service/docker-entrypoint.prod.sh`) starts node directly and the
+worker waits for the tables and for its database role. live-service (`api`) writes
+that role, `claw_highlight_worker`, at every boot after migrating and before it
+listens (grants in code, not a Prisma migration; ADR-237), so a new highlight table
+is denied to the worker until its grant is added. Development's single container runs `all`, which
+migrates. Unset means `api` (the service's own default); an unknown role refuses to
+start (exit 64).
+
 ## Why running seeders on every boot is safe
 
 Every seeder is keyed `(name, version)` in a `seed_executions` table with a

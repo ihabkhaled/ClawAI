@@ -44,13 +44,21 @@ export class SourceUrlGuardService {
    * the pin is a host suffix list (`ttvnw.net` admits `x.playlist.ttvnw.net`), never one host.
    */
   async assertSafeOnSuffixes(url: URL, suffixes: readonly string[]): Promise<string[]> {
+    this.assertShapeOnSuffixes(url, suffixes);
+    return this.publicAddresses(url);
+  }
+
+  /**
+   * The shape and host-suffix half of `assertSafeOnSuffixes`, with no DNS lookup: for a request
+   * that goes through the egress proxy, which resolves and judges the name itself.
+   */
+  assertShapeOnSuffixes(url: URL, suffixes: readonly string[]): void {
     const shape = sourceUrlShapeError(url, false);
     if (shape) throw new UnprocessableEntityException(shape);
     const host = url.hostname.toLowerCase();
     if (!suffixes.some((suffix) => host === suffix || host.endsWith(`.${suffix}`))) {
       throw this.unsafe();
     }
-    return this.publicAddresses(url);
   }
 
   /** Every address of the URL's host, all checked public (an IP literal must be public itself). */

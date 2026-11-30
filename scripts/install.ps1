@@ -738,6 +738,8 @@ $rabbitPass = Get-EnvValue -Path $envFile -Key 'RABBITMQ_PASSWORD'
 if ([string]::IsNullOrWhiteSpace($rabbitPass)) { $rabbitPass = New-Password }
 $adminPass = New-Password
 $interServiceToken = New-SecretHex
+# The highlight worker's only secret (ADR-237): never the same value as the one above.
+$highlightWorkerToken = New-SecretHex
 $githubWebhookSecret = New-SecretHex
 # Kept on a re-run: the Firecrawl Postgres volume was created with it.
 $firecrawlPostgresPassword = Get-EnvValue -Path $envFile -Key 'FIRECRAWL_POSTGRES_PASSWORD'
@@ -1608,6 +1610,9 @@ FIGMA_WEBHOOK_SECRET=$figmaWebhookSecret
 
 # Stream 22 - service-to-service auth (file-service /upload-internal + /download-internal)
 INTER_SERVICE_AUTH_TOKEN=$interServiceToken
+
+# Highlight Studio's media worker (ADR-237): opens live-service's worker gateway only.
+HIGHLIGHT_WORKER_TOKEN=$highlightWorkerToken
 
 # Trusted reverse proxies (ADR-146, rules/58 item 3). Services believe the
 # X-Real-IP header only when the socket peer is loopback, the docker address

@@ -17,6 +17,7 @@ import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { type HighlightPolicyConfig, Permission } from '@claw/shared-types';
 import type { Request } from 'express';
 
+import { highlightWorkerTestEnv } from '../../../../../common/utilities/__tests__/highlight-worker-env.helper';
 import { AppConfig } from '../../../../../app/config/app.config';
 import { PrismaService } from '../../../../../infrastructure/database/prisma/prisma.service';
 import {
@@ -79,7 +80,10 @@ export function stubYoutubeEnv(role: string = 'api'): void {
     ENCRYPTION_KEY: role === 'highlight-worker' ? '' : TEST_KEY,
     CLAW_HOSTNAME: HOSTNAME,
   };
-  for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+  // A worker run before this one left the variables the worker refuses blank: drop them.
+  for (const name of Object.keys(highlightWorkerTestEnv())) vi.stubEnv(name, undefined);
+  const used = role === 'highlight-worker' ? { ...env, ...highlightWorkerTestEnv() } : env;
+  for (const [name, value] of Object.entries(used)) vi.stubEnv(name, value);
   AppConfig.validate();
 }
 

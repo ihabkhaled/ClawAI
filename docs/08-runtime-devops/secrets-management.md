@@ -6,16 +6,17 @@
 
 ## 1. Secrets Inventory
 
-| Secret                  | Location   | Purpose                                                                                                              | Format           |
-| ----------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| `JWT_SECRET`            | `.env`     | Signs JWT access and refresh tokens                                                                                  | 64 hex chars     |
-| `ENCRYPTION_KEY`        | `.env`     | AES-256-GCM encryption for API keys                                                                                  | 64 hex chars     |
-| `PLUGIN_ENCRYPTION_KEY` | `.env`     | AES-256-GCM over MCP credentials stored by plugin-service (separate from `ENCRYPTION_KEY`; changing it orphans them) | 64 hex chars     |
-| `ADMIN_PASSWORD`        | `.env`     | Default admin user password                                                                                          | String           |
-| `PG_*_PASSWORD`         | `.env`     | PostgreSQL database passwords (x9)                                                                                   | String           |
-| `MONGO_PASSWORD`        | `.env`     | MongoDB root password                                                                                                | String           |
-| `RABBITMQ_DEFAULT_PASS` | `.env`     | RabbitMQ broker password                                                                                             | String           |
-| Connector API keys      | PostgreSQL | Cloud provider API keys (encrypted)                                                                                  | AES-256-GCM blob |
+| Secret                   | Location   | Purpose                                                                                                                                                                                                  | Format           |
+| ------------------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| `JWT_SECRET`             | `.env`     | Signs JWT access and refresh tokens. The production highlight-worker never receives it                                                                                                                   | 64 hex chars     |
+| `ENCRYPTION_KEY`         | `.env`     | AES-256-GCM encryption for API keys; live-service seals Highlight Studio YouTube tokens with it (with AAD). The production highlight-worker never receives it                                            | 64 hex chars     |
+| `HIGHLIGHT_WORKER_TOKEN` | `.env`     | The highlight-worker's only secret: opens live-service's worker gateway only; its database password is derived from it. Generated on the server by `scripts/ensure-prod-env.sh`, never printed (ADR-237) | 64 hex chars     |
+| `PLUGIN_ENCRYPTION_KEY`  | `.env`     | AES-256-GCM over MCP credentials stored by plugin-service (separate from `ENCRYPTION_KEY`; changing it orphans them)                                                                                     | 64 hex chars     |
+| `ADMIN_PASSWORD`         | `.env`     | Default admin user password                                                                                                                                                                              | String           |
+| `PG_*_PASSWORD`          | `.env`     | PostgreSQL database passwords (x9)                                                                                                                                                                       | String           |
+| `MONGO_PASSWORD`         | `.env`     | MongoDB root password                                                                                                                                                                                    | String           |
+| `RABBITMQ_DEFAULT_PASS`  | `.env`     | RabbitMQ broker password                                                                                                                                                                                 | String           |
+| Connector API keys       | PostgreSQL | Cloud provider API keys (encrypted)                                                                                                                                                                      | AES-256-GCM blob |
 
 ---
 

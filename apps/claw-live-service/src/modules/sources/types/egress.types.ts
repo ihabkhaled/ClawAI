@@ -1,3 +1,5 @@
+import type { Socket } from 'node:net';
+
 import type { EgressRefusal } from '../enums/egress-refusal.enum';
 
 export interface EgressTarget {
@@ -19,6 +21,28 @@ export interface EgressProxyOptions {
   maxConnections: number;
   /** Called once, when the byte cap is passed. Every connection is already closed. */
   onOverflow?: () => void;
+  /**
+   * The egress proxy every connection must go through (the highlight worker, which has no route to
+   * the internet and cannot resolve a public name). Then THAT proxy resolves and judges names; this
+   * one still judges ports and IP literals, counts bytes and applies the cap. There is no direct
+   * fallback.
+   */
+  upstream?: EgressTarget;
+  /** Where to listen. Absent: an ephemeral loopback port that never keeps the process alive. */
+  listen?: EgressTarget;
+}
+
+/** One connection through the upstream proxy: its socket, or the status that refused it. */
+export interface EgressTunnel {
+  socket: Socket | null;
+  /** The upstream's answer; null when it did not answer at all. */
+  status: number | null;
+}
+
+/** What one dial produced: a connected socket, or why there is none. */
+export interface EgressDial {
+  socket: Socket | null;
+  refusal: EgressRefusal | null;
 }
 
 /** Counters of one proxy. They hold no host, path or header: a link can carry a secret. */

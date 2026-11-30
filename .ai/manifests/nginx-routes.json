@@ -224,6 +224,12 @@
       "source": "infra/nginx/locations.conf"
     },
     {
+      "location": "/api/v1/highlights/",
+      "port": 4022,
+      "service": "live-service",
+      "source": "infra/nginx/locations.conf"
+    },
+    {
       "location": "/api/v1/images",
       "port": 4012,
       "service": "image-service",
@@ -449,6 +455,12 @@
       "location": "~",
       "port": 4017,
       "service": "llamacpp-service",
+      "source": "infra/nginx/locations.conf"
+    },
+    {
+      "location": "~*",
+      "port": 3000,
+      "service": "claw-frontend",
       "source": "infra/nginx/locations.conf"
     }
   ]

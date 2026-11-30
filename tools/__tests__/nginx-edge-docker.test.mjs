@@ -523,6 +523,85 @@ describe('nginx edge policy in throwaway containers (ADR-232)', { skip }, () => 
     assert.ok(lines.some((line) => /verdict=none$/u.test(line)));
   });
 
+  test('the YouTube OAuth callback query reaches no log: every locale, a refused burst, the headers', () => {
+    const locales = ['en', 'ar', 'de', 'es', 'fr', 'hi', 'it', 'pt', 'ru', 'ja', 'th', 'fa', 'zh'];
+    // Built here, never a literal: a marker that must not appear anywhere in nginx's output.
+    const secret = `oauth-marker-${process.pid}-${Date.now()}`;
+    const query = `?code=${secret}&state=${secret}`;
+    const paths = [
+      '/highlights/youtube/callback',
+      '/highlights/youtube/callback/',
+      '/EN/highlights/youtube/callback',
+      '/en/Highlights/YouTube/Callback',
+      ...locales.map((locale) => `/${locale}/highlights/youtube/callback`),
+    ];
+    for (const route of paths) {
+      const answer = request({ ip: '203.0.113.80', url: `${route}${query}`, extra: ['-i'] });
+      assert.equal(answer.status, 200, route);
+      assert.match(answer.body, /frontend-ok/u, route);
+      assert.deepEqual(
+        answer.body.match(/^referrer-policy: .*$/gimu)?.map((line) => line.trim().toLowerCase()),
+        ['referrer-policy: no-referrer'],
+        route,
+      );
+      assert.match(answer.body, /^cache-control: no-store/imu, route);
+    }
+    const refused = flood({
+      ip: '203.0.113.81',
+      url: `/en/highlights/youtube/callback${query.replaceAll(/[&]/gu, '%26')}&n=`,
+      count: 1500,
+    });
+    assert.ok((refused.codes['429'] ?? 0) >= 50, JSON.stringify(refused.codes));
+    // A method the frontend refuses and a long query still log the fixed line only.
+    request({
+      ip: '203.0.113.82',
+      url: `/fa/highlights/youtube/callback${query}`,
+      extra: ['-X', 'DELETE'],
+    });
+
+    const log = docker(['logs', EDGE]).output;
+    assert.ok(!log.includes(secret), 'the code or state reached an nginx log');
+    const line = log.split('\n').find((entry) => entry.startsWith('203.0.113.80 '));
+    assert.match(
+      line,
+      /"GET \/highlights\/youtube\/callback HTTP\/2\.0" 200 \d+ "-" ".*" crawler= verdict=none$/u,
+    );
+    assert.match(log, /^203\.0\.113\.81 .*"GET \/highlights\/youtube\/callback HTTP\/2\.0" 429 /mu);
+    // Every other page is still logged whole.
+    request({ ip: '203.0.113.83', url: '/en/highlights/new?from=oauth-control' });
+    assert.match(docker(['logs', EDGE]).output, /"GET \/en\/highlights\/new\?from=oauth-control /u);
+  });
+
+  test('the highlight worker gateway never leaves the stack, however the path is spelled', () => {
+    const ip = '203.0.113.90';
+    // The control: a public highlights path IS proxied to live-service. Nothing answers to that name
+    // here, so a proxied request is a 502, which no refused path below may be.
+    assert.equal(request({ ip, url: '/api/v1/highlights/config' }).status, 502);
+    const refused = [
+      '/api/v1/internal/highlight-worker/ping',
+      '/api/v1/internal/highlight-worker/charges/open',
+      '/api/v1/internal/highlight-worker/models/platform',
+      '//api//v1//internal//highlight-worker//ping',
+      '/api/v1/highlights/../internal/highlight-worker/ping',
+      '/api/v1/highlights/%2e%2e/internal/highlight-worker/ping',
+      '/api/v1/live/%2E%2E/internal/highlight-worker/ping',
+      '/api/v1/internal%2Fhighlight-worker%2Fping',
+      '/api/v1/%69nternal/highlight-worker/ping',
+    ];
+    for (const url of refused) {
+      const answer = request({
+        ip,
+        url,
+        extra: ['-X', 'POST', '-H', 'content-type: application/json', '-d', '{}'],
+      });
+      assert.equal(answer.status, 404, url);
+    }
+    // Another letter case is not under the block, and goes to the site, never to live-service.
+    const cased = request({ ip, url: '/API/V1/INTERNAL/highlight-worker/ping' });
+    assert.equal(cased.status, 200);
+    assert.equal(cased.body, 'frontend-ok');
+  });
+
   test('TLS 1.2 offers AEAD suites only; CBC and RSA key exchange are refused; TLS 1.3 works', () => {
     const handshake = (args) =>
       docker([

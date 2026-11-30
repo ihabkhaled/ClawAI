@@ -15,3 +15,16 @@ export function highlightHoldHandle(reservationId: string): PaygHold {
     reason: null,
   };
 }
+
+/** The handle of a hold that meters nothing: finalize and release of it call nobody. */
+export function highlightUnmeteredHold(): PaygHold {
+  return {
+    metered: false,
+    reservationId: null,
+    maxOutputTokens: 1,
+    clamped: false,
+    heldMicroUsd: 0,
+    availableAfterMicroUsd: 0,
+    reason: null,
+  };
+}

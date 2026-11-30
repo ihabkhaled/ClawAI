@@ -1,6 +1,12 @@
 import { z } from 'zod';
 
+import { HIGHLIGHT_WORKER_FORBIDDEN_ENV } from '../../common/constants/highlight-worker-access.constants';
 import { LiveRole } from '../../common/enums/live-role.enum';
+import {
+  highlightWorkerDatabaseUrl,
+  highlightWorkerDatabaseUrlProblem,
+} from '../../common/utilities/highlight-worker-db.utility';
+import { parseEgressUpstream } from '../../modules/sources/utilities/egress-upstream.utility';
 
 const booleanFlag = z
   .enum(['true', 'false'])
@@ -28,9 +34,22 @@ const optionalEncryptionKey = z.preprocess(
 );
 
 /**
- * Every variable of the service. The rules that depend on `LIVE_ROLE` (the secrets the Highlight
- * worker must never hold, because it downloads and decodes hostile media) are in the refinement
- * below.
+ * The Highlight worker's own credential. It opens only the live-service worker gateway. The API role
+ * may leave it unset: the gateway then refuses every call and no worker database role is created.
+ */
+const optionalWorkerToken = z.preprocess(
+  blankAsUnset,
+  z
+    .string()
+    .min(32, 'HIGHLIGHT_WORKER_TOKEN must be at least 32 characters of random data')
+    .regex(/^[\w-]+$/u, 'HIGHLIGHT_WORKER_TOKEN may hold letters, digits, _ and - only')
+    .refine((token) => new Set(token).size > 8, 'HIGHLIGHT_WORKER_TOKEN is not random enough')
+    .optional(),
+);
+
+/**
+ * Every variable of the `api` and `all` roles. The Highlight worker has its own, much smaller schema
+ * below, because it downloads and decodes hostile media.
  */
 const appConfigObjectSchema = z.object({
   NODE_ENV: z.string().default('development'),
@@ -47,11 +66,14 @@ const appConfigObjectSchema = z.object({
   RESEARCH_SERVICE_URL: z.string().url().default('https://research-service:4016'),
   INTER_SERVICE_AUTH_TOKEN: z.string().min(32),
   /**
-   * Required for `api` and `all` (it keys the session close token). Optional for
-   * `highlight-worker`, which never uses it: with it, an exploit in a media decoder could mint an
-   * access token for any user. Read it through `AppConfig.jwtSecret()`.
+   * Required for `api` and `all` (it keys the session close token). The highlight worker never has
+   * it: with it, an exploit in a media decoder could mint an access token for any user. Read it
+   * through `AppConfig.jwtSecret()`.
    */
   JWT_SECRET: z.preprocess(blankAsUnset, z.string().min(32).optional()),
+  HIGHLIGHT_WORKER_TOKEN: optionalWorkerToken,
+  /** Where the highlight worker reaches the gateway of the API role. */
+  LIVE_SERVICE_URL: z.preprocess(blankAsUnset, z.string().url().optional()),
   LIVE_ALLOW_HTTP_SOURCES: booleanFlag,
   LIVE_WORKER_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(64).default(4),
   /** Twitch's public web-player client id (server pull, ADR-221 batch 3); empty turns Twitch pull off. */
@@ -68,18 +90,6 @@ const appConfigObjectSchema = z.object({
 });
 
 const appConfigSchema = appConfigObjectSchema.superRefine((config, ctx) => {
-  if (config.LIVE_ROLE === LiveRole.HIGHLIGHT_WORKER) {
-    if (config.ENCRYPTION_KEY !== undefined) {
-      // The name only, never the value.
-      ctx.addIssue({
-        code: 'custom',
-        path: ['ENCRYPTION_KEY'],
-        message:
-          'ENCRYPTION_KEY must not be set when LIVE_ROLE is highlight-worker (the worker decodes untrusted media and must not hold the key)',
-      });
-    }
-    return;
-  }
   if (config.JWT_SECRET === undefined) {
     ctx.addIssue({
       code: 'custom',
@@ -87,22 +97,110 @@ const appConfigSchema = appConfigObjectSchema.superRefine((config, ctx) => {
       message: 'JWT_SECRET is required unless LIVE_ROLE is highlight-worker',
     });
   }
+  // A worker token equal to a wider secret would hand that secret to the media container.
+  const wider = [config.INTER_SERVICE_AUTH_TOKEN, config.JWT_SECRET, config.ENCRYPTION_KEY];
+  const token = config.HIGHLIGHT_WORKER_TOKEN;
+  if (token !== undefined && wider.includes(token)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['HIGHLIGHT_WORKER_TOKEN'],
+      message:
+        'HIGHLIGHT_WORKER_TOKEN must differ from INTER_SERVICE_AUTH_TOKEN, JWT_SECRET and ENCRYPTION_KEY',
+    });
+  }
 });
 
-export type AppConfigType = z.infer<typeof appConfigSchema>;
+/**
+ * Everything the `highlight-worker` role reads. No inter-service token, no signing or at-rest key,
+ * no Redis, no RabbitMQ, no sibling service: whatever needs one of those goes through the gateway of
+ * the API role. A forbidden variable that is set stops the boot (only its name is printed). The
+ * database URL names the restricted role and carries no password.
+ */
+const workerConfigSchema = z
+  .looseObject({
+    NODE_ENV: z.string().default('development'),
+    LIVE_ROLE: z.literal(LiveRole.HIGHLIGHT_WORKER),
+    LIVE_DATABASE_URL: z.string().min(1),
+    LIVE_SERVICE_URL: z.string().url(),
+    /** The egress proxy, the worker's only way to the internet (its networks have no route out). */
+    HIGHLIGHT_EGRESS_URL: z
+      .string()
+      .refine(
+        (value) => parseEgressUpstream(value) !== null,
+        'HIGHLIGHT_EGRESS_URL must be http://host:port with no path or credentials',
+      ),
+    HIGHLIGHT_WORKER_TOKEN: optionalWorkerToken,
+    LIVE_ALLOW_HTTP_SOURCES: booleanFlag,
+    CLAW_HOSTNAME: z.string().default('claw.local'),
+  })
+  .superRefine((config, ctx) => {
+    const values = new Map<string, unknown>(Object.entries(config));
+    for (const name of HIGHLIGHT_WORKER_FORBIDDEN_ENV) {
+      if (blankAsUnset(values.get(name)) === undefined) continue;
+      ctx.addIssue({
+        code: 'custom',
+        path: [name],
+        message: `${name} must not be set when LIVE_ROLE is highlight-worker (the worker decodes untrusted media and must not hold it)`,
+      });
+    }
+    if (config.HIGHLIGHT_WORKER_TOKEN === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['HIGHLIGHT_WORKER_TOKEN'],
+        message: 'HIGHLIGHT_WORKER_TOKEN is required for the highlight worker',
+      });
+    }
+    const problem = highlightWorkerDatabaseUrlProblem(config.LIVE_DATABASE_URL);
+    if (problem !== null) {
+      ctx.addIssue({ code: 'custom', path: ['LIVE_DATABASE_URL'], message: problem });
+    }
+  });
+
+/** `HIGHLIGHT_EGRESS_URL` exists only in the worker: no other role chains its egress. */
+export type AppConfigType = z.infer<typeof appConfigSchema> & { HIGHLIGHT_EGRESS_URL?: string };
+
+/**
+ * The worker's configuration in the service's one shape. Whatever it must not have is empty or
+ * absent, so a call that tried to use it would fail instead of succeeding.
+ */
+function workerConfig(parsed: z.output<typeof workerConfigSchema>): AppConfigType {
+  const token = parsed.HIGHLIGHT_WORKER_TOKEN ?? '';
+  return {
+    NODE_ENV: parsed.NODE_ENV,
+    LIVE_ROLE: parsed.LIVE_ROLE,
+    LIVE_DATABASE_URL: highlightWorkerDatabaseUrl(parsed.LIVE_DATABASE_URL, token),
+    LIVE_SERVICE_URL: parsed.LIVE_SERVICE_URL,
+    HIGHLIGHT_EGRESS_URL: parsed.HIGHLIGHT_EGRESS_URL,
+    HIGHLIGHT_WORKER_TOKEN: token,
+    LIVE_ALLOW_HTTP_SOURCES: parsed.LIVE_ALLOW_HTTP_SOURCES,
+    CLAW_HOSTNAME: parsed.CLAW_HOSTNAME,
+    LIVE_SERVICE_PORT: 4022,
+    LIVE_WORKER_MAX_CONCURRENCY: 1,
+    LIVE_TWITCH_CLIENT_ID: '',
+    REDIS_URL: '',
+    RABBITMQ_URL: '',
+    AUTH_SERVICE_URL: '',
+    CHAT_SERVICE_URL: '',
+    CONNECTOR_SERVICE_URL: '',
+    FILE_SERVICE_URL: '',
+    FILE_GENERATION_SERVICE_URL: '',
+    ROUTING_SERVICE_URL: '',
+    RESEARCH_SERVICE_URL: '',
+    INTER_SERVICE_AUTH_TOKEN: '',
+    JWT_SECRET: undefined,
+    ENCRYPTION_KEY: undefined,
+    CORS_ORIGINS: undefined,
+  };
+}
 
 let cachedConfig: AppConfigType | undefined;
 
 export class AppConfig {
   static validate(): AppConfigType {
-    const result = appConfigSchema.safeParse(process.env);
-    if (!result.success) {
-      const formatted = result.error.issues
-        .map((issue) => `  - ${issue.path.join('.')}: ${issue.message}`)
-        .join('\n');
-      throw new Error(`Invalid environment configuration:\n${formatted}`);
-    }
-    cachedConfig = result.data;
+    cachedConfig =
+      process.env['LIVE_ROLE'] === LiveRole.HIGHLIGHT_WORKER
+        ? workerConfig(AppConfig.checked(workerConfigSchema.safeParse(process.env)))
+        : AppConfig.checked(appConfigSchema.safeParse(process.env));
     return cachedConfig;
   }
 
@@ -115,5 +213,16 @@ export class AppConfig {
     const configured = AppConfig.get().JWT_SECRET;
     if (typeof configured !== 'string') throw new Error('JWT_SECRET is not set in this LIVE_ROLE');
     return configured;
+  }
+
+  /** Names and messages only: a value never reaches the error. */
+  private static checked<TValue>(result: z.ZodSafeParseResult<TValue>): TValue {
+    if (!result.success) {
+      const formatted = result.error.issues
+        .map((issue) => `  - ${issue.path.join('.')}: ${issue.message}`)
+        .join('\n');
+      throw new Error(`Invalid environment configuration:\n${formatted}`);
+    }
+    return result.data;
   }
 }

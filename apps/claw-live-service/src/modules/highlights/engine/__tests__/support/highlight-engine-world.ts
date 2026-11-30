@@ -38,6 +38,7 @@ import { HighlightEnginePortsService } from '../../services/highlight-engine-por
 import { HighlightEngineReconcilerService } from '../../services/highlight-engine-reconciler.service';
 import { HighlightFencedWriterService } from '../../services/highlight-fenced-writer.service';
 import { HighlightHeartbeatFileService } from '../../services/highlight-heartbeat-file.service';
+import { HighlightLeaseBoardService } from '../../services/highlight-lease-board.service';
 import { HighlightStageRegistryService } from '../../services/highlight-stage-registry.service';
 import type { HighlightEngineTimings } from '../../types/highlight-engine.types';
 import { FakeHighlightPrisma } from './highlight-fake-prisma';
@@ -212,6 +213,7 @@ export function createEngine(prisma: PrismaClient, options: WorldOptions = {}): 
     health,
     heartbeatFile,
     timings,
+    new HighlightLeaseBoardService(),
   );
 
   const pass = async (): Promise<void> => {

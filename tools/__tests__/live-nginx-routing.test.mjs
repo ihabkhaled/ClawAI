@@ -48,6 +48,23 @@ test('the live internal routes stay closed at the edge', async () => {
   assert.doesNotMatch(locations, /location\s+[^{]*\/internal\/live/u);
 });
 
+test('the highlight worker gateway is never routed, by either edge (ADR-237)', async () => {
+  const [locations, distributed] = await Promise.all([
+    readConfig('locations.conf'),
+    readConfig('nginx.distributed.conf.template'),
+  ]);
+
+  for (const config of [locations, distributed]) {
+    const code = config.replaceAll(/#.*$/gmu, '');
+    assert.match(code, /location\s+\/api\/v1\/internal\/\s*\{\s*return 404;/u);
+    assert.doesNotMatch(code, /highlight-worker/u);
+    // No location of any kind names the internal prefix and proxies it to live-service.
+    for (const match of code.matchAll(/location\s[^{]*internal[^{]*\{[^}]*\}/gu)) {
+      assert.doesNotMatch(match[0], /live_backend|origin_live/u, match[0]);
+    }
+  }
+});
+
 test('the distributed example names the live origin', async () => {
   assert.match(await readConfig('.env.distributed.example'), /^CLAW_LIVE_ORIGIN=\S+$/mu);
 });

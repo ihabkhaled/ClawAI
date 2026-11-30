@@ -5,6 +5,7 @@ import { HighlightStage } from '@claw/shared-types';
 import { Logger } from '@nestjs/common';
 
 import { AppConfig } from '../../../../app/config/app.config';
+import { highlightWorkerTestEnv } from '../../../../common/utilities/__tests__/highlight-worker-env.helper';
 import { HighlightEngineState } from '../../contracts/enums/highlight-engine-state.enum';
 import {
   HIGHLIGHT_DEFAULT_ENGINE_TIMINGS,
@@ -38,6 +39,9 @@ function useRole(role: string): void {
   vi.stubEnv('INTER_SERVICE_AUTH_TOKEN', 't'.repeat(32));
   vi.stubEnv('JWT_SECRET', role === 'highlight-worker' ? '' : 'j'.repeat(32));
   vi.stubEnv('ENCRYPTION_KEY', '');
+  if (role === 'highlight-worker') {
+    for (const [name, value] of Object.entries(highlightWorkerTestEnv())) vi.stubEnv(name, value);
+  }
   AppConfig.validate();
 }
 

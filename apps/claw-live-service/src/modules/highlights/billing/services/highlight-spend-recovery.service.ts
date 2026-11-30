@@ -1,6 +1,6 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 
-import { currentRoleRunsHighlightEngine } from '../../../../common/utilities/live-role.utility';
+import { currentRoleHoldsHighlightMoney } from '../../../../common/utilities/live-role.utility';
 import {
   HIGHLIGHT_ABANDONED_LEASE_GRACE_MS,
   HIGHLIGHT_SPEND_RECOVERY_BATCH,
@@ -9,7 +9,8 @@ import {
 import { HighlightSpendRecoveryManager } from '../managers/highlight-spend-recovery.manager';
 
 /**
- * Sweeps reservations of jobs no worker holds (a crashed job that is never claimed again). A job
+ * Runs where the money is held (`api` and `all`; never the highlight worker, ADR-237). Sweeps
+ * reservations of jobs no worker holds (a crashed job that is never claimed again). A job
  * that is claimed again recovers its own rows before its next reservation. Two replicas sweeping at
  * once is safe: a release and a settlement each happen once.
  */
@@ -22,8 +23,8 @@ export class HighlightSpendRecoveryService implements OnModuleInit, OnModuleDest
   constructor(private readonly recovery: HighlightSpendRecoveryManager) {}
 
   onModuleInit(): void {
-    if (!currentRoleRunsHighlightEngine()) {
-      this.logger.log('The spend recovery sweep is off: this LIVE_ROLE does not run the engine');
+    if (!currentRoleHoldsHighlightMoney()) {
+      this.logger.log('The spend recovery sweep is off: this LIVE_ROLE holds no money');
       return;
     }
     this.timer = setInterval(() => void this.tick(), HIGHLIGHT_SPEND_RECOVERY_INTERVAL_MS);

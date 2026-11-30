@@ -1,5 +1,6 @@
 import { AppConfig } from '../../app/config/app.config';
 import {
+  LIVE_ROLES_HOLDING_HIGHLIGHT_MONEY,
   LIVE_ROLES_RUNNING_HIGHLIGHT_ENGINE,
   LIVE_ROLES_RUNNING_HIGHLIGHT_PUBLISHING,
   LIVE_ROLES_RUNNING_LIVE_LOOPS,
@@ -16,6 +17,15 @@ export function roleRunsHighlightEngine(role: LiveRole): boolean {
 
 export function roleRunsHighlightPublishing(role: LiveRole): boolean {
   return LIVE_ROLES_RUNNING_HIGHLIGHT_PUBLISHING.includes(role);
+}
+
+export function roleHoldsHighlightMoney(role: LiveRole): boolean {
+  return LIVE_ROLES_HOLDING_HIGHLIGHT_MONEY.includes(role);
+}
+
+/** For the spend recovery sweep (billing): check it before starting. */
+export function currentRoleHoldsHighlightMoney(): boolean {
+  return roleHoldsHighlightMoney(AppConfig.get().LIVE_ROLE);
 }
 
 /** For Live's run reconciler, session reaper, orphan sweeper and the `user.deleted` consumer. */

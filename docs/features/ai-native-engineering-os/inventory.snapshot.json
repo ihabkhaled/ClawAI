@@ -2554,6 +2554,56 @@
       ],
       "claw-live-service": [
         {
+          "method": "POST",
+          "route": "/",
+          "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/",
+          "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/",
+          "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/",
+          "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/",
+          "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/",
+          "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/",
+          "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/",
+          "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/",
+          "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/",
+          "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/health",
           "source": "apps/claw-live-service/src/modules/health/controllers/health.controller.ts"
@@ -5489,6 +5539,24 @@
       },
       {
         "files": [
+          "docker/docker-compose.prod.services.yml"
+        ],
+        "name": "highlight-db-relay"
+      },
+      {
+        "files": [
+          "docker/docker-compose.prod.services.yml"
+        ],
+        "name": "highlight-egress"
+      },
+      {
+        "files": [
+          "docker/docker-compose.prod.services.yml"
+        ],
+        "name": "highlight-worker"
+      },
+      {
+        "files": [
           "docker/docker-compose.dev.services.yml",
           "docker/docker-compose.prod.services.yml"
         ],
@@ -6381,6 +6449,11 @@
         "confidence": "verified",
         "source": ".env.example",
         "value": "HEALTH_PORT"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "HIGHLIGHT_WORKER_TOKEN"
       },
       {
         "confidence": "verified",
@@ -10158,7 +10231,7 @@
           "file": "rules/67-turn-intent-is-semantic-keywords-are-only-the-fallback.md"
         },
         {
-          "bytes": 2694,
+          "bytes": 3056,
           "file": "rules/68-internal-surfaces-stay-internal.md"
         },
         {
@@ -10944,6 +11017,12 @@
         "source": "infra/nginx/locations.conf"
       },
       {
+        "location": "/api/v1/highlights/",
+        "port": 4022,
+        "service": "live-service",
+        "source": "infra/nginx/locations.conf"
+      },
+      {
         "location": "/api/v1/images",
         "port": 4012,
         "service": "image-service",
@@ -11169,6 +11248,12 @@
         "location": "~",
         "port": 4017,
         "service": "llamacpp-service",
+        "source": "infra/nginx/locations.conf"
+      },
+      {
+        "location": "~*",
+        "port": 3000,
+        "service": "claw-frontend",
         "source": "infra/nginx/locations.conf"
       }
     ],
@@ -13441,7 +13526,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 176
+        "testFiles": 181
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -14358,20 +14443,20 @@
   "summary": {
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
-    "dockerServiceCount": 60,
-    "endpointCount": 1054,
-    "envVarCount": 403,
+    "dockerServiceCount": 63,
+    "endpointCount": 1064,
+    "envVarCount": 404,
     "eventCount": 193,
     "frontendRouteCount": 198,
     "localeCount": 13,
-    "nginxRouteCount": 75,
+    "nginxRouteCount": 77,
     "permissionCount": 98,
     "portCount": 20,
     "portCoverageGapCount": 2,
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3470,
+    "totalTestFiles": 3475,
     "workspaceCount": 29
   }
 }

@@ -771,6 +771,11 @@ services:
 
   # ---------------------------------------------------------------------------
   # Live Service (Live Intelligence, ADR-221). Needs ffmpeg: both Dockerfiles install it.
+  # ONE image, TWO containers (Highlight Studio): live-service is the API and Live
+  # Intelligence (LIVE_ROLE=api); highlight-worker below runs the Highlight Studio
+  # engine in its own limited container, so ffmpeg can never starve live captions.
+  # Both name image claw-live-service: scripts/deploy-prod.sh builds it once and
+  # recreates both from that build. They must share one host (the clips volume).
   # ---------------------------------------------------------------------------
   live-service:
     labels:
@@ -779,12 +784,15 @@ services:
     build:
       context: ..
       dockerfile: apps/claw-live-service/Dockerfile
+    image: claw-live-service
     container_name: claw-live-service
     restart: unless-stopped
     env_file: ../.env
     environment:
       # The entrypoint seeds the default live policy (idempotent, version 1 only).
       SEED_ON_START: 'true'
+      # The HTTP API and Live Intelligence. Only api (or all) runs migrations and seeds.
+      LIVE_ROLE: api
     depends_on:
       pg-live:
         condition: service_healthy
@@ -792,6 +800,8 @@ services:
       - '127.0.0.1:4022:4022'
     volumes:
       - ../certs:/certs:ro
+      # Finished clips: the worker writes them, this container serves the media route.
+      - highlight-clips-data:/var/lib/claw-highlights/clips
     # TLS is enabled inside the service container. Its loopback probe accepts
     # the local certificate and uses Node because this image has no wget.
     healthcheck:
@@ -808,6 +818,179 @@ services:
       start_period: 45s
     networks:
       - claw-network
+      # The one way the highlight worker reaches this service (its gateway).
+      - highlight-link
+
+  # The highlight worker's network boundary (ADR-237, runbook-highlight-worker "Network boundary").
+  # The worker is on two internal networks only: no route to claw-network, to a datastore, to the
+  # Docker host, to cloud metadata or to the internet. These two small processes are its only ways
+  # out. Both run trusted code of the same image, hold no secret and mount nothing.
+  #
+  # Database: copies bytes to pg-live:5432 and to nothing else (the target is a constant in the
+  # code). It exists so pg-live keeps its networks and no database container is ever recreated.
+  # The healthcheck asks Postgres THROUGH the relay (an SSLRequest, answered with S or N).
+  highlight-db-relay:
+    labels:
+      claw.service: highlight-db-relay
+    logging: *claw-logging
+    build:
+      context: ..
+      dockerfile: apps/claw-live-service/Dockerfile
+    image: claw-live-service
+    container_name: claw-highlight-db-relay
+    restart: unless-stopped
+    command: ['node', 'dist/highlight-db-relay.main.js']
+    depends_on:
+      pg-live:
+        condition: service_healthy
+    init: true
+    read_only: true
+    mem_limit: 192m
+    pids_limit: 64
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "const s = require('node:net').connect(5432, '127.0.0.1', () => s.write(Buffer.from([0, 0, 0, 8, 4, 210, 22, 47]))); s.setTimeout(4000, () => process.exit(1)); s.on('data', (d) => process.exit(d[0] === 78 || d[0] === 83 ? 0 : 1)); s.on('error', () => process.exit(1)); s.on('close', () => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+    networks:
+      - claw-network
+      - highlight-link
+
+  # Internet: a forward proxy that resolves every name itself and connects only to public addresses
+  # on ports 80 and 443. Private, loopback, link-local (cloud metadata), reserved ranges and its own
+  # networks are refused. The healthcheck proves it refuses: a CONNECT to loopback must answer 403.
+  highlight-egress:
+    labels:
+      claw.service: highlight-egress
+    logging: *claw-logging
+    build:
+      context: ..
+      dockerfile: apps/claw-live-service/Dockerfile
+    image: claw-live-service
+    container_name: claw-highlight-egress
+    restart: unless-stopped
+    command: ['node', 'dist/highlight-egress.main.js']
+    init: true
+    read_only: true
+    mem_limit: 256m
+    pids_limit: 64
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "const r = require('node:http').request({ host: '127.0.0.1', port: 3128, method: 'CONNECT', path: '127.0.0.1:443', timeout: 4000 }); r.on('connect', (a) => process.exit(a.statusCode === 403 ? 0 : 1)); r.on('timeout', () => process.exit(1)); r.on('error', () => process.exit(1)); r.end()",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+    networks:
+      - highlight-egress
+      - highlight-uplink
+
+  # Highlight Studio worker: the same image as live-service, built exactly like it.
+  # Downloads, decodes, scans and renders untrusted media, so it is boxed in: 2 CPUs,
+  # 3 GiB with no swap, 256 processes, no capabilities, no privilege escalation, the
+  # first container the kernel kills on memory pressure, and no published port (no
+  # nginx route, no certificate name). It never runs migrations or seeds (the
+  # entrypoint skips them for LIVE_ROLE=highlight-worker; live-service runs them).
+  # It holds NO platform secret (ADR-237): there is no env_file, only the list below.
+  # Everything that needs a key or moves money goes through live-service's worker
+  # gateway, and its database role (claw_highlight_worker, written by live-service at
+  # boot) can reach the highlight tables only. Adding env_file here, or any of the
+  # shared secrets, stops the worker at boot.
+  # Health is a heartbeat file the worker touches every 10 s, starting only after the
+  # database role and the gateway accept it
+  # (docs/11-runbooks/runbook-highlight-worker.md).
+  highlight-worker:
+    labels:
+      claw.service: highlight-worker
+    logging: *claw-logging
+    build:
+      context: ..
+      dockerfile: apps/claw-live-service/Dockerfile
+    image: claw-live-service
+    container_name: claw-highlight-worker
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      LIVE_ROLE: highlight-worker
+      # The restricted role, with NO password in this file: the worker derives it
+      # from its own token, and refuses a URL that carries one. The host is the
+      # relay: the worker has no route to pg-live itself.
+      LIVE_DATABASE_URL: postgresql://claw_highlight_worker@highlight-db-relay:5432/${PG_LIVE_DB:-claw_live}
+      # The only way to the internet. Required: the worker refuses to boot without it.
+      HIGHLIGHT_EGRESS_URL: http://highlight-egress:3128
+      # The worker gateway is served by live-service under /api/v1/internal/, which
+      # nginx never routes.
+      LIVE_SERVICE_URL: https://live-service:4022
+      # The worker's only secret. It opens the gateway and nothing else. Empty makes
+      # the worker refuse to boot, and makes live-service refuse every gateway call.
+      HIGHLIGHT_WORKER_TOKEN: ${HIGHLIGHT_WORKER_TOKEN:-}
+      # Verifies live-service's TLS certificate. Only the public root is mounted.
+      NODE_EXTRA_CA_CERTS: /certs/rootCA.pem
+      LIVE_ALLOW_HTTP_SOURCES: 'false'
+    depends_on:
+      pg-live:
+        condition: service_healthy
+      # live-service migrates and writes the worker's database role before it listens.
+      live-service:
+        condition: service_healthy
+      highlight-db-relay:
+        condition: service_healthy
+      highlight-egress:
+        condition: service_healthy
+    init: true
+    cpus: 2
+    mem_limit: 3g
+    memswap_limit: 3g
+    pids_limit: 256
+    oom_score_adj: 500
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    volumes:
+      # The public root only: ../certs also holds the TLS private key every service
+      # shares, which a decoder exploit must never read.
+      - ../certs/rootCA.pem:/certs/rootCA.pem:ro
+      # Source, audio and frames while a job runs (worker only, wiped after the job).
+      - highlight-work-data:/var/lib/claw-highlights/work
+      - highlight-clips-data:/var/lib/claw-highlights/clips
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "const s = require('node:fs').statSync('/var/lib/claw-highlights/work/.heartbeat', { throwIfNoEntry: false }); process.exit(s !== undefined && Date.now() - s.mtimeMs < 60000 ? 0 : 1)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 120s
+    # NEVER claw-network (tools/__tests__/highlight-worker-network.test.mjs fails if it comes back).
+    networks:
+      - highlight-link
+      - highlight-egress
 
   # Frontend
   # ---------------------------------------------------------------------------
@@ -1213,6 +1396,14 @@ volumes:
     driver: local
   file-storage-data:
     driver: local
+  # Highlight Studio. Plain local volumes have no size quota: admission, the
+  # worker's disk watchdog and the sweeper keep them inside the policy's disk
+  # budget (docs/11-runbooks/runbook-highlight-worker.md). Both are created
+  # nestjs-owned from the image's directories on first use.
+  highlight-work-data:
+    driver: local
+  highlight-clips-data:
+    driver: local
   llamacpp-data:
     driver: local
   # Shared with claw-comfyui (defined in docker-compose.prod.ollama.yml).
@@ -1232,3 +1423,29 @@ networks:
   # no route to ClawAI services. Compose-managed, created on first use.
   claw-scrapers:
     name: claw-scrapers
+  # The highlight worker's boundary (ADR-237). Compose creates all three. Never add a service to one
+  # of them: the member list is pinned by tools/__tests__/highlight-worker-network.test.mjs.
+  # internal: no route out (no internet, no cloud metadata, no other Docker network).
+  # The two options leave the bridge without a host address, so no host service answers either
+  # (without them an internal network still reaches every service the host binds on 0.0.0.0).
+  # gateway_mode_ipv4 is the Docker 28+ spelling, inhibit_ipv4 the older engines'.
+  # worker <-> live-service (gateway) and the database relay.
+  highlight-link:
+    name: claw-highlight-link
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.inhibit_ipv4: 'true'
+  # worker <-> the egress proxy.
+  highlight-egress:
+    name: claw-highlight-egress
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.inhibit_ipv4: 'true'
+  # The egress proxy's route to the internet. Only that proxy is on it.
+  highlight-uplink:
+    name: claw-highlight-uplink
+    driver: bridge

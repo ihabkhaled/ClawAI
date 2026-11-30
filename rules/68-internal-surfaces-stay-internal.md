@@ -21,6 +21,9 @@ cover containers. An attacker planted an SSH key through the open Redis. Separat
 4. **An internal route proves who is calling.** A controller under `internal/...` (or `*-internal.controller.ts`) has a
    class-level `@UseGuards(ServiceTokenGuard)`; `@Public()` only lifts the user JWT. Every caller sends
    `Authorization: Service <INTER_SERVICE_AUTH_TOKEN>`. A user id in an internal request body is trusted only after that.
+   One exception: the Highlight worker gateway (`/api/v1/internal/highlight-worker/` in live-service) is guarded by its
+   own guard and `HIGHLIGHT_WORKER_TOKEN`, so the container that runs untrusted media decoders never holds the shared
+   token. It never trusts a user, price or surface from the caller ([ADR-237](../docs/13-adr/adr-237-highlight-studio.md)).
 5. **SSH takes keys only**, for the named deploy accounts, behind fail2ban.
 
 Mechanism:

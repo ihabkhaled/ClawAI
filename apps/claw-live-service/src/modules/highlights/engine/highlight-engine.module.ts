@@ -3,6 +3,7 @@ import { Global, Module } from '@nestjs/common';
 import {
   HIGHLIGHT_ENGINE_HEALTH_PORT,
   HIGHLIGHT_FENCED_WRITER,
+  HIGHLIGHT_LEASE_BOARD,
   HIGHLIGHT_STAGE_REGISTRY,
 } from '../contracts/constants/highlight-tokens.constants';
 import {
@@ -24,6 +25,7 @@ import { HighlightEnginePortsService } from './services/highlight-engine-ports.s
 import { HighlightEngineReconcilerService } from './services/highlight-engine-reconciler.service';
 import { HighlightFencedWriterService } from './services/highlight-fenced-writer.service';
 import { HighlightHeartbeatFileService } from './services/highlight-heartbeat-file.service';
+import { HighlightLeaseBoardService } from './services/highlight-lease-board.service';
 import { HighlightStageRegistryService } from './services/highlight-stage-registry.service';
 
 /**
@@ -53,6 +55,8 @@ import { HighlightStageRegistryService } from './services/highlight-stage-regist
     HighlightJobStateRepository,
     HighlightEngineNotifierService,
     HighlightHeartbeatFileService,
+    HighlightLeaseBoardService,
+    { provide: HIGHLIGHT_LEASE_BOARD, useExisting: HighlightLeaseBoardService },
     HighlightJobLifecycleManager,
     HighlightUnitManager,
     HighlightWaveManager,
@@ -60,6 +64,11 @@ import { HighlightStageRegistryService } from './services/highlight-stage-regist
     HighlightJobRunnerManager,
     HighlightEngineReconcilerService,
   ],
-  exports: [HIGHLIGHT_STAGE_REGISTRY, HIGHLIGHT_FENCED_WRITER, HIGHLIGHT_ENGINE_HEALTH_PORT],
+  exports: [
+    HIGHLIGHT_STAGE_REGISTRY,
+    HIGHLIGHT_FENCED_WRITER,
+    HIGHLIGHT_ENGINE_HEALTH_PORT,
+    HIGHLIGHT_LEASE_BOARD,
+  ],
 })
 export class HighlightEngineModule {}

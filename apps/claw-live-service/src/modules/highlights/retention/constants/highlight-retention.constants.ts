@@ -3,6 +3,9 @@ import { HighlightClipStatus, HighlightPublicationStatus } from '../../../../gen
 /** Injection token of the volume root; specs point it at a temp directory. */
 export const HIGHLIGHT_VOLUME_ROOT = Symbol('HIGHLIGHT_VOLUME_ROOT');
 
+/** Injection token of the sweep lock: Redis in the API roles, in process in the highlight worker. */
+export const HIGHLIGHT_SWEEP_LOCK = Symbol('HIGHLIGHT_SWEEP_LOCK');
+
 export const HIGHLIGHT_SWEEP_INTERVAL_MS = 300_000;
 export const HIGHLIGHT_SWEEP_LOCK_TTL_MS = 240_000;
 export const HIGHLIGHT_ROW_SWEEP_LOCK_KEY = 'claw:highlight:sweep:rows';

@@ -1,6 +1,7 @@
 import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
+import type { Duplex } from 'node:stream';
 
 import type { PinnedGetOptions, PinnedGetResult } from './pinned-request.types';
 import { REDIRECT_STATUSES } from './network-address.constants';
@@ -50,6 +51,11 @@ function readCapped(response: IncomingMessage, maxBytes: number): Promise<Buffer
   });
 }
 
+/** Request options that send over an existing stream; no agent, so the stream is really used. */
+function connectionOf(connection: Duplex): { createConnection: () => Duplex } {
+  return { createConnection: () => connection };
+}
+
 /**
  * GET (or POST with `options.body`) over a connection pinned to `addresses` (already checked public), so a second DNS
  * answer can never redirect it (no rebinding). The Host header and TLS SNI stay the URL's
@@ -68,6 +74,7 @@ export function pinnedGet(
       {
         method: options.method ?? 'GET',
         lookup: pinnedLookup(addresses),
+        ...(options.connection === undefined ? {} : connectionOf(options.connection)),
         signal: AbortSignal.timeout(options.timeoutMs),
         headers: { accept: '*/*', ...options.headers },
       },

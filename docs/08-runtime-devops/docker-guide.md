@@ -67,6 +67,30 @@ All containers share the `claw-network` bridge network and read environment vari
 | claw-plugin-service            | apps/claw-plugin-service/Dockerfile.dev            | 4021      | Plugin and MCP catalog           |
 | claw-live-service              | apps/claw-live-service/Dockerfile.dev              | 4022      | Live stream analysis (ffmpeg)    |
 
+**One image, two production containers (Highlight Studio, 2026-11-29).** Development runs ONE
+`claw-live-service` with `LIVE_ROLE=all`: the API, Live Intelligence and the Highlight Studio worker in one
+process, with both highlight volumes mounted. Production splits the same image (`image: claw-live-service`,
+built once by the deployer) into `claw-live-service` (`LIVE_ROLE=api`) and `claw-highlight-worker`
+(`LIVE_ROLE=highlight-worker`): 2 CPUs, 3 GiB without swap, 256 processes, no capabilities,
+`no-new-privileges`, `oom_score_adj 500`, `init`, 30 s stop grace, no port, **no `env_file`** (an explicit variable
+list whose only secret is `HIGHLIGHT_WORKER_TOKEN`), only `certs/rootCA.pem` mounted, a restricted database role, and a
+heartbeat-file healthcheck. It reaches keys and billing only through live-service's worker gateway
+([ADR-237](../13-adr/adr-237-highlight-studio.md)). Only `api` and `all` run migrations and seeds (the live entrypoints). Both live
+images carry fontconfig and the Noto fonts for captions in all 13 UI languages, and their builds fail
+unless ffmpeg has libx264, AAC, `ass`, `scdet`, `ebur128`, `silencedetect`, `loudnorm`, `boxblur`, `overlay` and
+`thumbnail`. Operations:
+[runbook-highlight-worker](../11-runbooks/runbook-highlight-worker.md).
+
+**Networks of the Highlight worker (production only).** The worker decodes untrusted media, so it is never on
+`claw-network`. It is on `claw-highlight-link` (with `live-service` and `highlight-db-relay`) and
+`claw-highlight-egress` (with `highlight-egress`), both `internal: true` with
+`gateway_mode_ipv4: isolated` and `inhibit_ipv4: 'true'`, which leave the Docker host without an address on them
+(`internal: true` alone does not). `highlight-egress` is the only member of the ordinary bridge
+`claw-highlight-uplink`. The two sidecars are two more containers of the `claw-live-service` image with their own
+command: `highlight-db-relay` (bytes to `pg-live:5432`; also on `claw-network`) and `highlight-egress` (a forward
+proxy for public addresses on ports 80 and 443). Compose creates the three networks; `scripts/claw.sh` still owns
+`claw-network` only. Details and proof: the runbook's "Network boundary".
+
 ### Proxy and Frontend (2 containers)
 
 | Container     | Image            | Host Port | Purpose                               |
@@ -162,22 +186,24 @@ Each PostgreSQL service uses `pg_isready` health checks (10s interval, 5 retries
 
 ### Named Volumes
 
-| Volume                   | Container                | Mount Point              | Purpose                   |
-| ------------------------ | ------------------------ | ------------------------ | ------------------------- |
-| pg-auth-data             | claw-pg-auth             | /var/lib/postgresql/data | Auth database files       |
-| pg-chat-data             | claw-pg-chat             | /var/lib/postgresql/data | Chat database files       |
-| pg-connector-data        | claw-pg-connector        | /var/lib/postgresql/data | Connector database files  |
-| pg-routing-data          | claw-pg-routing          | /var/lib/postgresql/data | Routing database files    |
-| pg-memory-data           | claw-pg-memory           | /var/lib/postgresql/data | Memory database files     |
-| pg-files-data            | claw-pg-files            | /var/lib/postgresql/data | Files database files      |
-| pg-ollama-data           | claw-pg-ollama           | /var/lib/postgresql/data | Ollama database files     |
-| pg-images-data           | claw-pg-images           | /var/lib/postgresql/data | Images database files     |
-| pg-file-generations-data | claw-pg-file-generations | /var/lib/postgresql/data | File generations DB files |
-| mongo-data               | claw-mongodb             | /data/db                 | MongoDB data files        |
-| redis-data               | claw-redis               | /data                    | Redis persistence         |
-| rabbitmq-data            | claw-rabbitmq            | /var/lib/rabbitmq        | RabbitMQ state and queues |
-| ollama-data              | claw-ollama              | /root/.ollama            | Downloaded AI models      |
-| file-storage-data        | claw-file-service        | /data/files              | Uploaded user files       |
+| Volume                   | Container                                             | Mount Point                    | Purpose                                                    |
+| ------------------------ | ----------------------------------------------------- | ------------------------------ | ---------------------------------------------------------- |
+| pg-auth-data             | claw-pg-auth                                          | /var/lib/postgresql/data       | Auth database files                                        |
+| pg-chat-data             | claw-pg-chat                                          | /var/lib/postgresql/data       | Chat database files                                        |
+| pg-connector-data        | claw-pg-connector                                     | /var/lib/postgresql/data       | Connector database files                                   |
+| pg-routing-data          | claw-pg-routing                                       | /var/lib/postgresql/data       | Routing database files                                     |
+| pg-memory-data           | claw-pg-memory                                        | /var/lib/postgresql/data       | Memory database files                                      |
+| pg-files-data            | claw-pg-files                                         | /var/lib/postgresql/data       | Files database files                                       |
+| pg-ollama-data           | claw-pg-ollama                                        | /var/lib/postgresql/data       | Ollama database files                                      |
+| pg-images-data           | claw-pg-images                                        | /var/lib/postgresql/data       | Images database files                                      |
+| pg-file-generations-data | claw-pg-file-generations                              | /var/lib/postgresql/data       | File generations DB files                                  |
+| mongo-data               | claw-mongodb                                          | /data/db                       | MongoDB data files                                         |
+| redis-data               | claw-redis                                            | /data                          | Redis persistence                                          |
+| rabbitmq-data            | claw-rabbitmq                                         | /var/lib/rabbitmq              | RabbitMQ state and queues                                  |
+| ollama-data              | claw-ollama                                           | /root/.ollama                  | Downloaded AI models                                       |
+| file-storage-data        | claw-file-service                                     | /data/files                    | Uploaded user files                                        |
+| highlight-work-data      | claw-highlight-worker (prod), claw-live-service (dev) | /var/lib/claw-highlights/work  | Highlight Studio source, audio and frames while a job runs |
+| highlight-clips-data     | claw-highlight-worker + claw-live-service             | /var/lib/claw-highlights/clips | Finished Highlight Studio clips (retention days)           |
 
 ### Host-Mounted Volumes (Hot Reload)
 

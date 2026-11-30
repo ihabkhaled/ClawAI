@@ -25,17 +25,39 @@
 
 ### Backend Services (NestJS)
 
-Services with Prisma (auth, chat, connector, routing, memory, file, ollama, image, file-generation) use a Docker entrypoint script:
+Every backend service starts through its `docker-entrypoint.dev.sh` (baked into the image, NOT mounted:
+changing it needs an image rebuild). Services with Prisma first apply migrations; every entrypoint then
+hands over with `exec`, so `npm` is PID 1 and receives the container's signals:
 
 ```bash
 # docker-entrypoint.dev.sh
-npx prisma migrate deploy    # Apply pending migrations
-node --watch dist/main.js    # Start with file watching
+npx prisma migrate deploy    # Prisma services only
+exec npm run dev             # every service
 ```
 
-`node --watch` monitors the `src/` directory (mounted from host) and restarts the process when files change.
+`npm run dev` is the workspace's `dev` script (from the MOUNTED `package.json`, so a restart picks up an
+edit): `nodemon --legacy-watch ... --watch src --signal SIGTERM --exec "npm run build && node dist/main.js"`.
+nodemon polls the mounted `src/`, rebuilds and restarts the service on a change. The process tree is
+`npm run dev` (PID 1) → `sh -c nodemon ...` → nodemon → `sh -c "npm run build && node dist/main.js"` →
+`node dist/main.js` (read from `/proc` in claw-health-service and claw-chat-service-1, 2026-11-29).
 
-Services without Prisma (audit, health, client-logs, server-logs) run `npm run dev` directly.
+#### An old node keeps answering after an edit (EADDRINUSE)
+
+On a change nodemon sends SIGTERM to its child, the `sh -c` wrapper. The shell dies at once, nodemon
+starts the new build, and the OLD `node dist/main.js`, still running its shutdown hooks with the port
+open, is orphaned. The new one dies with `EADDRINUSE`, nodemon prints "app crashed - waiting for file
+changes", and the old code keeps answering until it exits (then nothing answers). Reproduced
+2026-11-29 in a throwaway container from the claw-health-service image (its own nodemon and `/bin/sh`)
+with a server that drains 4 s on SIGTERM: the old v1 answered after the edit, 2 × `EADDRINUSE`, then
+no server. With `exec` before `node` the shell IS node, nodemon waits for it to drain, and v2 took
+over with no `EADDRINUSE`.
+
+- **Fix (pending, lead-owned `package.json` files):** in every service's `dev` script,
+  `--exec "npm run build && exec node dist/main.js"`. The `package.json` is mounted, so a
+  `docker restart <container>` applies it; no rebuild.
+- **Until then:** before a live check after an edit, `docker restart <container>` (a restart clears
+  the whole process namespace), or confirm a single `node dist/main.js` in `/proc` whose PID matches
+  the log.
 
 ### Frontend (Next.js)
 

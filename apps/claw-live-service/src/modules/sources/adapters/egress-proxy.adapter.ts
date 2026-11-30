@@ -8,7 +8,7 @@ import {
 import { connect, isIP, type Socket } from 'node:net';
 import type { Duplex } from 'node:stream';
 
-import { unbracketHost } from '../../../common/utilities/network-address.utility';
+import { isIpLiteral, unbracketHost } from '../../../common/utilities/network-address.utility';
 import {
   EGRESS_CONNECT_ESTABLISHED,
   EGRESS_MAX_ADDRESSES_TRIED,
@@ -18,6 +18,7 @@ import { EgressRefusal } from '../enums/egress-refusal.enum';
 import type {
   EgressDecision,
   EgressDestination,
+  EgressDial,
   EgressProxyOptions,
   EgressProxySession,
   EgressProxyStats,
@@ -28,9 +29,11 @@ import {
   parseConnectTarget,
   parseForwardTarget,
 } from '../utilities/egress-target.utility';
+import { openEgressTunnel } from '../utilities/egress-upstream.utility';
 
 /**
- * A forward proxy for the download tools, on loopback. For every CONNECT and every plain request it
+ * A forward proxy for the download tools, on loopback (the `highlight-egress` container runs the
+ * same class on its own port, and the worker's loopback proxy chains to it). For every CONNECT and every plain request it
  * resolves the name itself, refuses the whole request when ANY answer is inside our network or a
  * reserved range, and connects to an address it checked (the socket is given the IP, never the name,
  * so a second DNS answer cannot move it). It follows no redirect: the tool follows it and asks
@@ -64,17 +67,18 @@ export class EgressProxy implements EgressProxySession {
 
   static start(options: EgressProxyOptions): Promise<EgressProxy> {
     const proxy = new EgressProxy(options);
+    const { host, port } = options.listen ?? { host: EGRESS_PROXY_HOST, port: 0 };
     return new Promise((resolve, reject) => {
       proxy.server.once('error', reject);
-      proxy.server.listen(0, EGRESS_PROXY_HOST, () => {
+      proxy.server.listen(port, host, () => {
         const bound = proxy.server.address();
         if (bound === null || typeof bound === 'string') {
           reject(new Error('EGRESS_PROXY_NOT_BOUND'));
           return;
         }
-        proxy.address = `http://${EGRESS_PROXY_HOST}:${String(bound.port)}`;
-        // A proxy never keeps the process alive by itself.
-        proxy.server.unref();
+        proxy.address = `http://${host}:${String(bound.port)}`;
+        // A per-run proxy never keeps the process alive by itself; a listening gate does.
+        if (options.listen === undefined) proxy.server.unref();
         resolve(proxy);
       });
     });
@@ -126,6 +130,7 @@ export class EgressProxy implements EgressProxySession {
   /** The checked addresses of a destination, or why there are none. */
   private async decide(target: EgressTarget): Promise<EgressDecision> {
     if (!this.options.allowedPorts.has(target.port)) return this.refuse(EgressRefusal.PORT);
+    if (this.options.upstream !== undefined) return this.decideForUpstream(target);
     const addresses =
       isIP(target.host) === 0
         ? await this.options.resolve(target.host).catch(() => [])
@@ -143,19 +148,44 @@ export class EgressProxy implements EgressProxySession {
     };
   }
 
+  /**
+   * Behind an upstream proxy this process cannot resolve public names. A name is passed on as it
+   * is (the upstream resolves and judges it); an IP literal is still judged here.
+   */
+  private decideForUpstream(target: EgressTarget): EgressDecision {
+    return isIpLiteral(target.host) && !this.options.isAllowed(target.host)
+      ? this.refuse(EgressRefusal.INTERNAL)
+      : { destination: { addresses: [target.host], port: target.port }, refusal: null };
+  }
+
   private refuse(refusal: EgressRefusal): { destination: null; refusal: EgressRefusal } {
     this.refused.set(refusal, this.refusals(refusal) + 1);
     return { destination: null, refusal };
   }
 
-  /** A socket to the first checked address that answers; null when none does. */
-  private async dial(destination: EgressDestination): Promise<Socket | null> {
+  /** A socket to the first checked address that answers, or to the destination via the upstream. */
+  private async dial(destination: EgressDestination): Promise<EgressDial> {
     for (const address of destination.addresses) {
-      if (this.closed || this.overflowed) return null;
+      if (this.closed || this.overflowed) break;
+      if (this.options.upstream !== undefined) return this.dialUpstream(address, destination.port);
       const socket = await this.attempt(address, destination.port);
-      if (socket !== null) return socket;
+      if (socket !== null) return { socket, refusal: null };
     }
-    return null;
+    return { socket: null, refusal: null };
+  }
+
+  /** The upstream's 403 is its refusal of an inside destination, and is counted as one here. */
+  private async dialUpstream(host: string, port: number): Promise<EgressDial> {
+    const { upstream, connectTimeoutMs } = this.options;
+    if (upstream === undefined) return { socket: null, refusal: null };
+    const tunnel = await openEgressTunnel(upstream, { host, port }, connectTimeoutMs);
+    if (tunnel.socket !== null) {
+      this.track(tunnel.socket);
+      return { socket: tunnel.socket, refusal: null };
+    }
+    if (tunnel.status !== 403) return { socket: null, refusal: null };
+    this.refuse(EgressRefusal.INTERNAL);
+    return { socket: null, refusal: EgressRefusal.INTERNAL };
   }
 
   private attempt(address: string, port: number): Promise<Socket | null> {
@@ -185,10 +215,10 @@ export class EgressProxy implements EgressProxySession {
       this.reply(client, decision.refusal === EgressRefusal.UNRESOLVED ? 502 : 403);
       return;
     }
-    const upstream = await this.dial(decision.destination);
+    const { socket: upstream, refusal } = await this.dial(decision.destination);
     if (upstream === null || client.destroyed) {
       upstream?.destroy();
-      this.reply(client, 502);
+      this.reply(client, refusal === null ? 502 : 403);
       return;
     }
     this.splice(client, upstream, head);
@@ -235,9 +265,9 @@ export class EgressProxy implements EgressProxySession {
       response.writeHead(status, { connection: 'close' }).end();
       return;
     }
-    const socket = await this.dial(decision.destination);
+    const { socket, refusal } = await this.dial(decision.destination);
     if (socket === null) {
-      response.writeHead(502, { connection: 'close' }).end();
+      response.writeHead(refusal === null ? 502 : 403, { connection: 'close' }).end();
       return;
     }
     this.relay(url, socket, incoming, response);

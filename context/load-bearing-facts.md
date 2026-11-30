@@ -44,6 +44,14 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
 - **LIVE_INTELLIGENCE and HIGHLIGHT_STUDIO are priced by the caller's versioned policy via `fixedCostMicroUsd`,
   not by a routing rate** (auth `FIXED_PRICE_SURFACES`, [rules/37](../rules/37-payg-credit-integrity.md) item 25).
   `HIGHLIGHT_MODELS` is not fixed-price: the user's picks bill per token through chat-service.
+- **The highlight worker holds no platform secret (ADR-237):** never add `env_file` or a shared secret to it, and
+  never give it a database role other than `claw_highlight_worker`. Anything that needs a key or moves money goes
+  through the worker gateway in the API role. A new worker query needs its grant in
+  `highlight-worker-grants.constants.ts`; a new worker provider goes into `highlight-worker-pipeline.module.ts`.
+  **It is never on `claw-network`:** production puts it on two internal networks only, reaching `live-service`,
+  `highlight-db-relay` (to `pg-live`) and `highlight-egress` (public web only). A new outbound call from the worker
+  goes through `EGRESS_UPSTREAM`; a plain `fetch` works in development and fails in production. Never add anything
+  to a `claw-highlight-*` network (`tools/__tests__/highlight-worker-network.test.mjs`). Development is not isolated.
 - **Highlight Studio money and limits:** every priced call reserves against the job's approved maximum (a database
   row) before it runs; only the viewed share of an analysis block is settled; the monthly plan limit skips jobs that
   failed because of our error (unknown codes count as ours), the daily limit counts all; automatic YouTube uploads are

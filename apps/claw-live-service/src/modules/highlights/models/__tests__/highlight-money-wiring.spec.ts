@@ -45,8 +45,8 @@ describe('billing and models wiring', () => {
   });
 
   it.each([
-    ['api', 0],
-    ['highlight-worker', 1],
+    ['api', 1],
+    ['highlight-worker', 0],
     ['all', 1],
   ])('the recovery sweep timer in role %s: %i', async (liveRole, timers) => {
     role.value = liveRole;

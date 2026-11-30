@@ -4,6 +4,7 @@ import { seededPolicy } from '../../jobs/__tests__/fixtures/highlight-world.fixt
 import { FakeHighlightPrisma } from '../../jobs/__tests__/fixtures/highlight-fake-prisma.fixture';
 import { HighlightSweepRepository } from '../repositories/highlight-sweep.repository';
 import { HighlightDirectorySweepService } from '../services/highlight-directory-sweep.service';
+import { HighlightRedisSweepLockService } from '../services/highlight-redis-sweep-lock.service';
 import { HighlightRowSweeperService } from '../services/highlight-row-sweeper.service';
 import { HighlightSweepRunnerService } from '../services/highlight-sweep-runner.service';
 import { HighlightWorkSweeperService } from '../services/highlight-work-sweeper.service';
@@ -140,7 +141,8 @@ describe('the sweepers', () => {
         return { version: 1, config };
       }),
     };
-    return { redis, service: new HighlightSweepRunnerService(redis as never, policy as never) };
+    const sweepLock = new HighlightRedisSweepLockService(redis as never);
+    return { redis, service: new HighlightSweepRunnerService(sweepLock, policy as never) };
   }
 
   function rowRepository() {

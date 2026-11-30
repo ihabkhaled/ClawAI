@@ -5,6 +5,7 @@ import {
   type HighlightJob,
   HighlightJobStatus,
   HighlightSpendKind,
+  type HighlightSpendReservation,
   type HighlightUsageCharge,
   Prisma,
 } from '../../../../generated/prisma';
@@ -31,6 +32,13 @@ export class HighlightSpendRepository {
 
   findCharge(idempotencyKey: string): Promise<HighlightUsageCharge | null> {
     return this.prisma.highlightUsageCharge.findUnique({ where: { idempotencyKey } });
+  }
+
+  /** The open reservation of a key, if one is open (`active_key` is unique while open). */
+  findActiveReservation(reservationKey: string): Promise<HighlightSpendReservation | null> {
+    return this.prisma.highlightSpendReservation.findUnique({
+      where: { activeKey: reservationKey },
+    });
   }
 
   /** A zero-price unit: kept for the record, moves no counter. A repeat is ignored. */

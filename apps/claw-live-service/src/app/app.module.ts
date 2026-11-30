@@ -18,6 +18,7 @@ import { BillingModule } from '../modules/billing/billing.module';
 import { DeletionModule } from '../modules/deletion/deletion.module';
 import { EnhanceModule } from '../modules/enhance/enhance.module';
 import { HealthModule } from '../modules/health/health.module';
+import { HighlightGatewayModule } from '../modules/highlights/gateway/highlight-gateway.module';
 import { highlightMediaSafeRequestLog } from '../modules/highlights/delivery/utilities/highlight-media-log.utility';
 import { HighlightsModule } from '../modules/highlights/highlights.module';
 import { HistoryModule } from '../modules/history/history.module';
@@ -81,6 +82,8 @@ import { RedisModule } from '../infrastructure/redis/redis.module';
     DeletionModule,
     AdminModule,
     HighlightsModule,
+    // The highlight worker's gateway and database role. The worker has its own root module.
+    HighlightGatewayModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },

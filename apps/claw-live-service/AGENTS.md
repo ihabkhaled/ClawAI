@@ -23,8 +23,8 @@ change type needs (`rules/23-git-commits-hooks-and-release-gates.md`, gate matri
 - Port: 4022
 - Database: postgresql
 - Prisma models: HighlightAsset, HighlightCandidate, HighlightClip, HighlightJob, HighlightJobModel, HighlightModelCall, HighlightOauthState, HighlightObservation, HighlightPolicyVersion, HighlightProviderCost, HighlightPublication, HighlightRendition, HighlightResearchNote, HighlightRightsAttestation, HighlightSignalBucket, HighlightSpendReservation, HighlightStageRun, HighlightTombstone, HighlightTranscriptSegment, HighlightUsageCharge, HighlightVote, HighlightWorkUnit, HighlightYoutubeAccount, HighlightYoutubeAppConfig, HighlightYoutubeQuotaDay, HighlightYoutubeUserQuotaDay, LiveBillingState, LiveEnhancement, LiveFeedEvent, LiveFeedEventVersion, LiveMemorySnapshot, LivePolicyVersion, LiveProcessingRun, LiveProviderCost, LiveRunTombstone, LiveSessionCoverage, LiveStream, LiveTranscriptSegment, LiveTranslation, LiveUsageCharge, LiveUsageMonth, LiveViewerSession
-- API endpoints: 58 (see `.ai/manifests/api-endpoints.json`)
-- Test files: 176 (vitest)
+- API endpoints: 68 (see `.ai/manifests/api-endpoints.json`)
+- Test files: 181 (vitest)
 - Depends on: @claw/shared-auth, @claw/shared-constants, @claw/shared-entitlements, @claw/shared-rabbitmq, @claw/shared-types, @claw/shared-utilities
 
 ## Before editing

@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+
 import type * as PinnedRequestModule from '../../../../common/utilities/pinned-request.utility';
 import { pinnedGet, PinnedRequestError } from '../../../../common/utilities/pinned-request.utility';
 import { resolvePlatformUrl } from '../../utilities/platform-registry.utility';
@@ -60,6 +62,29 @@ describe('ShareLinkService', () => {
     expect(await service.follow(original)).toBe(original);
     get.mockRejectedValue(new PinnedRequestError('FAILED'));
     expect(await service.follow(original)).toBe(original);
+  });
+
+  it('in the worker, asks through the egress proxy and never resolves or dials itself', async () => {
+    const asked: string[] = [];
+    const proxy = createServer();
+    proxy.on('connect', (incoming, socket) => {
+      asked.push(incoming.url ?? '');
+      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+    });
+    await new Promise<void>((done) => proxy.listen(0, '127.0.0.1', () => done()));
+    const { port } = proxy.address() as { port: number };
+    const workerGuard = { assertSafeOnSuffixes: vi.fn(), assertShapeOnSuffixes: vi.fn() };
+    const worker = new ShareLinkService(workerGuard as never, { host: '127.0.0.1', port });
+    const original = share();
+    expect(await worker.follow(original)).toBe(original);
+    expect(asked).toEqual(['www.facebook.com:443']);
+    expect(workerGuard.assertShapeOnSuffixes).toHaveBeenCalledWith(
+      new URL('https://www.facebook.com/share/v/1DpSNW9BD1/'),
+      ['facebook.com'],
+    );
+    expect(workerGuard.assertSafeOnSuffixes).not.toHaveBeenCalled();
+    expect(get).not.toHaveBeenCalled();
+    proxy.close();
   });
 
   it('never makes a request for a link that is not a share link', async () => {

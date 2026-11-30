@@ -31,6 +31,7 @@ import { describeSafeError } from '../utilities/highlight-safe-error.utility';
 import { HighlightEngineHealthService } from './highlight-engine-health.service';
 import { HighlightEnginePortsService } from './highlight-engine-ports.service';
 import { HighlightHeartbeatFileService } from './highlight-heartbeat-file.service';
+import { HighlightLeaseBoardService } from './highlight-lease-board.service';
 
 /**
  * The engine's loop. Every 5 s it fails expired pauses, reads the gate of the ACTIVE policy and
@@ -60,6 +61,7 @@ export class HighlightEngineReconcilerService implements OnApplicationBootstrap,
     private readonly engine: HighlightEngineHealthService,
     private readonly heartbeatFile: HighlightHeartbeatFileService,
     @Inject(HIGHLIGHT_ENGINE_TIMINGS) private readonly timings: HighlightEngineTimings,
+    private readonly board: HighlightLeaseBoardService,
   ) {}
 
   /** After every module's onModuleInit, so every stage handler has registered. */
@@ -165,6 +167,7 @@ export class HighlightEngineReconcilerService implements OnApplicationBootstrap,
     const keeper = new HighlightLeaseKeeper(this.leases, lease, this.timings, claim.status);
     const run: HighlightActiveRun = { keeper, cleanup, done: Promise.resolve() };
     this.active.add(run);
+    this.board.hold(lease);
     run.done = this.runner
       .run(claim, keeper)
       .catch((error: unknown) => {
@@ -172,6 +175,7 @@ export class HighlightEngineReconcilerService implements OnApplicationBootstrap,
       })
       .finally(() => {
         this.active.delete(run);
+        this.board.drop(lease);
       });
   }
 

@@ -6,11 +6,15 @@ import {
   HIGHLIGHT_USER_PURGE_PORT,
 } from '../contracts/constants/highlight-tokens.constants';
 import { HighlightVolumeAdapter } from './adapters/highlight-volume.adapter';
-import { HIGHLIGHT_VOLUME_ROOT } from './constants/highlight-retention.constants';
+import {
+  HIGHLIGHT_SWEEP_LOCK,
+  HIGHLIGHT_VOLUME_ROOT,
+} from './constants/highlight-retention.constants';
 import { HighlightPurgeRepository } from './repositories/highlight-purge.repository';
 import { HighlightSweepRepository } from './repositories/highlight-sweep.repository';
 import { HighlightDirectorySweepService } from './services/highlight-directory-sweep.service';
 import { HighlightJobPurgeService } from './services/highlight-job-purge.service';
+import { HighlightRedisSweepLockService } from './services/highlight-redis-sweep-lock.service';
 import { HighlightRowSweeperService } from './services/highlight-row-sweeper.service';
 import { HighlightSweepRunnerService } from './services/highlight-sweep-runner.service';
 import { HighlightUserPurgeService } from './services/highlight-user-purge.service';
@@ -39,6 +43,8 @@ import { HighlightWorkSweeperService } from './services/highlight-work-sweeper.s
     HighlightJobPurgeService,
     HighlightRowSweeperService,
     HighlightSweepRunnerService,
+    HighlightRedisSweepLockService,
+    { provide: HIGHLIGHT_SWEEP_LOCK, useExisting: HighlightRedisSweepLockService },
     HighlightUserPurgeService,
     HighlightWorkSweeperService,
     { provide: HIGHLIGHT_DELETION_PORT, useExisting: HighlightJobPurgeService },

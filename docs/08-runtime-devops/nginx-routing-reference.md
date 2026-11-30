@@ -256,6 +256,31 @@ The two regex locations (SSE and the HLS proxy) win over the prefix and sit befo
 `/api/v1/live` prefix is routed; `/api/v1/internal/` stays closed. Bind-mounted single file: restart nginx
 after editing. The current, authoritative table is `infra/nginx/locations.conf`.
 
+### Highlight Studio (live-service, port 4022)
+
+```nginx
+location ~ ^/api/v1/highlights/jobs/[^/]+/stream$ { ... proxy_buffering off; proxy_read_timeout 86400; }
+location ~ ^/api/v1/highlights/media/ {
+    limit_except GET { deny all; }                      # GET and HEAD only
+    access_log /var/log/nginx/access.log claw_media;    # fixed path: the token never reaches a log
+    error_log /var/log/nginx/error.log crit;            # the error log quotes the request line
+    ... proxy_set_header Range $http_range; proxy_buffering off; add_header Cache-Control "no-store" always; ...
+}
+location /api/v1/highlights/ {
+    set $highlights_backend https://live-service:4022;
+    proxy_pass $highlights_backend;
+    client_max_body_size 256k;
+}
+```
+
+The YouTube OAuth callback page (`location ~* "^(?:/[a-z]{2})?/highlights/youtube/callback"`) has its own log format
+(`claw_oauth`, no query and no referer), `Referrer-Policy: no-referrer` and its own 429; see
+[nginx-reference](nginx-reference.md).
+
+The job stream and the media route are regex locations before the prefix. The highlight-worker container
+has no route. `/api/v1/internal/highlight-worker/*` (the worker gateway) is not routed: `/api/v1/internal/` is a 404 in
+both edge configs. Details and evidence: [nginx-reference](nginx-reference.md) (Highlight Studio).
+
 ### File Generation Service (port 4013)
 
 ```nginx

@@ -1,4 +1,4 @@
-import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleDestroy, Optional } from '@nestjs/common';
 
 import { childEnvironment } from '../../../common/utilities/process.utility';
 import { EgressProxy } from '../adapters/egress-proxy.adapter';
@@ -8,10 +8,11 @@ import {
   EGRESS_IDLE_TIMEOUT_MS,
   EGRESS_LIVE_PORTS,
   EGRESS_MAX_CONNECTIONS,
+  EGRESS_UPSTREAM,
   EGRESS_WEB_PORTS,
 } from '../constants/egress.constants';
 import { EgressRefusal } from '../enums/egress-refusal.enum';
-import type { EgressProxySession, EgressRunOptions } from '../types/egress.types';
+import type { EgressProxySession, EgressRunOptions, EgressTarget } from '../types/egress.types';
 import { createEgressAddressRule, localNetworks } from '../utilities/egress-target.utility';
 import { SourceUrlGuardService } from './source-url-guard.service';
 
@@ -19,7 +20,9 @@ import { SourceUrlGuardService } from './source-url-guard.service';
  * The egress guard of the download tools. Every yt-dlp run gets a proxy URL from here: Live shares
  * one long-lived proxy, a Highlight run opens its own (so its bytes are capped and counted). There
  * is no direct fallback: when the proxy cannot start, or the child environment would let a tool go
- * around it, the tool does not run.
+ * around it, the tool does not run. In the highlight worker every proxy chains to the
+ * `highlight-egress` container (EGRESS_UPSTREAM): that is the boundary a compromised child cannot
+ * step around, because the worker's networks have no route out.
  */
 @Injectable()
 export class EgressProxyService implements OnModuleDestroy {
@@ -27,7 +30,12 @@ export class EgressProxyService implements OnModuleDestroy {
   private shared: Promise<EgressProxy> | undefined;
   private reported = 0;
 
-  constructor(private readonly guard: SourceUrlGuardService) {}
+  constructor(
+    private readonly guard: SourceUrlGuardService,
+    @Optional()
+    @Inject(EGRESS_UPSTREAM)
+    private readonly upstream?: EgressTarget,
+  ) {}
 
   /** The proxy URL of Live's yt-dlp runs. */
   async liveProxyUrl(): Promise<string> {
@@ -80,6 +88,7 @@ export class EgressProxyService implements OnModuleDestroy {
     options: EgressRunOptions,
   ): Promise<EgressProxy> {
     return EgressProxy.start({
+      upstream: this.upstream,
       resolve: (host) => this.guard.resolveHost(host),
       // Read per proxy: a container can be attached to a network while it runs.
       isAllowed: createEgressAddressRule(localNetworks()),

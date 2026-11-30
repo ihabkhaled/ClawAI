@@ -1,3 +1,5 @@
+import type { Duplex } from 'node:stream';
+
 export interface PinnedGetOptions {
   timeoutMs: number;
   maxBytes: number;
@@ -6,6 +8,11 @@ export interface PinnedGetOptions {
   /** 'GET' by default; a POST sends `body`. */
   method?: 'GET' | 'POST';
   body?: string;
+  /**
+   * An already connected TLS stream to the URL's host (a tunnel through the egress proxy). Then no
+   * address is looked up or dialed here.
+   */
+  connection?: Duplex;
 }
 
 export interface PinnedGetResult {

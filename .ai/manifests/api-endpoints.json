@@ -2527,6 +2527,56 @@
     ],
     "claw-live-service": [
       {
+        "method": "POST",
+        "route": "/",
+        "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/",
+        "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/",
+        "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/",
+        "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/",
+        "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/",
+        "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/",
+        "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/",
+        "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/",
+        "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/",
+        "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/health",
         "source": "apps/claw-live-service/src/modules/health/controllers/health.controller.ts"
@@ -5316,5 +5366,5 @@
     ]
   },
   "generated": true,
-  "total": 1054
+  "total": 1064
 }

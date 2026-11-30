@@ -24,6 +24,10 @@ export const HIGHLIGHT_USER_PURGE_PORT = Symbol('HIGHLIGHT_USER_PURGE_PORT');
 export const HIGHLIGHT_DELETION_PORT = Symbol('HIGHLIGHT_DELETION_PORT');
 /** billing: ChargePort. */
 export const HIGHLIGHT_CHARGE_PORT = Symbol('HIGHLIGHT_CHARGE_PORT');
+/** billing: HighlightSplitChargePort, a fixed charge in two steps, for the worker gateway. */
+export const HIGHLIGHT_SPLIT_CHARGE_PORT = Symbol('HIGHLIGHT_SPLIT_CHARGE_PORT');
+/** engine: HighlightLeaseBoardPort, the leases this process holds right now. */
+export const HIGHLIGHT_LEASE_BOARD = Symbol('HIGHLIGHT_LEASE_BOARD');
 /** billing: EstimatePort. */
 export const HIGHLIGHT_ESTIMATE_PORT = Symbol('HIGHLIGHT_ESTIMATE_PORT');
 /** billing: HighlightModelSpendPort, the reservation keyed by a picked call's request id. */

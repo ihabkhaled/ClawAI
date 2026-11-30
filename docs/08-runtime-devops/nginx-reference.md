@@ -142,6 +142,45 @@ All routes are prefixed with `/api/v1/`. Nginx uses dynamic variables for upstre
 | `/api/v1/live/streams/:id/hls/*`   | `https://live-service:4022` | Same-origin HLS proxy: regex location, `proxy_buffering off`                                              |
 | `/api/v1/live/*`                   | `https://live-service:4022` | Sessions, history, usage, admin. `/api/v1/internal/*` is never routed (closed by the 404 block)           |
 
+### Highlight Studio (live-service, port 4022)
+
+live-service's Highlight worker gateway (`/api/v1/internal/highlight-worker/`, ADR-237) is never routed: both edge
+configs answer 404 for `/api/v1/internal/` (the distributed template gained that block on 2026-11-30), proven against
+real nginx in `tools/__tests__/nginx-edge-docker.test.mjs` for dot segments, encoded and doubled slashes.
+
+The production `highlight-worker` container (same image) has no route: everything below reaches the API
+container, `live-service`.
+
+| Frontend Path                        | Backend Destination         | Notes                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------ | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/v1/highlights/jobs/:id/stream` | `https://live-service:4022` | Job progress as Server-Sent Events: regex location, `proxy_buffering off`, 86400 s read timeout, headers restated, placed before the prefix                                                                                                                                                                                                                    |
+| `/api/v1/highlights/media/:token`    | `https://live-service:4022` | Clip and thumbnail media. The token is a short-lived bearer credential IN THE PATH. GET/HEAD only (`limit_except GET`, others 403), unbuffered, `Range`/`If-Range` forwarded (206), 300 s read timeout, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, every security header restated, access log `claw_media` (fixed path), error log `crit` only |
+| `/api/v1/highlights/*`               | `https://live-service:4022` | Config, probes, estimates, jobs, clips, publications, YouTube, admin. `client_max_body_size 256k` (small JSON; sources are links, nothing is uploaded; above the service's own 100 KB)                                                                                                                                                                         |
+
+**The YouTube OAuth callback (a frontend page).** Google redirects the browser to
+`/highlights/youtube/callback?code=...&state=...`, and the frontend answers a 308 to the locale-prefixed path with
+the query kept. `location ~* "^(?:/[a-z]{2})?/highlights/youtube/callback"` (both configs) takes every spelling: no
+prefix, all 13 locales, any case, a trailing slash. It writes `log_format claw_oauth` (a fixed path, a `"-"`
+referer, every other `claw_edge` field in place), sends `Referrer-Policy: no-referrer` (otherwise the
+page's own asset and API requests carry the full URL as their Referer), `Cache-Control: no-store`, and logs only
+`crit` to the error log. An internal redirect is logged where it ends, so its 429 is `@claw_429_oauth` with the same
+format, and it has no maintenance page (a down frontend shows plain 502). The Next dev server skips the route too
+(`logging.incomingRequests.ignore` in `next.config.mjs`; a standalone production server logs no requests). Not
+covered: a refusal made before a location is chosen (a fake-crawler 403, a scanner-probe 404, a request over the
+header buffers) and a plain-HTTP request to port 80; Google redirects only to the registered https address.
+Tests: `tools/__tests__/nginx-oauth-callback-log.test.mjs` and the OAuth case in `nginx-edge-docker.test.mjs`.
+
+**Why the media route logs differently.** `claw_edge` writes the whole request line, which for media IS the
+token. `log_format claw_media` (in `nginx.conf` and the distributed template) writes
+`"<method> /api/v1/highlights/media/- <protocol>"`, a `"-"` referer, and every other `claw_edge` field in place,
+so the fail2ban filters still match. nginx's error log also quotes the request line (a refused method, an
+unreachable upstream, a rate limit), so that location logs only `crit` there; every outcome stays in the access
+log with its status. Proven 2026-11-29 in throwaway containers (a forged token appeared 0 times in either log)
+and on the dev stack after `nginx -s reload`.
+
+No per-address connection cap was added for media: over HTTP/2 nginx counts each concurrent request as a
+connection, and a job page loads up to 30 thumbnails at once. The global `per_ip_conn 100` still applies.
+
 ---
 
 ## SSE (Server-Sent Events) Configuration

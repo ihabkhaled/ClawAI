@@ -70,6 +70,38 @@ healthcheck:
 
 Each service exposes a `/api/v1/health` endpoint that returns basic health information. The `start_period: 45s` gives services time to start up, run Prisma migrations, and initialize before health checks begin.
 
+### Highlight Studio worker (production `claw-highlight-worker`)
+
+The worker has no port and no HTTP server, so its check reads a heartbeat file the worker process touches
+every 10 s. The first beat comes only after its restricted database role works and live-service's gateway accepted
+its token ([runbook-highlight-worker](../11-runbooks/runbook-highlight-worker.md) has the contract):
+
+```yaml
+healthcheck:
+  test:
+    [
+      'CMD',
+      'node',
+      '-e',
+      "const s = require('node:fs').statSync('/var/lib/claw-highlights/work/.heartbeat', { throwIfNoEntry: false }); process.exit(s !== undefined && Date.now() - s.mtimeMs < 60000 ? 0 : 1)",
+    ]
+  interval: 15s
+  timeout: 5s
+  retries: 4
+  start_period: 120s
+```
+
+A missing or older-than-60 s heartbeat is a failure; four failures in a row mark it unhealthy, so a frozen
+event loop shows within about two minutes. The deployer waits for this check like any other service.
+health-service cannot reach the worker over HTTP. Reporting the worker's state through live-service's
+`/health` (and so on the status page) is designed but NOT built yet (2026-11-29): until then, the Docker
+health state above is the only signal.
+
+The worker's two sidecars check what they are for. `claw-highlight-db-relay` sends a Postgres `SSLRequest` to its
+own port and expects the answer to come back **through** it from pg-live (`S` or `N`). `claw-highlight-egress`
+sends itself a `CONNECT` to loopback and is healthy only when it answers **403**, so a proxy that stopped refusing
+inside destinations is unhealthy. Both run every 15 s with four retries.
+
 ### Ollama
 
 ```yaml

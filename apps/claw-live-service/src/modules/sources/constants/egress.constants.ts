@@ -46,3 +46,20 @@ export const EGRESS_HOP_BY_HOP_HEADERS: ReadonlySet<string> = new Set([
 export const EGRESS_BYPASS_VARIABLES: readonly string[] = ['NO_PROXY', 'no_proxy'];
 
 export const EGRESS_CONNECT_ESTABLISHED = 'HTTP/1.1 200 Connection Established\r\n\r\n';
+
+/**
+ * DI token of the upstream egress proxy (an `EgressTarget`). Only the highlight worker's module
+ * provides it: its container has no route out, so every download tool and every direct request goes
+ * through the `highlight-egress` container (ADR-237). Absent everywhere else.
+ */
+export const EGRESS_UPSTREAM = Symbol('EGRESS_UPSTREAM');
+
+// The `highlight-egress` container: the same proxy, listening for the worker. Its networks hold the
+// worker and nothing else (tools/__tests__/highlight-worker-network.test.mjs). The compose file's
+// worker URL and healthcheck name this port.
+export const EGRESS_GATE_LISTEN_HOST = '0.0.0.0';
+export const EGRESS_GATE_PORT = 3128;
+/** Several runs of one worker at once, each behind its own loopback proxy. */
+export const EGRESS_GATE_MAX_CONNECTIONS = 256;
+/** How often the count of refused internal destinations is logged, when it grew. */
+export const EGRESS_GATE_REPORT_MS = 60_000;

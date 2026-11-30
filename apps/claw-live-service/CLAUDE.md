@@ -60,12 +60,25 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
 - **`LIVE_ROLE`** = `api` (default) | `highlight-worker` | `all` (dev). `api` and `all` run Live's background work (run
   reconciler, session reaper, orphan sweeper, the `user.deleted` consumer); `highlight-worker` runs none of it. The
   Highlight engine and the work-volume sweeper run for `highlight-worker` and `all` only; YouTube OAuth, the uploader and
-  the retention row sweeper for `api` and `all` only. Each loop skips its own start (the module graph is the same in
-  every role); the predicates are in `common/utilities/live-role.utility.ts`, the table in `common/enums/live-role.enum.ts`.
-  A container with no `LIVE_ROLE` is `api`, never the engine.
-- **The worker holds no secrets.** `AppConfig` makes `JWT_SECRET` optional for `highlight-worker` (read it with
-  `AppConfig.jwtSecret()`, which throws there) and refuses a non-empty `ENCRYPTION_KEY` with a boot error that names the
-  variable and never its value. `api` and `all` are unchanged.
+  the retention row sweeper for `api` and `all` only. `api` and `all` boot `AppModule`; `highlight-worker` boots its own
+  root module (`app/highlight-worker.module.ts`: no HTTP server, no RabbitMQ, no Redis, no class that holds a key). The
+  predicates are in `common/utilities/live-role.utility.ts`, the table in `common/enums/live-role.enum.ts`. A container
+  with no `LIVE_ROLE` is `api`, never the engine.
+- **The worker holds no platform secret** (it runs untrusted decoders). Its only secret is `HIGHLIGHT_WORKER_TOKEN`; it
+  refuses to boot with any name in `HIGHLIGHT_WORKER_FORBIDDEN_ENV` or with the database owner URL. Every paid or
+  keyed call goes through the gateway in the API role (`highlights/gateway`, adapters in `highlights/worker`); the API
+  supplies user, price, surface, models, prompts and policy, and checks the running job and its lease. The worker
+  connects to Postgres as `claw_highlight_worker`: **a worker query on a new table or column fails until it is added to
+  `gateway/constants/highlight-worker-grants.constants.ts`**. A new worker provider also goes into
+  `highlights/worker/highlight-worker-pipeline.module.ts`. Full text: service guide "Worker isolation".
+- **The worker has no route out (production, 2026-11-30).** It is on two internal Docker networks only and reaches
+  `live-service`, `highlight-db-relay` (bytes to `pg-live:5432`) and `highlight-egress` (the public-only proxy,
+  `HIGHLIGHT_EGRESS_URL`, required). **A new outbound call from a worker provider must go through the injected
+  `EGRESS_UPSTREAM`** (see `EgressProxyService` and `ShareLinkService`): a plain `fetch` or DNS lookup fails there
+  and works in development, which is not isolated. A new network, or anything added to one of the three
+  `claw-highlight-*` networks, is a security change: `tools/__tests__/highlight-worker-network.test.mjs` pins the
+  members, and `scripts/qa/highlight-worker-network-proof.mjs` proves it with real containers (highlight worker
+  runbook, "Network boundary").
 - **Shutdown.** `main.ts` uses `forceCloseConnections: true` and `enableShutdownHooks(['SIGTERM', 'SIGINT'])`: open SSE
   streams no longer hold the HTTP close. Release leases in `onModuleDestroy` or `beforeApplicationShutdown`, never in
   `onApplicationShutdown`.
@@ -96,7 +109,7 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
     hold because a finalize was not confirmed.
   - One `highlight_spend_reservations` row per reservation (migration `20261129220000_highlight_spend_reservations`;
     `active_key` unique while open). A new claim (new `generation`) closes the old rows before its next reservation, and a
-    sweep (60 s, worker and all) closes rows of jobs with no lease: a FIXED row releases its hold and counts 0, a MODEL
+    sweep (60 s, api and all, because the worker holds no billing route) closes rows of jobs with no lease: a FIXED row releases its hold and counts 0, a MODEL
     row counts its `highlight_model_calls` record, else the reserved maximum. A holder whose generation moved on cannot
     write a charge.
   - A hold older than 12 minutes is released and retaken before finalize (auth reclaims at 15).
@@ -323,8 +336,10 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
 - **`NO_PROXY` would open a hole** (proven 2026-11-29: yt-dlp's ffmpeg downloader fetched HLS segments directly from a
   host listed there). `NO_PROXY` and `no_proxy` are not in the child environment allow-list, so a value on the service
   never reaches a tool; if one ever reaches a child again, `EgressProxyService` runs no tool.
-- **What the guard does NOT cover:** it steers only clients that use the proxy. Code execution in yt-dlp, ffmpeg or
-  node can open its own socket: that needs a network or sandbox boundary, which does not exist. The YouTube solver runs
+- **What the in-process guard does NOT cover:** it steers only clients that use the proxy. Code execution in yt-dlp,
+  ffmpeg or node can open its own socket. In the production worker that socket has no route (the network boundary
+  above; the same class runs as the `highlight-egress` container). In `live-service` (probe, Live's server pull) and
+  in development there is no such boundary. The YouTube solver runs
   as `node --permission -`, which on Node 26 refuses sockets (checked); Node does not promise that mode against hostile
   code. Live's ffmpeg decodes local files; its server-pull HLS keeps the separate SSRF guard. A public address that is
   this server's own is allowed on the web ports.

@@ -349,13 +349,16 @@ case "$1" in
     # Recovery path for the "Authentication failed" / "ACCESS-REFUSED PLAIN"
     # cascade that hits when .env has been regenerated but the database
     # volumes still hold the OLD passwords. Wipes ONLY credential-bearing
-    # volumes (postgres + mongo + rabbitmq). Spares file uploads, model
+    # volumes (postgres + mongo + rabbitmq), plus the two Highlight Studio file
+    # volumes whose rows live in pg-live (without them they are orphans).
+    # Spares file uploads, model
     # weights, vector index data, redis state, and cert material.
     if [ "${CLAW_FORCE:-0}" != "1" ]; then
       echo "This will WIPE every Claw postgres database (auth, chat, connector,"
       echo "routing, memory, files, ollama, images, file-generations, workspace,"
       echo "agent, research, payments, llamacpp, thread-generation, threads, plugin, live),"
-      echo "MongoDB, and RabbitMQ state."
+      echo "MongoDB, and RabbitMQ state, plus the Highlight Studio work and clip files"
+      echo "(their database rows go with the live database, so the files would be orphans)."
       echo "That INCLUDES the payment database: subscriptions, invoices and"
       echo "payment history are financial records and are NOT recoverable."
       echo "All other"
@@ -393,6 +396,8 @@ case "$1" in
       claw_pg-threads-data \
       claw_pg-plugin-data \
       claw_pg-live-data \
+      claw_highlight-work-data \
+      claw_highlight-clips-data \
     ; do
       if docker volume inspect "$vol" >/dev/null 2>&1; then
         docker volume rm "$vol" >/dev/null 2>&1 && echo "  removed: $vol" || echo "  FAILED: $vol (still attached?)"

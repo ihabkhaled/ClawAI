@@ -41,18 +41,20 @@ Ports for **client-logs (`CLIENT_LOGS_PORT`) and server-logs
 ## Per-container variables (live-service, 2026-11-29)
 
 One image runs as two production containers (Highlight Studio), so one variable
-is owned by the compose files, not by `.env`, and two secrets are withheld from
-one container.
+is owned by the compose files, not by `.env`, and every platform secret is withheld
+from one container.
 
-| Variable         | Owner and where it is set                                                                                                                                            | Rule                                                                                                                                                                      |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `LIVE_ROLE`      | **New.** `docker/docker-compose.{dev,prod}.services.yml` per container (dev `all`; prod `live-service` `api`, `highlight-worker` `highlight-worker`). Not in `.env`. | `api` \| `highlight-worker` \| `all`; **unset means `api`**; an unknown value refuses to boot. Only `api`, `all` or unset migrate and seed.                               |
-| `ENCRYPTION_KEY` | Shared key (auth and connector already read it); **now also read by live-service**. Production `.env`; the manifest requires `hex64` for `live-service`.             | 64 hex characters, not all zeros, blank = unset. **Refused (boot error naming the variable) for `LIVE_ROLE=highlight-worker`**; compose blanks it for the worker.         |
-| `JWT_SECRET`     | Shared. Production `.env`.                                                                                                                                           | Required (32+ characters) for `api` and `all`; **optional for `highlight-worker`**, where compose leaves it empty and code reads it only through `AppConfig.jwtSecret()`. |
+| Variable                 | Owner and where it is set                                                                                                                                            | Rule                                                                                                                                        |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LIVE_ROLE`              | **New.** `docker/docker-compose.{dev,prod}.services.yml` per container (dev `all`; prod `live-service` `api`, `highlight-worker` `highlight-worker`). Not in `.env`. | `api` \| `highlight-worker` \| `all`; **unset means `api`**; an unknown value refuses to boot. Only `api`, `all` or unset migrate and seed. |
+| `ENCRYPTION_KEY`         | Shared key (auth and connector already read it); **now also read by live-service**. Production `.env`; the manifest requires `hex64` for `live-service`.             | 64 hex characters, not all zeros, blank = unset. **Never given to `highlight-worker`, which refuses to boot with it.**                      |
+| `JWT_SECRET`             | Shared. Production `.env`.                                                                                                                                           | Required (32+ characters) for `api` and `all`. **Never given to `highlight-worker`, which refuses to boot with it.**                        |
+| `HIGHLIGHT_WORKER_TOKEN` | **New secret (ADR-237).** Production `.env`; manifest `hex64` for `live-service` and `highlight-worker`; installers generate it.                                     | Must differ from the inter-service token, `JWT_SECRET` and `ENCRYPTION_KEY`. Optional for `api` (gateway then refuses everything).          |
+| `HIGHLIGHT_EGRESS_URL`   | **New, not a secret.** Set by `docker/docker-compose.prod.services.yml` on `highlight-worker` only. Not in `.env`.                                                   | Required for `highlight-worker` (its only route to the internet); no other role reads it.                                                   |
 
-The worker decodes untrusted media, so it holds neither secret. It still receives
-the rest of `.env` through `env_file` (an explicit environment list is an open
-gap, see the highlight worker runbook (ships with the worker)).
+The worker decodes untrusted media, so compose gives it no `env_file`: an explicit
+list whose only secret is `HIGHLIGHT_WORKER_TOKEN`
+([highlight worker runbook](../docs/11-runbooks/runbook-highlight-worker.md)).
 
 ## Mandatory propagation checklist (adding/renaming a var)
 

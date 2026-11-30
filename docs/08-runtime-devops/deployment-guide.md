@@ -368,10 +368,11 @@ add the profile name to BOTH the `CLAW_SCRAPER_PROFILES` validation in
 
 A compose service may name the image it builds (`image:` beside `build:`). Two
 services that build the same Dockerfile into the same named image are ONE image
-run as several containers. The first pair is Highlight Studio's: `live-service`
-(`LIVE_ROLE=api`) and `highlight-worker` (`LIVE_ROLE=highlight-worker`), both
+run as several containers. The first such group is Highlight Studio's: `live-service`
+(`LIVE_ROLE=api`), `highlight-worker` (`LIVE_ROLE=highlight-worker`) and the worker's
+sidecars `highlight-db-relay` and `highlight-egress` (their own command), all
 built from `apps/claw-live-service/Dockerfile` into `claw-live-service`
-(its runbook ships with the worker).
+([runbook-highlight-worker](../11-runbooks/runbook-highlight-worker.md)).
 
 `scripts/deploy-prod.sh` plans such a pair as one unit:
 

@@ -1,4 +1,5 @@
 import type { PaygHold } from '@claw/shared-entitlements';
+import type { HighlightPauseReason } from '@claw/shared-types';
 
 import type {
   HighlightChargeKind,
@@ -10,6 +11,7 @@ import type {
   HighlightSpendTicket,
 } from '../../contracts/types/highlight-charge.types';
 import type { HighlightFixedHoldKind } from '../enums/highlight-fixed-hold-kind.enum';
+import type { HighlightFixedOpenKind } from '../enums/highlight-fixed-open-kind.enum';
 import type { HighlightReserveRecordKind } from '../enums/highlight-reserve-record-kind.enum';
 
 export type HighlightSpendRequest = {
@@ -54,3 +56,25 @@ export type HighlightFixedWorkDone<TResult> = {
 export type HighlightFixedHold =
   | { kind: HighlightFixedHoldKind.HELD; hold: PaygHold; heldAtMs: number }
   | { kind: HighlightFixedHoldKind.REFUSED };
+
+/** Who a recorded charge must belong to. */
+export type HighlightChargeOwner = Pick<HighlightFixedCharge, 'userId' | 'jobId'>;
+
+/** What is true before a fixed-price unit's work runs. */
+export type HighlightFixedOpen =
+  | { kind: HighlightFixedOpenKind.PAUSED; reason: HighlightPauseReason }
+  /** The key is already in the ledger: run the work again, charge nothing. */
+  | { kind: HighlightFixedOpenKind.CHARGED }
+  /** A zero price: nothing is held; one ledger row follows the work. */
+  | { kind: HighlightFixedOpenKind.FREE }
+  | {
+      kind: HighlightFixedOpenKind.HELD;
+      ticket: HighlightSpendTicket;
+      hold: PaygHold;
+      heldAtMs: number;
+    };
+
+/** A held unit whose work is done, before the hold is renewed and the ledger written. */
+export type HighlightFixedHeldWork<TResult> = HighlightFixedWorkDone<TResult> & {
+  heldAtMs: number;
+};

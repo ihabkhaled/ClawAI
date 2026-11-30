@@ -949,6 +949,9 @@ services:
     env_file: ../.env
     environment:
       <<: *development-watch-environment
+      # One container runs everything in development, the Highlight Studio worker
+      # included. Production splits it (live-service api + highlight-worker).
+      LIVE_ROLE: all
     depends_on:
       pg-live:
         condition: service_healthy
@@ -964,6 +967,9 @@ services:
       - ../apps/claw-live-service/fixtures:/app/apps/claw-live-service/fixtures:ro
       - ../tools:/app/tools:ro
       - ../certs:/certs:ro
+      # Highlight Studio work files and finished clips (both in this one container).
+      - highlight-work-data:/var/lib/claw-highlights/work
+      - highlight-clips-data:/var/lib/claw-highlights/clips
     # TLS is enabled inside the service container. Its loopback probe accepts
     # the local certificate and uses Node because this image has no wget.
     healthcheck:
@@ -1364,6 +1370,9 @@ volumes:
   log-shipper-data:
     driver: local
   file-storage-data:
+  # Highlight Studio work files and finished clips (live-service, LIVE_ROLE=all).
+  highlight-work-data:
+  highlight-clips-data:
   llamacpp-data:
   frontend-next-cache:
   # Shared with claw-comfyui (defined in docker-compose.dev.ollama.yml).

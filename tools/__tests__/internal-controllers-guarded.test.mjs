@@ -42,6 +42,18 @@ const ALLOW_LIST = new Map([
   //  'Docker healthcheck calls it with no Authorization header'],
 ]);
 
+// An internal surface that the SHARED token must NOT open: it has its own credential and its own
+// guard, which this test requires at class level instead. Add one only with that reason.
+const OWN_CREDENTIAL = new Map([
+  // The Highlight worker gateway (ADR-237). The caller is the container that decodes untrusted
+  // media: it must never hold INTER_SERVICE_AUTH_TOKEN, so the route takes HIGHLIGHT_WORKER_TOKEN
+  // and refuses the shared one.
+  [
+    'apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts',
+    { guard: 'HighlightWorkerTokenGuard', file: 'guards/highlight-worker-token.guard' },
+  ],
+]);
+
 // The controllers the 2026-11-27 audit fixed: if any stops being found, the
 // discovery below has broken and the test would pass vacuously.
 const AUDITED_CONTROLLERS = [
@@ -116,12 +128,29 @@ test('every allow-list entry is still an internal controller', () => {
   }
 });
 
+/** The decorators on the class that carries @Controller. */
+function controllerDecorators(source) {
+  return [...source.matchAll(CLASS_DECORATORS)]
+    .map((match) => match[1])
+    .find((decorators) => decorators.includes('@Controller('));
+}
+
+for (const [name, own] of OWN_CREDENTIAL) {
+  test(`${name} requires its own ${own.guard} at class level, not the shared token`, () => {
+    const found = controllers.find((controller) => controller.name === name);
+    assert.ok(found, `stale own-credential entry: ${name} was not discovered`);
+    const classDecorators = controllerDecorators(found.source);
+    assert.ok(classDecorators !== undefined, 'no @Controller class found');
+    assert.match(classDecorators, new RegExp(`@UseGuards\\(\\s*${own.guard}\\s*\\)`, 'u'));
+    assert.doesNotMatch(found.source, /\bServiceTokenGuard\b/u);
+    assert.match(found.source, new RegExp(`from\\s*'[^']*${own.file}(?:\\.js)?'`, 'u'));
+  });
+}
+
 for (const { name, source } of controllers) {
-  if (ALLOW_LIST.has(name)) continue;
+  if (ALLOW_LIST.has(name) || OWN_CREDENTIAL.has(name)) continue;
   test(`${name} requires the service token at class level`, () => {
-    const classDecorators = [...source.matchAll(CLASS_DECORATORS)]
-      .map((match) => match[1])
-      .find((decorators) => decorators.includes('@Controller('));
+    const classDecorators = controllerDecorators(source);
     assert.ok(classDecorators !== undefined, 'no @Controller class found');
     assert.match(
       classDecorators,

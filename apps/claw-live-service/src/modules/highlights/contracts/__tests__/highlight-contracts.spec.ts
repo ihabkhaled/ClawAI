@@ -88,7 +88,7 @@ describe('Highlight Studio contracts', () => {
 
   it('gives every port its own injection token', () => {
     const symbols = Object.values(tokens);
-    expect(symbols).toHaveLength(20);
+    expect(symbols).toHaveLength(22);
     expect(new Set(symbols).size).toBe(symbols.length);
     for (const symbol of symbols) expect(typeof symbol).toBe('symbol');
   });

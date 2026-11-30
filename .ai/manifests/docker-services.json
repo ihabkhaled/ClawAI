@@ -146,6 +146,24 @@
     },
     {
       "files": [
+        "docker/docker-compose.prod.services.yml"
+      ],
+      "name": "highlight-db-relay"
+    },
+    {
+      "files": [
+        "docker/docker-compose.prod.services.yml"
+      ],
+      "name": "highlight-egress"
+    },
+    {
+      "files": [
+        "docker/docker-compose.prod.services.yml"
+      ],
+      "name": "highlight-worker"
+    },
+    {
+      "files": [
         "docker/docker-compose.dev.services.yml",
         "docker/docker-compose.prod.services.yml"
       ],

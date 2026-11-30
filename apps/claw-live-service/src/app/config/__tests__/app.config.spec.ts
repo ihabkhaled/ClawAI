@@ -1,4 +1,10 @@
 /// <reference types="vitest/globals" />
+import { HIGHLIGHT_WORKER_FORBIDDEN_ENV } from '../../../common/constants/highlight-worker-access.constants';
+import {
+  highlightWorkerTestEnv,
+  testWorkerToken,
+} from '../../../common/utilities/__tests__/highlight-worker-env.helper';
+import { deriveHighlightWorkerDbPassword } from '../../../common/utilities/highlight-worker-db.utility';
 import { AppConfig } from '../app.config';
 
 const DATABASE_URL = 'postgresql://claw:claw_secret@localhost:5432/claw_live';
@@ -106,10 +112,12 @@ describe('AppConfig', () => {
     delete process.env['LIVE_ROLE'];
     expect(AppConfig.validate().LIVE_ROLE).toBe('api');
 
-    for (const role of ['api', 'highlight-worker', 'all']) {
+    for (const role of ['api', 'all']) {
       stubBaseEnv({ LIVE_ROLE: role });
       expect(AppConfig.validate().LIVE_ROLE).toBe(role);
     }
+    for (const [name, value] of Object.entries(highlightWorkerTestEnv())) vi.stubEnv(name, value);
+    expect(AppConfig.validate().LIVE_ROLE).toBe('highlight-worker');
 
     stubBaseEnv({ LIVE_ROLE: 'render' });
     expect(() => AppConfig.validate()).toThrow('LIVE_ROLE');
@@ -118,48 +126,130 @@ describe('AppConfig', () => {
   describe('LIVE_ROLE=highlight-worker keeps secrets out of the media container', () => {
     const KEY = 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2';
 
+    /** Only what the production worker is given: nothing else of the API environment. */
     function stubWorkerEnv(overrides: Record<string, string> = {}): void {
-      stubBaseEnv({ LIVE_ROLE: 'highlight-worker', ...overrides });
-      delete process.env['JWT_SECRET'];
-      delete process.env['ENCRYPTION_KEY'];
-      for (const [name, value] of Object.entries(overrides)) vi.stubEnv(name, value);
+      for (const [name, value] of Object.entries({ ...highlightWorkerTestEnv(), ...overrides })) {
+        vi.stubEnv(name, value);
+      }
     }
 
-    it('boots without JWT_SECRET and without ENCRYPTION_KEY', () => {
+    function bootError(): string {
+      try {
+        AppConfig.validate();
+      } catch (error) {
+        return String(error);
+      }
+      throw new Error('expected a boot error');
+    }
+
+    it('boots from its own few variables, with no sibling service and no secret', () => {
       stubWorkerEnv();
       const config = AppConfig.validate();
       expect(config.LIVE_ROLE).toBe('highlight-worker');
       expect(config.JWT_SECRET).toBeUndefined();
       expect(config.ENCRYPTION_KEY).toBeUndefined();
+      expect(config.INTER_SERVICE_AUTH_TOKEN).toBe('');
+      expect(config.REDIS_URL).toBe('');
+      expect(config.RABBITMQ_URL).toBe('');
+      expect(config.AUTH_SERVICE_URL).toBe('');
+      expect(config.HIGHLIGHT_EGRESS_URL).toBe('http://egress.test:3128');
+      expect(config.HIGHLIGHT_WORKER_TOKEN).toBe(testWorkerToken());
     });
 
-    it('treats an empty JWT_SECRET and an empty ENCRYPTION_KEY as not set (compose passes NAME=)', () => {
-      stubWorkerEnv({ JWT_SECRET: '', ENCRYPTION_KEY: '' });
-      expect(AppConfig.validate().JWT_SECRET).toBeUndefined();
+    it.each([
+      ['unset', ''],
+      ['not a proxy address', 'https://egress.test:3128'],
+      ['with credentials', 'http://u:p@egress.test:3128'],
+    ])('refuses to start with the egress proxy %s: it has no other way out', (_label, value) => {
+      stubWorkerEnv({ HIGHLIGHT_EGRESS_URL: value });
+      expect(bootError()).toContain('HIGHLIGHT_EGRESS_URL');
     });
 
-    it('refuses a set ENCRYPTION_KEY with an error that names the variable and never the value', () => {
-      stubWorkerEnv({ ENCRYPTION_KEY: KEY });
-      expect(() => AppConfig.validate()).toThrow('ENCRYPTION_KEY');
-      try {
-        AppConfig.validate();
-        throw new Error('expected a boot error');
-      } catch (error) {
-        expect(String(error)).toContain('ENCRYPTION_KEY');
-        expect(String(error)).not.toContain(KEY);
-        expect(String(error)).not.toContain(KEY.slice(0, 16));
-      }
+    it('no other role chains its egress, whatever the shared .env says', () => {
+      stubBaseEnv({ HIGHLIGHT_EGRESS_URL: 'http://egress.test:3128' });
+      expect(AppConfig.validate().HIGHLIGHT_EGRESS_URL).toBeUndefined();
     });
 
-    it('still validates a JWT_SECRET that is set', () => {
-      stubWorkerEnv({ JWT_SECRET: 'short' });
-      expect(() => AppConfig.validate()).toThrow('JWT_SECRET');
+    it('connects as the restricted role, with a password derived from its own token', () => {
+      stubWorkerEnv();
+      const url = new URL(AppConfig.validate().LIVE_DATABASE_URL);
+      expect(url.username).toBe('claw_highlight_worker');
+      expect(url.password).toBe(deriveHighlightWorkerDbPassword(testWorkerToken()));
+      expect(url.password).not.toContain(testWorkerToken());
+    });
+
+    it.each([...HIGHLIGHT_WORKER_FORBIDDEN_ENV])(
+      'refuses to start with %s, naming it and never its value',
+      (name) => {
+        const value = `${KEY.slice(0, 40)}leak`;
+        stubWorkerEnv({ [name]: value });
+        const message = bootError();
+        expect(message).toContain(name);
+        expect(message).not.toContain(value);
+        expect(message).not.toContain(value.slice(0, 16));
+      },
+    );
+
+    it('names the three that matter most in the forbidden list', () => {
+      expect(HIGHLIGHT_WORKER_FORBIDDEN_ENV).toEqual(
+        expect.arrayContaining(['INTER_SERVICE_AUTH_TOKEN', 'JWT_SECRET', 'ENCRYPTION_KEY']),
+      );
+    });
+
+    it.each([
+      ['the database owner', 'postgresql://claw:owner-pass@pg-live:5432/claw_live'],
+      ['another role', 'postgresql://claw@pg-live:5432/claw_live'],
+      ['a password', 'postgresql://claw_highlight_worker:p@pg-live:5432/claw_live'],
+      [
+        'a password parameter',
+        'postgresql://claw_highlight_worker@pg-live:5432/claw_live?password=p',
+      ],
+      ['a user parameter', 'postgresql://claw_highlight_worker@pg-live:5432/claw_live?user=claw'],
+      ['no URL', 'pg-live'],
+    ])('refuses a database URL with %s, without echoing it', (_name, databaseUrl) => {
+      stubWorkerEnv({ LIVE_DATABASE_URL: databaseUrl });
+      const message = bootError();
+      expect(message).toContain('LIVE_DATABASE_URL');
+      expect(message).not.toContain(databaseUrl);
+    });
+
+    it.each([
+      ['missing', ''],
+      ['short', 'abc'],
+      ['one character repeated', 'a'.repeat(64)],
+      ['with a space', `${'abcdefghij'.repeat(4)} x`],
+    ])('refuses a worker token that is %s', (_name, token) => {
+      stubWorkerEnv({ HIGHLIGHT_WORKER_TOKEN: token });
+      expect(bootError()).toContain('HIGHLIGHT_WORKER_TOKEN');
+    });
+
+    it('requires the gateway URL', () => {
+      stubWorkerEnv({ LIVE_SERVICE_URL: '' });
+      expect(bootError()).toContain('LIVE_SERVICE_URL');
     });
 
     it('has no close-token key to hand out', () => {
       stubWorkerEnv();
       AppConfig.validate();
       expect(() => AppConfig.jwtSecret()).toThrow('JWT_SECRET');
+    });
+  });
+
+  describe('the worker token on the API side', () => {
+    const KEY = 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2';
+
+    it('is optional: Live boots without it, and the gateway then refuses everything', () => {
+      stubBaseEnv({ HIGHLIGHT_WORKER_TOKEN: '' });
+      expect(AppConfig.validate().HIGHLIGHT_WORKER_TOKEN).toBeUndefined();
+    });
+
+    it.each([
+      ['INTER_SERVICE_AUTH_TOKEN', { INTER_SERVICE_AUTH_TOKEN: KEY }],
+      ['JWT_SECRET', { JWT_SECRET: KEY }],
+      ['ENCRYPTION_KEY', { ENCRYPTION_KEY: KEY }],
+    ])('refuses to boot when it equals %s', (_name, other) => {
+      stubBaseEnv({ HIGHLIGHT_WORKER_TOKEN: KEY, ...other });
+      expect(() => AppConfig.validate()).toThrow('HIGHLIGHT_WORKER_TOKEN must differ');
     });
   });
 

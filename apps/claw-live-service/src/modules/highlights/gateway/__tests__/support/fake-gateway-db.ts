@@ -1,0 +1,85 @@
+import type { PrismaService } from '../../../../../infrastructure/database/prisma/prisma.service';
+import type { FakeHighlightMoneyDb } from '../../../billing/__tests__/helpers/fake-highlight-money-db.helper';
+
+type Row = Record<string, unknown>;
+
+/** What the gateway reads beyond the money tables, over plain arrays. */
+export type FakeGatewayRows = {
+  tombstones: Row[];
+  units: Array<{ jobId: string; stage: string; unitKey: string; input: unknown }>;
+  renditions: Array<{ id: string; aspect: string; renderVersion: number; clip: { jobId: string } }>;
+  clips: Array<{ id: string; jobId: string }>;
+};
+
+function matchesFilter(row: Row, where: Row): boolean {
+  return Object.entries(where).every(([key, expected]) => {
+    if (key === 'NOT') return !matchesFilter(row, expected as Row);
+    const actual: unknown = Reflect.get(row, key);
+    if (expected === null || typeof expected !== 'object') return actual === expected;
+    const condition = expected as { not?: unknown; contains?: string };
+    return condition.contains === undefined
+      ? actual !== condition.not
+      : String(actual).includes(condition.contains);
+  });
+}
+
+export function fakeGatewayPrisma(
+  money: FakeHighlightMoneyDb,
+  rows: FakeGatewayRows,
+): PrismaService {
+  const base = money.asPrisma() as unknown as Record<string, Record<string, unknown>>;
+  const countOf =
+    (table: () => Row[]) =>
+    async ({ where }: { where: Row }) =>
+      table().filter((row) => matchesFilter(row, where)).length;
+  return {
+    ...base,
+    highlightJob: base['highlightJob'],
+    highlightUsageCharge: {
+      ...base['highlightUsageCharge'],
+      count: countOf(() => money.charges.rows),
+    },
+    highlightSpendReservation: {
+      ...base['highlightSpendReservation'],
+      count: countOf(() => money.reservations.rows),
+    },
+    highlightProviderCost: {
+      ...base['highlightProviderCost'],
+      // The gateway counts a job's model calls; the budget counts calls of unknown cost today.
+      count: async ({ where }: { where: { jobId?: string; stage?: { not: string } } }) =>
+        where.jobId === undefined
+          ? 0
+          : money.providerCosts.rows.filter(
+              (row) => row['jobId'] === where.jobId && row['stage'] !== where.stage?.not,
+            ).length,
+      aggregate: async () => ({ _sum: { costMicroUsd: 0n } }),
+    },
+    highlightTombstone: {
+      findUnique: async ({ where }: { where: { jobId: string } }) =>
+        rows.tombstones.find((row) => row['jobId'] === where.jobId) ?? null,
+    },
+    highlightWorkUnit: {
+      findUnique: async ({
+        where,
+      }: {
+        where: { jobId_stage_unitKey: { jobId: string; stage: string; unitKey: string } };
+      }) => {
+        const key = where.jobId_stage_unitKey;
+        return (
+          rows.units.find(
+            (unit) =>
+              unit.jobId === key.jobId && unit.stage === key.stage && unit.unitKey === key.unitKey,
+          ) ?? null
+        );
+      },
+    },
+    highlightRendition: {
+      findUnique: async ({ where }: { where: { id: string } }) =>
+        rows.renditions.find((row) => row.id === where.id) ?? null,
+    },
+    highlightClip: {
+      count: async ({ where }: { where: { id: string; jobId: string } }) =>
+        rows.clips.filter((row) => row.id === where.id && row.jobId === where.jobId).length,
+    },
+  } as unknown as PrismaService;
+}

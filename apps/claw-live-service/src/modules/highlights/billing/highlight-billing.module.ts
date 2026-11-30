@@ -7,13 +7,16 @@ import {
   HIGHLIGHT_CHARGE_PORT,
   HIGHLIGHT_ESTIMATE_PORT,
   HIGHLIGHT_MODEL_SPEND_PORT,
+  HIGHLIGHT_SPLIT_CHARGE_PORT,
 } from '../contracts/constants/highlight-tokens.constants';
+import { HighlightKeyedQueueService } from '../shared/services/highlight-keyed-queue.service';
 import { HighlightModelRateClient } from './clients/highlight-model-rate.client';
 import { HIGHLIGHT_PAYG_METER } from './constants/highlight-billing-tokens.constants';
 import { HighlightFixedChargeManager } from './managers/highlight-fixed-charge.manager';
 import { HighlightFixedHoldManager } from './managers/highlight-fixed-hold.manager';
 import { HighlightSpendRecoveryManager } from './managers/highlight-spend-recovery.manager';
 import { HighlightSpendManager } from './managers/highlight-spend.manager';
+import { HighlightSplitChargeManager } from './managers/highlight-split-charge.manager';
 import { HighlightSpendRepository } from './repositories/highlight-spend.repository';
 import { HighlightCallPricingService } from './services/highlight-call-pricing.service';
 import { HighlightChargeService } from './services/highlight-charge.service';
@@ -23,7 +26,9 @@ import { HighlightSpendRecoveryService } from './services/highlight-spend-recove
 /**
  * Highlight Studio money: fixed-price holds (HIGHLIGHT_STUDIO), persisted spend reservations against
  * the job's approved maximum, crash recovery and the estimate. Provides and exports
- * HIGHLIGHT_CHARGE_PORT and HIGHLIGHT_ESTIMATE_PORT, plus the two ports the models package uses.
+ * HIGHLIGHT_CHARGE_PORT and HIGHLIGHT_ESTIMATE_PORT, the two ports the models package uses and
+ * HIGHLIGHT_SPLIT_CHARGE_PORT for the worker gateway. It runs in the API and `all` roles only: the
+ * highlight worker has no auth credential and asks the gateway (ADR-237).
  * @Global, so no other module imports it.
  */
 @Global()
@@ -47,6 +52,9 @@ import { HighlightSpendRecoveryService } from './services/highlight-spend-recove
     HighlightCallPricingService,
     HighlightEstimateService,
     HighlightSpendRecoveryService,
+    HighlightKeyedQueueService,
+    HighlightSplitChargeManager,
+    { provide: HIGHLIGHT_SPLIT_CHARGE_PORT, useExisting: HighlightSplitChargeManager },
     { provide: HIGHLIGHT_CHARGE_PORT, useExisting: HighlightChargeService },
     { provide: HIGHLIGHT_MODEL_SPEND_PORT, useExisting: HighlightChargeService },
     { provide: HIGHLIGHT_CALL_PRICING_PORT, useExisting: HighlightCallPricingService },
@@ -57,6 +65,7 @@ import { HighlightSpendRecoveryService } from './services/highlight-spend-recove
     HIGHLIGHT_ESTIMATE_PORT,
     HIGHLIGHT_MODEL_SPEND_PORT,
     HIGHLIGHT_CALL_PRICING_PORT,
+    HIGHLIGHT_SPLIT_CHARGE_PORT,
   ],
 })
 export class HighlightBillingModule {}

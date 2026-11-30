@@ -2,14 +2,14 @@
 
 ## Overview
 
-| Property   | Value                                                                                                                                                                              |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Port       | 4022                                                                                                                                                                               |
-| Database   | PostgreSQL (`claw_live`), plus Redis for presence and SSE fan-out                                                                                                                  |
-| Public API | `/api/v1/live` (sources, sessions, SSE stream, history, usage, admin)                                                                                                              |
-| Secrets    | none of its own: `INTER_SERVICE_AUTH_TOKEN`, `JWT_SECRET` and (since 2026-11-29) `ENCRYPTION_KEY` are shared. The Highlight worker holds neither `JWT_SECRET` nor `ENCRYPTION_KEY` |
-| Runtime    | needs `ffmpeg` and `ffprobe` in the container image                                                                                                                                |
-| Role       | `LIVE_ROLE` picks what a process runs: `api` (default), `highlight-worker`, `all` (see "Highlight Studio contracts")                                                               |
+| Property   | Value                                                                                                                                                    |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Port       | 4022                                                                                                                                                     |
+| Database   | PostgreSQL (`claw_live`), plus Redis for presence and SSE fan-out                                                                                        |
+| Public API | `/api/v1/live` (sources, sessions, SSE stream, history, usage, admin)                                                                                    |
+| Secrets    | `INTER_SERVICE_AUTH_TOKEN`, `JWT_SECRET`, `ENCRYPTION_KEY` (shared) and `HIGHLIGHT_WORKER_TOKEN`. The Highlight worker holds only the last one (ADR-237) |
+| Runtime    | needs `ffmpeg` and `ffprobe` in the container image                                                                                                      |
+| Role       | `LIVE_ROLE` picks what a process runs: `api` (default), `highlight-worker`, `all` (see "Highlight Studio contracts")                                     |
 
 Live Intelligence analyses a live stream once and shares the result: viewers of the same source and mode attach to one
 processing run, one transcript and one summary stream. The decision is
@@ -115,7 +115,8 @@ workers never report: those hosts are not the viewer's choice (a public stream i
 - It calls file-service (speech to text), connector-service (model chain), auth-service (plan, PAYG meter) and
   chat-service over HTTPS with the inter-service token. It publishes and consumes events only through
   `@claw/shared-rabbitmq`.
-- `/api/v1/internal/*` is never routed by nginx (404 at the edge).
+- `/api/v1/internal/*` is never routed by nginx (404 at the edge). That includes the Highlight worker gateway,
+  `/api/v1/internal/highlight-worker/*`, which opens for `HIGHLIGHT_WORKER_TOKEN` only (not the inter-service token).
 
 ## Infrastructure
 
@@ -127,10 +128,12 @@ workers never report: those hosts are not the viewer's choice (a public stream i
   `LIVE_WORKER_MAX_CONCURRENCY`, `LIVE_TWITCH_CLIENT_ID` (Twitch's native server pull; empty = Twitch goes through yt-dlp), `LIVE_ROLE` (set per container by compose, default `api`), the shared `ENCRYPTION_KEY` (optional here, 64 hex characters when set) and the shared `REDIS_URL`, `RABBITMQ_URL`, `AUTH_SERVICE_URL`, `CHAT_SERVICE_URL`,
   `CONNECTOR_SERVICE_URL`, `FILE_SERVICE_URL`, `FILE_GENERATION_SERVICE_URL`
   (see [environment-variables](../06-data/environment-variables.md)).
-- Production runs this one image as two containers: `live-service` (`LIVE_ROLE=api`) and `highlight-worker`
-  (`LIVE_ROLE=highlight-worker`, 2 CPUs, 3 GiB, no swap, 256 processes, no port). Development runs one container with
-  `LIVE_ROLE=all`. The worker, its volumes, its heartbeat and the deploy order are in
-  the highlight worker runbook (ships with the worker).
+- Production runs this one image as four containers: `live-service` (`LIVE_ROLE=api`), `highlight-worker`
+  (`LIVE_ROLE=highlight-worker`, 2 CPUs, 3 GiB, no swap, 256 processes, no port) and the worker's two small
+  sidecars, `highlight-db-relay` (`dist/highlight-db-relay.main.js`) and `highlight-egress`
+  (`dist/highlight-egress.main.js`). Development runs one container with `LIVE_ROLE=all`. The worker, its networks,
+  volumes, heartbeat and the deploy order are in
+  the [highlight worker runbook](../11-runbooks/runbook-highlight-worker.md).
 - Gateway: `location /api/v1/live` plus two regex locations in `infra/nginx/locations.conf` and the distributed template
   (`CLAW_LIVE_ORIGIN`): the session SSE stream (`/api/v1/live/sessions/:id/stream`) and the HLS proxy
   (`/api/v1/live/streams/:id/hls/*`), both with `proxy_buffering off`, placed before the prefix.
@@ -222,7 +225,7 @@ plan lookup.
 
 | What runs                                                                                          | `api` (default) | `highlight-worker` | `all` (dev) |
 | -------------------------------------------------------------------------------------------------- | --------------- | ------------------ | ----------- |
-| HTTP routes, SSE, admin                                                                            | yes             | health only        | yes         |
+| HTTP routes, SSE, admin                                                                            | yes             | no server          | yes         |
 | Live run reconciler, session reaper, orphan-run sweeper                                            | yes             | no                 | yes         |
 | `user.deleted` consumer (Live's deletion, then the Highlight purge)                                | yes             | no                 | yes         |
 | Highlight engine: job claim, lease heartbeat, stage handlers, ffmpeg and yt-dlp, work-file sweeper | no              | yes                | yes         |
@@ -231,9 +234,9 @@ plan lookup.
 - A container with no `LIVE_ROLE` is `api`, never the engine. Before this change the variable was parsed and nothing
   read it, and the default was `all`, so a stray container would have run the engine next to live captions.
 - Each loop skips its own start (no timer, no subscription) and logs one line, for example "The Live run reconciler is
-  off: this LIVE_ROLE does not run Live background work". The module graph is the same in every role, so a role never
-  changes dependency injection. The predicates are in `common/utilities/live-role.utility.ts`, the table in
-  `common/enums/live-role.enum.ts`.
+  off: this LIVE_ROLE does not run Live background work". The predicates are in
+  `common/utilities/live-role.utility.ts`, the table in `common/enums/live-role.enum.ts`. `api` and `all` share one
+  module graph; the worker has its own (ADR-237).
 - `api` and `all` do exactly the same Live work: 12 role-matrix tests (3 roles x 4 loops, fake timers) show three ticks
   each, and none at all for the worker.
 - Compose sets `LIVE_ROLE=all` in development and `api` and `highlight-worker` in production. Only `api`, `all` or an
@@ -254,9 +257,37 @@ user; if it held `ENCRYPTION_KEY`, it could read the YouTube tokens. So:
   when set it must be 64 hex characters and not all zeros, and a blank value counts as unset.
   **A set `ENCRYPTION_KEY` is refused for `highlight-worker`**: the boot error names the variable and never prints the
   value. The production manifest requires a valid key for `live-service`.
-- Compose blanks both values for the worker. The worker still receives the rest of `.env` through `env_file` (database,
-  Redis, RabbitMQ, inter-service token): an explicit environment list and an egress limit are open gaps, written in the
-  runbook.
+- The production worker gets no `env_file` and none of the shared secrets (see "Worker isolation" below).
+
+### Worker isolation (ADR-237, 2026-11-30)
+
+- **Roles.** `api` and `all` use `AppModule`; `highlight-worker` uses `app/highlight-worker.module.ts` (application
+  context, nothing listens). Its ports for charge, models, research, speech and job events are adapters in
+  `highlights/worker/` over the gateway in `highlights/gateway/`. `all` calls directly.
+- **Worker environment:** `LIVE_ROLE`, `LIVE_DATABASE_URL` (`claw_highlight_worker`, no password),
+  `LIVE_SERVICE_URL`, `HIGHLIGHT_EGRESS_URL`, `HIGHLIGHT_WORKER_TOKEN`, `NODE_EXTRA_CA_CERTS`,
+  `LIVE_ALLOW_HTTP_SOURCES`, `NODE_ENV`. It refuses to boot with any name in `HIGHLIGHT_WORKER_FORBIDDEN_ENV`, or
+  without a valid `HIGHLIGHT_EGRESS_URL`.
+- **Network boundary (production).** The worker is on `claw-highlight-link` and `claw-highlight-egress` only, both
+  internal and without a host address. It reaches `live-service:4022`, `highlight-db-relay:5432` (bytes to
+  `pg-live:5432`, `highlights/worker/adapters/highlight-db-relay.adapter.ts`) and `highlight-egress:3128`
+  (`sources/utilities/egress-gate.utility.ts`, the same `EgressProxy` class listening). The worker module provides
+  `EGRESS_UPSTREAM`; `EgressProxyService` chains every per-run proxy to it (names are not resolved locally, IP
+  literals are still judged, the byte cap stays in the worker, an upstream 403 counts as an inside refusal) and
+  `ShareLinkService` sends its one request through a `CONNECT` tunnel with TLS verified against the URL's host.
+  No other role provides the token, and `HIGHLIGHT_EGRESS_URL` is not part of their configuration. Proof:
+  `tools/__tests__/highlight-worker-network.test.mjs` and `scripts/qa/highlight-worker-network-proof.mjs`.
+- **Gateway.** `ping`, `charges/{open,commit,abort}`, `models/{platform,picked}`, `research/search`,
+  `speech/transcribe`, `events/{publish,discard}`. A paid call needs a `RUNNING` job under the named lease, not
+  stopping, feature on, no kill switch. Bodies are strict; user, surface, price, model, prompt and policy come from
+  the API. Per-job ceilings bound platform calls, searches (40) and speech attempts.
+- **Database role.** `HighlightWorkerRoleService` writes it at every `api` boot from
+  `gateway/constants/highlight-worker-grants.constants.ts`. **A worker query on a new table or column fails with
+  `permission denied` until it is added there**; run `highlight-worker-db-role.pg.spec.ts` on a throwaway Postgres
+  (`HIGHLIGHT_PG_SPEC_OWNER_URL`).
+- **A new worker provider** goes into `highlights/worker/highlight-worker-pipeline.module.ts` too;
+  `app/__tests__/highlight-worker-graph.spec.ts` fails while a stage is missing or a keyed class is constructed.
+- What is still open: the [highlight worker runbook](../11-runbooks/runbook-highlight-worker.md).
 
 ### Shutdown
 
@@ -418,18 +449,18 @@ input, else 422.
 
 ### Billing and models (work package 4, 2026-11-29, tests only, not run live)
 
-| What               | How                                                                                                                                                                                    |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `HIGHLIGHT_STUDIO` | Fixed price (`fixedCostMicroUsd`): 12,000 micro-USD a source minute, 30,000 a rendition (policy). In auth `FIXED_PRICE_SURFACES`. Ledger labels `CLAW_HIGHLIGHTS`/`highlight-studio`   |
-| Analyzed share     | An analysis block's whole price is held; only the viewed share is settled, rounded down (union of the viewed sheets over the block's real length). Failed and unscanned parts are free |
-| Meter outage       | `HIGHLIGHT_BILLING_UNAVAILABLE` (503, retried), never a pause and never free work. A chat quota refusal pauses the job with `CREDITS`                                                  |
-| `HIGHLIGHT_MODELS` | The user's picks, token PAYG through chat `internal/chat/generate` (plan-gated there, `requestId` required, `images[]` allowed). Not fixed-price. Neither surface is free-allowance    |
-| No double charge   | auth reuses only an OPEN hold. `highlight_usage_charges` (unique key) is read before a hold and written before finalize; a picked reply is stored in `highlight_model_calls`           |
-| Spend cap          | `charged + open rows + next <= approved`, under a lock on the job row. Table `highlight_spend_reservations`, migration `20261129220000_highlight_spend_reservations`                   |
-| Crash recovery     | A new claim closes older-generation rows before reserving; a 60 s sweep (roles `highlight-worker`, `all`) closes rows of jobs with no lease. FIXED counts 0, MODEL its record or max   |
-| Hold lifetime      | Older than 12 minutes after the work: released and retaken before finalize                                                                                                             |
-| Estimate           | Plan fees plus judge and copy calls at their reserved maximum; the assumed call plan is `contracts/constants/highlight-model-call.constants.ts`                                        |
-| Platform calls     | Policy chains, multi-image, one `HighlightProviderCost` row per dialled call, daily budget stop                                                                                        |
+| What               | How                                                                                                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `HIGHLIGHT_STUDIO` | Fixed price (`fixedCostMicroUsd`): 12,000 micro-USD a source minute, 30,000 a rendition (policy). In auth `FIXED_PRICE_SURFACES`. Ledger labels `CLAW_HIGHLIGHTS`/`highlight-studio`        |
+| Analyzed share     | An analysis block's whole price is held; only the viewed share is settled, rounded down (union of the viewed sheets over the block's real length). Failed and unscanned parts are free      |
+| Meter outage       | `HIGHLIGHT_BILLING_UNAVAILABLE` (503, retried), never a pause and never free work. A chat quota refusal pauses the job with `CREDITS`                                                       |
+| `HIGHLIGHT_MODELS` | The user's picks, token PAYG through chat `internal/chat/generate` (plan-gated there, `requestId` required, `images[]` allowed). Not fixed-price. Neither surface is free-allowance         |
+| No double charge   | auth reuses only an OPEN hold. `highlight_usage_charges` (unique key) is read before a hold and written before finalize; a picked reply is stored in `highlight_model_calls`                |
+| Spend cap          | `charged + open rows + next <= approved`, under a lock on the job row. Table `highlight_spend_reservations`, migration `20261129220000_highlight_spend_reservations`                        |
+| Crash recovery     | A new claim closes older-generation rows before reserving; a 60 s sweep (roles `api`, `all`: where the money is) closes rows of jobs with no lease. FIXED counts 0, MODEL its record or max |
+| Hold lifetime      | Older than 12 minutes after the work: released and retaken before finalize                                                                                                                  |
+| Estimate           | Plan fees plus judge and copy calls at their reserved maximum; the assumed call plan is `contracts/constants/highlight-model-call.constants.ts`                                             |
+| Platform calls     | Policy chains, multi-image, one `HighlightProviderCost` row per dialled call, daily budget stop                                                                                             |
 
 **Operating it.** `finalize not confirmed reservationId=…` (ERROR) means a unit is in the ledger but auth did not confirm
 the charge: compare it with auth's usage row; if the hold was reclaimed, nothing was collected. Never re-charge by hand
@@ -488,10 +519,8 @@ is the viewed share of each, so the total never passes the estimate.
 prompt; system prompts are fixed; replies are schema-checked and can only produce a transcript line, search queries, a
 brief or bounded events. No page address enters a prompt.
 
-**Open security item (blocks launch).** The worker calls models only through `ModelGatewayPort`, but that gateway runs
-inside the worker today and reads decrypted provider keys from connector-service with the shared service token. The
-worker decodes hostile media. Move the platform model calls out of the worker, or give it a token and routes that
-cannot read keys.
+**Keys.** The production worker holds no provider key: its platform and picked model calls go through the worker
+gateway in the API role, and it has a network boundary of its own (see "Worker isolation").
 
 **Operating it.** `chunk not transcribed jobId=… seq=…` (WARN): one speech chunk failed; the stage tolerates 10%.
 `too few sheets viewed jobId=… unit=…` (WARN): the vision chain did not answer for enough sheets, or sheets exceed
@@ -500,14 +529,15 @@ job goes on.
 
 ### Media and the egress guard (work package 5, 2026-11-29; real ffmpeg and yt-dlp in the dev container only)
 
-**Egress guard.** yt-dlp fetches pages, redirects, manifests and segments chosen by third parties, and the container
-sits on the same Docker network as the databases. Every yt-dlp run (Live and Highlight Studio) therefore gets
+**Egress guard.** yt-dlp fetches pages, redirects, manifests and segments chosen by third parties, and in
+development (and in `live-service`) the container sits on the same Docker network as the databases. Every yt-dlp run (Live and Highlight Studio) therefore gets
 `--proxy` to an in-process forward proxy on loopback (`modules/sources/adapters/egress-proxy.adapter.ts`). The proxy
 resolves every destination itself, refuses it when any answer is not public (loopback, private, link-local, metadata,
 CGNAT, IPv6 outside global unicast, `2001::/23`, documentation and 6to4 ranges, or any subnet of the container's own
 interfaces; the same shared list guards the HLS reader and the source checks), connects to the
-checked address only (no rebinding) and follows no redirect. Ports: 80 and 443; Live also 8443. No `.env` variable and
-no new container.
+checked address only (no rebinding) and follows no redirect. Ports: 80 and 443; Live also 8443. In the production
+worker this loopback proxy chains to the `highlight-egress` container (2026-11-30), which applies the same rule
+again from outside the worker.
 
 Proof (2026-11-29, `claw-live-service` dev container, real yt-dlp 2026.10.26 and ffmpeg 5.1.9, 66 checks): downloads
 of names that only the proxy can resolve succeeded (so the traffic went through it); 20 hostile redirects, DNS answers
@@ -516,8 +546,9 @@ CONNECT lines to `claw-pg-live`, `redis`, loopback and the metadata address neve
 the same canary was reached without the proxy. The test server was readable only because the test enabled the generic
 extractor and allowed one loopback address; production does neither.
 
-Not covered: a compromised yt-dlp, ffmpeg or node process can open its own socket (no network or sandbox boundary
-exists); node runs the YouTube solver with `--permission`, which refused a socket in the container but is not a
+Not covered by the in-process guard: a compromised yt-dlp, ffmpeg or node process can open its own socket. The
+production worker's networks give that socket no route ("Worker isolation"); `live-service` and development have no
+such boundary. node runs the YouTube solver with `--permission`, which refused a socket in the container but is not a
 security boundary; a public address of this same server is reachable on the web ports.
 
 | Symptom (log)                                                                  | Meaning and fix                                                                         |
