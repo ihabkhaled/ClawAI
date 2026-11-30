@@ -13409,7 +13409,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 418
+        "testFiles": 420
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -13445,7 +13445,7 @@
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
-        "testFiles": 26
+        "testFiles": 27
       },
       "claw-memory-service": {
         "runner": "vitest",
@@ -13453,7 +13453,7 @@
       },
       "claw-ollama-service": {
         "runner": "vitest",
-        "testFiles": 29
+        "testFiles": 30
       },
       "claw-payment-service": {
         "runner": "vitest",
@@ -14371,7 +14371,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3459,
+    "totalTestFiles": 3463,
     "workspaceCount": 29
   }
 }

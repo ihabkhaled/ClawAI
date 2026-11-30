@@ -290,3 +290,11 @@ service. See the service's `CLAUDE.md`.
 `extractArchive` (`common/utilities/archive.utility.ts`) unpacks the llama.cpp release archive (`.tar.gz` with the top directory
 stripped, `.zip` as it is). It loads its two libraries with dynamic `import()`: the service is an ES module, so the earlier
 `require('tar')` failed with `require is not defined` and the binary never installed. See the service's `CLAUDE.md`.
+
+## A caller that leaves cancels llama-server (2026-11-30)
+
+The OpenAI-compatible proxy (`POST /v1/chat/completions` and `/v1/completions`, streamed or not) aborts its
+llama-server request when the caller disconnects before the response is finished, including a caller that left while
+the model was still loading. It watches the response's `close`: the request's own `close` fires once the body parser
+has read the body, so the earlier listener never heard a caller leave and llama-server generated to the end. The loaded
+model stays loaded. Spec: `modules/inference/__tests__/caller-disconnect.spec.ts`.

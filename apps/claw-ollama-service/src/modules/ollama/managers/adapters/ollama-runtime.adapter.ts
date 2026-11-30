@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { type AxiosInstance, createHttpClient } from '@common/utilities';
 import { AppConfig } from '../../../../app/config/app.config';
 import { PullJobPhase } from '../../../../common/enums';
@@ -30,8 +31,10 @@ import type {
 } from '../../types/ollama-adapters.types';
 import type { PullProgressCallback } from '../../types/pull-progress.types';
 import { INSTALL_PHASE_STATUS_KEYWORDS } from '../../constants/pull-resilience.constants';
+import { OLLAMA_CLOUD_MODEL_TAG_PATTERN } from '../../constants/ollama-cancel.constants';
 
 export class OllamaRuntimeAdapter implements RuntimeAdapter {
+  private readonly logger = new Logger(OllamaRuntimeAdapter.name);
   private readonly client: AxiosInstance;
   private readonly generateTimeout: number;
   private readonly chatTimeout: number;
@@ -95,7 +98,7 @@ export class OllamaRuntimeAdapter implements RuntimeAdapter {
     }
   }
 
-  async generate(request: GenerateRequest): Promise<GenerateResponse> {
+  async generate(request: GenerateRequest, signal?: AbortSignal): Promise<GenerateResponse> {
     const body: Record<string, unknown> = {
       model: request.model,
       prompt: request.prompt,
@@ -108,14 +111,14 @@ export class OllamaRuntimeAdapter implements RuntimeAdapter {
     if (request.images && request.images.length > 0) {
       body['images'] = request.images;
     }
-    if (request.keepAlive) {
-      // Normalize bare "-1" (no unit) to "-1m" — Go's time.ParseDuration requires a unit
-      body['keep_alive'] = request.keepAlive === '-1' ? '-1m' : request.keepAlive;
-    }
-    const response = await this.client.post<OllamaGenerateResponse>(OLLAMA_API_GENERATE, body, {
-      timeout: this.generateTimeout,
-    });
-    const data = response.data;
+    Object.assign(body, this.keepAliveField(request.keepAlive));
+    const data = await this.postInference<OllamaGenerateResponse>(
+      OLLAMA_API_GENERATE,
+      body,
+      this.generateTimeout,
+      request,
+      signal,
+    );
     return {
       model: data.model,
       createdAt: data.created_at,
@@ -136,7 +139,7 @@ export class OllamaRuntimeAdapter implements RuntimeAdapter {
   // Deliberately a passthrough: the tool catalog is authored and validated by
   // chat-service, and rewriting it here would let the model be shown a schema
   // this service invented rather than the one the executor enforces.
-  async chat(request: ChatRequest): Promise<ChatResponse> {
+  async chat(request: ChatRequest, signal?: AbortSignal): Promise<ChatResponse> {
     const body: Record<string, unknown> = {
       model: request.model,
       messages: request.messages,
@@ -152,15 +155,66 @@ export class OllamaRuntimeAdapter implements RuntimeAdapter {
     if (request.format !== undefined) {
       body['format'] = request.format;
     }
-    if (request.keepAlive) {
-      // Normalize bare "-1" (no unit) to "-1m" — Go's time.ParseDuration
-      // requires a unit. Same normalization generate() applies.
-      body['keep_alive'] = request.keepAlive === '-1' ? '-1m' : request.keepAlive;
+    Object.assign(body, this.keepAliveField(request.keepAlive));
+    return this.mapChatResponse(
+      await this.postInference<OllamaNativeChatResponse>(
+        OLLAMA_API_CHAT,
+        body,
+        this.chatTimeout,
+        request,
+        signal,
+      ),
+    );
+  }
+
+  // Normalizes a bare "-1" (no unit) to "-1m": Go's time.ParseDuration requires a unit.
+  private keepAliveField(keepAlive: string | undefined): { keep_alive?: string } {
+    if (!keepAlive) {
+      return {};
     }
-    const response = await this.client.post<OllamaNativeChatResponse>(OLLAMA_API_CHAT, body, {
-      timeout: this.chatTimeout,
-    });
-    return this.mapChatResponse(response.data);
+    return { keep_alive: keepAlive === '-1' ? '-1m' : keepAlive };
+  }
+
+  // One model run. The caller's signal closes the runtime connection, which is how Ollama is told to stop.
+  private async postInference<T>(
+    path: string,
+    body: Record<string, unknown>,
+    timeout: number,
+    request: { model: string; keepAlive?: string },
+    signal: AbortSignal | undefined,
+  ): Promise<T> {
+    try {
+      const response = await this.client.post<T>(path, body, {
+        timeout,
+        ...(signal === undefined ? {} : { signal }),
+      });
+      return response.data;
+    } catch (error: unknown) {
+      if (signal?.aborted === true) {
+        this.keepModelLoading(request.model, request.keepAlive);
+      }
+      throw error;
+    }
+  }
+
+  // Ollama abandons a model it is still loading when the caller leaves ("client connection closed before server
+  // finished loading"), so a caller with a short timeout could keep a cold model from ever loading. A request with
+  // no prompt only loads (a no-op when already loaded) and generates nothing. A cloud model has nothing to load.
+  private keepModelLoading(model: string, keepAlive: string | undefined): void {
+    if (OLLAMA_CLOUD_MODEL_TAG_PATTERN.test(model)) {
+      return;
+    }
+    void this.client
+      .post(
+        OLLAMA_API_GENERATE,
+        { model, ...this.keepAliveField(keepAlive) },
+        { timeout: this.generateTimeout },
+      )
+      .catch((error: unknown) => {
+        this.logger.warn(
+          `keepModelLoading: model=${model} was not loaded - ${error instanceof Error ? error.message : 'unknown error'}`,
+        );
+      });
   }
 
   private mapChatResponse(data: OllamaNativeChatResponse): ChatResponse {

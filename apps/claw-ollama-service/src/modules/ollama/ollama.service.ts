@@ -156,35 +156,41 @@ export class OllamaService implements OnModuleInit {
     return assignment;
   }
 
-  async generate(dto: GenerateDto): Promise<GenerateResponse> {
+  async generate(dto: GenerateDto, signal?: AbortSignal): Promise<GenerateResponse> {
     this.logger.debug(
       `generate: generating with model=${dto.model} stream=${String(dto.stream ?? false)}`,
     );
-    return this.ollamaManager.generate({
-      model: dto.model,
-      prompt: dto.prompt,
-      stream: dto.stream,
-      think: dto.think,
-      images: dto.images,
-      options: dto.options,
-      keepAlive: dto.keepAlive ?? dto.keep_alive,
-    });
+    return this.ollamaManager.generate(
+      {
+        model: dto.model,
+        prompt: dto.prompt,
+        stream: dto.stream,
+        think: dto.think,
+        images: dto.images,
+        options: dto.options,
+        keepAlive: dto.keepAlive ?? dto.keep_alive,
+      },
+      signal,
+    );
   }
 
-  async chat(dto: ChatDto): Promise<ChatResponse> {
+  async chat(dto: ChatDto, signal?: AbortSignal): Promise<ChatResponse> {
     this.logger.debug(
       `chat: model=${dto.model} messages=${String(dto.messages.length)} tools=${String(dto.tools?.length ?? 0)}`,
     );
-    return this.ollamaManager.chat({
-      model: dto.model,
-      messages: dto.messages,
-      stream: dto.stream,
-      think: dto.think,
-      tools: dto.tools,
-      options: dto.options,
-      format: dto.format,
-      keepAlive: dto.keepAlive ?? dto.keep_alive,
-    });
+    return this.ollamaManager.chat(
+      {
+        model: dto.model,
+        messages: dto.messages,
+        stream: dto.stream,
+        think: dto.think,
+        tools: dto.tools,
+        options: dto.options,
+        format: dto.format,
+        keepAlive: dto.keepAlive ?? dto.keep_alive,
+      },
+      signal,
+    );
   }
 
   async checkHealth(runtime: string): Promise<RuntimeHealth> {
@@ -373,10 +379,9 @@ export class OllamaService implements OnModuleInit {
     catalogModelKey: string,
   ): Promise<PullJob | null> {
     const direct = await this.pullJobsRepository.findLatestByModelName(ollamaKey);
-    if (direct || ollamaKey === catalogModelKey) {
-      return direct;
-    }
-    return this.pullJobsRepository.findLatestByModelName(catalogModelKey);
+    return direct || ollamaKey === catalogModelKey
+      ? direct
+      : this.pullJobsRepository.findLatestByModelName(catalogModelKey);
   }
 
   private async syncCatalogSourceUrl(
@@ -455,9 +460,8 @@ export class OllamaService implements OnModuleInit {
   private async findDefaultRouterModel(): Promise<LocalModel | null> {
     const models = await this.localModelsRepository.findAllInstalled();
     const [defaultName, defaultTag] = DEFAULT_ROUTER_MODEL.split(':');
-    if (!defaultName || !defaultTag) {
-      return null;
-    }
-    return models.find((model) => model.name === defaultName && model.tag === defaultTag) ?? null;
+    return !defaultName || !defaultTag
+      ? null
+      : (models.find((model) => model.name === defaultName && model.tag === defaultTag) ?? null);
   }
 }

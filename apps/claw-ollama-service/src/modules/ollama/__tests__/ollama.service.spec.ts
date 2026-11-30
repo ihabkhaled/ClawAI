@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { OllamaService } from '../ollama.service';
 import { type LocalModelsRepository } from '../repositories/local-models.repository';
 import { type RuntimeConfigsRepository } from '../repositories/runtime-configs.repository';
@@ -262,6 +262,8 @@ describe('OllamaService', () => {
       expect(result.response).toBe('Hello!');
       expect(manager.generate).toHaveBeenCalledWith(
         expect.objectContaining({ model: 'llama3', prompt: 'Hello' }),
+        // No caller signal given: none is passed on.
+        undefined,
       );
     });
   });

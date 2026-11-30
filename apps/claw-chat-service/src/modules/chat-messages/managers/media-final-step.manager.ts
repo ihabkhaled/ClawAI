@@ -83,6 +83,11 @@ export class MediaFinalStepManager {
           controller.signal.aborted && !StreamCancellationService.wasReplaced(controller.signal);
   }
 
+  /** The Stop signal of the orchestrated turn running on this thread here, for a model call it makes itself. */
+  turnSignal(threadId: string): AbortSignal | undefined {
+    return this.turns.get(threadId)?.signal;
+  }
+
   /** Links the media a final step made to the message that was saved for it (image, video, audio). */
   async linkSaved(
     final: MediaFinalStepResult | undefined,

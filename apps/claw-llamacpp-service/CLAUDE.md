@@ -73,6 +73,13 @@ Manages the full lifecycle of frontier open-weight models that exceed Ollama's p
 | Inference auth     | `src/modules/inference/controllers/inference.controller.ts`               | ADR-146: `chatCompletions`, `completions` and `pull-jobs/:id/progress` take a user JWT OR `Authorization: Service <INTER_SERVICE_AUTH_TOKEN>` (`@AllowServiceToken()`). chat-service sends the token. `/internal/llamacpp/*` is `ServiceTokenGuard` only (routing sync sends it). Health stays public.  |
 | Nginx prefix strip | `infra/nginx/nginx.conf`                                                  | Three location blocks (`/api/v1/llamacpp/`, `/api/v1/llamacpp/v1/`, `~ ^/api/v1/llamacpp/pull-jobs/[^/]+/progress$`) all rewrite `^/api/v1/llamacpp(/.*)$ → /api/v1$1` because controllers in this service do NOT use a `/llamacpp/` prefix (unlike ollama-service which does `@Controller('ollama')`). |
 
+## A caller that leaves cancels llama-server (2026-11-30)
+
+`InferenceProxyManager` aborts the upstream request from the RESPONSE's `close` (when it closed unfinished), and at
+once when the caller already left during a model load. It listened on `req.on('close')`, which fires as soon as the
+body parser has read the body, before the handler runs, so Stop never reached llama-server. Do not move it back.
+Spec: `modules/inference/__tests__/caller-disconnect.spec.ts` (real proxy behind a real body parser).
+
 ## Inference requires login (ADR-146, 2026-10-02)
 
 The inference routes and the pull-progress SSE were `@Public()`; nginx exposed

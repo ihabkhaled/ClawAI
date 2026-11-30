@@ -166,6 +166,20 @@ import type { SearchFirstOutcome } from '../types/search-first.types';
 import { ChatStreamService } from '../services/chat-stream.service';
 import { StreamCancellationService } from '../services/stream-cancellation.service';
 import { isUserStopSignal } from '../utilities/user-stop.utility';
+import { isOllamaTransport, openCallStop, openStreamStop } from '../utilities/ollama-stop.utility';
+import { stoppedReplayResponse } from '../utilities/stopped-replay.utility';
+import {
+  stoppedToolLoopResult,
+  stoppedToolLoopTurn,
+} from '../utilities/stopped-tool-loop-turn.utility';
+import type {
+  CancelledCallSource,
+  HeldDispatchRequest,
+  HeldDispatchResult,
+  OllamaStop,
+  SimulatedOllamaTarget,
+  ToolLoopTurnResult,
+} from '../types/ollama-stop.types';
 import { ProviderStreamExecutor } from './provider-stream-executor.manager';
 import {
   AiStreamProtocol,
@@ -908,6 +922,16 @@ export class ChatExecutionManager implements OnModuleInit {
     );
     const finalProviderResponse = escalation.response;
     const fastPathEscalated = escalation.escalated;
+    if (finalProviderResponse.finishReason === 'cancelled') {
+      // Stop: no quality re-route and no review, each of which would call another model.
+      return {
+        kind: 'success',
+        response: {
+          ...finalProviderResponse,
+          ...this.buildExecutionMetadata(args.executionOptions, fastPathEscalated),
+        },
+      };
+    }
 
     if (this.isGenerationResponse(finalProviderResponse)) {
       return {
@@ -1036,27 +1060,44 @@ export class ChatExecutionManager implements OnModuleInit {
       );
     }
 
-    this.chatStreamService.emitResponseStreaming(
+    return this.runBufferedAnswer(
+      candidate,
+      executionContext,
       payload.threadId,
-      candidate.provider,
-      candidate.model,
+      (context) =>
+        this.callProvider(
+          candidate.provider,
+          candidate.model,
+          context,
+          startTime,
+          candidateIndex > 0,
+          threadSettings,
+          payload.routingMode,
+          executionOptions,
+        ),
+      executionOptions,
     );
+  }
+
+  /** The buffered answer of a candidate, with the "still working" heartbeat and, for Ollama, the turn's Stop. */
+  private async runBufferedAnswer(
+    candidate: { provider: string; model: string },
+    context: AssembledContext,
+    threadId: string,
+    answer: (context: AssembledContext) => Promise<LlmResponse>,
+    executionOptions: ExecutionOptions,
+  ): Promise<LlmResponse> {
+    this.chatStreamService.emitResponseStreaming(threadId, candidate.provider, candidate.model);
     const stopProgressHeartbeat = this.chatStreamService.startResponseProgressHeartbeat(
-      payload.threadId,
+      threadId,
       candidate.provider,
       candidate.model,
     );
     try {
-      return await this.callProvider(
-        candidate.provider,
-        candidate.model,
-        executionContext,
-        startTime,
-        candidateIndex > 0,
-        threadSettings,
-        payload.routingMode,
-        executionOptions,
-      );
+      // The media tool loop holds the thread's Stop key itself.
+      return this.offersMediaTools(context, candidate.provider, candidate.model, executionOptions)
+        ? await answer(context)
+        : await this.underOllamaTurnStop(candidate.provider, context, threadId, answer);
     } finally {
       stopProgressHeartbeat();
     }
@@ -1095,14 +1136,20 @@ export class ChatExecutionManager implements OnModuleInit {
       candidate.model,
     );
     try {
-      return await this.runOllamaCloudRetrievalTurn(
-        candidate,
+      return await this.underOllamaTurnStop(
+        candidate.provider,
         executionContext,
-        startTime,
-        candidateIndex > 0,
-        payload,
-        threadSettings,
-        executionOptions,
+        payload.threadId,
+        (context) =>
+          this.runOllamaCloudRetrievalTurn(
+            candidate,
+            context,
+            startTime,
+            candidateIndex > 0,
+            payload,
+            threadSettings,
+            executionOptions,
+          ),
       );
     } finally {
       stopHeartbeat();
@@ -1775,7 +1822,7 @@ export class ChatExecutionManager implements OnModuleInit {
 
   // Local Ollama has no streaming HTTP endpoint, so we reuse the existing
   // buffered call and replay the result as simulated chunks for a live UI.
-  private async simulateOllamaStream(
+  private simulateOllamaStream(
     model: string,
     context: AssembledContext,
     startTime: number,
@@ -1784,38 +1831,27 @@ export class ChatExecutionManager implements OnModuleInit {
     executionOptions: ExecutionOptions | undefined,
     streamContext: StreamContext,
   ): Promise<LlmResponse> {
-    const executor = this.providerStreamExecutor;
-    const buffered = await this.callOllama(
-      model,
-      context,
-      startTime,
-      usedFallback,
-      threadSettings,
-      executionOptions,
-      streamContext.abortSignal,
-    );
-    if (executor !== undefined) {
-      await executor.runSimulated({
-        threadId: streamContext.threadId,
-        messageId: streamContext.messageId,
-        laneId: streamContext.laneId,
-        parallelGroupId: streamContext.parallelGroupId,
+    return this.replayOllamaAnswer(
+      {
         provider: OLLAMA_PROVIDER,
-        model: buffered.model,
-        fullContent: buffered.content,
-        // Set when the tool route parsed through parseOllamaChatResponse.
-        ...(buffered.reasoning === undefined ? {} : { reasoningContent: buffered.reasoning }),
-        inputTokens: buffered.inputTokens,
-        outputTokens: buffered.outputTokens,
-        startMs: startTime,
-        promptTokensEstimate: this.estimatePromptTokens(context),
+        model,
+        context,
+        startTime,
+        usedFallback,
         maxOutputTokens: executionOptions?.maxOutputTokens,
-        ...(streamContext.abortSignal === undefined
-          ? {}
-          : { abortSignal: streamContext.abortSignal }),
-      });
-    }
-    return buffered;
+        streamContext,
+      },
+      (callContext, signal) =>
+        this.callOllama(
+          model,
+          callContext,
+          startTime,
+          usedFallback,
+          threadSettings,
+          executionOptions,
+          signal,
+        ),
+    );
   }
 
   // Ollama Cloud streaming path. Native /api/chat streaming cannot be
@@ -1824,7 +1860,7 @@ export class ChatExecutionManager implements OnModuleInit {
   // the buffered tool loop and replay the final answer as simulated
   // chunks. Non-agentic Ollama Cloud models simply do one buffered
   // call with no tool_calls and the same replay path applies.
-  private async simulateOllamaCloudStream(
+  private simulateOllamaCloudStream(
     provider: string,
     model: string,
     context: AssembledContext,
@@ -1834,25 +1870,71 @@ export class ChatExecutionManager implements OnModuleInit {
     executionOptions: ExecutionOptions | undefined,
     streamContext: StreamContext,
   ): Promise<LlmResponse> {
-    const executor = this.providerStreamExecutor;
-    const buffered = await this.callCloudProvider(
-      provider,
-      model,
-      context,
-      startTime,
-      usedFallback,
-      threadSettings,
-      executionOptions,
-      streamContext,
-      streamContext.abortSignal,
+    return this.replayOllamaAnswer(
+      {
+        provider,
+        model,
+        context,
+        startTime,
+        usedFallback,
+        maxOutputTokens: executionOptions?.maxOutputTokens,
+        streamContext,
+      },
+      (callContext, signal) =>
+        this.callCloudProvider(
+          provider,
+          model,
+          callContext,
+          startTime,
+          usedFallback,
+          threadSettings,
+          executionOptions,
+          streamContext,
+          signal,
+        ),
     );
-    if (executor !== undefined) {
-      await executor.runSimulated({
+  }
+
+  /**
+   * Fetches a whole Ollama answer under the web Stop, then replays it as chunks.
+   *
+   * Stop aborts the request in flight. A request the model already had ends as the cancelled answer billed on the
+   * prompt (never released: start-then-Stop would be free model time); one never sent bills nothing. A Stop during
+   * the replay keeps the text shown so far and bills the usage the model reported for the whole answer. A caller's
+   * own deadline (a timed-out Compare lane) is not a Stop and keeps throwing, so its hold goes back as TIMEOUT.
+   */
+  private async replayOllamaAnswer(
+    target: SimulatedOllamaTarget,
+    fetchAnswer: (context: AssembledContext, signal: AbortSignal) => Promise<LlmResponse>,
+  ): Promise<LlmResponse> {
+    const cancellation = this.streamCancellation;
+    if (cancellation === undefined) {
+      throw new BusinessException('Streaming dependencies unavailable', 'STREAM_NOT_AVAILABLE');
+    }
+    const { context, streamContext } = target;
+    const stop = openStreamStop(
+      cancellation,
+      streamContext.laneId ?? streamContext.threadId,
+      streamContext.threadId,
+    );
+    const signal = withCallerAbort(stop.signal, streamContext.abortSignal);
+    let reachedProvider = false;
+    try {
+      const buffered = await fetchAnswer(
+        {
+          ...context,
+          onProviderDispatch: () => {
+            reachedProvider = true;
+          },
+        },
+        signal,
+      );
+      const replay = await this.providerStreamExecutor?.runSimulated({
         threadId: streamContext.threadId,
         messageId: streamContext.messageId,
         laneId: streamContext.laneId,
         parallelGroupId: streamContext.parallelGroupId,
-        provider,
+        provider: target.provider,
         model: buffered.model,
         fullContent: buffered.content,
         // Already split out of the content by parseOllamaChatResponse (GLM's
@@ -1861,15 +1943,36 @@ export class ChatExecutionManager implements OnModuleInit {
         ...(buffered.reasoning === undefined ? {} : { reasoningContent: buffered.reasoning }),
         inputTokens: buffered.inputTokens,
         outputTokens: buffered.outputTokens,
-        startMs: startTime,
+        startMs: target.startTime,
         promptTokensEstimate: this.estimatePromptTokens(context),
-        maxOutputTokens: executionOptions?.maxOutputTokens,
-        ...(streamContext.abortSignal === undefined
-          ? {}
-          : { abortSignal: streamContext.abortSignal }),
+        maxOutputTokens: target.maxOutputTokens,
+        abortSignal: signal,
       });
+      return stop.stopped() && replay?.cancelled === true
+        ? stoppedReplayResponse(buffered, replay)
+        : buffered;
+    } catch (error: unknown) {
+      if (!stop.stopped() || isAbortedSignal(streamContext.abortSignal)) {
+        throw error;
+      }
+      return this.cancelledOllamaCall(target, reachedProvider);
+    } finally {
+      stop.close();
     }
-    return buffered;
+  }
+
+  /** The answer of an Ollama call Stop ended: nothing delivered, the prompt billed only when the model had it. */
+  private cancelledOllamaCall(call: CancelledCallSource, reachedProvider: boolean): LlmResponse {
+    return {
+      content: '',
+      provider: call.provider,
+      model: call.model,
+      inputTokens: reachedProvider ? this.estimatePromptTokens(call.context) : 0,
+      outputTokens: 0,
+      latencyMs: Date.now() - call.startTime,
+      finishReason: 'cancelled',
+      usedFallback: call.usedFallback,
+    };
   }
 
   private async simulateGeminiNativeStream(
@@ -2208,7 +2311,10 @@ export class ChatExecutionManager implements OnModuleInit {
       payload.routingMode,
       escalatedExecutionOptions,
     );
-    return { response: escalated, escalated: true };
+    // Stopped while escalating: the answer the user already has stays, marked as stopped.
+    return escalated.finishReason === 'cancelled'
+      ? { response: { ...response, finishReason: 'cancelled' }, escalated: false }
+      : { response: escalated, escalated: true };
   }
 
   private evaluateQuality(args: {
@@ -3133,52 +3239,28 @@ export class ChatExecutionManager implements OnModuleInit {
     paygCall: PaygCallOptions | undefined,
     lab: LabCallAdmission | undefined,
   ): Promise<LlmResponse> {
-    const { provider, model, context, startTime, usedFallback, threadSettings, routingMode } = call;
+    const { provider, model, context } = call;
     const requestedMax = this.paygRequestedMaxOutputTokens(provider, context, executionOptions);
     // Timed out while the call was being prepared: no hold and no provider request.
     context.callAbortSignal?.throwIfAborted();
-    const hold = await this.reservePaygHold({
-      provider,
-      model,
-      context,
-      ledgerContext,
-      requestedMax,
-      paygCall,
-      executionOptions,
-    });
+    const webStop = isRuntimeAgentCall(paygCall)
+      ? undefined
+      : this.openBufferedOllamaStop(call, paygCall);
+    let hold: PaygHold;
     let response: LlmResponse;
-    let reachedProvider = false;
-    const agentCall = isRuntimeAgentCall(paygCall);
     try {
-      response = await this.dispatchProvider(
-        provider,
-        model,
-        agentCall
-          ? {
-              ...context,
-              onProviderDispatch: () => {
-                reachedProvider = true;
-              },
-            }
-          : context,
-        startTime,
-        usedFallback,
-        threadSettings,
-        routingMode,
-        this.applyPaygCeiling(hold, requestedMax, executionOptions),
-      );
-    } catch (error: unknown) {
-      const stopped = agentCall && isUserStopSignal(context.callAbortSignal);
-      if (stopped && reachedProvider) {
-        return this.settleStoppedAgentCall(call, hold, ledgerContext, paygCall, lab);
+      // Stopped before this call (an earlier round of the same answer): no hold and no request.
+      if (webStop?.stopped() === true) {
+        return { ...this.cancelledOllamaCall(call, false), tokenContext: ledgerContext };
       }
-      // The user got nothing, so the money goes back. Idempotent on the auth
-      // side: a double release is a no-op, not a double refund.
-      await this.accessControlService.releaseCredit(
-        hold,
-        stopped ? 'CANCELLED' : releaseReasonFor(context.callAbortSignal),
-      );
-      throw error;
+      ({ hold, response } = await this.holdAndDispatch(
+        { call, executionOptions, ledgerContext, paygCall, lab, requestedMax },
+        webStop,
+      ));
+    } finally {
+      if (webStop !== undefined) {
+        this.closeBufferedOllamaStop(webStop, call, paygCall);
+      }
     }
     // Feature 2 - tag the produced usage with the call context (CHAT default).
     // Image / file generation responses carry no token usage so we leave them
@@ -3208,6 +3290,155 @@ export class ChatExecutionManager implements OnModuleInit {
     // user PAYG. Absent otherwise, so a subscriber's response is byte-identical
     // to what it was before this existed.
     return settledCost === undefined ? tagged : { ...tagged, settledCostMicroUsd: settledCost };
+  }
+
+  /** The thread whose Stop key a call answers to: the hold's, else the plugin turn's, else the history's. */
+  private stopThreadOf(
+    context: AssembledContext,
+    paygCall: PaygCallOptions | undefined,
+  ): string | undefined {
+    // A judge or revision turn adds messages that carry no thread, so the last one that does names it.
+    const fromHistory = [...context.threadMessages]
+      .reverse()
+      .find((message) => ((message.threadId as string | undefined) ?? '').length > 0)?.threadId;
+    return paygCall?.threadId ?? context.pluginTurn?.threadId ?? fromHistory;
+  }
+
+  /** The web Stop of one buffered Ollama call; undefined for every other provider. */
+  private openBufferedOllamaStop(
+    call: ChokepointCall,
+    paygCall: PaygCallOptions | undefined,
+  ): OllamaStop | undefined {
+    const cancellation = this.streamCancellation;
+    if (cancellation === undefined || !isOllamaTransport(call.provider)) {
+      return undefined;
+    }
+    const threadId = this.stopThreadOf(call.context, paygCall);
+    return threadId === undefined
+      ? undefined
+      : openCallStop(cancellation, threadId, call.context.userStopSignal);
+  }
+
+  /**
+   * Closes a buffered call's Stop. A vision helper runs before the answer it serves: when it took the thread's key
+   * itself and was stopped, the Stop is handed on so that answer starts stopped too (`carryStop`).
+   */
+  private closeBufferedOllamaStop(
+    stop: OllamaStop,
+    call: ChokepointCall,
+    paygCall: PaygCallOptions | undefined,
+  ): void {
+    const threadId = this.stopThreadOf(call.context, paygCall);
+    if (
+      call.context.visionHelperCall === true &&
+      stop.owned &&
+      stop.stopped() &&
+      threadId !== undefined
+    ) {
+      this.streamCancellation?.carryStop(threadId);
+    }
+    stop.close();
+  }
+
+  /** The context one buffered pass is dispatched with: its abort signal, and whether the model got the request. */
+  private dispatchContextFor(
+    context: AssembledContext,
+    agentCall: boolean,
+    webStop: OllamaStop | undefined,
+    markReached: () => void,
+  ): AssembledContext {
+    if (webStop === undefined) {
+      return agentCall ? { ...context, onProviderDispatch: markReached } : context;
+    }
+    return {
+      ...context,
+      callAbortSignal: withCallerAbort(webStop.signal, context.callAbortSignal),
+      onProviderDispatch: markReached,
+    };
+  }
+
+  /**
+   * Holds the thread's Stop key across a whole buffered Ollama answer (plugin rounds, the crawled-page loop), so a
+   * Stop that arrives between two model calls is not lost. Other providers run unchanged.
+   */
+  private async underOllamaTurnStop<T>(
+    provider: string,
+    context: AssembledContext,
+    threadId: string,
+    work: (context: AssembledContext) => Promise<T>,
+  ): Promise<T> {
+    const cancellation = this.streamCancellation;
+    if (cancellation === undefined || !isOllamaTransport(provider)) {
+      return work(context);
+    }
+    const stop = openCallStop(cancellation, threadId, context.userStopSignal);
+    try {
+      return await work({ ...context, userStopSignal: stop.signal });
+    } finally {
+      stop.close();
+    }
+  }
+
+  /**
+   * Takes the hold and sends the request. A web Stop on an Ollama call comes back as a cancelled answer, so the caller
+   * settles its hold like any other; every other failure settles or releases the hold here and throws.
+   */
+  private async holdAndDispatch(
+    pass: HeldDispatchRequest,
+    webStop: OllamaStop | undefined,
+  ): Promise<HeldDispatchResult> {
+    const { call, executionOptions, ledgerContext, paygCall, requestedMax } = pass;
+    const { provider, model, context, startTime, usedFallback, threadSettings, routingMode } = call;
+    let reachedProvider = false;
+    const hold = await this.reservePaygHold({
+      provider,
+      model,
+      context,
+      ledgerContext,
+      requestedMax,
+      paygCall,
+      executionOptions,
+    });
+    try {
+      const response = await this.dispatchProvider(
+        provider,
+        model,
+        this.dispatchContextFor(context, isRuntimeAgentCall(paygCall), webStop, () => {
+          reachedProvider = true;
+        }),
+        startTime,
+        usedFallback,
+        threadSettings,
+        routingMode,
+        this.applyPaygCeiling(hold, requestedMax, executionOptions),
+      );
+      return { hold, response };
+    } catch (error: unknown) {
+      return webStop?.stopped() === true && !isAbortedSignal(context.callAbortSignal)
+        ? { hold, response: this.cancelledOllamaCall(call, reachedProvider) }
+        : this.abandonDispatch(pass, hold, reachedProvider, error);
+    }
+  }
+
+  /** A dispatch that failed: a stopped agent call the model had is billed; any other gives its hold back. */
+  private async abandonDispatch(
+    pass: HeldDispatchRequest,
+    hold: PaygHold,
+    reachedProvider: boolean,
+    error: unknown,
+  ): Promise<never> {
+    const { call, ledgerContext, paygCall, lab } = pass;
+    const stopped = isRuntimeAgentCall(paygCall) && isUserStopSignal(call.context.callAbortSignal);
+    if (stopped && reachedProvider) {
+      return this.settleStoppedAgentCall(call, hold, ledgerContext, paygCall, lab);
+    }
+    // The user got nothing, so the money goes back. Idempotent on the auth
+    // side: a double release is a no-op, not a double refund.
+    await this.accessControlService.releaseCredit(
+      hold,
+      stopped ? 'CANCELLED' : releaseReasonFor(call.context.callAbortSignal),
+    );
+    throw error;
   }
 
   /**
@@ -4956,8 +5187,10 @@ export class ChatExecutionManager implements OnModuleInit {
       promptText,
       holdLedger,
     };
+    const stopSignal = args.context.userStopSignal;
     const loopResult = await this.driveToolLoopTurns({
       ...turnBase,
+      stopSignal,
       baseUrl,
       startTime,
       generateTimeoutMs: config.OLLAMA_GENERATE_TIMEOUT_MS,
@@ -4967,9 +5200,10 @@ export class ChatExecutionManager implements OnModuleInit {
     // the model answer from the evidence already gathered.
     let { lastData } = loopResult;
     let gracefullyWrapped = false;
-    if (loopResult.capReached) {
+    if (loopResult.capReached && !isAbortedSignal(stopSignal)) {
       const wrapUp = await this.runToolLoopWrapUp({
         ...turnBase,
+        stopSignal,
         messages: loopResult.messages,
         timeoutMs: config.OLLAMA_GENERATE_TIMEOUT_MS,
         // One past the last turn, so the wrap-up gets its own hold.
@@ -4981,7 +5215,7 @@ export class ChatExecutionManager implements OnModuleInit {
       }
     }
 
-    return this.finalizeToolLoopResult({
+    const result = this.finalizeToolLoopResult({
       provider,
       model,
       usedFallback: args.usedFallback,
@@ -4993,6 +5227,7 @@ export class ChatExecutionManager implements OnModuleInit {
       turns: loopResult.turns,
       lastData,
     });
+    return isAbortedSignal(stopSignal) ? stoppedToolLoopResult(result, lastData) : result;
   }
 
   // Drives the agentic turn loop until either the model stops emitting
@@ -5019,6 +5254,7 @@ export class ChatExecutionManager implements OnModuleInit {
     promptText: string;
     crawlRetrieval?: CrawlRetrievalContext;
     holdLedger: ToolLoopHoldLedger;
+    stopSignal?: AbortSignal | undefined;
   }): Promise<{
     iteration: number;
     capReached: boolean;
@@ -5031,7 +5267,7 @@ export class ChatExecutionManager implements OnModuleInit {
     let iteration = 0;
     let capReached = false;
     let lastData: OllamaChatResponse | undefined;
-    while (iteration < args.maxIterations) {
+    while (iteration < args.maxIterations && !isAbortedSignal(args.stopSignal)) {
       iteration += 1;
       if (this.toolLoopTimedOut(args.startTime, iteration, args.totalTimeoutMs)) {
         capReached = true;
@@ -5052,11 +5288,10 @@ export class ChatExecutionManager implements OnModuleInit {
         baseRequestId: args.usageRunId,
         promptText: args.promptText,
         holdLedger: args.holdLedger,
+        stopSignal: args.stopSignal,
       });
       lastData = turnResult.data;
-      if (turnResult.toolCalls.length === 0) {
-        break;
-      }
+      if (turnResult.toolCalls.length === 0 || isAbortedSignal(args.stopSignal)) break;
       await this.advanceToolLoopWithToolCalls({
         messages,
         turns,
@@ -5105,6 +5340,7 @@ export class ChatExecutionManager implements OnModuleInit {
     promptText: string;
     iteration: number;
     holdLedger: ToolLoopHoldLedger;
+    stopSignal?: AbortSignal | undefined;
   }): Promise<OllamaChatResponse | null> {
     const { url, apiKey, initialBody, messages, provider, timeoutMs, streamThreadId } = args;
     this.emitToolLoopCapReached(streamThreadId, args.maxIterations, args.totalTimeoutMs);
@@ -5143,6 +5379,7 @@ export class ChatExecutionManager implements OnModuleInit {
         ),
         body,
         timeoutMs,
+        ...(args.stopSignal === undefined ? {} : { signal: args.stopSignal }),
       });
       if (!response.ok) {
         await this.accessControlService.releaseCredit(hold, 'PROVIDER_ERROR');
@@ -5164,15 +5401,29 @@ export class ChatExecutionManager implements OnModuleInit {
       );
       return response.data;
     } catch (error: unknown) {
-      // The wrap-up swallows its own failure and returns partial content, so
-      // the release has to happen here: nothing downstream knows a hold exists.
-      await this.accessControlService.releaseCredit(hold, 'PROVIDER_ERROR');
-      const message = error instanceof Error ? error.message : 'unknown';
+      await this.closeFailedWrapUp(hold, args);
       this.logger.warn(
-        `runToolLoopWrapUp: wrap-up POST threw — ${message} — falling back to partial content`,
+        `runToolLoopWrapUp: wrap-up POST threw — ${error instanceof Error ? error.message : 'unknown'} — falling back to partial content`,
       );
       return null;
     }
+  }
+
+  // The wrap-up swallows its own failure and returns partial content, so its hold ends here: nothing downstream
+  // knows it exists. A Stop settles it on the prompt the model had; any other failure gives it back.
+  private async closeFailedWrapUp(
+    hold: PaygHold,
+    args: {
+      stopSignal?: AbortSignal | undefined;
+      promptText: string;
+      holdLedger: ToolLoopHoldLedger;
+    },
+  ): Promise<void> {
+    if (isAbortedSignal(args.stopSignal)) {
+      await this.finalizeToolLoopTurn(hold, undefined, args.promptText, '', args.holdLedger);
+      return;
+    }
+    await this.accessControlService.releaseCredit(hold, 'PROVIDER_ERROR');
   }
 
   // SSE lifecycle event so the FE can render a small "research budget
@@ -5228,7 +5479,8 @@ export class ChatExecutionManager implements OnModuleInit {
     baseRequestId: string;
     promptText: string;
     holdLedger: ToolLoopHoldLedger;
-  }): Promise<{ data: OllamaChatResponse; toolCalls: OllamaCloudToolCall[]; content: string }> {
+    stopSignal?: AbortSignal | undefined;
+  }): Promise<ToolLoopTurnResult> {
     const { url, apiKey, initialBody, messages, provider, iteration, timeoutMs } = args;
     const body: OllamaChatRequest = { ...initialBody, messages };
     this.logger.debug(
@@ -5240,6 +5492,11 @@ export class ChatExecutionManager implements OnModuleInit {
     // ones. The turn number in the key keeps the holds distinct while a retry
     // of the same turn reuses its own.
     const hold = await this.reserveToolLoopTurn(args);
+    if (isAbortedSignal(args.stopSignal)) {
+      // Stopped while the hold was taken: nothing was sent, so nothing is billed.
+      await this.accessControlService.releaseCredit(hold, 'CANCELLED');
+      return stoppedToolLoopTurn(args.model, false);
+    }
     let response: Awaited<ReturnType<typeof httpRequest<OllamaChatResponse>>>;
     try {
       response = await httpRequest<OllamaChatResponse>({
@@ -5252,8 +5509,14 @@ export class ChatExecutionManager implements OnModuleInit {
         ),
         body,
         timeoutMs,
+        ...(args.stopSignal === undefined ? {} : { signal: args.stopSignal }),
       });
     } catch (error: unknown) {
+      if (isAbortedSignal(args.stopSignal)) {
+        // The model had the turn: its hold settles once, on the prompt, with no output.
+        await this.finalizeToolLoopTurn(hold, undefined, args.promptText, '', args.holdLedger);
+        return stoppedToolLoopTurn(args.model, true);
+      }
       await this.accessControlService.releaseCredit(hold, 'PROVIDER_ERROR');
       throw error;
     }
@@ -5308,12 +5571,12 @@ export class ChatExecutionManager implements OnModuleInit {
   /** Settles one turn's hold against that turn's own usage, not the last turn's. */
   private async finalizeToolLoopTurn(
     hold: PaygHold,
-    data: OllamaChatResponse,
+    data: OllamaChatResponse | undefined,
     promptText: string,
     completionText: string,
     holdLedger: ToolLoopHoldLedger,
   ): Promise<void> {
-    const usage = extractOllamaUsage(data, { promptText, completionText });
+    const usage = extractOllamaUsage(data ?? {}, { promptText, completionText });
     const outcome = await this.accessControlService.finalizeCredit(hold, {
       promptTokens: usage.promptTokens,
       completionTokens: usage.completionTokens,
@@ -7035,6 +7298,18 @@ export class ChatExecutionManager implements OnModuleInit {
         threadSettings,
         fileWriters,
       ));
+      if (contentResponse.finishReason === 'cancelled') {
+        // Stopped while the text was written: no file is made and the allowance goes back.
+        await this.accessControlService.settleFeature(reservation.reservationId, 'RELEASE');
+        return {
+          content: '',
+          provider: FILE_GENERATION_PROVIDER,
+          model: 'auto',
+          latencyMs: Date.now() - startTime,
+          finishReason: 'cancelled',
+          usedFallback: usedFallback || contentFallbackUsed,
+        };
+      }
       const fileContent = unwrapWholeCodeFence(
         stripWriterReasoning(contentResponse.content),
         format,

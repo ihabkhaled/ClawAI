@@ -6,7 +6,9 @@
 // It creates throw-away users and throw-away plans (no seeded plan or limit is edited), changes only
 // their own counters and rules, and removes everything it created. A few tiny Gemini calls.
 //   NODE_EXTRA_CA_CERTS=certs/rootCA.pem node --env-file=.env scripts/qa/live-shared-meter-m3.mjs
-// Optional: QA_SECTIONS=limits,stop,research,access (default: all), or `replicas` for the cross-replica
+// Also (2026-11-30): the web Stop aborts a local Ollama and an Ollama Cloud call (`webstop`, one tiny Cloud
+// call), and a retried agent start replays instead of answering 409 (`replay`).
+// Optional: QA_SECTIONS=limits,stop,webstop,replay,research,access (default: all), or `replicas` for the cross-replica
 // Stop alone. That check needs a second chat-service replica (CHAT_SERVICE_REPLICAS=2), else it is
 // reported SKIPPED.
 import { execFileSync, spawn } from 'node:child_process';
@@ -23,7 +25,10 @@ const CA = process.env.NODE_EXTRA_CA_CERTS ?? join(ROOT, 'certs/rootCA.pem');
 const MODEL = process.env.LIVE_QA_MODEL ?? 'gemini-2.5-flash-lite';
 const SECOND_MODEL = 'gemini-2.5-flash';
 const LOCAL_MODEL = process.env.LIVE_QA_LOCAL_MODEL ?? 'llama3.2:1b';
-const SECTIONS = new Set((process.env.QA_SECTIONS ?? 'limits,stop,research,access').split(','));
+const SECTIONS = new Set(
+  (process.env.QA_SECTIONS ?? 'limits,stop,webstop,replay,research,access').split(','),
+);
+const CLOUD_OLLAMA_MODEL = process.env.LIVE_QA_CLOUD_OLLAMA_MODEL ?? 'gpt-oss:20b';
 const RACE_ROUNDS = Number(process.env.QA_RACE_ROUNDS ?? 16);
 const RACE_FROM_MS = Number(process.env.QA_RACE_FROM_MS ?? 330);
 const RACE_STEP_MS = Number(process.env.QA_RACE_STEP_MS ?? 20);
@@ -578,6 +583,17 @@ const failureLines = (from, needle) =>
   logLines.slice(from).filter((line) => line.text.includes(needle));
 const ESCAPED_ERRORS = ['Failed to handle message.routed', 'RUN_TERMINAL'];
 
+const PROVIDER_HOSTNAME = 'generativelanguage.googleapis.com';
+
+/**
+ * The hostname of the URL a log line says a response came from, read by parsing it. Looking for the name anywhere in
+ * the text would also accept another host, or a path, that merely contains it.
+ */
+const respondingHostname = (text) => {
+  const url = /\bfrom (https?:\/\/[\w.~:/?#@!$&()*+,;=%-]+)/.exec(text)?.[1];
+  return url !== undefined && URL.canParse(url) ? new URL(url).hostname : undefined;
+};
+
 /** Order within one replica's log: did the provider's response arrive before the abort? */
 const answeredBeforeAbort = (from, aborted) =>
   logLines
@@ -586,7 +602,7 @@ const answeredBeforeAbort = (from, aborted) =>
       (line) =>
         line.replica === aborted.replica &&
         line.text.includes('received response status=') &&
-        line.text.includes('generativelanguage.googleapis.com'),
+        respondingHostname(line.text) === PROVIDER_HOSTNAME,
     );
 
 /** A Stop that landed while the call was in flight; an attempt the model outran is tried again. */
@@ -1069,6 +1085,268 @@ async function checkHeadlessStop(user) {
   }
 }
 
+// ── 2b. The web Stop on Ollama calls ────────────────────────────────────────
+
+const ollamaCpu = () =>
+  Number.parseFloat(
+    execFileSync('docker', ['stats', '--no-stream', '--format', '{{.CPUPerc}}', 'claw-ollama'], {
+      encoding: 'utf8',
+    }),
+  );
+const containerLogsSince = (container, since) =>
+  execFileSync(
+    'docker',
+    ['logs', '--since', since, container],
+    { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+// What chat stores for any answer with no text, a stream stopped before its first word included.
+const NO_TEXT_NOTICE = 'Warning: no visible final answer was produced for this reply.';
+const storedAnswers = (threadId) =>
+  rowsOf(
+    'claw-pg-chat',
+    `select position('${NO_TEXT_NOTICE}' in content) = 1, coalesce(output_tokens,0), coalesce(used_fallback,false)
+     from chat_messages where thread_id='${safeId(threadId)}' and role='ASSISTANT';`,
+  ).map(([noText, output, fallback]) => ({
+    noText: noText === 't',
+    output: Number(output),
+    fallback: fallback === 't',
+  }));
+
+async function checkWebStopCall(user, { label, provider, model, requestLine }) {
+  const threadId = await mustThread(user, `web stop ${label}`);
+  const before = await money(user);
+  const from = logLines.length;
+  const sinceIso = new Date().toISOString();
+  const sent = await send(user, threadId, {
+    provider,
+    model,
+    content: 'Write a story of about 2500 words about a lighthouse keeper. Plain text only.',
+  });
+  if (sent.status >= 300 && code(sent) === 'MODEL_NOT_EXPOSED') {
+    skip(`web Stop on ${label} through chat`, 'this stack exposes no such model, so no turn reaches it');
+    return;
+  }
+  if (sent.status >= 300) {
+    check(`web Stop on ${label}: the turn is accepted`, false, `${sent.status} ${code(sent)}`);
+    return;
+  }
+  const dispatchedLine = await waitForLog(from, requestLine, 2_400, 25);
+  if (!dispatchedLine) {
+    check(`web Stop on ${label}: the model request leaves`, false, 'no request line in the log');
+    return;
+  }
+  await wait(provider === 'local-ollama' ? 6_000 : 700);
+  const busy = provider === 'local-ollama' ? ollamaCpu() : undefined;
+  const stopAt = Date.now();
+  const stopped = await call(user.token, 'POST', `/chat-messages/stream/${threadId}/cancel`);
+  const aborted = await waitForLog(from, 'This operation was aborted', 200, 25);
+  check(
+    `web Stop on ${label}: the cancel answers cancelled:true and the model request is aborted`,
+    stopped.data?.cancelled === true && Boolean(aborted),
+    `cancel ${stopped.status} ${JSON.stringify(stopped.data)}, aborted after ${aborted ? aborted.at - stopAt : '-'} ms`,
+  );
+  const done = await poll(() => assistantMessages(threadId) >= 1, 80, 500);
+  await wait(SETTLE_MS);
+  const answers = storedAnswers(threadId);
+  check(
+    `web Stop on ${label}: one empty answer stored as stopped, no fallback model`,
+    Boolean(done) &&
+      answers.length === 1 &&
+      answers[0]?.noText === true &&
+      answers[0]?.output === 0 &&
+      answers[0]?.fallback === false,
+    JSON.stringify(answers),
+  );
+  const after = await money(user);
+  const added = usageRows(user).slice(before.rows);
+  const spent = after.day - before.day;
+  check(
+    `web Stop on ${label}: the prompt is counted once with no output, no hold stays open`,
+    added.length <= 1 &&
+      added.every((row) => row.output === 0) &&
+      spent > 0 &&
+      spent < 4_000 &&
+      openHolds(user) === 0,
+    `usage rows +${added.length} (${added.map((row) => `${row.state} in ${row.input} out ${row.output} cost ${row.cost}`).join('; ')}), day tokens +${spent}, open holds ${openHolds(user)}`,
+  );
+  if (provider === 'local-ollama') {
+    const idle = ollamaCpu();
+    const heard = containerLogsSince('claw-ollama-service', sinceIso).includes(
+      'cancelled, the caller left',
+    );
+    check(
+      `web Stop on ${label}: ollama-service cancels its own call and the runtime stops working`,
+      heard && busy > 80 && idle < 40,
+      `ollama-service logged the cancel: ${heard}; runtime CPU ${busy}% before Stop, ${idle}% after`,
+    );
+  }
+  check(
+    `web Stop on ${label}: a second Stop finds nothing running`,
+    (await call(user.token, 'POST', `/chat-messages/stream/${threadId}/cancel`)).data?.cancelled ===
+      false,
+    'cancelled:false',
+  );
+}
+
+/**
+ * A throw-away user on a plan that allows every model: a cost-class plan refuses a hand-picked local model on a web
+ * send, and the admin route cannot make such a plan. The existing plan is only assigned, never edited.
+ */
+async function openModelsUser() {
+  const [[id] = []] = rowsOf(
+    'claw-pg-auth',
+    `select id from plans where model_access_mode='ALLOW_ALL' and slug not like 'qa-%' order by slug limit 1;`,
+  );
+  if (id === undefined) return undefined;
+  const user = await createUser('localstop');
+  await assign(user, safeId(id));
+  return user;
+}
+
+async function checkWebStop(user, localUser) {
+  if (localUser === undefined) {
+    skip('web Stop on local Ollama', 'no plan allows every model on this stack');
+  } else {
+    await checkWebStopCall(localUser, {
+      label: 'local Ollama',
+      provider: 'local-ollama',
+      model: LOCAL_MODEL,
+      requestLine: '/api/v1/ollama/generate (timeout',
+    });
+  }
+  await checkWebStopCall(user, {
+    label: 'Ollama Cloud',
+    provider: 'OLLAMA',
+    model: CLOUD_OLLAMA_MODEL,
+    requestLine: 'callCloudProvider: sending POST',
+  });
+}
+
+const OLLAMA_RUNTIME = 'http://127.0.0.1:11434';
+const LOAD_PROBE_MODEL = process.env.LIVE_QA_LOAD_PROBE_MODEL ?? 'qwen2.5-coder:0.5b';
+const loadedModels = async () => {
+  const res = await fetch(`${OLLAMA_RUNTIME}/api/ps`, { signal: AbortSignal.timeout(10_000) });
+  return ((await res.json()).models ?? []).map((model) => model.name);
+};
+/** A request to ollama-service through the public edge that the caller abandons after `afterMs`. */
+const generateAndLeave = async (user, body, afterMs, beforeLeaving) => {
+  const caller = new AbortController();
+  const answer = fetch(`${BASE}/ollama/generate`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${user.token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: caller.signal,
+  }).then(
+    (res) => `answered ${res.status}`,
+    () => 'abandoned',
+  );
+  await wait(afterMs);
+  const seen = beforeLeaving?.();
+  caller.abort();
+  return { outcome: await answer, seen };
+};
+
+/** ollama-service's half of Stop, with the real runtime: it cancels its own call, and a cold load still finishes. */
+async function checkOllamaServiceCancel(user) {
+  const since = new Date().toISOString();
+  const long = await generateAndLeave(
+    user,
+    {
+      model: LOCAL_MODEL,
+      prompt: 'Write a story of about 2500 words about a lighthouse keeper.',
+      stream: false,
+      options: { num_predict: 1_500 },
+    },
+    12_000,
+    ollamaCpu,
+  );
+  await wait(5_000);
+  const idle = ollamaCpu();
+  const heard = containerLogsSince('claw-ollama-service', since).includes(
+    'generate: cancelled, the caller left',
+  );
+  check(
+    'ollama-service: a caller that leaves cancels the runtime call, and the model stops working',
+    long.outcome === 'abandoned' && heard && long.seen > 80 && idle < 40,
+    `${long.outcome}; service logged the cancel: ${heard}; runtime CPU ${long.seen}% before leaving, ${idle}% 5 s after`,
+  );
+
+  await fetch(`${OLLAMA_RUNTIME}/api/generate`, {
+    method: 'POST',
+    body: JSON.stringify({ model: LOAD_PROBE_MODEL, keep_alive: 0 }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const unloaded = await poll(
+    async () => !(await loadedModels()).includes(LOAD_PROBE_MODEL),
+    40,
+    500,
+  );
+  const cold = await generateAndLeave(
+    user,
+    { model: LOAD_PROBE_MODEL, prompt: 'hi', stream: false, options: { num_predict: 4 } },
+    500,
+  );
+  const loaded = await poll(
+    async () => (await loadedModels()).includes(LOAD_PROBE_MODEL),
+    60,
+    500,
+  );
+  check(
+    'ollama-service: a caller that leaves during a cold load does not stop the model loading',
+    Boolean(unloaded) && cold.outcome === 'abandoned' && Boolean(loaded),
+    `unloaded first: ${Boolean(unloaded)}; caller ${cold.outcome} after 500 ms; loaded afterwards: ${Boolean(loaded)}`,
+  );
+}
+
+// ── 2c. A retried agent start ───────────────────────────────────────────────
+
+async function checkStartReplay(user) {
+  const threadId = await mustThread(user, 'start replay');
+  const counted = () => ({ messages: counter(user, 'MESSAGE'), stored: storedUserMessages(user) });
+  const before = counted();
+  const body = startBody(threadId, SHORT_PROMPT);
+  const first = await startRun(user, body);
+  const retried = await startRun(user, body);
+  check(
+    'retried start: answers with the same run and message instead of 409',
+    first.status < 300 &&
+      retried.status < 300 &&
+      retried.data?.runId === first.data?.runId &&
+      retried.data?.messageId === first.data?.messageId &&
+      retried.data?.replayed === true,
+    `first ${first.status} replayed=${first.data?.replayed}, retry ${retried.status} ${code(retried)} replayed=${retried.data?.replayed}, same run ${retried.data?.runId === first.data?.runId}`,
+  );
+  if (first.data?.runId) await ended(first.data.runId);
+  await wait(SETTLE_MS);
+  const late = await startRun(user, body);
+  const after = counted();
+  check(
+    'retried start: one message stored and counted after three attempts, also after the run ended',
+    late.status < 300 &&
+      late.data?.runId === first.data?.runId &&
+      after.messages - before.messages === 1 &&
+      after.stored - before.stored === 1,
+    `late retry ${late.status} ${code(late)}, message counter +${after.messages - before.messages}, stored +${after.stored - before.stored}`,
+  );
+  // Same length, so auth's admission (which sees only the size) lets it through to the run journal.
+  const changed = await startRun(user, { ...body, prompt: body.prompt.replace('PONG', 'PING') });
+  const longer = await startRun(user, { ...body, prompt: `${body.prompt} Say it twice, please.` });
+  check(
+    'retried start: the same key with different input stays a conflict and counts nothing',
+    changed.status === 409 &&
+      code(changed) === 'RUNTIME_REPLAY_CONFLICT' &&
+      longer.status === 409 &&
+      JSON.stringify(counted()) === JSON.stringify(after),
+    `same length ${changed.status} ${code(changed)}; longer ${longer.status} ${code(longer)}`,
+  );
+  const still = await startRun(user, body);
+  check(
+    'retried start: the refused attempts did not break the original replay',
+    still.status < 300 && still.data?.runId === first.data?.runId,
+    `${still.status} ${code(still)}`,
+  );
+}
+
 // ── 3. web search and web fetch allowance ───────────────────────────────────
 
 const setRule = (planId, feature, mode, limit) =>
@@ -1430,9 +1708,16 @@ try {
   await assign(blocked, blockedPlan);
 
   if (SECTIONS.has('limits')) await checkDailyLimits(limited);
-  if (SECTIONS.has('stop') || SECTIONS.has('replicas')) await grantWallet(worker);
+  if (SECTIONS.has('stop') || SECTIONS.has('replicas') || SECTIONS.has('webstop')) {
+    await grantWallet(worker);
+  }
   if (SECTIONS.has('stop')) await checkStop(worker, limited);
   else if (SECTIONS.has('replicas')) await checkStopAcrossReplicas(worker);
+  if (SECTIONS.has('webstop')) {
+    await checkWebStop(worker, await openModelsUser());
+    await checkOllamaServiceCancel(worker);
+  }
+  if (SECTIONS.has('replay')) await checkStartReplay(worker);
   if (SECTIONS.has('research')) {
     await checkSeededPlan(free, 'Free');
     // A paid seeded plan, granted to a throw-away user. The plan itself is not edited.

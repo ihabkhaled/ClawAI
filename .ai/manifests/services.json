@@ -157,7 +157,7 @@
         "MessageAttachment",
         "PromptTemplate"
       ],
-      "testFiles": 418,
+      "testFiles": 420,
       "testRunner": "vitest"
     },
     {
@@ -388,7 +388,7 @@
         "PullJob",
         "RuntimeConfig"
       ],
-      "testFiles": 26,
+      "testFiles": 27,
       "testRunner": "vitest"
     },
     {
@@ -450,7 +450,7 @@
         "PullJob",
         "RuntimeConfig"
       ],
-      "testFiles": 29,
+      "testFiles": 30,
       "testRunner": "vitest"
     },
     {

@@ -156,6 +156,21 @@ The service wraps the Ollama HTTP API:
 | DELETE /api/delete | Remove a model                                                                          |
 | POST /api/show     | Model details; its `model_info` `<arch>.context_length` is the context window (ADR-234) |
 
+## A caller that leaves cancels the model run (2026-11-30)
+
+`POST /ollama/generate` and `POST /ollama/chat` abort their runtime request when the caller disconnects before being
+answered (a Stop in chat, or any caller's timeout: routing, memory and workspace included). The signal comes from the
+response's `close` (`common/utilities/caller-disconnect.utility.ts`); the request's own `close` fires as soon as its
+body has been read, so it never reports a caller that left.
+
+Cancelling also cancels a cold load: on Ollama 0.20.2 a model that was still loading when its only caller left was not
+loaded 12 s later, although the same load takes 1.4 s when waited for. A caller whose timeout is shorter than the load
+(routing's local router allows 20 s) could then keep a model from ever loading. After a disconnect the adapter
+therefore sends one request with the model name and no prompt, which loads it (a no-op when loaded) and generates
+nothing, with the caller's `keep_alive`. Cloud tags (`:cloud`, `-cloud`) get none.
+
+The caller's disconnect is logged as `cancelled, the caller left`, not as a runtime failure.
+
 ## Context window and size of installed models (ADR-234, 2026-11-28)
 
 The routing snapshot (`GET /internal/ollama/installed-snapshot`) carries two size fields per installed model, which the

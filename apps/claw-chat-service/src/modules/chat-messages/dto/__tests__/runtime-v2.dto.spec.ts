@@ -430,3 +430,25 @@ describe('Runtime V2 DTO boundary', () => {
     ).toBe(-1);
   });
 });
+
+describe('Runtime V2 tool risk classes', () => {
+  // A client holding a class the platform has no name for can only fix it by knowing the fixed set.
+  it('names the refused class and lists the accepted ones', () => {
+    const parsed = toolDefinitionSchema.safeParse({
+      schemaVersion: '2.0',
+      name: 'workspace.read',
+      version: '1.0.0',
+      description: 'Read a bounded workspace fixture.',
+      operations: ['read'],
+      riskClasses: ['vision'],
+      targetIds: [id],
+      inputSchema: { type: 'object', additionalProperties: false },
+    });
+
+    expect(parsed.success).toBe(false);
+    const message = parsed.error?.issues[0]?.message ?? '';
+    expect(message).toContain('Unknown risk class "vision"');
+    expect(message).toContain('Accepted: ');
+    expect(message).toContain('inspect');
+  });
+});

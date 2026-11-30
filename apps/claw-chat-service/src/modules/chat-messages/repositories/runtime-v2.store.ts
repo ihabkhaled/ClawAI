@@ -293,7 +293,13 @@ export class RuntimeV2Store {
     if (command.tag === 'REDIRECT') {
       const stored = startAckSchema.parse(JSON.parse(command.body));
       proposed = { runId: stored.runId, generation: stored.generation };
-      command = await this.executeStart(input, request, proposed);
+      // The replay must name the stored run's keys, its message key included: the Lua refuses a replay (STALE_RUN)
+      // when any key it is given does not exist, and a newly proposed message id has none.
+      command = await this.executeStart(
+        { ...input, messageId: stored.messageId },
+        request,
+        proposed,
+      );
     }
     return {
       ...startAckSchema.parse(JSON.parse(command.body)),
@@ -307,9 +313,9 @@ export class RuntimeV2Store {
     proposed: Readonly<{ runId: string; generation: string }>,
   ): Promise<ReturnType<typeof parseRuntimeV2TaggedReply>> {
     const keys = runtimeV2KeyFamily(proposed.runId);
-    const fingerprint = runtimeV2Sha256(
-      stableRuntimeV2Json({ messageId: input.messageId, request }),
-    );
+    // The client's input ONLY. `input.messageId` is proposed anew on every attempt (random since aa4055f04), so
+    // hashing it made every retry of a start look like different input: 409 instead of the first answer.
+    const fingerprint = runtimeV2Sha256(stableRuntimeV2Json({ request }));
     const snapshot = {
       ownerId: input.ownerId,
       threadId: request.threadId,

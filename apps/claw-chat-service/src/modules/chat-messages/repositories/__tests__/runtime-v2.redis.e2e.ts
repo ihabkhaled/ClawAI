@@ -358,7 +358,7 @@ describe('Runtime V2 Redis Lua authority', () => {
     const acceptedResult = firstAccepted ? results[0] : results[1];
     const acceptedInput = firstAccepted ? firstInput : secondInput;
     const rejectedInput = firstAccepted ? secondInput : firstInput;
-    if (acceptedResult === undefined || acceptedResult.status !== 'fulfilled')
+    if (acceptedResult?.status !== 'fulfilled')
       throw new Error('Expected one atomic Runtime V2 start winner');
 
     const family = runtimeV2KeyFamily(acceptedResult.value.runId);
@@ -380,6 +380,42 @@ describe('Runtime V2 Redis Lua authority', () => {
         runtimeV2ClientRequestKey(ownerId, acceptedInput.request.clientRequestId),
       ),
     ).toBe(1);
+  });
+
+  // The service proposes a new message id on every attempt, so a client's retry arrives with one Redis never saw.
+  it('replays a retried start that proposes a new message id, and keeps changed input a conflict', async () => {
+    const retryRequest = {
+      ...request,
+      clientRequestId: 'runtime_e2e_request_retry',
+      idempotencyKey: 'runtime_e2e_start_retry',
+    };
+    const input = {
+      ownerId,
+      messageId: 'runtime_e2e_message_first',
+      request: retryRequest,
+      ttlSeconds: 60,
+    };
+    const first = await store.start(input);
+    const family = runtimeV2KeyFamily(first.runId);
+    for (const key of Object.values(family)) cleanupKeys.add(key);
+    cleanupKeys.add(runtimeV2MessageKey(input.messageId));
+    cleanupKeys.add(runtimeV2StartKey(ownerId, retryRequest.idempotencyKey));
+    cleanupKeys.add(runtimeV2ClientRequestKey(ownerId, retryRequest.clientRequestId));
+    const eventsBefore = await client.zcard(family.events);
+
+    const retried = await store.start({ ...input, messageId: 'runtime_e2e_message_again' });
+
+    expect(retried).toEqual({ ...first, replayed: true });
+    expect(retried.messageId).toBe(input.messageId);
+    expect(await client.zcard(family.events)).toBe(eventsBefore);
+    expect(await client.exists(runtimeV2MessageKey('runtime_e2e_message_again'))).toBe(0);
+    await expect(
+      store.start({
+        ...input,
+        messageId: 'runtime_e2e_message_other',
+        request: { ...retryRequest, prompt: 'Different input under the same key.' },
+      }),
+    ).rejects.toMatchObject({ code: 'RUNTIME_REPLAY_CONFLICT' });
   });
 
   it('keeps a cancellation tombstone and never recreates expired state', async () => {

@@ -14,7 +14,7 @@ import { type ProxyOptions } from '../types/inference-proxy.types';
 export class InferenceProxyManager {
   private readonly logger = new Logger(InferenceProxyManager.name);
 
-  async proxyChat(req: Request, res: Response, port: number, body: unknown): Promise<void> {
+  async proxyChat(_req: Request, res: Response, port: number, body: unknown): Promise<void> {
     const isStream = (body as { stream?: boolean })?.stream === true;
     const config = AppConfig.get();
     const upstream = `http://${config.LLAMACPP_BIND_HOST}:${port}/v1/chat/completions`;
@@ -22,11 +22,7 @@ export class InferenceProxyManager {
       `proxyChat: upstream=${upstream} stream=${String(isStream)} reasoningExtraction=${String(config.LLAMACPP_REASONING_EXTRACTION_ENABLED)}`,
     );
     const controller = new AbortController();
-    req.on('close', () => {
-      if (!res.writableEnded) {
-        controller.abort();
-      }
-    });
+    this.abortWhenCallerLeaves(res, controller);
     const options: ProxyOptions = {
       reasoningExtractionEnabled: config.LLAMACPP_REASONING_EXTRACTION_ENABLED,
       isStream,
@@ -44,6 +40,22 @@ export class InferenceProxyManager {
         res.end();
       }
     }
+  }
+
+  // Watched on the RESPONSE. The request's own `close` fires as soon as its body has been read, which has happened
+  // before a handler runs, so a listener there never heard the caller leave and llama-server generated to the end.
+  // `destroyed` covers a caller that left while the model was still loading.
+  private abortWhenCallerLeaves(res: Response, controller: AbortController): void {
+    const abortIfUnanswered = (): void => {
+      if (!res.writableEnded) {
+        controller.abort();
+      }
+    };
+    if (res.destroyed) {
+      abortIfUnanswered();
+      return;
+    }
+    res.once('close', abortIfUnanswered);
   }
 
   private async dispatch(
@@ -147,9 +159,6 @@ export class InferenceProxyManager {
   }
 
   private rewriteNonStreamingBody(rawJson: string, options: ProxyOptions): string {
-    if (!options.reasoningExtractionEnabled) {
-      return rawJson;
-    }
-    return rewriteNonStreamingPayload(rawJson);
+    return options.reasoningExtractionEnabled ? rewriteNonStreamingPayload(rawJson) : rawJson;
   }
 }

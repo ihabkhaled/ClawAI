@@ -133,6 +133,11 @@ export class RuntimeV2RedisStateMachine implements RuntimeV2RedisPort {
         this.text(stored.generation) !== this.text(proposed.generation)
       )
         return ['REDIRECT', replay.acknowledgement];
+      // Mirrors the Lua's `for index = 2, #KEYS do EXISTS`: a replay must name the keys the run was created with,
+      // the message key included. Without this the fake accepted a replay that real Redis answers STALE_RUN.
+      const storedKeys = this.states.get(stateKey)?.keys;
+      if (storedKeys === undefined || !command.keys.slice(1).every((key) => storedKeys.has(key)))
+        return ['MISSING', 'STALE_RUN'];
       if (clientReplay === undefined) return ['MISSING', 'STALE_RUN'];
       if (
         clientReplay.fingerprint !== fingerprint ||

@@ -402,9 +402,6 @@
     "apps/claw-chat-service/src/modules/chat-messages/repositories/__tests__/file-delivery-record.repository.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-chat-service/src/modules/chat-messages/repositories/__tests__/runtime-v2.redis.e2e.ts": {
-      "@typescript-eslint/prefer-optional-chain": 1
-    },
     "apps/claw-chat-service/src/modules/chat-messages/repositories/provider-breaker.store.ts": {
       "security/detect-object-injection": 1
     },
@@ -786,9 +783,6 @@
     "apps/claw-llamacpp-service/src/modules/hardware/managers/hardware-detector.manager.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-llamacpp-service/src/modules/inference/managers/inference-proxy.manager.ts": {
-      "unicorn/prefer-ternary": 1
-    },
     "apps/claw-llamacpp-service/src/modules/inference/utilities/think-tag-rewriter.utility.ts": {
       "unicorn/prefer-ternary": 2
     },
@@ -876,17 +870,11 @@
     "apps/claw-ollama-service/src/modules/ollama/__tests__/ollama.manager.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-ollama-service/src/modules/ollama/__tests__/ollama.service.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-ollama-service/src/modules/ollama/managers/adapters/comfyui-runtime.adapter.spec.ts": {
       "security/detect-non-literal-fs-filename": 5
     },
     "apps/claw-ollama-service/src/modules/ollama/managers/adapters/comfyui-runtime.adapter.ts": {
       "security/detect-non-literal-fs-filename": 4
-    },
-    "apps/claw-ollama-service/src/modules/ollama/ollama.service.ts": {
-      "unicorn/prefer-ternary": 3
     },
     "apps/claw-ollama-service/src/modules/ollama/repositories/local-models.repository.ts": {
       "unicorn/prefer-ternary": 1

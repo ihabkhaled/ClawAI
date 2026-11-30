@@ -32,6 +32,10 @@ export default defineConfig({
       'src/modules/chat-messages/repositories/__tests__/runtime-v2.store.behavior.spec.ts',
       'src/modules/chat-messages/utilities/__tests__/runtime-v2.utilities.spec.ts',
       'src/modules/chat-messages/utilities/__tests__/runtime-v2-reply.utility.spec.ts',
+      // Stop on a run and a retried start are part of the authority too: who may end a run, what a Stop
+      // bills, and that one start counts once. Both drive the real store.
+      'src/modules/chat-messages/__tests__/runtime-v2-stop.chokepoint.spec.ts',
+      'src/modules/chat-messages/services/__tests__/runtime-v2-start.replay.spec.ts',
     ],
     setupFiles: ['reflect-metadata'],
     testTimeout: 30_000,

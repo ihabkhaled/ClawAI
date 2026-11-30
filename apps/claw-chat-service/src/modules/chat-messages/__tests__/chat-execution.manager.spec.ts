@@ -693,6 +693,7 @@ describe('ChatExecutionManager', () => {
       {
         register: vi.fn().mockReturnValue(new AbortController()),
         release: vi.fn(),
+        getController: vi.fn(),
       } as unknown as ConstructorParameters<typeof ChatExecutionManager>[9],
     );
     httpRequest

@@ -1225,10 +1225,74 @@ The third row is the web Stop's rule for a cancelled run (the prompt estimate pl
 the provider generated before the abort is not billed. A web chat on a streaming provider also bills the characters
 it received. The stopped call publishes the usual content-less `message.completed`; it gets no `run.usage` journal
 event, because `run.cancelled` closed the journal. Not aborted: a paid vision-helper call made while the turn is being
-prepared (no further call follows it), and whatever ollama-service does upstream once chat closes its request.
+prepared (no further call follows it). Since 2026-11-30 ollama-service and llamacpp-service cancel their own runtime
+call when chat closes its request.
 
 Spec: `__tests__/runtime-v2-stop.chokepoint.spec.ts` (two replicas, a real journal store and a real HTTP provider).
 Live: `scripts/qa/live-shared-meter-m3.mjs` (a real wallet hold, a Stop race, the headless agent, two replicas).
+
+### A retried agent start (2026-11-30)
+
+`POST /chat-messages/runtime/runs` with the same `idempotencyKey` and the same body answers the first start again
+(`replayed: true`, same `runId` and `messageId`), also after the run has ended. Nothing is stored, counted or published
+a second time; an unpublished first attempt is published once. The same key (or `clientRequestId`) with any different
+input stays `409 RUNTIME_REPLAY_CONFLICT`. A retry that arrives before the first attempt stored its message answers
+`409 RUNTIME_START_INCOMPLETE`; so does a retry of a start that failed and was undone.
+
+From `aa4055f04` (2026-08-02) to this fix every retry answered 409, for two reasons that both had to be fixed:
+
+1. The start fingerprint hashed the proposed `messageId`, which the service draws at random on each attempt. It now
+   hashes the client's input only.
+2. On `REDIRECT` the store replayed with the stored run id but the NEW message id. The Lua requires every key it is
+   given to exist, so fixing only (1) turned the 409 into `404 RUNTIME_RUN_NOT_FOUND`. The replay now names the stored
+   message id.
+
+The Redis state-machine fake had no such existence check, so it accepted what real Redis refuses; it does now. The
+service specs that mock the store could not see either fault: `services/__tests__/runtime-v2-start.replay.spec.ts`
+runs the real run service over the real store. Real Redis: `runtime-v2.redis.e2e.ts`.
+
+## Stop reaches local Ollama and Ollama Cloud (2026-11-30)
+
+Until this fix the web Stop aborted streamed cloud and llama.cpp answers and native Gemini, but no local Ollama or
+Ollama Cloud call: neither registered with `StreamCancellationService`. Stop answered `cancelled:false`, the model kept
+generating and the whole answer was stored and billed.
+
+| Path                                                      | How Stop reaches it                                                                               |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Single chat and Compare lanes (buffered answer, replayed) | `replayOllamaAnswer` registers the lane or thread key; a lane also follows the run's thread key   |
+| Plugins and other buffered answers                        | `underOllamaTurnStop` holds the thread key for the whole answer, so a Stop between rounds is kept |
+| Crawled-page tool loop (Ollama Cloud)                     | `userStopSignal`: the turn in flight is aborted; no further turn, tool or wrap-up runs            |
+| Media tools, labs, Compare run, long reading              | the chokepoint (`openBufferedOllamaStop`) follows whoever already holds the thread key            |
+| Judge, critic, escalation, file writer, vision helper     | the chokepoint registers the thread key for that one call                                         |
+| Consensus synthesis (its own post, TD-044)                | the lab turn's signal (`MediaFinalStepManager.turnSignal`)                                        |
+
+Billing follows the web Stop rule, and each hold ends exactly once:
+
+| When the Stop lands                     | Answer stored         | Billed and counted                               |
+| --------------------------------------- | --------------------- | ------------------------------------------------ |
+| Before the request leaves               | no text, `cancelled`  | nothing (a hold already taken is finalized at 0) |
+| An earlier round already saw the Stop   | no text, `cancelled`  | no hold, no request                              |
+| Request sent, answer not back           | no text, `cancelled`  | hold finalized once: prompt estimate, 0 output   |
+| During the replay of a finished answer  | the text shown so far | the model's measured usage (as native Gemini)    |
+| A Compare lane's own deadline (no Stop) | lane error, unchanged | hold released as `TIMEOUT`, unchanged            |
+
+A stopped turn never falls back to another model, is not quality re-routed or judged, drops any tool or search the
+unfinished reply asked for, writes no file, and keeps the first answer when a revision or escalation was stopped. An
+answer stopped before any text shows the existing "no visible final answer" notice, like any stream stopped that early.
+
+**Limits.** An Ollama answer arrives whole, so output generated before the abort is not billed. Compare lanes that
+stream from other cloud providers register only their lane key, which the web Stop cannot name, and buffered calls to
+non-Ollama providers still ignore Stop; neither changed here. The hosted Ollama web search inside the crawled-page loop
+is not aborted mid-call. The research gate's small local classification call has its own deadline.
+
+Spec: `__tests__/web-stop-ollama.chokepoint.spec.ts` (real Stop registry, stream executor and `httpRequest` against a
+local server). Live: `QA_SECTIONS=webstop,replay` in `scripts/qa/live-shared-meter-m3.mjs`.
+
+**Tests that run a local runtime must declare it in the environment.** `httpRequest`'s host allowlist is built once
+from every `*_URL` variable. A shell with none turns the check off, so a spec that puts its fake runtime only in a
+mocked `AppConfig` passes locally and fails on CI, where other `*_URL` variables are set (run 46354893990: the local
+Ollama and llama.cpp cases of `runtime-v2-stop` timed out because the request never left). Use
+`vi.stubEnv('OLLAMA_SERVICE_URL', origin)` and `resetInternalHostAllowlist()`.
 
 ## Runtime V2 settled cost in the journal (F108, rule 37 item 23)
 

@@ -182,6 +182,92 @@ describe('RuntimeV2Store atomic behavior', () => {
     expect(machine.snapshot(stateKey)).toEqual(before);
   });
 
+  // Since aa4055f04 the service proposes a new random message id on every attempt. The start fingerprint hashed
+  // it, so a client retrying its own start (same key, same input) was told RUNTIME_REPLAY_CONFLICT.
+  it('replays a retried start that proposes a new message id, with the first message id', async () => {
+    const machine = new RuntimeV2RedisStateMachine();
+    const store = new RuntimeV2Store(machine);
+    const input = { ownerId, messageId, request: startRequest(), ttlSeconds: 900 };
+    const first = await store.start(input);
+    const stateKey = runtimeV2KeyFamily(first.runId).state;
+    const before = machine.snapshot(stateKey);
+
+    const retried = await store.start({ ...input, messageId: 'runtime_message_retry_01' });
+
+    expect(retried).toEqual({ ...first, replayed: true });
+    expect(retried.messageId).toBe(messageId);
+    expect(machine.snapshot(stateKey)).toEqual(before);
+  });
+
+  it('keeps a retry with the same key and different input a conflict, whatever message id it proposes', async () => {
+    const machine = new RuntimeV2RedisStateMachine();
+    const store = new RuntimeV2Store(machine);
+    const input = { ownerId, messageId, request: startRequest(), ttlSeconds: 900 };
+    const first = await store.start(input);
+    const stateKey = runtimeV2KeyFamily(first.runId).state;
+    const before = machine.snapshot(stateKey);
+    const changed: RuntimeStartDto[] = [
+      startRequest('Changed prompt'),
+      { ...startRequest(), model: 'qwen3:4b' },
+      { ...startRequest(), fileIds: ['file_0001'] },
+      { ...startRequest(), budget: { ...startRequest().budget, maxModelTurns: 5 } },
+      { ...startRequest(), clientRequestId: 'runtime_request_00002' },
+    ];
+
+    for (const request of changed) {
+      await expect(
+        store.start({ ...input, messageId: 'runtime_message_retry_01', request }),
+      ).rejects.toMatchObject({ code: 'RUNTIME_REPLAY_CONFLICT' });
+    }
+    expect(machine.snapshot(stateKey)).toEqual(before);
+  });
+
+  // The agent loop asks this before each paid call: a Stop landing on another replica is only visible here.
+  it('reads from the journal whether a run has ended', async () => {
+    const machine = new RuntimeV2RedisStateMachine();
+    const { store, bound } = await started(machine);
+
+    await expect(store.hasRunEnded(bound)).resolves.toBe(false);
+    await store.cancel({
+      ...bound,
+      command: {
+        generation: bound.generation,
+        idempotencyKey: 'runtime_cancel_key_001',
+        epochs,
+        requestedAt: '2026-08-02T10:00:00.000Z',
+      },
+    });
+
+    await expect(new RuntimeV2Store(machine).hasRunEnded(bound)).resolves.toBe(true);
+  });
+
+  // Zero data retention purges from this notice, and a replayed cancel must notify again in case the first was lost.
+  it('tells every listener a run ended, on the cancel and again on its replay', async () => {
+    const machine = new RuntimeV2RedisStateMachine();
+    const { store, bound } = await started(machine);
+    const notices: unknown[] = [];
+    store.onTerminal(async (notice) => {
+      notices.push(notice);
+    });
+    const command = {
+      generation: bound.generation,
+      idempotencyKey: 'runtime_cancel_key_001',
+      epochs,
+      requestedAt: '2026-08-02T10:00:00.000Z',
+    };
+
+    await store.cancel({ ...bound, command });
+    await store.cancel({ ...bound, command });
+
+    const expected = {
+      ownerId,
+      threadId,
+      runId: bound.runId,
+      status: 'cancelled',
+    };
+    expect(notices).toEqual([expected, expected]);
+  });
+
   it('allocates contiguous canonical event sequences across store instances', async () => {
     const machine = new RuntimeV2RedisStateMachine();
     const { store, bound } = await started(machine);

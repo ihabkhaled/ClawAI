@@ -57,6 +57,20 @@ Ollama microservice for the Claw platform. Manages local AI model lifecycle: pul
 | /internal/ollama/installed-snapshot | GET       | Service token only   | Routing sync snapshot (internal)       |
 | /runtime-progress/probe             | GET       | ADMIN                | Local-runtime rich-progress probe      |
 
+## A caller that leaves cancels the model run (2026-11-30)
+
+`POST /ollama/generate` and `/ollama/chat` pass `callerDisconnectSignal(response)` down to the runtime request. Until
+this fix chat's Stop closed its own request and Ollama kept generating.
+
+- **Watch the response's `close`, never the request's.** The request's fires once its body is read, before a handler
+  runs.
+- **After a disconnect the adapter sends a load-only request** (model, no prompt). Ollama abandons a model it is
+  still loading when its caller leaves (seen on 0.20.2), so a short-timeout caller could keep a cold model from ever
+  loading. A `:cloud` / `-cloud` tag gets none.
+- A new inference route takes the same signal and posts through `postInference`.
+- Spec: `modules/ollama/__tests__/caller-disconnect.spec.ts` (real controller, service, manager and adapter over
+  HTTP).
+
 ## Inference requires login (ADR-146, 2026-10-02)
 
 `POST /ollama/generate` and `POST /ollama/chat` were `@Public()`, so anyone who

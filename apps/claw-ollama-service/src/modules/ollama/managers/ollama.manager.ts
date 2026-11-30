@@ -540,7 +540,7 @@ export class OllamaManager {
     return health;
   }
 
-  async generate(request: GenerateRequest): Promise<GenerateResponse> {
+  async generate(request: GenerateRequest, signal?: AbortSignal): Promise<GenerateResponse> {
     try {
       this.logger.debug(
         `generate: calling Ollama model=${request.model} stream=${String(request.stream ?? false)}`,
@@ -549,7 +549,7 @@ export class OllamaManager {
       const runtime = RuntimeType.OLLAMA;
       const adapter = getRuntimeAdapter(runtime);
       this.logger.debug('generate: sending request to Ollama runtime');
-      const response = await adapter.generate(request);
+      const response = await adapter.generate(request, signal);
       const durationMs = Date.now() - startTime;
       this.logger.debug(
         `generate: completed model=${request.model} durationMs=${String(durationMs)} responseLen=${String(response.response.length)}`,
@@ -557,7 +557,7 @@ export class OllamaManager {
       return response;
     } catch (error: unknown) {
       const errorMessage = this.extractGenerateErrorMessage(error);
-      this.logger.error(`generate: failed model=${request.model} error=${errorMessage}`);
+      this.logFailedInference('generate', request.model, errorMessage, signal);
       throw new BusinessException(errorMessage, 'OLLAMA_REQUEST_FAILED', HttpStatus.BAD_GATEWAY);
     }
   }
@@ -565,7 +565,7 @@ export class OllamaManager {
   // Native /api/chat. Separate from generate() because only this surface can
   // carry `tools` and return `message.tool_calls` — /api/generate is
   // prompt-completion with nothing to attach tools to.
-  async chat(request: ChatRequest): Promise<ChatResponse> {
+  async chat(request: ChatRequest, signal?: AbortSignal): Promise<ChatResponse> {
     const toolCount = request.tools?.length ?? 0;
     try {
       this.logger.debug(
@@ -580,7 +580,7 @@ export class OllamaManager {
           HttpStatus.NOT_IMPLEMENTED,
         );
       }
-      const response = await adapter.chat(request);
+      const response = await adapter.chat(request, signal);
       const durationMs = Date.now() - startTime;
       this.logger.debug(
         `chat: completed model=${request.model} durationMs=${String(durationMs)} contentLen=${String(response.message.content.length)} toolCalls=${String(response.message.tool_calls?.length ?? 0)}`,
@@ -591,9 +591,23 @@ export class OllamaManager {
         throw error;
       }
       const errorMessage = this.extractGenerateErrorMessage(error);
-      this.logger.error(`chat: failed model=${request.model} error=${errorMessage}`);
+      this.logFailedInference('chat', request.model, errorMessage, signal);
       throw new BusinessException(errorMessage, 'OLLAMA_REQUEST_FAILED', HttpStatus.BAD_GATEWAY);
     }
+  }
+
+  /** A caller that left is not a runtime failure, and must not read as one in the logs. */
+  private logFailedInference(
+    operation: string,
+    model: string,
+    errorMessage: string,
+    signal: AbortSignal | undefined,
+  ): void {
+    if (signal?.aborted === true) {
+      this.logger.log(`${operation}: cancelled, the caller left model=${model}`);
+      return;
+    }
+    this.logger.error(`${operation}: failed model=${model} error=${errorMessage}`);
   }
 
   async getRuntimeConfigs(): Promise<RuntimeConfig[]> {

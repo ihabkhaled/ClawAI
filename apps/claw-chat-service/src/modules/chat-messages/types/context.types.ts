@@ -267,6 +267,11 @@ export type AssembledContext = {
    * coding agent's call, so a Stop can tell "the provider has the prompt" (billed) from "nothing was sent" (free).
    */
   onProviderDispatch?: () => void;
+  /**
+   * The web Stop of one buffered Ollama answer, held across its rounds (plugins, the crawled-page loop). The
+   * registry forgets a key once it is stopped, so a later round learns of the Stop only from this.
+   */
+  userStopSignal?: AbortSignal;
 };
 
 export type ContextAssemblyRequest = {

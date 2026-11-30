@@ -701,6 +701,21 @@ compose file makes Docker refuse to scale the service at all, and
 
 Full table and limits: `docs/04-backend/service-guide-chat.md` "Stop on an agent run".
 
+## Stop reaches Ollama; a retried agent start replays (2026-11-30)
+
+Full tables: [service guide](../../docs/04-backend/service-guide-chat.md#stop-reaches-local-ollama-and-ollama-cloud-2026-11-30).
+
+- **Ollama answers whole, so Stop must abort the request.** A new Ollama call goes through the chokepoint or takes a
+  scope from `utilities/ollama-stop.utility.ts`. A step that only needs to listen must not `register`: that aborts the
+  holder. A Stop is forgotten by the registry once applied, so rounds of one answer carry `userStopSignal`.
+- **A stopped Ollama call returns a `cancelled` answer; it does not throw.** The prompt is billed only if the request
+  left; a lane deadline still throws and releases as `TIMEOUT`. Anything that calls a model and then uses its text must
+  check `finishReason === 'cancelled'` (revision, escalation and the file writer do).
+- **The start fingerprint is the client's input only.** Never hash a server-drawn id into it, and a replay must name
+  the stored `messageId` (the Lua needs every key to exist). Test replay against the real store, not a mocked one.
+- **A spec with a local fake runtime stubs the `*_URL` variable and calls `resetInternalHostAllowlist()`**, or it
+  passes here and fails on CI.
+
 ## PAYG credit: the chokepoint reserves, the chokepoint settles (2026-08-29)
 
 The universal token-deduction chokepoint is now also the universal **money**

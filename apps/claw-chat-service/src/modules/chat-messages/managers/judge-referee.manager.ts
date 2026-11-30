@@ -813,7 +813,8 @@ export class JudgeRefereeManager {
       this.logger.log(
         `attemptRevision: revision complete — contentLen=${String(revised.content.length)}`,
       );
-      return revised;
+      // Stopped while revising: the first answer stays. An empty "revision" would replace it.
+      return revised.finishReason === 'cancelled' ? undefined : revised;
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : 'Unknown error';
       this.logger.warn(`attemptRevision: failed — ${msg}. Returning original.`);

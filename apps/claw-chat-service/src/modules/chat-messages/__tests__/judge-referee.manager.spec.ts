@@ -105,6 +105,45 @@ describe('JudgeRefereeManager — cloud judge + token capture', () => {
     } as unknown as ChatExecutionManager);
   });
 
+  // A revision the user stopped answers nothing: taking it would replace the answer with an empty one.
+  it('keeps the first answer when Stop ends the revision', async () => {
+    callProvider
+      .mockResolvedValueOnce({
+        content: criticJson,
+        provider: 'GEMINI',
+        model: 'gemini-2.5-flash',
+        latencyMs: 5,
+        usedFallback: false,
+      } as LlmResponse)
+      .mockResolvedValueOnce({
+        content: acceptVerdictJson.replace('ACCEPT', 'REVISE'),
+        provider: 'OPENAI',
+        model: 'gpt-4o-mini',
+        latencyMs: 5,
+        usedFallback: false,
+      } as LlmResponse)
+      .mockResolvedValueOnce({
+        content: '',
+        provider: 'local-ollama',
+        model: 'qwen3:4b',
+        latencyMs: 5,
+        usedFallback: false,
+        finishReason: 'cancelled',
+      } as LlmResponse);
+
+    const result = await manager.evaluate(
+      makeOriginalResponse(),
+      makeContext(),
+      config,
+      makePayload(),
+      { judgeModel: 'OPENAI:gpt-4o-mini' },
+    );
+
+    expect(result.judgeVerdict.decision).toBe(JudgeDecision.REVISE);
+    expect(callProvider).toHaveBeenCalledTimes(3);
+    expect(result.revisedResponse).toBeUndefined();
+  });
+
   it('routes a user-chosen cloud judge model through callProvider with the JUDGE context', async () => {
     // critic call (cloud) then judge call (cloud)
     callProvider

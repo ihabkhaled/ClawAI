@@ -2,8 +2,10 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { modelCanCallMediaTools } from '@claw/shared-utilities';
 import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
+import { estimateTokensFromText } from '../utilities/token-estimator.utility';
+import type { HttpResponse } from '../../../common/types';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
-import { buildMediaMetaPart } from '../utilities/media-metadata.utility';
+import { buildMediaMetaPart, isAbortedSignal } from '../utilities/media-metadata.utility';
 import { PaygSurface, TokenLedgerContext } from '@claw/shared-types';
 
 import { AppConfig } from '../../../app/config/app.config';
@@ -242,6 +244,7 @@ export class ConsensusExecutionManager {
       models,
       userId,
       researchGrounded,
+      threadId,
     );
     this.safeEmitStage(threadId, {
       label: 'Judge returned',
@@ -528,6 +531,7 @@ export class ConsensusExecutionManager {
     allModels: ParallelModelTarget[],
     userId: string,
     hasResearchEvidence: boolean,
+    threadId: string,
   ): Promise<ConsensusSynthesisResult> {
     if (completedResponses.length === 0) {
       return this.buildFallbackSynthesis('No models produced a valid response');
@@ -545,6 +549,7 @@ export class ConsensusExecutionManager {
         allModels,
         userId,
         hasResearchEvidence,
+        this.mediaFinalStep?.turnSignal(threadId),
       );
       return this.keepAnswerWrittenInFull(synthesis, completedResponses, hasResearchEvidence);
     } catch (error: unknown) {
@@ -579,6 +584,7 @@ export class ConsensusExecutionManager {
     allModels: ParallelModelTarget[],
     userId: string,
     hasResearchEvidence: boolean,
+    stopSignal: AbortSignal | undefined,
   ): Promise<ConsensusSynthesisResult> {
     const config = AppConfig.get();
     const responseList = completedResponses
@@ -603,13 +609,32 @@ export class ConsensusExecutionManager {
       options: { temperature: 0, num_predict: 800 },
     };
 
-    const response = await httpRequest<OllamaGenerateResponse>({
-      url: `${config.OLLAMA_SERVICE_URL}/api/v1/ollama/generate`,
-      method: 'POST',
-      headers: { Authorization: buildInterServiceAuthHeader() },
-      body: requestBody,
-      timeoutMs: CONSENSUS_SYNTHESIS_TIMEOUT_MS,
-    });
+    // This one call does not pass the chokepoint (TD-044), so it takes the run's Stop here. Stopped before it: nothing
+    // is sent. Stopped while it runs: the model had the prompt, which counts once with no output.
+    stopSignal?.throwIfAborted();
+    let response: HttpResponse<OllamaGenerateResponse>;
+    try {
+      response = await httpRequest<OllamaGenerateResponse>({
+        url: `${config.OLLAMA_SERVICE_URL}/api/v1/ollama/generate`,
+        method: 'POST',
+        headers: { Authorization: buildInterServiceAuthHeader() },
+        body: requestBody,
+        timeoutMs: CONSENSUS_SYNTHESIS_TIMEOUT_MS,
+        ...(stopSignal === undefined ? {} : { signal: stopSignal }),
+      });
+    } catch (error: unknown) {
+      if (isAbortedSignal(stopSignal)) {
+        void this.accessControlService.recordUsage({
+          userId,
+          planId: null,
+          inputTokens: estimateTokensFromText(synthesisPrompt),
+          outputTokens: 0,
+          provider: 'local-ollama',
+          model: synthesisModel,
+        });
+      }
+      throw error;
+    }
 
     if (!response.ok) {
       throw new Error(`Ollama synthesis returned status ${String(response.status)}`);

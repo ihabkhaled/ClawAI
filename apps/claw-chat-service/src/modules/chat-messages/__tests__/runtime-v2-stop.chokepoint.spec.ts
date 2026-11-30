@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { EventPattern } from '@claw/shared-types';
+import { resetInternalHostAllowlist } from '@claw/shared-utilities';
 import { type Mock, vi } from 'vitest';
 
 import {
@@ -194,6 +195,13 @@ describe('Stop on a coding agent run (Runtime V2)', () => {
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const origin = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
     baseUrl = `${origin}/v1`;
+    // httpRequest's host allowlist is read once from the process environment, where a deployed service declares
+    // its local runtimes. CI sets other *_URL variables, so without these two the guard refuses this server and
+    // the local Ollama and llama.cpp calls never leave (CI run 46354893990). Declared here, the guard is on
+    // on every machine, not only on CI.
+    vi.stubEnv('OLLAMA_SERVICE_URL', origin);
+    vi.stubEnv('LLAMACPP_SERVICE_URL', origin);
+    resetInternalHostAllowlist();
     appConfigGet.mockReturnValue({
       CONNECTOR_SERVICE_URL: 'http://connector:4011',
       OLLAMA_SERVICE_URL: origin,
@@ -217,6 +225,8 @@ describe('Stop on a coding agent run (Runtime V2)', () => {
   });
 
   afterEach(async () => {
+    vi.unstubAllEnvs();
+    resetInternalHostAllowlist();
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });

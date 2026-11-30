@@ -14,12 +14,12 @@ export interface RuntimeAdapter {
   listModels(): Promise<LocalModelInfo[]>;
   pullModel(name: string): Promise<PullJobInfo>;
   healthCheck(): Promise<RuntimeHealth>;
-  generate(request: GenerateRequest): Promise<GenerateResponse>;
+  generate(request: GenerateRequest, signal?: AbortSignal): Promise<GenerateResponse>;
   // Optional on purpose: a chat surface with native tool support is not
   // universal across runtimes (ComfyUI has no chat at all). Callers must check
   // for it rather than assume it, so an unsupported runtime fails with a clear
   // message instead of a TypeError.
-  chat?(request: ChatRequest): Promise<ChatResponse>;
+  chat?(request: ChatRequest, signal?: AbortSignal): Promise<ChatResponse>;
   // Optional on purpose: only Ollama has `/api/show`. Returns the raw response
   // body, which the caller parses defensively (it is a third party's contract).
   showModel?(name: string, timeoutMs: number): Promise<unknown>;

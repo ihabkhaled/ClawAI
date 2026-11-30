@@ -7,10 +7,12 @@ import {
   Param,
   Post,
   Query,
+  Res,
   Sse,
 } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import { type Observable } from 'rxjs';
+import { type Response } from 'express';
 import { Permission } from '@claw/shared-types';
 import { RequirePermissions } from '@claw/shared-entitlements';
 import { type PullJob, type RuntimeConfig } from '../../generated/prisma';
@@ -19,6 +21,7 @@ import { AllowServiceToken } from '../../app/decorators/allow-service-token.deco
 import { SkipLogging } from '../../app/decorators/skip-logging.decorator';
 import { ZodValidationPipe } from '../../app/pipes/zod-validation.pipe';
 import { type PaginatedResult } from '../../common/types';
+import { callerDisconnectSignal } from '../../common/utilities/caller-disconnect.utility';
 import { OllamaService } from './ollama.service';
 import { type PullModelDto, pullModelSchema } from './dto/pull-model.dto';
 import { type AssignRoleDto, assignRoleSchema } from './dto/assign-role.dto';
@@ -110,14 +113,19 @@ export class OllamaController {
   @Post('generate')
   async generate(
     @Body(new ZodValidationPipe(generateSchema)) dto: GenerateDto,
+    @Res({ passthrough: true }) response: Response,
   ): Promise<GenerateResponse> {
-    return this.ollamaService.generate(dto);
+    // A caller that stops or gives up cancels the model run too.
+    return this.ollamaService.generate(dto, callerDisconnectSignal(response));
   }
 
   @AllowServiceToken()
   @Post('chat')
-  async chat(@Body(new ZodValidationPipe(chatSchema)) dto: ChatDto): Promise<ChatResponse> {
-    return this.ollamaService.chat(dto);
+  async chat(
+    @Body(new ZodValidationPipe(chatSchema)) dto: ChatDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ChatResponse> {
+    return this.ollamaService.chat(dto, callerDisconnectSignal(response));
   }
 
   @Public()

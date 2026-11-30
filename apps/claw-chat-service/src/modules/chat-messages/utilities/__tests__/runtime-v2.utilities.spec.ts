@@ -6,6 +6,7 @@ import {
 } from '../runtime-v2-model-output.utility';
 import {
   createRuntimeV2Identity,
+  createRuntimeV2PaidCallId,
   runtimeV2Sha256,
   runtimeV2TerminalFingerprint,
   stableRuntimeV2Json,
@@ -13,6 +14,7 @@ import {
 import {
   runtimeV2ClientRequestKey,
   runtimeV2KeyFamily,
+  runtimeV2LoadedToolsKey,
   runtimeV2MessageKey,
   runtimeV2StartKey,
 } from '../runtime-v2-key.utility';
@@ -299,6 +301,23 @@ describe('Runtime V2 utilities', () => {
     expect(stableRuntimeV2Json([2, { z: 1, a: 'é' }])).toBe('[2,{"a":"é","z":1}]');
     expect(stableRuntimeV2Json({ z: 1, a: 2 })).toBe('{"a":2,"z":1}');
     expect(() => stableRuntimeV2Json(Symbol('unsupported'))).toThrow('not JSON compatible');
+  });
+
+  // auth answers a repeated request id with the open hold of the earlier call, so every paid call needs its own.
+  it('gives every paid call its own short credit request id part', () => {
+    const ids = new Set(Array.from({ length: 200 }, () => createRuntimeV2PaidCallId()));
+    expect(ids.size).toBe(200);
+    for (const id of ids) expect(id).toMatch(/^[0-9a-f]{16}$/u);
+  });
+
+  it("keeps a run's loaded deferred tools in the same cluster slot as the run, one key per run", () => {
+    const key = runtimeV2LoadedToolsKey('run_runtime_0001');
+    expect(key).toContain('{runtime-v2}');
+    expect(
+      key.startsWith(runtimeV2KeyFamily('run_runtime_0001').state.split(':run:')[0] ?? '?'),
+    ).toBe(true);
+    expect(key).not.toBe(runtimeV2LoadedToolsKey('run_runtime_0002'));
+    expect(Object.values(runtimeV2KeyFamily('run_runtime_0001'))).not.toContain(key);
   });
 
   it('creates one cluster-safe opaque key family', () => {
