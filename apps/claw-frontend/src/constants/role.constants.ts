@@ -1,3 +1,5 @@
+import { PRODUCT_FEATURE_PERMISSION } from '@claw/shared-types';
+
 import { PermissionGroupKey } from '@/enums/permission-group.enum';
 
 // Prefix → group mapping for the role permission grant matrix. Ordered: the
@@ -19,8 +21,14 @@ export const PERMISSION_GROUP_PREFIXES: ReadonlyArray<{
   { groupKey: PermissionGroupKey.ADMIN, prefix: 'ADMIN_' },
 ];
 
+/** The three product-feature permissions, grouped together whatever their prefix. */
+export const PRODUCT_FEATURE_PERMISSIONS: ReadonlySet<string> = new Set<string>(
+  Object.values(PRODUCT_FEATURE_PERMISSION),
+);
+
 // Stable display order for permission groups in the matrix.
 export const PERMISSION_GROUP_ORDER: readonly PermissionGroupKey[] = [
+  PermissionGroupKey.PRODUCT_FEATURES,
   PermissionGroupKey.CHAT,
   PermissionGroupKey.MEMORY,
   PermissionGroupKey.CONTEXT_PACK,

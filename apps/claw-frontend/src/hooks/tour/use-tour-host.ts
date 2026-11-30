@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { TOUR_TARGET_POLL_MS, TOUR_TARGET_WAIT_MS } from '@/constants/tour.constants';
-import { TOUR_DEFINITIONS } from '@/constants/tours.constants';
+import { useAvailableTours } from '@/hooks/tour/use-available-tours';
 import { useTourStore } from '@/stores/tour.store';
 import type { TourHostState, TourRect } from '@/types/tour.types';
 import { findTourTarget, measureTourTarget } from '@/utilities/tour-target.utility';
@@ -16,7 +16,8 @@ import { findTourTarget, measureTourTarget } from '@/utilities/tour-target.utili
 export function useTourHost(): TourHostState | null {
   const activeTourId = useTourStore((state) => state.activeTourId);
   const stepIndex = useTourStore((state) => state.stepIndex);
-  const tour = TOUR_DEFINITIONS.find((entry) => entry.id === activeTourId) ?? null;
+  const tours = useAvailableTours();
+  const tour = tours.find((entry) => entry.id === activeTourId) ?? null;
   const step = tour?.steps[stepIndex] ?? null;
   const target = step?.target ?? null;
 

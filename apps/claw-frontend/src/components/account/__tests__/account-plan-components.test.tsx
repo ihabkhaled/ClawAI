@@ -96,7 +96,7 @@ describe('PlanCard', () => {
         memoryItems: 10,
       },
     };
-    render(<PlanCard plan={plan} trial={{ status: TrialStatus.HIDDEN }} t={t} />);
+    render(<PlanCard plan={plan} trial={{ status: TrialStatus.HIDDEN }} featureRows={[]} t={t} />);
     expect(screen.queryByTestId('plan-trial-days')).not.toBeInTheDocument();
     expect(screen.getByText('Pro')).toBeInTheDocument();
     expect(screen.getByText('pro')).toBeInTheDocument();
@@ -144,12 +144,16 @@ describe('PlanCard trial days', () => {
   });
 
   it('shows the days left on a running trial, whatever its length', () => {
-    render(<PlanCard plan={trialPlan} trial={banner(TrialStatus.ACTIVE, 87)} t={tp} />);
+    render(
+      <PlanCard plan={trialPlan} trial={banner(TrialStatus.ACTIVE, 87)} featureRows={[]} t={tp} />,
+    );
     expect(screen.getByTestId('plan-trial-days')).toHaveTextContent('userPlan.trialDaysLeft:87');
   });
 
   it('says the trial has ended once it has', () => {
-    render(<PlanCard plan={trialPlan} trial={banner(TrialStatus.EXPIRED, 0)} t={tp} />);
+    render(
+      <PlanCard plan={trialPlan} trial={banner(TrialStatus.EXPIRED, 0)} featureRows={[]} t={tp} />,
+    );
     expect(screen.getByTestId('plan-trial-days')).toHaveTextContent('userPlan.trialEnded');
   });
 });

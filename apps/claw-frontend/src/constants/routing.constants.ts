@@ -2,6 +2,15 @@ import { RoutingMode } from '@/enums';
 
 export const ROUTING_MODE_OPTIONS = Object.values(RoutingMode);
 
+/** A conversation in one of these never uses a cloud model. */
+export const LOCAL_ONLY_ROUTING_MODES: readonly RoutingMode[] = [
+  RoutingMode.LOCAL_ONLY,
+  RoutingMode.PRIVACY_FIRST,
+];
+
+/** The providers a model on this server is sent under. */
+export const LOCAL_LAB_PROVIDERS: ReadonlySet<string> = new Set(['local-ollama', 'local-llamacpp']);
+
 export const RUNTIME_TYPE_LABELS: Record<string, string> = {
   ollama: 'Ollama',
   llamacpp: 'llama.cpp',

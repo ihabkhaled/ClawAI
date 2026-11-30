@@ -73,7 +73,11 @@ describe('tour definitions', () => {
     for (const tour of TOUR_DEFINITIONS) {
       for (const step of tour.steps) {
         if (step.target !== null) {
-          expect(source).toContain(`data-tour="${step.target}"`);
+          // `dataTour` is the prop a shared button forwards to its `data-tour` attribute.
+          const isPresent = ['data-tour', 'dataTour'].some((name) =>
+            source.includes(`${name}="${step.target}"`),
+          );
+          expect(isPresent, step.target).toBe(true);
         }
       }
     }

@@ -36,6 +36,8 @@ export enum PlanFeature {
   CONTEXT_PACKS = 'CONTEXT_PACKS',
   FILE_GENERATION = 'FILE_GENERATION',
   PLUGIN_CALLS = 'PLUGIN_CALLS',
+  /** Thread creations per UTC month (ADR-242). */
+  THREAD_GENERATION = 'THREAD_GENERATION',
 }
 
 export enum BillingGateway {

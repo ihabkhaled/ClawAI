@@ -4,6 +4,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { ResearchMode, SseConnectionHealth } from '@/enums';
 import { useThreadDetailPage } from '@/hooks/chat/use-thread-detail-page';
 
+vi.mock('@/hooks/chat/use-local-model-availability', () => ({
+  useLocalModelAvailability: () => ({ availability: null, isLoading: false }),
+}));
+
+vi.mock('@/hooks/feature-access/use-feature-access', async () => ({
+  useFeatureAccess: (await import('@/test/fixtures/feature-access.fixture')).allowedFeatureAccess,
+}));
+
 vi.mock('next/navigation', () => ({
   useParams: vi.fn(() => ({ threadId: 'thread-123' })),
 }));

@@ -2,6 +2,7 @@ import {
   Download,
   Gavel,
   GitCompareArrows,
+  Lock,
   MoreHorizontal,
   Search,
   Settings,
@@ -53,6 +54,9 @@ export function ChatThreadHeaderMenu({
   exportLabel,
   onExport,
   canExport,
+  showTurnIntoThread,
+  isTurnIntoThreadLocked,
+  turnIntoThreadLockedHint,
   turnIntoThreadLabel,
   onTurnIntoThread,
   settingsLabel,
@@ -104,10 +108,18 @@ export function ChatThreadHeaderMenu({
           <Download className="me-2 h-4 w-4" />
           {exportLabel}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onTurnIntoThread}>
-          <Newspaper className="me-2 h-4 w-4" />
-          {turnIntoThreadLabel}
-        </DropdownMenuItem>
+        {showTurnIntoThread ? (
+          <DropdownMenuItem onSelect={onTurnIntoThread}>
+            <Newspaper className="me-2 h-4 w-4" />
+            {turnIntoThreadLabel}
+            {isTurnIntoThreadLocked ? (
+              <span className="ms-auto flex items-center ps-2">
+                <Lock className="text-muted-foreground h-3.5 w-3.5" aria-hidden="true" />
+                <span className="sr-only">{turnIntoThreadLockedHint}</span>
+              </span>
+            ) : null}
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem onSelect={onOpenSettings}>
           <Settings className="me-2 h-4 w-4" />
           {settingsLabel}

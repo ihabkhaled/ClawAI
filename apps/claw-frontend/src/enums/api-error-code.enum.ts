@@ -85,6 +85,20 @@ export enum ApiErrorCode {
   // The generic 404 every service's BusinessException uses for a missing row;
   // read aloud names it because the reply can be deleted while the player is open.
   ENTITY_NOT_FOUND = 'ENTITY_NOT_FOUND',
+  // Roles (ADR-240/ADR-242).
+  ROLE_NOT_ASSIGNABLE = 'ROLE_NOT_ASSIGNABLE',
+  ROLE_HAS_USERS = 'ROLE_HAS_USERS',
+  ROLE_SLUG_TAKEN = 'ROLE_SLUG_TAKEN',
+  ROLE_SYSTEM_PROTECTED = 'ROLE_SYSTEM_PROTECTED',
+  ROLE_ADMIN_LOCKOUT = 'ROLE_ADMIN_LOCKOUT',
+  // Product-feature access (ADR-242).
+  FEATURE_NOT_PERMITTED = 'FEATURE_NOT_PERMITTED',
+  FEATURE_NOT_IN_PLAN = 'FEATURE_NOT_IN_PLAN',
+  FEATURE_PLATFORM_CLOSED = 'FEATURE_PLATFORM_CLOSED',
+  FEATURE_ACCESS_UNAVAILABLE = 'FEATURE_ACCESS_UNAVAILABLE',
+  LOCAL_ONLY_CLOUD_MODEL_BLOCKED = 'LOCAL_ONLY_CLOUD_MODEL_BLOCKED',
+  PRIVACY_FIRST_NO_LOCAL_MODEL = 'PRIVACY_FIRST_NO_LOCAL_MODEL',
+  LIVE_SESSION_LIMIT = 'LIVE_SESSION_LIMIT',
   // Read aloud (text-to-speech, multimodal batch 9). Three codes because the
   // remedy differs: nothing to read is the reply, no voice is the admin's
   // setup, and a failed synthesis is the provider, worth a retry.

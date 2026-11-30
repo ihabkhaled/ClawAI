@@ -23,7 +23,7 @@ export function AdminHighlightPolicyRows({
             value={row.value}
             error={row.isInvalid || row.problem !== null}
             aria-describedby={row.problem === null ? undefined : `policy-${row.path}-problem`}
-            placeholder={row.isOptional ? t('highlights.admin.blankNoLimit') : undefined}
+            placeholder={row.isOptional ? t('highlights.admin.blankNoLimit') : row.placeholder}
             onChange={(event) => onChange(row.path, event.target.value)}
           />
           {row.problem === null ? null : (

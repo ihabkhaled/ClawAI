@@ -2,7 +2,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { TOUR_OFFER_DELAY_MS } from '@/constants/tour.constants';
-import { TOUR_DEFINITIONS } from '@/constants/tours.constants';
+import { useAvailableTours } from '@/hooks/tour/use-available-tours';
 import { useTourStore } from '@/stores/tour.store';
 import type { TourDefinition, TourOfferController } from '@/types/tour.types';
 import { stripLocaleFromPathname } from '@/utilities/locale.utility';
@@ -21,6 +21,7 @@ export function useTourOffer(): TourOfferController {
   const dismissOffer = useTourStore((state) => state.dismissOffer);
   const setOffersDisabled = useTourStore((state) => state.setOffersDisabled);
   const [isReady, setIsReady] = useState(false);
+  const tours = useAvailableTours();
 
   useEffect(() => {
     setIsReady(false);
@@ -28,7 +29,7 @@ export function useTourOffer(): TourOfferController {
     return () => window.clearTimeout(timer);
   }, [path]);
 
-  const candidate: TourDefinition | undefined = TOUR_DEFINITIONS.find(
+  const candidate: TourDefinition | undefined = tours.find(
     (tour) =>
       !progress.offersDisabled &&
       tour.autoOffer &&

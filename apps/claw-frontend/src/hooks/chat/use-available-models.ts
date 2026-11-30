@@ -4,15 +4,19 @@ import { IMAGE_CAPABILITIES } from '@/constants/image.constants';
 import { FrontierDownloadStatus } from '@/enums/local-frontier.enum';
 import { ModelCapabilityBadge } from '@/enums/model-capability-badge.enum';
 import { useAvailableConnectorModels } from '@/hooks/chat/use-available-connector-models';
+import { useLocalModelAvailability } from '@/hooks/chat/use-local-model-availability';
 import { useModelPlanAccess } from '@/hooks/chat/use-model-plan-access';
 import { useModelSizes } from '@/hooks/chat/use-model-sizes';
 import { useFrontierCatalog } from '@/hooks/local-frontier/use-frontier-catalog';
 import { useLocalModels } from '@/hooks/ollama/use-local-models';
 import { useTranslation } from '@/lib/i18n';
 import type { GroupedModels, ModelSelection } from '@/types';
+import type { UseAvailableModelsOptions } from '@/types/model-access.types';
 import { compareModelsByRecency, getLocalModelSpecificationLabels } from '@/utilities';
+import { localOnlyModelGroups } from '@/utilities/local-model-scope.utility';
 import { getConnectorModelCapabilityBadges } from '@/utilities/media-capabilities.utility';
 import { typeModelsByMediaKind } from '@/utilities/model-picker-media-kind.utility';
+import { planAccessPairs } from '@/utilities/model-plan-pairs.utility';
 import { buildModelScaleText, resolveModelScale } from '@/utilities/model-scale.utility';
 
 const PROVIDER_LABELS: Record<string, string> = {
@@ -30,17 +34,24 @@ const PROVIDER_LABELS: Record<string, string> = {
   IMAGE_LOCAL: 'Local (Image)',
 };
 
-export function useAvailableModels(): {
+export function useAvailableModels(options?: UseAvailableModelsOptions): {
   groupedModels: GroupedModels[];
   isLoading: boolean;
 } {
+  const localOnly = options?.localOnly === true;
   const { t, locale } = useTranslation();
   const { lookup: lookupSize } = useModelSizes();
   const { models, isLoading: isLoadingCloud } = useAvailableConnectorModels();
   const { models: localModels, isLoading: isLoadingLocal } = useLocalModels();
-  const { isLocked, getCostInfo } = useModelPlanAccess(models);
   const frontierQuery = useFrontierCatalog({ limit: 100 });
   const frontierEntries = useMemo(() => frontierQuery.data?.data ?? [], [frontierQuery.data?.data]);
+  const local = useLocalModelAvailability(localOnly);
+  // The plan applies to local picks as well, so they are asked about with the connector models.
+  const accessPairs = useMemo(
+    () => planAccessPairs(models, localModels, frontierEntries, local.availability),
+    [models, localModels, frontierEntries, local.availability],
+  );
+  const { isLocked, getCostInfo } = useModelPlanAccess(accessPairs);
 
   const groupedModels = useMemo((): GroupedModels[] => {
     const groups = new Map<string, ModelSelection[]>();
@@ -57,6 +68,7 @@ export function useAvailableModels(): {
       existing.push({
         provider,
         model: fullModelName,
+        isLocked: isLocked(provider, fullModelName),
         displayName: `${entry.displayName} (${entry.parameterCount})`,
         // The catalog's own numbers: a file on this machine, so its size is known exactly.
         scale: buildModelScaleText(
@@ -85,6 +97,7 @@ export function useAvailableModels(): {
       existing.push({
         provider,
         model: fullModelName,
+        isLocked: isLocked(provider, fullModelName),
         displayName: `${fullModelName} (${model.family ?? 'local'})`,
         specifications: getLocalModelSpecificationLabels(model),
         // Ollama reports the size of the installed file; the registry fills the window.
@@ -201,6 +214,14 @@ export function useAvailableModels(): {
 
     return result;
   }, [models, localModels, frontierEntries, isLocked, getCostInfo, lookupSize, t, locale]);
+
+  const localGroups = useMemo(
+    () => localOnlyModelGroups(local.availability, PROVIDER_LABELS, isLocked),
+    [local.availability, isLocked],
+  );
+  if (localOnly) {
+    return { groupedModels: localGroups, isLoading: local.isLoading };
+  }
 
   return {
     groupedModels,

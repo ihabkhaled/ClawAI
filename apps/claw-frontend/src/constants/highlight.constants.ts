@@ -44,6 +44,8 @@ export const HIGHLIGHT_API = {
   ADMIN_POLICY: '/highlights/admin/policy',
   ADMIN_POLICY_ROLLBACK: '/highlights/admin/policy/rollback',
   ADMIN_YOUTUBE_APP: '/highlights/admin/youtube-app',
+  ADMIN_USER_USAGE: (userId: string): string =>
+    `/highlights/admin/users/${encodeURIComponent(userId)}/usage`,
 } as const;
 
 export const HIGHLIGHT_IDEMPOTENCY_HEADER = 'Idempotency-Key';

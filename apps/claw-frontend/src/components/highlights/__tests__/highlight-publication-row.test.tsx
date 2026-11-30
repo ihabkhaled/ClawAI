@@ -61,7 +61,7 @@ function mount(row: HighlightPublicationView): QueryClient {
   render(
     <Wrapper>
       <ul>
-        <HighlightPublicationRow publication={row} />
+        <HighlightPublicationRow publication={row} allowNewWork />
       </ul>
     </Wrapper>,
   );

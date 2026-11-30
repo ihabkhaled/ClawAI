@@ -101,7 +101,8 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     rightsHint: 'Нужно только для загрузки. Скачать клипы можно и без этого.',
     youtubeSource:
       'Это видео взято с YouTube, поэтому его клипы туда не загружаются. Их можно скачать.',
-    youtubeNotConfigured: 'Загрузка на YouTube на этом сервере ещё не настроена.',
+    youtubeNotConfigured:
+      'Загрузка на YouTube скоро появится: ожидает настройки. Пока скачайте клипы и загрузите сами.',
     youtubeDisabled: 'Загрузка на YouTube сейчас отключена.',
     needsAccount: 'Выберите подключённый канал YouTube.',
     needsRights: 'Чтобы загрузить, подтвердите права на видео.',

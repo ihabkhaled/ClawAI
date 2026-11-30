@@ -8,6 +8,11 @@ import type {
   PublishModelCostRequest,
 } from '@/types/model-cost.types';
 import {
+  buildLongContextState,
+  longContextRequestFields,
+  resolveLongContextErrors,
+} from '@/utilities/model-cost-long-context.utility';
+import {
   dollarsPerMillionToMicroUsd,
   isValidRateInput,
   microUsdToRateInput,
@@ -56,6 +61,7 @@ export function buildModelCostFormState(row: ModelCostCatalogRow | null): ModelC
     cachedAudioInputDollarsPerMillion: microUsdToRateInput(
       own?.cachedAudioInputPerMillionMicroUsd ?? null,
     ),
+    longContext: buildLongContextState(own),
     costClass: toCostClass(row?.costClass),
   };
 }
@@ -95,6 +101,7 @@ export function resolveModelCostFormErrors(
     cachedAudioInputDollarsPerMillion: isValidRateInput(state.cachedAudioInputDollarsPerMillion)
       ? null
       : t('adminModelCosts.form.invalidRate'),
+    longContext: resolveLongContextErrors(state.longContext, t),
   };
 }
 
@@ -115,7 +122,8 @@ export function isModelCostFormValid(errors: ModelCostFormErrors): boolean {
     errors.outputDollarsPerMillion === null &&
     errors.cachedInputDollarsPerMillion === null &&
     errors.audioInputDollarsPerMillion === null &&
-    errors.cachedAudioInputDollarsPerMillion === null
+    errors.cachedAudioInputDollarsPerMillion === null &&
+    Object.values(errors.longContext).every((error) => error === null)
   );
 }
 
@@ -141,6 +149,7 @@ export function buildPublishModelCostRequest(
     cachedAudioInputPerMillionMicroUsd: dollarsPerMillionToMicroUsd(
       state.cachedAudioInputDollarsPerMillion,
     ),
+    ...longContextRequestFields(state.longContext),
     costClass: state.costClass,
   };
 }

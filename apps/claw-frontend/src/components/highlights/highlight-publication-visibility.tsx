@@ -14,11 +14,12 @@ import { canChangeHighlightVisibility } from '@/utilities/highlight-publication.
 
 /** Who can see an upload: a choice until it starts, then plain text. */
 export function HighlightPublicationVisibility({
+  canChange,
   publication,
   onChange,
   t,
 }: HighlightPublicationVisibilityProps): React.ReactElement {
-  if (!canChangeHighlightVisibility(publication)) {
+  if (!canChange || !canChangeHighlightVisibility(publication)) {
     return (
       <p className="text-muted-foreground text-xs">
         {publication.isAutomatic

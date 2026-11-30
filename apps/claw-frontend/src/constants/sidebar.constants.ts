@@ -1,3 +1,4 @@
+import { ProductFeature } from '@claw/shared-types';
 import {
   LayoutDashboard,
   LayoutGrid,
@@ -71,20 +72,29 @@ export type SidebarItem = {
   requiredService?: OptionalService;
   disabled?: boolean;
   superAdminOnly?: boolean;
-  /** Shown only while `GET /highlights/config` says `featureAvailable`. */
-  requiresHighlightsFeature?: boolean;
+  /** A product feature: listed only while the access hook lists it (ADR-242). */
+  feature?: ProductFeature;
+  /** Set by the visibility filter: the plan offers this feature with an upgrade. */
+  isLocked?: boolean;
+  /** A group that stays while any child is visible, even without access to its own page. */
+  showWhenAnyChildVisible?: boolean;
 };
 
 export const SIDEBAR_NAV_ITEMS: SidebarItem[] = [
   { labelKey: 'nav.dashboard', href: ROUTES.DASHBOARD, icon: LayoutDashboard },
   { labelKey: 'nav.threads', href: ROUTES.THREAD_PUBLICATIONS, icon: Newspaper },
   { labelKey: 'chat.threadBoardNavLabel', href: ROUTES.THREAD_BOARD, icon: LayoutGrid },
-  { labelKey: 'live.nav.live', href: ROUTES.LIVE, icon: Radio },
+  {
+    labelKey: 'live.nav.live',
+    href: ROUTES.LIVE,
+    icon: Radio,
+    feature: ProductFeature.LIVE_VIDEOS,
+  },
   {
     labelKey: 'highlights.nav.highlights',
     href: ROUTES.HIGHLIGHTS,
     icon: Clapperboard,
-    requiresHighlightsFeature: true,
+    feature: ProductFeature.HIGHLIGHTS,
   },
   {
     labelKey: 'nav.chat',
@@ -227,6 +237,8 @@ export const SIDEBAR_NAV_ITEMS: SidebarItem[] = [
     labelKey: 'nav.admin',
     href: ROUTES.ADMIN,
     icon: ShieldCheck,
+    // An operator who holds one admin permission must still reach that page.
+    showWhenAnyChildVisible: true,
     children: [
       { labelKey: 'nav.adminUsers', href: ROUTES.ADMIN_USERS, icon: Users },
       { labelKey: 'nav.adminFeedback', href: ROUTES.ADMIN_FEEDBACK, icon: MessageSquare },

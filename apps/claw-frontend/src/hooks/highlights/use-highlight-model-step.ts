@@ -1,6 +1,7 @@
 import type { HighlightModelRef } from '@claw/shared-types';
 import { useMemo } from 'react';
 
+import { NO_HIGHLIGHT_MODEL_CANDIDATES } from '@/constants/highlight-wizard.constants';
 import { useAvailableModels } from '@/hooks/chat/use-available-models';
 import { useParallelModelList } from '@/hooks/chat/use-parallel-model-list';
 import { useHighlightModelEligibility } from '@/hooks/highlights/use-highlight-model-eligibility';
@@ -21,13 +22,17 @@ export function useHighlightModelStep(
   maxModels: number,
   patch: HighlightFormPatch,
   t: TranslateFunction,
+  canAsk: boolean,
 ): UseHighlightModelStepResult {
   const available = useAvailableModels();
   const candidates = useMemo(
     () => eligibleHighlightModelGroups(available.groupedModels),
     [available.groupedModels],
   );
-  const eligibility = useHighlightModelEligibility(candidates);
+  // The eligibility check is refused without feature access, so it is not asked then.
+  const eligibility = useHighlightModelEligibility(
+    canAsk ? candidates : NO_HIGHLIGHT_MODEL_CANDIDATES,
+  );
   const { groups } = eligibility;
   const remove = (provider: string, model: string): void =>
     patch({

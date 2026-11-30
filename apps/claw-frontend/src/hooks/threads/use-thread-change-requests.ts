@@ -1,5 +1,7 @@
+import { ProductFeature } from '@claw/shared-types';
 import { useQuery } from '@tanstack/react-query';
 
+import { useFeatureAccess } from '@/hooks/feature-access/use-feature-access';
 import { useThreadChangeRequestForm } from '@/hooks/threads/use-thread-change-request-form';
 import { useThreadChangeRequestHighlight } from '@/hooks/threads/use-thread-change-request-highlight';
 import { useThreadChangeRequestResolve } from '@/hooks/threads/use-thread-change-request-resolve';
@@ -36,7 +38,10 @@ export function useThreadChangeRequests({
     (requests.data ?? []).map((request) => request.id),
   );
 
+  const access = useFeatureAccess(ProductFeature.THREAD_GENERATION);
+
   return {
+    canStartRevision: access.canCreate,
     requests,
     resolve,
     form,

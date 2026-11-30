@@ -19,6 +19,7 @@ import type {
 } from '@claw/shared-types';
 import type { ReactNode } from 'react';
 
+import type { FeaturePageView } from '@/enums/feature-access-status.enum';
 import type {
   HighlightClipSort,
   HighlightDeclarationAnswer,
@@ -28,6 +29,7 @@ import type {
 } from '@/enums/highlight.enum';
 import type { SseConnectionHealth } from '@/enums/sse-connection-health.enum';
 import type { GroupedModels, ParallelModelRow, TranslateFunction } from '@/types';
+import type { FeatureAccessView } from '@/types/feature-access.types';
 
 export type HighlightPublishForm = {
   autoUpload: boolean;
@@ -108,6 +110,9 @@ export type UseHighlightsPageResult = {
   history: UseHighlightHistoryResult;
   deletion: UseHighlightJobDeleteResult;
   canCreate: boolean;
+  /** Feature access (ADR-242): new work follows it, own jobs stay open. */
+  access: FeatureAccessView;
+  view: FeaturePageView;
 };
 
 export type UseYoutubeAccountsResult = {
@@ -124,6 +129,8 @@ export type UseYoutubeConnectionResult = UseYoutubeAccountsResult & {
   cardRef: (node: HTMLElement | null) => void;
   isAdmin: boolean;
   canConnect: boolean;
+  /** False when new work is not allowed: the card only manages channels already connected. */
+  isNewWorkAllowed: boolean;
   isConnecting: boolean;
   connect: () => void;
   disconnectId: string | null;
@@ -207,6 +214,7 @@ export type UseHighlightNewPageResult = {
   youtube: UseYoutubeAccountsResult;
   estimate: UseHighlightEstimateResult;
   start: UseHighlightStartResult;
+  access: FeatureAccessView;
 };
 
 export type HighlightStreamState = {
@@ -244,6 +252,7 @@ export type UseHighlightJobActionsResult = {
 export type HighlightPublishTarget = { clipId: string | null };
 
 export type UseHighlightJobPageResult = {
+  access: FeatureAccessView;
   t: TranslateFunction;
   locale: string;
   config: UseHighlightConfigResult;

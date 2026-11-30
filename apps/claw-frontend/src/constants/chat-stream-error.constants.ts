@@ -19,6 +19,9 @@ export const CHAT_STREAM_ERROR_KEY_BY_CODE: ReadonlyMap<string, string> = new Ma
   ['PAYG_PRICING_UNAVAILABLE', 'billing.errors.PAYG_PRICING_UNAVAILABLE'],
   ['PAYG_FREE_ALLOWANCE_EXHAUSTED', 'billing.errors.PAYG_FREE_ALLOWANCE_EXHAUSTED'],
   ['PAYG_MODEL_NOT_IN_FREE_ALLOWANCE', 'billing.errors.PAYG_MODEL_NOT_IN_FREE_ALLOWANCE'],
+  // A local-only or privacy-first turn never uses a cloud model (2026-11-30).
+  ['PRIVACY_FIRST_NO_LOCAL_MODEL', 'chat.errors.privacyFirstNoLocalModel'],
+  ['LOCAL_ONLY_CLOUD_MODEL_BLOCKED', 'chat.errors.localOnlyConversationCloudModel'],
   // The picked model AND its substitutes failed: the bubble adds the retry buttons.
   ['PICKED_MODEL_FAILED', 'pickedModel.failedMessage'],
 ]);

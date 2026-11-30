@@ -1,6 +1,7 @@
 import { Check, EyeOff, Pencil, Rocket, X } from 'lucide-react';
 import type { ReactElement } from 'react';
 
+import { FeatureGateNotice } from '@/components/feature-access/feature-gate-notice';
 import { ThreadFormatPanel } from '@/components/threads/format/thread-format-panel';
 import { ThreadChangeRequests } from '@/components/threads/thread-change-requests';
 import { ThreadEditorSuggestionCard } from '@/components/threads/thread-editor-suggestion-card';
@@ -53,7 +54,9 @@ export function ThreadPublicationDetail({
     ? threadHeadlineKey(generation.data.status, generation.data.stage)
     : null;
   const isPublished = selectedPublication?.status === ThreadPublicationStatus.Published;
+  const canCreate = detail.access.canCreate;
   const canEdit =
+    canCreate &&
     Boolean(draft) &&
     !editingRevision &&
     (!activeRevisionId || detail.revisionIsTerminal || revisionReview.isError);
@@ -66,6 +69,9 @@ export function ThreadPublicationDetail({
 
   return (
     <>
+      {detail.access.isLoading ? null : (
+        <FeatureGateNotice access={detail.access} hasContent t={t} />
+      )}
       {generation.isFetching && !generation.data ? (
         <p role="status">{t('common.loading')}</p>
       ) : null}
@@ -130,7 +136,7 @@ export function ThreadPublicationDetail({
               </ul>
             </>
           ) : null}
-          <ThreadFormatPanel detail={detail} />
+          {canCreate ? <ThreadFormatPanel detail={detail} /> : null}
           {generation.data.safetyBlock ? (
             <ThreadSafetyBlockNotice
               publicationId={detail.publicationId}
@@ -150,7 +156,7 @@ export function ThreadPublicationDetail({
               onDismiss={detail.dismissEditorSuggestion}
             />
           ) : null}
-          {editingRevision ? (
+          {editingRevision && canCreate ? (
             <form
               id={THREAD_REVISION_EDITOR_ID}
               className="flex scroll-mt-24 flex-col gap-3"

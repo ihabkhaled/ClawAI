@@ -8,6 +8,10 @@ import { threadPublicationsRepository } from '@/repositories/threads/thread-publ
 
 import { ThreadChangeRequests } from '../thread-change-requests';
 
+vi.mock('@/hooks/feature-access/use-feature-access', async () => ({
+  useFeatureAccess: (await import('@/test/fixtures/feature-access.fixture')).allowedFeatureAccess,
+}));
+
 vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({
     t: (key: string, params?: Record<string, string>) =>

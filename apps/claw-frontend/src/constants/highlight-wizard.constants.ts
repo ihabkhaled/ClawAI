@@ -2,6 +2,7 @@ import { HighlightAspect, HighlightVisibility, Locale } from '@claw/shared-types
 
 import { HighlightWizardStep } from '@/enums/highlight.enum';
 import { ModelCapabilityBadge } from '@/enums/model-capability-badge.enum';
+import type { GroupedModels } from '@/types';
 import type { HighlightWizardForm } from '@/types/highlight.types';
 
 export const HIGHLIGHT_WIZARD_STEPS: ReadonlyArray<{
@@ -58,3 +59,6 @@ export const HIGHLIGHT_ELIGIBILITY_CHUNK = 200;
 
 /** The estimate is asked for after the last change has settled. */
 export const HIGHLIGHT_ESTIMATE_DEBOUNCE_MS = 500;
+
+/** One empty list, so a hook that must not ask keeps a stable input. */
+export const NO_HIGHLIGHT_MODEL_CANDIDATES: readonly GroupedModels[] = [];

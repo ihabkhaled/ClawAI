@@ -12,6 +12,7 @@ import {
   HighlightVisibility,
   HighlightYoutubeAccountStatus,
   Permission as SharedPermission,
+  ProductFeature,
 } from '@claw/shared-types';
 import { describe, expect, it } from 'vitest';
 
@@ -19,20 +20,19 @@ import { HIGHLIGHT_ERROR_MESSAGES } from '@/constants/highlight-error.constants'
 import { PRIVATE_ROUTE_PREFIXES } from '@/constants/private-route-prefixes.constants';
 import { ROUTES } from '@/constants/routes.constants';
 import { SIDEBAR_NAV_ITEMS } from '@/constants/sidebar.constants';
+import { FeatureAccessStatus } from '@/enums/feature-access-status.enum';
 import { HighlightEnumSection, HighlightPublishBlocker } from '@/enums/highlight.enum';
 import { Locale } from '@/enums/locale.enum';
 import { Permission } from '@/enums/permission.enum';
 import { getDictionary, getTranslation } from '@/lib/i18n/translations';
+import { toFeatureAccessView } from '@/utilities/feature-access.utility';
 import {
   highlightBlockerKey,
   highlightEnumKey,
   highlightErrorMessageKey,
 } from '@/utilities/highlight-format.utility';
 import { requiredPermissionForPath } from '@/utilities/route-permission.utility';
-import {
-  applyHighlightsAvailability,
-  filterSidebarItems,
-} from '@/utilities/sidebar-visibility.utility';
+import { applyFeatureAccess, filterSidebarItems } from '@/utilities/sidebar-visibility.utility';
 
 const SECTION_VALUES: Record<HighlightEnumSection, string[]> = {
   [HighlightEnumSection.CATEGORIES]: Object.values(HighlightCategory),
@@ -67,14 +67,14 @@ describe('Highlight Studio registration', () => {
     );
   });
 
-  it('gates every user page on HIGHLIGHTS_USE and the admin page on the admin permission', () => {
+  it('leaves the user pages open so content already made stays manageable (ADR-242)', () => {
     for (const path of [
       ROUTES.HIGHLIGHTS,
       ROUTES.HIGHLIGHT_NEW,
       ROUTES.HIGHLIGHT_JOB('abc'),
       '/highlights/youtube/callback',
     ]) {
-      expect(requiredPermissionForPath(path)).toBe(Permission.HIGHLIGHTS_USE);
+      expect(requiredPermissionForPath(path)).toBeNull();
     }
     expect(requiredPermissionForPath(ROUTES.ADMIN_HIGHLIGHTS)).toBe(
       Permission.ADMIN_HIGHLIGHTS_MANAGE,
@@ -85,23 +85,29 @@ describe('Highlight Studio registration', () => {
     expect(PRIVATE_ROUTE_PREFIXES).toContain(ROUTES.HIGHLIGHTS);
   });
 
-  it('shows the user entry only with the permission and an available feature', () => {
-    const hrefs = (canUse: boolean, available: boolean): string[] =>
-      applyHighlightsAvailability(
+  it('shows the user entry only while the access hook lists it', () => {
+    const hrefs = (status: FeatureAccessStatus): string[] =>
+      applyFeatureAccess(
         filterSidebarItems(
           SIDEBAR_NAV_ITEMS,
-          (permission) => canUse || permission !== Permission.HIGHLIGHTS_USE,
+          () => true,
           () => true,
         ),
-        available,
+        {
+          [ProductFeature.HIGHLIGHTS]: toFeatureAccessView(ProductFeature.HIGHLIGHTS, {
+            status,
+            reason: null,
+          }),
+        },
       ).map((item) => item.href);
-    expect(hrefs(true, true)).toContain(ROUTES.HIGHLIGHTS);
-    expect(hrefs(true, false)).not.toContain(ROUTES.HIGHLIGHTS);
-    expect(hrefs(false, true)).not.toContain(ROUTES.HIGHLIGHTS);
+    expect(hrefs(FeatureAccessStatus.ALLOWED)).toContain(ROUTES.HIGHLIGHTS);
+    expect(hrefs(FeatureAccessStatus.LOCKED)).toContain(ROUTES.HIGHLIGHTS);
+    expect(hrefs(FeatureAccessStatus.HIDDEN)).not.toContain(ROUTES.HIGHLIGHTS);
+    expect(hrefs(FeatureAccessStatus.LOADING)).not.toContain(ROUTES.HIGHLIGHTS);
   });
 
   it('keeps the admin entry while the feature is off, so it can be switched on', () => {
-    const admin = applyHighlightsAvailability(SIDEBAR_NAV_ITEMS, false).find(
+    const admin = applyFeatureAccess(SIDEBAR_NAV_ITEMS, {}).find(
       (item) => item.href === ROUTES.ADMIN,
     );
     expect(admin?.children?.map((item) => item.href)).toContain(ROUTES.ADMIN_HIGHLIGHTS);

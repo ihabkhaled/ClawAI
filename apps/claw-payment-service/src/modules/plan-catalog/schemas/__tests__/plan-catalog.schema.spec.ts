@@ -92,4 +92,45 @@ describe('planCatalogResponseSchema', () => {
       }
     });
   });
+
+  // The billing plan cards read these (ADR-242). Dropping them silently left every card without a
+  // line for Live, Highlight or Thread creation.
+  describe('product features', () => {
+    const parseOne = (extra: Record<string, unknown>) =>
+      planCatalogResponseSchema.safeParse([{ ...makeCatalogEntry(), ...extra }]);
+
+    it('keeps the feature states and the Thread allowance', () => {
+      const parsed = parseOne({
+        featureAccess: {
+          LIVE_VIDEOS: 'ENABLED',
+          HIGHLIGHTS: 'LOCKED',
+          THREAD_GENERATION: 'HIDDEN',
+        },
+        maxThreadGenerationsPerMonth: 5,
+        maxThreadGenerationsLifetime: null,
+      });
+
+      expect(parsed.success && parsed.data[0]).toMatchObject({
+        featureAccess: {
+          LIVE_VIDEOS: 'ENABLED',
+          HIGHLIGHTS: 'LOCKED',
+          THREAD_GENERATION: 'HIDDEN',
+        },
+        maxThreadGenerationsPerMonth: 5,
+        maxThreadGenerationsLifetime: null,
+      });
+    });
+
+    it('leaves them out for an auth service that sends none', () => {
+      const parsed = parseOne({});
+
+      expect(parsed.success && parsed.data[0]?.featureAccess).toBeUndefined();
+      expect(parsed.success && parsed.data[0]?.maxThreadGenerationsPerMonth).toBeUndefined();
+    });
+
+    it('refuses an unknown state or a negative allowance', () => {
+      expect(parseOne({ featureAccess: { HIGHLIGHTS: 'MAYBE' } }).success).toBe(false);
+      expect(parseOne({ maxThreadGenerationsPerMonth: -1 }).success).toBe(false);
+    });
+  });
 });

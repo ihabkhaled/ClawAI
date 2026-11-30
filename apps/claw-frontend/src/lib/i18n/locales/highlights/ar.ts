@@ -96,7 +96,8 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     rightsLabel: 'أؤكد أنني أملك هذا الفيديو أو لديّ إذن بتعديله ونشر مقاطع منه.',
     rightsHint: 'مطلوب للرفع فقط. يمكنك تنزيل مقاطعك بدونه.',
     youtubeSource: 'هذا الفيديو من YouTube، لذلك لا تُرفع مقاطعه إليه مجددًا. يمكنك تنزيلها.',
-    youtubeNotConfigured: 'الرفع إلى YouTube غير مُعدّ على هذا الخادم بعد.',
+    youtubeNotConfigured:
+      'الرفع إلى YouTube قادم قريباً: بانتظار الإعداد. نزّل مقاطعك وارفعها بنفسك الآن.',
     youtubeDisabled: 'الرفع إلى YouTube متوقف حاليًا.',
     needsAccount: 'اختر قناة YouTube متصلة.',
     needsRights: 'أكّد حقوقك في الفيديو حتى يمكن الرفع.',

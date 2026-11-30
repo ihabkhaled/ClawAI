@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { UserRole } from '@/enums/user-role.enum';
 import { auditRepository } from '@/repositories/audit/audit.repository';
 
 const mockGet = vi.fn();
@@ -43,9 +44,11 @@ describe('audit repository — user lifecycle', () => {
   it('encodes the role change body exactly', async () => {
     mockPatch.mockResolvedValueOnce({ data: undefined });
 
-    await auditRepository.updateUserRole('user-1', 'OPERATOR');
+    await auditRepository.updateUserRole('user-1', { role: UserRole.OPERATOR });
+    await auditRepository.updateUserRole('user-1', { roleId: 'role-support' });
 
-    expect(mockPatch).toHaveBeenCalledWith('/users/user-1/role', { role: 'OPERATOR' });
+    expect(mockPatch).toHaveBeenNthCalledWith(1, '/users/user-1/role', { role: 'OPERATOR' });
+    expect(mockPatch).toHaveBeenNthCalledWith(2, '/users/user-1/role', { roleId: 'role-support' });
   });
 
   it('updates editable user profile fields through the admin user resource', async () => {

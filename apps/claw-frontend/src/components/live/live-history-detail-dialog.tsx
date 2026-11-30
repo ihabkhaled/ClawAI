@@ -17,6 +17,7 @@ import type { LiveHistoryDetailDialogProps } from '@/types/live.types';
 export function LiveHistoryDetailDialog({
   sessionId,
   clockOrigin,
+  canEnhance,
   onClose,
 }: LiveHistoryDetailDialogProps): React.ReactElement {
   const detail = useLiveHistoryDetail(sessionId);
@@ -47,7 +48,7 @@ export function LiveHistoryDetailDialog({
                 t={t}
                 locale={detail.locale}
                 clockOrigin={clockOrigin}
-                allowEnhance
+                allowEnhance={canEnhance}
               />
             </li>
           ))}

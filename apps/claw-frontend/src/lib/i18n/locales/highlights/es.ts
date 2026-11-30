@@ -105,7 +105,8 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     rightsHint: 'Solo hace falta para subir. Puedes descargar tus clips sin confirmarlo.',
     youtubeSource:
       'Este vídeo viene de YouTube, así que sus clips nunca se vuelven a subir. Puedes descargarlos.',
-    youtubeNotConfigured: 'La subida a YouTube aún no está configurada en este servidor.',
+    youtubeNotConfigured:
+      'La subida a YouTube llega pronto: está pendiente de configuración. Por ahora descarga tus clips y súbelos tú.',
     youtubeDisabled: 'La subida a YouTube está desactivada ahora.',
     needsAccount: 'Elige un canal de YouTube conectado.',
     needsRights: 'Confirma tus derechos sobre el vídeo para subir.',

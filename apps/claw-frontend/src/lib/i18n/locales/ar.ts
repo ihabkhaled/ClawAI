@@ -8,6 +8,7 @@ import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
+import { featureAccessAr } from './feature-access/ar';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
 import { highlightsAr } from './highlights/ar';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -64,6 +65,13 @@ export const ar: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.ar,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.ar,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.ar,
+  featureAccess: featureAccessAr,
+  workspace: {
+    ai_action: {
+      token_quota_exceeded:
+        'استهلكت حد الرموز، لذا لم يُنفّذ إجراء الذكاء الاصطناعي. انتظر تجدده أو رقِّ خطتك.',
+    },
+  },
   pagination: {
     label: 'ترقيم الصفحات',
     showing: 'عرض {from}-{to} من {total}',
@@ -1146,9 +1154,14 @@ export const ar: TranslationDictionary = {
         unknown: 'أعد المحاولة، أو غيّر النماذج.',
       },
       startError: {
+        featureNotPermitted: 'دور حسابك لا يشمل إنشاء Thread. تبقى منشوراتك الحالية متاحة.',
+        featureNotInPlan:
+          'خطتك لا تشمل إنشاء Thread. رقِّ خطتك لإنشاء الجديد. تبقى منشوراتك الحالية متاحة.',
+        featureClosed: 'إنشاء Thread متوقف حالياً. تبقى منشوراتك الحالية متاحة.',
+        accessUnavailable: 'تعذّر التحقق من صلاحيتك لإنشاء Thread الآن. حاول بعد لحظات.',
         notPermitted: 'حسابك غير مسموح له بإنشاء Threads. اطلب الوصول من المسؤول.',
         notInPlan:
-          'خطتك لا تشمل ميزة يحتاجها هذا الإنشاء (البحث على الويب أو الحكم أو الناقد). أزلها أو قم بترقية خطتك.',
+          'حصة Threads في خطتك (الشهرية أو الإجمالية) لا تغطي Thread جديدًا. قم بترقية خطتك لإنشاء المزيد.',
         modelNotAllowedForPlan: 'أحد النماذج المختارة غير مشمول في خطتك. اختر نموذجًا مشمولًا.',
         modelUnknown: 'أحد النماذج المختارة غير موجود في كتالوج النماذج. اختر نموذجًا من القائمة.',
         spendCapTooLow: 'حد الإنفاق منخفض جدًا. اضبطه على 0.01 دولار على الأقل.',
@@ -1207,6 +1220,10 @@ export const ar: TranslationDictionary = {
       dailyMessageLimitExceeded: 'لقد تجاوزت الحد اليومي للرسائل.',
       workspaceConnectionLimitExceeded: 'لقد وصلت إلى حد اتصالات مساحة العمل.',
       contextPackLimitExceeded: 'لقد وصلت إلى حد حزم السياق.',
+      privacyFirstNoLocalModel:
+        'وضع الخصوصية أولاً يستخدم النماذج على هذا الخادم فقط، ولا يتوفر نموذج محلي. شغّل نموذجاً محلياً أو اختر وضع توجيه آخر.',
+      localOnlyConversationCloudModel:
+        'هذه المحادثة محلية فقط. اختر النماذج التي تعمل على هذا الخادم وحدها.',
       memoryItemLimitExceeded: 'لقد وصلت إلى حد عناصر الذاكرة.',
       videoAttachmentProviderUnsupported:
         'لا يستطيع هذا النموذج معالجة مرفقات الفيديو. اختر Gemini 2.5 Flash أو Pro، أو انتقل إلى الوضع التلقائي.',
@@ -5211,6 +5228,7 @@ export const ar: TranslationDictionary = {
       saveFailed: 'تعذَّر حفظ الأذونات.',
     },
     group: {
+      PRODUCT_FEATURES: 'ميزات المنتج',
       CHAT: 'المحادثة',
       MEMORY: 'الذاكرة',
       CONTEXT_PACK: 'حزم السياق',
@@ -5493,7 +5511,7 @@ export const ar: TranslationDictionary = {
   billing: {
     credit: {
       faceValueNote: 'يُضاف الرصيد المُشترى بقيمته الاسمية — ادفع {price} واحصل على {price} رصيدًا.',
-      grantShareNote: '{percent}% من سعر خطتك يتحوّل إلى رصيد موصّلات كل شهر.',
+      grantShareNote: 'يتحوّل جزء من سعر خطتك إلى رصيد موصّلات كل شهر.',
       surface: {
         CHAT: 'محادثة',
         COMPARE: 'مقارنة',
@@ -5731,6 +5749,7 @@ export const ar: TranslationDictionary = {
       CONTEXT_PACKS: 'حزم السياق',
       FILE_GENERATION: 'ملفات يكتبها الذكاء الاصطناعي',
       PLUGIN_CALLS: 'استدعاءات الإضافات',
+      THREAD_GENERATION: 'إنشاءات Thread',
     },
     invoices: {
       title: 'الفواتير',

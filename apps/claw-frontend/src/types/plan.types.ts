@@ -1,7 +1,9 @@
-import type { PaygWalletSnapshot } from '@claw/shared-types';
+import type { FeatureAccessMap, PaygWalletSnapshot } from '@claw/shared-types';
 
 import type { QuotaWindowKind } from '@/enums/quota-window-kind.enum';
 import type { UseMyUsageByClientReturn } from '@/types/client-surface.types';
+import type { PlanFeatureRow } from '@/types/feature-access.types';
+import type { UseFeatureUsageResult } from '@/types/feature-usage.types';
 
 import type { PlanLifecycleStatus } from '../enums/plan-lifecycle-status.enum';
 import type { PlanModelAccessMode } from '../enums/plan-model-access-mode.enum';
@@ -81,6 +83,11 @@ export type PlanView = {
   maxUserMcpServers: number | null;
   /** Metered plugin calls per day. null = unlimited, 0 = disabled. Absent from an older auth-service. */
   maxPluginCallsPerDay?: number | null;
+  /** The plan's state per product feature (ADR-242). Absent from an older auth-service. */
+  featureAccess?: FeatureAccessMap;
+  /** Thread creations per UTC month and for the account's life. null = no cap, 0 = none. */
+  maxThreadGenerationsPerMonth?: number | null;
+  maxThreadGenerationsLifetime?: number | null;
   /** Free requests per month per credit connector. null = unlimited, 0 = off. Absent from an older auth-service. */
   creditConnectorFreeRequestsPerMonth?: number | null;
   /** The free allowance's monthly money meter, micro-USD. null = no meter. Absent from an older auth-service. */
@@ -144,6 +151,9 @@ export type PlanModelAccessInput = {
 };
 
 export type CreatePlanRequest = {
+  featureAccess?: Partial<FeatureAccessMap>;
+  maxThreadGenerationsPerMonth?: number | null;
+  maxThreadGenerationsLifetime?: number | null;
   name: string;
   slug: string;
   description?: string;
@@ -268,6 +278,9 @@ export type EntitlementPlanLimits = {
   maxInstalledPlugins?: number | null;
   maxUserMcpServers?: number | null;
   maxPluginCallsPerDay?: number | null;
+  /** Thread creations per UTC month and for the life of the account. null = no cap, 0 = none. */
+  maxThreadGenerationsPerMonth?: number | null;
+  maxThreadGenerationsLifetime?: number | null;
 };
 
 // One enforced token window. `limit: null` is unlimited, `0` is disabled —
@@ -295,6 +308,8 @@ export type UserEntitlements = {
   isAdmin: boolean;
   permissions: string[];
   plan: EntitlementPlan | null;
+  /** The plan's state per product feature (ADR-242). Absent reads as HIDDEN. */
+  featureAccess?: Partial<FeatureAccessMap>;
   modelAccessMode?: PlanModelAccessMode;
   allowedModels: PlanModelAccessView[];
   allowedProviders: string[];
@@ -304,6 +319,10 @@ export type UserEntitlements = {
 // ─── Plan form state ──────────────────────────────────────────────────────────
 
 export type PlanFormState = {
+  featureAccess: FeatureAccessMap;
+  /** Blank = no cap, 0 = none. */
+  maxThreadGenerationsPerMonth: string;
+  maxThreadGenerationsLifetime: string;
   name: string;
   slug: string;
   description: string;
@@ -484,6 +503,7 @@ export type UseEntitlementsResult = {
  * carries the whole credit surface rather than a balance figure alone.
  */
 export type UsePlanPageResult = UseEntitlementsResult & {
+  featureRows: PlanFeatureRow[];
   credit: UseCreditPageReturn;
   trial: TrialStatusBannerView;
   t: TranslateFunction;
@@ -497,9 +517,18 @@ export type UseUsagePageResult = UseEntitlementsResult & {
   locale: string;
   /** The user's own usage split by app. */
   clientUsage: UseMyUsageByClientReturn;
+  /** Live, Highlight and Thread meters (ADR-242). */
+  featureUsage: UseFeatureUsageResult;
 };
 
 // ─── Component prop types ─────────────────────────────────────────────────────
+
+export type PlanFeatureAccessFieldsProps = {
+  state: PlanFormState;
+  fieldErrors: PlanFormFieldErrors;
+  setField: PlanFormProps['setField'];
+  t: TranslateFunction;
+};
 
 export type PlanFormProps = {
   state: PlanFormState;
@@ -588,6 +617,7 @@ export type PlanRowProps = {
 };
 
 export type PlanCardProps = {
+  featureRows: PlanFeatureRow[];
   plan: EntitlementPlan;
   /** Where the free trial stands; hidden for any plan that is not a running or ended trial. */
   trial: TrialStatusBannerView;

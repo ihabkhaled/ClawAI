@@ -8,6 +8,7 @@ import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
+import { featureAccessIt } from './feature-access/it';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
 import { highlightsIt } from './highlights/it';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -64,6 +65,13 @@ export const it: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.it,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.it,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.it,
+  featureAccess: featureAccessIt,
+  workspace: {
+    ai_action: {
+      token_quota_exceeded:
+        'Hai esaurito il limite di token, quindi l’azione IA non è stata eseguita. Attendi il rinnovo o cambia piano.',
+    },
+  },
   pagination: {
     label: 'Impaginazione',
     showing: 'Visualizzazione da {from} a {to} di {total}',
@@ -1219,10 +1227,18 @@ export const it: TranslationDictionary = {
         unknown: 'Riprova, oppure cambia i modelli.',
       },
       startError: {
+        featureNotPermitted:
+          'Il ruolo del tuo account non consente di creare Thread. Quelli esistenti restano disponibili.',
+        featureNotInPlan:
+          'Il tuo piano non include la creazione di Thread. Cambia piano per crearne di nuovi. Quelli esistenti restano disponibili.',
+        featureClosed:
+          'La creazione di Thread è disattivata al momento. Quelli esistenti restano disponibili.',
+        accessUnavailable:
+          'Non è stato possibile verificare ora l’accesso alla creazione di Thread. Riprova tra un momento.',
         notPermitted:
           'Il tuo account non può generare Thread. Chiedi l’accesso a un amministratore.',
         notInPlan:
-          'Il tuo piano non include una funzione che questa generazione richiede (ricerca web, Giudice o Critico). Rimuovila o passa a un piano superiore.',
+          'La quota di Thread del tuo piano (al mese o in totale) non permette di crearne un altro. Passa a un piano superiore per crearne altri.',
         modelNotAllowedForPlan:
           'Un modello selezionato non è incluso nel tuo piano. Scegli un modello incluso.',
         modelUnknown:
@@ -1292,6 +1308,10 @@ export const it: TranslationDictionary = {
       workspaceConnectionLimitExceeded:
         'Hai raggiunto il limite di connessioni all’area di lavoro.',
       contextPackLimitExceeded: 'Hai raggiunto il limite di pacchetti di contesto.',
+      privacyFirstNoLocalModel:
+        'La modalità privacy prima di tutto usa solo i modelli di questo server e non ce n’è nessuno locale disponibile. Avvia un modello locale o scegli un’altra modalità di instradamento.',
+      localOnlyConversationCloudModel:
+        'Questa conversazione è solo locale. Scegli solo modelli eseguiti su questo server.',
       memoryItemLimitExceeded: 'Hai raggiunto il limite di elementi di memoria.',
       videoAttachmentProviderUnsupported:
         'Questo modello non può elaborare gli allegati video. Scegli Gemini 2.5 Flash o Pro oppure passa alla modalità Auto.',
@@ -5408,6 +5428,7 @@ export const it: TranslationDictionary = {
       saveFailed: 'Impossibile salvare le autorizzazioni.',
     },
     group: {
+      PRODUCT_FEATURES: 'Funzioni del prodotto',
       CHAT: 'Chat',
       MEMORY: 'Memoria',
       CONTEXT_PACK: 'Pacchetti di contesto',
@@ -5698,8 +5719,7 @@ export const it: TranslationDictionary = {
     credit: {
       faceValueNote:
         'Il credito acquistato viene accreditato al valore nominale: paghi {price}, ricevi {price} di credito.',
-      grantShareNote:
-        'Il {percent}% del prezzo del tuo piano diventa credito connettori ogni mese.',
+      grantShareNote: 'Una parte del prezzo del tuo piano diventa credito connettori ogni mese.',
       surface: {
         CHAT: 'Chat',
         COMPARE: 'Confronto',
@@ -5951,6 +5971,7 @@ export const it: TranslationDictionary = {
       CONTEXT_PACKS: 'Pacchetti di contesto',
       FILE_GENERATION: 'File scritti dall’IA',
       PLUGIN_CALLS: 'Chiamate ai plugin',
+      THREAD_GENERATION: 'Thread creati',
     },
     invoices: {
       title: 'Fatture',

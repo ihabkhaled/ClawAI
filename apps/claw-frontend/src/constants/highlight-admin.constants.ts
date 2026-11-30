@@ -1,3 +1,5 @@
+import type { HighlightPolicyAddedNumberKey } from '@claw/shared-types';
+
 import { HighlightPolicyFieldKind, HighlightPolicySwitch } from '@/enums/highlight.enum';
 import type {
   HighlightPolicyField,
@@ -19,6 +21,22 @@ export const HIGHLIGHT_POLICY_SWITCH_KEYS: Readonly<Record<HighlightPolicySwitch
 };
 
 const { INTEGER, OPTIONAL_INTEGER, MONEY, MEBIBYTES } = HighlightPolicyFieldKind;
+
+/** Optional settings: sent only when typed (an older server rejects the keys). */
+export const HIGHLIGHT_POLICY_ADDED_FIELDS: ReadonlyArray<
+  HighlightPolicyField<HighlightPolicyAddedNumberKey>
+> = [
+  {
+    key: 'platformFreeDailyBudgetMicroUsd',
+    labelKey: 'featureAccess.highlightAdmin.freeDailyBudget',
+    kind: MONEY,
+  },
+  {
+    key: 'probesPerUserPerDay',
+    labelKey: 'featureAccess.highlightAdmin.probesPerDay',
+    kind: INTEGER,
+  },
+];
 
 export const HIGHLIGHT_POLICY_PLAN_FIELDS: ReadonlyArray<
   HighlightPolicyField<HighlightPolicyPlanNumberKey>

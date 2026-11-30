@@ -8,6 +8,7 @@ import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
+import { featureAccessZh } from './feature-access/zh';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
 import { highlightsZh } from './highlights/zh';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -64,6 +65,13 @@ export const zh: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.zh,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.zh,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.zh,
+  featureAccess: featureAccessZh,
+  workspace: {
+    ai_action: {
+      token_quota_exceeded:
+        '您的 token 额度已用完，因此未执行此 AI 操作。请等待额度更新或升级套餐。',
+    },
+  },
   pagination: {
     label: '分页',
     showing: '显示第 {from}-{to} 条，共 {total} 条',
@@ -1117,9 +1125,13 @@ export const zh: TranslationDictionary = {
         unknown: '请重试，或更换模型。',
       },
       startError: {
+        featureNotPermitted: '您账户的角色不能创建 Thread。现有 Thread 仍可使用。',
+        featureNotInPlan: '您的套餐不包含创建 Thread。升级后即可新建。现有 Thread 仍可使用。',
+        featureClosed: '创建 Thread 目前已关闭。现有 Thread 仍可使用。',
+        accessUnavailable: '暂时无法检查您创建 Thread 的权限，请稍后重试。',
         notPermitted: '你的账户无权生成 Thread。请向管理员申请权限。',
         notInPlan:
-          '你的套餐不包含此次生成所需的功能（网络调研、评审或评论者）。请移除它或升级套餐。',
+          '你套餐的 Thread 额度（每月或总计）不足以再创建一个 Thread。请升级套餐以创建更多。',
         modelNotAllowedForPlan: '所选的某个模型不在你的套餐内。请选择已包含的模型。',
         modelUnknown: '所选的某个模型不在模型目录中。请从列表中选择。',
         spendCapTooLow: '支出上限太低。请至少设为 0.01 美元。',
@@ -1172,6 +1184,9 @@ export const zh: TranslationDictionary = {
       dailyMessageLimitExceeded: '您已超出每日消息限制。',
       workspaceConnectionLimitExceeded: '您已达到工作区连接限制。',
       contextPackLimitExceeded: '您已达到上下文包限制。',
+      privacyFirstNoLocalModel:
+        '隐私优先模式只使用本服务器上的模型，但目前没有可用的本地模型。请启动本地模型或选择其他路由模式。',
+      localOnlyConversationCloudModel: '此对话仅限本地。请只选择在本服务器上运行的模型。',
       memoryItemLimitExceeded: '您已达到记忆项限制。',
       videoAttachmentProviderUnsupported:
         '该模型无法处理视频附件。选择 Gemini 2.5 Flash 或 Pro，或切换到自动。',
@@ -5100,6 +5115,7 @@ export const zh: TranslationDictionary = {
       saveFailed: '无法保存权限。',
     },
     group: {
+      PRODUCT_FEATURES: '产品功能',
       CHAT: '聊天',
       MEMORY: '记忆',
       CONTEXT_PACK: '上下文包',
@@ -5374,7 +5390,7 @@ export const zh: TranslationDictionary = {
   billing: {
     credit: {
       faceValueNote: '已购额度按面值入账——支付 {price}，获得 {price} 额度。',
-      grantShareNote: '您套餐价格的 {percent}% 每月转为连接器额度。',
+      grantShareNote: '您套餐价格的一部分每月转为连接器额度。',
       surface: {
         CHAT: '对话',
         COMPARE: '对比',
@@ -5608,6 +5624,7 @@ export const zh: TranslationDictionary = {
       CONTEXT_PACKS: '上下文包',
       FILE_GENERATION: 'AI 生成的文件',
       PLUGIN_CALLS: '插件调用',
+      THREAD_GENERATION: '已创建的 Thread',
     },
     invoices: {
       title: '发票',

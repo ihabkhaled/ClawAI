@@ -5,6 +5,7 @@ import { Eye } from 'lucide-react';
 import { AssignPlanDialog } from '@/components/admin/assign-plan-dialog';
 import { BanUserDialog } from '@/components/admin/ban-user-dialog';
 import { EditUserDialog } from '@/components/admin/edit-user-dialog';
+import { RoleSelect } from '@/components/admin/role-select';
 import { SetPasswordDialog } from '@/components/admin/set-password-dialog';
 import { TemporaryPasswordDialog } from '@/components/admin/temporary-password-dialog';
 import { UserDetailDialog } from '@/components/admin/user-detail-dialog';
@@ -13,6 +14,7 @@ import { UserPresenceDot } from '@/components/admin/user-presence-dot';
 import { UserSubscriptionDialog } from '@/components/admin/user-statistics/user-subscription-dialog';
 import { UserUsageDialog } from '@/components/admin/user-statistics/user-usage-dialog';
 import { ClientBadges } from '@/components/common/client-badges';
+import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { DataTable } from '@/components/common/data-table';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -24,7 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { UserRole, UserStatus } from '@/enums';
+import { UserStatus } from '@/enums';
 import { useUserTableState } from '@/hooks/admin/use-user-table-state';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -39,6 +41,11 @@ import {
   resolvePresenceState,
 } from '@/utilities/admin-user-management.utility';
 import { resolveRoleBadgeVariant, resolveUserInitial } from '@/utilities/admin-user.utility';
+import {
+  buildRoleOptions,
+  currentRoleValue,
+  customRoleOf,
+} from '@/utilities/role-selection.utility';
 
 export function UserTable({
   users,
@@ -64,7 +71,12 @@ export function UserTable({
   const {
     editingUserId,
     setEditingUserId,
-    handleRoleSelect,
+    roles,
+    isRolePickerUnavailable,
+    chooseRole,
+    pendingRoleChange,
+    confirmRoleChange,
+    cancelRoleChange,
     editUser,
     openEditUser,
     closeEditUser,
@@ -156,32 +168,36 @@ export function UserTable({
       header: t('admin.colRole'),
       render: (user) =>
         editingUserId === user.id ? (
-          <Select
-            defaultValue={user.role}
-            onValueChange={(value) => {
-              handleRoleSelect(user.id, value, onChangeRole);
-            }}
-          >
-            <SelectTrigger className="w-[120px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={UserRole.ADMIN}>{t('admin.roleAdmin')}</SelectItem>
-              <SelectItem value={UserRole.OPERATOR}>{t('admin.roleOperator')}</SelectItem>
-              <SelectItem value={UserRole.VIEWER}>{t('admin.roleViewer')}</SelectItem>
-            </SelectContent>
-          </Select>
+          <RoleSelect
+            id={`user-role-${user.id}`}
+            label={t('admin.colRole')}
+            value={currentRoleValue(roles, user)}
+            options={buildRoleOptions({
+              roles,
+              canAssignAdmin: actor?.isSuperAdmin === true,
+              current: user,
+            })}
+            onChange={(value) => chooseRole(user, value)}
+            className="w-44"
+            t={t}
+          />
         ) : (
           <Badge
             variant={resolveRoleBadgeVariant(user.role)}
             className="cursor-pointer"
+            title={
+              isRolePickerUnavailable ? t('featureAccess.rbac.rolePickerUnavailable') : undefined
+            }
             onClick={() => {
-              if (resolveAdminUserCapability(user, actor).canChangeRole) {
+              if (
+                !isRolePickerUnavailable &&
+                resolveAdminUserCapability(user, actor).canChangeRole
+              ) {
                 setEditingUserId(user.id);
               }
             }}
           >
-            {user.role}
+            {customRoleOf(roles, user)?.name ?? user.role}
           </Badge>
         ),
     },
@@ -420,6 +436,17 @@ export function UserTable({
         keyExtractor={(user) => user.id}
         emptyMessage={t('admin.noUsers')}
         mobileTitleKey="username"
+      />
+      <ConfirmDialog
+        open={pendingRoleChange !== null}
+        onOpenChange={(open) => (open ? undefined : cancelRoleChange())}
+        title={t('featureAccess.rbac.changeRoleTitle', {
+          user: pendingRoleChange?.username ?? '',
+        })}
+        description={t('featureAccess.rbac.signOutWarning')}
+        confirmLabel={t('featureAccess.rbac.changeRoleConfirm')}
+        cancelLabel={t('common.cancel')}
+        onConfirm={() => confirmRoleChange(onChangeRole)}
       />
       <EditUserDialog
         open={editUser !== null}

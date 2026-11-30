@@ -40,6 +40,9 @@ const fromPlan = (plan: PlanView): PlanFormState => ({
   maxInstalledPlugins: numToStr(plan.maxInstalledPlugins),
   maxUserMcpServers: numToStr(plan.maxUserMcpServers),
   maxPluginCallsPerDay: numToStr(plan.maxPluginCallsPerDay ?? null),
+  featureAccess: plan.featureAccess ?? PLAN_FORM_DEFAULTS.featureAccess,
+  maxThreadGenerationsPerMonth: numToStr(plan.maxThreadGenerationsPerMonth ?? null),
+  maxThreadGenerationsLifetime: numToStr(plan.maxThreadGenerationsLifetime ?? null),
   creditConnectorFreeRequestsPerMonth: numToStr(plan.creditConnectorFreeRequestsPerMonth ?? null),
   creditConnectorFreeBudgetUsd: microUsdToUsdInput(plan.creditConnectorFreeBudgetMicroUsd),
   creditConnectorFreeMaxModelOutputUsd: microUsdToUsdInput(
@@ -92,6 +95,9 @@ const buildPayload = (state: PlanFormState): Record<string, unknown> => ({
   maxInstalledPlugins: state.maxInstalledPlugins,
   maxUserMcpServers: state.maxUserMcpServers,
   maxPluginCallsPerDay: state.maxPluginCallsPerDay,
+  featureAccess: state.featureAccess,
+  maxThreadGenerationsPerMonth: state.maxThreadGenerationsPerMonth,
+  maxThreadGenerationsLifetime: state.maxThreadGenerationsLifetime,
   creditConnectorFreeRequestsPerMonth: state.creditConnectorFreeRequestsPerMonth,
   // Typed in dollars; the schema turns them into integer micro-USD under the API's own names.
   creditConnectorFreeBudgetMicroUsd: state.creditConnectorFreeBudgetUsd,

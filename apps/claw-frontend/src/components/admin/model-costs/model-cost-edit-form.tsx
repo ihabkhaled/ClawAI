@@ -2,6 +2,7 @@
 
 import type { ReactElement } from 'react';
 
+import { ModelCostLongContextFields } from '@/components/admin/model-costs/model-cost-long-context-fields';
 import { ModelCostStandInNotice } from '@/components/admin/model-costs/model-cost-stand-in-notice';
 import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
@@ -150,6 +151,13 @@ export function ModelCostEditForm({
           </p>
         )}
       </div>
+
+      <ModelCostLongContextFields
+        state={form.state.longContext}
+        errors={form.errors.longContext}
+        onChange={form.setLongContext}
+        t={t}
+      />
 
       <div className="grid grid-cols-1 gap-1">
         <label className="text-sm font-medium" htmlFor="model-cost-class">

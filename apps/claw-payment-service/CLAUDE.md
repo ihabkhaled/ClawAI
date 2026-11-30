@@ -194,6 +194,14 @@ that hides a gateway from checkout: `gateway-config.service.spec.ts` asserts the
 `testingSoon` key is gone. Runbook:
 `docs/11-runbooks/billing-operations.md`, "Paymob (2026-09-30)".
 
+## The plan catalog carries the product features (2026-11-30)
+
+`GET /billing/plans` is a Zod-validated copy of auth's catalog, and a Zod object DROPS every field it does
+not name. It passes `featureAccess`, `maxThreadGenerationsPerMonth` and `maxThreadGenerationsLifetime`
+through (ADR-242), all optional, so an older auth-service still parses. A new plan-card field auth publishes
+is added in `plan-catalog.schema.ts` and its type, or the billing cards never see it. Display only: no charge
+is derived from these.
+
 ## Commands
 
 ```bash

@@ -1,5 +1,6 @@
 import type { EmailChangeStage } from '@/enums/email-change-stage.enum';
 import type { UserLanguagePreference } from '@/enums/user-language-preference.enum';
+import type { UserRole } from '@/enums/user-role.enum';
 import type { RegisterFormValues } from '@/lib/validation/register.schema';
 import type { BotCheckPayload, DevicePayload } from '@/types/bot-check.types';
 
@@ -99,6 +100,9 @@ export type AdminUserUpdateRequest = {
   lastName?: string | null;
   /** E.164-ish; null clears it. */
   phone?: string | null;
+  /** At most one of the two, and only when the role changes (it ends the user's sessions). */
+  role?: UserRole;
+  roleId?: string;
 };
 
 /**
@@ -114,7 +118,9 @@ export type AdminCreateUserRequest = {
   firstName?: string;
   lastName?: string;
   password: string;
-  role: string;
+  /** Exactly one of the two. */
+  role?: string;
+  roleId?: string;
 };
 
 export type AdminUserUpdateMutationVariables = {

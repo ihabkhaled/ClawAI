@@ -1,0 +1,133 @@
+import { FeatureAccessState, ProductFeature } from '@claw/shared-types';
+import { describe, expect, it } from 'vitest';
+
+import type { HighlightPolicyDraft } from '@/types/highlight-admin.types';
+import { adminPlanAccessRows, adminRoleAccessRows } from '@/utilities/admin-feature-access.utility';
+import {
+  highlightPolicyAddedRows,
+  withHighlightAddedSettings,
+} from '@/utilities/highlight-policy-added.utility';
+import {
+  longContextRequestFields,
+  resolveLongContextErrors,
+} from '@/utilities/model-cost-long-context.utility';
+import { isPolicyConflict } from '@/utilities/policy-conflict.utility';
+
+const t = (key: string): string => key;
+const draft = (texts: Record<string, string>): HighlightPolicyDraft => ({
+  config: {} as never,
+  texts,
+});
+const DEFAULTS = { platformFreeDailyBudgetMicroUsd: 5_000_000, probesPerUserPerDay: 60 };
+
+describe('optional Highlight settings', () => {
+  it('shows the default as a placeholder and never writes it on its own', () => {
+    const rows = highlightPolicyAddedRows(draft({}), DEFAULTS, new Map());
+    expect(rows.map((row) => [row.value, row.placeholder])).toEqual([
+      ['', '5.00'],
+      ['', '60'],
+    ]);
+    const built = withHighlightAddedSettings({ config: {} as never, invalidPaths: [] }, {});
+    expect(built.config).toEqual({});
+  });
+
+  it('writes a typed value, removes a cleared one and refuses a bad one', () => {
+    const typed = withHighlightAddedSettings(
+      { config: { probesPerUserPerDay: 10 } as never, invalidPaths: [] },
+      { platformFreeDailyBudgetMicroUsd: '7.5', probesPerUserPerDay: '' },
+    );
+    expect(typed.config).toEqual({ platformFreeDailyBudgetMicroUsd: 7_500_000 });
+    const bad = withHighlightAddedSettings(
+      { config: {} as never, invalidPaths: [] },
+      { probesPerUserPerDay: 'many' },
+    );
+    expect(bad.invalidPaths).toEqual(['probesPerUserPerDay']);
+  });
+});
+
+describe('long-prompt price tier', () => {
+  const empty = {
+    thresholdTokens: '',
+    inputDollarsPerMillion: '',
+    cachedInputDollarsPerMillion: '',
+    outputDollarsPerMillion: '',
+  };
+
+  it('removes the tier when every field is empty', () => {
+    expect(longContextRequestFields(empty)).toEqual({
+      longContextThresholdTokens: null,
+      longContextInputPerMillionMicroUsd: null,
+      longContextCachedInputPerMillionMicroUsd: null,
+      longContextOutputPerMillionMicroUsd: null,
+    });
+    expect(Object.values(resolveLongContextErrors(empty, t)).every((e) => e === null)).toBe(true);
+  });
+
+  it('needs threshold, input and output together; cached stays optional', () => {
+    const partial = resolveLongContextErrors({ ...empty, inputDollarsPerMillion: '4' }, t);
+    expect(partial.thresholdTokens).toBe('featureAccess.longContext.thresholdInvalid');
+    expect(partial.outputDollarsPerMillion).toBe('featureAccess.longContext.allThree');
+    expect(partial.cachedInputDollarsPerMillion).toBeNull();
+    expect(
+      longContextRequestFields({
+        thresholdTokens: '200000',
+        inputDollarsPerMillion: '4',
+        cachedInputDollarsPerMillion: '',
+        outputDollarsPerMillion: '18',
+      }),
+    ).toEqual({
+      longContextThresholdTokens: 200_000,
+      longContextInputPerMillionMicroUsd: 4_000_000,
+      longContextCachedInputPerMillionMicroUsd: null,
+      longContextOutputPerMillionMicroUsd: 18_000_000,
+    });
+  });
+});
+
+describe('admin access tables', () => {
+  it('marks a changed plan state and a plan with its own limits', () => {
+    const rows = adminPlanAccessRows({
+      plans: [
+        {
+          id: 'p1',
+          slug: 'pro',
+          name: 'Pro',
+          isActive: true,
+          displayOrder: 1,
+          featureAccess: { HIGHLIGHTS: FeatureAccessState.ENABLED },
+        } as never,
+        { id: 'p2', slug: 'old', name: 'Old', isActive: false } as never,
+      ],
+      feature: ProductFeature.HIGHLIGHTS,
+      chosen: { p1: FeatureAccessState.LOCKED },
+      savingPlanId: null,
+      meteredSlugs: ['pro'],
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ isDirty: true, hasMeters: true, value: 'LOCKED' });
+  });
+
+  it('reads role access from the feature permission; the ADMIN role is always allowed', () => {
+    const rows = adminRoleAccessRows(
+      [
+        { id: 'a', name: 'Admin', slug: 'ADMIN', isSystem: true, permissions: [] } as never,
+        { id: 'u', name: 'U', slug: 'USER', isSystem: true, permissions: ['LIVE_USE'] } as never,
+        { id: 'c', name: 'C', slug: 'c', isSystem: false, permissions: [] } as never,
+      ],
+      ProductFeature.LIVE_VIDEOS,
+    );
+    expect(rows.map((row) => [row.isAdministrator, row.isAllowed])).toEqual([
+      [true, true],
+      [false, true],
+      [false, false],
+    ]);
+  });
+});
+
+describe('policy conflicts', () => {
+  it('is a 409 and nothing else', () => {
+    expect(isPolicyConflict({ status: 409 })).toBe(true);
+    expect(isPolicyConflict({ status: 400 })).toBe(false);
+    expect(isPolicyConflict(new Error('x'))).toBe(false);
+  });
+});

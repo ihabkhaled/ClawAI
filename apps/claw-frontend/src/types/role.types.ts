@@ -80,7 +80,14 @@ export type UseRolesPageResult = {
   openCreate: () => void;
 };
 
-export type UseRoleDetailPageResult = {
+export type UseCopyFromUserRoleResult = {
+  /** False for a system role, or while the User role is not loaded. */
+  canCopyFromUser: boolean;
+  /** Replaces the selection with the User role's grants; nothing is saved yet. */
+  copyFromUser: () => void;
+};
+
+export type UseRoleDetailPageResult = UseCopyFromUserRoleResult & {
   role: RoleWithPermissions | null;
   groups: PermissionGroup[];
   selected: Set<string>;

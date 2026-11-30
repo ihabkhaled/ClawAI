@@ -8,6 +8,7 @@ import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
+import { featureAccessJa } from './feature-access/ja';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
 import { highlightsJa } from './highlights/ja';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -64,6 +65,13 @@ export const ja: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.ja,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.ja,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.ja,
+  featureAccess: featureAccessJa,
+  workspace: {
+    ai_action: {
+      token_quota_exceeded:
+        'トークン上限に達したため、この AI アクションは実行されませんでした。更新を待つかアップグレードしてください。',
+    },
+  },
   pagination: {
     label: 'ページ送り',
     showing: '{total} 件中 {from}-{to} 件を表示',
@@ -1179,10 +1187,17 @@ export const ja: TranslationDictionary = {
         unknown: '再試行するか、モデルを変更してください。',
       },
       startError: {
+        featureNotPermitted:
+          'アカウントの役割では Thread を作成できません。既存の Thread は引き続き利用できます。',
+        featureNotInPlan:
+          'ご利用のプランでは Thread を作成できません。アップグレードすると作成できます。既存の Thread は利用できます。',
+        featureClosed: 'Thread の作成は現在停止しています。既存の Thread は利用できます。',
+        accessUnavailable:
+          '今は Thread 作成の権限を確認できません。しばらくしてからお試しください。',
         notPermitted:
           'このアカウントにはThreadを生成する権限がありません。管理者にアクセスを依頼してください。',
         notInPlan:
-          'お使いのプランには、この生成に必要な機能（Web調査、審査、批評）が含まれていません。外すか、プランをアップグレードしてください。',
+          'プランの Thread 枠（月間または合計）では、これ以上 Thread を作成できません。増やすにはプランをアップグレードしてください。',
         modelNotAllowedForPlan:
           '選択したモデルがお使いのプランに含まれていません。含まれるモデルを選んでください。',
         modelUnknown: '選択したモデルがモデルカタログにありません。一覧から選んでください。',
@@ -1248,6 +1263,10 @@ export const ja: TranslationDictionary = {
       dailyMessageLimitExceeded: '1日のメッセージ上限を超えました。',
       workspaceConnectionLimitExceeded: 'ワークスペース接続の上限に達しました。',
       contextPackLimitExceeded: 'コンテキストパックの上限に達しました。',
+      privacyFirstNoLocalModel:
+        'プライバシー優先モードはこのサーバーのモデルのみを使いますが、利用できるローカルモデルがありません。ローカルモデルを起動するか、別のルーティングモードを選んでください。',
+      localOnlyConversationCloudModel:
+        'この会話はローカル専用です。このサーバーで動くモデルのみ選んでください。',
       memoryItemLimitExceeded: 'メモリアイテムの上限に達しました。',
       videoAttachmentProviderUnsupported:
         'このモデルはビデオ添付ファイルを処理できません。 Gemini 2.5 Flash または Pro を選択するか、Auto に切り替えます。',
@@ -5327,6 +5346,7 @@ export const ja: TranslationDictionary = {
       saveFailed: '権限を保存できませんでした。',
     },
     group: {
+      PRODUCT_FEATURES: '製品機能',
       CHAT: 'チャット',
       MEMORY: 'メモリ',
       CONTEXT_PACK: 'コンテキスト パック',
@@ -5615,7 +5635,7 @@ export const ja: TranslationDictionary = {
     credit: {
       faceValueNote:
         '購入したクレジットは額面どおり加算されます。{price} のお支払いで {price} 分のクレジット。',
-      grantShareNote: 'プラン料金の {percent}% が毎月コネクタークレジットになります。',
+      grantShareNote: 'プラン料金の一部が毎月コネクタークレジットになります。',
       surface: {
         CHAT: 'チャット',
         COMPARE: '比較',
@@ -5856,6 +5876,7 @@ export const ja: TranslationDictionary = {
       CONTEXT_PACKS: 'コンテキスト パック',
       FILE_GENERATION: 'AI が作成したファイル',
       PLUGIN_CALLS: 'プラグイン呼び出し',
+      THREAD_GENERATION: '作成した Thread',
     },
     invoices: {
       title: '請求書',

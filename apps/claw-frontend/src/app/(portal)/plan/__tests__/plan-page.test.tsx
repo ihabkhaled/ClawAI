@@ -6,6 +6,7 @@ import { TrialStatus } from '@/enums/trial-status.enum';
 import { creditPageFixture } from '@/test/fixtures/credit-page.fixture';
 import type { UseEntitlementsResult, UserEntitlements } from '@/types';
 import type { UseCreditPageReturn } from '@/types/credit-hook.types';
+import type { PlanFeatureRow } from '@/types/feature-access.types';
 import type { TrialStatusBannerView } from '@/types/trial-status.types';
 
 const mockHook = vi.fn();
@@ -46,6 +47,7 @@ const sampleEntitlements = {
 // useCreditPage alongside the entitlements query.
 type HookShape = UseEntitlementsResult & {
   t: (key: string) => string;
+  featureRows: PlanFeatureRow[];
   credit: UseCreditPageReturn;
   trial: TrialStatusBannerView;
 };
@@ -60,6 +62,7 @@ function baseHook(overrides: Partial<HookShape> = {}): HookShape {
     onRetry: vi.fn(),
     credit: creditPageFixture(),
     trial: { status: TrialStatus.HIDDEN },
+    featureRows: [],
     ...overrides,
   };
 }

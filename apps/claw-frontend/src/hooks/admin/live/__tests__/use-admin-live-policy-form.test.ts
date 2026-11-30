@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { LiveModelChainDirection, LiveModelChainKind } from '@/enums/live-model-chain.enum';
+import { LiveVisionBilling } from '@/enums/live.enum';
 import { useAdminLivePolicyForm } from '@/hooks/admin/live/use-admin-live-policy-form';
 import type { LivePolicyFormResult, LivePolicyVersion } from '@/types/live-admin.types';
 
@@ -20,7 +21,7 @@ const POLICY: LivePolicyVersion = {
     killSwitch: false,
     plans: {},
     defaultPlan: { freeSecondsPerMonth: 0, paidMicroUsdPerMinute: 20_000 },
-    visionBilling: 'ACTUAL_COST',
+    visionBilling: LiveVisionBilling.ACTUAL_COST,
     graceSeconds: 60,
     maxActiveStreams: 20,
     maxSessionsPerUser: 3,

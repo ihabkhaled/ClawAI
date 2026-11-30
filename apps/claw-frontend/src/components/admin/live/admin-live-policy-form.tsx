@@ -1,11 +1,15 @@
+import { AdminLiveContextSettings } from '@/components/admin/live/admin-live-context-settings';
 import { AdminLiveModelChain } from '@/components/admin/live/admin-live-model-chain';
 import { AdminLiveNumberField } from '@/components/admin/live/admin-live-number-field';
 import { AdminLivePlanRow } from '@/components/admin/live/admin-live-plan-row';
+import { AdminLiveServerPull } from '@/components/admin/live/admin-live-server-pull';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { LIVE_MODEL_CHAIN_EDITORS } from '@/constants/live-model-chain.constants';
 import { LIVE_POLICY_NUMBER_FIELDS } from '@/constants/live.constants';
+import { AlertVariant } from '@/enums/alert-variant.enum';
 import { LivePolicyFlag } from '@/enums/live.enum';
 import type { AdminLiveSectionProps } from '@/types/live-admin.types';
 
@@ -52,24 +56,14 @@ export function AdminLivePolicyForm({ controller }: AdminLiveSectionProps): Reac
           {t('live.admin.killSwitch')}
         </label>
       </div>
-      <fieldset className="border-border flex flex-col gap-2 rounded-lg border p-3">
-        <legend className="text-foreground px-1 text-sm font-semibold">
-          {t('live.admin.serverPullTitle')}
-        </legend>
-        <p className="text-muted-foreground text-xs">{t('live.admin.serverPullHint')}</p>
-        <label className="text-foreground flex items-center gap-2 text-sm">
-          <Switch
-            checked={values.serverPull}
-            onCheckedChange={(checked) => form.setFlag(LivePolicyFlag.SERVER_PULL, checked)}
-            data-testid="admin-live-server-pull"
-          />
-          {t('live.admin.serverPullSwitch')}
-        </label>
-      </fieldset>
+      <AdminLiveServerPull values={values} form={form} t={t} />
       <fieldset className="border-border flex flex-col gap-3 rounded-lg border p-3">
         <legend className="text-foreground px-1 text-sm font-semibold">
           {t('live.admin.plansTitle')}
         </legend>
+        <p className="text-muted-foreground text-xs">
+          {t('featureAccess.liveAdmin.planLimitsHelp')}
+        </p>
         {values.plans.map((row) => (
           <AdminLivePlanRow
             key={row.plan}
@@ -100,6 +94,7 @@ export function AdminLivePolicyForm({ controller }: AdminLiveSectionProps): Reac
           />
         ))}
       </div>
+      <AdminLiveContextSettings values={values} form={form} t={t} />
       <div className="flex flex-col gap-3" data-testid="admin-live-model-chains">
         <div className="flex flex-col gap-1">
           <p className="text-foreground text-sm font-medium">{t('live.admin.modelChains')}</p>
@@ -134,6 +129,20 @@ export function AdminLivePolicyForm({ controller }: AdminLiveSectionProps): Reac
         <p role="alert" className="text-destructive text-sm">
           {t('live.admin.invalidField')}
         </p>
+      ) : null}
+      {controller.hasConflict ? (
+        <Alert
+          variant={AlertVariant.Warning}
+          title={t('featureAccess.liveAdmin.conflictTitle')}
+          description={
+            <div className="flex flex-col items-start gap-2">
+              <p>{t('featureAccess.liveAdmin.conflictDescription')}</p>
+              <Button type="button" size="sm" variant="outline" onClick={controller.reload}>
+                {t('featureAccess.liveAdmin.reload')}
+              </Button>
+            </div>
+          }
+        />
       ) : null}
       <Button onClick={controller.save} isLoading={controller.isSaving} className="self-start">
         {t('live.admin.save')}

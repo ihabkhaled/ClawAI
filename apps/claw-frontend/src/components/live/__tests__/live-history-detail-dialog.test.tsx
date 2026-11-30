@@ -78,14 +78,23 @@ function showCardAt(startAt: number): void {
 describe('LiveHistoryDetailDialog times', () => {
   it('shows a summary card as its place in the video', () => {
     showCardAt(VIDEO_START + 245_000);
-    render(<LiveHistoryDetailDialog sessionId="s1" clockOrigin={VIDEO_START} onClose={vi.fn()} />);
+    render(
+      <LiveHistoryDetailDialog
+        sessionId="s1"
+        clockOrigin={VIDEO_START}
+        canEnhance
+        onClose={vi.fn()}
+      />,
+    );
     expect(screen.getByText('4:05')).toBeInTheDocument();
   });
 
   it('keeps the clock time for a live session', () => {
     const at = VIDEO_START + 245_000;
     showCardAt(at);
-    render(<LiveHistoryDetailDialog sessionId="s1" clockOrigin={null} onClose={vi.fn()} />);
+    render(
+      <LiveHistoryDetailDialog sessionId="s1" clockOrigin={null} canEnhance onClose={vi.fn()} />,
+    );
     expect(screen.queryByText('4:05')).not.toBeInTheDocument();
     expect(
       screen.getByText(new Intl.DateTimeFormat('en', { timeStyle: 'medium' }).format(at)),

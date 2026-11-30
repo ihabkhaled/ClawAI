@@ -1,3 +1,4 @@
+import { FeatureAccessState, ProductFeature } from '@claw/shared-types';
 import { z } from 'zod';
 
 // The price is validated as a NON-NEGATIVE INTEGER before it is allowed to
@@ -47,6 +48,16 @@ const featureGatesSchema = z.object({
   allowRolePack: z.boolean(),
 });
 
+const featureStateSchema = z.enum(FeatureAccessState).optional();
+
+// Which whole features a plan includes, for the plan cards (ADR-242). This is display data: no
+// charge is derived from it, and auth-service is what enforces it.
+const featureAccessSchema = z.object({
+  [ProductFeature.LIVE_VIDEOS]: featureStateSchema,
+  [ProductFeature.HIGHLIGHTS]: featureStateSchema,
+  [ProductFeature.THREAD_GENERATION]: featureStateSchema,
+});
+
 const catalogEntrySchema = z.object({
   id: z.string().min(1).max(64),
   slug: z.string().min(1).max(64),
@@ -62,6 +73,10 @@ const catalogEntrySchema = z.object({
   maxWorkspaceConnections: quotaSchema,
   maxContextPacks: quotaSchema,
   maxMemoryItems: quotaSchema,
+  // Optional: an older auth-service sends none, and the card then draws no feature line.
+  featureAccess: featureAccessSchema.optional(),
+  maxThreadGenerationsPerMonth: quotaSchema.optional(),
+  maxThreadGenerationsLifetime: quotaSchema.optional(),
   featureGates: featureGatesSchema,
   // The connector-credit RATE, in basis points, so the billing page can show
   // what a plan grants each month the same way the public pricing page does.

@@ -35,6 +35,7 @@ function mount(overrides: Partial<React.ComponentProps<typeof HighlightClipCard>
         <HighlightClipCard
           clip={highlightClip()}
           canUpload={false}
+          allowNewWork
           isPlaying={false}
           onPlay={vi.fn()}
           onUpload={vi.fn()}

@@ -6,6 +6,10 @@ import { makeProgress } from '@/components/threads/__tests__/thread-progress.fix
 import { useThreadGenerationProgress } from '../use-thread-generation-progress';
 import { useThreadProgressPanel } from '../use-thread-progress-panel';
 
+vi.mock('@/hooks/feature-access/use-feature-access', async () => ({
+  useFeatureAccess: (await import('@/test/fixtures/feature-access.fixture')).allowedFeatureAccess,
+}));
+
 vi.mock('../use-thread-generation-progress', () => ({ useThreadGenerationProgress: vi.fn() }));
 vi.mock('../use-thread-retry-form', () => ({ useThreadRetryForm: () => ({ isOpen: false }) }));
 vi.mock('../use-thread-recovery-actions', () => ({

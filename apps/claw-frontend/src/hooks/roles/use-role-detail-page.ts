@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ROUTES } from '@/constants/routes.constants';
 import { UserRole } from '@/enums';
 import { useCurrentUser } from '@/hooks/auth/use-current-user';
+import { useCopyFromUserRole } from '@/hooks/roles/use-copy-from-user-role';
 import { useTranslation } from '@/lib/i18n';
 import { rolesRepository } from '@/repositories/admin/roles.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
@@ -56,6 +57,7 @@ export function useRoleDetailPage(): UseRoleDetailPageResult & {
 
   const catalog = catalogQuery.data?.permissions;
   const groups = useMemo(() => (catalog === undefined ? [] : groupPermissions(catalog)), [catalog]);
+  const copySource = useCopyFromUserRole(isAdmin, roleQuery.data ?? null, setSelected);
 
   const isDirty = useMemo(() => {
     if (selected.size !== baseline.size) {
@@ -155,6 +157,7 @@ export function useRoleDetailPage(): UseRoleDetailPageResult & {
     saveError,
     togglePermission,
     selectGroup,
+    ...copySource,
     onSave,
     onReset,
     onCancel,

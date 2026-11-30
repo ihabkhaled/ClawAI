@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -55,6 +55,12 @@ export function SidebarNavItem({ item }: SidebarNavItemProps) {
         {activeIndicator}
         <item.icon className="h-4 w-4 shrink-0" />
         <span>{t(item.labelKey)}</span>
+        {item.isLocked === true ? (
+          <span className="text-muted-foreground ms-auto flex items-center">
+            <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="sr-only">{t('featureAccess.locked.navHint')}</span>
+          </span>
+        ) : null}
         {item.badge ? (
           <span className="bg-primary/10 text-primary ms-auto rounded-full px-2 py-0.5 text-xs">
             {item.badge}

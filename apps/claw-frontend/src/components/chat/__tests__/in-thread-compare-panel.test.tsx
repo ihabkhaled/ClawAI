@@ -69,6 +69,7 @@ vi.mock('@/hooks/chat/use-available-connector-models', () => ({
 const t = (key: string): string => key;
 
 const baseProps = {
+  localOnly: false,
   threadId: 'thread-1',
   open: true,
   onOpenChange: vi.fn(),

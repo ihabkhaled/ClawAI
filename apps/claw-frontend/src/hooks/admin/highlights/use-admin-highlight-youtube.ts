@@ -1,4 +1,7 @@
-import type { HighlightAdminYoutubeAppUpdateRequest } from '@claw/shared-types';
+import {
+  type HighlightAdminYoutubeAppUpdateRequest,
+  HighlightYoutubeAppState,
+} from '@claw/shared-types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -8,6 +11,7 @@ import { queryKeys } from '@/repositories/shared/query-keys';
 import type { TranslateFunction } from '@/types';
 import type { UseAdminHighlightYoutubeResult } from '@/types/highlight-admin.types';
 import { highlightRequestErrorMessage } from '@/utilities/highlight-format.utility';
+import { highlightYoutubeAppState } from '@/utilities/highlight-youtube-app.utility';
 import { showToast } from '@/utilities/toast.utility';
 
 /**
@@ -26,6 +30,7 @@ export function useAdminHighlightYoutube(t: TranslateFunction): UseAdminHighligh
   const [typedEnabled, setEnabled] = useState<boolean | null>(null);
   const clientId = typedId ?? view?.clientId ?? '';
   const enabled = typedEnabled ?? view?.enabled ?? false;
+  // Shown only, never sent: the server accepts its own address and no other.
   const redirectUri =
     view?.redirectUri ??
     (typeof window === 'undefined'
@@ -33,6 +38,7 @@ export function useAdminHighlightYoutube(t: TranslateFunction): UseAdminHighligh
       : `${window.location.origin}${HIGHLIGHT_YOUTUBE_CALLBACK_PATH}`);
   const needsSecret = view?.hasClientSecret !== true || clientId.trim() !== view.clientId;
   const canSave = clientId.trim() !== '' && (!needsSecret || clientSecret !== '');
+  const state = view === null ? null : highlightYoutubeAppState(view);
   const mutation = useMutation({
     // The variables carry the secret: do not keep them once this page is gone.
     gcTime: 0,
@@ -54,6 +60,9 @@ export function useAdminHighlightYoutube(t: TranslateFunction): UseAdminHighligh
 
   return {
     view,
+    state,
+    isConfigured: state !== null && state !== HighlightYoutubeAppState.NOT_CONFIGURED,
+    missing: view?.missing ?? [],
     isLoading: query.isLoading,
     isError: query.isError,
     clientId,
@@ -67,8 +76,6 @@ export function useAdminHighlightYoutube(t: TranslateFunction): UseAdminHighligh
     setClientSecret,
     setEnabled,
     save: () =>
-      canSave
-        ? mutation.mutate({ clientId: clientId.trim(), clientSecret, redirectUri, enabled })
-        : undefined,
+      canSave ? mutation.mutate({ clientId: clientId.trim(), clientSecret, enabled }) : undefined,
   };
 }

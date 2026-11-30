@@ -1528,9 +1528,9 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
 
 - Routes: `/highlights`, `/highlights/new`, `/highlights/[jobId]`, `/highlights/youtube/callback`, `/admin/highlights`.
   Wire types and enums come from `@claw/shared-types`; never redeclare them. API: `repositories/highlights/*`.
-- Gates: the nav entry needs `HIGHLIGHTS_USE` and `config.featureAvailable` (`requiresHighlightsFeature` on the sidebar
-  item); the create form needs `planAllowed`. Own jobs, downloads and deletes stay visible when new work is blocked.
-  No plan feature on the route. The admin entry never depends on the switch.
+- Gates: `useFeatureAccess(HIGHLIGHTS)` (see "Product-feature access" below); the create form also needs
+  `planAllowed`. Own jobs, downloads and deletes stay visible when new work is blocked. No route permission: the
+  admin entry never depends on the switch.
 - A clip always shows download plus title, description and one comma-separated tags string with copy buttons. Upload is
   offered only when `youtubeUpload === AVAILABLE` (never for a YouTube link). The three declarations have no default,
   visibility starts PRIVATE, the rights tick is never saved and belongs to one probe token.
@@ -1562,3 +1562,21 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
 (`logging.incomingRequests.ignore` in `next.config.mjs`); nginx logs a fixed path for it and sends
 `Referrer-Policy: no-referrer`. A new page that receives a secret in its query needs both. The nginx half and its
 tooling test ship with the Highlight launch files.
+
+## Product-feature access (ADR-242, 2026-11-30)
+
+Page note: `docs/05-frontend/feature-access.md`.
+
+- One answer: `useFeatureAccess(ProductFeature.X)`. Never read `featureAccess`, a role permission or a platform
+  switch on their own. `isListed` draws entries, `canCreate` draws new-work buttons, `isLocked` adds the upgrade
+  offer. It only shapes the UI; the server decides.
+- Never put `/live` or `/highlights` back into `ROUTE_PERMISSIONS`: content already made must stay manageable. A
+  page of its own uses `resolveFeaturePageView` (loading, not available, page).
+- A new "start new work" button asks the hook; a manage button (open, download, unpublish, delete, export,
+  disconnect, publish an approved draft) never does. Public Thread pages and the Board never call it.
+- A sidebar entry for a feature carries `feature`; a tour or step about creating carries `requiresFeature`.
+- Hook tests that render a component using the hook need a `QueryClient`, or mock `use-feature-access`.
+- Refusal codes (`FEATURE_*`) are translated by `FEATURE_ERROR_MESSAGE_KEYS`; pass `{ translate: t }` to
+  `showToast.apiError`, or the raw code is shown.
+- Users pickers send `{ role }` or `{ roleId }` only when the role changed, and nothing without the role list.
+- Highlight policy's optional keys (`HIGHLIGHT_POLICY_ADDED_FIELDS`) are written only when typed.

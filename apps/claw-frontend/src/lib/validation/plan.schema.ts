@@ -1,3 +1,4 @@
+import { FeatureAccessState } from '@claw/shared-types';
 import { z } from 'zod';
 
 import {
@@ -8,6 +9,7 @@ import {
   PLAN_MAX_PLUGIN_CALLS_PER_DAY_LIMIT,
   PLAN_MAX_USER_MCP_SERVERS_LIMIT,
   PLAN_MAX_VIDEO_SECONDS_LIMIT,
+  PLAN_THREAD_ALLOWANCE_LIMIT,
   PLAN_TRIAL_MAX_DAYS,
   PLAN_TRIAL_MIN_DAYS,
 } from '@/constants/plan.constants';
@@ -97,7 +99,40 @@ const trialDaysField = z
   })
   .transform((value): number | null => parseTrialDays(value) ?? null);
 
+const THREAD_ALLOWANCE_INVALID_KEY = 'featureAccess.admin.threadAllowanceInvalid';
+
+/** Blank/null = no cap (null); a whole number 0..100000; anything else invalid (undefined). */
+function parseThreadAllowance(value: unknown): number | null | undefined {
+  if (value === null || blankToUndefined(value) === undefined) {
+    return null;
+  }
+  const count = typeof value === 'string' ? Number(value) : value;
+  return typeof count === 'number' &&
+    Number.isInteger(count) &&
+    count >= 0 &&
+    count <= PLAN_THREAD_ALLOWANCE_LIMIT
+    ? count
+    : undefined;
+}
+
+const threadAllowanceField = z
+  .custom<unknown>((value) => parseThreadAllowance(value) !== undefined, {
+    message: THREAD_ALLOWANCE_INVALID_KEY,
+  })
+  .transform((value): number | null => parseThreadAllowance(value) ?? null);
+
+const featureStateField = z.nativeEnum(FeatureAccessState);
+
 export const createPlanSchema = z.object({
+  featureAccess: z
+    .object({
+      LIVE_VIDEOS: featureStateField,
+      HIGHLIGHTS: featureStateField,
+      THREAD_GENERATION: featureStateField,
+    })
+    .optional(),
+  maxThreadGenerationsPerMonth: threadAllowanceField,
+  maxThreadGenerationsLifetime: threadAllowanceField,
   name: z
     .string()
     .min(1, 'Name is required')

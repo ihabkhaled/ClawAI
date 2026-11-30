@@ -2,6 +2,7 @@
 
 import type { ReactElement } from 'react';
 
+import { PlanFeatureRowList } from '@/components/feature-access/plan-feature-rows';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { TrialStatus } from '@/enums/trial-status.enum';
 import type { PlanCardProps } from '@/types';
@@ -9,7 +10,7 @@ import type { PlanCardProps } from '@/types';
 import { PlanFeatureGates } from './plan-feature-gates';
 import { PlanLimits } from './plan-limits';
 
-export function PlanCard({ plan, trial, t }: PlanCardProps): ReactElement {
+export function PlanCard({ plan, trial, featureRows, t }: PlanCardProps): ReactElement {
   return (
     <Card>
       <CardHeader>
@@ -27,6 +28,7 @@ export function PlanCard({ plan, trial, t }: PlanCardProps): ReactElement {
         )}
       </CardHeader>
       <CardContent className="grid grid-cols-1 gap-4">
+        <PlanFeatureRowList rows={featureRows} t={t} />
         <PlanFeatureGates featureGates={plan.featureGates} t={t} />
         <PlanLimits limits={plan.limits} t={t} />
       </CardContent>

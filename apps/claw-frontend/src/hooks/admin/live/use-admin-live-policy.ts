@@ -7,12 +7,14 @@ import { liveAdminRepository } from '@/repositories/live/live-admin.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { UseAdminLivePolicyResult } from '@/types/live-admin.types';
 import { showToast } from '@/utilities';
+import { isPolicyConflict } from '@/utilities/policy-conflict.utility';
 
 /** The versioned policy: read, save a new version, roll back to an older one (confirmed). */
 export function useAdminLivePolicy(): UseAdminLivePolicyResult {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [rollbackVersion, setRollbackVersion] = useState<number | null>(null);
+  const [hasConflict, setHasConflict] = useState(false);
   const query = useQuery({
     queryKey: queryKeys.live.adminPolicy(),
     queryFn: () => liveAdminRepository.getPolicy(),
@@ -27,7 +29,14 @@ export function useAdminLivePolicy(): UseAdminLivePolicyResult {
   const saveMutation = useMutation({
     mutationFn: liveAdminRepository.savePolicy,
     onSuccess: onSaved('live.admin.saved'),
-    onError: (error: Error) => showToast.apiError(error, t('live.admin.saveError')),
+    onError: (error: Error) => {
+      // No refetch on a conflict: it would re-seed the form and lose what was typed.
+      if (isPolicyConflict(error)) {
+        setHasConflict(true);
+        return;
+      }
+      showToast.apiError(error, t('live.admin.saveError'));
+    },
   });
   const rollbackMutation = useMutation({
     mutationFn: liveAdminRepository.rollbackPolicy,
@@ -38,12 +47,13 @@ export function useAdminLivePolicy(): UseAdminLivePolicyResult {
   const { build, values } = form;
   const { mutate: saveMutate } = saveMutation;
   const { mutate: rollbackMutate } = rollbackMutation;
+  const version = activePolicy?.version;
   const save = useCallback((): void => {
     const result = build();
-    if (result?.config) {
-      saveMutate({ config: result.config, note: values?.note ?? '' });
+    if (result?.config && version !== undefined) {
+      saveMutate({ config: result.config, note: values?.note ?? '', baseVersion: version });
     }
-  }, [build, saveMutate, values?.note]);
+  }, [build, saveMutate, values?.note, version]);
 
   return {
     policy: query.data ?? null,
@@ -53,6 +63,11 @@ export function useAdminLivePolicy(): UseAdminLivePolicyResult {
     form,
     isSaving: saveMutation.isPending,
     save,
+    hasConflict,
+    reload: () => {
+      setHasConflict(false);
+      void query.refetch();
+    },
     rollbackVersion,
     isRollingBack: rollbackMutation.isPending,
     askRollback: setRollbackVersion,

@@ -41,6 +41,12 @@ export type ModelCostCatalogRow = {
   audioInputPerMillionMicroUsd?: number | null;
   // Cached audio tokens, where listed apart. Null means they are billed like any cached input.
   cachedAudioInputPerMillionMicroUsd?: number | null;
+  // Long-prompt tier: over the threshold the whole request bills at these rates. Null = none.
+  // Optional so an older routing-service that does not send them still renders.
+  longContextThresholdTokens?: number | null;
+  longContextInputPerMillionMicroUsd?: number | null;
+  longContextCachedInputPerMillionMicroUsd?: number | null;
+  longContextOutputPerMillionMicroUsd?: number | null;
   costClass: string;
   isAdminOverride: boolean;
   version: number;
@@ -85,6 +91,11 @@ export type PublishModelCostRequest = {
   // billed at the input rate); a publish that left the field out would keep the old rate.
   audioInputPerMillionMicroUsd: number | null;
   cachedAudioInputPerMillionMicroUsd: number | null;
+  // Always sent, like the audio rates: all null removes the tier.
+  longContextThresholdTokens: number | null;
+  longContextInputPerMillionMicroUsd: number | null;
+  longContextCachedInputPerMillionMicroUsd: number | null;
+  longContextOutputPerMillionMicroUsd: number | null;
   costClass: CostClass;
 };
 
@@ -106,8 +117,19 @@ export type ModelCostFormState = {
   cachedInputDollarsPerMillion: string;
   audioInputDollarsPerMillion: string;
   cachedAudioInputDollarsPerMillion: string;
+  longContext: ModelCostLongContextState;
   costClass: CostClass;
 };
+
+/** The long-prompt tier as typed: a token threshold and dollars per million. */
+export type ModelCostLongContextState = {
+  thresholdTokens: string;
+  inputDollarsPerMillion: string;
+  cachedInputDollarsPerMillion: string;
+  outputDollarsPerMillion: string;
+};
+
+export type ModelCostLongContextErrors = Record<keyof ModelCostLongContextState, string | null>;
 
 export type ModelCostFormErrors = {
   inputDollarsPerMillion: string | null;
@@ -115,6 +137,7 @@ export type ModelCostFormErrors = {
   cachedInputDollarsPerMillion: string | null;
   audioInputDollarsPerMillion: string | null;
   cachedAudioInputDollarsPerMillion: string | null;
+  longContext: ModelCostLongContextErrors;
 };
 
 export type UseModelCostFormResult = {
@@ -127,6 +150,7 @@ export type UseModelCostFormResult = {
   setAudioInputDollarsPerMillion: (value: string) => void;
   setCachedAudioInputDollarsPerMillion: (value: string) => void;
   setCostClass: (value: CostClass) => void;
+  setLongContext: (field: keyof ModelCostLongContextState, value: string) => void;
   buildRequest: () => PublishModelCostRequest | null;
 };
 
@@ -297,6 +321,13 @@ export type ModelCostEditFormProps = {
   submitError: Error | null;
   onCancel: () => void;
   onSubmit: (request: PublishModelCostRequest) => void;
+  t: TranslateFunction;
+};
+
+export type ModelCostLongContextFieldsProps = {
+  state: ModelCostLongContextState;
+  errors: ModelCostLongContextErrors;
+  onChange: (field: keyof ModelCostLongContextState, value: string) => void;
   t: TranslateFunction;
 };
 

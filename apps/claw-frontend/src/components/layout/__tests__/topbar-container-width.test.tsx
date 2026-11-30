@@ -4,6 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { Topbar } from '@/components/layout/topbar';
 import { UserMenu } from '@/components/layout/user-menu';
 
+vi.mock('@/hooks/feature-access/use-feature-access', async () => ({
+  useFeatureAccess: (await import('@/test/fixtures/feature-access.fixture')).allowedFeatureAccess,
+}));
+
 vi.mock('@/stores/sidebar.store', () => ({ useSidebarStore: () => ({ toggle: vi.fn() }) }));
 vi.mock('@/hooks/layout/use-topbar-title', () => ({ useTopbarTitle: () => 'Dashboard' }));
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));

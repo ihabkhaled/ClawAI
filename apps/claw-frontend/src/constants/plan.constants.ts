@@ -1,4 +1,5 @@
 import { BASIS_POINTS_DENOMINATOR } from '@claw/shared-constants';
+import { FeatureAccessState } from '@claw/shared-types';
 
 import type { EntitlementFeatureGates, PlanFormState } from '@/types/plan.types';
 
@@ -29,6 +30,14 @@ export const PLAN_FORM_DEFAULTS: PlanFormState = {
   displayOrder: '0',
   isPublic: true,
   isTrial: false,
+  // A new plan switches no product feature off and sets no Thread cap (the server's defaults).
+  featureAccess: {
+    LIVE_VIDEOS: FeatureAccessState.ENABLED,
+    HIGHLIGHTS: FeatureAccessState.ENABLED,
+    THREAD_GENERATION: FeatureAccessState.ENABLED,
+  },
+  maxThreadGenerationsPerMonth: '',
+  maxThreadGenerationsLifetime: '',
   trialDurationDays: String(PLAN_TRIAL_DURATION_DAYS),
   dailyTokenQuota: '100000',
   weeklyTokenQuota: '',
@@ -137,6 +146,9 @@ export const PLAN_FEATURE_GATE_FIELDS: ReadonlyArray<{
 ];
 
 /** Upper bound on the plan editor's video length, matching the auth-service DTO (ten hours). */
+/** The most Threads a plan may include, per month or in total (auth's DTO bound). */
+export const PLAN_THREAD_ALLOWANCE_LIMIT = 100_000;
+
 export const PLAN_MAX_VIDEO_SECONDS_LIMIT = 36_000;
 
 /** Upper bounds on the plugin caps, matching the auth-service DTOs. */

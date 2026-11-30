@@ -24,6 +24,7 @@ import { formatHighlightTime, highlightEnumKey } from '@/utilities/highlight-for
 export function HighlightClipCard({
   clip,
   canUpload,
+  allowNewWork,
   isPlaying,
   onPlay,
   onUpload,
@@ -145,7 +146,11 @@ export function HighlightClipCard({
       {clip.publications.length === 0 ? null : (
         <ul className="flex flex-col gap-2">
           {clip.publications.map((publication) => (
-            <HighlightPublicationRow key={publication.id} publication={publication} />
+            <HighlightPublicationRow
+              key={publication.id}
+              publication={publication}
+              allowNewWork={allowNewWork}
+            />
           ))}
         </ul>
       )}

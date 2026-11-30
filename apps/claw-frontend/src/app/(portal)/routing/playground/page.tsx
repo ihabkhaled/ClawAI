@@ -18,7 +18,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import {
   ROUTING_MODE_LABELS,
-  ROUTING_MODE_OPTIONS,
   ROUTING_PLAYGROUND_MAX_MESSAGE_CHARS,
   ROUTING_PLAYGROUND_TAB_SEMANTIC,
 } from '@/constants';
@@ -41,6 +40,7 @@ export default function RoutingPlaygroundPage(): React.ReactElement {
     isSemanticPending,
     isSemanticError,
     semanticError,
+    routingModeOptions,
   } = useRoutingPlaygroundPage();
 
   return (
@@ -73,7 +73,7 @@ export default function RoutingPlaygroundPage(): React.ReactElement {
               />
               <div className="flex flex-wrap items-center gap-3">
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs text-muted-foreground" htmlFor="playground-mode">
+                  <label className="text-muted-foreground text-xs" htmlFor="playground-mode">
                     {t('routingPlayground.form.routingModeLabel')}
                   </label>
                   <Select
@@ -84,7 +84,7 @@ export default function RoutingPlaygroundPage(): React.ReactElement {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {ROUTING_MODE_OPTIONS.map((mode) => (
+                      {routingModeOptions.map((mode) => (
                         <SelectItem key={mode} value={mode}>
                           {ROUTING_MODE_LABELS[mode] ?? mode}
                         </SelectItem>
@@ -93,11 +93,7 @@ export default function RoutingPlaygroundPage(): React.ReactElement {
                   </Select>
                 </div>
                 <div className="ml-auto flex gap-2">
-                  <Button
-                    variant="outline"
-                    onClick={resetForm}
-                    disabled={isSemanticPending}
-                  >
+                  <Button variant="outline" onClick={resetForm} disabled={isSemanticPending}>
                     <RotateCcw className="mr-1.5 h-4 w-4" />
                     {t('routingPlayground.form.reset')}
                   </Button>
@@ -120,7 +116,7 @@ export default function RoutingPlaygroundPage(): React.ReactElement {
           {isSemanticError ? (
             <Card>
               <CardContent className="p-4">
-                <p className="text-sm text-destructive">
+                <p className="text-destructive text-sm">
                   {t('routingPlayground.form.error')}
                   {semanticError !== null ? `: ${semanticError}` : ''}
                 </p>
@@ -135,7 +131,7 @@ export default function RoutingPlaygroundPage(): React.ReactElement {
           {!isSemanticPending && !isSemanticError && semanticResult === undefined ? (
             <Card>
               <CardContent className="p-4">
-                <p className="text-sm text-muted-foreground">
+                <p className="text-muted-foreground text-sm">
                   {t('routingPlayground.form.emptyHint')}
                 </p>
               </CardContent>

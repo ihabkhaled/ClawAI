@@ -8,6 +8,7 @@ import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
+import { featureAccessFa } from './feature-access/fa';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
 import { highlightsFa } from './highlights/fa';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -64,6 +65,13 @@ export const fa: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.fa,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.fa,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.fa,
+  featureAccess: featureAccessFa,
+  workspace: {
+    ai_action: {
+      token_quota_exceeded:
+        'سقف توکن شما تمام شده، پس این کار هوش مصنوعی اجرا نشد. منتظر تمدید بمانید یا ارتقا دهید.',
+    },
+  },
   pagination: {
     label: 'صفحه‌بندی',
     showing: 'نمایش {from}-{to} از {total}',
@@ -1176,9 +1184,15 @@ export const fa: TranslationDictionary = {
         unknown: 'دوباره تلاش کنید یا مدل‌ها را تغییر دهید.',
       },
       startError: {
+        featureNotPermitted:
+          'نقش حساب شما ساخت Thread را ندارد. Threadهای موجودتان در دسترس می‌مانند.',
+        featureNotInPlan:
+          'طرح شما ساخت Thread را ندارد. برای ساختن تازه ارتقا دهید. Threadهای موجودتان در دسترس می‌مانند.',
+        featureClosed: 'ساخت Thread فعلاً خاموش است. Threadهای موجودتان در دسترس می‌مانند.',
+        accessUnavailable: 'اکنون بررسی دسترسی ساخت Thread ممکن نشد. کمی بعد دوباره امتحان کنید.',
         notPermitted: 'حساب شما اجازهٔ ساخت Thread ندارد. از مدیر دسترسی بخواهید.',
         notInPlan:
-          'طرح شما قابلیتی را که این تولید نیاز دارد شامل نمی‌شود (پژوهش وب، داور یا منتقد). آن را حذف کنید یا طرح خود را ارتقا دهید.',
+          'سهمیهٔ Thread در طرح شما (ماهانه یا کل) برای یک Thread دیگر کافی نیست. برای ساخت بیشتر، طرح خود را ارتقا دهید.',
         modelNotAllowedForPlan:
           'یکی از مدل‌های انتخاب‌شده در طرح شما گنجانده نشده است. مدلی را که شامل طرح است انتخاب کنید.',
         modelUnknown:
@@ -1246,6 +1260,10 @@ export const fa: TranslationDictionary = {
       dailyMessageLimitExceeded: 'از محدودیت روزانه پیام‌ها عبور کرده‌اید.',
       workspaceConnectionLimitExceeded: 'به محدودیت اتصال‌های فضای کاری رسیده‌اید.',
       contextPackLimitExceeded: 'به محدودیت بسته‌های زمینه رسیده‌اید.',
+      privacyFirstNoLocalModel:
+        'حالت اولویت حریم خصوصی فقط از مدل‌های این سرور استفاده می‌کند و مدل محلی در دسترس نیست. یک مدل محلی راه بیندازید یا حالت مسیریابی دیگری برگزینید.',
+      localOnlyConversationCloudModel:
+        'این گفتگو فقط محلی است. فقط مدل‌هایی را برگزینید که روی این سرور اجرا می‌شوند.',
       memoryItemLimitExceeded: 'به محدودیت موارد حافظه رسیده‌اید.',
       videoAttachmentProviderUnsupported:
         'این مدل نمی‌تواند پیوست‌های ویدیویی را پردازش کند.Gemini 2.5 Flash یا Pro را انتخاب کنید یا به Auto بروید.',
@@ -5322,6 +5340,7 @@ export const fa: TranslationDictionary = {
       saveFailed: 'مجوزها ذخیره نشد.',
     },
     group: {
+      PRODUCT_FEATURES: 'امکانات محصول',
       CHAT: 'چت کنید',
       MEMORY: 'حافظه',
       CONTEXT_PACK: 'بسته های زمینه',
@@ -5608,7 +5627,7 @@ export const fa: TranslationDictionary = {
     credit: {
       faceValueNote:
         'اعتبار خریداری‌شده به ارزش اسمی افزوده می‌شود — {price} بپردازید و {price} اعتبار بگیرید.',
-      grantShareNote: 'هر ماه {percent}٪ از قیمت پلن شما به اعتبار رابط تبدیل می‌شود.',
+      grantShareNote: 'هر ماه بخشی از قیمت پلن شما به اعتبار رابط تبدیل می‌شود.',
       surface: {
         CHAT: 'گفت‌وگو',
         COMPARE: 'مقایسه',
@@ -5851,6 +5870,7 @@ export const fa: TranslationDictionary = {
       CONTEXT_PACKS: 'بسته های زمینه',
       FILE_GENERATION: 'فایل‌های نوشته‌شده با هوش مصنوعی',
       PLUGIN_CALLS: 'فراخوانی افزونه‌ها',
+      THREAD_GENERATION: 'Threadهای ساخته‌شده',
     },
     invoices: {
       title: 'فاکتورها',

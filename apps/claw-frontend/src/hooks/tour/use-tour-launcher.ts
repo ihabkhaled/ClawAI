@@ -1,7 +1,7 @@
 import { usePathname } from 'next/navigation';
 
-import { TOUR_DEFINITIONS } from '@/constants/tours.constants';
 import type { TourId } from '@/enums/tour-id.enum';
+import { useAvailableTours } from '@/hooks/tour/use-available-tours';
 import { useTourContent } from '@/hooks/tour/use-tour-content';
 import { useTourStore } from '@/stores/tour.store';
 import type { TourLauncherController, TourLauncherEntry } from '@/types/tour.types';
@@ -16,19 +16,20 @@ export function useTourLauncher(): TourLauncherController {
   const pathname = usePathname();
   const path = stripLocaleFromPathname(pathname ?? '/');
   const content = useTourContent();
+  const tours = useAvailableTours();
   const completed = useTourStore((state) => state.progress.completed);
   const start = useTourStore((state) => state.start);
   const offersDisabled = useTourStore((state) => state.progress.offersDisabled);
   const setOffersDisabled = useTourStore((state) => state.setOffersDisabled);
 
-  const here: TourLauncherEntry[] = TOUR_DEFINITIONS.filter((tour) =>
-    tourAppliesToPath(tour, path),
-  ).map((tour) => ({
-    id: tour.id,
-    title: content.tours[tour.id].title,
-    description: content.tours[tour.id].description,
-    isCompleted: completed[tour.id] === true,
-  }));
+  const here: TourLauncherEntry[] = tours
+    .filter((tour) => tourAppliesToPath(tour, path))
+    .map((tour) => ({
+      id: tour.id,
+      title: content.tours[tour.id].title,
+      description: content.tours[tour.id].description,
+      isCompleted: completed[tour.id] === true,
+    }));
 
   return {
     here,

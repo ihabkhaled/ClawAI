@@ -20,9 +20,11 @@ locale in `lib/i18n/locales/highlights/`, typed by `HighlightsLocaleTranslation`
 
 ## Gates
 
-The navigation entry needs `HIGHLIGHTS_USE` and `config.featureAvailable`; the create form needs `planAllowed`. A
-user's own jobs, downloads and deletes stay visible when new work is blocked. The admin entry never depends on the
-switch.
+Navigation and new work follow [product-feature access](feature-access.md) (role, plan state and the platform
+switch); the create form also needs `planAllowed`. `/highlights` has no route permission: a user's own jobs,
+downloads and deletes stay visible when new work is blocked, and resume, upload, retry, visibility and YouTube
+connect are hidden. The admin entry never depends on the switch. The YouTube card reads "coming soon" while the
+Google app is not configured.
 
 ## Clips
 

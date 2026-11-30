@@ -6,6 +6,18 @@ import { translateRateLimitError } from './rate-limit.utility';
 
 const API_ERROR_MESSAGE_KEY_BY_CODE: ReadonlyMap<string, string> = new Map([
   [ApiErrorCode.PLAN_TRIAL_EXPIRED, 'chat.errors.planTrialExpired'],
+  [ApiErrorCode.ROLE_NOT_ASSIGNABLE, 'featureAccess.errors.ROLE_NOT_ASSIGNABLE'],
+  [ApiErrorCode.ROLE_HAS_USERS, 'featureAccess.errors.ROLE_HAS_USERS'],
+  [ApiErrorCode.ROLE_SLUG_TAKEN, 'featureAccess.errors.ROLE_SLUG_TAKEN'],
+  [ApiErrorCode.ROLE_SYSTEM_PROTECTED, 'featureAccess.errors.ROLE_SYSTEM_PROTECTED'],
+  [ApiErrorCode.ROLE_ADMIN_LOCKOUT, 'featureAccess.errors.ROLE_ADMIN_LOCKOUT'],
+  [ApiErrorCode.FEATURE_NOT_PERMITTED, 'featureAccess.errors.FEATURE_NOT_PERMITTED'],
+  [ApiErrorCode.FEATURE_NOT_IN_PLAN, 'featureAccess.errors.FEATURE_NOT_IN_PLAN'],
+  [ApiErrorCode.FEATURE_PLATFORM_CLOSED, 'featureAccess.errors.FEATURE_PLATFORM_CLOSED'],
+  [ApiErrorCode.FEATURE_ACCESS_UNAVAILABLE, 'featureAccess.errors.FEATURE_ACCESS_UNAVAILABLE'],
+  [ApiErrorCode.LOCAL_ONLY_CLOUD_MODEL_BLOCKED, 'chat.errors.localOnlyConversationCloudModel'],
+  [ApiErrorCode.PRIVACY_FIRST_NO_LOCAL_MODEL, 'chat.errors.privacyFirstNoLocalModel'],
+  [ApiErrorCode.LIVE_SESSION_LIMIT, 'featureAccess.errors.LIVE_SESSION_LIMIT'],
   [ApiErrorCode.MESSAGE_NOT_EDITABLE, 'chat.errors.messageNotEditable'],
   [ApiErrorCode.MESSAGE_EDIT_UNCHANGED, 'chat.errors.messageEditUnchanged'],
   [ApiErrorCode.QUOTA_DAILY_EXCEEDED, 'chat.errors.dailyTokenLimitExceeded'],

@@ -23,6 +23,8 @@ import type {
 } from '@/types/plugin-qa-fixes-i18n.types';
 import type { ResearchPlatformsLocaleTranslation } from '@/types/research-platforms-i18n.types';
 
+import type { FeatureAccessTranslation } from './feature-access-i18n.types';
+
 export type TranslationDictionary = {
   /** Admin sessions page, system-wide session actions and their errors (ADR-204). */
   adminSessions: AdminSessionsSectionTranslation;
@@ -54,6 +56,8 @@ export type TranslationDictionary = {
    * The shared table pagination control. Used by every paged list, so a change
    * here is a change everywhere — see `components/ui/pagination.tsx`.
    */
+  featureAccess: FeatureAccessTranslation;
+  workspace: { ai_action: { token_quota_exceeded: string } };
   pagination: {
     label: string;
     showing: string;
@@ -1075,6 +1079,10 @@ export type TranslationDictionary = {
         unknown: string;
       };
       startError: {
+        featureNotPermitted: string;
+        featureNotInPlan: string;
+        featureClosed: string;
+        accessUnavailable: string;
         notPermitted: string;
         notInPlan: string;
         modelNotAllowedForPlan: string;
@@ -1128,6 +1136,8 @@ export type TranslationDictionary = {
       dailyMessageLimitExceeded: string;
       workspaceConnectionLimitExceeded: string;
       contextPackLimitExceeded: string;
+      privacyFirstNoLocalModel: string;
+      localOnlyConversationCloudModel: string;
       memoryItemLimitExceeded: string;
       videoAttachmentProviderUnsupported: string;
       videoAttachmentLocalModelUnavailable: string;
@@ -5188,6 +5198,7 @@ export type TranslationDictionary = {
       saveFailed: string;
     };
     group: {
+      PRODUCT_FEATURES: string;
       CHAT: string;
       MEMORY: string;
       CONTEXT_PACK: string;
@@ -5695,6 +5706,7 @@ export type TranslationDictionary = {
       CONTEXT_PACKS: string;
       FILE_GENERATION: string;
       PLUGIN_CALLS: string;
+      THREAD_GENERATION: string;
     };
     invoices: {
       title: string;

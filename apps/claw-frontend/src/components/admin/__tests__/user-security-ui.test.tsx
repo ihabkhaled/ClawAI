@@ -27,6 +27,7 @@ function makeUser(overrides: Partial<AdminUser> = {}): AdminUser {
     email: 'ada@claw.local',
     username: 'ada',
     role: 'USER',
+    roleId: null,
     status: 'ACTIVE',
     createdAt: '2026-05-01T00:00:00.000Z',
     activePlanId: null,

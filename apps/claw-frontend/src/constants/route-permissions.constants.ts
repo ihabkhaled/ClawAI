@@ -179,10 +179,9 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<RoutePermission> = [
 
   // Top-level pages and admin landing catch-all.
   { prefix: ROUTES.DASHBOARD, permission: Permission.VIEW_DASHBOARD },
-  { prefix: ROUTES.LIVE, permission: Permission.LIVE_USE },
-  // No plan feature here: a user whose plan cannot start a job still reads and downloads
-  // their own clips. The create form follows `config.planAllowed`.
-  { prefix: ROUTES.HIGHLIGHTS, permission: Permission.HIGHLIGHTS_USE },
+  // /live and /highlights have no entry on purpose (ADR-242): an account whose role or plan
+  // no longer allows new work still manages what it made. Their navigation and buttons
+  // follow `useFeatureAccess`, and every service decides again on each request.
   { prefix: ROUTES.CONNECTORS, permission: Permission.ADMIN_CONNECTORS_MANAGE },
   { prefix: ROUTES.ROUTING, permission: Permission.ADMIN_ROUTING_MANAGE },
   { prefix: ROUTES.MODELS, permission: Permission.MODELS_CATALOG_VIEW },

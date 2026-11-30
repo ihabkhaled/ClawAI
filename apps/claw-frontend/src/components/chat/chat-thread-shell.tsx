@@ -21,6 +21,7 @@ import { VirtualizedMessages } from '@/components/chat/virtualized-messages';
 import { ShareChatDialog } from '@/components/chat-shares/share-chat-dialog';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
+import { FeatureUpgradeDialog } from '@/components/feature-access/feature-upgrade-dialog';
 import { ThreadCreateDialog } from '@/components/threads/thread-create-dialog';
 import { Button } from '@/components/ui/button';
 import type { ChatThreadShellProps } from '@/types';
@@ -169,6 +170,7 @@ export function ChatThreadShell(props: ChatThreadShellProps): React.ReactElement
       <ShareChatDialog {...props.shareDialogProps} />
 
       <ThreadCreateDialog {...props.threadCreateDialogProps} />
+      <FeatureUpgradeDialog {...props.threadUpgradeDialogProps} />
 
       {/* "Remember this" (ADR-168): opens by itself for a fresh proposal. */}
       <ContextSaveProposalHost {...props.contextSaveProposalProps} />

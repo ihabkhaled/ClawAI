@@ -5,6 +5,7 @@ import type {
   LiveAudioChunkInput,
   LiveAudioChunkResult,
   LiveCardVersion,
+  LiveConfig,
   LiveCreateSessionInput,
   LiveCursorPage,
   LiveDeletionSummary,
@@ -25,6 +26,12 @@ import { buildLiveCursorParams } from '@/utilities/live-request.utility';
 
 /** Live Intelligence user API (`/api/v1/live`, architecture doc section 9). One function per endpoint. */
 export const liveRepository = {
+  /** Whether Live is switched on and what this account may do. Answers a denied account too. */
+  async getConfig(): Promise<LiveConfig> {
+    const response = await apiClient.get<LiveConfig>(LIVE_API.CONFIG);
+    return response.data;
+  },
+
   async resolveSource(input: LiveResolveSourceInput): Promise<LiveSourceResolution> {
     const response = await apiClient.post<LiveSourceResolution>(LIVE_API.RESOLVE, {
       url: input.url,

@@ -37,8 +37,8 @@ describe('ROUTE_PERMISSIONS', () => {
     );
   });
 
-  it('gates Live Intelligence on LIVE_USE and its admin page on ADMIN_LIVE_MANAGE', () => {
-    expect(requiredPermissionForPath(ROUTES.LIVE)).toBe(Permission.LIVE_USE);
+  it('leaves /live open for managing history and gates its admin page on ADMIN_LIVE_MANAGE', () => {
+    expect(requiredPermissionForPath(ROUTES.LIVE)).toBeNull();
     expect(requiredPermissionForPath(ROUTES.ADMIN_LIVE)).toBe(Permission.ADMIN_LIVE_MANAGE);
   });
 });

@@ -47,6 +47,7 @@ export function InThreadComparePanel({
   allowJudgeMode,
   allowCriticReview,
   allowResearchMode,
+  localOnly,
   selectedFileIds,
   onSelectedFileIdsChange,
   onIngestFiles,
@@ -86,6 +87,7 @@ export function InThreadComparePanel({
               selectedModels={selectedModels}
               onToggleModel={onToggleModel}
               selectionError={null}
+              localOnly={localOnly}
               t={t}
             />
 

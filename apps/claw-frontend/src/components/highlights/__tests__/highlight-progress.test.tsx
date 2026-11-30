@@ -1,8 +1,9 @@
-import { HighlightJobStatus, HighlightPauseReason } from '@claw/shared-types';
+import { HighlightJobStatus, HighlightPauseReason, ProductFeature } from '@claw/shared-types';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { HighlightProgress } from '@/components/highlights/highlight-progress';
+import { allowedFeatureAccess } from '@/test/fixtures/feature-access.fixture';
 import type { HighlightProgressProps } from '@/types/highlight-component.types';
 import {
   englishT,
@@ -16,6 +17,7 @@ function mount(job: HighlightProgressProps['job']): void {
   const page = {
     t: englishT,
     locale: 'en',
+    access: allowedFeatureAccess(ProductFeature.HIGHLIGHTS),
     config: { config: highlightConfig() },
     data: { activity: [], isReconnecting: false, isLost: false, refresh: vi.fn() },
     actions: {

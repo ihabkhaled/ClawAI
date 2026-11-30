@@ -26,6 +26,7 @@ import {
 /** One upload of a clip: its state, its reason, and what can still be done. */
 export function HighlightPublicationRow({
   publication,
+  allowNewWork,
 }: HighlightPublicationRowProps): React.ReactElement {
   const row = useHighlightPublicationRow(publication);
   const { t, locale } = row;
@@ -65,6 +66,7 @@ export function HighlightPublicationRow({
         <p className="text-muted-foreground text-xs">{t('highlights.publication.linkRemoved')}</p>
       ) : (
         <HighlightPublicationVisibility
+          canChange={allowNewWork}
           publication={publication}
           onChange={row.changeVisibility}
           t={t}
@@ -96,7 +98,7 @@ export function HighlightPublicationRow({
             {t('highlights.publication.cancel')}
           </Button>
         ) : null}
-        {canRetryHighlightPublication(publication) ? (
+        {allowNewWork && canRetryHighlightPublication(publication) ? (
           <Button variant="outline" size="sm" onClick={row.retry} disabled={row.isBusy}>
             {t('highlights.publication.retry')}
           </Button>

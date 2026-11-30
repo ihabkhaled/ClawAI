@@ -1,8 +1,15 @@
-import { PERMISSION_GROUP_ORDER, PERMISSION_GROUP_PREFIXES } from '@/constants/role.constants';
+import {
+  PERMISSION_GROUP_ORDER,
+  PERMISSION_GROUP_PREFIXES,
+  PRODUCT_FEATURE_PERMISSIONS,
+} from '@/constants/role.constants';
 import { PermissionGroupKey } from '@/enums/permission-group.enum';
 import type { PermissionGroup } from '@/types';
 
 function resolveGroupKey(permission: string): PermissionGroupKey {
+  if (PRODUCT_FEATURE_PERMISSIONS.has(permission)) {
+    return PermissionGroupKey.PRODUCT_FEATURES;
+  }
   for (const { groupKey, prefix } of PERMISSION_GROUP_PREFIXES) {
     if (permission.startsWith(prefix)) {
       return groupKey;

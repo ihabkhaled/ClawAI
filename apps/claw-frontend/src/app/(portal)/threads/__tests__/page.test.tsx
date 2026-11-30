@@ -4,6 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import ThreadPublicationsPage from '../page';
 
+vi.mock('@/hooks/feature-access/use-feature-access', async () => ({
+  useFeatureAccess: (await import('@/test/fixtures/feature-access.fixture')).allowedFeatureAccess,
+}));
+
 vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));

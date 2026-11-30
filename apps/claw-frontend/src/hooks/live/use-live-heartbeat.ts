@@ -1,13 +1,16 @@
 import { useMutation } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 
+import { FEATURE_DENIAL_REASON_KEYS } from '@/constants/feature-access.constants';
 import { LIVE_HEARTBEAT_INTERVAL_MS } from '@/constants/live.constants';
+import { useTranslation } from '@/lib/i18n';
 import { liveRepository } from '@/repositories/live/live.repository';
 import type {
   LiveHeartbeatInput,
   UseLiveHeartbeatOptions,
   UseLiveHeartbeatResult,
 } from '@/types/live.types';
+import { showToast } from '@/utilities/toast.utility';
 
 /**
  * Heartbeat every 10 s while AI runs, plus `sendNow` on play/pause/seek. Billing accrues only while
@@ -20,6 +23,7 @@ export function useLiveHeartbeat({
   onStatus,
   onUsage,
 }: UseLiveHeartbeatOptions): UseLiveHeartbeatResult {
+  const { t } = useTranslation();
   const snapshotRef = useRef(getSnapshot);
   const statusRef = useRef(onStatus);
   const usageRef = useRef(onUsage);
@@ -27,6 +31,12 @@ export function useLiveHeartbeat({
     mutationFn: (value: { id: string; input: LiveHeartbeatInput }) =>
       liveRepository.heartbeat(value.id, value.input),
     onSuccess: (result) => {
+      if (result.accessReason !== undefined) {
+        showToast.warning({
+          title: t('featureAccess.errors.sessionDetached'),
+          description: t(FEATURE_DENIAL_REASON_KEYS[result.accessReason]),
+        });
+      }
       statusRef.current(result.statusCode);
       usageRef.current(result.usage);
     },

@@ -6,11 +6,18 @@ import { EditUserDialog } from '@/components/admin/edit-user-dialog';
 import { PresenceState } from '@/enums';
 import type { AdminUser } from '@/types/audit.types';
 
+vi.mock('@/hooks/admin/use-role-options', () => {
+  // One object, as the query cache keeps one: a new role list per render refills the form forever.
+  const options = { roles: [], isUnavailable: false, isLoading: false };
+  return { useRoleOptions: () => options };
+});
+
 const user: AdminUser = {
   id: 'u1',
   email: 'ada@claw.local',
   username: 'ada',
   role: 'user',
+  roleId: null,
   status: 'active',
   createdAt: '2026-05-01T00:00:00.000Z',
   activePlanId: null,

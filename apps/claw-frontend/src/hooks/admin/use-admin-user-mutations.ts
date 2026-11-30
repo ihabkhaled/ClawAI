@@ -12,6 +12,7 @@ import type {
   AdminUserUpdateRequest,
   UseAdminUserMutationsReturn,
 } from '@/types';
+import type { RoleSelection } from '@/types/role-selection.types';
 import { logger, showToast } from '@/utilities';
 
 function useChangeRoleMutation(setActionPending: (value: string | null) => void) {
@@ -19,8 +20,8 @@ function useChangeRoleMutation(setActionPending: (value: string | null) => void)
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ userId, role }: { userId: string; role: string }) =>
-      auditRepository.updateUserRole(userId, role),
+    mutationFn: ({ userId, selection }: { userId: string; selection: RoleSelection }) =>
+      auditRepository.updateUserRole(userId, selection),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.admin.users });
       setActionPending(null);
@@ -186,15 +187,15 @@ function useIdentityHandlers(
   const reactivateMutation = useReactivateMutation(setActionPending);
   const activateMutation = useActivateMutation(setActionPending);
 
-  const handleChangeRole = (userId: string, role: string): void => {
+  const handleChangeRole = (userId: string, selection: RoleSelection): void => {
     logger.info({
       component: 'admin',
       action: 'change-user-role',
       message: 'Changing user role',
-      details: { userId, role },
+      details: { userId, ...selection },
     });
     setActionPending(userId);
-    changeRoleMutation.mutate({ userId, role });
+    changeRoleMutation.mutate({ userId, selection });
   };
 
   const handleDeactivate = (userId: string): void => {
@@ -304,7 +305,7 @@ export function useAdminUserMutations(
         component: 'admin',
         action: 'create-user',
         message: 'Creating user',
-        details: { role: data.role },
+        details: { role: data.role ?? data.roleId },
       });
       createUserMutation.mutate(data);
     },

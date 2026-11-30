@@ -2,6 +2,7 @@
 
 import { type ReactElement } from 'react';
 
+import { RoleSelect } from '@/components/admin/role-select';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -40,7 +41,11 @@ export function EditUserDialog(props: EditUserDialogProps): ReactElement {
     locale,
     t,
   } = props;
-  const { form, submit } = useEditUserForm(user, onSave);
+  const { form, submit, roleOptions, isRolePickerUnavailable, isRoleChanged } = useEditUserForm(
+    user,
+    onSave,
+    actor?.isSuperAdmin === true,
+  );
   const { errors, isValid } = form.formState;
 
   if (!user) {
@@ -130,6 +135,31 @@ export function EditUserDialog(props: EditUserDialogProps): ReactElement {
             ) : (
               <p className="text-muted-foreground text-xs">{t('admin.editUserPhoneHint')}</p>
             )}
+          </div>
+
+          <div className="space-y-2">
+            <label htmlFor="edit-user-role" className="text-sm leading-none font-medium">
+              {t('admin.createUserRole')}
+            </label>
+            <RoleSelect
+              id="edit-user-role"
+              label={t('admin.createUserRole')}
+              value={form.watch('role')}
+              options={roleOptions}
+              disabled={!capability.canChangeRole || isRolePickerUnavailable}
+              onChange={(value) => form.setValue('role', value, { shouldDirty: true })}
+              t={t}
+            />
+            {isRolePickerUnavailable ? (
+              <p className="text-muted-foreground text-xs">
+                {t('featureAccess.rbac.rolePickerUnavailable')}
+              </p>
+            ) : null}
+            {isRoleChanged ? (
+              <p className="text-warning text-xs" role="status">
+                {t('featureAccess.rbac.signOutWarning')}
+              </p>
+            ) : null}
           </div>
 
           <dl className="border-border grid grid-cols-1 gap-2 rounded-md border p-3 text-sm sm:grid-cols-2">

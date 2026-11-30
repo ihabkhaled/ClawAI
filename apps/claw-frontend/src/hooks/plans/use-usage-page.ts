@@ -3,6 +3,7 @@ import { useTranslation } from '@/lib/i18n';
 import type { UseUsagePageResult } from '@/types';
 
 import { useEntitlements } from './use-entitlements';
+import { useFeatureUsage } from './use-feature-usage';
 import { useMyUsageByClient } from './use-my-usage-by-client';
 
 // /usage answers "how much have I got left". Since a cloud answer spends the
@@ -13,5 +14,6 @@ export function useUsagePage(): UseUsagePageResult {
   const entitlements = useEntitlements();
   const { wallet } = useCreditWallet();
   const clientUsage = useMyUsageByClient();
-  return { ...entitlements, wallet, t, locale, clientUsage };
+  const featureUsage = useFeatureUsage();
+  return { ...entitlements, wallet, t, locale, clientUsage, featureUsage };
 }

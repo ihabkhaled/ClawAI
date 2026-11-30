@@ -1,9 +1,10 @@
-import type { HighlightCategory } from '@claw/shared-types';
+import { type HighlightCategory, ProductFeature } from '@claw/shared-types';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { ROUTES } from '@/constants/routes.constants';
 import { HighlightClipSort } from '@/enums/highlight.enum';
+import { useFeatureAccess } from '@/hooks/feature-access/use-feature-access';
 import { useHighlightConfig } from '@/hooks/highlights/use-highlight-config';
 import { useHighlightJob } from '@/hooks/highlights/use-highlight-job';
 import { useHighlightJobActions } from '@/hooks/highlights/use-highlight-job-actions';
@@ -21,6 +22,7 @@ export function useHighlightJobPage(): UseHighlightJobPageResult {
   const { t, locale } = useTranslation();
   const router = useRouter();
   const config = useHighlightConfig();
+  const access = useFeatureAccess(ProductFeature.HIGHLIGHTS);
   const data = useHighlightJob(jobId);
   const actions = useHighlightJobActions(jobId, data.job, config.config, t);
   const deletion = useHighlightJobDelete(t, () => router.push(ROUTES.HIGHLIGHTS));
@@ -30,6 +32,7 @@ export function useHighlightJobPage(): UseHighlightJobPageResult {
   const [publishTarget, setPublishTarget] = useState<HighlightPublishTarget | null>(null);
 
   return {
+    access,
     t,
     locale,
     config,

@@ -1,3 +1,5 @@
+import { ProductFeature } from '@claw/shared-types';
+
 import { TourId } from '@/enums/tour-id.enum';
 import type { TourDefinition } from '@/types/tour.types';
 
@@ -34,13 +36,18 @@ export const TOUR_DEFINITIONS: readonly TourDefinition[] = [
     steps: [
       { id: 'welcome', target: null },
       { id: 'list', target: 'threads-list' },
-      { id: 'create', target: 'threads-create' },
-      { id: 'process', target: null },
+      {
+        id: 'create',
+        target: 'threads-create',
+        requiresFeature: ProductFeature.THREAD_GENERATION,
+      },
+      { id: 'process', target: null, requiresFeature: ProductFeature.THREAD_GENERATION },
       { id: 'approve', target: null },
     ],
   },
   {
     id: TourId.ThreadCreate,
+    requiresFeature: ProductFeature.THREAD_GENERATION,
     routes: ['/threads', '/chat/*'],
     excludedRoutes: CHAT_LAB_ROUTES,
     autoOffer: false,
@@ -118,6 +125,7 @@ export const TOUR_DEFINITIONS: readonly TourDefinition[] = [
   },
   {
     id: TourId.ChatToThread,
+    requiresFeature: ProductFeature.THREAD_GENERATION,
     routes: ['/chat/*'],
     excludedRoutes: CHAT_LAB_ROUTES,
     autoOffer: false,

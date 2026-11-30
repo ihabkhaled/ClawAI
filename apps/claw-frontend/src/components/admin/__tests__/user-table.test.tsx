@@ -7,6 +7,12 @@ import { Permission, PlanLifecycleStatus, PresenceState } from '@/enums';
 import type { AdminUser } from '@/types/audit.types';
 import type { PlanView } from '@/types/plan.types';
 
+vi.mock('@/hooks/admin/use-role-options', () => {
+  // One object, as the query cache keeps one: a new role list per render refills the form forever.
+  const options = { roles: [], isUnavailable: false, isLoading: false };
+  return { useRoleOptions: () => options };
+});
+
 vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({
     t: (key: string) => key,
@@ -40,6 +46,7 @@ function makeUser(overrides: Partial<AdminUser> = {}): AdminUser {
     email: 'alice@example.com',
     username: 'alice',
     role: 'OPERATOR',
+    roleId: null,
     status: 'ACTIVE',
     createdAt: '2026-05-01T00:00:00.000Z',
     activePlanId: null,

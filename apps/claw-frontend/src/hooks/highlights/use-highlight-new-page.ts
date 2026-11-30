@@ -1,6 +1,7 @@
-import { HighlightYoutubeAvailability } from '@claw/shared-types';
+import { HighlightYoutubeAvailability, ProductFeature } from '@claw/shared-types';
 
 import { HighlightWizardStep } from '@/enums/highlight.enum';
+import { useFeatureAccess } from '@/hooks/feature-access/use-feature-access';
 import { useHighlightConfig } from '@/hooks/highlights/use-highlight-config';
 import { useHighlightEstimate } from '@/hooks/highlights/use-highlight-estimate';
 import { useHighlightModelStep } from '@/hooks/highlights/use-highlight-model-step';
@@ -22,11 +23,18 @@ import { activeHighlightAccounts } from '@/utilities/highlight-youtube.utility';
 export function useHighlightNewPage(): UseHighlightNewPageResult {
   const { t, locale } = useTranslation();
   const config = useHighlightConfig();
+  const access = useFeatureAccess(ProductFeature.HIGHLIGHTS);
   const { form, patch, userId } = useHighlightWizardForm(config.config, locale);
   const steps = useHighlightWizardSteps();
   const source = useHighlightSourceStep(form.url, patch, t);
   const limits = config.config?.limits;
-  const models = useHighlightModelStep(form.models, limits?.maxModels ?? 0, patch, t);
+  const models = useHighlightModelStep(
+    form.models,
+    limits?.maxModels ?? 0,
+    patch,
+    t,
+    access.canCreate,
+  );
   const isLast = steps.step === HighlightWizardStep.PUBLISH;
   const youtube = useYoutubeAccounts(
     isLast && source.probe?.youtubeUpload === HighlightYoutubeAvailability.AVAILABLE,
@@ -71,5 +79,6 @@ export function useHighlightNewPage(): UseHighlightNewPageResult {
     youtube: { ...youtube, accounts: activeHighlightAccounts(youtube.accounts) },
     estimate,
     start,
+    access,
   };
 }

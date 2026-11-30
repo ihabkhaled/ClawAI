@@ -4,7 +4,8 @@ import Link from 'next/link';
 
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { PageHeader } from '@/components/common/page-header';
-import { HighlightGateNotice } from '@/components/highlights/highlight-gate-notice';
+import { FeatureUnavailable } from '@/components/feature-access/feature-unavailable';
+import { HighlightAccessNotice } from '@/components/highlights/highlight-access-notice';
 import { HighlightModelsStep } from '@/components/highlights/highlight-models-step';
 import { HighlightNarratedNote } from '@/components/highlights/highlight-narrated-note';
 import { HighlightOutputStep } from '@/components/highlights/highlight-output-step';
@@ -17,12 +18,16 @@ import { HighlightWizardStep } from '@/enums/highlight.enum';
 import { useHighlightNewPage } from '@/hooks/highlights/use-highlight-new-page';
 import { cn } from '@/lib/utils';
 
-/** The four-step wizard. The form is shown only when the plan may start a job. */
+/** The four-step wizard. The form is shown only when a new job may be started. */
 export default function NewHighlightPage(): React.ReactElement {
   const wizard = useHighlightNewPage();
-  const { t, step, stepIndex } = wizard;
+  const { t, step, stepIndex, access } = wizard;
   const config = wizard.config.config;
   const current = HIGHLIGHT_WIZARD_STEPS[stepIndex];
+  // Hidden: this page only starts new work, so there is nothing here to manage.
+  if (access.isHidden) {
+    return <FeatureUnavailable access={access} t={t} />;
+  }
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
       <PageHeader
@@ -38,10 +43,10 @@ export default function NewHighlightPage(): React.ReactElement {
           </Button>
         </div>
       ) : null}
-      {config === null ? null : <HighlightGateNotice config={config} t={t} />}
+      <HighlightAccessNotice access={access} config={config} hasContent t={t} />
       {/* The last step's price card carries the same note. */}
       {step === HighlightWizardStep.PUBLISH ? null : <HighlightNarratedNote t={t} />}
-      {config?.featureAvailable === true && config.planAllowed ? (
+      {access.canCreate && config?.featureAvailable === true && config.planAllowed ? (
         <>
           <ol aria-label={t('highlights.wizard.stepsLabel')} className="flex flex-wrap gap-2">
             {HIGHLIGHT_WIZARD_STEPS.map((item, index) => (

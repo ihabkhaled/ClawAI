@@ -103,7 +103,8 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     rightsHint: 'Nur zum Hochladen nötig. Herunterladen geht auch ohne.',
     youtubeSource:
       'Dieses Video stammt von YouTube, daher werden seine Clips nie wieder hochgeladen. Du kannst sie herunterladen.',
-    youtubeNotConfigured: 'Der YouTube-Upload ist auf diesem Server noch nicht eingerichtet.',
+    youtubeNotConfigured:
+      'Der YouTube-Upload kommt bald: Er wartet auf die Einrichtung. Lade deine Clips vorerst herunter und selbst hoch.',
     youtubeDisabled: 'Der YouTube-Upload ist derzeit abgeschaltet.',
     needsAccount: 'Wähle einen verbundenen YouTube-Kanal.',
     needsRights: 'Bestätige deine Rechte am Video, um hochzuladen.',

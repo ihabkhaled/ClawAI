@@ -8,6 +8,7 @@ import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
+import { featureAccessDe } from './feature-access/de';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
 import { highlightsDe } from './highlights/de';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -64,6 +65,13 @@ export const de: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.de,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.de,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.de,
+  featureAccess: featureAccessDe,
+  workspace: {
+    ai_action: {
+      token_quota_exceeded:
+        'Dein Token-Limit ist aufgebraucht, daher wurde diese KI-Aktion nicht ausgeführt. Warte auf die Erneuerung oder wechsle den Tarif.',
+    },
+  },
   pagination: {
     label: 'Seitennummerierung',
     showing: '{from}-{to} von {total} werden angezeigt',
@@ -1230,9 +1238,17 @@ export const de: TranslationDictionary = {
         unknown: 'Versuchen Sie es erneut oder ändern Sie die Modelle.',
       },
       startError: {
+        featureNotPermitted:
+          'Deine Kontorolle erlaubt keine neuen Threads. Deine vorhandenen Threads bleiben verfügbar.',
+        featureNotInPlan:
+          'Dein Tarif enthält keine neuen Threads. Wechsle den Tarif. Deine vorhandenen Threads bleiben verfügbar.',
+        featureClosed:
+          'Neue Threads sind derzeit abgeschaltet. Deine vorhandenen Threads bleiben verfügbar.',
+        accessUnavailable:
+          'Dein Zugriff auf neue Threads konnte gerade nicht geprüft werden. Versuche es gleich noch einmal.',
         notPermitted: 'Dein Konto darf keine Threads erstellen. Bitte einen Admin um Zugriff.',
         notInPlan:
-          'Dein Tarif enthält eine Funktion nicht, die diese Erstellung braucht (Web-Recherche, Richter oder Kritiker). Entferne sie oder wechsle den Tarif.',
+          'Das Thread-Kontingent deines Tarifs (pro Monat oder insgesamt) reicht für keinen weiteren Thread. Wechsle den Tarif, um mehr zu erstellen.',
         modelNotAllowedForPlan:
           'Ein gewähltes Modell ist in deinem Tarif nicht enthalten. Wähle ein enthaltenes Modell.',
         modelUnknown:
@@ -1302,6 +1318,10 @@ export const de: TranslationDictionary = {
       dailyMessageLimitExceeded: 'Du hast dein tägliches Nachrichtenlimit überschritten.',
       workspaceConnectionLimitExceeded: 'Du hast dein Limit für Workspace-Verbindungen erreicht.',
       contextPackLimitExceeded: 'Du hast dein Limit für Kontextpakete erreicht.',
+      privacyFirstNoLocalModel:
+        'Der Datenschutz-Modus nutzt nur Modelle auf diesem Server, und es ist kein lokales Modell verfügbar. Starte ein lokales Modell oder wähle einen anderen Routing-Modus.',
+      localOnlyConversationCloudModel:
+        'Diese Unterhaltung ist nur lokal. Wähle nur Modelle, die auf diesem Server laufen.',
       memoryItemLimitExceeded: 'Du hast dein Limit für Speichereinträge erreicht.',
       videoAttachmentProviderUnsupported:
         'Dieses Modell kann keine Videoanhänge verarbeiten. Wähle Gemini 2.5 Flash oder Pro oder wechsle zu „Auto“.',
@@ -5438,6 +5458,7 @@ export const de: TranslationDictionary = {
       saveFailed: 'Berechtigungen konnten nicht gespeichert werden.',
     },
     group: {
+      PRODUCT_FEATURES: 'Produktfunktionen',
       CHAT: 'Chat',
       MEMORY: 'Speicher',
       CONTEXT_PACK: 'Kontextpakete',
@@ -5728,7 +5749,7 @@ export const de: TranslationDictionary = {
     credit: {
       faceValueNote:
         'Gekauftes Guthaben wird zum Nennwert gutgeschrieben — {price} zahlen, {price} Guthaben erhalten.',
-      grantShareNote: '{percent} % Ihres Tarifpreises werden jeden Monat zu Connector-Guthaben.',
+      grantShareNote: 'Ein Teil Ihres Tarifpreises wird jeden Monat zu Connector-Guthaben.',
       surface: {
         CHAT: 'Chat',
         COMPARE: 'Vergleich',
@@ -5978,6 +5999,7 @@ export const de: TranslationDictionary = {
       CONTEXT_PACKS: 'Kontextpakete',
       FILE_GENERATION: 'KI-erstellte Dateien',
       PLUGIN_CALLS: 'Plugin-Aufrufe',
+      THREAD_GENERATION: 'Erstellte Threads',
     },
     invoices: {
       title: 'Rechnungen',

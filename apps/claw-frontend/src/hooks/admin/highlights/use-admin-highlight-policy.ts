@@ -18,6 +18,11 @@ import {
   withHighlightPlanProblems,
   withHighlightRowProblems,
 } from '@/utilities/highlight-admin.utility';
+import {
+  highlightAddedProblems,
+  highlightPolicyAddedRows,
+  withHighlightAddedSettings,
+} from '@/utilities/highlight-policy-added.utility';
 import { highlightPolicyProblems } from '@/utilities/highlight-policy-bounds.utility';
 import { highlightPolicyEditors } from '@/utilities/highlight-policy-edit.utility';
 
@@ -36,11 +41,17 @@ export function useAdminHighlightPolicy(t: TranslateFunction): UseAdminHighlight
     setNote('');
   });
   const { draft } = edit;
-  const build = draft === null ? null : buildHighlightPolicyConfig(draft);
+  const build =
+    draft === null
+      ? null
+      : withHighlightAddedSettings(buildHighlightPolicyConfig(draft), draft.texts);
   const problems =
     build === null
       ? new Map<string, HighlightPolicyProblem>()
-      : highlightPolicyProblems(build.config, view?.bounds);
+      : new Map([
+          ...highlightPolicyProblems(build.config, view?.bounds),
+          ...highlightAddedProblems(build.config, view?.bounds),
+        ]);
   const isRefused = (build?.invalidPaths.length ?? 0) > 0 || problems.size > 0;
   const target = Number(rollbackVersion);
 
@@ -54,6 +65,8 @@ export function useAdminHighlightPolicy(t: TranslateFunction): UseAdminHighlight
       draft === null ? [] : withHighlightRowProblems(highlightPolicyGlobalRows(draft), problems),
     plans:
       draft === null ? [] : withHighlightPlanProblems(highlightPolicyPlanSections(draft), problems),
+    addedRows: draft === null ? [] : highlightPolicyAddedRows(draft, view?.defaults, problems),
+    planSlugs: Object.keys(draft?.config.plans ?? {}),
     deniedPlatforms:
       draft?.texts[HIGHLIGHT_DENIED_PLATFORMS_PATH] ??
       draft?.config.deniedPlatforms.join(', ') ??

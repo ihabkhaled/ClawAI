@@ -5,6 +5,7 @@ import { useTranslation } from '@/lib/i18n';
 import type {
   ModelCostCatalogRow,
   ModelCostFormState,
+  ModelCostLongContextState,
   PublishModelCostRequest,
   UseModelCostFormResult,
 } from '@/types/model-cost.types';
@@ -51,6 +52,16 @@ export function useModelCostForm(row: ModelCostCatalogRow | null): UseModelCostF
     setState((previous) => ({ ...previous, costClass: value }));
   }, []);
 
+  const setLongContext = useCallback(
+    (field: keyof ModelCostLongContextState, value: string): void => {
+      setState((previous) => ({
+        ...previous,
+        longContext: { ...previous.longContext, [field]: value },
+      }));
+    },
+    [],
+  );
+
   const errors = resolveModelCostFormErrors(state, t);
   const isValid = isModelCostFormValid(errors) && !isMissingOwnRates(row, state);
 
@@ -69,6 +80,7 @@ export function useModelCostForm(row: ModelCostCatalogRow | null): UseModelCostF
     setAudioInputDollarsPerMillion,
     setCachedAudioInputDollarsPerMillion,
     setCostClass,
+    setLongContext,
     buildRequest,
   };
 }

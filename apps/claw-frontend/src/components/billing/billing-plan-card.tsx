@@ -5,6 +5,7 @@ import { Check } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { PlanFeatureGates } from '@/components/account/plan-feature-gates';
+import { PlanFeatureRowList } from '@/components/feature-access/plan-feature-rows';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -22,6 +23,7 @@ import {
   microUsdToMinor,
   monthlyCreditFromPlan,
 } from '@/utilities/credit.utility';
+import { planFeatureRows } from '@/utilities/plan-feature-rows.utility';
 
 export function BillingPlanCard({
   plan,
@@ -182,6 +184,14 @@ export function BillingPlanCard({
           </li>
         </ul>
 
+        <PlanFeatureRowList
+          rows={planFeatureRows({
+            featureAccess: plan.featureAccess,
+            maxThreadGenerationsPerMonth: plan.maxThreadGenerationsPerMonth,
+            maxThreadGenerationsLifetime: plan.maxThreadGenerationsLifetime,
+          })}
+          t={t}
+        />
         <PlanFeatureGates featureGates={plan.featureGates} t={t} />
 
         {!isCurrent && !isNoCostPlan ? (

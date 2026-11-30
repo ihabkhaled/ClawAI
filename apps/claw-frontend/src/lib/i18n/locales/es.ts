@@ -8,6 +8,7 @@ import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
+import { featureAccessEs } from './feature-access/es';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
 import { highlightsEs } from './highlights/es';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -64,6 +65,13 @@ export const es: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.es,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.es,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.es,
+  featureAccess: featureAccessEs,
+  workspace: {
+    ai_action: {
+      token_quota_exceeded:
+        'Has usado tu límite de tokens, así que esta acción de IA no se ejecutó. Espera a que se renueve o mejora tu plan.',
+    },
+  },
   pagination: {
     label: 'Paginación',
     showing: 'Mostrando {from}-{to} de {total}',
@@ -1209,10 +1217,18 @@ export const es: TranslationDictionary = {
         unknown: 'Reintenta, o cambia los modelos e inténtalo de nuevo.',
       },
       startError: {
+        featureNotPermitted:
+          'El rol de tu cuenta no permite crear Threads. Los que ya tienes siguen disponibles.',
+        featureNotInPlan:
+          'Tu plan no incluye crear Threads. Mejora tu plan para crear nuevos. Los que ya tienes siguen disponibles.',
+        featureClosed:
+          'Crear Threads está desactivado ahora. Los que ya tienes siguen disponibles.',
+        accessUnavailable:
+          'No pudimos comprobar ahora tu acceso para crear Threads. Inténtalo en un momento.',
         notPermitted:
           'Tu cuenta no tiene permiso para generar Threads. Pide acceso a un administrador.',
         notInPlan:
-          'Tu plan no incluye una función que necesita esta generación (investigación web, Juez o Crítico). Quítala o mejora tu plan.',
+          'La cuota de Threads de tu plan (al mes o en total) no alcanza para otro Thread. Mejora tu plan para crear más.',
         modelNotAllowedForPlan:
           'Un modelo seleccionado no está incluido en tu plan. Elige un modelo incluido.',
         modelUnknown:
@@ -1282,6 +1298,10 @@ export const es: TranslationDictionary = {
       workspaceConnectionLimitExceeded:
         'Has alcanzado tu límite de conexiones de espacio de trabajo.',
       contextPackLimitExceeded: 'Has alcanzado tu límite de paquetes de contexto.',
+      privacyFirstNoLocalModel:
+        'El modo privacidad primero solo usa modelos de este servidor y no hay ninguno local disponible. Inicia un modelo local o elige otro modo de enrutamiento.',
+      localOnlyConversationCloudModel:
+        'Esta conversación es solo local. Elige solo modelos que se ejecuten en este servidor.',
       memoryItemLimitExceeded: 'Has alcanzado tu límite de elementos de memoria.',
       videoAttachmentProviderUnsupported:
         'Este modelo no puede procesar archivos de vídeo adjuntos. Elige Gemini 2.5 Flash o Pro, o cambia a Automático.',
@@ -5402,6 +5422,7 @@ export const es: TranslationDictionary = {
       saveFailed: 'No se pudieron guardar los permisos.',
     },
     group: {
+      PRODUCT_FEATURES: 'Funciones del producto',
       CHAT: 'Chat',
       MEMORY: 'Memoria',
       CONTEXT_PACK: 'Paquetes de contexto',
@@ -5691,7 +5712,7 @@ export const es: TranslationDictionary = {
       faceValueNote:
         'El crédito comprado se abona a valor nominal: paga {price} y recibe {price} de crédito.',
       grantShareNote:
-        'El {percent} % del precio de tu plan se convierte en crédito de conectores cada mes.',
+        'Una parte del precio de tu plan se convierte en crédito de conectores cada mes.',
       surface: {
         CHAT: 'Chat',
         COMPARE: 'Comparación',
@@ -5937,6 +5958,7 @@ export const es: TranslationDictionary = {
       CONTEXT_PACKS: 'Paquetes de contexto',
       FILE_GENERATION: 'Archivos creados por IA',
       PLUGIN_CALLS: 'Llamadas a plugins',
+      THREAD_GENERATION: 'Threads creados',
     },
     invoices: {
       title: 'Facturas',

@@ -23,6 +23,7 @@ const USER: AdminUser = {
   email: 'ada@claw.local',
   username: 'ada',
   role: 'USER',
+  roleId: null,
   status: 'ACTIVE',
   createdAt: '2026-11-27T00:00:00.000Z',
   activePlanId: null,

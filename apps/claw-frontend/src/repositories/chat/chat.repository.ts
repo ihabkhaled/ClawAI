@@ -39,6 +39,7 @@ import type {
   ThreadsListResponse,
 } from '@/types';
 import type { SaveMessageToContextRequest } from '@/types/composer-context.types';
+import type { LocalModelsAvailability } from '@/types/local-model-availability.types';
 
 export const chatRepository = {
   async createThread(data: CreateThreadRequest): Promise<ChatThread> {
@@ -286,6 +287,12 @@ export const chatRepository = {
       '/chat-messages/cost-ensemble',
       payload,
     );
+    return res.data;
+  },
+
+  /** What runs on this server right now: local-only pickers and the privacy-first option. */
+  async getLocalModelAccess(): Promise<LocalModelsAvailability> {
+    const res = await apiClient.get<LocalModelsAvailability>('/chat-messages/model-access/local');
     return res.data;
   },
 

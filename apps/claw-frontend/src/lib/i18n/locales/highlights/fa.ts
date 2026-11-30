@@ -98,7 +98,8 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     rightsHint: 'فقط برای بارگذاری لازم است. بدون آن هم می‌توانید کلیپ‌ها را بارگیری کنید.',
     youtubeSource:
       'این ویدیو از YouTube است، پس کلیپ‌هایش هرگز دوباره بارگذاری نمی‌شوند. می‌توانید آن‌ها را بارگیری کنید.',
-    youtubeNotConfigured: 'بارگذاری در YouTube هنوز روی این سرور راه‌اندازی نشده است.',
+    youtubeNotConfigured:
+      'بارگذاری در YouTube به‌زودی: در انتظار تنظیم است. فعلاً کلیپ‌ها را دانلود و خودتان بارگذاری کنید.',
     youtubeDisabled: 'بارگذاری در YouTube فعلاً خاموش است.',
     needsAccount: 'یک کانال متصل YouTube انتخاب کنید.',
     needsRights: 'برای بارگذاری، حق خود بر ویدیو را تأیید کنید.',

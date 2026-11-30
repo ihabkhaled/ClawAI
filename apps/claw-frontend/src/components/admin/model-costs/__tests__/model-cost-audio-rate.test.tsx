@@ -173,6 +173,10 @@ describe('ModelCostEditForm audio input rate', () => {
       audioInputPerMillionMicroUsd: 300_000,
       cachedAudioInputPerMillionMicroUsd: null,
       costClass: CostClass.CHEAP,
+      longContextThresholdTokens: null,
+      longContextInputPerMillionMicroUsd: null,
+      longContextCachedInputPerMillionMicroUsd: null,
+      longContextOutputPerMillionMicroUsd: null,
     });
   });
 

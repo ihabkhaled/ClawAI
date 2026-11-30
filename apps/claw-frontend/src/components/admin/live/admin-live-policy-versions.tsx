@@ -20,12 +20,13 @@ export function AdminLivePolicyVersions({ controller }: AdminLiveSectionProps): 
             className="border-border bg-card flex flex-wrap items-center justify-between gap-2 rounded-md border p-3"
           >
             <div className="flex min-w-0 flex-col gap-1">
-              <p className="text-foreground flex items-center gap-2 text-sm font-medium">
+              {/* A div: the badge is one, and a paragraph cannot hold it. */}
+              <div className="text-foreground flex items-center gap-2 text-sm font-medium">
                 {t('live.admin.versionLabel', { version: entry.version })}
                 {entry.active ? (
                   <Badge variant="success">{t('live.admin.activeVersion')}</Badge>
                 ) : null}
-              </p>
+              </div>
               <p className="text-muted-foreground text-xs">
                 {formatLiveDate(entry.createdAt, locale)}
                 {entry.note ? ` · ${entry.note}` : ''}

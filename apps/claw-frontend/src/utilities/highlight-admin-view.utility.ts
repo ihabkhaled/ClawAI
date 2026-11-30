@@ -33,5 +33,13 @@ export function adminHighlightOverviewCards(
       labelKey: 'highlights.admin.providerCost',
       value: formatMicroUsd(overview.providerCostTodayMicroUsd, locale),
     },
+    ...(overview.freeProviderCostTodayMicroUsd === undefined
+      ? []
+      : [
+          {
+            labelKey: 'featureAccess.highlightAdmin.freeCostToday',
+            value: formatMicroUsd(overview.freeProviderCostTodayMicroUsd, locale),
+          },
+        ]),
   ];
 }

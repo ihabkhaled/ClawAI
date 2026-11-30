@@ -13,9 +13,10 @@ export function ParallelModelSelector({
   selectedModels,
   onToggleModel,
   selectionError,
+  localOnly,
   t,
 }: ParallelModelSelectorProps) {
-  const { groupedModels, isLoading } = useAvailableModels();
+  const { groupedModels, isLoading } = useAvailableModels({ localOnly });
   const list = useParallelModelList({
     groupedModels,
     selectedModels,
@@ -37,6 +38,9 @@ export function ParallelModelSelector({
       </div>
 
       {selectionError ? <p className="text-destructive text-xs">{selectionError}</p> : null}
+      {localOnly === true ? (
+        <p className="text-muted-foreground text-xs">{t('featureAccess.chat.localOnlyPicker')}</p>
+      ) : null}
 
       <div className="relative">
         <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2" />

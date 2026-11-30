@@ -5,6 +5,7 @@ import type {
   LiveAdminPolicy,
   LiveAdminRunStop,
   LiveAdminSavePolicyInput,
+  LiveAdminUserUsage,
   LivePolicyVersion,
 } from '@/types/live-admin.types';
 
@@ -27,11 +28,20 @@ export const liveAdminRepository = {
     return response.data;
   },
 
-  /** A blank note is omitted: the server rejects an empty one. */
+  async getUserUsage(userId: string): Promise<LiveAdminUserUsage> {
+    const response = await apiClient.get<LiveAdminUserUsage>(LIVE_API.ADMIN_USER_USAGE(userId));
+    return response.data;
+  },
+
+  /**
+   * A blank note is omitted: the server rejects an empty one. `baseVersion` is the version the
+   * editor started from, so a save over someone else's newer version is refused (409).
+   */
   async savePolicy(input: LiveAdminSavePolicyInput): Promise<LivePolicyVersion> {
     const note = input.note.trim();
     const response = await apiClient.put<LivePolicyVersion>(LIVE_API.ADMIN_POLICY, {
       config: input.config,
+      baseVersion: input.baseVersion,
       ...(note === '' ? {} : { note }),
     });
     return response.data;

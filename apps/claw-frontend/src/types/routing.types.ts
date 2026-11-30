@@ -146,6 +146,7 @@ export type PolicyFormStateParams = {
 };
 
 export type PolicyFormStateReturn = {
+  routingModeOptions: RoutingMode[];
   name: string;
   setName: (value: string) => void;
   routingMode: RoutingMode;

@@ -1,8 +1,10 @@
 import {
+  FeatureDenialReason,
   HighlightErrorCode,
   HighlightJobStatus,
   HighlightYoutubeAccountStatus,
   HighlightYoutubeAvailability,
+  ProductFeature,
 } from '@claw/shared-types';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -11,15 +13,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import NewHighlightPage from '@/app/(portal)/highlights/new/page';
 import HighlightsPage from '@/app/(portal)/highlights/page';
 import { HighlightPublishDialog } from '@/components/highlights/highlight-publish-dialog';
+import { FeatureAccessStatus } from '@/enums/feature-access-status.enum';
 import { createHighlightWrapper } from '@/hooks/highlights/__tests__/highlight-query-wrapper';
 import { highlightYoutubeRepository } from '@/repositories/highlights/highlight-youtube.repository';
 import { highlightRepository } from '@/repositories/highlights/highlight.repository';
+import type { FeatureAccessView } from '@/types/feature-access.types';
 import {
   englishT,
   highlightClip,
   highlightConfig,
   highlightJob,
 } from '@/utilities/__tests__/highlight-ui.fixture';
+import { toFeatureAccessView } from '@/utilities/feature-access.utility';
+
+const viewer = vi.hoisted(() => ({ hidden: null as FeatureAccessView | null }));
+
+vi.mock('@/hooks/feature-access/use-feature-access', async () => {
+  const { allowedFeatureAccess } = await import('@/test/fixtures/feature-access.fixture');
+  return {
+    useFeatureAccess: (feature: ProductFeature) => viewer.hidden ?? allowedFeatureAccess(feature),
+  };
+});
 
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: englishT, locale: 'en' }) }));
 vi.mock('next/navigation', () => ({
@@ -59,7 +73,10 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  viewer.hidden = null;
+  vi.clearAllMocks();
+});
 
 function mount(node: React.ReactElement): void {
   const Wrapper = createHighlightWrapper();
@@ -101,6 +118,16 @@ describe('/highlights', () => {
 });
 
 describe('/highlights/new', () => {
+  it('says the page is not available when the plan hides the feature', () => {
+    viewer.hidden = toFeatureAccessView(ProductFeature.HIGHLIGHTS, {
+      status: FeatureAccessStatus.HIDDEN,
+      reason: FeatureDenialReason.PLAN_HIDDEN,
+    });
+    mount(<NewHighlightPage />);
+    expect(screen.getByTestId('feature-unavailable')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Video link')).not.toBeInTheDocument();
+  });
+
   it('shows the form only when the plan may start a job', async () => {
     vi.mocked(highlightRepository.getConfig).mockResolvedValue(
       highlightConfig({

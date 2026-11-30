@@ -101,7 +101,8 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     rightsHint: 'アップロードする場合のみ必要です。ダウンロードは確認なしで行えます。',
     youtubeSource:
       'この動画は YouTube のものなので、クリップを再アップロードすることはありません。ダウンロードはできます。',
-    youtubeNotConfigured: 'このサーバーでは YouTube へのアップロードがまだ設定されていません。',
+    youtubeNotConfigured:
+      'YouTube アップロードは近日対応です（設定待ち）。今はクリップをダウンロードしてご自身でアップロードしてください。',
     youtubeDisabled: '現在、YouTube へのアップロードは停止中です。',
     needsAccount: '接続済みの YouTube チャンネルを選んでください。',
     needsRights: 'アップロードするには動画の権利を確認してください。',

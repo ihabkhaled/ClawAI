@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import UsagePage from '@/app/(portal)/usage/page';
 import type { UseEntitlementsResult, UserEntitlements } from '@/types';
 import type { UseMyUsageByClientReturn } from '@/types/client-surface.types';
+import type { UseFeatureUsageResult } from '@/types/feature-usage.types';
 
 const mockHook = vi.fn();
 
@@ -26,6 +27,7 @@ const sampleEntitlements = {
 type HookShape = UseEntitlementsResult & {
   t: (key: string) => string;
   clientUsage: UseMyUsageByClientReturn;
+  featureUsage: UseFeatureUsageResult;
 };
 
 function baseHook(overrides: Partial<HookShape> = {}): HookShape {
@@ -37,6 +39,7 @@ function baseHook(overrides: Partial<HookShape> = {}): HookShape {
     error: null,
     onRetry: vi.fn(),
     clientUsage: { lines: null, isLoading: false, isError: false, refetch: vi.fn() },
+    featureUsage: { lines: [], manageLinks: [] },
     ...overrides,
   };
 }

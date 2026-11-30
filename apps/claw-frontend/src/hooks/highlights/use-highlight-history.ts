@@ -11,11 +11,12 @@ import { queryKeys } from '@/repositories/shared/query-keys';
 import type { UseHighlightHistoryResult } from '@/types/highlight.types';
 
 /** The user's jobs by cursor. Polls (bounded) only while one of them can still change. */
-export function useHighlightHistory(): UseHighlightHistoryResult {
+export function useHighlightHistory(enabled = true): UseHighlightHistoryResult {
   const query = useInfiniteQuery({
     queryKey: queryKeys.highlights.jobs(),
     queryFn: ({ pageParam }) => highlightRepository.listJobs(pageParam),
     initialPageParam: null as string | null,
+    enabled,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     refetchInterval: ({ state }) => {
       const isRunning = state.data?.pages.some((page) =>

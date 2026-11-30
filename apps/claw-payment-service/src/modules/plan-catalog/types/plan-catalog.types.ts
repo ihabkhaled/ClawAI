@@ -3,6 +3,8 @@
 // auth-service, and the Zod schema alongside this type is what turns the
 // response into trusted state.
 
+import { type FeatureAccessMap } from '@claw/shared-types';
+
 export type PlanPriceVersionView = {
   id: string;
   planId: string;
@@ -55,6 +57,10 @@ export type PlanCatalogEntry = {
   maxWorkspaceConnections: number | null;
   maxContextPacks: number | null;
   maxMemoryItems: number | null;
+  /** Which whole features the plan includes, and its Thread allowance (null = no cap, 0 = none). */
+  featureAccess?: Partial<FeatureAccessMap>;
+  maxThreadGenerationsPerMonth?: number | null;
+  maxThreadGenerationsLifetime?: number | null;
   featureGates: PlanFeatureGatesView;
   // Connector-credit rate in basis points. 0 means the plan grants none.
   paygCreditPercentBps: number;

@@ -17,6 +17,7 @@ import type {
   SetUserPasswordRequest,
   SetUserPasswordResponse,
 } from '@/types';
+import type { RoleSelection } from '@/types/role-selection.types';
 
 function toStringParams(params: Record<string, unknown>): Record<string, string> {
   const result: Record<string, string> = {};
@@ -84,8 +85,9 @@ export const auditRepository = {
     await apiClient.post(`/users/${userId}/temporary-password`);
   },
 
-  async updateUserRole(userId: string, role: string): Promise<void> {
-    await apiClient.patch(`/users/${userId}/role`, { role });
+  /** `{ role }` for a built-in role, `{ roleId }` for a custom one. Ends the user's sessions. */
+  async updateUserRole(userId: string, selection: RoleSelection): Promise<void> {
+    await apiClient.patch(`/users/${userId}/role`, selection);
   },
 
   async createUser(data: AdminCreateUserRequest): Promise<void> {

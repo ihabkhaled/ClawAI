@@ -3,6 +3,7 @@ import type {
   HighlightAdminOverview,
   HighlightAdminPolicyUpdateRequest,
   HighlightAdminPolicyView,
+  HighlightAdminUserUsage,
   HighlightAdminYoutubeAppUpdateRequest,
   HighlightAdminYoutubeAppView,
 } from '@claw/shared-types';
@@ -40,6 +41,13 @@ export const highlightAdminRepository = {
 
   async rollbackPolicy(version: number): Promise<void> {
     await apiClient.post<unknown>(HIGHLIGHT_API.ADMIN_POLICY_ROLLBACK, { version });
+  },
+
+  async getUserUsage(userId: string): Promise<HighlightAdminUserUsage> {
+    const response = await apiClient.get<HighlightAdminUserUsage>(
+      HIGHLIGHT_API.ADMIN_USER_USAGE(userId),
+    );
+    return response.data;
   },
 
   async getYoutubeApp(): Promise<HighlightAdminYoutubeAppView> {

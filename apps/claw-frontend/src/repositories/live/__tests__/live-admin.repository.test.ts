@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { LiveVisionBilling } from '@/enums/live.enum';
 import { liveAdminRepository } from '@/repositories/live/live-admin.repository';
 import { apiClient } from '@/services/shared/api-client';
 import type { LivePolicyConfig } from '@/types/live-admin.types';
@@ -13,7 +14,7 @@ const CONFIG: LivePolicyConfig = {
   killSwitch: false,
   plans: { free: { freeSecondsPerMonth: 1800, paidMicroUsdPerMinute: 20_000 } },
   defaultPlan: { freeSecondsPerMonth: 1800, paidMicroUsdPerMinute: 20_000 },
-  visionBilling: 'ACTUAL_COST',
+  visionBilling: LiveVisionBilling.ACTUAL_COST,
   graceSeconds: 60,
   maxActiveStreams: 10,
   maxSessionsPerUser: 2,
@@ -43,14 +44,22 @@ describe('liveAdminRepository', () => {
   });
 
   it('omits a blank note (the server requires 1..500 characters when present)', async () => {
-    await liveAdminRepository.savePolicy({ config: CONFIG, note: '   ' });
-    expect(apiClient.put).toHaveBeenCalledWith('/live/admin/policy', { config: CONFIG });
-  });
-
-  it('saves the policy as {config, note} and rolls back by version', async () => {
-    await liveAdminRepository.savePolicy({ config: CONFIG, note: 'raise free minutes' });
+    await liveAdminRepository.savePolicy({ config: CONFIG, note: '   ', baseVersion: 4 });
     expect(apiClient.put).toHaveBeenCalledWith('/live/admin/policy', {
       config: CONFIG,
+      baseVersion: 4,
+    });
+  });
+
+  it('saves {config, baseVersion, note} and rolls back by version', async () => {
+    await liveAdminRepository.savePolicy({
+      config: CONFIG,
+      note: 'raise free minutes',
+      baseVersion: 4,
+    });
+    expect(apiClient.put).toHaveBeenCalledWith('/live/admin/policy', {
+      config: CONFIG,
+      baseVersion: 4,
       note: 'raise free minutes',
     });
     await liveAdminRepository.rollbackPolicy(3);

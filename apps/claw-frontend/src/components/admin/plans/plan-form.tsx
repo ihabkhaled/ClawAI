@@ -18,6 +18,7 @@ import {
 import type { PlanFormProps } from '@/types';
 import { resolvePlanSubmitLabelKey } from '@/utilities';
 
+import { PlanFeatureAccessFields } from './plan-feature-access-fields';
 import { PlanNullableLimitField } from './plan-nullable-limit-field';
 
 export function PlanForm({
@@ -464,6 +465,8 @@ export function PlanForm({
           />
         </div>
       </div>
+
+      <PlanFeatureAccessFields state={state} fieldErrors={fieldErrors} setField={setField} t={t} />
 
       <div className="border-border grid grid-cols-1 gap-3 rounded-lg border p-4">
         <h3 className="text-sm font-semibold">{t('adminPlans.form.featureGates')}</h3>

@@ -22,6 +22,8 @@ export const adminUserEditSchema = z.object({
   firstName: optionalName,
   lastName: optionalName,
   phone: optionalPhone,
+  // A picker value (`enum:USER` or `role:<id>`); sent only when it changes.
+  role: z.string(),
 });
 
 export type AdminUserEditFormValues = z.infer<typeof adminUserEditSchema>;

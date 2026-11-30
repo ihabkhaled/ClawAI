@@ -2,6 +2,8 @@ import type {
   HighlightAdminJobView,
   HighlightAdminOverview,
   HighlightAdminYoutubeAppView,
+  HighlightYoutubeAppRequirement,
+  HighlightYoutubeAppState,
   HighlightPlanPolicy,
   HighlightPlatformModelRef,
   HighlightPolicyConfig,
@@ -57,6 +59,8 @@ export type HighlightPolicyRow = {
   value: string;
   isInvalid: boolean;
   isOptional: boolean;
+  /** A default shown while nothing is stored (optional settings only). */
+  placeholder?: string;
   problem: HighlightPolicyProblem | null;
 };
 
@@ -74,6 +78,11 @@ export type UseAdminHighlightPolicyResult = {
   version: number | null;
   config: HighlightPolicyConfig | null;
   globalRows: HighlightPolicyRow[];
+  addedRows: HighlightPolicyRow[];
+  /** Plan slugs that have their own limits row. */
+  planSlugs: string[];
+  /** Adds a plan's own limits row, copied from the default plan and enabled. */
+  addPlan: (slug: string) => void;
   plans: HighlightPolicyPlanSection[];
   deniedPlatforms: string;
   note: string;
@@ -109,6 +118,10 @@ export type UseAdminHighlightJobsResult = {
 
 export type UseAdminHighlightYoutubeResult = {
   view: HighlightAdminYoutubeAppView | null;
+  /** Null until the view is read. */
+  state: HighlightYoutubeAppState | null;
+  isConfigured: boolean;
+  missing: HighlightYoutubeAppRequirement[];
   isLoading: boolean;
   isError: boolean;
   clientId: string;
@@ -163,6 +176,8 @@ export type AdminHighlightChainProps = {
   t: TranslateFunction;
 };
 
+export type AdminHighlightYoutubeStepsProps = { t: TranslateFunction };
+
 export type AdminHighlightYoutubeProps = {
   youtube: UseAdminHighlightYoutubeResult;
   t: TranslateFunction;
@@ -173,5 +188,6 @@ export type HighlightPolicyEditors = {
   setSwitch: UseAdminHighlightPolicyResult['setSwitch'];
   setPlanEnabled: UseAdminHighlightPolicyResult['setPlanEnabled'];
   setDeniedPlatforms: UseAdminHighlightPolicyResult['setDeniedPlatforms'];
+  addPlan: UseAdminHighlightPolicyResult['addPlan'];
   setChain: UseAdminHighlightPolicyResult['setChain'];
 };

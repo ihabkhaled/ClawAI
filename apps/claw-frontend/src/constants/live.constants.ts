@@ -2,6 +2,8 @@ import {
   LiveCaptureError,
   LiveCaptureSource,
   LiveCaptureState,
+  LiveContextBriefField,
+  LiveVisionBilling,
   LiveExportFormat,
   LiveFeedEventKind,
   LiveHighlightType,
@@ -13,7 +15,11 @@ import {
   LiveStatusTone,
 } from '@/enums/live.enum';
 import { ResolvedTheme } from '@/enums/theme.enum';
-import type { LiveServerPullPlatform } from '@/types/live-admin.types';
+import type {
+  LiveContextBrief,
+  LiveContextBriefFieldOption,
+  LiveServerPullPlatform,
+} from '@/types/live-admin.types';
 import type {
   LiveCaptureCopy,
   LiveCaptureMachine,
@@ -29,6 +35,7 @@ import type {
 
 /** Every path the live-service exposes to the browser (architecture doc section 9). */
 export const LIVE_API = {
+  CONFIG: '/live/config',
   RESOLVE: '/live/sources/resolve',
   SESSIONS: '/live/sessions',
   SESSION: (id: string): string => `/live/sessions/${id}`,
@@ -49,6 +56,8 @@ export const LIVE_API = {
   ADMIN_STOP_RUN: (id: string): string => `/live/admin/runs/${id}/stop`,
   ADMIN_POLICY: '/live/admin/policy',
   ADMIN_POLICY_ROLLBACK: '/live/admin/policy/rollback',
+  ADMIN_USER_USAGE: (userId: string): string =>
+    `/live/admin/users/${encodeURIComponent(userId)}/usage`,
 } as const;
 
 /** Heartbeat cadence; the server detaches a viewer after 30 s of silence. */
@@ -304,6 +313,10 @@ export const LIVE_EMPTY_PLAYBACK: LivePlaybackSnapshot = {
 
 /** The numeric fields of the admin policy form, in display order. */
 export const LIVE_POLICY_NUMBER_FIELDS: ReadonlyArray<LivePolicyNumberFieldOption> = [
+  {
+    field: LivePolicyNumberField.RECORDED_VIDEO_MAX_MINUTES,
+    labelKey: 'featureAccess.liveAdmin.recordedVideoMax',
+  },
   { field: LivePolicyNumberField.GRACE_SECONDS, labelKey: 'live.admin.graceSeconds' },
   { field: LivePolicyNumberField.MAX_ACTIVE_STREAMS, labelKey: 'live.admin.maxActiveStreams' },
   { field: LivePolicyNumberField.MAX_SESSIONS_PER_USER, labelKey: 'live.admin.maxSessionsPerUser' },
@@ -523,6 +536,34 @@ export const LIVE_SERVER_PULL_UNAVAILABLE_REASON = 'SERVER_PULL_UNAVAILABLE';
  * Every platform server pull may read (mirrors claw-live-service): all but Discord, which has no
  * public link. The admin switch stores this whole list when on and `[]` when off.
  */
+/** Live-service defaults for fields an older policy version does not carry. */
+export const LIVE_RECORDED_VIDEO_DEFAULT_SECONDS = 10_800;
+export const LIVE_CONTEXT_BRIEF_DEFAULTS: LiveContextBrief = {
+  enabled: true,
+  maxKeywords: 300,
+  maxQueries: 12,
+  researchDepth: 3,
+  refreshSeconds: 900,
+  minTranscriptChars: 600,
+};
+export const LIVE_RECORDED_VIDEO_MAX_MINUTES = 720;
+export const LIVE_PLAN_CONCURRENT_SESSIONS_LIMIT = 100;
+export const LIVE_TWITCH_CLIENT_ID_PATTERN = /^[\dA-Za-z]{0,64}$/u;
+
+/** Ranges of `contextBrief.*` (live-service's policy schema). */
+export const LIVE_CONTEXT_BRIEF_FIELDS: ReadonlyArray<LiveContextBriefFieldOption> = [
+  { field: LiveContextBriefField.MAX_KEYWORDS, min: 20, max: 500 },
+  { field: LiveContextBriefField.MAX_QUERIES, min: 1, max: 12 },
+  { field: LiveContextBriefField.RESEARCH_DEPTH, min: 0, max: 5 },
+  { field: LiveContextBriefField.REFRESH_SECONDS, min: 300, max: 7200 },
+  { field: LiveContextBriefField.MIN_TRANSCRIPT_CHARS, min: 100, max: 20_000 },
+];
+
+export const LIVE_VISION_BILLING_LABEL_KEYS: Readonly<Record<LiveVisionBilling, string>> = {
+  [LiveVisionBilling.ACTUAL_COST]: 'featureAccess.liveAdmin.visionActualCost',
+  [LiveVisionBilling.INCLUDED]: 'featureAccess.liveAdmin.visionIncluded',
+};
+
 export const LIVE_SERVER_PULL_PLATFORMS: ReadonlyArray<LiveServerPullPlatform> = [
   LivePlatform.YOUTUBE,
   LivePlatform.TWITCH,

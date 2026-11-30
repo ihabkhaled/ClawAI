@@ -103,6 +103,10 @@ export const THREAD_GENERATION_CODE_KEYS: Readonly<Record<string, string>> = {
 export const THREAD_START_ERROR_KEYS: Readonly<Record<string, string>> = {
   THREAD_GENERATION_NOT_PERMITTED: 'notPermitted',
   THREAD_GENERATION_NOT_IN_PLAN: 'notInPlan',
+  FEATURE_NOT_PERMITTED: 'featureNotPermitted',
+  FEATURE_NOT_IN_PLAN: 'featureNotInPlan',
+  FEATURE_PLATFORM_CLOSED: 'featureClosed',
+  FEATURE_ACCESS_UNAVAILABLE: 'accessUnavailable',
   MODEL_NOT_ALLOWED_FOR_PLAN: 'modelNotAllowedForPlan',
   THREAD_MODEL_UNKNOWN: 'modelUnknown',
   THREAD_SPEND_CAP_TOO_LOW: 'spendCapTooLow',

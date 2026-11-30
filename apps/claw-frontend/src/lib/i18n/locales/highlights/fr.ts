@@ -107,7 +107,8 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     rightsHint: 'Nécessaire uniquement pour l’envoi. Le téléchargement fonctionne sans.',
     youtubeSource:
       'Cette vidéo vient de YouTube : ses extraits n’y sont jamais renvoyés. Vous pouvez les télécharger.',
-    youtubeNotConfigured: 'L’envoi vers YouTube n’est pas encore configuré sur ce serveur.',
+    youtubeNotConfigured:
+      'L’envoi vers YouTube arrive bientôt : il attend sa configuration. En attendant, téléchargez vos extraits et envoyez-les vous-même.',
     youtubeDisabled: 'L’envoi vers YouTube est désactivé pour le moment.',
     needsAccount: 'Choisissez une chaîne YouTube connectée.',
     needsRights: 'Confirmez vos droits sur la vidéo pour l’envoyer.',

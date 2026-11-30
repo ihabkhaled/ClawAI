@@ -1,3 +1,4 @@
+import { ProductFeature } from '@claw/shared-types';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -5,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ThreadPublicationStatus } from '@/enums/thread-publication-status.enum';
 import { ApiClientError } from '@/services/shared/api-client';
+import { allowedFeatureAccess } from '@/test/fixtures/feature-access.fixture';
 import type {
   ThreadGenerationState,
   ThreadPublicationDetailController,
@@ -56,6 +58,7 @@ function makeDetail(
 ): ThreadPublicationDetailController {
   return {
     publicationId: 'pub-1',
+    access: allowedFeatureAccess(ProductFeature.THREAD_GENERATION),
     selectedPublication: undefined,
     generation: {
       isFetching: false,

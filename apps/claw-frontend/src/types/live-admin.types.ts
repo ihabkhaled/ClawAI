@@ -1,5 +1,9 @@
+import type { FeatureDenialReason } from '@claw/shared-types';
+
 import type { LiveModelChainDirection, LiveModelChainKind } from '@/enums/live-model-chain.enum';
 import type {
+  LiveContextBriefField,
+  LiveVisionBilling,
   LivePlatform,
   LivePlanField,
   LivePolicyFlag,
@@ -15,6 +19,19 @@ import type { TranslateFunction } from '@/types/i18n.types';
 export type LivePlanPolicy = {
   freeSecondsPerMonth: number;
   paidMicroUsdPerMinute: number;
+  /** Longest recorded video this plan may play along with, in seconds (0 = none). */
+  recordedVideoMaxSeconds?: number;
+  /** Live sessions one user of this plan may run at once. */
+  maxConcurrentSessions?: number;
+};
+
+export type LiveContextBrief = {
+  enabled: boolean;
+  maxKeywords: number;
+  maxQueries: number;
+  researchDepth: number;
+  refreshSeconds: number;
+  minTranscriptChars: number;
 };
 
 export type LiveModelRef = { connector: string; model: string; style: string };
@@ -25,7 +42,7 @@ export type LivePolicyConfig = {
   killSwitch: boolean;
   plans: Record<string, LivePlanPolicy>;
   defaultPlan: LivePlanPolicy;
-  visionBilling: string;
+  visionBilling: LiveVisionBilling;
   graceSeconds: number;
   maxActiveStreams: number;
   maxSessionsPerUser: number;
@@ -38,8 +55,12 @@ export type LivePolicyConfig = {
   councilModelChain?: LiveModelRef[];
   /** Platforms ClawAI's server reads itself (all but Discord). Absent on a version saved before it existed. */
   serverPullPlatforms?: LiveServerPullPlatform[];
-  /** Longest recorded video the server plays along, in seconds (0 = off). Kept as loaded; absent = 3 hours. */
+  /** Longest recorded video the server plays along, in seconds (0 = off). Absent = 3 hours. */
   recordedVideoMaxSeconds?: number;
+  /** The research-backed context card. Absent on an older version = the server's defaults. */
+  contextBrief?: LiveContextBrief;
+  /** Twitch's public web-player client id. Absent or blank = the server's own value. */
+  twitchClientId?: string;
 };
 
 /** A platform server pull may read: every platform but Discord (no public link). */
@@ -62,7 +83,26 @@ export type LiveAdminPolicy = {
 };
 
 /** `note` is omitted when blank: the server requires 1..500 characters when present. */
-export type LiveAdminSavePolicyInput = { config: LivePolicyConfig; note: string };
+export type LiveAdminSavePolicyInput = {
+  config: LivePolicyConfig;
+  note: string;
+  /** The version the editor started from; a newer one makes the save a 409. */
+  baseVersion: number;
+};
+
+/** `GET /live/admin/users/:userId/usage`. `planKnown` false: the plan fields are null. */
+export type LiveAdminUserUsage = {
+  userId: string;
+  planKnown: boolean;
+  planSlug: string | null;
+  accessAllowed: boolean | null;
+  reason: FeatureDenialReason | null;
+  limits: Required<LivePlanPolicy> | null;
+  openSessions: number;
+  month: string;
+  chargedMicroUsdThisMonth: number;
+  months: Array<{ month: string; freeSecondsUsed: number; paidSeconds: number }>;
+};
 
 export type LiveAdminRun = {
   runId: string;
@@ -121,13 +161,30 @@ export type LiveAdminOverview = {
 /** `POST /admin/runs/:runId/stop` response. */
 export type LiveAdminRunStop = { runId: string; status: LiveRunStatus };
 
-export type LivePlanFormRow = { plan: string; freeMinutes: string; paidUsdPerMinute: string };
+export type LiveContextBriefFieldOption = {
+  field: LiveContextBriefField;
+  min: number;
+  max: number;
+};
+
+export type LivePlanFormRow = {
+  plan: string;
+  freeMinutes: string;
+  paidUsdPerMinute: string;
+  recordedVideoMinutes: string;
+  concurrentSessions: string;
+};
 
 /** What the admin edits: minutes instead of seconds, dollars instead of micro-USD, text for numbers. */
 export type LivePolicyFormValues = {
   featureEnabled: boolean;
   killSwitch: boolean;
-  serverPull: boolean;
+  serverPullPlatforms: LiveServerPullPlatform[];
+  visionBilling: LiveVisionBilling;
+  twitchClientId: string;
+  recordedVideoMaxMinutes: string;
+  contextBriefEnabled: boolean;
+  contextBrief: Record<LiveContextBriefField, string>;
   plans: LivePlanFormRow[];
   defaultPlan: LivePlanFormRow;
   graceSeconds: string;
@@ -143,7 +200,16 @@ export type LivePolicyFormValues = {
 /** `config` when every field is valid, else the first invalid field (`plans.<plan>.<field>` for a plan row). */
 export type LivePolicyFormResult = { config: LivePolicyConfig | null; invalidField: string | null };
 
-export type UseAdminLivePolicyFormResult = {
+export type LivePolicyExtraActions = {
+  /** Adds a plan's own limits row, copied from the default plan row. */
+  addPlan: (slug: string) => void;
+  toggleServerPullPlatform: (platform: LiveServerPullPlatform, isOn: boolean) => void;
+  setVisionBilling: (value: string) => void;
+  setTwitchClientId: (value: string) => void;
+  setContextBrief: (field: LiveContextBriefField, value: string) => void;
+};
+
+export type UseAdminLivePolicyFormResult = LivePolicyExtraActions & {
   values: LivePolicyFormValues | null;
   invalidField: string | null;
   setFlag: (field: LivePolicyFlag, value: boolean) => void;
@@ -163,6 +229,9 @@ export type UseAdminLivePolicyResult = {
   form: UseAdminLivePolicyFormResult;
   isSaving: boolean;
   save: () => void;
+  /** Someone saved a newer version first: the edits are kept until the admin reloads. */
+  hasConflict: boolean;
+  reload: () => void;
   rollbackVersion: number | null;
   isRollingBack: boolean;
   askRollback: (version: number | null) => void;
@@ -187,7 +256,14 @@ export type UseAdminLiveResult = UseAdminLivePolicyResult &
 
 export type AdminLiveSectionProps = { controller: UseAdminLiveResult };
 
+export type AdminLivePolicyPartProps = {
+  values: LivePolicyFormValues;
+  form: UseAdminLivePolicyFormResult;
+  t: TranslateFunction;
+};
+
 export type AdminLiveNumberFieldProps = {
+  placeholder?: string;
   id: string;
   label: string;
   value: string;

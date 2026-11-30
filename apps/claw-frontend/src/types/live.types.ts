@@ -1,5 +1,7 @@
+import type { FeatureDenialReason } from '@claw/shared-types';
 import type { RefObject } from 'react';
 
+import type { FeaturePageView } from '@/enums/feature-access-status.enum';
 import type {
   LiveCapability,
   LiveCaptionPlacement,
@@ -24,6 +26,7 @@ import type {
 } from '@/enums/live.enum';
 import type { ResolvedTheme } from '@/enums/theme.enum';
 import type { ModelPickerGroup } from '@/types/component.types';
+import type { FeatureAccessView } from '@/types/feature-access.types';
 import type { TranslateFunction } from '@/types/i18n.types';
 
 // ─── API contract (architecture doc section 9). Field names mirror the backend. ─────
@@ -110,6 +113,8 @@ export type LiveHeartbeatInput = {
 };
 
 export type LiveHeartbeatResult = {
+  /** Only on the beat that detaches because access was lost (ADR-242). */
+  accessReason?: FeatureDenialReason;
   state: LiveSessionState;
   statusCode: LiveStatusCode;
   usage: LiveSessionUsage;
@@ -131,6 +136,14 @@ export type LiveSessionStateView = {
 };
 
 /** `GET /usage`: this month's free seconds and the active policy's price (no session state). */
+/** `GET /live/config`. `limits` is null for a denied account. */
+export type LiveConfig = {
+  featureAvailable: boolean;
+  accessAllowed: boolean;
+  reason: FeatureDenialReason | null;
+  limits: { recordedVideoMaxSeconds: number; maxConcurrentSessions: number } | null;
+};
+
 export type LiveUsage = {
   month: string;
   freeSecondsTotal: number;
@@ -452,6 +465,9 @@ export type UseLivePageResult = {
   openDetail: (id: string) => void;
   closeDetail: () => void;
   summary: UseLiveSummaryStartResult;
+  /** Feature access (ADR-242): new work follows it, history stays open. */
+  access: FeatureAccessView;
+  view: FeaturePageView;
 };
 
 /** The "Summarize video" estimate dialog: open while `estimate` is not null. */
@@ -634,6 +650,13 @@ export type LiveSourceNoticeProps = {
   t: TranslateFunction;
 };
 
+export type UseLiveConfigResult = {
+  config: LiveConfig | null;
+  isLoading: boolean;
+  isError: boolean;
+  retry: () => void;
+};
+
 export type LiveUsageCardProps = {
   usage: UseLiveUsageResult;
   t: TranslateFunction;
@@ -659,6 +682,8 @@ export type LiveHistoryRowProps = {
 };
 
 export type LiveHistoryDetailDialogProps = {
+  /** "Enhance" is new work: offered only while Live access allows it. */
+  canEnhance: boolean;
   sessionId: string | null;
   /** A summary's video start: card times are shown as offsets from it, like the live modal. */
   clockOrigin: number | null;

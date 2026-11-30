@@ -116,6 +116,8 @@ export interface AdminUser {
   email: string;
   username: string;
   role: string;
+  /** The assigned role row. It differs from `role` for a custom role (enum USER). */
+  roleId: string | null;
   status: string;
   createdAt: string;
   activePlanId: string | null;

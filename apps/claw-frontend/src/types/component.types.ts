@@ -56,6 +56,7 @@ import type {
   PublicChatShareAsset,
   PublicChatShareMessage,
 } from '@/types/chat-share.types';
+import type { FeatureUpgradeDialogProps } from '@/types/feature-access.types';
 import type { TranslationDictionary, TranslateFunction } from '@/types/i18n.types';
 import type { ShortenedTableLabels } from '@/types/markdown-table.types';
 import type {
@@ -63,6 +64,7 @@ import type {
   ResearchOptions,
   SanitizedResearchProvider,
 } from '@/types/research.types';
+import type { RoleOption, RoleSelection } from '@/types/role-selection.types';
 import type { ThreadCreateDialogProps } from '@/types/thread-publication.types';
 
 import type {
@@ -617,7 +619,7 @@ export type UserTableProps = {
    */
   actor: AdminUserActor | null;
   pendingId: string | null;
-  onChangeRole: (userId: string, role: string) => void;
+  onChangeRole: (userId: string, selection: RoleSelection) => void;
   onDeactivate: (userId: string) => void;
   onReactivate: (userId: string) => void;
   onActivate: (userId: string) => void;
@@ -638,6 +640,17 @@ export type UserTableProps = {
   isUpdateUserPending: boolean;
   isTemporaryPasswordPending: boolean;
   security: UserSecurityHandlers;
+};
+
+export type RoleSelectProps = {
+  id: string;
+  label: string;
+  value: string;
+  options: RoleOption[];
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  className?: string;
+  t: TranslateFunction;
 };
 
 export type TemporaryPasswordDialogProps = {
@@ -1097,6 +1110,11 @@ export type ChatThreadHeaderMenuProps = {
   exportLabel: string;
   onExport: () => void;
   canExport: boolean;
+  /** False removes the entry: Thread creation is hidden for this account (ADR-242). */
+  showTurnIntoThread: boolean;
+  /** The plan locks it: the entry stays and opens the upgrade offer. */
+  isTurnIntoThreadLocked: boolean;
+  turnIntoThreadLockedHint: string;
   turnIntoThreadLabel: string;
   onTurnIntoThread: () => void;
   settingsLabel: string;
@@ -1805,7 +1823,7 @@ export type UsersContentProps = {
   plans: PlanView[];
   actor: AdminUserActor | null;
   pendingId: string | null;
-  onChangeRole: (userId: string, role: string) => void;
+  onChangeRole: (userId: string, selection: RoleSelection) => void;
   onDeactivate: (userId: string) => void;
   onReactivate: (userId: string) => void;
   onActivate: (userId: string) => void;
@@ -2025,6 +2043,7 @@ export type ParallelMessageGroupProps = {
 // ─── Parallel Compare component props ─────────────────────────────────────────
 
 export type ParallelModelSelectorProps = {
+  localOnly?: boolean;
   selectedModels: ParallelModelTarget[];
   onToggleModel: (provider: string, model: string, checked: boolean) => void;
   selectionError: string | null;
@@ -2142,6 +2161,8 @@ export type ConsensusMetadataProps = {
 };
 
 export type InThreadComparePanelProps = {
+  /** A local-only or privacy-first thread: only models on this server are offered. */
+  localOnly: boolean;
   /** The thread Compare runs in; its context packs and memory apply, so chat's Context button is here too. */
   threadId: string;
   open: boolean;
@@ -2258,6 +2279,7 @@ export type ChatThreadShellProps = {
   shareDialogProps: ShareChatDialogProps;
   /** "Turn into a public Thread" modal, opened from the header menu. */
   threadCreateDialogProps: ThreadCreateDialogProps;
+  threadUpgradeDialogProps: FeatureUpgradeDialogProps;
   // In-thread compare dialog (mounted when canCompare; its own `open` prop
   // gates visibility). Mutually exclusive with the quality/settings dialogs.
   inThreadComparePanelProps: InThreadComparePanelProps;

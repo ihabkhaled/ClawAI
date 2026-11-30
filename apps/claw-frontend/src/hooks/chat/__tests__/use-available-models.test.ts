@@ -5,6 +5,14 @@ import { ModelCapabilityBadge } from '@/enums/model-capability-badge.enum';
 import { useAvailableModels } from '@/hooks/chat/use-available-models';
 import type { ConnectorModel } from '@/types';
 
+vi.mock('@/hooks/chat/use-local-model-availability', () => ({
+  useLocalModelAvailability: () => ({ availability: null, isLoading: false }),
+}));
+
+vi.mock('@/hooks/feature-access/use-feature-access', async () => ({
+  useFeatureAccess: (await import('@/test/fixtures/feature-access.fixture')).allowedFeatureAccess,
+}));
+
 const mockUseAllModels = vi.fn();
 const mockUseLocalModels = vi.fn();
 const mockUseFrontierCatalog = vi.fn();

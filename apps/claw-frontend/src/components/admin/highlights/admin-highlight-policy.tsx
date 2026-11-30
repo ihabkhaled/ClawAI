@@ -97,6 +97,15 @@ export function AdminHighlightPolicy({
           ))}
           <h3 className="text-sm font-semibold">{t('highlights.admin.limitsTitle')}</h3>
           <AdminHighlightPolicyRows rows={policy.globalRows} onChange={policy.setText} t={t} />
+          <div className="flex flex-col gap-2" data-testid="admin-highlight-added-settings">
+            <h3 className="text-sm font-semibold">
+              {t('featureAccess.highlightAdmin.freeAndProbesTitle')}
+            </h3>
+            <p className="text-muted-foreground text-xs">
+              {t('featureAccess.highlightAdmin.rollbackWarning')}
+            </p>
+            <AdminHighlightPolicyRows rows={policy.addedRows} onChange={policy.setText} t={t} />
+          </div>
           <AdminHighlightModelChain
             chain={HighlightPolicyChain.VISION}
             titleKey="highlights.admin.visionChain"

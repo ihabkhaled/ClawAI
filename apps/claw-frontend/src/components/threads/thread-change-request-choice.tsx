@@ -16,7 +16,27 @@ export function ThreadChangeRequestChoice({
   revisionSource,
 }: ThreadChangeRequestChoiceProps): ReactElement {
   const { t } = useTranslation();
-  const { resolve, form, beginAcceptance, cancelAcceptance } = controller;
+  const { resolve, form, beginAcceptance, cancelAcceptance, canStartRevision } = controller;
+
+  if (!canStartRevision) {
+    // Accepting needs a new version of the article, which is new work (ADR-242).
+    return (
+      <div className="border-border bg-muted/30 flex flex-col gap-3 rounded-lg border p-3">
+        <p className="text-sm" role="status">
+          {t('featureAccess.threads.revisionUnavailable')}
+        </p>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={cancelAcceptance}
+          className="w-full sm:w-auto sm:self-start"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+          {t('common.cancel')}
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="border-border bg-muted/30 flex flex-col gap-3 rounded-lg border p-3">

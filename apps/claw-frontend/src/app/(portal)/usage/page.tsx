@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { ReactElement } from 'react';
 
+import { FeatureUsageCard } from '@/components/account/feature-usage-card';
 import { MyUsageByClientCard } from '@/components/account/my-usage-by-client-card';
 import { UsageMeter } from '@/components/account/usage-meter';
 import { PageHeader } from '@/components/common/page-header';
@@ -12,8 +13,18 @@ import { ROUTES } from '@/constants/routes.constants';
 import { useUsagePage } from '@/hooks/plans/use-usage-page';
 
 export default function UsagePage(): ReactElement {
-  const { t, locale, entitlements, wallet, isLoading, isError, error, onRetry, clientUsage } =
-    useUsagePage();
+  const {
+    t,
+    locale,
+    entitlements,
+    wallet,
+    isLoading,
+    isError,
+    error,
+    onRetry,
+    clientUsage,
+    featureUsage,
+  } = useUsagePage();
 
   return (
     <div className="flex flex-col gap-6 p-6">
@@ -62,6 +73,8 @@ export default function UsagePage(): ReactElement {
           </CardContent>
         </Card>
       ) : null}
+
+      <FeatureUsageCard {...featureUsage} t={t} />
 
       <MyUsageByClientCard usage={clientUsage} t={t} />
     </div>

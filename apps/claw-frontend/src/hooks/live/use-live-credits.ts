@@ -27,7 +27,7 @@ export function useLiveCredits(sessionId: string): UseLiveCreditsResult {
       void client.invalidateQueries({ queryKey: queryKeys.live.usage() });
       showToast.success({ description: t('live.credits.approved') });
     },
-    onError: (error: Error) => showToast.apiError(error, t('live.credits.error')),
+    onError: (error: Error) => showToast.apiError(error, t('live.credits.error'), { translate: t }),
   });
   const approve = useCallback((): void => {
     if (cap !== undefined) {

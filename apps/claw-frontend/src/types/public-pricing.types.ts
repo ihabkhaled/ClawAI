@@ -1,3 +1,5 @@
+import type { FeatureAccessMap } from '@claw/shared-types';
+
 import type { BillingInterval } from '@/enums/billing.enum';
 import type { EntitlementFeatureGates } from '@/types/plan.types';
 
@@ -74,6 +76,11 @@ type PublicPlanCoreFields = {
   maxContextPacks: number | null;
   maxMemoryItems: number | null;
   featureGates?: EntitlementFeatureGates;
+  /** Per-plan state of each product feature (ADR-242). An older service sends none. */
+  featureAccess?: Partial<FeatureAccessMap>;
+  /** Thread creations per month and for the life of the account. null = no cap, 0 = none. */
+  maxThreadGenerationsPerMonth?: number | null;
+  maxThreadGenerationsLifetime?: number | null;
   prices: readonly PublicPlanPrice[];
   features: readonly PublicPlanFeature[];
 };

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { POLICY_FORM_DEFAULTS } from '@/constants';
 import type { RoutingMode } from '@/enums';
+import { useRoutingModeOptions } from '@/hooks/routing/use-routing-mode-options';
 import { createRoutingPolicySchema } from '@/lib/validation/routing.schema';
 import type { FormFieldErrors, PolicyFormStateParams, PolicyFormStateReturn } from '@/types';
 import { formatPolicyWeightsJson, parsePolicyWeightsJson } from '@/utilities';
@@ -68,7 +69,10 @@ export function usePolicyFormState({
   const pendingLabel = isEditing ? 'Saving...' : 'Creating...';
   const submitLabel = isEditing ? 'Save Changes' : 'Create Policy';
 
+  const routingModeOptions = useRoutingModeOptions(routingMode);
+
   return {
+    routingModeOptions,
     name,
     setName,
     routingMode,

@@ -4,6 +4,7 @@ import { DisplayRoundingPolicy } from '@claw/shared-types';
 import Link from 'next/link';
 
 import { PlanFeatureGates } from '@/components/account/plan-feature-gates';
+import { PlanFeatureRowList } from '@/components/feature-access/plan-feature-rows';
 import { buttonVariants } from '@/components/ui/button';
 import { ROUTES } from '@/constants';
 import { CHECKOUT_URL_INTERVAL_PARAM } from '@/constants/billing.constants';
@@ -14,6 +15,7 @@ import type { PublicPlanCardProps } from '@/types/public-pricing.types';
 import { computeIntervalDiscountPercent } from '@/utilities/billing.utility';
 import { formatCreditRatePercent, microUsdToMinor } from '@/utilities/credit.utility';
 import { localizeHref } from '@/utilities/locale.utility';
+import { planFeatureRows } from '@/utilities/plan-feature-rows.utility';
 import {
   formatPlanQuota,
   resolvePlanMonthlyCreditMicroUsd,
@@ -190,6 +192,14 @@ export function PlanTierCard({ plan, interval }: PublicPlanCardProps): React.Rea
       </dl>
 
       <div className="border-border/60 mt-6 space-y-2 border-t pt-5">
+        <PlanFeatureRowList
+          rows={planFeatureRows({
+            featureAccess: plan.featureAccess,
+            maxThreadGenerationsPerMonth: plan.maxThreadGenerationsPerMonth,
+            maxThreadGenerationsLifetime: plan.maxThreadGenerationsLifetime,
+          })}
+          t={t}
+        />
         <PlanFeatureGates featureGates={plan.featureGates} t={t} />
       </div>
 

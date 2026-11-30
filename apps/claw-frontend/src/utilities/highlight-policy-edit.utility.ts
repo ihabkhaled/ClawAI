@@ -37,6 +37,21 @@ export function highlightPolicyEditors(
         texts: { ...draft.texts, [HIGHLIGHT_DENIED_PLATFORMS_PATH]: value },
         config: { ...draft.config, deniedPlatforms: parseHighlightPlatformList(value) },
       })),
+    addPlan: (slug) =>
+      change((draft) =>
+        draft.config.plans[slug] === undefined
+          ? {
+              ...draft,
+              config: {
+                ...draft.config,
+                plans: {
+                  ...draft.config.plans,
+                  [slug]: { ...draft.config.defaultPlan, enabled: true },
+                },
+              },
+            }
+          : draft,
+      ),
     setChain: (chain, refs) =>
       change((draft) => ({
         ...draft,

@@ -37,10 +37,10 @@ describe('useAdminUserMutations', () => {
     vi.mocked(auditRepository.updateUserRole).mockResolvedValue(undefined);
     const { result } = renderHook(() => useAdminUserMutations(), { wrapper: createWrapper() });
     const userId = 'user-123';
-    const role = 'admin';
+    const selection = { roleId: 'role-support' };
 
     act(() => {
-      result.current.handleChangeRole(userId, role);
+      result.current.handleChangeRole(userId, selection);
     });
 
     expect(result.current.actionPending).toBe(userId);
@@ -50,7 +50,7 @@ describe('useAdminUserMutations', () => {
       expect(result.current.actionPending).toBeNull();
     });
 
-    expect(auditRepository.updateUserRole).toHaveBeenCalledWith(userId, role);
+    expect(auditRepository.updateUserRole).toHaveBeenCalledWith(userId, selection);
     expect(showToast.success).toHaveBeenCalled();
   });
 

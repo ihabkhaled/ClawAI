@@ -13,6 +13,7 @@ export type RoutingPlaygroundFormState = {
 };
 
 export type RoutingPlaygroundPageReturn = {
+  routingModeOptions: RoutingMode[];
   activeTab: RoutingPlaygroundTab;
   setActiveTab: (tab: RoutingPlaygroundTab) => void;
   message: string;

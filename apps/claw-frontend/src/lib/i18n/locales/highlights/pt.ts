@@ -104,7 +104,8 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     rightsHint: 'Exigido só para enviar. Dá para baixar os cortes sem isso.',
     youtubeSource:
       'Este vídeo vem do YouTube, então seus cortes nunca são reenviados. Você pode baixá-los.',
-    youtubeNotConfigured: 'O envio ao YouTube ainda não está configurado neste servidor.',
+    youtubeNotConfigured:
+      'O envio ao YouTube chega em breve: aguarda configuração. Por enquanto, baixe os clipes e envie você mesmo.',
     youtubeDisabled: 'O envio ao YouTube está desligado no momento.',
     needsAccount: 'Escolha um canal do YouTube conectado.',
     needsRights: 'Confirme seus direitos sobre o vídeo para enviar.',

@@ -12,6 +12,7 @@ import type {
 
 import type { HighlightDeclarationAnswer, HighlightPublishBlocker } from '@/enums/highlight.enum';
 import type { TranslateFunction } from '@/types';
+import type { FeatureAccessView } from '@/types/feature-access.types';
 import type {
   HighlightPublishDialogInput,
   HighlightPublishForm,
@@ -23,6 +24,13 @@ import type {
 
 export type HighlightGateNoticeProps = {
   config: HighlightConfigResponse;
+  t: TranslateFunction;
+};
+
+export type HighlightAccessNoticeProps = {
+  access: FeatureAccessView;
+  config: HighlightConfigResponse | null;
+  hasContent: boolean;
   t: TranslateFunction;
 };
 
@@ -85,6 +93,8 @@ export type HighlightClipGridProps = { page: UseHighlightJobPageResult; job: Hig
 export type HighlightClipCardProps = {
   clip: HighlightClipView;
   canUpload: boolean;
+  /** False hides retry and the visibility choice (ADR-242). */
+  allowNewWork: boolean;
   isPlaying: boolean;
   onPlay: (clipId: string | null) => void;
   onUpload: (clipId: string) => void;
@@ -104,7 +114,10 @@ export type HighlightCopyFieldProps = {
 
 export type HighlightCopyButtonProps = { text: string; label: string; copiedLabel: string };
 
-export type HighlightPublicationRowProps = { publication: HighlightPublicationView };
+export type HighlightPublicationRowProps = {
+  allowNewWork: boolean;
+  publication: HighlightPublicationView;
+};
 
 export type HighlightPublishDialogProps = HighlightPublishDialogInput;
 
@@ -124,6 +137,7 @@ export type HighlightApprovalFieldProps = {
 };
 
 export type HighlightPublicationVisibilityProps = {
+  canChange: boolean;
   publication: HighlightPublicationView;
   onChange: (visibility: HighlightVisibility) => void;
   t: TranslateFunction;

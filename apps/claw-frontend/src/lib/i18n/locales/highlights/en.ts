@@ -99,7 +99,8 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     rightsHint: 'Required only for uploading. You can download your clips without it.',
     youtubeSource:
       'This video comes from YouTube, so its clips are never uploaded back. You can download them.',
-    youtubeNotConfigured: 'YouTube upload is not set up on this server yet.',
+    youtubeNotConfigured:
+      'YouTube upload is coming soon: it is waiting for setup. Download your clips and upload them yourself for now.',
     youtubeDisabled: 'YouTube upload is switched off right now.',
     needsAccount: 'Choose a connected YouTube channel.',
     needsRights: 'Confirm your rights to the video to upload.',

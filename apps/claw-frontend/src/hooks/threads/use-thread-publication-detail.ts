@@ -1,3 +1,4 @@
+import { ProductFeature } from '@claw/shared-types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -7,6 +8,7 @@ import {
 } from '@/constants/thread-publication.constants';
 import { ThreadPublicationExportFormat } from '@/enums/thread-publication-export-format.enum';
 import { ThreadRevisionField } from '@/enums/thread-revision-field.enum';
+import { useFeatureAccess } from '@/hooks/feature-access/use-feature-access';
 import { useThreadEditorFocus } from '@/hooks/threads/use-thread-editor-focus';
 import { useThreadPublications } from '@/hooks/threads/use-thread-publications';
 import { useTranslation } from '@/lib/i18n';
@@ -36,6 +38,7 @@ export function useThreadPublicationDetail(
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { data: publications = [] } = useThreadPublications();
+  const access = useFeatureAccess(ProductFeature.THREAD_GENERATION);
   const [editingRevision, setEditingRevision] = useState(false);
   const [editorSuggestion, setEditorSuggestion] = useState<ThreadEditorSuggestion | null>(null);
   useThreadEditorFocus(editingRevision);
@@ -208,6 +211,7 @@ export function useThreadPublicationDetail(
   }
 
   return {
+    access,
     publicationId,
     selectedPublication,
     generation,

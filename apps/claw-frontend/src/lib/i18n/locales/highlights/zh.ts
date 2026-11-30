@@ -92,7 +92,7 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     rightsLabel: '我确认这个视频归我所有，或我已获准编辑它并发布其中的片段。',
     rightsHint: '仅上传时需要。不确认也可以下载片段。',
     youtubeSource: '这个视频来自 YouTube，因此片段永远不会传回去。你可以下载它们。',
-    youtubeNotConfigured: '此服务器尚未设置 YouTube 上传。',
+    youtubeNotConfigured: 'YouTube 上传即将推出：正在等待配置。目前请下载片段后自行上传。',
     youtubeDisabled: 'YouTube 上传目前已关闭。',
     needsAccount: '请选择已连接的 YouTube 频道。',
     needsRights: '请先确认你对视频的权利再上传。',

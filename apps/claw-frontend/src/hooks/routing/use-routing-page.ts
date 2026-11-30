@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 
+import { useRoutingModeOptions } from '@/hooks/routing/use-routing-mode-options';
 import type { RoutingPolicy, CreatePolicyRequest, UpdatePolicyRequest } from '@/types';
 
 import { useCreatePolicy } from './use-create-policy';
@@ -51,7 +52,10 @@ export function useRoutingPage() {
     [updatePolicy],
   );
 
+  const routingModeOptions = useRoutingModeOptions();
+
   return {
+    routingModeOptions,
     policies,
     total,
     isLoading,

@@ -2,7 +2,7 @@ import { STATUS_STYLES } from '@/constants/status-badge.constants';
 import { ModelPriceBasis } from '@/enums/model-price-basis.enum';
 import { ModelPricingSource, ModelPricingSourceFilter } from '@/enums/model-pricing-source.enum';
 import { CostClass } from '@/enums/router-models.enum';
-import type { ModelCostSourceCounts } from '@/types/model-cost.types';
+import type { ModelCostLongContextState, ModelCostSourceCounts } from '@/types/model-cost.types';
 
 /**
  * Micro-USD in one dollar. Every rate on this page is an integer count of
@@ -98,6 +98,17 @@ export const MODEL_PRICING_SOURCE_BADGE_CLASSES: Record<ModelPricingSource, stri
   [ModelPricingSource.LOCAL_FREE]: STATUS_STYLES['inactive'] ?? '',
   [ModelPricingSource.UNPRICED]: STATUS_STYLES['error'] ?? '',
 };
+
+/** The long-prompt tier's fields in the edit dialog. */
+export const MODEL_COST_LONG_CONTEXT_FIELDS: ReadonlyArray<{
+  field: keyof ModelCostLongContextState;
+  labelKey: string;
+}> = [
+  { field: 'thresholdTokens', labelKey: 'featureAccess.longContext.threshold' },
+  { field: 'inputDollarsPerMillion', labelKey: 'featureAccess.longContext.input' },
+  { field: 'cachedInputDollarsPerMillion', labelKey: 'featureAccess.longContext.cachedInput' },
+  { field: 'outputDollarsPerMillion', labelKey: 'featureAccess.longContext.output' },
+];
 
 export const MODEL_COST_CLASS_OPTIONS: ReadonlyArray<CostClass> = [
   CostClass.FREE,

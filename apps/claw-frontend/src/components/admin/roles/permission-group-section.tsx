@@ -32,13 +32,15 @@ export function PermissionGroupSection({
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {group.permissions.map((permission) => (
-          <label key={permission} className="flex items-center gap-2 text-sm">
+          <label key={permission} className="flex min-w-0 items-center gap-2 text-sm">
             <Checkbox
               checked={selected.has(permission)}
               disabled={disabled}
               onCheckedChange={() => togglePermission(permission)}
             />
-            <code className="bg-muted rounded px-1.5 py-0.5 text-xs">{permission}</code>
+            <code dir="ltr" className="bg-muted min-w-0 rounded px-1.5 py-0.5 text-xs break-all">
+              {permission}
+            </code>
           </label>
         ))}
       </div>

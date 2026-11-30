@@ -1,0 +1,70 @@
+# Product-feature access in the web app (ADR-242)
+
+Live & Videos, Highlight Studio and Thread creation can be switched off per plan (HIDDEN, or LOCKED with an
+upgrade offer) and per role. The web app only shapes the interface; every service decides again on each request.
+
+## One hook
+
+`hooks/feature-access/use-feature-access.ts` (`useFeatureAccess(feature)`) combines:
+
+- the role permission (`PRODUCT_FEATURE_PERMISSION`) from entitlements, or the signed-in profile while they load;
+- the plan state from `GET /auth/me/entitlements` (`featureAccess`; missing reads as HIDDEN);
+- the platform switch: `GET /live/config` (`featureAvailable`), `GET /highlights/config`; Threads has none.
+
+The rule is the shared `resolveFeatureAccess`; `utilities/feature-access.utility.ts` adds two states of its own.
+
+| Status  | When                                            | Navigation | New-work buttons                       |
+| ------- | ----------------------------------------------- | ---------- | -------------------------------------- |
+| LOADING | entitlements or a platform config still loading | not drawn  | not drawn                              |
+| ALLOWED | the rule allows (administrators, platform open) | listed     | drawn                                  |
+| LOCKED  | plan LOCKED                                     | lock mark  | replaced by an upgrade offer           |
+| HIDDEN  | role denial, plan HIDDEN or platform closed     | not drawn  | not drawn                              |
+| UNKNOWN | access could not be checked (503)               | listed     | drawn; the server answers with a retry |
+
+Content already made stays manageable. `/live` and `/highlights` have no route permission: a hidden page with
+history or jobs shows them (open, download, delete, unpublish, disconnect); a hidden page with nothing says it is
+not available. `/usage` links back to hidden pages that still hold content.
+
+## Where it applies
+
+- Sidebar and mobile drawer: `SidebarItem.feature` + `applyFeatureAccess`; a locked entry carries a lock.
+- Live: start form, summary, "Enhance". History, export and delete stay.
+- Highlights: new job, resume, upload, retry, visibility, YouTube connect. Job pages, downloads, edits, delete,
+  cancel and disconnect stay.
+- Threads: "Create a Thread", "Turn into public Thread" (lock opens the upgrade dialog), retry and one-click
+  remedies, editing (a new version), formatting, applying a reader suggestion. The list, publishing an approved
+  draft, unpublish, delete, export and declining a suggestion stay. The Threads and Board entries are never gated,
+  nor is any public Thread page. (The Threads entry is the owner's list, not a creation page, so it stays.)
+- Tours: creation tours and steps are dropped when creation is not allowed.
+- Plan cards (`/plan`, pricing): one line per feature the plan does not hide, plus the Thread allowance
+  (`maxThreadGenerationsPerMonth`, `maxThreadGenerationsLifetime`). `/usage` shows the three meters.
+
+## Admin
+
+- `/admin/plans` editor: the three states and both Thread allowances.
+- `/admin/live` and `/admin/highlights`: "Access by plan" (saves one plan through `PATCH /admin/plans/:id`
+  `featureAccess`; needs `ADMIN_PLANS_MANAGE`), read-only "Access by role" (needs `ADMIN_PERMISSIONS_MANAGE`) and
+  a per-user usage lookup. Without those permissions the section explains instead of failing.
+- Live policy: per-plan longest recorded video and concurrent sessions (blank = platform-wide, key left out),
+  server-pull platforms one by one, vision billing, Twitch client id, context-card budgets. A save sends
+  `baseVersion`; a 409 keeps the edits and offers to load the latest version.
+- Highlight policy: Free daily budget and probes per day are optional, shown as server defaults, and written only
+  when typed (an older server rejects the keys).
+- YouTube app: configured state, what is missing, setup steps, redirect URI with copy, write-only secret, switch.
+  The redirect URI is never sent.
+- The admin navigation group stays while any child is allowed, and links to the first one.
+- Users: one role picker (built-in and assignable custom roles, by `roleId`) on create, edit and the table. A change
+  warns that it signs the user out; without the role list the edit pickers are disabled, so a custom role is never
+  silently replaced by USER. Roles: "Product features" group and "Copy from User".
+
+## Chat
+
+- Privacy-first is offered only while `GET /chat-messages/model-access/local` says `privacyFirstAvailable` (a form
+  already holding it still shows it).
+- A LOCAL_ONLY or PRIVACY_FIRST thread's Compare, judge and critic offer only that endpoint's local models.
+- Local models are now asked about in `POST /chat-messages/model-access`, so a plan-refused local pick is dimmed.
+- Model costs: the long-prompt tier (threshold, input, cached, output) is editable; all empty removes it.
+
+## Copy
+
+Every new sentence is in `lib/i18n/locales/feature-access/<locale>.ts`, typed by `FeatureAccessTranslation`.

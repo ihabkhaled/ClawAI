@@ -1,8 +1,12 @@
+import { ProductFeature } from '@claw/shared-types';
+
+import { useFeatureAccess } from '@/hooks/feature-access/use-feature-access';
 import { useHighlightConfig } from '@/hooks/highlights/use-highlight-config';
 import { useHighlightHistory } from '@/hooks/highlights/use-highlight-history';
 import { useHighlightJobDelete } from '@/hooks/highlights/use-highlight-job-delete';
 import { useTranslation } from '@/lib/i18n';
 import type { UseHighlightsPageResult } from '@/types/highlight.types';
+import { resolveFeaturePageView } from '@/utilities/feature-access.utility';
 
 /** Controller for /highlights. Own jobs are listed even when new work is blocked. */
 export function useHighlightsPage(): UseHighlightsPageResult {
@@ -10,6 +14,12 @@ export function useHighlightsPage(): UseHighlightsPageResult {
   const config = useHighlightConfig();
   const history = useHighlightHistory();
   const deletion = useHighlightJobDelete(t);
+  const access = useFeatureAccess(ProductFeature.HIGHLIGHTS);
+  const view = resolveFeaturePageView(access, {
+    isLoading: history.isLoading,
+    isError: history.isError,
+    count: history.jobs.length,
+  });
 
   return {
     t,
@@ -17,6 +27,9 @@ export function useHighlightsPage(): UseHighlightsPageResult {
     config,
     history,
     deletion,
-    canCreate: config.config?.featureAvailable === true && config.config.planAllowed,
+    access,
+    view,
+    canCreate:
+      access.canCreate && config.config?.featureAvailable === true && config.config.planAllowed,
   };
 }

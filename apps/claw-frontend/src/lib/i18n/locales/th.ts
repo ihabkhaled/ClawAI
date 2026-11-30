@@ -8,6 +8,7 @@ import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
+import { featureAccessTh } from './feature-access/th';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
 import { highlightsTh } from './highlights/th';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -64,6 +65,12 @@ export const th: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.th,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.th,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.th,
+  featureAccess: featureAccessTh,
+  workspace: {
+    ai_action: {
+      token_quota_exceeded: 'คุณใช้โควตาโทเคนครบแล้ว จึงไม่ได้ทำงาน AI นี้ รอรอบใหม่หรืออัปเกรดแพ็กเกจ',
+    },
+  },
   pagination: {
     label: 'การแบ่งหน้า',
     showing: 'แสดง {from}-{to} จาก {total}',
@@ -1122,9 +1129,13 @@ export const th: TranslationDictionary = {
         unknown: 'ลองใหม่ หรือเปลี่ยนโมเดล',
       },
       startError: {
+        featureNotPermitted: 'บทบาทของบัญชีคุณสร้าง Thread ไม่ได้ Thread ที่มีอยู่ยังใช้ได้',
+        featureNotInPlan: 'แพ็กเกจของคุณไม่รวมการสร้าง Thread อัปเกรดเพื่อสร้างใหม่ Thread ที่มีอยู่ยังใช้ได้',
+        featureClosed: 'การสร้าง Thread ปิดอยู่ในขณะนี้ Thread ที่มีอยู่ยังใช้ได้',
+        accessUnavailable: 'ตรวจสอบสิทธิ์สร้าง Thread ไม่ได้ในขณะนี้ ลองใหม่ในอีกสักครู่',
         notPermitted: 'บัญชีของคุณไม่ได้รับอนุญาตให้สร้าง Thread ขอสิทธิ์จากผู้ดูแลระบบ',
         notInPlan:
-          'แพ็กเกจของคุณไม่รวมฟีเจอร์ที่การสร้างนี้ต้องใช้ (ค้นคว้าเว็บ ผู้ตัดสิน หรือผู้วิจารณ์) ลบออกหรืออัปเกรดแพ็กเกจ',
+          'โควตา Thread ของแพ็กเกจ (ต่อเดือนหรือทั้งหมด) ไม่พอสำหรับ Thread ใหม่ อัปเกรดแพ็กเกจเพื่อสร้างเพิ่ม',
         modelNotAllowedForPlan: 'โมเดลที่เลือกไม่รวมอยู่ในแพ็กเกจของคุณ เลือกโมเดลที่รวมอยู่',
         modelUnknown: 'โมเดลที่เลือกไม่อยู่ในแคตตาล็อกโมเดล เลือกจากรายการ',
         spendCapTooLow: 'วงเงินใช้จ่ายต่ำเกินไป ตั้งอย่างน้อย 0.01 USD',
@@ -1178,6 +1189,9 @@ export const th: TranslationDictionary = {
       dailyMessageLimitExceeded: 'คุณส่งข้อความเกินขีดจำกัดรายวันแล้ว',
       workspaceConnectionLimitExceeded: 'คุณใช้การเชื่อมต่อพื้นที่ทำงานถึงขีดจำกัดแล้ว',
       contextPackLimitExceeded: 'คุณใช้ชุดบริบทถึงขีดจำกัดแล้ว',
+      privacyFirstNoLocalModel:
+        'โหมดความเป็นส่วนตัวเป็นอันดับแรกใช้เฉพาะโมเดลบนเซิร์ฟเวอร์นี้ และไม่มีโมเดลภายในให้ใช้ เปิดโมเดลภายในหรือเลือกโหมดการกำหนดเส้นทางอื่น',
+      localOnlyConversationCloudModel: 'การสนทนานี้ใช้โมเดลภายในเท่านั้น เลือกเฉพาะโมเดลที่ทำงานบนเซิร์ฟเวอร์นี้',
       memoryItemLimitExceeded: 'คุณใช้รายการความจำถึงขีดจำกัดแล้ว',
       videoAttachmentProviderUnsupported:
         'โมเดลนี้ไม่สามารถประมวลผลไฟล์แนบวิดีโอได้เลือก Gemini 2.5 Flash หรือ Pro หรือสลับเป็นอัตโนมัติ',
@@ -5138,6 +5152,7 @@ export const th: TranslationDictionary = {
       saveFailed: 'ไม่สามารถบันทึกการอนุญาต',
     },
     group: {
+      PRODUCT_FEATURES: 'ฟีเจอร์ของผลิตภัณฑ์',
       CHAT: 'แชท',
       MEMORY: 'หน่วยความจำ',
       CONTEXT_PACK: 'แพ็คบริบท',
@@ -5414,7 +5429,7 @@ export const th: TranslationDictionary = {
   billing: {
     credit: {
       faceValueNote: 'เครดิตที่ซื้อจะเพิ่มตามมูลค่าจริง — จ่าย {price} ได้เครดิต {price}',
-      grantShareNote: '{percent}% ของราคาแพ็กเกจของคุณจะกลายเป็นเครดิตคอนเนกเตอร์ทุกเดือน',
+      grantShareNote: 'ราคาแพ็กเกจของคุณบางส่วนจะกลายเป็นเครดิตคอนเนกเตอร์ทุกเดือน',
       surface: {
         CHAT: 'แชท',
         COMPARE: 'เปรียบเทียบ',
@@ -5649,6 +5664,7 @@ export const th: TranslationDictionary = {
       CONTEXT_PACKS: 'แพ็คบริบท',
       FILE_GENERATION: 'ไฟล์ที่ AI เขียน',
       PLUGIN_CALLS: 'การเรียกใช้ปลั๊กอิน',
+      THREAD_GENERATION: 'Thread ที่สร้าง',
     },
     invoices: {
       title: 'ใบแจ้งหนี้',

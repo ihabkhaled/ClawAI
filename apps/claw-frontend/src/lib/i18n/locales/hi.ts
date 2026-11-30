@@ -8,6 +8,7 @@ import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
+import { featureAccessHi } from './feature-access/hi';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
 import { highlightsHi } from './highlights/hi';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -64,6 +65,13 @@ export const hi: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.hi,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.hi,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.hi,
+  featureAccess: featureAccessHi,
+  workspace: {
+    ai_action: {
+      token_quota_exceeded:
+        'आपकी टोकन सीमा पूरी हो गई, इसलिए यह AI कार्रवाई नहीं चली। नवीनीकरण का इंतज़ार करें या अपग्रेड करें।',
+    },
+  },
   pagination: {
     label: 'पृष्ठ क्रमांकन',
     showing: '{total} में से {from}-{to} दिखाए जा रहे हैं',
@@ -1149,9 +1157,15 @@ export const hi: TranslationDictionary = {
         unknown: 'दोबारा कोशिश करें, या मॉडल बदलें।',
       },
       startError: {
+        featureNotPermitted:
+          'आपके खाते की भूमिका Thread बनाने की अनुमति नहीं देती। आपके मौजूदा Thread उपलब्ध रहेंगे।',
+        featureNotInPlan:
+          'आपके प्लान में Thread बनाना शामिल नहीं है। नए बनाने के लिए अपग्रेड करें। मौजूदा Thread उपलब्ध रहेंगे।',
+        featureClosed: 'Thread बनाना अभी बंद है। आपके मौजूदा Thread उपलब्ध रहेंगे।',
+        accessUnavailable: 'अभी Thread बनाने की आपकी पहुँच जाँची नहीं जा सकी। थोड़ी देर बाद कोशिश करें।',
         notPermitted: 'आपके खाते को Threads बनाने की अनुमति नहीं है। एडमिन से पहुँच माँगें।',
         notInPlan:
-          'आपके प्लान में इस जेनरेशन के लिए ज़रूरी सुविधा शामिल नहीं है (वेब रिसर्च, जज या आलोचक)। उसे हटाएँ या प्लान अपग्रेड करें।',
+          'आपके प्लान का Thread कोटा (हर महीने या कुल) एक और Thread की अनुमति नहीं देता। और बनाने के लिए प्लान अपग्रेड करें।',
         modelNotAllowedForPlan: 'चुना गया एक मॉडल आपके प्लान में शामिल नहीं है। शामिल मॉडल चुनें।',
         modelUnknown: 'चुना गया एक मॉडल मॉडल कैटलॉग में नहीं है। सूची में से कोई चुनें।',
         spendCapTooLow: 'खर्च सीमा बहुत कम है। कम से कम 0.01 USD रखें।',
@@ -1207,6 +1221,9 @@ export const hi: TranslationDictionary = {
       dailyMessageLimitExceeded: 'आपने दैनिक संदेश सीमा पार कर ली है।',
       workspaceConnectionLimitExceeded: 'आप कार्यस्थान कनेक्शन सीमा तक पहुँच गए हैं।',
       contextPackLimitExceeded: 'आप संदर्भ पैक सीमा तक पहुँच गए हैं।',
+      privacyFirstNoLocalModel:
+        'प्राइवेसी-फ़र्स्ट मोड सिर्फ़ इस सर्वर के मॉडल इस्तेमाल करता है और कोई लोकल मॉडल उपलब्ध नहीं है। लोकल मॉडल चालू करें या दूसरा रूटिंग मोड चुनें।',
+      localOnlyConversationCloudModel: 'यह बातचीत केवल लोकल है। सिर्फ़ इस सर्वर पर चलने वाले मॉडल चुनें।',
       memoryItemLimitExceeded: 'आप मेमोरी आइटम सीमा तक पहुँच गए हैं।',
       videoAttachmentProviderUnsupported:
         'यह मॉडल वीडियो अटैचमेंट प्रोसेस नहीं कर सकता। Gemini 2.5 Flash या Pro चुनें, या Auto पर स्विच करें।',
@@ -5211,6 +5228,7 @@ export const hi: TranslationDictionary = {
       saveFailed: 'अनुमतियाँ सहेजी नहीं जा सकीं।',
     },
     group: {
+      PRODUCT_FEATURES: 'उत्पाद सुविधाएँ',
       CHAT: 'चैट',
       MEMORY: 'मेमोरी',
       CONTEXT_PACK: 'कॉन्टेक्स्ट पैक',
@@ -5494,7 +5512,7 @@ export const hi: TranslationDictionary = {
   billing: {
     credit: {
       faceValueNote: 'खरीदा गया क्रेडिट अंकित मूल्य पर जुड़ता है — {price} दें, {price} क्रेडिट पाएँ।',
-      grantShareNote: 'आपके प्लान की कीमत का {percent}% हर महीने कनेक्टर क्रेडिट बनता है।',
+      grantShareNote: 'आपके प्लान की कीमत का एक हिस्सा हर महीने कनेक्टर क्रेडिट बनता है।',
       surface: {
         CHAT: 'चैट',
         COMPARE: 'तुलना',
@@ -5732,6 +5750,7 @@ export const hi: TranslationDictionary = {
       CONTEXT_PACKS: 'संदर्भ पैक',
       FILE_GENERATION: 'AI द्वारा लिखी फ़ाइलें',
       PLUGIN_CALLS: 'प्लगइन कॉल',
+      THREAD_GENERATION: 'बनाए गए Thread',
     },
     invoices: {
       title: 'चालान',

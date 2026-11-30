@@ -92,7 +92,7 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     rightsLabel: 'ฉันยืนยันว่าวิดีโอนี้เป็นของฉัน หรือฉันได้รับอนุญาตให้ตัดต่อและเผยแพร่คลิปจากวิดีโอนี้',
     rightsHint: 'จำเป็นเฉพาะการอัปโหลด การดาวน์โหลดคลิปไม่ต้องยืนยัน',
     youtubeSource: 'วิดีโอนี้มาจาก YouTube จึงไม่มีการอัปโหลดคลิปกลับ คุณดาวน์โหลดได้',
-    youtubeNotConfigured: 'เซิร์ฟเวอร์นี้ยังไม่ได้ตั้งค่าการอัปโหลดไป YouTube',
+    youtubeNotConfigured: 'การอัปโหลด YouTube กำลังจะมา: รอการตั้งค่า ตอนนี้ดาวน์โหลดคลิปแล้วอัปโหลดเองได้',
     youtubeDisabled: 'ขณะนี้ปิดการอัปโหลดไป YouTube',
     needsAccount: 'เลือกช่อง YouTube ที่เชื่อมต่อแล้ว',
     needsRights: 'ยืนยันสิทธิ์ในวิดีโอก่อนอัปโหลด',

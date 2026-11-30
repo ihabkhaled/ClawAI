@@ -23,7 +23,8 @@ export function useLiveSession(input: LiveCreateSessionInput): UseLiveSessionRes
       }
       return session;
     },
-    onError: (failure: Error) => showToast.apiError(failure, t('live.modal.sessionError')),
+    onError: (failure: Error) =>
+      showToast.apiError(failure, t('live.modal.sessionError'), { translate: t }),
   });
 
   useEffect(() => {

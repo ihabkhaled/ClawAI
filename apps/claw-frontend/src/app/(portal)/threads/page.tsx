@@ -1,21 +1,22 @@
 'use client';
 
-import { Plus } from 'lucide-react';
+import { ProductFeature } from '@claw/shared-types';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import type { ReactElement } from 'react';
 
+import { FeatureCreateAction } from '@/components/feature-access/feature-create-action';
+import { FeatureUpgradeDialog } from '@/components/feature-access/feature-upgrade-dialog';
 import { ThreadCreateDialog } from '@/components/threads/thread-create-dialog';
 import { ThreadListSkeleton } from '@/components/threads/thread-list-states';
 import { ThreadListView } from '@/components/threads/thread-list-view';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants/routes.constants';
-import { useToggle } from '@/hooks/common/use-toggle';
-import { useTranslation } from '@/lib/i18n';
+import { useThreadsPage } from '@/hooks/threads/use-threads-page';
 
 export default function ThreadPublicationsPage(): ReactElement {
-  const { t } = useTranslation();
-  const createDialog = useToggle(false);
+  const page = useThreadsPage();
+  const { t } = page;
 
   return (
     <div className="flex flex-col gap-6 p-6">
@@ -25,18 +26,28 @@ export default function ThreadPublicationsPage(): ReactElement {
           <Button asChild variant="outline">
             <Link href={ROUTES.THREAD_MY_SUGGESTIONS}>{t('chat.threadCrMineLink')}</Link>
           </Button>
-          <Button type="button" onClick={createDialog.open} data-tour="threads-create">
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            {t('chat.threadCreateButton')}
-          </Button>
+          <FeatureCreateAction
+            access={page.access}
+            label={t('chat.threadCreateButton')}
+            onCreate={page.openCreate}
+            onLockedClick={page.openUpgrade}
+            dataTour="threads-create"
+            t={t}
+          />
         </div>
       </div>
       <Suspense fallback={<ThreadListSkeleton />}>
         <ThreadListView />
       </Suspense>
       <ThreadCreateDialog
-        open={createDialog.isOpen}
-        onOpenChange={(open) => (open ? createDialog.open() : createDialog.close())}
+        open={page.isCreateOpen && page.access.canCreate}
+        onOpenChange={page.setCreateOpen}
+      />
+      <FeatureUpgradeDialog
+        open={page.isUpgradeOpen}
+        onOpenChange={page.setUpgradeOpen}
+        feature={ProductFeature.THREAD_GENERATION}
+        t={t}
       />
     </div>
   );

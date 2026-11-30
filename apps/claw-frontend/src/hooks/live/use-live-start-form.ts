@@ -21,7 +21,8 @@ export function useLiveStartForm(): UseLiveStartFormResult {
   const [attestRights, setAttestRights] = useState(false);
   const { mutate, reset, data, isPending, error } = useMutation({
     mutationFn: (value: string) => liveRepository.resolveSource({ url: value }),
-    onError: (failure: Error) => showToast.apiError(failure, t(liveResolveErrorKey(failure))),
+    onError: (failure: Error) =>
+      showToast.apiError(failure, t(liveResolveErrorKey(failure)), { translate: t }),
   });
   const resolution = data ?? null;
   // Only a server-processed HLS source asks for the rights attestation; YouTube, platform and

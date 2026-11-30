@@ -7,6 +7,12 @@ import type { UseAdminUsersPageReturn } from '@/types';
 
 import UsersPage from '../page';
 
+vi.mock('@/hooks/admin/use-role-options', () => {
+  // One object, as the query cache keeps one: a new role list per render refills the form forever.
+  const options = { roles: [], isUnavailable: false, isLoading: false };
+  return { useRoleOptions: () => options };
+});
+
 vi.mock('@/hooks/admin/use-admin-users-page');
 vi.mock('@/components/admin/access-denied', () => ({
   AccessDenied: function AccessDenied() {
@@ -128,6 +134,7 @@ describe('AdminUsersPage', () => {
           email: 'a@b.com',
           username: 'alice',
           role: 'ADMIN',
+          roleId: null,
           status: 'ACTIVE',
           createdAt: '2026-05-01T00:00:00.000Z',
           activePlanId: null,

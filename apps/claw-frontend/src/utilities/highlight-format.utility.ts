@@ -1,6 +1,7 @@
 import type { HighlightErrorCode } from '@claw/shared-types';
 import { Locale as SharedLocale } from '@claw/shared-types';
 
+import { FEATURE_ERROR_MESSAGE_KEYS } from '@/constants/feature-access.constants';
 import { HIGHLIGHT_ERROR_MESSAGES } from '@/constants/highlight-error.constants';
 import { HIGHLIGHT_MODEL_KEY_PREFIX } from '@/constants/highlight.constants';
 import {
@@ -32,6 +33,10 @@ export function highlightBlockerKey(blocker: HighlightPublishBlocker): string {
 }
 
 export function highlightErrorMessageKey(code: string | null | undefined): string {
+  const refusal = FEATURE_ERROR_MESSAGE_KEYS.get(code ?? '');
+  if (refusal !== undefined) {
+    return refusal;
+  }
   const message =
     code !== null && code !== undefined && Object.hasOwn(HIGHLIGHT_ERROR_MESSAGES, code)
       ? HIGHLIGHT_ERROR_MESSAGES[code as HighlightErrorCode]
@@ -46,7 +51,10 @@ export function highlightRequestErrorMessage(
   fallbackKey: string,
 ): string {
   const code = highlightErrorCodeOf(error);
-  if (code === null || !Object.hasOwn(HIGHLIGHT_ERROR_MESSAGES, code)) {
+  const isKnown =
+    code !== null &&
+    (FEATURE_ERROR_MESSAGE_KEYS.has(code) || Object.hasOwn(HIGHLIGHT_ERROR_MESSAGES, code));
+  if (!isKnown) {
     return t(fallbackKey);
   }
   return t(highlightErrorMessageKey(code));

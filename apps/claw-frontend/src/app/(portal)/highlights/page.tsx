@@ -4,18 +4,30 @@ import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense } from 'react';
 
+import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { PageHeader } from '@/components/common/page-header';
-import { HighlightGateNotice } from '@/components/highlights/highlight-gate-notice';
+import { FeatureUnavailable } from '@/components/feature-access/feature-unavailable';
+import { HighlightAccessNotice } from '@/components/highlights/highlight-access-notice';
 import { HighlightJobList } from '@/components/highlights/highlight-job-list';
 import { YoutubeConnectionCard } from '@/components/highlights/youtube-connection-card';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants/routes.constants';
+import { FeaturePageView } from '@/enums/feature-access-status.enum';
 import { useHighlightsPage } from '@/hooks/highlights/use-highlights-page';
 
-/** Highlight Studio: the user's jobs, the optional YouTube connection and the way to start one. */
+/**
+ * Highlight Studio: the user's jobs, the optional YouTube connection and the way to start one.
+ * Without access to new work (ADR-242) the jobs stay, to open, download and delete.
+ */
 export default function HighlightsPage(): React.ReactElement {
   const page = useHighlightsPage();
-  const { t } = page;
+  const { t, access, view } = page;
+  if (view === FeaturePageView.LOADING) {
+    return <LoadingSpinner label={t('common.loading')} />;
+  }
+  if (view === FeaturePageView.UNAVAILABLE) {
+    return <FeatureUnavailable access={access} t={t} />;
+  }
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
       <PageHeader
@@ -32,9 +44,12 @@ export default function HighlightsPage(): React.ReactElement {
           ) : null
         }
       />
-      {page.config.config === null ? null : (
-        <HighlightGateNotice config={page.config.config} t={t} />
-      )}
+      <HighlightAccessNotice
+        access={access}
+        config={page.config.config}
+        hasContent={page.history.jobs.length > 0}
+        t={t}
+      />
       <HighlightJobList page={page} />
       <Suspense fallback={null}>
         <YoutubeConnectionCard />

@@ -3,6 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { Topbar } from '@/components/layout/topbar';
 
+vi.mock('@/hooks/feature-access/use-feature-access', async () => ({
+  useFeatureAccess: (await import('@/test/fixtures/feature-access.fixture')).allowedFeatureAccess,
+}));
+
 vi.mock('@/stores/sidebar.store', () => ({
   useSidebarStore: () => ({ toggle: vi.fn() }),
 }));

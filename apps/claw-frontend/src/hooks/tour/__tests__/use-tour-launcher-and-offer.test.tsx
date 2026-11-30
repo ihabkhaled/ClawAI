@@ -10,6 +10,10 @@ import { useTourStore } from '@/stores/tour.store';
 import { tourAppliesToPath } from '@/utilities/tour-route.utility';
 import { EMPTY_TOUR_PROGRESS } from '@/utilities/tour-storage.utility';
 
+vi.mock('@/hooks/feature-access/use-feature-access', async () => ({
+  useFeatureAccess: (await import('@/test/fixtures/feature-access.fixture')).allowedFeatureAccess,
+}));
+
 let mockPath = '/threads';
 
 vi.mock('next/navigation', () => ({ usePathname: () => mockPath }));

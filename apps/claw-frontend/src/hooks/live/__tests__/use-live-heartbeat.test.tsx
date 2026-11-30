@@ -8,6 +8,10 @@ import { LiveHeartbeatState, LiveSessionState, LiveStatusCode } from '@/enums/li
 import { useLiveHeartbeat } from '@/hooks/live/use-live-heartbeat';
 import type { LiveHeartbeatInput, LiveSessionUsage } from '@/types/live.types';
 
+vi.mock('@/lib/i18n', () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
+}));
+
 const mockHeartbeat = vi.fn();
 
 vi.mock('@/repositories/live/live.repository', () => ({

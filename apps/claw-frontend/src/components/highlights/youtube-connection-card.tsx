@@ -14,11 +14,15 @@ import { useYoutubeConnection } from '@/hooks/highlights/use-youtube-connection'
 import { highlightEnumKey } from '@/utilities/highlight-format.utility';
 
 /** Optional YouTube upload: connect, reconnect or disconnect. Download never needs it. */
-export function YoutubeConnectionCard(): React.ReactElement {
+export function YoutubeConnectionCard(): React.ReactElement | null {
   const card = useYoutubeConnection();
   const { t } = card;
   const isNotConfigured = card.availability === HighlightYoutubeAvailability.NOT_CONFIGURED;
   const canAdd = card.canConnect && card.accounts.length === 0;
+  // Without new work (ADR-242) the card only manages channels already connected.
+  if (!card.isNewWorkAllowed && card.accounts.length === 0) {
+    return null;
+  }
   return (
     <section
       id={HIGHLIGHTS_YOUTUBE_PANEL_ID}
@@ -66,7 +70,8 @@ export function YoutubeConnectionCard(): React.ReactElement {
               </Badge>
             </span>
             <span className="flex gap-2">
-              {account.status === HighlightYoutubeAccountStatus.ACTIVE ? null : (
+              {account.status === HighlightYoutubeAccountStatus.ACTIVE ||
+              !card.isNewWorkAllowed ? null : (
                 <Button
                   size="sm"
                   onClick={card.connect}

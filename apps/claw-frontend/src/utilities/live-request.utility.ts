@@ -1,3 +1,4 @@
+import { FEATURE_ERROR_MESSAGE_KEYS } from '@/constants/feature-access.constants';
 import {
   LIVE_DISCORD_PRIVATE_ERROR_CODE,
   LIVE_EXPORT_FILENAME_PREFIX,
@@ -115,12 +116,20 @@ export function youtubeWatchUrl(embedUrl: string | null): string | null {
   return id === '' ? null : `${LIVE_YOUTUBE_WATCH_URL}${id}`;
 }
 
+function liveErrorCodeOf(error: Error): string {
+  return 'code' in error && typeof error.code === 'string' ? error.code : '';
+}
+
 function hasLiveErrorCode(error: Error, code: string): boolean {
   return error.message.includes(code) || ('code' in error && error.code === code);
 }
 
 /** The message key for a failed link check: a YouTube @handle, a too-long recorded video and a Discord link get their own explanation. */
 export function liveResolveErrorKey(error: Error): string {
+  const refusal = FEATURE_ERROR_MESSAGE_KEYS.get(liveErrorCodeOf(error));
+  if (refusal !== undefined) {
+    return refusal;
+  }
   if (hasLiveErrorCode(error, LIVE_YOUTUBE_HANDLE_ERROR_CODE)) {
     return 'live.page.youtubeHandleError';
   }

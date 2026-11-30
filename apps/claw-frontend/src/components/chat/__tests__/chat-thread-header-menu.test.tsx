@@ -22,6 +22,9 @@ function makeProps(overrides: Partial<ChatThreadHeaderMenuProps> = {}): ChatThre
     exportLabel: 'Export',
     onExport: vi.fn(),
     canExport: true,
+    showTurnIntoThread: true,
+    isTurnIntoThreadLocked: false,
+    turnIntoThreadLockedHint: 'Locked on your plan',
     turnIntoThreadLabel: 'Turn into public Thread',
     onTurnIntoThread: vi.fn(),
     settingsLabel: 'Thread settings',
@@ -129,5 +132,26 @@ describe('ChatThreadHeaderMenu', () => {
     expect(screen.queryByRole('menuitem', { name: 'Compare' })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'Judge & Referee' })).toBeNull();
     expect(screen.getByRole('menuitem', { name: 'Find' })).toBeInTheDocument();
+  });
+
+  it('drops "Turn into Thread" when Thread creation is hidden for the account', async () => {
+    render(<ChatThreadHeaderMenu {...makeProps({ showTurnIntoThread: false })} />);
+    await openMenu();
+
+    expect(screen.queryByRole('menuitem', { name: /Turn into public Thread/ })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Export' })).toBeInTheDocument();
+  });
+
+  it('keeps "Turn into Thread" with a lock when the plan locks it', async () => {
+    const onTurnIntoThread = vi.fn();
+    render(
+      <ChatThreadHeaderMenu {...makeProps({ isTurnIntoThreadLocked: true, onTurnIntoThread })} />,
+    );
+    await openMenu();
+    const item = screen.getByRole('menuitem', { name: /Turn into public Thread/ });
+    expect(item).toHaveTextContent('Locked on your plan');
+    await userEvent.click(item);
+
+    expect(onTurnIntoThread).toHaveBeenCalledOnce();
   });
 });

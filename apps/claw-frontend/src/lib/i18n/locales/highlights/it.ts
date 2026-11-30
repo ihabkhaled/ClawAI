@@ -104,7 +104,8 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     rightsHint: 'Serve solo per caricare. Puoi scaricare le clip anche senza.',
     youtubeSource:
       'Questo video viene da YouTube, quindi le sue clip non vengono mai ricaricate. Puoi scaricarle.',
-    youtubeNotConfigured: 'Il caricamento su YouTube non è ancora configurato su questo server.',
+    youtubeNotConfigured:
+      'Il caricamento su YouTube arriva presto: è in attesa di configurazione. Per ora scarica le clip e caricale tu.',
     youtubeDisabled: 'Il caricamento su YouTube è al momento disattivato.',
     needsAccount: 'Scegli un canale YouTube collegato.',
     needsRights: 'Conferma i tuoi diritti sul video per caricare.',

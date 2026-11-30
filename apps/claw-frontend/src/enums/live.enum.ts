@@ -250,7 +250,23 @@ export enum LiveStatusTone {
 }
 
 /** Admin policy form: numeric fields (values are the form-state property names). */
+/** How vision calls are billed to the viewer. */
+export enum LiveVisionBilling {
+  ACTUAL_COST = 'ACTUAL_COST',
+  INCLUDED = 'INCLUDED',
+}
+
+/** The research-backed context card's numbers (`contextBrief.*` in the policy). */
+export enum LiveContextBriefField {
+  MAX_KEYWORDS = 'maxKeywords',
+  MAX_QUERIES = 'maxQueries',
+  RESEARCH_DEPTH = 'researchDepth',
+  REFRESH_SECONDS = 'refreshSeconds',
+  MIN_TRANSCRIPT_CHARS = 'minTranscriptChars',
+}
+
 export enum LivePolicyNumberField {
+  RECORDED_VIDEO_MAX_MINUTES = 'recordedVideoMaxMinutes',
   GRACE_SECONDS = 'graceSeconds',
   MAX_ACTIVE_STREAMS = 'maxActiveStreams',
   MAX_SESSIONS_PER_USER = 'maxSessionsPerUser',
@@ -262,12 +278,16 @@ export enum LivePolicyNumberField {
 export enum LivePlanField {
   FREE_MINUTES = 'freeMinutes',
   PAID_USD_PER_MINUTE = 'paidUsdPerMinute',
+  /** Blank = the platform-wide recorded video length. */
+  RECORDED_VIDEO_MINUTES = 'recordedVideoMinutes',
+  /** Blank = the platform-wide sessions per user. */
+  CONCURRENT_SESSIONS = 'concurrentSessions',
 }
 
 export enum LivePolicyFlag {
   FEATURE_ENABLED = 'featureEnabled',
   KILL_SWITCH = 'killSwitch',
-  SERVER_PULL = 'serverPull',
+  CONTEXT_BRIEF = 'contextBriefEnabled',
 }
 
 /** Where the newest caption sits over the player. */

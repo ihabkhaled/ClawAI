@@ -1,5 +1,6 @@
 'use client';
 
+import { ProductFeature } from '@claw/shared-types';
 import { useParams } from 'next/navigation';
 import { useCallback, useMemo, useState } from 'react';
 
@@ -10,8 +11,10 @@ import { usePlanFeatures } from '@/hooks/auth/use-plan-features';
 import { useEditableTitle } from '@/hooks/chat/use-editable-title';
 import { useInThreadCompare } from '@/hooks/chat/use-in-thread-compare';
 import { useThreadDataController } from '@/hooks/chat/use-thread-data-controller';
+import { useThreadLocalScope } from '@/hooks/chat/use-thread-local-scope';
 import { useShareChatController } from '@/hooks/chat-shares/use-share-chat-controller';
 import { useToggle } from '@/hooks/common/use-toggle';
+import { useFeatureAccess } from '@/hooks/feature-access/use-feature-access';
 import { useMediaQuery } from '@/hooks/ui/use-media-query';
 import { useTranslation } from '@/lib/i18n/use-translation';
 import type {
@@ -58,6 +61,7 @@ export const useThreadDetailPage = (): UseThreadDetailPageReturn => {
   const data = useThreadDataController({ threadId, t, onSettingsSaved: closePanel });
   const editableTitle = useEditableTitle(threadId, data.thread?.title ?? undefined);
   const planFeatures = usePlanFeatures();
+  const localScope = useThreadLocalScope(data.thread?.routingMode);
   // Resolved once, here, rather than by rendering both sets of controls and
   // hiding one with a Tailwind prefix: the row buttons and the menu items are
   // different components, and mounting both would double every dialog behind
@@ -78,6 +82,8 @@ export const useThreadDetailPage = (): UseThreadDetailPageReturn => {
   const title = data.thread?.title ?? t('chat.untitled');
   const deleteConfirm = useToggle(false);
   const threadCreate = useToggle(false);
+  const threadAccess = useFeatureAccess(ProductFeature.THREAD_GENERATION);
+  const threadUpgrade = useToggle(false);
   const share = useShareChatController(threadId.length > 0 ? threadId : null);
   const exportThread = useExportThread(threadId, title, data.messages);
   const search = useInThreadSearch(threadId);
@@ -112,8 +118,11 @@ export const useThreadDetailPage = (): UseThreadDetailPageReturn => {
     exportLabel: t('chat.export.action'),
     onExport: exportThread.exportThread,
     canExport: exportThread.canExport,
+    showTurnIntoThread: threadAccess.isListed,
+    isTurnIntoThreadLocked: threadAccess.isLocked,
+    turnIntoThreadLockedHint: t('featureAccess.locked.navHint'),
     turnIntoThreadLabel: t('chat.threadTurnIntoThread'),
-    onTurnIntoThread: threadCreate.open,
+    onTurnIntoThread: threadAccess.isLocked ? threadUpgrade.open : threadCreate.open,
     settingsLabel: t('chat.threadSettings'),
     onOpenSettings: () => togglePanel(ActiveThreadPanel.SETTINGS),
     deleteLabel: t('common.delete'),
@@ -176,6 +185,12 @@ export const useThreadDetailPage = (): UseThreadDetailPageReturn => {
     qualityControlsLabel: t('chat.judgeReferee'),
     shareButtonProps: share.buttonProps,
     shareDialogProps: share.dialogProps,
+    threadUpgradeDialogProps: {
+      open: threadUpgrade.isOpen,
+      onOpenChange: (open: boolean): void => (open ? threadUpgrade.open() : threadUpgrade.close()),
+      feature: ProductFeature.THREAD_GENERATION,
+      t,
+    },
     threadCreateDialogProps: {
       open: threadCreate.isOpen,
       onOpenChange: (open: boolean): void => {
@@ -204,7 +219,8 @@ export const useThreadDetailPage = (): UseThreadDetailPageReturn => {
       onJudgeEnabledChange: compare.setJudgeEnabled,
       judgeModel: compare.judgeModel,
       onJudgeModelChange: compare.setJudgeModel,
-      judgeModelOptions: compare.judgeModelOptions,
+      judgeModelOptions: localScope.judgeOptions(compare.judgeModelOptions),
+      localOnly: localScope.isLocalOnly,
       judgeModelOptionsLoading: compare.isJudgeModelOptionsLoading,
       criticEnabled: compare.criticEnabled,
       onCriticEnabledChange: compare.setCriticEnabled,
@@ -259,7 +275,7 @@ export const useThreadDetailPage = (): UseThreadDetailPageReturn => {
       onJudgeEnabledChange: data.threadSettings.setJudgeEnabled,
       judgeModel: data.threadSettings.judgeModel,
       onJudgeModelChange: data.threadSettings.setJudgeModel,
-      judgeModelOptions: data.threadSettings.judgeModelOptions,
+      judgeModelOptions: localScope.judgeOptions(data.threadSettings.judgeModelOptions),
       judgeModelOptionsLoading: data.threadSettings.judgeModelOptionsLoading,
       criticEnabled: data.threadSettings.criticEnabled,
       onCriticEnabledChange: data.threadSettings.setCriticEnabled,

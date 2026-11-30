@@ -41,6 +41,11 @@ import type {
   MaskEditDialogProps,
   UseComposerMaskEditReturn,
 } from '@/types/image-mask-editor.types';
+import type {
+  RoleOption,
+  RoleSelection,
+  UseUserRoleChangeReturn,
+} from '@/types/role-selection.types';
 
 import type { SidebarItem } from '../constants/sidebar.constants';
 import type { ResearchProviderKind } from '../enums/research-provider-kind.enum';
@@ -159,6 +164,10 @@ export type UseRegisterFormReturn = {
 
 export type UseEditUserFormReturn = {
   form: UseFormReturn<AdminUserEditFormValues>;
+  roleOptions: RoleOption[];
+  isRolePickerUnavailable: boolean;
+  /** True once a different role is chosen: saving signs the user out. */
+  isRoleChanged: boolean;
   submit: (event?: React.BaseSyntheticEvent) => Promise<void>;
 };
 
@@ -169,6 +178,7 @@ export type UseAssignPlanFormReturn = {
 
 export type UseCreateUserFormReturn = {
   form: UseFormReturn<AdminCreateUserFormValues>;
+  roleOptions: RoleOption[];
   /** Live score of the password field, for the meter. */
   strength: PasswordStrengthResult;
   /** Writes a policy-compliant password straight into the field. */
@@ -433,7 +443,7 @@ export type UseAdminUserFiltersReturn = {
 
 export type UseAdminUserMutationsReturn = {
   actionPending: string | null;
-  handleChangeRole: (userId: string, role: string) => void;
+  handleChangeRole: (userId: string, selection: RoleSelection) => void;
   handleDeactivate: (userId: string) => void;
   handleReactivate: (userId: string) => void;
   handleAssignPlan: (
@@ -489,14 +499,7 @@ export type UseAdminPageReturn = {
   };
 };
 
-export type UseUserTableStateReturn = {
-  editingUserId: string | null;
-  setEditingUserId: (id: string | null) => void;
-  handleRoleSelect: (
-    userId: string,
-    role: string,
-    onChangeRole: (userId: string, role: string) => void,
-  ) => void;
+export type UseUserTableStateReturn = UseUserRoleChangeReturn & {
   editUser: AdminUser | null;
   openEditUser: (user: AdminUser) => void;
   closeEditUser: () => void;

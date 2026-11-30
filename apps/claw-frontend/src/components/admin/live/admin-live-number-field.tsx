@@ -7,10 +7,11 @@ export function AdminLiveNumberField({
   label,
   value,
   invalid,
+  placeholder,
   onChange,
 }: AdminLiveNumberFieldProps): React.ReactElement {
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-1">
       <label htmlFor={id} className="text-foreground text-sm font-medium">
         {label}
       </label>
@@ -20,6 +21,7 @@ export function AdminLiveNumberField({
         inputMode="decimal"
         dir="ltr"
         value={value}
+        placeholder={placeholder}
         aria-invalid={invalid}
         onChange={(event) => onChange(event.target.value)}
       />

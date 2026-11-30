@@ -6,7 +6,7 @@ import { adminUserPasswordSchema } from '@/lib/validation/admin-user-password.sc
 import { adminUserEditSchema } from '@/lib/validation/admin-user.schema';
 
 describe('adminUserEditSchema phone', () => {
-  const base = { username: 'ada', firstName: '', lastName: '' };
+  const base = { username: 'ada', firstName: '', lastName: '', role: 'enum:USER' };
 
   it.each(['', '+201001234567', '+14155550123'])('accepts %j', (phone) => {
     expect(adminUserEditSchema.safeParse({ ...base, phone }).success).toBe(true);

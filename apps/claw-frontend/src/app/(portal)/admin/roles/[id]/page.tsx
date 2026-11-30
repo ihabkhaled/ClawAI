@@ -28,6 +28,8 @@ export default function AdminRoleDetailPage(): ReactElement {
     onReset,
     onCancel,
     onRetry,
+    canCopyFromUser,
+    copyFromUser,
   } = useRoleDetailPage();
 
   if (user && user.role !== UserRole.ADMIN) {
@@ -42,12 +44,12 @@ export default function AdminRoleDetailPage(): ReactElement {
       />
 
       {isLoading ? (
-        <p className="text-sm text-muted-foreground">{t('adminRoles.loading')}</p>
+        <p className="text-muted-foreground text-sm">{t('adminRoles.loading')}</p>
       ) : null}
 
       {isError ? (
         <div
-          className="flex items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+          className="border-destructive/40 bg-destructive/10 text-destructive flex items-center justify-between gap-2 rounded-lg border p-3 text-sm"
           role="alert"
         >
           <span>{error?.message ?? t('adminRoles.error')}</span>
@@ -59,7 +61,7 @@ export default function AdminRoleDetailPage(): ReactElement {
 
       {saveError !== null ? (
         <p
-          className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm text-destructive"
+          className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border p-2 text-sm"
           role="alert"
         >
           {saveError.message || t('adminRoles.detail.saveFailed')}
@@ -68,7 +70,7 @@ export default function AdminRoleDetailPage(): ReactElement {
 
       {!isLoading && !isError ? (
         <>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button type="button" onClick={onSave} disabled={isSaving || !isDirty}>
               {isSaving ? t('adminRoles.detail.saving') : t('common.save')}
             </Button>
@@ -78,6 +80,11 @@ export default function AdminRoleDetailPage(): ReactElement {
             <Button type="button" variant="ghost" onClick={onCancel}>
               {t('common.cancel')}
             </Button>
+            {canCopyFromUser ? (
+              <Button type="button" variant="secondary" onClick={copyFromUser} disabled={isSaving}>
+                {t('featureAccess.rbac.copyFromUser')}
+              </Button>
+            ) : null}
           </div>
 
           <PermissionMatrix

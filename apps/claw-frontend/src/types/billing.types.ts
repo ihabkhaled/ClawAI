@@ -1,3 +1,5 @@
+import type { FeatureAccessMap } from '@claw/shared-types';
+
 import type {
   BillingGateway,
   BillingInterval,
@@ -38,6 +40,10 @@ export type BillingPlan = {
   maxContextPacks: number | null;
   maxMemoryItems: number | null;
   featureGates?: EntitlementFeatureGates;
+  /** Product features and the monthly Thread allowance, when the service sends them. */
+  featureAccess?: Partial<FeatureAccessMap>;
+  maxThreadGenerationsPerMonth?: number | null;
+  maxThreadGenerationsLifetime?: number | null;
   // Connector-credit rate in basis points. Optional because an older
   // payment-service omits it; 0 and absent both mean "grants none", and the
   // card says so rather than deriving a figure from undefined.

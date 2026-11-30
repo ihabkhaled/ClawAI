@@ -7,12 +7,13 @@ import type { UseBillingUsageReturn } from '@/types/billing-hook.types';
 
 // Usage moves while the user watches (every message spends tokens), so it is
 // refetched eagerly and on window focus.
-export function useBillingUsage(): UseBillingUsageReturn {
+export function useBillingUsage(enabled = true): UseBillingUsageReturn {
   const query = useQuery({
     queryKey: queryKeys.billing.usage(),
     queryFn: () => billingRepository.getUsage(),
     staleTime: BILLING_USAGE_STALE_MS,
     refetchOnWindowFocus: true,
+    enabled,
   });
 
   return {

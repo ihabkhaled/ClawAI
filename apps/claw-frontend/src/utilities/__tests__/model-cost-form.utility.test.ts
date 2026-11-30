@@ -79,6 +79,10 @@ describe('the audio input rate in the edit form', () => {
       audioInputPerMillionMicroUsd: 300_000,
       cachedAudioInputPerMillionMicroUsd: null,
       costClass: CostClass.CHEAP,
+      longContextThresholdTokens: null,
+      longContextInputPerMillionMicroUsd: null,
+      longContextCachedInputPerMillionMicroUsd: null,
+      longContextOutputPerMillionMicroUsd: null,
     });
   });
 

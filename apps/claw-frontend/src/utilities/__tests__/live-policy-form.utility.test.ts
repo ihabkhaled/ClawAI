@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { LIVE_COUNCIL_DEFAULT_CHAIN } from '@/constants/live-model-chain.constants';
 import { LIVE_SERVER_PULL_PLATFORMS } from '@/constants/live.constants';
 import { LiveModelChainKind } from '@/enums/live-model-chain.enum';
-import { LivePlatform } from '@/enums/live.enum';
+import { LivePlatform, LiveVisionBilling } from '@/enums/live.enum';
 import type { LivePolicyConfig } from '@/types/live-admin.types';
 import {
   liveFormValuesToPolicy,
@@ -20,7 +20,7 @@ const CONFIG: LivePolicyConfig = {
     pro: { freeSecondsPerMonth: 36_000, paidMicroUsdPerMinute: 20_000 },
   },
   defaultPlan: { freeSecondsPerMonth: 1800, paidMicroUsdPerMinute: 20_000 },
-  visionBilling: 'ACTUAL_COST',
+  visionBilling: LiveVisionBilling.ACTUAL_COST,
   graceSeconds: 60,
   maxActiveStreams: 10,
   maxSessionsPerUser: 2,
@@ -51,15 +51,33 @@ describe('policy form round trip', () => {
   it('shows minutes and dollars', () => {
     const values = livePolicyToFormValues(CONFIG);
     expect(values.plans).toEqual([
-      { plan: 'free', freeMinutes: '30', paidUsdPerMinute: '0.02' },
-      { plan: 'pro', freeMinutes: '600', paidUsdPerMinute: '0.02' },
+      {
+        plan: 'free',
+        freeMinutes: '30',
+        paidUsdPerMinute: '0.02',
+        recordedVideoMinutes: '',
+        concurrentSessions: '',
+      },
+      {
+        plan: 'pro',
+        freeMinutes: '600',
+        paidUsdPerMinute: '0.02',
+        recordedVideoMinutes: '',
+        concurrentSessions: '',
+      },
     ]);
     expect(values.dailyBudgetUsd).toBe('20');
   });
 
   it('stores seconds and integer micro-USD, keeping the chains it does not edit', () => {
     const values = livePolicyToFormValues(CONFIG);
-    values.plans[0] = { plan: 'free', freeMinutes: '45', paidUsdPerMinute: '0.03' };
+    values.plans[0] = {
+      plan: 'free',
+      freeMinutes: '45',
+      paidUsdPerMinute: '0.03',
+      recordedVideoMinutes: '',
+      concurrentSessions: '',
+    };
     values.dailyBudgetUsd = '25.5';
     const result = liveFormValuesToPolicy(values, CONFIG);
     expect(result.invalidField).toBeNull();
@@ -73,7 +91,13 @@ describe('policy form round trip', () => {
 
   it('names the first invalid field', () => {
     const values = livePolicyToFormValues(CONFIG);
-    values.plans[1] = { plan: 'pro', freeMinutes: 'x', paidUsdPerMinute: '0.02' };
+    values.plans[1] = {
+      plan: 'pro',
+      freeMinutes: 'x',
+      paidUsdPerMinute: '0.02',
+      recordedVideoMinutes: '',
+      concurrentSessions: '',
+    };
     expect(liveFormValuesToPolicy(values, CONFIG)).toEqual({
       config: null,
       invalidField: 'plans.pro.freeMinutes',
@@ -85,24 +109,76 @@ describe('policy form round trip', () => {
   });
 });
 
-describe('server pull switch', () => {
-  it('on stores every server-pull platform (all but Discord); off stores none', () => {
-    const on = livePolicyToFormValues({ ...CONFIG, serverPullPlatforms: [LivePlatform.TWITCH] });
-    expect(on.serverPull).toBe(true);
-    const stored = liveFormValuesToPolicy(on, CONFIG).config?.serverPullPlatforms;
-    expect(stored).toEqual([...LIVE_SERVER_PULL_PLATFORMS]);
-    expect(stored).toHaveLength(Object.values(LivePlatform).length - 1);
-    expect(stored).not.toContain(LivePlatform.DISCORD);
-    const off = livePolicyToFormValues({ ...CONFIG, serverPullPlatforms: [] });
-    expect(off.serverPull).toBe(false);
-    expect(liveFormValuesToPolicy(off, CONFIG).config?.serverPullPlatforms).toEqual([]);
+describe('server pull platforms', () => {
+  it('stores exactly the platforms chosen, in the server order, never Discord', () => {
+    const values = livePolicyToFormValues({
+      ...CONFIG,
+      serverPullPlatforms: [LivePlatform.TWITCH],
+    });
+    expect(values.serverPullPlatforms).toEqual([LivePlatform.TWITCH]);
+    values.serverPullPlatforms = [LivePlatform.TWITCH, LivePlatform.YOUTUBE];
+    expect(liveFormValuesToPolicy(values, CONFIG).config?.serverPullPlatforms).toEqual([
+      LivePlatform.YOUTUBE,
+      LivePlatform.TWITCH,
+    ]);
+    values.serverPullPlatforms = [];
+    expect(liveFormValuesToPolicy(values, CONFIG).config?.serverPullPlatforms).toEqual([]);
   });
 
-  it('treats a version saved before the field existed as the default (on)', () => {
+  it('treats a version saved before the field existed as every platform', () => {
     const values = livePolicyToFormValues(CONFIG);
-    expect(values.serverPull).toBe(true);
-    values.serverPull = false;
-    expect(liveFormValuesToPolicy(values, CONFIG).config?.serverPullPlatforms).toEqual([]);
+    expect(values.serverPullPlatforms).toEqual([...LIVE_SERVER_PULL_PLATFORMS]);
+    expect(values.serverPullPlatforms).not.toContain(LivePlatform.DISCORD);
+  });
+});
+
+describe('per-plan limits and the added fields', () => {
+  it('leaves a blank per-plan limit OUT and keeps unknown keys', () => {
+    const base = {
+      ...CONFIG,
+      plans: { free: { ...CONFIG.defaultPlan, maxConcurrentSessions: 3, futureKey: 1 } },
+    } as unknown as LivePolicyConfig;
+    const values = livePolicyToFormValues(base);
+    expect(values.plans[0]?.concurrentSessions).toBe('3');
+    values.plans = values.plans.map((row) => ({ ...row, concurrentSessions: '' }));
+    expect(liveFormValuesToPolicy(values, base).config?.plans.free).toEqual({
+      freeSecondsPerMonth: 1800,
+      paidMicroUsdPerMinute: 20_000,
+      futureKey: 1,
+    });
+  });
+
+  it('stores recorded minutes as seconds and refuses out-of-range limits', () => {
+    const values = livePolicyToFormValues(CONFIG);
+    values.defaultPlan = { ...values.defaultPlan, recordedVideoMinutes: '90' };
+    expect(liveFormValuesToPolicy(values, CONFIG).config?.defaultPlan.recordedVideoMaxSeconds).toBe(
+      5400,
+    );
+    values.defaultPlan = { ...values.defaultPlan, recordedVideoMinutes: '721' };
+    expect(liveFormValuesToPolicy(values, CONFIG).invalidField).toBe('plans..recordedVideoMinutes');
+    values.defaultPlan = {
+      ...values.defaultPlan,
+      recordedVideoMinutes: '',
+      concurrentSessions: '101',
+    };
+    expect(liveFormValuesToPolicy(values, CONFIG).invalidField).toBe('plans..concurrentSessions');
+  });
+
+  it('edits the context card, vision billing and the Twitch id, omitting a blank id', () => {
+    const values = livePolicyToFormValues({ ...CONFIG, twitchClientId: 'abc123' });
+    expect(values.contextBrief.maxKeywords).toBe('300');
+    values.visionBilling = LiveVisionBilling.INCLUDED;
+    values.twitchClientId = '';
+    values.contextBrief = { ...values.contextBrief, maxQueries: '4' };
+    const config = liveFormValuesToPolicy(values, { ...CONFIG, twitchClientId: 'abc123' }).config;
+    expect(config?.visionBilling).toBe(LiveVisionBilling.INCLUDED);
+    expect(config?.contextBrief?.maxQueries).toBe(4);
+    expect(config !== null && config !== undefined && 'twitchClientId' in config).toBe(false);
+    values.contextBrief = { ...values.contextBrief, maxQueries: '13' };
+    expect(liveFormValuesToPolicy(values, CONFIG).invalidField).toBe('contextBrief.maxQueries');
+    values.contextBrief = { ...values.contextBrief, maxQueries: '4' };
+    values.twitchClientId = 'bad id!';
+    expect(liveFormValuesToPolicy(values, CONFIG).invalidField).toBe('twitchClientId');
   });
 });
 

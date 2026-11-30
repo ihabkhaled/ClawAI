@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ROUTING_MODE_LABELS, ROUTING_MODE_OPTIONS } from '@/constants';
+import { ROUTING_MODE_LABELS } from '@/constants';
 import { RoutingMode } from '@/enums';
 import { useRoutingPage } from '@/hooks/routing/use-routing-page';
 import { useTranslation } from '@/lib/i18n';
@@ -41,6 +41,7 @@ export default function RoutingPage(): React.ReactElement {
     handleToggleActive,
     isFormPending,
     deletePolicy,
+    routingModeOptions,
   } = useRoutingPage();
 
   const columnsWithActions: DataTableColumn<RoutingPolicy>[] = [
@@ -128,7 +129,7 @@ export default function RoutingPage(): React.ReactElement {
                   <SelectValue placeholder={t('routing.selectModePlaceholder')} />
                 </SelectTrigger>
                 <SelectContent>
-                  {ROUTING_MODE_OPTIONS.map((mode) => (
+                  {routingModeOptions.map((mode) => (
                     <SelectItem key={mode} value={mode}>
                       {ROUTING_MODE_LABELS[mode]}
                     </SelectItem>

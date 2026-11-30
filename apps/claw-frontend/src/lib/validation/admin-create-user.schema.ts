@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/constants/password-generator.constants';
-import { UserRole } from '@/enums';
+import { ROLE_OPTION_VALUE_PATTERN } from '@/constants/role-selection.constants';
 
 /**
  * Mirrors `createUserSchema` in claw-auth-service exactly, symbol requirement
@@ -29,7 +29,8 @@ export const adminCreateUserSchema = z.object({
     .regex(/[a-z]/)
     .regex(/\d/)
     .regex(/[^A-Za-z0-9]/),
-  role: z.nativeEnum(UserRole),
+  // A picker value: `enum:USER` or `role:<id>`.
+  role: z.string().regex(ROLE_OPTION_VALUE_PATTERN),
 });
 
 export type AdminCreateUserFormValues = z.infer<typeof adminCreateUserSchema>;

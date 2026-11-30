@@ -3,6 +3,7 @@
 import { RefreshCw } from 'lucide-react';
 import { type ReactElement } from 'react';
 
+import { RoleSelect } from '@/components/admin/role-select';
 import { PasswordStrengthMeter } from '@/components/common/password-strength-meter';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,20 +15,15 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { UserRole } from '@/enums';
 import { useCreateUserForm } from '@/hooks/admin/use-create-user-form';
 import type { CreateUserDialogProps } from '@/types/component.types';
 
 export function CreateUserDialog(props: CreateUserDialogProps): ReactElement {
   const { open, isSaving, canCreateAdmin, onClose, onCreate, t } = props;
-  const { form, strength, generate, submit } = useCreateUserForm(onCreate);
+  const { form, strength, generate, submit, roleOptions } = useCreateUserForm(
+    onCreate,
+    canCreateAdmin,
+  );
   const { errors, isValid } = form.formState;
 
   return (
@@ -93,24 +89,14 @@ export function CreateUserDialog(props: CreateUserDialogProps): ReactElement {
             <label htmlFor="create-user-role" className="text-sm leading-none font-medium">
               {t('admin.createUserRole')}
             </label>
-            <Select
+            <RoleSelect
+              id="create-user-role"
+              label={t('admin.createUserRole')}
               value={form.watch('role')}
-              onValueChange={(value) =>
-                form.setValue('role', value as UserRole, { shouldValidate: true })
-              }
-            >
-              <SelectTrigger id="create-user-role" aria-label={t('admin.createUserRole')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={UserRole.USER}>{t('admin.roleUser')}</SelectItem>
-                <SelectItem value={UserRole.VIEWER}>{t('admin.roleViewer')}</SelectItem>
-                <SelectItem value={UserRole.OPERATOR}>{t('admin.roleOperator')}</SelectItem>
-                {canCreateAdmin ? (
-                  <SelectItem value={UserRole.ADMIN}>{t('admin.roleAdmin')}</SelectItem>
-                ) : null}
-              </SelectContent>
-            </Select>
+              options={roleOptions}
+              onChange={(value) => form.setValue('role', value, { shouldValidate: true })}
+              t={t}
+            />
             {canCreateAdmin ? null : (
               <p className="text-muted-foreground text-xs">
                 {t('admin.createUserAdminRestricted')}

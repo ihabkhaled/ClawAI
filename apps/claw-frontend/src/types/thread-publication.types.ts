@@ -14,6 +14,8 @@ import type { ThreadRevisionField } from '@/enums/thread-revision-field.enum';
 import type { ThreadSafetyAction } from '@/enums/thread-safety-action.enum';
 import type { ThreadSafetyFindingKind } from '@/enums/thread-safety-finding-kind.enum';
 import type { ModelSelection } from '@/types/component.types';
+import type { FeatureAccessView } from '@/types/feature-access.types';
+import type { TranslateFunction } from '@/types/i18n.types';
 import type {
   ThreadAuthor,
   ThreadCommentNode,
@@ -363,6 +365,8 @@ export type ThreadGenerationFormController = {
 };
 
 export type ThreadPublicationDetailController = {
+  /** Thread creation access (ADR-242): new versions follow it, managing stays open. */
+  access: FeatureAccessView;
   publicationId: string;
   selectedPublication: OwnedThreadPublication | undefined;
   generation: UseQueryResult<ThreadGenerationState>;
@@ -407,6 +411,17 @@ export type ThreadCreateDialogBodyProps = {
   threadId?: string;
   threadTitle?: string;
   onClose: () => void;
+};
+
+export type UseThreadsPageResult = {
+  t: TranslateFunction;
+  access: FeatureAccessView;
+  isCreateOpen: boolean;
+  openCreate: () => void;
+  setCreateOpen: (open: boolean) => void;
+  isUpgradeOpen: boolean;
+  openUpgrade: () => void;
+  setUpgradeOpen: (open: boolean) => void;
 };
 
 export type ThreadCreateDialogProps = {
@@ -456,6 +471,8 @@ export type ThreadChangeRequestForm = {
 };
 
 export type ThreadChangeRequestsController = {
+  /** False: a suggestion can be declined, but no new version can be started (ADR-242). */
+  canStartRevision: boolean;
   requests: UseQueryResult<ThreadPublicationChangeRequest[]>;
   resolve: UseMutationResult<
     ThreadPublicationChangeRequestResolution,

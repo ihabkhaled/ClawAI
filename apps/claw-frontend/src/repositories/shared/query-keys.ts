@@ -306,6 +306,7 @@ export const queryKeys = {
     modelAccess: (catalogueKey: string) =>
       [...queryKeys.chat.all, 'model-access', catalogueKey] as const,
     modelAccessAll: () => [...queryKeys.chat.all, 'model-access'] as const,
+    localModelAccess: () => [...queryKeys.chat.all, 'local-model-access'] as const,
   },
   // Read aloud (text-to-speech, multimodal batch 9). `availability` is ONE
   // query for the whole page — every bubble reads the same entry. `synthesize`
@@ -643,6 +644,7 @@ export const queryKeys = {
   // Live Intelligence (ADR-221). The SSE feed is not cached here; only the REST reads are.
   live: {
     all: ['live'] as const,
+    config: () => [...queryKeys.live.all, 'config'] as const,
     usage: () => [...queryKeys.live.all, 'usage'] as const,
     history: () => [...queryKeys.live.all, 'history'] as const,
     historyEvents: (sessionId: string) =>
@@ -650,6 +652,8 @@ export const queryKeys = {
     eventVersions: (eventId: string) => [...queryKeys.live.all, 'event-versions', eventId] as const,
     adminOverview: (days: number) => [...queryKeys.live.all, 'admin-overview', days] as const,
     adminPolicy: () => [...queryKeys.live.all, 'admin-policy'] as const,
+    adminUserUsage: (userId: string) =>
+      [...queryKeys.live.all, 'admin-user-usage', userId] as const,
   },
   // Highlight Studio. The job stream writes straight into `job(id)`.
   highlights: {
@@ -670,6 +674,8 @@ export const queryKeys = {
     adminJobs: () => [...queryKeys.highlights.all, 'admin-jobs'] as const,
     adminPolicy: () => [...queryKeys.highlights.all, 'admin-policy'] as const,
     adminYoutubeApp: () => [...queryKeys.highlights.all, 'admin-youtube-app'] as const,
+    adminUserUsage: (userId: string) =>
+      [...queryKeys.highlights.all, 'admin-user-usage', userId] as const,
   },
   smartRouterAdmin: {
     all: ['smartRouterAdmin'] as const,

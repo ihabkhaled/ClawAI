@@ -1,3 +1,4 @@
+import type { ProductFeature } from '@claw/shared-types';
 import type { RefObject } from 'react';
 
 import type { TourId } from '@/enums/tour-id.enum';
@@ -8,10 +9,14 @@ export type TourStepDefinition = {
   id: string;
   /** The `data-tour` value of the element to highlight. `null` shows a centered card. */
   target: string | null;
+  /** The step is about starting new work of this feature (ADR-242). */
+  requiresFeature?: ProductFeature;
 };
 
 export type TourDefinition = {
   id: TourId;
+  /** The whole tour is about starting new work of this feature (ADR-242). */
+  requiresFeature?: ProductFeature;
   /** Paths (no locale prefix) where this tour is offered. A trailing `/*` matches anything deeper. */
   routes: readonly string[];
   /** Paths inside `routes` where it is not offered. */

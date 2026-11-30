@@ -1,5 +1,6 @@
 import type { SidebarItem } from '@/constants';
 import type { Permission, PlanFeature } from '@/enums';
+import type { FeatureAccessByFeature } from '@/types/feature-access.types';
 
 import { requiredRequirementForPath } from './route-permission.utility';
 
@@ -50,14 +51,23 @@ export function filterMobileBottomNavItems<T extends { href: string }>(
   });
 }
 
-// Drops the items that need Highlight Studio to be switched on. The user's
-// permission is checked separately by the route requirement; the admin entry
-// carries no flag, so an administrator can reach the switch while it is off.
-export function applyHighlightsAvailability(
+// Applies the product-feature answer (ADR-242) to the entries that carry one:
+// unlisted ones are dropped (hidden, or still loading), locked ones are marked.
+// Admin entries carry no feature, so an operator can always reach the switch.
+export function applyFeatureAccess(
   items: SidebarItem[],
-  isAvailable: boolean,
+  access: FeatureAccessByFeature,
 ): SidebarItem[] {
-  return isAvailable ? items : items.filter((item) => item.requiresHighlightsFeature !== true);
+  return items.flatMap((item) => {
+    if (item.feature === undefined) {
+      return [item];
+    }
+    const found = Object.entries(access).find(([feature]) => feature === item.feature)?.[1];
+    if (found?.isListed !== true) {
+      return [];
+    }
+    return [found.isLocked ? { ...item, isLocked: true } : item];
+  });
 }
 
 // Filters the sidebar tree down to the items the user may see.
@@ -66,9 +76,11 @@ export function applyHighlightsAvailability(
 // satisfies every declared requirement).
 //
 // Parent items with children: if the parent route itself is NOT accessible
-// (gated + user lacks the requirement), hide the whole group. If the parent
-// IS accessible, show it with only its visible children — even when no child
-// survives, because the parent's own base route is still reachable.
+// (gated + user lacks the requirement), hide the whole group, unless the group
+// stays while any child is visible (the admin group): it then links to its first
+// visible child. If the parent IS accessible, show it with only its visible
+// children — even when no child survives, because the parent's own base route is
+// still reachable.
 export function filterSidebarItems(
   items: SidebarItem[],
   canPermission: (permission: Permission) => boolean,
@@ -80,7 +92,9 @@ export function filterSidebarItems(
   for (const item of items) {
     const hasChildren = item.children !== undefined && item.children.length > 0;
 
-    if (!canAccessItem(item, canPermission, canFeature, isSuperAdmin)) {
+    const isAccessible = canAccessItem(item, canPermission, canFeature, isSuperAdmin);
+    const keepsForChildren = hasChildren && item.showWhenAnyChildVisible === true;
+    if (!isAccessible && !keepsForChildren) {
       continue;
     }
 
@@ -95,7 +109,12 @@ export function filterSidebarItems(
       canFeature,
       isSuperAdmin,
     );
-    visible.push({ ...item, children: visibleChildren });
+    const firstChild = visibleChildren[0];
+    if (isAccessible) {
+      visible.push({ ...item, children: visibleChildren });
+    } else if (firstChild !== undefined) {
+      visible.push({ ...item, href: firstChild.href, children: visibleChildren });
+    }
   }
 
   return visible;

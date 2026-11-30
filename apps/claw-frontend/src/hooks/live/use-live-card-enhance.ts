@@ -25,7 +25,8 @@ export function useLiveCardEnhance(eventId: string): UseLiveCardEnhanceResult {
         provider: model.provider,
         confirm: false,
       }),
-    onError: (error: Error) => showToast.apiError(error, t('live.card.enhanceError')),
+    onError: (error: Error) =>
+      showToast.apiError(error, t('live.card.enhanceError'), { translate: t }),
   });
   const confirmMutation = useMutation({
     mutationFn: (model: { provider: string; model: string }) =>
@@ -34,7 +35,8 @@ export function useLiveCardEnhance(eventId: string): UseLiveCardEnhanceResult {
         provider: model.provider,
         confirm: true,
       }),
-    onError: (error: Error) => showToast.apiError(error, t('live.card.enhanceError')),
+    onError: (error: Error) =>
+      showToast.apiError(error, t('live.card.enhanceError'), { translate: t }),
   });
   // The backend needs the provider too (model ids may themselves contain a slash).
   const picked = modelValue === null ? null : decodeModelValue(modelValue);

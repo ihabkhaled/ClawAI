@@ -19,8 +19,11 @@ import { isHighlightJobTerminal } from '@/utilities/highlight-stream.utility';
 /** The clips, one to three columns, sortable and filtered by category. */
 export function HighlightClipGrid({ page, job }: HighlightClipGridProps): React.ReactElement {
   const { t, data, visibleClips, categories } = page;
+  // Uploading, retrying and changing visibility are new work (ADR-242).
   const canUpload =
-    canOfferHighlightUpload(job.youtubeUpload) && page.config.config?.featureAvailable === true;
+    page.access.canCreate &&
+    canOfferHighlightUpload(job.youtubeUpload) &&
+    page.config.config?.featureAvailable === true;
   const hasReady = data.clips.some((clip) => clip.status === HighlightClipStatus.READY);
   const allExpired =
     data.clips.length > 0 &&
@@ -119,6 +122,7 @@ export function HighlightClipGrid({ page, job }: HighlightClipGridProps): React.
             key={clip.id}
             clip={clip}
             canUpload={canUpload}
+            allowNewWork={page.access.canCreate}
             isPlaying={page.playingClipId === clip.id}
             onPlay={page.setPlayingClipId}
             onUpload={(clipId) => page.openPublish({ clipId })}

@@ -98,7 +98,8 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     rightsHint: 'सिर्फ़ अपलोड के लिए ज़रूरी। इसके बिना भी क्लिप डाउनलोड हो सकती हैं।',
     youtubeSource:
       'यह वीडियो YouTube से है, इसलिए इसकी क्लिप कभी वापस अपलोड नहीं होतीं। आप उन्हें डाउनलोड कर सकते हैं।',
-    youtubeNotConfigured: 'इस सर्वर पर YouTube अपलोड अभी सेट नहीं है।',
+    youtubeNotConfigured:
+      'YouTube अपलोड जल्द आएगा: सेटअप का इंतज़ार है। अभी क्लिप डाउनलोड करके खुद अपलोड करें।',
     youtubeDisabled: 'YouTube अपलोड अभी बंद है।',
     needsAccount: 'जुड़ा हुआ YouTube चैनल चुनें।',
     needsRights: 'अपलोड के लिए वीडियो पर अपने अधिकार की पुष्टि करें।',

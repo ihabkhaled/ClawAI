@@ -9,6 +9,10 @@ import { Sidebar } from '@/components/layout/sidebar';
 import { Topbar } from '@/components/layout/topbar';
 import { MEDIA_QUERY_NAV_RAIL } from '@/constants/media-query.constants';
 
+vi.mock('@/hooks/feature-access/use-feature-access', async () => ({
+  useFeatureAccess: (await import('@/test/fixtures/feature-access.fixture')).allowedFeatureAccess,
+}));
+
 /**
  * The portal has exactly two navigation modes — a permanent sidenav rail, or a
  * drawer you open from a trigger — and the ONLY bug worth a regression suite

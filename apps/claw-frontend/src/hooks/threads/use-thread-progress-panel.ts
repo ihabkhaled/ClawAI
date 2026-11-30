@@ -1,3 +1,6 @@
+import { ProductFeature } from '@claw/shared-types';
+
+import { useFeatureAccess } from '@/hooks/feature-access/use-feature-access';
 import { useThreadDeleteAction } from '@/hooks/threads/use-thread-delete-action';
 import { useThreadGenerationProgress } from '@/hooks/threads/use-thread-generation-progress';
 import { useThreadRecoveryActions } from '@/hooks/threads/use-thread-recovery-actions';
@@ -15,6 +18,8 @@ export function useThreadProgressPanel(publicationId: string): ThreadProgressPan
   const retry = useThreadRetryForm(publicationId, progress);
   const recovery = useThreadRecoveryActions(publicationId, progress, retry);
   const remove = useThreadDeleteAction(publicationId);
+  // Retry and every one-click remedy run models again: new work (ADR-242).
+  const access = useFeatureAccess(ProductFeature.THREAD_GENERATION);
 
   return {
     progress,
@@ -24,11 +29,12 @@ export function useThreadProgressPanel(publicationId: string): ThreadProgressPan
     pollingPausedByErrors,
     isRunning: progress !== undefined && !isTerminalThreadStatus(progress.status),
     canRetry:
+      access.canCreate &&
       progress !== undefined &&
       isRetryableThreadStatus(progress.status) &&
       progress.failure?.retryable !== false,
     retry,
-    recovery,
+    recovery: access.canCreate ? recovery : { ...recovery, actions: [] },
     remove,
   };
 }

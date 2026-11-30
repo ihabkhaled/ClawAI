@@ -8,6 +8,7 @@ import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
+import { featureAccessRu } from './feature-access/ru';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
 import { highlightsRu } from './highlights/ru';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -64,6 +65,13 @@ export const ru: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.ru,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.ru,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.ru,
+  featureAccess: featureAccessRu,
+  workspace: {
+    ai_action: {
+      token_quota_exceeded:
+        'Лимит токенов исчерпан, поэтому ИИ-действие не выполнено. Дождитесь обновления или смените тариф.',
+    },
+  },
   pagination: {
     label: 'Постраничная навигация',
     showing: 'Показаны {from}-{to} из {total}',
@@ -1198,10 +1206,17 @@ export const ru: TranslationDictionary = {
         unknown: 'Повторите или смените модели.',
       },
       startError: {
+        featureNotPermitted:
+          'Роль вашей учётной записи не позволяет создавать Thread. Существующие остаются доступны.',
+        featureNotInPlan:
+          'Ваш тариф не включает создание Thread. Смените тариф, чтобы создавать новые. Существующие остаются доступны.',
+        featureClosed: 'Создание Thread сейчас отключено. Существующие остаются доступны.',
+        accessUnavailable:
+          'Сейчас не удалось проверить доступ к созданию Thread. Повторите чуть позже.',
         notPermitted:
           'Вашей учётной записи нельзя создавать Threads. Попросите доступ у администратора.',
         notInPlan:
-          'В вашем тарифе нет функции, нужной для этой генерации (веб-исследование, Судья или Критик). Уберите её или перейдите на другой тариф.',
+          'Квота Threads в вашем тарифе (в месяц или всего) не позволяет создать ещё один Thread. Перейдите на другой тариф, чтобы создавать больше.',
         modelNotAllowedForPlan:
           'Выбранная модель не входит в ваш тариф. Выберите включённую модель.',
         modelUnknown: 'Выбранной модели нет в каталоге моделей. Выберите модель из списка.',
@@ -1269,6 +1284,10 @@ export const ru: TranslationDictionary = {
       dailyMessageLimitExceeded: 'Вы превысили дневной лимит сообщений.',
       workspaceConnectionLimitExceeded: 'Вы достигли лимита подключений рабочих пространств.',
       contextPackLimitExceeded: 'Вы достигли лимита пакетов контекста.',
+      privacyFirstNoLocalModel:
+        'Режим «приватность прежде всего» использует только модели этого сервера, а локальной модели нет. Запустите локальную модель или выберите другой режим маршрутизации.',
+      localOnlyConversationCloudModel:
+        'Этот разговор только локальный. Выбирайте только модели этого сервера.',
       memoryItemLimitExceeded: 'Вы достигли лимита элементов памяти.',
       videoAttachmentProviderUnsupported:
         'Эта модель не может обрабатывать видеофайлы. Выберите Gemini 2.5 Flash или Pro либо переключитесь в автоматический режим.',
@@ -5374,6 +5393,7 @@ export const ru: TranslationDictionary = {
       saveFailed: 'Не удалось сохранить права.',
     },
     group: {
+      PRODUCT_FEATURES: 'Функции продукта',
       CHAT: 'Чат',
       MEMORY: 'Память',
       CONTEXT_PACK: 'Пакеты контекста',
@@ -5661,7 +5681,7 @@ export const ru: TranslationDictionary = {
     credit: {
       faceValueNote:
         'Купленный кредит зачисляется по номиналу: платите {price} — получаете {price} кредита.',
-      grantShareNote: '{percent}% цены вашего тарифа каждый месяц становятся кредитом коннекторов.',
+      grantShareNote: 'Часть цены вашего тарифа каждый месяц становится кредитом коннекторов.',
       surface: {
         CHAT: 'Чат',
         COMPARE: 'Сравнение',
@@ -5907,6 +5927,7 @@ export const ru: TranslationDictionary = {
       CONTEXT_PACKS: 'Наборы контекста',
       FILE_GENERATION: 'Файлы, созданные ИИ',
       PLUGIN_CALLS: 'Вызовы плагинов',
+      THREAD_GENERATION: 'Созданные Thread',
     },
     invoices: {
       title: 'Счета',
