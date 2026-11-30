@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import type { FeatureSettlementOutcome } from '@claw/shared-entitlements';
 
 import { AppConfig } from '../../../app/config/app.config';
 import { FETCH_CACHE_TTL_MS } from '../../../common/constants/fetch.constants';
@@ -7,6 +8,7 @@ import { ResearchErrorCode } from '../../../common/enums/research-error-code.enu
 import { BusinessException } from '../../../common/errors/business.exception';
 import { EntityNotFoundException } from '../../../common/errors/entity-not-found.exception';
 import { sha256Hex } from '../../../common/utilities/crypto.utility';
+import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
 import { ResearchUsageService } from '../../../common/services/research-usage.service';
 import { MACHINE_READABLE_STRATEGIES } from '../constants/fetch-strategy.constants';
 import { DomainPolicyOutcome } from '../enums/domain-policy-outcome.enum';
@@ -33,7 +35,9 @@ import type { FetchRequestDto } from '../dto/fetch-request.dto';
  * 2. robots.txt (`RobotsPolicyService`): a Disallow refuses the fetch here,
  *    before a job row, a usage record or any strategy exists;
  * 3. the page cache (unless `refresh`);
- * 4. the escalation chain (`FetchStrategyOrchestratorService`, ADR-121).
+ * 4. one `WEB_FETCH` unit held from the plan's allowance (refused = nothing
+ *    is fetched), consumed only when the page was delivered and stored;
+ * 5. the escalation chain (`FetchStrategyOrchestratorService`, ADR-121).
  */
 @Injectable()
 export class FetchService {
@@ -75,17 +79,34 @@ export class FetchService {
       return this.cacheToResult(normalized, cached);
     }
 
+    const reservationId = await this.holdFetch(userId, job.id);
+    let outcome: FeatureSettlementOutcome = 'RELEASE';
     try {
       const { result } = await this.orchestrator.fetchWithEscalation(
         { url: normalized, timeoutMs: dto.timeoutMs },
         { ...this.escalationOptions(purpose, robots), renderHint: dto.render },
       );
       await this.persist(job.id, result, cacheKey);
+      outcome = 'CONSUME';
       return result;
     } catch (error) {
       throw await this.failJob(job.id, normalized, error);
     } finally {
-      await this.researchUsage.record(userId, 'WEB_FETCH', job.id);
+      await this.researchUsage.settle(reservationId, outcome);
+    }
+  }
+
+  /** One `WEB_FETCH` unit held before anything is fetched. A refused job ends FAILED. */
+  private async holdFetch(userId: string, jobId: string): Promise<string | null> {
+    try {
+      return await this.researchUsage.reserve(userId, 'WEB_FETCH', jobId);
+    } catch (error) {
+      await this.jobs.update(jobId, {
+        status: FetchJobStatus.FAILED,
+        errorMessage: describeFetchFailure(error),
+        completedAt: new Date(),
+      });
+      throw error;
     }
   }
 

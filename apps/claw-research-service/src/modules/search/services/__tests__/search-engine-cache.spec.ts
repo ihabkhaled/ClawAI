@@ -305,7 +305,7 @@ describe('SearchExecutionService research-engine entry points', () => {
         })),
       } as never,
       { getAdapter: vi.fn(() => ({ search: adapterSearch })) } as never,
-      { record: recordUsage } as never,
+      { reserve: recordUsage, settle: vi.fn(async () => {}) } as never,
       new SearchProviderHealthService(),
       cache as never,
     );

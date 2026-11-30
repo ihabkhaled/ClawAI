@@ -103,6 +103,8 @@ export class RuntimeV2RedisStateMachine implements RuntimeV2RedisPort {
         return this.dispatch(command, state);
       case RuntimeV2RedisOperation.READ_EVENTS:
         return this.read(command, state);
+      case RuntimeV2RedisOperation.APPEND_MODEL_OUTPUT:
+        return this.modelOutput(command, state);
       default:
         return ['DENIED', 'UNKNOWN_OPERATION'];
     }
@@ -224,9 +226,9 @@ export class RuntimeV2RedisStateMachine implements RuntimeV2RedisPort {
     // thread only. The routed model may legitimately differ from the sentinel
     // the client sent when it asked the platform to route.
     const [messageId, threadId] = command.arguments;
-    if (mapped.messageId !== messageId || mapped.threadId !== threadId)
-      return ['MISSING', 'STALE_RUN'];
-    return ['OK', JSON.stringify(mapped)];
+    return mapped.messageId !== messageId || mapped.threadId !== threadId
+      ? ['MISSING', 'STALE_RUN']
+      : ['OK', JSON.stringify(mapped)];
   }
 
   private boundState(command: RuntimeV2RedisCommand): FakeRuntimeState | string[] {
@@ -243,9 +245,9 @@ export class RuntimeV2RedisStateMachine implements RuntimeV2RedisPort {
     const modelIrrelevant =
       command.operation === RuntimeV2RedisOperation.READ_EVENTS ||
       (!state.providerPinned && command.operation === RuntimeV2RedisOperation.CLAIM_ROUTED);
-    if (!modelIrrelevant && !this.mappingMatches(state.binding, expected))
-      return ['MISSING', 'STALE_RUN'];
-    return state;
+    return !modelIrrelevant && !this.mappingMatches(state.binding, expected)
+      ? ['MISSING', 'STALE_RUN']
+      : state;
   }
 
   private replay(
@@ -400,6 +402,22 @@ export class RuntimeV2RedisStateMachine implements RuntimeV2RedisPort {
     return ['OK', acknowledgement];
   }
 
+  private modelOutput(command: RuntimeV2RedisCommand, state: FakeRuntimeState): readonly string[] {
+    const key = command.arguments[1] ?? '';
+    const fingerprint = command.arguments[2] ?? '';
+    const prior = this.replay(state, key, fingerprint);
+    if (prior !== undefined) return prior;
+    if (state.lifecycle !== 'active') return ['DENIED', 'RUN_TERMINAL'];
+    if (state.claimId !== command.arguments[3]) return ['MISSING', 'STALE_CLAIM'];
+    const events: unknown = JSON.parse(command.arguments[5] ?? '[]');
+    let acknowledgement = command.arguments[4] ?? '';
+    for (const event of Array.isArray(events) ? events : []) {
+      acknowledgement = this.append(command, state, command.arguments[4], event);
+    }
+    state.replays.set(key, { fingerprint, acknowledgement });
+    return ['OK', acknowledgement];
+  }
+
   private read(command: RuntimeV2RedisCommand, state: FakeRuntimeState): readonly string[] {
     const after = this.integer(command.arguments[1]);
     return [
@@ -451,8 +469,7 @@ export class RuntimeV2RedisStateMachine implements RuntimeV2RedisPort {
       if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed))
         return { ...parsed };
     }
-    if (value !== null && typeof value === 'object' && !Array.isArray(value)) return { ...value };
-    return {};
+    return value !== null && typeof value === 'object' && !Array.isArray(value) ? { ...value } : {};
   }
 
   private text(value: unknown): string {

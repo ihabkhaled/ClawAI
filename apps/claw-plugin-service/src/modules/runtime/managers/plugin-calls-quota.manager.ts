@@ -19,8 +19,8 @@ import { type QuotaDecision } from '../types/invoke.types';
  * when the tool delivered a result, RELEASE when it failed, so a broken tool never costs a call.
  * The request id is the call id, so a retry of the same call reuses its hold instead of taking a
  * second one. If auth-service cannot answer, the call does NOT run: no answer is never "allowed".
- * The shared EntitlementsAdapter only names FILE_GENERATION as a reservable feature, so this
- * manager talks to the same internal routes directly.
+ * The shared EntitlementsAdapter's reservable features (`ReservedFeature`: AI files, web search,
+ * web fetch) do not include PLUGIN_CALLS, so this manager talks to the same internal routes directly.
  */
 @Injectable()
 export class PluginCallsQuotaManager {

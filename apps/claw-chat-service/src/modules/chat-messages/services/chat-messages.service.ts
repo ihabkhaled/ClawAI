@@ -912,6 +912,8 @@ export class ChatMessagesService implements OnModuleInit {
     userToken: string,
   ): Promise<ParallelResponse> {
     const entitlements = await this.assertCompareAccess(userId, dto);
+    // As every other lab: AUTO on a plan without research runs without it.
+    const researchMode = await this.gateOrchestrationResearch(userId, dto.researchMode);
     await this.assertLabEntry(userId, entitlements, dto, compareLabTargets(dto), false);
     const thread = await this.resolveCompareThread(userId, dto);
     const judgeConfig: ParallelJudgeConfig = {
@@ -935,7 +937,7 @@ export class ChatMessagesService implements OnModuleInit {
           criticConfig,
           dto.fileIds,
           {
-            mode: dto.researchMode,
+            mode: researchMode,
             query: dto.researchQuery,
             // `dto.researchProviderId` was never read here — the first of two
             // independent places the user's provider choice was dropped on the
@@ -956,7 +958,8 @@ export class ChatMessagesService implements OnModuleInit {
   // grants RESEARCH_USE so the default unblocks the dropdown once the plan
   // unlocks it). Compare itself is gated by BOTH the plan-level
   // allowCompareMode flag AND the COMPARE_USE permission (parallel here with
-  // research). Judge runs additionally require JUDGE_USE.
+  // research). Judge runs additionally require JUDGE_USE. AUTO is not a research
+  // request (see gateOrchestrationResearch), so only a named mode is gated here.
   private async assertCompareAccess(
     userId: string,
     dto: ParallelMessageDto,
@@ -972,7 +975,11 @@ export class ChatMessagesService implements OnModuleInit {
     if (dto.criticEnabled === true) {
       features.push('allowCriticReview');
     }
-    if (dto.researchMode !== undefined && dto.researchMode !== ResearchMode.NONE) {
+    const asksForResearch =
+      dto.researchMode !== undefined &&
+      dto.researchMode !== ResearchMode.NONE &&
+      dto.researchMode !== ResearchMode.AUTO;
+    if (asksForResearch) {
       features.push('allowResearchMode');
     }
     const entitlements = await this.accessControlService.assertCanSendMessage(userId, {
@@ -989,7 +996,7 @@ export class ChatMessagesService implements OnModuleInit {
         requirePermission: Permission.JUDGE_USE,
       });
     }
-    if (dto.researchMode !== undefined && dto.researchMode !== ResearchMode.NONE) {
+    if (asksForResearch) {
       await this.accessControlService.assertCanSendMessage(userId, {
         requirePermission: Permission.RESEARCH_USE,
       });

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { type ChatThread, Prisma } from '../../../generated/prisma';
+import { ChatDailyUsageKind, type ChatThread, Prisma } from '../../../generated/prisma';
 import { threadOriginCondition } from '../utilities/thread-origin.utility';
 import { type SortOrder } from '../../../common/enums';
 import {
@@ -14,20 +14,28 @@ import {
   type ThreadWithMessageCount,
   type UpdateThreadData,
 } from '../types/chat-threads.types';
+import { readDailyUsage, takeDailyUsage } from '../../chat-messages/utilities/daily-usage.utility';
 
 @Injectable()
 export class ChatThreadsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** A thread no limit check precedes (labs, seeded threads). It still counts toward the day. */
   async create(data: CreateThreadData): Promise<ChatThread> {
-    return this.prisma.chatThread.create({ data });
+    return this.prisma.$transaction(async (transaction) => {
+      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`chat:${data.userId}`}, 0))`;
+      await takeDailyUsage(transaction, {
+        userId: data.userId,
+        kind: ChatDailyUsageKind.CHAT,
+        limit: null,
+      });
+      return transaction.chatThread.create({ data });
+    });
   }
 
-  /** Chats the user created since UTC midnight: what the daily chat limit counts. */
+  /** What the daily chat limit counts: chats created since UTC midnight, deleted ones included. */
   async countCreatedToday(userId: string): Promise<number> {
-    const start = new Date();
-    start.setUTCHours(0, 0, 0, 0);
-    return this.prisma.chatThread.count({ where: { userId, createdAt: { gte: start } } });
+    return readDailyUsage(this.prisma, { userId, kind: ChatDailyUsageKind.CHAT });
   }
 
   async createWithinDailyLimit(
@@ -36,15 +44,12 @@ export class ChatThreadsRepository {
   ): Promise<ChatThread | null> {
     return this.prisma.$transaction(async (transaction) => {
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`chat:${data.userId}`}, 0))`;
-      if (limit !== null) {
-        const start = new Date();
-        start.setUTCHours(0, 0, 0, 0);
-        const count = await transaction.chatThread.count({
-          where: { userId: data.userId, createdAt: { gte: start } },
-        });
-        if (count >= limit) return null;
-      }
-      return transaction.chatThread.create({ data });
+      const counted = await takeDailyUsage(transaction, {
+        userId: data.userId,
+        kind: ChatDailyUsageKind.CHAT,
+        limit,
+      });
+      return counted ? transaction.chatThread.create({ data }) : null;
     });
   }
 
@@ -77,14 +82,12 @@ export class ChatThreadsRepository {
   ): Promise<ChatThread | null> {
     return this.prisma.$transaction(async (transaction) => {
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`chat:${data.userId}`}, 0))`;
-      if (limit !== null) {
-        const start = new Date();
-        start.setUTCHours(0, 0, 0, 0);
-        const count = await transaction.chatThread.count({
-          where: { userId: data.userId, createdAt: { gte: start } },
-        });
-        if (count >= limit) return null;
-      }
+      const counted = await takeDailyUsage(transaction, {
+        userId: data.userId,
+        kind: ChatDailyUsageKind.CHAT,
+        limit,
+      });
+      if (!counted) return null;
 
       const branch = await transaction.chatThread.create({ data });
       const source = await transaction.chatMessage.findMany({

@@ -2,10 +2,14 @@ import { Injectable, Logger } from '@nestjs/common';
 import {
   PlanFeatureAccessMode,
   type PlanFeatureKey,
-  type PlanFeatureRule,
   PlanFeatureWindow,
 } from '../../../generated/prisma';
+import {
+  OPEN_RESEARCH_ALLOWANCE_RULE,
+  RESEARCH_ALLOWANCE_FEATURES,
+} from '../../plans/constants/research-allowance.constants';
 import { PlanBillingRepository } from '../../plans/repositories/plan-billing.repository';
+import { type FeatureRuleValues } from '../../plans/types/feature-rule-values.types';
 import { FeatureUsageRepository } from '../repositories/feature-usage.repository';
 import { featurePeriodKey } from '../utilities/feature-window.utility';
 import {
@@ -38,11 +42,9 @@ export class FeaturePolicyService {
     billingPeriodKey: string | null;
   }): Promise<FeatureAllowanceSnapshot> {
     this.logger.debug(`evaluate: user=${params.userId} feature=${params.feature}`);
-    const rule = params.planId
-      ? await this.planBilling.findFeatureRule(params.planId, params.feature)
-      : null;
+    const rule = await this.ruleFor(params.planId, params.feature);
     // No plan or no rule is an incomplete policy, and an incomplete policy
-    // fails CLOSED rather than granting the feature.
+    // fails CLOSED rather than granting the feature (`ruleFor` has the one exception).
     if (!rule || rule.accessMode === PlanFeatureAccessMode.DISABLED) {
       return this.deniedSnapshot(params.feature);
     }
@@ -65,13 +67,27 @@ export class FeaturePolicyService {
     return this.limitedSnapshot(params, rule);
   }
 
+  /**
+   * The plan's rule. A plan with no rule for web search or web fetch counts them
+   * uncapped: it could always do both, and only a configured rule may refuse.
+   */
+  private async ruleFor(
+    planId: string | null,
+    feature: PlanFeatureKey,
+  ): Promise<FeatureRuleValues | null> {
+    if (!planId) return null;
+    const rule = await this.planBilling.findFeatureRule(planId, feature);
+    if (rule) return rule;
+    return RESEARCH_ALLOWANCE_FEATURES.includes(feature) ? OPEN_RESEARCH_ALLOWANCE_RULE : null;
+  }
+
   private deniedSnapshot(feature: PlanFeatureKey): FeatureAllowanceSnapshot {
     return { feature, allowed: false, limit: null, used: 0, remaining: null, window: null };
   }
 
   private async limitedSnapshot(
     params: { userId: string; feature: PlanFeatureKey; billingPeriodKey: string | null },
-    rule: PlanFeatureRule,
+    rule: FeatureRuleValues,
   ): Promise<FeatureAllowanceSnapshot> {
     const limit = rule.limit ?? 0;
     const periodKey = featurePeriodKey(rule.window, new Date(), params.billingPeriodKey);
@@ -99,9 +115,7 @@ export class FeaturePolicyService {
     requestId: string;
     billingPeriodKey: string | null;
   }): Promise<FeatureReservationResult> {
-    const rule = params.planId
-      ? await this.planBilling.findFeatureRule(params.planId, params.feature)
-      : null;
+    const rule = await this.ruleFor(params.planId, params.feature);
     if (!rule || rule.accessMode === PlanFeatureAccessMode.DISABLED) {
       this.logger.warn(`reserve: denied user=${params.userId} feature=${params.feature}`);
       return { ok: false, reason: 'FEATURE_DISABLED', used: 0, limit: 0 };

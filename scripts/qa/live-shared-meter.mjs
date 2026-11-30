@@ -166,6 +166,18 @@ const userMessages = () =>
     ),
   );
 
+/** What the daily message limit reads since M3b: a counter, never the stored rows. */
+const MESSAGE_COUNTER = `from chat_daily_usage where user_id='${userId}' and kind='MESSAGE'
+  and day = to_char(now() at time zone 'utc', 'YYYY-MM-DD')`;
+const countedMessages = () =>
+  Number(psql('claw-pg-chat', `select coalesce(sum(used),0) ${MESSAGE_COUNTER};`));
+const setCountedMessages = (used) =>
+  psql(
+    'claw-pg-chat',
+    `update chat_daily_usage set used=${Number(used)} where user_id='${userId}' and kind='MESSAGE'
+     and day = to_char(now() at time zone 'utc', 'YYYY-MM-DD');`,
+  );
+
 const answerTokens = () =>
   Number(
     psql(
@@ -186,6 +198,7 @@ const snapshot = async () => {
     ledger: ledger(),
     rows: usageRows(),
     messages: userMessages(),
+    counted: countedMessages(),
     answerTokens: answerTokens(),
   };
 };
@@ -234,8 +247,8 @@ const exactMeter = (label, before, after) => {
   );
   check(
     `${label}: counts one daily message`,
-    after.messages - before.messages === 1,
-    `messages +${after.messages - before.messages}`,
+    after.messages - before.messages === 1 && after.counted - before.counted === 1,
+    `stored +${after.messages - before.messages}, counter +${after.counted - before.counted}`,
   );
 };
 
@@ -929,19 +942,15 @@ try {
     }
   }
 
-  // 6. The daily message limit refuses both. The filler rows are this user's own and are removed.
+  // 6. The daily message limit refuses both. Only this user's own counter is changed, then restored.
   {
     const limit = (await entitlements()).plan.limits.messagesPerDay;
-    if (typeof limit !== 'number' || limit > 5_000) {
-      check('message limit is testable', false, `plan limit ${limit}`);
+    const original = countedMessages();
+    if (typeof limit !== 'number' || original < 1) {
+      check('message limit is testable', false, `plan limit ${limit}, counted ${original}`);
     } else {
-      const threadId = await thread('start route');
-      const filler = Math.max(0, limit - userMessages());
-      psql(
-        'claw-pg-chat',
-        `insert into chat_messages (id, thread_id, role, content)
-         select 'qa_filler_${suffix}_' || n, '${threadId}', 'USER', 'qa filler' from generate_series(1, ${filler}) as n;`,
-      );
+      await thread('start route');
+      setCountedMessages(limit);
       try {
         const start = await snapshot();
         const refusedWeb = await webSend();
@@ -949,7 +958,7 @@ try {
           'message limit: web send is refused',
           refusedWeb.status === 429 &&
             refusedWeb.data?.code === 'PLAN_DAILY_MESSAGE_LIMIT_EXCEEDED',
-          `status ${refusedWeb.status} ${refusedWeb.data?.code ?? ''} at ${start.messages}/${limit}`,
+          `status ${refusedWeb.status} ${refusedWeb.data?.code ?? ''} at ${start.counted}/${limit}`,
         );
         const route = await startRoute();
         check(
@@ -962,12 +971,12 @@ try {
         const end = await snapshot();
         check(
           'message limit: headless agent run does not run',
-          refused.exit !== 0 && end.messages === start.messages,
-          `exit ${refused.exit}, messages +${end.messages - start.messages}, names the code: ${refused.output.includes('PLAN_DAILY_MESSAGE_LIMIT_EXCEEDED')}`,
+          refused.exit !== 0 && end.messages === start.messages && end.counted === limit,
+          `exit ${refused.exit}, stored +${end.messages - start.messages}, counter ${end.counted}/${limit}, names the code: ${refused.output.includes('PLAN_DAILY_MESSAGE_LIMIT_EXCEEDED')}`,
         );
         unchanged('message limit', start, end);
       } finally {
-        psql('claw-pg-chat', `delete from chat_messages where id like 'qa_filler_${suffix}\\_%';`);
+        setCountedMessages(original);
       }
     }
   }

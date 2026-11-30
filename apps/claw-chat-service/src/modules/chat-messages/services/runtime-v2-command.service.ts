@@ -18,6 +18,7 @@ import { TurnClientStore } from '../repositories/turn-client.store';
 import { currentClientKind, runWithClientSurface } from '../utilities/client-surface.utility';
 import type { RuntimeV2BoundInput, RuntimeV2MutationAck } from '../types/runtime-v2-store.types';
 import { RuntimeV2LoopManager } from '../managers/runtime-v2-loop.manager';
+import { RuntimeV2RunStopService } from './runtime-v2-run-stop.service';
 
 @Injectable()
 export class RuntimeV2CommandService {
@@ -28,6 +29,8 @@ export class RuntimeV2CommandService {
     private readonly catalog: RuntimeV2ToolCatalogStore,
     private readonly attachments: AttachmentInfoClient,
     @Optional() private readonly turnClients?: TurnClientStore,
+    // Optional so hand-built specs keep their shape. The module spec pins it as a provider.
+    @Optional() private readonly runStop?: RuntimeV2RunStopService,
   ) {}
 
   async submitResult(
@@ -83,7 +86,11 @@ export class RuntimeV2CommandService {
     command: RuntimeCancelDto,
   ): Promise<RuntimeV2MutationAck> {
     const binding = await this.binding(ownerId, threadId, runId, command.generation);
-    return this.store.cancel({ ...binding, command });
+    // The journal first: a run that is already over refuses here, so only a real
+    // Stop (or its replay) reaches the model call in flight.
+    const acknowledgement = await this.store.cancel({ ...binding, command });
+    await this.runStop?.stop(binding.runId);
+    return acknowledgement;
   }
 
   /**

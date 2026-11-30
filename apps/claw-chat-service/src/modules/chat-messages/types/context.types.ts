@@ -262,6 +262,11 @@ export type AssembledContext = {
    * plugin and media tool loops start no further tool or round. Never set on a context shared between lanes.
    */
   callAbortSignal?: AbortSignal;
+  /**
+   * Called at the moment a buffered text request leaves for the provider. Set by the chokepoint for one pass of a
+   * coding agent's call, so a Stop can tell "the provider has the prompt" (billed) from "nothing was sent" (free).
+   */
+  onProviderDispatch?: () => void;
 };
 
 export type ContextAssemblyRequest = {

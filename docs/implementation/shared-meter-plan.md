@@ -81,3 +81,24 @@ Neither side enforces `maxConcurrentRequests` or the monthly provider-cost ceili
 `docs/04-backend/service-guide-auth.md`, `docs/04-backend/service-guide-chat.md`, workspace `CLAUDE.md` files,
 `docs/06-data/` for the new column and table, an ADR, QA records, the extension's `docs/wiki/` pages, and
 `scripts/qa/live-shared-meter.mjs`.
+
+## M3 progress
+
+- Done on the local stack (2026-11-30): daily chat and message counts survive deletes; the web search and web fetch
+  plan allowance is enforced (ADR-238 part 3). The research gate on direct routes shipped with M2.
+- Done on the local stack (2026-11-30): Stop on an agent run aborts the model call in flight across replicas; a
+  hand-picked local model is priced as `OLLAMA`; Compare on AUTO research without access runs without research.
+
+### Stop, as built
+
+M3 above said "partial output billed as web Stop does". An agent call is buffered, so no partial output reaches
+chat-service: a call the provider already had is finalized once on the prompt estimate with 0 output, and the same
+tokens count against the quota. Before the hold nothing happens; a hold with no request sent is released once; an
+answer that already arrived is billed on actual usage and is not saved unless the run had completed. The full table
+and the ordering rules are in ADR-238 part 3 and the chat service guide, "Stop on an agent run".
+
+Acceptance: `scripts/qa/live-shared-meter.mjs` and `scripts/qa/live-shared-meter-m3.mjs`. QA record:
+[M3b](../qa-evidence/2026-11-30-shared-meter-m3b.md).
+
+Known and not fixed here (older than M3): a replayed agent start answers `409 RUNTIME_REPLAY_CONFLICT` instead of
+the stored acknowledgement, because the start fingerprint includes the new message id each time. It counts nothing.

@@ -18,6 +18,7 @@ function repositoryWithTransaction(source: Record<string, unknown>[]): {
   const createMany = vi.fn().mockResolvedValue({ count: source.length });
   const transaction = {
     $executeRaw: vi.fn().mockResolvedValue(1),
+    chatDailyUsage: { findUnique: vi.fn().mockResolvedValue(null), upsert: vi.fn() },
     chatThread: {
       count: vi.fn().mockResolvedValue(0),
       create: vi.fn().mockResolvedValue({ id: 'branch-1' }),
@@ -109,6 +110,7 @@ describe('ChatThreadsRepository branch cut', () => {
     const findMany = vi.fn().mockResolvedValue([]);
     const transaction = {
       $executeRaw: vi.fn().mockResolvedValue(1),
+      chatDailyUsage: { findUnique: vi.fn().mockResolvedValue(null), upsert: vi.fn() },
       chatThread: { count: vi.fn(), create: vi.fn().mockResolvedValue({ id: 'b' }) },
       chatMessage: { findMany, createMany: vi.fn().mockResolvedValue({ count: 0 }) },
     };

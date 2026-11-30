@@ -680,6 +680,27 @@ work before replicas can be switched on is deployment: `container_name` in the
 compose file makes Docker refuse to scale the service at all, and
 `deploy-prod.sh` would recreate every replica at once.
 
+### Stop on an agent run uses the same registry (2026-11-30)
+
+`runtime/runs/:runId/cancel` writes `run.cancelled`, then broadcasts `runtime-v2:<runId>` on the same channel
+(`RuntimeV2RunStopService`). Do not build a second Stop mechanism.
+
+- **A new paid call in the agent loop goes through `RuntimeV2LoopManager.paidCall`.** A direct `callProvider` would
+  keep running, and billing, after Stop.
+- **Register, then read the journal** (`guard`): that order is what leaves no gap for a Stop between two calls.
+- **A request the provider already had is finalized, never released** (`settleStoppedAgentCall`): prompt estimate, 0
+  output, quota counted. Releasing it would make start-then-Stop free provider spend. Not yet sent: released as
+  `CANCELLED` (not `TIMEOUT`, which stays the Compare lane deadline's reason).
+- **A buffered transport added for text must call `markProviderDispatch` just before its request**, or a stopped call
+  on it is billed as never sent.
+- `RuntimeRunStoppedException` is not a failure: no retry, repair, correction, breaker verdict or terminal event may
+  follow it, and it never reaches a client.
+- **Write the journal before you store the reply** (`appendModelOutput`, then `messages.create`). The journal
+  refuses a cancelled run, which is the only atomic guard against saving a reply after an accepted Stop. A new catch
+  in the loop asks `endedByStop` before it terminalizes or rethrows.
+
+Full table and limits: `docs/04-backend/service-guide-chat.md` "Stop on an agent run".
+
 ## PAYG credit: the chokepoint reserves, the chokepoint settles (2026-08-29)
 
 The universal token-deduction chokepoint is now also the universal **money**
@@ -2338,3 +2359,12 @@ answerTargets)` + `runInLocalOnlyScope`. Set in `answerRoutedMessage` (everythin
   upload, and routing's turn-intent classifier when only the thread is local-only (routing never sees the thread mode).
 - Specs: `__tests__/local-only-review-privacy.spec.ts`, `__tests__/local-only-chokepoint.spec.ts`,
   `chat-messages.service.spec.ts` "local-only turns".
+
+## Daily chat and message limits count use, not stored rows (2026-11-30)
+
+[Guide](../../docs/04-backend/service-guide-chat.md#daily-chat-and-message-limits-survive-deletes-2026-11-30).
+
+- Both limits read `chat_daily_usage`. Never count live `chat_threads` / `chat_messages` rows for a limit.
+- A new way to create a thread or a USER message goes through the two repositories, which count it
+  (`takeDailyUsage`, under the advisory lock, before the insert, in the same transaction).
+- A delete gives nothing back. `deleteById` returns a count only for a runtime start still `pending` publication.

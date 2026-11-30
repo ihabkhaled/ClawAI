@@ -125,6 +125,18 @@ plan within the item limits above.
 Pro 1000, Team and Scale 5000, Unlimited no cap. The editable value is `Plan.maxPluginCallsPerDay` (`null` unlimited, `0`
 disabled); its rule row is derived from it and written in the same transaction as the plan. See `apps/claw-auth-service/CLAUDE.md`.
 
+`WEB_SEARCH` and `WEB_FETCH` are reserved by research-service and enforced (2026-11-30). All seven seeded plans
+(free, starter, plus, pro, team, scale, unlimited) allow both without a cap. A plan with no rule for them is uncapped
+too, and a new plan is created with the two uncapped rules. A `LIMITED` figure counts units: one per search provider
+call (one search with four providers is four) and one per live page read, the crawler's robots.txt, feed and sitemap
+reads included. Only delivered calls are counted. `WEB_EXTRACT` is counted, not enforced.
+
+### Daily chats and messages
+
+`maxChatsPerDay` and `maxMessagesPerDay` count what the user did today (UTC), kept by chat-service in
+`chat_daily_usage`. Deleting a thread or a message, rewinding or editing a prompt gives nothing back, in the web app
+and the coding agent alike. The one return is a coding-agent start that could not be published: our failure.
+
 ### Reserve → consume → release
 
 A trial is **held** before execution and only **spent** once the user actually
@@ -181,6 +193,9 @@ Every reservation checks **all** of these in a single Redis Lua script:
 
 daily / weekly / monthly weighted tokens · monthly provider-cost ceiling ·
 concurrency · daily chats · daily messages
+
+The two daily-count keys of this script receive no increments today. The daily chat and message limits are enforced
+by chat-service in its own database (section 4, "Daily chats and messages").
 
 Separate check-then-increment commands are **not** equivalent: two concurrent
 requests can both read "one slot left" and both pass. Lua runs to completion

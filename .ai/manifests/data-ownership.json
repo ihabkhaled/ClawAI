@@ -92,6 +92,7 @@
       "database": "postgresql",
       "mongooseModels": [],
       "prismaModels": [
+        "ChatDailyUsage",
         "ChatMessage",
         "ChatMessageContextReceipt",
         "ChatShare",

@@ -13,3 +13,4 @@ export { ProviderRequestTooLargeException } from './provider-request-too-large.e
 export { PickedModelFailedException } from './picked-model-failed.exception';
 export { ProviderUnsupportedParameterException } from './provider-unsupported-parameter.exception';
 export { ProviderModelUnavailableException } from './provider-model-unavailable.exception';
+export { RuntimeRunStoppedException } from './runtime-run-stopped.exception';

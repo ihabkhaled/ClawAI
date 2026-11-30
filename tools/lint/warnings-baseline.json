@@ -332,9 +332,6 @@
     "apps/claw-chat-service/src/main.ts": {
       "security/detect-non-literal-fs-filename": 2
     },
-    "apps/claw-chat-service/src/modules/chat-messages/__tests__/chat-messages-module-optional-clients.spec.ts": {
-      "security/detect-non-literal-fs-filename": 2
-    },
     "apps/claw-chat-service/src/modules/chat-messages/__tests__/provider-stream-executor.manager.spec.ts": {
       "sort-imports": 1
     },
@@ -404,9 +401,6 @@
     },
     "apps/claw-chat-service/src/modules/chat-messages/repositories/__tests__/file-delivery-record.repository.spec.ts": {
       "sort-imports": 1
-    },
-    "apps/claw-chat-service/src/modules/chat-messages/repositories/__tests__/runtime-v2-redis-state-machine.fake.ts": {
-      "unicorn/prefer-ternary": 4
     },
     "apps/claw-chat-service/src/modules/chat-messages/repositories/__tests__/runtime-v2.redis.e2e.ts": {
       "@typescript-eslint/prefer-optional-chain": 1
@@ -1193,12 +1187,6 @@
     "apps/claw-research-service/src/modules/fetch/services/__tests__/fetch-strategy-bootstrap.service.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-research-service/src/modules/fetch/services/__tests__/fetch.service.escalation.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-research-service/src/modules/fetch/services/__tests__/fetch.service.usage.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-research-service/src/modules/fetch/services/__tests__/robots-policy.service.spec.ts": {
       "sort-imports": 1,
       "unicorn/no-useless-undefined": 1
@@ -1738,9 +1726,6 @@
     },
     "packages/shared-constants/src/timezone-country.constants.ts": {
       "security/detect-object-injection": 1
-    },
-    "packages/shared-entitlements/src/entitlements-adapter.ts": {
-      "unicorn/prefer-ternary": 1
     },
     "packages/shared-entitlements/src/helpers.ts": {
       "security/detect-object-injection": 1

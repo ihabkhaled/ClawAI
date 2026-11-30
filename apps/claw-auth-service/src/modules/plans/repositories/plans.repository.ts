@@ -2,6 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { isUniqueViolationOnUser } from '../utilities/prisma-error.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { POPULAR_PLAN_KEY } from '../constants/popular-plan.constants';
+import {
+  OPEN_RESEARCH_ALLOWANCE_RULE,
+  RESEARCH_ALLOWANCE_FEATURES,
+} from '../constants/research-allowance.constants';
 import { upsertFeatureRuleOn } from '../utilities/feature-rule-write.utility';
 import { toPluginCallsRule } from '../utilities/plugin-calls-rule.utility';
 import { addTrialDays } from '../utilities/trial-expiry.utility';
@@ -131,7 +135,8 @@ export class PlansRepository {
   // The plan row and its PLUGIN_CALLS rule are written in ONE transaction. The
   // column is the payload an administrator sees; the rule is what the quota
   // reservation enforces. Two separate writes could commit one and lose the
-  // other, leaving the payload and the enforced cap in disagreement.
+  // other, leaving the payload and the enforced cap in disagreement. A new plan
+  // also gets its uncapped web search and web fetch rules in the same write.
   async create(data: Prisma.PlanCreateInput): Promise<PlanWithAccess> {
     const planId = await this.prisma.$transaction(async (tx) => {
       const plan = await tx.plan.create({ data });
@@ -141,6 +146,9 @@ export class PlansRepository {
         PlanFeatureKey.PLUGIN_CALLS,
         toPluginCallsRule(plan.maxPluginCallsPerDay),
       );
+      for (const feature of RESEARCH_ALLOWANCE_FEATURES) {
+        await upsertFeatureRuleOn(tx, plan.id, feature, OPEN_RESEARCH_ALLOWANCE_RULE);
+      }
       return plan.id;
     });
     return this.findById(planId) as Promise<PlanWithAccess>;

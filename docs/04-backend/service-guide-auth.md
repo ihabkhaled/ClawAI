@@ -1061,3 +1061,21 @@ module, so it publishes nothing.
 **Metrics.** `GET /api/v1/metrics` (public inside the Docker network, no nginx route, not request-logged):
 `claw_auth_online_users{client}` (gauge read from the database; every replica answers the same, so use `max`) and
 `claw_auth_model_requests_total{client}` (per replica counter of quota records; use `sum`). Job `claw-auth-clients`.
+
+## Web search and web fetch rules (2026-11-30)
+
+research-service now reserves `WEB_SEARCH` and `WEB_FETCH` through `internal/quota/features/reserve`, so a plan's rule
+for them decides whether the work happens. `features/consume` is unchanged (still 204, no verdict), so an older
+research-service keeps working against this auth.
+
+- A plan with **no rule** for either feature is counted and uncapped. Before enforcement nothing refused it. Every
+  other feature still fails closed without a rule.
+- A configured `LIMITED` or `DISABLED` rule now refuses.
+- `PlansRepository.create` writes an `ENABLED`, uncapped, `MONTH` rule for both, in the plan's transaction.
+- Migration `20261130150000_research_allowance_rules` inserts the same rule for every plan that lacked one
+  (`ON CONFLICT DO NOTHING`; no existing row is changed). Seeded plans already had it: the seed catalog allows both
+  without a cap on all seven.
+- Limits can only be set by a migration, the seed catalog or the database: no admin API edits these rules.
+- **Deploy auth-service before research-service.** An older auth answers a reserve for a rule-less plan with
+  `FEATURE_DISABLED`, which the new research-service refuses.
+- Tests: `modules/quota/services/__tests__/research-allowance.spec.ts`.

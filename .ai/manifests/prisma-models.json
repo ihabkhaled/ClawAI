@@ -68,6 +68,7 @@
       "WeightedUsageRecord"
     ],
     "claw-chat-service": [
+      "ChatDailyUsage",
       "ChatMessage",
       "ChatMessageContextReceipt",
       "ChatShare",

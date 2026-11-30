@@ -139,6 +139,16 @@ incident.
 Deploy: **this service must be healthy before payment-service starts.** See
 `docs/11-runbooks/runbook-payg-credit.md`.
 
+## Web search and web fetch rules (2026-11-30)
+
+[Guide](../../docs/04-backend/service-guide-auth.md#web-search-and-web-fetch-rules-2026-11-30).
+
+- research-service reserves `WEB_SEARCH` / `WEB_FETCH`, so their rules are enforced.
+- **No rule for these two = uncapped** (`RESEARCH_ALLOWANCE_FEATURES` in `FeaturePolicyService.ruleFor`). Every
+  other feature still fails closed without a rule.
+- `PlansRepository.create` writes both rules; migration `20261130150000_research_allowance_rules` backfilled them.
+- Deploy auth-service before research-service.
+
 ## One meter for web and agent (2026-11-30)
 
 - **Runtime admission only reads.** Never `INCRBY` a quota key there; real tokens are counted per call by

@@ -107,6 +107,25 @@ model ChatThread {
   @@map("chat_threads")
 }
 
+enum ChatDailyUsageKind {
+  CHAT
+  MESSAGE
+}
+
+/// What a user has USED today of the plan's daily chat and message limits (UTC
+/// day). A counter, never a COUNT of stored rows: deleting a thread or a message
+/// must not give usage back. Written only under the per-user advisory lock.
+model ChatDailyUsage {
+  userId    String             @map("user_id")
+  day       String
+  kind      ChatDailyUsageKind
+  used      Int                @default(0)
+  updatedAt DateTime           @default(now()) @updatedAt @map("updated_at")
+
+  @@id([userId, day, kind])
+  @@map("chat_daily_usage")
+}
+
 model ChatMessageContextReceipt {
   id          String   @id @default(cuid())
   messageId   String   @unique @map("message_id")

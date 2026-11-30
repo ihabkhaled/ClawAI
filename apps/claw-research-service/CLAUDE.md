@@ -90,7 +90,17 @@ Controller → Service → Repository (data access)
   `research-routes-plan-gate.spec.ts` (a real HTTP app: global `PermissionGuard`, guards, pipes, filter).
 - The guard reads entitlements with `enforceTrial: false`, so an expired trial is judged by the fallback plan.
   chat-service refuses an expired trial outright.
-- The `WEB_SEARCH` / `WEB_FETCH` allowance is counted, not enforced: `recordFeatureUsage` gets no verdict back.
+- The `WEB_SEARCH` / `WEB_FETCH` allowance is enforced (next section).
+
+## The web search and web fetch allowance (2026-11-30)
+
+[Guide](../../docs/04-backend/service-guide-research.md#the-web-search-and-web-fetch-allowance-2026-11-30).
+
+- **Reserve before the network call, settle after.** `ResearchUsageService.reserve` / `settle`, or a
+  `ResearchUsageLease` for one provider or platform call. Never `record` for these two: it gets no verdict.
+- **Consume only what was delivered.** Everything else is `RELEASE`.
+- **A plan refusal is `PLAN_FEATURE_DISABLED` (`isAllowanceRefusal`)**, never a provider failure: no breaker count.
+- Unreachable auth allows; an unreadable answer is a 503. Deploy auth-service first.
 
 ## SSRF refusal reports (ADR-233)
 
@@ -114,7 +124,7 @@ it is what keeps the key from a custom base URL. Never log the key.
 - Response fields `mode` and `providers[]` and result `providers` are additive; do not rename the older fields (chat-service and threads-service read them).
 - Merged scores are rank-based per provider. Explicit `providerId` keeps the provider's own scores and skips the merge and the breaker.
 - Breaker decisions are per process, in memory (`SearchProviderHealthService`); an OPEN breaker is mirrored to Redis (`research:breaker:<id>`, TTL = cool-down) and read once per provider after a restart (B1). Adapter code inside a provider must also be parallel (Ollama DuckDuckGo + Bing).
-- Each adapter network call records one `WEB_SEARCH` unit, so N units per search. That policy is the owner's; do not change counting silently.
+- Each adapter network call holds one `WEB_SEARCH` unit, so N units per search, consumed only when the provider answered. That policy is the owner's; do not change counting silently.
 
 ## Parallel fetch batches (ADR-211, 2026-10-31)
 
@@ -248,8 +258,8 @@ ClawAI-ResearchBot/1.0`, no key, no contact email. Parsers are pure (`parse`), s
   `PlatformSearchService` stamps results `providerKind: PLATFORM:<slug>` + `platform` + `platformCategory`,
   never rejects (`classifyPlatformError`: refused host = `UNSAFE_URL`, else like a search failure), logs one
   `research.platform slug= ok= count= ms= code=` debug line per call (never the query).
-- **Cost.** Each API network request records one `WEB_SEARCH` unit through `ResearchUsageService` (PubMed
-  = 2: esearch + esummary). Site searches are expansion queries: expansion providers only.
+- **Cost.** Each API network request holds one `WEB_SEARCH` unit through `ResearchUsageService` (PubMed
+  = 2: esearch + esummary), consumed only when the call answered. Site searches are expansion queries: expansion providers only.
 - **Engine rule.** Only when `depth >= 2` AND the DTO's `platforms` (≤ 6 categories) is non-empty; anything
   else is B2 byte for byte (no registry read). `platforms` alone never switches a request into engine mode.
   One registry read (`findEnabled`), then `planPlatformRun`: asked categories, enabled, language-compatible,
@@ -319,7 +329,7 @@ docker rmi claw-research-service
 User-scoped crawl and single-page extract for runtime clients (the coding agent), in
 `src/modules/runtime-crawl/`. Plan-gated (`ResearchAccessGuard`: `allowResearchMode`, before any pipe or row),
 owner-scoped (foreign id = 404), capped by the DB singleton `runtime_crawl_configs` (no env var), metered by the
-existing `FetchService` `WEB_FETCH` record. Never fetches on its own: it calls `SiteCrawlManager.crawl` and
+existing `FetchService` `WEB_FETCH` hold. Never fetches on its own: it calls `SiteCrawlManager.crawl` and
 `FetchService.fetchPage`. Owned tables: `RuntimeCrawlRun`, `RuntimeCrawlPage`, `RuntimeCrawlConfig`.
 
 | Method    | Path                                    | Notes                             |

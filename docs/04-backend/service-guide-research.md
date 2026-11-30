@@ -46,7 +46,7 @@ Every adapter returns the same normalized `SearchResult` shape (`id`, `title`, `
 - One or more providers down is tolerated and reported. All down: run `FAILED`, `SEARCH_FAILED` 502, no second round of calls.
 - 429 `PROVIDER_RATE_LIMITED`, 401/403 `PROVIDER_AUTH_FAILED`, 5xx/network `PROVIDER_UNAVAILABLE`, bound `SEARCH_TIMEOUT`.
 - Breaker (this process only): 3 consecutive failures, `SKIPPED` for 30 s, then one half-open probe; if all are open all are tried.
-- Billing: one `WEB_SEARCH` unit per adapter call, so N units per search (Ollama Web may add up to 2 for its parallel DuckDuckGo/Bing fallbacks). `WEB_SEARCH` has no plan limit today, so nothing is refused or charged; see the ADR before setting one.
+- Billing: one `WEB_SEARCH` unit per adapter call, so N units per search (Ollama Web may add up to 2 for its parallel DuckDuckGo/Bing fallbacks). The plan's rule is enforced (see "The web search and web fetch allowance"). No seeded plan caps it; a `LIMITED` number counts provider calls, not searches.
 - Log line per provider: `search.provider run= provider= kind= status= latencyMs= results= code=`.
 
 ### Services
@@ -497,7 +497,7 @@ Threats: [runtime-crawl-threat-model.md](../03-architecture/runtime-crawl-threat
 - Tables: `runtime_crawl_runs`, `runtime_crawl_pages` (cascade), `runtime_crawl_configs` (singleton `default`,
   defaults 50 pages, depth 2, 1 concurrent run, 200 pages and 20 runs per day, 16 000 chars and 50 links per page,
   300 s). Seeded idempotently on boot; no env var.
-- Metering is the existing one: `FetchService` records `WEB_FETCH` per live page. No new price or feature key.
+- Metering is the existing one: `FetchService` holds one `WEB_FETCH` unit per live page. No new price or feature key.
 - `extract` returns title, bounded text and bounded http(s) links for ONE page. A `crawl` page carries title, text and
   discovery method (no links).
 
@@ -622,10 +622,37 @@ off could still search and read pages. Both now carry `ResearchAccessGuard`, the
 - chat-service calls the two user routes from its compare and lab research enricher with the user's token. Compare
   already asks the plan for every research mode. The lab gate skips `AUTO`, so an `AUTO` lab turn of a research-off
   plan now gets a 403 here and answers without the web, with a research warning.
-- Not enforced: the `WEB_SEARCH` / `WEB_FETCH` allowance. auth's `features/consume` returns 204 whether it recorded
-  the unit or refused it, so a `LIMITED` or `DISABLED` rule stops neither the work nor the next one, and refused units
-  leave no usage row. Plans created through the admin API have no rule for either feature, which auth reads as
-  disabled, so enforcement has to settle that first. See the
-  [threat model](../03-architecture/runtime-crawl-threat-model.md) open item 1.
+- The `WEB_SEARCH` / `WEB_FETCH` allowance is a second, separate gate (next section).
 
 Tests: `modules/runtime-crawl/__tests__/research-routes-plan-gate.spec.ts`.
+
+## The web search and web fetch allowance (2026-11-30)
+
+Until 2026-11-30 research-service called auth's `features/consume`, which answers 204 whether it counted the unit or
+refused it, so a `LIMITED` or `DISABLED` plan rule stopped nothing. It now holds each unit before the work
+(`internal/quota/features/reserve`) and settles it after (`features/settle`).
+
+| Call                                                    | Unit         | Consumed when                                         |
+| ------------------------------------------------------- | ------------ | ----------------------------------------------------- |
+| One search provider network request                     | `WEB_SEARCH` | That provider answered and the run reached the caller |
+| One official platform API request                       | `WEB_SEARCH` | That platform call answered                           |
+| One live page read (`FetchService`, every caller)       | `WEB_FETCH`  | The page was fetched and stored                       |
+| Page cache hit, search cache hit, robots/domain refusal | none         |                                                       |
+
+- **Failed work is given back (`RELEASE`)**: a provider error or timeout, every fetch tier failing, a failure while
+  storing the page, a run that ends empty because of our own error.
+- **Refusal**: 403 `PLAN_FEATURE_DISABLED`, the code the web already shows. A fetch job ends `FAILED`. A search is
+  refused only when the plan stopped every provider that was asked; with some allowance left, that many providers
+  run and the others are reported `SKIPPED` with `PLAN_FEATURE_DISABLED`. A platform call reports the same code.
+  Inside a research run the refusal becomes a warning or a `FAILED` run with a plain sentence.
+- A refusal never counts against a provider's circuit breaker, and gives a half-open probe back.
+- **auth-service unreachable**: the work runs and nothing is settled (ADR-110). An auth answer that cannot be read is
+  503 `ENTITLEMENTS_UNAVAILABLE`.
+- **A plan with no rule** is uncapped (auth). Administrators and users without a plan are counted, never refused.
+- `WEB_EXTRACT` is still only counted (`features/consume`).
+- A settlement that fails leaves the unit held until its period ends; it is logged at error level.
+- A page that finishes after its batch deadline is consumed although the run did not use it.
+- **Deploy auth-service first.** An older auth refuses a reserve for a plan that has no rule.
+
+Code: `common/services/research-usage.service.ts`, `common/utilities/research-usage-lease.utility.ts`.
+Test: `common/services/__tests__/research-allowance.enforcement.spec.ts`.

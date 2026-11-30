@@ -5,7 +5,8 @@
   credit, online status, statistics, observability). "If the user turned on the extension and they are logged in,
   make them online just like the web app."
 - Plan and measurements: [shared-meter plan](../implementation/shared-meter-plan.md). QA:
-  [M1](../qa-evidence/2026-11-30-shared-meter-m1.md), [M2](../qa-evidence/2026-11-30-shared-meter-m2.md).
+  [M1](../qa-evidence/2026-11-30-shared-meter-m1.md), [M2](../qa-evidence/2026-11-30-shared-meter-m2.md),
+  [M3b](../qa-evidence/2026-11-30-shared-meter-m3b.md).
 
 ## Context
 
@@ -54,6 +55,39 @@ event or admin page could say which app had made a request.
     cache-write and reasoning slices inside them, as the quota does; the slices stay visible as parts.
 11. **Metrics.** auth-service serves `claw_auth_online_users{client}` (gauge, same on every replica: use `max`) and
     `claw_auth_model_requests_total{client}` (counter: use `sum`), internal only, no user label.
+
+## Decision, part 3: the remaining shared gates (M3)
+
+1. **Daily chat and message counts are a counter** (`chat_daily_usage`, chat-service), not a count of stored rows.
+   No delete gives usage back. A new table because no existing counter can be written in the same transaction as the
+   thread or message: auth's ledgers are another database and count tokens and model calls, and the quota script's two
+   daily-count Redis keys are never incremented.
+2. **Web search and web fetch are enforced** by reserve and settle. A plan with no rule for them stays uncapped; only
+   a configured `LIMITED` or `DISABLED` rule refuses, with the existing `PLAN_FEATURE_DISABLED`. A call that delivered
+   nothing is released. An unreachable auth-service allows the work (ADR-110).
+3. **Stop on a coding-agent run aborts the model call in flight**, on whichever replica holds it. There is no second
+   Stop mechanism: the run's call is registered with the web Stop's `StreamCancellationService` under
+   `runtime-v2:<runId>`. Only the run owner may cancel. The cancel writes `run.cancelled` first and broadcasts
+   second; each paid call registers first and reads the journal second, so no Stop falls between them.
+
+   | When the Stop lands                   | Money and quota                                                         |
+   | ------------------------------------- | ----------------------------------------------------------------------- |
+   | Before the credit hold                | Nothing is held, called or counted                                      |
+   | Hold taken, request not yet sent      | Hold released once; nothing counted                                     |
+   | Request sent, no complete answer back | Hold finalized once on the prompt estimate with 0 output; same on quota |
+   | After the answer arrived              | Billed on actual usage; no reply is saved unless the run had completed  |
+   - **Billed, not released, once the provider has the prompt:** releasing it would make start-then-Stop free provider
+     spend. This is the web Stop's rule (never zero).
+   - **No reply after an accepted Stop:** the loop writes the journal before it stores the reply, and the journal
+     refuses a cancelled run. Repeated Stops and a Stop after completion change nothing.
+   - **Limits:** agent calls are buffered, so output the provider produced before the abort is not billed. A paid
+     vision-helper call made while a turn is prepared is not aborted.
+
+4. **A hand-picked local model on a cost-class plan is priced as `OLLAMA`**, the name routing holds its price under.
+5. **Compare on AUTO research without research access runs without research**, as every lab does. A named research
+   mode is still refused before anything runs.
+6. **Deploy order:** auth-service (migration `20261130150000`) before research-service. chat-service (migration
+   `20261130120000`) is independent of both.
 
 ## Alternatives rejected
 

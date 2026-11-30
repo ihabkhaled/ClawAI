@@ -10070,7 +10070,7 @@
           "file": "rules/45-display-currency-versus-settlement-currency.md"
         },
         {
-          "bytes": 4659,
+          "bytes": 5642,
           "file": "rules/46-token-quota-enforcement-and-window-integrity.md"
         },
         {
@@ -12105,6 +12105,11 @@
           {
             "confidence": "verified",
             "source": "apps/claw-chat-service/prisma/schema.prisma",
+            "value": "ChatDailyUsage"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-chat-service/prisma/schema.prisma",
             "value": "ChatMessage"
           },
           {
@@ -13400,11 +13405,11 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 281
+        "testFiles": 282
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 416
+        "testFiles": 418
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -13460,7 +13465,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 111
+        "testFiles": 112
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -14366,7 +14371,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3455,
+    "totalTestFiles": 3459,
     "workspaceCount": 29
   }
 }

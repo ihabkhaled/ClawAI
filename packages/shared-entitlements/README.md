@@ -8,3 +8,11 @@ when positive, so calls without audio send the same body as before.
 `finalizeQuota` accepts `settledReservationIds`: auth then keeps the counters and daily ledger but writes no second
 usage row for a call whose credit hold already wrote one. `PaygMeter` reserve and the adapter send `clientKind` only
 when it is known, so an older caller and an older server see the same bodies as before.
+
+## Reservable research features (2026-11-30)
+
+`ReservedFeature` is `FILE_GENERATION`, `WEB_SEARCH` or `WEB_FETCH`. research-service reserves a unit with
+`reserveFeatureUsage` before the network call and settles it with `settleFeatureUsage` (`CONSUME` when the call
+delivered, `RELEASE` when it did not). `recordFeatureUsage` returns no verdict, so it cannot enforce a limit; it
+stays for `WEB_EXTRACT`. Type-only change: the routes and the adapter methods already existed. Deploy auth-service
+first: an older auth refuses a reserve for a plan that has no rule for the feature.

@@ -122,7 +122,7 @@ const harness = (rows: Array<ReturnType<typeof row>>, options: Options = {}) => 
         return adapter;
       }),
     } as never,
-    { record: recordUsage } as never,
+    { reserve: recordUsage, settle: vi.fn(async () => {}) } as never,
     health,
     cache as never,
   );
@@ -136,7 +136,11 @@ const harness = (rows: Array<ReturnType<typeof row>>, options: Options = {}) => 
     searchService,
     { fetchPage: vi.fn() } as never,
     { extract: vi.fn() } as never,
-    { record: vi.fn(async () => {}) } as never,
+    {
+      record: vi.fn(async () => {}),
+      reserve: vi.fn(async () => null),
+      settle: vi.fn(async () => {}),
+    } as never,
     { crawl: vi.fn(async () => []) } as never,
     { analyze: vi.fn(() => []) } as never,
     new MultiQuerySearchManager(searchService, {} as never),

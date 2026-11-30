@@ -35,9 +35,9 @@ A new, separate, user-scoped surface that enforces what the chat path enforces, 
   the boot sweep fails it with `RUNTIME_CRAWL_INTERRUPTED`.
 - The crawler cannot be aborted. On timeout the run is marked `FAILED` (`RUNTIME_CRAWL_TIMEOUT`) and the crawler
   drains in the background, bounded by its page budget; what it reads afterwards is dropped (and still metered).
-- The plan's `WEB_FETCH` allowance is counted, not enforced, exactly as on the web path (`record` only counts).
-  The hard stops here are the plan unlock and the DB caps. Enforcing the allowance is a decision for the owner, see
-  the threat model.
+- The plan's `WEB_FETCH` allowance was counted, not enforced, when this was decided. Since 2026-11-30
+  ([ADR-238](adr-238-one-meter-and-one-client-dimension.md) part 3) `FetchService` reserves each page before reading
+  it, so a `LIMITED` or `DISABLED` rule also stops a crawl's page reads. The plan unlock and the DB caps still apply.
 - Not built: a retention purge for stored pages, and an admin page in the frontend (the config is API-only, like
   the fetch-strategy admin routes).
 

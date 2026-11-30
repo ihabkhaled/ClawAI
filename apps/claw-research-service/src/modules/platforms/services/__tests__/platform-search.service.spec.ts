@@ -42,7 +42,7 @@ const build = (
   const service = new PlatformSearchService(
     { findEnabled: vi.fn(async () => []) } as never,
     { getAdapter: vi.fn(() => adapter) } as never,
-    { record } as never,
+    { reserve: record, settle: vi.fn(async () => {}) } as never,
   );
   const debug = vi.spyOn(
     (service as unknown as { logger: { debug: (m: string) => void } }).logger,

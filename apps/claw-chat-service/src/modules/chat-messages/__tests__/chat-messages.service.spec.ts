@@ -1080,6 +1080,67 @@ describe('ChatMessagesService', () => {
       expect(args?.[5]).toBe(ResearchMode.NONE);
     });
 
+    describe('compare', () => {
+      const lanes = [
+        { provider: 'OPENAI', model: 'gpt-4o' },
+        { provider: 'ANTHROPIC', model: 'claude-sonnet-4' },
+      ];
+      const compare = (researchMode?: ResearchMode): Promise<unknown> =>
+        runLab('createParallelMessage', {
+          ...base,
+          models: lanes,
+          ...(researchMode === undefined ? {} : { researchMode }),
+        });
+      const passedResearch = (): unknown =>
+        (
+          mocks()['parallelExecutionManager']?.['executeParallel']?.mock.calls[0]?.[7] as
+            { mode?: ResearchMode } | undefined
+        )?.mode;
+      // A plan without research, as the real gate answers it: asking for the feature is refused.
+      const planWithoutResearch = (): void => {
+        researchGate().mockResolvedValue(false);
+        assertCanSendMessage.mockImplementation(
+          async (_userId: string, options: { requireFeature?: string[] } = {}) => {
+            if (options.requireFeature?.includes('allowResearchMode') === true) {
+              throw new BusinessException('Plan lacks research', 'PLAN_FEATURE_DISABLED', 403);
+            }
+          },
+        );
+      };
+
+      it('runs without research on AUTO when the plan has none', async () => {
+        planWithoutResearch();
+
+        await compare(ResearchMode.AUTO);
+
+        expect(passedResearch()).toBe(ResearchMode.NONE);
+        for (const [, options] of assertCanSendMessage.mock.calls) {
+          expect(options).not.toMatchObject({ requirePermission: 'RESEARCH_USE' });
+        }
+      });
+
+      it('keeps AUTO when the plan has research', async () => {
+        await compare(ResearchMode.AUTO);
+
+        expect(passedResearch()).toBe(ResearchMode.AUTO);
+      });
+
+      it('still refuses an explicit research request without access, before anything runs', async () => {
+        planWithoutResearch();
+
+        await expect(compare(ResearchMode.SEARCH)).rejects.toMatchObject({
+          code: 'PLAN_FEATURE_DISABLED',
+        });
+        expect(mocks()['parallelExecutionManager']?.['executeParallel']).not.toHaveBeenCalled();
+      });
+
+      it('does not read the research plan with research off', async () => {
+        await compare();
+
+        expect(researchGate()).not.toHaveBeenCalled();
+      });
+    });
+
     it('does not read the plan for a lab with research off', async () => {
       await runLab('executeVerify', { ...base, maxRevisions: 1 });
 

@@ -4,6 +4,7 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import { ResearchUsageService } from '../../../common/services/research-usage.service';
 import { sha1Short } from '../../../common/utilities/hash.utility';
+import { ResearchUsageLease } from '../../../common/utilities/research-usage-lease.utility';
 import { PlatformApiKind, type ResearchPlatform } from '../../../generated/prisma';
 import { PlatformApiAdapterFactory } from '../adapters/platform-api-adapter.factory';
 import {
@@ -23,9 +24,10 @@ import type {
 /**
  * Runs official-API platforms (research engine B3). Every call is bounded by
  * its row's `timeoutMs` (one deadline for the whole call, PubMed's two requests
- * included), never rejects, records one `WEB_SEARCH` unit per network request
- * through the same `ResearchUsageService` the search adapters use, and logs one
- * `research.platform` debug line: slug, ok, count, ms, code. Never the query.
+ * included), never rejects, holds one `WEB_SEARCH` unit per network request
+ * through the same `ResearchUsageService` the search adapters use (consumed only
+ * when the call answered), and logs one `research.platform` debug line: slug, ok,
+ * count, ms, code. Never the query.
  */
 @Injectable()
 export class PlatformSearchService {
@@ -53,15 +55,6 @@ export class PlatformSearchService {
     wikipediaLanguages: readonly string[],
   ): Promise<PlatformApiOutcome[]> {
     const batch = randomUUID();
-    let calls = 0;
-    const meter = (slug: string) => async (): Promise<void> => {
-      calls += 1;
-      await this.researchUsage.record(
-        userId,
-        'WEB_SEARCH',
-        `platform:${batch}:${slug}:${String(calls)}`,
-      );
-    };
     const jobs = platforms.flatMap((platform): PlatformApiJob[] =>
       platform.apiKind === PlatformApiKind.WIKIPEDIA
         ? wikipediaLanguages.map((language) => ({ platform, language }))
@@ -69,13 +62,29 @@ export class PlatformSearchService {
     );
     return Promise.all(
       jobs.map(({ platform, language }) =>
-        this.callOne(
+        this.callMetered(
+          userId,
           platform,
           { query, maxResults: platform.maxResults, language },
-          meter(platform.slug),
+          `platform:${batch}:${platform.slug}:${language ?? 'any'}`,
         ),
       ),
     );
+  }
+
+  /** One platform call with its own units: consumed when it answered, given back when it did not. */
+  private async callMetered(
+    userId: string,
+    platform: ResearchPlatform,
+    request: PlatformApiRequest,
+    requestIdPrefix: string,
+  ): Promise<PlatformApiOutcome> {
+    const lease = new ResearchUsageLease(this.researchUsage, userId, 'WEB_SEARCH', requestIdPrefix);
+    const outcome = await this.callOne(platform, request, async (): Promise<void> => {
+      await lease.take();
+    });
+    await lease.settle(outcome.ok ? 'CONSUME' : 'RELEASE');
+    return outcome;
   }
 
   /** One platform call. Never rejects: a failure is `ok: false` with a stable code. */

@@ -1,5 +1,7 @@
 import type { ProviderSelectionMode } from '../../../common/enums/provider-selection-mode.enum';
 import type { SearchExecutionMode } from '../../../common/enums/search-execution-mode.enum';
+import type { BusinessException } from '../../../common/errors/business.exception';
+import type { ResearchUsageLease } from '../../../common/utilities/research-usage-lease.utility';
 import type { SearchProvider } from '../../../generated/prisma';
 import type { SearchProviderOutcome } from './search-execution-result.types';
 import type { SearchResult } from './search.types';
@@ -26,4 +28,8 @@ export type ProviderCallEntry = {
   /** null = the provider contributed nothing (failed, timed out or skipped). */
   results: SearchResult[] | null;
   providerWarnings: string[];
+  /** The `WEB_SEARCH` units this call holds; settled when the run ends. Null for a skipped provider. */
+  lease: ResearchUsageLease | null;
+  /** Set when the plan's allowance, not the provider, stopped this call. */
+  refusal: BusinessException | null;
 };

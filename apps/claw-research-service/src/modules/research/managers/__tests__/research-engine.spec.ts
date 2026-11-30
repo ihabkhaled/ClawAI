@@ -147,7 +147,11 @@ const harness = (): Harness => {
     searchService,
     { fetchPage } as never,
     { extract: vi.fn() } as never,
-    { record: vi.fn(async () => {}) } as never,
+    {
+      record: vi.fn(async () => {}),
+      reserve: vi.fn(async () => null),
+      settle: vi.fn(async () => {}),
+    } as never,
     { crawl: vi.fn(async () => []) } as never,
     { analyze: vi.fn(() => []) } as never,
     new MultiQuerySearchManager(searchService, noPlatforms),

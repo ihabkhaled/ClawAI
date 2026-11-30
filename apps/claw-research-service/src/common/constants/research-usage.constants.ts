@@ -1,0 +1,11 @@
+import type { ReservedResearchFeature } from '../types/research-usage.types';
+
+/** The message key every research plan refusal carries (the runtime-crawl guard's too). */
+export const RESEARCH_PLAN_REFUSAL_MESSAGE_KEY = 'errors.plan.featureDisabled';
+
+/** What a run's warnings say, so the answering model and the user learn why a step did not happen. */
+export const RESEARCH_ALLOWANCE_REFUSAL_MESSAGES: ReadonlyMap<ReservedResearchFeature, string> =
+  new Map<ReservedResearchFeature, string>([
+    ['WEB_SEARCH', 'The web search allowance of your plan does not cover this search.'],
+    ['WEB_FETCH', 'The web page reading allowance of your plan does not cover this page.'],
+  ]);

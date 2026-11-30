@@ -20,6 +20,9 @@ import { DomainPolicyOutcome } from '../../fetch/enums/domain-policy-outcome.enu
 import { evaluateDomainPolicy } from '../../fetch/utilities/domain-policy.utility';
 import { toInputJson } from '../../../common/utilities/prisma-json.utility';
 import { ResearchUsageService } from '../../../common/services/research-usage.service';
+import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
+import { isAllowanceRefusal } from '../../../common/utilities/research-allowance.utility';
+import { ResearchUsageLease } from '../../../common/utilities/research-usage-lease.utility';
 import { SearchAdapterFactory } from '../adapters/search-adapter.factory';
 import { SearchProviderRepository } from '../repositories/search-provider.repository';
 import { SearchRunRepository } from '../repositories/search-run.repository';
@@ -245,8 +248,9 @@ export class SearchExecutionService {
     // The run must always leave RUNNING: whatever throws below, the catch marks
     // it FAILED unless a terminal state was already written.
     let terminal = false;
+    let entries: ProviderCallEntry[] = [];
     try {
-      const entries = await this.runProviders(
+      entries = await this.runProviders(
         selection,
         run,
         dto,
@@ -255,7 +259,7 @@ export class SearchExecutionService {
         warnings,
         networkCallIds,
       );
-      if (entries.every((entry) => entry.results === null)) {
+      if (this.noneAnswered(entries)) {
         terminal = true;
         await this.failAllProviders(run, selection, entries, warnings);
       }
@@ -272,17 +276,42 @@ export class SearchExecutionService {
       await this.completeRun(run, result.results, result.latencyMs);
       terminal = true;
       await this.attributeRun(run, result.providerId);
+      await this.settleUsage(entries, true);
       return result;
     } catch (error) {
-      if (!terminal) {
-        await this.failRunQuietly(run, error);
-      }
+      await this.abandonRun(run, entries, error, terminal);
       return this.emptyUnlessBusiness(error, run, selection, dto.query, [
         attemptedProviders,
         warnings,
         networkCallIds,
       ]);
     }
+  }
+
+  /** The caller gets nothing: every unit goes back, and the run must not stay RUNNING. */
+  private async abandonRun(
+    run: SearchRun,
+    entries: ProviderCallEntry[],
+    error: unknown,
+    terminal: boolean,
+  ): Promise<void> {
+    await this.settleUsage(entries, false);
+    if (!terminal) {
+      await this.failRunQuietly(run, error);
+    }
+  }
+
+  private noneAnswered(entries: ProviderCallEntry[]): boolean {
+    return entries.every((entry) => entry.results === null);
+  }
+
+  /** A provider's units are spent only when it answered AND the run reached the caller. */
+  private async settleUsage(entries: ProviderCallEntry[], delivered: boolean): Promise<void> {
+    await Promise.all(
+      entries.map(async (entry) =>
+        entry.lease?.settle(delivered && entry.results !== null ? 'CONSUME' : 'RELEASE'),
+      ),
+    );
   }
 
   /** A business error propagates; anything else degrades to an empty result. */
@@ -330,6 +359,7 @@ export class SearchExecutionService {
     entries: ProviderCallEntry[],
     warnings: string[],
   ): Promise<never> {
+    await this.rethrowPlanRefusal(run, entries);
     const message = warnings.at(-1) ?? 'Unknown error';
     this.logger.warn(`Search failed for run ${run.id}: ${message}`);
     await this.failRun(run, message);
@@ -343,6 +373,18 @@ export class SearchExecutionService {
         providers: entries.map((entry) => entry.outcome),
       },
     );
+  }
+
+  /** When the plan stopped every provider that was asked, the caller is told so, not "search failed". */
+  private async rethrowPlanRefusal(run: SearchRun, entries: ProviderCallEntry[]): Promise<void> {
+    const refusal = entries.find((entry) => entry.refusal !== null)?.refusal ?? null;
+    const onlyThePlan = entries.every(
+      (entry) => entry.refusal !== null || entry.outcome.status === SearchProviderRunStatus.SKIPPED,
+    );
+    if (refusal !== null && onlyThePlan) {
+      await this.failRun(run, describeFetchFailure(refusal));
+      throw refusal;
+    }
   }
 
   /**
@@ -372,7 +414,14 @@ export class SearchExecutionService {
           });
           this.observe(run, outcome);
           warnings.push(`Provider ${provider.name} skipped: circuit open`);
-          return { provider, outcome, results: null, providerWarnings: [] };
+          return {
+            provider,
+            outcome,
+            results: null,
+            providerWarnings: [],
+            lease: null,
+            refusal: null,
+          };
         }
         attemptedProviders.push(provider.name);
         return this.callProvider(
@@ -423,9 +472,10 @@ export class SearchExecutionService {
     const started = Date.now();
     const bounded = selection.executionMode === SearchExecutionMode.AUTO_ALL;
     const boundMs = this.boundFor(provider, bounded);
+    const lease = this.leaseFor(run, provider);
     try {
       const adapter = this.adapterFactory.getAdapter(provider.kind);
-      const context = await this.buildMeteredContext(provider, run, networkCallIds);
+      const context = await this.buildMeteredContext(provider, lease, networkCallIds);
       if (bounded) {
         context.timeoutMs = boundMs;
       }
@@ -448,10 +498,46 @@ export class SearchExecutionService {
         results.length,
       );
       this.observe(run, outcome);
-      return { provider, outcome, results, providerWarnings: response.warnings ?? [] };
+      const providerWarnings = response.warnings ?? [];
+      return { provider, outcome, results, providerWarnings, lease, refusal: null };
     } catch (error) {
-      return this.failedEntry(provider, run, error, Date.now() - started, warnings);
+      return this.caughtEntry(provider, run, error, Date.now() - started, lease, warnings);
     }
+  }
+
+  private leaseFor(run: SearchRun, provider: SearchProvider): ResearchUsageLease {
+    const requestIdPrefix = `${run.id}:${provider.id}`;
+    return new ResearchUsageLease(this.researchUsage, run.userId, 'WEB_SEARCH', requestIdPrefix);
+  }
+
+  private caughtEntry(
+    provider: SearchProvider,
+    run: SearchRun,
+    error: unknown,
+    latencyMs: number,
+    lease: ResearchUsageLease,
+    warnings: string[],
+  ): ProviderCallEntry {
+    return isAllowanceRefusal(error)
+      ? this.refusedEntry(provider, run, error, lease, warnings)
+      : { ...this.failedEntry(provider, run, error, latencyMs, warnings), lease };
+  }
+
+  /** The plan stopped this call before it reached the provider: its breaker learns nothing. */
+  private refusedEntry(
+    provider: SearchProvider,
+    run: SearchRun,
+    refusal: BusinessException,
+    lease: ResearchUsageLease,
+    warnings: string[],
+  ): ProviderCallEntry {
+    this.health.abandonProbe(provider.id);
+    const outcome = this.buildOutcome(provider, SearchProviderRunStatus.SKIPPED, 0, 0, {
+      code: ResearchErrorCode.PLAN_FEATURE_DISABLED,
+    });
+    this.observe(run, outcome);
+    warnings.push(`Provider ${provider.name} skipped: ${describeFetchFailure(refusal)}`);
+    return { provider, outcome, results: null, providerWarnings: [], lease, refusal };
   }
 
   /**
@@ -496,7 +582,14 @@ export class SearchExecutionService {
     this.observe(run, outcome);
     const message = error instanceof Error ? error.message : 'Unknown error';
     warnings.push(`Provider ${provider.name} failed: ${message}`);
-    return { provider, outcome, results: null, providerWarnings: [] };
+    return {
+      provider,
+      outcome,
+      results: null,
+      providerWarnings: [],
+      lease: null,
+      refusal: null,
+    };
   }
 
   private boundFor(provider: SearchProvider, bounded: boolean): number {
@@ -615,18 +708,17 @@ export class SearchExecutionService {
     }
   }
 
+  /** Every network request first holds one unit; a refused one is never sent. */
   private async buildMeteredContext(
     provider: SearchProvider,
-    run: SearchRun,
+    lease: ResearchUsageLease,
     networkCallIds: string[],
   ): Promise<SearchAdapterContext> {
     const baseContext = await this.providerService.buildContext(provider);
     return {
       ...baseContext,
       onNetworkCall: async (): Promise<void> => {
-        const requestId = `${run.id}:${provider.id}:${String(networkCallIds.length + 1)}`;
-        networkCallIds.push(requestId);
-        await this.researchUsage.record(run.userId, 'WEB_SEARCH', requestId);
+        networkCallIds.push(await lease.take());
       },
     };
   }

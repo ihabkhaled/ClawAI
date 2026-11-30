@@ -8,6 +8,7 @@ import {
   RUNTIME_V2_RECEIPT_MISMATCH_CODE,
   RUNTIME_V2_RECEIPT_MISMATCH_MESSAGE,
 } from '../constants/runtime-v2-result-files.constants';
+import { RUNTIME_V2_END_OF_JOURNAL_CURSOR } from '../constants/runtime-v2-stop.constants';
 import { z } from 'zod';
 
 import { RuntimeV2RedisOperation } from '../../../infrastructure/redis/enums/runtime-v2-redis-operation.enum';
@@ -717,6 +718,12 @@ export class RuntimeV2Store {
       ),
       ttlMilliseconds(input.ttlSeconds),
     ]);
+  }
+
+  /** Whether the run has ended (cancelled, completed, failed or paused), read from its journal. */
+  async hasRunEnded(input: RuntimeV2BoundInput): Promise<boolean> {
+    const read = await this.readEvents({ ...input, after: RUNTIME_V2_END_OF_JOURNAL_CURSOR });
+    return read.terminal;
   }
 
   async readEvents(input: RuntimeV2ReadInput): Promise<RuntimeV2ReadAck> {

@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { AppConfig } from '../../../../app/config/app.config';
 import { RobotsOutcome } from '../../enums/robots-outcome.enum';
 import { FetchService } from '../fetch.service';
@@ -18,7 +18,7 @@ describe('FetchService usage accounting', () => {
   let robots: { evaluate: Mock };
   let jobs: { create: Mock; update: Mock };
   let cache: { findByKey: Mock; upsert: Mock };
-  let usage: { record: Mock };
+  let usage: { reserve: Mock; settle: Mock };
   let service: FetchService;
 
   beforeEach(() => {
@@ -41,7 +41,7 @@ describe('FetchService usage accounting', () => {
       update: vi.fn(async () => ({})),
     };
     cache = { findByKey: vi.fn(async () => null), upsert: vi.fn(async () => ({})) };
-    usage = { record: vi.fn(async () => {}) };
+    usage = { reserve: vi.fn(async () => 'hold-1'), settle: vi.fn(async () => {}) };
     service = new FetchService(
       orchestrator as unknown as FetchStrategyOrchestratorService,
       robots as unknown as RobotsPolicyService,
@@ -63,7 +63,7 @@ describe('FetchService usage accounting', () => {
     ).rejects.toBeDefined();
 
     expect(orchestrator.fetchWithEscalation).not.toHaveBeenCalled();
-    expect(usage.record).not.toHaveBeenCalled();
+    expect(usage.reserve).not.toHaveBeenCalled();
   });
 
   it('does not charge a robots.txt refusal', async () => {
@@ -78,7 +78,7 @@ describe('FetchService usage accounting', () => {
     ).rejects.toBeDefined();
 
     expect(jobs.create).not.toHaveBeenCalled();
-    expect(usage.record).not.toHaveBeenCalled();
+    expect(usage.reserve).not.toHaveBeenCalled();
   });
 
   it('does not charge a page-cache hit', async () => {
@@ -97,16 +97,17 @@ describe('FetchService usage accounting', () => {
     await service.fetchPage('user-1', { url: 'https://example.com/a' });
 
     expect(orchestrator.fetchWithEscalation).not.toHaveBeenCalled();
-    expect(usage.record).not.toHaveBeenCalled();
+    expect(usage.reserve).not.toHaveBeenCalled();
   });
 
-  it('charges a live fetch attempt even when every strategy fails', async () => {
+  it('holds a unit for a live fetch and gives it back when every strategy fails', async () => {
     orchestrator.fetchWithEscalation.mockRejectedValue(new Error('network down'));
 
     await expect(
       service.fetchPage('user-1', { url: 'https://example.com/a' }),
     ).rejects.toBeDefined();
 
-    expect(usage.record).toHaveBeenCalledWith('user-1', 'WEB_FETCH', 'fetch-job-1');
+    expect(usage.reserve).toHaveBeenCalledWith('user-1', 'WEB_FETCH', 'fetch-job-1');
+    expect(usage.settle).toHaveBeenCalledWith('hold-1', 'RELEASE');
   });
 });

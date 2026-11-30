@@ -126,7 +126,7 @@
         "UserPlanAssignment",
         "WeightedUsageRecord"
       ],
-      "testFiles": 281,
+      "testFiles": 282,
       "testRunner": "vitest"
     },
     {
@@ -146,6 +146,7 @@
       "port": 4002,
       "portSource": "shared-constants",
       "prismaModels": [
+        "ChatDailyUsage",
         "ChatMessage",
         "ChatMessageContextReceipt",
         "ChatShare",
@@ -156,7 +157,7 @@
         "MessageAttachment",
         "PromptTemplate"
       ],
-      "testFiles": 416,
+      "testFiles": 418,
       "testRunner": "vitest"
     },
     {
@@ -563,7 +564,7 @@
         "SearchProvider",
         "SearchRun"
       ],
-      "testFiles": 111,
+      "testFiles": 112,
       "testRunner": "vitest"
     },
     {

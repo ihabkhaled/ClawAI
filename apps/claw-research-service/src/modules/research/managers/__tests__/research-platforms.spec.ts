@@ -194,7 +194,11 @@ const harness = (): Harness => {
     searchService,
     { fetchPage } as never,
     { extract: vi.fn() } as never,
-    { record: vi.fn(async () => {}) } as never,
+    {
+      record: vi.fn(async () => {}),
+      reserve: vi.fn(async () => null),
+      settle: vi.fn(async () => {}),
+    } as never,
     { crawl: vi.fn(async () => []) } as never,
     { analyze: vi.fn(() => []) } as never,
     new MultiQuerySearchManager(searchService, platforms as never),
@@ -538,7 +542,11 @@ describe('cost rule: round >= 2 runs the PRIMARY on expansion providers only', (
           },
         })),
       } as never,
-      { record: vi.fn(async () => {}) } as never,
+      {
+        record: vi.fn(async () => {}),
+        reserve: vi.fn(async () => null),
+        settle: vi.fn(async () => {}),
+      } as never,
       new SearchProviderHealthService(),
       { read: vi.fn(async () => null), write: vi.fn(async () => {}) } as never,
     );

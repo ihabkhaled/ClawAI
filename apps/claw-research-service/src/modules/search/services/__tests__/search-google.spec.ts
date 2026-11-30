@@ -90,7 +90,7 @@ const build = (rows: Row[], options: { failKinds?: string[]; cached?: unknown } 
         return { search: adapter };
       }),
     } as never,
-    { record: recordUsage } as never,
+    { reserve: recordUsage, settle: vi.fn(async () => {}) } as never,
     health,
     cache as never,
   );

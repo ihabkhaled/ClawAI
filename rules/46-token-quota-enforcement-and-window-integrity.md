@@ -65,7 +65,17 @@ carried that counter **forever**.
 11. **Which app is a statistic, never a rule.** Sessions, presence and usage rows name the app (web, VS Code,
     command line) as the client declared it. No window, gate or price may read it ([ADR-238](../docs/13-adr/adr-238-one-meter-and-one-client-dimension.md)).
 
-All four were live on 2026-11-30: with the week counter over its limit the web
+12. **A daily count limits use, not rows that still exist.** A limit read from live rows is given back by a delete.
+    Keep a counter, written with the insert it counts, under the same lock.
+13. **An allowance is enforced only by a call that answers.** Reserve before the work, consume what was delivered,
+    release the rest. A route that only records cannot refuse. A new enforcement must first prove that no plan loses
+    access it has: a missing rule that never refused must keep not refusing.
+14. **Stop never refunds a request the provider already has, and an accepted Stop leaves no reply.** Finalize such a
+    call once (prompt estimate plus what reached us) and count the same tokens; release only a hold whose request was
+    never sent. Write the step that a cancelled run refuses (the journal) before you store anything: a check made
+    earlier leaves a window in which the reply is saved anyway. Acceptance: `scripts/qa/live-shared-meter-m3.mjs`.
+
+All four of rules 7 to 10 were live on 2026-11-30: with the week counter over its limit the web
 answered `429 QUOTA_WEEKLY_EXCEEDED` while a headless agent run completed, and
 every metered call wrote two usage rows. Acceptance:
 `scripts/qa/live-shared-meter.mjs`.

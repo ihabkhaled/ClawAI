@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { AppConfig } from '../../../../app/config/app.config';
 import { BlockSignalKind } from '../../../../common/enums/block-signal-kind.enum';
 import { ResearchErrorCode } from '../../../../common/enums/research-error-code.enum';
@@ -71,7 +71,11 @@ describe('FetchService — robots gate and escalation wiring', () => {
       robots as unknown as RobotsPolicyService,
       jobs as unknown as FetchJobRepository,
       cache as unknown as PageCacheRepository,
-      { record: vi.fn(async () => {}) } as unknown as ResearchUsageService,
+      {
+        record: vi.fn(async () => {}),
+        reserve: vi.fn(async () => null),
+        settle: vi.fn(async () => {}),
+      } as unknown as ResearchUsageService,
     );
   });
 

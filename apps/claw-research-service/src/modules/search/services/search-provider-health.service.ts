@@ -104,6 +104,17 @@ export class SearchProviderHealthService {
     return true;
   }
 
+  /**
+   * Gives back a claimed half-open probe that never reached the provider (the
+   * plan refused it). Neither a success nor a failure: the next search probes.
+   */
+  abandonProbe(providerId: string): void {
+    const state = this.states.get(providerId);
+    if (state !== undefined) {
+      state.probing = false;
+    }
+  }
+
   /** Non-claiming view for the "never skip everyone" guard. */
   isOpen(providerId: string): boolean {
     const state = this.states.get(providerId);

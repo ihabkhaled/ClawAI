@@ -1181,12 +1181,54 @@ Specs: `__tests__/runtime-v2-shared-meter.chokepoint.spec.ts`, `managers/__tests
   stays `NO_REACHABLE_EXECUTION_MODEL`. The web does not map this code to a translated chat message yet.
 - **Labs on AUTO research.** On a plan without research (`hasResearchAccess` false) Consensus, Escalation and the seven
   other labs behind the same gate run with research `NONE`: research-service is not called and no research warning is
-  stored. An explicit research mode still answers 403. Compare keeps its own gate, which refuses AUTO there with 403.
-- **Cost class of a routed local pick.** An agent run's routed `local-ollama` pick is priced as `OLLAMA`, the name
-  routing's plan gate uses. Routing has no price under `local-ollama`, so a cost-class plan refused it before.
+  stored. An explicit research mode still answers 403. Compare follows the same rule: `assertCompareAccess` gates
+  only a named mode, and `createParallelMessage` passes the mode `gateOrchestrationResearch` returns.
+- **Open: a hand-picked local model.** On a cost-class plan the picker and the send refuse a hand-picked
+  `local-ollama` model, because routing prices it only under `OLLAMA` (agent runs already ask under that name).
+  Mapping the name alone is not enough: a hand-picked send also passes `assertModelExposed`, and on the dev stack on
+  2026-11-30 the model registry held no local row, so the send answered `403 MODEL_NOT_EXPOSED` for every account.
+  The mapping was therefore not shipped. Whether a local runtime model needs a registry row is not decided.
 
 Specs: `chat-execution-routing-refusal.manager.spec.ts`, `chat-messages.service.spec.ts`,
-`services/__tests__/access-control.routed-agent.spec.ts`.
+`services/__tests__/access-control.service.spec.ts`, `services/__tests__/access-control.routed-agent.spec.ts`.
+
+### Stop on an agent run (2026-11-30)
+
+`POST /chat-messages/runtime/runs/:runId/cancel` ends the run **and** aborts its model call in flight. It reuses the
+web Stop's cross-replica registry (`StreamCancellationService`), under the key `runtime-v2:<runId>`.
+
+- **Order.** `RuntimeV2CommandService.cancel` checks that the caller owns the thread and the run, writes
+  `run.cancelled` to the journal, then broadcasts. A refused cancel (another user's run, or a run that already ended)
+  broadcasts nothing. Replaying the same cancel broadcasts again and changes nothing.
+- **Every paid call is covered.** `RuntimeV2LoopManager.paidCall` is the loop's only route to a provider (turn,
+  continuation, repair, correction, retry). `RuntimeV2RunStopService.guard` registers the key first and reads the
+  journal second, so a Stop cannot fall between them: an ended run starts no call.
+- **After a Stop** nothing is retried or repaired, no second terminal event is written, no assistant message is
+  stored, and a `POST .../results` whose continuation was stopped still answers its acknowledgement.
+- **The journal is written before the reply is stored** (`finishFirstTurn`, `finishContinuation`). A Stop that lands
+  after the provider answered, while the call settles or the answer is being written, is refused its journal write, so
+  the reply is not saved. `endedByStop` then ends the work quietly when the run is already over. It also covers a Stop
+  that arrives before routing delivered the run (the claim is refused). Before this fix (M3b QA, 2026-11-30) the
+  reply was saved to the cancelled run, a continuation's result POST failed and an early Stop was logged as a
+  routing failure.
+- A Stop pressed after `run.completed` is refused (`409 RUNTIME_TRANSITION_DENIED`) and changes nothing.
+
+| When the Stop lands                           | Money and quota                                                                       |
+| --------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Before the hold                               | Nothing is held, called or counted                                                    |
+| Hold taken, request not yet sent              | Hold released once as `CANCELLED`; nothing counted                                    |
+| Request sent to the provider, answer not back | Hold **finalized** once on the prompt estimate with 0 output; the same tokens counted |
+| After the answer arrived                      | Billed on its measured usage; the reply is not saved if the run was not yet complete  |
+
+The third row is the web Stop's rule for a cancelled run (the prompt estimate plus what reached us, never zero).
+**Limit:** every agent call is buffered, so none of the answer reaches chat-service before it is complete, and output
+the provider generated before the abort is not billed. A web chat on a streaming provider also bills the characters
+it received. The stopped call publishes the usual content-less `message.completed`; it gets no `run.usage` journal
+event, because `run.cancelled` closed the journal. Not aborted: a paid vision-helper call made while the turn is being
+prepared (no further call follows it), and whatever ollama-service does upstream once chat closes its request.
+
+Spec: `__tests__/runtime-v2-stop.chokepoint.spec.ts` (two replicas, a real journal store and a real HTTP provider).
+Live: `scripts/qa/live-shared-meter-m3.mjs` (a real wallet hold, a Stop race, the headless agent, two replicas).
 
 ## Runtime V2 settled cost in the journal (F108, rule 37 item 23)
 
@@ -1548,3 +1590,27 @@ Web completions carry `clientSurface`.
 content. routing-service reads it as it reads a web completion (latency average and circuit, outcome record). A
 publish failure is logged and never fails the turn. Web chat never reaches this path and agent runs never reach
 `publishMessageCompleted`, so nothing is counted twice.
+
+## Daily chat and message limits survive deletes (2026-11-30)
+
+Both limits used to be a `COUNT` of stored rows since UTC midnight, so deleting a thread (or rewinding, or editing a
+prompt) gave the allowance back and a user at the limit could carry on. They now read the `chat_daily_usage` counter
+([schema](../06-data/chat-database-schema.md#chat_daily_usage)).
+
+| Action                                                         | Effect on today's count                |
+| -------------------------------------------------------------- | -------------------------------------- |
+| New chat: web, agent, CLI, branch, lab run, seeded thread      | Chat +1                                |
+| User message: web send, agent start, lab run, seeded thread    | Message +1                             |
+| Delete thread, rewind, edit and rerun                          | None                                   |
+| A branch's copied messages                                     | Not counted (they were not sent again) |
+| A coding-agent start that could not be published (our failure) | Message -1                             |
+
+- `createWithinDailyLimit`, `createBranchWithinDailyLimit` and `createUserMessageWithinDailyLimit` check and count
+  under the same per-user advisory lock as before, so concurrent requests cannot pass the limit.
+- Branching used to raise the daily message count by the number of copied user messages made today. It no longer does.
+- The lab entry pre-checks read the same counter. They are still a check before the insert, as before: two lab runs
+  started at once can both pass at the last slot.
+- chat-service has no account-deletion consumer, so account cleanup removes no chat rows.
+- Deploy: the migration seeds today's counters from the rows stored today. While old and new replicas run together, a
+  chat created by an old replica for a user who already has a counter is not counted.
+- Test: `chat-threads/__tests__/daily-usage-survives-delete.spec.ts`.

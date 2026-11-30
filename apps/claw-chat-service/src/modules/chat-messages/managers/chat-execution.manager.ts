@@ -39,6 +39,7 @@ import {
   PickedModelFailedException,
   ProviderCreditExhaustedException,
   ProviderModelUnavailableException,
+  RuntimeRunStoppedException,
 } from '../../../common/errors';
 import { ModelExposureClient } from '../clients/model-exposure.client';
 import { ModelAuthorizationDenialReason } from '../enums/model-authorization-denial-reason.enum';
@@ -164,6 +165,7 @@ import { WORKFLOW_KIND_SEARCH_FIRST } from '../constants/search-first.constants'
 import type { SearchFirstOutcome } from '../types/search-first.types';
 import { ChatStreamService } from '../services/chat-stream.service';
 import { StreamCancellationService } from '../services/stream-cancellation.service';
+import { isUserStopSignal } from '../utilities/user-stop.utility';
 import { ProviderStreamExecutor } from './provider-stream-executor.manager';
 import {
   AiStreamProtocol,
@@ -3145,11 +3147,20 @@ export class ChatExecutionManager implements OnModuleInit {
       executionOptions,
     });
     let response: LlmResponse;
+    let reachedProvider = false;
+    const agentCall = isRuntimeAgentCall(paygCall);
     try {
       response = await this.dispatchProvider(
         provider,
         model,
-        context,
+        agentCall
+          ? {
+              ...context,
+              onProviderDispatch: () => {
+                reachedProvider = true;
+              },
+            }
+          : context,
         startTime,
         usedFallback,
         threadSettings,
@@ -3157,11 +3168,15 @@ export class ChatExecutionManager implements OnModuleInit {
         this.applyPaygCeiling(hold, requestedMax, executionOptions),
       );
     } catch (error: unknown) {
+      const stopped = agentCall && isUserStopSignal(context.callAbortSignal);
+      if (stopped && reachedProvider) {
+        return this.settleStoppedAgentCall(call, hold, ledgerContext, paygCall, lab);
+      }
       // The user got nothing, so the money goes back. Idempotent on the auth
       // side: a double release is a no-op, not a double refund.
       await this.accessControlService.releaseCredit(
         hold,
-        releaseReasonFor(context.callAbortSignal),
+        stopped ? 'CANCELLED' : releaseReasonFor(context.callAbortSignal),
       );
       throw error;
     }
@@ -3193,6 +3208,53 @@ export class ChatExecutionManager implements OnModuleInit {
     // user PAYG. Absent otherwise, so a subscriber's response is byte-identical
     // to what it was before this existed.
     return settledCost === undefined ? tagged : { ...tagged, settledCostMicroUsd: settledCost };
+  }
+
+  /**
+   * Stop on a coding agent's call that the provider already had: billed by the web Stop's rule for a cancelled run
+   * (the prompt estimate plus what reached us, never zero). This transport is buffered, so none of the answer reached
+   * us. Settles the hold once, counts the tokens on the quota, then ends the call.
+   */
+  private async settleStoppedAgentCall(
+    call: ChokepointCall,
+    hold: PaygHold,
+    ledgerContext: TokenLedgerContext,
+    paygCall: PaygCallOptions | undefined,
+    lab: LabCallAdmission | undefined,
+  ): Promise<never> {
+    const { provider, model, context, startTime, usedFallback } = call;
+    const billed: LlmResponse = {
+      content: '',
+      provider,
+      model,
+      inputTokens: this.estimatePromptTokens(context),
+      outputTokens: 0,
+      latencyMs: Date.now() - startTime,
+      finishReason: 'cancelled',
+      usedFallback,
+      tokenContext: ledgerContext,
+    };
+    const { settledCost, recorded } = await this.settlePaygHold(
+      hold,
+      billed,
+      context.userId,
+      paygCall?.threadId,
+    );
+    this.settleLabCall(lab, billed, recorded);
+    // As on success: the next gate may run on a replica with no claim for this call.
+    await recorded;
+    throw new RuntimeRunStoppedException(
+      settledCost === undefined ? billed : { ...billed, settledCostMicroUsd: settledCost },
+    );
+  }
+
+  /** Marks a buffered request as leaving for the provider; throws instead when its call is already aborted. */
+  private markProviderDispatch(context: AssembledContext, signal: AbortSignal | undefined): void {
+    if (context.onProviderDispatch === undefined) {
+      return;
+    }
+    signal?.throwIfAborted();
+    context.onProviderDispatch();
   }
 
   /**
@@ -4394,6 +4456,7 @@ export class ChatExecutionManager implements OnModuleInit {
       executionOptions,
       model,
     );
+    this.markProviderDispatch(context, abortSignal);
     const response = await httpRequest<OllamaGenerateResponse>({
       url: `${config.OLLAMA_SERVICE_URL}/api/v1/ollama/generate`,
       method: 'POST',
@@ -4438,6 +4501,7 @@ export class ChatExecutionManager implements OnModuleInit {
     this.logger.log(
       `callOllamaChat: POST /ollama/chat model=${resolvedModel} tools=${String(body.tools?.length ?? 0)}`,
     );
+    this.markProviderDispatch(context, abortSignal);
     const response = await httpRequest<OllamaChatResponse>({
       url: `${config.OLLAMA_SERVICE_URL}/api/v1/ollama/chat`,
       method: 'POST',
@@ -4577,6 +4641,7 @@ export class ChatExecutionManager implements OnModuleInit {
     );
     const url = `${config.LLAMACPP_SERVICE_URL}/api/v1/v1/chat/completions`;
     this.logger.debug(`callLlamacpp: POST ${url}`);
+    this.markProviderDispatch(context, context.callAbortSignal);
     const response = await httpRequest<OpenAiChatResponse>({
       url,
       method: 'POST',
@@ -4655,6 +4720,7 @@ export class ChatExecutionManager implements OnModuleInit {
       `callCloudProvider: request body built — messageCount=${String(this.countCloudRequestMessages(requestBody))}`,
     );
     this.logger.debug(`callCloudProvider: sending POST to ${url}`);
+    this.markProviderDispatch(context, abortSignal);
     const responseData = await this.postCloudProviderRequest(
       provider,
       url,

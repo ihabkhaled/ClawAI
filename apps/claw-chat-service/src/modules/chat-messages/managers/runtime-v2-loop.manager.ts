@@ -2,7 +2,11 @@ import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { EventPattern, PaygSurface, TokenLedgerContext } from '@claw/shared-types';
 
-import { BusinessException, EntityNotFoundException } from '../../../common/errors';
+import {
+  BusinessException,
+  EntityNotFoundException,
+  RuntimeRunStoppedException,
+} from '../../../common/errors';
 import { MessageRole, RoutingMode } from '../../../generated/prisma';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
 import {
@@ -69,6 +73,9 @@ import {
   settleNativeTurn,
 } from '../utilities/runtime-v2-native-tools.utility';
 import { buildAgentUsageEvent } from '../utilities/agent-usage-event.utility';
+import { withCallDeadline } from '../utilities/call-deadline.utility';
+import type { PaygCallOptions } from '../types/payg.types';
+import { RuntimeV2RunStopService } from '../services/runtime-v2-run-stop.service';
 import { AccessControlService } from '../services/access-control.service';
 import { ChatExecutionManager } from './chat-execution.manager';
 import { ContextAssemblyManager } from './context-assembly.manager';
@@ -97,6 +104,8 @@ export class RuntimeV2LoopManager {
     private readonly access: AccessControlService,
     // Optional so hand-built specs keep their shape. Absent: no usage event.
     @Optional() private readonly rabbit?: RabbitMQService,
+    // Optional for the same reason; the module spec pins it as a provider.
+    @Optional() private readonly runStop?: RuntimeV2RunStopService,
   ) {}
 
   async tryHandleRouted(payload: MessageRoutedData): Promise<boolean> {
@@ -115,8 +124,32 @@ export class RuntimeV2LoopManager {
       throw error;
     }
 
-    await this.executeClaimedRun(binding, payload);
+    try {
+      await this.executeClaimedRun(binding, payload);
+    } catch (error: unknown) {
+      // Stop can end the run before the claim does: there is nothing to answer.
+      if (!(await this.endedByStop(binding, error))) throw error;
+    }
     return true;
+  }
+
+  /**
+   * True when `error` only says the run is already over: Stop aborted or
+   * refused the call, or ended the run while the answer was being written, so
+   * the journal refused the write. The run has its terminal event already.
+   */
+  private async endedByStop(binding: RuntimeV2BoundInput, error: unknown): Promise<boolean> {
+    if (error instanceof RuntimeRunStoppedException) return true;
+    try {
+      const over = await this.store.hasRunEnded(binding);
+      if (over) {
+        this.logger.log(`endedByStop: run ${binding.runId} ended while it was being worked on`);
+      }
+      return over;
+    } catch {
+      // The run state cannot be read: the original error is the one to report.
+      return false;
+    }
   }
 
   async continueAfterResult(
@@ -137,6 +170,9 @@ export class RuntimeV2LoopManager {
     try {
       await this.continueClaimedRun(binding, command, thread, binding.claimId);
     } catch (error: unknown) {
+      // Stop already ended the run with `run.cancelled`: the result was accepted,
+      // there is nothing to write and nothing went wrong.
+      if (await this.endedByStop(binding, error)) return;
       // Any failure here used to escape as a bare HTTP error while the run
       // stayed active with no terminal event, so the client sat on a stream
       // that would never produce anything again — the agent simply stopped. A
@@ -296,7 +332,7 @@ export class RuntimeV2LoopManager {
     };
   }
 
-  /** Stores the answer, publishes it to the journal, then ends the run. */
+  /** Publishes the answer to the journal, stores it, then ends the run. */
   private async finishContinuation(
     binding: RuntimeV2BoundInput,
     command: RuntimeResultDto,
@@ -304,6 +340,18 @@ export class RuntimeV2LoopManager {
     response: Awaited<ReturnType<ChatExecutionManager['callProvider']>>,
     claimId: string,
   ): Promise<void> {
+    // The continuation path is the one a coding agent actually finishes on:
+    // the model called tools, got results, and is now answering. Its answer
+    // needs publishing to the journal BEFORE terminalizing, so a client reading
+    // by cursor receives the text ahead of `run.completed`. It also comes before
+    // the stored reply: a run Stop already ended refuses it, so nothing is saved.
+    await this.store.appendModelOutput({
+      ...binding,
+      claimId,
+      idempotencyKey: `${command.idempotencyKey}:continuation-output`,
+      turnId: command.result.continuation.nextTurnId ?? createRuntimeV2Identity('turn'),
+      text: content,
+    });
     await this.messages.create({
       threadId: binding.threadId,
       role: MessageRole.ASSISTANT,
@@ -315,17 +363,6 @@ export class RuntimeV2LoopManager {
       latencyMs: response.latencyMs,
       usedFallback: false,
       metadata: { runtimeV2: { runId: binding.runId, generation: binding.generation } },
-    });
-    // The continuation path is the one a coding agent actually finishes on:
-    // the model called tools, got results, and is now answering. Its answer
-    // needs publishing to the journal BEFORE terminalizing, so a client reading
-    // by cursor receives the text ahead of `run.completed`.
-    await this.store.appendModelOutput({
-      ...binding,
-      claimId,
-      idempotencyKey: `${command.idempotencyKey}:continuation-output`,
-      turnId: command.result.continuation.nextTurnId ?? createRuntimeV2Identity('turn'),
-      text: content,
     });
     await this.store.terminalize({
       ...binding,
@@ -504,26 +541,12 @@ export class RuntimeV2LoopManager {
         // every turn, so the later ones are the expensive ones; a single
         // up-front hold would have to cover a length nobody can predict. The
         // chokepoint gates each of these calls on the token quota too.
-        const response = await this.execution.callProvider(
-          binding.provider,
-          binding.model,
-          runtimeContext,
-          Date.now(),
-          false,
-          undefined,
-          routingMode,
-          runtimeV2TurnExecutionOptions(binding.toolDefinitions),
-          TokenLedgerContext.CHAT,
-          {
-            surface: PaygSurface.CODING_AGENT,
-            workflow: PAYG_WORKFLOW_CODING_AGENT,
-            requestId: `${binding.runId}:turn:${binding.generation}:${createRuntimeV2PaidCallId()}`,
-            threadId: binding.threadId,
-          },
-        );
-        void this.publishUsage(binding, response, routingMode);
-        await this.reportSettledCost(binding, response);
-        return response;
+        return await this.paidCall(binding, runtimeContext, routingMode, {
+          surface: PaygSurface.CODING_AGENT,
+          workflow: PAYG_WORKFLOW_CODING_AGENT,
+          requestId: `${binding.runId}:turn:${binding.generation}:${createRuntimeV2PaidCallId()}`,
+          threadId: binding.threadId,
+        });
       } catch (error: unknown) {
         const empty =
           error instanceof BusinessException && error.code === RUNTIME_V2_EMPTY_RESPONSE_CODE;
@@ -635,8 +658,11 @@ export class RuntimeV2LoopManager {
         corrected = await this.correctUnfulfilledIntent(binding, runtimeContext, routingMode);
       } catch (error: unknown) {
         // A quota, credit or plan refusal is the answer: retrying it would
-        // change nothing and report it as "announced without acting".
-        if (isRuntimeV2AccessRefusal(error)) throw error;
+        // change nothing and report it as "announced without acting". A Stop
+        // ends the run, so no further correction is owed either.
+        if (error instanceof RuntimeRunStoppedException || isRuntimeV2AccessRefusal(error)) {
+          throw error;
+        }
         // This was `catch { return latest }`: one failed correction abandoned
         // the two attempts still owed AND stored the announcement as a
         // completed answer, logging nothing. The reasoning was that a failed
@@ -783,9 +809,8 @@ export class RuntimeV2LoopManager {
     rejection: unknown,
     attempt: number,
   ): Promise<Awaited<ReturnType<ChatExecutionManager['callProvider']>>> {
-    const response = await this.execution.callProvider(
-      binding.provider,
-      binding.model,
+    return this.paidCall(
+      binding,
       {
         ...runtimeContext,
         systemPrompt: [
@@ -796,12 +821,7 @@ export class RuntimeV2LoopManager {
           .filter((value): value is string => value !== null && value.length > 0)
           .join('\n\n'),
       },
-      Date.now(),
-      false,
-      undefined,
       routingMode,
-      runtimeV2TurnExecutionOptions(binding.toolDefinitions),
-      TokenLedgerContext.CHAT,
       {
         surface: PaygSurface.CODING_AGENT,
         workflow: PAYG_WORKFLOW_CODING_AGENT_REPAIR,
@@ -809,9 +829,48 @@ export class RuntimeV2LoopManager {
         threadId: binding.threadId,
       },
     );
-    void this.publishUsage(binding, response, routingMode);
-    await this.reportSettledCost(binding, response);
-    return response;
+  }
+
+  /**
+   * One paid model call of the run, the only way this loop reaches a provider.
+   * It holds the run's Stop key while in flight, and whatever was billed is
+   * reported, a stopped call included.
+   */
+  private async paidCall(
+    binding: RuntimeV2BoundInput,
+    runtimeContext: Parameters<ChatExecutionManager['callProvider']>[2],
+    routingMode: string,
+    paygCall: PaygCallOptions,
+  ): Promise<Awaited<ReturnType<ChatExecutionManager['callProvider']>>> {
+    const call = (
+      signal: AbortSignal | undefined,
+    ): Promise<Awaited<ReturnType<ChatExecutionManager['callProvider']>>> =>
+      this.execution.callProvider(
+        binding.provider,
+        binding.model,
+        withCallDeadline(runtimeContext, signal),
+        Date.now(),
+        false,
+        undefined,
+        routingMode,
+        runtimeV2TurnExecutionOptions(binding.toolDefinitions),
+        TokenLedgerContext.CHAT,
+        paygCall,
+      );
+    try {
+      const response = await (this.runStop === undefined
+        ? call(undefined)
+        : this.runStop.guard(binding, call));
+      void this.publishUsage(binding, response, routingMode);
+      await this.reportSettledCost(binding, response);
+      return response;
+    } catch (error: unknown) {
+      // No cost event: `run.cancelled` closed the journal. Audit still counts it.
+      if (error instanceof RuntimeRunStoppedException && error.billed !== undefined) {
+        void this.publishUsage(binding, error.billed, routingMode);
+      }
+      throw error;
+    }
   }
 
   /**
@@ -873,12 +932,14 @@ export class RuntimeV2LoopManager {
   }
 
   /**
-   * Stores the answer, publishes it to the journal, then ends the run.
+   * Publishes the answer to the journal, stores it, then ends the run.
    *
    * The journal write comes BEFORE terminalizing so a client reading by cursor
    * receives the text ahead of `run.completed` and never has to reconcile a
    * finished run that never said anything. Persisting the message alone left
-   * the answer visible only to whoever queried the database.
+   * the answer visible only to whoever queried the database. It also comes
+   * BEFORE the stored reply: the journal refuses a run Stop already ended, so
+   * an answer that arrives after Stop is billed but never saved.
    */
   private async finishFirstTurn(
     binding: RuntimeV2BoundInput,
@@ -886,6 +947,13 @@ export class RuntimeV2LoopManager {
     response: Awaited<ReturnType<ChatExecutionManager['callProvider']>>,
     claimId: string,
   ): Promise<void> {
+    await this.store.appendModelOutput({
+      ...binding,
+      claimId,
+      idempotencyKey: createRuntimeV2Identity('model-output'),
+      turnId: createRuntimeV2Identity('turn'),
+      text: content,
+    });
     await this.messages.create({
       threadId: binding.threadId,
       role: MessageRole.ASSISTANT,
@@ -897,13 +965,6 @@ export class RuntimeV2LoopManager {
       latencyMs: response.latencyMs,
       usedFallback: false,
       metadata: { runtimeV2: { runId: binding.runId, generation: binding.generation } },
-    });
-    await this.store.appendModelOutput({
-      ...binding,
-      claimId,
-      idempotencyKey: createRuntimeV2Identity('model-output'),
-      turnId: createRuntimeV2Identity('turn'),
-      text: content,
     });
     await this.store.terminalize({
       ...binding,
@@ -981,6 +1042,7 @@ export class RuntimeV2LoopManager {
       }
       await this.finishFirstTurn(binding, output.content, response, claim.claimId);
     } catch (error: unknown) {
+      if (await this.endedByStop(binding, error)) return;
       await this.store.terminalize({
         ...binding,
         claimId: claim.claimId,

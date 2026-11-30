@@ -1,9 +1,16 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ENTITLEMENTS_ADAPTER,
   type EntitlementsAdapter,
+  type FeatureSettlementOutcome,
   type ResearchUsageFeature,
 } from '@claw/shared-entitlements';
+
+import { ResearchErrorCode } from '../enums/research-error-code.enum';
+import { BusinessException } from '../errors/business.exception';
+import { featureReservationSchema } from '../schemas/feature-reservation.schema';
+import type { ReservedResearchFeature } from '../types/research-usage.types';
+import { researchAllowanceRefusal } from '../utilities/research-allowance.utility';
 
 @Injectable()
 export class ResearchUsageService {
@@ -11,6 +18,64 @@ export class ResearchUsageService {
 
   constructor(@Inject(ENTITLEMENTS_ADAPTER) private readonly entitlements: EntitlementsAdapter) {}
 
+  /**
+   * Holds one unit of the plan's allowance BEFORE the work. Throws the plan
+   * refusal when the allowance does not cover it. Answers null when there is
+   * nothing to settle: an unmetered caller, or auth-service unreachable (a plan
+   * limit is a business rule, so the work runs, ADR-110). An answer that cannot
+   * be read is not a yes.
+   */
+  async reserve(
+    userId: string,
+    feature: ReservedResearchFeature,
+    requestId: string,
+  ): Promise<string | null> {
+    let answer: unknown;
+    try {
+      answer = await this.entitlements.reserveFeatureUsage({ userId, feature, requestId });
+    } catch (error) {
+      this.logger.warn(
+        `reserve: feature=${feature} request=${requestId} unavailable, allowing: ${(error as Error).message}`,
+      );
+      return null;
+    }
+    const decision = featureReservationSchema.safeParse(answer);
+    if (!decision.success) {
+      this.logger.error(`reserve: feature=${feature} request=${requestId} unreadable answer`);
+      throw new BusinessException(
+        'errors.permissions.unavailable',
+        ResearchErrorCode.ENTITLEMENTS_UNAVAILABLE,
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
+    if (decision.data.allowed) {
+      return decision.data.reservationId;
+    }
+    this.logger.log(
+      `reserve: refused user=${userId} feature=${feature} reason=${decision.data.reason}`,
+    );
+    throw researchAllowanceRefusal(feature, decision.data);
+  }
+
+  /**
+   * CONSUME when the work delivered, RELEASE when it did not. Never throws: a
+   * delivered result is not turned into an error. A settlement that fails leaves
+   * the unit held until its period ends.
+   */
+  async settle(reservationId: string | null, outcome: FeatureSettlementOutcome): Promise<void> {
+    if (reservationId === null) {
+      return;
+    }
+    try {
+      await this.entitlements.settleFeatureUsage(reservationId, outcome);
+    } catch (error) {
+      this.logger.error(
+        `settle: reservation=${reservationId} outcome=${outcome} failed: ${(error as Error).message}`,
+      );
+    }
+  }
+
+  /** Counts a unit without a verdict. Only for `WEB_EXTRACT`, which no limit applies to. */
   async record(userId: string, feature: ResearchUsageFeature, requestId: string): Promise<void> {
     try {
       await this.entitlements.recordFeatureUsage({ userId, feature, requestId });

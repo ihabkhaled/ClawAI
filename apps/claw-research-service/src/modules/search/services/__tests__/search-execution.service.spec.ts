@@ -123,7 +123,7 @@ describe('SearchExecutionService', () => {
       runRepository as unknown as SearchRunRepository,
       providerService as unknown as SearchProviderService,
       adapterFactory as unknown as SearchAdapterFactory,
-      { record: recordUsage } as never,
+      { reserve: recordUsage, settle: vi.fn(async () => {}) } as never,
       health,
       { read: vi.fn(async () => null), write: vi.fn(async () => {}) } as never,
     );

@@ -1,15 +1,45 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { type ChatMessage, type MessageRole, type Prisma } from '../../../generated/prisma';
+import {
+  ChatDailyUsageKind,
+  type ChatMessage,
+  type MessageRole,
+  type Prisma,
+} from '../../../generated/prisma';
 import { type CreateMessageData } from '../types/chat-messages.types';
 import { type QuotableMessage } from '../types/message-quote.types';
+import {
+  isUnpublishedRuntimeStart,
+  readDailyUsage,
+  returnDailyUsage,
+  takeDailyUsage,
+} from '../utilities/daily-usage.utility';
 
 @Injectable()
 export class ChatMessagesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Any message that no limit check precedes (labs, seeded threads, answers).
+   * A USER turn is still counted toward the day.
+   */
   async create(data: CreateMessageData): Promise<ChatMessage> {
-    return this.prisma.chatMessage.create({ data });
+    if (data.role !== 'USER') return this.prisma.chatMessage.create({ data });
+    return this.prisma.$transaction(async (transaction) => {
+      const thread = await transaction.chatThread.findUnique({
+        where: { id: data.threadId },
+        select: { userId: true },
+      });
+      if (thread !== null) {
+        await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`message:${thread.userId}`}, 0))`;
+        await takeDailyUsage(transaction, {
+          userId: thread.userId,
+          kind: ChatDailyUsageKind.MESSAGE,
+          limit: null,
+        });
+      }
+      return transaction.chatMessage.create({ data });
+    });
   }
 
   async createUserMessageWithinDailyLimit(
@@ -19,25 +49,18 @@ export class ChatMessagesRepository {
   ): Promise<ChatMessage | null> {
     return this.prisma.$transaction(async (transaction) => {
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`message:${userId}`}, 0))`;
-      if (limit !== null) {
-        const start = new Date();
-        start.setUTCHours(0, 0, 0, 0);
-        const count = await transaction.chatMessage.count({
-          where: { role: 'USER', createdAt: { gte: start }, thread: { userId } },
-        });
-        if (count >= limit) return null;
-      }
-      return transaction.chatMessage.create({ data });
+      const counted = await takeDailyUsage(transaction, {
+        userId,
+        kind: ChatDailyUsageKind.MESSAGE,
+        limit,
+      });
+      return counted ? transaction.chatMessage.create({ data }) : null;
     });
   }
 
-  /** The user's own messages since UTC midnight, across every thread: what the daily message limit counts. */
+  /** What the daily message limit counts: messages sent since UTC midnight, deleted ones included. */
   async countUserMessagesToday(userId: string): Promise<number> {
-    const start = new Date();
-    start.setUTCHours(0, 0, 0, 0);
-    return this.prisma.chatMessage.count({
-      where: { role: 'USER', createdAt: { gte: start }, thread: { userId } },
-    });
+    return readDailyUsage(this.prisma, { userId, kind: ChatDailyUsageKind.MESSAGE });
   }
 
   async findById(id: string): Promise<ChatMessage | null> {
@@ -196,8 +219,40 @@ export class ChatMessagesRepository {
     return result.count;
   }
 
+  /**
+   * Removes one message. The only caller undoes a runtime start that could not be
+   * published: that user turn never reached a model and the failure is ours, so
+   * its daily count is given back. Only such a still-`pending` start is given
+   * back; deleting any delivered message never lowers the count.
+   */
   async deleteById(id: string): Promise<void> {
-    await this.prisma.chatMessage.delete({ where: { id } });
+    await this.prisma.$transaction(async (transaction) => {
+      const message = await transaction.chatMessage.findUnique({
+        where: { id },
+        select: {
+          role: true,
+          createdAt: true,
+          metadata: true,
+          threadId: true,
+        },
+      });
+      const thread =
+        message !== null && message.role === 'USER' && isUnpublishedRuntimeStart(message.metadata)
+          ? await transaction.chatThread.findUnique({
+              where: { id: message.threadId },
+              select: { userId: true },
+            })
+          : null;
+      if (message !== null && thread !== null) {
+        await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`message:${thread.userId}`}, 0))`;
+        await returnDailyUsage(
+          transaction,
+          { userId: thread.userId, kind: ChatDailyUsageKind.MESSAGE },
+          message.createdAt,
+        );
+      }
+      await transaction.chatMessage.delete({ where: { id } });
+    });
   }
 
   /**
