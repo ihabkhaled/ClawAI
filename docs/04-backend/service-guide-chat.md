@@ -1678,3 +1678,8 @@ prompt) gave the allowance back and a user at the limit could carry on. They now
 - Deploy: the migration seeds today's counters from the rows stored today. While old and new replicas run together, a
   chat created by an old replica for a user who already has a counter is not counted.
 - Test: `chat-threads/__tests__/daily-usage-survives-delete.spec.ts`.
+
+## A reply the provider blocked
+
+A buffered cloud reply whose first choice has no `message` (Gemini `content_filter`) is the coded error
+`CLOUD_PROVIDER_EMPTY_RESPONSE`, not a 500. The credit hold is released and the usual fallback rules apply.

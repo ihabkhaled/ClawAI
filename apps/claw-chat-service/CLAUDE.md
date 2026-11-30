@@ -1917,6 +1917,12 @@ several or the user shares them to support a point, and stay detailed unless the
 Prod cause: movie scenes about judgement and corruption read as "not directly related" while 4 of 5 videos had no
 frames. Keep the length rule tied to the user's own request, never a keyword list (rule 67).
 
+## A blocked reply has no message (2026-11-30)
+
+Gemini's safety filter answers `choices: [{ finish_reason: "content_filter: ..." }]` with no `message`.
+`parseCloudResponse` answers `CLOUD_PROVIDER_EMPTY_RESPONSE` for it (hold released, fallback chains apply). Never
+read `choice.message.*` without checking it: `OpenAiChatChoice.message` is optional.
+
 ## Retired model = substitutable failure (ADR-151 addendum)
 
 - `toProviderHttpFailure` turns a 404/410 (or 400) whose text is about the MODEL (`model_not_found`,

@@ -6880,10 +6880,14 @@ export class ChatExecutionManager implements OnModuleInit {
     const latencyMs = Date.now() - startTime;
     const firstChoice = data.choices[0];
 
-    if (!firstChoice) {
-      this.logger.error(`parseCloudResponse: ${provider} returned no choices`);
+    const message = firstChoice?.message;
+
+    if (!firstChoice || !message) {
+      this.logger.error(
+        `parseCloudResponse: ${provider} returned no message, finishReason=${firstChoice?.finish_reason ?? 'no choice'}`,
+      );
       throw new BusinessException(
-        `Cloud provider ${provider} returned no choices`,
+        `Cloud provider ${provider} returned no message`,
         'CLOUD_PROVIDER_EMPTY_RESPONSE',
       );
     }
@@ -6891,8 +6895,7 @@ export class ChatExecutionManager implements OnModuleInit {
     this.logger.debug(
       `parseCloudResponse: finishReason=${firstChoice.finish_reason} choiceCount=${String(data.choices.length)}`,
     );
-    const responseContent =
-      typeof firstChoice.message.content === 'string' ? firstChoice.message.content : '';
+    const responseContent = typeof message.content === 'string' ? message.content : '';
     // Feature 2 — fill any missing native usage from a CHAR_DIV_4 estimate so
     // every cloud / llama.cpp call yields a complete, tagged TokenUsage. The
     // extractor prefers native counts and only estimates the missing side.
@@ -6905,7 +6908,7 @@ export class ChatExecutionManager implements OnModuleInit {
     );
 
     const toolCalls = this.extractNativeToolCalls(
-      firstChoice.message.tool_calls,
+      message.tool_calls,
       provider,
       ProviderToolDialect.OPENAI,
       executionOptions,

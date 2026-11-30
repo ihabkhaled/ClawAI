@@ -385,6 +385,29 @@ describe('generateOnceStream', () => {
     });
   });
 
+  describe('a buffered reply the provider blocked', () => {
+    // Gemini's safety filter answers with a choice that has no message at all (real highlight job,
+    // 2026-11-30). It used to be read as `message.content` and crash the route with a 500.
+    it('answers the empty-response code, not a crash, and gives the hold back', async () => {
+      httpRequest
+        .mockResolvedValueOnce(
+          connector({ baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai' }),
+        )
+        .mockResolvedValue({
+          ok: true,
+          status: 200,
+          data: { id: 'r1', choices: [{ index: 0, finish_reason: 'content_filter: OTHER' }] },
+        });
+
+      await expect(
+        manager.generateOnce({ ...ARGS, provider: 'GEMINI', model: 'gemini-2.5-flash-lite' }),
+      ).rejects.toMatchObject({ code: 'CLOUD_PROVIDER_EMPTY_RESPONSE' });
+
+      expect(access.releaseCredit).toHaveBeenCalledTimes(1);
+      expect(access.finalizeCredit).not.toHaveBeenCalled();
+    });
+  });
+
   describe('when the call dies', () => {
     it('reads 300 s of silence as MODEL_IDLE_TIMEOUT and releases the hold as a timeout', async () => {
       httpStream.mockResolvedValue(

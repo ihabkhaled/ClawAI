@@ -479,7 +479,8 @@ export type ThreadSettings = {
 
 export type OpenAiChatChoice = {
   index: number;
-  message: OpenAiChatMessage;
+  // Absent when the provider blocked the reply (Gemini `content_filter`).
+  message?: OpenAiChatMessage;
   finish_reason: string;
 };
 
