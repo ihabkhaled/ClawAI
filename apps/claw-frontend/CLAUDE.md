@@ -56,6 +56,13 @@ Every `PaygSurface` has a line on the usage page: add it to the surface label ma
 `constants/credit.constants.ts`, to `billing.credit.surface.*` in `types/i18n.types.ts` and in all
 13 locales. `LIVE_ENHANCE` (Live "Enhance") is the latest.
 
+## The production image: one writable directory (2026-11-30)
+
+The runtime stage copies the standalone build as root and runs as `nextjs` (uid 1001). `.next/cache` is the one
+directory of the build output that user owns, so Next.js can keep its fetch, image and ISR cache there. Without
+it production logged `unhandledRejection: EACCES ... mkdir .next/cache` and cached nothing. Never widen the
+ownership to the server code (`chown -R`, `--chown`): `tools/__tests__/frontend-dockerfile-cache.test.mjs` fails.
+
 ## Library Wrapping Rule
 
 Every third-party library MUST be wrapped in a dedicated module. Components, hooks, services, and repositories NEVER import third-party packages directly — they import the wrapper. If the library changes, only the wrapper file needs updating.

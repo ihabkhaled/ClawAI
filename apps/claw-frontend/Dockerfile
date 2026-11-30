@@ -128,6 +128,10 @@ COPY --from=builder /app/apps/claw-frontend/.next/standalone ./
 COPY --from=builder /app/apps/claw-frontend/.next/static ./apps/claw-frontend/.next/static
 COPY --from=builder /app/apps/claw-frontend/public ./apps/claw-frontend/public
 
+# Next.js writes its fetch, image and ISR cache here at runtime. It is the only directory of the build
+# output the unprivileged user may write; the server code stays read-only.
+RUN mkdir -p ./apps/claw-frontend/.next/cache \n  && chown nextjs:nextjs ./apps/claw-frontend/.next/cache
+
 USER nextjs
 EXPOSE 3000
 
