@@ -147,6 +147,11 @@
       "route": "/features/[capability]"
     },
     {
+      "file": "apps/claw-frontend/src/app/(marketing)/features/highlight-studio/page.tsx",
+      "kind": "page",
+      "route": "/features/highlight-studio"
+    },
+    {
       "file": "apps/claw-frontend/src/app/(marketing)/features/live-intelligence/page.tsx",
       "kind": "page",
       "route": "/features/live-intelligence"
@@ -770,6 +775,11 @@
       "file": "apps/claw-frontend/src/app/(portal)/profile/page.tsx",
       "kind": "page",
       "route": "/profile"
+    },
+    {
+      "file": "apps/claw-frontend/src/app/(portal)/research/governance/page.tsx",
+      "kind": "page",
+      "route": "/research/governance"
     },
     {
       "file": "apps/claw-frontend/src/app/(portal)/research/platforms/page.tsx",

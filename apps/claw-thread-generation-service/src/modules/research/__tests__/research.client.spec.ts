@@ -47,6 +47,58 @@ describe('ResearchClient', () => {
     );
   });
 
+  describe('citation check (ADR-243 consumer)', () => {
+    const citations = [{ url: 'https://a.example/one', quote: 'a quoted passage' }];
+
+    it('posts the owner, the run and the citations with the service token', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValue(
+          new Response(
+            JSON.stringify({ results: [{ url: citations[0]?.url, status: 'VERIFIED' }] }),
+            { status: 200 },
+          ),
+        );
+      vi.stubGlobal('fetch', fetchMock);
+
+      await expect(
+        new ResearchClient().verifyCitations('owner-1', 'run-1', citations, 'corr-1'),
+      ).resolves.toEqual([{ url: 'https://a.example/one', status: 'VERIFIED' }]);
+
+      const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('http://research-service:4016/api/v1/internal/research/citations/verify');
+      expect((options.headers as Record<string, string>)['Authorization']).toBe(
+        `Service ${'t'.repeat(40)}`,
+      );
+      expect(JSON.parse(String(options.body))).toEqual({
+        userId: 'owner-1',
+        runId: 'run-1',
+        citations,
+      });
+    });
+
+    it.each([
+      ['an older research-service without the route', () => new Response('{}', { status: 404 })],
+      ['an error', () => new Response('{}', { status: 500 })],
+      ['a reply that is not the contract', () => new Response('{"ok":true}', { status: 200 })],
+      ['a reply that is not JSON', () => new Response('<html>', { status: 200 })],
+    ])('answers null for %s', async (_label, reply) => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply()));
+
+      await expect(
+        new ResearchClient().verifyCitations('owner-1', 'run-1', citations, 'corr-1'),
+      ).resolves.toBeNull();
+    });
+
+    it('answers null when research-service is unreachable', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('down')));
+
+      await expect(
+        new ResearchClient().verifyCitations('owner-1', 'run-1', citations, 'corr-1'),
+      ).resolves.toBeNull();
+    });
+  });
+
   it('does not accept an incomplete evidence response', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 200 })));
 

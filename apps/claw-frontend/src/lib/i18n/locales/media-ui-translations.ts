@@ -20,6 +20,7 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
     capability: {
       listLabel: 'Model capabilities',
       vision: 'Vision: reads images',
+      seesImages: 'Sees images',
       audioInput: 'Audio input: listens to audio',
       videoInput: 'Video: watches video',
       imageOutput: 'Image output: creates images',
@@ -142,6 +143,7 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
     capability: {
       listLabel: 'قدرات النموذج',
       vision: 'الرؤية: يقرأ الصور',
+      seesImages: 'يرى الصور',
       audioInput: 'إدخال صوتي: يستمع إلى الصوت',
       videoInput: 'الفيديو: يشاهد الفيديو',
       imageOutput: 'إخراج الصور: ينشئ الصور',
@@ -258,6 +260,7 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
     capability: {
       listLabel: 'Capacités du modèle',
       vision: 'Vision : lit les images',
+      seesImages: 'Voit les images',
       audioInput: 'Entrée audio : écoute l’audio',
       videoInput: 'Vidéo : regarde les vidéos',
       imageOutput: 'Sortie image : crée des images',
@@ -385,6 +388,7 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
     capability: {
       listLabel: 'Capacità del modello',
       vision: 'Visione: legge le immagini',
+      seesImages: 'Vede le immagini',
       audioInput: 'Ingresso audio: ascolta l’audio',
       videoInput: 'Video: guarda i video',
       imageOutput: 'Uscita immagini: crea immagini',
@@ -512,6 +516,7 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
     capability: {
       listLabel: 'Modellfähigkeiten',
       vision: 'Bilderkennung: liest Bilder',
+      seesImages: 'Sieht Bilder',
       audioInput: 'Audioeingabe: hört Audio',
       videoInput: 'Video: sieht sich Videos an',
       imageOutput: 'Bildausgabe: erstellt Bilder',
@@ -638,6 +643,7 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
     capability: {
       listLabel: 'Capacidades del modelo',
       vision: 'Visión: lee imágenes',
+      seesImages: 'Ve imágenes',
       audioInput: 'Entrada de audio: escucha audio',
       videoInput: 'Vídeo: ve vídeos',
       imageOutput: 'Salida de imagen: crea imágenes',
@@ -761,6 +767,7 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
     capability: {
       listLabel: 'Возможности модели',
       vision: 'Зрение: читает изображения',
+      seesImages: 'Видит изображения',
       audioInput: 'Аудиовход: слушает аудио',
       videoInput: 'Видео: смотрит видео',
       imageOutput: 'Вывод изображений: создаёт изображения',
@@ -881,6 +888,7 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
     capability: {
       listLabel: 'Recursos do modelo',
       vision: 'Visão: lê imagens',
+      seesImages: 'Vê imagens',
       audioInput: 'Entrada de áudio: ouve áudio',
       videoInput: 'Vídeo: assiste a vídeos',
       imageOutput: 'Saída de imagem: cria imagens',
@@ -1004,6 +1012,7 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
     capability: {
       listLabel: 'मॉडल की क्षमताएँ',
       vision: 'विज़न: चित्र पढ़ता है',
+      seesImages: 'चित्र देखता है',
       audioInput: 'ऑडियो इनपुट: ऑडियो सुनता है',
       videoInput: 'वीडियो: वीडियो देखता है',
       imageOutput: 'इमेज आउटपुट: चित्र बनाता है',
@@ -1122,6 +1131,7 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
     capability: {
       listLabel: 'モデルの機能',
       vision: 'ビジョン: 画像を読み取ります',
+      seesImages: '画像対応',
       audioInput: '音声入力: 音声を聞き取ります',
       videoInput: '動画: 動画を視聴します',
       imageOutput: '画像出力: 画像を生成します',
@@ -1242,6 +1252,7 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
     capability: {
       listLabel: 'ความสามารถของโมเดล',
       vision: 'การมองเห็น: อ่านรูปภาพได้',
+      seesImages: 'มองเห็นภาพ',
       audioInput: 'อินพุตเสียง: ฟังเสียงได้',
       videoInput: 'วิดีโอ: ดูวิดีโอได้',
       imageOutput: 'เอาต์พุตรูปภาพ: สร้างรูปภาพได้',
@@ -1355,6 +1366,7 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
     capability: {
       listLabel: 'قابلیت‌های مدل',
       vision: 'بینایی: تصاویر را می‌خواند',
+      seesImages: 'تصویر را می‌بیند',
       audioInput: 'ورودی صوتی: صدا را می‌شنود',
       videoInput: 'ویدیو: ویدیو را تماشا می‌کند',
       imageOutput: 'خروجی تصویر: تصویر می‌سازد',
@@ -1472,6 +1484,7 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
     capability: {
       listLabel: '模型能力',
       vision: '视觉：可读取图片',
+      seesImages: '能看图',
       audioInput: '音频输入：可收听音频',
       videoInput: '视频：可观看视频',
       imageOutput: '图片输出：可生成图片',

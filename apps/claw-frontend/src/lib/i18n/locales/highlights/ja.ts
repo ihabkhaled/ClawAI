@@ -1,4 +1,5 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
+import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
 export const highlightsJa: HighlightsLocaleTranslation = {
   nav: { highlights: 'ハイライトスタジオ', adminHighlights: 'ハイライトスタジオ管理' },
@@ -24,6 +25,7 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     spentCovered: 'ClawAIが負担',
     spentNothing: 'ウォレットからの支払いなし',
     spentUnknown: '請求額を取得できません',
+    howItWorks: 'Highlight Studio の仕組み',
   },
   gate: {
     featureOff:
@@ -48,8 +50,12 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     sourceQuality: '画質',
     limitSource: 'ご利用のプランは {minutes} 分までの動画に対応しています。',
     limitMonthly: '今月のジョブ {limit} 件中 {used} 件を使用済みです。',
-    modelsHint:
-      'AI モデルを {min}～{max} 個選びます。うち {vision} 個以上は画像を認識できる必要があります。',
+    modelsHint: 'AI モデルを {min}～{max} 個選びます。',
+    modelsHintVision: 'うち {vision} 個以上は画像を認識できる必要があります。',
+    framesNotice:
+      '選んだモデルのうち画像を認識できるのは 2 個未満です。クリップは発言と ClawAI の映像メモから選ばれ、あなたのモデルが映像を再確認することはありません。このまま開始できます。',
+    framesNoticeUpload:
+      'YouTube への自動アップロードにはこの映像確認が必要なため、この選択では何も自動アップロードされません。どのクリップも自分でアップロードできます。',
     modelsSelected: '{max} 個中 {count} 個を選択',
     modelsVisionSelected: '{count} 個が画像を認識できます',
     modelsSearch: 'モデルを検索',
@@ -118,7 +124,10 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     loading: '料金を見積もっています…',
     error: '料金を見積もれませんでした。',
     range: '約 {low}～{high}',
-    sourceMinutes: '動画は {minutes} 分',
+    about: '約 {amount}',
+    sourceMinutes: fillPluralForms({
+      other: '動画 {count} 分',
+    }),
     renditions: '動画ファイル数：{count}',
     approveLabel: '承認する上限額（USD）',
     approveHint: 'これを超える前に作業は一時停止します。{low}～{max} の金額を入力してください。',
@@ -277,6 +286,8 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     failedTitle: 'このジョブは完了しませんでした',
     partialNote:
       '基準を満たしたクリップは {requested} 本中 {ready} 本だけでした。本数を埋めるために弱い場面を加えることはありません。',
+    framesNotChecked:
+      'このジョブでは、画像を認識できるモデルが 2 個未満のため、あなたのモデルは映像を再確認しません。クリップは発言と ClawAI の映像メモから選ばれます。',
     walletCharged: 'これまでにウォレットから引かれた額: {amount}',
     walletCovered: 'この動画の費用はClawAIが負担します。ウォレットからは何も引かれません。',
     walletNothing: 'ウォレットからは何も引かれていません。',
@@ -332,6 +343,7 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     agreementMixed: '審査員の意見が分かれた',
     boundaryHard: 'きれいな区切りがありません',
     framesDisputed: '映像確認で異論あり',
+    framesUnchecked: '映像はあなたのモデルで未確認',
     proposedBy: '審査員 {total} 人中 {count} 人が提案',
   },
   publication: {
@@ -458,9 +470,6 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     userDailyUploadCap: 'ユーザーごとの 1 日のアップロード数',
     visionChain: '映像を確認するプラットフォームモデル（順番どおり）',
     textChain: 'プラットフォームのテキストモデル（順番どおり）',
-    chainConnector: 'コネクタ',
-    chainModel: 'モデル',
-    chainStyle: 'リクエスト形式',
     chainAdd: 'モデルを追加',
     chainRemove: 'モデルを削除',
     noteLabel: 'この変更のメモ（任意）',

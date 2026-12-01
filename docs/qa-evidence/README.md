@@ -15,3 +15,4 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-10-04-virtualised-model-picker](2026-10-04-virtualised-model-picker.md)   | PARTIAL |
 | [2026-10-04-threads-job-budget](2026-10-04-threads-job-budget.md)               | PARTIAL |
 | [2026-10-14-threads-community](2026-10-14-threads-community.md)                 | PARTIAL |
+| [2026-11-30-model-picker](2026-11-30-model-picker.md)                           | PARTIAL |

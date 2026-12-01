@@ -1,4 +1,5 @@
 import {
+  HIGHLIGHT_PLATFORM_CHAIN_MAX_MODELS,
   HighlightModelApiStyle,
   type HighlightNumberBound,
   type HighlightPolicySettings,
@@ -8,7 +9,6 @@ import { z } from 'zod';
 import { LivePlatform } from '../../../../generated/prisma';
 import { HIGHLIGHT_POLICY_BOUNDS } from '../constants/highlight-policy-bounds.constants';
 import {
-  HIGHLIGHT_CHAIN_MAX_MODELS,
   HIGHLIGHT_CONNECTOR_PATTERN,
   HIGHLIGHT_MODEL_NAME_PATTERN,
   HIGHLIGHT_OUTPUT_HEIGHTS,
@@ -41,7 +41,7 @@ const modelRefSchema = z.strictObject({
   style: z.enum(HighlightModelApiStyle),
 });
 
-const modelChainSchema = z.array(modelRefSchema).min(1).max(HIGHLIGHT_CHAIN_MAX_MODELS);
+const modelChainSchema = z.array(modelRefSchema).min(1).max(HIGHLIGHT_PLATFORM_CHAIN_MAX_MODELS);
 
 const policyShapeSchema = z.strictObject({
   featureEnabled: z.boolean(),

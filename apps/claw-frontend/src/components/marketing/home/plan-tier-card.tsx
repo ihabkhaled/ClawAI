@@ -4,6 +4,7 @@ import { DisplayRoundingPolicy } from '@claw/shared-types';
 import Link from 'next/link';
 
 import { PlanFeatureGates } from '@/components/account/plan-feature-gates';
+import { ScrollRegion } from '@/components/common/scroll-region';
 import { PlanFeatureRowList } from '@/components/feature-access/plan-feature-rows';
 import { buttonVariants } from '@/components/ui/button';
 import { ROUTES } from '@/constants';
@@ -67,17 +68,16 @@ export function PlanTierCard({ plan, interval }: PublicPlanCardProps): React.Rea
         </span>
       ) : null}
 
-      <div
-        data-testid="plan-copy-scroll"
-        role="region"
-        aria-label={plan.name}
+      <ScrollRegion
+        testId="plan-copy-scroll"
+        label={plan.name}
         className="focus-visible:ring-ring h-24 overflow-y-auto overscroll-contain pe-2 focus-visible:ring-2 focus-visible:outline-none"
       >
         <h2 className="text-foreground text-lg font-semibold">{plan.name}</h2>
         {plan.description === null ? null : (
           <p className="text-muted-foreground mt-1 text-sm">{plan.description}</p>
         )}
-      </div>
+      </ScrollRegion>
 
       <p className="mt-6 flex items-baseline gap-1">
         <span className="text-foreground text-3xl font-bold tracking-tight">

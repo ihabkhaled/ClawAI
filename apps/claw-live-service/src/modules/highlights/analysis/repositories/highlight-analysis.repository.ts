@@ -11,11 +11,12 @@ import { PrismaService } from '../../../../infrastructure/database/prisma/prisma
 import type { FencedTx } from '../../contracts/types/highlight-stage.types';
 import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
 import { HIGHLIGHT_OBSERVE_MAX_SEGMENTS } from '../constants/highlight-analysis.constants';
+import { HighlightNeighbourSide } from '../enums/highlight-neighbour-side.enum';
 import type {
   HighlightObservationRow,
   HighlightSegmentRow,
   HighlightTimeRange,
-  HighlightTranscribeUnitResult,
+  HighlightTranscribedPiece,
 } from '../types/highlight-analysis.types';
 
 /** What TRANSCRIBE and OBSERVE read and write. Every write is safe to run again. */
@@ -54,9 +55,17 @@ export class HighlightAnalysisRepository {
     });
   }
 
-  findSegment(tx: FencedTx, jobId: string, seq: number): Promise<HighlightSegmentRow | null> {
-    return tx.highlightTranscriptSegment.findUnique({
-      where: { jobId_seq: { jobId, seq } },
+  /** The stored row that starts nearest before `startMs`, or after it. */
+  findNeighbourSegment(
+    tx: FencedTx,
+    jobId: string,
+    startMs: number,
+    side: HighlightNeighbourSide,
+  ): Promise<HighlightSegmentRow | null> {
+    const isBefore = side === HighlightNeighbourSide.BEFORE;
+    return tx.highlightTranscriptSegment.findFirst({
+      where: { jobId, startMs: isBefore ? { lt: startMs } : { gt: startMs } },
+      orderBy: { startMs: isBefore ? 'desc' : 'asc' },
       select: { seq: true, startMs: true, endMs: true, text: true },
     });
   }
@@ -64,7 +73,7 @@ export class HighlightAnalysisRepository {
   async saveSegment(
     tx: FencedTx,
     jobId: string,
-    segment: Omit<HighlightTranscribeUnitResult, 'cost'>,
+    segment: Omit<HighlightTranscribedPiece, 'cost'>,
   ): Promise<void> {
     const data = {
       startMs: segment.startMs,
@@ -96,7 +105,7 @@ export class HighlightAnalysisRepository {
   async recordTranscriptionCost(
     tx: FencedTx,
     jobId: string,
-    cost: HighlightTranscribeUnitResult['cost'],
+    cost: HighlightTranscribedPiece['cost'],
   ): Promise<void> {
     // A Free job's speech counts against the Free daily cap. The worker role may read the job.
     const job = await tx.highlightJob.findUnique({

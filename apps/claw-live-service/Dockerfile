@@ -4,19 +4,54 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-cert
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
-FROM base AS deps
-COPY package.json ./package.json
-COPY tools/typescript/ ./tools/typescript/
-COPY .npmrc ./.npmrc
-COPY packages/ ./packages/
-COPY apps/claw-live-service/package.json ./apps/claw-live-service/package.json
-RUN npm install --ignore-scripts --legacy-peer-deps
-RUN npm install --ignore-scripts --legacy-peer-deps --no-save \
-  "@typescript/typescript-linux-x64@$(node -p "require('/app/node_modules/typescript7/package.json').version")"
+# Every dependency comes from the committed lockfile (`npm ci`), for this service and the shared
+# packages it builds. Only manifests are copied here, so a source change reinstalls nothing.
+# `prod-deps` is the tree the image ships; `deps` adds the build tools (ADR-246).
+FROM base AS manifests
+WORKDIR /app
+COPY package.json package-lock.json .npmrc ./
+COPY packages/shared-auth/package.json packages/shared-auth/
+COPY packages/shared-constants/package.json packages/shared-constants/
+COPY packages/shared-entitlements/package.json packages/shared-entitlements/
+COPY packages/shared-rabbitmq/package.json packages/shared-rabbitmq/
+COPY packages/shared-types/package.json packages/shared-types/
+COPY packages/shared-utilities/package.json packages/shared-utilities/
+COPY apps/claw-live-service/package.json apps/claw-live-service/
+
+FROM manifests AS deps
+RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
+  npm ci --ignore-scripts --no-audit --no-fund --include-workspace-root \
+    --workspace=claw-live-service \
+    --workspace=packages/shared-auth \
+    --workspace=packages/shared-constants \
+    --workspace=packages/shared-entitlements \
+    --workspace=packages/shared-rabbitmq \
+    --workspace=packages/shared-types \
+    --workspace=packages/shared-utilities
+
+FROM manifests AS prod-deps
+RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
+  npm ci --omit=dev --ignore-scripts --no-audit --no-fund --include-workspace-root \
+    --workspace=claw-live-service \
+    --workspace=packages/shared-auth \
+    --workspace=packages/shared-constants \
+    --workspace=packages/shared-entitlements \
+    --workspace=packages/shared-rabbitmq \
+    --workspace=packages/shared-types \
+    --workspace=packages/shared-utilities
+# --ignore-scripts skips Prisma's download, and the runtime user must never have to fetch an engine.
+RUN node node_modules/@prisma/engines/scripts/postinstall.js \
+  && ls node_modules/@prisma/engines/schema-engine-* >/dev/null
+# Holds anything npm could not hoist to the root; usually empty.
+RUN mkdir -p apps/claw-live-service/node_modules
 
 FROM base AS builder
 COPY --from=deps /app /app
+COPY tools/typescript/ /app/tools/typescript/
+COPY packages/ /app/packages/
 COPY apps/claw-live-service/ ./apps/claw-live-service/
+# A dist/ from the build host must never reach the image: every package is compiled here.
+RUN rm -rf /app/packages/*/dist /app/packages/*/*.tsbuildinfo
 RUN cd /app/packages/shared-constants && npm run build \
  && cd /app/packages/shared-types && npm run build \
  && cd /app/packages/shared-utilities && npm run build \
@@ -25,26 +60,28 @@ RUN cd /app/packages/shared-constants && npm run build \
  && cd /app/packages/shared-auth && npm run build
 WORKDIR /app/apps/claw-live-service
 RUN npm run build
+# These hold build tools only. Anything the runtime needs comes from prod-deps.
+RUN rm -rf /app/packages/*/node_modules
 
 FROM node:26-bookworm-slim AS runner
 RUN node -e "const[a,b,c]=process.versions.node.split('.').map(Number),f={22:[23,4],24:[22,1],26:[12,1]}[a];if(!(a>26||f&&(b>f[0]||b===f[0]&&c>=f[1]))){console.error('Node '+process.version+' is below the CVE-2026-111497 floor');process.exit(1)}"
 ENV NODE_ENV=production
 WORKDIR /app
-# Patch what the base image ships: Debian packages and the bundled npm carry fixed HIGH/CRITICAL CVEs
-# (perl-base, brace-expansion) that the Trivy image scan in CI fails on.
+# Debian security updates the base image does not have yet.
 # ffmpeg: the chunker, frame sampler and fixture broadcaster spawn it (bounded). Only the runner needs it.
 # fontconfig + Noto: Highlight Studio burns captions with libass in all 13 UI languages (CJK, Arabic,
 # Persian, Devanagari, Thai, Cyrillic, Latin); fc-cache runs as root so the non-root user reads a warm cache.
 # The font directories get a whole-second mtime first: the image layer keeps only whole seconds, fontconfig
 # compares nanoseconds, and a mismatch made every cache look stale, so each ffmpeg run rescanned every font
 # and printed "No writable cache directories" (measured 2026-11-29).
+# The server runs `node` only. npm carries its own libraries, which fail the image scan (ADR-246).
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
   && apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-noto-core fonts-noto-cjk \
   && rm -rf /var/lib/apt/lists/* \
   && mkdir -p /usr/local/share/fonts \
   && find /usr/share/fonts /usr/local/share/fonts -type d -exec touch -c -d "@$(date +%s)" {} + \
   && fc-cache -f \
-  && npm install -g npm@latest --no-audit --no-fund
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 # Fail the build, not the first live run, if the binaries are missing.
 RUN ffmpeg -hide_banner -version >/dev/null && ffprobe -hide_banner -version >/dev/null
 # Fail the build, not the first render, if Debian's ffmpeg lacks what Highlight Studio uses: libx264 + AAC
@@ -80,17 +117,14 @@ COPY --from=builder --chown=nestjs:nestjs /app/apps/claw-live-service/prisma ./p
 # The QA fixture stream (real speech, ADR-221); read relative to WORKDIR /app.
 COPY --from=builder --chown=nestjs:nestjs /app/apps/claw-live-service/fixtures ./fixtures
 COPY --from=builder --chown=nestjs:nestjs /app/apps/claw-live-service/prisma.config.ts ./prisma.config.ts
-COPY --from=builder /app/node_modules ./node_modules
-# The bundled npm ships brace-expansion 5.0.9 (HIGH CVE, fixed in 5.0.10): swap in the patched copy the
-# install resolved (same major, same balanced-match). The native TypeScript compiler is a build tool built
-# with a Go runtime that carries stdlib CVEs; the service never runs it, so it does not ship.
-COPY --from=builder /app/node_modules/brace-expansion /usr/local/lib/node_modules/npm/node_modules/brace-expansion
-RUN rm -f /app/node_modules/@typescript/typescript-linux-x64/lib/tsc
-# Two more HIGH CVEs with fixed releases: undici inside the bundled npm, and deepmerge-ts that Prisma's config
-# loader pins exactly. Same-major patch for undici; deepmerge-ts 8 keeps the mergeDeep API Prisma uses.
-RUN mkdir /tmp/patch && cd /tmp/patch   && npm pack undici@6.29.1 deepmerge-ts@8.0.0 --silent   && mkdir u d && tar -xzf undici-6.29.1.tgz -C u && tar -xzf deepmerge-ts-8.0.0.tgz -C d   && rm -rf /usr/local/lib/node_modules/npm/node_modules/undici /app/node_modules/deepmerge-ts   && cp -r u/package /usr/local/lib/node_modules/npm/node_modules/undici   && cp -r d/package /app/node_modules/deepmerge-ts   && rm -rf /tmp/patch /root/.npm
+COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=prod-deps /app/apps/claw-live-service/node_modules ./dist/node_modules
 RUN chown -R nestjs:nestjs /app/node_modules/@prisma/engines
+COPY --from=prod-deps /app/packages /app/packages
 COPY --from=builder /app/packages /app/packages
+# Fails the build if any shipped import (lazy ones too) has no package in this production-only tree.
+RUN --mount=type=bind,source=tools/docker/verify-runtime-imports.mjs,target=/tmp/verify-runtime-imports.mjs \
+  node /tmp/verify-runtime-imports.mjs /app/dist /app/packages /app/prisma
 COPY scripts/docker-entrypoint.prod.sh /app/docker-entrypoint.prod.sh
 # LIVE_ROLE decides whether this container migrates and seeds (api, all, unset) or not (highlight-worker).
 COPY apps/claw-live-service/docker-entrypoint.prod.sh /app/docker-entrypoint.live.sh

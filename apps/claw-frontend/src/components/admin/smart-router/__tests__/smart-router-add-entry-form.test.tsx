@@ -56,6 +56,22 @@ describe('SmartRouterAddEntryForm', () => {
     });
   });
 
+  // rules/71: the deployment is part of choosing the model, never a typed id.
+  it('has no box for a deployment id: choosing the model binds it', async () => {
+    const onAdd = vi.fn();
+    const user = userEvent.setup();
+    render(<SmartRouterAddEntryForm onAdd={onAdd} isPending={false} t={t} />);
+
+    expect(
+      screen.queryByLabelText('smartRouterAdmin.entryForm.deploymentId'),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText('smartRouterAdmin.entryForm.modelAlias'));
+    await user.click(screen.getByRole('option', { name: /claude-sonnet-4-5/ }));
+    await user.click(screen.getByRole('button', { name: 'smartRouterAdmin.entryForm.submit' }));
+
+    expect(onAdd.mock.calls[0]?.[0]).toMatchObject({ deploymentId: 'dep-1' });
+  });
+
   it('disables the submit button while pending', () => {
     render(<SmartRouterAddEntryForm onAdd={vi.fn()} isPending t={t} />);
     expect(

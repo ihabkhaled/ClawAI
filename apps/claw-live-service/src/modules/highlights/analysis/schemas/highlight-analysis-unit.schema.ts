@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { HIGHLIGHT_OBSERVATION_MAX_EVENTS } from '../../contracts/constants/highlight-schema.constants';
 import { highlightObservationEventSchema } from '../../contracts/schemas/highlight-observation-event.schema';
 import { highlightPausesSchema } from '../../contracts/schemas/highlight-pause.schema';
+import { HIGHLIGHT_STT_PIECES_PER_CHUNK } from '../constants/highlight-analysis.constants';
 
 // The Json this package stores in unit inputs, unit results and signal buckets, read back with the
 // same care as any stored Json.
@@ -40,7 +41,7 @@ export const highlightScanSheetsSchema = z.object({
 
 export const highlightAudioChunkSchema = z.object({ seq: offset, startMs: offset, endMs: offset });
 
-export const highlightTranscribeUnitResultSchema = highlightAudioChunkSchema.extend({
+const highlightTranscribedPieceSchema = highlightAudioChunkSchema.extend({
   text: z.string().max(4_000),
   language: z.string().max(16).nullable(),
   isLyric: z.boolean(),
@@ -58,6 +59,14 @@ export const highlightTranscribeUnitResultSchema = highlightAudioChunkSchema.ext
     latencyMs: offset,
   }),
 });
+
+export const highlightTranscribeUnitResultSchema = z.union([
+  z.object({
+    pieces: z.array(highlightTranscribedPieceSchema).min(1).max(HIGHLIGHT_STT_PIECES_PER_CHUNK),
+  }),
+  // A unit result stored before pieces held one transcript for the whole chunk.
+  highlightTranscribedPieceSchema.transform((piece) => ({ pieces: [piece] })),
+]);
 
 export const highlightAnalysisBlockSchema = z.object({ startSec: offset, endSec: offset });
 

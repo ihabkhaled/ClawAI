@@ -110,6 +110,7 @@ export function AdminHighlightPolicy({
             chain={HighlightPolicyChain.VISION}
             titleKey="highlights.admin.visionChain"
             refs={config.platformModelChains.vision}
+            catalog={policy.modelCatalog}
             onChange={policy.setChain}
             t={t}
           />
@@ -117,6 +118,7 @@ export function AdminHighlightPolicy({
             chain={HighlightPolicyChain.TEXT}
             titleKey="highlights.admin.textChain"
             refs={config.platformModelChains.text}
+            catalog={policy.modelCatalog}
             onChange={policy.setChain}
             t={t}
           />

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { isLocalVisionModel } from '../local-vision-heuristics.constants';
 
-// Mirrors connector-service's ollama-vision-heuristics.spec.ts case table. The
-// two pattern lists are a deliberate two-copy literal; this table is what
-// keeps them honest. Since batch 2b a local model this heuristic calls
+// The local-runtime fallback's case table. A synced Ollama connector model does
+// not use these patterns (connector-service stores what Ollama reports). Since
+// batch 2b a local model this heuristic calls
 // text-only receives OCR text instead of image bytes, so a missed family is a
 // visible regression, not a cosmetic one.
 describe('isLocalVisionModel', () => {

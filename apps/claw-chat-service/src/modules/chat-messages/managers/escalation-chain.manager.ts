@@ -27,6 +27,10 @@ import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import type { PluginRef } from '../types/plugin-tools.types';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
 import { SurfaceLongIoManager } from './surface-long-io.manager';
+import { SurfacePromisedSearchManager } from './surface-promised-search.manager';
+import { resolveContextTurnText } from '../utilities/attachment-only-turn.utility';
+import { searchRunFor } from '../utilities/surface-search-run.utility';
+import type { SurfacePromisedSearchRun } from '../types/surface-promised-search.types';
 import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
 import { MEDIA_STOPPED_TEXT } from '../constants/media-tools.constants';
 import type { PaygCallOptions } from '../types/payg.types';
@@ -54,6 +58,8 @@ export class EscalationChainManager {
     // Reads a file a tier cannot hold in parts and continues a cut tier answer (ADR-231). Optional so hand-built
     // specs keep their shape; without it a tier answers from the shared fitted cut, as before.
     @Optional() private readonly longIo?: SurfaceLongIoManager,
+    // A tier that only promised a search, or asked for more research, is finished like chat (ADR-227, ADR-244).
+    @Optional() private readonly promisedSearch?: SurfacePromisedSearchManager,
   ) {}
 
   async executeEscalationChain(
@@ -118,7 +124,19 @@ export class EscalationChainManager {
         providerId: researchProviderId,
       });
       const context = injectResearchEvidenceIntoContext(rawContext, enrichment.systemPrompt);
-      const result = await this.runChain(threadId, content, chain, context, threadSettings);
+      const result = await this.runChain(
+        threadId,
+        content,
+        chain,
+        context,
+        threadSettings,
+        // One evidence workspace for the whole chain: every tier shares its searches and limits.
+        searchRunFor(userId, threadId, resolveContextTurnText(content, context), {
+          researchMode,
+          userToken,
+          providerId: researchProviderId,
+        }),
+      );
       const final = await this.mediaFinalStep?.finalize({
         context,
         threadSettings,
@@ -187,6 +205,7 @@ export class EscalationChainManager {
     chain: EscalationChainStep[],
     context: AssembledContext,
     threadSettings: ThreadSettings | undefined,
+    searchRun?: SurfacePromisedSearchRun,
   ): Promise<EscalationChainResult> {
     const stepResults: EscalationStepResult[] = [];
     const runKey = randomUUID();
@@ -212,6 +231,7 @@ export class EscalationChainManager {
         context,
         threadSettings,
         runKey,
+        searchRun,
       );
       stepResults.push(stepResult);
       const tierStatus =
@@ -299,6 +319,7 @@ export class EscalationChainManager {
     context: AssembledContext,
     threadSettings: ThreadSettings | undefined,
     runKey?: string,
+    searchRun?: SurfacePromisedSearchRun,
   ): Promise<EscalationStepResult> {
     const startTime = Date.now();
     try {
@@ -307,6 +328,7 @@ export class EscalationChainManager {
         context,
         threadSettings,
         `${runKey ?? randomUUID()}:T${String(stepNumber)}`,
+        searchRun,
       );
       if (isStoppedReading(llmResponse)) {
         return this.stoppedStep(stepNumber, step, startTime);
@@ -354,14 +376,16 @@ export class EscalationChainManager {
   }
 
   /**
-   * One tier's answer: its files read in parts when its window cannot hold them, and a cut answer continued before the
-   * quality check judges it, so a tier is not escalated past only because its answer was cut (ADR-231).
+   * One tier's answer: its files read in parts when its window cannot hold them, a promised or requested search run,
+   * and a cut answer continued before the quality check judges it, so a tier is not escalated past only because its
+   * answer was cut or unfinished (ADR-231, ADR-227).
    */
   private async answerTier(
     step: EscalationChainStep,
     context: AssembledContext,
     threadSettings: ThreadSettings | undefined,
     requestKey: string,
+    searchRun?: SurfacePromisedSearchRun,
   ): Promise<LlmResponse> {
     const call = async (
       callContext: AssembledContext,
@@ -383,8 +407,10 @@ export class EscalationChainManager {
       surface: PaygSurface.ORCHESTRATION,
       workflow: PAYG_WORKFLOW_ESCALATION_CHAIN,
     };
+    const continuation = (followUp: AssembledContext): Promise<LlmResponse> =>
+      call(followUp, continuationPaygCall(tierCall, ''));
     if (this.longIo === undefined) {
-      return call(context, tierCall);
+      return this.answerAndSearch(context, searchRun, tierCall, call, continuation);
     }
     const lane = { laneId: requestKey, provider: step.provider, model: step.model };
     const read = await this.longIo.read({
@@ -401,12 +427,31 @@ export class EscalationChainManager {
       return read.answer;
     }
     return this.longIo.finish({
-      response: read.answer ?? (await call(read.context, tierCall)),
+      // An answer written part by part is already whole.
+      response:
+        read.answer ??
+        (await this.answerAndSearch(read.context, searchRun, tierCall, call, continuation)),
       context: read.context,
       policy: LongIoPolicy.FULL,
       lane,
-      next: async (continuation) => call(continuation, continuationPaygCall(tierCall, '')),
+      next: continuation,
     });
+  }
+
+  /** The tier's call, then the search it promised or asked for, when this run may use the web. */
+  private async answerAndSearch(
+    context: AssembledContext,
+    run: SurfacePromisedSearchRun | undefined,
+    tierCall: PaygCallOptions,
+    call: (callContext: AssembledContext, paygCall: PaygCallOptions) => Promise<LlmResponse>,
+    again: (followUp: AssembledContext) => Promise<LlmResponse>,
+  ): Promise<LlmResponse> {
+    if (this.promisedSearch === undefined || run === undefined) {
+      return call(context, tierCall);
+    }
+    const asked = await this.promisedSearch.offer(context, run);
+    const response = await call(asked, tierCall);
+    return this.promisedSearch.finish({ response, context: asked, run, again });
   }
 
   /** A tier the user stopped while it was reading: nothing was answered and nothing further is run. */

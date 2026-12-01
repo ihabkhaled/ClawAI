@@ -27,6 +27,11 @@ export class ResearchSourceRepository {
     });
   }
 
+  /** One run's sources, scoped to its owner (citation verification, B5). */
+  async findByRun(runId: string, userId: string, take: number): Promise<ResearchSource[]> {
+    return this.prisma.researchSource.findMany({ where: { runId, userId }, take });
+  }
+
   async deleteOlderThan(cutoff: Date): Promise<number> {
     const result = await this.prisma.researchSource.deleteMany({
       where: { createdAt: { lt: cutoff } },

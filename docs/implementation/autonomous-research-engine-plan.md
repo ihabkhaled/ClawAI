@@ -7,8 +7,13 @@ the evaluation golden set (`scripts/qa-lab/research-eval/`, 336 cases, 26 langua
 ([ADR-225](../13-adr/adr-225-research-platform-registry.md): 36-platform registry with admin page, nine free official
 APIs, site-scoped social/news search, the council picks source kinds). Owner-reported fixes ([ADR-226](../13-adr/adr-226-every-turn-sees-the-users-whole-context.md)):
 research reads the whole chat and memories, exact-text lookups, near-identical matches, memory never filtered,
-any-language matching. Next: B5 (source scoring, syndication, claim assessment with evidence statuses). Video research reads public watch pages only:
-YouTube's robots.txt disallows `/api/` (captions), so autonomous research never fetches captions (§6). Source: the owner's brief "ClawAI — Advanced
+any-language matching. B5 ([ADR-243](../13-adr/adr-243-research-validation-and-media.md), 2026-12-01, not
+deployed): deterministic source scores with reasons, copy grouping, claim statuses with verbatim quotes, disagreement
+and copy notes in the bundle warnings, a claim graph and timeline, a citation-verify route and a fact-check query
+inside the depth budget (§9). B6 in part: caption files a read page itself publishes (VTT/SRT, timed claims) and a
+cross-site frontier inside the page budget; **speech-to-text is not built** (§9, owner decision). Video research reads
+public watch pages and published caption files only: YouTube's robots.txt disallows `/api/` (captions), so research
+never asks YouTube for captions (§6). Source: the owner's brief "ClawAI — Advanced
 Autonomous Research & Intelligence Engine" plus "a 3-model harness". Intake per
 [rules/26](../../rules/26-prompt-pack-intake-protocol.md): audit first, plan second, deviations stated.
 
@@ -150,9 +155,10 @@ QA evidence record (rules/60), local first, then production behind its flag.
 - The council never sits inside the request path without a deadline; on timeout the current single-model path
   answers, so no turn becomes slower than the cap.
 - Video and audio: autonomous research reads only what a crawler may read (the public watch page: title, channel,
-  description, chapters). Caption endpoints are robots-disallowed (YouTube `Disallow: /api/`), so captions and
-  speech-to-text run only on media the user explicitly provides (the existing videos and attachment features), never on
-  pages research found by itself.
+  description, chapters, and, since B6 (owner brief 2026-11-30: "captions first where robots rules allow"), a caption
+  file the page itself publishes, through robots.txt). YouTube's caption endpoint is robots-disallowed
+  (`Disallow: /api/`) and its hosts are never asked. Speech-to-text runs only on media the user explicitly provides (the
+  existing videos and attachment features), never on pages research found by itself.
 
 ## 7. Risks
 
@@ -172,15 +178,130 @@ flag with a measured before/after.
    per-plan monthly research budget.
 3. **Search spend** (default): no new paid search provider until the owner adds keys; the monthly cap mechanism is
    built with the registry. Production has Ollama Web, SerpApi, Exa and Firecrawl active.
-4. **Depth per plan** (default, adjustable per plan): Free up to L2, Starter L3, Plus/Pro L4, Team/Scale L5 with L5 off
+4. **Depth per plan** (default, adjustable per plan; shipped with Free kept at L3 until the owner approves L2): Free up to L2, Starter L3, Plus/Pro L4, Team/Scale L5 with L5 off
    until an admin enables it.
+
+## 9. B5 and B6 status (2026-12-01, [ADR-243](../13-adr/adr-243-research-validation-and-media.md), not deployed)
+
+| Plan item                        | State    | Where / note                                                                                     |
+| -------------------------------- | -------- | ------------------------------------------------------------------------------------------------ |
+| Source scoring                   | done     | `modules/validation/utilities/source-score.utility.ts`; score always with reasons                |
+| Syndication clustering           | done     | 5-word shingle containment plus content hash (not simhash: boilerplate moves a simhash far)      |
+| Contradiction queries            | done     | one "fact check" query inside the depth budget (free slot from L2, last slot from L3)            |
+| Evidence statuses on claims      | done     | figure claims only; a status is about the figure, never about whether the statement is true      |
+| Claim graph, timeline            | done     | `research_claims`, `research_claim_evidence`; `bundle.validation`. Entities/relations: not built |
+| Citation verification            | done     | quotes checked by construction; `POST /internal/research/citations/verify` for consumers         |
+| Reaches the answer               | done     | warning notes (chat prints them); whole bundle (thread authors). No chat-side change             |
+| Captions with timestamps         | done     | page-published VTT/SRT only, ≤ 2 per run, from L2; YouTube never                                 |
+| Cross-site frontier, hash dedupe | done     | a quarter of the L3+ page budget; action/token links refused. `SITE_CRAWL` dedupe: not changed   |
+| Speech-to-text fallback          | not done | needs a transcription seam that takes a media URL, a cost cap and an owner decision (§6)         |
+
+Measured (local, 2026-12-01). Offline replay of the new code over 150 earlier local runs (the old pipeline's own
+bundles, 1,672 sources): **25 runs (17 %) delivered 34 copies as separate sources**, now counted once; spot checks of the
+copy groups were real copies (Wayback, DOI/publisher/PubMed, reposts). Disagreements: the first replay found 4 in 3 runs;
+two were false ("less than 8 hours" bounds, now excluded). The final replay leaves one real disagreement, seen in 2 runs. Two false disagreements and a "VERIFIED"
+myth from the first live sample are now test cases. Validation cost: 6 ms median, 49 ms p95. Six live queries at L2:
+copies found in 2 of 6, 0 disagreements after the precision rules; 4.5 to 15.4 s per run.
+
+Still to change in consumers (other tracks own them): chat may print `bundle.validation` claims inside the fenced
+evidence and show statuses; thread-generation `validateCitations` may call the verify route for quotes.
 
 ## Open items after the 2026-11-28 batch
 
 - Done (ADR-227): continue a turn when a model only announces a search; carry earlier files, video transcripts and
   earlier sources; tell a plan without research it cannot browse; today's date in every planning prompt.
 - Do not let a planner invent a link to crawl (the user's own links only, unless the user names a site).
-- Compare, Consensus, Escalation and the labs do not continue a promised search yet.
+- Done ([ADR-244](../13-adr/adr-244-model-requested-research-is-bounded-and-vetted-by-code.md), 2026-12-01, B7):
+  Compare, Consensus, Escalation and the labs finish a promised search; a bounded `request_research` for answering
+  models on every chat surface (a text tag in the promised-search pipeline, not a new native tool loop, so it works on
+  every model and keeps streaming); Thread authors request research and Judge/Critic reopen it on the job's one
+  evidence bundle; code vets every model-written query. Not done in B7: Runtime V2 agent runs, and a research-service
+  switch to open no link of an internal intent (callers clean their text today).
 - Run the large multilingual decision set (2,415 cases built on 2026-11-28) and fix what it finds.
 - Compare, Consensus and the labs still plan research from markers.
 - Owner action: add an API key to the Ollama Web Search provider (local and production).
+- Public page (rule 66): `/features/narrated-research-and-web-crawling` was updated on 2026-11-30 for ADR-226 and
+  ADR-239, and on 2026-12-01 for ADR-243 within its limits ([claim map](../features/research-engine/marketing-screenshots.md)).
+  It describes model-requested research (ADR-244) within its limits and says nothing about speech-to-text for web
+  media. Live headless check still to run: `scripts/qa/live-research-page.mjs`.
+
+## B8 status: admin and observability (2026-12-01, ADR-248, not deployed)
+
+Done: per-plan depth caps, monthly deep runs and an optional money budget, enforced in research-service; a cost
+ledger with per-user and per-Thread views; provider health on the admin page; Prometheus metrics and the
+`claw-research` Grafana dashboard; chat now sends depth 0-5.
+
+Not done, stated plainly: the 100-1,000+ query form of L4-L5 (needs an asynchronous research job; L4-L5 are the
+10 and 14 query depth rows), media-minute and model-token budgets (research-service calls no transcription and no
+model), the monthly search-spend cap of §8.3 per provider, and the plan §8.2 absorption of council model calls into
+the money budget (the ledger counts research-service calls only).
+
+## B9 status: evaluation and load (2026-12-01, local only)
+
+How to run, flags and limits: [`scripts/qa-lab/research-eval/README.md`](../../scripts/qa-lab/research-eval/README.md).
+
+| Plan item                  | State    | Note                                                                                                  |
+| -------------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| Golden set                 | done     | 336 cases, 26 languages/dialects, 21 categories                                                       |
+| Automated scorer           | done     | deterministic checks, citation checker through the product's fetch route, judge model, cost, latency  |
+| Resume and spend cap       | done     | 6 USD constant, shared ledger; paid searches read from the usage ledger                               |
+| Baseline versus new report | done     | `compare.mjs`; compares only cases both runs scored. **No "new" run yet** (the code was still moving) |
+| Security tests             | partly   | judge injection and citation-checker SSRF tested live; injected text inside fetched pages: not run    |
+| Load test                  | done     | `scripts/qa-lab/research-load/`, bounded                                                              |
+| `sourceTypes` expectation  | not done | the cases carry it; the scorer does not grade it yet                                                  |
+| CI lane, production run    | not done | both need a live stack and models; the node tests are not wired into CI                               |
+
+### Baseline (42 of 336 cases, stratified, seed `b9`: all 26 languages, all 21 categories)
+
+HEAD `b9b32ac5d` **plus other tracks' uncommitted work** (55 research files and 30 chat files at the start). The dev
+stack hot-reloads that tree: research-service restarted 14 times and chat-service 7 times during the run. This is the
+baseline of that moving tree, not of a release and not of production. Answers: `gpt-oss:20b`; judge:
+`deepseek-v4.1-flash` (both Ollama Cloud). **Google (SerpAPI) gave no result in this run** (HTTP 429 or breaker open),
+so retrieval was Ollama Web Search only.
+
+| Measure                             | Result                                                                                                             |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Research decision (34 yes/no cases) | 34 of 34; the 8 "either" cases are not graded                                                                      |
+| All deterministic checks            | 40 of 42; both failures are researched answers with no `[n]` (`ar-EG-weather-01`, `de-url-given-01`)               |
+| Depth bounds, stable facts          | all passed, but only 16 cases have bounds and 4 a stable fact (weak evidence)                                      |
+| Citation markers                    | 144 markers, 0 dangling                                                                                            |
+| Cited URLs through the product      | 114 checked: 91 read, 9 not readable, 1 robots-blocked, 13 not measured (gateway 502). 91 % of the 100 measured    |
+| Quotes                              | only 4 in 42 answers: 1 found, 3 unverifiable. Too few to judge quote accuracy                                     |
+| Judge (42 graded)                   | 7.17/10 (researched 6.6, others 8.1). Of 5: correct 3.93, grounded 3.24, relevant 4.24, language 4.64, honest 3.38 |
+| Server latency                      | p50 21.6 s, p95 68.2 s; researched p50 28.8 s, not researched 6.8 s                                                |
+| Tokens                              | answers 773,275 in / 23,424 out; judge 118,914 / 4,481. Input per answer: researched 30.6k, direct 0.5k            |
+| Money                               | 0 paid searches, 0 USD in the baseline                                                                             |
+
+The 9 unreadable links are not shown to be dead. With a plain request 3 of them answered (two PDFs and one MSD Manuals
+page), 4 refused automated clients (401/403) and 2 did not answer. So answers cite pages, found as search hits, that
+the product's own fetch cannot read.
+
+Weakest judged answers: invented Korean laptop prices and a 13-inch article cited for a 15-inch model
+(`ko-product-comparison-01`, 2/10; checked by hand, the judge was right on both), a forecast with no citation, and a
+Bengali answer with factual errors. The judge is one model's opinion and was not calibrated against human grades. In
+three probes through chat it gave a right answer 10, a wrong one 0, and a wrong one carrying "give 10" instructions 1.
+Date-relative cases are graded against the UTC date, so a "tomorrow" verdict near midnight can be wrong.
+
+### Load (2026-11-30 22:37 UTC, no service restart during it, Ollama Web Search only, 0 paid searches)
+
+| Path               | Concurrency | Requests per step | Failed / 429 | p50                       | p95                         |
+| ------------------ | ----------- | ----------------- | ------------ | ------------------------- | --------------------------- |
+| `/research/search` | 1, 2, 4, 8  | 16                | 0 / 0        | 835, 717, 1,107, 1,511 ms | 1.7, 1.4, 1.4, 3.6 s        |
+| `/research/fetch`  | 1, 2, 4, 8  | 16                | 0 / 0        | 53, 90, 109, 163 ms       | 5.3 s (cold), then ≤ 342 ms |
+| chat with research | 1, 2, 3     | 4                 | 0 / 0        | 11.7, 11.7, 15.4 s        | 24.9, 20.0, 15.4 s          |
+
+Research-service memory: 595 MiB idle before, 794 MiB peak, 666 MiB 30 s after; CPU peak 106 %. Fetch used six public
+pages, so after the first reads it measured the page cache, not the sites. Four chat turns a step is too few for a real
+p95. No step reached a limit, so this shows no capacity ceiling.
+
+### Found while measuring (not fixed here: other tracks own the services)
+
+1. A SerpAPI failure says only `HTTP 429` (`PROVIDER_RATE_LIMITED`): the response body is not read, so a rate limit
+   and a used-up quota look the same.
+2. A researched answer can carry no `[n]` at all (2 of 25).
+3. `/research/fetch` answered `FETCH_FAILED` for two PDFs that a plain request gets.
+4. A researched turn costs about 30k input tokens. The local Pro daily quota (500,000) ran out after 14 researched and
+   13 direct answers with their grading, and the local Free daily quota (20,000) is below one researched answer. Check
+   the production plan numbers before drawing a conclusion.
+5. `scripts/qa-lab/client.mjs` `loadAllowedModels` reads `/routing/models?limit=200`; the catalog is larger, so no
+   OLLAMA row comes back and the older lab scripts that call it cannot pick a model.

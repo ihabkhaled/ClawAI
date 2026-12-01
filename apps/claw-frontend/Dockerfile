@@ -11,24 +11,36 @@ WORKDIR /app
 # Install dependencies from the monorepo root so npm resolves @claw/* to the
 # local workspaces instead of the public registry.
 FROM base AS deps
-COPY package.json ./package.json
-COPY tools/typescript/ ./tools/typescript/
-COPY package-lock.json ./package-lock.json
-COPY .npmrc ./.npmrc
-COPY packages/ ./packages/
-COPY apps/claw-frontend/package.json ./apps/claw-frontend/package.json
+COPY package.json package-lock.json .npmrc ./
+COPY packages/shared-constants/package.json packages/shared-constants/
+COPY packages/shared-entitlements/package.json packages/shared-entitlements/
+COPY packages/shared-types/package.json packages/shared-types/
+COPY packages/shared-utilities/package.json packages/shared-utilities/
+COPY apps/claw-frontend/package.json apps/claw-frontend/
+# `npm ci` installs exactly what the lockfile pins, for this app and the shared
+# packages it builds (ADR-246).
+#
 # No --legacy-peer-deps. The repository's own .npmrc spells out why: peer
 # conflicts here are resolved with npm `overrides` in package.json, because
 # legacy-peer-deps silently strips transitive deps from the install tree. It did
 # exactly that to this image — `next` never landed in node_modules and the
-# production build died with `sh: next: not found` (exit 127), while all 18
-# service images, which install without the flag, built fine.
-RUN npm install --ignore-scripts
+# production build died with `sh: next: not found` (exit 127).
+RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
+  npm ci --ignore-scripts --no-audit --no-fund --include-workspace-root \
+    --workspace=claw-frontend \
+    --workspace=packages/shared-constants \
+    --workspace=packages/shared-entitlements \
+    --workspace=packages/shared-types \
+    --workspace=packages/shared-utilities
 
 # Build
 FROM base AS builder
 COPY --from=deps /app /app
+COPY tools/typescript/ ./tools/typescript/
+COPY packages/ ./packages/
 COPY apps/claw-frontend/ ./apps/claw-frontend/
+# A dist/ from the build host must never reach the image: every package is compiled here.
+RUN rm -rf /app/packages/*/dist /app/packages/*/*.tsbuildinfo
 
 # Every @claw/* package resolves through its `main`/`types` fields to dist/,
 # which is gitignored, so each has to be compiled before Next traces the

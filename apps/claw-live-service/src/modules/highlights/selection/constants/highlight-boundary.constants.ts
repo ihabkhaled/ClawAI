@@ -21,6 +21,15 @@ export const HIGHLIGHT_TAIL_PAD_MS = 300;
 export const HIGHLIGHT_COST_INTO_MOMENT = 2;
 export const HIGHLIGHT_COST_EARLIER_START = 1;
 export const HIGHLIGHT_COST_LATER_END = 0.8;
+/**
+ * A sentence end on a pause shorter than this is wrong about twice as often (ADR-247: on a real
+ * unscripted talk 32% of such places missed on both sides, 9% of longer ones), so a longer pause up
+ * to this much further from the aimed second is taken instead.
+ */
+export const HIGHLIGHT_SHORT_PAUSE_MS = 450;
+export const HIGHLIGHT_PENALTY_SHORT_PAUSE_MS = 3_000;
+/** In a cut that must fall in speech, a breath that ends no sentence costs this much. */
+export const HIGHLIGHT_PENALTY_BREATH_MS = 5_000;
 /** A scene change or a silence outside speech is clean, but a sentence boundary is better. */
 export const HIGHLIGHT_PENALTY_SIGNAL_POINT_MS = 500;
 /** The aimed second itself, when nobody speaks there: not mid-sentence, but not measured. */

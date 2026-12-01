@@ -1066,6 +1066,19 @@ export class AccessControlService {
     throw new BusinessException(message, errorCode, HttpStatus.TOO_MANY_REQUESTS);
   }
 
+  /**
+   * Whether the token windows still fit one more model call with this prompt, asked before an extra call a model
+   * caused (a follow-up search, ADR-244). Fails closed: an unreadable allowance means no extra call.
+   */
+  async hasTokenQuotaRoom(userId: string, promptTokens: number): Promise<boolean> {
+    try {
+      this.assertQuotaRemaining(await this.resolve(userId), userId, promptTokens);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** The user's choice for a used-up credit model (ADR-161). Absent reads as FALLBACK. */
   async creditFallbackModeFor(userId: string): Promise<UserEntitlements['creditFallbackMode']> {
     return (await this.resolve(userId)).creditFallbackMode;

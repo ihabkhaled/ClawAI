@@ -74,7 +74,9 @@ export function pinnedGet(
       {
         method: options.method ?? 'GET',
         lookup: pinnedLookup(addresses),
-        ...(options.connection === undefined ? {} : connectionOf(options.connection)),
+        // A fresh agent (ADR-245): the default one hands back a kept-alive socket for the same
+        // host and port without calling `lookup`, and can route through an environment proxy.
+        ...(options.connection === undefined ? { agent: false } : connectionOf(options.connection)),
         signal: AbortSignal.timeout(options.timeoutMs),
         headers: { accept: '*/*', ...options.headers },
       },

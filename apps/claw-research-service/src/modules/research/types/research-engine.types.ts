@@ -8,6 +8,7 @@ import type { ExecuteSearchDto } from '../../search/dto/execute-search.dto';
 import type { GoogleRoute } from '../../search/types/search-provider-selection.types';
 import type { SearchExecutionResult } from '../../search/types/search-execution-result.types';
 import type { EvidenceItem } from './evidence-bundle.types';
+import type { EvidenceValidation } from '../../validation/types/validation.types';
 
 /** One row of `RESEARCH_DEPTH_BUDGETS`. */
 export type DepthBudget = {
@@ -96,6 +97,14 @@ export type ResearchRunStats = {
    * on-domain hit). Present only on a platform run (depth >= 2 + `platforms`).
    */
   platforms?: string[];
+  /** B5, additive: distinct texts among the sources (copies counted once). */
+  independentSources?: number;
+  /** B5, additive: sources that repeat another source's text. */
+  syndicatedCopies?: number;
+  /** B5, additive: claims listed in `bundle.validation`. */
+  claimsEvaluated?: number;
+  /** B5, additive: listed claims whose sources report different figures. */
+  disagreements?: number;
 };
 
 /** One query's merged answer, in the order the query ranked it. */
@@ -188,6 +197,8 @@ export type PersistSourcesInput = {
   /** Canonical keys of pages the user pasted (stored as DIRECT). */
   directKeys: ReadonlySet<string>;
   now: Date;
+  /** B5: the run's validation; its source scores and claims are stored with the sources. */
+  validation?: EvidenceValidation;
 };
 
 /** How one expansion query ended: answered, skipped (no expansion provider) or failed. */
@@ -204,4 +215,14 @@ export type EngineSearchCounters = {
   cachedSearches: number;
   providersUsed: string[];
   resultsFound: number;
+};
+
+/** What `withContradictionQuery` needs (B5): the planned queries and the run's depth budget. */
+export type ContradictionQueryInput = {
+  primary: string;
+  languages: readonly string[];
+  expansions: readonly string[];
+  /** Expansion slots of the depth budget. */
+  cap: number;
+  depth: number | null;
 };

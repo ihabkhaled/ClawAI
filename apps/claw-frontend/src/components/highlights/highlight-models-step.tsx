@@ -1,10 +1,14 @@
-import { X } from 'lucide-react';
+import { Eye, X } from 'lucide-react';
 
+import { ModelSeesImagesLabel } from '@/components/chat/model-sees-images-label';
+import { HighlightFramesNotice } from '@/components/highlights/highlight-frames-notice';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { MODEL_SEES_IMAGES_LABEL_KEY } from '@/constants/model-capability-badge.constants';
 import { PARALLEL_MODEL_LIST_HEIGHT } from '@/constants/model-picker.constants';
 import { Virtuoso } from '@/lib/virtuoso';
 import type { HighlightWizardStepProps } from '@/types/highlight-component.types';
+import { isHighlightFrameCheckMissing } from '@/utilities/highlight-wizard.utility';
 import { parallelModelRowKey } from '@/utilities/parallel-model-rows.utility';
 
 /** Step 2: three to five AI models judge the video. The first one writes the titles. */
@@ -17,14 +21,18 @@ export function HighlightModelsStep({
     return null;
   }
   const total = models.groups.reduce((sum, group) => sum + group.models.length, 0);
+  // Below an administrator's own minimum the hint above already says what is required.
+  const showsFramesNotice =
+    models.selected.length > 0 &&
+    models.visionCount >= limits.minVisionModels &&
+    isHighlightFrameCheckMissing(models.visionCount);
   return (
     <div className="flex flex-col gap-3">
       <p className="text-muted-foreground text-sm">
-        {t('highlights.wizard.modelsHint', {
-          min: limits.minModels,
-          max: limits.maxModels,
-          vision: limits.minVisionModels,
-        })}
+        {t('highlights.wizard.modelsHint', { min: limits.minModels, max: limits.maxModels })}
+        {limits.minVisionModels > 0
+          ? ` ${t('highlights.wizard.modelsHintVision', { vision: limits.minVisionModels })}`
+          : null}
       </p>
       <p className="text-muted-foreground text-xs">{t('highlights.wizard.modelsLeadHint')}</p>
       <p className="text-sm" role="status">
@@ -41,11 +49,18 @@ export function HighlightModelsStep({
             <Button
               variant="secondary"
               size="sm"
-              className="touch:min-h-11 max-w-full gap-1"
+              className="touch:min-h-11 h-auto max-w-full gap-1 py-1"
               onClick={() => models.remove(pick.provider, pick.model)}
-              aria-label={t('highlights.wizard.modelsRemove', { model: pick.label })}
+              // The label replaces the button's text for a screen reader, so it repeats it.
+              aria-label={[
+                t('highlights.wizard.modelsRemove', { model: pick.label }),
+                ...(pick.seesImages ? [t(MODEL_SEES_IMAGES_LABEL_KEY)] : []),
+              ].join(', ')}
             >
-              <bdi className="truncate">{pick.label}</bdi>
+              <span className="flex min-w-0 flex-col items-start">
+                <bdi className="max-w-full truncate">{pick.label}</bdi>
+                {pick.seesImages ? <ModelSeesImagesLabel /> : null}
+              </span>
               <X className="h-3 w-3 shrink-0" aria-hidden="true" />
             </Button>
           </li>
@@ -56,14 +71,30 @@ export function HighlightModelsStep({
           {t('highlights.wizard.invalidModels', { min: limits.minModels })}
         </p>
       ) : null}
-      <Input
-        id="highlight-model-search"
-        name="highlight-model-search"
-        value={models.query}
-        onChange={(event) => models.setQuery(event.target.value)}
-        placeholder={t('highlights.wizard.modelsSearch')}
-        aria-label={t('highlights.wizard.modelsSearch')}
-      />
+      {showsFramesNotice ? (
+        <HighlightFramesNotice message={t('highlights.wizard.framesNotice')} uploadNote={null} />
+      ) : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          id="highlight-model-search"
+          name="highlight-model-search"
+          className="min-w-[10rem] flex-1"
+          value={models.query}
+          onChange={(event) => models.setQuery(event.target.value)}
+          placeholder={t('highlights.wizard.modelsSearch')}
+          aria-label={t('highlights.wizard.modelsSearch')}
+        />
+        <Button
+          variant={models.seeingOnly ? 'default' : 'outline'}
+          size="sm"
+          className="min-h-11 gap-1"
+          aria-pressed={models.seeingOnly}
+          onClick={models.toggleSeeingOnly}
+        >
+          <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {t(MODEL_SEES_IMAGES_LABEL_KEY)}
+        </Button>
+      </div>
       {models.isLoading ? (
         <p className="text-muted-foreground text-sm">{t('common.loading')}</p>
       ) : null}

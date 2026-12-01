@@ -291,10 +291,12 @@ Ollama models are stored in the `ollama-data` volume. Back up this volume or rel
 
 ### Database Migrations
 
-Prisma migrations run automatically on container startup. For manual migrations:
+Prisma migrations run automatically on container startup. For manual migrations (a production image has no
+`npm` or `npx`, [ADR-246](../13-adr/adr-246-production-images-install-from-the-lockfile.md); the working
+directory is `/app`). chat-service has no fixed container name in production, so go through compose:
 
 ```bash
-docker exec -it claw-chat-service npx prisma migrate deploy
+./scripts/claw.sh --prod exec chat-service ./node_modules/.bin/prisma migrate deploy
 ```
 
 ### Log Rotation

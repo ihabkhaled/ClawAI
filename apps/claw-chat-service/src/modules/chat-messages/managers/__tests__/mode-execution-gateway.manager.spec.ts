@@ -4,6 +4,7 @@ import { type ChatMessage } from '../../../../generated/prisma';
 import { type ChatContextBundle } from '../../types/chat-context-gateway.types';
 import { type ChatExecutionManager } from '../chat-execution.manager';
 import { ModeExecutionGatewayManager } from '../mode-execution-gateway.manager';
+import { type SurfacePromisedSearchManager } from '../surface-promised-search.manager';
 
 /**
  * A mode's model call must go through the same chokepoint a chat turn uses, or
@@ -177,5 +178,70 @@ describe('ModeExecutionGatewayManager', () => {
     });
 
     expect(calls[0]?.context.threadMessages.map((m) => m.content)).toEqual(['earlier turn']);
+  });
+});
+
+// ADR-244 / rules/59: the seven labs finish a promised or requested search through this one gateway.
+describe('ModeExecutionGatewayManager and the shared promised search', () => {
+  const searchRun = {
+    userId: 'user-1',
+    threadId: 'thread-1',
+    request: 'what happened?',
+  } as unknown as NonNullable<ChatContextBundle['searchRun']>;
+
+  function searching() {
+    const base = harness({ searchRun });
+    const offered = { ...base.bundle.context, systemPrompt: 'offered' };
+    const promisedSearch = {
+      offer: vi.fn(async () => offered),
+      finish: vi.fn(async (request: { again: (context: unknown) => Promise<unknown> }) =>
+        request.again({ ...offered, systemPrompt: 'follow-up' }),
+      ),
+    };
+    const execution = (base.manager as unknown as { chatExecutionManager: ChatExecutionManager })
+      .chatExecutionManager;
+    const manager = new ModeExecutionGatewayManager(
+      execution,
+      undefined,
+      promisedSearch as unknown as SurfacePromisedSearchManager,
+    );
+    return { ...base, manager, promisedSearch };
+  }
+
+  it('offers the ability and finishes the search for an answering call, as a new paid call', async () => {
+    const { manager, calls, bundle, promisedSearch } = searching();
+
+    await manager.run({
+      bundle,
+      provider: 'GEMINI',
+      model: 'gemini-2.5-flash',
+      ledgerContext: TokenLedgerContext.BEST_OF_N,
+      paygCall: { workflow: 'best-of-n', requestId: 'first' },
+      finishSearch: true,
+    });
+
+    expect(promisedSearch.offer).toHaveBeenCalledWith(expect.anything(), searchRun);
+    expect(calls.map((call) => call.context.systemPrompt)).toEqual(['offered', 'follow-up']);
+    // A new paid call: its own hold, never the first call's request id.
+    expect(calls[1]?.paygCall).toEqual({ workflow: 'best-of-n', threadId: 'thread-1' });
+  });
+
+  it.each([
+    ['a grader or planner (finishSearch not set)', false],
+    ['a run with no research workspace', true],
+  ])('does neither for %s', async (_label, withoutRun) => {
+    const { manager, calls, bundle, promisedSearch } = searching();
+
+    await manager.run({
+      bundle: withoutRun ? { ...bundle, searchRun: undefined } : bundle,
+      provider: 'GEMINI',
+      model: 'gemini-2.5-flash',
+      ledgerContext: TokenLedgerContext.VERIFY,
+      ...(withoutRun ? { finishSearch: true } : {}),
+    });
+
+    expect(calls).toHaveLength(1);
+    expect(promisedSearch.offer).not.toHaveBeenCalled();
+    expect(promisedSearch.finish).not.toHaveBeenCalled();
   });
 });

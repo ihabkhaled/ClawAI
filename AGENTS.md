@@ -62,7 +62,7 @@ Canonical: [`rules/23`](rules/23-git-commits-hooks-and-release-gates.md#landing-
 
 ## Absolute prohibitions
 
-Full list and reasons: [`rules/00-non-negotiable-rules.md`](rules/00-non-negotiable-rules.md).
+Full list: [`rules/00-non-negotiable-rules.md`](rules/00-non-negotiable-rules.md).
 
 - **NEVER** bypass a git hook (`--no-verify` or any equivalent).
 - **NEVER** suppress a finding: no `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `any`, `as unknown as`.
@@ -75,18 +75,19 @@ Full list and reasons: [`rules/00-non-negotiable-rules.md`](rules/00-non-negotia
 - **NEVER** change normal chat alone — Compare, Consensus, Escalation, the labs and the judge share it ([rules/59](rules/59-chat-surfaces-are-one-pipeline.md)).
 - **NEVER** call a change done on unit tests alone ([rules/60](rules/60-qa-evidence-is-mandatory-and-machine-checked.md)) or with a red or skipped security check ([rules/69](rules/69-security-pass-on-every-change.md)).
 - **NEVER** downgrade a dependency or action ([rules/70](rules/70-dependency-upgrades-only-move-up.md)).
+- **NEVER** let an admin type a model name ([rules/71](rules/71-admins-choose-models-from-the-shared-picker.md)).
 - **NEVER** invent a repository fact — derive it from `.ai/manifests/` or the code.
 - Delegated agents, any tool: smallest fast model only to read, strong model to code and QA, never a flagship; unsure, ask the owner ([rules/64](rules/64-subagent-model-selection.md)).
 
 ## Where things live
 
 - Rules: [`rules/README.md`](rules/README.md) · skills: [`skills/00-index.md`](skills/00-index.md) · reviewer roles: `agents/`
-- Which task needs which rules and skills: [`context/task-router.md`](context/task-router.md)
-- Commands and toolchain: [`context/stack-and-toolchain.md`](context/stack-and-toolchain.md)
-- Facts that surprise people: [`context/load-bearing-facts.md`](context/load-bearing-facts.md)
+- Rules and skills per task: [`context/task-router.md`](context/task-router.md)
+- Toolchain: [`context/stack-and-toolchain.md`](context/stack-and-toolchain.md)
+- Surprising facts: [`context/load-bearing-facts.md`](context/load-bearing-facts.md)
 - Delivery checklist (env, compose, nginx, CI, i18n…): [`rules/05-infra-rules.md`](rules/05-infra-rules.md) · a new service: [`skills/add-a-new-service.md`](skills/add-a-new-service.md)
 - ADRs: [`docs/13-adr/adr-index.md`](docs/13-adr/adr-index.md) · runbooks: [`docs/11-runbooks/README.md`](docs/11-runbooks/README.md)
-- Per-service rules: each workspace's `CLAUDE.md` and generated `AGENTS.md`
+- Per service: each workspace's `CLAUDE.md` and `AGENTS.md`
 
 ## Communication
 

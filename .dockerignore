@@ -6,6 +6,11 @@ coverage
 .env
 .env.*
 !.env.example
+# `.env` above matches only the context root; no image may carry one from anywhere.
+**/.env
+**/.env.*
+!**/.env.example
+**/*.tsbuildinfo
 **/node_modules
 **/.next
 **/coverage

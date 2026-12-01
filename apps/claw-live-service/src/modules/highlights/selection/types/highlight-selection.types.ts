@@ -74,6 +74,8 @@ export type HighlightTimeline = {
   speech: readonly HighlightSpan[];
   /** Outro, sponsor and call-to-action parts no clip may touch. */
   promos: readonly HighlightSpan[];
+  /** Measured silences, sentence end or not: where a cut in speech chops no word. */
+  pauses: readonly HighlightSpan[];
 };
 
 export type HighlightTimelineSources = {

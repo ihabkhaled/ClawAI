@@ -7,37 +7,66 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-cert
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /app/apps/claw-file-service
 
-FROM base AS deps
-COPY package.json /app/package.json
-COPY tools/typescript/ /app/tools/typescript/
-COPY .npmrc /app/.npmrc
-COPY packages/ /app/packages/
-COPY apps/claw-file-service/package.json ./package.json
-RUN cd /app && npm install --ignore-scripts --legacy-peer-deps && cd /app/apps/claw-file-service && npm install --ignore-scripts --legacy-peer-deps 2>/dev/null || true
-# The root declares the compiler as an ALIAS (typescript7 -> npm:typescript).
-# npm does not install an aliased package's platform optionalDependencies, so
-# @typescript/typescript-<platform> never lands on disk and every shared-package
-# build dies with "Unable to resolve @typescript/typescript-linux-x64".
-#
-# CI does not hit this because it installs from package-lock.json, which does
-# record the binaries; these images install without the lock. The version is
-# read back from the resolved compiler so it can never drift from it.
-RUN cd /app && npm install --ignore-scripts --legacy-peer-deps --no-save \
-  "@typescript/typescript-linux-x64@$(node -p "require('/app/node_modules/typescript7/package.json').version")"
+# Every dependency comes from the committed lockfile (`npm ci`), for this service and the shared
+# packages it builds. Only manifests are copied here, so a source change reinstalls nothing.
+# `prod-deps` is the tree the image ships; `deps` adds the build tools (ADR-246).
+FROM base AS manifests
+WORKDIR /app
+COPY package.json package-lock.json .npmrc ./
+COPY packages/shared-auth/package.json packages/shared-auth/
+COPY packages/shared-constants/package.json packages/shared-constants/
+COPY packages/shared-entitlements/package.json packages/shared-entitlements/
+COPY packages/shared-rabbitmq/package.json packages/shared-rabbitmq/
+COPY packages/shared-types/package.json packages/shared-types/
+COPY packages/shared-utilities/package.json packages/shared-utilities/
+COPY apps/claw-file-service/package.json apps/claw-file-service/
+
+FROM manifests AS deps
+RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
+  npm ci --ignore-scripts --no-audit --no-fund --include-workspace-root \
+    --workspace=claw-file-service \
+    --workspace=packages/shared-auth \
+    --workspace=packages/shared-constants \
+    --workspace=packages/shared-entitlements \
+    --workspace=packages/shared-rabbitmq \
+    --workspace=packages/shared-types \
+    --workspace=packages/shared-utilities
+
+FROM manifests AS prod-deps
+RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
+  npm ci --omit=dev --ignore-scripts --no-audit --no-fund --include-workspace-root \
+    --workspace=claw-file-service \
+    --workspace=packages/shared-auth \
+    --workspace=packages/shared-constants \
+    --workspace=packages/shared-entitlements \
+    --workspace=packages/shared-rabbitmq \
+    --workspace=packages/shared-types \
+    --workspace=packages/shared-utilities
+# --ignore-scripts skips Prisma's download, and the runtime user must never have to fetch an engine.
+RUN node node_modules/@prisma/engines/scripts/postinstall.js \
+  && ls node_modules/@prisma/engines/schema-engine-* >/dev/null
+# Holds anything npm could not hoist to the root; usually empty.
+RUN mkdir -p apps/claw-file-service/node_modules
 
 FROM base AS builder
 COPY --from=deps /app /app
+COPY tools/typescript/ /app/tools/typescript/
+COPY packages/ /app/packages/
 COPY apps/claw-file-service/ .
+# A dist/ from the build host must never reach the image: every package is compiled here.
+RUN rm -rf /app/packages/*/dist /app/packages/*/*.tsbuildinfo
 RUN cd /app/packages/shared-constants && npm run build \
  && cd /app/packages/shared-types && npm run build \
  && cd /app/packages/shared-utilities && npm run build \
  && cd /app/packages/shared-rabbitmq && npm run build \
  && cd /app/packages/shared-auth && npm run build \
  && cd /app/packages/shared-entitlements && npm run build
-RUN npx prisma generate
+RUN npx --no-install prisma generate
 RUN npm run build
 RUN mkdir -p dist/generated && cp -r src/generated/prisma dist/generated/prisma
 RUN cp -r src/generated dist/generated 2>/dev/null || true
+# These hold build tools only. Anything the runtime needs comes from prod-deps.
+RUN rm -rf /app/packages/*/node_modules
 
 FROM node:26-bookworm-slim AS runner
 RUN node -e "const[a,b,c]=process.versions.node.split('.').map(Number),f={22:[23,4],24:[22,1],26:[12,1]}[a];if(!(a>26||f&&(b>f[0]||b===f[0]&&c>=f[1]))){console.error('Node '+process.version+' is below the CVE-2026-111497 floor');process.exit(1)}"
@@ -48,8 +77,11 @@ RUN node -e "const[a,b,c]=process.versions.node.split('.').map(Number),f={22:[23
 # ffmpeg (provides ffprobe) — multimodal batch 7 video processing. Only the
 # runner needs it: the build stages never spawn it. Debian's package, run only
 # through the bounded spawn wrapper (media-process.utility.ts).
-RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates wget util-linux ffmpeg \
-  && rm -rf /var/lib/apt/lists/*
+# The server runs `node` only. npm carries its own libraries, which fail the image scan (ADR-246).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+  && apt-get install -y --no-install-recommends openssl ca-certificates wget util-linux ffmpeg \
+  && rm -rf /var/lib/apt/lists/* \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 # Fail the build, not the first video upload, if the binaries are missing.
 RUN ffmpeg -hide_banner -version >/dev/null && ffprobe -hide_banner -version >/dev/null
 ENV NODE_ENV=production
@@ -62,19 +94,25 @@ RUN adduser --system --uid 1001 nestjs
 # volumes that already have root ownership are fixed by the entrypoint.
 RUN mkdir -p /data/files && chown -R nestjs:nestjs /data
 COPY --from=builder /app/apps/claw-file-service/dist ./dist
-COPY --from=builder /app/node_modules ./node_modules
+COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=prod-deps /app/apps/claw-file-service/node_modules ./dist/node_modules
 # 7z-wasm loads 7zz.wasm from its own package directory at runtime (ADR-114).
 # Fail the build, not the first .7z upload, if the asset did not make it.
 RUN test -f /app/node_modules/7z-wasm/7zz.wasm
 COPY --from=builder /app/apps/claw-file-service/package.json ./package.json
 COPY --from=builder /app/apps/claw-file-service/prisma ./prisma
 COPY --from=builder /app/apps/claw-file-service/prisma.config.ts ./prisma.config.ts
+COPY --from=prod-deps /app/packages /app/packages
 COPY --from=builder /app/packages /app/packages
+# Fails the build if any shipped import (lazy ones too) has no package in this production-only tree.
+RUN --mount=type=bind,source=tools/docker/verify-runtime-imports.mjs,target=/tmp/verify-runtime-imports.mjs \
+  node /tmp/verify-runtime-imports.mjs /app/dist /app/packages /app/prisma
 COPY scripts/docker-entrypoint.prod.sh /app/docker-entrypoint.prod.sh
 COPY apps/claw-file-service/docker-entrypoint.prod.sh /app/docker-entrypoint.file.sh
 RUN chmod +x /app/docker-entrypoint.prod.sh /app/docker-entrypoint.file.sh
-# Stay root — the file wrapper entrypoint chowns the upload volume
-# (which docker creates as root) and then exec's runuser to drop to
-# nestjs before NestJS boots. See docker-entrypoint.prod.sh for rationale.
+# The image never runs the server as root. An upload volume left root-owned needs one repair:
+# production compose starts this service as `user: '0:0'`, and the entrypoint fixes the ownership, then
+# drops to nestjs with runuser before NestJS boots. Started any other way it is nestjs from the first line.
+USER nestjs
 EXPOSE 4006
 CMD ["sh", "/app/docker-entrypoint.file.sh"]

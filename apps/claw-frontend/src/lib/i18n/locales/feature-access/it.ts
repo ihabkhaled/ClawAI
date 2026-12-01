@@ -176,7 +176,8 @@ export const featureAccessIt: FeatureAccessTranslation = {
       'I caricamenti sono ancora disattivati nella policy sopra: attivali quando l’app è pronta.',
     stepsTitle: 'Configurazione in Google Cloud',
     step1: 'Crea o scegli un progetto nella console Google Cloud e attiva YouTube Data API v3.',
-    step2: 'Configura la schermata di consenso OAuth e aggiungi l’ambito di caricamento YouTube.',
+    step2:
+      'Configura la schermata di consenso OAuth e aggiungi i due ambiti youtube.upload e youtube.readonly.',
     step3: 'Crea un client OAuth di tipo applicazione web.',
     step4: 'Aggiungi l’indirizzo di reindirizzamento qui sotto tra gli URI autorizzati.',
     step5: 'Incolla qui id e segreto del client, attiva l’app e salva.',

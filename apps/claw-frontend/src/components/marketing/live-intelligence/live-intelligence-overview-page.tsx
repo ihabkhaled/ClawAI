@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 import { ComparisonFaq } from '@/components/marketing/compare/comparison-faq';
 import { ComparisonSection } from '@/components/marketing/compare/comparison-section';
+import { HighlightStudioTeaser } from '@/components/marketing/highlight-studio/highlight-studio-teaser';
 import { LiveIntelligenceItemList } from '@/components/marketing/live-intelligence/live-intelligence-item-list';
 import { LiveIntelligencePlatformNames } from '@/components/marketing/live-intelligence/live-intelligence-platform-names';
 import { LiveIntelligenceScreenshotStrip } from '@/components/marketing/live-intelligence/live-intelligence-screenshot-strip';
@@ -169,6 +170,8 @@ export async function LiveIntelligenceOverviewPage(): Promise<React.ReactElement
           <ComparisonSection id={ids.faq} title={content.faqTitle}>
             <ComparisonFaq title={content.faqTitle} entries={content.faq} />
           </ComparisonSection>
+
+          <HighlightStudioTeaser locale={locale} />
 
           <section aria-label={content.closingTitle} className="editorial-comparison__cta">
             <h2 className="editorial-comparison__section-heading">{content.closingTitle}</h2>

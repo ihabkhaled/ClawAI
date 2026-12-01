@@ -10,6 +10,8 @@ import {
 import { EventPattern, LogLevel } from '@claw/shared-types';
 import type { Request, Response } from 'express';
 
+import { ROUTINE_SUCCESS_PATHS } from '../../common/constants/routine-routes.constants';
+
 @Injectable()
 export class LoggingInterceptor implements NestInterceptor {
   private readonly logger = new Logger(LoggingInterceptor.name);
@@ -50,7 +52,7 @@ export class LoggingInterceptor implements NestInterceptor {
       tap(() => {
         const duration = Date.now() - now;
         const statusCode = response.statusCode;
-        if (url.split('?')[0] === '/api/v1/health' && statusCode < 400) {
+        if (ROUTINE_SUCCESS_PATHS.includes(url.split('?')[0] ?? '') && statusCode < 400) {
           return;
         }
         this.logger.log(

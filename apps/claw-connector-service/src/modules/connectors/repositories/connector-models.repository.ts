@@ -18,6 +18,7 @@ import {
 import { isPricedMediaModel } from '@claw/shared-utilities';
 import { newMediaModelExposure } from '../utilities/adapter-kind-fields.utility';
 import { syncKindFields } from '../utilities/sync-kind-fields.utility';
+import { syncVisionUpdate } from '../utilities/sync-vision-field.utility';
 import { isConnectorProvider } from '../utilities/connector-provider.utility';
 import { extraPriceColumns } from '../utilities/extra-price-columns.utility';
 
@@ -40,7 +41,7 @@ export class ConnectorModelsRepository {
           lifecycle: model.lifecycle,
           supportsStreaming: model.capabilities.supportsStreaming,
           supportsTools: model.capabilities.supportsTools,
-          supportsVision: model.capabilities.supportsVision,
+          ...syncVisionUpdate(model),
           supportsAudio: model.capabilities.supportsAudio,
           supportsVideoInput: model.capabilities.supportsVideoInput,
           supportsStructuredOutput: model.capabilities.supportsStructuredOutput,
@@ -123,7 +124,7 @@ export class ConnectorModelsRepository {
             lifecycle: model.lifecycle,
             supportsStreaming: model.capabilities.supportsStreaming,
             supportsTools: model.capabilities.supportsTools,
-            supportsVision: model.capabilities.supportsVision,
+            ...syncVisionUpdate(model),
             supportsAudio: model.capabilities.supportsAudio,
             supportsVideoInput: model.capabilities.supportsVideoInput,
             supportsStructuredOutput: model.capabilities.supportsStructuredOutput,

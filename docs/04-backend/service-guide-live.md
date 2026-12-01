@@ -363,7 +363,8 @@ a user picks are token-priced on top. Per-plan limits (every plan: 3 jobs a day,
 A zero price is valid only on the free plan. The staff slug `admin` has its own row, as in the Live policy.
 
 Other values: clips 15 to 180 s (default 20 to 60 s); approved maximum per job $50 by default and $100 at most; platform
-daily budget $20; 3 to 5 picked models, at least 2 with vision and at least 2 judges; 2 active jobs and 1 worker slot;
+daily budget $20; 3 to 5 picked models, none of which has to see images (`minVisionModels` 0, see "Picks that see
+images") and at least 2 judges; 2 active jobs and 1 worker slot;
 `ffmpegThreads` 2 (the worker has 2 CPUs; a policy seeded earlier keeps its 4, change it with a policy PUT); source
 height up to 1080 and 8 GiB; disk budget 100 GiB with 20 GiB always free; source files kept 24 h after the job ends,
 clips 7 days, job rows 90 days; a job may run 24 h; YouTube 100 inserts a day for the project and 10 a day per user;
@@ -497,11 +498,16 @@ OAuth app (`PUT /api/v1/highlights/admin/youtube-app`; the secret is write-only)
 - A queued upload ends after 7 days. The uploader ticks every 15 s in `api` and `all` and uploads in 8 MiB chunks.
 - Quota (Google, checked 2026-11-29): `videos.insert` has its own bucket of 100 calls a day. The policy's
   `youtubeDailyInsertCap` is applied as written, with no headroom, so set it below Google's limit to keep some.
-- Google setup: a Web OAuth client with redirect `https://<domain>/highlights/youtube/callback`, YouTube Data API v3
-  enabled, scopes `youtube.upload` and `youtube.readonly` declared. For verification, justify `youtube.readonly` by both
-  uses: reading the connected channel, and reading whether an upload was processed or rejected.
-- Open before launch: the nginx access log records `$request`, so the callback's `code` and `state` would be logged;
-  published uploads keep their video id until the job is deleted (90 days) without a 30-day refresh.
+- Google setup, step by step, with the exact redirect address and scopes:
+  [runbook-youtube-upload-setup](../11-runbooks/runbook-youtube-upload-setup.md). For verification, justify
+  `youtube.readonly` by both uses: reading the connected channel, and reading whether an upload was processed or rejected.
+- Closed since: nginx logs the OAuth callback as a fixed path (`claw_oauth`), and stored video ids are refreshed or
+  deleted within 30 days (see below). Open before Google's review: the public privacy page does not mention YouTube.
+- **Launch rehearsal** (`youtube/__tests__/highlight-youtube-rehearsal.spec.ts`): admin keys, sign-in, sealed token,
+  broken and resumed upload, token rotation, daily cap, grant removed at Google, reconnect and disconnect against a fake
+  Google. With `HIGHLIGHT_PG_SPEC_OWNER_URL` (a throwaway migrated database) it also proves the channel lock, the upload
+  claim, the refresh lease, the one-time state, the quota counters and the double-submit key on real Postgres. A refused
+  `channels.list` because the YouTube Data API is not enabled now answers `HIGHLIGHT_YOUTUBE_NOT_CONFIGURED`.
 
 **Operating it.** `YouTube refused the Google app` (ERROR): the client id, secret or API enablement is wrong.
 `channel link <id>: grant not revoked, token destroyed` (ERROR): ask the user to remove the access in their Google
@@ -509,11 +515,11 @@ account. `upload outcome unknown, not retried` (WARN): never re-queue it by hand
 
 ### Understanding the video (work package 6, 2026-11-29, tests on fakes only, never run on a real video)
 
-| Stage      | Units                                | What it does                                                                                                                                             |
-| ---------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TRANSCRIBE | `chunk:N`                            | Speech in chunks of at most 29 s cut at measured pauses, through file-service with the Highlight payer; pauses in each. Platform-paid                    |
-| RESEARCH   | `identify`, `query:N`, `brief`       | Names the topic (platform text chain), searches (`SEARCH_ONLY`, `platform:highlight-studio`), writes a brief whose entries are quoted                    |
-| OBSERVE    | `window:N` = one 10 min charge block | The platform vision chain views the 1 fps sweep sheets SCAN wrote; local detectors add loudness, motion and cut events. Only the viewed share is charged |
+| Stage      | Units                                | What it does                                                                                                                                                                    |
+| ---------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TRANSCRIBE | `chunk:N`                            | Speech in chunks of at most 29 s, each sent in pieces of at most 12 s cut at its pauses (ADR-247), through file-service with the Highlight payer; pauses in each. Platform-paid |
+| RESEARCH   | `identify`, `query:N`, `brief`       | Names the topic (platform text chain), searches (`SEARCH_ONLY`, `platform:highlight-studio`), writes a brief whose entries are quoted                                           |
+| OBSERVE    | `window:N` = one 10 min charge block | The platform vision chain views the 1 fps sweep sheets SCAN wrote; local detectors add loudness, motion and cut events. Only the viewed share is charged                        |
 
 SCAN itself is part of the media package. What is claimed and what is not: every frame and the whole audio track are
 measured on our server (SCAN); AI sees one frame a second on 4x4 sheets, not every frame; the local detectors say a
@@ -584,23 +590,30 @@ stored into moments (a cluster compares with its anchor only), cuts each to the 
 (see "Where a clip is cut") and keeps at most `max(clips, min(3 x clips, 60))`, the best of every 10-minute window
 first. Nothing observed means `HIGHLIGHT_NO_CLIPS`.
 
-#### Where a clip is cut (2026-11-30)
+#### Where a clip is cut (2026-11-30, pieces and forced cuts 2026-12-01, ADR-247)
 
 1. **TRANSCRIBE measures pauses.** file-service answers with text only (Gemini has no timestamps), so the stage
    measures the silences in the 16 kHz WAV it already sends: 20 ms frames, quiet relative to the chunk's own levels
    (narration over music never reaches a fixed level), at least 240 ms. Stored in
    `highlight_transcript_segments.pauses` (migration `20261130100000_highlight_transcript_pauses`, nullable; the worker's
-   table grant covers it). No model call and no file-service change.
+   table grant covers it). No model call and no file-service change. The chunk then goes to speech-to-text in
+   **pieces of at most 12 s** cut in the longest pause at least 5 s in (1.5 s overlap without one), one transcript row
+   each: a piece edge is a second that is known, so a full stop near it is placed well. A unit is done when every
+   piece was heard; on its last try a minority still unheard (a provider blocking the same words) is left as a gap.
 2. **Sentences.** Each chunk's text is cut at its full stops and commas; each place is matched to a pause (monotonic
    match over expected second = share of letters over voiced time). A sentence edge is `clean` only where a full stop
    and a pause agree: the pause is at least 300 ms, within 1.2 s of where the neighbouring matches put it, and no
    clearly longer pause within 2 s went unused. A join of overlapping chunks is never clean (speech-to-text ends every
-   chunk with a full stop), and a title or initial ("Dr.") ends nothing. Text without punctuation is split only at
-   pauses of 700 ms or more. Captions, judges, copy and OBSERVE read these sentence lines too.
+   piece with a full stop), nor is a join whose next piece starts in lowercase, has no full stop in a punctuated
+   transcript, or has under 300 ms from word to word (1 s of silence always counts). A title or initial ("Dr.") ends
+   nothing. Only a transcript without punctuation (under 20% of chunks with a full stop) is split at pauses of 700 ms
+   or more. Captions, judges, copy and OBSERVE read these sentence lines too.
 3. **The cut.** The start and end are chosen together, inside the user's length, only outside speech: sentence
    boundaries first, then measured silences and scene changes where nobody speaks (`SOFT`), then the aimed second when
-   nobody speaks there (`HARD`). The aim is the setup, the moment and its reaction. When no pair fits, the cut is
-   marked as in speech and dropped while any clean proposal exists.
+   nobody speaks there (`HARD`). The aim is the setup, the moment and its reaction. A pause of 450 ms or more is
+   preferred to a shorter one up to 3 s further away. When no pair fits, the cut falls at measured pauses (one real
+   sentence edge where one fits), is marked as in speech and dropped while any clean proposal exists; only with no
+   pause at all is it the raw aim.
 4. **Outros and adverts.** A sign-off, sponsor read or request to subscribe, follow or visit (patterns in 13
    languages) is a part no clip may touch; in the last 15% of the video (at least 60 s, at most 5 minutes) it takes
    everything after it. The OBSERVE and judge prompts
@@ -615,6 +628,17 @@ and the script has a comma or semicolon. A 31:46 unscripted live show, judged by
 ends 6 of 10. People pause mid-sentence when they talk freely, and a full stop's second is only estimated inside a
 29 s chunk. Speech-to-text also wrote fake running clocks ("00:04 seconds.") into 2 of its 79 chunks; they are now
 removed.
+
+**Short pieces (2026-12-01, [ADR-247](../13-adr/adr-247-highlight-speech-pieces-and-forced-cuts.md),
+[record](../qa-evidence/2026-11-30-highlight-cuts-long-video.md)).** On the same live show, one moment a minute, edges
+graded blind from the audio on each side: clean sentence breaks 62% to 71%, mid-sentence 25% to 21%, clips clean at
+both ends 39% to 57%. Speech-to-text calls rise about 2.7 times, its cost about 16% (0.042 to 0.049 USD per source
+hour at the 2026-11-30 rate card; up to about 62% on noisy gaming audio, where truncated replies are billed but not
+recorded, ADR-247). Unscripted talk is better, not solved: the launch label stays.
+
+**Real long jobs ([ADR-247](../13-adr/adr-247-highlight-speech-pieces-and-forced-cuts.md)).** 31:46 English and
+98:34 Arabic sources completed with 10 clips each. A fake clock glued together ("00:0100:02…") is now removed, and a
+clip tag that mixes two non-Latin scripts is dropped.
 
 **Deploy:** `live-service` only (the migration runs at its start). The worker uses the same image, so recreate both.
 
@@ -813,3 +837,70 @@ is still false. Uploading needs both the app `enabled` and the policy's `uploads
 **Admin per-user Highlight usage:** `GET /highlights/admin/users/:userId/usage` (`ADMIN_HIGHLIGHTS_MANAGE`): plan,
 decision, plan limits, jobs this month and in 24 hours, active jobs, stored clip bytes, probes today, the platform's
 known cost this month and the last 20 jobs without title, URL or transcript.
+
+## Admins choose platform models; the server checks the choice (2026-12-01, rules/71)
+
+Covers the three Live chains (`summaryModelChain`, `visionModelChain`, `councilModelChain`) and the two Highlight
+Studio chains (`platformModelChains.vision`, `.text`). Rule:
+[rules/71](../../rules/71-admins-choose-models-from-the-shared-picker.md).
+
+- **Request style.** Derived from the connector by `platformModelApiStyleFor` in `@claw/shared-types` (`GEMINI` →
+  `OPENAI_COMPAT`, `OLLAMA` → `OLLAMA`). Both model clients (`LiveModelClient`, `HighlightPlatformModelClient`) dial by
+  it, so a stored wrong style (production held `GEMINI` with `OLLAMA`) is dialled correctly as soon as this ships. The
+  stored `style` is used only for a connector the table does not name.
+- **Save guard.** `modules/model-choice/PlatformModelChoiceService`, used by `LivePolicyAdminService` and
+  `HighlightPolicyAdminService`. A save refuses: any entry whose style is not the connector's; a **new or changed**
+  entry on a connector no client dials, a media generator, or a pair connector-service does not offer
+  (`models/validate-exposed`); a new frame-chain entry whose catalog row has no `IMAGE_INPUT` (`models-snapshot`).
+  An entry the active version already holds in the same chain is not asked about, so a reorder or a corrected style
+  is no change. A rollback is held to the style check only.
+- **Catalog down.** A new or changed entry gets 503; unchanged entries save normally, so every other setting (the
+  emergency stop included) can still be saved.
+
+| Refusal            | Highlight code                          | Live code                          | Status |
+| ------------------ | --------------------------------------- | ---------------------------------- | ------ |
+| Wrong style        | `HIGHLIGHT_POLICY_MODEL_STYLE_MISMATCH` | `LIVE_POLICY_MODEL_STYLE_MISMATCH` | 400    |
+| Not offered        | `HIGHLIGHT_POLICY_MODEL_UNKNOWN`        | `LIVE_POLICY_MODEL_UNKNOWN`        | 400    |
+| No image input     | `HIGHLIGHT_POLICY_MODEL_NOT_VISION`     | `LIVE_POLICY_MODEL_NOT_VISION`     | 400    |
+| Catalog unreadable | `HIGHLIGHT_POLICY_CATALOG_UNAVAILABLE`  | `LIVE_POLICY_CATALOG_UNAVAILABLE`  | 503    |
+
+The body is `{ message, errorCode, errors: [{ field, message }] }`; `field` names the entry
+(`platformModelChains.vision.0.style`, `summaryModelChain.1`). The Highlight 503 carries no field list.
+
+- **Wiring.** `HighlightPolicyAdminService` is provided by `HighlightAdminModule` (API only), no longer by the
+  `@Global()` `HighlightPolicyModule`: the key-less highlight worker loads that module, and the guard's catalog client
+  sends the inter-service token. `highlight-worker-graph.spec.ts` fails if the worker constructs it.
+- **Deploy order.** No migration and no seed change. live-service, then the frontend (an old frontend can still save;
+  it only loses the translated refusal text).
+
+## The pinned request uses a fresh connection (ADR-245, 2026-12-01)
+
+`pinnedGet` now sets `agent: false` when it dials itself. With the default agent, Node 24 could hand it a kept-alive
+socket another client had opened for the same host and port, without calling the pinned lookup (reproduced, spec in
+`common/utilities/__tests__/common-utilities.spec.ts`). The highlight worker tunnel path is unchanged.
+
+## Picks that see images (2026-12-01)
+
+No pick has to read images. `minVisionModels` may be 0 to 5, is seeded 0, and stays editable on the admin policy
+page; a number above 0 is enforced as before (`HIGHLIGHT_MODEL_NOT_VISION`).
+
+What changes with fewer than 2 seeing judges (nothing else in the engine does):
+
+| Part        | Behaviour                                                                                               |
+| ----------- | ------------------------------------------------------------------------------------------------------- |
+| JUDGE       | A pick that cannot see gets no image; it judges from the speech and the platform vision chain's notes   |
+| Scoring     | Unchanged: frames are not part of the score                                                             |
+| Quorum      | Unchanged: counted by finished batches                                                                  |
+| Frame check | `verification = UNAVAILABLE`, the candidate is kept. It drops only on 2 rejections from judges that saw |
+| Estimate    | Images are priced only for the picks that will be sent them                                             |
+| Auto-upload | Takes only `verification = PASS`, so none of these clips uploads by itself; manual upload is unchanged  |
+
+**Migration `20261201090000_highlight_vision_picks_optional`.** A stored 2 would have kept blocking Start, and a seeder
+never edits an existing row. The migration publishes a new active version, a copy of the active one with
+`minVisionModels` 0, only when the active value is exactly 2 (the old seeded default). It runs once, under the same
+advisory lock as an admin save; `createdBy` is null and the note says what it did. Chosen over treating the stored
+value as advisory, which would have left an admin field that does nothing. Test on real Postgres:
+`policy/__tests__/highlight-vision-picks-migration.pg.spec.ts` (`HIGHLIGHT_PG_SPEC_OWNER_URL`, throwaway database).
+
+**Deploy:** `live-service` and `highlight-worker` together (one image). An older image refuses a version that holds
+0 (its lower bound is 2), so after an image rollback, roll the policy back to the previous version on the admin page.

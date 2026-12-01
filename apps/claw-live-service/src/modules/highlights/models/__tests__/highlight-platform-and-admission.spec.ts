@@ -134,6 +134,21 @@ describe('invokePlatform', () => {
     expect(db.reservations.rows).toHaveLength(0);
   });
 
+  it('dials a stored wrong style in the shape the connector takes', async () => {
+    providerAnswers = [openAi('{"ok": true}')];
+    const wrongStyle = {
+      ...POLICY,
+      platformModelChains: {
+        vision: [{ connector: 'GEMINI', model: 'flash', style: 'OLLAMA' }],
+        text: [],
+      },
+    } as unknown as HighlightPolicyConfig;
+    await expect(
+      manager.invoke({ ...platformRequest(), policy: wrongStyle }),
+    ).resolves.toMatchObject({ kind: HighlightModelResultKind.OK, provider: 'GEMINI' });
+    expect(dialled[0]?.url).toBe('https://gemini.test/v1beta/openai/chat/completions');
+  });
+
   it('walks the chain: a refused first model costs 0 and the second answers', async () => {
     providerAnswers = [
       new Response('{}', { status: 400 }),

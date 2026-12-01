@@ -91,6 +91,16 @@ A reply that only says it will search, or asks for a web tool normal chat did no
 answer: the promise becomes its own message, the search runs once when the user and the plan allow it, and the model
 answers again. The page keeps waiting until that answer. Pinned by `search-continuation-turn.spec.ts`.
 
+8g. **A model may ask for more research; code decides** ([ADR-244](../docs/13-adr/adr-244-model-requested-research-is-bounded-and-vetted-by-code.md)).
+Escalation and the labs finish a promised search too: an answering call sets `finishSearch`, a planner, classifier or
+grader never does. On a turn with web sources the model may reply with only `<request_research>query</request_research>`.
+One round per answer; one workspace per run (4 searches, 12 extra calls, 180 s). No model-requested search with research
+off, without the plan, or on a local-only turn. A source that names the ability disables it, a query copied from a source
+is refused, and links, domains, site filters, emails and secrets the user never typed are cut from every model query.
+In Threads, authors (one pass) and a failed Judge or Critic review (two passes) reopen research on the job's one bundle,
+within query, time and spend bounds; **every** query sent to research-service is cleaned, because it opens the links in
+an intent.
+
 8d. **Platforms are searched through the registry, never by a new fetch path** ([ADR-225](../docs/13-adr/adr-225-research-platform-registry.md)).
 Official free APIs on a host allow-list, or `site:` through expansion providers: public pages only, no login, CAPTCHA or
 paywall bypass, no caption or private endpoint a robots.txt disallows. A new platform is a registry row; a new API kind
@@ -152,6 +162,8 @@ is an adapter with its host on the allow-list and a parser test.
 | Unit      | `research-gate.service.spec.ts` — the walk moves on after a bad reply; outage still crawls the user's link                                                                                                                                        |
 | Unit      | `research-orchestrator.manager.spec.ts` — crawl → back to AI → search only when asked; failures narrated                                                                                                                                          |
 | Unit      | `research-orchestrator-rounds.manager.spec.ts` — rounds stop on done / no new query / nothing new / cap / budget / Stop; Stop carried to the answer; query budget per depth                                                                       |
+| Unit      | `model-research-request.utility.spec.ts`, `surface-promised-search.manager.spec.ts`, `search-continuation-turn.spec.ts`, `orchestration-parity.spec.ts` — request vetting, injection, exfiltration, bounds, local-only, every lab wired           |
+| Unit      | thread-generation `generation-pipeline.research-requests.spec.ts` — author and reviewer requests, bounds, injected pages, no link or secret in any query                                                                                          |
 | Unit      | `research-gap-check.utility.spec.ts` + `research-request.utility.spec.ts` — gap-check replies (fenced, truncated, junk); request fields sent only when set                                                                                        |
 | Unit      | research-service `platform-adapters.spec.ts` + `research-platform.service.spec.ts` + `keyword-query.utility.spec.ts` — allow-listed hosts only, parsers, admin rules                                                                              |
 | Unit      | `stream-cancellation.service.spec.ts` — a carried Stop starts the next run aborted, once; a replaced run is never carried                                                                                                                         |

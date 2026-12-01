@@ -308,8 +308,6 @@ export type LiveLocaleTranslation = {
     removeModel: string;
     modelPosition: string;
     modelPlaceholder: string;
-    modelUnsupported: string;
-    modelCurrentGroup: string;
     chainLimit: string;
     note: string;
     notePlaceholder: string;

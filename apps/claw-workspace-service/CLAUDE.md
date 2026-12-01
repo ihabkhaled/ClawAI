@@ -30,6 +30,10 @@ was built from, never user or payload input. It enforces the shared
 `assertSafeRequestUrl`, host === declared host, and `redirect: 'error'`. Graph
 `/content` downloads use `guardedDownloadFetch` (one checked hop, no headers).
 A bare `fetch(` fails `tools/__tests__/service-fetch-url-guarded.test.mjs`.
+**Pinned (ADR-245):** a host that is not a `*_SERVICE_URL` or in `PROVIDER_CONSTANT_HOSTS` (a self-hosted GitLab) is
+sent through `outboundTransport.pinned` (resolve once, check every answer, connect to a checked address; private
+allowed, metadata never). The download hop is pinned and public only. Unit tests replace `outboundTransport` and
+`outboundResolution` in `vitest.setup.ts`; `guarded-fetch-pinned.utility.spec.ts` runs the real client.
 Details: [`docs/04-backend/service-guide-workspace-security.md`](../../docs/04-backend/service-guide-workspace-security.md) §1a.
 
 **A refused user-typed base URL is reported (ADR-233).** `WorkspaceConnectorService.testPat` reports

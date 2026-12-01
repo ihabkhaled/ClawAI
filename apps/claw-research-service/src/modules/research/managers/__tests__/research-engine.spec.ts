@@ -94,6 +94,9 @@ const storedRow = (overrides: Partial<ResearchSource> = {}): ResearchSource => (
   language: null,
   query: null,
   round: 1,
+  sourceClass: null,
+  credibilityScore: null,
+  syndicationCluster: null,
   discoveredVia: 'SEARCH',
   providerKind: null,
   fetchStatus: 'OK',
@@ -241,6 +244,11 @@ describe('ResearchManager — engine run (B1+B2)', () => {
       duplicatesRemoved: 0,
       reusedFromThread: 0,
       cachedSearches: 0,
+      // B5 validation counters.
+      independentSources: 3,
+      syndicatedCopies: 0,
+      claimsEvaluated: 0,
+      disagreements: 0,
     });
     for (const item of bundle.items) {
       expect(item.round).toBe(2);

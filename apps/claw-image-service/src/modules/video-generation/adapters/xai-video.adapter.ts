@@ -4,6 +4,7 @@ import { httpGet, httpPost } from '@common/utilities';
 
 import { VideoFailureCode } from '../../../common/enums';
 import { providerImageDownloadHosts } from '../../image-generation/utilities/provider-image-download.utility';
+import { downloadProviderMedia } from '../../image-generation/utilities/provider-media-download.utility';
 import { VIDEO_CONTENT_POLICY_MARKERS } from '../constants/video-failure.constants';
 import {
   VIDEO_DOWNLOAD_TIMEOUT_MS,
@@ -114,16 +115,11 @@ export const downloadXaiVideo = async (
   downloadUrl: string,
 ): Promise<Buffer> => {
   try {
-    const data = await httpGet<ArrayBuffer>(
-      downloadUrl,
-      {
-        timeout: VIDEO_DOWNLOAD_TIMEOUT_MS,
-        responseType: 'arraybuffer',
-        maxContentLength: Infinity,
-      },
-      providerImageDownloadHosts(downloadUrl),
-    );
-    return Buffer.from(data);
+    return await downloadProviderMedia(downloadUrl, {
+      allowedHosts: providerImageDownloadHosts(downloadUrl),
+      allowPrivate: false,
+      timeoutMs: VIDEO_DOWNLOAD_TIMEOUT_MS,
+    });
   } catch (error: unknown) {
     throw toVideoProviderException(error, 'xAI');
   }

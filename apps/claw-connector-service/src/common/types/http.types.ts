@@ -14,6 +14,11 @@ export type HttpRequestOptions = {
    * be on no static list — it is declared per call with `declaredHost(baseUrl)`.
    */
   allowedHosts?: ReadonlySet<string>;
+  /**
+   * This destination must be public: a provider definition's base URL, which the admin screen
+   * only accepts as public https. Judged on the resolved addresses (ADR-245).
+   */
+  publicOnly?: boolean;
 };
 
 export type HttpResponse<T> = {
@@ -21,3 +26,6 @@ export type HttpResponse<T> = {
   status: number;
   data: T;
 };
+
+/** Where one provider request goes, and the rule its resolved addresses are held to. */
+export type HttpDestination = Pick<HttpRequestOptions, 'url' | 'allowedHosts' | 'publicOnly'>;

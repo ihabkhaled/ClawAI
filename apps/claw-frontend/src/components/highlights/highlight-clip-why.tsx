@@ -52,6 +52,9 @@ export function HighlightClipWhy({
           {why.verification === HighlightVerificationStatus.DISPUTED ? (
             <Badge variant="warning">{t('highlights.clips.framesDisputed')}</Badge>
           ) : null}
+          {why.verification === HighlightVerificationStatus.UNAVAILABLE ? (
+            <Badge variant="outline">{t('highlights.clips.framesUnchecked')}</Badge>
+          ) : null}
           {why.flags.map((flag) => (
             <Badge key={flag} variant="warning">
               {t(highlightEnumKey(HighlightEnumSection.FLAGS, flag))}

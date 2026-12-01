@@ -47,4 +47,10 @@ export type ModeExecutionRequest = {
 
   /** How many models of this run read at once: they share the run's part budget. */
   readingLanes?: number;
+
+  /**
+   * The user reads this answer: a search it only promised, or more research it asked for, is run and the model
+   * answers again (ADR-227, ADR-244). Omitted for a planner, classifier or grader.
+   */
+  finishSearch?: boolean;
 };

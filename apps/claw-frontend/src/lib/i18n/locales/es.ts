@@ -23,6 +23,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { platformModelsEs } from './platform-models/es';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
@@ -34,6 +35,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { researchGovernanceEs } from './research-governance/es';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -66,6 +68,7 @@ export const es: TranslationDictionary = {
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.es,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.es,
   featureAccess: featureAccessEs,
+  platformModels: platformModelsEs,
   workspace: {
     ai_action: {
       token_quota_exceeded:
@@ -436,6 +439,7 @@ export const es: TranslationDictionary = {
     workspaceWorkflows: 'Flujos de trabajo',
     researchProviders: 'Proveedores de investigación',
     researchPlatforms: 'Plataformas de investigación',
+    researchGovernance: 'Presupuestos de investigación',
     researchRuns: 'Ejecuciones de investigación',
     research: 'Investigación',
     workspaceInbox: 'Bandeja de entrada',
@@ -5085,6 +5089,7 @@ export const es: TranslationDictionary = {
   routerTrace: ROUTER_TRACE_TRANSLATIONS.es,
   narration: NARRATION_TRANSLATIONS.es,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.es,
+  researchGovernance: researchGovernanceEs,
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.es,
   pickedModel: PICKED_MODEL_TRANSLATIONS.es,
   modelScale: MODEL_SCALE_TRANSLATIONS.es,

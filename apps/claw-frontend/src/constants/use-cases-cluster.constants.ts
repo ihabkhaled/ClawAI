@@ -56,6 +56,7 @@ export const USE_CASES_RELATED_PATHS: Readonly<Record<UseCaseTask, ReadonlyArray
     '/pricing',
   ],
   [UseCaseTask.RESEARCH_AND_FACT_FINDING]: [
+    '/features/narrated-research-and-web-crawling',
     '/model-fit/research-with-sources',
     '/learn/what-is-rag',
     '/pricing',

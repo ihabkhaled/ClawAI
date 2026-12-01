@@ -105,8 +105,7 @@ export function AdminLivePolicyForm({ controller }: AdminLiveSectionProps): Reac
             key={editor.kind}
             editor={editor}
             chain={values.modelChains[editor.kind]}
-            groups={controller.modelGroups}
-            isLoading={controller.isModelsLoading}
+            catalog={controller.modelCatalog}
             invalid={form.invalidField === editor.kind}
             t={t}
             actions={form.chainActions}

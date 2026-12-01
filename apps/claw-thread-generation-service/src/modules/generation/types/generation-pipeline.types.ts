@@ -99,7 +99,10 @@ export const ownerRevisionContentSchema = z.object({
 export type OwnerRevisionContent = z.infer<typeof ownerRevisionContentSchema>;
 export type ModelRole = z.infer<typeof modelRoleSchema>;
 export type AuthorDraft = z.infer<typeof authorDraftSchema>;
-export type StructuredReview = z.infer<typeof reviewSchema>;
+export type StructuredReview = z.infer<typeof reviewSchema> & {
+  /** Research the reviewer asked for with this verdict (ADR-244); absent on a saved or silent review. */
+  researchRequests?: string[];
+};
 
 export type GenerationPipelineInput = {
   jobId: string;
@@ -193,7 +196,15 @@ export type GenerationRoundContext = {
 
 export type GenerationRoundOutcome =
   | { kind: 'passed'; result: GenerationPipelineResult }
-  | { kind: 'retry'; revisionBrief: string; blockers: string[] };
+  | {
+      kind: 'retry';
+      revisionBrief: string;
+      blockers: string[];
+      /** Research the reviewer who failed the round asked for (ADR-244). */
+      researchRequests?: string[];
+      /** The round's evidence when the authors' own research pass enlarged it. */
+      context?: GenerationRoundContext;
+    };
 
 export type ReviewStageSpec = {
   reviewer: ReviewerRole;

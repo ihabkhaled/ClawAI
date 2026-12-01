@@ -5,6 +5,9 @@ import {
   type HighlightPolicySettings,
 } from '@claw/shared-types';
 
+import { PlatformModelChoiceProblem } from '../../../model-choice/enums/platform-model-choice-problem.enum';
+import { PlatformModelChoiceService } from '../../../model-choice/services/platform-model-choice.service';
+import type { PlatformModelChoiceRefusal } from '../../../model-choice/types/platform-model-choice.types';
 import {
   HIGHLIGHT_DEFAULT_FREE_DAILY_BUDGET_MICRO_USD,
   HIGHLIGHT_DEFAULT_PROBES_PER_USER_PER_DAY,
@@ -13,6 +16,7 @@ import { HIGHLIGHT_POLICY_PORT } from '../../contracts/constants/highlight-token
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
 import { HIGHLIGHT_POLICY_BOUNDS } from '../constants/highlight-policy-bounds.constants';
+import { HIGHLIGHT_POLICY_MODEL_ERROR_CODES } from '../constants/highlight-policy-model-errors.constants';
 import { HIGHLIGHT_POLICY_ERROR_LIMIT } from '../constants/highlight-policy-schema.constants';
 import { HighlightPolicyRepository } from '../repositories/highlight-policy.repository';
 import { highlightPolicySchema } from '../schemas/highlight-policy.schema';
@@ -22,10 +26,12 @@ import type {
   NewHighlightPolicyVersion,
   StoredHighlightPolicyVersion,
 } from '../types/highlight-policy.types';
+import { highlightPolicyChains } from '../utilities/highlight-policy-chains.utility';
 
 /**
  * Admin writes. Versions are immutable: a change and a rollback each write a NEW row with the
- * admin's id, which is the audit record. The config holds no secret.
+ * admin's id, which is the audit record. The config holds no secret. A saved model chain is checked
+ * against its connector and the model catalog (rules/71); reading a stored version never is.
  */
 @Injectable()
 export class HighlightPolicyAdminService {
@@ -34,6 +40,7 @@ export class HighlightPolicyAdminService {
   constructor(
     private readonly repository: HighlightPolicyRepository,
     @Inject(HIGHLIGHT_POLICY_PORT) private readonly policy: HighlightPolicyPort,
+    private readonly modelChoice: PlatformModelChoiceService,
   ) {}
 
   async current(): Promise<HighlightAdminPolicyView> {
@@ -45,8 +52,12 @@ export class HighlightPolicyAdminService {
   }
 
   async update(input: HighlightPolicyWrite): Promise<HighlightAdminPolicyView> {
+    const config = this.parse(input.config);
+    this.refuse(
+      await this.modelChoice.refusalOf(highlightPolicyChains(config, await this.savedConfig())),
+    );
     return this.activate({
-      config: this.parse(input.config),
+      config,
       note: input.note,
       createdBy: input.adminId,
       expectedActiveVersion: input.baseVersion,
@@ -56,11 +67,33 @@ export class HighlightPolicyAdminService {
   async rollback(input: HighlightPolicyRollback): Promise<HighlightAdminPolicyView> {
     const source = await this.repository.findVersion(input.version);
     if (source === null) throw new HighlightError(HighlightErrorCode.HIGHLIGHT_NOT_FOUND);
+    const config = this.parse(source.config);
+    // A saved version is not asked about again, but it may not bring back a wrong request style.
+    this.refuse(this.modelChoice.styleRefusalOf(highlightPolicyChains(config, null)));
     return this.activate({
-      config: this.parse(source.config),
+      config,
       note: `Rollback to version ${String(input.version)}`,
       createdBy: input.adminId,
       expectedActiveVersion: null,
+    });
+  }
+
+  /** What the active version holds. Unreadable means every chain entry counts as new. */
+  private async savedConfig(): Promise<HighlightPolicySettings | null> {
+    const parsed = highlightPolicySchema.safeParse((await this.repository.findActive())?.config);
+    return parsed.success ? parsed.data : null;
+  }
+
+  private refuse(refusal: PlatformModelChoiceRefusal | null): void {
+    if (refusal === null) return;
+    const code = HIGHLIGHT_POLICY_MODEL_ERROR_CODES[refusal.problem];
+    if (refusal.problem === PlatformModelChoiceProblem.CATALOG_UNAVAILABLE) {
+      throw new HighlightError(code);
+    }
+    throw new BadRequestException({
+      message: code,
+      errorCode: code,
+      errors: refusal.fields.map((field) => ({ field, message: code })),
     });
   }
 

@@ -8,4 +8,6 @@ export enum ResearchSourceDiscovery {
   CRAWL = 'CRAWL',
   /** Served from this thread's earlier research, not fetched now. */
   THREAD_MEMORY = 'THREAD_MEMORY',
+  /** A link on a page the run read, to another site (B6 frontier). */
+  FRONTIER = 'FRONTIER',
 }

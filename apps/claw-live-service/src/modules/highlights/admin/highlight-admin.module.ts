@@ -1,7 +1,9 @@
 import { Global, Module } from '@nestjs/common';
 
+import { ModelChoiceModule } from '../../model-choice/model-choice.module';
 import { HighlightJobRepository } from '../jobs/repositories/highlight-job.repository';
 import { HighlightProbeQuotaRepository } from '../media/repositories/highlight-probe-quota.repository';
+import { HighlightPolicyAdminService } from '../policy/services/highlight-policy-admin.service';
 import { HighlightAccessService } from '../shared/services/highlight-access.service';
 import { HighlightAdminController } from './controllers/highlight-admin.controller';
 import { HighlightPolicyAdminController } from './controllers/highlight-policy-admin.controller';
@@ -17,6 +19,7 @@ import { HighlightAdminUserService } from './services/highlight-admin-user.servi
  */
 @Global()
 @Module({
+  imports: [ModelChoiceModule],
   controllers: [HighlightAdminController, HighlightPolicyAdminController],
   providers: [
     HighlightAdminRepository,
@@ -26,6 +29,7 @@ import { HighlightAdminUserService } from './services/highlight-admin-user.servi
     HighlightJobRepository,
     HighlightProbeQuotaRepository,
     HighlightAccessService,
+    HighlightPolicyAdminService,
   ],
 })
 export class HighlightAdminModule {}

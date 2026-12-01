@@ -14,6 +14,22 @@ export const HIGHLIGHT_STT_MAX_CHUNK_MS = 29_000;
 export const HIGHLIGHT_STT_MIN_CHUNK_MS = 12_000;
 /** A cut with no pause starts the next chunk this much earlier, so no word is lost. */
 export const HIGHLIGHT_STT_OVERLAP_MS = 1_500;
+/**
+ * A chunk goes to speech-to-text in pieces of at most this long, cut at its pauses (ADR-247): each
+ * edge is a known second. Shorter pieces cost the same seconds of audio and about 2.7 times the
+ * calls.
+ */
+export const HIGHLIGHT_STT_PIECE_MAX_MS = 12_000;
+/** A pause only cuts a piece after this much of it. */
+export const HIGHLIGHT_STT_PIECE_MIN_MS = 5_000;
+export const HIGHLIGHT_STT_PIECE_OVERLAP_MS = 1_500;
+/** The most pieces one chunk can make: what a stored unit result may hold. */
+export const HIGHLIGHT_STT_PIECES_PER_CHUNK = 6;
+/** Pieces of one unit that run at once (with 4 units at once, 8 calls). */
+export const HIGHLIGHT_STT_PIECE_CONCURRENCY = 2;
+/** Piece rows are numbered `BASE + chunk * STRIDE + index`: older one-row-a-chunk rows count from 0. */
+export const HIGHLIGHT_STT_PIECE_SEQ_BASE = 10_000;
+export const HIGHLIGHT_STT_PIECE_SEQ_STRIDE = 10;
 /** Silence at least this long is not sent to speech-to-text. */
 export const HIGHLIGHT_STT_SKIP_QUIET_SECONDS = 3;
 export const HIGHLIGHT_STT_MAX_WAV_BYTES = 2 * 1024 * 1024;

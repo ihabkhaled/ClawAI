@@ -567,9 +567,6 @@
     "apps/claw-connector-service/src/modules/connectors/constants/ollama-cloud-models.constants.ts": {
       "security/detect-object-injection": 1
     },
-    "apps/claw-connector-service/src/modules/connectors/constants/ollama-tool-heuristics.constants.ts": {
-      "unicorn/prefer-ternary": 1
-    },
     "apps/claw-connector-service/src/modules/connectors/repositories/__tests__/health-events.repository.spec.ts": {
       "sort-imports": 1
     },
@@ -665,9 +662,6 @@
     },
     "apps/claw-frontend/src/components/chat/recording-waveform.tsx": {
       "react/no-array-index-key": 1
-    },
-    "apps/claw-frontend/src/components/marketing/features/__tests__/features-cluster-pages.test.tsx": {
-      "security/detect-non-literal-regexp": 1
     },
     "apps/claw-frontend/src/components/marketing/integrations/__tests__/integration-pages.test.tsx": {
       "security/detect-non-literal-regexp": 1
@@ -1123,10 +1117,6 @@
     "apps/claw-research-service/src/common/utilities/constant-time-equal.utility.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-research-service/src/common/utilities/impit-client.utility.ts": {
-      "@typescript-eslint/prefer-nullish-coalescing": 1,
-      "sort-imports": 1
-    },
     "apps/claw-research-service/src/main.ts": {
       "security/detect-non-literal-fs-filename": 2
     },
@@ -1144,9 +1134,6 @@
       "security/detect-object-injection": 5
     },
     "apps/claw-research-service/src/modules/fetch/utilities/escalation-helpers.utility.ts": {
-      "security/detect-object-injection": 1
-    },
-    "apps/claw-research-service/src/modules/fetch/utilities/pinned-fetch.utility.ts": {
       "security/detect-object-injection": 1
     },
     "apps/claw-research-service/src/modules/fetch/utilities/wayback-snapshot.utility.ts": {

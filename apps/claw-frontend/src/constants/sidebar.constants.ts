@@ -121,6 +121,7 @@ export const SIDEBAR_NAV_ITEMS: SidebarItem[] = [
     children: [
       { labelKey: 'nav.researchProviders', href: ROUTES.RESEARCH_PROVIDERS, icon: Globe },
       { labelKey: 'nav.researchPlatforms', href: ROUTES.RESEARCH_PLATFORMS, icon: LayoutGrid },
+      { labelKey: 'nav.researchGovernance', href: ROUTES.RESEARCH_GOVERNANCE, icon: Coins },
       { labelKey: 'nav.researchRuns', href: ROUTES.RESEARCH_RUNS, icon: Search },
     ],
   },

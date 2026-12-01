@@ -120,7 +120,7 @@ export type HighlightEstimateResponse = {
 export type HighlightCreateJobRequest = {
   probeToken: string;
   settings: HighlightJobSettings;
-  /** 3 to 5 distinct picks, at least 2 with vision. */
+  /** 3 to 5 distinct picks. How many must see images is the policy's `minVisionModels` (0 by default). */
   models: HighlightModelRef[];
   publish: HighlightPublishSettings;
   rights?: HighlightRightsInput;

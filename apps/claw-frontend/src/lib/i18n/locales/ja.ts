@@ -23,6 +23,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { platformModelsJa } from './platform-models/ja';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
@@ -34,6 +35,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { researchGovernanceJa } from './research-governance/ja';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -66,6 +68,7 @@ export const ja: TranslationDictionary = {
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.ja,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.ja,
   featureAccess: featureAccessJa,
+  platformModels: platformModelsJa,
   workspace: {
     ai_action: {
       token_quota_exceeded:
@@ -435,6 +438,7 @@ export const ja: TranslationDictionary = {
     workspaceWorkflows: 'ワークフロー',
     researchProviders: '研究プロバイダー',
     researchPlatforms: 'リサーチプラットフォーム',
+    researchGovernance: '調査の予算',
     researchRuns: '研究の実施',
     research: '研究',
     workspaceInbox: '受信箱',
@@ -5011,6 +5015,7 @@ export const ja: TranslationDictionary = {
   routerTrace: ROUTER_TRACE_TRANSLATIONS.ja,
   narration: NARRATION_TRANSLATIONS.ja,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.ja,
+  researchGovernance: researchGovernanceJa,
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.ja,
   pickedModel: PICKED_MODEL_TRANSLATIONS.ja,
   modelScale: MODEL_SCALE_TRANSLATIONS.ja,

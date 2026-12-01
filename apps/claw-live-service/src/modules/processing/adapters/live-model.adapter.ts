@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { platformModelApiStyleFor } from '@claw/shared-types';
 import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
 
 import { AppConfig } from '../../../app/config/app.config';
@@ -58,7 +59,9 @@ export class LiveModelClient {
 
   private async call(ref: LiveModelRef, request: ModelRequest): Promise<string> {
     const config = await this.configFor(ref.connector);
-    const isOpenAi = ref.style === OPENAI_COMPAT_STYLE;
+    // The connector decides the request shape; the stored style only speaks for one it cannot name.
+    const isOpenAi =
+      String(platformModelApiStyleFor(ref.connector) ?? ref.style) === OPENAI_COMPAT_STYLE;
     const base = isOpenAi ? openAiCompatBase(config.baseUrl) : ollamaBase(config.baseUrl);
     const url = `${base}${isOpenAi ? '/chat/completions' : '/chat'}`;
     assertSafeRequestUrl(url, declaredHost(base));

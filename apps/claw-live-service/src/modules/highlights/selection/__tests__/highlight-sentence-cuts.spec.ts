@@ -71,6 +71,61 @@ describe('highlight sentence cuts', () => {
     },
   );
 
+  // A cut on a pause under 450 ms was wrong about twice as often (32% against 9% on a real talk).
+  it('takes a sentence gap with a longer pause over a nearer one with a short pause', () => {
+    // Five second sentences with 320 ms gaps; one ends at 75.9 s, just before the aimed end.
+    const line = (startMs: number, endMs: number) => ({
+      startMs,
+      endMs,
+      text: 'This is a sentence.',
+      pauses: [],
+    });
+    const speech = [
+      ...Array.from({ length: 14 }, (_u, index) =>
+        line(440 + index * 5_420, 5_440 + index * 5_420),
+      ),
+      line(76_220, 77_600),
+      // A 700 ms pause after the sentence that ends at 77.6 s.
+      ...Array.from({ length: 8 }, (_u, index) =>
+        line(78_300 + index * 5_320, 83_300 + index * 5_320),
+      ),
+    ];
+    const timeline = buildHighlightTimeline({ durationMs: 121_000, signals: [], speech });
+    const cut = cutHighlightClip(timeline, { ...moment(60_000), ...LENGTH });
+    expect(cut?.midSpeech).toBe(false);
+    expect(cut?.endMs).toBe(77_900);
+  });
+
+  // No sentence ends for two minutes (real: fast talk speech-to-text never stopped). The cut still
+  // falls in speech, but at a breath, never inside a word.
+  it('cuts at measured pauses when no sentence ends inside the wanted length', () => {
+    const speech = Array.from({ length: 32 }, (_u, index) => {
+      const startMs = index * 10_000;
+      return {
+        startMs,
+        endMs: startMs + 10_000,
+        text: index < 24 ? 'and so on and on' : 'It ends here. And there.',
+        pauses: [
+          // A pause cut in two by two pieces of one chunk counts as one.
+          { startMs, endMs: startMs + 200 },
+          { startMs: startMs + 4_000, endMs: startMs + 4_100 },
+          { startMs: startMs + 7_000, endMs: startMs + 7_600 },
+          { startMs: startMs + 9_800, endMs: startMs + 10_000 },
+        ],
+      };
+    });
+    const timeline = buildHighlightTimeline({ durationMs: 320_000, signals: [], speech });
+    const cut = cutHighlightClip(timeline, { ...moment(103_300), ...LENGTH });
+    expect(cut).toMatchObject({ boundary: HighlightBoundaryQuality.HARD, midSpeech: true });
+    const inPause = (ms: number): boolean => {
+      const into = ms % 10_000;
+      return (into >= 7_000 && into <= 7_600) || into >= 9_800 || into <= 200;
+    };
+    expect(inPause(cut?.startMs ?? 1), `start ${String(cut?.startMs)}`).toBe(true);
+    expect(inPause(cut?.endMs ?? 1), `end ${String(cut?.endMs)}`).toBe(true);
+    expect((cut?.endMs ?? 0) - (cut?.startMs ?? 0)).toBeGreaterThanOrEqual(20_000);
+  });
+
   it('fills a short moment with whole sentences, not to exactly the shortest length', () => {
     const cut = cutHighlightClip(sentences(40), { ...moment(101_000), ...LENGTH });
     expect(cut?.midSpeech).toBe(false);

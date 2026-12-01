@@ -7,6 +7,7 @@ import type { HighlightModelAdmissionView, HighlightModelRef } from '@claw/share
 import { HIGHLIGHT_ELIGIBILITY_CHUNK } from '@/constants/highlight-wizard.constants';
 import { ModelCapabilityBadge } from '@/enums/model-capability-badge.enum';
 import type { GroupedModels, ModelSelection } from '@/types';
+import { modelSeesImages } from '@/utilities/media-capabilities.utility';
 
 function keyOf(provider: string, model: string): string {
   return JSON.stringify([provider, model]);
@@ -45,6 +46,13 @@ function judged(
       capabilities: answer.supportsVision ? [...others, ModelCapabilityBadge.Vision] : others,
     },
   ];
+}
+
+/** The "Sees images" filter: only the rows that read images, and no empty provider heading. */
+export function keepSeeingModelGroups(groups: readonly GroupedModels[]): GroupedModels[] {
+  return groups
+    .map((group) => ({ ...group, models: group.models.filter(modelSeesImages) }))
+    .filter((group) => group.models.length > 0);
 }
 
 export function applyHighlightEligibility(

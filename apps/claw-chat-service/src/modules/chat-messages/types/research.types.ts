@@ -7,6 +7,7 @@
 import type { ResearchPlatformCategory } from '../../../common/enums/research-platform-category.enum';
 import type { ResearchRenderHint } from '../../../common/enums/research-render-hint.enum';
 import type { ResearchWorkflow } from '../../../common/enums/research-workflow.enum';
+import type { ResearchBundleValidation } from './research-validation.types';
 
 /** How a page was read (research-service `EvidenceFetchProvenance`): tier kind + trail of kind/outcome. */
 export type ResearchFetchProvenance = {
@@ -54,6 +55,8 @@ export type ResearchEvidenceBundle = {
   mode: string;
   /** What the run did (B1/B2); absent on an older research-service. */
   stats?: ResearchBundleStats;
+  /** Claim statuses (ADR-243), read leniently; absent on an older research-service. */
+  validation?: ResearchBundleValidation | undefined;
 };
 
 export type ResearchRunResponse = {

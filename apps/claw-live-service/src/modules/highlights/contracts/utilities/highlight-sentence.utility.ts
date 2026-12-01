@@ -4,10 +4,13 @@
 // middle of a sentence, so a stop at a chunk join counts only with a pause or a gap beside it.
 
 import {
+  HIGHLIGHT_LETTER_OR_DIGIT_PATTERN,
+  HIGHLIGHT_LOWERCASE_PATTERN,
   HIGHLIGHT_PHRASE_MIN_WEIGHT,
   HIGHLIGHT_PHRASE_PAUSE_MS,
+  HIGHLIGHT_PUNCTUATED_CHUNK_SHARE,
+  HIGHLIGHT_SENTENCE_CLEAN_PAUSE_MS,
   HIGHLIGHT_SENTENCE_EDGE_SLACK_MS,
-  HIGHLIGHT_SENTENCE_GAP_MS,
   HIGHLIGHT_SENTENCE_LONG_GAP_MS,
   HIGHLIGHT_SENTENCE_MAX_BOUNDARIES,
   HIGHLIGHT_SENTENCE_UNMEASURED_GAP_MS,
@@ -78,6 +81,15 @@ function prepare(
 
 function hasSentenceMark(units: readonly HighlightTextUnit[]): boolean {
   return units.some((unit) => unit.ending === HighlightTextEnding.SENTENCE);
+}
+
+/**
+ * Whether speech-to-text punctuates this transcript at all. Where it does, a piece without a full
+ * stop went on, however it paused; only a transcript without them is cut at its pauses alone.
+ */
+function isPunctuated(chunks: readonly HighlightPreparedChunk[]): boolean {
+  const marked = chunks.filter((chunk) => hasSentenceMark(chunk.units)).length;
+  return marked > 0 && marked >= chunks.length * HIGHLIGHT_PUNCTUATED_CHUNK_SHARE;
 }
 
 /** Speech written with no full stop at all: only a long pause ends a phrase. */
@@ -186,15 +198,19 @@ function sentenceLines(chunk: HighlightPreparedChunk): HighlightSentenceLine[] {
   return lines;
 }
 
-function chunkLines(chunk: HighlightPreparedChunk, text: string): HighlightSentenceLine[] {
+function chunkLines(
+  chunk: HighlightPreparedChunk,
+  text: string,
+  punctuated: boolean,
+): HighlightSentenceLine[] {
   if (!chunk.measured) {
     // No pauses were measured: nothing is known inside the chunk.
     const whole = { startMs: chunk.startMs, endMs: chunk.endMs, text: text.trim() };
     return [{ ...whole, cleanStart: false, cleanEnd: false }];
   }
   const total = chunk.units.reduce((sum, unit) => sum + unit.weight, 0);
-  const unpunctuated = !hasSentenceMark(chunk.units) && total >= HIGHLIGHT_PHRASE_MIN_WEIGHT;
-  const lines = unpunctuated ? phraseLines(chunk, text) : sentenceLines(chunk);
+  const byPauses = !punctuated && total >= HIGHLIGHT_PHRASE_MIN_WEIGHT;
+  const lines = byPauses ? phraseLines(chunk, text) : sentenceLines(chunk);
   return lines.filter((line) => line.text !== '');
 }
 
@@ -203,18 +219,33 @@ function withoutPauses<T extends HighlightSpeechSegment>(segment: T): Omit<T, 'p
   return kept;
 }
 
+/**
+ * True when the text starts with a lowercase letter: in a script with letter case, speech-to-text
+ * writes one only when the sentence goes on, whatever full stop the piece before was given.
+ */
+function startsInLowercase(units: readonly HighlightTextUnit[]): boolean {
+  const first = HIGHLIGHT_LETTER_OR_DIGIT_PATTERN.exec(units.at(0)?.text ?? '')?.[0];
+  return first !== undefined && HIGHLIGHT_LOWERCASE_PATTERN.test(first);
+}
+
 /** True when a clip may be cut between two chunks. */
-function isCleanJoin(left: HighlightPreparedChunk, right: HighlightPreparedChunk): boolean {
+function isCleanJoin(
+  left: HighlightPreparedChunk,
+  right: HighlightPreparedChunk,
+  punctuated: boolean,
+): boolean {
   const gap = right.startMs - left.endMs;
   // Overlapping chunks were cut with no pause to cut at: speech-to-text ends the first with a full
   // stop whatever was said, and the second hears the same words again.
   if (gap < 0) return false;
   if (gap >= HIGHLIGHT_SENTENCE_LONG_GAP_MS) return true;
+  if (startsInLowercase(right.units)) return false;
   if (!left.measured || !right.measured) return gap >= HIGHLIGHT_SENTENCE_UNMEASURED_GAP_MS;
   // Without punctuation, only silence on both sides of the join says anything.
-  if (!hasSentenceMark(left.units)) return left.window.pausedAfter && right.window.pausedBefore;
+  if (!punctuated) return left.window.pausedAfter && right.window.pausedBefore;
   if (left.units.at(-1)?.ending !== HighlightTextEnding.SENTENCE) return false;
-  return left.window.pausedAfter || right.window.pausedBefore || gap >= HIGHLIGHT_SENTENCE_GAP_MS;
+  // The same silence as a full stop inside a piece needs, from the last word to the next one.
+  return right.window.startMs - left.window.endMs >= HIGHLIGHT_SENTENCE_CLEAN_PAUSE_MS;
 }
 
 /**
@@ -225,17 +256,21 @@ export function highlightSentenceLines<T extends HighlightSpeechSegment>(
   segments: readonly T[],
 ): HighlightLineOf<T>[] {
   const sorted = [...segments].sort((first, second) => first.startMs - second.startMs);
+  const prepared = sorted.map((segment, index) => ({
+    segment,
+    chunk: prepare(segment, index === 0 ? undefined : sorted.at(index - 1)),
+  }));
+  const punctuated = isPunctuated(prepared.map(({ chunk }) => chunk));
   const all: HighlightLineOf<T>[] = [];
   let previous: HighlightPreparedChunk | null = null;
-  for (const [index, segment] of sorted.entries()) {
-    const chunk = prepare(segment, index === 0 ? undefined : sorted.at(index - 1));
-    const lines: HighlightLineOf<T>[] = chunkLines(chunk, segment.text).map((line) => ({
+  for (const { segment, chunk } of prepared) {
+    const lines: HighlightLineOf<T>[] = chunkLines(chunk, segment.text, punctuated).map((line) => ({
       ...withoutPauses(segment),
       ...line,
     }));
     const [first] = lines;
     if (first === undefined) continue;
-    const clean = previous === null || isCleanJoin(previous, chunk);
+    const clean = previous === null || isCleanJoin(previous, chunk, punctuated);
     const last = all.at(-1);
     if (last !== undefined) last.cleanEnd = clean;
     first.cleanStart = clean;

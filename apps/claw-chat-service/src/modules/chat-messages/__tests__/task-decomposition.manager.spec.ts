@@ -333,9 +333,13 @@ describe('TaskDecompositionManager', () => {
       // instruction, so "check the config file" reached a model that had never
       // seen the user's question. It now rides on the shared bundle.
       const subTaskCalls = executionGateway.run.mock.calls.slice(1, 3);
+      const planned = executionGateway.run.mock.calls[1]![0] as { bundle: ChatContextBundle };
+      // One evidence workspace for the run: every hop shares the same searches and limits (ADR-244).
+      expect(planned.bundle.searchRun).toBeDefined();
       for (const [request] of subTaskCalls) {
         const typed = request as { bundle: ChatContextBundle; prompt?: string };
-        expect(typed.bundle).toBe(bundle);
+        expect(typed.bundle).toBe(planned.bundle);
+        expect(typed.bundle.context).toBe(bundle.context);
         expect(typed.bundle.context.threadMessages).toContain(ORIGINAL_USER_MESSAGE);
       }
       expect((subTaskCalls[0]![0] as { prompt?: string }).prompt).toBe('check the config file');

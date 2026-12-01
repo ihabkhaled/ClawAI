@@ -38,7 +38,8 @@ export type HighlightTranscriptionCost = {
   latencyMs: number;
 };
 
-export type HighlightTranscribeUnitResult = HighlightAudioChunk & {
+/** One speech-to-text piece of a chunk. `seq` numbers its transcript row. */
+export type HighlightTranscribedPiece = HighlightAudioChunk & {
   /** Cleaned; empty when nothing was said. */
   text: string;
   language: string | null;
@@ -46,6 +47,22 @@ export type HighlightTranscribeUnitResult = HighlightAudioChunk & {
   /** Measured in the chunk's own audio; null when it could not be read. */
   pauses: HighlightPause[] | null;
   cost: HighlightTranscriptionCost;
+};
+
+export type HighlightTranscribeUnitResult = {
+  pieces: HighlightTranscribedPiece[];
+};
+
+/** A piece of a chunk ready to send: its row number, its audio and the pauses inside it. */
+export type HighlightSpeechPiece = HighlightAudioChunk & {
+  wav: Buffer;
+  pauses: HighlightPause[] | null;
+};
+
+/** What speech-to-text answered for one piece; `result` is null unless it was heard. */
+export type HighlightHeardPiece = {
+  outcome: HighlightTranscriptionOutcome;
+  result: HighlightTranscribedPiece | null;
 };
 
 export type HighlightSegmentRow = HighlightTimeRange & {

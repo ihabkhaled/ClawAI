@@ -5,11 +5,13 @@ import {
   type FeatureSettlementOutcome,
 } from '@claw/shared-entitlements';
 
+import { RESEARCH_USAGE_SETTLE_WAIT_MS } from '../constants/research-run-budget.constants';
 import { ResearchErrorCode } from '../enums/research-error-code.enum';
 import { BusinessException } from '../errors/business.exception';
 import { featureReservationSchema } from '../schemas/feature-reservation.schema';
 import type { ReservedResearchFeature } from '../types/research-usage.types';
 import { researchAllowanceRefusal } from '../utilities/research-allowance.utility';
+import { waitAtMost } from '../utilities/wait-at-most.utility';
 
 @Injectable()
 export class ResearchUsageService {
@@ -59,12 +61,20 @@ export class ResearchUsageService {
   /**
    * CONSUME when the work delivered, RELEASE when it did not. Never throws: a
    * delivered result is not turned into an error. A settlement that fails leaves
-   * the unit held until its period ends.
+   * the unit held until its period ends. A slow one is not waited for past
+   * `RESEARCH_USAGE_SETTLE_WAIT_MS`: it goes on, and the results are delivered.
    */
   async settle(reservationId: string | null, outcome: FeatureSettlementOutcome): Promise<void> {
     if (reservationId === null) {
       return;
     }
+    await waitAtMost(this.deliverSettlement(reservationId, outcome), RESEARCH_USAGE_SETTLE_WAIT_MS);
+  }
+
+  private async deliverSettlement(
+    reservationId: string,
+    outcome: FeatureSettlementOutcome,
+  ): Promise<void> {
     try {
       await this.entitlements.settleFeatureUsage(reservationId, outcome);
     } catch (error) {

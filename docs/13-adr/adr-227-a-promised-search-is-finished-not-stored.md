@@ -50,6 +50,7 @@ video), and the planner and council had no idea of today's date (a sub-question 
 - A promise costs one extra judge call (only for short uncited replies), one search and one more answer call, all
   through the usual chokepoints and meters. Paid search providers keep their once-per-turn rule.
 - Measured locally: a model forced to only promise ended with two messages, the second answering with current prices.
-- Limits: Compare, Consensus, Escalation, the labs and Runtime V2 do not continue a promise yet (rule 59 gap; Runtime
-  V2 has its own `isUnfulfilledIntent` nudge). The judge reads the reply only, not the model's reasoning. The planner
+- Limits: Compare and Consensus followed on 2026-11-30, Escalation and the labs on 2026-12-01
+  ([ADR-244](adr-244-model-requested-research-is-bounded-and-vetted-by-code.md)); Runtime V2 does not continue a promise
+  (it has its own `isUnfulfilledIntent` nudge). The judge reads the reply only, not the model's reasoning. The planner
   may still add a URL the user never wrote (found by the 2,415-case decision set; tracked in the plan).

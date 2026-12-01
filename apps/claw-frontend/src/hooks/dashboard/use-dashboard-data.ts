@@ -3,8 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { CODING_AGENT_THREAD_ORIGIN } from '@/constants/client-surface.constants';
 import {
   DASHBOARD_STAT_CARD_DEFAULTS,
+  DASHBOARD_CONNECTORS_CARD_LABEL,
   DASHBOARD_STALE_TIME_MS,
 } from '@/constants/dashboard.constants';
+import { Permission } from '@/enums';
+import { usePermissions } from '@/hooks/auth/use-permissions';
 import { chatRepository } from '@/repositories/chat/chat.repository';
 import { connectorRepository } from '@/repositories/connectors/connector.repository';
 import { healthRepository } from '@/repositories/health/health.repository';
@@ -36,9 +39,13 @@ export function useDashboardData(): DashboardDataResult {
     staleTime: DASHBOARD_STALE_TIME_MS,
   });
 
+  // GET /connectors needs this permission on the server, so ask (and draw its card) only with it.
+  const { can } = usePermissions();
+  const canReadConnectors = can(Permission.ADMIN_CONNECTORS_MANAGE);
   const connectorsQuery = useQuery({
     queryKey: queryKeys.connectors.list({ limit: '100' }),
     queryFn: () => connectorRepository.getConnectors({ limit: '100' }),
+    enabled: canReadConnectors,
     staleTime: DASHBOARD_STALE_TIME_MS,
   });
 
@@ -66,7 +73,7 @@ export function useDashboardData(): DashboardDataResult {
   const healthLabel =
     healthSummary !== null ? `${String(healthSummary.up)}/${String(healthSummary.total)}` : null;
 
-  const statCards: DashboardStatCard[] = DASHBOARD_STAT_CARD_DEFAULTS.map((card, index) => {
+  const allCards: DashboardStatCard[] = DASHBOARD_STAT_CARD_DEFAULTS.map((card, index) => {
     const values = [totalThreads, activeConnectors, installedModels, healthLabel];
     const value = values[index];
     return {
@@ -74,6 +81,9 @@ export function useDashboardData(): DashboardDataResult {
       value: value !== null && value !== undefined ? value : card.value,
     };
   });
+  const statCards = canReadConnectors
+    ? allCards
+    : allCards.filter((card) => card.label !== DASHBOARD_CONNECTORS_CARD_LABEL);
 
   const isLoading =
     threadsQuery.isLoading ||

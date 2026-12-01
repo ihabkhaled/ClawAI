@@ -110,4 +110,68 @@ describe('FetchService usage accounting', () => {
     expect(usage.reserve).toHaveBeenCalledWith('user-1', 'WEB_FETCH', 'fetch-job-1');
     expect(usage.settle).toHaveBeenCalledWith('hold-1', 'RELEASE');
   });
+
+  describe('the cost ledger and the fetch metric (plan B8)', () => {
+    const spend = { record: vi.fn() };
+    const metrics = { recordFetch: vi.fn() };
+    const metered = (): FetchService =>
+      new FetchService(
+        orchestrator as unknown as FetchStrategyOrchestratorService,
+        robots as unknown as RobotsPolicyService,
+        jobs as unknown as FetchJobRepository,
+        cache as unknown as PageCacheRepository,
+        usage as unknown as ResearchUsageService,
+        spend as never,
+        metrics as never,
+      );
+
+    it('counts one fetch for a page that was delivered', async () => {
+      orchestrator.fetchWithEscalation.mockResolvedValue({
+        result: {
+          url: 'https://example.com/a',
+          finalUrl: 'https://example.com/a',
+          httpStatus: 200,
+          mimeType: 'text/html',
+          title: 't',
+          content: 'c',
+          links: [],
+          byteSize: 1,
+          cacheHit: false,
+          latencyMs: 40,
+          servedBy: 'HTTP_PLAIN',
+        },
+      });
+
+      await metered().fetchPage('user-1', { url: 'https://example.com/a' });
+
+      expect(spend.record).toHaveBeenCalledWith('user-1', 'FETCH', 1);
+      expect(metrics.recordFetch).toHaveBeenCalledWith('served', 'HTTP_PLAIN', 40);
+    });
+
+    it('counts nothing for a page it could not read', async () => {
+      orchestrator.fetchWithEscalation.mockRejectedValue(new Error('network down'));
+
+      await expect(
+        metered().fetchPage('user-1', { url: 'https://example.com/a' }),
+      ).rejects.toBeDefined();
+
+      expect(spend.record).toHaveBeenCalledWith('user-1', 'FETCH', 0);
+      expect(metrics.recordFetch).toHaveBeenCalledWith('failed', null, 0);
+    });
+
+    it('counts a robots refusal as refused and no fetch', async () => {
+      robots.evaluate.mockResolvedValue({
+        outcome: RobotsOutcome.DISALLOWED,
+        robotsUrl: 'https://example.com/robots.txt',
+        crawlDelayMs: null,
+      });
+
+      await expect(
+        metered().fetchPage('user-1', { url: 'https://example.com/a' }),
+      ).rejects.toBeDefined();
+
+      expect(spend.record).not.toHaveBeenCalled();
+      expect(metrics.recordFetch).toHaveBeenCalledWith('refused', null, 0);
+    });
+  });
 });

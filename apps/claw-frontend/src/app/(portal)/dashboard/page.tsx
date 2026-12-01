@@ -29,8 +29,11 @@ export default function DashboardPage(): React.ReactElement {
         operationalState={operationalState}
       />
 
-      {/* Mobile: 2-column stat grid. Tablet+ keeps the 4-up layout. */}
-      <div data-tour="dashboard-stats" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      {/* Mobile: 2-column stat grid. Desktop is one row of equal columns, three or four cards. */}
+      <div
+        data-tour="dashboard-stats"
+        className="grid grid-cols-2 gap-3 sm:gap-4 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none"
+      >
         {statCards.map((stat) => (
           <DashboardStatCard key={stat.label} card={stat} isLoading={isLoading} />
         ))}

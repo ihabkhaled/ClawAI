@@ -32,6 +32,15 @@ export const THREAD_EVIDENCE_STEP_MESSAGES: Readonly<
     messageKey: 'chat.threadEvidenceStepSpend',
     hintKey: 'chat.threadEvidenceStepSpend',
   },
+  // Quoted passages checked against their source (ADR-243).
+  CITATION_QUOTE_NOT_FOUND: {
+    messageKey: 'chat.threadEvidenceStepQuoteMissing',
+    hintKey: 'chat.threadEvidenceStepQuoteMissing',
+  },
+  CITATION_QUOTE_UNVERIFIED: {
+    messageKey: 'chat.threadEvidenceStepQuoteUnverified',
+    hintKey: 'chat.threadEvidenceStepQuoteUnverified',
+  },
   // Owner-accepted evidence gaps (ADR-194).
   ACCEPTED_GAPS: {
     messageKey: 'chat.threadGapsStepAccepted',

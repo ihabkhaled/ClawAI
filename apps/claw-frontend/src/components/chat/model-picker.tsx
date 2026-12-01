@@ -99,6 +99,7 @@ export function ModelPicker({
         isMobile={isMobile}
         searchPlaceholder={searchPlaceholder}
         noResultsLabel={noResultsLabel}
+        listLabel={ariaLabel ?? placeholder}
       />
       {/* Pinned below the scrolling list, not inside it: the disclaimer has to
           stay readable while the user scrolls through providers, which is

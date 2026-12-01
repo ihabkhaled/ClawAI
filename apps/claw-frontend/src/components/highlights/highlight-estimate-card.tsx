@@ -1,9 +1,13 @@
 import { HighlightEstimatePrice } from '@/components/highlights/highlight-estimate-price';
+import { HighlightFramesNotice } from '@/components/highlights/highlight-frames-notice';
 import { HighlightNarratedNote } from '@/components/highlights/highlight-narrated-note';
 import { Button } from '@/components/ui/button';
 import type { HighlightWizardStepProps } from '@/types/highlight-component.types';
 import { highlightErrorMessageKey, highlightModelName } from '@/utilities/highlight-format.utility';
-import { highlightEstimateProblems } from '@/utilities/highlight-wizard.utility';
+import {
+  highlightEstimateProblems,
+  isHighlightFrameCheckMissing,
+} from '@/utilities/highlight-wizard.utility';
 
 /** The price range, the maximum the user approves, any refused pick, and the start button. */
 export function HighlightEstimateCard({ wizard }: HighlightWizardStepProps): React.ReactElement {
@@ -12,6 +16,10 @@ export function HighlightEstimateCard({ wizard }: HighlightWizardStepProps): Rea
   const limits = wizard.config.config?.limits;
   const problems =
     estimate === null || limits === undefined ? null : highlightEstimateProblems(estimate, limits);
+  const showsFramesNotice =
+    estimate !== null &&
+    problems?.needsVision === false &&
+    isHighlightFrameCheckMissing(estimate.models.filter((model) => model.supportsVision).length);
   return (
     <section
       aria-labelledby="highlight-estimate-title"
@@ -37,6 +45,14 @@ export function HighlightEstimateCard({ wizard }: HighlightWizardStepProps): Rea
         <HighlightEstimatePrice estimate={estimate} start={start} t={t} locale={locale} />
       )}
       <HighlightNarratedNote t={t} />
+      {showsFramesNotice ? (
+        <HighlightFramesNotice
+          message={t('highlights.wizard.framesNotice')}
+          uploadNote={
+            wizard.form.publish.autoUpload ? t('highlights.wizard.framesNoticeUpload') : null
+          }
+        />
+      ) : null}
       {problems === null || problems.refused.length === 0 ? null : (
         <ul role="alert" className="text-destructive space-y-1 text-sm">
           {problems.refused.map((model) => (

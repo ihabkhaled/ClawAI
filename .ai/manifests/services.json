@@ -157,7 +157,7 @@
         "MessageAttachment",
         "PromptTemplate"
       ],
-      "testFiles": 429,
+      "testFiles": 433,
       "testRunner": "vitest"
     },
     {
@@ -205,7 +205,7 @@
         "ConnectorProviderDefinition",
         "ModelSyncRun"
       ],
-      "testFiles": 71,
+      "testFiles": 73,
       "testRunner": "vitest"
     },
     {
@@ -297,7 +297,7 @@
         "VideoGeneration",
         "VideoGenerationAsset"
       ],
-      "testFiles": 60,
+      "testFiles": 61,
       "testRunner": "vitest"
     },
     {
@@ -360,7 +360,7 @@
         "LiveUsageMonth",
         "LiveViewerSession"
       ],
-      "testFiles": 201,
+      "testFiles": 206,
       "testRunner": "vitest"
     },
     {
@@ -537,7 +537,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-research-service",
-      "endpointCount": 32,
+      "endpointCount": 40,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -555,6 +555,11 @@
         "FetchStrategyConfig",
         "HostStrategyMemory",
         "PageCache",
+        "ResearchClaim",
+        "ResearchClaimEvidence",
+        "ResearchCostEntry",
+        "ResearchGovernanceConfig",
+        "ResearchPlanLimit",
         "ResearchPlatform",
         "ResearchRun",
         "ResearchSource",
@@ -564,7 +569,7 @@
         "SearchProvider",
         "SearchRun"
       ],
-      "testFiles": 115,
+      "testFiles": 127,
       "testRunner": "vitest"
     },
     {
@@ -660,7 +665,7 @@
         "ThreadModelCommunication",
         "ThreadRevisionDraft"
       ],
-      "testFiles": 110,
+      "testFiles": 112,
       "testRunner": "vitest"
     },
     {
@@ -745,7 +750,7 @@
         "WorkspaceProviderDefinition",
         "WorkspaceSyncRun"
       ],
-      "testFiles": 126,
+      "testFiles": 127,
       "testRunner": "vitest"
     }
   ]

@@ -162,7 +162,7 @@ export const featureAccessTh: FeatureAccessTranslation = {
     policyUploadsOff: 'นโยบายด้านบนยังปิดการอัปโหลด เปิดเมื่อแอปพร้อมแล้ว',
     stepsTitle: 'ขั้นตอนตั้งค่าใน Google Cloud',
     step1: 'สร้างหรือเลือกโปรเจกต์ใน Google Cloud console และเปิด YouTube Data API v3',
-    step2: 'ตั้งค่าหน้าขอความยินยอม OAuth และเพิ่มสิทธิ์อัปโหลด YouTube',
+    step2: 'ตั้งค่าหน้าขอความยินยอม OAuth และเพิ่มสิทธิ์สองรายการ ได้แก่ youtube.upload และ youtube.readonly',
     step3: 'สร้าง OAuth client แบบเว็บแอปพลิเคชัน',
     step4: 'เพิ่มที่อยู่เปลี่ยนเส้นทางด้านล่างใน authorized redirect URI',
     step5: 'วาง client id และ secret ที่นี่ เปิดแอปแล้วบันทึก',

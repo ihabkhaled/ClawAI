@@ -210,10 +210,12 @@ export const OLLAMA_LOCAL_HOSTS: readonly string[] = ['localhost', '127.0.0.1', 
 // ── Research engine B1/B2 (2026-11-27): depth, rounds and the gap check ──────────────────────────────────────────
 
 /**
- * Deepest research a turn may ask research-service for. The council votes 0-5; levels 4-5 come with per-plan admin
- * budgets (plan B8), so chat clamps here. research-service's depth table sizes a search run from this number.
+ * Deepest research a turn may ask research-service for: the whole 0-5 scale the council votes on. What a user really
+ * gets is decided by research-service (plan B8, ADR-248): the plan's cap, the level 5 switch and the monthly deep-run
+ * and money bounds are applied there, and a lowered depth is said in the bundle warnings. Rounds stay capped below.
+ * Deploy research-service before chat-service: an older research-service would run levels 4-5 with no plan bound.
  */
-export const RESEARCH_MAX_DEPTH = 3;
+export const RESEARCH_MAX_DEPTH = 5;
 
 /** A plan with a search step and no council verdict researches at this depth (a quick lookup). */
 export const RESEARCH_DEFAULT_SEARCH_DEPTH = 1;

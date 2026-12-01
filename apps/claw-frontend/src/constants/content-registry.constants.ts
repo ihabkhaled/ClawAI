@@ -14,6 +14,11 @@ import {
   getFeatureCapabilitySlug,
 } from '@/constants/features-cluster.constants';
 import {
+  HIGHLIGHT_STUDIO_MARKETING_PATH,
+  HIGHLIGHT_STUDIO_REVIEW_DATE,
+  HIGHLIGHT_STUDIO_SLUG,
+} from '@/constants/highlight-studio-marketing.constants';
+import {
   INTEGRATIONS_HUB_PATH,
   INTEGRATIONS_HUB_SLUG,
   INTEGRATIONS_REVIEW_DATE,
@@ -378,6 +383,18 @@ const PUBLISHED_CONTENT_CONFIGS: ReadonlyArray<PublishedContentConfig> = [
     structuredDataType: StructuredDataType.FAQ_PAGE,
     relatedSlugs: [LIVE_INTELLIGENCE_SLUG, 'features', 'pricing'],
     reviewDate: '2026-11-24',
+  },
+  // Highlight Studio (2026-11-29): the public introduction. `/highlights` is the signed-in
+  // portal screen. Built ahead of the feature and published together with it (rule 66).
+  {
+    slug: HIGHLIGHT_STUDIO_SLUG,
+    path: HIGHLIGHT_STUDIO_MARKETING_PATH,
+    category: ContentCategory.FEATURES,
+    adEligibility: AdEligibility.ELIGIBLE,
+    feedEligibility: FeedEligibility.PUBLISHABLE,
+    structuredDataType: StructuredDataType.FAQ_PAGE,
+    relatedSlugs: [LIVE_INTELLIGENCE_SLUG, 'features', 'how-it-works', 'pricing'],
+    reviewDate: HIGHLIGHT_STUDIO_REVIEW_DATE,
   },
   // Comparison hub and its rival pages. Ad-ineligible on purpose: a page whose
   // job is to be a fair, checkable comparison of named competitors does not

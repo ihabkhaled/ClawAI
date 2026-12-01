@@ -34,8 +34,30 @@ frontend, and `infra/`.
 8. **Auth enforced everywhere** — the shared guard stack, RBAC, and entitlements
    (see [16](16-authentication-and-authorization.md)); internal endpoints require the service token.
 
+## Outbound requests to a URL the platform did not choose
+
+A destination is **platform-chosen** only when a `*_URL` variable of the deployment names it or it is a constant in code
+(`isPlatformChosenHost`). Every other URL (a link in a provider's answer, a redirect target, a base URL typed into an
+admin screen) goes through `@claw/shared-utilities` `pinned-egress/`
+([ADR-245](../docs/13-adr/adr-245-pinned-outbound-requests.md)):
+
+- Use `pinnedFetch`. A client with no `lookup` hook (a browser, impit) goes through `startPinnedEgressProxy`.
+- `allowPrivate` is `true` only for a destination somebody who may do so made private on purpose (a connector base, a
+  self-hosted GitLab, an operator's domain allow-list). A response-supplied URL is never private. Metadata is never
+  allowed.
+- A text check (`assertSafeRequestUrl`, `isPublicUrlHost`) is an early refusal, never the whole guard: it does not see
+  where a name resolves. Resolving first and then calling `fetch` is not a pin: `fetch` resolves again.
+- A pinned `lookup` handed to `http.request` needs `agent: false`. The default agent reuses a kept-alive socket without
+  calling `lookup`, and can route through an environment proxy.
+- A hand-built client or proxy settles on every answer: an unasked `101` raises `upgrade` (no response, no error), and
+  a status or header relayed with `writeHead` can throw inside a callback and end the process. Give it an idle
+  timeout, apply the caller's signal to the body too, and close the socket when the body is cancelled.
+- Prove a new path with a fake resolver and loopback servers: a private answer, a metadata answer, a second answer that
+  differs (rebinding), a redirect and IPv6. No test resolves or contacts a third party.
+
 ## Prohibited patterns
 
+- A new `fetch`, axios or `http.request` call to a URL the platform did not choose that bypasses `pinned-egress/`.
 - Returning `encryptedConfig`, `passwordHash`, `refreshToken`, or tokens in an API response.
 - Storing a plaintext credential, or logging a decrypted secret.
 - Skipping the upload security pipeline for "trusted" files.

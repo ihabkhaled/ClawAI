@@ -1,6 +1,7 @@
 import { HighlightJobStatus } from '@claw/shared-types';
 
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
+import { HighlightFramesNotice } from '@/components/highlights/highlight-frames-notice';
 import { HighlightPausedPanel } from '@/components/highlights/highlight-paused-panel';
 import { HighlightResearchList } from '@/components/highlights/highlight-research-list';
 import { HighlightStageList } from '@/components/highlights/highlight-stage-list';
@@ -18,6 +19,7 @@ import {
 } from '@/utilities/highlight-format.utility';
 import { isHighlightJobTerminal } from '@/utilities/highlight-stream.utility';
 import { highlightWalletMessage } from '@/utilities/highlight-wallet.utility';
+import { isHighlightFrameCheckMissing } from '@/utilities/highlight-wizard.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 /** Status, real progress, what is happening now, the wallet charge, and the job's actions. */
@@ -25,6 +27,9 @@ export function HighlightProgress({ page, job }: HighlightProgressProps): React.
   const { t, locale, data, actions, deletion } = page;
   const isTerminal = isHighlightJobTerminal(job);
   const latest = data.activity.at(-1);
+  const framesUnchecked =
+    job.models.length > 0 &&
+    isHighlightFrameCheckMissing(job.models.filter((model) => model.supportsVision).length);
   return (
     <section aria-labelledby="highlight-progress-title" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -90,6 +95,12 @@ export function HighlightProgress({ page, job }: HighlightProgressProps): React.
         {t('highlights.job.judgedBy')}{' '}
         <bdi dir="ltr">{job.models.map((model) => highlightModelName(model.model)).join(', ')}</bdi>
       </p>
+      {framesUnchecked ? (
+        <HighlightFramesNotice
+          message={t('highlights.job.framesNotChecked')}
+          uploadNote={job.publish.autoUpload ? t('highlights.wizard.framesNoticeUpload') : null}
+        />
+      ) : null}
       <p className="text-sm">
         {highlightWalletMessage({ job, scope: HighlightWalletScope.JOB, t, locale })}
       </p>

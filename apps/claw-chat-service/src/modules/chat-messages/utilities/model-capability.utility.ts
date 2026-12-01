@@ -55,9 +55,9 @@ export function snapshotPromptCaching(
  *
  * Unknown-capability policy (ADR-120):
  *  - A snapshot row is the answer, SUPPORTED or UNSUPPORTED per modality.
- *  - A LOCAL runtime with no row (or no snapshot) is classified by the same
- *    name heuristic the connector's Ollama adapter uses; no local runtime
- *    accepts native audio or video.
+ *  - A LOCAL runtime with no row (or no snapshot) is classified by the
+ *    `isLocalVisionModel` name heuristic; no local runtime accepts native audio
+ *    or video.
  *  - A cloud model with no row, or any model while the snapshot is down, is
  *    UNKNOWN — and the caller falls back to the provider-level behaviour that
  *    shipped before this existed, so an outage never regresses a working flow.

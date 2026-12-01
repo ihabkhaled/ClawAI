@@ -150,11 +150,20 @@ export class YoutubeHarness {
   testing!: TestingModule;
   private base = '';
   private clipStore: ClipStorePort | null = null;
+  private database: object | null = null;
 
-  /** `clipStore` replaces the in-memory clip store, to run the uploader against a real one. */
-  static async start(clipStore: ClipStorePort | null = null): Promise<YoutubeHarness> {
+  /**
+   * `clipStore` replaces the in-memory clip store, to run the uploader against a real one.
+   * `database` replaces the in-memory Prisma with a real client (the Postgres rehearsal); `db`
+   * and the helpers that write to it are then unused.
+   */
+  static async start(
+    clipStore: ClipStorePort | null = null,
+    database: object | null = null,
+  ): Promise<YoutubeHarness> {
     const harness = new YoutubeHarness();
     harness.clipStore = clipStore;
+    harness.database = database;
     await harness.boot();
     return harness;
   }
@@ -333,7 +342,7 @@ export class YoutubeHarness {
       },
     };
     const outside = [
-      { provide: PrismaService, useValue: this.db },
+      { provide: PrismaService, useValue: this.database ?? this.db },
       { provide: RabbitMQService, useValue: { publishConfirmed: this.published } },
       {
         provide: ENTITLEMENTS_ADAPTER,

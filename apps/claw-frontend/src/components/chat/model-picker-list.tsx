@@ -24,6 +24,7 @@ export function ModelPickerList({
   isMobile,
   searchPlaceholder,
   noResultsLabel,
+  listLabel,
 }: ModelPickerListProps): React.ReactElement {
   const list = useModelPickerList({
     groups,
@@ -56,14 +57,14 @@ export function ModelPickerList({
         />
       </div>
       {list.hasOptions ? (
-        <div
-          id={MODEL_PICKER_LISTBOX_ID}
-          role="listbox"
-          data-testid="model-picker-list"
-          className="p-1"
-        >
+        <div data-testid="model-picker-list" className="p-1">
+          {/* The scroller itself is the listbox: it is focusable, and a listbox may only hold
+              options, so it cannot be a child of one. */}
           <Virtuoso
             ref={list.listRef}
+            id={MODEL_PICKER_LISTBOX_ID}
+            role="listbox"
+            aria-label={listLabel}
             style={{ height: list.listHeight }}
             data={list.rows}
             computeItemKey={modelPickerRowKey}

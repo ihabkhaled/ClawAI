@@ -86,6 +86,15 @@ export class HighlightAnalysisFakeDb {
         });
         return found.slice(0, (args['take'] as number | undefined) ?? found.length);
       },
+      findFirst: async (args) => {
+        const [entry] = [args['orderBy'] ?? []].flat() as FakeRow[];
+        const [key, direction] = Object.entries(entry ?? { id: 'asc' })[0] ?? ['id', 'asc'];
+        const sign = direction === 'desc' ? -1 : 1;
+        const found = this.find(table, args).sort(
+          (first, second) => sign * ((read(first, key) as number) - (read(second, key) as number)),
+        );
+        return found[0] ?? null;
+      },
       findUnique: async (args) => this.find(table, args)[0] ?? null,
       createMany: async (args) => {
         let count = 0;

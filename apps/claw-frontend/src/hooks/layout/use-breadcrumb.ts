@@ -1,5 +1,4 @@
-import { usePathname } from 'next/navigation';
-
+import { useAppPathname } from '@/hooks/common/use-app-pathname';
 import { useSidebarVisibleItems } from '@/hooks/layout/use-sidebar-visible-items';
 import { useTranslation } from '@/lib/i18n';
 import type { ResolvedCrumb, TranslateFunction } from '@/types';
@@ -10,7 +9,7 @@ import { resolveBreadcrumbTrail } from '@/utilities/topbar-title.utility';
 // Breadcrumb component can render nothing (a single crumb is just the page
 // title, already shown in the topbar, so we suppress trails of length < 2).
 export function useBreadcrumb(): ResolvedCrumb[] {
-  const pathname = usePathname();
+  const pathname = useAppPathname();
   const { items } = useSidebarVisibleItems();
   const { t }: { t: TranslateFunction } = useTranslation();
 

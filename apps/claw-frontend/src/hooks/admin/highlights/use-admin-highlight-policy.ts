@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { HIGHLIGHT_DENIED_PLATFORMS_PATH } from '@/constants/highlight-admin.constants';
 import { useAdminHighlightPolicyDraft } from '@/hooks/admin/highlights/use-admin-highlight-policy-draft';
 import { useAdminHighlightPolicySave } from '@/hooks/admin/highlights/use-admin-highlight-policy-save';
+import { usePlatformModelCatalog } from '@/hooks/admin/use-platform-model-catalog';
 import { highlightAdminRepository } from '@/repositories/highlights/highlight-admin.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { TranslateFunction } from '@/types';
@@ -33,6 +34,7 @@ export function useAdminHighlightPolicy(t: TranslateFunction): UseAdminHighlight
     queryFn: () => highlightAdminRepository.getPolicy(),
   });
   const view = query.data ?? null;
+  const modelCatalog = usePlatformModelCatalog();
   const edit = useAdminHighlightPolicyDraft(view);
   const [note, setNote] = useState('');
   const [rollbackVersion, setRollbackVersion] = useState('');
@@ -61,6 +63,7 @@ export function useAdminHighlightPolicy(t: TranslateFunction): UseAdminHighlight
     isError: query.isError,
     version: view?.version ?? null,
     config: draft?.config ?? null,
+    modelCatalog,
     globalRows:
       draft === null ? [] : withHighlightRowProblems(highlightPolicyGlobalRows(draft), problems),
     plans:

@@ -50,6 +50,12 @@ export default function HighlightsPage(): React.ReactElement {
         hasContent={page.history.jobs.length > 0}
         t={t}
       />
+      <Link
+        href={page.aboutHref}
+        className="text-primary touch:min-h-11 inline-flex w-fit items-center text-sm underline-offset-4 hover:underline"
+      >
+        {t('highlights.list.howItWorks')}
+      </Link>
       <HighlightJobList page={page} />
       <Suspense fallback={null}>
         <YoutubeConnectionCard />

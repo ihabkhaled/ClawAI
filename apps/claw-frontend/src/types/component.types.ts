@@ -959,6 +959,8 @@ export type ModelPickerListProps = {
   isMobile: boolean;
   searchPlaceholder: string;
   noResultsLabel: string;
+  /** The accessible name of the list of models. */
+  listLabel: string;
 };
 
 export type ModelPickerProps = {

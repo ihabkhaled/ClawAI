@@ -1968,6 +1968,27 @@ read `choice.message.*` without checking it: `OpenAiChatChoice.message` is optio
 - `applyAnthropicPromptCache` is applied ONLY when `promptCache` is true; the legacy
   `ENABLE_ANTHROPIC_NATIVE_PDF` body must not carry breakpoints (its usage is read as OpenAI).
 
+## Promised and model-requested search on every surface (2026-12-01, ADR-244)
+
+Detail: [service guide](../../docs/04-backend/service-guide-chat.md#promised-and-model-requested-search-on-every-surface-adr-244-2026-12-01).
+
+- **A new lab** builds its bundle with `withRunWorkspace` (one workspace per run) and sets `finishSearch: true` on
+  calls whose answer the user reads. Never on a planner, classifier or grader.
+- **A new surface outside the gateway** calls `SurfacePromisedSearchManager.offer` before its call and `finish` after,
+  with a run from `searchRunFor`. Never a second search path.
+- **A model's request is untrusted.** Any new path from model text to a search goes through `vettedRequestQuery` and
+  the run budget. A new kind of untrusted content on a turn joins `untrustedTextsOf`.
+- **A new untrusted fence** is built with `fenceUntrusted` and must keep its body from writing its own closing tag:
+  the injection checks read each fence up to exactly that tag. A new tool loop whose results do not reach the
+  context must mark its reply (`pluginCalls` or `toolTranscript`), so its model-written query is not trusted.
+- Pass only TYPED user text to `vettedRequestQuery` (never `latestUserTurnText`, which carries quotes).
+- **Forbidden web stays forbidden:** research off, no plan, or a local-only turn means no offer and no search.
+
+## Research claim statuses (2026-12-01, ADR-243 consumer)
+
+`bundle.validation` is derived from web pages: print it ONLY through `formatResearchValidationBlock` (untrusted fence,
+no angle brackets inside). Read it with `researchClaimsOf` (lenient; an older research-service sends none).
+
 ## Which addresses may be fetched, and who decides AUTO (2026-11-30, ADR-239, rule 50 §12-13)
 
 - **A model-written URL needs proof** (`utilities/research-url-provenance.utility.ts`): user text, stored research
@@ -2077,8 +2098,9 @@ chain. Log: `council: needsWeb=… depth=… answered=x/y majority=[…] languag
 `services/__tests__/harness-council.spec.ts`.
 
 **The council's plan reaches research-service (research engine B1).** A researching council fills
-`ResearchPlan.subQuestions`, `languages` and `depth` (clamped to `RESEARCH_MAX_DEPTH` = 3; L4-L5 wait for per-plan
-budgets, B8). No council: `[]`, `[]`, depth 1 for a plan with a search step, 0 otherwise. The orchestrator's search
+`ResearchPlan.subQuestions`, `languages` and `depth` (clamped to `RESEARCH_MAX_DEPTH` = 5 since plan B8, ADR-248:
+research-service applies the plan's depth cap and monthly bounds and says a lowered depth in the bundle warnings, so
+deploy research-service first; rounds stay capped at 3). No council: `[]`, `[]`, depth 1 for a plan with a search step, 0 otherwise. The orchestrator's search
 sends `queries` (sub-questions minus the primary query, `expansionQueries`), `languages` (base ISO codes: `pt-BR` →
 `pt`), `platforms` (the council's source kinds, `ResearchPlatformCategory`, at most 4; research-service searches its
 platform registry for them from depth 2), `depth`, `round`, `threadId`, and `excludeUrls` from round 2 or after a crawl (`buildResearchEngineFields`
@@ -2410,6 +2432,7 @@ answerTargets)` + `runInLocalOnlyScope`. Set in `answerRoutedMessage` (everythin
   model provider would not be.
 - **Labs** (Compare, Consensus, Escalation, the seven lab pages) obey the thread's mode since 2026-11-30 (see
   "Final chat batch").
+- **Model-requested and promised searches never run on a local-only turn** (ADR-244).
 - **Not covered:** agent (Runtime V2) runs, read-aloud, web search itself (queries go to search providers), file-service transcription at
   upload, and routing's turn-intent classifier when only the thread is local-only (routing never sees the thread mode).
 - Specs: `__tests__/local-only-review-privacy.spec.ts`, `__tests__/local-only-chokepoint.spec.ts`,

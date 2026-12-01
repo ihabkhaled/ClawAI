@@ -1,10 +1,4 @@
-import {
-  AlertCircle,
-  AlertTriangle,
-  CheckCircle2,
-  Info,
-  XCircle,
-} from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import * as React from 'react';
 
@@ -14,19 +8,19 @@ import type { AlertProps } from '@/types/component.types';
 
 // Variant → root container styling. Each entry pairs a semantic background
 // tint (low-opacity hsl token) with a matching border and a foreground tone
-// for the title row. Body copy stays on the default `text-foreground` so it
+// for the title row. In the light theme the title takes a dark shade: the bright
+// status tokens on their own tint are 2 to 3:1, below the 4.5:1 AA asks. Body copy stays on the default `text-foreground` so it
 // keeps maximum legibility on both light and dark surfaces.
 const VARIANT_CLASSES: Record<AlertVariant, string> = {
-  [AlertVariant.Default]:
-    'border-border bg-surface-panel text-foreground',
+  [AlertVariant.Default]: 'border-border bg-surface-panel text-foreground',
   [AlertVariant.Info]:
-    'border-info/30 bg-info/10 text-foreground [&_[data-alert-title]]:text-info',
+    'border-info/30 bg-info/10 text-foreground [&_[data-alert-title]]:text-blue-800 dark:[&_[data-alert-title]]:text-info',
   [AlertVariant.Success]:
-    'border-success/30 bg-success/10 text-foreground [&_[data-alert-title]]:text-success',
+    'border-success/30 bg-success/10 text-foreground [&_[data-alert-title]]:text-emerald-800 dark:[&_[data-alert-title]]:text-success',
   [AlertVariant.Warning]:
-    'border-warning/30 bg-warning/10 text-foreground [&_[data-alert-title]]:text-warning',
+    'border-warning/30 bg-warning/10 text-foreground [&_[data-alert-title]]:text-amber-800 dark:[&_[data-alert-title]]:text-warning',
   [AlertVariant.Error]:
-    'border-destructive/30 bg-destructive/10 text-foreground [&_[data-alert-title]]:text-destructive',
+    'border-destructive/30 bg-destructive/10 text-foreground [&_[data-alert-title]]:text-red-800 dark:[&_[data-alert-title]]:text-destructive',
 };
 
 // Default icon per variant. Callers can pass an explicit `icon` prop to
@@ -67,18 +61,14 @@ export function Alert({
         className,
       )}
     >
-      {showIcon ? (
-        <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-      ) : null}
+      {showIcon ? <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> : null}
       <div className="min-w-0 flex-1 space-y-1">
         {title !== undefined && title.length > 0 ? (
-          <div data-alert-title className="font-medium leading-snug">
+          <div data-alert-title className="leading-snug font-medium">
             {title}
           </div>
         ) : null}
-        {description ? (
-          <div className="text-muted-foreground">{description}</div>
-        ) : null}
+        {description ? <div className="text-muted-foreground">{description}</div> : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </div>

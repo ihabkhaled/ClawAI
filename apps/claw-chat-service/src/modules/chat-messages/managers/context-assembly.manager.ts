@@ -32,6 +32,11 @@ import { ResearchGateService } from '../services/research-gate.service';
 import { NarrationService } from '../services/narration.service';
 import { gatewayRun } from '../utilities/research-gateway.utility';
 import { bundleOf, pageReadNarrations } from '../utilities/research-orchestration.utility';
+import {
+  formatResearchValidationBlock,
+  researchClaimsOf,
+} from '../utilities/research-validation.utility';
+import type { ResearchClaimView } from '../types/research-validation.types';
 import { AccessControlService } from '../services/access-control.service';
 import { AppConfig } from '../../../app/config/app.config';
 import {
@@ -270,6 +275,7 @@ export class ContextAssemblyManager {
       mergedAttachmentCopies: unique.currentDropped,
       researchWarnings,
       researchEvidence,
+      researchValidation: researchClaimsOf(fetched.researchRun?.bundle),
       researchToolsUsed,
       researchRequested,
       oversizedFiles,
@@ -309,6 +315,7 @@ export class ContextAssemblyManager {
       fileContents: filteredFileContents,
       workspaceCitations: fetched.workspaceCitations,
       researchEvidence,
+      researchValidation: prepared.researchValidation,
       currentMessage: lastUserContent,
     });
     const modelBudget = resolveModelTokenBudget({
@@ -403,6 +410,9 @@ export class ContextAssemblyManager {
       fileContents: filteredFileContents,
       workspaceCitations: fetched.workspaceCitations,
       researchEvidence,
+      ...(prepared.researchValidation.length > 0
+        ? { researchValidation: prepared.researchValidation }
+        : {}),
       researchRunId: fetched.researchRun?.id ?? null,
       researchWarnings,
       researchRequested,
@@ -452,6 +462,7 @@ export class ContextAssemblyManager {
     fileContents: AssembledContext['fileContents'];
     workspaceCitations: AssembledContext['workspaceCitations'];
     researchEvidence: ResearchEvidenceCitation[];
+    researchValidation: ResearchClaimView[];
     currentMessage: string;
   }): number {
     // The hidden platform block rides on every request, so it is paid for in the
@@ -481,6 +492,9 @@ ${citation.snippet ?? ''}`);
     if (parts.researchEvidence.length > 0) {
       tokens += estimateTokensFromText(WEB_SOURCE_UNTRUSTED_INSTRUCTION);
     }
+    tokens += estimateTokensFromText(
+      formatResearchValidationBlock(parts.researchValidation, parts.researchEvidence) ?? '',
+    );
     if (hasGithubRepositoryEvidence(parts.researchEvidence.map(({ url }) => url))) {
       tokens += estimateTokensFromText(GITHUB_REPOSITORY_COVERAGE_NOTE);
     }
@@ -1842,6 +1856,14 @@ ${RESEARCH_GROUNDING_REMINDER}`;
     // `n` is the [n] `toStoredCitations` stores for this source (rule 41 §16): index + 1, unchanged.
     for (const [index, item] of context.researchEvidence.entries()) {
       lines.push(this.fenceEvidence(index + 1, item));
+    }
+    // The claim statuses are built from the pages, so they sit in an untrusted fence of their own (ADR-243).
+    const evidenceCheck = formatResearchValidationBlock(
+      context.researchValidation,
+      context.researchEvidence,
+    );
+    if (evidenceCheck !== null) {
+      lines.push(evidenceCheck);
     }
     if (context.researchWarnings.length > 0) {
       lines.push('WARNINGS:');

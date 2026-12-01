@@ -20,6 +20,7 @@ import {
   PrismaClient,
   HighlightStage as StoredStage,
 } from '../../../../generated/prisma';
+import { HighlightNeighbourSide } from '../../analysis/enums/highlight-neighbour-side.enum';
 import { HighlightAnalysisRepository } from '../../analysis/repositories/highlight-analysis.repository';
 import { HighlightUnitOutcomeKind } from '../../contracts/enums/highlight-unit-outcome-kind.enum';
 import { HighlightCopyRepository } from '../../copy/repositories/highlight-copy.repository';
@@ -214,7 +215,7 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
       await analysis.saveSegment(tx, jobId, segment);
       // A second write, with nothing measured, keeps the column NULL.
       await analysis.saveSegment(tx, jobId, { ...segment, pauses: null });
-      await analysis.findSegment(tx, jobId, 0);
+      await analysis.findNeighbourSegment(tx, jobId, 1, HighlightNeighbourSide.BEFORE);
       await analysis.setSegmentText(tx, jobId, 0, 'hello');
       await analysis.removeSegment(tx, jobId, 1);
       await analysis.recordTranscriptionCost(tx, jobId, {

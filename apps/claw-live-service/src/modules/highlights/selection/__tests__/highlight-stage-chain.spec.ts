@@ -205,12 +205,12 @@ afterAll(async () => {
   vi.restoreAllMocks();
 });
 
-async function seedJob(): Promise<string> {
+async function seedJob(seeing = 2, key = 'chain-1'): Promise<string> {
   const job = (await prisma['highlightJob']?.['create']?.({
     data: {
       userId: 'user-1',
       planSlug: 'pro',
-      idempotencyKey: 'chain-1',
+      idempotencyKey: key,
       requestHash: 'hash',
       sourceUrl: 'https://video.example.test/watch/1',
       sourceIdentity: 'example:1',
@@ -234,7 +234,7 @@ async function seedJob(): Promise<string> {
           position,
           provider: 'prov',
           model: `m${String(position)}`,
-          supportsVision: position < 2,
+          supportsVision: position < seeing,
         })),
       },
     },
@@ -312,4 +312,43 @@ describe('the Highlight stage chain', () => {
     expect(world.picked.filter((call) => call.stage === HighlightStage.COPY)).toHaveLength(2);
     expect(new Set(world.picked.map((call) => call.requestId)).size).toBe(world.picked.length);
   }, 60_000);
+
+  // Owner decision 2026-12-01: any picks may start a job, so the engine must finish with fewer
+  // seeing judges than the frame check needs. It then says the frames were not checked.
+  it.each([0, 1])(
+    'runs a job with %i seeing judges to COMPLETED and marks the frames unchecked',
+    async (seeing) => {
+      const before = world.picked.length;
+      const jobId = await seedJob(seeing, `chain-seeing-${String(seeing)}`);
+      const status = (): string =>
+        String(database.rows('highlightJob').find((row) => row['id'] === jobId)?.['status']);
+      const ended = ['COMPLETED', 'COMPLETED_PARTIAL', 'FAILED', 'PAUSED_CREDITS'];
+      await vi.waitFor(() => expect(ended).toContain(status()), {
+        timeout: 45_000,
+        interval: 50,
+      });
+
+      expect(status()).toBe('COMPLETED');
+      const clips = database.rows('highlightClip').filter((clip) => clip['jobId'] === jobId);
+      expect(clips).toHaveLength(2);
+      for (const clip of clips) {
+        expect(highlightStoredExplanationSchema.parse(clip['explanation'])).toMatchObject({
+          jurorCount: 3,
+          verification: 'UNAVAILABLE',
+        });
+      }
+      const judged = world.picked
+        .slice(before)
+        .filter((call) => call.stage === HighlightStage.JUDGE);
+      // A picked call carries its pick's position; `images` is only set when the pick sees.
+      const withImages = new Set(
+        judged
+          .filter((call) => (call.images?.length ?? 0) > 0)
+          .map((call) => Reflect.get(call, 'position') as number),
+      );
+      expect(judged.length).toBeGreaterThanOrEqual(3);
+      expect(withImages.size).toBe(seeing);
+    },
+    60_000,
+  );
 });

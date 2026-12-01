@@ -9,15 +9,15 @@ import {
   HIGHLIGHT_STT_COST_PREFIX,
   HIGHLIGHT_SUNG_LINE_MARK,
 } from '../constants/highlight-analysis.constants';
-import { stripHighlightClockStamps } from './highlight-clock-stamp.utility';
 import type {
   HighlightAudioChunk,
-  HighlightTranscribeUnitResult,
+  HighlightTranscribedPiece,
 } from '../types/highlight-analysis.types';
 
 /**
  * A speech-to-text answer as it may be stored: the words cleaned (speech is untrusted), the
- * language, and what the call cost the platform. An unknown cost stays unknown, never zero.
+ * language, and what the call cost the platform. An unknown cost stays unknown, never zero. Fake
+ * clock stamps are taken out later, counted over the whole chunk.
  */
 export function toHighlightTranscribeResult(
   jobId: string,
@@ -25,10 +25,8 @@ export function toHighlightTranscribeResult(
   reply: TranscribeReply,
   latencyMs: number,
   pauses: HighlightPause[] | null,
-): HighlightTranscribeUnitResult {
-  const text = reply.noSpeech
-    ? ''
-    : stripHighlightClockStamps(cleanHighlightText(reply.text, HIGHLIGHT_SEGMENT_MAX_CHARS));
+): HighlightTranscribedPiece {
+  const text = reply.noSpeech ? '' : cleanHighlightText(reply.text, HIGHLIGHT_SEGMENT_MAX_CHARS);
   return {
     seq: chunk.seq,
     startMs: chunk.startMs,

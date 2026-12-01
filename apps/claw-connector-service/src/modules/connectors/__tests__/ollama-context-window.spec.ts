@@ -116,7 +116,12 @@ describe('OllamaAdapter /api/show window fill', () => {
   });
 
   it('keeps the curated table value and never looks it up', async () => {
-    tags(['gemma4:31b']);
+    // The ollama.com list shape: capabilities are already on the entry, so nothing is left to ask.
+    httpGet.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: { models: [{ name: 'gemma4:31b', model: 'gemma4:31b', capabilities: ['completion'] }] },
+    });
 
     const models = await adapter.syncModels(CONFIG);
 

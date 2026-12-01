@@ -4,6 +4,10 @@ import type { ProviderSelectionMode } from '../../../common/enums/provider-selec
 import type { ResearchWorkflowKind } from '../../../common/enums/research-workflow-kind.enum';
 import type { AuditFinding } from './audit-finding.types';
 import type { ResearchRunStats } from './research-engine.types';
+import type { EvidenceMedia } from './media-frontier.types';
+import type { CredibilityLevel } from '../../validation/enums/credibility-level.enum';
+import type { SourceClass } from '../../validation/enums/source-class.enum';
+import type { EvidenceValidation } from '../../validation/types/validation.types';
 import type {
   EvidenceFetchReportEntry,
   EvidenceFetchSummary,
@@ -69,6 +73,14 @@ export type EvidenceItem = {
   platform?: string;
   /** Research engine (B3), additive: that platform's category. */
   platformCategory?: PlatformCategory;
+  /** Research validation (B5), additive: what kind of publisher this is and how credible. */
+  credibility?: { sourceClass: SourceClass; level: CredibilityLevel };
+  /** B5, additive: id of the item whose text this one copies; the two count once. */
+  syndicationOf?: string;
+  /** Media research (B6), additive: the page's own captions, timed; also appended to `snippet`. */
+  media?: EvidenceMedia;
+  /** Cross-site frontier (B6), additive: the read page that linked to this one. */
+  discoveredFrom?: string;
 };
 
 /** A trace entry describing a phase of the research run. */
@@ -116,6 +128,12 @@ export type EvidenceBundle = {
   fetchSummary?: EvidenceFetchSummary;
   /** Research engine B1+B2 counters; present only when the request sent an engine field. */
   stats?: ResearchRunStats;
+  /**
+   * Research validation (B5, additive): source scores, copy groups, the claim
+   * graph with evidence statuses and verbatim quotes, disagreements and a
+   * timeline. Search runs with at least one item; never on a site crawl.
+   */
+  validation?: EvidenceValidation;
 };
 
 export type BuildEvidenceInput = {

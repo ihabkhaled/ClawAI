@@ -47,6 +47,7 @@ export type FakeSeen = {
   route: FakeRoute;
   authorization: string | null;
   contentRange: string | null;
+  contentLength: string | null;
   bytes: number;
 };
 
@@ -119,6 +120,7 @@ export class FakeGoogle {
       route,
       authorization: request.headers.authorization ?? null,
       contentRange: request.headers['content-range'] ?? null,
+      contentLength: request.headers['content-length'] ?? null,
       bytes: body.length,
     });
     const fault = this.faults.get(route)?.shift();

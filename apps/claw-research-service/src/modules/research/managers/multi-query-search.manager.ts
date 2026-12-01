@@ -28,6 +28,7 @@ import {
   tagResultByHost,
 } from '../utilities/platform-plan.utility';
 import { planExpansionQueries } from '../utilities/query-expansion.utility';
+import { withContradictionQuery } from '../utilities/contradiction-query.utility';
 import { fuseQueryResults } from '../utilities/query-fusion.utility';
 import type { ExecuteResearchDto } from '../dto/execute-research.dto';
 import type { ExecuteSearchDto } from '../../search/dto/execute-search.dto';
@@ -387,7 +388,14 @@ export class MultiQuerySearchManager {
     plan: PlatformRunPlan | null,
     trace: ResearchTraceEntry[],
   ): { expansions: string[]; siteRows: PlatformRunPlan['site'] } {
-    const planned = planExpansionQueries(primary, dto.queries ?? [], state.expansionCap);
+    // B5: one counter-evidence query inside the same budget, from depth 2.
+    const planned = withContradictionQuery({
+      primary,
+      languages: dto.languages ?? [],
+      expansions: planExpansionQueries(primary, dto.queries ?? [], state.expansionCap),
+      cap: state.expansionCap,
+      depth: state.depth,
+    });
     if ((dto.queries?.length ?? 0) > 0 && state.expansionCap === 0) {
       trace.push(traceEntry('search.expansion', 'skipped', null, 'depth allows no extra queries'));
     }

@@ -130,6 +130,36 @@ describe('orchestration parity with normal chat', () => {
     it('never posts to the raw Ollama route', () => {
       expect(text).not.toContain('api/v1/ollama/generate');
     });
+
+    // ADR-227 / ADR-244: a promised or requested search is finished by the one shared pipeline.
+    it('gives its run one evidence workspace and marks its answering calls', () => {
+      expect(text).toContain('withRunWorkspace(');
+      expect(text).toContain('finishSearch: true');
+      expect(text).not.toContain('SearchContinuationManager');
+    });
+  });
+
+  it.each(COMPARE_FAMILY_MANAGERS)(
+    'compare-family manager %s finishes a promised search through the shared pipeline',
+    (name) => {
+      const text = source(`managers/${name}.manager.ts`);
+
+      expect(text).toContain('SurfacePromisedSearchManager');
+      expect(text).toContain('searchRunFor(');
+      expect(text).toContain('promisedSearch.finish(');
+      expect(text).toContain('.offer(');
+    },
+  );
+
+  it('the lab gateway finishes searches through the same manager', () => {
+    const text = source('managers/mode-execution-gateway.manager.ts');
+
+    expect(text).toContain('SurfacePromisedSearchManager');
+    expect(text).toContain('promisedSearch.finish(');
+  });
+
+  it.each(['compare-judge', 'judge-referee'])('the grader %s never finishes a search', (name) => {
+    expect(source(`managers/${name}.manager.ts`)).not.toContain('finishSearch');
   });
 
   describe.each(COMPARE_FAMILY_MANAGERS)('compare-family manager %s', (name) => {

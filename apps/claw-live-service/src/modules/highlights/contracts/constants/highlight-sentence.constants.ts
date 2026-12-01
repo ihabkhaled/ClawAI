@@ -51,6 +51,7 @@ export const HIGHLIGHT_CLOSING_MARKS: ReadonlySet<string> = new Set([
 ]);
 export const HIGHLIGHT_LETTER_OR_DIGIT_PATTERN = /[\p{L}\p{N}]/u;
 export const HIGHLIGHT_LETTER_PATTERN = /\p{L}/u;
+export const HIGHLIGHT_LOWERCASE_PATTERN = /\p{Ll}/u;
 /** The full stop after one of these, or after a single capital letter, ends no sentence. */
 export const HIGHLIGHT_ABBREVIATIONS: ReadonlySet<string> = new Set(
   'dr mr mrs ms prof sen rep gov gen col lt capt sgt st mt vs'.split(' '),
@@ -64,8 +65,8 @@ export const HIGHLIGHT_SENTENCE_MAX_PAUSES = 200;
 
 /** A pause this close to a chunk's edge is the silence before or after its words. */
 export const HIGHLIGHT_SENTENCE_EDGE_SLACK_MS = 250;
-/** A gap between two chunks this long, with a sentence ending before it, is a boundary. */
-export const HIGHLIGHT_SENTENCE_GAP_MS = 240;
+/** With at least this share of chunks holding a full stop, the transcript is punctuated. */
+export const HIGHLIGHT_PUNCTUATED_CHUNK_SHARE = 0.2;
 /** A gap between two chunks this long is a boundary whatever the text says. */
 export const HIGHLIGHT_SENTENCE_LONG_GAP_MS = 1_000;
 /** Without any measured pauses (an older transcript), only such a gap between chunks counts. */

@@ -87,6 +87,17 @@ scrape_configs:
         port: 4001
         refresh_interval: 30s
 
+  # Research: search provider and platform calls, page fetches, run counts and
+  # latency, depth limits and the estimated spend. Bounded enum labels only.
+  - job_name: claw-research
+    metrics_path: /api/v1/metrics
+    scheme: https
+    tls_config:
+      ca_file: /certs/rootCA.pem
+      server_name: research-service
+    static_configs:
+      - targets: ['research-service:4016']
+
   # Prometheus watching itself. A minute rather than 15 s on purpose: its own
   # ~1,200 series would otherwise dominate the disk this stack spends on
   # metrics, and nothing here needs 15-second resolution of the scraper.

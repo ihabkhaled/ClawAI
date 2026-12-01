@@ -178,7 +178,7 @@ export const featureAccessDe: FeatureAccessTranslation = {
     step1:
       'Erstelle oder wähle ein Projekt in der Google-Cloud-Konsole und aktiviere die YouTube Data API v3.',
     step2:
-      'Richte den OAuth-Zustimmungsbildschirm ein und füge den Bereich für YouTube-Uploads hinzu.',
+      'Richte den OAuth-Zustimmungsbildschirm ein und füge die beiden Bereiche youtube.upload und youtube.readonly hinzu.',
     step3: 'Erstelle einen OAuth-Client vom Typ Webanwendung.',
     step4: 'Trage die unten gezeigte Weiterleitungsadresse als autorisierten Redirect-URI ein.',
     step5: 'Füge hier Client-ID und Geheimnis ein, schalte die App ein und speichere.',

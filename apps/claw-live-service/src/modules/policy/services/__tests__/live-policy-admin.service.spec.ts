@@ -2,9 +2,11 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
+  ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 
+import { PlatformModelChoiceService } from '../../../model-choice/services/platform-model-choice.service';
 import { LivePolicyAdminRepository } from '../../repositories/live-policy-admin.repository';
 import { LivePolicyAdminService } from '../live-policy-admin.service';
 import { SERVER_PULL_PLATFORMS } from '../../../sources/constants/server-pull.constants';
@@ -49,7 +51,22 @@ const row = (version: number, active: boolean, config: unknown = validConfig) =>
   createdAt: new Date('2026-11-22T10:00:00Z'),
 });
 
-function build() {
+/** `isDown` is a catalog outage; otherwise only `offered` (default: whatever is asked) is real. */
+function choiceService(catalog: { isDown?: boolean; offered?: string[]; vision?: string[] }) {
+  return new PlatformModelChoiceService({
+    exposedKeys: async (picks: { provider: string; model: string }[]) =>
+      catalog.isDown === true
+        ? null
+        : new Set(
+            picks
+              .filter((pick) => catalog.offered?.includes(pick.model) ?? true)
+              .map((pick) => JSON.stringify([pick.provider, pick.model])),
+          ),
+    visionKeys: async () => (catalog.isDown === true ? null : new Set(catalog.vision ?? [])),
+  } as never);
+}
+
+function build(catalog: Parameters<typeof choiceService>[0] = {}) {
   const repository = {
     listRecent: vi.fn().mockResolvedValue([row(2, true), row(1, false)]),
     findActive: vi.fn().mockResolvedValue(row(2, true)),
@@ -63,7 +80,11 @@ function build() {
   return {
     repository,
     policy,
-    service: new LivePolicyAdminService(repository as never, policy as never),
+    service: new LivePolicyAdminService(
+      repository as never,
+      policy as never,
+      choiceService(catalog),
+    ),
   };
 }
 
@@ -164,6 +185,79 @@ describe('LivePolicyAdminService', () => {
     repository.createAndActivate.mockRejectedValue(new Error('db down'));
     await expect(service.publish('admin1', validConfig, undefined)).rejects.toThrow('db down');
     expect(policy.invalidate).not.toHaveBeenCalled();
+  });
+});
+
+describe('LivePolicyAdminService and the model chains', () => {
+  const wrongStyle = {
+    ...validConfig,
+    visionModelChain: [{ connector: 'GEMINI', model: 'gemini-3.1-flash-lite', style: 'OLLAMA' }],
+  };
+  const withSummary = (model: string) => ({
+    ...validConfig,
+    summaryModelChain: [{ connector: 'OLLAMA', model, style: 'OLLAMA' }],
+  });
+  const bodyOf = async (work: Promise<unknown>): Promise<string> => {
+    const error = await work.catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(BadRequestException);
+    return JSON.stringify((error as BadRequestException).getResponse());
+  };
+
+  it('refuses a request style its connector does not take, and writes nothing', async () => {
+    const { service, repository } = build();
+    const body = await bodyOf(service.publish('admin1', wrongStyle, undefined));
+    expect(body).toContain('LIVE_POLICY_MODEL_STYLE_MISMATCH');
+    expect(body).toContain('visionModelChain.0.style');
+    expect(repository.createAndActivate).not.toHaveBeenCalled();
+  });
+
+  it('refuses a new model the catalog does not offer', async () => {
+    const { service, repository } = build({ offered: [] });
+    const body = await bodyOf(service.publish('admin1', withSummary('made-up'), undefined));
+    expect(body).toContain('LIVE_POLICY_MODEL_UNKNOWN');
+    expect(body).toContain('summaryModelChain.0');
+    expect(repository.createAndActivate).not.toHaveBeenCalled();
+  });
+
+  it('refuses a new frame model without image input', async () => {
+    const { service } = build({ vision: [] });
+    const body = await bodyOf(
+      service.publish(
+        'admin1',
+        {
+          ...validConfig,
+          visionModelChain: [{ connector: 'OLLAMA', model: 'gemma4:31b', style: 'OLLAMA' }],
+        },
+        undefined,
+      ),
+    );
+    expect(body).toContain('LIVE_POLICY_MODEL_NOT_VISION');
+  });
+
+  it('answers 503 with a named code for a new model while the catalog is down', async () => {
+    const { service, repository } = build({ isDown: true });
+    const error = await service
+      .publish('admin1', withSummary('gpt-oss:120b'), undefined)
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ServiceUnavailableException);
+    expect((error as ServiceUnavailableException).getResponse()).toMatchObject({
+      errorCode: 'LIVE_POLICY_CATALOG_UNAVAILABLE',
+    });
+    expect(repository.createAndActivate).not.toHaveBeenCalled();
+  });
+
+  it('saves other settings, Emergency stop included, while the catalog is down', async () => {
+    const { service, repository } = build({ isDown: true });
+    await service.publish('admin1', { ...validConfig, killSwitch: true }, undefined);
+    expect(repository.createAndActivate).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not roll back to a version with a wrong style', async () => {
+    const { service, repository } = build({ isDown: true });
+    repository.findVersion.mockResolvedValue(row(1, false, wrongStyle));
+    const body = await bodyOf(service.rollback('admin1', 1, undefined));
+    expect(body).toContain('LIVE_POLICY_MODEL_STYLE_MISMATCH');
+    expect(repository.createAndActivate).not.toHaveBeenCalled();
   });
 });
 

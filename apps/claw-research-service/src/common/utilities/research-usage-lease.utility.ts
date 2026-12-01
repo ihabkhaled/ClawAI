@@ -19,6 +19,8 @@ export class ResearchUsageLease {
     private readonly userId: string,
     private readonly feature: ReservedResearchFeature,
     private readonly requestIdPrefix: string,
+    /** Told how many units were consumed (the research cost ledger, plan B8). */
+    private readonly onConsumed?: (units: number) => void,
   ) {}
 
   /** Call right before a network request. Answers its request id; throws the plan refusal. */
@@ -42,5 +44,8 @@ export class ResearchUsageLease {
     await Promise.all(
       this.held.map(async (reservationId) => this.usage.settle(reservationId, outcome)),
     );
+    if (outcome === 'CONSUME') {
+      this.onConsumed?.(this.held.length);
+    }
   }
 }

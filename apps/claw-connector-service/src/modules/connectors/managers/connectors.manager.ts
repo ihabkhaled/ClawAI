@@ -292,6 +292,7 @@ export class ConnectorsManager {
       : new OpenAICompatibleAdapter(
           toRuntimeConnectorPreset(definition),
           toProviderAuthHeader(definition),
+          definition.defaultBaseUrl ?? undefined,
         );
   }
 }

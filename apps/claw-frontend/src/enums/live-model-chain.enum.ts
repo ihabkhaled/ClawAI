@@ -5,12 +5,6 @@ export enum LiveModelChainKind {
   COUNCIL = 'councilModelChain',
 }
 
-/** How claw-live-service talks to a connector (`liveModelRefSchema.style`). */
-export enum LiveModelStyle {
-  OPENAI_COMPAT = 'OPENAI_COMPAT',
-  OLLAMA = 'OLLAMA',
-}
-
 /** One step up or down a chain. */
 export enum LiveModelChainDirection {
   UP = -1,

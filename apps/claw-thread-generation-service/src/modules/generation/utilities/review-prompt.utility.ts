@@ -1,5 +1,6 @@
 import type { Locale } from '@claw/shared-types';
 
+import { REVIEW_RESEARCH_REQUEST_NOTE } from '../constants/research-requests.constants';
 import { REVIEW_CRITERIA, REVIEW_REPLY_SHAPE } from '../constants/review-prompt.constants';
 import { REVIEW_SOURCE_NOTE } from '../constants/source-prompt.constants';
 import { ReviewerRole } from '../types/reviewer-role.enum';
@@ -37,6 +38,7 @@ export function buildReviewSystemPrompt(
           `Compare all ${String(candidateCount)} candidate drafts. Choose the strongest evidence-grounded candidate with selectedCandidateIndex, then score and review that selected draft. The author preference percentage is advisory; you make the final selection.`,
         ]
       : []),
+    REVIEW_RESEARCH_REQUEST_NOTE,
     `Return only one JSON object shaped ${REVIEW_REPLY_SHAPE} with no code fences. Keep the JSON keys exactly as shown. Do not include chain-of-thought.`,
   ].join(' ');
 }

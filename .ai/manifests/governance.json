@@ -5,7 +5,7 @@
       "file": "CLAUDE.md"
     },
     {
-      "bytes": 7009,
+      "bytes": 7058,
       "file": "CODEX.md"
     },
     {
@@ -13,7 +13,7 @@
       "file": "cursor.md"
     },
     {
-      "bytes": 6057,
+      "bytes": 6106,
       "file": "AGENTS.md"
     },
     {
@@ -182,7 +182,7 @@
       "file": "rules/20-i18n-and-user-facing-messages.md"
     },
     {
-      "bytes": 3963,
+      "bytes": 5815,
       "file": "rules/21-security-and-secrets.md"
     },
     {
@@ -298,7 +298,7 @@
       "file": "rules/49-qa-team-discipline-and-test-evidence.md"
     },
     {
-      "bytes": 17010,
+      "bytes": 18531,
       "file": "rules/50-agentic-research-loop-and-narration.md"
     },
     {
@@ -382,7 +382,15 @@
       "file": "rules/70-dependency-upgrades-only-move-up.md"
     },
     {
-      "bytes": 10665,
+      "bytes": 6035,
+      "file": "rules/71-admins-choose-models-from-the-shared-picker.md"
+    },
+    {
+      "bytes": 2907,
+      "file": "rules/72-production-images-install-from-the-lockfile.md"
+    },
+    {
+      "bytes": 11338,
       "file": "rules/README.md"
     }
   ],
@@ -460,7 +468,7 @@
       "file": "skills/add-a-media-generation-provider.md"
     },
     {
-      "bytes": 18916,
+      "bytes": 19467,
       "file": "skills/add-a-new-service.md"
     },
     {
@@ -472,11 +480,11 @@
       "file": "skills/add-a-product-tour.md"
     },
     {
-      "bytes": 2352,
+      "bytes": 2363,
       "file": "skills/add-a-service-metric.md"
     },
     {
-      "bytes": 4934,
+      "bytes": 5378,
       "file": "skills/add-a-shared-package-to-a-service.md"
     },
     {
@@ -732,7 +740,7 @@
       "file": "skills/pair-and-use-a-mobile-device-token.md"
     },
     {
-      "bytes": 6318,
+      "bytes": 6650,
       "file": "skills/propagate-a-chat-change-to-every-mode.md"
     },
     {

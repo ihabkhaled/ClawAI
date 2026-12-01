@@ -59,6 +59,13 @@ The ESLint cache and the TypeScript build info persist per workspace.
 A root-invariant change (lockfile, root config, CI, tooling) or an unavailable
 comparison base selects every workspace.
 
+`image-scan` runs once per changed production Dockerfile. Reproduce it with the same Trivy version the pinned
+action installs (0.70.0 on 2026-11-30; the job log names it). The image scan runs with `timeout: 20m`: the
+research image ships Chromium and did not finish within Trivy's 5 minute default. A finding is fixed in the image, never ignored
+([rules/72](../../rules/72-production-images-install-from-the-lockfile.md)). A change only to `package-lock.json`
+does not rebuild any image in CI, although it changes what every image installs; the weekly dependency scan and the
+production build cover that case.
+
 ## What stops a release
 
 Release runs only when `CI success` is green. A **skipped** job never fails it. Two jobs are normally skipped on a

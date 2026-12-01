@@ -23,6 +23,7 @@ import {
   liveModelChainsFromConfig,
 } from '@/utilities/live-model-chain.utility';
 import { microUsdToUsdInput, usdInputToMicroUsd } from '@/utilities/micro-usd-input.utility';
+import { platformModelRefsWithStyles } from '@/utilities/platform-model-chain.utility';
 
 const WHOLE_NUMBER_PATTERN = /^\d+$/u;
 
@@ -281,9 +282,10 @@ export function liveFormValuesToPolicy(
     sessionsPerUserPerHour: numbers.sessionsPerUserPerHour ?? base.sessionsPerUserPerHour,
     dailyBudgetMicroUsd,
     budgetSoftStopPercent: numbers.budgetSoftStopPercent ?? base.budgetSoftStopPercent,
-    summaryModelChain: [...chains[LiveModelChainKind.SUMMARY]],
-    visionModelChain: [...chains[LiveModelChainKind.VISION]],
-    councilModelChain: [...chains[LiveModelChainKind.COUNCIL]],
+    // The request style is the connector's, never what was stored (rules/71).
+    summaryModelChain: platformModelRefsWithStyles(chains[LiveModelChainKind.SUMMARY]),
+    visionModelChain: platformModelRefsWithStyles(chains[LiveModelChainKind.VISION]),
+    councilModelChain: platformModelRefsWithStyles(chains[LiveModelChainKind.COUNCIL]),
   };
   return { invalidField: null, config: withTwitchClientId(config, twitchClientId) };
 }

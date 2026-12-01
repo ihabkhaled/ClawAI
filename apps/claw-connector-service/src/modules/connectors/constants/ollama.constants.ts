@@ -11,9 +11,15 @@ export const OLLAMA_CATALOG_USER_AGENT =
 export const OLLAMA_CLOUD_TAG = 'cloud';
 export const OLLAMA_DEFAULT_TAG = 'latest';
 
-// `POST /api/show` window lookup at sync, for models the curated table has no
-// window for. Bounded on every axis so a slow or large catalog can never stall
-// or fail a sync: a lookup that does not finish leaves the window unknown.
+// What Ollama's own `capabilities` list calls image input, and the bounds that list is read within.
+export const OLLAMA_VISION_CAPABILITY = 'vision';
+export const OLLAMA_CAPABILITY_MAX_CHARS = 40;
+export const OLLAMA_CAPABILITY_MAX_ITEMS = 32;
+
+// `POST /api/show` lookup at sync, for a model the curated table has no window for,
+// or whose `/api/tags` entry lists no capabilities (a local Ollama). Bounded on every
+// axis so a slow or large catalog can never stall or fail a sync: a lookup that does
+// not finish leaves the window unknown and the stored vision flag unchanged.
 export const OLLAMA_CONTEXT_LENGTH_KEY_SUFFIX = '.context_length';
 export const OLLAMA_SHOW_CONCURRENCY = 4;
 export const OLLAMA_SHOW_TIMEOUT_MS = 5_000;

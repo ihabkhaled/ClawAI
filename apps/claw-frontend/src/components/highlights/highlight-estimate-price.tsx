@@ -1,7 +1,8 @@
 import { HighlightApprovalField } from '@/components/highlights/highlight-approval-field';
 import type { HighlightApprovalFieldProps } from '@/types/highlight-component.types';
-import { formatMicroUsd } from '@/utilities/credit.utility';
+import { highlightPriceLine } from '@/utilities/highlight-price.utility';
 import { isHighlightFullyCovered } from '@/utilities/highlight-wizard.utility';
+import { pluralText } from '@/utilities/plural-text.utility';
 
 /** What the user pays: nothing when ClawAI covers the video, else a range and their approval. */
 export function HighlightEstimatePrice({
@@ -16,13 +17,10 @@ export function HighlightEstimatePrice({
   return (
     <>
       <p className="text-lg font-semibold" data-testid="highlight-estimate-range">
-        {t('highlights.estimate.range', {
-          low: formatMicroUsd(estimate.lowMicroUsd, locale),
-          high: formatMicroUsd(estimate.highMicroUsd, locale),
-        })}
+        {highlightPriceLine(estimate, t, locale)}
       </p>
       <p className="text-muted-foreground text-xs">
-        {t('highlights.estimate.sourceMinutes', { minutes: estimate.sourceMinutes })}
+        {pluralText(t, locale, 'highlights.estimate.sourceMinutes', estimate.sourceMinutes)}
         {' · '}
         {t('highlights.estimate.renditions', { count: estimate.renditionCount })}
       </p>

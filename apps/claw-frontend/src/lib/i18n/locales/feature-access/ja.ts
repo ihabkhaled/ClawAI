@@ -170,7 +170,8 @@ export const featureAccessJa: FeatureAccessTranslation = {
     stepsTitle: 'Google Cloud での設定手順',
     step1:
       'Google Cloud コンソールでプロジェクトを作成または選択し、YouTube Data API v3 を有効にします。',
-    step2: 'OAuth 同意画面を設定し、YouTube アップロードのスコープを追加します。',
+    step2:
+      'OAuth 同意画面を設定し、2 つのスコープ youtube.upload と youtube.readonly を追加します。',
     step3: '「ウェブ アプリケーション」の OAuth クライアントを作成します。',
     step4: '下のリダイレクトアドレスを承認済みリダイレクト URI に追加します。',
     step5: 'クライアント ID とシークレットを貼り付け、アプリをオンにして保存します。',

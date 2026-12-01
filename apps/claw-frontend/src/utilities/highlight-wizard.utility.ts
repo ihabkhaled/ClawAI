@@ -14,13 +14,13 @@ import {
   HIGHLIGHT_EMPTY_FORM,
   HIGHLIGHT_EXCLUDED_MODEL_BADGES,
   HIGHLIGHT_EXCLUDED_MODEL_PROVIDERS,
+  HIGHLIGHT_FRAME_CHECK_MIN_SEEING,
 } from '@/constants/highlight-wizard.constants';
 import {
   HighlightDeclarationAnswer,
   HighlightPublishBlocker,
   HighlightWizardStep,
 } from '@/enums/highlight.enum';
-import { ModelCapabilityBadge } from '@/enums/model-capability-badge.enum';
 import type { GroupedModels } from '@/types';
 import type {
   HighlightBlockerInput,
@@ -28,6 +28,7 @@ import type {
   HighlightWizardForm,
 } from '@/types/highlight.types';
 import { toHighlightLocale } from '@/utilities/highlight-format.utility';
+import { modelSeesImages } from '@/utilities/media-capabilities.utility';
 
 export function createHighlightForm(
   config: HighlightConfigResponse,
@@ -232,10 +233,13 @@ export function countHighlightVisionPicks(
     groups.some((group) =>
       group.models.some(
         (model) =>
-          model.provider === pick.provider &&
-          model.model === pick.model &&
-          model.capabilities?.includes(ModelCapabilityBadge.Vision) === true,
+          model.provider === pick.provider && model.model === pick.model && modelSeesImages(model),
       ),
     ),
   ).length;
+}
+
+/** True when too few judges read images for the pictures to be double-checked. Never a refusal. */
+export function isHighlightFrameCheckMissing(seeingJudges: number): boolean {
+  return seeingJudges < HIGHLIGHT_FRAME_CHECK_MIN_SEEING;
 }

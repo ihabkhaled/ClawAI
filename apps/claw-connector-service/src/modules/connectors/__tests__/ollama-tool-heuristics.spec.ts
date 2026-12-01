@@ -4,7 +4,6 @@ import {
   OLLAMA_TOOL_CAPABLE_MODEL_PATTERNS,
   OLLAMA_TOOL_INCAPABLE_MODEL_PATTERNS,
 } from '../constants/ollama-tool-heuristics.constants';
-import { isOllamaMultimodalModel } from '../constants/ollama-vision-heuristics.constants';
 
 describe('ollama-tool-heuristics', () => {
   describe('pattern lists', () => {
@@ -74,15 +73,6 @@ describe('ollama-tool-heuristics', () => {
       // ordering guarantee is the point: a safety-classifier variant of a
       // tool-capable family must not inherit the capability.
       expect(isOllamaToolCapableModel('llama3.1-guard:8b')).toBe(false);
-    });
-
-    it('is independent of the vision heuristic', () => {
-      // A model can be one, both, or neither. qwen3 is tool-capable and not a
-      // vision model; llava is a vision model and not tool-capable.
-      expect(isOllamaToolCapableModel('qwen3:30b')).toBe(true);
-      expect(isOllamaMultimodalModel('qwen3:30b')).toBe(false);
-      expect(isOllamaToolCapableModel('llava:13b')).toBe(false);
-      expect(isOllamaMultimodalModel('llava:13b')).toBe(true);
     });
 
     it('is case-insensitive', () => {

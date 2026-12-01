@@ -565,6 +565,13 @@ export const queryKeys = {
     all: ['researchPlatforms'] as const,
     list: () => ['researchPlatforms', 'list'] as const,
   },
+  researchGovernance: {
+    all: ['researchGovernance'] as const,
+    settings: () => ['researchGovernance', 'settings'] as const,
+    costs: (query: { days: number; groupBy: string }) =>
+      ['researchGovernance', 'costs', query] as const,
+    health: () => ['researchGovernance', 'health'] as const,
+  },
   researchRuns: {
     all: ['researchRuns'] as const,
     list: (limit: number) => ['researchRuns', 'list', limit] as const,

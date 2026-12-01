@@ -22,6 +22,7 @@ import {
   HIGHLIGHT_COPY_RAW_TAGS_MAX_CHARS,
   HIGHLIGHT_COPY_RAW_TAGS_MAX_ITEMS,
   HIGHLIGHT_COPY_RAW_TITLE_MAX_CHARS,
+  HIGHLIGHT_COPY_SCRIPT_PATTERNS,
   HIGHLIGHT_COPY_SPACE_RUN_PATTERN,
   HIGHLIGHT_COPY_TAG_BREAKERS_PATTERN,
   HIGHLIGHT_COPY_TAG_MAX_CHARS,
@@ -95,7 +96,11 @@ function cleanTag(raw: string): string {
     .replaceAll(HIGHLIGHT_COPY_SPACE_RUN_PATTERN, ' ')
     .trim();
   // A tag too long to be a tag is dropped, never cut into something else.
-  return [...tag].length > HIGHLIGHT_COPY_TAG_MAX_CHARS ? '' : tag;
+  return [...tag].length > HIGHLIGHT_COPY_TAG_MAX_CHARS || mixesScripts(tag) ? '' : tag;
+}
+
+function mixesScripts(tag: string): boolean {
+  return HIGHLIGHT_COPY_SCRIPT_PATTERNS.filter((pattern) => pattern.test(tag)).length > 1;
 }
 
 /** One comma-separated string: no empty or repeated tag, within both ways of counting 500. */

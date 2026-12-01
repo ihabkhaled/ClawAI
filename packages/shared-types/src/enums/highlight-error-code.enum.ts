@@ -5,6 +5,14 @@ export enum HighlightErrorCode {
   HIGHLIGHT_POLICY_UNAVAILABLE = 'HIGHLIGHT_POLICY_UNAVAILABLE',
   HIGHLIGHT_POLICY_INVALID = 'HIGHLIGHT_POLICY_INVALID',
   HIGHLIGHT_POLICY_CHANGED = 'HIGHLIGHT_POLICY_CHANGED',
+  /** A saved model chain entry names a request style its connector does not take. */
+  HIGHLIGHT_POLICY_MODEL_STYLE_MISMATCH = 'HIGHLIGHT_POLICY_MODEL_STYLE_MISMATCH',
+  /** A new or changed chain entry the model catalog does not offer, or no platform client dials. */
+  HIGHLIGHT_POLICY_MODEL_UNKNOWN = 'HIGHLIGHT_POLICY_MODEL_UNKNOWN',
+  /** A new or changed entry of the frame chain that the catalog does not list as reading images. */
+  HIGHLIGHT_POLICY_MODEL_NOT_VISION = 'HIGHLIGHT_POLICY_MODEL_NOT_VISION',
+  /** The catalog could not be read, so a new or changed chain entry was not accepted (503). */
+  HIGHLIGHT_POLICY_CATALOG_UNAVAILABLE = 'HIGHLIGHT_POLICY_CATALOG_UNAVAILABLE',
   HIGHLIGHT_NOT_FOUND = 'HIGHLIGHT_NOT_FOUND',
   HIGHLIGHT_INVALID_STATE = 'HIGHLIGHT_INVALID_STATE',
   HIGHLIGHT_SETTINGS_INVALID = 'HIGHLIGHT_SETTINGS_INVALID',

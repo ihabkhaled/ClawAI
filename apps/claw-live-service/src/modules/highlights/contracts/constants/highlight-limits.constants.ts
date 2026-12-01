@@ -7,7 +7,12 @@ export const HIGHLIGHT_CLIP_MIN_MS_FLOOR = 15_000;
 export const HIGHLIGHT_CLIP_MAX_MS_CEILING = 180_000;
 export const HIGHLIGHT_PICKS_MIN = 3;
 export const HIGHLIGHT_PICKS_MAX = 5;
-export const HIGHLIGHT_VISION_PICKS_MIN = 2;
+/**
+ * No pick has to read images (owner decision 2026-12-01): clips are chosen from the speech and the
+ * platform vision chain's frame notes, and the frame check answers UNAVAILABLE with fewer than two
+ * seeing judges. An administrator may still ask for a minimum (policy `minVisionModels`).
+ */
+export const HIGHLIGHT_VISION_PICKS_MIN = 0;
 export const HIGHLIGHT_JUDGES_MIN = 2;
 
 export const HIGHLIGHT_SOURCE_URL_MAX_CHARS = 2048;

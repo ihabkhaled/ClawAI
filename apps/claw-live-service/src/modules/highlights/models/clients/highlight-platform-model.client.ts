@@ -1,5 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { HighlightModelApiStyle, type HighlightPlatformModelRef } from '@claw/shared-types';
+import {
+  HighlightModelApiStyle,
+  type HighlightPlatformModelRef,
+  platformModelApiStyleFor,
+} from '@claw/shared-types';
 import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
 
 import { AppConfig } from '../../../../app/config/app.config';
@@ -51,7 +55,9 @@ export class HighlightPlatformModelClient {
   ): Promise<HighlightPlatformOutcome | null> {
     const config = await this.configFor(ref.connector);
     if (config === null) return null;
-    const isOllama = ref.style === HighlightModelApiStyle.OLLAMA;
+    // The connector decides the request shape; the stored style only speaks for one it cannot name.
+    const isOllama =
+      (platformModelApiStyleFor(ref.connector) ?? ref.style) === HighlightModelApiStyle.OLLAMA;
     const base = this.baseUrl(ref.connector, isOllama, config.baseUrl);
     const url = `${base}${isOllama ? '/chat' : '/chat/completions'}`;
     assertSafeRequestUrl(url, declaredHost(base));

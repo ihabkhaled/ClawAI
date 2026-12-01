@@ -2,16 +2,16 @@
 
 import { ChevronDown, Lock } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
+import { useAppPathname } from '@/hooks/common/use-app-pathname';
 import { useSidebarNavItemState } from '@/hooks/layout/use-sidebar-nav-item-state';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { SidebarNavItemProps } from '@/types';
 
 export function SidebarNavItem({ item }: SidebarNavItemProps) {
-  const pathname = usePathname();
+  const pathname = useAppPathname();
   const { t } = useTranslation();
   const hasChildren = item.children !== undefined && item.children.length > 0;
   const isSelfActive = pathname === item.href;
@@ -51,7 +51,7 @@ export function SidebarNavItem({ item }: SidebarNavItemProps) {
       );
     }
     return (
-      <Link href={item.href} className={leafClass}>
+      <Link href={item.href} className={leafClass} aria-current={isSelfActive ? 'page' : undefined}>
         {activeIndicator}
         <item.icon className="h-4 w-4 shrink-0" />
         <span>{t(item.labelKey)}</span>
@@ -79,7 +79,16 @@ export function SidebarNavItem({ item }: SidebarNavItemProps) {
             <span>{t(item.labelKey)}</span>
           </span>
         ) : (
-          <Link href={item.href} className={cn(leafClass, 'flex-1')}>
+          <Link
+            href={item.href}
+            className={cn(leafClass, 'flex-1')}
+            // A group whose own address is also one of its entries leaves the mark to that entry.
+            aria-current={
+              isSelfActive && !(item.children ?? []).some((child) => child.href === item.href)
+                ? 'page'
+                : undefined
+            }
+          >
             {activeIndicator}
             <item.icon className="h-4 w-4 shrink-0" />
             <span>{t(item.labelKey)}</span>

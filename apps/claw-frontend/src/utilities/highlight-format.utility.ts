@@ -4,6 +4,7 @@ import { Locale as SharedLocale } from '@claw/shared-types';
 import { FEATURE_ERROR_MESSAGE_KEYS } from '@/constants/feature-access.constants';
 import { HIGHLIGHT_ERROR_MESSAGES } from '@/constants/highlight-error.constants';
 import { HIGHLIGHT_MODEL_KEY_PREFIX } from '@/constants/highlight.constants';
+import { PLATFORM_MODEL_ERROR_MESSAGE_KEYS } from '@/constants/platform-model.constants';
 import {
   type HighlightEnumSection,
   HighlightErrorMessage,
@@ -33,7 +34,8 @@ export function highlightBlockerKey(blocker: HighlightPublishBlocker): string {
 }
 
 export function highlightErrorMessageKey(code: string | null | undefined): string {
-  const refusal = FEATURE_ERROR_MESSAGE_KEYS.get(code ?? '');
+  const refusal =
+    FEATURE_ERROR_MESSAGE_KEYS.get(code ?? '') ?? PLATFORM_MODEL_ERROR_MESSAGE_KEYS.get(code ?? '');
   if (refusal !== undefined) {
     return refusal;
   }

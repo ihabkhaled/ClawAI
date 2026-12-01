@@ -158,6 +158,28 @@ discovery.
 
 No user, session or model label. No Grafana panel was added.
 
+## Research: providers, page reading, depth and spend (ADR-248, 2026-12-01)
+
+research-service serves `GET /api/v1/metrics` (internal only, no nginx route), scraped as `claw-research`. Dashboard:
+`infra/grafana/dashboards/claw-research.json` ("ClawAI — Research"). Labels are bounded enums; per-user and
+per-Thread cost is on the app's `/research/governance` page, never in a metric.
+
+| Metric (`claw_research_` prefix)  | Type      | Labels                          |
+| --------------------------------- | --------- | ------------------------------- |
+| `search_provider_calls_total`     | counter   | `provider`, `outcome`           |
+| `search_provider_latency_seconds` | histogram | `provider`                      |
+| `platform_calls_total`            | counter   | `api`, `outcome`                |
+| `page_fetches_total`              | counter   | `outcome`, `strategy`           |
+| `page_fetch_duration_seconds`     | histogram | `strategy`                      |
+| `runs_total`                      | counter   | `workflow`, `outcome`, `depth`  |
+| `run_duration_seconds`            | histogram | `depth`                         |
+| `depth_limited_total`             | counter   | `reason`                        |
+| `units_total`                     | counter   | `kind` (delivered calls)        |
+| `estimated_cost_micro_usd_total`  | counter   | `kind` (0 until prices are set) |
+
+`prometheus.yml` changed, so recreate `prometheus` on deploy (`scripts/deploy-prod.sh` already does for that
+directory).
+
 ## Changing the configuration
 
 `infra/prometheus/prometheus.yml` is **bind-mounted as a single file**, so a

@@ -1,4 +1,5 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
+import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
 export const highlightsAr: HighlightsLocaleTranslation = {
   nav: { highlights: 'استوديو اللقطات', adminHighlights: 'إدارة استوديو اللقطات' },
@@ -24,6 +25,7 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     spentCovered: 'تتحمل ClawAI التكلفة',
     spentNothing: 'لم يُخصم شيء من محفظتك',
     spentUnknown: 'تعذّر معرفة المبلغ المخصوم',
+    howItWorks: 'كيف يعمل استوديو اللقطات',
   },
   gate: {
     featureOff:
@@ -48,7 +50,12 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     sourceQuality: 'الجودة',
     limitSource: 'خطتك تسمح بفيديوهات حتى {minutes} دقيقة.',
     limitMonthly: 'استُخدم {used} من أصل {limit} من مهام الشهر.',
-    modelsHint: 'اختر من {min} إلى {max} من النماذج. يجب أن يرى {vision} منها على الأقل الصور.',
+    modelsHint: 'اختر من {min} إلى {max} من النماذج.',
+    modelsHintVision: 'يجب أن يرى {vision} منها على الأقل الصور.',
+    framesNotice:
+      'أقل من نموذجين من اختياراتك يرى الصور. تُختار المقاطع من الكلام ومن ملاحظات ClawAI عن الصورة، ولن تعيد نماذجك التحقق من الصور. يمكنك البدء رغم ذلك.',
+    framesNoticeUpload:
+      'يحتاج الرفع التلقائي إلى YouTube إلى فحص الصور هذا، لذلك لن يُرفع شيء تلقائيًا مع هذه الاختيارات. يمكنك رفع أي مقطع بنفسك.',
     modelsSelected: 'المختار {count} من {max}',
     modelsVisionSelected: '{count} منها ترى الصور',
     modelsSearch: 'ابحث في النماذج',
@@ -113,7 +120,15 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     loading: 'جارٍ تقدير السعر…',
     error: 'تعذّر تقدير السعر.',
     range: 'حوالي {low} إلى {high}',
-    sourceMinutes: 'مدة الفيديو: {minutes} دقيقة',
+    about: 'حوالي {amount}',
+    sourceMinutes: fillPluralForms({
+      zero: '{count} دقيقة من الفيديو',
+      one: '{count} دقيقة من الفيديو',
+      two: '{count} دقيقتان من الفيديو',
+      few: '{count} دقائق من الفيديو',
+      many: '{count} دقيقة من الفيديو',
+      other: '{count} دقيقة من الفيديو',
+    }),
     renditions: 'ملفات الفيديو: {count}',
     approveLabel: 'الحد الأقصى الذي توافق عليه (دولار)',
     approveHint: 'يتوقف العمل قبل أن تتجاوز التكلفة هذا الحد. أدخل مبلغًا بين {low} و{max}.',
@@ -271,6 +286,8 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     failedTitle: 'لم تكتمل هذه المهمة',
     partialNote:
       'المقاطع الجيدة بما يكفي: {ready} من {requested}. لا نضيف لحظات ضعيفة لإكمال العدد.',
+    framesNotChecked:
+      'لا تعيد نماذجك التحقق من الصور في هذه المهمة لأن أقل من نموذجين منها يرى الصور. تُختار المقاطع من الكلام ومن ملاحظات ClawAI عن الصورة.',
     walletCharged: 'المخصوم من محفظتك حتى الآن: {amount}',
     walletCovered: 'تتحمل ClawAI تكلفة هذا الفيديو. لا يُخصم شيء من محفظتك.',
     walletNothing: 'لم يُخصم أي شيء من محفظتك.',
@@ -325,6 +342,7 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     agreementMixed: 'اختلف الحكّام',
     boundaryHard: 'لا توجد نقطة قصّ نظيفة',
     framesDisputed: 'فحص الإطارات لم يوافق',
+    framesUnchecked: 'لم تتحقق نماذجك من الصور',
     proposedBy: 'اقترحه {count} من أصل {total} من الحكّام',
   },
   publication: {
@@ -450,9 +468,6 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     userDailyUploadCap: 'عمليات الرفع اليومية لكل مستخدم',
     visionChain: 'نماذج المنصة التي تفحص الإطارات بالترتيب',
     textChain: 'نماذج المنصة النصية بالترتيب',
-    chainConnector: 'الموصل',
-    chainModel: 'النموذج',
-    chainStyle: 'نمط الطلب',
     chainAdd: 'إضافة نموذج',
     chainRemove: 'إزالة النموذج',
     noteLabel: 'ملاحظة عن هذا التغيير (اختيارية)',

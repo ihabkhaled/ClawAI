@@ -25,6 +25,12 @@ Content already made stays manageable. `/live` and `/highlights` have no route p
 history or jobs shows them (open, download, delete, unpublish, disconnect); a hidden page with nothing says it is
 not available. `/usage` links back to hidden pages that still hold content.
 
+## Browser tests
+
+`apps/claw-frontend/tests/e2e/feature-access.spec.ts` and `admin-feature-screens.spec.ts` drive every state above
+on the local stack with throw-away accounts, with axe checks. How to run them:
+[`docs/09-testing/e2e-testing-guide.md`](../09-testing/e2e-testing-guide.md).
+
 ## Where it applies
 
 - Sidebar and mobile drawer: `SidebarItem.feature` + `applyFeatureAccess`; a locked entry carries a lock.

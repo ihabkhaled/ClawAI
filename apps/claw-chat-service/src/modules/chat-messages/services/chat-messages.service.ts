@@ -121,6 +121,7 @@ import { type MessageQuoteInput } from '../dto/quote-fields.dto';
 import { type RegenerateMessageDto } from '../dto/regenerate-message.dto';
 import { resolveRegenerateRouting } from '../utilities/regenerate-routing.utility';
 import {
+  currentLocalOnlyTurn,
   isLocalOnlyMode,
   localOnlyTurnOf,
   runInLocalOnlyScope,
@@ -160,6 +161,13 @@ import {
   SEARCH_NOT_AVAILABLE_NOTE,
 } from '../constants/search-continuation.constants';
 import { SearchContinuationManager } from '../managers/search-continuation.manager';
+import { MODEL_RESEARCH_NOTE_LIMIT } from '../constants/model-research.constants';
+import {
+  vettedRequestQuery,
+  withoutResearchAbility,
+  withoutResearchRequest,
+  withResearchAbility,
+} from '../utilities/model-research-request.utility';
 import { LongInputReaderManager } from '../managers/long-input-reader.manager';
 import { LongOutputManager } from '../managers/long-output.manager';
 import type { LongInputResult } from '../types/long-input.types';
@@ -167,6 +175,7 @@ import type {
   AnswerContext,
   ContinuedAnswer,
   PendingSearch,
+  PromisedSearchGate,
   PromisedSearchTurn,
   SearchContinuationRecord,
 } from '../types/search-continuation.types';
@@ -2190,7 +2199,7 @@ export class ChatMessagesService implements OnModuleInit {
       threadSettings,
       chronologicalMessages,
     );
-    const readContext = read.context;
+    const readContext = await this.offerModelResearch(read, thread, latestUserMetadata);
     const executed =
       read.answer ??
       (await this.chatExecutionManager.execute(
@@ -2249,7 +2258,8 @@ export class ChatMessagesService implements OnModuleInit {
     }
     const response = await this.longOutput.complete({
       response: answer.response,
-      context: answer.context,
+      // The rest of an answer is only written: it is not offered another search (ADR-244).
+      context: withoutResearchAbility(answer.context),
       payload,
       threadSettings,
       anchor: [...answer.context.threadMessages].reverse().find((m) => m.role === 'USER'),
@@ -2316,8 +2326,18 @@ export class ChatMessagesService implements OnModuleInit {
     }
     const intent = latestUserTurnText(turn.chronologicalMessages) ?? '';
     const pending = await this.searchContinuation.inspect(turn.executed, intent);
+    const finished = (): ContinuedAnswer => ({
+      ...kept,
+      response: withoutResearchRequest(kept.response, turn.context),
+    });
     if (pending === null) {
-      return kept;
+      return finished();
+    }
+    // The second call is paid like any other: none is made when the token windows have no room left for it.
+    if (
+      !(await this.accessControlService.hasTokenQuotaRoom(userId, turn.executed.inputTokens ?? 0))
+    ) {
+      return finished();
     }
     const promise = await this.storeSearchPromise(turn, pending);
     this.chatStreamService.emitSearchContinuation(turn.originalPayload.threadId);
@@ -2329,7 +2349,7 @@ export class ChatMessagesService implements OnModuleInit {
         turn.threadSettings,
         undefined,
       );
-      return { ...followUp, response };
+      return { ...followUp, response: withoutResearchRequest(response, turn.context) };
     } finally {
       if (promise !== null) {
         await this.closeSearchPromise(promise, pending);
@@ -2375,16 +2395,14 @@ export class ChatMessagesService implements OnModuleInit {
     pending: PendingSearch,
   ): Promise<AnswerContext> {
     const withoutSearch = (note: string): AnswerContext => ({
-      context: withContextSaveNote(turn.context, note),
+      context: withContextSaveNote(withoutResearchAbility(turn.context), note),
       userMetadata: turn.latestUserMetadata,
     });
-    const allowed =
-      userAllowedWeb(turn.latestUserMetadata) &&
-      (await this.accessControlService.hasResearchAccess(userId));
-    if (!allowed) {
-      return withoutSearch(SEARCH_CONTINUATION_NOTE_OFF);
+    const gate = await this.gatePromisedSearch(turn, userId, pending);
+    if ('note' in gate) {
+      return withoutSearch(gate.note);
     }
-    const run = await this.runPromisedSearch(turn, userId, intent, pending);
+    const run = await this.runPromisedSearch(turn, userId, intent, gate.pending);
     if (run === null) {
       return withoutSearch(SEARCH_CONTINUATION_NOTE_EMPTY);
     }
@@ -2413,6 +2431,38 @@ export class ChatMessagesService implements OnModuleInit {
       context: withContextSaveNote(keptFiles, SEARCH_CONTINUATION_NOTE_FOUND),
       userMetadata,
     };
+  }
+
+  /** Whether the search a model wants may run: the turn may use the web, and the request passes vetting. */
+  private async gatePromisedSearch(
+    turn: PromisedSearchTurn,
+    userId: string,
+    pending: PendingSearch,
+  ): Promise<PromisedSearchGate> {
+    // A model's own search never leaves the server on a local-only turn.
+    const allowed =
+      currentLocalOnlyTurn() === undefined &&
+      userAllowedWeb(turn.latestUserMetadata) &&
+      (await this.accessControlService.hasResearchAccess(userId));
+    if (!allowed) {
+      return { note: SEARCH_CONTINUATION_NOTE_OFF };
+    }
+    // The same vetting every surface applies: a model's request is not trusted (ADR-244). Only what the user typed
+    // proves a link or a secret: `intent` also carries quoted text.
+    const typed = [...turn.chronologicalMessages].reverse().find((m) => m.role === 'USER');
+    const query = vettedRequestQuery(
+      pending.query,
+      typed?.content ?? '',
+      turn.context,
+      turn.executed,
+    );
+    if (query === null) {
+      this.logger.warn(
+        `gatePromisedSearch: research request not searched for thread ${turn.originalPayload.threadId}`,
+      );
+      return { note: MODEL_RESEARCH_NOTE_LIMIT };
+    }
+    return { pending: { ...pending, query: pending.query === null ? null : query } };
   }
 
   private async runPromisedSearch(
@@ -2460,6 +2510,29 @@ export class ChatMessagesService implements OnModuleInit {
         userMetadata as Prisma.InputJsonValue,
       );
     }
+  }
+
+  /** The ability to ask for one more search, only for a turn that may use the web for it (ADR-244). */
+  private async offerModelResearch(
+    read: LongInputResult,
+    thread: ChatThread | null,
+    userMetadata: Record<string, unknown> | null,
+  ): Promise<AssembledContext> {
+    const { context } = read;
+    // An answer written part by part is already whole.
+    if (
+      read.answer !== null ||
+      this.searchContinuation === undefined ||
+      thread === null ||
+      currentLocalOnlyTurn() !== undefined ||
+      !userAllowedWeb(userMetadata)
+    ) {
+      return context;
+    }
+    const offered = withResearchAbility(context);
+    return offered !== context && (await this.accessControlService.hasResearchAccess(thread.userId))
+      ? offered
+      : context;
   }
 
   /** A turn that asked for research on a plan without it: the model must not invent "latest" facts. */

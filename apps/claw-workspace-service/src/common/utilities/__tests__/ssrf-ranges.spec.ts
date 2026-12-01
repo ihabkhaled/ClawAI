@@ -1,6 +1,6 @@
 import { internalHostOf } from '../internal-host.utility';
 import { guardedDownloadFetch } from '../guarded-fetch.utility';
-import { downloadHopResolution } from '../download-hop-resolution.utility';
+import { outboundResolution } from '../outbound-resolution.utility';
 import { assertSafeOutboundUrl, isPrivateOrLoopbackHost } from '../url-safety.utility';
 
 const BLOCKED_ADDRESSES = [
@@ -101,17 +101,17 @@ describe('SSRF blocked ranges (workspace-service)', () => {
 
 describe('guardedDownloadFetch redirect hop', () => {
   const GRAPH = 'https://graph.microsoft.com/v1.0';
-  const original = downloadHopResolution.resolve;
+  const original = outboundResolution.resolve;
   const fetchMock = vi.fn();
 
   beforeEach(() => {
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
-    downloadHopResolution.resolve = () => Promise.resolve(['93.184.216.34']);
+    outboundResolution.resolve = () => Promise.resolve(['93.184.216.34']);
   });
 
   afterEach(() => {
-    downloadHopResolution.resolve = original;
+    outboundResolution.resolve = original;
     vi.unstubAllGlobals();
   });
 
@@ -138,7 +138,7 @@ describe('guardedDownloadFetch redirect hop', () => {
   it.each(BLOCKED_ADDRESSES)(
     'never follows a redirect to a name resolving to %s',
     async (address) => {
-      downloadHopResolution.resolve = () => Promise.resolve(['93.184.216.34', address]);
+      outboundResolution.resolve = () => Promise.resolve(['93.184.216.34', address]);
       redirectTo('https://rebind.example.com/f');
 
       await expect(download()).rejects.toThrow(/download redirect refused/u);
@@ -154,7 +154,7 @@ describe('guardedDownloadFetch redirect hop', () => {
   });
 
   it('refuses a redirect whose name resolves to nothing', async () => {
-    downloadHopResolution.resolve = () => Promise.resolve([]);
+    outboundResolution.resolve = () => Promise.resolve([]);
     redirectTo('https://nowhere.example.com/f');
 
     await expect(download()).rejects.toThrow(/download redirect refused/u);

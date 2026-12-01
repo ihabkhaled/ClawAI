@@ -61,6 +61,38 @@ describe('pinnedFetch against a real local server', () => {
     expect(response.headers.get('location')).toBe('http://169.254.169.254/latest/meta-data');
   });
 
+  it('ignores a pooled socket another client opened to the same name', async () => {
+    const name = 'pooled.invalid';
+    const other = http.createServer((_request, reply) => reply.end('unchecked machine'));
+    await new Promise<void>((resolve) => other.listen(port, '127.0.0.2', resolve));
+    await new Promise<void>((resolve, reject) => {
+      const warm = http.request(
+        {
+          hostname: name,
+          port,
+          path: '/',
+          lookup: (_host, options, callback) => {
+            if (options.all === true) callback(null, [{ address: '127.0.0.2', family: 4 }]);
+            else callback(null, '127.0.0.2', 4);
+          },
+        },
+        (reply) => {
+          reply.resume();
+          reply.on('end', () => resolve());
+        },
+      );
+      warm.on('error', reject);
+      warm.end();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    const response = await pinnedFetch(`http://${name}:${String(port)}/`, pin, {});
+
+    await expect(response.text()).resolves.toBe('plain body');
+    other.closeAllConnections();
+    other.close();
+  });
+
   it('honours an abort signal', async () => {
     const controller = new AbortController();
     controller.abort();

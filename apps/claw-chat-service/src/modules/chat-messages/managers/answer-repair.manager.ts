@@ -17,7 +17,7 @@ import { ChatStreamService } from '../services/chat-stream.service';
 import { AdvancedModuleModelSelectionService } from '../services/advanced-module-model-selection.service';
 import { LocalModelSelectionService } from '../services/local-model-selection.service';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
-import { resolveContextTurnText } from '../utilities/attachment-only-turn.utility';
+import { withRunWorkspace } from '../utilities/surface-search-run.utility';
 import { ModeExecutionGatewayManager } from './mode-execution-gateway.manager';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
@@ -137,22 +137,21 @@ export class AnswerRepairManager {
         detail: `Analyzing original answer for ${String(repairTypes.length)} repair type(s)`,
         stageId: 'repair:draft',
       });
-      const enrichment = await this.researchEnricherManager.enrichForOrchestration({
+      const research = {
         threadId,
         mode: researchMode,
         query: originalContent,
         userToken: userToken ?? '',
         providerId: researchProviderId,
-      });
+      };
+      const enrichment = await this.researchEnricherManager.enrichForOrchestration(research);
       // One bundle: the conversation, files, memories and thread system prompt
       // the answer under repair was produced from. Without it a repair pass is
       // rewriting text it cannot check against anything.
-      const bundle = await this.buildRepairBundle(
+      const { bundle, request } = withRunWorkspace(
+        await this.buildRepairBundle(userId, threadId, routedMessageId, enrichment, fileIds),
         userId,
-        threadId,
-        routedMessageId,
-        enrichment,
-        fileIds,
+        research,
       );
       this.safeEmitStage(threadId, {
         label: 'Draft critique',
@@ -162,8 +161,7 @@ export class AnswerRepairManager {
       });
       const repairedContent = await this.callRepairLlm(
         bundle,
-        // Rule 42 §18: an attachment-only repair's request is the attachment.
-        resolveContextTurnText(originalContent, bundle.context),
+        request,
         repairTypes,
         resolvedSelection,
       );
@@ -327,6 +325,7 @@ export class AnswerRepairManager {
       ledgerContext: TokenLedgerContext.REPAIR,
       // A rewrite of an existing answer: the files are its background, read as notes.
       longIo: LongIoPolicy.NOTES,
+      finishSearch: true,
       paygCall: {
         workflow: PAYG_WORKFLOW_ANSWER_REPAIR,
         requestId: `answer-repair:repair:${randomUUID()}`,

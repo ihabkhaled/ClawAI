@@ -191,6 +191,7 @@ model ResearchRun {
   completedAt       DateTime?
 
   sources ResearchSource[]
+  claims  ResearchClaim[]
 
   @@index([userId, startedAt])
   @@index([threadId, startedAt])
@@ -228,12 +229,59 @@ model ResearchSource {
   publishedAt   DateTime?
   retrievedAt   DateTime    @default(now())
   score         Float       @default(0)
+  /// B5 validation: publisher class, credibility score 0..1 and the syndication
+  /// cluster id inside the run (copies of one text share it).
+  sourceClass        String?
+  credibilityScore   Float?
+  syndicationCluster String?
   createdAt     DateTime    @default(now())
 
   @@index([threadId, createdAt])
   @@index([runId])
   @@index([canonicalKey])
   @@map("research_sources")
+}
+
+/// One assessed claim of a run (research engine B5): a node of the claim graph.
+/// Swept with the sources after 30 days.
+model ResearchClaim {
+  id              String      @id @default(cuid())
+  runId           String
+  run             ResearchRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  userId          String
+  threadId        String?
+  /// Stable id inside the run's bundle (validation.claims[].id).
+  claimKey        String
+  text            String
+  /// EvidenceStatus: VERIFIED ... INSUFFICIENT_EVIDENCE.
+  status          String
+  explanation     String
+  supportCount    Int         @default(0)
+  contradictCount Int         @default(0)
+  createdAt       DateTime    @default(now())
+
+  evidence ResearchClaimEvidence[]
+
+  @@index([runId])
+  @@index([createdAt])
+  @@map("research_claims")
+}
+
+/// A claim graph edge: one source's verbatim sentence that supports or contradicts a claim.
+model ResearchClaimEvidence {
+  id            String        @id @default(cuid())
+  claimId       String
+  claim         ResearchClaim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  /// SUPPORTS | CONTRADICTS.
+  relation      String
+  url           String
+  quote         String
+  quoteVerified Boolean       @default(false)
+  /// Seconds into the media, for a quote from a timed transcript.
+  timestampSec  Int?
+
+  @@index([claimId])
+  @@map("research_claim_evidence")
 }
 
 // ─── Platform registry (research engine B3) ───────────────
@@ -424,4 +472,88 @@ model RuntimeCrawlConfig {
   updatedAt                DateTime @updatedAt
 
   @@map("runtime_crawl_configs")
+}
+
+// ─── Research governance (plan B8): depth caps, budgets and the cost ledger ───
+
+/// Singleton (id = 'default') DB-level research settings, edited by an admin. No
+/// .env var carries any of these.
+model ResearchGovernanceConfig {
+  id               String   @id
+  /// Depth level 5 is off until an admin switches it on (owner decision, plan §8.4).
+  level5Enabled    Boolean  @default(false)
+  /// Depth cap for a user whose plan has no row below. Never above 3: a deep level needs a plan row.
+  fallbackMaxDepth Int      @default(3)
+  /// Six `{queries, pages}` rows (depth 0-5). Null = the built-in table.
+  levelBudgets     Json?
+  /// Admin-set ESTIMATED price per call in micro-USD:
+  /// `{search: {<provider kind>: n}, platformCall, pageFetch, pageExtract}`. Null = every price 0.
+  unitCosts        Json?
+  updatedBy        String?
+  updatedAt        DateTime @updatedAt
+
+  @@map("research_governance_config")
+}
+
+/// Research limits of one billing plan. `planSlug` is chosen from the plans auth-service owns.
+model ResearchPlanLimit {
+  planSlug              String   @id
+  maxDepth              Int
+  /// Research runs at depth 4 or 5 one user may start in a UTC calendar month. 0 = none.
+  monthlyDeepRuns       Int      @default(0)
+  /// Estimated research spend per user per UTC month. Null = no money cap.
+  monthlyBudgetMicroUsd BigInt?
+  updatedBy             String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@map("research_plan_limits")
+}
+
+enum ResearchCostOrigin {
+  RUN
+  DIRECT
+}
+
+enum ResearchCostStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+/// The research cost ledger: one row per research run, plus one row per user per UTC
+/// day for calls made outside a run (direct search and fetch, runtime crawl).
+/// Counts are exact; `costMicroUsd` is an estimate from the admin's unit prices.
+/// Ids and counts only: never a query, a URL or page text.
+model ResearchCostEntry {
+  id             String             @id @default(cuid())
+  /// `run:<runId>` or `direct:<userId>:<yyyy-mm-dd>`.
+  ledgerKey      String             @unique
+  origin         ResearchCostOrigin
+  status         ResearchCostStatus @default(RUNNING)
+  userId         String
+  runId          String?
+  /// The chat thread the run answered, when the caller sent one.
+  threadId       String?
+  /// The caller's job reference (`correlationId`) when there is no chat thread: a Threads generation job.
+  jobRef         String?
+  planSlug       String?
+  requestedDepth Int?
+  effectiveDepth Int?
+  /// Counts against the plan's monthly deep-run allowance.
+  deep           Boolean            @default(false)
+  searchCalls    Int                @default(0)
+  platformCalls  Int                @default(0)
+  pageFetches    Int                @default(0)
+  pageExtracts   Int                @default(0)
+  costMicroUsd   BigInt             @default(0)
+  /// Upper estimate held against the money budget while a deep run is running.
+  heldMicroUsd   BigInt             @default(0)
+  startedAt      DateTime           @default(now())
+  completedAt    DateTime?
+
+  @@index([userId, startedAt])
+  @@index([threadId, startedAt])
+  @@index([startedAt])
+  @@map("research_cost_entries")
 }

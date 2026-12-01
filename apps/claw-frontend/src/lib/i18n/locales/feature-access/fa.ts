@@ -170,7 +170,8 @@ export const featureAccessFa: FeatureAccessTranslation = {
     policyUploadsOff: 'بارگذاری در سیاست بالا هنوز خاموش است: پس از آماده شدن برنامه روشنش کنید.',
     stepsTitle: 'مراحل تنظیم در Google Cloud',
     step1: 'در کنسول Google Cloud پروژه‌ای بسازید یا برگزینید و YouTube Data API v3 را فعال کنید.',
-    step2: 'صفحه رضایت OAuth را تنظیم و دامنه بارگذاری YouTube را اضافه کنید.',
+    step2:
+      'صفحه رضایت OAuth را تنظیم کنید و دو دامنه youtube.upload و youtube.readonly را اضافه کنید.',
     step3: 'یک کلاینت OAuth از نوع برنامه وب بسازید.',
     step4: 'نشانی بازگشت زیر را به نشانی‌های بازگشت مجاز اضافه کنید.',
     step5: 'شناسه و رمز کلاینت را اینجا بچسبانید، برنامه را روشن و ذخیره کنید.',

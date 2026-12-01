@@ -20,6 +20,10 @@
     "./connector-presets": {
       "types": "./dist/connector-presets/index.d.ts",
       "default": "./dist/connector-presets/index.js"
+    },
+    "./model-match-key": {
+      "types": "./dist/model-match-key/index.d.ts",
+      "default": "./dist/model-match-key/index.js"
     }
   },
   "scripts": {

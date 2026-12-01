@@ -203,6 +203,20 @@ The seed never touches these. Each needs an owner decision in Admin, Model Price
 | `OPENROUTER:anthropic/claude-fable-5`, `-5.1` (and `:batch`)                        | $10 / $50, STANDARD                     | same base; cached $1 and $0.25; `:batch` $5 / $25 | same                                                     | **STANDARD opens a $50 model to Free and Starter**    |
 | `OPENROUTER:anthropic/claude-fable-5.2:batch`                                       | $8 / $40 / $0.20, PREMIUM               | $4 / $20 / $0.10                                  | same                                                     | Over-priced listing row                               |
 
+## Applied by hand after the v1.261.0 deploy (2026-11-30, owner decision)
+
+21 administrator rows were published through `POST /router-models/costs` and read back from the database. Figures
+are the providers' public lists (OpenAI pricing page and OpenRouter `/api/v1/models`, read 2026-11-30).
+
+- **Anthropic:** `claude-fable-5` to $10 / $50 / $1, cache write $12.50; `claude-fable-5-1` cached $0.25, cache write
+  $12.50, STANDARD to ULTRA; `claude-fable-5-2` cache write $10, class left PREMIUM so no plan loses it.
+- **OpenAI:** cached input for `gpt-6-astra` ($1) and `gpt-6-sol` ($0.20); the over-272k tier on `gpt-6-astra`,
+  `gpt-6-sol`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6.2-astra` and `gpt-6-luna`.
+- **OpenRouter:** the Astra and Fable rows stored at $50 under STANDARD are now ULTRA, with official cached, batch,
+  alias and tier rates. ULTRA is on Pro and higher, so Free, Starter and Plus no longer get them, the same as the
+  direct `gpt-6-astra` and `claude-fable-5` rows. `claude-fable-5.2:batch` is $4 / $20 / $0.10, still PREMIUM.
+- **Still open:** `models/gemini-4-argon` and `-carbon` move to $4 / $20 / $0.20 on 2026-12-01, not before.
+
 ## Not changed: media models whose class is below their token-price band
 
 Their token rates are the **media** rates from the card (image or audio output tokens), so the price is right.

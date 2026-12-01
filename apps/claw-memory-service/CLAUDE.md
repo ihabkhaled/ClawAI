@@ -54,6 +54,8 @@ The retrieval endpoint `POST /internal/memories/retrieve` is the canonical entry
 - Limits: `MEMORY_CONTENT_MAX_CHARS` / `CONTEXT_PACK_ITEM_CONTENT_MAX_CHARS` = 250,000; JSON body limit `MEMORY_SERVICE_BODY_LIMIT` = 4 MB in `main.ts`. Frontend mirrors them in `@/constants`.
 - Chat reads packs ONLY via `POST /internal/context-packs/for-chat` (ServiceTokenGuard; `userId` in every WHERE branch; attached ids + USER-scope + THREAD-scope for the thread).
 - Soft hints (`password`, `salary`, `medical`, …) → verdict `SENSITIVE` with confidence < 1.
+- The classifier prompt's key-shaped example is put together at run time. A literal one ships in the image and
+  fails the image scan; `tools/__tests__/shipped-source-secret-shapes.test.mjs` refuses it in any workspace.
 - Auto-approve from the suggestion queue ONLY fires for verdict `NORMAL` AND confidence ≥ `memory_preferences.autoApproveThreshold` (default 0.85).
 
 ## Chat saves into an existing pack (2026-09-30, ADR-134)

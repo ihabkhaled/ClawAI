@@ -1,104 +1,116 @@
-import { HighlightModelApiStyle } from '@claw/shared-types';
+import { HIGHLIGHT_PLATFORM_CHAIN_MAX_MODELS } from '@claw/shared-types';
 import { Trash2 } from 'lucide-react';
 
+import { PlatformModelPickerField } from '@/components/admin/platform-models/platform-model-picker-field';
+import { ModelPicker } from '@/components/chat/model-picker';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { HighlightPolicyChain } from '@/enums/highlight.enum';
 import type { AdminHighlightChainProps } from '@/types/highlight-admin.types';
+import {
+  platformModelChainView,
+  platformModelRefFromValue,
+} from '@/utilities/platform-model-chain.utility';
 
-/** A chain of platform-paid models, walked in order. */
+/**
+ * A chain of platform-paid models, walked in order. Every entry is CHOSEN from the chat model list
+ * (rules/71): connector and model come from one choice and the request style from the connector.
+ */
 export function AdminHighlightModelChain({
   chain,
   titleKey,
   refs,
+  catalog,
   onChange,
   t,
 }: AdminHighlightChainProps): React.ReactElement {
-  const replace = (index: number, change: Partial<(typeof refs)[number]>): void =>
-    onChange(
-      chain,
-      refs.map((ref, position) => (position === index ? { ...ref, ...change } : ref)),
-    );
+  const offered = chain === HighlightPolicyChain.VISION ? catalog.vision : catalog.text;
+  const view = platformModelChainView(offered, refs, catalog.isKnown, {
+    group: t('platformModels.unavailableGroup'),
+    tag: t('platformModels.unavailableTag'),
+  });
   return (
-    <fieldset className="flex flex-col gap-2">
+    <fieldset
+      className="flex min-w-0 flex-col gap-2"
+      data-testid={`admin-highlight-chain-${chain}`}
+    >
       <legend className="text-sm font-semibold">{t(titleKey)}</legend>
-      {refs.map((ref, index) => (
-        // The position is the identity: a chain is an ordered list the admin edits in place.
-        <div
-          key={`${chain}-${String(index)}`}
-          className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_2fr_1fr_auto]"
-        >
-          <Input
-            name={`${chain}-connector-${String(index)}`}
-            dir="ltr"
-            aria-label={t('highlights.admin.chainConnector')}
-            value={ref.connector}
-            onChange={(event) => replace(index, { connector: event.target.value })}
+      <p className="text-muted-foreground text-xs">
+        {t(
+          chain === HighlightPolicyChain.VISION
+            ? 'platformModels.visionHint'
+            : 'platformModels.textHint',
+        )}
+      </p>
+      {!catalog.isLoading && !catalog.isKnown ? (
+        <p role="alert" className="text-destructive text-xs">
+          {t('platformModels.catalogUnknown')}
+        </p>
+      ) : null}
+      <ol className="flex flex-col gap-2">
+        {view.rows.map((row, index) => (
+          // The position is the identity: a chain is an ordered list the admin edits in place.
+          <li key={`${chain}-${String(index)}-${row.value}`} className="flex min-w-0 gap-2">
+            <span className="text-muted-foreground w-5 shrink-0 pt-2.5 text-xs tabular-nums">
+              {index + 1}.
+            </span>
+            <PlatformModelPickerField
+              id={`admin-highlight-${chain}-${String(index)}`}
+              groups={view.groups}
+              row={row}
+              isLoading={catalog.isLoading}
+              ariaLabel={t('platformModels.position', { position: index + 1 })}
+              onChange={(value) => {
+                const picked = platformModelRefFromValue(value);
+                if (picked !== null) {
+                  onChange(
+                    chain,
+                    refs.map((ref, position) => (position === index ? picked : ref)),
+                  );
+                }
+              }}
+              t={t}
+            />
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="touch:min-h-11 touch:min-w-11 shrink-0"
+              aria-label={t('highlights.admin.chainRemove')}
+              disabled={refs.length <= 1}
+              onClick={() =>
+                onChange(
+                  chain,
+                  refs.filter((_, position) => position !== index),
+                )
+              }
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+            </Button>
+          </li>
+        ))}
+      </ol>
+      {refs.length >= HIGHLIGHT_PLATFORM_CHAIN_MAX_MODELS ? null : (
+        <div className="w-full sm:max-w-sm">
+          <ModelPicker
+            id={`admin-highlight-${chain}-add`}
+            groups={offered}
+            value={null}
+            onChange={(value) => {
+              const picked = platformModelRefFromValue(value);
+              if (picked !== null) {
+                onChange(chain, [...refs, picked]);
+              }
+            }}
+            isLoading={catalog.isLoading}
+            ariaLabel={t('highlights.admin.chainAdd')}
+            placeholder={t('highlights.admin.chainAdd')}
+            loadingPlaceholder={t('chat.modelSelector.loading')}
+            emptyPlaceholder={t('chat.modelSelector.empty')}
+            searchPlaceholder={t('chat.modelSelector.search')}
+            noResultsLabel={t('chat.modelSelector.noResults')}
+            triggerClassName="touch:min-h-11"
           />
-          <Input
-            name={`${chain}-model-${String(index)}`}
-            dir="ltr"
-            aria-label={t('highlights.admin.chainModel')}
-            value={ref.model}
-            onChange={(event) => replace(index, { model: event.target.value })}
-          />
-          <Select
-            name={`${chain}-style-${String(index)}`}
-            value={ref.style}
-            onValueChange={(value) =>
-              replace(index, {
-                style:
-                  Object.values(HighlightModelApiStyle).find((style) => style === value) ??
-                  ref.style,
-              })
-            }
-          >
-            <SelectTrigger aria-label={t('highlights.admin.chainStyle')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.values(HighlightModelApiStyle).map((style) => (
-                <SelectItem key={style} value={style}>
-                  {style}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="touch:min-h-11"
-            aria-label={t('highlights.admin.chainRemove')}
-            onClick={() =>
-              onChange(
-                chain,
-                refs.filter((_, position) => position !== index),
-              )
-            }
-          >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-          </Button>
         </div>
-      ))}
-      <Button
-        variant="outline"
-        size="sm"
-        className="self-start"
-        onClick={() =>
-          onChange(chain, [
-            ...refs,
-            { connector: '', model: '', style: HighlightModelApiStyle.OPENAI_COMPAT },
-          ])
-        }
-      >
-        {t('highlights.admin.chainAdd')}
-      </Button>
+      )}
     </fieldset>
   );
 }

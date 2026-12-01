@@ -23,6 +23,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { platformModelsTh } from './platform-models/th';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
@@ -34,6 +35,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { researchGovernanceTh } from './research-governance/th';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -66,6 +68,7 @@ export const th: TranslationDictionary = {
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.th,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.th,
   featureAccess: featureAccessTh,
+  platformModels: platformModelsTh,
   workspace: {
     ai_action: {
       token_quota_exceeded: 'คุณใช้โควตาโทเคนครบแล้ว จึงไม่ได้ทำงาน AI นี้ รอรอบใหม่หรืออัปเกรดแพ็กเกจ',
@@ -411,6 +414,7 @@ export const th: TranslationDictionary = {
     workspaceWorkflows: 'ขั้นตอนการทำงาน',
     researchProviders: 'ผู้ให้บริการวิจัย',
     researchPlatforms: 'แพลตฟอร์มการค้นคว้า',
+    researchGovernance: 'งบประมาณการค้นคว้า',
     researchRuns: 'การวิจัยดำเนินการ',
     research: 'วิจัย',
     workspaceInbox: 'กล่องจดหมาย',
@@ -4821,6 +4825,7 @@ export const th: TranslationDictionary = {
   routerTrace: ROUTER_TRACE_TRANSLATIONS.th,
   narration: NARRATION_TRANSLATIONS.th,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.th,
+  researchGovernance: researchGovernanceTh,
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.th,
   pickedModel: PICKED_MODEL_TRANSLATIONS.th,
   modelScale: MODEL_SCALE_TRANSLATIONS.th,

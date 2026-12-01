@@ -7,6 +7,7 @@ import { liveAdminRepository } from '@/repositories/live/live-admin.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { UseAdminLivePolicyResult } from '@/types/live-admin.types';
 import { showToast } from '@/utilities';
+import { showPolicySaveError } from '@/utilities/platform-model-error.utility';
 import { isPolicyConflict } from '@/utilities/policy-conflict.utility';
 
 /** The versioned policy: read, save a new version, roll back to an older one (confirmed). */
@@ -35,13 +36,13 @@ export function useAdminLivePolicy(): UseAdminLivePolicyResult {
         setHasConflict(true);
         return;
       }
-      showToast.apiError(error, t('live.admin.saveError'));
+      showPolicySaveError(error, t, 'live.admin.saveError');
     },
   });
   const rollbackMutation = useMutation({
     mutationFn: liveAdminRepository.rollbackPolicy,
     onSuccess: onSaved('live.admin.rolledBack'),
-    onError: (error: Error) => showToast.apiError(error, t('live.admin.rollbackError')),
+    onError: (error: Error) => showPolicySaveError(error, t, 'live.admin.rollbackError'),
     onSettled: () => setRollbackVersion(null),
   });
   const { build, values } = form;

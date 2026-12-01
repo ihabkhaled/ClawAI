@@ -11,12 +11,17 @@ import { canonicalUrlKey } from './fetch-targets.utility';
 import type { Prisma } from '../../../generated/prisma';
 import type { EvidenceItem } from '../types/evidence-bundle.types';
 import type { PersistSourcesInput } from '../types/research-engine.types';
+import type { SourceAssessment } from '../../validation/types/validation.types';
 
 /** One `research_sources` row per bundle item; excerpt capped, hash always set. */
 export function toResearchSourceRows(
   input: PersistSourcesInput,
 ): Prisma.ResearchSourceCreateManyInput[] {
+  const assessed = new Map(
+    (input.validation?.sources ?? []).map((source) => [source.itemId, source]),
+  );
   return input.items.map((item) => ({
+    ...assessmentColumns(assessed.get(item.id)),
     runId: input.runId,
     userId: input.userId,
     threadId: input.threadId,
@@ -40,6 +45,22 @@ export function toResearchSourceRows(
   }));
 }
 
+/** The B5 columns of one source; `{}` when the run was not validated. */
+function assessmentColumns(
+  source: SourceAssessment | undefined,
+): Pick<
+  Prisma.ResearchSourceCreateManyInput,
+  'sourceClass' | 'credibilityScore' | 'syndicationCluster'
+> {
+  return source === undefined
+    ? {}
+    : {
+        sourceClass: source.sourceClass,
+        credibilityScore: source.score,
+        syndicationCluster: source.clusterId,
+      };
+}
+
 /** How the item reached the run. */
 export function discoveryOf(
   item: EvidenceItem,
@@ -50,6 +71,9 @@ export function discoveryOf(
   }
   if (context.workflow === ResearchWorkflowKind.SITE_CRAWL) {
     return ResearchSourceDiscovery.CRAWL;
+  }
+  if (item.discoveredFrom !== undefined) {
+    return ResearchSourceDiscovery.FRONTIER;
   }
   if (item.source !== 'search' && context.directKeys.has(canonicalUrlKey(item.url))) {
     return ResearchSourceDiscovery.DIRECT;

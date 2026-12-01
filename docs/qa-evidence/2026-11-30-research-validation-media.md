@@ -1,0 +1,64 @@
+# QA evidence - research-validation-media
+
+Batch: research-validation-media
+Date: 2026-11-30
+Commits: (fill in after committing)
+Verdict: PARTIAL
+
+Research engine B5 (validation and fact-checking) and part of B6 (published captions, cross-site frontier), ADR-243.
+All live checks ran on the local stack (research-service dev container, `https://claw.local`).
+
+| Lane | What                                                                    | Status         | Evidence or reason                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---- | ----------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| L01  | Unit and integration tests (only the changed files)                     | PASS           | `npx vitest run --maxWorkers=3` in claw-research-service: 125 files, 1654 tests passed. New: `validate-evidence.utility.spec.ts`, `contradiction-query.utility.spec.ts`, `media-and-frontier.utility.spec.ts`, `research-validation.manager.spec.ts` (6, real ResearchManager), `citations-internal.http.spec.ts` (4, real HTTP app). Failing-first for every rule added after live data and for the 30 s phase bound                                                                                              |
+| L02  | Typecheck, lint and build (touched workspaces)                          | PASS           | `npm run typecheck`: 0 errors. `eslint --max-warnings 0` on every file of this track: 0. `npm run build`: succeeded. `npm run lint` over the workspace also shows warnings in files this track does not own                                                                                                                                                                                                                                                                                                        |
+| L03  | Manual API test (curl) with the log line proving the branch ran         | PASS           | 6 queries over HTTPS to `POST /internal/research/runs` (depth 2): all 200 COMPLETED, log `research.validate: sources=.. claims=.. disagreements=.. ms=..`. Depth 3: trace `frontier ok 3/3 pages read, 1 reached by links`, `media.captions ok w3.org: captions read` (35 timed segments from W3C's own VTT). Citation route live: log `research.citations.verified total=3 ok=1`. Migration `20261130130000_research_claims` applied by the dev entrypoint; 253 claim rows stored after the runs                  |
+| L04  | Manual browser test (Playwright against the real UI) with screenshots   | NOT_APPLICABLE | No frontend change: every new field is additive and the notes travel in the existing `bundle.warnings`                                                                                                                                                                                                                                                                                                                                                                                                             |
+| L05  | Automation e2e (a committed or existing spec was run)                   | NOT_RUN        | No committed e2e covers research validation. The golden-set runner belongs to the evaluation track; its `baseline-b9` run was in progress (28 cases, 1 error at the time of reading) and a second concurrent paid run would have skewed it                                                                                                                                                                                                                                                                         |
+| L06  | RBAC across roles and plan tiers (admin, paid, FREE)                    | NOT_APPLICABLE | No user route or plan gate changed. The one new route is service-token only (L12). Frontier and caption reads go through `FetchService`, which meters `WEB_FETCH` as before                                                                                                                                                                                                                                                                                                                                        |
+| L07  | Device matrix (3+ widths, both orientations, RTL)                       | NOT_APPLICABLE | No UI change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| L08  | UAT (acceptance criteria walked as the user would)                      | PASS           | One real chat turn on `https://claw.local` (OLLAMA gpt-oss:20b, research AUTO, thread deleted after): research stored with `validation` (independent 19, copies 2, 10 claims, every quote verified), the copy note reached the warnings, and the answer gave 8 848.86 m with citations and called the 10 % brain claim a myth                                                                                                                                                                                      |
+| L09  | Product verification (it does what the owner asked, edge cases decided) | PASS           | B5 items all built; B6 captions and frontier built. Speech-to-text fallback NOT built (plan §6 and ADR-243 Rejected: owner decision). Decided edge cases: copies kept but counted once, denial wording caps a status at UNVERIFIED, bounds and 3x-apart figures never disagree                                                                                                                                                                                                                                     |
+| L10  | Business verification (money, limits, copy and claims match the code)   | PASS           | No new paid provider or model call. The fact-check query stays inside the depth query budget; the frontier stays inside the depth page budget; captions add at most 2 `WEB_FETCH` units per run (stated in ADR-243 and CLAUDE.md). Track live use: 15 direct research runs on local threads plus one free-model chat turn. In the research log hour read, SerpAPI never answered (31 FAILED, 56 SKIPPED, shared with other tracks), so no Google result came back for these runs; spend is far under 5 USD         |
+| L11  | Regression (neighbouring features still work)                           | PASS           | Whole research suite green including the pinning and governance tracks' specs; old-shape (thread-generation) requests keep one `execute()`, no stats, no captions, no frontier (spec); chat consumed the new bundle live (L08). Thread-generation was not run live                                                                                                                                                                                                                                                 |
+| L12  | Security (authz and IDOR, secrets, injection)                           | PASS           | Live citation route: no token 401, wrong token 401, another user's run 404, 51 citations 400, valid 200 (`VERIFIED`, `QUOTE_NOT_FOUND`, `URL_NOT_IN_EVIDENCE`). Warning notes carry no page text (spec with injected text). Links and caption tracks to IP literals, single-label, `.internal`/`.local` hosts refused (spec), `FetchService` SSRF guard still applies; YouTube and `/api/timedtext` never asked; GET-with-side-effect and token links refused. `npm run security:check`: 7 PASS, 0 FAIL, 0 SKIPPED |
+| L13  | Performance and accessibility                                           | PASS           | Validation replayed over 150 stored local runs (1672 sources): p50 6 ms, p95 49 ms; in live runs p50 12 ms, max 71 ms; 0 `validate_failed` lines. Hostile inputs (45 large sources, 300 KB broken markdown, hostile VTT) under 5 s in specs. All page phases stay inside the 30 s bound chat-service waits for (spec). No UI, so no accessibility check                                                                                                                                                            |
+| L14  | i18n (13 locales, RTL)                                                  | NOT_APPLICABLE | No UI string. The warning notes are English model-facing lines like every other research warning; claim matching handles Arabic digits, harakat and unspaced scripts (specs)                                                                                                                                                                                                                                                                                                                                       |
+| L15  | Docs, knowledge delta and GitHub gates read                             | PASS           | ADR-243, ADR index row, plan status and §9, service guide, research CLAUDE.md. Open code-scanning, Dependabot and secret-scanning alerts read by security:check: 0. CI not run: nothing pushed (lead commits)                                                                                                                                                                                                                                                                                                      |
+
+## Findings
+
+Measured before and after. "Before" is the old pipeline's own stored bundles (150 local runs, replayed offline with
+the new code): 25 runs (17 %) had delivered 34 copies as separate sources. "After": they are counted once.
+
+Found by testing and fixed in this batch:
+
+- Live false disagreements: a wall's 5 m width against the 109 m length of the ISS; Everest's 0.86 m height increase
+  against its 8,848.86 m height; "less than 8 hours" against "more than 16 hours". Fixed with the 3x rule and the
+  bound rule; each is a spec.
+- A repeated myth ("we use 10 % of our brain") came out `VERIFIED`. Denial or myth wording about the same figure now
+  caps it at `UNVERIFIED`, and every explanation says a status is about the reported figure.
+- Questions and markdown link text became claims; one point was listed several times. Fixed.
+- The first frontier and caption design could make a run outlast chat-service's 60 s wait (24 s search plus 36 s page
+  phase), which would have dropped every result. All page work now fits the one 30 s phase.
+- Disagreements left after the fixes on the 150-run replay: one real one (troy ounce "11 %" against "10 %"), seen in
+  two runs.
+
+Open, not fixed here (other tracks or later):
+
+- Captions need a live page read: the 15-minute page cache keeps no raw HTML.
+- At depth 3 and above the first wave now has 22 s instead of 30 s, and the frontier adds 4 to 11 s when it runs.
+- Consumers: chat does not yet show claim statuses or put `bundle.validation` in the evidence block;
+  thread-generation `validateCitations` does not call the new verify route.
+- The evaluation track's `baseline-b9` run started after this code was live, so it is not a "before" for B5.
+
+Found by the independent review of ADR-243 with ADR-248 (2026-12-01), reproduced by a failing spec and fixed:
+
+- A page could write into the unfenced `WARNINGS` block of the chat prompt: the `href` of a followed link keeps its line
+  breaks, and a failed fetch put it into `bundle.warnings`.
+- A caption address that redirected to a refused host still had its transcript used.
+
+## Open gaps
+
+- L05 NOT_RUN: the evaluation track compares its golden-set run after the wave is integrated; whoever commits this
+  batch reads that comparison before deploy.

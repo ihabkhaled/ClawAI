@@ -177,7 +177,8 @@ export const featureAccessEn: FeatureAccessTranslation = {
     stepsTitle: 'Setup steps in Google Cloud',
     step1:
       'Create or choose a project in the Google Cloud console and enable the YouTube Data API v3.',
-    step2: 'Set up the OAuth consent screen and add the YouTube upload scope.',
+    step2:
+      'Set up the OAuth consent screen and add two scopes: youtube.upload and youtube.readonly.',
     step3: 'Create an OAuth client of type Web application.',
     step4: 'Add the redirect address shown below as an authorised redirect URI.',
     step5: 'Paste the client id and client secret here, switch the app on and save.',

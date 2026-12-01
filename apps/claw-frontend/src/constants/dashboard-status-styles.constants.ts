@@ -9,12 +9,12 @@ export const DASHBOARD_OPERATIONAL_STATE_STYLES: Record<
   { readonly pill: string; readonly dot: string; readonly labelKey: string }
 > = {
   [DashboardOperationalState.OPERATIONAL]: {
-    pill: 'border-success/30 bg-success/10 text-success',
+    pill: 'border-success/30 bg-success/10 text-emerald-800 dark:text-success',
     dot: 'bg-success',
     labelKey: 'dashboard.allSystemsOperational',
   },
   [DashboardOperationalState.DEGRADED]: {
-    pill: 'border-warning/30 bg-warning/10 text-warning',
+    pill: 'border-warning/30 bg-warning/10 text-amber-800 dark:text-warning',
     dot: 'bg-warning',
     labelKey: 'dashboard.someSystemsDegraded',
   },
@@ -31,8 +31,10 @@ export const DASHBOARD_OPERATIONAL_STATE_STYLES: Record<
 };
 
 // Aggregated health badge color treatment. Keyed by the HealthStatus enum.
+// Light-theme status text takes a dark shade: the 600 shades and the bright status tokens are
+// 2.1 to 3.6:1 on a light card, below the 4.5:1 AA asks of 12px text.
 export const DASHBOARD_HEALTH_STATUS_BADGE_STYLES: Record<HealthStatus, string> = {
-  [HealthStatus.HEALTHY]: 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400',
-  [HealthStatus.DEGRADED]: 'border-amber-500/40 text-amber-600 dark:text-amber-400',
+  [HealthStatus.HEALTHY]: 'border-emerald-500/40 text-emerald-800 dark:text-emerald-400',
+  [HealthStatus.DEGRADED]: 'border-amber-500/40 text-amber-800 dark:text-amber-400',
   [HealthStatus.UNHEALTHY]: 'border-destructive/40 text-destructive',
 };

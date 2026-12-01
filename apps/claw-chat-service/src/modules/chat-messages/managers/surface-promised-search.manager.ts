@@ -2,6 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import { ResearchMode } from '../../../common/enums/research-mode.enum';
 import {
+  MODEL_RESEARCH_MAX_FOLLOW_UPS_PER_RUN,
+  MODEL_RESEARCH_MAX_SEARCHES_PER_RUN,
+  MODEL_RESEARCH_NOTE_LIMIT,
+  MODEL_RESEARCH_RUN_WINDOW_MS,
+} from '../constants/model-research.constants';
+import {
   SEARCH_CONTINUATION_NOTE_EMPTY,
   SEARCH_CONTINUATION_NOTE_FOUND,
   SEARCH_CONTINUATION_NOTE_OFF,
@@ -9,21 +15,32 @@ import {
 import { AccessControlService } from '../services/access-control.service';
 import type { AssembledContext } from '../types/context.types';
 import type { LlmResponse } from '../types/execution.types';
+import type { PendingSearch } from '../types/search-continuation.types';
 import type {
+  PromisedSearchFollowUp,
   SurfacePromisedSearchRequest,
   SurfacePromisedSearchRun,
 } from '../types/surface-promised-search.types';
 import { withContextSaveNote } from '../utilities/context-save-note.utility';
 import { currentLabRun, isLabRunStopped } from '../utilities/lab-run.utility';
+import { currentLocalOnlyTurn } from '../utilities/local-only-turn.utility';
+import {
+  vettedRequestQuery,
+  withoutResearchAbility,
+  withoutResearchRequest,
+  withResearchAbility,
+} from '../utilities/model-research-request.utility';
 import { injectResearchEvidenceIntoContext } from '../utilities/research-prompt.utility';
 import { ResearchEnricherManager } from './research-enricher.manager';
 import { SearchContinuationManager } from './search-continuation.manager';
 
 /**
- * Normal chat finishes a search a model only promised (ADR-227); Compare and Consensus do the same here, with their
- * own research path (rule 59). One round per answer: the promise is judged the same way, the search runs only when the
- * run was sent with research on and the plan has it, and the lane's model answers again with what was found, else
- * with an honest note. A second promise is kept as it is.
+ * Normal chat finishes a search a model only promised (ADR-227); every other surface that answers the user does the
+ * same here, with its own research path (rule 59): Compare, Consensus, Escalation and the labs. A model with web
+ * sources may also ask for one more search (ADR-244). One round per answer, and one run (all its lanes and stages)
+ * shares one evidence workspace with a bounded number of searches and extra model calls. The search runs only when the
+ * run was sent with research on, the plan has it and the turn is not local-only; research-service holds the plan's
+ * research allowance and the extra model call is metered at the chokepoint like any other.
  */
 @Injectable()
 export class SurfacePromisedSearchManager {
@@ -35,6 +52,18 @@ export class SurfacePromisedSearchManager {
     private readonly accessControl: AccessControlService,
   ) {}
 
+  /** The context of an answering call: a model may ask for more research only when this run may use the web. */
+  async offer(
+    context: AssembledContext,
+    run: SurfacePromisedSearchRun | undefined,
+  ): Promise<AssembledContext> {
+    if (run === undefined) {
+      return context;
+    }
+    const offered = withResearchAbility(context);
+    return offered === context || !(await this.webAllowed(run)) ? context : offered;
+  }
+
   async finish(request: SurfacePromisedSearchRequest): Promise<LlmResponse> {
     const { response, context, run, again } = request;
     if (isLabRunStopped(currentLabRun())) {
@@ -42,47 +71,87 @@ export class SurfacePromisedSearchManager {
     }
     const pending = await this.continuation.inspect(response, run.request);
     if (pending === null || isLabRunStopped(currentLabRun())) {
-      return response;
+      return withoutResearchRequest(response, context);
     }
-    const query = pending.query ?? run.request;
-    const allowed = await this.webAllowed(run);
-    const followUp = allowed
-      ? await this.withEvidence(context, run, query)
-      : withContextSaveNote(context, SEARCH_CONTINUATION_NOTE_OFF);
-    const answer = await again(followUp);
-    return { ...answer, promisedSearch: { query: pending.query, searched: allowed } };
+    if (run.budget.followUps >= MODEL_RESEARCH_MAX_FOLLOW_UPS_PER_RUN) {
+      this.logger.warn(`finish: follow-up limit reached for thread ${run.threadId}`);
+      return withoutResearchRequest(response, context);
+    }
+    // Taken before any await, so lanes running side by side cannot pass the limit together.
+    run.budget.followUps += 1;
+    const followUp = await this.followUp(request, pending);
+    // A Stop pressed while the search ran: no further model is called.
+    if (isLabRunStopped(currentLabRun())) {
+      return withoutResearchRequest(response, context);
+    }
+    const answer = await again(followUp.context);
+    return {
+      ...withoutResearchRequest(answer, context),
+      promisedSearch: { query: pending.query, searched: followUp.searched },
+    };
+  }
+
+  private async followUp(
+    { context: answered, run, response }: SurfacePromisedSearchRequest,
+    pending: PendingSearch,
+  ): Promise<PromisedSearchFollowUp> {
+    const plain = withoutResearchAbility(answered);
+    const refused = (note: string): PromisedSearchFollowUp => ({
+      context: withContextSaveNote(plain, note),
+      searched: false,
+    });
+    if (!(await this.webAllowed(run))) {
+      return refused(SEARCH_CONTINUATION_NOTE_OFF);
+    }
+    const query = vettedRequestQuery(pending.query, run.request, answered, response);
+    const search = query === null ? null : this.searchOnce(run, query);
+    if (search === null) {
+      this.logger.warn(`followUp: research request not searched for thread ${run.threadId}`);
+      return refused(MODEL_RESEARCH_NOTE_LIMIT);
+    }
+    const evidence = await search;
+    return {
+      context:
+        evidence.length === 0
+          ? withContextSaveNote(plain, SEARCH_CONTINUATION_NOTE_EMPTY)
+          : withContextSaveNote(
+              injectResearchEvidenceIntoContext(plain, evidence),
+              SEARCH_CONTINUATION_NOTE_FOUND,
+            ),
+      searched: true,
+    };
   }
 
   private async webAllowed(run: SurfacePromisedSearchRun): Promise<boolean> {
     const mode = run.researchMode ?? ResearchMode.NONE;
     return (
+      currentLocalOnlyTurn() === undefined &&
       mode !== ResearchMode.NONE &&
       run.userToken.length > 0 &&
       (await this.accessControl.hasResearchAccess(run.userId))
     );
   }
 
-  private async withEvidence(
-    context: AssembledContext,
-    run: SurfacePromisedSearchRun,
-    query: string,
-  ): Promise<AssembledContext> {
-    const evidence = await this.searchOnce(run, query);
-    return evidence.length === 0
-      ? withContextSaveNote(context, SEARCH_CONTINUATION_NOTE_EMPTY)
-      : withContextSaveNote(
-          injectResearchEvidenceIntoContext(context, evidence),
-          SEARCH_CONTINUATION_NOTE_FOUND,
-        );
-  }
-
-  /** The evidence block for `query`, empty when nothing was found or the search failed. */
-  private searchOnce(run: SurfacePromisedSearchRun, query: string): Promise<string> {
+  /**
+   * The evidence block for `query` from the run's shared workspace: empty when nothing was found or the search failed.
+   * Null when a new search is past the run's limit or window.
+   */
+  private searchOnce(run: SurfacePromisedSearchRun, query: string): Promise<string> | null {
     const key = query.trim().toLowerCase();
     const running = run.searches.get(key);
     if (running !== undefined) {
       return running;
     }
+    const { budget } = run;
+    const now = Date.now();
+    if (
+      budget.searches >= MODEL_RESEARCH_MAX_SEARCHES_PER_RUN ||
+      now - (budget.firstSearchAtMs ?? now) > MODEL_RESEARCH_RUN_WINDOW_MS
+    ) {
+      return null;
+    }
+    budget.searches += 1;
+    budget.firstSearchAtMs ??= now;
     const search = this.search(run, query);
     run.searches.set(key, search);
     return search;

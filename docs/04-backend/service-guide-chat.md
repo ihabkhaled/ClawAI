@@ -1499,7 +1499,7 @@ overruling a user link. No council or no answer → the single-model `RESEARCH_G
   unchanged.
 - **Plan → run.** `ResearchPlan` carries the council's `subQuestions`, `languages` (base codes), `platforms` (source
   kinds, ADR-225; research-service searches its registry for them from depth 2) and `depth` (clamped to
-  `RESEARCH_MAX_DEPTH = 3`; no council = depth 1). The search step sends `threadId`, `queries` (sub-questions minus the
+  `RESEARCH_MAX_DEPTH = 5`; research-service applies the plan's own cap and bounds, ADR-248; no council = depth 1). The search step sends `threadId`, `queries` (sub-questions minus the
   primary, capped by `RESEARCH_DEPTH_QUERY_BUDGET`, a mirror of research-service's table), `languages`, `depth`,
   `round` and `excludeUrls` (`research-request.utility.ts`). The council's `maxPages` sizes crawls only; depth sizes
   searches.
@@ -1550,6 +1550,38 @@ Decision and open gaps: [ADR-231](../13-adr/adr-231-read-it-all-write-it-all.md#
 A reply that only promises a search (or asks for an unoffered web tool) is stored as its own message, the search runs
 once when research is on and in the plan, and the model answers in a second message. Earlier files (12, videos as
 transcripts) and earlier answers' sources stay in later prompts; planning prompts state today's date.
+
+## Promised and model-requested search on every surface (ADR-244, 2026-12-01)
+
+- **Where.** Compare lanes, Consensus candidates and Escalation tiers call `SurfacePromisedSearchManager.offer` then
+  `finish`. The seven labs build their bundle with `withRunWorkspace` and set `finishSearch: true` on answering calls;
+  `ModeExecutionGatewayManager` does the rest. Never on the decompose planner, verifier check, cost classifier or any
+  judge. Normal chat keeps the two-message flow above and uses the same vetting.
+- **Ask.** A turn with web sources, research on, plan allowed and not local-only gets `MODEL_RESEARCH_ABILITY_NOTE`;
+  the model replies with only `<request_research>query</request_research>` (or a `request_research` tool call). The tag
+  is never shown: a leftover one is removed, and an answer that was only a tag reads "The model asked for more research
+  and gave no answer. Please regenerate."
+- **Bounds** (`constants/model-research.constants.ts`): one round per answer; per run 4 distinct searches, 12 extra
+  model calls, no new search 180 s after the first. Normal chat makes no extra call without token-quota room.
+- **Vetting** (`utilities/model-research-request.utility.ts`): a source naming the ability or carrying tool-call markup
+  disables it; a copied query of six or more words is refused (memories, context packs and other-chat excerpts count as
+  sources); links, domains, `site:` filters, emails and secret-like tokens the user did not type are removed (quoted
+  text proves nothing); 200 characters at most, cut between words. A fence is read up to its own closing tag. After a
+  call that ran plugin or web tools, only the user's own words are searched.
+- **Stop:** a Stop during the follow-up search makes no second model call.
+- Specs: `surface-promised-search.manager.spec.ts`, `model-research-request.utility.spec.ts`,
+  `model-research-review.spec.ts`,
+  `search-continuation-turn.spec.ts`, `mode-execution-gateway.manager.spec.ts`, `orchestration-parity.spec.ts`.
+  Decision: [ADR-244](../13-adr/adr-244-model-requested-research-is-bounded-and-vetted-by-code.md).
+
+## Claim statuses in the research block (ADR-243 consumer, 2026-12-01)
+
+`researchClaimsOf` reads `bundle.validation.claims` leniently (absent from an older research-service: nothing
+changes). `formatResearchBlock` prints them after the sources as fixed platform text plus a
+`<research_validation trust="untrusted">` fence: status, claim, the `[n]` that support or disagree, explanation; at
+most 8 claims, angle brackets removed so nothing can close the fence. The tokens are counted in the system overhead,
+`mergeResearchRuns` keeps both rounds' claims, and the text is part of the ADR-244 injection scan. Only run-based
+research carries validation; the lab search path does not.
 
 ## Whole-context awareness (ADR-226, 2026-11-28)
 

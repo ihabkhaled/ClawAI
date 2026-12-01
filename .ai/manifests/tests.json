@@ -18,11 +18,11 @@
     },
     "@claw/shared-types": {
       "runner": "vitest",
-      "testFiles": 10
+      "testFiles": 11
     },
     "@claw/shared-utilities": {
       "runner": "vitest",
-      "testFiles": 62
+      "testFiles": 66
     },
     "claw-agent-service": {
       "runner": "vitest",
@@ -38,7 +38,7 @@
     },
     "claw-chat-service": {
       "runner": "vitest",
-      "testFiles": 429
+      "testFiles": 433
     },
     "claw-client-logs-service": {
       "runner": "vitest",
@@ -46,7 +46,7 @@
     },
     "claw-connector-service": {
       "runner": "vitest",
-      "testFiles": 71
+      "testFiles": 73
     },
     "claw-file-generation-service": {
       "runner": "vitest",
@@ -58,7 +58,7 @@
     },
     "claw-frontend": {
       "runner": "vitest",
-      "testFiles": 1167
+      "testFiles": 1191
     },
     "claw-health-service": {
       "runner": "vitest",
@@ -66,11 +66,11 @@
     },
     "claw-image-service": {
       "runner": "vitest",
-      "testFiles": 60
+      "testFiles": 61
     },
     "claw-live-service": {
       "runner": "vitest",
-      "testFiles": 201
+      "testFiles": 206
     },
     "claw-llamacpp-service": {
       "runner": "vitest",
@@ -94,7 +94,7 @@
     },
     "claw-research-service": {
       "runner": "vitest",
-      "testFiles": 115
+      "testFiles": 127
     },
     "claw-routing-service": {
       "runner": "vitest",
@@ -106,7 +106,7 @@
     },
     "claw-thread-generation-service": {
       "runner": "vitest",
-      "testFiles": 110
+      "testFiles": 112
     },
     "claw-threads-service": {
       "runner": "vitest",
@@ -114,9 +114,9 @@
     },
     "claw-workspace-service": {
       "runner": "vitest",
-      "testFiles": 126
+      "testFiles": 127
     }
   },
   "generated": true,
-  "total": 3555
+  "total": 3611
 }

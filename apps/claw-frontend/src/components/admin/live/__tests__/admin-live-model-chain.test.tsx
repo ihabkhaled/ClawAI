@@ -4,8 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { AdminLiveModelChain } from '@/components/admin/live/admin-live-model-chain';
 import { LIVE_MODEL_CHAIN_EDITORS } from '@/constants/live-model-chain.constants';
 import { LiveModelChainDirection, LiveModelChainKind } from '@/enums/live-model-chain.enum';
-import type { ModelPickerGroup } from '@/types/component.types';
+import { ModelCapabilityBadge } from '@/enums/model-capability-badge.enum';
+import type { GroupedModels } from '@/types/component.types';
 import type { LiveModelChainEditorOption, LiveModelRef } from '@/types/live-admin.types';
+import { platformModelCatalog } from '@/utilities/platform-model-chain.utility';
 
 vi.mock('@/lib/i18n/use-translation', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -17,23 +19,28 @@ const t = (key: string, params?: Record<string, string | number>): string =>
 const gemma = { connector: 'OLLAMA', model: 'gemma4:31b', style: 'OLLAMA' };
 const gemini = { connector: 'GEMINI', model: 'gemini-3.1-flash-lite', style: 'OPENAI_COMPAT' };
 
-const GROUPS: ModelPickerGroup[] = [
+const GROUPED: GroupedModels[] = [
   {
-    key: 'GEMINI',
+    provider: 'GEMINI',
     label: 'Google Gemini',
-    options: [{ value: 'GEMINI::gemini-3.1-flash-lite', label: 'Gemini Flash Lite' }],
-  },
-  {
-    key: 'OLLAMA',
-    label: 'Ollama (Connector)',
-    options: [{ value: 'OLLAMA::gemma4:31b', label: 'Gemma 4 31B' }],
-  },
-  {
-    key: 'OPENAI',
-    label: 'OpenAI',
-    options: [
-      { value: 'OPENAI::gpt-5', label: 'GPT 5', isLocked: true, lockedLabel: 'Not for Live' },
+    models: [
+      {
+        provider: 'GEMINI',
+        model: 'gemini-3.1-flash-lite',
+        displayName: 'Gemini Flash Lite',
+        capabilities: [ModelCapabilityBadge.Vision],
+      },
     ],
+  },
+  {
+    provider: 'OLLAMA',
+    label: 'Ollama (Connector)',
+    models: [{ provider: 'OLLAMA', model: 'gemma4:31b', displayName: 'Gemma 4 31B' }],
+  },
+  {
+    provider: 'OPENAI',
+    label: 'OpenAI',
+    models: [{ provider: 'OPENAI', model: 'gpt-5', displayName: 'GPT 5' }],
   },
 ];
 
@@ -56,8 +63,7 @@ function renderChain(kind: LiveModelChainKind, chain: LiveModelRef[], invalid = 
     <AdminLiveModelChain
       editor={editor(kind)}
       chain={chain}
-      groups={GROUPS}
-      isLoading={false}
+      catalog={platformModelCatalog(GROUPED, false)}
       invalid={invalid}
       t={t}
       actions={actions}
@@ -78,20 +84,32 @@ describe('AdminLiveModelChain', () => {
     );
   });
 
-  it('opens the chat model catalogue and picks a model; an unsupported one is refused', () => {
-    const actions = renderChain(LiveModelChainKind.VISION, [gemini]);
+  it('opens the chat model catalogue and offers only what the platform can call', () => {
+    const actions = renderChain(LiveModelChainKind.SUMMARY, [gemini]);
     fireEvent.click(screen.getByRole('combobox', { name: 'live.admin.modelPosition 1' }));
-    expect(screen.getByText('Google Gemini')).toBeInTheDocument();
     expect(screen.getByText('Ollama (Connector)')).toBeInTheDocument();
-    expect(screen.getByText('Not for Live')).toBeInTheDocument();
-    fireEvent.click(screen.getByText('GPT 5'));
-    expect(actions.setChainModel).not.toHaveBeenCalled();
+    expect(screen.queryByText('GPT 5')).not.toBeInTheDocument();
     fireEvent.click(screen.getByText('Gemma 4 31B'));
     expect(actions.setChainModel).toHaveBeenCalledWith(
-      LiveModelChainKind.VISION,
+      LiveModelChainKind.SUMMARY,
       0,
       'OLLAMA::gemma4:31b',
     );
+  });
+
+  it('offers only image-capable models to the frame chain', () => {
+    renderChain(LiveModelChainKind.VISION, [gemini]);
+    fireEvent.click(screen.getByRole('combobox', { name: 'live.admin.modelPosition 1' }));
+    expect(screen.queryByText('Gemma 4 31B')).not.toBeInTheDocument();
+  });
+
+  it('keeps a saved model that is no longer offered and says so', () => {
+    const actions = renderChain(LiveModelChainKind.VISION, [gemma]);
+    expect(screen.getByRole('combobox', { name: 'live.admin.modelPosition 1' })).toHaveTextContent(
+      'gemma4:31b',
+    );
+    expect(screen.getByText('platformModels.unavailableNote')).toBeInTheDocument();
+    expect(actions.setChainModel).not.toHaveBeenCalled();
   });
 
   it('moves and removes rows; the ends are disabled', () => {

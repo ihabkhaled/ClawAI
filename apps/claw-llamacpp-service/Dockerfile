@@ -10,34 +10,61 @@ RUN node -e "const[a,b,c]=process.versions.node.split('.').map(Number),f={22:[23
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app/apps/claw-llamacpp-service
 
-FROM base AS deps
-COPY package.json /app/package.json
-COPY tools/typescript/ /app/tools/typescript/
-COPY .npmrc /app/.npmrc
-COPY packages/ /app/packages/
-COPY apps/claw-llamacpp-service/package.json ./package.json
-RUN cd /app && npm install --ignore-scripts --legacy-peer-deps && cd /app/apps/claw-llamacpp-service && npm install --ignore-scripts --legacy-peer-deps 2>/dev/null || true
-# The root declares the compiler as an ALIAS (typescript7 -> npm:typescript).
-# npm does not install an aliased package's platform optionalDependencies, so
-# @typescript/typescript-<platform> never lands on disk and every shared-package
-# build dies with "Unable to resolve @typescript/typescript-linux-x64".
-#
-# CI does not hit this because it installs from package-lock.json, which does
-# record the binaries; these images install without the lock. The version is
-# read back from the resolved compiler so it can never drift from it.
-RUN cd /app && npm install --ignore-scripts --legacy-peer-deps --no-save \
-  "@typescript/typescript-linux-x64@$(node -p "require('/app/node_modules/typescript7/package.json').version")"
+# Every dependency comes from the committed lockfile (`npm ci`), for this service and the shared
+# packages it builds. Only manifests are copied here, so a source change reinstalls nothing.
+# `prod-deps` is the tree the image ships; `deps` adds the build tools (ADR-246).
+FROM base AS manifests
+WORKDIR /app
+COPY package.json package-lock.json .npmrc ./
+COPY packages/shared-auth/package.json packages/shared-auth/
+COPY packages/shared-constants/package.json packages/shared-constants/
+COPY packages/shared-entitlements/package.json packages/shared-entitlements/
+COPY packages/shared-rabbitmq/package.json packages/shared-rabbitmq/
+COPY packages/shared-types/package.json packages/shared-types/
+COPY packages/shared-utilities/package.json packages/shared-utilities/
+COPY apps/claw-llamacpp-service/package.json apps/claw-llamacpp-service/
+
+FROM manifests AS deps
+RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
+  npm ci --ignore-scripts --no-audit --no-fund --include-workspace-root \
+    --workspace=claw-llamacpp-service \
+    --workspace=packages/shared-auth \
+    --workspace=packages/shared-constants \
+    --workspace=packages/shared-entitlements \
+    --workspace=packages/shared-rabbitmq \
+    --workspace=packages/shared-types \
+    --workspace=packages/shared-utilities
+
+FROM manifests AS prod-deps
+RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
+  npm ci --omit=dev --ignore-scripts --no-audit --no-fund --include-workspace-root \
+    --workspace=claw-llamacpp-service \
+    --workspace=packages/shared-auth \
+    --workspace=packages/shared-constants \
+    --workspace=packages/shared-entitlements \
+    --workspace=packages/shared-rabbitmq \
+    --workspace=packages/shared-types \
+    --workspace=packages/shared-utilities
+# --ignore-scripts skips Prisma's download, and the runtime user must never have to fetch an engine.
+RUN node node_modules/@prisma/engines/scripts/postinstall.js \
+  && ls node_modules/@prisma/engines/schema-engine-* >/dev/null
+# Holds anything npm could not hoist to the root; usually empty.
+RUN mkdir -p apps/claw-llamacpp-service/node_modules
 
 FROM base AS builder
 COPY --from=deps /app /app
+COPY tools/typescript/ /app/tools/typescript/
+COPY packages/ /app/packages/
 COPY apps/claw-llamacpp-service/ .
+# A dist/ from the build host must never reach the image: every package is compiled here.
+RUN rm -rf /app/packages/*/dist /app/packages/*/*.tsbuildinfo
 RUN cd /app/packages/shared-constants && npm run build \
  && cd /app/packages/shared-types && npm run build \
  && cd /app/packages/shared-utilities && npm run build \
  && cd /app/packages/shared-rabbitmq && npm run build \
  && cd /app/packages/shared-auth && npm run build \
  && cd /app/packages/shared-entitlements && npm run build
-RUN npx prisma generate
+RUN npx --no-install prisma generate
 RUN npm run build
 RUN mkdir -p dist/generated && cp -r src/generated/prisma dist/generated/prisma
 RUN cp -r src/generated dist/generated 2>/dev/null || true
@@ -45,13 +72,17 @@ RUN cp -r src/generated dist/generated 2>/dev/null || true
 # Final stage MUST also be Debian-glibc so the downloaded llama-server can run.
 # Runtime apt deps are the same set the dev image needs to extract release
 # archives + dlopen the OpenMP runtime.
+# These hold build tools only. Anything the runtime needs comes from prod-deps.
+RUN rm -rf /app/packages/*/node_modules
+
 FROM node:26-bookworm-slim AS runner
 RUN node -e "const[a,b,c]=process.versions.node.split('.').map(Number),f={22:[23,4],24:[22,1],26:[12,1]}[a];if(!(a>26||f&&(b>f[0]||b===f[0]&&c>=f[1]))){console.error('Node '+process.version+' is below the CVE-2026-111497 floor');process.exit(1)}"
 # util-linux gives us `runuser` which the entrypoint uses to drop privileges
 # from root to nestjs after fixing volume ownership. Pre-installed on
 # bookworm-slim base; explicit `apt-get install util-linux` is belt-and-
 # suspenders so future base-image slimming doesn't break the entrypoint.
-RUN apt-get update \
+# The server runs `node` only. npm carries its own libraries, which fail the image scan (ADR-246).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
   && apt-get install -y --no-install-recommends \
        openssl \
        curl \
@@ -63,7 +94,8 @@ RUN apt-get update \
        util-linux \
        libvulkan1 \
        mesa-vulkan-drivers \
-  && rm -rf /var/lib/apt/lists/*
+  && rm -rf /var/lib/apt/lists/* \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 # libvulkan1 + mesa-vulkan-drivers let the Linux Vulkan llama-server build
 # load NVIDIA / AMD Vulkan ICDs at runtime. On NVIDIA hosts the ICD is
 # mounted by nvidia-container-toolkit when NVIDIA_DRIVER_CAPABILITIES
@@ -79,16 +111,22 @@ RUN mkdir -p /var/lib/claw/llamacpp/bin /var/lib/claw/llamacpp/models \
              /var/lib/claw/llamacpp/tmp /var/lib/claw/llamacpp/cache \
   && chown -R nestjs:nestjs /var/lib/claw
 COPY --from=builder /app/apps/claw-llamacpp-service/dist ./dist
-COPY --from=builder /app/node_modules ./node_modules
+COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=prod-deps /app/apps/claw-llamacpp-service/node_modules ./dist/node_modules
 COPY --from=builder /app/apps/claw-llamacpp-service/package.json ./package.json
 COPY --from=builder /app/apps/claw-llamacpp-service/prisma ./prisma
 COPY --from=builder /app/apps/claw-llamacpp-service/prisma.config.ts ./prisma.config.ts
+COPY --from=prod-deps /app/packages /app/packages
 COPY --from=builder /app/packages /app/packages
+# Fails the build if any shipped import (lazy ones too) has no package in this production-only tree.
+RUN --mount=type=bind,source=tools/docker/verify-runtime-imports.mjs,target=/tmp/verify-runtime-imports.mjs \
+  node /tmp/verify-runtime-imports.mjs /app/dist /app/packages /app/prisma
 COPY scripts/docker-entrypoint.prod.sh /app/docker-entrypoint.prod.sh
 COPY apps/claw-llamacpp-service/docker-entrypoint.prod.sh /app/docker-entrypoint.llamacpp.sh
 RUN chmod +x /app/docker-entrypoint.prod.sh /app/docker-entrypoint.llamacpp.sh
-# Stay root here — the llamacpp wrapper entrypoint chowns the data volume
-# (which docker creates as root) and then exec's runuser to drop to nestjs
-# before NestJS boots. See docker-entrypoint.prod.sh for the full rationale.
+# The image never runs the server as root. A data volume left root-owned needs one repair: production
+# compose starts this service as `user: '0:0'`, and the entrypoint fixes the ownership, then drops to
+# nestjs with runuser before NestJS boots. Started any other way it is nestjs from the first line.
+USER nestjs
 EXPOSE 4017
 CMD ["sh", "/app/docker-entrypoint.llamacpp.sh"]

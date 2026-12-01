@@ -1,7 +1,8 @@
 import { Logger } from '@nestjs/common';
-import { assertSafeRequestUrl } from '@claw/shared-utilities';
+import { assertSafeRequestUrl, isPlatformChosenHost } from '@claw/shared-utilities';
 import { DEFAULT_HTTP_TIMEOUT_MS } from '../constants';
 import { type HttpRequestOptions, type HttpResponse } from '../types';
+import { outboundResolution, outboundTransport } from '../constants/outbound.constants';
 
 const logger = new Logger('HttpUtility');
 
@@ -20,6 +21,22 @@ function parseJsonBody<T>(url: string, status: number, bodyText: string): T {
   }
 }
 
+/**
+ * Where a connector request is sent from (ADR-245). A `*_URL` host of this deployment (local
+ * Ollama, an internal service) is the platform's own choice and keeps the ordinary client.
+ * Any other base was typed into a connector or a provider definition: it is resolved, checked
+ * and pinned. A connector's own base may be private on purpose, never cloud metadata;
+ * `publicOnly` (a provider definition's base) admits public addresses alone.
+ */
+function send(url: URL, init: RequestInit, publicOnly: boolean): Promise<Response> {
+  return !publicOnly && isPlatformChosenHost(url)
+    ? fetch(url, init)
+    : outboundTransport.pinned(url, init, {
+        allowPrivate: !publicOnly,
+        resolve: outboundResolution.resolve,
+      });
+}
+
 // `async` on all three of these is load-bearing: `assertSafeRequestUrl` throws
 // synchronously, and callers await the returned promise. Without it a refused
 // URL would escape past every `try`/`catch` around the await.
@@ -36,14 +53,16 @@ export async function httpGet<T>(options: HttpRequestOptions): Promise<HttpRespo
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   const startTime = Date.now();
 
-  return fetch(safeUrl, {
+  const init: RequestInit = {
     method: 'GET',
     headers,
     signal: controller.signal,
     // Nothing here streams, and a redirect would land on a host the check
     // above never saw. Refusing is louder than silently going elsewhere.
     redirect: 'error',
-  })
+  };
+
+  return send(safeUrl, init, options.publicOnly === true)
     .then(async (response) => {
       const data = parseJsonBody<T>(url, response.status, await response.text());
       const durationMs = Date.now() - startTime;
@@ -74,14 +93,16 @@ export async function httpGetText(options: HttpRequestOptions): Promise<HttpResp
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   const startTime = Date.now();
 
-  return fetch(safeUrl, {
+  const init: RequestInit = {
     method: 'GET',
     headers,
     signal: controller.signal,
     // Nothing here streams, and a redirect would land on a host the check
     // above never saw. Refusing is louder than silently going elsewhere.
     redirect: 'error',
-  })
+  };
+
+  return send(safeUrl, init, options.publicOnly === true)
     .then(async (response) => {
       const data = await response.text();
       const durationMs = Date.now() - startTime;
@@ -112,7 +133,7 @@ export async function httpPost<T>(options: HttpRequestOptions): Promise<HttpResp
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   const startTime = Date.now();
 
-  return fetch(safeUrl, {
+  const init: RequestInit = {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(body),
@@ -120,7 +141,9 @@ export async function httpPost<T>(options: HttpRequestOptions): Promise<HttpResp
     // Nothing here streams, and a redirect would land on a host the check
     // above never saw. Refusing is louder than silently going elsewhere.
     redirect: 'error',
-  })
+  };
+
+  return send(safeUrl, init, options.publicOnly === true)
     .then(async (response) => {
       const data = parseJsonBody<T>(url, response.status, await response.text());
       const durationMs = Date.now() - startTime;

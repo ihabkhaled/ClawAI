@@ -43,6 +43,9 @@ export const FETCH_ALLOWED_MIME_TYPES: ReadonlySet<string> = new Set([
   // generic XML ones above.
   'application/rss+xml',
   'application/atom+xml',
+  // Caption files a page offers for its own video (research media, B6).
+  'text/vtt',
+  'application/x-subrip',
 ]);
 
 /**

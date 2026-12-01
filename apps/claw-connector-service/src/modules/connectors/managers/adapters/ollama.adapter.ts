@@ -5,7 +5,6 @@ import { declaredHost } from '@claw/shared-utilities';
 import { httpGet, httpGetText, httpPost } from '../../../../common/utilities/http.utility';
 import { trimTrailingSlashes } from '../../../../common/utilities/trailing-slash.utility';
 import { ConnectorStatus, ModelLifecycle } from '../../../../generated/prisma';
-import { isOllamaMultimodalModel } from '../../constants/ollama-vision-heuristics.constants';
 import {
   describeOllamaToolCapability,
   isOllamaToolCapableModel,
@@ -32,6 +31,10 @@ import {
   OLLAMA_SHOW_TIMEOUT_MS,
 } from '../../constants/ollama.constants';
 import { mapWithConcurrency } from '../../utilities/bounded-concurrency.utility';
+import {
+  ollamaVisionFields,
+  parseOllamaCapabilities,
+} from '../../utilities/ollama-capabilities.utility';
 import { parseOllamaContextLength } from '../../utilities/ollama-context-length.utility';
 import {
   OLLAMA_TOOL_PROBE_FAILURE_NO_CALL,
@@ -45,9 +48,10 @@ import {
 } from '../../constants/ollama-tool-probe.constants';
 import { type HealthCheckResult, type NormalizedModel } from '../../types/connectors.types';
 import {
-  type OllamaContextWindowCacheEntry,
   type OllamaModelsResponse,
   type OllamaProbeChatResponse,
+  type OllamaShowCacheEntry,
+  type OllamaShownFacts,
 } from '../../types/provider-api.types';
 import {
   type ConnectorConfig,
@@ -58,9 +62,9 @@ import {
 @Injectable()
 export class OllamaAdapter implements ProviderAdapter {
   private readonly logger = new Logger(OllamaAdapter.name);
-  // Process-lifetime cache of /api/show windows, keyed by base URL + model.
+  // Process-lifetime cache of /api/show answers, keyed by base URL + model.
   // The adapter is a singleton (adapter-factory), so this spans every sync.
-  private readonly contextWindowCache = new Map<string, OllamaContextWindowCacheEntry>();
+  private readonly showCache = new Map<string, OllamaShowCacheEntry>();
 
   async healthCheck(config: ConnectorConfig): Promise<HealthCheckResult> {
     const baseUrl = this.resolveBaseUrl(config.baseUrl);
@@ -101,7 +105,7 @@ export class OllamaAdapter implements ProviderAdapter {
     const baseUrl = this.resolveBaseUrl(config.baseUrl);
     this.logger.log(`syncModels: syncing Ollama models from ${baseUrl}`);
 
-    const cloudModels = await this.withProviderContextWindows(
+    const cloudModels = await this.withShownModelFacts(
       baseUrl,
       config.apiKey,
       await this.fetchCloudModels(baseUrl, config.apiKey),
@@ -137,7 +141,9 @@ export class OllamaAdapter implements ProviderAdapter {
         return [];
       }
       const models = response.data.models ?? [];
-      return models.map((model) => this.buildNormalizedModel(model.name, model.name));
+      return models.map((model) =>
+        this.buildNormalizedModel(model.name, model.name, parseOllamaCapabilities(model)),
+      );
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : 'unknown error';
       this.logger.warn(`fetchCloudModels: failed - ${msg}`);
@@ -146,31 +152,29 @@ export class OllamaAdapter implements ProviderAdapter {
   }
 
   /**
-   * Fills a missing window from the provider's own `/api/show`
-   * (`<arch>.context_length`). The curated table keeps precedence; a model it
-   * already sized is never looked up. Bounded: OLLAMA_SHOW_CONCURRENCY calls in
-   * flight, a short per-call timeout, at most OLLAMA_SHOW_MAX_LOOKUPS_PER_SYNC
-   * network lookups and an overall time budget. Results (and failures, for a
-   * shorter time) are cached. Never throws: an unanswered lookup leaves the
-   * window unknown, so downstream keeps its conservative default.
+   * Fills what the list left out from the provider's own `/api/show`: a missing
+   * window (`<arch>.context_length`) and a missing capability list (a local
+   * Ollama's `/api/tags` has none). The curated window table keeps precedence,
+   * and a model the list already answered in full is never looked up. Bounded:
+   * OLLAMA_SHOW_CONCURRENCY calls in flight, a short per-call timeout, at most
+   * OLLAMA_SHOW_MAX_LOOKUPS_PER_SYNC network lookups and an overall time budget.
+   * Results (and failures, for a shorter time) are cached. Never throws: an
+   * unanswered lookup leaves the window unknown and vision unreported.
    */
-  private async withProviderContextWindows(
+  private async withShownModelFacts(
     baseUrl: string,
     apiKey: string,
     models: NormalizedModel[],
   ): Promise<NormalizedModel[]> {
     const now = Date.now();
     const deadline = now + OLLAMA_SHOW_SYNC_BUDGET_MS;
-    const known = new Map<string, number | undefined>();
+    const known = new Map<string, OllamaShownFacts>();
     const pending = new Set<string>();
 
-    for (const model of models) {
-      if (model.capabilities.maxContextTokens !== undefined || known.has(model.modelKey)) {
-        continue;
-      }
-      const cached = this.contextWindowCache.get(this.contextCacheKey(baseUrl, model.modelKey));
+    for (const model of models.filter((candidate) => this.needsShow(candidate))) {
+      const cached = this.showCache.get(this.showCacheKey(baseUrl, model.modelKey));
       if (cached !== undefined && cached.expiresAt > now) {
-        known.set(model.modelKey, cached.tokens);
+        known.set(model.modelKey, cached);
       } else {
         pending.add(model.modelKey);
       }
@@ -182,36 +186,62 @@ export class OllamaAdapter implements ProviderAdapter {
     const results = await mapWithConcurrency(
       lookups,
       OLLAMA_SHOW_CONCURRENCY,
-      async (modelKey): Promise<[string, number | undefined]> => [
+      async (modelKey): Promise<[string, OllamaShownFacts | undefined]> => [
         modelKey,
-        Date.now() >= deadline
-          ? undefined
-          : await this.lookupContextWindow(baseUrl, apiKey, modelKey),
+        Date.now() >= deadline ? undefined : await this.lookupShownFacts(baseUrl, apiKey, modelKey),
       ],
     );
-    for (const [modelKey, tokens] of results) {
-      known.set(modelKey, tokens);
+    for (const [modelKey, facts] of results) {
+      if (facts !== undefined) {
+        known.set(modelKey, facts);
+      }
     }
 
-    const filled = [...known.values()].filter((tokens) => tokens !== undefined).length;
+    const filled = models.map((model) => this.applyShownFacts(model, known.get(model.modelKey)));
+    const unreported = filled.filter((model) => model.capabilities.visionUnreported === true);
     this.logger.log(
-      `withProviderContextWindows: cached=${String(cachedCount)} lookedUp=${String(lookups.length)} overCap=${String(pending.size - lookups.length)} filled=${String(filled)}`,
+      `withShownModelFacts: cached=${String(cachedCount)} lookedUp=${String(lookups.length)} overCap=${String(pending.size - lookups.length)} visionUnreported=${String(unreported.length)}`,
     );
-
-    return models.map((model) => {
-      const tokens = known.get(model.modelKey);
-      return model.capabilities.maxContextTokens !== undefined || tokens === undefined
-        ? model
-        : { ...model, capabilities: { ...model.capabilities, maxContextTokens: tokens } };
-    });
+    return filled;
   }
 
-  private async lookupContextWindow(
+  private needsShow(model: NormalizedModel): boolean {
+    return (
+      model.capabilities.maxContextTokens === undefined ||
+      model.capabilities.visionUnreported === true
+    );
+  }
+
+  /** What the list already said stands; `/api/show` only fills what it left out. */
+  private applyShownFacts(
+    model: NormalizedModel,
+    facts: OllamaShownFacts | undefined,
+  ): NormalizedModel {
+    if (facts === undefined) {
+      return model;
+    }
+    const { visionUnreported, ...listed } = model.capabilities;
+    const vision =
+      visionUnreported === true
+        ? ollamaVisionFields(facts.capabilities)
+        : { supportsVision: listed.supportsVision };
+    const tokens = listed.maxContextTokens ?? facts.tokens;
+    return {
+      ...model,
+      capabilities: {
+        ...listed,
+        ...vision,
+        ...(tokens === undefined ? {} : { maxContextTokens: tokens }),
+      },
+    };
+  }
+
+  private async lookupShownFacts(
     baseUrl: string,
     apiKey: string,
     modelKey: string,
-  ): Promise<number | undefined> {
-    let tokens: number | undefined;
+  ): Promise<OllamaShownFacts> {
+    let facts: OllamaShownFacts = { tokens: undefined, capabilities: undefined };
     try {
       const response = await httpPost<unknown>({
         url: `${baseUrl}/show`,
@@ -222,26 +252,29 @@ export class OllamaAdapter implements ProviderAdapter {
         timeoutMs: OLLAMA_SHOW_TIMEOUT_MS,
         body: { model: modelKey },
       });
-      tokens = response.ok ? parseOllamaContextLength(response.data) : undefined;
-      if (!response.ok) {
+      if (response.ok) {
+        facts = {
+          tokens: parseOllamaContextLength(response.data),
+          capabilities: parseOllamaCapabilities(response.data),
+        };
+      } else {
         this.logger.debug(
-          `lookupContextWindow: ${modelKey} status=${String(response.status)} — window unknown`,
+          `lookupShownFacts: ${modelKey} status=${String(response.status)} - nothing learned`,
         );
       }
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'unknown error';
-      this.logger.debug(`lookupContextWindow: ${modelKey} failed — ${message}`);
+      this.logger.debug(`lookupShownFacts: ${modelKey} failed - ${message}`);
     }
-    this.contextWindowCache.set(this.contextCacheKey(baseUrl, modelKey), {
-      tokens,
-      expiresAt:
-        Date.now() +
-        (tokens === undefined ? OLLAMA_SHOW_FAILURE_RETRY_MS : OLLAMA_SHOW_CACHE_TTL_MS),
+    const answered = facts.tokens !== undefined || facts.capabilities !== undefined;
+    this.showCache.set(this.showCacheKey(baseUrl, modelKey), {
+      ...facts,
+      expiresAt: Date.now() + (answered ? OLLAMA_SHOW_CACHE_TTL_MS : OLLAMA_SHOW_FAILURE_RETRY_MS),
     });
-    return tokens;
+    return facts;
   }
 
-  private contextCacheKey(baseUrl: string, modelKey: string): string {
+  private showCacheKey(baseUrl: string, modelKey: string): string {
     return `${baseUrl}\n${modelKey}`;
   }
 
@@ -373,7 +406,11 @@ export class OllamaAdapter implements ProviderAdapter {
     };
   }
 
-  private buildNormalizedModel(modelKey: string, displayName: string): NormalizedModel {
+  private buildNormalizedModel(
+    modelKey: string,
+    displayName: string,
+    listedCapabilities: readonly string[] | undefined,
+  ): NormalizedModel {
     const metadata = resolveOllamaCloudModelMetadata(modelKey);
     return {
       modelKey,
@@ -391,7 +428,7 @@ export class OllamaAdapter implements ProviderAdapter {
           checkedAt: new Date().toISOString(),
           rationale: describeOllamaToolCapability(modelKey),
         },
-        supportsVision: isOllamaMultimodalModel(modelKey),
+        ...ollamaVisionFields(listedCapabilities),
         supportsAudio: false,
         supportsVideoInput: false,
         supportsStructuredOutput: false,

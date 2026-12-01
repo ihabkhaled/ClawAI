@@ -1,4 +1,5 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
+import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
 export const highlightsEn: HighlightsLocaleTranslation = {
   nav: { highlights: 'Highlight Studio', adminHighlights: 'Highlight Studio admin' },
@@ -24,6 +25,7 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     spentCovered: 'Covered by ClawAI',
     spentNothing: 'Nothing from your wallet',
     spentUnknown: 'Wallet charge unavailable',
+    howItWorks: 'How Highlight Studio works',
   },
   gate: {
     featureOff:
@@ -48,7 +50,12 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     sourceQuality: 'Quality',
     limitSource: 'Videos up to {minutes} minutes on your plan.',
     limitMonthly: '{used} of {limit} monthly jobs used.',
-    modelsHint: 'Pick {min} to {max} AI models. At least {vision} must be able to see images.',
+    modelsHint: 'Pick {min} to {max} AI models.',
+    modelsHintVision: 'At least {vision} must be able to see images.',
+    framesNotice:
+      'Fewer than 2 of your picks can see images. Clips are chosen from the speech and ClawAI’s notes about the picture, and your models do not double-check the pictures. You can still start.',
+    framesNoticeUpload:
+      'Automatic YouTube upload needs that picture check, so nothing is uploaded automatically with these picks. You can still upload any clip yourself.',
     modelsSelected: '{count} of {max} selected',
     modelsVisionSelected: '{count} can see images',
     modelsSearch: 'Search models',
@@ -116,7 +123,11 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     loading: 'Estimating the price…',
     error: 'The price could not be estimated.',
     range: 'About {low} to {high}',
-    sourceMinutes: '{minutes} minutes of video',
+    about: 'About {amount}',
+    sourceMinutes: fillPluralForms({
+      one: '{count} minute of video',
+      other: '{count} minutes of video',
+    }),
     renditions: 'Video files: {count}',
     approveLabel: 'Maximum you approve (USD)',
     approveHint: 'Work pauses before it would cost more. Enter between {low} and {max}.',
@@ -279,6 +290,8 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     failedTitle: 'This job did not finish',
     partialNote:
       'Only {ready} of {requested} clips were good enough. Weak moments are never added to fill the number.',
+    framesNotChecked:
+      'Your models do not double-check the pictures in this job, because fewer than 2 of them can see images. Clips are chosen from the speech and ClawAI’s notes about the picture.',
     walletCharged: 'Taken from your wallet so far: {amount}',
     walletCovered: 'ClawAI pays for this video. Nothing is taken from your wallet.',
     walletNothing: 'Nothing has been taken from your wallet.',
@@ -334,6 +347,7 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     agreementMixed: 'Judges disagreed',
     boundaryHard: 'No clean cut point',
     framesDisputed: 'Frame check disagreed',
+    framesUnchecked: 'Pictures not checked by your models',
     proposedBy: 'Proposed by {count} of {total} judges',
   },
   publication: {
@@ -459,9 +473,6 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     userDailyUploadCap: 'YouTube uploads per user per day',
     visionChain: 'Platform models that look at frames, in order',
     textChain: 'Platform text models, in order',
-    chainConnector: 'Connector',
-    chainModel: 'Model',
-    chainStyle: 'Request style',
     chainAdd: 'Add model',
     chainRemove: 'Remove model',
     noteLabel: 'Note about this change (optional)',

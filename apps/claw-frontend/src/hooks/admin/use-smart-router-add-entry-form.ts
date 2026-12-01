@@ -15,7 +15,8 @@ import { useSmartRouterSelectableDeployments } from './use-smart-router-selectab
 
 /** Local form state for the "add chain entry" form. Covers the fields an
  * operator needs day to day (provider, model, role, billing model,
- * deployment id, timeout, retries, triggers); `enabled` and
+ * timeout, retries, triggers); the deployment id is bound by the model choice,
+ * never typed (rules/71). `enabled` and
  * `skipWhenProviderCircuitOpen` default to the backend's own Zod defaults
  * and `minConfidence` / `maxCostMicroUsd` are left unset — advanced per-entry
  * tuning is available by editing the entry after it lands, not in this
@@ -113,7 +114,6 @@ export function useSmartRouterAddEntryForm(): UseSmartRouterAddEntryFormResult {
     billingModel,
     setBillingModel,
     deploymentId,
-    setDeploymentId,
     attemptTimeoutMs,
     setAttemptTimeoutMs,
     retries,

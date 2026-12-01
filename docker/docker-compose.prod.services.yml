@@ -199,6 +199,9 @@ services:
       dockerfile: apps/claw-file-service/Dockerfile
     container_name: claw-file-service
     restart: unless-stopped
+    # The image defaults to `nestjs`. Root only for the entrypoint's volume ownership repair; it drops
+    # to nestjs before node starts (ADR-246).
+    user: '0:0'
     # Memory cap (2026-11-30). Every path that holds a whole file is bounded in the service; under a
     # combined load of 35 large requests at once, three rounds, with this cap applied and no swap,
     # server + ffmpeg + tmpfs peaked at 3,669 MiB with no OOM kill. See
@@ -616,6 +619,8 @@ services:
       dockerfile: apps/claw-llamacpp-service/Dockerfile
     container_name: claw-llamacpp-service
     restart: unless-stopped
+    # As file-service: root only to fix the volume's ownership; the entrypoint drops to nestjs (ADR-246).
+    user: '0:0'
     env_file: ../.env
     ports:
       - '127.0.0.1:4017:4017'

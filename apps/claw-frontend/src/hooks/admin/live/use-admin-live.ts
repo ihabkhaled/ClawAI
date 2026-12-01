@@ -3,8 +3,8 @@ import { useState } from 'react';
 
 import { LIVE_ADMIN_DEFAULT_DAYS } from '@/constants/live.constants';
 import { QUERY_POLL_BACKGROUND_MS } from '@/constants/query-policy.constants';
-import { useAdminLiveModelOptions } from '@/hooks/admin/live/use-admin-live-model-options';
 import { useAdminLivePolicy } from '@/hooks/admin/live/use-admin-live-policy';
+import { usePlatformModelCatalog } from '@/hooks/admin/use-platform-model-catalog';
 import { useTranslation } from '@/lib/i18n';
 import { liveAdminRepository } from '@/repositories/live/live-admin.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
@@ -33,7 +33,7 @@ export function useAdminLive(): UseAdminLiveResult {
     onSettled: () => setStopRunId(null),
   });
   const policy = useAdminLivePolicy();
-  const models = useAdminLiveModelOptions(policy.form.values?.modelChains ?? null, t);
+  const modelCatalog = usePlatformModelCatalog();
   const { mutate: stopMutate } = stop;
   const { refetch } = overview;
 
@@ -47,7 +47,7 @@ export function useAdminLive(): UseAdminLiveResult {
     isOverviewError: overview.isError,
     retryOverview: () => void refetch(),
     ...policy,
-    ...models,
+    modelCatalog,
     stopRunId,
     pendingRunId: stop.isPending ? (stop.variables ?? null) : null,
     askStopRun: setStopRunId,

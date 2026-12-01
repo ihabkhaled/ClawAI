@@ -166,7 +166,7 @@ describe('Highlight policy seed (version 1)', () => {
     expect(config.defaultApprovedMaxMicroUsd).toBe(50_000_000);
     expect(config.maxApprovedMaxMicroUsd).toBe(100_000_000);
     expect([config.minPickedModels, config.maxPickedModels]).toEqual([3, 5]);
-    expect([config.minVisionModels, config.minJudgeModels]).toEqual([2, 2]);
+    expect([config.minVisionModels, config.minJudgeModels]).toEqual([0, 2]);
     expect([
       config.sourceRetentionHours,
       config.clipRetentionDays,

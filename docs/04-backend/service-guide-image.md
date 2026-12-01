@@ -526,5 +526,14 @@ keeps its own copy (services do not share code outside the `@claw/shared-*` pack
 
 `providerImageDownloadHosts` (also used for Grok video downloads) now uses the shared table
 (`packages/shared-utilities/src/network-address/`). Before this it refused three names and some dotted IPv4 ranges, so
-IPv6 literals, `100.64.0.0/10` and internal names such as `claw-auth-service` passed. It still reads text only: a
-public-looking name that resolves inside the network passes, and the connection is not pinned (TD-047).
+IPv6 literals, `100.64.0.0/10` and internal names such as `claw-auth-service` passed. It reads text only, so it is the
+early refusal.
+
+**The download itself is pinned ([ADR-245](../13-adr/adr-245-pinned-outbound-requests.md), 2026-12-01).** dall-e image
+links, Grok clips and Veo clips all go through `downloadProviderMedia`
+(`image-generation/utilities/provider-media-download.utility.ts`): the name is resolved once, every address is checked,
+the connection is made to a checked one, no redirect is followed, and a body over 256 MB is stopped. dall-e and Grok
+links are public only. A Veo link may be private only when it is on the host of the connector's own base URL (an
+administrator's private proxy); a link to any other host of the deployment is refused by address. A failed download
+keeps the `response.status` shape the failure classifiers read, and a timeout reads as `ECONNABORTED`. The calls to a
+connector's own base (generate, edit, poll) are unchanged and check text only (TD-047).

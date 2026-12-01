@@ -43,8 +43,9 @@ function hostMatchesAllowlist(host: string, allowed: string[]): boolean {
  *
  * NOTE: this is a syntactic check plus IP-literal detection. It does NOT
  * perform DNS resolution, so a public-looking name that resolves inside the
- * network passes here. `guardedDownloadFetch` resolves its redirect hop; no
- * caller of this function pins the connection to a checked address.
+ * network passes here. The REQUEST is where the address is judged:
+ * `guardedFetch` pins an administrator-configured base and a download hop
+ * (ADR-245).
  */
 export function assertSafeOutboundUrl(rawUrl: string, options: UrlSafetyOptions = {}): URL {
   let parsed: URL;

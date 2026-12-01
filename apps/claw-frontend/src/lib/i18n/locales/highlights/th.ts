@@ -1,4 +1,5 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
+import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
 export const highlightsTh: HighlightsLocaleTranslation = {
   nav: { highlights: 'สตูดิโอไฮไลต์', adminHighlights: 'จัดการสตูดิโอไฮไลต์' },
@@ -23,6 +24,7 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     spentCovered: 'ClawAI เป็นผู้จ่าย',
     spentNothing: 'ไม่ได้หักจากกระเป๋าเงินของคุณ',
     spentUnknown: 'ยังดูยอดที่หักไม่ได้',
+    howItWorks: 'Highlight Studio ทำงานอย่างไร',
   },
   gate: {
     featureOff: 'ขณะนี้พักการสร้างงานใหม่ คุณยังเปิดงาน ดาวน์โหลดคลิป และลบได้ตามปกติ',
@@ -46,7 +48,12 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     sourceQuality: 'คุณภาพ',
     limitSource: 'แพ็กเกจของคุณรองรับวิดีโอยาวไม่เกิน {minutes} นาที',
     limitMonthly: 'ใช้งานรายเดือนแล้ว {used} จาก {limit}',
-    modelsHint: 'เลือกโมเดล AI {min} ถึง {max} ตัว โดยอย่างน้อย {vision} ตัวต้องมองเห็นภาพได้',
+    modelsHint: 'เลือกโมเดล AI {min} ถึง {max} ตัว',
+    modelsHintVision: 'อย่างน้อย {vision} ตัวต้องมองเห็นภาพได้',
+    framesNotice:
+      'โมเดลที่คุณเลือกมองเห็นภาพได้น้อยกว่า 2 ตัว คลิปจะถูกเลือกจากคำพูดและบันทึกเกี่ยวกับภาพของ ClawAI โดยโมเดลของคุณจะไม่ตรวจภาพซ้ำ คุณยังเริ่มได้',
+    framesNoticeUpload:
+      'การอัปโหลดไป YouTube อัตโนมัติต้องผ่านการตรวจภาพนี้ ดังนั้นเมื่อเลือกแบบนี้จะไม่มีการอัปโหลดอัตโนมัติ คุณยังอัปโหลดคลิปเองได้',
     modelsSelected: 'เลือกแล้ว {count} จาก {max}',
     modelsVisionSelected: '{count} ตัวมองเห็นภาพได้',
     modelsSearch: 'ค้นหาโมเดล',
@@ -108,7 +115,10 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     loading: 'กำลังประเมินราคา…',
     error: 'ประเมินราคาไม่สำเร็จ',
     range: 'ประมาณ {low} ถึง {high}',
-    sourceMinutes: 'วิดีโอยาว {minutes} นาที',
+    about: 'ประมาณ {amount}',
+    sourceMinutes: fillPluralForms({
+      other: 'วิดีโอ {count} นาที',
+    }),
     renditions: 'ไฟล์วิดีโอ: {count}',
     approveLabel: 'วงเงินสูงสุดที่คุณอนุมัติ (USD)',
     approveHint: 'งานจะพักก่อนที่ค่าใช้จ่ายจะเกิน ใส่ค่าระหว่าง {low} ถึง {max}',
@@ -263,6 +273,8 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     resumeError: 'ทำงานต่อไม่สำเร็จ',
     failedTitle: 'งานนี้ทำไม่เสร็จ',
     partialNote: 'มีเพียง {ready} จาก {requested} คลิปที่ดีพอ เราไม่เคยเติมช่วงที่อ่อนเพื่อให้ครบจำนวน',
+    framesNotChecked:
+      'ในงานนี้โมเดลของคุณจะไม่ตรวจภาพซ้ำ เพราะมองเห็นภาพได้น้อยกว่า 2 ตัว คลิปจะถูกเลือกจากคำพูดและบันทึกเกี่ยวกับภาพของ ClawAI',
     walletCharged: 'หักจากกระเป๋าเงินของคุณแล้ว: {amount}',
     walletCovered: 'ClawAI เป็นผู้จ่ายค่าวิดีโอนี้ และจะไม่หักเงินจากกระเป๋าเงินของคุณ',
     walletNothing: 'ยังไม่มีการหักเงินจากกระเป๋าเงินของคุณ',
@@ -317,6 +329,7 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     agreementMixed: 'กรรมการเห็นต่างกัน',
     boundaryHard: 'ไม่พบจุดตัดที่เรียบ',
     framesDisputed: 'การตรวจภาพไม่เห็นด้วย',
+    framesUnchecked: 'โมเดลของคุณไม่ได้ตรวจภาพ',
     proposedBy: 'เสนอโดยกรรมการ {count} จาก {total}',
   },
   publication: {
@@ -440,9 +453,6 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     userDailyUploadCap: 'อัปโหลด YouTube ต่อผู้ใช้ต่อวัน',
     visionChain: 'โมเดลของแพลตฟอร์มที่ดูภาพ ตามลำดับ',
     textChain: 'โมเดลข้อความของแพลตฟอร์ม ตามลำดับ',
-    chainConnector: 'ตัวเชื่อมต่อ',
-    chainModel: 'โมเดล',
-    chainStyle: 'รูปแบบคำขอ',
     chainAdd: 'เพิ่มโมเดล',
     chainRemove: 'นำโมเดลออก',
     noteLabel: 'บันทึกเกี่ยวกับการเปลี่ยนแปลง (ไม่บังคับ)',

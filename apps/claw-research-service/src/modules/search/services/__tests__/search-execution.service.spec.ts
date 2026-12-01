@@ -5,6 +5,7 @@ import { ResearchErrorCode } from '../../../../common/enums/research-error-code.
 import { SearchExecutionMode } from '../../../../common/enums/search-execution-mode.enum';
 import { SearchProviderRunStatus } from '../../../../common/enums/search-provider-run-status.enum';
 import {
+  SEARCH_AUTO_CEILING_MS,
   SEARCH_BREAKER_COOLDOWN_MS,
   SEARCH_BREAKER_FAILURE_THRESHOLD,
 } from '../../../../common/constants/search.constants';
@@ -408,6 +409,31 @@ describe('SearchExecutionService', () => {
       ['user-1', 'WEB_SEARCH', 'run-1:provider-brave:1'],
       ['user-1', 'WEB_SEARCH', 'run-1:provider-brave:2'],
     ]);
+  });
+
+  // A picked provider may be set to 60 s per request and make several requests: chat waits 60 s
+  // for the whole run, so the pick is cut at the same ceiling as every other provider.
+  it('cuts an explicitly picked provider at the search ceiling too', async () => {
+    vi.useFakeTimers();
+    try {
+      const slow = buildProvider({ id: 'provider-slow', kind: SearchProviderKind.BRAVE });
+      providerRepository.findById.mockResolvedValue({ ...slow, timeoutMs: 60_000 });
+      installAdapters({ [SearchProviderKind.BRAVE]: { never: true } });
+      let settledAfter: number | null = null;
+      const started = Date.now();
+
+      void service
+        .execute('user-1', { providerId: 'provider-slow', query: 'weather' })
+        .catch(() => {})
+        .then(() => {
+          settledAfter = Date.now() - started;
+        });
+      await vi.advanceTimersByTimeAsync(SEARCH_AUTO_CEILING_MS);
+
+      expect(settledAfter).toBe(SEARCH_AUTO_CEILING_MS);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('fails with NO_ENABLED_PROVIDER when auto mode has no providers', async () => {

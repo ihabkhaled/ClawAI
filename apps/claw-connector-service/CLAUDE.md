@@ -103,15 +103,16 @@ see `skills/add-a-voice-note-or-transcription-path.md`.
 Per-model media INPUT capability lives on `ConnectorModel` and flows to every
 consumer from here (routing via `/internal/connectors/models-snapshot`,
 file-service transcription, the chat picker via `/connectors/available-models`).
-No provider list endpoint reports input modalities, so each flag is a
-**name-pattern heuristic in the adapter's own constants file, and it FAILS
+Where a provider reports what a model reads (Ollama, and the preset providers
+whose list carries modalities), that report is the answer. Elsewhere the flag is
+a **name-pattern heuristic in the adapter's own constants file, and it FAILS
 CLOSED**: an id outside the confirmed family is `false`.
 
-| Flag                 | Means                                                           | Snapshot `modalitiesIn` | How it is set                                                                                                                                                                                                                                                                                                                                              |
-| -------------------- | --------------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `supportsVision`     | model accepts image input                                       | `IMAGE_INPUT`           | OpenAI: `isOpenAiVisionCapableModel` (`constants/openai-media-heuristics.constants.ts` — gpt-4o, gpt-4.1, gpt-4.5, gpt-4-turbo, gpt-5*, o1/o1-pro, o3/o3-pro, o4-mini; denies `-mini` reasoning models, `-audio`/`-realtime`/`-search`/`-transcribe`/`-tts`, gpt-3.5). Gemini/Anthropic: `true`. Ollama: `ollama-vision-heuristics`. Grok: `vision` in id. |
-| `supportsAudio`      | connector can serve speech-to-text / audio input for this model | `AUDIO`                 | Gemini: `isGeminiAudioCapableModel`. OpenAI: `resolveOpenAiAudioFlags` — per model (`-audio-*`, `-transcribe`), with a provider-level fallback (every row `true`, logged) only when the listing has no audio model, so file-service keeps an OpenAI candidate for `whisper-1`. Others `false`.                                                             |
-| `supportsVideoInput` | model accepts native video input                                | `VIDEO_INPUT`           | Gemini only: `isGeminiVideoCapableModel` (`constants/gemini-video-heuristics.constants.ts` — `gemini-<major≥2>-{flash,pro}[-lite][-preview][-<digits>]`, `models/` prefix stripped; image/tts/live/native-audio/exp/embedding refused). Every other adapter writes `false`.                                                                                |
+| Flag                 | Means                                                           | Snapshot `modalitiesIn` | How it is set                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------------------- | --------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `supportsVision`     | model accepts image input                                       | `IMAGE_INPUT`           | OpenAI: `isOpenAiVisionCapableModel` (`constants/openai-media-heuristics.constants.ts` — gpt-4o, gpt-4.1, gpt-4.5, gpt-4-turbo, gpt-5*, o1/o1-pro, o3/o3-pro, o4-mini; denies `-mini` reasoning models, `-audio`/`-realtime`/`-search`/`-transcribe`/`-tts`, gpt-3.5). Gemini/Anthropic: `true`. Ollama: what Ollama itself reports (see "Ollama vision" below), never the name. Grok: `vision` in id. |
+| `supportsAudio`      | connector can serve speech-to-text / audio input for this model | `AUDIO`                 | Gemini: `isGeminiAudioCapableModel`. OpenAI: `resolveOpenAiAudioFlags` — per model (`-audio-*`, `-transcribe`), with a provider-level fallback (every row `true`, logged) only when the listing has no audio model, so file-service keeps an OpenAI candidate for `whisper-1`. Others `false`.                                                                                                         |
+| `supportsVideoInput` | model accepts native video input                                | `VIDEO_INPUT`           | Gemini only: `isGeminiVideoCapableModel` (`constants/gemini-video-heuristics.constants.ts` — `gemini-<major≥2>-{flash,pro}[-lite][-preview][-<digits>]`, `models/` prefix stripped; image/tts/live/native-audio/exp/embedding refused). Every other adapter writes `false`.                                                                                                                            |
 
 - The snapshot string for video is `VIDEO_INPUT`, not `VIDEO`: routing-service
   writes `modalitiesIn` straight into its Prisma `ModalityKind` enum column,
@@ -371,3 +372,28 @@ Seven nullable `connector_models` columns (migration `20261130160000_add_connect
 through `extraPriceColumns` on both upsert paths, and published on the models snapshot, which routing-service prices
 from. They stay NULL until the next model sync. Deploy connector-service and routing-service together or in either
 order: each ignores what it does not know.
+
+## Outbound requests are pinned (ADR-245, 2026-12-01)
+
+Every provider call goes through `common/utilities/http.utility.ts`. A `*_URL` host of the deployment (local Ollama,
+an internal service) keeps the ordinary `fetch`. Any other base is resolved once, every answer is checked and the
+connection is made to a checked address: private is allowed for a connector base, cloud metadata never. A provider
+definition base is `publicOnly` while a request still goes to its own host (`OpenAICompatibleAdapter` third argument).
+A new adapter passes `declaredHost(url)` as before and needs nothing else. Tests replace the seams in
+`common/constants/outbound.constants.ts` (`vitest.setup.ts`); never add a test that resolves a real name.
+
+## Ollama vision: ask Ollama, never the name (2026-12-01)
+
+`connector_models.supports_vision` for `OLLAMA` was a name pattern, so `gemma4:31b` was stored as blind (0 of 33 rows
+in production) while ollama.com reports `vision` for it. Now `ollama.adapter.ts` reads the `capabilities` list:
+
+- **ollama.com** puts it on every `/api/tags` entry (and on `/api/show`). No extra call.
+- **A local Ollama (0.20.2 checked)** has it on `/api/show` only. The sync asks there, inside the bounds the
+  context-window lookup already had (4 at once, 5 s a call, 100 calls and 30 s a sync, cached 24 h, failures 1 h).
+- **No answer** (failed lookup, old server, empty or malformed list) sets `visionUnreported`: a new row is stored
+  blind and a stored row **keeps** its flag (`syncVisionUpdate`). Both repository upserts must use it.
+- Fixtures are the real bodies: `__tests__/fixtures/ollama-real-shapes.fixture.ts`. Re-capture them, never invent one.
+- There is no per-model admin override of `supports_vision`; the sync owns the column. A custom provider
+  definition's "Supports vision" box is a provider-wide default used only when its list reports no modality, so
+  ticking it marks every listed model as seeing.
+- `supportsTools` is still the family list (`ollama-tool-heuristics.constants.ts`); it was not changed.

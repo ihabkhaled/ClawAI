@@ -7,6 +7,10 @@ const http = vi.hoisted(() => ({ httpGet: vi.fn(), httpPost: vi.fn() }));
 
 vi.mock('@common/utilities', () => http);
 
+const media = vi.hoisted(() => ({ downloadProviderMedia: vi.fn() }));
+
+vi.mock('../../../image-generation/utilities/provider-media-download.utility', () => media);
+
 const gemini = {
   baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
   apiKey: 'g-key',
@@ -121,16 +125,21 @@ describe('Gemini Veo client', () => {
     });
   });
 
+  // The download goes through the pinned provider-media client (ADR-245); its behaviour over
+  // real sockets is in `provider-media-download.utility.spec.ts`.
   it('downloads the bytes with the key header', async () => {
-    http.httpGet.mockResolvedValue(new Uint8Array([1, 2, 3]).buffer);
+    media.downloadProviderMedia.mockResolvedValue(Buffer.from([1, 2, 3]));
+    const link = 'https://generativelanguage.googleapis.com/v1beta/files/x:download';
 
-    const bytes = await geminiVeoClient.download(gemini, 'https://g/v.mp4');
+    const bytes = await geminiVeoClient.download(gemini, link);
 
     expect([...bytes]).toEqual([1, 2, 3]);
-    expect(http.httpGet.mock.calls[0]?.[1]).toMatchObject({
-      headers: { 'x-goog-api-key': 'g-key' },
-      responseType: 'arraybuffer',
-    });
+    expect(media.downloadProviderMedia.mock.calls[0]).toMatchObject([
+      link,
+      { headers: { 'x-goog-api-key': 'g-key' }, allowPrivate: true },
+    ]);
+    await geminiVeoClient.download(gemini, 'https://files.elsewhere.example/v.mp4');
+    expect(media.downloadProviderMedia.mock.calls[1]?.[1]).toMatchObject({ allowPrivate: false });
   });
 });
 
@@ -205,12 +214,14 @@ describe('xAI video client', () => {
   });
 
   it('downloads from a public provider host and refuses a private one', async () => {
-    http.httpGet.mockResolvedValue(new Uint8Array([9]).buffer);
+    media.downloadProviderMedia.mockResolvedValue(Buffer.from([9]));
 
     expect([...(await xaiVideoClient.download(xai, 'https://vidgen.x.ai/a.mp4'))]).toEqual([9]);
+    expect(media.downloadProviderMedia.mock.calls[0]?.[1]).toMatchObject({ allowPrivate: false });
     await expect(
       xaiVideoClient.download(xai, 'http://169.254.169.254/latest'),
     ).rejects.toBeDefined();
+    expect(media.downloadProviderMedia).toHaveBeenCalledTimes(1);
   });
 });
 

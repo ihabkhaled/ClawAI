@@ -359,7 +359,7 @@ describe('applyCouncilToPlan', () => {
       query: 'ceo resigned',
       subQuestions: ['Who resigned?', 'When did it happen?'],
       languages: ['ar', 'en'],
-      depth: 3,
+      depth: 5,
     });
   });
 

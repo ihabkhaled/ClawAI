@@ -39,8 +39,6 @@ export function SmartRouterAddEntryForm({
     setRole,
     billingModel,
     setBillingModel,
-    deploymentId,
-    setDeploymentId,
     attemptTimeoutMs,
     setAttemptTimeoutMs,
     retries,
@@ -181,18 +179,7 @@ export function SmartRouterAddEntryForm({
               </Select>
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="grid grid-cols-1 gap-2">
-              <label htmlFor="smart-router-entry-deployment-id" className="text-sm font-medium">
-                {t('smartRouterAdmin.entryForm.deploymentId')}
-              </label>
-              <Input
-                id="smart-router-entry-deployment-id"
-                value={deploymentId}
-                onChange={(event) => setDeploymentId(event.target.value)}
-                placeholder={t('smartRouterAdmin.entryForm.deploymentIdPlaceholder')}
-              />
-            </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid grid-cols-1 gap-2">
               <label htmlFor="smart-router-entry-timeout" className="text-sm font-medium">
                 {t('smartRouterAdmin.entryForm.attemptTimeoutMs')}

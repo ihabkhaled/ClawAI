@@ -5,6 +5,10 @@ import {
   EVIDENCE_BUNDLE_MAX_ITEMS,
 } from '../constants/evidence-gap.constants';
 import { PRIMARY_SOURCE_HOSTS } from '../constants/research-queries.constants';
+import {
+  FOLLOW_UP_RESERVED_CHARS,
+  FOLLOW_UP_RESERVED_ITEMS,
+} from '../constants/research-requests.constants';
 import type { RawEvidenceItem } from '../types/evidence-gap.types';
 import type { ResearchQueryResult } from '../types/research-queries.types';
 import { normalizeEvidenceUrl } from './citation-id.utility';
@@ -54,7 +58,11 @@ export function rankPrimarySourcesFirst(items: readonly RawEvidenceItem[]): RawE
   ];
 }
 
-function keepCitable(items: readonly RawEvidenceItem[]): RawEvidenceItem[] {
+function keepCitable(
+  items: readonly RawEvidenceItem[],
+  maxItems: number,
+  maxChars: number,
+): RawEvidenceItem[] {
   const ids = new Set<string>();
   const pages = new Set<string>();
   const kept: RawEvidenceItem[] = [];
@@ -65,7 +73,7 @@ function keepCitable(items: readonly RawEvidenceItem[]): RawEvidenceItem[] {
     const page = normalizeEvidenceUrl(url);
     if (ids.has(id) || pages.has(page)) continue;
     const itemSize = stableJson(item).length;
-    if (kept.length >= EVIDENCE_BUNDLE_MAX_ITEMS || size + itemSize > EVIDENCE_BUNDLE_MAX_CHARS) {
+    if (kept.length >= maxItems || size + itemSize > maxChars) {
       continue;
     }
     ids.add(id);
@@ -80,17 +88,25 @@ function keepCitable(items: readonly RawEvidenceItem[]): RawEvidenceItem[] {
  * One evidence bundle from the results of several queries: the first successful run's bundle with
  * its items replaced by every query's items, one per query in turn, primary-source hosts first,
  * the same page or id once, only citable urls, and never past the bundle's item and size caps.
- * Null when no query returned a bundle. A single successful query is returned as it came.
+ * Null when no query returned a bundle. A single successful query that fits is returned as it came. The first pass
+ * asks for `reserveFollowUpRoom`, so a later pass still has room to add its sources.
  */
 export function combineQueryResults(
   results: readonly ResearchQueryResult[],
+  options: { reserveFollowUpRoom?: boolean } = {},
 ): ResearchEvidence | null {
   const answered = results.flatMap(({ evidence }) => (evidence ? [evidence] : []));
   const [first] = answered;
   if (!first) return null;
-  if (answered.length === 1) return first;
+  const reserve = options.reserveFollowUpRoom === true;
+  const maxItems = EVIDENCE_BUNDLE_MAX_ITEMS - (reserve ? FOLLOW_UP_RESERVED_ITEMS : 0);
+  const maxChars = EVIDENCE_BUNDLE_MAX_CHARS - (reserve ? FOLLOW_UP_RESERVED_CHARS : 0);
+  const fits =
+    !reserve ||
+    (itemsOf(first.bundle).length <= maxItems && stableJson(first.bundle).length <= maxChars);
+  if (answered.length === 1 && fits) return first;
   const ranked = rankPrimarySourcesFirst(interleave(answered.map(({ bundle }) => itemsOf(bundle))));
-  const bundle = { ...first.bundle, items: keepCitable(ranked) };
+  const bundle = { ...first.bundle, items: keepCitable(ranked, maxItems, maxChars) };
   return {
     researchRunId: first.researchRunId,
     bundle,

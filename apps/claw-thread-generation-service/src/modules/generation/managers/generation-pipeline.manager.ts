@@ -7,7 +7,6 @@ import {
   EVIDENCE_GAP_EMPTY_CODE,
   EVIDENCE_GAP_FAILED_CODE,
   EVIDENCE_GAP_FOUND_CODE,
-  EVIDENCE_GAP_MAX_PASSES_PER_ATTEMPT,
   EVIDENCE_GAP_RESEARCH_CODE,
   EVIDENCE_GAP_SPEND_CODE,
   VERDICT_EXCERPT_MAX_CHARS,
@@ -82,6 +81,24 @@ import {
   localQueryLocales,
 } from '../utilities/research-query.utility';
 import { conversationSeed } from '../utilities/article-brief-prompt.utility';
+import {
+  evidenceItemTexts,
+  ownerProofTexts,
+  readResearchRequests,
+  scrubResearchQuery,
+  sharedSourceTexts,
+} from '../utilities/model-research-queries.utility';
+import { ResearchWorkspace } from '../utilities/research-workspace';
+import { quotedCitationsOf, unverifiedQuotes } from '../utilities/citation-quotes.utility';
+import {
+  CITATION_QUOTE_BRIEF,
+  CITATION_QUOTE_NOT_FOUND_CODE,
+  CITATION_QUOTE_REPORTED_MAX,
+  CITATION_QUOTE_UNVERIFIED_CODE,
+  CITATION_VERIFY_MAX_PER_REQUEST,
+} from '../constants/citation-quotes.constants';
+import type { QuoteCheck, QuotedCitation } from '../types/citation-quotes.types';
+import type { ResearchPassKind } from '../types/research-requests.types';
 import { researchQueryStep } from '../utilities/research-query-step.utility';
 import { runResearchQueries } from '../utilities/research-runner.utility';
 import { mergeEvidenceBundles } from '../utilities/evidence-merge.utility';
@@ -144,6 +161,10 @@ export class GenerationPipelineManager {
     GenerationPipelineInput,
     Map<string, ResearchLocale>
   >();
+  /** Which research run each source of a job attempt came from: the bundle merges several (ADR-243). */
+  private readonly sourceRuns = new WeakMap<GenerationPipelineInput, Map<string, string>>();
+  /** The bounds of each job attempt's shared research workspace (ADR-244). */
+  private readonly workspaces = new WeakMap<GenerationPipelineInput, ResearchWorkspace>();
   /** The model that really answered each review, per job attempt: a fallback is named, not hidden. */
   private readonly reviewerModels = new WeakMap<
     GenerationPipelineInput,
@@ -248,24 +269,17 @@ export class GenerationPipelineManager {
     await this.throwIfCancelled(job);
     let context = this.roundContext(job, evidence, evidenceItems);
     let revisionBrief = '';
-    let researchPassesUsed = 0;
     await this.recordAcceptedGaps(job);
 
     for (let round = 1; round <= MAX_GENERATION_ROUNDS; round += 1) {
       const outcome = await this.runRound(context, round, revisionBrief);
       if (outcome.kind === 'passed') return outcome.result;
       revisionBrief = outcome.revisionBrief;
-      const evidenceGaps = splitBlockers(outcome.blockers).evidenceGaps;
-      const canResearch =
-        evidenceGaps.length > 0 &&
-        round < MAX_GENERATION_ROUNDS &&
-        researchPassesUsed < EVIDENCE_GAP_MAX_PASSES_PER_ATTEMPT;
-      if (canResearch) {
-        researchPassesUsed += 1;
-        const filled = await this.fillEvidenceGap(context, round, evidenceGaps);
-        context = filled.context;
-        revisionBrief += filled.briefNote;
-      }
+      context = outcome.context ?? context;
+      if (round >= MAX_GENERATION_ROUNDS) continue;
+      const reopened = await this.reopenResearch(context, round, outcome);
+      context = reopened.context;
+      revisionBrief += reopened.briefNote;
     }
     // Replaying the same completed model replies cannot improve a rejected draft. End this job
     // here; an owner retry keeps research but must get fresh model work.
@@ -287,18 +301,108 @@ export class GenerationPipelineManager {
     };
   }
 
+  private workspaceOf(job: GenerationPipelineInput): ResearchWorkspace {
+    const known = this.workspaces.get(job);
+    if (known) return known;
+    const created = new ResearchWorkspace(Date.now());
+    this.workspaces.set(job, created);
+    return created;
+  }
+
+  /** The model-written requests that may be searched for this job (ADR-244). */
+  private acceptRequests(context: GenerationRoundContext, requests: readonly string[]): string[] {
+    const { job, evidence } = context;
+    return this.workspaceOf(job).accept(requests, {
+      ownerTexts: ownerProofTexts(job.topic, job.sourceSnapshot),
+      evidenceItems: [
+        ...evidenceItemTexts(evidence.bundle),
+        ...sharedSourceTexts(job.sourceSnapshot),
+      ],
+    });
+  }
+
   /**
-   * One targeted research pass for the evidence-gap blockers of a failed review (ADR-193). It
-   * never fails the job: a pass that is skipped, fails or finds nothing new is a SKIPPED step and
-   * the next round goes on with the bundle it had. A pass that finds new sources merges only the
-   * new items, keeps every existing id, saves the larger bundle and gives the authors the new ids.
+   * A failed review reopens research for its evidence-gap blockers (ADR-193) and for the research the reviewer asked
+   * for (ADR-244), at most `REVIEW_RESEARCH_PASSES_MAX` times an attempt, on the job's one bundle.
    */
-  private async fillEvidenceGap(
+  private async reopenResearch(
     context: GenerationRoundContext,
     round: number,
-    gaps: readonly string[],
+    outcome: { blockers: string[]; researchRequests?: string[] },
+  ): Promise<{ context: GenerationRoundContext; briefNote: string }> {
+    const unchanged = { context, briefNote: '' };
+    if (!this.workspaceOf(context.job).mayRun('review', Date.now())) return unchanged;
+    const gaps = splitBlockers(outcome.blockers).evidenceGaps;
+    const subject = this.researchSubjects.get(context.job) ?? context.job.topic;
+    const queries = [
+      ...this.acceptRequests(context, outcome.researchRequests ?? []),
+      ...(gaps.length > 0 ? buildEvidenceGapQueries(subject, gaps) : []),
+    ];
+    return queries.length === 0 ? unchanged : this.researchMore(context, round, queries, 'review');
+  }
+
+  /**
+   * The authors' own research requests (ADR-244): one pass an attempt, then the same authors write again on the
+   * enlarged bundle. With nothing accepted or nothing new, their first drafts stand.
+   */
+  private async answerAuthorRequests(
+    context: GenerationRoundContext,
+    round: number,
+    revisionBrief: string,
+    drafts: AuthorDraft[],
+  ): Promise<{ context: GenerationRoundContext; drafts: AuthorDraft[] }> {
+    const workspace = this.workspaceOf(context.job);
+    const requests = workspace.takeAuthorRequests();
+    const unchanged = { context, drafts };
+    if (!workspace.mayRun('author', Date.now())) return unchanged;
+    const queries = this.acceptRequests(context, requests);
+    if (queries.length === 0) return unchanged;
+    const filled = await this.researchMore(context, round, queries, 'author');
+    if (filled.context === context) return unchanged;
+    const redrafted = await this.redraft(filled.context, round, revisionBrief + filled.briefNote);
+    workspace.takeAuthorRequests();
+    return { context: filled.context, drafts: redrafted ?? drafts };
+  }
+
+  /**
+   * The second writing on the enlarged bundle, or null when it failed: a pass a model asked for never fails a job that
+   * already has valid drafts (their ids are kept in the larger bundle). The failed calls are already recorded. A
+   * cancel, a lost lease and the attempt's time limit still end the job.
+   */
+  private async redraft(
+    context: GenerationRoundContext,
+    round: number,
+    revisionBrief: string,
+  ): Promise<AuthorDraft[] | null> {
+    try {
+      return await this.runAuthorStage(context, round, revisionBrief);
+    } catch (error: unknown) {
+      if (
+        error instanceof ThreadGenerationCancelledError ||
+        error instanceof ThreadGenerationLeaseLostError ||
+        error instanceof GenerationAttemptTimeoutError
+      ) {
+        throw error;
+      }
+      await this.throwIfCancelled(context.job);
+      return null;
+    }
+  }
+
+  /**
+   * One extra research pass into the job's shared bundle. It never fails the job: a pass that is skipped, fails or
+   * finds nothing new is a SKIPPED step and the job goes on with the bundle it had, and a failed or empty pass ends
+   * further passes. A pass that finds new sources merges only the new items, keeps every existing id, saves the
+   * larger bundle and gives the authors the new ids.
+   */
+  private async researchMore(
+    context: GenerationRoundContext,
+    round: number,
+    queries: readonly string[],
+    kind: ResearchPassKind,
   ): Promise<{ context: GenerationRoundContext; briefNote: string }> {
     const { job, evidence } = context;
+    const workspace = this.workspaceOf(job);
     const base = { stage: ThreadGenerationStage.RESEARCH, round, roleKind: 'RESEARCH' as const };
     const unchanged = { context, briefNote: '' };
     const skip = (code: string): Promise<void> =>
@@ -307,6 +411,7 @@ export class GenerationPipelineManager {
       await skip(EVIDENCE_GAP_SPEND_CODE);
       return unchanged;
     }
+    workspace.startPass(kind);
     this.chargeHealingAttempt(job);
     await this.throwIfCancelled(job);
     await this.recorder.record(job.jobId, {
@@ -317,18 +422,16 @@ export class GenerationPipelineManager {
     const startedAt = Date.now();
     let found: ResearchEvidence;
     try {
-      const subject = this.researchSubjects.get(job) ?? job.topic;
-      found = await this.collectResearch(job, buildEvidenceGapQueries(subject, gaps), {
-        ...base,
-        checkBudget: true,
-      });
+      found = await this.collectResearch(job, queries, { ...base, checkBudget: true });
     } catch {
       await this.throwIfCancelled(job);
+      workspace.close();
       await skip(EVIDENCE_GAP_FAILED_CODE);
       return unchanged;
     }
     const merged = mergeEvidenceBundles(evidence.bundle, found.bundle);
     if (merged.addedIds.length === 0) {
+      workspace.close();
       await skip(EVIDENCE_GAP_EMPTY_CODE);
       return unchanged;
     }
@@ -363,9 +466,11 @@ export class GenerationPipelineManager {
     queries: readonly string[],
     base: ResearchPassBase,
   ): Promise<ResearchEvidence> {
-    const { checkBudget, ...stepBase } = base;
+    const { checkBudget, reserveFollowUpRoom, ...stepBase } = base;
     let started = 0;
-    const results = await runResearchQueries(queries, {
+    const sendable = this.sendableQueries(job, queries);
+    this.workspaceOf(job).noteSearched(sendable);
+    const results = await runResearchQueries(sendable, {
       run: (intent) =>
         this.research.run(
           job.ownerId,
@@ -382,12 +487,31 @@ export class GenerationPipelineManager {
       record: (result, failed) =>
         this.recorder.record(job.jobId, researchQueryStep(result, failed, stepBase)),
     });
-    const combined = combineQueryResults(results);
+    this.noteSourceRuns(
+      job,
+      results.flatMap(({ evidence }) => (evidence ? [evidence] : [])),
+    );
+    const combined = combineQueryResults(results, {
+      reserveFollowUpRoom: reserveFollowUpRoom === true,
+    });
     if (combined) return combined;
     throw (
       results.find(({ error }) => error !== undefined)?.error ??
       new ServiceUnavailableException('Research was skipped at the spend ceiling')
     );
+  }
+
+  /**
+   * The one gate every research query passes: research-service opens the links in a query, so only the owner's own
+   * links may be in one, whoever wrote it (planner, reviewer blocker or a model's request). With nothing left to
+   * send, the topic's own queries are sent.
+   */
+  private sendableQueries(job: GenerationPipelineInput, queries: readonly string[]): string[] {
+    const proof = ownerProofTexts(job.topic, job.sourceSnapshot);
+    const clean = queries
+      .map((query) => scrubResearchQuery(query, proof))
+      .filter((query) => query.length > 0);
+    return clean.length > 0 ? clean : buildResearchQueries(job.topic);
   }
 
   /** Spends one healing attempt on the research pass, so it is counted in the attempt's budget. */
@@ -453,8 +577,21 @@ export class GenerationPipelineManager {
     round: number,
     revisionBrief: string,
   ): Promise<GenerationRoundOutcome> {
+    const first = await this.runAuthorStage(context, round, revisionBrief);
+    const answered = await this.answerAuthorRequests(context, round, revisionBrief, first);
+    const outcome = await this.decideRound(answered.context, round, answered.drafts);
+    return outcome.kind === 'passed' || answered.context === context
+      ? outcome
+      : { ...outcome, context: answered.context };
+  }
+
+  /** The round's drafts, voted on and reviewed. */
+  private async decideRound(
+    context: GenerationRoundContext,
+    round: number,
+    drafts: AuthorDraft[],
+  ): Promise<GenerationRoundOutcome> {
     const { job, evidence } = context;
-    const drafts = await this.runAuthorStage(context, round, revisionBrief);
     const consensus = await this.reachConsensus(context, round, drafts);
     if (consensus.status === 'invalid') {
       throw new DeterministicGenerationError('Author preference votes were invalid');
@@ -479,19 +616,17 @@ export class GenerationPipelineManager {
       candidateContext,
     );
     if (judge.revisionBrief !== null) {
-      return { kind: 'retry', revisionBrief: judge.revisionBrief, blockers: judge.review.blockers };
+      return this.reviewRetry(judge.revisionBrief, judge.review);
     }
     const candidate = drafts[judge.review.selectedCandidateIndex];
     if (!candidate)
       throw new ServiceUnavailableException('The Judge selected an unknown candidate');
     if (!this.statesLimitations(job, candidate)) return this.limitationsRetry(job, round);
+    const quoteRetry = await this.checkQuotes(job, round, candidate);
+    if (quoteRetry) return quoteRetry;
     const critic = await this.runReviewStage(context, round, CRITIC_STAGE, job.critic, candidate);
     if (critic.revisionBrief !== null) {
-      return {
-        kind: 'retry',
-        revisionBrief: critic.revisionBrief,
-        blockers: critic.review.blockers,
-      };
+      return this.reviewRetry(critic.revisionBrief, critic.review);
     }
     // Typesetting runs on the reviewed text and never fails the job; the hash is the stored text's.
     const final = job.formatStage ? (await this.formatter.format(job, candidate)).draft : candidate;
@@ -513,6 +648,93 @@ export class GenerationPipelineManager {
         reviewReasons: [],
         ...(this.acceptedGaps(job).length > 0 ? { gapsDisclosed: true } : {}),
       },
+    };
+  }
+
+  private noteSourceRuns(job: GenerationPipelineInput, found: readonly ResearchEvidence[]): void {
+    const runs = this.sourceRuns.get(job) ?? new Map<string, string>();
+    for (const { researchRunId, bundle } of found) {
+      const items = Array.isArray(bundle['items']) ? (bundle['items'] as unknown[]) : [];
+      for (const item of items) {
+        const url = (item as { url?: unknown } | null)?.url;
+        if (typeof url === 'string' && researchRunId !== '' && !runs.has(url)) {
+          runs.set(url, researchRunId);
+        }
+      }
+    }
+    this.sourceRuns.set(job, runs);
+  }
+
+  /**
+   * The quoted passages of the chosen draft, checked against the sources they cite (ADR-243). A quote no source holds
+   * sends the round back before the Critic is paid; on the last round the draft goes on and the owner is told, because
+   * a translated quote must not cost the whole job. Anything that cannot be checked (a resumed checkpoint, an older
+   * research-service, an outage) changes nothing.
+   */
+  private async checkQuotes(
+    job: GenerationPipelineInput,
+    round: number,
+    draft: AuthorDraft,
+  ): Promise<GenerationRoundOutcome | null> {
+    const quoted = quotedCitationsOf(draft.markdown, draft.citations);
+    if (quoted.length === 0) return null;
+    const missing = unverifiedQuotes(quoted, await this.quoteChecks(job, quoted));
+    if (missing.length === 0) return null;
+    const reported = missing.slice(0, CITATION_QUOTE_REPORTED_MAX);
+    const last = round >= MAX_GENERATION_ROUNDS;
+    await this.recorder.record(job.jobId, {
+      stage: ThreadGenerationStage.AUTHOR_DRAFTS,
+      round,
+      outcome: last ? 'SKIPPED' : 'RETRY',
+      roleKind: 'SYSTEM',
+      code: last ? CITATION_QUOTE_UNVERIFIED_CODE : CITATION_QUOTE_NOT_FOUND_CODE,
+      rawExcerpt: reported.join(' | '),
+    });
+    if (last) return null;
+    return {
+      kind: 'retry',
+      revisionBrief: JSON.stringify({
+        revisionBrief: CITATION_QUOTE_BRIEF,
+        blockers: [],
+        findings: reported,
+      }),
+      blockers: [],
+    };
+  }
+
+  /** One check per research run, asked for the job's owner; a run that cannot answer adds nothing. */
+  private async quoteChecks(
+    job: GenerationPipelineInput,
+    quoted: readonly QuotedCitation[],
+  ): Promise<QuoteCheck[]> {
+    const runs = this.sourceRuns.get(job);
+    const byRun = new Map<string, Array<{ url: string; quote: string }>>();
+    for (const { quote, urls } of quoted) {
+      for (const url of urls) {
+        const runId = runs?.get(url);
+        if (runId) byRun.set(runId, [...(byRun.get(runId) ?? []), { url, quote }]);
+      }
+    }
+    const checks: QuoteCheck[] = [];
+    for (const [runId, asked] of byRun) {
+      const batch = asked.slice(0, CITATION_VERIFY_MAX_PER_REQUEST);
+      const answers = await this.research
+        .verifyCitations(job.ownerId, runId, batch, job.correlationId)
+        .catch(() => null);
+      for (const [index, { quote, url }] of batch.entries()) {
+        const status = answers?.at(index)?.status;
+        if (status !== undefined) checks.push({ quote, url, status });
+      }
+    }
+    return checks;
+  }
+
+  private reviewRetry(revisionBrief: string, review: StructuredReview): GenerationRoundOutcome {
+    return {
+      kind: 'retry',
+      revisionBrief,
+      blockers: review.blockers,
+      ...(review.researchRequests ? { researchRequests: review.researchRequests } : {}),
     };
   }
 
@@ -791,7 +1013,10 @@ export class GenerationPipelineManager {
       const startedAt = Date.now();
       await this.recorder.record(job.jobId, { ...base, outcome: 'STARTED' });
       try {
-        const evidence = await this.collectResearch(job, queries, base);
+        const evidence = await this.collectResearch(job, queries, {
+          ...base,
+          reserveFollowUpRoom: true,
+        });
         await this.recorder.record(job.jobId, {
           ...base,
           outcome: 'SUCCEEDED',
@@ -1015,9 +1240,11 @@ export class GenerationPipelineManager {
       outputSchema,
       AUTHOR_REPLY_SHAPE,
     );
-    const parsed = outputSchema.safeParse(this.parseJson(response.content, outputSchema));
+    const reply = this.parseJson(response.content, outputSchema);
+    const parsed = outputSchema.safeParse(reply);
     if (!parsed.success)
       throw new ServiceUnavailableException('An author returned an invalid draft');
+    this.workspaceOf(input).collectAuthorRequests(readResearchRequests(reply));
     await this.persistCommunication(
       input,
       role,
@@ -1084,9 +1311,11 @@ export class GenerationPipelineManager {
       REVIEW_REPLY_SHAPE,
     );
     this.noteReviewer(input, role.id, { provider: response.provider, model: response.model });
-    const parsed = accepts.safeParse(this.parseJson(response.content, accepts));
+    const reply = this.parseJson(response.content, accepts);
+    const parsed = accepts.safeParse(reply);
     if (!parsed.success)
       throw new ServiceUnavailableException(`${reviewer} returned an invalid review`);
+    const requests = readResearchRequests(reply);
     await this.persistCommunication(
       input,
       role,
@@ -1096,7 +1325,7 @@ export class GenerationPipelineManager {
       response,
       parsed.data,
     );
-    return parsed.data;
+    return requests.length > 0 ? { ...parsed.data, researchRequests: requests } : parsed.data;
   }
 
   private noteReviewer(

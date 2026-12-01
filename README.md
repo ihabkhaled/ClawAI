@@ -93,6 +93,9 @@ with pooled billing — see the [requirements register](docs/02-business-product
 19. **Admin usage explorer** — a tabbed Observability page (overview, consumption,
     AI and models, users, tracing, failures) with charts, searchable paged tables
     and a per-user consumption view; admin reads of user data are audited.
+20. **Highlight Studio** — a long recorded video becomes short clips, each with a
+    title, a description and tags in your language, judged by 3 to 5 AI models you
+    pick. Works best on narrated video; YouTube upload is not available yet.
 
 Also: memory and context packs, workspace connectors and automations, routing
 transparency on every answer, audit logging, and 13 interface languages with

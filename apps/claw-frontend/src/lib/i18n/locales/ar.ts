@@ -23,6 +23,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { platformModelsAr } from './platform-models/ar';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
@@ -34,6 +35,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { researchGovernanceAr } from './research-governance/ar';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -66,6 +68,7 @@ export const ar: TranslationDictionary = {
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.ar,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.ar,
   featureAccess: featureAccessAr,
+  platformModels: platformModelsAr,
   workspace: {
     ai_action: {
       token_quota_exceeded:
@@ -423,6 +426,7 @@ export const ar: TranslationDictionary = {
     workspaceWorkflows: 'سير العمل',
     researchProviders: 'مزودو البحث',
     researchPlatforms: 'منصات البحث',
+    researchGovernance: 'ميزانيات البحث',
     researchRuns: 'جلسات البحث',
     research: 'البحث',
     workspaceInbox: 'صندوق الوارد',
@@ -4895,6 +4899,7 @@ export const ar: TranslationDictionary = {
   routerTrace: ROUTER_TRACE_TRANSLATIONS.ar,
   narration: NARRATION_TRANSLATIONS.ar,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.ar,
+  researchGovernance: researchGovernanceAr,
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.ar,
   pickedModel: PICKED_MODEL_TRANSLATIONS.ar,
   modelScale: MODEL_SCALE_TRANSLATIONS.ar,

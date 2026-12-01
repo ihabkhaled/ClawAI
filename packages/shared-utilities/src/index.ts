@@ -29,3 +29,4 @@ export * from './generation-request';
 export * from './metrics';
 export * from './aes-gcm';
 export * from './network-address';
+export * from './pinned-egress';

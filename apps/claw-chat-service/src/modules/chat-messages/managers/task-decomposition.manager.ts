@@ -20,7 +20,7 @@ import { ChatStreamService } from '../services/chat-stream.service';
 import { AdvancedModuleModelSelectionService } from '../services/advanced-module-model-selection.service';
 import { LocalModelSelectionService } from '../services/local-model-selection.service';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
-import { resolveContextTurnText } from '../utilities/attachment-only-turn.utility';
+import { withRunWorkspace } from '../utilities/surface-search-run.utility';
 import { ModeExecutionGatewayManager } from './mode-execution-gateway.manager';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
@@ -156,22 +156,26 @@ export class TaskDecompositionManager {
       // Enrich ONCE — sub-task generation, sub-task execution, AND the merge
       // step all reuse the same evidence so the model can ground at every
       // hop without re-querying research-service.
-      const enrichment = await this.researchEnricherManager.enrichForOrchestration({
+      const research = {
         threadId,
         mode: researchMode,
         query: content,
         userToken: userToken ?? '',
         providerId: researchProviderId,
-      });
+      };
+      const enrichment = await this.researchEnricherManager.enrichForOrchestration(research);
       // ONE bundle for the entire run — planner, every sub-task and the merge.
       // Building it per hop would re-run history, memory, attachment and
       // cross-thread retrieval once per sub-task to produce bundles that differ
       // only by the question asked, and a five-sub-task run would pay for the
       // same retrievals seven times.
-      const bundle = await this.buildSharedBundle(userId, threadId, enrichment, fileIds);
       // Rule 42 §18: an attachment-only send's request IS the attachment —
       // spelled out once here for every stage below, never stored.
-      const request = resolveContextTurnText(content, bundle.context);
+      const { bundle, request } = withRunWorkspace(
+        await this.buildSharedBundle(userId, threadId, enrichment, fileIds),
+        userId,
+        research,
+      );
       const subTasks = await this.decomposeContent(request, maxSubTasks, resolvedSelection, bundle);
       this.announceSubTasksPlanned(threadId, subTasks.length);
       const subTaskResults = await this.executeSubTasks(
@@ -573,6 +577,7 @@ Return a JSON array of sub-tasks. Each sub-task must have: title (string), instr
       model: target.model,
       ledgerContext: TokenLedgerContext.TASK_DECOMPOSITION,
       longIo: LongIoPolicy.NOTES,
+      finishSearch: true,
       paygCall: {
         workflow: PAYG_WORKFLOW_TASK_DECOMPOSITION,
         requestId: `task-decomposition:sub-task:${randomUUID()}`,
@@ -629,6 +634,7 @@ Provide a unified, coherent response that integrates all sub-task results into a
       model: target.model,
       ledgerContext: TokenLedgerContext.TASK_DECOMPOSITION,
       longIo: LongIoPolicy.NOTES,
+      finishSearch: true,
       paygCall: {
         workflow: PAYG_WORKFLOW_TASK_DECOMPOSITION,
         requestId: `task-decomposition:merge:${randomUUID()}`,

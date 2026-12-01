@@ -1,475 +1,558 @@
 #!/usr/bin/env node
-// Research-engine evaluation runner (golden set in ./cases).
-// Measures: did AUTO research fire when it should (and not when it should not),
-// how deep did it go, were sources cited, and how long did it take.
+// Research-engine evaluation runner and scorer over the golden set in ./cases.
+// Per case: did AUTO research fire when it should, how deep did it go, do the [n]
+// markers link to real sources (checked through the product's own fetch route),
+// are quoted passages on those pages, what does a judge model think of the answer,
+// what did it cost and how long did it take. Resumable, with a hard spend cap.
 // Hard rule inherited from ../client.mjs: only PAYG-exempt OLLAMA/LLAMACPP
-// models ever execute.
+// models ever execute, for the answer AND for the judge.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { loadCases, tally } from './lib/cases.mjs';
+import { interleave, stratifiedSample } from './lib/sample.mjs';
+import { countCitations, extractResearch, score } from './lib/signals.mjs';
+import { checkCitations, parseMarkers } from './lib/citations.mjs';
+import { buildJudgePrompt, JUDGE_SYSTEM_PROMPT, parseJudgeReply } from './lib/judge.mjs';
+import {
+  acquireLock,
+  effectiveCap,
+  estimatedPaidSearches,
+  SERPAPI_USD_PER_SEARCH,
+  SpendCapError,
+  SpendLedger,
+  worstCaseCaseUsd,
+} from './lib/ledger.mjs';
+import { buildSummary } from './lib/report.mjs';
+import { appendRow, pendingWork, readRows, readRun, writeManifest } from './lib/run-store.mjs';
+import { assertLocalBase, gitState, paidSearchUnits, serviceStarts } from './lib/environment.mjs';
+import { withEvalUser } from './lib/session.mjs';
+import {
+  addCounts,
+  isEmptyResearch,
+  isQuotaError,
+  retryThroughRestart,
+  waitForStack,
+} from './lib/health.mjs';
+
+export { countCitations, extractResearch, score };
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO = path.resolve(HERE, '..', '..', '..');
 const CASES_DIR = path.join(HERE, 'cases');
-const ANSWER_TIMEOUT_MS = 180_000;
-const SOURCE_TYPES = new Set(['news', 'official', 'academic', 'video', 'social', 'docs', 'forum']);
-const RESEARCH_VALUES = new Set(['yes', 'no', 'either']);
+const RESULTS_DIR = path.join(HERE, '..', 'results');
+const DEFAULT_LEDGER = path.join(RESULTS_DIR, 'research-spend-ledger.json');
+const WATCHED_PATHS = ['apps/claw-research-service', 'apps/claw-chat-service'];
+const WATCHED_CONTAINERS = ['claw-research-service', 'claw-chat-service-1'];
+const ANSWER_TIMEOUT_MS = 240_000;
+const JUDGE_TIMEOUT_MS = 120_000;
+const FETCH_CHECK_TIMEOUT_MS = 20_000;
+const MAX_CONCURRENCY = 3;
+const MAX_ATTEMPTS = 2;
 
-// ------------------------------------------------------------------ args
+const FLAGS = {
+  '--dry-run': ['dryRun', 'flag'],
+  '--keep-threads': ['keepThreads', 'flag'],
+  '--report-only': ['reportOnly', 'flag'],
+  '--throwaway-user': ['throwawayUser', 'flag'],
+  '--no-judge': ['noJudge', 'flag'],
+  '--no-citations': ['noCitations', 'flag'],
+  '--limit': ['limit', 'int'],
+  '--sample': ['sample', 'int'],
+  '--seed': ['seed', 'text'],
+  '--lang': ['lang', 'text'],
+  '--category': ['category', 'text'],
+  '--concurrency': ['concurrency', 'int'],
+  '--provider': ['provider', 'text'],
+  '--model': ['model', 'text'],
+  '--judge-model': ['judgeModel', 'text'],
+  '--out': ['out', 'text'],
+  '--ledger': ['ledger', 'text'],
+  '--max-usd': ['maxUsd', 'number'],
+  '--serp-usd': ['serpUsd', 'number'],
+  '--meter': ['meter', 'text'],
+};
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const opts = {
     dryRun: false,
+    keepThreads: false,
+    reportOnly: false,
+    throwawayUser: false,
+    noJudge: false,
+    noCitations: false,
     limit: null,
+    sample: null,
+    seed: 'b9',
     lang: null,
     category: null,
-    concurrency: 3,
+    concurrency: 2,
+    provider: 'OLLAMA',
     model: 'gpt-oss:20b',
+    judgeModel: 'deepseek-v4.1-flash',
     out: null,
-    keepThreads: false,
-  };
-  const need = (i, flag) => {
-    if (i + 1 >= argv.length) throw new Error(`${flag} needs a value`);
-    return argv[i + 1];
+    ledger: DEFAULT_LEDGER,
+    maxUsd: null,
+    serpUsd: SERPAPI_USD_PER_SEARCH,
+    meter: 'docker',
   };
   for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i];
-    if (a === '--dry-run') opts.dryRun = true;
-    else if (a === '--keep-threads') opts.keepThreads = true;
-    else if (a === '--limit') opts.limit = Number(need(i++, a));
-    else if (a === '--lang') opts.lang = need(i++, a);
-    else if (a === '--category') opts.category = need(i++, a);
-    else if (a === '--concurrency') opts.concurrency = Number(need(i++, a));
-    else if (a === '--model') opts.model = need(i++, a);
-    else if (a === '--out') opts.out = need(i++, a);
-    else throw new Error(`unknown flag ${a}`);
+    const spec = FLAGS[argv[i]];
+    if (!spec) throw new Error(`unknown flag ${argv[i]}`);
+    const [key, kind] = spec;
+    if (kind === 'flag') {
+      opts[key] = true;
+      continue;
+    }
+    if (i + 1 >= argv.length) throw new Error(`${argv[i]} needs a value`);
+    const raw = argv[(i += 1)];
+    if (kind === 'text') opts[key] = raw;
+    else {
+      const value = Number(raw);
+      if (!Number.isFinite(value) || value < 0 || (kind === 'int' && !Number.isInteger(value)))
+        throw new Error(`${argv[i - 1]} needs a ${kind === 'int' ? 'whole ' : ''}number >= 0`);
+      opts[key] = value;
+    }
   }
-  if (opts.limit !== null && (!Number.isInteger(opts.limit) || opts.limit < 1))
-    throw new Error('--limit must be a positive integer');
-  if (!Number.isFinite(opts.concurrency)) throw new Error('--concurrency must be a number');
-  opts.concurrency = Math.min(6, Math.max(1, Math.floor(opts.concurrency)));
+  for (const key of ['limit', 'sample'])
+    if (opts[key] === 0) throw new Error(`--${key} must be at least 1`);
+  opts.concurrency = Math.min(MAX_CONCURRENCY, Math.max(1, opts.concurrency));
+  if (opts.serpUsd < SERPAPI_USD_PER_SEARCH)
+    throw new Error(`--serp-usd may not go below the list price ${SERPAPI_USD_PER_SEARCH}`);
+  if (!['docker', 'off'].includes(opts.meter)) throw new Error('--meter must be docker or off');
   return opts;
 }
 
-// ------------------------------------------------------------ case loading
-
-function validateCase(c, file, index) {
-  const errs = [];
-  const where = `${file}[${index}]${c && c.id ? ` (${c.id})` : ''}`;
-  if (c === null || typeof c !== 'object') return [`${where}: not an object`];
-  if (typeof c.id !== 'string' || !/^[A-Za-z]{2,3}(-[A-Za-z0-9]+)?-[a-z-]+-\d{2,}$/.test(c.id))
-    errs.push(`${where}: bad id`);
-  if (typeof c.lang !== 'string' || c.lang.length === 0) errs.push(`${where}: lang missing`);
-  if (typeof c.category !== 'string' || c.category.length === 0)
-    errs.push(`${where}: category missing`);
-  if (typeof c.text !== 'string' || c.text.trim().length < 2) errs.push(`${where}: text missing`);
-  if (typeof c.text === 'string' && c.text.length > 4000) errs.push(`${where}: text too long`);
-  const e = c.expect;
-  if (e === null || typeof e !== 'object') {
-    errs.push(`${where}: expect missing`);
-  } else {
-    if (!RESEARCH_VALUES.has(e.research))
-      errs.push(`${where}: expect.research must be yes|no|either`);
-    for (const k of ['minDepth', 'maxDepth']) {
-      if (e[k] !== undefined && !(Number.isInteger(e[k]) && e[k] >= 0 && e[k] <= 5))
-        errs.push(`${where}: expect.${k} must be an integer 0-5`);
-    }
-    if (e.minDepth !== undefined && e.maxDepth !== undefined && e.minDepth > e.maxDepth)
-      errs.push(`${where}: minDepth > maxDepth`);
-    if (e.sourceTypes !== undefined) {
-      if (!Array.isArray(e.sourceTypes) || e.sourceTypes.some((s) => !SOURCE_TYPES.has(s)))
-        errs.push(`${where}: bad sourceTypes`);
-    }
-    if (e.mustMention !== undefined) {
-      if (
-        !Array.isArray(e.mustMention) ||
-        e.mustMention.some((s) => typeof s !== 'string' || s.length === 0)
-      )
-        errs.push(`${where}: bad mustMention`);
-    }
-    if (e.research === 'no' && e.minDepth !== undefined && e.minDepth > 0)
-      errs.push(`${where}: research=no with minDepth>0`);
-  }
-  if (c.notes !== undefined && typeof c.notes !== 'string')
-    errs.push(`${where}: notes must be a string`);
-  return errs;
-}
-
-function loadCases() {
-  if (!fs.existsSync(CASES_DIR)) throw new Error(`cases dir missing: ${CASES_DIR}`);
-  const files = fs
-    .readdirSync(CASES_DIR)
-    .filter((f) => f.endsWith('.json'))
-    .sort();
-  const cases = [];
-  const errors = [];
-  const seen = new Map();
-  for (const file of files) {
-    let rows;
-    try {
-      rows = JSON.parse(fs.readFileSync(path.join(CASES_DIR, file), 'utf8'));
-    } catch (error) {
-      errors.push(`${file}: invalid JSON (${error.message})`);
-      continue;
-    }
-    if (!Array.isArray(rows)) {
-      errors.push(`${file}: top level must be an array`);
-      continue;
-    }
-    rows.forEach((c, i) => {
-      errors.push(...validateCase(c, file, i));
-      if (c && typeof c.id === 'string') {
-        if (seen.has(c.id)) errors.push(`duplicate id ${c.id} (${seen.get(c.id)} and ${file})`);
-        else seen.set(c.id, file);
-      }
-      if (c && c.category && file !== `${c.category}.json`)
-        errors.push(`${file}: case ${c.id} has category ${c.category}`);
-      cases.push(c);
-    });
-  }
-  return { cases, errors, files };
-}
-
-/** Round-robin across categories so --limit N yields a representative slice. */
-function interleave(cases) {
-  const byCat = new Map();
-  for (const c of cases) {
-    if (!byCat.has(c.category)) byCat.set(c.category, []);
-    byCat.get(c.category).push(c);
-  }
-  const queues = [...byCat.values()];
-  const out = [];
-  for (let i = 0; out.length < cases.length; i += 1) {
-    for (const q of queues) if (i < q.length) out.push(q[i]);
-  }
-  return out;
-}
-
-function tally(cases, key) {
-  const m = new Map();
-  for (const c of cases) {
-    const k = typeof key === 'function' ? key(c) : c[key];
-    m.set(k, (m.get(k) ?? 0) + 1);
-  }
-  return [...m.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+export function selectCases(cases, opts) {
+  let selected = cases;
+  if (opts.lang) selected = selected.filter((c) => c.lang === opts.lang);
+  if (opts.category) selected = selected.filter((c) => c.category === opts.category);
+  selected =
+    opts.sample === null
+      ? interleave(selected)
+      : stratifiedSample(selected, opts.sample, opts.seed);
+  return opts.limit === null ? selected : selected.slice(0, opts.limit);
 }
 
 function printCounts(cases) {
   console.log(`cases: ${cases.length}`);
-  const langs = tally(cases, 'lang');
-  console.log(`\nlanguages (${langs.length}):`);
-  for (const [k, n] of langs) console.log(`  ${k.padEnd(10)} ${n}`);
-  const cats = tally(cases, 'category');
-  console.log(`\ncategories (${cats.length}):`);
-  for (const [k, n] of cats) console.log(`  ${k.padEnd(20)} ${n}`);
-  console.log('\nexpectation (research):');
-  for (const [k, n] of tally(cases, (c) => c.expect?.research))
-    console.log(`  ${String(k).padEnd(10)} ${n}`);
-  const withMention = cases.filter((c) => c.expect?.mustMention?.length).length;
-  const withDepth = cases.filter(
-    (c) => c.expect?.minDepth !== undefined || c.expect?.maxDepth !== undefined,
-  ).length;
-  console.log(`\nwith mustMention: ${withMention}   with depth bounds: ${withDepth}`);
+  for (const [title, key] of [
+    ['languages', 'lang'],
+    ['categories', 'category'],
+    ['expectation (research)', (c) => c.expect?.research],
+  ]) {
+    const rows = tally(cases, key);
+    console.log(`\n${title} (${rows.length}):`);
+    for (const [k, n] of rows) console.log(`  ${String(k).padEnd(20)} ${n}`);
+  }
 }
 
-// -------------------------------------------------------------- extraction
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const latest = (rows, role) => [...rows].reverse().find((m) => m.role === role) ?? null;
+const toTime = (value) => (value ? Date.parse(value) : Number.NaN);
 
-const asArray = (v) => (Array.isArray(v) ? v : []);
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+/** One send, retried once only when the server never accepted it (429). */
+async function sendOnce(client, body) {
+  const first = await client.api('POST', '/chat-messages', body, { retries: 0 });
+  if (first.ok || first.status !== 429) return first;
+  await sleep(20_000);
+  return client.api('POST', '/chat-messages', body, { retries: 0 });
+}
 
-/**
- * Pull research facts out of the stored messages. The API shape is still moving,
- * so every field is optional: user.metadata.research (run record + bundle),
- * assistant.metadata.research (same), and assistant.metadata.narration (a list
- * of { kind, params } steps).
- */
-export function extractResearch(userMsg, assistantMsg) {
-  const um = isObj(userMsg?.metadata) ? userMsg.metadata : {};
-  const am = isObj(assistantMsg?.metadata) ? assistantMsg.metadata : {};
-  const record = isObj(um.research) ? um.research : isObj(am.research) ? am.research : null;
-  const narration = asArray(am.narration).concat(asArray(um.narration)).filter(isObj);
-  const researchKinds = new Set([
-    'search_started',
-    'search_done',
-    'crawl_started',
-    'crawl_progress',
-    'crawl_done',
-    'page_read',
-    'back_to_ai',
-    'replanned',
-  ]);
-  const narrated = narration.some((n) => researchKinds.has(n.kind));
-  const ran = record !== null || narrated;
+/** Creates a thread, sends one message, waits for the answer, returns both rows. */
+async function askProduct(client, { title, provider, model, content, thread = {}, send = {} }) {
+  client.assertFree(provider);
+  const created = await client.api(
+    'POST',
+    '/chat-threads',
+    {
+      title,
+      routingMode: 'MANUAL_MODEL',
+      preferredProvider: provider,
+      preferredModel: model,
+      // Memory and context packs off: one case must never feed the next.
+      useMemory: false,
+      useContext: false,
+      ...thread,
+    },
+    { retries: 0 },
+  );
+  if (!created.ok) throw new Error(`thread ${created.status}`);
+  const threadId = created.body.id;
+  const startedAt = Date.now();
+  const sent = await sendOnce(client, {
+    threadId,
+    content,
+    routingMode: 'MANUAL_MODEL',
+    provider,
+    model,
+    ...send,
+  });
+  if (!sent.ok)
+    return {
+      threadId,
+      error: `send ${sent.status} ${JSON.stringify(sent.body).slice(0, 200)}`,
+    };
+  const reply = await client.awaitAssistant(threadId, 0, {
+    timeoutMs: send.timeoutMs ?? ANSWER_TIMEOUT_MS,
+  });
+  if (!reply.ok) return { threadId, error: `no reply (${reply.reason}) ${reply.waitedMs} ms` };
+  const latencyMs = Date.now() - startedAt;
+  const rows = await client.listAllMessages(threadId);
+  const user = latest(rows, 'USER');
+  const assistant = latest(rows, 'ASSISTANT') ?? reply.message;
+  return { threadId, user, assistant, latencyMs };
+}
 
-  let sources = 0;
-  const bundle = isObj(record?.bundle) ? record.bundle : null;
-  if (bundle)
-    sources = Math.max(sources, asArray(bundle.items).length, asArray(bundle.sources).length);
-  if (isObj(record) && Array.isArray(record.sources))
-    sources = Math.max(sources, record.sources.length);
-
-  let maxRound = 0;
-  const queries = new Set();
-  const languages = new Set();
-  let duplicatesRemoved = 0;
-  let reusedFromThread = 0;
-  let pagesFromNarration = 0;
-  for (const n of narration) {
-    const p = isObj(n.params) ? n.params : isObj(n) ? n : {};
-    if (Number.isFinite(Number(p.round))) maxRound = Math.max(maxRound, Number(p.round));
-    for (const q of asArray(p.queries)) queries.add(typeof q === 'string' ? q : JSON.stringify(q));
-    if (typeof p.query === 'string') queries.add(p.query);
-    for (const l of asArray(p.languages)) languages.add(String(l));
-    if (Number.isFinite(Number(p.duplicatesRemoved)))
-      duplicatesRemoved += Number(p.duplicatesRemoved);
-    if (p.reusedFromThread === true) reusedFromThread += 1;
-    else if (Number.isFinite(Number(p.reusedFromThread)))
-      reusedFromThread += Number(p.reusedFromThread);
-    if (n.kind === 'crawl_done' && Number.isFinite(Number(p.pages ?? p.count)))
-      pagesFromNarration = Math.max(pagesFromNarration, Number(p.pages ?? p.count));
+async function runChat(client, c, opts) {
+  const turn = await askProduct(client, {
+    title: `RESEARCH-EVAL-${c.id}`,
+    provider: opts.provider,
+    model: opts.model,
+    content: c.text,
+    send: { researchMode: 'AUTO' },
+  });
+  try {
+    if (turn.error) return { status: 'error', error: turn.error };
+    const research = extractResearch(turn.user, turn.assistant);
+    const answer = String(turn.assistant.content ?? '');
+    const stored = Array.isArray(turn.assistant.metadata?.citations)
+      ? turn.assistant.metadata.citations
+      : [];
+    const server = toTime(turn.assistant.createdAt) - toTime(turn.user?.createdAt);
+    return {
+      status: 'scored',
+      answer,
+      storedCitations: stored,
+      researchRan: research.ran,
+      depth: research.depth,
+      sources: research.sources,
+      queries: research.queries,
+      pagesRead: research.pagesRead,
+      providers: research.providers,
+      providerFailures: research.providerFailures,
+      warningCount: research.warningCount,
+      fetchWallMs: research.fetchWallMs,
+      latencyMs: turn.latencyMs,
+      serverMs: Number.isFinite(server) && server >= 0 ? server : null,
+      inputTokens: turn.assistant.inputTokens ?? null,
+      outputTokens: turn.assistant.outputTokens ?? null,
+      modelUsd: Number(turn.assistant.estimatedCost ?? 0) || 0,
+      respondedModel: `${turn.assistant.provider}/${turn.assistant.model}`,
+    };
+  } finally {
+    if (!opts.keepThreads) await client.deleteThread(turn.threadId).catch(() => undefined);
   }
-  sources = Math.max(sources, pagesFromNarration);
-  // depth = research rounds actually run; a run with no round info counts as 1.
-  const depth = !ran
-    ? 0
-    : maxRound > 0
-      ? maxRound
-      : Math.max(1, Number(record?.depth ?? bundle?.depth ?? 1) || 1);
+}
+
+function productFetch(client) {
+  return (url) =>
+    retryThroughRestart(
+      () =>
+        client.api(
+          'POST',
+          '/research/fetch',
+          { url, timeoutMs: FETCH_CHECK_TIMEOUT_MS },
+          { retries: 0 },
+        ),
+      () => waitForStack(client),
+    );
+}
+
+async function judgeAnswer(client, c, row, evidence, opts) {
+  const prompt = buildJudgePrompt({
+    testCase: c,
+    answer: row.answer,
+    citations: row.storedCitations,
+    citedNumbers: parseMarkers(row.answer).numbers,
+    evidence,
+    today: new Date().toISOString().slice(0, 10),
+  });
+  const usage = { judgeInputTokens: 0, judgeOutputTokens: 0, judgeUsd: 0 };
+  let verdict = { valid: false, why: 'not run' };
+  for (let attempt = 0; attempt < 2 && !verdict.valid; attempt += 1) {
+    const turn = await askProduct(client, {
+      title: `RESEARCH-EVAL-JUDGE-${c.id}`,
+      provider: opts.provider,
+      model: opts.judgeModel,
+      content: prompt,
+      thread: { systemPrompt: JUDGE_SYSTEM_PROMPT, temperature: 0 },
+      send: { researchMode: 'NONE', timeoutMs: JUDGE_TIMEOUT_MS },
+    });
+    await client.deleteThread(turn.threadId).catch(() => undefined);
+    if (turn.error) {
+      verdict = { valid: false, why: turn.error };
+      continue;
+    }
+    usage.judgeInputTokens += turn.assistant.inputTokens ?? 0;
+    usage.judgeOutputTokens += turn.assistant.outputTokens ?? 0;
+    usage.judgeUsd += Number(turn.assistant.estimatedCost ?? 0) || 0;
+    // A judge that browsed the web is grading something else: discard it.
+    verdict = extractResearch(turn.user, turn.assistant).ran
+      ? { valid: false, why: 'judge turn ran research' }
+      : parseJudgeReply(turn.assistant.content);
+  }
+  return { judge: verdict, ...usage };
+}
+
+/** Citation check, deterministic verdicts and the judge for one answered row. */
+async function scoreRow(client, c, row, opts) {
+  const out = { ...row, citations: countCitations(row.answer) };
+  let evidence = [];
+  if (!opts.noCitations) {
+    const check = await checkCitations({
+      answer: out.answer,
+      question: c.text,
+      citations: out.storedCitations,
+      fetchSource: productFetch(client),
+    });
+    const { evidence: pages, ...stored } = check;
+    evidence = pages;
+    out.citationCheck = stored;
+  }
+  Object.assign(out, score(c, { ...out, ran: out.researchRan }));
+  if (!opts.noJudge) {
+    // A failed judge keeps the measured answer: a resumed run grades it again.
+    const failed = (error) => ({ judge: { valid: false, why: String(error?.message ?? error) } });
+    Object.assign(out, await judgeAnswer(client, c, out, evidence, opts).catch(failed));
+  }
+  return out;
+}
+
+/** Paid searches: the local usage ledger when readable, else an upper bound. */
+function createCostMeter({ userId, providerId, enabled }) {
+  const read = () => (enabled && providerId ? paidSearchUnits({ userId, providerId }) : null);
+  const initial = read();
+  // A user with earlier searches is charged only for the ones this run causes.
+  let accounted = initial ?? 0;
   return {
-    ran,
-    depth,
-    sources,
-    queries: queries.size,
-    languages: [...languages],
-    duplicatesRemoved,
-    reusedFromThread,
-    narrationSteps: narration.length,
-    mode: typeof record?.mode === 'string' ? record.mode : null,
+    available: initial !== null,
+    take(row) {
+      const total = read();
+      if (total === null)
+        return { paidSearches: estimatedPaidSearches(row), paidSearchSource: 'upper-bound' };
+      const delta = Math.max(0, total - accounted);
+      accounted = Math.max(accounted, total);
+      return { paidSearches: delta, paidSearchSource: 'measured' };
+    },
   };
 }
 
-export function countCitations(text) {
-  const nums = new Set();
-  const re = /\[(\d{1,3}(?:\s*[,;\-–]\s*\d{1,3})*)\]/g;
-  for (const m of String(text ?? '').matchAll(re)) {
-    for (const n of m[1].split(/[,;\-–]/)) nums.add(n.trim());
-  }
-  return nums.size;
-}
-
-export function score(c, r) {
-  const e = c.expect;
-  const checks = {};
-  checks.decision = e.research === 'either' ? true : e.research === 'yes' ? r.ran : !r.ran;
-  const depthOk =
-    (e.minDepth === undefined || r.depth >= e.minDepth) &&
-    (e.maxDepth === undefined || r.depth <= e.maxDepth);
-  // a wrong decision is already reported under `decision`; do not double-count it as a depth miss
-  checks.depth = checks.decision ? depthOk : true;
-  const answer = String(r.answer ?? '').toLowerCase();
-  checks.mentions = (e.mustMention ?? []).every((t) => answer.includes(String(t).toLowerCase()));
-  checks.citation = r.ran ? r.citations >= 1 : true;
-  const pass = Object.values(checks).every(Boolean);
-  const kind =
-    e.research === 'no' && r.ran
-      ? 'false_positive'
-      : e.research === 'yes' && !r.ran
-        ? 'false_negative'
-        : null;
-  return { checks, pass, kind };
-}
-
-// ------------------------------------------------------------------ runner
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function runCase(client, model, c, opts) {
-  const started = Date.now();
-  let attempt = 0;
-  for (;;) {
-    attempt += 1;
-    let threadId = null;
+/**
+ * One answer, measured on a healthy stack. An answer lost to an outage (error, or
+ * research that returned nothing at all) is measured once more; the second result
+ * stands, whatever it is, and the row says it was retried.
+ */
+async function measureAnswer(context, c) {
+  const { client, opts } = context;
+  let waitedMs = 0;
+  for (let attempt = 1; ; attempt += 1) {
+    let result;
+    waitedMs += await waitForStack(client);
     try {
-      const thread = await client.createThread({
-        title: `RESEARCH-EVAL-${c.id}`,
-        provider: model.provider,
-        model: model.modelKey,
-      });
-      threadId = thread.id;
-      client.assertFree(model.provider);
-      const sent = await client.api('POST', '/chat-messages', {
-        threadId,
-        content: c.text,
-        routingMode: 'MANUAL_MODEL',
-        provider: model.provider,
-        model: model.modelKey,
-        researchMode: 'AUTO',
-      });
-      if (!sent.ok) {
-        const transport = sent.status >= 500 || sent.status === 429;
-        if (transport && attempt === 1) {
-          await sleep(3000);
-          continue;
-        }
-        return {
-          id: c.id,
-          status: 'error',
-          error: `send ${sent.status} ${JSON.stringify(sent.body).slice(0, 200)}`,
-          threadId,
-        };
-      }
-      const sendAt = Date.now();
-      const reply = await client.awaitAssistant(threadId, 0, { timeoutMs: ANSWER_TIMEOUT_MS });
-      if (!reply.ok)
-        return {
-          id: c.id,
-          status: 'error',
-          error: `no assistant reply (${reply.reason}) after ${reply.waitedMs} ms`,
-          threadId,
-        };
-      const latencyMs = Date.now() - sendAt;
-      const all = await client.listAllMessages(threadId);
-      const userMsg = [...all].reverse().find((m) => m.role === 'USER') ?? null;
-      const assistant = [...all].reverse().find((m) => m.role === 'ASSISTANT') ?? reply.message;
-      const research = extractResearch(userMsg, assistant);
-      const answer = String(assistant?.content ?? '');
-      const citations = countCitations(answer);
-      const scored = score(c, { ...research, answer, citations });
-      if (!opts.keepThreads) await client.deleteThread(threadId).catch(() => undefined);
-      return {
-        id: c.id,
-        lang: c.lang,
-        category: c.category,
-        status: 'scored',
-        expect: c.expect,
-        researchRan: research.ran,
-        depth: research.depth,
-        sources: research.sources,
-        queries: research.queries,
-        languages: research.languages,
-        duplicatesRemoved: research.duplicatesRemoved,
-        reusedFromThread: research.reusedFromThread,
-        narrationSteps: research.narrationSteps,
-        researchMode: research.mode,
-        citations,
-        answerChars: answer.length,
-        latencyMs,
-        checks: scored.checks,
-        pass: scored.pass,
-        kind: scored.kind,
-        attempts: attempt,
-        threadId: opts.keepThreads ? threadId : null,
-      };
+      result = await runChat(client, c, opts);
     } catch (error) {
-      // thrown = transport failure (network, 401 exhaustion). Retry once, never on a scored failure.
-      if (attempt === 1) {
-        await sleep(3000);
-        continue;
-      }
-      return {
-        id: c.id,
-        status: 'error',
-        error: error instanceof Error ? error.message : String(error),
-        threadId,
-        ms: Date.now() - started,
-      };
+      result = { status: 'error', error: error instanceof Error ? error.message : String(error) };
     }
+    const lost = result.status === 'error' || isEmptyResearch(result);
+    if (!lost || attempt === MAX_ATTEMPTS || isQuotaError(result.error))
+      return { ...result, attempts: attempt, stackWaitMs: waitedMs };
+    console.log(`  ${c.id}: lost (${result.error ?? 'research returned nothing'}), one retry`);
   }
 }
 
-// ------------------------------------------------------------------ summary
-
-const pct = (n, d) => (d === 0 ? 'n/a' : `${((100 * n) / d).toFixed(1)}%`);
-function percentile(sorted, p) {
-  if (sorted.length === 0) return null;
-  const idx = Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1);
-  return sorted[Math.max(0, idx)];
+async function processCase(context, c, previous) {
+  const { client, opts, ledger, meter, outDir, runId } = context;
+  const key = `${runId}:${c.id}:${Date.now()}`;
+  ledger.reserve(key, worstCaseCaseUsd(opts.serpUsd));
+  let row;
+  try {
+    const base = previous ?? (await measureAnswer(context, c));
+    row = {
+      id: c.id,
+      lang: c.lang,
+      category: c.category,
+      expect: c.expect,
+      ...base,
+    };
+    if (row.status === 'scored') {
+      await waitForStack(client);
+      row = await scoreRow(client, c, row, opts);
+    }
+  } catch (error) {
+    row = {
+      id: c.id,
+      lang: c.lang,
+      category: c.category,
+      expect: c.expect,
+      status: 'error',
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+  // A re-judged row already paid for its searches; only a fresh answer searches.
+  const searches = previous
+    ? { paidSearches: previous.paidSearches ?? 0, paidSearchSource: previous.paidSearchSource }
+    : meter.take({ researchRan: row.researchRan ?? true, depth: row.depth ?? 5 });
+  // An estimate covers every attempt: the lost one may have searched too.
+  if (!previous && searches.paidSearchSource === 'upper-bound')
+    searches.paidSearches *= row.attempts ?? MAX_ATTEMPTS;
+  const newSearches = previous ? 0 : searches.paidSearches;
+  const usd =
+    newSearches * opts.serpUsd + (previous ? 0 : (row.modelUsd ?? 0)) + (row.judgeUsd ?? 0);
+  ledger.settle(key, usd, { kind: 'eval-case', caseId: c.id, paidSearches: newSearches });
+  const stored = {
+    ...row,
+    ...searches,
+    usd: (previous?.usd ?? 0) + usd,
+    at: new Date().toISOString(),
+  };
+  appendRow(outDir, stored);
+  return stored;
 }
 
-function groupTable(rows, key, title) {
-  const groups = new Map();
-  for (const r of rows) {
-    const k = r[key];
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push(r);
-  }
-  const lines = [
-    `## ${title}`,
-    '',
-    `| ${key} | n | pass | accuracy | research ran | median ms |`,
-    '|---|---:|---:|---:|---:|---:|',
+function describe(row) {
+  if (row.status === 'error') return `ERROR ${row.error}`;
+  const failed = Object.entries(row.checks)
+    .filter(([, v]) => !v)
+    .map(([k]) => k);
+  const judge = row.judge
+    ? row.judge.valid
+      ? `judge ${row.judge.overall}/10`
+      : 'judge invalid'
+    : '';
+  const verdict = row.pass ? 'pass' : `FAIL ${row.kind ?? failed.join(',')}`;
+  return `${verdict} research=${row.researchRan} ${row.serverMs ?? row.latencyMs}ms ${judge}`;
+}
+
+function buildManifest(opts, selected, base) {
+  const git = gitState(REPO, WATCHED_PATHS);
+  const stamp = new Date().toISOString();
+  return {
+    stamp,
+    head: git.head,
+    dirtyAtStart: git.dirty,
+    base,
+    model: `${opts.provider}/${opts.model}`,
+    judgeModel: opts.noJudge ? null : `${opts.provider}/${opts.judgeModel}`,
+    sample:
+      opts.sample === null
+        ? `${selected.length} cases (filters lang=${opts.lang ?? 'all'}, category=${opts.category ?? 'all'}, limit=${opts.limit ?? 'none'})`
+        : `stratified ${selected.length} (seed ${opts.seed})`,
+    caseIds: selected.map((c) => c.id),
+    serpUsd: opts.serpUsd,
+    capUsd: effectiveCap(opts.maxUsd),
+    resumes: [],
+  };
+}
+
+function environmentLines(manifest) {
+  const dirty = Object.entries(manifest.dirtyAtStart ?? {})
+    .map(([dir, n]) => `${dir}: ${n} uncommitted files`)
+    .join('; ');
+  const starts = Object.entries(manifest.serviceStarts ?? {})
+    .map(([name, n]) => `${name} restarted ${n ?? '?'} times`)
+    .join('; ');
+  return [
+    `target: ${manifest.base} (dev containers hot-reload the shared working tree)`,
+    `working tree at start: ${dirty || 'n/a'}`,
+    `during the run: ${starts || 'n/a'}`,
+    `paid-search meter: ${manifest.meter ?? 'n/a'}`,
+    ...(manifest.resumes ?? []).map((r) => `resumed ${r.at} at HEAD ${r.head}`),
+    // Written into run.json by whoever ran it: anything that changed what was measured.
+    ...(manifest.notes ?? []),
   ];
-  for (const [k, g] of [...groups.entries()].sort((a, b) =>
-    String(a[0]).localeCompare(String(b[0])),
-  )) {
-    const lat = g.map((x) => x.latencyMs).sort((a, b) => a - b);
-    const passN = g.filter((x) => x.pass).length;
-    lines.push(
-      `| ${k} | ${g.length} | ${passN} | ${pct(passN, g.length)} | ${g.filter((x) => x.researchRan).length} | ${percentile(lat, 50) ?? ''} |`,
+}
+
+async function findPaidProvider(client) {
+  const res = await client.api('GET', '/research/search-providers');
+  const list = Array.isArray(res.body) ? res.body : (res.body?.data ?? []);
+  return list.find((p) => p.kind === 'SERPAPI')?.id ?? null;
+}
+
+async function execute(context, manifest, cases) {
+  const { client, opts, ledger, meter, outDir } = context;
+  const byId = new Map(cases.map((c) => [c.id, c]));
+  const work = pendingWork(manifest.caseIds, readRows(path.join(outDir, 'results.jsonl')), {
+    judge: !opts.noJudge,
+  });
+  const queue = [
+    ...work.run.map((id) => ({ id, previous: null })),
+    ...work.rejudge.map((id) => ({ id, previous: work.latest.get(id) })),
+  ];
+  console.log(
+    `${manifest.caseIds.length} cases in the run; ${work.run.length} to run, ${work.rejudge.length} to re-judge; meter ${meter.available ? 'measured' : 'upper-bound'}; spent so far ${ledger.spent().toFixed(4)} of ${ledger.capUsd} USD`,
+  );
+  let done = 0;
+  let capHit = null;
+  await client.pool(queue, opts.concurrency, async ({ id, previous }) => {
+    const c = byId.get(id);
+    if (capHit !== null || !c) return;
+    try {
+      const row = await processCase(context, c, previous);
+      done += 1;
+      console.log(`[${done}/${queue.length}] ${id} ${describe(row)}`);
+      if (isQuotaError(row.error) || isQuotaError(row.judge?.why))
+        capHit = 'the test user ran out of plan quota; run the same --out again to resume';
+    } catch (error) {
+      if (!(error instanceof SpendCapError)) throw error;
+      capHit = `spend cap: ${error.message}`;
+    }
+  });
+  if (capHit !== null) console.log(`STOPPED: ${capHit}`);
+  // Searches that finished after their case was settled still count against the cap.
+  const late = meter.take({ researchRan: false, depth: 0 });
+  if (late.paidSearches > 0) {
+    const key = `${context.runId}:reconcile:${Date.now()}`;
+    ledger.reserve(key, 0);
+    ledger.settle(key, late.paidSearches * opts.serpUsd, {
+      kind: 'reconcile',
+      paidSearches: late.paidSearches,
+    });
+  }
+}
+
+function finishReport(outDir, manifest) {
+  const { rows } = readRun(outDir);
+  const latestRows = [...new Map(rows.map((r) => [r.id, r])).values()];
+  fs.writeFileSync(
+    path.join(outDir, 'summary.md'),
+    buildSummary(latestRows, { ...manifest, environment: environmentLines(manifest) }),
+  );
+}
+
+async function runWithUser(client, opts, outDir, manifest, cases, userId) {
+  const ledger = new SpendLedger(path.resolve(opts.ledger), { capUsd: opts.maxUsd });
+  // Before the provider lookup: a restarting research-service would hide the meter.
+  await waitForStack(client);
+  const meter = createCostMeter({
+    userId,
+    providerId: await findPaidProvider(client),
+    enabled: opts.meter === 'docker',
+  });
+  manifest.meter = meter.available
+    ? 'measured from the local usage ledger'
+    : 'upper-bound estimate (usage ledger not readable)';
+  writeManifest(outDir, manifest);
+  const since = new Date().toISOString();
+  const context = { client, opts, ledger, meter, outDir, runId: path.basename(outDir) };
+  try {
+    await execute(context, manifest, cases);
+  } finally {
+    manifest.headAtEnd = gitState(REPO).head;
+    manifest.serviceStarts = addCounts(
+      manifest.serviceStarts,
+      Object.fromEntries(WATCHED_CONTAINERS.map((name) => [name, serviceStarts(name, since)])),
     );
+    manifest.ledgerSpentUsd = ledger.spent();
+    writeManifest(outDir, manifest);
+    finishReport(outDir, manifest);
   }
-  return lines.join('\n');
 }
-
-function buildSummary(results, meta) {
-  const scored = results.filter((r) => r.status === 'scored');
-  const errors = results.filter((r) => r.status === 'error');
-  const passN = scored.filter((r) => r.pass).length;
-  const decisive = scored.filter((r) => r.expect.research !== 'either');
-  const decisionOk = decisive.filter((r) => r.checks.decision).length;
-  const lat = scored.map((r) => r.latencyMs).sort((a, b) => a - b);
-  const fp = scored.filter((r) => r.kind === 'false_positive');
-  const fn = scored.filter((r) => r.kind === 'false_negative');
-  const failed = scored.filter((r) => !r.pass);
-  const lines = [
-    `# Research eval ${meta.stamp}`,
-    '',
-    `- model: ${meta.model}`,
-    `- cases run: ${results.length} (scored ${scored.length}, errors ${errors.length})`,
-    `- overall accuracy (all checks): ${passN}/${scored.length} = ${pct(passN, scored.length)}`,
-    `- decision accuracy (yes/no cases): ${decisionOk}/${decisive.length} = ${pct(decisionOk, decisive.length)}`,
-    `- false positives (researched, expected no): ${fp.length}`,
-    `- false negatives (did not research, expected yes): ${fn.length}`,
-    `- latency: median ${percentile(lat, 50) ?? 'n/a'} ms, p90 ${percentile(lat, 90) ?? 'n/a'} ms`,
-    '',
-    groupTable(scored, 'lang', 'Per language'),
-    '',
-    groupTable(scored, 'category', 'Per category'),
-    '',
-    '## False positives',
-    '',
-    ...(fp.length ? fp.map((r) => `- ${r.id} (depth ${r.depth}, sources ${r.sources})`) : ['none']),
-    '',
-    '## False negatives',
-    '',
-    ...(fn.length ? fn.map((r) => `- ${r.id}`) : ['none']),
-    '',
-    '## Other failed checks',
-    '',
-    ...(failed.filter((r) => !r.kind).length
-      ? failed
-          .filter((r) => !r.kind)
-          .map(
-            (r) =>
-              `- ${r.id}: ${Object.entries(r.checks)
-                .filter(([, v]) => !v)
-                .map(([k]) => k)
-                .join(', ')}`,
-          )
-      : ['none']),
-    '',
-    '## Errors (not scored)',
-    '',
-    ...(errors.length ? errors.map((r) => `- ${r.id}: ${r.error}`) : ['none']),
-    '',
-  ];
-  return lines.join('\n');
-}
-
-// -------------------------------------------------------------------- main
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  const { cases, errors, files } = loadCases();
+  const { cases, errors, files } = loadCases(CASES_DIR);
 
   if (opts.dryRun) {
     console.log(`research-eval dry run: ${files.length} case files`);
@@ -479,84 +562,57 @@ async function main() {
       for (const e of errors) console.error(`  - ${e}`);
       process.exit(1);
     }
+    if (opts.sample !== null) {
+      console.log(`\nsample of ${opts.sample} (seed ${opts.seed}):`);
+      printCounts(selectCases(cases, opts));
+    }
     console.log('\nOK: every case is valid, ids are unique.');
     return;
   }
+  if (errors.length > 0) throw new Error(`case files invalid (${errors.length}); run --dry-run`);
 
-  if (errors.length > 0) {
-    console.error(`case files invalid (${errors.length}); run --dry-run`);
-    process.exit(1);
-  }
-
-  let selected = cases;
-  if (opts.lang) selected = selected.filter((c) => c.lang === opts.lang);
-  if (opts.category) selected = selected.filter((c) => c.category === opts.category);
-  selected = interleave(selected);
-  if (opts.limit !== null) selected = selected.slice(0, opts.limit);
-  if (selected.length === 0) {
-    console.error('no cases match the filters');
-    process.exit(1);
+  if (opts.reportOnly) {
+    if (!opts.out) throw new Error('--report-only needs --out <run directory>');
+    const dir = path.resolve(opts.out);
+    finishReport(dir, readRun(dir).manifest);
+    console.log(`done. ${path.join(dir, 'summary.md')}`);
+    return;
   }
 
   const client = await import('../client.mjs');
-  const user = await client.login();
-  const models = await client.loadAllowedModels();
-  const model = models.find((m) => m.modelKey === opts.model);
-  if (!model) {
-    console.error(
-      `model ${opts.model} is not in the PAYG-exempt allowed list: ${models.map((m) => m.modelKey).join(', ')}`,
-    );
-    process.exit(1);
-  }
-  client.assertFree(model.provider);
+  assertLocalBase(client.BASE);
+  client.assertFree(opts.provider);
 
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const outDir = path.resolve(
-    opts.out ?? path.join(HERE, '..', 'results', `RESEARCH-EVAL-${stamp}`),
+    opts.out ??
+      path.join(RESULTS_DIR, `RESEARCH-EVAL-${new Date().toISOString().replace(/[:.]/g, '-')}`),
   );
-  fs.mkdirSync(outDir, { recursive: true });
-  const jsonl = path.join(outDir, 'results.jsonl');
-  console.log(
-    `acting as ${user.email}; model ${model.provider}/${model.modelKey}; ${selected.length} cases; concurrency ${opts.concurrency}; out ${outDir}`,
-  );
+  let manifest;
+  if (fs.existsSync(path.join(outDir, 'run.json'))) {
+    manifest = readRun(outDir).manifest;
+    const model = `${opts.provider}/${opts.model}`;
+    if (manifest.model !== model)
+      throw new Error(`resume: this run used ${manifest.model}, not ${model}`);
+    manifest.resumes.push({ at: new Date().toISOString(), head: gitState(REPO).head });
+  } else {
+    const selected = selectCases(cases, opts);
+    if (selected.length === 0) throw new Error('no cases match the filters');
+    manifest = buildManifest(opts, selected, client.BASE);
+  }
 
-  let done = 0;
-  const results = await client.pool(selected, opts.concurrency, async (c) => {
-    const r = await runCase(client, model, c, opts);
-    if (r.lang === undefined) Object.assign(r, { lang: c.lang, category: c.category });
-    client.appendJsonl(jsonl, r);
-    done += 1;
-    const tag =
-      r.status === 'error'
-        ? `ERROR ${r.error}`
-        : r.pass
-          ? 'pass'
-          : `FAIL ${
-              r.kind ??
-              Object.entries(r.checks)
-                .filter(([, v]) => !v)
-                .map(([k]) => k)
-                .join(',')
-            }`;
-    console.log(`[${done}/${selected.length}] ${c.id} ${tag}`);
-    return r;
-  });
-
-  const normalized = results.map((r, i) =>
-    r && r.status
-      ? r
-      : {
-          id: selected[i].id,
-          lang: selected[i].lang,
-          category: selected[i].category,
-          status: 'error',
-          error: r?.error ?? 'unknown',
-        },
-  );
-  fs.writeFileSync(
-    path.join(outDir, 'summary.md'),
-    buildSummary(normalized, { stamp, model: `${model.provider}/${model.modelKey}` }),
-  );
+  const release = acquireLock(path.resolve(opts.ledger));
+  try {
+    if (opts.throwawayUser) {
+      await withEvalUser(client, {}, (session) =>
+        runWithUser(client, opts, outDir, manifest, cases, session.id),
+      );
+    } else {
+      const user = await client.login();
+      await runWithUser(client, opts, outDir, manifest, cases, user.id);
+    }
+  } finally {
+    release();
+  }
   console.log(`done. ${path.join(outDir, 'summary.md')}`);
 }
 

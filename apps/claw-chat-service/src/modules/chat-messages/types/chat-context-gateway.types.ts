@@ -5,6 +5,7 @@ import { type AssembledContext } from './context.types';
 import { type ThreadSettings } from './execution.types';
 import { type PluginRef } from './plugin-tools.types';
 import { type ResearchOptions } from './research-options.types';
+import { type SurfacePromisedSearchRun } from './surface-promised-search.types';
 
 /**
  * What a surface has to say to get everything a chat turn gets.
@@ -128,4 +129,9 @@ export type ChatContextBundle = {
   fileIds: string[];
   /** Metadata of the latest user message, for callers that record provenance. */
   latestUserMetadata: Record<string, unknown> | null;
+  /**
+   * A lab run's one evidence workspace (ADR-244), set by the lab after the bundle is built: every answering call of
+   * the run shares its searches and its limits.
+   */
+  searchRun?: SurfacePromisedSearchRun;
 };

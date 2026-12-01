@@ -39,6 +39,11 @@ import { SearchResultCacheService } from './services/search-result-cache.service
     BraveAdapter,
     SerpApiAdapter,
   ],
-  exports: [SearchProviderService, SearchExecutionService],
+  exports: [
+    SearchProviderService,
+    SearchExecutionService,
+    SearchProviderRepository,
+    SearchProviderHealthService,
+  ],
 })
 export class SearchModule {}

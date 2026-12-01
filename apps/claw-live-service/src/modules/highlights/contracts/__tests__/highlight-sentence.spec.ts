@@ -225,6 +225,103 @@ describe('highlight sentences', () => {
     expect(found).toEqual([{ startMs: 0, endMs: 10_000 }]);
   });
 
+  // Real: "...that fit across the diameter. | and it would actually take 1.3 million". Speech-to-text
+  // ends every piece with a full stop, and the next piece, starting in lowercase, says it went on.
+  const pieces = (second: string, gapMs = 0) => [
+    {
+      startMs: 0,
+      endMs: 9_000,
+      text: 'About 109 earths fit across the diameter.',
+      pauses: [{ startMs: 8_400, endMs: 9_000 }],
+    },
+    {
+      startMs: 9_000 + gapMs,
+      endMs: 18_000 + gapMs,
+      text: second,
+      pauses: [{ startMs: 9_000 + gapMs, endMs: 9_300 + gapMs }],
+    },
+  ];
+
+  it.each([
+    'and it would take many more.',
+    '#asknasa or leave a comment.',
+    '“and it would take many more.',
+  ])('does not end a sentence at a piece the next one continues: "%s"', (text) => {
+    expect(highlightSpeechSpans(highlightSentenceLines(pieces(text)))).toEqual([
+      { startMs: 0, endMs: 18_000 },
+    ]);
+  });
+
+  it.each([
+    'And it would take many more.',
+    '11 billion miles from us.',
+    'ومن الممكن أن يستغرق وقتا.',
+  ])('still ends it when the next piece does not say it went on: "%s"', (text) => {
+    expect(highlightSpeechSpans(highlightSentenceLines(pieces(text)))).toHaveLength(2);
+  });
+
+  it('still ends it after a long silence, whatever the next piece says', () => {
+    const apart = highlightSpeechSpans(
+      highlightSentenceLines(pieces('and it would take many more.', 1_500)),
+    );
+    expect(apart).toHaveLength(2);
+  });
+
+  // Short pieces made this common: in a punctuated transcript a piece with no full stop at all
+  // went on ("...dense clouds or even | possibly"), however long the speaker paused.
+  const punctuated = (
+    startMs: number,
+    text: string,
+    pauses: { startMs: number; endMs: number }[],
+  ) => ({
+    startMs,
+    endMs: startMs + 10_000,
+    text,
+    pauses,
+  });
+  const said = punctuated(0, 'We looked for them. We found many.', [
+    { startMs: 5_000, endMs: 5_600 },
+    { startMs: 9_400, endMs: 10_000 },
+  ]);
+
+  it('never ends a sentence at a piece without a full stop, in a transcript that has them', () => {
+    const found = highlightSpeechSpans(
+      highlightSentenceLines([
+        said,
+        punctuated(10_000, 'covered in oceans and dense clouds or even', [
+          { startMs: 10_000, endMs: 10_600 },
+          { startMs: 19_200, endMs: 20_000 },
+        ]),
+        punctuated(20_000, 'Possibly something else. The end.', [
+          { startMs: 20_000, endMs: 20_700 },
+        ]),
+      ]),
+    );
+    expect(found.some((span) => Math.abs(span.endMs - 19_200) < 1_000)).toBe(false);
+  });
+
+  it('never splits such a piece at a hesitation inside it', () => {
+    const lines = highlightSentenceLines([
+      said,
+      punctuated(
+        10_000,
+        'and we had painted these observing sectors on the southern part of the sky so that',
+        [{ startMs: 14_000, endMs: 15_200 }],
+      ),
+    ]);
+    expect(lines.filter((line) => line.startMs >= 10_000)).toHaveLength(1);
+  });
+
+  it('needs the same pause at a join as inside a piece before it ends a sentence there', () => {
+    const found = highlightSpeechSpans(
+      highlightSentenceLines([
+        punctuated(0, 'They will continue that journey.', [{ startMs: 9_880, endMs: 10_000 }]),
+        punctuated(10_000, 'For billions of years.', [{ startMs: 10_000, endMs: 10_120 }]),
+      ]),
+    );
+    expect(found).toEqual([{ startMs: 0, endMs: 20_000 }]);
+  });
+
   it('keeps the other fields of a segment, like its language', () => {
     const [line] = highlightSentenceLines([
       { startMs: 0, endMs: 5_000, text: 'Hallo.', pauses: [], language: 'de' },

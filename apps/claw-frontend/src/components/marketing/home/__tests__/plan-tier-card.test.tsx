@@ -96,6 +96,10 @@ describe('PlanTierCard', () => {
       'overflow-y-auto',
       'overscroll-contain',
     );
+    // Named for the keyboard; it becomes a tab stop only while the copy overflows (ScrollRegion).
+    expect(screen.getByRole('region', { name: 'Pro' })).toBe(
+      screen.getByTestId('plan-copy-scroll'),
+    );
     expect(screen.getByRole('link')).toHaveClass('h-12', 'w-full', 'cursor-pointer');
     expect(screen.getByRole('link')).not.toHaveClass('flex-1');
     expect(screen.getByRole('link').parentElement).toHaveClass('mt-auto', 'shrink-0');

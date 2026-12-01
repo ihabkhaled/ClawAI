@@ -80,7 +80,9 @@ echo "Backups saved to $BACKUP_DIR"
 
 ### Prisma Migration Rollback
 
-If a migration caused issues:
+If a migration caused issues. The commands below are for the development stack. A production image has no `npx`
+([ADR-246](../13-adr/adr-246-production-images-install-from-the-lockfile.md)): use `./node_modules/.bin/prisma`
+in its place, with `--prod`.
 
 ```bash
 # Check current migration status

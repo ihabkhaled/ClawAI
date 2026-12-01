@@ -1,4 +1,10 @@
-import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  type OnModuleDestroy,
+  type OnModuleInit,
+  Optional,
+} from '@nestjs/common';
 
 import {
   RESEARCH_SOURCE_RETENTION_DAYS,
@@ -6,6 +12,7 @@ import {
   RESEARCH_SOURCE_SWEEP_INTERVAL_MS,
 } from '../../../common/constants/research-engine.constants';
 import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
+import { ResearchClaimRepository } from '../../validation/repositories/research-claim.repository';
 import { ResearchSourceRepository } from '../repositories/research-source.repository';
 
 /**
@@ -18,7 +25,10 @@ export class ResearchSourceRetentionService implements OnModuleInit, OnModuleDes
   private readonly logger = new Logger(ResearchSourceRetentionService.name);
   private timer: NodeJS.Timeout | null = null;
 
-  constructor(private readonly sources: ResearchSourceRepository) {}
+  constructor(
+    private readonly sources: ResearchSourceRepository,
+    @Optional() private readonly claims?: ResearchClaimRepository,
+  ) {}
 
   onModuleInit(): void {
     void this.safeSweep();
@@ -35,9 +45,9 @@ export class ResearchSourceRetentionService implements OnModuleInit, OnModuleDes
 
   /** Returns how many rows were deleted. */
   async sweep(now: Date = new Date()): Promise<number> {
-    const deleted = await this.sources.deleteOlderThan(
-      new Date(now.getTime() - RESEARCH_SOURCE_RETENTION_MS),
-    );
+    const cutoff = new Date(now.getTime() - RESEARCH_SOURCE_RETENTION_MS);
+    await this.claims?.deleteOlderThan(cutoff);
+    const deleted = await this.sources.deleteOlderThan(cutoff);
     this.logger.log(
       `research.sources.swept deleted=${String(deleted)} retentionDays=${String(RESEARCH_SOURCE_RETENTION_DAYS)}`,
     );

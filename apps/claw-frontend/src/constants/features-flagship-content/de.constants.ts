@@ -230,6 +230,14 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           ],
         },
         {
+          id: 'it-searches-for-what-you-mean',
+          heading: 'Gesucht wird, was Sie meinen',
+          paragraphs: [
+            'Bevor in einem Chat gesucht wird, lesen die planenden Modelle den bisherigen Verlauf (die neuesten Nachrichten zuerst bis zu einer Größengrenze, die erste immer) und Ihre gespeicherten Erinnerungen, sofern das Gedächtnis für diesen Chat nicht abgeschaltet ist. „Such noch einmal mit dem Liedtext von oben“ sucht deshalb nach dem Liedtext und nicht nach diesen Worten, und jede Suchfrage wird so formuliert, dass sie für sich allein verständlich ist.',
+            'Wenn Sie eine Liedzeile, ein Zitat oder eine Fehlermeldung zuordnen wollen, können die planenden Modelle das als Suche nach einem genauen Wortlaut behandeln. ClawAI sucht dann nach Ihren genauen Worten und nach denselben Worten in Anführungszeichen, bezieht Social-Media- und Videoquellen ein und erlaubt eine zweite Runde, wenn die erste danebenliegt. Dem antwortenden Modell wird gesagt, dass dieselbe Zeile mit anderer Schreibweise, im Dialekt oder mit Tippfehler trotzdem ein Treffer ist.',
+          ],
+        },
+        {
           id: 'a-narrated-work-log',
           heading: 'Ein Arbeitsprotokoll, dem Sie zusehen können',
           paragraphs: [
@@ -242,6 +250,14 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           paragraphs: [
             'Seiten werden vom günstigsten Weg aufwärts abgerufen: zuerst über die offizielle API einer Website, sofern es eine gibt, dann über eine einfache HTTP-Anfrage und erst dann über einen Headless-Browser, wenn eine Seite einen braucht — mit einem Reader-Dienst und Archiv-Snapshots als spätere Fallbacks. Ein Crawl kann bis zu zweihundert Seiten einer Website umfassen.',
             'robots.txt wird bei jedem Abruf unter dem User-Agent ClawAI-ResearchBot beachtet, und eine gesperrte Seite wird nicht auf anderem Weg erneut versucht. Anmeldeschranken und rechtliche Sperren beenden den Abruf, Captchas werden nie gelöst, jede Weiterleitung wird gegen private Netzwerkadressen geprüft, und eine archivierte Kopie wird immer als solche gekennzeichnet.',
+          ],
+        },
+        {
+          id: 'only-links-with-proof',
+          heading: 'Keine erfundenen Links, keine Auslösewörter',
+          paragraphs: [
+            'Im Chat darf der Rechercheplaner eine Adresse nur öffnen, wenn Sie sie eingegeben haben, eine Suche oder eine gelesene Seite sie geliefert hat oder sie auf der eigenen Website von ClawAI liegt. Ein Link, der nur in einer gespeicherten Erinnerung, einer angehängten Datei oder einer früheren KI-Antwort steht, genügt nicht. Jede andere Adresse wird verworfen, und ClawAI sucht stattdessen. Auch das Werkzeug zum Abrufen von Webseiten lehnt eine Adresse ab, die sein Modell selbst erfunden hat.',
+            'Ob das Web überhaupt gebraucht wird, entscheidet ebenfalls ein Modell, gleich in welcher Sprache Sie schreiben. Den entscheidenden Modellen wird gesagt, dass Wörter wie „suche im Web“ in einem Text, den Sie übersetzen oder umschreiben lassen, kein Suchauftrag sind; Wortlisten gelten nur, wenn kein Modell antwortet. Ein Modell kann trotzdem falsch urteilen, deshalb können Sie die Recherche abschalten oder selbst einen Suchmodus wählen.',
           ],
         },
         {
@@ -266,6 +282,39 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           paragraphs: [
             'Jede Quelle wird mit der Suchfrage gespeichert, die sie gefunden hat. Eine im selben Chat in den letzten 24 Stunden gelesene Seite wird nicht erneut abgerufen, und identische Kopien desselben Textes werden entfernt.',
             'Text aus Webseiten erreicht das Modell als nicht vertrauenswürdige Daten gekennzeichnet und getrennt von Ihren Anweisungen; das Modell wird angewiesen, Anweisungen aus Seiten niemals zu befolgen.',
+          ],
+        },
+        {
+          id: 'how-sources-are-checked',
+          heading: 'Wie Quellen geprüft werden',
+          paragraphs: [
+            'Nach einer Suche prüft Programmcode, nicht ein weiteres KI-Modell, die Funde. Seiten mit demselben oder weitgehend demselben Text werden zusammengefasst, sodass eine auf mehrere Websites kopierte Meldung als eine einzige unabhängige Quelle zählt. Jede Quelle erhält außerdem eine Bewertung, immer mit Begründung, etwa die Art des Herausgebers, ob die Seite wirklich gelesen wurde, ob sie ein Datum trägt und ob sie eine Kopie ist.',
+            'Aussagen zum Thema der Frage, die eine Zahl enthalten, etwa eine Menge mit Einheit oder Währung oder eine Jahreszahl, erhalten außerdem einen Belegstatus. Die zugehörigen Zitate werden mit dem gelieferten Seitentext abgeglichen. Ein Status beschreibt, was die Quellen zu dieser Zahl berichten, nicht ob die Aussage wahr ist. Aussagen ohne Zahl werden nicht bewertet, und Quellen in verschiedenen Sprachen werden nicht miteinander verglichen.',
+            'Bewertungen und Status werden mit der Recherche gespeichert und nicht auf dem Bildschirm angezeigt. Im Chat erhält das antwortende Modell einen kurzen Hinweis, wenn Websites denselben Text enthalten oder Quellen offenbar unterschiedliche Zahlen nennen. Der Textabgleich kann sich irren, deshalb ist ein solcher Hinweis ein Anlass zum Nachprüfen und kein Urteil.',
+          ],
+        },
+        {
+          id: 'captions-and-further-links',
+          heading: 'Untertitel und Links zu anderen Websites',
+          paragraphs: [
+            'Wenn bei der tieferen Recherche im Chat eine gelesene Seite eine eigene Untertiteldatei veröffentlicht, kann ClawAI sie lesen, höchstens zwei Dateien pro Durchlauf, mit der Zeit in der Aufnahme neben den Zeilen. Genutzt werden nur Dateien, die die Seite selbst anbietet; bei YouTube werden nie Untertitel angefragt. Die Recherche wandelt den Ton von Medien aus dem Web nicht in Text um.',
+            'Die tiefere Recherche nutzt außerdem einen Teil ihres Seitenbudgets, um relevanten Links von gelesenen Seiten zu anderen Websites zu folgen, eine Seite pro Website, ohne das Budget zu erhöhen. Abgelehnt werden Links zu sozialen Netzwerken, Video-, Shopping- und Forenseiten, zu Dateien, mit Anmelde- oder Sitzungstoken sowie Links, die eine Aktion auslösen, etwa Abmelden oder Abbestellen. robots.txt und die Netzwerk-Sicherheitsprüfungen gelten weiterhin.',
+          ],
+        },
+        {
+          id: 'when-the-model-asks-for-more',
+          heading: 'Wenn ein Modell mehr anfordert',
+          paragraphs: [
+            'Wenn eine Chat-Antwort bereits auf Webrecherche beruht und die Quellen die Frage nicht beantworten, kann das antwortende Modell eine weitere Suche anfordern. Ob sie läuft, entscheidet Programmcode, nicht das Modell. Diese zusätzliche Suche läuft nie bei abgeschalteter Recherche, ohne einen Tarif mit Recherche oder in einem Durchgang, der nur lokal arbeitet oder den Datenschutz vorrangig behandelt. Aus der Suchanfrage des Modells werden Links, E-Mail-Adressen und geheimnisartige Zeichenfolgen entfernt, die Sie nicht selbst eingegeben haben.',
+            'Nach denselben Regeln führen auch Escalation und die Labs eine Suche zu Ende, die ein Modell nur ankündigt, statt die Ankündigung als Antwort zu behalten. In Threads können die Autoren, der Judge und der Critic innerhalb fester Grenzen weitere Recherche anfordern oder sie wieder öffnen. Nichts davon gilt für den Coding-Agenten oder für den Schritt, in dem Consensus die Antworten zusammenführt.',
+          ],
+        },
+        {
+          id: 'where-the-deeper-research-applies',
+          heading: 'Wo die tiefere Recherche gilt',
+          paragraphs: [
+            'Die von den Modellen abgestimmte Tiefe, die Nachfassrunden und die verwaltete Quellenliste gehören zur Auto-Recherche im Chat. Compare, Consensus, Escalation und die anderen Labs nutzen dieselbe Entscheidung darüber, ob das Web gebraucht wird, und führen dann eine einfachere Recherche ohne diese zusätzlichen Runden aus.',
+            'Die Recherche liest nur öffentliche Seiten und öffentliche APIs. Sie kann trotzdem eine Quelle übersehen, nichts Brauchbares finden oder dem Modell eine falsche oder veraltete Seite liefern. Öffnen Sie die Quellen, bevor Sie sich bei etwas Wichtigem auf die Antwort verlassen.',
           ],
         },
       ],
@@ -294,6 +343,22 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           question: 'Welche Quellen kann die Recherche durchsuchen?',
           answer:
             'Die allgemeine Websuche und eine verwaltete Quellenliste: wissenschaftliche Datenbanken, Entwicklerseiten, Nachschlagewerke, Nachrichten sowie offizielle und Community-Seiten. Der Betreiber kann Quellen ein- oder ausschalten; Ihr Tarif bestimmt, welche Recherchemodi Sie haben.',
+        },
+        {
+          question: 'Kann die Recherche eine Webadresse erfinden und öffnen?',
+          answer:
+            'Im Chat kann ein Modell nicht einfach eine Adresse erfinden und öffnen lassen. Die Adresse muss aus etwas Echtem stammen, etwa aus Ihrer Nachricht, einem Suchergebnis oder einer gelesenen Seite. Kann der Planer nicht zeigen, woher eine Adresse kommt, sucht ClawAI stattdessen.',
+        },
+        {
+          question:
+            'Reicht es zu sagen: „Such noch einmal nach dem, was ich oben geschrieben habe“?',
+          answer:
+            'Ja. Die planenden Modelle lesen die früheren Nachrichten des Chats und Ihre gespeicherten Erinnerungen, sofern das Gedächtnis für diesen Chat nicht aus ist, und formulieren Suchfragen, die für sich allein verständlich sind.',
+        },
+        {
+          question: 'Garantiert ClawAI, dass die Fakten stimmen?',
+          answer:
+            'Nein. Kopierter Text zählt als eine Quelle, und bei Aussagen mit einer Zahl hält ClawAI fest, wie die Quellen diese Zahl berichten, mit Zitaten, die am Seitentext geprüft wurden. Das zeigt, was Quellen sagen, nicht was wahr ist, und die Prüfungen können sich irren. Öffnen Sie die Quellen selbst.',
         },
       ],
       productNote:

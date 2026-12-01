@@ -145,6 +145,10 @@ docker exec -it claw-rabbitmq rabbitmqctl list_queues
 
 ### Diagnosis
 
+These commands are for the development stack. A production image has no `npx`
+([ADR-246](../13-adr/adr-246-production-images-install-from-the-lockfile.md)): replace `npx prisma` with
+`./node_modules/.bin/prisma`. Never run `migrate reset` in production.
+
 ```bash
 # Check migration status from inside the container
 docker exec -it claw-auth-service npx prisma migrate status

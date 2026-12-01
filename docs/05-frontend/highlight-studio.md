@@ -18,6 +18,13 @@ against the local stack with real jobs at 1440, 768 and 390 px and in Arabic
 Wire types and enums come from `@claw/shared-types`; API calls are in `repositories/highlights/*`; copy is one file per
 locale in `lib/i18n/locales/highlights/`, typed by `HighlightsLocaleTranslation`.
 
+The public page is `/features/highlight-studio` (marketing, 13 locales, the same for everyone whatever their access).
+`/highlights` links to it ("How Highlight Studio works", `aboutHref`, in the app's language); a signed-out visitor who
+presses the page's "Open Highlight Studio" is asked to sign in. Its pictures are retaken with
+[this guide](../features/highlight-studio/marketing-screenshots.md): retake them when a pictured screen changes, and
+re-check the claims table in [flagship features, section 18](../02-business-product/flagship-features.md) when a limit,
+the money wording or YouTube upload changes.
+
 ## Gates
 
 Navigation and new work follow [product-feature access](feature-access.md) (role, plan state and the platform
@@ -74,11 +81,47 @@ Cloud chat models from the shared catalog, then only what `POST /highlights/mode
 app's "Not on your plan" look, everything else hidden, and who can see comes from the server. Nothing is offered until
 it answers; a failure shows Retry. Free picks are capped by the config's `maxModels`.
 
+### Who sees images (2026-12-01)
+
+Any picks may start a job. The screens say who reads images and what it changes:
+
+- Every row that reads images shows an eye and the words "Sees images" under the name (`ModelSeesImagesLabel` in the
+  shared `ParallelModelRowView`, so chat Compare and Consensus show it too). Picked chips show it, and their spoken
+  name includes it. A "Sees images" toggle (44px, `aria-pressed`) narrows the list only; picks and counts stay.
+- With fewer than 2 seeing picks (`HIGHLIGHT_FRAME_CHECK_MIN_SEEING`) the models step and the price step show a plain
+  note (`HighlightFramesNotice`, not an alert): clips are chosen from the speech and ClawAI's frame notes, and the
+  pictures are not double-checked. With automatic upload on it adds that nothing uploads by itself. The job view shows
+  the same, and a clip whose frame check is `UNAVAILABLE` carries "Pictures not checked by your models".
+- When the policy asks for a minimum above 0, the hint states it; below it the price step shows the error and keeps
+  Start off.
+- The price shows one figure when both ends read the same, and the minutes line uses `pluralText` with all plural
+  forms in 13 locales.
+
 ## Admin policy bounds
 
 The editor marks what the server would refuse (`highlightPolicyProblems`): ranges come with the policy (`bounds`);
 the two-field rules, "only Free may be unpriced" and "the default plan stays off" mirror
 `highlight-policy-rules.utility.ts`. Save stays off while anything is marked. The server still validates.
+
+## Admin platform model chains
+
+`/admin/highlights` "Platform models that look at frames" and "Platform text models" are chosen with the chat
+`ModelPicker`, never typed ([rules/71](../../rules/71-admins-choose-models-from-the-shared-picker.md)). There is no
+request style control.
+
+- **One list for both admin screens.** `usePlatformModelCatalog` is `useAvailableModels` (the chat source) passed
+  through `platformModelCatalog`: connectors the platform can dial (`platformModelApiStyleFor`), no image, video or
+  audio generators, the admin's own plan never locks a row, and the frame list keeps only rows with the catalog's
+  Vision capability. `/admin/live` uses the same catalog, utility and `PlatformModelPickerField`.
+- **Editing.** One pick writes connector, model and style. The "Add model" picker appends the chosen model, so a chain
+  never holds an empty entry; at most five, at least one.
+- **A saved model that is no longer offered** stays under its stored name in the group "Saved, not offered now",
+  tagged "Unavailable" with a note under the row. Nothing rewrites it. Ids are matched with `modelMatchKey`, so
+  `models/gemini-x` and `gemini-x` are one model. While the list is loading nothing is marked; if it cannot be read, a
+  message says so.
+- **Refusals** from the save guard are translated by `PLATFORM_MODEL_ERROR_MESSAGE_KEYS` (`platformModels.errors.*`,
+  13 locales).
+- A save also sends the connector's style for every stored entry, which repairs an old wrong value.
 
 ## Uploads whose link was deleted
 

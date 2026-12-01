@@ -16,7 +16,7 @@ import { ChatStreamService } from '../services/chat-stream.service';
 import { AdvancedModuleModelSelectionService } from '../services/advanced-module-model-selection.service';
 import { LocalModelSelectionService } from '../services/local-model-selection.service';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
-import { resolveContextTurnText } from '../utilities/attachment-only-turn.utility';
+import { withRunWorkspace } from '../utilities/surface-search-run.utility';
 import { ModeExecutionGatewayManager } from './mode-execution-gateway.manager';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
@@ -107,31 +107,30 @@ export class PipelineManager {
     const startTime = Date.now();
     try {
       const resolvedSelection = selection ?? (await this.buildAutoSelection());
-      this.chatStreamService.emitProgressStage(threadId, StreamEventType.RESPONSE_STREAMING, {
-        label: 'Preparing pipeline',
-        description: 'Resolving the pipeline stages for this request.',
-        actorType: ProgressActorType.SYSTEM,
-        actorName: 'Pipeline workflow',
-      });
+      this.announceProgress(
+        threadId,
+        'Preparing pipeline',
+        'Resolving the pipeline stages for this request.',
+      );
       const stages = await this.resolveStages(dto, resolvedSelection);
-      this.chatStreamService.emitProgressStage(threadId, StreamEventType.RESPONSE_STREAMING, {
-        label: 'Running pipeline',
-        description: `${String(stages.length)} stages are executing in order.`,
-        actorType: ProgressActorType.SYSTEM,
-        actorName: 'Pipeline workflow',
-      });
+      this.announceProgress(
+        threadId,
+        'Running pipeline',
+        `${String(stages.length)} stages are executing in order.`,
+      );
       // Enrich ONCE before the pipeline runs — every stage sees the same
       // evidence, so a downstream stage (e.g. "format") works from the same web
       // facts as an upstream stage (e.g. "research"). Pipeline templates are
       // stage chains of varying specialization; one shared enrichment keeps the
       // FE badge consistent.
-      const enrichment = await this.researchEnricherManager.enrichForOrchestration({
+      const research = {
         threadId,
         mode: dto.researchMode,
         query: content,
         userToken: userToken ?? '',
         providerId: dto.researchProviderId,
-      });
+      };
+      const enrichment = await this.researchEnricherManager.enrichForOrchestration(research);
       // One bundle for the whole chain, built WITHOUT any stage persona: the
       // stages work on one question about one conversation, so one set of
       // history, memory, attachment and cross-thread retrievals serves the
@@ -142,10 +141,13 @@ export class PipelineManager {
       // `injectResearchEvidenceIntoContext`, which sets
       // `researchGroundingInjected` so the final-user-turn reminder fires for
       // every stage sharing this bundle.
-      const bundle = await this.buildSharedBundle(userId, threadId, enrichment, dto.fileIds);
       // Rule 42 §18: an attachment-only send's request IS the attachment —
       // spelled out once here for every stage below, never stored.
-      const request = resolveContextTurnText(content, bundle.context);
+      const { bundle, request } = withRunWorkspace(
+        await this.buildSharedBundle(userId, threadId, enrichment, dto.fileIds),
+        userId,
+        research,
+      );
       const stageResults = await this.runAllStages(
         threadId,
         stages,
@@ -316,6 +318,15 @@ export class PipelineManager {
     };
   }
 
+  private announceProgress(threadId: string, label: string, description: string): void {
+    this.chatStreamService.emitProgressStage(threadId, StreamEventType.RESPONSE_STREAMING, {
+      label,
+      description,
+      actorType: ProgressActorType.SYSTEM,
+      actorName: 'Pipeline workflow',
+    });
+  }
+
   private async resolveStages(
     dto: PipelineMessageDto,
     selection: AdvancedModelSelectionResolution,
@@ -436,6 +447,7 @@ export class PipelineManager {
       ledgerContext: TokenLedgerContext.PIPELINE,
       // A stage has its own instruction, so the files are read as notes for it.
       longIo: LongIoPolicy.NOTES,
+      finishSearch: true,
       paygCall: {
         workflow: PAYG_WORKFLOW_PIPELINE,
         requestId: `pipeline:stage:${randomUUID()}`,

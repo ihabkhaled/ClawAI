@@ -1,9 +1,9 @@
-import { usePathname } from 'next/navigation';
 import { useCallback, useMemo } from 'react';
 
 import { MOBILE_BOTTOM_NAV_ITEMS } from '@/constants/mobile-bottom-nav.constants';
 import { usePermissions } from '@/hooks/auth/use-permissions';
 import { usePlanFeatures } from '@/hooks/auth/use-plan-features';
+import { useAppPathname } from '@/hooks/common/use-app-pathname';
 import { useSidebarStore } from '@/stores/sidebar.store';
 import type { MobileBottomNavItem, UseMobileBottomNavReturn } from '@/types';
 import { filterMobileBottomNavItems } from '@/utilities/sidebar-visibility.utility';
@@ -22,7 +22,7 @@ import { filterMobileBottomNavItems } from '@/utilities/sidebar-visibility.utili
  * `/chat/...` sub-route.
  */
 export function useMobileBottomNav(): UseMobileBottomNavReturn {
-  const pathname = usePathname();
+  const pathname = useAppPathname();
   const openSidebar = useSidebarStore((state) => state.open);
   const { can } = usePermissions();
   const { has } = usePlanFeatures();

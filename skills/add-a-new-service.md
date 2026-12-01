@@ -84,6 +84,12 @@ Second reference for a service whose only database and secret are not special: r
       `__dirname` in `main.ts`).
 - [ ] Both Dockerfiles build every `@claw/shared-*` package the service depends on (a missed package runs
       the host's stale `dist`). Enforced by `tools/__tests__/dockerfile-shared-package-completeness.test.mjs`.
+- [ ] The production `Dockerfile` follows
+      [rules/72](../rules/72-production-images-install-from-the-lockfile.md): copy an existing one. Its `manifests`
+      stage copies each needed `package.json`, both `npm ci` commands name the same workspaces, the runner takes
+      `node_modules` from `prod-deps` and ships no npm. Enforced by
+      `tools/__tests__/dockerfile-locked-install.test.mjs`. Commit the updated `package-lock.json` with the new
+      workspace, or no image builds. That test also counts the production images: raise the number.
 - [ ] First migration is additive and idempotent, and a fresh database gets every table (no migration, no
       tables: rule 52).
 - [ ] Workspace `CLAUDE.md` (what it owns, constraints that bite) and, if the reference has one, `README.md`.

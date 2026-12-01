@@ -242,6 +242,14 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           ],
         },
         {
+          id: 'it-searches-for-what-you-mean',
+          heading: 'Pesquisa o que você quis dizer',
+          paragraphs: [
+            'Antes de pesquisar em um chat, os modelos que planejam a pesquisa leem a conversa anterior (primeiro as mensagens mais recentes, dentro de um limite de tamanho, e sempre a primeira) e suas memórias salvas, a menos que a memória esteja desligada nesse chat. Assim, “pesquise de novo com a letra acima” procura a letra, e não essas palavras, e cada pergunta de busca é escrita para fazer sentido sozinha.',
+            'Se você está tentando identificar um verso de música, uma citação ou uma mensagem de erro, os modelos que planejam podem tratar isso como uma busca de texto exato. A ClawAI então pesquisa as suas palavras exatas e as mesmas palavras entre aspas, inclui fontes sociais e de vídeo e permite uma segunda rodada se a primeira falhar. O modelo que responde é informado de que a mesma linha com outra grafia, em dialeto ou com erro de digitação continua sendo uma correspondência.',
+          ],
+        },
+        {
           id: 'a-narrated-work-log',
           heading: 'Um registro de trabalho que você pode acompanhar',
           paragraphs: [
@@ -254,6 +262,14 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           paragraphs: [
             'As páginas são acessadas do jeito mais barato primeiro: a API oficial do site, quando existe, depois uma requisição HTTP simples, e só então um navegador headless quando a página realmente exige, com um serviço de leitura e cópias de arquivos da web como alternativas posteriores. Um rastreamento pode cobrir até duzentas páginas de um mesmo site.',
             'O robots.txt é respeitado em cada acesso sob o user agent ClawAI-ResearchBot, e uma página não permitida não é tentada de outra forma. Barreiras de login e bloqueios legais interrompem o acesso, captchas nunca são resolvidos, cada redirecionamento é verificado contra endereços de rede privada e uma cópia arquivada é sempre identificada como tal.',
+          ],
+        },
+        {
+          id: 'only-links-with-proof',
+          heading: 'Sem links inventados e sem palavras-gatilho',
+          paragraphs: [
+            'No chat, o planejador de pesquisa só pode abrir um endereço se você o digitou, se uma busca ou uma página lida o retornou, ou se ele está no próprio site da ClawAI. Um link que aparece apenas em uma memória salva, em um arquivo anexado ou em uma resposta anterior da IA não basta. Qualquer outro endereço é descartado e a ClawAI pesquisa em vez disso. A ferramenta de busca de páginas web também recusa um endereço inventado pelo seu modelo.',
+            'Quem decide se a web é necessária também é um modelo, em qualquer idioma que você escreva. Os modelos que decidem são informados de que palavras como “pesquise na web” dentro de um texto que você quer traduzir ou reescrever não são uma ordem de busca; listas de palavras só são usadas quando nenhum modelo responde. Um modelo ainda pode julgar errado, por isso você pode desligar a pesquisa ou escolher um modo de busca.',
           ],
         },
         {
@@ -278,6 +294,39 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           paragraphs: [
             'Cada fonte é guardada com a consulta que a encontrou. Uma página já lida na mesma conversa nas últimas 24 horas não é buscada de novo, e cópias idênticas do mesmo texto são descartadas.',
             'O texto das páginas chega ao modelo marcado como dado não confiável, separado das suas instruções, e o modelo é instruído a nunca seguir instruções encontradas dentro de uma página.',
+          ],
+        },
+        {
+          id: 'how-sources-are-checked',
+          heading: 'Como as fontes são verificadas',
+          paragraphs: [
+            'Depois de uma busca, é código, e não outro modelo de IA, que examina o que foi encontrado. Páginas com o mesmo texto, ou quase o mesmo, são agrupadas, de modo que uma notícia copiada em vários sites conta como uma única fonte independente. Cada fonte também recebe uma pontuação que sempre vem com os motivos, como o tipo de publicador, se a página foi realmente lida, se tem data e se é uma cópia.',
+            'Afirmações sobre o tema da pergunta que contêm um número, como uma quantidade com unidade ou moeda, ou um ano, também recebem um status de evidência. As citações dele são conferidas com o texto da página que foi entregue. Um status descreve o que as fontes informam sobre aquele número, e não se a afirmação é verdadeira. Afirmações sem números não são avaliadas, e fontes em idiomas diferentes não são comparadas entre si.',
+            'As pontuações e os status são guardados com a pesquisa e não aparecem na tela. No chat, o modelo que responde recebe uma nota curta quando vários sites trazem o mesmo texto ou quando as fontes parecem informar números diferentes. A comparação de textos pode errar, por isso essa nota é algo a conferir, não um veredito.',
+          ],
+        },
+        {
+          id: 'captions-and-further-links',
+          heading: 'Legendas e links para outros sites',
+          paragraphs: [
+            'Na pesquisa mais profunda do chat, quando uma página lida publica o próprio arquivo de legendas, a ClawAI pode lê-lo, no máximo dois arquivos por execução, com o momento da gravação ao lado das linhas. Ela só usa arquivos oferecidos pela própria página e nunca pede legendas ao YouTube. A pesquisa não converte em texto o áudio de mídias da web.',
+            'A pesquisa mais profunda também usa parte do seu orçamento de páginas para seguir links relevantes das páginas lidas para outros sites, uma página por site, sem aumentar esse orçamento. São recusados links para redes sociais, vídeo, compras e fóruns, para arquivos, com tokens de login ou de sessão, ou que executam uma ação, como sair da conta ou cancelar uma inscrição. O robots.txt e as verificações de segurança de rede continuam valendo.',
+          ],
+        },
+        {
+          id: 'when-the-model-asks-for-more',
+          heading: 'Quando um modelo pede mais',
+          paragraphs: [
+            'Quando uma resposta no chat já usa pesquisa na web e as fontes não respondem à pergunta, o modelo que responde pode pedir mais uma busca. Quem decide se ela acontece é o código, não o modelo. Essa busca extra nunca acontece com a pesquisa desligada, sem um plano que a inclua, nem em um turno somente local ou com prioridade para a privacidade. Links, endereços de e-mail e sequências com aparência de segredo que você não digitou são removidos do pedido de busca do modelo.',
+            'Com as mesmas regras, o Escalation e os laboratórios também concluem uma busca que um modelo apenas promete, em vez de manter a promessa como resposta. No Threads, os autores, o Judge e o Critic podem pedir mais pesquisa ou reabri-la, dentro de limites fixos. Nada disso vale para o agente de programação nem para a etapa em que o Consensus combina as respostas.',
+          ],
+        },
+        {
+          id: 'where-the-deeper-research-applies',
+          heading: 'Onde a pesquisa mais profunda se aplica',
+          paragraphs: [
+            'A profundidade votada pelos modelos, as rodadas seguintes e a lista de fontes gerenciada fazem parte da pesquisa no modo Auto do chat. O Compare, o Consensus, o Escalation e os outros laboratórios usam a mesma decisão sobre a necessidade da web e depois fazem uma pesquisa mais simples, sem essas rodadas extras.',
+            'A pesquisa lê apenas páginas e APIs públicas. Mesmo assim, ela pode deixar uma fonte passar, não encontrar nada útil ou entregar ao modelo uma página errada ou desatualizada. Abra as fontes antes de confiar em uma resposta importante.',
           ],
         },
       ],
@@ -306,6 +355,21 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           question: 'Quais fontes a pesquisa pode consultar?',
           answer:
             'A busca geral na web e uma lista gerenciada de fontes: bases acadêmicas, sites para desenvolvedores, obras de referência, notícias, sites oficiais e de comunidades. O operador pode ativar ou desativar fontes, e seu plano define os modos de pesquisa disponíveis.',
+        },
+        {
+          question: 'A pesquisa pode inventar um endereço web e abri-lo?',
+          answer:
+            'No chat, um modelo não pode simplesmente inventar um endereço e fazer com que ele seja aberto. O endereço precisa vir de algo real, como a sua mensagem, um resultado de busca ou uma página lida. Quando o planejador não consegue mostrar de onde veio um endereço, a ClawAI pesquisa em vez disso.',
+        },
+        {
+          question: 'Posso apenas dizer “pesquise de novo o que escrevi acima”?',
+          answer:
+            'Sim. Os modelos que planejam leem as mensagens anteriores do chat, e as suas memórias salvas, a menos que a memória esteja desligada nesse chat, e escrevem perguntas de busca que fazem sentido sozinhas.',
+        },
+        {
+          question: 'A ClawAI garante que os fatos estão corretos?',
+          answer:
+            'Não. Texto copiado conta como uma única fonte e, nas afirmações com um número, a ClawAI registra como as fontes informam esse número, com citações conferidas no texto da página. Isso mostra o que as fontes dizem, não o que é verdade, e as verificações podem errar. Abra você mesmo as fontes.',
         },
       ],
       productNote:

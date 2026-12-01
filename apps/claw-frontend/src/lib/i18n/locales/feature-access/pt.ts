@@ -174,7 +174,8 @@ export const featureAccessPt: FeatureAccessTranslation = {
       'Os envios ainda estão desligados na política acima: ligue-os quando o app estiver pronto.',
     stepsTitle: 'Configuração no Google Cloud',
     step1: 'Crie ou escolha um projeto no console do Google Cloud e ative a YouTube Data API v3.',
-    step2: 'Configure a tela de consentimento OAuth e adicione o escopo de envio ao YouTube.',
+    step2:
+      'Configure a tela de consentimento OAuth e adicione os dois escopos: youtube.upload e youtube.readonly.',
     step3: 'Crie um cliente OAuth do tipo aplicativo da Web.',
     step4:
       'Adicione o endereço de redirecionamento abaixo como URI de redirecionamento autorizado.',

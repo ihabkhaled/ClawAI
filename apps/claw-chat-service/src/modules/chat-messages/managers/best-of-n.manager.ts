@@ -16,7 +16,7 @@ import { ChatStreamService } from '../services/chat-stream.service';
 import { AdvancedModuleModelSelectionService } from '../services/advanced-module-model-selection.service';
 import { LocalModelSelectionService } from '../services/local-model-selection.service';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
-import { resolveContextTurnText } from '../utilities/attachment-only-turn.utility';
+import { withRunWorkspace } from '../utilities/surface-search-run.utility';
 import { ModeExecutionGatewayManager } from './mode-execution-gateway.manager';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
@@ -132,20 +132,24 @@ export class BestOfNManager {
         isLegacyModels ? selectionOrModels : models,
       );
       // Shared enricher transcript across all N candidates.
-      const enrichment = await this.researchEnricherManager.enrichForOrchestration({
+      const research = {
         threadId,
         mode: researchMode,
         query: content,
         userToken: userToken ?? '',
         providerId: researchProviderId,
-      });
+      };
+      const enrichment = await this.researchEnricherManager.enrichForOrchestration(research);
       // One bundle, shared by every candidate: N candidates answering the same
       // question must see the same conversation, files and memories, and
       // building it once also means one set of retrievals rather than N.
-      const bundle = await this.buildSharedBundle(userId, threadId, enrichment, fileIds);
       // Rule 42 §18: an attachment-only send's request IS the attachment —
       // spelled out once here for every stage below, never stored.
-      const request = resolveContextTurnText(content, bundle.context);
+      const { bundle, request } = withRunWorkspace(
+        await this.buildSharedBundle(userId, threadId, enrichment, fileIds),
+        userId,
+        research,
+      );
       const candidates = await this.runCandidates(
         threadId,
         request,
@@ -429,6 +433,7 @@ export class BestOfNManager {
       ledgerContext: TokenLedgerContext.BEST_OF_N,
       // Each candidate is the user's own request, so a whole-document request is carried out part by part.
       longIo: LongIoPolicy.FULL,
+      finishSearch: true,
       readingLanes,
       paygCall: {
         workflow: PAYG_WORKFLOW_BEST_OF_N,

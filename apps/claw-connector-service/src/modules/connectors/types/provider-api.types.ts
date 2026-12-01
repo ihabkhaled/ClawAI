@@ -63,6 +63,8 @@ export type OllamaModelEntry = {
   modified_at: string;
   size: number;
   digest: string;
+  /** ollama.com lists it on `/api/tags`; a local Ollama 0.20 does not. Parsed, never trusted raw. */
+  capabilities?: unknown;
   details?: {
     family?: string;
     parameter_size?: string;
@@ -71,8 +73,13 @@ export type OllamaModelEntry = {
 };
 
 /** One cached `/api/show` window lookup; `tokens` undefined = the provider gave none. */
-export type OllamaContextWindowCacheEntry = {
+/** What one `/api/show` answer said. A fact it did not report stays undefined, never guessed. */
+export type OllamaShownFacts = {
   tokens: number | undefined;
+  capabilities: readonly string[] | undefined;
+};
+
+export type OllamaShowCacheEntry = OllamaShownFacts & {
   expiresAt: number;
 };
 

@@ -55,13 +55,13 @@ export const HIGHLIGHT_GATEWAY_EVENT_AFTER_RELEASE_MS = 5 * 60_000;
 /**
  * Per-job ceilings on platform-paid work, which the user's approved maximum does not cover. Each is
  * far above what the pipeline asks for (retries included); they bound a worker that was taken over.
- * Model calls: a base plus so many a source minute and a clip. Speech: attempts per chunk the
- * shortest chunk allows. Search: the pipeline's most queries times its unit attempts, with margin.
+ * Model calls: a base plus so many a source minute and a clip. Speech: attempts per piece the
+ * source can make (`maxHighlightPieces`). Search: the pipeline's most queries times its unit attempts, with margin.
  */
 export const HIGHLIGHT_GATEWAY_PLATFORM_CALLS_BASE = 60;
 export const HIGHLIGHT_GATEWAY_PLATFORM_CALLS_PER_MINUTE = 8;
 export const HIGHLIGHT_GATEWAY_PLATFORM_CALLS_PER_CLIP = 40;
-export const HIGHLIGHT_GATEWAY_SPEECH_ATTEMPTS_PER_CHUNK = 4;
+export const HIGHLIGHT_GATEWAY_SPEECH_ATTEMPTS_PER_PIECE = 4;
 export const HIGHLIGHT_GATEWAY_MAX_SEARCHES_PER_JOB = 40;
 export const HIGHLIGHT_GATEWAY_COUNTER_KEY_PREFIX = 'claw:highlight:gateway:';
 export const HIGHLIGHT_GATEWAY_COUNTER_TTL_SECONDS = 7 * 24 * 60 * 60;

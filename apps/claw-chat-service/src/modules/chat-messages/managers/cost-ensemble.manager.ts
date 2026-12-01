@@ -20,7 +20,7 @@ import { ChatStreamService } from '../services/chat-stream.service';
 import { AdvancedModuleModelSelectionService } from '../services/advanced-module-model-selection.service';
 import { LocalModelSelectionService } from '../services/local-model-selection.service';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
-import { resolveContextTurnText } from '../utilities/attachment-only-turn.utility';
+import { withRunWorkspace } from '../utilities/surface-search-run.utility';
 import { ModeExecutionGatewayManager } from './mode-execution-gateway.manager';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
@@ -135,23 +135,27 @@ export class CostEnsembleManager {
       const resolvedSelection = selection ?? (await this.buildAutoSelection());
       // Enrich ONCE — the classifier and every ensemble candidate work from the
       // same evidence.
-      const enrichment = await this.researchEnricherManager.enrichForOrchestration({
+      const research = {
         threadId,
         mode: researchMode,
         query: content,
         userToken: userToken ?? '',
         providerId: researchProviderId,
-      });
+      };
+      const enrichment = await this.researchEnricherManager.enrichForOrchestration(research);
       // One bundle, built before the fan-out and shared by the classifier and
       // every candidate. The ensemble used to send the user's raw string to a
       // model with no history, no attachments, no memories and no system
       // prompt, so an ensemble answer could not be about a file the user had
       // just uploaded. Building it once also means one set of retrievals, not
       // one per tier member.
-      const bundle = await this.buildSharedBundle(userId, threadId, enrichment, fileIds);
       // Rule 42 §18: an attachment-only send's request IS the attachment —
       // spelled out once here for every stage below, never stored.
-      const request = resolveContextTurnText(content, bundle.context);
+      const { bundle, request } = withRunWorkspace(
+        await this.buildSharedBundle(userId, threadId, enrichment, fileIds),
+        userId,
+        research,
+      );
       const { tier, classification } = await this.classifyAndAnnounce(
         threadId,
         bundle,
@@ -518,6 +522,7 @@ export class CostEnsembleManager {
       model: target.model,
       ledgerContext: TokenLedgerContext.COST_ENSEMBLE,
       longIo: LongIoPolicy.FULL,
+      finishSearch: true,
       paygCall: {
         workflow: PAYG_WORKFLOW_COST_ENSEMBLE,
         requestId: `cost-ensemble:candidate:${randomUUID()}`,

@@ -183,8 +183,8 @@ export type UseSmartRouterAddEntryFormResult = {
   setRole: (value: RouterChainEntryRole) => void;
   billingModel: RouterConfigurationBillingModel;
   setBillingModel: (value: RouterConfigurationBillingModel) => void;
+  /** Bound by choosing a model; no control edits it. */
   deploymentId: string;
-  setDeploymentId: (value: string) => void;
   attemptTimeoutMs: number;
   setAttemptTimeoutMs: (value: number) => void;
   retries: number;

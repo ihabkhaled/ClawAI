@@ -93,6 +93,15 @@ describe('/highlights', () => {
     );
   });
 
+  it('links to the public page that explains the feature, in the language of the app', async () => {
+    mount(<HighlightsPage />);
+
+    expect(await screen.findByRole('link', { name: 'How Highlight Studio works' })).toHaveAttribute(
+      'href',
+      '/en/features/highlight-studio',
+    );
+  });
+
   it('keeps own jobs visible and hides the new button while the feature is off', async () => {
     vi.mocked(highlightRepository.getConfig).mockResolvedValue(
       highlightConfig({ featureAvailable: false }),

@@ -177,7 +177,8 @@ export const featureAccessFr: FeatureAccessTranslation = {
     stepsTitle: 'Configuration dans Google Cloud',
     step1:
       'Créez ou choisissez un projet dans la console Google Cloud et activez YouTube Data API v3.',
-    step2: 'Configurez l’écran de consentement OAuth et ajoutez le champ d’accès d’envoi YouTube.',
+    step2:
+      'Configurez l’écran de consentement OAuth et ajoutez les deux champs d’accès youtube.upload et youtube.readonly.',
     step3: 'Créez un client OAuth de type application Web.',
     step4: 'Ajoutez l’adresse de redirection ci-dessous aux URI de redirection autorisés.',
     step5: 'Collez ici l’identifiant et le secret du client, activez l’application et enregistrez.',

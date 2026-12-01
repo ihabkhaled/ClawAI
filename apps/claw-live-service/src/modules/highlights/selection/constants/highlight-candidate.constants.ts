@@ -16,7 +16,7 @@ export const HIGHLIGHT_CANDIDATE_MAX_PER_WINDOW = 20;
 
 /** Rows one window reads at most. */
 export const HIGHLIGHT_CANDIDATE_MAX_OBSERVATIONS = 400;
-export const HIGHLIGHT_CANDIDATE_MAX_SPEECH_LINES = 2_000;
+export const HIGHLIGHT_CANDIDATE_MAX_SPEECH_LINES = 6_000;
 /** Seeds (observation events) one window clusters at most: clustering is quadratic in them. */
 export const HIGHLIGHT_CANDIDATE_MAX_SEEDS = 600;
 

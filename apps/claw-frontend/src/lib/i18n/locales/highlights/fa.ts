@@ -1,4 +1,5 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
+import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
 export const highlightsFa: HighlightsLocaleTranslation = {
   nav: { highlights: 'استودیوی برگزیده‌ها', adminHighlights: 'مدیریت استودیوی برگزیده‌ها' },
@@ -24,6 +25,7 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     spentCovered: 'هزینه با ClawAI',
     spentNothing: 'چیزی از کیف پول شما کم نشده',
     spentUnknown: 'مبلغ برداشت در دسترس نیست',
+    howItWorks: 'Highlight Studio چگونه کار می‌کند',
   },
   gate: {
     featureOff:
@@ -48,7 +50,12 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     sourceQuality: 'کیفیت',
     limitSource: 'طرح شما ویدیو تا {minutes} دقیقه را می‌پذیرد.',
     limitMonthly: '{used} از {limit} کار ماهانه استفاده شده است.',
-    modelsHint: 'بین {min} تا {max} مدل انتخاب کنید. دست‌کم {vision} مدل باید تصویر را ببینند.',
+    modelsHint: 'بین {min} تا {max} مدل انتخاب کنید.',
+    modelsHintVision: 'دست‌کم {vision} مدل باید تصویر را ببینند.',
+    framesNotice:
+      'کمتر از 2 مدل از انتخاب‌های شما تصویر را می‌بینند. کلیپ‌ها از روی گفتار و یادداشت‌های ClawAI دربارهٔ تصویر انتخاب می‌شوند و مدل‌های شما تصویرها را دوباره بررسی نمی‌کنند. همچنان می‌توانید شروع کنید.',
+    framesNoticeUpload:
+      'بارگذاری خودکار در YouTube به همین بررسی تصویر نیاز دارد، پس با این انتخاب‌ها چیزی خودکار بارگذاری نمی‌شود. هر کلیپی را می‌توانید خودتان بارگذاری کنید.',
     modelsSelected: '{count} از {max} انتخاب شده',
     modelsVisionSelected: '{count} مدل تصویر را می‌بینند',
     modelsSearch: 'جست‌وجوی مدل',
@@ -115,7 +122,10 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     loading: 'در حال برآورد قیمت…',
     error: 'برآورد قیمت انجام نشد.',
     range: 'حدود {low} تا {high}',
-    sourceMinutes: 'ویدیو {minutes} دقیقه است',
+    about: 'حدود {amount}',
+    sourceMinutes: fillPluralForms({
+      other: '{count} دقیقه ویدیو',
+    }),
     renditions: 'فایل‌های ویدیویی: {count}',
     approveLabel: 'بیشترین مبلغی که تأیید می‌کنید (دلار)',
     approveHint: 'پیش از گذشتن از این مبلغ، کار متوقف می‌شود. مبلغی بین {low} و {max} بنویسید.',
@@ -274,6 +284,8 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     failedTitle: 'این کار تمام نشد',
     partialNote:
       'فقط {ready} از {requested} کلیپ به اندازهٔ کافی خوب بود. برای پر کردن تعداد هرگز لحظهٔ ضعیف نمی‌افزاییم.',
+    framesNotChecked:
+      'در این کار مدل‌های شما تصویرها را دوباره بررسی نمی‌کنند، چون کمتر از 2 مدل تصویر را می‌بینند. کلیپ‌ها از روی گفتار و یادداشت‌های ClawAI دربارهٔ تصویر انتخاب می‌شوند.',
     walletCharged: 'برداشت‌شده از کیف پول شما تا کنون: {amount}',
     walletCovered: 'هزینهٔ این ویدیو با ClawAI است. چیزی از کیف پول شما کم نمی‌شود.',
     walletNothing: 'چیزی از کیف پول شما برداشت نشده است.',
@@ -329,6 +341,7 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     agreementMixed: 'داوران اختلاف داشتند',
     boundaryHard: 'نقطهٔ برش تمیزی نبود',
     framesDisputed: 'بررسی تصویرها موافق نبود',
+    framesUnchecked: 'مدل‌های شما تصویرها را بررسی نکردند',
     proposedBy: 'پیشنهاد {count} داور از {total} داور',
   },
   publication: {
@@ -454,9 +467,6 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     userDailyUploadCap: 'بارگذاری روزانهٔ هر کاربر',
     visionChain: 'مدل‌های سکو برای بررسی تصویرها، به ترتیب',
     textChain: 'مدل‌های متنی سکو، به ترتیب',
-    chainConnector: 'رابط اتصال',
-    chainModel: 'مدل',
-    chainStyle: 'شیوهٔ درخواست',
     chainAdd: 'افزودن مدل',
     chainRemove: 'حذف مدل',
     noteLabel: 'یادداشت دربارهٔ این تغییر (اختیاری)',

@@ -18,6 +18,9 @@ import { RedisModule } from '../infrastructure/redis/redis.module';
 import { GlobalExceptionFilter } from './filters/global-exception.filter';
 import { LoggingInterceptor } from './interceptors/logging.interceptor';
 import { FetchModule } from '../modules/fetch/fetch.module';
+import { ResearchGovernanceAdminModule } from '../modules/governance/governance-admin.module';
+import { ResearchGovernanceModule } from '../modules/governance/governance.module';
+import { MetricsModule } from '../modules/metrics/metrics.module';
 import { HealthModule } from '../modules/health/health.module';
 import { PlatformsModule } from '../modules/platforms/platforms.module';
 import { ResearchModule } from '../modules/research/research.module';
@@ -90,6 +93,9 @@ import { ResearchUsageModule } from '../common/services/research-usage.module';
     FetchModule,
     ScrapeModule,
     PlatformsModule,
+    MetricsModule,
+    ResearchGovernanceModule,
+    ResearchGovernanceAdminModule,
     ResearchModule,
     RuntimeCrawlModule,
   ],

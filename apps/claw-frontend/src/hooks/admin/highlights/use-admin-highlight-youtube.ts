@@ -37,7 +37,9 @@ export function useAdminHighlightYoutube(t: TranslateFunction): UseAdminHighligh
       ? ''
       : `${window.location.origin}${HIGHLIGHT_YOUTUBE_CALLBACK_PATH}`);
   const needsSecret = view?.hasClientSecret !== true || clientId.trim() !== view.clientId;
-  const canSave = clientId.trim() !== '' && (!needsSecret || clientSecret !== '');
+  // Values pasted from the Google console often carry whitespace, which the server refuses.
+  const pastedSecret = clientSecret.trim();
+  const canSave = clientId.trim() !== '' && (!needsSecret || pastedSecret !== '');
   const state = view === null ? null : highlightYoutubeAppState(view);
   const mutation = useMutation({
     // The variables carry the secret: do not keep them once this page is gone.
@@ -76,6 +78,8 @@ export function useAdminHighlightYoutube(t: TranslateFunction): UseAdminHighligh
     setClientSecret,
     setEnabled,
     save: () =>
-      canSave ? mutation.mutate({ clientId: clientId.trim(), clientSecret, enabled }) : undefined,
+      canSave
+        ? mutation.mutate({ clientId: clientId.trim(), clientSecret: pastedSecret, enabled })
+        : undefined,
   };
 }

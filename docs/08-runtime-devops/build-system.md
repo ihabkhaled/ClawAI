@@ -146,11 +146,12 @@ the native compiler and llama.cpp release binaries are glibc-linked and will not
 run on musl. Dev `Dockerfile.dev` installs deps at the **workspace root**
 (`npm install --ignore-scripts`), builds each shared package the service uses
 with `RUN cd packages/<pkg> && npm run build`, runs `prisma generate`, then the
-entrypoint runs migrations and `npm run dev`. Prod Dockerfiles are multi-stage
-(base → deps → builder → runner); the builder runs `npm run build`, the runner
-copies `dist/` + `node_modules` and runs `node dist/main.js` (or a prisma-aware
-entrypoint). `claw-file-service` and `claw-llamacpp-service` drop privileges via
-`runuser` (Debian's `su-exec` equivalent). See [docker-guide.md](docker-guide.md).
+entrypoint runs migrations and `npm run dev`. Prod backend Dockerfiles are
+multi-stage (base → manifests → deps and prod-deps → builder → runner): both
+installs are `npm ci` from `package-lock.json`, the builder runs `npm run build`,
+and the runner copies `dist/` plus the **production-only** `node_modules` and runs
+`node dist/main.js` (or a Prisma-aware entrypoint). No image ships npm. See
+[docker-guide.md](docker-guide.md#production-images-adr-246).
 
 ### CI (`.github/workflows/ci.yml`)
 

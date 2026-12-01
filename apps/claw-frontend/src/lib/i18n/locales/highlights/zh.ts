@@ -1,4 +1,5 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
+import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
 export const highlightsZh: HighlightsLocaleTranslation = {
   nav: { highlights: '精彩片段工作室', adminHighlights: '精彩片段工作室管理' },
@@ -23,6 +24,7 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     spentCovered: '费用由 ClawAI 承担',
     spentNothing: '未从您的钱包扣款',
     spentUnknown: '暂时无法读取扣款金额',
+    howItWorks: 'Highlight Studio 如何工作',
   },
   gate: {
     featureOff: '目前暂停新的剪辑工作。你仍可打开任务、下载和删除片段。',
@@ -46,7 +48,12 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     sourceQuality: '画质',
     limitSource: '你的套餐支持最长 {minutes} 分钟的视频。',
     limitMonthly: '本月任务已用 {used} / {limit}。',
-    modelsHint: '选择 {min} 到 {max} 个 AI 模型，其中至少 {vision} 个必须能看图。',
+    modelsHint: '选择 {min} 到 {max} 个 AI 模型。',
+    modelsHintVision: '其中至少 {vision} 个必须能看图。',
+    framesNotice:
+      '你选的模型中能看图的不到 2 个。片段将根据语音和 ClawAI 的画面记录来挑选，你的模型不会再次核查画面。仍然可以开始。',
+    framesNoticeUpload:
+      '自动上传到 YouTube 需要通过这项画面核查，因此按当前选择不会自动上传任何内容。你仍可自行上传任意片段。',
     modelsSelected: '已选 {count} / {max}',
     modelsVisionSelected: '{count} 个能看图',
     modelsSearch: '搜索模型',
@@ -108,7 +115,10 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     loading: '正在估算价格…',
     error: '无法估算价格。',
     range: '约 {low} 至 {high}',
-    sourceMinutes: '视频时长 {minutes} 分钟',
+    about: '约 {amount}',
+    sourceMinutes: fillPluralForms({
+      other: '视频时长 {count} 分钟',
+    }),
     renditions: '视频文件数：{count}',
     approveLabel: '你批准的最高金额（美元）',
     approveHint: '费用超出之前任务会暂停。请输入 {low} 到 {max} 之间的金额。',
@@ -263,6 +273,8 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     resumeError: '无法继续任务。',
     failedTitle: '该任务未能完成',
     partialNote: '只有 {ready} / {requested} 个片段达到标准。我们绝不会用平淡片段凑数。',
+    framesNotChecked:
+      '本任务中你的模型不会再次核查画面，因为能看图的模型不到 2 个。片段根据语音和 ClawAI 的画面记录来挑选。',
     walletCharged: '目前已从您的钱包扣除：{amount}',
     walletCovered: '本视频费用由 ClawAI 承担，不会从您的钱包扣款。',
     walletNothing: '尚未从您的钱包扣款。',
@@ -317,6 +329,7 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     agreementMixed: '评委意见不一',
     boundaryHard: '没有干净的剪切点',
     framesDisputed: '画面核查有异议',
+    framesUnchecked: '你的模型未核查画面',
     proposedBy: '{total} 位评委中有 {count} 位推荐',
   },
   publication: {
@@ -440,9 +453,6 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     userDailyUploadCap: '每用户每日 YouTube 上传数',
     visionChain: '查看画面的平台模型（按顺序）',
     textChain: '平台文本模型（按顺序）',
-    chainConnector: '连接器',
-    chainModel: '模型',
-    chainStyle: '请求格式',
     chainAdd: '添加模型',
     chainRemove: '移除模型',
     noteLabel: '本次更改备注（选填）',

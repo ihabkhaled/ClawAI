@@ -96,6 +96,14 @@ llama.cpp location strips its prefix). Now:
 - Files: `src/app/guards/auth.guard.ts`, `src/app/guards/service-token.guard.ts`,
   `src/app/decorators/allow-service-token.decorator.ts`. Tests: `src/app/guards/__tests__/`.
 
+## The production image defaults to `nestjs` (ADR-246)
+
+`Dockerfile` ends `USER nestjs`. Production compose starts this service with `user: '0:0'` so
+`docker-entrypoint.prod.sh` can repair the data volume's ownership, then drop to `nestjs` with `runuser` before
+Node starts. Started without root it exits with a message when the volume is not writable. The image has no
+`npm`, and installs production dependencies from `package-lock.json` only
+([rules/72](../../rules/72-production-images-install-from-the-lockfile.md)).
+
 ## GPU passthrough
 
 `./scripts/claw.sh` auto-detects host GPU and applies `docker-compose.{dev,prod}.gpu-{nvidia,rocm,vulkan}.yml` overlay. Service-side `detectGpuBackend()` cascades NVIDIA → ROCm → Vulkan → CPU; with passthrough on, the dynamic binary resolver picks the matching CUDA / ROCm / Vulkan archive automatically.

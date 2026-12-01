@@ -161,8 +161,9 @@ speech and the shown "why" were wrong and are fixed. Open before switching on: h
   eligible-model picker and the policy editor's bounds.
 - Production runs two more small containers of the same image (the relay and the egress proxy). Either one down
   stops Highlight jobs, never Live Intelligence.
-- Sentence cuts are reliable on narration and not yet on unscripted talk: measured speech-to-text pieces of at most
-  12 s are the next step, at about 3 times the platform's speech calls (not built, needs the owner).
+- Sentence cuts are reliable on narration and weaker on unscripted talk. Speech-to-text pieces of at most 12 s were
+  built on 2026-12-01 ([ADR-247](adr-247-highlight-speech-pieces-and-forced-cuts.md)): about 2.7 times the speech
+  calls, about 16% more speech-to-text cost.
 - **Open before enabling:** a real-Google run, and a platform budget split so Free jobs cannot use up the platform
   calls of paid jobs. Unscripted talk ships with the label above. A 31:46 job ran on 2026-11-30 (about 5 minutes).
 - Reversal: `featureEnabled: false` or the kill switch. The schema is additive.
@@ -186,3 +187,20 @@ speech and the shown "why" were wrong and are fixed. Open before switching on: h
 
 Details: [service-guide-live](../04-backend/service-guide-live.md), "Feature access, per-plan limits and the platform
 caps".
+
+## Addendum 2026-12-01: no pick has to see images
+
+Production disabled Start with "At least 2 of your models must be able to see images", and the screen did not show
+which models could (the owner's report). Two causes: the shared row never drew the Vision badge, and the Ollama sync
+guessed vision from the model name, so no Ollama model could see.
+
+- **Decision (owner):** any picks may start. `minVisionModels` may be 0, is 0 by default, and stays editable.
+- **Why this is safe:** a judge without images already judged from the speech and the platform vision chain's notes,
+  and the frame check already answered `UNAVAILABLE` and kept the candidate. Scoring, quorum and the estimate do not
+  depend on it (proved with 0, 1 and 2 seeing judges, including full 11-stage runs).
+- **What stays strict:** auto-upload takes only a passed frame check. The screens say so.
+- **Existing policy:** a migration publishes a new version with 0 when the active value is 2. Rejected: treating the
+  stored number as advisory (the admin field would silently do nothing) and a seeder upgrade keyed on the value 2 (it
+  would undo an administrator's later 2 at every start).
+- **Vision flag:** [service-guide-connector](../04-backend/service-guide-connector.md), "Ollama vision comes from
+  Ollama".

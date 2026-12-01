@@ -5,6 +5,8 @@ import { AppConfig } from '../../../app/config/app.config';
 import {
   HEADLESS_BLOCKED_RESOURCE_TYPES,
   HEADLESS_IDLE_WAIT_MS,
+  HEADLESS_LAUNCH_ARGS,
+  HEADLESS_PROXY_BYPASS,
   HEADLESS_RENDER_MAX_BYTES,
   HEADLESS_RENDER_NAVIGATION_TIMEOUT_MS,
 } from '../../../common/constants/headless-fetch.constants';
@@ -13,6 +15,7 @@ import {
   FETCH_MAX_LINKS,
 } from '../../../common/constants/fetch.constants';
 import { resolvePinnedAddress } from '../../../common/utilities/dns-guard.utility';
+import { researchEgressProxy } from '../../../common/utilities/research-egress-proxy.utility';
 import {
   assertSafeOutboundUrl,
   isHostExplicitlyAllowlisted,
@@ -33,9 +36,11 @@ import type { FetchRequest, FetchResult } from '../types/fetch.types';
  * `HeadlessChrome` User-Agent is replaced below) that make some sites serve
  * a blank page to an obvious bot. Same API, same browser binary family.
  *
- * Every in-page request — including the page's own XHR/fetch/WebSocket and
- * every hop of the navigation's redirect chain — gets the SAME anti-SSRF
- * check the top-level navigation gets. One Chromium is shared across calls;
+ * Every in-page request gets the SAME anti-SSRF check the top-level navigation
+ * gets. Chromium resolves names itself, so it is also started behind the pinned
+ * egress proxy (ADR-245): every connection it opens, redirect hops and
+ * WebSockets included (neither reaches `page.route`), is resolved, checked and
+ * connected to the checked address there. One Chromium is shared across calls;
  * each call gets its own throwaway context, so no cookies survive.
  */
 @Injectable()
@@ -119,8 +124,8 @@ export class HeadlessFetchAdapter implements FetchStrategyAdapter, OnModuleDestr
   }
 
   /**
-   * The syntactic guard, then DNS. Chromium resolves the name again itself, so
-   * this refuses a name that points inside but cannot pin the connection.
+   * The syntactic guard, then DNS: an early, readable refusal. The connection
+   * itself is checked and pinned by the egress proxy.
    */
   private async assertDestinationAllowed(url: string, allowPrivate: boolean): Promise<void> {
     const target = assertSafeOutboundUrl(url, { allowPrivateHosts: allowPrivate });
@@ -144,8 +149,22 @@ export class HeadlessFetchAdapter implements FetchStrategyAdapter, OnModuleDestr
   }
 
   private async getBrowser(): Promise<Browser> {
-    this.browserPromise ??= chromium.launch({ headless: true });
-    return this.browserPromise;
+    this.browserPromise ??= this.launchBrowser();
+    try {
+      return await this.browserPromise;
+    } catch (error: unknown) {
+      this.browserPromise = null;
+      throw error;
+    }
+  }
+
+  private async launchBrowser(): Promise<Browser> {
+    const server = await researchEgressProxy.url();
+    return chromium.launch({
+      headless: true,
+      proxy: { server, bypass: HEADLESS_PROXY_BYPASS },
+      args: [...HEADLESS_LAUNCH_ARGS],
+    });
   }
 
   async onModuleDestroy(): Promise<void> {

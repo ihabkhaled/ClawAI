@@ -22,7 +22,7 @@ import {
 import type { HighlightPcmAudio } from '../types/highlight-analysis.types';
 
 /** The samples of a 16-bit PCM WAV, or null for anything else. Chunk sizes are read, not trusted. */
-function readPcm(wav: Buffer): HighlightPcmAudio | null {
+export function readHighlightPcm(wav: Buffer): HighlightPcmAudio | null {
   if (wav.length < 12 || wav.toString('ascii', 0, 4) !== 'RIFF') return null;
   if (wav.toString('ascii', 8, 12) !== 'WAVE') return null;
   let offset = 12;
@@ -105,7 +105,7 @@ function quietRuns(levels: readonly number[], threshold: number): [number, numbe
  * when the bytes cannot be read, which is not the same as no pause.
  */
 export function highlightWavPauses(wav: Buffer, offsetMs: number): HighlightPause[] | null {
-  const audio = readPcm(wav);
+  const audio = readHighlightPcm(wav);
   if (audio === null) return null;
   const levels = frameLevels(audio);
   const threshold = quietBelow(levels);

@@ -22,7 +22,7 @@ import { ChatStreamService } from '../services/chat-stream.service';
 import { AdvancedModuleModelSelectionService } from '../services/advanced-module-model-selection.service';
 import { LocalModelSelectionService } from '../services/local-model-selection.service';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
-import { resolveContextTurnText } from '../utilities/attachment-only-turn.utility';
+import { withRunWorkspace } from '../utilities/surface-search-run.utility';
 import { ModeExecutionGatewayManager } from './mode-execution-gateway.manager';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
@@ -128,22 +128,26 @@ export class VerifierManager {
       // Enrich ONCE — initial draft, every verifier-check, and every repair
       // step share the same evidence so a hallucinated fact in the draft can
       // be repaired against the same web sources.
-      const enrichment = await this.researchEnricherManager.enrichForOrchestration({
+      const research = {
         threadId,
         mode: researchMode,
         query: content,
         userToken: userToken ?? '',
         providerId: researchProviderId,
-      });
+      };
+      const enrichment = await this.researchEnricherManager.enrichForOrchestration(research);
       // One bundle, shared by the draft pass, every verifier-check and every
       // repair. Sharing it is the point: a judge that sees a different context
       // from the writer is judging a different question, and the verify pass
       // used to see no context at all. Building it once also means one set of
       // retrievals rather than one per hop.
-      const bundle = await this.buildSharedBundle(userId, threadId, enrichment, fileIds);
       // Rule 42 §18: an attachment-only send's request IS the attachment —
       // spelled out once here for every stage below, never stored.
-      const request = resolveContextTurnText(content, bundle.context);
+      const { bundle, request } = withRunWorkspace(
+        await this.buildSharedBundle(userId, threadId, enrichment, fileIds),
+        userId,
+        research,
+      );
       const { draft, checkResult } = await this.draftAndCheck(
         threadId,
         bundle,
@@ -382,6 +386,7 @@ export class VerifierManager {
       ledgerContext: TokenLedgerContext.VERIFY,
       // The draft answers the user's own request.
       longIo: LongIoPolicy.FULL,
+      finishSearch: true,
       paygCall: {
         workflow: PAYG_WORKFLOW_VERIFIER,
         requestId: `verifier:draft:${randomUUID()}`,
@@ -519,6 +524,7 @@ Return ONLY the improved response. Do not explain changes.`;
         ledgerContext: TokenLedgerContext.VERIFY,
         // A rewrite of the draft: the files are its background, read as notes.
         longIo: LongIoPolicy.NOTES,
+        finishSearch: true,
         paygCall: {
           workflow: PAYG_WORKFLOW_VERIFIER,
           requestId: `verifier:repair:${randomUUID()}`,

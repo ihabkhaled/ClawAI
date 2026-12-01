@@ -3,12 +3,17 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 
 import { LiveHistoryErrorCode } from '../../../common/enums/live-history-error-code.enum';
+import { PlatformModelChoiceProblem } from '../../model-choice/enums/platform-model-choice-problem.enum';
+import { PlatformModelChoiceService } from '../../model-choice/services/platform-model-choice.service';
+import type { PlatformModelChoiceRefusal } from '../../model-choice/types/platform-model-choice.types';
 import { POLICY_HISTORY_LIMIT, UNIQUE_VIOLATION } from '../constants/live-policy-admin.constants';
 import { LIVE_POLICY_ACTIVE_KEY } from '../constants/live-policy.constants';
+import { LIVE_POLICY_MODEL_ERROR_CODES } from '../constants/live-policy-model-errors.constants';
 import { LivePolicyAdminRepository } from '../repositories/live-policy-admin.repository';
 import { livePolicySchema } from '../schemas/live-policy.schema';
 import type {
@@ -16,17 +21,21 @@ import type {
   PolicyVersionView,
   StoredPolicyVersion,
 } from '../types/live-policy-admin.types';
+import type { LivePolicy } from '../types/live-policy.types';
+import { livePolicyChains } from '../utilities/live-policy-chains.utility';
 import { LivePolicyService } from './live-policy.service';
 
 /**
  * Admin writes of the versioned policy. History is immutable: every change, and every rollback,
- * is a NEW version row; finalized charges keep the version they were priced under.
+ * is a NEW version row; finalized charges keep the version they were priced under. A saved model
+ * chain is checked against its connector and the model catalog (rules/71).
  */
 @Injectable()
 export class LivePolicyAdminService {
   constructor(
     private readonly repository: LivePolicyAdminRepository,
     private readonly policy: LivePolicyService,
+    private readonly modelChoice: PlatformModelChoiceService,
   ) {}
 
   async overview(): Promise<PolicyOverviewView> {
@@ -56,6 +65,9 @@ export class LivePolicyAdminService {
         })),
       });
     }
+    this.refuse(
+      await this.modelChoice.refusalOf(livePolicyChains(parsed.data, await this.savedConfig())),
+    );
     return this.activate(parsed.data, note ?? null, adminId, baseVersion ?? null);
   }
 
@@ -70,12 +82,34 @@ export class LivePolicyAdminService {
     if (!parsed.success) {
       throw new UnprocessableEntityException(LiveHistoryErrorCode.POLICY_INVALID);
     }
+    // A saved version is not asked about again, but it may not bring back a wrong request style.
+    this.refuse(this.modelChoice.styleRefusalOf(livePolicyChains(parsed.data, null)));
     return this.activate(
       parsed.data,
       note ?? `Rollback to version ${String(version)}`,
       adminId,
       null,
     );
+  }
+
+  /** What the active version holds. Unreadable means every chain entry counts as new. */
+  private async savedConfig(): Promise<LivePolicy | null> {
+    const parsed = livePolicySchema.safeParse((await this.repository.findActive())?.config);
+    return parsed.success ? parsed.data : null;
+  }
+
+  private refuse(refusal: PlatformModelChoiceRefusal | null): void {
+    if (refusal === null) return;
+    const code = LIVE_POLICY_MODEL_ERROR_CODES[refusal.problem];
+    const body = {
+      message: code,
+      errorCode: code,
+      errors: refusal.fields.map((field) => ({ field, message: code })),
+    };
+    if (refusal.problem === PlatformModelChoiceProblem.CATALOG_UNAVAILABLE) {
+      throw new ServiceUnavailableException(body);
+    }
+    throw new BadRequestException(body);
   }
 
   private async activate(

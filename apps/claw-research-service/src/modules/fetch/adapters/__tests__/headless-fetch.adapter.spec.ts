@@ -1,5 +1,6 @@
 import { type Mock, vi } from 'vitest';
 import { AppConfig } from '../../../../app/config/app.config';
+import { researchEgressProxy } from '../../../../common/utilities/research-egress-proxy.utility';
 import { HeadlessFetchAdapter } from '../headless-fetch.adapter';
 
 vi.mock('../../../../app/config/app.config', () => ({
@@ -73,6 +74,26 @@ describe('HeadlessFetchAdapter.fetchPage', () => {
       version: () => '140.0.0.0',
     });
     adapter = new HeadlessFetchAdapter();
+  });
+
+  it('starts Chromium behind the pinned egress proxy, loopback included (ADR-245)', async () => {
+    await adapter.fetchPage({ url: 'https://example.com/' });
+
+    const [options] = chromium.launch.mock.calls[0] as [
+      { proxy: { server: string; bypass: string }; args: string[] },
+    ];
+    expect(options.proxy.server).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/u);
+    expect(options.proxy.bypass).toBe('<-loopback>');
+    expect(options.args).toContain('--force-webrtc-ip-handling-policy=disable_non_proxied_udp');
+  });
+
+  it('launches nothing when the proxy cannot start', async () => {
+    const original = researchEgressProxy.url;
+    researchEgressProxy.url = (): Promise<string> => Promise.reject(new Error('no proxy'));
+
+    await expect(adapter.fetchPage({ url: 'https://example.com/' })).rejects.toThrow('no proxy');
+    expect(chromium.launch).not.toHaveBeenCalled();
+    researchEgressProxy.url = original;
   });
 
   it('renders the page and extracts its content', async () => {

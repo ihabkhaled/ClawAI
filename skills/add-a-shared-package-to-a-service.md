@@ -77,6 +77,12 @@ Dockerfile copies the same stale dist again.
     && cd /app/packages/shared-<x> && npm run build
    ```
 
+   In the production `Dockerfile` also add the package to the install
+   ([rules/72](../rules/72-production-images-install-from-the-lockfile.md)): a
+   `COPY packages/shared-<x>/package.json packages/shared-<x>/` line in the `manifests` stage, and
+   `--workspace=packages/shared-<x>` in **both** `npm ci` commands (`deps` and `prod-deps`).
+   `dockerfile-locked-install` fails if one is missing. Commit `package-lock.json` with the manifest.
+
 3. **New package only:** nothing to edit in `.github/workflows/ci.yml` — the
    affected matrix and the shared-build order come from the `package.json`
    dependency you declared in step 1 (rule 14 §4).

@@ -150,7 +150,12 @@ export class HighlightYoutubeConnectService {
       answer.kind === HighlightYoutubeResultKind.FAILED &&
       answer.failure !== HighlightYoutubeFailure.CHANNEL_UNUSABLE
     ) {
-      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_YOUTUBE_FAILED);
+      throw new HighlightError(
+        // The YouTube Data API is not enabled in the Google project: only the admin can fix it.
+        answer.failure === HighlightYoutubeFailure.APP
+          ? HighlightErrorCode.HIGHLIGHT_YOUTUBE_NOT_CONFIGURED
+          : HighlightErrorCode.HIGHLIGHT_YOUTUBE_FAILED,
+      );
     }
     await this.oauth.revoke(refreshToken);
     throw new HighlightError(HighlightErrorCode.HIGHLIGHT_YOUTUBE_NO_CHANNEL);

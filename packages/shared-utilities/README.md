@@ -59,3 +59,16 @@ Weighted-token and affordability math price a prompt above a model's long-prompt
 and a hold switches to the tier at 80 percent of the threshold so it cannot be smaller than the charge.
 `extractOpenAiCompatibleUsage` reads audio and cached-audio prompt tokens, capped by the prompt and cached
 counts.
+
+## pinned-egress (ADR-245, 2026-12-01)
+
+`pinnedFetch`, `resolveApprovedAddresses`, `sendPinnedRequest`, `createPinnedLookup`, `startPinnedEgressProxy`,
+`isPlatformChosenHost`, `PinnedEgressError`. Use it for every URL the platform did not choose (rule 21, "Outbound
+requests to a URL the platform did not choose"). `assertSafeRequestUrl` stays a synchronous text guard for
+platform-chosen hosts and did not change. `sendPinnedRequest` sets `agent: false`: the default agent reuses a pooled
+socket without calling `lookup`. It sends `fetch`'s `User-Agent` and `Accept` unless the caller sets them, fails a
+body read with the signal's reason, closes the socket when a body is cancelled, and gives up with `TIMED_OUT` after
+`idleTimeoutMs` (default five minutes) of silence. Node only (the browser never imports the package root).
+
+The metadata table also holds the AWS ECS and EKS credential addresses (`169.254.170.2`, `169.254.170.23`,
+`fd00:ec2::23`) and Google's IPv6 metadata address (`fd20:ce::254`), so `allowPrivate` never admits them.

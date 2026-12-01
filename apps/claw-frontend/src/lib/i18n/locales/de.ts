@@ -23,6 +23,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { platformModelsDe } from './platform-models/de';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
@@ -34,6 +35,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { researchGovernanceDe } from './research-governance/de';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -66,6 +68,7 @@ export const de: TranslationDictionary = {
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.de,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.de,
   featureAccess: featureAccessDe,
+  platformModels: platformModelsDe,
   workspace: {
     ai_action: {
       token_quota_exceeded:
@@ -440,6 +443,7 @@ export const de: TranslationDictionary = {
     workspaceWorkflows: 'Workflows',
     researchProviders: 'Research-Provider',
     researchPlatforms: 'Recherche-Plattformen',
+    researchGovernance: 'Recherche-Budgets',
     researchRuns: 'Research-Läufe',
     research: 'Recherche',
     workspaceInbox: 'Posteingang',
@@ -5119,6 +5123,7 @@ export const de: TranslationDictionary = {
   routerTrace: ROUTER_TRACE_TRANSLATIONS.de,
   narration: NARRATION_TRANSLATIONS.de,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.de,
+  researchGovernance: researchGovernanceDe,
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.de,
   pickedModel: PICKED_MODEL_TRANSLATIONS.de,
   modelScale: MODEL_SCALE_TRANSLATIONS.de,

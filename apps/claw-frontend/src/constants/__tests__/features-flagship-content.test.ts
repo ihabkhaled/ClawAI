@@ -48,7 +48,10 @@ describe('/features flagship pages', () => {
     expect(FLAGSHIP_CAPABILITIES).toHaveLength(12);
     for (const capability of FLAGSHIP_CAPABILITIES) {
       expect(FEATURES_CAPABILITY_ORDER).toContain(capability);
-      expect(getFeatureCapabilityReviewDate(capability)).toBe(FEATURES_FLAGSHIP_REVIEW_DATE);
+      // The research page was re-checked on its own (research-feature-page.test.ts).
+      if (capability !== FeatureCapability.NARRATED_RESEARCH) {
+        expect(getFeatureCapabilityReviewDate(capability)).toBe(FEATURES_FLAGSHIP_REVIEW_DATE);
+      }
     }
   });
 

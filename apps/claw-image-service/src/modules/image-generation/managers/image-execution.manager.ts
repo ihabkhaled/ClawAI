@@ -19,6 +19,8 @@ import {
 } from '../constants/image-stale-recovery.constants';
 import { meteredImageModelKey } from '../utilities/image-price-key.utility';
 import { providerImageDownloadHosts } from '../utilities/provider-image-download.utility';
+import { downloadProviderMedia } from '../utilities/provider-media-download.utility';
+import { PROVIDER_IMAGE_DOWNLOAD_TIMEOUT_MS } from '../constants/provider-media-download.constants';
 import {
   type ConnectorConfigResponse,
   type ExecuteImageInput,
@@ -624,22 +626,20 @@ export class ImageExecutionManager {
    * private, loopback and link-local host FIRST — the thing a provider image
    * can never legitimately be — and only then hands the host to the guard, so
    * the protocol, embedded-credential, cloud-metadata and no-redirect checks
-   * all still run instead of the guard standing down. See that utility for the
-   * residual DNS gap (TD-031).
+   * all still run instead of the guard standing down. Those read text;
+   * `downloadProviderMedia` resolves the name, checks every address and pins
+   * the connection to a checked one (ADR-245).
    */
   private async downloadImageAsBase64(url: string): Promise<string> {
     this.logger.debug('downloadImageAsBase64: downloading image from provider URL');
     const startTime = Date.now();
-    const imageBuffer = await httpGet<ArrayBuffer>(
-      url,
-      {
-        responseType: 'arraybuffer',
-        timeout: 60_000,
-      },
-      providerImageDownloadHosts(url),
-    );
+    const imageBuffer = await downloadProviderMedia(url, {
+      allowedHosts: providerImageDownloadHosts(url),
+      allowPrivate: false,
+      timeoutMs: PROVIDER_IMAGE_DOWNLOAD_TIMEOUT_MS,
+    });
     const durationMs = Date.now() - startTime;
-    const base64 = Buffer.from(imageBuffer).toString('base64');
+    const base64 = imageBuffer.toString('base64');
     this.logger.debug(
       `downloadImageAsBase64: downloaded — durationMs=${String(durationMs)} base64Len=${String(base64.length)}`,
     );

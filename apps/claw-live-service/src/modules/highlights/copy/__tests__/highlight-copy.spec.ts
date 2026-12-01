@@ -74,6 +74,20 @@ describe('clip text limits', () => {
     expectUsable(copy);
   });
 
+  // Real, an Arabic job: a tag half Arabic, half Devanagari ("قيم_प्ले").
+  it('drops a tag that mixes two non-Latin scripts, and keeps every normal one', () => {
+    expect(
+      buildHighlightTags([
+        'قيم_प्ले',
+        'фортнайтゲーム',
+        'فورتنايت_PS5',
+        'ゲーム実況プレイ漢字',
+        '게임 영상',
+        'गेमिंग',
+      ]).split(','),
+    ).toEqual(['فورتنايت_PS5', 'ゲーム実況プレイ漢字', '게임 영상', 'गेमिंग']);
+  });
+
   it('counts tags the way YouTube does: quotes around a tag with a space', () => {
     const tags = buildHighlightTags(Array.from({ length: 80 }, (_u, i) => `a ${String(i)}`));
     expect(isHighlightYoutubeText({ title: 't', description: '', tags })).toBe(true);

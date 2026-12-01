@@ -84,7 +84,8 @@ const DEFAULT_POLICY_CONFIG = {
 
   minPickedModels: 3,
   maxPickedModels: 5,
-  minVisionModels: 2,
+  // No pick has to see images (owner decision 2026-12-01). An administrator may raise it.
+  minVisionModels: 0,
   minJudgeModels: 2,
 
   maxActiveJobs: 2,

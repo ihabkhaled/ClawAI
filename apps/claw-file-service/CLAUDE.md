@@ -237,6 +237,15 @@ bytes.
 
 Runbook for adding a format: [`skills/add-an-archive-format.md`](../../skills/add-an-archive-format.md).
 
+## The production image defaults to `nestjs` (ADR-246)
+
+`Dockerfile` ends `USER nestjs`. Production compose starts this service with `user: '0:0'` for one reason:
+`docker-entrypoint.prod.sh` repairs the upload volume's ownership, then drops to `nestjs` with `runuser` before
+Node starts. Started without root it skips the repair and exits with a message when the volume is not writable.
+Keep both halves together. Dependencies come from `package-lock.json` with development packages left out
+([rules/72](../../rules/72-production-images-install-from-the-lockfile.md)): anything the code imports, lazy
+imports included, must be in `dependencies`. The image has no `npm`.
+
 ## Baseline rules
 
 Baseline rules for every backend service (commands, absolute rules, declarations, library wrapping, Docker rebuild, workflow phases, checklists, output format): [docs/04-backend/backend-service-baseline.md](../../docs/04-backend/backend-service-baseline.md). This file adds only what is specific to `claw-file-service`.

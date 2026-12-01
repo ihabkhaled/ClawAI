@@ -1,4 +1,5 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
+import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
 export const highlightsHi: HighlightsLocaleTranslation = {
   nav: { highlights: 'हाइलाइट स्टूडियो', adminHighlights: 'हाइलाइट स्टूडियो प्रबंधन' },
@@ -24,6 +25,7 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     spentCovered: 'खर्च ClawAI ने उठाया',
     spentNothing: 'आपके वॉलेट से कुछ नहीं',
     spentUnknown: 'वॉलेट शुल्क उपलब्ध नहीं',
+    howItWorks: 'Highlight Studio कैसे काम करता है',
   },
   gate: {
     featureOff:
@@ -48,7 +50,12 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     sourceQuality: 'गुणवत्ता',
     limitSource: 'आपके प्लान में {minutes} मिनट तक के वीडियो।',
     limitMonthly: 'इस महीने के {limit} में से {used} काम इस्तेमाल हुए।',
-    modelsHint: '{min} से {max} AI मॉडल चुनें। कम से कम {vision} तस्वीरें देख सकने वाले हों।',
+    modelsHint: '{min} से {max} AI मॉडल चुनें।',
+    modelsHintVision: 'कम से कम {vision} तस्वीरें देख सकने वाले हों।',
+    framesNotice:
+      'आपके चुने 2 से कम मॉडल तस्वीरें देख सकते हैं। क्लिप बोली गई बातों और तस्वीर पर ClawAI के नोट से चुनी जाती हैं, और आपके मॉडल तस्वीरों की दोबारा जाँच नहीं करते। आप फिर भी शुरू कर सकते हैं।',
+    framesNoticeUpload:
+      'YouTube पर अपने-आप अपलोड के लिए तस्वीरों की यह जाँच ज़रूरी है, इसलिए इन चुनावों के साथ कुछ भी अपने-आप अपलोड नहीं होगा। आप कोई भी क्लिप ख़ुद अपलोड कर सकते हैं।',
     modelsSelected: '{max} में से {count} चुने गए',
     modelsVisionSelected: '{count} तस्वीरें देख सकते हैं',
     modelsSearch: 'मॉडल खोजें',
@@ -115,7 +122,11 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     loading: 'कीमत का अनुमान लगाया जा रहा है…',
     error: 'कीमत का अनुमान नहीं लग सका।',
     range: 'लगभग {low} से {high}',
-    sourceMinutes: '{minutes} मिनट का वीडियो',
+    about: 'लगभग {amount}',
+    sourceMinutes: fillPluralForms({
+      one: '{count} मिनट का वीडियो',
+      other: '{count} मिनट का वीडियो',
+    }),
     renditions: 'वीडियो फ़ाइलें: {count}',
     approveLabel: 'आपकी स्वीकृत अधिकतम राशि (USD)',
     approveHint: 'इससे ज़्यादा खर्च होने से पहले काम रुक जाता है। {low} से {max} के बीच लिखें।',
@@ -272,6 +283,8 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     failedTitle: 'यह काम पूरा नहीं हुआ',
     partialNote:
       '{requested} में से केवल {ready} क्लिप पर्याप्त अच्छी थीं। गिनती पूरी करने के लिए कमज़ोर पल कभी नहीं जोड़े जाते।',
+    framesNotChecked:
+      'इस काम में आपके मॉडल तस्वीरों की दोबारा जाँच नहीं करते, क्योंकि 2 से कम मॉडल तस्वीरें देख सकते हैं। क्लिप बोली गई बातों और तस्वीर पर ClawAI के नोट से चुनी जाती हैं।',
     walletCharged: 'अब तक आपके वॉलेट से कटा: {amount}',
     walletCovered: 'इस वीडियो का खर्च ClawAI उठाता है। आपके वॉलेट से कुछ नहीं कटता।',
     walletNothing: 'आपके वॉलेट से कुछ नहीं कटा है।',
@@ -326,6 +339,7 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     agreementMixed: 'निर्णायक असहमत थे',
     boundaryHard: 'साफ़ कट बिंदु नहीं मिला',
     framesDisputed: 'फ़्रेम जाँच सहमत नहीं थी',
+    framesUnchecked: 'आपके मॉडलों ने तस्वीरें नहीं जाँचीं',
     proposedBy: '{total} में से {count} निर्णायकों ने सुझाया',
   },
   publication: {
@@ -450,9 +464,6 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     userDailyUploadCap: 'प्रति उपयोगकर्ता दैनिक YouTube अपलोड',
     visionChain: 'फ़्रेम देखने वाले प्लेटफ़ॉर्म मॉडल, क्रम में',
     textChain: 'प्लेटफ़ॉर्म के टेक्स्ट मॉडल, क्रम में',
-    chainConnector: 'कनेक्टर',
-    chainModel: 'मॉडल',
-    chainStyle: 'अनुरोध की शैली',
     chainAdd: 'मॉडल जोड़ें',
     chainRemove: 'मॉडल हटाएँ',
     noteLabel: 'इस बदलाव पर नोट (वैकल्पिक)',

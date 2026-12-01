@@ -273,6 +273,36 @@ npx playwright test tests/chat.spec.ts
 5. **Settings flow**: Change language, change theme, change password
 6. **Admin flow**: View users, change roles (ADMIN only)
 
+### Screen specs on the local stack (feature access, dashboard, accessibility)
+
+Run from `apps/claw-frontend`, headless, against `https://claw.local`:
+
+```bash
+PLAYWRIGHT_BASE_URL=https://claw.local node --env-file=../../.env   ../../node_modules/@playwright/test/cli.js test   tests/e2e/dashboard-connectors.spec.ts tests/e2e/feature-access.spec.ts   tests/e2e/admin-feature-screens.spec.ts tests/e2e/public-feature-pages-a11y.spec.ts   tests/e2e/localized-navigation.spec.ts
+```
+
+| Spec                        | What it proves                                                                            |
+| --------------------------- | ----------------------------------------------------------------------------------------- |
+| `dashboard-connectors`      | an ordinary user sends no `GET /connectors` and sees no 403; an administrator still does  |
+| `feature-access`            | included, plan-locked, plan-hidden and role-denied accounts: navigation, drawer, pages    |
+| `admin-feature-screens`     | plan feature fields, role editor, Admin Live access, Admin Highlight and YouTube setup    |
+| `public-feature-pages-a11y` | pricing, the three feature pages and Threads discovery, light and dark, desktop and phone |
+| `localized-navigation`      | on a `/<language>/` address the sidebar marks the current entry and opens its group       |
+
+- `helpers/local-stack.ts` makes throw-away users, plans and roles through the real API and removes them in
+  `afterAll` (users are deactivated and plans retired: the API has no hard delete). It refuses a non-local host.
+  The specs save only to those throw-away rows, never to a platform policy or the YouTube app.
+- `helpers/axe.ts` runs the WCAG 2.x A and AA rules of `axe-core` (already installed with the lint tooling). A
+  missing library fails the run.
+- The shared local administrator has its own interface language, so signed-in UI sessions use a throw-away
+  administrator (`createUser(..., { isAdmin: true })`).
+- Sign-in is rate limited: the helper waits as long as `Retry-After` says. Do not wrap a run in a short timeout:
+  a killed run skips `afterAll` and leaves its throw-away rows (all are named `qa-screens-`).
+- Another session that restarts or rebuilds a service during a run shows up as a 502 or a missed compile.
+- The dev server compiles each route on first use, which can take many minutes after a restart of
+  `claw-frontend` on Windows. Open the route once before a run, or expect the first test to time out.
+- Install the browser with `npx playwright install --only-shell chromium` (no window is ever opened).
+
 ---
 
 ## 7. Regression Checklist

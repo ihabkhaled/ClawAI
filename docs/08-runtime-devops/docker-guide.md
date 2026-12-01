@@ -388,6 +388,37 @@ container reports `TOOL_UNAVAILABLE` on every video until it is **rebuilt**
 docker exec claw-file-service sh -c "ffmpeg -version | head -1; ffprobe -version | head -1"
 ```
 
+### Production images (ADR-246)
+
+Every `apps/*/Dockerfile` follows [rules/72](../../rules/72-production-images-install-from-the-lockfile.md).
+`Dockerfile.dev` files are separate and unchanged.
+
+| Stage       | What it does                                                                                 |
+| ----------- | -------------------------------------------------------------------------------------------- |
+| `base`      | `node:26-bookworm-slim` plus the Node security floor guard                                   |
+| `manifests` | Root `package.json`, `package-lock.json`, `.npmrc`, and the `package.json` of each workspace |
+| `deps`      | `npm ci` for this service and its shared packages, development tools included                |
+| `prod-deps` | `npm ci --omit=dev` for the same workspaces, plus Prisma's migration engine                  |
+| `builder`   | Deletes any host `dist/`, compiles the shared packages and the service                       |
+| `runner`    | `apt-get upgrade`, removes npm, copies `dist/` and `prod-deps`, checks every import resolves |
+
+The frontend has `base`, `deps`, `builder` and `runner`, and ships the Next.js standalone output.
+
+Working inside a production container:
+
+- There is **no `npm` or `npx`**. From `/app`, use `./node_modules/.bin/prisma migrate status`.
+- A build that stops at `verify-runtime-imports: the runtime image cannot resolve` names a package that is only a
+  development dependency. Add it to `dependencies` of the workspace that imports it and update the lockfile.
+- `npm ci` failing with "can only install packages when your package.json and package-lock.json are in sync"
+  means a manifest changed without the lockfile. Run `npm install` at the repository root and commit both.
+- A new shared package: add its manifest `COPY` to `manifests` and a `--workspace=packages/<name>` line to both
+  `npm ci` commands, as well as the build line.
+- Every image defaults to a non-root user. Production compose starts only `file-service` and `llamacpp-service`
+  with `user: '0:0'`; their entrypoints repair the volume's ownership and drop to `nestjs` with `runuser`.
+  Started by hand without root, they stop with a message when the volume is not writable.
+- The npm downloads are cached in the BuildKit cache mount `claw-npm`, shared by all images. `docker builder
+prune` empties it; the next build downloads again.
+
 ### Published service ports (production)
 
 In `docker/docker-compose.prod.services.yml` every backend service port (4001-4022) is published on `127.0.0.1` only (`'127.0.0.1:4003:4003'`), so the internet cannot reach an internal route such as `/api/v1/internal/*`. Services reach each other by container name on the Docker network, health checks run inside the container, and nginx proxies by container name, so nothing needs the host port. Only nginx (80, 443, 4000) and the frontend (3000) stay public. Host-side tools (`curl`, Playwright, smoke scripts) still work on the server itself; from another machine use an SSH tunnel. The dev compose files are unchanged. In production a placeholder `INTER_SERVICE_AUTH_TOKEN` (anything containing `change-me`) now stops the service at boot.

@@ -25,11 +25,21 @@ describe('speech-to-text clock stamps', () => {
     expect(stripHighlightClockStamps(text)).toBe(text);
   });
 
+  // Real, an Arabic game stream: the clock came with no space between the stamps, so only the first
+  // one matched and the rest stayed in the words a clip would burn.
+  it.each([
+    ['00:00 Oh, dat is echt00:0100:0200:0300:0400:0500:0600:0700:0800:09', 'Oh, dat is echt'],
+    ['يلا 00:0100:02 بينا', 'يلا بينا'],
+  ])('takes out stamps glued together in "%s"', (text, clean) => {
+    expect(stripHighlightClockStamps(text)).toBe(clean);
+  });
+
   it('stays fast on a hostile chunk', () => {
     const pumps = [
       `00:01${' '.repeat(4_000)}`.repeat(10),
       '00:0'.repeat(10_000),
       '00:11 '.repeat(5_000),
+      '00:11'.repeat(5_000),
     ];
     const started = performance.now();
     for (const pump of pumps) stripHighlightClockStamps(pump);

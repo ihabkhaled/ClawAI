@@ -238,6 +238,14 @@ export const FR_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           ],
         },
         {
+          id: 'it-searches-for-what-you-mean',
+          heading: 'La recherche porte sur ce que vous voulez dire',
+          paragraphs: [
+            'Avant de chercher dans une conversation, les modèles qui planifient la recherche lisent les échanges précédents (les messages les plus récents d’abord, dans une limite de taille, et toujours le premier) ainsi que vos souvenirs enregistrés, sauf si la mémoire est désactivée pour cette conversation. « Relance la recherche avec les paroles ci-dessus » cherche donc les paroles, et non ces mots, et chaque question de recherche est rédigée pour être comprise à elle seule.',
+            'Si vous cherchez à identifier un vers de chanson, une citation ou un message d’erreur, les modèles planificateurs peuvent le traiter comme une recherche de texte exact. ClawAI cherche alors vos mots exacts et les mêmes mots entre guillemets, inclut les sources sociales et vidéo, et autorise un deuxième tour si le premier échoue. Le modèle qui répond est informé qu’une même ligne avec une autre orthographe, en dialecte ou avec une faute de frappe reste une correspondance.',
+          ],
+        },
+        {
           id: 'a-narrated-work-log',
           heading: 'Un journal de travail que vous pouvez suivre',
           paragraphs: [
@@ -250,6 +258,14 @@ export const FR_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           paragraphs: [
             'Les pages sont récupérées de la méthode la moins coûteuse à la plus coûteuse : l’API officielle du site quand elle existe, puis une simple requête HTTP, puis un navigateur sans interface uniquement si la page l’exige, avec un service de lecture et des instantanés d’archives comme solutions de repli ultérieures. Une exploration peut couvrir jusqu’à deux cents pages d’un même site.',
             'robots.txt est respecté à chaque récupération sous l’agent utilisateur ClawAI-ResearchBot, et une page interdite n’est pas retentée par un autre moyen. Les murs de connexion et les blocages juridiques arrêtent la récupération, les captchas ne sont jamais résolus, chaque redirection est vérifiée contre les adresses de réseau privé, et une copie archivée est toujours signalée comme telle.',
+          ],
+        },
+        {
+          id: 'only-links-with-proof',
+          heading: 'Pas de liens inventés, pas de mots déclencheurs',
+          paragraphs: [
+            'Dans une conversation, le planificateur de recherche ne peut ouvrir une adresse que si vous l’avez saisie, si une recherche ou une page lue l’a renvoyée, ou si elle se trouve sur le propre site de ClawAI. Un lien qui n’apparaît que dans un souvenir enregistré, un fichier joint ou une réponse antérieure de l’IA ne suffit pas. Toute autre adresse est écartée et ClawAI effectue une recherche à la place. L’outil de récupération de pages web refuse lui aussi une adresse inventée par son modèle.',
+            'C’est également un modèle qui décide si le web est nécessaire, quelle que soit la langue dans laquelle vous écrivez. Les modèles qui décident sont informés que des mots comme « cherche sur le web » dans un texte à traduire ou à reformuler ne sont pas un ordre de recherche ; les listes de mots ne servent que lorsqu’aucun modèle ne répond. Un modèle peut tout de même se tromper : vous pouvez donc désactiver la recherche ou choisir vous-même un mode de recherche.',
           ],
         },
         {
@@ -274,6 +290,39 @@ export const FR_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           paragraphs: [
             'Chaque source est conservée avec la requête qui l’a trouvée. Une page déjà lue dans la même conversation au cours des 24 dernières heures n’est pas rechargée, et les copies identiques d’un même texte sont écartées.',
             'Le texte des pages web parvient au modèle marqué comme donnée non fiable, séparé de vos instructions, et le modèle a pour consigne de ne jamais suivre des instructions trouvées dans une page.',
+          ],
+        },
+        {
+          id: 'how-sources-are-checked',
+          heading: 'Comment les sources sont vérifiées',
+          paragraphs: [
+            'Après une recherche, c’est du code, et non un autre modèle d’IA, qui examine ce qui a été trouvé. Les pages portant le même texte, ou presque, sont regroupées : une information recopiée sur plusieurs sites compte ainsi comme une seule source indépendante. Chaque source reçoit aussi un score toujours accompagné de ses raisons, comme le type d’éditeur, le fait que la page ait réellement été lue, qu’elle soit datée ou qu’il s’agisse d’une copie.',
+            'Les affirmations en rapport avec le sujet de la question qui contiennent un chiffre, comme une quantité avec une unité ou une devise, ou une année, reçoivent aussi un statut de preuve. Ses citations sont comparées au texte de la page qui a été transmis. Un statut décrit ce que les sources rapportent sur ce chiffre, et non si l’affirmation est vraie. Les affirmations sans chiffre ne sont pas évaluées, et les sources en langues différentes ne sont pas comparées entre elles.',
+            'Les scores et les statuts sont conservés avec la recherche et ne sont pas affichés à l’écran. Dans la conversation, le modèle qui répond reçoit une courte note quand des sites portent le même texte ou quand des sources semblent donner des chiffres différents. La comparaison de textes peut se tromper : une telle note est un point à vérifier, pas un verdict.',
+          ],
+        },
+        {
+          id: 'captions-and-further-links',
+          heading: 'Sous-titres et liens vers d’autres sites',
+          paragraphs: [
+            'Dans la recherche approfondie en conversation, quand une page lue publie son propre fichier de sous-titres, ClawAI peut le lire, deux fichiers au plus par exécution, avec l’instant de l’enregistrement à côté des lignes. Seuls les fichiers proposés par la page elle-même sont utilisés, et aucun sous-titre n’est jamais demandé à YouTube. La recherche ne convertit pas en texte l’audio des médias du web.',
+            'La recherche approfondie utilise aussi une partie de son budget de pages pour suivre, depuis les pages lues, des liens pertinents vers d’autres sites, une page par site, sans augmenter ce budget. Les liens vers des réseaux sociaux, des sites de vidéo, d’achat ou de forum, vers des fichiers, portant des jetons de connexion ou de session, ou déclenchant une action comme se déconnecter ou se désabonner sont refusés. robots.txt et les contrôles de sécurité réseau s’appliquent toujours.',
+          ],
+        },
+        {
+          id: 'when-the-model-asks-for-more',
+          heading: 'Quand un modèle demande davantage',
+          paragraphs: [
+            'Quand une réponse de la conversation s’appuie déjà sur une recherche web et que les sources ne répondent pas à la question, le modèle qui répond peut demander une recherche de plus. C’est le code, et non le modèle, qui décide si elle a lieu. Cette recherche supplémentaire n’a jamais lieu quand la recherche est désactivée, sans une offre qui l’inclut, ni lors d’un tour exclusivement local ou donnant la priorité à la confidentialité. Les liens, les adresses e-mail et les chaînes ressemblant à des secrets que vous n’avez pas saisis sont retirés de la requête rédigée par le modèle.',
+            'Selon les mêmes règles, Escalation et les laboratoires mènent aussi à terme une recherche qu’un modèle se contente d’annoncer, au lieu de garder l’annonce comme réponse. Dans Threads, les auteurs, le Judge et le Critic peuvent demander plus de recherche ou la rouvrir, dans des limites fixes. Rien de tout cela ne concerne l’agent de code ni l’étape où Consensus combine les réponses.',
+          ],
+        },
+        {
+          id: 'where-the-deeper-research-applies',
+          heading: 'Où s’applique la recherche approfondie',
+          paragraphs: [
+            'La profondeur votée par les modèles, les tours complémentaires et la liste de sources gérée relèvent de la recherche en mode Auto dans la conversation. Compare, Consensus, Escalation et les autres laboratoires reprennent la même décision sur le besoin du web, puis mènent une recherche plus simple, sans ces tours supplémentaires.',
+            'La recherche ne lit que des pages et des API publiques. Elle peut malgré tout manquer une source, ne rien trouver d’utile ou transmettre au modèle une page erronée ou périmée. Ouvrez les sources avant de vous fier à une réponse qui compte.',
           ],
         },
       ],
@@ -302,6 +351,21 @@ export const FR_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           question: 'Quelles sources la recherche peut-elle consulter ?',
           answer:
             'La recherche web générale et une liste de sources administrée : bases scientifiques, sites pour développeurs, ouvrages de référence, actualités, sites officiels et communautaires. L’opérateur peut activer ou désactiver des sources, et votre offre détermine les modes de recherche disponibles.',
+        },
+        {
+          question: 'La recherche peut-elle inventer une adresse web et l’ouvrir ?',
+          answer:
+            'Dans une conversation, un modèle ne peut pas simplement inventer une adresse et la faire ouvrir. L’adresse doit venir d’un élément réel, comme votre message, un résultat de recherche ou une page lue. Quand le planificateur ne peut pas montrer d’où vient une adresse, ClawAI effectue une recherche à la place.',
+        },
+        {
+          question: 'Puis-je simplement dire « cherche à nouveau ce que j’ai écrit plus haut » ?',
+          answer:
+            'Oui. Les modèles planificateurs lisent les messages précédents de la conversation, et vos souvenirs enregistrés sauf si la mémoire est désactivée pour cette conversation, puis rédigent des questions de recherche compréhensibles à elles seules.',
+        },
+        {
+          question: 'ClawAI garantit-il l’exactitude des faits ?',
+          answer:
+            'Non. Un texte recopié compte comme une seule source et, pour les affirmations contenant un chiffre, ClawAI consigne la façon dont les sources le rapportent, avec des citations comparées au texte de la page. Cela montre ce que disent les sources, pas ce qui est vrai, et les vérifications peuvent se tromper. Ouvrez vous-même les sources.',
         },
       ],
       productNote:

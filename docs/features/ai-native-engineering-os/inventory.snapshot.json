@@ -3992,6 +3992,11 @@
         },
         {
           "method": "POST",
+          "route": "/internal/research/citations/verify",
+          "source": "apps/claw-research-service/src/modules/validation/controllers/citations-internal.controller.ts"
+        },
+        {
+          "method": "POST",
           "route": "/internal/research/fetch",
           "source": "apps/claw-research-service/src/modules/fetch/controllers/fetch-internal.controller.ts"
         },
@@ -3999,6 +4004,11 @@
           "method": "POST",
           "route": "/internal/research/runs",
           "source": "apps/claw-research-service/src/modules/research/controllers/research-internal.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/metrics",
+          "source": "apps/claw-research-service/src/modules/metrics/controllers/metrics.controller.ts"
         },
         {
           "method": "GET",
@@ -4044,6 +4054,36 @@
           "method": "GET",
           "route": "/research/fetch/jobs/:id",
           "source": "apps/claw-research-service/src/modules/fetch/controllers/fetch.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/research/governance",
+          "source": "apps/claw-research-service/src/modules/governance/controllers/research-governance.controller.ts"
+        },
+        {
+          "method": "PATCH",
+          "route": "/research/governance",
+          "source": "apps/claw-research-service/src/modules/governance/controllers/research-governance.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/research/governance/costs",
+          "source": "apps/claw-research-service/src/modules/governance/controllers/research-governance.controller.ts"
+        },
+        {
+          "method": "DELETE",
+          "route": "/research/governance/plans/:planSlug",
+          "source": "apps/claw-research-service/src/modules/governance/controllers/research-governance.controller.ts"
+        },
+        {
+          "method": "PUT",
+          "route": "/research/governance/plans/:planSlug",
+          "source": "apps/claw-research-service/src/modules/governance/controllers/research-governance.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/research/governance/provider-health",
+          "source": "apps/claw-research-service/src/modules/governance/controllers/research-governance.controller.ts"
         },
         {
           "method": "GET",
@@ -9015,6 +9055,11 @@
         "route": "/features/[capability]"
       },
       {
+        "file": "apps/claw-frontend/src/app/(marketing)/features/highlight-studio/page.tsx",
+        "kind": "page",
+        "route": "/features/highlight-studio"
+      },
+      {
         "file": "apps/claw-frontend/src/app/(marketing)/features/live-intelligence/page.tsx",
         "kind": "page",
         "route": "/features/live-intelligence"
@@ -9665,6 +9710,11 @@
         "route": "/profile"
       },
       {
+        "file": "apps/claw-frontend/src/app/(portal)/research/governance/page.tsx",
+        "kind": "page",
+        "route": "/research/governance"
+      },
+      {
         "file": "apps/claw-frontend/src/app/(portal)/research/platforms/page.tsx",
         "kind": "page",
         "route": "/research/platforms"
@@ -9897,7 +9947,7 @@
           "file": "CLAUDE.md"
         },
         {
-          "bytes": 7009,
+          "bytes": 7058,
           "file": "CODEX.md"
         },
         {
@@ -9905,7 +9955,7 @@
           "file": "cursor.md"
         },
         {
-          "bytes": 6057,
+          "bytes": 6106,
           "file": "AGENTS.md"
         },
         {
@@ -10073,7 +10123,7 @@
           "file": "rules/20-i18n-and-user-facing-messages.md"
         },
         {
-          "bytes": 3963,
+          "bytes": 5815,
           "file": "rules/21-security-and-secrets.md"
         },
         {
@@ -10189,7 +10239,7 @@
           "file": "rules/49-qa-team-discipline-and-test-evidence.md"
         },
         {
-          "bytes": 17010,
+          "bytes": 18531,
           "file": "rules/50-agentic-research-loop-and-narration.md"
         },
         {
@@ -10273,7 +10323,15 @@
           "file": "rules/70-dependency-upgrades-only-move-up.md"
         },
         {
-          "bytes": 10665,
+          "bytes": 6035,
+          "file": "rules/71-admins-choose-models-from-the-shared-picker.md"
+        },
+        {
+          "bytes": 2907,
+          "file": "rules/72-production-images-install-from-the-lockfile.md"
+        },
+        {
+          "bytes": 11338,
           "file": "rules/README.md"
         }
       ],
@@ -10351,7 +10409,7 @@
           "file": "skills/add-a-media-generation-provider.md"
         },
         {
-          "bytes": 18916,
+          "bytes": 19467,
           "file": "skills/add-a-new-service.md"
         },
         {
@@ -10363,11 +10421,11 @@
           "file": "skills/add-a-product-tour.md"
         },
         {
-          "bytes": 2352,
+          "bytes": 2363,
           "file": "skills/add-a-service-metric.md"
         },
         {
-          "bytes": 4934,
+          "bytes": 5378,
           "file": "skills/add-a-shared-package-to-a-service.md"
         },
         {
@@ -10623,7 +10681,7 @@
           "file": "skills/pair-and-use-a-mobile-device-token.md"
         },
         {
-          "bytes": 6318,
+          "bytes": 6650,
           "file": "skills/propagate-a-chat-change-to-every-mode.md"
         },
         {
@@ -10773,7 +10831,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6400
+        "value": 6403
       },
       "localeCount": 13,
       "locales": [
@@ -13032,6 +13090,31 @@
           {
             "confidence": "verified",
             "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchClaim"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchClaimEvidence"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchCostEntry"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchGovernanceConfig"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchPlanLimit"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
             "value": "ResearchPlatform"
           },
           {
@@ -13512,11 +13595,11 @@
       },
       "@claw/shared-types": {
         "runner": "vitest",
-        "testFiles": 10
+        "testFiles": 11
       },
       "@claw/shared-utilities": {
         "runner": "vitest",
-        "testFiles": 62
+        "testFiles": 66
       },
       "claw-agent-service": {
         "runner": "vitest",
@@ -13532,7 +13615,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 429
+        "testFiles": 433
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -13540,7 +13623,7 @@
       },
       "claw-connector-service": {
         "runner": "vitest",
-        "testFiles": 71
+        "testFiles": 73
       },
       "claw-file-generation-service": {
         "runner": "vitest",
@@ -13552,7 +13635,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1167
+        "testFiles": 1191
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -13560,11 +13643,11 @@
       },
       "claw-image-service": {
         "runner": "vitest",
-        "testFiles": 60
+        "testFiles": 61
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 201
+        "testFiles": 206
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -13588,7 +13671,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 115
+        "testFiles": 127
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -13600,7 +13683,7 @@
       },
       "claw-thread-generation-service": {
         "runner": "vitest",
-        "testFiles": 110
+        "testFiles": 112
       },
       "claw-threads-service": {
         "runner": "vitest",
@@ -13608,7 +13691,7 @@
       },
       "claw-workspace-service": {
         "runner": "vitest",
-        "testFiles": 126
+        "testFiles": 127
       }
     },
     "workspaces": [
@@ -14482,10 +14565,10 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 63,
-    "endpointCount": 1070,
+    "endpointCount": 1078,
     "envVarCount": 404,
     "eventCount": 193,
-    "frontendRouteCount": 198,
+    "frontendRouteCount": 200,
     "localeCount": 13,
     "nginxRouteCount": 77,
     "permissionCount": 98,
@@ -14494,7 +14577,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3555,
+    "totalTestFiles": 3611,
     "workspaceCount": 29
   }
 }

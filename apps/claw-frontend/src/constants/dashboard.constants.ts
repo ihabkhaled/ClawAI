@@ -23,8 +23,7 @@ export const DASHBOARD_STAT_GRADIENT_STYLES: Record<
   { readonly overlay: string; readonly iconBg: string; readonly iconText: string }
 > = {
   [DashboardStatGradient.BRAND]: {
-    overlay:
-      'bg-[radial-gradient(circle_at_top_right,hsl(var(--primary)/0.18),transparent_60%)]',
+    overlay: 'bg-[radial-gradient(circle_at_top_right,hsl(var(--primary)/0.18),transparent_60%)]',
     iconBg: 'bg-primary/12',
     iconText: 'text-primary',
   },
@@ -48,6 +47,9 @@ export const DASHBOARD_STAT_GRADIENT_STYLES: Record<
   },
 };
 
+/** The card that reads GET /connectors, drawn only for a user who may read it. */
+export const DASHBOARD_CONNECTORS_CARD_LABEL = 'dashboard.activeConnectors';
+
 export const DASHBOARD_STAT_CARD_DEFAULTS: DashboardStatCard[] = [
   {
     label: 'dashboard.totalThreads',
@@ -56,7 +58,7 @@ export const DASHBOARD_STAT_CARD_DEFAULTS: DashboardStatCard[] = [
     gradient: DashboardStatGradient.BRAND,
   },
   {
-    label: 'dashboard.activeConnectors',
+    label: DASHBOARD_CONNECTORS_CARD_LABEL,
     value: '-',
     icon: Plug,
     gradient: DashboardStatGradient.INFO,

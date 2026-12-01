@@ -2,6 +2,8 @@ import { Logger } from '@nestjs/common';
 import { declaredHost } from '@claw/shared-utilities';
 import { httpGet, httpPost } from '@common/utilities';
 
+import { downloadProviderMedia } from '../../image-generation/utilities/provider-media-download.utility';
+
 import { VideoFailureCode } from '../../../common/enums';
 import {
   VIDEO_DOWNLOAD_TIMEOUT_MS,
@@ -117,17 +119,15 @@ export const downloadVeo = async (
   downloadUrl: string,
 ): Promise<Buffer> => {
   try {
-    const data = await httpGet<ArrayBuffer>(
-      downloadUrl,
-      {
-        headers: veoAuthHeaders(config),
-        timeout: VIDEO_DOWNLOAD_TIMEOUT_MS,
-        responseType: 'arraybuffer',
-        maxContentLength: Infinity,
-      },
-      declaredHost(veoBase(config)),
-    );
-    return Buffer.from(data);
+    const baseHosts = declaredHost(veoBase(config));
+    return await downloadProviderMedia(downloadUrl, {
+      allowedHosts: baseHosts,
+      // The link is the provider's. Only on the connector's own base host (an administrator's
+      // private proxy) may it resolve to a private address.
+      allowPrivate: [...declaredHost(downloadUrl)].some((host) => baseHosts.has(host)),
+      headers: veoAuthHeaders(config),
+      timeoutMs: VIDEO_DOWNLOAD_TIMEOUT_MS,
+    });
   } catch (error: unknown) {
     throw toVideoProviderException(error, 'Gemini');
   }

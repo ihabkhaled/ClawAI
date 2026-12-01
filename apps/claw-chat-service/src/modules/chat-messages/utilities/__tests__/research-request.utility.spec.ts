@@ -34,9 +34,10 @@ const runOf = (urls: string[], workflow = 'SEARCH_THEN_FETCH'): never =>
   }) as never;
 
 describe('depth and rounds', () => {
-  it('clamps depth to 0..RESEARCH_MAX_DEPTH (3); unreadable is 0', () => {
-    expect([undefined, Number.NaN, -2, 0, 1, 2.4, 3, 5].map(clampResearchDepth)).toEqual([
-      0, 0, 0, 0, 1, 2, 3, 3,
+  // Levels 4 and 5 reach research-service since plan B8: it applies the plan's cap and monthly bounds.
+  it('clamps depth to 0..RESEARCH_MAX_DEPTH (5); unreadable is 0', () => {
+    expect([undefined, Number.NaN, -2, 0, 1, 2.4, 3, 5, 9].map(clampResearchDepth)).toEqual([
+      0, 0, 0, 0, 1, 2, 3, 5, 5,
     ]);
   });
 
@@ -89,7 +90,7 @@ describe('buildResearchEngineFields', () => {
     expect(fields.queries).toHaveLength(12);
     expect(fields.queries?.[0]).toBe('a');
     expect(fields.languages).toEqual(['en']);
-    expect(fields.depth).toBe(3);
+    expect(fields.depth).toBe(5);
     expect(fields.round).toBe(5);
     expect(fields.excludeUrls).toHaveLength(60);
     expect(buildResearchEngineFields({ queries: [], languages: [], excludeUrls: [] })).toEqual({});
@@ -157,9 +158,9 @@ describe('evidence across rounds', () => {
   });
 
   describe('query budget per depth (mirrors research-service)', () => {
-    it('gives 1/2/4/6 queries for depth 0-3 and clamps above the chat maximum', () => {
-      expect([0, 1, 2, 3].map(researchQueryBudget)).toEqual([1, 2, 4, 6]);
-      expect(researchQueryBudget(5)).toBe(6);
+    it('gives 1/2/4/6/10/14 queries for depth 0-5 and clamps above the chat maximum', () => {
+      expect([0, 1, 2, 3, 4, 5].map(researchQueryBudget)).toEqual([1, 2, 4, 6, 10, 14]);
+      expect(researchQueryBudget(9)).toBe(14);
       expect(researchQueryBudget(-1)).toBe(1);
     });
 

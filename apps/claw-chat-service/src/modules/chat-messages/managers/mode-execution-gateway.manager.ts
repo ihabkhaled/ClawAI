@@ -5,6 +5,7 @@ import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
 import { type ChatMessage } from '../../../generated/prisma';
 import { LONG_INPUT_LAB_REQUEST_KEY_PREFIX } from '../constants/long-input.constants';
 import { MEDIA_STOPPED_TEXT } from '../constants/media-tools.constants';
+import { MODE_PROMPT_MESSAGE_ID_PREFIX } from '../constants/model-research.constants';
 import { type AssembledContext } from '../types/context.types';
 import { type LlmResponse } from '../types/execution.types';
 import { type LongInputResult } from '../types/long-input.types';
@@ -13,6 +14,8 @@ import { type PaygCallOptions } from '../types/payg.types';
 import { continuationPaygCall, digestOf, isStoppedReading } from '../utilities/long-input.utility';
 import { ChatExecutionManager } from './chat-execution.manager';
 import { SurfaceLongIoManager } from './surface-long-io.manager';
+import { SurfacePromisedSearchManager } from './surface-promised-search.manager';
+import { type SurfacePromisedSearchRun } from '../types/surface-promised-search.types';
 
 /**
  * How an orchestration mode calls a model.
@@ -42,6 +45,10 @@ import { SurfaceLongIoManager } from './surface-long-io.manager';
  * model in parts and continues an answer the output limit cut (ADR-231, rule
  * 59), through the same reader and continuer normal chat uses. Each call site
  * says so with `longIo`; a grader or classifier leaves it unset.
+ *
+ * A call whose answer the user reads sets `finishSearch`: a search it only promised, or more research it asked for
+ * (ADR-227, ADR-244), runs through the one shared promised-search pipeline with the run's workspace
+ * (`bundle.searchRun`), and the same model answers again. Planners, classifiers and graders never set it.
  */
 @Injectable()
 export class ModeExecutionGatewayManager {
@@ -51,6 +58,8 @@ export class ModeExecutionGatewayManager {
     private readonly chatExecutionManager: ChatExecutionManager,
     // Optional so hand-built specs keep their shape. Absent: a call keeps the fitted cut, as before ADR-231.
     @Optional() private readonly longIo?: SurfaceLongIoManager,
+    // Optional so hand-built specs keep their shape. Absent: a promised search is not finished.
+    @Optional() private readonly promisedSearch?: SurfacePromisedSearchManager,
   ) {}
 
   async run(request: ModeExecutionRequest): Promise<LlmResponse> {
@@ -69,8 +78,30 @@ export class ModeExecutionGatewayManager {
         `memories=${String(context.memories.length)}`,
     );
 
-    const response = await this.call(request, context, request.paygCall);
+    const response = await this.answerAndSearch(request, context);
     return this.finishAnswer(request, context, response);
+  }
+
+  /** The call itself, then the search it promised or asked for when this is an answering call of a run. */
+  private async answerAndSearch(
+    request: ModeExecutionRequest,
+    context: AssembledContext,
+  ): Promise<LlmResponse> {
+    const run: SurfacePromisedSearchRun | undefined =
+      request.finishSearch === true ? request.bundle.searchRun : undefined;
+    if (this.promisedSearch === undefined || run === undefined) {
+      return this.call(request, context, request.paygCall);
+    }
+    const asked = await this.promisedSearch.offer(context, run);
+    const response = await this.call(request, asked, request.paygCall);
+    const threadId = context.threadMessages.at(-1)?.threadId ?? '';
+    return this.promisedSearch.finish({
+      response,
+      context: asked,
+      run,
+      again: (followUp) =>
+        this.call(request, followUp, continuationPaygCall(request.paygCall, threadId)),
+    });
   }
 
   /** The bundle's context for this model: its files fitted to its own window, an oversized one read in parts. */
@@ -151,7 +182,7 @@ export class ModeExecutionGatewayManager {
       return context;
     }
     const synthetic = {
-      id: `mode-prompt-${String(context.threadMessages.length)}`,
+      id: `${MODE_PROMPT_MESSAGE_ID_PREFIX}${String(context.threadMessages.length)}`,
       threadId: context.threadMessages.at(-1)?.threadId ?? '',
       role: 'USER',
       content: prompt,

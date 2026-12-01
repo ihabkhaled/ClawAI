@@ -225,10 +225,25 @@ There is no language or length check in the author schema; the causes were three
 
 - Never weaken the pass rule (score at least the minimum AND no blockers). A review that fails writes a verdict into its RETRY step (`serializeVerdict`): code `*_BLOCKED` when the score met the minimum, `*_SCORE_LOW` otherwise, excerpt `{score, minScore, blockers}`. Do not put the revision brief back into that excerpt: the frontend parses it.
 - `classify-blocker.utility.ts` is a keyword list (`EVIDENCE_GAP_TERMS` in `constants/evidence-gap.constants.ts`). A new language or phrasing is a new term plus a case in `classify-blocker.utility.spec.ts`; Latin terms match at a word start only ("resources" is not "source").
-- `fillEvidenceGap` runs at most once per job attempt, only when another round follows, never fails the job (cancel still propagates), costs one healing attempt and is skipped at 85 percent of the cap. `mergeEvidenceBundles` must keep existing ids and order: the citation rule compares `evidenceId` to `url` against the bundle, and a saved draft cites those ids.
+- A review pass (`researchMore`, was `fillEvidenceGap`) runs at most twice per job attempt (ADR-244), only when another round follows, never fails the job (cancel still propagates), costs one healing attempt and is skipped at 85 percent of the cap. `mergeEvidenceBundles` must keep existing ids and order: the citation rule compares `evidenceId` to `url` against the bundle, and a saved draft cites those ids.
 - `refreshResearch` is part of the stored request (`enqueueGenerationSchema`), so `isSameRequest` sees it; `buildRetryInput` drops an inherited value. `inheritCheckpoints(from, to, changed, refreshResearch)` copies nothing when it is true.
 - The step codes of the pass and of a blocked review are listed in `evidence-gap.constants.ts`; the frontend maps them in `constants/thread-evidence.constants.ts` (not scanned by the code-key contract test, so keep both in step by hand).
 - Decision: [ADR-193](../../docs/13-adr/adr-193-a-failed-thread-review-names-its-real-cause-and-fills-evidence-gaps-once.md).
+
+## Model-requested research (ADR-244, 2026-12-01)
+
+- Authors (one pass, then redraft) and a failed Judge or Critic review (two passes, with its sourcing blockers) may
+  reopen research on the job's ONE bundle. All bounds live in `utilities/research-workspace.ts` and
+  `constants/research-requests.constants.ts`; never add a research call that skips the workspace.
+- **Never send research-service a query that did not pass `sendableQueries`.** It opens every link in an intent, so a
+  link a model wrote would be fetched and could carry conversation text out. Only the owner's own links survive.
+- `fillEvidenceGap` is now `researchMore`; it never fails the job, and a failed or empty pass closes the workspace.
+- The authors' second writing goes through `redraft`: its failure keeps the first drafts. A new kind of untrusted text
+  the roles read must join `sharedSourceTexts` or `evidenceItemTexts`.
+- The first pass must pass `reserveFollowUpRoom` to `combineQueryResults`, or no later pass can add a source.
+- Quote check (`checkQuotes`, ADR-243): never fail a job over it. Anything that cannot be checked changes nothing,
+  and the last round records `CITATION_QUOTE_UNVERIFIED` instead of retrying.
+- Decision: [ADR-244](../../docs/13-adr/adr-244-model-requested-research-is-bounded-and-vetted-by-code.md).
 
 ## Owner-accepted evidence gaps (ADR-194, 2026-10-27)
 

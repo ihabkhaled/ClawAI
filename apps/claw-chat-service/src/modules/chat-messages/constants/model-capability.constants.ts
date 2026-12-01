@@ -40,9 +40,9 @@ export const SNAPSHOT_EXPOSED_VALUE = 'EXPOSED';
 export const SNAPSHOT_CHAT_KIND = 'CHAT';
 
 /**
- * Local runtimes chat-service can classify by model name when the catalog
- * has no row for them — the same `isLocalVisionModel` heuristic the connector's
- * Ollama adapter applies when it does write a row.
+ * Local runtimes chat-service can classify by model name (`isLocalVisionModel`)
+ * when the catalog has no row for them. A catalog row always wins, and for an
+ * Ollama connector it holds what Ollama's own `capabilities` list reports.
  */
 export const LOCAL_CAPABILITY_HEURISTIC_PROVIDERS: ReadonlySet<string> = new Set([
   OLLAMA_PROVIDER,

@@ -23,6 +23,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { platformModelsZh } from './platform-models/zh';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
@@ -34,6 +35,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { researchGovernanceZh } from './research-governance/zh';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -66,6 +68,7 @@ export const zh: TranslationDictionary = {
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.zh,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.zh,
   featureAccess: featureAccessZh,
+  platformModels: platformModelsZh,
   workspace: {
     ai_action: {
       token_quota_exceeded:
@@ -409,6 +412,7 @@ export const zh: TranslationDictionary = {
     workspaceWorkflows: '工作流程',
     researchProviders: '研究提供者',
     researchPlatforms: '研究平台',
+    researchGovernance: '研究预算',
     researchRuns: '研究运行',
     research: '研究',
     workspaceInbox: '收件箱',
@@ -4785,6 +4789,7 @@ export const zh: TranslationDictionary = {
   routerTrace: ROUTER_TRACE_TRANSLATIONS.zh,
   narration: NARRATION_TRANSLATIONS.zh,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.zh,
+  researchGovernance: researchGovernanceZh,
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.zh,
   pickedModel: PICKED_MODEL_TRANSLATIONS.zh,
   modelScale: MODEL_SCALE_TRANSLATIONS.zh,

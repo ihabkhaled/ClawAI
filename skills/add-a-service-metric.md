@@ -1,7 +1,7 @@
 # Add a metric to a service
 
 For a count or a duration a health check cannot see (ADR-113 addendum "media
-metrics"). chat-, file- and image-service already export one; copy their
+metrics"). chat-, file-, image- and research-service already export one; copy their
 `src/modules/metrics/` folder for a new service.
 
 ## Steps

@@ -166,7 +166,7 @@ export const featureAccessHi: FeatureAccessTranslation = {
     policyUploadsOff: 'ऊपर की नीति में अपलोड अभी बंद हैं: ऐप तैयार होने पर चालू करें।',
     stepsTitle: 'Google Cloud में सेटअप के चरण',
     step1: 'Google Cloud कंसोल में प्रोजेक्ट बनाएँ या चुनें और YouTube Data API v3 चालू करें।',
-    step2: 'OAuth सहमति स्क्रीन सेट करें और YouTube अपलोड स्कोप जोड़ें।',
+    step2: 'OAuth सहमति स्क्रीन सेट करें और दो स्कोप जोड़ें: youtube.upload और youtube.readonly।',
     step3: 'वेब एप्लिकेशन प्रकार का OAuth क्लाइंट बनाएँ।',
     step4: 'नीचे दिखे रीडायरेक्ट पते को अधिकृत रीडायरेक्ट URI में जोड़ें।',
     step5: 'क्लाइंट आईडी और सीक्रेट यहाँ चिपकाएँ, ऐप चालू करें और सहेजें।',

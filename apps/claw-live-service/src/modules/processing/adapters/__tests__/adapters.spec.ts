@@ -112,6 +112,19 @@ describe('LiveModelClient', () => {
     expect(fetchMock.mock.calls[3]?.[1].headers.authorization).toBe('Bearer k2');
   });
 
+  it('dials a stored wrong style in the shape the connector takes', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ apiKey: 'k' }))
+      .mockResolvedValueOnce(json({ choices: [{ message: { content: 'seen' } }] }));
+    const wrong = { connector: 'GEMINI', model: 'flash', style: 'OLLAMA' as const };
+    await expect(
+      new LiveModelClient().complete([wrong], { system: 's', user: 'u', maxTokens: 5 }),
+    ).resolves.toMatchObject({ content: 'seen' });
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(
+      'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+    );
+  });
+
   it('caches connector config and throws a code when every model fails', async () => {
     const client = new LiveModelClient();
     fetchMock

@@ -29,6 +29,9 @@ export type SearchContinuationRecord = {
   query: string | null;
 };
 
+/** Whether a model's wish for the web may be searched: the vetted request, or the note that says why not. */
+export type PromisedSearchGate = { pending: PendingSearch } | { note: string };
+
 /** What `runLlmAndStore` knows when a first reply may only have promised a search. */
 export type PromisedSearchTurn = {
   executed: LlmResponse;

@@ -23,6 +23,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { platformModelsFa } from './platform-models/fa';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
@@ -34,6 +35,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { researchGovernanceFa } from './research-governance/fa';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -66,6 +68,7 @@ export const fa: TranslationDictionary = {
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.fa,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.fa,
   featureAccess: featureAccessFa,
+  platformModels: platformModelsFa,
   workspace: {
     ai_action: {
       token_quota_exceeded:
@@ -432,6 +435,7 @@ export const fa: TranslationDictionary = {
     workspaceWorkflows: 'گردش کار',
     researchProviders: 'ارائه دهندگان تحقیقات',
     researchPlatforms: 'پلتفرم‌های پژوهش',
+    researchGovernance: 'بودجهٔ پژوهش',
     researchRuns: 'اجراهای تحقیقاتی',
     research: 'تحقیق کنید',
     workspaceInbox: 'صندوق ورودی',
@@ -5003,6 +5007,7 @@ export const fa: TranslationDictionary = {
   routerTrace: ROUTER_TRACE_TRANSLATIONS.fa,
   narration: NARRATION_TRANSLATIONS.fa,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.fa,
+  researchGovernance: researchGovernanceFa,
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.fa,
   pickedModel: PICKED_MODEL_TRANSLATIONS.fa,
   modelScale: MODEL_SCALE_TRANSLATIONS.fa,

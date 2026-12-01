@@ -30,6 +30,13 @@ export function resolveMediaCapabilities(
   };
 }
 
+/** True when a picker row says its model reads images (the catalog flag, never its name). */
+export function modelSeesImages(model: {
+  capabilities?: readonly ModelCapabilityBadge[];
+}): boolean {
+  return model.capabilities?.includes(ModelCapabilityBadge.Vision) === true;
+}
+
 /**
  * The capability badges for one connector catalog row, in display order.
  * Only a flag that is literally `true` on THIS row earns a badge.

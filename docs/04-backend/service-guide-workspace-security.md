@@ -56,15 +56,20 @@ the OAuth app probe and the internal service clients call
   could carry a user's token to `claw-auth-service`.
 - `redirect: 'error'` always. A renamed GitHub repo (301) now fails as
   unreachable until re-synced.
+- **An administrator-configured base is pinned ([ADR-245](../13-adr/adr-245-pinned-outbound-requests.md),
+  2026-12-01).** A `*_SERVICE_URL` host or a provider constant (`PROVIDER_CONSTANT_HOSTS`) keeps the ordinary `fetch`.
+  Every other host (a self-hosted GitLab) is resolved once, every answer is checked and the connection goes to a
+  checked address. Private addresses are allowed; a name resolving to cloud metadata is refused with nothing sent. A
+  constant missing from the list is only treated more strictly. Tests replace `outboundTransport` /
+  `outboundResolution` (`vitest.setup.ts`); `guarded-fetch-pinned.utility.spec.ts` runs the real client.
 - **Graph file downloads** (`/content` on OneDrive and SharePoint) answer 302
   to a pre-authenticated CDN URL whose host changes per tenant.
   `guardedDownloadFetch` follows that ONE hop only to a public https DNS name
   (no IP literal, no private or internal name, no credentials) whose name
-  resolves to public addresses only (a name that does not resolve is refused;
-  `download-hop-resolution.utility.ts`, stubbed in `vitest.setup.ts`). `fetch`
-  resolves the name again, so the hop is not pinned (TD-047). It is sent with
-  **no headers** (our bearer never reaches the CDN), and refuses a second redirect.
-  Errors name the host, never the signed URL.
+  resolves to public addresses only (a name that does not resolve is refused).
+  The hop is resolved once and the connection is pinned to the checked address
+  (ADR-245). It is sent with **no headers** (our bearer never reaches the CDN),
+  and refuses a second redirect. Errors name the host, never the signed URL.
 
 Where a base URL comes from decides whether it may be declared:
 

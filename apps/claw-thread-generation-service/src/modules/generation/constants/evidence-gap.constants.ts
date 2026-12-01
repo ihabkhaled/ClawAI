@@ -18,8 +18,6 @@ export const EVIDENCE_GAP_BRIEF_NOTE =
 /** Machine code the classifier maps to the EVIDENCE_GAP failure class; never stored in a step. */
 export const EVIDENCE_GAP_CODE = 'EVIDENCE_GAP';
 
-/** Targeted research passes one job attempt may run. */
-export const EVIDENCE_GAP_MAX_PASSES_PER_ATTEMPT = 1;
 /** New evidence items one targeted pass may add to the bundle. */
 export const EVIDENCE_GAP_MAX_NEW_ITEMS = 10;
 /** Items the bundle may hold after a merge. */

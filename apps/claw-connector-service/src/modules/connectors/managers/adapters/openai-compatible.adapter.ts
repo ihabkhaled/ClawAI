@@ -4,6 +4,7 @@ import { type ConnectorCreditHeadroomFormat, type ConnectorPreset } from '@claw/
 import { declaredHost, resolvePresetBaseUrl, resolvePresetEndpoint } from '@claw/shared-utilities';
 import { ConnectorStatus } from '../../../../generated/prisma';
 import { httpGet, httpPost } from '../../../../common/utilities/http.utility';
+import { type HttpDestination } from '../../../../common/types/http.types';
 import {
   PRESET_CHAT_COMPLETIONS_PATH,
   PRESET_HEALTH_PROBE_MAX_TOKENS,
@@ -50,9 +51,15 @@ const logger = new Logger('OpenAICompatibleAdapter');
  * choice, the manager reports these models as unprobed rather than proven.
  */
 export class OpenAICompatibleAdapter implements ProviderAdapter {
+  /**
+   * `publicBaseUrl` is a provider definition's base URL, accepted only as public https. While
+   * a request still goes to that host it must resolve to public addresses; a connector that
+   * overrides it with its own base keeps the connector rule (private allowed).
+   */
   constructor(
     private readonly preset: ConnectorPreset,
     private readonly authHeader: ProviderAuthHeader = DEFAULT_PROVIDER_AUTH_HEADER,
+    private readonly publicBaseUrl?: string,
   ) {}
 
   async healthCheck(config: ConnectorConfig): Promise<HealthCheckResult> {
@@ -91,11 +98,8 @@ export class OpenAICompatibleAdapter implements ProviderAdapter {
     const url = resolvePresetEndpoint(this.preset.modelsEndpoint, baseUrl, config.accountId);
     logger.log(`syncModels: syncing ${this.preset.key} models`);
     const response = await httpGet<unknown>({
-      url,
+      ...this.destination(url),
       headers: this.authHeaders(config),
-      // Operator-editable base URL (or the preset's absolute list URL): on no
-      // static allowlist, so the destination is declared for this call.
-      allowedHosts: declaredHost(url),
     });
     if (!response.ok) {
       throw new Error(
@@ -162,9 +166,8 @@ export class OpenAICompatibleAdapter implements ProviderAdapter {
   ): Promise<ProviderCreditHeadroom> {
     try {
       const response = await httpGet<unknown>({
-        url,
+        ...this.destination(url),
         headers: this.authHeaders(config),
-        allowedHosts: declaredHost(url),
         timeoutMs: CREDIT_HEADROOM_TIMEOUT_MS,
       });
       if (!response.ok) {
@@ -186,24 +189,35 @@ export class OpenAICompatibleAdapter implements ProviderAdapter {
     if (this.preset.healthCheckEndpoint !== null) {
       const url = resolvePresetEndpoint(this.preset.healthCheckEndpoint, baseUrl, config.accountId);
       const response = await httpGet<unknown>({
-        url,
+        ...this.destination(url),
         headers: this.authHeaders(config),
-        allowedHosts: declaredHost(url),
       });
       return response.status;
     }
     const url = `${baseUrl}${PRESET_CHAT_COMPLETIONS_PATH}`;
     const response = await httpPost<unknown>({
-      url,
+      ...this.destination(url),
       headers: this.authHeaders(config),
       body: {
         model: this.preset.staticModels[0],
         max_tokens: PRESET_HEALTH_PROBE_MAX_TOKENS,
         messages: [{ role: 'user', content: PRESET_HEALTH_PROBE_PROMPT }],
       },
-      allowedHosts: declaredHost(url),
     });
     return response.status;
+  }
+
+  /**
+   * Operator-editable base URL (or the preset's absolute list URL): on no static allowlist,
+   * so the destination is declared for this call.
+   */
+  private destination(url: string): HttpDestination {
+    const publicHosts = declaredHost(this.publicBaseUrl ?? '');
+    return {
+      url,
+      allowedHosts: declaredHost(url),
+      publicOnly: [...declaredHost(url)].some((host) => publicHosts.has(host)),
+    };
   }
 
   // The key is sent only when there is one: a public list endpoint answers

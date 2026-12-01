@@ -559,6 +559,8 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
+          # research-service ships Chromium: its scan needs longer than Trivy's 5 minute default.
+          timeout: 20m
 
   submodule-integrity:
     name: Submodule pointer integrity (coding-agent)

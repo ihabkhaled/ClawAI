@@ -504,14 +504,13 @@ export class ConsensusExecutionManager {
       );
     const laneCall = { surface: PaygSurface.ORCHESTRATION, workflow: PAYG_WORKFLOW_CONSENSUS };
     try {
-      const initial = readAnswer ?? (await call(candidateContext, laneCall));
+      // An answer written part by part is already whole.
+      const run = readAnswer === null ? searchRun : undefined;
+      const asked = await this.offerSearch(candidateContext, run);
+      const initial = readAnswer ?? (await call(asked, laneCall));
       onAnswer?.();
-      const first = await this.keepSearchPromise(
-        initial,
-        candidateContext,
-        // An answer written part by part is already whole.
-        readAnswer === null ? searchRun : undefined,
-        async (followUp) => call(followUp, continuationPaygCall(laneCall, '')),
+      const first = await this.keepSearchPromise(initial, asked, run, async (followUp) =>
+        call(followUp, continuationPaygCall(laneCall, '')),
       );
       const llmResponse =
         this.longIo === undefined
@@ -548,6 +547,16 @@ export class ConsensusExecutionManager {
         Date.now() - startTime,
       );
     }
+  }
+
+  // A candidate with web sources may ask for one more search (ADR-244).
+  private async offerSearch(
+    context: AssembledContext,
+    run: SurfacePromisedSearchRun | undefined,
+  ): Promise<AssembledContext> {
+    return this.promisedSearch === undefined || run === undefined
+      ? context
+      : this.promisedSearch.offer(context, run);
   }
 
   // A candidate that only promised a search runs it and answers again, as normal chat does.

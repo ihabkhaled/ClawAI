@@ -229,7 +229,8 @@ results may only be shown unchanged to the asking user and may not be cached, an
   made while Google's breaker is open and nothing else would be asked ("never skip everyone" is for the primary).
 - **Log:** one `google: queries=<n> pages=<n> results=<n> depth=<d|none> round=<r>` line per search run (old-shape runs
   too), counts only, never a query. `POST /research/search` and old-shape runs still call every enabled provider once.
-- `fetchTopN` stays 16/20 at depth 4/5: the fetch phase is capped at 30 s for 6 pages at a time and chat clamps depth to 3.
+- `fetchTopN` stays 16/20 at depth 4/5: the fetch phase is capped at 30 s for 6 pages at a time. Depth 4-5 reach a run
+  only through the plan bounds of ADR-248.
 
 ## Platform registry (research engine B3, 2026-11-28)
 
@@ -423,3 +424,89 @@ country Brave does not serve never turns a Brave search into an error. Brave's `
 ## Fetch job list has no page text (2026-11-29, rules/07 item 9)
 
 `FetchJobRepository.listByUser` omits `content`; `GET /research/fetch/jobs/:id` still returns it.
+
+## Pinned requests and the egress proxy (ADR-245, 2026-12-01)
+
+- `pinnedFetch` sends through the shared `sendPinnedRequest` (`agent: false`). Node's default agent reused a pooled
+  socket without calling the pinned `lookup`: never pass a pinned lookup to `http.request` without `agent: false`.
+- impit (`ImpersonatingHttpClient`) and headless Chromium resolve names themselves, so both go through the one
+  loopback proxy (`common/utilities/research-egress-proxy.utility.ts`), which resolves, checks and pins every
+  connection (redirect hops and WebSockets included). Never construct impit without `proxyUrl` or launch Chromium
+  without `proxy` and `bypass: <-loopback>`. `RESEARCH_DOMAIN_ALLOWLIST` hosts may be private there; metadata never.
+- Not covered: the Crawl4AI, FlareSolverr and Firecrawl sidecars (TD-047).
+
+## Validation, captions and the frontier (research engine B5+B6, ADR-243, 2026-12-01)
+
+- `modules/validation/` is pure, deterministic and bounded: no model, no network. `ResearchManager.validate` calls
+  `withValidation` on every search-family bundle (old-shape runs too; never `SITE_CRAWL`); a throw leaves the bundle
+  unvalidated. Everything it adds is additive: `bundle.validation`, `items[].credibility`, `items[].syndicationOf`,
+  `stats.independentSources|syndicatedCopies|claimsEvaluated|disagreements`, copies moved after originals.
+- **`warnings` lines from validation hold fixed text, checked host names, numbers and unit codes only.** Chat prints
+  warnings OUTSIDE the `web_source` fence: page text there would be an injection.
+- **A claim status is about the figure, never about the truth of the statement.** Denial or myth wording on the same
+  figure caps it to `UNVERIFIED`. Disagreement needs one figure per unit per side, within 3×, no bound wording
+  ("less than"), no differing month or year. Change a rule only with a test made from a real wrong verdict
+  (`validate-evidence.utility.spec.ts`, "claim rules learned from live runs").
+- Quotes are compared on `readableText` (markdown links read as their text) after `normaliseText`.
+- Claims and edges: `research_claims`, `research_claim_evidence` (swept at 30 days with sources);
+  `research_sources` gains `sourceClass`, `credibilityScore`, `syndicationCluster`.
+- `POST /internal/research/citations/verify` (`ServiceTokenGuard`, owner-scoped, 404 otherwise, ≤ 50 citations,
+  quote ≤ 600). Stored evidence only, no fetch.
+- Counter query (`withContradictionQuery`): inside the depth budget, free slot from depth 2, last slot from depth 3.
+- Captions (`attachCaptions`, engine, depth ≥ 2): only a `<track>` VTT/SRT a read page publishes, ≤ 2 per run,
+  `FetchPurpose.MACHINE_READABLE` through `FetchService`; `CAPTION_REFUSED_HOSTS` and `/api/timedtext` are never asked.
+  No speech-to-text.
+- Frontier (`pickFrontier`, engine, depth ≥ 3): a quarter of `fetchTopN`, read second (same total budget). Links
+  that act on GET, carry tokens or credentials, or lead to social/video/shop/forum sites are never followed; one page
+  per site; `discoveredFrom` is stored as `discoveredVia: FRONTIER`.
+- **All page work stays inside the one 30 s page phase.** chat-service waits search + 30 s and drops a run that takes
+  longer. With a frontier the first wave gets 22 s (`FRONTIER_RESERVED_MS`); the frontier and captions get only what is
+  left (skipped under 2 s). Any new page phase goes inside the same bound, with a case in
+  `research-validation.manager.spec.ts`.
+- Captions are up to 2 `WEB_FETCH` units on top of the depth's page budget.
+
+## Research governance and metrics (plan B8, ADR-248, 2026-12-01)
+
+Modules `src/modules/governance/` and `src/modules/metrics/`.
+[Guide](../../docs/04-backend/service-guide-research.md#research-depth-budgets-cost-and-provider-health-adr-248).
+
+- **`ResearchManager.run` is the enforcement point** (`ResearchRunGovernorService.govern`). A new way to start a run
+  goes through it. Depth 0-1 asks nothing; from 2 the plan is read (`enforceTrial: false`).
+- Order: plan cap (`research_plan_limits`, else `fallbackMaxDepth` <= 3) -> level 5 switch (admins too) -> under a
+  per-user advisory lock: spent money budget = level 1; level 4-5 needs a monthly deep run and room for the upper
+  estimate. Unreadable plan or ledger = at most 3. **Never raise a depth without a readable plan row.**
+- A lowered depth is a `Research depth was limited to level N: ...` bundle warning. A crawl has no depth.
+- The depth table an admin edits replaces `RESEARCH_DEPTH_BUDGETS` (queries 1-14, pages 8-20, never decreasing).
+- **A new metered call reports itself:** `ResearchSpendService.record(userId, kind, delivered, providerKind?)` after
+  the settle (or the `ResearchUsageLease` `onConsumed` argument). Count only what the allowance consumed. Inside a run
+  it lands on the run's row (async-local scope); outside, on the user's row of the day.
+- The ledger (`research_cost_entries`, 400 days) holds ids and counts only: never a query, URL or page text.
+- Prices start at 0. Never ship a vendor price as a default.
+- Metrics (`GET /api/v1/metrics`, internal, no nginx route): bounded enum labels only. A new metric goes in
+  `research-metrics.constants.ts`, the dashboard `infra/grafana/dashboards/claw-research.json` and
+  `docs/08-runtime-devops/metrics-and-dashboards.md`; a root test fails on an undeclared dashboard metric.
+- The `governance` core module depends on no research module (fetch and search inject it, `@Optional()`). The admin
+  controller lives in `governance-admin.module.ts` because it reads `SearchModule`.
+
+| Method | Path                                          | Notes (admin + `RESEARCH_PROVIDERS_MANAGE`)          |
+| ------ | --------------------------------------------- | ---------------------------------------------------- |
+| GET    | `/api/v1/research/governance`                 | Settings, plan rows, built-in depth table            |
+| PATCH  | `/api/v1/research/governance`                 | Level 5, fallback cap, depth rows, unit prices       |
+| PUT    | `/api/v1/research/governance/plans/:slug`     | `{maxDepth, monthlyDeepRuns, monthlyBudgetMicroUsd}` |
+| DELETE | `/api/v1/research/governance/plans/:slug`     | A seeded slug returns at boot                        |
+| GET    | `/api/v1/research/governance/costs`           | `?days=&groupBy=user\|thread&limit=`                 |
+| GET    | `/api/v1/research/governance/provider-health` | Counts since process start, breaker state            |
+
+## Run time budget (chat waits 60 s)
+
+A search-family run has one work deadline, **52 s from its start** (`research-run-budget.constants.ts`); past it nothing
+waits on another service, because chat-service drops the whole run at 60 s. SITE_CRAWL is outside it (chat waits 300 s).
+
+- Plan lookup: 3 s, then the plan counts as unreadable. Ledger transaction: 2 s wait + 5 s run.
+- Every search provider, a picked one included: its own timeout, never above 20 s.
+- Usage settlement: waited for 1.5 s at most; it goes on in the background.
+- Page phase: 30 s, shorter only when less time is left. A run that extracts keeps 6 s free after it.
+- Extraction: 6 s. When time is up, extracted pages are delivered, the rest keep the text that was read, the bundle says
+  so, and a hold granted late is released.
+- Database calls have no bound of their own. A new awaited call on this path must be added to the sum in
+  `research-run-time-budget.spec.ts`.

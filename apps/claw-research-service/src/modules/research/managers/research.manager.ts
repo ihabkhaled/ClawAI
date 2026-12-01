@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 
 import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
 import {
@@ -21,6 +21,10 @@ import { SearchExecutionService } from '../../search/services/search-execution.s
 import { ResearchRunRepository } from '../repositories/research-run.repository';
 import { ResearchUsageService } from '../../../common/services/research-usage.service';
 import { ResearchEvidenceStoreService } from '../services/research-evidence-store.service';
+import { ResearchRunGovernorService } from '../../governance/services/research-run-governor.service';
+import { ResearchSpendService } from '../../governance/services/research-spend.service';
+import { ResearchSpendKind } from '../../governance/enums/research-spend-kind.enum';
+import type { ResearchRunGrant } from '../../governance/types/research-governance.types';
 import {
   buildEvidenceBundle,
   fetchProvenanceOf,
@@ -34,6 +38,34 @@ import { canonicalUrlKey, selectFetchTargets } from '../utilities/fetch-targets.
 import { FetchPhaseState } from '../utilities/fetch-phase-state.utility';
 import { googleCountsOf } from '../utilities/google-budget.utility';
 import { ResearchRunState } from '../utilities/research-run-state.utility';
+import { withValidation } from '../../validation/utilities/bundle-validation.utility';
+import { topicTokensOf } from '../../validation/utilities/research-text.utility';
+import {
+  CAPTION_FETCH_TIMEOUT_MS,
+  CAPTION_MIN_DEPTH,
+  PAGE_PHASE_MIN_BUDGET_MS,
+} from '../../../common/constants/media-research.constants';
+import {
+  EXTRACTION_TIME_UP_REASON,
+  RESEARCH_RUN_WORK_DEADLINE_MS,
+} from '../../../common/constants/research-run-budget.constants';
+import { waitAtMost } from '../../../common/utilities/wait-at-most.utility';
+import {
+  extractionDeadlineAt,
+  firstWaveBudgetMs,
+  pagePhaseBudgetMs,
+} from '../utilities/run-time-budget.utility';
+import { FetchPurpose } from '../../fetch/enums/fetch-purpose.enum';
+import { attachCaptions } from '../utilities/captions-reader.utility';
+import { frontierHitOf, frontierShareOf, pickFrontier } from '../utilities/crawl-frontier.utility';
+import type {
+  FrontierInput,
+  FrontierRunLog,
+  PageLinks,
+  PageWaveInput,
+  PageWaveResult,
+} from '../types/media-frontier.types';
+import type { EvidenceValidation } from '../../validation/types/validation.types';
 import { MultiQuerySearchManager } from './multi-query-search.manager';
 import { SiteAuditManager } from './site-audit.manager';
 import { SiteCrawlManager } from './site-crawl.manager';
@@ -64,9 +96,13 @@ export class ResearchManager {
     private readonly siteAuditManager: SiteAuditManager,
     private readonly multiQuerySearch: MultiQuerySearchManager,
     private readonly evidenceStore: ResearchEvidenceStoreService,
+    @Optional() private readonly governor?: ResearchRunGovernorService,
+    @Optional() private readonly spend?: ResearchSpendService,
   ) {}
 
   async run(userId: string, dto: ExecuteResearchDto): Promise<ResearchRun> {
+    // Counted from here, so admission time comes out of the same budget the caller waits for.
+    const workDeadlineAt = Date.now() + RESEARCH_RUN_WORK_DEADLINE_MS;
     const run = await this.runs.create({
       userId,
       requestedModel: dto.requestedModel,
@@ -77,13 +113,30 @@ export class ResearchManager {
       ...(dto.threadId === undefined ? {} : { threadId: dto.threadId }),
     });
 
+    // Plan B8: the depth and monthly bounds of the plan are applied here, the one
+    // path every caller takes, before anything is searched.
+    const work = (grant: ResearchRunGrant): Promise<ResearchRun> =>
+      this.execute(userId, run.id, grant, workDeadlineAt);
+    return this.governor === undefined
+      ? work({ dto, budget: null, warnings: [] })
+      : this.governor.govern(userId, run.id, dto, work);
+  }
+
+  /** The run itself, with the request and depth budget the admission step granted. */
+  private async execute(
+    userId: string,
+    runId: string,
+    grant: ResearchRunGrant,
+    workDeadlineAt: number,
+  ): Promise<ResearchRun> {
+    const { dto } = grant;
     const trace: ResearchTraceEntry[] = [];
-    const warnings: string[] = [];
+    const warnings: string[] = [...grant.warnings];
     const toolsUsed: string[] = [];
     const items: EvidenceItem[] = [];
     // Research engine B1+B2: identity of today's pipeline unless the request
     // sent an engine field (threadId, queries, languages, depth, round, excludeUrls).
-    const state = new ResearchRunState(dto);
+    const state = new ResearchRunState(dto, Date.now(), grant.budget, workDeadlineAt);
 
     try {
       // A URL the user wrote is opened FIRST and on its own terms. It used to
@@ -97,11 +150,11 @@ export class ResearchManager {
       // applies to it.
       const outcome =
         dto.workflow === ResearchWorkflowKind.SITE_CRAWL
-          ? this.runSiteCrawl(userId, requestedUrls, dto, run.id, trace, toolsUsed, warnings, items)
+          ? this.runSiteCrawl(userId, requestedUrls, dto, runId, trace, toolsUsed, warnings, items)
           : this.runSearchFamily(
               userId,
               dto,
-              run.id,
+              runId,
               requestedUrls,
               state,
               trace,
@@ -111,9 +164,9 @@ export class ResearchManager {
       return await outcome;
     } catch (error) {
       const message = describeFetchFailure(error);
-      this.logger.warn(`Research run ${run.id} failed: ${message}`);
+      this.logger.warn(`Research run ${runId} failed: ${message}`);
       trace.push(traceEntry('run.failed', 'error', null, message));
-      return this.failRun(run.id, trace, message);
+      return this.failRun(runId, trace, message);
     }
   }
 
@@ -151,32 +204,30 @@ export class ResearchManager {
     const hits = state.keptHits(search.items, dto.maxResults);
     await memory;
     if (this.needsFetch(dto.workflow)) {
-      // Never fetch a page twice in one run: a search hit for a URL the user
-      // already pasted is the same page, and the direct fetch has the better
-      // provenance.
+      // A hit for a pasted URL is the same page, never fetched twice: the direct
+      // fetch has the better provenance.
       const pasted = new Set(requestedUrls.map((url) => canonicalUrlKey(url)));
       const searchTargets = search.items.filter((item) => !pasted.has(canonicalUrlKey(item.url)));
-      const [direct, fetch] = await Promise.all([
-        directPromise,
-        this.runFetch(userId, searchTargets, state, trace, toolsUsed, warnings, phase),
-      ]);
+      const { direct, fetch, deadlineAt } = await this.fetchPageWaves(
+        userId,
+        dto,
+        { directPromise, searchTargets, requestedUrls },
+        state,
+        { trace, toolsUsed, warnings, phase },
+      );
       const fresh = this.dropDuplicatePages(direct.items, fetch.items, trace, state);
       const pages = [...direct.items, ...fresh];
       state.noteDirect(direct.items);
       state.notePagesRead(pages);
       items.push(...direct.items, ...state.withoutReadHits(hits, pages), ...fresh);
-      if (this.needsExtract(dto.workflow)) {
-        await this.runExtract(
-          userId,
-          runId,
-          pages,
-          new Map([...direct.rawByUrl, ...fetch.rawByUrl]),
-          dto,
-          trace,
-          toolsUsed,
-          warnings,
-        );
-      }
+      const rawByUrl = new Map([...direct.rawByUrl, ...fetch.rawByUrl]);
+      await this.enrichPages(userId, runId, { pages, rawByUrl }, dto, state, {
+        trace,
+        toolsUsed,
+        warnings,
+        phase,
+        deadlineAt,
+      });
     } else {
       const direct = await directPromise;
       state.noteDirect(direct.items);
@@ -193,15 +244,28 @@ export class ResearchManager {
       toolsUsed,
       state.maxItemsFor(items, dto.maxPages),
     );
-    const completed = await this.completeRun(
-      runId,
+    const validated = this.validate(
       { ...bundle, ...phase.bundleFields(), ...state.bundleFields(items) },
+      state.stats(items).queries,
       trace,
     );
+    const completed = await this.completeRun(runId, validated, trace);
+    this.logRun(state, items);
+    this.persistSources(
+      userId,
+      dto,
+      runId,
+      validated.items,
+      state.directKeys,
+      validated.validation,
+    );
+    return completed;
+  }
+
+  /** The two log lines of a search run: counts only, never a query or user text. */
+  private logRun(state: ResearchRunState, items: readonly EvidenceItem[]): void {
     this.logger.log(state.logLine(items));
     this.logger.log(state.googleLogLine());
-    this.persistSources(userId, dto, runId, bundle.items, state.directKeys);
-    return completed;
   }
 
   async getRun(id: string, userId: string): Promise<ResearchRun | null> {
@@ -312,6 +376,7 @@ export class ResearchManager {
     runId: string,
     items: readonly EvidenceItem[],
     directKeys: ReadonlySet<string>,
+    validation?: EvidenceValidation,
   ): void {
     this.evidenceStore.persistInBackground({
       runId,
@@ -322,7 +387,34 @@ export class ResearchManager {
       items,
       directKeys,
       now: new Date(),
+      ...(validation === undefined ? {} : { validation }),
     });
+  }
+
+  /** B5 validation of a finished bundle. Never fails the run: on an error the bundle goes out unvalidated. */
+  private validate(
+    bundle: EvidenceBundle,
+    queries: readonly string[],
+    trace: ResearchTraceEntry[],
+  ): EvidenceBundle {
+    const start = Date.now();
+    try {
+      const validated = withValidation(bundle, queries);
+      const { validation } = validated;
+      if (validation !== undefined) {
+        const summary =
+          `sources=${String(validation.sources.length)} independent=${String(validation.independentSources)} ` +
+          `claims=${String(validation.claims.length)} disagreements=${String(validation.disagreements.length)}`;
+        trace.push(traceEntry('validate', 'ok', Date.now() - start, summary));
+        this.logger.log(`research.validate: ${summary} ms=${String(Date.now() - start)}`);
+      }
+      return validated;
+    } catch (error) {
+      const message = describeFetchFailure(error);
+      this.logger.warn(`research.validate_failed: ${message}`);
+      trace.push(traceEntry('validate', 'warning', Date.now() - start, message));
+      return bundle;
+    }
   }
 
   private needsFetch(workflow: ResearchWorkflowKind): boolean {
@@ -519,8 +611,14 @@ export class ResearchManager {
     toolsUsed: string[],
     warnings: string[],
     phase: FetchPhaseState,
-  ): Promise<{ items: EvidenceItem[]; rawByUrl: Map<string, string> }> {
-    const targets = selectFetchTargets(searchItems, state.fetchTopN, EVIDENCE_FETCH_MAX_PER_HOST);
+    pageBudgetMs: number,
+  ): Promise<FrontierInput['searched']> {
+    // The frontier (B6, depth 3+) reads its share of the SAME page budget afterwards.
+    const targets = selectFetchTargets(
+      searchItems,
+      state.fetchTopN - frontierShareOf(state.engine, state.depth, state.fetchTopN),
+      EVIDENCE_FETCH_MAX_PER_HOST,
+    );
     // Thread memory (a): a target this thread read in the last 24 h is served
     // from the stored excerpt, so it is not fetched (and not billed) again.
     const reused = new Map<EvidenceItem, EvidenceItem>();
@@ -534,11 +632,13 @@ export class ResearchManager {
     const live = targets.filter((target) => !reused.has(target));
     const fetchedByTarget = new Map<EvidenceItem, EvidenceItem>();
     const rawByUrl = new Map<string, string>();
+    const links: PageLinks[] = [];
+    const hasFrontier = frontierShareOf(state.engine, state.depth, state.fetchTopN) > 0;
     const outcomes = await runFetchBatch(live, {
       urlOf: (item) => item.url,
       worker: (item) => this.fetchService.fetchPage(userId, { url: item.url }),
       concurrency: EVIDENCE_FETCH_CONCURRENCY,
-      deadlineMs: EVIDENCE_FETCH_PHASE_DEADLINE_MS,
+      deadlineMs: firstWaveBudgetMs(pageBudgetMs, hasFrontier),
     });
     phase.record(outcomes, 'search');
     this.logBatch('search', outcomes);
@@ -550,6 +650,7 @@ export class ResearchManager {
           : this.acceptFetched(item, outcome, trace, toolsUsed, warnings, rawByUrl);
       if (item !== undefined && evidence !== null) {
         fetchedByTarget.set(item, evidence);
+        links.push({ from: evidence.url, links: outcome.value?.links ?? [] });
       }
     }
     // Rank order of the targets, whichever way each page was obtained.
@@ -557,7 +658,166 @@ export class ResearchManager {
       const page = reused.get(target) ?? fetchedByTarget.get(target);
       return page === undefined ? [] : [page];
     });
-    return { items, rawByUrl };
+    return { items, rawByUrl, targets, links };
+  }
+
+  /**
+   * The two page waves: the pasted links and the best hits side by side, then the
+   * cross-site frontier (B6) with its share of the same page budget.
+   */
+  private async fetchPageWaves(
+    userId: string,
+    dto: ExecuteResearchDto,
+    input: PageWaveInput,
+    state: ResearchRunState,
+    run: FrontierRunLog,
+  ): Promise<PageWaveResult> {
+    const { trace, toolsUsed, warnings, phase } = run;
+    const now = Date.now();
+    const extracts = this.needsExtract(dto.workflow);
+    const pageBudgetMs = pagePhaseBudgetMs(state.workDeadlineAt, extracts, now);
+    const deadlineAt = now + pageBudgetMs;
+    const targets = [...input.searchTargets];
+    const [direct, searched] = await Promise.all([
+      input.directPromise,
+      this.runFetch(userId, targets, state, trace, toolsUsed, warnings, phase, pageBudgetMs),
+    ]);
+    const fetch = await this.runFrontier(
+      userId,
+      {
+        searched,
+        direct: direct.items,
+        searchTargets: input.searchTargets,
+        seen: [...input.requestedUrls, ...(dto.excludeUrls ?? [])],
+      },
+      [dto.intent, ...state.stats([]).queries].join(' '),
+      state,
+      { ...run, deadlineAt },
+    );
+    return { direct, fetch, deadlineAt };
+  }
+
+  /**
+   * Second wave (B6): unread hits and on-topic links to other sites compete for
+   * the frontier's share of the page budget. Same fetch path, same bounds; the
+   * content-hash dedupe that follows drops a copy of a page already read.
+   */
+  private async runFrontier(
+    userId: string,
+    first: FrontierInput,
+    topic: string,
+    state: ResearchRunState,
+    run: FrontierRunLog,
+  ): Promise<{ items: EvidenceItem[]; rawByUrl: Map<string, string> }> {
+    const { searched } = first;
+    const limit = frontierShareOf(state.engine, state.depth, state.fetchTopN);
+    const remainingMs = (run.deadlineAt ?? 0) - Date.now();
+    if (limit === 0 || remainingMs < PAGE_PHASE_MIN_BUDGET_MS) {
+      return searched;
+    }
+    const picked = pickFrontier({
+      hits: first.searchTargets.filter((item) => !searched.targets.includes(item)),
+      pageLinks: searched.links,
+      topic: topicTokensOf(topic),
+      seenUrls: [
+        ...first.seen,
+        ...[...searched.targets, ...searched.items, ...first.direct].map((item) => item.url),
+      ],
+      limit,
+    }).filter((candidate) => !state.excludes(candidate.url));
+    const outcomes = await runFetchBatch(picked, {
+      urlOf: (candidate) => candidate.url,
+      worker: (candidate) => this.fetchService.fetchPage(userId, { url: candidate.url }),
+      concurrency: EVIDENCE_FETCH_CONCURRENCY,
+      deadlineMs: remainingMs,
+    });
+    run.phase.record(outcomes, 'search');
+    this.logBatch('frontier', outcomes);
+    const rawByUrl = new Map(searched.rawByUrl);
+    const items = outcomes.flatMap((outcome): EvidenceItem[] => {
+      const candidate = picked[outcome.index];
+      if (candidate === undefined) {
+        return [];
+      }
+      const hit = candidate.hit ?? frontierHitOf(candidate);
+      // chat prints warnings outside the untrusted fence, and a PAGE wrote a followed link's
+      // address: its failure goes to the trace only. An unread search hit warns as before.
+      const warnings = candidate.hit === null ? [] : run.warnings;
+      const page = this.acceptFetched(hit, outcome, run.trace, run.toolsUsed, warnings, rawByUrl);
+      if (page === null) {
+        return [];
+      }
+      return [
+        candidate.parentUrl === null ? page : { ...page, discoveredFrom: candidate.parentUrl },
+      ];
+    });
+    run.trace.push(
+      traceEntry(
+        'frontier',
+        'ok',
+        null,
+        `${String(items.length)}/${String(picked.length)} pages read, ${String(picked.filter((c) => c.hit === null).length)} reached by links`,
+      ),
+    );
+    return { items: [...searched.items, ...items], rawByUrl };
+  }
+
+  /** After the pages are read: extraction (when asked), then the pages' own captions. */
+  private async enrichPages(
+    userId: string,
+    runId: string,
+    { pages, rawByUrl }: { pages: EvidenceItem[]; rawByUrl: ReadonlyMap<string, string> },
+    dto: ExecuteResearchDto,
+    state: ResearchRunState,
+    run: FrontierRunLog,
+  ): Promise<void> {
+    if (this.needsExtract(dto.workflow)) {
+      await this.runExtract(
+        userId,
+        runId,
+        pages,
+        new Map(rawByUrl),
+        dto,
+        run.trace,
+        run.toolsUsed,
+        run.warnings,
+        extractionDeadlineAt(state.workDeadlineAt, Date.now()),
+      );
+    }
+    await this.readCaptions(userId, pages, rawByUrl, dto, state, run);
+  }
+
+  /** Captions of the read pages' own videos (B6), engine runs from depth 2. */
+  private async readCaptions(
+    userId: string,
+    pages: EvidenceItem[],
+    rawByUrl: ReadonlyMap<string, string>,
+    dto: ExecuteResearchDto,
+    state: ResearchRunState,
+    run: FrontierRunLog,
+  ): Promise<void> {
+    const remainingMs = (run.deadlineAt ?? 0) - Date.now();
+    const deep = state.engine && state.depth !== null && state.depth >= CAPTION_MIN_DEPTH;
+    if (!deep || remainingMs < PAGE_PHASE_MIN_BUDGET_MS) {
+      return;
+    }
+    const { trace, toolsUsed } = run;
+    await attachCaptions({
+      deadlineMs: remainingMs,
+      pages,
+      rawByUrl,
+      languages: dto.languages ?? [],
+      fetchTrack: async (url) => {
+        const result = await this.fetchService.fetchPage(
+          userId,
+          { url, timeoutMs: CAPTION_FETCH_TIMEOUT_MS },
+          FetchPurpose.MACHINE_READABLE,
+        );
+        return { content: result.rawHtml ?? result.content, finalUrl: result.finalUrl };
+      },
+      toolsUsed,
+      trace,
+    });
   }
 
   /** One search-hit fetch outcome: the page as evidence, or a warning and null. */
@@ -662,6 +922,7 @@ export class ResearchManager {
     trace: ResearchTraceEntry[],
     toolsUsed: string[],
     warnings: string[],
+    deadlineAt: number,
   ): Promise<void> {
     const profile = dto.extractionProfile ?? ExtractionProfile.ARTICLE;
     if (fetchItems.length === 0) {
@@ -685,10 +946,8 @@ export class ResearchManager {
       }
       attemptedCount += 1;
       // One `WEB_EXTRACT` unit held before the work: consumed only when the page gave text, else given back.
-      const hold = await this.holdExtraction(
-        userId,
-        `${runId}:extract:${String(attemptedCount)}:${sha1Short(item.url)}`,
-      );
+      const requestId = `${runId}:extract:${String(attemptedCount)}:${sha1Short(item.url)}`;
+      const hold = await this.holdExtractionBy(userId, requestId, deadlineAt);
       if (!hold.allowed) {
         warnings.push(`Extraction stopped: ${hold.reason} Pages keep the text that was read.`);
         trace.push(traceEntry(profileTool, 'warning', Date.now() - start, hold.reason));
@@ -724,7 +983,7 @@ export class ResearchManager {
         warnings.push(`Scrape failed for ${item.url}: ${message}`);
         trace.push(traceEntry(profileTool, 'warning', Date.now() - start, message));
       } finally {
-        await this.researchUsage.settle(hold.reservationId, outcome);
+        await this.settleExtraction(userId, hold.reservationId, outcome);
       }
     }
 
@@ -737,6 +996,43 @@ export class ResearchManager {
         `extracted=${String(extractedCount)} skipped=${String(skippedCount)} profile=${profile}`,
       ),
     );
+  }
+
+  /** The plan's hold is settled, and a delivered extraction goes to the cost ledger. */
+  private async settleExtraction(
+    userId: string,
+    reservationId: string | null,
+    outcome: FeatureSettlementOutcome,
+  ): Promise<void> {
+    await this.researchUsage.settle(reservationId, outcome);
+    this.spend?.record(userId, ResearchSpendKind.EXTRACT, outcome === 'CONSUME' ? 1 : 0);
+  }
+
+  /**
+   * The hold, refused once extraction's time is up: what is already extracted is delivered rather
+   * than lost with the whole run. A hold granted after the wait ended is given straight back.
+   */
+  private async holdExtractionBy(
+    userId: string,
+    requestId: string,
+    deadlineAt: number,
+  ): Promise<ExtractionHold> {
+    const timeUp: ExtractionHold = { allowed: false, reason: EXTRACTION_TIME_UP_REASON };
+    const remainingMs = deadlineAt - Date.now();
+    if (remainingMs <= 0) {
+      return timeUp;
+    }
+    const pending = this.holdExtraction(userId, requestId);
+    const waited = await waitAtMost(pending, remainingMs);
+    if (waited.done) {
+      return waited.value;
+    }
+    void pending.then(async (late) => {
+      if (late.allowed) {
+        await this.researchUsage.settle(late.reservationId, 'RELEASE');
+      }
+    });
+    return timeUp;
   }
 
   /** Never fails the run: a plan refusal (or an unreadable answer) stops extraction and is said in the warnings. */

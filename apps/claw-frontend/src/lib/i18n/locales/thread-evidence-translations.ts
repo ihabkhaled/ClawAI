@@ -26,6 +26,10 @@ export const THREAD_EVIDENCE_TRANSLATIONS: Record<Locale, ThreadEvidenceLocaleTr
       'Read the quoted blocker below, then research more or narrow the claims.',
     threadEvidenceStepLooking: 'Looking for the missing sources',
     threadEvidenceStepFound: 'Found {count} new sources.',
+    threadEvidenceStepQuoteMissing:
+      'A quoted passage was not found in the source it cites. The authors are rewriting it.',
+    threadEvidenceStepQuoteUnverified:
+      'Some quoted passages could not be found in their sources. Check them before publishing.',
     threadEvidenceStepEmpty:
       'No new sources were found. Continuing with the sources already collected.',
     threadEvidenceStepFailed:
@@ -50,6 +54,10 @@ export const THREAD_EVIDENCE_TRANSLATIONS: Record<Locale, ThreadEvidenceLocaleTr
     threadEvidenceHintBlocked: 'اقرأ العائق المقتبس أدناه، ثم ابحث أكثر أو ضيّق الادعاءات.',
     threadEvidenceStepLooking: 'جارٍ البحث عن المصادر الناقصة',
     threadEvidenceStepFound: 'تم العثور على {count} مصادر جديدة.',
+    threadEvidenceStepQuoteMissing:
+      'لم يُعثر على نص مقتبس في المصدر المذكور له. يعيد الكتّاب صياغته.',
+    threadEvidenceStepQuoteUnverified:
+      'تعذّر العثور على بعض النصوص المقتبسة في مصادرها. راجعها قبل النشر.',
     threadEvidenceStepEmpty: 'لم يُعثر على مصادر جديدة. نتابع بالمصادر التي جُمعت.',
     threadEvidenceStepFailed: 'لم ينجح البحث الإضافي. نتابع بالمصادر التي جُمعت.',
     threadEvidenceStepSpend: 'تم تخطي البحث الإضافي: معظم حد الإنفاق مستخدم بالفعل.',
@@ -76,6 +84,10 @@ export const THREAD_EVIDENCE_TRANSLATIONS: Record<Locale, ThreadEvidenceLocaleTr
       'Lies den zitierten Blocker unten und recherchiere dann mehr oder grenze die Aussagen ein.',
     threadEvidenceStepLooking: 'Suche nach den fehlenden Quellen',
     threadEvidenceStepFound: '{count} neue Quellen gefunden.',
+    threadEvidenceStepQuoteMissing:
+      'Ein Zitat wurde in der angegebenen Quelle nicht gefunden. Die Autoren überarbeiten es.',
+    threadEvidenceStepQuoteUnverified:
+      'Einige Zitate wurden in ihren Quellen nicht gefunden. Prüfen Sie sie vor der Veröffentlichung.',
     threadEvidenceStepEmpty:
       'Keine neuen Quellen gefunden. Es geht mit den bisherigen Quellen weiter.',
     threadEvidenceStepFailed:
@@ -106,6 +118,10 @@ export const THREAD_EVIDENCE_TRANSLATIONS: Record<Locale, ThreadEvidenceLocaleTr
       'Lee el bloqueo citado abajo y luego investiga más o acota las afirmaciones.',
     threadEvidenceStepLooking: 'Buscando las fuentes que faltan',
     threadEvidenceStepFound: 'Se encontraron {count} fuentes nuevas.',
+    threadEvidenceStepQuoteMissing:
+      'No se encontró una cita textual en la fuente indicada. Los autores la están reescribiendo.',
+    threadEvidenceStepQuoteUnverified:
+      'No se encontraron algunas citas textuales en sus fuentes. Revísalas antes de publicar.',
     threadEvidenceStepEmpty:
       'No se encontraron fuentes nuevas. Se continúa con las fuentes ya reunidas.',
     threadEvidenceStepFailed:
@@ -135,6 +151,10 @@ export const THREAD_EVIDENCE_TRANSLATIONS: Record<Locale, ThreadEvidenceLocaleTr
       'مانع نقل‌شده در پایین را بخوانید، سپس پژوهش بیشتری انجام دهید یا ادعاها را محدود کنید.',
     threadEvidenceStepLooking: 'در حال جست‌وجوی منابع گم‌شده',
     threadEvidenceStepFound: '{count} منبع جدید پیدا شد.',
+    threadEvidenceStepQuoteMissing:
+      'یک نقل‌قول در منبعی که برای آن ذکر شده پیدا نشد. نویسندگان آن را بازنویسی می‌کنند.',
+    threadEvidenceStepQuoteUnverified:
+      'برخی نقل‌قول‌ها در منابعشان پیدا نشدند. پیش از انتشار آن‌ها را بررسی کنید.',
     threadEvidenceStepEmpty: 'منبع جدیدی پیدا نشد. با منابع جمع‌آوری‌شده ادامه می‌دهیم.',
     threadEvidenceStepFailed: 'پژوهش اضافی کار نکرد. با منابع جمع‌آوری‌شده ادامه می‌دهیم.',
     threadEvidenceStepSpend: 'پژوهش اضافی رد شد: بیشتر سقف هزینه مصرف شده است.',
@@ -162,6 +182,10 @@ export const THREAD_EVIDENCE_TRANSLATIONS: Record<Locale, ThreadEvidenceLocaleTr
       'Lisez le blocage cité ci-dessous, puis recherchez davantage ou restreignez les affirmations.',
     threadEvidenceStepLooking: 'Recherche des sources manquantes',
     threadEvidenceStepFound: '{count} nouvelles sources trouvées.',
+    threadEvidenceStepQuoteMissing:
+      'Une citation est introuvable dans la source indiquée. Les auteurs la réécrivent.',
+    threadEvidenceStepQuoteUnverified:
+      'Certaines citations sont introuvables dans leurs sources. Vérifiez-les avant de publier.',
     threadEvidenceStepEmpty:
       'Aucune nouvelle source trouvée. On continue avec les sources déjà réunies.',
     threadEvidenceStepFailed:
@@ -188,6 +212,8 @@ export const THREAD_EVIDENCE_TRANSLATIONS: Record<Locale, ThreadEvidenceLocaleTr
     threadEvidenceHintBlocked: 'नीचे उद्धृत रुकावट पढ़ें, फिर और शोध करें या दावे सीमित करें।',
     threadEvidenceStepLooking: 'छूटे हुए स्रोत खोजे जा रहे हैं',
     threadEvidenceStepFound: '{count} नए स्रोत मिले।',
+    threadEvidenceStepQuoteMissing: 'एक उद्धरण बताए गए स्रोत में नहीं मिला। लेखक उसे दोबारा लिख रहे हैं।',
+    threadEvidenceStepQuoteUnverified: 'कुछ उद्धरण उनके स्रोतों में नहीं मिले। प्रकाशित करने से पहले उन्हें जाँचें।',
     threadEvidenceStepEmpty: 'कोई नया स्रोत नहीं मिला। अब तक जुटाए स्रोतों के साथ आगे बढ़ रहे हैं।',
     threadEvidenceStepFailed: 'अतिरिक्त शोध सफल नहीं हुआ। अब तक जुटाए स्रोतों के साथ आगे बढ़ रहे हैं।',
     threadEvidenceStepSpend:
@@ -214,6 +240,10 @@ export const THREAD_EVIDENCE_TRANSLATIONS: Record<Locale, ThreadEvidenceLocaleTr
       'Leggi il blocco citato qui sotto, poi cerca di più o restringi le affermazioni.',
     threadEvidenceStepLooking: 'Cerco le fonti mancanti',
     threadEvidenceStepFound: 'Trovate {count} nuove fonti.',
+    threadEvidenceStepQuoteMissing:
+      'Una citazione testuale non è presente nella fonte indicata. Gli autori la stanno riscrivendo.',
+    threadEvidenceStepQuoteUnverified:
+      'Alcune citazioni testuali non sono presenti nelle loro fonti. Controllale prima di pubblicare.',
     threadEvidenceStepEmpty: 'Nessuna nuova fonte trovata. Si prosegue con le fonti già raccolte.',
     threadEvidenceStepFailed:
       'La ricerca extra non ha funzionato. Si prosegue con le fonti già raccolte.',
@@ -239,6 +269,10 @@ export const THREAD_EVIDENCE_TRANSLATIONS: Record<Locale, ThreadEvidenceLocaleTr
     threadEvidenceHintBlocked: '下に引用した阻害要因を読み、さらに調査するか主張を絞ってください。',
     threadEvidenceStepLooking: '不足している出典を探しています',
     threadEvidenceStepFound: '新しい出典を{count}件見つけました。',
+    threadEvidenceStepQuoteMissing:
+      '引用文が示された出典に見つかりませんでした。著者が書き直しています。',
+    threadEvidenceStepQuoteUnverified:
+      '一部の引用文が出典に見つかりませんでした。公開前に確認してください。',
     threadEvidenceStepEmpty: '新しい出典は見つかりませんでした。集めた出典で続けます。',
     threadEvidenceStepFailed: '追加調査はうまくいきませんでした。集めた出典で続けます。',
     threadEvidenceStepSpend: '追加調査を省略しました: 支出上限の大半をすでに使っています。',
@@ -264,6 +298,10 @@ export const THREAD_EVIDENCE_TRANSLATIONS: Record<Locale, ThreadEvidenceLocaleTr
       'Leia o bloqueio citado abaixo e depois pesquise mais ou restrinja as afirmações.',
     threadEvidenceStepLooking: 'Procurando as fontes que faltam',
     threadEvidenceStepFound: '{count} novas fontes encontradas.',
+    threadEvidenceStepQuoteMissing:
+      'Uma citação não foi encontrada na fonte indicada. Os autores estão a reescrevê-la.',
+    threadEvidenceStepQuoteUnverified:
+      'Algumas citações não foram encontradas nas respetivas fontes. Verifique-as antes de publicar.',
     threadEvidenceStepEmpty: 'Nenhuma fonte nova encontrada. Seguimos com as fontes já reunidas.',
     threadEvidenceStepFailed: 'A pesquisa extra não funcionou. Seguimos com as fontes já reunidas.',
     threadEvidenceStepSpend:
@@ -290,6 +328,10 @@ export const THREAD_EVIDENCE_TRANSLATIONS: Record<Locale, ThreadEvidenceLocaleTr
       'Прочитайте процитированную ниже блокировку, затем поищите больше или сузьте утверждения.',
     threadEvidenceStepLooking: 'Ищем недостающие источники',
     threadEvidenceStepFound: 'Найдено новых источников: {count}.',
+    threadEvidenceStepQuoteMissing:
+      'Цитата не найдена в указанном источнике. Авторы переписывают это место.',
+    threadEvidenceStepQuoteUnverified:
+      'Некоторые цитаты не найдены в своих источниках. Проверьте их перед публикацией.',
     threadEvidenceStepEmpty: 'Новых источников не найдено. Продолжаем с уже собранными.',
     threadEvidenceStepFailed:
       'Дополнительный поиск не удался. Продолжаем с уже собранными источниками.',
@@ -315,6 +357,8 @@ export const THREAD_EVIDENCE_TRANSLATIONS: Record<Locale, ThreadEvidenceLocaleTr
     threadEvidenceHintBlocked: 'อ่านข้อติดขัดที่อ้างไว้ด้านล่าง แล้วค้นคว้าเพิ่มหรือจำกัดขอบเขตข้อกล่าวอ้าง',
     threadEvidenceStepLooking: 'กำลังหาแหล่งที่มาที่ขาด',
     threadEvidenceStepFound: 'พบแหล่งที่มาใหม่ {count} แหล่ง',
+    threadEvidenceStepQuoteMissing: 'ไม่พบข้อความที่ยกมาในแหล่งที่อ้างอิง ผู้เขียนกำลังเขียนใหม่',
+    threadEvidenceStepQuoteUnverified: 'ไม่พบข้อความที่ยกมาบางส่วนในแหล่งอ้างอิง โปรดตรวจสอบก่อนเผยแพร่',
     threadEvidenceStepEmpty: 'ไม่พบแหล่งที่มาใหม่ ดำเนินการต่อด้วยแหล่งที่มาที่รวบรวมไว้',
     threadEvidenceStepFailed: 'การค้นคว้าเพิ่มไม่สำเร็จ ดำเนินการต่อด้วยแหล่งที่มาที่รวบรวมไว้',
     threadEvidenceStepSpend: 'ข้ามการค้นคว้าเพิ่ม: ใช้วงเงินค่าใช้จ่ายไปเกือบหมดแล้ว',
@@ -337,6 +381,8 @@ export const THREAD_EVIDENCE_TRANSLATIONS: Record<Locale, ThreadEvidenceLocaleTr
     threadEvidenceHintBlocked: '请阅读下方引用的阻碍项，然后继续研究或收窄论断。',
     threadEvidenceStepLooking: '正在寻找缺少的来源',
     threadEvidenceStepFound: '找到了 {count} 个新来源。',
+    threadEvidenceStepQuoteMissing: '在所引来源中找不到一段引文。作者正在改写。',
+    threadEvidenceStepQuoteUnverified: '有些引文在其来源中找不到。发布前请先核对。',
     threadEvidenceStepEmpty: '没有找到新来源。将使用已收集的来源继续。',
     threadEvidenceStepFailed: '额外研究没有成功。将使用已收集的来源继续。',
     threadEvidenceStepSpend: '已跳过额外研究：支出上限的大部分已用完。',

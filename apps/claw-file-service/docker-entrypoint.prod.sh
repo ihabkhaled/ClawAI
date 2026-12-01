@@ -15,9 +15,16 @@ set -e
 
 STORAGE_PATH="${FILE_STORAGE_PATH:-/data/files}"
 
-mkdir -p "$STORAGE_PATH"
-chown -R nestjs:nestjs "$STORAGE_PATH"
+if [ "$(id -u)" = "0" ]; then
+  mkdir -p "$STORAGE_PATH"
+  chown -R nestjs:nestjs "$STORAGE_PATH"
+  echo "[file-entrypoint] storage path ${STORAGE_PATH} ready (owner=nestjs:nestjs)"
+  exec runuser -u nestjs -- /app/docker-entrypoint.prod.sh
+fi
 
-echo "[file-entrypoint] storage path ${STORAGE_PATH} ready (owner=nestjs:nestjs)"
-
-exec runuser -u nestjs -- /app/docker-entrypoint.prod.sh
+# Not root (the image default): nothing can be repaired, so the volume must already be writable.
+if [ ! -w "$STORAGE_PATH" ]; then
+  echo "[file-entrypoint] ${STORAGE_PATH} is not writable by $(id -un); start the container with user '0:0' so it can fix the ownership" >&2
+  exit 1
+fi
+exec /app/docker-entrypoint.prod.sh

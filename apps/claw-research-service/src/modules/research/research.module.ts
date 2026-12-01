@@ -13,16 +13,21 @@ import { SiteAuditManager } from './managers/site-audit.manager';
 import { SiteCrawlManager } from './managers/site-crawl.manager';
 import { ResearchRunRepository } from './repositories/research-run.repository';
 import { ResearchSourceRepository } from './repositories/research-source.repository';
+import { CitationsInternalController } from '../validation/controllers/citations-internal.controller';
+import { ResearchClaimRepository } from '../validation/repositories/research-claim.repository';
+import { CitationVerificationService } from '../validation/services/citation-verification.service';
 import { ResearchEvidenceStoreService } from './services/research-evidence-store.service';
 import { ResearchSourceRetentionService } from './services/research-source-retention.service';
 import { ResearchService } from './services/research.service';
 
 @Module({
   imports: [SearchModule, FetchModule, ScrapeModule, PlatformsModule],
-  controllers: [ResearchController, ResearchInternalController],
+  controllers: [ResearchController, ResearchInternalController, CitationsInternalController],
   providers: [
     ResearchRunRepository,
     ResearchSourceRepository,
+    ResearchClaimRepository,
+    CitationVerificationService,
     ResearchEvidenceStoreService,
     ResearchSourceRetentionService,
     MultiQuerySearchManager,

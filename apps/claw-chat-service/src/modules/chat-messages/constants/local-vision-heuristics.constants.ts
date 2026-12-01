@@ -1,10 +1,7 @@
 // Heuristics for detecting whether an installed local Ollama model supports
-// vision (multimodal input). Mirrors
-// `apps/claw-connector-service/src/modules/connectors/constants/
-// ollama-vision-heuristics.constants.ts` — DRY violation is intentional for
-// Slice B (see plan). The long-term fix is to source `supportsVision` from
-// the connector-service ConnectorModel catalog over HTTP; the per-service
-// fetch is deferred until the catalog exposes it for installed-models.
+// vision (multimodal input). Used only for a LOCAL runtime model that has no
+// catalog row. A synced Ollama connector model does not use this list: its
+// catalog row holds what Ollama's own `capabilities` list reports.
 export const LOCAL_VISION_MODEL_PATTERNS: readonly RegExp[] = [
   /^llava/i,
   /^bakllava/i,

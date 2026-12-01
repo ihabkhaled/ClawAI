@@ -34,8 +34,9 @@ describe('FeaturesCapabilityCardsSection', () => {
 
     for (const capability of FEATURES_CAPABILITY_ORDER) {
       const title = FEATURES_CLUSTER_CONTENT_BY_LOCALE[Locale.EN].capabilities[capability].title;
-      const escaped = title.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-      expect(screen.getByRole('link', { name: new RegExp(`^${escaped}`, 'i') })).toHaveAttribute(
+      const startsWithTitle = (name: string): boolean =>
+        name.toLowerCase().startsWith(title.toLowerCase());
+      expect(screen.getByRole('link', { name: startsWithTitle })).toHaveAttribute(
         'href',
         `/en${getFeatureCapabilityPath(capability)}`,
       );
@@ -119,5 +120,49 @@ describe('FeatureCapabilityPage', () => {
     expect(faqNode.mainEntity.map((entry) => entry.name)).toEqual(
       rendered.map((entry) => entry.question),
     );
+  });
+});
+
+describe('FeatureCapabilityPage for the research engine', () => {
+  it('renders one h1, every section, and screenshots with alt text and real dimensions', async () => {
+    const { container } = render(
+      await FeatureCapabilityPageComponent({ capability: FeatureCapability.NARRATED_RESEARCH }),
+    );
+    const content =
+      FEATURES_CLUSTER_CONTENT_BY_LOCALE[Locale.EN].capabilities[
+        FeatureCapability.NARRATED_RESEARCH
+      ];
+
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    for (const section of content.sections) {
+      expect(screen.getByRole('heading', { level: 2, name: section.heading })).toBeInTheDocument();
+    }
+
+    // The demo video's poster is decorative: the play button around it carries the title.
+    expect(
+      container.querySelector('[data-video-id="research-rounds"] button'),
+    ).toHaveAccessibleName();
+    const images = [...container.querySelectorAll('img')].filter(
+      (image) => image.closest('[data-video-id]') === null,
+    );
+    expect(images.length).toBeGreaterThan(0);
+    for (const image of images) {
+      expect(image.getAttribute('alt')).toBeTruthy();
+      expect(Number(image.getAttribute('width'))).toBeGreaterThan(0);
+      expect(Number(image.getAttribute('height'))).toBeGreaterThan(0);
+    }
+
+    const graphs = [...container.querySelectorAll('script[type="application/ld+json"]')].flatMap(
+      (script) =>
+        (JSON.parse(script.textContent ?? '{}') as { '@graph'?: Array<Record<string, unknown>> })[
+          '@graph'
+        ] ?? [],
+    );
+    const faq = graphs.find((node) => node['@type'] === 'FAQPage') as
+      { mainEntity: Array<{ name: string }> } | undefined;
+    expect(faq?.mainEntity.map((entry) => entry.name)).toEqual(
+      content.faq.map((entry) => entry.question),
+    );
+    expect(graphs.map((node) => node['@type'])).not.toContain('Product');
   });
 });

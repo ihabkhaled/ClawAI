@@ -1,5 +1,9 @@
 import { mergeProviderResults } from '../utilities/merge-provider-results.utility';
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
+
+import { ResearchSpendKind } from '../../governance/enums/research-spend-kind.enum';
+import { ResearchSpendService } from '../../governance/services/research-spend.service';
+import { ResearchMetricsService } from '../../metrics/services/research-metrics.service';
 
 import {
   DEFAULT_PROVIDER_SCORES,
@@ -69,6 +73,8 @@ export class SearchExecutionService {
     private readonly researchUsage: ResearchUsageService,
     private readonly health: SearchProviderHealthService,
     private readonly cache: SearchResultCacheService,
+    @Optional() private readonly spend?: ResearchSpendService,
+    @Optional() private readonly metrics?: ResearchMetricsService,
   ) {}
 
   async execute(userId: string, dto: ExecuteSearchDto): Promise<SearchExecutionResult> {
@@ -424,15 +430,7 @@ export class SearchExecutionService {
           };
         }
         attemptedProviders.push(provider.name);
-        return this.callProvider(
-          provider,
-          run,
-          dto,
-          maxResults,
-          selection,
-          networkCallIds,
-          warnings,
-        );
+        return this.callProvider(provider, run, dto, maxResults, networkCallIds, warnings);
       }),
     );
   }
@@ -465,20 +463,16 @@ export class SearchExecutionService {
     run: SearchRun,
     dto: PagedSearchDto,
     maxResults: number,
-    selection: ProviderSelection,
     networkCallIds: string[],
     warnings: string[],
   ): Promise<ProviderCallEntry> {
     const started = Date.now();
-    const bounded = selection.executionMode === SearchExecutionMode.AUTO_ALL;
-    const boundMs = this.boundFor(provider, bounded);
+    const boundMs = this.boundFor(provider);
     const lease = this.leaseFor(run, provider);
     try {
       const adapter = this.adapterFactory.getAdapter(provider.kind);
       const context = await this.buildMeteredContext(provider, lease, networkCallIds);
-      if (bounded) {
-        context.timeoutMs = boundMs;
-      }
+      context.timeoutMs = boundMs;
       const call = adapter.search(
         {
           query: dto.query,
@@ -488,7 +482,7 @@ export class SearchExecutionService {
         },
         context,
       );
-      const response = await this.awaitBounded(call, bounded, boundMs);
+      const response = await this.awaitBounded(call, boundMs);
       const results = this.applyDomainPolicy(response.results, provider);
       this.health.recordSuccess(provider.id);
       const outcome = this.buildOutcome(
@@ -507,7 +501,13 @@ export class SearchExecutionService {
 
   private leaseFor(run: SearchRun, provider: SearchProvider): ResearchUsageLease {
     const requestIdPrefix = `${run.id}:${provider.id}`;
-    return new ResearchUsageLease(this.researchUsage, run.userId, 'WEB_SEARCH', requestIdPrefix);
+    return new ResearchUsageLease(
+      this.researchUsage,
+      run.userId,
+      'WEB_SEARCH',
+      requestIdPrefix,
+      (units) => this.spend?.record(run.userId, ResearchSpendKind.SEARCH, units, provider.kind),
+    );
   }
 
   private caughtEntry(
@@ -541,14 +541,11 @@ export class SearchExecutionService {
   }
 
   /**
-   * Awaits the adapter call; when bounded, a timer rejects it after `boundMs`.
-   * If the timer wins, the adapter promise may still reject later: swallow it
-   * so it cannot surface as an unhandled rejection.
+   * Awaits the adapter call; a timer rejects it after `boundMs`. If the timer
+   * wins, the adapter promise may still reject later: swallow it so it cannot
+   * surface as an unhandled rejection.
    */
-  private async awaitBounded<T>(call: Promise<T>, bounded: boolean, boundMs: number): Promise<T> {
-    if (!bounded) {
-      return call;
-    }
+  private async awaitBounded<T>(call: Promise<T>, boundMs: number): Promise<T> {
     call.catch(() => {});
     let timer: NodeJS.Timeout | undefined;
     try {
@@ -592,10 +589,11 @@ export class SearchExecutionService {
     };
   }
 
-  private boundFor(provider: SearchProvider, bounded: boolean): number {
+  /** The provider's own timeout, never past the ceiling: a picked provider too (chat waits 60 s). */
+  private boundFor(provider: SearchProvider): number {
     const own = provider.timeoutMs;
     const valid = Number.isFinite(own) && own > 0 ? own : SEARCH_DEFAULT_TIMEOUT_MS;
-    return bounded ? Math.min(valid, SEARCH_AUTO_CEILING_MS) : valid;
+    return Math.min(valid, SEARCH_AUTO_CEILING_MS);
   }
 
   private buildOutcome(
@@ -618,6 +616,7 @@ export class SearchExecutionService {
   /** One structured line and one counter per provider per search. No secrets, no error bodies. */
   private observe(run: SearchRun, outcome: SearchProviderOutcome): void {
     this.health.count(outcome.name, outcome.status);
+    this.metrics?.recordProviderCall(outcome.kind, outcome.status, outcome.latencyMs);
     this.logger.log(
       `search.provider run=${run.id} provider=${outcome.name} kind=${outcome.kind} status=${outcome.status} latencyMs=${String(outcome.latencyMs)} results=${String(outcome.resultCount)} code=${outcome.errorCode ?? 'none'}`,
     );

@@ -1,10 +1,12 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 
 import {
   THREAD_MEMORY_MAX_SOURCES,
   THREAD_MEMORY_WINDOW_MS,
 } from '../../../common/constants/research-engine.constants';
 import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
+import { ResearchClaimRepository } from '../../validation/repositories/research-claim.repository';
+import { toResearchClaimRows } from '../../validation/utilities/claim-rows.utility';
 import { ResearchSourceRepository } from '../repositories/research-source.repository';
 import { toResearchSourceRows } from '../utilities/research-source-rows.utility';
 import type { ResearchSource } from '../../../generated/prisma';
@@ -20,11 +22,31 @@ import type { PersistSourcesInput } from '../types/research-engine.types';
 export class ResearchEvidenceStoreService {
   private readonly logger = new Logger(ResearchEvidenceStoreService.name);
 
-  constructor(private readonly sources: ResearchSourceRepository) {}
+  constructor(
+    private readonly sources: ResearchSourceRepository,
+    @Optional() private readonly claims?: ResearchClaimRepository,
+  ) {}
 
   /** Starts the write and returns at once; the run never waits for it. */
   persistInBackground(input: PersistSourcesInput): void {
     void this.persist(input);
+    void this.persistClaims(input);
+  }
+
+  /** Claim graph rows (B5). Never rejects; resolves with the claims written. */
+  async persistClaims(input: PersistSourcesInput): Promise<number> {
+    const rows = toResearchClaimRows(input);
+    if (rows.length === 0 || this.claims === undefined) {
+      return 0;
+    }
+    try {
+      return await this.claims.createClaims(rows);
+    } catch (error) {
+      this.logger.warn(
+        `research.claims.persist_failed run=${input.runId} claims=${String(rows.length)}: ${describeFetchFailure(error)}`,
+      );
+      return 0;
+    }
   }
 
   /** Never rejects. Resolves with the rows written (0 on failure or nothing to write). */

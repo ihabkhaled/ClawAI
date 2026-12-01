@@ -6,6 +6,7 @@ import {
   AUTHOR_STRUCTURE_NOTE,
 } from '../constants/author-prompt.constants';
 import { SHORT_ARTICLE_NOTE } from '../constants/healing-notes.constants';
+import { AUTHOR_RESEARCH_REQUEST_NOTE } from '../constants/research-requests.constants';
 import { AUTHOR_SOURCE_NOTE } from '../constants/source-prompt.constants';
 import { authorGapsNote } from './accepted-gaps-prompt.utility';
 import { describeContentLanguage } from './review-prompt.utility';
@@ -33,6 +34,7 @@ export function buildAuthorSystemPrompt(
     `The JSON keys, the evidence ids, the urls and the [evidenceId] markers stay exactly as in researchEvidence.items: ASCII brackets, ASCII digits and letters, never translated, transliterated or converted to ${language} digits. Only the article text is in ${language}.`,
     AUTHOR_STRUCTURE_NOTE,
     'Cite only evidence items from researchEvidence.items. Do not include analysis or hidden reasoning.',
+    AUTHOR_RESEARCH_REQUEST_NOTE,
     ...(length === ThreadArticleLength.SHORT ? [SHORT_ARTICLE_NOTE] : []),
     ...(acceptedGaps.length > 0 ? [authorGapsNote(locale, language)] : []),
   ].join(' ');

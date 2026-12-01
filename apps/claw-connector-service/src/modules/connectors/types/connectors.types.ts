@@ -230,6 +230,11 @@ export interface ModelCapabilities {
   supportsStreaming: boolean;
   supportsTools: boolean;
   supportsVision: boolean;
+  /**
+   * The provider said nothing about images in this sync (an unanswered or old Ollama `/api/show`).
+   * A new row is stored blind; a stored row keeps its `supportsVision` instead of being overwritten.
+   */
+  visionUnreported?: boolean;
   /** Connector can serve speech-to-text / audio input for this model. */
   supportsAudio: boolean;
   /** Model accepts native video input (not frames). Fails closed per adapter heuristic. */

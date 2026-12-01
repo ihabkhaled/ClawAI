@@ -66,6 +66,7 @@ export const SEARCH_TOOL_NAMES: ReadonlySet<string> = new Set([
   'fetch_url',
   'open_url',
   'visit_url',
+  'request_research',
 ]);
 
 /** The prefix some providers put before a function's name. */
@@ -91,9 +92,9 @@ export const SEARCH_TOOL_BLOCK_PATTERN =
 export const SEARCH_HARMONY_PATTERN =
   /\bto=(?:functions\.)?(?<name>(?:browser|web)[._-]?(?:search|open|run)?|web_search)\b/iu;
 
-/** `<search>query</search>` / `<search_query>query</search_query>`. */
+/** `<search>query</search>` / `<search_query>query</search_query>` / `<request_research>…` (ADR-244). */
 export const SEARCH_TAG_PATTERN =
-  /<(?<tag>search|search_query|web_search)>(?<query>[^<]{1,300})<\/\k<tag>>/iu;
+  /<(?<tag>search|search_query|web_search|request_research)>(?<query>[^<]{1,300})<\/\k<tag>>/iu;
 
 /** A code fence a model wraps around a JSON tool request. */
 export const SEARCH_JSON_FENCE = '```';

@@ -1,4 +1,4 @@
-import { createServer } from 'node:http';
+import { createServer, request as httpRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { sha256Hex } from '../hash.utility';
@@ -124,6 +124,40 @@ describe('pinned-request utility', () => {
     const none = vi.fn();
     pinnedLookup([])('x', {}, none);
     expect(none.mock.calls[0]?.[0]).toBeInstanceOf(Error);
+  });
+
+  it('ignores a pooled socket another client opened to the same name (ADR-245)', async () => {
+    const approved = createServer((_req, res) => res.end('approved machine'));
+    const other = createServer((_req, res) => res.end('unchecked machine'));
+    await new Promise<void>((resolve) => approved.listen(0, '127.0.0.1', resolve));
+    const { port } = approved.address() as AddressInfo;
+    await new Promise<void>((resolve) => other.listen(port, '127.0.0.2', resolve));
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const warm = httpRequest(
+          { hostname: 'pooled.example', port, path: '/', lookup: pinnedLookup(['127.0.0.2']) },
+          (reply) => {
+            reply.resume();
+            reply.on('end', () => resolve());
+          },
+        );
+        warm.on('error', reject);
+        warm.end();
+      });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      const result = await pinnedGet(new URL(`http://pooled.example:${port}/`), ['127.0.0.1'], {
+        timeoutMs: 5000,
+        maxBytes: 1000,
+      });
+
+      expect(result.body.toString()).toBe('approved machine');
+    } finally {
+      for (const server of [approved, other]) {
+        server.closeAllConnections();
+        server.close();
+      }
+    }
   });
 
   it('connects to the pinned address whatever the host name, caps size, refuses redirects', async () => {

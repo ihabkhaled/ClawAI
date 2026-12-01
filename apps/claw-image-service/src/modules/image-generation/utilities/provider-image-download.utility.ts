@@ -19,10 +19,10 @@ import { declaredHost, isPublicUrlHost } from '@claw/shared-utilities';
  * credentials, cloud metadata, no redirect following) instead of standing the
  * whole guard down.
  *
- * It is a syntactic check on the host, not a DNS resolution, so a public name
- * that resolves to a private address still gets through. That residual gap is
- * the platform-wide one recorded as TD-031, and it needs a connect-time agent,
- * not a third copy of this function.
+ * It is a syntactic check on the host, not a DNS resolution: it is the early
+ * refusal. The addresses are judged and the connection pinned by
+ * `downloadProviderMedia`, which every download of such a link goes through
+ * (ADR-245).
  *
  * Throws rather than returning an empty set: a malformed or private-facing
  * image URL is a refused download, not a silently unallowlisted one.

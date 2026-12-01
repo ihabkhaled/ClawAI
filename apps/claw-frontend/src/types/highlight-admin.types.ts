@@ -15,6 +15,7 @@ import type {
   HighlightPolicySwitch,
 } from '@/enums/highlight.enum';
 import type { TranslateFunction } from '@/types';
+import type { PlatformModelCatalog } from '@/types/platform-model.types';
 
 export type HighlightPolicyGlobalNumberKey = {
   [Key in keyof HighlightPolicyConfig]: HighlightPolicyConfig[Key] extends number ? Key : never;
@@ -77,6 +78,8 @@ export type UseAdminHighlightPolicyResult = {
   isError: boolean;
   version: number | null;
   config: HighlightPolicyConfig | null;
+  /** The models the two platform chains may choose from. */
+  modelCatalog: PlatformModelCatalog;
   globalRows: HighlightPolicyRow[];
   addedRows: HighlightPolicyRow[];
   /** Plan slugs that have their own limits row. */
@@ -172,6 +175,7 @@ export type AdminHighlightChainProps = {
   chain: HighlightPolicyChain;
   titleKey: string;
   refs: HighlightPlatformModelRef[];
+  catalog: PlatformModelCatalog;
   onChange: (chain: HighlightPolicyChain, refs: HighlightPlatformModelRef[]) => void;
   t: TranslateFunction;
 };

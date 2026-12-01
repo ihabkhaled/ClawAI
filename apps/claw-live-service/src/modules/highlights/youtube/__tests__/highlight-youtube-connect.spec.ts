@@ -352,6 +352,17 @@ describe('OAuth with PKCE and a single-use state', () => {
     expect(world.google.revoked).toHaveLength(1);
   });
 
+  // The commonest setup mistake: the YouTube Data API v3 was never enabled in the Google project.
+  it('says the Google app is not set up when the YouTube API is not enabled', async () => {
+    const { code, state } = await signIn(ALICE);
+    world.google.fault('channels', { status: 403, reason: 'accessNotConfigured' });
+
+    const answer = await complete(ALICE, code, state);
+
+    expect(answer.body['errorCode']).toBe('HIGHLIGHT_YOUTUBE_NOT_CONFIGURED');
+    expect(world.db.highlightYoutubeAccount.rows).toHaveLength(0);
+  });
+
   it("refuses another user's channel WITHOUT revoking their grant", async () => {
     world.linkChannel(BOB, 'UC-one');
     const { code, state } = await signIn(ALICE);

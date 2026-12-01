@@ -1319,7 +1319,7 @@ A public Thread page reads `?lang=` (an app language only; `readRequestedThreadL
   `SERVER_PULL_UNAVAILABLE` says the server cannot read it right now (never a mic or tab-audio offer). A `REPORT`
   card (the one-click summary's detailed report) renders through `LiveReportBody` (`parseLiveReportBody`: a heading
   per blank-line section, `0:44` times on the start side). `/admin/live` picks the main, vision and 1-3 agent models
-  with the chat `ModelPicker` (`admin-live-model-chain.tsx`); only Ollama and Gemini connectors are callable by Live.
+  with the chat `ModelPicker` (`admin-live-model-chain.tsx`); only models Live can call are listed (rules/71).
 
 - 2026-11-29: a `CONTEXT` card ("Context and research") renders like the report: `LIVE_SECTIONED_CARD_KINDS`
   (REPORT, CONTEXT) go through `LiveReportBody`. The server separates sections with one blank line, so a section
@@ -1543,6 +1543,9 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
 - Copy: one file per locale in `lib/i18n/locales/highlights/`, typed by `HighlightsLocaleTranslation`.
 - The YouTube callback exchange is a `useQuery` on purpose: it is sent once in Strict Mode and its result is not lost.
 - `HIGHLIGHT_YOUTUBE_CONSENT_VERSION` comes from `@claw/shared-types` (live-service refuses any other version).
+- The admin YouTube app form trims the pasted client id and secret (the server refuses whitespace). Setup step 2 names
+  BOTH scopes, `youtube.upload` and `youtube.readonly`, in every locale (`use-admin-highlight-youtube.test.tsx`). The
+  owner's checklist is `docs/11-runbooks/runbook-youtube-upload-setup.md`.
 - Spend is `walletChargeMicroUsd` through `highlightWalletMessage`, never `chargedMicroUsd` (reserved maximums). A
   video ClawAI covers (Free) asks no approval. `HighlightNarratedNote` stays on the new-job screen and price card.
 - The picker shows only what `POST /highlights/models/eligibility` accepts; never re-derive eligibility in the browser.
@@ -1555,6 +1558,17 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
   `canCancelHighlightPublication`). Page note: `docs/05-frontend/highlight-studio.md`.
 - `npm run typecheck` is incremental and once printed nothing while 12 locale files were missing a key. After a
   dictionary change run `npm run typecheck -w @claw/frontend -- --incremental false`.
+
+## The public Highlight Studio page (`/features/highlight-studio`)
+
+- Copy: `constants/highlight-studio-marketing-content/<locale>.constants.ts`, server-only (rules/47). Screenshots:
+  `public/marketing/highlight-studio/*.webp`, listed in `highlight-studio-marketing.constants.ts`; retake guide
+  `docs/features/highlight-studio/marketing-screenshots.md`. A screenshot never shows a model name, a money figure,
+  a plan limit or a user name.
+- `launchNote` must equal `highlights.wizard.narratedNote` in every locale (a test). YouTube upload is NOT available:
+  one FAQ answer says so and nothing else may mention uploading, until Google keys exist and a real upload ran.
+- `HighlightStudioTeaser` (sync, takes `locale`) is the inbound link on the homepage, features hub, pricing and Live
+  pages. Server components only: it reads the 13-language copy.
 
 ## The OAuth callback query reaches no log (2026-11-29)
 
@@ -1580,3 +1594,77 @@ Page note: `docs/05-frontend/feature-access.md`.
   `showToast.apiError`, or the raw code is shown.
 - Users pickers send `{ role }` or `{ roleId }` only when the role changed, and nothing without the role list.
 - Highlight policy's optional keys (`HIGHLIGHT_POLICY_ADDED_FIELDS`) are written only when typed.
+
+## The connector list is asked only with its permission (2026-11-30)
+
+`GET /connectors` is `ADMIN_CONNECTORS_MANAGE` on connector-service. `useConnectors` and the dashboard query carry
+`enabled: can(Permission.ADMIN_CONNECTORS_MANAGE)`, and the dashboard draws the "Active connectors" card only with
+it (three cards otherwise). An unconditional query is a 403 in every ordinary user's console. A query behind a
+permission-guarded endpoint takes the same permission in `enabled`; the chat pickers use
+`/connectors/available-models` (`MODEL_USE_ALLOWED`) and need no gate.
+
+Screen specs (feature access, dashboard, axe) and how to run them:
+`docs/09-testing/e2e-testing-guide.md`.
+
+## The research engine's public page (2026-11-30)
+
+- It is the `NARRATED_RESEARCH` capability page; update it, never add a second research page. Claims and their
+  evidence: `docs/features/research-engine/marketing-screenshots.md`.
+- It has its own review date, `FEATURES_RESEARCH_REVIEW_DATE`. `research-feature-page.test.ts` pins its sections in
+  13 locales and rejects wording about capabilities that have not shipped. Source-check claims carry their limits
+  in the same section (ADR-243).
+
+## Admins choose models, they never type them (rules/71, 2026-12-01)
+
+- A screen that selects an existing model uses `components/chat/model-picker.tsx`. For platform-paid chains (Live,
+  Highlight Studio) use `usePlatformModelCatalog`, `platformModelChainView` and `PlatformModelPickerField`
+  (`components/admin/platform-models/`). Never build a second catalog filter or connector-to-style map.
+- A saved model the catalog no longer lists stays visible and marked; never replace or respell it. Match ids with
+  `modelMatchKey` from `@claw/shared-utilities/model-match-key` (the subpath; never the package root in the browser).
+- A new model-selecting screen adds a test that fails if it renders a text input, like
+  `admin-highlight-model-chain.test.tsx`.
+- The Smart Router add-entry form has no deployment id box: choosing the model binds it.
+
+## Research budgets (`/research/governance`, ADR-248, 2026-12-01)
+
+Admin page for research depth, per-plan limits, estimated unit prices, cost per user and per Thread and search
+provider health. Gated on `RESEARCH_PROVIDERS_MANAGE` (what research-service enforces, plus the admin role). Controller
+`useResearchGovernancePage` composes settings / plan limits / cost / health hooks. A plan row is added only by picking
+a billing plan (`plansRepository`, needs `ADMIN_PLANS_MANAGE`), never by typing a slug. Prices and budgets are typed
+in USD and sent as micro-USD; an unreadable box refuses the save instead of saving 0. Copy is one file per locale in
+`lib/i18n/locales/research-governance/`.
+
+## A model row says who sees images (2026-12-01)
+
+- `ParallelModelRowView` (Highlight Studio judges, chat Compare, Consensus, in-thread compare) shows
+  `ModelSeesImagesLabel` under the name of every row whose catalog badges include Vision. Words and an eye, never the
+  icon alone. It sits under the name because the 260px Compare column has no room beside it: do not move it into the
+  name's line.
+- Ask `modelSeesImages(row)` (`utilities/media-capabilities.utility.ts`); never read the badge list by hand and never
+  guess from a model name. The flag comes from connector-service, which stores what the provider reports.
+- A counted phrase uses `pluralText` and `fillPluralForms` (`highlights.estimate.sourceMinutes`), never
+  `'{n} minutes'`.
+
+## Compare paths without the language (2026-12-01)
+
+Every portal address is `/<language>/...`, and in the browser `usePathname()` keeps that prefix, while routes,
+sidebar entries and breadcrumbs are written without it. Navigation reads `useAppPathname()`
+(`hooks/common/use-app-pathname.ts`); the sidebar marks the current entry with `aria-current="page"`. A test that
+mocks a bare path cannot see this bug: mock a prefixed one (`localized-navigation.test.tsx`).
+
+**Known and unchanged: the UI route gate has the same mismatch.** `useRoutePermissionGuard` still passes the raw
+path to `requiredRequirementForPath`, so on a prefixed address no `ROUTE_PERMISSIONS` entry matches and
+`PortalContent` draws the page (the server still refuses its data). It has been so since the localizing redirect
+(`6ebdb4e58`, 2026-07-26). Switching it on changes what accounts see (the USER role holds no `VIEW_DASHBOARD`), so it
+waits for the owner's decision: do not change it as a side effect.
+
+## Shared primitives and accessibility (2026-12-01)
+
+- `DialogContent` sends focus back to whatever opened it (`useDialogReturnFocus`), because a dialog opened by state
+  has no `DialogTrigger` for Radix to remember. A caller's `onCloseAutoFocus` with `preventDefault` still wins.
+- `ToastClose` carries `CloseLabel`. An icon-only button always needs a name.
+- Status text in the light theme takes an 800 shade with a `dark:` token (`Badge` success/warning/info, `Alert`
+  titles, dashboard status pills): the bright status tokens on their own tint are 2 to 3.2:1.
+- A box that scrolls and holds nothing focusable is a `ScrollRegion` (`components/common/scroll-region.tsx`): a tab
+  stop only while it overflows. Never add `tabIndex` to a plain `div`.
+- A link with visible title and description takes its name from that text: no `aria-label` that leaves part out.

@@ -83,6 +83,11 @@ export { HighlightJobStatus } from './highlight-job-status.enum';
 export { HighlightMediaDisposition } from './highlight-media-disposition.enum';
 export { HighlightMediaKind } from './highlight-media-kind.enum';
 export { HighlightModelApiStyle } from './highlight-model-api-style.enum';
+export {
+  HIGHLIGHT_PLATFORM_CHAIN_MAX_MODELS,
+  PLATFORM_MODEL_API_STYLE_BY_CONNECTOR,
+  platformModelApiStyleFor,
+} from './platform-model-api-style.constants';
 export { HighlightModerationFlag } from './highlight-moderation-flag.enum';
 export { HighlightPauseReason } from './highlight-pause-reason.enum';
 export { HighlightPublicationStatus } from './highlight-publication-status.enum';

@@ -176,7 +176,8 @@ export const featureAccessEs: FeatureAccessTranslation = {
       'Las subidas siguen desactivadas en la política de arriba: actívalas cuando la app esté lista.',
     stepsTitle: 'Pasos de configuración en Google Cloud',
     step1: 'Crea o elige un proyecto en la consola de Google Cloud y activa YouTube Data API v3.',
-    step2: 'Configura la pantalla de consentimiento OAuth y añade el permiso de subida a YouTube.',
+    step2:
+      'Configura la pantalla de consentimiento OAuth y añade dos permisos: youtube.upload y youtube.readonly.',
     step3: 'Crea un cliente OAuth de tipo aplicación web.',
     step4: 'Añade la dirección de redirección de abajo como URI de redirección autorizada.',
     step5: 'Pega aquí el id y el secreto del cliente, activa la app y guarda.',

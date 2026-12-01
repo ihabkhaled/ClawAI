@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 
 import { ResearchUsageService } from '../../../common/services/research-usage.service';
 import { sha1Short } from '../../../common/utilities/hash.utility';
+import { ResearchSpendKind } from '../../governance/enums/research-spend-kind.enum';
+import { ResearchSpendService } from '../../governance/services/research-spend.service';
+import { ResearchMetricsService } from '../../metrics/services/research-metrics.service';
 import { ResearchUsageLease } from '../../../common/utilities/research-usage-lease.utility';
 import { PlatformApiKind, type ResearchPlatform } from '../../../generated/prisma';
 import { PlatformApiAdapterFactory } from '../adapters/platform-api-adapter.factory';
@@ -37,6 +40,8 @@ export class PlatformSearchService {
     private readonly repository: ResearchPlatformRepository,
     private readonly factory: PlatformApiAdapterFactory,
     private readonly researchUsage: ResearchUsageService,
+    @Optional() private readonly spend?: ResearchSpendService,
+    @Optional() private readonly metrics?: ResearchMetricsService,
   ) {}
 
   /** Every enabled platform, priority order: one query per platform run. */
@@ -79,11 +84,18 @@ export class PlatformSearchService {
     request: PlatformApiRequest,
     requestIdPrefix: string,
   ): Promise<PlatformApiOutcome> {
-    const lease = new ResearchUsageLease(this.researchUsage, userId, 'WEB_SEARCH', requestIdPrefix);
+    const lease = new ResearchUsageLease(
+      this.researchUsage,
+      userId,
+      'WEB_SEARCH',
+      requestIdPrefix,
+      (units) => this.spend?.record(userId, ResearchSpendKind.PLATFORM, units),
+    );
     const outcome = await this.callOne(platform, request, async (): Promise<void> => {
       await lease.take();
     });
     await lease.settle(outcome.ok ? 'CONSUME' : 'RELEASE');
+    this.metrics?.recordPlatformCall(String(platform.apiKind), outcome.ok);
     return outcome;
   }
 

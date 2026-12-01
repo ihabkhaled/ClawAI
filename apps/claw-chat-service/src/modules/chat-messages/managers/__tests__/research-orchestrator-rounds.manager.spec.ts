@@ -198,7 +198,7 @@ describe('ResearchOrchestratorManager rounds (research engine B2)', () => {
     ]);
   });
 
-  it('caps the rounds at the depth, and clamps a council depth of 5 to 3', async () => {
+  it('sends a council depth of 5 as it is, and still runs at most 3 rounds', async () => {
     plan.mockResolvedValue(searchPlan({ depth: 5 }));
     gapCheck
       .mockResolvedValueOnce(notDone(['second query']))
@@ -214,7 +214,7 @@ describe('ResearchOrchestratorManager rounds (research engine B2)', () => {
 
     expect(mockedRunResearch).toHaveBeenCalledTimes(3);
     expect(gapCheck).toHaveBeenCalledTimes(2);
-    expect(requestAt(0).depth).toBe(3);
+    expect(requestAt(0).depth).toBe(5);
     expect(requestAt(2)).toMatchObject({ round: 3, searchQuery: 'third query' });
   });
 

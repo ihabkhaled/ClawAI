@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import type { FeatureSettlementOutcome } from '@claw/shared-entitlements';
 
 import { AppConfig } from '../../../app/config/app.config';
@@ -10,6 +10,10 @@ import { EntityNotFoundException } from '../../../common/errors/entity-not-found
 import { sha256Hex } from '../../../common/utilities/crypto.utility';
 import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
 import { ResearchUsageService } from '../../../common/services/research-usage.service';
+import { ResearchSpendKind } from '../../governance/enums/research-spend-kind.enum';
+import { ResearchSpendService } from '../../governance/services/research-spend.service';
+import { ResearchFetchOutcome } from '../../metrics/enums/research-metric-outcome.enum';
+import { ResearchMetricsService } from '../../metrics/services/research-metrics.service';
 import { MACHINE_READABLE_STRATEGIES } from '../constants/fetch-strategy.constants';
 import { DomainPolicyOutcome } from '../enums/domain-policy-outcome.enum';
 import { FetchPurpose } from '../enums/fetch-purpose.enum';
@@ -49,6 +53,8 @@ export class FetchService {
     private readonly jobs: FetchJobRepository,
     private readonly cache: PageCacheRepository,
     private readonly researchUsage: ResearchUsageService,
+    @Optional() private readonly spend?: ResearchSpendService,
+    @Optional() private readonly metrics?: ResearchMetricsService,
   ) {}
 
   async fetchPage(
@@ -76,6 +82,7 @@ export class FetchService {
 
     if (cached !== null && cached.expiresAt > new Date()) {
       await this.completeFromCache(job.id, cached);
+      this.countFetch(ResearchFetchOutcome.CACHED);
       return this.cacheToResult(normalized, cached);
     }
 
@@ -88,12 +95,28 @@ export class FetchService {
       );
       await this.persist(job.id, result, cacheKey);
       outcome = 'CONSUME';
+      this.countFetch(ResearchFetchOutcome.SERVED, result);
       return result;
     } catch (error) {
+      this.countFetch(ResearchFetchOutcome.FAILED);
       throw await this.failJob(job.id, normalized, error);
     } finally {
-      await this.researchUsage.settle(reservationId, outcome);
+      await this.settleFetch(userId, reservationId, outcome);
     }
+  }
+
+  /** The plan's hold is settled, and a delivered page goes to the cost ledger. */
+  private async settleFetch(
+    userId: string,
+    reservationId: string | null,
+    outcome: FeatureSettlementOutcome,
+  ): Promise<void> {
+    await this.researchUsage.settle(reservationId, outcome);
+    this.spend?.record(userId, ResearchSpendKind.FETCH, outcome === 'CONSUME' ? 1 : 0);
+  }
+
+  private countFetch(outcome: ResearchFetchOutcome, served?: FetchResult): void {
+    this.metrics?.recordFetch(outcome, served?.servedBy ?? null, served?.latencyMs ?? 0);
   }
 
   /** One `WEB_FETCH` unit held before anything is fetched. A refused job ends FAILED. */
@@ -174,6 +197,7 @@ export class FetchService {
     if (robots.outcome !== RobotsOutcome.DISALLOWED) {
       return;
     }
+    this.countFetch(ResearchFetchOutcome.REFUSED);
     this.logger.log(
       `fetch.refused reason=robots_disallow path=${loggablePath(url)} robots=${robots.robotsUrl}`,
     );

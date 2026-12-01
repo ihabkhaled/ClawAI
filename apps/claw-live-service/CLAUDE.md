@@ -217,6 +217,9 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
 
 ## Highlight Studio YouTube upload (2026-11-29, work package 9: built, tested on a fake Google, never run against Google)
 
+Owner setup (Google console, redirect address, scopes, where to paste the keys, the live test list):
+[runbook-youtube-upload-setup](../../docs/11-runbooks/runbook-youtube-upload-setup.md).
+
 - **Routes** (`highlights/youtube`): `GET youtube/accounts`, `DELETE youtube/accounts/:id`,
   `POST youtube/oauth/{start,complete}`, `POST clips/:id/publications` and `jobs/:id/publications` (`Idempotency-Key`),
   `POST publications/:id/{cancel,retry,visibility}`, `GET|PUT admin/youtube-app`. It provides `PublicationPort`.
@@ -261,8 +264,13 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
   within 7). Channels are checked
   weekly and disconnected after 25 days without a good check. Never throttle that check on `updated_at`: every token
   refresh writes the row.
-- Specs: `youtube/__tests__` (the real module over HTTP against `support/fake-google.ts`; the database is a fake, so
-  the advisory locks and conditional updates are NOT proven on Postgres).
+- **A refusal that only the admin can fix is `HIGHLIGHT_YOUTUBE_NOT_CONFIGURED`** (`invalid_client`, or
+  `accessNotConfigured` when the YouTube Data API is not enabled), at the code exchange and at the channel read.
+- Specs: `youtube/__tests__` (the real module over HTTP against `support/fake-google.ts`, on a fake database).
+  `highlight-youtube-rehearsal.spec.ts` is the whole launch journey; with `HIGHLIGHT_PG_SPEC_OWNER_URL` (a THROWAWAY
+  migrated database; it deletes the YouTube rows and refuses `claw_live`) it also runs on real Postgres and proves the
+  locks and conditional updates (two tests fail with the advisory locks removed). Run it after any change to a
+  repository here. Google is faked only by overriding the DI token in a spec: never add a setting that can move it.
 
 ## Highlight Studio understanding (2026-11-29, work package 6: built, tested on fakes, no real model, ffmpeg or Postgres run)
 
@@ -280,8 +288,13 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
   most 4/6/8 queries (30 min/60 min/longer). A brief entry survives only when it quotes a cited source word for word,
   its term or name occurs there and its numbers are in the quote. A `BREAKING` fact is `afterUpload` (search results
   carry no trusted date). The corroboration is MULTI (two hosts) or SINGLE, never OFFICIAL.
-- **TRANSCRIBE:** `chunk:N`, at most 29 s, cut in SCAN's measured pauses, 1.5 s overlap without one (stitched in
-  `persist`, either finish order). One call per attempt to file-service with
+- **TRANSCRIBE:** `chunk:N`, at most 29 s, cut in SCAN's measured pauses, 1.5 s overlap without one. The unit sends
+  its audio in **pieces of at most 12 s** cut at the pauses of that audio (ADR-247, `highlight-speech-piece`), two at
+  once, one transcript row each (`seq` = `10000 + chunk * 10 + index`; older rows count from 0, so neighbours are
+  found by START TIME, never `seq - 1`). Stitched in `persist`, either finish order. A unit is DONE when every
+  piece was heard; a busy piece is asked once more. On the LAST unit attempt at least half heard is enough
+  (a provider blocks the same words every time, `RECITATION`). The gateway's speech ceiling counts pieces
+  (`HIGHLIGHT_STT_PIECES_PER_CHUNK`). One call per piece attempt to file-service with
   `TranscribeChunkPayer.HIGHLIGHT_STUDIO` (`@claw/shared-types`, `highlight-studio`); 400, 413 and
   422 fail the chunk, anything else retries. No audio track: no unit. Deploy file-service BEFORE live (an older one
   answers 400 to `payer`, which would mark every chunk failed).
@@ -395,14 +408,23 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
   are never a clean join; titles and initials ("Dr.", "J.") end nothing. Captions, judges, copy and OBSERVE all read
   these lines; then `highlightSpeechWithin` places the words of a range by their share of the line. **Change a limit
   only with the real transcripts** (`contracts/__tests__/support/`) and a sweep against independent word times.
-  **Known limit:** a speaker who runs through a full stop and hesitates just after it, or a full stop speech-to-text
-  writes at a mid-sentence breath, still cuts mid-sentence. On unscripted talk (a 31:46 live show) about one clip
-  edge in three still fell inside a sentence; narration was clean. The tested next step is speech-to-text pieces of
-  at most 12 s cut at pauses (offline: 3 of the 4 hand-confirmed bad places gone; about 3 times the calls, so it is
-  an owner decision).
+- **Short pieces anchor the sentences (ADR-247, 2026-12-01).** Placing a full stop by its share of a 29 s chunk was
+  the root cause on unscripted talk (far from a chunk edge 37% of clean places were wrong on both sides, near one
+  10%). Speech-to-text ends every piece like a whole text, so a join is NOT a sentence end when: the next piece starts
+  in lowercase; it has no full stop and the transcript is punctuated (`isPunctuated`, 20% of chunks); or word to word
+  is under 300 ms. A pause alone splits speech only in an unpunctuated TRANSCRIPT, never an unpunctuated piece. The
+  cutter prefers pauses of 450 ms and more, and a cut that must fall in speech still falls at a measured pause
+  (`highlightMeasuredPauses`, `midSpeech`), never at the raw second. **Known limit:** blind-graded on one 31:46 show,
+  71% of edges were clean breaks (62% before) and 21% still mid-sentence (25% before): keep the launch label. Judge a
+  cutter change by the audio on each side of the edge, never by one speech model's punctuation alone (two models
+  disagree on free speech).
 - **Speech-to-text writes fake clocks.** Gemini put "00:00 minutes. 00:01 seconds. …" into 2 of 79 chunks of a real
   job: burned into captions, and each full stop was a false sentence end. `stripHighlightClockStamps` removes
-  `00:SS` stamps when a chunk holds two or more.
+  `00:SS` stamps when a chunk holds two or more, counted over ALL its pieces (`highlight-piece-clock`): one stamp a
+  piece is still a clock. A **glued** run ("echt00:0100:02", burned into a real clip's captions) is a clock by itself
+  (`HIGHLIGHT_GLUED_CLOCK_PATTERN`). A lone stamp in a whole chunk stays (it was stored on one real job).
+- **A clip tag never mixes two non-Latin scripts** (`HIGHLIGHT_COPY_SCRIPT_PATTERNS`; Han and kana count as one,
+  Latin mixes with all). A real Arabic job wrote a half-Devanagari tag.
 
 ## Highlight Studio selection and copy (2026-11-29, work package 7: built, tested on fakes, no real model or Postgres)
 
@@ -444,13 +466,18 @@ fake edges; keep it green when a stage's inputs or ports change.
   reply again.
 - **Flags, `verification` and `boundary` decide auto-upload** (see "Highlight Studio YouTube upload"). Changing what
   SELECT stores changes what may upload without a person looking.
+- **No pick has to see images** (2026-12-01). `minVisionModels` is 0 to 5, seeded 0; migration
+  `20261201090000` moved a stored 2 to 0 once. With fewer than 2 seeing judges the engine runs unchanged, the frame
+  check is `UNAVAILABLE` (never a drop) and nothing auto-uploads. `highlight-seeing-judges.spec.ts` and the 0/1
+  cases of the chain spec hold this; do not lower `HIGHLIGHT_VERIFY_MIN_VIEWERS` to make auto-upload pass.
 
 ## Constraints that bite
 
 - **ffmpeg is a runtime dependency.** Both Dockerfiles install it and fail the build when `ffmpeg`/`ffprobe` are missing.
   Spawn it only through a bounded wrapper (timeout, output cap), never with a shell.
 - **SSRF.** Only `https:` sources (plain `http:` only when `LIVE_ALLOW_HTTP_SOURCES=true`, dev and QA), public addresses
-  only, DNS resolved once and the connection pinned to that address (`common/utilities/pinned-request.utility.ts`), no
+  only, DNS resolved once and the connection pinned to that address (`common/utilities/pinned-request.utility.ts`;
+  it sets `agent: false`, ADR-245: the default agent reused a pooled socket without calling the pinned lookup), no
   cross-host redirects (architecture section 1).
 - **SSRF refusals are reported (ADR-233).** Only `SourcesService.resolveHls` (the user's pasted HLS URL) reports,
   and only when `SourceUnsafeException.internalTarget` is true, through `modules/sources/clients/abuse-signal.client.ts`.
@@ -608,3 +635,18 @@ the platform caps". It replaces the older gate text above wherever they differ (
   kind goes in `HighlightPolicyAddedSettings`, not in `HighlightPolicyConfig` (the frontend maps that type's keys).
 - **Dev trap:** a new `@claw/shared-*` symbol needs a rebuild of the `live-service` image, and every source edit makes
   the container regenerate `src/generated/prisma`, so a host test run started at that moment fails to import it.
+
+## Platform model chains are checked on save (2026-12-01, rules/71)
+
+- **Never read `ref.style` to decide how to dial.** Use `platformModelApiStyleFor(ref.connector)`, the stored style
+  only as the fallback for a connector the table does not name. Never add a second connector-to-style table.
+- Every route that saves a platform model chain goes through `PlatformModelChoiceService` (`modules/model-choice/`)
+  with a chain list (`highlightPolicyChains`, `livePolicyChains`). A new chain is added to its builder, with
+  `needsVision` set when any model of it is sent an image.
+- **Never ask the catalog about an entry the active version already holds.** That is what lets an admin save the
+  emergency stop while connector-service is down.
+- `HighlightPolicyAdminService` lives in `HighlightAdminModule`. Do not move it, or `ModelChoiceModule`, into a module
+  the highlight worker loads: the catalog client sends the service token.
+- Adding a platform-paid connector: teach both clients to dial it, then add it to
+  `PLATFORM_MODEL_API_STYLE_BY_CONNECTOR`.
+- Codes and bodies: [service-guide-live](../../docs/04-backend/service-guide-live.md), "Admins choose platform models".

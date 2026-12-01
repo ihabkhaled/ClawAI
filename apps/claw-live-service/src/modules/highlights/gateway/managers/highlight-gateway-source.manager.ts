@@ -6,6 +6,10 @@ import {
   HIGHLIGHT_STT_REQUEST_PREFIX,
 } from '../../analysis/constants/highlight-analysis.constants';
 import { HighlightTranscriptionClient } from '../../analysis/clients/highlight-transcription.client';
+import {
+  highlightPieceSeq,
+  maxHighlightPieces,
+} from '../../analysis/utilities/highlight-speech-piece.utility';
 import type { HighlightTranscriptionOutcome } from '../../analysis/types/highlight-analysis.types';
 import { HIGHLIGHT_RESEARCH_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import type { ResearchPort } from '../../contracts/ports/highlight-research.port';
@@ -14,7 +18,7 @@ import { HighlightTranscriptionOutcomeKind } from '../../analysis/enums/highligh
 import type { HighlightResearchNoteInput } from '../../contracts/types/highlight-research.types';
 import {
   HIGHLIGHT_GATEWAY_MAX_SEARCHES_PER_JOB,
-  HIGHLIGHT_GATEWAY_SPEECH_ATTEMPTS_PER_CHUNK,
+  HIGHLIGHT_GATEWAY_SPEECH_ATTEMPTS_PER_PIECE,
 } from '../constants/highlight-gateway.constants';
 import {
   HIGHLIGHT_GATEWAY_SEARCH_COUNTER,
@@ -79,13 +83,16 @@ export class HighlightGatewaySourceManager {
   ): Promise<HighlightTranscriptionOutcome> {
     const job = await this.leases.runningJob(body.lease);
     const chunks = Math.ceil(job.durationMs / HIGHLIGHT_STT_MIN_CHUNK_MS) + 1;
-    if (body.seq >= chunks) throw highlightScopeRefusal('past the end of this source');
+    // A chunk is sent in pieces, each with its own number (`highlightPieceSeq`).
+    if (body.seq >= highlightPieceSeq(chunks, 0)) {
+      throw highlightScopeRefusal('past the end of this source');
+    }
     const wav = Buffer.from(body.audioBase64, 'base64');
     if (!this.isWav(wav)) throw highlightScopeRefusal('not a WAV chunk');
     const isAllowed = await this.counter.admit(
       HIGHLIGHT_GATEWAY_SPEECH_COUNTER,
       job.id,
-      chunks * HIGHLIGHT_GATEWAY_SPEECH_ATTEMPTS_PER_CHUNK,
+      maxHighlightPieces(job.durationMs) * HIGHLIGHT_GATEWAY_SPEECH_ATTEMPTS_PER_PIECE,
     );
     if (!isAllowed) throw highlightScopeRefusal('the job used its speech ceiling');
     // Its cost is recorded after the call, so this is a check, not a reservation: calls already

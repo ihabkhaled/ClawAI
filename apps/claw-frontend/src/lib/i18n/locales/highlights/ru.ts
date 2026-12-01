@@ -1,4 +1,5 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
+import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
 export const highlightsRu: HighlightsLocaleTranslation = {
   nav: { highlights: 'Студия хайлайтов', adminHighlights: 'Управление Студией хайлайтов' },
@@ -25,6 +26,7 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     spentCovered: 'Оплачивает ClawAI',
     spentNothing: 'С баланса ничего не списано',
     spentUnknown: 'Сумма списания недоступна',
+    howItWorks: 'Как работает Highlight Studio',
   },
   gate: {
     featureOff:
@@ -49,8 +51,12 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     sourceQuality: 'Качество',
     limitSource: 'На вашем тарифе видео до {minutes} минут.',
     limitMonthly: 'Использовано задач за месяц: {used} из {limit}.',
-    modelsHint:
-      'Выберите от {min} до {max} моделей ИИ. Минимум {vision} должны видеть изображения.',
+    modelsHint: 'Выберите от {min} до {max} моделей ИИ.',
+    modelsHintVision: 'Минимум {vision} должны видеть изображения.',
+    framesNotice:
+      'Изображения видят меньше 2 выбранных моделей. Клипы выбираются по речи и заметкам ClawAI о картинке, а ваши модели не перепроверяют кадры. Запустить всё равно можно.',
+    framesNoticeUpload:
+      'Для автозагрузки на YouTube нужна эта проверка кадров, поэтому с таким выбором автоматически ничего не загружается. Любой клип можно загрузить самому.',
     modelsSelected: 'Выбрано {count} из {max}',
     modelsVisionSelected: 'Видят изображения: {count}',
     modelsSearch: 'Поиск моделей',
@@ -118,7 +124,13 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     loading: 'Рассчитываем стоимость…',
     error: 'Не удалось оценить стоимость.',
     range: 'Примерно от {low} до {high}',
-    sourceMinutes: 'Видео: {minutes} мин',
+    about: 'Примерно {amount}',
+    sourceMinutes: fillPluralForms({
+      one: '{count} минута видео',
+      few: '{count} минуты видео',
+      many: '{count} минут видео',
+      other: '{count} минуты видео',
+    }),
     renditions: 'Видеофайлов: {count}',
     approveLabel: 'Максимум, который вы разрешаете (USD)',
     approveHint: 'Работа остановится, не превысив эту сумму. Введите от {low} до {max}.',
@@ -278,6 +290,8 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     failedTitle: 'Задача не завершилась',
     partialNote:
       'Достаточно хорошими оказались только {ready} из {requested} клипов. Мы никогда не добавляем слабые моменты ради количества.',
+    framesNotChecked:
+      'В этой задаче ваши модели не перепроверяют кадры: изображения видят меньше 2 из них. Клипы выбираются по речи и заметкам ClawAI о картинке.',
     walletCharged: 'Списано с вашего баланса на данный момент: {amount}',
     walletCovered: 'Это видео оплачивает ClawAI. С вашего баланса ничего не списывается.',
     walletNothing: 'С вашего баланса ничего не списано.',
@@ -333,6 +347,7 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     agreementMixed: 'Судьи разошлись',
     boundaryHard: 'Нет чистой точки монтажа',
     framesDisputed: 'Проверка кадров не согласна',
+    framesUnchecked: 'Кадры не проверены вашими моделями',
     proposedBy: 'Предложили {count} из {total} судей',
   },
   publication: {
@@ -460,9 +475,6 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     userDailyUploadCap: 'Загрузок на YouTube на пользователя в день',
     visionChain: 'Модели платформы для просмотра кадров, по порядку',
     textChain: 'Текстовые модели платформы, по порядку',
-    chainConnector: 'Коннектор',
-    chainModel: 'Модель',
-    chainStyle: 'Стиль запроса',
     chainAdd: 'Добавить модель',
     chainRemove: 'Убрать модель',
     noteLabel: 'Примечание к изменению (необязательно)',

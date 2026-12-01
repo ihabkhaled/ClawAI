@@ -30,6 +30,13 @@ export const FEATURES_REVIEW_DATE = '2026-09-09';
  */
 export const FEATURES_FLAGSHIP_REVIEW_DATE = '2026-09-26';
 
+/**
+ * The research engine page was re-checked on its own against committed code
+ * (ADR-223 to ADR-226 and ADR-239). Move this only after re-checking its claims;
+ * the other flagship pages keep their own date.
+ */
+export const FEATURES_RESEARCH_REVIEW_DATE = '2026-11-30';
+
 const FEATURES_FOUNDATION_CAPABILITIES: ReadonlySet<FeatureCapability> = new Set([
   FeatureCapability.MODEL_ROUTING_AND_ORCHESTRATION,
   FeatureCapability.MEMORY_AND_CONTEXT,
@@ -40,6 +47,9 @@ const FEATURES_FOUNDATION_CAPABILITIES: ReadonlySet<FeatureCapability> = new Set
 ]);
 
 export function getFeatureCapabilityReviewDate(capability: FeatureCapability): string {
+  if (capability === FeatureCapability.NARRATED_RESEARCH) {
+    return FEATURES_RESEARCH_REVIEW_DATE;
+  }
   return FEATURES_FOUNDATION_CAPABILITIES.has(capability)
     ? FEATURES_REVIEW_DATE
     : FEATURES_FLAGSHIP_REVIEW_DATE;

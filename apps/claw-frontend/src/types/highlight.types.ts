@@ -104,6 +104,8 @@ export type UseHighlightJobDeleteResult = {
 };
 
 export type UseHighlightsPageResult = {
+  /** The public page that explains Highlight Studio, in the app's language. */
+  aboutHref: string;
   t: TranslateFunction;
   locale: string;
   config: UseHighlightConfigResult;
@@ -172,8 +174,11 @@ export type UseHighlightModelStepResult = {
   setQuery: (query: string) => void;
   rows: ParallelModelRow[];
   itemContent: (index: number, row: ParallelModelRow) => ReactNode;
-  selected: Array<HighlightModelRef & { label: string }>;
+  selected: Array<HighlightModelRef & { label: string; seesImages: boolean }>;
   visionCount: number;
+  /** The "Sees images" filter of the list. */
+  seeingOnly: boolean;
+  toggleSeeingOnly: () => void;
   remove: (provider: string, model: string) => void;
 };
 

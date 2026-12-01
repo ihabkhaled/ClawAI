@@ -216,7 +216,10 @@ component: `multimodal-ai`, `files-from-chat`, `smart-attachments`,
 `FEATURES_CLUSTER_CONTENT_BY_LOCALE` by `mergeFeaturesClusterDictionary`, so
 the original six pages' files are untouched. The flagship set has its own
 review date (`FEATURES_FLAGSHIP_REVIEW_DATE`, via
-`getFeatureCapabilityReviewDate`). Every claim was audited against shipped
+`getFeatureCapabilityReviewDate`). The research page
+(`narrated-research-and-web-crawling`) is the research engine's public page and
+has its own date, `FEATURES_RESEARCH_REVIEW_DATE`, so re-checking it never marks
+the other flagship pages as re-checked. Every claim was audited against shipped
 code first; the audit's "do not claim" list is binding on edits:
 
 - no public status page (none exists — observability stays admin-side);

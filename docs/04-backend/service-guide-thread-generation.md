@@ -297,9 +297,45 @@ Legacy articles are normalised before a preview pass (`[address, id]` markers be
 
 - **The pass rule is unchanged**: a review passes when `score >= MIN_JUDGE_SCORE` (80) or `MIN_CRITIC_SCORE` (75) AND there are no blockers. A review that fails records a RETRY step whose code is `JUDGE_SCORE_LOW` / `CRITIC_SCORE_LOW` when the score is below the minimum and `JUDGE_BLOCKED` / `CRITIC_BLOCKED` when the score met it and the blockers alone failed it. Its excerpt is the verdict JSON `{score, minScore, blockers}` (at most three blockers, 280 characters each; the excerpt limit for these steps is 1,200).
 - **Progress**: `failure.review` (`ThreadReviewVerdict`) is read back from the newest review step (`latestReviewVerdict`). When every blocker is an evidence gap, `failure.failureClass` is `EVIDENCE_GAP` and the remedies are `RESEARCH_MORE`, `NARROW_CLAIMS`, `TRY_SUGGESTED_MODEL` (and `ACCEPT_GAPS` before it, ADR-194); the code stays `REVIEW_NOT_PASSED`.
-- **Evidence-gap pass** (`GenerationPipelineManager.fillEvidenceGap`): after a failed round, only when another round follows, a blocker is an evidence gap (`isEvidenceGapBlocker`) and no pass ran in this attempt. One `ResearchClient.run` with the query from `buildEvidenceGapQuery`; `mergeEvidenceBundles` adds only new, public-URL items (cap 10 new, 30 total, 400,000 characters) and keeps every existing id; `saveMergedEvidence` stores the larger bundle on the job. Steps: STARTED `EVIDENCE_GAP_RESEARCH`, then SUCCEEDED `EVIDENCE_GAP_RESEARCH_DONE` (excerpt `{"added":n}`) or SKIPPED `EVIDENCE_GAP_RESEARCH_EMPTY`, `_FAILED`, `_SPEND_CAP`. It costs one healing attempt, is skipped at 85 percent of the spend cap and never fails the job.
+- **Evidence-gap pass** (`GenerationPipelineManager.fillEvidenceGap`): after a failed round, only when another round follows, a blocker is an evidence gap (`isEvidenceGapBlocker`) and fewer than two review passes ran in this attempt (ADR-244; one before it). The queries come from `buildEvidenceGapQueries`; `mergeEvidenceBundles` adds only new, public-URL items (cap 10 new, 30 total, 400,000 characters) and keeps every existing id; `saveMergedEvidence` stores the larger bundle on the job. Steps: STARTED `EVIDENCE_GAP_RESEARCH`, then SUCCEEDED `EVIDENCE_GAP_RESEARCH_DONE` (excerpt `{"added":n}`) or SKIPPED `EVIDENCE_GAP_RESEARCH_EMPTY`, `_FAILED`, `_SPEND_CAP`. It costs one healing attempt, is skipped at 85 percent of the spend cap and never fails the job.
 - **`refreshResearch`** on the retry body (and on the stored request, so the idempotency comparison sees it): `inheritCheckpoints(..., refreshResearch)` copies no research and no reply, so the retry researches again. The retry of a retry does not inherit it.
 - Specs: `classify-blocker.utility.spec.ts` (en, ar, ja, de, fa, zh and the two production blockers), `evidence-gap.utilities.spec.ts`, `build-progress.review.spec.ts`, the evidence-gap block of `generation-pipeline.reliability-replay.spec.ts`, `generation-jobs.repository.inherit.spec.ts`. Decision: [ADR-193](../13-adr/adr-193-a-failed-thread-review-names-its-real-cause-and-fills-evidence-gaps-once.md).
+
+## Model-requested research (ADR-244, 2026-12-01)
+
+- **Ask.** An author, Judge or Critic reply may carry `researchRequests` (at most 3 strings). The author and review
+  prompts say so; nothing else in the reply contract changed.
+- **Authors:** one pass per attempt, right after the first drafts; when it adds sources the same authors write again on
+  the enlarged bundle, then vote and review as usual.
+- **Judge and Critic:** a failed review reopens research for its sourcing blockers (ADR-193) and its requests, at most
+  twice per attempt (was once).
+- **One workspace:** the job's evidence bundle (`mergeEvidenceBundles`, existing ids kept). `ResearchWorkspace` bounds
+  an attempt: 3 model-written queries per pass, 6 in total, none repeated, no pass 12 minutes after the attempt began,
+  the 85 percent spend ceiling and one healing attempt per pass, and a failed or empty pass ends further passes. Same
+  step codes as the evidence-gap pass.
+- **Safety:** research-service opens every link in an intent, so `collectResearch` cleans **every** query (planner,
+  blocker and requested ones): links, domains, `site:` filters, emails and secret-like tokens the owner did not type
+  are removed, however a secret is wrapped. A source naming the request key disables requests; a query copied from a
+  source is refused. Sources are every string of an evidence item and of the claims, plus the shared chat's assistant
+  turns and attached files; invisible characters do not hide a word.
+- **A failed second writing keeps the first drafts** (`redraft`); cancel, lost lease and the attempt time limit still
+  end the job.
+- Specs: `generation-pipeline.research-requests.spec.ts`. Constants: `constants/research-requests.constants.ts`.
+  Decision: [ADR-244](../13-adr/adr-244-model-requested-research-is-bounded-and-vetted-by-code.md).
+
+## Quote check and room for later research (ADR-243 consumer, ADR-244, 2026-12-01)
+
+- **Quotes.** After the Judge picks a draft, `checkQuotes` reads its quoted passages (`quotedCitationsOf`: 25 to 600
+  characters, at least five words in spaced scripts, on a line with citation markers, 20 at most) and calls
+  `ResearchClient.verifyCitations` (`POST /internal/research/citations/verify`, service token, job owner, one request
+  per research run, 50 citations, 15 s). A quote found in none of the checked sources: RETRY step
+  `CITATION_QUOTE_NOT_FOUND` with a revision brief before the Critic; on round 3 a SKIPPED step
+  `CITATION_QUOTE_UNVERIFIED` and the draft continues. A 404 (older research-service), an error, another run's
+  source or a resumed checkpoint checks nothing and fails nothing. Both codes are labelled in 13 locales
+  (`threadEvidenceStepQuoteMissing`, `threadEvidenceStepQuoteUnverified`).
+- **Deploy order:** research-service first; either order is safe.
+- **Room.** The first pass keeps `FOLLOW_UP_RESERVED_ITEMS` (12) slots and 20,000 characters free; before this every
+  later research pass found the bundle full and merged nothing.
 
 ## Owner-accepted evidence gaps (ADR-194, 2026-10-27)
 

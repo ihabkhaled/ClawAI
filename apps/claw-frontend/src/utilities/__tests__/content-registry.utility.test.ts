@@ -117,6 +117,7 @@ describe('content registry integrity', () => {
       '/delivery-shipping',
       '/faq',
       '/features',
+      '/features/highlight-studio',
       '/features/live-intelligence',
       '/features/live-intelligence/platforms',
       '/features/threads',
@@ -171,6 +172,7 @@ describe('getIndexablePages / getAdEligiblePages defense in depth', () => {
         '/coding-agent/install',
         '/faq',
         '/features',
+        '/features/highlight-studio',
         '/features/live-intelligence',
         '/features/threads',
         '/how-it-works',
@@ -228,6 +230,8 @@ describe('localized publication boundary', () => {
     // /features/live-intelligence and /features/live-intelligence/platforms.
     const expectedCount =
       35 +
+      // /features/highlight-studio (2026-11-29).
+      1 +
       LEARN_TOPIC_ORDER.length +
       1 +
       INTEGRATION_TOPIC_ORDER.length +

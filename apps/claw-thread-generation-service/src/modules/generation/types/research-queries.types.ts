@@ -5,7 +5,11 @@ import type { StepRecordInput } from './step-recorder.types';
 export type ResearchStepBase = Pick<StepRecordInput, 'stage' | 'round' | 'roleKind'>;
 
 /** A pass's step base, and whether each query must check the spend ceiling first. */
-export type ResearchPassBase = ResearchStepBase & { checkBudget?: boolean };
+export type ResearchPassBase = ResearchStepBase & {
+  checkBudget?: boolean;
+  /** The first pass leaves room in the bundle for later passes. */
+  reserveFollowUpRoom?: boolean;
+};
 
 /** One query of a research pass and what it returned; `evidence` is null when the call failed. */
 export type ResearchQueryResult = {

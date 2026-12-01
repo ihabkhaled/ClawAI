@@ -1,10 +1,12 @@
 // Where a clip starts and ends. Code owns every timestamp: a model's seconds are only a request. A
 // clip is cut between two sentences, or on a measured pause or scene change where nobody speaks, and
 // stays inside the wanted length. Only when no such pair exists does a cut fall in speech; it is
-// marked so, and gives way to any clean one.
+// marked so, and gives way to any clean one. Even then it falls at a measured pause when it can.
 
 import { HighlightBoundaryQuality } from '@claw/shared-types';
 
+import type { HighlightSpeechSpan } from '../../contracts/types/highlight-speech.types';
+import { highlightMeasuredPauses } from '../../contracts/utilities/highlight-measured-pause.utility';
 import {
   highlightSentenceLines,
   highlightSpeechSpans,
@@ -13,10 +15,13 @@ import {
   HIGHLIGHT_END_AFTER_PAYOFF_MS,
   HIGHLIGHT_LEAD_PAD_MS,
   HIGHLIGHT_MOVE_SEARCH_MS,
+  HIGHLIGHT_PENALTY_BREATH_MS,
   HIGHLIGHT_PENALTY_FREE_POINT_MS,
+  HIGHLIGHT_PENALTY_SHORT_PAUSE_MS,
   HIGHLIGHT_PENALTY_SIGNAL_POINT_MS,
   HIGHLIGHT_PROMO_TOLERANCE_MS,
   HIGHLIGHT_SETUP_LEAD_MS,
+  HIGHLIGHT_SHORT_PAUSE_MS,
   HIGHLIGHT_START_BEFORE_PAYOFF_MS,
   HIGHLIGHT_TAIL_PAD_MS,
 } from '../constants/highlight-boundary.constants';
@@ -45,6 +50,7 @@ export function buildHighlightTimeline(sources: HighlightTimelineSources): Highl
     cutSeconds,
     speech: highlightSpeechSpans(lines),
     promos: highlightPromoSpans(lines, sources.durationMs),
+    pauses: highlightMeasuredPauses(sources.speech),
   };
 }
 
@@ -72,8 +78,18 @@ function speechPoints(timeline: HighlightTimeline, isStart: boolean): HighlightE
     const ms = isStart
       ? Math.max(previous?.endMs ?? 0, span.startMs - HIGHLIGHT_LEAD_PAD_MS)
       : Math.min(next?.startMs ?? timeline.durationMs, span.endMs + HIGHLIGHT_TAIL_PAD_MS);
-    return { ms, penaltyMs: 0, clean: true };
+    const pauseMs = isStart ? pauseBetween(previous, span) : pauseBetween(span, next);
+    const short = pauseMs !== null && pauseMs < HIGHLIGHT_SHORT_PAUSE_MS;
+    return { ms, penaltyMs: short ? HIGHLIGHT_PENALTY_SHORT_PAUSE_MS : 0, clean: true };
   });
+}
+
+/** The silence between two stretches of speech; null at the first or last one. */
+function pauseBetween(
+  before: HighlightSpeechSpan | undefined,
+  after: HighlightSpeechSpan | undefined,
+): number | null {
+  return before === undefined || after === undefined ? null : after.startMs - before.endMs;
 }
 
 /** Where a silence ends (a start) or begins (an end), and every scene change, with the pads. */
@@ -106,6 +122,41 @@ export function highlightEdgePoints(
         !isHighlightMidSpeech(timeline, point.ms),
     )
     .sort((first, second) => first.ms - second.ms);
+}
+
+/** Just before a measured pause ends (a start) or just after it begins (an end). */
+function breathPoints(timeline: HighlightTimeline, isStart: boolean): HighlightEdgePoint[] {
+  return timeline.pauses.map((pause) => {
+    const ms = isStart
+      ? Math.max(pause.startMs, pause.endMs - HIGHLIGHT_LEAD_PAD_MS)
+      : Math.min(pause.endMs, pause.startMs + HIGHLIGHT_TAIL_PAD_MS);
+    const short = pause.endMs - pause.startMs < HIGHLIGHT_SHORT_PAUSE_MS;
+    const penaltyMs = HIGHLIGHT_PENALTY_BREATH_MS + (short ? HIGHLIGHT_PENALTY_SHORT_PAUSE_MS : 0);
+    return { ms, penaltyMs, clean: false };
+  });
+}
+
+/**
+ * When no two clean places fit: a sentence end where one does, else a breath, so no word is
+ * chopped. Null when not even pauses fit the length.
+ */
+function breathCut(
+  timeline: HighlightTimeline,
+  aim: HighlightSpan,
+  request: HighlightCutRequest,
+): HighlightSpan | null {
+  const inOrder = (isStart: boolean): HighlightEdgePoint[] =>
+    [...highlightEdgePoints(timeline, isStart), ...breathPoints(timeline, isStart)].sort(
+      (first, second) => first.ms - second.ms,
+    );
+  const pair = bestHighlightPair({
+    starts: inOrder(true),
+    ends: inOrder(false),
+    aim,
+    request,
+    allowed: (span) => !touchesHighlightPromo(timeline, span),
+  });
+  return pair === null ? null : { startMs: pair.start.ms, endMs: pair.end.ms };
 }
 
 /** The aimed second itself, when nobody speaks there. Not measured, so the cut is not SOFT. */
@@ -171,10 +222,11 @@ export function cutHighlightClip(
         : HighlightBoundaryQuality.HARD;
     return { startMs: pair.start.ms, endMs: pair.end.ms, boundary, midSpeech: false };
   }
-  if (touchesHighlightPromo(timeline, aim)) return null;
+  const forced = breathCut(timeline, aim, request) ?? aim;
+  if (touchesHighlightPromo(timeline, forced)) return null;
   const midSpeech =
-    isHighlightMidSpeech(timeline, aim.startMs) || isHighlightMidSpeech(timeline, aim.endMs);
-  return { ...aim, boundary: HighlightBoundaryQuality.HARD, midSpeech };
+    isHighlightMidSpeech(timeline, forced.startMs) || isHighlightMidSpeech(timeline, forced.endMs);
+  return { ...forced, boundary: HighlightBoundaryQuality.HARD, midSpeech };
 }
 
 /** The clean place nearest to a judge's second, else that second when nobody speaks there. */

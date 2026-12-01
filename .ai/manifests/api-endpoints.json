@@ -3965,6 +3965,11 @@
       },
       {
         "method": "POST",
+        "route": "/internal/research/citations/verify",
+        "source": "apps/claw-research-service/src/modules/validation/controllers/citations-internal.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/internal/research/fetch",
         "source": "apps/claw-research-service/src/modules/fetch/controllers/fetch-internal.controller.ts"
       },
@@ -3972,6 +3977,11 @@
         "method": "POST",
         "route": "/internal/research/runs",
         "source": "apps/claw-research-service/src/modules/research/controllers/research-internal.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/metrics",
+        "source": "apps/claw-research-service/src/modules/metrics/controllers/metrics.controller.ts"
       },
       {
         "method": "GET",
@@ -4017,6 +4027,36 @@
         "method": "GET",
         "route": "/research/fetch/jobs/:id",
         "source": "apps/claw-research-service/src/modules/fetch/controllers/fetch.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/research/governance",
+        "source": "apps/claw-research-service/src/modules/governance/controllers/research-governance.controller.ts"
+      },
+      {
+        "method": "PATCH",
+        "route": "/research/governance",
+        "source": "apps/claw-research-service/src/modules/governance/controllers/research-governance.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/research/governance/costs",
+        "source": "apps/claw-research-service/src/modules/governance/controllers/research-governance.controller.ts"
+      },
+      {
+        "method": "DELETE",
+        "route": "/research/governance/plans/:planSlug",
+        "source": "apps/claw-research-service/src/modules/governance/controllers/research-governance.controller.ts"
+      },
+      {
+        "method": "PUT",
+        "route": "/research/governance/plans/:planSlug",
+        "source": "apps/claw-research-service/src/modules/governance/controllers/research-governance.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/research/governance/provider-health",
+        "source": "apps/claw-research-service/src/modules/governance/controllers/research-governance.controller.ts"
       },
       {
         "method": "GET",
@@ -5396,5 +5436,5 @@
     ]
   },
   "generated": true,
-  "total": 1070
+  "total": 1078
 }

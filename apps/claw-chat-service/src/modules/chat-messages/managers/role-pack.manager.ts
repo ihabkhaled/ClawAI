@@ -17,7 +17,7 @@ import { ChatStreamService } from '../services/chat-stream.service';
 import { AdvancedModuleModelSelectionService } from '../services/advanced-module-model-selection.service';
 import { LocalModelSelectionService } from '../services/local-model-selection.service';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
-import { resolveContextTurnText } from '../utilities/attachment-only-turn.utility';
+import { withRunWorkspace } from '../utilities/surface-search-run.utility';
 import { ModeExecutionGatewayManager } from './mode-execution-gateway.manager';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
@@ -121,21 +121,25 @@ export class RolePackManager {
       const resolvedMembers = await this.resolveMembers(members, resolvedSelection);
       // Enrich ONCE — every role member sees the same evidence; the FE badge
       // is rendered on the single ASSISTANT row this manager writes.
-      const enrichment = await this.researchEnricherManager.enrichForOrchestration({
+      const research = {
         threadId,
         mode: researchMode,
         query: content,
         userToken: userToken ?? '',
         providerId: researchProviderId,
-      });
+      };
+      const enrichment = await this.researchEnricherManager.enrichForOrchestration(research);
       // One bundle for the whole pack, built WITHOUT any member persona: the
       // roles answer the same question about the same conversation, files and
       // memories, so building it once means one set of retrievals for the run
       // instead of one per role.
-      const bundle = await this.buildSharedBundle(userId, threadId, enrichment, fileIds);
       // Rule 42 §18: an attachment-only send's request IS the attachment —
       // spelled out once here for every stage below, never stored.
-      const request = resolveContextTurnText(content, bundle.context);
+      const { bundle, request } = withRunWorkspace(
+        await this.buildSharedBundle(userId, threadId, enrichment, fileIds),
+        userId,
+        research,
+      );
       const results = await this.runAllMembers(
         threadId,
         resolvedMembers,
@@ -385,6 +389,7 @@ export class RolePackManager {
       ledgerContext: TokenLedgerContext.ROLE_PACK,
       // A member answers as its role, so the files are read as notes for it.
       longIo: LongIoPolicy.NOTES,
+      finishSearch: true,
       readingLanes,
       paygCall: {
         workflow: PAYG_WORKFLOW_ROLE_PACK,

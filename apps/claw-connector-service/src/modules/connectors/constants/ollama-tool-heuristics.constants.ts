@@ -7,8 +7,8 @@
  * cost. A curated family list is the right trade here, with a one-shot cached
  * probe on first *actual* tool use as the follow-up.
  *
- * Mirrors the structure of ollama-vision-heuristics.constants.ts deliberately:
- * the two capability heuristics should stay recognizably the same shape.
+ * Vision is not guessed this way: the sync stores what Ollama's own
+ * `capabilities` list reports (`ollama-capabilities.utility.ts`).
  *
  * Families that ship tool support: qwen3 (incl. qwen3-coder), gpt-oss,
  * deepseek, kimi, glm, mistral/mixtral, llama 3.1+ (3.0 and earlier do not),
@@ -61,10 +61,9 @@ export const OLLAMA_TOOL_INCAPABLE_MODEL_PATTERNS: readonly RegExp[] = [
 
 export function isOllamaToolCapableModel(modelName: string): boolean {
   const lower = modelName.toLowerCase();
-  if (OLLAMA_TOOL_INCAPABLE_MODEL_PATTERNS.some((pattern) => pattern.test(lower))) {
-    return false;
-  }
-  return OLLAMA_TOOL_CAPABLE_MODEL_PATTERNS.some((pattern) => pattern.test(lower));
+  return OLLAMA_TOOL_INCAPABLE_MODEL_PATTERNS.some((pattern) => pattern.test(lower))
+    ? false
+    : OLLAMA_TOOL_CAPABLE_MODEL_PATTERNS.some((pattern) => pattern.test(lower));
 }
 
 /**

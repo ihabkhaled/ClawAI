@@ -28,5 +28,16 @@ export const HEADLESS_BLOCKED_RESOURCE_TYPES: ReadonlySet<string> = new Set([
   'stylesheet',
 ]);
 
+/**
+ * Chromium keeps loopback traffic off its proxy by default. This removes that exception, so
+ * `http://127.0.0.1/` from a page goes to the pinned egress proxy and is judged there (ADR-245).
+ */
+export const HEADLESS_PROXY_BYPASS = '<-loopback>';
+
+/** WebRTC opens UDP past the proxy unless it is told not to. */
+export const HEADLESS_LAUNCH_ARGS: readonly string[] = [
+  '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
+];
+
 /** Hard cap on the rendered HTML's own byte length, mirroring FETCH_MAX_BYTES. */
 export const HEADLESS_RENDER_MAX_BYTES = 4 * 1024 * 1024;

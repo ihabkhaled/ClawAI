@@ -14,12 +14,16 @@ set -e
 
 cd /app
 
+# The CLI the lockfile pins, from the image's own node_modules. Production
+# images ship no npm (ADR-246), so nothing here can download another version.
+PRISMA=./node_modules/.bin/prisma
+
 echo "[entrypoint] prisma migrate deploy..."
 # Migrations can fail on a brand-new install if Postgres is still
 # booting. Retry a few times before giving up.
 attempt=1
 max_attempts=10
-until npx prisma migrate deploy; do
+until "$PRISMA" migrate deploy; do
   if [ "$attempt" -ge "$max_attempts" ]; then
     echo "[entrypoint] migrate deploy failed after ${max_attempts} attempts — exiting"
     exit 1
@@ -34,7 +38,7 @@ if [ "${SEED_ON_START:-false}" = "true" ]; then
   echo "[entrypoint] prisma db seed..."
   # Seed is idempotent (admin user upsert) — failures here shouldn't
   # block startup, but we want them in the logs.
-  npx prisma db seed || echo "[entrypoint] seed reported a non-zero exit (continuing)"
+  "$PRISMA" db seed || echo "[entrypoint] seed reported a non-zero exit (continuing)"
 fi
 
 echo "[entrypoint] exec node dist/main.js"

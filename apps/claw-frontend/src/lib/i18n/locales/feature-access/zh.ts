@@ -162,7 +162,7 @@ export const featureAccessZh: FeatureAccessTranslation = {
     policyUploadsOff: '上方策略中的上传仍处于关闭状态：应用就绪后请开启。',
     stepsTitle: '在 Google Cloud 中的设置步骤',
     step1: '在 Google Cloud 控制台创建或选择项目，并启用 YouTube Data API v3。',
-    step2: '设置 OAuth 同意屏幕，并添加 YouTube 上传权限范围。',
+    step2: '设置 OAuth 同意屏幕，并添加两个权限范围：youtube.upload 和 youtube.readonly。',
     step3: '创建“Web 应用”类型的 OAuth 客户端。',
     step4: '将下方的重定向地址添加到已授权的重定向 URI。',
     step5: '在此粘贴客户端 ID 和密钥，启用应用并保存。',

@@ -10,6 +10,14 @@ export const HIGHLIGHT_ERROR_MESSAGES: Readonly<Record<HighlightErrorCode, Highl
     [HighlightErrorCode.HIGHLIGHT_POLICY_UNAVAILABLE]: HighlightErrorMessage.POLICY_UNAVAILABLE,
     [HighlightErrorCode.HIGHLIGHT_POLICY_INVALID]: HighlightErrorMessage.POLICY_UNAVAILABLE,
     [HighlightErrorCode.HIGHLIGHT_POLICY_CHANGED]: HighlightErrorMessage.POLICY_CHANGED,
+    // The four model chain refusals have their own sentence (PLATFORM_MODEL_ERROR_MESSAGE_KEYS),
+    // which is read first.
+    [HighlightErrorCode.HIGHLIGHT_POLICY_MODEL_STYLE_MISMATCH]:
+      HighlightErrorMessage.SETTINGS_INVALID,
+    [HighlightErrorCode.HIGHLIGHT_POLICY_MODEL_UNKNOWN]: HighlightErrorMessage.SETTINGS_INVALID,
+    [HighlightErrorCode.HIGHLIGHT_POLICY_MODEL_NOT_VISION]: HighlightErrorMessage.SETTINGS_INVALID,
+    [HighlightErrorCode.HIGHLIGHT_POLICY_CATALOG_UNAVAILABLE]:
+      HighlightErrorMessage.POLICY_UNAVAILABLE,
     [HighlightErrorCode.HIGHLIGHT_NOT_FOUND]: HighlightErrorMessage.NOT_FOUND,
     [HighlightErrorCode.HIGHLIGHT_INVALID_STATE]: HighlightErrorMessage.INVALID_STATE,
     [HighlightErrorCode.HIGHLIGHT_SETTINGS_INVALID]: HighlightErrorMessage.SETTINGS_INVALID,

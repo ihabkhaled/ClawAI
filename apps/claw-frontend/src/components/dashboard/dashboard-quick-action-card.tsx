@@ -14,7 +14,6 @@ export function DashboardQuickActionCard({
   return (
     <Link
       href={action.href}
-      aria-label={t(action.label)}
       className="group focus-visible:ring-ring rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
     >
       <Card variant="interactive" className="h-full">

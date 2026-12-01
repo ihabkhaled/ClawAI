@@ -208,9 +208,21 @@ host once (`dns-guard.utility`), refuses it when any answer is non-public
 CGNAT, link-local, multicast and metadata address is covered), and gives the
 send function that exact address. `pinnedFetch` connects to it with a custom
 `lookup`, keeping `Host` and TLS SNI. Tests replace `hostResolution.resolve`;
-the vitest setup stubs it so unit tests never touch DNS. **Residual:** the
-`impit` TLS-impersonation tier cannot pin the socket and only validates at
-resolve time.
+the vitest setup stubs it so unit tests never touch DNS.
+
+**The pin is only real on a fresh connection (ADR-245, 2026-12-01).** `pinnedFetch` used Node's default agent. Node 24
+keeps its sockets alive and hands one back for the same host and port without calling `lookup`, so a socket another
+client had opened could carry the pinned request to an unchecked address (reproduced). It now sends through
+`sendPinnedRequest` from `@claw/shared-utilities` (`agent: false`, no environment proxy).
+
+**The pinned egress proxy (ADR-245).** The `impit` TLS-impersonation tier (also the robots.txt retry) and headless
+Chromium resolve names themselves, so both are sent through one proxy per process
+(`common/utilities/research-egress-proxy.utility.ts`, `startPinnedEgressProxy`, loopback only). Every connection they
+open is resolved once, every answer judged, and made to a checked address: each redirect hop, subresource and
+WebSocket included. A `CONNECT` is a byte tunnel, so impit's TLS fingerprint reaches the site unchanged. Chromium is
+launched with `proxy.bypass: '<-loopback>'` (it otherwise skips the proxy for loopback) and with WebRTC UDP off. A
+host on `RESEARCH_DOMAIN_ALLOWLIST` may be private there too; metadata never. A proxy that cannot start fails the
+fetch: there is no unproxied path.
 
 **Strategies that hand the URL to another client (2026-11-30).** The headless
 browser and the Crawl4AI, FlareSolverr and Firecrawl sidecars used to check the
@@ -220,10 +232,12 @@ fetch it. All four now resolve and check the name before handing it over; the
 sidecars check the final URL they report, and the headless adapter checks every
 in-page request and every URL of the navigation's redirect chain. An operator
 allowlisted host keeps its private access in the headless adapter (the sidecars
-never had it). **Residual (TD-047):** none of the four can pin the connection,
-the sidecars follow redirects themselves, and in Chromium a redirect hop is
-requested before the chain is checked (the content is then discarded).
-Playwright's `page.route` does not see WebSockets.
+never had it). Those checks stay as early refusals; for Chromium the proxy above
+is what pins, and it also covers the redirect hop and the WebSocket that
+`page.route` never sees. **Residual (TD-047):** the three sidecars fetch from
+their own containers: no pin, they follow redirects themselves, and their
+network isolation is the containment. The proxy steers only a client that uses
+it: code execution inside Chromium could open its own socket.
 
 ### Reporting refused URLs (ADR-233)
 
@@ -684,3 +698,94 @@ refused it, so a `LIMITED` or `DISABLED` plan rule stopped nothing. It now holds
 
 Code: `common/services/research-usage.service.ts`, `common/utilities/research-usage-lease.utility.ts`.
 Test: `common/services/__tests__/research-allowance.enforcement.spec.ts`.
+
+## Update 2026-12-01 - evidence validation, captions and the cross-site frontier (ADR-243)
+
+[ADR-243](../13-adr/adr-243-research-validation-and-media.md) has the decisions and their limits.
+
+**What a search run adds to its bundle** (all additive):
+
+| Field                    | Content                                                                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `validation`             | `sources[]` (class, score, reasons, `copyOf`), `clusters[]`, `claims[]` (status, explanation, quotes, `timestampSec`), `disagreements[]`, `timeline[]` |
+| `items[].credibility`    | `{sourceClass, level}`                                                                                                                                 |
+| `items[].syndicationOf`  | id of the item whose text this one copies (listed after the originals)                                                                                 |
+| `items[].media`          | captions of the page's own video: language, caption host, timed segments                                                                               |
+| `items[].discoveredFrom` | read page whose link led here (frontier)                                                                                                               |
+| `stats.*`                | `independentSources`, `syndicatedCopies`, `claimsEvaluated`, `disagreements`                                                                           |
+| `warnings`               | at most one copy line and two disagreement lines (hosts and figures only)                                                                              |
+
+**Citation check:** `POST /api/v1/internal/research/citations/verify` with `Authorization: Service <token>` and
+`{userId, runId, citations:[{url, quote?}]}` answers `{results:[{url, status}]}` where status is `VERIFIED`,
+`URL_ONLY`, `QUOTE_NOT_FOUND` or `URL_NOT_IN_EVIDENCE`. Another user's run is 404.
+
+**Operations:** migration `20261130130000_research_claims` (additive: three nullable columns, two tables). Logs:
+`research.validate: sources= independent= claims= disagreements= ms=` and `research.validate_failed`; trace phases
+`validate`, `frontier`, `media.captions`. Claims are swept with sources after 30 days. Nothing to configure; no env
+var. Captions and the frontier follow the run's depth (captions from 2, frontier from 3), so lowering a plan's depth
+(governance) turns them off too.
+
+**Troubleshooting:** a "sources appear to report different figures" line that is wrong: read `validation.claims[]`
+for the two quotes and add them as a test case before changing a rule. No captions on a video page: the trace
+`media.captions` says why (robots refusal, no VTT/SRT track, YouTube is never asked).
+
+## Research depth budgets, cost and provider health (ADR-248)
+
+**Why:** deep research costs real money, so it is allowed only where it can be bounded, and an admin can see what it
+cost. Decision: [ADR-248](../13-adr/adr-248-research-bounds-are-enforced-where-the-run-happens.md).
+
+**What a run goes through** (`ResearchRunGovernorService`, wrapping `ResearchManager.run`):
+
+| Step | Rule                                                                                                   |
+| ---- | ------------------------------------------------------------------------------------------------------ |
+| 1    | No depth, depth 0-1 or a site crawl: no plan lookup, the run is only ledgered                          |
+| 2    | Plan cap: the plan's `research_plan_limits` row, else `fallbackMaxDepth` (at most 3); admins have none |
+| 3    | Level 5 off (default) turns 5 into 4 for everyone                                                      |
+| 4    | Money budget spent this UTC month: level 1                                                             |
+| 5    | Level 4-5: a monthly deep run left, and spent + held + upper estimate within the budget, else level 3  |
+| 6    | Plan unreadable or ledger unwritable: at most level 3                                                  |
+
+A lowered depth adds one bundle warning with the reason, and a log line
+`research.cost run= requested= depth= limited= plan= searches= platforms= fetches= extracts= costMicroUsd=`.
+
+**Seeded plan rows** (create-if-missing, an admin edit is never overwritten):
+
+| Plan    | Deepest level | Deep runs a month | Money budget |
+| ------- | ------------- | ----------------- | ------------ |
+| free    | 2             | 0                 | none         |
+| starter | 3             | 0                 | none         |
+| plus    | 4             | 20                | none         |
+| pro     | 4             | 40                | none         |
+| team    | 5             | 60                | none         |
+| scale   | 5             | 100               | none         |
+
+The deepest levels follow the owner's plan decision (§8.4). The deep-run counts are starting values chosen with this
+change; change them on `/research/governance`. A new plan slug has no row: it gets the fallback cap and no deep run.
+
+**Tables:** `research_governance_config` (singleton `default`), `research_plan_limits`, `research_cost_entries`
+(one row per run `run:<id>`, one per user per UTC day `direct:<userId>:<date>`; swept after 400 days).
+Migration `20261130120000_research_governance` is additive.
+
+**Admin page:** Research -> Research budgets (`/research/governance`): limits per plan (plans are picked from billing),
+depth rows, level 5, unit prices, cost by user and by Thread, provider health. A chat thread is shown by its id; a
+Threads generation job by its job reference.
+
+**Operations**
+
+- Deploy research-service before chat-service (chat now sends depth up to 5).
+- No money figure appears until unit prices are set; counts are exact from the first run.
+- Stop deep research at once: set every plan's deep runs to 0, or its deepest level to 3. No deploy; other replicas
+  pick the change up within 30 s.
+- `research.cost ledger not written`: the database refused the row; runs continue at level 3 or lower.
+- `research.governance settings unreadable`: built-in depth rows apply and no plan can go deep.
+- Provider failing: the health table shows the breaker and failure rate since start; the Grafana "ClawAI — Research"
+  dashboard shows the history.
+
+**Tests:** `modules/governance/__tests__/` (decision rules, governor over a fake ledger including parallel runs, the
+admin routes through a real HTTP app, hooks inside the real run manager).
+
+## Run time budget (chat waits 60 s)
+
+A search-family run has one 52 s work deadline, because chat-service drops the whole run at 60 s. The per-step
+limits and the rule for adding a new awaited call have one home:
+[claw-research-service CLAUDE.md, "Run time budget"](../../apps/claw-research-service/CLAUDE.md#run-time-budget-chat-waits-60-s).

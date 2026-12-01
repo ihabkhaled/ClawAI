@@ -15,6 +15,7 @@ import type { ThreadSettings } from './execution.types';
 import type { ResearchOptions } from './research-options.types';
 import type { ResearchRunResponse } from './research.types';
 import type { TurnIntentPayload } from '@claw/shared-types';
+import type { ResearchClaimView } from './research-validation.types';
 
 export type FileChunkResponse = {
   id: string;
@@ -101,6 +102,11 @@ export type AssembledContext = {
   workspaceCitations: WorkspaceCitation[];
   /** Evidence items produced by a research run (web search, fetch, etc). */
   researchEvidence: ResearchEvidenceCitation[];
+  /**
+   * What research-service concluded about the evidence's figures (ADR-243). Derived from web pages: it is shown only
+   * inside an untrusted fence. Absent from an older research-service and when there was nothing to assess.
+   */
+  researchValidation?: ResearchClaimView[];
   /** Id of the ResearchRun whose evidence is in `researchEvidence` (for trace). */
   researchRunId: string | null;
   /** Warnings produced by the research run (e.g. fetch failures). */
@@ -308,6 +314,7 @@ export type PreparedContextAssembly = {
   mergedAttachmentCopies: number;
   researchWarnings: string[];
   researchEvidence: ResearchEvidenceCitation[];
+  researchValidation: ResearchClaimView[];
   researchToolsUsed: string[];
   researchRequested: boolean;
   /** Files the window fit had to cut, with their whole text (ADR-231). */

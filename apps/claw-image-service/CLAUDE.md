@@ -655,3 +655,10 @@ Omni's `start` blocks for the whole clip, so a Stop can land before `onOperation
 by walking back from the end. The pattern it replaced (`/\/+$/`) retried a slash run from every start and cost the square of the
 run (200,000 slashes: 12 to 14 s, measured 2026-11-29). Same result, linear. Use it for every new base-URL trim; each service
 keeps its own copy (services do not share code outside the `@claw/shared-*` packages).
+
+## Provider media links are downloaded pinned (ADR-245, 2026-12-01)
+
+A link in a provider answer (dall-e image, Grok clip, Veo clip) is downloaded only through `downloadProviderMedia`
+(`image-generation/utilities/provider-media-download.utility.ts`): pinned to a checked address, no redirect, 256 MB
+cap. `allowPrivate` is false, except a Veo link on the host of the connector's own base. Never download such a link
+with `httpGet`: it checks text only. Specs mock that module; its own spec runs real sockets with a fake resolver.

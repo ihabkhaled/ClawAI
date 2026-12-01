@@ -4,6 +4,7 @@ import * as ToastPrimitives from '@radix-ui/react-toast';
 import { X } from 'lucide-react';
 import * as React from 'react';
 
+import { CloseLabel } from '@/components/ui/close-label';
 import {
   TOAST_VARIANT_CONTAINER_CLASSES,
   TOAST_VARIANT_ICON_CLASSES,
@@ -100,7 +101,8 @@ const ToastClose = React.forwardRef<
     toast-close=""
     {...props}
   >
-    <X className="h-4 w-4" />
+    <X className="h-4 w-4" aria-hidden="true" />
+    <CloseLabel />
   </ToastPrimitives.Close>
 ));
 ToastClose.displayName = ToastPrimitives.Close.displayName;

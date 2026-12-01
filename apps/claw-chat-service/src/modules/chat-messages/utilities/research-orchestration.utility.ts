@@ -15,6 +15,7 @@ import type {
   ResearchFetchProvenance,
   ResearchRunResponse,
 } from '../types/research.types';
+import { mergeResearchValidation } from './research-validation.utility';
 import { fenceWebSources } from './untrusted-fence.utility';
 
 /** The run's evidence bundle, or null when the run failed or came back empty-shaped. */
@@ -191,6 +192,8 @@ export function mergeResearchRuns(
       warnings: [...first.warnings, ...second.warnings],
       toolsUsed: [...new Set([...first.toolsUsed, ...second.toolsUsed])],
       providerSelection: second.providerSelection,
+      // Both rounds\' claim statuses (ADR-243); the first round\'s alone used to survive the spread.
+      validation: mergeResearchValidation(first, second),
     },
   };
 }

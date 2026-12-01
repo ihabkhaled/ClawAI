@@ -1,0 +1,97 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+import { Injectable, Logger, Optional } from '@nestjs/common';
+
+import { ResearchMetricsService } from '../../metrics/services/research-metrics.service';
+import { ResearchCostEntryRepository } from '../repositories/research-cost-entry.repository';
+import {
+  directLedgerKey,
+  totalsOf,
+  unitPriceOf,
+  utcDayStart,
+} from '../utilities/spend-cost.utility';
+import { ResearchGovernanceSettingsService } from './research-governance-settings.service';
+import type { ResearchSpendKind } from '../enums/research-spend-kind.enum';
+import type {
+  SpendScope,
+  SpendTotals,
+  SpendUnit,
+  UnitCosts,
+} from '../types/research-governance.types';
+
+/**
+ * The one place research-service counts what a metered call consumed. A call
+ * made while a research run is executing is added to that run (an async-local
+ * scope, so the fetch and search code pass nothing along); any other call goes
+ * to the user's row for the day. Recording never throws and never delays the
+ * call it counts.
+ */
+@Injectable()
+export class ResearchSpendService {
+  private readonly logger = new Logger(ResearchSpendService.name);
+  private readonly scope = new AsyncLocalStorage<SpendScope>();
+
+  constructor(
+    private readonly settings: ResearchGovernanceSettingsService,
+    private readonly entries: ResearchCostEntryRepository,
+    @Optional() private readonly metrics?: ResearchMetricsService,
+  ) {}
+
+  runInScope<T>(scope: SpendScope, work: () => Promise<T>): Promise<T> {
+    return this.scope.run(scope, work);
+  }
+
+  /** `units` calls of one kind that DELIVERED (the ones the plan allowance consumed). */
+  record(
+    userId: string,
+    kind: ResearchSpendKind,
+    units: number,
+    providerKind: string | null = null,
+  ): void {
+    if (units <= 0) {
+      return;
+    }
+    const unit: SpendUnit = { kind, units, providerKind };
+    const active = this.scope.getStore();
+    // A fetch that outlives the page phase still runs in the run's context: once the row is
+    // totalled, its unit belongs to the day row.
+    if (active?.userId === userId && !active.closed) {
+      active.tally.push(unit);
+    } else {
+      void this.recordDirect(userId, unit);
+    }
+    void this.count(unit);
+  }
+
+  /** Adds spend that has no run row to the user's row for the day. Never throws. */
+  async addToDayRow(userId: string, totals: SpendTotals): Promise<void> {
+    try {
+      const day = utcDayStart(new Date());
+      await this.entries.addDirect({
+        ledgerKey: directLedgerKey(userId, day),
+        userId,
+        startedAt: day,
+        ...totals,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `research.cost direct entry not written searches=${String(totals.searchCalls)} ` +
+          `platforms=${String(totals.platformCalls)} fetches=${String(totals.pageFetches)} ` +
+          `extracts=${String(totals.pageExtracts)}: ${error instanceof Error ? error.message : 'unknown'}`,
+      );
+    }
+  }
+
+  private async recordDirect(userId: string, unit: SpendUnit): Promise<void> {
+    await this.addToDayRow(userId, totalsOf([unit], await this.prices()));
+  }
+
+  private async count(unit: SpendUnit): Promise<void> {
+    const cost = unit.units * unitPriceOf(unit, await this.prices());
+    this.metrics?.recordUnits(unit.kind, unit.units, cost);
+  }
+
+  private async prices(): Promise<UnitCosts> {
+    return (await this.settings.current()).settings.unitCosts;
+  }
+}

@@ -14,6 +14,7 @@ import type {
 } from '@/enums/live.enum';
 import type { ModelPickerGroup } from '@/types/component.types';
 import type { TranslateFunction } from '@/types/i18n.types';
+import type { PlatformModelCatalog, PlatformModelChainRowView } from '@/types/platform-model.types';
 
 /** Mirrors claw-live-service `livePlanPolicySchema`. Money is integer micro-USD. */
 export type LivePlanPolicy = {
@@ -304,16 +305,14 @@ export type UseAdminLiveModelChainActionsResult = {
 };
 
 export type UseAdminLiveModelOptionsResult = {
-  /** The chat picker's catalogue; providers Live cannot call are shown disabled with the reason. */
-  modelGroups: ModelPickerGroup[];
-  isModelsLoading: boolean;
+  /** The models the three platform chains may choose from. */
+  modelCatalog: PlatformModelCatalog;
 };
 
 export type AdminLiveModelChainProps = {
   editor: LiveModelChainEditorOption;
   chain: LiveModelRef[];
-  groups: ModelPickerGroup[];
-  isLoading: boolean;
+  catalog: PlatformModelCatalog;
   invalid: boolean;
   t: TranslateFunction;
   actions: UseAdminLiveModelChainActionsResult;
@@ -323,7 +322,7 @@ export type AdminLiveModelChainRowProps = {
   editor: LiveModelChainEditorOption;
   index: number;
   count: number;
-  value: string;
+  row: PlatformModelChainRowView;
   groups: ModelPickerGroup[];
   isLoading: boolean;
   t: TranslateFunction;

@@ -4,6 +4,7 @@ import {
   THREAD_MEMORY_EXTRA_CONFIDENCE,
   THREAD_MEMORY_MAX_EXTRAS,
 } from '../../../common/constants/research-engine.constants';
+import { RESEARCH_RUN_WORK_DEADLINE_MS } from '../../../common/constants/research-run-budget.constants';
 import { contentHashOf } from '../../../common/utilities/content-hash.utility';
 import { sha1Short } from '../../../common/utilities/hash.utility';
 import { canonicalUrlKey } from './fetch-targets.utility';
@@ -15,6 +16,7 @@ import type { ResearchPlatform, ResearchSource } from '../../../generated/prisma
 import type { ExecuteResearchDto } from '../dto/execute-research.dto';
 import type { EvidenceItem } from '../types/evidence-bundle.types';
 import type {
+  DepthBudget,
   EngineSearchCounters,
   GoogleRunCounters,
   PlatformRunCounters,
@@ -57,8 +59,13 @@ export class ResearchRunState {
   constructor(
     dto: ExecuteResearchDto,
     private readonly startedAt: number = Date.now(),
+    /** The depth table row an admin set (plan B8); used only when the run has a depth. */
+    configured: DepthBudget | null = null,
+    /** Nothing in the run waits on another service past this moment. */
+    readonly workDeadlineAt: number = startedAt + RESEARCH_RUN_WORK_DEADLINE_MS,
   ) {
-    const budget = depthBudgetOf(dto.depth);
+    const builtIn = depthBudgetOf(dto.depth);
+    const budget = builtIn === null ? null : (configured ?? builtIn);
     this.engine = isEngineRequest(dto);
     this.round = dto.round ?? 1;
     this.depth = dto.depth ?? null;

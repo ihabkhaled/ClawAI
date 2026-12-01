@@ -34,6 +34,21 @@ export const HIGHLIGHT_COPY_ANGLE_PATTERN = /[<>]/gu;
 /** What may not be inside one tag. */
 export const HIGHLIGHT_COPY_TAG_BREAKERS_PATTERN = /[,#"<>@]/gu;
 export const HIGHLIGHT_COPY_SPACE_RUN_PATTERN = / {2,}/gu;
+/**
+ * Writing systems other than Latin; Japanese and Chinese share one, they mix by nature. A tag with
+ * letters of two of these is a model glitch (real, an Arabic job: half Arabic, half Devanagari).
+ * Latin mixes with any of them ("PS5", brand names).
+ */
+export const HIGHLIGHT_COPY_SCRIPT_PATTERNS: readonly RegExp[] = [
+  /\p{Script=Arabic}/u,
+  /\p{Script=Cyrillic}/u,
+  /\p{Script=Devanagari}/u,
+  /\p{Script=Thai}/u,
+  /\p{Script=Hebrew}/u,
+  /\p{Script=Greek}/u,
+  /\p{Script=Hangul}/u,
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+];
 
 /** The template text kept when no model writes the copy. */
 export const HIGHLIGHT_TEMPLATE_FALLBACK_TITLE = 'Highlight';

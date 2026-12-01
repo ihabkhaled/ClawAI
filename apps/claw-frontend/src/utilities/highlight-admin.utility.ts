@@ -17,6 +17,7 @@ import type {
 } from '@/types/highlight-admin.types';
 import { parseMajorToMicroUsd } from '@/utilities/credit.utility';
 import { microUsdToDecimalString } from '@/utilities/model-cost.utility';
+import { platformModelRefsWithStyles } from '@/utilities/platform-model-chain.utility';
 
 export function formatHighlightPolicyValue(
   value: number | null,
@@ -155,9 +156,15 @@ export function buildHighlightPolicyConfig(draft: HighlightPolicyDraft): Highlig
       applyPlanTexts(plan, slug, draft.texts, invalidPaths),
     ]),
   );
+  const { platformModelChains: chains } = draft.config;
   const config: HighlightPolicyConfig = {
     ...draft.config,
     ...(globals as Partial<HighlightPolicyConfig>),
+    // The request style is the connector's, never what was stored (rules/71).
+    platformModelChains: {
+      vision: platformModelRefsWithStyles(chains.vision),
+      text: platformModelRefsWithStyles(chains.text),
+    },
     plans,
     defaultPlan: applyPlanTexts(draft.config.defaultPlan, null, draft.texts, invalidPaths),
   };

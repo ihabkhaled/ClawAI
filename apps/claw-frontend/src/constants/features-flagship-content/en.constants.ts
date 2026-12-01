@@ -229,6 +229,14 @@ export const EN_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           ],
         },
         {
+          id: 'it-searches-for-what-you-mean',
+          heading: 'It searches for what you mean',
+          paragraphs: [
+            'Before it searches in a chat, the models planning the research read the earlier conversation (the newest messages first within a size limit, and always the first one) and your saved memories, unless memory is switched off for that chat. So “search again with the lyrics above” searches for the lyrics, not for those words, and each search question is written to make sense on its own.',
+            'If you are trying to identify a song line, a quote or an error message, the planning models can treat it as an exact-text lookup. ClawAI then searches your exact words and the same words in quotation marks, includes social and video sources, and allows a second round if the first one misses. The answering model is told that the same line with a different spelling, dialect or a typing mistake is still a match.',
+          ],
+        },
+        {
           id: 'a-narrated-work-log',
           heading: 'A work log you can watch',
           paragraphs: [
@@ -241,6 +249,14 @@ export const EN_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           paragraphs: [
             'Pages are fetched cheapest first: a site’s official API where one exists, then a plain HTTP request, then escalation to a headless browser only when a page needs one, with a reader service and archive snapshots as later fallbacks. A crawl can cover up to two hundred pages of one site.',
             'robots.txt is honoured on every fetch under the ClawAI-ResearchBot user agent, and a disallowed page is not retried another way. Sign-in walls and legal blocks stop the fetch, captchas are never solved, every redirect is checked against private network addresses, and an archived copy is always labelled as one.',
+          ],
+        },
+        {
+          id: 'only-links-with-proof',
+          heading: 'No invented links, no trigger words',
+          paragraphs: [
+            'In chat, the research planner may open an address only if you typed it, a search or a page that was read returned it, or it is on ClawAI’s own site. A link that appears only in a saved memory, an attached file or an earlier AI answer is not enough. Any other address is dropped and ClawAI searches instead. The web-fetch tool likewise refuses an address its model made up.',
+            'A model also decides whether the web is needed at all, in whatever language you write. The deciding models are told that words like “search the web” inside a text you want translated or rewritten are not an order to search; word lists are used only when no model answers. A model can still judge wrongly, so you can turn research off or choose a search mode yourself.',
           ],
         },
         {
@@ -265,6 +281,39 @@ export const EN_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           paragraphs: [
             'Each source is kept with the search question that found it. A page already read in the same chat within the last 24 hours is not fetched again, and identical copies of the same text are dropped.',
             'Text taken from web pages reaches the model marked as untrusted data, apart from your instructions, and the model is told never to follow instructions found inside a page.',
+          ],
+        },
+        {
+          id: 'how-sources-are-checked',
+          heading: 'How sources are checked',
+          paragraphs: [
+            'After a search, code rather than another AI model looks at what was found. Pages carrying the same or mostly the same text are grouped, so a story copied to several sites counts as one independent source. Each source also gets a score that always comes with its reasons, such as the kind of publisher, whether the page was really read, whether it has a date and whether it is a copy.',
+            'Statements on the question’s topic that contain a figure, such as an amount with a unit or currency, or a year, also get an evidence status. Its quotes are checked against the page text that was delivered. A status describes what the sources report about that figure, not whether the statement is true. Statements without a figure are not assessed, and sources in different languages are not compared with each other.',
+            'The scores and statuses are kept with the research and are not shown on screen. In chat, the answering model gets a short note when sites carry the same text or when sources appear to report different figures. Text matching can be wrong, so such a note is something to check, not a verdict.',
+          ],
+        },
+        {
+          id: 'captions-and-further-links',
+          heading: 'Captions and links to other sites',
+          paragraphs: [
+            'In deeper chat research, when a page that is read publishes its own caption or subtitle file, ClawAI can read it, at most two files per run, with the time in the recording beside the lines. It only uses files the page itself offers and never asks YouTube for captions. Research does not turn the audio of web media into text.',
+            'Deeper research also uses part of its page budget to follow relevant links from the pages it read to other sites, one page per site, without adding to that budget. Links to social, video, shopping and forum sites, to files, with sign-in or session tokens, or that perform an action such as logging out or unsubscribing are refused. robots.txt and the network safety checks still apply.',
+          ],
+        },
+        {
+          id: 'when-the-model-asks-for-more',
+          heading: 'When a model asks for more',
+          paragraphs: [
+            'When a chat answer already uses web research and the sources do not answer the question, the answering model can ask for one more search. Code, not the model, decides whether it runs. This extra search never runs with research off, without a plan that includes research, or on a local-only or privacy-first turn. Links, email addresses and secret-looking strings that you did not type are removed from the model’s search request.',
+            'Under the same rules, Escalation and the labs also finish a search that a model only promises, instead of keeping the promise as the answer. In Threads, the authors, the Judge and the Critic can ask for more research or reopen it, within fixed limits. None of this covers the coding agent or the step where Consensus combines the answers.',
+          ],
+        },
+        {
+          id: 'where-the-deeper-research-applies',
+          heading: 'Where the deeper research applies',
+          paragraphs: [
+            'The depth the models vote for, the follow-up rounds and the managed source list belong to Auto research in chat. Compare, Consensus, Escalation and the other labs ask for the same decision on whether the web is needed, then run a simpler research pass without those extra rounds.',
+            'Research reads public pages and public APIs only. It can still miss a source, find nothing useful, or hand the model a page that is wrong or out of date. Open the sources before you rely on an answer that matters.',
           ],
         },
       ],
@@ -293,6 +342,21 @@ export const EN_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           question: 'Which sources can research search?',
           answer:
             'General web search plus a managed list of sources: academic databases, developer sites, reference works, news, official and community sites. The operator can switch sources on or off, and your plan decides which research modes you have.',
+        },
+        {
+          question: 'Can research make up a web address and open it?',
+          answer:
+            'In chat, a model cannot simply invent an address and have it opened. The address has to come from something real, such as your message, a search result or a page that was read. When the planner cannot show where an address came from, ClawAI searches instead.',
+        },
+        {
+          question: 'Can I just say “search again for what I wrote above”?',
+          answer:
+            'Yes. The planning models read the earlier messages of the chat, and your saved memories unless memory is off for that chat, and write search questions that stand on their own.',
+        },
+        {
+          question: 'Does ClawAI guarantee that the facts are correct?',
+          answer:
+            'No. Copied text counts as one source, and for statements with a figure ClawAI records how the sources report that figure, with quotes checked against the page text. That shows what sources say, not what is true, and the checks can be wrong. Open the sources yourself.',
         },
       ],
       productNote:

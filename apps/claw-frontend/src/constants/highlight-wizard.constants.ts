@@ -62,3 +62,10 @@ export const HIGHLIGHT_ESTIMATE_DEBOUNCE_MS = 500;
 
 /** One empty list, so a hook that must not ask keeps a stable input. */
 export const NO_HIGHLIGHT_MODEL_CANDIDATES: readonly GroupedModels[] = [];
+
+/**
+ * Seeing judges the server's frame check needs (live `HIGHLIGHT_VERIFY_MIN_VIEWERS`). With fewer,
+ * clips are still made, from the speech and the frame notes, and the pictures are not
+ * double-checked by the user's models.
+ */
+export const HIGHLIGHT_FRAME_CHECK_MIN_SEEING = 2;

@@ -821,6 +821,19 @@ describe('research, speech and job events through the gateway', () => {
     expect(roles.outside.callsTo('file.test')).toHaveLength(1);
   });
 
+  it('forwards the pieces of every chunk, and nothing numbered past the source', async () => {
+    // A 20 minute job: at most 101 chunks (one every 12 s, plus one), ten piece numbers each.
+    const end = 10_000 + (Math.ceil((20 * 60_000) / 12_000) + 1) * 10;
+    const audio = wav.toString('base64');
+    await expect(
+      raw(HIGHLIGHT_GATEWAY_PATHS.speech, { lease, seq: end - 5, audioBase64: audio }),
+    ).resolves.toMatchObject({ status: 200 });
+    await expect(
+      raw(HIGHLIGHT_GATEWAY_PATHS.speech, { lease, seq: end, audioBase64: audio }),
+    ).resolves.toMatchObject({ status: 422 });
+    expect(roles.outside.callsTo('file.test')).toHaveLength(1);
+  });
+
   it.each([
     ['pro', false],
     ['free', true],

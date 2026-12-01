@@ -1,13 +1,18 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 
+import { HighlightStudioTeaser } from '@/components/marketing/highlight-studio/highlight-studio-teaser';
 import { PricingSection } from '@/components/marketing/home/pricing-section';
 import { MarketingRequestSceneGallery } from '@/components/marketing/shared/marketing-request-scene-gallery';
 import { MarketingVideoSection } from '@/components/marketing/shared/marketing-video-section';
+import { LOCALE_REQUEST_HEADER } from '@/constants/locale-routing.constants';
 import { MarketingScenePage } from '@/enums/marketing-scene-page.enum';
 import { MarketingVideoPlacement } from '@/enums/marketing-video-placement.enum';
+import { DEFAULT_LOCALE } from '@/lib/i18n/i18n.constants';
 import { fetchPublicPricingCatalog } from '@/lib/pricing/public-pricing-api';
 import { buildRequestPublicPageMetadata } from '@/lib/seo/public-page-metadata';
 import { getSiteUrl } from '@/lib/site/site-config';
+import { isSupportedLocale } from '@/utilities/locale.utility';
 import { buildPricingJsonLd, serializeJsonLd } from '@/utilities/structured-data.utility';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -16,6 +21,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function PricingPage(): Promise<React.ReactElement> {
   const plans = await fetchPublicPricingCatalog();
+  const requestedLocale = (await headers()).get(LOCALE_REQUEST_HEADER);
+  const locale = isSupportedLocale(requestedLocale) ? requestedLocale : DEFAULT_LOCALE;
   const canonicalUrl = new URL('/pricing', getSiteUrl()).toString();
 
   return (
@@ -24,6 +31,8 @@ export default async function PricingPage(): Promise<React.ReactElement> {
         {serializeJsonLd(buildPricingJsonLd(canonicalUrl, plans ?? []))}
       </script>
       <PricingSection initialPlans={plans} standalone />
+      {/* Highlight Studio's limits are per plan; the page that explains them is linked here. */}
+      <HighlightStudioTeaser locale={locale} />
       <MarketingRequestSceneGallery page={MarketingScenePage.PRICING} />
       <MarketingVideoSection placement={MarketingVideoPlacement.PRICING} />
     </>

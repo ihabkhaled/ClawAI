@@ -12,8 +12,8 @@ import {
   liveModelChainMove,
   liveModelChainRemove,
   liveModelChainSet,
-  liveModelRefFromValue,
 } from '@/utilities/live-model-chain.utility';
+import { platformModelRefFromValue } from '@/utilities/platform-model-chain.utility';
 
 /** Edits the policy form's model chains: pick, move, remove, add (within the server's limits). */
 export function useAdminLiveModelChainActions(
@@ -38,7 +38,7 @@ export function useAdminLiveModelChainActions(
   return useMemo(
     () => ({
       setChainModel: (kind: LiveModelChainKind, index: number, value: string | null) => {
-        const ref = liveModelRefFromValue(value);
+        const ref = platformModelRefFromValue(value);
         if (ref !== null) {
           change(kind, (chain) => liveModelChainSet(chain, index, ref));
         }

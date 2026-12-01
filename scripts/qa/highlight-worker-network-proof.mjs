@@ -155,7 +155,7 @@ function buildProject(certs, secrets) {
     'live-service': appContainer('live-service', {
       entrypoint: ['sh', '-c'],
       command: [
-        'npx prisma migrate deploy >/dev/null && node prisma/seeders/live-policy.seeder.cjs && exec node dist/main.js',
+        './node_modules/.bin/prisma migrate deploy >/dev/null &&node prisma/seeders/live-policy.seeder.cjs && exec node dist/main.js',
       ],
       environment: {
         NODE_ENV: 'production',

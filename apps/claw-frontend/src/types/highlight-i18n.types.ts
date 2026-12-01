@@ -13,6 +13,7 @@ import type {
 } from '@claw/shared-types';
 
 import type { HighlightErrorMessage } from '@/enums/highlight.enum';
+import type { PluralForms } from '@/types/plugin-qa-fixes-i18n.types';
 
 /**
  * The `highlights` namespace (`lib/i18n/locales/highlights/<locale>.ts`). One file per locale, so a
@@ -41,6 +42,8 @@ export type HighlightsLocaleTranslation = {
     spentCovered: string;
     spentNothing: string;
     spentUnknown: string;
+    /** The link to the public page that explains the feature. */
+    howItWorks: string;
   };
   gate: { featureOff: string; planBlocked: string; planLink: string };
   wizard: {
@@ -61,6 +64,12 @@ export type HighlightsLocaleTranslation = {
     limitSource: string;
     limitMonthly: string;
     modelsHint: string;
+    /** Added to the hint only when the policy asks for seeing picks. */
+    modelsHintVision: string;
+    /** The plain notice when fewer than 2 picks can see images. */
+    framesNotice: string;
+    /** Added when auto-upload is on: it needs the frame check, which such picks cannot pass. */
+    framesNoticeUpload: string;
     modelsSelected: string;
     modelsVisionSelected: string;
     modelsSearch: string;
@@ -120,7 +129,9 @@ export type HighlightsLocaleTranslation = {
     loading: string;
     error: string;
     range: string;
-    sourceMinutes: string;
+    about: string;
+    /** "1 minute of video", "2 minutes of video": every plural form the language needs. */
+    sourceMinutes: PluralForms;
     renditions: string;
     approveLabel: string;
     approveHint: string;
@@ -176,6 +187,7 @@ export type HighlightsLocaleTranslation = {
     resumeError: string;
     failedTitle: string;
     partialNote: string;
+    framesNotChecked: string;
   };
   clips: {
     title: string;
@@ -225,6 +237,7 @@ export type HighlightsLocaleTranslation = {
     agreementMixed: string;
     boundaryHard: string;
     framesDisputed: string;
+    framesUnchecked: string;
     proposedBy: string;
   };
   publication: {
@@ -347,9 +360,6 @@ export type HighlightsLocaleTranslation = {
     userDailyUploadCap: string;
     visionChain: string;
     textChain: string;
-    chainConnector: string;
-    chainModel: string;
-    chainStyle: string;
     chainAdd: string;
     chainRemove: string;
     noteLabel: string;

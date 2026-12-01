@@ -447,6 +447,27 @@ Prod check 2026-11-01: Veo x3 and `chatgpt-image-latest` were lifecycle REMOVED 
 
 An Ollama model with no entry in `OLLAMA_CLOUD_MODEL_METADATA` gets its window from Ollama `POST /api/show` during sync (`<arch>.context_length`, Zod-parsed; same base URL, key and declared host as `/api/tags`). Bounded: 4 concurrent, 5 s per call, 100 calls and 30 s per sync; cached 24 h (found) / 1 h (failed); a failure leaves the window unset and never fails the sync. The table wins when present. Preset lists also read Mistral `max_context_length`, vLLM `max_model_len` and Cloudflare's `context_window` property.
 
+## Ollama vision comes from Ollama (2026-12-01)
+
+The sync stores `supportsVision` from the `capabilities` list Ollama reports, never from the model name. ollama.com
+lists it on `/api/tags`; a local Ollama only on `/api/show`, looked up within the bounds above. With no answer a new
+row is blind and a stored row keeps its value. The old name pattern stored `gemma4:31b` as blind, so no
+Ollama-connector model could see images anywhere (chat attachments, AUTO routing for image turns, Highlight judges).
+
+**After a deploy** the scheduled sync of every keyed connector runs 3 to 13 minutes after boot and then every 6 hours,
+so the flags correct themselves. To apply them at once, press Sync on the Ollama connector. Check:
+
+```sql
+select count(*), count(*) filter (where supports_vision) from connector_models
+ where provider = 'OLLAMA' and lifecycle = 'ACTIVE';
+```
+
+routing-service and chat-service read the new flags from the models snapshot after the sync.
+
+**Not changed, worth knowing:** for a custom provider whose list reports no modality (NVIDIA NIM lists ids only), the
+provider definition's "Supports vision" box applies to every model of that provider. If text-only models there show as
+seeing (for example `codegemma-7b`), check that box, untick it and sync.
+
 ## Base URLs are trimmed in one pass (2026-11-29)
 
 `src/common/utilities/trailing-slash.utility.ts` (`trimTrailingSlashes`) takes the slashes off the end of a configured base URL
@@ -460,6 +481,17 @@ keeps its own copy (services do not share code outside the `@claw/shared-*` pack
   https. `isAllowedCloudProviderUrl` uses the shared table (`packages/shared-utilities/src/network-address/`). Before this
   it knew three IPv6 prefixes and missed `100.64.0.0/10`, trailing-dot names and single-label service names.
 - **A connector's own `baseUrl`** (`ADMIN_CONNECTORS_MANAGE`) may still be private on purpose: local Ollama, llama.cpp
-  and self-hosted gateways. Only cloud metadata is refused, in every spelling, by `assertSafeRequestUrl` at request time.
-- **Gap (TD-047):** both checks read text. A public-looking name that resolves inside the network passes, and nothing
-  pins the connection. Redirects are refused (`redirect: 'error'`).
+  and self-hosted gateways. Cloud metadata is refused, in every spelling.
+- **At request time the addresses decide ([ADR-245](../13-adr/adr-245-pinned-outbound-requests.md), 2026-12-01).** Every
+  call goes through `common/utilities/http.utility.ts`:
+  - a `*_URL` host of the deployment (`OLLAMA_BASE_URL`, `ROUTING_SERVICE_URL`) or a shared constant keeps the ordinary
+    `fetch`, private addresses included;
+  - any other base is resolved once, every answer is checked, and the connection is made to a checked address
+    (`pinnedFetch`). A connector's base may be private; a name resolving to metadata is refused with nothing sent;
+  - a **provider-definition** base (while a request still goes to the definition's own host) is **public only**: the
+    runtime adapter passes `publicOnly`. A connector that overrides the base keeps the connector rule.
+    Redirects stay refused. Tests replace `outboundTransport` / `outboundResolution`
+    (`common/constants/outbound.constants.ts`, `vitest.setup.ts`); `http-pinned.utility.spec.ts` runs the real client.
+    A pinned call opens a new connection and ignores `HTTP_PROXY`.
+- The other definition links (`registerUrl`, `apiKeyUrl`, `pricingUrl`, `docsUrl`) are never fetched by a service: the
+  text check is their whole check.

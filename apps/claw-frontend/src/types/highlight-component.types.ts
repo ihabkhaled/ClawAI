@@ -142,3 +142,9 @@ export type HighlightPublicationVisibilityProps = {
   onChange: (visibility: HighlightVisibility) => void;
   t: TranslateFunction;
 };
+
+export type HighlightFramesNoticeProps = {
+  message: string;
+  /** Set only while automatic upload is on. */
+  uploadNote: string | null;
+};

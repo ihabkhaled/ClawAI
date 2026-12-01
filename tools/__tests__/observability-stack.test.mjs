@@ -229,7 +229,30 @@ const MEDIA_SCRAPES = {
   'claw-image-media': { host: 'image-service', port: 4012 },
   // Users online and model requests by app (shared meter).
   'claw-auth-clients': { host: 'auth-service', port: 4001 },
+  // Search provider health, page fetches, research runs and estimated spend.
+  'claw-research': { host: 'research-service', port: 4016 },
 };
+
+// A panel that queries a metric nobody declares is an empty panel that reads as
+// "nothing happened".
+test('every metric the research dashboard queries is declared by research-service', () => {
+  const declared = fs.readFileSync(
+    repoPath(
+      'apps/claw-research-service/src/modules/metrics/constants/research-metrics.constants.ts',
+    ),
+    'utf8',
+  );
+  const dashboard = fs.readFileSync(
+    repoPath('infra/grafana/dashboards/claw-research.json'),
+    'utf8',
+  );
+  const queried = new Set(dashboard.match(/claw_research_[a-z_]+/gu));
+  assert.ok(queried.size >= 8, 'the research dashboard queries almost nothing');
+  for (const metric of queried) {
+    const base = metric.replace(/_(?:bucket|sum|count)$/u, '');
+    assert.ok(declared.includes(`'${base}'`), `${metric} is not declared`);
+  }
+});
 
 test('Prometheus scrapes every media metrics endpoint over HTTPS with the stack CA', () => {
   const config = parse(fs.readFileSync(repoPath('infra/prometheus/prometheus.yml'), 'utf8'));

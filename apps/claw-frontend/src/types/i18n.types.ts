@@ -15,12 +15,14 @@ import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import type { FeedbackTranslation } from '@/types/i18n-feedback.types';
 import type { LiveLocaleTranslation } from '@/types/live-i18n.types';
 import type { ModelScaleLocaleTranslation } from '@/types/model-scale.types';
+import type { PlatformModelsTranslation } from '@/types/platform-models-i18n.types';
 import type { PluginImportLocaleTranslation } from '@/types/plugin-import-i18n.types';
 import type {
   PluginQaFixesLocaleTranslation,
   PluralForms,
   RawPluralForms,
 } from '@/types/plugin-qa-fixes-i18n.types';
+import type { ResearchGovernanceLocaleTranslation } from '@/types/research-governance-i18n.types';
 import type { ResearchPlatformsLocaleTranslation } from '@/types/research-platforms-i18n.types';
 
 import type { FeatureAccessTranslation } from './feature-access-i18n.types';
@@ -57,6 +59,7 @@ export type TranslationDictionary = {
    * here is a change everywhere — see `components/ui/pagination.tsx`.
    */
   featureAccess: FeatureAccessTranslation;
+  platformModels: PlatformModelsTranslation;
   workspace: { ai_action: { token_quota_exceeded: string } };
   pagination: {
     label: string;
@@ -382,6 +385,7 @@ export type TranslationDictionary = {
     workspaceWorkflows: string;
     researchProviders: string;
     researchPlatforms: string;
+    researchGovernance: string;
     researchRuns: string;
     research: string;
     workspaceInbox: string;
@@ -4734,6 +4738,7 @@ export type TranslationDictionary = {
   routerTrace: RouterTraceLocaleTranslation;
   narration: NarrationLocaleTranslation;
   researchPlatforms: ResearchPlatformsLocaleTranslation;
+  researchGovernance: ResearchGovernanceLocaleTranslation;
   pickedModel: PickedModelLocaleTranslation;
   /** The words beside a model's name in every model list: "1M context · 750B params" (ADR-234). */
   modelScale: ModelScaleLocaleTranslation;
@@ -7531,8 +7536,6 @@ export type SmartRouterAdminLocaleTranslation = {
     noModelsForProvider: string;
     role: string;
     billingModel: string;
-    deploymentId: string;
-    deploymentIdPlaceholder: string;
     attemptTimeoutMs: string;
     retries: string;
     triggers: string;
@@ -7754,6 +7757,8 @@ export type MediaUiLocaleTranslation = {
   capability: {
     listLabel: string;
     vision: string;
+    /** The visible two-word label of a model that reads images (row, chip, filter). */
+    seesImages: string;
     audioInput: string;
     videoInput: string;
     imageOutput: string;
@@ -8529,6 +8534,8 @@ export type ThreadEvidenceLocaleTranslation = {
   threadEvidenceHintBlocked: string;
   threadEvidenceStepLooking: string;
   threadEvidenceStepFound: string;
+  threadEvidenceStepQuoteMissing: string;
+  threadEvidenceStepQuoteUnverified: string;
   threadEvidenceStepEmpty: string;
   threadEvidenceStepFailed: string;
   threadEvidenceStepSpend: string;

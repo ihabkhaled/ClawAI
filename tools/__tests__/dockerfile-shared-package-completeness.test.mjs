@@ -83,7 +83,7 @@ test('every service Dockerfile builds every shared package the service declares'
 test('Threads generation runner can resolve Prisma migration engines as non-root', () => {
   const dockerfilePath = repoPath('apps/claw-thread-generation-service/Dockerfile');
   const source = readFileSync(dockerfilePath, 'utf8');
-  const nodeModulesCopy = source.indexOf('COPY --from=builder /app/node_modules ./node_modules');
+  const nodeModulesCopy = source.indexOf('COPY --from=prod-deps /app/node_modules ./node_modules');
   const enginesOwnerChange = source.indexOf(
     'RUN chown -R nestjs:nestjs /app/node_modules/@prisma/engines',
   );

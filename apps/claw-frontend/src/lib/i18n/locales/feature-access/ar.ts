@@ -169,7 +169,7 @@ export const featureAccessAr: FeatureAccessTranslation = {
       'الرفع ما زال متوقفاً في السياسة أعلاه: فعّل السماح بالرفع إلى YouTube بعد جاهزية التطبيق.',
     stepsTitle: 'خطوات الإعداد في Google Cloud',
     step1: 'أنشئ مشروعاً أو اختره في وحدة تحكم Google Cloud وفعّل YouTube Data API v3.',
-    step2: 'أعدّ شاشة موافقة OAuth وأضف نطاق الرفع إلى YouTube.',
+    step2: 'أعدّ شاشة موافقة OAuth وأضف النطاقين youtube.upload وyoutube.readonly.',
     step3: 'أنشئ عميل OAuth من نوع تطبيق ويب.',
     step4: 'أضف عنوان إعادة التوجيه الظاهر أدناه ضمن عناوين إعادة التوجيه المسموح بها.',
     step5: 'الصق معرّف العميل وسرّه هنا، وفعّل التطبيق ثم احفظ.',

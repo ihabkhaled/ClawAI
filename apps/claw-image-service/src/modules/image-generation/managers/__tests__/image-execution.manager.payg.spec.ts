@@ -19,6 +19,9 @@ import type { ComfyUIProgressAdapter } from '../../../runtime-progress/adapters/
 import type { ExecuteImageInput } from '../../types/image-generation.types';
 
 vi.mock('@common/utilities');
+vi.mock('../../utilities/provider-media-download.utility', () => ({
+  downloadProviderMedia: vi.fn(() => Promise.resolve(Buffer.alloc(8))),
+}));
 vi.mock('../../adapters/openai-image.adapter');
 vi.mock('../../adapters/gemini-image.adapter');
 vi.mock('../../adapters/stable-diffusion.adapter');
@@ -154,13 +157,9 @@ describe('ImageExecutionManager — PAYG metering (U3)', () => {
 
   it('finalizes an OpenAI image on the image it returned, since that API reports no tokens', async () => {
     const payg = meter();
-    // DALL-E answers with a URL, so the connector-config GET and the image
-    // download share this mock and are told apart by path.
-    utilities.httpGet.mockImplementation((url: string) =>
-      url.includes('/internal/connectors/config')
-        ? Promise.resolve({ provider: 'OPENAI', apiKey: 'k' })
-        : Promise.resolve(new ArrayBuffer(8)),
-    );
+    // DALL-E answers with a URL: the connector config is read through `httpGet`, the image
+    // through the pinned provider-media download (mocked above).
+    utilities.httpGet.mockResolvedValue({ provider: 'OPENAI', apiKey: 'k' });
     openai.generateWithOpenAI.mockResolvedValue({
       imageUrl: 'https://example.test/i.png',
       mimeType: 'image/png',
@@ -246,11 +245,7 @@ describe('ImageExecutionManager — PAYG metering (U3)', () => {
     [undefined, 'dall-e-3'],
   ])('dall-e-3 at quality %s reserves on %s', async (quality, priceKey) => {
     const payg = meter();
-    utilities.httpGet.mockImplementation((url: string) =>
-      url.includes('/internal/connectors/config')
-        ? Promise.resolve({ provider: 'OPENAI', apiKey: 'k' })
-        : Promise.resolve(new ArrayBuffer(8)),
-    );
+    utilities.httpGet.mockResolvedValue({ provider: 'OPENAI', apiKey: 'k' });
     openai.generateWithOpenAI.mockResolvedValue({
       imageUrl: 'https://example.test/i.png',
       mimeType: 'image/png',

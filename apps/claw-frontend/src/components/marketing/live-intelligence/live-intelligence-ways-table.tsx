@@ -1,3 +1,4 @@
+import { ScrollRegion } from '@/components/common/scroll-region';
 import type { LiveIntelligenceWaysTableProps } from '@/types/live-intelligence-marketing.types';
 
 /** Live analysis and the one-click summary compared row by row. Scrolls in its own box on a phone. */
@@ -9,7 +10,7 @@ export function LiveIntelligenceWaysTable({
   rows,
 }: LiveIntelligenceWaysTableProps): React.ReactElement {
   return (
-    <div className="editorial-comparison__table-scroll">
+    <ScrollRegion label={caption} className="editorial-comparison__table-scroll">
       <table className="editorial-comparison__table">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -29,6 +30,6 @@ export function LiveIntelligenceWaysTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollRegion>
   );
 }

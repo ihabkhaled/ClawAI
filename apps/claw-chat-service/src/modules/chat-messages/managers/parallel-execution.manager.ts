@@ -14,6 +14,7 @@ import type { PluginRef } from '../types/plugin-tools.types';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
 import { SurfaceLongIoManager } from './surface-long-io.manager';
 import { SurfacePromisedSearchManager } from './surface-promised-search.manager';
+import { searchRunFor } from '../utilities/surface-search-run.utility';
 import type { SurfacePromisedSearchRun } from '../types/surface-promised-search.types';
 import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
 import type { LongInputResult, LongLane } from '../types/long-input.types';
@@ -205,15 +206,12 @@ export class ParallelExecutionManager {
           answerHolds,
           fileIds,
           fits,
-          {
-            userId,
-            threadId,
-            request: userMessageContent,
+          // One evidence workspace for the run: lanes share its searches and limits (ADR-244).
+          searchRunFor(userId, threadId, userMessageContent, {
             researchMode: researchOptions?.mode,
-            userToken: researchOptions?.userToken ?? '',
+            userToken: researchOptions?.userToken,
             providerId: researchOptions?.providerId,
-            searches: new Map(),
-          },
+          }),
         );
       });
       // Replay the shared enricher transcript onto every lane response so the
@@ -835,9 +833,14 @@ export class ParallelExecutionManager {
     // settled by the chokepoint - finalize on success, release on a throw - so
     // nothing here has to remember to. A lane that read has none: the chokepoint
     // reserves here from the context with the notes in it.
+    // A lane with web sources may ask for one more search (ADR-244).
+    const asked =
+      readAnswer !== null || this.promisedSearch === undefined
+        ? context
+        : await this.promisedSearch.offer(context, searchRun);
     const first =
       readAnswer ??
-      (await stream(context, {
+      (await stream(asked, {
         ...laneCall,
         threadId: streamContext.threadId,
         ...(laneHold === undefined ? {} : { hold: laneHold }),
@@ -852,7 +855,7 @@ export class ParallelExecutionManager {
         ? first
         : await this.promisedSearch.finish({
             response: first,
-            context,
+            context: asked,
             run: searchRun,
             again: async (followUp) => stream(followUp, continuation()),
           });
