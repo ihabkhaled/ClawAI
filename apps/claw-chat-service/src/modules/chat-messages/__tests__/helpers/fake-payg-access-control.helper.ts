@@ -32,6 +32,7 @@ export type FakePaygAccessControl = {
   settleFeature: Mock;
   assertCanUseCritic: Mock;
   assertResearchAccess: Mock;
+  hasResearchAccess: Mock;
   resolveOutputCeiling: Mock;
   admitLabCall: Mock;
   assertCanUseLabModel: Mock;
@@ -119,6 +120,7 @@ export function createFakePaygAccessControl(
     settleFeature: vi.fn(async () => {}),
     assertCanUseCritic: vi.fn(async () => {}),
     assertResearchAccess: vi.fn(async () => {}),
+    hasResearchAccess: vi.fn(async () => true),
     // null = no quota ceiling, which is what an unlimited/admin entitlement
     // resolves to. A test that wants the clamp asserts on it explicitly.
     resolveOutputCeiling: vi.fn(async () => null),

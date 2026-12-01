@@ -1,4 +1,5 @@
 import { OLLAMA_TOOL_RESULT_MAX_CHARS } from '../constants/agentic-loop.constants';
+import { CRAWLED_PAGE_UNNUMBERED_NOTE } from '../constants/ollama-cloud-tools.constants';
 import { WEB_SOURCE_UNTRUSTED_INSTRUCTION } from '../constants/research-grounding.constants';
 import {
   WEB_CRAWLED_PAGE_TOOL_RESULT_HEADER,
@@ -82,10 +83,21 @@ export function fenceWebFetchToolResult(page: WebPageToolResultInput): string {
   );
 }
 
-/** A `get_crawled_page` tool result: a page this turn already crawled, fenced like any other web page. */
+/**
+ * A `get_crawled_page` tool result: a page this turn already crawled, fenced like any other web page. It carries the
+ * page's number among the turn's sources. Every page once came back as n="1", so a model that read the third page
+ * cited [1], which links to the first (2026-12-01). A page with no number says so and gets n="0".
+ */
 export function fenceCrawledPageToolResult(page: WebPageToolResultInput): string {
-  return withHeader(WEB_CRAWLED_PAGE_TOOL_RESULT_HEADER, (room) =>
-    fenceWebSources([{ n: 1, url: page.url, title: page.title, text: page.content }], room),
+  const header =
+    page.citationNumber === undefined
+      ? `${WEB_CRAWLED_PAGE_TOOL_RESULT_HEADER} ${CRAWLED_PAGE_UNNUMBERED_NOTE}`
+      : WEB_CRAWLED_PAGE_TOOL_RESULT_HEADER;
+  return withHeader(header, (room) =>
+    fenceWebSources(
+      [{ n: page.citationNumber ?? 0, url: page.url, title: page.title, text: page.content }],
+      room,
+    ),
   );
 }
 

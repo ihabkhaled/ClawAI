@@ -6,6 +6,7 @@ import type { QualityCheckManager } from '../managers/quality-check.manager';
 import type { JudgeRefereeManager } from '../managers/judge-referee.manager';
 import type { ChatStreamService } from '../services/chat-stream.service';
 import type { LocalModelSelectionService } from '../services/local-model-selection.service';
+import { MODEL_TOOL_MAX_WEB_SEARCHES_PER_ANSWER } from '../constants/model-research.constants';
 import type { AccessControlService } from '../services/access-control.service';
 import type { AssembledContext } from '../types/context.types';
 import type { AttemptRecord } from '../types/fallback-executor.types';
@@ -2320,30 +2321,31 @@ describe('ChatExecutionManager', () => {
       });
       const context = makeContext('infinite-loop scenario');
       // Each /api/chat turn returns a tool_call; the matching /api/web_search
-      // returns an empty result. With OLLAMA_TOOL_LOOP_MAX_ITERATIONS=10 and
-      // (chat + tool) per turn we expect 1 (config) + 10 (chat) + 10 (tool)
-      // + 1 (graceful wrap-up POST) = 22 calls.
+      // returns an empty result. One answer gets at most
+      // MODEL_TOOL_MAX_WEB_SEARCHES_PER_ANSWER searches (ADR-244 amendment), so
+      // only the first turns reach the search endpoint.
       for (let i = 0; i < 10; i += 1) {
-        httpRequest
-          .mockResolvedValueOnce({
-            ok: true,
-            status: 200,
-            data: {
-              model: 'deepseek-v4-pro',
-              message: {
-                role: 'assistant',
-                content: '',
-                tool_calls: [
-                  {
-                    id: `t-${String(i)}`,
-                    function: { name: 'web_search', arguments: { query: 'loop' } },
-                  },
-                ],
-              },
-              done: false,
+        httpRequest.mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          data: {
+            model: 'deepseek-v4-pro',
+            message: {
+              role: 'assistant',
+              content: '',
+              tool_calls: [
+                {
+                  id: `t-${String(i)}`,
+                  function: { name: 'web_search', arguments: { query: 'loop' } },
+                },
+              ],
             },
-          })
-          .mockResolvedValueOnce({ ok: true, status: 200, data: { results: [] } });
+            done: false,
+          },
+        });
+        if (i < MODEL_TOOL_MAX_WEB_SEARCHES_PER_ANSWER) {
+          httpRequest.mockResolvedValueOnce({ ok: true, status: 200, data: { results: [] } });
+        }
       }
       // Graceful wrap-up — final tool-less POST that synthesizes an answer.
       httpRequest.mockResolvedValueOnce({
@@ -2395,8 +2397,8 @@ describe('ChatExecutionManager', () => {
       const lastMessage = wrapUpCall.body.messages.at(-1);
       expect(lastMessage?.role).toBe('system');
       expect(lastMessage?.content).toContain('maximum allowed research budget');
-      // 10 (chat) + 10 (web_search) + 1 (wrap-up) = 21 calls
-      expect(httpRequest).toHaveBeenCalledTimes(21);
+      // 10 (chat) + 4 (web_search) + 1 (wrap-up) = 15 calls
+      expect(httpRequest).toHaveBeenCalledTimes(15);
     });
   });
 

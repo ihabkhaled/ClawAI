@@ -57,10 +57,12 @@ import {
 } from '../utilities/highlight-speech-piece.utility';
 import {
   toHighlightFailedCostRows,
+  toHighlightOutcomeCostRows,
   toHighlightTranscribeResult,
 } from '../utilities/highlight-transcribe-result.utility';
 import { trimHighlightOverlap } from '../utilities/highlight-transcript-stitch.utility';
 import { HighlightAssetManager } from './highlight-asset.manager';
+import { HighlightWordTimingManager } from './highlight-word-timing.manager';
 
 /**
  * One TRANSCRIBE chunk of at most 29 seconds, cut at the pauses SCAN measured, and sent to
@@ -77,6 +79,7 @@ export class HighlightTranscribeManager {
     private readonly files: HighlightAnalysisFilesAdapter,
     private readonly client: HighlightTranscriptionClient,
     private readonly repository: HighlightAnalysisRepository,
+    private readonly wordTiming: HighlightWordTimingManager,
   ) {}
 
   /** No unit for a source with no audio track. */
@@ -108,7 +111,15 @@ export class HighlightTranscribeManager {
       };
     }
     const isLastTry = unit.attempts >= HIGHLIGHT_MAX_UNIT_ATTEMPTS;
-    return this.transcribe(ctx.job.id, chunk, wav, isLastTry, signal);
+    const outcome = await this.transcribe(ctx.job.id, chunk, wav, isLastTry, signal);
+    // Exact times for the inner full stops, from the same pieces' audio. Never changes the text.
+    return this.wordTiming.timed(
+      ctx.policy,
+      ctx.job.id,
+      this.piecesOf(chunk, wav),
+      outcome,
+      signal,
+    );
   }
 
   /** The rows (stitched to their neighbours) and the platform's cost, in the unit's commit. */
@@ -311,7 +322,13 @@ export class HighlightTranscribeManager {
   ): Promise<HighlightTranscriptionOutcome> {
     const started = Date.now();
     const requestId = `${HIGHLIGHT_STT_REQUEST_PREFIX}:${jobId}:${String(piece.seq)}`;
-    const outcome = await this.client.transcribe(piece.wav, requestId, signal);
+    const outcome = await this.client.transcribe(piece.wav, requestId, signal, (late) => {
+      // The unit stopped waiting, but the call was sent and is paid for.
+      void this.book(
+        jobId,
+        toHighlightOutcomeCostRows(jobId, piece.seq, late, Date.now() - started),
+      );
+    });
     await this.book(
       jobId,
       toHighlightFailedCostRows(jobId, piece.seq, outcome, Date.now() - started),

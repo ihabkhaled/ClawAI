@@ -446,6 +446,8 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     featureEnabled: 'استودیوی برگزیده‌ها روشن است',
     killSwitch: 'توقف اضطراری: بستن کار تازه و توقف کارهای جاری',
     uploadsEnabled: 'اجازهٔ بارگذاری در YouTube',
+    wordTimingEnabled:
+      'زمان‌بندی دقیق پایان جمله‌ها در ویدیوهای انگلیسی (از پردازنده سرور استفاده می‌کند، بدون درخواست اضافی از ارائه‌دهنده)',
     deniedPlatforms: 'سکوهای مسدود',
     deniedPlatformsHint: 'نام سکوها را با ویرگول جدا کنید.',
     plansTitle: 'طرح‌ها',

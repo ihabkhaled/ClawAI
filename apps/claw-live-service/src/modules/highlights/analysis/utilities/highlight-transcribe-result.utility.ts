@@ -48,9 +48,27 @@ export function toHighlightFailedCostRows(
     seconds: Math.max(0, Math.ceil(attempt.durationSeconds)),
     latencyMs: Math.max(0, Math.round(latencyMs)),
     succeeded: false,
+    estimated: attempt.estimated ?? false,
     inputTokens: attempt.inputTokens,
     outputTokens: attempt.outputTokens,
   }));
+}
+
+/**
+ * Every cost row of one answer, the transcript's included: for whoever must book an answer nobody
+ * will use, because the one that asked has stopped waiting.
+ */
+export function toHighlightOutcomeCostRows(
+  jobId: string,
+  seq: number,
+  outcome: HighlightTranscriptionOutcome,
+  latencyMs: number,
+): HighlightSpeechCostRow[] {
+  const failed = toHighlightFailedCostRows(jobId, seq, outcome, latencyMs);
+  if (outcome.kind !== HighlightTranscriptionOutcomeKind.OK) return failed;
+  const chunk = { seq, startMs: 0, endMs: 0 };
+  const heard = toHighlightTranscribeResult(jobId, chunk, outcome.reply, latencyMs, null);
+  return [...failed, { ...heard.cost, succeeded: true }];
 }
 
 /**

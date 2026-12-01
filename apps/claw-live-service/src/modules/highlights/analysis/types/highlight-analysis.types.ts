@@ -11,7 +11,10 @@ import type {
   TranscribeFailedAttempt,
   TranscribeReply,
 } from '../../../processing/types/processing.types';
-import type { HighlightPause } from '../../contracts/types/highlight-speech.types';
+import type {
+  HighlightPause,
+  HighlightWordStop,
+} from '../../contracts/types/highlight-speech.types';
 
 export type HighlightTimeRange = {
   startMs: number;
@@ -45,6 +48,8 @@ export type HighlightTranscriptionCost = {
 export type HighlightSpeechCostRow = HighlightTranscriptionCost & {
   /** False for a billed call that gave no transcript. */
   succeeded: boolean;
+  /** A bounded estimate of a call that never answered. */
+  estimated?: boolean;
   inputTokens?: number | null;
   outputTokens?: number | null;
 };
@@ -57,6 +62,8 @@ export type HighlightTranscribedPiece = HighlightAudioChunk & {
   isLyric: boolean;
   /** Measured in the chunk's own audio; null when it could not be read. */
   pauses: HighlightPause[] | null;
+  /** Inner full stops timed by forced alignment (ADR-247); absent when not aligned. */
+  wordStops?: HighlightWordStop[];
   cost: HighlightTranscriptionCost;
 };
 
@@ -81,6 +88,8 @@ export type HighlightSegmentRow = HighlightTimeRange & {
   text: string;
   /** The stored Json of the measured pauses. */
   pauses?: unknown;
+  /** The stored Json of the aligned full stops. */
+  wordStops?: unknown;
 };
 
 /** The samples of a 16-bit PCM WAV. */

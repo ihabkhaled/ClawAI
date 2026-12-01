@@ -53,7 +53,9 @@ export class ResearchCostEntryRepository {
         platformCalls: entry.platformCalls,
         pageFetches: entry.pageFetches,
         pageExtracts: entry.pageExtracts,
-        costMicroUsd: BigInt(entry.costMicroUsd),
+        mediaSeconds: entry.mediaSeconds,
+        // Added, not set: the claim comparison books its model cost on this row while it runs.
+        costMicroUsd: { increment: BigInt(entry.costMicroUsd) },
         heldMicroUsd: BigInt(0),
         completedAt: entry.completedAt,
         ...(entry.releaseDeep ? { deep: false } : {}),
@@ -68,6 +70,7 @@ export class ResearchCostEntryRepository {
       platformCalls: entry.platformCalls,
       pageFetches: entry.pageFetches,
       pageExtracts: entry.pageExtracts,
+      mediaSeconds: entry.mediaSeconds,
     };
     await this.prisma.researchCostEntry.upsert({
       where: { ledgerKey: entry.ledgerKey },
@@ -85,6 +88,7 @@ export class ResearchCostEntryRepository {
         platformCalls: { increment: counts.platformCalls },
         pageFetches: { increment: counts.pageFetches },
         pageExtracts: { increment: counts.pageExtracts },
+        mediaSeconds: { increment: counts.mediaSeconds },
         costMicroUsd: { increment: BigInt(entry.costMicroUsd) },
       },
     });

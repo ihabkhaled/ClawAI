@@ -86,6 +86,7 @@ import {
   ownerProofTexts,
   readResearchRequests,
   scrubResearchQuery,
+  sharedAttachmentTexts,
   sharedSourceTexts,
 } from '../utilities/model-research-queries.utility';
 import { ResearchWorkspace } from '../utilities/research-workspace';
@@ -318,6 +319,7 @@ export class GenerationPipelineManager {
         ...evidenceItemTexts(evidence.bundle),
         ...sharedSourceTexts(job.sourceSnapshot),
       ],
+      privateTexts: sharedAttachmentTexts(job.sourceSnapshot),
     });
   }
 

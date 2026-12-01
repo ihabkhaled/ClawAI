@@ -53,7 +53,9 @@ export const highlightConnectorConfigSchema = z.object({
 });
 
 export const highlightOpenAiReplySchema = z.object({
-  choices: z.array(z.object({ message: z.object({ content: z.string().nullable() }) })).min(1),
+  // Gemini sends a message with no `content` key when the whole budget went to thinking: the call
+  // was billed, so it must still be read and priced.
+  choices: z.array(z.object({ message: z.object({ content: z.string().nullish() }) })).min(1),
   usage: z
     .object({ prompt_tokens: tokenCount.optional(), completion_tokens: tokenCount.optional() })
     .nullish(),

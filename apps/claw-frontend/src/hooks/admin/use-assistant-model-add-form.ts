@@ -15,10 +15,10 @@ import { useSmartRouterSelectableDeployments } from './use-smart-router-selectab
 /** Local form state for adding one assistant-model candidate. Same picker
  * discipline as the chain form: the model is chosen from the real catalog, so
  * a name that does not exist cannot be configured. */
-export function useAssistantModelAddForm(): UseAssistantModelAddFormResult {
-  const [provider, setProvider] = useState<RouterProvider>(
-    SMART_ROUTER_ENTRY_FORM_DEFAULTS.provider,
-  );
+export function useAssistantModelAddForm(
+  initialProvider: RouterProvider = SMART_ROUTER_ENTRY_FORM_DEFAULTS.provider,
+): UseAssistantModelAddFormResult {
+  const [provider, setProvider] = useState<RouterProvider>(initialProvider);
   const [modelAlias, setModelAlias] = useState('');
   const [deploymentId, setDeploymentId] = useState('');
   const { deployments } = useSmartRouterSelectableDeployments();
@@ -58,10 +58,10 @@ export function useAssistantModelAddForm(): UseAssistantModelAddFormResult {
   }, [deploymentId, modelAlias, provider]);
 
   const reset = useCallback((): void => {
-    setProvider(SMART_ROUTER_ENTRY_FORM_DEFAULTS.provider);
+    setProvider(initialProvider);
     setModelAlias('');
     setDeploymentId('');
-  }, []);
+  }, [initialProvider]);
 
   return {
     provider,

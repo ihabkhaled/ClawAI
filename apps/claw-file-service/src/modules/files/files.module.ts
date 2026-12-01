@@ -25,12 +25,24 @@ import { TranscriptionReadManager } from './managers/transcription-read.manager'
 import { TranscriptionReadService } from './services/transcription-read.service';
 import { TranscriptionChunkManager } from './managers/transcription-chunk.manager';
 import { TranscriptionChunkService } from './services/transcription-chunk.service';
+import { TranscriptionMediaManager } from './managers/transcription-media.manager';
+import { TranscriptionMediaService } from './services/transcription-media.service';
+import { FilesMediaInternalController } from './controllers/files-media-internal.controller';
 import { TranscriptionRateClient } from './clients/transcription-rate.client';
 import { TranscriptionCostManager } from './managers/transcription-cost.manager';
 import { TranscriptionPlatformCostRepository } from './repositories/transcription-platform-cost.repository';
+import { TranscriptionCostsAdminController } from './controllers/transcription-costs-admin.controller';
+import { TranscriptionCostReportService } from './services/transcription-cost-report.service';
 
 @Module({
-  controllers: [FilesController, FileArchiveController, FilesInternalController],
+  controllers: [
+    // Before FilesController, so none of its `:id` routes can shadow the admin path.
+    TranscriptionCostsAdminController,
+    FilesController,
+    FileArchiveController,
+    FilesInternalController,
+    FilesMediaInternalController,
+  ],
   providers: [
     FilesService,
     ArchiveEntriesService,
@@ -67,10 +79,14 @@ import { TranscriptionPlatformCostRepository } from './repositories/transcriptio
     TranscriptionReadService,
     TranscriptionChunkManager,
     TranscriptionChunkService,
+    // ADR-251 - a recording a user linked in research, platform-paid.
+    TranscriptionMediaManager,
+    TranscriptionMediaService,
     TranscriptionRateClient,
     // What the platform pays for a call no user is charged for.
     TranscriptionCostManager,
     TranscriptionPlatformCostRepository,
+    TranscriptionCostReportService,
   ],
   exports: [FilesService, FilesRepository, FileChunksRepository],
 })

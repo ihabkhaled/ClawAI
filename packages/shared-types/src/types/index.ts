@@ -202,6 +202,7 @@ export type {
   HighlightPolicyNumberKey,
   HighlightPolicyAddedNumberKey,
   HighlightPolicyAddedSettings,
+  HighlightPolicyAddedSwitches,
   HighlightPolicySettings,
 } from './highlight-policy.type';
 export type {

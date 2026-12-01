@@ -2,7 +2,10 @@ import {
   buildGetCrawledPageToolDefinition,
   executeGetCrawledPage,
 } from '../utilities/crawl-retrieval-tool.utility';
-import { TOOL_GET_CRAWLED_PAGE } from '../constants/ollama-cloud-tools.constants';
+import {
+  CRAWLED_PAGE_UNNUMBERED_NOTE,
+  TOOL_GET_CRAWLED_PAGE,
+} from '../constants/ollama-cloud-tools.constants';
 import { OLLAMA_TOOL_RESULT_MAX_CHARS } from '../constants/agentic-loop.constants';
 import type { CrawlRetrievalContext } from '../types/crawl-retrieval.types';
 import type { OllamaCloudToolCall } from '../types/ollama-cloud-tool.types';
@@ -11,7 +14,12 @@ function buildRetrieval(): CrawlRetrievalContext {
   return {
     pages: [
       { url: 'https://example.com/', title: 'Home', content: 'Homepage content' },
-      { url: 'https://example.com/about', title: 'About', content: 'About page content' },
+      {
+        url: 'https://example.com/about',
+        title: 'About',
+        content: 'About page content',
+        citationNumber: 2,
+      },
     ],
   };
 }
@@ -44,8 +52,17 @@ describe('executeGetCrawledPage', () => {
 
     expect(result).toContain('Web content arrives inside <web_source');
     expect(result).toContain(
-      '<web_source n="1" url="https://example.com/about" trust="untrusted">\nTitle: About\nAbout page content\n</web_source>',
+      '<web_source n="2" url="https://example.com/about" trust="untrusted">\nTitle: About\nAbout page content\n</web_source>',
     );
+    expect(result).not.toContain(CRAWLED_PAGE_UNNUMBERED_NOTE);
+  });
+
+  // 2026-12-01: every page came back as n="1", so a model that read page 2 cited [1], which links to page 1.
+  it('gives a page that is not one of the numbered sources no number to cite', () => {
+    const result = executeGetCrawledPage(buildCall('https://example.com/'), buildRetrieval());
+
+    expect(result).toContain('<web_source n="0" url="https://example.com/"');
+    expect(result).toContain(CRAWLED_PAGE_UNNUMBERED_NOTE);
   });
 
   it('returns an error naming the available URLs when the URL was not crawled', () => {

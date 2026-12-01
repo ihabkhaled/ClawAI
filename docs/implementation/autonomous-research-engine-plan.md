@@ -11,7 +11,7 @@ any-language matching. B5 ([ADR-243](../13-adr/adr-243-research-validation-and-m
 deployed): deterministic source scores with reasons, copy grouping, claim statuses with verbatim quotes, disagreement
 and copy notes in the bundle warnings, a claim graph and timeline, a citation-verify route and a fact-check query
 inside the depth budget (§9). B6 in part: caption files a read page itself publishes (VTT/SRT, timed claims) and a
-cross-site frontier inside the page budget; **speech-to-text is not built** (§9, owner decision). Video research reads
+cross-site frontier inside the page budget; speech-to-text for media the user links ([ADR-251](../13-adr/adr-251-research-transcribes-only-media-the-user-linked.md), 2026-12-01, not deployed; §9). Video research reads
 public watch pages and published caption files only: YouTube's robots.txt disallows `/api/` (captions), so research
 never asks YouTube for captions (§6). Source: the owner's brief "ClawAI — Advanced
 Autonomous Research & Intelligence Engine" plus "a 3-model harness". Intake per
@@ -183,18 +183,18 @@ flag with a measured before/after.
 
 ## 9. B5 and B6 status (2026-12-01, [ADR-243](../13-adr/adr-243-research-validation-and-media.md), not deployed)
 
-| Plan item                        | State    | Where / note                                                                                     |
-| -------------------------------- | -------- | ------------------------------------------------------------------------------------------------ |
-| Source scoring                   | done     | `modules/validation/utilities/source-score.utility.ts`; score always with reasons                |
-| Syndication clustering           | done     | 5-word shingle containment plus content hash (not simhash: boilerplate moves a simhash far)      |
-| Contradiction queries            | done     | one "fact check" query inside the depth budget (free slot from L2, last slot from L3)            |
-| Evidence statuses on claims      | done     | figure claims only; a status is about the figure, never about whether the statement is true      |
-| Claim graph, timeline            | done     | `research_claims`, `research_claim_evidence`; `bundle.validation`. Entities/relations: not built |
-| Citation verification            | done     | quotes checked by construction; `POST /internal/research/citations/verify` for consumers         |
-| Reaches the answer               | done     | warning notes (chat prints them); whole bundle (thread authors). No chat-side change             |
-| Captions with timestamps         | done     | page-published VTT/SRT only, ≤ 2 per run, from L2; YouTube never                                 |
-| Cross-site frontier, hash dedupe | done     | a quarter of the L3+ page budget; action/token links refused. `SITE_CRAWL` dedupe: not changed   |
-| Speech-to-text fallback          | not done | needs a transcription seam that takes a media URL, a cost cap and an owner decision (§6)         |
+| Plan item                        | State | Where / note                                                                                                |
+| -------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------- |
+| Source scoring                   | done  | `modules/validation/utilities/source-score.utility.ts`; score always with reasons                           |
+| Syndication clustering           | done  | 5-word shingle containment plus content hash (not simhash: boilerplate moves a simhash far)                 |
+| Contradiction queries            | done  | one "fact check" query inside the depth budget (free slot from L2, last slot from L3)                       |
+| Evidence statuses on claims      | done  | figure claims only; a status is about the figure, never about whether the statement is true                 |
+| Claim graph, timeline            | done  | `research_claims`, `research_claim_evidence`; `bundle.validation`. Entities/relations: not built            |
+| Citation verification            | done  | quotes checked by construction; `POST /internal/research/citations/verify` for consumers                    |
+| Reaches the answer               | done  | warning notes (chat prints them); whole bundle (thread authors). No chat-side change                        |
+| Captions with timestamps         | done  | page-published VTT/SRT only, ≤ 2 per run, from L2; YouTube never                                            |
+| Cross-site frontier, hash dedupe | done  | a quarter of the L3+ page budget; action/token links refused. `SITE_CRAWL` dedupe: not changed              |
+| Speech-to-text fallback          | done  | only media the user links, platform-paid, hard caps, per-plan minutes (ADR-251). Never media research found |
 
 Measured (local, 2026-12-01). Offline replay of the new code over 150 earlier local runs (the old pipeline's own
 bundles, 1,672 sources): **25 runs (17 %) delivered 34 copies as separate sources**, now counted once; spot checks of the
@@ -222,8 +222,8 @@ evidence and show statuses; thread-generation `validateCitations` may call the v
 - Owner action: add an API key to the Ollama Web Search provider (local and production).
 - Public page (rule 66): `/features/narrated-research-and-web-crawling` was updated on 2026-11-30 for ADR-226 and
   ADR-239, and on 2026-12-01 for ADR-243 within its limits ([claim map](../features/research-engine/marketing-screenshots.md)).
-  It describes model-requested research (ADR-244) within its limits and says nothing about speech-to-text for web
-  media. Live headless check still to run: `scripts/qa/live-research-page.mjs`.
+  It describes model-requested research (ADR-244) within its limits and says nothing about speech-to-text of
+  linked media (ADR-251; not added to the page in that change). Live headless check still to run: `scripts/qa/live-research-page.mjs`.
 
 ## B8 status: admin and observability (2026-12-01, ADR-248, not deployed)
 
@@ -235,6 +235,18 @@ Not done, stated plainly: the 100-1,000+ query form of L4-L5 (needs an asynchron
 10 and 14 query depth rows), media-minute and model-token budgets (research-service calls no transcription and no
 model), the monthly search-spend cap of §8.3 per provider, and the plan §8.2 absorption of council model calls into
 the money budget (the ledger counts research-service calls only).
+
+## B10 status: very large research as a background job (2026-12-01, ADR-253, not deployed)
+
+Done: a job a user starts explicitly, off by default and never on Free; per-plan monthly jobs and per-job caps up to
+1,000 searches, 300 pages and 180 minutes; platform caps (concurrency, queue, jobs a day, optional money budget);
+resumable leases, cancel, progress, paced free-provider searches (never SerpAPI); the result is a normal research
+run and evidence bundle, usable in a new chat through that chat's research memory. See
+[ADR-253](../13-adr/adr-253-very-large-research-is-a-bounded-background-job.md).
+
+Not done: model-written query plans and a written report, official platform APIs and captions inside jobs, attaching
+a whole bundle to a chat message or a Thread job, a finish notification, media-minute budgets. The public page for
+the research flagship (rule 66) is due in the change that switches jobs on for a plan.
 
 ## B9 status: evaluation and load (2026-12-01, local only)
 
@@ -298,7 +310,9 @@ p95. No step reached a limit, so this shows no capacity ceiling.
 
 1. A SerpAPI failure says only `HTTP 429` (`PROVIDER_RATE_LIMITED`): the response body is not read, so a rate limit
    and a used-up quota look the same.
-2. A researched answer can carry no `[n]` at all (2 of 25).
+2. A researched answer can carry no `[n]` at all (2 of 25). Addressed 2026-12-01 (ADR-133 amendment): the citation
+   rule now says where the number goes. Same prompts, `gpt-oss:20b`: 19 of 22 cited before, 21 of 21 after. It is a
+   prompt rule, so a model can still miss it (1 of 6 Compare lanes did).
 3. `/research/fetch` answered `FETCH_FAILED` for two PDFs that a plain request gets.
 4. A researched turn costs about 30k input tokens. The local Pro daily quota (500,000) ran out after 14 researched and
    13 direct answers with their grading, and the local Free daily quota (20,000) is below one researched answer. Check

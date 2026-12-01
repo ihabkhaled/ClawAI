@@ -8,7 +8,11 @@ export class LeaseLostError extends Error {
 
 /** A platform-paid model call produced nothing usable. A code, never provider text. */
 export class LiveModelError extends Error {
-  constructor(readonly code: string) {
+  /** @param costMicroUsd what the platform paid the attempts that were billed and answered nothing. */
+  constructor(
+    readonly code: string,
+    readonly costMicroUsd = 0,
+  ) {
     super(code);
     this.name = 'LiveModelError';
   }

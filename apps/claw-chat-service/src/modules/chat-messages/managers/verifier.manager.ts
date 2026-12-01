@@ -146,7 +146,7 @@ export class VerifierManager {
       const { bundle, request } = withRunWorkspace(
         await this.buildSharedBundle(userId, threadId, enrichment, fileIds),
         userId,
-        research,
+        { ...research, transcript: enrichment.transcript },
       );
       const { draft, checkResult } = await this.draftAndCheck(
         threadId,

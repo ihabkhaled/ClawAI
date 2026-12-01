@@ -20,6 +20,9 @@ export const researchGovernanceEn: ResearchGovernanceLocaleTranslation = {
       'What one research run may do at each level. Levels 4 and 5 are the deep levels: each such run counts against the monthly deep runs of the plan.',
     level5: 'Allow level 5',
     level5Hint: 'Off by default. While off, level 5 runs as level 4 for everyone, admins included.',
+    speech: 'Transcribe linked audio and video',
+    speechHint:
+      'When a user links an audio or video file, research may read it with speech to text. You pay for it, the user is not charged. Limits: 10 minutes and 20 MB per file, $0.15 per file and $1 per day for everyone together, and the minutes of the plan above.',
     fallback: 'Deepest level for a plan with no limits below',
     queries: 'Queries',
     pages: 'Pages',
@@ -33,6 +36,7 @@ export const researchGovernanceEn: ResearchGovernanceLocaleTranslation = {
     platform: 'Platform API call (USD)',
     fetch: 'Page fetch (USD)',
     extract: 'Page extraction (USD)',
+    claimCheckDailyCap: 'Source comparison model: daily platform limit (USD, 0 = off)',
   },
   plans: {
     title: 'Limits per plan',
@@ -40,6 +44,7 @@ export const researchGovernanceEn: ResearchGovernanceLocaleTranslation = {
       'Deepest level, deep runs per user each month, and an optional monthly research budget per user. Once a budget is spent, that user gets quick lookups only until the next month. A research turn can use one run per round.',
     maxDepth: 'Deepest level',
     deepRuns: 'Deep runs per month',
+    mediaMinutes: 'Linked media minutes per month',
     budget: 'Budget per month (USD, empty = none)',
     remove: 'Remove the limits of {plan}',
     add: 'Add a plan',

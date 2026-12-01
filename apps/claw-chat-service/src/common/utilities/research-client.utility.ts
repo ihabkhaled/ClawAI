@@ -53,6 +53,9 @@ export async function runResearch(
         maxPages: request.maxPages,
         render: request.render,
         searchQuery: request.searchQuery,
+        ...(request.userMediaUrls === undefined || request.userMediaUrls.length === 0
+          ? {}
+          : { userMediaUrls: request.userMediaUrls }),
         ...researchEngineFields(request),
       },
       timeoutMs:

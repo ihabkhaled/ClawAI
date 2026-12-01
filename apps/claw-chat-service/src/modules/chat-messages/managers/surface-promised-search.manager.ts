@@ -15,6 +15,7 @@ import {
 import { AccessControlService } from '../services/access-control.service';
 import type { AssembledContext } from '../types/context.types';
 import type { LlmResponse } from '../types/execution.types';
+import type { ResearchSource } from '../types/research-enricher.types';
 import type { PendingSearch } from '../types/search-continuation.types';
 import type {
   PromisedSearchFollowUp,
@@ -30,7 +31,10 @@ import {
   withoutResearchRequest,
   withResearchAbility,
 } from '../utilities/model-research-request.utility';
-import { injectResearchEvidenceIntoContext } from '../utilities/research-prompt.utility';
+import {
+  highestCitableSourceNumber,
+  injectResearchEvidenceIntoContext,
+} from '../utilities/research-prompt.utility';
 import { ResearchEnricherManager } from './research-enricher.manager';
 import { SearchContinuationManager } from './search-continuation.manager';
 
@@ -104,7 +108,7 @@ export class SurfacePromisedSearchManager {
       return refused(SEARCH_CONTINUATION_NOTE_OFF);
     }
     const query = vettedRequestQuery(pending.query, run.request, answered, response);
-    const search = query === null ? null : this.searchOnce(run, query);
+    const search = query === null ? null : this.searchOnce(run, query, answered);
     if (search === null) {
       this.logger.warn(`followUp: research request not searched for thread ${run.threadId}`);
       return refused(MODEL_RESEARCH_NOTE_LIMIT);
@@ -136,7 +140,11 @@ export class SurfacePromisedSearchManager {
    * The evidence block for `query` from the run's shared workspace: empty when nothing was found or the search failed.
    * Null when a new search is past the run's limit or window.
    */
-  private searchOnce(run: SurfacePromisedSearchRun, query: string): Promise<string> | null {
+  private searchOnce(
+    run: SurfacePromisedSearchRun,
+    query: string,
+    answered: AssembledContext,
+  ): Promise<string> | null {
     const key = query.trim().toLowerCase();
     const running = run.searches.get(key);
     if (running !== undefined) {
@@ -152,18 +160,50 @@ export class SurfacePromisedSearchManager {
     }
     budget.searches += 1;
     budget.firstSearchAtMs ??= now;
-    const search = this.search(run, query);
+    const search = this.search(run, query, answered);
     run.searches.set(key, search);
     return search;
   }
 
-  private async search(run: SurfacePromisedSearchRun, query: string): Promise<string> {
+  /**
+   * The new sources are numbered after every source the model already has, and join the run's source list in that
+   * order. Numbered from 1 again, a [1] in the answer named two pages and the list never showed the new ones.
+   */
+  private numberAfter(
+    run: SurfacePromisedSearchRun,
+    answered: AssembledContext,
+    sources: readonly ResearchSource[],
+  ): number {
+    const listed = run.transcript?.sources;
+    const first =
+      Math.max(
+        highestCitableSourceNumber(answered),
+        run.lastSourceNumber ?? 0,
+        listed?.length ?? 0,
+      ) + 1;
+    run.lastSourceNumber = first + sources.length - 1;
+    listed?.push(
+      ...sources.map(({ title, url, snippet }) => ({
+        title,
+        url,
+        ...(snippet === undefined ? {} : { snippet }),
+      })),
+    );
+    return first;
+  }
+
+  private async search(
+    run: SurfacePromisedSearchRun,
+    query: string,
+    answered: AssembledContext,
+  ): Promise<string> {
     try {
       const result = await this.enricher.enrich({
         mode: ResearchMode.SEARCH_FETCH,
         query,
         userAuthHeader: `Bearer ${run.userToken}`,
         threadId: run.threadId,
+        numberSources: (sources) => this.numberAfter(run, answered, sources),
         ...(run.providerId === undefined ? {} : { providerId: run.providerId }),
       });
       return result.sources.length === 0 ? '' : result.evidence;

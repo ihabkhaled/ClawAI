@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { HIGHLIGHT_OBSERVATION_MAX_EVENTS } from '../../contracts/constants/highlight-schema.constants';
 import { highlightObservationEventSchema } from '../../contracts/schemas/highlight-observation-event.schema';
 import { highlightPausesSchema } from '../../contracts/schemas/highlight-pause.schema';
+import { highlightWordStopsSchema } from '../../contracts/schemas/highlight-word-stop.schema';
 import { HIGHLIGHT_STT_PIECES_PER_CHUNK } from '../constants/highlight-analysis.constants';
 
 // The Json this package stores in unit inputs, unit results and signal buckets, read back with the
@@ -47,6 +48,8 @@ const highlightTranscribedPieceSchema = highlightAudioChunkSchema.extend({
   isLyric: z.boolean(),
   // A unit result stored before pauses were measured has none.
   pauses: highlightPausesSchema.nullable().default(null),
+  // Present only on a piece whose inner full stops were aligned.
+  wordStops: highlightWordStopsSchema.optional(),
   cost: z.object({
     key: z.string().min(1).max(200),
     provider: z.string().max(64),

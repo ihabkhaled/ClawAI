@@ -1,5 +1,7 @@
 import type { Response } from 'express';
 
+import type { HighlightReplyDelivery } from '../types/highlight-gateway.types';
+
 /**
  * The abort signal of a paid call made for the worker. The caller hanging up does not abort it on its
  * own: the call goes on, is recorded, and the repeat replays it, so a lost response is never paid
@@ -21,4 +23,28 @@ export function highlightWorkerCallSignal(
       });
   });
   return controller.signal;
+}
+
+/**
+ * For an answer whose cost the worker books: `listener` runs once if the reply is never written
+ * (the worker hung up before or while it was sent), so the API books it instead. Registered after
+ * the worker already left, it runs at once.
+ */
+export function highlightReplyDelivery(
+  response: Pick<Response, 'on' | 'writableFinished'>,
+): HighlightReplyDelivery {
+  let isLost = false;
+  let waiting: (() => void) | null = null;
+  response.on('close', () => {
+    if (response.writableFinished) return;
+    isLost = true;
+    waiting?.();
+    waiting = null;
+  });
+  return {
+    onUndelivered: (listener: () => void): void => {
+      if (isLost) listener();
+      else waiting = listener;
+    },
+  };
 }

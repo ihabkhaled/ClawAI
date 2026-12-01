@@ -1543,6 +1543,8 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
 - Copy: one file per locale in `lib/i18n/locales/highlights/`, typed by `HighlightsLocaleTranslation`.
 - The YouTube callback exchange is a `useQuery` on purpose: it is sent once in Strict Mode and its result is not lost.
 - `HIGHLIGHT_YOUTUBE_CONSENT_VERSION` comes from `@claw/shared-types` (live-service refuses any other version).
+- Policy switches added after version 1 (`wordTimingEnabled`, ADR-247) are optional: an absent one shows as ON and is
+  saved only when the admin touches it, because an older live-service refuses a version with a key it does not know.
 - The admin YouTube app form trims the pasted client id and secret (the server refuses whitespace). Setup step 2 names
   BOTH scopes, `youtube.upload` and `youtube.readonly`, in every locale (`use-admin-highlight-youtube.test.tsx`). The
   owner's checklist is `docs/11-runbooks/runbook-youtube-upload-setup.md`.
@@ -1640,6 +1642,9 @@ a billing plan (`plansRepository`, needs `ADMIN_PLANS_MANAGE`), never by typing 
 in USD and sent as micro-USD; an unreadable box refuses the save instead of saving 0. Copy is one file per locale in
 `lib/i18n/locales/research-governance/`.
 
+ADR-251 adds the speech-to-text switch (depth card) and each plan's media minutes. Both are hidden when the service
+does not send them. `Switch` forwards only `aria-label`: name a switch with it, never `aria-labelledby`.
+
 ## A model row says who sees images (2026-12-01)
 
 - `ParallelModelRowView` (Highlight Studio judges, chat Compare, Consensus, in-thread compare) shows
@@ -1695,3 +1700,20 @@ everyone. It reads `useAppPathname()` now; see the next section.
 - A box that scrolls and holds nothing focusable is a `ScrollRegion` (`components/common/scroll-region.tsx`): a tab
   stop only while it overflows. Never add `tabIndex` to a plain `div`.
 - A link with visible title and description takes its name from that text: no `aria-label` that leaves part out.
+
+## Platform speech-to-text costs (`/admin/speech-costs`, 2026-12-01)
+
+Read-only report of file-service `GET /files/admin/transcription-costs` (`ADMIN_USAGE_VIEW`, gated in
+`ROUTE_PERMISSIONS`; the API also requires the admin role). `useAdminSpeechCosts` reads once per period (7, 30 or 90
+days, UTC; no polling) and `utilities/speech-cost.utility.ts` turns the report into cards and four tables (day,
+source, provider, model). A new stored source gets its label in `SPEECH_COST_SOURCE_LABEL_KEYS` and all 13
+`lib/i18n/locales/speech-costs/` files; until then it shows as stored. The four outcome columns add up to the
+calls; "Estimated" is counted across them, so never add it to them.
+
+## Deep research (`/deep-research`, ADR-253, 2026-12-01)
+
+Background research jobs. Gated on `RESEARCH_USE`; research-service also asks the research unlock and a per-plan job
+row. Entry: `DeepResearchComposerLink` in `composer-research-panel.tsx`, drawn only when eligibility says the plan has
+it and `useCanOpenRoute` allows it (composer specs mock the link). Poll only while a job is active. The start form
+must show who pays and needs the consent box. "Use in a new chat" creates a thread, then attaches the job to it.
+The admin card lives on `/research/governance`; Free is never offered. Copy: `lib/i18n/locales/deep-research/`.

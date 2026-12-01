@@ -17,9 +17,13 @@ export type ResearchUnitCosts = {
 
 export type ResearchGovernanceSettings = {
   level5Enabled: boolean;
+  /** Speech to text for linked audio and video (ADR-251); absent on an older service. */
+  mediaTranscriptionEnabled?: boolean;
   fallbackMaxDepth: number;
   levelBudgets: ResearchLevelBudget[];
   unitCosts: ResearchUnitCosts;
+  /** Daily platform limit of the source comparison's model calls (ADR-252); absent on an older service. */
+  claimCheckDailyCapMicroUsd?: number;
   updatedBy: string | null;
   updatedAt: string | null;
 };
@@ -29,6 +33,8 @@ export type ResearchPlanLimit = {
   maxDepth: number;
   monthlyDeepRuns: number;
   monthlyBudgetMicroUsd: number | null;
+  /** Minutes of linked media per user per month (ADR-251); absent on an older service. */
+  monthlyMediaMinutes?: number;
 };
 
 export type ResearchGovernanceView = {
@@ -39,9 +45,11 @@ export type ResearchGovernanceView = {
 
 export type UpdateResearchGovernanceRequest = {
   level5Enabled?: boolean;
+  mediaTranscriptionEnabled?: boolean;
   fallbackMaxDepth?: number;
   levelBudgets?: ResearchLevelBudget[] | null;
   unitCosts?: ResearchUnitCosts;
+  claimCheckDailyCapMicroUsd?: number;
 };
 
 export type SaveResearchPlanLimitRequest = Omit<ResearchPlanLimit, 'planSlug'>;
@@ -112,17 +120,23 @@ export type ResearchLevelDraft = {
 /** The settings form: every number as the text the admin is typing; prices in USD. */
 export type ResearchSettingsDraft = {
   level5Enabled: boolean;
+  /** Undefined = the service has no such setting: nothing is shown or sent. */
+  mediaTranscriptionEnabled?: boolean;
   fallbackMaxDepth: number;
   levels: ResearchLevelDraft[];
   searchPrices: Partial<Record<ResearchProviderKind, string>>;
   platformPrice: string;
   fetchPrice: string;
   extractPrice: string;
+  /** USD per day for the whole platform; empty = leave the saved limit alone. */
+  claimCheckDailyCap: string;
 };
 
 export type ResearchPlanDraft = {
   maxDepth: number;
   deepRuns: string;
+  /** Minutes of linked media per month; undefined = not offered by the service. */
+  mediaMinutes?: string;
   /** USD per user per month; empty = no money cap. */
   budget: string;
 };

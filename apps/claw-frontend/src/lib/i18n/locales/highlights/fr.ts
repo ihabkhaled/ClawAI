@@ -459,6 +459,8 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     featureEnabled: 'Le Studio des temps forts est activé',
     killSwitch: 'Arrêt d’urgence : bloquer le nouveau travail et arrêter les traitements',
     uploadsEnabled: 'Autoriser les envois vers YouTube',
+    wordTimingEnabled:
+      'Minuter précisément les fins de phrase des vidéos en anglais (utilise le processeur du serveur, sans appel fournisseur en plus)',
     deniedPlatforms: 'Plateformes bloquées',
     deniedPlatformsHint: 'Noms de plateformes séparés par des virgules.',
     plansTitle: 'Offres',

@@ -83,6 +83,9 @@ export class ResearchGovernanceSettingsService {
       planSlug,
       maxDepth: dto.maxDepth,
       monthlyDeepRuns: dto.monthlyDeepRuns,
+      ...(dto.monthlyMediaMinutes === undefined
+        ? {}
+        : { monthlyMediaMinutes: dto.monthlyMediaMinutes }),
       monthlyBudgetMicroUsd:
         dto.monthlyBudgetMicroUsd === null ? null : BigInt(dto.monthlyBudgetMicroUsd),
       updatedBy: adminId,

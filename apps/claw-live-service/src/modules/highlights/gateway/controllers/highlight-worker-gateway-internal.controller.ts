@@ -51,7 +51,10 @@ import type {
   HighlightGatewayResearch,
   HighlightGatewaySpeech,
 } from '../types/highlight-gateway.types';
-import { highlightWorkerCallSignal } from '../utilities/highlight-gateway-signal.utility';
+import {
+  highlightReplyDelivery,
+  highlightWorkerCallSignal,
+} from '../utilities/highlight-gateway-signal.utility';
 
 /**
  * The highlight worker's only way to anything that needs a key or moves money (ADR-237).
@@ -145,10 +148,7 @@ export class HighlightWorkerGatewayController {
     @Body(new ZodValidationPipe(highlightGatewaySpeechSchema)) body: HighlightGatewaySpeech,
     @Res({ passthrough: true }) response: Response,
   ): Promise<HighlightTranscriptionOutcome> {
-    return this.sources.transcribe(
-      body,
-      highlightWorkerCallSignal(response, () => this.leases.isStopping(body.lease.jobId)),
-    );
+    return this.sources.transcribe(body, highlightReplyDelivery(response));
   }
 
   @Post(HIGHLIGHT_GATEWAY_PATHS.eventPublish)

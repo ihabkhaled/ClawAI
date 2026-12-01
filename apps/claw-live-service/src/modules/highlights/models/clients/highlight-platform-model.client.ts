@@ -4,7 +4,12 @@ import {
   type HighlightPlatformModelRef,
   platformModelApiStyleFor,
 } from '@claw/shared-types';
-import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
+import {
+  assertSafeRequestUrl,
+  declaredHost,
+  geminiThinkingSetting,
+  unreportedOutputTokens,
+} from '@claw/shared-utilities';
 
 import { AppConfig } from '../../../../app/config/app.config';
 import {
@@ -119,6 +124,7 @@ export class HighlightPlatformModelClient {
             content: parsed.data.choices[0]?.message.content ?? '',
             inputTokens: parsed.data.usage?.prompt_tokens ?? null,
             outputTokens: parsed.data.usage?.completion_tokens ?? null,
+            unreportedOutputTokens: unreportedOutputTokens(json),
           },
         }
       : { kind: HighlightChatOutcomeKind.UNKNOWN };
@@ -138,10 +144,14 @@ export class HighlightPlatformModelClient {
               image_url: { url: `data:image/jpeg;base64,${image.base64}` },
             })),
           ];
+    const thinking = geminiThinkingSetting(ref.connector, ref.model);
     return {
       model: ref.model,
       stream: false,
-      max_tokens: request.maxOutputTokens,
+      max_tokens: request.maxOutputTokens + thinking.extraOutputTokens,
+      ...(thinking.reasoningEffort === undefined
+        ? {}
+        : { reasoning_effort: thinking.reasoningEffort }),
       messages: [
         { role: 'system', content: request.prompt.system },
         { role: 'user', content },

@@ -18,6 +18,7 @@ export const HIGHLIGHT_POLICY_SWITCH_KEYS: Readonly<Record<HighlightPolicySwitch
   [HighlightPolicySwitch.FEATURE_ENABLED]: 'highlights.admin.featureEnabled',
   [HighlightPolicySwitch.KILL_SWITCH]: 'highlights.admin.killSwitch',
   [HighlightPolicySwitch.UPLOADS_ENABLED]: 'highlights.admin.uploadsEnabled',
+  [HighlightPolicySwitch.WORD_TIMING]: 'highlights.admin.wordTimingEnabled',
 };
 
 const { INTEGER, OPTIONAL_INTEGER, MONEY, MEBIBYTES } = HighlightPolicyFieldKind;

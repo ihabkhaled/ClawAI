@@ -6,16 +6,19 @@ import { EgressProxyService } from '../../sources/services/egress-proxy.service'
 import { ShareLinkService } from '../../sources/services/share-link.service';
 import { SourceUrlGuardService } from '../../sources/services/source-url-guard.service';
 import { parseEgressUpstream } from '../../sources/utilities/egress-upstream.utility';
+import { HighlightAlignerProcessAdapter } from '../analysis/adapters/highlight-aligner-process.adapter';
 import { HighlightAnalysisFilesAdapter } from '../analysis/adapters/highlight-analysis-files.adapter';
 import { HighlightTranscriptionClient } from '../analysis/clients/highlight-transcription.client';
 import { HighlightAssetManager } from '../analysis/managers/highlight-asset.manager';
 import { HighlightObserveManager } from '../analysis/managers/highlight-observe.manager';
 import { HighlightSheetViewerManager } from '../analysis/managers/highlight-sheet-viewer.manager';
 import { HighlightTranscribeManager } from '../analysis/managers/highlight-transcribe.manager';
+import { HighlightWordTimingManager } from '../analysis/managers/highlight-word-timing.manager';
 import { HighlightAnalysisRepository } from '../analysis/repositories/highlight-analysis.repository';
 import { HighlightAnalysisPortsService } from '../analysis/services/highlight-analysis-ports.service';
 import { HighlightObserveStageService } from '../analysis/services/highlight-observe-stage.service';
 import { HighlightTranscribeStageService } from '../analysis/services/highlight-transcribe-stage.service';
+import { HighlightWordAlignerService } from '../analysis/services/highlight-word-aligner.service';
 import { HIGHLIGHT_DATA_ROOT } from '../contracts/constants/highlight-storage.constants';
 import {
   HIGHLIGHT_CHARGE_PORT,
@@ -127,6 +130,9 @@ import { HighlightWorkerLeaseService } from './services/highlight-worker-lease.s
     HighlightAnalysisRepository,
     HighlightAnalysisPortsService,
     HighlightAssetManager,
+    HighlightAlignerProcessAdapter,
+    HighlightWordAlignerService,
+    HighlightWordTimingManager,
     HighlightTranscribeManager,
     HighlightSheetViewerManager,
     HighlightObserveManager,

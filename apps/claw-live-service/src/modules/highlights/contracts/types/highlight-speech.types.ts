@@ -19,6 +19,23 @@ export type HighlightPause = {
  */
 export type HighlightSpeechSegment = HighlightTimedText & {
   pauses?: unknown;
+  /** The stored Json of measured full stops (`highlightWordStopsSchema`); absent = not aligned. */
+  wordStops?: unknown;
+};
+
+/** A stop that fits its row: `next` is the index of the first word after it. */
+export type HighlightWordSplit = {
+  next: number;
+  stopMs: number;
+  goMs: number;
+};
+
+/** A full stop inside a row, timed by forced alignment. `tail` counts the words after it. */
+export type HighlightWordStop = {
+  tail: number;
+  /** Where the last word before the stop ends, and where the next one starts. Source ms. */
+  stopMs: number;
+  goMs: number;
 };
 
 /**
@@ -31,7 +48,7 @@ export type HighlightSentenceLine = HighlightTimedText & {
 };
 
 /** A sentence with every other field of the segment it came from. */
-export type HighlightLineOf<T extends HighlightSpeechSegment> = Omit<T, 'pauses'> &
+export type HighlightLineOf<T extends HighlightSpeechSegment> = Omit<T, 'pauses' | 'wordStops'> &
   HighlightSentenceLine;
 
 /** A stretch of speech with no clean place to cut inside it. */

@@ -46,4 +46,6 @@ export type WebPageToolResultInput = {
   links?: readonly string[];
   /** Set when an archive served the page: the copy is labelled as one (rule 50 §3). */
   archivedAt?: string;
+  /** A crawled page's own source number in this turn's evidence; absent when it has none. */
+  citationNumber?: number;
 };

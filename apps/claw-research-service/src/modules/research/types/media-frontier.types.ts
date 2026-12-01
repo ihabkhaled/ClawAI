@@ -9,11 +9,14 @@ export type TimedCue = {
 /** One sentence-sized piece of a transcript with the second it starts at. */
 export type TranscriptSegment = TimedCue;
 
-/** What a page's video says, read from its own caption file (B6). */
+/**
+ * Timed text of a video or recording: a page's own caption file (`captions`, B6), or speech to
+ * text of media the user linked (`speech`, ADR-251).
+ */
 export type EvidenceMedia = {
-  kind: 'captions';
+  kind: 'captions' | 'speech';
   language: string | null;
-  /** Host of the caption file. */
+  /** Host of the caption file or of the recording. */
   host: string;
   segments: TranscriptSegment[];
 };

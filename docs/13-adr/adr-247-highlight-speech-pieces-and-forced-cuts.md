@@ -1,10 +1,12 @@
 # ADR-247: Highlight speech-to-text works in pieces, and a forced cut still falls at a pause
 
-- Status: Accepted (2026-12-01). Built and tested on the dev stack; not deployed. Amended 2026-12-01 with a
-  repeatable edge score over five videos (last section); the cutter did not change.
+- Status: Accepted (2026-12-01). Built and tested on the dev stack; not deployed. Amended 2026-12-01 twice: a
+  repeatable edge score over five videos (the cutter did not change), then **word timing by forced alignment,
+  built** (last section).
 - Reason: about one clip edge in three still fell inside a sentence on unscripted talk
   ([ADR-237](adr-237-highlight-studio.md) item 9).
-- QA: [highlight-cuts-long-video](../qa-evidence/2026-11-30-highlight-cuts-long-video.md).
+- QA: [highlight-cuts-long-video](../qa-evidence/2026-11-30-highlight-cuts-long-video.md),
+  [highlight-word-timing](../qa-evidence/2026-12-01-highlight-word-timing.md).
 - Narrows: ADR-237 item 9 and its "next step" consequence.
 
 ## Context
@@ -218,3 +220,119 @@ was better on 16 pairs and worse on 8 (sign test p = 0.15, so this check alone p
 
 **Open, for the owner:** whether to spend that CPU. It is the only measured way past today's result. The launch
 label stays either way.
+
+## Amendment 2026-12-01 (second): word timing by forced alignment, built
+
+This answers the amendment above ("only word timing helps, but it costs too much and the worker cannot reach local
+speech"). A **forced aligner** does not need to transcribe: it places the transcript's own words on the audio
+TRANSCRIBE already holds. A small CTC model does that on the worker's own CPU, so there is no new speech route and
+no provider call. QA: [highlight-word-timing](../qa-evidence/2026-12-01-highlight-word-timing.md).
+
+### What was tested (same evaluator, 0.35 s, held-out mean of three videos)
+
+Differences are against today, in percentage points, with the paired 95% interval.
+
+| Option                                                                                | Mid-sentence edges     | Clips with no mid edge | Verdict                     |
+| ------------------------------------------------------------------------------------- | ---------------------- | ---------------------- | --------------------------- |
+| Whisper `small`, whole video (previous study, reproduced)                             | -5.4 [-7.5, -3.2]      | +8.8 [5.3, 12.1]       | Over the cost cap           |
+| Whisper `small`, only around today's two edges, +-5 to +-20 s, edge snapped or recut  | -2.2 to -4.5           | +3.1 to +6.9           | Half the gain               |
+| CTC aligner, only around today's two edges, same windows                              | -3.4 to -6.1           | +4.7 to +8.2           | Part of the gain, more code |
+| **CTC aligner, whole video, only rows with a full stop inside** (built, product code) | **-9.3 [-13.2, -5.8]** | **+13.5 [8.3, 19.8]**  | **Built, on by default**    |
+
+The windows rows are simulations from full-file word times, so the Whisper ones are optimistic (a model that hears
+only a window hears less context). The CTC ones are not: it aligns one row at a time either way. **A speech
+provider that returns word times was not tested:** the two connectors that offer it (OpenAI, Groq) are denied by
+owner decision, and no new key or provider was allowed.
+
+### Result of the built code
+
+The compiled manager, aligner service and forked aligner process produced the stops
+(`product-stops.mjs`; stored as `fixtures/<id>.stops.json.gz`, numbers only), then
+`evaluate.mjs --word-stops` scored them. No parameter was tuned on any video: the split rules are the previous
+study's `align-rows.mjs` rules, and the model was run once.
+
+| Video                | Role     | Mid-sentence edges | Clips with no mid edge | Sentence (both sources) |
+| -------------------- | -------- | ------------------ | ---------------------- | ----------------------- |
+| NASA Science Live    | dev      | 20.8% to 13.9%     | 63.9% to 73.0%         | 41.8% to 44.8%          |
+| Teaching podcast     | dev      | 23.1% to 16.5%     | 60.5% to 71.8%         | 29.3% to 31.2%          |
+| Software panel       | held-out | 52.0% to 43.7%     | 27.0% to 39.7%         | 26.8% to 31.3%          |
+| Community panel      | held-out | 52.2% to 38.2%     | 22.2% to 40.0%         | 29.3% to 40.4%          |
+| Science conversation | held-out | 16.6% to 11.0%     | 70.6% to 80.5%         | 47.5% to 52.2%          |
+| **Held-out mean**    |          | **40.3% to 31.0%** | **39.9% to 53.4%**     | **34.5% to 41.3%**      |
+
+At 0.25 s and 0.5 s the held-out change is -7.1 / +8.5 and -10.0 / +16.6; every video improves on both measures at
+all three tolerances. The truth is Whisper-based; this aligner is not, so the shared-model bias of the Whisper
+option is gone. On fast panels more than a third of edges can still fall inside a sentence: **the launch label
+(ADR-237 item 12) stays.**
+
+### Cost
+
+Measured with the compiled product code in a container with the production worker's limits (2 CPUs, 3 GiB, no
+network), on an Intel i7-14700KF, one thread: **147 CPU-seconds per source hour (2.45 core-minutes)** over the five
+videos, 1.0 to 3.2 core-minutes by video; 383 pieces, 605 stops, the same stops as in the dev container. Peak memory
+of the whole container 842 MiB. It adds at most about 2.5 minutes of single-core work per source hour to TRANSCRIBE.
+No provider call, no new charge to any user, no change to the user's price.
+
+**Stated price: 0.05 USD per vCPU-hour** (an on-demand cloud price, high for an owned server).
+
+| Per source hour                                  | CPU cost   | Of speech-to-text alone (0.049 USD) | Of all platform cost on the real job (0.13 USD) |
+| ------------------------------------------------ | ---------- | ----------------------------------- | ----------------------------------------------- |
+| Average of the five videos (147 CPU-s)           | 0.0020 USD | +4.2%                               | +1.6%                                           |
+| The dearest video (3.2 core-minutes)             | 0.0027 USD | +5.5%                               | +2.0%                                           |
+| Every piece aligned (computed: 147 / 0.42 share) | 0.0049 USD | +9.9%                               | +3.7%                                           |
+
+All are within the +10% cap, even against speech-to-text alone. **Honest limit:** a cloud vCPU is often slower than
+this desktop core. Against speech-to-text alone, average content stays under the cap up to a CPU 2.4 times slower;
+content with a full stop in every piece has almost no room. The production host was not measured.
+
+### How it is built
+
+1. In TRANSCRIBE, after a unit's pieces are heard, `HighlightWordTimingManager` aligns each piece that has a full
+   stop between two words (42% of the audio on these five videos, 18% to 55% by video). Its other rows have no stop
+   to place, so skipping them changes nothing.
+2. The model is wav2vec2-base-960h, int8 ONNX (Apache-2.0, Meta AI; ONNX export `Xenova/wav2vec2-base-960h`,
+   revision `a19f851b`, SHA-256 `cd5040c1...cea5058`), 95 MB, run by `onnxruntime-node` 1.31.1 (MIT, published
+   2026-10-26). It gives one score per letter per 20 ms; code finds the best path through the row's own letters
+   (CTC forced alignment, `highlight-ctc-align.utility.ts`).
+3. The stops are stored on the row (`highlight_transcript_segments.word_stops`, nullable,
+   migration `20261201220000`). Each stop counts the words **after** it, so the stitch that removes repeated words
+   from the front of a row cannot move it. `highlightSentenceLines` and `highlightMeasuredPauses` split such a row
+   at its stops; no cutter rule changed. A stop that does not fit the row is ignored.
+4. **Isolation.** The model runs in its own child process, started with an **empty environment** (the worker token
+   never reaches it), one CPU thread, one piece at a time, output dropped (it could carry transcript text). It
+   receives decoded samples and words and returns times. No network is needed: the model is in the image,
+   checksum-verified at build (rules/72); the worker has no route out. A native crash ends only that process.
+5. **Fallback.** Switch off, another language, non-Latin text, no model file, a crash, 30 s on one piece, 60 s on
+   one unit, or words that do not fit: the row is stored as before and cut as before. After three failures in a row
+   it rests 10 minutes. The process exits after 60 s idle, which frees its memory. It never fails a unit and never
+   changes the transcript text.
+6. **Switch.** `wordTimingEnabled` in the Highlight policy (admin screen, 13 locales). **Absent means on.** It is
+   written only when an admin touches it, because an older release refuses a policy version with a key it does not
+   know (same rule as the added numbers).
+7. **English only.** The model reads English; it is the only language measured. A row labelled otherwise, or whose
+   letters are under 90% Latin, is not aligned. Other languages need a multilingual aligner with a licence that
+   allows commercial use (Meta's MMS alignment model is CC-BY-NC, so it is not usable) and their own held-out score.
+
+**One bug only the real run showed.** Node's `child.send()` answers `false` for a large message that is still
+delivered; one piece's audio is hundreds of kilobytes, so the first version counted every piece as failed and
+rested. The fake process in the unit tests answered `true`. Fixed (the send callback decides), with a spec.
+
+### A real local job (2026-12-01)
+
+The held-out community panel (20:30, CC BY) on the dev stack: completed, 5 of 5 clips, 43 of 153 rows got 56 stops,
+every eligible piece aligned. Platform cost: speech-to-text 0.0171, vision 0.0267, research 0.0009 USD (about 0.13
+USD per source hour in all). Cutting all 15 of its candidate moments again from the job's own rows, with and without
+the stored stops: mid-sentence edges 12 to 7 of 30 at 0.35 s (9 to 2 at 0.5 s), clips with no mid-sentence edge 5
+to 9 of 15 (8 to 13). The moments were re-aimed from each candidate's stored cut, and one video proves nothing by
+itself. No clip was watched or listened to.
+
+### Not measured
+
+Another language, an audio-by-ear grade, the production server's CPU speed, and a bigger aligner.
+
+### Deploy and rollback
+
+Deploy `live-service` (it runs the migration) and recreate `highlight-worker` (same image). The image grows by
+about 0.2 GB (model 95 MB, Linux onnxruntime libraries; the Windows and macOS ones are deleted in the build).
+Turning the switch off needs no deploy. A rollback to an older image keeps working (it never reads the column), but
+it refuses a policy version that holds `wordTimingEnabled`: roll the policy back first.

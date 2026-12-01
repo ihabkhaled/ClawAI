@@ -139,6 +139,8 @@ export type PreparedInternalGenerate = {
   cappedMaxTokens: number;
   /** Sent to a Gemini model that would otherwise spend the output cap thinking. */
   reasoningEffort?: string;
+  /** Room for a model that cannot turn thinking off: sent to the provider, never held or charged. */
+  thinkingRoomTokens: number;
 };
 
 /** The slice of an HTTP response the NDJSON writer needs, so a test can hand it a plain object. */

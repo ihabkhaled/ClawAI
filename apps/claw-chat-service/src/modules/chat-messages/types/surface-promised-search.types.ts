@@ -2,6 +2,7 @@ import type { ResearchMode } from '../../../common/enums/research-mode.enum';
 import type { AssembledContext } from './context.types';
 import type { LlmResponse } from './execution.types';
 import type { ModelResearchBudget } from './model-research.types';
+import type { ResearchTranscript } from './research-transcript.types';
 
 /** What one run (Compare, Consensus, Escalation, a lab) knows when a model asks for the web: its shared workspace. */
 export type SurfacePromisedSearchRun = {
@@ -14,6 +15,10 @@ export type SurfacePromisedSearchRun = {
   /** The caller's bearer token for research-service; empty means no search can run. */
   userToken: string;
   providerId?: string | undefined;
+  /** The run's stored source list. A follow-up's sources are added to it, so their place is their number. */
+  transcript?: ResearchTranscript | null | undefined;
+  /** The highest number given to a follow-up's sources, so two follow-ups never share one. */
+  lastSourceNumber?: number | undefined;
   /** One search per query in a run: lanes that ask the same thing share its evidence. */
   searches: Map<string, Promise<string>>;
   /** What the run's models have already spent: searches and extra model calls (ADR-244). */

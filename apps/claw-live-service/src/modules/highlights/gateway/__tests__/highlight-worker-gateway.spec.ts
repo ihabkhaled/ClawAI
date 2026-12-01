@@ -821,6 +821,27 @@ describe('research, speech and job events through the gateway', () => {
     expect(roles.outside.callsTo('file.test')).toHaveLength(1);
   });
 
+  it('books the speech cost itself when the worker never gets the answer, and only then', async () => {
+    const signal = new AbortController().signal;
+    await roles.speech.transcribe(wav, `hl:${JOB_ID}:1`, signal);
+    expect(roles.money.providerCosts.rows).toHaveLength(0);
+
+    roles.lose.set(HIGHLIGHT_GATEWAY_PATHS.speech, 1);
+    await expect(roles.speech.transcribe(wav, `hl:${JOB_ID}:2`, signal)).resolves.toEqual({
+      kind: 'TRANSIENT',
+    });
+
+    await vi.waitFor(() => expect(roles.money.providerCosts.rows).toHaveLength(1));
+    expect(roles.money.providerCosts.rows[0]).toMatchObject({
+      jobId: JOB_ID,
+      stage: 'TRANSCRIBE',
+      provider: 'stt',
+      costMicroUsd: 7n,
+      succeeded: true,
+      estimated: false,
+    });
+  });
+
   it('forwards the pieces of every chunk, and nothing numbered past the source', async () => {
     // A 20 minute job: at most 101 chunks (one every 12 s, plus one), ten piece numbers each.
     const end = 10_000 + (Math.ceil((20 * 60_000) / 12_000) + 1) * 10;

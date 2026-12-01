@@ -65,8 +65,15 @@ describe('FilesInternalController', () => {
     const body = { contentBase64: 'UklGRg==', mimeType: 'audio/wav', requestId: 'live:r:1' };
     const result = { text: 'hi', noSpeech: false };
     chunkServiceMock.transcribeChunk.mockResolvedValue(result);
-    await expect(controller.transcribeChunk(body)).resolves.toBe(result);
-    expect(chunkServiceMock.transcribeChunk).toHaveBeenCalledWith(body);
+    const response = { on: vi.fn(), writableFinished: false, destroyed: false };
+    await expect(controller.transcribeChunk(body, '20000', response as never)).resolves.toBe(
+      result,
+    );
+    expect(chunkServiceMock.transcribeChunk).toHaveBeenCalledWith(body, {
+      timeoutMs: 20_000,
+      hasLeft: expect.any(Function),
+      onUndelivered: expect.any(Function),
+    });
   });
 
   it('getChunks delegates to FileChunksRepository.findByFileId', async () => {

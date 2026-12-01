@@ -1,4 +1,5 @@
 import type { CitationCheckStatus } from '../enums/citation-check-status.enum';
+import type { ClaimAssessor } from '../enums/claim-assessor.enum';
 import type { CredibilityLevel } from '../enums/credibility-level.enum';
 import type { CredibilityReason } from '../enums/credibility-reason.enum';
 import type { EvidenceRelation } from '../enums/evidence-relation.enum';
@@ -60,6 +61,8 @@ export type ClaimEvidenceEdge = {
   quoteVerified: boolean;
   /** Where in the media the quote is said, for a timed transcript. */
   timestampSec?: number;
+  /** MODEL when a model, not code, matched this sentence to the claim (ADR-252). */
+  matchedBy: ClaimAssessor;
 };
 
 export type ClaimExplanationParams = {
@@ -69,12 +72,16 @@ export type ClaimExplanationParams = {
   independentContradict: number;
   copiesNotCounted: number;
   hasHighCredibility: boolean;
+  /** How many of the counted sources only a model matched (ADR-252). */
+  modelMatches: number;
 };
 
 export type AssessedClaim = {
   id: string;
   text: string;
   status: EvidenceStatus;
+  /** MODEL when any counted source was matched by a model: such a claim is never VERIFIED. */
+  assessedBy: ClaimAssessor;
   /** One plain sentence saying why; `params` carries the same facts for a UI. */
   explanation: string;
   params: ClaimExplanationParams;
@@ -125,6 +132,28 @@ export type ValidationInput = {
   items: readonly ValidationItem[];
   /** The question and the queries: a claim must be about them. */
   topic: string;
+  /** Sentence pairs a model matched and code accepted (ADR-252). Absent: code only. */
+  modelPairs?: readonly ModelClaimPair[];
+};
+
+/** One sentence of one source, as a pair names it. */
+export type ClaimSentenceRef = {
+  itemId: string;
+  text: string;
+};
+
+/** Two sentences of two independent sources that state the same or the opposite point. */
+export type ModelClaimPair = {
+  left: ClaimSentenceRef;
+  right: ClaimSentenceRef;
+  relation: EvidenceRelation;
+};
+
+/** A claim with the sentence it starts from and the sentences matched to it. */
+export type ClaimEntry = {
+  claim: AssessedClaim;
+  origin: ClaimSentence;
+  matches: ClaimMatch[];
 };
 
 export type ShingledItem = {
@@ -164,6 +193,8 @@ export type ClaimContext = {
 export type ClaimMatch = {
   sentence: ClaimSentence;
   relation: EvidenceRelation;
+  /** A model made this match; absent: code did. */
+  byModel?: boolean;
 };
 
 /** The independent counts a status is decided from. */

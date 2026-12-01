@@ -21,6 +21,9 @@ export const researchGovernanceDe: ResearchGovernanceLocaleTranslation = {
     level5: 'Stufe 5 erlauben',
     level5Hint:
       'Standardmäßig aus. Solange sie aus ist, läuft Stufe 5 für alle als Stufe 4, auch für Admins.',
+    speech: 'Verlinkte Audio- und Videodateien transkribieren',
+    speechHint:
+      'Verlinkt jemand eine Audio- oder Videodatei, darf die Recherche sie per Spracherkennung lesen. Die Kosten trägt die Plattform, dem Nutzer wird nichts berechnet. Grenzen: 10 Minuten und 20 MB pro Datei, 0,15 $ pro Datei und 1 $ pro Tag für alle zusammen sowie die Minuten des Tarifs oben.',
     fallback: 'Tiefste Stufe für Tarife ohne eigene Grenzen',
     queries: 'Anfragen',
     pages: 'Seiten',
@@ -34,6 +37,7 @@ export const researchGovernanceDe: ResearchGovernanceLocaleTranslation = {
     platform: 'Aufruf einer Plattform-API (USD)',
     fetch: 'Seitenabruf (USD)',
     extract: 'Seitenextraktion (USD)',
+    claimCheckDailyCap: 'Modell für den Quellenvergleich: Tageslimit der Plattform (USD, 0 = aus)',
   },
   plans: {
     title: 'Grenzen je Tarif',
@@ -41,6 +45,7 @@ export const researchGovernanceDe: ResearchGovernanceLocaleTranslation = {
       'Tiefste Stufe, Tiefenläufe je Nutzer und Monat sowie ein optionales monatliches Recherche-Budget je Nutzer. Ist das Budget verbraucht, gibt es bis zum nächsten Monat nur noch kurze Suchen. Eine Recherche-Nachricht kann je Runde einen Lauf nutzen.',
     maxDepth: 'Tiefste Stufe',
     deepRuns: 'Tiefenläufe pro Monat',
+    mediaMinutes: 'Minuten verlinkter Medien pro Monat',
     budget: 'Monatsbudget (USD, leer = keines)',
     remove: 'Grenzen von {plan} entfernen',
     add: 'Tarif hinzufügen',

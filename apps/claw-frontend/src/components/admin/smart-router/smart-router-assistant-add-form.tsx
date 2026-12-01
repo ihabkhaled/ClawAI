@@ -21,10 +21,13 @@ import type { SmartRouterAssistantAddFormProps } from '@/types/smart-router-admi
 export function SmartRouterAssistantAddForm({
   onAdd,
   isPending,
+  providers = SMART_ROUTER_PROVIDER_OPTIONS,
   t,
 }: SmartRouterAssistantAddFormProps): React.ReactElement {
   const { provider, setProvider, modelAlias, setModelAlias, modelOptions, buildInput, reset } =
-    useAssistantModelAddForm();
+    useAssistantModelAddForm(
+      providers === SMART_ROUTER_PROVIDER_OPTIONS ? undefined : providers[0],
+    );
 
   const handleSubmit = (event: React.FormEvent): void => {
     event.preventDefault();
@@ -54,7 +57,7 @@ export function SmartRouterAssistantAddForm({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {SMART_ROUTER_PROVIDER_OPTIONS.map((option) => (
+                  {providers.map((option) => (
                     <SelectItem key={option} value={option}>
                       {t(SMART_ROUTER_PROVIDER_LABEL_KEYS[option])}
                     </SelectItem>

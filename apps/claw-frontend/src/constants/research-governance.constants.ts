@@ -9,13 +9,17 @@ export const RESEARCH_LEVEL_QUERIES_MAX = 14;
 export const RESEARCH_LEVEL_PAGES_MIN = 8;
 export const RESEARCH_LEVEL_PAGES_MAX = 20;
 export const RESEARCH_DEEP_RUNS_MAX = 10_000;
+export const RESEARCH_MEDIA_MINUTES_MAX = 10_000;
 export const RESEARCH_UNIT_PRICE_MAX_USD = 10;
+/** research-service accepts 100 USD a day at most for the source comparison (ADR-252). */
+export const RESEARCH_CLAIM_CHECK_MAX_USD = 100;
 export const RESEARCH_BUDGET_MAX_USD = 1_000_000;
 /** A new plan row starts closed to deep research. */
 export const RESEARCH_NEW_PLAN_LIMIT = {
   maxDepth: 3,
   monthlyDeepRuns: 0,
   monthlyBudgetMicroUsd: null,
+  monthlyMediaMinutes: 0,
 } as const;
 
 export const RESEARCH_PRICED_PROVIDER_KINDS: readonly ResearchProviderKind[] =

@@ -2279,6 +2279,11 @@
         },
         {
           "method": "GET",
+          "route": "/files/admin/transcription-costs",
+          "source": "apps/claw-file-service/src/modules/files/controllers/transcription-costs-admin.controller.ts"
+        },
+        {
+          "method": "GET",
           "route": "/files/download/:id",
           "source": "apps/claw-file-service/src/modules/files/controllers/files.controller.ts"
         },
@@ -2396,6 +2401,11 @@
           "method": "POST",
           "route": "/internal/files/transcribe-chunk",
           "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/files/transcribe-media",
+          "source": "apps/claw-file-service/src/modules/files/controllers/files-media-internal.controller.ts"
         },
         {
           "method": "POST",
@@ -4034,6 +4044,56 @@
           "method": "GET",
           "route": "/research/crawl/runs/:id/pages",
           "source": "apps/claw-research-service/src/modules/runtime-crawl/controllers/runtime-crawl.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/research/deep/admin",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-admin.controller.ts"
+        },
+        {
+          "method": "PATCH",
+          "route": "/research/deep/admin",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-admin.controller.ts"
+        },
+        {
+          "method": "DELETE",
+          "route": "/research/deep/admin/plans/:planSlug",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-admin.controller.ts"
+        },
+        {
+          "method": "PUT",
+          "route": "/research/deep/admin/plans/:planSlug",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-admin.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/research/deep/eligibility",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/research/deep/jobs",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/research/deep/jobs",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/research/deep/jobs/:id",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/research/deep/jobs/:id/cancel",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/research/deep/jobs/:id/chat",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
         },
         {
           "method": "POST",
@@ -9340,6 +9400,11 @@
         "route": "/admin/smart-router"
       },
       {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/speech-costs/page.tsx",
+        "kind": "page",
+        "route": "/admin/speech-costs"
+      },
+      {
         "file": "apps/claw-frontend/src/app/(portal)/admin/suggestion-rules/page.tsx",
         "kind": "page",
         "route": "/admin/suggestion-rules"
@@ -9543,6 +9608,11 @@
         "file": "apps/claw-frontend/src/app/(portal)/dashboard/page.tsx",
         "kind": "page",
         "route": "/dashboard"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/deep-research/page.tsx",
+        "kind": "page",
+        "route": "/deep-research"
       },
       {
         "file": "apps/claw-frontend/src/app/(portal)/files/page.tsx",
@@ -10192,7 +10262,7 @@
           "file": "rules/36-floating-ui-and-toast-clearance.md"
         },
         {
-          "bytes": 39972,
+          "bytes": 41455,
           "file": "rules/37-payg-credit-integrity.md"
         },
         {
@@ -10208,7 +10278,7 @@
           "file": "rules/40-chat-surface-layout-and-composer.md"
         },
         {
-          "bytes": 26744,
+          "bytes": 27325,
           "file": "rules/41-web-evidence-truthfulness.md"
         },
         {
@@ -10244,7 +10314,7 @@
           "file": "rules/49-qa-team-discipline-and-test-evidence.md"
         },
         {
-          "bytes": 18531,
+          "bytes": 19114,
           "file": "rules/50-agentic-research-loop-and-narration.md"
         },
         {
@@ -10836,7 +10906,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6404
+        "value": 6406
       },
       "localeCount": 13,
       "locales": [
@@ -13120,6 +13190,31 @@
           {
             "confidence": "verified",
             "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchJob"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchJobConfig"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchJobPlanLimit"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchJobSource"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchMediaTranscription"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
             "value": "ResearchPlanLimit"
           },
           {
@@ -13609,7 +13704,7 @@
       },
       "@claw/shared-utilities": {
         "runner": "vitest",
-        "testFiles": 66
+        "testFiles": 67
       },
       "claw-agent-service": {
         "runner": "vitest",
@@ -13625,7 +13720,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 434
+        "testFiles": 437
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -13641,11 +13736,11 @@
       },
       "claw-file-service": {
         "runner": "vitest",
-        "testFiles": 104
+        "testFiles": 109
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1202
+        "testFiles": 1207
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -13657,7 +13752,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 216
+        "testFiles": 224
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -13681,11 +13776,11 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 127
+        "testFiles": 144
       },
       "claw-routing-service": {
         "runner": "vitest",
-        "testFiles": 148
+        "testFiles": 149
       },
       "claw-server-logs-service": {
         "runner": "vitest",
@@ -13693,7 +13788,7 @@
       },
       "claw-thread-generation-service": {
         "runner": "vitest",
-        "testFiles": 112
+        "testFiles": 113
       },
       "claw-threads-service": {
         "runner": "vitest",
@@ -14575,10 +14670,10 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 63,
-    "endpointCount": 1079,
+    "endpointCount": 1091,
     "envVarCount": 404,
     "eventCount": 193,
-    "frontendRouteCount": 200,
+    "frontendRouteCount": 202,
     "localeCount": 13,
     "nginxRouteCount": 77,
     "permissionCount": 98,
@@ -14587,7 +14682,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3634,
+    "totalTestFiles": 3675,
     "workspaceCount": 29
   }
 }

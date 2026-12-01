@@ -147,6 +147,9 @@ const modalityRejection = (): Error =>
     response: { status: 400, data: { error: { message: 'Audio input modality is not enabled' } } },
   });
 
+/** A caller that waits for its reply. */
+const staying = { hasLeft: () => false, onUndelivered: () => {} };
+
 describe('TranscriptionChunkManager (ADR-221 platform-paid chunk)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -163,7 +166,7 @@ describe('TranscriptionChunkManager (ADR-221 platform-paid chunk)', () => {
       usage: { promptTokens: 300, completionTokens: 10, cachedPromptTokens: 0, reasoningTokens: 0 },
     });
 
-    const result = await harness.service.transcribeChunk(dto());
+    const result = await harness.service.transcribeChunk(dto(), staying);
 
     expect(result).toEqual({
       text: 'hello world',

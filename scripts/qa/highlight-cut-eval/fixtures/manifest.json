@@ -1,5 +1,5 @@
 {
-  "about": "Five unscripted videos published under the Creative Commons Attribution licence (yt-dlp `license` field, read 2026-12-01). Only text is kept here: the product's speech-to-text rows (<id>.rows.json), word times from a local speech model (<id>.words.json large-v3-turbo, <id>.small.json small) and sentence ends from a local punctuation model (<id>.punct.json). `dev` videos are the ones rules may be tuned on; `held-out` ones are only ever scored.",
+  "about": "Five unscripted videos published under the Creative Commons Attribution licence (yt-dlp `license` field, read 2026-12-01). Only text is kept here: the product's speech-to-text rows (<id>.rows.json), word times from a local speech model (<id>.words.json large-v3-turbo, <id>.small.json small) and sentence ends from a local punctuation model (<id>.punct.json). <id>.stops.json holds the full-stop times the product's word aligner measured per row (numbers only, made by product-stops.mjs; scored with --word-stops). `dev` videos are the ones rules may be tuned on; `held-out` ones are only ever scored.",
   "videos": [
     {
       "id": "4UD21rCcPpU",

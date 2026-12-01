@@ -1,0 +1,141 @@
+import {
+  DEEP_RESEARCH_ACTIVE_STATUSES,
+  DEEP_RESEARCH_MAX_QUESTIONS,
+  DEEP_RESEARCH_QUERIES_MIN,
+  DEEP_RESEARCH_QUESTION_MAX,
+  DEEP_RESEARCH_QUESTION_MIN,
+  DEEP_RESEARCH_REFUSAL_KEYS,
+  DEEP_RESEARCH_REFUSAL_PREFIX,
+  DEEP_RESEARCH_TOPIC_MIN,
+} from '@/constants/deep-research.constants';
+import { DeepResearchPlanField, DeepResearchSettingField } from '@/enums/deep-research.enum';
+import { ApiClientError } from '@/services/shared/api-client';
+import type {
+  DeepResearchFormDraft,
+  DeepResearchJob,
+  DeepResearchPlanDraft,
+  DeepResearchPlanLimit,
+  DeepResearchSettings,
+  DeepResearchSettingsDraft,
+  StartDeepResearchRequest,
+} from '@/types/deep-research.types';
+
+const MICRO_USD = 1_000_000;
+
+export const isActiveDeepJob = (job: Pick<DeepResearchJob, 'status'>): boolean =>
+  DEEP_RESEARCH_ACTIVE_STATUSES.has(job.status);
+
+/** One question per line; short lines are ignored and at most twenty are sent. */
+export function questionsOf(text: string): string[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim().slice(0, DEEP_RESEARCH_QUESTION_MAX))
+    .filter((line) => line.length >= DEEP_RESEARCH_QUESTION_MIN)
+    .slice(0, DEEP_RESEARCH_MAX_QUESTIONS);
+}
+
+/** The request the form stands for; null while it is not complete. */
+export function startRequestOf(
+  draft: DeepResearchFormDraft,
+  maxQueriesAllowed: number,
+): StartDeepResearchRequest | null {
+  const topic = draft.topic.trim();
+  const asked = draft.maxQueries.trim() === '' ? null : Number(draft.maxQueries);
+  const askedValid =
+    asked === null ||
+    (Number.isInteger(asked) && asked >= DEEP_RESEARCH_QUERIES_MIN && asked <= maxQueriesAllowed);
+  if (!draft.consent || topic.length < DEEP_RESEARCH_TOPIC_MIN || !askedValid) {
+    return null;
+  }
+  const questions = questionsOf(draft.questions);
+  return {
+    topic,
+    ...(questions.length > 0 ? { questions } : {}),
+    ...(asked === null ? {} : { maxQueries: asked }),
+    acknowledgeUsage: true,
+  };
+}
+
+/** The translation of a start refusal; null for any other failure. */
+export function deepResearchRefusalKey(error: unknown): string | null {
+  if (!(error instanceof ApiClientError) || error.code === undefined) {
+    return null;
+  }
+  const reason = error.code.startsWith(DEEP_RESEARCH_REFUSAL_PREFIX)
+    ? error.code.slice(DEEP_RESEARCH_REFUSAL_PREFIX.length)
+    : '';
+  return Object.entries(DEEP_RESEARCH_REFUSAL_KEYS).find(([key]) => key === reason)?.[1] ?? null;
+}
+
+/** A whole number of 0 or more; null for anything else, so nothing wrong is ever saved. */
+const wholeNumber = (text: string): number | null => {
+  const value = Number(text);
+  return text.trim() !== '' && Number.isInteger(value) && value >= 0 ? value : null;
+};
+
+/** USD as typed to micro-USD; empty means no cap; undefined means unreadable. */
+const microUsdOf = (text: string): number | null | undefined => {
+  if (text.trim() === '') {
+    return null;
+  }
+  const value = Number(text);
+  return Number.isFinite(value) && value >= 0 ? Math.round(value * MICRO_USD) : undefined;
+};
+
+const usdText = (microUsd: number | null): string =>
+  microUsd === null ? '' : String(microUsd / MICRO_USD);
+
+const textsOf = <F extends string>(
+  fields: readonly F[],
+  source: Record<F, number>,
+): Record<F, string> =>
+  Object.fromEntries(
+    fields.map((field) => [field, String(Object.entries(source).find(([k]) => k === field)?.[1])]),
+  ) as Record<F, string>;
+
+const numbersOf = <F extends string>(
+  fields: readonly F[],
+  draft: Record<F, string>,
+): Record<F, number> | null => {
+  const values = fields.map((field) => {
+    const typed = Object.entries<unknown>(draft).find(([key]) => key === field)?.[1];
+    return [field, typeof typed === 'string' ? wholeNumber(typed) : null] as const;
+  });
+  return values.every(([, value]) => value !== null)
+    ? (Object.fromEntries(values) as Record<F, number>)
+    : null;
+};
+
+export function settingsDraftOf(settings: DeepResearchSettings): DeepResearchSettingsDraft {
+  return {
+    ...textsOf(Object.values(DeepResearchSettingField), settings),
+    enabled: settings.enabled,
+    budgetUsd: usdText(settings.platformMonthlyBudgetMicroUsd),
+  };
+}
+
+export function settingsRequestOf(draft: DeepResearchSettingsDraft): DeepResearchSettings | null {
+  const numbers = numbersOf(Object.values(DeepResearchSettingField), draft);
+  const budget = microUsdOf(draft.budgetUsd);
+  return numbers === null || budget === undefined
+    ? null
+    : { ...numbers, enabled: draft.enabled, platformMonthlyBudgetMicroUsd: budget };
+}
+
+export function planDraftOf(plan: DeepResearchPlanLimit): DeepResearchPlanDraft {
+  return {
+    ...textsOf(Object.values(DeepResearchPlanField), {
+      monthlyJobs: plan.monthlyJobs,
+      maxQueries: plan.maxQueries,
+      maxPages: plan.maxPages,
+      maxMinutes: plan.maxMinutes,
+    }),
+    maxCostUsd: usdText(plan.maxCostMicroUsd),
+  };
+}
+
+export function planRequestOf(draft: DeepResearchPlanDraft): DeepResearchPlanLimit | null {
+  const numbers = numbersOf(Object.values(DeepResearchPlanField), draft);
+  const cost = microUsdOf(draft.maxCostUsd);
+  return numbers === null || cost === undefined ? null : { ...numbers, maxCostMicroUsd: cost };
+}

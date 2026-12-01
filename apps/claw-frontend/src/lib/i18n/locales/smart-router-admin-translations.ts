@@ -76,6 +76,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'The vision models that describe an attached image when the chosen model cannot see. The answer is still written by the chosen model, which is told the description came from a helper. Tried in order; each description is billed to the user as its own line.',
       visionHelperEmpty:
         'No vision helper configured: models that cannot see get only the text read from an image (OCR).',
+      researchValidationTitle: 'Research source comparison',
+      researchValidationDescription:
+        'Compares what different sources say during research, also across languages and without numbers. The first model is used. It costs the platform, within the daily limit on Research budgets.',
+      researchValidationEmpty:
+        'No model: only claims with figures are checked, and sources in different languages are not compared.',
       ttsVoiceTitle: 'Read-aloud voice',
       ttsVoiceDescription:
         'The voice models that read an assistant reply aloud when a user presses Read aloud. Tried in order. Gemini TTS models (names ending in -tts) and OpenAI tts-1 / tts-1-hd are supported; any other model is skipped.',
@@ -254,6 +259,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'نماذج الرؤية التي تصف الصورة المرفقة عندما لا يستطيع النموذج المختار رؤيتها. يظل النموذج المختار هو من يكتب الإجابة، ويُبلَّغ بأن الوصف جاء من مساعد. تُجرَّب بالترتيب، ويُحتسب كل وصف على المستخدم كبند مستقل.',
       visionHelperEmpty:
         'لا يوجد مساعد رؤية مُعدّ: النماذج التي لا ترى الصور تحصل فقط على النص المقروء منها (OCR).',
+      researchValidationTitle: 'مقارنة مصادر البحث',
+      researchValidationDescription:
+        'تقارن ما تقوله المصادر المختلفة أثناء البحث، حتى بين اللغات ومن دون أرقام. يُستخدم النموذج الأول. تتحمّل المنصة التكلفة ضمن الحد اليومي في ميزانيات البحث.',
+      researchValidationEmpty:
+        'لا يوجد نموذج: يتم فحص الادعاءات التي تحتوي على أرقام فقط، ولا تُقارن المصادر بلغات مختلفة.',
       ttsVoiceTitle: 'صوت القراءة بصوت عالٍ',
       ttsVoiceDescription:
         'نماذج الصوت التي تقرأ رد المساعد بصوت عالٍ عندما يضغط المستخدم على «القراءة بصوت عالٍ». تُجرَّب بالترتيب. نماذج Gemini TTS (التي تنتهي أسماؤها بـ ‎-tts) ونموذجا OpenAI tts-1 وtts-1-hd مدعومة؛ ويُتخطّى أي نموذج آخر.',
@@ -427,6 +437,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'Die Vision-Modelle, die ein angehängtes Bild beschreiben, wenn das gewählte Modell nicht sehen kann. Die Antwort schreibt weiterhin das gewählte Modell; es erfährt, dass die Beschreibung von einem Helfer stammt. Werden der Reihe nach versucht; jede Beschreibung wird dem Nutzer als eigener Posten berechnet.',
       visionHelperEmpty:
         'Kein Vision-Helfer konfiguriert: Modelle ohne Bildverständnis erhalten nur den aus dem Bild gelesenen Text (OCR).',
+      researchValidationTitle: 'Quellenvergleich in der Recherche',
+      researchValidationDescription:
+        'Vergleicht bei der Recherche, was verschiedene Quellen sagen, auch über Sprachen hinweg und ohne Zahlen. Das erste Modell wird genutzt. Die Plattform trägt die Kosten, innerhalb des Tageslimits unter Recherchebudgets.',
+      researchValidationEmpty:
+        'Kein Modell: Nur Aussagen mit Zahlen werden geprüft, und Quellen in verschiedenen Sprachen werden nicht verglichen.',
       ttsVoiceTitle: 'Vorlesestimme',
       ttsVoiceDescription:
         'Die Sprachmodelle, die eine Assistentenantwort vorlesen, wenn jemand auf „Vorlesen“ drückt. Werden der Reihe nach versucht. Unterstützt werden Gemini-TTS-Modelle (Namen, die auf -tts enden) sowie OpenAI tts-1 / tts-1-hd; jedes andere Modell wird übersprungen.',
@@ -611,6 +626,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'Los modelos de visión que describen una imagen adjunta cuando el modelo elegido no puede verla. La respuesta la sigue escribiendo el modelo elegido, al que se le indica que la descripción procede de un asistente. Se prueban en orden; cada descripción se cobra al usuario como una partida propia.',
       visionHelperEmpty:
         'No hay asistente de visión configurado: los modelos que no ven imágenes solo reciben el texto leído de ellas (OCR).',
+      researchValidationTitle: 'Comparación de fuentes de investigación',
+      researchValidationDescription:
+        'Compara lo que dicen distintas fuentes durante la investigación, también entre idiomas y sin cifras. Se usa el primer modelo. El coste lo asume la plataforma, dentro del límite diario de Presupuestos de investigación.',
+      researchValidationEmpty:
+        'Sin modelo: solo se comprueban las afirmaciones con cifras y no se comparan fuentes en idiomas distintos.',
       ttsVoiceTitle: 'Voz de lectura en voz alta',
       ttsVoiceDescription:
         'Los modelos de voz que leen en voz alta una respuesta del asistente cuando el usuario pulsa «Leer en voz alta». Se prueban en orden. Se admiten los modelos TTS de Gemini (nombres que terminan en -tts) y OpenAI tts-1 / tts-1-hd; cualquier otro modelo se omite.',
@@ -794,6 +814,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'مدل‌های بینایی که وقتی مدل انتخاب‌شده نمی‌تواند تصویر پیوست را ببیند، آن را توصیف می‌کنند. پاسخ همچنان توسط مدل انتخاب‌شده نوشته می‌شود و به آن گفته می‌شود که توصیف از یک دستیار آمده است. به ترتیب امتحان می‌شوند؛ هزینهٔ هر توصیف به‌صورت یک ردیف جداگانه از کاربر کسر می‌شود.',
       visionHelperEmpty:
         'هیچ دستیار بینایی تنظیم نشده است: مدل‌هایی که تصویر را نمی‌بینند فقط متن خوانده‌شده از آن (OCR) را دریافت می‌کنند.',
+      researchValidationTitle: 'مقایسه منابع پژوهش',
+      researchValidationDescription:
+        'هنگام پژوهش، گفته‌های منابع مختلف را حتی میان زبان‌ها و بدون عدد مقایسه می‌کند. نخستین مدل استفاده می‌شود. هزینه با پلتفرم است و در سقف روزانه بودجه‌های پژوهش می‌ماند.',
+      researchValidationEmpty:
+        'مدلی نیست: فقط ادعاهای دارای عدد بررسی می‌شوند و منابع به زبان‌های مختلف مقایسه نمی‌شوند.',
       ttsVoiceTitle: 'صدای بلندخوانی',
       ttsVoiceDescription:
         'مدل‌های صوتی که وقتی کاربر «بلندخوانی» را می‌زند، پاسخ دستیار را با صدای بلند می‌خوانند. به ترتیب امتحان می‌شوند. مدل‌های Gemini TTS (نام‌هایی که به ‎-tts ختم می‌شوند) و OpenAI tts-1 / tts-1-hd پشتیبانی می‌شوند؛ هر مدل دیگری نادیده گرفته می‌شود.',
@@ -975,6 +1000,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         "Les modèles de vision qui décrivent une image jointe lorsque le modèle choisi ne peut pas la voir. La réponse reste rédigée par le modèle choisi, qui est informé que la description vient d'un assistant. Essayés dans l'ordre ; chaque description est facturée à l'utilisateur sur une ligne distincte.",
       visionHelperEmpty:
         "Aucun assistant de vision configuré : les modèles qui ne voient pas les images ne reçoivent que le texte lu dans l'image (OCR).",
+      researchValidationTitle: 'Comparaison des sources de recherche',
+      researchValidationDescription:
+        'Compare ce que disent les différentes sources pendant une recherche, aussi entre langues et sans chiffres. Le premier modèle est utilisé. Le coût est à la charge de la plateforme, dans la limite quotidienne des budgets de recherche.',
+      researchValidationEmpty:
+        'Aucun modèle : seules les affirmations chiffrées sont vérifiées et les sources en langues différentes ne sont pas comparées.',
       ttsVoiceTitle: 'Voix de lecture à voix haute',
       ttsVoiceDescription:
         "Les modèles vocaux qui lisent à voix haute une réponse de l'assistant lorsqu'un utilisateur appuie sur « Lire à voix haute ». Essayés dans l'ordre. Les modèles Gemini TTS (noms se terminant par -tts) et OpenAI tts-1 / tts-1-hd sont pris en charge ; tout autre modèle est ignoré.",
@@ -1157,6 +1187,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'विज़न मॉडल जो संलग्न छवि का वर्णन करते हैं जब चुना गया मॉडल उसे देख नहीं सकता। उत्तर अब भी चुना गया मॉडल ही लिखता है, और उसे बताया जाता है कि विवरण एक सहायक से आया है। क्रम से आज़माए जाते हैं; हर विवरण उपयोगकर्ता से एक अलग मद के रूप में लिया जाता है।',
       visionHelperEmpty:
         'कोई विज़न सहायक कॉन्फ़िगर नहीं है: जो मॉडल छवि नहीं देख सकते उन्हें केवल उससे पढ़ा गया टेक्स्ट (OCR) मिलता है।',
+      researchValidationTitle: 'शोध स्रोतों की तुलना',
+      researchValidationDescription:
+        'शोध के दौरान अलग-अलग स्रोत क्या कहते हैं, इसकी तुलना करता है, अलग भाषाओं के बीच और बिना आंकड़ों के भी। पहला मॉडल इस्तेमाल होता है। लागत प्लेटफ़ॉर्म की है, शोध बजट की दैनिक सीमा के भीतर।',
+      researchValidationEmpty:
+        'कोई मॉडल नहीं: केवल आंकड़ों वाले दावे जांचे जाते हैं और अलग भाषाओं के स्रोतों की तुलना नहीं होती।',
       ttsVoiceTitle: 'पढ़कर सुनाने की आवाज़',
       ttsVoiceDescription:
         'वे वॉइस मॉडल जो उपयोगकर्ता के "पढ़कर सुनाएँ" दबाने पर सहायक का उत्तर पढ़कर सुनाते हैं। क्रम से आज़माए जाते हैं। Gemini TTS मॉडल (जिनके नाम -tts पर ख़त्म होते हैं) और OpenAI tts-1 / tts-1-hd समर्थित हैं; कोई भी अन्य मॉडल छोड़ दिया जाता है।',
@@ -1336,6 +1371,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         "I modelli di visione che descrivono un'immagine allegata quando il modello scelto non può vederla. La risposta resta scritta dal modello scelto, che viene informato che la descrizione proviene da un assistente. Provati in ordine; ogni descrizione è addebitata all'utente come voce separata.",
       visionHelperEmpty:
         "Nessun assistente visivo configurato: i modelli che non vedono le immagini ricevono solo il testo letto dall'immagine (OCR).",
+      researchValidationTitle: 'Confronto delle fonti di ricerca',
+      researchValidationDescription:
+        'Confronta ciò che dicono le diverse fonti durante la ricerca, anche tra lingue diverse e senza numeri. Si usa il primo modello. Il costo è a carico della piattaforma, entro il limite giornaliero dei budget di ricerca.',
+      researchValidationEmpty:
+        'Nessun modello: si controllano solo le affermazioni con cifre e le fonti in lingue diverse non vengono confrontate.',
       ttsVoiceTitle: 'Voce per la lettura ad alta voce',
       ttsVoiceDescription:
         "I modelli vocali che leggono ad alta voce una risposta dell'assistente quando l'utente preme «Leggi ad alta voce». Provati in ordine. Sono supportati i modelli Gemini TTS (nomi che terminano in -tts) e OpenAI tts-1 / tts-1-hd; qualsiasi altro modello viene saltato.",
@@ -1518,6 +1558,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         '選択したモデルが画像を見られないときに、添付画像を説明するビジョンモデル。回答は引き続き選択したモデルが書き、その説明がヘルパーによるものだと伝えられます。上から順に試され、各説明は個別の項目としてユーザーに課金されます。',
       visionHelperEmpty:
         'ビジョンヘルパーが未設定です：画像を見られないモデルには、画像から読み取ったテキスト（OCR）だけが渡されます。',
+      researchValidationTitle: 'リサーチの情報源の比較',
+      researchValidationDescription:
+        'リサーチ中に複数の情報源の内容を、言語が違っても数値がなくても比較します。先頭のモデルを使います。費用はプラットフォーム負担で、リサーチ予算の1日の上限内です。',
+      researchValidationEmpty:
+        'モデルなし：数値を含む主張だけを確認し、言語の異なる情報源は比較しません。',
       ttsVoiceTitle: '読み上げ音声',
       ttsVoiceDescription:
         'ユーザーが「読み上げ」を押したときにアシスタントの回答を読み上げる音声モデルです。上から順に試されます。Gemini TTS モデル（名前が -tts で終わるもの）と OpenAI の tts-1 / tts-1-hd に対応しており、それ以外のモデルはスキップされます。',
@@ -1695,6 +1740,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'Os modelos de visão que descrevem uma imagem anexada quando o modelo escolhido não consegue vê-la. A resposta continua sendo escrita pelo modelo escolhido, que é informado de que a descrição veio de um assistente. Testados em ordem; cada descrição é cobrada do usuário como um item separado.',
       visionHelperEmpty:
         'Nenhum assistente de visão configurado: modelos que não veem imagens recebem apenas o texto lido delas (OCR).',
+      researchValidationTitle: 'Comparação de fontes de pesquisa',
+      researchValidationDescription:
+        'Compara o que as diferentes fontes dizem durante a pesquisa, também entre idiomas e sem números. O primeiro modelo é usado. O custo é da plataforma, dentro do limite diário em Orçamentos de pesquisa.',
+      researchValidationEmpty:
+        'Sem modelo: só as afirmações com números são verificadas e fontes em idiomas diferentes não são comparadas.',
       ttsVoiceTitle: 'Voz de leitura em voz alta',
       ttsVoiceDescription:
         'Os modelos de voz que leem em voz alta uma resposta do assistente quando o usuário pressiona "Ler em voz alta". Testados em ordem. São compatíveis os modelos Gemini TTS (nomes terminados em -tts) e OpenAI tts-1 / tts-1-hd; qualquer outro modelo é ignorado.',
@@ -1878,6 +1928,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'Модели зрения, которые описывают прикреплённое изображение, когда выбранная модель не может его увидеть. Ответ по-прежнему пишет выбранная модель, и ей сообщается, что описание получено от помощника. Пробуются по порядку; каждое описание списывается с пользователя отдельной строкой.',
       visionHelperEmpty:
         'Помощник зрения не настроен: модели, которые не видят изображения, получают только распознанный из него текст (OCR).',
+      researchValidationTitle: 'Сравнение источников исследования',
+      researchValidationDescription:
+        'Во время исследования сравнивает, что говорят разные источники, в том числе на разных языках и без чисел. Используется первая модель. Расходы несёт платформа в пределах дневного лимита в разделе бюджетов исследований.',
+      researchValidationEmpty:
+        'Модели нет: проверяются только утверждения с числами, а источники на разных языках не сравниваются.',
       ttsVoiceTitle: 'Голос для чтения вслух',
       ttsVoiceDescription:
         'Голосовые модели, которые читают ответ ассистента вслух, когда пользователь нажимает «Прочитать вслух». Пробуются по порядку. Поддерживаются модели Gemini TTS (имена, оканчивающиеся на -tts) и OpenAI tts-1 / tts-1-hd; любая другая модель пропускается.',
@@ -2056,6 +2111,10 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'โมเดลด้านภาพที่อธิบายรูปภาพที่แนบมาเมื่อโมเดลที่เลือกมองไม่เห็นรูปภาพ คำตอบยังคงเขียนโดยโมเดลที่เลือก และโมเดลจะได้รับแจ้งว่าคำอธิบายมาจากผู้ช่วย ลองตามลำดับ และแต่ละคำอธิบายจะถูกเรียกเก็บจากผู้ใช้เป็นรายการแยก',
       visionHelperEmpty:
         'ยังไม่ได้ตั้งค่าผู้ช่วยด้านภาพ: โมเดลที่มองไม่เห็นรูปภาพจะได้รับเฉพาะข้อความที่อ่านจากรูป (OCR)',
+      researchValidationTitle: 'การเปรียบเทียบแหล่งข้อมูลวิจัย',
+      researchValidationDescription:
+        'เปรียบเทียบสิ่งที่แหล่งข้อมูลต่างๆ ระบุระหว่างการวิจัย ทั้งต่างภาษาและไม่มีตัวเลข ใช้โมเดลแรกในรายการ แพลตฟอร์มเป็นผู้รับค่าใช้จ่าย ภายในขีดจำกัดรายวันในหน้างบประมาณการวิจัย',
+      researchValidationEmpty: 'ไม่มีโมเดล: ตรวจเฉพาะข้อความที่มีตัวเลข และไม่เปรียบเทียบแหล่งข้อมูลต่างภาษา',
       ttsVoiceTitle: 'เสียงอ่านออกเสียง',
       ttsVoiceDescription:
         'โมเดลเสียงที่อ่านคำตอบของผู้ช่วยออกเสียงเมื่อผู้ใช้กด "อ่านออกเสียง" ลองตามลำดับ รองรับโมเดล Gemini TTS (ชื่อที่ลงท้ายด้วย -tts) และ OpenAI tts-1 / tts-1-hd ส่วนโมเดลอื่นจะถูกข้าม',
@@ -2230,6 +2289,10 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         '当所选模型无法查看附加图片时，由这些视觉模型描述图片。回答仍由所选模型撰写，并会告知它描述来自助手。按顺序尝试；每次描述都会作为单独一项向用户计费。',
       visionHelperEmpty:
         '尚未配置视觉助手：无法查看图片的模型只会收到从图片中识别出的文字（OCR）。',
+      researchValidationTitle: '研究来源比对',
+      researchValidationDescription:
+        '在研究过程中比对不同来源的说法，支持跨语言以及不含数字的内容。使用列表中的第一个模型。费用由平台承担，不超过研究预算页面的每日上限。',
+      researchValidationEmpty: '未选择模型：只检查含数字的说法，不同语言的来源不做比对。',
       ttsVoiceTitle: '朗读语音',
       ttsVoiceDescription:
         '用户点击“朗读”时，用于朗读助手回复的语音模型。按顺序尝试。支持 Gemini TTS 模型（名称以 -tts 结尾）以及 OpenAI 的 tts-1 / tts-1-hd；其他模型会被跳过。',

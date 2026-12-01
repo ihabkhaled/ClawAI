@@ -235,3 +235,34 @@ describe('fetchPageViaResearch', () => {
     ).resolves.toMatchObject({ ok: false, status: 0 });
   });
 });
+
+describe('runResearch: media the user typed (ADR-251)', () => {
+  beforeEach(() => {
+    mockedHttpRequest.mockReset();
+    mockedHttpRequest.mockResolvedValue({ ok: true, status: 200, data: { id: 'run-m' } } as never);
+  });
+
+  const request = {
+    userToken: 'token',
+    userId: 'u1',
+    intent: 'what is said in https://media.example.org/a.mp3',
+    workflow: ResearchWorkflow.SEARCH_THEN_FETCH,
+  };
+
+  it('sends the links research-service may transcribe', async () => {
+    await runResearch('http://localhost:4016', {
+      ...request,
+      userMediaUrls: ['https://media.example.org/a.mp3'],
+    });
+
+    expect(mockedHttpRequest.mock.calls[0]?.[0].body).toMatchObject({
+      userMediaUrls: ['https://media.example.org/a.mp3'],
+    });
+  });
+
+  it('sends no field when the user typed none', async () => {
+    await runResearch('http://localhost:4016', { ...request, userMediaUrls: [] });
+
+    expect(mockedHttpRequest.mock.calls[0]?.[0].body).not.toHaveProperty('userMediaUrls');
+  });
+});

@@ -19,6 +19,8 @@ export type TranscriptionProviderErrorBody = {
 
 export type ProviderErrorShape = {
   code?: string;
+  /** Node's own error under axios's: `syscall: 'connect'` means nothing was sent. */
+  cause?: { syscall?: string };
   response?: {
     status?: number;
     data?: TranscriptionProviderErrorBody;

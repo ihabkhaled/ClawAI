@@ -844,9 +844,14 @@ widen it to another path or to anonymous callers. Specs: `internal-generate-high
 `platformPaid`): `generate` takes the hold, charges nothing, counts no quota and answers `settlement`
 (reservation id and usage). `POST /internal/chat/generate/settle` (`settleCallerGenerate`) then CHARGEs (finalize and
 count once) or RELEASEs; it accepts no amount. A failed or cancelled hop is still released by chat, never charged. An
-unanswered CHARGE is 503 `SETTLEMENT_UNCONFIRMED`. Gemini picks that do not ask to think send `reasoning_effort`
-(`INTERNAL_GENERATE_GEMINI_EFFORT_RULES`): hidden thinking shares `max_tokens` and cut every judge reply short. A new
-Gemini model must be probed before it gets `minimal` (3.7 and 3.8 Flash refuse it with a 400).
+unanswered CHARGE is 503 `SETTLEMENT_UNCONFIRMED`. Gemini picks that do not ask to think send the shared
+`geminiThinkingSetting` (`@claw/shared-utilities`, also used by live-service; surfaces:
+`INTERNAL_GENERATE_LOW_THINKING_SURFACES`): hidden thinking shares `max_tokens` and cut every judge reply short. A
+Pro model cannot be turned off and gets `thinkingRoomTokens` on `max_tokens` only
+(`internalGenerateMaxTokensWithRoom`): never add it to the hold, the settle usage or the quota, and give none to a
+clamped reply, and keep `internalGenerateWithinAnswerBudget` on both endpoints (billed and counted completion never
+passes the budget). A `platformPaid` reply must carry `unreportedOutputTokens`: live counts the platform's cost from it.
+A new Gemini model must be probed before it gets `minimal` (3.7 and 3.8 Flash refuse it with a 400).
 
 `POST /internal/chat/generate-stream` is `generate` answered as NDJSON, for
 callers (thread-generation-service) that must tell a model that is still
@@ -2480,3 +2485,24 @@ Tables and the platform-paid contract:
 - **Platform-paid internal generate** (`platformPaid: true`, `HIGHLIGHT_MODELS` only): no user quota check or
   record and no hold. No user DTO may ever carry the flag.
 - **Audio tokens** go through `audioUsageOf` everywhere a reply or a credit finalize is built.
+
+## `userMediaUrls`: what research may transcribe (ADR-251)
+
+Every research run that carries the user's message sends `userMediaUrls: userTypedMediaUrls(<that message>)`
+(`context-assembly.manager.ts`, `chat-messages.service.ts` explicit research, `research-orchestrator.manager.ts`
+`baseRequest`). research-service transcribes only these links, at the platform's cost. Pass the text the USER typed,
+never a planner's query, a model's output, evidence or a page. A new research call site that carries the user's
+message adds the same line (rule 59).
+
+## Citations and web safety (2026-12-01)
+
+Full text: [service guide](../../docs/04-backend/service-guide-chat.md#promised-and-model-requested-search-on-every-surface-adr-244-2026-12-01),
+ADR-133 and ADR-244 amendments.
+
+- **A new evidence builder** adds `RESEARCH_CITATION_RULE` and numbers every fence with the number it is cited by.
+  Never print a second list that starts at 1: use `numberSources`.
+- **The grounding reminder asks for `[n]` only when `highestCitableSourceNumber(context) > 0`.**
+- **A tool loop that can reach the web** sends every `web_search` / `web_fetch` through `admitModelWebCall`, whether
+  or not that tool was offered. Models call tools they were not given.
+- **Every model-written query is vetted, the planner's fallback included.** Private text goes in `privateTextsOf`.
+- **A step between two model calls holds the thread's Stop key** (`openStopScope`), or Stop is silently lost.

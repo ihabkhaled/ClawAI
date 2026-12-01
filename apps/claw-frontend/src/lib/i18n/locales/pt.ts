@@ -7,6 +7,7 @@ import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
+import { deepResearchPt } from './deep-research/pt';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessPt } from './feature-access/pt';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -40,6 +41,7 @@ import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translatio
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
+import { speechCostsPt } from './speech-costs/pt';
 import { THREAD_ACCEPTED_GAPS_TRANSLATIONS } from './thread-accepted-gaps-translations';
 import { THREAD_ARTICLE_TRANSLATIONS } from './thread-article-translations';
 import { THREAD_BOARD_TRANSLATIONS } from './thread-board-translations';
@@ -5064,12 +5066,14 @@ export const pt: TranslationDictionary = {
   routerTrace: ROUTER_TRACE_TRANSLATIONS.pt,
   narration: NARRATION_TRANSLATIONS.pt,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.pt,
+  deepResearch: deepResearchPt,
   researchGovernance: researchGovernancePt,
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.pt,
   pickedModel: PICKED_MODEL_TRANSLATIONS.pt,
   modelScale: MODEL_SCALE_TRANSLATIONS.pt,
   creditFallback: CREDIT_FALLBACK_TRANSLATIONS.pt,
   highlights: highlightsPt,
+  speechCosts: speechCostsPt,
   live: LIVE_TRANSLATIONS.pt,
   mediaUi: MEDIA_UI_TRANSLATIONS.pt,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.pt,

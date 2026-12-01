@@ -6,6 +6,7 @@ import {
   CLAIM_STRONG_INDEPENDENT,
   CLAIM_VERIFIED_INDEPENDENT,
 } from '../constants/claim.constants';
+import { ClaimAssessor } from '../enums/claim-assessor.enum';
 import { CredibilityLevel } from '../enums/credibility-level.enum';
 import { EvidenceRelation } from '../enums/evidence-relation.enum';
 import { EvidenceStatus } from '../enums/evidence-status.enum';
@@ -15,6 +16,7 @@ import { quoteAppearsIn } from './quote-match.utility';
 import type {
   AssessedClaim,
   ClaimContext,
+  ClaimEntry,
   ClaimEvidenceEdge,
   ClaimMatch,
   ClaimSentence,
@@ -29,10 +31,9 @@ import type {
 export function assessClaims(
   candidates: readonly ClaimSentence[],
   context: ClaimContext,
-): Array<{ claim: AssessedClaim; origin: ClaimSentence; matches: ClaimMatch[] }> {
+): ClaimEntry[] {
   const used = new Set<ClaimSentence>();
-  const assessed: Array<{ claim: AssessedClaim; origin: ClaimSentence; matches: ClaimMatch[] }> =
-    [];
+  const assessed: ClaimEntry[] = [];
   for (const origin of candidates) {
     // A sentence that supports a listed claim is that claim again, not a new one.
     const repeats = assessed.some(
@@ -74,7 +75,7 @@ function matchesOf(origin: ClaimSentence, context: ClaimContext): ClaimMatch[] {
   return [...byCluster.values()];
 }
 
-function toClaim(
+export function toClaim(
   origin: ClaimSentence,
   matches: readonly ClaimMatch[],
   context: ClaimContext,
@@ -82,18 +83,25 @@ function toClaim(
   const standing = standingOf(origin, matches, context);
   // Denial wording anywhere on this topic about the SAME figure counts, not only in matched sentences.
   const refutationWording = context.refutations.some((sentence) => sharesFigure(origin, sentence));
-  const status = refutationWording ? cappedStatus(statusOf(standing)) : statusOf(standing);
+  const modelMatches = matches.filter((match) => match.byModel === true).length;
+  const judged =
+    modelMatches === 0
+      ? statusOf(standing)
+      : modelCappedStatus(standing, codeStatusOf(origin, matches, context));
+  const status = refutationWording ? cappedStatus(judged) : judged;
   const params = {
     refutationWording,
     independentSupport: standing.support,
     independentContradict: standing.contradict,
     copiesNotCounted: (context.clusterSizes.get(origin.clusterId) ?? 1) - 1,
     hasHighCredibility: standing.supportHasHigh,
+    modelMatches,
   };
   return {
     id: sha1Short(`claim:${origin.itemId}:${origin.text}`),
     text: origin.text,
     status,
+    assessedBy: modelMatches === 0 ? ClaimAssessor.CODE : ClaimAssessor.MODEL,
     explanation: claimExplanationOf(status, params),
     params,
     evidence: [{ sentence: origin, relation: EvidenceRelation.SUPPORTS }, ...matches]
@@ -102,12 +110,50 @@ function toClaim(
   };
 }
 
-function toEdge({ sentence, relation }: ClaimMatch, context: ClaimContext): ClaimEvidenceEdge {
+/** What the code-made matches alone would say. */
+function codeStatusOf(
+  origin: ClaimSentence,
+  matches: readonly ClaimMatch[],
+  context: ClaimContext,
+): EvidenceStatus {
+  const byCode = matches.filter((match) => match.byModel !== true);
+  return statusOf(standingOf(origin, byCode, context));
+}
+
+/**
+ * A model's match can never be the reason a claim reads VERIFIED or
+ * CONTRADICTED: those two stay what code alone established. Nor does it make two
+ * sources "strongly supported": that needs three, or code alone (ADR-252).
+ */
+export function modelCappedStatus(
+  standing: ClaimStanding,
+  byCodeAlone: EvidenceStatus,
+): EvidenceStatus {
+  const status = statusOf(standing);
+  if (status === byCodeAlone) {
+    return status;
+  }
+  if (status === EvidenceStatus.CONTRADICTED) {
+    return EvidenceStatus.DISPUTED;
+  }
+  if (status !== EvidenceStatus.VERIFIED && status !== EvidenceStatus.STRONGLY_SUPPORTED) {
+    return status;
+  }
+  return standing.support >= CLAIM_STRONG_INDEPENDENT
+    ? EvidenceStatus.STRONGLY_SUPPORTED
+    : EvidenceStatus.PARTIALLY_SUPPORTED;
+}
+
+function toEdge(
+  { sentence, relation, byModel }: ClaimMatch,
+  context: ClaimContext,
+): ClaimEvidenceEdge {
   return {
     itemId: sentence.itemId,
     relation,
     quote: sentence.text,
     quoteVerified: quoteAppearsIn(sentence.text, context.textByItem.get(sentence.itemId) ?? ''),
+    matchedBy: byModel === true ? ClaimAssessor.MODEL : ClaimAssessor.CODE,
     ...(sentence.timestampSec === undefined ? {} : { timestampSec: sentence.timestampSec }),
   };
 }

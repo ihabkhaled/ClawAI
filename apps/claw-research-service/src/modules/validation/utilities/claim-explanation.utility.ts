@@ -2,6 +2,8 @@ import {
   CLAIM_EXPLANATION_CONTRADICT,
   CLAIM_EXPLANATION_COPIES,
   CLAIM_EXPLANATION_HIGH,
+  CLAIM_EXPLANATION_MODEL_MATCHES,
+  CLAIM_EXPLANATION_MODEL_STATUS,
   CLAIM_EXPLANATION_REFUTATION,
   CLAIM_EXPLANATION_STATUS,
   CLAIM_EXPLANATION_SUPPORT,
@@ -20,9 +22,13 @@ export function claimExplanationOf(status: EvidenceStatus, params: ClaimExplanat
     ...(params.copiesNotCounted > 0
       ? [CLAIM_EXPLANATION_COPIES.replace('{COUNT}', String(params.copiesNotCounted))]
       : []),
+    ...(params.modelMatches > 0
+      ? [CLAIM_EXPLANATION_MODEL_MATCHES.replace('{COUNT}', String(params.modelMatches))]
+      : []),
   ];
+  const leads = params.modelMatches > 0 ? CLAIM_EXPLANATION_MODEL_STATUS : CLAIM_EXPLANATION_STATUS;
   const lead = params.refutationWording
     ? CLAIM_EXPLANATION_REFUTATION
-    : (CLAIM_EXPLANATION_STATUS.get(status) ?? '');
+    : (leads.get(status) ?? CLAIM_EXPLANATION_STATUS.get(status) ?? '');
   return `${lead} ${parts.join('; ')}.`;
 }

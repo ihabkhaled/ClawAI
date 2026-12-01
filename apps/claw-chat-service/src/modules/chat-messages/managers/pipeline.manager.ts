@@ -118,11 +118,9 @@ export class PipelineManager {
         'Running pipeline',
         `${String(stages.length)} stages are executing in order.`,
       );
-      // Enrich ONCE before the pipeline runs — every stage sees the same
-      // evidence, so a downstream stage (e.g. "format") works from the same web
-      // facts as an upstream stage (e.g. "research"). Pipeline templates are
-      // stage chains of varying specialization; one shared enrichment keeps the
-      // FE badge consistent.
+      // Enrich ONCE before the pipeline runs: every stage sees the same evidence, so a later stage
+      // (e.g. "format") works from the same web facts as an earlier one (e.g. "research"). Stage
+      // templates differ in specialisation; one shared enrichment keeps the FE badge consistent.
       const research = {
         threadId,
         mode: dto.researchMode,
@@ -146,7 +144,7 @@ export class PipelineManager {
       const { bundle, request } = withRunWorkspace(
         await this.buildSharedBundle(userId, threadId, enrichment, dto.fileIds),
         userId,
-        research,
+        { ...research, transcript: enrichment.transcript },
       );
       const stageResults = await this.runAllStages(
         threadId,
@@ -157,7 +155,6 @@ export class PipelineManager {
       );
       const finalOutput = stageResults.at(-1)?.output ?? content;
       const resolvedModel = resolvedSelection.actualModel;
-
       const final = await this.mediaFinalStep?.finalizeForBundle(
         bundle,
         resolvedSelection,

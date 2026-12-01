@@ -55,7 +55,7 @@ export class HighlightAnalysisRepository {
       where: { jobId, startMs: { lt: range.endMs }, endMs: { gt: range.startMs } },
       orderBy: { seq: 'asc' },
       take: HIGHLIGHT_OBSERVE_MAX_SEGMENTS,
-      select: { seq: true, startMs: true, endMs: true, text: true, pauses: true },
+      select: { seq: true, startMs: true, endMs: true, text: true, pauses: true, wordStops: true },
     });
   }
 
@@ -89,6 +89,7 @@ export class HighlightAnalysisRepository {
       // Speech-to-text gives no word times: the chunk's edges and its pauses are what is measured.
       timing: HighlightTranscriptTiming.CHUNK,
       pauses: segment.pauses ?? Prisma.DbNull,
+      wordStops: segment.wordStops ?? Prisma.DbNull,
     };
     await tx.highlightTranscriptSegment.upsert({
       where: { jobId_seq: { jobId, seq: segment.seq } },
@@ -158,6 +159,7 @@ export class HighlightAnalysisRepository {
         costMicroUsd: cost.costMicroUsd === null ? null : BigInt(cost.costMicroUsd),
         latencyMs: cost.latencyMs,
         succeeded: cost.succeeded,
+        estimated: cost.estimated ?? false,
         freeJob: isHighlightPlatformPaidPlan(job?.planSlug),
       })),
       skipDuplicates: true,

@@ -133,8 +133,7 @@ export class ConsensusExecutionManager {
         threadId,
         fileIds,
       );
-      // Enrich ONCE before fan-out — same dedupe pattern parallel uses.
-      // Every lane and the synthesis row share the same transcript.
+      // Enrich ONCE before fan-out, as Compare does: every lane and the synthesis share it.
       const enrichment = await this.researchEnricherManager.enrichForOrchestration({
         threadId,
         mode: researchMode,
@@ -153,9 +152,9 @@ export class ConsensusExecutionManager {
           researchMode,
           userToken,
           providerId: researchProviderId,
+          transcript: enrichment.transcript,
         }),
       );
-
       await this.storeModelMessages(threadId, consensusGroupId, responses, enrichment.transcript);
 
       const synthesis = await this.runJudge(
@@ -190,18 +189,24 @@ export class ConsensusExecutionManager {
         final,
       );
 
-      this.logger.log(
-        `executeInBackground: consensus done — ${String(completedResponses.length)}/${String(responses.length)} completed, score=${String(synthesis.analysis.agreementScore.toFixed(2))}`,
+      this.announceDone(
+        threadId,
+        `${String(completedResponses.length)}/${String(responses.length)} completed, score=${String(synthesis.analysis.agreementScore.toFixed(2))}`,
       );
-      this.safeEmitStage(threadId, {
-        label: 'Complete',
-        status: OrchestrationStageStatus.COMPLETED,
-        stageId: 'consensus:complete',
-      });
-      this.chatStreamService.emitCompletion(threadId, 'consensus', 'consensus');
     } catch (error: unknown) {
       await this.handleBackgroundFailure(threadId, consensusGroupId, error);
     }
+  }
+
+  /** The run's last log line, stage and stream frame. */
+  private announceDone(threadId: string, summary: string): void {
+    this.logger.log(`executeInBackground: consensus done — ${summary}`);
+    this.safeEmitStage(threadId, {
+      label: 'Complete',
+      status: OrchestrationStageStatus.COMPLETED,
+      stageId: 'consensus:complete',
+    });
+    this.chatStreamService.emitCompletion(threadId, 'consensus', 'consensus');
   }
 
   private async dispatchCandidates(

@@ -419,11 +419,19 @@ describe('ContextAssemblyManager', () => {
     // gemini-2.5-flash-lite. The pipeline was correct end to end and the answer
     // was still wrong, because the instruction sat in front of the memories and
     // the whole conversation while the model attends to the end.
-    it('appends the reminder to the final user message when evidence exists', () => {
+    // A turn whose web step read a source: only such a turn is asked to cite one (2026-12-01).
+    const researched = (): ReturnType<typeof buildContext> => {
       const context = buildContext();
-      context.researchEvidence = [];
-      context.researchWarnings = [];
       context.researchRequested = true;
+      context.researchEvidence = [
+        { id: 'e1', title: 'Page', url: 'https://a.example', snippet: 'text' },
+      ] as never;
+      return context;
+    };
+
+    it('appends the reminder to the final user message when evidence exists', () => {
+      const context = researched();
+      context.researchWarnings = [];
 
       const messages = manager.buildGeminiChatMessages(context);
       const lastUser = [...messages].reverse().find((message) => message.role === 'user');
@@ -458,8 +466,7 @@ describe('ContextAssemblyManager', () => {
 
     it('never appends the reminder twice', () => {
       // A message replayed into a later turn must not accumulate copies.
-      const context = buildContext();
-      context.researchRequested = true;
+      const context = researched();
       const messages = manager.buildGeminiChatMessages(context);
       const lastUser = [...messages].reverse().find((message) => message.role === 'user');
       const content = String(lastUser?.content);
@@ -468,8 +475,7 @@ describe('ContextAssemblyManager', () => {
     });
 
     it('reaches the single-string prompt too, not only provider messages', () => {
-      const context = buildContext();
-      context.researchRequested = true;
+      const context = researched();
 
       expect(manager.buildPromptString(context)).toContain(
         'already fetched for you by this platform',
@@ -493,7 +499,7 @@ describe('ContextAssemblyManager', () => {
       context.researchWarnings = [];
       context.researchRequested = false;
       context.systemPrompt =
-        '## Web research evidence (mode: SEARCH, gathered now)\n[1] Example — https://example.com\nSome real snippet.';
+        '## Web research evidence (mode: SEARCH, gathered now)\n<web_source n="1" url="https://example.com" trust="untrusted">\nSome real snippet.\n</web_source>';
       context.researchGroundingInjected = true;
 
       const messages = manager.buildGeminiChatMessages(context);

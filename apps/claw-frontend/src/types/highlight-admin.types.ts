@@ -7,6 +7,7 @@ import type {
   HighlightPlanPolicy,
   HighlightPlatformModelRef,
   HighlightPolicyConfig,
+  HighlightPolicySettings,
 } from '@claw/shared-types';
 
 import type {
@@ -77,7 +78,7 @@ export type UseAdminHighlightPolicyResult = {
   isLoading: boolean;
   isError: boolean;
   version: number | null;
-  config: HighlightPolicyConfig | null;
+  config: HighlightPolicySettings | null;
   /** The models the two platform chains may choose from. */
   modelCatalog: PlatformModelCatalog;
   globalRows: HighlightPolicyRow[];

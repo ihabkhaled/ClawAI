@@ -462,6 +462,8 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     featureEnabled: 'Lo Studio dei momenti migliori è attivo',
     killSwitch: 'Arresto d’emergenza: blocca i nuovi lavori e ferma quelli in corso',
     uploadsEnabled: 'Consenti caricamenti su YouTube',
+    wordTimingEnabled:
+      'Misura con precisione la fine delle frasi nei video in inglese (usa la CPU del server, nessuna chiamata extra ai provider)',
     deniedPlatforms: 'Piattaforme bloccate',
     deniedPlatformsHint: 'Nomi delle piattaforme separati da virgole.',
     plansTitle: 'Piani',

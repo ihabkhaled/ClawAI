@@ -4,6 +4,7 @@
 import { HIGHLIGHT_SENTENCE_CLEAN_PAUSE_MS } from '../constants/highlight-sentence.constants';
 import { highlightPausesSchema } from '../schemas/highlight-pause.schema';
 import type { HighlightPause, HighlightSpeechSegment } from '../types/highlight-speech.types';
+import { splitHighlightRowsAtWordStops } from './highlight-word-stop.utility';
 
 /**
  * Every measured pause of at least 300 ms, in time order. Pauses that touch or overlap are one: a
@@ -12,7 +13,7 @@ import type { HighlightPause, HighlightSpeechSegment } from '../types/highlight-
 export function highlightMeasuredPauses(
   segments: readonly HighlightSpeechSegment[],
 ): HighlightPause[] {
-  const all = segments
+  const all = splitHighlightRowsAtWordStops(segments)
     .flatMap((segment) => {
       const parsed = highlightPausesSchema.safeParse(segment.pauses);
       return parsed.success ? parsed.data : [];

@@ -454,6 +454,8 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     featureEnabled: 'Highlight Studio is on',
     killSwitch: 'Emergency stop: block new work and stop running jobs',
     uploadsEnabled: 'Allow YouTube uploads',
+    wordTimingEnabled:
+      'Time sentence ends exactly in English videos (uses server CPU, no extra provider calls)',
     deniedPlatforms: 'Blocked platforms',
     deniedPlatformsHint: 'Platform names separated by commas.',
     plansTitle: 'Plans',

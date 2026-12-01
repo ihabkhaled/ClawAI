@@ -17,6 +17,8 @@ export type ResearchGovernanceLocaleTranslation = {
     description: string;
     level5: string;
     level5Hint: string;
+    speech: string;
+    speechHint: string;
     fallback: string;
     queries: string;
     pages: string;
@@ -30,12 +32,14 @@ export type ResearchGovernanceLocaleTranslation = {
     platform: string;
     fetch: string;
     extract: string;
+    claimCheckDailyCap: string;
   };
   plans: {
     title: string;
     description: string;
     maxDepth: string;
     deepRuns: string;
+    mediaMinutes: string;
     budget: string;
     /** `{plan}` */
     remove: string;

@@ -402,3 +402,45 @@ caps".
   attribution); a cost ledger in file-service for chunk calls too (two records of one call); booking a timed-out
   call at a guess (no usage exists).
 - **Deploy order:** live-service first, then file-service.
+
+## Addendum 2026-12-01: Live's own model calls are priced, thinking included
+
+- **Found.** Summary, council, translation, report, context and vision calls wrote their `live_provider_costs` rows
+  with cost 0, so `dailyBudgetMicroUsd`, the admin cost and margin and `live.run_ended` showed speech only.
+- **Decision.** Every answered call is priced on the billed tokens (Gemini's hidden thinking counted once) at the
+  model's published rate, and Gemini calls carry the shared thinking setting. No viewer charge reads these rows.
+  Details and measurements: [ADR-250](adr-250-unusable-model-replies-are-the-platforms-cost.md), amendment
+  2026-12-01.
+- **Effect to watch.** The soft stop now counts more spend. With the seeded chains (Ollama first, priced 0 on the
+  local rate card; Gemini 3.1 Flash Lite at 0.25 and 1.50 USD per million) the added amount is small, but a dearer
+  admin-chosen chain reaches the cap sooner.
+
+## Addendum 2026-12-01: a speech call that never answers is accounted once
+
+- **Found.** Live waits 20 s and Highlight 60 s for `transcribe-chunk`, while file-service gave the provider 120 s.
+  A caller could give up first, so nobody booked the call: neither the late reply nor the timeout. A Live caption's
+  successful cost was also written only in the fenced commit, so a worker that lost its lease booked nothing.
+- **Decision: the caller states its patience.** Header `x-caller-timeout-ms` (a header, so an older file-service
+  ignores it; absent, the payer's own 20 s or 60 s applies). Every provider call of a chunk walk ends 3 s before it,
+  and no call starts with under 3 s left. file-service therefore learns the outcome while the caller still waits.
+- **Decision: exactly one side books each call.** A reply that is written carries every cost and the caller books
+  them. A reply that is never written (the caller hung up before it, or while it was sent) makes file-service book
+  every call of the request in `transcription_platform_costs`, a good answer as `UNDELIVERED` with its real usage.
+  The Highlight worker's gateway does the same for the second hop. In the in-process path the client lets an aborted
+  unit go at once, keeps the request open and books the late reply.
+- **Decision: a sent call with no outcome is a bounded, flagged estimate.** Timeout, abort, or a connection lost
+  after sending (`TIMEOUT`, `CANCELLED`, `CONNECTION_LOST`) is priced at the most it could have been billed: the
+  audio sent plus the instruction in, the granted output ceiling out (a per-second model: the seconds sent). It is
+  stored `estimated = true` in all three ledgers and counts in platform budgets. An error status, a failed connect
+  or a refused request is not billed and not recorded. **No user is ever charged for one.**
+- **Changed from the addendum above:** it rejected booking a timed-out call at a guess. A missing row made budgets
+  read low on exactly the days a provider is failing; a flagged upper bound is visible and can be left out of a total.
+- Live books a heard chunk's cost when the reply arrives, keyed per reply (`stt:<run>:c<startAt>:<uuid>`); the commit
+  writes the same key again. Two workers that both heard a chunk made two paid calls and book two rows.
+- Admins read `transcription_platform_costs` at `/admin/speech-costs`
+  (`GET /api/v1/files/admin/transcription-costs`, admin role and `ADMIN_USAGE_VIEW`, sums only).
+- Rejected: raising the callers' waits above 120 s (a 6 s caption cannot wait two minutes, and the lease is 15 s);
+  letting file-service keep a late call after answering and record it itself (the caller's budget would never see it,
+  or would see it twice); a cost event from file-service to live-service (a second record of one call).
+- **Still not covered:** a file-service process that dies during a provider call writes nothing.
+- **Deploy order:** none required. Both sides work with an older peer. Both new migrations only add a column.

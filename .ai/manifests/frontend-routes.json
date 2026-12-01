@@ -422,6 +422,11 @@
       "route": "/admin/smart-router"
     },
     {
+      "file": "apps/claw-frontend/src/app/(portal)/admin/speech-costs/page.tsx",
+      "kind": "page",
+      "route": "/admin/speech-costs"
+    },
+    {
       "file": "apps/claw-frontend/src/app/(portal)/admin/suggestion-rules/page.tsx",
       "kind": "page",
       "route": "/admin/suggestion-rules"
@@ -620,6 +625,11 @@
       "file": "apps/claw-frontend/src/app/(portal)/dashboard/page.tsx",
       "kind": "page",
       "route": "/dashboard"
+    },
+    {
+      "file": "apps/claw-frontend/src/app/(portal)/deep-research/page.tsx",
+      "kind": "page",
+      "route": "/deep-research"
     },
     {
       "file": "apps/claw-frontend/src/app/(portal)/files/page.tsx",

@@ -61,3 +61,8 @@ never `WEB`). It rides the access token, usage rows, message events, sign-in eve
 - `RoutingRefusalCode` gains `PRIVACY_FIRST_NO_LOCAL_MODEL`; token usage and rate types carry the long-prompt
   tier fields; the Highlight and Live policy types gain the Free daily budget, probes per day, per-plan Live
   limits and the YouTube app states (the new policy keys are optional: an older image rejects them).
+
+## Highlight policy switches added later (2026-12-01)
+
+`HighlightPolicyAddedSwitches` carries switches added after policy version 1. `wordTimingEnabled` (ADR-247) counts
+as on when absent. A saved policy that holds it is refused by an older image, so roll the policy back first.

@@ -10,6 +10,7 @@ vi.mock('../../../../app/config/app.config', () => ({
 
 import { LiveModelError } from '../../errors/processing.errors';
 import { LiveModelClient } from '../live-model.adapter';
+import type { HighlightModelRateClient } from '../../../highlights/billing/clients/highlight-model-rate.client';
 import { TranscriptionAdapter } from '../transcription.adapter';
 
 const json = (body: unknown, status = 200): Response =>
@@ -52,6 +53,30 @@ describe('TranscriptionAdapter', () => {
       mimeType: 'audio/wav',
       requestId: 'live:r:1',
     });
+  });
+
+  it('tells file-service how long it waits, so the answer comes first', async () => {
+    fetchMock.mockResolvedValueOnce(json(sttBody));
+    await new TranscriptionAdapter().transcribe(Buffer.from('wav'), 'live:r:0');
+    expect(fetchMock.mock.calls[0]?.[1].headers['x-caller-timeout-ms']).toBe('20000');
+  });
+
+  it('keeps the estimated flag of a call that never answered', async () => {
+    const estimate = {
+      provider: 'GEMINI',
+      model: 'flash',
+      reason: 'TIMEOUT',
+      durationSeconds: 6,
+      inputTokens: null,
+      outputTokens: null,
+      costMicroUsd: 2_000,
+      costKnown: true,
+      estimated: true,
+    };
+    fetchMock.mockResolvedValue(json({ code: 'X', failedAttempts: [estimate] }, 422));
+    await expect(
+      new TranscriptionAdapter().transcribe(Buffer.from('wav'), 'live:r:9'),
+    ).resolves.toEqual({ reply: null, failedAttempts: [estimate] });
   });
 
   it('retries twice with backoff, then gives up with null', async () => {
@@ -111,6 +136,8 @@ describe('TranscriptionAdapter', () => {
   });
 });
 
+const unpriced = { find: async () => null } as unknown as HighlightModelRateClient;
+
 describe('LiveModelClient', () => {
   const fetchMock = vi.fn();
   const chain = [
@@ -129,7 +156,7 @@ describe('LiveModelClient', () => {
       .mockResolvedValueOnce(json({}, 500))
       .mockResolvedValueOnce(json({ apiKey: 'k2' }))
       .mockResolvedValueOnce(json({ choices: [{ message: { content: '{"ok":true}' } }] }));
-    const reply = await new LiveModelClient().complete(chain, {
+    const reply = await new LiveModelClient(unpriced).complete(chain, {
       system: 's',
       user: 'u',
       maxTokens: 50,
@@ -156,7 +183,7 @@ describe('LiveModelClient', () => {
       .mockResolvedValueOnce(json({ choices: [{ message: { content: 'seen' } }] }));
     const wrong = { connector: 'GEMINI', model: 'flash', style: 'OLLAMA' as const };
     await expect(
-      new LiveModelClient().complete([wrong], { system: 's', user: 'u', maxTokens: 5 }),
+      new LiveModelClient(unpriced).complete([wrong], { system: 's', user: 'u', maxTokens: 5 }),
     ).resolves.toMatchObject({ content: 'seen' });
     expect(fetchMock.mock.calls[1]?.[0]).toBe(
       'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
@@ -164,7 +191,7 @@ describe('LiveModelClient', () => {
   });
 
   it('caches connector config and throws a code when every model fails', async () => {
-    const client = new LiveModelClient();
+    const client = new LiveModelClient(unpriced);
     fetchMock
       .mockResolvedValueOnce(json({ apiKey: 'k1' }))
       .mockResolvedValueOnce(json({ message: { content: 'first' } }))
@@ -181,14 +208,14 @@ describe('LiveModelClient', () => {
   it('reports a connector that is not configured or unreachable', async () => {
     fetchMock.mockResolvedValueOnce(json({}, 404));
     await expect(
-      new LiveModelClient().complete([chain[0]!], { system: 's', user: 'u', maxTokens: 5 }),
+      new LiveModelClient(unpriced).complete([chain[0]!], { system: 's', user: 'u', maxTokens: 5 }),
     ).rejects.toMatchObject({ code: 'CONNECTOR_NOT_CONFIGURED' });
     fetchMock.mockRejectedValueOnce(new Error('ECONNREFUSED'));
     await expect(
-      new LiveModelClient().complete([chain[0]!], { system: 's', user: 'u', maxTokens: 5 }),
+      new LiveModelClient(unpriced).complete([chain[0]!], { system: 's', user: 'u', maxTokens: 5 }),
     ).rejects.toMatchObject({ code: 'CONNECTOR_UNREACHABLE' });
     await expect(
-      new LiveModelClient().complete([], { system: 's', user: 'u', maxTokens: 5 }),
+      new LiveModelClient(unpriced).complete([], { system: 's', user: 'u', maxTokens: 5 }),
     ).rejects.toMatchObject({ code: 'NO_MODEL_AVAILABLE' });
   });
 });

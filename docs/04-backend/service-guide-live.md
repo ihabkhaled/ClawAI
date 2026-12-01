@@ -543,11 +543,11 @@ account. `upload outcome unknown, not retried` (WARN): never re-queue it by hand
 
 ### Understanding the video (work package 6, 2026-11-29, tests on fakes only, never run on a real video)
 
-| Stage      | Units                                | What it does                                                                                                                                                                    |
-| ---------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TRANSCRIBE | `chunk:N`                            | Speech in chunks of at most 29 s, each sent in pieces of at most 12 s cut at its pauses (ADR-247), through file-service with the Highlight payer; pauses in each. Platform-paid |
-| RESEARCH   | `identify`, `query:N`, `brief`       | Names the topic (platform text chain), searches (`SEARCH_ONLY`, `platform:highlight-studio`), writes a brief whose entries are quoted                                           |
-| OBSERVE    | `window:N` = one 10 min charge block | The platform vision chain views the 1 fps sweep sheets SCAN wrote; local detectors add loudness, motion and cut events. Only the viewed share is charged                        |
+| Stage      | Units                                | What it does                                                                                                                                                                                                                   |
+| ---------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| TRANSCRIBE | `chunk:N`                            | Speech in chunks of at most 29 s, each sent in pieces of at most 12 s cut at its pauses (ADR-247), through file-service with the Highlight payer; pauses in each, and for English the times of inner full stops. Platform-paid |
+| RESEARCH   | `identify`, `query:N`, `brief`       | Names the topic (platform text chain), searches (`SEARCH_ONLY`, `platform:highlight-studio`), writes a brief whose entries are quoted                                                                                          |
+| OBSERVE    | `window:N` = one 10 min charge block | The platform vision chain views the 1 fps sweep sheets SCAN wrote; local detectors add loudness, motion and cut events. Only the viewed share is charged                                                                       |
 
 SCAN itself is part of the media package. What is claimed and what is not: every frame and the whole audio track are
 measured on our server (SCAN); AI sees one frame a second on 4x4 sheets, not every frame; the local detectors say a
@@ -562,24 +562,57 @@ brief or bounded events. No page address enters a prompt.
 **Keys.** The production worker holds no provider key: its platform and picked model calls go through the worker
 gateway in the API role, and it has a network boundary of its own (see "Worker isolation").
 
+### Platform text and vision calls: thinking and cost (2026-12-01)
+
+Google bills Gemini's hidden thinking as output and states it only in `total_tokens`. Billed output is
+`completion_tokens + unreportedOutputTokens(body)` (`@claw/shared-utilities`), never below the reported completion
+and never counted twice. Ollama's `eval_count` already includes thinking.
+
+| Path                                      | Cost row                   | What it counts                                               |
+| ----------------------------------------- | -------------------------- | ------------------------------------------------------------ |
+| Highlight policy chains (vision, text)    | `highlight_provider_costs` | Priced on billed output; `output_tokens` holds billed output |
+| Free picks (through chat, `platformPaid`) | `highlight_provider_costs` | chat now sends `unreportedOutputTokens` on this reply too    |
+| Unusable or unpaid billed picks           | `highlight_provider_costs` | As before (ADR-250), `output_tokens` now billed output       |
+| Live summary, translation, vision, report | `live_provider_costs`      | Priced since 2026-12-01 (every such row was 0 before)        |
+
+- **Live pricing** is in `LiveModelClient`: each answered attempt of a chain is priced at routing-service's published
+  rate (`HighlightModelRateClient`, cached 60 s). The sum travels on the reply, or on `LiveModelError` when no attempt
+  answered, and one row holds it, so a billed attempt that answered nothing is attributed to the row of the model that
+  answered (or `none`). No rate or no stated usage counts 0 with the warning `cost unknown, counted as 0`. A timed-out
+  call states no usage and stays 0.
+- **Budgets.** These rows are what `dailyBudgetMicroUsd` (Live's soft stop at `budgetSoftStopPercent`), the admin
+  overview's cost and margin, `live.run_ended` and the Highlight daily platform caps sum. No user charge reads them.
+- **Request.** On the `GEMINI` connector both clients send the shared `geminiThinkingSetting`: `reasoning_effort`, and
+  for a Pro model 2,048 more `max_tokens`, which the Highlight reservation also holds. Without it
+  `gemini-3-flash-preview` was cut off on a 400 token frame call (382 hidden tokens).
+- **Not counted:** the hidden thinking of a billed pick whose reply was usable. The user is not charged for it and
+  that dial's platform row is removed once the user pays (ADR-250), so no ledger holds it.
+
 ### Speech-to-text cost and the permanent refusal (2026-12-01)
 
 Live and Highlight both call file-service `transcribe-chunk`; the platform pays. A provider bills every 200, also a
 cut-off, blocked, empty or refused one. file-service returns those in `failedAttempts` (on the 200 and on the
 error body), apart from `costMicroUsd`.
 
-| What               | Live Intelligence (`live_provider_costs`)   | Highlight Studio (`highlight_provider_costs`)                     |
-| ------------------ | ------------------------------------------- | ----------------------------------------------------------------- |
-| Transcript         | In the fenced commit, `stt:<run>:…`         | On arrival, `hl-stt:<job>:<seq>:…`, written again by `persist`    |
-| Billed, not usable | On arrival, `stt-failed:<run>:<startAt>:…`  | On arrival, `hl-stt-failed:` or `hl-stt-blocked:<job>:<seq>:…`    |
-| `succeeded`        | `false` for the failed ones                 | `false` for the failed ones                                       |
-| Unknown cost       | Stored as 0, as before                      | Stored null (the daily cap counts it at the fixed unknown figure) |
-| Budget             | `dailyBudgetMicroUsd`                       | The Free or the paid platform cap, by the job's plan              |
-| Permanent refusal  | 400, 413, 422: no retry, the chunk is a GAP | `BLOCKED` skips the piece; other 400, 413, 422 fail the chunk     |
+| What               | Live Intelligence (`live_provider_costs`)                  | Highlight Studio (`highlight_provider_costs`)                     |
+| ------------------ | ---------------------------------------------------------- | ----------------------------------------------------------------- |
+| Transcript         | On arrival, `stt:<run>:c<startAt>:…` (again in the commit) | On arrival, `hl-stt:<job>:<seq>:…`, written again by `persist`    |
+| Billed, not usable | On arrival, `stt-failed:<run>:<startAt>:…`                 | On arrival, `hl-stt-failed:` or `hl-stt-blocked:<job>:<seq>:…`    |
+| `succeeded`        | `false` for the failed ones                                | `false` for the failed ones                                       |
+| Unknown cost       | Stored as 0, as before                                     | Stored null (the daily cap counts it at the fixed unknown figure) |
+| Budget             | `dailyBudgetMicroUsd`                                      | The Free or the paid platform cap, by the job's plan              |
+| Permanent refusal  | 400, 413, 422: no retry, the chunk is a GAP                | `BLOCKED` skips the piece; other 400, 413, 422 fail the chunk     |
 
 No user charge changes: Live bills viewers by the minute and Highlight by the viewed analysis block.
 Before 2026-12-01 Highlight also lost the cost of heard pieces whenever their unit was retried or failed.
-Errors to watch: `speech cost not booked jobId=…`, `failed speech calls not booked runId=…`.
+Errors to watch: `speech cost not booked jobId=…`, `speech calls not booked runId=…`.
+
+**Never-answered calls (2026-12-01).** Both clients send `x-caller-timeout-ms` (20,000 and 60,000), so file-service
+ends the provider call first and returns it as a `failedAttempts` entry with `estimated: true`. Both ledgers keep
+the flag in the new `estimated` column (migration `20261201230000_flag_estimated_speech_costs`); an estimate counts
+in the same budgets as a measured cost. A Highlight unit that is aborted no longer cuts a request already sent: the
+client returns at once and books the late reply. The worker gateway does not cut it either, also for a stopping job,
+and books the reply itself when the worker never reads it (`speech cost booked for a lost reply jobId=…`).
 **Deploy order:** live-service (and its highlight worker, the same image) first, then file-service. A newer
 file-service in front of an older live-service makes a Highlight chunk with a blocked piece fail at once.
 
@@ -686,10 +719,21 @@ hour at the 2026-11-30 rate card; up to about 62% on noisy gaming audio, where t
 recorded, ADR-247). Unscripted talk is better, not solved: the launch label stays.
 
 **Five videos ([ADR-247](../13-adr/adr-247-highlight-speech-pieces-and-forced-cuts.md) amendment, 2026-12-01).**
-`scripts/qa/highlight-cut-eval/` scores every edge offline against two local punctuation sources. Mid-sentence edges:
-17% to 23% on three clear talks, **52% on two fast multi-speaker panels**. No option shipped: pause rules, 8 s pieces
-and a text-model filter did not help new videos; word-level timing did (5.4 points fewer mid-sentence edges) but needs
-29 to 42 CPU core-minutes a source hour and a speech route the isolated worker cannot reach.
+`scripts/qa/highlight-cut-eval/` scores every edge offline against two local punctuation sources. Mid-sentence edges
+with the estimated times: 17% to 23% on three clear talks, **52% on two fast multi-speaker panels**. Pause rules,
+8 s pieces and a text-model filter did not help new videos; word-level timing did. Whisper word times cost too much
+and the isolated worker cannot reach local speech, so the next step uses a forced aligner.
+
+**Word timing by forced alignment (ADR-247 second amendment, built 2026-12-01,
+[record](../qa-evidence/2026-12-01-highlight-word-timing.md)).** After a unit's pieces are heard, TRANSCRIBE aligns
+each **English** piece that has a full stop between two words to its own audio, on the worker's CPU
+(wav2vec2-base-960h int8 ONNX in the image; no provider call, no charge). The stops are stored in
+`highlight_transcript_segments.word_stops` (migration `20261201220000`, nullable) and the sentence and pause
+utilities split the row there; no cutter rule changed. Held-out mid-sentence edges **40.3% to 31.0%**, clips with none
+39.9% to 53.4% (every video improves). Switch: `wordTimingEnabled` in the Highlight policy, absent = on. The model
+runs in a child process with an empty environment, one piece at a time on one thread; any failure (no model, crash,
+30 s a piece or 60 s a unit, other language) keeps today's behaviour. Log line, counts only:
+`word timing jobId=… seq=… timed=N/M stops=K`.
 
 **Real long jobs ([ADR-247](../13-adr/adr-247-highlight-speech-pieces-and-forced-cuts.md)).** 31:46 English and
 98:34 Arabic sources completed with 10 clips each. A fake clock glued together ("00:0100:02…") is now removed, and a

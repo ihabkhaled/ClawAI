@@ -2,6 +2,7 @@
 
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { PageHeader } from '@/components/common/page-header';
+import { DeepResearchAdminCard } from '@/components/research/deep/deep-research-admin-card';
 import { ResearchCostCard } from '@/components/research/governance/research-cost-card';
 import { ResearchDepthCard } from '@/components/research/governance/research-depth-card';
 import { ResearchPlanLimitsCard } from '@/components/research/governance/research-plan-limits-card';
@@ -35,6 +36,7 @@ export default function ResearchGovernancePage(): React.ReactElement {
           <ResearchPricesCard t={ctrl.t} controller={ctrl.settings} />
         </>
       )}
+      <DeepResearchAdminCard />
       <ResearchCostCard t={ctrl.t} locale={ctrl.locale} controller={ctrl.costs} />
       <ResearchProviderHealthCard t={ctrl.t} locale={ctrl.locale} controller={ctrl.health} />
     </div>

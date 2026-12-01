@@ -34,6 +34,11 @@ export type ResearchEnrichInput = {
   threadId?: string;
   /** The answering model's context window when known; else the conservative default sizes the evidence. */
   contextWindowTokens?: number;
+  /**
+   * For a search whose evidence joins sources the model already has (a promised or requested follow-up, ADR-244):
+   * given the sources that will be shown, answers the number the first one gets. Absent: they start at 1.
+   */
+  numberSources?: (sources: readonly ResearchSource[]) => number;
 };
 
 // ─── Orchestration-shared input/output ─────────────────────────────────────

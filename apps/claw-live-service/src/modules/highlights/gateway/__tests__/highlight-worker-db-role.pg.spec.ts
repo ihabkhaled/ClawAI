@@ -250,6 +250,7 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
       costMicroUsd: null,
       latencyMs: 4,
       succeeded: false,
+      estimated: true,
       inputTokens: 278,
       outputTokens: 0,
     };
@@ -257,7 +258,9 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     await analysis.recordSpeechCosts(jobId, [blockedCall]);
     await expect(analysis.listBlockedPieceSeqs(jobId)).resolves.toEqual(new Set([10_011]));
     await expect(
-      owner.highlightProviderCost.count({ where: { idempotencyKey: blockedCall.key } }),
+      owner.highlightProviderCost.count({
+        where: { idempotencyKey: blockedCall.key, estimated: true },
+      }),
     ).resolves.toBe(1);
 
     const research = new HighlightResearchRepository(db);

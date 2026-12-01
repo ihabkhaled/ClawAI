@@ -23,8 +23,14 @@ export const unitPriceOf = (unit: SpendUnit, prices: UnitCosts): number => {
       return prices.pageFetch;
     case ResearchSpendKind.EXTRACT:
       return prices.pageExtract;
+    case ResearchSpendKind.MEDIA:
+      return 0;
   }
 };
+
+/** The measured cost when the unit carries one, else its count at the admin's price. */
+export const unitCostOf = (unit: SpendUnit, prices: UnitCosts): number =>
+  unit.costMicroUsd ?? unit.units * unitPriceOf(unit, prices);
 
 const unitsOfKind = (units: readonly SpendUnit[], kind: ResearchSpendKind): number =>
   units.reduce((total, unit) => (unit.kind === kind ? total + unit.units : total), 0);
@@ -35,7 +41,8 @@ export const totalsOf = (units: readonly SpendUnit[], prices: UnitCosts): SpendT
   platformCalls: unitsOfKind(units, ResearchSpendKind.PLATFORM),
   pageFetches: unitsOfKind(units, ResearchSpendKind.FETCH),
   pageExtracts: unitsOfKind(units, ResearchSpendKind.EXTRACT),
-  costMicroUsd: units.reduce((total, unit) => total + unit.units * unitPriceOf(unit, prices), 0),
+  mediaSeconds: unitsOfKind(units, ResearchSpendKind.MEDIA),
+  costMicroUsd: units.reduce((total, unit) => total + unitCostOf(unit, prices), 0),
 });
 
 /**

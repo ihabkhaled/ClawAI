@@ -3,6 +3,8 @@ export const CLAIM_QUESTION_END_PATTERN = /[?\uFF1F\u061F]["')\]\u00BB\u201D]*$/
 
 /** Markdown an extracted page carries. Each class is bounded, so every scan is linear. */
 export const MARKDOWN_IMAGE_PATTERN = /!\[[^\]\n]{0,300}\]\([^)\n]{0,2048}\)/gu;
+/** A footnote link, `[\[9\]](url)`: its label has brackets of its own and is no word of the text. */
+export const MARKDOWN_FOOTNOTE_PATTERN = /\[\\\[[^\]\n]{0,60}\]\]\([^)\n]{0,2048}\)/gu;
 export const MARKDOWN_LINK_PATTERN = /\[([^\]\n]{0,300})\]\([^)\n]{0,2048}\)/gu;
 export const MARKDOWN_EMPHASIS_PATTERN = /\*\*|__/gu;
 export const MARKDOWN_LINE_PREFIX_PATTERN = /^[>#*\s-]{1,12}/gmu;

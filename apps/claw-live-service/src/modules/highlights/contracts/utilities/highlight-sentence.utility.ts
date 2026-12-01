@@ -30,6 +30,7 @@ import type {
 } from '../types/highlight-speech.types';
 import { placeHighlightBoundaries } from './highlight-pause-align.utility';
 import { highlightTextUnits, highlightTextWeight } from './highlight-sentence-text.utility';
+import { splitHighlightRowsAtWordStops } from './highlight-word-stop.utility';
 
 /** The part of `[from, to]` where the words are: the silence before and after them is taken off. */
 function voicedWindow(
@@ -214,8 +215,10 @@ function chunkLines(
   return lines.filter((line) => line.text !== '');
 }
 
-function withoutPauses<T extends HighlightSpeechSegment>(segment: T): Omit<T, 'pauses'> {
-  const { pauses: _pauses, ...kept } = segment;
+function withoutPauses<T extends HighlightSpeechSegment>(
+  segment: T,
+): Omit<T, 'pauses' | 'wordStops'> {
+  const { pauses: _pauses, wordStops: _wordStops, ...kept } = segment;
   return kept;
 }
 
@@ -255,7 +258,9 @@ function isCleanJoin(
 export function highlightSentenceLines<T extends HighlightSpeechSegment>(
   segments: readonly T[],
 ): HighlightLineOf<T>[] {
-  const sorted = [...segments].sort((first, second) => first.startMs - second.startMs);
+  const sorted = splitHighlightRowsAtWordStops(segments).sort(
+    (first, second) => first.startMs - second.startMs,
+  );
   const prepared = sorted.map((segment, index) => ({
     segment,
     chunk: prepare(segment, index === 0 ? undefined : sorted.at(index - 1)),

@@ -64,21 +64,23 @@ Stores chunked text content for large files. Used for context assembly.
 
 ### transcription_platform_costs
 
-One speech-to-text call the provider billed that no user was charged for (2026-12-01, migration
-`20261201120000_add_transcription_platform_costs`). Append only. It holds no user, file or text.
+One speech-to-text call the provider billed, or may have billed, that no user was charged for (2026-12-01,
+migrations `20261201120000_add_transcription_platform_costs` and
+`20261201220000_flag_estimated_transcription_costs`). Append only. It holds no user, file or text.
 
-| Column           | Type          | Nullable | Description                                                             |
-| ---------------- | ------------- | -------- | ----------------------------------------------------------------------- |
-| id               | String (CUID) | NO       | Row id                                                                  |
-| surface          | String        | NO       | `PaygSurface` of the walk (`TRANSCRIPTION`, `TRANSCRIPTION_READ`)       |
-| provider         | String        | NO       | Provider asked                                                          |
-| model            | String        | NO       | Model asked                                                             |
-| reason           | String        | NO       | `EMPTY`, `THOUGHT_ONLY`, `TRUNCATED`, `BLOCKED`, `REFUSAL`, `CANCELLED` |
-| duration_seconds | Int           | NO       | Audio seconds the call was given                                        |
-| input_tokens     | Int           | YES      | Reported input tokens; null for a per-second model                      |
-| output_tokens    | Int           | YES      | Reported output tokens, thinking included                               |
-| cost_micro_usd   | BigInt        | YES      | Estimate from routing-service's rate card; null when unreadable         |
-| created_at       | DateTime      | NO       | When the call was booked                                                |
+| Column           | Type          | Nullable | Description                                                                       |
+| ---------------- | ------------- | -------- | --------------------------------------------------------------------------------- |
+| id               | String (CUID) | NO       | Row id                                                                            |
+| surface          | String        | NO       | `TRANSCRIPTION`, `TRANSCRIPTION_READ`, or the payer of a reply never received     |
+| provider         | String        | NO       | Provider asked                                                                    |
+| model            | String        | NO       | Model asked                                                                       |
+| reason           | String        | NO       | `TranscriptionUnusableReason` (unusable answers, unanswered calls, `UNDELIVERED`) |
+| duration_seconds | Int           | NO       | Audio seconds the call was given                                                  |
+| input_tokens     | Int           | YES      | Reported input tokens; null for a per-second model or an estimate                 |
+| output_tokens    | Int           | YES      | Reported output tokens, thinking included; null for an estimate                   |
+| cost_micro_usd   | BigInt        | YES      | Priced from routing-service's rate card; null when unreadable                     |
+| estimated        | Boolean       | NO       | True for a call that never answered: the cost is the most it could have been      |
+| created_at       | DateTime      | NO       | When the call was booked                                                          |
 
 **Index:** `created_at`.
 

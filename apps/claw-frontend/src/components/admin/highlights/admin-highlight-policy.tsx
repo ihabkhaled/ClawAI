@@ -45,7 +45,8 @@ export function AdminHighlightPolicy({
             {Object.values(HighlightPolicySwitch).map((key) => (
               <label key={key} className="flex items-center gap-2 text-sm">
                 <Checkbox
-                  checked={config[key]}
+                  // Only a switch added after version 1 can be absent, and it defaults to on.
+                  checked={config[key] ?? true}
                   onCheckedChange={(checked) => policy.setSwitch(key, checked === true)}
                 />
                 {t(HIGHLIGHT_POLICY_SWITCH_KEYS[key])}

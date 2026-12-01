@@ -10,4 +10,6 @@ export enum TranscriptionMetricSource {
   LIVE_CHUNK = 'LIVE_CHUNK',
   /** A platform-paid Highlight Studio chunk (the same route, its own payer). */
   HIGHLIGHT_CHUNK = 'HIGHLIGHT_CHUNK',
+  /** A platform-paid recording a user linked in research (`/internal/files/transcribe-media`). */
+  RESEARCH_MEDIA = 'RESEARCH_MEDIA',
 }

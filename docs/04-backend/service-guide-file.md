@@ -528,16 +528,38 @@ retry billed again). Now:
 | 400 / 413 / 422 (other codes)  | This request is refused           | never send it again | none: no provider call       |
 
 `failedAttempts[]` is `{ provider, model, reason, durationSeconds, inputTokens, outputTokens, costMicroUsd,
-costKnown }`; `reason` is `TranscriptionUnusableReason`. `costMicroUsd` of the 200 did not change meaning.
+costKnown, estimated }`; `reason` is `TranscriptionUnusableReason`. `costMicroUsd` of the 200 did not change meaning.
 A block counts as permanent only when no rate-limited or out-of-quota provider was skipped before it.
 
 On the user-metered paths (uploads, video audio, `transcribe-text`) the same calls release the user's hold as
 before and are written to `transcription_platform_costs` (what the platform paid; no user, file or text). A
-blocked `transcribe-text` read is now 422 `TRANSCRIBE_READ_BLOCKED`. Not covered: a timed-out call, whose usage
-never reaches us.
+blocked `transcribe-text` read is now 422 `TRANSCRIBE_READ_BLOCKED`.
 
-**Deploy order:** live-service first, then file-service (the same release is fine). file-service's new migration
-(`20261201120000_add_transcription_platform_costs`) is one new table; the production entrypoint applies it.
+**Calls that never answer, and callers that leave (2026-12-01).** A chunk caller sends `x-caller-timeout-ms`; the
+walk gives each provider call what is left of it less 3 s, and starts none with under 3 s left.
+
+| What happened to a sent call                      | Recorded                                      |
+| ------------------------------------------------- | --------------------------------------------- |
+| No answer before the deadline (`TIMEOUT`)         | Bounded estimate, `estimated: true`           |
+| Connection lost after sending (`CONNECTION_LOST`) | Bounded estimate, `estimated: true`           |
+| Aborted by a cancel (`CANCELLED`)                 | Bounded estimate, `estimated: true`           |
+| Error status, failed connect, refused request     | Nothing: not billed                           |
+| Good answer, reply never written (`UNDELIVERED`)  | Real usage, in `transcription_platform_costs` |
+
+The bound is the audio sent plus the instruction in, and the granted output ceiling out (a per-second model: the
+seconds sent; a chunk never more than 30 s). One side books each call: the caller reads it from a written reply,
+else file-service writes every call of that request to its ledger. No user is charged for any of these.
+
+**Admin report.** `GET /api/v1/files/admin/transcription-costs?days=1..90` (default 30; admin role and
+`ADMIN_USAGE_VIEW`; 401, 403, 400) sums the ledger by UTC day, provider, model and source. Each total has `calls`,
+`costMicroUsd`, `unknownCostCalls`, `audioSeconds`, the four outcome counts (`cutOffCalls`, `blockedCalls`,
+`undeliveredCalls`, `failedCalls`, which add up to `calls`) and `estimatedCalls` with `estimatedCostMicroUsd`.
+Screen: `/admin/speech-costs`. Live and Highlight chunk calls whose reply arrived are in their own ledgers, not here.
+
+**Deploy order:** live-service first, then file-service (the same release is fine). file-service's migrations
+(`20261201120000_add_transcription_platform_costs`, one new table, and
+`20261201220000_flag_estimated_transcription_costs`, one column with a default) are applied by the production
+entrypoint. The caller header and the `estimated` field work with an older peer in either direction.
 
 The route has two payers (2026-11-29). The optional body field `payer` is a closed list: `live-intelligence` (the default, so Live needs no change) or `highlight-studio` (Highlight Studio's TRANSCRIBE stage). It only picks the platform label of the walk (`platform:live-intelligence` or `platform:highlight-studio`), the log label (`live-chunk:` or `highlight-chunk:`) and the metrics source (`LIVE_CHUNK` or `HIGHLIGHT_CHUNK`). It never names a user, and neither payer takes a PAYG hold. Any other value is a 400. Deploy file-service before a live-service that sends it: an older file-service answers 400 to the unknown field.
 
@@ -1070,3 +1092,10 @@ bytes, six frame requests, two archives, four OCR images, four downloads).
   no swap; compose with `mem_limit` alone also allows swap up to the same size, which is more lenient.
 - A kill at the cap restarts the container (`restart: unless-stopped`): requests in flight fail. Check
   `docker inspect -f '{{.State.OOMKilled}}' claw-file-service`.
+
+## Linked recording for research (ADR-251)
+
+`POST /api/v1/internal/files/transcribe-media` (service token, not routed by nginx) reads one recording a research
+user linked, at the platform's cost: length cap before any provider call, a money cap per request, timed segments in
+the answer, cost returned to research-service. Rules: the file-service `CLAUDE.md`;
+decision: [ADR-251](../13-adr/adr-251-research-transcribes-only-media-the-user-linked.md).

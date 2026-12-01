@@ -1,3 +1,4 @@
+import { ResearchMode } from '../../../../common/enums/research-mode.enum';
 import { buildUserMessageMetadata } from '../user-message-metadata.utility';
 import type { CreateMessageDto } from '../../dto/create-message.dto';
 import type { ResearchRunResponse } from '../../types/research.types';
@@ -49,6 +50,17 @@ describe('buildUserMessageMetadata', () => {
 
     expect(buildUserMessageMetadata(dtoOf({ pluginRefs: [] }), null)).toBeUndefined();
     expect(buildUserMessageMetadata(dtoOf({ pluginRefs }), null)).toEqual({ pluginRefs });
+  });
+
+  // A search a model asks for later in the turn must use the provider the user chose (2026-12-01).
+  it('keeps the chosen search provider only beside a research mode', () => {
+    expect(
+      buildUserMessageMetadata(
+        dtoOf({ researchMode: ResearchMode.AUTO, researchProviderId: 'p1' }),
+        null,
+      ),
+    ).toEqual({ researchMode: ResearchMode.AUTO, researchProviderId: 'p1' });
+    expect(buildUserMessageMetadata(dtoOf({ researchProviderId: 'p1' }), null)).toBeUndefined();
   });
 
   it('records the research run', () => {

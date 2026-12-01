@@ -42,6 +42,7 @@ import {
   highlightStorableReply,
   parseHighlightReply,
 } from '../utilities/highlight-model-reply.utility';
+import { highlightBilledOutputTokens } from '../utilities/highlight-provider-cost.utility';
 import { highlightPlatformPickCostMicroUsd } from '../utilities/highlight-platform-pick-cost.utility';
 import { highlightPlatformReservationMicroUsd } from '../utilities/highlight-platform-reservation.utility';
 import { HighlightAbsorbedCostManager } from './highlight-absorbed-cost.manager';
@@ -125,10 +126,12 @@ export class HighlightPlatformPickManager {
     const idempotencyKey = `${keyPrefix}${randomUUID()}`;
     const reserved = await this.budget.reserve({
       bucket: HighlightBudgetBucket.FREE,
-      reservedMicroUsd: highlightPlatformReservationMicroUsd(this.pricing, rate, {
-        ...request,
-        prompt: { system: request.prompt.system, user: dial.userPrompt },
-      }),
+      reservedMicroUsd: highlightPlatformReservationMicroUsd(
+        this.pricing,
+        rate,
+        { ...request, prompt: { system: request.prompt.system, user: dial.userPrompt } },
+        { provider: request.provider, model: request.model },
+      ),
       row: {
         idempotencyKey,
         jobId: request.jobId,
@@ -204,7 +207,7 @@ export class HighlightPlatformPickManager {
       costMicroUsd: highlightPlatformPickCostMicroUsd(rate, outcome),
       unusableReply: true,
       inputTokens: answer?.inputTokens ?? null,
-      outputTokens: answer?.outputTokens ?? null,
+      outputTokens: answer === null ? null : highlightBilledOutputTokens(answer),
       latencyMs,
     });
   }
@@ -234,7 +237,7 @@ export class HighlightPlatformPickManager {
     return this.budget.settle(idempotencyKey, {
       costMicroUsd: highlightPlatformPickCostMicroUsd(rate, outcome),
       inputTokens: answered?.inputTokens ?? null,
-      outputTokens: answered?.outputTokens ?? null,
+      outputTokens: answered === null ? null : highlightBilledOutputTokens(answered),
       latencyMs,
       succeeded: answered !== null,
     });

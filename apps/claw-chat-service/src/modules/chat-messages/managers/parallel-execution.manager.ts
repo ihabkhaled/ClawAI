@@ -211,6 +211,7 @@ export class ParallelExecutionManager {
             researchMode: researchOptions?.mode,
             userToken: researchOptions?.userToken,
             providerId: researchOptions?.providerId,
+            transcript: researchTranscript,
           }),
         );
       });

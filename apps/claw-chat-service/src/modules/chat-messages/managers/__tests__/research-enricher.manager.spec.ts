@@ -69,6 +69,32 @@ describe('ResearchEnricherManager', () => {
     expect(emitResearchProgress).not.toHaveBeenCalled();
   });
 
+  it('numbers a follow-up search where the caller says, after the sources the model already has', async () => {
+    httpRequest.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      data: {
+        runId: 'run-2',
+        providerKind: 'tavily',
+        results: [
+          { id: 'r1', title: 'One', url: 'https://one.example', snippet: 'a' },
+          { id: 'r2', title: 'Two', url: 'https://two.example', snippet: 'b' },
+        ],
+      },
+    });
+
+    const result = await manager.enrich({
+      mode: ResearchMode.SEARCH,
+      query: 'q',
+      userAuthHeader: AUTH_HEADER,
+      numberSources: () => 4,
+    });
+
+    expect(result.evidence).toContain('<web_source n="4" url="https://one.example"');
+    expect(result.evidence).toContain('<web_source n="5" url="https://two.example"');
+    expect(result.evidence).not.toContain('n="1"');
+  });
+
   it('SEARCH: calls /research/search once, formats evidence with snippets, no fetch', async () => {
     httpRequest.mockResolvedValueOnce({
       ok: true,

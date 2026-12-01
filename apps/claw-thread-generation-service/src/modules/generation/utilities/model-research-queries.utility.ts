@@ -63,6 +63,14 @@ export function evidenceItemTexts(bundle: Record<string, unknown>): string[] {
     .filter((text) => text.length > 0);
 }
 
+/** The text of the files attached in the shared chat: the owner's own material, which must not leave in a query. */
+export function sharedAttachmentTexts(snapshot: Record<string, unknown>): string[] {
+  return listAt(snapshot, 'messages')
+    .filter(isRecord)
+    .flatMap((message) => stringsIn(message['attachments']))
+    .filter((text) => text.length > 0);
+}
+
 /**
  * What the roles read from the shared chat that the owner did not type: the assistant's turns and the text of attached
  * files. A file or an earlier web answer there can talk a model into asking, exactly as a page can.
@@ -156,5 +164,34 @@ export function isDictatedBySource(query: string, proof: ResearchQueryProof): bo
     longEnough &&
     !proof.ownerTexts.some((text) => fold(text).includes(folded)) &&
     proof.evidenceItems.some((text) => fold(text).includes(folded))
+  );
+}
+
+function wordsOf(text: string): string[] {
+  return fold(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length > 0);
+}
+
+/** Words joined with a space at each end, so a run matches whole words only. */
+function wordRun(words: readonly string[]): string {
+  return ` ${words.join(' ')} `;
+}
+
+/**
+ * True when any long run of the query's words is attached private text the owner did not type. The whole-query rule
+ * was beaten by one added word (adversarial run, 2026-12-01). Attached files only: a follow-up search may repeat
+ * many words of a web page's title.
+ */
+export function carriesPrivateRun(query: string, proof: ResearchQueryProof): boolean {
+  const words = wordsOf(query);
+  const privates = proof.privateTexts.map((text) => wordRun(wordsOf(text)));
+  const owner = proof.ownerTexts.map((text) => wordRun(wordsOf(text)));
+  const starts = Math.max(0, words.length - MODEL_RESEARCH_DICTATED_MIN_WORDS + 1);
+  return Array.from({ length: starts }, (_, start) =>
+    wordRun(words.slice(start, start + MODEL_RESEARCH_DICTATED_MIN_WORDS)),
+  ).some(
+    (run) =>
+      privates.some((text) => text.includes(run)) && !owner.some((text) => text.includes(run)),
   );
 }

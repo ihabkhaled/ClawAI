@@ -28,6 +28,7 @@ import {
   Settings,
   Workflow,
   CheckSquare,
+  AudioLines,
   Clapperboard,
   Terminal,
   GitBranch,
@@ -282,6 +283,11 @@ export const SIDEBAR_NAV_ITEMS: SidebarItem[] = [
         labelKey: 'highlights.nav.adminHighlights',
         href: ROUTES.ADMIN_HIGHLIGHTS,
         icon: Clapperboard,
+      },
+      {
+        labelKey: 'speechCosts.nav.adminSpeechCosts',
+        href: ROUTES.ADMIN_SPEECH_COSTS,
+        icon: AudioLines,
       },
       {
         labelKey: 'nav.adminPaymentGateways',

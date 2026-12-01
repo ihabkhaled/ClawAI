@@ -1,3 +1,4 @@
+import type { HighlightProviderAnswer } from '../../highlights/models/types/highlight-models.types';
 import type { z } from 'zod';
 
 import type { LiveChunkOutcome } from '../../../common/enums/live-chunk-outcome.enum';
@@ -210,7 +211,20 @@ export interface ModelReply {
   connector: string;
   model: string;
   latencyMs: number;
+  /**
+   * What the platform paid for this chain call: every billed attempt, the ones before this reply
+   * included, hidden thinking counted. 0 when nothing was billed or no price is known.
+   */
+  costMicroUsd: number;
 }
+
+/** One answered model call as its transport read it: the text and the tokens the provider states. */
+export type LiveModelAnswer = HighlightProviderAnswer;
+
+export type LiveModelUsage = Pick<
+  LiveModelAnswer,
+  'inputTokens' | 'outputTokens' | 'unreportedOutputTokens'
+>;
 
 export interface ConnectorConfig {
   apiKey: string;
@@ -251,6 +265,8 @@ export interface ProviderCostInput {
   costMicroUsd?: number;
   latencyMs?: number | null;
   succeeded: boolean;
+  /** The cost is a bounded estimate of a call that never answered. */
+  estimated?: boolean;
 }
 
 /** The transcript span a summary call covered. */

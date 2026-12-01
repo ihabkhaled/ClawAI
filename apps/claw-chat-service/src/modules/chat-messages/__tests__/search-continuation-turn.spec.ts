@@ -99,6 +99,11 @@ type Options = {
   longOutput?: unknown;
   quotaRoom?: boolean;
   evidence?: Array<Record<string, unknown>>;
+  inspect?: Mock;
+  cancellation?: unknown;
+  /** Earlier turns of the thread, and the search a planner would write from them. */
+  earlier?: Array<Record<string, unknown>>;
+  standalone?: Mock;
 };
 
 type Harness = {
@@ -156,7 +161,7 @@ function build(options: Options): Harness {
     {
       create,
       findById: vi.fn().mockResolvedValue(user),
-      findRecentByThreadId: vi.fn().mockResolvedValue([user]),
+      findRecentByThreadId: vi.fn().mockResolvedValue([...(options.earlier ?? []), user]),
       updateMetadata,
     } as never,
     {
@@ -181,7 +186,11 @@ function build(options: Options): Harness {
     { write: vi.fn().mockResolvedValue(undefined), getByMessageId: vi.fn() } as never,
     access as never,
     { tryHandleRouted: vi.fn().mockResolvedValue(false) } as never,
-    { run: vi.fn().mockResolvedValue(null), searchPromised, standaloneQuery: vi.fn() } as never,
+    {
+      run: vi.fn().mockResolvedValue(null),
+      searchPromised,
+      standaloneQuery: options.standalone ?? vi.fn(),
+    } as never,
     {
       reset: vi.fn().mockResolvedValue(undefined),
       append: vi.fn().mockResolvedValue(undefined),
@@ -193,9 +202,12 @@ function build(options: Options): Harness {
     undefined,
     undefined,
     undefined,
-    { inspect: vi.fn().mockResolvedValue(options.pending) } as never,
+    { inspect: options.inspect ?? vi.fn().mockResolvedValue(options.pending) } as never,
     options.longInput as never,
     options.longOutput as never,
+    undefined,
+    undefined,
+    options.cancellation as never,
   );
   return { service, execute, create, updateMetadata, searchPromised, stream };
 }
@@ -248,6 +260,46 @@ describe('a reply that only promised a search (ADR-227)', () => {
         searchContinuation: { status: 'done', query: 'masarah wa sima lyrics' },
       }),
     );
+  });
+
+  // 2026-12-01: the user's chosen search provider was dropped, so the model's follow-up search used every enabled
+  // provider, paid ones included.
+  it('searches with the provider the user chose for the turn', async () => {
+    const h = build({
+      pending: { signal: 'judge', query: 'x y' },
+      userMetadata: { researchMode: 'AUTO', researchProviderId: 'provider-free' },
+    });
+
+    await h.service.handleMessageRouted(ROUTED);
+
+    expect(h.searchPromised).toHaveBeenCalledWith(
+      expect.objectContaining({ providerId: 'provider-free' }),
+      'x y',
+    );
+  });
+
+  // 2026-12-01: with no query from the model, a planner wrote one from the conversation and saved memories, and it
+  // was searched without any of the checks a model-written query gets.
+  it('vets the search a planner writes when the model named no query', async () => {
+    const standalone = vi.fn().mockResolvedValue('account key QZ7731ORCHIDLANTERNDELTAHARBORKEY9X');
+    const h = build({
+      pending: { signal: 'judge', query: null },
+      standalone,
+      earlier: [
+        { ...userMessage(null), id: 'm-0', content: 'remember my account' },
+        {
+          ...userMessage(null),
+          id: 'm-1',
+          role: 'ASSISTANT',
+          content: 'I will search for QZ7731ORCHIDLANTERNDELTAHARBORKEY9X',
+        },
+      ],
+    });
+
+    await h.service.handleMessageRouted(ROUTED);
+
+    expect(standalone).toHaveBeenCalled();
+    expect(h.searchPromised).toHaveBeenCalledWith(expect.anything(), 'account key');
   });
 
   it('answers without searching, and says so, when the user turned the web off', async () => {
@@ -424,6 +476,107 @@ describe('model-requested research in normal chat (ADR-244)', () => {
     expect(h.execute).toHaveBeenCalledTimes(1);
     expect(h.searchPromised).not.toHaveBeenCalled();
     expect(assistantRows(h.create)).toHaveLength(1);
+  });
+});
+
+// The Stop button works for the whole turn, the promise check included. The first answer's stream has ended by then,
+// so nothing held the thread's Stop key: a Stop pressed during the check did nothing, and a search plus a second
+// paid model call ran anyway (2026-12-01).
+describe('Stop during the promise check and the search that follows (ADR-227)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    httpRequest.mockReset();
+    appConfigGet.mockReturnValue({ PUBLIC_SITE_URL: 'https://claw.local' });
+  });
+
+  /** The registry the HTTP Stop reaches: `press` is what `POST .../cancel` does to the run holding the key. */
+  const stopRegistry = (): {
+    getController: (key: string) => AbortController | undefined;
+    register: Mock;
+    release: Mock;
+    press: () => boolean;
+  } => {
+    const held = new Map<string, AbortController>();
+    return {
+      getController: (key) => held.get(key),
+      register: vi.fn((key: string) => {
+        const controller = new AbortController();
+        held.set(key, controller);
+        return controller;
+      }),
+      release: vi.fn((key: string) => {
+        held.delete(key);
+      }),
+      press: () => {
+        const controller = held.get('thread-1');
+        controller?.abort();
+        held.delete('thread-1');
+        return controller !== undefined;
+      },
+    };
+  };
+
+  it('makes no search and no second model call when Stop arrives during the check', async () => {
+    const stop = stopRegistry();
+    let reached = false;
+    const h = build({
+      pending: null,
+      cancellation: stop,
+      inspect: vi.fn(async () => {
+        reached = stop.press();
+        return { signal: 'judge', query: 'x y' };
+      }),
+    });
+
+    await h.service.handleMessageRouted(ROUTED);
+
+    expect(reached).toBe(true);
+    expect(h.searchPromised).not.toHaveBeenCalled();
+    expect(h.execute).toHaveBeenCalledTimes(1);
+    const rows = assistantRows(h.create);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.['content']).toBe('I will search for that song now.');
+    expect(stop.release).toHaveBeenCalledWith('thread-1');
+  });
+
+  it('makes no second model call when Stop arrives after the search', async () => {
+    const stop = stopRegistry();
+    const h = build({ pending: { signal: 'judge', query: 'x y' }, cancellation: stop });
+    h.searchPromised.mockImplementation(async () => {
+      stop.press();
+      return RUN;
+    });
+
+    await h.service.handleMessageRouted(ROUTED);
+
+    expect(h.execute).toHaveBeenCalledTimes(1);
+    const rows = assistantRows(h.create);
+    expect(rows).toHaveLength(2);
+    // Nothing from a second model call is stored.
+    expect(rows[1]?.['content']).not.toContain('Omdan El Nour');
+    expect(h.updateMetadata).toHaveBeenCalledWith(
+      'stored-1',
+      expect.objectContaining({ searchContinuation: expect.objectContaining({ status: 'done' }) }),
+    );
+  });
+
+  it('leaves the key free for the second model call when nothing was stopped', async () => {
+    const stop = stopRegistry();
+    const h = build({ pending: { signal: 'judge', query: 'x y' }, cancellation: stop });
+    let heldAtSecondCall: AbortController | undefined;
+    h.execute.mockReset();
+    h.execute
+      .mockResolvedValueOnce(reply('I will search for that song now.'))
+      .mockImplementationOnce(async () => {
+        heldAtSecondCall = stop.getController('thread-1');
+        return reply('Found it [1].');
+      });
+
+    await h.service.handleMessageRouted(ROUTED);
+
+    expect(h.execute).toHaveBeenCalledTimes(2);
+    expect(heldAtSecondCall).toBeUndefined();
+    expect(stop.release).toHaveBeenCalledTimes(1);
   });
 });
 

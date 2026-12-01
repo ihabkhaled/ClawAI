@@ -21,6 +21,7 @@ import {
   CLAIM_REFUTATION_PHRASES,
   CLAIM_REFUTATION_WORDS,
   MARKDOWN_EMPHASIS_PATTERN,
+  MARKDOWN_FOOTNOTE_PATTERN,
   MARKDOWN_IMAGE_PATTERN,
   MARKDOWN_LINE_PREFIX_PATTERN,
   MARKDOWN_LINK_PATTERN,
@@ -93,15 +94,22 @@ export function topicTokensOf(text: string): Set<string> {
 export function readableText(text: string): string {
   return text
     .replaceAll(MARKDOWN_IMAGE_PATTERN, ' ')
+    .replaceAll(MARKDOWN_FOOTNOTE_PATTERN, '')
     .replaceAll(MARKDOWN_LINK_PATTERN, '$1')
     .replaceAll(MARKDOWN_EMPHASIS_PATTERN, '')
     .replaceAll(MARKDOWN_LINE_PREFIX_PATTERN, '');
 }
 
-/** Whether a sentence states a bound ("more than 16 hours") rather than a measure. */
+/**
+ * Whether a sentence states a bound ("more than 16 hours") rather than a measure.
+ * Whole words only: "mais de" is not inside the French "désormais des". An Arabic
+ * "و" (and) may be joined to the first word.
+ */
 export function hasBoundWording(sentence: string): boolean {
-  const normalised = normaliseText(sentence);
-  return CLAIM_BOUND_PHRASES.some((phrase) => normalised.includes(phrase));
+  const words = ` ${wordsOf(normaliseText(sentence)).join(' ')} `;
+  return CLAIM_BOUND_PHRASES.some(
+    (phrase) => words.includes(` ${phrase} `) || words.includes(` و${phrase} `),
+  );
 }
 
 /** Whether a sentence denies something or calls it a myth. */

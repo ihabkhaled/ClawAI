@@ -143,6 +143,11 @@ export const SMART_ROUTER_DIFF_STATUS_BADGE_VARIANT: Record<
 
 export const SMART_ROUTER_PROVIDER_OPTIONS: readonly RouterProvider[] =
   Object.values(RouterProvider);
+/** What research-service can dial for the source comparison; routing-service refuses any other. */
+export const RESEARCH_VALIDATION_PROVIDER_OPTIONS: readonly RouterProvider[] = [
+  RouterProvider.GEMINI,
+  RouterProvider.OLLAMA_CLOUD,
+];
 export const SMART_ROUTER_ROLE_OPTIONS: readonly RouterChainEntryRole[] =
   Object.values(RouterChainEntryRole);
 export const SMART_ROUTER_BILLING_MODEL_OPTIONS: readonly RouterConfigurationBillingModel[] =

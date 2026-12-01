@@ -449,6 +449,8 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     featureEnabled: 'ハイライトスタジオを有効にする',
     killSwitch: '緊急停止：新しい作業を禁止し、実行中のジョブを止める',
     uploadsEnabled: 'YouTube アップロードを許可',
+    wordTimingEnabled:
+      '英語の動画で文の終わりの時刻を正確に測る（サーバーの CPU を使用、プロバイダーへの追加呼び出しなし）',
     deniedPlatforms: 'ブロックするプラットフォーム',
     deniedPlatformsHint: 'プラットフォーム名をカンマで区切って入力します。',
     plansTitle: 'プラン',

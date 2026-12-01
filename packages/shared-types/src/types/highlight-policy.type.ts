@@ -124,8 +124,19 @@ export type HighlightPolicyAddedSettings = {
 
 export type HighlightPolicyAddedNumberKey = keyof HighlightPolicyAddedSettings;
 
+/** Switches added after version 1, with the same rollback rule as the added numbers. */
+export type HighlightPolicyAddedSwitches = {
+  /**
+   * Time each full stop of an English transcript against its audio on the worker's own CPU, so clip
+   * edges fall inside a sentence less often (ADR-247). Absent means on. No extra provider call.
+   */
+  wordTimingEnabled?: boolean;
+};
+
 /** What a stored policy version may hold. */
-export type HighlightPolicySettings = HighlightPolicyConfig & HighlightPolicyAddedSettings;
+export type HighlightPolicySettings = HighlightPolicyConfig &
+  HighlightPolicyAddedSettings &
+  HighlightPolicyAddedSwitches;
 
 /** What the policy validator accepts, for the admin editor. Cross-field rules are not in it. */
 export type HighlightPolicyBounds = {

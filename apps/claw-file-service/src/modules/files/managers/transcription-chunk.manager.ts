@@ -1,6 +1,10 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { TranscribeChunkPayer } from '@claw/shared-types';
-import { TranscribeChunkErrorCode, TranscriptionAttemptStatus } from '../../../common/enums';
+import {
+  TranscribeChunkErrorCode,
+  TranscriptionAttemptStatus,
+  TranscriptionUnusableReason,
+} from '../../../common/enums';
 import { TranscribeChunkException } from '../../../common/errors';
 import { FileMediaMetricsService } from '../../metrics/services/file-media-metrics.service';
 import { TranscriptionCapabilityClient } from '../clients/transcription-capability.client';
@@ -16,9 +20,12 @@ import {
   TRANSCRIBE_CHUNK_TOO_LONG_MESSAGE,
   TRANSCRIBE_CHUNK_UNAVAILABLE_MESSAGE,
 } from '../constants/transcribe-chunk.constants';
+import { TRANSCRIBE_REPLY_MARGIN_MS } from '../constants/transcription-deadline.constants';
 import { type TranscribeChunkDto } from '../dto/transcribe-chunk.dto';
 import {
+  type TranscribeChunkCaller,
   type TranscribeChunkFailedAttempt,
+  type TranscribeChunkPayerProfile,
   type TranscribeChunkResult,
   type TranscriptionPricedAudio,
 } from '../types/transcribe-chunk.types';
@@ -55,7 +62,12 @@ export class TranscriptionChunkManager {
     private readonly metrics: FileMediaMetricsService,
   ) {}
 
-  async transcribe(dto: TranscribeChunkDto): Promise<TranscribeChunkResult> {
+  async transcribe(
+    dto: TranscribeChunkDto,
+    caller: TranscribeChunkCaller = { hasLeft: () => false, onUndelivered: () => {} },
+  ): Promise<TranscribeChunkResult> {
+    // The caller's clock started when it sent the request: the probe below counts against it.
+    const receivedAt = Date.now();
     const bytes = Buffer.from(dto.contentBase64, 'base64');
     if (bytes.length === 0) {
       throw this.refuse(
@@ -95,6 +107,9 @@ export class TranscriptionChunkManager {
         sizeBytes: bytes.length,
         platformPaid: true,
         instruction: TRANSCRIBE_CHUNK_INSTRUCTION,
+        deadlineAt:
+          receivedAt + (caller.timeoutMs ?? payer.callerTimeoutMs) - TRANSCRIBE_REPLY_MARGIN_MS,
+        hasCallerLeft: caller.hasLeft,
         ...(seconds === undefined ? {} : { audioSeconds: seconds }),
       },
       candidates,
@@ -103,19 +118,57 @@ export class TranscriptionChunkManager {
       throw this.unavailable();
     }
     this.metrics.recordTranscriptionJob(payer.metricSource, outcome.status, Date.now() - startedAt);
-    return this.toResult(dto, outcome, bytes.length, seconds);
+    const audio: TranscriptionPricedAudio = {
+      sizeBytes: bytes.length,
+      ...(seconds === undefined ? {} : { measuredSeconds: seconds }),
+    };
+    try {
+      return await this.toResult(dto, outcome, audio, seconds);
+    } finally {
+      // The reply carries every cost to the caller. Only one that is never written is booked here,
+      // so exactly one side books each call.
+      caller.onUndelivered(() => {
+        void this.bookForCallerWhoLeft(dto, payer, outcome, audio);
+      });
+    }
+  }
+
+  /**
+   * The caller hung up, so nobody will read the reply that carries the costs: every call of the
+   * request goes into this service's ledger, a good answer as `UNDELIVERED` with its real usage.
+   */
+  private async bookForCallerWhoLeft(
+    dto: TranscribeChunkDto,
+    payer: TranscribeChunkPayerProfile,
+    outcome: TranscriptionRunOutcome,
+    audio: TranscriptionPricedAudio,
+  ): Promise<void> {
+    const delivered =
+      outcome.status === TranscriptionAttemptStatus.COMPLETED
+        ? [
+            {
+              provider: outcome.capability.provider,
+              model: outcome.model,
+              reason: TranscriptionUnusableReason.UNDELIVERED,
+              result: outcome.result,
+            },
+          ]
+        : [];
+    const calls = [...outcome.unusableCalls, ...delivered];
+    this.logger.warn(
+      `bookForCallerWhoLeft: requestId=${dto.requestId} surface=${payer.surface} calls=${String(calls.length)}`,
+    );
+    for (const call of calls) {
+      await this.costs.recordPlatformCost(payer.surface, call, audio);
+    }
   }
 
   private async toResult(
     dto: TranscribeChunkDto,
     outcome: TranscriptionRunOutcome,
-    sizeBytes: number,
+    audio: TranscriptionPricedAudio,
     seconds: number | undefined,
   ): Promise<TranscribeChunkResult> {
-    const audio: TranscriptionPricedAudio = {
-      sizeBytes,
-      ...(seconds === undefined ? {} : { measuredSeconds: seconds }),
-    };
     const failedAttempts = await Promise.all(
       outcome.unusableCalls.map((call) => this.costs.price(call, audio)),
     );

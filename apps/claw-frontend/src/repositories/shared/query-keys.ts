@@ -565,6 +565,13 @@ export const queryKeys = {
     all: ['researchPlatforms'] as const,
     list: () => ['researchPlatforms', 'list'] as const,
   },
+  deepResearch: {
+    all: ['deepResearch'] as const,
+    eligibility: () => ['deepResearch', 'eligibility'] as const,
+    jobs: () => ['deepResearch', 'jobs'] as const,
+    job: (id: string) => ['deepResearch', 'job', id] as const,
+    admin: () => ['deepResearch', 'admin'] as const,
+  },
   researchGovernance: {
     all: ['researchGovernance'] as const,
     settings: () => ['researchGovernance', 'settings'] as const,
@@ -649,6 +656,9 @@ export const queryKeys = {
       [...queryKeys.adminModelCosts.all, 'unpriced', { page, pageSize, search }] as const,
   },
   // Live Intelligence (ADR-221). The SSE feed is not cached here; only the REST reads are.
+  speechCosts: {
+    report: (days: number) => ['speech-costs', days] as const,
+  },
   live: {
     all: ['live'] as const,
     config: () => [...queryKeys.live.all, 'config'] as const,

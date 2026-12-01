@@ -122,6 +122,13 @@ export const LIVE_CAPTURE_ENTRY_HEADER_BYTES = 16;
 
 export const TRANSCRIBE_CHUNK_PATH = '/api/v1/internal/files/transcribe-chunk';
 export const TRANSCRIBE_TIMEOUT_MS = 20_000;
+/**
+ * file-service's header for how long the caller waits: it ends every provider call before that, so
+ * the reply with the cost of each call (an estimate for one that never answered) arrives first.
+ */
+export const TRANSCRIBE_CALLER_TIMEOUT_HEADER = 'x-caller-timeout-ms';
+/** Idempotency key prefix of a heard speech call: one key for one reply, booked as it arrives. */
+export const STT_COST_PREFIX = 'stt';
 export const TRANSCRIBE_RETRY_DELAYS_MS: readonly number[] = [500, 1500];
 /** Refusals of this request: asking again cannot help, so it is never sent again. */
 export const TRANSCRIBE_PERMANENT_STATUSES: readonly number[] = [400, 413, 422];

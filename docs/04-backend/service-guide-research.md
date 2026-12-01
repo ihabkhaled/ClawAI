@@ -789,3 +789,70 @@ admin routes through a real HTTP app, hooks inside the real run manager).
 A search-family run has one 52 s work deadline, because chat-service drops the whole run at 60 s. The per-step
 limits and the rule for adding a new awaited call have one home:
 [claw-research-service CLAUDE.md, "Run time budget"](../../apps/claw-research-service/CLAUDE.md#run-time-budget-chat-waits-60-s).
+
+## Background ("deep") research jobs (ADR-253)
+
+**Why:** 100 to 1,000 searches cannot fit the 52 s a research run has. Decision, caps, cost and what is not built:
+[ADR-253](../13-adr/adr-253-very-large-research-is-a-bounded-background-job.md). Module `modules/deep-research/`.
+**Off by default**; nothing runs until an admin switches it on and adds a plan row.
+
+**Routes** (nginx `/api/v1/research`; there is no internal route on purpose):
+
+| Method     | Path                               | Who                                                   |
+| ---------- | ---------------------------------- | ----------------------------------------------------- |
+| GET        | `/research/deep/eligibility`       | `RESEARCH_USE`                                        |
+| POST       | `/research/deep/jobs`              | `RESEARCH_USE` + the plan's research unlock; 202      |
+| GET        | `/research/deep/jobs[/:id]`        | owner (another user = 404)                            |
+| POST       | `/research/deep/jobs/:id/cancel`   | owner                                                 |
+| POST       | `/research/deep/jobs/:id/chat`     | owner; body `{threadId}`; 409 when there is no result |
+| GET/PATCH  | `/research/deep/admin`             | admin + `RESEARCH_PROVIDERS_MANAGE`                   |
+| PUT/DELETE | `/research/deep/admin/plans/:slug` | admin; `free` is refused                              |
+
+A refusal's `code` is `DEEP_RESEARCH_<reason>` (`SWITCHED_OFF`, `NOT_ON_PLAN`, `PLAN_UNREADABLE` 503,
+`ALREADY_RUNNING`, `QUEUE_FULL`, `PLATFORM_DAILY_LIMIT`, `TOO_MANY_STARTS` (20 a day per user),
+`MONTHLY_JOBS_USED`, `PLATFORM_BUDGET`, `USER_BUDGET` 429).
+
+**How a job runs:** `DeepJobWorkerManager` ticks every 5 s, claims a due job under one advisory lock (platform
+concurrency), then runs slices (`DeepJobSliceManager`): check bounds and plan, charge up to 5 queries, search them
+paced, checkpoint, charge pages, fetch them, checkpoint. `DeepJobFinalizeManager` writes the bundle onto the job's
+`ResearchRun` and its sources into the evidence store.
+
+**Tables:** `research_job_configs` (singleton), `research_job_plan_limits`, `research_jobs`, `research_job_sources`.
+Migration `20261201150000_research_background_jobs` is additive. Jobs are deleted 30 days after they end.
+
+**Operations**
+
+- Turn it on: Research -> Research budgets -> Background research: switch it on, add a plan with at least 1 job.
+- **Kill switch:** the same switch. Running jobs stop at their next slice and keep what they found.
+- Logs (ids and counts only): `research.deep started|claimed|pages|finished job=...`. `claimed ... resumes=1` means a
+  dead worker's job was taken over. `research.deep search failed` names the provider's error.
+- A job stuck `RUNNING` with no lease is waiting for providers (`waitingUntil` on the page); with a lease it is
+  running. A lease left by a killed process runs out within 120 s.
+- No expansion provider (Ollama Web or SearXNG) = every job ends `NO_SEARCH_PROVIDER`.
+- Costs appear on the research cost report (`origin RUN`; a job with no chat is grouped as `deep:<jobId>`).
+
+**Tests:** `modules/deep-research/__tests__/` (whole jobs through the real managers over a store with the same lease
+rules: caps, crash and resume, takeover, cancel, lost lease, allowance, rate limit, money cap; admission, DTO, query
+and bundle rules; the routes through a real HTTP app). The Prisma queries were checked live, not in unit tests.
+
+## Speech to text for linked media (ADR-251)
+
+When a user's message holds a direct audio or video file link, a research run reads it with speech to text.
+Decision and limits: [ADR-251](../13-adr/adr-251-research-transcribes-only-media-the-user-linked.md).
+
+| Step     | What happens                                                                                             |
+| -------- | -------------------------------------------------------------------------------------------------------- |
+| Select   | link in `userMediaUrls` and in `intent`, with a media extension; one per run                             |
+| Admit    | switch, plan `monthlyMediaMinutes`, $1 platform day, plan money budget; hold written under a lock        |
+| Download | one `WEB_FETCH` unit; pinned GET; refused sites, domain policy, robots.txt, SSRF before every hop; 20 MB |
+| Read     | file-service `transcribe-media`: length measured first, 10 min, $0.15, no new provider                   |
+| Deliver  | one source with `[m:ss]` lines and `media.kind = "speech"`; claims quoted from it carry `timestampSec`   |
+| Record   | `research_media_transcriptions` row; run ledger `mediaSeconds` and cost                                  |
+
+- **Who pays:** the platform. The user is charged nothing.
+- **Time:** a search run waits until 3 s before its 52 s deadline, a crawl up to 150 s. A late transcript gives a note
+  and is kept one hour for that user.
+- **Log lines:** `research.media done|refused|pending`, `research.media.download refused status=...`. Ids, codes and
+  counts only; a download failure line can name the host.
+- **Admin:** research budgets page (`/research/governance`): the switch and each plan's media minutes.
+- **Env:** `FILE_SERVICE_URL` (root `.env`).

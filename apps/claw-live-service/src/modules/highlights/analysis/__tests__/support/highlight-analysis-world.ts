@@ -21,6 +21,7 @@ import { HighlightAssetManager } from '../../managers/highlight-asset.manager';
 import { HighlightObserveManager } from '../../managers/highlight-observe.manager';
 import { HighlightSheetViewerManager } from '../../managers/highlight-sheet-viewer.manager';
 import { HighlightTranscribeManager } from '../../managers/highlight-transcribe.manager';
+import { HighlightWordTimingManager } from '../../managers/highlight-word-timing.manager';
 import { HighlightAnalysisRepository } from '../../repositories/highlight-analysis.repository';
 import { HighlightAnalysisPortsService } from '../../services/highlight-analysis-ports.service';
 import { HighlightAnalysisFakeDb } from './highlight-analysis-fake-db';
@@ -171,12 +172,17 @@ export class AnalysisWorld {
   );
   private readonly repository = new HighlightAnalysisRepository(this.db.client);
   private readonly assets = new HighlightAssetManager(this.ports);
+  /** The word aligner; it gives no times unless a spec makes it. */
+  readonly aligner = {
+    align: vi.fn<(...args: unknown[]) => Promise<unknown>>(() => Promise.resolve(null)),
+  };
   readonly transcribe = new HighlightTranscribeManager(
     this.ports,
     this.assets,
     this.files,
     this.transcription as never,
     this.repository,
+    new HighlightWordTimingManager(this.aligner as never),
   );
   readonly observe = new HighlightObserveManager(
     this.ports,

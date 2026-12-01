@@ -12,7 +12,7 @@ import {
 import { RESEARCH_PLAN_DEPTHS } from '@/constants/research-governance.constants';
 import type { ResearchPlanLimitRowProps } from '@/types/research-governance.types';
 
-/** One plan's deepest level, monthly deep runs and optional money budget. */
+/** One plan's deepest level, monthly deep runs, media minutes and optional money budget. */
 export function ResearchPlanLimitRow({
   t,
   row,
@@ -23,7 +23,7 @@ export function ResearchPlanLimitRow({
   const depthId = `research-plan-${row.planSlug}-depth`;
   return (
     <li
-      className="grid grid-cols-1 gap-3 rounded border p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto] lg:items-end"
+      className="grid grid-cols-1 gap-3 rounded border p-3 sm:grid-cols-2 lg:grid-cols-3 lg:items-end xl:grid-cols-[1fr_1fr_1fr_1fr_1fr_auto]"
       data-testid={`research-plan-row-${row.planSlug}`}
     >
       <p className="min-w-0 text-sm font-medium break-words" dir="auto">
@@ -57,6 +57,15 @@ export function ResearchPlanLimitRow({
         min={0}
         onChange={(deepRuns) => onChange(row.planSlug, { deepRuns })}
       />
+      {row.draft.mediaMinutes === undefined ? null : (
+        <ResearchNumberField
+          id={`research-plan-${row.planSlug}-media-minutes`}
+          label={t('researchGovernance.plans.mediaMinutes')}
+          value={row.draft.mediaMinutes}
+          min={0}
+          onChange={(mediaMinutes) => onChange(row.planSlug, { mediaMinutes })}
+        />
+      )}
       <ResearchNumberField
         id={`research-plan-${row.planSlug}-budget`}
         label={t('researchGovernance.plans.budget')}

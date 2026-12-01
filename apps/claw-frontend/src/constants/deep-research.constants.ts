@@ -1,0 +1,88 @@
+import {
+  DeepResearchJobStatus,
+  DeepResearchPlanField,
+  DeepResearchRefusal,
+  DeepResearchSettingField,
+  DeepResearchStopReason,
+} from '@/enums/deep-research.enum';
+import type { DeepResearchFormDraft } from '@/types/deep-research.types';
+
+export const DEEP_RESEARCH_POLL_MS = 4000;
+export const DEEP_RESEARCH_ELIGIBILITY_STALE_MS = 5 * 60 * 1000;
+export const DEEP_RESEARCH_TOPIC_MIN = 8;
+export const DEEP_RESEARCH_TOPIC_MAX = 500;
+export const DEEP_RESEARCH_QUESTION_MIN = 3;
+export const DEEP_RESEARCH_QUESTION_MAX = 300;
+export const DEEP_RESEARCH_MAX_QUESTIONS = 20;
+export const DEEP_RESEARCH_QUERIES_MIN = 5;
+export const DEEP_RESEARCH_REFUSAL_PREFIX = 'DEEP_RESEARCH_';
+export const DEEP_RESEARCH_FREE_PLAN = 'free';
+export const DEEP_RESEARCH_THREAD_TITLE_MAX = 80;
+
+export const DEEP_RESEARCH_EMPTY_FORM: DeepResearchFormDraft = {
+  topic: '',
+  questions: '',
+  maxQueries: '',
+  consent: false,
+};
+
+export const DEEP_RESEARCH_ACTIVE_STATUSES: ReadonlySet<DeepResearchJobStatus> = new Set([
+  DeepResearchJobStatus.QUEUED,
+  DeepResearchJobStatus.RUNNING,
+]);
+
+export const DEEP_RESEARCH_STATUS_KEYS: Readonly<Record<DeepResearchJobStatus, string>> = {
+  [DeepResearchJobStatus.QUEUED]: 'deepResearch.status.queued',
+  [DeepResearchJobStatus.RUNNING]: 'deepResearch.status.running',
+  [DeepResearchJobStatus.COMPLETED]: 'deepResearch.status.completed',
+  [DeepResearchJobStatus.CANCELLED]: 'deepResearch.status.cancelled',
+  [DeepResearchJobStatus.FAILED]: 'deepResearch.status.failed',
+};
+
+export const DEEP_RESEARCH_STOP_KEYS: Readonly<Record<DeepResearchStopReason, string>> = {
+  [DeepResearchStopReason.QUERY_CAP]: 'deepResearch.stop.queryCap',
+  [DeepResearchStopReason.TIME_CAP]: 'deepResearch.stop.timeCap',
+  [DeepResearchStopReason.COST_CAP]: 'deepResearch.stop.costCap',
+  [DeepResearchStopReason.SATURATED]: 'deepResearch.stop.saturated',
+  [DeepResearchStopReason.NO_NEW_QUERIES]: 'deepResearch.stop.noNewQueries',
+  [DeepResearchStopReason.PROVIDERS_UNAVAILABLE]: 'deepResearch.stop.providersUnavailable',
+  [DeepResearchStopReason.NO_SEARCH_PROVIDER]: 'deepResearch.stop.noSearchProvider',
+  [DeepResearchStopReason.ALLOWANCE_USED]: 'deepResearch.stop.allowanceUsed',
+  [DeepResearchStopReason.CANCELLED_BY_USER]: 'deepResearch.stop.cancelledByUser',
+  [DeepResearchStopReason.FEATURE_SWITCHED_OFF]: 'deepResearch.stop.featureOff',
+  [DeepResearchStopReason.PLAN_NO_LONGER_ALLOWS]: 'deepResearch.stop.planChanged',
+  [DeepResearchStopReason.TOO_MANY_RESTARTS]: 'deepResearch.stop.tooManyRestarts',
+  [DeepResearchStopReason.INTERNAL_ERROR]: 'deepResearch.stop.internalError',
+};
+
+export const DEEP_RESEARCH_REFUSAL_KEYS: Readonly<Record<DeepResearchRefusal, string>> = {
+  [DeepResearchRefusal.SWITCHED_OFF]: 'deepResearch.refusal.switchedOff',
+  [DeepResearchRefusal.NOT_ON_PLAN]: 'deepResearch.refusal.notOnPlan',
+  [DeepResearchRefusal.PLAN_UNREADABLE]: 'deepResearch.refusal.planUnreadable',
+  [DeepResearchRefusal.ALREADY_RUNNING]: 'deepResearch.refusal.alreadyRunning',
+  [DeepResearchRefusal.QUEUE_FULL]: 'deepResearch.refusal.queueFull',
+  [DeepResearchRefusal.PLATFORM_DAILY_LIMIT]: 'deepResearch.refusal.dailyLimit',
+  [DeepResearchRefusal.TOO_MANY_STARTS]: 'deepResearch.refusal.tooManyStarts',
+  [DeepResearchRefusal.MONTHLY_JOBS_USED]: 'deepResearch.refusal.monthlyUsed',
+  [DeepResearchRefusal.PLATFORM_BUDGET]: 'deepResearch.refusal.platformBudget',
+  [DeepResearchRefusal.USER_BUDGET]: 'deepResearch.refusal.userBudget',
+};
+
+export const DEEP_RESEARCH_SETTING_LABEL_KEYS: Readonly<Record<DeepResearchSettingField, string>> =
+  {
+    [DeepResearchSettingField.MAX_CONCURRENT_JOBS]: 'deepResearch.admin.concurrent',
+    [DeepResearchSettingField.MAX_QUEUED_JOBS]: 'deepResearch.admin.queued',
+    [DeepResearchSettingField.MAX_ACTIVE_PER_USER]: 'deepResearch.admin.perUser',
+    [DeepResearchSettingField.PLATFORM_JOBS_PER_DAY]: 'deepResearch.admin.daily',
+    [DeepResearchSettingField.MAX_QUERIES_PER_JOB]: 'deepResearch.admin.maxQueries',
+    [DeepResearchSettingField.MAX_PAGES_PER_JOB]: 'deepResearch.admin.maxPages',
+    [DeepResearchSettingField.MAX_MINUTES_PER_JOB]: 'deepResearch.admin.maxMinutes',
+    [DeepResearchSettingField.SEARCH_INTERVAL_MS]: 'deepResearch.admin.interval',
+  };
+
+export const DEEP_RESEARCH_PLAN_LABEL_KEYS: Readonly<Record<DeepResearchPlanField, string>> = {
+  [DeepResearchPlanField.MONTHLY_JOBS]: 'deepResearch.admin.monthlyJobs',
+  [DeepResearchPlanField.MAX_QUERIES]: 'deepResearch.admin.maxQueries',
+  [DeepResearchPlanField.MAX_PAGES]: 'deepResearch.admin.maxPages',
+  [DeepResearchPlanField.MAX_MINUTES]: 'deepResearch.admin.maxMinutes',
+};

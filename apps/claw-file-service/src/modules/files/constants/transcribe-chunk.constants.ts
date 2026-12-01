@@ -12,8 +12,11 @@
 // body alike. A content-policy block is `TRANSCRIBE_CHUNK_BLOCKED` (422).
 // Highlight Studio uses the same route with its own payer label (`TRANSCRIBE_CHUNK_PAYERS`) and
 // records the cost in `HighlightProviderCost`. No payer takes a user hold.
+// A call that never answered comes back in `failedAttempts` as a bounded estimate (`estimated`).
+// Exactly one side books each call: the caller while it waits, this service once it has left
+// (`transcription-deadline.constants.ts`).
 
-import { TranscribeChunkPayer } from '@claw/shared-types';
+import { PaygSurface, TranscribeChunkPayer } from '@claw/shared-types';
 
 import { TranscriptionMetricSource } from '../../../common/enums';
 import { type TranscribeChunkPayerProfile } from '../types/transcribe-chunk.types';
@@ -45,11 +48,15 @@ export const TRANSCRIBE_CHUNK_PAYERS: Readonly<
     userId: 'platform:live-intelligence',
     labelPrefix: 'live-chunk',
     metricSource: TranscriptionMetricSource.LIVE_CHUNK,
+    callerTimeoutMs: 20_000,
+    surface: PaygSurface.LIVE_INTELLIGENCE,
   },
   [TranscribeChunkPayer.HIGHLIGHT_STUDIO]: {
     userId: 'platform:highlight-studio',
     labelPrefix: 'highlight-chunk',
     metricSource: TranscriptionMetricSource.HIGHLIGHT_CHUNK,
+    callerTimeoutMs: 60_000,
+    surface: PaygSurface.HIGHLIGHT_STUDIO,
   },
 };
 

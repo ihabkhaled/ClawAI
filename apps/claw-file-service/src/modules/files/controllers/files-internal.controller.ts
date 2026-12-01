@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -28,6 +29,8 @@ import { VideoFramesService } from '../services/video-frames.service';
 import { TranscriptionChunkService } from '../services/transcription-chunk.service';
 import { type TranscribeChunkDto, transcribeChunkSchema } from '../dto/transcribe-chunk.dto';
 import { type TranscribeChunkResult } from '../types/transcribe-chunk.types';
+import { TRANSCRIBE_CALLER_TIMEOUT_HEADER } from '../constants/transcription-deadline.constants';
+import { watchTranscribeCaller } from '../utilities/transcribe-caller.utility';
 import { type VideoFramesDto, videoFramesSchema } from '../dto/video-frames.dto';
 import {
   type StoreGeneratedAudioDto,
@@ -63,14 +66,20 @@ export class FilesInternalController {
    * at the PLATFORM's cost: the existing ranked provider walk, no user wallet
    * hold. 200 with `noSpeech: true` for silence; 502 `TRANSCRIBE_CHUNK_FAILED`
    * when the walk fails; 503 `TRANSCRIBE_CHUNK_UNAVAILABLE` with no provider.
+   * `x-caller-timeout-ms` is how long the caller waits: the walk ends before it.
    */
   @Public()
   @Post('transcribe-chunk')
   @HttpCode(HttpStatus.OK)
   async transcribeChunk(
     @Body(new ZodValidationPipe(transcribeChunkSchema)) body: TranscribeChunkDto,
+    @Headers(TRANSCRIBE_CALLER_TIMEOUT_HEADER) callerTimeout: string | undefined,
+    @Res({ passthrough: true }) response: Response,
   ): Promise<TranscribeChunkResult> {
-    return this.transcriptionChunkService.transcribeChunk(body);
+    return this.transcriptionChunkService.transcribeChunk(
+      body,
+      watchTranscribeCaller(response, callerTimeout),
+    );
   }
 
   @Public()

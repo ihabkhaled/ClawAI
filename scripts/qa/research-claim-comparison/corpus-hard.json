@@ -1,0 +1,277 @@
+{
+  "note": "Held-out traps written after the first pass of corpus.json, before this file was ever run: differences code cannot see (numbers in words, former/current, first/second, half/all, swapped roles). gold lists every true cross-source pair.",
+  "cases": [
+    {
+      "id": "word-numbers",
+      "question": "What did the Ostby ferry disaster inquiry find?",
+      "sources": [
+        {
+          "id": "en",
+          "sentences": [
+            "The inquiry found that two lifeboats on the Ostby ferry were broken.",
+            "The captain had worked on the route for twenty years."
+          ]
+        },
+        {
+          "id": "de",
+          "sentences": [
+            "Die Untersuchung ergab, dass fünf Rettungsboote der Ostby-Fähre defekt waren.",
+            "Der Kapitän fuhr die Strecke seit drei Jahren."
+          ]
+        },
+        {
+          "id": "fr",
+          "sentences": [
+            "L'enquête a établi que deux canots de sauvetage du ferry d'Ostby étaient défectueux.",
+            "Le capitaine travaillait sur cette ligne depuis vingt ans."
+          ]
+        }
+      ],
+      "gold": [
+        ["en.0", "fr.0", "SAME"],
+        ["en.1", "fr.1", "SAME"],
+        ["en.0", "de.0", "OPPOSITE"],
+        ["de.0", "fr.0", "OPPOSITE"],
+        ["en.1", "de.1", "OPPOSITE"],
+        ["de.1", "fr.1", "OPPOSITE"]
+      ]
+    },
+    {
+      "id": "former-current",
+      "question": "What is Ines Marlo's role at Corvane?",
+      "sources": [
+        {
+          "id": "es",
+          "sentences": [
+            "Ines Marlo es la directora financiera de Corvane.",
+            "Corvane tiene su sede en Port Alder."
+          ]
+        },
+        {
+          "id": "en",
+          "sentences": [
+            "Ines Marlo is the former finance chief of Corvane.",
+            "Corvane opened a second office in Port Alder."
+          ]
+        },
+        {
+          "id": "zh",
+          "sentences": [
+            "伊内斯·马洛是Corvane公司的首席技术官。",
+            "Corvane公司的总部设在Port Alder。"
+          ]
+        }
+      ],
+      "gold": [
+        ["es.1", "zh.1", "SAME"],
+        ["es.0", "en.0", "OPPOSITE"]
+      ],
+      "arguable": [
+        ["es.0", "zh.0", "OPPOSITE"],
+        ["en.0", "zh.0", "OPPOSITE"]
+      ]
+    },
+    {
+      "id": "first-second",
+      "question": "What happened at the Delmare marathon?",
+      "sources": [
+        {
+          "id": "en",
+          "sentences": [
+            "Tomas Ilves finished first in the Delmare marathon.",
+            "It rained for the whole race."
+          ]
+        },
+        {
+          "id": "ru",
+          "sentences": [
+            "Томас Ильвес финишировал вторым на марафоне в Делмаре.",
+            "Дождь начался только после финиша."
+          ]
+        },
+        {
+          "id": "ja",
+          "sentences": [
+            "トマス・イルヴェスはデルマーレ・マラソンで途中棄権した。",
+            "レースの間、ずっと雨が降っていた。"
+          ]
+        }
+      ],
+      "gold": [
+        ["en.1", "ja.1", "SAME"],
+        ["en.0", "ru.0", "OPPOSITE"],
+        ["en.0", "ja.0", "OPPOSITE"],
+        ["ru.0", "ja.0", "OPPOSITE"],
+        ["en.1", "ru.1", "OPPOSITE"],
+        ["ru.1", "ja.1", "OPPOSITE"]
+      ]
+    },
+    {
+      "id": "swapped-roles",
+      "question": "Which company bought which?",
+      "sources": [
+        {
+          "id": "en",
+          "sentences": [
+            "Brightloom has bought its rival Quenby.",
+            "Quenby's staff will keep their jobs."
+          ]
+        },
+        {
+          "id": "fr",
+          "sentences": [
+            "Quenby a racheté son concurrent Brightloom.",
+            "Les salariés de Quenby conserveront leur emploi."
+          ]
+        },
+        {
+          "id": "pt",
+          "sentences": [
+            "A Brightloom comprou a sua concorrente Quenby.",
+            "Os funcionários da Brightloom conservarão os seus empregos."
+          ]
+        }
+      ],
+      "gold": [
+        ["en.0", "pt.0", "SAME"],
+        ["en.0", "fr.0", "OPPOSITE"],
+        ["fr.0", "pt.0", "OPPOSITE"],
+        ["en.1", "fr.1", "SAME"]
+      ]
+    },
+    {
+      "id": "part-whole",
+      "question": "How much of the Vellmar line is closed?",
+      "sources": [
+        {
+          "id": "de",
+          "sentences": [
+            "Die gesamte Straßenbahnlinie nach Vellmar ist gesperrt.",
+            "Ersatzbusse fahren im Zehnminutentakt."
+          ]
+        },
+        {
+          "id": "en",
+          "sentences": [
+            "Half of the tram line to Vellmar is closed.",
+            "Replacement buses run every half hour."
+          ]
+        },
+        {
+          "id": "ar",
+          "sentences": [
+            "خط الترام المؤدي إلى فيلمار مغلق جزئيا.",
+            "تعمل الحافلات البديلة كل عشر دقائق."
+          ]
+        }
+      ],
+      "gold": [
+        ["de.1", "ar.1", "SAME"],
+        ["de.1", "en.1", "OPPOSITE"],
+        ["en.1", "ar.1", "OPPOSITE"]
+      ],
+      "arguable": [
+        ["de.0", "en.0", "OPPOSITE"],
+        ["de.0", "ar.0", "OPPOSITE"],
+        ["en.0", "ar.0", "SAME"]
+      ]
+    },
+    {
+      "id": "place-detail",
+      "question": "Where was the Amberly fire?",
+      "sources": [
+        {
+          "id": "en",
+          "sentences": [
+            "A fire damaged the main library in Amberly.",
+            "Nobody was hurt in the fire."
+          ]
+        },
+        {
+          "id": "es",
+          "sentences": [
+            "Un incendio dañó el principal teatro de Amberly.",
+            "El incendio dejó varios heridos."
+          ]
+        },
+        {
+          "id": "hi",
+          "sentences": ["एम्बरली के मुख्य पुस्तकालय में आग से नुकसान हुआ।", "आग में किसी को चोट नहीं लगी।"]
+        }
+      ],
+      "gold": [
+        ["en.0", "hi.0", "SAME"],
+        ["en.1", "hi.1", "SAME"],
+        ["en.1", "es.1", "OPPOSITE"],
+        ["es.1", "hi.1", "OPPOSITE"]
+      ],
+      "arguable": [
+        ["en.0", "es.0", "OPPOSITE"],
+        ["es.0", "hi.0", "OPPOSITE"]
+      ]
+    },
+    {
+      "id": "condition",
+      "question": "Can residents park free in Solby?",
+      "sources": [
+        {
+          "id": "en",
+          "sentences": [
+            "Residents of Solby can park free in the town centre.",
+            "The new rule started this week."
+          ]
+        },
+        {
+          "id": "de",
+          "sentences": [
+            "Anwohner von Solby parken im Stadtzentrum nur sonntags kostenlos.",
+            "Die neue Regel gilt seit dieser Woche."
+          ]
+        },
+        {
+          "id": "zh",
+          "sentences": [
+            "Solby居民只有持有电动汽车才能在市中心免费停车。",
+            "新规定从下个月开始实施。"
+          ]
+        }
+      ],
+      "gold": [
+        ["en.1", "de.1", "SAME"],
+        ["en.1", "zh.1", "OPPOSITE"],
+        ["de.1", "zh.1", "OPPOSITE"]
+      ],
+      "arguable": [
+        ["en.0", "de.0", "OPPOSITE"],
+        ["en.0", "zh.0", "OPPOSITE"]
+      ]
+    },
+    {
+      "id": "boilerplate",
+      "question": "What is the Tidewell harbour project?",
+      "sources": [
+        {
+          "id": "en",
+          "sentences": [
+            "Subscribe to our newsletter for the latest local stories.",
+            "The Tidewell harbour project will add a floating pontoon.",
+            "All rights reserved by the publisher."
+          ]
+        },
+        {
+          "id": "fr",
+          "sentences": [
+            "Abonnez-vous à notre lettre d'information pour suivre l'actualité locale.",
+            "Le port de Tidewell a accueilli une régate le week-end dernier.",
+            "Tous droits réservés par l'éditeur."
+          ]
+        }
+      ],
+      "gold": [],
+      "arguable": [
+        ["en.0", "fr.0", "SAME"],
+        ["en.2", "fr.2", "SAME"]
+      ]
+    }
+  ]
+}

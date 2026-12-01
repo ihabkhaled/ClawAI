@@ -397,6 +397,8 @@ export const ASSISTANT_MODEL_ROLE_RESEARCH_GATE = 'RESEARCH_GATE';
 export const ASSISTANT_MODEL_ROLE_FILE_WRITER = 'FILE_WRITER';
 export const ASSISTANT_MODEL_ROLE_VISION_HELPER = 'VISION_HELPER';
 export const ASSISTANT_MODEL_ROLE_TTS_VOICE = 'TTS_VOICE';
+/** Compares research sources (ADR-252). research-service dials Gemini and Ollama Cloud only. */
+export const ASSISTANT_MODEL_ROLE_RESEARCH_VALIDATION = 'RESEARCH_VALIDATION';
 
 /** One configured candidate for an assistant model role. */
 export type AssistantModelRecord = {
@@ -447,6 +449,8 @@ export type SmartRouterAssistantRoleSectionProps = {
    * so no row is badged "First choice". Omitted: entries are tried in order.
    */
   asksAllInParallel?: boolean;
+  /** The only providers this role's caller can dial. Omitted: every provider. */
+  providers?: readonly RouterProvider[];
   t: TranslateFunction;
 };
 
@@ -463,5 +467,6 @@ export type UseAssistantModelAddFormResult = {
 export type SmartRouterAssistantAddFormProps = {
   onAdd: (input: AssistantModelInput) => void;
   isPending: boolean;
+  providers?: readonly RouterProvider[];
   t: TranslateFunction;
 };

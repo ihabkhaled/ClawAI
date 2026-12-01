@@ -117,6 +117,11 @@ export type ResearchRequest = {
   render?: ResearchRenderHint;
   /** A planner-written search query, used instead of the raw prompt. */
   searchQuery?: string;
+  /**
+   * Audio or video file links the USER typed (`userTypedMediaUrls` of the user's own message):
+   * the only media research-service may transcribe (ADR-251). Never filled from model output.
+   */
+  userMediaUrls?: string[];
   /** Overrides the workflow's default HTTP timeout; set only by the research gateway. */
   timeoutMs?: number;
   // ── Research engine B1/B2 (2026-11-27): all optional and additive; sent only when set (`runResearch`). ──

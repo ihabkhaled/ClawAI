@@ -135,6 +135,7 @@ export class EscalationChainManager {
           researchMode,
           userToken,
           providerId: researchProviderId,
+          transcript: enrichment.transcript,
         }),
       );
       const final = await this.mediaFinalStep?.finalize({

@@ -1,8 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { platformModelApiStyleFor } from '@claw/shared-types';
-import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
+import { assertSafeRequestUrl, declaredHost, geminiThinkingSetting } from '@claw/shared-utilities';
 
 import { AppConfig } from '../../../app/config/app.config';
+import { HighlightModelRateClient } from '../../highlights/billing/clients/highlight-model-rate.client';
+import { highlightProviderCostMicroUsd } from '../../highlights/models/utilities/highlight-provider-cost.utility';
 import type { LiveModelRef } from '../../policy/types/live-policy.types';
 import {
   GEMINI_DEFAULT_BASE_URL,
@@ -20,7 +22,13 @@ import {
   ollamaReplySchema,
   openAiReplySchema,
 } from '../schemas/processing.schemas';
-import type { ConnectorConfig, ModelReply, ModelRequest } from '../types/processing.types';
+import type {
+  ConnectorConfig,
+  LiveModelAnswer,
+  ModelReply,
+  ModelRequest,
+} from '../types/processing.types';
+import { liveModelUsage } from '../utilities/model-usage.utility';
 import { ollamaBase, openAiCompatBase } from '../utilities/model-url.utility';
 
 /**
@@ -28,24 +36,35 @@ import { ollamaBase, openAiCompatBase } from '../utilities/model-url.utility';
  * threads-service TranslationModelClient). The platform pays, so the call goes to the
  * connector's provider with the connector's key, never through a user's wallet. The
  * chain is walked in order; the first non-empty answer wins.
+ *
+ * Every answered attempt is priced here on the tokens the provider bills (hidden thinking
+ * included) at the model's published price, and the sum travels on the reply, or on the error when
+ * no attempt answered. The caller writes it into one cost row. A call with no known price or no
+ * stated usage counts 0 and is logged; pricing never fails a model call.
  */
 @Injectable()
 export class LiveModelClient {
   private readonly logger = new Logger(LiveModelClient.name);
   private readonly configs = new Map<string, { value: ConnectorConfig; expiresAt: number }>();
 
+  constructor(private readonly rates: HighlightModelRateClient) {}
+
   async complete(chain: readonly LiveModelRef[], request: ModelRequest): Promise<ModelReply> {
     let lastCode = 'NO_MODEL_AVAILABLE';
+    let costMicroUsd = 0;
     for (const ref of chain) {
       const started = Date.now();
       try {
-        const content = await this.call(ref, request);
-        if (content.trim() !== '') {
+        const answer = await this.call(ref, request);
+        const latencyMs = Date.now() - started;
+        costMicroUsd += await this.costOf(ref, answer);
+        if (answer.content.trim() !== '') {
           return {
-            content,
+            content: answer.content,
             connector: ref.connector,
             model: ref.model,
-            latencyMs: Date.now() - started,
+            latencyMs,
+            costMicroUsd,
           };
         }
         lastCode = 'EMPTY_REPLY';
@@ -54,10 +73,20 @@ export class LiveModelClient {
         this.logger.warn(`live model ${ref.connector}:${ref.model} skipped: ${lastCode}`);
       }
     }
-    throw new LiveModelError(lastCode);
+    throw new LiveModelError(lastCode, costMicroUsd);
   }
 
-  private async call(ref: LiveModelRef, request: ModelRequest): Promise<string> {
+  private async costOf(ref: LiveModelRef, answer: LiveModelAnswer): Promise<number> {
+    const rate = await this.rates.find(ref.connector, ref.model);
+    const cost = highlightProviderCostMicroUsd(rate, answer);
+    if (cost === null) {
+      this.logger.warn(`live model ${ref.connector}:${ref.model} cost unknown, counted as 0`);
+      return 0;
+    }
+    return Number(cost);
+  }
+
+  private async call(ref: LiveModelRef, request: ModelRequest): Promise<LiveModelAnswer> {
     const config = await this.configFor(ref.connector);
     // The connector decides the request shape; the stored style only speaks for one it cannot name.
     const isOpenAi =
@@ -81,6 +110,10 @@ export class LiveModelClient {
     }
     if (!response.ok) throw new LiveModelError(`MODEL_HTTP_${String(response.status)}`);
     const json: unknown = await response.json().catch(() => null);
+    return { content: this.contentOf(isOpenAi, json), ...liveModelUsage(isOpenAi, json) };
+  }
+
+  private contentOf(isOpenAi: boolean, json: unknown): string {
     if (isOpenAi) {
       const parsed = openAiReplySchema.safeParse(json);
       return parsed.success ? (parsed.data.choices[0]?.message.content ?? '') : '';
@@ -99,10 +132,14 @@ export class LiveModelClient {
           },
         ]
       : request.user;
+    const thinking = geminiThinkingSetting(ref.connector, ref.model);
     return {
       model: ref.model,
       stream: false,
-      max_tokens: request.maxTokens,
+      max_tokens: request.maxTokens + thinking.extraOutputTokens,
+      ...(thinking.reasoningEffort === undefined
+        ? {}
+        : { reasoning_effort: thinking.reasoningEffort }),
       messages: [
         { role: 'system', content: request.system },
         { role: 'user', content: userContent },

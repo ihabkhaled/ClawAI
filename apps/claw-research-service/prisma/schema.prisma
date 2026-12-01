@@ -261,6 +261,8 @@ model ResearchClaim {
   createdAt       DateTime    @default(now())
 
   evidence ResearchClaimEvidence[]
+  /// CODE, or MODEL when a model matched any of its sources (ADR-252).
+  assessedBy      String   @default("CODE")
 
   @@index([runId])
   @@index([createdAt])
@@ -279,6 +281,8 @@ model ResearchClaimEvidence {
   quoteVerified Boolean       @default(false)
   /// Seconds into the media, for a quote from a timed transcript.
   timestampSec  Int?
+  /// CODE, or MODEL when a model matched this sentence to the claim.
+  matchedBy       String   @default("CODE")
 
   @@index([claimId])
   @@map("research_claim_evidence")
@@ -474,6 +478,128 @@ model RuntimeCrawlConfig {
   @@map("runtime_crawl_configs")
 }
 
+// ─── Background ("deep") research jobs (ADR-253) ─────────
+
+enum ResearchJobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+
+/// Singleton (id = 'default') DB-level switch and platform-wide bounds of background research. OFF by default.
+model ResearchJobConfig {
+  id                        String   @id
+  enabled                   Boolean  @default(false)
+  maxConcurrentJobs         Int      @default(1)
+  maxQueuedJobs             Int      @default(10)
+  maxActiveJobsPerUser      Int      @default(1)
+  platformJobsPerDay        Int      @default(10)
+  /// Estimated spend all jobs together may reach in a UTC month. Null = no money cap.
+  platformMonthlyBudgetMicroUsd BigInt?
+  maxQueriesPerJob          Int      @default(300)
+  maxPagesPerJob            Int      @default(100)
+  maxMinutesPerJob          Int      @default(60)
+  /// Least time between two job searches started by one process (provider rate limits).
+  searchIntervalMs          Int      @default(2000)
+  updatedBy                 String?
+  updatedAt                 DateTime @updatedAt
+
+  @@map("research_job_configs")
+}
+
+/// What one billing plan may run in the background. No row, or `monthlyJobs` 0, = off.
+model ResearchJobPlanLimit {
+  planSlug        String   @id
+  monthlyJobs     Int      @default(0)
+  maxQueries      Int      @default(100)
+  maxPages        Int      @default(40)
+  maxMinutes      Int      @default(30)
+  /// Estimated spend one job may reach. Null = no money cap.
+  maxCostMicroUsd BigInt?
+  updatedBy       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("research_job_plan_limits")
+}
+
+/// One background research job. Its result is the `ResearchRun` named by `runId`.
+/// A worker owns it through `leaseToken` until `leaseUntil`; every write is fenced by the token.
+model ResearchJob {
+  id                  String            @id @default(cuid())
+  userId              String
+  runId               String            @unique
+  threadId            String?
+  topic               String
+  questions           String[]          @default([])
+  status              ResearchJobStatus @default(QUEUED)
+  stopReason          String?
+  planSlug            String?
+  maxQueries          Int
+  maxPages            Int
+  maxMinutes          Int
+  maxCostMicroUsd     BigInt?
+  /// Upper estimate counted against the platform's monthly job budget while the job is active.
+  reservedMicroUsd    BigInt            @default(0)
+  /// Charged BEFORE the call, so a crash can never take a job past its caps.
+  queriesUsed         Int               @default(0)
+  pagesUsed           Int               @default(0)
+  pagesRead           Int               @default(0)
+  sourcesFound        Int               @default(0)
+  failedQueries       Int               @default(0)
+  slices              Int               @default(0)
+  searchCalls         Int               @default(0)
+  pageFetches         Int               @default(0)
+  costMicroUsd        BigInt            @default(0)
+  activeMs            Int               @default(0)
+  /// `DeepJobPlanState`: pending, in-flight and already scheduled queries.
+  planState           Json
+  cancelRequested     Boolean           @default(false)
+  leaseToken          String?
+  leaseUntil          DateTime?
+  nextRunAt           DateTime          @default(now())
+  consecutiveFailures Int               @default(0)
+  /// Times a worker took over a job whose owner stopped without giving it back.
+  resumeCount         Int               @default(0)
+  expiresAt           DateTime
+  createdAt           DateTime          @default(now())
+  startedAt           DateTime?
+  finishedAt          DateTime?
+  updatedAt           DateTime          @updatedAt
+
+  sources ResearchJobSource[]
+
+  @@index([status, nextRunAt])
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("research_jobs")
+}
+
+/// One page a job found. `fetched` is true only when its text was really read.
+model ResearchJobSource {
+  id           String      @id @default(cuid())
+  jobId        String
+  job          ResearchJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  url          String
+  canonicalKey String
+  host         String
+  title        String?
+  snippet      String
+  query        String
+  score        Float       @default(0)
+  fetchTried   Boolean     @default(false)
+  fetched      Boolean     @default(false)
+  contentHash  String?
+  providerKind String?
+  publishedAt  DateTime?
+  createdAt    DateTime    @default(now())
+
+  @@unique([jobId, canonicalKey])
+  @@map("research_job_sources")
+}
+
 // ─── Research governance (plan B8): depth caps, budgets and the cost ledger ───
 
 /// Singleton (id = 'default') DB-level research settings, edited by an admin. No
@@ -484,11 +610,15 @@ model ResearchGovernanceConfig {
   level5Enabled    Boolean  @default(false)
   /// Depth cap for a user whose plan has no row below. Never above 3: a deep level needs a plan row.
   fallbackMaxDepth Int      @default(3)
+  /// Speech to text for audio and video the user links, at the platform's cost (ADR-251).
+  mediaTranscriptionEnabled Boolean @default(true)
   /// Six `{queries, pages}` rows (depth 0-5). Null = the built-in table.
   levelBudgets     Json?
   /// Admin-set ESTIMATED price per call in micro-USD:
   /// `{search: {<provider kind>: n}, platformCall, pageFetch, pageExtract}`. Null = every price 0.
   unitCosts        Json?
+  /// Most the claim comparison's model calls may cost the platform per UTC day (ADR-252); 0 = off.
+  claimCheckDailyCapMicroUsd Int @default(1000000)
   updatedBy        String?
   updatedAt        DateTime @updatedAt
 
@@ -501,6 +631,8 @@ model ResearchPlanLimit {
   maxDepth              Int
   /// Research runs at depth 4 or 5 one user may start in a UTC calendar month. 0 = none.
   monthlyDeepRuns       Int      @default(0)
+  /// Minutes of linked media one user may have transcribed per UTC month (ADR-251). 0 = none.
+  monthlyMediaMinutes   Int      @default(0)
   /// Estimated research spend per user per UTC month. Null = no money cap.
   monthlyBudgetMicroUsd BigInt?
   updatedBy             String?
@@ -546,9 +678,18 @@ model ResearchCostEntry {
   platformCalls  Int                @default(0)
   pageFetches    Int                @default(0)
   pageExtracts   Int                @default(0)
+  /// Seconds of linked media transcribed by speech to text (ADR-251); its cost is in `costMicroUsd`.
+  mediaSeconds   Int                @default(0)
   costMicroUsd   BigInt             @default(0)
   /// Upper estimate held against the money budget while a deep run is running.
   heldMicroUsd   BigInt             @default(0)
+  /// The claim comparison's model calls (ADR-252). Their cost is also part of `costMicroUsd`.
+  modelCalls        Int             @default(0)
+  modelInputTokens  Int             @default(0)
+  modelOutputTokens Int             @default(0)
+  modelCostMicroUsd BigInt          @default(0)
+  /// Upper estimate held while a model call is open.
+  modelHeldMicroUsd BigInt          @default(0)
   startedAt      DateTime           @default(now())
   completedAt    DateTime?
 
@@ -556,4 +697,32 @@ model ResearchCostEntry {
   @@index([threadId, startedAt])
   @@index([startedAt])
   @@map("research_cost_entries")
+}
+
+/// One linked recording the platform agreed to pay speech to text for (ADR-251):
+/// the hold while it runs, then what it used. Counts, money, provider and model
+/// only: never an address, a file name or any text. Kept 400 days.
+model ResearchMediaTranscription {
+  id            String    @id @default(cuid())
+  userId        String
+  runId         String
+  /// `SpeechJobStatus`: RUNNING | FINISHED.
+  status        String
+  heldSeconds   Int       @default(0)
+  heldMicroUsd  BigInt    @default(0)
+  billedSeconds Int       @default(0)
+  costMicroUsd  BigInt    @default(0)
+  /// False when `costMicroUsd` is the held ceiling because nothing measured it.
+  costKnown     Boolean   @default(true)
+  /// The refusal or outcome code the job ended with.
+  result        String?
+  provider      String?
+  model         String?
+  startedAt     DateTime  @default(now())
+  completedAt   DateTime?
+
+  @@index([userId, startedAt])
+  @@index([startedAt])
+  @@index([status, startedAt])
+  @@map("research_media_transcriptions")
 }

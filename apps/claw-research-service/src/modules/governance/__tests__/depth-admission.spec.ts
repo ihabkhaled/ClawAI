@@ -7,6 +7,7 @@ const limit = (patch: Partial<PlanLimit> = {}): PlanLimit => ({
   maxDepth: 4,
   monthlyDeepRuns: 2,
   monthlyBudgetMicroUsd: null,
+  monthlyMediaMinutes: 0,
   ...patch,
 });
 

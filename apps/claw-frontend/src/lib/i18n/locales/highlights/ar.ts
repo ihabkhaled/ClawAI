@@ -457,6 +457,8 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     featureEnabled: 'استوديو اللقطات مفعّل',
     killSwitch: 'إيقاف طارئ: منع العمل الجديد وإيقاف المهام الجارية',
     uploadsEnabled: 'السماح بالرفع إلى YouTube',
+    wordTimingEnabled:
+      'تحديد توقيت نهايات الجمل بدقة في الفيديوهات الإنجليزية (يستخدم معالج الخادم، دون استدعاءات إضافية للمزوّدين)',
     deniedPlatforms: 'المنصات المحظورة',
     deniedPlatformsHint: 'أسماء المنصات مفصولة بفواصل.',
     plansTitle: 'الخطط',

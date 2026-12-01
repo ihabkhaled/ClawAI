@@ -7,11 +7,11 @@ import { ResearchCostEntryRepository } from '../repositories/research-cost-entry
 import {
   directLedgerKey,
   totalsOf,
-  unitPriceOf,
+  unitCostOf,
   utcDayStart,
 } from '../utilities/spend-cost.utility';
 import { ResearchGovernanceSettingsService } from './research-governance-settings.service';
-import type { ResearchSpendKind } from '../enums/research-spend-kind.enum';
+import { ResearchSpendKind } from '../enums/research-spend-kind.enum';
 import type {
   SpendScope,
   SpendTotals,
@@ -51,7 +51,20 @@ export class ResearchSpendService {
     if (units <= 0) {
       return;
     }
-    const unit: SpendUnit = { kind, units, providerKind };
+    this.add(userId, { kind, units, providerKind });
+  }
+
+  /** One speech-to-text job: the seconds read and what the provider billed the platform. */
+  recordMedia(userId: string, seconds: number, costMicroUsd: number): void {
+    this.add(userId, {
+      kind: ResearchSpendKind.MEDIA,
+      units: seconds,
+      providerKind: null,
+      costMicroUsd,
+    });
+  }
+
+  private add(userId: string, unit: SpendUnit): void {
     const active = this.scope.getStore();
     // A fetch that outlives the page phase still runs in the run's context: once the row is
     // totalled, its unit belongs to the day row.
@@ -77,7 +90,8 @@ export class ResearchSpendService {
       this.logger.warn(
         `research.cost direct entry not written searches=${String(totals.searchCalls)} ` +
           `platforms=${String(totals.platformCalls)} fetches=${String(totals.pageFetches)} ` +
-          `extracts=${String(totals.pageExtracts)}: ${error instanceof Error ? error.message : 'unknown'}`,
+          `extracts=${String(totals.pageExtracts)} mediaSeconds=${String(totals.mediaSeconds)}: ` +
+          `${error instanceof Error ? error.message : 'unknown'}`,
       );
     }
   }
@@ -87,7 +101,7 @@ export class ResearchSpendService {
   }
 
   private async count(unit: SpendUnit): Promise<void> {
-    const cost = unit.units * unitPriceOf(unit, await this.prices());
+    const cost = unitCostOf(unit, await this.prices());
     this.metrics?.recordUnits(unit.kind, unit.units, cost);
   }
 

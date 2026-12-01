@@ -281,6 +281,9 @@ enum AssistantModelRole {
   /// research, how deep (0-5), in which languages and with which sub-questions; chat-service merges the votes and
   /// decides as soon as a majority cannot be overturned. Falls back to RESEARCH_GATE when none answers.
   HARNESS_COUNCIL
+  /// Research source comparison (ADR-252): research-service asks the FIRST model it can dial (Gemini or Ollama Cloud)
+  /// which sentences of different sources state the same or the opposite point. Empty = off.
+  RESEARCH_VALIDATION
 }
 
 enum RouterChainEntryRole {

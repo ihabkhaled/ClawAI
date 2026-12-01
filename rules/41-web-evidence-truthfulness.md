@@ -259,6 +259,12 @@ from the missing capability statement, and neither knew about the other.**
     must name only paths present in its fetched evidence and must not claim that
     every repository file was inspected ([ADR-192](../docs/13-adr/adr-192-github-repository-crawls-stay-inside-the-requested-repository.md)).
 
+18. **Ask for a citation only where one can be true** (ADR-133 amendment, 2026-12-01). Every evidence block carries
+    `RESEARCH_CITATION_RULE`; the last-turn reminder asks for `[n]` only when `highestCitableSourceNumber` is above 0,
+    else the no-source reminder asks for none. Every `web_source` a model sees has the number it may be cited by: a tool
+    that reads a page again gives that page's own number (or `n="0"`), and a follow-up search numbers its sources after
+    the ones already shown and adds them to the stored list. Never add a citation to an answer in code.
+
 ## Prohibited patterns
 
 - Passing a prompt containing a URL to a search engine and calling the result

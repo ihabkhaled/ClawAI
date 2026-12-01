@@ -17,7 +17,22 @@
 // silently skipped on every orchestration lane. See the field's doc comment
 // in `context.types.ts`.
 
+import { CITABLE_SOURCE_PATTERN } from '../constants/research-grounding.constants';
 import { type AssembledContext } from '../types/context.types';
+
+/**
+ * The highest source number the model of this turn can cite: the evidence the chat block numbers, and every numbered
+ * fence a lane's evidence or a follow-up search put in the system prompt. 0 when there is nothing to cite.
+ */
+export function highestCitableSourceNumber(context: AssembledContext): number {
+  const prompts = [context.systemPrompt ?? '', context.systemPromptTail ?? ''];
+  return prompts
+    .flatMap((prompt) => [...prompt.matchAll(CITABLE_SOURCE_PATTERN)])
+    .reduce(
+      (highest, match) => Math.max(highest, Number(match[1])),
+      context.researchEvidence?.length ?? 0,
+    );
+}
 
 export function hasGithubRepositoryEvidence(urls: readonly string[]): boolean {
   return urls.some((rawUrl) => {

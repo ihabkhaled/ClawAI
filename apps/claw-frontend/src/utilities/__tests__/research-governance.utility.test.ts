@@ -38,6 +38,20 @@ describe('research governance forms', () => {
     });
   });
 
+  it('saves the source comparison daily limit in micro-USD, and leaves it alone when empty', () => {
+    const stored = settingsToDraft({ ...settings, claimCheckDailyCapMicroUsd: 1_500_000 });
+
+    expect(stored.claimCheckDailyCap).toBe('1.5');
+    expect(draftToSettingsRequest(stored)?.claimCheckDailyCapMicroUsd).toBe(1_500_000);
+    expect(
+      draftToSettingsRequest({ ...stored, claimCheckDailyCap: '0' })?.claimCheckDailyCapMicroUsd,
+    ).toBe(0);
+    expect(draftToSettingsRequest({ ...stored, claimCheckDailyCap: '101' })).toBeNull();
+    expect(draftToSettingsRequest(settingsToDraft(settings))).not.toHaveProperty(
+      'claimCheckDailyCapMicroUsd',
+    );
+  });
+
   it.each([
     ['a level over the ceiling', { queries: '99', pages: '8' }],
     ['fewer pages than today', { queries: '14', pages: '2' }],

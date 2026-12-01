@@ -107,6 +107,7 @@ export const planRow = (patch: Partial<ResearchPlanLimit> = {}): ResearchPlanLim
   maxDepth: 4,
   monthlyDeepRuns: 2,
   monthlyBudgetMicroUsd: null,
+  monthlyMediaMinutes: 0,
   updatedBy: null,
   createdAt: new Date(0),
   updatedAt: new Date(0),
@@ -119,6 +120,8 @@ export const configRow = (
   id: 'default',
   level5Enabled: false,
   fallbackMaxDepth: 3,
+  mediaTranscriptionEnabled: true,
+  claimCheckDailyCapMicroUsd: 1_000_000,
   levelBudgets: null,
   unitCosts: {
     search: { [SearchProviderKind.TAVILY]: 8000, [SearchProviderKind.SERPAPI]: 10_000 },

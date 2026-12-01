@@ -334,6 +334,7 @@ export type HighlightsLocaleTranslation = {
     featureEnabled: string;
     killSwitch: string;
     uploadsEnabled: string;
+    wordTimingEnabled: string;
     deniedPlatforms: string;
     deniedPlatformsHint: string;
     plansTitle: string;

@@ -42,6 +42,11 @@ RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
 # --ignore-scripts skips Prisma's download, and the runtime user must never have to fetch an engine.
 RUN node node_modules/@prisma/engines/scripts/postinstall.js \
   && ls node_modules/@prisma/engines/schema-engine-* >/dev/null
+# onnxruntime-node (Highlight word timing, ADR-247) ships every platform's library and the image runs
+# Linux only. Its install script stays skipped: the Linux CPU library is in the package, and the script
+# only downloads GPU ones. The `ls` fails the build if the Linux library ever leaves the package.
+RUN ls node_modules/onnxruntime-node/bin/napi-v6/linux/*/onnxruntime_binding.node >/dev/null \
+  && rm -rf node_modules/onnxruntime-node/bin/napi-v6/darwin node_modules/onnxruntime-node/bin/napi-v6/win32
 # Holds anything npm could not hoist to the root; usually empty.
 RUN mkdir -p apps/claw-live-service/node_modules
 
@@ -106,6 +111,15 @@ ARG YTDLP_VERSION=2026.10.26
 ARG YTDLP_SHA256=767ba9dce7052aa196f8b12652f433d76de128ba168966fa84b6394d5e6c6795
 ADD https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_VERSION}/yt-dlp_linux /usr/local/bin/yt-dlp
 RUN echo "${YTDLP_SHA256}  /usr/local/bin/yt-dlp" | sha256sum -c -   && chmod 0755 /usr/local/bin/yt-dlp && yt-dlp --version >/dev/null
+# The word-timing model (ADR-247): wav2vec2-base-960h, int8 ONNX, Apache-2.0 (Meta AI; ONNX export by
+# Xenova). It places a transcript's own words on its audio. The highlight worker has no route out, so
+# the file is baked in, pinned to one revision and checksum-verified. Bump both ARGs together.
+ARG WORD_TIMING_MODEL_REVISION=a19f851b3d42865797e410752b4c570c871e4825
+ARG WORD_TIMING_MODEL_SHA256=cd5040c147381580ed73258143dd8e0c28e800a09e74ee42ee2b3e8cb4d760a3
+ADD https://huggingface.co/Xenova/wav2vec2-base-960h/resolve/${WORD_TIMING_MODEL_REVISION}/onnx/model_quantized.onnx /opt/claw-models/highlight-word-timing/model.onnx
+RUN echo "${WORD_TIMING_MODEL_SHA256}  /opt/claw-models/highlight-word-timing/model.onnx" | sha256sum -c - \
+  && chmod 0755 /opt/claw-models /opt/claw-models/highlight-word-timing \
+  && chmod 0644 /opt/claw-models/highlight-word-timing/model.onnx
 RUN addgroup --system --gid 1001 nestjs && adduser --system --uid 1001 nestjs
 # Highlight Studio volumes mount here (highlight-work-data, highlight-clips-data). Created nestjs-owned
 # BEFORE `USER`: a new named volume copies this ownership on first mount, so the non-root user can write.

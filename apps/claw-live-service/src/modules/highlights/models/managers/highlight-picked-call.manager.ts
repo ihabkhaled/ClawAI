@@ -42,7 +42,10 @@ import {
   parseHighlightReply,
 } from '../utilities/highlight-model-reply.utility';
 import { assertHighlightModelRequest } from '../utilities/highlight-model-request.utility';
-import { highlightProviderCostMicroUsd } from '../utilities/highlight-provider-cost.utility';
+import {
+  highlightBilledOutputTokens,
+  highlightProviderCostMicroUsd,
+} from '../utilities/highlight-provider-cost.utility';
 import {
   HIGHLIGHT_MODEL_REPAIR_INSTRUCTION,
   HIGHLIGHT_MODEL_REPAIR_SUFFIX,
@@ -371,7 +374,7 @@ export class HighlightPickedCallManager {
       costMicroUsd: answer === null ? null : highlightProviderCostMicroUsd(dial.rate, answer),
       unusableReply,
       inputTokens: answer?.inputTokens ?? null,
-      outputTokens: answer?.outputTokens ?? null,
+      outputTokens: answer === null ? null : highlightBilledOutputTokens(answer),
       latencyMs: Date.now() - dial.startedAt,
     });
   }

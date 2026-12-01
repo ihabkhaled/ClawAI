@@ -1,3 +1,4 @@
+import { type PaygSurface } from '@claw/shared-types';
 import {
   type TranscriptionMetricSource,
   type TranscriptionUnusableReason,
@@ -11,6 +12,30 @@ export interface TranscribeChunkPayerProfile {
   userId: string;
   labelPrefix: string;
   metricSource: TranscriptionMetricSource;
+  /** How long this caller waits when it states nothing (`x-caller-timeout-ms`). */
+  callerTimeoutMs: number;
+  /** The platform ledger's surface for a call this payer's caller can no longer book. */
+  surface: PaygSurface;
+}
+
+/** Who waits for a chunk reply. */
+export interface TranscribeChunkCaller {
+  /** The caller's stated patience; absent = its payer's own. */
+  timeoutMs?: number;
+  /** True once the caller hung up: it can book nothing any more. */
+  hasLeft: () => boolean;
+  /**
+   * `listener` runs once if the reply is never written: at once when the caller already left, else
+   * when it leaves before or while the reply is sent. Never when the reply was written.
+   */
+  onUndelivered: (listener: () => void) => void;
+}
+
+/** What `watchTranscribeCaller` reads of the HTTP response. */
+export interface TranscribeResponseSocket {
+  on: (event: 'close', listener: () => void) => unknown;
+  readonly writableFinished: boolean;
+  readonly destroyed: boolean;
 }
 
 /** `POST /internal/files/transcribe-chunk` 200 body. */
@@ -50,6 +75,8 @@ export interface TranscribeChunkFailedAttempt {
   /** The same estimate as `TranscribeChunkResult.costMicroUsd`. */
   costMicroUsd: number;
   costKnown: boolean;
+  /** True when the call never answered: the cost is the most it could have been, not its usage. */
+  estimated: boolean;
 }
 
 /** What pricing one billed call needs to know about the audio it was given. */
@@ -69,6 +96,8 @@ export interface TranscriptionPlatformCostRow {
   outputTokens: number | null;
   /** Null when the rate card could not be read: unknown is not zero. */
   costMicroUsd: bigint | null;
+  /** True for a call whose usage is unknown: the cost is a bounded estimate. */
+  estimated: boolean;
 }
 
 /** What the cost estimate needs from one completed provider call. */

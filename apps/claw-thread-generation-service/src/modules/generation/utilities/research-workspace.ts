@@ -8,6 +8,7 @@ import {
 } from '../constants/research-requests.constants';
 import type { ResearchPassKind, ResearchQueryProof } from '../types/research-requests.types';
 import {
+  carriesPrivateRun,
   evidenceNamesResearchRequest,
   isDictatedBySource,
   scrubResearchQuery,
@@ -80,6 +81,8 @@ export class ResearchWorkspace {
       const query = clampQuery(scrubResearchQuery(request, proof.ownerTexts));
       const key = query.toLowerCase();
       if (query.length < MODEL_RESEARCH_QUERY_MIN_CHARS || seen.has(key)) continue;
+      // Asked again of what is sent: taking a part out must not leave a copied query or a private line behind.
+      if (isDictatedBySource(query, proof) || carriesPrivateRun(query, proof)) continue;
       seen.add(key);
       accepted.push(query);
     }

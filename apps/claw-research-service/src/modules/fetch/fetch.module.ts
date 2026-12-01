@@ -50,6 +50,6 @@ import { SidecarHealthService } from './services/sidecar-health.service';
     SidecarHealthService,
     FetchService,
   ],
-  exports: [FetchService, SidecarHealthService],
+  exports: [FetchService, RobotsPolicyService, SidecarHealthService],
 })
 export class FetchModule {}

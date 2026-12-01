@@ -23,10 +23,14 @@ export type UnitCosts = {
 
 export type GovernanceSettings = {
   level5Enabled: boolean;
+  /** Speech to text for audio and video the user links (ADR-251). */
+  mediaTranscriptionEnabled: boolean;
   fallbackMaxDepth: number;
   /** Six rows, depth 0-5. */
   levelBudgets: LevelBudget[];
   unitCosts: UnitCosts;
+  /** Platform-wide daily limit of the claim comparison's model calls; 0 = off. */
+  claimCheckDailyCapMicroUsd: number;
   updatedBy: string | null;
   updatedAt: string | null;
 };
@@ -38,6 +42,8 @@ export type PlanLimit = {
   maxDepth: number;
   monthlyDeepRuns: number;
   monthlyBudgetMicroUsd: number | null;
+  /** Minutes of linked media one user may have transcribed per UTC month. 0 = none. */
+  monthlyMediaMinutes: number;
 };
 
 /** What is known about the caller's plan when a run asks for a depth. */
@@ -77,6 +83,8 @@ export type SpendUnit = {
   units: number;
   /** The search provider kind of a SEARCH call. */
   providerKind: string | null;
+  /** A cost already measured (speech to text), used instead of a unit price. */
+  costMicroUsd?: number;
 };
 
 /** The units one research run consumed, collected while it runs. */
@@ -92,6 +100,7 @@ export type SpendTotals = {
   platformCalls: number;
   pageFetches: number;
   pageExtracts: number;
+  mediaSeconds: number;
   costMicroUsd: number;
 };
 

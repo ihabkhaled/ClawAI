@@ -1,6 +1,7 @@
 import { LiveChunkOutcome } from '../../../../common/enums/live-chunk-outcome.enum';
 import { LiveStreamEventType } from '../../../../common/enums/live-stream-event-type.enum';
 import { LiveMode, LiveSourceKind } from '../../../../generated/prisma';
+import { LeaseLostError } from '../../errors/processing.errors';
 import { createRunMemory } from '../../utilities/run-memory.utility';
 import { TranscriptManager } from '../transcript.manager';
 
@@ -104,10 +105,16 @@ describe('TranscriptManager', () => {
       endAt: 66_000n,
       text: 'Hello world',
     });
+    const booked = runs.recordProviderCosts.mock.calls[0]?.[0] as Record<string, unknown>[];
+    expect(booked).toMatchObject([
+      { runId: 'run-1', stage: 'STT', costMicroUsd: 12, succeeded: true, estimated: false },
+    ]);
+    // The commit writes the same key again, so the call is booked exactly once.
     expect(tx.liveProviderCost.upsert.mock.calls[0]?.[0]).toMatchObject({
-      where: { idempotencyKey: 'stt:run-1:4' },
+      where: { idempotencyKey: booked[0]?.['idempotencyKey'] },
       create: { stage: 'STT', costMicroUsd: 12n },
     });
+    expect(String(booked[0]?.['idempotencyKey'])).toMatch(/^stt:run-1:c60000:/u);
     // Caption latency (speech end → commit) is recorded for the admin p95.
     expect(tx.liveProviderCost.upsert.mock.calls[0]?.[0].create.latencyMs).toBeGreaterThan(0);
     expect(events.emit.mock.calls[0]?.[0][0]).toMatchObject({
@@ -128,12 +135,60 @@ describe('TranscriptManager', () => {
     const result = await manager.handleChunk(context, memory, chunk);
     expect(result).toEqual({ outcome: LiveChunkOutcome.SILENCE, line: null });
     expect(tx.liveTranscriptSegment.create).not.toHaveBeenCalled();
-    expect(tx.liveProviderCost.upsert.mock.calls[0]?.[0].where.idempotencyKey).toBe(
-      'stt:run-1:t60000',
+    expect(tx.liveProviderCost.upsert.mock.calls[0]?.[0].where.idempotencyKey).toMatch(
+      /^stt:run-1:c60000:/u,
     );
+    expect(runs.recordProviderCosts).toHaveBeenCalledTimes(1);
     expect(events.emit).not.toHaveBeenCalled();
     expect(memory.lastMediaAt).toBe(66_000);
     expect(memory.lastSpeechEndAt).toBeNull();
+  });
+
+  it.each([
+    ['a caption', sttReply],
+    ['a silence', { ...sttReply, text: '', noSpeech: true }],
+  ])(
+    'books the cost of %s before the commit, so a lost lease never loses it',
+    async (_n, reply) => {
+      stt.transcribe.mockResolvedValueOnce(heard(reply));
+      writer.commit.mockRejectedValueOnce(new LeaseLostError());
+
+      await expect(manager.handleChunk(context, createRunMemory(0), chunk)).rejects.toBeInstanceOf(
+        LeaseLostError,
+      );
+
+      expect(runs.recordProviderCosts).toHaveBeenCalledTimes(1);
+      expect(runs.recordProviderCosts.mock.calls[0]?.[0]).toMatchObject([
+        { runId: 'run-1', stage: 'STT', costMicroUsd: 12, succeeded: true, units: 6 },
+      ]);
+      expect(events.emit).not.toHaveBeenCalled();
+    },
+  );
+
+  it('two workers that both heard a chunk book two calls, under two keys', async () => {
+    tx.liveProcessingRun.update.mockResolvedValue({ nextSegmentSeq: 1 });
+    tx.liveTranscriptSegment.create.mockResolvedValue({ id: 'seg-0' });
+    stt.transcribe.mockResolvedValue(heard(sttReply));
+
+    await manager.handleChunk(context, createRunMemory(0), chunk);
+    await manager.handleChunk(context, createRunMemory(0), chunk);
+
+    const keys = runs.recordProviderCosts.mock.calls.map((call) => call[0][0].idempotencyKey);
+    expect(new Set(keys).size).toBe(2);
+    stt.transcribe.mockReset();
+  });
+
+  it('flags the estimate of a call that never answered', async () => {
+    stt.transcribe.mockResolvedValueOnce(
+      heard(null, [{ ...billed, reason: 'TIMEOUT', estimated: true }, billed]),
+    );
+
+    await manager.handleChunk(context, createRunMemory(0), chunk);
+
+    expect(runs.recordProviderCosts.mock.calls[0]?.[0]).toMatchObject([
+      { estimated: true, succeeded: false },
+      { estimated: false, succeeded: false },
+    ]);
   });
 
   it('marks a GAP when STT fails after retries (never invents text)', async () => {

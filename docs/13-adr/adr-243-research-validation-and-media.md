@@ -93,7 +93,9 @@ timelines, citation verification, captions with timestamps, and a cross-site cra
 
 - Captions are read only on a live page read: the 15-minute page cache keeps no raw HTML, so a cached page has no
   `<track>` to read (seen live: a second run of the same page read no captions).
-- Claims without figures are not assessed; sources in different languages are not compared with each other.
+- Claims without figures are not assessed; sources in different languages are not compared with each other. Amended
+  by [ADR-252](adr-252-claims-without-figures-are-compared-by-a-bounded-model.md): both happen when an admin chooses a
+  comparison model; without one this stays true.
 - Bounded text matching can still be wrong. The notes say "appear to report" and tell the model to check that both
   measure the same thing.
 - Consumers (2026-12-01, [ADR-244](adr-244-model-requested-research-is-bounded-and-vetted-by-code.md) track): chat

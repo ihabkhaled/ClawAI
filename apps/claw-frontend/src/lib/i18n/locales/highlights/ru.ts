@@ -460,6 +460,8 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     featureEnabled: 'Студия хайлайтов включена',
     killSwitch: 'Аварийный стоп: запретить новые задачи и остановить текущие',
     uploadsEnabled: 'Разрешить загрузки на YouTube',
+    wordTimingEnabled:
+      'Точно определять концы предложений в видео на английском (использует процессор сервера, без дополнительных запросов к провайдерам)',
     deniedPlatforms: 'Заблокированные платформы',
     deniedPlatformsHint: 'Названия платформ через запятую.',
     plansTitle: 'Тарифы',

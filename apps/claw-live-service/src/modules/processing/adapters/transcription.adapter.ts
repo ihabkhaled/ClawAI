@@ -4,6 +4,7 @@ import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
 import { AppConfig } from '../../../app/config/app.config';
 import {
   AUDIO_CHUNK_MIME,
+  TRANSCRIBE_CALLER_TIMEOUT_HEADER,
   TRANSCRIBE_CHUNK_PATH,
   TRANSCRIBE_RETRY_DELAYS_MS,
   TRANSCRIBE_TIMEOUT_MS,
@@ -14,7 +15,8 @@ import { readTranscribeRefusal } from '../utilities/transcribe-refusal.utility';
 
 /**
  * file-service `POST /api/v1/internal/files/transcribe-chunk` (platform-paid, Service
- * auth). 20 s timeout, two retries with backoff; a permanent refusal (400, 413, 422) is never
+ * auth). 20 s timeout, stated to file-service so it answers first (a call that never answered then
+ * comes back as an estimate), two retries with backoff; a permanent refusal (400, 413, 422) is never
  * sent again. A null reply makes the worker record a gap instead of inventing text. What any try
  * was billed for without giving a transcript comes back in `failedAttempts`.
  */
@@ -49,6 +51,7 @@ export class TranscriptionAdapter {
           'content-type': 'application/json',
           Authorization: `Service ${app.INTER_SERVICE_AUTH_TOKEN}`,
           'x-request-id': requestId,
+          [TRANSCRIBE_CALLER_TIMEOUT_HEADER]: String(TRANSCRIBE_TIMEOUT_MS),
         },
         body: JSON.stringify({
           contentBase64: wav.toString('base64'),

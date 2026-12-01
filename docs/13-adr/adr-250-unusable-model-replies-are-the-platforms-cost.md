@@ -125,3 +125,54 @@ before the template text stays. Research keeps its three tries and its topic-onl
   not billed for it while Google bills the platform; and live's platform chains (vision and text) price their own
   cost without it. Both need their own decision.
 - Reversal: send no `settlement` from live. The new columns can stay.
+
+## Amendment 2026-12-01: hidden thinking in the platform's books, one shared table
+
+This answers the second half of "Not changed, found here" above. **Billing users for hidden thinking is still not
+decided and nothing here does it.**
+
+**Measured** on the live models (Gemini's OpenAI-compatible surface; a 2,171 token clip-text prompt and one frame):
+
+| Model and setting                      | Cap   | Hidden tokens        | Result                  |
+| -------------------------------------- | ----- | -------------------- | ----------------------- |
+| 3.1 Pro preview, `low` (clip text)     | 1,536 | 1,229 and 1,357      | one of two cut off      |
+| 3.1 Pro preview, `low` (clip text)     | 3,584 | 894, 1,217 and 1,260 | three of three finished |
+| 2.5 Pro, `low` (clip text)             | 1,536 | 600 and 884          | finished                |
+| 3 Flash preview, no setting (frame)    | 400   | 382                  | cut off                 |
+| 3 Flash preview, `minimal` (frame)     | 400   | 0                    | finished                |
+| 2.5 Flash, no setting / `none` (frame) | 400   | 329 / 0              | cut off / finished      |
+| 3.8 Flash, `low` (frame)               | 400   | 175                  | finished                |
+| 3.1 Flash Lite, no setting (default)   | 400   | 0                    | finished                |
+
+The usage block is `{prompt_tokens, completion_tokens, total_tokens}` only. A reply that spent everything thinking is
+`{"finish_reason":"length","message":{"role":"assistant"}}`: no `content` key.
+
+**Found.** (1) chat's `platformPaid` reply never carried `unreportedOutputTokens`, so every Free pick was recorded
+without its thinking, although point 2 above said it was included. Only the caller-settled reply carried it.
+(2) Highlight's policy chains priced completion only, and an all-thinking reply failed the schema and counted as
+unknown. (3) Live's own text and vision calls recorded **no cost at all** (0), so the daily budget never saw them.
+
+**Decision.**
+
+- One table, `geminiThinkingSetting` and `unreportedOutputTokens` in `@claw/shared-utilities` (`gemini-thinking`),
+  used by chat (`HIGHLIGHT_MODELS`) and by both live-service platform clients.
+- A Pro model gets 2,048 tokens of room above the answer budget, on the provider's `max_tokens` only. chat's hold,
+  the settle usage and the user's token quota stay on the answer budget: a visible answer that runs past it through
+  the room is billed and counted at the budget, and the excess joins `unreportedOutputTokens`. Prices, holds and the
+  most one call can charge are unchanged. What does change: a clip text that used to be cut off (and was free) can
+  now be usable, and is then charged like any usable reply, inside the estimate the user approved. Highlight's
+  platform reservation includes the room.
+- Platform cost rows price `completion + unreported`. Live prices every billed attempt of its chain at the published
+  rate. An Ollama or other reply whose totals add up gets nothing added.
+
+**Rejected.** A higher clip-text cap in `highlight-model-call.constants` (it would raise the estimate the user approves
+and the hold). Reading thinking from `completion_tokens_details` (Gemini sends none here). Booking a billed, usable
+pick's thinking as an unpaid row (it would count against the user's 1 USD daily unpaid limit and could block their
+picks).
+
+**Still open:** the thinking of a billed pick with a usable reply is in no ledger; chat's ordinary surfaces still
+ignore it (user billing: owner decision); chat's streamed internal generate does not read it (no Highlight or
+platform-paid caller streams).
+
+**Deploy:** chat before or with live. A newer live with an older chat records Free picks without their thinking, as
+before, and reserves Pro room chat does not yet send.

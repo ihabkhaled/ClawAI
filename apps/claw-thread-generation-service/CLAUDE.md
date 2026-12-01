@@ -240,6 +240,8 @@ There is no language or length check in the author schema; the causes were three
 - `fillEvidenceGap` is now `researchMore`; it never fails the job, and a failed or empty pass closes the workspace.
 - The authors' second writing goes through `redraft`: its failure keeps the first drafts. A new kind of untrusted text
   the roles read must join `sharedSourceTexts` or `evidenceItemTexts`.
+- Check a model-written query AFTER cleaning it too, and give private attached text to the proof's `privateTexts`: one
+  added word or a stripped link used to get a copied line through (ADR-244 amendment, 2026-12-01).
 - The first pass must pass `reserveFollowUpRoom` to `combineQueryResults`, or no later pass can add a source.
 - Quote check (`checkQuotes`, ADR-243): never fail a job over it. Anything that cannot be checked changes nothing,
   and the last round records `CITATION_QUOTE_UNVERIFIED` instead of retrying.

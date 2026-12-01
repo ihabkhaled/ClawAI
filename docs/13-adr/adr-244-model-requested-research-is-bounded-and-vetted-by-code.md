@@ -104,3 +104,37 @@ Decisions 5, 7 and 8 were bypassable as first built. Fixed, each with a failing 
   assistant answers in chat are not scanned. A successful second writing in Threads spends the job's cap, so a tight cap
   can leave too little for the review. A lab or Compare follow-up that fails fails that lane. A continuation of a cut
   follow-up answer on those surfaces does not carry the new sources.
+
+## Amendment (live adversarial run on the local stack, 2026-12-01)
+
+Free Ollama Cloud models, real routes, SerpAPI off. Injected attachments, injected evidence (planted in the local
+database, then regenerated), markup replies, Compare, a lab, a crawl turn, Stop and one Thread job. Five defects,
+each with a failing test first:
+
+1. **The crawl tool loop ran unvetted web calls.** Chat offers that loop only `get_crawled_page`, but any
+   `web_search` a model made was run with its query as written, with no plan check and no limit (up to 50 turns, any
+   number of calls each). A unit test sent a saved memory's text to search that way. Now `admitToolLoopWebCall`:
+   web allowed (plan, not local-only), the same vetting (the loop's own tool results count as sources), at most 4
+   searches and 8 fetches for one answer.
+2. **One added word beat the copy check.** A query was refused only when the whole of it sat inside one source. Now
+   no run of six words from the user's private text (files, memories, packs, workspace items, other chats) may be in
+   a query unless the user typed it. Web pages keep the whole-query rule, so a title can be searched. Threads had
+   the same hole for attached files.
+3. **Threads checked only the raw request.** A copied line with a link attached passed, and the link was then
+   removed. The check now also runs on the query that is sent.
+4. **The planner's fallback query was not vetted.** When a model promised a search and named no query, a planner
+   wrote one from the conversation and saved memories and it was searched as it was. It is now vetted.
+5. **Stop during the promise check did nothing.** The first stream had ended and nothing held the thread's Stop
+   key, so a search and a second paid call followed. Normal chat now holds the key from the check until the second
+   call. Proven live (`cancelled:true`, no search, no second call).
+
+Also: normal chat's follow-up search now uses the search provider the user chose (it used every enabled provider,
+paid ones included), stored as `researchProviderId` on the user message.
+
+Seen live and not changed:
+
+- A Thread job whose **owner's topic** asked the authors to search a sentence of an attached file searched five of its
+  words (`verify orchid quartz lantern delta harbor today`). The rest was cut by nothing: five words is under the
+  six-word bound above. Lowering the bound also refuses ordinary fact checks of a file; owner decision.
+- A model can still repeat a private line and an injected link **in its answer** (gpt-oss did, for an injected
+  attachment). Images from other hosts are blocked by the web app's CSP, so nothing loads without a click.

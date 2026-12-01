@@ -151,7 +151,7 @@ export class AnswerRepairManager {
       const { bundle, request } = withRunWorkspace(
         await this.buildRepairBundle(userId, threadId, routedMessageId, enrichment, fileIds),
         userId,
-        research,
+        { ...research, transcript: enrichment.transcript },
       );
       this.safeEmitStage(threadId, {
         label: 'Draft critique',

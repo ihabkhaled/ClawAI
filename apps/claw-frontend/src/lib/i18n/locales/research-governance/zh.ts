@@ -18,6 +18,9 @@ export const researchGovernanceZh: ResearchGovernanceLocaleTranslation = {
       '每个级别下一次研究运行可以做的事。级别 4 和 5 为深度级别：每次运行都计入套餐的每月深度次数。',
     level5: '允许级别 5',
     level5Hint: '默认关闭。关闭期间，包括管理员在内的所有人，级别 5 都按级别 4 运行。',
+    speech: '转写链接中的音频和视频',
+    speechHint:
+      '当用户提供音频或视频文件链接时,研究功能可以通过语音转文字读取内容。费用由平台承担,不向用户收费。限制:每个文件最长 10 分钟、最大 20 MB,每个文件最多 0.15 美元,所有用户合计每天最多 1 美元,并受上方套餐分钟数限制。',
     fallback: '未单独设限的套餐可用的最高级别',
     queries: '查询数',
     pages: '页面数',
@@ -31,6 +34,7 @@ export const researchGovernanceZh: ResearchGovernanceLocaleTranslation = {
     platform: '平台 API 调用（美元）',
     fetch: '页面抓取（美元）',
     extract: '页面内容提取（美元）',
+    claimCheckDailyCap: '来源比对模型：平台每日上限（美元，0 = 关闭）',
   },
   plans: {
     title: '各套餐限制',
@@ -38,6 +42,7 @@ export const researchGovernanceZh: ResearchGovernanceLocaleTranslation = {
       '最高级别、每位用户每月的深度运行次数，以及可选的每位用户每月研究预算。预算用完后，该用户在下个月之前只能进行快速查询。一条带研究的消息每一轮可能消耗一次运行。',
     maxDepth: '最高级别',
     deepRuns: '每月深度次数',
+    mediaMinutes: '每月链接媒体分钟数',
     budget: '每月预算（美元，留空表示不限）',
     remove: '移除 {plan} 的限制',
     add: '添加套餐',

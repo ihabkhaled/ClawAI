@@ -19,6 +19,11 @@ let selectedPackCount = 0;
 let draftPackCount = 0;
 const draftPacksInput: { current: { selectedIds: string[] } | null } = { current: null };
 
+// Background research has its own tests; this panel only places its link.
+vi.mock('@/components/research/deep/deep-research-composer-link', () => ({
+  DeepResearchComposerLink: () => null,
+}));
+
 vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({
     t: (key: string, values?: Record<string, string>) =>

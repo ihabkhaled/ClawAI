@@ -75,6 +75,12 @@ export const executeResearchSchema = z.object({
    * every robots/SSRF/refusal invariant still applies (ADR-121 addendum 3).
    */
   render: z.nativeEnum(FetchRenderHint).optional(),
+  /**
+   * Audio or video links the USER typed (ADR-251): chat-service fills it from the user's own
+   * message, never from a model, a search or a page. Only these, when also written in `intent`,
+   * are transcribed (at the platform's cost). Absent = research transcribes nothing.
+   */
+  userMediaUrls: z.array(z.string().url().max(2048)).max(4).optional(),
   searchQuery: z.string().min(SEARCH_MIN_QUERY_LENGTH).max(500).optional(),
   /*
    * Research engine B1+B2 (2026-11-28). All optional and additive: a request

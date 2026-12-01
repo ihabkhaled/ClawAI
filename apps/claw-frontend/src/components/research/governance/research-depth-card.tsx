@@ -51,6 +51,23 @@ export function ResearchDepthCard({
             onCheckedChange={(checked) => controller.change({ level5Enabled: checked })}
           />
         </div>
+        {draft.mediaTranscriptionEnabled === undefined ? null : (
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">{t('researchGovernance.depth.speech')}</p>
+              <p className="text-muted-foreground text-xs">
+                {t('researchGovernance.depth.speechHint')}
+              </p>
+            </div>
+            <Switch
+              aria-label={t('researchGovernance.depth.speech')}
+              checked={draft.mediaTranscriptionEnabled}
+              onCheckedChange={(checked) =>
+                controller.change({ mediaTranscriptionEnabled: checked })
+              }
+            />
+          </div>
+        )}
         <div className="flex max-w-xs flex-col gap-1">
           <label htmlFor="research-fallback-depth" className="text-sm font-medium">
             {t('researchGovernance.depth.fallback')}

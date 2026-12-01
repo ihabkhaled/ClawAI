@@ -28,6 +28,7 @@ import { fitEvidenceToBudget } from '../utilities/evidence-fit.utility';
 import { type RetrievalBundle } from '@claw/shared-types';
 import { ResearchWorkflow } from '../../../common/enums/research-workflow.enum';
 import { detectPromptUrls } from '../../../common/utilities/prompt-url.utility';
+import { userTypedMediaUrls } from '../../../common/utilities/user-media-url.utility';
 import { ResearchGateService } from '../services/research-gate.service';
 import { NarrationService } from '../services/narration.service';
 import { gatewayRun } from '../utilities/research-gateway.utility';
@@ -48,13 +49,18 @@ import { MemoryRecordType } from '../../../common/enums/memory-record-type.enum'
 import { ResearchMode } from '../../../common/enums/research-mode.enum';
 import {
   GITHUB_REPOSITORY_COVERAGE_NOTE,
+  RESEARCH_CITATION_RULE,
   RESEARCH_GROUNDING_MARKER,
   RESEARCH_GROUNDING_NO_INVENT_INSTRUCTION,
+  RESEARCH_GROUNDING_NO_SOURCE_REMINDER,
   RESEARCH_GROUNDING_REMINDER,
   RESEARCH_TEXT_MATCH_INSTRUCTION,
   WEB_SOURCE_UNTRUSTED_INSTRUCTION,
 } from '../constants/research-grounding.constants';
-import { hasGithubRepositoryEvidence } from '../utilities/research-prompt.utility';
+import {
+  hasGithubRepositoryEvidence,
+  highestCitableSourceNumber,
+} from '../utilities/research-prompt.utility';
 import { fenceWebSource } from '../utilities/untrusted-fence.utility';
 import {
   APPROX_CHARS_PER_TOKEN,
@@ -754,6 +760,7 @@ ${citation.snippet ?? ''}`);
       userId,
       intent,
       workflow,
+      userMediaUrls: userTypedMediaUrls(intent),
       searchProviderId: research.providerId,
       requestedModel: research.requestedModel,
       requestedProvider: research.requestedProvider,
@@ -866,7 +873,7 @@ ${citation.snippet ?? ''}`);
     }
     parts.push(
       ...this.formatFileBlocks(context),
-      ...this.formatMessageLines(relevantMessages, this.hasResearchGrounding(context), context),
+      ...this.formatMessageLines(relevantMessages, this.groundingReminderOf(context), context),
     );
     const crossThreadBlock = this.formatCrossThreadBlock(context);
     if (crossThreadBlock) parts.push(crossThreadBlock);
@@ -946,7 +953,7 @@ ${citation.snippet ?? ''}`);
    */
   private formatMessageLines(
     messages: AssembledContext['threadMessages'],
-    grounded = false,
+    reminder: string | null = null,
     attachments: AttachmentUserTurnContext = {
       fileContents: [],
     },
@@ -965,7 +972,7 @@ ${citation.snippet ?? ''}`);
         attachments,
         message.role === MessageRole.USER,
       );
-      return `${role}: ${grounded ? this.withResearchGrounding(turnText) : turnText}`;
+      return `${role}: ${this.withResearchGrounding(turnText, reminder)}`;
     });
   }
 
@@ -1127,6 +1134,19 @@ ${citation.snippet ?? ''}`);
   }
 
   /**
+   * The reminder this turn gets, or null when it has no web step. It asks for citations only when there is a
+   * numbered source to cite: told to cite nothing, a model invents numbers and links (2026-12-01).
+   */
+  private groundingReminderOf(context: AssembledContext): string | null {
+    if (!this.hasResearchGrounding(context)) {
+      return null;
+    }
+    return highestCitableSourceNumber(context) > 0
+      ? RESEARCH_GROUNDING_REMINDER
+      : RESEARCH_GROUNDING_NO_SOURCE_REMINDER;
+  }
+
+  /**
    * The last user turn, with the grounding reminder appended.
    *
    * Repetition on purpose, and only where it pays: the same instruction is
@@ -1134,11 +1154,11 @@ ${citation.snippet ?? ''}`);
    * history does not carry it that far. See
    * `research-grounding.constants.ts` for the measurement that forced this.
    */
-  private withResearchGrounding(content: string): string {
-    return content.includes(RESEARCH_GROUNDING_MARKER)
+  private withResearchGrounding(content: string, reminder: string | null): string {
+    return reminder === null || content.includes(RESEARCH_GROUNDING_MARKER)
       ? content
       : `${content}
-${RESEARCH_GROUNDING_REMINDER}`;
+${reminder}`;
   }
 
   private buildProviderChatMessages(
@@ -1171,7 +1191,7 @@ ${RESEARCH_GROUNDING_REMINDER}`;
     // A seeing lane on the frames + transcript strategy also gets each sampled
     // frame as an image, preceded by a label naming its timestamp.
     const frameParts = this.buildVideoFrameParts(context);
-    const grounded = this.hasResearchGrounding(context);
+    const reminder = this.groundingReminderOf(context);
     for (const msg of relevantMessages) {
       const role = this.mapRole(msg);
       const isLastUser = role === 'user' && msg === relevantMessages.at(-1);
@@ -1182,7 +1202,7 @@ ${RESEARCH_GROUNDING_REMINDER}`;
       const turnText = isLastUser
         ? this.userTurnText(quotedContent, context, msg.role === MessageRole.USER)
         : '';
-      const groundedTurn = grounded ? this.withResearchGrounding(turnText) : turnText;
+      const groundedTurn = this.withResearchGrounding(turnText, reminder);
       const content = isLastUser ? groundedTurn : quotedContent;
       if (isLastUser && (mediaFiles.length > 0 || frameParts.length > 0)) {
         messages.push({
@@ -1842,6 +1862,7 @@ ${RESEARCH_GROUNDING_REMINDER}`;
       RESEARCH_GROUNDING_NO_INVENT_INSTRUCTION,
       RESEARCH_TEXT_MATCH_INSTRUCTION,
       WEB_SOURCE_UNTRUSTED_INSTRUCTION,
+      ...(context.researchEvidence.length > 0 ? [RESEARCH_CITATION_RULE] : []),
       'LIVE RESEARCH EVIDENCE (ground your answer strictly in these sources — cite them as [n]):',
     ];
     if (hasGithubRepositoryEvidence(context.researchEvidence.map(({ url }) => url))) {

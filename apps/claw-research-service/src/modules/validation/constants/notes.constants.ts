@@ -8,6 +8,10 @@ export const VALIDATION_COPIES_NOTE =
   'Evidence check: {HOSTS} carry the same text. Count them as one source, not as separate confirmations.';
 export const VALIDATION_DISAGREEMENT_NOTE =
   'Evidence check: sources appear to report different figures on one point ({SIDES}). If they measure the same thing, tell the user they disagree and cite each; do not silently pick one.';
+/** A disagreement only a model saw (ADR-252): hosts only, and it says who saw it. */
+export const VALIDATION_MODEL_DISAGREEMENT_NOTE =
+  'Evidence check: a model comparing the sources thinks {HOSTS} may say opposite things on one point. This was not checked by code: read both sources, and if they really disagree, tell the user and cite each.';
+export const VALIDATION_MAX_MODEL_DISAGREEMENT_NOTES = 1;
 export const VALIDATION_MAX_NOTE_HOSTS = 5;
 export const VALIDATION_MAX_DISAGREEMENT_NOTES = 2;
 export const VALIDATION_MAX_SIDES = 3;

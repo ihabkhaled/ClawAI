@@ -28,6 +28,7 @@ export const PRIVATE_ROUTE_PREFIXES: ReadonlyArray<string> = [
   '/settings',
   '/admin',
   '/research',
+  '/deep-research',
   '/workspace',
   '/usage',
   '/live',

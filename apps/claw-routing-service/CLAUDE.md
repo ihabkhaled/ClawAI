@@ -499,6 +499,13 @@ role is refilled on the next boot, so switch members off rather than deleting th
   `RETIRED_MEDIA_MODEL_KEYS_BY_PROVIDER`, so a sync that no longer lists them lets them go REMOVED.
 - Source: ai.google.dev/gemini-api/docs/pricing and /deprecations, read 2026-11-29.
 
+## Assistant model role RESEARCH_VALIDATION (ADR-252, 2026-12-01)
+
+research-service asks the first dialable model of this role which sentences of different sources state the same or
+the opposite point. **Not seeded: empty = off.** `replaceRole` refuses providers the caller cannot dial
+(`ASSISTANT_ROLE_DIALABLE_PROVIDERS`: Gemini and Ollama Cloud) with 400 `ASSISTANT_MODEL_PROVIDER_NOT_SUPPORTED`.
+Migration `20261201180000_assistant_role_research_validation`; deploy before research-service.
+
 ## Audio input rate (cost seed v19, 2026-11-29)
 
 `ModelCostVersion.audioInputPerMillionMicroUsd` (migration `20261129140000_add_audio_input_rate`, NULL = the

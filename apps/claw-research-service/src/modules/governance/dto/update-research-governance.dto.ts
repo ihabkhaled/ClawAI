@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
+import { CLAIM_MODEL_DAILY_CAP_MAX_MICRO_USD } from '../../validation/constants/claim-model.constants';
 import {
   LEVEL_COUNT,
   LEVEL_PAGES_MAX,
@@ -49,10 +50,12 @@ export const unitCostsSchema = z
 export const updateResearchGovernanceSchema = z
   .object({
     level5Enabled: z.boolean(),
+    mediaTranscriptionEnabled: z.boolean(),
     fallbackMaxDepth: z.number().int().min(PLAN_MIN_DEPTH).max(SAFE_MAX_DEPTH),
     /** Null puts the built-in table back. */
     levelBudgets: levelBudgetsSchema.nullable(),
     unitCosts: unitCostsSchema,
+    claimCheckDailyCapMicroUsd: z.number().int().min(0).max(CLAIM_MODEL_DAILY_CAP_MAX_MICRO_USD),
   })
   .partial()
   .strict();

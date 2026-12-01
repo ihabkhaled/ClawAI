@@ -21,6 +21,9 @@ export const researchGovernancePt: ResearchGovernanceLocaleTranslation = {
     level5: 'Permitir o nível 5',
     level5Hint:
       'Desligado por padrão. Enquanto estiver desligado, o nível 5 roda como nível 4 para todos, inclusive administradores.',
+    speech: 'Transcrever áudio e vídeo vinculados',
+    speechHint:
+      'Quando um usuário envia o link de um arquivo de áudio ou vídeo, a pesquisa pode lê-lo com conversão de fala em texto. O custo é seu; o usuário não é cobrado. Limites: 10 minutos e 20 MB por arquivo, US$ 0,15 por arquivo e US$ 1 por dia para todos juntos, além dos minutos do plano acima.',
     fallback: 'Nível máximo de um plano sem limites próprios',
     queries: 'Consultas',
     pages: 'Páginas',
@@ -34,6 +37,8 @@ export const researchGovernancePt: ResearchGovernanceLocaleTranslation = {
     platform: 'Chamada à API de uma plataforma (USD)',
     fetch: 'Obtenção de uma página (USD)',
     extract: 'Extração de uma página (USD)',
+    claimCheckDailyCap:
+      'Modelo de comparação de fontes: limite diário da plataforma (USD, 0 = desligado)',
   },
   plans: {
     title: 'Limites por plano',
@@ -41,6 +46,7 @@ export const researchGovernancePt: ResearchGovernanceLocaleTranslation = {
       'Nível máximo, execuções profundas por usuário por mês e um orçamento mensal opcional por usuário. Quando o orçamento acaba, o usuário só faz buscas rápidas até o mês seguinte. Uma mensagem com pesquisa pode usar uma execução por rodada.',
     maxDepth: 'Nível máximo',
     deepRuns: 'Execuções profundas por mês',
+    mediaMinutes: 'Minutos de mídia vinculada por mês',
     budget: 'Orçamento mensal (USD, vazio = sem teto)',
     remove: 'Remover os limites de {plan}',
     add: 'Adicionar um plano',

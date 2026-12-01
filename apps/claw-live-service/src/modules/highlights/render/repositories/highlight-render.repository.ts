@@ -50,7 +50,14 @@ export class HighlightRenderRepository {
       },
       orderBy: { startMs: 'asc' },
       take: HIGHLIGHT_CAPTION_MAX_LINES,
-      select: { startMs: true, endMs: true, text: true, language: true, pauses: true },
+      select: {
+        startMs: true,
+        endMs: true,
+        text: true,
+        language: true,
+        pauses: true,
+        wordStops: true,
+      },
     });
   }
 

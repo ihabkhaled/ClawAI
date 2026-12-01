@@ -1,0 +1,316 @@
+import type { ResearchJob, ResearchJobSource, ResearchJobStatus } from '../../../generated/prisma';
+import type { SpendTotals, UnitCosts } from '../../governance/types/research-governance.types';
+import type { EvidenceBundle } from '../../research/types/evidence-bundle.types';
+import type { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
+import type { DeepJobStep } from '../enums/deep-job-step.enum';
+import type { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
+
+export type DeepJobSettings = {
+  enabled: boolean;
+  maxConcurrentJobs: number;
+  maxQueuedJobs: number;
+  maxActiveJobsPerUser: number;
+  platformJobsPerDay: number;
+  platformMonthlyBudgetMicroUsd: number | null;
+  maxQueriesPerJob: number;
+  maxPagesPerJob: number;
+  maxMinutesPerJob: number;
+  searchIntervalMs: number;
+  updatedBy: string | null;
+  updatedAt: string | null;
+};
+
+export type DeepJobCaps = {
+  maxQueries: number;
+  maxPages: number;
+  maxMinutes: number;
+  maxCostMicroUsd: number | null;
+};
+
+export type DeepJobPlanDefaults = DeepJobCaps & { monthlyJobs: number };
+
+export type DeepJobPlan = DeepJobPlanDefaults & { planSlug: string };
+
+/** What a caller may lower (never raise) for one job. */
+export type DeepJobRequestedCaps = {
+  maxQueries?: number;
+  maxPages?: number;
+  maxMinutes?: number;
+};
+
+/** What is known about the user's plan. */
+export type DeepJobUserFacts = {
+  /** False when auth-service could not say. */
+  readable: boolean;
+  isAdmin: boolean;
+  planSlug: string | null;
+  /** The plan's research unlock. */
+  researchAllowed: boolean;
+};
+
+/** Counts read under the admission lock. */
+export type DeepJobUsage = {
+  userActive: number;
+  queued: number;
+  jobsToday: number;
+  userMonthJobs: number;
+  /** Every job this user created today, whether or not it ran. */
+  userStartsToday: number;
+  /** This month's job spend plus what active jobs may still spend. */
+  platformCommittedMicroUsd: number;
+  /** The user's whole research spend this month (the cost ledger). */
+  userMonthSpentMicroUsd: number;
+};
+
+export type DeepJobUsageWindow = {
+  userId: string;
+  dayStart: Date;
+  monthStart: Date;
+};
+
+export type DeepJobAdmissionInput = {
+  settings: DeepJobSettings;
+  facts: DeepJobUserFacts;
+  plan: DeepJobPlan | null;
+  usage: DeepJobUsage;
+  /** The money this job would hold. */
+  reserveMicroUsd: number;
+  /** The plan's monthly research money budget per user (research governance); null = none. */
+  userBudgetMicroUsd: number | null;
+};
+
+/** Everything an admission decision reads before it takes the lock. */
+export type DeepJobAdmissionContext = {
+  settings: DeepJobSettings;
+  facts: DeepJobUserFacts;
+  plan: DeepJobPlan | null;
+  prices: UnitCosts;
+  /** The plan's monthly research money budget per user; null = none. */
+  userBudgetMicroUsd: number | null;
+};
+
+export type DeepJobPlanState = {
+  pending: string[];
+  /** Charged and being searched; searched again if a worker died here. */
+  inflight: string[];
+  /** Keys of every query ever scheduled, so none is asked twice. */
+  used: string[];
+  siteCursor: number;
+  dryQueries: number;
+  cachedSearches: number;
+  providersUsed: string[];
+};
+
+export type DeepJobSeeds = {
+  topic: string;
+  questions: readonly string[];
+};
+
+export type DeepJobSitePlatform = {
+  domain: string;
+};
+
+export type DeepJobTitle = {
+  host: string;
+  title: string | null;
+};
+
+export type DeepJobRefillInput = {
+  state: DeepJobPlanState;
+  seeds: DeepJobSeeds;
+  titles: readonly DeepJobTitle[];
+  sites: readonly DeepJobSitePlatform[];
+};
+
+export type DeepJobHit = {
+  url: string;
+  canonicalKey: string;
+  host: string;
+  title: string | null;
+  snippet: string;
+  query: string;
+  score: number;
+  providerKind: string | null;
+  publishedAt: Date | null;
+};
+
+export type DeepJobSourceBrief = Pick<
+  ResearchJobSource,
+  'id' | 'url' | 'canonicalKey' | 'host' | 'title' | 'score' | 'fetchTried'
+>;
+
+export type DeepJobReadPage = {
+  id: string;
+  title: string | null;
+  snippet: string;
+  contentHash: string;
+};
+
+/** The counters a checkpoint adds to (never sets), so a stale value cannot overwrite one. */
+export type DeepJobCounter =
+  | 'queriesUsed'
+  | 'pagesUsed'
+  | 'pagesRead'
+  | 'failedQueries'
+  | 'slices'
+  | 'searchCalls'
+  | 'pageFetches'
+  | 'costMicroUsd'
+  | 'activeMs';
+
+/** One fenced write of a job: counters and its sources, all or nothing. */
+export type DeepJobCheckpoint = {
+  jobId: string;
+  leaseToken: string;
+  leaseUntil: Date;
+  planState?: DeepJobPlanState;
+  add: Partial<Record<DeepJobCounter, number>>;
+  consecutiveFailures?: number;
+  /** Real results were recorded: the restart counter starts again. */
+  progressed?: boolean;
+  hits?: readonly DeepJobHit[];
+  triedSourceIds?: readonly string[];
+  readPages?: readonly DeepJobReadPage[];
+};
+
+export type DeepJobOpenInput = {
+  userId: string;
+  topic: string;
+  questions: string[];
+  threadId: string | null;
+  planSlug: string | null;
+  caps: DeepJobCaps;
+  reserveMicroUsd: number;
+  planState: DeepJobPlanState;
+  now: Date;
+  expiresAt: Date;
+};
+
+export type DeepJobOpenDecision =
+  { refusal: DeepJobRefusal } | { refusal: null; input: DeepJobOpenInput };
+
+export type DeepJobOpenResult =
+  { refusal: DeepJobRefusal; job: null } | { refusal: null; job: ResearchJob };
+
+export type DeepJobFinal = {
+  job: ResearchJob;
+  leaseToken: string;
+  status: ResearchJobStatus;
+  stopReason: DeepJobStopReason;
+  /** Null when the job found nothing at all. */
+  bundle: EvidenceBundle | null;
+  errorMessage: string | null;
+  now: Date;
+};
+
+export type DeepJobStepResult =
+  | { step: DeepJobStep.CONTINUE; job: ResearchJob }
+  | { step: DeepJobStep.STOP; job: ResearchJob; reason: DeepJobStopReason }
+  | { step: DeepJobStep.BACKOFF; job: ResearchJob; delayMs: number }
+  | { step: DeepJobStep.LOST };
+
+/** What one slice runs with: the job, who owns it, the settings and the prices. */
+export type DeepJobSliceContext = {
+  job: ResearchJob;
+  leaseToken: string;
+  settings: DeepJobSettings;
+  prices: UnitCosts;
+  startedAt: number;
+};
+
+export type DeepJobSearchPhase = {
+  attempted: string[];
+  /** Charged but never sent: given back. */
+  untried: string[];
+  hits: DeepJobHit[];
+  /** Queries whose every result the job already had. */
+  dryQueries: number;
+  /** True when at least one query of the phase found something new. */
+  foundSomething: boolean;
+  failed: number;
+  consecutiveFailures: number;
+  cachedSearches: number;
+  providersUsed: string[];
+  rateLimited: boolean;
+  lost: boolean;
+  stop: DeepJobStopReason | null;
+};
+
+export type DeepJobPhaseResult = {
+  /** Null when the lease was lost: nothing more may be written. */
+  job: ResearchJob | null;
+  stop: DeepJobStopReason | null;
+  rateLimited: boolean;
+};
+
+export type DeepJobPagesFetch = {
+  pages: DeepJobReadPage[];
+  /** The owner's page read allowance refused a fetch. */
+  refused: boolean;
+  totals: SpendTotals;
+  elapsedMs: number;
+};
+
+/** After the queries are charged: either the slice already ended, or what to search. */
+export type DeepJobSearchStage =
+  | { result: DeepJobStepResult }
+  | {
+      result: null;
+      context: DeepJobSliceContext;
+      taken: string[];
+      knownKeys: Set<string>;
+    };
+
+export type DeepJobView = {
+  id: string;
+  status: ResearchJobStatus;
+  stopReason: string | null;
+  topic: string;
+  questions: string[];
+  threadId: string | null;
+  runId: string;
+  cancelRequested: boolean;
+  caps: DeepJobCaps;
+  queriesUsed: number;
+  pagesUsed: number;
+  pagesRead: number;
+  sourcesFound: number;
+  failedQueries: number;
+  searchCalls: number;
+  pageFetches: number;
+  costMicroUsd: number;
+  activeSeconds: number;
+  /** Set while the job waits for the search providers to answer again. */
+  waitingUntil: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+};
+
+export type DeepJobDetail = DeepJobView & { bundle: EvidenceBundle | null };
+
+export type DeepJobEligibility = {
+  available: boolean;
+  reason: DeepJobRefusal | null;
+  caps: DeepJobCaps | null;
+  /** Null for an administrator: no monthly count. */
+  monthlyJobs: number | null;
+  jobsUsedThisMonth: number;
+  estimatedMaxCostMicroUsd: number;
+  /** False when no unit price is set, so every estimate is 0. */
+  pricesSet: boolean;
+};
+
+export type DeepJobAdminUsage = {
+  activeJobs: number;
+  queuedJobs: number;
+  jobsToday: number;
+  monthCostMicroUsd: number;
+};
+
+export type DeepJobAdminView = {
+  settings: DeepJobSettings;
+  plans: DeepJobPlan[];
+  usage: DeepJobAdminUsage;
+  planDefaults: DeepJobPlanDefaults;
+};

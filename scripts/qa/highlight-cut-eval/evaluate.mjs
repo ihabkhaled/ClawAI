@@ -3,6 +3,10 @@
 //
 //   node --experimental-transform-types scripts/qa/highlight-cut-eval/evaluate.mjs \
 //     [--highlights <dir>] [--fixtures <dir>] [--tolerance 0.35] [--sample <n>] [--json <file>]
+//     [--word-stops]
+//
+// `--word-stops` gives each stored row the full-stop times the product's forced aligner measured for
+// it (<id>.stops.json, made by `product-stops.mjs`), as TRANSCRIBE stores them with the switch on.
 //
 // `--highlights` points at another copy of the `modules/highlights` sources, to compare two versions
 // of the cutter on the same input. See fixtures/manifest.json for the videos and their licences.
@@ -24,6 +28,7 @@ const { values } = parseArgs({
     tolerance: { type: 'string', default: '0.35' },
     sample: { type: 'string', default: '0' },
     truth: { type: 'string', default: 'words' },
+    'word-stops': { type: 'boolean', default: false },
     json: { type: 'string' },
   },
 });
@@ -40,6 +45,14 @@ function readJson(path) {
   return existsSync(`${path}.gz`)
     ? JSON.parse(gunzipSync(readFileSync(`${path}.gz`)).toString('utf8'))
     : JSON.parse(readFileSync(path, 'utf8'));
+}
+
+function rowsOf(source, id) {
+  if (!values['word-stops']) return source.rows;
+  const { stops } = readJson(join(fixtures, `${id}.stops.json`));
+  return source.rows.map((row) =>
+    stops[row.seq] === undefined ? row : { ...row, wordStops: stops[row.seq] },
+  );
 }
 
 /** One clip every this often, so most places in the source get a chance to be an edge. */
@@ -106,7 +119,13 @@ function recall(gaps, points, durationS) {
 }
 
 const manifest = readJson(join(fixtures, 'manifest.json'));
-const report = { highlights, tolerance, truth: values.truth, videos: [] };
+const report = {
+  highlights,
+  tolerance,
+  truth: values.truth,
+  wordStops: values['word-stops'],
+  videos: [],
+};
 const totals = new Map();
 const samples = [];
 const outcomes = [];
@@ -129,7 +148,7 @@ for (const video of manifest.videos) {
       silent: silent.has(second),
       cuts: 0,
     })),
-    speech: source.rows,
+    speech: rowsOf(source, video.id),
   });
 
   const places = scorePlaces(timeline, gaps);

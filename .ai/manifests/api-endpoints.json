@@ -2252,6 +2252,11 @@
       },
       {
         "method": "GET",
+        "route": "/files/admin/transcription-costs",
+        "source": "apps/claw-file-service/src/modules/files/controllers/transcription-costs-admin.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/files/download/:id",
         "source": "apps/claw-file-service/src/modules/files/controllers/files.controller.ts"
       },
@@ -2369,6 +2374,11 @@
         "method": "POST",
         "route": "/internal/files/transcribe-chunk",
         "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/files/transcribe-media",
+        "source": "apps/claw-file-service/src/modules/files/controllers/files-media-internal.controller.ts"
       },
       {
         "method": "POST",
@@ -4009,6 +4019,56 @@
         "source": "apps/claw-research-service/src/modules/runtime-crawl/controllers/runtime-crawl.controller.ts"
       },
       {
+        "method": "GET",
+        "route": "/research/deep/admin",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-admin.controller.ts"
+      },
+      {
+        "method": "PATCH",
+        "route": "/research/deep/admin",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-admin.controller.ts"
+      },
+      {
+        "method": "DELETE",
+        "route": "/research/deep/admin/plans/:planSlug",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-admin.controller.ts"
+      },
+      {
+        "method": "PUT",
+        "route": "/research/deep/admin/plans/:planSlug",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-admin.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/research/deep/eligibility",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/research/deep/jobs",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/deep/jobs",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/research/deep/jobs/:id",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/deep/jobs/:id/cancel",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/deep/jobs/:id/chat",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+      },
+      {
         "method": "POST",
         "route": "/research/fetch",
         "source": "apps/claw-research-service/src/modules/fetch/controllers/fetch.controller.ts"
@@ -5441,5 +5501,5 @@
     ]
   },
   "generated": true,
-  "total": 1079
+  "total": 1091
 }

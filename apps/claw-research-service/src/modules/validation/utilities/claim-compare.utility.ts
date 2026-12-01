@@ -107,6 +107,28 @@ function isConflict(ours: readonly number[], theirs: readonly number[]): boolean
   return (high ?? 0) <= (low ?? 0) * CLAIM_CONTRADICT_MAX_RATIO;
 }
 
+/** Whether both report a figure of one unit. */
+export function reportCommonUnit(left: ClaimSentence, right: ClaimSentence): boolean {
+  return commonUnits(left, right).length > 0;
+}
+
+/**
+ * Two figures code would call a disagreement: one per side in a shared unit, near
+ * enough in size, no bound wording, and not about different months or years.
+ */
+export function figuresConflict(left: ClaimSentence, right: ClaimSentence): boolean {
+  return (
+    !differentPeriods(yearsOf(left.numbers), yearsOf(right.numbers)) &&
+    !differentPeriods(monthsOf(left.text), monthsOf(right.text)) &&
+    !hasBoundWording(left.text) &&
+    !hasBoundWording(right.text) &&
+    commonUnits(left, right).some(
+      ({ ours, theirs }) =>
+        !ours.some((a) => theirs.some((b) => sameFigure(a, b))) && isConflict(ours, theirs),
+    )
+  );
+}
+
 function sharesYearOnly(claim: ClaimSentence, other: ClaimSentence): boolean {
   const theirs = yearsOf(other.numbers);
   return (

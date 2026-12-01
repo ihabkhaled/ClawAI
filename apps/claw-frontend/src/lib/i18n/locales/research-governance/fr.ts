@@ -21,6 +21,9 @@ export const researchGovernanceFr: ResearchGovernanceLocaleTranslation = {
     level5: 'Autoriser le niveau 5',
     level5Hint:
       'Désactivé par défaut. Tant qu’il est désactivé, le niveau 5 s’exécute comme le niveau 4 pour tous, administrateurs compris.',
+    speech: 'Transcrire les fichiers audio et vidéo liés',
+    speechHint:
+      'Quand un utilisateur partage le lien d’un fichier audio ou vidéo, la recherche peut le lire par reconnaissance vocale. C’est vous qui payez ; l’utilisateur n’est pas facturé. Limites : 10 minutes et 20 Mo par fichier, 0,15 $ par fichier et 1 $ par jour pour tous, ainsi que les minutes du forfait ci-dessus.',
     fallback: 'Niveau maximal d’un forfait sans limites propres',
     queries: 'Requêtes',
     pages: 'Pages lues',
@@ -34,6 +37,8 @@ export const researchGovernanceFr: ResearchGovernanceLocaleTranslation = {
     platform: 'Appel d’une API de plateforme (USD)',
     fetch: 'Récupération d’une page (USD)',
     extract: 'Extraction d’une page (USD)',
+    claimCheckDailyCap:
+      'Modèle de comparaison des sources : limite quotidienne de la plateforme (USD, 0 = désactivé)',
   },
   plans: {
     title: 'Limites par forfait',
@@ -41,6 +46,7 @@ export const researchGovernanceFr: ResearchGovernanceLocaleTranslation = {
       'Niveau maximal, exécutions approfondies par utilisateur et par mois, et un budget mensuel facultatif par utilisateur. Une fois le budget dépensé, l’utilisateur n’a plus que des recherches rapides jusqu’au mois suivant. Un message avec recherche peut utiliser une exécution par tour.',
     maxDepth: 'Niveau maximal',
     deepRuns: 'Exécutions approfondies par mois',
+    mediaMinutes: 'Minutes de médias liés par mois',
     budget: 'Budget mensuel (USD, vide = aucun)',
     remove: 'Retirer les limites de {plan}',
     add: 'Ajouter un forfait',

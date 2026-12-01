@@ -545,6 +545,10 @@ capable fallback entry but stays in the chain. Tags: `modalityFit:<fit>` always,
 `modality_fit_reranked` when the pick changed; a log line records before/after.
 Turns without attachments skip it entirely.
 
+## Assistant model role RESEARCH_VALIDATION (ADR-252, 2026-12-01)
+
+Canonical home: the "Assistant model role RESEARCH_VALIDATION" section of [`apps/claw-routing-service/CLAUDE.md`](../../apps/claw-routing-service/CLAUDE.md).
+
 ## Assistant model role TTS_VOICE (multimodal batch 9, 2026-09-25)
 
 Canonical home: the "Assistant model role TTS_VOICE (multimodal batch 9, 2026-09-25)" section of [`apps/claw-routing-service/CLAUDE.md`](../../apps/claw-routing-service/CLAUDE.md).

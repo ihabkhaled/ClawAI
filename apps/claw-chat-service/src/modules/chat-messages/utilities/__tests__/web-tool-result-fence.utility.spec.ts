@@ -79,6 +79,7 @@ describe('web tool results are untrusted web_source fences', () => {
         url: 'https://a.test/about',
         title: 'About',
         content: 'About page full text',
+        citationNumber: 1,
       }),
     ).toContain(
       '<web_source n="1" url="https://a.test/about" trust="untrusted">\nTitle: About\nAbout page full text\n</web_source>',

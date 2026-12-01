@@ -318,6 +318,9 @@ Legacy articles are normalised before a preview pass (`[address, id]` markers be
   are removed, however a secret is wrapped. A source naming the request key disables requests; a query copied from a
   source is refused. Sources are every string of an evidence item and of the claims, plus the shared chat's assistant
   turns and attached files; invisible characters do not hide a word.
+- **Checked on what is sent (2026-12-01).** A requested query is checked for copying again after cleaning, and no run
+  of six words of the shared chat's attached files may be in it unless the owner typed it (`carriesPrivateRun`).
+  A shorter run still passes (ADR-244 amendment, open owner decision).
 - **A failed second writing keeps the first drafts** (`redraft`); cancel, lost lease and the attempt time limit still
   end the job.
 - Specs: `generation-pipeline.research-requests.spec.ts`. Constants: `constants/research-requests.constants.ts`.

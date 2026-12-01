@@ -123,7 +123,9 @@ events → Redis fan-out → SSE`.
   the existing ranked provider walk (Gemini → OpenAI → local faster-whisper), returns
   `{ text, language, provider, model, durationSeconds, costMicroUsd, failedAttempts }`. Billed calls that gave
   nothing are in `failedAttempts` (also on a 422/502 error body) and are booked as failed cost rows; 422
-  `TRANSCRIBE_CHUNK_BLOCKED` is permanent and never retried. Empty/no-speech is recorded
+  `TRANSCRIBE_CHUNK_BLOCKED` is permanent and never retried. The caller sends `x-caller-timeout-ms`, so a call that
+  never answered comes back in that list as an estimate (`estimated`); a reply never written is booked by
+  file-service instead. Every cost is booked as the reply arrives, outside the fence. Empty/no-speech is recorded
   as a gap, never invented text. Low-confidence or truncated chunks set `uncertain = true`.
 - **Summaries:** platform-paid model chain (pattern of threads-service `TranslationModelClient`), cheap
   first. Called when ≥ 30 s of new transcript accumulated, or a pause in speech ≥ 8 s, never per chunk.

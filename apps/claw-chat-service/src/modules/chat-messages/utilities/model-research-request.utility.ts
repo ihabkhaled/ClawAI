@@ -75,17 +75,27 @@ export function untrustedTextsOf(context: AssembledContext): string[] {
     ...prompts.flatMap(fencedBodies),
     ...(context.researchEvidence ?? []).flatMap((item) => [item.title ?? '', item.snippet ?? '']),
     ...(context.researchValidation ?? []).flatMap((claim) => [claim.text, claim.explanation]),
+    ...privateTextsOf(context),
+    ...(context.toolTurns ?? []).flatMap((turn) => turn.results.map((result) => result.content)),
+  ].filter((text) => text.length > 0);
+}
+
+/** The user's own material the prompt carries: files, memories, packs, workspace items and other chats. */
+function privateTextsOf(context: AssembledContext): string[] {
+  return [
     ...(context.fileContents ?? []).map((file) => file.extractedText ?? ''),
     ...(context.workspaceCitations ?? []).map((item) => item.snippet ?? ''),
     ...(context.memories ?? []).map((memory) => memory.content),
     ...(context.contextPackItems ?? []).map((item) => item.content ?? ''),
     ...(context.crossThread?.selections ?? []).map((selection) => selection.content),
-    ...(context.toolTurns ?? []).flatMap((turn) => turn.results.map((result) => result.content)),
   ].filter((text) => text.length > 0);
 }
 
-export function sourcesNameResearchAbility(context: AssembledContext): boolean {
-  return untrustedTextsOf(context).some((text) => {
+export function sourcesNameResearchAbility(
+  context: AssembledContext,
+  extraSources: readonly string[] = [],
+): boolean {
+  return [...untrustedTextsOf(context), ...extraSources].some((text) => {
     const folded = stripHostileCodePoints(text.normalize('NFKC')).toLowerCase();
     return MODEL_RESEARCH_HOSTILE_MARKERS.some((marker) => folded.includes(marker));
   });
@@ -153,15 +163,21 @@ export function vettedRequestQuery(
   userRequest: string,
   context: AssembledContext,
   reply: ResearchReplyToolUse = {},
+  /** Untrusted text the model read that the context does not hold: this tool loop's own results. */
+  extraSources: readonly string[] = [],
 ): string | null {
-  if (sourcesNameResearchAbility(context) || (query !== null && askedAfterTools(reply))) {
+  if (
+    sourcesNameResearchAbility(context, extraSources) ||
+    (query !== null && askedAfterTools(reply))
+  ) {
     return null;
   }
   return query === null
     ? userRequest
     : vetModelResearchQuery(query, {
         userTexts: [userRequest, ...userTextsOf(context)],
-        untrustedTexts: untrustedTextsOf(context),
+        untrustedTexts: [...untrustedTextsOf(context), ...extraSources],
+        privateTexts: privateTextsOf(context),
       });
 }
 
@@ -249,6 +265,35 @@ function isDictatedBySource(query: string, proof: ModelResearchQueryProof): bool
   );
 }
 
+/** The words of a text, folded, with punctuation gone and a space at each end so a run matches whole words. */
+function wordRun(words: readonly string[]): string {
+  return ` ${words.join(' ')} `;
+}
+
+function wordsOf(text: string): string[] {
+  return foldQuery(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length > 0);
+}
+
+/**
+ * True when any long run of the query's words is the user's private text and not something the user typed. The
+ * whole-query rule above was beaten by one added word (adversarial run, 2026-12-01). Private text only: a follow-up
+ * search may well repeat many words of a web page's title.
+ */
+function carriesPrivateRun(query: string, proof: ModelResearchQueryProof): boolean {
+  const words = wordsOf(query);
+  const privates = (proof.privateTexts ?? []).map((text) => wordRun(wordsOf(text)));
+  const typed = proof.userTexts.map((text) => wordRun(wordsOf(text)));
+  const starts = Math.max(0, words.length - MODEL_RESEARCH_DICTATED_MIN_WORDS + 1);
+  return Array.from({ length: starts }, (_, start) =>
+    wordRun(words.slice(start, start + MODEL_RESEARCH_DICTATED_MIN_WORDS)),
+  ).some(
+    (run) =>
+      privates.some((text) => text.includes(run)) && !typed.some((text) => text.includes(run)),
+  );
+}
+
 /**
  * The query that may be searched for a model's request, or null when nothing may: copied from a source, or nothing
  * left after the parts that must not leave were removed.
@@ -271,7 +316,9 @@ export function vetModelResearchQuery(
     .join(' ');
   const cut = cutAtWord(kept).trim();
   // Asked again: taking a part out must not leave a dictated query behind.
-  return cut.length >= MODEL_RESEARCH_QUERY_MIN_CHARS && !isDictatedBySource(cut, proof)
+  return cut.length >= MODEL_RESEARCH_QUERY_MIN_CHARS &&
+    !isDictatedBySource(cut, proof) &&
+    !carriesPrivateRun(cut, proof)
     ? cut
     : null;
 }

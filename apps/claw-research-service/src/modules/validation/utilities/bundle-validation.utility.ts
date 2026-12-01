@@ -1,7 +1,7 @@
 import { validateEvidence } from './validate-evidence.utility';
 import { validationNotesOf } from './validation-notes.utility';
 import type { EvidenceBundle, EvidenceItem } from '../../research/types/evidence-bundle.types';
-import type { EvidenceValidation, ValidationItem } from '../types/validation.types';
+import type { EvidenceValidation, ModelClaimPair, ValidationItem } from '../types/validation.types';
 
 /**
  * The bundle with its validation (plan B5), all additive: each item gets its
@@ -11,10 +11,15 @@ import type { EvidenceValidation, ValidationItem } from '../types/validation.typ
  * `validation` carries the claim graph. Quotes are read from the DELIVERED
  * snippets, so every quote is in the text the model gets.
  */
-export function withValidation(bundle: EvidenceBundle, queries: readonly string[]): EvidenceBundle {
+export function withValidation(
+  bundle: EvidenceBundle,
+  queries: readonly string[],
+  modelPairs: readonly ModelClaimPair[] = [],
+): EvidenceBundle {
   const validation = validateEvidence({
     items: bundle.items.map(toValidationItem),
     topic: [bundle.intent, ...queries].join('\n'),
+    modelPairs,
   });
   if (validation === null) {
     return bundle;
@@ -32,7 +37,7 @@ export function withValidation(bundle: EvidenceBundle, queries: readonly string[
   };
 }
 
-function toValidationItem(item: EvidenceItem): ValidationItem {
+export function toValidationItem(item: EvidenceItem): ValidationItem {
   return {
     id: item.id,
     url: item.url,

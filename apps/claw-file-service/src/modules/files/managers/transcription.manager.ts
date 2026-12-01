@@ -45,13 +45,18 @@ import {
   TRANSCRIPTION_NO_USABLE_MODEL_MESSAGE,
   TRANSCRIPTION_PROVIDER_BUSY_MESSAGE,
   TRANSCRIPTION_PROVIDER_FAILED_MESSAGE,
+  TRANSCRIPTION_PROVIDER_TIMEOUT_MS,
   TRANSCRIPTION_PROVIDER_UNAVAILABLE_MESSAGE,
   TRANSCRIPTION_RATE_LIMIT_BACKOFF_MS,
   TRANSCRIPTION_REFUSAL_ERROR,
   TRANSCRIPTION_TOO_LARGE_MESSAGE,
 } from '../constants/transcription.constants';
+import { TRANSCRIBE_CHUNK_MAX_SECONDS } from '../constants/transcribe-chunk.constants';
+import { TRANSCRIBE_MIN_PROVIDER_CALL_MS } from '../constants/transcription-deadline.constants';
 import {
   type TranscriptionAttemptOutcome,
+  type TranscriptionCalledModel,
+  type TranscriptionCallTrace,
   type TranscriptionCandidateOutcome,
   type TranscriptionCapability,
   type TranscriptionMeterHold,
@@ -71,6 +76,10 @@ import {
   isModelAudioRefusal,
 } from '../utilities/transcription-error.utility';
 import { unusableReasonOf } from '../utilities/transcription-unusable.utility';
+import {
+  unansweredReasonOf,
+  unansweredUsageBound,
+} from '../utilities/transcription-unanswered.utility';
 import { waitForTranscriptionBackoff } from '../utilities/transcription-backoff.utility';
 import { openAiTranscriptionModel } from '../utilities/transcription-model.utility';
 import { probeAudioSeconds } from '../utilities/audio-duration.utility';
@@ -422,6 +431,10 @@ export class TranscriptionManager implements OnModuleInit {
       last: firstCandidate,
     };
     for (const capability of candidates) {
+      if (this.isCallPointless(context)) {
+        // The caller left, or no call could answer in time: nothing more is paid for.
+        break;
+      }
       if (this.isCancelled(context)) {
         // A cancel ends the walk: never a reason to try the next provider.
         return {
@@ -465,6 +478,9 @@ export class TranscriptionManager implements OnModuleInit {
     const { provider } = capability;
     const model = this.effectiveModel(capability, context);
     for (let call = 0; call < TRANSCRIPTION_CALLS_PER_CANDIDATE; call += 1) {
+      if (this.isCallPointless(context)) {
+        return null;
+      }
       if (walk.calls >= TRANSCRIPTION_MAX_PROVIDER_CALLS) {
         this.logger.warn(
           `runCandidates: fileId=${context.fileId} stopping after ${String(walk.calls)} provider calls`,
@@ -475,8 +491,9 @@ export class TranscriptionManager implements OnModuleInit {
       walk.last = capability;
       const providerAttempt = (walk.providerCalls.get(provider) ?? 0) + 1;
       walk.providerCalls.set(provider, providerAttempt);
+      const trace: TranscriptionCallTrace = { unanswered: null };
       try {
-        const outcome = await this.attemptCandidate(context, capability, providerAttempt);
+        const outcome = await this.attemptCandidate(context, capability, providerAttempt, trace);
         this.metrics.recordTranscriptionAttempt(
           provider,
           this.attemptMetricOutcome(outcome.status),
@@ -488,6 +505,8 @@ export class TranscriptionManager implements OnModuleInit {
             reason: TranscriptionUnusableReason.CANCELLED,
             result: outcome.billed,
           });
+        } else if (outcome.status === TranscriptionAttemptStatus.CANCELLED) {
+          await this.noteUnanswered(context, walk, { provider, model }, trace);
         }
         return { ...outcome, capability, model };
       } catch (error: unknown) {
@@ -498,6 +517,8 @@ export class TranscriptionManager implements OnModuleInit {
             reason: unusableReasonOf(error.issue),
             result: error.billed,
           });
+        } else {
+          await this.noteUnanswered(context, walk, { provider, model }, trace);
         }
         const raw = error instanceof Error ? error.message : 'Unknown transcription error';
         const kind = classifyTranscriptionFailure(error);
@@ -518,7 +539,7 @@ export class TranscriptionManager implements OnModuleInit {
         this.logger.warn(
           `runCandidates: fileId=${context.fileId} provider=${provider} model=${model} kind=${kind} — ${raw}`,
         );
-        if (await this.retrySameCandidate(kind, walk)) {
+        if (await this.retrySameCandidate(context, kind, walk)) {
           continue;
         }
         if (this.blocksProvider(kind)) {
@@ -528,6 +549,32 @@ export class TranscriptionManager implements OnModuleInit {
       }
     }
     return null;
+  }
+
+  /** A sent call that never answered: the platform's cost of it is the most it could have been. */
+  private async noteUnanswered(
+    context: TranscriptionRequestContext,
+    walk: TranscriptionWalkState,
+    target: TranscriptionCalledModel,
+    trace: TranscriptionCallTrace,
+  ): Promise<void> {
+    if (trace.unanswered === null) {
+      return;
+    }
+    const { reason, bound } = trace.unanswered;
+    await this.noteUnusable(context, walk, { ...target, reason, result: bound, estimated: true });
+  }
+
+  /** No further paid call: whoever asked has left, or the time left is too short for an answer. */
+  private isCallPointless(context: TranscriptionRequestContext): boolean {
+    return (
+      context.hasCallerLeft?.() === true ||
+      !this.hasTimeFor(context, TRANSCRIBE_MIN_PROVIDER_CALL_MS)
+    );
+  }
+
+  private hasTimeFor(context: TranscriptionRequestContext, neededMs: number): boolean {
+    return context.deadlineAt === undefined || context.deadlineAt - Date.now() >= neededMs;
   }
 
   /**
@@ -592,10 +639,18 @@ export class TranscriptionManager implements OnModuleInit {
    * are once per job, so the walk can never spin on one model.
    */
   private async retrySameCandidate(
+    context: TranscriptionRequestContext,
     kind: TranscriptionFailureKind,
     walk: TranscriptionWalkState,
   ): Promise<boolean> {
-    if (kind === TranscriptionFailureKind.RATE_LIMITED && !walk.backoffUsed) {
+    if (
+      kind === TranscriptionFailureKind.RATE_LIMITED &&
+      !walk.backoffUsed &&
+      this.hasTimeFor(
+        context,
+        TRANSCRIPTION_RATE_LIMIT_BACKOFF_MS + TRANSCRIBE_MIN_PROVIDER_CALL_MS,
+      )
+    ) {
       walk.backoffUsed = true;
       await waitForTranscriptionBackoff(TRANSCRIPTION_RATE_LIMIT_BACKOFF_MS);
       return true;
@@ -664,6 +719,7 @@ export class TranscriptionManager implements OnModuleInit {
     context: TranscriptionRequestContext,
     capability: TranscriptionCapability,
     providerAttempt: number,
+    trace: TranscriptionCallTrace,
   ): Promise<TranscriptionAttemptOutcome> {
     const model = this.effectiveModel(capability, context);
     if (this.isCancelled(context)) {
@@ -673,7 +729,7 @@ export class TranscriptionManager implements OnModuleInit {
     const config = await this.capabilityClient.fetchConnectorConfig(capability.provider);
     const baseUrl = config.baseUrl ?? this.defaultBaseUrl(capability.provider);
     if (context.platformPaid === true) {
-      return this.attemptPlatformPaid(context, capability, baseUrl, config.apiKey, model);
+      return this.attemptPlatformPaid(context, capability, baseUrl, config.apiKey, model, trace);
     }
 
     // Charged to the UPLOADER — the job's userId — per attempt. The requestId
@@ -699,17 +755,23 @@ export class TranscriptionManager implements OnModuleInit {
       };
     }
     const { meterHold } = reservation;
+    if (this.isCancelled(context)) {
+      // Cancelled while the hold was taken: nothing is sent, so nothing was billed.
+      await this.meter.releaseCancelled(meterHold);
+      return { status: TranscriptionAttemptStatus.CANCELLED, holdReleased: true };
+    }
 
     let result: TranscriptionProviderResult | undefined;
     let transcript: string;
     try {
-      result = await this.callProvider(
+      result = await this.sendToProvider(
         capability.provider,
         baseUrl,
         config.apiKey,
         context,
         model,
         meterHold.hold.maxOutputTokens,
+        trace,
       );
       // Trimmed HERE as well as in each adapter. Whitespace is what a provider
       // returns when it heard nothing, and a row holding three spaces would
@@ -784,15 +846,17 @@ export class TranscriptionManager implements OnModuleInit {
     baseUrl: string,
     apiKey: string,
     model: string,
+    trace: TranscriptionCallTrace,
   ): Promise<TranscriptionAttemptOutcome> {
     const seconds = holdAudioSeconds(context.sizeBytes, context.audioSeconds);
-    const result = await this.callProvider(
+    const result = await this.sendToProvider(
       capability.provider,
       baseUrl,
       apiKey,
       context,
       model,
       estimateTranscriptOutputTokens(seconds),
+      trace,
     );
     const transcript = result.text.trim();
     // A text-only model's "I cannot process audio" is never a caption: next model.
@@ -806,6 +870,45 @@ export class TranscriptionManager implements OnModuleInit {
     return { status: TranscriptionAttemptStatus.COMPLETED, transcript, result };
   }
 
+  /**
+   * The one place a request leaves for a provider, so a call with no outcome is noted here and
+   * nowhere else: a failed connector lookup or credit check is not a provider call.
+   */
+  private async sendToProvider(
+    provider: string,
+    baseUrl: string,
+    apiKey: string,
+    context: TranscriptionRequestContext,
+    model: string,
+    maxOutputTokens: number,
+    trace: TranscriptionCallTrace,
+  ): Promise<TranscriptionProviderResult> {
+    try {
+      return await this.callProvider(provider, baseUrl, apiKey, context, model, maxOutputTokens);
+    } catch (error: unknown) {
+      const reason = unansweredReasonOf(error);
+      if (reason !== null) {
+        const seconds = this.boundAudioSeconds(context);
+        const ceiling = Math.min(maxOutputTokens, estimateTranscriptOutputTokens(seconds));
+        trace.unanswered = { reason, bound: unansweredUsageBound(seconds, ceiling) };
+      }
+      throw error;
+    }
+  }
+
+  /** The audio an unanswered call was sent, in seconds. A chunk is never longer than the route allows. */
+  private boundAudioSeconds(context: TranscriptionRequestContext): number {
+    const seconds = holdAudioSeconds(context.sizeBytes, context.audioSeconds);
+    return context.platformPaid === true
+      ? Math.min(seconds, context.maxAudioSeconds ?? TRANSCRIBE_CHUNK_MAX_SECONDS)
+      : seconds;
+  }
+
+  /** What is left of the caller's patience, never more than the provider timeout. */
+  private providerTimeoutMs(deadlineAt: number): number {
+    return Math.max(1, Math.min(TRANSCRIPTION_PROVIDER_TIMEOUT_MS, deadlineAt - Date.now()));
+  }
+
   private async callProvider(
     provider: string,
     baseUrl: string,
@@ -814,7 +917,26 @@ export class TranscriptionManager implements OnModuleInit {
     model: string,
     maxOutputTokens: number,
   ): Promise<TranscriptionProviderResult> {
-    const { base64, mimeType, instruction, signal } = context;
+    const { base64, mimeType, instruction, signal, deadlineAt } = context;
+    if (deadlineAt !== undefined) {
+      const timeoutMs = this.providerTimeoutMs(deadlineAt);
+      if (provider === 'GEMINI') {
+        return transcribeWithGemini(
+          baseUrl,
+          apiKey,
+          base64,
+          mimeType,
+          model,
+          maxOutputTokens,
+          instruction,
+          signal,
+          timeoutMs,
+        );
+      }
+      if (provider === 'OPENAI' || provider === LOCAL_TRANSCRIPTION_PROVIDER) {
+        return transcribeWithOpenAi(baseUrl, apiKey, base64, mimeType, model, signal, timeoutMs);
+      }
+    }
     if (provider === 'GEMINI' && signal !== undefined) {
       // The video path: cancellable. `instruction` undefined → the adapter default.
       return transcribeWithGemini(

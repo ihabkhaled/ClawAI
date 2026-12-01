@@ -8,6 +8,10 @@ const appConfigSchema = z.object({
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   AUTH_SERVICE_URL: z.string().min(1).default('http://auth-service:4001'),
   CONNECTOR_SERVICE_URL: z.string().min(1).default('http://connector-service:4003'),
+  // The RESEARCH_VALIDATION model an admin chose and its published price (ADR-252).
+  ROUTING_SERVICE_URL: z.string().min(1).default('http://routing-service:4004'),
+  // file-service owns transcription; research asks it to read media the user linked (ADR-251).
+  FILE_SERVICE_URL: z.string().min(1).default('https://file-service:4006'),
   // Shared secret for guarded `/api/v1/internal/*` endpoints on sibling
   // services. Required by EntitlementsModule.forRoot because the PAYG credit
   // routes are guarded, unlike the older @Public() internal/quota ones: a

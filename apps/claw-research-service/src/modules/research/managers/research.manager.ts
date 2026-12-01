@@ -39,6 +39,7 @@ import { FetchPhaseState } from '../utilities/fetch-phase-state.utility';
 import { googleCountsOf } from '../utilities/google-budget.utility';
 import { ResearchRunState } from '../utilities/research-run-state.utility';
 import { withValidation } from '../../validation/utilities/bundle-validation.utility';
+import { ClaimModelOutcome } from '../../validation/enums/claim-model-outcome.enum';
 import { topicTokensOf } from '../../validation/utilities/research-text.utility';
 import {
   CAPTION_FETCH_TIMEOUT_MS,
@@ -65,7 +66,10 @@ import type {
   PageWaveInput,
   PageWaveResult,
 } from '../types/media-frontier.types';
-import type { EvidenceValidation } from '../../validation/types/validation.types';
+import type { EvidenceValidation, ModelClaimPair } from '../../validation/types/validation.types';
+import { ClaimModelAssessmentManager } from '../../validation/managers/claim-model-assessment.manager';
+import { MediaSpeechService } from '../../media/services/media-speech.service';
+import type { SpeechRun } from '../../media/types/media-speech.types';
 import { MultiQuerySearchManager } from './multi-query-search.manager';
 import { SiteAuditManager } from './site-audit.manager';
 import { SiteCrawlManager } from './site-crawl.manager';
@@ -98,6 +102,8 @@ export class ResearchManager {
     private readonly evidenceStore: ResearchEvidenceStoreService,
     @Optional() private readonly governor?: ResearchRunGovernorService,
     @Optional() private readonly spend?: ResearchSpendService,
+    @Optional() private readonly speech?: MediaSpeechService,
+    @Optional() private readonly claimModel?: ClaimModelAssessmentManager,
   ) {}
 
   async run(userId: string, dto: ExecuteResearchDto): Promise<ResearchRun> {
@@ -145,12 +151,16 @@ export class ResearchManager {
       // earlier in this turn (`excludeUrls`) is not opened again.
       const requestedUrls = detectUrlsInText(dto.intent).filter((url) => !state.excludes(url));
 
+      // A recording the USER linked is read by speech to text beside the run (ADR-251),
+      // never by the page reader. Nothing research finds later can enter here.
+      const speech = this.startSpeech(userId, runId, dto, requestedUrls, state);
+
       // SITE_CRAWL has no search step at all: it needs the URL to crawl and
       // nothing else, and none of the search/fetch/extract pipeline below
       // applies to it.
       const outcome =
         dto.workflow === ResearchWorkflowKind.SITE_CRAWL
-          ? this.runSiteCrawl(userId, requestedUrls, dto, runId, trace, toolsUsed, warnings, items)
+          ? this.runSiteCrawl(userId, speech, dto, runId, trace, toolsUsed, warnings, items)
           : this.runSearchFamily(
               userId,
               dto,
@@ -160,6 +170,7 @@ export class ResearchManager {
               trace,
               toolsUsed,
               warnings,
+              speech,
             );
       return await outcome;
     } catch (error) {
@@ -183,6 +194,7 @@ export class ResearchManager {
     trace: ResearchTraceEntry[],
     toolsUsed: string[],
     warnings: string[],
+    speech: SpeechRun,
   ): Promise<ResearchRun> {
     const items: EvidenceItem[] = [];
     const phase = new FetchPhaseState();
@@ -193,7 +205,7 @@ export class ResearchManager {
     const memory = this.loadThreadMemory(userId, dto, state);
     const directPromise = this.runDirectFetch(
       userId,
-      requestedUrls,
+      speech.pageUrls,
       dto,
       trace,
       toolsUsed,
@@ -229,11 +241,12 @@ export class ResearchManager {
         deadlineAt,
       });
     } else {
-      const direct = await directPromise;
-      state.noteDirect(direct.items);
-      state.notePagesRead(direct.items);
-      items.push(...direct.items, ...hits);
+      const { items: pasted } = await directPromise;
+      state.noteDirect(pasted);
+      state.notePagesRead(pasted);
+      items.push(...pasted, ...hits);
     }
+    state.noteDirect(await this.addTranscript(speech, items, warnings, toolsUsed));
     items.push(...state.threadExtras(dto.intent, items));
 
     const bundle = this.finalize(
@@ -244,21 +257,12 @@ export class ResearchManager {
       toolsUsed,
       state.maxItemsFor(items, dto.maxPages),
     );
-    const validated = this.validate(
-      { ...bundle, ...phase.bundleFields(), ...state.bundleFields(items) },
-      state.stats(items).queries,
-      trace,
-    );
+    const unchecked = { ...bundle, ...phase.bundleFields(), ...state.bundleFields(items) };
+    const validated = await this.checkEvidence(userId, runId, dto, state, unchecked, items, trace);
     const completed = await this.completeRun(runId, validated, trace);
     this.logRun(state, items);
-    this.persistSources(
-      userId,
-      dto,
-      runId,
-      validated.items,
-      state.directKeys,
-      validated.validation,
-    );
+    const { items: stored, validation } = validated;
+    this.persistSources(userId, dto, runId, stored, state.directKeys, validation);
     return completed;
   }
 
@@ -283,7 +287,7 @@ export class ResearchManager {
    */
   private async runSiteCrawl(
     userId: string,
-    requestedUrls: string[],
+    speech: SpeechRun,
     dto: ExecuteResearchDto,
     runId: string,
     trace: ResearchTraceEntry[],
@@ -291,7 +295,8 @@ export class ResearchManager {
     warnings: string[],
     items: EvidenceItem[],
   ): Promise<ResearchRun> {
-    if (requestedUrls.length === 0) {
+    const requestedUrls = speech.pageUrls;
+    if (requestedUrls.length === 0 && !speech.claimed) {
       warnings.push('Crawl requested but the message contained no URL to crawl.');
     } else {
       // EVERY url in the message, not just the first. A message that names
@@ -329,6 +334,7 @@ export class ResearchManager {
         }
       }
     }
+    await this.addTranscript(speech, items, warnings, toolsUsed);
     const bundle = this.finalize(
       dto,
       {
@@ -346,7 +352,10 @@ export class ResearchManager {
     // Computed from `bundle.items`, AFTER truncation/dedup — never from the
     // pre-bundle `items` array, so a finding can never cite an id that was
     // trimmed out of the bundle it ends up living in.
-    const auditFindings = this.siteAuditManager.analyze(bundle.items);
+    // A transcript is not a page of the site, so the site audit never judges it.
+    const auditFindings = this.siteAuditManager.analyze(
+      bundle.items.filter((item) => item.media?.kind !== 'speech'),
+    );
     const completed = await this.completeRun(
       runId,
       auditFindings.length > 0 ? { ...bundle, auditFindings } : bundle,
@@ -354,6 +363,45 @@ export class ResearchManager {
     );
     this.persistSources(userId, dto, runId, bundle.items, new Set());
     return completed;
+  }
+
+  /** Speech to text for the user's linked recording (ADR-251), or every address to the page reader. */
+  private startSpeech(
+    userId: string,
+    runId: string,
+    dto: ExecuteResearchDto,
+    writtenUrls: string[],
+    state: ResearchRunState,
+  ): SpeechRun {
+    return (
+      this.speech?.start({
+        userId,
+        runId,
+        dto,
+        writtenUrls,
+        excludes: (url) => state.excludes(url),
+        workDeadlineAt: state.workDeadlineAt,
+      }) ?? {
+        claimed: false,
+        pageUrls: writtenUrls,
+        collect: () => Promise.resolve({ item: null, warnings: [], toolsUsed: [] }),
+      }
+    );
+  }
+
+  /** Adds the transcript, or the sentence saying why there is none. Never rejects. */
+  private async addTranscript(
+    speech: SpeechRun,
+    items: EvidenceItem[],
+    warnings: string[],
+    toolsUsed: string[],
+  ): Promise<EvidenceItem[]> {
+    const result = await speech.collect();
+    warnings.push(...result.warnings);
+    toolsUsed.push(...result.toolsUsed);
+    const spoken = result.item === null ? [] : [result.item];
+    items.push(...spoken);
+    return spoken;
   }
 
   /** Thread memory (B1): this user's sources for this thread, last 24 h. Never rejects. */
@@ -391,15 +439,64 @@ export class ResearchManager {
     });
   }
 
+  /** The bounded model comparison first, then code's validation of the bundle. */
+  private async checkEvidence(
+    userId: string,
+    runId: string,
+    dto: ExecuteResearchDto,
+    state: ResearchRunState,
+    bundle: EvidenceBundle,
+    items: EvidenceItem[],
+    trace: ResearchTraceEntry[],
+  ): Promise<EvidenceBundle> {
+    const queries = state.stats(items).queries;
+    const pairs = await this.compareClaims(userId, runId, dto, state, bundle, queries, trace);
+    return this.validate(bundle, queries, trace, pairs);
+  }
+
+  /**
+   * The bounded model comparison (ADR-252), inside what is left of the run's time.
+   * It never fails or delays the run past its deadline; without it validation is code only.
+   */
+  private async compareClaims(
+    userId: string,
+    runId: string,
+    dto: ExecuteResearchDto,
+    state: ResearchRunState,
+    bundle: EvidenceBundle,
+    queries: readonly string[],
+    trace: ResearchTraceEntry[],
+  ): Promise<ModelClaimPair[]> {
+    if (this.claimModel === undefined) {
+      return [];
+    }
+    const start = Date.now();
+    const result = await this.claimModel.compare({
+      userId,
+      runId,
+      depth: dto.depth ?? null,
+      bundle,
+      queries,
+      deadlineAt: state.workDeadlineAt,
+    });
+    if (result.spend.calls > 0) {
+      const status = result.outcome === ClaimModelOutcome.COMPARED ? 'ok' : 'warning';
+      const summary = `${result.outcome} calls=${String(result.spend.calls)} matches=${String(result.pairs.length)}`;
+      trace.push(traceEntry('claim_model', status, Date.now() - start, summary));
+    }
+    return result.pairs;
+  }
+
   /** B5 validation of a finished bundle. Never fails the run: on an error the bundle goes out unvalidated. */
   private validate(
     bundle: EvidenceBundle,
     queries: readonly string[],
     trace: ResearchTraceEntry[],
+    modelPairs: readonly ModelClaimPair[] = [],
   ): EvidenceBundle {
     const start = Date.now();
     try {
-      const validated = withValidation(bundle, queries);
+      const validated = withValidation(bundle, queries, modelPairs);
       const { validation } = validated;
       if (validation !== undefined) {
         const summary =

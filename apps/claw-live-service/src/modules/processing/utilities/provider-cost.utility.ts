@@ -14,6 +14,7 @@ export async function recordProviderCost(tx: FencedTx, input: ProviderCostInput)
       costMicroUsd: BigInt(input.costMicroUsd ?? 0),
       latencyMs: input.latencyMs ?? null,
       succeeded: input.succeeded,
+      estimated: input.estimated ?? false,
     },
     update: {},
   });

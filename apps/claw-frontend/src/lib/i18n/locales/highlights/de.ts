@@ -458,6 +458,8 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     featureEnabled: 'Highlight-Studio ist eingeschaltet',
     killSwitch: 'Notstopp: neue Arbeit sperren und laufende Aufträge stoppen',
     uploadsEnabled: 'YouTube-Uploads erlauben',
+    wordTimingEnabled:
+      'Satzenden in englischen Videos exakt timen (nutzt die Server-CPU, keine zusätzlichen Anbieteraufrufe)',
     deniedPlatforms: 'Gesperrte Plattformen',
     deniedPlatformsHint: 'Plattformnamen, durch Kommas getrennt.',
     plansTitle: 'Tarife',

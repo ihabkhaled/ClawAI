@@ -61,6 +61,24 @@ export function executeGetCrawledPage(
   }
   // Crawled web text: fenced as untrusted data like every other web page (research engine B1).
   return truncateResult(
-    fenceCrawledPageToolResult({ url: page.url, title: page.title, content: page.content }),
+    fenceCrawledPageToolResult({
+      url: page.url,
+      title: page.title,
+      content: page.content,
+      ...(page.citationNumber === undefined ? {} : { citationNumber: page.citationNumber }),
+    }),
   );
+}
+
+/** Each crawled page with the number the turn's evidence block gave it (`[index + 1]`, the stored citation's). */
+export function numberCrawlPages(
+  retrieval: CrawlRetrievalContext,
+  evidence: ReadonlyArray<{ url: string }> | undefined,
+): CrawlRetrievalContext {
+  return {
+    pages: retrieval.pages.map((page) => {
+      const at = (evidence ?? []).findIndex((item) => item.url === page.url);
+      return at < 0 ? page : { ...page, citationNumber: at + 1 };
+    }),
+  };
 }

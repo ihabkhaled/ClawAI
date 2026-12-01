@@ -42,6 +42,8 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<RoutePermission> = [
   { prefix: ROUTES.ADMIN_BILLING, permission: Permission.ADMIN_PLANS_MANAGE },
   { prefix: ROUTES.ADMIN_LIVE, permission: Permission.ADMIN_LIVE_MANAGE },
   { prefix: ROUTES.ADMIN_HIGHLIGHTS, permission: Permission.ADMIN_HIGHLIGHTS_MANAGE },
+  // GET /files/admin/transcription-costs checks the same permission (and the admin role).
+  { prefix: ROUTES.ADMIN_SPEECH_COSTS, permission: Permission.ADMIN_USAGE_VIEW },
   { prefix: ROUTES.ADMIN_PAYMENT_GATEWAYS, permission: Permission.ADMIN_PLANS_MANAGE },
   { prefix: ROUTES.ADMIN_PLANS, permission: Permission.ADMIN_PLANS_MANAGE },
   { prefix: ROUTES.ADMIN_ROLES, permission: Permission.ADMIN_PERMISSIONS_MANAGE },
@@ -178,6 +180,10 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<RoutePermission> = [
     permission: Permission.ROLE_PACK_USE,
     feature: PlanFeature.ALLOW_ROLE_PACK,
   },
+
+  // Background research (ADR-253). The page also needs the plan's research unlock and a
+  // per-plan job row, both decided by research-service.
+  { prefix: ROUTES.DEEP_RESEARCH, permission: Permission.RESEARCH_USE },
 
   // Top-level pages and admin landing catch-all.
   { prefix: ROUTES.DASHBOARD, permission: Permission.VIEW_DASHBOARD },

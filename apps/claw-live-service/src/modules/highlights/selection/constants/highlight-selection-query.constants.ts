@@ -15,4 +15,5 @@ export const HIGHLIGHT_SPEECH_SELECT = {
   endMs: true,
   text: true,
   pauses: true,
+  wordStops: true,
 } as const;

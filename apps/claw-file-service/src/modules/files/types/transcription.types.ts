@@ -147,6 +147,30 @@ export interface TranscriptionRequestContext {
    * failing over. `userId` is then a service-scoped label, never a wallet.
    */
   platformPaid?: boolean;
+  /** Epoch ms by which every provider call of the walk must have ended (a chunk's caller). */
+  deadlineAt?: number;
+  /** True once whoever asked has hung up: no further paid call is started. */
+  hasCallerLeft?: () => boolean;
+  /** A platform-paid walk longer than a chunk (ADR-251): the measured length an unanswered call is bounded by. */
+  maxAudioSeconds?: number;
+}
+
+/** The provider and model one call went to. */
+export interface TranscriptionCalledModel {
+  provider: string;
+  model: string;
+}
+
+/** What one candidate call leaves behind for the walk when it did not return an answer. */
+export interface TranscriptionCallTrace {
+  /** Set when a SENT call has no outcome: the provider may have billed it. */
+  unanswered: TranscriptionUnansweredCall | null;
+}
+
+/** Why a sent call has no outcome, and the most it could have been billed for. */
+export interface TranscriptionUnansweredCall {
+  reason: TranscriptionUnusableReason;
+  bound: TranscriptionProviderResult;
 }
 
 /** A readable credit refusal, recorded on the row instead of a transcript. */
@@ -221,6 +245,8 @@ export interface TranscriptionUnusableCall {
   reason: TranscriptionUnusableReason;
   /** What the provider answered: the usage it reported, and whatever text it sent. */
   result: TranscriptionProviderResult;
+  /** True when it never answered: `result` is then the bound, not a measurement. */
+  estimated?: boolean;
 }
 
 /** Which candidate the loop ended on, for the event and the log. */

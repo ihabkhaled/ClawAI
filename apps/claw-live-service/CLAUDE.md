@@ -28,7 +28,7 @@ this file disagree, fix one in the same change) - decision:
   re-resolved after a failed playlist fetch, at most once per 30 s); every other run pulls HLS. One run per processing key with a DB lease and generation fence (`run-coordinator`,
   `fenced-run-writer`), `run-reconciler` (recovers stale leases), `run-worker` (chunked STT through file-service),
   and the `transcript`, `summary`, `translation` and `vision` managers. Model calls go through connector-service.
-  Caption latency is recorded on STT `LiveProviderCost` rows as speech end to commit (`latencyMs`).
+  Caption latency is recorded on STT `LiveProviderCost` rows as speech end to speech reply (`latencyMs`).
 - **realtime** - SSE `GET /live/sessions/:sessionId/stream` with `Last-Event-ID` replay over the Redis event bus.
 - **sessions** - `POST/PATCH/DELETE /live/sessions`, the browser-capture audio route `POST /live/sessions/:id/audio`
   (`live-capture.controller/service/manager/repository`; raw `audio/wav` parser mounted in `main.ts` for that path only), heartbeat, approve-credits, presence, coverage, the reaper (detaches
@@ -325,6 +325,10 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   `BLOCKED`, not `REJECTED`: that piece is never sent again (also on a later unit try: its cost rows,
   `hl-stt-blocked:<job>:<seq>:…`, are the memory) and the other pieces are kept. When every unheard piece is
   blocked, at least half heard is DONE at once, else FAIL with no retry.
+- **A sent speech request is never cut (2026-12-01).** On an aborted unit `HighlightTranscriptionClient` returns
+  TRANSIENT at once, keeps the request open and hands the late reply to `onLate`, which books it. The gateway
+  (`highlightReplyDelivery`) books it in the API role when the worker never reads its answer. Do not pass a unit or
+  job abort signal to the file-service request again: the call is paid for and its cost would be lost.
 - **Speech cost is booked when the reply arrives, never only in `persist`.** The platform pays for each call
   whatever becomes of the unit, so `recordSpeechCosts` writes outside the unit's commit: the transcript's cost and
   every `failedAttempts` entry (`succeeded: false`, `hl-stt-failed:` / `hl-stt-blocked:`). `persist` writes the
@@ -452,9 +456,26 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   disagree on free speech).
 - **Score a cutter change before keeping it:** `scripts/qa/highlight-cut-eval/` (offline, free, five videos; ADR-247
   amendment). Tune on the two `dev` videos only, then run `compare.mjs` once on the three `held-out` ones and keep the
-  change only if its interval excludes zero. Pause-preference rules gained 3 points on dev and nothing held-out. On
-  fast multi-speaker panels about **one edge in two** is mid-sentence. Only word-level timing beat that held-out; it is
-  not built (29 to 42 CPU core-minutes a source hour, and the isolated worker cannot reach local speech).
+  change only if its interval excludes zero. Pause-preference rules gained 3 points on dev and nothing held-out.
+  Today's estimate alone puts **one edge in two** mid-sentence on fast multi-speaker panels; word timing (next
+  bullet) brings that to about two in five. `evaluate.mjs --word-stops` scores with it on.
+- **Word timing by forced alignment (ADR-247 second amendment, built 2026-12-01).** After a TRANSCRIBE unit's
+  pieces are heard, `HighlightWordTimingManager` places each piece's OWN words on its OWN audio (wav2vec2-base-960h
+  int8 ONNX, English only) and stores the inner full stops in `highlight_transcript_segments.word_stops`
+  (`tail` = words after the stop, so trimming the front never moves it). `highlightSentenceLines` and
+  `highlightMeasuredPauses` split rows there (`splitHighlightRowsAtWordStops`): **a new read of transcript rows for
+  cutting or captions must select `wordStops`.** Held-out: mid-sentence edges 40.3% to 31.0%. About 3.3 CPU
+  core-minutes per source hour, no provider call. The switch is `wordTimingEnabled` in the policy; absent = on.
+  Rules that must not be broken:
+  - The model runs only in the forked aligner process, with `env: {}` (no token or key) and its output dropped.
+    `onnxruntime-node` is imported only by `analysis/adapters/highlight-ctc-model.adapter.ts`.
+  - It never fails a unit: every problem means "no stops". Bounds: one piece at a time, one thread, 30 s a piece,
+    60 s a unit, rest after 3 failures, exit after 60 s idle.
+  - `child.send()` answers `false` for a large message that IS delivered: only its callback reports a failed write
+    (the fake-process tests passed while every real piece failed).
+  - The model is baked into both Dockerfiles at `/opt/claw-models/highlight-word-timing/model.onnx`, pinned by
+    revision and SHA-256. The worker has no route out: never download it at run time. A host or an old image without
+    it logs `word timing model is not in this image` once and cuts as before.
 - **Speech-to-text writes fake clocks.** Gemini put "00:00 minutes. 00:01 seconds. …" into 2 of 79 chunks of a real
   job: burned into captions, and each full stop was a false sentence end. `stripHighlightClockStamps` removes
   `00:SS` stamps when a chunk holds two or more, counted over ALL its pieces (`highlight-piece-clock`): one stamp a
@@ -557,6 +578,16 @@ mov,matroska,webm,mpegts,flv,aac,mp3,ac3,eac3,ogg,wav,flac`) before `-i`; the vi
   new compensating rows, and history deletion never deletes them.
 - **Policy is data.** Limits, prices, free seconds and the kill switch live in `LivePolicyVersion`, not in env or code.
 - **Stream speech is untrusted.** Delimited as data in prompts; model output is schema-validated plain text.
+- **Every billed output token of a platform call is counted once (2026-12-01).** Billed output is completion plus
+  `unreportedOutputTokens` (Gemini's thinking is only in `total_tokens`); use `highlightBilledOutputTokens`. Both
+  platform clients send `geminiThinkingSetting` (`@claw/shared-utilities`, never a second table) and add its room to
+  `max_tokens` and, for Highlight, to the reservation. `LiveModelClient` prices each answered attempt and puts the
+  sum on `ModelReply.costMicroUsd` or `LiveModelError.costMicroUsd`: a new Live model call records that number.
+  Platform books only: no user charge may read them. Service guide "Platform text and vision calls".
+- **A speech cost is booked when the reply arrives, never only in a fenced commit (2026-12-01).** A heard chunk's
+  key names the reply (`stt:<run>:c<startAt>:<uuid>`); the commit writes it again. Both speech clients send
+  `x-caller-timeout-ms` equal to their own timeout, so file-service answers first; `estimated: true` goes into the
+  `estimated` column. A new speech call site must do both.
 - **Every billed speech call is a cost row (2026-12-01).** `TranscriptionAdapter` returns `{ reply,
 failedAttempts }` and never retries a 400, 413 or 422 (`TRANSCRIBE_PERMANENT_STATUSES`).
   `TranscriptManager` books each failed attempt at once (`stt-failed:<run>:<startAt>:…`, `succeeded: false`),

@@ -125,31 +125,9 @@ export const INTERNAL_GENERATE_CALLER_SETTLED_SURFACES: readonly PaygSurface[] =
 export const INTERNAL_GENERATE_CODE_SETTLEMENT_UNCONFIRMED = 'SETTLEMENT_UNCONFIRMED';
 
 /**
- * Gemini models that think before answering unless told otherwise. Their hidden thinking shares
- * `max_tokens` with the answer: on 2026-12-01 gemini-3-flash-preview spent 3,932 of 4,096 tokens
- * thinking and every judge reply was cut short. With `thinking` not asked for, these picks send
- * `reasoning_effort` on Gemini's OpenAI-compatible surface. Every value was measured on
- * 2026-12-01 against the live models, because each accepts different ones: `none` switches 2.5
- * Flash off; 3, 3.5 and 3.6 Flash spend nothing hidden at `minimal` (3 Flash at `low` still spent
- * 650 to 930 of a copy call's 1,536); 3.7 and 3.8 Flash refuse `minimal` with a 400 and spend
- * nothing at `low`; a Pro model gets `low`, and so does any newer 3-family model, which every one
- * of them accepts. A lite model does not think by default and is left alone. The first match
- * wins; each pattern is linear.
+ * The surfaces whose calls take the shared Gemini thinking table (`geminiThinkingSetting`,
+ * `@claw/shared-utilities`): their answer budget is small and hidden thinking cut replies short.
  */
-export const INTERNAL_GENERATE_GEMINI_EFFORT_RULES: ReadonlyArray<{
-  pattern: RegExp;
-  effort: string;
-}> = Object.freeze([
-  { pattern: /gemini-2\.5-flash(?!-lite)/u, effort: 'none' },
-  { pattern: /gemini-2\.5-pro/u, effort: 'low' },
-  { pattern: /gemini-3(?:\.[56])?-flash(?!-lite)/u, effort: 'minimal' },
-  { pattern: /gemini-3(?:\.\d)?-(?:flash(?!-lite)|pro)/u, effort: 'low' },
-]);
-
-/** The connector those rules are about. */
-export const INTERNAL_GENERATE_GEMINI_PROVIDER = 'GEMINI';
-
-/** The surfaces the effort rules apply to. */
 export const INTERNAL_GENERATE_LOW_THINKING_SURFACES: readonly PaygSurface[] = Object.freeze([
   PaygSurface.HIGHLIGHT_MODELS,
 ]);

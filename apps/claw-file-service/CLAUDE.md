@@ -532,15 +532,28 @@ and service-auth rules as the generated-image route; the file is the user's, sou
 - **`POST /files/extract-text` reads office documents too (2026-11-01):** `.docx`, `.xlsx`, `.pptx` and `.rtf` come back as ONE page (`totalPages: 1`, a `pages` range is ignored) via `extractTextFromDocument`; XLSX/PPTX go through a private temp folder (0600) that is removed in `finally`. Stateless like the PDF path: no row, no event, no bytes kept. DOCX is read by `extractTextFromDocxBounded` (`word/document.xml` only, the same bounded reader as XLSX/PPTX), NOT by mammoth, which has no caps (upload uses the same reader since 2026-11-01, mammoth is removed from this service; upload text is one newline per paragraph and ignores headers, footers, notes and comments); every OOXML reader refuses a repeated entry name, text is found by the forward-only `elementsOf` scan (NEVER a lazy `[\s\S]*?` regex over a part: quadratic on unclosed openers, 80,000 took 3.3 s), and returned text is capped at `DOCUMENT_TEXT_MAX_CHARS` with a visible cut line. Keep the temp-folder cleanup and the parsers' bounds; do not add a format without a parser that has them. Live-checked on the dev stack with real files.
 - **Scanned PDF vs short text PDF (2026-10-01):** `extractTextFromPdf` now sets `isScanned` only when every page has no text AND `getImage()` finds an image (default 80px threshold). A PDF with under `SCANNED_PDF_CHAR_THRESHOLD` characters of real text keeps its text; it used to go to OCR and come back as `[Image file: ...]`. The parser's `-- N of M --` page markers are ignored (page text is checked, not `result.text`). Not live-verified until deployed.
 
+## Platform-paid linked recording: `POST /internal/files/transcribe-media` (ADR-251, 2026-12-01)
+
+- Caller: research-service only (service token, own controller `files-media-internal.controller.ts`). One recording
+  a user linked in research. `platformPaid`: never add a wallet hold or a `userId` to this route.
+- Body: `{requestId, fileName, mimeType, contentBase64, maxSeconds <= 900, maxCostMicroUsd <= 500000}`. Max 20 MB.
+- Length is measured BEFORE any provider call (unmeasurable audio is refused). No model whose worst case times
+  `TRANSCRIPTION_CALLS_PER_CANDIDATE` passes `maxCostMicroUsd` is asked; an unpriced model never is. LOCAL is free.
+- Always 200 with `outcome` TRANSCRIBED | NO_SPEECH | REFUSED | FAILED, `segments[{startSec,text}]`, `costMicroUsd`.
+- The caller books the cost. This service books it (`transcription_platform_costs`, surface `RESEARCH_MEDIA`) only
+  when the reply is never written (`onUndelivered`). A walk longer than a chunk sets `maxAudioSeconds`.
+- Files: `managers/transcription-media.manager.ts`, `utilities/transcribe-media.utility.ts`,
+  `constants/transcribe-media.constants.ts`, `dto/transcribe-media.dto.ts`, metric source `RESEARCH_MEDIA`.
+
 ## Platform-paid chunk transcription: `POST /internal/files/transcribe-chunk` (ADR-221, 2026-11-22)
 
 - Live Intelligence STT. Service token only (`@Public()` + `ServiceTokenGuard`). Body `{ contentBase64, mimeType: audio/*, languageHint?, requestId }`. Limits: 2 MiB decoded (413 `TRANSCRIBE_CHUNK_TOO_LARGE`) and 30 s measured by ffprobe (422 `TRANSCRIBE_CHUNK_TOO_LONG`). An unmeasurable chunk fails open to the byte bound.
 - Reuses `TranscriptionManager#runCandidates` with `platformPaid: true`. In that mode `attemptPlatformPaid` takes **no PAYG hold**, its output ceiling is the estimate a hold would have used, and an empty answer COMPLETES with `''` (200 `noSpeech: true`). There is no same-model retry and no fall-through for silence.
 - 200 `{ text, language|null, provider, model|null, durationSeconds, costMicroUsd, costKnown, noSpeech, failedAttempts[] }`. 502 `TRANSCRIBE_CHUNK_FAILED` when the walk fails (temporary); **422 `TRANSCRIBE_CHUNK_BLOCKED`** when the provider's content policy refused the audio (**permanent, never retry**); 503 `TRANSCRIBE_CHUNK_UNAVAILABLE` when there is no candidate.
-- `failedAttempts` (2026-12-01) lists every earlier call of the request that was billed and gave nothing: `{ provider, model, reason, durationSeconds, inputTokens, outputTokens, costMicroUsd, costKnown }`. It is on the 200 and on the 502/422 error body. `costMicroUsd` of the 200 is still the successful call only, so the caller adds the two and never counts one twice. A block is permanent only when no rate-limited or out-of-quota provider was skipped before it (that one may read the audio next time).
+- `failedAttempts` (2026-12-01) lists every earlier call of the request that was billed (or may have been) and gave nothing: `{ provider, model, reason, durationSeconds, inputTokens, outputTokens, costMicroUsd, costKnown, estimated }`. It is on the 200 and on the 502/422 error body. `costMicroUsd` of the 200 is still the successful call only, so the caller adds the two and never counts one twice. A block is permanent only when no rate-limited or out-of-quota provider was skipped before it (that one may read the audio next time).
 - `costMicroUsd` is an ESTIMATE (`utilities/transcribe-chunk-cost.utility.ts`) that prices units the way the meter settles them: OpenAI per measured second, Gemini on reported tokens. LOCAL = 0. Rates come from `TranscriptionRateClient` → routing-service `GET /api/v1/internal/router-models/costs/:provider/:model` (Service auth, 5-min cache, fails soft to `costKnown: false`). This needs `ROUTING_SERVICE_URL`, which is already in the root `.env` and defaults to `https://routing-service:4004`.
 - live-service charges viewers itself on `PaygSurface.LIVE_INTELLIGENCE` and records this cost once in `LiveProviderCost`. file-service never charges a user for a chunk.
-- Deploy order for `failedAttempts` and the 422: **live-service first, then file-service** (one release is fine). An older live-service ignores the new field, but reads any 422 as "this chunk is refused" and fails a Highlight chunk at once.
+- Deploy order for `failedAttempts` and the 422: **live-service first, then file-service** (one release is fine). An older live-service ignores the new field, but reads any 422 as "this chunk is refused" and fails a Highlight chunk at once. `estimated` and `x-caller-timeout-ms` need no order.
 - Files: `managers/transcription-chunk.manager.ts`, `services/transcription-chunk.service.ts`, `clients/transcription-rate.client.ts`, `dto/transcribe-chunk.dto.ts`, `dto/model-rate-response.dto.ts`, `constants/transcribe-chunk.constants.ts` (design record), `types/transcribe-chunk.types.ts`, error codes `TranscribeChunkErrorCode`, metric source `LIVE_CHUNK`.
 - **Two payers (2026-11-29).** Optional body `payer` is the closed enum `TranscribeChunkPayer`: `live-intelligence` (default) or `highlight-studio`. `TRANSCRIBE_CHUNK_PAYERS` maps it to the walk's platform `userId`, `fileId` label and metric source (`LIVE_CHUNK` / `HIGHLIGHT_CHUNK`); it is never a user id and neither takes a hold. live-service sends `highlight-studio` for Highlight TRANSCRIBE and books the cost in `HighlightProviderCost`. Deploy file-service before that live-service: an older one answers 400 to the field.
 - Honest gaps: there is no per-endpoint rate limit or ffmpeg concurrency cap; live-service owns admission and the daily provider budget. `languageHint` is logged, not sent.
@@ -556,14 +569,30 @@ empty, a text-only model's refusal, or an answer that raced a cancel. An HTTP er
   while Google charges for it.
 - `TranscriptionManager#noteUnusable` records each one as it happens, once. **No user is ever charged:**
   their hold is released as before.
-- **Chunk route:** the calls go to the caller in `failedAttempts`; file-service stores nothing for them.
+- **Chunk route:** the calls go to the caller in `failedAttempts`; file-service stores nothing for them, unless the
+  reply is never written (next section).
 - **User-metered paths** (upload, video audio, `transcribe-text`): `TranscriptionCostManager`
   writes `transcription_platform_costs` (surface, provider, model, reason, seconds, tokens,
   `cost_micro_usd`, null when the rate card is unreadable). A write that fails is logged
   (`recordPlatformCost: not written …`) and changes nothing for the user.
-- **Not covered:** a call that timed out or lost its connection may have been billed; no usage reaches us.
-- No screen reads the table yet. Total by day:
-  `SELECT date_trunc('day', created_at), surface, reason, count(*), sum(cost_micro_usd) FROM transcription_platform_costs GROUP BY 1,2,3;`
+- Admins read the table at `/admin/speech-costs`: `GET /files/admin/transcription-costs?days=1..90`
+  (`TranscriptionCostsAdminController`, admin role AND `ADMIN_USAGE_VIEW`). Sums by UTC day, provider, model and
+  `surface`, split into cut off, blocked, reply never received and other failed, with estimates counted across them.
+
+## A call that never answers, and a caller that leaves (2026-12-01)
+
+- **The one place a request leaves for a provider is `sendToProvider`.** A sent call with no outcome (timeout, abort,
+  connection lost: `unansweredReasonOf`) becomes a bound (`unansweredUsageBound`: audio plus instruction in, the
+  granted output ceiling out) with `estimated: true`. An error status, a failed connect or a refused request is not
+  billed and records nothing. Never estimate around a connector lookup or a credit check: they are not provider calls.
+- **A chunk caller states its patience** in `x-caller-timeout-ms` (5,000 to 150,000; otherwise the payer's own 20 s
+  or 60 s). Every provider call ends 3 s before it (`deadlineAt`); none starts with under 3 s left, and none starts
+  once the caller has left. A walk with a `deadlineAt` passes the time left to the adapter as its timeout.
+- **Exactly one side books.** `watchTranscribeCaller(response, header).onUndelivered` fires only when the reply is
+  never written (before it was ready, or while it was sent): then every call of the request goes into the ledger,
+  a good one as `UNDELIVERED`. A new platform-paid route must do the same; never decide on `hasLeft()` after the
+  work, which misses a caller that leaves during the write.
+- **Not covered:** a process that dies during a provider call writes nothing.
 
 ## Billed media read: `POST /files/transcribe-text` (ADR-216, 2026-11-02)
 

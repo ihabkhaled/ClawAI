@@ -67,7 +67,10 @@ const OPENAI_REPLY = {
   usage: { prompt_tokens: 3000, completion_tokens: 20, total_tokens: 6952 },
 };
 
-let access: ReturnType<typeof createFakePaygAccessControl> & { assertCanUseHighlightPick: Mock };
+let access: ReturnType<typeof createFakePaygAccessControl> & {
+  assertCanUseHighlightPick: Mock;
+  assertCanUsePlatformHighlightPick?: Mock;
+};
 let manager: ChatExecutionManager;
 let sent: Array<Record<string, unknown>>;
 
@@ -320,5 +323,93 @@ describe('Gemini thinking on a Highlight pick', () => {
     );
 
     expect(sent.map((body) => body['reasoning_effort'])).toEqual([undefined, undefined, undefined]);
+  });
+});
+
+describe('a platform-paid pick (ClawAI pays: the thinking tokens are its cost)', () => {
+  it('names the thinking tokens the provider billed, so the platform ledger counts them', async () => {
+    build({ metered: false });
+    access.assertCanUsePlatformHighlightPick = vi.fn().mockResolvedValue(undefined);
+    provider(OPENAI_REPLY);
+
+    const response = await manager.generateOnce(
+      args({ settlement: undefined, platformPaid: true }),
+    );
+
+    expect(response.platformPaid).toBe(true);
+    expect(response.outputTokens).toBe(20);
+    expect(response.unreportedOutputTokens).toBe(3932);
+    expect(access.reserveCredit).not.toHaveBeenCalled();
+  });
+});
+
+describe('room for a Pro model, which cannot turn thinking off', () => {
+  const PRO = 'gemini-3.1-pro-preview';
+
+  it('adds the room above the answer budget, and holds only the answer budget', async () => {
+    provider(OPENAI_REPLY);
+
+    await manager.generateOnce(args({ model: PRO, maxTokens: 1536 }));
+
+    expect(sent[0]?.['max_tokens']).toBe(1536 + 2048);
+    expect(access.reserveCredit).toHaveBeenCalledWith(
+      expect.objectContaining({ requestedMaxOutputTokens: 1536 }),
+    );
+  });
+
+  it('charges the usage the provider reported: the hidden thinking is never billed', async () => {
+    provider(OPENAI_REPLY);
+
+    const response = await manager.generateOnce(args({ model: PRO, maxTokens: 1536 }));
+
+    expect(response.settlement?.usage).toEqual({
+      promptTokens: 3000,
+      completionTokens: 20,
+      cachedPromptTokens: 0,
+      reasoningTokens: 0,
+    });
+  });
+
+  it('never bills more answer than the budget: what the room let through is the platform’s', async () => {
+    provider({
+      choices: [{ message: { content: '{"ok":true}' }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 3000, completion_tokens: 2000, total_tokens: 5400 },
+    });
+
+    const response = await manager.generateOnce(args({ model: PRO, maxTokens: 1536 }));
+
+    expect(response.settlement?.usage.completionTokens).toBe(1536);
+    // 400 hidden and the 464 above the budget: still counted once for whoever pays the provider.
+    expect(response.outputTokens).toBe(1536);
+    expect(response.unreportedOutputTokens).toBe(400 + 464);
+  });
+
+  it('adds nothing to an answer cut to fit the balance', async () => {
+    build({ clamped: true, maxOutputTokens: 500 });
+    provider(OPENAI_REPLY);
+
+    await manager.generateOnce(args({ model: PRO, maxTokens: 1536 }));
+
+    expect(sent[0]?.['max_tokens']).toBe(500);
+  });
+
+  it.each([
+    ['a Flash model', { model: 'gemini-3-flash-preview' }],
+    ['another provider', { provider: 'OPENROUTER', model: PRO }],
+    [
+      'another surface',
+      {
+        model: PRO,
+        surface: PaygSurface.THREADS,
+        settlement: undefined,
+        threadJobBudgetId: 'b',
+      },
+    ],
+  ])('adds nothing for %s', async (_label, overrides) => {
+    provider(OPENAI_REPLY);
+
+    await manager.generateOnce(args({ maxTokens: 1536, ...overrides }));
+
+    expect(sent[0]?.['max_tokens']).toBe(1536);
   });
 });

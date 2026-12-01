@@ -54,3 +54,6 @@ At most `TRANSCRIBE_READ_MAX_CONCURRENT` (2) reads run at once on one file-servi
 A content-policy block answers 422 `TRANSCRIBE_READ_BLOCKED` (was 502 `TRANSCRIBE_READ_FAILED`). The user is still
 never charged for an answer they do not get: every unusable call releases its hold, and what the provider billed us
 is written to `transcription_platform_costs`. Detail: ADR-221, addendum 2026-12-01.
+
+A read whose provider call never answers (timeout, or a lost connection) releases the user's hold as before, and the
+platform records a bounded estimate flagged `estimated`. Detail: ADR-221, addendum 2026-12-01 on unanswered calls.

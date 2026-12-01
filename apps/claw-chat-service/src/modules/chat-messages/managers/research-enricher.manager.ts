@@ -24,6 +24,7 @@ import { isTrivialUserText } from '../utilities/attachment-only-turn.utility';
 import { ResearchGateService } from '../services/research-gate.service';
 import {
   GITHUB_REPOSITORY_COVERAGE_NOTE,
+  RESEARCH_CITATION_RULE,
   RESEARCH_GROUNDING_NO_INVENT_INSTRUCTION,
   RESEARCH_TEXT_MATCH_INSTRUCTION,
   WEB_SOURCE_UNTRUSTED_INSTRUCTION,
@@ -149,7 +150,15 @@ export class ResearchEnricherManager {
           ? 0
           : Math.min(searchResults.length, input.topFetch ?? RESEARCH_ENRICHER_DEFAULT_TOP_FETCH);
       const { sources, omitted } = this.fitSources(fetched, input.contextWindowTokens);
-      const evidence = this.buildEvidenceBlock(mode, sources, fetchRequestCount, omitted);
+      // Taken here, with no await after it, so two searches of one run can never be given the same numbers.
+      const firstNumber = input.numberSources?.(sources) ?? 1;
+      const evidence = this.buildEvidenceBlock(
+        mode,
+        sources,
+        fetchRequestCount,
+        omitted,
+        firstNumber,
+      );
       this.logger.log(
         `enrich: mode=${mode} sources=${String(sources.length)} omitted=${String(omitted)} (completed)`,
       );
@@ -506,6 +515,7 @@ export class ResearchEnricherManager {
     sources: ResearchSource[],
     fetchedCount: number,
     omitted = 0,
+    firstNumber = 1,
   ): string {
     const readCount = sources.filter((source) => source.extracted !== undefined).length;
     const opened = fetchedCount > 0 ? `, then opened ${String(readCount)} of them` : '';
@@ -520,11 +530,12 @@ export class ResearchEnricherManager {
       RESEARCH_GROUNDING_NO_INVENT_INSTRUCTION,
       RESEARCH_TEXT_MATCH_INSTRUCTION,
       WEB_SOURCE_UNTRUSTED_INSTRUCTION,
+      RESEARCH_CITATION_RULE,
       ...(hasGithubRepositoryEvidence(sources.map(({ url }) => url))
         ? [GITHUB_REPOSITORY_COVERAGE_NOTE]
         : []),
     ].join('\n');
-    const blocks = sources.map((source, index) => this.formatSource(index + 1, source));
+    const blocks = sources.map((source, index) => this.formatSource(firstNumber + index, source));
     // Rule 41: never silently present less than was found.
     const omittedNote =
       omitted > 0

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { HighlightTranscriptionClient } from '../analysis/clients/highlight-transcription.client';
+import { HighlightAnalysisRepository } from '../analysis/repositories/highlight-analysis.repository';
 import { HighlightPlatformBudgetRepository } from '../models/repositories/highlight-platform-budget.repository';
 import { HighlightPlatformBudgetService } from '../models/services/highlight-platform-budget.service';
 import { HighlightKeyedQueueService } from '../shared/services/highlight-keyed-queue.service';
@@ -30,6 +31,7 @@ import { HighlightWorkerRoleService } from './services/highlight-worker-role.ser
     HighlightWorkerTokenGuard,
     HighlightKeyedQueueService,
     HighlightTranscriptionClient,
+    HighlightAnalysisRepository,
     HighlightPlatformBudgetRepository,
     HighlightPlatformBudgetService,
     HighlightGatewayRepository,

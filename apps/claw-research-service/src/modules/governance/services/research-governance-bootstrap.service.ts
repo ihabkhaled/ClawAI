@@ -50,6 +50,7 @@ export class ResearchGovernanceBootstrapService implements OnApplicationBootstra
           planSlug: plan.planSlug,
           maxDepth: plan.maxDepth,
           monthlyDeepRuns: plan.monthlyDeepRuns,
+          monthlyMediaMinutes: plan.monthlyMediaMinutes,
         })),
       );
       if (created > 0) {

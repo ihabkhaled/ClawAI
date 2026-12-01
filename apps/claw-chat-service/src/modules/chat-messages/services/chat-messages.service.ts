@@ -148,6 +148,7 @@ import { normaliseCitationMarkers, toStoredCitations } from '../utilities/stored
 import { buildResearchConversation } from '../utilities/research-conversation.utility';
 import { ResearchWorkflow } from '../../../common/enums/research-workflow.enum';
 import { detectPromptUrls } from '../../../common/utilities/prompt-url.utility';
+import { userTypedMediaUrls } from '../../../common/utilities/user-media-url.utility';
 import { RESEARCH_CONVERSATION_MAX_MESSAGES } from '../../../common/constants/research-gate.constants';
 import { fetchStrategiesOf } from '../utilities/research-orchestration.utility';
 import { gatewayRun } from '../utilities/research-gateway.utility';
@@ -170,7 +171,7 @@ import {
 } from '../utilities/model-research-request.utility';
 import { LongInputReaderManager } from '../managers/long-input-reader.manager';
 import { LongOutputManager } from '../managers/long-output.manager';
-import type { LongInputResult } from '../types/long-input.types';
+import type { LongInputResult, StopScope } from '../types/long-input.types';
 import type {
   AnswerContext,
   ContinuedAnswer,
@@ -179,7 +180,14 @@ import type {
   PromisedSearchTurn,
   SearchContinuationRecord,
 } from '../types/search-continuation.types';
-import { userAllowedWeb, withPromisedSearch } from '../utilities/search-continuation.utility';
+import {
+  chosenResearchProvider,
+  userAllowedWeb,
+  withPromisedSearch,
+} from '../utilities/search-continuation.utility';
+import { stoppedSearchAnswer } from '../utilities/stopped-search-answer.utility';
+import { openStopScope } from '../utilities/stop-scope.utility';
+import { StreamCancellationService } from './stream-cancellation.service';
 import { conversationProvenance } from '../utilities/research-url-provenance.utility';
 import type { ResearchConversationContext } from '../types/research-orchestration.types';
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
@@ -359,6 +367,8 @@ export class ChatMessagesService implements OnModuleInit {
     @Optional() private readonly turnClients?: TurnClientStore,
     // Added after it, so it is last. Absent → pasted internal links count as no abuse signal.
     @Optional() private readonly pastedLinkAbuse?: PastedLinkAbuseService,
+    // Last for the same reason. Absent → a Stop pressed while a promised search is checked or run is not heard here.
+    @Optional() private readonly streamCancellation?: StreamCancellationService,
   ) {
     this.structuredLogger = new StructuredLogger(
       this.rabbitMQService,
@@ -911,6 +921,7 @@ export class ChatMessagesService implements OnModuleInit {
       userId,
       intent,
       workflow,
+      userMediaUrls: userTypedMediaUrls(intent),
       ...(searchQuery === undefined ? {} : { searchQuery }),
       searchProviderId: options.providerId,
       requestedProvider: options.forcedProvider,
@@ -2313,6 +2324,9 @@ export class ChatMessagesService implements OnModuleInit {
   /**
    * A model that only promised a search is not done (ADR-227): its promise is stored as its own message, the search
    * runs when the user and the plan allow the web, and the model answers again. At most one such round per turn.
+   *
+   * The first answer's stream is over here, so nothing else holds the thread's Stop key: it is held until the second
+   * call takes it, or a Stop pressed during the check or the search did nothing (2026-12-01).
    */
   private async finishPromisedSearch(turn: PromisedSearchTurn): Promise<ContinuedAnswer> {
     const kept: ContinuedAnswer = {
@@ -2324,8 +2338,32 @@ export class ChatMessagesService implements OnModuleInit {
     if (this.searchContinuation === undefined || userId === undefined) {
       return kept;
     }
+    const scope = openStopScope(this.streamCancellation, turn.originalPayload.threadId);
+    let held = true;
+    const stop: StopScope = {
+      stopped: scope.stopped,
+      close: () => {
+        if (held) {
+          held = false;
+          scope.close();
+        }
+      },
+    };
+    try {
+      return await this.continuePromisedSearch(turn, userId, kept, stop);
+    } finally {
+      stop.close();
+    }
+  }
+
+  private async continuePromisedSearch(
+    turn: PromisedSearchTurn,
+    userId: string,
+    kept: ContinuedAnswer,
+    stop: StopScope,
+  ): Promise<ContinuedAnswer> {
     const intent = latestUserTurnText(turn.chronologicalMessages) ?? '';
-    const pending = await this.searchContinuation.inspect(turn.executed, intent);
+    const pending = (await this.searchContinuation?.inspect(turn.executed, intent)) ?? null;
     const finished = (): ContinuedAnswer => ({
       ...kept,
       response: withoutResearchRequest(kept.response, turn.context),
@@ -2339,10 +2377,19 @@ export class ChatMessagesService implements OnModuleInit {
     ) {
       return finished();
     }
+    // Stopped during the check.
+    if (stop.stopped()) {
+      return this.keptAfterStop(turn, pending, finished);
+    }
     const promise = await this.storeSearchPromise(turn, pending);
     this.chatStreamService.emitSearchContinuation(turn.originalPayload.threadId);
     try {
       const followUp = await this.contextForPromisedSearch(turn, userId, intent, pending);
+      if (stop.stopped()) {
+        return { ...followUp, response: stoppedSearchAnswer(turn.executed) };
+      }
+      // The second call takes the Stop key itself.
+      stop.close();
       const response = await this.chatExecutionManager.execute(
         turn.effectivePayload,
         followUp.context,
@@ -2355,6 +2402,18 @@ export class ChatMessagesService implements OnModuleInit {
         await this.closeSearchPromise(promise, pending);
       }
     }
+  }
+
+  /** A turn stopped before its search: what was written stands, but bare tool markup says nothing, so it goes. */
+  private keptAfterStop(
+    turn: PromisedSearchTurn,
+    pending: PendingSearch,
+    finished: () => ContinuedAnswer,
+  ): ContinuedAnswer {
+    const answer = finished();
+    return pending.signal === 'markup'
+      ? { ...answer, response: stoppedSearchAnswer(turn.executed) }
+      : answer;
   }
 
   /** The promise stays visible while the search runs. Bare tool markup says nothing to a reader, so it is dropped. */
@@ -2465,6 +2524,29 @@ export class ChatMessagesService implements OnModuleInit {
     return { pending: { ...pending, query: pending.query === null ? null : query } };
   }
 
+  /**
+   * The search a planner writes from the conversation when the model named none. A model writes it too, reading
+   * the same replies and saved memories, so it is vetted like the model's own query; a refused one is not searched
+   * and the user's own words are (2026-12-01).
+   */
+  private async plannedFollowUpQuery(
+    turn: PromisedSearchTurn,
+    userId: string,
+    intent: string,
+  ): Promise<string | null> {
+    const planned = await this.standaloneSearchQuery(
+      userId,
+      turn.originalPayload.threadId,
+      intent,
+      ResearchWorkflow.SEARCH_THEN_FETCH,
+    );
+    if (planned === undefined) {
+      return null;
+    }
+    const typed = [...turn.chronologicalMessages].reverse().find((m) => m.role === 'USER');
+    return vettedRequestQuery(planned, typed?.content ?? '', turn.context, turn.executed);
+  }
+
   private async runPromisedSearch(
     turn: PromisedSearchTurn,
     userId: string,
@@ -2472,18 +2554,17 @@ export class ChatMessagesService implements OnModuleInit {
     pending: PendingSearch,
   ): Promise<ResearchRunResponse | null> {
     const threadId = turn.originalPayload.threadId;
-    const query =
-      pending.query ??
-      (await this.standaloneSearchQuery(
+    const query = pending.query ?? (await this.plannedFollowUpQuery(turn, userId, intent));
+    this.chatStreamService.emitResearchStarted(threadId, ResearchWorkflow.SEARCH_THEN_FETCH);
+    const providerId = chosenResearchProvider(turn.latestUserMetadata);
+    const run = await this.researchOrchestrator.searchPromised(
+      {
         userId,
+        userToken: '',
         threadId,
         intent,
-        ResearchWorkflow.SEARCH_THEN_FETCH,
-      )) ??
-      null;
-    this.chatStreamService.emitResearchStarted(threadId, ResearchWorkflow.SEARCH_THEN_FETCH);
-    const run = await this.researchOrchestrator.searchPromised(
-      { userId, userToken: '', threadId, intent },
+        ...(providerId === undefined ? {} : { providerId }),
+      },
       query,
     );
     if (run !== null) {

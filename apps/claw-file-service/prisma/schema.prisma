@@ -74,6 +74,8 @@ model TranscriptionPlatformCost {
   outputTokens    Int?     @map("output_tokens")
   // Null when the rate card could not be read: unknown is not zero.
   costMicroUsd    BigInt?  @map("cost_micro_usd")
+  // True for a call that never answered: the cost is a bounded estimate, not its usage.
+  estimated       Boolean  @default(false)
   createdAt       DateTime @default(now()) @map("created_at")
 
   @@index([createdAt])

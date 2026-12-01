@@ -1,0 +1,18 @@
+/** Why a background research job ended. Stored on the job and shown to its owner. */
+export enum DeepJobStopReason {
+  QUERY_CAP = 'QUERY_CAP',
+  TIME_CAP = 'TIME_CAP',
+  COST_CAP = 'COST_CAP',
+  /** Many queries in a row found no page the job did not already have. */
+  SATURATED = 'SATURATED',
+  NO_NEW_QUERIES = 'NO_NEW_QUERIES',
+  PROVIDERS_UNAVAILABLE = 'PROVIDERS_UNAVAILABLE',
+  NO_SEARCH_PROVIDER = 'NO_SEARCH_PROVIDER',
+  /** The owner's web search or page read allowance ran out. */
+  ALLOWANCE_USED = 'ALLOWANCE_USED',
+  CANCELLED_BY_USER = 'CANCELLED_BY_USER',
+  FEATURE_SWITCHED_OFF = 'FEATURE_SWITCHED_OFF',
+  PLAN_NO_LONGER_ALLOWS = 'PLAN_NO_LONGER_ALLOWS',
+  TOO_MANY_RESTARTS = 'TOO_MANY_RESTARTS',
+  INTERNAL_ERROR = 'INTERNAL_ERROR',
+}

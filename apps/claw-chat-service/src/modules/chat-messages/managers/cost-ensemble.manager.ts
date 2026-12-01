@@ -133,8 +133,7 @@ export class CostEnsembleManager {
   ): Promise<void> {
     try {
       const resolvedSelection = selection ?? (await this.buildAutoSelection());
-      // Enrich ONCE — the classifier and every ensemble candidate work from the
-      // same evidence.
+      // Enrich ONCE: the classifier and every ensemble candidate work from the same evidence.
       const research = {
         threadId,
         mode: researchMode,
@@ -154,7 +153,7 @@ export class CostEnsembleManager {
       const { bundle, request } = withRunWorkspace(
         await this.buildSharedBundle(userId, threadId, enrichment, fileIds),
         userId,
-        research,
+        { ...research, transcript: enrichment.transcript },
       );
       const { tier, classification } = await this.classifyAndAnnounce(
         threadId,
@@ -162,7 +161,6 @@ export class CostEnsembleManager {
         request,
         resolvedSelection,
       );
-
       const candidates = await this.runEnsemble(threadId, bundle, request, tier, resolvedSelection);
       this.safeEmitStage(threadId, {
         label: 'Cost selection',

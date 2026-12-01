@@ -293,6 +293,7 @@ ClawAI-ResearchBot/1.0`, no key, no contact email. Parsers are pure (`parse`), s
 ## Key Environment Variables
 
 - `RESEARCH_DATABASE_URL`, `RESEARCH_PORT` (default 4016)
+- `FILE_SERVICE_URL` (default `https://file-service:4006`; speech to text of linked media, ADR-251)
 - `REDIS_URL`, `RABBITMQ_URL`
 - `JWT_SECRET`, `ENCRYPTION_KEY` (shared 64-char hex)
 
@@ -437,7 +438,7 @@ country Brave does not serve never turns a Brave search into an error. Brave's `
 
 ## Validation, captions and the frontier (research engine B5+B6, ADR-243, 2026-12-01)
 
-- `modules/validation/` is pure, deterministic and bounded: no model, no network. `ResearchManager.validate` calls
+- `modules/validation/` utilities are pure, deterministic and bounded; the one model step is ADR-252 (below). `ResearchManager.validate` calls
   `withValidation` on every search-family bundle (old-shape runs too; never `SITE_CRAWL`); a throw leaves the bundle
   unvalidated. Everything it adds is additive: `bundle.validation`, `items[].credibility`, `items[].syndicationOf`,
   `stats.independentSources|syndicatedCopies|claimsEvaluated|disagreements`, copies moved after originals.
@@ -455,7 +456,7 @@ country Brave does not serve never turns a Brave search into an error. Brave's `
 - Counter query (`withContradictionQuery`): inside the depth budget, free slot from depth 2, last slot from depth 3.
 - Captions (`attachCaptions`, engine, depth ≥ 2): only a `<track>` VTT/SRT a read page publishes, ≤ 2 per run,
   `FetchPurpose.MACHINE_READABLE` through `FetchService`; `CAPTION_REFUSED_HOSTS` and `/api/timedtext` are never asked.
-  No speech-to-text.
+  Speech-to-text never runs on media research found: only ADR-251 below, for media the user linked.
 - Frontier (`pickFrontier`, engine, depth ≥ 3): a quarter of `fetchTopN`, read second (same total budget). Links
   that act on GET, carry tokens or credentials, or lead to social/video/shop/forum sites are never followed; one page
   per site; `discoveredFrom` is stored as `discoveredVia: FRONTIER`.
@@ -464,6 +465,44 @@ country Brave does not serve never turns a Brave search into an error. Brave's `
   left (skipped under 2 s). Any new page phase goes inside the same bound, with a case in
   `research-validation.manager.spec.ts`.
 - Captions are up to 2 `WEB_FETCH` units on top of the depth's page budget.
+
+## Speech to text for media the user linked (ADR-251, B6)
+
+`modules/media/`. [Guide](../../docs/04-backend/service-guide-research.md#speech-to-text-for-linked-media-adr-251).
+
+- **Only the user's own media.** A link is transcribed only when it is in `userMediaUrls` (chat fills it from the
+  user's own message) AND written in `intent` AND a direct media file. Never fill that field from a model, a planner,
+  a search hit or a page link. No field = no transcription.
+- **The platform pays.** No user charge on this path. Allowance: `research_plan_limits.monthlyMediaMinutes`
+  (Free 0), switch `research_governance_config.mediaTranscriptionEnabled`. Fail closed on an unreadable plan.
+- Hard caps are constants (`media-speech.constants.ts`): 1 file per run, 20 MB, 10 min, $0.15 per file, $1 per day
+  platform-wide. The download is one `WEB_FETCH` unit.
+- **Download only through `MediaDownloadService`**: pinned, hop by hop, refused sites + domain policy + robots + SSRF
+  before each request. Never give it the page fetch chain's evasion tiers. `SPEECH_REFUSED_HOSTS` only grows.
+- The run waits until 3 s before the 52 s work deadline (crawl: 150 s). It never waits longer; the job finishes,
+  is booked and is cached per user for 1 h.
+- file-service transcribes (`POST /internal/files/transcribe-media`). research-service books its cost once:
+  `ResearchSpendService.recordMedia` + a `research_media_transcriptions` row (no URL, no text).
+- Warnings hold fixed text, the host name and numbers only.
+
+## Claims without figures and other languages (ADR-252, 2026-12-01)
+
+[ADR-252](../../docs/13-adr/adr-252-claims-without-figures-are-compared-by-a-bounded-model.md),
+[guide](../../docs/04-backend/service-guide-research.md#update-2026-12-01---claims-without-figures-and-other-languages-adr-252).
+This replaces "no model, no network" above for one step only: `ClaimModelAssessmentManager.compare`, before
+`withValidation`. Off until the `RESEARCH_VALIDATION` assistant role has a model.
+
+- **The model only names sentence ids and `SAME`/`OPPOSITE`.** Never let its text reach a claim, warning or log.
+- **Code may only refuse a pair** (`codeAllowsPair`); never add a code path that creates or strengthens one.
+- **A model-matched claim is never `VERIFIED` or `CONTRADICTED`** (`modelCappedStatus`); two sources are partially
+  supported. Only direct pairs are evidence.
+- **Web text stays between the nonce markers of `claim-model-prompt.utility.ts`;** the system text is fixed. A source
+  that talks to a model is never sent. A new injection wording goes into `CLAIM_MODEL_ADDRESSED_PATTERNS` with a case.
+- **Cost:** worst case held on the run's ledger row (`ClaimModelLedgerRepository.hold`) BEFORE a call, booked after;
+  no row, no call. `closeRun` ADDS to `costMicroUsd`: never set it again, or the model cost is lost.
+- **Time:** the step ends 1 s before the run's work deadline (`research-claim-model-wiring.spec.ts`).
+- **Change a guard or prompt only after re-measuring** with `scripts/qa/research-claim-comparison/`; keep
+  `corpus-hard.json` untuned.
 
 ## Research governance and metrics (plan B8, ADR-248, 2026-12-01)
 
@@ -510,3 +549,20 @@ waits on another service, because chat-service drops the whole run at 60 s. SITE
   so, and a hold granted late is released.
 - Database calls have no bound of their own. A new awaited call on this path must be added to the sum in
   `research-run-time-budget.spec.ts`.
+
+## Background ("deep") research jobs (ADR-253, 2026-12-01)
+
+`modules/deep-research/`. [Guide](../../docs/04-backend/service-guide-research.md#background-deep-research-jobs-adr-253).
+
+- **A person starts a job, nothing else.** Never add an internal, service-token, chat or Thread route that starts one.
+- Off by default (DB switch + per-plan rows, no seed, no env var). **Free can never have a row.**
+- **Charge before the call:** `queriesUsed` / `pagesUsed` go up in a checkpoint before anything is sent. Every write
+  of a running job goes through `ResearchJobRepository.checkpoint`/`finalize`, fenced by `leaseToken`. A new write
+  that is not fenced lets a dead worker overwrite a live one.
+- Every lease comes from `leaseUntilFor(searchIntervalMs)`; a longer step must stay well under it between two
+  heartbeats. `release` refuses a job with a cancel waiting: end it, never re-queue it.
+- Searches: `executeExpansion(..., NO_GOOGLE_ROUTE)` only. Pages: `FetchService.fetchPage` only, no link following.
+- Queries are code-written: a derived query is the topic head plus ONE title word. Never put page text, a URL or a
+  model's output into a query here without a new decision (injection).
+- Metered calls run inside a `ResearchSpendService` scope so the job and the ledger row carry their cost.
+- The result is the shared `EvidenceBundle` on the job's `ResearchRun`; keep new warnings fixed text and numbers.

@@ -153,9 +153,8 @@ export class TaskDecompositionManager {
         detail: `Planning up to ${String(maxSubTasks)} sub-tasks`,
         stageId: 'decompose:plan',
       });
-      // Enrich ONCE — sub-task generation, sub-task execution, AND the merge
-      // step all reuse the same evidence so the model can ground at every
-      // hop without re-querying research-service.
+      // Enrich ONCE: the planner, every sub-task and the merge reuse the same evidence, so the model
+      // can ground at every hop without asking research-service again.
       const research = {
         threadId,
         mode: researchMode,
@@ -174,7 +173,7 @@ export class TaskDecompositionManager {
       const { bundle, request } = withRunWorkspace(
         await this.buildSharedBundle(userId, threadId, enrichment, fileIds),
         userId,
-        research,
+        { ...research, transcript: enrichment.transcript },
       );
       const subTasks = await this.decomposeContent(request, maxSubTasks, resolvedSelection, bundle);
       this.announceSubTasksPlanned(threadId, subTasks.length);
@@ -192,7 +191,6 @@ export class TaskDecompositionManager {
         bundle,
       );
       const resolvedModel = resolvedSelection.actualModel;
-
       const final = await this.mediaFinalStep?.finalizeForBundle(
         bundle,
         resolvedSelection,

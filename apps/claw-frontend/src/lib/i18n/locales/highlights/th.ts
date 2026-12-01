@@ -430,6 +430,8 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     featureEnabled: 'เปิดสตูดิโอไฮไลต์',
     killSwitch: 'หยุดฉุกเฉิน: ห้ามงานใหม่และหยุดงานที่กำลังทำ',
     uploadsEnabled: 'อนุญาตการอัปโหลดไป YouTube',
+    wordTimingEnabled:
+      'จับเวลาจบประโยคอย่างแม่นยำในวิดีโอภาษาอังกฤษ (ใช้ CPU ของเซิร์ฟเวอร์ ไม่เรียกผู้ให้บริการเพิ่ม)',
     deniedPlatforms: 'แพลตฟอร์มที่ถูกบล็อก',
     deniedPlatformsHint: 'ชื่อแพลตฟอร์มคั่นด้วยจุลภาค',
     plansTitle: 'แพ็กเกจ',

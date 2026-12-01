@@ -430,6 +430,7 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     featureEnabled: '启用精彩片段工作室',
     killSwitch: '紧急停止：禁止新任务并停止运行中的任务',
     uploadsEnabled: '允许上传到 YouTube',
+    wordTimingEnabled: '精确计时英语视频中的句子结束位置（使用服务器 CPU，不额外调用服务商）',
     deniedPlatforms: '屏蔽的平台',
     deniedPlatformsHint: '平台名称用逗号分隔。',
     plansTitle: '套餐',

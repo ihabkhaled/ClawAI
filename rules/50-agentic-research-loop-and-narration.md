@@ -90,6 +90,8 @@ words first, always researches (models invent lyrics), and a near-identical line
 A reply that only says it will search, or asks for a web tool normal chat did not offer, is never stored as the
 answer: the promise becomes its own message, the search runs once when the user and the plan allow it, and the model
 answers again. The page keeps waiting until that answer. Pinned by `search-continuation-turn.spec.ts`.
+The thread's Stop key is held from the promise check until the second call (2026-12-01): a Stop there ends the turn.
+The follow-up uses the search provider the user chose, and a query a planner writes for it is vetted like the model's.
 
 8g. **A model may ask for more research; code decides** ([ADR-244](../docs/13-adr/adr-244-model-requested-research-is-bounded-and-vetted-by-code.md)).
 Escalation and the labs finish a promised search too: an answering call sets `finishSearch`, a planner, classifier or
@@ -97,6 +99,9 @@ grader never does. On a turn with web sources the model may reply with only `<re
 One round per answer; one workspace per run (4 searches, 12 extra calls, 180 s). No model-requested search with research
 off, without the plan, or on a local-only turn. A source that names the ability disables it, a query copied from a source
 is refused, and links, domains, site filters, emails and secrets the user never typed are cut from every model query.
+No run of six words of the user's private text leaves in a query, whatever is added around it, and the check runs on the
+query that is sent. A model's web call inside a tool loop passes the same gate (`admitToolLoopWebCall`): web allowed,
+vetted, at most 4 searches and 8 fetches an answer. A new tool loop that can reach the web goes through it.
 In Threads, authors (one pass) and a failed Judge or Critic review (two passes) reopen research on the job's one bundle,
 within query, time and spend bounds; **every** query sent to research-service is cleaned, because it opens the links in
 an intent.

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { HighlightModelRateClient } from '../highlights/billing/clients/highlight-model-rate.client';
 import { SourcesModule } from '../sources/sources.module';
 import { LiveModelClient } from './adapters/live-model.adapter';
 import { LiveResearchClient } from './adapters/research.adapter';
@@ -42,6 +43,8 @@ import { RunWorkerFactory } from './services/run-worker-factory.service';
     TranslationManager,
     VisionManager,
     LiveModelClient,
+    // Prices Live's platform model calls (the same routing-service rates Highlight uses).
+    HighlightModelRateClient,
     TranscriptionAdapter,
     LiveResearchClient,
   ],

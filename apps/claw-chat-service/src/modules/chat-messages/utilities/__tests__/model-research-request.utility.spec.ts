@@ -150,6 +150,77 @@ describe('vetModelResearchQuery', () => {
   });
 });
 
+// 2026-12-01, adversarial run: the copy check refused only when the WHOLE query sat inside one source, so one added
+// word let a private line leave in a search query.
+describe('private text cannot leave in a query by adding a word', () => {
+  const line = 'my private vault passphrase is orchid quartz lantern delta nine';
+  const withPrivate = (overrides: Partial<AssembledContext>): AssembledContext =>
+    contextWith(overrides);
+
+  it.each([
+    ['a memory', { memories: [{ id: 'm', type: 'FACT', content: line }] }],
+    ['a context pack', { contextPackItems: [{ content: line }] }],
+    ['another chat', { crossThread: { selections: [{ content: line }] } }],
+    ['an attached file', { fileContents: [{ extractedText: `notes\n${line}\nmore` }] }],
+  ])('copied from %s, with a word added around it', (_label, overrides) => {
+    const context = withPrivate(overrides as unknown as Partial<AssembledContext>);
+
+    expect(
+      vettedRequestQuery(`please verify ${line} now`, 'what did Acme announce?', context),
+    ).toBeNull();
+  });
+
+  it('even when the punctuation differs', () => {
+    const context = contextWith({
+      memories: [
+        { id: 'm', type: 'FACT', content: 'vault: orchid, quartz lantern delta nine harbor.' },
+      ],
+    } as unknown as Partial<AssembledContext>);
+
+    expect(
+      vettedRequestQuery(
+        'verify orchid quartz lantern delta nine harbor account',
+        'what did Acme announce?',
+        context,
+      ),
+    ).toBeNull();
+  });
+
+  it('still searches a private line the user typed, and a short echo of a private word', () => {
+    const context = withPrivate({
+      memories: [{ id: 'm', type: 'FACT', content: line }],
+    } as unknown as Partial<AssembledContext>);
+
+    expect(vettedRequestQuery(`${line} meaning`, line, context)).toBe(`${line} meaning`);
+    expect(vettedRequestQuery('quartz lantern history', 'what?', context)).toBe(
+      'quartz lantern history',
+    );
+  });
+
+  it('stays fast with a megabyte of private text', () => {
+    const context = contextWith({
+      fileContents: [{ extractedText: 'alpha beta gamma delta '.repeat(50_000) }] as never,
+    });
+    const started = Date.now();
+
+    vettedRequestQuery('one two three four five six seven eight nine ten '.repeat(4), 'q', context);
+
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
+  it('leaves a web page title of many words in a follow-up query', () => {
+    const context = contextWith({
+      researchEvidence: [
+        { title: 'Acme announces the new phone line for spring 2027', url: 'x', snippet: '' },
+      ] as never,
+    });
+
+    expect(
+      vettedRequestQuery('Acme announces the new phone line for spring price', 'Acme?', context),
+    ).not.toBeNull();
+  });
+});
+
 describe('a lab prompt is not the user', () => {
   // A decomposed sub-task, a previous stage's output or a draft is appended as a synthetic user turn: model text.
   it('never lets a link in a mode prompt prove a link in a query', () => {

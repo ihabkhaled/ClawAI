@@ -959,8 +959,14 @@ nobody settles is released by auth's sweep after 15 minutes.
 
 **Gemini thinking (same date).** For `HIGHLIGHT_MODELS` calls to `GEMINI` without `thinking: true`, chat sends
 `reasoning_effort`: `none` (2.5 Flash), `minimal` (3, 3.5, 3.6 Flash), `low` (3.7, 3.8, newer 3.x and the Pro
-models), nothing for lite models. Measured on the live models; without it `gemini-3-flash-preview` spent 3,932 of
-4,096 output tokens thinking.
+models), nothing for lite models. Measured on the live models; without it `gemini-3-flash-preview` used 3,932 tokens
+of a 4,096 cap thinking. The table is `geminiThinkingSetting` in `@claw/shared-utilities`, shared with live-service.
+A Pro model cannot be turned off, so its `max_tokens` is the held answer budget plus 2,048
+(`gemini-3.1-pro-preview` at `low` was cut off on the 1,536 clip-text call). The hold, the settle usage and the token
+quota do not change: hidden thinking is not in the reported completion, and auth never charges more than the hold. A
+reply clamped to the user's balance gets no room. If a visible answer runs past the answer budget through that room,
+`outputTokens`, the settle usage and the quota stop at the budget and the rest is added to `unreportedOutputTokens`. A `platformPaid` reply also carries `unreportedOutputTokens`, so
+the caller that pays the provider counts them.
 
 **Endpoints.** `POST /api/v1/internal/chat/generate` answers one JSON body (workspace-service, live-service).
 `POST /api/v1/internal/chat/generate-stream` takes the same body and answers
@@ -1583,8 +1589,21 @@ transcripts) and earlier answers' sources stay in later prompts; planning prompt
   sources); links, domains, `site:` filters, emails and secret-like tokens the user did not type are removed (quoted
   text proves nothing); 200 characters at most, cut between words. A fence is read up to its own closing tag. After a
   call that ran plugin or web tools, only the user's own words are searched.
-- **Stop:** a Stop during the follow-up search makes no second model call.
-- Specs: `surface-promised-search.manager.spec.ts`, `model-research-request.utility.spec.ts`,
+- **Stop:** a Stop during the follow-up search makes no second model call. Normal chat also holds the thread's Stop
+  key during the promise check (`finishPromisedSearch`, `openStopScope`): the stopped turn keeps the first reply (bare
+  tool markup becomes a stopped answer) and no search or second call follows.
+- **Live adversarial fixes (2026-12-01, ADR-244 amendment).** No run of six words of private text (files, memories,
+  packs, workspace, other chats) in a query unless typed; the planner's fallback query is vetted; the follow-up uses
+  the user's `researchProviderId` (now stored on the user message).
+- **Web calls in the crawl tool loop** (`utilities/tool-loop-web-gate.utility.ts`): chat offers only
+  `get_crawled_page`, but a `web_search` or `web_fetch` a model makes anyway needs the plan, no local-only turn, the
+  same vetting, and fits in 4 searches and 8 fetches an answer. A refused call returns an error result to the model.
+- **Citations (ADR-133 amendment, 2026-12-01).** Both evidence blocks carry `RESEARCH_CITATION_RULE`; the last-turn
+  reminder asks for `[n]` only when a numbered source exists. `get_crawled_page` carries the page's evidence number
+  (`numberCrawlPages`, else `n="0"`). A follow-up search on a lane or lab numbers its sources after the shown ones
+  (`ResearchEnrichInput.numberSources`) and appends them to the run's `researchTranscript.sources`.
+- Specs: `chat-execution-tool-loop-research-bounds.spec.ts`, `research-citation-instructions.spec.ts`,
+  `surface-promised-search.manager.spec.ts`, `model-research-request.utility.spec.ts`,
   `model-research-review.spec.ts`,
   `search-continuation-turn.spec.ts`, `mode-execution-gateway.manager.spec.ts`, `orchestration-parity.spec.ts`.
   Decision: [ADR-244](../13-adr/adr-244-model-requested-research-is-bounded-and-vetted-by-code.md).

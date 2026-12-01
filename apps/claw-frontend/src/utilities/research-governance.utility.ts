@@ -1,12 +1,14 @@
 import {
   MICRO_USD_PER_USD,
   RESEARCH_BUDGET_MAX_USD,
+  RESEARCH_CLAIM_CHECK_MAX_USD,
   RESEARCH_DEEP_RUNS_MAX,
   RESEARCH_GOVERNANCE_BAD_REQUEST_STATUS,
   RESEARCH_GOVERNANCE_INVALID_KEY,
   RESEARCH_GOVERNANCE_SAVE_FAILED_KEY,
   RESEARCH_LEVEL_PAGES_MAX,
   RESEARCH_LEVEL_PAGES_MIN,
+  RESEARCH_MEDIA_MINUTES_MAX,
   RESEARCH_LEVEL_QUERIES_MAX,
   RESEARCH_LEVEL_QUERIES_MIN,
   RESEARCH_PRICED_PROVIDER_KINDS,
@@ -56,6 +58,9 @@ export function levelsToDraft(
 export function settingsToDraft(settings: ResearchGovernanceSettings): ResearchSettingsDraft {
   return {
     level5Enabled: settings.level5Enabled,
+    ...(settings.mediaTranscriptionEnabled === undefined
+      ? {}
+      : { mediaTranscriptionEnabled: settings.mediaTranscriptionEnabled }),
     fallbackMaxDepth: settings.fallbackMaxDepth,
     levels: levelsToDraft(settings.levelBudgets),
     searchPrices: Object.fromEntries(
@@ -67,6 +72,10 @@ export function settingsToDraft(settings: ResearchGovernanceSettings): ResearchS
     platformPrice: microUsdToUsdText(settings.unitCosts.platformCall),
     fetchPrice: microUsdToUsdText(settings.unitCosts.pageFetch),
     extractPrice: microUsdToUsdText(settings.unitCosts.pageExtract),
+    claimCheckDailyCap:
+      settings.claimCheckDailyCapMicroUsd === undefined
+        ? ''
+        : microUsdToUsdText(settings.claimCheckDailyCapMicroUsd),
   };
 }
 
@@ -132,13 +141,20 @@ export function draftToSettingsRequest(
 ): UpdateResearchGovernanceRequest | null {
   const levelBudgets = parseLevels(draft);
   const unitCosts = parseUnitCosts(draft);
-  return levelBudgets === null || unitCosts === null
+  const capText = draft.claimCheckDailyCap.trim();
+  const cap =
+    capText.length === 0 ? undefined : usdTextToMicroUsd(capText, RESEARCH_CLAIM_CHECK_MAX_USD);
+  return levelBudgets === null || unitCosts === null || cap === null
     ? null
     : {
         level5Enabled: draft.level5Enabled,
         fallbackMaxDepth: draft.fallbackMaxDepth,
         levelBudgets,
         unitCosts,
+        ...(cap === undefined ? {} : { claimCheckDailyCapMicroUsd: cap }),
+        ...(draft.mediaTranscriptionEnabled === undefined
+          ? {}
+          : { mediaTranscriptionEnabled: draft.mediaTranscriptionEnabled }),
       };
 }
 
@@ -148,6 +164,9 @@ export function planToDraft(plan: SaveResearchPlanLimitRequest): ResearchPlanDra
     deepRuns: String(plan.monthlyDeepRuns),
     budget:
       plan.monthlyBudgetMicroUsd === null ? '' : microUsdToUsdText(plan.monthlyBudgetMicroUsd),
+    ...(plan.monthlyMediaMinutes === undefined
+      ? {}
+      : { mediaMinutes: String(plan.monthlyMediaMinutes) }),
   };
 }
 
@@ -155,9 +174,18 @@ export function draftToPlanRequest(draft: ResearchPlanDraft): SaveResearchPlanLi
   const monthlyDeepRuns = wholeNumberInRange(draft.deepRuns, 0, RESEARCH_DEEP_RUNS_MAX);
   const empty = draft.budget.trim().length === 0;
   const budget = empty ? null : usdTextToMicroUsd(draft.budget, RESEARCH_BUDGET_MAX_USD);
-  return monthlyDeepRuns === null || (!empty && budget === null)
+  const minutes =
+    draft.mediaMinutes === undefined
+      ? undefined
+      : wholeNumberInRange(draft.mediaMinutes, 0, RESEARCH_MEDIA_MINUTES_MAX);
+  return monthlyDeepRuns === null || minutes === null || (!empty && budget === null)
     ? null
-    : { maxDepth: draft.maxDepth, monthlyDeepRuns, monthlyBudgetMicroUsd: budget };
+    : {
+        maxDepth: draft.maxDepth,
+        monthlyDeepRuns,
+        monthlyBudgetMicroUsd: budget,
+        ...(minutes === undefined ? {} : { monthlyMediaMinutes: minutes }),
+      };
 }
 
 export function isPlanDraftDirty(plan: ResearchPlanLimit, draft: ResearchPlanDraft): boolean {
@@ -165,7 +193,8 @@ export function isPlanDraftDirty(plan: ResearchPlanLimit, draft: ResearchPlanDra
   return (
     stored.maxDepth !== draft.maxDepth ||
     stored.deepRuns !== draft.deepRuns ||
-    stored.budget !== draft.budget
+    stored.budget !== draft.budget ||
+    stored.mediaMinutes !== draft.mediaMinutes
   );
 }
 

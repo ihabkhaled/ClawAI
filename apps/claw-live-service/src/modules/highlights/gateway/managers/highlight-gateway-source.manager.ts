@@ -6,6 +6,8 @@ import {
   HIGHLIGHT_STT_REQUEST_PREFIX,
 } from '../../analysis/constants/highlight-analysis.constants';
 import { HighlightTranscriptionClient } from '../../analysis/clients/highlight-transcription.client';
+import { HighlightAnalysisRepository } from '../../analysis/repositories/highlight-analysis.repository';
+import { toHighlightOutcomeCostRows } from '../../analysis/utilities/highlight-transcribe-result.utility';
 import {
   highlightPieceSeq,
   maxHighlightPieces,
@@ -31,6 +33,7 @@ import { HighlightGatewayCounterService } from '../services/highlight-gateway-co
 import type {
   HighlightGatewayResearch,
   HighlightGatewaySpeech,
+  HighlightReplyDelivery,
 } from '../types/highlight-gateway.types';
 import { highlightScopeRefusal } from '../utilities/highlight-gateway-refusal.utility';
 import { HighlightGatewayLeaseManager } from './highlight-gateway-lease.manager';
@@ -50,6 +53,7 @@ export class HighlightGatewaySourceManager {
     private readonly counter: HighlightGatewayCounterService,
     private readonly transcription: HighlightTranscriptionClient,
     private readonly budget: HighlightPlatformBudgetService,
+    private readonly speechCosts: HighlightAnalysisRepository,
     @Inject(HIGHLIGHT_RESEARCH_PORT) private readonly research: ResearchPort,
   ) {}
 
@@ -79,7 +83,7 @@ export class HighlightGatewaySourceManager {
 
   async transcribe(
     body: HighlightGatewaySpeech,
-    signal: AbortSignal,
+    delivery: HighlightReplyDelivery,
   ): Promise<HighlightTranscriptionOutcome> {
     const job = await this.leases.runningJob(body.lease);
     const chunks = Math.ceil(job.durationMs / HIGHLIGHT_STT_MIN_CHUNK_MS) + 1;
@@ -102,7 +106,39 @@ export class HighlightGatewaySourceManager {
       return { kind: HighlightTranscriptionOutcomeKind.TRANSIENT };
     }
     const requestId = `${HIGHLIGHT_STT_REQUEST_PREFIX}:${job.id}:${String(body.seq)}`;
-    return this.transcription.transcribe(wav, requestId, signal);
+    const started = Date.now();
+    // Never cut, also for a stopping job: the call is paid for once it is sent, and it ends in 60 s.
+    const outcome = await this.transcription.transcribe(
+      wav,
+      requestId,
+      new AbortController().signal,
+    );
+    delivery.onUndelivered(() => {
+      void this.bookForWorkerWhoLeft(job.id, body.seq, outcome, Date.now() - started);
+    });
+    return outcome;
+  }
+
+  /** The worker books a speech cost from the reply it reads. One it never reads is booked here. */
+  private async bookForWorkerWhoLeft(
+    jobId: string,
+    seq: number,
+    outcome: HighlightTranscriptionOutcome,
+    latencyMs: number,
+  ): Promise<void> {
+    const rows = toHighlightOutcomeCostRows(jobId, seq, outcome, latencyMs);
+    if (rows.length === 0) return;
+    try {
+      await this.speechCosts.recordSpeechCosts(jobId, rows);
+      this.logger.warn(
+        `speech cost booked for a lost reply jobId=${jobId} n=${String(rows.length)}`,
+      );
+    } catch {
+      const spent = rows.reduce((sum, row) => sum + Number(row.costMicroUsd ?? 0), 0);
+      this.logger.error(
+        `speech cost not booked jobId=${jobId} n=${String(rows.length)} costMicroUsd=${String(spent)}`,
+      );
+    }
   }
 
   private isWav(bytes: Buffer): boolean {

@@ -36,6 +36,7 @@ import type {
   WorkerContext,
 } from '../types/processing.types';
 import { extractJsonObject } from '../utilities/json-reply.utility';
+import { failedModelReply } from '../utilities/failed-model-reply.utility';
 import { recordProviderCost } from '../utilities/provider-cost.utility';
 import { sanitizeStreamText, streamDataBlock } from '../utilities/stream-prompt.utility';
 
@@ -321,8 +322,8 @@ export class TranslationManager {
         user,
         maxTokens,
       });
-    } catch {
-      const failed = { content: '', connector: 'none', model: 'none', latencyMs: 0 };
+    } catch (error: unknown) {
+      const failed = failedModelReply(error);
       await this.writer.commit(context.lease, (tx) => this.recordCost(tx, context, failed, false));
       return null;
     }
@@ -341,6 +342,7 @@ export class TranslationManager {
       provider: reply.connector,
       model: reply.model,
       units: reply.content.length,
+      costMicroUsd: reply.costMicroUsd,
       latencyMs: reply.latencyMs,
       succeeded,
     });

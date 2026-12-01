@@ -35,6 +35,7 @@ export const transcribeWithOpenAi = async (
   mimeType: string,
   model: string,
   signal?: AbortSignal,
+  timeoutMs: number = TRANSCRIPTION_PROVIDER_TIMEOUT_MS,
 ): Promise<TranscriptionProviderResult> => {
   const base = normalizeBaseUrl(baseUrl);
   const url = `${base}/audio/transcriptions`;
@@ -53,7 +54,7 @@ export const transcribeWithOpenAi = async (
       // No explicit Content-Type: axios must set the multipart boundary itself,
       // and a hand-written header without one makes the API reject the body.
       headers: { Authorization: `Bearer ${apiKey}` },
-      timeout: TRANSCRIPTION_PROVIDER_TIMEOUT_MS,
+      timeout: timeoutMs,
       // A video cancel aborts the in-flight request (axios CanceledError).
       signal,
     },

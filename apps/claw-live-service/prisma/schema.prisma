@@ -479,6 +479,8 @@ model LiveProviderCost {
   costMicroUsd   BigInt            @default(0) @map("cost_micro_usd")
   latencyMs      Int?              @map("latency_ms")
   succeeded      Boolean           @default(true)
+  /// True for a speech call that never answered: the cost is a bounded estimate, not its usage.
+  estimated      Boolean           @default(false)
   createdAt      DateTime          @default(now()) @map("created_at")
 
   run LiveProcessingRun? @relation(fields: [runId], references: [id], onDelete: SetNull)
@@ -901,6 +903,8 @@ model HighlightTranscriptSegment {
   words    Json?
   /// Where the voice stops inside the chunk (`[{startMs,endMs}]`, source ms). Null = not measured.
   pauses   Json?
+  /// Inner full stops timed by forced alignment (`[{tail,stopMs,goMs}]`, ADR-247). Null = not aligned.
+  wordStops Json?                     @map("word_stops")
 
   job HighlightJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
@@ -1323,6 +1327,8 @@ model HighlightProviderCost {
   costMicroUsd   BigInt?         @map("cost_micro_usd")
   latencyMs      Int?            @map("latency_ms")
   succeeded      Boolean         @default(true)
+  /// True for a speech call that never answered: the cost is a bounded estimate, not its usage.
+  estimated      Boolean         @default(false)
   /// A Free job's spend: it counts against the Free daily cap, every other row against the other.
   freeJob        Boolean         @default(false) @map("free_job")
   /// ADR-250: set when the platform paid for a call to a user's pick that the user is not charged

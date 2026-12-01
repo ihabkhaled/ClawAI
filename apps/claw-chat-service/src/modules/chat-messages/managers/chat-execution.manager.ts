@@ -22,6 +22,7 @@ import {
   knownContextWindow,
   SPEED_PATH_ANTHROPIC_SPEED,
   SPEED_PATH_OPENAI_SERVICE_TIER,
+  unreportedOutputTokens,
   withObservedSpeed,
 } from '@claw/shared-utilities';
 import { AppConfig } from '../../../app/config/app.config';
@@ -143,8 +144,9 @@ import type { InternalGenerateSettleDto } from '../dto/internal-generate-settle.
 import { InternalGenerateSettlement } from '../enums/internal-generate-settlement.enum';
 import { InternalGenerateSettlementVerdict } from '../enums/internal-generate-settlement-verdict.enum';
 import {
-  internalGenerateReasoningEffort,
-  unreportedOutputTokens,
+  internalGenerateMaxTokensWithRoom,
+  internalGenerateThinking,
+  internalGenerateWithinAnswerBudget,
 } from '../utilities/internal-generate-thinking.utility';
 import type { FoldedProviderStream } from '../types/internal-generate-stream.types';
 import {
@@ -287,16 +289,17 @@ import {
 import {
   buildGetCrawledPageToolDefinition,
   executeGetCrawledPage,
+  numberCrawlPages,
 } from '../utilities/crawl-retrieval-tool.utility';
+import { admitToolLoopWebCall } from '../utilities/tool-loop-web-gate.utility';
+import { MODEL_TOOL_WEB_OFF_MESSAGE } from '../constants/model-research.constants';
+import type { ToolLoopWebBudget, ToolLoopWebGate } from '../types/model-research.types';
 import {
   assertProvenFetchAddress,
   buildResearchAddressIndex,
   toolLoopProvenance,
 } from '../utilities/research-url-provenance.utility';
-import type {
-  ResearchAddressIndex,
-  ResearchAddressMessage,
-} from '../types/research-url-provenance.types';
+import type { ResearchAddressIndex } from '../types/research-url-provenance.types';
 import type { CrawlRetrievalContext } from '../types/crawl-retrieval.types';
 import type {
   OllamaCloudToolCall,
@@ -1206,13 +1209,17 @@ export class ChatExecutionManager implements OnModuleInit {
     executionOptions: ExecutionOptions,
   ): Promise<LlmResponse> {
     await this.assertExposedForExecution(candidate.provider, candidate.model);
-    const crawlRetrieval = executionOptions.crawlRetrieval;
-    if (crawlRetrieval === undefined) {
+    if (executionOptions.crawlRetrieval === undefined) {
       throw new BusinessException(
         'runOllamaCloudRetrievalTurn called without crawlRetrieval',
         'INTERNAL_ERROR',
       );
     }
+    // Each page carries the number the evidence block gave it, so a page read again is cited as itself.
+    const crawlRetrieval = numberCrawlPages(
+      executionOptions.crawlRetrieval,
+      context.researchEvidence,
+    );
     const { baseUrl, apiKey, gatewayHeaders } = await this.resolveProviderConfig(
       candidate.provider,
     );
@@ -4230,7 +4237,11 @@ export class ChatExecutionManager implements OnModuleInit {
       startTime: Date.now(),
       timeoutMs: AppConfig.get().OLLAMA_GENERATE_TIMEOUT_MS,
     });
-    return this.settleInternalGenerate(args, prepared.hold, parsed);
+    return this.settleInternalGenerate(
+      args,
+      prepared.hold,
+      internalGenerateWithinAnswerBudget(parsed, prepared),
+    );
   }
 
   /**
@@ -4262,7 +4273,11 @@ export class ChatExecutionManager implements OnModuleInit {
           timeoutMs: INTERNAL_GENERATE_BUFFERED_MAX_MS,
           clientSignal: options.signal,
         });
-    return this.settleInternalGenerate(args, prepared.hold, response);
+    return this.settleInternalGenerate(
+      args,
+      prepared.hold,
+      internalGenerateWithinAnswerBudget(response, prepared),
+    );
   }
 
   // Surfaces with no model check upstream pass chat's own send gate before any money is held; a quota-only
@@ -4324,11 +4339,14 @@ export class ChatExecutionManager implements OnModuleInit {
       maxTokens ??
       computeDefaultMaxTokensForProvider(provider, estimateTokensFromText(promptTextForEstimate));
     const requestedMaxTokens = Math.min(effectiveMaxTokens, HARD_MAX_OUTPUT_TOKENS);
-    const reasoningEffort = internalGenerateReasoningEffort(args);
+    const thinkingSetting = internalGenerateThinking(args);
     const hold = await this.reserveInternalHold(args, promptTokens, requestedMaxTokens);
     return {
       hold,
-      ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
+      ...(thinkingSetting.reasoningEffort === undefined
+        ? {}
+        : { reasoningEffort: thinkingSetting.reasoningEffort }),
+      thinkingRoomTokens: thinkingSetting.extraOutputTokens,
       provider,
       model,
       // Cloud Ollama (and any other provider routed through the OLLAMA
@@ -4416,7 +4434,7 @@ export class ChatExecutionManager implements OnModuleInit {
       ...(prepared.reasoningEffort === undefined
         ? {}
         : { reasoning_effort: prepared.reasoningEffort }),
-      ...this.outputCapField(model, cappedMaxTokens),
+      ...this.outputCapField(model, internalGenerateMaxTokensWithRoom(prepared)),
     };
   }
 
@@ -4510,7 +4528,15 @@ export class ChatExecutionManager implements OnModuleInit {
       durationMs: response.latencyMs,
       clamped: hold.clamped,
       ...(settledCost === undefined ? {} : { costMicroUsd: settledCost }),
-      ...(args.platformPaid === true ? { platformPaid: true as const } : {}),
+      // The caller pays the provider, so it is told every billed token, hidden thinking included.
+      ...(args.platformPaid === true
+        ? {
+            platformPaid: true as const,
+            ...(response.unreportedOutputTokens === undefined
+              ? {}
+              : { unreportedOutputTokens: response.unreportedOutputTokens }),
+          }
+        : {}),
     };
   }
 
@@ -5350,7 +5376,7 @@ export class ChatExecutionManager implements OnModuleInit {
       startTime,
       generateTimeoutMs: config.OLLAMA_GENERATE_TIMEOUT_MS,
       crawlRetrieval: args.crawlRetrieval,
-      storedMessages: args.context.threadMessages,
+      context: args.context,
     });
     // At either cap with pending tool_calls, one final POST with NO `tools` makes
     // the model answer from the evidence already gathered.
@@ -5409,7 +5435,7 @@ export class ChatExecutionManager implements OnModuleInit {
     usageRunId: string;
     promptText: string;
     crawlRetrieval?: CrawlRetrievalContext;
-    storedMessages: readonly ResearchAddressMessage[]; // prove what `web_fetch` may read
+    context: AssembledContext; // proves what `web_fetch` may read and vets every web call
     holdLedger: ToolLoopHoldLedger;
     stopSignal?: AbortSignal | undefined;
   }): Promise<ToolLoopOutcome> {
@@ -5418,6 +5444,8 @@ export class ChatExecutionManager implements OnModuleInit {
     let iteration = 0;
     let capReached = false;
     let lastData: OllamaChatResponse | undefined;
+    // One allowance of web calls for the whole answer, whatever its turns ask (ADR-244 amendment).
+    const webBudget: ToolLoopWebBudget = { searches: 0, fetches: 0 };
     while (iteration < args.maxIterations && !isAbortedSignal(args.stopSignal)) {
       iteration += 1;
       if (this.toolLoopTimedOut(args.startTime, iteration, args.totalTimeoutMs)) {
@@ -5458,7 +5486,8 @@ export class ChatExecutionManager implements OnModuleInit {
         userId: args.userId,
         usageRunId: args.usageRunId,
         crawlRetrieval: args.crawlRetrieval,
-        storedMessages: args.storedMessages,
+        context: args.context,
+        webBudget,
         stopSignal: args.stopSignal,
       });
     }
@@ -5762,7 +5791,8 @@ export class ChatExecutionManager implements OnModuleInit {
     userId: string;
     usageRunId: string;
     crawlRetrieval?: CrawlRetrievalContext;
-    storedMessages: readonly ResearchAddressMessage[];
+    context: AssembledContext;
+    webBudget: ToolLoopWebBudget;
     stopSignal?: AbortSignal | undefined;
   }): Promise<void> {
     const { messages, turns, turnContent, toolCalls } = args;
@@ -5770,11 +5800,18 @@ export class ChatExecutionManager implements OnModuleInit {
     const provenAddresses = buildResearchAddressIndex(
       toolLoopProvenance({
         wireMessages: messages,
-        storedMessages: args.storedMessages,
+        storedMessages: args.context.threadMessages,
         crawlPages: args.crawlRetrieval?.pages,
         siteUrl: AppConfig.get().PUBLIC_SITE_URL,
       }),
     );
+    const webGate: ToolLoopWebGate = {
+      budget: args.webBudget,
+      context: args.context,
+      toolSources: messages
+        .filter((message) => message.role === 'tool')
+        .map((message) => message.content),
+    };
     messages.push({ role: 'assistant', content: turnContent, tool_calls: toolCalls });
     const toolResults = await this.executeToolCalls({
       toolCalls,
@@ -5789,6 +5826,7 @@ export class ChatExecutionManager implements OnModuleInit {
       usageRunId: args.usageRunId,
       crawlRetrieval: args.crawlRetrieval,
       provenAddresses,
+      webGate,
       stopSignal: args.stopSignal,
     });
     for (const entry of toolResults) {
@@ -5879,6 +5917,28 @@ export class ChatExecutionManager implements OnModuleInit {
   }
 
   /**
+   * A model's own web call, once the turn may use the web at all and it passes the same vetting and allowance every
+   * other model-written query does (ADR-244 amendment). Any other tool name keeps its own answer.
+   */
+  private async admitModelWebCall(
+    call: OllamaCloudToolCall,
+    toolName: string,
+    userId: string,
+    gate: ToolLoopWebGate,
+  ): Promise<OllamaCloudToolCall> {
+    if (toolName !== TOOL_WEB_SEARCH && toolName !== TOOL_WEB_FETCH) {
+      return call;
+    }
+    if (
+      currentLocalOnlyTurn() !== undefined ||
+      !(await this.accessControlService.hasResearchAccess(userId))
+    ) {
+      throw new BusinessException(MODEL_TOOL_WEB_OFF_MESSAGE, 'OLLAMA_TOOL_CALL_FAILED');
+    }
+    return admitToolLoopWebCall(call, gate);
+  }
+
+  /**
    * Resolves one call's result text: `get_crawled_page` from memory (no
    * network, no feature-usage record — the crawl that produced this content
    * was already metered when it ran), everything else via
@@ -5900,6 +5960,7 @@ export class ChatExecutionManager implements OnModuleInit {
       iteration: number;
       crawlRetrieval?: CrawlRetrievalContext;
       provenAddresses: ResearchAddressIndex;
+      webGate: ToolLoopWebGate;
       stopSignal?: AbortSignal | undefined;
     },
   ): Promise<string> {
@@ -5910,7 +5971,10 @@ export class ChatExecutionManager implements OnModuleInit {
     }
     if (toolName === TOOL_WEB_FETCH) {
       assertProvenFetchAddress(call, args.provenAddresses);
-      return executeResearchWebFetch(call, {
+    }
+    const admitted = await this.admitModelWebCall(call, toolName, args.userId, args.webGate);
+    if (toolName === TOOL_WEB_FETCH) {
+      return executeResearchWebFetch(admitted, {
         userId: args.userId,
         onDispatch: async () =>
           this.accessControlService.recordFeatureUsage(
@@ -5935,7 +5999,7 @@ export class ChatExecutionManager implements OnModuleInit {
     if (toolName === TOOL_WEB_SEARCH) {
       // The platform's configured providers, all in parallel (ADR-212). The hosted
       // Ollama search is only the fallback inside; usage is recorded once either way.
-      return executeResearchWebSearch(call, {
+      return executeResearchWebSearch(admitted, {
         userId: args.userId,
         onDispatch: recordUsage,
         hosted,
@@ -5964,6 +6028,7 @@ export class ChatExecutionManager implements OnModuleInit {
     usageRunId: string;
     crawlRetrieval?: CrawlRetrievalContext;
     provenAddresses: ResearchAddressIndex;
+    webGate: ToolLoopWebGate;
     stopSignal?: AbortSignal | undefined;
   }): Promise<
     Array<{ toolCallId: string; result: string; transcriptTurn: OllamaToolTranscriptTurn }>
@@ -5986,6 +6051,7 @@ export class ChatExecutionManager implements OnModuleInit {
       usageRunId: string;
       crawlRetrieval?: CrawlRetrievalContext;
       provenAddresses: ResearchAddressIndex;
+      webGate: ToolLoopWebGate;
       stopSignal?: AbortSignal | undefined;
     },
   ): Promise<{ toolCallId: string; result: string; transcriptTurn: OllamaToolTranscriptTurn }> {

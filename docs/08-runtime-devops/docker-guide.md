@@ -78,7 +78,10 @@ heartbeat-file healthcheck. It reaches keys and billing only through live-servic
 ([ADR-237](../13-adr/adr-237-highlight-studio.md)). Only `api` and `all` run migrations and seeds (the live entrypoints). Both live
 images carry fontconfig and the Noto fonts for captions in all 13 UI languages, and their builds fail
 unless ffmpeg has libx264, AAC, `ass`, `scdet`, `ebur128`, `silencedetect`, `loudnorm`, `boxblur`, `overlay` and
-`thumbnail`. Operations:
+`thumbnail`. Both live images also bake in the word-timing model
+(`/opt/claw-models/highlight-word-timing/model.onnx`, wav2vec2-base-960h int8, 95 MB, Apache-2.0), downloaded from
+one pinned Hugging Face revision and checked against its SHA-256 (ADR-247); the production build keeps only the Linux
+`onnxruntime-node` libraries. Operations:
 [runbook-highlight-worker](../11-runbooks/runbook-highlight-worker.md).
 
 **Networks of the Highlight worker (production only).** The worker decodes untrusted media, so it is never on

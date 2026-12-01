@@ -32,6 +32,8 @@ export const LEVEL_PAGES_MAX = EVIDENCE_MAX_ITEMS;
 export const LEVEL_COUNT = 6;
 
 export const MONTHLY_DEEP_RUNS_MAX = 10_000;
+/** Minutes of linked media per user per month (ADR-251): a typing guard, about a week of audio. */
+export const MONTHLY_MEDIA_MINUTES_MAX = 10_000;
 /** $1,000,000 in micro-USD: a typing guard, far above any real budget. */
 export const MONTHLY_BUDGET_MICRO_USD_MAX = 1_000_000_000_000;
 /** $10 per call in micro-USD. */
@@ -53,12 +55,48 @@ export const NO_UNIT_COSTS: UnitCosts = {
  */
 export const PLAN_LIMIT_SEED: readonly PlanLimit[] = [
   // Free keeps the depth it had before this release: a lower one needs the owner's approval.
-  { planSlug: 'free', maxDepth: 3, monthlyDeepRuns: 0, monthlyBudgetMicroUsd: null },
-  { planSlug: 'starter', maxDepth: 3, monthlyDeepRuns: 0, monthlyBudgetMicroUsd: null },
-  { planSlug: 'plus', maxDepth: 4, monthlyDeepRuns: 20, monthlyBudgetMicroUsd: null },
-  { planSlug: 'pro', maxDepth: 4, monthlyDeepRuns: 40, monthlyBudgetMicroUsd: null },
-  { planSlug: 'team', maxDepth: 5, monthlyDeepRuns: 60, monthlyBudgetMicroUsd: null },
-  { planSlug: 'scale', maxDepth: 5, monthlyDeepRuns: 100, monthlyBudgetMicroUsd: null },
+  {
+    planSlug: 'free',
+    maxDepth: 3,
+    monthlyDeepRuns: 0,
+    monthlyBudgetMicroUsd: null,
+    monthlyMediaMinutes: 0,
+  },
+  {
+    planSlug: 'starter',
+    maxDepth: 3,
+    monthlyDeepRuns: 0,
+    monthlyBudgetMicroUsd: null,
+    monthlyMediaMinutes: 10,
+  },
+  {
+    planSlug: 'plus',
+    maxDepth: 4,
+    monthlyDeepRuns: 20,
+    monthlyBudgetMicroUsd: null,
+    monthlyMediaMinutes: 30,
+  },
+  {
+    planSlug: 'pro',
+    maxDepth: 4,
+    monthlyDeepRuns: 40,
+    monthlyBudgetMicroUsd: null,
+    monthlyMediaMinutes: 60,
+  },
+  {
+    planSlug: 'team',
+    maxDepth: 5,
+    monthlyDeepRuns: 60,
+    monthlyBudgetMicroUsd: null,
+    monthlyMediaMinutes: 90,
+  },
+  {
+    planSlug: 'scale',
+    maxDepth: 5,
+    monthlyDeepRuns: 100,
+    monthlyBudgetMicroUsd: null,
+    monthlyMediaMinutes: 120,
+  },
 ];
 
 /** The admin's settings are re-read at most this often; a save clears the cache at once. */

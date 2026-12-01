@@ -88,7 +88,7 @@ const toolTurn = (content: string, withToolCall: boolean): unknown => ({
       ? {
           role: 'assistant',
           content,
-          tool_calls: [{ function: { name: 'web_search', arguments: { query: 'x' } } }],
+          tool_calls: [{ function: { name: 'web_search', arguments: { query: 'react 19' } } }],
         }
       : { role: 'assistant', content },
     done: true,

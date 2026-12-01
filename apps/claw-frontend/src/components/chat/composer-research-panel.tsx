@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 
+import { DeepResearchComposerLink } from '@/components/research/deep/deep-research-composer-link';
 import { Button } from '@/components/ui/button';
 import {
   COMPOSER_PLUS_ITEM_ATTRIBUTE,
@@ -116,6 +117,7 @@ export function ComposerResearchPanel({
           ))}
         </div>
       )}
+      <DeepResearchComposerLink />
     </div>
   );
 }

@@ -72,3 +72,14 @@ body read with the signal's reason, closes the socket when a body is cancelled, 
 
 The metadata table also holds the AWS ECS and EKS credential addresses (`169.254.170.2`, `169.254.170.23`,
 `fd00:ec2::23`) and Google's IPv6 metadata address (`fd20:ce::254`), so `allowPrivate` never admits them.
+
+## gemini-thinking (ADR-250 amendment, 2026-12-01)
+
+The one table for Gemini's hidden thinking, used by chat-service (Highlight picks) and live-service (platform calls).
+
+- `geminiThinkingSetting(connector, model)`: `{ reasoningEffort?, extraOutputTokens }`. Only the `GEMINI` connector;
+  nothing for lite models. A Pro model cannot be turned off and gets `GEMINI_PRO_THINKING_ROOM_TOKENS` (2,048) to add
+  to `max_tokens`. Probe a new Gemini model before it gets `minimal` (3.7 and 3.8 Flash refuse it with a 400).
+- `unreportedOutputTokens(body)`: `total_tokens - prompt_tokens - completion_tokens`, never below 0. Gemini reports
+  its thinking only in the total. A provider that already counts reasoning in completion gives 0, so
+  `completion + unreported` counts each billed token once.

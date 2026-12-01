@@ -267,6 +267,20 @@ paid model, rule 1 applies to it like anything else.
     those costs on the success AND the error body. A refusal that repeats for the same input gets a permanent
     status and code, and no caller retries it (`transcription-unusable-cost.spec.ts`,
     `highlight-speech-cost.spec.ts`, ADR-221 addendum 2026-12-01).
+28. **A platform-paid call counts every billed output token, once.** Billed output is the reported completion plus
+    `unreportedOutputTokens` (Gemini states its hidden thinking only in `total_tokens`). Any hop between the provider
+    and the ledger carries that number, and a reply that was all thinking is priced, never "unknown". Send Gemini
+    calls the shared `geminiThinkingSetting` (`@claw/shared-utilities`), never a second table; probe a new model
+    before it gets a setting. This is platform accounting: it never raises a user's hold or charge
+    (`gemini-thinking.utility.spec.ts`, `highlight-thinking-cost.spec.ts`, `live-model-thinking-cost.spec.ts`,
+    `internal-generate-caller-settlement.spec.ts`, ADR-250 amendment 2026-12-01).
+29. **A sent call with no outcome is accounted once too.** A caller never gives up before the service that talks to
+    the provider: it states its patience, and that service ends the provider call inside it. Whoever can read the
+    reply books it; a reply that is never written is booked by the service that made the call. A timeout, an abort or
+    a connection lost after sending is a bounded estimate (the most the call could have cost) flagged `estimated`,
+    counted in platform budgets and never charged to a user; an error status or a failed connect records nothing
+    (`transcription-unusable-cost.spec.ts`, `transcribe-caller.utility.spec.ts`,
+    `highlight-speech-unanswered.spec.ts`, `transcript.manager.spec.ts`).
 
 ## Prohibited patterns
 

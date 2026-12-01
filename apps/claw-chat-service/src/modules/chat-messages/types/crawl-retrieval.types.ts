@@ -7,6 +7,8 @@ export type CrawlRetrievalPage = {
   url: string;
   title: string | null;
   content: string;
+  /** The `n` of this page among the turn's numbered sources; absent when it is not one of them. */
+  citationNumber?: number;
 };
 
 // Present on `ExecutionOptions` only when the triggering message's research

@@ -7,7 +7,11 @@ import { LiveStreamEventType } from '../../../common/enums/live-stream-event-typ
 import { resolveSpokenLanguage } from '../../../common/utilities/language.utility';
 import { LiveFeedEventKind, LivePipelineStage } from '../../../generated/prisma';
 import { TranscriptionAdapter } from '../adapters/transcription.adapter';
-import { STT_FAILED_COST_PREFIX, SUMMARY_WINDOW_MS } from '../constants/processing.constants';
+import {
+  STT_COST_PREFIX,
+  STT_FAILED_COST_PREFIX,
+  SUMMARY_WINDOW_MS,
+} from '../constants/processing.constants';
 import { ProcessingRunRepository } from '../repositories/processing-run.repository';
 import { FencedRunWriter } from '../services/fenced-run-writer.service';
 import { RunEventEmitter } from '../services/run-event-emitter.service';
@@ -25,9 +29,10 @@ import { recordProviderCost } from '../utilities/provider-cost.utility';
 
 /**
  * One 6 s chunk → STT → a fenced LiveTranscriptSegment (seq from the run's counter) +
- * its provider cost + a CAPTION event. No speech is a silence; an STT failure after
- * retries is a GAP marker. Text is never invented. A call that was billed and gave nothing is
- * booked as its own failed cost row.
+ * a CAPTION event. No speech is a silence; an STT failure after retries is a GAP marker. Text is
+ * never invented. Every cost is booked when the reply arrives, outside the fence: a worker that
+ * loses its lease before it commits was billed all the same. A call that was billed, or may have
+ * been, and gave nothing is its own failed cost row.
  */
 @Injectable()
 export class TranscriptManager {
@@ -56,15 +61,24 @@ export class TranscriptManager {
       await this.commitGap(context, chunk);
       return { outcome: LiveChunkOutcome.GAP, line: null };
     }
+    // Booked before anything that can fail or be fenced. The key names this reply, not the chunk:
+    // two workers that both heard it paid twice. The commit writes the same key again, in case.
+    const cost = this.costInput(
+      `${STT_COST_PREFIX}:${runId}:c${String(chunk.startAt)}:${randomUUID()}`,
+      runId,
+      reply,
+      chunk,
+    );
+    await this.book(runId, [cost]);
     memory.processedMs += chunk.endAt - chunk.startAt;
     const text = reply.text.trim();
     if (reply.noSpeech || text === '') {
-      await this.commitSilence(context, chunk, reply);
+      await this.commitSilence(context, chunk, cost);
       return { outcome: LiveChunkOutcome.SILENCE, line: null };
     }
     const language = resolveSpokenLanguage(reply.language, text, memory.spokenLanguage);
     if (language !== null) memory.spokenLanguage = language;
-    const line = await this.commitSegment(context, chunk, { ...reply, language }, text);
+    const line = await this.commitSegment(context, chunk, { ...reply, language }, text, cost);
     this.remember(memory, line);
     await this.events.emit([
       {
@@ -90,24 +104,30 @@ export class TranscriptManager {
     chunk: AudioChunk,
     failedAttempts: readonly TranscribeFailedAttempt[],
   ): Promise<void> {
-    if (failedAttempts.length === 0) return;
+    await this.book(
+      runId,
+      failedAttempts.map((attempt) => ({
+        idempotencyKey: `${STT_FAILED_COST_PREFIX}:${runId}:${String(chunk.startAt)}:${randomUUID()}`,
+        runId,
+        stage: LivePipelineStage.STT,
+        provider: attempt.provider,
+        model: attempt.model,
+        units: Math.round(attempt.durationSeconds),
+        costMicroUsd: attempt.costMicroUsd,
+        succeeded: false,
+        estimated: attempt.estimated ?? false,
+      })),
+    );
+  }
+
+  private async book(runId: string, costs: readonly ProviderCostInput[]): Promise<void> {
+    if (costs.length === 0) return;
     try {
-      await this.runs.recordProviderCosts(
-        failedAttempts.map((attempt) => ({
-          idempotencyKey: `${STT_FAILED_COST_PREFIX}:${runId}:${String(chunk.startAt)}:${randomUUID()}`,
-          runId,
-          stage: LivePipelineStage.STT,
-          provider: attempt.provider,
-          model: attempt.model,
-          units: Math.round(attempt.durationSeconds),
-          costMicroUsd: attempt.costMicroUsd,
-          succeeded: false,
-        })),
-      );
+      await this.runs.recordProviderCosts(costs);
     } catch {
-      const spent = failedAttempts.reduce((sum, attempt) => sum + attempt.costMicroUsd, 0);
+      const spent = costs.reduce((sum, cost) => sum + (cost.costMicroUsd ?? 0), 0);
       this.logger.error(
-        `failed speech calls not booked runId=${runId} n=${String(failedAttempts.length)} costMicroUsd=${String(spent)}`,
+        `speech calls not booked runId=${runId} n=${String(costs.length)} costMicroUsd=${String(spent)}`,
       );
     }
   }
@@ -117,6 +137,7 @@ export class TranscriptManager {
     chunk: AudioChunk,
     reply: TranscribeReply,
     text: string,
+    cost: ProviderCostInput,
   ): Promise<TranscriptLine> {
     const runId = context.lease.runId;
     return this.writer.commit(context.lease, async (tx) => {
@@ -138,10 +159,7 @@ export class TranscriptManager {
         },
         select: { id: true },
       });
-      await recordProviderCost(
-        tx,
-        this.costInput(`stt:${runId}:${String(seq)}`, runId, reply, chunk),
-      );
+      await recordProviderCost(tx, cost);
       return {
         id: segment.id,
         seq,
@@ -156,7 +174,7 @@ export class TranscriptManager {
   private async commitSilence(
     context: WorkerContext,
     chunk: AudioChunk,
-    reply: TranscribeReply,
+    cost: ProviderCostInput,
   ): Promise<void> {
     const runId = context.lease.runId;
     await this.writer.commit(context.lease, async (tx) => {
@@ -164,10 +182,7 @@ export class TranscriptManager {
         where: { id: runId },
         data: { checkpointAt: BigInt(chunk.endAt) },
       });
-      await recordProviderCost(
-        tx,
-        this.costInput(`stt:${runId}:t${String(chunk.startAt)}`, runId, reply, chunk),
-      );
+      await recordProviderCost(tx, cost);
     });
   }
 
@@ -199,7 +214,7 @@ export class TranscriptManager {
     chunk: AudioChunk,
   ): ProviderCostInput {
     return {
-      // Caption latency: from the end of the speech (media wall clock) to this commit.
+      // Caption latency: from the end of the speech (media wall clock) to the speech reply.
       latencyMs: Math.max(0, Date.now() - chunk.endAt),
       idempotencyKey,
       runId,
@@ -209,6 +224,7 @@ export class TranscriptManager {
       units: Math.round(reply.durationSeconds),
       costMicroUsd: reply.costMicroUsd,
       succeeded: true,
+      estimated: false,
     };
   }
 

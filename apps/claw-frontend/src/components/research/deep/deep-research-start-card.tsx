@@ -1,0 +1,129 @@
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  DEEP_RESEARCH_QUERIES_MIN,
+  DEEP_RESEARCH_TOPIC_MAX,
+} from '@/constants/deep-research.constants';
+import type { DeepResearchStartCardProps } from '@/types/deep-research.types';
+import { formatEstimatedUsd } from '@/utilities/research-governance.utility';
+import { textFieldDirection } from '@/utilities/text-direction.utility';
+
+/** The start form, with what the job may spend and who pays shown before it starts. */
+export function DeepResearchStartCard({
+  t,
+  locale,
+  eligibility,
+  form,
+}: DeepResearchStartCardProps): React.ReactElement {
+  const caps = eligibility.caps;
+  return (
+    <Card data-testid="deep-research-start">
+      <CardHeader>
+        <CardTitle>{t('deepResearch.form.title')}</CardTitle>
+        <CardDescription>{t('deepResearch.cost.who')}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            form.submit();
+          }}
+        >
+          <label htmlFor="deep-topic" className="flex flex-col gap-1 text-sm font-medium">
+            {t('deepResearch.form.topic')}
+            <Textarea
+              id="deep-topic"
+              name="deep-topic"
+              rows={2}
+              maxLength={DEEP_RESEARCH_TOPIC_MAX}
+              dir={textFieldDirection(form.draft.topic)}
+              value={form.draft.topic}
+              placeholder={t('deepResearch.form.topicPlaceholder')}
+              onChange={(event) => form.change({ topic: event.target.value })}
+            />
+          </label>
+          <label htmlFor="deep-questions" className="flex flex-col gap-1 text-sm font-medium">
+            {t('deepResearch.form.questions')}
+            <Textarea
+              id="deep-questions"
+              name="deep-questions"
+              rows={3}
+              dir={textFieldDirection(form.draft.questions)}
+              value={form.draft.questions}
+              onChange={(event) => form.change({ questions: event.target.value })}
+            />
+            <span className="text-muted-foreground text-xs font-normal">
+              {t('deepResearch.form.questionsHint')}
+            </span>
+          </label>
+          {caps === null ? null : (
+            <div className="flex flex-col gap-1">
+              <label htmlFor="deep-max-queries" className="text-sm font-medium">
+                {t('deepResearch.form.maxQueries', { max: caps.maxQueries })}
+              </label>
+              <Input
+                id="deep-max-queries"
+                name="deep-max-queries"
+                type="number"
+                dir="ltr"
+                className="max-w-40"
+                min={DEEP_RESEARCH_QUERIES_MIN}
+                max={caps.maxQueries}
+                placeholder={String(caps.maxQueries)}
+                value={form.draft.maxQueries}
+                onChange={(event) => form.change({ maxQueries: event.target.value })}
+              />
+              <p className="text-muted-foreground text-xs">
+                {t('deepResearch.cost.limits', {
+                  queries: caps.maxQueries,
+                  pages: caps.maxPages,
+                  minutes: caps.maxMinutes,
+                })}
+              </p>
+              <p className="text-muted-foreground text-xs">
+                {eligibility.pricesSet
+                  ? t('deepResearch.cost.estimate', {
+                      amount: formatEstimatedUsd(eligibility.estimatedMaxCostMicroUsd, locale),
+                    })
+                  : t('deepResearch.cost.noPrices')}
+              </p>
+              {eligibility.monthlyJobs === null ? null : (
+                <p className="text-muted-foreground text-xs">
+                  {t('deepResearch.cost.usedThisMonth', {
+                    used: eligibility.jobsUsedThisMonth,
+                    monthly: eligibility.monthlyJobs,
+                  })}
+                </p>
+              )}
+            </div>
+          )}
+          <label htmlFor="deep-consent" className="flex items-start gap-2 text-sm">
+            <Checkbox
+              id="deep-consent"
+              checked={form.draft.consent}
+              onCheckedChange={(checked) => form.change({ consent: checked === true })}
+            />
+            <span>{t('deepResearch.form.consent')}</span>
+          </label>
+          {form.errorKey === null ? null : (
+            <p role="alert" className="text-destructive text-sm" data-testid="deep-start-error">
+              {t(form.errorKey)}
+            </p>
+          )}
+          <Button
+            type="submit"
+            data-testid="deep-start-submit"
+            className="self-start"
+            disabled={!form.canSubmit}
+          >
+            {form.isStarting ? t('deepResearch.form.starting') : t('deepResearch.form.start')}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}

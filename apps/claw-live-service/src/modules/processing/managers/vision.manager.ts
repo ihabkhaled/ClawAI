@@ -27,6 +27,7 @@ import { FencedRunWriter } from '../services/fenced-run-writer.service';
 import { RunEventEmitter } from '../services/run-event-emitter.service';
 import type { ModelReply, RunMemory, WorkerContext } from '../types/processing.types';
 import { extractJsonObject } from '../utilities/json-reply.utility';
+import { failedModelReply } from '../utilities/failed-model-reply.utility';
 import { recordProviderCost } from '../utilities/provider-cost.utility';
 import { meanAbsoluteDifference } from '../utilities/thumbnail-diff.utility';
 
@@ -104,8 +105,8 @@ export class VisionManager {
         maxTokens: VISION_MAX_OUTPUT_TOKENS,
         imageJpegBase64: jpeg.toString('base64'),
       });
-    } catch {
-      reply = { content: '', connector: 'none', model: 'none', latencyMs: 0 };
+    } catch (error: unknown) {
+      reply = failedModelReply(error);
     }
     const parsed = visionReplySchema.safeParse(extractJsonObject(reply.content));
     const description = parsed.success && parsed.data.visible ? parsed.data.description : '';
@@ -119,6 +120,7 @@ export class VisionManager {
         provider: reply.connector,
         model: reply.model,
         units: 1,
+        costMicroUsd: reply.costMicroUsd,
         latencyMs: reply.latencyMs,
         succeeded: parsed.success,
       });

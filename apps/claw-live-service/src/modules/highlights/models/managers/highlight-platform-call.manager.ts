@@ -22,7 +22,10 @@ import {
 import { parseHighlightReply } from '../utilities/highlight-model-reply.utility';
 import { assertHighlightModelRequest } from '../utilities/highlight-model-request.utility';
 import { highlightPlatformReservationMicroUsd } from '../utilities/highlight-platform-reservation.utility';
-import { highlightProviderCostMicroUsd } from '../utilities/highlight-provider-cost.utility';
+import {
+  highlightBilledOutputTokens,
+  highlightProviderCostMicroUsd,
+} from '../utilities/highlight-provider-cost.utility';
 import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
 import { HIGHLIGHT_CALL_PRICING_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import type { HighlightCallPricingPort } from '../../contracts/ports/highlight-call-pricing.port';
@@ -59,7 +62,10 @@ export class HighlightPlatformCallManager {
       const idempotencyKey = `${request.requestId}:${randomUUID()}`;
       const reserved = await this.budget.reserve({
         bucket,
-        reservedMicroUsd: highlightPlatformReservationMicroUsd(this.pricing, rate, request),
+        reservedMicroUsd: highlightPlatformReservationMicroUsd(this.pricing, rate, request, {
+          provider: ref.connector,
+          model: ref.model,
+        }),
         row: {
           idempotencyKey,
           jobId: request.jobId,
@@ -121,7 +127,7 @@ export class HighlightPlatformCallManager {
     return this.budget.settle(idempotencyKey, {
       costMicroUsd,
       inputTokens: answered?.inputTokens ?? null,
-      outputTokens: answered?.outputTokens ?? null,
+      outputTokens: answered === null ? null : highlightBilledOutputTokens(answered),
       latencyMs,
       succeeded: answered !== null,
     });

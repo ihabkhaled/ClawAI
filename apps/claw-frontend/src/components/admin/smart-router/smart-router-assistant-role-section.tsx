@@ -26,6 +26,7 @@ export function SmartRouterAssistantRoleSection({
   descriptionKey,
   emptyKey,
   asksAllInParallel = false,
+  providers,
   t,
 }: SmartRouterAssistantRoleSectionProps): React.ReactElement {
   const { entries, isLoading, isError, error, replace, isReplacePending } =
@@ -115,6 +116,7 @@ export function SmartRouterAssistantRoleSection({
       )}
 
       <SmartRouterAssistantAddForm
+        providers={providers}
         isPending={isReplacePending}
         onAdd={(input) => replace([...entries.map(toInput), input])}
         t={t}

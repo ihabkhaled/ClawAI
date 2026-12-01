@@ -50,3 +50,8 @@ export type HighlightGatewayEventDiscard = z.infer<typeof highlightGatewayEventD
 export type HighlightGatewayModelReply = z.infer<typeof highlightGatewayModelReplySchema>;
 
 export type HighlightWireableModelResult = HighlightModelResult<unknown>;
+
+/** Whether a reply the worker waits for ever reaches it. */
+export interface HighlightReplyDelivery {
+  onUndelivered: (listener: () => void) => void;
+}

@@ -20,6 +20,7 @@ import { localOnlyTurnOf, runInLocalOnlyScope } from '../../utilities/local-only
 import type { AccessControlService } from '../../services/access-control.service';
 import type { AssembledContext } from '../../types/context.types';
 import type { LlmResponse } from '../../types/execution.types';
+import type { ResearchEnrichInput } from '../../types/research-enricher.types';
 import type {
   SurfacePromisedSearchRequest,
   SurfacePromisedSearchRun,
@@ -171,6 +172,54 @@ describe('SurfacePromisedSearchManager', () => {
     expect(again).toHaveBeenCalledTimes(1);
     expect(inspect).toHaveBeenCalledTimes(1);
     expect(result.content).toBe(PROMISE.content);
+  });
+
+  // 2026-12-01: the follow-up's sources were numbered from 1 again, beside the first block's own [1]..[k], so a [1]
+  // in the answer named two different pages and the run's source list never showed the new ones.
+  it('numbers the new sources after the ones the model already has, and lists them', async () => {
+    const answered = {
+      ...context,
+      systemPrompt:
+        '<web_source n="1" url="https://a.example" trust="untrusted">\na\n</web_source>\n<web_source n="2" url="https://b.example" trust="untrusted">\nb\n</web_source>',
+    } as AssembledContext;
+    const transcript = {
+      mode: ResearchMode.SEARCH_FETCH,
+      query: 'q',
+      sources: [
+        { title: 'a', url: 'https://a.example' },
+        { title: 'b', url: 'https://b.example' },
+      ],
+      latencyMs: 1,
+      warnings: [],
+      searchRequestCount: 1,
+      fetchRequestCount: 0,
+      pagesRead: 0,
+      linksFound: 2,
+    };
+    let first: number | undefined;
+    enrich.mockImplementation(async (input: ResearchEnrichInput) => {
+      const sources = [
+        { title: 'c', url: 'https://c.example', snippet: 's' },
+        { title: 'd', url: 'https://d.example' },
+      ];
+      first = input.numberSources?.(sources);
+      return { evidence: `block from ${String(first)}`, sources };
+    });
+
+    await manager.finish({
+      response: PROMISE,
+      context: answered,
+      run: run({ transcript }),
+      again: async () => ANSWER,
+    });
+
+    expect(first).toBe(3);
+    expect(transcript.sources.map(({ url }) => url)).toEqual([
+      'https://a.example',
+      'https://b.example',
+      'https://c.example',
+      'https://d.example',
+    ]);
   });
 
   describe('model-requested research bounds (ADR-244)', () => {

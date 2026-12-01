@@ -7,4 +7,6 @@ export type ResearchQueryProof = {
   ownerTexts: readonly string[];
   /** Text the owner did not type (evidence, assistant turns, attached files): a query copied from it is refused. */
   evidenceItems: readonly string[];
+  /** The shared chat's attached files: no long run of one may leave in a query, whatever is added around it. */
+  privateTexts: readonly string[];
 };

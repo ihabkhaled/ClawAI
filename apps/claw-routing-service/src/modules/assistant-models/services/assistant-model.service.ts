@@ -5,6 +5,7 @@ import {
   ASSISTANT_MODEL_SEED_NAME,
 } from '../constants/assistant-model-seed.constants';
 import { AssistantModelRepository } from '../repositories/assistant-model.repository';
+import { assertDialableProviders } from '../utilities/assistant-role-provider.utility';
 import type {
   AssistantModelCandidate,
   AssistantModelInput,
@@ -60,6 +61,7 @@ export class AssistantModelService implements OnModuleInit {
     role: AssistantModelRole,
     entries: readonly AssistantModelInput[],
   ): Promise<AssistantModelRecord[]> {
+    assertDialableProviders(role, entries);
     await this.repository.replaceRole(role, entries);
     return this.repository.findByRole(role);
   }

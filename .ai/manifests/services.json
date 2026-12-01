@@ -157,7 +157,7 @@
         "MessageAttachment",
         "PromptTemplate"
       ],
-      "testFiles": 434,
+      "testFiles": 437,
       "testRunner": "vitest"
     },
     {
@@ -234,7 +234,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-file-service",
-      "endpointCount": 37,
+      "endpointCount": 39,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -253,7 +253,7 @@
         "PublishedArtifact",
         "TranscriptionPlatformCost"
       ],
-      "testFiles": 104,
+      "testFiles": 109,
       "testRunner": "vitest"
     },
     {
@@ -361,7 +361,7 @@
         "LiveUsageMonth",
         "LiveViewerSession"
       ],
-      "testFiles": 216,
+      "testFiles": 224,
       "testRunner": "vitest"
     },
     {
@@ -538,7 +538,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-research-service",
-      "endpointCount": 40,
+      "endpointCount": 50,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -560,6 +560,11 @@
         "ResearchClaimEvidence",
         "ResearchCostEntry",
         "ResearchGovernanceConfig",
+        "ResearchJob",
+        "ResearchJobConfig",
+        "ResearchJobPlanLimit",
+        "ResearchJobSource",
+        "ResearchMediaTranscription",
         "ResearchPlanLimit",
         "ResearchPlatform",
         "ResearchRun",
@@ -570,7 +575,7 @@
         "SearchProvider",
         "SearchRun"
       ],
-      "testFiles": 127,
+      "testFiles": 144,
       "testRunner": "vitest"
     },
     {
@@ -616,7 +621,7 @@
         "SeedExecution",
         "TaxonomyRole"
       ],
-      "testFiles": 148,
+      "testFiles": 149,
       "testRunner": "vitest"
     },
     {
@@ -666,7 +671,7 @@
         "ThreadModelCommunication",
         "ThreadRevisionDraft"
       ],
-      "testFiles": 112,
+      "testFiles": 113,
       "testRunner": "vitest"
     },
     {

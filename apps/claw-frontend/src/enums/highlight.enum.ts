@@ -122,6 +122,8 @@ export enum HighlightPolicySwitch {
   FEATURE_ENABLED = 'featureEnabled',
   KILL_SWITCH = 'killSwitch',
   UPLOADS_ENABLED = 'uploadsEnabled',
+  /** Added after version 1: absent in a stored policy means on. */
+  WORD_TIMING = 'wordTimingEnabled',
 }
 
 export enum HighlightPolicyChain {

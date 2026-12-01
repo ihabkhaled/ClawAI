@@ -12,6 +12,7 @@ import type {
   ModelReply,
   WorkerContext,
 } from '../types/processing.types';
+import { failedModelReply } from '../utilities/failed-model-reply.utility';
 import { recordProviderCost } from '../utilities/provider-cost.utility';
 import { sanitizeStreamText, streamDataBlock } from '../utilities/stream-prompt.utility';
 import { FencedRunWriter } from './fenced-run-writer.service';
@@ -70,8 +71,8 @@ export class LiveCouncilService {
         user: request.user,
         maxTokens: request.maxTokens ?? SUMMARY_MAX_OUTPUT_TOKENS,
       });
-    } catch {
-      const failed = { content: '', connector: 'none', model: 'none', latencyMs: 0 };
+    } catch (error: unknown) {
+      const failed = failedModelReply(error);
       await this.writer.commit(context.lease, (tx) => this.recordCost(tx, context, failed, false));
       return null;
     }
@@ -90,7 +91,7 @@ export class LiveCouncilService {
       provider: reply.connector,
       model: reply.model,
       units: reply.content.length,
-      costMicroUsd: 0,
+      costMicroUsd: reply.costMicroUsd,
       latencyMs: reply.latencyMs,
       succeeded,
     });

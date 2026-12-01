@@ -23,11 +23,35 @@ export const RESEARCH_GROUNDING_REMINDER = [
   '',
   '[Platform note, not written by the user: the web pages quoted above were',
   'already fetched for you by this platform before you were called. You are not',
-  'being asked to browse. Answer from that evidence and cite it as [n]. Do not',
-  'reply that you cannot access external websites — the access already',
-  'happened. If the evidence does not cover the question, say which part is',
-  'missing.]',
+  'being asked to browse. Answer from that evidence. After each sentence or',
+  'bullet taken from it, write the number of its source in square brackets, like',
+  '[1] or [2][3], also in a summary of one page. Use only the n numbers of those',
+  'sources and never add a number to anything they do not say. Do not reply that',
+  'you cannot access external websites — the access already happened. If the',
+  'evidence does not cover the question, say which part is missing.]',
 ].join('\n');
+
+/**
+ * The same note when the web step ran and left no source that can be cited. The cite form above told the model that
+ * pages had been fetched and to cite them, which asks for numbers and links that no source stands behind (2026-12-01).
+ */
+export const RESEARCH_GROUNDING_NO_SOURCE_REMINDER = [
+  '',
+  '[Platform note, not written by the user: the platform ran the web step for',
+  'this message and it gave no usable source. Do not reply that you cannot',
+  'access external websites. Say what could not be checked, and write no [n]',
+  'citation and no source link.]',
+].join('\n');
+
+/**
+ * Where a citation goes, said once in every evidence block. "Cite sources as [n]" alone was not enough: the 2026-12-01
+ * research evaluation found answers with no [n] at all (a forecast that named its site instead, a one-page summary).
+ */
+export const RESEARCH_CITATION_RULE =
+  'Citations are required. End every sentence or bullet that states something from a web source with that source\'s number in square brackets, like [1] or [2][5]. This also applies to a short answer and to a summary, even of a single page. The name of a website or a page title is not a citation. Use only numbers written as n="…" on a web_source block in this prompt: never invent a number, never cite a source for something it does not say, and put no number on your own knowledge. Numbers in earlier answers belong to earlier searches.';
+
+/** A citable source as it appears in a prompt: a fence with a real number (the instruction line writes n="…"). */
+export const CITABLE_SOURCE_PATTERN = /<web_source n="([1-9]\d{0,3})" /gu;
 
 /**
  * Marker used to recognise a reminder this code added.

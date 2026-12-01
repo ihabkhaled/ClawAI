@@ -11,6 +11,10 @@ export const TOOL_WEB_FETCH = 'web_fetch';
 // not from a new network call.
 export const TOOL_GET_CRAWLED_PAGE = 'get_crawled_page';
 
+/** Said with a crawled page that is not one of the turn's numbered sources, so no number is invented for it. */
+export const CRAWLED_PAGE_UNNUMBERED_NOTE =
+  'This page is not one of the numbered sources: name it by its address and give it no [n] number.';
+
 // Results a model-called web_search asks the gateway for when it names no `max_results`
 // (the tool description promises 5; merged providers return more, the budget trims).
 export const RESEARCH_TOOL_SEARCH_DEFAULT_MAX_RESULTS = 8;

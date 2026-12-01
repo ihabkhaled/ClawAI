@@ -455,6 +455,8 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     featureEnabled: 'O Estúdio de destaques está ligado',
     killSwitch: 'Parada de emergência: bloquear trabalho novo e parar os que estão rodando',
     uploadsEnabled: 'Permitir envios ao YouTube',
+    wordTimingEnabled:
+      'Marcar com exatidão o fim das frases em vídeos em inglês (usa a CPU do servidor, sem chamadas extra a fornecedores)',
     deniedPlatforms: 'Plataformas bloqueadas',
     deniedPlatformsHint: 'Nomes de plataformas separados por vírgulas.',
     plansTitle: 'Planos',

@@ -13,6 +13,8 @@ export const transcribeFailedAttemptSchema = z.object({
   outputTokens: z.number().int().min(0).nullable(),
   costMicroUsd: z.number().int().min(0),
   costKnown: z.boolean(),
+  /** The call never answered: the cost is a bound, not its usage. An older file-service sends none. */
+  estimated: z.boolean().optional(),
 });
 
 /** Optional: an older file-service sends none. A list that cannot be read never loses the reply. */
@@ -112,7 +114,20 @@ export const connectorConfigSchema = z.object({
 });
 
 export const openAiReplySchema = z.object({
-  choices: z.array(z.object({ message: z.object({ content: z.string().nullable() }) })).min(1),
+  // No `content` key: Gemini spent the whole budget thinking.
+  choices: z.array(z.object({ message: z.object({ content: z.string().nullish() }) })).min(1),
+});
+
+const usageCount = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional().catch(undefined);
+
+/** The token counts of a reply, read on their own: a reply that cannot be used was still billed. */
+export const openAiUsageSchema = z.object({
+  usage: z.object({ prompt_tokens: usageCount, completion_tokens: usageCount }),
+});
+
+export const ollamaUsageSchema = z.object({
+  prompt_eval_count: usageCount,
+  eval_count: usageCount,
 });
 
 export const ollamaReplySchema = z.object({ message: z.object({ content: z.string() }) });

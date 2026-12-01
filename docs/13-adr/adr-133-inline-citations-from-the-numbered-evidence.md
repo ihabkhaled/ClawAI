@@ -77,3 +77,21 @@ is worse than plain text.
 A change to `formatResearchBlock`'s numbering (e.g. sorting evidence after the
 block is printed, or numbering from 0) without the same change in
 `toStoredCitations` — the stored index and the model's `[n]` would diverge.
+
+## Amendment 2026-12-01: the citation rule, crawled pages and follow-up numbering
+
+Found by the research evaluation (2 of 25 researched answers had no `[n]`) and reproduced live: the sources and their
+numbers were in the prompt, but the only instruction was "cite sources as [n]". It did not say where, that a one-page
+summary needs it, or that naming the site is not a citation.
+
+- `RESEARCH_CITATION_RULE` is in both evidence blocks (normal chat, and the lanes' builder), and the reminder on the
+  last user turn says the same in short. Only numbers on a `web_source` block may be used.
+- A web step with no citable source gets `RESEARCH_GROUNDING_NO_SOURCE_REMINDER`, which asks for no citation. The old
+  reminder told the model pages had been fetched and to cite them.
+- `get_crawled_page` returned every page as `n="1"`, so a model reading page 3 would cite page 1. A page now carries
+  its evidence number; one that has none gets `n="0"` and is told to cite no number.
+- A promised or requested follow-up on Compare, Consensus, Escalation and the labs numbered its sources from 1 again
+  beside the first list. They are now numbered after it and added to the run's stored source list.
+- Nothing is added to an answer by code: a model that ignores the rule still gives an answer with no `[n]`. Measured
+  with the same prompts on `gpt-oss:20b`: 19 of 22 cited before, 21 of 21 after; after the fix 5 of 6 Compare lanes
+  cited and one lab answer did not. No number outside the stored list in either run.

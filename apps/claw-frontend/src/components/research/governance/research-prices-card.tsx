@@ -56,6 +56,14 @@ export function ResearchPricesCard({
             min={0}
             onChange={(extractPrice) => controller.change({ extractPrice })}
           />
+          <ResearchNumberField
+            id="research-claim-check-cap"
+            label={t('researchGovernance.prices.claimCheckDailyCap')}
+            value={draft.claimCheckDailyCap}
+            step="0.01"
+            min={0}
+            onChange={(claimCheckDailyCap) => controller.change({ claimCheckDailyCap })}
+          />
         </div>
         {controller.errorKey === null ? null : (
           <p

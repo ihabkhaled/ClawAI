@@ -191,10 +191,11 @@ describe('ResearchGovernanceBootstrapService', () => {
     service.onModuleDestroy();
 
     expect(plans.createMissing).toHaveBeenCalledWith(
-      PLAN_LIMIT_SEED.map(({ planSlug, maxDepth, monthlyDeepRuns }) => ({
+      PLAN_LIMIT_SEED.map(({ planSlug, maxDepth, monthlyDeepRuns, monthlyMediaMinutes }) => ({
         planSlug,
         maxDepth,
         monthlyDeepRuns,
+        monthlyMediaMinutes,
       })),
     );
     expect(

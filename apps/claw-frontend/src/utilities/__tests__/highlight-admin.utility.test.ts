@@ -87,6 +87,19 @@ describe('highlight policy editor values', () => {
     ]);
   });
 
+  it('writes the word timing switch only when the admin sets it', () => {
+    let current = draft;
+    const editors = highlightPolicyEditors((apply) => {
+      current = apply(current);
+    });
+
+    expect('wordTimingEnabled' in buildHighlightPolicyConfig(current).config).toBe(false);
+
+    editors.setSwitch(HighlightPolicySwitch.WORD_TIMING, false);
+
+    expect(buildHighlightPolicyConfig(current).config).toMatchObject({ wordTimingEnabled: false });
+  });
+
   it('edits switches, a plan, the blocked platforms and a chain', () => {
     let current = draft;
     const editors = highlightPolicyEditors((apply) => {

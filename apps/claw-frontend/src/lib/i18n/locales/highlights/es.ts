@@ -461,6 +461,8 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     featureEnabled: 'El Estudio de momentos está activado',
     killSwitch: 'Parada de emergencia: bloquear trabajo nuevo y detener lo que está en marcha',
     uploadsEnabled: 'Permitir subidas a YouTube',
+    wordTimingEnabled:
+      'Medir con exactitud el final de las frases en vídeos en inglés (usa la CPU del servidor, sin llamadas extra a proveedores)',
     deniedPlatforms: 'Plataformas bloqueadas',
     deniedPlatformsHint: 'Nombres de plataformas separados por comas.',
     plansTitle: 'Planes',

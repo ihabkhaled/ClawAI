@@ -21,6 +21,9 @@ export const researchGovernanceJa: ResearchGovernanceLocaleTranslation = {
     level5: 'レベル5を許可する',
     level5Hint:
       '初期状態はオフです。オフの間は、管理者を含む全員でレベル5はレベル4として実行されます。',
+    speech: 'リンクされた音声と動画を文字起こしする',
+    speechHint:
+      'ユーザーが音声や動画ファイルのリンクを送ると、リサーチは音声認識で内容を読み取れます。費用は運営側の負担で、ユーザーには請求されません。上限: 1 ファイル 10 分・20 MB、1 ファイル 0.15 ドル、全員で 1 日 1 ドル、さらに上のプランの分数まで。',
     fallback: '個別の上限がないプランの最大レベル',
     queries: 'クエリ数',
     pages: 'ページ数',
@@ -34,6 +37,7 @@ export const researchGovernanceJa: ResearchGovernanceLocaleTranslation = {
     platform: 'プラットフォームAPIの呼び出し(米ドル)',
     fetch: 'ページの取得(米ドル)',
     extract: 'ページの本文抽出(米ドル)',
+    claimCheckDailyCap: '情報源比較モデル：プラットフォームの1日の上限（USD、0＝オフ）',
   },
   plans: {
     title: 'プランごとの上限',
@@ -41,6 +45,7 @@ export const researchGovernanceJa: ResearchGovernanceLocaleTranslation = {
       '最大レベル、ユーザー1人あたりの月間の深い調査回数、任意の月間予算を設定します。予算を使い切ると、翌月まで簡易検索のみになります。調査を伴う1つのメッセージは、ラウンドごとに1回を使うことがあります。',
     maxDepth: '最大レベル',
     deepRuns: '月間の深い調査回数',
+    mediaMinutes: 'リンクされたメディアの月間分数',
     budget: '月間予算(米ドル、空欄は上限なし)',
     remove: '{plan}の上限を削除',
     add: 'プランを追加',

@@ -208,6 +208,34 @@ describe('a Free job: ClawAI pays its picks through chat', () => {
     expect(costs()[0]?.['costMicroUsd']).toBe(20n);
   });
 
+  it('reserves a Pro pick’s thinking room and counts the thinking chat reports, once', async () => {
+    let duringTheCall: unknown;
+    answers = [
+      async () => {
+        duringTheCall = costs()[0]?.['costMicroUsd'];
+        return chatReply('{"score": 1}', { unreportedOutputTokens: 1000 });
+      },
+    ];
+
+    await manager.invoke(request({ provider: 'GEMINI', model: 'gemini-3.1-pro-preview' }));
+
+    // chat sends the same room (the shared table), so the reservation must hold it too.
+    expect(duringTheCall).toBe(
+      highlightCallMaxMicroUsd(rate, {
+        promptChars: 'judge'.length + 'candidates'.length + 1,
+        imageCount: 1,
+        maxOutputTokens: 1000 + 2048,
+      }),
+    );
+    // 10 x 1 + (5 + 1000) x 2 micro-USD a token.
+    expect(costs()).toEqual([
+      expect.objectContaining({ costMicroUsd: 2020n, outputTokens: 1005, freeJob: true }),
+    ]);
+    // The pick record keeps the visible count; the user is charged nothing.
+    expect(harness.db.modelCalls.rows[0]).toMatchObject({ outputTokens: 5, chargedMicroUsd: 0n });
+    expect(harness.db.job()['chargedMicroUsd']).toBe(0n);
+  });
+
   it('records an unreported usage as an unknown cost, never zero', async () => {
     answers = [chatReply('{"score": 1}', { inputTokens: undefined, outputTokens: undefined })];
     await manager.invoke(request());

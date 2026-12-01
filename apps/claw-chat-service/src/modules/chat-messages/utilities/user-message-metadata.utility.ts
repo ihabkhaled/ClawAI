@@ -33,9 +33,19 @@ function presentationFields(dto: CreateMessageDto): UserMessageMetadata {
     ...(dto.pluginRefs !== undefined && dto.pluginRefs.length > 0
       ? { pluginRefs: dto.pluginRefs }
       : {}),
-    ...(dto.researchMode === undefined || dto.researchMode === ResearchMode.NONE
-      ? {}
-      : { researchMode: dto.researchMode }),
+    ...researchChoiceFields(dto),
+  };
+}
+
+function researchChoiceFields(dto: CreateMessageDto): UserMessageMetadata {
+  if (dto.researchMode === undefined || dto.researchMode === ResearchMode.NONE) {
+    return {};
+  }
+  return {
+    researchMode: dto.researchMode,
+    ...(nonEmptyString(dto.researchProviderId)
+      ? { researchProviderId: dto.researchProviderId }
+      : {}),
   };
 }
 

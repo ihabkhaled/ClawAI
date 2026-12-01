@@ -11,6 +11,7 @@ import type {
   BotCheckAuthTranslation,
 } from '@/types/anti-abuse-i18n.types';
 import type { ClientSurfaceLocaleTranslation } from '@/types/client-surface.types';
+import type { DeepResearchLocaleTranslation } from '@/types/deep-research-i18n.types';
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import type { FeedbackTranslation } from '@/types/i18n-feedback.types';
 import type { LiveLocaleTranslation } from '@/types/live-i18n.types';
@@ -24,6 +25,7 @@ import type {
 } from '@/types/plugin-qa-fixes-i18n.types';
 import type { ResearchGovernanceLocaleTranslation } from '@/types/research-governance-i18n.types';
 import type { ResearchPlatformsLocaleTranslation } from '@/types/research-platforms-i18n.types';
+import type { SpeechCostsLocaleTranslation } from '@/types/speech-cost-i18n.types';
 
 import type { FeatureAccessTranslation } from './feature-access-i18n.types';
 
@@ -4739,12 +4741,14 @@ export type TranslationDictionary = {
   routerTrace: RouterTraceLocaleTranslation;
   narration: NarrationLocaleTranslation;
   researchPlatforms: ResearchPlatformsLocaleTranslation;
+  deepResearch: DeepResearchLocaleTranslation;
   researchGovernance: ResearchGovernanceLocaleTranslation;
   pickedModel: PickedModelLocaleTranslation;
   /** The words beside a model's name in every model list: "1M context · 750B params" (ADR-234). */
   modelScale: ModelScaleLocaleTranslation;
   creditFallback: CreditFallbackLocaleTranslation;
   highlights: HighlightsLocaleTranslation;
+  speechCosts: SpeechCostsLocaleTranslation;
   live: LiveLocaleTranslation;
   mediaUi: MediaUiLocaleTranslation;
   threadTranslation: ThreadTranslationLocaleTranslation;
@@ -7557,6 +7561,9 @@ export type SmartRouterAdminLocaleTranslation = {
     visionHelperTitle: string;
     visionHelperDescription: string;
     visionHelperEmpty: string;
+    researchValidationTitle: string;
+    researchValidationDescription: string;
+    researchValidationEmpty: string;
     ttsVoiceTitle: string;
     ttsVoiceDescription: string;
     ttsVoiceEmpty: string;

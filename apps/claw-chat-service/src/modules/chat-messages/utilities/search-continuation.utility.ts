@@ -24,6 +24,14 @@ export function userAllowedWeb(userMetadata: Record<string, unknown> | null): bo
   return typeof mode === 'string' && mode !== ResearchMode.NONE;
 }
 
+/** The search provider the user chose for the turn, if any. */
+export function chosenResearchProvider(
+  userMetadata: Record<string, unknown> | null,
+): string | undefined {
+  const providerId = userMetadata?.['researchProviderId'];
+  return typeof providerId === 'string' && providerId.length > 0 ? providerId : undefined;
+}
+
 /** The run stored on a user message, in the shape the engine returns, or null. */
 function storedRun(metadata: Record<string, unknown>): ResearchRunResponse | null {
   const research = metadata['research'] as

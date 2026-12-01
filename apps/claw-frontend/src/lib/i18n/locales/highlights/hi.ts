@@ -445,6 +445,8 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     featureEnabled: 'हाइलाइट स्टूडियो चालू है',
     killSwitch: 'आपात रोक: नया काम बंद करें और चल रहे काम रोकें',
     uploadsEnabled: 'YouTube अपलोड की अनुमति दें',
+    wordTimingEnabled:
+      'अंग्रेज़ी वीडियो में वाक्य के अंत का सटीक समय निकालें (सर्वर CPU का उपयोग, प्रदाता को कोई अतिरिक्त कॉल नहीं)',
     deniedPlatforms: 'रोके गए प्लेटफ़ॉर्म',
     deniedPlatformsHint: 'प्लेटफ़ॉर्म के नाम कॉमा से अलग करें।',
     plansTitle: 'प्लान',
