@@ -199,7 +199,7 @@ describe('ResearchGovernanceBootstrapService', () => {
     );
     expect(
       Object.fromEntries(PLAN_LIMIT_SEED.map((plan) => [plan.planSlug, plan.maxDepth])),
-    ).toEqual({ free: 2, starter: 3, plus: 4, pro: 4, team: 5, scale: 5 });
+    ).toEqual({ free: 3, starter: 3, plus: 4, pro: 4, team: 5, scale: 5 });
     expect(entries.deleteStartedBefore).toHaveBeenCalledTimes(1);
   });
 
