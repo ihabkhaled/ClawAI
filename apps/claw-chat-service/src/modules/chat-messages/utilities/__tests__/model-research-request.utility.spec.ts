@@ -1,3 +1,7 @@
+import {
+  LONG_TEXT_CACHE_MAX_ENTRIES,
+  LONG_TEXT_CACHE_MAX_RESULT_CHARS,
+} from '../../constants/long-text-cache.constants';
 import { MODEL_RESEARCH_ABILITY_NOTE } from '../../constants/model-research.constants';
 import type { AssembledContext } from '../../types/context.types';
 import {
@@ -7,6 +11,7 @@ import {
   userTextsOf,
   vetModelResearchQuery,
   vettedRequestQuery,
+  vettingCacheStats,
   withResearchAbility,
 } from '../model-research-request.utility';
 import { detectStructuralPendingSearch, isSearchToolName } from '../pending-search.utility';
@@ -197,15 +202,60 @@ describe('private text cannot leave in a query by adding a word', () => {
     );
   });
 
-  it('stays fast with a megabyte of private text', () => {
-    const context = contextWith({
-      fileContents: [{ extractedText: 'alpha beta gamma delta '.repeat(50_000) }] as never,
+  // A megabyte of private text used to cost about 250 ms a query (each text was folded five times per call and again
+  // for every later query). The count of folds is exact on any machine; the clock bound only guards a gross slowdown.
+  describe('vetting against a megabyte of private text', () => {
+    const mega = (word: string): AssembledContext =>
+      contextWith({
+        fileContents: [{ extractedText: `${word} beta gamma delta `.repeat(50_000) }] as never,
+      });
+    const ask = (context: AssembledContext, query: string): string | null =>
+      vettedRequestQuery(query, 'q', context);
+
+    it('folds and indexes each long text once, however many queries follow', () => {
+      const context = mega('alpha');
+      ask(context, 'one two three four five six seven eight');
+      const first = vettingCacheStats();
+
+      for (let index = 0; index < 20; index += 1) {
+        ask(context, `question number ${String(index)} about something else entirely here`);
+      }
+      const later = vettingCacheStats();
+
+      expect(later.fold.computed).toBe(first.fold.computed);
+      expect(later.privateWords.computed).toBe(first.privateWords.computed);
+      expect(later.fold.reused).toBeGreaterThan(first.fold.reused);
     });
-    const started = Date.now();
 
-    vettedRequestQuery('one two three four five six seven eight nine ten '.repeat(4), 'q', context);
+    it('keeps its memory bounded however many large texts pass through', () => {
+      for (let index = 0; index < 40; index += 1) {
+        ask(mega(`word${String(index)}`), 'one two three four five six seven eight');
+      }
+      const { fold, privateWords } = vettingCacheStats();
 
-    expect(Date.now() - started).toBeLessThan(2_000);
+      expect(fold.resultChars).toBeLessThanOrEqual(LONG_TEXT_CACHE_MAX_RESULT_CHARS);
+      expect(privateWords.resultChars).toBeLessThanOrEqual(LONG_TEXT_CACHE_MAX_RESULT_CHARS);
+      expect(fold.entries).toBeLessThanOrEqual(LONG_TEXT_CACHE_MAX_ENTRIES);
+    });
+
+    it('still refuses a private run after the texts were cached', () => {
+      const context = mega('gamma');
+
+      expect(ask(context, 'please check gamma beta gamma delta gamma beta')).toBeNull();
+      expect(ask(context, 'please check gamma beta gamma delta gamma beta')).toBeNull();
+      expect(ask(context, 'something else entirely different today now')).not.toBeNull();
+    });
+
+    it('does a few dozen queries in a generous time', () => {
+      const context = mega('delta');
+      const started = Date.now();
+
+      for (let index = 0; index < 30; index += 1) {
+        ask(context, `ordinary question ${String(index)} about a different subject altogether`);
+      }
+
+      expect(Date.now() - started).toBeLessThan(15_000);
+    });
   });
 
   it('leaves a web page title of many words in a follow-up query', () => {

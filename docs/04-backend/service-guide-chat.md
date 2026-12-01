@@ -1595,6 +1595,9 @@ transcripts) and earlier answers' sources stay in later prompts; planning prompt
 - **Live adversarial fixes (2026-12-01, ADR-244 amendment).** No run of six words of private text (files, memories,
   packs, workspace, other chats) in a query unless typed; the planner's fallback query is vetted; the follow-up uses
   the user's `researchProviderId` (now stored on the user message).
+- **Vetting stays cheap on big sources.** A long source (2,000 characters or more) is folded once and its word index
+  remembered (`LongTextCache`, 16 texts and 4,000,000 result characters at most), so a query against a megabyte of
+  private text costs about 5 ms after the first (29 ms). `vettingCacheStats()` exposes exact counts for the timing spec.
 - **Web calls in the crawl tool loop** (`utilities/tool-loop-web-gate.utility.ts`): chat offers only
   `get_crawled_page`, but a `web_search` or `web_fetch` a model makes anyway needs the plan, no local-only turn, the
   same vetting, and fits in 4 searches and 8 fetches an answer. A refused call returns an error result to the model.

@@ -2506,3 +2506,5 @@ ADR-133 and ADR-244 amendments.
   or not that tool was offered. Models call tools they were not given.
 - **Every model-written query is vetted, the planner's fallback included.** Private text goes in `privateTextsOf`.
 - **A step between two model calls holds the thread's Stop key** (`openStopScope`), or Stop is silently lost.
+- **A long text read on the request path is remembered, not re-read.** Fold or index it through `LongTextCache`
+  (bounded) and test the work by counting computations, never by a tight clock: CI runs under coverage, several times slower.

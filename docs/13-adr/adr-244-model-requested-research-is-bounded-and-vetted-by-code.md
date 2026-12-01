@@ -131,6 +131,14 @@ each with a failing test first:
 Also: normal chat's follow-up search now uses the search provider the user chose (it used every enabled provider,
 paid ones included), stored as `researchProviderId` on the user message.
 
+Speed (CI, same day): vetting one query against a megabyte of private text took about 250 ms, because every source was
+folded (normalised, stripped, lower-cased) about five times per query and again for every later query of the answer. It
+now costs 29 ms the first time and 5 ms after (same machine, same input; CI's coverage run had measured 2.1 s). Two
+changes, no protection removed: `stripHostileCodePoints` is one native pass (it was a per-character loop, 54 ms per
+megabyte, and the fence code calls it on every source), and `LongTextCache` remembers the fold and the word index of each
+long text (16 texts, 4,000,000 result characters at most, oldest forgotten first), shared by the ability check, the
+copy check and the private-run check. The timing test now counts folds (exact on any machine) and keeps only a generous clock bound.
+
 Seen live and not changed:
 
 - A Thread job whose **owner's topic** asked the authors to search a sentence of an attached file searched five of its

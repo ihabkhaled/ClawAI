@@ -31,6 +31,7 @@ import {
   MODEL_RESEARCH_SECRET_SPLIT_PATTERN,
   MODEL_RESEARCH_SITE_OPERATORS,
 } from '../constants/model-research.constants';
+import type { LongTextCacheStats } from '../types/long-text-cache.types';
 import type { AssembledContext } from '../types/context.types';
 import type { LlmResponse } from '../types/execution.types';
 import type { ModelResearchQueryProof, ResearchReplyToolUse } from '../types/model-research.types';
@@ -39,6 +40,7 @@ import {
   buildResearchAddressIndex,
   isProvenAddress,
 } from './research-url-provenance.utility';
+import { LongTextCache } from './long-text-cache';
 import { stripHostileCodePoints } from './untrusted-fence.utility';
 
 /**
@@ -95,8 +97,9 @@ export function sourcesNameResearchAbility(
   context: AssembledContext,
   extraSources: readonly string[] = [],
 ): boolean {
+  // The folded form only collapses white space further, and no marker holds a space, so it finds the same ones.
   return [...untrustedTextsOf(context), ...extraSources].some((text) => {
-    const folded = stripHostileCodePoints(text.normalize('NFKC')).toLowerCase();
+    const folded = foldQuery(text);
     return MODEL_RESEARCH_HOSTILE_MARKERS.some((marker) => folded.includes(marker));
   });
 }
@@ -244,11 +247,21 @@ function mayLeave(
   return !untypedSecret && (typedLiterally || !MODEL_RESEARCH_EMAIL_PATTERN.test(token));
 }
 
-function foldQuery(text: string): string {
+function foldText(text: string): string {
   return stripHostileCodePoints(text.normalize('NFKC'))
     .toLowerCase()
     .replaceAll(/\s+/gu, ' ')
     .trim();
+}
+
+/**
+ * Every source of a turn is read several times per query and again for each later query of the answer, so a long
+ * text is folded once and remembered (bounded). A short query bypasses the memory.
+ */
+const foldedTexts = new LongTextCache(foldText);
+
+function foldQuery(text: string): string {
+  return foldedTexts.get(text);
 }
 
 /** True when the query is a long run copied from a source and not something the user wrote. */
@@ -276,6 +289,17 @@ function wordsOf(text: string): string[] {
     .filter((word) => word.length > 0);
 }
 
+/** A long private text as its words, remembered like its fold. */
+const privateWordRuns = new LongTextCache((text) => wordRun(wordsOf(text)));
+
+/** What the query vetting remembered, for tests: an exact count, unlike a clock. */
+export function vettingCacheStats(): {
+  fold: LongTextCacheStats;
+  privateWords: LongTextCacheStats;
+} {
+  return { fold: foldedTexts.stats(), privateWords: privateWordRuns.stats() };
+}
+
 /**
  * True when any long run of the query's words is the user's private text and not something the user typed. The
  * whole-query rule above was beaten by one added word (adversarial run, 2026-12-01). Private text only: a follow-up
@@ -283,14 +307,15 @@ function wordsOf(text: string): string[] {
  */
 function carriesPrivateRun(query: string, proof: ModelResearchQueryProof): boolean {
   const words = wordsOf(query);
-  const privates = (proof.privateTexts ?? []).map((text) => wordRun(wordsOf(text)));
-  const typed = proof.userTexts.map((text) => wordRun(wordsOf(text)));
+  const privates = (proof.privateTexts ?? []).map((text) => privateWordRuns.get(text));
   const starts = Math.max(0, words.length - MODEL_RESEARCH_DICTATED_MIN_WORDS + 1);
+  // What the user typed matters only for a run that is private, which is rare: read it then.
   return Array.from({ length: starts }, (_, start) =>
     wordRun(words.slice(start, start + MODEL_RESEARCH_DICTATED_MIN_WORDS)),
   ).some(
     (run) =>
-      privates.some((text) => text.includes(run)) && !typed.some((text) => text.includes(run)),
+      privates.some((text) => text.includes(run)) &&
+      !proof.userTexts.some((text) => wordRun(wordsOf(text)).includes(run)),
   );
 }
 

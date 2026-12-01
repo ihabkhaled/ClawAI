@@ -19,6 +19,14 @@ export const UNTRUSTED_HOSTILE_CODE_POINT_RANGES: ReadonlyArray<readonly [number
   [0xfeff, 0xfeff],
 ];
 
+/**
+ * The same code points as the ranges above, as one class so a text is cleaned in one native pass (a megabyte took
+ * 54 ms in a loop). Every `Cc` control but tab, newline and carriage return, zero-width and joiner characters, bidi
+ * marks and the BOM. `untrusted-fence.strip-hostile.spec.ts` compares it with the ranges for every code point.
+ */
+export const UNTRUSTED_HOSTILE_CODE_POINT_PATTERN =
+  /(?![\t\n\r])\p{Cc}|[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/gu;
+
 /** The fence every web source is shown in: `<web_source n="1" url="…" trust="untrusted">`. */
 export const WEB_SOURCE_TAG = 'web_source';
 export const UNTRUSTED_TRUST_VALUE = 'untrusted';

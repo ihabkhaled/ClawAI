@@ -1,5 +1,5 @@
 import {
-  UNTRUSTED_HOSTILE_CODE_POINT_RANGES,
+  UNTRUSTED_HOSTILE_CODE_POINT_PATTERN,
   UNTRUSTED_TRUST_VALUE,
   WEB_SOURCE_CLOSING_TAG,
   WEB_SOURCE_CLOSING_TAG_BARE,
@@ -20,20 +20,9 @@ import {
 } from '../constants/untrusted-fence.constants';
 import type { UntrustedFenceInput, WebSourceFenceInput } from '../types/untrusted-fence.types';
 
-function isHostileCodePoint(codePoint: number): boolean {
-  return UNTRUSTED_HOSTILE_CODE_POINT_RANGES.some(
-    ([from, to]) => codePoint >= from && codePoint <= to,
-  );
-}
-
 /** Removes controls, zero-width, joiner, bidi and BOM code points; tab, newline and carriage return stay. */
 export function stripHostileCodePoints(text: string): string {
-  let kept = '';
-  for (const character of text) {
-    const codePoint = character.codePointAt(0);
-    if (codePoint !== undefined && !isHostileCodePoint(codePoint)) kept += character;
-  }
-  return kept;
+  return text.replaceAll(UNTRUSTED_HOSTILE_CODE_POINT_PATTERN, '');
 }
 
 /** Plain text only: NFC, no hostile code points, capped with a visible marker when `maxChars` is given. */
