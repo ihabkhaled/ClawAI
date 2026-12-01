@@ -104,7 +104,9 @@ describe('MediaDownloadService: one pinned, robots-checked, bounded download', (
       new Response(null, { status: 302, headers: { location: 'https://cdn.example.net/a.mp3' } }),
     );
     const { downloader } = service((url) =>
-      url.includes('cdn.example.net') ? RobotsOutcome.DISALLOWED : RobotsOutcome.ALLOWED,
+      new URL(url).hostname === 'cdn.example.net'
+        ? RobotsOutcome.DISALLOWED
+        : RobotsOutcome.ALLOWED,
     );
     expect(await download(downloader, 'https://media.example.org/a.mp3')).toEqual({
       ok: false,
