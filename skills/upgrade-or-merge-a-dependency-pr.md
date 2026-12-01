@@ -148,7 +148,7 @@ connect to the same server version production uses, in a throwaway container.
 A lockfile change affects every workspace. With the CI environment variables set:
 
 ```bash
-npm run build -w @claw/shared-types      # then constants, utilities, rabbitmq, auth, entitlements
+npm run build -w @claw/shared-constants  # first, shared-types imports it; then types, utilities, rabbitmq, auth, entitlements
 npm run prisma:generate --workspaces --if-present
 # for EVERY workspace, one at a time:
 npm run typecheck -w <ws> -- --incremental false
