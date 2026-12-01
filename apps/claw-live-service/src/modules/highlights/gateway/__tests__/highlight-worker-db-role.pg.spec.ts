@@ -240,6 +240,25 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     await analysis.listSignalData(jobId);
     await analysis.listScanResults(jobId);
     await analysis.listSpeech(jobId, { startMs: 0, endMs: 5000 });
+    // Speech cost booked as the reply arrives, outside the unit's commit: once for each key, and
+    // read back so a blocked piece is not sent again.
+    const blockedCall = {
+      key: `hl-stt-blocked:${jobId}:10011:${randomUUID()}`,
+      provider: 'stt',
+      model: 'stt-1',
+      seconds: 9,
+      costMicroUsd: null,
+      latencyMs: 4,
+      succeeded: false,
+      inputTokens: 278,
+      outputTokens: 0,
+    };
+    await analysis.recordSpeechCosts(jobId, [blockedCall]);
+    await analysis.recordSpeechCosts(jobId, [blockedCall]);
+    await expect(analysis.listBlockedPieceSeqs(jobId)).resolves.toEqual(new Set([10_011]));
+    await expect(
+      owner.highlightProviderCost.count({ where: { idempotencyKey: blockedCall.key } }),
+    ).resolves.toBe(1);
 
     const research = new HighlightResearchRepository(db);
     await worker.$transaction(async (tx) => {

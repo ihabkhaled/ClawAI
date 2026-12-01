@@ -13,4 +13,5 @@ export enum MarketingVideoPlacement {
   ARCHITECTURE = 'architecture',
   INTEGRATIONS = 'integrations',
   RESEARCH = 'research',
+  HIGHLIGHT_STUDIO = 'highlight-studio',
 }

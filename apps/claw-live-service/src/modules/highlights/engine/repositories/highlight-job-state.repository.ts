@@ -14,6 +14,11 @@ import {
   HighlightStageStatus as StoredStageStatus,
 } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import {
+  HIGHLIGHT_MAX_UNIT_ATTEMPTS,
+  HIGHLIGHT_MAX_UNIT_OUTAGE_ATTEMPTS,
+  HIGHLIGHT_OUTAGE_ERROR_CODES,
+} from '../../contracts/constants/highlight-engine.constants';
 import type { FencedTx, UnitSpec } from '../../contracts/types/highlight-stage.types';
 import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
 import type {
@@ -177,17 +182,28 @@ export class HighlightJobStateRepository {
     });
   }
 
-  /** Units found running with every attempt used: whatever they did took the worker down. */
+  /**
+   * Units found running with every attempt used: whatever they did took the worker down. A unit
+   * whose latest failure was an outage may have used more (ADR-250).
+   */
   async failExhaustedUnits(
     tx: FencedTx,
     jobId: string,
-    maxAttempts: number,
     errorCode: HighlightErrorCode,
   ): Promise<void> {
-    await tx.highlightWorkUnit.updateMany({
-      where: { jobId, status: HighlightWorkUnitStatus.RUNNING, attempts: { gte: maxAttempts } },
-      data: { status: HighlightWorkUnitStatus.FAILED, errorCode },
-    });
+    const running = { jobId, status: HighlightWorkUnitStatus.RUNNING };
+    const ordinary = { ...running, attempts: { gte: HIGHLIGHT_MAX_UNIT_ATTEMPTS } };
+    for (const where of [
+      { ...running, attempts: { gte: HIGHLIGHT_MAX_UNIT_OUTAGE_ATTEMPTS } },
+      { ...ordinary, errorCode: null },
+      // `notIn` never matches a null, hence the line above.
+      { ...ordinary, errorCode: { notIn: [...HIGHLIGHT_OUTAGE_ERROR_CODES] } },
+    ]) {
+      await tx.highlightWorkUnit.updateMany({
+        where,
+        data: { status: HighlightWorkUnitStatus.FAILED, errorCode },
+      });
+    }
   }
 
   /**

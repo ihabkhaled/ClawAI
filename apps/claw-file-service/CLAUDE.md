@@ -20,6 +20,8 @@ This is the File microservice for the Claw platform. It owns file upload, storag
 
 - `files`
 - `file_chunks`
+- `transcription_platform_costs` — speech-to-text calls the platform paid for that no user was
+  charged (2026-12-01, "What the platform pays for" below). Append only; no user, file or text.
 - `published_artifacts` — coding-agent published pages (F025). Public read is always
   text/plain + CSP sandbox; never return 404/405/501 for a publish refusal (the
   extension reads those as "route missing"). See `docs/04-backend/service-guide-file.md`.
@@ -534,19 +536,40 @@ and service-auth rules as the generated-image route; the file is the user's, sou
 
 - Live Intelligence STT. Service token only (`@Public()` + `ServiceTokenGuard`). Body `{ contentBase64, mimeType: audio/*, languageHint?, requestId }`. Limits: 2 MiB decoded (413 `TRANSCRIBE_CHUNK_TOO_LARGE`) and 30 s measured by ffprobe (422 `TRANSCRIBE_CHUNK_TOO_LONG`). An unmeasurable chunk fails open to the byte bound.
 - Reuses `TranscriptionManager#runCandidates` with `platformPaid: true`. In that mode `attemptPlatformPaid` takes **no PAYG hold**, its output ceiling is the estimate a hold would have used, and an empty answer COMPLETES with `''` (200 `noSpeech: true`). There is no same-model retry and no fall-through for silence.
-- 200 `{ text, language|null, provider, model|null, durationSeconds, costMicroUsd, costKnown, noSpeech }`. 502 `TRANSCRIBE_CHUNK_FAILED` when the walk fails; 503 `TRANSCRIBE_CHUNK_UNAVAILABLE` when there is no candidate.
+- 200 `{ text, language|null, provider, model|null, durationSeconds, costMicroUsd, costKnown, noSpeech, failedAttempts[] }`. 502 `TRANSCRIBE_CHUNK_FAILED` when the walk fails (temporary); **422 `TRANSCRIBE_CHUNK_BLOCKED`** when the provider's content policy refused the audio (**permanent, never retry**); 503 `TRANSCRIBE_CHUNK_UNAVAILABLE` when there is no candidate.
+- `failedAttempts` (2026-12-01) lists every earlier call of the request that was billed and gave nothing: `{ provider, model, reason, durationSeconds, inputTokens, outputTokens, costMicroUsd, costKnown }`. It is on the 200 and on the 502/422 error body. `costMicroUsd` of the 200 is still the successful call only, so the caller adds the two and never counts one twice. A block is permanent only when no rate-limited or out-of-quota provider was skipped before it (that one may read the audio next time).
 - `costMicroUsd` is an ESTIMATE (`utilities/transcribe-chunk-cost.utility.ts`) that prices units the way the meter settles them: OpenAI per measured second, Gemini on reported tokens. LOCAL = 0. Rates come from `TranscriptionRateClient` → routing-service `GET /api/v1/internal/router-models/costs/:provider/:model` (Service auth, 5-min cache, fails soft to `costKnown: false`). This needs `ROUTING_SERVICE_URL`, which is already in the root `.env` and defaults to `https://routing-service:4004`.
 - live-service charges viewers itself on `PaygSurface.LIVE_INTELLIGENCE` and records this cost once in `LiveProviderCost`. file-service never charges a user for a chunk.
+- Deploy order for `failedAttempts` and the 422: **live-service first, then file-service** (one release is fine). An older live-service ignores the new field, but reads any 422 as "this chunk is refused" and fails a Highlight chunk at once.
 - Files: `managers/transcription-chunk.manager.ts`, `services/transcription-chunk.service.ts`, `clients/transcription-rate.client.ts`, `dto/transcribe-chunk.dto.ts`, `dto/model-rate-response.dto.ts`, `constants/transcribe-chunk.constants.ts` (design record), `types/transcribe-chunk.types.ts`, error codes `TranscribeChunkErrorCode`, metric source `LIVE_CHUNK`.
 - **Two payers (2026-11-29).** Optional body `payer` is the closed enum `TranscribeChunkPayer`: `live-intelligence` (default) or `highlight-studio`. `TRANSCRIBE_CHUNK_PAYERS` maps it to the walk's platform `userId`, `fileId` label and metric source (`LIVE_CHUNK` / `HIGHLIGHT_CHUNK`); it is never a user id and neither takes a hold. live-service sends `highlight-studio` for Highlight TRANSCRIBE and books the cost in `HighlightProviderCost`. Deploy file-service before that live-service: an older one answers 400 to the field.
 - Honest gaps: there is no per-endpoint rate limit or ffmpeg concurrency cap; live-service owns admission and the daily provider budget. `languageHint` is logged, not sent.
 - **Spoken language (2026-11-24).** The chunk walk passes `TRANSCRIBE_CHUNK_INSTRUCTION`: verbatim in the spoken language and script, sung lyrics count and every sung line starts with ♪ (2026-11-26; a chunk of only note signs is `noSpeech`), a leading `[[lang:xx]]` tag. `splitChunkLanguageTag` removes every tag and returns the first as `language` (OpenAI's own `language` wins when present); a tag with no words is `noSpeech`. Before this every Live caption had `language: null`.
 
+## What the platform pays for (2026-12-01)
+
+A provider bills every 200, also one nobody can use: cut off at `MAX_TOKENS`, blocked, reasoning only,
+empty, a text-only model's refusal, or an answer that raced a cancel. An HTTP error is not billed.
+
+- **The adapter must send the usage out with the failure.** `TranscriptionResponseError.billed` carries
+  what the provider answered; throwing a new response issue without it makes the call free in our books
+  while Google charges for it.
+- `TranscriptionManager#noteUnusable` records each one as it happens, once. **No user is ever charged:**
+  their hold is released as before.
+- **Chunk route:** the calls go to the caller in `failedAttempts`; file-service stores nothing for them.
+- **User-metered paths** (upload, video audio, `transcribe-text`): `TranscriptionCostManager`
+  writes `transcription_platform_costs` (surface, provider, model, reason, seconds, tokens,
+  `cost_micro_usd`, null when the rate card is unreadable). A write that fails is logged
+  (`recordPlatformCost: not written …`) and changes nothing for the user.
+- **Not covered:** a call that timed out or lost its connection may have been billed; no usage reaches us.
+- No screen reads the table yet. Total by day:
+  `SELECT date_trunc('day', created_at), surface, reason, count(*), sum(cost_micro_usd) FROM transcription_platform_costs GROUP BY 1,2,3;`
+
 ## Billed media read: `POST /files/transcribe-text` (ADR-216, 2026-11-02)
 
 - Stateless, authenticated (`FILES_USE`), body `{ contentBase64, fileName, mimeType? }`, 200 `{ text, durationSeconds, provider, model?, truncated }`. Nothing is stored, no event is published.
 - Audio: mp3, m4a, wav, ogg, flac, aac (`.webm` only with an `audio/*` mimeType), 12 MB cap (413). Video: mp4, mov, mkv, webm; the transcript of the AUDIO TRACK only. Video duration cap `min(plan maxVideoSeconds, 1800 s)`; plan value 0 means disabled.
-- Errors `TRANSCRIBE_READ_*`: 400 `EMPTY_MEDIA`; 402 `INSUFFICIENT_CREDIT`; 422 `UNSUPPORTED_MEDIA_TYPE`, `MEDIA_TOO_LONG`, `VIDEO_DISABLED_FOR_PLAN`, `MEDIA_UNREADABLE`, `NO_AUDIO_TRACK`, `AUDIO_EXTRACTION_FAILED`, `NO_SPEECH`; 502 `FAILED`; 429 `BUSY`; 503 `CREDIT_CHECK_UNAVAILABLE`, `ENTITLEMENTS_UNAVAILABLE`, `TOOL_UNAVAILABLE`, `UNAVAILABLE`. Every 400/401/413/422 answers before any hold.
+- Errors `TRANSCRIBE_READ_*`: 400 `EMPTY_MEDIA`; 402 `INSUFFICIENT_CREDIT`; 422 `UNSUPPORTED_MEDIA_TYPE`, `MEDIA_TOO_LONG`, `VIDEO_DISABLED_FOR_PLAN`, `MEDIA_UNREADABLE`, `NO_AUDIO_TRACK`, `AUDIO_EXTRACTION_FAILED`, `NO_SPEECH`; 422 `BLOCKED` (content policy, permanent, since 2026-12-01); 502 `FAILED`; 429 `BUSY`; 503 `CREDIT_CHECK_UNAVAILABLE`, `ENTITLEMENTS_UNAVAILABLE`, `TOOL_UNAVAILABLE`, `UNAVAILABLE`. Every 400/401/413/422 answers before any hold.
 - Money: the existing transcription meter, booked to `PaygSurface.TRANSCRIPTION_READ`, requestId `transcription-read:{userId}:{uuid}:{provider}`. The ranked provider walk is the one above (Gemini, OpenAI, free LOCAL last). A read does NOT count against the day/week/month token windows (rule 46: those are chat tokens enforced by chat-service) and is never free-allowance eligible (rule 37 item 22).
 - Files: `managers/transcription-read.manager.ts`, `services/transcription-read.service.ts`, `dto/transcribe-text.dto.ts`, `constants/transcribe-read.constants.ts` (design record), `utilities/transcribe-read-media.utility.ts`.
 - Per replica at most `TRANSCRIBE_READ_MAX_CONCURRENT` (2) reads run at once; the next one is a 429 `TRANSCRIBE_READ_BUSY` before any ffmpeg or hold, so a client may retry it without a double charge. Only a read that passed the cheap checks takes a slot, and a slot is given back on any outcome (2026-11-23).

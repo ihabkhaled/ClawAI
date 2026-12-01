@@ -12,14 +12,10 @@ import {
   HighlightWorkUnitStatus,
   Prisma,
 } from '../../../../generated/prisma';
-import {
-  HIGHLIGHT_MAX_UNIT_ATTEMPTS,
-  HIGHLIGHT_PROGRESS_MIN_INTERVAL_MS,
-} from '../../contracts/constants/highlight-engine.constants';
+import { HIGHLIGHT_PROGRESS_MIN_INTERVAL_MS } from '../../contracts/constants/highlight-engine.constants';
 import { HIGHLIGHT_STAGE_ORDER } from '../../contracts/constants/highlight-stage.constants';
 import { HighlightUnitOutcomeKind } from '../../contracts/enums/highlight-unit-outcome-kind.enum';
 import { HighlightLeaseLostError } from '../../contracts/errors/highlight-lease-lost.error';
-import { HighlightError } from '../../contracts/errors/highlight.error';
 import type {
   StageContext,
   UnitDoneOutcome,
@@ -27,6 +23,7 @@ import type {
   UnitOutcome,
   WorkUnit,
 } from '../../contracts/types/highlight-stage.types';
+import { highlightUnitAttemptLimit } from '../../contracts/utilities/highlight-attempt-limit.utility';
 import { HIGHLIGHT_DEGRADED_UNIT_MARK } from '../constants/highlight-engine-runtime.constants';
 import { HighlightAbortReason } from '../enums/highlight-abort-reason.enum';
 import { HighlightJobStateRepository } from '../repositories/highlight-job-state.repository';
@@ -39,6 +36,7 @@ import type {
 } from '../types/highlight-engine.types';
 import { highlightBackoffMs } from '../utilities/highlight-backoff.utility';
 import { describeSafeError } from '../utilities/highlight-safe-error.utility';
+import { highlightThrownRetryCode } from '../utilities/highlight-thrown-code.utility';
 import { toWorkUnit } from '../utilities/highlight-unit.utility';
 
 /**
@@ -125,8 +123,7 @@ export class HighlightUnitManager {
       if (!signal.aborted) this.warn(ctx.job.id, unit, error);
       return {
         kind: HighlightUnitOutcomeKind.RETRY,
-        errorCode:
-          error instanceof HighlightError ? error.code : HighlightErrorCode.HIGHLIGHT_STAGE_FAILED,
+        errorCode: highlightThrownRetryCode(error),
       };
     }
   }
@@ -190,7 +187,8 @@ export class HighlightUnitManager {
     unit: WorkUnit,
     errorCode: HighlightErrorCode,
   ): Promise<void> {
-    const exhausted = unit.attempts >= HIGHLIGHT_MAX_UNIT_ATTEMPTS;
+    // A unit that waits for a dependency gets the longer window (ADR-250).
+    const exhausted = unit.attempts >= highlightUnitAttemptLimit(errorCode);
     await this.write(
       ctx,
       unit,

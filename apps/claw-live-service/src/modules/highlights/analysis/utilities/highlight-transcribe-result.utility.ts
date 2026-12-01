@@ -3,16 +3,55 @@ import { randomUUID } from 'node:crypto';
 import { baseLanguage } from '../../../../common/utilities/language.utility';
 import type { HighlightPause } from '../../contracts/types/highlight-speech.types';
 import { cleanHighlightText } from '../../research/utilities/highlight-untrusted-text.utility';
-import type { TranscribeReply } from '../../../processing/types/processing.types';
+import type {
+  TranscribeFailedAttempt,
+  TranscribeReply,
+} from '../../../processing/types/processing.types';
 import {
   HIGHLIGHT_SEGMENT_MAX_CHARS,
+  HIGHLIGHT_STT_BLOCKED_COST_PREFIX,
   HIGHLIGHT_STT_COST_PREFIX,
+  HIGHLIGHT_STT_FAILED_COST_PREFIX,
   HIGHLIGHT_SUNG_LINE_MARK,
 } from '../constants/highlight-analysis.constants';
+import { HighlightTranscriptionOutcomeKind } from '../enums/highlight-transcription-outcome-kind.enum';
 import type {
   HighlightAudioChunk,
+  HighlightSpeechCostRow,
   HighlightTranscribedPiece,
+  HighlightTranscriptionOutcome,
 } from '../types/highlight-analysis.types';
+
+/**
+ * The cost rows of one answer's billed calls that gave no transcript. A blocked piece's rows carry
+ * its own prefix and number, which is how a retried chunk knows not to send it again.
+ */
+export function toHighlightFailedCostRows(
+  jobId: string,
+  seq: number,
+  outcome: HighlightTranscriptionOutcome,
+  latencyMs: number,
+): HighlightSpeechCostRow[] {
+  const attempts: readonly TranscribeFailedAttempt[] =
+    outcome.kind === HighlightTranscriptionOutcomeKind.OK
+      ? (outcome.reply.failedAttempts ?? [])
+      : (outcome.failedAttempts ?? []);
+  const prefix =
+    outcome.kind === HighlightTranscriptionOutcomeKind.BLOCKED
+      ? HIGHLIGHT_STT_BLOCKED_COST_PREFIX
+      : HIGHLIGHT_STT_FAILED_COST_PREFIX;
+  return attempts.map((attempt) => ({
+    key: `${prefix}:${jobId}:${String(seq)}:${randomUUID()}`,
+    provider: attempt.provider,
+    model: attempt.model,
+    costMicroUsd: attempt.costKnown ? String(attempt.costMicroUsd) : null,
+    seconds: Math.max(0, Math.ceil(attempt.durationSeconds)),
+    latencyMs: Math.max(0, Math.round(latencyMs)),
+    succeeded: false,
+    inputTokens: attempt.inputTokens,
+    outputTokens: attempt.outputTokens,
+  }));
+}
 
 /**
  * A speech-to-text answer as it may be stored: the words cleaned (speech is untrusted), the

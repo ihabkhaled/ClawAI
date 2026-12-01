@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { declaredHost, extractGeminiUsage, httpPost } from '@claw/shared-utilities';
+import { TranscriptionResponseError } from '../../../common/errors';
 import {
   TRANSCRIPTION_INSTRUCTION,
   TRANSCRIPTION_PROVIDER_TIMEOUT_MS,
@@ -103,30 +104,33 @@ export const transcribeWithGemini = async (
   logger.debug(
     `transcribeWithGemini: model=${model} received ${String(reading.text.length)} characters finishReason=${finishReason} thoughtChars=${String(reading.thoughtCharacters)} ${usageText}`,
   );
+  const result: TranscriptionProviderResult =
+    reported === undefined
+      ? { text: reading.text }
+      : {
+          text: reading.text,
+          usage: {
+            promptTokens: reported.promptTokens,
+            completionTokens: reported.completionTokens,
+            cachedPromptTokens: reported.cachedPromptTokens,
+            reasoningTokens: reported.reasoningTokens,
+            // Both settlements read this object, so a field left out here is billed at the TEXT
+            // rate: the AUDIO count is what puts the clip on the model's audio rate.
+            ...(reported.audioPromptTokens === undefined
+              ? {}
+              : { audioPromptTokens: reported.audioPromptTokens }),
+            ...(reported.cachedAudioPromptTokens === undefined
+              ? {}
+              : { cachedAudioPromptTokens: reported.cachedAudioPromptTokens }),
+          },
+        };
   const failure = geminiResponseFailure(reading);
   if (failure !== null) {
     logger.warn(
       `transcribeWithGemini: model=${model} issue=${failure.issue} finishReason=${finishReason} blockReason=${reading.blockReason ?? 'none'} — ${failure.message}`,
     );
-    throw failure;
+    // A 200 is billed whatever it holds: its usage goes out with the failure.
+    throw new TranscriptionResponseError(failure.issue, failure.message, result);
   }
-  return reported === undefined
-    ? { text: reading.text }
-    : {
-        text: reading.text,
-        usage: {
-          promptTokens: reported.promptTokens,
-          completionTokens: reported.completionTokens,
-          cachedPromptTokens: reported.cachedPromptTokens,
-          reasoningTokens: reported.reasoningTokens,
-          // Both settlements read this object, so a field left out here is billed at the TEXT
-          // rate: the AUDIO count is what puts the clip on the model's audio rate.
-          ...(reported.audioPromptTokens === undefined
-            ? {}
-            : { audioPromptTokens: reported.audioPromptTokens }),
-          ...(reported.cachedAudioPromptTokens === undefined
-            ? {}
-            : { cachedAudioPromptTokens: reported.cachedAudioPromptTokens }),
-        },
-      };
+  return result;
 };

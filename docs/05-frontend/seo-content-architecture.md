@@ -278,6 +278,12 @@ edited in place (no test covers `next.config` headers, so this is documented her
 `marketing.videos.*` in `marketing-videos-translations.ts` (13 locales). Each section adds a
 heading and a line of text, so a page never becomes video-only (rule 38).
 
+**Highlight Studio demo (2026-12-01).** One more video placement, `HIGHLIGHT_STUDIO`, on
+`/features/highlight-studio`: one real job in the running app with the waiting time cut out. It has no
+sound, so no caption track; its description tells the scenes in order and carries the CC BY credit for
+the footage, in 13 locales. A local entry may set its own `uploadDate` (the others share the date of the
+first videos). Retake guide: `docs/features/highlight-studio/marketing-screenshots.md`.
+
 ### F5 — no topical clusters exist
 
 Nothing covers the informational half of the funnel: what model routing _is_,

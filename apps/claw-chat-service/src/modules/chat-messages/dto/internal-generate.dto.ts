@@ -2,12 +2,14 @@ import { PaygSurface } from '@claw/shared-types';
 import { z } from 'zod';
 
 import {
+  INTERNAL_GENERATE_CALLER_SETTLED_SURFACES,
   INTERNAL_GENERATE_IMAGE_SURFACES,
   INTERNAL_GENERATE_MAX_IMAGE_BASE64_CHARS,
   INTERNAL_GENERATE_MAX_IMAGES,
   INTERNAL_GENERATE_PLATFORM_PAID_SURFACES,
   INTERNAL_GENERATE_REQUEST_ID_SURFACES,
 } from '../constants/internal-generate.constants';
+import { InternalGenerateSettlement } from '../enums/internal-generate-settlement.enum';
 import { internalGenerateImagesViolation } from '../utilities/internal-generate-images.utility';
 
 /**
@@ -45,6 +47,8 @@ export const internalGenerateSchema = z
      * Only `true` is a value: leave it out for a call the user pays.
      */
     platformPaid: z.literal(true).optional(),
+    /** The caller charges or releases the hold itself, after reading the reply (ADR-250). */
+    settlement: z.nativeEnum(InternalGenerateSettlement).optional(),
     /** JPEG frames or contact sheets for the model to look at (Highlight Studio picks only). */
     images: z
       .array(
@@ -94,6 +98,17 @@ export const internalGenerateSchema = z
           message: 'A platform-paid call must state its output bound',
         });
       }
+    }
+    if (
+      value.settlement !== undefined &&
+      (value.platformPaid === true ||
+        !INTERNAL_GENERATE_CALLER_SETTLED_SURFACES.includes(value.surface))
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['settlement'],
+        message: 'This call cannot be settled by its caller',
+      });
     }
     if (value.surface !== PaygSurface.THREADS && value.threadJobBudgetId) {
       context.addIssue({

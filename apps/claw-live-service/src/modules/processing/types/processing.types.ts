@@ -15,6 +15,7 @@ import type {
   reportMomentsReplySchema,
   reportOverviewReplySchema,
   summaryReplySchema,
+  transcribeFailedAttemptSchema,
   transcribeReplySchema,
 } from '../schemas/processing.schemas';
 import type { LiveStreamEvent } from '../../realtime/types/live-stream-event.types';
@@ -174,6 +175,27 @@ export interface RunChunkSource {
 }
 
 export type TranscribeReply = z.infer<typeof transcribeReplySchema>;
+export type TranscribeFailedAttempt = z.infer<typeof transcribeFailedAttemptSchema>;
+
+/** What a refused `transcribe-chunk` answer says: whether it is permanent, and what it cost. */
+export interface TranscribeRefusal {
+  isBlocked: boolean;
+  isPermanent: boolean;
+  failedAttempts: TranscribeFailedAttempt[];
+}
+
+/** One try of a chunk. */
+export interface TranscribeTry {
+  reply: TranscribeReply | null;
+  isPermanent: boolean;
+  failedAttempts: TranscribeFailedAttempt[];
+}
+
+/** A chunk after every try: the reply (null when none), and every billed call that gave nothing. */
+export interface TranscribeAttempts {
+  reply: TranscribeReply | null;
+  failedAttempts: TranscribeFailedAttempt[];
+}
 export type SummaryReply = z.infer<typeof summaryReplySchema>;
 
 export interface ModelRequest {

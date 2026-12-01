@@ -70,6 +70,9 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     limitSource: 'ご利用のプランは {minutes} 分までの動画に対応しています。',
     limitMonthly: '今月のジョブ {limit} 件中 {used} 件を使用済みです。',
     modelsHint: 'AI モデルを {min}～{max} 個選びます。',
+    modelsHintExact: fillPluralForms({
+      other: 'AI モデルを {count} 個選びます。',
+    }),
     modelsHintVision: 'うち {vision} 個以上は画像を認識できる必要があります。',
     framesNotice:
       '選んだモデルのうち画像を認識できるのは 2 個未満です。クリップは発言と ClawAI の映像メモから選ばれ、あなたのモデルが映像を再確認することはありません。このまま開始できます。',

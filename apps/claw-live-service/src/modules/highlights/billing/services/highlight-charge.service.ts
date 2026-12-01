@@ -55,4 +55,8 @@ export class HighlightChargeService implements ChargePort, HighlightModelSpendPo
   settleSpend(ticket: HighlightSpendTicket, actualMicroUsd: bigint | null): Promise<bigint> {
     return this.spend.settle(ticket, actualMicroUsd);
   }
+
+  settleRecordedModelSpend(jobId: string, requestId: string, microUsd: bigint): Promise<bigint> {
+    return this.spend.settleOpen(jobId, requestId, microUsd);
+  }
 }

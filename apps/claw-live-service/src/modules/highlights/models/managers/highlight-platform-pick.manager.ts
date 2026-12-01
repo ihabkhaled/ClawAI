@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { HighlightErrorCode } from '@claw/shared-types';
 
-import { HIGHLIGHT_MAX_UNIT_ATTEMPTS } from '../../contracts/constants/highlight-engine.constants';
 import {
   HIGHLIGHT_MODEL_REPAIR_INSTRUCTION,
   HIGHLIGHT_MODEL_REPAIR_SUFFIX,
@@ -18,6 +17,7 @@ import type {
 } from '../../contracts/types/highlight-model.types';
 import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
 import { HighlightChatGenerateClient } from '../clients/highlight-chat-generate.client';
+import { HIGHLIGHT_UNPAID_DIALS_PER_REQUEST } from '../constants/highlight-absorbed.constants';
 import { HIGHLIGHT_PLATFORM_PICK_KEY_PREFIX } from '../constants/highlight-models.constants';
 import { HighlightBudgetBucket } from '../enums/highlight-budget-bucket.enum';
 import { HighlightBudgetOutcome } from '../enums/highlight-budget-outcome.enum';
@@ -25,6 +25,7 @@ import { HighlightChatOutcomeKind } from '../enums/highlight-chat-outcome-kind.e
 import { HighlightModelCallRepository } from '../repositories/highlight-model-call.repository';
 import { HighlightPlatformBudgetService } from '../services/highlight-platform-budget.service';
 import type {
+  HighlightCallFailureOutcome,
   HighlightChatAnswer,
   HighlightChatOutcome,
   HighlightPlatformPickDial,
@@ -34,6 +35,8 @@ import {
   highlightPlatformPickFailure,
   highlightRefused,
   highlightTransient,
+  isHighlightNotDialled,
+  isHighlightUnusableCode,
 } from '../utilities/highlight-call-failure.utility';
 import {
   highlightStorableReply,
@@ -41,16 +44,19 @@ import {
 } from '../utilities/highlight-model-reply.utility';
 import { highlightPlatformPickCostMicroUsd } from '../utilities/highlight-platform-pick-cost.utility';
 import { highlightPlatformReservationMicroUsd } from '../utilities/highlight-platform-reservation.utility';
+import { HighlightAbsorbedCostManager } from './highlight-absorbed-cost.manager';
 import { HighlightModelAdmissionManager } from './highlight-model-admission.manager';
 
 /**
  * A pick the platform pays for (a Free job), with any provider the Free plan allows. It goes to
  * chat's internal generate with `platformPaid: true`: no wallet is held, no token quota is read or
  * counted, chat re-checks the pick on every call, and nothing is added to what the user spent. What
- * bounds it: the pick is checked here first, the Free daily cap is reserved before the call, and a
- * request id is dialled at most as many times as the engine retries a unit (chat keeps no replay
- * for these calls; live's record is the only one). It never pauses a job: nothing here is something
- * the user could fix. Every dial writes a HighlightProviderCost row.
+ * bounds it: the pick is checked here first, the Free daily cap is reserved before the call, a
+ * request id is dialled at most three times (chat keeps no replay for these calls; live's record is
+ * the only one), and the limits on unpaid calls apply (ADR-250): a model that keeps failing the job
+ * is not called again, and one user's unpaid calls have a daily limit. It never pauses a job:
+ * nothing here is something the user could fix. Every dial that may have been billed keeps a
+ * HighlightProviderCost row.
  */
 @Injectable()
 export class HighlightPlatformPickManager {
@@ -61,6 +67,7 @@ export class HighlightPlatformPickManager {
     private readonly chat: HighlightChatGenerateClient,
     private readonly admission: HighlightModelAdmissionManager,
     private readonly budget: HighlightPlatformBudgetService,
+    private readonly absorbed: HighlightAbsorbedCostManager,
     @Inject(HIGHLIGHT_CALL_PRICING_PORT) private readonly pricing: HighlightCallPricingPort,
   ) {}
 
@@ -112,6 +119,8 @@ export class HighlightPlatformPickManager {
     rate: HighlightModelRate,
     dial: HighlightPlatformPickDial,
   ): Promise<HighlightModelResult<TReply>> {
+    const blocked = await this.absorbed.refusalFor(request);
+    if (blocked !== null) return blocked;
     const keyPrefix = `${HIGHLIGHT_PLATFORM_PICK_KEY_PREFIX}${dial.dialId}#`;
     const idempotencyKey = `${keyPrefix}${randomUUID()}`;
     const reserved = await this.budget.reserve({
@@ -128,19 +137,76 @@ export class HighlightPlatformPickManager {
         model: request.model,
         units: request.images.length,
       },
-      dialLimit: { keyPrefix, max: HIGHLIGHT_MAX_UNIT_ATTEMPTS },
+      dialLimit: { keyPrefix, max: HIGHLIGHT_UNPAID_DIALS_PER_REQUEST },
     });
     if (reserved !== HighlightBudgetOutcome.RESERVED) return this.notReserved(request, reserved);
     const started = Date.now();
     const outcome = await this.chat.generate(request, dial.dialId, dial.userPrompt, true);
+    if (isHighlightNotDialled(outcome)) {
+      // An outage nobody was billed for: it uses up none of this request's dials.
+      await this.budget.discard(idempotencyKey);
+      return highlightTransient();
+    }
     await this.settle(idempotencyKey, rate, outcome, Date.now() - started);
-    if (outcome.kind !== HighlightChatOutcomeKind.OK) return highlightPlatformPickFailure(outcome);
+    if (outcome.kind !== HighlightChatOutcomeKind.OK) {
+      return this.failed(request, idempotencyKey, rate, outcome, Date.now() - started);
+    }
     if (!outcome.answer.platformPaid) {
       // chat must say it took nothing from the user: without that, the reply is not used.
       this.logger.error(`chat did not confirm a platform-paid call jobId=${request.jobId}`);
       return highlightTransient();
     }
-    return this.accept(request, outcome.answer);
+    const result = await this.accept(request, outcome.answer);
+    if (result.kind === HighlightModelResultKind.INVALID_REPLY) {
+      await this.bookUnusable(request, idempotencyKey, rate, outcome, Date.now() - started);
+    }
+    return result;
+  }
+
+  /** An empty or blocked answer is unusable; anything else that may be billed is booked too. */
+  private async failed<TReply>(
+    request: HighlightPickedModelRequest<TReply>,
+    key: string,
+    rate: HighlightModelRate,
+    outcome: HighlightCallFailureOutcome,
+    latencyMs: number,
+  ): Promise<HighlightModelFailure> {
+    if (
+      outcome.kind === HighlightChatOutcomeKind.REJECTED &&
+      isHighlightUnusableCode(outcome.code)
+    ) {
+      await this.bookUnusable(request, key, rate, outcome, latencyMs);
+      return highlightInvalidReply();
+    }
+    if (outcome.kind === HighlightChatOutcomeKind.UNKNOWN) {
+      await this.absorbed.book(key, {
+        userId: request.userId,
+        costMicroUsd: null,
+        unusableReply: false,
+        inputTokens: null,
+        outputTokens: null,
+        latencyMs,
+      });
+    }
+    return highlightPlatformPickFailure(outcome);
+  }
+
+  private bookUnusable<TReply>(
+    request: HighlightPickedModelRequest<TReply>,
+    key: string,
+    rate: HighlightModelRate,
+    outcome: HighlightChatOutcome,
+    latencyMs: number,
+  ): Promise<void> {
+    const answer = outcome.kind === HighlightChatOutcomeKind.OK ? outcome.answer : null;
+    return this.absorbed.book(key, {
+      userId: request.userId,
+      costMicroUsd: highlightPlatformPickCostMicroUsd(rate, outcome),
+      unusableReply: true,
+      inputTokens: answer?.inputTokens ?? null,
+      outputTokens: answer?.outputTokens ?? null,
+      latencyMs,
+    });
   }
 
   private notReserved<TReply>(

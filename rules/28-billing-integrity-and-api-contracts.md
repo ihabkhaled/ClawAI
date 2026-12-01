@@ -93,6 +93,16 @@ The request-body test is required because the share feature once omitted
 publication request returned 400. Exact serialization assertions catch that
 class of split-contract failure.
 
+12. **A paid model reply is charged only by the party that can tell it is
+    usable.** When only the calling service holds the reply's schema, the metering
+    service takes the hold and charges nothing (`settlement: "CALLER"`), the
+    caller stores the usable reply first and then says charge, and everything it
+    cannot use is released and booked as the platform's own cost, with a limit on
+    how much one model and one user can make the platform pay. A call without a
+    stored record was never charged. Money for a call whose outcome is unknown is
+    never counted against the user
+    ([ADR-250](../docs/13-adr/adr-250-unusable-model-replies-are-the-platforms-cost.md)).
+
 ## Prohibited patterns
 
 - Editing an active/historical price or issued invoice row in place.

@@ -13,7 +13,8 @@ import {
   RECORDED_ADVANCING_STATES,
   RUN_LEASE_SECONDS,
 } from '../constants/processing.constants';
-import type { ClaimedRunRow } from '../types/processing.types';
+import type { ClaimedRunRow, ProviderCostInput } from '../types/processing.types';
+import { recordProviderCost } from '../utilities/provider-cost.utility';
 
 /** Unfenced run queries: attach, admission, claim. Worker writes go through FencedRunWriter. */
 @Injectable()
@@ -72,6 +73,14 @@ export class ProcessingRunRepository {
     return this.prisma.liveProcessingRun.count({
       where: { status: { in: [LiveRunStatus.ACTIVE, LiveRunStatus.DELAYED] } },
     });
+  }
+
+  /**
+   * Platform spend that is real whatever happens to the run, so it is written outside the fence: a
+   * worker that lost its lease was billed all the same.
+   */
+  async recordProviderCosts(costs: readonly ProviderCostInput[]): Promise<void> {
+    for (const cost of costs) await recordProviderCost(this.prisma, cost);
   }
 
   async providerCostSince(since: Date): Promise<number> {

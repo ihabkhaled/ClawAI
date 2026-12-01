@@ -1,11 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+
+import { Injectable, Logger } from '@nestjs/common';
 
 import { LiveChunkOutcome } from '../../../common/enums/live-chunk-outcome.enum';
 import { LiveStreamEventType } from '../../../common/enums/live-stream-event-type.enum';
 import { resolveSpokenLanguage } from '../../../common/utilities/language.utility';
 import { LiveFeedEventKind, LivePipelineStage } from '../../../generated/prisma';
 import { TranscriptionAdapter } from '../adapters/transcription.adapter';
-import { SUMMARY_WINDOW_MS } from '../constants/processing.constants';
+import { STT_FAILED_COST_PREFIX, SUMMARY_WINDOW_MS } from '../constants/processing.constants';
+import { ProcessingRunRepository } from '../repositories/processing-run.repository';
 import { FencedRunWriter } from '../services/fenced-run-writer.service';
 import { RunEventEmitter } from '../services/run-event-emitter.service';
 import type {
@@ -13,6 +16,7 @@ import type {
   ChunkResult,
   ProviderCostInput,
   RunMemory,
+  TranscribeFailedAttempt,
   TranscribeReply,
   TranscriptLine,
   WorkerContext,
@@ -22,14 +26,18 @@ import { recordProviderCost } from '../utilities/provider-cost.utility';
 /**
  * One 6 s chunk → STT → a fenced LiveTranscriptSegment (seq from the run's counter) +
  * its provider cost + a CAPTION event. No speech is a silence; an STT failure after
- * retries is a GAP marker. Text is never invented.
+ * retries is a GAP marker. Text is never invented. A call that was billed and gave nothing is
+ * booked as its own failed cost row.
  */
 @Injectable()
 export class TranscriptManager {
+  private readonly logger = new Logger(TranscriptManager.name);
+
   constructor(
     private readonly stt: TranscriptionAdapter,
     private readonly writer: FencedRunWriter,
     private readonly events: RunEventEmitter,
+    private readonly runs: ProcessingRunRepository,
   ) {}
 
   async handleChunk(
@@ -38,7 +46,11 @@ export class TranscriptManager {
     chunk: AudioChunk,
   ): Promise<ChunkResult> {
     const runId = context.lease.runId;
-    const reply = await this.stt.transcribe(chunk.wav, `live:${runId}:${String(chunk.startAt)}`);
+    const { reply, failedAttempts } = await this.stt.transcribe(
+      chunk.wav,
+      `live:${runId}:${String(chunk.startAt)}`,
+    );
+    await this.recordFailedCosts(runId, chunk, failedAttempts);
     memory.lastMediaAt = chunk.endAt;
     if (!reply) {
       await this.commitGap(context, chunk);
@@ -70,6 +82,34 @@ export class TranscriptManager {
       },
     ]);
     return { outcome: LiveChunkOutcome.TEXT, line };
+  }
+
+  /** Booked as soon as they are known. A write that fails never loses the caption. */
+  private async recordFailedCosts(
+    runId: string,
+    chunk: AudioChunk,
+    failedAttempts: readonly TranscribeFailedAttempt[],
+  ): Promise<void> {
+    if (failedAttempts.length === 0) return;
+    try {
+      await this.runs.recordProviderCosts(
+        failedAttempts.map((attempt) => ({
+          idempotencyKey: `${STT_FAILED_COST_PREFIX}:${runId}:${String(chunk.startAt)}:${randomUUID()}`,
+          runId,
+          stage: LivePipelineStage.STT,
+          provider: attempt.provider,
+          model: attempt.model,
+          units: Math.round(attempt.durationSeconds),
+          costMicroUsd: attempt.costMicroUsd,
+          succeeded: false,
+        })),
+      );
+    } catch {
+      const spent = failedAttempts.reduce((sum, attempt) => sum + attempt.costMicroUsd, 0);
+      this.logger.error(
+        `failed speech calls not booked runId=${runId} n=${String(failedAttempts.length)} costMicroUsd=${String(spent)}`,
+      );
+    }
   }
 
   private async commitSegment(

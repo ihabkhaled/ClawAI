@@ -46,6 +46,15 @@ export class HighlightPlatformBudgetService {
     return this.ledger.settle(idempotencyKey, facts);
   }
 
+  countUnusable(jobId: string, provider: string, model: string): Promise<number> {
+    return this.ledger.countUnusable(jobId, provider, model);
+  }
+
+  /** What one user's unpaid calls cost the platform today (UTC), in all jobs together. */
+  absorbedTodayMicroUsd(userId: string): Promise<bigint> {
+    return this.ledger.absorbedMicroUsd(userId, highlightUtcDayStart(new Date()));
+  }
+
   /** For a reservation whose call was never made. */
   discard(idempotencyKey: string): Promise<void> {
     return this.ledger.remove(idempotencyKey);

@@ -79,6 +79,8 @@ export type HighlightsLocaleTranslation = {
     limitSource: string;
     limitMonthly: string;
     modelsHint: string;
+    /** Used instead when the fewest and the most picks are the same number. */
+    modelsHintExact: PluralForms;
     /** Added to the hint only when the policy asks for seeing picks. */
     modelsHintVision: string;
     /** The plain notice when fewer than 2 picks can see images. */

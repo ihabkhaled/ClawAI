@@ -70,6 +70,9 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     limitSource: 'طرح شما ویدیو تا {minutes} دقیقه را می‌پذیرد.',
     limitMonthly: '{used} از {limit} کار ماهانه استفاده شده است.',
     modelsHint: 'بین {min} تا {max} مدل انتخاب کنید.',
+    modelsHintExact: fillPluralForms({
+      other: '{count} مدل هوش مصنوعی انتخاب کنید.',
+    }),
     modelsHintVision: 'دست‌کم {vision} مدل باید تصویر را ببینند.',
     framesNotice:
       'کمتر از 2 مدل از انتخاب‌های شما تصویر را می‌بینند. کلیپ‌ها از روی گفتار و یادداشت‌های ClawAI دربارهٔ تصویر انتخاب می‌شوند و مدل‌های شما تصویرها را دوباره بررسی نمی‌کنند. همچنان می‌توانید شروع کنید.',

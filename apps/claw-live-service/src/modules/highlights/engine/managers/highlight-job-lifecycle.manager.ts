@@ -11,7 +11,6 @@ import {
   HighlightStageStatus,
   type Prisma,
 } from '../../../../generated/prisma';
-import { HIGHLIGHT_MAX_UNIT_ATTEMPTS } from '../../contracts/constants/highlight-engine.constants';
 import { HIGHLIGHT_MS_PER_HOUR } from '../../contracts/constants/highlight-policy.constants';
 import type { HighlightJobLease } from '../../contracts/types/highlight-job.types';
 import type { FencedTx } from '../../contracts/types/highlight-stage.types';
@@ -59,12 +58,7 @@ export class HighlightJobLifecycleManager {
           select: { startedAt: true },
         });
         // A unit left running with no attempts left cannot be run again.
-        await this.state.failExhaustedUnits(
-          tx,
-          lease.jobId,
-          HIGHLIGHT_MAX_UNIT_ATTEMPTS,
-          HighlightErrorCode.HIGHLIGHT_POISON,
-        );
+        await this.state.failExhaustedUnits(tx, lease.jobId, HighlightErrorCode.HIGHLIGHT_POISON);
         await this.state.resetRunningUnits(tx, lease.jobId);
         return tx.highlightJob.update({
           where: { id: lease.jobId },

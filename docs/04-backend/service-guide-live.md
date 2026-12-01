@@ -440,9 +440,13 @@ offsets such as 4:05 instead of clock times (2026-11-29, `history-view.utility.t
   generation, the fencing token every worker write names, so a stale handler can write nothing.
 - The kill switch, the feature switch and an unreadable policy **hold** running jobs (they are kept, not failed);
   cancels and deletions still run. An unresumed pause fails when the source expires.
-- A unit that throws a Highlight error is retried (10, 60, 300 s; three attempts); a lost lease aborts. Five claims with
+- A unit that throws a Highlight error is retried (10 and 60 s; three attempts); a lost lease aborts. Five claims with
   no committed write fail the job as `HIGHLIGHT_POISON`. A unit that used a fallback leaves its stage DEGRADED; a stage
   shows an error code only when it FAILED.
+- **An unreachable dependency is waited for (ADR-250).** `HIGHLIGHT_MODEL_UNAVAILABLE`,
+  `HIGHLIGHT_BILLING_UNAVAILABLE`, `HIGHLIGHT_TRANSCRIPTION_FAILED`, a network failure and an unreachable worker
+  gateway get 8 tries (10, 60, then five times 300 s: about 26 minutes), then the unit fails and the job ends as
+  before with every reservation closed. The waiting job holds no slot. Waiting charges nothing.
 - The worker writes `highlights/work/.heartbeat` every 10 s for its healthcheck. Shutdown aborts the runs, waits at most
   20 s and releases the leases.
 - `GET /highlights/jobs/:id/stream`: the caller's own job, ten streams a user a replica; a `job.snapshot` frame replaces
@@ -469,6 +473,29 @@ input, else 422.
 | Hold lifetime      | Older than 12 minutes after the work: released and retaken before finalize                                                                                                                  |
 | Estimate           | Plan fees plus judge and copy calls at their reserved maximum; the assumed call plan is `contracts/constants/highlight-model-call.constants.ts`                                             |
 | Platform calls     | Policy chains, multi-image, one `HighlightProviderCost` row per dialled call, daily budget stop                                                                                             |
+
+#### Unusable replies and unpaid calls ([ADR-250](../13-adr/adr-250-unusable-model-replies-are-the-platforms-cost.md), 2026-12-01)
+
+A billed pick is charged only for a usable reply. live sends chat `settlement: "CALLER"`, stores a usable reply with
+`highlight_model_calls.pending_settlement`, then calls `internal/chat/generate/settle` with `CHARGE`; an unusable
+reply (unreadable, wrong shape, empty, blocked, cut off) is `RELEASE`d, counts 0 against the job and is booked as a
+platform cost in `highlight_provider_costs` (`absorbed_user_id`, `unusable_reply`). Recovery counts 0 for an open
+pick reservation with no record. This replaces the "MODEL its record or max" rule in the table above.
+
+Limits (code constants): a pick stops being called for a job at 4 more unusable replies than usable ones or at 8;
+one user's unpaid calls stop at 1 USD a UTC day; one chat request id gets 3 unpaid dials; the policy's two daily
+platform caps apply.
+
+**Deploy chat-service before or with live-service** (an older chat answers 400 to `settlement`, so nothing is judged
+and nothing is charged). Migration `20261201200000_highlight_unusable_reply_money` is additive.
+
+| Log line                                                  | Meaning and action                                                                                |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `a pick keeps answering unusably and is not called again` | The model fails this job's calls. Look at its replies' `finishReason` in chat's logs              |
+| `the user reached the daily limit of unpaid calls`        | 1 USD of unusable or lost calls today. Check the user's picks and `absorbed_user_id` rows         |
+| `settle not confirmed` / `settle got no answer`           | chat or auth is unreachable. The unit retries; auth gives an unsettled hold back in 15 min        |
+| `chat held nothing to charge`                             | Charged already (a lost answer), or the hold expired during an outage: the user paid at most once |
+| `chat charged before live could judge the reply` (ERROR)  | chat-service is older than live. Deploy chat                                                      |
 
 **Operating it.** `finalize not confirmed reservationId=…` (ERROR) means a unit is in the ledger but auth did not confirm
 the charge: compare it with auth's usage row; if the hold was reclaimed, nothing was collected. Never re-charge by hand
@@ -534,6 +561,27 @@ brief or bounded events. No page address enters a prompt.
 
 **Keys.** The production worker holds no provider key: its platform and picked model calls go through the worker
 gateway in the API role, and it has a network boundary of its own (see "Worker isolation").
+
+### Speech-to-text cost and the permanent refusal (2026-12-01)
+
+Live and Highlight both call file-service `transcribe-chunk`; the platform pays. A provider bills every 200, also a
+cut-off, blocked, empty or refused one. file-service returns those in `failedAttempts` (on the 200 and on the
+error body), apart from `costMicroUsd`.
+
+| What               | Live Intelligence (`live_provider_costs`)   | Highlight Studio (`highlight_provider_costs`)                     |
+| ------------------ | ------------------------------------------- | ----------------------------------------------------------------- |
+| Transcript         | In the fenced commit, `stt:<run>:…`         | On arrival, `hl-stt:<job>:<seq>:…`, written again by `persist`    |
+| Billed, not usable | On arrival, `stt-failed:<run>:<startAt>:…`  | On arrival, `hl-stt-failed:` or `hl-stt-blocked:<job>:<seq>:…`    |
+| `succeeded`        | `false` for the failed ones                 | `false` for the failed ones                                       |
+| Unknown cost       | Stored as 0, as before                      | Stored null (the daily cap counts it at the fixed unknown figure) |
+| Budget             | `dailyBudgetMicroUsd`                       | The Free or the paid platform cap, by the job's plan              |
+| Permanent refusal  | 400, 413, 422: no retry, the chunk is a GAP | `BLOCKED` skips the piece; other 400, 413, 422 fail the chunk     |
+
+No user charge changes: Live bills viewers by the minute and Highlight by the viewed analysis block.
+Before 2026-12-01 Highlight also lost the cost of heard pieces whenever their unit was retried or failed.
+Errors to watch: `speech cost not booked jobId=…`, `failed speech calls not booked runId=…`.
+**Deploy order:** live-service (and its highlight worker, the same image) first, then file-service. A newer
+file-service in front of an older live-service makes a Highlight chunk with a blocked piece fail at once.
 
 **Operating it.** `chunk not transcribed jobId=… seq=…` (WARN): one speech chunk failed; the stage tolerates 10%.
 `too few sheets viewed jobId=… unit=…` (WARN): the vision chain did not answer for enough sheets, or sheets exceed
@@ -636,6 +684,12 @@ graded blind from the audio on each side: clean sentence breaks 62% to 71%, mid-
 both ends 39% to 57%. Speech-to-text calls rise about 2.7 times, its cost about 16% (0.042 to 0.049 USD per source
 hour at the 2026-11-30 rate card; up to about 62% on noisy gaming audio, where truncated replies are billed but not
 recorded, ADR-247). Unscripted talk is better, not solved: the launch label stays.
+
+**Five videos ([ADR-247](../13-adr/adr-247-highlight-speech-pieces-and-forced-cuts.md) amendment, 2026-12-01).**
+`scripts/qa/highlight-cut-eval/` scores every edge offline against two local punctuation sources. Mid-sentence edges:
+17% to 23% on three clear talks, **52% on two fast multi-speaker panels**. No option shipped: pause rules, 8 s pieces
+and a text-model filter did not help new videos; word-level timing did (5.4 points fewer mid-sentence edges) but needs
+29 to 42 CPU core-minutes a source hour and a speech route the isolated worker cannot reach.
 
 **Real long jobs ([ADR-247](../13-adr/adr-247-highlight-speech-pieces-and-forced-cuts.md)).** 31:46 English and
 98:34 Arabic sources completed with 10 clips each. A fake clock glued together ("00:0100:02…") is now removed, and a

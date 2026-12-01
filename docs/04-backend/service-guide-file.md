@@ -510,10 +510,34 @@ env var.
 | 200, no text / reasoning-only                                                    | `EMPTY_RESPONSE`                                  | ONE same-model retry per job under the next request id (`…:GEMINI:2`), then the next candidate; provider not skipped                                                                                                      |
 | 200 cut off at `MAX_TOKENS`                                                      | `INCOMPLETE_RESPONSE`                             | Next candidate, no same-model retry (same ceiling, same cut)                                                                                                                                                              |
 | 200, text is a model refusing audio ("I cannot process audio files", 2026-11-23) | `MODEL_REJECTED` (issue `REFUSAL`)                | Next candidate; never returned as a transcript or a Live caption (`isModelAudioRefusal`, ≤ 400 chars, patterns in `transcription.constants.ts`)                                                                           |
-| 5xx, network, content-policy block                                               | `TERMINAL`                                        | Stop; a block records `TRANSCRIPTION_CONTENT_BLOCKED_MESSAGE`                                                                                                                                                             |
+| 5xx, network, content-policy block                                               | `TERMINAL`                                        | Stop; a block records `TRANSCRIPTION_CONTENT_BLOCKED_MESSAGE` and is permanent (422 on the chunk and read routes)                                                                                                         |
 | Ceiling                                                                          | `TRANSCRIPTION_MAX_PROVIDER_CALLS` = 4            | Retries included                                                                                                                                                                                                          |
 
 Live chunks (`POST /internal/files/transcribe-chunk`, 2026-11-24) use `TRANSCRIBE_CHUNK_INSTRUCTION`: verbatim in the spoken language, sung lyrics included, a leading `[[lang:xx]]` tag that `splitChunkLanguageTag` strips and returns as `language` (a tag alone is `noSpeech`). Live captions had `language: null` before, so same-language viewers got a needless translation.
+
+**Billed calls with nothing to use, and the permanent refusal (2026-12-01).** A 200 that is cut off at
+`MAX_TOKENS`, blocked, empty, reasoning only or a model's refusal is billed by the provider. Before this the chunk
+route priced only the successful call, and answered a content-policy block with 502, which callers retried (each
+retry billed again). Now:
+
+| Answer                         | Meaning                           | Caller              | Cost of billed failed calls  |
+| ------------------------------ | --------------------------------- | ------------------- | ---------------------------- |
+| 200                            | Transcript or `noSpeech`          | use it              | `failedAttempts` in the body |
+| 422 `TRANSCRIBE_CHUNK_BLOCKED` | Content policy refused this audio | never send it again | `failedAttempts` in the body |
+| 502 `TRANSCRIBE_CHUNK_FAILED`  | The walk failed                   | may retry           | `failedAttempts` in the body |
+| 400 / 413 / 422 (other codes)  | This request is refused           | never send it again | none: no provider call       |
+
+`failedAttempts[]` is `{ provider, model, reason, durationSeconds, inputTokens, outputTokens, costMicroUsd,
+costKnown }`; `reason` is `TranscriptionUnusableReason`. `costMicroUsd` of the 200 did not change meaning.
+A block counts as permanent only when no rate-limited or out-of-quota provider was skipped before it.
+
+On the user-metered paths (uploads, video audio, `transcribe-text`) the same calls release the user's hold as
+before and are written to `transcription_platform_costs` (what the platform paid; no user, file or text). A
+blocked `transcribe-text` read is now 422 `TRANSCRIBE_READ_BLOCKED`. Not covered: a timed-out call, whose usage
+never reaches us.
+
+**Deploy order:** live-service first, then file-service (the same release is fine). file-service's new migration
+(`20261201120000_add_transcription_platform_costs`) is one new table; the production entrypoint applies it.
 
 The route has two payers (2026-11-29). The optional body field `payer` is a closed list: `live-intelligence` (the default, so Live needs no change) or `highlight-studio` (Highlight Studio's TRANSCRIBE stage). It only picks the platform label of the walk (`platform:live-intelligence` or `platform:highlight-studio`), the log label (`live-chunk:` or `highlight-chunk:`) and the metrics source (`LIVE_CHUNK` or `HIGHLIGHT_CHUNK`). It never names a user, and neither payer takes a PAYG hold. Any other value is a 400. Deploy file-service before a live-service that sends it: an older file-service answers 400 to the unknown field.
 
@@ -898,7 +922,7 @@ cap are unchanged. New dependencies mean the image needs a rebuild (`service:reb
 
 - Stateless, authenticated (`FILES_USE`), body `{ contentBase64, fileName, mimeType? }`, 200 `{ text, durationSeconds, provider, model?, truncated }`. Nothing is stored, no event is published.
 - Audio: mp3, m4a, wav, ogg, flac, aac (`.webm` only with an `audio/*` mimeType), 12 MB cap (413). Video: mp4, mov, mkv, webm; the transcript of the AUDIO TRACK only. Video duration cap `min(plan maxVideoSeconds, 1800 s)`; plan value 0 means disabled.
-- Errors `TRANSCRIBE_READ_*`: 400 `EMPTY_MEDIA`; 402 `INSUFFICIENT_CREDIT`; 422 `UNSUPPORTED_MEDIA_TYPE`, `MEDIA_TOO_LONG`, `VIDEO_DISABLED_FOR_PLAN`, `MEDIA_UNREADABLE`, `NO_AUDIO_TRACK`, `AUDIO_EXTRACTION_FAILED`, `NO_SPEECH`; 502 `FAILED`; 429 `BUSY`; 503 `CREDIT_CHECK_UNAVAILABLE`, `ENTITLEMENTS_UNAVAILABLE`, `TOOL_UNAVAILABLE`, `UNAVAILABLE`. Every 400/401/413/422 answers before any hold.
+- Errors `TRANSCRIBE_READ_*`: 400 `EMPTY_MEDIA`; 402 `INSUFFICIENT_CREDIT`; 422 `UNSUPPORTED_MEDIA_TYPE`, `MEDIA_TOO_LONG`, `VIDEO_DISABLED_FOR_PLAN`, `MEDIA_UNREADABLE`, `NO_AUDIO_TRACK`, `AUDIO_EXTRACTION_FAILED`, `NO_SPEECH`; 422 `BLOCKED` (content policy, permanent, since 2026-12-01); 502 `FAILED`; 429 `BUSY`; 503 `CREDIT_CHECK_UNAVAILABLE`, `ENTITLEMENTS_UNAVAILABLE`, `TOOL_UNAVAILABLE`, `UNAVAILABLE`. Every 400/401/413/422 answers before any hold.
 - Money: the existing transcription meter, booked to `PaygSurface.TRANSCRIPTION_READ`, requestId `transcription-read:{userId}:{uuid}:{provider}`. The ranked provider walk is the one above (Gemini, OpenAI, free LOCAL last). A read does NOT count against the day/week/month token windows (rule 46: those are chat tokens enforced by chat-service) and is never free-allowance eligible (rule 37 item 22).
 - Files: `managers/transcription-read.manager.ts`, `services/transcription-read.service.ts`, `dto/transcribe-text.dto.ts`, `constants/transcribe-read.constants.ts` (design record), `utilities/transcribe-read-media.utility.ts`.
 - Per replica at most `TRANSCRIBE_READ_MAX_CONCURRENT` (2) reads run at once; the next one is a 429 `TRANSCRIBE_READ_BUSY` before any ffmpeg or hold, so a client may retry it without a double charge. Only a read that passed the cheap checks takes a slot, and a slot is given back on any outcome (2026-11-23).

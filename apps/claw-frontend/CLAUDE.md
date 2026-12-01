@@ -1568,6 +1568,9 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
   `public/marketing/highlight-studio/*.webp`, listed in `highlight-studio-marketing.constants.ts`; retake guide
   `docs/features/highlight-studio/marketing-screenshots.md`. A screenshot never shows a model name, a money figure,
   a plan limit or a user name.
+- The demo video is a `marketing-videos.constants.ts` entry (`highlight-studio-demo`, under 4 MB, a test), shown by
+  `await MarketingVideoSection(...)`. It is the only place the page shows model names (the model step). A replaced
+  file needs a new name once deployed: `/marketing/videos/*` is cached as immutable.
 - `launchNote` must equal `highlights.wizard.narratedNote` in every locale (a test). YouTube upload is NOT available:
   one FAQ answer says so and nothing else may mention uploading, until Google keys exist and a real upload ran.
 - `HighlightStudioTeaser` (sync, takes `locale`) is the inbound link on the homepage, features hub, pricing and Live

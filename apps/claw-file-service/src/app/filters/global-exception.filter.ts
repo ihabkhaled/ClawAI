@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { isClientHttpError } from '@claw/shared-utilities';
 import { Response } from 'express';
-import { BusinessException } from '../../common/errors';
+import { BusinessException, TranscribeChunkException } from '../../common/errors';
 import { ErrorResponseBody } from './types/error-response-body.type';
 
 @Catch()
@@ -65,6 +65,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     if (errors) {
       body.errors = errors;
+    }
+
+    if (exception instanceof TranscribeChunkException && exception.failedAttempts.length > 0) {
+      body.failedAttempts = [...exception.failedAttempts];
     }
 
     response.status(status).json(body);

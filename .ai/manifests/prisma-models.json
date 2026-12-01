@@ -95,7 +95,8 @@
     "claw-file-service": [
       "File",
       "FileChunk",
-      "PublishedArtifact"
+      "PublishedArtifact",
+      "TranscriptionPlatformCost"
     ],
     "claw-image-service": [
       "AudioGeneration",

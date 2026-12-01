@@ -260,6 +260,13 @@ paid model, rule 1 applies to it like anything else.
     `clampOutputTokensToBalance`, `estimateInputCostMicroUsd`), which holds at the tier from 80% of the size, and pass
     the whole rate row: dropping the `longContext*` fields bills a long prompt at the short-prompt price
     (`long-context-billing.spec.ts`, `credit-long-context.spec.ts`).
+27. **A billed call is booked even when its answer is thrown away, and never to the user.** A provider bills every
+    200: cut off, blocked, empty, reasoning only, refused, or arriving after a cancel. The adapter sends the usage
+    out with the failure, the platform records it once at the moment it happens (not only in a commit that a retry
+    or a lost lease can skip), and the user's hold is released. A service that is called by another service returns
+    those costs on the success AND the error body. A refusal that repeats for the same input gets a permanent
+    status and code, and no caller retries it (`transcription-unusable-cost.spec.ts`,
+    `highlight-speech-cost.spec.ts`, ADR-221 addendum 2026-12-01).
 
 ## Prohibited patterns
 
@@ -355,6 +362,10 @@ rather than claiming a check that is not there.
 | 20 — cancel releases, never finalizes  | **Unit tests** — chat `message-speech.service.spec.ts` "MessageSpeechService.cancel" (a late answer → RELEASE `CANCELLED`, no CONSUMPTION; watcher abort across replicas), image-service cancel specs (mid-flight → hold released, asset not stored, no successor), file-service video cancellation specs (transcription hold released, no next provider).                                                                                                                                                                                                                                                                                                      |
 | 17 — units, not zero tokens            | **Unit tests** — `credit-unit-metering.spec.ts` (auth: RESERVATION then non-zero CONSUMPTION for an OpenAI image), `unit-metering.spec.ts` (shared-utilities: BigInt sums), `image-execution.manager.payg.spec.ts` (image: `imageUnits` on reserve and finalize), `model-cost-seed.spec.ts` (routing: per-image seed prices). **Review checklist** for new per-unit surfaces.                                                                                                                                                                                                                                                                                   |
 | 22 — free allowance is bounded         | **Unit tests** — `credit-reservation.manager.spec.ts` "the free allowance fallback" (credit first, 402 when spent, give-back once, finalize moves no money), `credit-free-allowance.service.spec.ts` (null/0 semantics, one total key and per-month keys, N = 5 and N = 15, per-unit exclusion, ceiling clamp), `credit-reservation.manager.spec.ts` "the capped free allowance" (grant-funded counted, purchased bypass, kill switch off), `credit-free-allowance.utility.spec.ts`, `credit-free-allowance.repository.spec.ts` (guarded single-statement upsert, N of a parallel burst). **Live**: 16 parallel upserts on Postgres admitted exactly the limit. |
+
+Rule 27 is enforced for speech-to-text by `transcription-unusable-cost.spec.ts` (file-service) and
+`highlight-speech-cost.spec.ts`, `transcript.manager.spec.ts` (live-service); for any other surface it is
+**review checklist**.
 
 Plus the standing gates: **CI job** (lint → typecheck → test → build per touched
 workspace) and **knowledge check** (`npm run knowledge:coverage`, which fails if

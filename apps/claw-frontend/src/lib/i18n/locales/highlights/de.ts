@@ -73,6 +73,10 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     limitSource: 'Videos bis {minutes} Minuten in deinem Tarif.',
     limitMonthly: '{used} von {limit} monatlichen Aufträgen genutzt.',
     modelsHint: 'Wähle {min} bis {max} KI-Modelle.',
+    modelsHintExact: fillPluralForms({
+      one: 'Wähle {count} KI-Modell.',
+      other: 'Wähle {count} KI-Modelle.',
+    }),
     modelsHintVision: 'Mindestens {vision} davon müssen Bilder sehen können.',
     framesNotice:
       'Weniger als 2 deiner Modelle sehen Bilder. Die Clips werden anhand des Gesprochenen und der Bildnotizen von ClawAI ausgewählt, und deine Modelle prüfen die Bilder nicht gegen. Du kannst trotzdem starten.',

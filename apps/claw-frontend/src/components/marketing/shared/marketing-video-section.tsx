@@ -55,7 +55,7 @@ export async function MarketingVideoSection({
         description: item.description,
         thumbnailUrl: toAbsoluteSiteUrl(entry.posterSrc, siteUrl),
         contentUrl: toAbsoluteSiteUrl(entry.src, siteUrl),
-        uploadDate: MARKETING_VIDEO_UPLOAD_DATE,
+        uploadDate: entry.uploadDate ?? MARKETING_VIDEO_UPLOAD_DATE,
         durationSeconds: entry.durationSeconds,
       });
     }

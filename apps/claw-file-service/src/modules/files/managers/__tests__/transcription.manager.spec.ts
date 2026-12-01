@@ -16,6 +16,7 @@ import { FileMediaMetricsService } from '../../../metrics/services/file-media-me
 import { type FilesRepository } from '../../repositories/files.repository';
 import { type TranscriptionCapabilityClient } from '../../clients/transcription-capability.client';
 import { TranscriptionMeterManager } from '../transcription-meter.manager';
+import { type TranscriptionCostManager } from '../transcription-cost.manager';
 import { PaygMeter } from '@claw/shared-entitlements';
 import { type File, FileIngestionStatus } from '../../../../generated/prisma';
 import { transcribeWithGemini } from '../../adapters/gemini-transcription.adapter';
@@ -146,6 +147,9 @@ const buildHarness = (file: File | null): Harness => {
     capability as unknown as TranscriptionCapabilityClient,
     new TranscriptionMeterManager(payg),
     metrics,
+    {
+      recordPlatformCost: vi.fn().mockResolvedValue(undefined),
+    } as unknown as TranscriptionCostManager,
   );
   return { manager, filesRepository, rabbit, capability, payg, metrics };
 };

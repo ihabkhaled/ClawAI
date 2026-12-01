@@ -1,5 +1,8 @@
-import type { PaygHold } from '@claw/shared-entitlements';
+import type { PaygFinalizeUsage, PaygHold } from '@claw/shared-entitlements';
 import type { PaygSurface } from '@claw/shared-types';
+
+import type { InternalGenerateSettlement } from '../enums/internal-generate-settlement.enum';
+import type { LlmResponse } from './execution.types';
 
 export type InternalGenerateRequest = {
   /** Who the provider call is billed to. Required: an unattributable paid call is refused. */
@@ -29,6 +32,33 @@ export type InternalGenerateArgs = InternalGenerateRequest & {
   thinking?: boolean;
   /** ClawAI pays this call: see `INTERNAL_GENERATE_PLATFORM_PAID_SURFACES`. */
   platformPaid?: boolean;
+  /** The caller settles the hold: see `INTERNAL_GENERATE_CALLER_SETTLED_SURFACES`. */
+  settlement?: InternalGenerateSettlement;
+};
+
+/** Whose tokens one internal call counts against the quota, and whether any do. */
+export type InternalGenerateUsageOwner = Pick<
+  InternalGenerateArgs,
+  'userId' | 'surface' | 'platformPaid'
+>;
+
+/** The hold `generate` left open, and the usage it is to be charged on. */
+export type InternalGenerateSettlementTicket = {
+  reservationId: string | null;
+  usage: PaygFinalizeUsage;
+  toolCalls: number;
+};
+
+/** The reply of `generate/settle`. `costMicroUsd` only for a pay-as-you-go user, as in generate. */
+export type InternalGenerateSettleResponse = {
+  settled: boolean;
+  costMicroUsd?: number;
+};
+
+/** A provider reply as the internal endpoint reads it. */
+export type InternalGenerateReply = LlmResponse & {
+  /** Tokens the provider counted in its total and in no other field: hidden thinking. */
+  unreportedOutputTokens?: number;
 };
 
 export type InternalGenerateResponse = {
@@ -60,6 +90,10 @@ export type InternalGenerateResponse = {
    * sent; the caller prices the measured token counts with its own rate to book the platform's spend.
    */
   platformPaid?: true;
+  /** Present when the caller asked to settle: nothing is charged or counted yet. */
+  settlement?: InternalGenerateSettlementTicket;
+  /** Thinking tokens the provider billed and left out of `outputTokens`. */
+  unreportedOutputTokens?: number;
 };
 
 /** What the controller hands the stream runner besides the request. */
@@ -103,6 +137,8 @@ export type PreparedInternalGenerate = {
   /** What the images count as prompt tokens, in the hold and in any estimated usage. */
   imagePromptTokens: number;
   cappedMaxTokens: number;
+  /** Sent to a Gemini model that would otherwise spend the output cap thinking. */
+  reasoningEffort?: string;
 };
 
 /** The slice of an HTTP response the NDJSON writer needs, so a test can hand it a plain object. */

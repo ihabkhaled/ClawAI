@@ -89,6 +89,7 @@ function matchesField(actual: unknown, wanted: unknown): boolean {
   return Object.entries(wanted).every(([operator, operand]) => {
     if (operator === 'in') return (operand as unknown[]).includes(actual);
     if (actual === null || actual === undefined) return false;
+    if (operator === 'notIn') return !(operand as unknown[]).includes(actual);
     const left = comparable(actual) as number;
     const right = comparable(operand) as number;
     if (operator === 'lt') return left < right;

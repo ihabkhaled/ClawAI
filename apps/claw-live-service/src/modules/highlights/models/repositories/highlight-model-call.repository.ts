@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-import type { HighlightModelCall } from '../../../../generated/prisma';
+import { type HighlightModelCall, Prisma } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import type { HighlightRecordedCallInput } from '../types/highlight-models.types';
 
@@ -20,6 +20,27 @@ export class HighlightModelCallRepository {
       skipDuplicates: true,
     });
     return created.count === 1;
+  }
+
+  /** A recorded reply's hold is settled: what it counts now, and nothing left to charge. */
+  async markSettled(
+    requestId: string,
+    costMicroUsd: bigint | null,
+    counted: bigint,
+  ): Promise<void> {
+    await this.prisma.highlightModelCall.updateMany({
+      where: { requestId },
+      data: {
+        pendingSettlement: Prisma.DbNull,
+        chargedMicroUsd: counted,
+        costDisclosed: costMicroUsd !== null,
+      },
+    });
+  }
+
+  /** The usable replies one model gave this job. */
+  countForModel(jobId: string, provider: string, model: string): Promise<number> {
+    return this.prisma.highlightModelCall.count({ where: { jobId, provider, model } });
   }
 
   /** The plan a job was admitted under; it says who pays the job's picks and which daily cap. */

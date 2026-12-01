@@ -7,7 +7,9 @@ import { HighlightChatGenerateClient } from './clients/highlight-chat-generate.c
 import { HighlightModelCatalogClient } from './clients/highlight-model-catalog.client';
 import { HighlightPlatformModelClient } from './clients/highlight-platform-model.client';
 import { HIGHLIGHT_ENTITLEMENTS_ADAPTER } from './constants/highlight-models-tokens.constants';
+import { HighlightAbsorbedCostManager } from './managers/highlight-absorbed-cost.manager';
 import { HighlightModelAdmissionManager } from './managers/highlight-model-admission.manager';
+import { HighlightPickSettlementManager } from './managers/highlight-pick-settlement.manager';
 import { HighlightPickedCallManager } from './managers/highlight-picked-call.manager';
 import { HighlightPlatformCallManager } from './managers/highlight-platform-call.manager';
 import { HighlightPlatformPickManager } from './managers/highlight-platform-pick.manager';
@@ -39,6 +41,8 @@ import { HighlightPlatformBudgetService } from './services/highlight-platform-bu
     HighlightModelCatalogClient,
     HighlightModelCallRepository,
     HighlightModelAdmissionManager,
+    HighlightAbsorbedCostManager,
+    HighlightPickSettlementManager,
     HighlightPickedCallManager,
     HighlightPlatformPickManager,
     HighlightPlatformBudgetRepository,

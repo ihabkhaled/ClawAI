@@ -104,6 +104,7 @@ $guard$`,
 BEGIN
   IF current_user = '${HIGHLIGHT_WORKER_DB_ROLE}' AND (
     NEW.stage IS DISTINCT FROM 'TRANSCRIBE' OR NEW.cost_micro_usd < 0
+    OR NEW.absorbed_user_id IS NOT NULL OR NEW.unusable_reply
   ) THEN
     RAISE EXCEPTION 'the highlight worker records only a speech cost, never a negative one' USING ERRCODE = '42501';
   END IF;

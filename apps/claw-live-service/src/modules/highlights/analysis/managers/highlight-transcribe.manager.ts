@@ -37,8 +37,10 @@ import { HighlightAnalysisPortsService } from '../services/highlight-analysis-po
 import type {
   HighlightAudioChunk,
   HighlightHeardPiece,
+  HighlightSpeechCostRow,
   HighlightSpeechPiece,
   HighlightTranscribedPiece,
+  HighlightTranscriptionOutcome,
 } from '../types/highlight-analysis.types';
 import {
   planHighlightChunks,
@@ -53,7 +55,10 @@ import {
   planHighlightPieces,
   sliceHighlightWav,
 } from '../utilities/highlight-speech-piece.utility';
-import { toHighlightTranscribeResult } from '../utilities/highlight-transcribe-result.utility';
+import {
+  toHighlightFailedCostRows,
+  toHighlightTranscribeResult,
+} from '../utilities/highlight-transcribe-result.utility';
 import { trimHighlightOverlap } from '../utilities/highlight-transcript-stitch.utility';
 import { HighlightAssetManager } from './highlight-asset.manager';
 
@@ -222,9 +227,9 @@ export class HighlightTranscribeManager {
   }
 
   /**
-   * Every piece must be heard, except on the last try: then a minority that stays unheard (a
-   * provider blocks the same words every time) is left as a gap and the rest is kept. Text is
-   * never made up.
+   * Every piece must be heard, except when another try cannot help: on the last try, or when every
+   * unheard piece is permanently blocked (a provider blocks the same words every time). Then a
+   * minority that stays unheard is left as a gap and the rest is kept. Text is never made up.
    */
   private async transcribe(
     jobId: string,
@@ -234,15 +239,19 @@ export class HighlightTranscribeManager {
     signal: AbortSignal,
   ): Promise<UnitOutcome> {
     const pieces = this.piecesOf(chunk, wav);
+    const blocked = await this.repository.listBlockedPieceSeqs(jobId);
     const heard: HighlightHeardPiece[] = [];
     for (let at = 0; at < pieces.length; at += HIGHLIGHT_STT_PIECE_CONCURRENCY) {
       const batch = pieces.slice(at, at + HIGHLIGHT_STT_PIECE_CONCURRENCY);
-      heard.push(...(await Promise.all(batch.map((piece) => this.hear(jobId, piece, signal)))));
-      if (!isLastTry && heard.some((piece) => piece.result === null)) break;
+      const answers = batch.map((piece) => this.hear(jobId, piece, blocked, signal));
+      heard.push(...(await Promise.all(answers)));
+      if (!isLastTry && heard.some((piece) => !this.isSettled(piece))) break;
     }
     const results = withoutHighlightClockStamps(heard.flatMap((piece) => piece.result ?? []));
     const isMostHeard = results.length > 0 && results.length * 2 >= pieces.length;
-    if (results.length === pieces.length || (isLastTry && isMostHeard)) {
+    const isNothingToRetry =
+      heard.length === pieces.length && heard.every((piece) => this.isSettled(piece));
+    if (results.length === pieces.length || ((isLastTry || isNothingToRetry) && isMostHeard)) {
       if (results.length < pieces.length) {
         const missing = String(pieces.length - results.length);
         this.logger.warn(
@@ -256,32 +265,73 @@ export class HighlightTranscribeManager {
     const isRefused = heard.some(
       (piece) => piece.outcome.kind === HighlightTranscriptionOutcomeKind.REJECTED,
     );
-    return isRefused
+    return isRefused || isNothingToRetry
       ? { kind: HighlightUnitOutcomeKind.FAIL, errorCode }
       : { kind: HighlightUnitOutcomeKind.RETRY, errorCode };
   }
 
+  /** Heard, or blocked for good: asking again would change nothing. */
+  private isSettled(piece: HighlightHeardPiece): boolean {
+    return (
+      piece.result !== null || piece.outcome.kind === HighlightTranscriptionOutcomeKind.BLOCKED
+    );
+  }
+
   /**
    * One piece. A passing failure is asked once more here, so one busy answer does not start the
-   * whole chunk (and the pieces already paid for) again.
+   * whole chunk (and the pieces already paid for) again. A piece already blocked is not sent.
    */
   private async hear(
     jobId: string,
     piece: HighlightSpeechPiece,
+    blocked: ReadonlySet<number>,
     signal: AbortSignal,
   ): Promise<HighlightHeardPiece> {
+    if (blocked.has(piece.seq)) {
+      return { outcome: { kind: HighlightTranscriptionOutcomeKind.BLOCKED }, result: null };
+    }
     const started = Date.now();
-    const requestId = `${HIGHLIGHT_STT_REQUEST_PREFIX}:${jobId}:${String(piece.seq)}`;
-    let outcome = await this.client.transcribe(piece.wav, requestId, signal);
+    let outcome = await this.ask(jobId, piece, signal);
     if (outcome.kind === HighlightTranscriptionOutcomeKind.TRANSIENT && !signal.aborted) {
-      outcome = await this.client.transcribe(piece.wav, requestId, signal);
+      outcome = await this.ask(jobId, piece, signal);
     }
     if (outcome.kind !== HighlightTranscriptionOutcomeKind.OK) return { outcome, result: null };
     const latencyMs = Date.now() - started;
     const { reply } = outcome;
-    return {
-      outcome,
-      result: toHighlightTranscribeResult(jobId, piece, reply, latencyMs, piece.pauses),
-    };
+    const result = toHighlightTranscribeResult(jobId, piece, reply, latencyMs, piece.pauses);
+    await this.book(jobId, [{ ...result.cost, succeeded: true }]);
+    return { outcome, result };
+  }
+
+  /** One call, with whatever it was billed for beyond a transcript booked as it arrives. */
+  private async ask(
+    jobId: string,
+    piece: HighlightSpeechPiece,
+    signal: AbortSignal,
+  ): Promise<HighlightTranscriptionOutcome> {
+    const started = Date.now();
+    const requestId = `${HIGHLIGHT_STT_REQUEST_PREFIX}:${jobId}:${String(piece.seq)}`;
+    const outcome = await this.client.transcribe(piece.wav, requestId, signal);
+    await this.book(
+      jobId,
+      toHighlightFailedCostRows(jobId, piece.seq, outcome, Date.now() - started),
+    );
+    return outcome;
+  }
+
+  /**
+   * A cost that cannot be written never fails the unit: that would pay for the audio again. A
+   * transcript's cost is written again by `persist`; the log line keeps the figures of the rest.
+   */
+  private async book(jobId: string, rows: readonly HighlightSpeechCostRow[]): Promise<void> {
+    if (rows.length === 0) return;
+    try {
+      await this.repository.recordSpeechCosts(jobId, rows);
+    } catch {
+      const spent = rows.reduce((sum, row) => sum + Number(row.costMicroUsd ?? 0), 0);
+      this.logger.error(
+        `speech cost not booked jobId=${jobId} n=${String(rows.length)} costMicroUsd=${String(spent)}`,
+      );
+    }
   }
 }

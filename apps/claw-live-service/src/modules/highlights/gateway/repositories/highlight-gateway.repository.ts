@@ -8,6 +8,7 @@ import {
   type HighlightWorkUnit,
 } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { HIGHLIGHT_ABSORBED_KEY_PREFIX } from '../../models/constants/highlight-absorbed.constants';
 import type {
   HighlightGatewayJob,
   HighlightGatewayRendition,
@@ -69,10 +70,17 @@ export class HighlightGatewayRepository {
     return charged + open;
   }
 
-  /** Platform model calls this job has been dialled for (speech-to-text is counted apart). */
+  /**
+   * Platform model calls this job has been dialled for. Speech-to-text is counted apart, and so are
+   * billed picks the platform paid for (ADR-250), which have their own limits.
+   */
   countPlatformModelCalls(jobId: string): Promise<number> {
     return this.prisma.highlightProviderCost.count({
-      where: { jobId, stage: { not: HighlightStage.TRANSCRIBE } },
+      where: {
+        jobId,
+        stage: { not: HighlightStage.TRANSCRIBE },
+        NOT: { idempotencyKey: { startsWith: HIGHLIGHT_ABSORBED_KEY_PREFIX } },
+      },
     });
   }
 }

@@ -20,6 +20,8 @@ import { HighlightModelResultKind } from '../../contracts/enums/highlight-model-
 import type { HighlightPickedModelRequest } from '../../contracts/types/highlight-model.types';
 import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
 import { HighlightChatGenerateClient } from '../clients/highlight-chat-generate.client';
+import { HighlightAbsorbedCostManager } from '../managers/highlight-absorbed-cost.manager';
+import { HighlightPickSettlementManager } from '../managers/highlight-pick-settlement.manager';
 import type { HighlightModelAdmissionManager } from '../managers/highlight-model-admission.manager';
 import { HighlightPickedCallManager } from '../managers/highlight-picked-call.manager';
 import { HighlightPlatformPickManager } from '../managers/highlight-platform-pick.manager';
@@ -121,8 +123,24 @@ beforeEach(() => {
     { active: async () => ({ version: 1, config }) } as never,
   );
   const chat = new HighlightChatGenerateClient();
-  const platformPicks = new HighlightPlatformPickManager(calls, chat, admission, budget, pricing);
-  manager = new HighlightPickedCallManager(calls, chat, platformPicks, harness.billing, pricing);
+  const absorbed = new HighlightAbsorbedCostManager(calls, budget);
+  const platformPicks = new HighlightPlatformPickManager(
+    calls,
+    chat,
+    admission,
+    budget,
+    absorbed,
+    pricing,
+  );
+  manager = new HighlightPickedCallManager(
+    calls,
+    chat,
+    platformPicks,
+    absorbed,
+    new HighlightPickSettlementManager(calls, chat, absorbed, harness.billing),
+    harness.billing,
+    pricing,
+  );
 });
 
 afterEach(() => {
@@ -261,10 +279,7 @@ describe('a Free job: ClawAI pays its picks through chat', () => {
     ['CLOUD_PROVIDER_UNAVAILABLE', 400, 0n],
     ['CLOUD_PROVIDER_REQUEST_FAILED', 400, 0n],
     ['MISSING_PROVIDER_API_KEY', 400, 0n],
-    ['ENTITLEMENTS_UNAVAILABLE', 503, 0n],
     ['PROVIDER_CREDIT_EXHAUSTED', 503, 0n],
-    // The provider may have billed an empty answer: unknown, never zero.
-    ['CLOUD_PROVIDER_EMPTY_RESPONSE', 400, null],
     [undefined, 500, null],
   ])('retries later on %s and never pauses the job', async (code, status, cost) => {
     answers = [chatError(status, code)];
@@ -275,6 +290,50 @@ describe('a Free job: ClawAI pays its picks through chat', () => {
     });
     expect(costs()[0]).toMatchObject({ costMicroUsd: cost });
     expect(harness.db.job()['chargedMicroUsd']).toBe(0n);
+  });
+
+  // ADR-250: an outage nobody was billed for uses up none of the three dials.
+  it.each([
+    ['chat could not ask about the user', () => chatError(503, 'ENTITLEMENTS_UNAVAILABLE')],
+    ['chat cannot be reached', () => new TypeError('x', { cause: { code: 'ECONNREFUSED' } })],
+  ])('keeps no row and no dial when %s', async (_label, answer) => {
+    answers = [answer(), answer(), answer(), answer(), chatReply('{"score": 1}')];
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      await expect(manager.invoke(request())).resolves.toMatchObject({
+        kind: HighlightModelResultKind.TRANSIENT,
+      });
+    }
+
+    await expect(manager.invoke(request())).resolves.toMatchObject({ kind: 'OK' });
+    expect(costs()).toHaveLength(1);
+  });
+
+  // The provider may have billed an empty answer: unknown, never zero; asked once more.
+  it('treats an empty or blocked answer as unusable and books it as unpaid platform cost', async () => {
+    answers = [
+      chatError(400, 'CLOUD_PROVIDER_EMPTY_RESPONSE'),
+      chatError(400, 'CLOUD_PROVIDER_EMPTY_RESPONSE'),
+    ];
+
+    await expect(manager.invoke(request())).resolves.toMatchObject({
+      kind: HighlightModelResultKind.INVALID_REPLY,
+    });
+
+    expect(dialled).toHaveLength(2);
+    expect(costs()).toEqual([
+      expect.objectContaining({ costMicroUsd: null, unusableReply: true, freeJob: true }),
+      expect.objectContaining({ costMicroUsd: null, unusableReply: true, freeJob: true }),
+    ]);
+  });
+
+  it('stops calling a Free pick that keeps answering unusably', async () => {
+    for (let index = 0; index < 4; index += 1) {
+      answers = [chatReply('no'), chatReply('no')];
+      await manager.invoke(request({ requestId: `hlm:job1:model:0:batch:${String(index)}:0` }));
+    }
+
+    expect(dialled).toHaveLength(4);
+    expect(costs().filter((row) => row['unusableReply'] === true)).toHaveLength(4);
   });
 
   it('dials one request id at most three times, whatever asks again', async () => {

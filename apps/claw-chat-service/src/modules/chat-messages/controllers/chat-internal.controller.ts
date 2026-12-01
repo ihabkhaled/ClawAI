@@ -5,7 +5,14 @@ import { Public } from '@claw/shared-auth';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import { ChatExecutionManager } from '../managers/chat-execution.manager';
 import { type InternalGenerateDto, internalGenerateSchema } from '../dto/internal-generate.dto';
-import type { InternalGenerateResponse } from '../types/internal-generate.types';
+import {
+  type InternalGenerateSettleDto,
+  internalGenerateSettleSchema,
+} from '../dto/internal-generate-settle.dto';
+import type {
+  InternalGenerateResponse,
+  InternalGenerateSettleResponse,
+} from '../types/internal-generate.types';
 import { ModelAuthorizationMetricsService } from '../services/model-authorization-metrics.service';
 import { ServiceTokenGuard } from '../../../app/guards/service-token.guard';
 import type { ModelAuthorizationMetricsSnapshot } from '../types/model-authorization-metrics.types';
@@ -40,6 +47,19 @@ export class ChatInternalController {
     @Body(new ZodValidationPipe(internalGenerateSchema)) dto: InternalGenerateDto,
   ): Promise<InternalGenerateResponse> {
     return this.execution.generateOnce(dto);
+  }
+
+  /**
+   * Charges or releases the hold of a call made with `settlement: 'CALLER'` (ADR-250). Repeating
+   * it moves no money.
+   */
+  @Public()
+  @Post('generate/settle')
+  @HttpCode(HttpStatus.OK)
+  async settle(
+    @Body(new ZodValidationPipe(internalGenerateSettleSchema)) dto: InternalGenerateSettleDto,
+  ): Promise<InternalGenerateSettleResponse> {
+    return this.execution.settleCallerGenerate(dto);
   }
 
   /**

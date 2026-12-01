@@ -65,6 +65,19 @@ export const HIGHLIGHT_PASSED_STAGE_STATUSES: readonly HighlightStageStatus[] = 
 /** `highlight_work_units.error_code` of a DONE unit that used a fallback. */
 export const HIGHLIGHT_DEGRADED_UNIT_MARK = 'DEGRADED';
 
+/** Network failures where the other end did not answer: the unit waits for it (ADR-250). */
+export const HIGHLIGHT_OUTAGE_NETWORK_CODES: readonly string[] = [
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'ETIMEDOUT',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_SOCKET',
+];
+
 /** A random 0..this share is added to every retry backoff. */
 export const HIGHLIGHT_BACKOFF_JITTER_RATIO = 0.2;
 /** Slack for comparing a failed share with a stage's maximum (0.1 * 30 is not exactly 3). */

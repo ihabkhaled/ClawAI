@@ -39,12 +39,14 @@ export const HIGHLIGHT_STT_PATH = '/api/v1/internal/files/transcribe-chunk';
 /** file-service's payer label for this producer. */
 export const HIGHLIGHT_STT_PAYER = TranscribeChunkPayer.HIGHLIGHT_STUDIO;
 export const HIGHLIGHT_STT_TIMEOUT_MS = 60_000;
-/** Refusals of this audio: asking again cannot help. Every other failure is retried. */
 /** The one ffprobe TRANSCRIBE runs while planning, when no loudness was measured. */
 export const HIGHLIGHT_STT_PROBE_TIMEOUT_MS = 60_000;
-export const HIGHLIGHT_STT_PERMANENT_STATUSES: readonly number[] = [400, 413, 422];
 export const HIGHLIGHT_STT_REQUEST_PREFIX = 'hl';
 export const HIGHLIGHT_STT_COST_PREFIX = 'hl-stt';
+/** A billed call that gave no transcript. */
+export const HIGHLIGHT_STT_FAILED_COST_PREFIX = 'hl-stt-failed';
+/** The same for a permanently blocked piece: its rows are also how a retried chunk knows it. */
+export const HIGHLIGHT_STT_BLOCKED_COST_PREFIX = 'hl-stt-blocked';
 export const HIGHLIGHT_SEGMENT_MAX_CHARS = 2_000;
 /** Repeated words the overlap of two chunks may produce, at most and at least. */
 export const HIGHLIGHT_STITCH_MAX_WORDS = 12;

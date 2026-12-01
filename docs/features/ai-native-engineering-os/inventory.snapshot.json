@@ -1945,6 +1945,11 @@
           "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-internal.controller.ts"
         },
         {
+          "method": "POST",
+          "route": "/internal/chat/generate/settle",
+          "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-internal.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/internal/chat/model-authorization-metrics",
           "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-internal.controller.ts"
@@ -10151,7 +10156,7 @@
           "file": "rules/27-engineering-mindsets.md"
         },
         {
-          "bytes": 8092,
+          "bytes": 8777,
           "file": "rules/28-billing-integrity-and-api-contracts.md"
         },
         {
@@ -10187,7 +10192,7 @@
           "file": "rules/36-floating-ui-and-toast-clearance.md"
         },
         {
-          "bytes": 39020,
+          "bytes": 39972,
           "file": "rules/37-payg-credit-integrity.md"
         },
         {
@@ -12419,6 +12424,11 @@
             "confidence": "verified",
             "source": "apps/claw-file-service/prisma/schema.prisma",
             "value": "PublishedArtifact"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-file-service/prisma/schema.prisma",
+            "value": "TranscriptionPlatformCost"
           }
         ],
         "provider": {
@@ -13615,7 +13625,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 433
+        "testFiles": 434
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -13631,11 +13641,11 @@
       },
       "claw-file-service": {
         "runner": "vitest",
-        "testFiles": 103
+        "testFiles": 104
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1201
+        "testFiles": 1202
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -13647,7 +13657,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 212
+        "testFiles": 216
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -14565,7 +14575,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 63,
-    "endpointCount": 1078,
+    "endpointCount": 1079,
     "envVarCount": 404,
     "eventCount": 193,
     "frontendRouteCount": 200,
@@ -14577,7 +14587,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3627,
+    "totalTestFiles": 3634,
     "workspaceCount": 29
   }
 }

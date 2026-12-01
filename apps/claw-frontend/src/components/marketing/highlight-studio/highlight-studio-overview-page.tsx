@@ -8,6 +8,7 @@ import { HighlightStudioStepList } from '@/components/marketing/highlight-studio
 import { LiveIntelligenceItemList } from '@/components/marketing/live-intelligence/live-intelligence-item-list';
 import { EditorialPageShell } from '@/components/marketing/shared/editorial-page-shell';
 import { EditorialSectionNav } from '@/components/marketing/shared/editorial-section-nav';
+import { MarketingVideoSection } from '@/components/marketing/shared/marketing-video-section';
 import {
   HIGHLIGHT_STUDIO_HERO_SCREENSHOT,
   HIGHLIGHT_STUDIO_MARKETING_PATH,
@@ -18,6 +19,7 @@ import {
   HIGHLIGHT_STUDIO_SLUG,
 } from '@/constants/highlight-studio-marketing.constants';
 import { LOCALE_REQUEST_HEADER } from '@/constants/locale-routing.constants';
+import { MarketingVideoPlacement } from '@/enums/marketing-video-placement.enum';
 import { DEFAULT_LOCALE } from '@/lib/i18n/i18n.constants';
 import { getSiteUrl } from '@/lib/site/site-config';
 import { getPageBySlugAndLocale } from '@/utilities/content-registry.utility';
@@ -29,10 +31,11 @@ import { getHtmlLanguage, isSupportedLocale, localisePath } from '@/utilities/lo
 import { buildPublicFaqJsonLd, serializeJsonLd } from '@/utilities/structured-data.utility';
 
 /**
- * The public page for Highlight Studio: the hero with its launch label, the five steps with real
- * screenshots, the kinds of moments, how a long video is read, what every clip comes with, honest
- * limits and the questions people ask. Server-rendered, translated per locale, and the same for
- * signed-in and signed-out visitors: `/highlights` asks a signed-out visitor to sign in.
+ * The public page for Highlight Studio: the hero with its launch label, the click-to-play demo video
+ * of one real job, the five steps with real screenshots, the kinds of moments, how a long video is
+ * read, what every clip comes with, honest limits and the questions people ask. Server-rendered,
+ * translated per locale, and the same for signed-in and signed-out visitors: `/highlights` asks a
+ * signed-out visitor to sign in.
  */
 export async function HighlightStudioOverviewPage(): Promise<React.ReactElement> {
   const requestHeaders = await headers();
@@ -59,6 +62,12 @@ export async function HighlightStudioOverviewPage(): Promise<React.ReactElement>
     { id: ids.limits, label: content.limitsTitle },
     { id: ids.faq, label: content.faqTitle },
   ];
+
+  // Awaited here, like the feature capability page: the section reads the request locale itself.
+  const demoVideo = await MarketingVideoSection({
+    placement: MarketingVideoPlacement.HIGHLIGHT_STUDIO,
+    contained: false,
+  });
 
   const faqJsonLd = buildPublicFaqJsonLd({
     name: registryEntry?.title ?? content.title,
@@ -103,6 +112,8 @@ export async function HighlightStudioOverviewPage(): Promise<React.ReactElement>
             caption={content.screenshotNote}
             isPriority
           />
+
+          {demoVideo}
 
           <ComparisonSection id={ids.steps} title={content.stepsTitle}>
             <p className="editorial-comparison__body">{content.stepsIntro}</p>

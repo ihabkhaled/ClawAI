@@ -14,6 +14,8 @@ export type MarketingLocalVideo = {
   width: number;
   height: number;
   durationSeconds: number;
+  /** schema.org `uploadDate` (YYYY-MM-DD) when it differs from the first videos' date. */
+  uploadDate?: string;
   titleKey: string;
   descriptionKey: string;
   /** 1-based part number when the clip is one of the three parts. */

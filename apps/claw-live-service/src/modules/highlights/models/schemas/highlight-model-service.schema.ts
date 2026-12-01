@@ -2,6 +2,35 @@ import { z } from 'zod';
 
 const tokenCount = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 
+/** The hold chat left open for its caller to charge or release (ADR-250). */
+export const highlightChatSettlementSchema = z.object({
+  reservationId: z.string().max(100).nullable(),
+  usage: z.object({
+    promptTokens: tokenCount,
+    completionTokens: tokenCount,
+    cachedPromptTokens: tokenCount,
+    cacheCreationPromptTokens: tokenCount.optional(),
+    audioPromptTokens: tokenCount.optional(),
+    cachedAudioPromptTokens: tokenCount.optional(),
+    reasoningTokens: tokenCount,
+  }),
+  toolCalls: tokenCount,
+});
+
+/** `highlight_model_calls.pending_settlement`. */
+export const highlightPendingSettlementSchema = z.object({
+  chatRequestId: z.string().min(1).max(200),
+  /** The platform cost row of the dial, removed once the user paid. */
+  dialKey: z.string().min(1).max(300),
+  settlement: highlightChatSettlementSchema,
+});
+
+/** chat-service `internal/chat/generate/settle` 200 body. */
+export const highlightChatSettleReplySchema = z.object({
+  settled: z.boolean(),
+  costMicroUsd: tokenCount.optional(),
+});
+
 /** chat-service `internal/chat/generate` 200 body: only the fields read here. */
 export const highlightChatReplySchema = z.object({
   content: z.string(),
@@ -10,6 +39,9 @@ export const highlightChatReplySchema = z.object({
   clamped: z.boolean().default(false),
   costMicroUsd: tokenCount.optional(),
   platformPaid: z.boolean().default(false),
+  /** Thinking tokens the provider billed but left out of `outputTokens`. */
+  unreportedOutputTokens: tokenCount.optional(),
+  settlement: highlightChatSettlementSchema.optional(),
 });
 
 /** chat-service error body. */

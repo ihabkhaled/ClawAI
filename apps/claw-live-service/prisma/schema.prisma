@@ -1210,24 +1210,27 @@ model HighlightYoutubeUserQuotaDay {
 /// never calls chat again, so a retry cannot be billed twice. It holds the validated reply, which
 /// is derived from the user's video, so it cascades with the job.
 model HighlightModelCall {
-  id               String         @id @default(cuid())
+  id                String         @id @default(cuid())
   /// hlm:<job>:<unit>:<position> (highlightModelRequestId). Unique.
-  requestId        String         @unique @map("request_id")
-  jobId            String         @map("job_id")
-  stage            HighlightStage
-  provider         String
-  model            String
+  requestId         String         @unique @map("request_id")
+  jobId             String         @map("job_id")
+  stage             HighlightStage
+  provider          String
+  model             String
   /// The reply after schema validation, never the raw provider response.
-  reply            Json
-  inputTokens      Int?           @map("input_tokens")
-  outputTokens     Int?           @map("output_tokens")
+  reply             Json
+  inputTokens       Int?           @map("input_tokens")
+  outputTokens      Int?           @map("output_tokens")
   /// What counts against the job's approved maximum: the disclosed cost, or the reserved maximum
   /// when the cost was not disclosed (a non-PAYG user's call). Never null.
-  chargedMicroUsd  BigInt         @map("charged_micro_usd")
+  chargedMicroUsd   BigInt         @map("charged_micro_usd")
   /// False when chargedMicroUsd is the reserved maximum standing in for an undisclosed cost.
-  costDisclosed    Boolean        @map("cost_disclosed")
-  createdAt        DateTime       @default(now()) @map("created_at")
-  updatedAt        DateTime       @updatedAt @map("updated_at")
+  costDisclosed     Boolean        @map("cost_disclosed")
+  /// ADR-250: the chat hold of a usable reply that is not charged yet. Written WITH the record,
+  /// before chat is told to charge, and cleared once chat answers. Null: nothing left to charge.
+  pendingSettlement Json?          @map("pending_settlement")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
 
   job HighlightJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
@@ -1322,11 +1325,17 @@ model HighlightProviderCost {
   succeeded      Boolean         @default(true)
   /// A Free job's spend: it counts against the Free daily cap, every other row against the other.
   freeJob        Boolean         @default(false) @map("free_job")
+  /// ADR-250: set when the platform paid for a call to a user's pick that the user is not charged
+  /// for. It is what the per-user daily limit sums, so it survives a deleted job.
+  absorbedUserId String?         @map("absorbed_user_id")
+  /// ADR-250: that call's reply could not be used (unreadable, empty, blocked or cut off).
+  unusableReply  Boolean         @default(false) @map("unusable_reply")
   createdAt      DateTime        @default(now()) @map("created_at")
 
   @@index([createdAt])
   @@index([jobId])
   @@index([freeJob, createdAt])
+  @@index([absorbedUserId, createdAt])
   @@map("highlight_provider_costs")
 }
 

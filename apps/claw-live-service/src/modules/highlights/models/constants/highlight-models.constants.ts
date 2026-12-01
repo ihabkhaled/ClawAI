@@ -7,6 +7,13 @@ import { BillingErrorCode, HighlightErrorCode } from '@claw/shared-types';
 
 /** chat-service `POST /api/v1/internal/chat/generate`: the one internal path that accepts images. */
 export const HIGHLIGHT_CHAT_GENERATE_PATH = '/api/v1/internal/chat/generate';
+/** Charges or releases the hold of a reply generated with `settlement: 'CALLER'` (ADR-250). */
+export const HIGHLIGHT_CHAT_SETTLE_PATH = '/api/v1/internal/chat/generate/settle';
+export const HIGHLIGHT_CHAT_SETTLE_TIMEOUT_MS = 15_000;
+/** Waits before the second and third try of one settle. A repeated settle moves no money. */
+export const HIGHLIGHT_SETTLE_RETRY_DELAYS_MS: readonly number[] = [250, 1000];
+/** Asks the caller of generate to settle: chat takes the hold and charges nothing by itself. */
+export const HIGHLIGHT_CHAT_CALLER_SETTLEMENT = 'CALLER';
 /** Above chat's own provider timeout, so a call chat will charge is not abandoned first. */
 export const HIGHLIGHT_CHAT_GENERATE_TIMEOUT_MS = 10 * 60_000;
 export const HIGHLIGHT_CHAT_WORKFLOW_PREFIX = 'highlight_';
@@ -41,9 +48,13 @@ export const HIGHLIGHT_PLATFORM_CALL_TIMEOUT_MS = 3 * 60_000;
 export const HIGHLIGHT_PLATFORM_PICK_KEY_PREFIX = 'pick:';
 /** chat could not ask auth about the user, so it dialled nobody: nothing was billed. */
 export const HIGHLIGHT_CHAT_NOT_DIALLED_CODE = 'ENTITLEMENTS_UNAVAILABLE';
-/** chat's refusals of a platform-paid call after which the provider may have billed us. */
-export const HIGHLIGHT_CHAT_MAYBE_BILLED_CODES: readonly string[] = [
+/**
+ * chat's codes for a provider that answered with nothing usable: an empty or blocked reply, or a
+ * model that reasoned and wrote no answer. The provider may have billed it; chat charged nobody.
+ */
+export const HIGHLIGHT_CHAT_UNUSABLE_CODES: readonly string[] = [
   'CLOUD_PROVIDER_EMPTY_RESPONSE',
+  'MODEL_REASONED_NO_ANSWER',
 ];
 /**
  * chat's refusals of a platform-paid pick that asking again cannot change. Every other answer is

@@ -9,8 +9,14 @@ export enum TranscribeChunkErrorCode {
   TOO_LARGE = 'TRANSCRIBE_CHUNK_TOO_LARGE',
   /** Measured audio longer than `TRANSCRIBE_CHUNK_MAX_SECONDS` (422). */
   TOO_LONG = 'TRANSCRIBE_CHUNK_TOO_LONG',
-  /** Every candidate failed, or the walk ended on a terminal error (502). */
+  /** Every candidate failed, or the walk ended on a terminal error (502). A retry may work. */
   FAILED = 'TRANSCRIBE_CHUNK_FAILED',
+  /**
+   * The provider's content policy refused this audio (422). PERMANENT: the same audio is refused
+   * again and every attempt is billed, so a caller must not retry it. live-service matches this
+   * string (`TRANSCRIBE_CHUNK_BLOCKED_CODE`).
+   */
+  BLOCKED = 'TRANSCRIBE_CHUNK_BLOCKED',
   /** No candidate exists, or the capability lookup failed (503). */
   UNAVAILABLE = 'TRANSCRIBE_CHUNK_UNAVAILABLE',
 }

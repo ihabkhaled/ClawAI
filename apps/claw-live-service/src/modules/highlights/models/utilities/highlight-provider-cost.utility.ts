@@ -19,7 +19,7 @@ export function highlightProviderCostMicroUsd(
         inputTokens: answer.inputTokens,
         cachedInputTokens: 0,
         reasoningTokens: 0,
-        outputTokens: answer.outputTokens,
+        outputTokens: answer.outputTokens + (answer.unreportedOutputTokens ?? 0),
         toolCalls: 0,
         searchCalls: 0,
         imageUnits: 0,

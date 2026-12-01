@@ -11,7 +11,7 @@ import {
   type TokenUsage,
   TokenUsageSource,
 } from '@claw/shared-types';
-import type { PaygHold, PaygReleaseReason } from '@claw/shared-entitlements';
+import type { PaygFinalizeUsage, PaygHold, PaygReleaseReason } from '@claw/shared-entitlements';
 import { randomUUID } from 'node:crypto';
 import {
   declaredHost,
@@ -132,13 +132,24 @@ import {
 import type { JudgeRefereeConfig, JudgeRefereeResult } from '../types/judge-referee.types';
 import type {
   InternalGenerateArgs,
+  InternalGenerateReply,
   InternalGenerateResponse,
+  InternalGenerateSettleResponse,
   InternalGenerateStreamOptions,
+  InternalGenerateUsageOwner,
   PreparedInternalGenerate,
 } from '../types/internal-generate.types';
+import type { InternalGenerateSettleDto } from '../dto/internal-generate-settle.dto';
+import { InternalGenerateSettlement } from '../enums/internal-generate-settlement.enum';
+import { InternalGenerateSettlementVerdict } from '../enums/internal-generate-settlement-verdict.enum';
+import {
+  internalGenerateReasoningEffort,
+  unreportedOutputTokens,
+} from '../utilities/internal-generate-thinking.utility';
 import type { FoldedProviderStream } from '../types/internal-generate-stream.types';
 import {
   INTERNAL_GENERATE_BUFFERED_MAX_MS,
+  INTERNAL_GENERATE_CODE_SETTLEMENT_UNCONFIRMED,
   INTERNAL_GENERATE_IDLE_TIMEOUT_MS,
   INTERNAL_GENERATE_IMAGE_PROMPT_TOKENS,
   INTERNAL_GENERATE_MAX_TOTAL_MS,
@@ -3959,22 +3970,25 @@ export class ChatExecutionManager implements OnModuleInit {
     hold: PaygHold,
     response: LlmResponse,
   ): Promise<PaygFinalizeOutcome | undefined> {
-    return this.accessControlService.finalizeCredit(
-      hold,
-      {
-        promptTokens: response.inputTokens ?? 0,
-        completionTokens: response.outputTokens ?? 0,
-        cachedPromptTokens: response.cachedPromptTokens ?? 0,
-        // F093: absent unless the provider reported a cache write; sent on the
-        // wire only when positive.
-        ...(response.cacheCreationPromptTokens === undefined
-          ? {}
-          : { cacheCreationPromptTokens: response.cacheCreationPromptTokens }),
-        ...audioUsageOf(response),
-        reasoningTokens: response.reasoningTokens ?? 0,
-      },
-      { toolCalls: response.toolTranscript?.turns.length ?? response.toolCalls?.length ?? 0 },
-    );
+    return this.accessControlService.finalizeCredit(hold, this.paygUsageOf(response), {
+      toolCalls: response.toolTranscript?.turns.length ?? response.toolCalls?.length ?? 0,
+    });
+  }
+
+  /** The usage a provider reported, as a credit hold settles on it. */
+  private paygUsageOf(response: LlmResponse): PaygFinalizeUsage {
+    return {
+      promptTokens: response.inputTokens ?? 0,
+      completionTokens: response.outputTokens ?? 0,
+      cachedPromptTokens: response.cachedPromptTokens ?? 0,
+      // F093: absent unless the provider reported a cache write; sent on the
+      // wire only when positive.
+      ...(response.cacheCreationPromptTokens === undefined
+        ? {}
+        : { cacheCreationPromptTokens: response.cacheCreationPromptTokens }),
+      ...audioUsageOf(response),
+      reasoningTokens: response.reasoningTokens ?? 0,
+    };
   }
 
   /**
@@ -4310,9 +4324,11 @@ export class ChatExecutionManager implements OnModuleInit {
       maxTokens ??
       computeDefaultMaxTokensForProvider(provider, estimateTokensFromText(promptTextForEstimate));
     const requestedMaxTokens = Math.min(effectiveMaxTokens, HARD_MAX_OUTPUT_TOKENS);
+    const reasoningEffort = internalGenerateReasoningEffort(args);
     const hold = await this.reserveInternalHold(args, promptTokens, requestedMaxTokens);
     return {
       hold,
+      ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
       provider,
       model,
       // Cloud Ollama (and any other provider routed through the OLLAMA
@@ -4397,15 +4413,91 @@ export class ChatExecutionManager implements OnModuleInit {
       // Asks for the closing usage frame, so a streamed call settles on
       // measured tokens rather than an estimate.
       ...(stream ? { stream_options: { include_usage: true } } : {}),
+      ...(prepared.reasoningEffort === undefined
+        ? {}
+        : { reasoning_effort: prepared.reasoningEffort }),
       ...this.outputCapField(model, cappedMaxTokens),
+    };
+  }
+
+  /**
+   * The second half of a caller-settled call (ADR-250). CHARGE settles the named hold on the usage
+   * `generate` reported and counts the tokens once; RELEASE gives it back and counts nothing. Both
+   * can be repeated: auth settles a hold once. An unanswered CHARGE is a 503 the caller repeats.
+   */
+  async settleCallerGenerate(
+    dto: InternalGenerateSettleDto,
+  ): Promise<InternalGenerateSettleResponse> {
+    const { reservationId, usage, toolCalls } = dto.settlement;
+    const hold: PaygHold =
+      reservationId === null
+        ? paygUnmeteredHold(usage.completionTokens)
+        : { ...paygUnmeteredHold(usage.completionTokens), metered: true, reservationId };
+    const isCharge = dto.verdict === InternalGenerateSettlementVerdict.CHARGE;
+    this.logger.log(
+      `settleCallerGenerate: verdict=${dto.verdict} surface=${dto.surface} requestId=${dto.requestId} ${dto.provider}/${dto.model}`,
+    );
+    if (!isCharge) {
+      if (hold.metered) await this.accessControlService.releaseCredit(hold, 'PROVIDER_ERROR');
+      return { settled: false };
+    }
+    const outcome = hold.metered
+      ? await this.accessControlService.finalizeCredit(hold, usage, { toolCalls })
+      : undefined;
+    if (hold.metered && outcome === undefined) {
+      throw new BusinessException(
+        'The credit hold could not be settled yet',
+        INTERNAL_GENERATE_CODE_SETTLEMENT_UNCONFIRMED,
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
+    this.recordInternalGenerateUsage(
+      { userId: dto.userId, surface: dto.surface },
+      {
+        inputTokens: usage.promptTokens,
+        outputTokens: usage.completionTokens,
+        provider: dto.provider,
+        model: dto.model,
+      },
+      hold,
+      outcome,
+    );
+    const settledCost = this.disclosableCostOf(hold, outcome);
+    return {
+      settled: outcome?.settled ?? true,
+      ...(settledCost === undefined ? {} : { costMicroUsd: settledCost }),
+    };
+  }
+
+  /** The reply of a caller-settled call: the hold stays open and nothing is counted yet. */
+  private heldForCaller(hold: PaygHold, response: InternalGenerateReply): InternalGenerateResponse {
+    return {
+      content: response.content,
+      provider: response.provider,
+      model: response.model,
+      inputTokens: response.inputTokens,
+      outputTokens: response.outputTokens,
+      durationMs: response.latencyMs,
+      clamped: hold.clamped,
+      ...(response.unreportedOutputTokens === undefined
+        ? {}
+        : { unreportedOutputTokens: response.unreportedOutputTokens }),
+      settlement: {
+        reservationId: hold.metered ? hold.reservationId : null,
+        usage: this.paygUsageOf(response),
+        toolCalls: 0,
+      },
     };
   }
 
   private async settleInternalGenerate(
     args: InternalGenerateArgs,
     hold: PaygHold,
-    response: LlmResponse,
+    response: InternalGenerateReply,
   ): Promise<InternalGenerateResponse> {
+    if (args.settlement === InternalGenerateSettlement.CALLER) {
+      return this.heldForCaller(hold, response);
+    }
     const outcome = await this.finalizePaygHold(hold, response);
     this.recordInternalGenerateUsage(args, response, hold, outcome);
     const settledCost = this.disclosableCostOf(hold, outcome);
@@ -4431,7 +4523,7 @@ export class ChatExecutionManager implements OnModuleInit {
    * and it was counted there. No reply (an unmetered call, a failed settle) is still a model call that ran.
    */
   private recordInternalGenerateUsage(
-    args: InternalGenerateArgs,
+    args: InternalGenerateUsageOwner,
     usage: ChokepointUsage,
     hold: PaygHold,
     outcome: PaygFinalizeOutcome | undefined,
@@ -4463,7 +4555,7 @@ export class ChatExecutionManager implements OnModuleInit {
     startTime: number;
     timeoutMs: number;
     clientSignal?: AbortSignal;
-  }): Promise<LlmResponse> {
+  }): Promise<InternalGenerateReply> {
     const { prepared } = args;
     try {
       const response = await httpRequest<OpenAiChatResponse | OllamaChatResponse>({
@@ -4489,10 +4581,12 @@ export class ChatExecutionManager implements OnModuleInit {
           fallbackMessage: `Provider ${prepared.provider} returned ${String(response.status)}`,
         });
       }
-      return withEstimatedImageTokens(
+      const reply = withEstimatedImageTokens(
         this.parseInternalGenerateReply(response.data, prepared, args.startTime),
         prepared.imagePromptTokens,
       );
+      const hidden = unreportedOutputTokens(response.data);
+      return hidden === 0 ? reply : { ...reply, unreportedOutputTokens: hidden };
     } catch (error: unknown) {
       if (args.clientSignal === undefined) {
         await this.accessControlService.releaseCredit(prepared.hold, 'PROVIDER_ERROR');
@@ -4590,7 +4684,11 @@ export class ChatExecutionManager implements OnModuleInit {
       // A caller who cancels after text was streamed still pays for it: the
       // provider generated those tokens. Settled on the character estimate,
       // capped at the hold; everything else goes back whole.
-      const settleCancelled = failure.releaseReason === 'CANCELLED' && streamedChars > 0;
+      // A caller who settles for itself is never charged by chat on its own (ADR-250).
+      const settleCancelled =
+        failure.releaseReason === 'CANCELLED' &&
+        streamedChars > 0 &&
+        args.request.settlement !== InternalGenerateSettlement.CALLER;
       this.logger.warn(
         `generateOnceStream: ${prepared.provider}/${prepared.model} failed after ${String(Date.now() - args.startTime)}ms, streamedChars=${String(streamedChars)}, hold ${settleCancelled ? 'settled on the streamed-character estimate' : `released as ${failure.releaseReason}`}`,
       );

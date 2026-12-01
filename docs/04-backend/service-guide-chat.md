@@ -947,6 +947,21 @@ Only this surface may send `images: [{ base64 }]`: JPEG, at most 12, 300 KB each
 parts, Ollama the native `images` field. `POST /internal/chat/generate` alone takes a body up to 6 MiB, and only from a
 caller whose service token the body parser itself verified; every other path and caller keeps 1 MiB.
 
+**Caller-settled picks (2026-12-01, [ADR-250](../13-adr/adr-250-unusable-model-replies-are-the-platforms-cost.md)).**
+With `settlement: "CALLER"` (surface `HIGHLIGHT_MODELS` only, not with `platformPaid`) `generate` takes the credit
+hold and charges nothing and counts no token quota; the reply adds `settlement: {reservationId, usage, toolCalls}` and,
+when the provider's total says so, `unreportedOutputTokens` (hidden thinking). The caller then sends
+`POST /api/v1/internal/chat/generate/settle` (service token, not routed by nginx) with `{userId, requestId, surface,
+provider, model, verdict: "CHARGE"|"RELEASE", settlement}`. Reply `{settled, costMicroUsd?}` (cost for a
+pay-as-you-go user only). `CHARGE` finalizes the hold and counts the tokens once; `settled: false` means it was
+already settled or auth had taken it back; 503 `SETTLEMENT_UNCONFIRMED` means ask again. Both can be repeated. A hold
+nobody settles is released by auth's sweep after 15 minutes.
+
+**Gemini thinking (same date).** For `HIGHLIGHT_MODELS` calls to `GEMINI` without `thinking: true`, chat sends
+`reasoning_effort`: `none` (2.5 Flash), `minimal` (3, 3.5, 3.6 Flash), `low` (3.7, 3.8, newer 3.x and the Pro
+models), nothing for lite models. Measured on the live models; without it `gemini-3-flash-preview` spent 3,932 of
+4,096 output tokens thinking.
+
 **Endpoints.** `POST /api/v1/internal/chat/generate` answers one JSON body (workspace-service, live-service).
 `POST /api/v1/internal/chat/generate-stream` takes the same body and answers
 `application/x-ndjson`: any number of `{"type":"activity"}` lines, written only when

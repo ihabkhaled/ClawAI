@@ -1,13 +1,20 @@
 import type { PaygSurface } from '@claw/shared-types';
+import type { z } from 'zod';
 
 import type { HighlightStage, Prisma } from '../../../../generated/prisma';
 import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import type { HighlightSpendTicket } from '../../contracts/types/highlight-charge.types';
 import type {
   HighlightModelImage,
   HighlightModelRequest,
 } from '../../contracts/types/highlight-model.types';
+import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
 import type { HighlightBudgetBucket } from '../enums/highlight-budget-bucket.enum';
 import type { HighlightChatOutcomeKind } from '../enums/highlight-chat-outcome-kind.enum';
+import type {
+  highlightChatSettlementSchema,
+  highlightPendingSettlementSchema,
+} from '../schemas/highlight-model-service.schema';
 
 /** The body chat-service's internal generate takes for a pick. */
 export type HighlightChatGenerateBody = {
@@ -24,12 +31,45 @@ export type HighlightChatGenerateBody = {
   images?: HighlightModelImage[];
   /** ClawAI pays (a Free job): chat takes no wallet hold and counts no token quota. */
   platformPaid?: true;
+  /** Chat holds the user's credit and charges nothing until live says the reply is usable. */
+  settlement?: 'CALLER';
 };
 
 export type HighlightProviderAnswer = {
   content: string;
   inputTokens: number | null;
   outputTokens: number | null;
+  /** Output tokens the provider billed and did not report as output (hidden thinking). */
+  unreportedOutputTokens?: number;
+};
+
+export type HighlightChatSettlement = z.infer<typeof highlightChatSettlementSchema>;
+
+export type HighlightPendingSettlement = z.infer<typeof highlightPendingSettlementSchema>;
+
+/** A hold chat left open: the id it was generated under and the ticket to settle it with. */
+export type HighlightHeldReply = Pick<HighlightPendingSettlement, 'chatRequestId' | 'settlement'>;
+
+/** Which request a pick call is, whoever its reply schema is for. */
+export type HighlightPickIdentity = {
+  requestId: string;
+  jobId: string;
+  userId: string;
+  provider: string;
+  model: string;
+};
+
+/** What chat said it did with a hold. */
+export type HighlightSettleAnswer = {
+  /** False when the hold was already settled, or auth had taken it back. */
+  settled: boolean;
+  costMicroUsd: bigint | null;
+};
+
+/** What settling one recorded reply came to. `counted` is what the job's total holds. */
+export type HighlightSettledCharge = {
+  counted: bigint;
+  costMicroUsd: bigint | null;
 };
 
 export type HighlightChatAnswer = HighlightProviderAnswer & {
@@ -39,6 +79,8 @@ export type HighlightChatAnswer = HighlightProviderAnswer & {
   clamped: boolean;
   /** chat confirms the user paid nothing for this call. */
   platformPaid: boolean;
+  /** Present when chat left the hold open for live to settle: nothing is charged yet. */
+  settlement: HighlightChatSettlement | null;
 };
 
 export type HighlightCallFailureOutcome =
@@ -71,6 +113,42 @@ export type HighlightRecordedCallInput = {
   outputTokens: number | null;
   chargedMicroUsd: bigint;
   costDisclosed: boolean;
+  pendingSettlement?: HighlightPendingSettlement;
+};
+
+/** A recorded call before what it counts is known. */
+export type HighlightRecordedCallDraft = Omit<
+  HighlightRecordedCallInput,
+  'chargedMicroUsd' | 'costDisclosed'
+>;
+
+/** What a billed pick dial the user did not pay for cost the platform. */
+export type HighlightAbsorbedCost = {
+  userId: string;
+  /** Null when it cannot be known: counted at the fixed figure, never zero. */
+  costMicroUsd: bigint | null;
+  /** The reply could not be used (unreadable, empty, blocked, cut off). */
+  unusableReply: boolean;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  latencyMs: number;
+};
+
+export type HighlightUnusableCounts = { unusable: number; usable: number };
+
+/** What settling a recorded reply needs to know of it. */
+export type HighlightRecordedReply = HighlightPickIdentity & {
+  /** What the record counts while the charge is pending: the reserved maximum. */
+  chargedMicroUsd: bigint;
+};
+
+/** One billed dial of a pick: its live reservation, its platform cost row and chat's id. */
+export type HighlightBilledDial = {
+  ticket: HighlightSpendTicket;
+  dialKey: string;
+  chatRequestId: string;
+  rate: HighlightModelRate;
+  startedAt: number;
 };
 
 /** The cost row a reservation writes before its call. */
@@ -108,6 +186,8 @@ export type HighlightBudgetSettlement = {
   outputTokens: number | null;
   latencyMs: number;
   succeeded: boolean;
+  absorbedUserId?: string;
+  unusableReply?: boolean;
 };
 
 export type HighlightBudgetClient = Pick<PrismaService, 'highlightProviderCost'>;

@@ -142,7 +142,8 @@
       "prismaModels": [
         "File",
         "FileChunk",
-        "PublishedArtifact"
+        "PublishedArtifact",
+        "TranscriptionPlatformCost"
       ],
       "service": "claw-file-service"
     },

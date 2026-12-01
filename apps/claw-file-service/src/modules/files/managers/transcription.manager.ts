@@ -6,11 +6,13 @@ import {
   type FileTranscribeFailedPayload,
   type FileTranscribeFailureReasonCode,
   type FileTranscribeRequestedPayload,
+  PaygSurface,
 } from '@claw/shared-types';
 import { type File, FileIngestionStatus } from '../../../generated/prisma';
 import { readFile } from '../../../common/utilities';
 import { FilesRepository } from '../repositories/files.repository';
 import { TranscriptionCapabilityClient } from '../clients/transcription-capability.client';
+import { TranscriptionCostManager } from './transcription-cost.manager';
 import { TranscriptionMeterManager } from './transcription-meter.manager';
 import {
   DerivedTranscriptionStatus,
@@ -21,6 +23,7 @@ import {
   TranscriptionMetricSource,
   TranscriptionReserveStatus,
   TranscriptionResponseIssue,
+  TranscriptionUnusableReason,
 } from '../../../common/enums';
 import { FileMediaMetricsService } from '../../metrics/services/file-media-metrics.service';
 import { TranscriptionResponseError } from '../../../common/errors';
@@ -49,10 +52,13 @@ import {
 } from '../constants/transcription.constants';
 import {
   type TranscriptionAttemptOutcome,
+  type TranscriptionCandidateOutcome,
   type TranscriptionCapability,
+  type TranscriptionMeterHold,
   type TranscriptionProviderResult,
   type TranscriptionRequestContext,
   type TranscriptionRunOutcome,
+  type TranscriptionUnusableCall,
   type TranscriptionWalkState,
 } from '../types/transcription.types';
 import {
@@ -64,6 +70,7 @@ import {
   classifyTranscriptionFailure,
   isModelAudioRefusal,
 } from '../utilities/transcription-error.utility';
+import { unusableReasonOf } from '../utilities/transcription-unusable.utility';
 import { waitForTranscriptionBackoff } from '../utilities/transcription-backoff.utility';
 import { openAiTranscriptionModel } from '../utilities/transcription-model.utility';
 import { probeAudioSeconds } from '../utilities/audio-duration.utility';
@@ -99,6 +106,7 @@ export class TranscriptionManager implements OnModuleInit {
     private readonly capabilityClient: TranscriptionCapabilityClient,
     private readonly meter: TranscriptionMeterManager,
     private readonly metrics: FileMediaMetricsService,
+    private readonly costs: TranscriptionCostManager,
   ) {}
 
   /**
@@ -410,6 +418,7 @@ export class TranscriptionManager implements OnModuleInit {
       blockedProviders: new Set<string>(),
       providerCalls: new Map<string, number>(),
       seen: new Set<TranscriptionFailureKind>(),
+      unusable: [],
       last: firstCandidate,
     };
     for (const capability of candidates) {
@@ -420,6 +429,7 @@ export class TranscriptionManager implements OnModuleInit {
           holdReleased: false,
           capability: walk.last,
           model: this.effectiveModel(walk.last, context),
+          unusableCalls: walk.unusable,
         };
       }
       if (walk.blockedProviders.has(capability.provider)) {
@@ -427,14 +437,16 @@ export class TranscriptionManager implements OnModuleInit {
       }
       const outcome = await this.tryCandidate(context, capability, walk);
       if (outcome !== null) {
-        return outcome;
+        return { ...outcome, unusableCalls: walk.unusable };
       }
     }
     return {
       status: TranscriptionAttemptStatus.FAILED,
       reason: this.exhaustedReason(walk.seen),
+      isPermanent: false,
       capability: walk.last,
       model: this.effectiveModel(walk.last, context),
+      unusableCalls: walk.unusable,
     };
   }
 
@@ -449,7 +461,7 @@ export class TranscriptionManager implements OnModuleInit {
     context: TranscriptionRequestContext,
     capability: TranscriptionCapability,
     walk: TranscriptionWalkState,
-  ): Promise<TranscriptionRunOutcome | null> {
+  ): Promise<TranscriptionCandidateOutcome | null> {
     const { provider } = capability;
     const model = this.effectiveModel(capability, context);
     for (let call = 0; call < TRANSCRIPTION_CALLS_PER_CANDIDATE; call += 1) {
@@ -469,8 +481,24 @@ export class TranscriptionManager implements OnModuleInit {
           provider,
           this.attemptMetricOutcome(outcome.status),
         );
+        if (outcome.status === TranscriptionAttemptStatus.CANCELLED && outcome.billed) {
+          await this.noteUnusable(context, walk, {
+            provider,
+            model,
+            reason: TranscriptionUnusableReason.CANCELLED,
+            result: outcome.billed,
+          });
+        }
         return { ...outcome, capability, model };
       } catch (error: unknown) {
+        if (error instanceof TranscriptionResponseError && error.billed !== undefined) {
+          await this.noteUnusable(context, walk, {
+            provider,
+            model,
+            reason: unusableReasonOf(error.issue),
+            result: error.billed,
+          });
+        }
         const raw = error instanceof Error ? error.message : 'Unknown transcription error';
         const kind = classifyTranscriptionFailure(error);
         this.metrics.recordTranscriptionAttempt(provider, this.failureMetricOutcome(kind));
@@ -481,6 +509,7 @@ export class TranscriptionManager implements OnModuleInit {
           return {
             status: TranscriptionAttemptStatus.FAILED,
             reason: this.terminalReason(error),
+            isPermanent: this.isPermanentBlock(error, walk),
             capability,
             model,
           };
@@ -499,6 +528,39 @@ export class TranscriptionManager implements OnModuleInit {
       }
     }
     return null;
+  }
+
+  /**
+   * One billed call with nothing to give. A platform-paid walk hands it to its caller, who books
+   * it; on a user-metered walk the hold was released, so the platform books it here. Either way it
+   * is recorded once, as it happens.
+   */
+  private async noteUnusable(
+    context: TranscriptionRequestContext,
+    walk: TranscriptionWalkState,
+    call: TranscriptionUnusableCall,
+  ): Promise<void> {
+    walk.unusable.push(call);
+    if (context.platformPaid === true) {
+      return;
+    }
+    await this.costs.recordPlatformCost(context.surface ?? PaygSurface.TRANSCRIPTION, call, {
+      sizeBytes: context.sizeBytes,
+      ...(context.audioSeconds === undefined ? {} : { measuredSeconds: context.audioSeconds }),
+    });
+  }
+
+  /**
+   * A block repeats for the same audio, so it is permanent, unless a busy or out-of-quota provider
+   * was skipped on the way: that one may read the audio next time.
+   */
+  private isPermanentBlock(error: unknown, walk: TranscriptionWalkState): boolean {
+    return (
+      error instanceof TranscriptionResponseError &&
+      error.issue === TranscriptionResponseIssue.BLOCKED &&
+      !walk.seen.has(TranscriptionFailureKind.RATE_LIMITED) &&
+      !walk.seen.has(TranscriptionFailureKind.QUOTA_EXHAUSTED)
+    );
   }
 
   /** A call that returned: success, a credit refusal (no provider call) or a cancel. */
@@ -638,7 +700,7 @@ export class TranscriptionManager implements OnModuleInit {
     }
     const { meterHold } = reservation;
 
-    let result: TranscriptionProviderResult;
+    let result: TranscriptionProviderResult | undefined;
     let transcript: string;
     try {
       result = await this.callProvider(
@@ -657,6 +719,7 @@ export class TranscriptionManager implements OnModuleInit {
         throw new TranscriptionResponseError(
           TranscriptionResponseIssue.EMPTY,
           TRANSCRIPTION_EMPTY_TRANSCRIPT_ERROR,
+          result,
         );
       }
       // A text-only model's "I cannot process audio" is never a transcript: next model.
@@ -664,14 +727,12 @@ export class TranscriptionManager implements OnModuleInit {
         throw new TranscriptionResponseError(
           TranscriptionResponseIssue.REFUSAL,
           TRANSCRIPTION_REFUSAL_ERROR,
+          result,
         );
       }
     } catch (error: unknown) {
       if (this.isCancelled(context)) {
-        // A user cancel aborted the call: RELEASED as CANCELLED, and returned
-        // (not thrown) so the walk cannot read it as a provider failure.
-        await this.meter.releaseCancelled(meterHold);
-        return { status: TranscriptionAttemptStatus.CANCELLED, holdReleased: true };
+        return this.cancelledMidCall(meterHold, result, error);
       }
       // The user got no transcript, so the hold goes back rather than being
       // settled — a provider error, a timeout and an empty answer alike.
@@ -683,10 +744,29 @@ export class TranscriptionManager implements OnModuleInit {
       // The answer raced the cancel. The user gets no transcript (the video is
       // recorded cancelled), so the hold is released, never finalized.
       await this.meter.releaseCancelled(meterHold);
-      return { status: TranscriptionAttemptStatus.CANCELLED, holdReleased: true };
+      return { status: TranscriptionAttemptStatus.CANCELLED, holdReleased: true, billed: result };
     }
     await this.meter.finalize(meterHold, result);
     return { status: TranscriptionAttemptStatus.COMPLETED, transcript, result };
+  }
+
+  /**
+   * A user cancel aborted the call: RELEASED as CANCELLED, and returned (not thrown) so the walk
+   * cannot read it as a provider failure. An answer that had arrived was still billed to us.
+   */
+  private async cancelledMidCall(
+    meterHold: TranscriptionMeterHold,
+    result: TranscriptionProviderResult | undefined,
+    error: unknown,
+  ): Promise<TranscriptionAttemptOutcome> {
+    await this.meter.releaseCancelled(meterHold);
+    const billed =
+      result ?? (error instanceof TranscriptionResponseError ? error.billed : undefined);
+    return {
+      status: TranscriptionAttemptStatus.CANCELLED,
+      holdReleased: true,
+      ...(billed === undefined ? {} : { billed }),
+    };
   }
 
   /**
@@ -720,6 +800,7 @@ export class TranscriptionManager implements OnModuleInit {
       throw new TranscriptionResponseError(
         TranscriptionResponseIssue.REFUSAL,
         TRANSCRIPTION_REFUSAL_ERROR,
+        result,
       );
     }
     return { status: TranscriptionAttemptStatus.COMPLETED, transcript, result };

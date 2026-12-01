@@ -132,7 +132,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-chat-service",
-      "endpointCount": 75,
+      "endpointCount": 76,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -157,7 +157,7 @@
         "MessageAttachment",
         "PromptTemplate"
       ],
-      "testFiles": 433,
+      "testFiles": 434,
       "testRunner": "vitest"
     },
     {
@@ -250,9 +250,10 @@
       "prismaModels": [
         "File",
         "FileChunk",
-        "PublishedArtifact"
+        "PublishedArtifact",
+        "TranscriptionPlatformCost"
       ],
-      "testFiles": 103,
+      "testFiles": 104,
       "testRunner": "vitest"
     },
     {
@@ -360,7 +361,7 @@
         "LiveUsageMonth",
         "LiveViewerSession"
       ],
-      "testFiles": 212,
+      "testFiles": 216,
       "testRunner": "vitest"
     },
     {

@@ -1,12 +1,28 @@
 // The job engine contract (leases, retries, idempotency).
 
+import { HighlightErrorCode } from '@claw/shared-types';
+
 export const HIGHLIGHT_LEASE_MS = 60_000;
 /** The heartbeat renews the lease on its own timer, independent of unit commits. */
 export const HIGHLIGHT_HEARTBEAT_MS = 10_000;
 export const HIGHLIGHT_RECONCILE_MS = 5000;
 export const HIGHLIGHT_MAX_UNIT_ATTEMPTS = 3;
-/** Wait before attempt 2, 3 and 4 (jitter added). */
+/** Wait before attempt 2, 3 and 4 (jitter added). The last wait repeats for later attempts. */
 export const HIGHLIGHT_UNIT_BACKOFF_SECONDS: readonly number[] = [10, 60, 300];
+/**
+ * ADR-250: the tries of a unit that fails because something ClawAI depends on does not answer:
+ * waits of 10, 60 and then five times 300 s, about 26 minutes plus jitter. Then it fails.
+ */
+export const HIGHLIGHT_MAX_UNIT_OUTAGE_ATTEMPTS = 8;
+/**
+ * The retry codes that mean a dependency did not answer: a model service (chat or a provider),
+ * the credit meter, or speech-to-text. Every other code keeps HIGHLIGHT_MAX_UNIT_ATTEMPTS.
+ */
+export const HIGHLIGHT_OUTAGE_ERROR_CODES: readonly HighlightErrorCode[] = [
+  HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE,
+  HighlightErrorCode.HIGHLIGHT_BILLING_UNAVAILABLE,
+  HighlightErrorCode.HIGHLIGHT_TRANSCRIPTION_FAILED,
+];
 /** Claims without a committed write after which a job is FAILED with HIGHLIGHT_POISON. */
 export const HIGHLIGHT_MAX_STALE_CLAIMS = 5;
 /** In-unit progress (ACQUIRE, RENDER) is sent over SSE at most this often. */

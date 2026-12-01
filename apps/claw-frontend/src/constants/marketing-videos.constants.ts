@@ -2,6 +2,7 @@ import { MarketingVideoKind } from '@/enums/marketing-video-kind.enum';
 import { MarketingVideoLayout } from '@/enums/marketing-video-layout.enum';
 import { MarketingVideoPlacement } from '@/enums/marketing-video-placement.enum';
 import type {
+  MarketingLocalVideo,
   MarketingVideoEntry,
   MarketingVideoPlacementConfig,
 } from '@/types/marketing-videos.types';
@@ -34,6 +35,9 @@ export const MARKETING_LOCAL_VIDEO_PART_COUNT = 3;
 
 const RESEARCH_VIDEO_SECONDS = 30;
 
+const HIGHLIGHT_DEMO_SECONDS = 62;
+const HIGHLIGHT_DEMO_UPLOAD_DATE = '2026-12-01';
+
 const VIDEO_BASE = `/${MARKETING_VIDEOS_PUBLIC_DIR}`;
 const SHORTS_BASE = `${VIDEO_BASE}/shorts`;
 const K = MARKETING_VIDEOS_KEY_PREFIX;
@@ -49,7 +53,7 @@ const localVideo = (
   durationSeconds: number,
   placements: MarketingVideoEntry['placements'],
   part?: number,
-): MarketingVideoEntry => ({
+): MarketingLocalVideo => ({
   kind: MarketingVideoKind.LOCAL,
   id,
   src: `${VIDEO_BASE}/${id}.mp4`,
@@ -118,6 +122,14 @@ export const MARKETING_VIDEOS: ReadonlyArray<MarketingVideoEntry> = [
   localVideo('research-rounds', 'research', RESEARCH_VIDEO_SECONDS, [
     MarketingVideoPlacement.RESEARCH,
   ]),
+  // One real job in the running app on a throwaway account, waiting time cut out. The footage in it
+  // is a NASA Science video under CC BY, credited in the description (docs/features/highlight-studio).
+  {
+    ...localVideo('highlight-studio-demo', 'highlights', HIGHLIGHT_DEMO_SECONDS, [
+      MarketingVideoPlacement.HIGHLIGHT_STUDIO,
+    ]),
+    uploadDate: HIGHLIGHT_DEMO_UPLOAD_DATE,
+  },
 ];
 
 const SHORTS_SECTION = {
@@ -172,5 +184,11 @@ export const MARKETING_VIDEO_PLACEMENTS: Readonly<
     layout: MarketingVideoLayout.FEATURE,
     headingKey: `${K}.researchSection.title`,
     introKey: `${K}.researchSection.body`,
+  },
+  [MarketingVideoPlacement.HIGHLIGHT_STUDIO]: {
+    sectionId: 'demo-video',
+    layout: MarketingVideoLayout.FEATURE,
+    headingKey: `${K}.highlightsSection.title`,
+    introKey: `${K}.highlightsSection.body`,
   },
 };

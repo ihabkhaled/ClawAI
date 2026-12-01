@@ -1,6 +1,7 @@
 # ADR-247: Highlight speech-to-text works in pieces, and a forced cut still falls at a pause
 
-- Status: Accepted (2026-12-01). Built and tested on the dev stack; not deployed.
+- Status: Accepted (2026-12-01). Built and tested on the dev stack; not deployed. Amended 2026-12-01 with a
+  repeatable edge score over five videos (last section); the cutter did not change.
 - Reason: about one clip edge in three still fell inside a sentence on unscripted talk
   ([ADR-237](adr-237-highlight-studio.md) item 9).
 - QA: [highlight-cuts-long-video](../qa-evidence/2026-11-30-highlight-cuts-long-video.md).
@@ -130,3 +131,90 @@ clock and dropped exactly that tag.
 - More calls to the speech provider per job, so provider rate limits are met sooner.
 - No migration, no new env var, no file-service change. Deploy `live-service` and recreate
   `highlight-worker` together (same image).
+
+## Amendment 2026-12-01: five videos, a repeatable score, and no change to the cutter
+
+Items 1 to 7 stay as built. Every option tried here either failed on videos it was not tuned on or cannot ship
+inside the cost and deployment limits. QA:
+[highlight-cut-edge-evaluator](../qa-evidence/2026-12-01-highlight-cut-edge-evaluator.md).
+
+### The evaluator
+
+`scripts/qa/highlight-cut-eval/` runs the real cutter over stored transcripts of five unscripted Creative Commons
+videos and scores every edge. It is offline, free and gives the same output every run:
+
+```bash
+node --experimental-transform-types scripts/qa/highlight-cut-eval/evaluate.mjs --json today.json
+node scripts/qa/highlight-cut-eval/compare.mjs today.json other.json   # paired 95% interval
+node --test scripts/qa/highlight-cut-eval/score.test.mjs
+```
+
+`--highlights <dir>` scores another copy of the cutter's sources. Rules may be tuned on the two `dev` videos only
+(NASA, and a two-person podcast); the three `held-out` ones (a software panel, a community panel, a science
+conversation) are only scored. Only `make-rows.mjs` spends money, to rebuild the transcripts (platform
+speech-to-text, 0.048 USD per source hour on these five).
+
+**Ground truth.** Word times come from faster-whisper `large-v3-turbo`. A sentence end is voted by two sources:
+that model's punctuation, and a local punctuation model (`punct_cap_seg_47_language`, Apache-2.0) that reads only
+the bare words. **Sentence** = both agree (or 1.5 s of silence), **one** = one of them, **mid** = no mark from
+either. A cut may be 0.35 s from the word gap (0.25 s and 0.5 s are also reported). Checked by hand on 60
+held-out edges, shown without punctuation and graded before the labels were opened: mid or not mid agreed on 51
+of 60, and of the 21 edges labelled `sentence` 20 were sentence breaks, 1 a clause break, none mid-sentence.
+
+**Two traps the first truth fell into.** With `condition_on_previous_text=False` Whisper mostly stopped
+punctuating (17 sentence marks in 3,281 words on one video), and without its voice filter it stretched
+words into the silence before them. That truth read 70% of held-out edges as mid-sentence. Everything below uses
+the rebuilt one; check the mark count before trusting a new video.
+
+### Today's cutter
+
+| Video                        | Role     | Sentence | One source | Clause | Mid-sentence | Clips with no mid edge |
+| ---------------------------- | -------- | -------- | ---------- | ------ | ------------ | ---------------------- |
+| NASA Science Live (31:46)    | dev      | 41.8%    | 30.0%      | 7.4%   | 20.8%        | 63.9%                  |
+| Teaching podcast (27:25)     | dev      | 29.3%    | 33.8%      | 13.8%  | 23.1%        | 60.5%                  |
+| Software panel (22:32)       | held-out | 26.8%    | 11.5%      | 9.7%   | 52.0%        | 27.0%                  |
+| Community panel (20:30)      | held-out | 29.3%    | 14.9%      | 3.6%   | 52.2%        | 22.2%                  |
+| Science conversation (37:50) | held-out | 47.5%    | 30.1%      | 5.9%   | 16.6%        | 70.6%                  |
+
+About one edge in five inside a sentence holds on clear two-person talk. **On a fast panel with several speakers
+it is one edge in two**, which no earlier measurement showed. The cause is how few places there are: the cutter
+has a clean place beside only 14% to 31% of real sentence ends, and on the two panels one in three of those
+places is itself mid-sentence. 64% and 71% of their clips are forced or `HARD` cuts.
+
+### Options tried
+
+Differences are against today, in percentage points, at 0.35 s. Negative is better for mid-sentence.
+
+| Option                                                                                                                   | Dev: mid / clips with no mid | Held-out                                                 | Verdict                   |
+| ------------------------------------------------------------------------------------------------------------------------ | ---------------------------- | -------------------------------------------------------- | ------------------------- |
+| Longer-pause preference: cost graded up to 900 ms, estimated places dearer than piece edges, 900 ms silence is a place   | -3.4 / +6.6                  | -1.4 [-5.3, 2.5] / +1.2 [-3.8, 6.3]; sign flips at 0.5 s | Rejected: noise           |
+| 22 values of 13 pause-alignment constants (first truth, pause rules on)                                                  | none better by 1 point       | not run                                                  | Rejected                  |
+| Pieces of at most 8 s                                                                                                    | +0.3 / -0.3; fewer places    | not run                                                  | Rejected; +7.6% to +10.6% |
+| A text model (`gemini-2.5-flash-lite`) says yes or no to each place                                                      | +0.3 / -0.8 alone            | not run                                                  | Rejected; about +3% cost  |
+| Re-punctuating the transcript with the local punctuation model (Whisper-only truth, first truth)                         | +5.3 / -6.5                  | not run                                                  | Rejected                  |
+| **Word-level timing**: the product's own full stops given exact times from a second local model (faster-whisper `small`) | -7.3 / +11.4                 | **-5.4 [-7.5, -3.2] / +8.8 [5.3, 12.1]**                 | Works; not shipped        |
+| Word-level timing plus the pause rules                                                                                   | -9.1 / +15.2                 | -4.6 [-8.4, -1.1] / +5.9 [1.5, 10.8]                     | Worse than timing alone   |
+
+The 8 s and text-model rows are the pause-free comparison on dev; with the pause rules added they did not change
+the outcome. The pause rules are the lesson: a gain of 3 points with a clear interval on dev was nothing on new
+videos.
+
+**Word-level timing is the only thing that helps on every held-out video** (mid-sentence 52.0% to 46.8%, 52.2% to
+46.0%, 16.6% to 11.7%), at all three tolerances (-4.6 to -5.4 mid, +7.9 to +8.8 clips). `align-rows.mjs`
+reproduces it. The aligner and the truth are both Whisper, so it was checked without either: on 42 held-out places
+where the two engines cut more than 0.5 s apart, the product's own speech-to-text transcribed 8 s on each side
+and the 84 cuts were graded blind. Today: 20 sentence breaks, 6 clause, 16 mid-sentence. Timed: 28, 5, 9. Timed
+was better on 16 pairs and worse on 8 (sign test p = 0.15, so this check alone proves the direction only).
+
+**Why it is not shipped.**
+
+- Cost: faster-whisper `small` int8 took 29 core-minutes per source hour at beam 1 and 42 at beam 5 (measured on
+  5 minutes, 4 threads; the gain was measured at beam 5). Any ordinary price for that CPU is well over +10% of
+  about 0.05 USD per source hour. On an owned server it is no new bill but real capacity beside chat and renders.
+- Reach: `highlight-worker` is isolated and cannot call local speech, which exists only with `CLAW_LOCAL_AI`; it
+  also needs a word-times route in file-service. None of that is a cutter change.
+- Not measured: another language, scripts without spaces, `base` or `tiny` models, a forced aligner, and timing
+  only the stretches around candidate moments (cheaper on long sources).
+
+**Open, for the owner:** whether to spend that CPU. It is the only measured way past today's result. The launch
+label stays either way.

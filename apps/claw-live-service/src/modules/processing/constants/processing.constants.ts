@@ -123,6 +123,15 @@ export const LIVE_CAPTURE_ENTRY_HEADER_BYTES = 16;
 export const TRANSCRIBE_CHUNK_PATH = '/api/v1/internal/files/transcribe-chunk';
 export const TRANSCRIBE_TIMEOUT_MS = 20_000;
 export const TRANSCRIBE_RETRY_DELAYS_MS: readonly number[] = [500, 1500];
+/** Refusals of this request: asking again cannot help, so it is never sent again. */
+export const TRANSCRIBE_PERMANENT_STATUSES: readonly number[] = [400, 413, 422];
+/** file-service's code for a content-policy block (422): the same audio is refused every time. */
+export const TRANSCRIBE_CHUNK_BLOCKED_CODE = 'TRANSCRIBE_CHUNK_BLOCKED';
+export const TRANSCRIBE_CHUNK_BLOCKED_STATUS = 422;
+/** file-service makes at most 4 provider calls a request. */
+export const TRANSCRIBE_MAX_FAILED_ATTEMPTS = 8;
+/** Idempotency key prefix of a billed speech call whose answer was not used. */
+export const STT_FAILED_COST_PREFIX = 'stt-failed';
 
 // ── Summaries (section 4) ───────────────────────────────────────────────────
 

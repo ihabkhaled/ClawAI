@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -38,6 +38,8 @@ const PLACEMENT_HOSTS: Readonly<Record<MarketingVideoPlacement, string>> = {
   [MarketingVideoPlacement.ARCHITECTURE]: 'app/(marketing)/architecture/page.tsx',
   [MarketingVideoPlacement.INTEGRATIONS]: 'app/(marketing)/integrations/page.tsx',
   [MarketingVideoPlacement.RESEARCH]: 'components/marketing/features/feature-capability-page.tsx',
+  [MarketingVideoPlacement.HIGHLIGHT_STUDIO]:
+    'components/marketing/highlight-studio/highlight-studio-overview-page.tsx',
 };
 
 describe('MARKETING_VIDEOS registry', () => {
@@ -47,7 +49,7 @@ describe('MARKETING_VIDEOS registry', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('has the five local videos and the nine Shorts', () => {
+  it('has the six local videos and the nine Shorts', () => {
     const local = MARKETING_VIDEOS.filter(isLocalVideo);
     const shorts = MARKETING_VIDEOS.filter((entry) => entry.kind === MarketingVideoKind.SHORT);
 
@@ -57,6 +59,7 @@ describe('MARKETING_VIDEOS registry', () => {
       'clawai-part-2',
       'clawai-part-3',
       'research-rounds',
+      'highlight-studio-demo',
     ]);
     expect(shorts).toHaveLength(9);
   });
@@ -101,6 +104,7 @@ describe('MARKETING_VIDEOS registry', () => {
       'clawai-part-2': 10,
       'clawai-part-3': 10,
       'research-rounds': 30,
+      'highlight-studio-demo': 62,
     });
   });
 
@@ -176,6 +180,41 @@ describe('MARKETING_VIDEOS registry', () => {
     }
   });
 
+  it('keeps the Highlight Studio demo under 4 MB with a poster under 150 KB', () => {
+    const demo = MARKETING_VIDEOS.filter(isLocalVideo).find(
+      (entry) => entry.id === 'highlight-studio-demo',
+    );
+
+    expect(statSync(path.join(PUBLIC_DIRECTORY, demo?.src ?? 'missing')).size).toBeLessThan(
+      4 * 1024 * 1024,
+    );
+    expect(statSync(path.join(PUBLIC_DIRECTORY, demo?.posterSrc ?? 'missing')).size).toBeLessThan(
+      150 * 1024,
+    );
+  });
+
+  it('translates the Highlight Studio demo text, credit included, in every locale', () => {
+    const keys = [
+      'marketing.videos.highlightsSection.title',
+      'marketing.videos.highlightsSection.body',
+      'marketing.videos.local.highlights.title',
+      'marketing.videos.local.highlights.description',
+    ];
+    for (const locale of Object.values(Locale)) {
+      for (const key of keys) {
+        const text = getTranslation(locale, key);
+        expect(text, `${locale} ${key}`).not.toBe(key);
+        if (locale !== Locale.EN) {
+          expect(text, `${locale} ${key}`).not.toBe(getTranslation(Locale.EN, key));
+        }
+      }
+      // The footage credit travels with the video, in every language.
+      const description = getTranslation(locale, 'marketing.videos.local.highlights.description');
+      expect(description, locale).toContain('NASA Science');
+      expect(description, locale).toContain('CC BY');
+    }
+  });
+
   it('names no creator, and never frames a host other than the privacy-enhanced one', () => {
     expect(YOUTUBE_EMBED_ORIGIN).toBe('https://www.youtube-nocookie.com');
     const source = JSON.stringify(MARKETING_VIDEOS);
@@ -194,6 +233,7 @@ describe('MARKETING_VIDEOS registry', () => {
     ]);
     expect(placed('clawai-part-2')).toEqual([MarketingVideoPlacement.THREADS_OVERVIEW_STEPS]);
     expect(placed('research-rounds')).toEqual([MarketingVideoPlacement.RESEARCH]);
+    expect(placed('highlight-studio-demo')).toEqual([MarketingVideoPlacement.HIGHLIGHT_STUDIO]);
     expect(placed('ZuKqBODBH2k')).toEqual([MarketingVideoPlacement.HOME_ACTION]);
     expect(placed('CfxYCdcNibQ')).toEqual([MarketingVideoPlacement.HOME_ACTION]);
     expect(placed('3tsb9axusWA')).toEqual([MarketingVideoPlacement.HOME_ACTION]);

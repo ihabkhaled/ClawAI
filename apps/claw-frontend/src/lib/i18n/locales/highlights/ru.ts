@@ -74,6 +74,12 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     limitSource: 'На вашем тарифе видео до {minutes} минут.',
     limitMonthly: 'Использовано задач за месяц: {used} из {limit}.',
     modelsHint: 'Выберите от {min} до {max} моделей ИИ.',
+    modelsHintExact: fillPluralForms({
+      one: 'Выберите {count} модель ИИ.',
+      few: 'Выберите {count} модели ИИ.',
+      many: 'Выберите {count} моделей ИИ.',
+      other: 'Выберите {count} модели ИИ.',
+    }),
     modelsHintVision: 'Минимум {vision} должны видеть изображения.',
     framesNotice:
       'Изображения видят меньше 2 выбранных моделей. Клипы выбираются по речи и заметкам ClawAI о картинке, а ваши модели не перепроверяют кадры. Запустить всё равно можно.',

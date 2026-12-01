@@ -15,6 +15,9 @@ import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { PaygSurface, Permission, VideoProcessingFailureReason } from '@claw/shared-types';
 import { TranscriptionManager } from '../transcription.manager';
 import { TranscriptionMeterManager } from '../transcription-meter.manager';
+import { TranscriptionCostManager } from '../transcription-cost.manager';
+import { TranscriptionRateClient } from '../../clients/transcription-rate.client';
+import { TranscriptionPlatformCostRepository } from '../../repositories/transcription-platform-cost.repository';
 import { TranscriptionReadManager } from '../transcription-read.manager';
 import { VideoMediaManager } from '../video-media.manager';
 import { VideoPlanLimitManager } from '../video-plan-limit.manager';
@@ -130,6 +133,12 @@ const buildHarness = async (
     providers: [
       TranscriptionManager,
       TranscriptionMeterManager,
+      TranscriptionCostManager,
+      {
+        provide: TranscriptionRateClient,
+        useValue: { findRates: vi.fn().mockResolvedValue(null) },
+      },
+      { provide: TranscriptionPlatformCostRepository, useValue: { create: vi.fn() } },
       TranscriptionReadManager,
       TranscriptionReadService,
       FileMediaMetricsService,

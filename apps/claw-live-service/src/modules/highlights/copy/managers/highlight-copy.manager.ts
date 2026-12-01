@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { HighlightCategory, HighlightStage } from '@claw/shared-types';
 
+import { HIGHLIGHT_MAX_UNIT_ATTEMPTS } from '../../contracts/constants/highlight-engine.constants';
 import { HighlightLeaseLostError } from '../../contracts/errors/highlight-lease-lost.error';
 import { HighlightModelResultKind } from '../../contracts/enums/highlight-model-result-kind.enum';
 import { HighlightUnitOutcomeKind } from '../../contracts/enums/highlight-unit-outcome-kind.enum';
@@ -14,6 +15,7 @@ import type {
 } from '../../contracts/types/highlight-stage.types';
 import { highlightSentenceLines } from '../../contracts/utilities/highlight-sentence.utility';
 import { highlightModelRequestId } from '../../contracts/utilities/highlight-charge-key.utility';
+import { highlightUnitAttemptLimit } from '../../contracts/utilities/highlight-attempt-limit.utility';
 import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
 import { HighlightSelectionRepository } from '../../selection/repositories/highlight-selection.repository';
 import {
@@ -46,8 +48,8 @@ import {
 /**
  * One clip's title, description and tags, written by the lead pick in the job's output language.
  * The clip already has template text, so every failure ends the unit with that text kept: an
- * unreadable or refused reply at once, an unreachable model after two attempts. Only a wallet or
- * cap pause stops the job. Text the user edited is never replaced.
+ * unreadable or refused reply at once, an unreachable model after the engine's outage window
+ * (ADR-250). Only a wallet or cap pause stops the job. Text the user edited is never replaced.
  */
 @Injectable()
 export class HighlightCopyManager {
@@ -70,7 +72,8 @@ export class HighlightCopyManager {
     if (pick === undefined) return this.keep(clipId, true);
     const lastAttempt = unit.attempts >= HIGHLIGHT_COPY_CALL_ATTEMPTS;
     try {
-      return this.outcome(await this.ask(ctx, unit, pick, clip, signal), clip.id, lastAttempt);
+      const result = await this.ask(ctx, unit, pick, clip, signal);
+      return this.outcome(result, clip.id, this.isLastTry(unit, result, lastAttempt));
     } catch (error: unknown) {
       if (error instanceof HighlightLeaseLostError || signal.aborted || !lastAttempt) throw error;
       this.logger.warn(`${HIGHLIGHT_COPY_GONE_NOTE} jobId=${ctx.job.id} clipId=${clip.id}`);
@@ -83,6 +86,20 @@ export class HighlightCopyManager {
     const { clipId, copy } = highlightCopyResultSchema.parse(stored);
     if (copy === null) return;
     await this.repository.saveCopy(tx, ctx.job.id, clipId, copy, ctx.job.outputLanguage);
+  }
+
+  /**
+   * A pick that could not be reached is waited for with the engine's longer window (ADR-250); the
+   * template text stays only after it. Any other transient answer keeps its two tries.
+   */
+  private isLastTry(
+    unit: WorkUnit,
+    result: HighlightModelResult<HighlightCopyEnvelope>,
+    lastAttempt: boolean,
+  ): boolean {
+    if (result.kind !== HighlightModelResultKind.TRANSIENT) return lastAttempt;
+    const limit = highlightUnitAttemptLimit(result.errorCode);
+    return limit > HIGHLIGHT_MAX_UNIT_ATTEMPTS ? unit.attempts >= limit : lastAttempt;
   }
 
   private isGone(clip: HighlightCopyClip): boolean {

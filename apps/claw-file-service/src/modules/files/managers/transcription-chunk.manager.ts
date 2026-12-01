@@ -4,8 +4,8 @@ import { TranscribeChunkErrorCode, TranscriptionAttemptStatus } from '../../../c
 import { TranscribeChunkException } from '../../../common/errors';
 import { FileMediaMetricsService } from '../../metrics/services/file-media-metrics.service';
 import { TranscriptionCapabilityClient } from '../clients/transcription-capability.client';
-import { TranscriptionRateClient } from '../clients/transcription-rate.client';
 import {
+  TRANSCRIBE_CHUNK_BLOCKED_MESSAGE,
   TRANSCRIBE_CHUNK_EMPTY_MESSAGE,
   TRANSCRIBE_CHUNK_FAILED_MESSAGE,
   TRANSCRIBE_CHUNK_INSTRUCTION,
@@ -16,19 +16,22 @@ import {
   TRANSCRIBE_CHUNK_TOO_LONG_MESSAGE,
   TRANSCRIBE_CHUNK_UNAVAILABLE_MESSAGE,
 } from '../constants/transcribe-chunk.constants';
-import { LOCAL_TRANSCRIPTION_PROVIDER } from '../constants/transcription.constants';
 import { type TranscribeChunkDto } from '../dto/transcribe-chunk.dto';
-import { type TranscribeChunkResult } from '../types/transcribe-chunk.types';
+import {
+  type TranscribeChunkFailedAttempt,
+  type TranscribeChunkResult,
+  type TranscriptionPricedAudio,
+} from '../types/transcribe-chunk.types';
 import {
   type TranscriptionCapability,
   type TranscriptionRunOutcome,
 } from '../types/transcription.types';
 import { probeAudioSeconds } from '../utilities/audio-duration.utility';
-import { estimateChunkCostMicroUsd } from '../utilities/transcribe-chunk-cost.utility';
 import {
   isNonSpeechChunk,
   splitChunkLanguageTag,
 } from '../utilities/transcribe-chunk-language.utility';
+import { TranscriptionCostManager } from './transcription-cost.manager';
 import { TranscriptionManager } from './transcription.manager';
 
 /**
@@ -48,7 +51,7 @@ export class TranscriptionChunkManager {
   constructor(
     private readonly capabilityClient: TranscriptionCapabilityClient,
     private readonly transcription: TranscriptionManager,
-    private readonly rates: TranscriptionRateClient,
+    private readonly costs: TranscriptionCostManager,
     private readonly metrics: FileMediaMetricsService,
   ) {}
 
@@ -109,32 +112,30 @@ export class TranscriptionChunkManager {
     sizeBytes: number,
     seconds: number | undefined,
   ): Promise<TranscribeChunkResult> {
+    const audio: TranscriptionPricedAudio = {
+      sizeBytes,
+      ...(seconds === undefined ? {} : { measuredSeconds: seconds }),
+    };
+    const failedAttempts = await Promise.all(
+      outcome.unusableCalls.map((call) => this.costs.price(call, audio)),
+    );
     if (outcome.status !== TranscriptionAttemptStatus.COMPLETED) {
       // FAILED (every candidate failed, or a terminal error). REFUSED and
       // CANCELLED cannot happen: no hold is taken and no signal is passed.
       this.logger.warn(
-        `toResult: requestId=${dto.requestId} status=${outcome.status} provider=${outcome.capability.provider}`,
+        `toResult: requestId=${dto.requestId} status=${outcome.status} provider=${outcome.capability.provider} billedAttempts=${String(failedAttempts.length)}`,
       );
-      throw this.refuse(
-        TranscribeChunkErrorCode.FAILED,
-        TRANSCRIBE_CHUNK_FAILED_MESSAGE,
-        HttpStatus.BAD_GATEWAY,
+      throw this.failure(
+        outcome.status === TranscriptionAttemptStatus.FAILED && outcome.isPermanent,
+        failedAttempts,
       );
     }
     const { provider } = outcome.capability;
-    const rates =
-      provider === LOCAL_TRANSCRIPTION_PROVIDER
-        ? null
-        : await this.rates.findRates(provider, outcome.model);
-    const costKnown = provider === LOCAL_TRANSCRIPTION_PROVIDER || rates !== null;
-    const costMicroUsd = estimateChunkCostMicroUsd(
-      {
-        provider,
-        sizeBytes,
-        result: outcome.result,
-        ...(seconds === undefined ? {} : { measuredSeconds: seconds }),
-      },
-      rates,
+    const { costMicroUsd, costKnown } = await this.costs.estimate(
+      provider,
+      outcome.model,
+      outcome.result,
+      audio,
     );
     const tagged = splitChunkLanguageTag(outcome.transcript);
     // Fake clock stamps or "[Music]" alone are not speech: nothing for a caption.
@@ -152,7 +153,28 @@ export class TranscriptionChunkManager {
       costMicroUsd,
       costKnown,
       noSpeech,
+      failedAttempts,
     };
+  }
+
+  /** A content-policy block is permanent (422, never retry); everything else may pass (502). */
+  private failure(
+    isPermanent: boolean,
+    failedAttempts: readonly TranscribeChunkFailedAttempt[],
+  ): TranscribeChunkException {
+    return isPermanent
+      ? new TranscribeChunkException(
+          TranscribeChunkErrorCode.BLOCKED,
+          TRANSCRIBE_CHUNK_BLOCKED_MESSAGE,
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          failedAttempts,
+        )
+      : new TranscribeChunkException(
+          TranscribeChunkErrorCode.FAILED,
+          TRANSCRIBE_CHUNK_FAILED_MESSAGE,
+          HttpStatus.BAD_GATEWAY,
+          failedAttempts,
+        );
   }
 
   private async candidates(): Promise<TranscriptionCapability[]> {

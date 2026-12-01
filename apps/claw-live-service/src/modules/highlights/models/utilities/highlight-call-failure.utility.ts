@@ -14,6 +14,7 @@ import {
   HIGHLIGHT_CHAT_PROVIDER_EXHAUSTED_CODE,
   HIGHLIGHT_CHAT_QUOTA_CODE_PREFIX,
   HIGHLIGHT_CHAT_UNPRICED_CODE,
+  HIGHLIGHT_CHAT_UNUSABLE_CODES,
   HIGHLIGHT_NOT_SENT_ERROR_CODES,
 } from '../constants/highlight-models.constants';
 import { HighlightChatOutcomeKind } from '../enums/highlight-chat-outcome-kind.enum';
@@ -66,6 +67,20 @@ export function isHighlightNotSentError(error: unknown): boolean {
   );
 }
 
+/** True when nobody was dialled: the request never left, or chat said it called no provider. */
+export function isHighlightNotDialled(outcome: { kind: string; code?: string | null }): boolean {
+  return (
+    outcome.kind === HighlightChatOutcomeKind.NOT_SENT ||
+    (outcome.kind === HighlightChatOutcomeKind.REJECTED &&
+      outcome.code === HIGHLIGHT_CHAT_NOT_DIALLED_CODE)
+  );
+}
+
+/** True when chat's refusal says the provider answered with nothing usable. */
+export function isHighlightUnusableCode(code: string | null): boolean {
+  return code !== null && HIGHLIGHT_CHAT_UNUSABLE_CODES.includes(code);
+}
+
 /** A 4xx, or an upstream refusal, is a call that was never charged. Other statuses are unknown. */
 export function highlightStatusOutcome(
   status: number,
@@ -74,7 +89,8 @@ export function highlightStatusOutcome(
   const refused =
     (status >= 400 && status < 500) ||
     code === HIGHLIGHT_CHAT_PROVIDER_EXHAUSTED_CODE ||
-    code === HIGHLIGHT_CHAT_NOT_DIALLED_CODE;
+    code === HIGHLIGHT_CHAT_NOT_DIALLED_CODE ||
+    isHighlightUnusableCode(code);
   return refused
     ? { kind: HighlightChatOutcomeKind.REJECTED, status, code }
     : { kind: HighlightChatOutcomeKind.UNKNOWN };

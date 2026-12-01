@@ -110,8 +110,8 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
   - One `highlight_spend_reservations` row per reservation (migration `20261129220000_highlight_spend_reservations`;
     `active_key` unique while open). A new claim (new `generation`) closes the old rows before its next reservation, and a
     sweep (60 s, api and all, because the worker holds no billing route) closes rows of jobs with no lease: a FIXED row releases its hold and counts 0, a MODEL
-    row counts its `highlight_model_calls` record, else the reserved maximum. A holder whose generation moved on cannot
-    write a charge.
+    row counts its `highlight_model_calls` record, and 0 without one (a pick is charged only after its record exists,
+    ADR-250). A holder whose generation moved on cannot write a charge.
   - A hold older than 12 minutes is released and retaken before finalize (auth reclaims at 15).
   - One pricing function (`highlightCallMaxMicroUsd`: 3 characters a token, 2,000 tokens an image) sizes the spend
     check and the estimate. It must stay at or above chat's hold (4 characters, the same image figure), or a charge could
@@ -134,8 +134,20 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
   - chat's 402 `PAYG_PRICING_UNAVAILABLE` and `PAYG_MODEL_UNPRICED` are OUR faults: retried / refused, never a pause.
   - Picks need the plan (PRIMARY and COMPARE, cost class), exposure and a published price (a stand-in rate is refused).
     The picker asks `POST /highlights/models/eligibility`, which is this same admission.
-    An invalid pick reply is asked for once more (`<requestId>:repair`); both calls are counted. Platform calls stop at
+    An invalid pick reply is asked for once more (`<requestId>:repair`). Platform calls stop at
     `platformDailyBudgetMicroUsd`; a call of unknown cost counts 50,000 micro-USD there, never zero.
+  - **An unusable reply is never charged to the user ([ADR-250](../../docs/13-adr/adr-250-unusable-model-replies-are-the-platforms-cost.md)).**
+    Billed picks send chat `settlement: "CALLER"`: chat holds and charges nothing. Usable: record with
+    `pending_settlement` FIRST, then `generate/settle` CHARGE, then settle the job reservation
+    (`settleRecordedModelSpend`). Never add a path that charges before the record, or that charges a reply live cannot
+    use. Unusable (parse or schema fail, empty, blocked, cut off): book it, RELEASE, count 0. A lost or failed call
+    counts 0 for the user.
+  - **What the platform pays is bounded and kept.** Each billed dial writes `highlight_provider_costs`
+    (`absorbed:<chat id>#…`) before it is sent and deletes it once the user paid or nothing was dialled; unpaid rows
+    carry `absorbed_user_id` / `unusable_reply` (the worker role may write neither). Limits:
+    `models/constants/highlight-absorbed.constants.ts` (a pick stops for a job at 4 more unusable than usable, or 8; 1
+    USD a user a UTC day; 3 unpaid dials a request id). `NOT_SENT` and `ENTITLEMENTS_UNAVAILABLE` use up nothing.
+    Deploy chat before or with live: an older chat refuses `settlement`.
 - **Two production containers, one image** (`live-service` `LIVE_ROLE=api`; `highlight-worker` `LIVE_ROLE=highlight-worker`,
   2 CPUs, 3 GiB, no swap, pids 256, no port). The worker writes its heartbeat file
   (`highlights/work/.heartbeat` under the data root) every 10 s; the healthcheck fails when it is older than 60 s.
@@ -163,7 +175,11 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
 - **A closed gate holds jobs.** The kill switch, `featureEnabled: false` or an unreadable policy stops running jobs and
   keeps them for later; it does not fail them (reversible by design). Cancel and delete still run.
 - **Retries.** A unit that throws a `HighlightError` (a busy reservation's `HIGHLIGHT_INVALID_STATE` included) is retried
-  with backoff (10, 60, 300 s, three attempts); `HighlightLeaseLostError` aborts. Five claims with no committed write fail
+  with backoff (10, 60 s, three attempts); `HighlightLeaseLostError` aborts. A retry that means a dependency did not
+  answer (`HIGHLIGHT_OUTAGE_ERROR_CODES`, a network failure or an unreachable worker gateway) gets
+  `HIGHLIGHT_MAX_UNIT_OUTAGE_ATTEMPTS` (8: then 300 s waits, about 26 minutes), the limit being
+  `highlightUnitAttemptLimit(errorCode)`; a stage handler must use it, never a bare 3, to decide a last try for a
+  pick (ADR-250). Five claims with no committed write fail
   the job with `HIGHLIGHT_POISON`. A DONE unit that used a fallback is marked `error_code = DEGRADED` and its stage ends
   DEGRADED. A stage's error code is shown to the user only when the stage is FAILED.
 - **Shutdown** aborts every run in `onModuleDestroy`, waits at most 20 s and releases the leases.
@@ -303,8 +319,17 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   (a provider blocks the same words every time, `RECITATION`). The gateway's speech ceiling counts pieces
   (`HIGHLIGHT_STT_PIECES_PER_CHUNK`). One call per piece attempt to file-service with
   `TranscribeChunkPayer.HIGHLIGHT_STUDIO` (`@claw/shared-types`, `highlight-studio`); 400, 413 and
-  422 fail the chunk, anything else retries. No audio track: no unit. Deploy file-service BEFORE live (an older one
+  422 (except a block, next bullet) fail the chunk, anything else retries. No audio track: no unit. Deploy file-service BEFORE live (an older one
   answers 400 to `payer`, which would mark every chunk failed).
+- **A blocked piece is permanent (2026-12-01).** file-service's 422 `TRANSCRIBE_CHUNK_BLOCKED` is the outcome
+  `BLOCKED`, not `REJECTED`: that piece is never sent again (also on a later unit try: its cost rows,
+  `hl-stt-blocked:<job>:<seq>:…`, are the memory) and the other pieces are kept. When every unheard piece is
+  blocked, at least half heard is DONE at once, else FAIL with no retry.
+- **Speech cost is booked when the reply arrives, never only in `persist`.** The platform pays for each call
+  whatever becomes of the unit, so `recordSpeechCosts` writes outside the unit's commit: the transcript's cost and
+  every `failedAttempts` entry (`succeeded: false`, `hl-stt-failed:` / `hl-stt-blocked:`). `persist` writes the
+  transcript's key again as a backstop (once for each key). A failed write is logged and never fails the unit.
+  These rows count toward the daily platform caps. **Deploy live BEFORE file-service** for this contract.
 - **OBSERVE:** `window:N` is one charge block of at most 10 minutes. Minutes are `ceil(end/60) - ceil(start/60)`, so all
   blocks add up to exactly `ceil(source minutes)`. Key `hl:<job>:analysis:<start>-<end>`. Up to 8 sweep sheets a
   request on the VISION chain, 2 requests at once, one retry each, everything aborted at 9.5 minutes. Under 80% of the
@@ -425,6 +450,11 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   71% of edges were clean breaks (62% before) and 21% still mid-sentence (25% before): keep the launch label. Judge a
   cutter change by the audio on each side of the edge, never by one speech model's punctuation alone (two models
   disagree on free speech).
+- **Score a cutter change before keeping it:** `scripts/qa/highlight-cut-eval/` (offline, free, five videos; ADR-247
+  amendment). Tune on the two `dev` videos only, then run `compare.mjs` once on the three `held-out` ones and keep the
+  change only if its interval excludes zero. Pause-preference rules gained 3 points on dev and nothing held-out. On
+  fast multi-speaker panels about **one edge in two** is mid-sentence. Only word-level timing beat that held-out; it is
+  not built (29 to 42 CPU core-minutes a source hour, and the isolated worker cannot reach local speech).
 - **Speech-to-text writes fake clocks.** Gemini put "00:00 minutes. 00:01 seconds. …" into 2 of 79 chunks of a real
   job: burned into captions, and each full stop was a false sentence end. `stripHighlightClockStamps` removes
   `00:SS` stamps when a chunk holds two or more, counted over ALL its pieces (`highlight-piece-clock`): one stamp a
@@ -527,6 +557,11 @@ mov,matroska,webm,mpegts,flv,aac,mp3,ac3,eac3,ogg,wav,flac`) before `-i`; the vi
   new compensating rows, and history deletion never deletes them.
 - **Policy is data.** Limits, prices, free seconds and the kill switch live in `LivePolicyVersion`, not in env or code.
 - **Stream speech is untrusted.** Delimited as data in prompts; model output is schema-validated plain text.
+- **Every billed speech call is a cost row (2026-12-01).** `TranscriptionAdapter` returns `{ reply,
+failedAttempts }` and never retries a 400, 413 or 422 (`TRANSCRIBE_PERMANENT_STATUSES`).
+  `TranscriptManager` books each failed attempt at once (`stt-failed:<run>:<startAt>:…`, `succeeded: false`),
+  outside the fence, also when the chunk becomes a GAP. They count in `dailyBudgetMicroUsd` and in the admin
+  STT calls and failures.
 - **Spoken language and context (2026-11-24, ADR-221 batch 5).** A caption's language comes from file-service's
   `[[lang:xx]]` tag, else `scriptLanguage`, else the run's last Latin language (`resolveSpokenLanguage`); never translate
   a caption into its own language. Cards and highlights are BOTH sent to `translateCard`, tagged by

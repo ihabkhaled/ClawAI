@@ -48,3 +48,9 @@ The kind is decided by the file extension, so a short video renamed `.mp3` took 
 ## Amendment 2026-11-23 (a per-replica limit)
 
 At most `TRANSCRIBE_READ_MAX_CONCURRENT` (2) reads run at once on one file-service replica; the next is refused 429 `TRANSCRIBE_READ_BUSY` before any ffmpeg child, temp dir or credit hold, so a retry cannot double-charge. A read takes a slot only after the cheap checks (type, empty, 12 MB) and gives it back on every outcome. Why: each read holds a decoded copy of up to the body limit plus an ffprobe/ffmpeg process, and a burst would starve the upload path's video jobs. Proved live with `scripts/qa/live-transcribe-smoke.mjs` (12 parallel unreadable files: 2 ran ffprobe, 10 busy, no 5xx).
+
+## Addendum 2026-12-01: a blocked read is permanent, and unusable calls are platform cost
+
+A content-policy block answers 422 `TRANSCRIBE_READ_BLOCKED` (was 502 `TRANSCRIBE_READ_FAILED`). The user is still
+never charged for an answer they do not get: every unusable call releases its hold, and what the provider billed us
+is written to `transcription_platform_costs`. Detail: ADR-221, addendum 2026-12-01.

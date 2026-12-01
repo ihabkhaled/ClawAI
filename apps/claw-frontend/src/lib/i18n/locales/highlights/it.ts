@@ -75,6 +75,10 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     limitSource: 'Il tuo piano accetta video fino a {minutes} minuti.',
     limitMonthly: 'Usati {used} lavori mensili su {limit}.',
     modelsHint: 'Scegli da {min} a {max} modelli IA.',
+    modelsHintExact: fillPluralForms({
+      one: 'Scegli {count} modello IA.',
+      other: 'Scegli {count} modelli IA.',
+    }),
     modelsHintVision: 'Almeno {vision} devono vedere le immagini.',
     framesNotice:
       'Meno di 2 dei modelli scelti vedono le immagini. Le clip vengono scelte in base al parlato e alle note di ClawAI sull’immagine, e i tuoi modelli non ricontrollano le immagini. Puoi comunque iniziare.',

@@ -12,6 +12,7 @@ import {
 import { STREAM_DATA_CLOSE } from '../../../processing/constants/processing.constants';
 import { HighlightLeaseLostError } from '../../contracts/errors/highlight-lease-lost.error';
 import { HighlightError } from '../../contracts/errors/highlight.error';
+import { HIGHLIGHT_MAX_UNIT_OUTAGE_ATTEMPTS } from '../../contracts/constants/highlight-engine.constants';
 import { HighlightModelResultKind } from '../../contracts/enums/highlight-model-result-kind.enum';
 import { HighlightUnitOutcomeKind } from '../../contracts/enums/highlight-unit-outcome-kind.enum';
 import type { HighlightPickedModelRequest } from '../../contracts/types/highlight-model.types';
@@ -303,16 +304,18 @@ describe('a copy call', () => {
     },
   );
 
-  it('tries an unreachable model twice, then keeps the template text', async () => {
-    const answer = () => ({
-      kind: HighlightModelResultKind.TRANSIENT,
-      errorCode: HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE,
-    });
+  // ADR-250: a pick that cannot be reached is waited for; other transient answers are not.
+  it.each([
+    [HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE, HIGHLIGHT_MAX_UNIT_OUTAGE_ATTEMPTS],
+    [HighlightErrorCode.HIGHLIGHT_BILLING_UNAVAILABLE, HIGHLIGHT_MAX_UNIT_OUTAGE_ATTEMPTS],
+    [HighlightErrorCode.HIGHLIGHT_CAPACITY, 2],
+  ])('retries %s up to try %i, then keeps the template text', async (errorCode, lastTry) => {
+    const answer = () => ({ kind: HighlightModelResultKind.TRANSIENT, errorCode });
     const { manager } = world({ answer });
-    expect((await manager.run(contextOf(), unitOf(1), signal)).kind).toBe(
+    expect((await manager.run(contextOf(), unitOf(lastTry - 1), signal)).kind).toBe(
       HighlightUnitOutcomeKind.RETRY,
     );
-    expect((await manager.run(contextOf(), unitOf(2), signal)).kind).toBe(
+    expect((await manager.run(contextOf(), unitOf(lastTry), signal)).kind).toBe(
       HighlightUnitOutcomeKind.DONE,
     );
   });

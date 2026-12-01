@@ -609,7 +609,6 @@
     "docs/05-frontend/i18n-implementation.md": "46473185dc74302f70ff37b44b682f03d6816420d912a0b5b3ca36d4c682923f",
     "docs/05-frontend/state-management-guide.md": "6d6c276a4debfeff9c8974c1f6db9f4cab00c8121526b63509d948d2af037db4",
     "docs/05-frontend/styling-guide.md": "3b05f0e8879eb006c8f17de1732b560aa07aea3c4b10ef1de8722c933c54e39f",
-    "docs/06-data/file-database-schema.md": "4c8c8e6ec94684cd68cc0afb1fe9a785a1fd57ade2197d762e864db63ede7539",
     "docs/06-data/filegen-database-schema.md": "ba8989c0ee59d9d023c9881edeb60b10c1d637ed20c0ec370ed45bc48e02ced2",
     "docs/06-data/memory-database-schema.md": "1e0c80e61cd404f3f8b48acc86938064505be54a7d79e2414007418e5f1103a9",
     "docs/06-data/ollama-database-schema.md": "ac24f7da96685c82865f1c73bbd4206b933c9ed7908412254ce6ddacc2efcf1e",

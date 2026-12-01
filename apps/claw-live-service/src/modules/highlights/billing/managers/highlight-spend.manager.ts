@@ -43,6 +43,14 @@ export class HighlightSpendManager {
     }
   }
 
+  /** Settles the open reservation a request id still has, if it belongs to this job. */
+  async settleOpen(jobId: string, reservationKey: string, microUsd: bigint): Promise<bigint> {
+    const open = await this.repository.findActiveReservation(reservationKey);
+    return open?.jobId === jobId
+      ? ((await this.repository.settle(open.id, microUsd)) ?? microUsd)
+      : microUsd;
+  }
+
   /** `null` counts the reserved maximum. Returns what the job's total holds for this ticket. */
   async settle(ticket: HighlightSpendTicket, actualMicroUsd: bigint | null): Promise<bigint> {
     if (actualMicroUsd !== null && actualMicroUsd < 0n) {

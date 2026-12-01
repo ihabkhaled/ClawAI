@@ -121,7 +121,9 @@ events → Redis fan-out → SSE`.
   Mode is forced to `AUDIO` (tab audio carries no frames); a mode change on a capture session is ignored.
 - **STT:** file-service `POST /api/v1/internal/files/transcribe-chunk` (platform-paid, Service auth):
   the existing ranked provider walk (Gemini → OpenAI → local faster-whisper), returns
-  `{ text, language, provider, model, durationSeconds, costMicroUsd }`. Empty/no-speech is recorded
+  `{ text, language, provider, model, durationSeconds, costMicroUsd, failedAttempts }`. Billed calls that gave
+  nothing are in `failedAttempts` (also on a 422/502 error body) and are booked as failed cost rows; 422
+  `TRANSCRIBE_CHUNK_BLOCKED` is permanent and never retried. Empty/no-speech is recorded
   as a gap, never invented text. Low-confidence or truncated chunks set `uncertain = true`.
 - **Summaries:** platform-paid model chain (pattern of threads-service `TranslationModelClient`), cheap
   first. Called when ≥ 30 s of new transcript accumulated, or a pause in speech ≥ 8 s, never per chunk.

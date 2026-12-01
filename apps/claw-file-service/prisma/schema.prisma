@@ -59,6 +59,27 @@ model FileChunk {
   @@map("file_chunks")
 }
 
+// A speech-to-text call the provider billed that no user was charged for: a cut-off, blocked,
+// empty, refused or cancelled answer on a user-metered path (the hold is released). Append only.
+// It holds no user, file or text: only what the call cost and why. The chunk route's calls are not
+// here: their caller books them (live-service).
+model TranscriptionPlatformCost {
+  id              String   @id @default(cuid())
+  surface         String
+  provider        String
+  model           String
+  reason          String
+  durationSeconds Int      @map("duration_seconds")
+  inputTokens     Int?     @map("input_tokens")
+  outputTokens    Int?     @map("output_tokens")
+  // Null when the rate card could not be read: unknown is not zero.
+  costMicroUsd    BigInt?  @map("cost_micro_usd")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("transcription_platform_costs")
+}
+
 // A scrubbed text file the coding agent published as a hosted page (F025).
 //
 // `publicId` is the ONLY thing a stranger can address it by: 192 random bits,

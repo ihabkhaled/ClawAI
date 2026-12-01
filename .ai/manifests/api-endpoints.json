@@ -1918,6 +1918,11 @@
         "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-internal.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/internal/chat/generate/settle",
+        "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-internal.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/internal/chat/model-authorization-metrics",
         "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-internal.controller.ts"
@@ -5436,5 +5441,5 @@
     ]
   },
   "generated": true,
-  "total": 1078
+  "total": 1079
 }

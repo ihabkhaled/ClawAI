@@ -1,3 +1,4 @@
+import { type TranscriptionProviderResult } from '../../modules/files/types/transcription.types';
 import { type TranscriptionResponseIssue } from '../enums/transcription-response-issue.enum';
 
 /**
@@ -9,10 +10,17 @@ import { type TranscriptionResponseIssue } from '../enums/transcription-response
  */
 export class TranscriptionResponseError extends Error {
   readonly issue: TranscriptionResponseIssue;
+  /** What the provider answered and so BILLED: its usage, and whatever text it did send. */
+  readonly billed: TranscriptionProviderResult | undefined;
 
-  constructor(issue: TranscriptionResponseIssue, message: string) {
+  constructor(
+    issue: TranscriptionResponseIssue,
+    message: string,
+    billed?: TranscriptionProviderResult,
+  ) {
     super(message);
     this.name = 'TranscriptionResponseError';
     this.issue = issue;
+    this.billed = billed;
   }
 }

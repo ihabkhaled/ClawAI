@@ -305,7 +305,7 @@ say it works. The launch label is "works best on narrated video". Decisions:
 
 | Claim on the public page                                                                     | Evidence                                                                                                                             | Limit the copy must respect                                                                |
 | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| Page at `/features/highlight-studio`, 13 locales, FAQPage data, real app screenshots         | `highlight-studio-overview-page.tsx`, `highlight-studio-marketing-content/`, `highlight-studio-marketing.constants.ts`               | Screenshots are English and credit NASA Science. No demo video yet                         |
+| Page at `/features/highlight-studio`, 13 locales, FAQPage data, real app screenshots         | `highlight-studio-overview-page.tsx`, `highlight-studio-marketing-content/`, `highlight-studio-marketing.constants.ts`               | Screenshots and the demo video are English; footage is NASA Science (video: CC BY)         |
 | Works best on narrated video                                                                 | ADR-237 decision 12; `HighlightNarratedNote`; the page's `launchNote` equals `highlights.wizard.narratedNote` in 13 locales (a test) | Keep until the cutter handles unscripted talk                                              |
 | 3 to 5 models, none has to look at images (those that can are marked); Free picks 3          | `HIGHLIGHT_PICKS_MIN/MAX`, `HIGHLIGHT_VISION_PICKS_MIN` (0); `highlightMaxPicks`                                                     | Never name a model; never say the pictures are always checked by the picked models         |
 | The longest video depends on the plan and is shown before the start                          | plan `maxSourceSeconds` in `highlight-policy.seeder.cjs`; `highlight-source-step.tsx`                                                | No minimum exists in code: write no length                                                 |
@@ -320,8 +320,9 @@ say it works. The launch label is "works best on narrated video". Decisions:
 | Results downloadable for 2 hours, then deleted; making them again is a new, charged job      | policy `resultRetentionHours: 2` (pinned per job); `highlights/retention`, ADR-249                                                   | Admin-editable: re-check the page (and its test NUMBER_FACTS) if the policy value changes  |
 
 Linked from the footer, the features hub, the homepage, the pricing page, the Live & Video Intelligence page and
-the app's `/highlights` screen. Open: a demo video (none recorded), localized screenshots (they are English), and a
-native-speaker review of the 12 translations. Retake guide:
+the app's `/highlights` screen. The page carries a click-to-play demo video of one real job (recorded 2026-12-01,
+waiting time cut out, no sound, `marketing-videos.constants.ts`). Open: localized screenshots and video (they are
+English) and a native-speaker review of the 12 translations. Retake guide:
 [marketing screenshots](../features/highlight-studio/marketing-screenshots.md). Record:
 [change](../changes/2026-11-29-highlight-marketing.md), [QA](../qa-evidence/2026-11-29-highlight-marketing.md).
 

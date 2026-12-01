@@ -75,7 +75,8 @@ export class HighlightPlatformCallManager {
       }
       const started = Date.now();
       const outcome = await this.client.complete(ref, request);
-      if (outcome === null) {
+      // Nothing was dialled: not counted against the day or the job's call ceiling.
+      if (outcome === null || outcome.kind === HighlightChatOutcomeKind.NOT_SENT) {
         await this.budget.discard(idempotencyKey);
         continue;
       }

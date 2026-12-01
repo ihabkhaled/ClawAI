@@ -74,6 +74,14 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     limitSource: 'خطتك تسمح بفيديوهات حتى {minutes} دقيقة.',
     limitMonthly: 'استُخدم {used} من أصل {limit} من مهام الشهر.',
     modelsHint: 'اختر من {min} إلى {max} من النماذج.',
+    modelsHintExact: fillPluralForms({
+      zero: 'اختر {count} من النماذج.',
+      one: 'اختر نموذج ذكاء اصطناعي واحدًا ({count}).',
+      two: 'اختر نموذجَي ذكاء اصطناعي ({count}).',
+      few: 'اختر {count} نماذج ذكاء اصطناعي.',
+      many: 'اختر {count} نموذجًا للذكاء الاصطناعي.',
+      other: 'اختر {count} نموذج ذكاء اصطناعي.',
+    }),
     modelsHintVision: 'يجب أن يرى {vision} منها على الأقل الصور.',
     framesNotice:
       'أقل من نموذجين من اختياراتك يرى الصور. تُختار المقاطع من الكلام ومن ملاحظات ClawAI عن الصورة، ولن تعيد نماذجك التحقق من الصور. يمكنك البدء رغم ذلك.',

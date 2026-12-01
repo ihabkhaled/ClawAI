@@ -8173,12 +8173,14 @@ export type MarketingVideosLocaleTranslation = {
   threadsSection: MarketingVideoSectionCopyLocaleTranslation;
   stepsSection: MarketingVideoSectionCopyLocaleTranslation;
   researchSection: MarketingVideoSectionCopyLocaleTranslation;
+  highlightsSection: MarketingVideoSectionCopyLocaleTranslation;
   durationLabel: string;
   facade: { play: string; frameTitle: string };
   local: {
     combined: MarketingVideoCopyLocaleTranslation;
     part: MarketingVideoCopyLocaleTranslation;
     research: MarketingVideoCopyLocaleTranslation;
+    highlights: MarketingVideoCopyLocaleTranslation;
   };
 };
 

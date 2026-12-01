@@ -42,13 +42,16 @@ describe('RunWorker in capture mode (LPOP → STT → transcript commit)', () =>
     };
     const stt = {
       transcribe: vi.fn().mockResolvedValue({
-        text: 'hello from the tab',
-        noSpeech: false,
-        language: 'en',
-        provider: 'stt',
-        model: 'm',
-        durationSeconds: 6,
-        costMicroUsd: 10,
+        reply: {
+          text: 'hello from the tab',
+          noSpeech: false,
+          language: 'en',
+          provider: 'stt',
+          model: 'm',
+          durationSeconds: 6,
+          costMicroUsd: 10,
+        },
+        failedAttempts: [],
       }),
     };
     const tx = {
@@ -63,7 +66,12 @@ describe('RunWorker in capture mode (LPOP → STT → transcript commit)', () =>
       ),
     };
     const events = { emit: vi.fn() };
-    const transcripts = new TranscriptManager(stt as never, writer as never, events as never);
+    const transcripts = new TranscriptManager(
+      stt as never,
+      writer as never,
+      events as never,
+      { recordProviderCosts: vi.fn() } as never,
+    );
     const context = {
       lease: { runId: 'run1', generation: 1 },
       streamId: 'st1',

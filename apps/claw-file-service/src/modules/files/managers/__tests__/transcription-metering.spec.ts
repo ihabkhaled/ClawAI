@@ -13,6 +13,9 @@ import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { BillingErrorCode, EventPattern, PaygSurface } from '@claw/shared-types';
 import { TranscriptionManager } from '../transcription.manager';
 import { TranscriptionMeterManager } from '../transcription-meter.manager';
+import { TranscriptionCostManager } from '../transcription-cost.manager';
+import { TranscriptionRateClient } from '../../clients/transcription-rate.client';
+import { TranscriptionPlatformCostRepository } from '../../repositories/transcription-platform-cost.repository';
 import { FileMediaMetricsService } from '../../../metrics/services/file-media-metrics.service';
 import { FilesRepository } from '../../repositories/files.repository';
 import { TranscriptionCapabilityClient } from '../../clients/transcription-capability.client';
@@ -123,6 +126,12 @@ const buildHarness = async (
     providers: [
       TranscriptionManager,
       TranscriptionMeterManager,
+      TranscriptionCostManager,
+      {
+        provide: TranscriptionRateClient,
+        useValue: { findRates: vi.fn().mockResolvedValue(null) },
+      },
+      { provide: TranscriptionPlatformCostRepository, useValue: { create: vi.fn() } },
       FileMediaMetricsService,
       { provide: FilesRepository, useValue: files },
       { provide: RabbitMQService, useValue: rabbit },

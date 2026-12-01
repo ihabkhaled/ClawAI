@@ -71,6 +71,10 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     limitSource: 'Videos up to {minutes} minutes on your plan.',
     limitMonthly: '{used} of {limit} monthly jobs used.',
     modelsHint: 'Pick {min} to {max} AI models.',
+    modelsHintExact: fillPluralForms({
+      one: 'Pick {count} AI model.',
+      other: 'Pick {count} AI models.',
+    }),
     modelsHintVision: 'At least {vision} must be able to see images.',
     framesNotice:
       'Fewer than 2 of your picks can see images. Clips are chosen from the speech and ClawAI’s notes about the picture, and your models do not double-check the pictures. You can still start.',

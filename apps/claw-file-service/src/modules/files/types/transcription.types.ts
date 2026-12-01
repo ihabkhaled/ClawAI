@@ -6,6 +6,7 @@ import {
   type TranscriptionCreditRefusalCode,
   type TranscriptionFailureKind,
   type TranscriptionReserveStatus,
+  type TranscriptionUnusableReason,
 } from '../../../common/enums';
 
 // B6b — audio transcription types.
@@ -202,11 +203,25 @@ export interface TranscriptionAttemptRefused extends TranscriptionCreditRefusal 
 export interface TranscriptionAttemptCancelled {
   status: TranscriptionAttemptStatus.CANCELLED;
   holdReleased: boolean;
+  /** Set when the provider's answer had already arrived: it was billed and nobody receives it. */
+  billed?: TranscriptionProviderResult;
 }
 
 /** How one candidate attempt ended when it did not throw. */
 export type TranscriptionAttemptOutcome =
   TranscriptionAttemptCompleted | TranscriptionAttemptRefused | TranscriptionAttemptCancelled;
+
+/**
+ * One provider call that was billed (a 200) and gave the user nothing: cut off, blocked, empty,
+ * reasoning only, a model's refusal, or an answer after a cancel. No user is ever charged for it.
+ */
+export interface TranscriptionUnusableCall {
+  provider: string;
+  model: string;
+  reason: TranscriptionUnusableReason;
+  /** What the provider answered: the usage it reported, and whatever text it sent. */
+  result: TranscriptionProviderResult;
+}
 
 /** Which candidate the loop ended on, for the event and the log. */
 export interface TranscriptionRunTarget {
@@ -218,11 +233,22 @@ export interface TranscriptionRunTarget {
  * How the whole candidate loop ended. The loop never writes the row: the
  * audio-upload path and the video path each own their single write.
  */
-export type TranscriptionRunOutcome =
+export type TranscriptionRunOutcome = TranscriptionCandidateOutcome & {
+  /** Every billed call of the walk whose answer was not used, in call order. */
+  unusableCalls: readonly TranscriptionUnusableCall[];
+};
+
+/** How one candidate's turn ended, before the walk's billed calls are attached. */
+export type TranscriptionCandidateOutcome =
   | (TranscriptionRunTarget & TranscriptionAttemptCompleted)
   | (TranscriptionRunTarget & TranscriptionAttemptRefused)
   | (TranscriptionRunTarget & TranscriptionAttemptCancelled)
-  | (TranscriptionRunTarget & { status: TranscriptionAttemptStatus.FAILED; reason: string });
+  | (TranscriptionRunTarget & {
+      status: TranscriptionAttemptStatus.FAILED;
+      reason: string;
+      /** A content-policy block with nothing temporary before it: asking again only pays again. */
+      isPermanent: boolean;
+    });
 
 /**
  * The candidate walk's bookkeeping for one job. Mutated as calls happen; lives
@@ -239,6 +265,8 @@ export interface TranscriptionWalkState {
   blockedProviders: Set<string>;
   /** Calls made per provider, for the request-id suffix. */
   providerCalls: Map<string, number>;
+  /** Billed calls whose answer was not used. */
+  unusable: TranscriptionUnusableCall[];
   /** Every recoverable failure kind seen, to pick the message if the walk runs dry. */
   seen: Set<TranscriptionFailureKind>;
   /** The candidate the walk touched last, for the event and the log. */

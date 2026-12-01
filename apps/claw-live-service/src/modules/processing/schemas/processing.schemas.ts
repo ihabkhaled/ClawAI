@@ -1,9 +1,36 @@
 import { z } from 'zod';
 
 import { LiveHighlightType } from '../../../generated/prisma';
+import { TRANSCRIBE_MAX_FAILED_ATTEMPTS } from '../constants/processing.constants';
+
+/** One provider call file-service was billed for whose answer it could not use. */
+export const transcribeFailedAttemptSchema = z.object({
+  provider: z.string().max(64),
+  model: z.string().max(200).nullable(),
+  reason: z.string().max(32),
+  durationSeconds: z.number().min(0),
+  inputTokens: z.number().int().min(0).nullable(),
+  outputTokens: z.number().int().min(0).nullable(),
+  costMicroUsd: z.number().int().min(0),
+  costKnown: z.boolean(),
+});
+
+/** Optional: an older file-service sends none. A list that cannot be read never loses the reply. */
+export const transcribeFailedAttemptsSchema = z
+  .array(transcribeFailedAttemptSchema)
+  .max(TRANSCRIBE_MAX_FAILED_ATTEMPTS)
+  .optional()
+  .catch(undefined);
+
+/** file-service's error body on `transcribe-chunk`. */
+export const transcribeRefusalSchema = z.object({
+  code: z.string().max(64).optional().catch(undefined),
+  failedAttempts: transcribeFailedAttemptsSchema,
+});
 
 /** file-service `POST /internal/files/transcribe-chunk` 200 body (TranscribeChunkResult). */
 export const transcribeReplySchema = z.object({
+  failedAttempts: transcribeFailedAttemptsSchema,
   text: z.string(),
   language: z.string().nullable(),
   provider: z.string(),

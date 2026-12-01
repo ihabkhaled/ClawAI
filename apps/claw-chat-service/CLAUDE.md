@@ -839,6 +839,15 @@ both together or a charge can pass its reserved maximum. `chat-body-parser.utili
 widen it to another path or to anonymous callers. Specs: `internal-generate-highlight.spec.ts`,
 `access-control.highlight-pick.spec.ts`, `chat-body-parser-internal-generate.integration.spec.ts`.
 
+**Caller-settled picks ([ADR-250](../../docs/13-adr/adr-250-unusable-model-replies-are-the-platforms-cost.md)).**
+`settlement: "CALLER"` (`INTERNAL_GENERATE_CALLER_SETTLED_SURFACES`: `HIGHLIGHT_MODELS` only, never with
+`platformPaid`): `generate` takes the hold, charges nothing, counts no quota and answers `settlement`
+(reservation id and usage). `POST /internal/chat/generate/settle` (`settleCallerGenerate`) then CHARGEs (finalize and
+count once) or RELEASEs; it accepts no amount. A failed or cancelled hop is still released by chat, never charged. An
+unanswered CHARGE is 503 `SETTLEMENT_UNCONFIRMED`. Gemini picks that do not ask to think send `reasoning_effort`
+(`INTERNAL_GENERATE_GEMINI_EFFORT_RULES`): hidden thinking shares `max_tokens` and cut every judge reply short. A new
+Gemini model must be probed before it gets `minimal` (3.7 and 3.8 Flash refuse it with a 400).
+
 `POST /internal/chat/generate-stream` is `generate` answered as NDJSON, for
 callers (thread-generation-service) that must tell a model that is still
 working from one that is stuck. `generate` is unchanged for workspace-service.

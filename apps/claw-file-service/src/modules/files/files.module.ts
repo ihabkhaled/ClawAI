@@ -26,6 +26,8 @@ import { TranscriptionReadService } from './services/transcription-read.service'
 import { TranscriptionChunkManager } from './managers/transcription-chunk.manager';
 import { TranscriptionChunkService } from './services/transcription-chunk.service';
 import { TranscriptionRateClient } from './clients/transcription-rate.client';
+import { TranscriptionCostManager } from './managers/transcription-cost.manager';
+import { TranscriptionPlatformCostRepository } from './repositories/transcription-platform-cost.repository';
 
 @Module({
   controllers: [FilesController, FileArchiveController, FilesInternalController],
@@ -66,6 +68,9 @@ import { TranscriptionRateClient } from './clients/transcription-rate.client';
     TranscriptionChunkManager,
     TranscriptionChunkService,
     TranscriptionRateClient,
+    // What the platform pays for a call no user is charged for.
+    TranscriptionCostManager,
+    TranscriptionPlatformCostRepository,
   ],
   exports: [FilesService, FilesRepository, FileChunksRepository],
 })

@@ -1,7 +1,7 @@
 import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
-import { HIGHLIGHT_CHAT_MAYBE_BILLED_CODES } from '../constants/highlight-models.constants';
 import { HighlightChatOutcomeKind } from '../enums/highlight-chat-outcome-kind.enum';
 import type { HighlightChatOutcome } from '../types/highlight-models.types';
+import { isHighlightUnusableCode } from './highlight-call-failure.utility';
 import { highlightProviderCostMicroUsd } from './highlight-provider-cost.utility';
 
 /**
@@ -17,7 +17,7 @@ export function highlightPlatformPickCostMicroUsd(
     return outcome.answer.platformPaid ? highlightProviderCostMicroUsd(rate, outcome.answer) : null;
   }
   if (outcome.kind === HighlightChatOutcomeKind.REJECTED) {
-    return HIGHLIGHT_CHAT_MAYBE_BILLED_CODES.includes(outcome.code ?? '') ? null : 0n;
+    return isHighlightUnusableCode(outcome.code) ? null : 0n;
   }
   return outcome.kind === HighlightChatOutcomeKind.UNKNOWN ? null : 0n;
 }

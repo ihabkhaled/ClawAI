@@ -191,6 +191,12 @@ speech and the shown "why" were wrong and are fixed. Open before switching on: h
 Details: [service-guide-live](../04-backend/service-guide-live.md), "Feature access, per-plan limits and the platform
 caps".
 
+## Addendum 2026-12-01: only usable replies are charged, and outages are waited out
+
+[ADR-250](adr-250-unusable-model-replies-are-the-platforms-cost.md) amends point 4 (a pick's unusable reply is the
+platform's cost; an unrecorded pick reservation counts 0, not its maximum) and the engine's retries (a dependency
+outage gets about 26 minutes).
+
 ## Addendum 2026-12-01: no pick has to see images
 
 Production disabled Start with "At least 2 of your models must be able to see images", and the screen did not show

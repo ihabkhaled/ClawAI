@@ -1,0 +1,45 @@
+{
+  "about": "Five unscripted videos published under the Creative Commons Attribution licence (yt-dlp `license` field, read 2026-12-01). Only text is kept here: the product's speech-to-text rows (<id>.rows.json), word times from a local speech model (<id>.words.json large-v3-turbo, <id>.small.json small) and sentence ends from a local punctuation model (<id>.punct.json). `dev` videos are the ones rules may be tuned on; `held-out` ones are only ever scored.",
+  "videos": [
+    {
+      "id": "4UD21rCcPpU",
+      "role": "dev",
+      "channel": "NASA Science",
+      "title": "NASA Science Live Ep. 2: Going Interstellar",
+      "url": "https://www.youtube.com/watch?v=4UD21rCcPpU",
+      "seconds": 1906
+    },
+    {
+      "id": "ktFNq24s8Ag",
+      "role": "dev",
+      "channel": "MIT Teaching Systems Lab",
+      "title": "TeachLab: Podcast Interview with José Luis Vilson",
+      "url": "https://www.youtube.com/watch?v=ktFNq24s8Ag",
+      "seconds": 1645
+    },
+    {
+      "id": "FiTH6s-srQQ",
+      "role": "held-out",
+      "channel": "Aalto Scientific Computing",
+      "title": "4.5 Panel discussion - Python for Scientific Computing 2023",
+      "url": "https://www.youtube.com/watch?v=FiTH6s-srQQ",
+      "seconds": 1352
+    },
+    {
+      "id": "PgtmpSvZzeY",
+      "role": "held-out",
+      "channel": "Royal Greenwich",
+      "title": "Panel discussion | Shaping our future: Black history month panel discussion.",
+      "url": "https://www.youtube.com/watch?v=PgtmpSvZzeY",
+      "seconds": 1230
+    },
+    {
+      "id": "GMndqLvTqhA",
+      "role": "held-out",
+      "channel": "Wonder Collaborative",
+      "title": "Conversations in Science with Dan Rather & Jennifer Doudna: CRISPR",
+      "url": "https://www.youtube.com/watch?v=GMndqLvTqhA",
+      "seconds": 2270
+    }
+  ]
+}

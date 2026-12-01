@@ -1,6 +1,7 @@
 import { type Mock, vi } from 'vitest';
 import { PaygBillingMode, PaygSurface } from '@claw/shared-types';
 
+import { InternalGenerateSettlement } from '../enums/internal-generate-settlement.enum';
 import { ChatExecutionManager } from '../managers/chat-execution.manager';
 import type { ContextAssemblyManager } from '../managers/context-assembly.manager';
 import type { GeminiFilesApiManager } from '../managers/gemini-files-api.manager';
@@ -485,6 +486,23 @@ describe('generateOnceStream', () => {
       await expect(run()).rejects.toMatchObject({ code: 'CLIENT_ABORTED' });
 
       expect(access.finalizeCredit.mock.calls[0]?.[1]).toMatchObject({ completionTokens: 30 });
+    });
+
+    // ADR-250: a caller that settles for itself is never charged by chat on its own.
+    it('releases a caller-settled stream the caller cancels, and charges nothing', async () => {
+      async function* cutByCaller(): AsyncGenerator<string> {
+        yield await Promise.resolve(frame({ message: { role: 'assistant', content: 'partial' } }));
+        caller.abort();
+        throw new DOMException('aborted', 'AbortError');
+      }
+      httpStream.mockResolvedValue({ ok: true, status: 200, chunks: cutByCaller() });
+
+      await expect(
+        run({ ...ARGS, settlement: InternalGenerateSettlement.CALLER }),
+      ).rejects.toMatchObject({ code: 'CLIENT_ABORTED' });
+
+      expect(access.finalizeCredit).not.toHaveBeenCalled();
+      expect(access.releaseCredit).toHaveBeenCalledWith(access.hold, 'CANCELLED');
     });
 
     it('passes a provider refusal through with its own code and releases the hold', async () => {

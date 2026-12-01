@@ -5,8 +5,9 @@ import type { HighlightModelCall } from '../../../../generated/prisma';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import { HighlightModelResultKind } from '../../contracts/enums/highlight-model-result-kind.enum';
 import { HighlightSpendOutcomeKind } from '../../contracts/enums/highlight-spend-outcome-kind.enum';
-import type { HighlightSpendTicket } from '../../contracts/types/highlight-charge.types';
 import type {
+  HighlightModelFailure,
+  HighlightModelPaused,
   HighlightModelResult,
   HighlightPickedModelRequest,
 } from '../../contracts/types/highlight-model.types';
@@ -14,20 +15,34 @@ import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight
 import { HighlightChatGenerateClient } from '../clients/highlight-chat-generate.client';
 import { HighlightChatOutcomeKind } from '../enums/highlight-chat-outcome-kind.enum';
 import { HighlightModelCallRepository } from '../repositories/highlight-model-call.repository';
-import type { HighlightChatAnswer, HighlightChatOutcome } from '../types/highlight-models.types';
+import { highlightPendingSettlementSchema } from '../schemas/highlight-model-service.schema';
+import type {
+  HighlightBilledDial,
+  HighlightCallFailureOutcome,
+  HighlightChatAnswer,
+  HighlightChatOutcome,
+  HighlightChatSettlement,
+  HighlightPendingSettlement,
+  HighlightPickIdentity,
+  HighlightRecordedCallDraft,
+  HighlightRecordedCallInput,
+  HighlightRecordedReply,
+  HighlightSettledCharge,
+} from '../types/highlight-models.types';
 import {
   highlightInvalidReply,
   highlightPausedForCredit,
   highlightRefused,
   highlightRejectionResult,
   highlightTransient,
+  isHighlightUnusableCode,
 } from '../utilities/highlight-call-failure.utility';
-import { HighlightPlatformPickManager } from './highlight-platform-pick.manager';
 import {
   highlightStorableReply,
   parseHighlightReply,
 } from '../utilities/highlight-model-reply.utility';
 import { assertHighlightModelRequest } from '../utilities/highlight-model-request.utility';
+import { highlightProviderCostMicroUsd } from '../utilities/highlight-provider-cost.utility';
 import {
   HIGHLIGHT_MODEL_REPAIR_INSTRUCTION,
   HIGHLIGHT_MODEL_REPAIR_SUFFIX,
@@ -39,12 +54,17 @@ import {
 import type { HighlightCallPricingPort } from '../../contracts/ports/highlight-call-pricing.port';
 import type { HighlightModelSpendPort } from '../../contracts/ports/highlight-model-spend.port';
 import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
+import { HighlightAbsorbedCostManager } from './highlight-absorbed-cost.manager';
+import { HighlightPickSettlementManager } from './highlight-pick-settlement.manager';
+import { HighlightPlatformPickManager } from './highlight-platform-pick.manager';
 
 /**
  * One pick call, in the order of the port's contract: replay a stored record. A job the platform
- * pays for (Free) then goes to HighlightPlatformPickManager. Every other job is billed to the user:
- * reserve the call's maximum, call chat, validate, store the reply and the charged amount, settle.
- * An invalid reply is asked for once more, with its own reservation and its own chat request id.
+ * pays for (Free) then goes to HighlightPlatformPickManager. Every other job is billed to the user,
+ * for usable replies only (ADR-250): reserve the call's maximum, call chat (which holds and charges
+ * nothing), validate, store the reply, tell chat to charge, settle. A reply that cannot be used is
+ * given back to the user and booked as the platform's cost, and is asked for once more, with its
+ * own reservation and its own chat request id.
  */
 @Injectable()
 export class HighlightPickedCallManager {
@@ -54,6 +74,8 @@ export class HighlightPickedCallManager {
     private readonly calls: HighlightModelCallRepository,
     private readonly chat: HighlightChatGenerateClient,
     private readonly platformPicks: HighlightPlatformPickManager,
+    private readonly absorbed: HighlightAbsorbedCostManager,
+    private readonly settlement: HighlightPickSettlementManager,
     @Inject(HIGHLIGHT_MODEL_SPEND_PORT) private readonly spend: HighlightModelSpendPort,
     @Inject(HIGHLIGHT_CALL_PRICING_PORT) private readonly pricing: HighlightCallPricingPort,
   ) {}
@@ -90,6 +112,8 @@ export class HighlightPickedCallManager {
     chatRequestId: string,
     userPrompt: string,
   ): Promise<HighlightModelResult<TReply>> {
+    const refusal = await this.absorbed.refusalFor(request);
+    if (refusal !== null) return refusal;
     const maximum = this.pricing.maxCallMicroUsd(rate, {
       // The separator chat puts between the two prompts when it sizes its hold.
       promptChars: request.prompt.system.length + userPrompt.length + 1,
@@ -104,82 +128,180 @@ export class HighlightPickedCallManager {
     if (reservation.kind === HighlightSpendOutcomeKind.PAUSED) {
       return { kind: HighlightModelResultKind.PAUSED, reason: reservation.reason };
     }
+    const { ticket } = reservation;
+    const dialKey = await this.absorbed.openDial(request, chatRequestId);
+    if (typeof dialKey !== 'string') {
+      await this.spend.settleSpend(ticket, 0n);
+      return dialKey;
+    }
+    const dial = { ticket, dialKey, chatRequestId, rate, startedAt: Date.now() };
     let outcome: HighlightChatOutcome;
     try {
       outcome = await this.chat.generate(request, chatRequestId, userPrompt);
     } catch (error: unknown) {
-      await this.spend.settleSpend(reservation.ticket, null);
+      // Nothing was sent: chat's client turns every failure of a sent call into an outcome.
+      await this.absorbed.discard(dialKey);
+      await this.spend.settleSpend(ticket, 0n);
       throw error;
     }
-    if (outcome.kind === HighlightChatOutcomeKind.OK) {
-      return this.accept(request, reservation.ticket, outcome.answer);
+    return outcome.kind === HighlightChatOutcomeKind.OK
+      ? this.accept(request, dial, outcome.answer)
+      : this.unanswered(request, dial, outcome);
+  }
+
+  /**
+   * No reply. The user is never charged for it: chat charges only when live says so. What the
+   * platform may have been billed is booked.
+   */
+  private async unanswered<TReply>(
+    request: HighlightPickedModelRequest<TReply>,
+    dial: HighlightBilledDial,
+    outcome: HighlightCallFailureOutcome,
+  ): Promise<HighlightModelFailure | HighlightModelPaused> {
+    const rejected = outcome.kind === HighlightChatOutcomeKind.REJECTED ? outcome : null;
+    const unusable = isHighlightUnusableCode(rejected?.code ?? null);
+    if (unusable || outcome.kind === HighlightChatOutcomeKind.UNKNOWN) {
+      await this.book(request, dial, null, unusable);
+    } else {
+      await this.absorbed.discard(dial.dialKey);
     }
-    if (outcome.kind === HighlightChatOutcomeKind.UNKNOWN) {
-      // A timeout may still have been paid for: it counts at the reserved maximum.
-      await this.spend.settleSpend(reservation.ticket, null);
-      return highlightTransient();
-    }
-    await this.spend.settleSpend(reservation.ticket, 0n);
-    return outcome.kind === HighlightChatOutcomeKind.REJECTED
-      ? highlightRejectionResult(outcome.status, outcome.code)
-      : highlightTransient();
+    await this.spend.settleSpend(dial.ticket, 0n);
+    if (unusable) return highlightInvalidReply();
+    return rejected === null
+      ? highlightTransient()
+      : highlightRejectionResult(rejected.status, rejected.code);
   }
 
   private async accept<TReply>(
     request: HighlightPickedModelRequest<TReply>,
-    ticket: HighlightSpendTicket,
+    dial: HighlightBilledDial,
     answer: HighlightChatAnswer,
   ): Promise<HighlightModelResult<TReply>> {
     const parsed = parseHighlightReply(answer.content, request.schema);
-    if (!parsed.ok) {
-      await this.spend.settleSpend(ticket, answer.costMicroUsd);
-      // A reply cut by the balance cannot be repaired by asking again.
-      return answer.clamped ? highlightPausedForCredit() : highlightInvalidReply();
-    }
-    const charged = answer.costMicroUsd ?? ticket.reservedMicroUsd;
-    let recorded: boolean;
+    if (!parsed.ok) return this.reject(request, dial, answer);
+    const record = {
+      requestId: request.requestId,
+      jobId: request.jobId,
+      stage: request.stage,
+      provider: request.provider,
+      model: request.model,
+      reply: highlightStorableReply(parsed.value),
+      inputTokens: answer.inputTokens,
+      outputTokens: answer.outputTokens,
+    };
+    if (answer.settlement === null) return this.alreadyCharged(request, dial, answer, record);
+    const pending: HighlightPendingSettlement = {
+      chatRequestId: dial.chatRequestId,
+      dialKey: dial.dialKey,
+      settlement: answer.settlement,
+    };
+    const recorded = await this.recordOrRelease(request, dial, answer.settlement, {
+      ...record,
+      // What counts while the charge is pending.
+      chargedMicroUsd: dial.ticket.reservedMicroUsd,
+      costDisclosed: false,
+      pendingSettlement: pending,
+    });
+    if (!recorded) return this.lostRace(request, dial, answer.settlement);
+    const charge = await this.settlement.charge(this.recordedReply(request, dial), pending);
+    return charge === null
+      ? this.unsettled()
+      : this.success(request, parsed.value, answer, charge, false);
+  }
+
+  /**
+   * Nothing is charged for a reply that cannot be used: it is booked as the platform's cost first,
+   * then the user's hold is given back.
+   */
+  private async reject<TReply>(
+    request: HighlightPickedModelRequest<TReply>,
+    dial: HighlightBilledDial,
+    answer: HighlightChatAnswer,
+  ): Promise<HighlightModelFailure | HighlightModelPaused> {
+    await this.book(request, dial, answer, true);
+    if (answer.settlement !== null) await this.release(request, dial, answer.settlement);
+    // A chat that charged by itself (no hold left to give back) counts what it says the user paid.
+    await this.spend.settleSpend(
+      dial.ticket,
+      answer.settlement === null ? answer.costMicroUsd : 0n,
+    );
+    // A reply cut by the balance cannot be repaired by asking again.
+    return answer.clamped ? highlightPausedForCredit() : highlightInvalidReply();
+  }
+
+  /** A reply that cannot be stored was never delivered: the user is not charged for it. */
+  private async recordOrRelease<TReply>(
+    request: HighlightPickedModelRequest<TReply>,
+    dial: HighlightBilledDial,
+    settlement: HighlightChatSettlement,
+    record: HighlightRecordedCallInput,
+  ): Promise<boolean> {
     try {
-      // One statement between the answer and the record: the only window a retry pays twice in.
-      recorded = await this.calls.record({
-        requestId: request.requestId,
-        jobId: request.jobId,
-        stage: request.stage,
-        provider: request.provider,
-        model: request.model,
-        reply: highlightStorableReply(parsed.value),
-        inputTokens: answer.inputTokens,
-        outputTokens: answer.outputTokens,
+      return await this.calls.record(record);
+    } catch (error: unknown) {
+      await this.book(request, dial, null, false);
+      await this.release(request, dial, settlement);
+      await this.spend.settleSpend(dial.ticket, 0n);
+      throw error;
+    }
+  }
+
+  /** Another holder stored this request id first: its reply stands, and so does its hold. */
+  private async lostRace<TReply>(
+    request: HighlightPickedModelRequest<TReply>,
+    dial: HighlightBilledDial,
+    settlement: HighlightChatSettlement,
+  ): Promise<HighlightModelResult<TReply>> {
+    this.logger.warn(`a record already exists requestId=${request.requestId}`);
+    const first = await this.calls.findByRequestId(request.requestId);
+    if (first === null) return highlightTransient();
+    const theirs = highlightPendingSettlementSchema.safeParse(first.pendingSettlement);
+    // auth gives two dials of one id the same open hold: never release the winner's.
+    if (theirs.success && theirs.data.settlement.reservationId !== settlement.reservationId) {
+      await this.release(request, dial, settlement);
+    }
+    return this.replay(request, first);
+  }
+
+  /** A chat that did not hold for us already charged: record and count what it says. */
+  private async alreadyCharged<TReply>(
+    request: HighlightPickedModelRequest<TReply>,
+    dial: HighlightBilledDial,
+    answer: HighlightChatAnswer,
+    record: HighlightRecordedCallDraft,
+  ): Promise<HighlightModelResult<TReply>> {
+    this.logger.error(`chat charged before live could judge the reply jobId=${request.jobId}`);
+    await this.absorbed.discard(dial.dialKey);
+    const charged = answer.costMicroUsd ?? dial.ticket.reservedMicroUsd;
+    try {
+      await this.calls.record({
+        ...record,
         chargedMicroUsd: charged,
         costDisclosed: answer.costMicroUsd !== null,
       });
     } catch (error: unknown) {
-      await this.spend.settleSpend(ticket, answer.costMicroUsd);
+      await this.spend.settleSpend(dial.ticket, answer.costMicroUsd);
       throw error;
     }
-    const counted = await this.spend.settleSpend(ticket, answer.costMicroUsd);
-    if (!recorded) {
-      this.logger.warn(`a record already exists requestId=${request.requestId}`);
-      const first = await this.calls.findByRequestId(request.requestId);
-      if (first !== null) return this.replay(request, first);
-    }
-    return {
-      kind: HighlightModelResultKind.OK,
-      value: parsed.value,
-      provider: request.provider,
-      model: request.model,
-      inputTokens: answer.inputTokens,
-      outputTokens: answer.outputTokens,
-      costMicroUsd: answer.costMicroUsd,
-      chargedMicroUsd: counted,
-      replayed: false,
-    };
+    const counted = await this.spend.settleSpend(dial.ticket, answer.costMicroUsd);
+    const value = request.schema.parse(record.reply);
+    return this.success(
+      request,
+      value,
+      answer,
+      { counted, costMicroUsd: answer.costMicroUsd },
+      false,
+    );
   }
 
-  /** The stored reply is validated again: a schema that changed refuses a stale record. */
-  private replay<TReply>(
+  /**
+   * The stored reply is validated again: a schema that changed refuses a stale record. A reply
+   * whose charge is still pending is charged now, or its hold given back when it cannot be used.
+   */
+  private async replay<TReply>(
     request: HighlightPickedModelRequest<TReply>,
     stored: HighlightModelCall,
-  ): HighlightModelResult<TReply> {
+  ): Promise<HighlightModelResult<TReply>> {
     if (
       stored.jobId !== request.jobId ||
       stored.provider !== request.provider ||
@@ -188,17 +310,93 @@ export class HighlightPickedCallManager {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_INVALID_STATE);
     }
     const parsed = request.schema.safeParse(stored.reply);
-    if (!parsed.success) return highlightInvalidReply();
+    const pending = highlightPendingSettlementSchema.safeParse(stored.pendingSettlement);
+    if (!parsed.success) {
+      if (pending.success) {
+        await this.settlement.abandon(
+          { ...this.identityOf(request), chargedMicroUsd: stored.chargedMicroUsd },
+          pending.data,
+        );
+      }
+      return highlightInvalidReply();
+    }
+    let charge: HighlightSettledCharge = {
+      counted: stored.chargedMicroUsd,
+      costMicroUsd: stored.costDisclosed ? stored.chargedMicroUsd : null,
+    };
+    if (pending.success) {
+      const settled = await this.settlement.charge(
+        { ...this.identityOf(request), chargedMicroUsd: stored.chargedMicroUsd },
+        pending.data,
+      );
+      if (settled === null) return this.unsettled();
+      charge = settled;
+    }
+    return this.success(request, parsed.data, stored, charge, true);
+  }
+
+  private success<TReply>(
+    request: HighlightPickedModelRequest<TReply>,
+    value: TReply,
+    tokens: { inputTokens: number | null; outputTokens: number | null },
+    charge: HighlightSettledCharge,
+    replayed: boolean,
+  ): HighlightModelResult<TReply> {
     return {
       kind: HighlightModelResultKind.OK,
-      value: parsed.data,
-      provider: stored.provider,
-      model: stored.model,
-      inputTokens: stored.inputTokens,
-      outputTokens: stored.outputTokens,
-      costMicroUsd: stored.costDisclosed ? stored.chargedMicroUsd : null,
-      chargedMicroUsd: stored.chargedMicroUsd,
-      replayed: true,
+      value,
+      provider: request.provider,
+      model: request.model,
+      inputTokens: tokens.inputTokens,
+      outputTokens: tokens.outputTokens,
+      costMicroUsd: charge.costMicroUsd,
+      chargedMicroUsd: charge.counted,
+      replayed,
     };
+  }
+
+  /** The reply is stored and chat did not confirm the charge: the unit is retried and replays it. */
+  private unsettled(): HighlightModelFailure {
+    return highlightTransient(HighlightErrorCode.HIGHLIGHT_BILLING_UNAVAILABLE);
+  }
+
+  private book<TReply>(
+    request: HighlightPickedModelRequest<TReply>,
+    dial: HighlightBilledDial,
+    answer: HighlightChatAnswer | null,
+    unusableReply: boolean,
+  ): Promise<void> {
+    return this.absorbed.book(dial.dialKey, {
+      userId: request.userId,
+      costMicroUsd: answer === null ? null : highlightProviderCostMicroUsd(dial.rate, answer),
+      unusableReply,
+      inputTokens: answer?.inputTokens ?? null,
+      outputTokens: answer?.outputTokens ?? null,
+      latencyMs: Date.now() - dial.startedAt,
+    });
+  }
+
+  private release<TReply>(
+    request: HighlightPickedModelRequest<TReply>,
+    dial: HighlightBilledDial,
+    settlement: HighlightChatSettlement,
+  ): Promise<void> {
+    return this.settlement.release(
+      request.userId,
+      { chatRequestId: dial.chatRequestId, settlement },
+      request,
+    );
+  }
+
+  private identityOf<TReply>(request: HighlightPickedModelRequest<TReply>): HighlightPickIdentity {
+    const { requestId, jobId, userId, provider, model } = request;
+    return { requestId, jobId, userId, provider, model };
+  }
+
+  private recordedReply<TReply>(
+    request: HighlightPickedModelRequest<TReply>,
+    dial: HighlightBilledDial,
+  ): HighlightRecordedReply {
+    return { ...this.identityOf(request), chargedMicroUsd: dial.ticket.reservedMicroUsd };
   }
 }

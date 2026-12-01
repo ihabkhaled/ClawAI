@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { Prisma } from '../../../../../generated/prisma';
 import type { PrismaService } from '../../../../../infrastructure/database/prisma/prisma.service';
 
 // The few Prisma calls the billing and model repositories make, over plain arrays. Transactions run
@@ -71,7 +72,11 @@ class Table {
       },
       updateMany: async ({ where, data }: { where: Row; data: Row }) => {
         const found = this.rows.filter((row) => matches(row, where));
-        for (const row of found) Object.assign(row, data);
+        // The database's own NULL for a Json column.
+        const written = Object.fromEntries(
+          Object.entries(data).map(([key, value]) => [key, value === Prisma.DbNull ? null : value]),
+        );
+        for (const row of found) Object.assign(row, written);
         return { count: found.length };
       },
       count: async ({ where }: { where: Row }) =>
@@ -102,8 +107,12 @@ export class FakeHighlightMoneyDb {
     settledAt: null,
   }));
   readonly charges = new Table(['idempotencyKey']);
-  readonly modelCalls = new Table(['requestId']);
-  readonly providerCosts = new Table(['idempotencyKey'], () => ({ freeJob: false }));
+  readonly modelCalls = new Table(['requestId'], () => ({ pendingSettlement: null }));
+  readonly providerCosts = new Table(['idempotencyKey'], () => ({
+    freeJob: false,
+    absorbedUserId: null,
+    unusableReply: false,
+  }));
   /** Set to make the next transaction commit and then lose its answer. */
   loseNextCommitAnswer = false;
   private queue: Promise<unknown> = Promise.resolve();

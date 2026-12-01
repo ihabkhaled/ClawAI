@@ -10,7 +10,7 @@ export const HIGHLIGHT_STUDIO_MARKETING_PATH = '/features/highlight-studio';
 export const HIGHLIGHT_STUDIO_SLUG = 'features/highlight-studio';
 
 /** When the page's claims were last checked against the Highlight Studio code and decisions. */
-export const HIGHLIGHT_STUDIO_REVIEW_DATE = '2026-11-30';
+export const HIGHLIGHT_STUDIO_REVIEW_DATE = '2026-12-01';
 
 /** Where a signed-in user starts a job. Always localised with `localisePath`. */
 export const HIGHLIGHT_STUDIO_PORTAL_PATH = '/highlights';

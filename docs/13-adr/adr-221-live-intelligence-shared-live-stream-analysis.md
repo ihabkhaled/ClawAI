@@ -385,3 +385,20 @@ gains context, topic, explanation and research from hundreds of keywords.
 
 Details: [service-guide-live](../04-backend/service-guide-live.md), "Feature access, per-plan limits and the platform
 caps".
+
+## Addendum 2026-12-01: every billed speech call is booked, and a block is permanent
+
+- **Found on a real long Highlight job** (QA record `2026-11-30-highlight-cuts-long-video`): file-service priced only
+  the successful chunk call. About 125 cut-off (`MAX_TOKENS`) replies in one run cost money that no ledger showed,
+  and a `RECITATION` block answered 502, so callers asked again and paid again.
+- **Decision.** Every provider 200 whose answer is not used is priced once. The chunk route returns them in the
+  additive `failedAttempts` list (200 and error body) and its caller books them; on user-metered paths the hold is
+  released as before and file-service books them in `transcription_platform_costs`. No user is newly charged.
+- A content-policy block is 422 `TRANSCRIBE_CHUNK_BLOCKED` (and 422 `TRANSCRIBE_READ_BLOCKED`), unless a
+  rate-limited or out-of-quota provider was skipped before it. Everything else keeps 502.
+- A `MAX_TOKENS` cut-off stays temporary: it is not a refusal, and the next model or a later try may finish. Its
+  cost is now visible, so that choice can be revisited with real numbers.
+- Rejected: adding the failed calls into `costMicroUsd` (one figure with two meanings, and no per-model
+  attribution); a cost ledger in file-service for chunk calls too (two records of one call); booking a timed-out
+  call at a guess (no usage exists).
+- **Deploy order:** live-service first, then file-service.

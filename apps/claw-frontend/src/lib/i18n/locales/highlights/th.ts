@@ -66,6 +66,9 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     limitSource: 'แพ็กเกจของคุณรองรับวิดีโอยาวไม่เกิน {minutes} นาที',
     limitMonthly: 'ใช้งานรายเดือนแล้ว {used} จาก {limit}',
     modelsHint: 'เลือกโมเดล AI {min} ถึง {max} ตัว',
+    modelsHintExact: fillPluralForms({
+      other: 'เลือกโมเดล AI {count} ตัว',
+    }),
     modelsHintVision: 'อย่างน้อย {vision} ตัวต้องมองเห็นภาพได้',
     framesNotice:
       'โมเดลที่คุณเลือกมองเห็นภาพได้น้อยกว่า 2 ตัว คลิปจะถูกเลือกจากคำพูดและบันทึกเกี่ยวกับภาพของ ClawAI โดยโมเดลของคุณจะไม่ตรวจภาพซ้ำ คุณยังเริ่มได้',

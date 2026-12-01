@@ -10,12 +10,13 @@ import { Virtuoso } from '@/lib/virtuoso';
 import type { HighlightWizardStepProps } from '@/types/highlight-component.types';
 import { isHighlightFrameCheckMissing } from '@/utilities/highlight-wizard.utility';
 import { parallelModelRowKey } from '@/utilities/parallel-model-rows.utility';
+import { pluralText } from '@/utilities/plural-text.utility';
 
 /** Step 2: three to five AI models judge the video. The first one writes the titles. */
 export function HighlightModelsStep({
   wizard,
 }: HighlightWizardStepProps): React.ReactElement | null {
-  const { t, models } = wizard;
+  const { t, locale, models } = wizard;
   const limits = wizard.config.config?.limits;
   if (limits === undefined) {
     return null;
@@ -29,7 +30,9 @@ export function HighlightModelsStep({
   return (
     <div className="flex flex-col gap-3">
       <p className="text-muted-foreground text-sm">
-        {t('highlights.wizard.modelsHint', { min: limits.minModels, max: limits.maxModels })}
+        {limits.minModels === limits.maxModels
+          ? pluralText(t, locale, 'highlights.wizard.modelsHintExact', limits.maxModels)
+          : t('highlights.wizard.modelsHint', { min: limits.minModels, max: limits.maxModels })}
         {limits.minVisionModels > 0
           ? ` ${t('highlights.wizard.modelsHintVision', { vision: limits.minVisionModels })}`
           : null}

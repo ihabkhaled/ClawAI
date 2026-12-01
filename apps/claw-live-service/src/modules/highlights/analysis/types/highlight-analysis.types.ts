@@ -7,7 +7,10 @@ import type { StageContext } from '../../contracts/types/highlight-stage.types';
 import type { HighlightModelImage } from '../../contracts/types/highlight-model.types';
 import type { highlightObserveReplySchema } from '../schemas/highlight-observe-reply.schema';
 import type { HighlightTranscriptionOutcomeKind } from '../enums/highlight-transcription-outcome-kind.enum';
-import type { TranscribeReply } from '../../../processing/types/processing.types';
+import type {
+  TranscribeFailedAttempt,
+  TranscribeReply,
+} from '../../../processing/types/processing.types';
 import type { HighlightPause } from '../../contracts/types/highlight-speech.types';
 
 export type HighlightTimeRange = {
@@ -36,6 +39,14 @@ export type HighlightTranscriptionCost = {
   costMicroUsd: string | null;
   seconds: number;
   latencyMs: number;
+};
+
+/** One `highlight_provider_costs` row of a speech call. */
+export type HighlightSpeechCostRow = HighlightTranscriptionCost & {
+  /** False for a billed call that gave no transcript. */
+  succeeded: boolean;
+  inputTokens?: number | null;
+  outputTokens?: number | null;
 };
 
 /** One speech-to-text piece of a chunk. `seq` numbers its transcript row. */
@@ -81,8 +92,14 @@ export type HighlightPcmAudio = {
 
 export type HighlightTranscriptionOutcome =
   | { kind: HighlightTranscriptionOutcomeKind.OK; reply: TranscribeReply }
-  | { kind: HighlightTranscriptionOutcomeKind.TRANSIENT }
-  | { kind: HighlightTranscriptionOutcomeKind.REJECTED };
+  | {
+      kind:
+        | HighlightTranscriptionOutcomeKind.TRANSIENT
+        | HighlightTranscriptionOutcomeKind.REJECTED
+        | HighlightTranscriptionOutcomeKind.BLOCKED;
+      /** Billed calls behind this refusal; absent when there were none. */
+      failedAttempts?: TranscribeFailedAttempt[];
+    };
 
 /** One OBSERVE unit: one charge block, in whole source seconds. */
 export type HighlightAnalysisBlock = {

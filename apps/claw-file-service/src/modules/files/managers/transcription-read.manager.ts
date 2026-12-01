@@ -280,6 +280,13 @@ export class TranscriptionReadManager {
             HttpStatus.PAYMENT_REQUIRED,
           );
     }
+    if (outcome.status === TranscriptionAttemptStatus.FAILED && outcome.isPermanent) {
+      throw this.refuse(
+        TranscribeReadErrorCode.BLOCKED,
+        outcome.reason,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
     if (outcome.status !== TranscriptionAttemptStatus.COMPLETED) {
       // FAILED (every provider failed or answered empty) or CANCELLED (no
       // signal is passed, so it cannot happen): the holds were already released.

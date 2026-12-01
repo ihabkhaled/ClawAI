@@ -7,6 +7,9 @@
 // meter (`PaygSurface.LIVE_INTELLIGENCE`). What the provider call cost the
 // platform is ESTIMATED from routing-service's rate card and returned as
 // `costMicroUsd`, so live-service can record it once in `LiveProviderCost`.
+// A call the provider billed whose answer was not used (cut off, blocked, empty,
+// a refusal) comes back priced in `failedAttempts`, on the 200 and on the error
+// body alike. A content-policy block is `TRANSCRIBE_CHUNK_BLOCKED` (422).
 // Highlight Studio uses the same route with its own payer label (`TRANSCRIBE_CHUNK_PAYERS`) and
 // records the cost in `HighlightProviderCost`. No payer takes a user hold.
 
@@ -64,6 +67,8 @@ export const TRANSCRIBE_CHUNK_EMPTY_MESSAGE = 'The audio chunk is empty.';
 export const TRANSCRIBE_CHUNK_TOO_LARGE_MESSAGE = 'The audio chunk is larger than 2 MB.';
 export const TRANSCRIBE_CHUNK_TOO_LONG_MESSAGE = 'The audio chunk is longer than 30 seconds.';
 export const TRANSCRIBE_CHUNK_FAILED_MESSAGE = 'The audio chunk could not be transcribed.';
+export const TRANSCRIBE_CHUNK_BLOCKED_MESSAGE =
+  'The speech-to-text provider refused to transcribe this audio chunk.';
 export const TRANSCRIBE_CHUNK_UNAVAILABLE_MESSAGE =
   'No speech-to-text provider is available right now.';
 

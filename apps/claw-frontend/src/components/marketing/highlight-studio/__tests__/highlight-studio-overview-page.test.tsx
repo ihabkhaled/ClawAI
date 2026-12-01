@@ -2,6 +2,7 @@ import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { HighlightStudioOverviewPage } from '@/components/marketing/highlight-studio/highlight-studio-overview-page';
@@ -11,6 +12,7 @@ import {
   HIGHLIGHT_STUDIO_STEP_SCREENSHOTS,
 } from '@/constants/highlight-studio-marketing.constants';
 import { Locale } from '@/enums/locale.enum';
+import { getTranslation } from '@/lib/i18n/translations';
 
 const requestLocale = vi.hoisted(() => ({ value: 'en' }));
 
@@ -50,6 +52,12 @@ const screenshots = [
   HIGHLIGHT_STUDIO_HERO_SCREENSHOT,
   ...HIGHLIGHT_STUDIO_STEP_SCREENSHOTS.filter((shot) => shot !== null),
 ];
+
+function screenshotImages(container: HTMLElement): HTMLImageElement[] {
+  return [...container.querySelectorAll('img')].filter(
+    (image) => image.closest('[data-video-id]') === null,
+  );
+}
 
 async function renderPage(locale: string): Promise<HTMLElement> {
   requestLocale.value = locale;
@@ -117,10 +125,11 @@ describe('HighlightStudioOverviewPage', () => {
     }
   });
 
-  it('shows real screenshots with alt text and reserved boxes, and no drawing or video', async () => {
+  it('shows real screenshots with alt text and reserved boxes, and no drawing', async () => {
     const container = await renderPage('en');
 
-    const images = [...container.querySelectorAll('img')];
+    // The demo video's poster is decorative (the play button carries the name), so it is not one.
+    const images = screenshotImages(container);
     expect(images.map((image) => image.getAttribute('src'))).toEqual(
       screenshots.map((shot) => shot.src),
     );
@@ -132,13 +141,43 @@ describe('HighlightStudioOverviewPage', () => {
       expect(image).toHaveAttribute('width', String(screenshots[index]?.width));
       expect(image).toHaveAttribute('height', String(screenshots[index]?.height));
     }
-    expect(container.querySelectorAll('svg')).toHaveLength(0);
+    expect(container.querySelectorAll('figure:not([data-video-id]) svg')).toHaveLength(0);
+  });
+
+  it('offers the demo as click-to-play: a poster and a button, and no video before the click', async () => {
+    const container = await renderPage('en');
+    const figure = container.querySelector('[data-video-id="highlight-studio-demo"]');
+
+    expect(figure).not.toBeNull();
     expect(container.querySelectorAll('video')).toHaveLength(0);
+    expect(figure?.querySelector('img')).toHaveAttribute(
+      'src',
+      '/marketing/videos/highlight-studio-demo-poster.jpg',
+    );
+    expect(figure?.querySelector('img')).toHaveAttribute('loading', 'lazy');
+
+    const title = getTranslation(Locale.EN, 'marketing.videos.local.highlights.title');
+    await userEvent.click(screen.getByRole('button', { name: title }));
+
+    const video = container.querySelector('video');
+    expect(video?.querySelector('source')).toHaveAttribute(
+      'src',
+      '/marketing/videos/highlight-studio-demo.mp4',
+    );
+    expect(video).toHaveAttribute('controls');
+  });
+
+  it('tells the video in prose and credits its footage, in the visitor language', async () => {
+    await renderPage('de');
+
+    expect(
+      screen.getByText(getTranslation(Locale.DE, 'marketing.videos.local.highlights.description')),
+    ).toBeInTheDocument();
   });
 
   it('loads the hero screenshot at once and every step screenshot lazily', async () => {
     const container = await renderPage('en');
-    const [hero, ...steps] = [...container.querySelectorAll('img')];
+    const [hero, ...steps] = screenshotImages(container);
 
     expect(hero).toHaveAttribute('data-priority', 'true');
     expect(hero).not.toHaveAttribute('loading', 'lazy');
@@ -189,7 +228,7 @@ describe('HighlightStudioOverviewPage', () => {
     const japanese = HIGHLIGHT_STUDIO_MARKETING_CONTENT_BY_LOCALE[Locale.JA];
 
     const scripts = [...container.querySelectorAll('script[type="application/ld+json"]')];
-    expect(scripts).toHaveLength(1);
+    expect(scripts).toHaveLength(2);
     const data = JSON.parse(scripts[0]?.textContent ?? '{}') as {
       '@graph': Array<{ '@type': string; mainEntity?: Array<{ name: string }> }>;
     };
@@ -200,6 +239,20 @@ describe('HighlightStudioOverviewPage', () => {
     for (const entry of japanese.faq) {
       expect(screen.getByText(entry.question)).toBeInTheDocument();
     }
+  });
+
+  it('emits VideoObject structured data for the self-hosted demo', async () => {
+    const container = await renderPage('fr');
+
+    const data = [...container.querySelectorAll('script[type="application/ld+json"]')]
+      .map((script) => script.textContent ?? '')
+      .find((text) => text.includes('VideoObject'));
+
+    expect(data).toContain(getTranslation(Locale.FR, 'marketing.videos.local.highlights.title'));
+    expect(data).toContain('/marketing/videos/highlight-studio-demo.mp4');
+    expect(data).toContain('/marketing/videos/highlight-studio-demo-poster.jpg');
+    // The day this video was published, not the day of the first videos on the site.
+    expect(data).toContain('"uploadDate":"2026-12-01"');
   });
 
   it('states no price, no free allowance and no model name', async () => {

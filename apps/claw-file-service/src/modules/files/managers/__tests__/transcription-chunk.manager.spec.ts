@@ -23,7 +23,9 @@ import { type TranscribeChunkDto } from '../../dto/transcribe-chunk.dto';
 import { FilesRepository } from '../../repositories/files.repository';
 import { TranscriptionChunkService } from '../../services/transcription-chunk.service';
 import { probeAudioSeconds } from '../../utilities/audio-duration.utility';
+import { TranscriptionPlatformCostRepository } from '../../repositories/transcription-platform-cost.repository';
 import { TranscriptionChunkManager } from '../transcription-chunk.manager';
+import { TranscriptionCostManager } from '../transcription-cost.manager';
 import { TranscriptionManager } from '../transcription.manager';
 import { TranscriptionMeterManager } from '../transcription-meter.manager';
 
@@ -101,6 +103,8 @@ const buildHarness = async (
     providers: [
       TranscriptionManager,
       TranscriptionMeterManager,
+      TranscriptionCostManager,
+      { provide: TranscriptionPlatformCostRepository, useValue: { create: vi.fn() } },
       TranscriptionChunkManager,
       TranscriptionChunkService,
       FileMediaMetricsService,
@@ -171,6 +175,7 @@ describe('TranscriptionChunkManager (ADR-221 platform-paid chunk)', () => {
       costMicroUsd: 320,
       costKnown: true,
       noSpeech: false,
+      failedAttempts: [],
     });
     expect(harness.fetchMock).not.toHaveBeenCalled();
     expect(mockedOpenAi).not.toHaveBeenCalled();

@@ -86,17 +86,19 @@ describe('reserveSpend: one persisted row per open reservation', () => {
 });
 
 describe('crash recovery', () => {
-  it('a new claim counts the dead holder’s model call at its maximum, not as free', async () => {
+  // ADR-250: a pick is charged only after its record exists, so a call without one cost nothing.
+  it('a new claim counts the dead holder’s unrecorded pick call as never charged', async () => {
     const dead = await ticket('a', 700n);
     harness.db.setJob({ generation: 2 });
-    // The retried unit reserves again: the dead row is closed first, so only 300 is left.
+    // The retried unit reserves again: the dead row is closed first, so everything is left.
     await expect(harness.billing.reserveModelSpend('job1', 'a', 400n)).resolves.toMatchObject({
-      kind: HighlightSpendOutcomeKind.PAUSED,
+      kind: HighlightSpendOutcomeKind.RESERVED,
     });
-    expect(charged()).toBe(700n);
+    expect(charged()).toBe(0n);
     // A late settle from the stale holder changes nothing.
-    await expect(harness.billing.settleSpend(dead, 10n)).resolves.toBe(700n);
-    expect(charged()).toBe(700n);
+    await expect(harness.billing.settleSpend(dead, 10n)).resolves.toBe(0n);
+    expect(charged()).toBe(0n);
+    expect(harness.db.charges.rows).toHaveLength(0);
   });
 
   it('a dead call that had stored its record counts the recorded figure', async () => {
@@ -109,6 +111,7 @@ describe('crash recovery', () => {
 
   it('the sweep leaves a live holder alone and closes an abandoned one', async () => {
     await ticket('a', 700n);
+    harness.db.modelCalls.insert({ requestId: 'a', jobId: 'job1', chargedMicroUsd: 700n });
     for (const row of harness.db.reservations.rows) row['createdAt'] = new Date(0);
     await expect(harness.recovery.recoverAbandoned(new Date(), 10)).resolves.toBe(0);
     harness.db.setJob({ leaseExpiresAt: null });

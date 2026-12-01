@@ -1,7 +1,10 @@
 import { HighlightErrorCode, HighlightPauseReason } from '@claw/shared-types';
 import { z } from 'zod';
 
-import { transcribeReplySchema } from '../../../processing/schemas/processing.schemas';
+import {
+  transcribeFailedAttemptsSchema,
+  transcribeReplySchema,
+} from '../../../processing/schemas/processing.schemas';
 import { HighlightTranscriptionOutcomeKind } from '../../analysis/enums/highlight-transcription-outcome-kind.enum';
 import { HighlightChargeOutcomeKind } from '../../contracts/enums/highlight-charge-outcome-kind.enum';
 import { HighlightModelResultKind } from '../../contracts/enums/highlight-model-result-kind.enum';
@@ -81,6 +84,16 @@ export const highlightGatewaySpeechReplySchema = z.discriminatedUnion('kind', [
     kind: z.literal(HighlightTranscriptionOutcomeKind.OK),
     reply: transcribeReplySchema,
   }),
-  z.object({ kind: z.literal(HighlightTranscriptionOutcomeKind.TRANSIENT) }),
-  z.object({ kind: z.literal(HighlightTranscriptionOutcomeKind.REJECTED) }),
+  z.object({
+    kind: z.literal(HighlightTranscriptionOutcomeKind.TRANSIENT),
+    failedAttempts: transcribeFailedAttemptsSchema,
+  }),
+  z.object({
+    kind: z.literal(HighlightTranscriptionOutcomeKind.REJECTED),
+    failedAttempts: transcribeFailedAttemptsSchema,
+  }),
+  z.object({
+    kind: z.literal(HighlightTranscriptionOutcomeKind.BLOCKED),
+    failedAttempts: transcribeFailedAttemptsSchema,
+  }),
 ]);

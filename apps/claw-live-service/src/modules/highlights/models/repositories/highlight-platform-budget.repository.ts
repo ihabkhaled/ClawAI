@@ -55,6 +55,26 @@ export class HighlightPlatformBudgetRepository {
     await this.prisma.highlightProviderCost.updateMany({ where: { idempotencyKey }, data: facts });
   }
 
+  /** The unusable replies one model gave this job, billed picks and Free picks alike. */
+  countUnusable(jobId: string, provider: string, model: string): Promise<number> {
+    return this.prisma.highlightProviderCost.count({
+      where: { jobId, provider, model, unusableReply: true },
+    });
+  }
+
+  /** What one user's unpaid calls cost since `since`, deleted jobs included. */
+  async absorbedMicroUsd(userId: string, since: Date): Promise<bigint> {
+    const where = { absorbedUserId: userId, createdAt: { gte: since } };
+    const known = await this.prisma.highlightProviderCost.aggregate({
+      where,
+      _sum: { costMicroUsd: true },
+    });
+    const unknownCalls = await this.prisma.highlightProviderCost.count({
+      where: { ...where, costMicroUsd: null },
+    });
+    return this.total({ knownMicroUsd: known._sum.costMicroUsd ?? 0n, unknownCalls });
+  }
+
   async remove(idempotencyKey: string): Promise<void> {
     await this.prisma.highlightProviderCost.deleteMany({ where: { idempotencyKey } });
   }

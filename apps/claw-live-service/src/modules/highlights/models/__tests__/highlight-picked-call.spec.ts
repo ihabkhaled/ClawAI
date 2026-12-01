@@ -7,9 +7,13 @@ import { highlightCallMaxMicroUsd } from '../../billing/utilities/highlight-call
 import { HighlightModelResultKind } from '../../contracts/enums/highlight-model-result-kind.enum';
 import type { HighlightPickedModelRequest } from '../../contracts/types/highlight-model.types';
 import { HighlightChatGenerateClient } from '../clients/highlight-chat-generate.client';
+import { HighlightAbsorbedCostManager } from '../managers/highlight-absorbed-cost.manager';
+import { HighlightPickSettlementManager } from '../managers/highlight-pick-settlement.manager';
 import { HighlightPickedCallManager } from '../managers/highlight-picked-call.manager';
 import type { HighlightPlatformPickManager } from '../managers/highlight-platform-pick.manager';
 import { HighlightModelCallRepository } from '../repositories/highlight-model-call.repository';
+import { HighlightPlatformBudgetRepository } from '../repositories/highlight-platform-budget.repository';
+import { HighlightPlatformBudgetService } from '../services/highlight-platform-budget.service';
 import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
 
 vi.mock('../../../../app/config/app.config', () => ({
@@ -80,15 +84,34 @@ beforeEach(() => {
     if (next instanceof Error) throw next;
     return next;
   });
+  const calls = new HighlightModelCallRepository(harness.db.asPrisma());
+  const chat = new HighlightChatGenerateClient();
+  const absorbed = new HighlightAbsorbedCostManager(
+    calls,
+    new HighlightPlatformBudgetService(
+      new HighlightPlatformBudgetRepository(harness.db.asPrisma()),
+      {
+        active: async () => ({
+          version: 1,
+          config: { platformDailyBudgetMicroUsd: 20_000_000 },
+        }),
+      } as never,
+    ),
+  );
   manager = new HighlightPickedCallManager(
-    new HighlightModelCallRepository(harness.db.asPrisma()),
-    new HighlightChatGenerateClient(),
+    calls,
+    chat,
     // Never reached here: these jobs are billed to the user.
     {} as HighlightPlatformPickManager,
+    absorbed,
+    new HighlightPickSettlementManager(calls, chat, absorbed, harness.billing),
     harness.billing,
     { rateFor: async () => rate, maxCallMicroUsd: highlightCallMaxMicroUsd },
   );
 });
+
+// The replies below name no `settlement`: a chat that charged inside generate. Caller-settled
+// replies, which is what chat answers now, are covered by highlight-unusable-reply-money.spec.ts.
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -117,6 +140,7 @@ describe('invokePicked: billing through chat as HIGHLIGHT_MODELS', () => {
       maxTokens: 1000,
       thinking: false,
       workflow: 'highlight_judge',
+      settlement: 'CALLER',
       images: [{ base64: '/9j/4AAQSkZJRg==' }],
     });
     expect(harness.db.modelCalls.rows).toHaveLength(1);
@@ -180,7 +204,7 @@ describe('invokePicked: billing through chat as HIGHLIGHT_MODELS', () => {
     );
   });
 
-  it('asks once more for an unreadable reply, with its own chat id; both calls are counted', async () => {
+  it('asks once more for an unreadable reply, with its own chat id; what chat charged is counted', async () => {
     answers = [reply('not json', { costMicroUsd: 5 }), reply('{"score": 3}', { costMicroUsd: 6 })];
     const result = await manager.invoke(request());
     expect(result).toMatchObject({ kind: HighlightModelResultKind.OK, chargedMicroUsd: 6n });
@@ -240,16 +264,20 @@ describe('invokePicked: billing through chat as HIGHLIGHT_MODELS', () => {
     expect(sent).toHaveLength(1);
   });
 
+  // ADR-250: chat charges only when live says so, so no unanswered call is ever charged.
   it.each([
     ['a server error', () => refusal(502)],
     ['a timeout', () => new Error('timed out')],
     ['an unreadable 200', () => Response.json({ nope: true })],
-  ])('counts the reserved maximum after %s', async (_label, answer) => {
+  ])('charges the user nothing after %s, and keeps the platform cost', async (_label, answer) => {
     answers = [answer()];
     await expect(manager.invoke(request())).resolves.toMatchObject({
       kind: HighlightModelResultKind.TRANSIENT,
     });
-    expect(charged()).toBeGreaterThan(0n);
+    expect(charged()).toBe(0n);
+    expect(harness.db.providerCosts.rows).toEqual([
+      expect.objectContaining({ costMicroUsd: null, absorbedUserId: 'user1' }),
+    ]);
   });
 
   it('counts nothing when the request never left', async () => {

@@ -66,6 +66,9 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     limitSource: '你的套餐支持最长 {minutes} 分钟的视频。',
     limitMonthly: '本月任务已用 {used} / {limit}。',
     modelsHint: '选择 {min} 到 {max} 个 AI 模型。',
+    modelsHintExact: fillPluralForms({
+      other: '选择 {count} 个 AI 模型。',
+    }),
     modelsHintVision: '其中至少 {vision} 个必须能看图。',
     framesNotice:
       '你选的模型中能看图的不到 2 个。片段将根据语音和 ClawAI 的画面记录来挑选，你的模型不会再次核查画面。仍然可以开始。',

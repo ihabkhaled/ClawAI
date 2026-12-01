@@ -42,7 +42,7 @@ describe('TranscriptionAdapter', () => {
     fetchMock.mockResolvedValueOnce(json(sttBody));
     await expect(
       new TranscriptionAdapter().transcribe(Buffer.from('wav'), 'live:r:1'),
-    ).resolves.toEqual(sttBody);
+    ).resolves.toEqual({ reply: sttBody, failedAttempts: [] });
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(url).toBe('http://file-service:4005/api/v1/internal/files/transcribe-chunk');
     expect(init.headers.Authorization).toBe(`Service ${'x'.repeat(32)}`);
@@ -61,7 +61,7 @@ describe('TranscriptionAdapter', () => {
       .mockResolvedValueOnce(json({ bad: true }));
     const pending = new TranscriptionAdapter().transcribe(Buffer.from('wav'), 'live:r:2');
     await vi.runAllTimersAsync();
-    await expect(pending).resolves.toBeNull();
+    await expect(pending).resolves.toEqual({ reply: null, failedAttempts: [] });
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
@@ -69,7 +69,45 @@ describe('TranscriptionAdapter', () => {
     fetchMock.mockResolvedValueOnce(json({}, 500)).mockResolvedValueOnce(json(sttBody));
     const pending = new TranscriptionAdapter().transcribe(Buffer.from('wav'), 'live:r:3');
     await vi.runAllTimersAsync();
-    await expect(pending).resolves.toEqual(sttBody);
+    await expect(pending).resolves.toEqual({ reply: sttBody, failedAttempts: [] });
+  });
+
+  const billed = (costMicroUsd: number) => ({
+    provider: 'GEMINI',
+    model: 'flash',
+    reason: 'TRUNCATED',
+    durationSeconds: 6,
+    inputTokens: 200,
+    outputTokens: 5,
+    costMicroUsd,
+    costKnown: true,
+  });
+
+  it('collects what every try was billed, the failed and the successful ones', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ failedAttempts: [billed(7)] }, 502))
+      .mockResolvedValueOnce(json({ ...sttBody, failedAttempts: [billed(9)] }));
+    const pending = new TranscriptionAdapter().transcribe(Buffer.from('wav'), 'live:r:4');
+    await vi.runAllTimersAsync();
+
+    await expect(pending).resolves.toMatchObject({
+      reply: { text: 'hi' },
+      failedAttempts: [billed(7), billed(9)],
+    });
+  });
+
+  it.each([
+    [422, { code: 'TRANSCRIBE_CHUNK_BLOCKED', failedAttempts: [billed(4)] }, [billed(4)]],
+    [422, { code: 'TRANSCRIBE_CHUNK_TOO_LONG' }, []],
+    [413, {}, []],
+    [400, {}, []],
+  ])('never retries a permanent %i refusal', async (status, body, expected) => {
+    fetchMock.mockResolvedValue(json(body, status));
+    const pending = new TranscriptionAdapter().transcribe(Buffer.from('wav'), 'live:r:5');
+    await vi.runAllTimersAsync();
+
+    await expect(pending).resolves.toEqual({ reply: null, failedAttempts: expected });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 

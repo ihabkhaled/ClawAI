@@ -37,12 +37,56 @@ describe('TranscriptManager', () => {
     commit: vi.fn((_lease: unknown, fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
   };
   const events = { emit: vi.fn() };
-  const manager = new TranscriptManager(stt as never, writer as never, events as never);
+  const runs = { recordProviderCosts: vi.fn().mockResolvedValue(undefined) };
+  const manager = new TranscriptManager(
+    stt as never,
+    writer as never,
+    events as never,
+    runs as never,
+  );
+  const heard = (reply: unknown, failedAttempts: unknown[] = []) => ({ reply, failedAttempts });
 
   beforeEach(() => vi.clearAllMocks());
 
+  const billed = {
+    provider: 'GEMINI',
+    model: 'flash',
+    reason: 'TRUNCATED',
+    durationSeconds: 6,
+    inputTokens: 200,
+    outputTokens: 5,
+    costMicroUsd: 41,
+    costKnown: true,
+  };
+
+  it('books every billed attempt before the commit, also when the chunk becomes a gap', async () => {
+    stt.transcribe.mockResolvedValueOnce(heard(null, [billed, { ...billed, costMicroUsd: 28 }]));
+
+    const result = await manager.handleChunk(context, createRunMemory(0), chunk);
+
+    expect(result.outcome).toBe(LiveChunkOutcome.GAP);
+    const rows = runs.recordProviderCosts.mock.calls[0]?.[0] as Record<string, unknown>[];
+    expect(rows).toMatchObject([
+      { runId: 'run-1', stage: 'STT', succeeded: false, costMicroUsd: 41, units: 6 },
+      { runId: 'run-1', stage: 'STT', succeeded: false, costMicroUsd: 28 },
+    ]);
+    expect(new Set(rows.map((row) => row['idempotencyKey'])).size).toBe(2);
+    expect(String(rows[0]?.['idempotencyKey'])).toMatch(/^stt-failed:run-1:60000:/u);
+  });
+
+  it('a cost that cannot be written never loses the caption', async () => {
+    stt.transcribe.mockResolvedValueOnce(heard(sttReply, [billed]));
+    runs.recordProviderCosts.mockRejectedValueOnce(new Error('database down'));
+    tx.liveProcessingRun.update.mockResolvedValueOnce({ nextSegmentSeq: 5 });
+    tx.liveTranscriptSegment.create.mockResolvedValueOnce({ id: 'seg-4' });
+
+    const result = await manager.handleChunk(context, createRunMemory(0), chunk);
+
+    expect(result.outcome).toBe(LiveChunkOutcome.TEXT);
+  });
+
   it('commits a segment with the run seq, its STT cost (stt:<run>:<seq>) and a CAPTION', async () => {
-    stt.transcribe.mockResolvedValueOnce(sttReply);
+    stt.transcribe.mockResolvedValueOnce(heard(sttReply));
     tx.liveProcessingRun.update.mockResolvedValueOnce({ nextSegmentSeq: 5 });
     tx.liveTranscriptSegment.create.mockResolvedValueOnce({ id: 'seg-4' });
     const memory = createRunMemory(0);
@@ -79,7 +123,7 @@ describe('TranscriptManager', () => {
   });
 
   it('records no speech as a silence: checkpoint + cost, no segment, no caption', async () => {
-    stt.transcribe.mockResolvedValueOnce({ ...sttReply, text: '', noSpeech: true });
+    stt.transcribe.mockResolvedValueOnce(heard({ ...sttReply, text: '', noSpeech: true }));
     const memory = createRunMemory(0);
     const result = await manager.handleChunk(context, memory, chunk);
     expect(result).toEqual({ outcome: LiveChunkOutcome.SILENCE, line: null });
@@ -93,7 +137,7 @@ describe('TranscriptManager', () => {
   });
 
   it('marks a GAP when STT fails after retries (never invents text)', async () => {
-    stt.transcribe.mockResolvedValueOnce(null);
+    stt.transcribe.mockResolvedValueOnce(heard(null));
     const result = await manager.handleChunk(context, createRunMemory(0), chunk);
     expect(result.outcome).toBe(LiveChunkOutcome.GAP);
     expect(tx.liveFeedEvent.upsert.mock.calls[0]?.[0].create).toMatchObject({
@@ -106,7 +150,7 @@ describe('TranscriptManager', () => {
   it('keeps only the last 90 s of transcript in memory', async () => {
     const memory = createRunMemory(0);
     memory.recent = [{ id: 'old', seq: 0, startAt: 0, endAt: 6000, text: 'old', language: 'en' }];
-    stt.transcribe.mockResolvedValueOnce(sttReply);
+    stt.transcribe.mockResolvedValueOnce(heard(sttReply));
     tx.liveProcessingRun.update.mockResolvedValueOnce({ nextSegmentSeq: 2 });
     tx.liveTranscriptSegment.create.mockResolvedValueOnce({ id: 'seg-1' });
     await manager.handleChunk(context, memory, { ...chunk, startAt: 200_000, endAt: 206_000 });
@@ -117,14 +161,16 @@ describe('TranscriptManager', () => {
     tx.liveProcessingRun.update.mockResolvedValue({ nextSegmentSeq: 1 });
     tx.liveTranscriptSegment.create.mockResolvedValue({ id: 'seg-0' });
     const memory = createRunMemory(0);
-    stt.transcribe.mockResolvedValueOnce({ ...sttReply, text: 'السلام عليكم', language: null });
+    stt.transcribe.mockResolvedValueOnce(
+      heard({ ...sttReply, text: 'السلام عليكم', language: null }),
+    );
     await manager.handleChunk(context, memory, chunk);
     expect(tx.liveTranscriptSegment.create.mock.calls[0]?.[0].data.language).toBe('ar');
     expect(events.emit.mock.calls[0]?.[0][0].data.language).toBe('ar');
     expect(memory.spokenLanguage).toBe('ar');
 
     // A Latin aside in an Arabic stream is not called Arabic.
-    stt.transcribe.mockResolvedValueOnce({ ...sttReply, text: 'OK', language: null });
+    stt.transcribe.mockResolvedValueOnce(heard({ ...sttReply, text: 'OK', language: null }));
     await manager.handleChunk(context, memory, chunk);
     expect(tx.liveTranscriptSegment.create.mock.calls[1]?.[0].data.language).toBeNull();
   });

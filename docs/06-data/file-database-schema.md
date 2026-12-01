@@ -21,47 +21,71 @@ Prisma schema: apps/claw-file-service/prisma/schema.prisma
 
 Stores uploaded file metadata and optionally the full content.
 
-| Column | Type | Nullable | Default | Constraints | Description |
-|--------|------|----------|---------|-------------|-------------|
-| id | String (CUID) | NO | `cuid()` | PK | File identifier |
-| user_id | String | NO | - | - | Owning user ID |
-| filename | String | NO | - | - | Original filename |
-| mime_type | String | NO | - | - | MIME type (e.g., text/plain) |
-| size_bytes | Int | NO | - | - | File size in bytes |
-| storage_path | String | NO | - | - | Path on disk (FILE_STORAGE_PATH) |
-| content | String | YES | - | - | Full text content (for text files) |
-| ingestion_status | FileIngestionStatus | NO | `COMPLETED` | - | Processing status |
-| created_at | DateTime | NO | `now()` | - | Upload timestamp |
-| updated_at | DateTime | NO | auto | - | Last update timestamp |
+| Column           | Type                | Nullable | Default     | Constraints | Description                        |
+| ---------------- | ------------------- | -------- | ----------- | ----------- | ---------------------------------- |
+| id               | String (CUID)       | NO       | `cuid()`    | PK          | File identifier                    |
+| user_id          | String              | NO       | -           | -           | Owning user ID                     |
+| filename         | String              | NO       | -           | -           | Original filename                  |
+| mime_type        | String              | NO       | -           | -           | MIME type (e.g., text/plain)       |
+| size_bytes       | Int                 | NO       | -           | -           | File size in bytes                 |
+| storage_path     | String              | NO       | -           | -           | Path on disk (FILE_STORAGE_PATH)   |
+| content          | String              | YES      | -           | -           | Full text content (for text files) |
+| ingestion_status | FileIngestionStatus | NO       | `COMPLETED` | -           | Processing status                  |
+| created_at       | DateTime            | NO       | `now()`     | -           | Upload timestamp                   |
+| updated_at       | DateTime            | NO       | auto        | -           | Last update timestamp              |
 
 **Indexes**:
+
 - `user_id` — files by user
 - `ingestion_status` — find pending/failed files
 
 **Relations**:
+
 - `chunks` — one-to-many with FileChunk (cascade delete)
 
 ### file_chunks
 
 Stores chunked text content for large files. Used for context assembly.
 
-| Column | Type | Nullable | Default | Constraints | Description |
-|--------|------|----------|---------|-------------|-------------|
-| id | String (CUID) | NO | `cuid()` | PK | Chunk identifier |
-| file_id | String | NO | - | FK -> files.id | Parent file |
-| chunk_index | Int | NO | - | - | Chunk sequence number (0-based) |
-| content | String | NO | - | - | Chunk text content |
-| created_at | DateTime | NO | `now()` | - | Creation timestamp |
+| Column      | Type          | Nullable | Default  | Constraints    | Description                     |
+| ----------- | ------------- | -------- | -------- | -------------- | ------------------------------- |
+| id          | String (CUID) | NO       | `cuid()` | PK             | Chunk identifier                |
+| file_id     | String        | NO       | -        | FK -> files.id | Parent file                     |
+| chunk_index | Int           | NO       | -        | -              | Chunk sequence number (0-based) |
+| content     | String        | NO       | -        | -              | Chunk text content              |
+| created_at  | DateTime      | NO       | `now()`  | -              | Creation timestamp              |
 
 **Indexes**:
+
 - `file_id` — chunks for a file
 - `chunk_index` — ordered retrieval
 
 ---
 
+### transcription_platform_costs
+
+One speech-to-text call the provider billed that no user was charged for (2026-12-01, migration
+`20261201120000_add_transcription_platform_costs`). Append only. It holds no user, file or text.
+
+| Column           | Type          | Nullable | Description                                                             |
+| ---------------- | ------------- | -------- | ----------------------------------------------------------------------- |
+| id               | String (CUID) | NO       | Row id                                                                  |
+| surface          | String        | NO       | `PaygSurface` of the walk (`TRANSCRIPTION`, `TRANSCRIPTION_READ`)       |
+| provider         | String        | NO       | Provider asked                                                          |
+| model            | String        | NO       | Model asked                                                             |
+| reason           | String        | NO       | `EMPTY`, `THOUGHT_ONLY`, `TRUNCATED`, `BLOCKED`, `REFUSAL`, `CANCELLED` |
+| duration_seconds | Int           | NO       | Audio seconds the call was given                                        |
+| input_tokens     | Int           | YES      | Reported input tokens; null for a per-second model                      |
+| output_tokens    | Int           | YES      | Reported output tokens, thinking included                               |
+| cost_micro_usd   | BigInt        | YES      | Estimate from routing-service's rate card; null when unreadable         |
+| created_at       | DateTime      | NO       | When the call was booked                                                |
+
+**Index:** `created_at`.
+
 ## Enums
 
 ### FileIngestionStatus
+
 ```
 PENDING    — File uploaded, not yet processed
 PROCESSING — Chunking/parsing in progress
@@ -74,6 +98,7 @@ FAILED     — Processing failed
 ## Supported File Types
 
 The file service supports chunking for:
+
 - **JSON** — parsed and chunked by structure
 - **CSV** — chunked by rows
 - **Markdown** — chunked by headers/sections
