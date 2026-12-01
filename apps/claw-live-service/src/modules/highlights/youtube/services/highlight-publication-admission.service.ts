@@ -4,6 +4,7 @@ import { HighlightErrorCode } from '@claw/shared-types';
 import { HighlightYoutubeAccountStatus } from '../../../../generated/prisma';
 import { HIGHLIGHT_RIGHTS_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
+import { isHighlightResultsExpired } from '../../contracts/utilities/highlight-result-retention.utility';
 import type { RightsPort } from '../../contracts/ports/highlight-rights.port';
 import { HighlightPublishSourceRepository } from '../repositories/highlight-publish-source.repository';
 import { HighlightYoutubeAccountRepository } from '../repositories/highlight-youtube-account.repository';
@@ -32,12 +33,18 @@ export class HighlightPublicationAdmissionService {
     return account;
   }
 
-  /** Never a YouTube-link source, and only with the user's current rights attestation. */
+  /**
+   * Never an expired job (an upload is a download of its results, ADR-249), never a YouTube-link
+   * source, and only with the user's current rights attestation.
+   */
   async requireSource(
     userId: string,
     jobId: string,
     source: HighlightPublishSource,
   ): Promise<void> {
+    if (isHighlightResultsExpired(source, new Date())) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_RESULTS_EXPIRED);
+    }
     if (isHighlightYoutubeSource(source)) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_YOUTUBE_SOURCE_FORBIDDEN);
     }

@@ -32,7 +32,6 @@ export const featureAccessEn: FeatureAccessTranslation = {
       'What you already made stays here: you can open, download, unpublish and delete it.',
     pageTitle: 'This page is not available',
     pageDescription: '{feature} is not available on this account.',
-    back: 'Back to the dashboard',
   },
   unknown: {
     title: 'We could not check your access',

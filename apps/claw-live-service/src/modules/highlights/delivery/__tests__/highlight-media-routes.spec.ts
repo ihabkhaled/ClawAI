@@ -45,6 +45,8 @@ const prisma = {
       );
       return { ...row, renditions };
     },
+    count: async (args: { where: FakeRow }) =>
+      clips.rows.filter((row) => fakeMatches(row, args.where)).length,
   },
   highlightAsset: assets,
 };
@@ -122,7 +124,13 @@ afterAll(async () => {
 
 beforeEach(async () => {
   for (const table of [jobs, clips, assets]) table.rows.length = 0;
-  job = jobs.add({ id: 'job1', userId: 'alice', status: 'RUNNING', clipsExpireAt: null });
+  job = jobs.add({
+    id: 'job1',
+    userId: 'alice',
+    status: 'RUNNING',
+    clipsExpireAt: null,
+    resultsWipedAt: null,
+  });
   await mkdir(join(root, 'clips', 'job1'), { recursive: true });
   await writeFile(join(root, 'clips', 'job1', 'r1-g1.mp4'), BODY);
   assets.add({
@@ -242,7 +250,6 @@ describe('POST /highlights/clips/:id/media-tokens', () => {
     ['a deleting job', () => (job['status'] = 'DELETING')],
     ['a deleted clip', () => (clip['status'] = 'DELETED')],
     ['an expired clip', () => (clip['status'] = 'EXPIRED')],
-    ['expired job clips', () => (job['clipsExpireAt'] = new Date(Date.now() - 1000))],
   ])('is a 404 for %s', async (_label, change) => {
     change();
     await expect(askToken()).resolves.toMatchObject({ status: 404 });
@@ -356,5 +363,76 @@ describe('GET /highlights/media/:token', () => {
     const reply = await call('GET', path);
     expect(reply.status).toBe(404);
     expect(reply.body).not.toContain('someone else');
+  });
+});
+
+// ADR-249: results can be downloaded until `clipsExpireAt` and not one moment longer, whether or
+// not the wipe has removed the files yet.
+describe('the two-hour download time, with a fake clock', () => {
+  const DEADLINE = new Date('2026-12-01T12:00:00.000Z');
+  const at = (offsetMs: number): void => {
+    vi.setSystemTime(new Date(DEADLINE.getTime() + offsetMs));
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: DEADLINE.getTime() - 60_000 });
+    job['status'] = 'COMPLETED';
+    job['clipsExpireAt'] = DEADLINE;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('gives a link that never outlives the deadline', async () => {
+    const reply = await askToken();
+    expect(reply.status).toBe(200);
+    expect((JSON.parse(reply.body) as { expiresAt: string }).expiresAt).toBe(
+      DEADLINE.toISOString(),
+    );
+  });
+
+  it('serves a link one millisecond before the deadline, files and all', async () => {
+    const path = await link();
+    at(-1);
+    await expect(call('GET', path)).resolves.toMatchObject({ status: 200, body: BODY });
+  });
+
+  it('refuses the signed link at the deadline although the file is still on disk', async () => {
+    const path = await link();
+    at(0);
+    const reply = await call('GET', path);
+    expect(reply.status).toBe(403);
+    expect(reply.body).not.toContain(BODY);
+    const range = await call('GET', path, { headers: { range: 'bytes=2-5' } });
+    expect(range.status).toBe(403);
+  });
+
+  it('refuses a link signed before the deadline was known, on the database alone', async () => {
+    // Issued while the job ran: ten full minutes, past the deadline it got when it finished.
+    job['clipsExpireAt'] = null;
+    job['status'] = 'RUNNING';
+    const path = await link();
+    job['status'] = 'COMPLETED';
+    job['clipsExpireAt'] = DEADLINE;
+    at(0);
+    await expect(call('GET', path)).resolves.toMatchObject({ status: 404 });
+  });
+
+  it('says why when the owner asks for a new link at or after the deadline', async () => {
+    at(0);
+    const reply = await askToken();
+    expect(reply.status).toBe(410);
+    expect(errorCode(reply)).toBe('HIGHLIGHT_RESULTS_EXPIRED');
+  });
+
+  it("tells another user nothing about an expired job's clips", async () => {
+    at(1);
+    await expect(askToken('bob')).resolves.toMatchObject({ status: 404 });
+  });
+
+  it('stays expired once wiped, even before the stored deadline', async () => {
+    job['resultsWipedAt'] = new Date();
+    await expect(askToken()).resolves.toMatchObject({ status: 410 });
   });
 });

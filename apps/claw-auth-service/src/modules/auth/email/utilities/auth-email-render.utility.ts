@@ -33,10 +33,8 @@ function paragraph(text: string, align: string): string {
 }
 
 function resolveGreeting(template: string, fallback: string, name: string | null): string {
-  if (name === null || name.trim().length === 0) {
-    return fallback;
-  }
-  return template.replaceAll('{value}', name);
+  const isNameless = name === null || name.trim().length === 0;
+  return isNameless ? fallback : template.replaceAll('{value}', name);
 }
 
 /**
@@ -101,7 +99,9 @@ export function renderAuthEmail(input: AuthEmailRenderInput): RenderedAuthEmail 
     textBlocks.push('', `${copy.actionLabel}: ${input.actionUrl}`);
   }
 
-  if (copy.expiryNote !== null) {
+  // A sentence about a time is dropped when there is no time: never a bare placeholder.
+  const hasMissingExpiry = input.expiry === null && copy.expiryNote?.includes('{expiry}') === true;
+  if (copy.expiryNote !== null && !hasMissingExpiry) {
     htmlBlocks.push(
       `<p style="margin:0 0 16px;font-size:13px;line-height:1.6;color:${AUTH_EMAIL_THEME.mutedColor};text-align:${align}">${fill(escapeHtml(copy.expiryNote), safeValue, safeExpiry)}</p>`,
     );

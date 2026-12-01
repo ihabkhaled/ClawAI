@@ -31,7 +31,8 @@ permission matrix (the source of truth) and mirrored in the frontend for UX.
   (ai-action policies, suggestion rules, webhook deliveries)
   (`ADMIN_USERS_MANAGE`, `ADMIN_PLANS_MANAGE`, `ADMIN_PERMISSIONS_MANAGE`,
   `ADMIN_WORKSPACE_AUTOMATION_MANAGE`, `ADMIN_WORKSPACES_VIEW`).
-- **Dashboard** landing (`VIEW_DASHBOARD`) — normal users land on `/chat`.
+- **Dashboard** landing (`VIEW_DASHBOARD`) — normal users land on `/chat`, and every "back to dashboard" button
+  and remembered dashboard address takes them to Chat instead.
 - The **advanced chat labs** (compare, consensus, escalation, repair, decompose,
   best-of-n, verify, pipeline, cost-ensemble, role-pack) — gated by
   `COMPARE_USE` / `JUDGE_USE` / `ROUTER_USE`.

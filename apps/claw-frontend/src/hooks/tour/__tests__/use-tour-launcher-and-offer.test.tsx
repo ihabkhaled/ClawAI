@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TOUR_OFFER_DELAY_MS } from '@/constants/tour.constants';
 import { TOUR_DEFINITIONS } from '@/constants/tours.constants';
@@ -15,6 +15,10 @@ vi.mock('@/hooks/feature-access/use-feature-access', async () => ({
 }));
 
 let mockPath = '/threads';
+let routeAllowed = true;
+vi.mock('@/hooks/auth/use-route-permission-guard', () => ({
+  useRoutePermissionGuard: () => ({ allowed: routeAllowed }),
+}));
 
 vi.mock('next/navigation', () => ({ usePathname: () => mockPath }));
 vi.mock('@/hooks/tour/use-tour-content', async () => {
@@ -113,5 +117,31 @@ describe('useTourOffer', () => {
       vi.advanceTimersByTime(TOUR_OFFER_DELAY_MS + 10);
     });
     expect(result.current.offeredTourId).toBeNull();
+  });
+});
+
+describe('a page the account may not open', () => {
+  beforeEach(() => {
+    mockPath = '/dashboard';
+    routeAllowed = false;
+    resetStore();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    routeAllowed = true;
+    vi.useRealTimers();
+  });
+
+  // The tour would spotlight parts of a screen that shows "Access denied" instead.
+  it('is offered no tour and lists none', () => {
+    const offer = renderHook(() => useTourOffer());
+    const launcher = renderHook(() => useTourLauncher());
+    act(() => {
+      vi.advanceTimersByTime(TOUR_OFFER_DELAY_MS + 1);
+    });
+
+    expect(offer.result.current.offeredTourId).toBeNull();
+    expect(launcher.result.current.here).toEqual([]);
   });
 });

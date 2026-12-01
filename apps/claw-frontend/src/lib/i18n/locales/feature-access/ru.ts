@@ -28,7 +28,6 @@ export const featureAccessRu: FeatureAccessTranslation = {
       'Уже созданное остаётся здесь: можно открыть, скачать, снять с публикации и удалить.',
     pageTitle: 'Эта страница недоступна',
     pageDescription: '{feature} недоступно для этой учётной записи.',
-    back: 'На панель управления',
   },
   unknown: {
     title: 'Не удалось проверить доступ',

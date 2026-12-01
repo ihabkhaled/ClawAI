@@ -152,9 +152,6 @@
       "@typescript-eslint/prefer-nullish-coalescing": 1,
       "security/detect-object-injection": 1
     },
-    "apps/claw-auth-service/src/modules/auth/email/utilities/auth-email-render.utility.ts": {
-      "unicorn/prefer-ternary": 1
-    },
     "apps/claw-auth-service/src/modules/auth/managers/__tests__/device-authorization.manager.spec.ts": {
       "sort-imports": 1
     },
@@ -233,9 +230,6 @@
     },
     "apps/claw-auth-service/src/modules/notifications/dto/__tests__/notifications.dto.spec.ts": {
       "@typescript-eslint/no-shadow": 1
-    },
-    "apps/claw-auth-service/src/modules/notifications/services/notifications.service.ts": {
-      "security/detect-object-injection": 1
     },
     "apps/claw-auth-service/src/modules/notifications/utilities/push-message.utility.ts": {
       "security/detect-object-injection": 2

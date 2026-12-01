@@ -108,3 +108,42 @@ describe.each(LOCALES)('Highlight Studio notification emails in %s', (locale) =>
     expect(push.link).toBe('/highlights');
   });
 });
+
+// ADR-249: results can be downloaded for a short time only, so the "ready" email states the exact
+// time, and says that getting them again means paying again.
+describe.each(LOCALES)('the Highlight Studio download deadline in %s', (locale) => {
+  const DEADLINE = '1 Dec 2026, 12:00 UTC';
+  const ready = (expiry: string | null) =>
+    renderAuthEmail({
+      kind: AuthEmailKind.HIGHLIGHTS_READY,
+      locale,
+      recipientName: 'Ada',
+      value: null,
+      expiry,
+      actionUrl: ACTION_URL,
+      siteUrl: 'https://claw.local',
+    });
+
+  it('states the exact time in the text and the HTML', () => {
+    const message = ready(DEADLINE);
+
+    expect(message.text).toContain(DEADLINE);
+    expect(message.html).toContain(DEADLINE);
+    expect(message.text).not.toContain('{expiry}');
+    expect(message.html).not.toContain('{expiry}');
+  });
+
+  it('drops the sentence, not the placeholder, when the event carries no time', () => {
+    const message = ready(null);
+
+    expect(message.text).not.toContain('{expiry}');
+    expect(message.html).not.toContain('{expiry}');
+  });
+
+  it('no longer promises the clips are kept for an unstated while', () => {
+    const copy = AUTH_EMAIL_DICTIONARIES[locale].emails[AuthEmailKind.HIGHLIGHTS_READY];
+
+    expect(copy.expiryNote).toContain('{expiry}');
+    expect(copy.bodyLines).toHaveLength(2);
+  });
+});

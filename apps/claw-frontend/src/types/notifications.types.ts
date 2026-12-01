@@ -38,6 +38,13 @@ export type PushSubscriptionBody = {
 };
 
 /** What a row of the bell shows, already in the person's language. */
+export type NotificationTextKeys = {
+  titleKey: string;
+  bodyKey: string;
+  /** The body to use when the notification says until when something can be downloaded. */
+  deadlineBodyKey?: string;
+};
+
 export type NotificationRowText = {
   kind: UserNotificationKind;
   title: string;

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { URL } from 'node:url';
 
 import { buildJudgePrompt, firstJsonObject, parseJudgeReply } from '../lib/judge.mjs';
 
@@ -20,6 +21,10 @@ const good = {
   reason: 'fine',
 };
 
+/** The parsed host of every link written in a text, in order. */
+const linkedHosts = (text) =>
+  (text.match(/https?:\/\/[a-z0-9.-]+/giu) ?? []).map((link) => new URL(link).hostname);
+
 describe('buildJudgePrompt', () => {
   it('shows only cited sources and their page text', () => {
     const prompt = buildJudgePrompt({
@@ -34,8 +39,8 @@ describe('buildJudgePrompt', () => {
       today: '2026-11-30',
       nonce: 'abc123',
     });
-    assert.ok(prompt.includes('https://two.example'));
-    assert.ok(!prompt.includes('https://one.example'));
+    // Exactly the cited source is linked: the uncited one is absent.
+    assert.deepEqual(linkedHosts(prompt), ['two.example']);
     assert.ok(prompt.includes('PAGE TWO'));
     assert.ok(prompt.includes("Today's date: 2026-11-30"));
   });

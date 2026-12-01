@@ -210,7 +210,8 @@ table and the report are written, and the temp folder is removed. Twice: it leav
 - It never uploads: visibility PRIVATE, `autoUpload: false`, no rights attestation.
 - Most entries are official uploads, not Creative Commons or public domain. Treat their clips as
   review material: they stay on the local stack, and after the review delete the jobs in the
-  Highlight Studio page (or let the 7-day clip retention remove them). `HIGHLIGHT_QA_DELETE_JOBS=1`
+  Highlight Studio page (their results are wiped 2 hours after each job ends, ADR-249: copy the clips out
+  before then to review them). `HIGHLIGHT_QA_DELETE_JOBS=1`
   deletes a job right after its checks pass; a job that failed a check is always kept.
 - A create that gets no answer is asked once more with the same `Idempotency-Key`, so a timeout
   cannot leave a second paid job behind. A 502 or 503 is retried (3 times, 60 s apart) only when

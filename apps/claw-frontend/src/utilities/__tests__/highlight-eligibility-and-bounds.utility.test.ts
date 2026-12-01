@@ -196,12 +196,19 @@ describe("the policy editor enforces the server's bounds", () => {
     [{ minPickedModels: 5, maxPickedModels: 4 }, 'maxPickedModels', 'notBelow', 'minPickedModels'],
     [{ minVisionModels: 4 }, 'minVisionModels', 'notAbove', 'minPickedModels'],
     [{ minJudgeModels: 4 }, 'minJudgeModels', 'notAbove', 'minPickedModels'],
-    [{ jobRetentionDays: 3 }, 'jobRetentionDays', 'notBelow', 'clipRetentionDays'],
   ])('applies the server rule over two fields: %o', (changes, path, kind, other) => {
     const found = problems(changes).get(path);
 
     expect(found?.messageKey).toBe(`highlights.admin.${kind}`);
     expect(found?.fieldLabelKey).toBe(`highlights.admin.${other}`);
+  });
+
+  it('keeps job records at least as long as the results (ADR-249)', () => {
+    const short = problems({ jobRetentionDays: 1, resultRetentionHours: 25 } as never);
+    expect(short.get('jobRetentionDays')?.messageKey).toBe('highlights.admin.jobsOutliveResults');
+    expect(problems({ jobRetentionDays: 1, resultRetentionHours: 24 } as never).size).toBe(0);
+    // The old clip days no longer bound anything.
+    expect(problems({ jobRetentionDays: 3 }).size).toBe(0);
   });
 
   it('lets only the free plan have a zero price, and keeps the default plan off', () => {

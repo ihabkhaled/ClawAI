@@ -123,6 +123,7 @@ export const hi: TranslationDictionary = {
     accessDeniedBody:
       'आपके पास इस पृष्ठ को देखने की अनुमति नहीं है। यदि आपको लगता है कि यह कोई गलती है, तो किसी व्यवस्थापक से पहुंच देने के लिए कहें।',
     backToDashboard: 'डैशबोर्ड पर वापस जाएं',
+    backToChat: 'चैट पर वापस जाएं',
     brandName: 'ClawAI',
     brandTagline: 'एआई ऑर्केस्ट्रेशन',
     brandVersion: 'ClawAI v{version}',

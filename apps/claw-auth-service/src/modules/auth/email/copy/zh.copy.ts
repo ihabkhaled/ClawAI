@@ -271,15 +271,16 @@ export const ZH_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
     },
     [AuthEmailKind.HIGHLIGHTS_READY]: {
       subject: '你的精彩片段已准备好',
-      preheader: '打开 Highlight Studio 即可预览和下载。',
+      preheader: '请立即下载：它们很快会被删除。想再次获得需要重新付费。',
       heading: '你的精彩片段已准备好',
       intro: 'Highlight Studio 已处理完你的任务。',
       bodyLines: [
-        '预览片段、编辑标题和标签，然后下载。片段只保留一段有限的时间，请保存你想留下的。',
+        '预览片段、编辑标题和标签，并下载所有想保留的内容。',
+        '下载期限结束后，片段、缩略图、字幕、标题、说明和标签会被永久删除。要再次获得它们，必须创建新任务并重新付费。',
       ],
       actionLabel: '打开我的精彩片段',
       fallbackNote: '如果按钮无法使用，请复制下方地址并粘贴至您的浏览器中打开。',
-      expiryNote: null,
+      expiryNote: '请在 {expiry} 之前下载。',
       securityNote:
         '你收到此邮件，是因为你在 ClawAI 的 Highlight Studio 中启动了一个任务。你可以在通知设置中关闭这些邮件。',
     },

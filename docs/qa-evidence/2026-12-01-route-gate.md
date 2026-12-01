@@ -1,0 +1,89 @@
+# QA evidence - route-gate (portal permission gate on language-prefixed addresses)
+
+Batch: route-gate
+Date: 2026-12-01
+Commits: (fill in after committing)
+Verdict: PARTIAL
+
+| Lane | What                                                                    | Status         | Evidence or reason                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---- | ----------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| L01  | Unit and integration tests (only the changed files)                     | PASS           | failing first (49 red before the gate fix; 17 red before the plan offer). Linux container (host Vitest is blocked by Windows Application Control, not bypassed): after the gate fix the whole frontend suite ran 1,178 of 1,179 files and 11,887 of 11,888 tests (the one failure was another track's unfinished shared-types change copied in without its build; 31 of 31 after rebuilding it). After the plan offer the touched specs ran again: 174 files, 2,756 of 2,756; the whole suite was not repeated after that second change                                                                                              |
+| L02  | Typecheck, lint and build (touched workspaces)                          | PASS           | `npm run typecheck --workspace=claw-frontend -- --incremental false`: exit 0 (final run; mid-session it showed 4 errors in highlight files another track was editing); eslint --max-warnings=0 on every changed source, spec and e2e file: 0 problems; prettier --check on the same files: clean. A production build was NOT run (CI builds)                                                                                                                                                                                                                                                                                         |
+| L03  | Manual API test (curl) with the log line proving the branch ran         | PASS           | through nginx on claw.local with a throw-away USER (a node fetch script): login and GET /auth/me carry 63 permissions with VIEW_DASHBOARD absent; PATCH /users/me/preferences 200 has NO permissions key; GET /connectors, /users and /admin/plans are 403. auth-service log: `PATCH /api/v1/users/me/preferences 200 - 6ms`                                                                                                                                                                                                                                                                                                         |
+| L04  | Manual browser test (Playwright against the real UI) with screenshots   | PASS           | headless only. Screenshots viewed: ordinary user on /en/dashboard (role message, Back to Chat); the same at 390x844 in Arabic (RTL); administrator dashboard with all three quick actions; Free user on /en/chat/repair (upgrade offer); Compare refused by plan at 390x844 in Arabic (RTL)                                                                                                                                                                                                                                                                                                                                          |
+| L05  | Automation e2e (a committed or existing spec was run)                   | PASS           | tests/e2e/route-gate.spec.ts, final run: 9 of 9 in one run (10.5 min). An earlier run had 2 failures on the spec's own assumptions (see Findings). dashboard-connectors.spec.ts: 3 of 3 (before the plan offer). localized-navigation.spec.ts (comment edit only) and feature-access.spec.ts were NOT run (claw-live-service was exited on the shared stack)                                                                                                                                                                                                                                                                         |
+| L06  | RBAC across roles and plan tiers (admin, paid, FREE)                    | PASS           | browser: a throw-away user assigned the local Free plan (Repair Lab and Verifier offer the upgrade, Connectors stays a role refusal), a user on a throw-away plan without Compare and plugins, a new USER on its trial, a throw-away administrator, and a custom role with VIEW_DASHBOARD. Unit: sidebar and bottom bar walked for the seeded USER grants, chat only and no grants, each with every plan feature on and off. A paid-plan account was not walked in the browser                                                                                                                                                       |
+| L07  | Device matrix (3+ widths, both orientations, RTL)                       | NOT_RUN        | only 1280x900 and 390x844 portrait (Arabic RTL on the phone) were run; no third width and no landscape. The change adds no layout: one button label and removed links                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| L08  | UAT (acceptance criteria walked as the user would)                      | PASS           | signing in with a remembered /en/dashboard address lands on /en/chat (real sign-in form, and an already signed-in visit); all 36 sidebar links and the 3 bottom-bar links of an ordinary user open (neither refusal); 14 pages meant for users open; Back to Chat leaves a role refusal; See plans and upgrade lands on /en/plan                                                                                                                                                                                                                                                                                                     |
+| L09  | Product verification (it does what the owner asked, edge cases decided) | PASS           | gate on for bare and 13 prefixed forms; no VIEW_DASHBOARD grant and the dashboard requirement unchanged; no flash (a DOM observer saw no page header on the role and plan refusals, and does see one on /en/files); no redirect loop; a plan-only refusal never mentions an administrator, a role refusal keeps its message; administrator opens all 9 refused addresses                                                                                                                                                                                                                                                             |
+| L10  | Business verification (money, limits, copy and claims match the code)   | NOT_APPLICABLE | no price, limit, billing path or marketing claim changed; the only new copy is the Back to Chat label, which names its destination                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| L11  | Regression (neighbouring features still work)                           | PASS           | the whole frontend suite (L01). The first full run failed 26 tests in 6 older specs that render the shell or composer without a query client; each now mocks the new hook                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| L12  | Security (authz and IDOR, secrets, injection)                           | FAIL           | `npm run security:check`: 5 PASS, 2 FAIL, 0 SKIPPED. Both FAILs are GitHub alerts already open on the repository (code-scanning 106 to 109 in scripts and one shared-utilities spec; Dependabot 174 cross-spawn in agent-cli); none is in a file of this change and another track holds uncommitted fixes. Threats of this change: the gate is interface only and the server still answers 403 (L03); the returnTo rule runs after the unchanged on-site check and can only swap a dashboard path for a constant Chat path; the preference merge applies only to the same account id. Percent-encoded path spellings were NOT probed |
+| L13  | Performance and accessibility                                           | PASS           | axe-core WCAG 2.x A and AA: 0 violations on the role refusal, the plan upgrade offer and the dashboard without the connector permission; no horizontal overflow at 390 px, English and Arabic. The gate reads the profile and entitlements queries the shell already makes. No Lighthouse run (private pages)                                                                                                                                                                                                                                                                                                                        |
+| L14  | i18n (13 locales, RTL)                                                  | PASS           | common.backToChat added to 13 dictionaries and the type; the retired featureAccess.hidden.back removed from all 13; the plan offer reuses existing sentences, and a spec reads each of them in all 13 languages for every plan-gated page; Arabic checked in the browser for both refusals                                                                                                                                                                                                                                                                                                                                           |
+| L15  | Docs, knowledge delta and GitHub gates read                             | PASS           | frontend CLAUDE.md, docs/05-frontend/routing-and-pages.md and feature-access.md, docs/09-testing/e2e-testing-guide.md, docs/security/normal-user-access-contract.md, rules/03. Open alerts read (see L12). knowledge:build is the lead's step; CI not run (nothing committed)                                                                                                                                                                                                                                                                                                                                                        |
+
+## What was wrong
+
+`useRoutePermissionGuard` passed the raw `usePathname()` (`/en/connectors`) to `requiredRequirementForPath`, whose
+prefixes carry no language. No entry ever matched in a browser, from `6ebdb4e58` (2026-07-26) to this change.
+
+## Findings
+
+Fixed:
+
+1. The gate uses `useAppPathname()`. It also waits (spinner) for a stored profile that has no `permissions` yet.
+2. "Back to dashboard" on Access denied and on a hidden feature page led to a refusal. One helper
+   (`utilities/home-route.utility.ts`) now picks the dashboard or Chat, with the matching label; sign-in and the
+   signed-in visit to the sign-in page apply it to `returnTo`.
+3. `PATCH /users/me/preferences` returns no `permissions` and the app stored the answer as the profile: after
+   changing theme or language, every permission-gated link disappeared, and with the gate on those pages would have
+   been refused. The answer is merged into the stored profile (same account only).
+4. Links to refused pages are no longer drawn: the two dashboard quick actions, Manage packs and Manage memory in
+   chat, the saved-memory and saved-pack links and the save toast's Open action. A recipe run's Back goes to the
+   Agent page without the recipes permission.
+5. The installed-app shortcut "Models" opened a page the USER role is refused: removed.
+6. A tour was offered on a refused page (the dashboard tour over "Access denied"): none is offered or listed there.
+7. A page only the plan lacks said "ask an administrator". It now shows the product's locked-feature offer
+   (`PlanLockedOffer`, extracted from `FeatureGateNotice`) with "Your plan does not include it" and the link to
+   `/plan`. A role refusal is unchanged. If the plan cannot be read, nothing is claimed about it.
+
+Spec corrections during the browser run (not product faults): the loop check counted the in-page history updates
+Next.js makes; the Arabic check used an English-language account, which the portal switches to `/en`.
+
+Open, not changed:
+
+- The server answers a USER's reads on `/agent/*` sub-pages, `/routing/playground` and `/models/local-frontier`
+  (table in `2026-11-30-screen-quality.md`): the interface now refuses what those reads still allow.
+- The seeded USER role has no `MEMORY_USE` or `CONTEXT_PACK_READ_OWN`; this local stack's role has both (an
+  administrator grant). Production's grants were not read.
+- agent-service builds a verification link to `/agent/pair`, and the web app has no such page.
+
+## Routes the seeded USER role is now refused
+
+Computed from the gate over all 141 portal and payment pages. Before this change each of them drew its screen.
+
+| Group                                                                                                                               | Server answer to a USER (2026-11-30 probe)          |
+| ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `/dashboard`                                                                                                                        | reads allowed: the screen worked                    |
+| `/routing/playground`, `/models/local-frontier`                                                                                     | reads allowed: the screen worked                    |
+| `/agent/{terminal,capabilities,recipes,marketplace,activity,activity-memory,repos}`                                                 | reads allowed: the screen worked                    |
+| `/research/providers`, `/models/discovery`, `/routing`                                                                              | some reads allowed, others 403                      |
+| `/connectors/**`, `/models`, `/models/catalog`, `/models/local`                                                                     | empty screens or no page call                       |
+| `/routing/{replay,recovery,adaptive-insights,models,decisions/[id]}`, `/research/{platforms,governance,runs}`                       | 403 or admin data (not all probed)                  |
+| `/memory`, `/context` (only for a role without those grants)                                                                        | the server requires the same permissions            |
+| `/workspace/sync-health`, `/logs`, `/audits`, `/observability/**`, `/admin/**`                                                      | 403 or the page's own refusal                       |
+| Plan only: `/chat/{compare,verify,consensus,escalation,repair,decompose,best-of-n,pipeline,cost-ensemble,role-pack}`, `/plugins/**` | upgrade offer, only when the plan lacks the feature |
+
+Kept open for the seeded USER: chat, files, threads, board, live, highlights, plan, billing, usage, settings,
+profile, workspace (all pages except sync-health), the Agent hub and pairing, plugins (plan permitting), and the
+public pricing and coding agent pages.
+
+## Open gaps
+
+- L07: no third width and no landscape run.
+- L12: `security:check` stays red until the other track's alert fixes are pushed and GitHub rescans.
+- Not run: production build, CI, `feature-access.spec.ts`, `localized-navigation.spec.ts`, a paid-plan browser walk.
+- Environment during the run: `claw-live-service` was exited (its calls answered 502); the Next dev cache had to be
+  cleared once after the PostCSS worker stalled. Throw-away accounts are deactivated and the throw-away role
+  deleted (the API has no hard delete). No shared setting was changed.

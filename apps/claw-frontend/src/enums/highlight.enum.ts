@@ -88,6 +88,7 @@ export enum HighlightErrorMessage {
   AI_FAILED = 'aiFailed',
   NO_CLIPS = 'noClips',
   CLIP_NOT_READY = 'clipNotReady',
+  RESULTS_EXPIRED = 'resultsExpired',
   CLIP_CHANGED = 'clipChanged',
   CLIP_TEXT_INVALID = 'clipTextInvalid',
   MEDIA_LINK_EXPIRED = 'mediaLinkExpired',

@@ -74,6 +74,7 @@ export function highlightEstimate(
     sourceMinutes: 30,
     renditionCount: 5,
     modelsPaidByClawAi: false,
+    resultRetentionHours: 2,
     models: [1, 2, 3].map((index) => ({
       provider: 'GEMINI',
       model: `m${String(index)}`,
@@ -145,6 +146,8 @@ export function highlightJob(overrides: Partial<HighlightJobDetail> = {}): Highl
     finishedAt: null,
     sourceExpiresAt: null,
     clipsExpireAt: null,
+    resultsExpired: false,
+    resultRetentionHours: 2,
     settings: {
       outputLanguage: Locale.EN,
       aspect: HighlightAspect.PORTRAIT,

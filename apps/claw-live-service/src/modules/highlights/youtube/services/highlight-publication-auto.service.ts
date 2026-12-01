@@ -4,6 +4,7 @@ import { HighlightErrorCode, HighlightVisibility } from '@claw/shared-types';
 import { HighlightJobStatus, HighlightYoutubeAccountStatus } from '../../../../generated/prisma';
 import { HIGHLIGHT_RIGHTS_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
+import { isHighlightResultsExpired } from '../../contracts/utilities/highlight-result-retention.utility';
 import type { RightsPort } from '../../contracts/ports/highlight-rights.port';
 import { HIGHLIGHT_AUTO_KEY_PREFIX } from '../../shared/constants/highlight-publication.constants';
 import { HIGHLIGHT_AUTO_UPLOAD_MAX_PER_JOB } from '../constants/highlight-youtube-upload.constants';
@@ -104,7 +105,11 @@ export class HighlightPublicationAutoService {
       job.status === HighlightJobStatus.COMPLETED ||
       job.status === HighlightJobStatus.COMPLETED_PARTIAL;
     return (
-      ended && job.autoUpload && job.youtubeAccountId !== null && !isHighlightYoutubeSource(job)
+      ended &&
+      job.autoUpload &&
+      job.youtubeAccountId !== null &&
+      !isHighlightYoutubeSource(job) &&
+      !isHighlightResultsExpired(job, new Date())
     );
   }
 

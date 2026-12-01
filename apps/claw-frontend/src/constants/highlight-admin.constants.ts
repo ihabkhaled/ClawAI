@@ -36,7 +36,16 @@ export const HIGHLIGHT_POLICY_ADDED_FIELDS: ReadonlyArray<
     labelKey: 'featureAccess.highlightAdmin.probesPerDay',
     kind: INTEGER,
   },
+  {
+    key: 'resultRetentionHours',
+    labelKey: 'highlights.admin.resultRetentionHours',
+    kind: INTEGER,
+  },
 ];
+
+/** What a policy version without `resultRetentionHours` gives (live-service's default). */
+export const HIGHLIGHT_DEFAULT_RESULT_RETENTION_HOURS = 2;
+export const HIGHLIGHT_HOURS_PER_DAY = 24;
 
 export const HIGHLIGHT_POLICY_PLAN_FIELDS: ReadonlyArray<
   HighlightPolicyField<HighlightPolicyPlanNumberKey>
@@ -86,7 +95,6 @@ export const HIGHLIGHT_POLICY_GLOBAL_FIELDS: ReadonlyArray<
   { key: 'diskBudgetBytes', labelKey: 'highlights.admin.diskBudgetMib', kind: MEBIBYTES },
   { key: 'minFreeDiskBytes', labelKey: 'highlights.admin.minFreeDiskMib', kind: MEBIBYTES },
   { key: 'sourceRetentionHours', labelKey: 'highlights.admin.sourceRetentionHours', kind: INTEGER },
-  { key: 'clipRetentionDays', labelKey: 'highlights.admin.clipRetentionDays', kind: INTEGER },
   { key: 'jobRetentionDays', labelKey: 'highlights.admin.jobRetentionDays', kind: INTEGER },
   { key: 'jobMaxRunHours', labelKey: 'highlights.admin.jobMaxRunHours', kind: INTEGER },
   {
@@ -109,5 +117,4 @@ export const HIGHLIGHT_POLICY_ORDER_RULES: ReadonlyArray<HighlightPolicyOrderRul
   { field: 'maxPickedModels', other: 'minPickedModels', mustBeAtLeast: true },
   { field: 'minVisionModels', other: 'minPickedModels', mustBeAtLeast: false },
   { field: 'minJudgeModels', other: 'minPickedModels', mustBeAtLeast: false },
-  { field: 'jobRetentionDays', other: 'clipRetentionDays', mustBeAtLeast: true },
 ];

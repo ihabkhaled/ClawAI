@@ -16,7 +16,6 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     untitled: 'Untitled video',
     clipsReady: '{ready} of {requested} clips ready',
     spent: '{amount} from your wallet',
-    clipsDeletedOn: 'Clips are deleted on {date}',
     deleteTitle: 'Delete this job?',
     deleteDescription:
       'Its clips and files are removed and cannot be recovered. Videos already uploaded to YouTube stay there.',
@@ -29,9 +28,30 @@ export const highlightsEn: HighlightsLocaleTranslation = {
   },
   gate: {
     featureOff:
-      'New highlight work is paused right now. You can still open your jobs, download your clips and delete them.',
-    planBlocked: 'Your plan cannot start a new highlight job. Your existing clips stay available.',
+      'New highlight work is paused right now. You can still open your jobs, download results whose download time has not ended, and delete jobs.',
+    planBlocked:
+      'Your plan cannot start a new highlight job. Results you already made stay downloadable until their download time ends.',
     planLink: 'See your plan',
+  },
+  retention: {
+    notice: fillPluralForms({
+      one: 'Download within {count} hour after the job finishes. After that the clips, thumbnails, captions, titles, descriptions and tags are permanently deleted. To get them again you must start a new job and pay again; it also counts toward your monthly jobs.',
+      other:
+        'Download within {count} hours after the job finishes. After that the clips, thumbnails, captions, titles, descriptions and tags are permanently deleted. To get them again you must start a new job and pay again; it also counts toward your monthly jobs.',
+    }),
+    deadlineTitle: 'Download your results before they are deleted',
+    deadline: 'Available until {time}: {left} left.',
+    lessThanMinute: 'less than a minute',
+    afterDeadline:
+      'After that the clips, thumbnails, captions, titles, descriptions and tags are permanently deleted. To get them again you must start a new job and pay again.',
+    uploadsStop: 'A YouTube upload that has not finished sending by then is cancelled.',
+    expiredTitle: 'These results were deleted',
+    expiredBody:
+      'The download time ended on {time}. The clips, thumbnails, captions, titles, descriptions and tags were permanently deleted. Your job record and charges stay. To get results again, start a new job and pay again.',
+    listDeadline: 'Download before {time} ({left} left)',
+    gateNote:
+      'Highlight results can be downloaded only until their download time ends; then they are deleted.',
+    listExpired: 'Results deleted',
   },
   wizard: {
     title: 'New highlight job',
@@ -276,7 +296,7 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     cancel: 'Cancel job',
     cancelTitle: 'Cancel this job?',
     cancelDescription:
-      'Work stops. Work already done is not refunded. Clips that are ready stay available.',
+      'Work stops. Work already done is not refunded. Clips that are ready can be downloaded until the download time ends.',
     cancelConfirm: 'Stop the job',
     cancelError: 'The job could not be cancelled.',
     pausedTitle: 'The job is paused',
@@ -302,7 +322,6 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     title: 'Clips',
     emptyRunning: 'Clips appear here as soon as they are ready.',
     empty: 'This job has no clips.',
-    expired: 'The clip files have expired and can no longer be downloaded.',
     loading: 'Loading clips…',
     error: 'The clips could not be loaded.',
     sortLabel: 'Sort clips',
@@ -466,7 +485,8 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     diskBudgetMib: 'Disk budget (MiB)',
     minFreeDiskMib: 'Free disk to keep (MiB)',
     sourceRetentionHours: 'Keep source video (hours)',
-    clipRetentionDays: 'Keep clips (days)',
+    resultRetentionHours: 'Hours results can be downloaded before they are deleted (new jobs)',
+    jobsOutliveResults: 'Job records must be kept at least as long as the results.',
     jobRetentionDays: 'Keep job records (days)',
     jobMaxRunHours: 'Longest job run (hours)',
     youtubeDailyInsertCap: 'YouTube uploads per day (platform)',
@@ -529,6 +549,8 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     sourceTooLarge: 'The video file is too large.',
     sourceUnreadable: 'The video could not be read. Check the link and try again.',
     sourceExpired: 'The video files were already removed. Start a new job.',
+    resultsExpired:
+      'The download time ended and these results were deleted. Start a new job to make them again.',
     processingFailed: 'Processing the video failed.',
     aiFailed: 'The AI models could not finish their work.',
     noClips: 'No moment was good enough to become a clip.',

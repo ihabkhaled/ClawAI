@@ -129,8 +129,8 @@ export const DE_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
       body: 'Private Videos können nicht gelesen werden, und eine Plattform kann einen Server selbst bei einem öffentlichen Video abweisen. ClawAI prüft den Link und sagt es dir, bevor irgendetwas startet.',
     },
     {
-      title: 'Clips bleiben 7 Tage',
-      body: 'Lade die Clips herunter, die du behalten willst: Sie werden nach 7 Tagen gelöscht. Die Kopie des Quellvideos wird kurz nach dem Ende des Auftrags von unseren Servern gelöscht.',
+      title: 'Download innerhalb von 2 Stunden',
+      body: 'Clips, Vorschaubilder, Untertitel, Titel, Beschreibungen und Tags lassen sich 2 Stunden nach Ende des Auftrags herunterladen. Danach werden sie endgültig gelöscht; sie erneut zu bekommen, bedeutet einen neuen Auftrag, den du erneut bezahlst. Auch die Kopie des Quellvideos ist bis dahin von unseren Servern gelöscht.',
     },
     {
       title: 'Lange Videos brauchen Zeit',
@@ -187,9 +187,9 @@ export const DE_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
         'Du brauchst das Recht, es zu nutzen. Dass du einen Link einfügen kannst, gibt dir noch nicht das Recht, ein Video weiterzuverwenden. Nutze nur Videos, die dir gehören oder die du nutzen darfst.',
     },
     {
-      question: 'Wie lange werden meine Clips aufbewahrt?',
+      question: 'Wie lange kann ich meine Clips herunterladen?',
       answer:
-        '7 Tage. Lade die Clips, die du behalten willst, vorher herunter. Die Kopie des Quellvideos wird kurz nach dem Ende des Auftrags von unseren Servern gelöscht.',
+        '2 Stunden lang nach Ende des Auftrags. Danach werden die Clips und ihre Texte endgültig gelöscht, und um sie erneut zu bekommen, startest du einen neuen Auftrag und bezahlst erneut. Im Free-Tarif verbraucht ein neuer Auftrag außerdem einen deiner monatlichen Aufträge. Die Kopie des Quellvideos wird in derselben Zeit von unseren Servern gelöscht.',
     },
     {
       question: 'Was kostet es?',

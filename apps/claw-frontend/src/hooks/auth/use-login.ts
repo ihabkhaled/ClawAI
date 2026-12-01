@@ -3,10 +3,12 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 import { useTranslation } from '@/lib/i18n';
 import { authService } from '@/services/auth/auth.service';
+import { useAuthStore } from '@/stores/auth.store';
 import type { LoginRequest } from '@/types';
 import type { LoginBotCheckHooks } from '@/types/bot-check.types';
 import { logger, showToast } from '@/utilities';
 import { saveCredential } from '@/utilities/credential-storage.utility';
+import { resolveRouteForUser } from '@/utilities/home-route.utility';
 import { withLocaleOf } from '@/utilities/locale.utility';
 import { resolveLoginReturn } from '@/utilities/safe-return-route.utility';
 
@@ -30,12 +32,11 @@ export function useLogin(botCheck: LoginBotCheckHooks) {
       void saveCredential({ email: variables.email, password: variables.password });
       logger.info({ component: 'auth', action: 'login', message: 'User logged in successfully' });
       showToast.success({ title: t('toast.loginSuccess') });
-      router.push(
-        withLocaleOf(
-          resolveLoginReturn(searchParams.get('returnTo'), globalThis.location.hash),
-          pathname,
-        ),
+      const target = withLocaleOf(
+        resolveLoginReturn(searchParams.get('returnTo'), globalThis.location.hash),
+        pathname,
       );
+      router.push(resolveRouteForUser(target, useAuthStore.getState().user));
     },
     onError: (error: Error) => {
       logger.error({ component: 'auth', action: 'login-error', message: 'Login failed' });

@@ -18,6 +18,7 @@ import {
 import type { HighlightResearchNote, HighlightStageRun } from '../../../../generated/prisma';
 import { HIGHLIGHT_STAGE_ORDER } from '../../contracts/constants/highlight-stage.constants';
 import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
+import { isHighlightResultsExpired } from '../../contracts/utilities/highlight-result-retention.utility';
 import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
 import { HIGHLIGHT_RESEARCH_URL_MAX_CHARS } from '../constants/highlight-job.constants';
 import { highlightStoredDeclarationsSchema } from '../schemas/highlight-stored-json.schema';
@@ -47,6 +48,7 @@ export function safeHighlightLink(url: string | null): string | null {
 export function toHighlightJobSummary(
   row: HighlightJobSummaryRow,
   walletChargeMicroUsd: number | null,
+  now: Date = new Date(),
 ): HighlightJobSummary {
   return {
     id: row.id,
@@ -72,6 +74,7 @@ export function toHighlightJobSummary(
     finishedAt: isoOrNull(row.finishedAt),
     sourceExpiresAt: isoOrNull(row.sourceExpiresAt),
     clipsExpireAt: isoOrNull(row.clipsExpireAt),
+    resultsExpired: isHighlightResultsExpired(row, now),
   };
 }
 
@@ -120,9 +123,12 @@ function toResearchNoteView(note: HighlightResearchNote): HighlightResearchNoteV
 export function toHighlightJobDetail(
   row: HighlightJobDetailRow,
   facts: HighlightJobViewFacts,
+  now: Date = new Date(),
 ): HighlightJobDetail {
+  const summary = toHighlightJobSummary(row, facts.walletChargeMicroUsd, now);
   return {
-    ...toHighlightJobSummary(row, facts.walletChargeMicroUsd),
+    ...summary,
+    resultRetentionHours: facts.resultRetentionHours,
     settings: {
       outputLanguage:
         Object.values(Locale).find((locale) => String(locale) === row.outputLanguage) ?? Locale.EN,
@@ -149,6 +155,7 @@ export function toHighlightJobDetail(
     rightsAttested: facts.rightsAttested,
     youtubeUpload: facts.youtubeUpload,
     stages: toStageViews(row.stageRuns),
-    researchNotes: row.researchNotes.map(toResearchNoteView),
+    // Research notes are part of the results: gone with them (ADR-249).
+    researchNotes: summary.resultsExpired ? [] : row.researchNotes.map(toResearchNoteView),
   };
 }

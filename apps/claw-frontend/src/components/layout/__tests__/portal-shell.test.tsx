@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { PortalShell } from '@/components/layout/portal-shell';
 
+vi.mock('@/hooks/auth/use-route-permission-guard', () => ({
+  useRoutePermissionGuard: () => ({ allowed: true }),
+}));
 vi.mock('@/hooks/feature-access/use-feature-access', async () => ({
   useFeatureAccess: (await import('@/test/fixtures/feature-access.fixture')).allowedFeatureAccess,
 }));

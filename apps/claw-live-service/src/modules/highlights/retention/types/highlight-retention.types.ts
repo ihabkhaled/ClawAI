@@ -11,6 +11,12 @@ export type HighlightPurgeAsset = {
   relativePath: string;
 };
 
+/** One result file the wipe has to delete. */
+export type HighlightResultFile = {
+  id: string;
+  relativePath: string;
+};
+
 export type HighlightDueAsset = {
   id: string;
   jobId: string;

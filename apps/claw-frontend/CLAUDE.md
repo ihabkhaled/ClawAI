@@ -1546,6 +1546,9 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
 - The admin YouTube app form trims the pasted client id and secret (the server refuses whitespace). Setup step 2 names
   BOTH scopes, `youtube.upload` and `youtube.readonly`, in every locale (`use-admin-highlight-youtube.test.tsx`). The
   owner's checklist is `docs/11-runbooks/runbook-youtube-upload-setup.md`.
+- **Results last 2 hours (ADR-249).** The hours come from the estimate and the job (`resultRetentionHours`); never
+  put a number in an app string. Only the server says results are gone (`resultsExpired`); the browser's clock only
+  counts down and reloads. See `docs/05-frontend/highlight-studio.md`, "How long results last".
 - Spend is `walletChargeMicroUsd` through `highlightWalletMessage`, never `chargedMicroUsd` (reserved maximums). A
   video ClawAI covers (Free) asks no approval. `HighlightNarratedNote` stays on the new-job screen and price card.
 - The picker shows only what `POST /highlights/models/eligibility` accepts; never re-derive eligibility in the browser.
@@ -1652,11 +1655,32 @@ sidebar entries and breadcrumbs are written without it. Navigation reads `useApp
 (`hooks/common/use-app-pathname.ts`); the sidebar marks the current entry with `aria-current="page"`. A test that
 mocks a bare path cannot see this bug: mock a prefixed one (`localized-navigation.test.tsx`).
 
-**Known and unchanged: the UI route gate has the same mismatch.** `useRoutePermissionGuard` still passes the raw
-path to `requiredRequirementForPath`, so on a prefixed address no `ROUTE_PERMISSIONS` entry matches and
-`PortalContent` draws the page (the server still refuses its data). It has been so since the localizing redirect
-(`6ebdb4e58`, 2026-07-26). Switching it on changes what accounts see (the USER role holds no `VIEW_DASHBOARD`), so it
-waits for the owner's decision: do not change it as a side effect.
+The route gate had the same mismatch from `6ebdb4e58` (2026-07-26) to 2026-12-01 and drew every gated page for
+everyone. It reads `useAppPathname()` now; see the next section.
+
+## The route gate is on, and nobody is sent into it (2026-12-01)
+
+- `useRoutePermissionGuard` compares the path **without** its language. A guard test must mock a prefixed path.
+- It never redirects. While a plan, or a profile without its permissions, is loading, it is a spinner, never the
+  page. Two refusals, two answers: when ONLY the plan lacks the page (`lockedPlanFeature`: role allows it, plan was
+  read and does not include it) `PortalContent` shows `PlanLockedOffer` (`featureAccess.locked.title` +
+  `featureAccess.reason.PLAN_LOCKED` + the button to `/plan`). A role refusal, or a plan that could not be read, is
+  `AccessDenied`. Never tell a plan refusal to "ask an administrator".
+- `PlanLockedOffer` is also what `FeatureGateNotice` draws for a locked product feature: change the offer there. Do
+  not give a refused page the product-feature body, which promises that existing work stays manageable.
+- **The dashboard needs `VIEW_DASHBOARD`, which the seeded `USER` role does not hold (owner decision: keep it so).**
+  Every "home" button, remembered `returnTo` and sign-in redirect asks the one helper,
+  `utilities/home-route.utility.ts` (`useHomeDestination()`, `resolveRouteForUser()`): the dashboard with the
+  permission, Chat without it, and the button label matches (`HomeLabelKey`). `ordinary-user-navigation.test.tsx`
+  fails on a new file that names `ROUTES.DASHBOARD`.
+- A link outside the sidebar to a gated page asks `useCanOpenRoute()` and is not drawn when the answer is no.
+  Static links (the PWA manifest shortcuts) may only name pages the seeded `USER` role can open.
+- That test also walks every sidebar and bottom-bar link, with the grants read from auth-service's
+  `USER_DEFAULT_PERMISSIONS`, so a new gated link or a removed grant fails the build.
+- A tour is never offered or listed on a refused page.
+- `PATCH /users/me/preferences` answers without `permissions`: `preferencesService` merges it into the stored
+  profile. Never pass a user object that may lack `permissions` to `setUser`.
+- Browser proof: `tests/e2e/route-gate.spec.ts`.
 
 ## Shared primitives and accessibility (2026-12-01)
 

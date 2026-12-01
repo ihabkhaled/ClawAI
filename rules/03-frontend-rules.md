@@ -364,6 +364,14 @@ export const sendMessage = async (dto: SendMessageDto): Promise<ChatMessage> => 
 13. Adding a close button to a Dialog — DialogContent already renders one
 14. Truncating a value the reader needs in full (URL, user agent) — wrap it
 
+## Gated pages and the links that lead to them
+
+- Compare a path with a route constant only after `useAppPathname()`: the browser address carries `/<language>`.
+  Its test mocks a prefixed path.
+- A link to a page in `ROUTE_PERMISSIONS` asks `useCanOpenRoute()` unless it sits on a page with the same or a
+  stronger requirement. A "back home" button or redirect uses `utilities/home-route.utility.ts`, never
+  `ROUTES.DASHBOARD`. Hide or retarget the link; never widen a permission to make a link work.
+
 ## Enforcement
 
 - **ESLint** — `npm run lint:frontend`, including the TSX restrictions that

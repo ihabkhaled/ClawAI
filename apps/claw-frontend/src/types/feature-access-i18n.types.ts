@@ -25,7 +25,6 @@ export type FeatureAccessTranslation = {
     keepDescription: string;
     pageTitle: string;
     pageDescription: string;
-    back: string;
   };
   unknown: { title: string; description: string };
   plan: {

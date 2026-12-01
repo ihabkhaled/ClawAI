@@ -43,10 +43,13 @@ function handler(machine: string): http.RequestListener {
   };
 }
 
+/** Where `/r/<status>/<n>` points. A test registers the target: the server never echoes a request. */
+const redirectTargets: string[] = [];
+
 function route(url: string, reply: http.ServerResponse, machine: string): void {
-  const redirect = /^\/r\/(\d{3})\?to=(.*)$/u.exec(url);
+  const redirect = /^\/r\/(\d{3})\/(\d+)$/u.exec(url);
   if (redirect !== null) {
-    reply.writeHead(Number(redirect[1]), { location: decodeURIComponent(redirect[2] ?? '') });
+    reply.writeHead(Number(redirect[1]), { location: redirectTargets[Number(redirect[2])] });
     reply.end();
     return;
   }
@@ -115,7 +118,7 @@ const options = (resolve: AddressResolver): PinnedFetchOptions => ({
 
 const gateway = (path: string): string => `http://gateway.test:${String(port)}${path}`;
 const redirectVia = (status: number, to: string): string =>
-  gateway(`/r/${String(status)}?to=${encodeURIComponent(to)}`);
+  gateway(`/r/${String(status)}/${String(redirectTargets.push(to) - 1)}`);
 
 describe('pinnedFetch: the connection goes to the checked address', () => {
   it('resolves once and keeps the name in Host, whatever DNS says a moment later', async () => {

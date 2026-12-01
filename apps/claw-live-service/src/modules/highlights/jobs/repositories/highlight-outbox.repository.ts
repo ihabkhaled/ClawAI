@@ -27,6 +27,8 @@ export class HighlightOutboxRepository {
         startedAt: true,
         finishedAt: true,
         finishedEventPendingAt: true,
+        clipsExpireAt: true,
+        resultsWipedAt: true,
         clips: { select: { status: true } },
       },
     });

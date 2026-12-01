@@ -288,15 +288,16 @@ export const EN_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
     },
     [AuthEmailKind.HIGHLIGHTS_READY]: {
       subject: 'Your highlight clips are ready',
-      preheader: 'Open Highlight Studio to preview and download them.',
+      preheader: 'Download them now: they are deleted soon. Getting them again means paying again.',
       heading: 'Your highlights are ready',
       intro: 'Highlight Studio finished your job.',
       bodyLines: [
-        'Preview your clips, edit their titles and tags, and download them. Clips are kept for a limited time, so save the ones you want.',
+        'Preview your clips, edit their titles and tags, and download everything you want to keep.',
+        'When the download time ends, your clips, thumbnails, captions, titles, descriptions and tags are permanently deleted. To get them again you must start a new job and pay again.',
       ],
       actionLabel: 'Open my highlights',
       fallbackNote: 'If the button does not work, copy the address below into your browser:',
-      expiryNote: null,
+      expiryNote: 'Download them before {expiry}.',
       securityNote:
         'You are getting this because you started a job in Highlight Studio on ClawAI. You can turn these emails off in your notification settings.',
     },

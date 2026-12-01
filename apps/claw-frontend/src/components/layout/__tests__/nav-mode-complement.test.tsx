@@ -9,6 +9,9 @@ import { Sidebar } from '@/components/layout/sidebar';
 import { Topbar } from '@/components/layout/topbar';
 import { MEDIA_QUERY_NAV_RAIL } from '@/constants/media-query.constants';
 
+vi.mock('@/hooks/auth/use-route-permission-guard', () => ({
+  useRoutePermissionGuard: () => ({ allowed: true }),
+}));
 vi.mock('@/hooks/feature-access/use-feature-access', async () => ({
   useFeatureAccess: (await import('@/test/fixtures/feature-access.fixture')).allowedFeatureAccess,
 }));

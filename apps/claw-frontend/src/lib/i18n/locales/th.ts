@@ -122,6 +122,7 @@ export const th: TranslationDictionary = {
     accessDeniedBody:
       'คุณไม่ได้รับอนุญาตให้ดูหน้านี้หากคุณเชื่อว่านี่เป็นข้อผิดพลาด โปรดขอให้ผู้ดูแลระบบให้สิทธิ์การเข้าถึงแก่คุณ',
     backToDashboard: 'กลับไปที่แดชบอร์ด',
+    backToChat: 'กลับไปที่แชท',
     brandName: 'ClawAI',
     brandTagline: 'การจัดระบบ AI',
     brandVersion: 'ClawAI v{version}',

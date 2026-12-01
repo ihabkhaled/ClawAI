@@ -16,7 +16,6 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     untitled: '無題の動画',
     clipsReady: 'クリップ {requested} 本中 {ready} 本が完成',
     spent: 'ウォレットから{amount}',
-    clipsDeletedOn: 'クリップは {date} に削除されます',
     deleteTitle: 'このジョブを削除しますか？',
     deleteDescription:
       'クリップとファイルは削除され、元に戻せません。YouTube にアップロード済みの動画はそのまま残ります。',
@@ -29,9 +28,29 @@ export const highlightsJa: HighlightsLocaleTranslation = {
   },
   gate: {
     featureOff:
-      '現在、新しい作業は停止中です。ジョブの閲覧、クリップのダウンロードと削除は引き続き行えます。',
-    planBlocked: 'ご利用のプランでは新しいジョブを開始できません。既存のクリップは利用できます。',
+      '現在、新しいハイライト処理は停止中です。ジョブを開く、期限内の結果をダウンロードする、ジョブを削除することは引き続きできます。',
+    planBlocked:
+      'お使いのプランでは新しいジョブを開始できません。作成済みの結果は、それぞれの期限が切れるまでダウンロードできます。',
     planLink: 'プランを確認する',
+  },
+  retention: {
+    notice: fillPluralForms({
+      other:
+        'ジョブ完了から {count} 時間以内にダウンロードしてください。その後、クリップ、サムネイル、字幕、タイトル、説明、タグは完全に削除されます。再び入手するには、新しいジョブを開始してもう一度お支払いいただく必要があり、月間ジョブ数にも数えられます。',
+    }),
+    deadlineTitle: '削除される前に結果をダウンロードしてください',
+    deadline: '{time} まで利用できます。残り {left}。',
+    lessThanMinute: '1 分未満',
+    afterDeadline:
+      'その後、クリップ、サムネイル、字幕、タイトル、説明、タグは完全に削除されます。再び入手するには、新しいジョブを開始してもう一度お支払いいただく必要があります。',
+    uploadsStop: 'それまでに送信が終わらない YouTube へのアップロードはキャンセルされます。',
+    expiredTitle: 'この結果は削除されました',
+    expiredBody:
+      'ダウンロード期限は {time} に終了しました。クリップ、サムネイル、字幕、タイトル、説明、タグは完全に削除されました。ジョブの記録と料金の記録は残ります。結果をもう一度入手するには、新しいジョブを開始して再度お支払いください。',
+    listDeadline: '{time} までにダウンロード（残り {left}）',
+    gateNote:
+      'ハイライトの結果は、それぞれのダウンロード期限までしかダウンロードできず、その後は削除されます。',
+    listExpired: '結果は削除済み',
   },
   wizard: {
     title: '新しいハイライトジョブ',
@@ -272,7 +291,7 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     cancel: 'ジョブをキャンセル',
     cancelTitle: 'このジョブをキャンセルしますか？',
     cancelDescription:
-      '作業は停止します。実施済みの作業は返金されません。完成したクリップは引き続き利用できます。',
+      '処理を停止します。完了した分の料金は返金されません。準備できたクリップはダウンロード期限までダウンロードできます。',
     cancelConfirm: 'ジョブを停止',
     cancelError: 'ジョブをキャンセルできませんでした。',
     pausedTitle: 'ジョブは一時停止中です',
@@ -298,7 +317,6 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     title: 'クリップ',
     emptyRunning: 'クリップは完成しだいここに表示されます。',
     empty: 'このジョブにはクリップがありません。',
-    expired: 'クリップのファイルは期限切れで、ダウンロードできなくなりました。',
     loading: 'クリップを読み込んでいます…',
     error: 'クリップを読み込めませんでした。',
     sortLabel: 'クリップの並び替え',
@@ -463,7 +481,8 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     diskBudgetMib: 'ディスク予算（MiB）',
     minFreeDiskMib: '確保する空き容量（MiB）',
     sourceRetentionHours: '元動画の保存期間（時間）',
-    clipRetentionDays: 'クリップの保存期間（日）',
+    resultRetentionHours: '削除までに結果をダウンロードできる時間（新しいジョブ）',
+    jobsOutliveResults: 'ジョブ記録は結果の保存期間以上保持する必要があります。',
     jobRetentionDays: 'ジョブ記録の保存期間（日）',
     jobMaxRunHours: 'ジョブの最長実行時間（時間）',
     youtubeDailyInsertCap: '1 日の YouTube アップロード数（全体）',
@@ -526,6 +545,8 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     sourceTooLarge: '動画ファイルが大きすぎます。',
     sourceUnreadable: '動画を読み込めませんでした。リンクを確認してやり直してください。',
     sourceExpired: '動画ファイルはすでに削除されています。新しいジョブを開始してください。',
+    resultsExpired:
+      'ダウンロード期限が過ぎ、この結果は削除されました。作り直すには新しいジョブを開始してください。',
     processingFailed: '動画の処理に失敗しました。',
     aiFailed: 'AI モデルが作業を完了できませんでした。',
     noClips: 'クリップにできる水準の場面がありませんでした。',

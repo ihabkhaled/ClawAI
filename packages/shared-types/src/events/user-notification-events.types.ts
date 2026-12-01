@@ -23,6 +23,9 @@ export interface UserNotificationRequestedPayload {
  * title is chosen by whoever uploaded the video, and a notification row and a sent email outlive
  * the job the user later deletes. Every text and email is therefore fixed copy.
  *
+ * HIGHLIGHTS_READY also carries `availableUntil`: the ISO time after which the results are wiped
+ * (ADR-249). The receiver states it in the user's language.
+ *
  * Rules for the sender (live-service, WP3):
  * - HIGHLIGHTS_FAILED is sent only for a job that ended FAILED, never for a cancel or a delete (a
  *   deleted job's link is a 404).
@@ -33,6 +36,8 @@ export interface UserNotificationRequestedPayload {
 export interface HighlightNotificationParams {
   /** Clips ready, as a decimal string. "0" for HIGHLIGHTS_FAILED; YOUTUBE_REAUTH_REQUIRED sends none. */
   readyCount: string;
+  /** HIGHLIGHTS_READY only: the ISO time until which the results can be downloaded. */
+  availableUntil?: string;
 }
 
 /**

@@ -1,22 +1,12 @@
 import { Injectable } from '@nestjs/common';
 
-import {
-  HighlightClipStatus,
-  HighlightJobStatus,
-  HighlightRenditionStatus,
-  type Prisma,
-} from '../../../../generated/prisma';
+import { HighlightJobStatus, type Prisma } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import {
   HIGHLIGHT_CLIP_ASSET_KINDS,
   HIGHLIGHT_TERMINAL_JOB_STATUSES,
   HIGHLIGHT_WORK_ASSET_KINDS,
 } from '../../jobs/constants/highlight-job.constants';
-import {
-  HIGHLIGHT_EXPIRABLE_CLIP_STATUSES,
-  HIGHLIGHT_PINNING_PUBLICATION_STATUSES,
-  HIGHLIGHT_UPLOAD_PIN_MS,
-} from '../constants/highlight-retention.constants';
 import type {
   HighlightDirectoryFacts,
   HighlightDueAsset,
@@ -28,32 +18,10 @@ import type {
 export class HighlightSweepRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Expires the clips of ended jobs whose clip retention is over. */
-  async expireClips(cutoffs: HighlightRetentionCutoffs, take: number): Promise<number> {
-    const due = await this.prisma.highlightClip.findMany({
-      where: {
-        status: { in: [...HIGHLIGHT_EXPIRABLE_CLIP_STATUSES] },
-        job: this.unpinnedClipsDue(cutoffs),
-      },
-      select: { id: true },
-      take,
-    });
-    if (due.length === 0) return 0;
-    const ids = due.map((clip) => clip.id);
-    await this.prisma.$transaction([
-      this.prisma.highlightRendition.updateMany({
-        where: { clipId: { in: ids }, status: { not: HighlightRenditionStatus.DELETED } },
-        data: { status: HighlightRenditionStatus.EXPIRED },
-      }),
-      this.prisma.highlightClip.updateMany({
-        where: { id: { in: ids }, status: { in: [...HIGHLIGHT_EXPIRABLE_CLIP_STATUSES] } },
-        data: { status: HighlightClipStatus.EXPIRED },
-      }),
-    ]);
-    return ids.length;
-  }
-
-  /** Clip files that are due: marked due (a deleted clip), or of an ended job past retention. */
+  /**
+   * Files marked due on their own: those of a clip its owner deleted. The files of an expired job
+   * belong to the result wipe.
+   */
   findDueClipAssets(
     cutoffs: HighlightRetentionCutoffs,
     take: number,
@@ -62,7 +30,7 @@ export class HighlightSweepRepository {
       where: {
         kind: { in: [...HIGHLIGHT_CLIP_ASSET_KINDS] },
         deletedAt: null,
-        OR: [{ expiresAt: { lte: cutoffs.now } }, { job: this.unpinnedClipsDue(cutoffs) }],
+        expiresAt: { lte: cutoffs.now },
       },
       select: { id: true, jobId: true, relativePath: true },
       orderBy: { createdAt: 'asc' },
@@ -177,31 +145,6 @@ export class HighlightSweepRepository {
     return {
       status: { in: [...HIGHLIGHT_TERMINAL_JOB_STATUSES] },
       OR: [{ sourceExpiresAt: { lte: cutoffs.now } }, ...fallback],
-    };
-  }
-
-  /** Clip retention is over, and no upload still needs the files (for at most three more days). */
-  private unpinnedClipsDue(cutoffs: HighlightRetentionCutoffs): Prisma.HighlightJobWhereInput {
-    const fallback: Prisma.HighlightJobWhereInput[] =
-      cutoffs.clipsEndedBefore === null
-        ? []
-        : [{ clipsExpireAt: null, finishedAt: { lte: cutoffs.clipsEndedBefore } }];
-    const pinEnded = new Date(cutoffs.now.getTime() - HIGHLIGHT_UPLOAD_PIN_MS);
-    return {
-      status: { in: [...HIGHLIGHT_TERMINAL_JOB_STATUSES] },
-      AND: [
-        { OR: [{ clipsExpireAt: { lte: cutoffs.now } }, ...fallback] },
-        {
-          OR: [
-            {
-              publications: {
-                none: { status: { in: [...HIGHLIGHT_PINNING_PUBLICATION_STATUSES] } },
-              },
-            },
-            { clipsExpireAt: { lte: pinEnded } },
-          ],
-        },
-      ],
     };
   }
 }

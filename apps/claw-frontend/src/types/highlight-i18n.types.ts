@@ -34,7 +34,6 @@ export type HighlightsLocaleTranslation = {
     untitled: string;
     clipsReady: string;
     spent: string;
-    clipsDeletedOn: string;
     deleteTitle: string;
     deleteDescription: string;
     deleted: string;
@@ -46,6 +45,22 @@ export type HighlightsLocaleTranslation = {
     howItWorks: string;
   };
   gate: { featureOff: string; planBlocked: string; planLink: string };
+  /** How long a job's results can be downloaded, and what happens after (ADR-249). */
+  retention: {
+    /** `{count}` hours: said before paying and while the job runs. */
+    notice: PluralForms;
+    deadlineTitle: string;
+    deadline: string;
+    lessThanMinute: string;
+    afterDeadline: string;
+    uploadsStop: string;
+    expiredTitle: string;
+    expiredBody: string;
+    listDeadline: string;
+    listExpired: string;
+    /** Under the shared "what you made stays here" notice, which says nothing about time. */
+    gateNote: string;
+  };
   wizard: {
     title: string;
     description: string;
@@ -193,7 +208,6 @@ export type HighlightsLocaleTranslation = {
     title: string;
     emptyRunning: string;
     empty: string;
-    expired: string;
     loading: string;
     error: string;
     sortLabel: string;
@@ -353,7 +367,8 @@ export type HighlightsLocaleTranslation = {
     diskBudgetMib: string;
     minFreeDiskMib: string;
     sourceRetentionHours: string;
-    clipRetentionDays: string;
+    resultRetentionHours: string;
+    jobsOutliveResults: string;
     jobRetentionDays: string;
     jobMaxRunHours: string;
     youtubeDailyInsertCap: string;

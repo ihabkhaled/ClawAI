@@ -39,7 +39,7 @@ src/app/
     admin/plugins/page.tsx
     settings/page.tsx
   layout.tsx           # Root layout (Providers wrapper)
-  page.tsx             # Root redirect to /dashboard or /login
+  (marketing)/         # Public pages, including `/`
   providers.tsx        # QueryClient, ThemeProvider, LocaleProvider, Toaster
   globals.css          # Global styles and CSS variables
 ```
@@ -50,10 +50,10 @@ src/app/
 
 ### Authentication
 
-| Route    | Page  | Controller Hook | Purpose                           | Auth Required |
-| -------- | ----- | --------------- | --------------------------------- | ------------- |
-| `/`      | Root  | None            | Redirects to /dashboard or /login | No            |
-| `/login` | Login | `useLogin`      | Email/password authentication     | No            |
+| Route    | Page  | Controller Hook | Purpose                       | Auth Required |
+| -------- | ----- | --------------- | ----------------------------- | ------------- |
+| `/`      | Home  | None            | Public marketing home page    | No            |
+| `/login` | Login | `useLogin`      | Email/password authentication | No            |
 
 ### Portal (Authenticated)
 
@@ -122,7 +122,36 @@ This hook is called by the portal layout (`src/app/(portal)/layout.tsx`) to prot
 2. `useLogin` hook calls `authRepository.login()`
 3. Backend returns `{ accessToken, refreshToken, user }`
 4. `useAuthStore.setAuth()` persists to localStorage
-5. Redirect to `/dashboard`
+5. Redirect to the `returnTo` address, or to `/chat`. A `returnTo` of `/dashboard` becomes `/chat` for an account
+   without `VIEW_DASHBOARD`
+
+### Route Permission Gate
+
+`ROUTE_PERMISSIONS` (`constants/route-permissions.constants.ts`) maps a path prefix to a permission and/or a plan
+feature. `PortalContent` asks `useRoutePermissionGuard` and draws the page, a spinner while the answer is not
+known yet, or a refusal. It never redirects. The path is compared without its language (`/ar/logs` is `/logs`).
+Administrators pass every entry. This shapes the interface only: each service enforces access itself.
+
+| The refusal is because                                                       | The page shows                                                                                         |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| only the plan lacks the feature (Compare, the nine chat labs, plugins)       | `PlanLockedOffer`: "{feature} is locked on your plan", "Your plan does not include it", the plans link |
+| the role lacks the permission (also when the plan lacks the feature as well) | `AccessDenied`: the permission message and the way back home                                           |
+| the plan could not be read                                                   | `AccessDenied`: no claim about the plan                                                                |
+
+Nothing in the product may lead an account into a refusal:
+
+| Source of a link                                        | Rule                                                             |
+| ------------------------------------------------------- | ---------------------------------------------------------------- |
+| Sidebar, mobile drawer, bottom bar, breadcrumbs         | filtered by the same table                                       |
+| "Back" buttons on refused or unavailable pages          | `useHomeDestination()`: dashboard with `VIEW_DASHBOARD`, or Chat |
+| `returnTo` after sign-in                                | `resolveRouteForUser()`: the same rule, in the same language     |
+| Dashboard shortcuts, Memory and Context links from chat | `useCanOpenRoute()`: not drawn when refused                      |
+| PWA shortcuts and start address                         | only pages the seeded `USER` role opens                          |
+| Product tours                                           | not offered or listed on a refused page                          |
+
+The seeded `USER` role does not hold `VIEW_DASHBOARD`; Chat is its home. The gate was silently off on every
+`/<language>/` address from 2026-07-26 to 2026-12-01 because it compared the prefixed path.
+`constants/__tests__/ordinary-user-navigation.test.tsx` and `tests/e2e/route-gate.spec.ts` keep it on.
 
 ### Token Refresh
 

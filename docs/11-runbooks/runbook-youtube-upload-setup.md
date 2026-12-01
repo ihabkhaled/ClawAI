@@ -101,21 +101,22 @@ Needed to remove the warning and the 100-user limit. Not needed for your own tes
 
 ## When something goes wrong
 
-| What you see                                                        | Cause and fix                                                                                                          |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Google page `redirect_uri_mismatch`                                 | The address in the console differs from the one on the admin screen. Copy it from the screen.                          |
-| Google page `access_blocked` / `access_denied` in Testing           | The account is not in **Test users**.                                                                                  |
-| Connect says upload is not set up; log `reason=invalid_client`      | Wrong client ID or secret. Save both again.                                                                            |
-| Connect says upload is not set up; log `reason=accessNotConfigured` | YouTube Data API v3 is not enabled (step 2).                                                                           |
-| "This Google account has no YouTube channel"                        | Create a channel on that account, or pick another account.                                                             |
-| Connect refused for a missing permission                            | The user unticked a permission. Connect again and allow both.                                                          |
-| Every channel asks to reconnect after a week                        | The app is still in **Testing**.                                                                                       |
-| Every channel asks to reconnect after you changed the client ID     | Expected: old connections belong to the old client.                                                                    |
-| Uploads sit in "waiting" with a daily limit                         | The platform or user cap, or Google's quota. They start again after midnight Pacific; unstarted ones expire in 7 days. |
-| Upload ends "outcome unknown"                                       | YouTube may have the video. The user checks YouTube Studio. Never re-queue it by hand.                                 |
+| What you see                                                        | Cause and fix                                                                                                                                                   |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Google page `redirect_uri_mismatch`                                 | The address in the console differs from the one on the admin screen. Copy it from the screen.                                                                   |
+| Google page `access_blocked` / `access_denied` in Testing           | The account is not in **Test users**.                                                                                                                           |
+| Connect says upload is not set up; log `reason=invalid_client`      | Wrong client ID or secret. Save both again.                                                                                                                     |
+| Connect says upload is not set up; log `reason=accessNotConfigured` | YouTube Data API v3 is not enabled (step 2).                                                                                                                    |
+| "This Google account has no YouTube channel"                        | Create a channel on that account, or pick another account.                                                                                                      |
+| Connect refused for a missing permission                            | The user unticked a permission. Connect again and allow both.                                                                                                   |
+| Every channel asks to reconnect after a week                        | The app is still in **Testing**.                                                                                                                                |
+| Every channel asks to reconnect after you changed the client ID     | Expected: old connections belong to the old client.                                                                                                             |
+| Uploads sit in "waiting" with a daily limit                         | The platform or user cap, or Google's quota. They start again after midnight Pacific, but only while the job's results live (2 hours, ADR-249); then they fail. |
+| Upload ends "outcome unknown"                                       | YouTube may have the video. The user checks YouTube Studio. Never re-queue it by hand.                                                                          |
 
 **Switch it off:** turn off **Use this app** or **Allow YouTube uploads**, or turn on **Emergency stop**. Waiting
-uploads are held for up to 7 days. Users can still disconnect their channels and cancel uploads.
+uploads are held, and fail when their job's download time ends (ADR-249). Users can still disconnect their channels
+and cancel uploads.
 
 ## Rehearsing without Google
 

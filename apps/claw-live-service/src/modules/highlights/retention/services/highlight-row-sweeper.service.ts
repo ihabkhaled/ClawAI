@@ -27,9 +27,9 @@ import { HighlightJobPurgeService } from './highlight-job-purge.service';
 import { HighlightSweepRunnerService } from './highlight-sweep-runner.service';
 
 /**
- * The rows and the clip volume (LIVE_ROLE api and all): clips past 7 days, jobs past 90, deletions
- * nobody finished, old sign-in states and upload counters, and clip directories of deleted jobs.
- * Expired pauses are failed by the engine, not here.
+ * The rows and the clip volume (LIVE_ROLE api and all): files of deleted clips, jobs past 90 days,
+ * deletions nobody finished, old sign-in states and upload counters, and clip directories of
+ * deleted jobs. Expired results are HighlightResultWipeService's, expired pauses the engine's.
  */
 @Injectable()
 export class HighlightRowSweeperService implements OnModuleInit, OnModuleDestroy {
@@ -63,10 +63,6 @@ export class HighlightRowSweeperService implements OnModuleInit, OnModuleDestroy
     try {
       const cutoffs = await this.runner.cutoffs(now);
       return await this.runner.runLocked(HIGHLIGHT_ROW_SWEEP_LOCK_KEY, [
-        {
-          name: 'expired clips',
-          run: () => this.repository.expireClips(cutoffs, HIGHLIGHT_SWEEP_BATCH),
-        },
         { name: 'clip files', run: () => this.removeClipFiles(cutoffs) },
         { name: 'old jobs', run: () => this.purgeOldJobs(cutoffs) },
         { name: 'unfinished deletions', run: () => this.finishDeletions(now) },

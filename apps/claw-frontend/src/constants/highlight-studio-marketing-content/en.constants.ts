@@ -11,7 +11,7 @@ import type { HighlightStudioMarketingDictionary } from '@/types/highlight-studi
  * models judge the strongest moments with web research about the topic; up to 30 clips, kinds of
  * moments, portrait,
  * landscape or both; a title, a description and one line of comma-separated tags per clip in the
- * chosen language, with copy buttons and downloads; clips kept 7 days; priced per source minute, per
+ * chosen language, with copy buttons and downloads; results downloadable for 2 hours, then deleted (ADR-249); priced per source minute, per
  * rendered clip version and for model use, with an estimate (or "ClawAI covers it") before the
  * start, a pause at the approved cap and the real wallet charge on the job page; ClawAI pays the
  * model calls of a Free video from its own daily budget. A clip whose shape differs from the source
@@ -144,8 +144,8 @@ export const EN_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
       body: 'Private videos cannot be read, and a platform can refuse a server even for a public video. ClawAI checks the link and tells you before anything starts.',
     },
     {
-      title: 'Clips are kept for 7 days',
-      body: 'Download the clips you want to keep: they are deleted after 7 days. The copy of the source video is deleted from our servers soon after the job ends.',
+      title: 'Download within 2 hours',
+      body: 'Your clips, thumbnails, captions, titles, descriptions and tags can be downloaded for 2 hours after the job finishes. Then they are permanently deleted, and getting them again means a new job that you pay for again. The copy of the source video is deleted from our servers by then too.',
     },
     {
       title: 'Long videos take time',
@@ -202,9 +202,9 @@ export const EN_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
         'You need the right to use it. Being able to paste a link does not give you the right to reuse a video, so use only videos you own or have permission to use.',
     },
     {
-      question: 'How long are my clips kept?',
+      question: 'How long can I download my clips?',
       answer:
-        'For 7 days. Download the ones you want to keep before then. The copy of the source video is deleted from our servers soon after the job ends.',
+        'For 2 hours after the job finishes. Then the clips and their text are permanently deleted, and to get them again you start a new job and pay again. On the Free plan, a new job also uses one of your monthly jobs. The copy of the source video is deleted from our servers within the same time.',
     },
     {
       question: 'How much does it cost?',

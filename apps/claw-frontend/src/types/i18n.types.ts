@@ -108,6 +108,7 @@ export type TranslationDictionary = {
     accessDeniedTitle: string;
     accessDeniedBody: string;
     backToDashboard: string;
+    backToChat: string;
     brandName: string;
     brandTagline: string;
     brandVersion: string;
@@ -7969,7 +7970,7 @@ export type NotificationsLocaleTranslation = {
     THREAD_CHANGE_DECLINED: NotificationKindTranslation;
     MCP_SERVER_APPROVED: NotificationKindTranslation;
     MCP_SERVER_REJECTED: NotificationKindTranslation;
-    HIGHLIGHTS_READY: NotificationKindTranslation;
+    HIGHLIGHTS_READY: NotificationKindTranslation & { deadlineBody: string };
     HIGHLIGHTS_FAILED: NotificationKindTranslation;
     YOUTUBE_REAUTH_REQUIRED: NotificationKindTranslation;
   };

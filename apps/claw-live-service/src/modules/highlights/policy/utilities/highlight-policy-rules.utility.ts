@@ -1,9 +1,11 @@
-import type { HighlightPlanPolicy, HighlightPolicyConfig } from '@claw/shared-types';
+import type { HighlightPlanPolicy, HighlightPolicySettings } from '@claw/shared-types';
 
 import {
   HIGHLIGHT_ADMIN_PLAN_SLUG,
   HIGHLIGHT_FREE_PLAN_SLUG,
+  HIGHLIGHT_HOURS_PER_DAY,
 } from '../../contracts/constants/highlight-policy.constants';
+import { highlightResultRetentionHours } from '../../contracts/utilities/highlight-result-retention.utility';
 import type { HighlightPolicyRuleIssue } from '../types/highlight-policy.types';
 
 function issue(path: (string | number)[], message: string): HighlightPolicyRuleIssue {
@@ -20,7 +22,7 @@ function planIssues(slug: string, plan: HighlightPlanPolicy): HighlightPolicyRul
   return issues;
 }
 
-function orderIssues(config: HighlightPolicyConfig): HighlightPolicyRuleIssue[] {
+function orderIssues(config: HighlightPolicySettings): HighlightPolicyRuleIssue[] {
   const rules: [boolean, string, string][] = [
     [config.minClipMs <= config.defaultClipMinMs, 'defaultClipMinMs', 'is below minClipMs'],
     [
@@ -37,10 +39,11 @@ function orderIssues(config: HighlightPolicyConfig): HighlightPolicyRuleIssue[] 
     [config.minPickedModels <= config.maxPickedModels, 'maxPickedModels', 'is below the minimum'],
     [config.minVisionModels <= config.minPickedModels, 'minVisionModels', 'is above the picks'],
     [config.minJudgeModels <= config.minPickedModels, 'minJudgeModels', 'is above the picks'],
+    // A job row must outlive the results people may still download.
     [
-      config.clipRetentionDays <= config.jobRetentionDays,
+      highlightResultRetentionHours(config) <= config.jobRetentionDays * HIGHLIGHT_HOURS_PER_DAY,
       'jobRetentionDays',
-      'is shorter than the clip retention',
+      'is shorter than the result retention',
     ],
   ];
   return rules.filter(([holds]) => !holds).map(([, path, message]) => issue([path], message));
@@ -48,7 +51,7 @@ function orderIssues(config: HighlightPolicyConfig): HighlightPolicyRuleIssue[] 
 
 /** The rules that need more than one field. */
 export function highlightPolicyRuleIssues(
-  config: HighlightPolicyConfig,
+  config: HighlightPolicySettings,
 ): HighlightPolicyRuleIssue[] {
   const issues = orderIssues(config);
   if (!Object.keys(config.plans).includes(HIGHLIGHT_ADMIN_PLAN_SLUG)) {

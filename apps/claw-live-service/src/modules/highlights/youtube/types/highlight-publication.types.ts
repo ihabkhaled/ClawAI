@@ -33,6 +33,12 @@ export type HighlightUploadRow = Prisma.HighlightPublicationGetPayload<{
 
 export type HighlightPublishSource = HighlightPublishClipRow['job'];
 
+/** Where a job's video came from: all that says whether it is a YouTube link. */
+export type HighlightSourceAddress = Pick<
+  HighlightPublishSource,
+  'platform' | 'watchUrl' | 'sourceUrl'
+>;
+
 /** One clip with the finished file that would be uploaded. */
 export type HighlightPublishTarget = {
   clip: HighlightPublishClipRow;

@@ -5,13 +5,22 @@ import {
   type HighlightJobListResponse,
 } from '@claw/shared-types';
 
-import { HIGHLIGHT_WALLET_CHARGE_PORT } from '../../contracts/constants/highlight-tokens.constants';
+import {
+  HIGHLIGHT_POLICY_PORT,
+  HIGHLIGHT_WALLET_CHARGE_PORT,
+} from '../../contracts/constants/highlight-tokens.constants';
+import { HIGHLIGHT_MS_PER_HOUR } from '../../contracts/constants/highlight-policy.constants';
+import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
+import { highlightResultRetentionHours } from '../../contracts/utilities/highlight-result-retention.utility';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { HighlightWalletChargePort } from '../../contracts/ports/highlight-wallet-charge.port';
 import type { HighlightWalletJob } from '../../contracts/types/highlight-wallet.types';
 import type { JobViewPort } from '../../contracts/ports/highlight-job-view.port';
 import { HighlightJobRepository } from '../repositories/highlight-job.repository';
-import type { HighlightListPosition } from '../types/highlight-job-records.types';
+import type {
+  HighlightJobDetailRow,
+  HighlightListPosition,
+} from '../types/highlight-job-records.types';
 import type { HighlightJobListQuery } from '../types/highlight-job-requests.types';
 import {
   decodeHighlightCursor,
@@ -36,6 +45,9 @@ export class HighlightJobViewService implements JobViewPort {
     @Optional()
     @Inject(HIGHLIGHT_WALLET_CHARGE_PORT)
     private readonly wallet?: HighlightWalletChargePort,
+    @Optional()
+    @Inject(HIGHLIGHT_POLICY_PORT)
+    private readonly policy?: HighlightPolicyPort,
   ) {}
 
   async list(userId: string, query: HighlightJobListQuery): Promise<HighlightJobListResponse> {
@@ -65,7 +77,29 @@ export class HighlightJobViewService implements JobViewPort {
       this.walletCharges(userId, [row]),
     ]);
     const walletChargeMicroUsd = charges.get(row.id) ?? null;
-    return toHighlightJobDetail(row, { rightsAttested, youtubeUpload, walletChargeMicroUsd });
+    return toHighlightJobDetail(row, {
+      rightsAttested,
+      youtubeUpload,
+      walletChargeMicroUsd,
+      resultRetentionHours: await this.retentionHours(row),
+    });
+  }
+
+  /**
+   * A finished job says what it was really given (a job that ended before ADR-249 keeps its
+   * days); a running one, what its pinned policy version will give it.
+   */
+  private async retentionHours(job: HighlightJobDetailRow): Promise<number> {
+    if (job.finishedAt !== null && job.clipsExpireAt !== null) {
+      const kept = job.clipsExpireAt.getTime() - job.finishedAt.getTime();
+      return Math.round(kept / HIGHLIGHT_MS_PER_HOUR);
+    }
+    try {
+      const pinned = await this.policy?.byVersion(job.policyVersion);
+      return highlightResultRetentionHours(pinned?.config ?? null);
+    } catch {
+      return highlightResultRetentionHours(null);
+    }
   }
 
   /** A figure that cannot be read never fails a read of the job: the view says it is unknown. */

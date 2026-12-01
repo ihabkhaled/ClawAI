@@ -10,12 +10,17 @@ import { PageHeader } from '@/components/common/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { ROUTES } from '@/constants';
 import { useRecipeRunDetailPage } from '@/hooks/agent/use-recipe-run-detail-page';
+import { useCanOpenRoute } from '@/hooks/auth/use-can-open-route';
 import { useTranslation } from '@/lib/i18n';
 import { resolveStepBadgeVariant } from '@/utilities/recipe-step-badge.utility';
 
 export default function RecipeRunDetailPage(): ReactElement {
   const { t } = useTranslation();
+  const canOpen = useCanOpenRoute();
+  // The recipe list needs more than the Agent itself: without it, back means the Agent page.
+  const backHref = canOpen(ROUTES.AGENT_RECIPES) ? ROUTES.AGENT_RECIPES : ROUTES.AGENT;
   const params = useParams<{ runId: string }>();
   const runId = typeof params.runId === 'string' ? params.runId : null;
   const { run, isLoading, isError, error, handleCancel, isCancelling } =
@@ -58,7 +63,7 @@ export default function RecipeRunDetailPage(): ReactElement {
         description={`${t('agent.runStatus')}: ${run.status}`}
         actions={
           <Link
-            href="/agent/recipes"
+            href={backHref}
             className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-xs"
           >
             <ArrowLeft className="size-3" />

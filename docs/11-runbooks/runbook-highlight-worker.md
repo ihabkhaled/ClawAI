@@ -19,7 +19,7 @@ the variable never runs the Highlight engine inside the API process. An unknown 
 with exit 64 (`apps/claw-live-service/docker-entrypoint.prod.sh`; the app's config refuses it too).
 
 Mount points: `/var/lib/claw-highlights/work` (sources, audio, frames while a job runs) and
-`/var/lib/claw-highlights/clips` (finished clips for the retention days). The image creates both
+`/var/lib/claw-highlights/clips` (finished clips for 2 hours after their job ends, ADR-249). The image creates both
 directories owned by `nestjs` (uid 1001), so a NEW named volume starts owned by the non-root user.
 
 ### The worker's box (`docker/docker-compose.prod.services.yml`)
@@ -317,7 +317,8 @@ Both volumes are plain Docker local volumes on the host disk: **no size quota**,
 does not enforce one. The bounds are designed in the application (the policy's disk budget, admission
 before a job starts, the download watchdog, the sweeper); confirm they are built and enabled before raising
 limits. A hard cap needs a dedicated filesystem for `/var/lib/docker/volumes/claw_highlight-*`. Never delete
-`highlight-clips-data` by hand while clips are inside their retention: they are user data. `claw.sh
+`highlight-clips-data` by hand while clips are inside their download time: they are user data (the API wipes them
+itself within about 30 s of the deadline). `claw.sh
 reset:credentials` DOES remove both volumes (`claw_highlight-work-data`, `claw_highlight-clips-data`) along
 with `claw_pg-live-data`: the rows that own the files live in that database, so without it the files are
 orphans nobody can reach. Outside that command, files without rows are the sweeper's job.

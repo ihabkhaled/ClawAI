@@ -30,7 +30,6 @@ export const featureAccessAr: FeatureAccessTranslation = {
     keepDescription: 'ما أنشأته من قبل يبقى هنا: يمكنك فتحه وتنزيله وإلغاء نشره وحذفه.',
     pageTitle: 'هذه الصفحة غير متاحة',
     pageDescription: '{feature} غير متاحة لهذا الحساب.',
-    back: 'العودة إلى لوحة التحكم',
   },
   unknown: {
     title: 'تعذّر التحقق من صلاحيتك',

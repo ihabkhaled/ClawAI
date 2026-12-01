@@ -1,6 +1,7 @@
 import { HighlightEstimatePrice } from '@/components/highlights/highlight-estimate-price';
 import { HighlightFramesNotice } from '@/components/highlights/highlight-frames-notice';
 import { HighlightNarratedNote } from '@/components/highlights/highlight-narrated-note';
+import { HighlightRetentionNotice } from '@/components/highlights/highlight-retention-notice';
 import { Button } from '@/components/ui/button';
 import type { HighlightWizardStepProps } from '@/types/highlight-component.types';
 import { highlightErrorMessageKey, highlightModelName } from '@/utilities/highlight-format.utility';
@@ -74,6 +75,10 @@ export function HighlightEstimateCard({ wizard }: HighlightWizardStepProps): Rea
         <p role="alert" className="text-destructive text-sm">
           {start.error}
         </p>
+      )}
+      {/* Said before the button that spends: the results do not last (ADR-249). */}
+      {estimate === null ? null : (
+        <HighlightRetentionNotice hours={estimate.resultRetentionHours} t={t} locale={locale} />
       )}
       <Button
         className="touch:min-h-11 self-start"

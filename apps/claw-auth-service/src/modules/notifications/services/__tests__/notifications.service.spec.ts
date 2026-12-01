@@ -8,7 +8,7 @@ const recipient = {
   id: 'user-1',
   email: 'owner@example.test',
   firstName: 'Ada',
-  languagePreference: UserLanguagePreference.FR,
+  languagePreference: UserLanguagePreference.FR as UserLanguagePreference,
   isActive: true,
   isEmailVerified: true,
 };
@@ -76,8 +76,41 @@ describe('NotificationsService.receive', () => {
       AuthEmailKind.THREAD_PUBLISHED,
       'My Thread',
       '/threads/my-slug',
+      null,
     );
   });
+
+  it.each([
+    [UserLanguagePreference.EN, 'Dec 1, 2026, 2:05 PM UTC'],
+    [UserLanguagePreference.DE, '01.12.2026, 14:05 UTC'],
+  ])('tells a %s reader until when the highlights can be downloaded', async (language, text) => {
+    const { service, email } = build({ recipient: { ...recipient, languagePreference: language } });
+
+    await service.receive({
+      ...request,
+      dedupeKey: 'hl:job1:finished',
+      kind: UserNotificationKind.HIGHLIGHTS_READY,
+      link: '/highlights/job1',
+      params: { readyCount: '2', availableUntil: '2026-12-01T14:05:00.000Z' },
+    });
+
+    expect(email.sendThreadNotification.mock.calls[0]?.[4]).toBe(text);
+  });
+
+  it.each([{}, { availableUntil: 'soon' }, { availableUntil: '' }])(
+    'sends no time it cannot read: %j',
+    async (extra) => {
+      const { service, email } = build();
+
+      await service.receive({
+        ...request,
+        kind: UserNotificationKind.HIGHLIGHTS_READY,
+        params: { readyCount: '2', ...extra },
+      });
+
+      expect(email.sendThreadNotification.mock.calls[0]?.[4]).toBeNull();
+    },
+  );
 
   it('does not email again for a redelivered event', async () => {
     const { service, email } = build({ created: false });

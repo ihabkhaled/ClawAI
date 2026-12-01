@@ -2,6 +2,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { TOUR_OFFER_DELAY_MS } from '@/constants/tour.constants';
+import { useRoutePermissionGuard } from '@/hooks/auth/use-route-permission-guard';
 import { useAvailableTours } from '@/hooks/tour/use-available-tours';
 import { useTourStore } from '@/stores/tour.store';
 import type { TourDefinition, TourOfferController } from '@/types/tour.types';
@@ -22,6 +23,8 @@ export function useTourOffer(): TourOfferController {
   const setOffersDisabled = useTourStore((state) => state.setOffersDisabled);
   const [isReady, setIsReady] = useState(false);
   const tours = useAvailableTours();
+  // A refused page shows "Access denied", so there is nothing for a tour to point at.
+  const { allowed } = useRoutePermissionGuard();
 
   useEffect(() => {
     setIsReady(false);
@@ -38,7 +41,8 @@ export function useTourOffer(): TourOfferController {
       progress.dismissedOffers[tour.id] !== true,
   );
 
-  const offered = isReady && activeTourId === null && candidate !== undefined ? candidate : null;
+  const offered =
+    allowed && isReady && activeTourId === null && candidate !== undefined ? candidate : null;
   return {
     offeredTourId: offered?.id ?? null,
     accept: () => {

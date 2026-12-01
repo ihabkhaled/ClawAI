@@ -81,6 +81,8 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       HIGHLIGHTS_READY: {
         title: 'Your highlight clips are ready',
         body: 'Open Highlight Studio to preview and download them.',
+        deadlineBody:
+          'Download them before {availableUntil}. After that they are permanently deleted, and getting them again means paying again.',
       },
       HIGHLIGHTS_FAILED: {
         title: 'Your highlight job made no clips',
@@ -177,6 +179,8 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       HIGHLIGHTS_READY: {
         title: 'مقاطعك المميزة جاهزة',
         body: 'افتح Highlight Studio لمعاينتها وتنزيلها.',
+        deadlineBody:
+          'نزّلها قبل {availableUntil}. بعد ذلك تُحذف نهائيًا، والحصول عليها من جديد يعني الدفع مرة أخرى.',
       },
       HIGHLIGHTS_FAILED: {
         title: 'لم تُنتج مهمتك أي مقطع',
@@ -273,6 +277,8 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       HIGHLIGHTS_READY: {
         title: 'Vos clips marquants sont prêts',
         body: 'Ouvrez Highlight Studio pour les prévisualiser et les télécharger.',
+        deadlineBody:
+          'Téléchargez-les avant le {availableUntil}. Ensuite ils sont supprimés définitivement ; les obtenir à nouveau se paie à nouveau.',
       },
       HIGHLIGHTS_FAILED: {
         title: 'Votre tâche n’a produit aucun clip',
@@ -371,6 +377,8 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       HIGHLIGHTS_READY: {
         title: 'Le tue clip migliori sono pronte',
         body: 'Apri Highlight Studio per vederle in anteprima e scaricarle.',
+        deadlineBody:
+          'Scaricale prima del {availableUntil}. Dopo vengono eliminate per sempre e riaverle significa pagare di nuovo.',
       },
       HIGHLIGHTS_FAILED: {
         title: 'Il tuo lavoro non ha prodotto clip',
@@ -469,6 +477,8 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       HIGHLIGHTS_READY: {
         title: 'Ihre Highlight-Clips sind fertig',
         body: 'Öffnen Sie Highlight Studio, um sie anzusehen und herunterzuladen.',
+        deadlineBody:
+          'Laden Sie sie bis {availableUntil} herunter. Danach werden sie endgültig gelöscht; sie erneut zu erhalten, kostet erneut.',
       },
       HIGHLIGHTS_FAILED: {
         title: 'Ihr Highlight-Auftrag hat keine Clips erzeugt',
@@ -568,6 +578,8 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       HIGHLIGHTS_READY: {
         title: 'Tus clips destacados están listos',
         body: 'Abre Highlight Studio para verlos y descargarlos.',
+        deadlineBody:
+          'Descárgalos antes del {availableUntil}. Después se borran para siempre y volver a tenerlos supone pagar de nuevo.',
       },
       HIGHLIGHTS_FAILED: {
         title: 'Tu trabajo de clips no generó ningún clip',
@@ -665,6 +677,8 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       HIGHLIGHTS_READY: {
         title: 'Os seus clipes em destaque estão prontos',
         body: 'Abra o Highlight Studio para os pré-visualizar e transferir.',
+        deadlineBody:
+          'Transfira-os antes de {availableUntil}. Depois são eliminados definitivamente e voltar a tê-los implica pagar de novo.',
       },
       HIGHLIGHTS_FAILED: {
         title: 'A sua tarefa não produziu clipes',
@@ -763,6 +777,8 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       HIGHLIGHTS_READY: {
         title: 'Ваши клипы-хайлайты готовы',
         body: 'Откройте Highlight Studio, чтобы просмотреть и скачать их.',
+        deadlineBody:
+          'Скачайте их до {availableUntil}. Затем они будут удалены навсегда, а чтобы получить их снова, придётся платить снова.',
       },
       HIGHLIGHTS_FAILED: {
         title: 'Ваша задача не создала ни одного клипа',
@@ -860,6 +876,7 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       HIGHLIGHTS_READY: {
         title: '你的精彩片段已准备好',
         body: '打开 Highlight Studio 即可预览和下载。',
+        deadlineBody: '请在 {availableUntil} 之前下载。之后会被永久删除，想再次获得需要重新付费。',
       },
       HIGHLIGHTS_FAILED: {
         title: '你的任务没有生成任何片段',
@@ -956,6 +973,8 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       HIGHLIGHTS_READY: {
         title: 'ハイライトクリップの準備ができました',
         body: 'Highlight Studio を開いてプレビューとダウンロードができます。',
+        deadlineBody:
+          '{availableUntil} までにダウンロードしてください。その後は完全に削除され、再び入手するには再度の支払いが必要です。',
       },
       HIGHLIGHTS_FAILED: {
         title: 'ハイライトのジョブでクリップが作成されませんでした',
@@ -1052,6 +1071,8 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       HIGHLIGHTS_READY: {
         title: 'आपके हाइलाइट क्लिप तैयार हैं',
         body: 'उन्हें देखने और डाउनलोड करने के लिए Highlight Studio खोलें।',
+        deadlineBody:
+          '{availableUntil} से पहले इन्हें डाउनलोड करें। उसके बाद ये हमेशा के लिए हटा दिए जाते हैं, और दोबारा पाने के लिए फिर भुगतान करना होगा।',
       },
       HIGHLIGHTS_FAILED: {
         title: 'आपके हाइलाइट काम से कोई क्लिप नहीं बना',
@@ -1147,6 +1168,8 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       HIGHLIGHTS_READY: {
         title: 'คลิปไฮไลต์ของคุณพร้อมแล้ว',
         body: 'เปิด Highlight Studio เพื่อดูตัวอย่างและดาวน์โหลด',
+        deadlineBody:
+          'ดาวน์โหลดก่อน {availableUntil} หลังจากนั้นจะถูกลบอย่างถาวร และหากต้องการอีกครั้งต้องชำระเงินใหม่',
       },
       HIGHLIGHTS_FAILED: {
         title: 'งานไฮไลต์ของคุณไม่ได้สร้างคลิปใดเลย',
@@ -1243,6 +1266,8 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       HIGHLIGHTS_READY: {
         title: 'کلیپ‌های برجسته شما آماده است',
         body: 'برای پیش‌نمایش و دانلود، Highlight Studio را باز کنید.',
+        deadlineBody:
+          'پیش از {availableUntil} دانلودشان کنید. پس از آن برای همیشه حذف می‌شوند و داشتن دوباره‌شان یعنی پرداخت دوباره.',
       },
       HIGHLIGHTS_FAILED: {
         title: 'کار کلیپ‌سازی شما هیچ کلیپی نساخت',

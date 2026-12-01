@@ -22,7 +22,6 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: 'New chat', short_name: 'Chat', url: '/chat' },
-      { name: 'Models', short_name: 'Models', url: '/models' },
       { name: 'Files', short_name: 'Files', url: '/files' },
     ],
   };

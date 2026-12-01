@@ -15,7 +15,17 @@ export function HighlightAccessNotice({
   t,
 }: HighlightAccessNoticeProps): ReactElement | null {
   if (!access.canCreate || access.isUnknown) {
-    return <FeatureGateNotice access={access} hasContent={hasContent} t={t} />;
+    return (
+      <>
+        <FeatureGateNotice access={access} hasContent={hasContent} t={t} />
+        {/* The shared notice says what was made stays; here it does only for a while (ADR-249). */}
+        {hasContent && !access.isUnknown ? (
+          <p className="text-muted-foreground text-start text-sm">
+            {t('highlights.retention.gateNote')}
+          </p>
+        ) : null}
+      </>
+    );
   }
   return config === null ? null : <HighlightGateNotice config={config} t={t} />;
 }

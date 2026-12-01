@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Checkbox } from '@/components/ui/checkbox';
 import { COMPOSER_CONTEXT_PACKS_MAX } from '@/constants/composer-context.constants';
 import { ROUTES } from '@/constants/routes.constants';
+import { useCanOpenRoute } from '@/hooks/auth/use-can-open-route';
 import { useTranslation } from '@/lib/i18n';
 import type { ComposerContextPackListProps } from '@/types/composer-context.types';
 
@@ -16,6 +17,7 @@ export function ComposerContextPackPicker({
   picker,
 }: ComposerContextPackListProps): React.ReactElement {
   const { t } = useTranslation();
+  const canOpen = useCanOpenRoute();
 
   return (
     <section className="flex flex-col gap-2">
@@ -60,9 +62,11 @@ export function ComposerContextPackPicker({
           {t('chat.composerContext.pickLimit', { value: String(COMPOSER_CONTEXT_PACKS_MAX) })}
         </p>
       ) : null}
-      <Link href={ROUTES.CONTEXT} className="text-primary text-xs underline underline-offset-2">
-        {t('chat.composerContext.pickManage')}
-      </Link>
+      {canOpen(ROUTES.CONTEXT) ? (
+        <Link href={ROUTES.CONTEXT} className="text-primary text-xs underline underline-offset-2">
+          {t('chat.composerContext.pickManage')}
+        </Link>
+      ) : null}
     </section>
   );
 }

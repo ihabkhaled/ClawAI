@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { ROUTES } from '@/constants/routes.constants';
+import { useCanOpenRoute } from '@/hooks/auth/use-can-open-route';
 import { useTranslation } from '@/lib/i18n';
 import type { ComposerContextDialogProps } from '@/types/composer-context.types';
 
@@ -24,6 +25,7 @@ export function ComposerMemoryView({
   onClose,
 }: ComposerContextDialogProps): React.ReactElement {
   const { t } = useTranslation();
+  const canOpen = useCanOpenRoute();
   const memories = view.bundle?.memories ?? [];
 
   return (
@@ -66,9 +68,11 @@ export function ComposerMemoryView({
             ))}
           </ul>
         ) : null}
-        <Link href={ROUTES.MEMORY} className="text-primary text-xs underline underline-offset-2">
-          {t('chat.composerContext.memoryManage')}
-        </Link>
+        {canOpen(ROUTES.MEMORY) ? (
+          <Link href={ROUTES.MEMORY} className="text-primary text-xs underline underline-offset-2">
+            {t('chat.composerContext.memoryManage')}
+          </Link>
+        ) : null}
       </DialogContent>
     </Dialog>
   );

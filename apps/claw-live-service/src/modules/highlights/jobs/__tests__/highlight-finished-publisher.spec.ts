@@ -20,6 +20,8 @@ function job(overrides: Partial<HighlightPendingFinishedJob> = {}): HighlightPen
     startedAt: new Date('2026-11-29T11:00:00Z'),
     finishedAt: NOW,
     finishedEventPendingAt: NOW,
+    clipsExpireAt: new Date('2026-11-29T14:00:00Z'),
+    resultsWipedAt: null,
     clips: [{ status: 'READY' }, { status: 'READY' }, { status: 'FAILED' }],
     ...overrides,
   } as HighlightPendingFinishedJob;
@@ -54,9 +56,19 @@ describe('HighlightFinishedDeliveryService', () => {
       userId: 'u1',
       kind: 'HIGHLIGHTS_READY',
       link: '/highlights/job1',
-      params: { readyCount: '2' },
+      // ADR-249: the "ready" notice states until when the results can be downloaded.
+      params: { readyCount: '2', availableUntil: '2026-11-29T14:00:00.000Z' },
     });
     expect(publications.enqueueForJob).toHaveBeenCalledWith('job1');
+  });
+
+  it('announces no "ready" and queues no upload once the download time is over', async () => {
+    const { service, publications, published } = delivery();
+    const late = new Date('2026-11-29T14:00:00Z');
+    await expect(service.deliver(job(), late)).resolves.toBe(true);
+    expect(published('highlight.job_finished')).toBeDefined();
+    expect(published('user.notification_requested')).toBeUndefined();
+    expect(publications.enqueueForJob).not.toHaveBeenCalled();
   });
 
   it('sends HIGHLIGHTS_FAILED only for FAILED, with no upload', async () => {

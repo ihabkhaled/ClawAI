@@ -41,17 +41,18 @@ const OTHER_PRODUCTS =
 
 /**
  * The numbers the page states, and the field of every locale that must carry each one: the
- * 3 to 5 models, the 30-clip ceiling and the 7 days clips are kept. A translation that drops or
- * changes one is a wrong claim, not a style choice.
+ * 3 to 5 models, the 30-clip ceiling and the 2 hours results can be downloaded (ADR-249). A
+ * translation that drops or changes one is a wrong claim, not a style choice.
  */
 const NUMBER_FACTS: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
   ['steps.1.title', ['3', '5']],
   ['steps.2.body', ['30']],
   ['analysis.2.body', ['3', '5']],
-  ['limits.2.title', ['7']],
+  ['limits.2.title', ['2']],
+  ['limits.2.body', ['2']],
   ['faq.2.answer', ['3', '5']],
   ['faq.3.answer', ['30']],
-  ['faq.7.answer', ['7']],
+  ['faq.7.answer', ['2']],
 ];
 
 /**
@@ -197,11 +198,18 @@ describe('Highlight Studio marketing content', () => {
     expect(content.faq.map((entry) => entry.question + entry.answer).join(' '), locale).toContain(
       'YouTube',
     );
-    for (const fact of ['9:16', '16:9', '30', '3', '7', 'NASA']) {
+    for (const fact of ['9:16', '16:9', '30', '3', '2', 'NASA']) {
       expect(all, `${locale} ${fact}`).toContain(fact);
     }
     expect(all, locale).not.toMatch(/[$€£]\s?\d/u);
     expect(all, locale).not.toMatch(OTHER_PRODUCTS);
+  });
+
+  it.each(LOCALES)('%s no longer says anything is kept for days', (locale) => {
+    const localized = flatten(HIGHLIGHT_STUDIO_MARKETING_CONTENT_BY_LOCALE[locale]);
+    for (const key of ['limits.2.title', 'limits.2.body', 'faq.7.question', 'faq.7.answer']) {
+      expect(hasStandaloneNumber(localized[key] ?? '', '7'), `${locale} ${key}`).toBe(false);
+    }
   });
 
   it.each(LOCALES)('%s states every number where English states it', (locale) => {

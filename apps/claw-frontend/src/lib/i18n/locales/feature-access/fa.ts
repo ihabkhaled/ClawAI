@@ -28,7 +28,6 @@ export const featureAccessFa: FeatureAccessTranslation = {
       'آنچه قبلاً ساخته‌اید همین‌جا می‌ماند: می‌توانید آن را باز، دانلود، لغو انتشار و حذف کنید.',
     pageTitle: 'این صفحه در دسترس نیست',
     pageDescription: '{feature} برای این حساب در دسترس نیست.',
-    back: 'بازگشت به داشبورد',
   },
   unknown: {
     title: 'بررسی دسترسی شما ممکن نشد',

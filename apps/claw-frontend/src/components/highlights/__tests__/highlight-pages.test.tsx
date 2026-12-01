@@ -51,7 +51,7 @@ vi.mock('@/repositories/highlights/highlight-youtube.repository', () => ({
 }));
 
 const FEATURE_OFF =
-  'New highlight work is paused right now. You can still open your jobs, download your clips and delete them.';
+  'New highlight work is paused right now. You can still open your jobs, download results whose download time has not ended, and delete jobs.';
 
 beforeEach(() => {
   vi.mocked(highlightRepository.getConfig).mockResolvedValue(highlightConfig());

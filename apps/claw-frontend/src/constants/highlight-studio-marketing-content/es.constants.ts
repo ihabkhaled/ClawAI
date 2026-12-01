@@ -129,8 +129,8 @@ export const ES_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
       body: 'Los videos privados no se pueden leer, y una plataforma puede rechazar a un servidor incluso con un video público. ClawAI comprueba el enlace y te avisa antes de empezar nada.',
     },
     {
-      title: 'Los clips se guardan 7 días',
-      body: 'Descarga los clips que quieras conservar: se eliminan a los 7 días. La copia del video original se borra de nuestros servidores poco después de que termine el trabajo.',
+      title: 'Descarga en un plazo de 2 horas',
+      body: 'Los clips, las miniaturas, los subtítulos, los títulos, las descripciones y las etiquetas se pueden descargar durante 2 horas desde que termina el trabajo. Después se borran para siempre, y volver a tenerlos supone un trabajo nuevo que pagas de nuevo. Para entonces la copia del video original también se ha borrado de nuestros servidores.',
     },
     {
       title: 'Los videos largos llevan tiempo',
@@ -187,9 +187,9 @@ export const ES_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
         'Necesitas tener derecho a usarlo. Poder pegar un enlace no te da derecho a reutilizar un video, así que usa solo videos que sean tuyos o que tengas permiso para usar.',
     },
     {
-      question: '¿Cuánto tiempo se guardan mis clips?',
+      question: '¿Cuánto tiempo puedo descargar mis clips?',
       answer:
-        '7 días. Descarga antes los que quieras conservar. La copia del video original se borra de nuestros servidores poco después de que termine el trabajo.',
+        'Durante 2 horas desde que termina el trabajo. Después los clips y sus textos se borran para siempre, y para volver a tenerlos inicias un trabajo nuevo y pagas de nuevo. En el plan Free, un trabajo nuevo además consume uno de tus trabajos mensuales. La copia del video original se borra de nuestros servidores en ese mismo plazo.',
     },
     {
       question: '¿Cuánto cuesta?',

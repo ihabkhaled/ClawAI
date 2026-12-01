@@ -85,9 +85,12 @@ export type HighlightWaveRequest = {
   phase: number;
 };
 
-export type HighlightJobExpiry = {
-  sourceExpiresAt: Date;
-  clipsExpireAt: Date;
+/** How long what a job leaves behind is kept, in hours. */
+export type HighlightJobRetention = {
+  /** The source copy, from the ACTIVE policy. */
+  sourceHours: number;
+  /** The results, from the policy version the job was started under (ADR-249). */
+  resultHours: number;
 };
 
 /** A stage run reduced to what progress needs. */

@@ -9,7 +9,7 @@ import {
   HIGHLIGHT_YOUTUBE_SOURCE_DOMAINS,
 } from '../constants/highlight-youtube-upload.constants';
 import type {
-  HighlightPublishSource,
+  HighlightSourceAddress,
   HighlightYoutubeText,
 } from '../types/highlight-publication.types';
 
@@ -67,7 +67,7 @@ function isYoutubeHost(value: string): boolean {
  * A YouTube-link source is never uploaded. The stored platform decides; the stored addresses are
  * checked too, so a source filed under another platform cannot slip through.
  */
-export function isHighlightYoutubeSource(source: HighlightPublishSource): boolean {
+export function isHighlightYoutubeSource(source: HighlightSourceAddress): boolean {
   return (
     source.platform === HIGHLIGHT_YOUTUBE_SOURCE_PLATFORM ||
     isYoutubeHost(source.watchUrl) ||

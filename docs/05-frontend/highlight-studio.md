@@ -42,6 +42,25 @@ Model, research and server text is rendered as text with a resolved direction, n
 "Best first" sorts by the server's rank, which follows the score (2026-11-30). Model names (the pick chips, "Judged
 by", each judge's vote and a refused pick) are shown without the catalog's `models/` prefix (`highlightModelName`).
 
+## How long results last (ADR-249)
+
+Owner rule: results can be downloaded for 2 hours after the job finishes, then they are deleted and must be generated
+and paid for again. The hours come from the server (`resultRetentionHours` on the estimate and the job); never write
+a number into the app's strings.
+
+- **Price step:** `HighlightRetentionNotice` sits above the Start button (`highlights.retention.notice`, plural).
+  A running job shows the same notice.
+- **Ended job:** `HighlightResultsPanel` shows the exact local deadline (with its time zone) and the time left,
+  rounded down (`utilities/highlight-deadline.utility.ts`). The job list rows show the same, or "Results deleted".
+- **Expired:** the panel explains what was deleted and links to a new job; the clip grid is not drawn.
+- **The browser never declares a deletion.** At its deadline `useHighlightResultsDeadline` reads the job again
+  (bounded, every 10 s) until the server says `resultsExpired`, so a wrong clock claims nothing. A download refused
+  with `HIGHLIGHT_RESULTS_EXPIRED` reloads the job too.
+- The status frame of the stream carries no deadline: an ending frame reloads the job.
+- **Bell:** `HIGHLIGHTS_READY` with `params.availableUntil` uses `deadlineBody` (local time); an older notice without
+  it keeps `body`.
+- Specs: `components/highlights/__tests__/highlight-results-deadline.test.tsx`.
+
 ## YouTube upload
 
 - Offered only when `youtubeUpload === AVAILABLE`, never for a YouTube link.

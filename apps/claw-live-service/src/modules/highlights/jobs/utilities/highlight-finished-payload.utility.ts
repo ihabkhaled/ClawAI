@@ -8,6 +8,7 @@ import {
 
 import { HighlightClipStatus, HighlightJobStatus } from '../../../../generated/prisma';
 import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
+import { isHighlightResultsExpired } from '../../contracts/utilities/highlight-result-retention.utility';
 import {
   HIGHLIGHT_JOB_LINK_PREFIX,
   HIGHLIGHT_NOTIFICATION_KEY_PREFIX,
@@ -46,18 +47,23 @@ export function toHighlightFinishedPayload(
 }
 
 /**
- * READY for a job with clips, FAILED only for a job that ended FAILED, nothing for a cancel. The
- * notification carries a count and no text; auth keeps (user, dedupeKey) unique, so a redelivery
- * notifies once.
+ * READY for a job with clips, FAILED only for a job that ended FAILED, nothing for a cancel, and
+ * no "ready" once the download time is over (a delivery retried too long: there is nothing left to
+ * download). The notification carries a count, the deadline and no text; auth keeps
+ * (user, dedupeKey) unique, so a redelivery notifies once.
  */
 export function toHighlightFinishedNotification(
   job: HighlightPendingFinishedJob,
+  now: Date,
 ): UserNotificationRequestedPayload | null {
   const failed = job.status === HighlightJobStatus.FAILED;
-  if (!failed && !highlightJobDelivered(job)) return null;
-  const params: HighlightNotificationParams = {
-    readyCount: failed ? '0' : String(clipsIn(job, HighlightClipStatus.READY)),
-  };
+  if (!failed && (!highlightJobDelivered(job) || isHighlightResultsExpired(job, now))) return null;
+  const params: HighlightNotificationParams = failed
+    ? { readyCount: '0' }
+    : {
+        readyCount: String(clipsIn(job, HighlightClipStatus.READY)),
+        ...(job.clipsExpireAt === null ? {} : { availableUntil: job.clipsExpireAt.toISOString() }),
+      };
   return {
     dedupeKey: `${HIGHLIGHT_NOTIFICATION_KEY_PREFIX}${job.id}${HIGHLIGHT_NOTIFICATION_KEY_SUFFIX}`,
     userId: job.userId,

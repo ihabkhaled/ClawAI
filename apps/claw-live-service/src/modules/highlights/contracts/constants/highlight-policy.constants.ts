@@ -16,3 +16,10 @@ export const HIGHLIGHT_YOUTUBE_SOURCE_PLATFORM = 'YOUTUBE';
  * both together, in all 13 languages.
  */
 export const HIGHLIGHT_RIGHTS_VERSION = 'highlight-rights-v1';
+/**
+ * Hours the results of a finished job can be downloaded before they are wiped (owner 2026-12-01,
+ * ADR-249). Used while a policy version carries no `resultRetentionHours`.
+ */
+export const HIGHLIGHT_DEFAULT_RESULT_RETENTION_HOURS = 2;
+export const HIGHLIGHT_MS_PER_HOUR = 3_600_000;
+export const HIGHLIGHT_HOURS_PER_DAY = 24;

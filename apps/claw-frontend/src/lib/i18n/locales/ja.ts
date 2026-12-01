@@ -123,6 +123,7 @@ export const ja: TranslationDictionary = {
     accessDeniedBody:
       'このページを表示する権限がありません。これが間違いであると思われる場合は、管理者にアクセスを許可するよう依頼してください。',
     backToDashboard: 'ダッシュボードに戻る',
+    backToChat: 'チャットに戻る',
     brandName: 'ClawAI',
     brandTagline: 'AI オーケストレーション',
     brandVersion: 'ClawAI v{version}',

@@ -6,6 +6,9 @@
   tags string in the user's language, always downloadable; optional upload to the user's own YouTube channel, never for
   a YouTube-link source.
 
+> **Amended 2026-12-01 by [ADR-249](adr-249-highlight-results-last-two-hours.md):** results are no longer kept for
+> 7 days. They can be downloaded for 2 hours after the job finishes, then they are wiped.
+
 ## Decision
 
 1. **Where it lives.** `claw-live-service/src/modules/highlights/`, tables `highlight_*` in `claw_live`, routes

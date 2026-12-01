@@ -17,7 +17,6 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     untitled: 'Video ohne Titel',
     clipsReady: '{ready} von {requested} Clips fertig',
     spent: '{amount} aus deinem Guthaben',
-    clipsDeletedOn: 'Clips werden am {date} gelöscht',
     deleteTitle: 'Diesen Auftrag löschen?',
     deleteDescription:
       'Clips und Dateien werden entfernt und lassen sich nicht wiederherstellen. Bereits zu YouTube hochgeladene Videos bleiben dort.',
@@ -30,10 +29,31 @@ export const highlightsDe: HighlightsLocaleTranslation = {
   },
   gate: {
     featureOff:
-      'Neue Highlight-Arbeiten sind gerade pausiert. Du kannst deine Aufträge weiterhin öffnen, Clips herunterladen und löschen.',
+      'Neue Highlight-Aufträge sind gerade pausiert. Sie können weiterhin Ihre Aufträge öffnen, Ergebnisse herunterladen, deren Downloadzeit noch läuft, und Aufträge löschen.',
     planBlocked:
-      'Mit deinem Tarif kann kein neuer Highlight-Auftrag gestartet werden. Deine vorhandenen Clips bleiben verfügbar.',
+      'Mit Ihrem Tarif kann kein neuer Highlight-Auftrag gestartet werden. Bereits erstellte Ergebnisse bleiben bis zum Ende ihrer Downloadzeit abrufbar.',
     planLink: 'Deinen Tarif ansehen',
+  },
+  retention: {
+    notice: fillPluralForms({
+      one: 'Laden Sie die Ergebnisse innerhalb von {count} Stunde nach Abschluss des Auftrags herunter. Danach werden Clips, Vorschaubilder, Untertitel, Titel, Beschreibungen und Tags endgültig gelöscht. Um sie erneut zu erhalten, müssen Sie einen neuen Auftrag starten und erneut bezahlen; er zählt auch zu Ihren monatlichen Aufträgen.',
+      other:
+        'Laden Sie die Ergebnisse innerhalb von {count} Stunden nach Abschluss des Auftrags herunter. Danach werden Clips, Vorschaubilder, Untertitel, Titel, Beschreibungen und Tags endgültig gelöscht. Um sie erneut zu erhalten, müssen Sie einen neuen Auftrag starten und erneut bezahlen; er zählt auch zu Ihren monatlichen Aufträgen.',
+    }),
+    deadlineTitle: 'Laden Sie Ihre Ergebnisse herunter, bevor sie gelöscht werden',
+    deadline: 'Verfügbar bis {time}. Verbleibend: {left}.',
+    lessThanMinute: 'weniger als eine Minute',
+    afterDeadline:
+      'Danach werden Clips, Vorschaubilder, Untertitel, Titel, Beschreibungen und Tags endgültig gelöscht. Um sie erneut zu erhalten, müssen Sie einen neuen Auftrag starten und erneut bezahlen.',
+    uploadsStop:
+      'Ein YouTube-Upload, der bis dahin nicht vollständig übertragen ist, wird abgebrochen.',
+    expiredTitle: 'Diese Ergebnisse wurden gelöscht',
+    expiredBody:
+      'Die Downloadzeit ist am {time} abgelaufen. Clips, Vorschaubilder, Untertitel, Titel, Beschreibungen und Tags wurden endgültig gelöscht. Der Auftragsdatensatz und die Abrechnung bleiben erhalten. Für neue Ergebnisse starten Sie einen neuen Auftrag und bezahlen erneut.',
+    listDeadline: 'Herunterladen bis {time} (noch {left})',
+    gateNote:
+      'Highlight-Ergebnisse lassen sich nur bis zum Ende ihrer Downloadzeit herunterladen; danach werden sie gelöscht.',
+    listExpired: 'Ergebnisse gelöscht',
   },
   wizard: {
     title: 'Neuer Highlight-Auftrag',
@@ -277,7 +297,7 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     cancel: 'Auftrag abbrechen',
     cancelTitle: 'Diesen Auftrag abbrechen?',
     cancelDescription:
-      'Die Arbeit stoppt. Bereits erledigte Arbeit wird nicht erstattet. Fertige Clips bleiben verfügbar.',
+      'Die Arbeit wird beendet. Bereits Erledigtes wird nicht erstattet. Fertige Clips können bis zum Ende der Downloadzeit heruntergeladen werden.',
     cancelConfirm: 'Auftrag stoppen',
     cancelError: 'Der Auftrag konnte nicht abgebrochen werden.',
     pausedTitle: 'Der Auftrag ist pausiert',
@@ -303,7 +323,6 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     title: 'Fertige Clips',
     emptyRunning: 'Clips erscheinen hier, sobald sie fertig sind.',
     empty: 'Dieser Auftrag hat keine Clips.',
-    expired: 'Die Clip-Dateien sind abgelaufen und können nicht mehr heruntergeladen werden.',
     loading: 'Clips werden geladen…',
     error: 'Die Clips konnten nicht geladen werden.',
     sortLabel: 'Clips sortieren',
@@ -470,7 +489,10 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     diskBudgetMib: 'Speicherbudget (MiB)',
     minFreeDiskMib: 'Freizuhaltender Speicher (MiB)',
     sourceRetentionHours: 'Quellvideo aufbewahren (Stunden)',
-    clipRetentionDays: 'Clips aufbewahren (Tage)',
+    resultRetentionHours:
+      'Stunden, in denen Ergebnisse vor der Löschung heruntergeladen werden können (neue Aufträge)',
+    jobsOutliveResults:
+      'Auftragsdaten müssen mindestens so lange aufbewahrt werden wie die Ergebnisse.',
     jobRetentionDays: 'Auftragsdaten aufbewahren (Tage)',
     jobMaxRunHours: 'Längste Auftragsdauer (Stunden)',
     youtubeDailyInsertCap: 'YouTube-Uploads pro Tag (Plattform)',
@@ -538,6 +560,8 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     sourceUnreadable:
       'Das Video konnte nicht gelesen werden. Prüfe den Link und versuche es erneut.',
     sourceExpired: 'Die Videodateien wurden bereits entfernt. Starte einen neuen Auftrag.',
+    resultsExpired:
+      'Die Downloadzeit ist abgelaufen und diese Ergebnisse wurden gelöscht. Starten Sie einen neuen Auftrag, um sie erneut zu erstellen.',
     processingFailed: 'Die Videoverarbeitung ist fehlgeschlagen.',
     aiFailed: 'Die KI-Modelle konnten ihre Arbeit nicht abschließen.',
     noClips: 'Kein Moment war gut genug für einen Clip.',

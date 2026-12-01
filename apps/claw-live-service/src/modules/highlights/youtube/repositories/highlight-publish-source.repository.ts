@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { HighlightClipStatus, HighlightJobStatus } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { highlightLiveResultsWhere } from '../../contracts/utilities/highlight-result-retention.utility';
 import {
   HIGHLIGHT_AUTO_JOB_SELECT,
   HIGHLIGHT_PUBLISH_CLIP_SELECT,
@@ -55,10 +56,10 @@ export class HighlightPublishSourceRepository {
     });
   }
 
-  /** The rendered file of one job, while it exists. */
+  /** The rendered file of one job, while it exists and the job's results may still be read. */
   async findVideoFile(jobId: string, assetId: string): Promise<HighlightUploadFile | null> {
     const asset = await this.prisma.highlightAsset.findFirst({
-      where: { id: assetId, jobId, deletedAt: null },
+      where: { id: assetId, jobId, deletedAt: null, job: highlightLiveResultsWhere(new Date()) },
       select: { relativePath: true, bytes: true },
     });
     return asset === null

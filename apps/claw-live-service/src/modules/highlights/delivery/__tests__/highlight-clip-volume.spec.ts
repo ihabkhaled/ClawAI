@@ -68,6 +68,25 @@ describe('the clip volume', () => {
     await expect(put(fileName, jobId)).rejects.toThrow(RangeError);
   });
 
+  // ADR-249: the wipe deletes files whatever is going on. A download that already started must
+  // finish whole, and nothing new may be opened. (Linux keeps an unlinked file readable.)
+  it.skipIf(process.platform === 'win32')(
+    'finishes a download that was running when the file was deleted, and starts no new one',
+    async () => {
+      await writeFile(source, 'x'.repeat(4 * 1024 * 1024));
+      const { relativePath } = await put();
+      const running = await store.openRange(relativePath, null);
+
+      await store.delete(relativePath);
+      await rm(join(root, 'clips', 'job1'), { recursive: true, force: true });
+
+      await expect(text(running.stream)).resolves.toHaveLength(4 * 1024 * 1024);
+      await expect(store.openRange(relativePath, null)).rejects.toMatchObject({
+        code: HighlightErrorCode.HIGHLIGHT_ASSET_MISSING,
+      });
+    },
+  );
+
   it('streams a whole file or one range of it', async () => {
     const { relativePath } = await put();
     const whole = await store.openRange(relativePath, null);

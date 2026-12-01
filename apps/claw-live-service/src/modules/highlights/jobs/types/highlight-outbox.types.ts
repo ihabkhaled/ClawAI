@@ -10,5 +10,7 @@ export type HighlightPendingFinishedJob = {
   startedAt: Date | null;
   finishedAt: Date | null;
   finishedEventPendingAt: Date | null;
+  clipsExpireAt: Date | null;
+  resultsWipedAt: Date | null;
   clips: { status: string }[];
 };

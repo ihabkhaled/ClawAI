@@ -7,6 +7,7 @@ import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { HighlightClipGrid } from '@/components/highlights/highlight-clip-grid';
 import { HighlightProgress } from '@/components/highlights/highlight-progress';
 import { HighlightPublishDialog } from '@/components/highlights/highlight-publish-dialog';
+import { HighlightResultsPanel } from '@/components/highlights/highlight-results-panel';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants/routes.constants';
 import { useHighlightJobPage } from '@/hooks/highlights/use-highlight-job-page';
@@ -48,9 +49,17 @@ export default function HighlightJobPage(): React.ReactElement {
           >
             {title}
           </h1>
+          <HighlightResultsPanel
+            job={job}
+            clips={data.clips}
+            t={t}
+            locale={page.locale}
+            onDeadline={data.refresh}
+          />
           <HighlightProgress page={page} job={job} />
-          <HighlightClipGrid page={page} job={job} />
-          {page.publishTarget === null ? null : (
+          {/* After the deadline there is nothing to show: the panel above explains why. */}
+          {job.resultsExpired ? null : <HighlightClipGrid page={page} job={job} />}
+          {page.publishTarget === null || job.resultsExpired ? null : (
             <HighlightPublishDialog
               job={job}
               clips={data.clips}

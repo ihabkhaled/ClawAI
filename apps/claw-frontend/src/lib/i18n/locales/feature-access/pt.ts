@@ -28,7 +28,6 @@ export const featureAccessPt: FeatureAccessTranslation = {
       'O que você já criou continua aqui: dá para abrir, baixar, despublicar e excluir.',
     pageTitle: 'Esta página não está disponível',
     pageDescription: '{feature} não está disponível nesta conta.',
-    back: 'Voltar ao painel',
   },
   unknown: {
     title: 'Não foi possível verificar seu acesso',

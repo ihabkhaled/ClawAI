@@ -83,7 +83,7 @@ describe('highlightPolicySchema and the seed', () => {
     expect(highlightPolicySchema.safeParse(withPlan('free', unpriced)).success).toBe(true);
   });
 
-  it.each<[string, Partial<HighlightPolicyConfig>]>([
+  it.each<[string, Partial<HighlightPolicySettings>]>([
     ['an enabled default plan', { defaultPlan: { ...plan('pro'), enabled: true } }],
     ['no admin row', { plans: { pro: plan('pro') } }],
     ['a prototype slug', { plans: { ...seed().plans, ['__proto__x']: plan('pro') } }],
@@ -93,7 +93,10 @@ describe('highlightPolicySchema and the seed', () => {
     ['a clip above the ceiling', { maxClipMs: 180_001 }],
     ['fewer than three picks', { minPickedModels: 2 }],
     ['one judge', { minJudgeModels: 1 }],
-    ['jobs kept shorter than clips', { jobRetentionDays: 3 }],
+    ['jobs kept shorter than the results', { jobRetentionDays: 1, resultRetentionHours: 25 }],
+    ['results kept for no time', { resultRetentionHours: 0 }],
+    ['results kept longer than a week', { resultRetentionHours: 169 }],
+    ['half an hour of results', { resultRetentionHours: 0.5 }],
     ['an unknown platform', { deniedPlatforms: ['EVILTUBE'] }],
     ['an empty model chain', { platformModelChains: { vision: [], text: [] } }],
   ])('refuses %s', (_name, overrides) => {

@@ -13,7 +13,7 @@ import { settle } from './helpers/settle';
 /**
  * Every portal address carries a language (`/en/...`), while the navigation is written without one.
  * The shell must compare them without it: the current entry is marked and its group is open.
- * (The route gate has the same mismatch and waits for the owner's decision; nothing here asserts it.)
+ * (The route gate had the same mismatch; `route-gate.spec.ts` covers it.)
  *
  * Run, from apps/claw-frontend (local stack only):
  *   PLAYWRIGHT_BASE_URL=https://claw.local node --env-file=../../.env \

@@ -21,6 +21,12 @@ The rule is the shared `resolveFeatureAccess`; `utilities/feature-access.utility
 | HIDDEN  | role denial, plan HIDDEN or platform closed     | not drawn  | not drawn                              |
 | UNKNOWN | access could not be checked (503)               | listed     | drawn; the server answers with a retry |
 
+The locked offer is one component, `components/feature-access/plan-locked-offer.tsx`: `FeatureGateNotice` uses it
+here, and the route gate uses it for a page only the plan lacks, with the shorter reason sentence.
+
+A page that says it is not available links back to the account's home: the dashboard with `VIEW_DASHBOARD`,
+otherwise Chat (`useHomeDestination`, [routing and pages](routing-and-pages.md#route-permission-gate)).
+
 Content already made stays manageable. `/live` and `/highlights` have no route permission: a hidden page with
 history or jobs shows them (open, download, delete, unpublish, disconnect); a hidden page with nothing says it is
 not available. `/usage` links back to hidden pages that still hold content.

@@ -5,6 +5,8 @@ export type HighlightJobViewFacts = {
   rightsAttested: boolean;
   walletChargeMicroUsd: number | null;
   youtubeUpload: HighlightYoutubeAvailability;
+  /** Hours after the job finishes in which its results can be downloaded. */
+  resultRetentionHours: number;
 };
 
 export type HighlightApprovalDefaults = Pick<

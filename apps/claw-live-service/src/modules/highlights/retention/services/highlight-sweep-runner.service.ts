@@ -35,9 +35,13 @@ export class HighlightSweepRunnerService {
   }
 
   /** Runs the steps while holding `lockKey`; one failing step never stops the others. */
-  async runLocked(lockKey: string, steps: readonly HighlightSweepStep[]): Promise<number> {
+  async runLocked(
+    lockKey: string,
+    steps: readonly HighlightSweepStep[],
+    ttlMs: number = HIGHLIGHT_SWEEP_LOCK_TTL_MS,
+  ): Promise<number> {
     try {
-      const release = await this.lock.acquire(lockKey, HIGHLIGHT_SWEEP_LOCK_TTL_MS);
+      const release = await this.lock.acquire(lockKey, ttlMs);
       if (release === null) return 0;
       try {
         return await this.runSteps(steps);

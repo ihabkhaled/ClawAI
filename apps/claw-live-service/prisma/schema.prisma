@@ -773,7 +773,10 @@ model HighlightJob {
   startedAt              DateTime? @map("started_at")
   finishedAt             DateTime? @map("finished_at")
   sourceExpiresAt        DateTime? @map("source_expires_at")
+  /// When the results stop being downloadable (set with the terminal status, ADR-249).
   clipsExpireAt          DateTime? @map("clips_expire_at")
+  /// Set once the results are gone: files removed and generated text blanked. Only the API sets it.
+  resultsWipedAt         DateTime? @map("results_wiped_at")
   /// Set with the terminal status; cleared once the finished event and notification are sent.
   finishedEventPendingAt DateTime? @map("finished_event_pending_at")
   createdAt              DateTime  @default(now()) @map("created_at")
@@ -797,6 +800,7 @@ model HighlightJob {
   @@index([userId, createdAt, id])
   @@index([status, resumeAt, leaseExpiresAt])
   @@index([finishedEventPendingAt])
+  @@index([resultsWipedAt, clipsExpireAt])
   @@map("highlight_jobs")
 }
 

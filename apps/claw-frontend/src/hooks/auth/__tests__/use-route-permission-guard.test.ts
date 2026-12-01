@@ -5,6 +5,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Permission, PlanFeature, UserRole } from '@/enums';
+import { Locale } from '@/enums/locale.enum';
 import { useRoutePermissionGuard } from '@/hooks/auth/use-route-permission-guard';
 import { useAuthStore } from '@/stores/auth.store';
 import type { UserEntitlements, UserProfile } from '@/types';
@@ -18,9 +19,11 @@ vi.mock('next/navigation', () => ({
 
 // ---- mock the entitlements repository so usePlanFeatures resolves ----
 const mockEntitlements = vi.fn();
+const mockMe = vi.fn();
 vi.mock('@/repositories/auth/auth.repository', () => ({
   authRepository: {
     entitlements: (...args: unknown[]) => mockEntitlements(...args),
+    me: (...args: unknown[]) => mockMe(...args),
   },
 }));
 
@@ -85,6 +88,7 @@ function makeWrapper(): (props: { children: ReactNode }) => ReactElement {
 describe('useRoutePermissionGuard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockMe.mockImplementation(() => new Promise(() => undefined));
     mockPathname = '/chat';
     act(() => {
       useAuthStore.getState().clearAuth();
@@ -284,5 +288,143 @@ describe('useRoutePermissionGuard', () => {
       expect(result.current.allowed).toBe(false);
     });
     expect(result.current.requiredPermission).toBe(Permission.ADMIN_WORKSPACES_VIEW);
+  });
+
+  // In the browser every portal address carries its language. Comparing that raw path against the
+  // bare prefixes matched nothing, so the gate was off on every real page (2026-12-01).
+  describe('language-prefixed addresses', () => {
+    it.each(Object.values(Locale))('blocks /%s/connectors for an ordinary user', async (locale) => {
+      setUser(makeUser(UserRole.USER, USER_PERMISSIONS));
+      mockEntitlements.mockResolvedValue(entWithGates({}));
+      mockPathname = `/${locale}/connectors`;
+
+      const { result } = renderHook(() => useRoutePermissionGuard(), { wrapper: makeWrapper() });
+
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+      expect(result.current.allowed).toBe(false);
+      expect(result.current.requiredPermission).toBe(Permission.ADMIN_CONNECTORS_MANAGE);
+    });
+
+    it.each([
+      ['/en/dashboard', Permission.VIEW_DASHBOARD],
+      ['/ar/admin/users/u1/sessions', Permission.ADMIN_USERS_MANAGE],
+      ['/de/research/governance', Permission.RESEARCH_PROVIDERS_MANAGE],
+      ['/zh/agent/terminal', Permission.AGENT_TERMINAL_USE],
+    ])('gates the nested address %s', async (path, permission) => {
+      setUser(makeUser(UserRole.USER, USER_PERMISSIONS));
+      mockEntitlements.mockResolvedValue(entWithGates({}));
+      mockPathname = path;
+
+      const { result } = renderHook(() => useRoutePermissionGuard(), { wrapper: makeWrapper() });
+
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+      expect(result.current.allowed).toBe(false);
+      expect(result.current.requiredPermission).toBe(permission);
+    });
+
+    it.each(['/en/chat', '/ar/chat/thread-1', '/fa/settings', '/it/billing', '/ja/threads'])(
+      'leaves %s open',
+      async (path) => {
+        setUser(makeUser(UserRole.USER, USER_PERMISSIONS));
+        mockEntitlements.mockResolvedValue(entWithGates({}));
+        mockPathname = path;
+
+        const { result } = renderHook(() => useRoutePermissionGuard(), { wrapper: makeWrapper() });
+
+        expect(result.current.allowed).toBe(true);
+        await waitFor(() => {
+          expect(result.current.isLoading).toBe(false);
+        });
+        expect(result.current.allowed).toBe(true);
+      },
+    );
+
+    it('keeps an administrator unaffected', async () => {
+      setUser(makeUser(UserRole.ADMIN, []));
+      mockEntitlements.mockResolvedValue(entWithGates({}));
+      mockPathname = '/en/dashboard';
+
+      const { result } = renderHook(() => useRoutePermissionGuard(), { wrapper: makeWrapper() });
+
+      expect(result.current.allowed).toBe(true);
+    });
+  });
+
+  describe('before the permissions are known', () => {
+    it('neither shows nor refuses a gated page while the profile is still loading', () => {
+      setUser({ ...makeUser(UserRole.USER, []), permissions: undefined });
+      mockEntitlements.mockResolvedValue(entWithGates({}));
+      mockPathname = '/en/files';
+
+      const { result } = renderHook(() => useRoutePermissionGuard(), { wrapper: makeWrapper() });
+
+      expect(result.current.allowed).toBe(false);
+      expect(result.current.isLoading).toBe(true);
+    });
+
+    it('opens the page once the profile brings the permission', async () => {
+      setUser({ ...makeUser(UserRole.USER, []), permissions: undefined });
+      mockEntitlements.mockResolvedValue(entWithGates({}));
+      mockMe.mockResolvedValue(makeUser(UserRole.USER, [Permission.FILES_USE]));
+      mockPathname = '/en/files';
+
+      const { result } = renderHook(() => useRoutePermissionGuard(), { wrapper: makeWrapper() });
+
+      await waitFor(() => {
+        expect(result.current.allowed).toBe(true);
+      });
+    });
+
+    it('never shows a plan-gated page while the plan is still loading', () => {
+      setUser(makeUser(UserRole.USER, USER_PERMISSIONS));
+      mockEntitlements.mockImplementation(() => new Promise(() => undefined));
+      mockPathname = '/en/chat/compare';
+
+      const { result } = renderHook(() => useRoutePermissionGuard(), { wrapper: makeWrapper() });
+
+      expect(result.current.allowed).toBe(false);
+      expect(result.current.isLoading).toBe(true);
+    });
+  });
+
+  describe('which kind of refusal it is', () => {
+    const decide = async (path: string, permissions: Permission[]) => {
+      setUser(makeUser(UserRole.USER, permissions));
+      mockPathname = path;
+      const { result } = renderHook(() => useRoutePermissionGuard(), { wrapper: makeWrapper() });
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+      return result.current.lockedPlanFeature;
+    };
+
+    it('names the plan feature when the plan is the only thing missing', async () => {
+      mockEntitlements.mockResolvedValue(entWithGates({}));
+
+      await expect(
+        decide('/en/chat/verify', [...USER_PERMISSIONS, Permission.VERIFIER_USE]),
+      ).resolves.toBe(PlanFeature.ALLOW_VERIFIER);
+    });
+
+    it.each([
+      ['the role lacks it too', '/en/chat/verify', {}],
+      ['only the role lacks it', '/en/chat/verify', { allowVerifier: true }],
+      ['the page has no plan gate', '/en/connectors', {}],
+      ['the page is open', '/en/chat', {}],
+    ])('names none when %s', async (_why, path, gates) => {
+      mockEntitlements.mockResolvedValue(entWithGates(gates));
+
+      await expect(decide(path, USER_PERMISSIONS)).resolves.toBeNull();
+    });
+
+    it('names none when the plan could not be read', async () => {
+      mockEntitlements.mockRejectedValue(new Error('503'));
+
+      await expect(decide('/en/chat/compare', USER_PERMISSIONS)).resolves.toBeNull();
+    });
   });
 });

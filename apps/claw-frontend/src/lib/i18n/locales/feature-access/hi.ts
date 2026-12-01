@@ -27,7 +27,6 @@ export const featureAccessHi: FeatureAccessTranslation = {
     keepDescription: 'पहले बनाई चीज़ें यहीं रहेंगी: आप उन्हें खोल, डाउनलोड, अप्रकाशित और हटा सकते हैं।',
     pageTitle: 'यह पेज उपलब्ध नहीं है',
     pageDescription: '{feature} इस खाते पर उपलब्ध नहीं है।',
-    back: 'डैशबोर्ड पर लौटें',
   },
   unknown: {
     title: 'हम आपकी पहुँच जाँच नहीं सके',

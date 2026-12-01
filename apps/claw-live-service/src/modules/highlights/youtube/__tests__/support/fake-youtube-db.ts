@@ -240,6 +240,9 @@ export class FakeYoutubeDb {
       job: (row) => one(this.highlightJob, row['jobId']),
       renditions: (row) => renditionsOf(row['id']),
     };
+    this.highlightAsset.relations = {
+      job: (row) => one(this.highlightJob, row['jobId']),
+    };
     this.highlightJob.relations = {
       clips: (row) =>
         this.highlightClip.rows

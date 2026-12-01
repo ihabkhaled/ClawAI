@@ -27,7 +27,6 @@ export const featureAccessJa: FeatureAccessTranslation = {
     keepDescription: '作成済みのものはここに残ります。開く、ダウンロード、非公開、削除ができます。',
     pageTitle: 'このページは利用できません',
     pageDescription: 'このアカウントでは {feature} を利用できません。',
-    back: 'ダッシュボードに戻る',
   },
   unknown: {
     title: 'アクセス権を確認できませんでした',

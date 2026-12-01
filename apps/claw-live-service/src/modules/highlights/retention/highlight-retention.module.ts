@@ -11,10 +11,12 @@ import {
   HIGHLIGHT_VOLUME_ROOT,
 } from './constants/highlight-retention.constants';
 import { HighlightPurgeRepository } from './repositories/highlight-purge.repository';
+import { HighlightResultWipeRepository } from './repositories/highlight-result-wipe.repository';
 import { HighlightSweepRepository } from './repositories/highlight-sweep.repository';
 import { HighlightDirectorySweepService } from './services/highlight-directory-sweep.service';
 import { HighlightJobPurgeService } from './services/highlight-job-purge.service';
 import { HighlightRedisSweepLockService } from './services/highlight-redis-sweep-lock.service';
+import { HighlightResultWipeService } from './services/highlight-result-wipe.service';
 import { HighlightRowSweeperService } from './services/highlight-row-sweeper.service';
 import { HighlightSweepRunnerService } from './services/highlight-sweep-runner.service';
 import { HighlightUserPurgeService } from './services/highlight-user-purge.service';
@@ -28,9 +30,10 @@ import { HighlightWorkSweeperService } from './services/highlight-work-sweeper.s
  * live-service (every subscriber of a pattern shares one RabbitMQ queue, so a second would receive
  * about half of the events) and calls `HighlightUserPurgePort.purgeUser` after its own deletion.
  *
- * Sweepers: the row and clip-volume sweeper runs for LIVE_ROLE api and all
- * (currentRoleRunsHighlightPublishing); the work-volume sweeper runs for highlight-worker and all
- * (currentRoleRunsHighlightEngine), because the work directory exists only on the worker.
+ * Sweepers: the result wipe (every 30 s, ADR-249) and the row and clip-volume sweeper run for
+ * LIVE_ROLE api and all (currentRoleRunsHighlightPublishing); the work-volume sweeper runs for
+ * highlight-worker and all (currentRoleRunsHighlightEngine), because the work directory exists only
+ * on the worker.
  */
 @Global()
 @Module({
@@ -38,6 +41,8 @@ import { HighlightWorkSweeperService } from './services/highlight-work-sweeper.s
     { provide: HIGHLIGHT_VOLUME_ROOT, useValue: HIGHLIGHT_DATA_ROOT },
     HighlightVolumeAdapter,
     HighlightPurgeRepository,
+    HighlightResultWipeRepository,
+    HighlightResultWipeService,
     HighlightSweepRepository,
     HighlightDirectorySweepService,
     HighlightJobPurgeService,

@@ -129,6 +129,34 @@ export type HighlightClipEditFormProps = {
 
 export type HighlightNarratedNoteProps = { t: TranslateFunction };
 
+export type HighlightRetentionNoticeProps = {
+  hours: number;
+  t: TranslateFunction;
+  locale: string;
+};
+
+export type HighlightResultsExpiredProps = {
+  /** ISO time the results were due to be deleted. */
+  deadline: string;
+  t: TranslateFunction;
+  locale: string;
+};
+
+export type HighlightResultsCountdownProps = HighlightResultsExpiredProps & {
+  remainingMs: number;
+  /** A YouTube upload is still waiting or sending: it stops at the deadline. */
+  hasOpenUpload: boolean;
+};
+
+export type HighlightResultsPanelProps = {
+  job: HighlightJobDetail;
+  clips: HighlightClipView[];
+  t: TranslateFunction;
+  locale: string;
+  /** Reads the job again: called when the reader's clock reaches the deadline. */
+  onDeadline: () => void;
+};
+
 export type HighlightApprovalFieldProps = {
   estimate: HighlightEstimateResponse;
   start: HighlightWizardStepProps['wizard']['start'];

@@ -13,6 +13,7 @@ import {
   HIGHLIGHT_PUBLICATION_PORT,
 } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
+import { isHighlightResultsExpired } from '../../contracts/utilities/highlight-result-retention.utility';
 import type { ClipStorePort } from '../../contracts/ports/highlight-clip-store.port';
 import type { PublicationPort } from '../../contracts/ports/highlight-publication.port';
 import { HighlightClipRepository } from '../repositories/highlight-clip.repository';
@@ -26,7 +27,8 @@ import { HighlightLiveUpdatesService } from './highlight-live-updates.service';
 
 /**
  * A user's own clips: read, edit the three text fields, delete. All of it stays available when the
- * feature is off, so people can always take and remove their clips.
+ * feature is off, so people can take and remove their clips. Once a job's download time is over its
+ * clips read as expired and cannot be edited (ADR-249); delete still works.
  */
 @Injectable()
 export class HighlightClipService {
@@ -58,7 +60,10 @@ export class HighlightClipService {
     clipId: string,
     request: HighlightUpdateClipRequest,
   ): Promise<HighlightClipView> {
-    await this.visible(userId, clipId);
+    const current = await this.visible(userId, clipId);
+    if (isHighlightResultsExpired(current.job, new Date())) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_RESULTS_EXPIRED);
+    }
     const change = highlightClipTextChange(request);
     if (change === null) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_CLIP_TEXT_INVALID);

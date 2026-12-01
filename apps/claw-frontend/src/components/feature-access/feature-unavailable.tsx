@@ -7,12 +7,13 @@ import {
   FEATURE_DENIAL_REASON_KEYS,
   PRODUCT_FEATURE_NAME_KEYS,
 } from '@/constants/feature-access.constants';
-import { ROUTES } from '@/constants/routes.constants';
+import { useHomeDestination } from '@/hooks/auth/use-home-destination';
 import type { FeatureUnavailableProps } from '@/types/feature-access.types';
 
 /** A hidden feature's page for an account that made nothing there: nothing to manage, no offer. */
 export function FeatureUnavailable({ access, t }: FeatureUnavailableProps): ReactElement {
   const feature = t(PRODUCT_FEATURE_NAME_KEYS[access.feature]);
+  const home = useHomeDestination();
   return (
     <div
       className="flex min-h-[50vh] flex-col items-center justify-center px-4 text-center"
@@ -33,7 +34,7 @@ export function FeatureUnavailable({ access, t }: FeatureUnavailableProps): Reac
         </p>
       )}
       <Button asChild className="touch:min-h-11 mt-6">
-        <Link href={ROUTES.DASHBOARD}>{t('featureAccess.hidden.back')}</Link>
+        <Link href={home.href}>{t(home.labelKey)}</Link>
       </Button>
     </div>
   );

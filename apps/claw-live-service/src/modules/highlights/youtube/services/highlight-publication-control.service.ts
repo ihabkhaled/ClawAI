@@ -127,11 +127,13 @@ export class HighlightPublicationControlService {
     row: HighlightPublicationRow,
   ): Promise<HighlightYoutubeText> {
     const clip = await this.sources.findOwnedClip(userId, row.clipId);
-    const rendition = clip?.renditions.find((item) => item.id === row.renditionId);
-    if (clip === null || rendition === undefined) {
+    if (clip === null) throw new HighlightError(HighlightErrorCode.HIGHLIGHT_CLIP_NOT_READY);
+    // Asked first: an expired job has no ready file left, and the reason is what the user needs.
+    await this.admission.requireSource(userId, clip.jobId, clip.job);
+    const rendition = clip.renditions.find((item) => item.id === row.renditionId);
+    if (rendition === undefined) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_CLIP_NOT_READY);
     }
-    await this.admission.requireSource(userId, clip.jobId, clip.job);
     await this.admission.requireVideoFile(clip.jobId, rendition.videoAssetId);
     const refreshed = row.errorCode === HighlightErrorCode.HIGHLIGHT_CLIP_TEXT_INVALID;
     const { title, description, tags } = refreshed ? clip : row;

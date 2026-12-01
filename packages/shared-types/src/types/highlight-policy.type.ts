@@ -78,6 +78,11 @@ export type HighlightPolicyConfig = {
   diskBudgetBytes: number;
   minFreeDiskBytes: number;
   sourceRetentionHours: number;
+  /**
+   * No longer sets how long results are kept: `resultRetentionHours` does (ADR-249). It stays so
+   * older policy versions validate and a rollback works; it only dates a finished job that was
+   * stored with no expiry time of its own.
+   */
   clipRetentionDays: number;
   jobRetentionDays: number;
   jobMaxRunHours: number;
@@ -109,6 +114,12 @@ export type HighlightPolicyAddedSettings = {
   platformFreeDailyBudgetMicroUsd?: number;
   /** Source checks one user may make per UTC day. Default 60. */
   probesPerUserPerDay?: number;
+  /**
+   * Hours the results of a finished job (clips, thumbnails, captions, titles, descriptions, tags
+   * and everything derived for them) can be downloaded before they are wiped for good. Default 2
+   * (ADR-249). A job keeps the value of the policy version it was started under.
+   */
+  resultRetentionHours?: number;
 };
 
 export type HighlightPolicyAddedNumberKey = keyof HighlightPolicyAddedSettings;

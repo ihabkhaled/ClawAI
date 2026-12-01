@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
 import type { SaveToContextTarget } from '@/enums/save-to-context-target.enum';
+import { useCanOpenRoute } from '@/hooks/auth/use-can-open-route';
 import { useTranslation } from '@/lib/i18n';
 import { chatRepository } from '@/repositories/chat/chat.repository';
 import type { ContextSaveRecord } from '@/types';
@@ -22,6 +23,7 @@ import { showToast } from '@/utilities';
 export function useMessageSaveAction(messageId: string): UseMessageSaveActionReturn {
   const { t } = useTranslation();
   const router = useRouter();
+  const canOpen = useCanOpenRoute();
   const mutation = useMutation<ContextSaveRecord, Error, SaveMessageToContextRequest>({
     mutationFn: (request) => chatRepository.saveMessageToContext(messageId, request),
     onSuccess: (record) => {
@@ -33,7 +35,7 @@ export function useMessageSaveAction(messageId: string): UseMessageSaveActionRet
             ? t('chat.saveMessage.savedMemory')
             : t('chat.saveMessage.savedPack', { name: record.pack.name }),
         action:
-          link === undefined
+          link === undefined || !canOpen(link)
             ? undefined
             : { label: t('chat.saveMessage.open'), onClick: () => router.push(link) },
       });

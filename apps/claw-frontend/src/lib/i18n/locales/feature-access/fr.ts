@@ -28,7 +28,6 @@ export const featureAccessFr: FeatureAccessTranslation = {
       'Ce que vous avez déjà créé reste ici : vous pouvez l’ouvrir, le télécharger, le dépublier et le supprimer.',
     pageTitle: 'Cette page n’est pas disponible',
     pageDescription: '{feature} n’est pas disponible pour ce compte.',
-    back: 'Retour au tableau de bord',
   },
   unknown: {
     title: 'Nous n’avons pas pu vérifier votre accès',

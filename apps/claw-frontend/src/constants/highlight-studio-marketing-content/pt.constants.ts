@@ -129,8 +129,8 @@ export const PT_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
       body: 'Vídeos privados não podem ser lidos, e uma plataforma pode recusar um servidor mesmo em um vídeo público. A ClawAI confere o link e avisa você antes de qualquer coisa começar.',
     },
     {
-      title: 'Os clipes ficam guardados por 7 dias',
-      body: 'Baixe os clipes que quiser manter: eles são apagados depois de 7 dias. A cópia do vídeo de origem é apagada dos nossos servidores pouco depois que o trabalho termina.',
+      title: 'Baixe em até 2 horas',
+      body: 'Os clipes, as miniaturas, as legendas, os títulos, as descrições e as etiquetas podem ser baixados por 2 horas depois que o trabalho termina. Depois são apagados para sempre, e tê-los de novo exige um novo trabalho que você paga de novo. Até lá a cópia do vídeo de origem também é apagada dos nossos servidores.',
     },
     {
       title: 'Vídeos longos levam tempo',
@@ -187,9 +187,9 @@ export const PT_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
         'Você precisa ter o direito de usá-lo. Conseguir colar um link não dá a você o direito de reutilizar um vídeo; use apenas vídeos que são seus ou que você tem permissão para usar.',
     },
     {
-      question: 'Por quanto tempo os meus clipes ficam guardados?',
+      question: 'Por quanto tempo posso baixar os meus clipes?',
       answer:
-        '7 dias. Baixe antes os que quiser manter. A cópia do vídeo de origem é apagada dos nossos servidores pouco depois que o trabalho termina.',
+        'Por 2 horas depois que o trabalho termina. Depois os clipes e os seus textos são apagados para sempre, e para tê-los de novo você inicia um novo trabalho e paga de novo. No plano Free, um novo trabalho também usa um dos seus trabalhos mensais. A cópia do vídeo de origem é apagada dos nossos servidores dentro do mesmo prazo.',
     },
     {
       question: 'Quanto custa?',

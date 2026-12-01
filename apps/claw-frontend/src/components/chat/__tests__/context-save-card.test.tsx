@@ -22,6 +22,7 @@ vi.mock('@/hooks/chat/use-context-save-card', () => ({
     isDismissing,
   }),
 }));
+vi.mock('@/hooks/auth/use-can-open-route', () => ({ useCanOpenRoute: () => () => true }));
 vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({
     t: (key: string, values?: Record<string, string>) =>

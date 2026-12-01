@@ -28,6 +28,8 @@ export type HighlightMediaClip = {
   jobId: string;
   rank: number;
   title: string;
+  /** The end of the job's download time; null while the job runs. No link outlives it. */
+  availableUntil: Date | null;
   renditions: HighlightMediaRendition[];
 };
 

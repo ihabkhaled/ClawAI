@@ -1,13 +1,11 @@
-import Link from 'next/link';
 import type { ReactElement } from 'react';
 
+import { PlanLockedOffer } from '@/components/feature-access/plan-locked-offer';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import {
   FEATURE_DENIAL_REASON_KEYS,
   PRODUCT_FEATURE_NAME_KEYS,
 } from '@/constants/feature-access.constants';
-import { ROUTES } from '@/constants/routes.constants';
 import { AlertVariant } from '@/enums/alert-variant.enum';
 import type { FeatureGateNoticeProps } from '@/types/feature-access.types';
 
@@ -33,20 +31,11 @@ export function FeatureGateNotice({
   }
   if (access.isLocked) {
     return (
-      <div data-testid="feature-locked">
-        <Alert
-          variant={AlertVariant.Info}
-          title={t('featureAccess.locked.title', { feature })}
-          description={
-            <div className="flex flex-col items-start gap-3">
-              <p>{t('featureAccess.locked.description')}</p>
-              <Button asChild size="sm" className="touch:min-h-11">
-                <Link href={ROUTES.PLAN}>{t('featureAccess.locked.upgrade')}</Link>
-              </Button>
-            </div>
-          }
-        />
-      </div>
+      <PlanLockedOffer
+        title={t('featureAccess.locked.title', { feature })}
+        description={t('featureAccess.locked.description')}
+        t={t}
+      />
     );
   }
   if (!access.isHidden || !hasContent) {

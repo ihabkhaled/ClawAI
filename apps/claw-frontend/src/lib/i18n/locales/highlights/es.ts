@@ -20,7 +20,6 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     untitled: 'Vídeo sin título',
     clipsReady: '{ready} de {requested} clips listos',
     spent: '{amount} de tu saldo',
-    clipsDeletedOn: 'Los clips se borran el {date}',
     deleteTitle: '¿Eliminar este trabajo?',
     deleteDescription:
       'Sus clips y archivos se eliminan y no se pueden recuperar. Los vídeos ya subidos a YouTube permanecen allí.',
@@ -33,10 +32,30 @@ export const highlightsEs: HighlightsLocaleTranslation = {
   },
   gate: {
     featureOff:
-      'El trabajo nuevo está en pausa. Aún puedes abrir tus trabajos, descargar tus clips y eliminarlos.',
+      'Ahora mismo no se pueden iniciar trabajos nuevos. Aún puedes abrir tus trabajos, descargar los resultados cuyo plazo no haya terminado y borrar trabajos.',
     planBlocked:
-      'Tu plan no permite iniciar un trabajo nuevo. Tus clips actuales siguen disponibles.',
+      'Tu plan no permite iniciar un trabajo nuevo. Los resultados que ya creaste se pueden descargar hasta que termine su plazo.',
     planLink: 'Ver tu plan',
+  },
+  retention: {
+    notice: fillPluralForms({
+      one: 'Tienes {count} hora desde que termine el trabajo para descargar los resultados. Después, los clips, las miniaturas, los subtítulos, los títulos, las descripciones y las etiquetas se borran para siempre. Para volver a tenerlos debes iniciar un trabajo nuevo y pagar de nuevo; además cuenta para tus trabajos mensuales.',
+      other:
+        'Tienes {count} horas desde que termine el trabajo para descargar los resultados. Después, los clips, las miniaturas, los subtítulos, los títulos, las descripciones y las etiquetas se borran para siempre. Para volver a tenerlos debes iniciar un trabajo nuevo y pagar de nuevo; además cuenta para tus trabajos mensuales.',
+    }),
+    deadlineTitle: 'Descarga tus resultados antes de que se borren',
+    deadline: 'Disponibles hasta el {time}. Tiempo restante: {left}.',
+    lessThanMinute: 'menos de un minuto',
+    afterDeadline:
+      'Después, los clips, las miniaturas, los subtítulos, los títulos, las descripciones y las etiquetas se borran para siempre. Para volver a tenerlos debes iniciar un trabajo nuevo y pagar de nuevo.',
+    uploadsStop: 'Una subida a YouTube que no haya terminado de enviarse para entonces se cancela.',
+    expiredTitle: 'Estos resultados se han borrado',
+    expiredBody:
+      'El plazo de descarga terminó el {time}. Los clips, las miniaturas, los subtítulos, los títulos, las descripciones y las etiquetas se borraron para siempre. El registro del trabajo y sus cargos se conservan. Para volver a tener resultados, inicia un trabajo nuevo y paga de nuevo.',
+    listDeadline: 'Descarga antes del {time} (quedan {left})',
+    gateNote:
+      'Los resultados de Highlight Studio solo se pueden descargar hasta que termine su plazo; después se borran.',
+    listExpired: 'Resultados borrados',
   },
   wizard: {
     title: 'Nuevo trabajo de clips',
@@ -283,7 +302,7 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     cancel: 'Cancelar trabajo',
     cancelTitle: '¿Cancelar este trabajo?',
     cancelDescription:
-      'El trabajo se detiene. Lo ya hecho no se reembolsa. Los clips listos siguen disponibles.',
+      'El trabajo se detiene. Lo ya hecho no se reembolsa. Los clips listos se pueden descargar hasta que termine el plazo de descarga.',
     cancelConfirm: 'Detener el trabajo',
     cancelError: 'No se pudo cancelar el trabajo.',
     pausedTitle: 'El trabajo está en pausa',
@@ -309,7 +328,6 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     title: 'Tus clips',
     emptyRunning: 'Los clips aparecen aquí en cuanto están listos.',
     empty: 'Este trabajo no tiene clips.',
-    expired: 'Los archivos de los clips caducaron y ya no se pueden descargar.',
     loading: 'Cargando clips…',
     error: 'No se pudieron cargar los clips.',
     sortLabel: 'Ordenar clips',
@@ -474,7 +492,10 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     diskBudgetMib: 'Presupuesto de disco (MiB)',
     minFreeDiskMib: 'Espacio libre a conservar (MiB)',
     sourceRetentionHours: 'Conservar el vídeo de origen (horas)',
-    clipRetentionDays: 'Conservar los clips (días)',
+    resultRetentionHours:
+      'Horas para descargar los resultados antes de borrarlos (trabajos nuevos)',
+    jobsOutliveResults:
+      'Los registros de trabajos deben conservarse al menos tanto como los resultados.',
     jobRetentionDays: 'Conservar registros de trabajos (días)',
     jobMaxRunHours: 'Duración máxima de un trabajo (horas)',
     youtubeDailyInsertCap: 'Subidas a YouTube al día (plataforma)',
@@ -538,6 +559,8 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     sourceTooLarge: 'El archivo de vídeo es demasiado grande.',
     sourceUnreadable: 'No se pudo leer el vídeo. Revisa el enlace e inténtalo de nuevo.',
     sourceExpired: 'Los archivos del vídeo ya se eliminaron. Inicia un trabajo nuevo.',
+    resultsExpired:
+      'El plazo de descarga terminó y estos resultados se borraron. Inicia un trabajo nuevo para crearlos de nuevo.',
     processingFailed: 'Falló el procesado del vídeo.',
     aiFailed: 'Los modelos de IA no pudieron terminar su trabajo.',
     noClips: 'Ningún momento fue lo bastante bueno para ser un clip.',

@@ -15,6 +15,10 @@ vi.mock('@/repositories/chat/chat.repository', () => ({
   chatRepository: { saveMessageToContext: (...args: unknown[]) => saveMessageToContext(...args) },
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+let mayOpen = true;
+vi.mock('@/hooks/auth/use-can-open-route', () => ({
+  useCanOpenRoute: () => () => mayOpen,
+}));
 vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({
     t: (key: string, values?: Record<string, string>) =>
@@ -42,6 +46,21 @@ describe('useMessageSaveAction', () => {
     push.mockReset();
     success.mockReset();
     apiError.mockReset();
+    mayOpen = true;
+  });
+
+  it('offers no "open" action for a page this account may not open', async () => {
+    mayOpen = false;
+    saveMessageToContext.mockResolvedValue({
+      status: 'SAVED',
+      memory: { id: 'm1', type: 'FACT', preview: 'p', link: '/memory?memoryId=m1' },
+    });
+    const { result } = renderHook(() => useMessageSaveAction('a1'), { wrapper });
+
+    act(() => result.current.save(SaveToContextTarget.MEMORY));
+
+    await waitFor(() => expect(success).toHaveBeenCalled());
+    expect((success.mock.calls[0]?.[0] as { action?: unknown }).action).toBeUndefined();
   });
 
   it('posts the target for this message and toasts with a link to the new pack', async () => {

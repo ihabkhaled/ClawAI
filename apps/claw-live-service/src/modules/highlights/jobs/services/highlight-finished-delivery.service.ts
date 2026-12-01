@@ -4,6 +4,7 @@ import { EventPattern } from '@claw/shared-types';
 
 import { HIGHLIGHT_PUBLICATION_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import type { PublicationPort } from '../../contracts/ports/highlight-publication.port';
+import { isHighlightResultsExpired } from '../../contracts/utilities/highlight-result-retention.utility';
 import type { HighlightPendingFinishedJob } from '../types/highlight-outbox.types';
 import {
   highlightJobDelivered,
@@ -28,9 +29,9 @@ export class HighlightFinishedDeliveryService {
 
   /** True when every step was accepted. */
   async deliver(job: HighlightPendingFinishedJob, now: Date): Promise<boolean> {
-    const notification = toHighlightFinishedNotification(job);
+    const notification = toHighlightFinishedNotification(job, now);
     const results = [
-      await this.attempt(job.id, 'uploads', () => this.enqueueUploads(job)),
+      await this.attempt(job.id, 'uploads', () => this.enqueueUploads(job, now)),
       await this.attempt(job.id, 'event', () =>
         this.rabbit.publishConfirmed(
           EventPattern.HIGHLIGHT_JOB_FINISHED,
@@ -45,8 +46,9 @@ export class HighlightFinishedDeliveryService {
     return results.every(Boolean);
   }
 
-  private async enqueueUploads(job: HighlightPendingFinishedJob): Promise<void> {
+  private async enqueueUploads(job: HighlightPendingFinishedJob, now: Date): Promise<void> {
     if (!job.autoUpload || !highlightJobDelivered(job)) return;
+    if (isHighlightResultsExpired(job, now)) return;
     await this.publications?.enqueueForJob(job.id);
   }
 

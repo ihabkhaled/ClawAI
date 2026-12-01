@@ -13,6 +13,7 @@ const onOpenChange = vi.fn();
 let picker: UseComposerContextPacksReturn;
 let preview: UseComposerContextPreviewReturn;
 
+vi.mock('@/hooks/auth/use-can-open-route', () => ({ useCanOpenRoute: () => () => true }));
 vi.mock('@/hooks/chat/use-composer-context-packs', () => ({
   useComposerContextPacks: () => picker,
 }));

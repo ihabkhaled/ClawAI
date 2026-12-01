@@ -311,16 +311,17 @@ export const ES_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
     },
     [AuthEmailKind.HIGHLIGHTS_READY]: {
       subject: 'Tus clips destacados están listos',
-      preheader: 'Abre Highlight Studio para verlos y descargarlos.',
+      preheader: 'Descárgalos ya: se borran pronto. Volver a tenerlos supone pagar de nuevo.',
       heading: 'Tus clips destacados están listos',
       intro: 'Highlight Studio terminó tu trabajo.',
       bodyLines: [
-        'Previsualiza tus clips, edita sus títulos y etiquetas y descárgalos. Los clips se guardan durante un tiempo limitado, así que guarda los que quieras conservar.',
+        'Previsualiza tus clips, edita sus títulos y etiquetas y descarga todo lo que quieras conservar.',
+        'Cuando termina el plazo de descarga, los clips, las miniaturas, los subtítulos, los títulos, las descripciones y las etiquetas se borran para siempre. Para volver a tenerlos debes iniciar un trabajo nuevo y pagar de nuevo.',
       ],
       actionLabel: 'Abrir mis clips destacados',
       fallbackNote:
         'Si el botón no funciona, copie la dirección que figura a continuación en su navegador:',
-      expiryNote: null,
+      expiryNote: 'Descárgalos antes del {expiry}.',
       securityNote:
         'Recibes este mensaje porque iniciaste un trabajo en Highlight Studio en ClawAI. Puedes desactivar estos correos en los ajustes de notificaciones.',
     },

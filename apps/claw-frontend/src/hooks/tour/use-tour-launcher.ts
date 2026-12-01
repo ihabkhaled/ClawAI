@@ -1,6 +1,7 @@
 import { usePathname } from 'next/navigation';
 
 import type { TourId } from '@/enums/tour-id.enum';
+import { useRoutePermissionGuard } from '@/hooks/auth/use-route-permission-guard';
 import { useAvailableTours } from '@/hooks/tour/use-available-tours';
 import { useTourContent } from '@/hooks/tour/use-tour-content';
 import { useTourStore } from '@/stores/tour.store';
@@ -17,13 +18,14 @@ export function useTourLauncher(): TourLauncherController {
   const path = stripLocaleFromPathname(pathname ?? '/');
   const content = useTourContent();
   const tours = useAvailableTours();
+  const { allowed } = useRoutePermissionGuard();
   const completed = useTourStore((state) => state.progress.completed);
   const start = useTourStore((state) => state.start);
   const offersDisabled = useTourStore((state) => state.progress.offersDisabled);
   const setOffersDisabled = useTourStore((state) => state.setOffersDisabled);
 
   const here: TourLauncherEntry[] = tours
-    .filter((tour) => tourAppliesToPath(tour, path))
+    .filter((tour) => allowed && tourAppliesToPath(tour, path))
     .map((tour) => ({
       id: tour.id,
       title: content.tours[tour.id].title,

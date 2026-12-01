@@ -18,7 +18,8 @@ import { signHighlightMediaToken } from '../utilities/highlight-media-token.util
 
 /**
  * `POST /highlights/clips/:id/media-tokens`: a short-lived link to one file of the caller's own
- * clip. No feature or plan gate: people can always take the clips they have.
+ * clip. No feature or plan gate: people can take the clips they have, until the job's download time
+ * ends (ADR-249). A link never outlives that moment.
  */
 @Injectable()
 export class HighlightMediaTokenService {
@@ -31,8 +32,7 @@ export class HighlightMediaTokenService {
   ): Promise<HighlightMediaTokenResponse> {
     const now = new Date();
     const clip = await this.media.findLiveClip(userId, clipId, now);
-    // A foreign, removed or expired clip looks the same: it does not exist.
-    if (clip === null) throw new HighlightError(HighlightErrorCode.HIGHLIGHT_NOT_FOUND);
+    if (clip === null) throw await this.refusal(userId, clipId, now);
     // The newest ready version of the shape asked for comes first.
     const rendition = clip.renditions.find((candidate) => candidate.aspect === request.aspect);
     const assetId =
@@ -42,7 +42,10 @@ export class HighlightMediaTokenService {
     if (assetId === null || asset?.kind !== HIGHLIGHT_MEDIA_ASSET_KINDS[request.kind]) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_CLIP_NOT_READY);
     }
-    const expiresAtMs = now.getTime() + HIGHLIGHT_MEDIA_TOKEN_TTL_MS;
+    const expiresAtMs = Math.min(
+      now.getTime() + HIGHLIGHT_MEDIA_TOKEN_TTL_MS,
+      clip.availableUntil?.getTime() ?? Number.POSITIVE_INFINITY,
+    );
     const token = signHighlightMediaToken(AppConfig.jwtSecret(), {
       userId,
       clipId: clip.id,
@@ -54,5 +57,18 @@ export class HighlightMediaTokenService {
       url: `${HIGHLIGHT_MEDIA_URL_PREFIX}${token}`,
       expiresAt: new Date(expiresAtMs).toISOString(),
     };
+  }
+
+  /**
+   * The owner of an expired clip is told its time is over; a foreign or removed clip looks like one
+   * that never existed.
+   */
+  private async refusal(userId: string, clipId: string, now: Date): Promise<HighlightError> {
+    const expired = await this.media.isOwnedExpiredClip(userId, clipId, now);
+    return new HighlightError(
+      expired
+        ? HighlightErrorCode.HIGHLIGHT_RESULTS_EXPIRED
+        : HighlightErrorCode.HIGHLIGHT_NOT_FOUND,
+    );
   }
 }

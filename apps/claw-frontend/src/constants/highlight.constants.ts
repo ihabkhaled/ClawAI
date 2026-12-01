@@ -55,6 +55,14 @@ export const HIGHLIGHT_MEDIA_PATH_PREFIX = '/api/v1/highlights/media/';
 
 export const HIGHLIGHT_JOB_PAGE_SIZE = 20;
 
+export const HIGHLIGHT_MS_PER_MINUTE = 60_000;
+export const HIGHLIGHT_MS_PER_HOUR = 3_600_000;
+export const HIGHLIGHT_MS_PER_DAY = 86_400_000;
+/** How often the time left to download is rewritten. */
+export const HIGHLIGHT_DEADLINE_TICK_MS = 10_000;
+/** The longest delay a browser timer takes. */
+export const HIGHLIGHT_MAX_TIMER_MS = 2_147_483_647;
+
 /** Polling when the live stream is lost, and for waiting uploads. Always bounded. */
 export const HIGHLIGHT_POLL_MS = 10_000;
 export const HIGHLIGHT_POLL_MAX_ATTEMPTS = 360;

@@ -122,6 +122,7 @@ export const zh: TranslationDictionary = {
     accessDeniedTitle: '拒绝访问',
     accessDeniedBody: '您没有权限查看此页面。如果您认为这是一个错误，请请求管理员授予您访问权限。',
     backToDashboard: '返回仪表板',
+    backToChat: '返回聊天',
     brandName: 'ClawAI',
     brandTagline: '人工智能编排',
     brandVersion: 'ClawAI v{version}',

@@ -366,8 +366,9 @@ Other values: clips 15 to 180 s (default 20 to 60 s); approved maximum per job $
 daily budget $20; 3 to 5 picked models, none of which has to see images (`minVisionModels` 0, see "Picks that see
 images") and at least 2 judges; 2 active jobs and 1 worker slot;
 `ffmpegThreads` 2 (the worker has 2 CPUs; a policy seeded earlier keeps its 4, change it with a policy PUT); source
-height up to 1080 and 8 GiB; disk budget 100 GiB with 20 GiB always free; source files kept 24 h after the job ends,
-clips 7 days, job rows 90 days; a job may run 24 h; YouTube 100 inserts a day for the project and 10 a day per user;
+height up to 1080 and 8 GiB; disk budget 100 GiB with 20 GiB always free; the source copy of a paused job kept 24 h,
+results 2 hours after the job ends ("Results last 2 hours" below), job rows 90 days; a job may run 24 h; YouTube 100
+inserts a day for the project and 10 a day per user;
 platform model chains: vision Gemini `gemini-3.1-flash-lite`, text Ollama `gemma4:31b` then that Gemini model.
 
 ### Who may use it (gate rules)
@@ -758,6 +759,35 @@ Test corpus and runner for the owner's "more than 10 videos on different platfor
 [highlight-studio-test-corpus](../09-testing/highlight-studio-test-corpus.md) and `scripts/qa/live-highlight-studio.mjs`.
 It stops with "Highlight Studio is not deployed here" (exit 2) until the routes exist. Evidence for the contracts:
 `docs/qa-evidence/2026-11-29-highlight-contracts.md`.
+
+### Results last 2 hours (ADR-249, 2026-12-01)
+
+[ADR-249](../13-adr/adr-249-highlight-results-last-two-hours.md). Owner rule: results can be downloaded for 2 hours,
+then they are wiped, and getting them again is a new job and a new charge.
+
+- **Deadline.** The engine sets `highlight_jobs.clips_expire_at` = finish time + `resultRetentionHours` (1 to 168,
+  default 2) of the job's **pinned** policy version, for every end: completed, partial, failed, cancelled, expired
+  pause. `source_expires_at` of an ended job is never later than it. A paused job has no result deadline.
+- **Refused from the deadline on** (rule: `contracts/utilities/highlight-result-retention.utility.ts`; ask it, never
+  compare dates by hand): clip views (`EXPIRED`, no text, no renditions), research notes, clip text edits, media
+  tokens and signed links (a token is never signed past the deadline), new uploads, retries, auto-upload, the next
+  chunk of a running upload, and the "ready" notification. The owner gets 410 `HIGHLIGHT_RESULTS_EXPIRED`; another
+  user still gets 404. Deleting stays allowed.
+- **Wipe.** `HighlightResultWipeService` (`api` and `all`): at start, then every 30 s, 60 s Redis lock
+  `claw:highlight:sweep:results`. Worst case about 30 s after the deadline, about 90 s after a replica died holding
+  the lock. Order: one transaction blanks the database, then files, the job's clip folder, the replay buffer;
+  `highlight_jobs.results_wiped_at` only when all succeeded. A failed job is retried every pass and never blocks the
+  others. Only the API role writes `results_wiped_at`; the worker role has no grant on it.
+- **A new column or table that holds generated text goes into `HighlightResultWipeRepository`** and into
+  `highlight-result-wipe.pg.spec.ts`, which seeds every such column with a marker and fails if one survives while
+  also checking that no money or audit row changed.
+- **Never reuse a result across jobs.** A cache or dedupe keyed on the source would give an expired result back
+  without a charge; charge keys and model request ids carry the job id.
+- The work volume sweeper runs every 60 s; the clip-row sweeper (300 s) now removes only files of deleted clips.
+- Migration `20261201150000_highlight_result_retention` (column, index, new policy version). Rolling the image back
+  also needs a policy rollback: the older strict schema refuses `resultRetentionHours`.
+- Worth knowing on call: `sweep expired results: N` is logged per pass that wiped something;
+  `results of job <id> are not wiped yet` repeats until the cause (a file that cannot be deleted, Redis down) is fixed.
 
 ## Feature access, per-plan limits and the platform caps (2026-11-30)
 

@@ -15,6 +15,7 @@ import {
 import { HIGHLIGHT_USER_NOTE_MAX_CHARS } from '../../contracts/constants/highlight-limits.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
+import { highlightResultRetentionHours } from '../../contracts/utilities/highlight-result-retention.utility';
 import type { EstimatePort } from '../../contracts/ports/highlight-estimate.port';
 import type { ModelGatewayPort } from '../../contracts/ports/highlight-model-gateway.port';
 import type { SourceProbePort } from '../../contracts/ports/highlight-source-probe.port';
@@ -69,6 +70,8 @@ export class HighlightQuoteService {
       renditionCount: quote.estimate.renditionCount,
       models: quote.admissions,
       modelsPaidByClawAi: isHighlightPlatformPaidPlan(caller.planSlug),
+      // The job is pinned to this version, so this is the download time it will get.
+      resultRetentionHours: highlightResultRetentionHours(active.config),
     };
   }
 

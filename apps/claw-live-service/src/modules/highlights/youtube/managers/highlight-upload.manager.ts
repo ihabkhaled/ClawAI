@@ -4,6 +4,7 @@ import { HighlightErrorCode } from '@claw/shared-types';
 import { HIGHLIGHT_CLIP_STORE_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import type { ClipStorePort } from '../../contracts/ports/highlight-clip-store.port';
 import { highlightQuotaDay } from '../../contracts/utilities/highlight-quota-day.utility';
+import { isHighlightResultsExpired } from '../../contracts/utilities/highlight-result-retention.utility';
 import { HighlightYoutubeUploadClient } from '../clients/highlight-youtube-upload.client';
 import {
   HIGHLIGHT_UNCOUNTED_SESSION_FAILURES,
@@ -178,8 +179,13 @@ export class HighlightUploadManager {
     const totalBytes = Number(run.row.totalBytes ?? 0n);
     let checked = alreadyChecked;
     return {
-      // A run that only had to ask checks everything before it sends again.
+      // Asked before every chunk. The download time ends an upload at the next chunk (ADR-249);
+      // a run that only had to ask checks everything before it sends again.
       maySend: async () => {
+        if (isHighlightResultsExpired(run.row.job, new Date())) {
+          await this.outcomes.fail(run, HighlightErrorCode.HIGHLIGHT_RESULTS_EXPIRED);
+          return false;
+        }
         checked ||= await this.checks.passes(run);
         return checked;
       },

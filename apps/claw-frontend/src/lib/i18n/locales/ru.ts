@@ -123,6 +123,7 @@ export const ru: TranslationDictionary = {
     accessDeniedBody:
       'У вас нет прав для просмотра этой страницы. Если вы считаете это ошибкой, попросите администратора предоставить доступ.',
     backToDashboard: 'Вернуться на панель',
+    backToChat: 'Вернуться в чат',
     brandName: 'ClawAI',
     brandTagline: 'Оркестрация ИИ',
     brandVersion: 'ClawAI v{version}',

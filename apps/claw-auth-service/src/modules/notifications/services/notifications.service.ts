@@ -23,6 +23,7 @@ import type {
   NotificationView,
   PushConfigView,
 } from '../types/notifications.types';
+import { formatNotificationDeadline } from '../utilities/notification-deadline.utility';
 import { toNotificationView } from '../utilities/notification-view.utility';
 import { buildPushMessage } from '../utilities/push-message.utility';
 
@@ -190,15 +191,17 @@ export class NotificationsService {
   ): Promise<void> {
     try {
       const title = params['title'];
+      const { [kind]: emailKind } = NOTIFICATION_EMAIL_KIND;
       await this.email.sendThreadNotification(
         {
           email: recipient.email,
           locale: recipient.languagePreference,
           firstName: recipient.firstName,
         },
-        NOTIFICATION_EMAIL_KIND[kind],
+        emailKind,
         title === undefined || title.length === 0 ? NOTIFICATION_EMAIL_TITLE_FALLBACK : title,
         link,
+        formatNotificationDeadline(params['availableUntil'], recipient.languagePreference),
       );
     } catch {
       this.logger.warn('A notification email could not be sent');

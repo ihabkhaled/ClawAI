@@ -11,6 +11,7 @@ import type { PlatformModelChoiceRefusal } from '../../../model-choice/types/pla
 import {
   HIGHLIGHT_DEFAULT_FREE_DAILY_BUDGET_MICRO_USD,
   HIGHLIGHT_DEFAULT_PROBES_PER_USER_PER_DAY,
+  HIGHLIGHT_DEFAULT_RESULT_RETENTION_HOURS,
 } from '../../contracts/constants/highlight-policy.constants';
 import { HIGHLIGHT_POLICY_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
@@ -129,6 +130,7 @@ export class HighlightPolicyAdminService {
       defaults: {
         platformFreeDailyBudgetMicroUsd: HIGHLIGHT_DEFAULT_FREE_DAILY_BUDGET_MICRO_USD,
         probesPerUserPerDay: HIGHLIGHT_DEFAULT_PROBES_PER_USER_PER_DAY,
+        resultRetentionHours: HIGHLIGHT_DEFAULT_RESULT_RETENTION_HOURS,
       },
       note: row.note,
       createdBy: row.createdBy,

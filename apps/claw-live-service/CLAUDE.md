@@ -209,9 +209,16 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
   together. A publish and a rollback each write a new version (the audit record).
 - **Deletion and retention** (`highlights/retention`): purge writes the tombstone and deletes rows first (fenced), then
   files and replay. `user.deleted` erases every job at once, then revokes grants; a failed revoke keeps the YouTube
-  rows and fails the event. Sweepers run every 300 s under a Redis lock. They remove a job directory only when the
-  database says it is dead (tombstone, or ended and past source retention): an unknown directory is never removed.
-  Source files are removed only from ended jobs, whatever their `expiresAt` says. Expired pauses are the engine's.
+  rows and fails the event. Sweepers run under a Redis lock (rows 300 s, work files 60 s). They remove a job directory
+  only when the database says it is dead (tombstone, or ended and past source retention): an unknown directory is
+  never removed. Source files are removed only from ended jobs, whatever their `expiresAt` says. Expired pauses are
+  the engine's.
+- **Results last 2 hours (ADR-249).** `clips_expire_at` = finish + the pinned version's `resultRetentionHours`
+  (default 2). From then on every read, link, edit and upload refuses (`isHighlightResultsExpired`; never compare
+  dates by hand), and `HighlightResultWipeService` (30 s, at start too) blanks the rows and deletes the files, keeping
+  the job, money and audit rows. **A new column or table holding generated text goes into
+  `HighlightResultWipeRepository` and the pg spec.** Never reuse a result between jobs: getting one again is a new,
+  charged job. Full text: service guide "Results last 2 hours".
 - Untrusted text readers have a time-budget spec (`jobs/__tests__/highlight-hostile-input.spec.ts`); the two-user matrix
   runs the real modules over HTTP (`jobs/__tests__/highlight-routes-access.spec.ts`).
 

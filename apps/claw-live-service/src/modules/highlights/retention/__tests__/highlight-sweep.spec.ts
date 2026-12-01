@@ -47,25 +47,15 @@ describe('HighlightSweepRepository: what is due', () => {
     return { prisma, asset, repository };
   }
 
-  it('takes clip files of ended jobs past retention, and files marked due', async () => {
+  it('takes only files marked due on their own: an expired job belongs to the result wipe', async () => {
     const { asset, repository } = world('CLIP_VIDEO');
     asset('old', ended());
     asset('fresh', ended({ clipsExpireAt: at(24) }));
     asset('running', { status: 'RUNNING', clipsExpireAt: at(-1), publications: [] });
     asset('deleted-clip', { status: 'RUNNING', publications: [] }, at(-1));
-    asset('uploading', ended({ publications: [{ status: 'UPLOADING' }] }));
-    asset('uploaded', ended({ publications: [{ status: 'PUBLISHED' }] }));
-    asset(
-      'pinned-too-long',
-      ended({ clipsExpireAt: at(-73), publications: [{ status: 'QUEUED' }] }),
-    );
     asset('no-expiry', ended({ clipsExpireAt: null }));
     await expect(repository.findDueClipAssets(cutoffs, 100).then(dueIds)).resolves.toEqual([
       'deleted-clip',
-      'no-expiry',
-      'old',
-      'pinned-too-long',
-      'uploaded',
     ]);
   });
 
@@ -81,11 +71,11 @@ describe('HighlightSweepRepository: what is due', () => {
   });
 
   it('guesses nothing when the policy cannot be read', async () => {
-    const { asset, repository } = world('CLIP_VIDEO');
-    asset('no-expiry', ended({ clipsExpireAt: null }));
+    const { asset, repository } = world('SOURCE');
+    asset('no-expiry', ended({ sourceExpiresAt: null }));
     asset('old', ended());
     const blind = highlightRetentionCutoffs(NOW, null);
-    await expect(repository.findDueClipAssets(blind, 100).then(dueIds)).resolves.toEqual(['old']);
+    await expect(repository.findDueWorkAssets(blind, 100).then(dueIds)).resolves.toEqual(['old']);
   });
 });
 
@@ -147,7 +137,6 @@ describe('the sweepers', () => {
 
   function rowRepository() {
     return {
-      expireClips: vi.fn().mockRejectedValue(new Error('one step fails')),
       findDueClipAssets: vi.fn().mockResolvedValue([
         { id: 'a1', jobId: 'j', relativePath: 'clips/j/1' },
         { id: 'a2', jobId: 'j', relativePath: 'clips/j/2' },
@@ -157,7 +146,7 @@ describe('the sweepers', () => {
       retiredJobs: vi.fn().mockReturnValue({ fence: 'retired' }),
       findStuckDeletes: vi.fn().mockResolvedValue(['stuck']),
       stuckDeletes: vi.fn().mockReturnValue({ fence: 'stuck' }),
-      deleteOauthStates: vi.fn().mockResolvedValue(0),
+      deleteOauthStates: vi.fn().mockRejectedValue(new Error('one step fails')),
       deleteUserQuotaDays: vi.fn().mockResolvedValue(0),
     };
   }

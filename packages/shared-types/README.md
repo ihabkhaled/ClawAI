@@ -17,8 +17,11 @@ The shared half of Highlight Studio (live-service `highlights` module, routes `/
 - **Events:** `highlight.job_finished` (`HighlightJobFinishedPayload`) and
   `highlight.publication_finished` (`HighlightPublicationFinishedPayload`): ids, status and counts only.
 - **Notification kinds:** `HIGHLIGHTS_READY`, `HIGHLIGHTS_FAILED`, `YOUTUBE_REAUTH_REQUIRED`
-  (`HighlightNotificationParams`: a ready count only, never a title or any other text; the email and
-  in-app copy is fixed; `HIGHLIGHTS_FAILED` is sent only for FAILED).
+  (`HighlightNotificationParams`: a ready count, plus `availableUntil` on `HIGHLIGHTS_READY`, never a title
+  or any other text; the email and in-app copy is fixed; `HIGHLIGHTS_FAILED` is sent only for FAILED).
+- **Result retention (ADR-249):** the optional policy value `resultRetentionHours` (default 2),
+  `resultRetentionHours` on the estimate and job detail, `resultsExpired` on every job summary and the error
+  code `HIGHLIGHT_RESULTS_EXPIRED`. `clipRetentionDays` no longer sets any new deadline.
 - **Feature gate:** `HIGHLIGHTS_USE` never opens the feature alone; the live-service policy does, on the
   server. `featureEnabled: false` or `killSwitch` blocks new work (probe, estimate, create, resume,
   re-render, publish) and stops running jobs, while a user's own job reads, clip downloads and deletes stay

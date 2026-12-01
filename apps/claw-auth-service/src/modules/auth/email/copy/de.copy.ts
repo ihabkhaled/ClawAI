@@ -313,16 +313,18 @@ export const DE_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
     },
     [AuthEmailKind.HIGHLIGHTS_READY]: {
       subject: 'Ihre Highlight-Clips sind fertig',
-      preheader: 'Öffnen Sie Highlight Studio, um sie anzusehen und herunterzuladen.',
+      preheader:
+        'Jetzt herunterladen: Sie werden bald gelöscht. Sie erneut zu bekommen, kostet erneut.',
       heading: 'Ihre Highlights sind fertig',
       intro: 'Highlight Studio hat Ihren Auftrag fertig bearbeitet.',
       bodyLines: [
-        'Sehen Sie sich Ihre Clips an, bearbeiten Sie Titel und Tags und laden Sie sie herunter. Clips werden nur begrenzte Zeit aufbewahrt – sichern Sie, was Sie behalten möchten.',
+        'Sehen Sie sich Ihre Clips an, bearbeiten Sie Titel und Tags und laden Sie alles herunter, was Sie behalten möchten.',
+        'Nach Ablauf der Downloadzeit werden Clips, Vorschaubilder, Untertitel, Titel, Beschreibungen und Tags endgültig gelöscht. Um sie erneut zu erhalten, müssen Sie einen neuen Auftrag starten und erneut bezahlen.',
       ],
       actionLabel: 'Meine Highlights öffnen',
       fallbackNote:
         'Falls die Schaltfläche nicht funktioniert, kopieren Sie die untenstehende Adresse in Ihren Browser:',
-      expiryNote: null,
+      expiryNote: 'Laden Sie sie vor {expiry} herunter.',
       securityNote:
         'Sie erhalten diese Nachricht, weil Sie auf ClawAI einen Auftrag in Highlight Studio gestartet haben. In Ihren Benachrichtigungseinstellungen können Sie diese E-Mails abschalten.',
     },

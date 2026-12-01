@@ -123,6 +123,7 @@ export const fr: TranslationDictionary = {
     accessDeniedBody:
       "Vous n'avez pas la permission de consulter cette page. Si vous pensez qu'il s'agit d'une erreur, demandez à un administrateur de vous accorder l'accès.",
     backToDashboard: 'Retour au tableau de bord',
+    backToChat: 'Retour au chat',
     brandName: 'ClawAI',
     brandTagline: 'Orchestration IA',
     brandVersion: 'ClawAI v{version}',

@@ -306,16 +306,18 @@ export const JA_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
     },
     [AuthEmailKind.HIGHLIGHTS_READY]: {
       subject: 'ハイライトクリップの準備ができました',
-      preheader: 'Highlight Studio を開いてプレビューとダウンロードができます。',
+      preheader:
+        '今すぐダウンロードしてください。まもなく削除されます。再び入手するには再度の支払いが必要です。',
       heading: 'ハイライトの準備ができました',
       intro: 'Highlight Studio があなたのジョブの処理を完了しました。',
       bodyLines: [
-        'クリップをプレビューし、タイトルやタグを編集してダウンロードできます。クリップは一定期間のみ保存されるため、必要なものは保存してください。',
+        'クリップをプレビューし、タイトルやタグを編集して、残したいものはすべてダウンロードしてください。',
+        'ダウンロード期限が過ぎると、クリップ、サムネイル、字幕、タイトル、説明、タグは完全に削除されます。再び入手するには、新しいジョブを開始してもう一度お支払いいただく必要があります。',
       ],
       actionLabel: 'ハイライトを開く',
       fallbackNote:
         'ボタンが機能しない場合は、下記のアドレスをコピーしてブラウザーに貼り付けてください。',
-      expiryNote: null,
+      expiryNote: '{expiry} までにダウンロードしてください。',
       securityNote:
         'このメールは、ClawAI の Highlight Studio でジョブを開始したためお送りしています。通知設定でこのメールを停止できます。',
     },

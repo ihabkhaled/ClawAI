@@ -5,7 +5,12 @@ import type { ChangePasswordRequest, UpdatePreferencesRequest, UserProfile } fro
 export const preferencesService = {
   async updatePreferences(data: UpdatePreferencesRequest): Promise<UserProfile> {
     const updatedUser = await preferencesRepository.updatePreferences(data);
-    useAuthStore.getState().setUser(updatedUser);
+    // The answer is the stored user row: it has no permissions. Storing it as it came would empty
+    // the account's grants, and the route gate would then refuse every gated page.
+    const current = useAuthStore.getState().user;
+    useAuthStore
+      .getState()
+      .setUser(current?.id === updatedUser.id ? { ...current, ...updatedUser } : updatedUser);
     return updatedUser;
   },
 

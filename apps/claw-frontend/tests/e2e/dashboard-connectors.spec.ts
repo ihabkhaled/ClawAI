@@ -13,7 +13,9 @@ import { settle } from './helpers/settle';
 
 /**
  * GET /connectors is ADMIN_CONNECTORS_MANAGE on the server. The dashboard must ask only for a user
- * who holds it: an ordinary user used to get a 403 in the console on every visit.
+ * who holds it: an account without it used to get a 403 in the console on every visit. The
+ * dashboard itself needs VIEW_DASHBOARD, which the USER role does not hold (route-gate.spec.ts),
+ * so the account under test has a throw-away role with it.
  *
  * Run, from apps/claw-frontend (local stack only):
  *   PLAYWRIGHT_BASE_URL=https://claw.local node --env-file=../../.env \
@@ -32,7 +34,8 @@ test.beforeAll(async () => {
   test.skip(!canRunOnStack(), NO_STACK_CREDENTIALS);
   test.setTimeout(180_000);
   stack = await openLocalStack();
-  member = await stack.createUser('dash');
+  const viewerRole = await stack.createRole('dashview', ['CHAT_USE', 'VIEW_DASHBOARD']);
+  member = await stack.createUser('dash', { roleId: viewerRole });
   operator = await stack.createUser('dashadmin', { isAdmin: true });
 });
 
@@ -74,7 +77,7 @@ test('the server itself refuses the list without the permission', async () => {
   expect([refused.status, allowed.status]).toEqual([403, 200]);
 });
 
-test('an ordinary user: no connector request, no 403, three stat cards', async ({ browser }) => {
+test('a dashboard viewer: no connector request, no 403, three stat cards', async ({ browser }) => {
   test.setTimeout(240_000);
   const context = await openSignedInContext(browser, member);
   const { page, traffic } = await visitDashboard(context);
@@ -82,7 +85,9 @@ test('an ordinary user: no connector request, no 403, three stat cards', async (
   expect(traffic.connectorCalls).toEqual([]);
   expect(traffic.forbidden).toEqual([]);
   await expect(page.locator('[data-tour="dashboard-stats"] > *')).toHaveCount(3);
-  await expectNoAxeViolations(page, 'dashboard as an ordinary user');
+  // Their way to Connectors and Routing is refused, so neither shortcut is drawn.
+  await expect(page.locator('[data-tour="dashboard-quick-actions"] a')).toHaveCount(1);
+  await expectNoAxeViolations(page, 'dashboard without the connector permission');
   await context.close();
 });
 

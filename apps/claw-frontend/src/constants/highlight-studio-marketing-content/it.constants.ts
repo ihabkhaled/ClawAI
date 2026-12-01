@@ -129,8 +129,8 @@ export const IT_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
       body: 'I video privati non si possono leggere, e una piattaforma può rifiutare un server anche per un video pubblico. ClawAI controlla il link e ti avvisa prima che parta qualsiasi cosa.',
     },
     {
-      title: 'Le clip restano 7 giorni',
-      body: 'Scarica le clip che vuoi tenere: vengono eliminate dopo 7 giorni. La copia del video di origine viene eliminata dai nostri server poco dopo la fine del lavoro.',
+      title: 'Download entro 2 ore',
+      body: 'Clip, miniature, sottotitoli, titoli, descrizioni e tag si possono scaricare per 2 ore dalla fine del lavoro. Poi vengono eliminati per sempre, e riaverli significa un nuovo lavoro che paghi di nuovo. Entro quel momento anche la copia del video di origine è eliminata dai nostri server.',
     },
     {
       title: 'I video lunghi richiedono tempo',
@@ -187,9 +187,9 @@ export const IT_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
         'Devi avere il diritto di usarlo. Poter incollare un link non ti dà il diritto di riutilizzare un video, quindi usa solo video tuoi o che hai il permesso di usare.',
     },
     {
-      question: 'Per quanto tempo vengono conservate le mie clip?',
+      question: 'Per quanto tempo posso scaricare le mie clip?',
       answer:
-        '7 giorni. Scarica prima quelle che vuoi tenere. La copia del video di origine viene eliminata dai nostri server poco dopo la fine del lavoro.',
+        'Per 2 ore dalla fine del lavoro. Poi le clip e i loro testi vengono eliminati per sempre, e per riaverli avvii un nuovo lavoro e paghi di nuovo. Con il piano Free, un nuovo lavoro usa anche uno dei tuoi lavori mensili. La copia del video di origine viene eliminata dai nostri server entro lo stesso tempo.',
     },
     {
       question: 'Quanto costa?',

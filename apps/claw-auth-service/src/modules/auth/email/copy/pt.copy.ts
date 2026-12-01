@@ -293,15 +293,16 @@ export const PT_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
     },
     [AuthEmailKind.HIGHLIGHTS_READY]: {
       subject: 'Os seus clipes em destaque estão prontos',
-      preheader: 'Abra o Highlight Studio para os pré-visualizar e transferir.',
+      preheader: 'Transfira-os já: são eliminados em breve. Voltar a tê-los implica pagar de novo.',
       heading: 'Os seus destaques estão prontos',
       intro: 'O Highlight Studio concluiu o seu trabalho.',
       bodyLines: [
-        'Pré-visualize os clipes, edite os títulos e as etiquetas e transfira-os. Os clipes ficam guardados por tempo limitado, por isso guarde os que quer manter.',
+        'Pré-visualize os clipes, edite os títulos e as etiquetas e transfira tudo o que quer manter.',
+        'Quando o prazo de transferência termina, os clipes, as miniaturas, as legendas, os títulos, as descrições e as etiquetas são eliminados definitivamente. Para os ter de novo tem de iniciar um novo trabalho e pagar de novo.',
       ],
       actionLabel: 'Abrir os meus destaques',
       fallbackNote: 'Se o botão não funcionar, copie o endereço abaixo para o seu navegador:',
-      expiryNote: null,
+      expiryNote: 'Transfira-os antes de {expiry}.',
       securityNote:
         'Recebe esta mensagem porque iniciou uma tarefa no Highlight Studio no ClawAI. Pode desativar estes e-mails nas definições de notificações.',
     },

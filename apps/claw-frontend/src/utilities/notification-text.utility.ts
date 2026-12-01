@@ -1,5 +1,6 @@
 import { NOTIFICATION_TEXT_KEYS } from '@/constants/notifications.constants';
 import type { NotificationItem, NotificationRowText } from '@/types/notifications.types';
+import { formatHighlightDeadline } from '@/utilities/highlight-deadline.utility';
 
 const SECOND_MS = 1000;
 const MINUTE_S = 60;
@@ -45,17 +46,20 @@ export function buildNotificationRowText(
 ): NotificationRowText {
   const keys = NOTIFICATION_TEXT_KEYS[item.kind];
   const subject = item.params['title'];
-  // Every text sees all four params, so a kind that omits one never shows a raw placeholder.
+  const availableUntil = formatHighlightDeadline(item.params['availableUntil'] ?? '', locale);
+  // Every text sees every param, so a kind that omits one never shows a raw placeholder.
   const params = {
     actorName: item.params['actorName'] ?? '',
     actorUsername: item.params['actorUsername'] ?? '',
     title: subject ?? '',
     excerpt: item.params['excerpt'] ?? '',
+    availableUntil,
   };
+  const bodyKey = availableUntil === '' ? keys.bodyKey : (keys.deadlineBodyKey ?? keys.bodyKey);
   return {
     kind: item.kind,
     title: t(keys.titleKey, params),
-    body: t(keys.bodyKey, params),
+    body: t(bodyKey, params),
     subject: subject === undefined || subject.length === 0 ? null : subject,
     when: formatNotificationTime(item.createdAt, locale, now),
   };

@@ -14,7 +14,7 @@ import { HIGHLIGHT_WORK_ASSET_KINDS } from '../../jobs/constants/highlight-job.c
 import {
   HIGHLIGHT_ORPHAN_MIN_AGE_MS,
   HIGHLIGHT_SWEEP_BATCH,
-  HIGHLIGHT_SWEEP_INTERVAL_MS,
+  HIGHLIGHT_WORK_SWEEP_INTERVAL_MS,
   HIGHLIGHT_WORK_SWEEP_LOCK_KEY,
 } from '../constants/highlight-retention.constants';
 import { HighlightSweepRepository } from '../repositories/highlight-sweep.repository';
@@ -27,8 +27,8 @@ import { HighlightSweepRunnerService } from './highlight-sweep-runner.service';
 
 /**
  * The work volume (LIVE_ROLE highlight-worker and all, because only the worker has it): source,
- * audio and frames 24 h after a job ended, directories of deleted jobs, and partial files of lost
- * leases.
+ * audio and frames once their time is over (24 h at most, and never longer than the job's results,
+ * ADR-249), directories of deleted jobs, and partial files of lost leases.
  */
 @Injectable()
 export class HighlightWorkSweeperService implements OnModuleInit, OnModuleDestroy {
@@ -46,7 +46,7 @@ export class HighlightWorkSweeperService implements OnModuleInit, OnModuleDestro
 
   onModuleInit(): void {
     if (!currentRoleRunsHighlightEngine()) return;
-    this.timer = setInterval(() => void this.tick(), HIGHLIGHT_SWEEP_INTERVAL_MS);
+    this.timer = setInterval(() => void this.tick(), HIGHLIGHT_WORK_SWEEP_INTERVAL_MS);
     this.timer.unref();
   }
 

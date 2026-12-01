@@ -10023,7 +10023,7 @@
           "file": "rules/02-monorepo-and-workspace-ownership.md"
         },
         {
-          "bytes": 17538,
+          "bytes": 18043,
           "file": "rules/03-frontend-rules.md"
         },
         {
@@ -10831,7 +10831,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6403
+        "value": 6404
       },
       "localeCount": 13,
       "locales": [
@@ -13635,7 +13635,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1191
+        "testFiles": 1201
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -13647,7 +13647,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 206
+        "testFiles": 212
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -14577,7 +14577,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3611,
+    "totalTestFiles": 3627,
     "workspaceCount": 29
   }
 }

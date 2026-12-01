@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { useAuthStore } from '@/stores/auth.store';
 import type { UseRedirectIfAuthenticatedReturn } from '@/types/hook.types';
 import { logger } from '@/utilities';
+import { resolveRouteForUser } from '@/utilities/home-route.utility';
 import { resolveLoginReturn } from '@/utilities/safe-return-route.utility';
 
 // Mirror image of useAuthGuard: on the PUBLIC auth pages (login/register), an
@@ -41,7 +42,8 @@ export function useRedirectIfAuthenticated(): UseRedirectIfAuthenticatedReturn {
         action: 'auth-page-redirect',
         message: 'Authenticated user redirected away from auth page',
       });
-      router.replace(resolveLoginReturn(searchParams.get('returnTo'), globalThis.location.hash));
+      const target = resolveLoginReturn(searchParams.get('returnTo'), globalThis.location.hash);
+      router.replace(resolveRouteForUser(target, useAuthStore.getState().user));
     }
   }, [hydrated, isAuthed, router, searchParams]);
 

@@ -9,11 +9,7 @@ import {
   HIGHLIGHT_TRANSACTION_MAX_WAIT_MS,
   HIGHLIGHT_TRANSACTION_TIMEOUT_MS,
 } from '../constants/highlight-engine-runtime.constants';
-import type {
-  HighlightClaim,
-  HighlightJobExpiry,
-  HighlightLeaseRelease,
-} from '../types/highlight-engine.types';
+import type { HighlightClaim, HighlightLeaseRelease } from '../types/highlight-engine.types';
 
 /**
  * The lease columns of `highlight_jobs`: claim, heartbeat, hand-back and the sweep of expired
@@ -127,13 +123,35 @@ export class HighlightLeaseRepository {
     return rows.map((row) => ({ jobId: row.id, generation: row.generation, owner }));
   }
 
-  /** A pause nobody resumed fails once its source expired. Returns the jobs it failed. */
-  failExpiredPauses(
-    now: Date,
-    expiry: HighlightJobExpiry,
-  ): Promise<{ id: string; progressPercent: number }[]> {
-    return this.prisma.highlightJob.updateManyAndReturn({
+  /** The policy version a job is pinned to, or null when the job is gone. */
+  async policyVersionOf(jobId: string): Promise<number | null> {
+    const row = await this.prisma.highlightJob.findUnique({
+      where: { id: jobId },
+      select: { policyVersion: true },
+    });
+    return row?.policyVersion ?? null;
+  }
+
+  /** Pauses nobody resumed whose source expired. */
+  findExpiredPauses(now: Date): Promise<{ id: string; policyVersion: number }[]> {
+    return this.prisma.highlightJob.findMany({
       where: { status: HighlightJobStatus.PAUSED_CREDITS, sourceExpiresAt: { lt: now } },
+      select: { id: true, policyVersion: true },
+    });
+  }
+
+  /** Fails one such pause. Null when it was resumed, cancelled or failed in the meantime. */
+  async failExpiredPause(
+    jobId: string,
+    now: Date,
+    clipsExpireAt: Date,
+  ): Promise<{ id: string; progressPercent: number } | null> {
+    const rows = await this.prisma.highlightJob.updateManyAndReturn({
+      where: {
+        id: jobId,
+        status: HighlightJobStatus.PAUSED_CREDITS,
+        sourceExpiresAt: { lt: now },
+      },
       data: {
         status: HighlightJobStatus.FAILED,
         failureCode: HighlightErrorCode.HIGHLIGHT_SOURCE_EXPIRED,
@@ -141,11 +159,12 @@ export class HighlightLeaseRepository {
         currentStage: null,
         finishedAt: now,
         finishedEventPendingAt: now,
-        clipsExpireAt: expiry.clipsExpireAt,
+        clipsExpireAt,
         generation: { increment: 1 },
       },
       select: { id: true, progressPercent: true },
     });
+    return rows[0] ?? null;
   }
 
   private held(lease: HighlightJobLease): { id: string; generation: number; leaseOwner: string } {

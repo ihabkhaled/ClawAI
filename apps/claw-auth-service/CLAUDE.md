@@ -788,6 +788,10 @@ settled vs released holds, NOT an HTTP success rate. Only the health queries rea
   token, because a title is chosen by whoever uploaded the video and a stored row or sent email outlives the job the user
   later deletes. The email intros therefore have no `{value}`; `auth-email-highlight-notices.spec.ts` proves a hostile
   title never reaches the mail.
+- **The "ready" notice states the deadline (ADR-249).** `HIGHLIGHTS_READY` also carries `params.availableUntil`
+  (ISO). `formatNotificationDeadline` writes it in the reader's language **in UTC** (an email cannot know their zone)
+  into `{expiry}` of `expiryNote`; a note whose time is missing is left out, never printed as `{expiry}`. The push
+  text is the preheader and says the results are deleted soon. Deploy auth before live-service.
 - **Rules the sender follows**: `HIGHLIGHTS_FAILED` only when a job ended FAILED, never for a cancel or a delete (a deleted
   job's link is a 404). Auth keeps `(userId, dedupeKey)` unique and silently drops a repeat, so the keys are
   `hl:<jobId>:finished` for the two job kinds and `hl-yt-reauth:<accountId>:<tokenVersion>` for the reauth kind, which

@@ -123,6 +123,7 @@ export const ar: TranslationDictionary = {
     accessDeniedBody:
       'ليست لديك صلاحية لعرض هذه الصفحة. إن كنت تعتقد أن هذا خطأ، فاطلب من المسؤول منحك حق الوصول.',
     backToDashboard: 'العودة إلى لوحة التحكم',
+    backToChat: 'العودة إلى المحادثة',
     brandName: 'ClawAI',
     brandTagline: 'تنسيق الذكاء الاصطناعي',
     brandVersion: 'ClawAI الإصدار {version}',

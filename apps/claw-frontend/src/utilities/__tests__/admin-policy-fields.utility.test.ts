@@ -18,7 +18,11 @@ const draft = (texts: Record<string, string>): HighlightPolicyDraft => ({
   config: {} as never,
   texts,
 });
-const DEFAULTS = { platformFreeDailyBudgetMicroUsd: 5_000_000, probesPerUserPerDay: 60 };
+const DEFAULTS = {
+  platformFreeDailyBudgetMicroUsd: 5_000_000,
+  probesPerUserPerDay: 60,
+  resultRetentionHours: 2,
+};
 
 describe('optional Highlight settings', () => {
   it('shows the default as a placeholder and never writes it on its own', () => {
@@ -26,6 +30,7 @@ describe('optional Highlight settings', () => {
     expect(rows.map((row) => [row.value, row.placeholder])).toEqual([
       ['', '5.00'],
       ['', '60'],
+      ['', '2'],
     ]);
     const built = withHighlightAddedSettings({ config: {} as never, invalidPaths: [] }, {});
     expect(built.config).toEqual({});

@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { MEMORY_TYPE_LABELS } from '@/constants';
 import { ContextSaveStatus } from '@/enums';
+import { useCanOpenRoute } from '@/hooks/auth/use-can-open-route';
 import { useContextSaveCard } from '@/hooks/chat/use-context-save-card';
 import { useTranslation } from '@/lib/i18n';
 import type { ContextSaveCardProps } from '@/types';
@@ -26,6 +27,7 @@ export function ContextSaveCard({
 }: ContextSaveCardProps): React.ReactElement | null {
   const { t } = useTranslation();
   const card = useContextSaveCard(messageId, threadId);
+  const canOpen = useCanOpenRoute();
   const choosing =
     record.status === ContextSaveStatus.NEEDS_PACK_CHOICE && record.pending !== undefined;
   const proposed = record.status === ContextSaveStatus.PROPOSED && record.proposal !== undefined;
@@ -56,12 +58,14 @@ export function ContextSaveCard({
           <span className="font-medium">{t('chat.contextSave.savedMemory')}</span>
           <Badge variant="outline">{t(MEMORY_TYPE_LABELS[record.memory.type])}</Badge>
           <span className="text-muted-foreground min-w-0 truncate">{record.memory.preview}</span>
-          <Link
-            href={record.memory.link}
-            className="text-primary text-xs underline underline-offset-2"
-          >
-            {t('chat.contextSave.openMemory')}
-          </Link>
+          {canOpen(record.memory.link) ? (
+            <Link
+              href={record.memory.link}
+              className="text-primary text-xs underline underline-offset-2"
+            >
+              {t('chat.contextSave.openMemory')}
+            </Link>
+          ) : null}
         </div>
       ) : null}
       {record.pack ? (
@@ -73,12 +77,14 @@ export function ContextSaveCard({
               : t('chat.contextSave.addedToPack')}
           </span>
           <span className="min-w-0 truncate">{record.pack.name}</span>
-          <Link
-            href={record.pack.link}
-            className="text-primary text-xs underline underline-offset-2"
-          >
-            {t('chat.contextSave.openPack')}
-          </Link>
+          {canOpen(record.pack.link) ? (
+            <Link
+              href={record.pack.link}
+              className="text-primary text-xs underline underline-offset-2"
+            >
+              {t('chat.contextSave.openPack')}
+            </Link>
+          ) : null}
         </div>
       ) : null}
       {proposed ? (

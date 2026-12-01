@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { Topbar } from '@/components/layout/topbar';
 import { UserMenu } from '@/components/layout/user-menu';
 
+vi.mock('@/hooks/auth/use-route-permission-guard', () => ({
+  useRoutePermissionGuard: () => ({ allowed: true }),
+}));
 vi.mock('@/hooks/feature-access/use-feature-access', async () => ({
   useFeatureAccess: (await import('@/test/fixtures/feature-access.fixture')).allowedFeatureAccess,
 }));

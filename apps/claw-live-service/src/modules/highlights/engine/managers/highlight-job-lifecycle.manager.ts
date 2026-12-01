@@ -12,19 +12,21 @@ import {
   type Prisma,
 } from '../../../../generated/prisma';
 import { HIGHLIGHT_MAX_UNIT_ATTEMPTS } from '../../contracts/constants/highlight-engine.constants';
+import { HIGHLIGHT_MS_PER_HOUR } from '../../contracts/constants/highlight-policy.constants';
 import type { HighlightJobLease } from '../../contracts/types/highlight-job.types';
 import type { FencedTx } from '../../contracts/types/highlight-stage.types';
 import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
 import {
-  HIGHLIGHT_FALLBACK_CLIP_RETENTION_DAYS,
-  HIGHLIGHT_FALLBACK_SOURCE_RETENTION_HOURS,
-} from '../constants/highlight-engine-runtime.constants';
+  highlightResultRetentionHours,
+  highlightResultsExpireAt,
+} from '../../contracts/utilities/highlight-result-retention.utility';
+import { HIGHLIGHT_FALLBACK_SOURCE_RETENTION_HOURS } from '../constants/highlight-engine-runtime.constants';
 import { HighlightJobStateRepository } from '../repositories/highlight-job-state.repository';
 import { HighlightLeaseRepository } from '../repositories/highlight-lease.repository';
 import { HighlightEngineNotifierService } from '../services/highlight-engine-notifier.service';
 import { HighlightEnginePortsService } from '../services/highlight-engine-ports.service';
 import { HighlightFencedWriterService } from '../services/highlight-fenced-writer.service';
-import type { HighlightJobExpiry } from '../types/highlight-engine.types';
+import type { HighlightJobRetention } from '../types/highlight-engine.types';
 import { describeSafeError } from '../utilities/highlight-safe-error.utility';
 import { asEnum } from '../utilities/highlight-stored-enum.utility';
 
@@ -81,14 +83,14 @@ export class HighlightJobLifecycleManager {
   }
 
   async pause(lease: HighlightJobLease, reason: WirePauseReason): Promise<void> {
-    const expiry = await this.expiry();
+    const sourceHours = await this.sourceHours();
     const job = await this.writer.bookkeep(lease, [HighlightJobStatus.RUNNING], async (tx) => {
       await this.state.resetRunningUnits(tx, lease.jobId);
       return this.hand(tx, lease, {
         status: HighlightJobStatus.PAUSED_CREDITS,
         pauseReason: asEnum(HighlightPauseReason, reason),
         // An unresumed pause fails when the source expires.
-        sourceExpiresAt: expiry.sourceExpiresAt,
+        sourceExpiresAt: new Date(Date.now() + sourceHours * HIGHLIGHT_MS_PER_HOUR),
       });
     });
     this.publish(job);
@@ -96,14 +98,14 @@ export class HighlightJobLifecycleManager {
 
   /** FAILED with a stable code; also the end of a poison job that never started. */
   async fail(lease: HighlightJobLease, errorCode: HighlightErrorCode): Promise<void> {
-    const expiry = await this.expiry();
+    const retention = await this.retention(await this.leases.policyVersionOf(lease.jobId));
     const job = await this.writer.bookkeep(
       lease,
       [HighlightJobStatus.QUEUED, HighlightJobStatus.RUNNING],
       async (tx) => {
         await this.state.resetRunningUnits(tx, lease.jobId);
         await this.closeRunningStages(tx, lease.jobId, HighlightStageStatus.FAILED);
-        return this.end(tx, lease, expiry, {
+        return this.end(tx, lease, retention, {
           status: HighlightJobStatus.FAILED,
           failureCode: errorCode,
         });
@@ -115,11 +117,11 @@ export class HighlightJobLifecycleManager {
 
   /** Every stage ran: COMPLETED, PARTIAL with fewer ready clips than asked, or FAILED with none. */
   async complete(lease: HighlightJobLease): Promise<void> {
-    const expiry = await this.expiry();
+    const retention = await this.retention(await this.leases.policyVersionOf(lease.jobId));
     const job = await this.writer.bookkeep(lease, [HighlightJobStatus.RUNNING], async (tx) => {
       const ready = await this.state.countReadyClips(tx, lease.jobId);
       if (ready === 0) {
-        return this.end(tx, lease, expiry, {
+        return this.end(tx, lease, retention, {
           status: HighlightJobStatus.FAILED,
           failureCode: HighlightErrorCode.HIGHLIGHT_NO_CLIPS,
         });
@@ -132,25 +134,31 @@ export class HighlightJobLifecycleManager {
         ready < (row?.clipCount ?? 0)
           ? HighlightJobStatus.COMPLETED_PARTIAL
           : HighlightJobStatus.COMPLETED;
-      return this.end(tx, lease, expiry, { status, progressPercent: 100 });
+      return this.end(tx, lease, retention, { status, progressPercent: 100 });
     });
     this.publish(job);
   }
 
   async cancel(lease: HighlightJobLease): Promise<void> {
-    const expiry = await this.expiry();
+    const retention = await this.retention(await this.leases.policyVersionOf(lease.jobId));
     const job = await this.writer.bookkeep(lease, [HighlightJobStatus.CANCELLING], async (tx) => {
       await this.state.resetRunningUnits(tx, lease.jobId);
       await this.closeRunningStages(tx, lease.jobId, HighlightStageStatus.PENDING);
-      return this.end(tx, lease, expiry, { status: HighlightJobStatus.CANCELLED });
+      return this.end(tx, lease, retention, { status: HighlightJobStatus.CANCELLED });
     });
     this.publish(job);
   }
 
   async failExpiredPauses(): Promise<void> {
-    const expiry = await this.expiry();
-    const failed = await this.leases.failExpiredPauses(new Date(), expiry);
-    for (const job of failed) {
+    const now = new Date();
+    for (const pause of await this.leases.findExpiredPauses(now)) {
+      const hours = await this.resultHours(pause.policyVersion);
+      const job = await this.leases.failExpiredPause(
+        pause.id,
+        now,
+        highlightResultsExpireAt(now, hours),
+      );
+      if (job === null) continue;
       this.notifier.status(job.id, {
         status: WireJobStatus.FAILED,
         progressPercent: job.progressPercent,
@@ -160,34 +168,49 @@ export class HighlightJobLifecycleManager {
     }
   }
 
-  /** Retention follows the ACTIVE policy; if it cannot be read, a job still has to end. */
-  private async expiry(): Promise<HighlightJobExpiry> {
-    let sourceHours = HIGHLIGHT_FALLBACK_SOURCE_RETENTION_HOURS;
-    let clipDays = HIGHLIGHT_FALLBACK_CLIP_RETENTION_DAYS;
-    try {
-      const { config } = await this.ports.policy().active();
-      sourceHours = config.sourceRetentionHours;
-      clipDays = config.clipRetentionDays;
-    } catch (error: unknown) {
-      this.logger.warn(`retention defaults used: ${describeSafeError(error)}`);
-    }
-    const now = Date.now();
+  /** If a policy cannot be read, a job still has to end: the defaults apply. */
+  private async retention(policyVersion: number | null): Promise<HighlightJobRetention> {
     return {
-      sourceExpiresAt: new Date(now + sourceHours * 3_600_000),
-      clipsExpireAt: new Date(now + clipDays * 86_400_000),
+      sourceHours: await this.sourceHours(),
+      resultHours: await this.resultHours(policyVersion),
     };
+  }
+
+  private async sourceHours(): Promise<number> {
+    try {
+      return (await this.ports.policy().active()).config.sourceRetentionHours;
+    } catch (error: unknown) {
+      this.logger.warn(`source retention default used: ${describeSafeError(error)}`);
+      return HIGHLIGHT_FALLBACK_SOURCE_RETENTION_HOURS;
+    }
+  }
+
+  /** The pinned version: the download time the user was shown before paying (ADR-249). */
+  private async resultHours(policyVersion: number | null): Promise<number> {
+    if (policyVersion === null) return highlightResultRetentionHours(null);
+    try {
+      const pinned = await this.ports.policy().byVersion(policyVersion);
+      return highlightResultRetentionHours(pinned.config);
+    } catch (error: unknown) {
+      this.logger.warn(`result retention default used: ${describeSafeError(error)}`);
+      return highlightResultRetentionHours(null);
+    }
   }
 
   private end(
     tx: FencedTx,
     lease: HighlightJobLease,
-    expiry: HighlightJobExpiry,
+    retention: HighlightJobRetention,
     data: Prisma.HighlightJobUpdateInput,
   ): ReturnType<FencedTx['highlightJob']['update']> {
     const now = new Date();
+    const clipsExpireAt = highlightResultsExpireAt(now, retention.resultHours);
+    const sourceUntil = now.getTime() + retention.sourceHours * HIGHLIGHT_MS_PER_HOUR;
     return this.hand(tx, lease, {
       ...data,
-      ...expiry,
+      clipsExpireAt,
+      // The source copy never outlives the results.
+      sourceExpiresAt: new Date(Math.min(sourceUntil, clipsExpireAt.getTime())),
       currentStage: null,
       pauseReason: null,
       finishedAt: now,

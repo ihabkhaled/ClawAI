@@ -9,6 +9,7 @@ import {
   type Prisma,
 } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { highlightLiveResultsWhere } from '../../contracts/utilities/highlight-result-retention.utility';
 import { HIGHLIGHT_CLIP_INCLUDE } from '../constants/highlight-clip.constants';
 import type {
   HighlightClipRow,
@@ -58,7 +59,8 @@ export class HighlightClipRepository {
         id: update.clipId,
         copyVersion: update.copyVersion,
         status: { not: HighlightClipStatus.DELETED },
-        job: this.ownedJob(update.userId),
+        // The deadline is part of the write: an edit that raced it changes nothing.
+        job: { ...this.ownedJob(update.userId), ...highlightLiveResultsWhere(new Date()) },
       },
       data: { ...update.change, editedByUser: true, copyVersion: { increment: 1 } },
     });

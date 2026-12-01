@@ -89,6 +89,14 @@ export function isHighlightJobTerminal(job: HighlightJobDetail): boolean {
 }
 
 /** True when a frame means the clip list changed and must be read again. */
+/** A status frame that ends the job. */
+export function isHighlightEndEvent(event: HighlightStreamEvent): boolean {
+  return (
+    event.type === HighlightEventType.JOB_STATUS &&
+    HIGHLIGHT_TERMINAL_JOB_STATUSES.has(event.data.status)
+  );
+}
+
 export function changesHighlightClips(event: HighlightStreamEvent): boolean {
   return (
     event.type === HighlightEventType.CLIP_UPDATED ||

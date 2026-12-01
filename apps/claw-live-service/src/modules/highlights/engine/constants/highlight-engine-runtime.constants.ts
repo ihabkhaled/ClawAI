@@ -74,6 +74,5 @@ export const HIGHLIGHT_RATIO_EPSILON = 1e-9;
 export const HIGHLIGHT_TRANSACTION_MAX_WAIT_MS = 10_000;
 export const HIGHLIGHT_TRANSACTION_TIMEOUT_MS = 30_000;
 
-/** Used for a job that ends while the active policy cannot be read (the lead's defaults). */
+/** Used for a job that ends while the active policy cannot be read (the lead's default). */
 export const HIGHLIGHT_FALLBACK_SOURCE_RETENTION_HOURS = 24;
-export const HIGHLIGHT_FALLBACK_CLIP_RETENTION_DAYS = 7;

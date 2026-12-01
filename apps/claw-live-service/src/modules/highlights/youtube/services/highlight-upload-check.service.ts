@@ -8,6 +8,7 @@ import {
 } from '../../../../generated/prisma';
 import { HIGHLIGHT_RIGHTS_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import type { RightsPort } from '../../contracts/ports/highlight-rights.port';
+import { isHighlightResultsExpired } from '../../contracts/utilities/highlight-result-retention.utility';
 import { HighlightAccessService } from '../../shared/services/highlight-access.service';
 import type { HighlightUploadRow } from '../types/highlight-publication.types';
 import type { HighlightUploadRun } from '../types/highlight-upload.types';
@@ -46,6 +47,9 @@ export class HighlightUploadCheckService {
   private rowRefusal(row: HighlightUploadRow): HighlightErrorCode | null {
     if (row.job.status === HighlightJobStatus.DELETING) {
       return HighlightErrorCode.HIGHLIGHT_CLIP_NOT_READY;
+    }
+    if (isHighlightResultsExpired(row.job, new Date())) {
+      return HighlightErrorCode.HIGHLIGHT_RESULTS_EXPIRED;
     }
     if (isHighlightYoutubeSource(row.job)) {
       return HighlightErrorCode.HIGHLIGHT_YOUTUBE_SOURCE_FORBIDDEN;

@@ -26,7 +26,6 @@ export const featureAccessZh: FeatureAccessTranslation = {
     keepDescription: '您已创建的内容仍在这里：可以打开、下载、取消发布和删除。',
     pageTitle: '此页面不可用',
     pageDescription: '此账户无法使用{feature}。',
-    back: '返回仪表板',
   },
   unknown: {
     title: '无法检查您的访问权限',

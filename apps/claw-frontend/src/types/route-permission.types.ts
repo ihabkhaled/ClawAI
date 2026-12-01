@@ -27,5 +27,10 @@ export type UseRoutePermissionGuardReturn = {
   allowed: boolean;
   requiredPermission: Permission | null;
   requiredFeature: PlanFeature | null;
+  /**
+   * Set only when the plan is the sole reason for the refusal: the role allows the page and the
+   * plan, as read from the server, does not include it. Such a page offers an upgrade.
+   */
+  lockedPlanFeature: PlanFeature | null;
   isLoading: boolean;
 };

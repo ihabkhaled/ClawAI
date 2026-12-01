@@ -28,7 +28,6 @@ export const featureAccessIt: FeatureAccessTranslation = {
       'Quello che hai già creato resta qui: puoi aprirlo, scaricarlo, ritirarlo ed eliminarlo.',
     pageTitle: 'Questa pagina non è disponibile',
     pageDescription: '{feature} non è disponibile per questo account.',
-    back: 'Torna alla dashboard',
   },
   unknown: {
     title: 'Non è stato possibile verificare il tuo accesso',

@@ -16,6 +16,7 @@ import {
   applyHighlightEventToJob,
   changesHighlightClips,
   isFreshHighlightEvent,
+  isHighlightEndEvent,
   parseHighlightStreamEvent,
 } from '@/utilities/highlight-stream.utility';
 import { connectSse } from '@/utilities/sse.utility';
@@ -54,6 +55,10 @@ export function useHighlightJobStream(
           );
           if (event.type === HighlightEventType.ACTIVITY) {
             setActivity((items) => [...items, event.data].slice(-HIGHLIGHT_ACTIVITY_LIMIT));
+          }
+          // The status frame carries no deadline: an ended job is read again to learn it.
+          if (isHighlightEndEvent(event)) {
+            void client.invalidateQueries({ queryKey: queryKeys.highlights.job(jobId) });
           }
           if (changesHighlightClips(event)) {
             void client.invalidateQueries({ queryKey: queryKeys.highlights.clips(jobId) });

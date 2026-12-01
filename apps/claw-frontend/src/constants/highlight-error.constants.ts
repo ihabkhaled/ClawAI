@@ -72,6 +72,7 @@ export const HIGHLIGHT_ERROR_MESSAGES: Readonly<Record<HighlightErrorCode, Highl
     [HighlightErrorCode.HIGHLIGHT_POISON]: HighlightErrorMessage.PROCESSING_FAILED,
     [HighlightErrorCode.HIGHLIGHT_JOB_TIMEOUT]: HighlightErrorMessage.PROCESSING_FAILED,
     [HighlightErrorCode.HIGHLIGHT_CLIP_NOT_READY]: HighlightErrorMessage.CLIP_NOT_READY,
+    [HighlightErrorCode.HIGHLIGHT_RESULTS_EXPIRED]: HighlightErrorMessage.RESULTS_EXPIRED,
     [HighlightErrorCode.HIGHLIGHT_CLIP_VERSION_CONFLICT]: HighlightErrorMessage.CLIP_CHANGED,
     [HighlightErrorCode.HIGHLIGHT_CLIP_TEXT_INVALID]: HighlightErrorMessage.CLIP_TEXT_INVALID,
     [HighlightErrorCode.HIGHLIGHT_MEDIA_TOKEN_INVALID]: HighlightErrorMessage.MEDIA_LINK_EXPIRED,

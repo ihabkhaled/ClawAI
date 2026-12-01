@@ -6,12 +6,15 @@ import type {
   HighlightNumberBound,
   HighlightPlanPolicy,
   HighlightPolicyBounds,
+  HighlightPolicyAddedSettings,
   HighlightPolicyConfig,
 } from '@claw/shared-types';
 
 import {
   HIGHLIGHT_BYTES_PER_MIB,
   HIGHLIGHT_DEFAULT_PLAN_PATH,
+  HIGHLIGHT_DEFAULT_RESULT_RETENTION_HOURS,
+  HIGHLIGHT_HOURS_PER_DAY,
   HIGHLIGHT_FREE_PLAN_SLUG,
   HIGHLIGHT_PLANS_PATH,
   HIGHLIGHT_POLICY_GLOBAL_FIELDS,
@@ -83,6 +86,19 @@ function addPriceProblems(found: Problems, slug: string, plan: HighlightPlanPoli
   }
 }
 
+/** Job records must be kept at least as long as their results can be downloaded (ADR-249). */
+function addResultRetentionProblem(found: Problems, config: HighlightPolicyConfig): void {
+  const settings: HighlightPolicyAddedSettings = config as HighlightPolicyAddedSettings;
+  const hours = settings.resultRetentionHours ?? HIGHLIGHT_DEFAULT_RESULT_RETENTION_HOURS;
+  const isShort = hours > config.jobRetentionDays * HIGHLIGHT_HOURS_PER_DAY;
+  if (isShort && !found.has('jobRetentionDays')) {
+    found.set('jobRetentionDays', {
+      messageKey: 'highlights.admin.jobsOutliveResults',
+      params: {},
+    });
+  }
+}
+
 function addOrderProblems(found: Problems, config: HighlightPolicyConfig): void {
   for (const rule of HIGHLIGHT_POLICY_ORDER_RULES) {
     const value = config[rule.field];
@@ -115,6 +131,7 @@ export function highlightPolicyProblems(
     }
   }
   addOrderProblems(found, config);
+  addResultRetentionProblem(found, config);
   for (const [slug, plan] of Object.entries(config.plans)) {
     addPlanProblems(found, `${HIGHLIGHT_PLANS_PATH}.${slug}`, plan, bounds);
     addPriceProblems(found, slug, plan);

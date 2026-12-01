@@ -92,9 +92,50 @@ describe('a job that succeeds', () => {
     expect(job.generation).toBe(2);
     expect(job.finishedAt).not.toBeNull();
     expect(job.finishedEventPendingAt).not.toBeNull();
-    const day = 86_400_000;
-    expect(job.sourceExpiresAt!.getTime() - job.finishedAt!.getTime()).toBeLessThanOrEqual(day);
-    expect(job.clipsExpireAt!.getTime() - job.finishedAt!.getTime()).toBeGreaterThan(6 * day);
+    // ADR-249: the results end exactly 2 hours after the job finished, and the source copy never
+    // outlives them.
+    expect(job.clipsExpireAt!.getTime() - job.finishedAt!.getTime()).toBe(2 * 3_600_000);
+    expect(job.sourceExpiresAt!.getTime()).toBeLessThanOrEqual(job.clipsExpireAt!.getTime());
+  });
+
+  it('takes the download time of the policy version the job was started under', async () => {
+    build({});
+    engine.policy.byVersion.mockImplementation(async (version: number) => ({
+      version,
+      config: { ...engine.config, resultRetentionHours: version === 1 ? 5 : 9 },
+    }));
+    engine.policy.active.mockImplementation(async () => ({
+      version: 2,
+      config: { ...engine.config, resultRetentionHours: 9 },
+    }));
+    const jobId = await seedJob(prisma);
+
+    await engine.pass();
+
+    const job = await readJob(prisma, jobId);
+    expect(job.policyVersion).toBe(1);
+    expect(job.clipsExpireAt!.getTime() - job.finishedAt!.getTime()).toBe(5 * 3_600_000);
+  });
+
+  it('still gives a job its 2 hours when its policy version cannot be read', async () => {
+    const creditPause = {
+      kind: HighlightUnitOutcomeKind.PAUSE as const,
+      reason: 'APPROVED_CAP' as never,
+    };
+    build({ handlers: { [HighlightStage.OBSERVE]: { runUnit: async () => creditPause } } });
+    const jobId = await seedJob(prisma);
+    await engine.pass();
+    await prisma.highlightJob.updateMany({
+      where: { id: jobId },
+      data: { sourceExpiresAt: new Date(Date.now() - 1000) },
+    });
+    engine.policy.byVersion.mockRejectedValue(new Error('no such version'));
+
+    await engine.pass();
+
+    const job = await readJob(prisma, jobId);
+    expect(job.status).toBe('FAILED');
+    expect(job.clipsExpireAt!.getTime() - job.finishedAt!.getTime()).toBe(2 * 3_600_000);
   });
 
   it('reports progress that never goes down and ends with a job.status frame', async () => {
@@ -611,11 +652,13 @@ describe('pause for credit', () => {
 
     await engine.pass();
 
-    expect(await readJob(prisma, jobId)).toMatchObject({
+    const failed = await readJob(prisma, jobId);
+    expect(failed).toMatchObject({
       status: 'FAILED',
       failureCode: 'HIGHLIGHT_SOURCE_EXPIRED',
       pauseReason: null,
     });
+    expect(failed.clipsExpireAt!.getTime() - failed.finishedAt!.getTime()).toBe(2 * 3_600_000);
     expect(engine.published.at(-1)?.event.data).toMatchObject({ status: 'FAILED' });
   });
 });

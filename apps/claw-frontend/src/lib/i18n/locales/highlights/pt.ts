@@ -20,7 +20,6 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     untitled: 'Vídeo sem título',
     clipsReady: '{ready} de {requested} cortes prontos',
     spent: '{amount} do seu saldo',
-    clipsDeletedOn: 'Os cortes são apagados em {date}',
     deleteTitle: 'Excluir este trabalho?',
     deleteDescription:
       'Os cortes e arquivos são removidos e não podem ser recuperados. Vídeos já enviados ao YouTube permanecem lá.',
@@ -33,10 +32,31 @@ export const highlightsPt: HighlightsLocaleTranslation = {
   },
   gate: {
     featureOff:
-      'Novos trabalhos estão pausados. Você ainda pode abrir os seus, baixar os cortes e excluí-los.',
+      'O trabalho novo está em pausa neste momento. Continua a poder abrir os seus trabalhos, transferir resultados cujo prazo não terminou e eliminar trabalhos.',
     planBlocked:
-      'Seu plano não permite iniciar um trabalho novo. Os cortes existentes continuam disponíveis.',
+      'O seu plano não permite iniciar um novo trabalho. Os resultados já criados podem ser transferidos até terminar o respetivo prazo.',
     planLink: 'Ver seu plano',
+  },
+  retention: {
+    notice: fillPluralForms({
+      one: 'Transfira os resultados no prazo de {count} hora após o fim do trabalho. Depois, os clipes, as miniaturas, as legendas, os títulos, as descrições e as etiquetas são eliminados definitivamente. Para os ter de novo tem de iniciar um novo trabalho e pagar de novo; conta também para os seus trabalhos mensais.',
+      other:
+        'Transfira os resultados no prazo de {count} horas após o fim do trabalho. Depois, os clipes, as miniaturas, as legendas, os títulos, as descrições e as etiquetas são eliminados definitivamente. Para os ter de novo tem de iniciar um novo trabalho e pagar de novo; conta também para os seus trabalhos mensais.',
+    }),
+    deadlineTitle: 'Transfira os resultados antes de serem eliminados',
+    deadline: 'Disponíveis até {time}. Tempo restante: {left}.',
+    lessThanMinute: 'menos de um minuto',
+    afterDeadline:
+      'Depois, os clipes, as miniaturas, as legendas, os títulos, as descrições e as etiquetas são eliminados definitivamente. Para os ter de novo tem de iniciar um novo trabalho e pagar de novo.',
+    uploadsStop:
+      'Um carregamento para o YouTube que não tenha sido enviado por completo até lá é cancelado.',
+    expiredTitle: 'Estes resultados foram eliminados',
+    expiredBody:
+      'O prazo de transferência terminou em {time}. Os clipes, as miniaturas, as legendas, os títulos, as descrições e as etiquetas foram eliminados definitivamente. O registo do trabalho e os respetivos custos mantêm-se. Para voltar a ter resultados, inicie um novo trabalho e pague de novo.',
+    listDeadline: 'Transfira antes de {time} (faltam {left})',
+    gateNote:
+      'Os resultados do Highlight Studio só podem ser transferidos até terminar o respetivo prazo; depois são eliminados.',
+    listExpired: 'Resultados eliminados',
   },
   wizard: {
     title: 'Novo trabalho de cortes',
@@ -276,7 +296,7 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     cancel: 'Cancelar trabalho',
     cancelTitle: 'Cancelar este trabalho?',
     cancelDescription:
-      'O trabalho é interrompido. O que já foi feito não é reembolsado. Os clipes prontos continuam disponíveis.',
+      'O trabalho para. O que já foi feito não é reembolsado. Os clipes prontos podem ser transferidos até terminar o prazo de transferência.',
     cancelConfirm: 'Parar o trabalho',
     cancelError: 'Não foi possível cancelar o trabalho.',
     pausedTitle: 'O trabalho está pausado',
@@ -302,7 +322,6 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     title: 'Seus cortes',
     emptyRunning: 'Os cortes aparecem aqui assim que ficam prontos.',
     empty: 'Este trabalho não tem cortes.',
-    expired: 'Os arquivos dos cortes expiraram e não podem mais ser baixados.',
     loading: 'Carregando cortes…',
     error: 'Não foi possível carregar os cortes.',
     sortLabel: 'Ordenar cortes',
@@ -467,7 +486,10 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     diskBudgetMib: 'Orçamento de disco (MiB)',
     minFreeDiskMib: 'Espaço livre a preservar (MiB)',
     sourceRetentionHours: 'Manter o vídeo de origem (horas)',
-    clipRetentionDays: 'Manter os cortes (dias)',
+    resultRetentionHours:
+      'Horas em que os resultados podem ser transferidos antes de serem eliminados (novos trabalhos)',
+    jobsOutliveResults:
+      'Os registos dos trabalhos têm de ser mantidos pelo menos tanto tempo como os resultados.',
     jobRetentionDays: 'Manter registros de trabalhos (dias)',
     jobMaxRunHours: 'Duração máxima de um trabalho (horas)',
     youtubeDailyInsertCap: 'Envios ao YouTube por dia (plataforma)',
@@ -530,6 +552,8 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     sourceTooLarge: 'O arquivo de vídeo é grande demais.',
     sourceUnreadable: 'Não foi possível ler o vídeo. Confira o link e tente de novo.',
     sourceExpired: 'Os arquivos do vídeo já foram removidos. Inicie um novo trabalho.',
+    resultsExpired:
+      'O prazo de transferência terminou e estes resultados foram eliminados. Inicie um novo trabalho para os criar de novo.',
     processingFailed: 'O processamento do vídeo falhou.',
     aiFailed: 'Os modelos de IA não conseguiram terminar.',
     noClips: 'Nenhum momento foi bom o bastante para virar um corte.',

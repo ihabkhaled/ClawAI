@@ -1,4 +1,8 @@
-import { HighlightMediaDisposition, HighlightMediaKind } from '@claw/shared-types';
+import {
+  HighlightErrorCode,
+  HighlightMediaDisposition,
+  HighlightMediaKind,
+} from '@claw/shared-types';
 import type { HighlightClipView, HighlightRenditionAspect } from '@claw/shared-types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -12,7 +16,10 @@ import { highlightRepository } from '@/repositories/highlights/highlight.reposit
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { UseHighlightClipCardResult } from '@/types/highlight.types';
 import { readyHighlightRenditions } from '@/utilities/highlight-clip.utility';
-import { highlightRequestErrorMessage } from '@/utilities/highlight-format.utility';
+import {
+  highlightErrorCodeOf,
+  highlightRequestErrorMessage,
+} from '@/utilities/highlight-format.utility';
 import {
   resolveHighlightMediaUrl,
   startHighlightDownload,
@@ -33,11 +40,17 @@ export function useHighlightClipCard(clip: HighlightClipView): UseHighlightClipC
   );
   const edit = useHighlightClipEdit(clip, t);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const fail = (fallback: string) => (error: Error) =>
+  const fail = (fallback: string) => (error: Error) => {
+    // The server's clock decides: after its "expired" the page reads the job and clips again.
+    if (highlightErrorCodeOf(error) === HighlightErrorCode.HIGHLIGHT_RESULTS_EXPIRED) {
+      void client.invalidateQueries({ queryKey: queryKeys.highlights.job(clip.jobId) });
+      void client.invalidateQueries({ queryKey: queryKeys.highlights.clips(clip.jobId) });
+    }
     showToast.error({
       title: t('common.error'),
       description: highlightRequestErrorMessage(error, t, fallback),
     });
+  };
   const download = useMutation({
     mutationFn: async (aspect: HighlightRenditionAspect) => {
       const token = await highlightRepository.createMediaToken(clip.id, {

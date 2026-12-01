@@ -54,6 +54,12 @@ export type FeatureGateNoticeProps = {
   t: TranslateFunction;
 };
 
+export type PlanLockedOfferProps = {
+  title: string;
+  description: string;
+  t: TranslateFunction;
+};
+
 export type FeatureUnavailableProps = {
   access: FeatureAccessView;
   t: TranslateFunction;

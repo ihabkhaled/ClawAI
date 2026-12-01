@@ -70,5 +70,6 @@ export const HIGHLIGHT_MEDIA_ERROR_STATUS: Readonly<
   [HighlightErrorCode.HIGHLIGHT_NOT_FOUND]: HttpStatus.NOT_FOUND,
   [HighlightErrorCode.HIGHLIGHT_ASSET_MISSING]: HttpStatus.NOT_FOUND,
   [HighlightErrorCode.HIGHLIGHT_CLIP_NOT_READY]: HttpStatus.CONFLICT,
+  [HighlightErrorCode.HIGHLIGHT_RESULTS_EXPIRED]: HttpStatus.GONE,
   [HighlightErrorCode.HIGHLIGHT_MEDIA_TOKEN_INVALID]: HttpStatus.FORBIDDEN,
 };

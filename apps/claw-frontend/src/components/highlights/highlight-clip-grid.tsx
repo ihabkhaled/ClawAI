@@ -25,9 +25,6 @@ export function HighlightClipGrid({ page, job }: HighlightClipGridProps): React.
     canOfferHighlightUpload(job.youtubeUpload) &&
     page.config.config?.featureAvailable === true;
   const hasReady = data.clips.some((clip) => clip.status === HighlightClipStatus.READY);
-  const allExpired =
-    data.clips.length > 0 &&
-    data.clips.every((clip) => clip.status === HighlightClipStatus.EXPIRED);
   return (
     <section aria-labelledby="highlight-clips-title" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -115,7 +112,6 @@ export function HighlightClipGrid({ page, job }: HighlightClipGridProps): React.
           )}
         </p>
       ) : null}
-      {allExpired ? <p className="text-sm">{t('highlights.clips.expired')}</p> : null}
       <ul className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
         {visibleClips.map((clip) => (
           <HighlightClipCard

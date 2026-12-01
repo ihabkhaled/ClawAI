@@ -9,6 +9,10 @@ export const HIGHLIGHT_CLIP_INCLUDE = {
     select: { finalScore: true, votes: { orderBy: { modelPosition: 'asc' } } },
   },
   job: {
-    select: { clipsExpireAt: true, models: { orderBy: { position: 'asc' } } },
+    select: {
+      clipsExpireAt: true,
+      resultsWipedAt: true,
+      models: { orderBy: { position: 'asc' } },
+    },
   },
 } satisfies Prisma.HighlightClipInclude;

@@ -20,7 +20,6 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     untitled: 'Vidéo sans titre',
     clipsReady: '{ready} extraits prêts sur {requested}',
     spent: '{amount} de votre solde',
-    clipsDeletedOn: 'Les extraits sont supprimés le {date}',
     deleteTitle: 'Supprimer ce traitement ?',
     deleteDescription:
       'Ses extraits et fichiers sont effacés et irrécupérables. Les vidéos déjà envoyées sur YouTube y restent.',
@@ -33,10 +32,30 @@ export const highlightsFr: HighlightsLocaleTranslation = {
   },
   gate: {
     featureOff:
-      'Les nouveaux traitements sont en pause. Vous pouvez toujours ouvrir les vôtres, télécharger vos extraits et les supprimer.',
+      'Les nouvelles tâches sont en pause pour le moment. Vous pouvez toujours ouvrir vos tâches, télécharger les résultats dont le délai court encore et supprimer des tâches.',
     planBlocked:
-      'Votre offre ne permet pas de lancer un nouveau traitement. Vos extraits restent disponibles.',
+      'Votre offre ne permet pas de lancer une nouvelle tâche. Les résultats déjà créés restent téléchargeables jusqu’à la fin de leur délai.',
     planLink: 'Voir votre offre',
+  },
+  retention: {
+    notice: fillPluralForms({
+      one: 'Téléchargez les résultats dans l’heure ({count} h) qui suit la fin de la tâche. Ensuite, les clips, miniatures, sous-titres, titres, descriptions et tags sont supprimés définitivement. Pour les obtenir à nouveau, vous devez lancer une nouvelle tâche et payer à nouveau ; elle compte aussi dans vos tâches mensuelles.',
+      other:
+        'Téléchargez les résultats dans les {count} heures qui suivent la fin de la tâche. Ensuite, les clips, miniatures, sous-titres, titres, descriptions et tags sont supprimés définitivement. Pour les obtenir à nouveau, vous devez lancer une nouvelle tâche et payer à nouveau ; elle compte aussi dans vos tâches mensuelles.',
+    }),
+    deadlineTitle: 'Téléchargez vos résultats avant leur suppression',
+    deadline: 'Disponibles jusqu’au {time}. Temps restant : {left}.',
+    lessThanMinute: 'moins d’une minute',
+    afterDeadline:
+      'Ensuite, les clips, miniatures, sous-titres, titres, descriptions et tags sont supprimés définitivement. Pour les obtenir à nouveau, vous devez lancer une nouvelle tâche et payer à nouveau.',
+    uploadsStop: 'Un envoi vers YouTube qui n’est pas terminé à ce moment-là est annulé.',
+    expiredTitle: 'Ces résultats ont été supprimés',
+    expiredBody:
+      'Le délai de téléchargement a pris fin le {time}. Les clips, miniatures, sous-titres, titres, descriptions et tags ont été supprimés définitivement. La fiche de la tâche et ses frais sont conservés. Pour obtenir de nouveaux résultats, lancez une nouvelle tâche et payez à nouveau.',
+    listDeadline: 'Téléchargez avant le {time} (reste {left})',
+    gateNote:
+      'Les résultats de Highlight Studio ne sont téléchargeables que jusqu’à la fin de leur délai ; ils sont ensuite supprimés.',
+    listExpired: 'Résultats supprimés',
   },
   wizard: {
     title: 'Nouveau traitement',
@@ -280,7 +299,7 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     cancel: 'Annuler le traitement',
     cancelTitle: 'Annuler ce traitement ?',
     cancelDescription:
-      'Le travail s’arrête. Le travail déjà fait n’est pas remboursé. Les extraits prêts restent disponibles.',
+      'Le travail s’arrête. Le travail déjà fait n’est pas remboursé. Les clips prêts restent téléchargeables jusqu’à la fin du délai de téléchargement.',
     cancelConfirm: 'Arrêter le traitement',
     cancelError: 'Impossible d’annuler le traitement.',
     pausedTitle: 'Le traitement est en pause',
@@ -306,7 +325,6 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     title: 'Vos extraits',
     emptyRunning: 'Les extraits apparaissent ici dès qu’ils sont prêts.',
     empty: 'Ce traitement n’a aucun extrait.',
-    expired: 'Les fichiers des extraits ont expiré et ne sont plus téléchargeables.',
     loading: 'Chargement des extraits…',
     error: 'Impossible de charger les extraits.',
     sortLabel: 'Trier les extraits',
@@ -472,7 +490,10 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     diskBudgetMib: 'Budget disque (Mio)',
     minFreeDiskMib: 'Espace libre à préserver (Mio)',
     sourceRetentionHours: 'Conservation de la vidéo source (heures)',
-    clipRetentionDays: 'Conservation des extraits (jours)',
+    resultRetentionHours:
+      'Heures pendant lesquelles les résultats sont téléchargeables avant suppression (nouvelles tâches)',
+    jobsOutliveResults:
+      'Les fiches de traitement doivent être conservées au moins aussi longtemps que les résultats.',
     jobRetentionDays: 'Conservation des fiches de traitement (jours)',
     jobMaxRunHours: 'Durée maximale d’un traitement (heures)',
     youtubeDailyInsertCap: 'Envois YouTube par jour (plateforme)',
@@ -538,6 +559,8 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     sourceTooLarge: 'Le fichier vidéo est trop volumineux.',
     sourceUnreadable: 'Impossible de lire la vidéo. Vérifiez le lien et réessayez.',
     sourceExpired: 'Les fichiers vidéo ont déjà été supprimés. Lancez un nouveau traitement.',
+    resultsExpired:
+      'Le délai de téléchargement est terminé et ces résultats ont été supprimés. Lancez une nouvelle tâche pour les recréer.',
     processingFailed: 'Le traitement de la vidéo a échoué.',
     aiFailed: 'Les modèles d’IA n’ont pas pu terminer.',
     noClips: 'Aucun moment n’était assez bon pour en faire un extrait.',

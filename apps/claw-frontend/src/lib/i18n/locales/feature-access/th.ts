@@ -26,7 +26,6 @@ export const featureAccessTh: FeatureAccessTranslation = {
     keepDescription: 'สิ่งที่คุณสร้างไว้ยังอยู่ที่นี่ เปิด ดาวน์โหลด ยกเลิกการเผยแพร่ และลบได้',
     pageTitle: 'หน้านี้ใช้งานไม่ได้',
     pageDescription: 'บัญชีนี้ใช้ {feature} ไม่ได้',
-    back: 'กลับไปแดชบอร์ด',
   },
   unknown: {
     title: 'ตรวจสอบสิทธิ์ของคุณไม่ได้',

@@ -114,6 +114,8 @@ export type HighlightEstimateResponse = {
   models: HighlightModelAdmissionView[];
   /** ClawAI pays the judge and copy models (a Free job): they are in neither figure above. */
   modelsPaidByClawAi: boolean;
+  /** Hours after the job finishes in which its results can be downloaded, then they are wiped. */
+  resultRetentionHours: number;
 };
 
 /** `POST /highlights/jobs` (header `Idempotency-Key` required). */
@@ -188,10 +190,18 @@ export type HighlightJobSummary = {
   startedAt: string | null;
   finishedAt: string | null;
   sourceExpiresAt: string | null;
+  /** When the results stop being downloadable. Set when the job finishes; null until then. */
   clipsExpireAt: string | null;
+  /**
+   * The download time is over (server clock): the results are refused and wiped. Getting them
+   * again takes a new job, charged like any other.
+   */
+  resultsExpired: boolean;
 };
 
 export type HighlightJobDetail = HighlightJobSummary & {
+  /** The download time this job was started under, in hours after it finishes. */
+  resultRetentionHours: number;
   settings: HighlightJobSettings;
   models: HighlightJobModelView[];
   publish: HighlightPublishSettings;

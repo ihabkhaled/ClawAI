@@ -46,6 +46,9 @@ export type Session = {
   user: { id: string };
 };
 
+/** A throw-away account, with what its sign-in form needs. */
+export type CreatedUser = Session & { credentials: { email: string; password: string } };
+
 export type ApiAnswer = {
   status: number;
   data: Record<string, unknown> | null;
@@ -67,7 +70,7 @@ export type LocalStack = {
   createUser: (
     name: string,
     options?: { planId?: string; roleId?: string; isAdmin?: boolean },
-  ) => Promise<Session>;
+  ) => Promise<CreatedUser>;
   dispose: () => Promise<string>;
 };
 
@@ -198,7 +201,11 @@ export async function openLocalStack(): Promise<LocalStack> {
       if (rotated.status >= 300) {
         throw new Error(`password change of ${name} failed with status ${String(rotated.status)}`);
       }
-      return { ...session, user: { ...session.user, mustChangePassword: false } };
+      return {
+        ...session,
+        user: { ...session.user, mustChangePassword: false },
+        credentials: { email, password: `${password}r2` },
+      };
     },
     // The API deactivates a user and retires a plan; it has no hard delete.
     dispose: async () => {

@@ -123,6 +123,7 @@ export const fa: TranslationDictionary = {
     accessDeniedBody:
       'شما اجازه مشاهده این صفحه را ندارید.اگر فکر می کنید این یک اشتباه است، از یک سرپرست بخواهید که به شما اجازه دسترسی بدهد.',
     backToDashboard: 'بازگشت به داشبورد',
+    backToChat: 'بازگشت به گفت‌وگو',
     brandName: 'ClawAI',
     brandTagline: 'ارکستراسیون هوش مصنوعی',
     brandVersion: 'ClawAI v{version}',

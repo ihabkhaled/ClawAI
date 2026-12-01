@@ -15,6 +15,7 @@ import { withoutLinksOrMarkup } from '../../../../common/utilities/plain-text.ut
 import type { HighlightRendition } from '../../../../generated/prisma';
 import { highlightStoredExplanationSchema } from '../../contracts/schemas/highlight-clip-explanation.schema';
 import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
+import { isHighlightResultsExpired } from '../../contracts/utilities/highlight-result-retention.utility';
 import { HIGHLIGHT_VOTE_COMMENT_MAX_CHARS } from '../constants/highlight-text.constants';
 import type { HighlightPublicationRow } from '../../shared/types/highlight-publication-row.types';
 import { toHighlightPublicationView } from '../../shared/utilities/highlight-publication-view.utility';
@@ -71,12 +72,27 @@ function toRenditionView(rendition: HighlightRendition): HighlightRenditionView 
   };
 }
 
+/** What is left of a clip once its job's download time is over: where it was, nothing it made. */
+function withoutResults(view: HighlightClipView): HighlightClipView {
+  return {
+    ...view,
+    status: HighlightClipStatus.EXPIRED,
+    title: '',
+    description: '',
+    tags: '',
+    score: null,
+    explanation: null,
+    renditions: [],
+  };
+}
+
 export function toHighlightClipView(
   row: HighlightClipRow,
   publications: readonly HighlightPublicationRow[],
+  now: Date = new Date(),
 ): HighlightClipView {
   const score = row.candidate.finalScore;
-  return {
+  const view: HighlightClipView = {
     id: row.id,
     jobId: row.jobId,
     rank: row.rank,
@@ -98,4 +114,5 @@ export function toHighlightClipView(
       .map(toHighlightPublicationView),
     expiresAt: row.job.clipsExpireAt?.toISOString() ?? null,
   };
+  return isHighlightResultsExpired(row.job, now) ? withoutResults(view) : view;
 }

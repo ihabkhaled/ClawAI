@@ -89,16 +89,18 @@ describe('FeatureCreateAction', () => {
 });
 
 describe('FeatureUnavailable', () => {
-  it('explains a hidden page and links back, with no upgrade offer', () => {
+  // The way back follows the account (home-destination.test.tsx covers both destinations).
+  it('explains a hidden page and links back to Chat, with no upgrade offer', () => {
     render(
       <FeatureUnavailable
         access={access(FeatureAccessStatus.HIDDEN, FeatureDenialReason.PLAN_HIDDEN)}
         t={t}
       />,
     );
-    expect(screen.getByRole('link', { name: 'featureAccess.hidden.back' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'common.backToChat' })).toHaveAttribute(
       'href',
-      '/dashboard',
+      '/chat',
     );
+    expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 });

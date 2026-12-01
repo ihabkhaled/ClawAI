@@ -83,6 +83,7 @@ const policyShapeSchema = z.strictObject({
   // Added after version 1 and never written on their own: an older server refuses unknown keys.
   platformFreeDailyBudgetMicroUsd: within(added.platformFreeDailyBudgetMicroUsd).optional(),
   probesPerUserPerDay: within(added.probesPerUserPerDay).optional(),
+  resultRetentionHours: within(added.resultRetentionHours).optional(),
 });
 
 /**

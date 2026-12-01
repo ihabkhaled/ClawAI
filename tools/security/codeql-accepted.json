@@ -18,7 +18,7 @@
     {
       "rule": "js/request-forgery",
       "path": "apps/claw-live-service/src/common/utilities/pinned-request.utility.ts",
-      "reason": "Reviewed 2026-11-24 (ADR-221 batch 5): live-service's one outbound chokepoint. Every caller passes the URL through SourceUrlGuardService first (declared host, or a server-pull CDN suffix with public-IP DNS checks) and the connection is pinned to those addresses. The flagged flow is a CDN 302 Location, followed at most 3 times, https only, each hop re-guarded on the same suffixes (hls-fetcher.service.spec.ts). Re-reviewed 2026-11-30: in the highlight worker, which has no route out, the share-link request may use an existing stream instead: a CONNECT tunnel through highlight-egress, which resolves and refuses non-public addresses itself, with TLS verified against the URL's own host (share-link.service.spec.ts, egress-upstream.spec.ts)."
+      "reason": "Reviewed 2026-12-01 (alert #105, same as dismissed #97 and #101). Four pinnedGet calls. HlsFetcherService runs SourceUrlGuardService before every hop (https, declared host or CDN suffix, every DNS answer public) and the connection is pinned to those addresses with a fresh agent (ADR-245); pinnedGet follows no redirect. The Twitch token call and the direct share-link call use the same guard. The one flagged flow is a CDN redirect Location through followableRedirect (https only, at most 3, re-guarded). In the highlight worker the share-link call checks URL shape and host suffix, then tunnels through highlight-egress, which resolves and refuses non-public addresses; TLS is verified against the URL's host. This entry covers the whole file: review it again when a new pinnedGet caller is added."
     }
   ]
 }
