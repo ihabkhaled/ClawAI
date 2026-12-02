@@ -202,6 +202,7 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     visionNeeded: 'Mindestens {vision} deiner Modelle müssen Bilder sehen können.',
     priceNote: 'Du bezahlst nur für erledigte Arbeit.',
     start: 'Starten',
+    dailyTokens: 'Verbraucht bis zu etwa {tokens} deiner täglichen KI-Tokens.',
     covered:
       'ClawAI bezahlt dieses Video einschließlich der KI-Juroren. Von deinem Guthaben wird nichts abgebucht.',
     modelsCovered: 'ClawAI bezahlt die KI-Juroren. Dieser Preis gilt für die Videoverarbeitung.',
@@ -344,8 +345,11 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     cancelError: 'Der Auftrag konnte nicht abgebrochen werden.',
     pausedTitle: 'Der Auftrag ist pausiert',
     pausedCredits:
-      'Für den nächsten Schritt fehlt Guthaben oder KI-Kontingent deines Tarifs. Lade Guthaben auf oder setze fort, sobald das Kontingent erneuert ist.',
+      'Für den nächsten Schritt fehlt Guthaben. Lade Guthaben auf und setze dann fort.',
     pausedCap: 'Der nächste Schritt würde dein genehmigtes Maximum überschreiten.',
+    pausedTokens:
+      'Der Auftrag ist pausiert, weil deine täglichen KI-Tokens aufgebraucht sind. Nichts geht verloren: Setze ihn fort, sobald sie zurückgesetzt sind oder du deinen Tarif erweitert hast.',
+    seePlans: 'Tarife ansehen',
     addCredit: 'Guthaben aufladen',
     resumeAmountLabel: 'Neues genehmigtes Maximum (USD)',
     resume: 'Fortsetzen',
@@ -594,6 +598,8 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     modelNotVision: 'Dieses Modell kann keine Bilder sehen.',
     approvalTooLow: 'Das genehmigte Maximum liegt unter der Schätzung.',
     approvalTooHigh: 'Das genehmigte Maximum liegt über der erlaubten Grenze.',
+    dailyTokensExhausted:
+      'Deine täglichen KI-Tokens sind aufgebraucht. Versuche es nach dem Zurücksetzen erneut oder erweitere deinen Tarif.',
     insufficientCredit: 'Du hast nicht genug Guthaben.',
     sourceUnsupported: 'Unter diesem Link gibt es kein verwendbares Video.',
     sourceNotFinished:

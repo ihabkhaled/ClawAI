@@ -202,6 +202,7 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     visionNeeded: 'Pelo menos {vision} dos seus modelos precisam ver imagens.',
     priceNote: 'Você paga apenas pelo trabalho feito.',
     start: 'Começar',
+    dailyTokens: 'Usa até cerca de {tokens} dos seus tokens de IA diários.',
     covered: 'A ClawAI paga este vídeo, incluindo os juízes de IA. Nada é descontado do seu saldo.',
     modelsCovered: 'A ClawAI paga os juízes de IA. Este preço é pelo processamento do vídeo.',
   },
@@ -341,9 +342,11 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     cancelConfirm: 'Parar o trabalho',
     cancelError: 'Não foi possível cancelar o trabalho.',
     pausedTitle: 'O trabalho está pausado',
-    pausedCredits:
-      'A próxima etapa precisa de mais crédito ou da cota de IA do seu plano. Adicione crédito ou retome quando a cota for renovada.',
+    pausedCredits: 'A próxima etapa precisa de mais crédito. Adicione crédito e depois retome.',
     pausedCap: 'A próxima etapa passaria do máximo que você autorizou.',
+    pausedTokens:
+      'O trabalho está em pausa porque seus tokens de IA diários acabaram. Nada se perde: retome depois que forem renovados ou depois de mudar de plano.',
+    seePlans: 'Ver planos',
     addCredit: 'Adicionar crédito',
     resumeAmountLabel: 'Novo máximo autorizado (USD)',
     resume: 'Retomar',
@@ -588,6 +591,8 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     modelNotVision: 'Este modelo não consegue ver imagens.',
     approvalTooLow: 'O máximo autorizado está abaixo da estimativa.',
     approvalTooHigh: 'O máximo autorizado passa do limite permitido.',
+    dailyTokensExhausted:
+      'Seus tokens de IA diários acabaram. Tente novamente depois que forem renovados ou mude de plano.',
     insufficientCredit: 'Você não tem crédito suficiente.',
     sourceUnsupported: 'Este link não tem um vídeo utilizável.',
     sourceNotFinished: 'O vídeo está ao vivo, agendado ou em processamento. Use um já finalizado.',

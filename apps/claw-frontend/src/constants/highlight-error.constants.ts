@@ -40,6 +40,8 @@ export const HIGHLIGHT_ERROR_MESSAGES: Readonly<Record<HighlightErrorCode, Highl
     [HighlightErrorCode.HIGHLIGHT_APPROVAL_TOO_LOW]: HighlightErrorMessage.APPROVAL_TOO_LOW,
     [HighlightErrorCode.HIGHLIGHT_APPROVAL_TOO_HIGH]: HighlightErrorMessage.APPROVAL_TOO_HIGH,
     [HighlightErrorCode.HIGHLIGHT_INSUFFICIENT_CREDIT]: HighlightErrorMessage.INSUFFICIENT_CREDIT,
+    [HighlightErrorCode.HIGHLIGHT_DAILY_TOKENS_EXHAUSTED]:
+      HighlightErrorMessage.DAILY_TOKENS_EXHAUSTED,
     [HighlightErrorCode.HIGHLIGHT_FILE_SOURCE_DISABLED]: HighlightErrorMessage.FILE_SOURCE_DISABLED,
     [HighlightErrorCode.HIGHLIGHT_UPLOAD_CHUNK_INVALID]: HighlightErrorMessage.UPLOAD_FAILED,
     [HighlightErrorCode.HIGHLIGHT_UPLOAD_INCOMPLETE]: HighlightErrorMessage.UPLOAD_FAILED,

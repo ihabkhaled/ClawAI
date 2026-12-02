@@ -195,6 +195,7 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     visionNeeded: 'At least {vision} of your models must be able to see images.',
     priceNote: 'You pay only for the work that is done.',
     start: 'Start',
+    dailyTokens: 'Uses up to about {tokens} of your daily AI tokens.',
     covered:
       'ClawAI pays for this video, including the AI judges. Nothing is taken from your wallet.',
     modelsCovered: 'ClawAI pays for the AI judges. This price is for processing the video.',
@@ -339,9 +340,11 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     cancelConfirm: 'Stop the job',
     cancelError: 'The job could not be cancelled.',
     pausedTitle: 'The job is paused',
-    pausedCredits:
-      'The next step needs more credit or your plan’s AI allowance. Add credit, or resume after the allowance resets.',
+    pausedCredits: 'The next step needs more credit. Add credit, then resume.',
     pausedCap: 'The next step would pass the maximum you approved.',
+    pausedTokens:
+      'The job is paused because your daily AI tokens are used up. Nothing is lost: resume it after they reset, or after you upgrade your plan.',
+    seePlans: 'See plans',
     addCredit: 'Add credit',
     resumeAmountLabel: 'New approved maximum (USD)',
     resume: 'Resume',
@@ -581,6 +584,8 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     modelNotVision: 'This model cannot see images.',
     approvalTooLow: 'The approved maximum is below the estimate.',
     approvalTooHigh: 'The approved maximum is above the allowed limit.',
+    dailyTokensExhausted:
+      'Your daily AI tokens are used up. Try again after they reset, or upgrade your plan.',
     insufficientCredit: 'You do not have enough credit.',
     sourceUnsupported: 'This link has no video that can be used.',
     sourceNotFinished: 'The video is live, upcoming or still processing. Use a finished video.',

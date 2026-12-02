@@ -1555,6 +1555,10 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
 - The admin YouTube app form trims the pasted client id and secret (the server refuses whitespace). Setup step 2 names
   BOTH scopes, `youtube.upload` and `youtube.readonly`, in every locale (`use-admin-highlight-youtube.test.tsx`). The
   owner's checklist is `docs/11-runbooks/runbook-youtube-upload-setup.md`.
+- **Daily tokens (ADR-257).** A job uses the user's daily AI tokens. The price step draws `HighlightDailyTokensNote` from the
+  optional `dailyTokensEstimate` (a figure, never a price; nothing when absent). A `TOKENS` pause (`highlightPauseMessageKey`)
+  says the day's tokens are used, links to `ROUTES.PLAN` and resumes without asking for an amount; a `CREDITS` pause is the
+  wallet only. `HIGHLIGHT_DAILY_TOKENS_EXHAUSTED` (409) has its own message. Strings are in `highlights/*.ts` in 13 locales.
 - **Results last 2 hours (ADR-249).** The hours come from the estimate and the job (`resultRetentionHours`); never
   put a number in an app string. Only the server says results are gone (`resultsExpired`); the browser's clock only
   counts down and reloads. See `docs/05-frontend/highlight-studio.md`, "How long results last".

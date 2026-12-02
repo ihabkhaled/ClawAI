@@ -190,6 +190,7 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     visionNeeded: 'आपके कम से कम {vision} मॉडल तस्वीरें देख सकने वाले होने चाहिए।',
     priceNote: 'आप केवल हुए काम का भुगतान करते हैं।',
     start: 'शुरू करें',
+    dailyTokens: 'आपके रोज़ के AI टोकन में से लगभग {tokens} तक इस्तेमाल होंगे।',
     covered: 'इस वीडियो का खर्च, AI जजों सहित, ClawAI उठाता है। आपके वॉलेट से कुछ नहीं कटेगा।',
     modelsCovered: 'AI जजों का खर्च ClawAI उठाता है। यह कीमत वीडियो प्रोसेसिंग की है।',
   },
@@ -329,9 +330,11 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     cancelConfirm: 'काम रोकें',
     cancelError: 'काम रद्द नहीं हो सका।',
     pausedTitle: 'काम रुका हुआ है',
-    pausedCredits:
-      'अगले चरण के लिए और क्रेडिट या आपके प्लान का AI कोटा चाहिए। क्रेडिट जोड़ें, या कोटा रीसेट होने के बाद फिर शुरू करें।',
+    pausedCredits: 'अगले चरण के लिए और क्रेडिट चाहिए। क्रेडिट जोड़ें, फिर फिर से शुरू करें।',
     pausedCap: 'अगला चरण आपकी स्वीकृत अधिकतम राशि से आगे जाता।',
+    pausedTokens:
+      'जॉब रुका हुआ है, क्योंकि आपके रोज़ के AI टोकन खत्म हो गए हैं। कुछ नहीं खोता: टोकन रीसेट होने के बाद या प्लान अपग्रेड करने के बाद इसे फिर शुरू करें।',
+    seePlans: 'प्लान देखें',
     addCredit: 'क्रेडिट जोड़ें',
     resumeAmountLabel: 'नई स्वीकृत अधिकतम राशि (USD)',
     resume: 'जारी रखें',
@@ -569,6 +572,8 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     modelNotVision: 'यह मॉडल तस्वीरें नहीं देख सकता।',
     approvalTooLow: 'स्वीकृत राशि अनुमान से कम है।',
     approvalTooHigh: 'स्वीकृत राशि अनुमत सीमा से ज़्यादा है।',
+    dailyTokensExhausted:
+      'आपके रोज़ के AI टोकन खत्म हो गए हैं। रीसेट होने के बाद फिर कोशिश करें या अपना प्लान अपग्रेड करें।',
     insufficientCredit: 'आपके पास पर्याप्त क्रेडिट नहीं है।',
     sourceUnsupported: 'इस लिंक पर इस्तेमाल लायक वीडियो नहीं है।',
     sourceNotFinished: 'वीडियो लाइव, आने वाला या प्रोसेस हो रहा है। पूरा हो चुका वीडियो दें।',

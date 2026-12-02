@@ -80,6 +80,11 @@ export function formatHighlightTime(milliseconds: number): string {
     : `${String(minutes)}:${seconds}`;
 }
 
+/** A token count as people read it: grouped for the language, a whole number. */
+export function formatHighlightTokens(tokens: number, locale: string): string {
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(tokens);
+}
+
 export function formatHighlightDate(value: string, locale: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {

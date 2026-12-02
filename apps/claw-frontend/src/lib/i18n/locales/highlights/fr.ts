@@ -205,6 +205,7 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     visionNeeded: 'Au moins {vision} de vos modèles doivent voir les images.',
     priceNote: 'Vous ne payez que le travail effectué.',
     start: 'Lancer',
+    dailyTokens: 'Utilise jusqu’à environ {tokens} de vos jetons IA quotidiens.',
     covered: 'ClawAI paie cette vidéo, juges IA compris. Rien n’est prélevé sur votre solde.',
     modelsCovered: 'ClawAI paie les juges IA. Ce prix concerne le traitement de la vidéo.',
   },
@@ -345,9 +346,11 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     cancelConfirm: 'Arrêter le traitement',
     cancelError: 'Impossible d’annuler le traitement.',
     pausedTitle: 'Le traitement est en pause',
-    pausedCredits:
-      'L’étape suivante demande plus de crédit ou de quota IA de votre forfait. Ajoutez du crédit, ou reprenez quand le quota est renouvelé.',
+    pausedCredits: 'L’étape suivante demande plus de crédit. Ajoutez du crédit, puis reprenez.',
     pausedCap: 'L’étape suivante dépasserait le maximum que vous avez autorisé.',
+    pausedTokens:
+      'La tâche est en pause, car vos jetons IA quotidiens sont épuisés. Rien n’est perdu : reprenez-la après leur réinitialisation ou après avoir changé de forfait.',
+    seePlans: 'Voir les forfaits',
     addCredit: 'Ajouter du crédit',
     resumeAmountLabel: 'Nouveau maximum autorisé (USD)',
     resume: 'Reprendre',
@@ -594,6 +597,8 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     modelNotVision: 'Ce modèle ne voit pas les images.',
     approvalTooLow: 'Le maximum autorisé est inférieur à l’estimation.',
     approvalTooHigh: 'Le maximum autorisé dépasse la limite permise.',
+    dailyTokensExhausted:
+      'Vos jetons IA quotidiens sont épuisés. Réessayez après leur réinitialisation ou changez de forfait.',
     insufficientCredit: 'Votre crédit est insuffisant.',
     sourceUnsupported: 'Ce lien ne contient aucune vidéo utilisable.',
     sourceNotFinished:

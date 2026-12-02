@@ -196,6 +196,7 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     visionNeeded: '選んだモデルのうち {vision} 個以上は画像を認識できる必要があります。',
     priceNote: '料金は実施した作業分のみです。',
     start: '開始',
+    dailyTokens: '1日の AI トークンのうち、最大で約 {tokens} を使います。',
     covered:
       'この動画の費用は、AI審査員の分も含めてClawAIが負担します。ウォレットからは何も引かれません。',
     modelsCovered: 'AI審査員の費用はClawAIが負担します。この料金は動画の処理分です。',
@@ -337,8 +338,11 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     cancelError: 'ジョブをキャンセルできませんでした。',
     pausedTitle: 'ジョブは一時停止中です',
     pausedCredits:
-      '次の手順にはクレジットか、プランの AI 利用枠がさらに必要です。クレジットを追加するか、利用枠がリセットされてから再開してください。',
+      '次の手順にはクレジットがさらに必要です。クレジットを追加してから再開してください。',
     pausedCap: '次の手順は承認した上限額を超えます。',
+    pausedTokens:
+      '1日の AI トークンを使い切ったため、ジョブを一時停止しました。失われるものはありません。トークンがリセットされてから、またはプランをアップグレードしてから再開してください。',
+    seePlans: 'プランを見る',
     addCredit: 'クレジットを追加',
     resumeAmountLabel: '新しい承認上限額（USD）',
     resume: '再開',
@@ -580,6 +584,8 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     modelNotVision: 'このモデルは画像を認識できません。',
     approvalTooLow: '承認上限が見積もりを下回っています。',
     approvalTooHigh: '承認上限が許可された範囲を超えています。',
+    dailyTokensExhausted:
+      '1日の AI トークンを使い切りました。リセット後にもう一度お試しいただくか、プランをアップグレードしてください。',
     insufficientCredit: 'クレジットが足りません。',
     sourceUnsupported: 'このリンクには使える動画がありません。',
     sourceNotFinished: '配信中、配信予定、または処理中の動画です。完成した動画を使ってください。',

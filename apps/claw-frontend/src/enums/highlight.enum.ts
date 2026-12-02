@@ -93,6 +93,7 @@ export enum HighlightErrorMessage {
   APPROVAL_TOO_LOW = 'approvalTooLow',
   APPROVAL_TOO_HIGH = 'approvalTooHigh',
   INSUFFICIENT_CREDIT = 'insufficientCredit',
+  DAILY_TOKENS_EXHAUSTED = 'dailyTokensExhausted',
   SOURCE_UNSUPPORTED = 'sourceUnsupported',
   SOURCE_NOT_FINISHED = 'sourceNotFinished',
   SOURCE_NOT_FOUND = 'sourceNotFound',

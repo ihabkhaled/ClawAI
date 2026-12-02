@@ -1,3 +1,4 @@
+import { HighlightDailyTokensNote } from '@/components/highlights/highlight-daily-tokens-note';
 import { HighlightEstimatePrice } from '@/components/highlights/highlight-estimate-price';
 import { HighlightFramesNotice } from '@/components/highlights/highlight-frames-notice';
 import { HighlightNarratedNote } from '@/components/highlights/highlight-narrated-note';
@@ -44,6 +45,9 @@ export function HighlightEstimateCard({ wizard }: HighlightWizardStepProps): Rea
       )}
       {estimate === null ? null : (
         <HighlightEstimatePrice estimate={estimate} start={start} t={t} locale={locale} />
+      )}
+      {estimate === null ? null : (
+        <HighlightDailyTokensNote estimate={estimate} t={t} locale={locale} />
       )}
       <HighlightNarratedNote t={t} />
       {showsFramesNotice ? (

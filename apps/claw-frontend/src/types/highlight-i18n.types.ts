@@ -192,6 +192,8 @@ export type HighlightsLocaleTranslation = {
     start: string;
     covered: string;
     modelsCovered: string;
+    /** `{tokens}`: a number already formatted for the language. */
+    dailyTokens: string;
   };
   categories: Record<HighlightCategory, string>;
   packs: Record<HighlightCategoryPack, string>;
@@ -231,6 +233,8 @@ export type HighlightsLocaleTranslation = {
     pausedTitle: string;
     pausedCredits: string;
     pausedCap: string;
+    pausedTokens: string;
+    seePlans: string;
     addCredit: string;
     resumeAmountLabel: string;
     resume: string;

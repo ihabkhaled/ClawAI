@@ -200,6 +200,7 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     visionNeeded: 'يجب أن يرى {vision} من نماذجك على الأقل الصور.',
     priceNote: 'تدفع فقط مقابل العمل المنجز.',
     start: 'ابدأ',
+    dailyTokens: 'يستخدم حتى نحو {tokens} من رموز الذكاء الاصطناعي اليومية لديك.',
     covered:
       'تتحمل ClawAI تكلفة هذا الفيديو، بما فيها حكّام الذكاء الاصطناعي. لا يُخصم شيء من محفظتك.',
     modelsCovered: 'تتحمل ClawAI تكلفة حكّام الذكاء الاصطناعي. هذا السعر لمعالجة الفيديو.',
@@ -340,9 +341,11 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     cancelConfirm: 'أوقف المهمة',
     cancelError: 'تعذّر إلغاء المهمة.',
     pausedTitle: 'المهمة متوقفة مؤقتًا',
-    pausedCredits:
-      'الخطوة التالية تحتاج إلى مزيد من الرصيد أو من حصة الذكاء الاصطناعي في خطتك. أضف رصيدًا، أو استأنف بعد تجدد الحصة.',
+    pausedCredits: 'الخطوة التالية تحتاج إلى مزيد من الرصيد. أضف رصيدًا ثم استأنف.',
     pausedCap: 'الخطوة التالية ستتجاوز الحد الأقصى الذي وافقت عليه.',
+    pausedTokens:
+      'تم إيقاف المهمة مؤقتًا لأن رموز الذكاء الاصطناعي اليومية لديك نفدت. لن يضيع شيء: استأنفها بعد إعادة ضبط الرموز أو بعد ترقية خطتك.',
+    seePlans: 'عرض الخطط',
     addCredit: 'إضافة رصيد',
     resumeAmountLabel: 'الحد الأقصى الجديد المعتمد (دولار)',
     resume: 'استئناف',
@@ -581,6 +584,8 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     modelNotVision: 'هذا النموذج لا يرى الصور.',
     approvalTooLow: 'الحد المعتمد أقل من التقدير.',
     approvalTooHigh: 'الحد المعتمد يتجاوز الحد المسموح.',
+    dailyTokensExhausted:
+      'نفدت رموز الذكاء الاصطناعي اليومية لديك. حاول مجددًا بعد إعادة ضبطها أو قم بترقية خطتك.',
     insufficientCredit: 'رصيدك غير كافٍ.',
     sourceUnsupported: 'لا يحتوي هذا الرابط على فيديو يمكن استخدامه.',
     sourceNotFinished: 'الفيديو بث مباشر أو قادم أو قيد المعالجة. استخدم فيديو منتهيًا.',

@@ -192,6 +192,7 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     visionNeeded: 'دست‌کم {vision} مدل شما باید تصویر را ببینند.',
     priceNote: 'فقط برای کار انجام‌شده پول می‌دهید.',
     start: 'شروع',
+    dailyTokens: 'تا حدود {tokens} از توکن‌های هوش مصنوعی روزانهٔ شما مصرف می‌شود.',
     covered:
       'هزینهٔ این ویدیو، از جمله داوران هوش مصنوعی، با ClawAI است. چیزی از کیف پول شما کم نمی‌شود.',
     modelsCovered: 'هزینهٔ داوران هوش مصنوعی با ClawAI است. این قیمت برای پردازش ویدیو است.',
@@ -332,9 +333,11 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     cancelConfirm: 'کار را متوقف کن',
     cancelError: 'لغو کار انجام نشد.',
     pausedTitle: 'کار موقتاً متوقف است',
-    pausedCredits:
-      'گام بعد به اعتبار بیشتر یا سهمیهٔ هوش مصنوعی طرح شما نیاز دارد. اعتبار اضافه کنید، یا پس از تازه شدن سهمیه ادامه دهید.',
+    pausedCredits: 'گام بعد به اعتبار بیشتر نیاز دارد. اعتبار اضافه کنید و سپس ادامه دهید.',
     pausedCap: 'گام بعد از سقف تأییدشدهٔ شما بیشتر می‌شد.',
+    pausedTokens:
+      'کار متوقف شد، چون توکن‌های هوش مصنوعی روزانهٔ شما تمام شده است. چیزی از بین نمی‌رود: پس از بازنشانی توکن‌ها یا پس از ارتقای طرح، ادامه دهید.',
+    seePlans: 'مشاهدهٔ طرح‌ها',
     addCredit: 'افزودن اعتبار',
     resumeAmountLabel: 'سقف تأییدشدهٔ جدید (دلار)',
     resume: 'ادامه',
@@ -575,6 +578,8 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     modelNotVision: 'این مدل تصویر را نمی‌بیند.',
     approvalTooLow: 'سقف تأییدشده از برآورد کمتر است.',
     approvalTooHigh: 'سقف تأییدشده از حد مجاز بیشتر است.',
+    dailyTokensExhausted:
+      'توکن‌های هوش مصنوعی روزانهٔ شما تمام شده است. پس از بازنشانی دوباره امتحان کنید یا طرح خود را ارتقا دهید.',
     insufficientCredit: 'اعتبار کافی ندارید.',
     sourceUnsupported: 'این پیوند ویدیوی قابل استفاده‌ای ندارد.',
     sourceNotFinished: 'ویدیو زنده، زمان‌بندی‌شده یا در حال پردازش است. ویدیوی تمام‌شده بدهید.',

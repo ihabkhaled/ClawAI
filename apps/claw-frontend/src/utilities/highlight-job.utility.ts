@@ -16,6 +16,19 @@ export function hasHighlightResults(job: HighlightJobSummary, clipCount: number)
   );
 }
 
+/** The sentence that says why a job is paused (`highlights.job.*`); an unnamed reason reads as credit. */
+export function highlightPauseMessageKey(
+  reason: HighlightPauseReason | null,
+): 'highlights.job.pausedCap' | 'highlights.job.pausedTokens' | 'highlights.job.pausedCredits' {
+  if (reason === HighlightPauseReason.APPROVED_CAP) {
+    return 'highlights.job.pausedCap';
+  }
+  if (reason === HighlightPauseReason.TOKENS) {
+    return 'highlights.job.pausedTokens';
+  }
+  return 'highlights.job.pausedCredits';
+}
+
 /** At the approved cap: twice the cap, within the maximum. Out of credit: the cap already approved. */
 export function suggestHighlightResumeCap(
   job: HighlightJobDetail,

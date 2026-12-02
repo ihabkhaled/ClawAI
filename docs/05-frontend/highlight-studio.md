@@ -154,9 +154,22 @@ a number into the app's strings.
   the admin list labels it "Counted toward approval". The finished notification carries no amount.
 - A Free estimate shows no price and no approval field; Start sends an approval of 0
   (`isHighlightFullyCovered`).
-- A `CREDITS` pause also covers a used-up plan AI allowance (chat answers `QUOTA_*`), so the panel names both.
-  Adding credit does not lift a daily token limit. A Free job never pauses for either.
+- A `CREDITS` pause is the wallet only: the panel says credit is needed and links to billing. A used-up token allowance is
+  its own reason, `TOKENS` ([ADR-257](../13-adr/adr-257-highlight-jobs-use-the-daily-token-allowance.md)): the panel says
+  the day's AI tokens are used, that nothing is lost, links to `/plan` ("See plans") and offers Resume **without an amount**
+  (the approval is unchanged). `highlightPauseMessageKey` picks the sentence. A Free job pauses only on `TOKENS`.
 - A paused job never says that work continues.
+
+### Daily tokens (ADR-257)
+
+- The price step shows `HighlightDailyTokensNote`: "Uses up to about {tokens} of your daily AI tokens", from the optional
+  `dailyTokensEstimate` (grouped for the language by `formatHighlightTokens`; nothing is drawn when an older server
+  sends none), for a Free job too. It is a figure, never a price.
+- `HIGHLIGHT_DAILY_TOKENS_EXHAUSTED` (409, on the estimate, on Start and on Resume) has its own sentence
+  (`highlights.errors.dailyTokensExhausted`), mapped in `HIGHLIGHT_ERROR_MESSAGES`.
+- New strings (`estimate.dailyTokens`, `job.pausedTokens`, `job.seePlans`, `errors.dailyTokensExhausted`) exist in all 13
+  locales; `job.pausedCredits` no longer names the plan allowance. `components/highlights/__tests__/highlight-daily-tokens.test.tsx`
+  proves the figure, the panel for each reason, the mapping and the locales.
 
 ## Narrated-video label
 

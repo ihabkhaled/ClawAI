@@ -61,9 +61,9 @@ describe('HighlightProgress, as the first real jobs showed it (2026-11-30)', () 
     expect(screen.queryByText(CAN_LEAVE)).not.toBeInTheDocument();
   });
 
-  // A used-up plan allowance pauses with the same reason as an empty wallet: adding credit does
-  // not help then, so the text must not promise that it does.
-  it('names the plan allowance beside credit as a reason for a CREDITS pause', () => {
+  // ADR-257: a used-up token allowance has its own reason (TOKENS), so a CREDITS pause is about the
+  // wallet only and does not send people to wait for a reset that would not help.
+  it('says a CREDITS pause needs credit, and names no allowance', () => {
     mount(
       highlightJob({
         status: HighlightJobStatus.PAUSED_CREDITS,
@@ -71,8 +71,8 @@ describe('HighlightProgress, as the first real jobs showed it (2026-11-30)', () 
       }),
     );
 
-    expect(screen.getByText(/credit.*or your plan’s AI allowance/i)).toBeInTheDocument();
-    expect(screen.getByText(/resets/i)).toBeInTheDocument();
+    expect(screen.getByText(/needs more credit/i)).toBeInTheDocument();
+    expect(screen.queryByText(/allowance|resets/i)).not.toBeInTheDocument();
   });
 
   // Owner decision 2026-11-30: the real wallet charge. What counts against the approval includes
