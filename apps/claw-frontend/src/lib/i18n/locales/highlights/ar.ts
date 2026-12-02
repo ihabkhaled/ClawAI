@@ -414,6 +414,7 @@ export const highlightsAr: HighlightsLocaleTranslation = {
   publication: {
     upload: 'رفع إلى YouTube',
     uploadAll: 'رفع الكل إلى YouTube',
+    connectOwnChannel: 'اربط قناتك على YouTube لرفع مقاطع فيديوهاتك الخاصة.',
     dialogTitle: 'رفع هذا المقطع إلى YouTube',
     dialogAllTitle: 'رفع كل المقاطع الجاهزة إلى YouTube',
     aspectLabel: 'أي شكل سيُرفع',
@@ -612,6 +613,8 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     rightsRequired: 'أكّد حقوقك في الفيديو قبل الرفع.',
     youtubeUnavailable: 'الرفع إلى YouTube غير متاح حاليًا.',
     youtubeSourceForbidden: 'مقاطع فيديو YouTube لا تُرفع أبدًا.',
+    youtubeSourceNotOwned:
+      'هذا الفيديو ليس على قناة YouTube التي ربطتها، لذلك لا يمكن رفع مقاطعه إليها.',
     youtubeReconnect: 'أعد ربط قناتك على YouTube وامنح إذن الرفع.',
     youtubeConnectFailed: 'لم يكتمل ربط YouTube. ابدأ من جديد.',
     youtubeNoChannel: 'لا توجد قناة YouTube لحساب Google هذا.',

@@ -390,6 +390,7 @@ export const highlightsTh: HighlightsLocaleTranslation = {
   publication: {
     upload: 'อัปโหลดไป YouTube',
     uploadAll: 'อัปโหลดทั้งหมดไป YouTube',
+    connectOwnChannel: 'เชื่อมต่อช่อง YouTube ของคุณเพื่ออัปโหลดคลิปจากวิดีโอของคุณเอง',
     dialogTitle: 'อัปโหลดคลิปนี้ไป YouTube',
     dialogAllTitle: 'อัปโหลดคลิปที่พร้อมทั้งหมดไป YouTube',
     aspectLabel: 'จะอัปโหลดรูปแบบใด',
@@ -585,6 +586,7 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     rightsRequired: 'ยืนยันสิทธิ์ในวิดีโอก่อนอัปโหลด',
     youtubeUnavailable: 'ขณะนี้อัปโหลดไป YouTube ไม่ได้',
     youtubeSourceForbidden: 'คลิปจากวิดีโอ YouTube ไม่มีการอัปโหลด',
+    youtubeSourceNotOwned: 'วิดีโอนี้ไม่ได้อยู่ในช่อง YouTube ที่คุณเชื่อมต่อ จึงอัปโหลดคลิปของวิดีโอนี้ไปที่นั่นไม่ได้',
     youtubeReconnect: 'เชื่อมต่อช่อง YouTube ใหม่และให้สิทธิ์อัปโหลด',
     youtubeConnectFailed: 'การเชื่อมต่อ YouTube ไม่เสร็จ เริ่มใหม่',
     youtubeNoChannel: 'บัญชี Google นี้ไม่มีช่อง YouTube',

@@ -114,6 +114,7 @@ export enum HighlightErrorMessage {
   RIGHTS_REQUIRED = 'rightsRequired',
   YOUTUBE_UNAVAILABLE = 'youtubeUnavailable',
   YOUTUBE_SOURCE_FORBIDDEN = 'youtubeSourceForbidden',
+  YOUTUBE_SOURCE_NOT_OWNED = 'youtubeSourceNotOwned',
   YOUTUBE_RECONNECT = 'youtubeReconnect',
   YOUTUBE_CONNECT_FAILED = 'youtubeConnectFailed',
   YOUTUBE_NO_CHANNEL = 'youtubeNoChannel',

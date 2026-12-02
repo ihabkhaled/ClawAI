@@ -422,6 +422,7 @@ export const highlightsEs: HighlightsLocaleTranslation = {
   publication: {
     upload: 'Subir a YouTube',
     uploadAll: 'Subir todos a YouTube',
+    connectOwnChannel: 'Conecta tu canal de YouTube para subir clips de tus propios vídeos.',
     dialogTitle: 'Subir este clip a YouTube',
     dialogAllTitle: 'Subir a YouTube todos los clips listos',
     aspectLabel: 'Qué formato subir',
@@ -628,6 +629,8 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     rightsRequired: 'Confirma tus derechos sobre el vídeo antes de subir.',
     youtubeUnavailable: 'La subida a YouTube no está disponible ahora.',
     youtubeSourceForbidden: 'Los clips de un vídeo de YouTube nunca se suben.',
+    youtubeSourceNotOwned:
+      'Este vídeo no está en el canal de YouTube que conectaste, así que sus clips no se pueden subir allí.',
     youtubeReconnect: 'Vuelve a conectar tu canal de YouTube y concede el permiso de subida.',
     youtubeConnectFailed: 'La conexión con YouTube no terminó. Vuelve a iniciarla.',
     youtubeNoChannel: 'Esta cuenta de Google no tiene canal de YouTube.',

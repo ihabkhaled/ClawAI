@@ -419,6 +419,7 @@ export const highlightsRu: HighlightsLocaleTranslation = {
   publication: {
     upload: 'Загрузить на YouTube',
     uploadAll: 'Загрузить всё на YouTube',
+    connectOwnChannel: 'Подключите свой канал YouTube, чтобы загружать клипы из собственных видео.',
     dialogTitle: 'Загрузить этот клип на YouTube',
     dialogAllTitle: 'Загрузить все готовые клипы на YouTube',
     aspectLabel: 'Какой формат загрузить',
@@ -623,6 +624,8 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     rightsRequired: 'Перед загрузкой подтвердите права на видео.',
     youtubeUnavailable: 'Загрузка на YouTube сейчас недоступна.',
     youtubeSourceForbidden: 'Клипы из видео YouTube никогда не загружаются.',
+    youtubeSourceNotOwned:
+      'Этого видео нет на подключённом вами канале YouTube, поэтому его клипы нельзя загрузить туда.',
     youtubeReconnect: 'Переподключите канал YouTube и разрешите загрузку.',
     youtubeConnectFailed: 'Подключение YouTube не завершилось. Начните заново.',
     youtubeNoChannel: 'У этого аккаунта Google нет канала YouTube.',

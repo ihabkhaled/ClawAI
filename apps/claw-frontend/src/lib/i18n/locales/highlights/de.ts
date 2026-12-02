@@ -420,6 +420,7 @@ export const highlightsDe: HighlightsLocaleTranslation = {
   publication: {
     upload: 'Zu YouTube hochladen',
     uploadAll: 'Alle zu YouTube hochladen',
+    connectOwnChannel: 'Verbinde deinen YouTube-Kanal, um Clips deiner eigenen Videos hochzuladen.',
     dialogTitle: 'Diesen Clip zu YouTube hochladen',
     dialogAllTitle: 'Alle fertigen Clips zu YouTube hochladen',
     aspectLabel: 'Welches Format hochladen',
@@ -632,6 +633,8 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     rightsRequired: 'Bestätige vor dem Hochladen deine Rechte am Video.',
     youtubeUnavailable: 'Der YouTube-Upload ist derzeit nicht verfügbar.',
     youtubeSourceForbidden: 'Clips aus einem YouTube-Video werden nie hochgeladen.',
+    youtubeSourceNotOwned:
+      'Dieses Video ist nicht auf dem YouTube-Kanal, den du verbunden hast. Seine Clips können dort nicht hochgeladen werden.',
     youtubeReconnect: 'Verbinde deinen YouTube-Kanal neu und erlaube den Upload.',
     youtubeConnectFailed: 'Die YouTube-Verbindung wurde nicht abgeschlossen. Starte sie erneut.',
     youtubeNoChannel: 'Dieses Google-Konto hat keinen YouTube-Kanal.',

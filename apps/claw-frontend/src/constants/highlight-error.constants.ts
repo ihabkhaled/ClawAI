@@ -90,6 +90,8 @@ export const HIGHLIGHT_ERROR_MESSAGES: Readonly<Record<HighlightErrorCode, Highl
       HighlightErrorMessage.YOUTUBE_UNAVAILABLE,
     [HighlightErrorCode.HIGHLIGHT_YOUTUBE_SOURCE_FORBIDDEN]:
       HighlightErrorMessage.YOUTUBE_SOURCE_FORBIDDEN,
+    [HighlightErrorCode.HIGHLIGHT_YOUTUBE_SOURCE_NOT_OWNED]:
+      HighlightErrorMessage.YOUTUBE_SOURCE_NOT_OWNED,
     [HighlightErrorCode.HIGHLIGHT_YOUTUBE_ACCOUNT_NOT_FOUND]:
       HighlightErrorMessage.YOUTUBE_RECONNECT,
     [HighlightErrorCode.HIGHLIGHT_YOUTUBE_REAUTH_REQUIRED]: HighlightErrorMessage.YOUTUBE_RECONNECT,

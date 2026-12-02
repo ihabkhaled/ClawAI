@@ -407,6 +407,8 @@ export const highlightsFa: HighlightsLocaleTranslation = {
   publication: {
     upload: 'بارگذاری در YouTube',
     uploadAll: 'بارگذاری همه در YouTube',
+    connectOwnChannel:
+      'کانال YouTube خود را وصل کنید تا کلیپ‌های ویدیوهای خودتان را بارگذاری کنید.',
     dialogTitle: 'بارگذاری این کلیپ در YouTube',
     dialogAllTitle: 'بارگذاری همهٔ کلیپ‌های آماده در YouTube',
     aspectLabel: 'کدام قالب بارگذاری شود',
@@ -607,6 +609,8 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     rightsRequired: 'پیش از بارگذاری، حق خود بر ویدیو را تأیید کنید.',
     youtubeUnavailable: 'بارگذاری در YouTube فعلاً ممکن نیست.',
     youtubeSourceForbidden: 'کلیپ‌های ویدیوی YouTube هرگز بارگذاری نمی‌شوند.',
+    youtubeSourceNotOwned:
+      'این ویدیو در کانال YouTube‌ای که وصل کرده‌اید نیست، بنابراین کلیپ‌هایش را نمی‌توان در آنجا بارگذاری کرد.',
     youtubeReconnect: 'کانال YouTube را دوباره وصل کنید و اجازهٔ بارگذاری بدهید.',
     youtubeConnectFailed: 'اتصال YouTube کامل نشد. دوباره آغاز کنید.',
     youtubeNoChannel: 'این حساب Google کانال YouTube ندارد.',

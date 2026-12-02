@@ -412,6 +412,8 @@ export const highlightsJa: HighlightsLocaleTranslation = {
   publication: {
     upload: 'YouTube にアップロード',
     uploadAll: 'すべて YouTube にアップロード',
+    connectOwnChannel:
+      '自分の動画のクリップをアップロードするには、YouTube チャンネルを接続してください。',
     dialogTitle: 'このクリップを YouTube にアップロード',
     dialogAllTitle: '完成した全クリップを YouTube にアップロード',
     aspectLabel: 'アップロードする形',
@@ -614,6 +616,8 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     rightsRequired: 'アップロードの前に動画の権利を確認してください。',
     youtubeUnavailable: '現在 YouTube へのアップロードは利用できません。',
     youtubeSourceForbidden: 'YouTube 動画のクリップはアップロードされません。',
+    youtubeSourceNotOwned:
+      'この動画は接続した YouTube チャンネルにないため、クリップをそこにアップロードできません。',
     youtubeReconnect: 'YouTube チャンネルを再接続し、アップロードを許可してください。',
     youtubeConnectFailed: 'YouTube の接続が完了しませんでした。やり直してください。',
     youtubeNoChannel: 'この Google アカウントには YouTube チャンネルがありません。',

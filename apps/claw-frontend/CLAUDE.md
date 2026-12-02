@@ -1532,7 +1532,9 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
   `planAllowed`. Own jobs, downloads and deletes stay visible when new work is blocked. No route permission: the
   admin entry never depends on the switch.
 - A clip always shows download plus title, description and one comma-separated tags string with copy buttons. Upload is
-  offered only when `youtubeUpload === AVAILABLE` (never for a YouTube link). The three declarations have no default,
+  offered only when `youtubeUpload === AVAILABLE` (for a YouTube-link job the server says AVAILABLE only with a connected
+  channel and proves the video is on it, ADR-258; with none, `HighlightOwnYoutubeNote` shows one link line to
+  `/highlights?panel=youtube`, `needsOwnYoutubeChannel`; `HIGHLIGHT_YOUTUBE_SOURCE_NOT_OWNED` has its own sentence). The three declarations have no default,
   visibility starts PRIVATE, the rights tick is never saved and belongs to one probe token.
 - A model name is shown through `highlightModelName` (the `models/` catalog prefix is not for people). "Best first"
   sorts by `rank`; live-service ranks by score, so never re-rank in the browser.

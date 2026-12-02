@@ -15,6 +15,23 @@ import {
 import { HighlightClipSort } from '@/enums/highlight.enum';
 import type { HighlightClipCopy, HighlightClipCopyErrors } from '@/types/highlight.types';
 
+/** The stored platform of a job that read a YouTube link. */
+const HIGHLIGHT_YOUTUBE_LINK_PLATFORM = 'YOUTUBE';
+
+/**
+ * A finished YouTube-link job whose upload is hidden only because no channel is connected: the
+ * server offers the upload for it as soon as one is (ADR-258).
+ */
+export function needsOwnYoutubeChannel(job: {
+  platform: string;
+  youtubeUpload: HighlightYoutubeAvailability;
+}): boolean {
+  return (
+    job.platform.toUpperCase() === HIGHLIGHT_YOUTUBE_LINK_PLATFORM &&
+    job.youtubeUpload === HighlightYoutubeAvailability.SOURCE_IS_YOUTUBE
+  );
+}
+
 export function countCodePoints(value: string): number {
   return [...value].length;
 }
@@ -107,7 +124,7 @@ export function hasActiveHighlightPublication(clips: readonly HighlightClipView[
   );
 }
 
-/** Upload is offered only where the server says it applies; never for a YouTube-link source. */
+/** Upload is offered only where the server says it applies (a YouTube-link job: only with a channel connected, ADR-258). */
 export function canOfferHighlightUpload(availability: HighlightYoutubeAvailability): boolean {
   return availability === HighlightYoutubeAvailability.AVAILABLE;
 }

@@ -423,6 +423,7 @@ export const highlightsIt: HighlightsLocaleTranslation = {
   publication: {
     upload: 'Carica su YouTube',
     uploadAll: 'Carica tutto su YouTube',
+    connectOwnChannel: 'Collega il tuo canale YouTube per caricare le clip dei tuoi video.',
     dialogTitle: 'Carica questa clip su YouTube',
     dialogAllTitle: 'Carica su YouTube tutte le clip pronte',
     aspectLabel: 'Quale formato caricare',
@@ -628,6 +629,8 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     rightsRequired: 'Conferma i tuoi diritti sul video prima di caricare.',
     youtubeUnavailable: 'Il caricamento su YouTube non è disponibile ora.',
     youtubeSourceForbidden: 'Le clip di un video di YouTube non vengono mai caricate.',
+    youtubeSourceNotOwned:
+      'Questo video non è sul canale YouTube che hai collegato, quindi le sue clip non possono essere caricate lì.',
     youtubeReconnect: 'Ricollega il canale YouTube e concedi il permesso di caricamento.',
     youtubeConnectFailed: 'Il collegamento a YouTube non è terminato. Ricomincia.',
     youtubeNoChannel: 'Questo account Google non ha un canale YouTube.',

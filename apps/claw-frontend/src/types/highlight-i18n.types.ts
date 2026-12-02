@@ -296,6 +296,7 @@ export type HighlightsLocaleTranslation = {
   publication: {
     upload: string;
     uploadAll: string;
+    connectOwnChannel: string;
     dialogTitle: string;
     dialogAllTitle: string;
     aspectLabel: string;

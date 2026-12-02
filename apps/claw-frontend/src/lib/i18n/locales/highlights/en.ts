@@ -414,6 +414,7 @@ export const highlightsEn: HighlightsLocaleTranslation = {
   publication: {
     upload: 'Upload to YouTube',
     uploadAll: 'Upload all to YouTube',
+    connectOwnChannel: 'Connect your YouTube channel to upload clips of your own videos.',
     dialogTitle: 'Upload this clip to YouTube',
     dialogAllTitle: 'Upload all ready clips to YouTube',
     aspectLabel: 'Which shape to upload',
@@ -615,6 +616,8 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     rightsRequired: 'Confirm your rights to the video before uploading.',
     youtubeUnavailable: 'YouTube upload is not available right now.',
     youtubeSourceForbidden: 'Clips from a YouTube video are never uploaded.',
+    youtubeSourceNotOwned:
+      'This video is not on the YouTube channel you connected, so its clips cannot be uploaded there.',
     youtubeReconnect: 'Reconnect your YouTube channel and give upload access.',
     youtubeConnectFailed: 'The YouTube connection did not finish. Start it again.',
     youtubeNoChannel: 'This Google account has no YouTube channel.',

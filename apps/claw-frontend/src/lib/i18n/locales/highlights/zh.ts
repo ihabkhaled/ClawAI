@@ -390,6 +390,7 @@ export const highlightsZh: HighlightsLocaleTranslation = {
   publication: {
     upload: '上传到 YouTube',
     uploadAll: '全部上传到 YouTube',
+    connectOwnChannel: '连接你的 YouTube 频道，即可上传你自己视频的片段。',
     dialogTitle: '将此片段上传到 YouTube',
     dialogAllTitle: '将所有就绪片段上传到 YouTube',
     aspectLabel: '上传哪种画幅',
@@ -583,6 +584,7 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     rightsRequired: '上传前请确认你对视频的权利。',
     youtubeUnavailable: '目前无法上传到 YouTube。',
     youtubeSourceForbidden: '来自 YouTube 视频的片段不会上传。',
+    youtubeSourceNotOwned: '此视频不在你已连接的 YouTube 频道上，因此无法将其片段上传到那里。',
     youtubeReconnect: '请重新连接 YouTube 频道并授予上传权限。',
     youtubeConnectFailed: 'YouTube 连接未完成，请重新开始。',
     youtubeNoChannel: '此 Google 账号没有 YouTube 频道。',

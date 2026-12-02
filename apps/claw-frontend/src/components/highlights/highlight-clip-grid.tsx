@@ -2,6 +2,7 @@ import { HighlightClipStatus } from '@claw/shared-types';
 import { Upload } from 'lucide-react';
 
 import { HighlightClipCard } from '@/components/highlights/highlight-clip-card';
+import { HighlightOwnYoutubeNote } from '@/components/highlights/highlight-own-youtube-note';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -12,7 +13,10 @@ import {
 } from '@/components/ui/select';
 import { HighlightClipSort, HighlightEnumSection } from '@/enums/highlight.enum';
 import type { HighlightClipGridProps } from '@/types/highlight-component.types';
-import { canOfferHighlightUpload } from '@/utilities/highlight-clip.utility';
+import {
+  canOfferHighlightUpload,
+  needsOwnYoutubeChannel,
+} from '@/utilities/highlight-clip.utility';
 import { highlightEnumKey } from '@/utilities/highlight-format.utility';
 import { isHighlightJobTerminal } from '@/utilities/highlight-stream.utility';
 
@@ -42,6 +46,9 @@ export function HighlightClipGrid({ page, job }: HighlightClipGridProps): React.
           </Button>
         ) : null}
       </div>
+      {page.access.canCreate && hasReady && needsOwnYoutubeChannel(job) ? (
+        <HighlightOwnYoutubeNote t={t} />
+      ) : null}
       {data.clips.length > 1 ? (
         <div className="flex flex-wrap items-center gap-2">
           <Select

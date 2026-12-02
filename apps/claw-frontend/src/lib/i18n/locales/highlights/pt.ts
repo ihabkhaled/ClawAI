@@ -416,6 +416,7 @@ export const highlightsPt: HighlightsLocaleTranslation = {
   publication: {
     upload: 'Enviar ao YouTube',
     uploadAll: 'Enviar todos ao YouTube',
+    connectOwnChannel: 'Conecte seu canal do YouTube para enviar clipes dos seus próprios vídeos.',
     dialogTitle: 'Enviar este corte ao YouTube',
     dialogAllTitle: 'Enviar ao YouTube todos os cortes prontos',
     aspectLabel: 'Qual formato enviar',
@@ -621,6 +622,8 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     rightsRequired: 'Confirme seus direitos sobre o vídeo antes de enviar.',
     youtubeUnavailable: 'O envio ao YouTube não está disponível agora.',
     youtubeSourceForbidden: 'Cortes de um vídeo do YouTube nunca são enviados.',
+    youtubeSourceNotOwned:
+      'Este vídeo não está no canal do YouTube que você conectou, então seus clipes não podem ser enviados para lá.',
     youtubeReconnect: 'Reconecte seu canal do YouTube e autorize o envio.',
     youtubeConnectFailed: 'A conexão com o YouTube não terminou. Comece de novo.',
     youtubeNoChannel: 'Esta Conta do Google não tem canal no YouTube.',

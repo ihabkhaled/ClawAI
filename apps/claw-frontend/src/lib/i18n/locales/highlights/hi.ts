@@ -403,6 +403,7 @@ export const highlightsHi: HighlightsLocaleTranslation = {
   publication: {
     upload: 'YouTube पर अपलोड करें',
     uploadAll: 'सब YouTube पर अपलोड करें',
+    connectOwnChannel: 'अपने खुद के वीडियो के क्लिप अपलोड करने के लिए अपना YouTube चैनल जोड़ें।',
     dialogTitle: 'यह क्लिप YouTube पर अपलोड करें',
     dialogAllTitle: 'सभी तैयार क्लिप YouTube पर अपलोड करें',
     aspectLabel: 'कौन सा आकार अपलोड करें',
@@ -601,6 +602,8 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     rightsRequired: 'अपलोड से पहले वीडियो पर अपने अधिकार की पुष्टि करें।',
     youtubeUnavailable: 'YouTube अपलोड अभी उपलब्ध नहीं है।',
     youtubeSourceForbidden: 'YouTube वीडियो की क्लिप कभी अपलोड नहीं होतीं।',
+    youtubeSourceNotOwned:
+      'यह वीडियो आपके जोड़े गए YouTube चैनल पर नहीं है, इसलिए इसके क्लिप वहाँ अपलोड नहीं किए जा सकते।',
     youtubeReconnect: 'YouTube चैनल दोबारा जोड़ें और अपलोड की अनुमति दें।',
     youtubeConnectFailed: 'YouTube कनेक्शन पूरा नहीं हुआ। फिर से शुरू करें।',
     youtubeNoChannel: 'इस Google खाते में कोई YouTube चैनल नहीं है।',
