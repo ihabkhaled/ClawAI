@@ -1,6 +1,6 @@
 {
   "name": "@claw/shared-utilities",
-  "version": "1.266.0",
+  "version": "1.267.0",
   "private": true,
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -36,8 +36,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@claw/shared-constants": "1.266.0",
-    "@claw/shared-types": "1.266.0",
+    "@claw/shared-constants": "1.267.0",
+    "@claw/shared-types": "1.267.0",
     "@nestjs/common": "^12.6.3",
     "axios": "^1.21.1",
     "jsonwebtoken": "^9.0.3",
