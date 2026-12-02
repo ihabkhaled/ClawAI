@@ -450,6 +450,8 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     disconnected: 'فُصلت القناة.',
     connectError: 'تعذّر ربط YouTube. حاول مجددًا.',
     adminSetup: 'إعداد تطبيق Google',
+    downloadScopeGranted:
+      'تم منح إذن إضافي اختياري: تنزيل فيديوهاتك العامة على YouTube (غير مستخدم حتى الآن).',
     noAccounts: 'لا توجد قناة مربوطة.',
     callbackTitle: 'ربط YouTube',
     callbackWorking: 'جارٍ ربط قناتك…',
@@ -495,6 +497,9 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     wordTimingEnabled:
       'تحديد توقيت نهايات الجمل بدقة في الفيديوهات الإنجليزية (يستخدم معالج الخادم، دون استدعاءات إضافية للمزوّدين)',
     fileSourceEnabled: 'السماح للمستخدمين ببدء مهمة من ملف فيديو يرفعونه',
+    youtubeDownloadScopeEnabled: 'طلب إذن التنزيل التجريبي من YouTube عند ربط مستخدم لقناته',
+    youtubeDownloadScopeHint:
+      'تجريبي. لا توثّق Google هذا الإذن، ولا شيء في ClawAI يستخدمه حتى الآن. عند التفعيل يرى المستخدمون إذنًا إضافيًا اختياريًا واحدًا في شاشة Google، وقد تسأل مراجعة Google لتطبيقك عن سبب طلبه. معطّل افتراضيًا.',
     maxUploadMib: 'أكبر ملف فيديو مرفوع (ميبيبايت)',
     deniedPlatforms: 'المنصات المحظورة',
     deniedPlatformsHint: 'أسماء المنصات مفصولة بفواصل.',

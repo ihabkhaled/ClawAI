@@ -100,6 +100,25 @@ describe('highlight policy editor values', () => {
     expect(buildHighlightPolicyConfig(current).config).toMatchObject({ wordTimingEnabled: false });
   });
 
+  it('writes the youtube.download switch only when the admin sets it, as true or false', () => {
+    let current = draft;
+    const editors = highlightPolicyEditors((apply) => {
+      current = apply(current);
+    });
+
+    expect('youtubeDownloadScopeEnabled' in buildHighlightPolicyConfig(current).config).toBe(false);
+
+    editors.setSwitch(HighlightPolicySwitch.YOUTUBE_DOWNLOAD_SCOPE, true);
+    expect(buildHighlightPolicyConfig(current).config).toMatchObject({
+      youtubeDownloadScopeEnabled: true,
+    });
+
+    editors.setSwitch(HighlightPolicySwitch.YOUTUBE_DOWNLOAD_SCOPE, false);
+    expect(buildHighlightPolicyConfig(current).config).toMatchObject({
+      youtubeDownloadScopeEnabled: false,
+    });
+  });
+
   it('edits switches, a plan, the blocked platforms and a chain', () => {
     let current = draft;
     const editors = highlightPolicyEditors((apply) => {

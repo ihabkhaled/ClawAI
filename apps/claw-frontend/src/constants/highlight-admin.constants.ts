@@ -20,6 +20,24 @@ export const HIGHLIGHT_POLICY_SWITCH_KEYS: Readonly<Record<HighlightPolicySwitch
   [HighlightPolicySwitch.UPLOADS_ENABLED]: 'highlights.admin.uploadsEnabled',
   [HighlightPolicySwitch.WORD_TIMING]: 'highlights.admin.wordTimingEnabled',
   [HighlightPolicySwitch.FILE_SOURCE]: 'highlights.admin.fileSourceEnabled',
+  [HighlightPolicySwitch.YOUTUBE_DOWNLOAD_SCOPE]: 'highlights.admin.youtubeDownloadScopeEnabled',
+};
+
+/** What a switch means while the stored policy has no key for it. Only the experiment is off. */
+export const HIGHLIGHT_POLICY_SWITCH_DEFAULTS: Readonly<Record<HighlightPolicySwitch, boolean>> = {
+  [HighlightPolicySwitch.FEATURE_ENABLED]: true,
+  [HighlightPolicySwitch.KILL_SWITCH]: true,
+  [HighlightPolicySwitch.UPLOADS_ENABLED]: true,
+  [HighlightPolicySwitch.WORD_TIMING]: true,
+  [HighlightPolicySwitch.FILE_SOURCE]: true,
+  [HighlightPolicySwitch.YOUTUBE_DOWNLOAD_SCOPE]: false,
+};
+
+/** A short explanation under a switch that needs one. */
+export const HIGHLIGHT_POLICY_SWITCH_HINTS: Readonly<
+  Partial<Record<HighlightPolicySwitch, string>>
+> = {
+  [HighlightPolicySwitch.YOUTUBE_DOWNLOAD_SCOPE]: 'highlights.admin.youtubeDownloadScopeHint',
 };
 
 const { INTEGER, OPTIONAL_INTEGER, MONEY, MEBIBYTES } = HighlightPolicyFieldKind;

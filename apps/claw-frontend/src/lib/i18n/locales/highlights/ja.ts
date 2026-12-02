@@ -449,6 +449,8 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     disconnected: 'チャンネルの接続を解除しました。',
     connectError: 'YouTube に接続できませんでした。もう一度お試しください。',
     adminSetup: 'Google アプリを設定',
+    downloadScopeGranted:
+      '追加の任意権限が許可されています: 公開 YouTube 動画のダウンロード(まだ使われていません)。',
     noAccounts: '接続されたチャンネルはありません。',
     callbackTitle: 'YouTube の接続',
     callbackWorking: 'チャンネルを接続しています…',
@@ -494,6 +496,10 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     wordTimingEnabled:
       '英語の動画で文の終わりの時刻を正確に測る（サーバーの CPU を使用、プロバイダーへの追加呼び出しなし）',
     fileSourceEnabled: 'ユーザーがアップロードした動画ファイルからジョブを開始することを許可する',
+    youtubeDownloadScopeEnabled:
+      'ユーザーがチャンネルを接続するときに、YouTube の試験的なダウンロード権限を求める',
+    youtubeDownloadScopeHint:
+      '試験的な機能です。Google はこの権限を公式に文書化しておらず、ClawAI でもまだ何も使っていません。オンにすると、Google の画面に追加の任意の権限が表示され、Google のアプリ審査で理由を問われることがあります。初期設定ではオフです。',
     maxUploadMib: 'アップロードできる動画ファイルの最大サイズ（MiB）',
     deniedPlatforms: 'ブロックするプラットフォーム',
     deniedPlatformsHint: 'プラットフォーム名をカンマで区切って入力します。',

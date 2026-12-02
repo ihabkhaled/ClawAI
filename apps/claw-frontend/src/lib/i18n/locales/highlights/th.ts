@@ -424,6 +424,8 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     disconnected: 'ยกเลิกการเชื่อมต่อช่องแล้ว',
     connectError: 'เชื่อมต่อ YouTube ไม่สำเร็จ ลองอีกครั้ง',
     adminSetup: 'ตั้งค่าแอป Google',
+    downloadScopeGranted:
+      'ให้สิทธิ์เสริมแบบไม่บังคับแล้ว: ดาวน์โหลดวิดีโอสาธารณะบน YouTube ของคุณ (ยังไม่ได้ใช้งาน)',
     noAccounts: 'ยังไม่มีช่องที่เชื่อมต่อ',
     callbackTitle: 'การเชื่อมต่อ YouTube',
     callbackWorking: 'กำลังเชื่อมต่อช่องของคุณ…',
@@ -469,6 +471,9 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     wordTimingEnabled:
       'จับเวลาจบประโยคอย่างแม่นยำในวิดีโอภาษาอังกฤษ (ใช้ CPU ของเซิร์ฟเวอร์ ไม่เรียกผู้ให้บริการเพิ่ม)',
     fileSourceEnabled: 'อนุญาตให้ผู้ใช้เริ่มงานจากไฟล์วิดีโอที่อัปโหลด',
+    youtubeDownloadScopeEnabled: 'ขอสิทธิ์ดาวน์โหลด YouTube แบบทดลองเมื่อผู้ใช้เชื่อมต่อช่อง',
+    youtubeDownloadScopeHint:
+      'เป็นฟีเจอร์ทดลอง Google ไม่ได้บันทึกสิทธิ์นี้ไว้ในเอกสาร และตอนนี้ยังไม่มีส่วนใดใน ClawAI ใช้สิทธิ์นี้ เมื่อเปิด ผู้ใช้จะเห็นสิทธิ์เสริมแบบไม่บังคับเพิ่มหนึ่งรายการบนหน้าจอของ Google และการตรวจสอบแอปของ Google อาจถามว่าเหตุใดจึงขอสิทธิ์นี้ ปิดไว้เป็นค่าเริ่มต้น',
     maxUploadMib: 'ไฟล์วิดีโอที่อัปโหลดได้ใหญ่สุด (MiB)',
     deniedPlatforms: 'แพลตฟอร์มที่ถูกบล็อก',
     deniedPlatformsHint: 'ชื่อแพลตฟอร์มคั่นด้วยจุลภาค',

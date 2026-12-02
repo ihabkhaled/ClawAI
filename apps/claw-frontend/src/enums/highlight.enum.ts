@@ -148,6 +148,8 @@ export enum HighlightPolicySwitch {
   WORD_TIMING = 'wordTimingEnabled',
   /** Added after version 1 (ADR-254): absent in a stored policy means on. */
   FILE_SOURCE = 'fileSourceEnabled',
+  /** Added after version 1 (ADR-237 note): absent in a stored policy means OFF, unlike the others. */
+  YOUTUBE_DOWNLOAD_SCOPE = 'youtubeDownloadScopeEnabled',
 }
 
 export enum HighlightPolicyChain {

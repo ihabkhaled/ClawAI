@@ -1552,6 +1552,13 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
 - `HIGHLIGHT_YOUTUBE_CONSENT_VERSION` comes from `@claw/shared-types` (live-service refuses any other version).
 - Policy switches added after version 1 (`wordTimingEnabled`, ADR-247) are optional: an absent one shows as ON and is
   saved only when the admin touches it, because an older live-service refuses a version with a key it does not know.
+- **`youtubeDownloadScopeEnabled` (ADR-237 addendum 2026-12-02)** is the one added switch that is OFF when absent:
+  `HIGHLIGHT_POLICY_SWITCH_DEFAULTS` holds each switch's absent value and `HIGHLIGHT_POLICY_SWITCH_HINTS` the short
+  explanation under it (experimental, undocumented by Google, unused, an extra permission for users, a review may ask).
+  The YouTube card shows one small line when the account view has `downloadScopeGranted === true` (absent from an older
+  server = nothing). New strings `highlights.admin.youtubeDownloadScope{Enabled,Hint}` and
+  `highlights.youtube.downloadScopeGranted`, 13 locales. Tests: `admin-highlight-policy-switches.test.tsx`,
+  `youtube-connection-card.test.tsx`.
 - The admin YouTube app form trims the pasted client id and secret (the server refuses whitespace). Setup step 2 names
   BOTH scopes, `youtube.upload` and `youtube.readonly`, in every locale (`use-admin-highlight-youtube.test.tsx`). The
   owner's checklist is `docs/11-runbooks/runbook-youtube-upload-setup.md`.

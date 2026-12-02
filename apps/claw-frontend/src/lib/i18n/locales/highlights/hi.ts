@@ -438,6 +438,8 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     disconnected: 'चैनल अलग कर दिया गया।',
     connectError: 'YouTube नहीं जुड़ सका। फिर कोशिश करें।',
     adminSetup: 'Google ऐप सेट करें',
+    downloadScopeGranted:
+      'अतिरिक्त वैकल्पिक अनुमति दी गई: आपके सार्वजनिक YouTube वीडियो डाउनलोड करना (अभी उपयोग में नहीं)।',
     noAccounts: 'कोई चैनल जुड़ा नहीं है।',
     callbackTitle: 'YouTube कनेक्शन',
     callbackWorking: 'आपका चैनल जोड़ा जा रहा है…',
@@ -483,6 +485,9 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     wordTimingEnabled:
       'अंग्रेज़ी वीडियो में वाक्य के अंत का सटीक समय निकालें (सर्वर CPU का उपयोग, प्रदाता को कोई अतिरिक्त कॉल नहीं)',
     fileSourceEnabled: 'उपयोगकर्ताओं को अपलोड की गई वीडियो फ़ाइल से जॉब शुरू करने दें',
+    youtubeDownloadScopeEnabled: 'जब उपयोगकर्ता चैनल जोड़े तब YouTube डाउनलोड की प्रयोगात्मक अनुमति माँगें',
+    youtubeDownloadScopeHint:
+      'प्रयोगात्मक। Google इस अनुमति का दस्तावेज़ीकरण नहीं करता, और ClawAI में अभी कुछ भी इसका उपयोग नहीं करता। चालू करने पर उपयोगकर्ताओं को Google की स्क्रीन पर एक अतिरिक्त वैकल्पिक अनुमति दिखती है, और Google की ऐप समीक्षा पूछ सकती है कि इसे क्यों माँगा जा रहा है। डिफ़ॉल्ट रूप से बंद।',
     maxUploadMib: 'अपलोड की जा सकने वाली सबसे बड़ी वीडियो फ़ाइल (MiB)',
     deniedPlatforms: 'रोके गए प्लेटफ़ॉर्म',
     deniedPlatformsHint: 'प्लेटफ़ॉर्म के नाम कॉमा से अलग करें।',

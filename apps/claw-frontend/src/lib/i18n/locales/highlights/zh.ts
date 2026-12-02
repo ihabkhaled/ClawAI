@@ -424,6 +424,7 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     disconnected: '频道已断开。',
     connectError: '无法连接 YouTube，请重试。',
     adminSetup: '设置 Google 应用',
+    downloadScopeGranted: '已授予额外的可选权限：下载你的公开 YouTube 视频（暂未使用）。',
     noAccounts: '尚未连接任何频道。',
     callbackTitle: 'YouTube 连接',
     callbackWorking: '正在连接你的频道…',
@@ -468,6 +469,9 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     uploadsEnabled: '允许上传到 YouTube',
     wordTimingEnabled: '精确计时英语视频中的句子结束位置（使用服务器 CPU，不额外调用服务商）',
     fileSourceEnabled: '允许用户用上传的视频文件开始任务',
+    youtubeDownloadScopeEnabled: '用户连接频道时，请求 YouTube 的实验性下载权限',
+    youtubeDownloadScopeHint:
+      '实验性功能。Google 没有公开记录此权限，ClawAI 中目前也没有任何功能使用它。开启后，用户会在 Google 的页面上看到一项额外的可选权限，Google 的应用审核可能会询问为何请求。默认关闭。',
     maxUploadMib: '可上传的最大视频文件（MiB）',
     deniedPlatforms: '屏蔽的平台',
     deniedPlatformsHint: '平台名称用逗号分隔。',

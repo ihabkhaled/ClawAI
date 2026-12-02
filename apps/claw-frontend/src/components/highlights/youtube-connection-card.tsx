@@ -68,6 +68,11 @@ export function YoutubeConnectionCard(): React.ReactElement | null {
               <Badge variant="outline">
                 {t(highlightEnumKey(HighlightEnumSection.ACCOUNT_STATUS, account.status))}
               </Badge>
+              {account.downloadScopeGranted === true ? (
+                <span className="text-muted-foreground text-xs">
+                  {t('highlights.youtube.downloadScopeGranted')}
+                </span>
+              ) : null}
             </span>
             <span className="flex gap-2">
               {account.status === HighlightYoutubeAccountStatus.ACTIVE ||

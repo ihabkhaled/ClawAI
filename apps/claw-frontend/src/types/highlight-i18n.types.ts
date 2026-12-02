@@ -329,6 +329,7 @@ export type HighlightsLocaleTranslation = {
     disconnected: string;
     connectError: string;
     adminSetup: string;
+    downloadScopeGranted: string;
     noAccounts: string;
     callbackTitle: string;
     callbackWorking: string;
@@ -373,6 +374,8 @@ export type HighlightsLocaleTranslation = {
     uploadsEnabled: string;
     wordTimingEnabled: string;
     fileSourceEnabled: string;
+    youtubeDownloadScopeEnabled: string;
+    youtubeDownloadScopeHint: string;
     maxUploadMib: string;
     deniedPlatforms: string;
     deniedPlatformsHint: string;

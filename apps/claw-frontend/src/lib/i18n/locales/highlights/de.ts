@@ -457,6 +457,8 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     disconnected: 'Der Kanal wurde getrennt.',
     connectError: 'YouTube konnte nicht verbunden werden. Versuche es erneut.',
     adminSetup: 'Google-App einrichten',
+    downloadScopeGranted:
+      'Zusätzliche optionale Berechtigung erteilt: Download deiner öffentlichen YouTube-Videos (noch ungenutzt).',
     noAccounts: 'Kein Kanal ist verbunden.',
     callbackTitle: 'YouTube-Verbindung',
     callbackWorking: 'Dein Kanal wird verbunden…',
@@ -504,6 +506,10 @@ export const highlightsDe: HighlightsLocaleTranslation = {
       'Satzenden in englischen Videos exakt timen (nutzt die Server-CPU, keine zusätzlichen Anbieteraufrufe)',
     fileSourceEnabled:
       'Nutzern erlauben, einen Auftrag aus einer hochgeladenen Videodatei zu starten',
+    youtubeDownloadScopeEnabled:
+      'Beim Verbinden eines Kanals die experimentelle YouTube-Download-Berechtigung anfragen',
+    youtubeDownloadScopeHint:
+      'Experimentell. Google dokumentiert diese Berechtigung nicht, und nichts in ClawAI nutzt sie bisher. Ist die Option an, sehen Nutzer auf dem Google-Bildschirm eine zusätzliche, optionale Berechtigung, und die App-Prüfung von Google fragt möglicherweise nach dem Grund. Standardmäßig aus.',
     maxUploadMib: 'Größte hochgeladene Videodatei (MiB)',
     deniedPlatforms: 'Gesperrte Plattformen',
     deniedPlatformsHint: 'Plattformnamen, durch Kommas getrennt.',

@@ -457,6 +457,8 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     disconnected: 'La chaîne a été déconnectée.',
     connectError: 'Impossible de connecter YouTube. Réessayez.',
     adminSetup: 'Configurer l’application Google',
+    downloadScopeGranted:
+      'Autorisation supplémentaire facultative accordée : téléchargement de vos vidéos YouTube publiques (pas encore utilisée).',
     noAccounts: 'Aucune chaîne connectée.',
     callbackTitle: 'Connexion YouTube',
     callbackWorking: 'Connexion de votre chaîne…',
@@ -504,6 +506,10 @@ export const highlightsFr: HighlightsLocaleTranslation = {
       'Minuter précisément les fins de phrase des vidéos en anglais (utilise le processeur du serveur, sans appel fournisseur en plus)',
     fileSourceEnabled:
       'Autoriser les utilisateurs à lancer une tâche depuis un fichier vidéo téléversé',
+    youtubeDownloadScopeEnabled:
+      "Demander l'autorisation expérimentale de téléchargement YouTube lorsqu'un utilisateur connecte une chaîne",
+    youtubeDownloadScopeHint:
+      "Expérimental. Google ne documente pas cette autorisation et rien dans ClawAI ne l'utilise encore. Une fois activée, les utilisateurs voient une autorisation supplémentaire facultative sur l'écran de Google, et la validation de l'application par Google peut demander pourquoi elle est demandée. Désactivé par défaut.",
     maxUploadMib: 'Plus gros fichier vidéo téléversé (Mio)',
     deniedPlatforms: 'Plateformes bloquées',
     deniedPlatformsHint: 'Noms de plateformes séparés par des virgules.',

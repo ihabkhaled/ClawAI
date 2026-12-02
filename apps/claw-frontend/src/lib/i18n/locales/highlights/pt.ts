@@ -452,6 +452,8 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     disconnected: 'O canal foi desconectado.',
     connectError: 'Não foi possível conectar o YouTube. Tente novamente.',
     adminSetup: 'Configurar o app do Google',
+    downloadScopeGranted:
+      'Permissão extra opcional concedida: download dos seus vídeos públicos do YouTube (ainda não usada).',
     noAccounts: 'Nenhum canal conectado.',
     callbackTitle: 'Conexão com o YouTube',
     callbackWorking: 'Conectando seu canal…',
@@ -499,6 +501,10 @@ export const highlightsPt: HighlightsLocaleTranslation = {
       'Marcar com exatidão o fim das frases em vídeos em inglês (usa a CPU do servidor, sem chamadas extra a fornecedores)',
     fileSourceEnabled:
       'Permitir que os usuários iniciem uma tarefa a partir de um arquivo de vídeo enviado',
+    youtubeDownloadScopeEnabled:
+      'Pedir a permissão experimental de download do YouTube quando um usuário conecta um canal',
+    youtubeDownloadScopeHint:
+      'Experimental. O Google não documenta essa permissão e nada no ClawAI a usa ainda. Quando ativada, os usuários veem uma permissão extra opcional na tela do Google, e a análise do app pelo Google pode perguntar por que ela é pedida. Desativada por padrão.',
     maxUploadMib: 'Maior arquivo de vídeo enviado (MiB)',
     deniedPlatforms: 'Plataformas bloqueadas',
     deniedPlatformsHint: 'Nomes de plataformas separados por vírgulas.',

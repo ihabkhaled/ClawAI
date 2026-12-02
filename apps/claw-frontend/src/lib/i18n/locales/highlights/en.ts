@@ -450,6 +450,8 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     disconnected: 'The channel was disconnected.',
     connectError: 'YouTube could not be connected. Try again.',
     adminSetup: 'Set up the Google app',
+    downloadScopeGranted:
+      'Optional extra permission granted: download of your public YouTube videos (not used yet).',
     noAccounts: 'No channel is connected.',
     callbackTitle: 'YouTube connection',
     callbackWorking: 'Connecting your channel…',
@@ -495,6 +497,10 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     wordTimingEnabled:
       'Time sentence ends exactly in English videos (uses server CPU, no extra provider calls)',
     fileSourceEnabled: 'Allow users to start a job from an uploaded video file',
+    youtubeDownloadScopeEnabled:
+      'Ask for the experimental YouTube download permission when a user connects a channel',
+    youtubeDownloadScopeHint:
+      "Experimental. Google does not document this permission, and nothing in ClawAI uses it yet. When on, users see one extra, optional permission on Google's screen, and Google's app review may ask why it is requested. Off by default.",
     maxUploadMib: 'Largest uploaded video file (MiB)',
     deniedPlatforms: 'Blocked platforms',
     deniedPlatformsHint: 'Platform names separated by commas.',

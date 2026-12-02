@@ -4,7 +4,11 @@ import { AdminHighlightPolicyRows } from '@/components/admin/highlights/admin-hi
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { HIGHLIGHT_POLICY_SWITCH_KEYS } from '@/constants/highlight-admin.constants';
+import {
+  HIGHLIGHT_POLICY_SWITCH_DEFAULTS,
+  HIGHLIGHT_POLICY_SWITCH_HINTS,
+  HIGHLIGHT_POLICY_SWITCH_KEYS,
+} from '@/constants/highlight-admin.constants';
 import { HighlightPolicyChain, HighlightPolicySwitch } from '@/enums/highlight.enum';
 import type { AdminHighlightPolicySectionProps } from '@/types/highlight-admin.types';
 
@@ -43,14 +47,26 @@ export function AdminHighlightPolicy({
           </p>
           <div className="flex flex-col gap-2">
             {Object.values(HighlightPolicySwitch).map((key) => (
-              <label key={key} className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  // Only a switch added after version 1 can be absent, and it defaults to on.
-                  checked={config[key] ?? true}
-                  onCheckedChange={(checked) => policy.setSwitch(key, checked === true)}
-                />
-                {t(HIGHLIGHT_POLICY_SWITCH_KEYS[key])}
-              </label>
+              <div key={key} className="flex flex-col gap-1">
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    // Only a switch added after version 1 can be absent: most default to on.
+                    checked={config[key] ?? HIGHLIGHT_POLICY_SWITCH_DEFAULTS[key]}
+                    onCheckedChange={(checked) => policy.setSwitch(key, checked === true)}
+                    aria-describedby={
+                      HIGHLIGHT_POLICY_SWITCH_HINTS[key] === undefined
+                        ? undefined
+                        : `policy-switch-${key}-hint`
+                    }
+                  />
+                  {t(HIGHLIGHT_POLICY_SWITCH_KEYS[key])}
+                </label>
+                {HIGHLIGHT_POLICY_SWITCH_HINTS[key] === undefined ? null : (
+                  <p id={`policy-switch-${key}-hint`} className="text-muted-foreground text-xs">
+                    {t(HIGHLIGHT_POLICY_SWITCH_HINTS[key])}
+                  </p>
+                )}
+              </div>
             ))}
           </div>
           <div className="space-y-1">

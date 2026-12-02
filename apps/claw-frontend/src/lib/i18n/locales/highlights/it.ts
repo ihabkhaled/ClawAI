@@ -460,6 +460,8 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     disconnected: 'Il canale è stato scollegato.',
     connectError: 'Impossibile collegare YouTube. Riprova.',
     adminSetup: 'Configura l’app Google',
+    downloadScopeGranted:
+      'Permesso aggiuntivo facoltativo concesso: download dei tuoi video pubblici di YouTube (non ancora usato).',
     noAccounts: 'Nessun canale collegato.',
     callbackTitle: 'Collegamento a YouTube',
     callbackWorking: 'Collegamento del canale in corso…',
@@ -506,6 +508,10 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     wordTimingEnabled:
       'Misura con precisione la fine delle frasi nei video in inglese (usa la CPU del server, nessuna chiamata extra ai provider)',
     fileSourceEnabled: 'Consenti agli utenti di avviare un lavoro da un file video caricato',
+    youtubeDownloadScopeEnabled:
+      'Richiedi il permesso sperimentale di download di YouTube quando un utente collega un canale',
+    youtubeDownloadScopeHint:
+      "Sperimentale. Google non documenta questo permesso e per ora nulla in ClawAI lo usa. Se attivo, gli utenti vedono un permesso aggiuntivo facoltativo nella schermata di Google, e la revisione dell'app da parte di Google potrebbe chiedere perché viene richiesto. Disattivato per impostazione predefinita.",
     maxUploadMib: 'File video caricato più grande (MiB)',
     deniedPlatforms: 'Piattaforme bloccate',
     deniedPlatformsHint: 'Nomi delle piattaforme separati da virgole.',

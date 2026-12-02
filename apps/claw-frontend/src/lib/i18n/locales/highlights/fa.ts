@@ -443,6 +443,8 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     disconnected: 'کانال قطع شد.',
     connectError: 'اتصال YouTube انجام نشد. دوباره امتحان کنید.',
     adminSetup: 'راه‌اندازی برنامهٔ Google',
+    downloadScopeGranted:
+      'مجوز اضافی اختیاری داده شد: دانلود ویدیوهای عمومی YouTube شما (هنوز استفاده نمی‌شود).',
     noAccounts: 'هیچ کانالی متصل نیست.',
     callbackTitle: 'اتصال YouTube',
     callbackWorking: 'در حال اتصال کانال شما…',
@@ -488,6 +490,9 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     wordTimingEnabled:
       'زمان‌بندی دقیق پایان جمله‌ها در ویدیوهای انگلیسی (از پردازنده سرور استفاده می‌کند، بدون درخواست اضافی از ارائه‌دهنده)',
     fileSourceEnabled: 'اجازه دادن به کاربران برای شروع کار از فایل ویدیوی بارگذاری‌شده',
+    youtubeDownloadScopeEnabled: 'درخواست مجوز آزمایشی دانلود YouTube هنگام اتصال کانال توسط کاربر',
+    youtubeDownloadScopeHint:
+      'آزمایشی. Google این مجوز را مستند نکرده است و فعلاً هیچ بخشی از ClawAI از آن استفاده نمی‌کند. وقتی روشن باشد، کاربران در صفحه Google یک مجوز اضافی اختیاری می‌بینند و بررسی برنامه توسط Google ممکن است دلیل درخواست آن را بپرسد. به‌طور پیش‌فرض خاموش است.',
     maxUploadMib: 'بزرگ‌ترین فایل ویدیوی بارگذاری‌شده (مگابایت دودویی)',
     deniedPlatforms: 'سکوهای مسدود',
     deniedPlatformsHint: 'نام سکوها را با ویرگول جدا کنید.',
