@@ -8,16 +8,16 @@ import type { HighlightStudioMarketingDictionary } from '@/types/highlight-studi
  * recorded video (YouTube or another supported platform; the code sets no minimum and the longest
  * video is the plan's limit, so no length is written here); 3 to 5 picked models (Free picks 3), none
  * of which has to see images (2026-12-01); the servers scan every frame and the sound, and the picked
- * models judge the strongest moments with web research about the topic; up to 30 clips, kinds of
- * moments, portrait,
- * landscape or both; a title, a description and one line of comma-separated tags per clip in the
+ * models judge the strongest moments with web research about the topic; as many clips as the plan allows (no
+ * number is written here), kinds of moments, portrait, landscape or both; a title, a description and one line of comma-separated tags per clip in the
  * chosen language, with copy buttons and downloads; results downloadable for 2 hours, then deleted (ADR-249); priced per source minute, per
  * rendered clip version and for model use, with an estimate (or "ClawAI covers it") before the
  * start, a pause at the approved cap and the real wallet charge on the job page; ClawAI pays the
  * model calls of a Free video from its own daily budget. A clip whose shape differs from the source
  * keeps the whole picture over a blurred copy of it (never cropped). `launchNote` is the app's own
  * narrated-video label, word for word. YouTube upload is NOT available (no Google keys): only one
- * answer mentions it, to say so. Never write a price, a plan allowance, a video length or a model
+ * answer mentions it, to say so. Never write a price, a plan allowance (jobs a month, longest video,
+ * clips per job: the live per-plan section shows them), a video length or a model
  * name here, and never say that every frame is shown to an AI model.
  */
 export const EN_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDictionary = {
@@ -52,7 +52,7 @@ export const EN_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     },
     {
       title: 'Choose your clips',
-      body: 'Say how many clips you want, up to 30, which kinds of moments to look for, portrait, landscape or both, and the language of the titles. Before you start, you see a cost estimate, or that ClawAI covers the video.',
+      body: 'Say how many clips you want, up to your plan’s limit, which kinds of moments to look for, portrait, landscape or both, and the language of the titles. Before you start, you see a cost estimate, or that ClawAI covers the video.',
     },
     {
       title: 'Let ClawAI find the moments',
@@ -174,7 +174,7 @@ export const EN_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'Which videos can I use?',
       answer:
-        'A recorded video from YouTube or one of the many other platforms we support. The longest video you can use depends on your plan. ClawAI checks the link before the job starts, and private videos cannot be read.',
+        'A recorded video from YouTube or one of the many other platforms we support. The longest video you can use depends on your plan. ClawAI checks the link before the job starts, and private videos cannot be read. You can also upload a video file from your computer.',
     },
     {
       question: 'Does an AI model look at every frame?',
@@ -184,7 +184,7 @@ export const EN_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'How many clips do I get?',
       answer:
-        'You choose, up to 30, and your plan may set a lower limit. If the video does not hold enough strong moments of the kinds you chose, you get fewer clips rather than weak ones.',
+        'You choose, up to your plan’s limit. If the video does not hold enough strong moments of the kinds you chose, you get fewer clips rather than weak ones.',
     },
     {
       question: 'In which languages are the titles, descriptions and tags?',

@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/common/page-header';
 import { FeatureUnavailable } from '@/components/feature-access/feature-unavailable';
 import { HighlightAccessNotice } from '@/components/highlights/highlight-access-notice';
 import { HighlightJobList } from '@/components/highlights/highlight-job-list';
+import { HighlightPlanLimits } from '@/components/highlights/highlight-plan-limits';
 import { YoutubeConnectionCard } from '@/components/highlights/youtube-connection-card';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants/routes.constants';
@@ -50,6 +51,9 @@ export default function HighlightsPage(): React.ReactElement {
         hasContent={page.history.jobs.length > 0}
         t={t}
       />
+      {page.config.config?.featureAvailable === true ? (
+        <HighlightPlanLimits limits={page.config.config.limits} />
+      ) : null}
       <Link
         href={page.aboutHref}
         className="text-primary touch:min-h-11 inline-flex w-fit items-center text-sm underline-offset-4 hover:underline"

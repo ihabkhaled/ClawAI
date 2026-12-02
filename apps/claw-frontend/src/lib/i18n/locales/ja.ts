@@ -11,6 +11,7 @@ import { deepResearchJa } from './deep-research/ja';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessJa } from './feature-access/ja';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { highlightPlansJa } from './highlight-plans/ja';
 import { highlightsJa } from './highlights/ja';
 import { LIVE_TRANSLATIONS } from './live-translations';
 import { MARKDOWN_TABLE_TRANSLATIONS } from './markdown-table-translations';
@@ -5024,6 +5025,7 @@ export const ja: TranslationDictionary = {
   pickedModel: PICKED_MODEL_TRANSLATIONS.ja,
   modelScale: MODEL_SCALE_TRANSLATIONS.ja,
   creditFallback: CREDIT_FALLBACK_TRANSLATIONS.ja,
+  highlightPlans: highlightPlansJa,
   highlights: highlightsJa,
   speechCosts: speechCostsJa,
   live: LIVE_TRANSLATIONS.ja,

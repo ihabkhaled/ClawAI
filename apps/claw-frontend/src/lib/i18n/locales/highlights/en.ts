@@ -107,6 +107,41 @@ export const highlightsEn: HighlightsLocaleTranslation = {
       'Clips work best on narrated video. In unscripted talk, such as interviews, podcasts or live shows, a clip can start or end in the middle of a sentence.',
     modelsError: 'The list of models you can use could not be loaded.',
   },
+  upload: {
+    tabsLabel: 'Where your video comes from',
+    tabLink: 'Video link',
+    tabFile: 'Upload a file',
+    dropTitle: 'Drag a video here, or choose a file',
+    choose: 'Choose a video file',
+    formats: 'MP4, MOV, WebM or MKV.',
+    limitLength: 'Videos up to {minutes} minutes on your plan.',
+    limitSize: 'Files up to {size}.',
+    selected: 'Selected file:',
+    starting: 'Getting ready to receive your video…',
+    checking: 'Checking your video…',
+    cancel: 'Cancel upload',
+    retry: 'Try again',
+    another: 'Choose another file',
+    instead: 'Upload the file instead',
+    insteadHint:
+      'The video site does not let our server fetch this link. You can upload the video file yourself.',
+    platformName: 'Uploaded file',
+    errors: {
+      wrongType: 'Choose an MP4, MOV, WebM or MKV video file.',
+      fileTooBig: 'This file is {size}. The largest file allowed is {max}.',
+      unsupported: 'This file is not a video we can use. Choose an MP4, MOV, WebM or MKV video.',
+      unreadable: 'This video file could not be read. It may be damaged. Try another file.',
+      incomplete: 'The upload was not complete. Try again.',
+      tooLong:
+        'This video is longer than your plan allows ({minutes} minutes). Choose a shorter one.',
+      tooLarge:
+        'This video is too big: its file size or its picture size is above the limit. Choose a smaller one.',
+      busy: 'Another upload of yours is still running. Wait for it or cancel it first.',
+      connection: 'The connection was lost. Try again: the upload continues where it stopped.',
+      failed: 'The upload failed. Try again.',
+      expired: 'The uploaded file is no longer available. Choose it again.',
+    },
+  },
   publish: {
     title: 'Upload to my YouTube (optional)',
     downloadAlways:
@@ -456,6 +491,8 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     uploadsEnabled: 'Allow YouTube uploads',
     wordTimingEnabled:
       'Time sentence ends exactly in English videos (uses server CPU, no extra provider calls)',
+    fileSourceEnabled: 'Allow users to start a job from an uploaded video file',
+    maxUploadMib: 'Largest uploaded video file (MiB)',
     deniedPlatforms: 'Blocked platforms',
     deniedPlatformsHint: 'Platform names separated by commas.',
     plansTitle: 'Plans',
@@ -578,5 +615,9 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     youtubeRejected: 'YouTube did not accept the upload.',
     unknown: 'Something went wrong. Try again.',
     dailyProbeLimit: 'You checked too many video links today. Try again tomorrow.',
+    fileSourceDisabled:
+      'Starting from an uploaded file is switched off right now. Use a video link.',
+    dailyUploadLimit: 'You uploaded too many videos today. Try again tomorrow.',
+    uploadFailed: 'The upload could not be sent. Try again.',
   },
 };

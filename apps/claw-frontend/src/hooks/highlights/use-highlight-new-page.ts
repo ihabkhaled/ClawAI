@@ -26,8 +26,12 @@ export function useHighlightNewPage(): UseHighlightNewPageResult {
   const access = useFeatureAccess(ProductFeature.HIGHLIGHTS);
   const { form, patch, userId } = useHighlightWizardForm(config.config, locale);
   const steps = useHighlightWizardSteps();
-  const source = useHighlightSourceStep(form.url, patch, t);
   const limits = config.config?.limits;
+  const source = useHighlightSourceStep(form.url, patch, t, {
+    fileSourceEnabled: limits?.fileSourceEnabled,
+    maxUploadBytes: limits?.maxUploadBytes,
+    maxSourceSeconds: limits?.maxSourceSeconds,
+  });
   const models = useHighlightModelStep(
     form.models,
     limits?.maxModels ?? 0,

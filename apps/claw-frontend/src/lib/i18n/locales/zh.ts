@@ -11,6 +11,7 @@ import { deepResearchZh } from './deep-research/zh';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessZh } from './feature-access/zh';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { highlightPlansZh } from './highlight-plans/zh';
 import { highlightsZh } from './highlights/zh';
 import { LIVE_TRANSLATIONS } from './live-translations';
 import { MARKDOWN_TABLE_TRANSLATIONS } from './markdown-table-translations';
@@ -4798,6 +4799,7 @@ export const zh: TranslationDictionary = {
   pickedModel: PICKED_MODEL_TRANSLATIONS.zh,
   modelScale: MODEL_SCALE_TRANSLATIONS.zh,
   creditFallback: CREDIT_FALLBACK_TRANSLATIONS.zh,
+  highlightPlans: highlightPlansZh,
   highlights: highlightsZh,
   speechCosts: speechCostsZh,
   live: LIVE_TRANSLATIONS.zh,

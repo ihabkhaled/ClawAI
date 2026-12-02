@@ -25,11 +25,13 @@ import type {
   HighlightDeclarationAnswer,
   HighlightOauthCallbackState,
   HighlightPublishBlocker,
+  HighlightSourceTab,
   HighlightWizardStep,
 } from '@/enums/highlight.enum';
 import type { SseConnectionHealth } from '@/enums/sse-connection-health.enum';
 import type { GroupedModels, ParallelModelRow, TranslateFunction } from '@/types';
 import type { FeatureAccessView } from '@/types/feature-access.types';
+import type { UseHighlightUploadResult } from '@/types/highlight-upload.types';
 
 export type HighlightPublishForm = {
   autoUpload: boolean;
@@ -149,13 +151,30 @@ export type UseYoutubeCallbackResult = {
   errorMessage: string;
 };
 
+/** What the wizard knows about files before the server is asked (from `GET /highlights/config`). */
+export type HighlightSourceStepInput = {
+  fileSourceEnabled?: boolean;
+  maxUploadBytes?: number;
+  maxSourceSeconds?: number;
+};
+
 export type UseHighlightSourceStepResult = {
+  /** The checked video of the chosen tab: a link check or an uploaded file. */
   probe: HighlightProbeResponse | null;
   isChecking: boolean;
   error: string | null;
   canCheck: boolean;
   setUrl: (url: string) => void;
   check: () => void;
+  /** Which way the video comes: a link or a file (ADR-254). */
+  tab: HighlightSourceTab;
+  setTab: (tab: HighlightSourceTab) => void;
+  /** False when an administrator switched file uploads off. */
+  fileSourceAvailable: boolean;
+  upload: UseHighlightUploadResult;
+  /** The link check failed because the video site blocks our server or was too slow. */
+  canUploadInstead: boolean;
+  uploadInstead: () => void;
 };
 
 export type UseHighlightModelEligibilityResult = {

@@ -10,7 +10,7 @@ against the local stack with real jobs at 1440, 768 and 390 px and in Arabic
 | Route                          | What it is                                                           |
 | ------------------------------ | -------------------------------------------------------------------- |
 | `/highlights`                  | The user's jobs, and the YouTube connection panel (`?panel=youtube`) |
-| `/highlights/new`              | The four-step wizard: link, output, models, publish and price        |
+| `/highlights/new`              | The four-step wizard: link or file, models, clips, price and start   |
 | `/highlights/[jobId]`          | Progress, research notes, clips, uploads, resume and delete          |
 | `/highlights/youtube/callback` | Google's redirect target; posts `code` and `state` once              |
 | `/admin/highlights`            | Overview, jobs, policy and the Google OAuth app                      |
@@ -32,6 +32,74 @@ switch); the create form also needs `planAllowed`. `/highlights` has no route pe
 downloads and deletes stay visible when new work is blocked, and resume, upload, retry, visibility and YouTube
 connect are hidden. The admin entry never depends on the switch. The YouTube card reads "coming soon" while the
 Google app is not configured.
+
+## Plan limits are read live (ADR-256, 2026-12-02)
+
+Every Highlight limit of every plan is admin policy, so no screen writes one into its copy. Three surfaces read the live
+policy through live-service's public route `GET /api/v1/highlights/plans` (plan slug, `jobsPerMonth` where `null` is
+unlimited, `jobsPerDay`, `maxSourceSeconds`, `maxClips`, `maxOutputHeight`, `concurrentJobs`; no prices):
+
+| Surface                                           | How it reads                                                                                                                    | If the data is missing                                                      |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `/features/highlight-studio` (per-plan section)   | server, `fetchPublicHighlightPlanLimits` (`lib/highlights/public-highlight-plans-api.ts`, `LIVE_SERVICE_URL`, `revalidate: 60`) | the section and its navigation entry are not drawn at all                   |
+| `/pricing` plan cards (one line per plan)         | the same server helper, passed to `PricingSection` as `highlightPlanLimits`, matched to the card by plan slug                   | no line on that card                                                        |
+| `/highlights` header and `/highlights/new` step 1 | `GET /highlights/config` (own numbers, already loaded) plus, only after "Compare plans" is opened, `GET /highlights/plans`      | the limits block needs the config; the comparison shows an error with Retry |
+
+- **No invented numbers, no long cache.** A missing `LIVE_SERVICE_URL`, an unreachable service, a 503, a body that is not
+  the contract or a list with no usable row is `null` (`parseHighlightPlanLimits` drops a bad row, never repairs it, and
+  drops a disabled plan). Next does not store a failed answer, and a good one lives for 60 seconds.
+- **The copy writes no policy number.** `highlight-studio-marketing-no-plan-numbers.test.ts` fails on a number before a
+  jobs, minutes or clips word in any of the 13 files (and the SEO copy), and on a bare 10, 20, 30, 40, 60, 75, 80, 120,
+  150, 240 or 300. "Up to your plan's limit" replaces "up to 30".
+- **Formatting is `Intl`, never hand-built** (`utilities/highlight-plan-limits.utility.ts`): numbers with
+  `Intl.NumberFormat`, the longest video from the unit formats of the language ("30 min", "1 hr 15 min"; seconds are
+  rounded down to whole minutes, so a limit is never promised longer than it is), counted phrases through `pluralText`
+  (`countedHighlightPhrase` hands it the `Intl`-formatted count), and "1080p" as a product term with Latin digits.
+- **Words** are the `highlightPlans` namespace (`lib/i18n/locales/highlight-plans/<locale>.ts`, typed by
+  `HighlightPlansLocaleTranslation`), not `highlights/*.ts`. The two old strings `highlights.wizard.limitSource` and
+  `limitMonthly` are no longer used by any screen.
+- **Plan names** are the pricing page's own (the public catalog, `fetchPublicPricingCatalog`; in the app
+  `publicPricingRepository`). A slug the catalog does not name reads as its capitalized slug.
+- **The in-app block** (`HighlightPlanLimits`) says "X of N Highlight jobs used this month" (or "no monthly limit"), the
+  longest video, clips per job and the daily cap. The disclosure fetches nothing until opened, marks the caller's plan
+  by `entitlements.plan.slug` (a plan with no row, such as a trial or admin plan, marks nobody) with the words "Your
+  plan", and links to `/plan`.
+- Layout is logical (`text-start`, `me-*`, `-ms-*`, `<bdi>` around every figure); the plans table scrolls inside a
+  `ScrollRegion`, the marketing cards are the editorial `__cards` grid (1, 2, 3 columns).
+
+## Video file as the source (ADR-254, 2026-12-02)
+
+Step 1 has two tabs: "Video link" (as before) and "Upload a file", so YouTube's block of our server stops mattering.
+
+- **The file tab** (`HighlightUploadPanel`): a picker and a drop zone for mp4, mov, webm and mkv, the plan's longest
+  video and the largest file shown before and after choosing (from `limits.maxSourceSeconds` and
+  `limits.maxUploadBytes`, then the server's answer), progress with speed and time left (the shared
+  `UploadProgressIndicator`), Cancel, Try again and "Choose another file". The tab is hidden when
+  `limits.fileSourceEnabled` is false.
+- **How it sends** (`useHighlightUpload`): `POST /highlights/uploads` with the size and the extension (**the file name is
+  never sent**), then raw parts of the size the server names (`chunkBytes`, 4 MiB) with `postRaw`, each tried up to four
+  times with backoff, then complete and a poll of the status (at most 600 one-second polls). A stopped upload resumes
+  from `receivedChunks`; a refusal by the server (wrong part, closed or unknown upload) is not asked again; a file the
+  check refused offers no retry. Sizes and extension are checked in the browser first, and the server checks again.
+  The id of the running upload is kept in `sessionStorage` so a reload can cancel it; leaving the page cancels it too
+  (a file a job already waits for answers 409, which is ignored). While the checked file waits, the 10-minute source
+  token is renewed a minute before it ends; if the file is gone the step says so.
+- **Result.** A checked file is shown like a checked link (`platform` reads "Uploaded file", no title) and its token
+  feeds the same estimate, rights and start. `useHighlightSourceStep` keeps one answer per tab and only the chosen
+  tab's counts.
+- **"Upload the file instead".** When the link check fails with `HIGHLIGHT_SOURCE_SERVER_BLOCKED` or
+  `HIGHLIGHT_SOURCE_TIMEOUT` (`HIGHLIGHT_UPLOAD_INSTEAD_CODES`), a button under the error switches to the file tab.
+  Other link failures (not found, private, geo) do not show it: another file would not change them.
+- **Errors** about a file use `highlights.upload.errors.*` (`HIGHLIGHT_UPLOAD_ERROR_KEYS`: unsupported, unreadable,
+  incomplete, too long with the plan's minutes, too big, another upload running); the new codes
+  `HIGHLIGHT_FILE_SOURCE_DISABLED`, `HIGHLIGHT_DAILY_UPLOAD_LIMIT`, `HIGHLIGHT_UPLOAD_CHUNK_INVALID` and
+  `HIGHLIGHT_UPLOAD_INCOMPLETE` are in the ordinary error map.
+- **Jobs from a file** read "Uploaded file" instead of a platform in the list (`job.sourceKind`), have no watch link
+  (`watchUrl` is empty and nothing in the app links `watchUrl`), and the job page never shows a file name.
+- **Admin:** the policy page has the switch "Allow users to start a job from an uploaded video file" (absent shows as
+  on, saved only when touched) and the field "Largest uploaded video file (MiB)" (written only when typed).
+- Specs: `hooks/highlights/__tests__/use-highlight-upload.test.tsx`, `use-highlight-source-step.test.tsx`,
+  `components/highlights/__tests__/highlight-source-upload.test.tsx`.
 
 ## Clips
 

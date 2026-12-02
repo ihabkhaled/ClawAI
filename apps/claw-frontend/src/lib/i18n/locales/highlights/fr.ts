@@ -111,6 +111,44 @@ export const highlightsFr: HighlightsLocaleTranslation = {
       'Les extraits sont les meilleurs sur une vidéo narrée. Dans une parole non écrite, comme une interview, un podcast ou une émission en direct, un extrait peut commencer ou finir au milieu d’une phrase.',
     modelsError: 'Impossible de charger la liste des modèles disponibles.',
   },
+  upload: {
+    tabsLabel: 'D’où vient votre vidéo',
+    tabLink: 'Lien vidéo',
+    tabFile: 'Téléverser un fichier',
+    dropTitle: 'Glissez une vidéo ici ou choisissez un fichier',
+    choose: 'Choisir un fichier vidéo',
+    formats: 'MP4, MOV, WebM ou MKV.',
+    limitLength: 'Votre offre accepte des vidéos jusqu’à {minutes} minutes.',
+    limitSize: 'Fichiers jusqu’à {size}.',
+    selected: 'Fichier choisi :',
+    starting: 'Préparation de la réception de votre vidéo…',
+    checking: 'Vérification de votre vidéo…',
+    cancel: 'Annuler le téléversement',
+    retry: 'Réessayer',
+    another: 'Choisir un autre fichier',
+    instead: 'Téléverser le fichier à la place',
+    insteadHint:
+      'Le site de la vidéo ne laisse pas notre serveur ouvrir ce lien. Vous pouvez téléverser vous-même le fichier vidéo.',
+    platformName: 'Fichier téléversé',
+    errors: {
+      wrongType: 'Choisissez un fichier vidéo MP4, MOV, WebM ou MKV.',
+      fileTooBig: 'Ce fichier fait {size}. Le maximum autorisé est {max}.',
+      unsupported:
+        'Ce fichier n’est pas une vidéo utilisable. Choisissez une vidéo MP4, MOV, WebM ou MKV.',
+      unreadable:
+        'Ce fichier vidéo n’a pas pu être lu. Il est peut-être endommagé. Essayez un autre fichier.',
+      incomplete: 'Le téléversement n’est pas complet. Réessayez.',
+      tooLong:
+        'Cette vidéo dépasse ce que permet votre offre ({minutes} minutes). Choisissez-en une plus courte.',
+      tooLarge:
+        'Cette vidéo est trop lourde : la taille du fichier ou de l’image dépasse la limite. Choisissez-en une plus petite.',
+      busy: 'Un autre de vos téléversements est encore en cours. Attendez-le ou annulez-le d’abord.',
+      connection:
+        'La connexion a été perdue. Réessayez : le téléversement reprend là où il s’est arrêté.',
+      failed: 'Le téléversement a échoué. Réessayez.',
+      expired: 'Le fichier téléversé n’est plus disponible. Choisissez-le à nouveau.',
+    },
+  },
   publish: {
     title: 'Envoyer sur ma chaîne YouTube (facultatif)',
     downloadAlways:
@@ -461,6 +499,9 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     uploadsEnabled: 'Autoriser les envois vers YouTube',
     wordTimingEnabled:
       'Minuter précisément les fins de phrase des vidéos en anglais (utilise le processeur du serveur, sans appel fournisseur en plus)',
+    fileSourceEnabled:
+      'Autoriser les utilisateurs à lancer une tâche depuis un fichier vidéo téléversé',
+    maxUploadMib: 'Plus gros fichier vidéo téléversé (Mio)',
     deniedPlatforms: 'Plateformes bloquées',
     deniedPlatformsHint: 'Noms de plateformes séparés par des virgules.',
     plansTitle: 'Offres',
@@ -588,5 +629,9 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     youtubeRejected: 'YouTube a refusé l’envoi.',
     unknown: 'Un problème est survenu. Réessayez.',
     dailyProbeLimit: 'Vous avez vérifié trop de liens vidéo aujourd’hui. Réessayez demain.',
+    fileSourceDisabled:
+      'Démarrer depuis un fichier téléversé est désactivé pour le moment. Utilisez un lien vidéo.',
+    dailyUploadLimit: 'Vous avez téléversé trop de vidéos aujourd’hui. Réessayez demain.',
+    uploadFailed: 'Le téléversement n’a pas pu être envoyé. Réessayez.',
   },
 };

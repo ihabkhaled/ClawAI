@@ -11,6 +11,7 @@ import { deepResearchAr } from './deep-research/ar';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessAr } from './feature-access/ar';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { highlightPlansAr } from './highlight-plans/ar';
 import { highlightsAr } from './highlights/ar';
 import { LIVE_TRANSLATIONS } from './live-translations';
 import { MARKDOWN_TABLE_TRANSLATIONS } from './markdown-table-translations';
@@ -4908,6 +4909,7 @@ export const ar: TranslationDictionary = {
   pickedModel: PICKED_MODEL_TRANSLATIONS.ar,
   modelScale: MODEL_SCALE_TRANSLATIONS.ar,
   creditFallback: CREDIT_FALLBACK_TRANSLATIONS.ar,
+  highlightPlans: highlightPlansAr,
   highlights: highlightsAr,
   speechCosts: speechCostsAr,
   live: LIVE_TRANSLATIONS.ar,

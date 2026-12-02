@@ -1,3 +1,4 @@
+import { HighlightSourceKind } from '@claw/shared-types';
 import { Trash2 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -43,7 +44,11 @@ export function HighlightJobRow({
           <Badge variant="outline">
             {t(highlightEnumKey(HighlightEnumSection.JOB_STATUS, job.status))}
           </Badge>
-          <bdi>{job.platform}</bdi>
+          <bdi>
+            {job.sourceKind === HighlightSourceKind.UPLOAD
+              ? t('highlights.upload.platformName')
+              : job.platform}
+          </bdi>
           <bdi dir="ltr">{formatHighlightTime(job.durationMs)}</bdi>
           <RelativeTime value={job.createdAt} />
           {/* A wiped job counts no ready clip; "0 of 5 ready" would read as a failure. */}

@@ -1180,6 +1180,37 @@
     line-height: 1.6;
   }
 
+  /* A plan's Highlight limits: label and value on one line, wrapping rather than overflowing. */
+  .editorial-comparison__facts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    margin: 0;
+  }
+
+  .editorial-comparison__fact {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    border-block-start: 1px solid var(--editorial-rule);
+    padding-block-start: 0.5rem;
+  }
+
+  .editorial-comparison__fact dt {
+    color: var(--editorial-graphite);
+    font-size: 0.875rem;
+  }
+
+  .editorial-comparison__fact dd {
+    margin: 0;
+    color: var(--editorial-ink);
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    text-align: end;
+  }
+
   .editorial-comparison__card-link,
   .editorial-comparison__rail-link {
     display: inline-flex;

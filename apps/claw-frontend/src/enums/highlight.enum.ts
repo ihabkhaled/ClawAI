@@ -15,6 +15,24 @@ export enum HighlightEnumSection {
   FLAGS = 'flags',
 }
 
+/** Where the video of a new job comes from (ADR-254). */
+export enum HighlightSourceTab {
+  LINK = 'LINK',
+  FILE = 'FILE',
+}
+
+/** The steps of sending a video file, from choosing it to its check. */
+export enum HighlightUploadPhase {
+  IDLE = 'IDLE',
+  /** The server is making room for the file. */
+  STARTING = 'STARTING',
+  UPLOADING = 'UPLOADING',
+  /** Every part is there; the server is checking the file. */
+  CHECKING = 'CHECKING',
+  READY = 'READY',
+  FAILED = 'FAILED',
+}
+
 export enum HighlightWizardStep {
   SOURCE = 'SOURCE',
   MODELS = 'MODELS',
@@ -104,6 +122,9 @@ export enum HighlightErrorMessage {
   YOUTUBE_OUTCOME_UNKNOWN = 'youtubeOutcomeUnknown',
   YOUTUBE_LIMIT = 'youtubeLimit',
   YOUTUBE_REJECTED = 'youtubeRejected',
+  FILE_SOURCE_DISABLED = 'fileSourceDisabled',
+  DAILY_UPLOAD_LIMIT = 'dailyUploadLimit',
+  UPLOAD_FAILED = 'uploadFailed',
   UNKNOWN = 'unknown',
 }
 
@@ -124,6 +145,8 @@ export enum HighlightPolicySwitch {
   UPLOADS_ENABLED = 'uploadsEnabled',
   /** Added after version 1: absent in a stored policy means on. */
   WORD_TIMING = 'wordTimingEnabled',
+  /** Added after version 1 (ADR-254): absent in a stored policy means on. */
+  FILE_SOURCE = 'fileSourceEnabled',
 }
 
 export enum HighlightPolicyChain {

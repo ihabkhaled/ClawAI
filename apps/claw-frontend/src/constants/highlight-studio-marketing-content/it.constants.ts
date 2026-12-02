@@ -37,7 +37,7 @@ export const IT_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     },
     {
       title: 'Definisci le tue clip',
-      body: 'Indica quante clip vuoi, fino a 30, quali tipi di momenti cercare, in verticale, orizzontale o entrambi, e la lingua dei titoli. Prima di iniziare vedi una stima del costo, oppure che il video è a carico di ClawAI.',
+      body: 'Indica quante clip vuoi, fino al limite del tuo piano, quali tipi di momenti cercare, in verticale, orizzontale o entrambi, e la lingua dei titoli. Prima di iniziare vedi una stima del costo, oppure che il video è a carico di ClawAI.',
     },
     {
       title: 'Lascia che ClawAI trovi i momenti',
@@ -159,7 +159,7 @@ export const IT_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'Quali video posso usare?',
       answer:
-        'Un video registrato su YouTube o su una delle tante altre piattaforme che supportiamo. La durata massima dipende dal tuo piano. ClawAI controlla il link prima che il lavoro inizi, e i video privati non si possono leggere.',
+        'Un video registrato su YouTube o su una delle tante altre piattaforme che supportiamo. La durata massima dipende dal tuo piano. ClawAI controlla il link prima che il lavoro inizi, e i video privati non si possono leggere. Puoi anche caricare un file video dal tuo computer.',
     },
     {
       question: 'Un modello di IA guarda ogni fotogramma?',
@@ -169,7 +169,7 @@ export const IT_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'Quante clip ricevo?',
       answer:
-        'Lo scegli tu, fino a 30, e il tuo piano può fissare un limite più basso. Se il video non ha abbastanza momenti forti dei tipi che hai scelto, ricevi meno clip invece di clip deboli.',
+        'Lo scegli tu, fino al limite del tuo piano. Se il video non ha abbastanza momenti forti dei tipi che hai scelto, ricevi meno clip invece di clip deboli.',
     },
     {
       question: 'In quali lingue sono titoli, descrizioni e tag?',

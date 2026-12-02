@@ -22,6 +22,7 @@ const DEFAULTS = {
   platformFreeDailyBudgetMicroUsd: 5_000_000,
   probesPerUserPerDay: 60,
   resultRetentionHours: 2,
+  maxUploadBytes: 4 * 1024 ** 3,
 };
 
 describe('optional Highlight settings', () => {
@@ -31,6 +32,7 @@ describe('optional Highlight settings', () => {
       ['', '5.00'],
       ['', '60'],
       ['', '2'],
+      ['', '4096'],
     ]);
     const built = withHighlightAddedSettings({ config: {} as never, invalidPaths: [] }, {});
     expect(built.config).toEqual({});

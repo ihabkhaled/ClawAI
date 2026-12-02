@@ -5,6 +5,8 @@ import type {
   HighlightConfigResponse,
   HighlightCreateJobPublicationsRequest,
   HighlightCreateJobRequest,
+  HighlightCreateUploadRequest,
+  HighlightCreateUploadResponse,
   HighlightCreatePublicationRequest,
   HighlightEstimateRequest,
   HighlightEstimateResponse,
@@ -20,9 +22,11 @@ import type {
   HighlightResumeJobRequest,
   HighlightRetryPublicationRequest,
   HighlightUpdateClipRequest,
+  HighlightUploadView,
   HighlightVisibility,
 } from '@claw/shared-types';
 
+import { HIGHLIGHT_UPLOAD_CONTENT_TYPE } from '@/constants/highlight-upload.constants';
 import {
   HIGHLIGHT_API,
   HIGHLIGHT_IDEMPOTENCY_HEADER,
@@ -42,6 +46,58 @@ export const highlightRepository = {
   async probeSource(input: HighlightProbeRequest): Promise<HighlightProbeResponse> {
     const response = await apiClient.post<HighlightProbeResponse>(HIGHLIGHT_API.PROBE, input);
     return response.data;
+  },
+
+  /** A video file as the source of a job (ADR-254): make room, send the parts, complete, read. */
+  async createUpload(
+    input: HighlightCreateUploadRequest,
+    options?: ApiClientRequestOptions,
+  ): Promise<HighlightCreateUploadResponse> {
+    const response = await apiClient.post<HighlightCreateUploadResponse>(
+      HIGHLIGHT_API.UPLOADS,
+      input,
+      options,
+    );
+    return response.data;
+  },
+
+  /** One part of the file, as raw bytes (never base64, never JSON). */
+  async sendUploadChunk(
+    uploadId: string,
+    index: number,
+    bytes: Blob,
+    signal?: AbortSignal,
+  ): Promise<HighlightUploadView> {
+    const response = await apiClient.postRaw<HighlightUploadView>(
+      HIGHLIGHT_API.UPLOAD_CHUNK(uploadId, index),
+      bytes,
+      { 'Content-Type': HIGHLIGHT_UPLOAD_CONTENT_TYPE },
+      signal,
+    );
+    return response.data;
+  },
+
+  async completeUpload(uploadId: string, signal?: AbortSignal): Promise<HighlightUploadView> {
+    const response = await apiClient.post<HighlightUploadView>(
+      HIGHLIGHT_API.UPLOAD_COMPLETE(uploadId),
+      {},
+      { signal },
+    );
+    return response.data;
+  },
+
+  async getUpload(uploadId: string, signal?: AbortSignal): Promise<HighlightUploadView> {
+    const response = await apiClient.get<HighlightUploadView>(
+      HIGHLIGHT_API.UPLOAD(uploadId),
+      undefined,
+      { signal },
+    );
+    return response.data;
+  },
+
+  /** Idempotent: an upload that is gone is done. */
+  async cancelUpload(uploadId: string): Promise<void> {
+    await apiClient.delete<unknown>(HIGHLIGHT_API.UPLOAD(uploadId));
   },
 
   async estimate(

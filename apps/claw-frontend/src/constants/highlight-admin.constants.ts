@@ -19,6 +19,7 @@ export const HIGHLIGHT_POLICY_SWITCH_KEYS: Readonly<Record<HighlightPolicySwitch
   [HighlightPolicySwitch.KILL_SWITCH]: 'highlights.admin.killSwitch',
   [HighlightPolicySwitch.UPLOADS_ENABLED]: 'highlights.admin.uploadsEnabled',
   [HighlightPolicySwitch.WORD_TIMING]: 'highlights.admin.wordTimingEnabled',
+  [HighlightPolicySwitch.FILE_SOURCE]: 'highlights.admin.fileSourceEnabled',
 };
 
 const { INTEGER, OPTIONAL_INTEGER, MONEY, MEBIBYTES } = HighlightPolicyFieldKind;
@@ -42,6 +43,7 @@ export const HIGHLIGHT_POLICY_ADDED_FIELDS: ReadonlyArray<
     labelKey: 'highlights.admin.resultRetentionHours',
     kind: INTEGER,
   },
+  { key: 'maxUploadBytes', labelKey: 'highlights.admin.maxUploadMib', kind: MEBIBYTES },
 ];
 
 /** What a policy version without `resultRetentionHours` gives (live-service's default). */

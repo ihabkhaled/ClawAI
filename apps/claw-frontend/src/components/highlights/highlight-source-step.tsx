@@ -1,17 +1,25 @@
+import { HighlightPlanLimits } from '@/components/highlights/highlight-plan-limits';
+import { HighlightUploadPanel } from '@/components/highlights/highlight-upload-panel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { HIGHLIGHT_UPLOAD_PLATFORM } from '@/constants/highlight-upload.constants';
 import { HIGHLIGHT_URL_LIMIT_CHARS } from '@/constants/highlight.constants';
+import { HighlightSourceTab } from '@/enums/highlight.enum';
 import type { HighlightWizardStepProps } from '@/types/highlight-component.types';
 import { formatHighlightTime } from '@/utilities/highlight-format.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
-/** Step 1: paste a link and check it. The preview holds only for the checked address. */
+/**
+ * Step 1: a link to check, or a video file to upload (ADR-254). The preview holds only for the
+ * checked address or the checked file.
+ */
 export function HighlightSourceStep({ wizard }: HighlightWizardStepProps): React.ReactElement {
   const { t, source, form } = wizard;
   const { probe } = source;
   const limits = wizard.config.config?.limits;
-  return (
-    <div className="flex flex-col gap-4">
+  const linkForm = (
+    <div className="flex flex-col gap-3">
       <form
         className="flex flex-col gap-2 sm:flex-row sm:items-end"
         onSubmit={(event) => {
@@ -50,23 +58,49 @@ export function HighlightSourceStep({ wizard }: HighlightWizardStepProps): React
           {source.error}
         </p>
       )}
-      {limits === undefined ? null : (
-        <ul className="text-muted-foreground list-none space-y-1 text-xs">
-          <li>
-            {t('highlights.wizard.limitSource', {
-              minutes: Math.floor(limits.maxSourceSeconds / 60),
-            })}
-          </li>
-          {limits.jobsPerMonth === null ? null : (
-            <li>
-              {t('highlights.wizard.limitMonthly', {
-                used: limits.jobsUsedThisMonth,
-                limit: limits.jobsPerMonth,
-              })}
-            </li>
-          )}
-        </ul>
+      {source.canUploadInstead ? (
+        <div className="flex flex-col items-start gap-2" data-testid="highlight-upload-instead">
+          <p className="text-muted-foreground text-sm">{t('highlights.upload.insteadHint')}</p>
+          <Button type="button" variant="outline" onClick={source.uploadInstead}>
+            {t('highlights.upload.instead')}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-4">
+      {source.fileSourceAvailable ? (
+        <Tabs
+          value={source.tab}
+          onValueChange={(value) =>
+            source.setTab(
+              value === HighlightSourceTab.FILE ? HighlightSourceTab.FILE : HighlightSourceTab.LINK,
+            )
+          }
+        >
+          <TabsList aria-label={t('highlights.upload.tabsLabel')}>
+            <TabsTrigger value={HighlightSourceTab.LINK}>
+              {t('highlights.upload.tabLink')}
+            </TabsTrigger>
+            <TabsTrigger value={HighlightSourceTab.FILE}>
+              {t('highlights.upload.tabFile')}
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value={HighlightSourceTab.LINK}>{linkForm}</TabsContent>
+          <TabsContent value={HighlightSourceTab.FILE}>
+            <HighlightUploadPanel
+              upload={source.upload}
+              t={t}
+              maxSeconds={source.upload.maxSourceSeconds}
+              maxBytes={source.upload.maxUploadBytes}
+            />
+          </TabsContent>
+        </Tabs>
+      ) : (
+        linkForm
       )}
+      <HighlightPlanLimits limits={limits} />
       {probe === null ? null : (
         <div
           className="border-border bg-card space-y-2 rounded-lg border p-4"
@@ -89,7 +123,11 @@ export function HighlightSourceStep({ wizard }: HighlightWizardStepProps): React
                 {t('highlights.wizard.sourcePlatform')}
               </dt>
               <dd>
-                <bdi>{probe.platform}</bdi>
+                <bdi>
+                  {probe.platform === HIGHLIGHT_UPLOAD_PLATFORM
+                    ? t('highlights.upload.platformName')
+                    : probe.platform}
+                </bdi>
               </dd>
             </div>
             <div>

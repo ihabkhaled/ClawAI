@@ -111,6 +111,43 @@ export const highlightsIt: HighlightsLocaleTranslation = {
       'Le clip riescono meglio con i video narrati. Nel parlato senza copione, come interviste, podcast o dirette, un clip può iniziare o finire a metà frase.',
     modelsError: 'Impossibile caricare l’elenco dei modelli che puoi usare.',
   },
+  upload: {
+    tabsLabel: 'Da dove arriva il tuo video',
+    tabLink: 'Link del video',
+    tabFile: 'Carica un file',
+    dropTitle: 'Trascina un video qui o scegli un file',
+    choose: 'Scegli un file video',
+    formats: 'MP4, MOV, WebM o MKV.',
+    limitLength: 'Il tuo piano accetta video fino a {minutes} minuti.',
+    limitSize: 'File fino a {size}.',
+    selected: 'File scelto:',
+    starting: 'Ci prepariamo a ricevere il tuo video…',
+    checking: 'Controllo del tuo video…',
+    cancel: 'Annulla il caricamento',
+    retry: 'Riprova',
+    another: 'Scegli un altro file',
+    instead: 'Carica invece il file',
+    insteadHint:
+      'Il sito del video non permette al nostro server di aprire questo link. Puoi caricare tu stesso il file video.',
+    platformName: 'File caricato',
+    errors: {
+      wrongType: 'Scegli un file video MP4, MOV, WebM o MKV.',
+      fileTooBig: 'Questo file è di {size}. Il massimo consentito è {max}.',
+      unsupported: 'Questo file non è un video utilizzabile. Scegli un video MP4, MOV, WebM o MKV.',
+      unreadable:
+        'Non è stato possibile leggere questo file video. Potrebbe essere danneggiato. Prova con un altro file.',
+      incomplete: 'Il caricamento non è stato completato. Riprova.',
+      tooLong:
+        'Questo video è più lungo di quanto consenta il tuo piano ({minutes} minuti). Scegline uno più breve.',
+      tooLarge:
+        'Questo video è troppo grande: la dimensione del file o dell’immagine supera il limite. Scegline uno più piccolo.',
+      busy: 'Un altro tuo caricamento è ancora in corso. Aspetta che finisca o annullalo prima.',
+      connection:
+        'La connessione si è interrotta. Riprova: il caricamento riprende da dove si era fermato.',
+      failed: 'Il caricamento non è riuscito. Riprova.',
+      expired: 'Il file caricato non è più disponibile. Sceglilo di nuovo.',
+    },
+  },
   publish: {
     title: 'Carica sul mio YouTube (facoltativo)',
     downloadAlways:
@@ -464,6 +501,8 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     uploadsEnabled: 'Consenti caricamenti su YouTube',
     wordTimingEnabled:
       'Misura con precisione la fine delle frasi nei video in inglese (usa la CPU del server, nessuna chiamata extra ai provider)',
+    fileSourceEnabled: 'Consenti agli utenti di avviare un lavoro da un file video caricato',
+    maxUploadMib: 'File video caricato più grande (MiB)',
     deniedPlatforms: 'Piattaforme bloccate',
     deniedPlatformsHint: 'Nomi delle piattaforme separati da virgole.',
     plansTitle: 'Piani',
@@ -588,5 +627,8 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     youtubeRejected: 'YouTube non ha accettato il caricamento.',
     unknown: 'Qualcosa è andato storto. Riprova.',
     dailyProbeLimit: 'Oggi hai controllato troppi link video. Riprova domani.',
+    fileSourceDisabled: 'Partire da un file caricato è disattivato al momento. Usa un link video.',
+    dailyUploadLimit: 'Oggi hai caricato troppi video. Riprova domani.',
+    uploadFailed: 'Non è stato possibile inviare il caricamento. Riprova.',
   },
 };

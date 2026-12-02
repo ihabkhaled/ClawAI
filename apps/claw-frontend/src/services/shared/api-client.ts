@@ -126,9 +126,10 @@ export const apiClient = {
     path: string,
     body: Blob,
     headers: Record<string, string>,
+    signal?: AbortSignal,
   ): Promise<ApiResponse<T>> {
     try {
-      const response = await httpClient.post<T>(path, body, { headers });
+      const response = await httpClient.post<T>(path, body, { headers, signal });
       return { data: response.data, status: response.status };
     } catch (error) {
       throw toApiClientError(error);

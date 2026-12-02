@@ -35,7 +35,7 @@ export const ZH_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     },
     {
       title: '设定你的片段',
-      body: '说明你想要多少个片段（最多 30 个）、要找哪些类型的时刻、竖屏、横屏还是两者都要，以及标题的语言。开始前你会看到费用估算，或看到本视频费用由 ClawAI 承担。',
+      body: '说明你想要多少个片段（不超过套餐上限）、要找哪些类型的时刻、竖屏、横屏还是两者都要，以及标题的语言。开始前你会看到费用估算，或看到本视频费用由 ClawAI 承担。',
     },
     {
       title: '让 ClawAI 找出精彩时刻',
@@ -157,7 +157,7 @@ export const ZH_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: '我可以使用哪些视频？',
       answer:
-        '来自 YouTube 或我们支持的众多其他平台的录播视频。可用的最长时长取决于你的套餐。ClawAI 会在任务开始前检查链接，私密视频无法读取。',
+        '来自 YouTube 或我们支持的众多其他平台的录播视频。可用的最长时长取决于你的套餐。ClawAI 会在任务开始前检查链接，私密视频无法读取。你也可以从电脑上传视频文件。',
     },
     {
       question: 'AI 模型会查看每一帧画面吗？',
@@ -167,7 +167,7 @@ export const ZH_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: '我能得到多少个片段？',
       answer:
-        '由你决定，最多 30 个，你的套餐也可能设定更低的上限。如果视频中你所选类型的精彩时刻不够多，你得到的片段会更少，而不会是平庸的片段。',
+        '由你决定，最多不超过你的套餐上限。如果视频中你所选类型的精彩时刻不够多，你得到的片段会更少，而不会是平庸的片段。',
     },
     {
       question: '标题、简介和标签是什么语言？',

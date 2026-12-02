@@ -112,6 +112,43 @@ export const highlightsEs: HighlightsLocaleTranslation = {
       'Los clips funcionan mejor en videos narrados. En conversaciones sin guion, como entrevistas, pódcast o programas en directo, un clip puede empezar o terminar a mitad de una frase.',
     modelsError: 'No se pudo cargar la lista de modelos que puedes usar.',
   },
+  upload: {
+    tabsLabel: 'De dónde viene tu vídeo',
+    tabLink: 'Enlace de vídeo',
+    tabFile: 'Subir un archivo',
+    dropTitle: 'Arrastra un vídeo aquí o elige un archivo',
+    choose: 'Elegir un archivo de vídeo',
+    formats: 'MP4, MOV, WebM o MKV.',
+    limitLength: 'Tu plan admite vídeos de hasta {minutes} minutos.',
+    limitSize: 'Archivos de hasta {size}.',
+    selected: 'Archivo elegido:',
+    starting: 'Preparándonos para recibir tu vídeo…',
+    checking: 'Comprobando tu vídeo…',
+    cancel: 'Cancelar la subida',
+    retry: 'Reintentar',
+    another: 'Elegir otro archivo',
+    instead: 'Subir el archivo en su lugar',
+    insteadHint:
+      'El sitio del vídeo no deja que nuestro servidor abra este enlace. Puedes subir tú mismo el archivo de vídeo.',
+    platformName: 'Archivo subido',
+    errors: {
+      wrongType: 'Elige un archivo de vídeo MP4, MOV, WebM o MKV.',
+      fileTooBig: 'Este archivo pesa {size}. El máximo permitido es {max}.',
+      unsupported:
+        'Este archivo no es un vídeo que podamos usar. Elige un vídeo MP4, MOV, WebM o MKV.',
+      unreadable:
+        'No se pudo leer este archivo de vídeo. Puede estar dañado. Prueba con otro archivo.',
+      incomplete: 'La subida no se completó. Inténtalo de nuevo.',
+      tooLong:
+        'Este vídeo es más largo de lo que permite tu plan ({minutes} minutos). Elige uno más corto.',
+      tooLarge:
+        'Este vídeo es demasiado grande: el tamaño del archivo o de la imagen supera el límite. Elige uno más pequeño.',
+      busy: 'Otra subida tuya sigue en curso. Espera a que termine o cancélala primero.',
+      connection: 'Se perdió la conexión. Inténtalo de nuevo: la subida continúa donde se quedó.',
+      failed: 'La subida falló. Inténtalo de nuevo.',
+      expired: 'El archivo subido ya no está disponible. Elígelo de nuevo.',
+    },
+  },
   publish: {
     title: 'Subir a mi YouTube (opcional)',
     downloadAlways:
@@ -463,6 +500,9 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     uploadsEnabled: 'Permitir subidas a YouTube',
     wordTimingEnabled:
       'Medir con exactitud el final de las frases en vídeos en inglés (usa la CPU del servidor, sin llamadas extra a proveedores)',
+    fileSourceEnabled:
+      'Permitir que los usuarios inicien un trabajo desde un archivo de vídeo subido',
+    maxUploadMib: 'Archivo de vídeo subido más grande (MiB)',
     deniedPlatforms: 'Plataformas bloqueadas',
     deniedPlatformsHint: 'Nombres de plataformas separados por comas.',
     plansTitle: 'Planes',
@@ -588,5 +628,9 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     youtubeRejected: 'YouTube no aceptó la subida.',
     unknown: 'Algo salió mal. Inténtalo de nuevo.',
     dailyProbeLimit: 'Hoy has comprobado demasiados enlaces de video. Inténtalo mañana.',
+    fileSourceDisabled:
+      'Empezar desde un archivo subido está desactivado ahora. Usa un enlace de vídeo.',
+    dailyUploadLimit: 'Hoy has subido demasiados vídeos. Inténtalo mañana.',
+    uploadFailed: 'No se pudo enviar la subida. Inténtalo de nuevo.',
   },
 };

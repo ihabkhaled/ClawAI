@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 import { ComparisonFaq } from '@/components/marketing/compare/comparison-faq';
 import { ComparisonSection } from '@/components/marketing/compare/comparison-section';
+import { HighlightStudioPlanLimits } from '@/components/marketing/highlight-studio/highlight-studio-plan-limits';
 import { HighlightStudioScreenshotFigure } from '@/components/marketing/highlight-studio/highlight-studio-screenshot-figure';
 import { HighlightStudioStepList } from '@/components/marketing/highlight-studio/highlight-studio-step-list';
 import { LiveIntelligenceItemList } from '@/components/marketing/live-intelligence/live-intelligence-item-list';
@@ -20,9 +21,13 @@ import {
 } from '@/constants/highlight-studio-marketing.constants';
 import { LOCALE_REQUEST_HEADER } from '@/constants/locale-routing.constants';
 import { MarketingVideoPlacement } from '@/enums/marketing-video-placement.enum';
+import { fetchPublicHighlightPlanLimits } from '@/lib/highlights/public-highlight-plans-api';
 import { DEFAULT_LOCALE } from '@/lib/i18n/i18n.constants';
+import { getTranslation } from '@/lib/i18n/translations';
+import { fetchPublicPricingCatalog } from '@/lib/pricing/public-pricing-api';
 import { getSiteUrl } from '@/lib/site/site-config';
 import { getPageBySlugAndLocale } from '@/utilities/content-registry.utility';
+import { planNamesBySlug } from '@/utilities/highlight-plan-limits.utility';
 import {
   buildHighlightStudioStepViews,
   getHighlightStudioMarketingContent,
@@ -54,11 +59,19 @@ export async function HighlightStudioOverviewPage(): Promise<React.ReactElement>
   const signUpHref = localisePath(HIGHLIGHT_STUDIO_SIGN_UP_PATH, locale);
   const platformsHref = localisePath(HIGHLIGHT_STUDIO_PLATFORMS_PATH, locale);
 
+  // The per-plan numbers are read live (60 s). Unreachable or a 503: no numbers section at all,
+  // never a figure written into the copy. The plan names are the pricing page's own.
+  const limitPlans = await fetchPublicHighlightPlanLimits();
+  const planNames = planNamesBySlug(limitPlans === null ? null : await fetchPublicPricingCatalog());
+
   const sections = [
     { id: ids.steps, label: content.stepsTitle },
     { id: ids.moments, label: content.momentsTitle },
     { id: ids.analysis, label: content.analysisTitle },
     { id: ids.output, label: content.outputTitle },
+    ...(limitPlans === null
+      ? []
+      : [{ id: ids.plans, label: getTranslation(locale, 'highlightPlans.marketing.title') }]),
     { id: ids.limits, label: content.limitsTitle },
     { id: ids.faq, label: content.faqTitle },
   ];
@@ -141,6 +154,8 @@ export async function HighlightStudioOverviewPage(): Promise<React.ReactElement>
             <p className="editorial-comparison__body">{content.outputIntro}</p>
             <LiveIntelligenceItemList items={content.output} />
           </ComparisonSection>
+
+          <HighlightStudioPlanLimits plans={limitPlans} names={planNames} locale={locale} />
 
           <ComparisonSection id={ids.limits} title={content.limitsTitle}>
             <LiveIntelligenceItemList items={content.limits} />

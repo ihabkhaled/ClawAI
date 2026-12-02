@@ -11,6 +11,7 @@ import { deepResearchRu } from './deep-research/ru';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessRu } from './feature-access/ru';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { highlightPlansRu } from './highlight-plans/ru';
 import { highlightsRu } from './highlights/ru';
 import { LIVE_TRANSLATIONS } from './live-translations';
 import { MARKDOWN_TABLE_TRANSLATIONS } from './markdown-table-translations';
@@ -5069,6 +5070,7 @@ export const ru: TranslationDictionary = {
   pickedModel: PICKED_MODEL_TRANSLATIONS.ru,
   modelScale: MODEL_SCALE_TRANSLATIONS.ru,
   creditFallback: CREDIT_FALLBACK_TRANSLATIONS.ru,
+  highlightPlans: highlightPlansRu,
   highlights: highlightsRu,
   speechCosts: speechCostsRu,
   live: LIVE_TRANSLATIONS.ru,

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { PlanFeatureGates } from '@/components/account/plan-feature-gates';
 import { ScrollRegion } from '@/components/common/scroll-region';
 import { PlanFeatureRowList } from '@/components/feature-access/plan-feature-rows';
+import { PlanHighlightLine } from '@/components/marketing/home/plan-highlight-line';
 import { buttonVariants } from '@/components/ui/button';
 import { ROUTES } from '@/constants';
 import { CHECKOUT_URL_INTERVAL_PARAM } from '@/constants/billing.constants';
@@ -23,7 +24,11 @@ import {
   resolvePlanPrice,
 } from '@/utilities/pricing-catalog.utility';
 
-export function PlanTierCard({ plan, interval }: PublicPlanCardProps): React.ReactElement {
+export function PlanTierCard({
+  plan,
+  interval,
+  highlightLimits,
+}: PublicPlanCardProps): React.ReactElement {
   const { t, locale } = useTranslation();
   const price = resolvePlanPrice(plan, interval);
   // Localized from the CANONICAL amount, never from a converted figure stored
@@ -192,6 +197,7 @@ export function PlanTierCard({ plan, interval }: PublicPlanCardProps): React.Rea
       </dl>
 
       <div className="border-border/60 mt-6 space-y-2 border-t pt-5">
+        <PlanHighlightLine limits={highlightLimits} />
         <PlanFeatureRowList
           rows={planFeatureRows({
             featureAccess: plan.featureAccess,

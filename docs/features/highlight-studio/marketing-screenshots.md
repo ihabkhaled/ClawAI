@@ -17,7 +17,8 @@ Step 2 (the model picker) has no picture on purpose: the list names models.
 ## What a capture must not show
 
 A user name or avatar, the sidebar version badge, the development-server badge, a trial banner, a money figure, a plan
-limit ("Videos up to N minutes on your plan", "N of N monthly jobs used", "From 1 to N"), a model name ("Judged by"),
+limit (the whole "Your Highlight limits" block under the link field and on `/highlights`: "N of N Highlight jobs used this
+month", "Longest video", "Up to N clips per job", "Up to N jobs a day", and its "Compare plans" table; "From 1 to N"), a model name ("Judged by"),
 or any private link. Crop to the product area.
 
 ## Footage
@@ -78,3 +79,12 @@ How to retake:
 
 The model list in the video shows model names. That is the one place the page shows them (the owner asked for the
 model step); the page's own text still names none.
+
+## The numbers on the page are live, so there is nothing to retake for them
+
+The per-plan section of `/features/highlight-studio` (jobs a month and a day, longest video, clips per job, output
+quality) is drawn from `GET /api/v1/highlights/plans` on the server and shows no picture. Its figures follow the admin
+policy within a minute (ADR-256); when the route is unreachable or answers 503 the section is simply absent. The page's
+copy writes no such number (a test fails on one), so a policy change never makes this page, its screenshots or its
+video wrong. To check it: open `/en/features/highlight-studio` and `/ar/features/highlight-studio` and read the cards
+against the admin policy editor (`/admin/highlights`, plans).

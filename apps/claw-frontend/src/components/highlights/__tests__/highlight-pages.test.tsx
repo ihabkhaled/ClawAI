@@ -102,6 +102,27 @@ describe('/highlights', () => {
     );
   });
 
+  it('shows the limits of the plan under the header: jobs used, longest video, clips, daily limit', async () => {
+    mount(<HighlightsPage />);
+
+    const limits = await screen.findByTestId('highlight-plan-limits');
+    expect(limits).toHaveTextContent('1 of 4 Highlight jobs used this month');
+    expect(limits).toHaveTextContent('Longest video: 1 hr');
+    expect(limits).toHaveTextContent('Up to 10 clips per job');
+    expect(limits).toHaveTextContent('Up to 3 jobs a day');
+    expect(screen.getByRole('button', { name: 'Compare plans' })).toBeInTheDocument();
+  });
+
+  it('shows no limits while the feature is off', async () => {
+    vi.mocked(highlightRepository.getConfig).mockResolvedValue(
+      highlightConfig({ featureAvailable: false }),
+    );
+    mount(<HighlightsPage />);
+    await screen.findByText('Finished video');
+
+    expect(screen.queryByTestId('highlight-plan-limits')).not.toBeInTheDocument();
+  });
+
   it('keeps own jobs visible and hides the new button while the feature is off', async () => {
     vi.mocked(highlightRepository.getConfig).mockResolvedValue(
       highlightConfig({ featureAvailable: false }),
@@ -149,9 +170,18 @@ describe('/highlights/new', () => {
     expect(screen.queryByLabelText('Video link')).not.toBeInTheDocument();
   });
 
+  it('shows the limits of the plan on step 1, with the plans compared', async () => {
+    mount(<NewHighlightPage />);
+    const limits = await screen.findByTestId('highlight-plan-limits');
+
+    expect(limits).toHaveTextContent('1 of 4 Highlight jobs used this month');
+    expect(limits).toHaveTextContent('Longest video: 1 hr');
+    expect(screen.getByRole('button', { name: 'Compare plans' })).toBeInTheDocument();
+  });
+
   it('starts on the link step and cannot go on without a checked link', async () => {
     mount(<NewHighlightPage />);
-    await screen.findByLabelText('Video link');
+    await screen.findByLabelText('Video link', { selector: 'input' });
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Check link' })).toBeDisabled();
     expect(screen.getByText('1. Video')).toHaveAttribute('aria-current', 'step');

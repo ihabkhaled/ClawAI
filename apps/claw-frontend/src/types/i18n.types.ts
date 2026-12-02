@@ -13,6 +13,7 @@ import type {
 import type { ClientSurfaceLocaleTranslation } from '@/types/client-surface.types';
 import type { DeepResearchLocaleTranslation } from '@/types/deep-research-i18n.types';
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
+import type { HighlightPlansLocaleTranslation } from '@/types/highlight-plans-i18n.types';
 import type { FeedbackTranslation } from '@/types/i18n-feedback.types';
 import type { LiveLocaleTranslation } from '@/types/live-i18n.types';
 import type { ModelScaleLocaleTranslation } from '@/types/model-scale.types';
@@ -4748,6 +4749,8 @@ export type TranslationDictionary = {
   modelScale: ModelScaleLocaleTranslation;
   creditFallback: CreditFallbackLocaleTranslation;
   highlights: HighlightsLocaleTranslation;
+  /** The Highlight limits of every plan: marketing page, pricing cards, in-app pages (highlight-plans/). */
+  highlightPlans: HighlightPlansLocaleTranslation;
   speechCosts: SpeechCostsLocaleTranslation;
   live: LiveLocaleTranslation;
   mediaUi: MediaUiLocaleTranslation;

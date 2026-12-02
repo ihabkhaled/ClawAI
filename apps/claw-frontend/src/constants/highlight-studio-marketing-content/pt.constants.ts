@@ -37,7 +37,7 @@ export const PT_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     },
     {
       title: 'Defina os seus clipes',
-      body: 'Diga quantos clipes você quer, até 30, que tipos de momentos procurar, se em vertical, horizontal ou ambos, e o idioma dos títulos. Antes de começar, você vê uma estimativa de custo, ou que a ClawAI cobre o vídeo.',
+      body: 'Diga quantos clipes você quer, até o limite do seu plano, que tipos de momentos procurar, se em vertical, horizontal ou ambos, e o idioma dos títulos. Antes de começar, você vê uma estimativa de custo, ou que a ClawAI cobre o vídeo.',
     },
     {
       title: 'Deixe a ClawAI encontrar os momentos',
@@ -159,7 +159,7 @@ export const PT_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'Quais vídeos posso usar?',
       answer:
-        'Um vídeo gravado do YouTube ou de uma das muitas outras plataformas que aceitamos. A duração máxima depende do seu plano. A ClawAI confere o link antes de o trabalho começar, e vídeos privados não podem ser lidos.',
+        'Um vídeo gravado do YouTube ou de uma das muitas outras plataformas que aceitamos. A duração máxima depende do seu plano. A ClawAI confere o link antes de o trabalho começar, e vídeos privados não podem ser lidos. Você também pode enviar um arquivo de vídeo do seu computador.',
     },
     {
       question: 'Um modelo de IA olha cada quadro?',
@@ -169,7 +169,7 @@ export const PT_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'Quantos clipes eu recebo?',
       answer:
-        'Você escolhe, até 30, e o seu plano pode definir um limite menor. Se o vídeo não tiver momentos fortes suficientes dos tipos escolhidos, você recebe menos clipes em vez de clipes fracos.',
+        'Você escolhe, até o limite do seu plano. Se o vídeo não tiver momentos fortes suficientes dos tipos escolhidos, você recebe menos clipes em vez de clipes fracos.',
     },
     {
       question: 'Em quais idiomas ficam os títulos, as descrições e as tags?',

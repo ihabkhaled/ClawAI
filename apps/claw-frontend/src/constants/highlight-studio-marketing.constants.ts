@@ -25,12 +25,16 @@ export const HIGHLIGHT_STUDIO_SIGN_UP_PATH = '/register';
  */
 export const HIGHLIGHT_STUDIO_PLATFORMS_PATH = '/features/live-intelligence/platforms';
 
+/** The pricing page, where each plan's price sits beside its Highlight line. */
+export const HIGHLIGHT_STUDIO_PRICING_PATH = '/pricing';
+
 /** Anchor ids for the in-page section nav. Stable by contract: they end up in deep links. */
 export const HIGHLIGHT_STUDIO_SECTION_IDS = {
   steps: 'how-it-works',
   moments: 'kinds-of-moments',
   analysis: 'how-it-reads-a-video',
   output: 'what-you-get',
+  plans: 'limits-by-plan',
   limits: 'limits',
   faq: 'questions',
 } as const;

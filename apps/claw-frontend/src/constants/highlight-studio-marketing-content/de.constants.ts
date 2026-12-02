@@ -37,7 +37,7 @@ export const DE_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     },
     {
       title: 'Clips festlegen',
-      body: 'Lege fest, wie viele Clips du willst (bis zu 30), nach welchen Arten von Momenten gesucht wird, ob Hochformat, Querformat oder beides, und in welcher Sprache die Titel sein sollen. Vor dem Start siehst du eine Kostenschätzung oder dass ClawAI das Video bezahlt.',
+      body: 'Lege fest, wie viele Clips du willst (bis zur Grenze deines Tarifs), nach welchen Arten von Momenten gesucht wird, ob Hochformat, Querformat oder beides, und in welcher Sprache die Titel sein sollen. Vor dem Start siehst du eine Kostenschätzung oder dass ClawAI das Video bezahlt.',
     },
     {
       title: 'ClawAI findet die Momente',
@@ -159,7 +159,7 @@ export const DE_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'Welche Videos kann ich verwenden?',
       answer:
-        'Ein aufgezeichnetes Video von YouTube oder einer der vielen anderen Plattformen, die wir unterstützen. Wie lang es höchstens sein darf, hängt von deinem Tarif ab. ClawAI prüft den Link vor dem Start, und private Videos können nicht gelesen werden.',
+        'Ein aufgezeichnetes Video von YouTube oder einer der vielen anderen Plattformen, die wir unterstützen. Wie lang es höchstens sein darf, hängt von deinem Tarif ab. ClawAI prüft den Link vor dem Start, und private Videos können nicht gelesen werden. Du kannst auch eine Videodatei von deinem Computer hochladen.',
     },
     {
       question: 'Sieht sich ein KI-Modell jedes Bild an?',
@@ -169,7 +169,7 @@ export const DE_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'Wie viele Clips bekomme ich?',
       answer:
-        'Das legst du fest, bis zu 30, und dein Tarif kann eine niedrigere Grenze setzen. Hat das Video nicht genug starke Momente der gewählten Arten, bekommst du weniger Clips statt schwacher.',
+        'Das legst du fest, bis zur Grenze deines Tarifs. Hat das Video nicht genug starke Momente der gewählten Arten, bekommst du weniger Clips statt schwacher.',
     },
     {
       question: 'In welchen Sprachen gibt es Titel, Beschreibungen und Tags?',

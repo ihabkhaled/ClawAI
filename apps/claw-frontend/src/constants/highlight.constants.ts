@@ -12,6 +12,11 @@ export const HIGHLIGHT_URL_LIMIT_CHARS = 2048;
 export const HIGHLIGHT_API = {
   CONFIG: '/highlights/config',
   PROBE: '/highlights/sources/probe',
+  UPLOADS: '/highlights/uploads',
+  UPLOAD: (id: string): string => `/highlights/uploads/${encodeURIComponent(id)}`,
+  UPLOAD_CHUNK: (id: string, index: number): string =>
+    `/highlights/uploads/${encodeURIComponent(id)}/chunks/${String(index)}`,
+  UPLOAD_COMPLETE: (id: string): string => `/highlights/uploads/${encodeURIComponent(id)}/complete`,
   ESTIMATES: '/highlights/estimates',
   MODEL_ELIGIBILITY: '/highlights/models/eligibility',
   JOBS: '/highlights/jobs',

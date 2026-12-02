@@ -37,7 +37,7 @@ export const ES_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     },
     {
       title: 'Define tus clips',
-      body: 'Indica cuántos clips quieres, hasta 30, qué tipos de momentos buscar, si en vertical, horizontal o ambos, y el idioma de los títulos. Antes de empezar verás una estimación del costo, o que ClawAI cubre el video.',
+      body: 'Indica cuántos clips quieres, hasta el límite de tu plan, qué tipos de momentos buscar, si en vertical, horizontal o ambos, y el idioma de los títulos. Antes de empezar verás una estimación del costo, o que ClawAI cubre el video.',
     },
     {
       title: 'Deja que ClawAI encuentre los momentos',
@@ -159,7 +159,7 @@ export const ES_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: '¿Qué videos puedo usar?',
       answer:
-        'Un video grabado de YouTube o de una de las muchas otras plataformas que admitimos. La duración máxima depende de tu plan. ClawAI comprueba el enlace antes de empezar el trabajo, y los videos privados no se pueden leer.',
+        'Un video grabado de YouTube o de una de las muchas otras plataformas que admitimos. La duración máxima depende de tu plan. ClawAI comprueba el enlace antes de empezar el trabajo, y los videos privados no se pueden leer. También puedes subir un archivo de vídeo desde tu ordenador.',
     },
     {
       question: '¿Un modelo de IA mira cada fotograma?',
@@ -169,7 +169,7 @@ export const ES_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: '¿Cuántos clips recibo?',
       answer:
-        'Tú decides, hasta 30, y tu plan puede fijar un límite menor. Si el video no tiene suficientes momentos fuertes de los tipos que elegiste, recibes menos clips en lugar de clips flojos.',
+        'Tú decides, hasta el límite de tu plan. Si el video no tiene suficientes momentos fuertes de los tipos que elegiste, recibes menos clips en lugar de clips flojos.',
     },
     {
       question: '¿En qué idiomas están los títulos, descripciones y etiquetas?',

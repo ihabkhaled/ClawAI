@@ -112,6 +112,43 @@ export const highlightsPt: HighlightsLocaleTranslation = {
       'Os clipes funcionam melhor em vídeos narrados. Em falas sem roteiro, como entrevistas, podcasts ou programas ao vivo, um clipe pode começar ou terminar no meio de uma frase.',
     modelsError: 'Não foi possível carregar a lista de modelos que você pode usar.',
   },
+  upload: {
+    tabsLabel: 'De onde vem o seu vídeo',
+    tabLink: 'Link do vídeo',
+    tabFile: 'Enviar um arquivo',
+    dropTitle: 'Arraste um vídeo para cá ou escolha um arquivo',
+    choose: 'Escolher um arquivo de vídeo',
+    formats: 'MP4, MOV, WebM ou MKV.',
+    limitLength: 'Seu plano aceita vídeos de até {minutes} minutos.',
+    limitSize: 'Arquivos de até {size}.',
+    selected: 'Arquivo escolhido:',
+    starting: 'Preparando para receber o seu vídeo…',
+    checking: 'Verificando o seu vídeo…',
+    cancel: 'Cancelar o envio',
+    retry: 'Tentar novamente',
+    another: 'Escolher outro arquivo',
+    instead: 'Enviar o arquivo em vez disso',
+    insteadHint:
+      'O site do vídeo não deixa o nosso servidor abrir este link. Você pode enviar o arquivo de vídeo por conta própria.',
+    platformName: 'Arquivo enviado',
+    errors: {
+      wrongType: 'Escolha um arquivo de vídeo MP4, MOV, WebM ou MKV.',
+      fileTooBig: 'Este arquivo tem {size}. O máximo permitido é {max}.',
+      unsupported:
+        'Este arquivo não é um vídeo que possamos usar. Escolha um vídeo MP4, MOV, WebM ou MKV.',
+      unreadable:
+        'Não foi possível ler este arquivo de vídeo. Ele pode estar danificado. Tente outro arquivo.',
+      incomplete: 'O envio não foi concluído. Tente novamente.',
+      tooLong:
+        'Este vídeo é mais longo do que o seu plano permite ({minutes} minutos). Escolha um mais curto.',
+      tooLarge:
+        'Este vídeo é grande demais: o tamanho do arquivo ou da imagem passa do limite. Escolha um menor.',
+      busy: 'Outro envio seu ainda está em andamento. Espere terminar ou cancele-o primeiro.',
+      connection: 'A conexão foi perdida. Tente novamente: o envio continua de onde parou.',
+      failed: 'O envio falhou. Tente novamente.',
+      expired: 'O arquivo enviado não está mais disponível. Escolha-o novamente.',
+    },
+  },
   publish: {
     title: 'Enviar ao meu YouTube (opcional)',
     downloadAlways:
@@ -457,6 +494,9 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     uploadsEnabled: 'Permitir envios ao YouTube',
     wordTimingEnabled:
       'Marcar com exatidão o fim das frases em vídeos em inglês (usa a CPU do servidor, sem chamadas extra a fornecedores)',
+    fileSourceEnabled:
+      'Permitir que os usuários iniciem uma tarefa a partir de um arquivo de vídeo enviado',
+    maxUploadMib: 'Maior arquivo de vídeo enviado (MiB)',
     deniedPlatforms: 'Plataformas bloqueadas',
     deniedPlatformsHint: 'Nomes de plataformas separados por vírgulas.',
     plansTitle: 'Planos',
@@ -581,5 +621,9 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     youtubeRejected: 'O YouTube não aceitou o envio.',
     unknown: 'Algo deu errado. Tente novamente.',
     dailyProbeLimit: 'Você verificou links de vídeo demais hoje. Tente novamente amanhã.',
+    fileSourceDisabled:
+      'Começar a partir de um arquivo enviado está desativado agora. Use um link de vídeo.',
+    dailyUploadLimit: 'Você enviou vídeos demais hoje. Tente novamente amanhã.',
+    uploadFailed: 'Não foi possível enviar o arquivo. Tente novamente.',
   },
 };

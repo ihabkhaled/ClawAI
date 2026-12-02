@@ -1,4 +1,4 @@
-import type { FeatureAccessMap } from '@claw/shared-types';
+import type { FeatureAccessMap, HighlightPlanLimitsView } from '@claw/shared-types';
 
 import type { BillingInterval } from '@/enums/billing.enum';
 import type { EntitlementFeatureGates } from '@/types/plan.types';
@@ -93,6 +93,11 @@ export type PublicPlanResponse = PublicPlanCoreFields & Partial<PublicPlanNegoti
 
 export type PricingSectionProps = {
   initialPlans: PublicPlan[] | null;
+  /**
+   * The live Highlight limits of every plan (`GET /highlights/plans`, read on the server). Absent or
+   * null: no plan card carries a Highlight line.
+   */
+  highlightPlanLimits?: readonly HighlightPlanLimitsView[] | null;
   compact?: boolean;
   standalone?: boolean;
 };
@@ -100,6 +105,8 @@ export type PricingSectionProps = {
 export type PublicPlanCardProps = {
   plan: PublicPlan;
   interval: BillingInterval;
+  /** This plan's row of the live Highlight limits; undefined draws no Highlight line. */
+  highlightLimits?: HighlightPlanLimitsView | undefined;
 };
 
 export type UsePublicPricingResult = {

@@ -109,6 +109,44 @@ export const highlightsDe: HighlightsLocaleTranslation = {
       'Clips gelingen am besten bei gesprochenen Erklärvideos. Bei freier Rede, etwa Interviews, Podcasts oder Livesendungen, kann ein Clip mitten im Satz beginnen oder enden.',
     modelsError: 'Die Liste der nutzbaren Modelle konnte nicht geladen werden.',
   },
+  upload: {
+    tabsLabel: 'Woher dein Video kommt',
+    tabLink: 'Videolink',
+    tabFile: 'Datei hochladen',
+    dropTitle: 'Ziehe ein Video hierher oder wähle eine Datei',
+    choose: 'Videodatei wählen',
+    formats: 'MP4, MOV, WebM oder MKV.',
+    limitLength: 'Videos bis {minutes} Minuten in deinem Tarif.',
+    limitSize: 'Dateien bis {size}.',
+    selected: 'Gewählte Datei:',
+    starting: 'Wir bereiten den Empfang deines Videos vor…',
+    checking: 'Dein Video wird geprüft…',
+    cancel: 'Upload abbrechen',
+    retry: 'Erneut versuchen',
+    another: 'Andere Datei wählen',
+    instead: 'Stattdessen die Datei hochladen',
+    insteadHint:
+      'Die Videoseite lässt unseren Server diesen Link nicht abrufen. Du kannst die Videodatei selbst hochladen.',
+    platformName: 'Hochgeladene Datei',
+    errors: {
+      wrongType: 'Wähle eine Videodatei als MP4, MOV, WebM oder MKV.',
+      fileTooBig: 'Diese Datei ist {size} groß. Erlaubt sind höchstens {max}.',
+      unsupported:
+        'Diese Datei ist kein Video, das wir nutzen können. Wähle ein Video als MP4, MOV, WebM oder MKV.',
+      unreadable:
+        'Diese Videodatei konnte nicht gelesen werden. Sie ist vielleicht beschädigt. Versuche eine andere Datei.',
+      incomplete: 'Der Upload war nicht vollständig. Versuche es erneut.',
+      tooLong:
+        'Dieses Video ist länger, als dein Tarif erlaubt ({minutes} Minuten). Wähle ein kürzeres.',
+      tooLarge:
+        'Dieses Video ist zu groß: Dateigröße oder Bildgröße liegen über dem Limit. Wähle ein kleineres.',
+      busy: 'Ein anderer Upload von dir läuft noch. Warte darauf oder brich ihn zuerst ab.',
+      connection:
+        'Die Verbindung ist abgebrochen. Versuche es erneut: Der Upload macht dort weiter, wo er stehen blieb.',
+      failed: 'Der Upload ist fehlgeschlagen. Versuche es erneut.',
+      expired: 'Die hochgeladene Datei ist nicht mehr verfügbar. Wähle sie erneut.',
+    },
+  },
   publish: {
     title: 'Auf mein YouTube hochladen (optional)',
     downloadAlways:
@@ -460,6 +498,9 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     uploadsEnabled: 'YouTube-Uploads erlauben',
     wordTimingEnabled:
       'Satzenden in englischen Videos exakt timen (nutzt die Server-CPU, keine zusätzlichen Anbieteraufrufe)',
+    fileSourceEnabled:
+      'Nutzern erlauben, einen Auftrag aus einer hochgeladenen Videodatei zu starten',
+    maxUploadMib: 'Größte hochgeladene Videodatei (MiB)',
     deniedPlatforms: 'Gesperrte Plattformen',
     deniedPlatformsHint: 'Plattformnamen, durch Kommas getrennt.',
     plansTitle: 'Tarife',
@@ -590,5 +631,9 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     youtubeRejected: 'YouTube hat den Upload nicht angenommen.',
     unknown: 'Etwas ist schiefgelaufen. Versuche es erneut.',
     dailyProbeLimit: 'Du hast heute zu viele Videolinks geprüft. Versuch es morgen erneut.',
+    fileSourceDisabled:
+      'Der Start aus einer hochgeladenen Datei ist gerade abgeschaltet. Nutze einen Videolink.',
+    dailyUploadLimit: 'Du hast heute zu viele Videos hochgeladen. Versuche es morgen erneut.',
+    uploadFailed: 'Der Upload konnte nicht gesendet werden. Versuche es erneut.',
   },
 };

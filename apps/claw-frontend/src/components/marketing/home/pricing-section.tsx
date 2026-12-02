@@ -13,6 +13,7 @@ import { filterPublicPlans } from '@/utilities/pricing-catalog.utility';
 
 export function PricingSection({
   initialPlans,
+  highlightPlanLimits,
   compact = false,
   standalone = false,
 }: PricingSectionProps): React.ReactElement {
@@ -61,7 +62,12 @@ export function PricingSection({
       {!controller.isLoading && !controller.isError && plans.length > 0 ? (
         <div className="mt-10 grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {plans.map((plan) => (
-            <PlanTierCard key={plan.id} plan={plan} interval={controller.interval} />
+            <PlanTierCard
+              key={plan.id}
+              plan={plan}
+              interval={controller.interval}
+              highlightLimits={highlightPlanLimits?.find((limits) => limits.slug === plan.slug)}
+            />
           ))}
         </div>
       ) : null}

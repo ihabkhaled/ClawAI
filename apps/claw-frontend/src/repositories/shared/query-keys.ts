@@ -676,6 +676,7 @@ export const queryKeys = {
   highlights: {
     all: ['highlights'] as const,
     config: () => [...queryKeys.highlights.all, 'config'] as const,
+    plans: () => [...queryKeys.highlights.all, 'plans'] as const,
     jobs: () => [...queryKeys.highlights.all, 'jobs'] as const,
     job: (jobId: string) => [...queryKeys.highlights.all, 'job', jobId] as const,
     clips: (jobId: string) => [...queryKeys.highlights.all, 'clips', jobId] as const,

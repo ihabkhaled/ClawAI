@@ -1541,6 +1541,13 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
 - Media: only a URL under `/api/v1/highlights/media/` is played or downloaded (`resolveHighlightMediaUrl`); one player
   at a time. The job stream writes into the query cache; if it is lost, a poll of 10 s runs at most 360 times.
 - Copy: one file per locale in `lib/i18n/locales/highlights/`, typed by `HighlightsLocaleTranslation`.
+- **Plan limits are read live (ADR-256).** `/highlights` (header, only while `featureAvailable`) and `/highlights/new` step 1
+  draw `HighlightPlanLimits`: "X of N Highlight jobs used this month", longest video, clips per job and the daily cap
+  from `GET /highlights/config`, plus a "Compare plans" disclosure that fetches `GET /highlights/plans` only once opened
+  (`useHighlightPlansCompared`), marks `entitlements.plan.slug` with "Your plan" and links to `/plan`. The pricing
+  cards carry one line per plan (`PlanHighlightLine`, matched by slug, none without data). Words live in the
+  `highlightPlans` namespace (`lib/i18n/locales/highlight-plans/`), never in `highlights/*.ts`; figures go through
+  `utilities/highlight-plan-limits.utility.ts` (`Intl` numbers and units, `pluralText`), never `'{n} minutes'`.
 - The YouTube callback exchange is a `useQuery` on purpose: it is sent once in Strict Mode and its result is not lost.
 - `HIGHLIGHT_YOUTUBE_CONSENT_VERSION` comes from `@claw/shared-types` (live-service refuses any other version).
 - Policy switches added after version 1 (`wordTimingEnabled`, ADR-247) are optional: an absent one shows as ON and is
@@ -1555,6 +1562,16 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
   video ClawAI covers (Free) asks no approval. `HighlightNarratedNote` stays on the new-job screen and price card.
 - The picker shows only what `POST /highlights/models/eligibility` accepts; never re-derive eligibility in the browser.
 - The judges list search (`buildParallelModelRows`, also Compare) matches name, model id, provider key and provider heading, every typed word (like the chat picker): "ollama" lists that provider. Never narrow it back to the display name.
+- **A job can start from an uploaded video file (ADR-254, 2026-12-02).** Step 1 has the tabs "Video link" and "Upload a
+  file" (`HighlightSourceStep`, `HighlightUploadPanel`, `useHighlightUpload`, `useHighlightSourceStep`). The file goes in
+  raw 4 MiB parts (`postRaw`, which now takes a signal), each retried with backoff, resumed from `receivedChunks`; **the
+  file name is never sent** and a job from a file reads "Uploaded file" with no watch link (`sourceKind`). The link
+  failures `HIGHLIGHT_SOURCE_SERVER_BLOCKED` and `HIGHLIGHT_SOURCE_TIMEOUT` show "Upload the file instead"
+  (`HIGHLIGHT_UPLOAD_INSTEAD_CODES`). Refusals of a file have their own sentences (`HIGHLIGHT_UPLOAD_ERROR_KEYS`,
+  `highlights.upload.errors.*`). The policy switch `fileSourceEnabled` is optional like `wordTimingEnabled` (shows ON
+  when absent, saved only when touched), and `maxUploadBytes` is an optional field written only when typed. The
+  dev container needs the rebuilt `@claw/shared-types` (new runtime enums `HighlightSourceKind`,
+  `HighlightUploadStatus`): copy its `dist` in and restart. Page note: `docs/05-frontend/highlight-studio.md`.
 - The admin policy editor takes its ranges from the policy's `bounds`; a new two-field server rule also goes into
   `HIGHLIGHT_POLICY_ORDER_RULES`.
 - The dev container bakes the built `@claw/shared-types`: it may import new TYPES from it after a restart, a new
@@ -1578,6 +1595,11 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
   one FAQ answer says so and nothing else may mention uploading, until Google keys exist and a real upload ran.
 - `HighlightStudioTeaser` (sync, takes `locale`) is the inbound link on the homepage, features hub, pricing and Live
   pages. Server components only: it reads the 13-language copy.
+- **No plan number in the copy (ADR-256, 2026-12-02).** Jobs a month, the longest video and clips per job are admin policy.
+  The page's per-plan section (`HighlightStudioPlanLimits`, id `limits-by-plan`) reads `GET /api/v1/highlights/plans` on
+  the server (`fetchPublicHighlightPlanLimits`, `LIVE_SERVICE_URL`, `revalidate: 60`); `null` (unreachable, 503, bad
+  body) means no section and no nav entry, never a figure of ours. `highlight-studio-marketing-no-plan-numbers.test.ts`
+  fails on a number before a jobs/minutes/clips word or a bare policy number in any of the 13 files and the SEO copy.
 
 ## The OAuth callback query reaches no log (2026-11-29)
 

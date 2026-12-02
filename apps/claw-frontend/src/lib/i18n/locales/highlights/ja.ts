@@ -105,6 +105,44 @@ export const highlightsJa: HighlightsLocaleTranslation = {
       'クリップはナレーション動画で最もうまく作れます。インタビュー、ポッドキャスト、ライブ番組のような台本のない会話では、クリップが文の途中で始まったり終わったりすることがあります。',
     modelsError: '利用できるモデルの一覧を読み込めませんでした。',
   },
+  upload: {
+    tabsLabel: '動画の入手元',
+    tabLink: '動画リンク',
+    tabFile: 'ファイルをアップロード',
+    dropTitle: 'ここに動画をドラッグするか、ファイルを選んでください',
+    choose: '動画ファイルを選ぶ',
+    formats: 'MP4、MOV、WebM、MKV。',
+    limitLength: 'ご利用のプランは {minutes} 分までの動画に対応しています。',
+    limitSize: '{size} までのファイル。',
+    selected: '選択したファイル：',
+    starting: '動画を受け取る準備をしています…',
+    checking: '動画を確認しています…',
+    cancel: 'アップロードをキャンセル',
+    retry: 'もう一度試す',
+    another: '別のファイルを選ぶ',
+    instead: '代わりにファイルをアップロード',
+    insteadHint:
+      '動画サイトが当社サーバーからのこのリンクの取得を許可していません。動画ファイルを自分でアップロードできます。',
+    platformName: 'アップロードしたファイル',
+    errors: {
+      wrongType: 'MP4、MOV、WebM、MKV のいずれかの動画ファイルを選んでください。',
+      fileTooBig: 'このファイルは {size} です。許可される最大は {max} です。',
+      unsupported:
+        'このファイルは利用できる動画ではありません。MP4、MOV、WebM、MKV の動画を選んでください。',
+      unreadable:
+        'この動画ファイルを読み取れませんでした。破損している可能性があります。別のファイルをお試しください。',
+      incomplete: 'アップロードが完了しませんでした。もう一度お試しください。',
+      tooLong:
+        'この動画はプランで許可される長さ（{minutes} 分）を超えています。短い動画を選んでください。',
+      tooLarge:
+        'この動画は大きすぎます。ファイルサイズまたは画面サイズが上限を超えています。小さい動画を選んでください。',
+      busy: '別のアップロードがまだ進行中です。完了を待つか、先にキャンセルしてください。',
+      connection:
+        '接続が切れました。もう一度お試しください。アップロードは中断した所から続きます。',
+      failed: 'アップロードに失敗しました。もう一度お試しください。',
+      expired: 'アップロードしたファイルは利用できなくなりました。もう一度選んでください。',
+    },
+  },
   publish: {
     title: '自分の YouTube にアップロード（任意）',
     downloadAlways:
@@ -451,6 +489,8 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     uploadsEnabled: 'YouTube アップロードを許可',
     wordTimingEnabled:
       '英語の動画で文の終わりの時刻を正確に測る（サーバーの CPU を使用、プロバイダーへの追加呼び出しなし）',
+    fileSourceEnabled: 'ユーザーがアップロードした動画ファイルからジョブを開始することを許可する',
+    maxUploadMib: 'アップロードできる動画ファイルの最大サイズ（MiB）',
     deniedPlatforms: 'ブロックするプラットフォーム',
     deniedPlatformsHint: 'プラットフォーム名をカンマで区切って入力します。',
     plansTitle: 'プラン',
@@ -573,5 +613,9 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     youtubeRejected: 'YouTube がアップロードを受け付けませんでした。',
     unknown: '問題が発生しました。もう一度お試しください。',
     dailyProbeLimit: '本日確認した動画リンクが多すぎます。明日もう一度お試しください。',
+    fileSourceDisabled:
+      'アップロードしたファイルからの開始は現在オフです。動画リンクをご利用ください。',
+    dailyUploadLimit: '本日アップロードした動画が多すぎます。明日もう一度お試しください。',
+    uploadFailed: 'アップロードを送信できませんでした。もう一度お試しください。',
   },
 };

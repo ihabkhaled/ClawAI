@@ -11,6 +11,7 @@ import { deepResearchEs } from './deep-research/es';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessEs } from './feature-access/es';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { highlightPlansEs } from './highlight-plans/es';
 import { highlightsEs } from './highlights/es';
 import { LIVE_TRANSLATIONS } from './live-translations';
 import { MARKDOWN_TABLE_TRANSLATIONS } from './markdown-table-translations';
@@ -5098,6 +5099,7 @@ export const es: TranslationDictionary = {
   pickedModel: PICKED_MODEL_TRANSLATIONS.es,
   modelScale: MODEL_SCALE_TRANSLATIONS.es,
   creditFallback: CREDIT_FALLBACK_TRANSLATIONS.es,
+  highlightPlans: highlightPlansEs,
   highlights: highlightsEs,
   speechCosts: speechCostsEs,
   live: LIVE_TRANSLATIONS.es,

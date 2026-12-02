@@ -37,7 +37,7 @@ export const FR_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     },
     {
       title: 'Définissez vos clips',
-      body: 'Indiquez combien de clips vous voulez, jusqu’à 30, quels types de moments chercher, en portrait, en paysage ou les deux, et la langue des titres. Avant de commencer, vous voyez une estimation du coût, ou que ClawAI prend la vidéo en charge.',
+      body: 'Indiquez combien de clips vous voulez, jusqu’à la limite de votre formule, quels types de moments chercher, en portrait, en paysage ou les deux, et la langue des titres. Avant de commencer, vous voyez une estimation du coût, ou que ClawAI prend la vidéo en charge.',
     },
     {
       title: 'Laissez ClawAI trouver les moments',
@@ -160,7 +160,7 @@ export const FR_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'Quelles vidéos puis-je utiliser ?',
       answer:
-        'Une vidéo enregistrée sur YouTube ou sur l’une des nombreuses autres plateformes que nous prenons en charge. La durée maximale dépend de votre formule. ClawAI vérifie le lien avant le début de la tâche, et les vidéos privées ne peuvent pas être lues.',
+        'Une vidéo enregistrée sur YouTube ou sur l’une des nombreuses autres plateformes que nous prenons en charge. La durée maximale dépend de votre formule. ClawAI vérifie le lien avant le début de la tâche, et les vidéos privées ne peuvent pas être lues. Vous pouvez aussi téléverser un fichier vidéo depuis votre ordinateur.',
     },
     {
       question: 'Un modèle d’IA regarde-t-il chaque image ?',
@@ -170,7 +170,7 @@ export const FR_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'Combien de clips vais-je obtenir ?',
       answer:
-        'C’est vous qui choisissez, jusqu’à 30, et votre formule peut fixer une limite plus basse. Si la vidéo ne contient pas assez de moments forts des types choisis, vous obtenez moins de clips plutôt que des clips faibles.',
+        'C’est vous qui choisissez, jusqu’à la limite de votre formule. Si la vidéo ne contient pas assez de moments forts des types choisis, vous obtenez moins de clips plutôt que des clips faibles.',
     },
     {
       question: 'Dans quelles langues sont les titres, les descriptions et les tags ?',

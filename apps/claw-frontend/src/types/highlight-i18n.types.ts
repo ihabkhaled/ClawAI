@@ -113,6 +113,39 @@ export type HighlightsLocaleTranslation = {
     narratedNote: string;
     modelsError: string;
   };
+  /** The video-file source of a new job (ADR-254). */
+  upload: {
+    tabsLabel: string;
+    tabLink: string;
+    tabFile: string;
+    dropTitle: string;
+    choose: string;
+    formats: string;
+    limitLength: string;
+    limitSize: string;
+    selected: string;
+    starting: string;
+    checking: string;
+    cancel: string;
+    retry: string;
+    another: string;
+    instead: string;
+    insteadHint: string;
+    platformName: string;
+    errors: {
+      wrongType: string;
+      fileTooBig: string;
+      unsupported: string;
+      unreadable: string;
+      incomplete: string;
+      tooLong: string;
+      tooLarge: string;
+      busy: string;
+      connection: string;
+      failed: string;
+      expired: string;
+    };
+  };
   publish: {
     title: string;
     downloadAlways: string;
@@ -335,6 +368,8 @@ export type HighlightsLocaleTranslation = {
     killSwitch: string;
     uploadsEnabled: string;
     wordTimingEnabled: string;
+    fileSourceEnabled: string;
+    maxUploadMib: string;
     deniedPlatforms: string;
     deniedPlatformsHint: string;
     plansTitle: string;

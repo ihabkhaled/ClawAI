@@ -8,6 +8,7 @@ import { MarketingVideoSection } from '@/components/marketing/shared/marketing-v
 import { LOCALE_REQUEST_HEADER } from '@/constants/locale-routing.constants';
 import { MarketingScenePage } from '@/enums/marketing-scene-page.enum';
 import { MarketingVideoPlacement } from '@/enums/marketing-video-placement.enum';
+import { fetchPublicHighlightPlanLimits } from '@/lib/highlights/public-highlight-plans-api';
 import { DEFAULT_LOCALE } from '@/lib/i18n/i18n.constants';
 import { fetchPublicPricingCatalog } from '@/lib/pricing/public-pricing-api';
 import { buildRequestPublicPageMetadata } from '@/lib/seo/public-page-metadata';
@@ -20,7 +21,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function PricingPage(): Promise<React.ReactElement> {
-  const plans = await fetchPublicPricingCatalog();
+  const [plans, highlightPlanLimits] = await Promise.all([
+    fetchPublicPricingCatalog(),
+    fetchPublicHighlightPlanLimits(),
+  ]);
   const requestedLocale = (await headers()).get(LOCALE_REQUEST_HEADER);
   const locale = isSupportedLocale(requestedLocale) ? requestedLocale : DEFAULT_LOCALE;
   const canonicalUrl = new URL('/pricing', getSiteUrl()).toString();
@@ -30,7 +34,7 @@ export default async function PricingPage(): Promise<React.ReactElement> {
       <script type="application/ld+json">
         {serializeJsonLd(buildPricingJsonLd(canonicalUrl, plans ?? []))}
       </script>
-      <PricingSection initialPlans={plans} standalone />
+      <PricingSection initialPlans={plans} highlightPlanLimits={highlightPlanLimits} standalone />
       {/* Highlight Studio's limits are per plan; the page that explains them is linked here. */}
       <HighlightStudioTeaser locale={locale} />
       <MarketingRequestSceneGallery page={MarketingScenePage.PRICING} />
