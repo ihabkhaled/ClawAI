@@ -104,7 +104,8 @@ monthly token pace of Free, Starter, Plus, Pro and Scale was later raised by adm
 column was not. On 2026-12-02 the owner raised the Team plan's pace the same way, to 6,000,000 a day, 42,000,000 a
 week and 180,000,000 a month (migration `20261202150000_team_plan_daily_token_pace`, applied only to a row still
 holding the old numbers). The Team **cost ceiling stays 12,500,000 micro-USD**, so the money the plan can spend did not
-change. Highlight Studio jobs use this daily pace (ADR-257).
+change. The catalog file keeps the design numbers above (its specs tie monthly tokens to the cost ceiling), so a fresh install
+seeds the design values and only production carries the raised pace. Highlight Studio jobs use this daily pace (ADR-257).
 
 ---
 
