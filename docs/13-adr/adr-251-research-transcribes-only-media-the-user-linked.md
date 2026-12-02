@@ -37,6 +37,10 @@ Two facts shaped the design:
    budgets page. Starting values, chosen by this change and not by the owner: Free 0, Starter 10, Plus 30, Pro 60,
    Team 90, Scale 120. A plan with no row gets 0. Free is 0 so that pasting a link is never a free replacement for the
    paid attachment transcription. An admin has no monthly minutes bound but keeps every other cap.
+   **Amended 2026-12-02 (owner decision):** every plan gets 20 more minutes, so Free 20, Starter 30, Plus 50, Pro 80,
+   Team 110, Scale 140; a free user can now try it. The owner accepted that Free is no longer 0. Migration
+   `20261202090000_research_media_minutes_owner_values` moves only rows still holding the old starting value; an
+   admin's edit stays. The hard caps of item 5 (including $1 per UTC day for all users together) are unchanged.
 5. **Hard caps** (code constants, not settings): 1 recording per run; 20 MB downloaded (12 MB for audio sent to a
    provider); 10 minutes; $0.15 per recording; $1 per UTC day for all users together. A plan's monthly money budget
    (ADR-248) applies too. The reservation is written under a platform-wide advisory lock before anything is downloaded.

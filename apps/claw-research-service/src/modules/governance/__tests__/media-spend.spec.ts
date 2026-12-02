@@ -28,9 +28,11 @@ describe('speech to text in the research cost ledger (ADR-251)', () => {
     });
   });
 
-  it('gives a plan that pays nothing no platform-paid minutes by default', () => {
-    expect(PLAN_LIMIT_SEED.find((plan) => plan.planSlug === 'free')?.monthlyMediaMinutes).toBe(0);
-    expect(PLAN_LIMIT_SEED.every((plan) => plan.monthlyMediaMinutes >= 0)).toBe(true);
+  it('seeds the owner-chosen minutes, Free included so a free user can try it (2026-12-02)', () => {
+    const minutes = Object.fromEntries(
+      PLAN_LIMIT_SEED.map((plan) => [plan.planSlug, plan.monthlyMediaMinutes]),
+    );
+    expect(minutes).toEqual({ free: 20, starter: 30, plus: 50, pro: 80, team: 110, scale: 140 });
   });
 
   it('lets an admin set the minutes, and an older client leave them alone', () => {

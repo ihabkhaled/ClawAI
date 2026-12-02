@@ -474,7 +474,8 @@ country Brave does not serve never turns a Brave search into an error. Brave's `
   user's own message) AND written in `intent` AND a direct media file. Never fill that field from a model, a planner,
   a search hit or a page link. No field = no transcription.
 - **The platform pays.** No user charge on this path. Allowance: `research_plan_limits.monthlyMediaMinutes`
-  (Free 0), switch `research_governance_config.mediaTranscriptionEnabled`. Fail closed on an unreadable plan.
+  (Free 20, Starter 30, Plus 50, Pro 80, Team 110, Scale 140: owner decision 2026-12-02), switch
+  `research_governance_config.mediaTranscriptionEnabled`. Fail closed on an unreadable plan.
 - Hard caps are constants (`media-speech.constants.ts`): 1 file per run, 20 MB, 10 min, $0.15 per file, $1 per day
   platform-wide. The download is one `WEB_FETCH` unit.
 - **Download only through `MediaDownloadService`**: pinned, hop by hop, refused sites + domain policy + robots + SSRF
