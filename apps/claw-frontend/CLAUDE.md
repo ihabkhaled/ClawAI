@@ -1554,6 +1554,7 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
 - Spend is `walletChargeMicroUsd` through `highlightWalletMessage`, never `chargedMicroUsd` (reserved maximums). A
   video ClawAI covers (Free) asks no approval. `HighlightNarratedNote` stays on the new-job screen and price card.
 - The picker shows only what `POST /highlights/models/eligibility` accepts; never re-derive eligibility in the browser.
+- The judges list search (`buildParallelModelRows`, also Compare) matches name, model id, provider key and provider heading, every typed word (like the chat picker): "ollama" lists that provider. Never narrow it back to the display name.
 - The admin policy editor takes its ranges from the policy's `bounds`; a new two-field server rule also goes into
   `HIGHLIGHT_POLICY_ORDER_RULES`.
 - The dev container bakes the built `@claw/shared-types`: it may import new TYPES from it after a restart, a new

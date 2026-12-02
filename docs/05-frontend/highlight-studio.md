@@ -39,6 +39,8 @@ A clip always offers download, title, description and one comma-separated tags s
 URL under `/api/v1/highlights/media/` is played or downloaded (`resolveHighlightMediaUrl`), one player at a time.
 Model, research and server text is rendered as text with a resolved direction, never HTML.
 
+The judges list is searched like the chat picker (2026-12-02): every typed word must appear in the model's name, id, provider key or provider heading, so "ollama" lists that provider's models (`buildParallelModelRows`, shared with Compare). Rows the plan excludes are dimmed with "Not on your plan" and cannot be ticked; the cost band shows beside the name. Chat's "credit would pay" dimming is not drawn here on purpose: a Free job's judges are paid by ClawAI and a paid job is charged per call.
+
 "Best first" sorts by the server's rank, which follows the score (2026-11-30). Model names (the pick chips, "Judged
 by", each judge's vote and a refused pick) are shown without the catalog's `models/` prefix (`highlightModelName`).
 

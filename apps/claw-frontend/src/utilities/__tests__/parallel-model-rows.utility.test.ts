@@ -36,6 +36,30 @@ describe('buildParallelModelRows', () => {
     expect(rows[0]).toMatchObject({ kind: 'group', key: 'GROQ' });
   });
 
+  it('finds every model of a provider by its key or heading, like the chat picker', () => {
+    const catalogue: GroupedModels[] = [
+      { provider: 'OLLAMA', label: 'Ollama', models: [model('OLLAMA', 'gpt-oss:120b')] },
+      { provider: 'GEMINI', label: 'Google Gemini', models: [model('GEMINI', 'Gemma 4')] },
+    ];
+    const byKey = buildParallelModelRows(catalogue, 'ollama');
+    const byHeading = buildParallelModelRows(catalogue, 'google');
+
+    expect(byKey.map((row) => row.kind)).toEqual(['group', 'model']);
+    expect(byKey[0]).toMatchObject({ key: 'OLLAMA' });
+    expect(byHeading[0]).toMatchObject({ key: 'GEMINI' });
+  });
+
+  it('finds a model by its id and needs every typed word to match', () => {
+    const catalogue: GroupedModels[] = [
+      { provider: 'OLLAMA', label: 'Ollama', models: [model('OLLAMA', 'gpt-oss:120b')] },
+      { provider: 'OPENAI', label: 'OpenAI', models: [model('OPENAI', 'GPT-4.1')] },
+    ];
+
+    expect(buildParallelModelRows(catalogue, 'oss:120b')).toHaveLength(2);
+    expect(buildParallelModelRows(catalogue, 'ollama gpt')).toHaveLength(2);
+    expect(buildParallelModelRows(catalogue, 'ollama 4.1')).toHaveLength(0);
+  });
+
   it('keys models by provider and id so equal names do not collide', () => {
     const rows = buildParallelModelRows(
       [
