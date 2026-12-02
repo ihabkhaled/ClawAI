@@ -99,6 +99,13 @@ Every figure is integer micro-USD, and `monthlyTokenQuota` is **byte-identical**
 | scale     |         2,500,000 |         10,000,000 |          25,000,000 |                           "25000000" |
 | unlimited |         5,000,000 |         20,000,000 |          50,000,000 |                           "50000000" |
 
+**Production token pace (2026-12-02).** The table above is the original design. In production the daily, weekly and
+monthly token pace of Free, Starter, Plus, Pro and Scale was later raised by administrators; the provider cost ceiling
+column was not. On 2026-12-02 the owner raised the Team plan's pace the same way, to 6,000,000 a day, 42,000,000 a
+week and 180,000,000 a month (migration `20261202150000_team_plan_daily_token_pace`, applied only to a row still
+holding the old numbers). The Team **cost ceiling stays 12,500,000 micro-USD**, so the money the plan can spend did not
+change. Highlight Studio jobs use this daily pace (ADR-257).
+
 ---
 
 ## AI-written files per day (ADR-110, 2026-09-19)

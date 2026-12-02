@@ -59,9 +59,9 @@ describe('plan-team-description seeder', () => {
     expect(team.monthlyMinor).toBe(5000);
     // 5000 x 12 x 80% (ADR-135); the plan's own limits are what this test pins.
     expect(team.yearlyMinor).toBe(48000);
-    expect(team.dailyTokens).toBe(1250000);
-    expect(team.weeklyTokens).toBe(5000000);
-    expect(team.monthlyTokens).toBe(12500000);
+    expect(team.dailyTokens).toBe(6000000);
+    expect(team.weeklyTokens).toBe(42000000);
+    expect(team.monthlyTokens).toBe(180000000);
     expect(team.costCeilingMicroUsd).toBe('12500000');
     expect(team.workspaces).toBe(15);
   });
