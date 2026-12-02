@@ -166,6 +166,7 @@ describe('the product can only talk to the real Google', () => {
       authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
       tokenUrl: 'https://oauth2.googleapis.com/token',
       revokeUrl: 'https://oauth2.googleapis.com/revoke',
+      tokenInfoUrl: 'https://oauth2.googleapis.com/tokeninfo',
       apiOrigin: 'https://www.googleapis.com',
       uploadOrigin: 'https://www.googleapis.com',
     });

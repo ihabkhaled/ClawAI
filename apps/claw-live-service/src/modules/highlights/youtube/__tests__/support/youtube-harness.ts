@@ -14,7 +14,12 @@ import { APP_GUARD } from '@nestjs/core';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { ENTITLEMENTS_ADAPTER } from '@claw/shared-entitlements';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
-import { FeatureAccessState, type HighlightPolicyConfig, Permission } from '@claw/shared-types';
+import {
+  FeatureAccessState,
+  type HighlightPolicyConfig,
+  type HighlightPolicySettings,
+  Permission,
+} from '@claw/shared-types';
 import type { Request } from 'express';
 
 import { highlightWorkerTestEnv } from '../../../../../common/utilities/__tests__/highlight-worker-env.helper';
@@ -141,7 +146,7 @@ export class YoutubeHarness {
     [BOB, [Permission.HIGHLIGHTS_USE]],
     [ADMIN, [Permission.HIGHLIGHTS_USE, Permission.ADMIN_HIGHLIGHTS_MANAGE]],
   ]);
-  config: HighlightPolicyConfig = openPolicy();
+  config: HighlightPolicySettings = openPolicy();
   /** What each user's plan says about Highlights; a user not listed is ENABLED. */
   readonly planStates = new Map<string, FeatureAccessState>();
   /** Set to make the account service unreachable. */

@@ -141,6 +141,14 @@ export type HighlightPolicyAddedSwitches = {
    * feature switch and the kill switch apply on top of it; links are not affected.
    */
   fileSourceEnabled?: boolean;
+  /**
+   * Ask for the experimental `youtube.download` permission, as an optional extra, when a user
+   * connects a YouTube channel (ADR-237 note, 2026-12-02). Absent means OFF, and OFF is the only
+   * state in which the sign-in request is exactly what it was before. Nothing in ClawAI uses the
+   * permission yet. Like the other added keys, an older live-service refuses a version that
+   * carries it.
+   */
+  youtubeDownloadScopeEnabled?: boolean;
 };
 
 /** What a stored policy version may hold. */

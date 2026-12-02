@@ -231,3 +231,21 @@ earlier).
   budget than the gateway's read timeout, and a cache of the caller's own refusals (length, capacity).
 
 Details: [service-guide-live](../04-backend/service-guide-live.md), "YouTube link path".
+
+## Addendum 2026-12-02: the experimental `youtube.download` scope can be requested, and is used for nothing
+
+Google's console and consent screen offer `youtube.download` ("Download your public YouTube videos") for our OAuth client
+(the owner confirmed it). It is absent from Google's published API definition (revision 20261201) and no published
+method accepts it.
+
+- **Decision (owner):** it may be added to the OAuth request. Nothing may use it: no download path, no call to an
+  unpublished Google address with it.
+- **What changed:** an optional policy switch `youtubeDownloadScopeEnabled` (absent = off, never seeded or migrated).
+  On, the sign-in asks for it as an optional extra; the callback still requires only `youtube.upload` and
+  `youtube.readonly`, so a user who unticks it connects. The grant is the already stored `scopes` list (no migration) and
+  reaches the owner as `downloadScopeGranted`. One POST to Google's public token check after such a connect confirms the
+  token carries it; only a boolean is logged.
+- **Cost and risk:** users see one more permission; Google's review may ask why it is requested while nothing uses it;
+  saving the switch writes a key an older image refuses (roll the policy back first). Off, the request is unchanged.
+- **Rejected:** requesting it always (an unused permission on every consent screen), asking for it in a second consent
+  round, and any experiment with a download call.

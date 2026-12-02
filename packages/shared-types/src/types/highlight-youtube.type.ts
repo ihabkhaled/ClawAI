@@ -7,6 +7,11 @@ export type HighlightYoutubeAccountView = {
   channelTitle: string;
   status: HighlightYoutubeAccountStatus;
   connectedAt: string;
+  /**
+   * True when the user also granted the experimental `youtube.download` permission. Absent from an
+   * older server. Nothing in ClawAI uses it yet.
+   */
+  downloadScopeGranted?: boolean;
 };
 
 /** `GET /highlights/youtube/accounts` */

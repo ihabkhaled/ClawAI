@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   HIGHLIGHT_YOUTUBE_CONSENT_VERSION,
   HighlightErrorCode,
+  type HighlightPolicySettings,
   type HighlightYoutubeAccountView,
   type HighlightYoutubeOauthCompleteRequest,
   type HighlightYoutubeOauthStartRequest,
@@ -39,6 +40,7 @@ import {
 import {
   highlightAuthorizationUrl,
   highlightCodeChallenge,
+  highlightDownloadScopeGranted,
   highlightOauthRandom,
   highlightScopesGranted,
 } from '../utilities/highlight-youtube-oauth.utility';
@@ -74,7 +76,7 @@ export class HighlightYoutubeConnectService {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_SETTINGS_INVALID);
     }
     await this.access.requireNewWork(userId);
-    const { credentials } = await this.gate.requirePublishing();
+    const { credentials, policy } = await this.gate.requirePublishing();
     const state = highlightOauthRandom();
     const verifier = highlightOauthRandom();
     const stateHash = sha256Hex(state);
@@ -93,6 +95,8 @@ export class HighlightYoutubeConnectService {
         redirectUri: credentials.redirectUri,
         state,
         codeChallenge: highlightCodeChallenge(verifier),
+        // Off unless an administrator switched it on: then the request is what it always was.
+        includeDownloadScope: policy.youtubeDownloadScopeEnabled === true,
       }),
       expiresAt: expiresAt.toISOString(),
     };
@@ -106,7 +110,7 @@ export class HighlightYoutubeConnectService {
     await this.access.requireNewWork(userId);
     const state = await this.states.consume(sha256Hex(request.state), userId, new Date());
     if (state === null) throw this.invalidState();
-    const { credentials } = await this.gate.requirePublishing();
+    const { credentials, policy } = await this.gate.requirePublishing();
     const tokens = await this.exchange(credentials, state, request.code);
     if (tokens.refreshToken === null || !highlightScopesGranted(tokens.scopes)) {
       await this.oauth.revoke(tokens.refreshToken ?? tokens.accessToken);
@@ -115,7 +119,29 @@ export class HighlightYoutubeConnectService {
     const channel = await this.channelOf(tokens.accessToken, tokens.refreshToken);
     const account = await this.store(userId, state, channel, tokens);
     this.logger.log(`channel link ${account.id} connected`);
+    await this.checkDownloadScope(policy, tokens);
     return toHighlightAccountView(account);
+  }
+
+  /**
+   * With the experimental download permission switched on and granted, asks Google once whether
+   * the token really carries it. Only the yes or no is logged; the answer changes nothing and a
+   * failed check never fails the connection.
+   */
+  private async checkDownloadScope(
+    policy: HighlightPolicySettings,
+    tokens: HighlightGoogleTokens,
+  ): Promise<void> {
+    if (
+      policy.youtubeDownloadScopeEnabled !== true ||
+      !highlightDownloadScopeGranted(tokens.scopes)
+    ) {
+      return;
+    }
+    const carried = await this.oauth.tokenScopes(tokens.accessToken);
+    this.logger.log(
+      `download permission check verified=${String(carried !== null && highlightDownloadScopeGranted(carried))}`,
+    );
   }
 
   private async exchange(

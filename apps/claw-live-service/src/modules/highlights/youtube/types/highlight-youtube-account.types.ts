@@ -1,4 +1,4 @@
-import type { HighlightPolicyConfig } from '@claw/shared-types';
+import type { HighlightPolicySettings } from '@claw/shared-types';
 
 import type {
   HighlightOauthState,
@@ -20,7 +20,7 @@ export type HighlightYoutubeCredentials = {
 
 /** What publishing needs, present only while it is open. */
 export type HighlightPublishingGate = {
-  policy: HighlightPolicyConfig;
+  policy: HighlightPolicySettings;
   credentials: HighlightYoutubeCredentials;
 };
 

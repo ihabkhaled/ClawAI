@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import {
   HIGHLIGHT_OAUTH_RANDOM_BYTES,
   HIGHLIGHT_YOUTUBE_CALLBACK_PATH,
+  HIGHLIGHT_YOUTUBE_DOWNLOAD_SCOPE,
   HIGHLIGHT_YOUTUBE_SCOPES,
 } from '../constants/highlight-youtube.constants';
 import {
@@ -26,13 +27,20 @@ export function highlightRedirectUri(hostname: string): string {
   return `https://${hostname}${HIGHLIGHT_YOUTUBE_CALLBACK_PATH}`;
 }
 
+/** The permissions a sign-in asks for: the two we need, plus the optional download one when on. */
+export function highlightRequestedScopes(includeDownloadScope: boolean): readonly string[] {
+  return includeDownloadScope
+    ? [...HIGHLIGHT_YOUTUBE_SCOPES, HIGHLIGHT_YOUTUBE_DOWNLOAD_SCOPE]
+    : HIGHLIGHT_YOUTUBE_SCOPES;
+}
+
 export function highlightAuthorizationUrl(request: HighlightAuthorizationRequest): string {
   const url = new URL(request.authorizeUrl);
   url.search = new URLSearchParams({
     client_id: request.clientId,
     redirect_uri: request.redirectUri,
     response_type: 'code',
-    scope: HIGHLIGHT_YOUTUBE_SCOPES.join(' '),
+    scope: highlightRequestedScopes(request.includeDownloadScope === true).join(' '),
     access_type: 'offline',
     prompt: 'consent select_account',
     include_granted_scopes: 'false',
@@ -43,9 +51,17 @@ export function highlightAuthorizationUrl(request: HighlightAuthorizationRequest
   return url.toString();
 }
 
-/** True when every scope we need was granted (a user may grant only some). */
+/**
+ * True when every scope we need was granted (a user may grant only some). The optional download
+ * permission is never part of this: a user who unticks it still connects.
+ */
 export function highlightScopesGranted(scopes: readonly string[]): boolean {
   return HIGHLIGHT_YOUTUBE_SCOPES.every((scope) => scopes.includes(scope));
+}
+
+/** True when the user also granted the experimental download permission. */
+export function highlightDownloadScopeGranted(scopes: readonly string[]): boolean {
+  return scopes.includes(HIGHLIGHT_YOUTUBE_DOWNLOAD_SCOPE);
 }
 
 /**

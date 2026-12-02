@@ -602,6 +602,16 @@ checking them (live reads them first). A Free hold is sized at the call's larges
 pauses early. Deploy: the migration first or with `live-service` (one image, both roles), then the frontend; chat and auth
 are unchanged.
 
+### The experimental `youtube.download` scope (2026-12-02)
+
+An optional policy switch, `youtubeDownloadScopeEnabled` (absent = off, same rollback rule as the other added keys),
+makes the YouTube sign-in ask for `https://www.googleapis.com/auth/youtube.download` as an optional extra. It is not in
+Google's published API definition and nothing in ClawAI uses it. A user who unticks it still connects; the granted
+scopes are the stored `scopes` list, shown to the owner only as `downloadScopeGranted` on `GET /highlights/youtube/accounts`.
+After a connect that granted it, one POST to `https://oauth2.googleapis.com/tokeninfo` (token in the body) confirms it
+and logs only `download permission check verified=true|false`. No migration. Owner checklist:
+[runbook-youtube-upload-setup](../11-runbooks/runbook-youtube-upload-setup.md), "The experimental youtube.download scope".
+
 ### YouTube upload (work package 9, 2026-11-29, tests only, never run against Google)
 
 Optional "upload to my YouTube". It stays off until the policy has `uploadsEnabled` and an administrator saves a Google

@@ -87,6 +87,7 @@ const policyShapeSchema = z.strictObject({
   maxUploadBytes: within(added.maxUploadBytes).optional(),
   wordTimingEnabled: z.boolean().optional(),
   fileSourceEnabled: z.boolean().optional(),
+  youtubeDownloadScopeEnabled: z.boolean().optional(),
 });
 
 /**

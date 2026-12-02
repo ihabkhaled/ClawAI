@@ -17,6 +17,11 @@ export const highlightTokenResponseSchema = z.object({
   scope: z.string().max(HIGHLIGHT_OAUTH_TOKEN_MAX_CHARS).optional(),
 });
 
+/** Google's token check: only the space-separated `scope` is read. */
+export const highlightTokenInfoSchema = z.object({
+  scope: z.string().max(HIGHLIGHT_OAUTH_TOKEN_MAX_CHARS).optional(),
+});
+
 /** The OAuth form (`error` is a string) and the Data API form (`error.errors[].reason`). */
 export const highlightGoogleErrorSchema = z.object({
   error: z.union([

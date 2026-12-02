@@ -7,7 +7,10 @@ import {
 import { HIGHLIGHT_STATUS_BAD_REQUEST } from '../constants/highlight-youtube-http.constants';
 import { HighlightGoogleMethod } from '../enums/highlight-google-method.enum';
 import { HighlightYoutubeFailure } from '../enums/highlight-youtube-failure.enum';
-import { highlightTokenResponseSchema } from '../schemas/highlight-google.schema';
+import {
+  highlightTokenInfoSchema,
+  highlightTokenResponseSchema,
+} from '../schemas/highlight-google.schema';
 import type {
   HighlightCodeExchange,
   HighlightGoogleEndpoints,
@@ -66,6 +69,20 @@ export class HighlightGoogleOauthClient {
       ? false
       : isHighlightSuccessStatus(response.status) ||
           response.status === HIGHLIGHT_STATUS_BAD_REQUEST;
+  }
+
+  /**
+   * The scopes Google says an access token carries, or null when it could not be checked. The one
+   * call of the experimental download permission (ADR-237 note): the token goes in the POST body,
+   * never in an address, and nothing but the caller's yes or no is logged.
+   */
+  async tokenScopes(accessToken: string): Promise<string[] | null> {
+    const response = await this.form(this.endpoints.tokenInfoUrl, { access_token: accessToken });
+    if (response === null || !isHighlightSuccessStatus(response.status)) return null;
+    const parsed = highlightTokenInfoSchema.safeParse(highlightJson(response.text));
+    return parsed.success
+      ? (parsed.data.scope ?? '').split(' ').filter((scope) => scope !== '')
+      : null;
   }
 
   private async token(

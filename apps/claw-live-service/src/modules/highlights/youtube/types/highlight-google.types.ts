@@ -7,6 +7,8 @@ export type HighlightGoogleEndpoints = {
   authorizeUrl: string;
   tokenUrl: string;
   revokeUrl: string;
+  /** Google's public token check; the access token goes in the POST body. */
+  tokenInfoUrl: string;
   apiOrigin: string;
   /** The only origin an upload session address may name. */
   uploadOrigin: string;
@@ -77,6 +79,8 @@ export type HighlightAuthorizationRequest = {
   redirectUri: string;
   state: string;
   codeChallenge: string;
+  /** Adds the optional `youtube.download` permission to the request. Absent means off. */
+  includeDownloadScope?: boolean;
 };
 
 export type HighlightChannel = {

@@ -80,3 +80,6 @@ as on when absent. A saved policy that holds it is refused by an older image, so
   (ADR-256): plan slug, `jobsPerMonth` (null = unlimited), per-day cap, longest video, clips, output height.
 - `HighlightJobModelView.replacedFrom` (optional) names the pick a replacement judge stands in for (ADR-255).
 - Policy additions are optional keys; an older image refuses a saved policy that holds one.
+- `HighlightPolicyAddedSwitches.youtubeDownloadScopeEnabled` (absent = OFF, unlike the other added switches) asks for
+  the experimental `youtube.download` permission at YouTube sign-in; `HighlightYoutubeAccountView.downloadScopeGranted`
+  (optional) says whether a channel granted it. Nothing in ClawAI uses the permission yet (ADR-237 addendum).

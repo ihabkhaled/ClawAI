@@ -11,7 +11,8 @@ import type { HighlightGoogleEndpoints } from '../../types/highlight-google.type
 export const FAKE_UPLOAD_SCOPES =
   'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly';
 
-export type FakeRoute = 'token' | 'revoke' | 'channels' | 'videos' | 'init' | 'chunk' | 'query';
+export type FakeRoute =
+  'token' | 'revoke' | 'tokeninfo' | 'channels' | 'videos' | 'init' | 'chunk' | 'query';
 
 export type FakeFault = {
   /** HTTP status to answer instead; 0 drops the connection. */
@@ -27,6 +28,8 @@ export type FakeGrant = {
   channelId: string | null;
   channelTitle?: string;
   scopes?: string;
+  /** What the token check answers when it differs from the scopes the token endpoint named. */
+  tokenInfoScopes?: string;
   refreshToken?: string | null;
 };
 
@@ -56,6 +59,9 @@ export class FakeGoogle {
   readonly refreshTokens = new Map<string, FakeGrant>();
   readonly accessTokens = new Map<string, FakeGrant>();
   readonly revoked: string[] = [];
+  /** The raw bodies and query strings the token check arrived with. */
+  readonly tokenInfoBodies: string[] = [];
+  readonly tokenInfoUrls: string[] = [];
   readonly sessions: FakeSession[] = [];
   readonly videos = new Map<string, FakeVideo>();
   readonly seen: FakeSeen[] = [];
@@ -87,6 +93,7 @@ export class FakeGoogle {
       authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
       tokenUrl: `${this.origin}/token`,
       revokeUrl: `${this.origin}/revoke`,
+      tokenInfoUrl: `${this.origin}/tokeninfo`,
       apiOrigin: this.origin,
       uploadOrigin: this.origin,
     };
@@ -149,6 +156,7 @@ export class FakeGoogle {
   private routeOf(request: IncomingMessage, url: URL): FakeRoute | null {
     if (url.pathname === '/token') return 'token';
     if (url.pathname === '/revoke') return 'revoke';
+    if (url.pathname === '/tokeninfo') return 'tokeninfo';
     if (url.pathname === '/youtube/v3/channels') return 'channels';
     if (url.pathname === '/youtube/v3/videos') return 'videos';
     if (url.pathname !== '/upload/youtube/v3/videos') return null;
@@ -173,6 +181,25 @@ export class FakeGoogle {
       this.revoked.push(token);
       const known = this.refreshTokens.delete(token) || this.accessTokens.has(token);
       this.send(response, known ? 200 : 400, known ? {} : { error: 'invalid_token' });
+      return;
+    }
+    if (route === 'tokeninfo') {
+      // The token travels in the form body, as Google documents; a copy in the address or a
+      // header would be a leak, so the fake records where it arrived.
+      const token = new URLSearchParams(body.toString('utf8')).get('access_token') ?? '';
+      const known = this.accessTokens.get(token);
+      this.tokenInfoBodies.push(body.toString('utf8'));
+      this.tokenInfoUrls.push(url.search);
+      this.send(
+        response,
+        known === undefined ? 400 : 200,
+        known === undefined
+          ? { error: 'invalid_token' }
+          : {
+              scope: known.tokenInfoScopes ?? known.scopes ?? FAKE_UPLOAD_SCOPES,
+              expires_in: '3000',
+            },
+      );
       return;
     }
     const grant = this.accessTokens.get(bearer);

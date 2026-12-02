@@ -319,6 +319,17 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   `/highlights?panel=youtube`.
 - **Scopes** `youtube.upload` (insert) and `youtube.readonly` (own channel AND upload processing status). They cannot
   change a video after upload (`videos.update`), delete one or upload captions.
+- **Experimental `youtube.download` (owner 2026-12-02, ADR-237 addendum).** Google's console offers it; its published
+  API definition does not list it and no published method accepts it. The optional policy switch
+  `youtubeDownloadScopeEnabled` (in `HighlightPolicyAddedSwitches`, absent = OFF, never seeded or migrated) adds it to
+  the sign-in request as an OPTIONAL extra (`highlightRequestedScopes`); off, the request is byte-for-byte unchanged.
+  `highlightScopesGranted` checks only the two required scopes, so a user who unticks it still connects. The granted
+  list is already stored in `highlight_youtube_accounts.scopes` (no migration); the account view carries
+  `downloadScopeGranted`. After a connect that granted it with the switch on, `HighlightGoogleOauthClient.tokenScopes`
+  makes ONE POST to the token check (`tokenInfoUrl`, token in the body, never an address or a log; failure never fails
+  the connect) and only `download permission check verified=<boolean>` is logged. Nothing else calls Google with it:
+  never build a download path, never call an unpublished address with it. Specs: `highlight-youtube-download-scope.spec.ts`,
+  `highlight-policy-download-scope.spec.ts` (includes "written by no migration").
 - **Secrets** are sealed with `encryptWithAad`, each bound to its row; access tokens stay in memory. Google bodies,
   tokens, codes and session URLs are never logged. Endpoints are constants (specs override the DI token).
 - **YouTube data ages out (policy III.E.4, 30 days).** A stored `video_id` is re-read weekly and deleted when YouTube

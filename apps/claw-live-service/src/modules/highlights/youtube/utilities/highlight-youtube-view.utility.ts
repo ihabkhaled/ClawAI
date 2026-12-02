@@ -5,6 +5,7 @@ import {
 
 import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
 import type { HighlightStoredAccount } from '../types/highlight-youtube-account.types';
+import { highlightDownloadScopeGranted } from './highlight-youtube-oauth.utility';
 
 /** A channel name is text its owner chose: control characters become spaces and it is cut. */
 export function highlightChannelTitle(title: string | undefined, maxChars: number): string {
@@ -14,7 +15,10 @@ export function highlightChannelTitle(title: string | undefined, maxChars: numbe
     .trim();
 }
 
-/** What the owner sees of a linked channel. No token, cipher or scope leaves the server. */
+/**
+ * What the owner sees of a linked channel. No token, cipher or scope list leaves the server, only
+ * whether the optional download permission was granted.
+ */
 export function toHighlightAccountView(
   account: HighlightStoredAccount,
 ): HighlightYoutubeAccountView {
@@ -26,5 +30,6 @@ export function toHighlightAccountView(
       toEnumMember(HighlightYoutubeAccountStatus, account.status) ??
       HighlightYoutubeAccountStatus.REAUTH_REQUIRED,
     connectedAt: (account.consentedAt ?? account.createdAt).toISOString(),
+    downloadScopeGranted: highlightDownloadScopeGranted(account.scopes),
   };
 }

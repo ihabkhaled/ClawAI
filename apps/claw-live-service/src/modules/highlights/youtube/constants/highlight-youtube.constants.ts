@@ -12,6 +12,7 @@ export const HIGHLIGHT_DEFAULT_GOOGLE_ENDPOINTS: HighlightGoogleEndpoints = {
   authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
   tokenUrl: 'https://oauth2.googleapis.com/token',
   revokeUrl: 'https://oauth2.googleapis.com/revoke',
+  tokenInfoUrl: 'https://oauth2.googleapis.com/tokeninfo',
   apiOrigin: 'https://www.googleapis.com',
   uploadOrigin: 'https://www.googleapis.com',
 };
@@ -39,6 +40,14 @@ export const HIGHLIGHT_YOUTUBE_SCOPES: readonly string[] = [
   HIGHLIGHT_YOUTUBE_UPLOAD_SCOPE,
   HIGHLIGHT_YOUTUBE_READONLY_SCOPE,
 ];
+
+/**
+ * The experimental "Download your public YouTube videos" permission (owner decision 2026-12-02).
+ * Google's console offers it but its published API definition does not list it and no published
+ * method accepts it. It is only ever asked for as an optional extra, behind the policy switch
+ * `youtubeDownloadScopeEnabled` (off by default), and nothing in ClawAI calls any address with it.
+ */
+export const HIGHLIGHT_YOUTUBE_DOWNLOAD_SCOPE = 'https://www.googleapis.com/auth/youtube.download';
 
 /** The only redirect address accepted: `https://<CLAW_HOSTNAME>` plus this. */
 export const HIGHLIGHT_YOUTUBE_CALLBACK_PATH = '/highlights/youtube/callback';
