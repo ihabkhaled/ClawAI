@@ -25,6 +25,7 @@ import {
 } from '../utilities/highlight-publication-build.utility';
 import { isHighlightAutoUploadable } from '../utilities/highlight-auto-eligibility.utility';
 import { isHighlightYoutubeSource } from '../utilities/highlight-youtube-content.utility';
+import { HighlightSourceOwnershipService } from './highlight-source-ownership.service';
 import { HighlightPublicationEventService } from './highlight-publication-event.service';
 import { HighlightYoutubeGateService } from './highlight-youtube-gate.service';
 
@@ -46,6 +47,7 @@ export class HighlightPublicationAutoService {
     private readonly accounts: HighlightYoutubeAccountRepository,
     private readonly publications: HighlightPublicationRepository,
     private readonly events: HighlightPublicationEventService,
+    private readonly ownership: HighlightSourceOwnershipService,
     @Inject(HIGHLIGHT_RIGHTS_PORT) private readonly rights: RightsPort,
   ) {}
 
@@ -91,10 +93,18 @@ export class HighlightPublicationAutoService {
       .slice(0, Math.max(0, HIGHLIGHT_AUTO_UPLOAD_MAX_PER_JOB - used));
   }
 
-  /** The job's own channel, its answers and the rights attestation; null when one is missing. */
+  /** The job's own channel, the source's owner, its answers and the rights attestation; null when one is missing. */
   private async admit(job: HighlightAutoJobRow): Promise<HighlightAutoAdmission | null> {
     const account = await this.accounts.findOwned(job.userId, job.youtubeAccountId ?? '');
     if (account === null) return null;
+    // A YouTube-link job uploads only to the channel that owns the video (ADR-258); a lookup that
+    // fails throws, so the delivery is tried again.
+    if (
+      isHighlightYoutubeSource(job) &&
+      (await this.ownership.refusal(job.id, job, account)) !== null
+    ) {
+      return null;
+    }
     const choice = this.choiceOf(job, account);
     const attested = choice !== null && (await this.rights.hasAttestation(job.userId, job.id));
     return attested ? { account, choice } : null;
@@ -108,7 +118,6 @@ export class HighlightPublicationAutoService {
       ended &&
       job.autoUpload &&
       job.youtubeAccountId !== null &&
-      !isHighlightYoutubeSource(job) &&
       !isHighlightResultsExpired(job, new Date())
     );
   }

@@ -8,6 +8,8 @@ export const HIGHLIGHT_VIDEOS_PATH = '/youtube/v3/videos';
 export const HIGHLIGHT_UPLOAD_PATH = '/upload/youtube/v3/videos';
 export const HIGHLIGHT_UPLOAD_PARTS = 'snippet,status,paidProductPlacementDetails';
 export const HIGHLIGHT_VIDEO_STATUS_PARTS = 'status,processingDetails';
+/** videos.list part that names the channel a video belongs to (quota 1). */
+export const HIGHLIGHT_VIDEO_OWNER_PARTS = 'snippet';
 export const HIGHLIGHT_UPLOAD_MIME_TYPE = 'video/mp4';
 export const HIGHLIGHT_SESSION_URL_MAX_CHARS = 4096;
 

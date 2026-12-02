@@ -57,7 +57,7 @@ export class HighlightPublicationCreateService {
     const choice = await this.choice(command.userId, command.body, key);
     const clip = await this.sources.findOwnedClip(command.userId, command.clipId);
     if (clip === null) throw new HighlightError(HighlightErrorCode.HIGHLIGHT_NOT_FOUND);
-    await this.admission.requireSource(command.userId, clip.jobId, clip.job);
+    await this.admission.requireSource(command.userId, clip.jobId, clip.job, choice.accountId);
     const target = this.targetOf(clip, choice);
     return this.insert(choice, [await this.checked(choice, target)]);
   }
@@ -79,7 +79,7 @@ export class HighlightPublicationCreateService {
     if (sample === undefined) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_CLIP_NOT_READY);
     }
-    await this.admission.requireSource(command.userId, command.jobId, sample.job);
+    await this.admission.requireSource(command.userId, command.jobId, sample.job, choice.accountId);
     const targets = await this.jobTargets(clips, choice, wanted !== null);
     const rows: HighlightNewPublication[] = [];
     for (const target of targets) rows.push(await this.checked(choice, target));

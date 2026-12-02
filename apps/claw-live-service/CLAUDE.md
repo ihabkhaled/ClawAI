@@ -298,8 +298,15 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   then says the upload is incomplete, every pre-send check runs again before more bytes go out.
 - **Fenced.** A claim bumps `generation` (global advisory lock: 2 uploads on all replicas, 1 per channel); every holder
   write names it and every cancel CAS includes `bytes_sent`, so a cancel and the last-chunk mark never both win.
-- **Never a YouTube-link source** (platform AND stored URL hosts), checked at queue, retry, auto-upload and before
-  sending. The rights attestation is rechecked the same way. Clip text is sent exactly as approved or not at all
+- **A YouTube-link source goes only to the channel that owns the video (ADR-258)**, checked at queue, retry,
+  auto-upload and before sending (`HighlightSourceOwnershipService`). Proof = `videos.list` part=snippet through that
+  channel's token, `snippet.channelId` must equal the account's channel id; a definite no is
+  `HIGHLIGHT_YOUTUBE_SOURCE_NOT_OWNED`, a failed lookup throws (`UPLOADS_DISABLED`, or `REAUTH_REQUIRED` for a refused
+  token) and the uploader waits: never a silent allow. The result is stored once in `highlight_jobs.source_channel_id`
+  (API writes only); the pre-send checks compare it and re-ask only when it is null or another channel's. A source
+  filed under another platform with a YouTube host stays `HIGHLIGHT_YOUTUBE_SOURCE_FORBIDDEN`. The job view answers
+  `AVAILABLE` for a YouTube-link job only with an ACTIVE connected channel (`ownJob` in `HighlightAvailabilityQuery`);
+  the probe and wizard keep `SOURCE_IS_YOUTUBE`. The rights attestation is rechecked the same way. Clip text is sent exactly as approved or not at all
   (YouTube counts two quotes for a tag with a space). The three declarations have no default.
 - **Auto-upload** (`enqueueForJob`, repeatable): a clip that ever had an upload to that channel is skipped; a BOTH job
   uploads only the portrait file.

@@ -29,6 +29,14 @@ export class HighlightYoutubeAccountRepository {
     });
   }
 
+  /** True when the user has at least one working connected channel. */
+  async hasActive(userId: string): Promise<boolean> {
+    const count = await this.prisma.highlightYoutubeAccount.count({
+      where: { userId, status: HighlightYoutubeAccountStatus.ACTIVE },
+    });
+    return count > 0;
+  }
+
   findOwned(userId: string, accountId: string): Promise<HighlightStoredAccount | null> {
     return this.prisma.highlightYoutubeAccount.findFirst({
       where: { id: accountId, userId, status: { not: HighlightYoutubeAccountStatus.REVOKED } },

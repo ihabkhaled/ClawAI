@@ -83,3 +83,5 @@ as on when absent. A saved policy that holds it is refused by an older image, so
 - `HighlightPolicyAddedSwitches.youtubeDownloadScopeEnabled` (absent = OFF, unlike the other added switches) asks for
   the experimental `youtube.download` permission at YouTube sign-in; `HighlightYoutubeAccountView.downloadScopeGranted`
   (optional) says whether a channel granted it. Nothing in ClawAI uses the permission yet (ADR-237 addendum).
+- `HighlightErrorCode.HIGHLIGHT_YOUTUBE_SOURCE_NOT_OWNED` (ADR-258): clips of a YouTube-link job upload only when the video
+  belongs to the connected channel; the frontend maps it to a translated message.

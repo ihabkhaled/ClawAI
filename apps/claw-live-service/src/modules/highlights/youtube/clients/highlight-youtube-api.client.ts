@@ -8,6 +8,7 @@ import {
 } from '../constants/highlight-youtube.constants';
 import {
   HIGHLIGHT_CHANNELS_PATH,
+  HIGHLIGHT_VIDEO_OWNER_PARTS,
   HIGHLIGHT_VIDEO_STATUS_PARTS,
   HIGHLIGHT_VIDEOS_PATH,
 } from '../constants/highlight-youtube-http.constants';
@@ -17,6 +18,7 @@ import { HighlightYoutubeResultKind } from '../enums/highlight-youtube-result-ki
 import {
   highlightChannelListSchema,
   highlightVideoListSchema,
+  highlightVideoOwnerListSchema,
 } from '../schemas/highlight-google.schema';
 import type {
   HighlightChannel,
@@ -35,7 +37,7 @@ import {
 } from '../utilities/highlight-google-result.utility';
 import { HighlightGoogleHttpClient } from './highlight-google-http.client';
 
-/** The two reads of the YouTube Data API (scope youtube.readonly): own channel, video status. */
+/** The reads of the YouTube Data API (scope youtube.readonly): own channel, video status, a video's channel. */
 @Injectable()
 export class HighlightYoutubeApiClient {
   private readonly logger = new Logger(HighlightYoutubeApiClient.name);
@@ -83,6 +85,25 @@ export class HighlightYoutubeApiClient {
       if (video !== null) videos.set(video.id, video);
     }
     return highlightOk(videos);
+  }
+
+  /**
+   * The channel a video belongs to (videos.list, part=snippet, quota 1), or null when YouTube
+   * lists no such video for this token. The only proof that a YouTube-link source is the user's own.
+   */
+  async videoChannel(
+    accessToken: string,
+    videoId: string,
+  ): Promise<HighlightYoutubeResult<string | null>> {
+    const body = await this.read(accessToken, HIGHLIGHT_VIDEOS_PATH, {
+      part: HIGHLIGHT_VIDEO_OWNER_PARTS,
+      id: videoId,
+    });
+    if (body.kind === HighlightYoutubeResultKind.FAILED) return body;
+    const parsed = highlightVideoOwnerListSchema.safeParse(body.value);
+    if (!parsed.success) return highlightFailed(HighlightYoutubeFailure.UNRECOGNIZED);
+    const found = (parsed.data.items ?? []).find((item) => item.id === videoId);
+    return highlightOk(found?.snippet?.channelId ?? null);
   }
 
   private async read(

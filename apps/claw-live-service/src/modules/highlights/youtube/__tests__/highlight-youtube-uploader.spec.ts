@@ -482,9 +482,9 @@ describe('checked again before every upload', () => {
       'HIGHLIGHT_RIGHTS_REQUIRED',
     ],
     [
-      'the source turns out to be YouTube',
+      'the source turns out to be a YouTube link that is not on the channel',
       () => Object.assign(world.db.highlightJob.get(jobId), { platform: 'YOUTUBE' }),
-      'HIGHLIGHT_YOUTUBE_SOURCE_FORBIDDEN',
+      'HIGHLIGHT_YOUTUBE_SOURCE_NOT_OWNED',
     ],
     [
       'the user lost the permission',

@@ -6,6 +6,7 @@ import { HIGHLIGHT_RIGHTS_PORT } from '../../contracts/constants/highlight-token
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import { isHighlightResultsExpired } from '../../contracts/utilities/highlight-result-retention.utility';
 import type { RightsPort } from '../../contracts/ports/highlight-rights.port';
+import { HighlightSourceOwnershipService } from './highlight-source-ownership.service';
 import { HighlightPublishSourceRepository } from '../repositories/highlight-publish-source.repository';
 import { HighlightYoutubeAccountRepository } from '../repositories/highlight-youtube-account.repository';
 import type { HighlightPublishSource } from '../types/highlight-publication.types';
@@ -18,6 +19,7 @@ export class HighlightPublicationAdmissionService {
   constructor(
     private readonly accounts: HighlightYoutubeAccountRepository,
     private readonly sources: HighlightPublishSourceRepository,
+    private readonly ownership: HighlightSourceOwnershipService,
     @Inject(HIGHLIGHT_RIGHTS_PORT) private readonly rights: RightsPort,
   ) {}
 
@@ -34,23 +36,26 @@ export class HighlightPublicationAdmissionService {
   }
 
   /**
-   * Never an expired job (an upload is a download of its results, ADR-249), never a YouTube-link
-   * source, and only with the user's current rights attestation.
+   * Never an expired job (an upload is a download of its results, ADR-249), only with the user's
+   * current rights attestation, and a YouTube-link source only to the channel that owns the video
+   * (ADR-258; `accountId` is the channel the upload is for).
    */
   async requireSource(
     userId: string,
     jobId: string,
     source: HighlightPublishSource,
+    accountId: string | null,
   ): Promise<void> {
     if (isHighlightResultsExpired(source, new Date())) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_RESULTS_EXPIRED);
     }
-    if (isHighlightYoutubeSource(source)) {
-      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_YOUTUBE_SOURCE_FORBIDDEN);
-    }
     if (!(await this.rights.hasAttestation(userId, jobId))) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_RIGHTS_REQUIRED);
     }
+    if (!isHighlightYoutubeSource(source)) return;
+    const account = await this.requireAccount(userId, accountId);
+    const refusal = await this.ownership.refusal(jobId, source, account);
+    if (refusal !== null) throw new HighlightError(refusal);
   }
 
   async requireVideoFile(jobId: string, assetId: string | null): Promise<void> {

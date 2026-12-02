@@ -87,7 +87,6 @@ describe('POST /highlights/clips/:id/publications', () => {
   );
 
   it.each([
-    ['a YouTube-link source', { platform: 'YOUTUBE' }],
     ['a youtu.be address filed under another platform', { watchUrl: 'https://youtu.be/abc' }],
     ['a googlevideo address', { sourceUrl: 'https://r1.googlevideo.com./videoplayback?x=1' }],
   ])('never uploads %s', async (_name, change) => {

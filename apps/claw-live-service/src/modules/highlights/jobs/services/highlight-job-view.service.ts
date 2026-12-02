@@ -73,7 +73,7 @@ export class HighlightJobViewService implements JobViewPort {
     if (row === null) return null;
     const [rightsAttested, youtubeUpload, charges] = await Promise.all([
       this.rights.hasAttestation(userId, jobId),
-      this.youtube.availability(userId, row.platform),
+      this.youtube.availability(userId, row.platform, true),
       this.walletCharges(userId, [row]),
     ]);
     const walletChargeMicroUsd = charges.get(row.id) ?? null;

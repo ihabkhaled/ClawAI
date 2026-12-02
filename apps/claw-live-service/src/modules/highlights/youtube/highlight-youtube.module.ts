@@ -32,6 +32,7 @@ import { HighlightPublicationControlService } from './services/highlight-publica
 import { HighlightPublicationCreateService } from './services/highlight-publication-create.service';
 import { HighlightPublicationEventService } from './services/highlight-publication-event.service';
 import { HighlightPublicationPortService } from './services/highlight-publication-port.service';
+import { HighlightSourceOwnershipService } from './services/highlight-source-ownership.service';
 import { HighlightPublicationStopService } from './services/highlight-publication-stop.service';
 import { HighlightUploadCheckService } from './services/highlight-upload-check.service';
 import { HighlightUploadExpiryService } from './services/highlight-upload-expiry.service';
@@ -97,6 +98,7 @@ import { HighlightYoutubeVideoDataService } from './services/highlight-youtube-v
     HighlightYoutubeVerificationService,
     HighlightYoutubeVideoDataService,
     HighlightPublicationEventService,
+    HighlightSourceOwnershipService,
     HighlightPublicationAdmissionService,
     HighlightPublicationCreateService,
     HighlightPublicationControlService,

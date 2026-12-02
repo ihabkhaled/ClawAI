@@ -761,6 +761,9 @@ model HighlightJob {
   sourceKind     HighlightSourceKind @default(LINK) @map("source_kind")
   /// The `highlight_uploads` row an UPLOAD job reads. Unique: one upload feeds one job.
   sourceUploadId String?             @unique @map("source_upload_id")
+  /// YouTube-link job: the channel id proven (videos.list) to own the video, set once by the API when
+  /// the user's connected channel was checked against it (ADR-258). Never a link, never shown.
+  sourceChannelId String?     @map("source_channel_id")
   title          String?
   durationMs     Int          @map("duration_ms")
 

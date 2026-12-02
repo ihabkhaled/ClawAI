@@ -129,7 +129,7 @@ export class HighlightPublicationControlService {
     const clip = await this.sources.findOwnedClip(userId, row.clipId);
     if (clip === null) throw new HighlightError(HighlightErrorCode.HIGHLIGHT_CLIP_NOT_READY);
     // Asked first: an expired job has no ready file left, and the reason is what the user needs.
-    await this.admission.requireSource(userId, clip.jobId, clip.job);
+    await this.admission.requireSource(userId, clip.jobId, clip.job, row.accountId);
     const rendition = clip.renditions.find((item) => item.id === row.renditionId);
     if (rendition === undefined) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_CLIP_NOT_READY);

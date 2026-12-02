@@ -16,6 +16,7 @@ import {
   isHighlightYoutubeSource,
   isHighlightYoutubeText,
 } from '../utilities/highlight-youtube-content.utility';
+import { HighlightSourceOwnershipService } from './highlight-source-ownership.service';
 import { HighlightUploadOutcomeService } from './highlight-upload-outcome.service';
 
 /**
@@ -30,12 +31,16 @@ export class HighlightUploadCheckService {
     private readonly outcomes: HighlightUploadOutcomeService,
     @Inject(HIGHLIGHT_RIGHTS_PORT) private readonly rights: RightsPort,
     private readonly access: HighlightAccessService,
+    private readonly ownership: HighlightSourceOwnershipService,
   ) {}
 
   /** True when the upload may go on; otherwise the row has been settled. */
   async passes(run: HighlightUploadRun): Promise<boolean> {
     try {
-      const refusal = this.rowRefusal(run.row) ?? (await this.userRefusal(run.row));
+      const refusal =
+        this.rowRefusal(run.row) ??
+        (await this.sourceRefusal(run.row)) ??
+        (await this.userRefusal(run.row));
       if (refusal === null) return true;
       await this.outcomes.fail(run, refusal);
     } catch {
@@ -51,9 +56,6 @@ export class HighlightUploadCheckService {
     if (isHighlightResultsExpired(row.job, new Date())) {
       return HighlightErrorCode.HIGHLIGHT_RESULTS_EXPIRED;
     }
-    if (isHighlightYoutubeSource(row.job)) {
-      return HighlightErrorCode.HIGHLIGHT_YOUTUBE_SOURCE_FORBIDDEN;
-    }
     if (row.account?.userId !== row.userId) {
       return HighlightErrorCode.HIGHLIGHT_YOUTUBE_ACCOUNT_NOT_FOUND;
     }
@@ -63,6 +65,17 @@ export class HighlightUploadCheckService {
       row.rendition.videoAssetId !== null;
     if (!ready) return HighlightErrorCode.HIGHLIGHT_CLIP_NOT_READY;
     return isHighlightYoutubeText(row) ? null : HighlightErrorCode.HIGHLIGHT_CLIP_TEXT_INVALID;
+  }
+
+  /**
+   * A YouTube-link source goes only to the channel that owns the video (ADR-258). The proof is on
+   * the job (`sourceChannelId`); a job without it is checked with YouTube now. A lookup that fails
+   * throws: the upload waits, it never passes.
+   */
+  private async sourceRefusal(row: HighlightUploadRow): Promise<HighlightErrorCode | null> {
+    if (!isHighlightYoutubeSource(row.job)) return null;
+    if (row.account === null) return HighlightErrorCode.HIGHLIGHT_YOUTUBE_ACCOUNT_NOT_FOUND;
+    return this.ownership.refusal(row.jobId, row.job, row.account);
   }
 
   private async userRefusal(row: HighlightUploadRow): Promise<HighlightErrorCode | null> {

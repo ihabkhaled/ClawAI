@@ -22,13 +22,18 @@ const clipFields = {
   renditions: readyRenditions,
 } satisfies Prisma.HighlightClipSelect;
 
+/** Which channel a YouTube-link source was proven to belong to (ADR-258). */
+const sourceFields = { sourceChannelId: true } as const;
+
 /** What says whether the job's results may still be sent anywhere. */
 const deadlineFields = { clipsExpireAt: true, resultsWipedAt: true } as const;
 
 /** A clip with what publishing it needs. PRIVATE: the job's URLs are only checked, never copied. */
 export const HIGHLIGHT_PUBLISH_CLIP_SELECT = {
   ...clipFields,
-  job: { select: { platform: true, watchUrl: true, sourceUrl: true, ...deadlineFields } },
+  job: {
+    select: { platform: true, watchUrl: true, sourceUrl: true, ...sourceFields, ...deadlineFields },
+  },
 } satisfies Prisma.HighlightClipSelect;
 
 export const HIGHLIGHT_AUTO_JOB_SELECT = {
@@ -38,6 +43,7 @@ export const HIGHLIGHT_AUTO_JOB_SELECT = {
   platform: true,
   watchUrl: true,
   sourceUrl: true,
+  ...sourceFields,
   aspect: true,
   visibility: true,
   autoUpload: true,
@@ -61,6 +67,7 @@ export const HIGHLIGHT_UPLOAD_INCLUDE = {
       platform: true,
       watchUrl: true,
       sourceUrl: true,
+      ...sourceFields,
       ...deadlineFields,
     },
   },

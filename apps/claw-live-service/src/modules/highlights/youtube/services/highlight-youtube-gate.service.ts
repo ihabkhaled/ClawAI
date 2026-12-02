@@ -7,6 +7,7 @@ import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
 import type { HighlightAvailabilityQuery } from '../../contracts/types/highlight-publication.types';
 import type { HighlightPublishingGate } from '../types/highlight-youtube-account.types';
+import { HighlightYoutubeAccountRepository } from '../repositories/highlight-youtube-account.repository';
 import { HighlightYoutubeAppService } from './highlight-youtube-app.service';
 
 /**
@@ -20,10 +21,11 @@ export class HighlightYoutubeGateService {
   constructor(
     @Inject(HIGHLIGHT_POLICY_PORT) private readonly policy: HighlightPolicyPort,
     private readonly app: HighlightYoutubeAppService,
+    private readonly accounts: HighlightYoutubeAccountRepository,
   ) {}
 
   async availability(query: HighlightAvailabilityQuery): Promise<HighlightYoutubeAvailability> {
-    if (query.sourcePlatform === HIGHLIGHT_YOUTUBE_SOURCE_PLATFORM) {
+    if (query.sourcePlatform === HIGHLIGHT_YOUTUBE_SOURCE_PLATFORM && !(await this.ownJob(query))) {
       return HighlightYoutubeAvailability.SOURCE_IS_YOUTUBE;
     }
     const credentials = await this.app.credentials();
@@ -32,6 +34,15 @@ export class HighlightYoutubeGateService {
     return gate === null
       ? HighlightYoutubeAvailability.DISABLED
       : HighlightYoutubeAvailability.AVAILABLE;
+  }
+
+  /**
+   * A finished YouTube-link job may offer the upload when the user has a connected channel: the
+   * video's owner is proven when an upload is asked for (ADR-258). A link being checked or created
+   * never offers it, and a user with no channel connected is not offered it either.
+   */
+  private async ownJob(query: HighlightAvailabilityQuery): Promise<boolean> {
+    return query.ownJob === true && (await this.accounts.hasActive(query.userId));
   }
 
   /**

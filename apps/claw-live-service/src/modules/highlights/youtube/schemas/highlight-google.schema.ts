@@ -53,6 +53,19 @@ export const highlightVideoSchema = z.object({
   processingDetails: z.object({ processingStatus: word.optional() }).optional(),
 });
 
+/** videos.list part=snippet, read only for the channel a video belongs to. */
+export const highlightVideoOwnerListSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string().regex(HIGHLIGHT_VIDEO_ID_PATTERN),
+        snippet: z.object({ channelId: z.string().max(64).optional() }).optional(),
+      }),
+    )
+    .max(50)
+    .optional(),
+});
+
 export const highlightVideoListSchema = z.object({
   items: z.array(highlightVideoSchema).max(50).optional(),
 });

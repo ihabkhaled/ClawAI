@@ -618,6 +618,12 @@ Optional "upload to my YouTube". It stays off until the policy has `uploadsEnabl
 OAuth app (`PUT /api/v1/highlights/admin/youtube-app`; the secret is write-only). Rules the code keeps are in
 `apps/claw-live-service/CLAUDE.md`, section "Highlight Studio YouTube upload".
 
+**Your own YouTube video (ADR-258, 2026-12-02).** Clips of a YouTube-link job can be uploaded to the user's connected
+channel only when YouTube says that channel owns the video: `videos.list` (`part=snippet`, quota 1) through the channel's
+token, `snippet.channelId` equal to the account's channel id, recorded in `highlight_jobs.source_channel_id` (migration
+`20261202170000`). Someone else's video is `HIGHLIGHT_YOUTUBE_SOURCE_NOT_OWNED`; a lookup that fails is never an allow
+(`UPLOADS_DISABLED`, or `REAUTH_REQUIRED`). The finished-job view offers the button when a channel is connected.
+
 | Upload status     | Meaning and what happens next                                                                             |
 | ----------------- | --------------------------------------------------------------------------------------------------------- |
 | `QUEUED`          | Waiting for a slot, for a retry time, or (with `HIGHLIGHT_YOUTUBE_REAUTH_REQUIRED`) for the user          |

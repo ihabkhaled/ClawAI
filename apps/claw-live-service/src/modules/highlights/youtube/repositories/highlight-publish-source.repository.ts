@@ -13,7 +13,7 @@ import type {
 } from '../types/highlight-publication.types';
 import type { HighlightUploadFile } from '../types/highlight-upload.types';
 
-/** What publishing reads of jobs, clips and files. It writes none of them. */
+/** What publishing reads of jobs, clips and files. It writes only the proven source channel of a job. */
 @Injectable()
 export class HighlightPublishSourceRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -27,6 +27,14 @@ export class HighlightPublishSourceRepository {
         job: { userId, status: { not: HighlightJobStatus.DELETING } },
       },
       select: HIGHLIGHT_PUBLISH_CLIP_SELECT,
+    });
+  }
+
+  /** Records the channel that was proven to own a YouTube-link source (ADR-258). */
+  async recordSourceChannel(jobId: string, channelId: string): Promise<void> {
+    await this.prisma.highlightJob.updateMany({
+      where: { id: jobId },
+      data: { sourceChannelId: channelId },
     });
   }
 

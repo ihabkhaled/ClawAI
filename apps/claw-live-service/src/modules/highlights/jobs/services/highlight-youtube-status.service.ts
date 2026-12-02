@@ -23,10 +23,11 @@ export class HighlightYoutubeStatusService {
   async availability(
     userId: string,
     sourcePlatform: LivePlatform | null,
+    ownJob = false,
   ): Promise<HighlightYoutubeAvailability> {
     if (this.publications === undefined) return fallbackYoutubeAvailability(sourcePlatform);
     try {
-      return await this.publications.availability({ userId, sourcePlatform });
+      return await this.publications.availability({ userId, sourcePlatform, ownJob });
     } catch {
       this.logger.warn('YouTube availability could not be read');
       return fallbackYoutubeAvailability(sourcePlatform);

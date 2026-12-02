@@ -44,7 +44,13 @@ export type FakeSession = {
   gone: boolean;
 };
 
-export type FakeVideo = { uploadStatus: string; privacyStatus: string; processingStatus?: string };
+export type FakeVideo = {
+  uploadStatus: string;
+  privacyStatus: string;
+  processingStatus?: string;
+  /** The channel that owns the video, answered for part=snippet. */
+  channelId?: string;
+};
 
 export type FakeSeen = {
   route: FakeRoute;
@@ -231,6 +237,9 @@ export class FakeGoogle {
                     privacyStatus: video.privacyStatus,
                   },
                   processingDetails: { processingStatus: video.processingStatus ?? 'processing' },
+                  ...(video.channelId === undefined
+                    ? {}
+                    : { snippet: { channelId: video.channelId } }),
                 },
               ];
         }),

@@ -117,6 +117,12 @@ Needed to remove the warning and the 100-user limit. Not needed for your own tes
 | Uploads sit in "waiting" with a daily limit                         | The platform or user cap, or Google's quota. They start again after midnight Pacific, but only while the job's results live (2 hours, ADR-249); then they fail. |
 | Upload ends "outcome unknown"                                       | YouTube may have the video. The user checks YouTube Studio. Never re-queue it by hand.                                                                          |
 
+**Clips of the user's own YouTube video (ADR-258).** A finished job made from a YouTube link offers "Upload all to YouTube"
+only when the user has a connected channel, and an upload is refused with `HIGHLIGHT_YOUTUBE_SOURCE_NOT_OWNED` unless
+YouTube (`videos.list`, quota 1, once per job and channel) names that channel as the video's owner. "Not available right
+now" on such a job means the check could not be made (YouTube error or quota); it is tried again, never allowed. Migration
+`20261202170000` adds `highlight_jobs.source_channel_id`: deploy it with the live-service image, no data step.
+
 **Switch it off:** turn off **Use this app** or **Allow YouTube uploads**, or turn on **Emergency stop**. Waiting
 uploads are held, and fail when their job's download time ends (ADR-249). Users can still disconnect their channels
 and cancel uploads.

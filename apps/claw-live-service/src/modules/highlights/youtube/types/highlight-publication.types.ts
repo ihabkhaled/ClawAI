@@ -39,6 +39,12 @@ export type HighlightSourceAddress = Pick<
   'platform' | 'watchUrl' | 'sourceUrl'
 >;
 
+/** A job's source address and the channel it was proven to belong to (null: not checked yet). */
+export type HighlightOwnedSource = HighlightSourceAddress & { sourceChannelId: string | null };
+
+/** The connected channel a YouTube-link source is checked against. */
+export type HighlightOwnerCandidate = Pick<HighlightStoredAccount, 'id' | 'channelId'>;
+
 /** One clip with the finished file that would be uploaded. */
 export type HighlightPublishTarget = {
   clip: HighlightPublishClipRow;
