@@ -94,7 +94,7 @@ describe('a job that succeeds', () => {
     expect(job.finishedEventPendingAt).not.toBeNull();
     // ADR-249: the results end exactly 2 hours after the job finished, and the source copy never
     // outlives them.
-    expect(job.clipsExpireAt!.getTime() - job.finishedAt!.getTime()).toBe(2 * 3_600_000);
+    expect(job.clipsExpireAt!.getTime() - job.finishedAt!.getTime()).toBe(4 * 3_600_000);
     expect(job.sourceExpiresAt!.getTime()).toBeLessThanOrEqual(job.clipsExpireAt!.getTime());
   });
 
@@ -117,7 +117,7 @@ describe('a job that succeeds', () => {
     expect(job.clipsExpireAt!.getTime() - job.finishedAt!.getTime()).toBe(5 * 3_600_000);
   });
 
-  it('still gives a job its 2 hours when its policy version cannot be read', async () => {
+  it('still gives a job its default hours when its policy version cannot be read', async () => {
     const creditPause = {
       kind: HighlightUnitOutcomeKind.PAUSE as const,
       reason: 'APPROVED_CAP' as never,
@@ -135,7 +135,7 @@ describe('a job that succeeds', () => {
 
     const job = await readJob(prisma, jobId);
     expect(job.status).toBe('FAILED');
-    expect(job.clipsExpireAt!.getTime() - job.finishedAt!.getTime()).toBe(2 * 3_600_000);
+    expect(job.clipsExpireAt!.getTime() - job.finishedAt!.getTime()).toBe(4 * 3_600_000);
   });
 
   it('reports progress that never goes down and ends with a job.status frame', async () => {
@@ -658,7 +658,7 @@ describe('pause for credit', () => {
       failureCode: 'HIGHLIGHT_SOURCE_EXPIRED',
       pauseReason: null,
     });
-    expect(failed.clipsExpireAt!.getTime() - failed.finishedAt!.getTime()).toBe(2 * 3_600_000);
+    expect(failed.clipsExpireAt!.getTime() - failed.finishedAt!.getTime()).toBe(4 * 3_600_000);
     expect(engine.published.at(-1)?.event.data).toMatchObject({ status: 'FAILED' });
   });
 });

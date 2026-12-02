@@ -64,7 +64,7 @@ policy.maxSourceBytes)`; the declared sizes of open uploads must fit `diskBudget
    removed; a folder with no row is removed once it is an hour old; rows are deleted after 3 days. Job deletion and the
    90-day purge also remove the file (`HighlightJobPurgeService` asks the upload port), and the `user.deleted` purge
    removes every upload of the account (`HighlightUserPurgeService`, which throws, so the broker redelivers, when
-   one cannot be removed). The job's own copy goes with the job, as before (source retention, 2-hour result wipe).
+   one cannot be removed). The job's own copy goes with the job, as before (source retention, the result wipe).
 8. **Contracts, all additive.** New enums `HighlightSourceKind` and `HighlightUploadStatus`, new codes
    `HIGHLIGHT_FILE_SOURCE_DISABLED`, `HIGHLIGHT_DAILY_UPLOAD_LIMIT`, `HIGHLIGHT_UPLOAD_CHUNK_INVALID`,
    `HIGHLIGHT_UPLOAD_INCOMPLETE`; `HighlightJobSummary.sourceKind?` (an upload says `platform: 'UPLOAD'`,

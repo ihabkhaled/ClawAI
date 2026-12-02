@@ -261,12 +261,12 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
   only when the database says it is dead (tombstone, or ended and past source retention): an unknown directory is
   never removed. Source files are removed only from ended jobs, whatever their `expiresAt` says. Expired pauses are
   the engine's.
-- **Results last 2 hours (ADR-249).** `clips_expire_at` = finish + the pinned version's `resultRetentionHours`
-  (default 2). From then on every read, link, edit and upload refuses (`isHighlightResultsExpired`; never compare
+- **Results last 4 hours (ADR-249; 2 until 2026-12-02).** `clips_expire_at` = finish + the pinned version's `resultRetentionHours`
+  (default 4). From then on every read, link, edit and upload refuses (`isHighlightResultsExpired`; never compare
   dates by hand), and `HighlightResultWipeService` (30 s, at start too) blanks the rows and deletes the files, keeping
   the job, money and audit rows. **A new column or table holding generated text goes into
   `HighlightResultWipeRepository` and the pg spec.** Never reuse a result between jobs: getting one again is a new,
-  charged job. Full text: service guide "Results last 2 hours".
+  charged job. Full text: service guide "Results last 4 hours".
 - Untrusted text readers have a time-budget spec (`jobs/__tests__/highlight-hostile-input.spec.ts`); the two-user matrix
   runs the real modules over HTTP (`jobs/__tests__/highlight-routes-access.spec.ts`).
 - **Plan limits are policy data and public (ADR-256, 2026-12-02).** Jobs a month: Free 10, Starter 20, Plus 40, Pro 80,

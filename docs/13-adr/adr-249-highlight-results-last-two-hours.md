@@ -88,3 +88,13 @@ gone from the admin editor.
 - Copies the user already made, and a video already published on YouTube.
 - Database and volume backups keep their own retention; this does not rewrite them.
 - Research evidence research-service keeps for its own runs follows that service's retention.
+
+## Amendment 2026-12-02: 4 hours, not 2
+
+The owner raised the time results can be downloaded from 2 to 4 hours. The number was always policy data (`resultRetentionHours`,
+1 to 168), so nothing else in the design moves: the code default is now 4, and migration
+`20261202160000_highlight_result_retention_four_hours` publishes a new active policy version that raises the stored value
+from 2 to 4 (it never lowers a value an administrator set higher and does nothing when it already holds 4 or more). A job pins
+the version it started under, so a job that finished before this change keeps its own earlier deadline; later jobs get 4
+hours. The file name keeps "two-hours" because ADR numbers and links are stable. A job paused for a wallet or token pause,
+and waiting YouTube uploads, now have the longer window too.

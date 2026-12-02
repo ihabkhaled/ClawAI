@@ -25,7 +25,7 @@ the variable never runs the Highlight engine inside the API process. An unknown 
 with exit 64 (`apps/claw-live-service/docker-entrypoint.prod.sh`; the app's config refuses it too).
 
 Mount points: `/var/lib/claw-highlights/work` (sources, audio, frames while a job runs) and
-`/var/lib/claw-highlights/clips` (finished clips for 2 hours after their job ends, ADR-249). The image creates both
+`/var/lib/claw-highlights/clips` (finished clips for 4 hours after their job ends, ADR-249). The image creates both
 directories owned by `nestjs` (uid 1001), so a NEW named volume starts owned by the non-root user.
 
 ### The worker's box (`docker/docker-compose.prod.services.yml`)

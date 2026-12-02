@@ -395,7 +395,7 @@ daily budget $20; 3 to 5 picked models, none of which has to see images (`minVis
 images") and at least 2 judges; 2 active jobs and 1 worker slot;
 `ffmpegThreads` 2 (the worker has 2 CPUs; a policy seeded earlier keeps its 4, change it with a policy PUT); source
 height up to 1080 and 8 GiB; disk budget 100 GiB with 20 GiB always free; the source copy of a paused job kept 24 h,
-results 2 hours after the job ends ("Results last 2 hours" below), job rows 90 days; a job may run 24 h; YouTube 100
+results 4 hours after the job ends ("Results last" below), job rows 90 days; a job may run 24 h; YouTube 100
 inserts a day for the project and 10 a day per user;
 platform model chains: vision Gemini `gemini-3.1-flash-lite`, text Ollama `gemma4:31b` then that Gemini model.
 
@@ -1082,9 +1082,10 @@ Test corpus and runner for the owner's "more than 10 videos on different platfor
 It stops with "Highlight Studio is not deployed here" (exit 2) until the routes exist. Evidence for the contracts:
 `docs/qa-evidence/2026-11-29-highlight-contracts.md`.
 
-### Results last 2 hours (ADR-249, 2026-12-01)
+### Results last 4 hours (ADR-249, 2026-12-01; 2 hours until 2026-12-02)
 
-[ADR-249](../13-adr/adr-249-highlight-results-last-two-hours.md). Owner rule: results can be downloaded for 2 hours,
+[ADR-249](../13-adr/adr-249-highlight-results-last-two-hours.md). Owner rule: results can be downloaded for 4 hours (2 until the owner raised it on 2026-12-02; the hours are the policy
+value `resultRetentionHours`, migration `20261202160000_highlight_result_retention_four_hours`),
 then they are wiped, and getting them again is a new job and a new charge.
 
 - **Deadline.** The engine sets `highlight_jobs.clips_expire_at` = finish time + `resultRetentionHours` (1 to 168,

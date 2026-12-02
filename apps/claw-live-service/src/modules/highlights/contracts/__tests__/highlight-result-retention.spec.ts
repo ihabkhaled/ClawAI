@@ -17,9 +17,9 @@ const policy = (extra: Partial<HighlightPolicySettings>): HighlightPolicySetting
   extra as HighlightPolicySettings;
 
 describe('the result download time', () => {
-  it('is 2 hours when the policy version says nothing', () => {
-    expect(highlightResultRetentionHours(policy({}))).toBe(2);
-    expect(highlightResultRetentionHours(null)).toBe(2);
+  it('is 4 hours when the policy version says nothing', () => {
+    expect(highlightResultRetentionHours(policy({}))).toBe(4);
+    expect(highlightResultRetentionHours(null)).toBe(4);
   });
 
   it('is the policy version value when it has one, whatever the old clip days say', () => {

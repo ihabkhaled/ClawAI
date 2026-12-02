@@ -114,7 +114,7 @@ by", each judge's vote and a refused pick) are shown without the catalog's `mode
 
 ## How long results last (ADR-249)
 
-Owner rule: results can be downloaded for 2 hours after the job finishes, then they are deleted and must be generated
+Owner rule: results can be downloaded for 4 hours after the job finishes (2 until 2026-12-02; the app reads the hours from the server), then they are deleted and must be generated
 and paid for again. The hours come from the server (`resultRetentionHours` on the estimate and the job); never write
 a number into the app's strings.
 

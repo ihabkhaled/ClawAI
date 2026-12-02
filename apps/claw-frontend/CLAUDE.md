@@ -1566,7 +1566,7 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
   optional `dailyTokensEstimate` (a figure, never a price; nothing when absent). A `TOKENS` pause (`highlightPauseMessageKey`)
   says the day's tokens are used, links to `ROUTES.PLAN` and resumes without asking for an amount; a `CREDITS` pause is the
   wallet only. `HIGHLIGHT_DAILY_TOKENS_EXHAUSTED` (409) has its own message. Strings are in `highlights/*.ts` in 13 locales.
-- **Results last 2 hours (ADR-249).** The hours come from the estimate and the job (`resultRetentionHours`); never
+- **Results last 4 hours (ADR-249; 2 until 2026-12-02).** The hours come from the estimate and the job (`resultRetentionHours`); never
   put a number in an app string. Only the server says results are gone (`resultsExpired`); the browser's clock only
   counts down and reloads. See `docs/05-frontend/highlight-studio.md`, "How long results last".
 - Spend is `walletChargeMicroUsd` through `highlightWalletMessage`, never `chargedMicroUsd` (reserved maximums). A
