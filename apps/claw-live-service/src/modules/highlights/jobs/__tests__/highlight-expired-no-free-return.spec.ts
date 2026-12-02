@@ -25,6 +25,7 @@ describe('an expired job cannot be run again', () => {
     body: { policyVersion: 1, approvedMaxMicroUsd: 100 },
     maxApprovedMaxMicroUsd: 1000,
     now: new Date(),
+    tokenGateError: null,
   });
 
   // Every way a job ends. Only an ended job ever has a result deadline.

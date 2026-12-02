@@ -61,6 +61,12 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   gateway, under request ids `<id>:f1` / `<id>:f2`; a plan refusal, wallet, quota, cap or outage never does. A billed
   job's replacement is never dearer than the model it replaces; a Free job's is the platform's cost inside its budgets
   ([ADR-255](../docs/13-adr/adr-255-a-failed-judge-is-replaced-not-failed.md)).
+- **Highlight jobs use the user's daily token allowance (ADR-257):** the counter is auth's quota window, live adds none; a
+  billed pick is checked and counted by chat at CHARGE (live adds nothing or it counts twice), a Free pick is held, settled
+  and released by live through auth's reserve, finalize and release (one `highlight_token_holds` row per attempt id,
+  written before each non-idempotent auth call). An empty window pauses with `TOKENS`, blocks a new job and a resume
+  (409 `HIGHLIGHT_DAILY_TOKENS_EXHAUSTED`); hidden thinking is never billed
+  ([ADR-257](../docs/13-adr/adr-257-highlight-jobs-use-the-daily-token-allowance.md)).
 - **Live & Videos reads every platform but Discord through yt-dlp on the server** (live → shared `SERVER_PULL`,
   recorded → private `RECORDED`, one-click summary → `SUMMARY:<userId>` billed by processed video seconds, never wall
   time); never run yt-dlp on the raw pasted URL or with the `generic` extractor

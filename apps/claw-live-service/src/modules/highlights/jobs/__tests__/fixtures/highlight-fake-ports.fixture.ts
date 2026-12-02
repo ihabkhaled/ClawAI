@@ -44,6 +44,7 @@ export class FakeHighlightPorts {
       highMicroUsd: 1_000_000n,
       sourceMinutes: 10,
       renditionCount: 3,
+      dailyTokens: 120_000,
     })),
   };
 

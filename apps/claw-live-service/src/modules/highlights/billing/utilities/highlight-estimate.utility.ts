@@ -6,6 +6,7 @@ import type {
 } from '../../contracts/types/highlight-charge.types';
 import { HIGHLIGHT_ESTIMATE_RETRY_ONE_IN } from '../constants/highlight-estimate.constants';
 import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
+import { highlightCallTokenBound } from '../../contracts/utilities/highlight-token-estimate.utility';
 import { highlightCallMaxMicroUsd } from './highlight-call-cost.utility';
 import {
   HIGHLIGHT_CANDIDATES_PER_BATCH,
@@ -63,6 +64,34 @@ function copyCost(rate: HighlightModelRate, calls: number): bigint {
 }
 
 /**
+ * The most daily tokens the picks' calls use: every pick judges every batch and pick #1 writes every
+ * clip's text, each call at its largest size, with the same repairs the high price assumes.
+ */
+function dailyTokens(input: HighlightEstimateInput, shortlist: number): number {
+  const batches = withRetries(judgeBatches(shortlist));
+  const judge = input.picks.reduce(
+    (total, pick) =>
+      total +
+      highlightCallTokenBound({
+        promptChars: HIGHLIGHT_JUDGE_CALL_MAX_PROMPT_CHARS,
+        imageCount: pick.supportsVision ? HIGHLIGHT_JUDGE_CALL_MAX_IMAGES : 0,
+        maxOutputTokens: HIGHLIGHT_JUDGE_CALL_MAX_OUTPUT_TOKENS,
+      }) *
+        batches,
+    0,
+  );
+  const copy =
+    input.picks.length === 0
+      ? 0
+      : highlightCallTokenBound({
+          promptChars: HIGHLIGHT_COPY_CALL_MAX_PROMPT_CHARS,
+          imageCount: 0,
+          maxOutputTokens: HIGHLIGHT_COPY_CALL_MAX_OUTPUT_TOKENS,
+        }) * withRetries(input.clipCount);
+  return judge + copy;
+}
+
+/**
  * What the user may pay for a job: the plan's fixed fees plus the picks' calls (none for a Free
  * job), each at its reserved maximum, which is what an undisclosed cost counts as. Low assumes the fewest calls; high assumes
  * a full shortlist and repairs. `rates` are in the order of `input.picks` (pick #1 first).
@@ -91,5 +120,6 @@ export function highlightEstimate(
     highMicroUsd: fixed + judgeCost(input, billed, withRetries(judgeBatches(shortlist))) + highCopy,
     sourceMinutes,
     renditionCount,
+    dailyTokens: dailyTokens(input, shortlist),
   };
 }

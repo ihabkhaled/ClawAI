@@ -76,4 +76,9 @@ export type HighlightEstimate = {
   highMicroUsd: bigint;
   sourceMinutes: number;
   renditionCount: number;
+  /**
+   * About the most daily tokens the picks' judge and copy calls use (ADR-257), with repairs. A
+   * figure for every plan: a Free job's calls use the user's tokens too. Never a price.
+   */
+  dailyTokens: number;
 };

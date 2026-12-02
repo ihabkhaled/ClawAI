@@ -69,6 +69,11 @@ export function highlightPausedForCredit(): HighlightModelPaused {
   return { kind: HighlightModelResultKind.PAUSED, reason: HighlightPauseReason.CREDITS };
 }
 
+/** The user's token allowance has no room for the call (ADR-257): nothing is lost, resume later. */
+export function highlightPausedForTokens(): HighlightModelPaused {
+  return { kind: HighlightModelResultKind.PAUSED, reason: HighlightPauseReason.TOKENS };
+}
+
 /**
  * A failed platform-paid pick. It never pauses the job: our key, our account, our budget and the
  * provider's outage are nothing the user could fix. Only a refusal asking again cannot change ends
@@ -139,9 +144,10 @@ export function highlightRejectionResult(
   if (code === HIGHLIGHT_CHAT_UNPRICED_CODE) {
     return highlightRefused(HighlightErrorCode.HIGHLIGHT_MODEL_NOT_PRICED);
   }
-  if (status === 402 || code?.startsWith(HIGHLIGHT_CHAT_QUOTA_CODE_PREFIX) === true) {
-    return highlightPausedForCredit();
-  }
+  // A token window is not the wallet: its own reason, its own way back (ADR-257).
+  if (code?.startsWith(HIGHLIGHT_CHAT_QUOTA_CODE_PREFIX) === true)
+    return highlightPausedForTokens();
+  if (status === 402) return highlightPausedForCredit();
   if (code === HIGHLIGHT_CHAT_NOT_PRICED_CODE) {
     return highlightRefused(HighlightErrorCode.HIGHLIGHT_MODEL_NOT_PRICED);
   }

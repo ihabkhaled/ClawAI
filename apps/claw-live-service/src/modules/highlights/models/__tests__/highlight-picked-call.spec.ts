@@ -239,7 +239,9 @@ describe('invokePicked: billing through chat as HIGHLIGHT_MODELS', () => {
 
   it.each([
     [402, 'PAYG_CREDIT_EXHAUSTED', { kind: 'PAUSED', reason: 'CREDITS' }],
-    [429, 'QUOTA_DAILY_EXCEEDED', { kind: 'PAUSED', reason: 'CREDITS' }],
+    // ADR-257: a token window has its own reason; the wallet keeps CREDITS.
+    [429, 'QUOTA_DAILY_EXCEEDED', { kind: 'PAUSED', reason: 'TOKENS' }],
+    [429, 'QUOTA_MONTHLY_EXCEEDED', { kind: 'PAUSED', reason: 'TOKENS' }],
     [403, 'MODEL_NOT_ALLOWED_FOR_PLAN', { errorCode: 'HIGHLIGHT_MODEL_NOT_ALLOWED' }],
     [403, 'HIGHLIGHT_MODEL_NOT_PRICED', { errorCode: 'HIGHLIGHT_MODEL_NOT_PRICED' }],
     [422, 'HIGHLIGHT_MODEL_NOT_VISION', { errorCode: 'HIGHLIGHT_MODEL_NOT_VISION' }],

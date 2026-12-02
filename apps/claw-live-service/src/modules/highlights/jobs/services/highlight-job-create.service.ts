@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { HighlightErrorCode, type HighlightJobDetail } from '@claw/shared-types';
 
 import { HighlightError } from '../../contracts/errors/highlight.error';
+import { highlightTokenGateError } from '../../contracts/utilities/highlight-token-room.utility';
 import { HIGHLIGHT_IDEMPOTENCY_KEY_PATTERN } from '../constants/highlight-job.constants';
 import { HighlightAdmissionKind } from '../enums/highlight-admission-kind.enum';
 import { HighlightJobRepository } from '../repositories/highlight-job.repository';
@@ -82,6 +83,8 @@ export class HighlightJobCreateService {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_PLAN_NOT_ALLOWED);
     }
     this.refuse(highlightRightsVersionError(command.body.rights));
+    // A job cannot start on an empty daily token window (ADR-257).
+    this.refuse(highlightTokenGateError(caller));
     return caller;
   }
 

@@ -18,6 +18,7 @@ import {
 import { HIGHLIGHT_USER_NOTE_MAX_CHARS } from '../../contracts/constants/highlight-limits.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
+import { highlightTokenGateError } from '../../contracts/utilities/highlight-token-room.utility';
 import { highlightResultRetentionHours } from '../../contracts/utilities/highlight-result-retention.utility';
 import type { EstimatePort } from '../../contracts/ports/highlight-estimate.port';
 import type { ModelGatewayPort } from '../../contracts/ports/highlight-model-gateway.port';
@@ -65,6 +66,9 @@ export class HighlightQuoteService {
   /** `POST /highlights/estimates`: new work, so it needs access. A refused pick is listed. */
   async estimate(userId: string, body: HighlightEstimateBody): Promise<HighlightEstimateResponse> {
     const caller = await this.access.requireNewWork(userId);
+    // An empty day is told now, not after the whole wizard (ADR-257).
+    const tokenRefusal = highlightTokenGateError(caller);
+    if (tokenRefusal !== null) throw new HighlightError(tokenRefusal);
     const active = caller.policy;
     const quote = await this.quote(userId, body, caller);
     return {
@@ -75,6 +79,7 @@ export class HighlightQuoteService {
       maxApprovedMaxMicroUsd: active.config.maxApprovedMaxMicroUsd,
       sourceMinutes: quote.estimate.sourceMinutes,
       renditionCount: quote.estimate.renditionCount,
+      dailyTokensEstimate: quote.estimate.dailyTokens,
       models: quote.admissions,
       modelsPaidByClawAi: isHighlightPlatformPaidPlan(caller.planSlug),
       // The job is pinned to this version, so this is the download time it will get.

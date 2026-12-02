@@ -129,7 +129,13 @@ export class HighlightUploadRouteService {
         row.chunkBytes,
         row.totalChunks,
       );
-      if (length === null || !Buffer.isBuffer(body) || body.length !== length) {
+      if (
+        length === null ||
+        Array.isArray(body) ||
+        typeof body === 'string' ||
+        !(body instanceof Buffer) ||
+        body.length !== length
+      ) {
         throw new HighlightError(HighlightErrorCode.HIGHLIGHT_UPLOAD_CHUNK_INVALID);
       }
       // A chunk that is already stored is not written again: a replay changes nothing.

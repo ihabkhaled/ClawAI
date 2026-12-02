@@ -85,9 +85,9 @@ export type HighlightModelReply<TReply> = {
 };
 
 /**
- * The job waits. CREDITS covers an empty wallet and also chat's token-quota refusals (`QUOTA_*`):
- * there is no separate quota reason (the enum is stored in the database and shown to the user, and
- * both end the same way, by resuming later). APPROVED_CAP: the job's approved maximum.
+ * The job waits. CREDITS: an empty wallet. TOKENS: the user's token allowance has no room (chat's
+ * `QUOTA_*` refusals, or a Free call's hold refused, ADR-257). APPROVED_CAP: the job's approved
+ * maximum. All end the same way: the user resumes later.
  */
 export type HighlightModelPaused = {
   kind: HighlightModelResultKind.PAUSED;

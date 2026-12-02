@@ -565,6 +565,8 @@ enum HighlightWorkUnitStatus {
 enum HighlightPauseReason {
   CREDITS
   APPROVED_CAP
+  /// The user's token allowance has no room for the next model call (ADR-257).
+  TOKENS
 }
 
 /// Where a Highlight job's video came from (ADR-254).
@@ -715,6 +717,18 @@ enum HighlightChargeKind {
 enum HighlightSpendKind {
   FIXED
   MODEL
+}
+
+/// Where one hold of the user's daily token allowance stands (ADR-257). PENDING: the row exists and
+/// auth has not answered yet (nothing is known to be counted). OPEN: auth counted the estimate.
+/// SETTLING: the real usage is being recorded (written BEFORE auth is called, so a crash can never
+/// count it twice). SETTLED / RELEASED end the hold.
+enum HighlightTokenHoldState {
+  PENDING
+  OPEN
+  SETTLING
+  SETTLED
+  RELEASED
 }
 
 enum HighlightRightsStage {
@@ -1351,6 +1365,36 @@ model HighlightSpendReservation {
   @@index([jobId, settledAt])
   @@index([settledAt, createdAt])
   @@map("highlight_spend_reservations")
+}
+
+/// One hold of the user's daily token allowance per picked call attempt (ADR-257). It is NOT a
+/// second counter: auth-service's quota windows are the only counter; this row only remembers what
+/// live asked auth to hold, so a replay, a crash or a deleted job never holds or counts twice. No
+/// foreign key: the row must outlive its job until the hold is given back. The worker role has no
+/// grant on it.
+model HighlightTokenHold {
+  id              String                  @id @default(cuid())
+  jobId           String                  @map("job_id")
+  userId          String                  @map("user_id")
+  /// The attempt's chat request id (the replacement and repair suffixes included): one hold each.
+  holdKey         String                  @unique @map("hold_key")
+  /// The stored-call key whose record says what the call used (the id without its repair suffix).
+  requestId       String                  @map("request_id")
+  state           HighlightTokenHoldState @default(PENDING)
+  /// The job's lease generation when taken. Another generation means the holder is gone.
+  generation      Int
+  /// What was asked of auth, and what auth answered (0 for an administrator). Null until answered.
+  estimatedTokens Int                     @map("estimated_tokens")
+  heldTokens      Int?                    @map("held_tokens")
+  /// What the call really used (input + output as reported). Null until settled.
+  inputTokens     Int?                    @map("input_tokens")
+  outputTokens    Int?                    @map("output_tokens")
+  createdAt       DateTime                @default(now()) @map("created_at")
+  updatedAt       DateTime                @updatedAt @map("updated_at")
+
+  @@index([jobId, state])
+  @@index([state, createdAt])
+  @@map("highlight_token_holds")
 }
 
 /// Immutable. What the user certified, when, for which source (hashed). Survives deletion.

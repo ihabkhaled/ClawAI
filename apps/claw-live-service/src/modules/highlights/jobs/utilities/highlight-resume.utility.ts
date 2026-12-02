@@ -18,6 +18,10 @@ export function highlightResumeError(check: HighlightResumeCheck): HighlightErro
   if (job.sourceExpiresAt !== null && job.sourceExpiresAt.getTime() <= check.now.getTime()) {
     return HighlightErrorCode.HIGHLIGHT_SOURCE_EXPIRED;
   }
+  // A job paused on the token allowance waits for room, and only that reason does (ADR-257).
+  if (job.pauseReason === HighlightPauseReason.TOKENS && check.tokenGateError !== null) {
+    return check.tokenGateError;
+  }
   const approved = BigInt(body.approvedMaxMicroUsd);
   const raiseNeeded = job.pauseReason === HighlightPauseReason.APPROVED_CAP;
   if (

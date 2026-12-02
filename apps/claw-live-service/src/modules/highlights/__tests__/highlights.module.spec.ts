@@ -18,6 +18,7 @@ import { HighlightRenderModule } from '../render/highlight-render.module';
 import { HighlightResearchModule } from '../research/highlight-research.module';
 import { HighlightRetentionModule } from '../retention/highlight-retention.module';
 import { HighlightSelectionModule } from '../selection/highlight-selection.module';
+import { HighlightTokensModule } from '../tokens/highlight-tokens.module';
 import { HighlightUploadModule } from '../upload/highlight-upload.module';
 import { HighlightYoutubeModule } from '../youtube/highlight-youtube.module';
 
@@ -31,6 +32,7 @@ const SUB_MODULES = [
   HighlightRetentionModule,
   HighlightBillingModule,
   HighlightModelsModule,
+  HighlightTokensModule,
   HighlightMediaModule,
   HighlightUploadModule,
   HighlightAnalysisModule,

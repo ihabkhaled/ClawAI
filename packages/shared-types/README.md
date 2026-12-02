@@ -31,6 +31,10 @@ The shared half of Highlight Studio (live-service `highlights` module, routes `/
 - **Uploads and billing errors:** `HighlightPublicationView.isAutomatic` marks an auto-upload (always
   private, its visibility never changes here). `HIGHLIGHT_BILLING_UNAVAILABLE` means the credit meter could not
   answer: nothing was charged and the work is retried.
+- **Daily tokens ([ADR-257](../../docs/13-adr/adr-257-highlight-jobs-use-the-daily-token-allowance.md)):**
+  `HighlightPauseReason.TOKENS` (the user's token allowance has no room; the status stays `PAUSED_CREDITS`),
+  `HIGHLIGHT_DAILY_TOKENS_EXHAUSTED` (409 on estimate, create and resume) and the optional
+  `HighlightEstimateResponse.dailyTokensEstimate` (a figure, never a price).
 - **YouTube consent and speech payer:** `HIGHLIGHT_YOUTUBE_CONSENT_VERSION` (sent by the frontend,
   required by live-service) and `TranscribeChunkPayer` (`live-intelligence`, `highlight-studio`: the
   file-service `transcribe-chunk` payer label both services use).

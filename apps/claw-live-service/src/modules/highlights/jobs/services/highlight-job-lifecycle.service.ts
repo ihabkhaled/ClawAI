@@ -6,9 +6,14 @@ import {
 } from '@claw/shared-types';
 
 import { HighlightJobStatus } from '../../../../generated/prisma';
-import { HIGHLIGHT_PUBLICATION_PORT } from '../../contracts/constants/highlight-tokens.constants';
+import {
+  HIGHLIGHT_PUBLICATION_PORT,
+  HIGHLIGHT_TOKEN_METER_PORT,
+} from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { PublicationPort } from '../../contracts/ports/highlight-publication.port';
+import type { HighlightTokenMeterPort } from '../../contracts/ports/highlight-token-meter.port';
+import { highlightTokenGateError } from '../../contracts/utilities/highlight-token-room.utility';
 import { HighlightJobRepository } from '../repositories/highlight-job.repository';
 import type { HighlightJobDetailRow } from '../types/highlight-job-records.types';
 import type {
@@ -40,6 +45,9 @@ export class HighlightJobLifecycleService {
     @Optional()
     @Inject(HIGHLIGHT_PUBLICATION_PORT)
     private readonly publications?: PublicationPort,
+    @Optional()
+    @Inject(HIGHLIGHT_TOKEN_METER_PORT)
+    private readonly tokens?: HighlightTokenMeterPort,
   ) {}
 
   /**
@@ -69,12 +77,13 @@ export class HighlightJobLifecycleService {
     body: HighlightResumeBody,
   ): Promise<HighlightJobDetail> {
     const job = await this.owned(userId, jobId);
-    const { policy: active } = await this.access.requireNewWork(userId);
+    const caller = await this.access.requireNewWork(userId);
     const errorCode = highlightResumeError({
       job,
       body,
-      maxApprovedMaxMicroUsd: active.config.maxApprovedMaxMicroUsd,
+      maxApprovedMaxMicroUsd: caller.policy.config.maxApprovedMaxMicroUsd,
       now: new Date(),
+      tokenGateError: highlightTokenGateError(caller),
     });
     if (errorCode !== null) throw new HighlightError(errorCode);
     const resumed = await this.jobs.resume({
@@ -115,6 +124,7 @@ export class HighlightJobLifecycleService {
     }
     if (found.status === HighlightJobStatus.DELETING) return;
     await this.cancelUploads(jobId);
+    await this.releaseTokenHolds(jobId);
     await this.jobs.markDeleting(userId, jobId, new Date());
     await this.updates.jobStatus(jobId, {
       status: HighlightWireJobStatus.DELETING,
@@ -139,6 +149,18 @@ export class HighlightJobLifecycleService {
       failureCode: detail.failureCode,
     });
     return detail;
+  }
+
+  /**
+   * Gives the job's open holds of the daily token allowance back (ADR-257). Best effort: the sweep
+   * closes anything this misses, as it does for a job that is gone.
+   */
+  private async releaseTokenHolds(jobId: string): Promise<void> {
+    try {
+      await this.tokens?.releaseForJob(jobId);
+    } catch {
+      this.logger.warn(`token holds of job ${jobId} could not be given back`);
+    }
   }
 
   /**

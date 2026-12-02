@@ -2,20 +2,29 @@ import { randomUUID } from 'node:crypto';
 
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { HighlightErrorCode } from '@claw/shared-types';
+import { geminiThinkingSetting } from '@claw/shared-utilities';
 
 import {
   HIGHLIGHT_MODEL_REPAIR_INSTRUCTION,
   HIGHLIGHT_MODEL_REPAIR_SUFFIX,
 } from '../../contracts/constants/highlight-model-call.constants';
-import { HIGHLIGHT_CALL_PRICING_PORT } from '../../contracts/constants/highlight-tokens.constants';
+import {
+  HIGHLIGHT_CALL_PRICING_PORT,
+  HIGHLIGHT_TOKEN_METER_PORT,
+} from '../../contracts/constants/highlight-tokens.constants';
+import { HighlightTokenReserveKind } from '../../contracts/enums/highlight-token-reserve-kind.enum';
 import { HighlightModelResultKind } from '../../contracts/enums/highlight-model-result-kind.enum';
 import type { HighlightCallPricingPort } from '../../contracts/ports/highlight-call-pricing.port';
+import type { HighlightTokenMeterPort } from '../../contracts/ports/highlight-token-meter.port';
 import type {
   HighlightModelFailure,
+  HighlightModelPaused,
   HighlightModelResult,
   HighlightPickedModelRequest,
 } from '../../contracts/types/highlight-model.types';
 import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
+import type { HighlightTokenHold } from '../../contracts/types/highlight-token.types';
+import { highlightCallTokenBound } from '../../contracts/utilities/highlight-token-estimate.utility';
 import { HighlightChatGenerateClient } from '../clients/highlight-chat-generate.client';
 import { HIGHLIGHT_UNPAID_DIALS_PER_REQUEST } from '../constants/highlight-absorbed.constants';
 import { HIGHLIGHT_PLATFORM_PICK_KEY_PREFIX } from '../constants/highlight-models.constants';
@@ -31,6 +40,7 @@ import type {
   HighlightPlatformPickDial,
 } from '../types/highlight-models.types';
 import {
+  highlightPausedForTokens,
   highlightPickInvalidReply,
   highlightPlatformPickFailure,
   highlightRefused,
@@ -52,14 +62,19 @@ import { HighlightModelAdmissionManager } from './highlight-model-admission.mana
 
 /**
  * A pick the platform pays for (a Free job), with any provider the Free plan allows. It goes to
- * chat's internal generate with `platformPaid: true`: no wallet is held, no token quota is read or
- * counted, chat re-checks the pick on every call, and nothing is added to what the user spent. What
+ * chat's internal generate with `platformPaid: true`: no wallet is held, chat reads and counts no
+ * token quota (live does, below), chat re-checks the pick on every call, and nothing is added to what the user spent. What
  * bounds it: the pick is checked here first, the Free daily cap is reserved before the call, a
  * request id is dialled at most three times (chat keeps no replay for these calls; live's record is
  * the only one), and the limits on unpaid calls apply (ADR-250): a model that keeps failing the job
  * is not called again, and one user's unpaid calls have a daily limit. It never pauses a job:
  * nothing here is something the user could fix. Every dial that may have been billed keeps a
  * HighlightProviderCost row.
+ *
+ * The user's daily token allowance is still theirs (ADR-257): each dial holds its tokens before
+ * the call, counts the reported usage once the reply is usable, and gives the hold back for a reply
+ * that is not (an unusable reply is never counted, as for a billed job). An empty window pauses
+ * the job on TOKENS; a meter that cannot answer is retried and never reads as free.
  */
 @Injectable()
 export class HighlightPlatformPickManager {
@@ -72,6 +87,7 @@ export class HighlightPlatformPickManager {
     private readonly budget: HighlightPlatformBudgetService,
     private readonly absorbed: HighlightAbsorbedCostManager,
     @Inject(HIGHLIGHT_CALL_PRICING_PORT) private readonly pricing: HighlightCallPricingPort,
+    @Inject(HIGHLIGHT_TOKEN_METER_PORT) private readonly tokens: HighlightTokenMeterPort,
   ) {}
 
   async invoke<TReply>(
@@ -124,6 +140,83 @@ export class HighlightPlatformPickManager {
   ): Promise<HighlightModelResult<TReply>> {
     const blocked = await this.absorbed.refusalFor(request);
     if (blocked !== null) return blocked;
+    const held = await this.holdTokens(request, dial);
+    if (held.kind !== HighlightTokenReserveKind.HELD) return held.result;
+    let result: HighlightModelResult<TReply>;
+    try {
+      result = await this.dialHeld(request, rate, dial);
+    } catch (error: unknown) {
+      await this.tokens.release(held.hold);
+      throw error;
+    }
+    await this.closeHold(request, held.hold, result);
+    return result;
+  }
+
+  /** The user's daily tokens for this dial, at the call's largest size (prompt, images, output, thinking room). */
+  private async holdTokens<TReply>(
+    request: HighlightPickedModelRequest<TReply>,
+    dial: HighlightPlatformPickDial,
+  ): Promise<
+    | { kind: HighlightTokenReserveKind.HELD; hold: HighlightTokenHold }
+    | {
+        kind: HighlightTokenReserveKind.EMPTY | HighlightTokenReserveKind.UNAVAILABLE;
+        result: HighlightModelFailure | HighlightModelPaused;
+      }
+  > {
+    const reservation = await this.tokens.reserve({
+      jobId: request.jobId,
+      userId: request.userId,
+      holdKey: dial.dialId,
+      requestId: request.requestId,
+      estimatedTokens: highlightCallTokenBound({
+        // The separator chat puts between the two prompts.
+        promptChars: request.prompt.system.length + dial.userPrompt.length + 1,
+        imageCount: request.images.length,
+        maxOutputTokens:
+          request.maxOutputTokens +
+          geminiThinkingSetting(request.provider, request.model).extraOutputTokens,
+      }),
+    });
+    if (reservation.kind === HighlightTokenReserveKind.HELD) return reservation;
+    if (reservation.kind === HighlightTokenReserveKind.EMPTY) {
+      this.logger.warn(`the token allowance has no room jobId=${request.jobId}`);
+      return { kind: reservation.kind, result: highlightPausedForTokens() };
+    }
+    // Never "free" and never a pause the user could not fix: the call is retried.
+    return {
+      kind: reservation.kind,
+      result: highlightTransient(HighlightErrorCode.HIGHLIGHT_BILLING_UNAVAILABLE),
+    };
+  }
+
+  /**
+   * A usable reply counts the tokens the provider reported, as chat counts them; anything else
+   * (unusable, failed, never sent) gives the hold back. The reply is already recorded when this
+   * runs, so a crash in between is settled from the record by the sweep.
+   */
+  private async closeHold<TReply>(
+    request: HighlightPickedModelRequest<TReply>,
+    hold: HighlightTokenHold,
+    result: HighlightModelResult<TReply>,
+  ): Promise<void> {
+    if (result.kind !== HighlightModelResultKind.OK) {
+      await this.tokens.release(hold);
+      return;
+    }
+    await this.tokens.settle(hold, {
+      inputTokens: result.inputTokens ?? 0,
+      outputTokens: result.outputTokens ?? 0,
+      provider: request.provider,
+      model: request.model,
+    });
+  }
+
+  private async dialHeld<TReply>(
+    request: HighlightPickedModelRequest<TReply>,
+    rate: HighlightModelRate,
+    dial: HighlightPlatformPickDial,
+  ): Promise<HighlightModelResult<TReply>> {
     const keyPrefix = `${HIGHLIGHT_PLATFORM_PICK_KEY_PREFIX}${dial.dialId}#`;
     const idempotencyKey = `${keyPrefix}${randomUUID()}`;
     const reserved = await this.budget.reserve({

@@ -57,7 +57,15 @@ import { HighlightResearchClient } from '../../research/clients/highlight-resear
 import { HIGHLIGHT_VOLUME_ROOT } from '../../retention/constants/highlight-retention.constants';
 import { HighlightRowSweeperService } from '../../retention/services/highlight-row-sweeper.service';
 import { HighlightWorkSweeperService } from '../../retention/services/highlight-work-sweeper.service';
+import { HighlightJobRepository } from '../../jobs/repositories/highlight-job.repository';
 import { HighlightUploaderService } from '../../youtube/services/highlight-uploader.service';
+import type { HighlightTokenMeterPort } from '../../contracts/ports/highlight-token-meter.port';
+import { HighlightTokenMeterManager } from '../../tokens/managers/highlight-token-meter.manager';
+import {
+  FakeAuthWindows,
+  MemoryTokenHolds,
+} from '../../tokens/__tests__/support/highlight-token-hold.memory';
+import { fakeTokenMeter } from '../../tokens/__tests__/support/highlight-token-meter.fake';
 import { CHAIN_DURATION_MS, HighlightChainWorld } from './support/highlight-chain-fakes';
 import { HighlightChainPrisma } from './support/highlight-chain-prisma';
 
@@ -272,6 +280,22 @@ const replacements = {
   },
 };
 
+/**
+ * The user's daily tokens (ADR-257). Most jobs here use a permissive fake. 'job-t' runs the REAL
+ * meter over auth-service's quota windows as one fake counter, with the hold table in memory.
+ */
+const permissiveMeter = fakeTokenMeter();
+const holdRows = new MemoryTokenHolds();
+const authWindows = new FakeAuthWindows();
+const realMeter = new HighlightTokenMeterManager(holdRows.asRepository(), authWindows.asClient());
+const tokenMeter: HighlightTokenMeterPort = {
+  reserve: (input) => (input.jobId === 'job-t' ? realMeter : permissiveMeter).reserve(input),
+  settle: (hold, usage) =>
+    (hold.id.startsWith('row') ? realMeter : permissiveMeter).settle(hold, usage),
+  release: (hold) => (hold.id.startsWith('row') ? realMeter : permissiveMeter).release(hold),
+  releaseForJob: (jobId) => realMeter.releaseForJob(jobId),
+};
+
 const absorbed = new HighlightAbsorbedCostManager(calls as never, budget as never);
 const platformPicks = new HighlightPlatformPickManager(
   calls as never,
@@ -280,6 +304,7 @@ const platformPicks = new HighlightPlatformPickManager(
   budget as never,
   absorbed,
   pricing as never,
+  tokenMeter,
 );
 const picked = new HighlightPickedCallManager(
   calls as never,
@@ -598,4 +623,62 @@ describe('a job whose judges fail is finished by replacement models', () => {
     );
     expect(stageStatus('job-d', HighlightStage.JUDGE)).toBe('FAILED');
   }, 60_000);
+});
+
+// ADR-257: the day runs out in the middle of a Free job. The job pauses on TOKENS and keeps what it
+// finished; the next day the user resumes and only the missing calls are made. The real token meter
+// runs over auth's quota windows (fake), so what is counted is what the calls reported.
+describe('a job whose daily tokens run out pauses and continues', () => {
+  const jobRow = (id: string): Record<string, unknown> | undefined =>
+    database.rows('highlightJob').find((row) => row['id'] === id);
+  const dialsOf = (jobId: string): string[] =>
+    dials.filter((dial) => dial.jobId === jobId).map((dial) => dial.requestId);
+
+  it('pauses on TOKENS without losing or repeating any call, then finishes on resume', async () => {
+    holdRows.generations.set('job-t', 1);
+    // The user spends the rest of the day in chat after the three judge calls: the copy stage finds
+    // the window full.
+    const reserve = realMeter.reserve.bind(realMeter);
+    let taken = 0;
+    realMeter.reserve = async (input) => {
+      taken += 1;
+      if (taken === 4) authWindows.used = authWindows.limit;
+      return reserve(input);
+    };
+    await seedJob('job-t', ['t0', 't1', 't2']);
+
+    const paused = await finish('job-t');
+
+    expect(paused.status).toBe('PAUSED_CREDITS');
+    expect(jobRow('job-t')?.['pauseReason']).toBe('TOKENS');
+    expect(dialsOf('job-t')).toHaveLength(3);
+    // The wallet was never touched, and nothing is left held for the user's window.
+    expect(jobRow('job-t')?.['chargedMicroUsd']).toBe(0n);
+    expect(authWindows.ledger).toHaveLength(3);
+    expect([...holdRows.rows.values()].filter((row) => row.state === 'OPEN')).toHaveLength(0);
+    const recordedBefore = [...recordedCalls.keys()].filter((id) => id.includes('job-t'));
+
+    // The next day: the window is empty again. The user resumes, and the job goes on.
+    authWindows.used = 0;
+    realMeter.reserve = reserve;
+    const resumed = await app
+      .get(HighlightJobRepository)
+      .resume({ userId: 'user-1', jobId: 'job-t', approvedMaxMicroUsd: 0n, hasStarted: true });
+    expect(resumed).toBe(true);
+
+    const outcome = await finish('job-t');
+
+    expect(['COMPLETED', 'COMPLETED_PARTIAL']).toContain(outcome.status);
+    // Calls answered before the pause came back from their records: no request id was dialled twice.
+    const everyDial = dialsOf('job-t');
+    expect(new Set(everyDial).size).toBe(everyDial.length);
+    for (const id of recordedBefore) expect(recordedCalls.has(id)).toBe(true);
+    // Every dialled call was counted once at what it reported (10 in, 5 out), and nothing else:
+    // what the window holds now is exactly the day's calls.
+    expect(authWindows.ledger.every((entry) => entry.input === 10 && entry.output === 5)).toBe(
+      true,
+    );
+    expect(authWindows.used).toBe((authWindows.ledger.length - 3) * 15);
+    expect([...holdRows.rows.values()].filter((row) => row.state === 'OPEN')).toHaveLength(0);
+  }, 90_000);
 });

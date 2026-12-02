@@ -12682,6 +12682,11 @@
           {
             "confidence": "verified",
             "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightTokenHold"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
             "value": "HighlightTombstone"
           },
           {
@@ -13798,7 +13803,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 244
+        "testFiles": 249
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -14728,7 +14733,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3708,
+    "totalTestFiles": 3713,
     "workspaceCount": 29
   }
 }

@@ -52,3 +52,5 @@ export const HIGHLIGHT_CLIP_STORE_PORT = Symbol('HIGHLIGHT_CLIP_STORE_PORT');
 export const HIGHLIGHT_PUBLICATION_PORT = Symbol('HIGHLIGHT_PUBLICATION_PORT');
 /** upload: HighlightUploadPort, the video-file source (ADR-254). */
 export const HIGHLIGHT_UPLOAD_PORT = Symbol('HIGHLIGHT_UPLOAD_PORT');
+/** tokens: HighlightTokenMeterPort, the user's daily token allowance held per call (ADR-257). */
+export const HIGHLIGHT_TOKEN_METER_PORT = Symbol('HIGHLIGHT_TOKEN_METER_PORT');

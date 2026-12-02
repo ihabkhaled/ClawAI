@@ -9,7 +9,15 @@ import {
 import { clampOutputTokensToBalance } from '@claw/shared-utilities';
 import { describe, expect, it } from 'vitest';
 
+import {
+  HIGHLIGHT_TOKEN_CHARS_PER_PROMPT_TOKEN,
+  HIGHLIGHT_TOKEN_IMAGE_PROMPT_TOKENS,
+} from '../../contracts/constants/highlight-token-quota.constants';
 import type { HighlightEstimateInput } from '../../contracts/types/highlight-charge.types';
+import {
+  HIGHLIGHT_CHARS_PER_PROMPT_TOKEN,
+  HIGHLIGHT_IMAGE_PROMPT_TOKENS,
+} from '../constants/highlight-pricing.constants';
 import type { HighlightCallPricingService } from '../services/highlight-call-pricing.service';
 import { HighlightEstimateService } from '../services/highlight-estimate.service';
 import {
@@ -142,6 +150,35 @@ describe('highlightEstimate', () => {
   });
 });
 
+// ADR-257: the figure shown beside the price is tokens, from the same call plan, for every plan.
+describe('highlightEstimate: daily tokens', () => {
+  // Per call: a judge sheet batch 12 000 + 16 000 (8 images) + 4 096 out, a text judge 12 000 + 4 096,
+  // a copy 4 000 + 1 536. High: 30 candidates = 4 batches + 1 retry, 10 copy calls + 3.
+  const JUDGE_VISION_TOKENS = 12_000 + 16_000 + 4_096;
+  const JUDGE_TEXT_TOKENS = 12_000 + 4_096;
+  const COPY_TOKENS = 4_000 + 1_536;
+  const EXPECTED = (JUDGE_VISION_TOKENS * 2 + JUDGE_TEXT_TOKENS) * 5 + COPY_TOKENS * 13;
+
+  it('is every pick at every batch plus the copy calls, repairs included', () => {
+    expect(highlightEstimate(INPUT, RATES).dailyTokens).toBe(EXPECTED);
+  });
+
+  it('is the same for a Free job: ClawAI pays the provider, the user still uses tokens', () => {
+    expect(highlightEstimate({ ...INPUT, planSlug: 'free' }, RATES).dailyTokens).toBe(EXPECTED);
+  });
+
+  it('grows with the clips and is a whole number', () => {
+    const one = highlightEstimate({ ...INPUT, clipCount: 1 }, RATES).dailyTokens;
+    expect(Number.isInteger(one)).toBe(true);
+    expect(one).toBeLessThan(EXPECTED);
+  });
+
+  it('sizes a call like the money sizing does (3 characters a token, 2000 a sheet)', () => {
+    expect(HIGHLIGHT_TOKEN_CHARS_PER_PROMPT_TOKEN).toBe(HIGHLIGHT_CHARS_PER_PROMPT_TOKEN);
+    expect(HIGHLIGHT_TOKEN_IMAGE_PROMPT_TOKENS).toBe(HIGHLIGHT_IMAGE_PROMPT_TOKENS);
+  });
+});
+
 describe('highlightCallMaxMicroUsd', () => {
   it('is never below the hold auth takes for the same call, so a charge stays inside it', () => {
     const dear = rate(2_999_999, 9_999_999);
@@ -197,6 +234,7 @@ describe('HighlightEstimateService', () => {
   it('returns amounts only', async () => {
     const estimate = await service(rate(1_000_000, 1_000_000)).estimate(INPUT);
     expect(Object.keys(estimate).sort()).toEqual([
+      'dailyTokens',
       'highMicroUsd',
       'lowMicroUsd',
       'renditionCount',

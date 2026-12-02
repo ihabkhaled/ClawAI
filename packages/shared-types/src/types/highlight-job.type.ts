@@ -122,6 +122,11 @@ export type HighlightEstimateResponse = {
   modelsPaidByClawAi: boolean;
   /** Hours after the job finishes in which its results can be downloaded, then they are wiped. */
   resultRetentionHours: number;
+  /**
+   * About how many of the user's daily tokens the job's judge and copy calls may use at most
+   * (ADR-257): a figure, never a price. Absent in an answer of an older server.
+   */
+  dailyTokensEstimate?: number;
 };
 
 /** `POST /highlights/jobs` (header `Idempotency-Key` required). */

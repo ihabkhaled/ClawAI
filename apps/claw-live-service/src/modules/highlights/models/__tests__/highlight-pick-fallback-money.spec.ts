@@ -25,6 +25,7 @@ import { HighlightModelCallRepository } from '../repositories/highlight-model-ca
 import { HighlightPlatformBudgetRepository } from '../repositories/highlight-platform-budget.repository';
 import { HighlightPlatformBudgetService } from '../services/highlight-platform-budget.service';
 import type { HighlightPickReplacementRecord } from '../types/highlight-fallback.types';
+import { fakeTokenMeter } from '../../tokens/__tests__/support/highlight-token-meter.fake';
 
 vi.mock('../../../../app/config/app.config', () => ({
   AppConfig: {
@@ -112,6 +113,7 @@ function build(planSlug: 'pro' | 'free'): void {
     budget,
     absorbed,
     pricing,
+    fakeTokenMeter(),
   );
   const picked = new HighlightPickedCallManager(
     calls,

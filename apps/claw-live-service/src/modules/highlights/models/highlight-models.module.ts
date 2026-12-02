@@ -57,6 +57,7 @@ import { HighlightPlatformBudgetService } from './services/highlight-platform-bu
     HighlightModelGatewayService,
     { provide: HIGHLIGHT_MODEL_GATEWAY_PORT, useExisting: HighlightModelGatewayService },
   ],
-  exports: [HIGHLIGHT_MODEL_GATEWAY_PORT],
+  // The adapter is shared with the token meter (tokens module): one client of auth-service.
+  exports: [HIGHLIGHT_MODEL_GATEWAY_PORT, HIGHLIGHT_ENTITLEMENTS_ADAPTER],
 })
 export class HighlightModelsModule {}

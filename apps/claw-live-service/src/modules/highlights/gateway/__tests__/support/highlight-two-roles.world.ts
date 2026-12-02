@@ -22,6 +22,7 @@ import {
 } from '../../../contracts/constants/highlight-tokens.constants';
 import { HighlightLeaseBoardService } from '../../../engine/services/highlight-lease-board.service';
 import { HighlightModelsModule } from '../../../models/highlight-models.module';
+import { HighlightTokensModule } from '../../../tokens/highlight-tokens.module';
 import { HighlightResearchClient } from '../../../research/clients/highlight-research.client';
 import { HighlightGatewayTransportClient } from '../../../worker/clients/highlight-gateway-transport.client';
 import { HighlightGatewayClient } from '../../../worker/clients/highlight-gateway.client';
@@ -293,6 +294,7 @@ export async function startTwoRoles(): Promise<TwoRoles> {
       ApiEdgesModule,
       HighlightBillingModule,
       HighlightModelsModule,
+      HighlightTokensModule,
       HighlightGatewayModule,
     ],
     providers: [{ provide: APP_GUARD, useClass: AuthGuard }],

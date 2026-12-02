@@ -183,6 +183,7 @@
         "HighlightSignalBucket",
         "HighlightSpendReservation",
         "HighlightStageRun",
+        "HighlightTokenHold",
         "HighlightTombstone",
         "HighlightTranscriptSegment",
         "HighlightUpload",

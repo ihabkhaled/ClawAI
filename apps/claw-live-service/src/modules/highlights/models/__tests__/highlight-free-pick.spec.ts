@@ -28,6 +28,10 @@ import { HighlightPlatformPickManager } from '../managers/highlight-platform-pic
 import { HighlightModelCallRepository } from '../repositories/highlight-model-call.repository';
 import { HighlightPlatformBudgetRepository } from '../repositories/highlight-platform-budget.repository';
 import { HighlightPlatformBudgetService } from '../services/highlight-platform-budget.service';
+import {
+  type FakeTokenMeter,
+  fakeTokenMeter,
+} from '../../tokens/__tests__/support/highlight-token-meter.fake';
 
 vi.mock('../../../../app/config/app.config', () => ({
   AppConfig: {
@@ -57,6 +61,8 @@ let dialled: Array<{ url: string; body: Record<string, unknown> }>;
 let refusal: HighlightErrorCode | null;
 let seesImages: boolean;
 let rate: HighlightModelRate;
+let tokenMeter: FakeTokenMeter;
+let rebuild: () => void;
 
 /** 10 input and 5 output tokens at 1 and 2 USD per million: 20 micro-USD. */
 const chatReply = (content: string, extra: Record<string, unknown> = {}): Response =>
@@ -96,6 +102,7 @@ const costs = (): Array<Record<string, unknown>> => harness.db.providerCosts.row
 
 beforeEach(() => {
   harness = highlightBillingHarness();
+  tokenMeter = fakeTokenMeter();
   harness.db.addJob({ planSlug: 'free', approvedMaxMicroUsd: 0n });
   config = { platformDailyBudgetMicroUsd: 20_000_000 };
   answers = [];
@@ -124,23 +131,27 @@ beforeEach(() => {
   );
   const chat = new HighlightChatGenerateClient();
   const absorbed = new HighlightAbsorbedCostManager(calls, budget);
-  const platformPicks = new HighlightPlatformPickManager(
-    calls,
-    chat,
-    admission,
-    budget,
-    absorbed,
-    pricing,
-  );
-  manager = new HighlightPickedCallManager(
-    calls,
-    chat,
-    platformPicks,
-    absorbed,
-    new HighlightPickSettlementManager(calls, chat, absorbed, harness.billing),
-    harness.billing,
-    pricing,
-  );
+  rebuild = () => {
+    const platformPicks = new HighlightPlatformPickManager(
+      calls,
+      chat,
+      admission,
+      budget,
+      absorbed,
+      pricing,
+      tokenMeter,
+    );
+    manager = new HighlightPickedCallManager(
+      calls,
+      chat,
+      platformPicks,
+      absorbed,
+      new HighlightPickSettlementManager(calls, chat, absorbed, harness.billing),
+      harness.billing,
+      pricing,
+    );
+  };
+  rebuild();
 });
 
 afterEach(() => {
@@ -451,5 +462,161 @@ describe('a paid job is billed as before', () => {
     expect(harness.db.job()['chargedMicroUsd']).toBe(9n);
     expect(harness.db.reservations.rows).toHaveLength(1);
     expect(costs()).toHaveLength(0);
+    // chat already checks and counts a billed pick's tokens: live holds nothing, so nothing is counted twice.
+    expect(tokenMeter.reserved).toHaveLength(0);
+  });
+});
+
+// ADR-257: a Free job's picks are paid by ClawAI, but the tokens are still the user's daily tokens.
+describe('a Free job uses the user’s daily tokens', () => {
+  // 'judge' + 'candidates' + the separator = 16 characters = 6 tokens, one sheet = 2000, 1000 output.
+  const ESTIMATE = 6 + 2000 + 1000;
+
+  it('holds before the call, counts the reported usage once, and nothing else', async () => {
+    let heldWhenDialled = 0;
+    answers = [
+      async () => {
+        heldWhenDialled = tokenMeter.reserved.length;
+        return chatReply('{"score": 7}', { unreportedOutputTokens: 4000 });
+      },
+    ];
+
+    await expect(manager.invoke(request())).resolves.toMatchObject({ kind: 'OK' });
+
+    expect(heldWhenDialled).toBe(1);
+    expect(tokenMeter.reserved).toEqual([
+      {
+        jobId: 'job1',
+        userId: 'user1',
+        holdKey: 'hlm:job1:model:0:batch:0:0',
+        requestId: 'hlm:job1:model:0:batch:0:0',
+        estimatedTokens: ESTIMATE,
+      },
+    ]);
+    // What the provider reported (10 in, 5 out), as chat counts a reply: hidden thinking is not added.
+    expect(tokenMeter.settled).toEqual([
+      { inputTokens: 10, outputTokens: 5, provider: 'ANTHROPIC', model: 'claude-small' },
+    ]);
+    expect(tokenMeter.released).toHaveLength(0);
+    expect(tokenMeter.counted()).toBe(15);
+    expect(harness.db.job()['chargedMicroUsd']).toBe(0n);
+  });
+
+  it('sizes the hold with a Gemini pick’s thinking room, as the money cap does', async () => {
+    answers = [chatReply('{"score": 1}')];
+    await manager.invoke(request({ provider: 'GEMINI', model: 'gemini-3.1-pro-preview' }));
+    expect(tokenMeter.reserved[0]?.estimatedTokens).toBe(ESTIMATE + 2048);
+  });
+
+  it('pauses the job on TOKENS when the window has no room, and calls nobody', async () => {
+    tokenMeter = fakeTokenMeter(100);
+    rebuild();
+
+    await expect(manager.invoke(request())).resolves.toEqual({
+      kind: HighlightModelResultKind.PAUSED,
+      reason: 'TOKENS',
+    });
+
+    expect(dialled).toHaveLength(0);
+    expect(costs()).toHaveLength(0);
+    expect(tokenMeter.counted()).toBe(0);
+    expect(harness.db.job()['chargedMicroUsd']).toBe(0n);
+  });
+
+  it('keeps the budget row out of a paused call, so the resume starts from nothing', async () => {
+    tokenMeter.answer = 'EMPTY' as never;
+    await manager.invoke(request());
+    tokenMeter.answer = 'HELD';
+    answers = [chatReply('{"score": 4}')];
+    await expect(manager.invoke(request())).resolves.toMatchObject({ kind: 'OK', replayed: false });
+    expect(costs()).toHaveLength(1);
+  });
+
+  it('retries later when the meter cannot answer: never a pause, never free', async () => {
+    tokenMeter.answer = 'UNAVAILABLE' as never;
+    await expect(manager.invoke(request())).resolves.toEqual({
+      kind: HighlightModelResultKind.TRANSIENT,
+      errorCode: HighlightErrorCode.HIGHLIGHT_BILLING_UNAVAILABLE,
+    });
+    expect(dialled).toHaveLength(0);
+  });
+
+  it('lets a busy attempt surface as the retried INVALID_STATE', async () => {
+    tokenMeter.answer = 'BUSY';
+    await expect(manager.invoke(request())).rejects.toThrow('HIGHLIGHT_INVALID_STATE');
+    expect(dialled).toHaveLength(0);
+  });
+
+  it('gives the hold back for a reply nobody can use, the repair dial included', async () => {
+    answers = [chatReply('not json'), chatReply('still not')];
+
+    await expect(manager.invoke(request())).resolves.toMatchObject({
+      kind: HighlightModelResultKind.INVALID_REPLY,
+    });
+
+    expect(tokenMeter.reserved.map((entry) => entry.holdKey)).toEqual([
+      'hlm:job1:model:0:batch:0:0',
+      'hlm:job1:model:0:batch:0:0:repair',
+    ]);
+    // Both dials hold under their own key but record under the one stored-call key.
+    expect(tokenMeter.reserved.map((entry) => entry.requestId)).toEqual([
+      'hlm:job1:model:0:batch:0:0',
+      'hlm:job1:model:0:batch:0:0',
+    ]);
+    expect(tokenMeter.settled).toHaveLength(0);
+    expect(tokenMeter.released).toHaveLength(2);
+    expect(tokenMeter.counted()).toBe(0);
+  });
+
+  it('counts only the repair when the first reply was unreadable and the second was usable', async () => {
+    answers = [
+      chatReply('not json'),
+      chatReply('{"score": 2}', { inputTokens: 20, outputTokens: 8 }),
+    ];
+
+    await expect(manager.invoke(request())).resolves.toMatchObject({ kind: 'OK' });
+
+    expect(tokenMeter.released).toHaveLength(1);
+    expect(tokenMeter.settled).toEqual([
+      { inputTokens: 20, outputTokens: 8, provider: 'ANTHROPIC', model: 'claude-small' },
+    ]);
+    expect(tokenMeter.counted()).toBe(28);
+  });
+
+  it.each([
+    ['a provider failure', () => chatError(502, 'CLOUD_PROVIDER_ERROR')],
+    ['a refusal of the pick', () => chatError(404, 'PROVIDER_MODEL_UNAVAILABLE')],
+    ['an empty answer', () => chatError(400, 'CLOUD_PROVIDER_EMPTY_RESPONSE')],
+    ['a broken connection', () => new Error('timeout')],
+  ])('counts nothing for %s', async (_label, answer) => {
+    answers = [answer(), answer()];
+    await manager.invoke(request());
+    expect(tokenMeter.settled).toHaveLength(0);
+    expect(tokenMeter.counted()).toBe(0);
+    expect(tokenMeter.released.length).toBe(tokenMeter.reserved.length);
+  });
+
+  it('gives the hold back when the Free budget stops the call', async () => {
+    config['platformFreeDailyBudgetMicroUsd'] = 100;
+    await manager.invoke(request());
+    expect(dialled).toHaveLength(0);
+    expect(tokenMeter.reserved).toHaveLength(1);
+    expect(tokenMeter.released).toHaveLength(1);
+    expect(tokenMeter.counted()).toBe(0);
+  });
+
+  it('holds nothing for a replay of an answered call', async () => {
+    answers = [chatReply('{"score": 7}')];
+    await manager.invoke(request());
+    await manager.invoke(request());
+    expect(tokenMeter.reserved).toHaveLength(1);
+    expect(tokenMeter.settled).toHaveLength(1);
+    expect(tokenMeter.counted()).toBe(15);
+  });
+
+  it('holds nothing for a pick that is refused before any call', async () => {
+    refusal = HighlightErrorCode.HIGHLIGHT_MODEL_NOT_ALLOWED;
+    await manager.invoke(request());
+    expect(tokenMeter.reserved).toHaveLength(0);
   });
 });

@@ -31,6 +31,7 @@ import {
   HIGHLIGHT_PUBLICATION_PORT,
   HIGHLIGHT_SOURCE_PROBE_PORT,
   HIGHLIGHT_STAGE_REGISTRY,
+  HIGHLIGHT_TOKEN_METER_PORT,
 } from '../../../contracts/constants/highlight-tokens.constants';
 import type { HighlightPolicyPort } from '../../../contracts/ports/highlight-policy.port';
 import { HighlightPolicyModule } from '../../../policy/highlight-policy.module';
@@ -97,6 +98,10 @@ export class HighlightWorld {
   /** What each user's plan says about Highlights; a user not listed is ENABLED. */
   readonly planStates = new Map<string, FeatureAccessState>();
   readonly withoutPermission = new Set<string>([NOBODY]);
+  /** The token windows auth reports per user; a user not listed answers none (ADR-257). */
+  readonly quotas = new Map<string, unknown>();
+  /** The token meter's one call the control routes make: giving back a deleted job's holds. */
+  readonly tokenMeter = { releaseForJob: vi.fn((): Promise<number> => Promise.resolve(0)) };
   readonly entitlements: { getEntitlements: Mock<(userId: string) => Promise<unknown>> } = {
     getEntitlements: vi.fn((userId: string): Promise<unknown> => {
       const slug = this.plans.get(userId) ?? null;
@@ -105,6 +110,7 @@ export class HighlightWorld {
         permissions: this.withoutPermission.has(userId) ? [] : [Permission.HIGHLIGHTS_USE],
         plan: slug === null ? null : { slug },
         featureAccess: { HIGHLIGHTS: this.planStates.get(userId) ?? FeatureAccessState.ENABLED },
+        ...(this.quotas.has(userId) ? { quota: this.quotas.get(userId) } : {}),
       });
     }),
   };
@@ -167,6 +173,7 @@ export class HighlightWorld {
       { provide: HIGHLIGHT_MEDIA_WORKSPACE_PORT, useValue: this.ports.workspace },
       { provide: HIGHLIGHT_EVENT_PORT, useValue: this.ports.events },
       { provide: HIGHLIGHT_STAGE_REGISTRY, useValue: this.ports.registry },
+      { provide: HIGHLIGHT_TOKEN_METER_PORT, useValue: this.tokenMeter },
     ];
   }
 

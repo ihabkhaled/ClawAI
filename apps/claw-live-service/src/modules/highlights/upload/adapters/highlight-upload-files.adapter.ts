@@ -31,6 +31,10 @@ export class HighlightUploadFilesAdapter {
 
   /** Writes all of `data` at `offset`. The file must exist (it is never created here). */
   async writeAt(path: string, offset: number, data: Buffer): Promise<void> {
+    // Proven a Buffer here too, with the guards CodeQL recognises, before any `.length` read.
+    if (Array.isArray(data) || typeof data === 'string' || !(data instanceof Buffer)) {
+      throw new TypeError('A chunk must be a Buffer');
+    }
     const handle = await open(path, constants.O_RDWR | HIGHLIGHT_UPLOAD_NO_LINKS);
     try {
       let written = 0;

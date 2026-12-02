@@ -336,6 +336,7 @@
         "HighlightSignalBucket",
         "HighlightSpendReservation",
         "HighlightStageRun",
+        "HighlightTokenHold",
         "HighlightTombstone",
         "HighlightTranscriptSegment",
         "HighlightUpload",
@@ -363,7 +364,7 @@
         "LiveUsageMonth",
         "LiveViewerSession"
       ],
-      "testFiles": 244,
+      "testFiles": 249,
       "testRunner": "vitest"
     },
     {

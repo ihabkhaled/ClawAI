@@ -494,7 +494,7 @@ input, else 422.
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `HIGHLIGHT_STUDIO` | Fixed price (`fixedCostMicroUsd`): 12,000 micro-USD a source minute, 30,000 a rendition (policy). In auth `FIXED_PRICE_SURFACES`. Ledger labels `CLAW_HIGHLIGHTS`/`highlight-studio`        |
 | Analyzed share     | An analysis block's whole price is held; only the viewed share is settled, rounded down (union of the viewed sheets over the block's real length). Failed and unscanned parts are free      |
-| Meter outage       | `HIGHLIGHT_BILLING_UNAVAILABLE` (503, retried), never a pause and never free work. A chat quota refusal pauses the job with `CREDITS`                                                       |
+| Meter outage       | `HIGHLIGHT_BILLING_UNAVAILABLE` (503, retried), never a pause and never free work. A chat quota refusal (`QUOTA_*`) pauses the job with `TOKENS` (ADR-257), the wallet with `CREDITS`       |
 | `HIGHLIGHT_MODELS` | A paid job's picks, token PAYG through chat `internal/chat/generate` (plan-gated there, `requestId` required, `images[]` allowed). A Free job's picks never go there (next section)         |
 | No double charge   | auth reuses only an OPEN hold. `highlight_usage_charges` (unique key) is read before a hold and written before finalize; a picked reply is stored in `highlight_model_calls`                |
 | Spend cap          | `charged + open rows + next <= approved`, under a lock on the job row. Table `highlight_spend_reservations`, migration `20261129220000_highlight_spend_reservations`                        |
@@ -564,6 +564,43 @@ is unchanged. A job's rows in this table are the whole story of a job that was j
 Known limits: chat's account-exhaustion breaker (Redis) is readable only from chat's admin route, so live uses
 connector-service's health snapshot (DOWN connectors) and the failure it just saw; an open breaker answers
 `PROVIDER_CREDIT_EXHAUSTED` at once and the next candidate is tried. No frontend string says "replaced X" yet.
+
+### Highlight jobs use the daily token allowance ([ADR-257](../13-adr/adr-257-highlight-jobs-use-the-daily-token-allowance.md), 2026-12-02)
+
+A job uses the user's daily token allowance on every plan; a user can have jobs left in the month and still be stopped
+because the day's tokens are used. The counter is auth-service's quota window, the one chat records on. Live adds no
+counter.
+
+| Part                | Rule                                                                                                                                                                                                                                           |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which tokens count  | The user's judge and copy picks only, as chat counts a reply: provider-reported input plus output, hidden thinking not added, a missing report 0. Platform calls (research, sheets, speech) never. Unusable or failed replies never            |
+| A billed job (paid) | Unchanged: chat (`HIGHLIGHT_MODELS` is a plan-gated surface) checks the tightest window before the call and counts at CHARGE of a usable reply. Live adds nothing, so nothing is counted twice; the wallet charge is as before                 |
+| A Free job          | Live holds the call's largest size before each dial (`highlights/tokens`, `HIGHLIGHT_TOKEN_METER_PORT`, API role only), settles to the reported usage once the reply is recorded and usable, releases it otherwise                             |
+| Start gate          | `POST /highlights/estimates` and `POST /highlights/jobs` answer 409 `HIGHLIGHT_DAILY_TOKENS_EXHAUSTED` when the tightest enforced window has under 64 tokens. Admin and unlimited plans never; an answer without quota figures does not refuse |
+| Mid-job             | An empty window pauses the job with `TOKENS` (status `PAUSED_CREDITS`). Everything finished is kept, the monthly count and the approval are unchanged. `CREDITS` is the wallet only                                                            |
+| Resume              | A `TOKENS` pause resumes only with room in the window (else the same 409); other reasons are not held back. The frontend resumes without asking for an amount                                                                                  |
+| Estimate            | `dailyTokensEstimate` (optional): about the most daily tokens the picks' calls use, with repairs, for every plan. A figure, never a price                                                                                                      |
+| Ledger              | `highlight_token_holds` (migration `20261202130000`, additive, no foreign key, no worker grant): one row per attempt id (`<id>`, `:repair`, `:f1`, `:f2`). `PENDING` to `OPEN` to `SETTLING` to `SETTLED`, or `RELEASED`                       |
+
+Auth's `reserve`, `finalize` and `release` carry no idempotency key, so the row is written BEFORE each call and only the
+holder that wins a conditional update calls auth: a call whose answer is lost is made at most once (an estimate may stay
+counted until the window resets, never counted twice, never free). The sweep (60 s, `api` and `all`) settles an abandoned
+`OPEN` hold from the stored call record or gives it back, and does the same for a job that is gone or stopped. Deleting a
+job gives its open holds back at once. `SELECT state, held_tokens, input_tokens, output_tokens FROM highlight_token_holds
+WHERE job_id = …` is the whole story of one job's tokens.
+
+| Log line                                                | Meaning and action                                                                                                      |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `the token allowance has no room jobId=…`               | A Free hold was refused: the job paused on `TOKENS`. Normal at the end of a user's day                                  |
+| `token windows unreadable` / `token hold not confirmed` | Auth could not answer: the call was not made and is retried (`HIGHLIGHT_BILLING_UNAVAILABLE`). Many: check auth-service |
+| `token usage not confirmed holdId=…`                    | Auth did not confirm a settlement; not repeated. The hold's estimate stays counted until the window resets              |
+| `settled an abandoned token hold`                       | The sweep counted a hold from its record after a crash. Normal after a deploy                                           |
+
+Known limits: only the Free path is atomic on the day window (auth's `reserve`); a billed pick keeps chat's check, then
+count, so two billed jobs of one user can pass the same last room. Auth's `reserve` moves the week and month windows without
+checking them (live reads them first). A Free hold is sized at the call's largest, so a user with less room than that
+pauses early. Deploy: the migration first or with `live-service` (one image, both roles), then the frontend; chat and auth
+are unchanged.
 
 ### YouTube upload (work package 9, 2026-11-29, tests only, never run against Google)
 
@@ -979,10 +1016,11 @@ was above the wallet debit, and the pick list showed models the estimate would r
 
 **Free: ClawAI pays the picks.** A job whose pinned plan is `free` (`isHighlightPlatformPaidPlan`) sends judge and
 copy calls to `HighlightPlatformPickManager`, which asks chat's internal generate with `platformPaid: true`: no wallet
-hold, no daily token quota read or counted, nothing added to `charged_micro_usd`, and **any provider the Free plan
+hold, no daily token quota read or counted **by chat** (live holds and counts the user's daily tokens itself, ADR-257,
+section "Highlight jobs use the daily token allowance"), nothing added to `charged_micro_usd`, and **any provider the Free plan
 allows** (chat re-checks the pick on every call). Free picks are capped at `minPickedModels` (3). Before each dial the
 pick is re-admitted (plan, exposure, own price, vision) and its maximum is reserved against the Free daily cap. No
-failure pauses the job. Each dial writes a `highlight_provider_costs` row (`pick:<requestId>#<uuid>`), priced by
+failure pauses the job except an empty token window (`TOKENS`). Each dial writes a `highlight_provider_costs` row (`pick:<requestId>#<uuid>`), priced by
 live-service from the reported tokens (chat names no cost); the replay record stores `charged 0` (chat keeps no replay
 for these calls). The estimate asks a Free user for nothing.
 

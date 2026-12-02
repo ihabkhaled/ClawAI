@@ -120,13 +120,13 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
   - `reserveModelSpend` is on `ChargePort`; the model gateway sees billing only through the contract ports
     `HighlightModelSpendPort` and `HighlightCallPricingPort`. A meter that cannot answer is
     `HIGHLIGHT_BILLING_UNAVAILABLE` (503, retried), never `HIGHLIGHT_CAPACITY` and never a pause. A chat `QUOTA_*`
-    refusal pauses the job with `CREDITS` (there is no separate quota reason).
+    refusal pauses the job with `TOKENS` ([ADR-257](../../docs/13-adr/adr-257-highlight-jobs-use-the-daily-token-allowance.md)); `CREDITS` is the wallet only.
   - `withFixedCharge(charge, work, dueFor)` reserves and holds the whole price and settles what `dueFor` says is due for
     the work, never more than the hold. auth finalizes `min(stated, held)`.
   - **Free: ClawAI pays the picks (owner 2026-11-30).** The job's pinned plan decides
-    (`isHighlightPlatformPaidPlan`): `HighlightPlatformPickManager` calls chat with `platformPaid: true` (no wallet, no
-    token quota), re-admits the pick on every call, stops at the daily budget and at 3 dials per
-    request id, records `highlight_provider_costs` (`pick:<id>#…`) and **never pauses** and never touches
+    (`isHighlightPlatformPaidPlan`): `HighlightPlatformPickManager` calls chat with `platformPaid: true` (no wallet; chat
+    reads and counts no token quota, live does it, ADR-257), re-admits the pick on every call, stops at the daily budget and at 3 dials per
+    request id, records `highlight_provider_costs` (`pick:<id>#…`), **pauses only on an empty token window (`TOKENS`)** and never touches
     `charged_micro_usd`. Free picks may be any provider the Free plan allows (admission: exposure, own published price,
     plan and cost class; chat re-checks); Free picks are capped at `minPickedModels`; the estimate shows Free nothing.
     Keep paid billing on the chat path.
@@ -154,6 +154,20 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
     failure code that means "the pick failed" goes into `HIGHLIGHT_CHAT_PICK_FAULT_CODES` and
     `models/__tests__/highlight-pick-fault.spec.ts`; the chain proof is
     `selection/__tests__/highlight-pick-fallback-chain.spec.ts`.
+  - **Highlight jobs use the user's daily token allowance ([ADR-257](../../docs/13-adr/adr-257-highlight-jobs-use-the-daily-token-allowance.md), 2026-12-02).**
+    The counter is auth's quota window and live adds none. The rule is chat's: the user's judge and copy picks count
+    the provider-reported input plus output, usable replies only (an unusable one counts 0), hidden thinking not added;
+    platform calls (research, sheets, speech) never. A **billed** pick is checked and counted by chat (`HIGHLIGHT_MODELS` is
+    a plan-gated surface, counted at CHARGE): live adds nothing there or it counts twice. A **Free** pick goes through
+    `HIGHLIGHT_TOKEN_METER_PORT` (`highlights/tokens`, API role only): hold the call's largest size before each dial
+    (auth `reserve`, atomic on the day), `settle` (auth `finalize`) once the reply is recorded and usable, `release`
+    otherwise. Auth's three calls have no idempotency key, so `highlight_token_holds` (one row per attempt id, no foreign
+    key, no worker grant) is written BEFORE each call and only the winner of a conditional update calls auth: at most once,
+    never twice, never free. A meter that cannot answer is `HIGHLIGHT_BILLING_UNAVAILABLE`, never a pause. An empty
+    window pauses with `TOKENS`; a new job on an empty window and a resume of a `TOKENS` pause answer 409
+    `HIGHLIGHT_DAILY_TOKENS_EXHAUSTED` (administrators and unlimited plans never; `highlightTokenGateError`). The estimate
+    carries `dailyTokensEstimate`. A sweep (60 s) settles or gives back abandoned holds; deleting a job gives its holds
+    back. Never hold for a billed pick, never add a counter, never bill hidden thinking.
   - **An unusable reply is never charged to the user ([ADR-250](../../docs/13-adr/adr-250-unusable-model-replies-are-the-platforms-cost.md)).**
     Billed picks send chat `settlement: "CALLER"`: chat holds and charges nothing. Usable: record with
     `pending_settlement` FIRST, then `generate/settle` CHARGE, then settle the job reservation

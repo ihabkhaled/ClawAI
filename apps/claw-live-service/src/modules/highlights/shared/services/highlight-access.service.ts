@@ -72,6 +72,7 @@ export class HighlightAccessService {
       planSlug,
       plan: this.policy.planPolicy(active.config, planSlug),
       isAdmin: found.isAdmin,
+      tokenQuota: found.quota ?? null,
       decision: resolveEntitlementFeatureAccess(
         found,
         ProductFeature.HIGHLIGHTS,

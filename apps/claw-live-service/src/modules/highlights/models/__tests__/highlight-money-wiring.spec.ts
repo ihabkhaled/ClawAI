@@ -11,7 +11,9 @@ import {
   HIGHLIGHT_ESTIMATE_PORT,
   HIGHLIGHT_MODEL_GATEWAY_PORT,
   HIGHLIGHT_POLICY_PORT,
+  HIGHLIGHT_TOKEN_METER_PORT,
 } from '../../contracts/constants/highlight-tokens.constants';
+import { HighlightTokensModule } from '../../tokens/highlight-tokens.module';
 import { HighlightModelsModule } from '../highlight-models.module';
 
 const role = vi.hoisted(() => ({ value: 'api' }));
@@ -39,13 +41,19 @@ class FakePrismaModule {}
 describe('billing and models wiring', () => {
   it('Nest resolves every provider and exports the three contract ports', async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [FakePrismaModule, HighlightBillingModule, HighlightModelsModule],
+      imports: [
+        FakePrismaModule,
+        HighlightBillingModule,
+        HighlightModelsModule,
+        HighlightTokensModule,
+      ],
     }).compile();
     await moduleRef.init();
     for (const token of [
       HIGHLIGHT_CHARGE_PORT,
       HIGHLIGHT_ESTIMATE_PORT,
       HIGHLIGHT_MODEL_GATEWAY_PORT,
+      HIGHLIGHT_TOKEN_METER_PORT,
     ]) {
       expect(moduleRef.get<object>(token)).toBeDefined();
     }

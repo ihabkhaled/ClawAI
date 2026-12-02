@@ -407,6 +407,11 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     // ADR-255: which models replaced a failed pick is the API's alone to write and read.
     'SELECT * FROM highlight_pick_replacements',
     "INSERT INTO highlight_pick_replacements (id, job_id, position, sequence, provider, model, replaced_provider, replaced_model, reason_code, source) VALUES ('x', 'y', 0, 1, 'p', 'm', 'p', 'n', 'c', 'CATALOG')",
+    // ADR-257: the user's token holds are the API's alone, as the money is.
+    'SELECT * FROM highlight_token_holds',
+    "INSERT INTO highlight_token_holds (id, job_id, user_id, hold_key, request_id, generation, estimated_tokens, updated_at) VALUES ('x', 'y', 'z', 'k', 'r', 0, 1, now())",
+    "UPDATE highlight_token_holds SET state = 'RELEASED'",
+    'DELETE FROM highlight_token_holds',
     // Who a job belongs to, what it may spend, what it costs and which models it uses.
     "UPDATE highlight_jobs SET user_id = 'victim'",
     'UPDATE highlight_jobs SET approved_max_micro_usd = 999999999999',

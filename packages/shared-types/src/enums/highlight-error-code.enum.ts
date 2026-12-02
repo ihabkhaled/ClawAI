@@ -19,6 +19,11 @@ export enum HighlightErrorCode {
   HIGHLIGHT_CAPACITY = 'HIGHLIGHT_CAPACITY',
   /** The credit meter could not answer: nothing was held or charged, and the work is retried. */
   HIGHLIGHT_BILLING_UNAVAILABLE = 'HIGHLIGHT_BILLING_UNAVAILABLE',
+  /**
+   * The user's daily token allowance has no room: a new job cannot start and a job paused on
+   * `TOKENS` cannot resume until the window resets or the plan changes (409, ADR-257).
+   */
+  HIGHLIGHT_DAILY_TOKENS_EXHAUSTED = 'HIGHLIGHT_DAILY_TOKENS_EXHAUSTED',
   HIGHLIGHT_CONCURRENCY_LIMIT = 'HIGHLIGHT_CONCURRENCY_LIMIT',
   HIGHLIGHT_DAILY_JOB_LIMIT = 'HIGHLIGHT_DAILY_JOB_LIMIT',
   /** Too many source checks in one UTC day (`POST /highlights/sources/probe`). */
