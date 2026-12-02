@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PublicLaunchPage } from '@/components/marketing/shared/public-launch-page';
@@ -100,6 +100,75 @@ describe('PublicLaunchPage', () => {
     render(await PublicLaunchPage({ slug: PublicLaunchPageSlug.SECURITY_AND_PRIVACY }));
 
     expect(screen.getByTestId('marketing-ad-unit')).toHaveAttribute('data-slot', '2345678901');
+  });
+
+  describe('the privacy page YouTube section', () => {
+    afterEach(() => {
+      requestLocale.value = 'en';
+    });
+
+    it('still renders the privacy page with one h1 and five sections, the new one last', async () => {
+      render(await PublicLaunchPage({ slug: PublicLaunchPageSlug.PRIVACY }));
+
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+      expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(5);
+      const headings = screen.getAllByRole('heading', { level: 2 });
+      expect(headings.at(-1)).toHaveTextContent('YouTube and Google sign-in');
+      expect(screen.getByText(/2026-12-02/)).toBeInTheDocument();
+      // The on-this-page navigation reaches the new section.
+      expect(
+        within(screen.getByRole('navigation', { name: 'On this page' })).getByRole('link', {
+          name: 'YouTube and Google sign-in',
+        }),
+      ).toHaveAttribute('href', '#youtube');
+    });
+
+    it('names YouTube API Services and shows the three links as real anchors with rel noopener', async () => {
+      render(await PublicLaunchPage({ slug: PublicLaunchPageSlug.PRIVACY }));
+
+      const section = screen.getByRole('region', { name: 'YouTube and Google sign-in' });
+      expect(within(section).getByText(/ClawAI uses YouTube API Services/)).toBeInTheDocument();
+      const expected: readonly (readonly [string, string])[] = [
+        ['YouTube Terms of Service', 'https://www.youtube.com/t/terms'],
+        ['Google Privacy Policy', 'https://policies.google.com/privacy'],
+        [
+          'Manage access in your Google account',
+          'https://security.google.com/settings/security/permissions',
+        ],
+      ];
+      for (const [name, href] of expected) {
+        const link = within(section).getByRole('link', { name });
+        expect(link).toHaveAttribute('href', href);
+        expect(link).toHaveAttribute('target', '_blank');
+        expect(link.getAttribute('rel')).toContain('noopener');
+      }
+      expect(within(section).getByText(/youtube\.readonly/)).toBeInTheDocument();
+      expect(within(section).getByText(/youtube\.upload/)).toBeInTheDocument();
+      expect(within(section).getAllByRole('listitem').length).toBeGreaterThanOrEqual(7);
+    });
+
+    it('renders the section in Arabic with the same three links', async () => {
+      requestLocale.value = 'ar';
+      render(await PublicLaunchPage({ slug: PublicLaunchPageSlug.PRIVACY }));
+
+      const section = screen.getByRole('region', { name: 'YouTube وتسجيل الدخول عبر Google' });
+      expect(within(section).getByText(/YouTube API Services/)).toBeInTheDocument();
+      const hrefs = within(section)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href'));
+      expect(hrefs).toEqual([
+        'https://www.youtube.com/t/terms',
+        'https://policies.google.com/privacy',
+        'https://security.google.com/settings/security/permissions',
+      ]);
+    });
+
+    it('adds no link or list to the other launch pages', async () => {
+      render(await PublicLaunchPage({ slug: PublicLaunchPageSlug.TERMS }));
+
+      expect(screen.queryByRole('link', { name: 'YouTube Terms of Service' })).toBeNull();
+      expect(screen.queryByRole('region', { name: 'YouTube and Google sign-in' })).toBeNull();
+    });
   });
 
   describe('company details and commerce policies', () => {

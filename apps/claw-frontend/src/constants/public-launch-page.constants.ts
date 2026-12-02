@@ -3,12 +3,17 @@ import { PublicLaunchPageSlug } from '@/enums/public-launch-page-slug.enum';
 
 export const PUBLIC_LAUNCH_EFFECTIVE_DATE = '2026-07-27';
 
+/** When the privacy notice gained its YouTube and Google sign-in section. */
+export const PUBLIC_PRIVACY_YOUTUBE_SECTION_DATE = '2026-12-02';
+
 /** Pages whose effective date is not the launch date, because they were published later. */
 export const PUBLIC_LAUNCH_EFFECTIVE_DATE_BY_SLUG: Readonly<
   Partial<Record<PublicLaunchPageSlug, string>>
 > = {
   [PublicLaunchPageSlug.DELIVERY_SHIPPING]: PUBLIC_COMMERCE_POLICY_EFFECTIVE_DATE,
   [PublicLaunchPageSlug.REFUND_CANCELLATION]: PUBLIC_COMMERCE_POLICY_EFFECTIVE_DATE,
+  // The YouTube and Google sign-in section was added to the privacy notice on this date.
+  [PublicLaunchPageSlug.PRIVACY]: PUBLIC_PRIVACY_YOUTUBE_SECTION_DATE,
 };
 
 export const LEGAL_PUBLIC_LAUNCH_SLUGS: ReadonlySet<PublicLaunchPageSlug> = new Set([

@@ -1751,3 +1751,12 @@ row. Entry: `DeepResearchComposerLink` in `composer-research-panel.tsx`, drawn o
 it and `useCanOpenRoute` allows it (composer specs mock the link). Poll only while a job is active. The start form
 must show who pays and needs the consent box. "Use in a new chat" creates a thread, then attaches the job to it.
 The admin card lives on `/research/governance`; Free is never offered. Copy: `lib/i18n/locales/deep-research/`.
+
+## The privacy page ends with a YouTube and Google sign-in section (2026-12-02)
+
+Google's OAuth review reads `/privacy`. Its fifth section (`youtube`, copy in `constants/public-launch-content/youtube-privacy-section.constants.ts`,
+13 languages) must stay true to `apps/claw-live-service`'s YouTube connection: both scopes, what is stored, the 30-day rule,
+what Disconnect removes. Say only that, never how the service runs, and never the optional download permission. Keep the
+literals `YouTube API Services`, `youtube.readonly`, `youtube.upload` and `30` in every language and the three Google links
+as real anchors (`PublicLaunchSectionExtras`, rel noopener); `public-launch-youtube-privacy-section.test.ts` guards them.
+Doc: `docs/05-frontend/seo-content-architecture.md`.

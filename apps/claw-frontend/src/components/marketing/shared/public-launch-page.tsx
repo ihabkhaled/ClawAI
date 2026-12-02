@@ -8,6 +8,7 @@ import { EditorialPageShell } from '@/components/marketing/shared/editorial-page
 import { EditorialSectionNav } from '@/components/marketing/shared/editorial-section-nav';
 import { EvidenceNote } from '@/components/marketing/shared/evidence-note';
 import { MarketingSceneGallery } from '@/components/marketing/shared/marketing-scene-gallery';
+import { PublicLaunchSectionExtras } from '@/components/marketing/shared/public-launch-section-extras';
 import { RoutingRail } from '@/components/marketing/shared/routing-rail';
 import { LOCALE_REQUEST_HEADER } from '@/constants/locale-routing.constants';
 import {
@@ -139,6 +140,7 @@ export async function PublicLaunchPage({
                 <p className="text-muted-foreground mt-4 max-w-3xl text-base leading-8">
                   {section.body}
                 </p>
+                <PublicLaunchSectionExtras items={section.items} links={section.links} />
               </div>
             </section>
           ))}

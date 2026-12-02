@@ -34,11 +34,13 @@ describe('public launch page content', () => {
       for (const slug of LAUNCH_SLUGS) {
         const page = localePages[slug];
         expect(page.eyebrow.trim().length).toBeGreaterThan(0);
-        expect(page.sections).toHaveLength(4);
+        // Four core sections; the privacy page also carries its YouTube and Google sign-in section.
+        const expectedSections = slug === 'privacy' ? 5 : 4;
+        expect(page.sections).toHaveLength(expectedSections);
         // Dense scripts (zh, ja, …) say the same in far fewer characters: same floor as the commerce check.
         const minimum = DENSE_SCRIPT_LOCALES.has(locale) ? 60 : 120;
         expect(page.sections.every((section) => section.body.length > minimum)).toBe(true);
-        expect(new Set(page.sections.map((section) => section.id)).size).toBe(4);
+        expect(new Set(page.sections.map((section) => section.id)).size).toBe(expectedSections);
       }
     }
   });

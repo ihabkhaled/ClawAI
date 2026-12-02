@@ -18,7 +18,7 @@
     ".ai/manifests/rabbitmq-events.json": "6233ea41",
     ".ai/manifests/repository.json": "b9bdabc9",
     ".ai/manifests/services.json": "63857e62",
-    ".ai/manifests/tests.json": "eab75b22",
+    ".ai/manifests/tests.json": "0e796e40",
     ".ai/manifests/workspace-dependency-graph.json": "e39c7923",
     ".ai/manifests/workspaces.json": "07145b70",
     ".ai/packs/README.md": "2e64753b",

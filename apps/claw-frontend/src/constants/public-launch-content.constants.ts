@@ -55,6 +55,7 @@ import {
   TH_PUBLIC_LAUNCH_LABELS,
   TH_PUBLIC_LAUNCH_PAGES,
 } from './public-launch-content/th.constants';
+import { YOUTUBE_PRIVACY_SECTION_BY_LOCALE } from './public-launch-content/youtube-privacy-section.constants';
 import {
   ZH_PUBLIC_LAUNCH_LABELS,
   ZH_PUBLIC_LAUNCH_PAGES,
@@ -99,14 +100,21 @@ const EXTRA_LABELS_BY_LOCALE: Record<Locale, ExtraLabels> = {
 // Every launch page (about, pricing, models, security, legal) ships its own
 // translation per locale; the commerce policies (delivery, refund) and the
 // page chrome come from the commerce-policy dictionary.
-export const PUBLIC_LAUNCH_CONTENT_BY_LOCALE = Object.fromEntries(
-  Object.values(Locale).map((locale) => [
-    locale,
-    {
-      ...CORE_PAGES_BY_LOCALE[locale],
-      ...PUBLIC_COMMERCE_POLICY_CONTENT_BY_LOCALE[locale].pages,
+function buildLaunchPages(locale: Locale): PublicLaunchPageDictionary {
+  const core = CORE_PAGES_BY_LOCALE[locale];
+  return {
+    ...core,
+    // The privacy page ends with its YouTube and Google sign-in section (Google's OAuth review reads it).
+    privacy: {
+      ...core.privacy,
+      sections: [...core.privacy.sections, YOUTUBE_PRIVACY_SECTION_BY_LOCALE[locale]],
     },
-  ]),
+    ...PUBLIC_COMMERCE_POLICY_CONTENT_BY_LOCALE[locale].pages,
+  };
+}
+
+export const PUBLIC_LAUNCH_CONTENT_BY_LOCALE = Object.fromEntries(
+  Object.values(Locale).map((locale) => [locale, buildLaunchPages(locale)]),
 ) as Record<Locale, PublicLaunchPageDictionary>;
 
 export const PUBLIC_LAUNCH_LABELS_BY_LOCALE = Object.fromEntries(

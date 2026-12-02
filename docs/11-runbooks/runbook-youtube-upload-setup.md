@@ -9,12 +9,12 @@ Google's console pages and rules change. The Google facts below were read from G
 
 ## Before you start
 
-| Check                         | How                                                                                                                                                  |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The public site is used       | Google refuses a redirect address on `claw.local` (the host must have a public suffix), so the real test runs on `https://claw-ai.co`.               |
-| The server can store a secret | Open the admin screen (step 6). If it says "The server has no encryption key", `ENCRYPTION_KEY` is missing for `live-service`.                       |
-| The address is right          | The admin screen shows the redirect address, built from `CLAW_HOSTNAME`. On production it must read exactly the line in step 5.                      |
-| Privacy policy                | **Not done:** the public `/privacy` page does not mention YouTube. Google's review needs it to (see "Before Google's review"). Fix it before step 9. |
+| Check                         | How                                                                                                                                                       |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The public site is used       | Google refuses a redirect address on `claw.local` (the host must have a public suffix), so the real test runs on `https://claw-ai.co`.                    |
+| The server can store a secret | Open the admin screen (step 6). If it says "The server has no encryption key", `ENCRYPTION_KEY` is missing for `live-service`.                            |
+| The address is right          | The admin screen shows the redirect address, built from `CLAW_HOSTNAME`. On production it must read exactly the line in step 5.                           |
+| Privacy policy                | Done (2026-12-02): the public `/privacy` page has a "YouTube and Google sign-in" section in 13 languages (see "Before Google's review"). Deploy it first. |
 
 ## In the Google Cloud console (console.cloud.google.com)
 
@@ -91,7 +91,10 @@ Needed to remove the warning and the 100-user limit. Not needed for your own tes
    [YouTube Terms of Service](https://www.youtube.com/t/terms) and the
    [Google Privacy Policy](https://policies.google.com/privacy), say what is stored (channel id and name, an encrypted
    token, uploaded video ids and their visibility, refreshed or deleted within 30 days) and how to remove access (in
-   ClawAI, or at the Google permissions page above). **Not written yet.**
+   ClawAI, or at the Google permissions page above). **Written 2026-12-02**, in all 13 languages, as the last section
+   of `/privacy` (`youtube-privacy-section.constants.ts`; see
+   [seo-content-architecture](../05-frontend/seo-content-architecture.md)). It reaches `claw-ai.co` only after the next
+   deploy: open `https://claw-ai.co/privacy` and check it before you submit.
 2. Verify the domain `claw-ai.co` in Google Search Console with an account that owns the project.
 3. Publish the app, then **Verification centre**: justify both scopes.
    - `youtube.upload`: uploads a clip the user chose, to the user's own channel.

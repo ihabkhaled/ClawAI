@@ -1,20 +1,32 @@
 import type { PublicLaunchPageSlug } from '@/enums/public-launch-page-slug.enum';
 import type { PublicPageSeoCopy } from '@/types/content-registry.types';
 
+/** One labelled point inside a section, shown as a list item. */
+export type PublicLaunchSectionItem = {
+  label: string;
+  text: string;
+};
+
+/** A real anchor to another site, opened with rel noopener. */
+export type PublicLaunchSectionLink = {
+  label: string;
+  href: string;
+};
+
 export type PublicLaunchSection = {
   id: string;
   title: string;
   body: string;
+  /** Optional list under the body. */
+  items?: readonly PublicLaunchSectionItem[];
+  /** Optional links under the body and the list. */
+  links?: readonly PublicLaunchSectionLink[];
 };
 
 export type PublicLaunchPageContent = {
   eyebrow: string;
-  sections: readonly [
-    PublicLaunchSection,
-    PublicLaunchSection,
-    PublicLaunchSection,
-    PublicLaunchSection,
-  ];
+  /** Four core sections; the privacy page appends its YouTube section as a fifth. */
+  sections: readonly PublicLaunchSection[];
   evidence: string;
 };
 
@@ -100,6 +112,11 @@ export type CompanyContactCardProps = {
   phoneLabel: string;
   addressLabel: string;
   note: string;
+};
+
+export type PublicLaunchSectionExtrasProps = {
+  items?: readonly PublicLaunchSectionItem[];
+  links?: readonly PublicLaunchSectionLink[];
 };
 
 export type PublicLaunchPageProps = {

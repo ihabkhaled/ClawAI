@@ -944,3 +944,36 @@ Owner order: the public site always exposes Contact (email, optional phone), the
 - **Copy:** the two new policies, the contact/footer/pricing labels and their SEO text are translated in all 13 locales (`public-commerce-policy-content/<locale>.constants.ts`). The older legal bodies (privacy, terms, cookies, acceptable use) are still English in every locale: open item.
 - **Footer:** a "Company & legal" column links all eight pages plus the address and email. JSON-LD Organization carries email, address and ContactPoint.
 - **Policy terms** (owner decision): digital delivery only; cancel anytime, access until the paid period ends, no refund of the used period, refunds only for billing errors or by law. Open: unspent purchased PAYG credit is refundable per `docs/business/credit-refund-and-reversal.md`, which the policy does not yet mention.
+
+## The privacy page's YouTube and Google sign-in section (2026-12-02)
+
+Google's OAuth review for Highlight Studio's YouTube upload reads `https://claw-ai.co/privacy`
+([runbook](../11-runbooks/runbook-youtube-upload-setup.md)), so the page now ends with a fifth section, id `youtube`,
+"YouTube and Google sign-in", in all 13 languages.
+
+- **Where:** `src/constants/public-launch-content/youtube-privacy-section.constants.ts` (one record per locale), appended
+  to the privacy page by `buildLaunchPages` in `public-launch-content.constants.ts`. The other 12 pages and the older
+  four privacy sections are untouched. `PublicLaunchSection` gained optional `items` (a labelled list) and `links`
+  (anchors); `PublicLaunchSectionExtras` renders them as real anchors with `target="_blank" rel="noopener noreferrer"`.
+  Direction and language come from the document (`<html lang dir>`), so the list follows the page in Arabic and Persian.
+- **What it says (and only that):** ClawAI uses **YouTube API Services**; connecting is optional and started by the user;
+  by connecting you agree to the YouTube Terms of Service and the use is covered by the Google Privacy Policy; the two
+  permissions in plain words next to `youtube.readonly` and `youtube.upload`; what is stored (channel id and name, an
+  encrypted token, the permissions granted, per upload the video id, its visibility and the approved title,
+  description and tags; YouTube data refreshed or deleted within 30 days); that the data is not sold and not used for
+  advertising; how to remove access (Disconnect, or the Google permissions page). It says nothing about servers, jobs
+  or models, and nothing about the optional experimental download permission.
+- **Links** reuse `HIGHLIGHT_YOUTUBE_TERMS_URL`, `HIGHLIGHT_GOOGLE_PRIVACY_URL` and `HIGHLIGHT_GOOGLE_ACCESS_URL`
+  (`highlight.constants.ts`), the same three the in-app terms notice uses, so the page and the app cannot drift.
+- **Keep it true.** The statements follow `apps/claw-live-service` (`HighlightYoutubeAccountService.disconnect`,
+  `HighlightYoutubeVideoDataService`, the `HighlightYoutubeAccount` and `HighlightPublication` columns). A change to what
+  the connection stores, its scopes or the retention rule changes this copy in every locale in the same commit.
+  Wording is deliberately scoped to YouTube data: the rest of the notice still does not claim data is never sold.
+- The privacy page's effective date is now `PUBLIC_PRIVACY_YOUTUBE_SECTION_DATE` (2026-12-02), through
+  `PUBLIC_LAUNCH_EFFECTIVE_DATE_BY_SLUG`.
+- **Tests:** `constants/__tests__/public-launch-youtube-privacy-section.test.ts` (13 languages complete and translated,
+  `YouTube API Services` and the three links in each, both scopes and `30` in each, no download-permission wording, no
+  "never sell" promise), `components/marketing/shared/__tests__/public-launch-page.test.tsx` (the page renders with five
+  sections, anchors carry `rel noopener`, Arabic renders).
+- The older "legal bodies are still English" note above is out of date: the four older privacy sections are translated in
+  every locale (marked "Owner legal review pending", 2026-11-23).
