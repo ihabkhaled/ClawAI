@@ -27,6 +27,10 @@ export type HighlightLimitsView = {
   maxModels: number;
   minVisionModels: number;
   userNoteMaxChars: number;
+  /** The largest video file an upload may be, in bytes. Absent from an older server. */
+  maxUploadBytes?: number;
+  /** False when an administrator switched video-file uploads off. Absent reads as on. */
+  fileSourceEnabled?: boolean;
 };
 
 /**

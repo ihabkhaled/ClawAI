@@ -6,6 +6,7 @@ import {
   HIGHLIGHT_EVENT_PORT,
   HIGHLIGHT_MEDIA_WORKSPACE_PORT,
   HIGHLIGHT_PUBLICATION_PORT,
+  HIGHLIGHT_UPLOAD_PORT,
 } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightLeaseLostError } from '../../contracts/errors/highlight-lease-lost.error';
 import type { ClipStorePort } from '../../contracts/ports/highlight-clip-store.port';
@@ -13,6 +14,7 @@ import type { DeletionPort } from '../../contracts/ports/highlight-deletion.port
 import type { EventPort } from '../../contracts/ports/highlight-event.port';
 import type { MediaWorkspacePort } from '../../contracts/ports/highlight-media-workspace.port';
 import type { PublicationPort } from '../../contracts/ports/highlight-publication.port';
+import type { HighlightUploadPort } from '../../contracts/ports/highlight-upload.port';
 import type { HighlightJobLease } from '../../contracts/types/highlight-job.types';
 import { HIGHLIGHT_CLIP_ASSET_KINDS } from '../../jobs/constants/highlight-job.constants';
 import { HighlightPurgeRepository } from '../repositories/highlight-purge.repository';
@@ -40,6 +42,7 @@ export class HighlightJobPurgeService implements DeletionPort {
     @Inject(HIGHLIGHT_MEDIA_WORKSPACE_PORT)
     private readonly workspace?: MediaWorkspacePort,
     @Optional() @Inject(HIGHLIGHT_EVENT_PORT) private readonly events?: EventPort,
+    @Optional() @Inject(HIGHLIGHT_UPLOAD_PORT) private readonly uploads?: HighlightUploadPort,
   ) {}
 
   /** The engine's call for a DELETING job. A job already gone is done. */
@@ -61,8 +64,14 @@ export class HighlightJobPurgeService implements DeletionPort {
   async erase(jobId: string, fence: Prisma.HighlightJobWhereInput): Promise<boolean> {
     await this.attempt(jobId, 'upload cancel', () => this.publications?.cancelForJob(jobId));
     const assets = await this.repository.listAssets(jobId);
+    // The video file an upload job read: named before the job's row goes, removed after it did.
+    const uploadId = await this.uploads?.uploadOfJob(jobId).catch(() => null);
     if (!(await this.repository.deleteWithTombstone(jobId, fence))) return false;
     await this.removeFiles(jobId, assets);
+    if (uploadId !== undefined && uploadId !== null) {
+      const id = uploadId;
+      await this.attempt(jobId, 'uploaded file', () => this.uploads?.remove(id));
+    }
     await this.attempt(jobId, 'replay discard', () => this.events?.discard(jobId));
     this.logger.log(`job ${jobId} purged`);
     return true;

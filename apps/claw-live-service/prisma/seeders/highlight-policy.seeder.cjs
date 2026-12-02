@@ -46,7 +46,7 @@ function paidPlan(jobsPerMonth, sourceMinutes, maxClips, maxOutputHeight, concur
 
 /** The Free plan is the only plan with a zero price: the platform pays and these limits cap it. */
 const FREE_PLAN = {
-  ...paidPlan(1, 15, 3, 720, 1),
+  ...paidPlan(10, 30, 3, 720, 1),
   priceMicroUsdPerSourceMinute: 0,
   priceMicroUsdPerRendition: 0,
 };
@@ -58,13 +58,17 @@ const DEFAULT_POLICY_CONFIG = {
   uploadsEnabled: false,
   deniedPlatforms: [],
   plans: {
+    // Jobs a month and longest video (owner decision 2026-12-02, ADR-256): Free 10 and 30 min, Starter
+    // 20 and 60, Plus 40 and 75, Pro 80 and 120, Team 150 and 240, Scale 300 and 240; a trial gets
+    // Free's two numbers. An existing install gets the same numbers from the migration
+    // 20261202110000_highlight_plan_limits, which must stay in step with this table.
     free: FREE_PLAN,
-    starter: paidPlan(2, 30, 5, 720, 1),
-    trial: paidPlan(2, 30, 5, 720, 1),
-    plus: paidPlan(4, 60, 10, 720, 1),
-    pro: paidPlan(15, 120, 20, 1080, 1),
-    team: paidPlan(40, 240, 30, 1080, 2),
-    scale: paidPlan(40, 240, 30, 1080, 2),
+    starter: paidPlan(20, 60, 5, 720, 1),
+    trial: paidPlan(10, 30, 5, 720, 1),
+    plus: paidPlan(40, 75, 10, 720, 1),
+    pro: paidPlan(80, 120, 20, 1080, 1),
+    team: paidPlan(150, 240, 30, 1080, 2),
+    scale: paidPlan(300, 240, 30, 1080, 2),
     unlimited: paidPlan(null, 240, 30, 1080, 2),
     // Staff accounts sit on the 'admin' plan; without this row they would fall to defaultPlan.
     admin: paidPlan(null, 240, 30, 1080, 2),

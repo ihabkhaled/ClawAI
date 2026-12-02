@@ -121,9 +121,9 @@ RUN echo "${WORD_TIMING_MODEL_SHA256}  /opt/claw-models/highlight-word-timing/mo
   && chmod 0755 /opt/claw-models /opt/claw-models/highlight-word-timing \
   && chmod 0644 /opt/claw-models/highlight-word-timing/model.onnx
 RUN addgroup --system --gid 1001 nestjs && adduser --system --uid 1001 nestjs
-# Highlight Studio volumes mount here (highlight-work-data, highlight-clips-data). Created nestjs-owned
+# Highlight Studio volumes mount here (highlight-work-data, highlight-clips-data, highlight-upload-data). Created nestjs-owned
 # BEFORE `USER`: a new named volume copies this ownership on first mount, so the non-root user can write.
-RUN mkdir -p /var/lib/claw-highlights/work /var/lib/claw-highlights/clips \
+RUN mkdir -p /var/lib/claw-highlights/work /var/lib/claw-highlights/clips /var/lib/claw-highlights/uploads \
   && chown -R nestjs:nestjs /var/lib/claw-highlights
 COPY --from=builder --chown=nestjs:nestjs /app/apps/claw-live-service/dist ./dist
 COPY --from=builder --chown=nestjs:nestjs /app/apps/claw-live-service/package.json ./package.json

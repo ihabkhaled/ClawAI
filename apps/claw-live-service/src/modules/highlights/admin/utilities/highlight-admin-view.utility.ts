@@ -5,6 +5,7 @@ import {
   HighlightStage,
 } from '@claw/shared-types';
 
+import { HIGHLIGHT_UPLOAD_PLATFORM_LABEL } from '../../contracts/constants/highlight-policy.constants';
 import { highlightQuotaDay } from '../../contracts/utilities/highlight-quota-day.utility';
 import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
 import { HIGHLIGHT_ADMIN_DAY_MS } from '../constants/highlight-admin.constants';
@@ -25,7 +26,7 @@ export function toHighlightAdminJobView(row: HighlightAdminJobRow): HighlightAdm
     status: toEnumMember(HighlightJobStatus, row.status) ?? HighlightJobStatus.FAILED,
     currentStage: row.currentStage === null ? null : toEnumMember(HighlightStage, row.currentStage),
     progressPercent: row.progressPercent,
-    platform: row.platform,
+    platform: String(row.sourceKind) === 'UPLOAD' ? HIGHLIGHT_UPLOAD_PLATFORM_LABEL : row.platform,
     durationMs: row.durationMs,
     chargedMicroUsd: Number(row.chargedMicroUsd),
     failureCode:

@@ -8,10 +8,16 @@ Intelligence's captions. It also parses hostile media, so it holds **no platform
 
 ## What runs where
 
-| Container (production)  | Image               | `LIVE_ROLE`        | Migrates and seeds | Port                 | Volumes                                         |
-| ----------------------- | ------------------- | ------------------ | ------------------ | -------------------- | ----------------------------------------------- |
-| `claw-live-service`     | `claw-live-service` | `api`              | yes                | `127.0.0.1:4022`     | `highlight-clips-data` (serves the media route) |
-| `claw-highlight-worker` | `claw-live-service` | `highlight-worker` | never              | none, no nginx route | `highlight-work-data`, `highlight-clips-data`   |
+| Container (production)  | Image               | `LIVE_ROLE`        | Migrates and seeds | Port                 | Volumes                                                                            |
+| ----------------------- | ------------------- | ------------------ | ------------------ | -------------------- | ---------------------------------------------------------------------------------- |
+| `claw-live-service`     | `claw-live-service` | `api`              | yes                | `127.0.0.1:4022`     | `highlight-clips-data` (serves the media route), `highlight-upload-data` (rw)      |
+| `claw-highlight-worker` | `claw-live-service` | `highlight-worker` | never              | none, no nginx route | `highlight-work-data`, `highlight-clips-data`, `highlight-upload-data` (read-only) |
+
+`highlight-upload-data` (ADR-254) holds the video files users upload as a job's source: the API writes and sweeps it
+(abandoned after 1 hour, used once the job holds its own copy), the worker only reads it. It is created on the first
+deploy that carries it (a new volume: recreate `live-service` and `highlight-worker`, no migration of data); a full
+volume refuses new uploads with `HIGHLIGHT_DISK_UNAVAILABLE` and never touches a running job. `claw.sh reset:credentials`
+removes it with the others.
 
 Development runs ONE `claw-live-service` with `LIVE_ROLE=all` (everything, both volumes, migrates).
 Unset means `api`: that is the service's own default (`app.config.ts`), so a container started without
@@ -321,7 +327,7 @@ before a job starts, the download watchdog, the sweeper); confirm they are built
 limits. A hard cap needs a dedicated filesystem for `/var/lib/docker/volumes/claw_highlight-*`. Never delete
 `highlight-clips-data` by hand while clips are inside their download time: they are user data (the API wipes them
 itself within about 30 s of the deadline). `claw.sh
-reset:credentials` DOES remove both volumes (`claw_highlight-work-data`, `claw_highlight-clips-data`) along
+reset:credentials` DOES remove the volumes (`claw_highlight-work-data`, `claw_highlight-clips-data`, `claw_highlight-upload-data`) along
 with `claw_pg-live-data`: the rows that own the files live in that database, so without it the files are
 orphans nobody can reach. Outside that command, files without rows are the sweeper's job.
 

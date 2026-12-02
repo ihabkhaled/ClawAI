@@ -2,6 +2,7 @@
 
 - Status: Accepted (2026-12-01)
 - Amends: [ADR-237](adr-237-highlight-studio.md) point 4 (money) and the engine's retry rule
+- Extended by: [ADR-255](adr-255-a-failed-judge-is-replaced-not-failed.md) (a pick that cannot answer is replaced; the unusable-reply money rules hold for every replacement)
 
 ## Context
 

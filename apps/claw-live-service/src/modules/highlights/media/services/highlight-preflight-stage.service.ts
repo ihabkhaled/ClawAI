@@ -1,6 +1,7 @@
-import { HighlightErrorCode, HighlightStage } from '@claw/shared-types';
-import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { HighlightErrorCode, HighlightSourceKind, HighlightStage } from '@claw/shared-types';
+import { Inject, Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 
+import { HighlightAssetKind } from '../../../../generated/prisma';
 import { HIGHLIGHT_SINGLE_UNIT_KEY } from '../../contracts/constants/highlight-stage.constants';
 import {
   HIGHLIGHT_POLICY_PORT,
@@ -16,13 +17,17 @@ import type {
   UnitSpec,
   WorkUnit,
 } from '../../contracts/types/highlight-stage.types';
-import { highlightReservationBytes } from '../utilities/highlight-disk.utility';
+import {
+  highlightReservationBytes,
+  highlightSourceBytesEstimate,
+} from '../utilities/highlight-disk.utility';
 import {
   highlightMediaFailure,
   highlightMediaOutcome,
 } from '../utilities/highlight-stage-outcome.utility';
 import { HighlightMediaWorkspaceService } from './highlight-media-workspace.service';
 import { HighlightSourceProbeService } from './highlight-source-probe.service';
+import { HighlightUploadSourceService } from './highlight-upload-source.service';
 
 /**
  * PREFLIGHT: probe the source again (the job may have waited), check it is still the same video
@@ -38,6 +43,7 @@ export class HighlightPreflightStageService implements HighlightStageHandler, On
     private readonly workspace: HighlightMediaWorkspaceService,
     @Inject(HIGHLIGHT_POLICY_PORT) private readonly policy: HighlightPolicyPort,
     @Inject(HIGHLIGHT_STAGE_REGISTRY) private readonly registry: HighlightStageRegistryPort,
+    @Optional() private readonly uploads?: HighlightUploadSourceService,
   ) {}
 
   onModuleInit(): void {
@@ -69,8 +75,45 @@ export class HighlightPreflightStageService implements HighlightStageHandler, On
     return Promise.resolve();
   }
 
+  /**
+   * A video file the user uploaded is not probed again as a link: the file must still be there (or
+   * its copy already be the job's SOURCE asset) and its real size is what the disk reservation uses.
+   */
+  private async checkUpload(ctx: StageContext): Promise<UnitOutcome> {
+    const { job } = ctx;
+    const bytes = await this.uploadedBytes(job);
+    if (bytes === null) return highlightMediaFailure(HighlightErrorCode.HIGHLIGHT_SOURCE_EXPIRED);
+    const largest = BigInt(ctx.policy.maxSourceBytes);
+    if (bytes > largest)
+      return highlightMediaFailure(HighlightErrorCode.HIGHLIGHT_SOURCE_TOO_LARGE);
+    const estimated = highlightSourceBytesEstimate(job.durationMs, Number(bytes));
+    const planned = estimated < largest ? estimated : largest;
+    const reserved = highlightReservationBytes(planned, job.durationMs);
+    if (!(await this.workspace.reserveDisk(job.id, reserved))) {
+      return highlightMediaFailure(HighlightErrorCode.HIGHLIGHT_DISK_UNAVAILABLE);
+    }
+    return {
+      kind: HighlightUnitOutcomeKind.DONE,
+      result: {
+        durationMs: job.durationMs,
+        estimatedBytes: estimated.toString(),
+        reservedBytes: reserved.toString(),
+      },
+    };
+  }
+
+  /** The uploaded file's size, else the size of the copy a first run already made. */
+  private async uploadedBytes(job: StageContext['job']): Promise<bigint | null> {
+    const uploadId = job.sourceUploadId ?? null;
+    const uploaded =
+      uploadId === null ? null : ((await this.uploads?.sourceBytes(uploadId)) ?? null);
+    const copied = await this.workspace.findAsset(job.id, HighlightAssetKind.SOURCE);
+    return uploaded ?? copied?.bytes ?? null;
+  }
+
   private async check(ctx: StageContext, signal: AbortSignal): Promise<UnitOutcome> {
     const { job, plan } = ctx;
+    if (job.sourceKind === HighlightSourceKind.UPLOAD) return this.checkUpload(ctx);
     const active = await this.policy.active();
     // No token here: the worker has no secret to sign one with.
     const { source, facts, estimatedBytes } = await this.probes.inspect({

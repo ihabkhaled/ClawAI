@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { HighlightErrorCode } from '@claw/shared-types';
 
 import {
   HighlightJobStatus,
@@ -125,6 +126,14 @@ export class HighlightJobRepository {
       }
       const errorCode = request.refuse(await this.usage(tx, userId, request.window));
       if (errorCode !== null) return { kind: HighlightAdmissionKind.REFUSED, errorCode };
+      // One uploaded file feeds one job: a second request with the same token is a used token.
+      const uploadId = request.data.sourceUploadId;
+      if (typeof uploadId === 'string' && (await this.uploadIsTaken(tx, uploadId))) {
+        return {
+          kind: HighlightAdmissionKind.REFUSED,
+          errorCode: HighlightErrorCode.HIGHLIGHT_PROBE_TOKEN_INVALID,
+        };
+      }
       const job = await tx.highlightJob.create({
         data: { ...request.data, userId, idempotencyKey, models: { create: request.models } },
         select: { id: true },
@@ -136,6 +145,14 @@ export class HighlightJobRepository {
       }
       return { kind: HighlightAdmissionKind.CREATED, jobId: job.id };
     });
+  }
+
+  private async uploadIsTaken(tx: Prisma.TransactionClient, uploadId: string): Promise<boolean> {
+    const job = await tx.highlightJob.findUnique({
+      where: { sourceUploadId: uploadId },
+      select: { id: true },
+    });
+    return job !== null;
   }
 
   /** False when the job left the cancellable statuses in the meantime. */

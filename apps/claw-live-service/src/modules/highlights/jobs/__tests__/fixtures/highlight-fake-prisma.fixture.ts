@@ -33,6 +33,8 @@ export class FakeHighlightPrisma {
     stageRuns: [],
     researchNotes: [],
     publications: [],
+    // ADR-255: no pick was replaced.
+    pickReplacements: [],
   }));
 
   constructor() {

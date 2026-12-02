@@ -32,6 +32,12 @@ export type ModelGatewayPort = {
    * says so with `costDisclosed: false`). A reply that fails validation is not recorded and settles
    * the ticket at what was disclosed (`null` when nothing was).
    *
+   * The pick may be replaced (ADR-255): when the pick itself cannot answer (its provider or model
+   * failed, or its reply was unusable after the repair) the gateway asks a replacement under its own
+   * request id (`<requestId>:f1`, then `:f2`), records it, and keeps it for the rest of the job. The
+   * result's `provider` and `model` name the model that really answered. A replayed record is
+   * looked for under every one of those ids first.
+   *
    * A replayed record is validated against `schema` again (a schema that changed since refuses a
    * stale record as INVALID_REPLY rather than returning it). On a replay `chargedMicroUsd` is what the
    * original call counted, which the job's total already holds: a caller must never add it again.

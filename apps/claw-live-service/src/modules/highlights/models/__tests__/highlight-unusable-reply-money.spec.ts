@@ -173,6 +173,7 @@ describe('an unusable reply is never charged to the user', () => {
     await expect(manager.invoke(request())).resolves.toEqual({
       kind: HighlightModelResultKind.INVALID_REPLY,
       errorCode: HighlightErrorCode.HIGHLIGHT_MODEL_REPLY_INVALID,
+      pickFault: 'HIGHLIGHT_MODEL_REPLY_INVALID',
     });
 
     expect(chat.paidMicroUsd()).toBe(0);
@@ -406,6 +407,7 @@ describe('what one model or one user can burn is bounded', () => {
     expect(results.at(-1)).toEqual({
       kind: HighlightModelResultKind.REFUSED,
       errorCode: HighlightErrorCode.HIGHLIGHT_MODEL_REPLY_INVALID,
+      pickFault: 'HIGHLIGHT_MODEL_REPLY_INVALID',
     });
     expect(chat.paidMicroUsd()).toBe(0);
   });

@@ -5,12 +5,15 @@ import {
   type HighlightModelAdmissionView,
   type HighlightModelEligibilityResponse,
   type HighlightModelRef,
+  type HighlightPolicyAddedSwitches,
+  type HighlightPolicyConfig,
 } from '@claw/shared-types';
 
 import {
   HIGHLIGHT_ESTIMATE_PORT,
   HIGHLIGHT_MODEL_GATEWAY_PORT,
   HIGHLIGHT_SOURCE_PROBE_PORT,
+  HIGHLIGHT_UPLOAD_PORT,
 } from '../../contracts/constants/highlight-tokens.constants';
 import { HIGHLIGHT_USER_NOTE_MAX_CHARS } from '../../contracts/constants/highlight-limits.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
@@ -19,6 +22,7 @@ import { highlightResultRetentionHours } from '../../contracts/utilities/highlig
 import type { EstimatePort } from '../../contracts/ports/highlight-estimate.port';
 import type { ModelGatewayPort } from '../../contracts/ports/highlight-model-gateway.port';
 import type { SourceProbePort } from '../../contracts/ports/highlight-source-probe.port';
+import type { HighlightUploadPort } from '../../contracts/ports/highlight-upload.port';
 import type { HighlightProbeClaims } from '../../contracts/types/highlight-media.types';
 import { HIGHLIGHT_STORED_TITLE_MAX_CHARS } from '../constants/highlight-job.constants';
 import type {
@@ -53,6 +57,9 @@ export class HighlightQuoteService {
     @Optional()
     @Inject(HIGHLIGHT_ESTIMATE_PORT)
     private readonly estimates?: EstimatePort,
+    @Optional()
+    @Inject(HIGHLIGHT_UPLOAD_PORT)
+    private readonly uploads?: HighlightUploadPort,
   ) {}
 
   /** `POST /highlights/estimates`: new work, so it needs access. A refused pick is listed. */
@@ -94,9 +101,7 @@ export class HighlightQuoteService {
   ): Promise<HighlightQuote> {
     const { config } = caller.policy;
     const claims = this.claims(userId, body.probeToken);
-    if (config.deniedPlatforms.includes(claims.platform)) {
-      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED);
-    }
+    await this.checkSource(userId, claims, config);
     const settings = {
       ...body.settings,
       userNote: cleanHighlightLine(body.settings.userNote, HIGHLIGHT_USER_NOTE_MAX_CHARS),
@@ -120,6 +125,29 @@ export class HighlightQuoteService {
       picks: admissions,
     });
     return { claims, settings, admissions, estimate };
+  }
+
+  /**
+   * A link's platform must not be denied. An uploaded file has no platform: the switch for files
+   * must still be on (the policy may have changed since the upload) and the file must still be the
+   * caller's, checked and not taken by a job (ADR-254).
+   */
+  private async checkSource(
+    userId: string,
+    claims: HighlightProbeClaims,
+    config: HighlightPolicyConfig & HighlightPolicyAddedSwitches,
+  ): Promise<void> {
+    if (claims.upload === undefined) {
+      if (config.deniedPlatforms.includes(claims.platform)) {
+        throw new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED);
+      }
+      return;
+    }
+    if (config.fileSourceEnabled === false) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_FILE_SOURCE_DISABLED);
+    }
+    const usable = await this.required(this.uploads).isUsable(userId, claims.upload.uploadId);
+    if (!usable) throw new HighlightError(HighlightErrorCode.HIGHLIGHT_PROBE_TOKEN_INVALID);
   }
 
   private claims(userId: string, token: string): HighlightProbeClaims {

@@ -66,7 +66,7 @@ describe('GET /highlights/admin/users/:userId/usage', () => {
       probesPerDay: 60,
       platformCostThisMonthMicroUsd: 700,
     });
-    expect(answer.body['limits']).toMatchObject({ jobsPerMonth: 15, jobsUsedThisMonth: 1 });
+    expect(answer.body['limits']).toMatchObject({ jobsPerMonth: 80, jobsUsedThisMonth: 1 });
     expect(answer.body['recentJobs']).toEqual([expect.objectContaining({ id: 'job-a' })]);
     expect(answer.text).not.toContain('secret');
   });

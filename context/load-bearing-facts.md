@@ -56,6 +56,11 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   row) before it runs; only the viewed share of an analysis block is settled; the monthly plan limit skips jobs that
   failed because of our error (unknown codes count as ours), the daily limit counts all; automatic YouTube uploads are
   always private ([ADR-237](../docs/13-adr/adr-237-highlight-studio.md)).
+- **A Highlight judge or copy pick that cannot answer is replaced, not failed (ADR-255):** only the pick's own failure
+  (`pickFault`: provider 429/5xx, unusable reply after the repair) swaps the model, at most twice, in the API-role
+  gateway, under request ids `<id>:f1` / `<id>:f2`; a plan refusal, wallet, quota, cap or outage never does. A billed
+  job's replacement is never dearer than the model it replaces; a Free job's is the platform's cost inside its budgets
+  ([ADR-255](../docs/13-adr/adr-255-a-failed-judge-is-replaced-not-failed.md)).
 - **Live & Videos reads every platform but Discord through yt-dlp on the server** (live → shared `SERVER_PULL`,
   recorded → private `RECORDED`, one-click summary → `SUMMARY:<userId>` billed by processed video seconds, never wall
   time); never run yt-dlp on the raw pasted URL or with the `generic` extractor

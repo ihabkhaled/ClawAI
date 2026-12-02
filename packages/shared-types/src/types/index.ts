@@ -259,6 +259,16 @@ export type {
   HighlightLimitsView,
 } from './highlight-config.type';
 export type {
+  HighlightCompleteUploadResponse,
+  HighlightCreateUploadRequest,
+  HighlightCreateUploadResponse,
+  HighlightUploadView,
+} from './highlight-upload.type';
+export type {
+  HighlightPlanLimitsResponse,
+  HighlightPlanLimitsView,
+} from './highlight-plan-limits.type';
+export type {
   HighlightAdminJobListResponse,
   HighlightAdminJobView,
   HighlightAdminOverview,

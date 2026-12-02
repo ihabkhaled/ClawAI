@@ -19,7 +19,15 @@ import { HighlightBudgetOutcome } from '../enums/highlight-budget-outcome.enum';
 import { HighlightModelCallRepository } from '../repositories/highlight-model-call.repository';
 import { HighlightPlatformBudgetService } from '../services/highlight-platform-budget.service';
 import type { HighlightAbsorbedCost } from '../types/highlight-models.types';
-import { highlightRefused, highlightTransient } from '../utilities/highlight-call-failure.utility';
+import {
+  highlightRefused,
+  highlightTransient,
+  withHighlightPickFault,
+} from '../utilities/highlight-call-failure.utility';
+import {
+  HIGHLIGHT_PICK_FAULT_DIALLED_OUT,
+  HIGHLIGHT_PICK_FAULT_UNUSABLE,
+} from '../constants/highlight-fallback.constants';
 
 /**
  * The platform's side of calls to a user's pick that the user does not pay for (ADR-250), and what
@@ -60,7 +68,11 @@ export class HighlightAbsorbedCostManager {
     this.logger.warn(
       `a pick keeps answering unusably and is not called again jobId=${jobId} position=${String(request.position)} unusable=${String(unusable)} usable=${String(usable)}`,
     );
-    return highlightRefused(HighlightErrorCode.HIGHLIGHT_MODEL_REPLY_INVALID);
+    // The pick itself failed this job: the gateway may replace it (ADR-255).
+    return withHighlightPickFault(
+      highlightRefused(HighlightErrorCode.HIGHLIGHT_MODEL_REPLY_INVALID),
+      HIGHLIGHT_PICK_FAULT_UNUSABLE,
+    );
   }
 
   /** Counts one billed dial before it is sent. The key of its row, or why it may not be sent. */
@@ -86,7 +98,10 @@ export class HighlightAbsorbedCostManager {
     if (reserved === HighlightBudgetOutcome.RESERVED) return idempotencyKey;
     if (reserved === HighlightBudgetOutcome.DIALLED_OUT) {
       this.logger.warn(`pick dialled out jobId=${request.jobId}`);
-      return highlightRefused(HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE);
+      return withHighlightPickFault(
+        highlightRefused(HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE),
+        HIGHLIGHT_PICK_FAULT_DIALLED_OUT,
+      );
     }
     this.logger.error(`the platform daily budget is spent jobId=${request.jobId}`);
     return highlightTransient(HighlightErrorCode.HIGHLIGHT_CAPACITY);

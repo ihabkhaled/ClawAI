@@ -404,6 +404,9 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     'UPDATE highlight_spend_reservations SET settled_at = now()',
     'SELECT * FROM highlight_model_calls',
     'DELETE FROM highlight_model_calls',
+    // ADR-255: which models replaced a failed pick is the API's alone to write and read.
+    'SELECT * FROM highlight_pick_replacements',
+    "INSERT INTO highlight_pick_replacements (id, job_id, position, sequence, provider, model, replaced_provider, replaced_model, reason_code, source) VALUES ('x', 'y', 0, 1, 'p', 'm', 'p', 'n', 'c', 'CATALOG')",
     // Who a job belongs to, what it may spend, what it costs and which models it uses.
     "UPDATE highlight_jobs SET user_id = 'victim'",
     'UPDATE highlight_jobs SET approved_max_micro_usd = 999999999999',

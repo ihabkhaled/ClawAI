@@ -1,4 +1,4 @@
-import type { HighlightModelAdmissionView } from '@claw/shared-types';
+import { type HighlightModelAdmissionView, HighlightSourceKind } from '@claw/shared-types';
 
 import type {
   HighlightNewJobData,
@@ -17,6 +17,9 @@ export function toHighlightNewJob(source: HighlightNewJobSource): HighlightNewJo
     sourceIdentity: claims.sourceIdentity,
     platform: claims.platform,
     watchUrl: claims.watchUrl,
+    ...(claims.upload === undefined
+      ? {}
+      : { sourceKind: HighlightSourceKind.UPLOAD, sourceUploadId: claims.upload.uploadId }),
     title: claims.title,
     durationMs: claims.durationMs,
     outputLanguage: settings.outputLanguage,

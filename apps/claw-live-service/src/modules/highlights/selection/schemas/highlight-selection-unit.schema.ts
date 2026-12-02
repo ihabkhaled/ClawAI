@@ -10,6 +10,7 @@ import { z } from 'zod';
 import {
   highlightCandidateDetailsSchema,
   highlightCandidateEvidenceSchema,
+  highlightVoteAnsweredBySchema,
 } from '../../contracts/schemas/highlight-candidate.schema';
 import { HIGHLIGHT_CANDIDATE_REASON_MAX_CHARS } from '../constants/highlight-candidate.constants';
 
@@ -70,6 +71,8 @@ export const highlightJudgeResultSchema = z.object({
   position: offset,
   votes: z.array(highlightJudgeVoteSchema).max(20),
   injectionSuspected: z.boolean(),
+  /** Set only when a replacement of the pick answered (ADR-255); absent in older results. */
+  answeredBy: highlightVoteAnsweredBySchema.optional(),
 });
 
 const explanationSchema = z.object({

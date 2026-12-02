@@ -10,8 +10,9 @@ import { YTDLP_BINARY } from '../../../sources/constants/server-pull.constants';
 import { EgressRefusal } from '../../../sources/enums/egress-refusal.enum';
 import { EgressProxyService } from '../../../sources/services/egress-proxy.service';
 import type { EgressProxySession } from '../../../sources/types/egress.types';
-import { logSafeUrl } from '../../../sources/utilities/log-redaction.utility';
+import { logSafeUrl, ytdlpErrorCategory } from '../../../sources/utilities/log-redaction.utility';
 import { HighlightError } from '../../contracts/errors/highlight.error';
+import { HIGHLIGHT_PROBE_TOTAL_BUDGET_MS } from '../constants/highlight-probe-resilience.constants';
 import {
   HIGHLIGHT_PROBE_MAX_HEIGHT,
   HIGHLIGHT_PROBE_MAX_WIRE_BYTES,
@@ -24,6 +25,12 @@ import {
   highlightYtdlpVariants,
 } from '../utilities/highlight-download.utility';
 import { parseHighlightProbeOutput } from '../utilities/highlight-probe-parse.utility';
+import {
+  highlightProbeRetryFits,
+  highlightProbeRetryWaitMs,
+  isHighlightProbeRetryable,
+  waitForHighlightProbeRetry,
+} from '../utilities/highlight-probe-retry.utility';
 import { highlightProcessError } from '../utilities/highlight-process-error.utility';
 import {
   highlightYtdlpErrorCode,
@@ -33,7 +40,13 @@ import {
 
 /**
  * Asks yt-dlp what a canonical watch URL is, downloading nothing, behind the egress guard. All
- * player clients share one 45 second limit.
+ * player clients of one attempt share one 45 second limit.
+ *
+ * Patient retry (2026-12-02): a timeout, or YouTube's server block (which comes and goes per address
+ * and moment), is asked again at most twice, after jittered waits of about 4 s and 12 s, inside a
+ * 55 s budget for the whole probe. Attempts of one probe never overlap, and the waits are never
+ * shorter than the base values, so the request rate to the site only ever goes down. No cookie,
+ * account, proxy or token is involved.
  */
 @Injectable()
 export class HighlightProbeRunnerManager {
@@ -49,9 +62,44 @@ export class HighlightProbeRunnerManager {
   ): Promise<HighlightProbeFacts> {
     const proxy = await this.egress.openRun({ maxDownstreamBytes: HIGHLIGHT_PROBE_MAX_WIRE_BYTES });
     try {
-      return await this.readThrough(proxy, watchUrl, maxSeconds, signal);
+      return await this.readWithRetries(proxy, watchUrl, maxSeconds, signal);
     } finally {
       await proxy.close();
+    }
+  }
+
+  private async readWithRetries(
+    proxy: EgressProxySession,
+    watchUrl: string,
+    maxSeconds: number,
+    signal: AbortSignal | undefined,
+  ): Promise<HighlightProbeFacts> {
+    const budgetEnd = Date.now() + HIGHLIGHT_PROBE_TOTAL_BUDGET_MS;
+    for (let retry = 0; ; retry += 1) {
+      try {
+        return await this.readThrough(
+          proxy,
+          watchUrl,
+          maxSeconds,
+          signal,
+          Math.min(HIGHLIGHT_PROBE_TIMEOUT_MS, budgetEnd - Date.now()),
+        );
+      } catch (error: unknown) {
+        const waitMs = highlightProbeRetryWaitMs(retry, Math.random);
+        const again =
+          error instanceof HighlightError &&
+          waitMs !== null &&
+          isHighlightProbeRetryable(watchUrl, error.code) &&
+          highlightProbeRetryFits(budgetEnd - Date.now(), waitMs) &&
+          signal?.aborted !== true;
+        if (!again) throw error;
+        this.logger.warn(
+          `probe of ${logSafeUrl(watchUrl)} will be asked again in ${String(waitMs)} ms (retry ${String(retry + 1)})`,
+        );
+        if (!(await waitForHighlightProbeRetry(waitMs, signal))) {
+          throw new BoundedProcessError('PROCESS_ABORTED');
+        }
+      }
     }
   }
 
@@ -60,8 +108,9 @@ export class HighlightProbeRunnerManager {
     watchUrl: string,
     maxSeconds: number,
     signal: AbortSignal | undefined,
+    attemptMs: number,
   ): Promise<HighlightProbeFacts> {
-    const deadline = Date.now() + HIGHLIGHT_PROBE_TIMEOUT_MS;
+    const deadline = Date.now() + attemptMs;
     const variants = highlightYtdlpVariants(watchUrl);
     let errorLines: string[] = [];
     for (const [index, variant] of variants.entries()) {
@@ -117,8 +166,9 @@ export class HighlightProbeRunnerManager {
     const code = inside
       ? HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED
       : highlightYtdlpErrorCode(watchUrl, errorLines);
+    const category = ytdlpErrorCategory(errorLines.join('\n'));
     this.logger.warn(
-      `probe of ${logSafeUrl(watchUrl)} failed: ${code}${inside ? ' (egress guard refused an internal destination)' : ''}`,
+      `probe of ${logSafeUrl(watchUrl)} failed: ${code} (${category})${inside ? ' (egress guard refused an internal destination)' : ''}`,
     );
     return new HighlightError(code);
   }

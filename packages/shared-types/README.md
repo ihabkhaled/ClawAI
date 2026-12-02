@@ -66,3 +66,13 @@ never `WEB`). It rides the access token, usage rows, message events, sign-in eve
 
 `HighlightPolicyAddedSwitches` carries switches added after policy version 1. `wordTimingEnabled` (ADR-247) counts
 as on when absent. A saved policy that holds it is refused by an older image, so roll the policy back first.
+
+## Highlight file source, plan limits and replaced judges (2026-12-02)
+
+- `HighlightSourceKind` and `HighlightUploadStatus` (enums) and the upload request and response types in
+  `highlight-upload.type.ts` serve the video-file source (ADR-254). New error codes were added to
+  `HighlightErrorCode`; the frontend maps every code to a translated string.
+- `HighlightPlanLimitsView` and `HighlightPlanLimitsResponse` are the public `GET /highlights/plans` contract
+  (ADR-256): plan slug, `jobsPerMonth` (null = unlimited), per-day cap, longest video, clips, output height.
+- `HighlightJobModelView.replacedFrom` (optional) names the pick a replacement judge stands in for (ADR-255).
+- Policy additions are optional keys; an older image refuses a saved policy that holds one.

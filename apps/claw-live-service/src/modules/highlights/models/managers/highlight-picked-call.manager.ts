@@ -32,9 +32,11 @@ import type {
 import {
   highlightInvalidReply,
   highlightPausedForCredit,
+  highlightPickInvalidReply,
   highlightRefused,
   highlightRejectionResult,
   highlightTransient,
+  highlightUnknownResult,
   isHighlightUnusableCode,
 } from '../utilities/highlight-call-failure.utility';
 import {
@@ -169,9 +171,9 @@ export class HighlightPickedCallManager {
       await this.absorbed.discard(dial.dialKey);
     }
     await this.spend.settleSpend(dial.ticket, 0n);
-    if (unusable) return highlightInvalidReply();
+    if (unusable) return highlightPickInvalidReply();
     return rejected === null
-      ? highlightTransient()
+      ? highlightUnknownResult(outcome)
       : highlightRejectionResult(rejected.status, rejected.code);
   }
 
@@ -229,7 +231,7 @@ export class HighlightPickedCallManager {
       answer.settlement === null ? answer.costMicroUsd : 0n,
     );
     // A reply cut by the balance cannot be repaired by asking again.
-    return answer.clamped ? highlightPausedForCredit() : highlightInvalidReply();
+    return answer.clamped ? highlightPausedForCredit() : highlightPickInvalidReply();
   }
 
   /** A reply that cannot be stored was never delivered: the user is not charged for it. */

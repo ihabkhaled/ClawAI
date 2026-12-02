@@ -22,9 +22,9 @@ change type needs (`rules/23-git-commits-hooks-and-release-gates.md`, gate matri
 ## Ownership (generated)
 - Port: 4022
 - Database: postgresql
-- Prisma models: HighlightAsset, HighlightCandidate, HighlightClip, HighlightJob, HighlightJobModel, HighlightModelCall, HighlightOauthState, HighlightObservation, HighlightPolicyVersion, HighlightProviderCost, HighlightPublication, HighlightRendition, HighlightResearchNote, HighlightRightsAttestation, HighlightSignalBucket, HighlightSpendReservation, HighlightStageRun, HighlightTombstone, HighlightTranscriptSegment, HighlightUsageCharge, HighlightVote, HighlightWorkUnit, HighlightYoutubeAccount, HighlightYoutubeAppConfig, HighlightYoutubeQuotaDay, HighlightYoutubeUserQuotaDay, LiveBillingState, LiveEnhancement, LiveFeedEvent, LiveFeedEventVersion, LiveMemorySnapshot, LivePolicyVersion, LiveProcessingRun, LiveProviderCost, LiveRunTombstone, LiveSessionCoverage, LiveStream, LiveTranscriptSegment, LiveTranslation, LiveUsageCharge, LiveUsageMonth, LiveViewerSession
-- API endpoints: 72 (see `.ai/manifests/api-endpoints.json`)
-- Test files: 224 (vitest)
+- Prisma models: HighlightAsset, HighlightCandidate, HighlightClip, HighlightJob, HighlightJobModel, HighlightModelCall, HighlightOauthState, HighlightObservation, HighlightPickReplacement, HighlightPolicyVersion, HighlightProviderCost, HighlightPublication, HighlightRendition, HighlightResearchNote, HighlightRightsAttestation, HighlightSignalBucket, HighlightSpendReservation, HighlightStageRun, HighlightTombstone, HighlightTranscriptSegment, HighlightUpload, HighlightUsageCharge, HighlightVote, HighlightWorkUnit, HighlightYoutubeAccount, HighlightYoutubeAppConfig, HighlightYoutubeQuotaDay, HighlightYoutubeUserQuotaDay, LiveBillingState, LiveEnhancement, LiveFeedEvent, LiveFeedEventVersion, LiveMemorySnapshot, LivePolicyVersion, LiveProcessingRun, LiveProviderCost, LiveRunTombstone, LiveSessionCoverage, LiveStream, LiveTranscriptSegment, LiveTranslation, LiveUsageCharge, LiveUsageMonth, LiveViewerSession
+- API endpoints: 78 (see `.ai/manifests/api-endpoints.json`)
+- Test files: 244 (vitest)
 - Depends on: @claw/shared-auth, @claw/shared-constants, @claw/shared-entitlements, @claw/shared-rabbitmq, @claw/shared-types, @claw/shared-utilities
 
 ## Before editing

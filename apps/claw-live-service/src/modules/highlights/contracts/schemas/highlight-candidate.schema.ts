@@ -57,12 +57,20 @@ const dimensionScoreSchema = z
   .max(HIGHLIGHT_VOTE_MAX_DIMENSION_SCORE)
   .nullable();
 
+/** The model that gave a vote when it was not the pick: a replacement (ADR-255). */
+export const highlightVoteAnsweredBySchema = z.object({
+  provider: z.string().min(1).max(200),
+  model: z.string().min(1).max(300),
+});
+
 /**
  * `highlight_votes.details`: one judge's per-dimension scores. A missing score is null, never 0. A
- * suggested better boundary (both ends given) must end after it starts.
+ * suggested better boundary (both ends given) must end after it starts. `answeredBy` is set only
+ * when a replacement of the pick gave the vote.
  */
 export const highlightVoteDetailsSchema = z
   .object({
+    answeredBy: highlightVoteAnsweredBySchema.optional(),
     hook: dimensionScoreSchema,
     payoff: dimensionScoreSchema,
     standalone: dimensionScoreSchema,

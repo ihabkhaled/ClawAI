@@ -1,10 +1,12 @@
 import {
   HighlightAspect,
   HighlightCategory,
+  HighlightSourceKind,
   HighlightVisibility,
   Locale,
 } from '@claw/shared-types';
 
+import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
 import { highlightResearchBriefSchema } from '../../contracts/schemas/highlight-research-brief.schema';
 import type {
   HighlightJobRuntime,
@@ -42,6 +44,9 @@ export function toJobRuntime(row: HighlightJobRow): HighlightJobRuntime {
     sourceIdentity: row.sourceIdentity,
     platform: row.platform,
     watchUrl: row.watchUrl,
+    // A row without the column reads as a link, which is what every job was before ADR-254.
+    sourceKind: toEnumMember(HighlightSourceKind, row.sourceKind) ?? HighlightSourceKind.LINK,
+    sourceUploadId: row.sourceUploadId ?? null,
     title: row.title,
     durationMs: row.durationMs,
     outputLanguage: asEnum(Locale, row.outputLanguage),

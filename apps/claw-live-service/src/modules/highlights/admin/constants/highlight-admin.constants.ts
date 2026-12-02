@@ -24,6 +24,7 @@ export const HIGHLIGHT_ADMIN_JOB_SELECT = {
   currentStage: true,
   progressPercent: true,
   platform: true,
+  sourceKind: true,
   durationMs: true,
   chargedMicroUsd: true,
   failureCode: true,

@@ -812,6 +812,9 @@ services:
       - ../certs:/certs:ro
       # Finished clips: the worker writes them, this container serves the media route.
       - highlight-clips-data:/var/lib/claw-highlights/clips
+      # Video files users upload as a job's source (ADR-254): this container writes and sweeps them,
+      # the worker reads them (read-only) and copies one into its own work folder.
+      - highlight-upload-data:/var/lib/claw-highlights/uploads
     # TLS is enabled inside the service container. Its loopback probe accepts
     # the local certificate and uses Node because this image has no wget.
     healthcheck:
@@ -985,6 +988,9 @@ services:
       # Source, audio and frames while a job runs (worker only, wiped after the job).
       - highlight-work-data:/var/lib/claw-highlights/work
       - highlight-clips-data:/var/lib/claw-highlights/clips
+      # Uploaded video files, READ-ONLY: the worker copies one into the work folder and never writes,
+      # moves or deletes an upload (ADR-254).
+      - highlight-upload-data:/var/lib/claw-highlights/uploads:ro
     healthcheck:
       test:
         [
@@ -1413,6 +1419,9 @@ volumes:
   highlight-work-data:
     driver: local
   highlight-clips-data:
+    driver: local
+  # Uploaded video files waiting for their job (ADR-254): written by live-service, read by the worker.
+  highlight-upload-data:
     driver: local
   llamacpp-data:
     driver: local

@@ -58,7 +58,8 @@ stays). Since 2026-11-30 live-service applies the one feature-access rule to **n
 only** (`featureEnabled` and no `killSwitch`; for a non-admin both `HIGHLIGHTS_USE` and
 the plan state `ENABLED`); the retired policy flag `plans[slug].enabled` can only refuse
 creating a job. Owner reads, stream, downloads, deletes, cancels and channel
-disconnects need no permission. `ADMIN_HIGHLIGHTS_MANAGE` (ADMIN-only: the Highlight
+disconnects need no permission. `GET /highlights/plans` is public (no sign-in, throttled,
+limits only, ADR-256) and works with the feature off. `ADMIN_HIGHLIGHTS_MANAGE` (ADMIN-only: the Highlight
 policy, every job, the YouTube OAuth app). Both are in `seed.cjs`,
 `seed-permissions.cjs` and `rbac.constants.ts`. A role's permission list is capped
 at the catalogue size (`ROLE_PERMISSIONS_MAX`, auth-service), not a fixed number.

@@ -73,8 +73,20 @@ export const highlightSnapshotSchema = z.object({
       provider: z.string(),
       modelKey: z.string(),
       modalitiesIn: z.array(z.string()).optional(),
+      // Read only to find a replacement for a pick that failed (ADR-255).
+      modalitiesOut: z.array(z.string()).optional(),
+      mediaKind: z.string().optional(),
+      exposure: z.string().optional(),
+      kind: z.string().optional(),
+      inputCostPerMTokMicroUsd: z.number().nonnegative().optional(),
+      outputCostPerMTokMicroUsd: z.number().nonnegative().optional(),
     }),
   ),
+});
+
+/** connector-service `health-snapshot`: each connector's published state. */
+export const highlightHealthSnapshotSchema = z.object({
+  connectors: z.array(z.object({ provider: z.string(), status: z.string() })),
 });
 
 export const highlightExposedSchema = z.object({

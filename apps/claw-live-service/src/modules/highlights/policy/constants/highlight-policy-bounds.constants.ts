@@ -51,6 +51,7 @@ export const HIGHLIGHT_POLICY_BOUNDS: Required<HighlightPolicyBounds> = {
     platformFreeDailyBudgetMicroUsd: between(0, HIGHLIGHT_PLATFORM_BUDGET_CEILING_MICRO_USD),
     probesPerUserPerDay: between(1, HIGHLIGHT_PROBES_PER_DAY_CEILING),
     resultRetentionHours: between(1, HIGHLIGHT_RESULT_RETENTION_HOURS_CEILING),
+    maxUploadBytes: between(1, HIGHLIGHT_SOURCE_BYTES_CEILING),
   },
   global: {
     minClipMs: clipMs,

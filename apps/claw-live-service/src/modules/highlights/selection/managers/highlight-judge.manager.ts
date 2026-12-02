@@ -79,7 +79,7 @@ export class HighlightJudgeManager {
     const images = pick.supportsVision ? await this.images.load(ctx.job.id, candidates) : [];
     const allowed = highlightAllowedCategories(ctx.job.categories);
     const result = await this.ask(ctx, unit, pick, candidates, images, signal);
-    return this.outcome(result, pick.position, {
+    return this.outcome(result, pick, {
       batch,
       allowed,
       language: ctx.job.outputLanguage,
@@ -89,10 +89,11 @@ export class HighlightJudgeManager {
 
   /** This judge's votes, in the transaction that finishes the unit. */
   async persist(tx: FencedTx, stored: unknown): Promise<void> {
-    const { position, votes } = highlightJudgeResultSchema.parse(stored);
+    const { position, votes, answeredBy } = highlightJudgeResultSchema.parse(stored);
     for (const vote of votes) {
       const details = highlightVoteDetailsSchema.safeParse({
         ...vote,
+        ...(answeredBy === undefined ? {} : { answeredBy }),
         betterEndMs:
           vote.betterStartMs !== null &&
           vote.betterEndMs !== null &&
@@ -184,9 +185,10 @@ export class HighlightJudgeManager {
 
   private outcome(
     result: HighlightModelResult<HighlightJudgeEnvelope>,
-    position: number,
+    pick: HighlightJobPick,
     context: HighlightJudgeReplyContext,
   ): UnitOutcome {
+    const { position } = pick;
     switch (result.kind) {
       case HighlightModelResultKind.PAUSED: {
         return { kind: HighlightUnitOutcomeKind.PAUSE, reason: result.reason };
@@ -209,10 +211,17 @@ export class HighlightJudgeManager {
             `a judge reported instructions in the video material pick=${String(position)}`,
           );
         }
+        // A replacement answered for the pick (ADR-255): the vote says which model gave it.
+        const replaced = result.provider !== pick.provider || result.model !== pick.model;
         return {
           kind: HighlightUnitOutcomeKind.DONE,
-          result: { position, votes, injectionSuspected: result.value.injectionSuspected },
-          degraded: votes.length < context.batch.size,
+          result: {
+            position,
+            votes,
+            injectionSuspected: result.value.injectionSuspected,
+            ...(replaced ? { answeredBy: { provider: result.provider, model: result.model } } : {}),
+          },
+          degraded: replaced || votes.length < context.batch.size,
         };
       }
     }

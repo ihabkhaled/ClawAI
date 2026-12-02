@@ -38,6 +38,8 @@ export type HighlightProbeClaims = {
   durationMs: number;
   title: string | null;
   expiresAt: Date;
+  /** Set only for a video file the user uploaded (ADR-254); `sourceUrl` and `watchUrl` are then `upload:<id>`. */
+  upload?: { uploadId: string; sizeBytes: number };
 };
 
 export type HighlightNewAsset = {
@@ -72,6 +74,8 @@ export type HighlightMediaFileInfo = {
   durationMs: number;
   width: number | null;
   height: number | null;
+  /** ffprobe's `format_name`, e.g. `mov,mp4,m4a,3gp,3g2,mj2` or `matroska,webm`. Null when absent. */
+  formatName?: string | null;
   framesPerSecond: number | null;
   videoCodec: string | null;
   audioCodec: string | null;

@@ -13,6 +13,7 @@ import {
 
 import { withoutLinksOrMarkup } from '../../../../common/utilities/plain-text.utility';
 import type { HighlightRendition } from '../../../../generated/prisma';
+import { highlightVoteAnsweredBySchema } from '../../contracts/schemas/highlight-candidate.schema';
 import { highlightStoredExplanationSchema } from '../../contracts/schemas/highlight-clip-explanation.schema';
 import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
 import { isHighlightResultsExpired } from '../../contracts/utilities/highlight-result-retention.utility';
@@ -34,11 +35,18 @@ function toVotes(row: HighlightClipRow): HighlightClipVoteView[] {
   return row.candidate.votes.flatMap((vote) => {
     const pick = row.job.models.find((model) => model.position === vote.modelPosition);
     if (pick === undefined) return [];
+    // A vote given by a replacement of the pick (ADR-255) names the model that gave it.
+    const given = highlightVoteAnsweredBySchema.safeParse(
+      typeof vote.details === 'object' && vote.details !== null && 'answeredBy' in vote.details
+        ? vote.details.answeredBy
+        : undefined,
+    );
+    const by = given.success ? given.data : pick;
     return [
       {
         position: vote.modelPosition,
-        provider: pick.provider,
-        model: pick.model,
+        provider: by.provider,
+        model: by.model,
         score: vote.score,
         category: categoryOf(vote.category),
         comment:

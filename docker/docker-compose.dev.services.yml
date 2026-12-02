@@ -975,6 +975,8 @@ services:
       # Highlight Studio work files and finished clips (both in this one container).
       - highlight-work-data:/var/lib/claw-highlights/work
       - highlight-clips-data:/var/lib/claw-highlights/clips
+      # Uploaded video files (ADR-254): the API role writes them, the worker role reads them.
+      - highlight-upload-data:/var/lib/claw-highlights/uploads
     # TLS is enabled inside the service container. Its loopback probe accepts
     # the local certificate and uses Node because this image has no wget.
     healthcheck:
@@ -1378,6 +1380,7 @@ volumes:
   # Highlight Studio work files and finished clips (live-service, LIVE_ROLE=all).
   highlight-work-data:
   highlight-clips-data:
+  highlight-upload-data:
   llamacpp-data:
   frontend-next-cache:
   # Shared with claw-comfyui (defined in docker-compose.dev.ollama.yml).

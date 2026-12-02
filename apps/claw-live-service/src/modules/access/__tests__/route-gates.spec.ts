@@ -6,6 +6,7 @@
 //   RUNNING       a running session's rule: the last good answer for at most five minutes
 //   OWNER         open to the signed-in owner: keep and manage what was made (a foreign id is a 404)
 //   STATUS        answers every signed-in caller, a denied one included
+//   PUBLIC        answers anyone, signed in or not: limits only, throttled and cached (ADR-256)
 //   SIGNED_TOKEN  public, authorized by a short-lived signed token
 //   WORKER_TOKEN  the highlight worker's gateway
 //   ADMIN         the admin permission of the feature
@@ -29,13 +30,22 @@ const ADMIN_PERMISSIONS = new Set<string>([
   Permission.ADMIN_HIGHLIGHTS_MANAGE,
 ]);
 
-type Gate = 'NEW_WORK' | 'RUNNING' | 'OWNER' | 'STATUS' | 'SIGNED_TOKEN' | 'WORKER_TOKEN' | 'ADMIN';
+type Gate =
+  | 'NEW_WORK'
+  | 'RUNNING'
+  | 'OWNER'
+  | 'STATUS'
+  | 'PUBLIC'
+  | 'SIGNED_TOKEN'
+  | 'WORKER_TOKEN'
+  | 'ADMIN';
 
 /** Where a NEW_WORK or RUNNING route is enforced, and by which call. */
 type Enforcement = readonly [file: string, call: string];
 
 const SESSIONS = 'sessions/services/live-sessions.service.ts';
 const QUOTE = 'highlights/jobs/services/highlight-quote.service.ts';
+const UPLOADS = 'highlights/upload/services/highlight-upload-route.service.ts';
 const LIFECYCLE = 'highlights/jobs/services/highlight-job-lifecycle.service.ts';
 const PUBLISH = 'highlights/youtube/services/highlight-publication-create.service.ts';
 const CONTROL = 'highlights/youtube/services/highlight-publication-control.service.ts';
@@ -81,9 +91,13 @@ const ROUTES: Readonly<Record<string, Gate | readonly [Gate, Enforcement]>> = {
 
   // Highlight Studio
   'GET highlights/config': 'STATUS',
+  // The plan limits for visitors (marketing and pricing pages): not behind the feature switch, no price.
+  'GET highlights/plans': 'PUBLIC',
   'POST highlights/sources/probe': newWork(
     'highlights/media/services/highlight-probe-route.service.ts',
   ),
+  'POST highlights/uploads': newWork(UPLOADS),
+  'POST highlights/uploads/:id/complete': newWork(UPLOADS),
   'POST highlights/estimates': newWork(QUOTE),
   'POST highlights/models/eligibility': newWork(QUOTE),
   'POST highlights/jobs': newWork('highlights/jobs/services/highlight-job-create.service.ts'),
@@ -95,6 +109,10 @@ const ROUTES: Readonly<Record<string, Gate | readonly [Gate, Enforcement]>> = {
   'POST highlights/publications/:id/visibility': newWork(CONTROL),
   'POST highlights/youtube/oauth/start': newWork(CONNECT),
   'POST highlights/youtube/oauth/complete': newWork(CONNECT),
+  // A chunk is the owner's own upload, created under the full rule; the platform switches still apply.
+  'POST highlights/uploads/:id/chunks/:index': 'OWNER',
+  'GET highlights/uploads/:id': 'OWNER',
+  'DELETE highlights/uploads/:id': 'OWNER',
   'GET highlights/jobs': 'OWNER',
   'GET highlights/jobs/:id': 'OWNER',
   'POST highlights/jobs/:id/cancel': 'OWNER',
@@ -212,7 +230,10 @@ describe('every Live and Highlight route states its gate', () => {
         // A class-level feature permission would also block reading one's own content.
         expect([one.route, one.permissions]).toEqual([one.route, []]);
       }
-      expect([one.route, one.isPublic]).toEqual([one.route, gate === 'SIGNED_TOKEN']);
+      expect([one.route, one.isPublic]).toEqual([
+        one.route,
+        gate === 'SIGNED_TOKEN' || gate === 'PUBLIC',
+      ]);
     }
   });
 

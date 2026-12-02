@@ -1,0 +1,163 @@
+// The sweeper, the cleanup port and the account purge of uploads (ADR-254), on a temp volume.
+
+import { mkdir, readdir, utimes, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { HighlightUploadStatus } from '../../../../generated/prisma';
+import { HighlightKeyedQueueService } from '../../shared/services/highlight-keyed-queue.service';
+import { HighlightUploadFilesAdapter } from '../adapters/highlight-upload-files.adapter';
+import { HighlightUploadPortService } from '../services/highlight-upload-port.service';
+import { HighlightUploadSweeperService } from '../services/highlight-upload-sweeper.service';
+import { createUploadRoot, FakeUploadRepository } from './support/highlight-upload-world';
+
+const HOUR = 3_600_000;
+let world: Awaited<ReturnType<typeof createUploadRoot>>;
+let repository: FakeUploadRepository;
+
+beforeEach(async () => {
+  world = await createUploadRoot();
+  repository = new FakeUploadRepository();
+});
+
+afterEach(async () => {
+  await world.remove();
+});
+
+const sweeper = () =>
+  new HighlightUploadSweeperService(
+    world.root,
+    repository as never,
+    new HighlightUploadFilesAdapter(),
+    new HighlightKeyedQueueService(),
+  );
+const port = () =>
+  new HighlightUploadPortService(
+    world.root,
+    repository as never,
+    new HighlightUploadFilesAdapter(),
+    new HighlightKeyedQueueService(),
+  );
+
+async function row(userId: string, status: HighlightUploadStatus, ageMs = 0): Promise<string> {
+  const made = await repository.create({
+    userId,
+    extension: 'mp4',
+    sizeBytes: 10n,
+    chunkBytes: 4_194_304,
+    totalChunks: 1,
+  });
+  const stored = repository.rows.get(made.id);
+  if (stored) {
+    stored.status = status;
+    stored.updatedAt = new Date(Date.now() - ageMs);
+    stored.createdAt = stored.updatedAt;
+  }
+  await mkdir(join(world.root, 'uploads', made.id), { recursive: true });
+  await writeFile(join(world.root, 'uploads', made.id, 'source.bin'), 'data');
+  return made.id;
+}
+
+const folders = (): Promise<string[]> => readdir(join(world.root, 'uploads')).catch(() => []);
+
+describe('the sweeper', () => {
+  it('drops an upload nobody touched for an hour and a checked file no job took', async () => {
+    const stale = await row('a', HighlightUploadStatus.UPLOADING, 2 * HOUR);
+    const unused = await row('a', HighlightUploadStatus.READY, 2 * HOUR);
+    const fresh = await row('a', HighlightUploadStatus.UPLOADING, 1000);
+    expect(await sweeper().tick()).toBeGreaterThanOrEqual(2);
+    expect(await folders()).toEqual([fresh]);
+    expect(repository.rows.get(stale)?.status).toBe(HighlightUploadStatus.EXPIRED);
+    expect(repository.rows.get(unused)?.status).toBe(HighlightUploadStatus.EXPIRED);
+    expect(repository.rows.get(fresh)?.status).toBe(HighlightUploadStatus.UPLOADING);
+  });
+
+  it('keeps a checked file a waiting job will read, then releases it once the job copied it', async () => {
+    const id = await row('a', HighlightUploadStatus.READY, 3 * HOUR);
+    repository.jobs.set(id, { id: 'j1', isEnded: false, hasSourceAsset: false });
+    await sweeper().tick();
+    expect(await folders()).toEqual([id]);
+    repository.jobs.set(id, { id: 'j1', isEnded: false, hasSourceAsset: true });
+    await sweeper().tick();
+    expect(await folders()).toEqual([]);
+    expect(repository.rows.get(id)?.status).toBe(HighlightUploadStatus.CONSUMED);
+  });
+
+  it('releases the file of a job that ended, whether it copied it or not', async () => {
+    const id = await row('a', HighlightUploadStatus.READY, 1000);
+    repository.jobs.set(id, { id: 'j2', isEnded: true, hasSourceAsset: false });
+    await sweeper().tick();
+    expect(await folders()).toEqual([]);
+    expect(repository.rows.get(id)?.status).toBe(HighlightUploadStatus.CONSUMED);
+  });
+
+  it('refuses a check that died with its process', async () => {
+    const id = await row('a', HighlightUploadStatus.VALIDATING, HOUR / 2);
+    await sweeper().tick();
+    expect(await folders()).toEqual([]);
+    expect(repository.rows.get(id)?.status).toBe(HighlightUploadStatus.EXPIRED);
+  });
+
+  it('removes a folder with no row once it is an hour old, and only then', async () => {
+    const old = join(world.root, 'uploads', 'orphanold');
+    const young = join(world.root, 'uploads', 'orphanyoung');
+    await mkdir(old, { recursive: true });
+    await mkdir(young, { recursive: true });
+    const past = new Date(Date.now() - 2 * HOUR);
+    await utimes(old, past, past);
+    await sweeper().tick();
+    expect(await folders()).toEqual(['orphanyoung']);
+  });
+
+  it('keeps rows three days so the daily cap counts them, then deletes them', async () => {
+    const recent = await row('a', HighlightUploadStatus.CANCELLED, 2 * 24 * HOUR);
+    const old = await row('a', HighlightUploadStatus.CANCELLED, 4 * 24 * HOUR);
+    await sweeper().tick();
+    expect(repository.rows.has(recent)).toBe(true);
+    expect(repository.rows.has(old)).toBe(false);
+  });
+
+  it('runs one pass at a time', async () => {
+    const instance = sweeper();
+    const first = instance.tick();
+    expect(await instance.tick()).toBe(0);
+    await first;
+  });
+});
+
+describe('the cleanup port', () => {
+  it('says an upload is usable only for its owner, once checked and while no job took it', async () => {
+    const id = await row('a', HighlightUploadStatus.READY);
+    expect(await port().isUsable('a', id)).toBe(true);
+    expect(await port().isUsable('b', id)).toBe(false);
+    expect(await port().isUsable('a', 'nosuch')).toBe(false);
+    repository.jobs.set(id, { id: 'j', isEnded: false, hasSourceAsset: false });
+    expect(await port().isUsable('a', id)).toBe(false);
+    const uploading = await row('a', HighlightUploadStatus.UPLOADING);
+    expect(await port().isUsable('a', uploading)).toBe(false);
+  });
+
+  it("removes the file and the row of a deleted job's upload, and a missing one is done", async () => {
+    const id = await row('a', HighlightUploadStatus.READY);
+    repository.jobs.set(id, { id: 'jobX', isEnded: false, hasSourceAsset: false });
+    expect(await port().uploadOfJob('jobX')).toBe(id);
+    expect(await port().uploadOfJob('other')).toBeNull();
+    await port().remove(id);
+    await port().remove(id);
+    expect(await folders()).toEqual([]);
+    expect(repository.rows.has(id)).toBe(false);
+  });
+
+  it('purges every upload of a deleted account and leaves other accounts alone', async () => {
+    const mine = [
+      await row('gone', HighlightUploadStatus.UPLOADING),
+      await row('gone', HighlightUploadStatus.READY),
+      await row('gone', HighlightUploadStatus.CANCELLED),
+    ];
+    const theirs = await row('kept', HighlightUploadStatus.READY);
+    await port().purgeUser('gone');
+    expect(await folders()).toEqual([theirs]);
+    for (const id of mine) expect(repository.rows.has(id)).toBe(false);
+    expect(repository.rows.has(theirs)).toBe(true);
+    await expect(port().purgeUser('gone')).resolves.toBeUndefined();
+  });
+});

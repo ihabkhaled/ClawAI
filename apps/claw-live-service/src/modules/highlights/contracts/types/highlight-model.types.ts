@@ -52,7 +52,9 @@ export type HighlightPlatformModelRequest<TReply> = HighlightModelRequest<TReply
 
 /**
  * A call to one of the user's picks, billed as HIGHLIGHT_MODELS through chat-service. Admission
- * checks the pick's plan access and price. No other model is ever substituted.
+ * checks the pick's plan access and price. The gateway answers with the pick; when the pick itself
+ * cannot answer it replaces it for the rest of the job (ADR-255), and the result's `provider` and
+ * `model` say which model really answered.
  */
 export type HighlightPickedModelRequest<TReply> = HighlightModelRequest<TReply> & {
   position: number;
@@ -98,6 +100,13 @@ export type HighlightModelFailure = {
     | HighlightModelResultKind.INVALID_REPLY
     | HighlightModelResultKind.REFUSED;
   errorCode: HighlightErrorCode;
+  /**
+   * ADR-255: set (to a code, never provider text) when the PICK itself failed: its provider or
+   * model answered with an error, or its reply was unusable. Only then may the gateway replace the
+   * pick. Absent for our own outages, plan refusals, caps and the user's wallet. It never leaves
+   * the model gateway: the caller of `invokePicked` sees a result without it.
+   */
+  pickFault?: string;
 };
 
 export type HighlightModelResult<TReply> =

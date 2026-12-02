@@ -50,6 +50,7 @@ export function parseHighlightFfprobe(output: string, bytes: bigint): HighlightM
     durationMs: Math.round(seconds * 1000),
     width: sideways ? height : width,
     height: sideways ? width : height,
+    formatName: format.format_name ?? null,
     framesPerSecond: highlightFrameRate(video?.avg_frame_rate),
     videoCodec: video?.codec_name ?? null,
     audioCodec: audio?.codec_name ?? null,

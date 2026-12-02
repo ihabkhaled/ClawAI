@@ -31,13 +31,15 @@ import type {
   HighlightPlatformPickDial,
 } from '../types/highlight-models.types';
 import {
-  highlightInvalidReply,
+  highlightPickInvalidReply,
   highlightPlatformPickFailure,
   highlightRefused,
   highlightTransient,
   isHighlightNotDialled,
   isHighlightUnusableCode,
+  withHighlightPickFault,
 } from '../utilities/highlight-call-failure.utility';
+import { HIGHLIGHT_PICK_FAULT_DIALLED_OUT } from '../constants/highlight-fallback.constants';
 import {
   highlightStorableReply,
   parseHighlightReply,
@@ -179,7 +181,7 @@ export class HighlightPlatformPickManager {
       isHighlightUnusableCode(outcome.code)
     ) {
       await this.bookUnusable(request, key, rate, outcome, latencyMs);
-      return highlightInvalidReply();
+      return highlightPickInvalidReply();
     }
     if (outcome.kind === HighlightChatOutcomeKind.UNKNOWN) {
       await this.absorbed.book(key, {
@@ -218,7 +220,10 @@ export class HighlightPlatformPickManager {
   ): HighlightModelFailure {
     if (outcome === HighlightBudgetOutcome.DIALLED_OUT) {
       this.logger.warn(`platform pick dialled out jobId=${request.jobId}`);
-      return highlightRefused(HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE);
+      return withHighlightPickFault(
+        highlightRefused(HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE),
+        HIGHLIGHT_PICK_FAULT_DIALLED_OUT,
+      );
     }
     this.logger.error(`the Free daily budget is spent jobId=${request.jobId}`);
     return highlightTransient(HighlightErrorCode.HIGHLIGHT_CAPACITY);
@@ -252,7 +257,7 @@ export class HighlightPlatformPickManager {
     answer: HighlightChatAnswer,
   ): Promise<HighlightModelResult<TReply>> {
     const parsed = parseHighlightReply(answer.content, request.schema);
-    if (!parsed.ok) return highlightInvalidReply();
+    if (!parsed.ok) return highlightPickInvalidReply();
     await this.calls.record({
       requestId: request.requestId,
       jobId: request.jobId,

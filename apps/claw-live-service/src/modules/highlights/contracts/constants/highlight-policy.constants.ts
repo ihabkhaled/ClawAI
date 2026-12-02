@@ -23,3 +23,16 @@ export const HIGHLIGHT_RIGHTS_VERSION = 'highlight-rights-v1';
 export const HIGHLIGHT_DEFAULT_RESULT_RETENTION_HOURS = 2;
 export const HIGHLIGHT_MS_PER_HOUR = 3_600_000;
 export const HIGHLIGHT_HOURS_PER_DAY = 24;
+
+/**
+ * The platform an uploaded video's job and token carry (`platform` is not nullable). It is never
+ * shown (the views say `UPLOAD`), never denied and never a source for a download tool: every reader
+ * checks `sourceKind` first (ADR-254).
+ */
+export const HIGHLIGHT_UPLOAD_PLATFORM_PLACEHOLDER = 'DISCORD';
+/** What the job views and lists call the platform of an uploaded video. */
+export const HIGHLIGHT_UPLOAD_PLATFORM_LABEL = 'UPLOAD';
+/** The address of an uploaded file's job: `upload:<id>`. Not a link, never fetched. */
+export const HIGHLIGHT_UPLOAD_ADDRESS_PREFIX = 'upload:';
+/** Used while a policy version carries no `maxUploadBytes`: 4 GiB (never above `maxSourceBytes`). */
+export const HIGHLIGHT_DEFAULT_MAX_UPLOAD_BYTES = 4 * 1024 ** 3;

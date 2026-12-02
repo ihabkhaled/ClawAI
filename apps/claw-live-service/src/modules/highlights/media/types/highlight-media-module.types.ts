@@ -45,6 +45,10 @@ export type HighlightProbeFacts = {
   reportedBytes: number | null;
 };
 
+/** What the probe cache holds for one video: its facts, or why it could not be read. */
+export type HighlightProbeCacheEntry =
+  { ok: true; facts: HighlightProbeFacts } | { ok: false; code: HighlightErrorCode };
+
 export type HighlightProbeParseResult =
   { facts: HighlightProbeFacts; errorCode: null } | { facts: null; errorCode: HighlightErrorCode };
 

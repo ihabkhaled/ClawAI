@@ -221,6 +221,8 @@ describe('invokePicked: billing through chat as HIGHLIGHT_MODELS', () => {
     await expect(manager.invoke(request())).resolves.toEqual({
       kind: HighlightModelResultKind.INVALID_REPLY,
       errorCode: HighlightErrorCode.HIGHLIGHT_MODEL_REPLY_INVALID,
+      // The pick itself failed, so the gateway may replace it (ADR-255).
+      pickFault: 'HIGHLIGHT_MODEL_REPLY_INVALID',
     });
     expect(harness.db.modelCalls.rows).toHaveLength(0);
     expect(charged()).toBe(10n);

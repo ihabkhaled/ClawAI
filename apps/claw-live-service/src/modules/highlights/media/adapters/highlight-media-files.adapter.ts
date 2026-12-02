@@ -1,7 +1,19 @@
 import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
-import { lstat, mkdir, readdir, realpath, rename, rm, statfs, unlink } from 'node:fs/promises';
+import { constants, createReadStream, createWriteStream } from 'node:fs';
+import {
+  lstat,
+  mkdir,
+  open,
+  readdir,
+  realpath,
+  rename,
+  rm,
+  statfs,
+  unlink,
+} from 'node:fs/promises';
 import { dirname, join, sep } from 'node:path';
+import { Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 
 import { Injectable } from '@nestjs/common';
 
@@ -131,6 +143,46 @@ export class HighlightMediaFilesAdapter {
       const data = chunk as Buffer;
       bytes += BigInt(data.length);
       hash.update(data);
+    }
+    return { bytes, sha256: hash.digest('hex') };
+  }
+
+  /**
+   * Copies a regular file (a link is refused: the source is opened without following one) into
+   * `target`, which must not exist, hashing it on the way. Stops past `maxBytes`. The partial target
+   * is the caller's to remove on a failure. `onBytes` gets the running total.
+   */
+  async copyWithDigest(request: {
+    source: string;
+    target: string;
+    maxBytes: bigint;
+    signal: AbortSignal;
+    onBytes: (bytes: bigint) => void;
+  }): Promise<HighlightFileDigest> {
+    const hash = createHash('sha256');
+    let bytes = 0n;
+    const handle = await open(request.source, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+    try {
+      const counter = new Transform({
+        transform(chunk: Buffer, _encoding, done): void {
+          bytes += BigInt(chunk.length);
+          if (bytes > request.maxBytes) {
+            done(new Error('HIGHLIGHT_COPY_TOO_LARGE'));
+            return;
+          }
+          hash.update(chunk);
+          request.onBytes(bytes);
+          done(null, chunk);
+        },
+      });
+      await pipeline(
+        handle.createReadStream({ autoClose: false }),
+        counter,
+        createWriteStream(request.target, { flags: 'wx', mode: 0o640 }),
+        { signal: request.signal },
+      );
+    } finally {
+      await handle.close();
     }
     return { bytes, sha256: hash.digest('hex') };
   }

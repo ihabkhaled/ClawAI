@@ -17,11 +17,14 @@ export const HIGHLIGHT_COPY_CALL_MAX_PROMPT_CHARS = 12_000;
 export const HIGHLIGHT_COPY_CALL_MAX_OUTPUT_TOKENS = 1536;
 
 /**
- * A picked call's request id is at most this long: the repair call appends
- * HIGHLIGHT_MODEL_REPAIR_SUFFIX and must still fit auth's 128-character requestId.
+ * A picked call's request id is at most this long: a replacement model's attempt appends
+ * HIGHLIGHT_PICK_REPLACEMENT_SUFFIX and its repair call HIGHLIGHT_MODEL_REPAIR_SUFFIX, and both
+ * must still fit auth's 128-character requestId (118 + 3 + 7 = 128).
  */
-export const HIGHLIGHT_MODEL_REQUEST_ID_MAX_CHARS = 120;
+export const HIGHLIGHT_MODEL_REQUEST_ID_MAX_CHARS = 118;
 export const HIGHLIGHT_MODEL_REPAIR_SUFFIX = ':repair';
+/** ADR-255: the attempt of replacement N of a pick is `<request id>:f<N>` (N is 1 or 2). */
+export const HIGHLIGHT_PICK_REPLACEMENT_SUFFIX = ':f';
 /**
  * Added to the user prompt when a reply could not be read and is asked for once more. A caller that
  * fits a prompt to the bounds above leaves room for it.

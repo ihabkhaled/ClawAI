@@ -213,3 +213,21 @@ guessed vision from the model name, so no Ollama model could see.
   would undo an administrator's later 2 at every start).
 - **Vision flag:** [service-guide-connector](../04-backend/service-guide-connector.md), "Ollama vision comes from
   Ollama".
+
+## Addendum 2026-12-02: the YouTube link path is best effort and never goes around the bot check
+
+Production showed YouTube blocking the data-centre address at times (4 bot-checks in 6 hours; link checks answered
+`HIGHLIGHT_SOURCE_SERVER_BLOCKED` 4 times and `HIGHLIGHT_SOURCE_TIMEOUT` 5 times in 12 hours, the same video fine hours
+earlier).
+
+- **Decision (owner):** no cookies, account, proxy or residential pool, PO-token provider, solving or skipping the check,
+  or higher request rate. Sure results come from the user's own file (ADR-254); the link path stays best effort.
+- **What changed:** the probe asks again at most twice after jittered waits of about 4 s and 12 s (a timeout, or
+  YouTube's server block on a YouTube link), inside a 55 s budget and the existing per-user limits; the API role keeps
+  facts 10 minutes and a failure 2 minutes in Redis, keyed by the hashed canonical video id; error codes are unchanged;
+  logs carry only `ytdlpErrorCategory`. The yt-dlp pin only moves up and only to a release at least two weeks old, so it
+  stays 2026.10.26 until 2026-12-07 (then 2026.11.23, hash recorded in the service guide).
+- **Rejected:** a retry of the download (the engine already retries transient units), retries in parallel, a longer
+  budget than the gateway's read timeout, and a cache of the caller's own refusals (length, capacity).
+
+Details: [service-guide-live](../04-backend/service-guide-live.md), "YouTube link path".

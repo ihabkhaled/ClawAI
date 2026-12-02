@@ -3,6 +3,7 @@ import type { HighlightCategory } from '../enums/highlight-category.enum';
 import type { HighlightErrorCode } from '../enums/highlight-error-code.enum';
 import type { HighlightJobStatus } from '../enums/highlight-job-status.enum';
 import type { HighlightPauseReason } from '../enums/highlight-pause-reason.enum';
+import type { HighlightSourceKind } from '../enums/highlight-source-kind.enum';
 import type { HighlightStage } from '../enums/highlight-stage.enum';
 import type { HighlightStageStatus } from '../enums/highlight-stage-status.enum';
 import type { HighlightVisibility } from '../enums/highlight-visibility.enum';
@@ -22,6 +23,11 @@ export type HighlightModelRef = {
 export type HighlightJobModelView = HighlightModelRef & {
   position: number;
   supportsVision: boolean;
+  /**
+   * ADR-255: set when the pick could not answer and was replaced. `provider` and `model` are then
+   * the model that answers for it now, and this is the pick the user chose.
+   */
+  replacedFrom?: HighlightModelRef;
 };
 
 export type HighlightJobSettings = {
@@ -165,8 +171,12 @@ export type HighlightJobSummary = {
   currentStage: HighlightStage | null;
   progressPercent: number;
   title: string | null;
+  /** `UPLOAD` for a video file the user uploaded (ADR-254). */
   platform: string;
+  /** Empty for an upload: there is no page to watch it on. */
   watchUrl: string;
+  /** Absent in an answer of an older server: read it as LINK. */
+  sourceKind?: HighlightSourceKind;
   durationMs: number;
   aspect: HighlightAspect;
   clipCountRequested: number;

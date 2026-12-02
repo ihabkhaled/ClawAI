@@ -11,12 +11,14 @@ import { HighlightsModule } from '../highlights.module';
 import { HighlightJobsModule } from '../jobs/highlight-jobs.module';
 import { HighlightMediaModule } from '../media/highlight-media.module';
 import { HighlightModelsModule } from '../models/highlight-models.module';
+import { HighlightPlansModule } from '../policy/highlight-plans.module';
 import { HighlightPolicyModule } from '../policy/highlight-policy.module';
 import { HighlightRealtimeModule } from '../realtime/highlight-realtime.module';
 import { HighlightRenderModule } from '../render/highlight-render.module';
 import { HighlightResearchModule } from '../research/highlight-research.module';
 import { HighlightRetentionModule } from '../retention/highlight-retention.module';
 import { HighlightSelectionModule } from '../selection/highlight-selection.module';
+import { HighlightUploadModule } from '../upload/highlight-upload.module';
 import { HighlightYoutubeModule } from '../youtube/highlight-youtube.module';
 
 const SUB_MODULES = [
@@ -24,11 +26,13 @@ const SUB_MODULES = [
   HighlightRealtimeModule,
   HighlightJobsModule,
   HighlightPolicyModule,
+  HighlightPlansModule,
   HighlightAdminModule,
   HighlightRetentionModule,
   HighlightBillingModule,
   HighlightModelsModule,
   HighlightMediaModule,
+  HighlightUploadModule,
   HighlightAnalysisModule,
   HighlightResearchModule,
   HighlightSelectionModule,
@@ -39,9 +43,9 @@ const SUB_MODULES = [
 ];
 
 describe('HighlightsModule', () => {
-  it('imports the sixteen sub-modules and nothing else', () => {
+  it('imports exactly the listed sub-modules and nothing else', () => {
     const imports = Reflect.getMetadata('imports', HighlightsModule) as unknown[];
-    expect(imports).toHaveLength(16);
+    expect(imports).toHaveLength(SUB_MODULES.length);
     expect(imports).toEqual(expect.arrayContaining(SUB_MODULES));
   });
 

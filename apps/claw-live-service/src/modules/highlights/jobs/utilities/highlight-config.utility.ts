@@ -3,7 +3,7 @@ import {
   type HighlightErrorCode,
   type HighlightLimitsView,
   type HighlightPlanPolicy,
-  type HighlightPolicyConfig,
+  type HighlightPolicySettings,
   HighlightYoutubeAvailability,
   Locale,
 } from '@claw/shared-types';
@@ -14,11 +14,12 @@ import {
   HIGHLIGHT_USER_NOTE_MAX_CHARS,
 } from '../../contracts/constants/highlight-limits.constants';
 import { HIGHLIGHT_RIGHTS_VERSION } from '../../contracts/constants/highlight-policy.constants';
+import { highlightUploadMaxBytes } from '../../contracts/utilities/highlight-upload-limit.utility';
 import { HIGHLIGHT_NO_LIMITS } from '../constants/highlight-config.constants';
 import { highlightMaxPicks } from './highlight-picks.utility';
 
 export function toHighlightLimits(
-  config: HighlightPolicyConfig,
+  config: HighlightPolicySettings,
   plan: HighlightPlanPolicy,
   jobsUsedThisMonth: number,
   planSlug: string | null,
@@ -39,6 +40,8 @@ export function toHighlightLimits(
     maxModels: highlightMaxPicks(config, planSlug),
     minVisionModels: config.minVisionModels,
     userNoteMaxChars: HIGHLIGHT_USER_NOTE_MAX_CHARS,
+    maxUploadBytes: highlightUploadMaxBytes(config),
+    fileSourceEnabled: config.fileSourceEnabled !== false,
   };
 }
 

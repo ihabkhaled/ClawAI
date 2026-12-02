@@ -95,7 +95,13 @@ function world(
       if (typeof raw === 'object' && raw !== null && 'kind' in raw) return raw;
       const parsed = request.schema.safeParse(raw);
       return parsed.success
-        ? { kind: HighlightModelResultKind.OK, value: parsed.data }
+        ? {
+            kind: HighlightModelResultKind.OK,
+            value: parsed.data,
+            // The model that answers is the pick itself unless a replacement took over.
+            provider: request.provider,
+            model: request.model,
+          }
         : {
             kind: HighlightModelResultKind.INVALID_REPLY,
             errorCode: HighlightErrorCode.HIGHLIGHT_MODEL_REPLY_INVALID,
@@ -188,6 +194,47 @@ describe('a judge call', () => {
     const result = (outcome as unknown as { result: { votes: { framesSupport: unknown }[] } })
       .result;
     expect(result.votes.every((vote) => vote.framesSupport === null)).toBe(true);
+  });
+
+  // ADR-255: a replacement of the pick answered. The unit is done (so the pick counts as finished
+  // for the quorum), says it used a fallback, and every vote it saves names the model that gave it.
+  it('marks a unit answered by a replacement model, and names that model on every vote', async () => {
+    const { repository, judge } = world({
+      reply: (request) => ({
+        kind: HighlightModelResultKind.OK,
+        value: request.schema.parse({ scores: KEYS.map((key) => replyItem(key)) }),
+        provider: 'stand-in-provider',
+        model: 'stand-in-model',
+      }),
+    });
+
+    const outcome = await judge.run(contextOf(), unitOf(1), signal);
+
+    expect(outcome).toMatchObject({ kind: HighlightUnitOutcomeKind.DONE, degraded: true });
+    const { result } = outcome as unknown as { result: unknown };
+    expect(result).toMatchObject({
+      answeredBy: { provider: 'stand-in-provider', model: 'stand-in-model' },
+    });
+    await judge.persist({} as never, result);
+    for (const call of repository.saveVote.mock.calls) {
+      expect(call[3].details).toMatchObject({
+        answeredBy: { provider: 'stand-in-provider', model: 'stand-in-model' },
+      });
+    }
+  });
+
+  it('a pick that answers itself is not marked and its votes name no other model', async () => {
+    const { repository, judge } = world();
+
+    const outcome = await judge.run(contextOf(), unitOf(1), signal);
+
+    expect(outcome).toMatchObject({ kind: HighlightUnitOutcomeKind.DONE, degraded: false });
+    const { result } = outcome as unknown as { result: object };
+    expect(result).not.toHaveProperty('answeredBy');
+    await judge.persist({} as never, result);
+    for (const call of repository.saveVote.mock.calls) {
+      expect(call[3].details).not.toHaveProperty('answeredBy');
+    }
   });
 
   it('keeps injected text inside the data block and never obeys it', async () => {

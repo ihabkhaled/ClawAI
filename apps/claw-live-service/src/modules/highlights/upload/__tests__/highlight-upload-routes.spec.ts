@@ -1,0 +1,665 @@
+// `/highlights/uploads` over HTTP (ADR-254): the real controller, gate, error filter, route service,
+// check, token service and file adapter on a temp volume. Only the database, ffprobe, the policy and
+// the entitlements are fakes. The security cases of rule 69 are tested here through the real routes.
+
+import { createHash } from 'node:crypto';
+import { readdir, readFile, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { type CanActivate, type ExecutionContext, type INestApplication } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+import { ENTITLEMENTS_ADAPTER } from '@claw/shared-entitlements';
+import {
+  HighlightErrorCode,
+  HighlightUploadStatus,
+  type HighlightUploadView,
+  Permission,
+} from '@claw/shared-types';
+import { raw } from 'express';
+
+import { HighlightUploadStatus as DbStatus } from '../../../../generated/prisma';
+import {
+  HIGHLIGHT_MEDIA_TOOL_PORT,
+  HIGHLIGHT_POLICY_PORT,
+} from '../../contracts/constants/highlight-tokens.constants';
+import { HighlightError } from '../../contracts/errors/highlight.error';
+import { HIGHLIGHT_MEDIA_ROOT } from '../../media/constants/highlight-media.constants';
+import {
+  highlightProbeTokenKey,
+  readHighlightProbeTokenClaims,
+} from '../../media/utilities/highlight-probe-token.utility';
+import { HighlightAccessService } from '../../shared/services/highlight-access.service';
+import { HighlightKeyedQueueService } from '../../shared/services/highlight-keyed-queue.service';
+import { HighlightUploadFilesAdapter } from '../adapters/highlight-upload-files.adapter';
+import {
+  HIGHLIGHT_UPLOAD_CHUNK_BODY_LIMIT,
+  HIGHLIGHT_UPLOAD_CHUNK_BYTES,
+  HIGHLIGHT_UPLOAD_CHUNK_CONTENT_TYPE,
+  HIGHLIGHT_UPLOAD_CHUNK_ROUTE,
+} from '../constants/highlight-upload.constants';
+import { HighlightUploadController } from '../controllers/highlight-upload.controller';
+import { HighlightUploadRepository } from '../repositories/highlight-upload.repository';
+import { HighlightUploadRouteService } from '../services/highlight-upload-route.service';
+import { HighlightUploadTokenService } from '../services/highlight-upload-token.service';
+import { HighlightUploadValidatorService } from '../services/highlight-upload-validator.service';
+import { createUploadRoot, FakeUploadRepository } from './support/highlight-upload-world';
+
+const SECRET = 'j'.repeat(40);
+vi.mock('../../../../app/config/app.config', () => ({ AppConfig: { jwtSecret: () => SECRET } }));
+
+class HeaderUserGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const request = context.switchToHttp().getRequest<{
+      headers: Record<string, string>;
+      user?: { id: string };
+    }>();
+    request.user = { id: request.headers['x-test-user'] ?? 'alice' };
+    return true;
+  }
+}
+
+const GIB = 1024 ** 3;
+const MIB = 1024 * 1024;
+const MP4 = 'mov,mp4,m4a,3gp,3g2,mj2';
+const config = {
+  featureEnabled: true,
+  killSwitch: false,
+  maxSourceBytes: 8 * GIB,
+  maxSourceHeight: 1080,
+  diskBudgetBytes: 100 * GIB,
+  minFreeDiskBytes: 0,
+  maxUploadBytes: (64 * MIB) as number | undefined,
+  fileSourceEnabled: undefined as boolean | undefined,
+};
+const policy = {
+  active: vi.fn(() => Promise.resolve({ version: 1, config })),
+  planPolicy: vi.fn(() => ({ enabled: true, maxSourceSeconds: 1800, jobsPerDay: 1 })),
+};
+const entitlements = {
+  getEntitlements: vi.fn(() =>
+    Promise.resolve({
+      isAdmin: false,
+      permissions: [Permission.HIGHLIGHTS_USE],
+      plan: { slug: 'free' },
+      featureAccess: { HIGHLIGHTS: 'ENABLED' },
+    }),
+  ),
+};
+const info = {
+  durationMs: 600_000,
+  width: 1920,
+  height: 1080,
+  framesPerSecond: 30,
+  videoCodec: 'h264',
+  audioCodec: 'aac',
+  hasVideo: true,
+  hasAudio: true,
+  formatName: MP4 as string | null,
+};
+let probed: Record<string, unknown> | HighlightError = info;
+const tool = {
+  probeFile: vi.fn(async (path: string) => {
+    if (probed instanceof HighlightError) throw probed;
+    return { ...info, ...probed, bytes: BigInt((await stat(path)).size) };
+  }),
+};
+
+let world: Awaited<ReturnType<typeof createUploadRoot>>;
+let repository: FakeUploadRepository;
+let routes: HighlightUploadRouteService;
+let app: INestApplication;
+let base = '';
+
+beforeEach(async () => {
+  world = await createUploadRoot();
+  repository = new FakeUploadRepository();
+  probed = info;
+  config.maxUploadBytes = 64 * MIB;
+  config.fileSourceEnabled = undefined;
+  config.killSwitch = false;
+  const testing = await Test.createTestingModule({
+    controllers: [HighlightUploadController],
+    providers: [
+      HighlightUploadRouteService,
+      HighlightUploadTokenService,
+      HighlightUploadValidatorService,
+      HighlightUploadFilesAdapter,
+      HighlightKeyedQueueService,
+      HighlightAccessService,
+      { provide: HighlightUploadRepository, useValue: repository },
+      { provide: HIGHLIGHT_MEDIA_ROOT, useValue: world.root },
+      { provide: HIGHLIGHT_MEDIA_TOOL_PORT, useValue: tool },
+      { provide: HIGHLIGHT_POLICY_PORT, useValue: policy },
+      { provide: ENTITLEMENTS_ADAPTER, useValue: entitlements },
+      { provide: APP_GUARD, useClass: HeaderUserGuard },
+    ],
+  }).compile();
+  app = testing.createNestApplication({ logger: false });
+  app.use(
+    HIGHLIGHT_UPLOAD_CHUNK_ROUTE,
+    raw({ type: HIGHLIGHT_UPLOAD_CHUNK_CONTENT_TYPE, limit: HIGHLIGHT_UPLOAD_CHUNK_BODY_LIMIT }),
+  );
+  app.setGlobalPrefix('api/v1');
+  await app.listen(0, '127.0.0.1');
+  base = `${await app.getUrl()}/api/v1/highlights/uploads`;
+  routes = testing.get(HighlightUploadRouteService);
+});
+
+afterEach(async () => {
+  await app.close();
+  await world.remove();
+});
+
+type Answer<TBody = Record<string, unknown>> = { status: number; body: TBody };
+
+async function call<TBody = Record<string, unknown>>(
+  method: string,
+  path: string,
+  options: { user?: string; json?: unknown; body?: Buffer; type?: string } = {},
+): Promise<Answer<TBody>> {
+  const headers: Record<string, string> = { 'x-test-user': options.user ?? 'alice' };
+  if (options.json !== undefined) headers['content-type'] = 'application/json';
+  if (options.body !== undefined)
+    headers['content-type'] = options.type ?? HIGHLIGHT_UPLOAD_CHUNK_CONTENT_TYPE;
+  const response = await fetch(`${base}${path}`, {
+    method,
+    headers,
+    body: options.json === undefined ? options.body : JSON.stringify(options.json),
+  });
+  const text = await response.text();
+  return { status: response.status, body: (text === '' ? {} : JSON.parse(text)) as TBody };
+}
+
+/** A file of `size` bytes with a recognizable content. */
+function content(size: number): Buffer {
+  return Buffer.alloc(size, 'v');
+}
+
+async function create(
+  size: number,
+  user = 'alice',
+  extension = 'mp4',
+): Promise<Answer<HighlightUploadView & { message?: string }>> {
+  return call<HighlightUploadView & { message?: string }>('POST', '', {
+    user,
+    json: { sizeBytes: size, extension },
+  });
+}
+
+async function sendAll(id: string, data: Buffer, user = 'alice'): Promise<void> {
+  for (let index = 0; index * HIGHLIGHT_UPLOAD_CHUNK_BYTES < data.length; index += 1) {
+    const start = index * HIGHLIGHT_UPLOAD_CHUNK_BYTES;
+    const sent = await call('POST', `/${id}/chunks/${String(index)}`, {
+      user,
+      body: data.subarray(start, start + HIGHLIGHT_UPLOAD_CHUNK_BYTES),
+    });
+    expect(sent.status).toBe(200);
+  }
+}
+
+/** Create, send, complete and wait for the check. */
+async function upload(size = MIB, user = 'alice'): Promise<HighlightUploadView> {
+  const made = await create(size, user);
+  expect(made.status).toBe(201);
+  await sendAll(made.body.id, content(size), user);
+  expect((await call('POST', `/${made.body.id}/complete`, { user })).status).toBe(202);
+  await routes.idle();
+  return (await call<HighlightUploadView>('GET', `/${made.body.id}`, { user })).body;
+}
+
+const folders = (): Promise<string[]> =>
+  readdir(join(world.root, 'uploads')).catch(() => [] as string[]);
+
+describe('a good upload', () => {
+  it('goes create, chunks, complete, check, and ends with a signed source for the estimate', async () => {
+    const size = HIGHLIGHT_UPLOAD_CHUNK_BYTES + 10;
+    const made = await create(size);
+    expect(made.status).toBe(201);
+    expect(made.body).toMatchObject({
+      status: 'UPLOADING',
+      sizeBytes: size,
+      chunkBytes: HIGHLIGHT_UPLOAD_CHUNK_BYTES,
+      totalChunks: 2,
+      receivedChunks: [],
+      maxSourceSeconds: 1800,
+      maxUploadBytes: 64 * MIB,
+    });
+    const first = await call<HighlightUploadView>('POST', `/${made.body.id}/chunks/1`, {
+      body: content(10),
+    });
+    expect(first.body.receivedChunks).toEqual([1]);
+    expect((await call('POST', `/${made.body.id}/complete`)).status).toBe(409);
+    await call('POST', `/${made.body.id}/chunks/0`, {
+      body: content(HIGHLIGHT_UPLOAD_CHUNK_BYTES),
+    });
+    const done = await call<HighlightUploadView>('POST', `/${made.body.id}/complete`);
+    expect(done.status).toBe(202);
+    expect(done.body.status).toBe(HighlightUploadStatus.VALIDATING);
+    await routes.idle();
+    const ready = (await call<HighlightUploadView>('GET', `/${made.body.id}`)).body;
+    expect(ready.status).toBe(HighlightUploadStatus.READY);
+    const source = ready.source;
+    expect(source).toMatchObject({
+      platform: 'UPLOAD',
+      watchUrl: '',
+      title: null,
+      durationMs: 600_000,
+      width: 1920,
+      height: 1080,
+    });
+    const claims = readHighlightProbeTokenClaims(
+      source?.probeToken ?? '',
+      'alice',
+      highlightProbeTokenKey(SECRET),
+      new Date(),
+    );
+    const expected = createHash('sha256').update(content(size)).digest('hex');
+    expect(claims).toMatchObject({
+      userId: 'alice',
+      sourceIdentity: expected,
+      title: null,
+      durationMs: 600_000,
+      upload: { uploadId: made.body.id, sizeBytes: size },
+    });
+    // The file is on the volume under random names only, never the user's.
+    expect(await readdir(join(world.root, 'uploads', made.body.id))).toEqual(['source.bin']);
+    expect((await readFile(join(world.root, 'uploads', made.body.id, 'source.bin'))).length).toBe(
+      size,
+    );
+  });
+
+  it('answers a repeated complete and a repeated status with the same upload', async () => {
+    const ready = await upload();
+    const again = await call<HighlightUploadView>('POST', `/${ready.id}/complete`);
+    expect(again.body.status).toBe(HighlightUploadStatus.READY);
+    expect(again.body.source?.probeToken).toBeTruthy();
+  });
+
+  it('never sends the file back: there is no route that serves it, and a status carries no bytes', async () => {
+    const ready = await upload();
+    expect((await call('GET', `/${ready.id}/source`)).status).toBe(404);
+    expect((await call('GET', `/${ready.id}/download`)).status).toBe(404);
+    expect(JSON.stringify(ready)).not.toContain('vvvv');
+  });
+});
+
+describe('another user, or a made-up id', () => {
+  it('gets a 404 on every route, the same as for an id that does not exist', async () => {
+    const made = await create(MIB);
+    for (const [method, path, options] of [
+      ['POST', `/${made.body.id}/chunks/0`, { user: 'bob', body: content(MIB) }],
+      ['POST', `/${made.body.id}/complete`, { user: 'bob' }],
+      ['GET', `/${made.body.id}`, { user: 'bob' }],
+      ['DELETE', `/${made.body.id}`, { user: 'bob' }],
+    ] as const) {
+      const foreign = await call(method, path, options);
+      const unknown = await call(method, path.replace(made.body.id, 'nosuchupload'), options);
+      expect([method, foreign.status, foreign.body]).toEqual([method, 404, unknown.body]);
+    }
+    // Bob's attempts changed nothing for Alice.
+    const mine = await call<HighlightUploadView>('GET', `/${made.body.id}`);
+    expect(mine.body.status).toBe(HighlightUploadStatus.UPLOADING);
+    expect((await folders()).length).toBe(1);
+  });
+
+  it('refuses a path in the id: traversal is a 404, never a file', async () => {
+    for (const id of ['..', '..%2F..%2Fetc', '%2e%2e%2fsecret', 'a%00b', 'x'.repeat(200)]) {
+      expect([id, (await call('GET', `/${id}`)).status]).toEqual([id, 404]);
+      expect([id, (await call('DELETE', `/${id}`)).status]).toEqual([id, 404]);
+      expect([id, (await call('POST', `/${id}/chunks/0`, { body: content(4) })).status]).toEqual([
+        id,
+        404,
+      ]);
+    }
+    expect(await folders()).toEqual([]);
+  });
+
+  it("cannot use another user's source token", async () => {
+    const ready = await upload();
+    const token = ready.source?.probeToken ?? '';
+    const key = highlightProbeTokenKey(SECRET);
+    expect(readHighlightProbeTokenClaims(token, 'bob', key, new Date())).toBeNull();
+    expect(readHighlightProbeTokenClaims(token, 'alice', key, new Date())).not.toBeNull();
+    expect(
+      readHighlightProbeTokenClaims(token, 'alice', key, new Date(Date.now() + 11 * 60_000)),
+    ).toBeNull();
+  });
+});
+
+describe('create refuses what it must', () => {
+  it('a file past the size cap, and a size that is not a plain positive integer', async () => {
+    const big = await create(65 * MIB);
+    expect([big.status, big.body.message]).toEqual([
+      422,
+      HighlightErrorCode.HIGHLIGHT_SOURCE_TOO_LARGE,
+    ]);
+    config.maxUploadBytes = undefined;
+    config.maxSourceBytes = 10 * MIB;
+    const policyCap = await create(11 * MIB);
+    expect(policyCap.status).toBe(422);
+    config.maxSourceBytes = 8 * GIB;
+    for (const sizeBytes of [0, -5, 1.5, '5', null, Number.MAX_SAFE_INTEGER + 2]) {
+      const bad = await call('POST', '', { json: { sizeBytes, extension: 'mp4' } });
+      expect([sizeBytes, bad.status]).toEqual([sizeBytes, 400]);
+    }
+    expect(await folders()).toEqual([]);
+  });
+
+  it('an extension that is not a video one, a path, or an extra field', async () => {
+    for (const extension of ['exe', 'zip', 'txt', 'm3u8', '../../x', 'mp4/../..', 'a b', 'mp4\0']) {
+      const bad = await create(MIB, 'alice', extension);
+      expect([extension, bad.status]).toEqual([extension, bad.status === 400 ? 400 : 422]);
+      expect(bad.status).not.toBe(201);
+    }
+    const extra = await call('POST', '', {
+      json: { sizeBytes: 10, extension: 'mp4', filename: 'a.mp4' },
+    });
+    expect(extra.status).toBe(400);
+    expect(await folders()).toEqual([]);
+  });
+
+  it('a second upload while the first is busy, and an idle one is replaced', async () => {
+    const first = await create(MIB);
+    await call('POST', `/${first.body.id}/chunks/0`, { body: content(MIB) });
+    const second = await create(MIB);
+    expect([second.status, second.body.message]).toEqual([
+      429,
+      HighlightErrorCode.HIGHLIGHT_CONCURRENCY_LIMIT,
+    ]);
+    // Another user is not affected.
+    expect((await create(MIB, 'bob')).status).toBe(201);
+    // The first goes idle (a closed tab): a new one takes its place and its folder goes.
+    const row = repository.rows.get(first.body.id);
+    if (row) row.updatedAt = new Date(Date.now() - 5 * 60_000);
+    const third = await create(MIB);
+    expect(third.status).toBe(201);
+    expect(repository.rows.get(first.body.id)?.status).toBe(DbStatus.CANCELLED);
+    expect(await folders()).not.toContain(first.body.id);
+  });
+
+  it('answers a repeated create for the same untouched file with the same upload', async () => {
+    const first = await create(MIB);
+    const again = await create(MIB);
+    expect([again.status, again.body.id]).toEqual([201, first.body.id]);
+    expect(repository.rows.size).toBe(1);
+    // Once a chunk arrived it is a busy upload, and another file waits.
+    await call('POST', `/${first.body.id}/chunks/0`, { body: content(MIB) });
+    expect((await create(MIB)).status).toBe(429);
+    expect((await create(2 * MIB)).status).toBe(429);
+  });
+
+  it('replaces a checked file nobody used, but never one a job already reads', async () => {
+    const ready = await upload();
+    repository.jobs.set(ready.id, { id: 'job1', isEnded: false, hasSourceAsset: false });
+    expect((await create(MIB)).status).toBe(201);
+    expect(repository.rows.get(ready.id)?.status).toBe(DbStatus.READY);
+    expect(await folders()).toContain(ready.id);
+  });
+
+  it('too many in one UTC day', async () => {
+    for (let count = 0; count < 5; count += 1) {
+      const made = await create(MIB);
+      expect(made.status).toBe(201);
+      expect((await call('DELETE', `/${made.body.id}`)).status).toBe(204);
+    }
+    const sixth = await create(MIB);
+    expect([sixth.status, sixth.body.message]).toEqual([
+      429,
+      HighlightErrorCode.HIGHLIGHT_DAILY_UPLOAD_LIMIT,
+    ]);
+  });
+
+  it('is closed by the file-source switch, the feature switch and the kill switch', async () => {
+    config.fileSourceEnabled = false;
+    const off = await create(MIB);
+    expect([off.status, off.body.message]).toEqual([
+      403,
+      HighlightErrorCode.HIGHLIGHT_FILE_SOURCE_DISABLED,
+    ]);
+    config.fileSourceEnabled = true;
+    const made = await create(MIB);
+    expect(made.status).toBe(201);
+    config.fileSourceEnabled = false;
+    const chunk = await call('POST', `/${made.body.id}/chunks/0`, { body: content(MIB) });
+    expect([chunk.status, chunk.body.message]).toEqual([
+      403,
+      HighlightErrorCode.HIGHLIGHT_FILE_SOURCE_DISABLED,
+    ]);
+    config.fileSourceEnabled = undefined;
+    config.killSwitch = true;
+    expect((await create(MIB, 'bob')).status).toBe(403);
+    expect((await call('POST', `/${made.body.id}/chunks/0`, { body: content(MIB) })).status).toBe(
+      403,
+    );
+  });
+
+  it('a disk with too little room', async () => {
+    config.diskBudgetBytes = MIB;
+    const full = await create(2 * MIB);
+    expect([full.status, full.body.message]).toEqual([
+      503,
+      HighlightErrorCode.HIGHLIGHT_DISK_UNAVAILABLE,
+    ]);
+    config.diskBudgetBytes = 100 * GIB;
+  });
+});
+
+describe('chunks', () => {
+  it('refuse a wrong length, a wrong index, no body and a wrong content type, and store nothing', async () => {
+    const size = HIGHLIGHT_UPLOAD_CHUNK_BYTES + 10;
+    const made = (await create(size)).body;
+    const cases: Array<[string, Buffer | undefined, string | undefined]> = [
+      ['0', content(HIGHLIGHT_UPLOAD_CHUNK_BYTES - 1), undefined],
+      ['1', content(11), undefined],
+      ['1', content(9), undefined],
+      ['2', content(10), undefined],
+      ['-1', content(10), undefined],
+      ['abc', content(10), undefined],
+      ['1', Buffer.alloc(0), undefined],
+      ['1', content(10), 'text/plain'],
+      ['1', content(10), 'application/json'],
+    ];
+    for (const [index, body, type] of cases) {
+      const sent = await call('POST', `/${made.id}/chunks/${index}`, { body, type });
+      expect([index, body?.length, type, sent.status]).toEqual([index, body?.length, type, 400]);
+      // A JSON content type is Nest's own parser refusing the body: still a 400 and still nothing stored.
+      if (type !== 'application/json') {
+        expect(sent.body.message).toBe(HighlightErrorCode.HIGHLIGHT_UPLOAD_CHUNK_INVALID);
+      }
+    }
+    expect((await call<HighlightUploadView>('GET', `/${made.id}`)).body.receivedChunks).toEqual([]);
+  });
+
+  it('refuse a body above the limit before the service sees it', async () => {
+    const made = (await create(HIGHLIGHT_UPLOAD_CHUNK_BYTES + 10)).body;
+    const sent = await call('POST', `/${made.id}/chunks/0`, {
+      body: content(HIGHLIGHT_UPLOAD_CHUNK_BYTES + 1024),
+    });
+    expect(sent.status).toBe(413);
+  });
+
+  it('are idempotent: a replay changes nothing, not even with other bytes', async () => {
+    const made = (await create(MIB)).body;
+    const body = content(MIB);
+    const first = await call<HighlightUploadView>('POST', `/${made.id}/chunks/0`, { body });
+    const replay = await call<HighlightUploadView>('POST', `/${made.id}/chunks/0`, {
+      body: Buffer.alloc(MIB, 'X'),
+    });
+    expect([first.status, replay.status]).toEqual([200, 200]);
+    expect(replay.body.receivedChunks).toEqual([0]);
+    expect((await call('POST', `/${made.id}/complete`)).status).toBe(202);
+    await routes.idle();
+    const stored = await readFile(join(world.root, 'uploads', made.id, 'source.bin'));
+    expect(stored.equals(body)).toBe(true);
+  });
+
+  it('are refused after complete, after cancel and for a file already checked', async () => {
+    const ready = await upload();
+    const late = await call('POST', `/${ready.id}/chunks/0`, { body: content(MIB) });
+    expect([late.status, late.body.message]).toEqual([
+      409,
+      HighlightErrorCode.HIGHLIGHT_INVALID_STATE,
+    ]);
+    const made = (await create(MIB, 'bob')).body;
+    expect((await call('DELETE', `/${made.id}`, { user: 'bob' })).status).toBe(204);
+    expect(
+      (await call('POST', `/${made.id}/chunks/0`, { user: 'bob', body: content(MIB) })).status,
+    ).toBe(409);
+  });
+
+  it('arrive in any order, in parallel, and are all counted', async () => {
+    const size = HIGHLIGHT_UPLOAD_CHUNK_BYTES * 3;
+    const made = (await create(size)).body;
+    await Promise.all(
+      [2, 0, 1].map((index) =>
+        call('POST', `/${made.id}/chunks/${String(index)}`, {
+          body: content(HIGHLIGHT_UPLOAD_CHUNK_BYTES),
+        }),
+      ),
+    );
+    const status = (await call<HighlightUploadView>('GET', `/${made.id}`)).body;
+    expect(status.receivedChunks).toEqual([0, 1, 2]);
+  });
+});
+
+describe('the check on complete', () => {
+  const FILE = MIB;
+
+  async function checked(): Promise<HighlightUploadView> {
+    const ready = await upload(FILE);
+    return ready;
+  }
+
+  it.each([
+    [
+      'a text file renamed to mp4 (ffprobe cannot read it)',
+      new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_UNREADABLE),
+      HighlightErrorCode.HIGHLIGHT_SOURCE_UNREADABLE,
+    ],
+    [
+      'a transport stream',
+      { formatName: 'mpegts' },
+      HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED,
+    ],
+    ['a flash video', { formatName: 'flv' }, HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED],
+    [
+      'a WAV',
+      { formatName: 'wav', hasVideo: false },
+      HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED,
+    ],
+    ['no container name', { formatName: null }, HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED],
+    [
+      'audio only in a real container',
+      { hasVideo: false, width: null, height: null },
+      HighlightErrorCode.HIGHLIGHT_SOURCE_NO_VIDEO,
+    ],
+    [
+      'a video longer than the plan',
+      { durationMs: 1801 * 1000 + 20_000 },
+      HighlightErrorCode.HIGHLIGHT_SOURCE_TOO_LONG,
+    ],
+    [
+      'a header that claims six hours in a 1 MiB file',
+      { durationMs: 6 * 3600 * 1000 },
+      HighlightErrorCode.HIGHLIGHT_SOURCE_UNREADABLE,
+    ],
+    ['4K video', { width: 3840, height: 2160 }, HighlightErrorCode.HIGHLIGHT_SOURCE_TOO_LARGE],
+    [
+      'an absurd frame rate (a decoder bomb)',
+      { framesPerSecond: 1000 },
+      HighlightErrorCode.HIGHLIGHT_SOURCE_TOO_LARGE,
+    ],
+    [
+      'an absurd frame size',
+      { width: 9000, height: 1080 },
+      HighlightErrorCode.HIGHLIGHT_SOURCE_TOO_LARGE,
+    ],
+  ])('refuses %s, and deletes the file', async (_name, answer, code) => {
+    probed = answer as never;
+    const refused = await checked();
+    expect(refused.status).toBe(HighlightUploadStatus.REJECTED);
+    expect(refused.errorCode).toBe(code);
+    expect(refused.source).toBeNull();
+    expect(await folders()).toEqual([]);
+  });
+
+  it('accepts a video without sound, a WebM and a Matroska file', async () => {
+    for (const answer of [
+      { hasAudio: false, audioCodec: null },
+      { formatName: 'matroska,webm' },
+      { formatName: 'webm' },
+    ]) {
+      probed = answer;
+      const ready = await upload(FILE, `user-${JSON.stringify(answer).length}`);
+      expect(ready.status).toBe(HighlightUploadStatus.READY);
+    }
+  });
+
+  it('refuses an unexpected failure of the tool with a plain code, never its text', async () => {
+    tool.probeFile.mockRejectedValueOnce(new Error('ffprobe: /secret/path exploded'));
+    const refused = await checked();
+    expect(refused.errorCode).toBe(HighlightErrorCode.HIGHLIGHT_SOURCE_UNREADABLE);
+    expect(JSON.stringify(refused)).not.toContain('secret');
+  });
+
+  it('answers capacity, not a lost upload, when too many checks run at once', async () => {
+    const gates: Array<() => void> = [];
+    tool.probeFile.mockImplementation(
+      (path: string) =>
+        new Promise((resolve) => {
+          gates.push(
+            () => void stat(path).then((s) => resolve({ ...info, bytes: BigInt(s.size) })),
+          );
+        }),
+    );
+    const ids: string[] = [];
+    for (const user of ['u1', 'u2', 'u3']) {
+      const made = (await create(MIB, user)).body;
+      await sendAll(made.id, content(MIB), user);
+      ids.push(made.id);
+    }
+    expect((await call('POST', `/${ids[0]}/complete`, { user: 'u1' })).status).toBe(202);
+    expect((await call('POST', `/${ids[1]}/complete`, { user: 'u2' })).status).toBe(202);
+    const third = await call('POST', `/${ids[2]}/complete`, { user: 'u3' });
+    expect([third.status, third.body.message]).toEqual([
+      503,
+      HighlightErrorCode.HIGHLIGHT_CAPACITY,
+    ]);
+    // Still receiving: it can complete again later.
+    expect((await call<HighlightUploadView>('GET', `/${ids[2]}`, { user: 'u3' })).body.status).toBe(
+      HighlightUploadStatus.UPLOADING,
+    );
+    await vi.waitFor(() => expect(gates).toHaveLength(2));
+    for (const open of gates) open();
+    await routes.idle();
+    tool.probeFile.mockImplementation(async (path: string) => ({
+      ...info,
+      bytes: BigInt((await stat(path)).size),
+    }));
+  });
+});
+
+describe('cancel', () => {
+  it('removes the folder, is repeatable, and is refused for a file a job is waiting for', async () => {
+    const made = (await create(MIB)).body;
+    expect((await call('DELETE', `/${made.id}`)).status).toBe(204);
+    expect((await call('DELETE', `/${made.id}`)).status).toBe(204);
+    expect(await folders()).toEqual([]);
+    expect((await call<HighlightUploadView>('GET', `/${made.id}`)).body.status).toBe(
+      HighlightUploadStatus.CANCELLED,
+    );
+    const ready = await upload(MIB, 'carol');
+    repository.jobs.set(ready.id, { id: 'job9', isEnded: false, hasSourceAsset: false });
+    expect((await call('DELETE', `/${ready.id}`, { user: 'carol' })).status).toBe(409);
+    expect(await folders()).toContain(ready.id);
+  });
+
+  it('a READY upload that a job took no longer hands out a token', async () => {
+    const ready = await upload();
+    repository.jobs.set(ready.id, { id: 'job2', isEnded: false, hasSourceAsset: false });
+    const seen = (await call<HighlightUploadView>('GET', `/${ready.id}`)).body;
+    expect(seen.status).toBe(HighlightUploadStatus.READY);
+    expect(seen.source).toBeNull();
+  });
+});

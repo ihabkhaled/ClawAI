@@ -107,6 +107,8 @@ export class FakeHighlightMoneyDb {
     settledAt: null,
   }));
   readonly charges = new Table(['idempotencyKey']);
+  /** ADR-255: the models that replaced a pick that could not answer. */
+  readonly pickReplacements = new Table([]);
   readonly modelCalls = new Table(['requestId'], () => ({ pendingSettlement: null }));
   readonly providerCosts = new Table(['idempotencyKey'], () => ({
     freeJob: false,
@@ -189,6 +191,13 @@ export class FakeHighlightMoneyDb {
       highlightUsageCharge: this.charges.api(),
       highlightModelCall: this.modelCalls.api(),
       highlightProviderCost: this.providerCosts.api(),
+      highlightPickReplacement: {
+        ...this.pickReplacements.api(),
+        findMany: async ({ where }: { where: Row }) =>
+          this.pickReplacements.rows
+            .filter((row) => matches(row, where))
+            .map((row) => ({ ...row })),
+      },
       highlightJob: {
         findUnique: async ({ where }: { where: Row }) => this.jobs.find(where),
         update: async ({

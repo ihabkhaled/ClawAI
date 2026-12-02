@@ -2,6 +2,7 @@ import type {
   HighlightAspect,
   HighlightCategory,
   HighlightPublishSettings,
+  HighlightSourceKind,
   Locale,
 } from '@claw/shared-types';
 
@@ -49,6 +50,10 @@ export type HighlightJobRuntime = {
   sourceIdentity: string;
   platform: LivePlatform;
   watchUrl: string;
+  /** Absent reads as LINK. UPLOAD: ACQUIRE copies the uploaded file and never calls the download tool. */
+  sourceKind?: HighlightSourceKind;
+  /** The upload an UPLOAD job reads. */
+  sourceUploadId?: string | null;
   title: string | null;
   durationMs: number;
   outputLanguage: Locale;

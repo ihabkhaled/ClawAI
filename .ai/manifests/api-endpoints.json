@@ -2742,6 +2742,11 @@
         "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
       },
       {
+        "method": "GET",
+        "route": "/highlights/plans",
+        "source": "apps/claw-live-service/src/modules/highlights/policy/controllers/highlight-plans.controller.ts"
+      },
+      {
         "method": "POST",
         "route": "/highlights/publications/:id/cancel",
         "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-publications.controller.ts"
@@ -2760,6 +2765,31 @@
         "method": "POST",
         "route": "/highlights/sources/probe",
         "source": "apps/claw-live-service/src/modules/highlights/media/controllers/highlight-source-probe.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/highlights/uploads",
+        "source": "apps/claw-live-service/src/modules/highlights/upload/controllers/highlight-upload.controller.ts"
+      },
+      {
+        "method": "DELETE",
+        "route": "/highlights/uploads/:id",
+        "source": "apps/claw-live-service/src/modules/highlights/upload/controllers/highlight-upload.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/highlights/uploads/:id",
+        "source": "apps/claw-live-service/src/modules/highlights/upload/controllers/highlight-upload.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/highlights/uploads/:id/chunks/:index",
+        "source": "apps/claw-live-service/src/modules/highlights/upload/controllers/highlight-upload.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/highlights/uploads/:id/complete",
+        "source": "apps/claw-live-service/src/modules/highlights/upload/controllers/highlight-upload.controller.ts"
       },
       {
         "method": "GET",
@@ -5501,5 +5531,5 @@
     ]
   },
   "generated": true,
-  "total": 1091
+  "total": 1097
 }

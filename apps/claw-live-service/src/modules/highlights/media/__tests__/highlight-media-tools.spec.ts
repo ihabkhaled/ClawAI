@@ -428,10 +428,18 @@ describe('probe runner', () => {
     await expect(runner().read('https://vimeo.com/1', 60)).rejects.toThrow(
       HighlightErrorCode.HIGHLIGHT_SOURCE_RATE_LIMITED,
     );
-    run.mockRejectedValue(new BoundedProcessError('PROCESS_TIMEOUT'));
-    await expect(runner().read(YOUTUBE, 60)).rejects.toThrow(
-      HighlightErrorCode.HIGHLIGHT_SOURCE_TIMEOUT,
-    );
+    // A timeout is asked again after jittered waits (see highlight-probe-resilience.spec.ts).
+    vi.useFakeTimers();
+    try {
+      run.mockRejectedValue(new BoundedProcessError('PROCESS_TIMEOUT'));
+      const outcome = expect(runner().read(YOUTUBE, 60)).rejects.toThrow(
+        HighlightErrorCode.HIGHLIGHT_SOURCE_TIMEOUT,
+      );
+      await vi.advanceTimersByTimeAsync(60_000);
+      await outcome;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('calls a refused inside destination unsupported', async () => {

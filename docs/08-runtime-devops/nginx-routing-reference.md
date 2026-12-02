@@ -266,6 +266,11 @@ location ~ ^/api/v1/highlights/media/ {
     error_log /var/log/nginx/error.log crit;            # the error log quotes the request line
     ... proxy_set_header Range $http_range; proxy_buffering off; add_header Cache-Control "no-store" always; ...
 }
+location = /api/v1/highlights/plans {                   # public plan limits (ADR-256), exact match
+    limit_except GET { deny all; }
+    ... add_header Cache-Control "public, max-age=30";   # no `always`: only successful answers are cacheable
+    ... every security header restated, upstream copies hidden ...
+}
 location /api/v1/highlights/ {
     set $highlights_backend https://live-service:4022;
     proxy_pass $highlights_backend;

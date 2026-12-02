@@ -1,7 +1,11 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
-import { HIGHLIGHT_PUBLICATION_PORT } from '../../contracts/constants/highlight-tokens.constants';
+import {
+  HIGHLIGHT_PUBLICATION_PORT,
+  HIGHLIGHT_UPLOAD_PORT,
+} from '../../contracts/constants/highlight-tokens.constants';
 import type { PublicationPort } from '../../contracts/ports/highlight-publication.port';
+import type { HighlightUploadPort } from '../../contracts/ports/highlight-upload.port';
 import type { HighlightUserPurgePort } from '../../contracts/ports/highlight-user-purge.port';
 import {
   HIGHLIGHT_PURGE_BATCH,
@@ -26,12 +30,29 @@ export class HighlightUserPurgeService implements HighlightUserPurgePort {
     @Optional()
     @Inject(HIGHLIGHT_PUBLICATION_PORT)
     private readonly publications?: PublicationPort,
+    @Optional()
+    @Inject(HIGHLIGHT_UPLOAD_PORT)
+    private readonly uploads?: HighlightUploadPort,
   ) {}
 
   async purgeUser(userId: string): Promise<void> {
     const jobsGone = await this.purgeJobs(userId);
     const grantsGone = await this.purgeYoutube(userId);
-    if (!jobsGone || !grantsGone) throw new Error('HIGHLIGHT_USER_PURGE_INCOMPLETE');
+    const uploadsGone = await this.purgeUploads(userId);
+    if (!jobsGone || !grantsGone || !uploadsGone) {
+      throw new Error('HIGHLIGHT_USER_PURGE_INCOMPLETE');
+    }
+  }
+
+  /** The video files the account uploaded, whether or not a job took them (ADR-254). */
+  private async purgeUploads(userId: string): Promise<boolean> {
+    try {
+      await this.uploads?.purgeUser(userId);
+      return true;
+    } catch {
+      this.logger.error('account purge: uploaded video files were not removed');
+      return false;
+    }
   }
 
   private async purgeJobs(userId: string): Promise<boolean> {

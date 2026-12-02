@@ -1,5 +1,5 @@
-import { HighlightErrorCode, HighlightStage } from '@claw/shared-types';
-import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { HighlightErrorCode, HighlightSourceKind, HighlightStage } from '@claw/shared-types';
+import { Inject, Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 
 import { HighlightAssetKind } from '../../../../generated/prisma';
 import { HIGHLIGHT_SINGLE_UNIT_KEY } from '../../contracts/constants/highlight-stage.constants';
@@ -32,6 +32,7 @@ import {
 } from '../utilities/highlight-stage-outcome.utility';
 import { HighlightMediaToolService } from './highlight-media-tool.service';
 import { HighlightMediaWorkspaceService } from './highlight-media-workspace.service';
+import { HighlightUploadSourceService } from './highlight-upload-source.service';
 
 /**
  * ACQUIRE: download the source once (up to 1080p), check what actually arrived (a video, complete,
@@ -48,6 +49,7 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
     private readonly tool: HighlightMediaToolService,
     private readonly workspace: HighlightMediaWorkspaceService,
     @Inject(HIGHLIGHT_STAGE_REGISTRY) private readonly registry: HighlightStageRegistryPort,
+    @Optional() private readonly uploads?: HighlightUploadSourceService,
   ) {}
 
   onModuleInit(): void {
@@ -107,7 +109,7 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
     if (kept === null && !(await this.ensureReservation(ctx))) {
       return highlightMediaFailure(HighlightErrorCode.HIGHLIGHT_DISK_UNAVAILABLE);
     }
-    const path = kept?.path ?? (await this.download(ctx, signal, progress));
+    const path = kept?.path ?? (await this.fetchSource(ctx, signal, progress));
     const info = await this.tool.probeFile(path, signal);
     const invalid = highlightSourceFileError(info, {
       expectedMs: ctx.job.durationMs,
@@ -131,6 +133,60 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
         hasAudio: info.hasAudio,
       },
     };
+  }
+
+  /** A link is downloaded; a video file the user uploaded is verified again and copied. */
+  private fetchSource(
+    ctx: StageContext,
+    signal: AbortSignal,
+    progress: (fraction: number) => void,
+  ): Promise<string> {
+    return ctx.job.sourceKind === HighlightSourceKind.UPLOAD
+      ? this.copyUpload(ctx, signal, progress)
+      : this.download(ctx, signal, progress);
+  }
+
+  /**
+   * ADR-254: no download tool and no network. The uploaded file is probed again (the same checks as
+   * a download), copied into the job's work folder while its sha256 is computed, and must match the
+   * identity the API signed; a file that changed since is refused. The upload's own copy is the
+   * API's: its sweeper removes it once this job holds the SOURCE asset.
+   */
+  private async copyUpload(
+    ctx: StageContext,
+    signal: AbortSignal,
+    progress: (fraction: number) => void,
+  ): Promise<string> {
+    const uploadId = ctx.job.sourceUploadId;
+    if (this.uploads === undefined || uploadId === undefined || uploadId === null) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED);
+    }
+    const from = await this.uploads.sourcePath(uploadId);
+    const first = await this.tool.probeFile(from, signal);
+    const invalid = highlightSourceFileError(first, {
+      expectedMs: ctx.job.durationMs,
+      maxSeconds: ctx.plan.maxSourceSeconds,
+      maxHeight: ctx.policy.maxSourceHeight,
+    });
+    if (invalid !== null) throw new HighlightError(invalid);
+    await this.workspace.jobDirectory(ctx.job.id);
+    const finalPath = this.workspace.workFilePath(
+      ctx.job.id,
+      this.uploads.workName(first.formatName),
+    );
+    const digest = await this.uploads.copyInto({
+      uploadId,
+      finalPath,
+      generation: ctx.lease.generation,
+      maxBytes: BigInt(ctx.policy.maxSourceBytes),
+      signal,
+      progress,
+    });
+    if (digest.sha256 !== ctx.job.sourceIdentity) {
+      await this.files.removeFile(finalPath);
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_UNREADABLE);
+    }
+    return finalPath;
   }
 
   private async download(

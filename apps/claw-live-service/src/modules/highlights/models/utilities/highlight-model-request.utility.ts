@@ -45,7 +45,7 @@ function assertImages(images: readonly HighlightModelImage[]): void {
 export function assertHighlightModelRequest<TReply>(request: HighlightModelRequest<TReply>): void {
   const { requestId, prompt, maxOutputTokens, images } = request;
   if (requestId.length === 0 || requestId.length > HIGHLIGHT_MODEL_REQUEST_ID_MAX_CHARS) {
-    throw new RangeError('a model request id must be 1 to 120 characters');
+    throw new RangeError('a model request id must be 1 to 118 characters');
   }
   if (prompt.system.length === 0 || prompt.system.length > HIGHLIGHT_MODEL_MAX_SYSTEM_CHARS) {
     throw new RangeError('the system prompt is empty or too long');

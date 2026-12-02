@@ -423,6 +423,12 @@
     },
     {
       "location": "=",
+      "port": 4022,
+      "service": "live-service",
+      "source": "infra/nginx/locations.conf"
+    },
+    {
+      "location": "=",
       "port": 4007,
       "service": "audit-service",
       "source": "infra/nginx/locations.conf"

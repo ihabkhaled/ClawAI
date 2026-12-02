@@ -50,3 +50,5 @@ export const HIGHLIGHT_RESEARCH_PORT = Symbol('HIGHLIGHT_RESEARCH_PORT');
 export const HIGHLIGHT_CLIP_STORE_PORT = Symbol('HIGHLIGHT_CLIP_STORE_PORT');
 /** youtube: PublicationPort. */
 export const HIGHLIGHT_PUBLICATION_PORT = Symbol('HIGHLIGHT_PUBLICATION_PORT');
+/** upload: HighlightUploadPort, the video-file source (ADR-254). */
+export const HIGHLIGHT_UPLOAD_PORT = Symbol('HIGHLIGHT_UPLOAD_PORT');

@@ -8,7 +8,7 @@ import type {
   HighlightPlatformModelRequest,
 } from '../../contracts/types/highlight-model.types';
 import { HighlightModelAdmissionManager } from '../managers/highlight-model-admission.manager';
-import { HighlightPickedCallManager } from '../managers/highlight-picked-call.manager';
+import { HighlightPickFallbackManager } from '../managers/highlight-pick-fallback.manager';
 import { HighlightPlatformCallManager } from '../managers/highlight-platform-call.manager';
 
 /** ModelGatewayPort (HIGHLIGHT_MODEL_GATEWAY_PORT): every model call of the pipeline. */
@@ -16,7 +16,7 @@ import { HighlightPlatformCallManager } from '../managers/highlight-platform-cal
 export class HighlightModelGatewayService implements ModelGatewayPort {
   constructor(
     private readonly platform: HighlightPlatformCallManager,
-    private readonly picked: HighlightPickedCallManager,
+    private readonly picked: HighlightPickFallbackManager,
     private readonly admission: HighlightModelAdmissionManager,
   ) {}
 

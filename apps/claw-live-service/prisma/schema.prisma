@@ -567,6 +567,23 @@ enum HighlightPauseReason {
   APPROVED_CAP
 }
 
+/// Where a Highlight job's video came from (ADR-254).
+enum HighlightSourceKind {
+  LINK
+  UPLOAD
+}
+
+/// The state of one video-file upload (ADR-254). Every state but UPLOADING, VALIDATING and READY has no file.
+enum HighlightUploadStatus {
+  UPLOADING
+  VALIDATING
+  READY
+  REJECTED
+  CANCELLED
+  EXPIRED
+  CONSUMED
+}
+
 enum HighlightAspect {
   PORTRAIT
   LANDSCAPE
@@ -723,8 +740,13 @@ model HighlightJob {
   sourceUrl      String       @map("source_url")
   sourceIdentity String       @map("source_identity")
   platform       LivePlatform
-  /// The canonical watch URL we built: the only URL a download tool receives.
+  /// The canonical watch URL we built: the only URL a download tool receives. For an UPLOAD it is
+  /// `upload:<id>`, never a link, and no download tool ever sees it.
   watchUrl       String       @map("watch_url")
+  /// UPLOAD: the video is a file the user uploaded (`platform` then holds a placeholder, never shown).
+  sourceKind     HighlightSourceKind @default(LINK) @map("source_kind")
+  /// The `highlight_uploads` row an UPLOAD job reads. Unique: one upload feeds one job.
+  sourceUploadId String?             @unique @map("source_upload_id")
   title          String?
   durationMs     Int          @map("duration_ms")
 
@@ -786,6 +808,7 @@ model HighlightJob {
 
   models             HighlightJobModel[]
   modelCalls         HighlightModelCall[]
+  pickReplacements   HighlightPickReplacement[]
   spendReservations  HighlightSpendReservation[]
   stageRuns          HighlightStageRun[]
   workUnits          HighlightWorkUnit[]
@@ -806,6 +829,34 @@ model HighlightJob {
   @@map("highlight_jobs")
 }
 
+/// One video-file upload (ADR-254). The bytes live in `uploads/<id>/` on the upload volume, never a
+/// file name. Rows are metadata only and are kept two days so the daily cap can count them.
+model HighlightUpload {
+  id          String                @id @default(cuid())
+  userId      String                @map("user_id")
+  status      HighlightUploadStatus @default(UPLOADING)
+  /// mp4, mov, webm or mkv, as the browser named it. Checked against the content when it completes.
+  extension   String
+  sizeBytes   BigInt                @map("size_bytes")
+  chunkBytes  Int                   @map("chunk_bytes")
+  totalChunks Int                   @map("total_chunks")
+  /// One bit per chunk, set with `set_bit` (bit n is chunk n, numbered from the right of each byte).
+  received    Bytes
+  /// A HighlightErrorCode, set with REJECTED.
+  failureCode String?               @map("failure_code")
+  /// What the check measured, set with READY.
+  durationMs  Int?                  @map("duration_ms")
+  width       Int?
+  height      Int?
+  sha256      String?
+  createdAt   DateTime              @default(now()) @map("created_at")
+  updatedAt   DateTime              @default(now()) @map("updated_at")
+
+  @@index([userId, createdAt])
+  @@index([status, updatedAt])
+  @@map("highlight_uploads")
+}
+
 /// One of the user's 3-5 picks. Position 0 (range 0..4, checked in SQL) leads and writes copy.
 model HighlightJobModel {
   id             String  @id @default(cuid())
@@ -820,6 +871,35 @@ model HighlightJobModel {
   @@unique([jobId, provider, model])
   @@unique([jobId, position])
   @@map("highlight_job_models")
+}
+
+/// ADR-255: a picked model that could not answer, replaced for the rest of the job. One row per
+/// replacement (sequence 1, then 2) of one pick; codes only, never provider text.
+model HighlightPickReplacement {
+  id               String   @id @default(cuid())
+  jobId            String   @map("job_id")
+  /// The pick (highlight_job_models.position) this replaces.
+  position         Int
+  /// 1 replaces the pick, 2 replaces the first replacement.
+  sequence         Int
+  provider         String
+  model            String
+  supportsVision   Boolean  @default(false) @map("supports_vision")
+  /// The model that failed and was replaced (the pick, or the first replacement).
+  replacedProvider String   @map("replaced_provider")
+  replacedModel    String   @map("replaced_model")
+  /// Why it was replaced: a chat refusal code or HIGHLIGHT_MODEL_REPLY_INVALID.
+  reasonCode       String   @map("reason_code")
+  /// PLATFORM_CHAIN (an entry of the policy chains) or CATALOG (another model the user may pick).
+  source           String
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  job HighlightJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, position, sequence])
+  @@unique([jobId, provider, model])
+  @@index([jobId])
+  @@map("highlight_pick_replacements")
 }
 
 model HighlightStageRun {

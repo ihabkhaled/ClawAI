@@ -49,6 +49,7 @@ import { HighlightMediaWorkspaceService } from '../media/services/highlight-medi
 import { HighlightPreflightStageService } from '../media/services/highlight-preflight-stage.service';
 import { HighlightScanStageService } from '../media/services/highlight-scan-stage.service';
 import { HighlightSourceProbeService } from '../media/services/highlight-source-probe.service';
+import { HighlightUploadSourceService } from '../media/services/highlight-upload-source.service';
 import { HighlightResearchManager } from '../research/managers/highlight-research.manager';
 import { HighlightResearchRepository } from '../research/repositories/highlight-research.repository';
 import { HighlightResearchStageService } from '../research/services/highlight-research-stage.service';
@@ -118,6 +119,7 @@ import { HighlightWorkerLeaseService } from './services/highlight-worker-lease.s
     HighlightMediaToolService,
     HighlightMediaWorkspaceService,
     HighlightSourceProbeService,
+    HighlightUploadSourceService,
     HighlightPreflightStageService,
     HighlightAcquireStageService,
     HighlightScanStageService,

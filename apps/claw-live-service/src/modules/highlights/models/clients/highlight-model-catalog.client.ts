@@ -13,8 +13,17 @@ import {
 } from '../constants/highlight-models.constants';
 import {
   highlightExposedSchema,
+  highlightHealthSnapshotSchema,
   highlightSnapshotSchema,
 } from '../schemas/highlight-model-service.schema';
+import {
+  HIGHLIGHT_CONNECTOR_DOWN_STATUS,
+  HIGHLIGHT_HEALTH_SNAPSHOT_PATH,
+  HIGHLIGHT_SNAPSHOT_CHAT_KIND,
+  HIGHLIGHT_SNAPSHOT_EXPOSED,
+  HIGHLIGHT_TEXT_MODALITY,
+} from '../constants/highlight-fallback.constants';
+import type { HighlightFallbackCatalog } from '../types/highlight-fallback.types';
 import { highlightPickKey } from '../utilities/highlight-pick.utility';
 
 /** connector-service's facts about a pick. Both answers are null on an outage: callers fail closed. */
@@ -51,6 +60,47 @@ export class HighlightModelCatalogClient {
             )
             .map((entry) => modelMatchKey(entry.provider, entry.modelKey)),
         );
+  }
+
+  /**
+   * The chat models an admin offers to users, with their published prices, and the connectors that
+   * are DOWN: where a replacement for a failed pick is looked for (ADR-255). Null when the catalog
+   * cannot be read; an unreadable health list only means no connector is excluded.
+   */
+  async fallbackCatalog(): Promise<HighlightFallbackCatalog | null> {
+    const [snapshot, health] = await Promise.all([
+      this.call(HIGHLIGHT_MODELS_SNAPSHOT_PATH, HttpMethod.GET),
+      this.call(HIGHLIGHT_HEALTH_SNAPSHOT_PATH, HttpMethod.GET),
+    ]);
+    const parsed = highlightSnapshotSchema.safeParse(snapshot);
+    if (!parsed.success) return null;
+    const healthy = highlightHealthSnapshotSchema.safeParse(health);
+    const downProviders = new Set(
+      healthy.success
+        ? healthy.data.connectors
+            .filter((connector) => connector.status === HIGHLIGHT_CONNECTOR_DOWN_STATUS)
+            .map((connector) => connector.provider.toUpperCase())
+        : [],
+    );
+    const models = parsed.data.models
+      .filter(
+        (entry) =>
+          entry.exposure === HIGHLIGHT_SNAPSHOT_EXPOSED &&
+          entry.kind === HIGHLIGHT_SNAPSHOT_CHAT_KIND &&
+          entry.mediaKind === undefined &&
+          (entry.modalitiesOut === undefined ||
+            entry.modalitiesOut.includes(HIGHLIGHT_TEXT_MODALITY)) &&
+          entry.provider.length <= HIGHLIGHT_CATALOG_MAX_PROVIDER_CHARS &&
+          entry.modelKey.length <= HIGHLIGHT_CATALOG_MAX_MODEL_CHARS,
+      )
+      .map((entry) => ({
+        provider: entry.provider,
+        model: entry.modelKey,
+        supportsVision: entry.modalitiesIn?.includes(HIGHLIGHT_IMAGE_INPUT_MODALITY) === true,
+        inputMicroUsd: entry.inputCostPerMTokMicroUsd ?? null,
+        outputMicroUsd: entry.outputCostPerMTokMicroUsd ?? null,
+      }));
+    return { models, downProviders };
   }
 
   private async call(path: string, method: HttpMethod, body?: unknown): Promise<unknown> {

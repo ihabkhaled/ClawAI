@@ -105,33 +105,39 @@ describe('Highlight policy seed (version 1)', () => {
       row('free').jobsPerMonth,
       row('free').maxSourceSeconds / 60,
       row('free').maxClips,
-    ]).toEqual([1, 15, 3]);
+    ]).toEqual([10, 30, 3]);
     expect(row('free').maxOutputHeight).toBe(720);
     expect([
       row('starter').jobsPerMonth,
       row('starter').maxSourceSeconds / 60,
       row('starter').maxClips,
-    ]).toEqual([2, 30, 5]);
-    expect(row('trial')).toEqual(row('starter'));
+    ]).toEqual([20, 60, 5]);
+    // A trial gets Free's jobs and video length (ADR-256) with the paid plans' clip count and price.
+    expect([row('trial').jobsPerMonth, row('trial').maxSourceSeconds / 60]).toEqual([10, 30]);
+    expect(row('trial')).toEqual({
+      ...row('starter'),
+      jobsPerMonth: 10,
+      maxSourceSeconds: 1800,
+    });
     expect([
       row('plus').jobsPerMonth,
       row('plus').maxSourceSeconds / 60,
       row('plus').maxClips,
-    ]).toEqual([4, 60, 10]);
+    ]).toEqual([40, 75, 10]);
     expect(row('plus').maxOutputHeight).toBe(720);
     expect([
       row('pro').jobsPerMonth,
       row('pro').maxSourceSeconds / 60,
       row('pro').maxClips,
-    ]).toEqual([15, 120, 20]);
+    ]).toEqual([80, 120, 20]);
     expect(row('pro').maxOutputHeight).toBe(1080);
     expect([
       row('team').jobsPerMonth,
       row('team').maxSourceSeconds / 60,
       row('team').maxClips,
-    ]).toEqual([40, 240, 30]);
+    ]).toEqual([150, 240, 30]);
     expect(row('team').concurrentJobs).toBe(2);
-    expect(row('scale')).toEqual(row('team'));
+    expect(row('scale')).toEqual({ ...row('team'), jobsPerMonth: 300 });
     expect([row('unlimited').jobsPerMonth, row('unlimited').maxSourceSeconds / 60]).toEqual([
       null,
       240,

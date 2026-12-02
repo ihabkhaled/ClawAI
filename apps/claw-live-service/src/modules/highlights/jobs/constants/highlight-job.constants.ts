@@ -59,6 +59,8 @@ export const HIGHLIGHT_JOB_SUMMARY_INCLUDE = {
 export const HIGHLIGHT_JOB_DETAIL_INCLUDE = {
   ...HIGHLIGHT_JOB_SUMMARY_INCLUDE,
   models: { orderBy: { position: 'asc' } },
+  // ADR-255: a pick that was replaced is shown as the model that really answered.
+  pickReplacements: { orderBy: [{ position: 'asc' }, { sequence: 'asc' }] },
   stageRuns: true,
   researchNotes: { orderBy: { createdAt: 'asc' }, take: HIGHLIGHT_RESEARCH_NOTE_LIMIT },
 } satisfies Prisma.HighlightJobInclude;

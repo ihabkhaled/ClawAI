@@ -1,0 +1,331 @@
+import {
+  type HighlightCreateUploadRequest,
+  type HighlightCreateUploadResponse,
+  HighlightErrorCode,
+  type HighlightPolicySettings,
+  type HighlightProbeResponse,
+  type HighlightUploadView,
+} from '@claw/shared-types';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+
+import { HighlightUploadStatus } from '../../../../generated/prisma';
+import { HIGHLIGHT_SOURCE_SECONDS_CEILING } from '../../contracts/constants/highlight-limits.constants';
+import { HighlightError } from '../../contracts/errors/highlight.error';
+import { highlightUploadMaxBytes } from '../../contracts/utilities/highlight-upload-limit.utility';
+import {
+  highlightUploadDirectory,
+  highlightUploadPartPath,
+  highlightUploadsRoot,
+  isHighlightUploadId,
+} from '../../contracts/utilities/highlight-upload-path.utility';
+import { HIGHLIGHT_MEDIA_ROOT } from '../../media/constants/highlight-media.constants';
+import { HighlightAccessService } from '../../shared/services/highlight-access.service';
+import type { HighlightCallerAccess } from '../../shared/types/highlight-access.types';
+import { HighlightKeyedQueueService } from '../../shared/services/highlight-keyed-queue.service';
+import { HighlightUploadFilesAdapter } from '../adapters/highlight-upload-files.adapter';
+import {
+  HIGHLIGHT_UPLOAD_ENDED_STATUSES,
+  HIGHLIGHT_UPLOAD_OPEN_STATUSES,
+} from '../constants/highlight-upload-status.constants';
+import {
+  HIGHLIGHT_UPLOAD_CHUNK_BYTES,
+  HIGHLIGHT_UPLOAD_MAX_VALIDATIONS,
+  HIGHLIGHT_UPLOAD_STALE_MS,
+} from '../constants/highlight-upload.constants';
+import { HighlightUploadRepository } from '../repositories/highlight-upload.repository';
+import type { HighlightUploadRow } from '../types/highlight-upload.types';
+import {
+  highlightUploadChunkCount,
+  highlightUploadChunkLength,
+  highlightUploadChunkOffset,
+  highlightUploadDailyCap,
+  highlightUploadDayStart,
+  highlightUploadExtension,
+  highlightUploadHasChunk,
+  highlightUploadIsComplete,
+  highlightUploadReceived,
+  highlightUploadSizeFits,
+} from '../utilities/highlight-upload-rules.utility';
+import { toHighlightUploadView } from '../utilities/highlight-upload-view.utility';
+import { HighlightUploadTokenService } from './highlight-upload-token.service';
+import { HighlightUploadValidatorService } from './highlight-upload-validator.service';
+
+/**
+ * `/highlights/uploads` (ADR-254): create, chunk, complete, cancel, status. Every read and write is
+ * the caller's own (another user's id is a 404, like an unknown one). Creating and completing is new
+ * work and needs the feature-access rule; a chunk only needs the platform switches, because the
+ * upload it belongs to was created under the full rule. One active upload per user, a daily cap
+ * from the plan, a size cap from the policy, a length cap from the plan, and no file name anywhere.
+ */
+@Injectable()
+export class HighlightUploadRouteService {
+  private readonly logger = new Logger(HighlightUploadRouteService.name);
+  private validating = 0;
+  private readonly pending = new Set<Promise<void>>();
+
+  constructor(
+    @Inject(HIGHLIGHT_MEDIA_ROOT) private readonly root: string,
+    private readonly access: HighlightAccessService,
+    private readonly repository: HighlightUploadRepository,
+    private readonly files: HighlightUploadFilesAdapter,
+    private readonly queue: HighlightKeyedQueueService,
+    private readonly tokens: HighlightUploadTokenService,
+    private readonly validator: HighlightUploadValidatorService,
+  ) {}
+
+  /** Resolves when every started check has ended (specs and shutdown). */
+  async idle(): Promise<void> {
+    await Promise.all([...this.pending]);
+  }
+
+  async create(
+    userId: string,
+    body: HighlightCreateUploadRequest,
+  ): Promise<HighlightCreateUploadResponse> {
+    const caller = await this.access.requireNewWork(userId);
+    this.requireFileSource(caller.policy.config);
+    const extension = highlightUploadExtension(body.extension);
+    if (extension === null)
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED);
+    const maxBytes = highlightUploadMaxBytes(caller.policy.config);
+    if (!highlightUploadSizeFits(body.sizeBytes, maxBytes)) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_TOO_LARGE);
+    }
+    const row = await this.queue.serialize(`user:${userId}`, async () => {
+      // A create whose answer was lost is asked again with the same file: it gets the same upload.
+      const again = await this.untouchedTwin(userId, extension, body.sizeBytes);
+      if (again !== null) return again;
+      await this.requireDailyRoom(userId, caller);
+      await this.clearOwnOpenUploads(userId);
+      await this.requireDisk(body.sizeBytes, caller.policy.config);
+      return this.start(userId, extension, body.sizeBytes);
+    });
+    return {
+      ...toHighlightUploadView(row, null),
+      maxSourceSeconds: Math.min(caller.plan.maxSourceSeconds, HIGHLIGHT_SOURCE_SECONDS_CEILING),
+      maxUploadBytes: maxBytes,
+    };
+  }
+
+  async chunk(
+    userId: string,
+    uploadId: string,
+    index: number,
+    body: unknown,
+  ): Promise<HighlightUploadView> {
+    const active = await this.access.requireActivePolicy();
+    if (!this.access.featureAvailable(active.config)) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_FEATURE_DISABLED);
+    }
+    this.requireFileSource(active.config);
+    return this.queue.serialize(uploadId, async () => {
+      const row = await this.owned(userId, uploadId);
+      if (row.status !== HighlightUploadStatus.UPLOADING) {
+        throw new HighlightError(HighlightErrorCode.HIGHLIGHT_INVALID_STATE);
+      }
+      const length = highlightUploadChunkLength(
+        index,
+        row.sizeBytes,
+        row.chunkBytes,
+        row.totalChunks,
+      );
+      if (length === null || !Buffer.isBuffer(body) || body.length !== length) {
+        throw new HighlightError(HighlightErrorCode.HIGHLIGHT_UPLOAD_CHUNK_INVALID);
+      }
+      // A chunk that is already stored is not written again: a replay changes nothing.
+      if (highlightUploadHasChunk(row.received, index)) return toHighlightUploadView(row, null);
+      const part = highlightUploadPartPath(this.root, row.id);
+      if (part === null) throw new HighlightError(HighlightErrorCode.HIGHLIGHT_NOT_FOUND);
+      await this.write(part, highlightUploadChunkOffset(index, row.chunkBytes), body);
+      const received = await this.repository.markReceived(userId, uploadId, index);
+      if (received === null) throw new HighlightError(HighlightErrorCode.HIGHLIGHT_INVALID_STATE);
+      return toHighlightUploadView({ ...row, received: new Uint8Array(received) }, null);
+    });
+  }
+
+  async complete(userId: string, uploadId: string): Promise<HighlightUploadView> {
+    const caller = await this.access.requireNewWork(userId);
+    this.requireFileSource(caller.policy.config);
+    const row = await this.owned(userId, uploadId);
+    if (row.status !== HighlightUploadStatus.UPLOADING) return this.view(userId, row);
+    if (!highlightUploadIsComplete(row.received, row.totalChunks)) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_UPLOAD_INCOMPLETE);
+    }
+    if (this.validating >= HIGHLIGHT_UPLOAD_MAX_VALIDATIONS) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_CAPACITY);
+    }
+    const moved = await this.repository.transition(
+      uploadId,
+      [HighlightUploadStatus.UPLOADING],
+      HighlightUploadStatus.VALIDATING,
+    );
+    if (!moved) return this.view(userId, await this.owned(userId, uploadId));
+    this.startCheck(row, caller);
+    return toHighlightUploadView({ ...row, status: HighlightUploadStatus.VALIDATING }, null);
+  }
+
+  async status(userId: string, uploadId: string): Promise<HighlightUploadView> {
+    return this.view(userId, await this.owned(userId, uploadId));
+  }
+
+  /** Idempotent: an upload that ended is done. A file a job is waiting for is not cancelled here. */
+  async cancel(userId: string, uploadId: string): Promise<void> {
+    const row = await this.owned(userId, uploadId);
+    if (HIGHLIGHT_UPLOAD_ENDED_STATUSES.includes(row.status)) return;
+    if (
+      row.status === HighlightUploadStatus.READY &&
+      (await this.repository.jobOf(row.id)) !== null
+    ) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_INVALID_STATE);
+    }
+    await this.discard(row, HighlightUploadStatus.CANCELLED);
+  }
+
+  /** The user's own upload, or a 404 for an unknown id, a malformed one and somebody else's. */
+  private async owned(userId: string, uploadId: string): Promise<HighlightUploadRow> {
+    const row = isHighlightUploadId(uploadId)
+      ? await this.repository.findOwned(userId, uploadId)
+      : null;
+    if (row === null) throw new HighlightError(HighlightErrorCode.HIGHLIGHT_NOT_FOUND);
+    return row;
+  }
+
+  private async view(userId: string, row: HighlightUploadRow): Promise<HighlightUploadView> {
+    const isReady = row.status === HighlightUploadStatus.READY;
+    // A READY upload that a job already took has nothing left to hand out.
+    const free = isReady && (await this.repository.jobOf(row.id)) === null;
+    const source: HighlightProbeResponse | null = free
+      ? await this.tokens.sourceFor(userId, row)
+      : null;
+    return toHighlightUploadView(row, source);
+  }
+
+  private requireFileSource(config: HighlightPolicySettings): void {
+    if (config.fileSourceEnabled === false) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_FILE_SOURCE_DISABLED);
+    }
+  }
+
+  private async requireDailyRoom(userId: string, caller: HighlightCallerAccess): Promise<void> {
+    const today = await this.repository.countSince(userId, highlightUploadDayStart(new Date()));
+    if (today >= highlightUploadDailyCap(caller.plan)) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_DAILY_UPLOAD_LIMIT);
+    }
+  }
+
+  /** The caller's own upload for this very file that has received nothing yet, if there is one. */
+  private async untouchedTwin(
+    userId: string,
+    extension: string,
+    sizeBytes: number,
+  ): Promise<HighlightUploadRow | null> {
+    const open = await this.repository.openOfUser(userId);
+    return (
+      open.find(
+        (row) =>
+          row.status === HighlightUploadStatus.UPLOADING &&
+          row.extension === extension &&
+          row.sizeBytes === BigInt(sizeBytes) &&
+          highlightUploadReceived(row.received, row.totalChunks).length === 0,
+      ) ?? null
+    );
+  }
+
+  /**
+   * One upload at a time: a busy one blocks a new one, an idle or finished one (a closed tab, a
+   * checked file nobody used) is replaced. A file a job already reads is left alone.
+   */
+  private async clearOwnOpenUploads(userId: string): Promise<void> {
+    for (const row of await this.repository.openOfUser(userId)) {
+      const isReady = row.status === HighlightUploadStatus.READY;
+      if (isReady && (await this.repository.jobOf(row.id)) !== null) continue;
+      const idleMs = Date.now() - row.updatedAt.getTime();
+      if (!isReady && idleMs < HIGHLIGHT_UPLOAD_STALE_MS) {
+        throw new HighlightError(HighlightErrorCode.HIGHLIGHT_CONCURRENCY_LIMIT);
+      }
+      await this.discard(row, HighlightUploadStatus.CANCELLED);
+    }
+  }
+
+  /** Room on the volume and inside the budget: sparse files only take what has been written. */
+  private async requireDisk(sizeBytes: number, config: HighlightPolicySettings): Promise<void> {
+    const free = await this.files.freeBytes(highlightUploadsRoot(this.root));
+    const open = await this.repository.openBytes();
+    const size = BigInt(sizeBytes);
+    const roomOnDisk = free !== null && free >= size + BigInt(config.minFreeDiskBytes);
+    if (!roomOnDisk || open + size > BigInt(config.diskBudgetBytes)) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_DISK_UNAVAILABLE);
+    }
+  }
+
+  private async start(
+    userId: string,
+    extension: string,
+    sizeBytes: number,
+  ): Promise<HighlightUploadRow> {
+    const row = await this.repository.create({
+      userId,
+      extension,
+      sizeBytes: BigInt(sizeBytes),
+      chunkBytes: HIGHLIGHT_UPLOAD_CHUNK_BYTES,
+      totalChunks: highlightUploadChunkCount(sizeBytes),
+    });
+    const directory = highlightUploadDirectory(this.root, row.id);
+    const part = highlightUploadPartPath(this.root, row.id);
+    try {
+      if (directory === null || part === null) throw new Error('bad upload id');
+      await this.files.prepare(directory, part, row.sizeBytes);
+    } catch {
+      this.logger.warn(`upload ${row.id}: the file could not be prepared`);
+      await this.drop(row.id);
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_DISK_UNAVAILABLE);
+    }
+    return row;
+  }
+
+  private async write(part: string, offset: number, data: Buffer): Promise<void> {
+    try {
+      await this.files.writeAt(part, offset, data);
+    } catch (error: unknown) {
+      const full = error instanceof Error && 'code' in error && error.code === 'ENOSPC';
+      this.logger.warn(`an upload chunk could not be written${full ? ' (disk full)' : ''}`);
+      throw new HighlightError(
+        full
+          ? HighlightErrorCode.HIGHLIGHT_DISK_UNAVAILABLE
+          : HighlightErrorCode.HIGHLIGHT_CAPACITY,
+      );
+    }
+  }
+
+  private startCheck(row: HighlightUploadRow, caller: HighlightCallerAccess): void {
+    const { config } = caller.policy;
+    this.validating += 1;
+    const run = this.validator
+      .validate(row, {
+        maxSeconds: Math.min(caller.plan.maxSourceSeconds, HIGHLIGHT_SOURCE_SECONDS_CEILING),
+        maxHeight: config.maxSourceHeight,
+        maxBytes: BigInt(highlightUploadMaxBytes(config)),
+      })
+      .finally(() => {
+        this.validating -= 1;
+        this.pending.delete(run);
+      });
+    this.pending.add(run);
+  }
+
+  /** Ends an open upload: the status first, then its folder. */
+  private async discard(row: HighlightUploadRow, to: HighlightUploadStatus): Promise<void> {
+    await this.repository.transition(row.id, [...HIGHLIGHT_UPLOAD_OPEN_STATUSES], to);
+    await this.queue.serialize(row.id, () => this.removeFiles(row.id));
+  }
+
+  private async drop(id: string): Promise<void> {
+    await this.removeFiles(id);
+    await this.repository.deleteRow(id);
+  }
+
+  private async removeFiles(id: string): Promise<void> {
+    const directory = highlightUploadDirectory(this.root, id);
+    if (directory !== null) await this.files.removeDirectory(directory);
+  }
+}

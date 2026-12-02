@@ -84,7 +84,9 @@ const policyShapeSchema = z.strictObject({
   platformFreeDailyBudgetMicroUsd: within(added.platformFreeDailyBudgetMicroUsd).optional(),
   probesPerUserPerDay: within(added.probesPerUserPerDay).optional(),
   resultRetentionHours: within(added.resultRetentionHours).optional(),
+  maxUploadBytes: within(added.maxUploadBytes).optional(),
   wordTimingEnabled: z.boolean().optional(),
+  fileSourceEnabled: z.boolean().optional(),
 });
 
 /**

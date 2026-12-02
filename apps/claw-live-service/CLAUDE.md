@@ -54,7 +54,7 @@ Highlight Studio lives in `src/modules/highlights/` (16 `@Global()` sub-modules 
 ports each provides; `highlights/shared/` holds what several of them use: the error filter and its HTTP codes, the
 upload view and the caller's plan lookup). A contract change is a deliberate integration step. Tables are `highlight_*`
 in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_highlight_contract_fixes`,
-`20261129220000_highlight_spend_reservations` and `20261130000000_highlight_tombstone_failure_code`). Decision:
+`20261129220000_highlight_spend_reservations`, `20261130000000_highlight_tombstone_failure_code` and, for the judge fallback, `20261202120000_highlight_pick_replacements`). Decision:
 [ADR-237](../../docs/13-adr/adr-237-highlight-studio.md).
 
 - **`LIVE_ROLE`** = `api` (default) | `highlight-worker` | `all` (dev). `api` and `all` run Live's background work (run
@@ -124,11 +124,12 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
   - `withFixedCharge(charge, work, dueFor)` reserves and holds the whole price and settles what `dueFor` says is due for
     the work, never more than the hold. auth finalizes `min(stated, held)`.
   - **Free: ClawAI pays the picks (owner 2026-11-30).** The job's pinned plan decides
-    (`isHighlightPlatformPaidPlan`): `HighlightPlatformPickManager` dials the provider with the platform's key, never
-    chat (no wallet, no token quota), re-admits the pick on every call, stops at the daily budget and at 3 dials per
+    (`isHighlightPlatformPaidPlan`): `HighlightPlatformPickManager` calls chat with `platformPaid: true` (no wallet, no
+    token quota), re-admits the pick on every call, stops at the daily budget and at 3 dials per
     request id, records `highlight_provider_costs` (`pick:<id>#…`) and **never pauses** and never touches
-    `charged_micro_usd`. Only providers a policy chain names are callable, so admission refuses the rest for Free; Free
-    picks are capped at `minPickedModels`; the estimate shows Free nothing. Keep paid billing on the chat path.
+    `charged_micro_usd`. Free picks may be any provider the Free plan allows (admission: exposure, own published price,
+    plan and cost class; chat re-checks); Free picks are capped at `minPickedModels`; the estimate shows Free nothing.
+    Keep paid billing on the chat path.
   - **A user is shown `walletChargeMicroUsd` only** (auth ledger via `POST internal/credit/job-debits`, null when
     unreadable). `chargedMicroUsd` includes reserved maximums: never label it spend.
   - chat's 402 `PAYG_PRICING_UNAVAILABLE` and `PAYG_MODEL_UNPRICED` are OUR faults: retried / refused, never a pause.
@@ -136,6 +137,23 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
     The picker asks `POST /highlights/models/eligibility`, which is this same admission.
     An invalid pick reply is asked for once more (`<requestId>:repair`). Platform calls stop at
     `platformDailyBudgetMicroUsd`; a call of unknown cost counts 50,000 micro-USD there, never zero.
+  - **A pick that cannot answer is replaced, not failed ([ADR-255](../../docs/13-adr/adr-255-a-failed-judge-is-replaced-not-failed.md), 2026-12-02).**
+    `HighlightPickFallbackManager` (API role, in front of `HighlightPickedCallManager`; JUDGE and COPY both go through
+    it) swaps the model for the rest of the job when the failure is the pick's own (`HighlightModelFailure.pickFault`:
+    chat's provider/model codes in `HIGHLIGHT_CHAT_PICK_FAULT_CODES`, or an unusable reply after the repair). Up to 2
+    replacements, each under its own request id (`<id>:f1`, `<id>:f2`; the id bound is 118), recorded in
+    `highlight_pick_replacements` (no worker grant). Never swap for a plan refusal, wallet or quota (still a pause), our
+    meter, a spent budget or an outage of chat, auth, the catalog or a price: an unreadable fact is TRANSIENT, never
+    "no model". Candidates: the pinned policy's text chain (vision chain first for a seeing pick), then other EXPOSED
+    chat models of connector-service; each passes `HighlightModelAdmissionManager`; never a model of another pick or
+    replacement, never a DOWN connector; a seeing pick gets only a seeing replacement. Free: platform-paid inside the
+    existing budgets, cheapest first. Billed: never dearer than the model that failed (`maxCallMicroUsd` at this call's
+    size), so the approved estimate holds. Nothing left: the unit ends at once (REFUSED with the failure code), the stage
+    fails with `HIGHLIGHT_MODEL_QUORUM` only if too few picks finished. A unit answered by a replacement is DEGRADED, its
+    votes carry `details.answeredBy`, and the job view's `models[]` shows the real model with `replacedFrom`. A new
+    failure code that means "the pick failed" goes into `HIGHLIGHT_CHAT_PICK_FAULT_CODES` and
+    `models/__tests__/highlight-pick-fault.spec.ts`; the chain proof is
+    `selection/__tests__/highlight-pick-fallback-chain.spec.ts`.
   - **An unusable reply is never charged to the user ([ADR-250](../../docs/13-adr/adr-250-unusable-model-replies-are-the-platforms-cost.md)).**
     Billed picks send chat `settlement: "CALLER"`: chat holds and charges nothing. Usable: record with
     `pending_settlement` FIRST, then `generate/settle` CHARGE, then settle the job reservation
@@ -237,6 +255,17 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
   charged job. Full text: service guide "Results last 2 hours".
 - Untrusted text readers have a time-budget spec (`jobs/__tests__/highlight-hostile-input.spec.ts`); the two-user matrix
   runs the real modules over HTTP (`jobs/__tests__/highlight-routes-access.spec.ts`).
+- **Plan limits are policy data and public (ADR-256, 2026-12-02).** Jobs a month: Free 10, Starter 20, Plus 40, Pro 80,
+  Team 150, Scale 300, trial 10; longest video Free 30 min, Starter 60, Plus 75, trial 30, Pro/Team/Scale unchanged
+  (120/240/240). The seeder writes them on a new install; migration `20261202110000_highlight_plan_limits` publishes a
+  NEW active version on an existing one (copy of the active config, same lock and version rule as an admin save,
+  `created_by` NULL, raise only, no new plan row, idempotent). **A new plan number goes in the seeder AND a new
+  migration of the same kind, and the two specs (`highlight-plan-limits-migration*.spec.ts`) keep them in step.**
+  `GET /highlights/plans` (`policy/`, `@Public()`, 120 a minute per address, 30 s memory cache, gate `PUBLIC` in
+  `route-gates.spec.ts`) lists limits only from the ACTIVE policy and is not behind the feature switch; an unreadable
+  policy is a 503 with no numbers, never a cached or stale answer. Add a field to `toHighlightPlanLimits` and the shared
+  type together, never a price or a chain. nginx: exact-match location with `Cache-Control: public, max-age=30` on
+  success only (restart nginx after editing).
 
 ## Highlight Studio YouTube upload (2026-11-29, work package 9: built, tested on a fake Google, never run against Google)
 
@@ -421,9 +450,33 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   (a disabled plan may probe), one per user and three per replica, 6 a minute and 60 per user per UTC day (counted in
   Redis just before the read, refused probes included; an unavailable counter refuses). The token is
   HMAC-signed with a key derived from `JWT_SECRET` (the worker never signs or reads one).
+- **The link path is best effort and never goes around YouTube's bot check (owner 2026-12-02).** No cookies, account,
+  proxy or IP pool, PO token, check-solving or higher request rate, ever; a change that would is refused and reported.
+  The runner (`HighlightProbeRunnerManager`) asks again at most twice (about 4 s, then 12 s, jittered, never parallel, 55 s
+  in all) after a timeout or YouTube's server block; the API role's `HighlightProbeCacheRepository` keeps facts 10 minutes
+  and a failure 2 minutes under the hashed `sourceIdentity` (never a link or raw id). The worker's `inspect` never uses
+  the cache. Error codes stay (the UI reads them); log `ytdlpErrorCategory`, never the link. Live's `YtdlpRunnerService`
+  does not share this code. yt-dlp is pinned in BOTH Dockerfiles and only moves up (rule 70). Service guide "YouTube link path".
 - **Stages** PREFLIGHT (re-probe, reserve disk), ACQUIRE (download, verify, SOURCE asset; reused on replay), SCAN
   (`bucket:N`, 300 s each, signals plus sweep sheets `work/<jobId>/sheets-<N>/sheet-<i>.jpg`; the unit result holds
   each sheet's `startMs`/`endMs`). `speech` is always null; loudness is floored at -70 LUFS.
+- **A video file as the source (ADR-254, 2026-12-02).** `highlights/upload/` (API role only) takes `POST /highlights/uploads`
+  (create, then raw 4 MiB chunks, complete, status, cancel), owner-scoped (a foreign or malformed id is a 404), new work
+  gated at create and complete (both in `route-gates.spec.ts`). Chunks go into a sparse `upload.part` on the
+  `highlight-upload-data` volume (read-write here, **read-only in the worker**), recorded with one `set_bit` per chunk. On
+  complete the bounded media tool runs ffprobe with the usual whitelists, only MP4/MOV and Matroska/WebM pass, then the
+  plan's length and the policy's height apply, and the sha256 becomes `sourceIdentity` in the same signed token a link
+  check returns (`upload` claim, title null: **a file name is never read, stored or logged**). `sourceKind` and
+  `sourceUploadId` are on the job; PREFLIGHT and ACQUIRE branch on them (no download tool, no network: copy, hash,
+  compare with the signed identity, register the SOURCE asset; `HighlightUploadSourceService` is an optional last
+  constructor argument, and it must stay in the worker pipeline module). `platform` is not nullable, so an upload job
+  stores the placeholder `DISCORD` and **every reader checks `sourceKind` first**; views say `UPLOAD` with an empty
+  `watchUrl`. The worker never writes, moves or deletes an upload: `HighlightUploadSweeperService` (API roles, 60 s,
+  idempotent) removes abandoned ones after 1 hour, used ones once the SOURCE asset exists or the job ended, and orphan
+  folders; `HighlightJobPurgeService` and `HighlightUserPurgeService` remove them with a job or an account
+  (`HIGHLIGHT_UPLOAD_PORT`). Optional policy keys `fileSourceEnabled` and `maxUploadBytes` (never required, older images
+  refuse a version that names them). A new nginx location caps chunk bodies at 5 MiB; every other Highlight route keeps
+  256 KB. Service guide: "A video file as the source".
 - **Disk budget:** `reserveDisk` takes `pg_advisory_xact_lock`; a job counts the larger of its reservation and its
   files; only unended jobs reserve. `removeJobFiles` succeeds where a volume is absent (the API container).
 
@@ -494,7 +547,8 @@ fake edges; keep it green when a stage's inputs or ports change.
   `contracts/constants/highlight-model-call.constants.ts` (shortlist `max(clips, min(3 x clips, 60))`, 8 a batch, one call per pick and batch,
   one per clip). **CANDIDATES calls no model** and there is no proposal, verify or rerank pass: each would be spend the
   user never approved. Add a call only together with the estimate.
-- **No double or useless spend.** An INVALID_REPLY or REFUSED unit fails at once (the gateway already repaired it); a
+- **No double or useless spend.** An INVALID_REPLY or REFUSED unit fails at once (the gateway already repaired it
+  and, for the pick's own failures, already tried up to two replacement models, ADR-255); a
   pick that can no longer finish enough of its batches (90%, or all but one), or a job that can no longer reach
   `minJudgeModels`, is not called.
 - **CANDIDATES** (`window:N`, `merge`): code owns every timestamp. `cutHighlightClip` picks the start and end TOGETHER

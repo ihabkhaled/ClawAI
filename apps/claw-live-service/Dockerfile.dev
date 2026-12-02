@@ -25,7 +25,7 @@ RUN ffmpeg -hide_banner -encoders 2>/dev/null | awk '{ print $2 }' >/tmp/ffmpeg-
      done \
   && rm -f /tmp/ffmpeg-encoders /tmp/ffmpeg-filters
 # Highlight Studio volumes mount here. This image runs as root, the owner of these directories.
-RUN mkdir -p /var/lib/claw-highlights/work /var/lib/claw-highlights/clips
+RUN mkdir -p /var/lib/claw-highlights/work /var/lib/claw-highlights/clips /var/lib/claw-highlights/uploads
 # yt-dlp: server pull for every platform except Twitch's native path (ADR-221, 2026-11-23). A pinned
 # standalone build, checksum-verified; Node (already here) is its JavaScript runtime. Bump both ARGs together.
 ARG YTDLP_VERSION=2026.10.26

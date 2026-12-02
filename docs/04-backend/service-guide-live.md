@@ -352,15 +352,43 @@ a user picks are token-priced on top. Per-plan limits (every plan: 3 jobs a day,
 
 | Plan                      | Jobs per month | Longest video | Clips | Height | Running at once | Price (source minute / rendition) |
 | ------------------------- | -------------- | ------------- | ----- | ------ | --------------- | --------------------------------- |
-| free                      | 1              | 15 min        | 3     | 720p   | 1               | 0 / 0 (the platform pays)         |
-| starter, trial            | 2              | 30 min        | 5     | 720p   | 1               | 12,000 / 30,000                   |
-| plus                      | 4              | 60 min        | 10    | 720p   | 1               | 12,000 / 30,000                   |
-| pro                       | 15             | 120 min       | 20    | 1080p  | 1               | 12,000 / 30,000                   |
-| team, scale               | 40             | 240 min       | 30    | 1080p  | 2               | 12,000 / 30,000                   |
+| free                      | 10             | 30 min        | 3     | 720p   | 1               | 0 / 0 (the platform pays)         |
+| starter                   | 20             | 60 min        | 5     | 720p   | 1               | 12,000 / 30,000                   |
+| trial                     | 10             | 30 min        | 5     | 720p   | 1               | 12,000 / 30,000                   |
+| plus                      | 40             | 75 min        | 10    | 720p   | 1               | 12,000 / 30,000                   |
+| pro                       | 80             | 120 min       | 20    | 1080p  | 1               | 12,000 / 30,000                   |
+| team                      | 150            | 240 min       | 30    | 1080p  | 2               | 12,000 / 30,000                   |
+| scale                     | 300            | 240 min       | 30    | 1080p  | 2               | 12,000 / 30,000                   |
 | unlimited, admin          | no limit       | 240 min       | 30    | 1080p  | 2               | 12,000 / 30,000                   |
 | any other (`defaultPlan`) | refused        | -             | -     | -      | -               | a plan with no row is refused     |
 
 A zero price is valid only on the free plan. The staff slug `admin` has its own row, as in the Live policy.
+
+**Plan numbers of 2026-12-02 (owner decision, ADR-256).** Jobs a month and the longest video above are the ones the
+seeder writes on a new install. An existing install gets them from migration
+`20261202110000_highlight_plan_limits`, which publishes a NEW active policy version (a copy of the active one, the same
+lock and version rule as an admin save, `created_by` NULL, note "plan limits 2026-12-02 ...") that changes only
+`plans[free|starter|plus|trial].maxSourceSeconds` and `plans[free|starter|plus|pro|team|scale|trial].jobsPerMonth`.
+It only RAISES a number (an administrator's higher value stays, a `null` jobsPerMonth stays unlimited), adds no
+plan row, never names `admin`, `unlimited` or any other key, and publishes nothing when no field would change (run it
+twice, or on an install the seeder already served: one version). Older versions stay for a rollback. Every number
+stays admin-editable policy data; no ceiling moved (`HIGHLIGHT_JOBS_PER_MONTH_CEILING` 100,000,
+`HIGHLIGHT_SOURCE_SECONDS_CEILING` 21,600).
+
+### Public plan limits: `GET /highlights/plans` (ADR-256)
+
+`@Public()`, throttled 120 a minute per address, cached in memory 30 s per replica, derived from the ACTIVE policy
+(`policy/services/highlight-plan-limits.service.ts`, `policy/utilities/highlight-plan-limits.utility.ts`; shared types
+`HighlightPlanLimitsView` and `HighlightPlanLimitsResponse`). Answer: `{ policyVersion, plans: [{ slug, enabled,
+jobsPerMonth | null, jobsPerDay, maxSourceSeconds, maxClips, maxOutputHeight, concurrentJobs }] }`, in the order free,
+starter, plus, pro, team, scale, then any other enabled plan by name. A disabled plan, `admin` and `unlimited` are
+omitted; each field is copied by name, so a price, a stored-bytes cap, a model chain or any later policy key never
+reaches a visitor. It is NOT behind the feature switch (a visitor reads the limits while creating is off), but when the
+policy cannot be read (no row, an invalid version, a database error) it answers 503 `HIGHLIGHT_POLICY_UNAVAILABLE`
+with no numbers; a failure is never cached and no old answer is served in its place. nginx gives it an exact-match
+location with `Cache-Control: public, max-age=30` on successful answers only (`infra/nginx/locations.conf` and the
+distributed template); the media-token and callback rules are untouched. A published policy change shows on this route
+within 30 s.
 
 Other values: clips 15 to 180 s (default 20 to 60 s); approved maximum per job $50 by default and $100 at most; platform
 daily budget $20; 3 to 5 picked models, none of which has to see images (`minVisionModels` 0, see "Picks that see
@@ -385,7 +413,8 @@ Since 2026-11-30 (ADR-242, section "Feature access" below):
   disconnects need no permission and no plan; they are owner-scoped (a foreign id is a 404).
 - `plans[slug].enabled` is **retired** in favour of the plan state. It stays in the policy so an older image reads every
   version, and it can only refuse creating a job (never an administrator's). A plan slug with no row is still refused.
-- `GET /highlights/config` always works and answers `accessAllowed` and `reason`.
+- `GET /highlights/config` always works and answers `accessAllowed` and `reason`. `GET /highlights/plans` is public and
+  also works with the feature off (see "Public plan limits").
 
 **Plan limits** (`POST /highlights/jobs`, under a per-user lock): jobs running at once, jobs per UTC day, jobs per
 calendar month and stored clip bytes. The daily limit counts every job, deleted ones too. The monthly limit counts
@@ -501,6 +530,40 @@ and nothing is charged). Migration `20261201200000_highlight_unusable_reply_mone
 the charge: compare it with auth's usage row; if the hold was reclaimed, nothing was collected. Never re-charge by hand
 under the same key. `recovered an abandoned spend reservation` (WARN) is normal after a worker crash or deploy. Refunds
 in v1 are an admin credit grant; there is no automatic refund.
+
+#### A pick that cannot answer is replaced ([ADR-255](../13-adr/adr-255-a-failed-judge-is-replaced-not-failed.md), 2026-12-02)
+
+Production case: a Free job with three OpenRouter `:free` judges failed with `HIGHLIGHT_MODEL_QUORUM` because two
+picks were rate-limited upstream (`CLOUD_PROVIDER_UNAVAILABLE`) and the third answered nothing readable twice. Now the
+API-role model gateway (`HighlightPickFallbackManager`, in front of `HighlightPickedCallManager`) replaces such a pick
+for the rest of the job. JUDGE and COPY share it; the worker holds nothing new.
+
+| Part             | Rule                                                                                                                                                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What triggers it | `pickFault` on the failure: chat's provider or model code (`HIGHLIGHT_CHAT_PICK_FAULT_CODES`), or an unreadable reply after the repair, a pick that keeps failing the job, or 3 dials of one id used. Nothing else              |
+| What never does  | A plan refusal, a wallet or quota answer (pauses as before), our meter, the platform budget, the user's unpaid-call limit, chat, auth, the catalog or a price being unreachable (TRANSIENT: the engine waits)                   |
+| How many         | 2 replacements a pick. Request ids `<id>`, `<id>:f1`, `<id>:f2` (+ `:repair`); the id bound is 118 characters. Stored reply, spend reservation, hold and the 3-dials rule are per id                                            |
+| Which model      | Pinned policy text chain (vision chain first for a seeing pick), then other EXPOSED CHAT models of connector-service (40 asked at once); each passes pick admission; not another pick's or replacement's; not DOWN              |
+| Seeing picks     | A pick that reads images gets only a replacement that reads images. A pick that does not may get a seeing one, which is sent no image                                                                                           |
+| Order            | After a provider failure the same provider's other models go behind (an OpenRouter 429 is per model, so they stay); `PROVIDER_CREDIT_EXHAUSTED` drops the provider. Free: cheapest first. Billed: dearest that qualifies        |
+| Free job         | ClawAI pays: `reserve` before each dial, 3 dials per attempt id, the daily caps; a spent budget is `HIGHLIGHT_CAPACITY` (no further dial, no further swap)                                                                      |
+| Billed job       | Never dearer than the model that failed: `maxCallMicroUsd` at this call's size on both published rates. None qualifies: the unit fails. Unusable replies stay the platform's cost (ADR-250); the user pays a usable one         |
+| Nothing left     | The unit ends at once (REFUSED with `HIGHLIGHT_MODEL_UNAVAILABLE`, or INVALID_REPLY); the stage fails with `HIGHLIGHT_MODEL_QUORUM` only if too few picks finished. No 26-minute wait                                           |
+| What is recorded | `highlight_pick_replacements` (position, sequence, new and replaced model, reason code, source), unit `DEGRADED`, `highlight_votes.details.answeredBy`, job `models[].replacedFrom` (the "Judged by" list shows the real model) |
+
+Migration `20261202120000_highlight_pick_replacements` is additive (one table, a 1 to 2 check on `sequence`); the
+worker role has no grant on it (`highlight-worker-db-role.pg.spec.ts` lists it as refused). Deploy `live-service`; chat
+is unchanged. A job's rows in this table are the whole story of a job that was judged by someone else:
+`SELECT position, sequence, replaced_model, model, reason_code, source FROM highlight_pick_replacements WHERE job_id = …`.
+
+| Log line                                                        | Meaning and action                                                                                                                    |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `pick replaced jobId=… position=… sequence=… reason=… source=…` | A pick was replaced. `reason` is chat's code or `HIGHLIGHT_MODEL_REPLY_INVALID`. Many in a day: check that provider's account or list |
+| `no model could answer a pick … replacements=2 reason=…`        | Both replacements failed too, or no model qualified (billed: none cheaper or equal; seeing pick: no seeing model). The unit failed    |
+
+Known limits: chat's account-exhaustion breaker (Redis) is readable only from chat's admin route, so live uses
+connector-service's health snapshot (DOWN connectors) and the failure it just saw; an open breaker answers
+`PROVIDER_CREDIT_EXHAUSTED` at once and the next candidate is tried. No frontend string says "replaced X" yet.
 
 ### YouTube upload (work package 9, 2026-11-29, tests only, never run against Google)
 
@@ -661,6 +724,119 @@ per-second signals and 1280x720 sweep sheets (74 to 158 KB on the files tried, 2
 **Measured downloads (residential network, not production):** a 19 s YouTube video with the Highlight profile and with
 Live's recorded profile, both through the guard. Probes through the guard also read Dailymotion and archive.org;
 Vimeo asked for a login with and without the guard. Not run: long videos, production's network, other platforms.
+
+### YouTube link path (2026-12-02, owner decision: best effort, never around the bot check)
+
+YouTube blocks our data-centre address at times ("Sign in to confirm you're not a bot"). Production on 2026-12-02 showed
+4 bot-checks in 6 hours and, over 12 hours, link checks answered `HIGHLIGHT_SOURCE_SERVER_BLOCKED` (4) and
+`HIGHLIGHT_SOURCE_TIMEOUT` (5), while the same video read fine hours earlier: the block comes and goes per address and
+moment. The owner's decision: **we do not get around it** (no cookies, no logged-in account, no proxy or residential
+pool, no PO-token provider, no spoofed client beyond yt-dlp's own default and the existing `android_vr` fallback, no
+solving or skipping the check, no higher request rate). Users who need a sure result upload their own file (ADR-254);
+the link path is best effort. What the link check does, all of it in `highlights/media`:
+
+- **Patient retry** (`HighlightProbeRunnerManager`, `utilities/highlight-probe-retry.utility.ts`, constants in
+  `constants/highlight-probe-resilience.constants.ts`). A timeout on any site, or YouTube's server block (bot check or
+  withheld formats) on a YouTube link, is asked again **at most twice**, after about 4 s and about 12 s (each wait is
+  its base times a random factor between 0.75 and 1.25, so a wait is never under 3 s and 9 s). Attempts of one probe
+  never overlap, and one probe stays inside a 55 s budget (nginx's default read timeout for this location is 60 s): a
+  retry starts only when its wait plus 10 s of attempt time still fits, and an attempt gets what is left of its 45 s.
+  A 403 on another site, a rate limit (429), a missing or private video, a length or size refusal are final, as before.
+  A caller abort during a wait ends the probe as an abort. Every retry sits inside the existing per-user limits
+  (one probe per user at a time, 3 per replica, 6 a minute, 60 per UTC day: the daily counter is charged before the
+  read, so a retry or a cache hit never gives a user more probes).
+- **A short cache in Redis** (`HighlightProbeCacheRepository`, API role only: the worker has no Redis). Key
+  `claw:highlight:probe-cache:<sourceIdentity>`, where `sourceIdentity` is the SHA-256 of `platform:canonical id`, so
+  every link shape of one video shares an entry and **neither a link nor a raw id is ever a key or a log word**. A
+  successful probe's facts (length, title, size, shape) are kept 10 minutes; the token is still signed per user, and
+  the caller's own length limit is checked again on a hit. A failed probe is kept 2 minutes for everyone, but only the
+  failures that say something about the source or the address (`HIGHLIGHT_PROBE_CACHEABLE_FAILURES`: server blocked,
+  timeout, rate limited, failed, not found, login required, geo blocked); the caller's own refusals (too long, capacity,
+  an abort) are never kept. A hit answers with the same error code. The cache only ever says "do not ask now": a miss, a
+  value that fails its schema, a Redis error or a Redis that takes over 500 ms all mean "ask", and nothing here can fail
+  a probe. One read per video and length limit runs at a time on a replica; other callers wait for it.
+- **The worker's PREFLIGHT re-probe (`inspect`) never reads or writes the cache.** It must see the source as it is now,
+  and it keeps the retry (the retry lives in the runner, which both roles share).
+- **Error codes are unchanged** (`HIGHLIGHT_SOURCE_SERVER_BLOCKED`, `HIGHLIGHT_SOURCE_TIMEOUT`, ...): the frontend's
+  "upload the file instead" message reads them. Logs carry the code and the fixed category from `ytdlpErrorCategory`
+  (`bot-check`, `timeout`, `forbidden`, ...): a failure line ends with the code and the category in brackets, a retry
+  line says `will be asked again in N ms (retry 1)`. Never the link, the id or yt-dlp's text.
+- **Metrics:** live-service has no metrics module (no prom-client), so there is no counter yet. The category in the log
+  line is the signal until one exists.
+- **yt-dlp pin.** Both Dockerfiles pin `YTDLP_VERSION` and `YTDLP_SHA256` together. On 2026-12-02 the pin is
+  2026.10.26, the newest release at least two weeks old (rule 70: only up). 2026.11.23 (published 2026-11-23, sha256
+  `249ddb058234276bc449b9cd9492aad9f133bda5923c61a9e39983ae114ef17d`, verified against the project's
+  `SHA2-256SUMS` and in a `node:26-bookworm-slim` container, `yt-dlp --version` printed 2026.11.23) becomes eligible on
+  2026-12-07 under the two-week rule (rule 70's own minimum is three days). To bump: change both ARGs in `Dockerfile`
+  and `Dockerfile.dev`, rebuild `live-service` and `highlight-worker` (one image), and re-run the real-yt-dlp checks.
+- **Live shares only the binary.** Live's server pull and recorded-video probe go through `YtdlpRunnerService`, not the
+  Highlight runner: they keep their own rules (a 60 s in-process cache and one shared lookup for server pull, one more
+  read after 2 s, the `android_vr` client fallbacks) and get the new retry and cache only if someone ports them.
+- **Not done on purpose:** the Highlight download (ACQUIRE) has no new retry: the engine already retries a transient
+  unit (10 s, 60 s, three tries) and a block there is not in its transient set.
+
+### A video file as the source (ADR-254, 2026-12-02: built and tested, not deployed)
+
+The second answer to the YouTube block: the user uploads the file. Module `highlights/upload/` (API role only), the
+worker's read side in `media/services/highlight-upload-source.service.ts`. Decision and rejected options:
+[ADR-254](../13-adr/adr-254-highlight-video-file-source.md).
+
+- **Routes** (`/api/v1/highlights/uploads`): `POST` (create: `{ sizeBytes, extension }`, no file name field, a strict
+  body), `POST :id/chunks/:index` (raw `application/octet-stream`, the raw parser is mounted for that path only in
+  `live-api.bootstrap.ts`), `POST :id/complete` (202), `GET :id`, `DELETE :id`. Create and complete call
+  `requireNewWork` (both are listed in `access/__tests__/route-gates.spec.ts` as NEW_WORK); chunk, status and cancel are
+  OWNER routes and still refuse while `featureEnabled` is off, the kill switch is on or `fileSourceEnabled` is false. A
+  foreign, unknown or malformed id is a `404 HIGHLIGHT_NOT_FOUND`.
+- **State** is `highlight_uploads` (migration `20261202100000_highlight_upload_source`): status `UPLOADING`,
+  `VALIDATING`, `READY`, `REJECTED`, `CANCELLED`, `EXPIRED`, `CONSUMED`; `received` is a bitmap, one bit per chunk,
+  set with `set_bit` in one statement (parallel chunks do not overwrite each other). No file name, no URL. The job
+  row gains `source_kind` (default `LINK`) and a unique `source_upload_id` (migration `20261202101000_...`). The
+  worker role has **no grant on `highlight_uploads`**: it reads the job's own columns only (table-level SELECT).
+- **Files.** `uploads/<id>/upload.part` while receiving (a sparse file of the final size, written at each chunk's
+  offset, a stored chunk is never written twice), renamed to `source.bin` at complete. Ids are cuid path segments;
+  every path comes from `contracts/utilities/highlight-upload-path.utility.ts`; links are never followed
+  (`O_NOFOLLOW`, `lstat`). Production: volume `highlight-upload-data`, read-write in `live-service`, **read-only** in
+  `highlight-worker`; `scripts/claw.sh reset:credentials` removes it too.
+- **Limits.** One active upload per user (a repeated create for the same untouched file answers the same upload; replaced when idle for 2 minutes or when it is a checked file no job took;
+  `429 HIGHLIGHT_CONCURRENCY_LIMIT` otherwise); a daily cap of `max(5, 3 x plan.jobsPerDay)` creates
+  (`429 HIGHLIGHT_DAILY_UPLOAD_LIMIT`); size `min(maxUploadBytes ?? 4 GiB, maxSourceBytes)`
+  (`422 HIGHLIGHT_SOURCE_TOO_LARGE`); open uploads must fit `diskBudgetBytes` and the volume's free space
+  (`503 HIGHLIGHT_DISK_UNAVAILABLE`); throttles 10 creates and 20 completes a minute, 600 chunks, 240 status reads;
+  at most 2 checks at once per replica (`503 HIGHLIGHT_CAPACITY`, the upload stays receiving and can complete again).
+- **The check** (`HighlightUploadValidatorService`, after the last chunk, serialized with chunk writes): flush, rename,
+  `MediaToolPort.probeFile` (ffprobe through the bounded runner: whitelists `file` and `mov,matroska,webm,mpegts,flv,wav`
+  in argv, 60 s, 256 KB), container `mov/mp4` or `matroska/webm` only, a video stream, claimed length x 500 bytes <=
+  size, then `highlightSourceFileError` (plan length, policy height, pixel and frame-rate bomb limits), then sha256.
+  Real ffprobe results on generated files (mp4, silent mp4, webm, mkv accepted; text, random bytes, an HLS playlist
+  naming `file:///etc/passwd`, a concat file, a zip, a PNG, a transport stream, an flv and an audio-only mp4 refused,
+  each folder removed in about 50 ms) are in the QA record.
+- **The token.** `HighlightUploadTokenService.sourceFor` signs the claims with the probe token's own key and shape
+  (`upload` claim added to `highlightProbeClaimsSchema`, optional, strict): `sourceUrl` and `watchUrl` are
+  `upload:<id>`, `platform` the placeholder `DISCORD` (`HIGHLIGHT_UPLOAD_PLATFORM_PLACEHOLDER`), `sourceIdentity` the
+  sha256. `GET :id` while READY mints a fresh token every call (the frontend renews one minute before it ends).
+  `HighlightJobRepository.admit` refuses a second job for the same upload under the user's admission lock
+  (`HIGHLIGHT_PROBE_TOKEN_INVALID`); `HighlightQuoteService` refuses a file that is not the caller's, not READY or
+  already taken, and every file when `fileSourceEnabled` is false.
+- **ACQUIRE and PREFLIGHT** branch on `job.sourceKind` (`HighlightJobRuntime.sourceKind?`, `sourceUploadId?`): see
+  the ADR (decision 6). `HighlightAcquireStageService` and `HighlightPreflightStageService` take
+  `HighlightUploadSourceService` as an **optional last constructor argument**; without it an UPLOAD job fails
+  `HIGHLIGHT_SOURCE_UNSUPPORTED` and nothing is downloaded. It is provided in `HighlightMediaModule` and in the worker
+  pipeline module (`HighlightMediaFilesAdapter.copyWithDigest` does the copy and the hash).
+- **Views.** `toHighlightJobSummary` and the admin view say `platform: 'UPLOAD'`, `watchUrl: ''` and `sourceKind`
+  for an upload; `sourceUrl` and the placeholder never leave the server.
+- **Removal.** `HighlightUploadSweeperService` (60 s; see the ADR, decision 7), `HighlightJobPurgeService.erase`
+  (asks `HIGHLIGHT_UPLOAD_PORT.uploadOfJob` before the job's rows go, removes after) and `HighlightUserPurgeService`
+  (`purgeUser`). The worker role does not run the sweeper and has no upload port.
+- **Policy.** `fileSourceEnabled` (absent = on) and `maxUploadBytes` (absent = 4 GiB, range 1 to 20 GiB in
+  `HIGHLIGHT_POLICY_BOUNDS.added`), both optional in the strict schema like `wordTimingEnabled`; `GET
+/highlights/config` sends `limits.maxUploadBytes` and `limits.fileSourceEnabled`. The admin editor has the switch
+  and a MiB field.
+- **Edge.** nginx location `~ ^/api/v1/highlights/uploads/[^/]+/chunks/[0-9]+$` (POST, 5 MiB), in `locations.conf`
+  and the distributed template, pinned by `tools/__tests__/live-nginx-routing.test.mjs`.
+- **Tests.** `upload/__tests__/` (HTTP routes with the security cases, rules, sweeper and purge),
+  `media/__tests__/highlight-upload-acquire.spec.ts`, `jobs/__tests__/highlight-upload-source.spec.ts`,
+  `policy/__tests__/highlight-policy-file-source.spec.ts`, and `upload/__tests__/highlight-upload-ffmpeg.spec.ts`
+  (real ffprobe, only with `HIGHLIGHT_FFMPEG_SPEC=1` on Linux with the image's ffmpeg).
 
 ### Choosing the clips and writing their text (work package 7, 2026-11-29, tests on fakes only, no real model or Postgres)
 

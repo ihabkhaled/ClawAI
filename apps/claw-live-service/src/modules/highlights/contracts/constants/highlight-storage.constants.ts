@@ -7,6 +7,14 @@ export const HIGHLIGHT_DATA_ROOT = '/var/lib/claw-highlights';
 export const HIGHLIGHT_WORK_DIRECTORY = 'work';
 /** Finished clips, thumbnails and captions; kept for the retention days. */
 export const HIGHLIGHT_CLIPS_DIRECTORY = 'clips';
+/**
+ * Video files users uploaded and nobody took yet (ADR-254). The API container writes it; the worker
+ * mounts the same volume read-only and copies the file into the job's work folder.
+ */
+export const HIGHLIGHT_UPLOAD_DIRECTORY = 'uploads';
+/** The file being received, then (renamed once every chunk arrived) the file the job reads. */
+export const HIGHLIGHT_UPLOAD_PART_FILE = 'upload.part';
+export const HIGHLIGHT_UPLOAD_SOURCE_FILE = 'source.bin';
 /** Ids that may become a path segment. */
 export const HIGHLIGHT_PATH_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/u;
 /**

@@ -37,6 +37,7 @@ const DEV = parse(read('docker/docker-compose.dev.services.yml'));
 const HEARTBEAT = '/var/lib/claw-highlights/work/.heartbeat';
 const WORK_MOUNT = 'highlight-work-data:/var/lib/claw-highlights/work';
 const CLIPS_MOUNT = 'highlight-clips-data:/var/lib/claw-highlights/clips';
+const UPLOAD_MOUNT = 'highlight-upload-data:/var/lib/claw-highlights/uploads';
 
 // --- compose ---------------------------------------------------------------------------------------------------
 test('production builds live-service and highlight-worker exactly alike, into ONE named image', () => {
@@ -135,7 +136,13 @@ test('the worker connects as the restricted database role with no password in th
 
 test('the worker mounts the public root only, never the shared TLS private key', () => {
   const mounts = PROD.services['highlight-worker'].volumes;
-  assert.deepEqual(mounts, ['../certs/rootCA.pem:/certs/rootCA.pem:ro', WORK_MOUNT, CLIPS_MOUNT]);
+  // The uploaded video files are mounted READ-ONLY: the worker copies one and never changes an upload.
+  assert.deepEqual(mounts, [
+    '../certs/rootCA.pem:/certs/rootCA.pem:ro',
+    WORK_MOUNT,
+    CLIPS_MOUNT,
+    `${UPLOAD_MOUNT}:ro`,
+  ]);
 });
 
 test('every name the service refuses in the worker is a name compose never gives it', () => {
@@ -235,10 +242,13 @@ test('the work volume is the worker only, the clips volume is shared, and both a
   assert.ok(worker.volumes.includes(WORK_MOUNT));
   assert.ok(worker.volumes.includes(CLIPS_MOUNT));
   assert.ok(live.volumes.includes(CLIPS_MOUNT), 'live-service serves the clips the worker writes');
+  assert.ok(live.volumes.includes(UPLOAD_MOUNT), 'live-service writes the uploaded video files');
+  assert.ok(worker.volumes.includes(`${UPLOAD_MOUNT}:ro`), 'the worker only reads them');
   assert.ok(!live.volumes.includes(WORK_MOUNT), 'sources and frames stay in the worker');
   for (const compose of [PROD, DEV]) {
     assert.ok('highlight-work-data' in compose.volumes);
     assert.ok('highlight-clips-data' in compose.volumes);
+    assert.ok('highlight-upload-data' in compose.volumes);
   }
 });
 
@@ -247,6 +257,7 @@ test('development keeps ONE live container that runs everything, with both volum
   assert.equal(live.environment.LIVE_ROLE, 'all');
   assert.ok(live.volumes.includes(WORK_MOUNT));
   assert.ok(live.volumes.includes(CLIPS_MOUNT));
+  assert.ok(live.volumes.includes(UPLOAD_MOUNT));
   for (const name of readdirSync(repoPath('docker')).filter((file) =>
     /^docker-compose\..*\.yml$/u.test(file),
   )) {

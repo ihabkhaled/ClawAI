@@ -120,6 +120,11 @@ export type HighlightPolicyAddedSettings = {
    * (ADR-249). A job keeps the value of the policy version it was started under.
    */
   resultRetentionHours?: number;
+  /**
+   * The largest video file one upload may be, in bytes (ADR-254). Default 4 GiB; never more than
+   * `maxSourceBytes`, which the worker enforces again.
+   */
+  maxUploadBytes?: number;
 };
 
 export type HighlightPolicyAddedNumberKey = keyof HighlightPolicyAddedSettings;
@@ -131,6 +136,11 @@ export type HighlightPolicyAddedSwitches = {
    * edges fall inside a sentence less often (ADR-247). Absent means on. No extra provider call.
    */
   wordTimingEnabled?: boolean;
+  /**
+   * Whether a user may start a job from a video file they upload (ADR-254). Absent means on. The
+   * feature switch and the kill switch apply on top of it; links are not affected.
+   */
+  fileSourceEnabled?: boolean;
 };
 
 /** What a stored policy version may hold. */

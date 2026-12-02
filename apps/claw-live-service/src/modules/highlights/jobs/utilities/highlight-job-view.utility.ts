@@ -3,11 +3,13 @@ import {
   HighlightCategory,
   HighlightErrorCode,
   type HighlightJobDetail,
+  type HighlightJobModelView,
   HighlightJobStatus,
   type HighlightJobSummary,
   HighlightPauseReason,
   type HighlightPublishSettings,
   type HighlightResearchNoteView,
+  HighlightSourceKind,
   HighlightStage,
   HighlightStageStatus,
   type HighlightStageView,
@@ -15,7 +17,12 @@ import {
   Locale,
 } from '@claw/shared-types';
 
-import type { HighlightResearchNote, HighlightStageRun } from '../../../../generated/prisma';
+import type {
+  HighlightPickReplacement,
+  HighlightResearchNote,
+  HighlightStageRun,
+} from '../../../../generated/prisma';
+import { HIGHLIGHT_UPLOAD_PLATFORM_LABEL } from '../../contracts/constants/highlight-policy.constants';
 import { HIGHLIGHT_STAGE_ORDER } from '../../contracts/constants/highlight-stage.constants';
 import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
 import { isHighlightResultsExpired } from '../../contracts/utilities/highlight-result-retention.utility';
@@ -50,14 +57,17 @@ export function toHighlightJobSummary(
   walletChargeMicroUsd: number | null,
   now: Date = new Date(),
 ): HighlightJobSummary {
+  const isUpload = String(row.sourceKind) === String(HighlightSourceKind.UPLOAD);
   return {
     id: row.id,
     status: toEnumMember(HighlightJobStatus, row.status) ?? HighlightJobStatus.FAILED,
     currentStage: row.currentStage === null ? null : toEnumMember(HighlightStage, row.currentStage),
     progressPercent: row.progressPercent,
     title: row.title,
-    platform: row.platform,
-    watchUrl: row.watchUrl,
+    // An uploaded video has no platform and no page: the placeholder and `upload:<id>` never leave.
+    platform: isUpload ? HIGHLIGHT_UPLOAD_PLATFORM_LABEL : row.platform,
+    watchUrl: isUpload ? '' : row.watchUrl,
+    sourceKind: isUpload ? HighlightSourceKind.UPLOAD : HighlightSourceKind.LINK,
     durationMs: row.durationMs,
     aspect: toEnumMember(HighlightAspect, row.aspect) ?? HighlightAspect.PORTRAIT,
     clipCountRequested: row.clipCount,
@@ -119,6 +129,35 @@ function toResearchNoteView(note: HighlightResearchNote): HighlightResearchNoteV
   };
 }
 
+/**
+ * The picks as the user sees them: a pick that was replaced (ADR-255) is the model that really
+ * answers for it now, and says which model it replaced.
+ */
+function toModelViews(row: HighlightJobDetailRow): HighlightJobModelView[] {
+  return row.models.map((model) => {
+    const latest = row.pickReplacements
+      .filter((replacement) => replacement.position === model.position)
+      .reduce<HighlightPickReplacement | null>(
+        (best, item) => (best === null || item.sequence > best.sequence ? item : best),
+        null,
+      );
+    return latest === null
+      ? {
+          position: model.position,
+          provider: model.provider,
+          model: model.model,
+          supportsVision: model.supportsVision,
+        }
+      : {
+          position: model.position,
+          provider: latest.provider,
+          model: latest.model,
+          supportsVision: latest.supportsVision,
+          replacedFrom: { provider: model.provider, model: model.model },
+        };
+  });
+}
+
 /** The owner's job. The pasted source URL is private and never part of a view. */
 export function toHighlightJobDetail(
   row: HighlightJobDetailRow,
@@ -142,12 +181,7 @@ export function toHighlightJobDetail(
       }),
       userNote: row.userNote,
     },
-    models: row.models.map((model) => ({
-      position: model.position,
-      provider: model.provider,
-      model: model.model,
-      supportsVision: model.supportsVision,
-    })),
+    models: toModelViews(row),
     publish: toPublishSettings(row),
     policyVersion: row.policyVersion,
     estimateLowMicroUsd: Number(row.estimateLowMicroUsd),

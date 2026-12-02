@@ -178,6 +178,9 @@ function world(options: { clip?: object | null; answer?: () => unknown; speech?:
       return (
         options.answer?.() ?? {
           kind: HighlightModelResultKind.OK,
+          // The pick itself answers: a replacement would show another model (ADR-255).
+          provider: request.provider,
+          model: request.model,
           value: request.schema.parse({
             title: 'The round of the night',
             description: 'What a round',

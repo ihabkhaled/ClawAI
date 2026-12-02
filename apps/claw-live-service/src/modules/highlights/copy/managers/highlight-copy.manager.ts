@@ -73,7 +73,11 @@ export class HighlightCopyManager {
     const lastAttempt = unit.attempts >= HIGHLIGHT_COPY_CALL_ATTEMPTS;
     try {
       const result = await this.ask(ctx, unit, pick, clip, signal);
-      return this.outcome(result, clip.id, this.isLastTry(unit, result, lastAttempt));
+      // A replacement of the pick wrote it (ADR-255): the stage says a fallback was used.
+      const replaced =
+        result.kind === HighlightModelResultKind.OK &&
+        (result.provider !== pick.provider || result.model !== pick.model);
+      return this.outcome(result, clip.id, this.isLastTry(unit, result, lastAttempt), replaced);
     } catch (error: unknown) {
       if (error instanceof HighlightLeaseLostError || signal.aborted || !lastAttempt) throw error;
       this.logger.warn(`${HIGHLIGHT_COPY_GONE_NOTE} jobId=${ctx.job.id} clipId=${clip.id}`);
@@ -158,6 +162,7 @@ export class HighlightCopyManager {
     result: HighlightModelResult<HighlightCopyEnvelope>,
     clipId: string,
     lastAttempt: boolean,
+    replaced: boolean,
   ): UnitOutcome {
     switch (result.kind) {
       case HighlightModelResultKind.PAUSED: {
@@ -174,13 +179,17 @@ export class HighlightCopyManager {
       }
       case HighlightModelResultKind.OK: {
         const copy = toHighlightClipCopy(result.value);
-        return copy.title === '' ? this.keep(clipId, true) : this.done(clipId, copy);
+        return copy.title === '' ? this.keep(clipId, true) : this.done(clipId, copy, replaced);
       }
     }
   }
 
-  private done(clipId: string, copy: HighlightClipCopy): UnitOutcome {
-    return { kind: HighlightUnitOutcomeKind.DONE, result: { clipId, copy } };
+  private done(clipId: string, copy: HighlightClipCopy, replaced: boolean): UnitOutcome {
+    return {
+      kind: HighlightUnitOutcomeKind.DONE,
+      result: { clipId, copy },
+      ...(replaced ? { degraded: true } : {}),
+    };
   }
 
   /** The text the clip already has stays; `degraded` says a model could not write it. */

@@ -189,24 +189,25 @@ Each PostgreSQL service uses `pg_isready` health checks (10s interval, 5 retries
 
 ### Named Volumes
 
-| Volume                   | Container                                             | Mount Point                    | Purpose                                                    |
-| ------------------------ | ----------------------------------------------------- | ------------------------------ | ---------------------------------------------------------- |
-| pg-auth-data             | claw-pg-auth                                          | /var/lib/postgresql/data       | Auth database files                                        |
-| pg-chat-data             | claw-pg-chat                                          | /var/lib/postgresql/data       | Chat database files                                        |
-| pg-connector-data        | claw-pg-connector                                     | /var/lib/postgresql/data       | Connector database files                                   |
-| pg-routing-data          | claw-pg-routing                                       | /var/lib/postgresql/data       | Routing database files                                     |
-| pg-memory-data           | claw-pg-memory                                        | /var/lib/postgresql/data       | Memory database files                                      |
-| pg-files-data            | claw-pg-files                                         | /var/lib/postgresql/data       | Files database files                                       |
-| pg-ollama-data           | claw-pg-ollama                                        | /var/lib/postgresql/data       | Ollama database files                                      |
-| pg-images-data           | claw-pg-images                                        | /var/lib/postgresql/data       | Images database files                                      |
-| pg-file-generations-data | claw-pg-file-generations                              | /var/lib/postgresql/data       | File generations DB files                                  |
-| mongo-data               | claw-mongodb                                          | /data/db                       | MongoDB data files                                         |
-| redis-data               | claw-redis                                            | /data                          | Redis persistence                                          |
-| rabbitmq-data            | claw-rabbitmq                                         | /var/lib/rabbitmq              | RabbitMQ state and queues                                  |
-| ollama-data              | claw-ollama                                           | /root/.ollama                  | Downloaded AI models                                       |
-| file-storage-data        | claw-file-service                                     | /data/files                    | Uploaded user files                                        |
-| highlight-work-data      | claw-highlight-worker (prod), claw-live-service (dev) | /var/lib/claw-highlights/work  | Highlight Studio source, audio and frames while a job runs |
-| highlight-clips-data     | claw-highlight-worker + claw-live-service             | /var/lib/claw-highlights/clips | Finished Highlight Studio clips (retention days)           |
+| Volume                   | Container                                             | Mount Point                      | Purpose                                                                    |
+| ------------------------ | ----------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------- |
+| pg-auth-data             | claw-pg-auth                                          | /var/lib/postgresql/data         | Auth database files                                                        |
+| pg-chat-data             | claw-pg-chat                                          | /var/lib/postgresql/data         | Chat database files                                                        |
+| pg-connector-data        | claw-pg-connector                                     | /var/lib/postgresql/data         | Connector database files                                                   |
+| pg-routing-data          | claw-pg-routing                                       | /var/lib/postgresql/data         | Routing database files                                                     |
+| pg-memory-data           | claw-pg-memory                                        | /var/lib/postgresql/data         | Memory database files                                                      |
+| pg-files-data            | claw-pg-files                                         | /var/lib/postgresql/data         | Files database files                                                       |
+| pg-ollama-data           | claw-pg-ollama                                        | /var/lib/postgresql/data         | Ollama database files                                                      |
+| pg-images-data           | claw-pg-images                                        | /var/lib/postgresql/data         | Images database files                                                      |
+| pg-file-generations-data | claw-pg-file-generations                              | /var/lib/postgresql/data         | File generations DB files                                                  |
+| mongo-data               | claw-mongodb                                          | /data/db                         | MongoDB data files                                                         |
+| redis-data               | claw-redis                                            | /data                            | Redis persistence                                                          |
+| rabbitmq-data            | claw-rabbitmq                                         | /var/lib/rabbitmq                | RabbitMQ state and queues                                                  |
+| ollama-data              | claw-ollama                                           | /root/.ollama                    | Downloaded AI models                                                       |
+| file-storage-data        | claw-file-service                                     | /data/files                      | Uploaded user files                                                        |
+| highlight-work-data      | claw-highlight-worker (prod), claw-live-service (dev) | /var/lib/claw-highlights/work    | Highlight Studio source, audio and frames while a job runs                 |
+| highlight-clips-data     | claw-highlight-worker + claw-live-service             | /var/lib/claw-highlights/clips   | Finished Highlight Studio clips (retention days)                           |
+| highlight-upload-data    | claw-live-service (rw) + claw-highlight-worker (ro)   | /var/lib/claw-highlights/uploads | Video files users uploaded as a job's source (ADR-254), swept after 1 hour |
 
 ### Host-Mounted Volumes (Hot Reload)
 

@@ -216,11 +216,14 @@ export class HighlightChainWorld {
   };
 
   private answer(request: HighlightModelRequest<unknown>, raw: unknown): Record<string, unknown> {
+    // A pick's answer names the pick: another model would mean a replacement answered (ADR-255).
+    const provider: unknown = Reflect.get(request, 'provider');
+    const model: unknown = Reflect.get(request, 'model');
     return {
       kind: HighlightModelResultKind.OK,
       value: request.schema.parse(raw),
-      provider: 'fake',
-      model: 'fake',
+      provider: typeof provider === 'string' ? provider : 'fake',
+      model: typeof model === 'string' ? model : 'fake',
       inputTokens: 1,
       outputTokens: 1,
       costMicroUsd: null,

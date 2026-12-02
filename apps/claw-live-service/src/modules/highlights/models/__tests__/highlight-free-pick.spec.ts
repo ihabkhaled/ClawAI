@@ -284,37 +284,53 @@ describe('a Free job: ClawAI pays its picks through chat', () => {
     expect(dialled).toHaveLength(0);
   });
 
+  // ADR-255: only a refusal that is the model's own (it is gone, the prompt does not fit it) says
+  // "the pick failed" and lets the gateway replace it; a plan refusal never does.
   it.each([
-    ['HIGHLIGHT_MODEL_NOT_ALLOWED', 403, 'HIGHLIGHT_MODEL_NOT_ALLOWED'],
-    ['PLAN_TRIAL_EXPIRED', 403, 'HIGHLIGHT_MODEL_NOT_ALLOWED'],
-    ['HIGHLIGHT_MODEL_NOT_PRICED', 403, 'HIGHLIGHT_MODEL_NOT_PRICED'],
-    ['HIGHLIGHT_MODEL_NOT_VISION', 422, 'HIGHLIGHT_MODEL_NOT_VISION'],
-    ['PROVIDER_MODEL_UNAVAILABLE', 404, 'HIGHLIGHT_MODEL_UNAVAILABLE'],
-    ['PROVIDER_REQUEST_TOO_LARGE', 413, 'HIGHLIGHT_MODEL_UNAVAILABLE'],
-  ])('refuses the pick on chat’s %s and counts nothing', async (code, status, errorCode) => {
+    ['HIGHLIGHT_MODEL_NOT_ALLOWED', 403, 'HIGHLIGHT_MODEL_NOT_ALLOWED', undefined],
+    ['PLAN_TRIAL_EXPIRED', 403, 'HIGHLIGHT_MODEL_NOT_ALLOWED', undefined],
+    ['HIGHLIGHT_MODEL_NOT_PRICED', 403, 'HIGHLIGHT_MODEL_NOT_PRICED', undefined],
+    ['HIGHLIGHT_MODEL_NOT_VISION', 422, 'HIGHLIGHT_MODEL_NOT_VISION', undefined],
+    [
+      'PROVIDER_MODEL_UNAVAILABLE',
+      404,
+      'HIGHLIGHT_MODEL_UNAVAILABLE',
+      'PROVIDER_MODEL_UNAVAILABLE',
+    ],
+    [
+      'PROVIDER_REQUEST_TOO_LARGE',
+      413,
+      'HIGHLIGHT_MODEL_UNAVAILABLE',
+      'PROVIDER_REQUEST_TOO_LARGE',
+    ],
+  ])('refuses the pick on chat’s %s and counts nothing', async (code, status, errorCode, fault) => {
     answers = [chatError(status, code)];
 
     await expect(manager.invoke(request())).resolves.toEqual({
       kind: HighlightModelResultKind.REFUSED,
       errorCode,
+      ...(fault === undefined ? {} : { pickFault: fault }),
     });
     expect(costs()[0]).toMatchObject({ costMicroUsd: 0n });
   });
 
   it.each([
     // An older chat refuses the unknown field: nothing was dialled or billed.
-    ['VALIDATION_FAILED', 400, 0n],
-    ['CLOUD_PROVIDER_UNAVAILABLE', 400, 0n],
-    ['CLOUD_PROVIDER_REQUEST_FAILED', 400, 0n],
-    ['MISSING_PROVIDER_API_KEY', 400, 0n],
-    ['PROVIDER_CREDIT_EXHAUSTED', 503, 0n],
-    [undefined, 500, null],
-  ])('retries later on %s and never pauses the job', async (code, status, cost) => {
+    ['VALIDATION_FAILED', 400, 0n, undefined],
+    ['CLOUD_PROVIDER_UNAVAILABLE', 400, 0n, 'CLOUD_PROVIDER_UNAVAILABLE'],
+    ['CLOUD_PROVIDER_REQUEST_FAILED', 400, 0n, 'CLOUD_PROVIDER_REQUEST_FAILED'],
+    ['MISSING_PROVIDER_API_KEY', 400, 0n, undefined],
+    ['PROVIDER_CREDIT_EXHAUSTED', 503, 0n, 'PROVIDER_CREDIT_EXHAUSTED'],
+    // A provider's 5xx keeps chat's code on the unknown outcome: it is the pick's fault (ADR-255).
+    ['CLOUD_PROVIDER_ERROR', 502, null, 'CLOUD_PROVIDER_ERROR'],
+    [undefined, 500, null, undefined],
+  ])('retries later on %s and never pauses the job', async (code, status, cost, fault) => {
     answers = [chatError(status, code)];
 
     await expect(manager.invoke(request())).resolves.toEqual({
       kind: HighlightModelResultKind.TRANSIENT,
       errorCode: HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE,
+      ...(fault === undefined ? {} : { pickFault: fault }),
     });
     expect(costs()[0]).toMatchObject({ costMicroUsd: cost });
     expect(harness.db.job()['chargedMicroUsd']).toBe(0n);

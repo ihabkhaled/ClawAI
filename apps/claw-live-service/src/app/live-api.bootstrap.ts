@@ -5,6 +5,11 @@ import { raw } from 'express';
 import { API_PREFIX } from '@claw/shared-constants';
 import { resolveHttpsOptions } from '@claw/shared-utilities';
 
+import {
+  HIGHLIGHT_UPLOAD_CHUNK_BODY_LIMIT,
+  HIGHLIGHT_UPLOAD_CHUNK_CONTENT_TYPE,
+  HIGHLIGHT_UPLOAD_CHUNK_ROUTE,
+} from '../modules/highlights/upload/constants/highlight-upload.constants';
 import { mountHighlightWorkerGatewayBody } from '../modules/highlights/gateway/utilities/highlight-gateway-body.utility';
 import {
   LIVE_CAPTURE_AUDIO_ROUTE,
@@ -32,6 +37,11 @@ export async function bootstrapLiveApi(): Promise<void> {
   app.use(
     LIVE_CAPTURE_AUDIO_ROUTE,
     raw({ type: LIVE_CAPTURE_CONTENT_TYPE, limit: LIVE_CAPTURE_BODY_LIMIT }),
+  );
+  // A video file's chunks (ADR-254): raw octet-stream for that one route, before Nest's JSON parser.
+  app.use(
+    HIGHLIGHT_UPLOAD_CHUNK_ROUTE,
+    raw({ type: HIGHLIGHT_UPLOAD_CHUNK_CONTENT_TYPE, limit: HIGHLIGHT_UPLOAD_CHUNK_BODY_LIMIT }),
   );
   // The highlight worker gateway: token first, then that route's own body ceiling.
   mountHighlightWorkerGatewayBody(app);

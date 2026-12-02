@@ -16,6 +16,7 @@ import { HighlightDownloadManager } from './managers/highlight-download.manager'
 import { HighlightProbeRunnerManager } from './managers/highlight-probe-runner.manager';
 import { HighlightSheetManager } from './managers/highlight-sheet.manager';
 import { HighlightMediaRepository } from './repositories/highlight-media.repository';
+import { HighlightProbeCacheRepository } from './repositories/highlight-probe-cache.repository';
 import { HighlightProbeQuotaRepository } from './repositories/highlight-probe-quota.repository';
 import { HighlightAcquireStageService } from './services/highlight-acquire-stage.service';
 import { HighlightFfmpegRunnerService } from './services/highlight-ffmpeg-runner.service';
@@ -25,6 +26,7 @@ import { HighlightPreflightStageService } from './services/highlight-preflight-s
 import { HighlightProbeRouteService } from './services/highlight-probe-route.service';
 import { HighlightScanStageService } from './services/highlight-scan-stage.service';
 import { HighlightSourceProbeService } from './services/highlight-source-probe.service';
+import { HighlightUploadSourceService } from './services/highlight-upload-source.service';
 
 /**
  * Media: `POST /highlights/sources/probe`, the disk budget and job files, the tools that touch
@@ -42,6 +44,7 @@ import { HighlightSourceProbeService } from './services/highlight-source-probe.s
     HighlightMediaFilesAdapter,
     HighlightMediaRepository,
     HighlightProbeQuotaRepository,
+    HighlightProbeCacheRepository,
     HighlightDownloadWatchdogManager,
     HighlightDownloadManager,
     HighlightProbeRunnerManager,
@@ -49,6 +52,7 @@ import { HighlightSourceProbeService } from './services/highlight-source-probe.s
     HighlightFfmpegRunnerService,
     HighlightMediaToolService,
     HighlightMediaWorkspaceService,
+    HighlightUploadSourceService,
     HighlightSourceProbeService,
     HighlightAccessService,
     HighlightProbeRouteService,

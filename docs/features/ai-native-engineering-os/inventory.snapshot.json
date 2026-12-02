@@ -2769,6 +2769,11 @@
           "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
         },
         {
+          "method": "GET",
+          "route": "/highlights/plans",
+          "source": "apps/claw-live-service/src/modules/highlights/policy/controllers/highlight-plans.controller.ts"
+        },
+        {
           "method": "POST",
           "route": "/highlights/publications/:id/cancel",
           "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-publications.controller.ts"
@@ -2787,6 +2792,31 @@
           "method": "POST",
           "route": "/highlights/sources/probe",
           "source": "apps/claw-live-service/src/modules/highlights/media/controllers/highlight-source-probe.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/uploads",
+          "source": "apps/claw-live-service/src/modules/highlights/upload/controllers/highlight-upload.controller.ts"
+        },
+        {
+          "method": "DELETE",
+          "route": "/highlights/uploads/:id",
+          "source": "apps/claw-live-service/src/modules/highlights/upload/controllers/highlight-upload.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/highlights/uploads/:id",
+          "source": "apps/claw-live-service/src/modules/highlights/upload/controllers/highlight-upload.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/uploads/:id/chunks/:index",
+          "source": "apps/claw-live-service/src/modules/highlights/upload/controllers/highlight-upload.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/uploads/:id/complete",
+          "source": "apps/claw-live-service/src/modules/highlights/upload/controllers/highlight-upload.controller.ts"
         },
         {
           "method": "GET",
@@ -11387,6 +11417,12 @@
       },
       {
         "location": "=",
+        "port": 4022,
+        "service": "live-service",
+        "source": "infra/nginx/locations.conf"
+      },
+      {
+        "location": "=",
         "port": 4007,
         "service": "audit-service",
         "source": "infra/nginx/locations.conf"
@@ -12596,6 +12632,11 @@
           {
             "confidence": "verified",
             "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightPickReplacement"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
             "value": "HighlightPolicyVersion"
           },
           {
@@ -12647,6 +12688,11 @@
             "confidence": "verified",
             "source": "apps/claw-live-service/prisma/schema.prisma",
             "value": "HighlightTranscriptSegment"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightUpload"
           },
           {
             "confidence": "verified",
@@ -13752,7 +13798,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 224
+        "testFiles": 244
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -14670,19 +14716,19 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 63,
-    "endpointCount": 1091,
+    "endpointCount": 1097,
     "envVarCount": 404,
     "eventCount": 193,
     "frontendRouteCount": 202,
     "localeCount": 13,
-    "nginxRouteCount": 77,
+    "nginxRouteCount": 78,
     "permissionCount": 98,
     "portCount": 20,
     "portCoverageGapCount": 2,
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3677,
+    "totalTestFiles": 3697,
     "workspaceCount": 29
   }
 }

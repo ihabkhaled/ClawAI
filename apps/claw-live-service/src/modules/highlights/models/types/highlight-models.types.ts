@@ -86,7 +86,8 @@ export type HighlightChatAnswer = HighlightProviderAnswer & {
 export type HighlightCallFailureOutcome =
   | { kind: HighlightChatOutcomeKind.NOT_SENT }
   | { kind: HighlightChatOutcomeKind.REJECTED; status: number; code: string | null }
-  | { kind: HighlightChatOutcomeKind.UNKNOWN };
+  /** `code` is chat's own code when it answered with one (it says whose fault the failure is). */
+  | { kind: HighlightChatOutcomeKind.UNKNOWN; code?: string };
 
 export type HighlightChatOutcome =
   { kind: HighlightChatOutcomeKind.OK; answer: HighlightChatAnswer } | HighlightCallFailureOutcome;
