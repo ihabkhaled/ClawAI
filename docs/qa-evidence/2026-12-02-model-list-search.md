@@ -29,6 +29,7 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 
 ## Findings
 
+- Eligibility as seen in the browser log: an ended-trial window had 0 of 476 models accepted, a normal Free window 270, Pro none refused as not on the plan.
 - Fixed: the Highlight judges list (and Compare) only matched the display name, so typing "ollama" found nothing. It now matches name, model id, provider key and provider heading.
 - Found, not a bug: the dev sign-up gives a Free window that ends at once, so every model is refused ("trial ended"). Production has 473 Free default grants, 46 of them ended.
 - Open decision: chat dims a model that credit would pay for. Highlight does not: a Free job's judges are paid by ClawAI, and a paid job is charged per call. The owner may still want a mark.
