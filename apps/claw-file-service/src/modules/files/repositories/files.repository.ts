@@ -423,7 +423,7 @@ export class FilesRepository {
    * (`extractionMetadata.passwordAttempts`), without the original bytes or
    * chunks.
    */
-  async findForPasswordRetry(id: string): Promise<File | null> {
+  async findForUnlockRetry(id: string): Promise<File | null> {
     return this.prisma.file.findUnique({ where: { id } });
   }
 

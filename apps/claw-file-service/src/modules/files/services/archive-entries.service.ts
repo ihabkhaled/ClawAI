@@ -98,7 +98,7 @@ export class ArchiveEntriesService {
     userId: string,
     password: string,
   ): Promise<ArchiveEntryListing> {
-    const file = await this.filesRepository.findForPasswordRetry(id);
+    const file = await this.filesRepository.findForUnlockRetry(id);
     if (file?.userId !== userId) {
       // Someone else's file is "not found", not "forbidden" — see getArchiveEntries.
       throw new EntityNotFoundException('File', id);

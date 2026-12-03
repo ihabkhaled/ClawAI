@@ -14,7 +14,7 @@ type RepoMock = {
   findArchiveChildren: Mock;
   countArchiveChildren: Mock;
   countChildrenByParent: Mock;
-  findForPasswordRetry: Mock;
+  findForUnlockRetry: Mock;
 };
 
 type ZipExpansionManagerMock = {
@@ -60,7 +60,7 @@ describe('ArchiveEntriesService', () => {
       ]),
       countArchiveChildren: vi.fn().mockResolvedValue(1),
       countChildrenByParent: vi.fn().mockResolvedValue(new Map()),
-      findForPasswordRetry: vi.fn(),
+      findForUnlockRetry: vi.fn(),
     };
     zipExpansionManager = { expandArchive: vi.fn() };
     service = new ArchiveEntriesService(repo as never, zipExpansionManager as never);
@@ -137,7 +137,7 @@ describe('ArchiveEntriesService', () => {
     });
 
     it('re-runs extraction with the password and returns the fresh listing on success', async () => {
-      repo.findForPasswordRetry.mockResolvedValue(encryptedFile());
+      repo.findForUnlockRetry.mockResolvedValue(encryptedFile());
       zipExpansionManager.expandArchive.mockImplementation(async () => {
         repo.findArchiveParent.mockResolvedValue(parent({ extractionError: null }));
       });
@@ -154,7 +154,7 @@ describe('ArchiveEntriesService', () => {
     });
 
     it('threads the prior attempt count through and increments it by one', async () => {
-      repo.findForPasswordRetry.mockResolvedValue(
+      repo.findForUnlockRetry.mockResolvedValue(
         encryptedFile({ extractionMetadata: { passwordAttempts: 1 } }),
       );
 
@@ -169,7 +169,7 @@ describe('ArchiveEntriesService', () => {
     });
 
     it('refuses a 4th attempt without touching the extractor', async () => {
-      repo.findForPasswordRetry.mockResolvedValue(
+      repo.findForUnlockRetry.mockResolvedValue(
         encryptedFile({ extractionMetadata: { passwordAttempts: ARCHIVE_PASSWORD_MAX_ATTEMPTS } }),
       );
 
@@ -180,7 +180,7 @@ describe('ArchiveEntriesService', () => {
     });
 
     it('refuses a password for a file that never asked for one', async () => {
-      repo.findForPasswordRetry.mockResolvedValue(encryptedFile({ extractionError: null }));
+      repo.findForUnlockRetry.mockResolvedValue(encryptedFile({ extractionError: null }));
 
       await expect(service.submitPassword('zip-1', 'user-1', 'anything')).rejects.toMatchObject({
         code: ARCHIVE_NOT_ENCRYPTED_ERROR_CODE,
@@ -189,7 +189,7 @@ describe('ArchiveEntriesService', () => {
     });
 
     it('answers 404, not 403, for a file owned by someone else', async () => {
-      repo.findForPasswordRetry.mockResolvedValue(encryptedFile());
+      repo.findForUnlockRetry.mockResolvedValue(encryptedFile());
 
       await expect(service.submitPassword('zip-1', 'intruder', 'anything')).rejects.toThrow(
         EntityNotFoundException,
@@ -200,7 +200,7 @@ describe('ArchiveEntriesService', () => {
     // Production 2026-12-03 review: every submission read the same count before any of them wrote it.
     it('lets simultaneous submissions reach the extractor no more than the limit', async () => {
       let attempts = 0;
-      repo.findForPasswordRetry.mockImplementation(async () =>
+      repo.findForUnlockRetry.mockImplementation(async () =>
         encryptedFile({ extractionMetadata: { passwordAttempts: attempts } }),
       );
       zipExpansionManager.expandArchive.mockImplementation(async (...args: unknown[]) => {
@@ -221,7 +221,7 @@ describe('ArchiveEntriesService', () => {
     });
 
     it('keeps accepting submissions after one of them failed', async () => {
-      repo.findForPasswordRetry.mockResolvedValue(encryptedFile());
+      repo.findForUnlockRetry.mockResolvedValue(encryptedFile());
       zipExpansionManager.expandArchive.mockRejectedValueOnce(new Error('boom'));
 
       await expect(service.submitPassword('zip-1', 'user-1', 'first')).rejects.toThrow('boom');
@@ -230,7 +230,7 @@ describe('ArchiveEntriesService', () => {
 
     it('never puts the password in the thrown error', async () => {
       const SECRET = 'do-not-leak-me';
-      repo.findForPasswordRetry.mockResolvedValue(
+      repo.findForUnlockRetry.mockResolvedValue(
         encryptedFile({ extractionMetadata: { passwordAttempts: ARCHIVE_PASSWORD_MAX_ATTEMPTS } }),
       );
 

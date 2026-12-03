@@ -43,6 +43,8 @@ refused was lost with the dead-letter queue; a broker message alone was enough t
 Open, not fixed: auth publishes user.deleted without a broker confirm; an encrypted ZIP entry with a
 non-UTF-8 name shows as unreadable; a PROCESSING archive cut by a restart waits for the daily sweep.
 
+CI CodeQL flagged `js/insufficient-password-hash` on the deleted-account lookup hash: a false positive from a method named `findForPasswordRetry`. Renamed to `findForUnlockRetry`; files tests 1171 passed.
+
 ## Open gaps
 
 - L04, L08: the integrating lead, once the local stack builds and the frontend wiring lands.

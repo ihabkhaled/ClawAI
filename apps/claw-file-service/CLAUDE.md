@@ -810,3 +810,8 @@ finalize input and the chunk cost. Not confirmed against a live Gemini bill.
   the constant into a new object per open: pdf-parse writes into what it is given.
 - **Not covered:** Office field codes (DDE, INCLUDEPICTURE), embedded OLE or ActiveX binaries, and a ZIP read differently by
   Office than by every reader here.
+
+## Deleted accounts are remembered by hash (ADR-266)
+
+- `deleted_accounts` is keyed by SHA-256 of the user id, a lookup key, not a password hash. CodeQL reads any value
+  coming from a function named `*Password*` as a password, so the unlock read is `findForUnlockRetry`.

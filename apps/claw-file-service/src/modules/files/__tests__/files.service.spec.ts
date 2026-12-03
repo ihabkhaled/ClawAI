@@ -99,7 +99,7 @@ const mockFilesRepository = (): Record<keyof FilesRepository, Mock> => ({
   findArchiveParent: vi.fn(),
   findArchiveChildren: vi.fn(),
   countArchiveChildren: vi.fn(),
-  findForPasswordRetry: vi.fn(),
+  findForUnlockRetry: vi.fn(),
   findStaleVideoPlaceholders: vi.fn(),
   touchVideoPlaceholder: vi.fn(),
   findPendingArchives: vi.fn(),
