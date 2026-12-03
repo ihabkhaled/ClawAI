@@ -25,13 +25,13 @@ restate policy. `CODEX.md`, `GEMINI.md`, `DEEPSEEK.md`, `GLM.md`, `KIMI.md`,
 ## Identity
 
 **"Every AI, one workspace."** Positioning:
-[`docs/01-executive-context/product-vision.md`](docs/01-executive-context/product-vision.md) ·
-flagships: [`docs/02-business-product/flagship-features.md`](docs/02-business-product/flagship-features.md).
+[product vision](docs/01-executive-context/product-vision.md) ·
+flagships: [flagship features](docs/02-business-product/flagship-features.md).
 A local-first AI orchestration platform: NestJS services, a Next.js frontend and
 shared packages in one npm-workspace monorepo (live counts:
 [`.ai/manifests/repository.json`](.ai/manifests/repository.json)). Events flow over
 RabbitMQ (`claw.events`); nginx proxies `/api/v1/*`. Map:
-[`context/architecture-map.md`](context/architecture-map.md).
+[architecture map](context/architecture-map.md).
 
 ## Authority (higher wins on conflict)
 
@@ -54,7 +54,7 @@ Compact bootstrap: [`.ai/BOOTSTRAP.md`](.ai/BOOTSTRAP.md).
 Work that arrives as a document (prompt pack, plan, brief) runs the intake
 protocol before any code:
 [`rules/26`](rules/26-prompt-pack-intake-protocol.md) ·
-[`skills/execute-prompt-pack.md`](skills/execute-prompt-pack.md). Policy outranks
+[`execute-prompt-pack`](skills/execute-prompt-pack.md). Policy outranks
 the pack; state every deviation.
 
 ## Akinator and marketing pages
@@ -68,11 +68,11 @@ The hooks run the right gates for the change type, scoped to what changed; CI ru
 the rest and gates the release. Run nothing else by hand.
 Canonical: [`rules/23`](rules/23-git-commits-hooks-and-release-gates.md#landing-a-change)
 (gate matrix by change type) ·
-[`docs/08-runtime-devops/ci-cd-pipeline.md`](docs/08-runtime-devops/ci-cd-pipeline.md).
+[CI pipeline](docs/08-runtime-devops/ci-cd-pipeline.md).
 
 ## Absolute prohibitions
 
-Full list: [`rules/00-non-negotiable-rules.md`](rules/00-non-negotiable-rules.md).
+Full list: [`rules/00`](rules/00-non-negotiable-rules.md).
 
 - **NEVER** bypass a git hook (`--no-verify` or any equivalent).
 - **NEVER** suppress a finding: no `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `any`, `as unknown as`.
@@ -85,6 +85,7 @@ Full list: [`rules/00-non-negotiable-rules.md`](rules/00-non-negotiable-rules.md
 - **NEVER** change normal chat alone — Compare, Consensus, Escalation, the labs and the judge share it ([rules/59](rules/59-chat-surfaces-are-one-pipeline.md)).
 - **NEVER** call a change done on unit tests alone ([rules/60](rules/60-qa-evidence-is-mandatory-and-machine-checked.md)) or with a red or skipped security check ([rules/69](rules/69-security-pass-on-every-change.md)).
 - **NEVER** downgrade a dependency or action ([rules/70](rules/70-dependency-upgrades-only-move-up.md)).
+- **NEVER** use a user's bytes before ClamAV and the multi-check pipeline cleared them, on any route ([rules/73](rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md)).
 - **NEVER** let an admin type a model name ([rules/71](rules/71-admins-choose-models-from-the-shared-picker.md)).
 - **NEVER** invent a repository fact — derive it from `.ai/manifests/` or the code.
 - Delegated agents, any tool: smallest fast model only to read, strong model to code and QA, never a flagship; unsure, ask the owner ([rules/64](rules/64-subagent-model-selection.md)).
@@ -96,7 +97,7 @@ Full list: [`rules/00-non-negotiable-rules.md`](rules/00-non-negotiable-rules.md
 - Toolchain: [`context/stack-and-toolchain.md`](context/stack-and-toolchain.md)
 - Surprising facts: [`context/load-bearing-facts.md`](context/load-bearing-facts.md)
 - Delivery checklist (env, compose, nginx, CI, i18n…): [`rules/05-infra-rules.md`](rules/05-infra-rules.md) · a new service: [`skills/add-a-new-service.md`](skills/add-a-new-service.md)
-- ADRs: [`docs/13-adr/adr-index.md`](docs/13-adr/adr-index.md) · runbooks: [`docs/11-runbooks/README.md`](docs/11-runbooks/README.md)
+- ADRs: [ADR index](docs/13-adr/adr-index.md) · runbooks: [runbooks](docs/11-runbooks/README.md)
 - Per service: each workspace's `CLAUDE.md` and `AGENTS.md`
 
 ## Communication

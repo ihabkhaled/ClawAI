@@ -718,9 +718,6 @@
       "security/detect-object-injection": 2,
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-llamacpp-service/src/app/config/app.config.ts": {
-      "@typescript-eslint/prefer-nullish-coalescing": 1
-    },
     "apps/claw-llamacpp-service/src/app/guards/roles.guard.ts": {
       "unicorn/prefer-ternary": 1
     },
@@ -784,9 +781,6 @@
     "apps/claw-memory-service/src/main.ts": {
       "security/detect-non-literal-fs-filename": 2
     },
-    "apps/claw-memory-service/src/modules/context-pack-portable/services/context-pack-portable.service.ts": {
-      "security/detect-object-injection": 1
-    },
     "apps/claw-memory-service/src/modules/context-pack-templates/services/context-pack-template.service.ts": {
       "security/detect-object-injection": 1
     },
@@ -796,9 +790,6 @@
     },
     "apps/claw-memory-service/src/modules/health/services/__tests__/health.service.spec.ts": {
       "sort-imports": 1
-    },
-    "apps/claw-memory-service/src/modules/memory-portable/services/memory-portable.service.ts": {
-      "security/detect-object-injection": 1
     },
     "apps/claw-memory-service/src/modules/memory-suggestions/repositories/memory-suggestion.repository.ts": {
       "unicorn/prefer-ternary": 1
@@ -825,15 +816,6 @@
     },
     "apps/claw-ollama-service/src/main.ts": {
       "security/detect-non-literal-fs-filename": 2
-    },
-    "apps/claw-ollama-service/src/modules/ollama/__tests__/ollama.manager.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-ollama-service/src/modules/ollama/managers/adapters/comfyui-runtime.adapter.spec.ts": {
-      "security/detect-non-literal-fs-filename": 5
-    },
-    "apps/claw-ollama-service/src/modules/ollama/managers/adapters/comfyui-runtime.adapter.ts": {
-      "security/detect-non-literal-fs-filename": 4
     },
     "apps/claw-ollama-service/src/modules/ollama/repositories/local-models.repository.ts": {
       "unicorn/prefer-ternary": 1
@@ -1398,9 +1380,6 @@
     "apps/claw-workspace-service/src/modules/actions/managers/action-execution.manager.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-workspace-service/src/modules/actions/services/workspace-action.service.ts": {
-      "unicorn/prefer-ternary": 2
-    },
     "apps/claw-workspace-service/src/modules/ai-actions/controllers/__tests__/automation-preference.controller.spec.ts": {
       "@typescript-eslint/consistent-type-imports": 1
     },
@@ -1443,9 +1422,6 @@
       "unicorn/prefer-ternary": 1
     },
     "apps/claw-workspace-service/src/modules/auto-suggest/managers/__tests__/auto-suggest-scheduler.manager.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-workspace-service/src/modules/chains/managers/__tests__/chain-executor.manager.spec.ts": {
       "sort-imports": 1
     },
     "apps/claw-workspace-service/src/modules/chains/managers/__tests__/chain-orphan-run-recovery.manager.spec.ts": {
@@ -1545,9 +1521,6 @@
     "apps/claw-workspace-service/src/modules/workspace/adapters/__tests__/google-calendar.adapter.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-workspace-service/src/modules/workspace/adapters/__tests__/google-drive.adapter.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-workspace-service/src/modules/workspace/adapters/__tests__/outlook-calendar.adapter.spec.ts": {
       "sort-imports": 1
     },
@@ -1559,9 +1532,6 @@
     },
     "apps/claw-workspace-service/src/modules/workspace/adapters/gmail-message-parts.utility.ts": {
       "unicorn/prefer-ternary": 2
-    },
-    "apps/claw-workspace-service/src/modules/workspace/adapters/google-drive.adapter.ts": {
-      "security/detect-object-injection": 1
     },
     "apps/claw-workspace-service/src/modules/workspace/consumers/workspace-sync.consumer.ts": {
       "unicorn/prefer-ternary": 1
