@@ -2,7 +2,12 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { type Response } from 'express';
 
 import { isValidPublicShareId } from '../../../common/utilities/public-share-id.utility';
-import { SITEMAP_FEED_PAGE_SIZE } from '../constants/public-share-route.constants';
+import {
+  PUBLIC_SHARE_ASSET_CONTENT_TYPES,
+  PUBLIC_SHARE_ASSET_CSP,
+  PUBLIC_SHARE_ASSET_FALLBACK_CONTENT_TYPE,
+  SITEMAP_FEED_PAGE_SIZE,
+} from '../constants/public-share-route.constants';
 import { ShareAssetAdapter } from '../adapters/share-asset.adapter';
 import { ChatSharesRepository } from '../repositories/chat-shares.repository';
 import { ChatShareMapperService } from './chat-share-mapper.service';
@@ -75,7 +80,16 @@ export class PublicChatShareService {
 
     // The status has to be decided before the first byte goes out — once the
     // body has started, a 404 is no longer expressible.
-    response.setHeader('Content-Type', asset.mimeType);
+    // The stored type is never echoed (G4): an allow-listed raster image is shown inline, anything else is an
+    // opaque download. Every response is sandboxed and unsniffable.
+    const isRaster = PUBLIC_SHARE_ASSET_CONTENT_TYPES.has(asset.mimeType);
+    response.setHeader(
+      'Content-Type',
+      isRaster ? asset.mimeType : PUBLIC_SHARE_ASSET_FALLBACK_CONTENT_TYPE,
+    );
+    response.setHeader('Content-Disposition', isRaster ? 'inline' : 'attachment');
+    response.setHeader('Content-Security-Policy', PUBLIC_SHARE_ASSET_CSP);
+    response.setHeader('X-Content-Type-Options', 'nosniff');
     const streamed = await this.assets.streamCopyTo(asset.storedFileId, response);
     if (!streamed) {
       this.logger.error('streamPublicAsset: stored copy unreadable');

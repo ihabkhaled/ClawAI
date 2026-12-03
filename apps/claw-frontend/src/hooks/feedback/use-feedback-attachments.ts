@@ -14,6 +14,7 @@ import {
   base64FromDataUrl,
   readFileAsBase64,
 } from '@/utilities/feedback-file.utility';
+import { fileUploadErrorKey } from '@/utilities/file-upload-error.utility';
 
 // Client-side validation here is convenience only — the server re-validates
 // ownership, MIME and size on every attachment before a ticket is written.
@@ -81,8 +82,8 @@ export function useFeedbackAttachments(): UseFeedbackAttachmentsReturn {
           try {
             const content = await readFileAsBase64(file);
             await upload(file.name, file.type, file.size, content, false);
-          } catch {
-            setUploadError('feedback.errors.uploadFailed');
+          } catch (error) {
+            setUploadError(fileUploadErrorKey(error) ?? 'feedback.errors.uploadFailed');
           }
         }
       } finally {
@@ -105,8 +106,8 @@ export function useFeedbackAttachments(): UseFeedbackAttachmentsReturn {
           return;
         }
         await upload(filename, 'image/png', sizeBytes, content, isScreenshot);
-      } catch {
-        setUploadError('feedback.errors.uploadFailed');
+      } catch (error) {
+        setUploadError(fileUploadErrorKey(error) ?? 'feedback.errors.uploadFailed');
       } finally {
         setIsUploading(false);
       }

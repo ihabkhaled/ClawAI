@@ -71,3 +71,10 @@ export const WORKSPACE_ACTION_TYPE_LABEL: Record<WorkspaceActionType, string> = 
   [WorkspaceActionType.CREATE_GOOGLE_CALENDAR_EVENT]: 'Create Google Calendar Event',
   [WorkspaceActionType.CREATE_OUTLOOK_CALENDAR_EVENT]: 'Create Outlook Calendar Event',
 };
+
+/** The workspace actions that send a file to a storage provider: their failures are upload surfaces. */
+export const WORKSPACE_UPLOAD_ACTION_TYPES: ReadonlySet<WorkspaceActionType> = new Set([
+  WorkspaceActionType.UPLOAD_DRIVE,
+  WorkspaceActionType.UPLOAD_ONEDRIVE,
+  WorkspaceActionType.UPLOAD_SHAREPOINT,
+]);

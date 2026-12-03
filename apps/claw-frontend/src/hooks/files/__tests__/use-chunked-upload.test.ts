@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useChunkedUpload } from '@/hooks/files/use-chunked-upload';
 import { filesRepository } from '@/repositories/files/files.repository';
+import { ApiClientError } from '@/services/shared/api-client';
 
 // Small, fast bounds so retry/backoff tests don't sleep real seconds.
 vi.mock('@/constants/chunked-upload.constants', () => ({
@@ -221,6 +222,91 @@ describe('useChunkedUpload', () => {
       .mock.calls.map((call) => call[1]);
     expect(secondPassIndexes).not.toContain(0);
   });
+  describe('a refusal a retry cannot change (4xx) versus a flaky chunk', () => {
+    const session = (uploadId: string) => ({
+      uploadId,
+      totalChunks: 1,
+      receivedChunks: [] as number[],
+      complete: false,
+    });
+
+    it.each([400, 404, 413, 422])(
+      'stops at the first %i, frees the server session and forgets it',
+      async (status) => {
+        vi.mocked(filesRepository.initChunkedUpload).mockResolvedValue(session('up-final'));
+        vi.mocked(filesRepository.abortChunkedUpload).mockResolvedValue({
+          uploadId: 'up-final',
+          aborted: true,
+        });
+        vi.mocked(filesRepository.uploadChunk).mockRejectedValue(
+          new ApiClientError({ message: 'refused', status }),
+        );
+
+        const { result } = renderHook(() => useChunkedUpload());
+        const file = smallFile(8);
+        await act(async () => {
+          await expect(result.current.upload(file)).rejects.toBeInstanceOf(ApiClientError);
+        });
+
+        expect(filesRepository.uploadChunk).toHaveBeenCalledTimes(1);
+        expect(filesRepository.abortChunkedUpload).toHaveBeenCalledTimes(1);
+        expect(filesRepository.abortChunkedUpload).toHaveBeenCalledWith('up-final');
+        expect(result.current.error).not.toBeNull();
+
+        // The session is gone: the next try for the same file opens a new one, it does not resume.
+        vi.mocked(filesRepository.initChunkedUpload).mockResolvedValue(session('up-next'));
+        vi.mocked(filesRepository.uploadChunk).mockResolvedValue(session('up-next'));
+        vi.mocked(filesRepository.completeChunkedUpload).mockResolvedValue({
+          id: 'file-next',
+        } as never);
+        await act(async () => {
+          await result.current.upload(file);
+        });
+        expect(filesRepository.initChunkedUpload).toHaveBeenCalledTimes(2);
+        expect(filesRepository.getChunkedUploadStatus).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([408, 429, 503])('still retries a chunk that answers %i', async (status) => {
+      vi.mocked(filesRepository.initChunkedUpload).mockResolvedValue(session('up-flaky'));
+      vi.mocked(filesRepository.uploadChunk).mockRejectedValue(
+        new ApiClientError({ message: 'slow down', status }),
+      );
+
+      const { result } = renderHook(() => useChunkedUpload());
+      await act(async () => {
+        await expect(result.current.upload(smallFile(8))).rejects.toBeInstanceOf(ApiClientError);
+      });
+
+      expect(filesRepository.uploadChunk).toHaveBeenCalledTimes(3);
+      // A flaky session stays on the server so the next try resumes it.
+      expect(filesRepository.abortChunkedUpload).not.toHaveBeenCalled();
+    });
+
+    it('frees the session when the completing call is refused for good (422)', async () => {
+      vi.mocked(filesRepository.initChunkedUpload).mockResolvedValue(session('up-422'));
+      vi.mocked(filesRepository.uploadChunk).mockResolvedValue(session('up-422'));
+      vi.mocked(filesRepository.completeChunkedUpload).mockRejectedValue(
+        new ApiClientError({
+          message: 'rejected',
+          status: 422,
+          code: 'FILE_SECURITY_CHECK_FAILED',
+        }),
+      );
+      vi.mocked(filesRepository.abortChunkedUpload).mockResolvedValue({
+        uploadId: 'up-422',
+        aborted: true,
+      });
+
+      const { result } = renderHook(() => useChunkedUpload());
+      await act(async () => {
+        await expect(result.current.upload(smallFile(8))).rejects.toBeInstanceOf(ApiClientError);
+      });
+
+      expect(filesRepository.abortChunkedUpload).toHaveBeenCalledWith('up-422');
+    });
+  });
+
   describe('abort (the user takes the file back mid-upload)', () => {
     it('sends no further chunk, deletes the server session once, and reports no error', async () => {
       vi.mocked(filesRepository.initChunkedUpload).mockResolvedValue({

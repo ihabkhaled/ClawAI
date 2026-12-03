@@ -486,11 +486,27 @@ describe('ResearchManager — engine run (B1+B2)', () => {
     expect(lines[0]).not.toContain('example');
   });
 
-  it('a total primary search failure still fails the run as today', async () => {
+  it('a total primary search failure keeps what the other queries answered (wave 7, D1)', async () => {
     const h = harness();
     h.search.executeCached.mockRejectedValueOnce(
       new BusinessException('x', ResearchErrorCode.SEARCH_FAILED, HttpStatus.BAD_GATEWAY),
     );
+
+    const run = await h.manager.run('u1', engineDto({ depth: 2, queries: ['other'] }));
+
+    expect(run).toMatchObject({ status: ResearchRunStatus.COMPLETED });
+    const warnings = (run as unknown as { bundle: { warnings: string[] } }).bundle.warnings;
+    expect(warnings).toContain(
+      'The web search failed (no search provider answered); the run continued without search results.',
+    );
+  });
+
+  it('a total primary search failure still fails the run when nothing else answered', async () => {
+    const h = harness();
+    h.search.executeCached.mockRejectedValueOnce(
+      new BusinessException('x', ResearchErrorCode.SEARCH_FAILED, HttpStatus.BAD_GATEWAY),
+    );
+    h.search.executeExpansion.mockResolvedValue(null);
 
     const run = await h.manager.run('u1', engineDto({ depth: 2, queries: ['other'] }));
 

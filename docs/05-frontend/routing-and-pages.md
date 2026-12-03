@@ -297,3 +297,18 @@ Some pages require specific user roles:
 | Others | Any role      | Accessible to all authenticated users |
 
 The sidebar conditionally shows navigation items based on the user's role, and the page itself checks the role in its controller hook.
+
+## 8. Every internal link names a page (2026-12-03)
+
+`src/app/__tests__/internal-links-resolve.test.ts` reads the real route tree (every `page.tsx` under `src/app`) and fails on
+an address that matches none: each `ROUTES` entry, each literal `href`, `push`, `redirect` or `path` written in the source
+(repositories and services hold API paths and are skipped), and each page agent-service builds a link to
+(`NEXT_PUBLIC_APP_URL}/...`). It found two dead links: the agent recipes list linked every recipe name to
+`/agent/recipes/<id>` (no such page; the name is now plain text), and agent-service's headless sign-in sent people to
+`/agent/pair?code=<user code>` (no such page).
+
+`/agent/pair` is now a page. It approves or denies a device user code (`approveDeviceCode` / `denyDeviceCode`, endpoints
+that already existed) and shares its screen with `/agent/connect` (`ConnectDeviceView`); `/agent/connect` approves a
+pairing link's `pairingCode`. Both sit under `/agent`, so `AGENT_USE` opens them. A signed-in crawl of the sidebar and
+the pages it opens, as an ordinary user, an administrator and a user with a custom role, is
+`tests/e2e/internal-links-crawl.spec.ts`.

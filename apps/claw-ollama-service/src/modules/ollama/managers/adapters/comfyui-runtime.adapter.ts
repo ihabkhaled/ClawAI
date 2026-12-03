@@ -1,10 +1,8 @@
-import { createWriteStream } from 'node:fs';
-import { mkdir, readdir, stat } from 'node:fs/promises';
-import { join } from 'node:path';
-import { Readable } from 'node:stream';
-import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { Logger } from '@nestjs/common';
-import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
+import { declaredHost } from '@claw/shared-utilities';
 import { type AxiosInstance, createHttpClient } from '@common/utilities';
 import { ComfyUIModelType } from '../../../../common/enums';
 import { AppConfig } from '../../../../app/config/app.config';
@@ -12,12 +10,11 @@ import {
   COMFYUI_DEFAULT_FAMILY,
   COMFYUI_DOWNLOAD_TIMEOUT_MS,
   COMFYUI_HEALTH_TIMEOUT_MS,
+  COMFYUI_PARTIAL_SUFFIX,
+  COMFYUI_STALE_PARTIAL_MAX_AGE_MS,
   COMFYUI_SYSTEM_STATS_PATH,
 } from '../../constants/comfyui.constants';
-import {
-  COMFYUI_DOWNLOAD_HOSTS,
-  getComfyUIDownloadDescriptor,
-} from '../../constants/comfyui-downloads.constants';
+import { getComfyUIDownloadDescriptor } from '../../constants/comfyui-downloads.constants';
 import type {
   GenerateRequest,
   GenerateResponse,
@@ -30,6 +27,18 @@ import type {
   ComfyUIDownloadDescriptor,
   ComfyUISystemStatsResponse,
 } from '../../types/comfyui.types';
+import {
+  assertDescriptorIsPinned,
+  assertEnoughFreeDiskSpace,
+  fetchWeightsFollowingAllowedRedirects,
+  streamVerifiedToFile,
+  sweepStalePartialFiles,
+} from '../../utilities/verified-weights-download.utility';
+
+// One download per target file at a time. The key is the absolute target path, so every adapter
+// instance in this process shares it. In-memory on purpose: the service runs ONE replica; a second
+// replica would need a lock in the database or on the shared volume (ADR-261 addendum).
+const pullsInFlight = new Map<string, Promise<PullJobInfo>>();
 
 // Bridges the catalog-pull pipeline to the local ComfyUI container. ComfyUI
 // itself has no model-upload API, so the adapter writes weights directly to
@@ -81,18 +90,49 @@ export class ComfyUIRuntimeAdapter implements RuntimeAdapter {
     this.logger.log(`pullModel: catalogKey=${catalogKey}`);
 
     const descriptor = this.resolveDescriptor(catalogKey);
-    await this.ensureComfyUiReachable();
-
     const targetDir = join(this.modelsPath, descriptor.modelType);
     const targetPath = join(targetDir, descriptor.filename);
-    await mkdir(targetDir, { recursive: true });
 
+    // Check and register with no await between them, so two simultaneous pulls of one file
+    // cannot both start a download: the second one joins the first one's result.
+    const running = pullsInFlight.get(targetPath);
+    if (running !== undefined) {
+      this.logger.log(`pullModel: ${descriptor.filename} is already being pulled — joining it`);
+      return running;
+    }
+    const pull = this.installWeights(catalogKey, descriptor, targetDir, targetPath);
+    pullsInFlight.set(targetPath, pull);
+    try {
+      return await pull;
+    } finally {
+      pullsInFlight.delete(targetPath);
+    }
+  }
+
+  private async installWeights(
+    catalogKey: string,
+    descriptor: ComfyUIDownloadDescriptor,
+    targetDir: string,
+    targetPath: string,
+  ): Promise<PullJobInfo> {
+    await this.ensureComfyUiReachable();
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- `<models dir>/<registry subdirectory>`: both parts are constants of the registry, never user input
+    await mkdir(targetDir, { recursive: true });
+    await sweepStalePartialFiles(targetDir, descriptor.filename, COMFYUI_STALE_PARTIAL_MAX_AGE_MS);
+
+    // Present only when it has exactly the pinned size. A file of any other size (an old
+    // unverified download, a damaged file) goes back through the verified path below.
     const alreadyDownloaded = await this.fileExistsWithSize(targetPath);
-    if (alreadyDownloaded !== null) {
+    if (alreadyDownloaded === descriptor.sizeBytes) {
       this.logger.log(
         `pullModel: ${descriptor.filename} already present (${String(alreadyDownloaded)} bytes) — skipping download`,
       );
       return { status: 'success', total: alreadyDownloaded, completed: alreadyDownloaded };
+    }
+    if (alreadyDownloaded !== null) {
+      this.logger.warn(
+        `pullModel: ${descriptor.filename} is present but its size (${String(alreadyDownloaded)} bytes) is not the pinned size — downloading it again`,
+      );
     }
 
     const writtenBytes = await this.downloadWeights(descriptor, targetPath);
@@ -153,6 +193,7 @@ export class ComfyUIRuntimeAdapter implements RuntimeAdapter {
 
   private async fileExistsWithSize(path: string): Promise<number | null> {
     try {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- a registry path (models dir + registry filename), never user input
       const stats = await stat(path);
       return stats.isFile() && stats.size > 0 ? stats.size : null;
     } catch {
@@ -164,37 +205,30 @@ export class ComfyUIRuntimeAdapter implements RuntimeAdapter {
     descriptor: ComfyUIDownloadDescriptor,
     targetPath: string,
   ): Promise<number> {
-    this.logger.log(`downloadWeights: fetching ${descriptor.url} → ${targetPath}`);
+    // Fail closed first: an entry with no verified sha256 is never fetched (ADR-261).
+    assertDescriptorIsPinned(descriptor);
+    await assertEnoughFreeDiskSpace(dirname(targetPath), descriptor.sizeBytes);
+    this.logger.log(`downloadWeights: fetching ${descriptor.filename} → ${targetPath}`);
     const controller = new AbortController();
     const timeout = setTimeout(() => {
       controller.abort();
     }, COMFYUI_DOWNLOAD_TIMEOUT_MS);
-    // `fetch` here bypasses every axios wrapper, so the guard is called
-    // explicitly. The allowlist is COMFYUI_DOWNLOAD_HOSTS — derived from the
-    // URL literals in comfyui-downloads.constants.ts — and NOT
-    // `declaredHost(descriptor.url)`, which would be tautological: declaring
-    // the very URL about to be fetched checks nothing. Because the descriptor
-    // is looked up in a hardcoded map, the host set is fixed at build time.
-    assertSafeRequestUrl(descriptor.url, COMFYUI_DOWNLOAD_HOSTS);
     try {
-      const response = await fetch(descriptor.url, {
-        // Kept deliberately: HuggingFace answers /resolve/main/<file> with a
-        // 302 to its CDN, so `redirect: 'manual'` would break every weights
-        // download. The trade-off is that the CDN host the redirect lands on is
-        // not re-checked by the guard above; the initial URL is a build-time
-        // constant, so the redirect is HuggingFace's own, not an attacker's.
-        redirect: 'follow',
-        signal: controller.signal,
-      });
+      // Every hop (the pinned Hugging Face URL, then its CDN redirect) is checked against the
+      // Hugging Face host rule and goes through pinnedFetch; a bounded number of hops, no retry.
+      const response = await fetchWeightsFollowingAllowedRedirects(
+        descriptor.url,
+        controller.signal,
+      );
       if (!response.ok) {
         throw new Error(
-          `HuggingFace download failed for ${descriptor.url}: HTTP ${String(response.status)} ${response.statusText}`,
+          `HuggingFace download failed for ${descriptor.filename}: HTTP ${String(response.status)} ${response.statusText}`,
         );
       }
       if (response.body === null) {
-        throw new Error(`HuggingFace returned empty body for ${descriptor.url}`);
+        throw new Error(`HuggingFace returned empty body for ${descriptor.filename}`);
       }
-      return await this.streamToFile(response.body, targetPath);
+      return await this.streamToFile(response.body, targetPath, descriptor);
     } finally {
       clearTimeout(timeout);
     }
@@ -203,34 +237,28 @@ export class ComfyUIRuntimeAdapter implements RuntimeAdapter {
   private async streamToFile(
     body: ReadableStream<Uint8Array>,
     targetPath: string,
+    descriptor: ComfyUIDownloadDescriptor,
   ): Promise<number> {
-    const tempPath = `${targetPath}.partial`;
-    const fileStream = createWriteStream(tempPath);
-    // `fetch`'s ReadableStream<Uint8Array> (lib.dom) and node:stream/web's
-    // ReadableStream are structurally identical but TypeScript treats them
-    // as distinct types in DOM-aware setups. The cast goes between two
-    // generic ReadableStream forms — no runtime check is being elided.
-    const nodeStream = Readable.fromWeb(body as NodeReadableStream<Uint8Array>);
-    let totalBytes = 0;
-
-    nodeStream.on('data', (chunk: Buffer) => {
-      totalBytes += chunk.length;
-    });
-
-    await new Promise<void>((resolve, reject) => {
-      const onError = (cause: Error): void => {
-        fileStream.destroy();
-        reject(cause);
-      };
-      nodeStream.once('error', onError);
-      fileStream.once('error', onError);
-      fileStream.once('finish', resolve);
-      nodeStream.pipe(fileStream);
-    });
-
-    // Atomic rename so partial files never look like installed weights.
-    const { rename } = await import('node:fs/promises');
-    await rename(tempPath, targetPath);
+    // A name of its own, so nothing else can ever open (and truncate) this file while it is written.
+    const tempPath = `${targetPath}.${randomUUID()}${COMFYUI_PARTIAL_SUFFIX}`;
+    // Hashed while it streams; a file that does not match is deleted and the error thrown.
+    const totalBytes = await streamVerifiedToFile(body, tempPath, descriptor);
+    try {
+      // The stream was verified; check the file the rename will install, as it is on disk.
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- registry filename plus a random id
+      const onDisk = await stat(tempPath);
+      if (onDisk.size !== descriptor.sizeBytes) {
+        throw new Error(
+          `ComfyUI download size on disk is ${String(onDisk.size)} bytes, pinned ${String(descriptor.sizeBytes)} — file refused and removed`,
+        );
+      }
+      // Atomic rename so partial or unverified files never look like installed weights.
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- both paths come from the registry's fixed filename
+      await rename(tempPath, targetPath);
+    } catch (error: unknown) {
+      await rm(tempPath, { force: true });
+      throw error;
+    }
     return totalBytes;
   }
 
@@ -238,6 +266,7 @@ export class ComfyUIRuntimeAdapter implements RuntimeAdapter {
     const dir = join(this.modelsPath, subdir);
     let entries: string[];
     try {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- the models subdirectory of the registry, never user input
       entries = await readdir(dir);
     } catch (error: unknown) {
       this.logger.debug(`scanModelSubdir: ${dir} not present yet (${this.describeError(error)})`);
@@ -246,7 +275,7 @@ export class ComfyUIRuntimeAdapter implements RuntimeAdapter {
 
     const results: LocalModelInfo[] = [];
     for (const entry of entries) {
-      if (entry.endsWith('.partial')) {
+      if (entry.endsWith(COMFYUI_PARTIAL_SUFFIX)) {
         continue;
       }
       const fullPath = join(dir, entry);

@@ -12,6 +12,14 @@ import { extractHtmlPart, extractTextPart, flattenParts } from './gmail-message-
 import type { GmailMessage, GmailMessagePart } from '../types/gmail-api.types';
 import type { GmailAttachmentRef, GmailRichMetadata } from '../types/gmail-attachment.types';
 
+const FILE_SERVICE_STATUS = /^file-service upload-internal (\d{3}):/;
+
+/** `HTTP 422`-style detail taken from the client's error, or `no status`; never any of the error's other text. */
+function describeFailure(error: unknown): string {
+  const status = error instanceof Error ? FILE_SERVICE_STATUS.exec(error.message)?.[1] : undefined;
+  return status === undefined ? 'no status' : `file-service ${status}`;
+}
+
 @Injectable()
 export class GmailAttachmentHelper {
   private readonly logger = new Logger(GmailAttachmentHelper.name);
@@ -58,7 +66,7 @@ export class GmailAttachmentHelper {
     }
     if (part.body.size > maxBytes) {
       this.logger.warn(
-        `tryPersistOne: skipping oversize attachment ${part.filename} (${String(part.body.size)} bytes)`,
+        `tryPersistOne: skipping an oversize attachment (${String(part.body.size)} bytes)`,
       );
       return null;
     }
@@ -84,9 +92,9 @@ export class GmailAttachmentHelper {
         extractedText,
       };
     } catch (error) {
-      this.logger.warn(
-        `tryPersistOne: failed for ${part.filename} — ${error instanceof Error ? error.message : 'unknown'}`,
-      );
+      // Rule 73: a refused or failed attachment is never logged with its file name or the refusal text
+      // (it can name a virus signature or an address); only a fixed line and the HTTP status, when there is one.
+      this.logger.warn(`tryPersistOne: an attachment was skipped (${describeFailure(error)})`);
       return null;
     }
   }
@@ -136,8 +144,8 @@ export class GmailAttachmentHelper {
     if (!isTextLike) return null;
     try {
       return data.toString('utf-8').slice(0, 8_000);
-    } catch (error) {
-      this.logger.warn(`extractAttachmentText: failed for ${filename} — ${String(error)}`);
+    } catch {
+      this.logger.warn('extractAttachmentText: failed for an attachment');
       return null;
     }
   }

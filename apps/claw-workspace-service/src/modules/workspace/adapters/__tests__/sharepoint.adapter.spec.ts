@@ -1,6 +1,14 @@
 import { type Mock, vi } from 'vitest';
 import { SharePointAdapter } from '../sharepoint.adapter';
 import { WorkspaceConnectorStatus } from '../../../../common/enums/workspace-connector-status.enum';
+import { FileScanVerdict } from '../../../../common/enums/file-scan-verdict.enum';
+import { scanBytesInternal } from '../../../../common/utilities/file-scan-client.utility';
+
+// The upload scan has its own spec; here it is a switch so each adapter's relay can be tested clean, refused
+// and unjudged. Its default is CLEAN so the existing upload behaviour is tested unchanged.
+vi.mock('../../../../common/utilities/file-scan-client.utility', () => ({
+  scanBytesInternal: vi.fn(),
+}));
 
 global.fetch = vi.fn();
 
@@ -9,6 +17,7 @@ describe('SharePointAdapter', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(scanBytesInternal).mockResolvedValue(FileScanVerdict.CLEAN);
     adapter = new SharePointAdapter();
   });
 
@@ -309,6 +318,70 @@ describe('SharePointAdapter', () => {
         expect(result.success).toBe(false);
         expect(result.errorMessage).toContain('FILE_TOO_LARGE_FOR_SIMPLE_UPLOAD');
         expect(global.fetch).not.toHaveBeenCalled();
+        expect(scanBytesInternal).not.toHaveBeenCalled();
+      });
+
+      describe('virus scan before the relay (rule 69)', () => {
+        const payload = {
+          siteId: 'site1',
+          driveId: 'drive1',
+          parentFolderPath: '/Shared Documents',
+          fileName: 'report.pdf',
+          contentBase64: Buffer.from('hello').toString('base64'),
+        };
+
+        it('sends the exact bytes to the scan, then relays only a clean file', async () => {
+          (global.fetch as Mock).mockResolvedValue({ ok: true, json: async () => ({ id: 'x' }) });
+
+          const result = await adapter.executeWriteAction('token', 'UPLOAD_SHAREPOINT', payload);
+
+          expect(result.success).toBe(true);
+          expect(scanBytesInternal).toHaveBeenCalledTimes(1);
+          expect((global.fetch as Mock).mock.calls).toHaveLength(1);
+        });
+
+        it('refuses an infected or blocked file: nothing is sent to Microsoft', async () => {
+          vi.mocked(scanBytesInternal).mockResolvedValue(FileScanVerdict.REJECTED);
+
+          const result = await adapter.executeWriteAction('token', 'UPLOAD_SHAREPOINT', payload);
+
+          expect(result.success).toBe(false);
+          expect(result.errorMessage).toMatch(/^FILE_SECURITY_CHECK_FAILED/);
+          expect(global.fetch).not.toHaveBeenCalled();
+        });
+
+        it.each([
+          { label: 'trailing slash', name: 'evil.exe/', parent: '/Docs' },
+          { label: 'double slash', name: 'evil.exe//', parent: '/Docs' },
+          { label: 'dot segment', name: 'evil.exe/.', parent: '/Docs' },
+          { label: 'empty name, executable in the folder', name: '', parent: 'docs/evil.exe' },
+        ])(
+          'refuses a name the relay would read differently ($label): nothing is scanned or sent',
+          async ({ name, parent }) => {
+            const result = await adapter.executeWriteAction('token', 'UPLOAD_SHAREPOINT', {
+              siteId: 'site1',
+              driveId: 'drive1',
+              parentFolderPath: parent,
+              fileName: name,
+              contentBase64: Buffer.from('hello').toString('base64'),
+            });
+
+            expect(result.success).toBe(false);
+            expect(result.errorMessage).toMatch(/^FILE_SECURITY_CHECK_FAILED/);
+            expect(scanBytesInternal).not.toHaveBeenCalled();
+            expect(global.fetch).not.toHaveBeenCalled();
+          },
+        );
+
+        it('refuses when the scanner cannot answer: nothing is sent to Microsoft', async () => {
+          vi.mocked(scanBytesInternal).mockResolvedValue(FileScanVerdict.UNAVAILABLE);
+
+          const result = await adapter.executeWriteAction('token', 'UPLOAD_SHAREPOINT', payload);
+
+          expect(result.success).toBe(false);
+          expect(result.errorMessage).toMatch(/^ANTIVIRUS_UNAVAILABLE/);
+          expect(global.fetch).not.toHaveBeenCalled();
+        });
       });
     });
 

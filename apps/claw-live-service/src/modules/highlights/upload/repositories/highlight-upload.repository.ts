@@ -8,8 +8,8 @@ import {
 } from '../constants/highlight-upload-status.constants';
 import type {
   HighlightNewUpload,
-  HighlightUploadFacts,
   HighlightUploadJob,
+  HighlightUploadLimits,
   HighlightUploadRow,
 } from '../types/highlight-upload.types';
 import { highlightUploadEmptyBitmap } from '../utilities/highlight-upload-rules.utility';
@@ -80,12 +80,45 @@ export class HighlightUploadRepository {
     return moved.count === 1;
   }
 
-  async markReady(id: string, facts: HighlightUploadFacts): Promise<boolean> {
+  /**
+   * Queues the check for the isolated worker (ADR-259): UPLOADING to VALIDATING with the limits the worker
+   * applies. Only the worker moves a row on from VALIDATING to READY (with `scanned_at`) or REJECTED.
+   */
+  async queueCheck(id: string, limits: HighlightUploadLimits): Promise<boolean> {
+    const now = new Date();
     const moved = await this.prisma.highlightUpload.updateMany({
-      where: { id, status: HighlightUploadStatus.VALIDATING },
-      data: { ...facts, status: HighlightUploadStatus.READY, updatedAt: new Date() },
+      where: { id, status: HighlightUploadStatus.UPLOADING },
+      data: {
+        status: HighlightUploadStatus.VALIDATING,
+        checkMaxSeconds: limits.maxSeconds,
+        checkMaxHeight: limits.maxHeight,
+        checkMaxBytes: limits.maxBytes,
+        checkQueuedAt: now,
+        updatedAt: now,
+      },
     });
     return moved.count === 1;
+  }
+
+  /** Checks queued before `cutoff` that no worker finished (the backstop of the sweeper). */
+  staleChecks(cutoff: Date, take: number): Promise<HighlightUploadRow[]> {
+    return this.prisma.highlightUpload.findMany({
+      where: {
+        status: HighlightUploadStatus.VALIDATING,
+        OR: [{ checkQueuedAt: { lt: cutoff } }, { checkQueuedAt: null, updatedAt: { lt: cutoff } }],
+      },
+      orderBy: { updatedAt: 'asc' },
+      take,
+    });
+  }
+
+  /** Refused uploads whose file may still be on the volume (the worker cannot delete it, the API does). */
+  recentlyRefused(since: Date, take: number): Promise<HighlightUploadRow[]> {
+    return this.prisma.highlightUpload.findMany({
+      where: { status: HighlightUploadStatus.REJECTED, updatedAt: { gte: since } },
+      orderBy: { updatedAt: 'asc' },
+      take,
+    });
   }
 
   /** Rows that sat in `statuses` since before `cutoff`, oldest first. */

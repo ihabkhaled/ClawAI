@@ -1,3 +1,4 @@
+import type { HighlightProbeScope } from '../enums/highlight-probe-scope.enum';
 import type {
   HighlightAudioRequest,
   HighlightDownloadedFile,
@@ -17,7 +18,11 @@ import type {
  * HIGHLIGHT_MEDIA_TOOL_PORT.
  */
 export type MediaToolPort = {
-  probeFile(path: string, signal: AbortSignal): Promise<HighlightMediaFileInfo>;
+  probeFile(
+    path: string,
+    signal: AbortSignal,
+    scope?: HighlightProbeScope,
+  ): Promise<HighlightMediaFileInfo>;
   download(
     request: HighlightDownloadRequest,
     signal: AbortSignal,

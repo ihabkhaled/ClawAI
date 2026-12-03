@@ -27,6 +27,7 @@ import type { HighlightPlatformPickManager } from '../managers/highlight-platfor
 import { HighlightModelCallRepository } from '../repositories/highlight-model-call.repository';
 import { HighlightPlatformBudgetRepository } from '../repositories/highlight-platform-budget.repository';
 import { HighlightPlatformBudgetService } from '../services/highlight-platform-budget.service';
+import { passThroughPickLease } from '../../tokens/__tests__/support/highlight-pick-lease.fake';
 
 vi.mock('../../../../app/config/app.config', () => ({
   AppConfig: {
@@ -112,6 +113,7 @@ function build(): void {
     settlement,
     harness.billing,
     pricing,
+    passThroughPickLease,
   );
 }
 

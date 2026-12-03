@@ -17,6 +17,8 @@ const reply = (stdout: string | Buffer) => ({
   stderrTail: '',
 });
 const RUN_STARTED_AT = 5_000_000;
+// The scan of a recording is proven in live-media-scan-sources.spec.ts; here it is a clean fake.
+const cleanGuard = { assertMediaBytes: vi.fn(), assertMediaFile: vi.fn() };
 
 describe('RecordedChunkSource', () => {
   let directory: string;
@@ -26,14 +28,20 @@ describe('RecordedChunkSource', () => {
   const flush = () => new Promise((done) => setImmediate(done));
   const positions: number[] = [];
   const source = (mode: LiveMode, download: () => Promise<string | null>, summary = false) =>
-    new RecordedChunkSource(context(mode), { download: vi.fn(download) } as never, directory, {
-      watchUrl: 'https://vt.tiktok.com/ZSsYongoV/',
-      summary,
-      canAdvance: (position) => {
-        positions.push(position);
-        return Promise.resolve(billable);
+    new RecordedChunkSource(
+      context(mode),
+      { download: vi.fn(download) } as never,
+      cleanGuard as never,
+      directory,
+      {
+        watchUrl: 'https://vt.tiktok.com/ZSsYongoV/',
+        summary,
+        canAdvance: (position) => {
+          positions.push(position);
+          return Promise.resolve(billable);
+        },
       },
-    });
+    );
   const ready = async (recorded: RecordedChunkSource) => {
     await recorded.poll();
     await flush();

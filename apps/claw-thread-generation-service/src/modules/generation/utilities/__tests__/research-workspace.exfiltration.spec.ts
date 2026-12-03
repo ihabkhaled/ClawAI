@@ -28,6 +28,18 @@ describe('a model-written Thread query cannot carry private text out', () => {
     expect(accept(`verify ${SECRET_LINE} today`, of)).toEqual([]);
   });
 
+  // The written bound (ADR-244 amendment, rule 50, MODEL_RESEARCH_DICTATED_MIN_WORDS = 6) is "no run of six words": a run of
+  // five is allowed on purpose, because lowering it also refuses ordinary fact checks of a file (owner decision pending).
+  it('refuses a run of exactly six private words and allows a run of five (the documented bound)', () => {
+    const of = proof({ privateTexts: [SECRET_LINE] });
+
+    expect(accept('orchid quartz lantern harbor', of)).toHaveLength(1);
+    expect(accept('merger code name is orchid', of)).toHaveLength(1);
+    expect(accept('verify the unreleased merger code name', of)).toHaveLength(1);
+    expect(accept('unreleased merger code name is orchid', of)).toEqual([]);
+    expect(accept('verify the unreleased merger code name is', of)).toEqual([]);
+  });
+
   it('still searches an ordinary query, and a long web title with a new word', () => {
     const title = 'PostgreSQL 17 brings faster vacuum and better logical replication tools';
 

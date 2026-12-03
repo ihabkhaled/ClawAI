@@ -957,6 +957,9 @@ services:
       # One container runs everything in development, the Highlight Studio worker
       # included. Production splits it (live-service api + highlight-worker).
       LIVE_ROLE: all
+      # Development only (ADR-259): skip the upload virus scan when the optional scanner below is not running.
+      # Off by default: without the scanner an upload is refused, never accepted unscanned.
+      HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP: ${HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP:-false}
     depends_on:
       pg-live:
         condition: service_healthy
@@ -991,6 +994,50 @@ services:
       timeout: 10s
       retries: 10
       start_period: 45s
+    networks:
+      - claw-network
+
+  # ---------------------------------------------------------------------------
+  # Upload scanner for Highlight Studio (ADR-259), OPTIONAL in development. Production runs the same image and the
+  # same infra/clamav configuration on its own internal network, reachable only from the highlight worker.
+  # Development is one container (LIVE_ROLE=all) on the shared network, so it is not isolated; this is only so
+  # an uploaded video is really scanned while you work. Start it with the profile:
+  #   COMPOSE_PROFILES=highlight-scan ./scripts/claw.sh up      (or `docker compose ... --profile highlight-scan up -d highlight-clamav`)
+  # Without it a development upload cannot be checked and is refused as "scan unavailable", UNLESS you set
+  # HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP=true in .env: the one explicit development switch that skips the scan
+  # (it is ignored outside the `all` role, refused by a production configuration, and logs a warning).
+  # ---------------------------------------------------------------------------
+  highlight-clamav:
+    labels:
+      claw.service: highlight-clamav
+    logging: *claw-logging
+    profiles: ['highlight-scan']
+    image: clamav/clamav-debian:1.5.5@sha256:5d5e5c417136d53eb326985c8cb7b39427e8cd70f1d8d1ab039622d80322e7cf
+    container_name: claw-highlight-clamav
+    restart: unless-stopped
+    user: '1000:1000'
+    entrypoint: ['/bin/sh', '/etc/claw-clamav/entrypoint.sh']
+    init: true
+    read_only: true
+    cpus: 2
+    mem_limit: 3g
+    memswap_limit: 3g
+    pids_limit: 128
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,size=64m,uid=1000,gid=1000
+    volumes:
+      - highlight-clamav-data:/var/lib/clamav
+      - ../infra/clamav:/etc/claw-clamav:ro
+    healthcheck:
+      test: ['CMD', 'clamdcheck.sh']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
     networks:
       - claw-network
 
@@ -1381,6 +1428,8 @@ volumes:
   highlight-work-data:
   highlight-clips-data:
   highlight-upload-data:
+  # The optional upload scanner's signatures and scratch folder (ADR-259).
+  highlight-clamav-data:
   llamacpp-data:
   frontend-next-cache:
   # Shared with claw-comfyui (defined in docker-compose.dev.ollama.yml).

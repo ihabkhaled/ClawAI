@@ -122,7 +122,7 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     limitSize: 'File fino a {size}.',
     selected: 'File scelto:',
     starting: 'Ci prepariamo a ricevere il tuo video…',
-    checking: 'Controllo del tuo video…',
+    checking: 'Controllo della sicurezza del file…',
     cancel: 'Annulla il caricamento',
     retry: 'Riprova',
     another: 'Scegli un altro file',
@@ -464,6 +464,15 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     downloadScopeGranted:
       'Permesso aggiuntivo facoltativo concesso: download dei tuoi video pubblici di YouTube (non ancora usato).',
     noAccounts: 'Nessun canale collegato.',
+    pickerOpen: 'Scegli uno dei miei video YouTube',
+    pickerTitle: 'I tuoi video YouTube',
+    pickerLoading: 'Caricamento dei tuoi video…',
+    pickerEmpty: 'Nessun video trovato sul tuo canale.',
+    pickerError: 'Non è stato possibile caricare i tuoi video ora. Riprova.',
+    pickerMore: 'Mostra altri',
+    pickerStudio: 'Apri in YouTube Studio',
+    pickerStudioHint:
+      'Se YouTube impedisce al nostro server di leggere un video, aprilo in YouTube Studio, scarica l’originale e usa la scheda di caricamento.',
     callbackTitle: 'Collegamento a YouTube',
     callbackWorking: 'Collegamento del canale in corso…',
     callbackConnected: 'Collegato a {channel}.',
@@ -488,6 +497,9 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     notMeasured: 'Non misurato',
     youtubeInserts: 'Caricamenti su YouTube oggi',
     providerCost: 'Costo odierno dei modelli della piattaforma',
+    tabOverview: 'Panoramica e impostazioni',
+    tabJobs: 'Lavori',
+    pageNumber: 'Pagina {page}',
     jobsTitle: 'Tutti i lavori',
     jobsEmpty: 'Non ci sono ancora lavori.',
     columnUser: 'Utente',
@@ -631,6 +643,8 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     youtubeSourceForbidden: 'Le clip di un video di YouTube non vengono mai caricate.',
     youtubeSourceNotOwned:
       'Questo video non è sul canale YouTube che hai collegato, quindi le sue clip non possono essere caricate lì.',
+    youtubeOwnershipUnverified:
+      'Non siamo riusciti a confermare che questo video sia sul tuo canale YouTube collegato. Riprova tra qualche minuto.',
     youtubeReconnect: 'Ricollega il canale YouTube e concedi il permesso di caricamento.',
     youtubeConnectFailed: 'Il collegamento a YouTube non è terminato. Ricomincia.',
     youtubeNoChannel: 'Questo account Google non ha un canale YouTube.',
@@ -645,5 +659,11 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     fileSourceDisabled: 'Partire da un file caricato è disattivato al momento. Usa un link video.',
     dailyUploadLimit: 'Oggi hai caricato troppi video. Riprova domani.',
     uploadFailed: 'Non è stato possibile inviare il caricamento. Riprova.',
+    sourceScanLimit:
+      'Questo video è troppo grande per il controllo di sicurezza. Prova una versione più breve o di qualità inferiore, oppure carica invece il file.',
+    uploadInfected:
+      'Questo file è stato bloccato perché non ha superato la scansione di sicurezza.',
+    uploadScanUnavailable:
+      'Al momento non è stato possibile eseguire la scansione del file. Riprova tra qualche minuto.',
   },
 };

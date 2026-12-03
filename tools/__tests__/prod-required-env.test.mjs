@@ -215,7 +215,8 @@ test('every manifest line is well formed and names no secret value', () => {
     assert.equal(parts.length, 4, `bad manifest line: ${line}`);
     assert.ok(kinds.has(parts[2]), `unknown kind in: ${line}`);
     if (parts[2] === 'derived') assert.match(parts[3], /\{[A-Z0-9_]+\}/u);
-    else if (parts[2] === 'literal') assert.match(parts[3], /^https:\/\/[a-z-]+:\d+$/u);
+    else if (parts[2] === 'literal')
+      assert.match(parts[3], /^(?:https:\/\/[a-z-]+:\d+|true)$/u, `bad literal in: ${line}`);
     else if (!['database', 'cert-san'].includes(parts[2]))
       assert.equal(parts[3], '', 'only derived and literal rules take a value');
   }
@@ -450,4 +451,75 @@ test('a PLUGIN_SERVICE_URL that is set to something else is reported and left al
     assert.match(run.output, /INVALID\s+PLUGIN_SERVICE_URL/u);
     assert.equal(valueOf(read(), 'PLUGIN_SERVICE_URL'), 'https://elsewhere:1');
   });
+});
+
+// file-service refuses CLAMAV_ENABLED=false in production (ADR-262) and the Highlight, plugin and workspace uploads call
+// its scan route (every byte is scanned). The preflight therefore pins the value to true, so a hand-edited production .env
+// stops the release before anything is built or recreated, and never prints the value it found.
+test('file-service requires CLAMAV_ENABLED=true in the production .env', () => {
+  assert.ok(
+    manifest.includes('file-service|CLAMAV_ENABLED|literal|true\n'),
+    'the manifest pins file-service CLAMAV_ENABLED to true',
+  );
+});
+
+test('a CLAMAV_ENABLED that is anything but true is invalid and left alone, and its value is never printed', () => {
+  for (const bad of ['false', '0', 'no', 'off', 'TRUE', 'odd-value-xyz']) {
+    withEnvFile(`CLAMAV_ENABLED=${bad}\n`, (envFile, read) => {
+      const run = ensure(envFile, '--services', 'file-service');
+      assert.equal(run.status, 1, `${bad}: ${run.output}`);
+      assert.match(run.output, /INVALID\s+CLAMAV_ENABLED \(file-service\)/u);
+      assert.equal(
+        valueOf(read(), 'CLAMAV_ENABLED'),
+        bad,
+        'a wrong value is reported, never rewritten',
+      );
+      // Short words such as "no" appear in the report text itself; the distinctive value is the leak probe.
+      if (bad.length > 5)
+        assert.ok(!run.output.includes(bad), `the value ${bad} leaked into the output`);
+    });
+  }
+});
+
+test('CLAMAV_ENABLED=true, plain or quoted, passes; a missing one is reported by --check and appended as true otherwise', () => {
+  for (const good of ['true', '"true"', "'true'"]) {
+    withEnvFile(`CLAMAV_ENABLED=${good}\n`, (envFile) => {
+      const run = ensure(envFile, '--check', '--services', 'file-service');
+      assert.equal(run.status, 0, `${good}: ${run.output}`);
+      assert.match(run.output, /ok\s+CLAMAV_ENABLED \(file-service\)/u);
+    });
+  }
+  withEnvFile('JWT_SECRET=x\n', (envFile, read) => {
+    const check = ensure(envFile, '--check', '--services', 'file-service');
+    assert.equal(check.status, 1, check.output);
+    assert.match(check.output, /MISSING\s+CLAMAV_ENABLED \(file-service\)/u);
+    assert.equal(valueOf(read(), 'CLAMAV_ENABLED'), undefined, '--check writes nothing');
+    const run = ensure(envFile, '--services', 'file-service');
+    assert.equal(run.status, 0, run.output);
+    assert.equal(valueOf(read(), 'CLAMAV_ENABLED'), 'true');
+  });
+});
+
+test('the deploy refuses a file-service rollout whose .env turns scanning off, and ignores it for other rollouts', () => {
+  const off = runPreflight({
+    envContent: 'CLAMAV_ENABLED=false\n',
+    services: ['file-service'],
+    dbState: 'healthy',
+  });
+  assert.equal(off.status, 1, off.output);
+  assert.match(off.output, /INVALID\s+CLAMAV_ENABLED/u);
+  assert.match(off.output, /Nothing was built or restarted/u);
+  assert.doesNotMatch(off.output, /\bfalse\b/u, 'the value is not printed');
+  const on = runPreflight({
+    envContent: 'CLAMAV_ENABLED=true\n',
+    services: ['file-service'],
+    dbState: 'healthy',
+  });
+  assert.equal(on.status, 0, on.output);
+  const other = runPreflight({
+    envContent: 'CLAMAV_ENABLED=false\n',
+    services: ['chat-service'],
+    dbState: 'healthy',
+  });
+  assert.equal(other.status, 0, other.output);
 });

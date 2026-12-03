@@ -2384,6 +2384,16 @@
         },
         {
           "method": "POST",
+          "route": "/internal/files/scan",
+          "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/files/scan-stream",
+          "source": "apps/claw-file-service/src/modules/files/controllers/files-scan-stream.controller.ts"
+        },
+        {
+          "method": "POST",
           "route": "/internal/files/store-generated-audio",
           "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
         },
@@ -2836,6 +2846,11 @@
         {
           "method": "POST",
           "route": "/highlights/youtube/oauth/start",
+          "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-youtube-accounts.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/highlights/youtube/videos",
           "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-youtube-accounts.controller.ts"
         },
         {
@@ -5701,6 +5716,13 @@
           "docker/docker-compose.prod.services.yml"
         ],
         "name": "health-service"
+      },
+      {
+        "files": [
+          "docker/docker-compose.dev.services.yml",
+          "docker/docker-compose.prod.services.yml"
+        ],
+        "name": "highlight-clamav"
       },
       {
         "files": [
@@ -9485,6 +9507,11 @@
         "route": "/agent"
       },
       {
+        "file": "apps/claw-frontend/src/app/(portal)/agent/pair/page.tsx",
+        "kind": "page",
+        "route": "/agent/pair"
+      },
+      {
         "file": "apps/claw-frontend/src/app/(portal)/agent/recipe-runs/[runId]/page.tsx",
         "kind": "page",
         "route": "/agent/recipe-runs/[runId]"
@@ -10048,11 +10075,11 @@
     "governance": {
       "aiEntrypoints": [
         {
-          "bytes": 11605,
+          "bytes": 12469,
           "file": "CLAUDE.md"
         },
         {
-          "bytes": 7058,
+          "bytes": 7059,
           "file": "CODEX.md"
         },
         {
@@ -10060,7 +10087,7 @@
           "file": "cursor.md"
         },
         {
-          "bytes": 6106,
+          "bytes": 6107,
           "file": "AGENTS.md"
         },
         {
@@ -10108,7 +10135,7 @@
           "file": "rules/00-master-rules.md"
         },
         {
-          "bytes": 8861,
+          "bytes": 9566,
           "file": "rules/00-non-negotiable-rules.md"
         },
         {
@@ -10172,7 +10199,7 @@
           "file": "rules/08-backend-managers-and-use-cases.md"
         },
         {
-          "bytes": 9153,
+          "bytes": 9504,
           "file": "rules/08-security-rules.md"
         },
         {
@@ -10228,7 +10255,7 @@
           "file": "rules/20-i18n-and-user-facing-messages.md"
         },
         {
-          "bytes": 5815,
+          "bytes": 6066,
           "file": "rules/21-security-and-secrets.md"
         },
         {
@@ -10436,13 +10463,17 @@
           "file": "rules/72-production-images-install-from-the-lockfile.md"
         },
         {
-          "bytes": 11338,
+          "bytes": 8206,
+          "file": "rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md"
+        },
+        {
+          "bytes": 11958,
           "file": "rules/README.md"
         }
       ],
       "skills": [
         {
-          "bytes": 41264,
+          "bytes": 41586,
           "file": "skills/00-index.md"
         },
         {
@@ -10556,6 +10587,10 @@
         {
           "bytes": 9807,
           "file": "skills/add-an-outbound-http-destination.md"
+        },
+        {
+          "bytes": 7495,
+          "file": "skills/add-an-upload-path.md"
         },
         {
           "bytes": 3695,
@@ -10846,11 +10881,11 @@
           "file": "skills/run-threads-generation-queue.md"
         },
         {
-          "bytes": 11055,
+          "bytes": 11567,
           "file": "skills/secure-every-change.md"
         },
         {
-          "bytes": 4532,
+          "bytes": 4803,
           "file": "skills/security-review.md"
         },
         {
@@ -10936,7 +10971,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6407
+        "value": 6408
       },
       "localeCount": 13,
       "locales": [
@@ -11398,6 +11433,12 @@
         "source": "infra/nginx/locations.conf"
       },
       {
+        "location": "/api/v1/workspace/actions",
+        "port": 4014,
+        "service": "workspace-service",
+        "source": "infra/nginx/locations.conf"
+      },
+      {
         "location": "/api/v1/workspace/ai-actions/run",
         "port": 4014,
         "service": "workspace-service",
@@ -11425,6 +11466,12 @@
         "location": "=",
         "port": 4007,
         "service": "audit-service",
+        "source": "infra/nginx/locations.conf"
+      },
+      {
+        "location": "=",
+        "port": 3000,
+        "service": "claw-frontend",
         "source": "infra/nginx/locations.conf"
       },
       {
@@ -13771,7 +13818,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 439
+        "testFiles": 440
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -13779,7 +13826,7 @@
       },
       "claw-connector-service": {
         "runner": "vitest",
-        "testFiles": 73
+        "testFiles": 74
       },
       "claw-file-generation-service": {
         "runner": "vitest",
@@ -13787,11 +13834,11 @@
       },
       "claw-file-service": {
         "runner": "vitest",
-        "testFiles": 109
+        "testFiles": 128
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1223
+        "testFiles": 1246
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -13803,19 +13850,19 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 252
+        "testFiles": 278
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
-        "testFiles": 27
+        "testFiles": 29
       },
       "claw-memory-service": {
         "runner": "vitest",
-        "testFiles": 30
+        "testFiles": 35
       },
       "claw-ollama-service": {
         "runner": "vitest",
-        "testFiles": 30
+        "testFiles": 31
       },
       "claw-payment-service": {
         "runner": "vitest",
@@ -13823,11 +13870,11 @@
       },
       "claw-plugin-service": {
         "runner": "vitest",
-        "testFiles": 95
+        "testFiles": 98
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 144
+        "testFiles": 150
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -13847,7 +13894,7 @@
       },
       "claw-workspace-service": {
         "runner": "vitest",
-        "testFiles": 127
+        "testFiles": 133
       }
     },
     "workspaces": [
@@ -14720,20 +14767,20 @@
   "summary": {
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
-    "dockerServiceCount": 63,
-    "endpointCount": 1097,
+    "dockerServiceCount": 64,
+    "endpointCount": 1100,
     "envVarCount": 404,
     "eventCount": 193,
-    "frontendRouteCount": 202,
+    "frontendRouteCount": 203,
     "localeCount": 13,
-    "nginxRouteCount": 78,
+    "nginxRouteCount": 80,
     "permissionCount": 98,
     "portCount": 20,
     "portCoverageGapCount": 2,
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3721,
+    "totalTestFiles": 3814,
     "workspaceCount": 29
   }
 }

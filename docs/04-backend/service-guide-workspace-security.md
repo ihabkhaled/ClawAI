@@ -143,8 +143,36 @@ Pino redact config extended with workspace-specific paths:
 
 Verified by `qa/test-workspace-security.sh` section 6: a PAT test hit with a `super_secret_token_redact_me` value produces zero matches in the last 100 log lines.
 
+### 5. Every byte path is scanned (rule 73, ADR-264, 2026-12-03)
+
+workspace-service relays bytes a user handed us to Microsoft and Google under ClawAI's OAuth app (`UPLOAD_ONEDRIVE`,
+`UPLOAD_SHAREPOINT`: `contentBase64` in a JSON action payload; `UPLOAD_DRIVE`: UTF-8 `content`). It carries no scanner: it asks
+file-service's `POST /api/v1/internal/files/scan` (service token, nothing stored, at most 15 MB decoded) through
+`common/utilities/file-scan-client.utility.ts` (`scanBytesInternal`, the same `guardedFetch` door and `FILE_SERVICE_URL` as
+`uploadInternal`; no new variable).
+
+- **Execute time (authority).** The three adapters call `scanOutboundBytes` (`common/utilities/outbound-upload-scan.utility.ts`)
+  on the exact buffer they are about to send, after their own size check and right before the relay. Approval, bulk approval and
+  chain steps all end in the adapter's `executeWriteAction`, so one gate covers them. Infected, blocked or no verdict means
+  `{ success: false, errorMessage }` and nothing reaches Microsoft or Google.
+- **Draft time (early no).** `WorkspaceActionService.createDraft` and `editDraft` call `assertUploadDraftClean`: a refused file is
+  never stored as a draft (422 `FILE_SECURITY_CHECK_FAILED`, or 503 `ANTIVIRUS_UNAVAILABLE`, as a `BusinessException`).
+- **Fail closed.** Only `200 { clean: true }` is CLEAN. A 422 or `clean: false` is `FILE_SECURITY_CHECK_FAILED`; a timeout, a
+  refused connection, 401/404/5xx or an unreadable body is `ANTIVIRUS_UNAVAILABLE (503)`. A file over 15 MB or a declared type over
+  127 characters is refused without a call; an empty file has nothing to scan. Nothing logs a file name, bytes or the error text.
+- **What is judged is what is relayed.** The name scanned is the last non-empty segment of the relayed path; a name ending in a
+  separator or a dot segment, or an empty one, and a declared type that is not a well-formed `type/subtype` (or has a control
+  character, which would inject a part into the Drive multipart body) are refused without a call, empty file or not.
+- **Amplification.** Clean draft verdicts are remembered 5 minutes (200 entries, hash of bytes + name + type; adapters always
+  ask), and `POST /workspace/actions` / `PATCH /workspace/actions/:id` have their own budget of 30 a minute per user.
+- **Not file uploads, so not scanned:** Gmail `SEND_EMAIL` / `REPLY_EMAIL` / `CREATE_DRAFT` build a `text/plain` message and never
+  an attachment; signed provider webhooks are capped JSON text. Gmail inbound attachments already go through file-service's upload
+  pipeline (`uploadInternal`); a refused one is skipped, its text never extracted, and the log line carries the status only
+  (never the file name or the refusal text).
+
 ## Tests
 
+- `file-scan-client.utility.spec.ts`, `outbound-upload-scan.utility.spec.ts`, the adapters' "virus scan before the relay" blocks and `action-execution-upload-scan.spec.ts` (ADR-264)
 - `url-safety.utility.spec.ts` — 18 assertions
 - `webhook-signature.utility.spec.ts` — 13 assertions
 - `qa/test-workspace-security.sh` — 14 assertions (SSRF 5 IPs + protocol + safe URL + config field + schema + redaction + Docker logs)

@@ -3900,6 +3900,7 @@ export const ar: TranslationDictionary = {
     connect: {
       title: 'ربط جهاز',
       approveDescription: 'راجع تفاصيل الجهاز والصلاحيات قبل الموافقة.',
+      codeConfirm: 'تأكد من أن هذا الرمز يطابق الرمز الظاهر في الطرفية لديك:',
       scopesLabel: 'الصلاحيات (النطاقات)',
       approveButton: 'موافقة',
       denyButton: 'إلغاء',

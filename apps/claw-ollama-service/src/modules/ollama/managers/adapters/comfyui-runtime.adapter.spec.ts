@@ -1,3 +1,4 @@
+/* eslint-disable security/detect-non-literal-fs-filename -- every path is inside a temp directory this test creates */
 import { vi } from 'vitest';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -64,21 +65,9 @@ describe('ComfyUIRuntimeAdapter', () => {
     await expect(adapter.pullModel('nonexistent:tag')).rejects.toThrow('no download descriptor');
   });
 
-  it('returns existing-file PullJobInfo when weight already present', async () => {
-    mockClient.get.mockResolvedValue({ data: {} });
-    const checkpointDir = join(tempRoot.path, 'checkpoints');
-    await mkdir(checkpointDir, { recursive: true });
-    await writeFile(
-      join(checkpointDir, 'sd_xl_base_1.0.safetensors'),
-      Buffer.from('PRETEND-WEIGHTS'),
-    );
-
-    const adapter = new ComfyUIRuntimeAdapter();
-    const info = await adapter.pullModel('sdxl-base:1.0');
-
-    expect(info.status).toBe('success');
-    expect(info.total).toBeGreaterThan(0);
-  });
+  // The "already present" cases (exact pinned size skips, any other size downloads again) run against
+  // a small pinned descriptor in comfyui-runtime.adapter.download.spec.ts; the real sdxl-base entry
+  // would need a 6.9 GB file here.
 
   it('lists installed weights by scanning the models directory', async () => {
     const checkpointsDir = join(tempRoot.path, 'checkpoints');

@@ -38,7 +38,7 @@ export class ResearchController {
   ): Promise<ResearchRun[]> {
     const parsed = limit === undefined ? 20 : Number.parseInt(limit, 10);
     const safe = Number.isFinite(parsed) && parsed > 0 && parsed <= 100 ? parsed : 20;
-    return this.manager.listRuns(user.id, safe);
+    return this.service.listRunsForList(user.id, safe);
   }
 
   @Get(':id')

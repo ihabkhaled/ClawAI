@@ -9,8 +9,10 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '@claw/shared-auth';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
+import { ACTION_DRAFT_THROTTLE } from '../constants/workspace-action.constants';
 import { WorkspaceActionService } from '../services/workspace-action.service';
 import { type CreateActionDraftDto, createActionDraftSchema } from '../dto/create-action-draft.dto';
 import { type ListActionsQueryDto, listActionsQuerySchema } from '../dto/list-actions.dto';
@@ -29,6 +31,7 @@ export class WorkspaceActionController {
   constructor(private readonly service: WorkspaceActionService) {}
 
   @Post()
+  @Throttle(ACTION_DRAFT_THROTTLE)
   async createDraft(
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(createActionDraftSchema)) dto: CreateActionDraftDto,
@@ -62,6 +65,7 @@ export class WorkspaceActionController {
   }
 
   @Patch(':id')
+  @Throttle(ACTION_DRAFT_THROTTLE)
   async editDraft(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,

@@ -123,7 +123,7 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     limitSize: 'Arquivos de até {size}.',
     selected: 'Arquivo escolhido:',
     starting: 'Preparando para receber o seu vídeo…',
-    checking: 'Verificando o seu vídeo…',
+    checking: 'Verificando a segurança do arquivo…',
     cancel: 'Cancelar o envio',
     retry: 'Tentar novamente',
     another: 'Escolher outro arquivo',
@@ -416,7 +416,7 @@ export const highlightsPt: HighlightsLocaleTranslation = {
   publication: {
     upload: 'Enviar ao YouTube',
     uploadAll: 'Enviar todos ao YouTube',
-    connectOwnChannel: 'Conecte seu canal do YouTube para enviar clipes dos seus próprios vídeos.',
+    connectOwnChannel: 'Conecte seu canal do YouTube para enviar cortes dos seus próprios vídeos.',
     dialogTitle: 'Enviar este corte ao YouTube',
     dialogAllTitle: 'Enviar ao YouTube todos os cortes prontos',
     aspectLabel: 'Qual formato enviar',
@@ -456,6 +456,15 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     downloadScopeGranted:
       'Permissão extra opcional concedida: download dos seus vídeos públicos do YouTube (ainda não usada).',
     noAccounts: 'Nenhum canal conectado.',
+    pickerOpen: 'Escolher um dos meus vídeos do YouTube',
+    pickerTitle: 'Seus vídeos do YouTube',
+    pickerLoading: 'Carregando seus vídeos…',
+    pickerEmpty: 'Nenhum vídeo foi encontrado no seu canal.',
+    pickerError: 'Não foi possível carregar seus vídeos agora. Tente novamente.',
+    pickerMore: 'Carregar mais',
+    pickerStudio: 'Abrir no YouTube Studio',
+    pickerStudioHint:
+      'Se o YouTube impedir nosso servidor de ler um vídeo, abra-o no YouTube Studio, baixe o original e use a aba de envio.',
     callbackTitle: 'Conexão com o YouTube',
     callbackWorking: 'Conectando seu canal…',
     callbackConnected: 'Conectado a {channel}.',
@@ -480,6 +489,9 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     notMeasured: 'Não medido',
     youtubeInserts: 'Envios ao YouTube hoje',
     providerCost: 'Custo de modelos da plataforma hoje',
+    tabOverview: 'Visão geral e configurações',
+    tabJobs: 'Trabalhos',
+    pageNumber: 'Página {page}',
     jobsTitle: 'Todos os trabalhos',
     jobsEmpty: 'Ainda não há trabalhos.',
     columnUser: 'Usuário',
@@ -623,7 +635,9 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     youtubeUnavailable: 'O envio ao YouTube não está disponível agora.',
     youtubeSourceForbidden: 'Cortes de um vídeo do YouTube nunca são enviados.',
     youtubeSourceNotOwned:
-      'Este vídeo não está no canal do YouTube que você conectou, então seus clipes não podem ser enviados para lá.',
+      'Este vídeo não está no canal do YouTube que você conectou, então seus cortes não podem ser enviados para lá.',
+    youtubeOwnershipUnverified:
+      'Não foi possível confirmar que este vídeo está no seu canal do YouTube conectado. Tente novamente em alguns minutos.',
     youtubeReconnect: 'Reconecte seu canal do YouTube e autorize o envio.',
     youtubeConnectFailed: 'A conexão com o YouTube não terminou. Comece de novo.',
     youtubeNoChannel: 'Esta Conta do Google não tem canal no YouTube.',
@@ -639,5 +653,10 @@ export const highlightsPt: HighlightsLocaleTranslation = {
       'Começar a partir de um arquivo enviado está desativado agora. Use um link de vídeo.',
     dailyUploadLimit: 'Você enviou vídeos demais hoje. Tente novamente amanhã.',
     uploadFailed: 'Não foi possível enviar o arquivo. Tente novamente.',
+    sourceScanLimit:
+      'Este vídeo é grande demais para a verificação de segurança. Tente uma versão mais curta ou de menor qualidade, ou envie o arquivo.',
+    uploadInfected: 'Este arquivo foi bloqueado porque não passou na verificação de segurança.',
+    uploadScanUnavailable:
+      'Não foi possível verificar o arquivo agora. Tente novamente em alguns minutos.',
   },
 };

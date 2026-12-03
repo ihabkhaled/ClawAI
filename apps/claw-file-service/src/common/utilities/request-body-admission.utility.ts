@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { type NextFunction, type Request, type Response } from 'express';
 import { REQUEST_BODY_BYPASS_BYTES } from '../constants/whole-file-memory.constants';
 import { type ByteBudget } from './byte-budget.utility';
+import { isScanStreamRequest } from './scan-stream-route.utility';
 
 const logger = new Logger('RequestBodyAdmission');
 
@@ -26,6 +27,12 @@ export function createRequestBodyAdmission(
   budget: ByteBudget,
 ): (req: Request, res: Response, next: NextFunction) => void {
   return (req, res, next) => {
+    // The stream scan route pipes its body to clamd and never holds it: nothing to weigh, and it must not
+    // take the place of every ordinary upload for minutes.
+    if (isScanStreamRequest(req)) {
+      next();
+      return;
+    }
     const bytes = declaredBodyBytes(req.headers);
     if (bytes < REQUEST_BODY_BYPASS_BYTES) {
       next();

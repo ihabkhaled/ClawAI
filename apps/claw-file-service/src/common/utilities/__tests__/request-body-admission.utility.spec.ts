@@ -134,6 +134,7 @@ describe('createRequestBodyAdmission', () => {
     const next = vi.fn();
     const request = {
       method: 'POST',
+      path: '/api/v1/files/upload',
       headers: { 'content-length': String(REQUEST_BODY_BYPASS_BYTES + 1024) },
       socket: { destroyed: true },
     };
@@ -143,6 +144,30 @@ describe('createRequestBodyAdmission', () => {
 
     expect(next).not.toHaveBeenCalled();
     expect(budget.wouldWait(REQUEST_BODY_BYPASS_BYTES + 1024)).toBe(false);
+  });
+
+  it('lets the stream scan route through without weighing or holding a place (its body is piped, never held)', async () => {
+    const budget = oneLargeBody();
+    // The only place is taken by an ordinary upload for as long as this test wants.
+    let release: () => void = () => {
+      // replaced when the place is taken
+    };
+    void budget.run(
+      REQUEST_BODY_BYPASS_BYTES + 1024,
+      () => new Promise<void>((resolve) => (release = resolve)),
+    );
+    const next = vi.fn();
+    const request = {
+      method: 'POST',
+      path: '/api/v1/internal/files/scan-stream',
+      headers: { 'content-length': String(1_500_000_000) },
+      socket: { destroyed: false },
+    };
+
+    createRequestBodyAdmission(budget)(request as never, { destroyed: false } as never, next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    release();
   });
 
   it('keeps one body of the largest accepted size inside the real budget', () => {

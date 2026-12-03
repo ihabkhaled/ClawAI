@@ -784,6 +784,9 @@ model HighlightJob {
   /// (HighlightPublishDeclarations). Visibility, auto-upload and the account are the three columns
   /// above, the single source of truth; HighlightJobRuntime.publish is built from all four.
   publishDefaults  Json                @default("{}") @map("publish_defaults")
+  /// ADR-260: why the auto-upload chosen at creation sent nothing (a HighlightErrorCode, the video is not on the
+  /// connected channel). Set once by the API when the job finishes; never a link, never an id. Null = nothing to say.
+  autoUploadNote   String?             @map("auto_upload_note")
 
   policyVersion        Int    @map("policy_version")
   estimateLowMicroUsd  BigInt @map("estimate_low_micro_usd")
@@ -840,6 +843,7 @@ model HighlightJob {
 
   @@unique([userId, idempotencyKey])
   @@index([userId, createdAt, id])
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
   @@index([status, resumeAt, leaseExpiresAt])
   @@index([finishedEventPendingAt])
   @@index([resultsWipedAt, clipsExpireAt])
@@ -866,6 +870,19 @@ model HighlightUpload {
   width       Int?
   height      Int?
   sha256      String?
+  /// ADR-259: the API queues the check (status VALIDATING) with the caller's limits; the isolated worker claims it
+  /// with a lease and a fence, scans the file with ClamAV, probes it, and reports READY (with `scannedAt`) or REJECTED.
+  checkMaxSeconds     Int?      @map("check_max_seconds")
+  checkMaxHeight      Int?      @map("check_max_height")
+  checkMaxBytes       BigInt?   @map("check_max_bytes")
+  checkQueuedAt       DateTime? @map("check_queued_at")
+  checkAttempts       Int       @default(0) @map("check_attempts")
+  checkGeneration     Int       @default(0) @map("check_generation")
+  checkLeaseOwner     String?   @map("check_lease_owner")
+  checkLeaseExpiresAt DateTime? @map("check_lease_expires_at")
+  checkRetryAt        DateTime? @map("check_retry_at")
+  /// Set only with READY: the moment the file passed the virus scan. A READY row without it is never handed out.
+  scannedAt           DateTime? @map("scanned_at")
   createdAt   DateTime              @default(now()) @map("created_at")
   updatedAt   DateTime              @default(now()) @map("updated_at")
 

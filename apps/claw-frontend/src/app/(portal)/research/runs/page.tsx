@@ -7,6 +7,7 @@ import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { PageHeader } from '@/components/common/page-header';
 import { EvidenceViewer } from '@/components/research/evidence-viewer';
 import { Badge } from '@/components/ui/badge';
+import { RESEARCH_RUN_SNIPPET_PREVIEW_CHARS } from '@/constants/research.constants';
 import { useResearchRuns } from '@/hooks/research/use-research-runs';
 import { useTranslation } from '@/lib/i18n';
 import type { ResearchEvidenceBundle } from '@/types';
@@ -57,7 +58,11 @@ export default function ResearchRunsPage(): React.ReactElement {
                 <p className="text-destructive text-xs">{run.errorMessage}</p>
               ) : null}
               {'items' in run.bundle ? (
-                <EvidenceViewer bundle={run.bundle as ResearchEvidenceBundle} t={t} />
+                <EvidenceViewer
+                  bundle={run.bundle as ResearchEvidenceBundle}
+                  t={t}
+                  maxSnippetChars={RESEARCH_RUN_SNIPPET_PREVIEW_CHARS}
+                />
               ) : null}
             </div>
           ))}

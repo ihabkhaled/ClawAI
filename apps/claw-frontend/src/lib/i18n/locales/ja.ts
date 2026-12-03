@@ -4001,6 +4001,7 @@ export const ja: TranslationDictionary = {
     connect: {
       title: 'デバイスを接続する',
       approveDescription: '承認する前に、デバイスの詳細と範囲を確認してください。',
+      codeConfirm: 'このコードがターミナルに表示されているものと一致するか確認してください:',
       scopesLabel: '権限 (スコープ)',
       approveButton: '承認',
       denyButton: 'キャンセル',

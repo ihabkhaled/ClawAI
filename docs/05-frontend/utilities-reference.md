@@ -245,6 +245,22 @@ Cut before the markdown parser, which is quadratic in table cells. Limits, CSV s
 
 ---
 
+## Refused uploads and failed files (2026-12-03)
+
+| File                             | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `file-upload-error.utility.ts`   | `fileUploadErrorKey` (code + the 422 body's `reasonCodes`, else the check names in its message, to an i18n key; also the two chunked-upload codes), `fileUploadErrorKeyFromText` and `localizeUploadErrorText` (a code at the start of a stored error text; with its third argument `true` an unmapped code reads as `files.fileUploadFailed`, for upload surfaces only). `antivirus_unavailable` and `antivirus_unexpected_response` both read as "try again" |
+| `extraction-error.utility.ts`    | `extractionErrorDetailKey`: video reason, archive prefix or PDF prefix (`PDF_EMPTY:`, `PDF_TEXT_NOT_STORED:`) to the localized detail; anything else stays generic                                                                                                                                                                                                                                                                                             |
+| `api-error-message.utility.ts`   | `resolveApiErrorMessage` now falls through to `fileUploadErrorKey` before showing a server message; its 4th argument `{ uploadSurface: true }` returns the fallback for an unmapped 4xx instead of the server text                                                                                                                                                                                                                                             |
+| `chunked-upload.utility.ts`      | `isFinalChunkFailure`: a 4xx other than 408 and 429 is not retried and its server session is deleted                                                                                                                                                                                                                                                                                                                                                           |
+| `device-user-code.utility.ts`    | `normalizeDeviceUserCode`: the `?code=` of `/agent/pair`, only `ABCD-EFGH` or null                                                                                                                                                                                                                                                                                                                                                                             |
+| `composer-attachment.utility.ts` | `classifyUploadError`: `Unsupported` for 415 and for any refusal read as "unsupported type", else `Failed`                                                                                                                                                                                                                                                                                                                                                     |
+
+Constants: `constants/file-upload-error.constants.ts`, `constants/extraction-error.constants.ts`. Copy:
+`mediaUi.uploadRefusal.*` and `mediaUi.attachmentState.failureDetail.pdf*` in `media-ui-translations.ts` (13 locales).
+
+---
+
 ## Notes
 
 - All utilities are pure functions — no React hooks, no side effects (except `logger.utility.ts` which batches)

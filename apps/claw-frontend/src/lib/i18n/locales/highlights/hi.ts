@@ -117,7 +117,7 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     limitSize: '{size} तक की फ़ाइलें।',
     selected: 'चुनी गई फ़ाइल:',
     starting: 'आपका वीडियो लेने की तैयारी हो रही है…',
-    checking: 'आपका वीडियो जाँचा जा रहा है…',
+    checking: 'फ़ाइल की सुरक्षा जाँची जा रही है…',
     cancel: 'अपलोड रद्द करें',
     retry: 'फिर कोशिश करें',
     another: 'दूसरी फ़ाइल चुनें',
@@ -442,6 +442,15 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     downloadScopeGranted:
       'अतिरिक्त वैकल्पिक अनुमति दी गई: आपके सार्वजनिक YouTube वीडियो डाउनलोड करना (अभी उपयोग में नहीं)।',
     noAccounts: 'कोई चैनल जुड़ा नहीं है।',
+    pickerOpen: 'मेरे YouTube वीडियो में से एक चुनें',
+    pickerTitle: 'आपके YouTube वीडियो',
+    pickerLoading: 'आपके वीडियो लोड हो रहे हैं…',
+    pickerEmpty: 'आपके चैनल पर कोई वीडियो नहीं मिला।',
+    pickerError: 'आपके वीडियो अभी लोड नहीं हो सके। फिर कोशिश करें।',
+    pickerMore: 'और लोड करें',
+    pickerStudio: 'YouTube Studio में खोलें',
+    pickerStudioHint:
+      'अगर YouTube हमारे सर्वर को वीडियो पढ़ने से रोकता है, तो उसे YouTube Studio में खोलें, मूल फ़ाइल डाउनलोड करें और अपलोड टैब का उपयोग करें।',
     callbackTitle: 'YouTube कनेक्शन',
     callbackWorking: 'आपका चैनल जोड़ा जा रहा है…',
     callbackConnected: '{channel} से जुड़ गया।',
@@ -466,6 +475,9 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     notMeasured: 'मापा नहीं गया',
     youtubeInserts: 'आज के YouTube अपलोड',
     providerCost: 'आज प्लेटफ़ॉर्म मॉडल की लागत',
+    tabOverview: 'सारांश और सेटिंग',
+    tabJobs: 'काम',
+    pageNumber: 'पृष्ठ {page}',
     jobsTitle: 'सारे काम',
     jobsEmpty: 'अभी कोई काम नहीं है।',
     columnUser: 'उपयोगकर्ता',
@@ -604,6 +616,8 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     youtubeSourceForbidden: 'YouTube वीडियो की क्लिप कभी अपलोड नहीं होतीं।',
     youtubeSourceNotOwned:
       'यह वीडियो आपके जोड़े गए YouTube चैनल पर नहीं है, इसलिए इसके क्लिप वहाँ अपलोड नहीं किए जा सकते।',
+    youtubeOwnershipUnverified:
+      'हम पुष्टि नहीं कर सके कि यह वीडियो आपके जोड़े गए YouTube चैनल पर है। कृपया कुछ मिनट बाद फिर कोशिश करें।',
     youtubeReconnect: 'YouTube चैनल दोबारा जोड़ें और अपलोड की अनुमति दें।',
     youtubeConnectFailed: 'YouTube कनेक्शन पूरा नहीं हुआ। फिर से शुरू करें।',
     youtubeNoChannel: 'इस Google खाते में कोई YouTube चैनल नहीं है।',
@@ -618,5 +632,9 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     fileSourceDisabled: 'अपलोड की गई फ़ाइल से शुरू करना अभी बंद है। वीडियो लिंक का उपयोग करें।',
     dailyUploadLimit: 'आपने आज बहुत सारे वीडियो अपलोड किए हैं। कल फिर कोशिश करें।',
     uploadFailed: 'अपलोड भेजा नहीं जा सका। फिर कोशिश करें।',
+    sourceScanLimit:
+      'यह वीडियो सुरक्षा जाँच के लिए बहुत बड़ा है। कोई छोटा या कम गुणवत्ता वाला संस्करण आज़माएँ, या इसके बजाय फ़ाइल अपलोड करें।',
+    uploadInfected: 'यह फ़ाइल ब्लॉक कर दी गई क्योंकि यह सुरक्षा जाँच में पास नहीं हुई।',
+    uploadScanUnavailable: 'हम अभी फ़ाइल की जाँच नहीं कर सके। कृपया कुछ मिनट बाद फिर से प्रयास करें।',
   },
 };

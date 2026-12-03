@@ -6,7 +6,7 @@ import { RabbitMQLoggerService, RabbitMQService } from '@claw/shared-rabbitmq';
 import { resolveHttpsOptions } from '@claw/shared-utilities';
 import { AppModule } from './app/app.module';
 import { AppConfig } from './app/config/app.config';
-import { createRequestBodyAdmission } from './common/utilities/request-body-admission.utility';
+import { applyBodyParsing } from './common/utilities/body-parsing.utility';
 import { requestBodyBudget } from './common/utilities/whole-file-memory-budget.utility';
 
 async function bootstrap(): Promise<void> {
@@ -16,10 +16,8 @@ async function bootstrap(): Promise<void> {
   });
   app.useLogger(app.get(Logger));
   app.use(helmet());
-  // Before the body parser: a large body is read only when there is memory for it.
-  app.use(createRequestBodyAdmission(requestBodyBudget));
-  // Allow large file uploads (base64-encoded in JSON body, up to 75MB)
-  app.useBodyParser('json', { limit: '75mb' });
+  // Admission before the parser, then JSON up to 75 MB; the raw stream scan route is left alone (ADR-262).
+  applyBodyParsing(app, requestBodyBudget);
   app.setGlobalPrefix('api/v1');
   const clawHost = process.env['CLAW_HOSTNAME'] ?? 'claw.local';
   const corsOrigins = process.env['CORS_ORIGINS']?.split(',') ?? [

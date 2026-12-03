@@ -2357,6 +2357,16 @@
       },
       {
         "method": "POST",
+        "route": "/internal/files/scan",
+        "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/files/scan-stream",
+        "source": "apps/claw-file-service/src/modules/files/controllers/files-scan-stream.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/internal/files/store-generated-audio",
         "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
       },
@@ -2809,6 +2819,11 @@
       {
         "method": "POST",
         "route": "/highlights/youtube/oauth/start",
+        "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-youtube-accounts.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/highlights/youtube/videos",
         "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-youtube-accounts.controller.ts"
       },
       {
@@ -5531,5 +5546,5 @@
     ]
   },
   "generated": true,
-  "total": 1097
+  "total": 1100
 }

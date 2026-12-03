@@ -7,6 +7,8 @@ export const HIGHLIGHT_FFMPEG_PROTOCOLS = 'file';
  * `.mp4` is refused instead of followed.
  */
 export const HIGHLIGHT_FFMPEG_FORMATS = 'mov,matroska,webm,mpegts,flv,wav';
+/** An uploaded video is only MP4/MOV or Matroska/WebM (the upload check refuses the rest): its probe loads no other parser. */
+export const HIGHLIGHT_UPLOAD_FFMPEG_FORMATS = 'mov,matroska,webm';
 
 export const HIGHLIGHT_FFMPEG_GLOBAL_ARGS: readonly string[] = [
   '-nostdin',

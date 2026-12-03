@@ -100,12 +100,13 @@ the caller's own, the same rule `FilesService.getFile` uses.
 
 ### Internal API (service-to-service)
 
-| Method | Path                                | Description                                               |
-| ------ | ----------------------------------- | --------------------------------------------------------- |
-| GET    | /internal/files/:id/content         | The payload chat-service attaches to a turn               |
-| GET    | /internal/files/:id/ingestion-state | Cheap readiness poll — status and text length, no text    |
-| GET    | /internal/files/:id/chunks          | Chunks, for retrieval                                     |
-| POST   | /internal/files/:id/video-frames    | JPEG frames of a processed video (batch 7), owner-checked |
+| Method | Path                                | Description                                                                 |
+| ------ | ----------------------------------- | --------------------------------------------------------------------------- |
+| GET    | /internal/files/:id/content         | The payload chat-service attaches to a turn                                 |
+| GET    | /internal/files/:id/ingestion-state | Cheap readiness poll — status and text length, no text                      |
+| GET    | /internal/files/:id/chunks          | Chunks, for retrieval                                                       |
+| POST   | /internal/files/:id/video-frames    | JPEG frames of a processed video (batch 7), owner-checked                   |
+| POST   | /internal/files/scan                | The security pipeline over bytes the caller holds; stores nothing (ADR-262) |
 
 `/content` is the attachment path. `/chunks` serves retrieval and performs no
 ownership check, which is a second reason not to route attachment content
@@ -180,23 +181,62 @@ accepted for upload with no extractor at all.
 
 ## Antivirus scan (ClamAV) and its outage behaviour
 
-Every upload path (single-shot, chunked completion, internal upload, generated
-image/audio, archive entries) runs `FileSecurityManager.runAllChecks`, whose
-antivirus step is `ClamavClient.scan` (`src/infrastructure/clamav/`).
+Every route that takes bytes (single-shot and chunked upload, internal upload, generated
+image/audio/video, archive entries, and since ADR-262 also `extract-text`, `transcribe-text`,
+`transcribe-media`, `transcribe-chunk`, `POST /artifacts` and `POST /internal/files/scan`) runs
+`FileSecurityManager.runAllChecks`, whose antivirus step is `ClamavClient.scan`
+(`src/infrastructure/clamav/`). The full list with the scan site of each is "Every byte path is scanned" below.
 
-| clamd state                    | Result                                                                           |
-| ------------------------------ | -------------------------------------------------------------------------------- |
-| answers `OK`                   | `clean` — file accepted                                                          |
-| answers `<sig> FOUND`          | 422 `FILE_SECURITY_CHECK_FAILED`                                                 |
-| restarting / refusing (≤ 90 s) | retried with backoff 1→2→4→8 s; upload is slow, not failed                       |
-| still unreachable after 90 s   | **fail closed**: 503 `ANTIVIRUS_UNAVAILABLE`, "The virus scanner is restarting…" |
-| `CLAMAV_ENABLED=false`         | scan skipped (`disabled`)                                                        |
+| clamd state                    | Result                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------ |
+| answers `OK`                   | `clean` — file accepted                                                                          |
+| answers `<sig> FOUND`          | 422 `FILE_SECURITY_CHECK_FAILED`                                                                 |
+| restarting / refusing (≤ 90 s) | retried with backoff 1→2→4→8 s; upload is slow, not failed                                       |
+| still unreachable after 90 s   | **fail closed**: 503 `ANTIVIRUS_UNAVAILABLE`, "The virus scanner is restarting…"                 |
+| `CLAMAV_ENABLED=false`         | scan skipped (`disabled`) in development and test only; **production refuses to boot** (ADR-262) |
 
 The frontend maps `ANTIVIRUS_UNAVAILABLE` to `files.antivirusUnavailable` (13
-locales). `GET /api/v1/health` includes `services.clamav` from a real clamd
+locales) and a 422 `FILE_SECURITY_CHECK_FAILED` to `mediaUi.uploadRefusal.*` (infected, unsupported type, other) by the check names in its message (`fileUploadErrorKey`); never the English text. `GET /api/v1/health` includes `services.clamav` from a real clamd
 `zPING` → `PONG` (2 s timeout); clamd down makes the service `degraded`, HTTP 200.
 Constants: `src/common/constants/clamav.constants.ts`. Runbook:
 [`runbook-clamav-unreachable.md`](../11-runbooks/runbook-clamav-unreachable.md).
+
+### Every byte path is scanned (ADR-262, rule 73)
+
+The verdict becomes an HTTP refusal in ONE place (`throwIfSecurityRefused`): 422 `FILE_SECURITY_CHECK_FAILED` with reason
+codes, or 503 `ANTIVIRUS_UNAVAILABLE` when the scanner is the sole failing check. The scan always runs before a parser,
+ffprobe, ffmpeg, a wallet hold, a provider or storage touches the bytes.
+
+| Route                                                           | Scan site                                                                        | Refusal                                                                  |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `POST /files/upload`, chunked `complete`, `upload-internal`     | `FilesService.runSecurityChecks` (chunked: the assembled file, once)             | 422 / 503                                                                |
+| `store-image`, `store-generated-audio`, `store-generated-video` | `storeSiblingBytes` (`store-image` body is zod-validated)                        | 422 / 503                                                                |
+| archive entries                                                 | `ZipExpansionManager` per entry                                                  | the entry is skipped `SKIPPED_UNSAFE`                                    |
+| `POST /files/extract-text`                                      | `FilesService.extractText`, inside the whole-file budget, before pdfjs/OOXML/RTF | 422 / 503                                                                |
+| `POST /files/transcribe-text`                                   | `TranscriptionReadManager.read`, before the size gates, hold and ffprobe         | 422 / 503, nothing held                                                  |
+| `POST /internal/files/transcribe-media`                         | `TranscriptionMediaManager.prepare`, before ffprobe/ffmpeg/provider              | `200 REFUSED`, reason `REJECTED` or `SCANNER_UNAVAILABLE`, nothing spent |
+| `POST /internal/files/transcribe-chunk`                         | `TranscriptionChunkManager.transcribe`, before the length probe and provider     | 422 / 503                                                                |
+| `POST /artifacts`                                               | `ArtifactsService.assertScanned`, after the NUL check, before the row            | 422 / 503                                                                |
+| `POST /internal/files/scan`                                     | `FilesService.scanBytes`                                                         | 422 / 503; success is `200 { clean: true }`                              |
+
+- Routes that store nothing scan under a neutral name (`document.pdf`, `recording.<ext>`, `chunk.audio`,
+  `artifact.txt`; `byte-scan.constants.ts`), never the caller's name: it can be a path or come from a link. The
+  declared type still drives the magic-byte check: documents by extension, audio as `classifyReadMedia` resolved it, video
+  by extension (mp4, mov, webm, mkv), a live chunk as its type without parameters.
+- **`POST /internal/files/scan`** (service token, never at the edge). Body `{ filename (1..255), mimeType (1..127),
+contentBase64 }`, strict; **at most 15,000,000 bytes decoded** (20,000,000 base64 characters), bigger is a 413 `SCAN_PAYLOAD_TOO_LARGE`, judged on the string before any decode (the 75 MB JSON parser in `main.ts` already admits the ~21 MB body of a 15 MB file). It runs the
+  whole pipeline, stores nothing (no file, row or event) and answers `200 { clean: true }`; every refusal is the upload's.
+  Callers pass the name and type they will store the file under. Never logs content or names.
+- **Machine field on a refusal:** the 422 and 503 bodies carry `reasonCodes: string[]` next to `code` and the unchanged English
+  `message`: the failed checks' stable names (`filename_validation`, `magic_bytes`, `zip_bomb_detection`, `antivirus_scan`) each
+  followed by its reason name (`dangerous_extension`, `double_extension_attack`, `mime_magic_mismatch`, ...); `["antivirus_unavailable"]`
+  on a 503. Never a signature name, file name or content. Clients read the codes, not the sentence. The frontend (`fileUploadErrorKey`) does: codes first, the message text only for an older backend with no `reasonCodes`.
+- No scan failure is logged with the file's name (`runAllChecks` and `runSecurityChecks` log type and size).
+- **Chunked staging** (`ChunkedUploadManager`): a chunk that takes the staged bytes over the declared size is 413
+  `CHUNKED_UPLOAD_EXCEEDS_DECLARED_SIZE`; a user with `CHUNKED_UPLOAD_MAX_OPEN_SESSIONS_PER_USER` (10) open sessions gets
+  429 `CHUNKED_UPLOAD_TOO_MANY_SESSIONS` at `init`. So at most 10 x 50 MB unscanned staging per user for at most 24 h.
+- Proof: `src/modules/files/__tests__/every-byte-path-scanned.spec.ts` drives these routes over HTTP against a fake clamd
+  (FOUND, scanner down, clean) and asserts no parser, ffmpeg, provider or storage is reached on a refusal.
 
 ## Storage
 
@@ -819,6 +859,20 @@ called). Characters are capped at `DOCUMENT_TEXT_MAX_CHARS` (1,000,000). Honest 
 cancelled mid-parse, so a parse that spins synchronously keeps its thread until it yields. Not done: a
 live crafted-PDF check and a controller-level 422 test. ODT, ODS and ODP have no reader.
 
+**A PDF the database cannot keep (2026-12-03, wave 7 D3).** PostgreSQL refuses 0x00 in text (`22021`, Prisma
+`P2039`: `invalid byte sequence for encoding "UTF8": 0x00`; reproduced on the dev database for `file_chunks.content`,
+`files.extracted_text` and `files.extraction_error`), and a PDF text layer can carry one. The upload path
+(`FileProcessingManager`, PDF only; every other type is unchanged) now: removes every NUL from the text before any
+write (`stripNulCharacters`, also on OCR output); ends a zero-byte PDF `FAILED` with `PDF_EMPTY: ...` before any parse
+(`extractTextFromPdf` is not called; the stateless `/files/extract-text` is untouched); turns a Prisma refusal on a PDF
+into `PDF_TEXT_NOT_STORED: ...` (never the Prisma text, which the model and the owner used to read) and deletes the
+file's chunks so no partial row stays. Another unreadable PDF (`Invalid PDF structure.`) keeps the library sentence.
+The code is the prefix of `extractionError` (`PdfExtractionFailureCode`, like archive `ZIP_...:` codes); the frontend
+maps both codes to `mediaUi.attachmentState.failureDetail.pdfEmpty` / `pdfTextNotStored` (13 locales, `extractionErrorDetailKey`); a PDF sentence with no code stays generic.
+Files: `utilities/pdf-extraction-failure.utility.ts`, `common/errors/pdf-extraction-failure.error.ts`. Tests:
+`file-processing-pdf-failure.spec.ts`, `pdf-extraction-failure.utility.spec.ts`. Zero-byte upload was never a
+database error: it ended `FAILED` with pdf.js' own sentence ("The PDF file is empty, i.e. its size is zero bytes.").
+
 **Why it is not `upload`.** The coding agent reads a PDF that is already in the
 user's workspace. Uploading it would put a copy of a repository file in their
 file list, their storage and their retention window — which is not what "read
@@ -1099,3 +1153,27 @@ bytes, six frame requests, two archives, four OCR images, four downloads).
 user linked, at the platform's cost: length cap before any provider call, a money cap per request, timed segments in
 the answer, cost returned to research-service. Rules: the file-service `CLAUDE.md`;
 decision: [ADR-251](../13-adr/adr-251-research-transcribes-only-media-the-user-linked.md).
+
+## Stored files and Office packages after the scan (2026-12-03, ADR-262 addendum)
+
+Downloads send only raster images inline; an SVG and every other type is an attachment with `nosniff`. Published copies are png,
+jpeg, gif or webp only. Every stored file name carries a `randomUUID()` (`uniqueStoredName`), so two uploads in one millisecond
+never share a path. A `.docx` / `.xlsx` / `.pptx` is refused when it holds a macro project (`vbaProject.bin`), an external
+relationship that is not a hyperlink, or a structure the central-directory reader cannot trust (ZIP64, name mismatch, duplicates,
+unsafe names): `422 FILE_SECURITY_CHECK_FAILED`, `reasonCodes` `ooxml_package` plus the reason. A scanner reply that is neither
+OK nor FOUND is `reasonCodes: ["antivirus_unexpected_response"]`. Details and what is not covered:
+[`apps/claw-file-service/CLAUDE.md`](../../apps/claw-file-service/CLAUDE.md), ADR-262 addendum.
+
+## The stream scan for a recording over 15 MB (2026-12-03, ADR-262 addendum, Track F3)
+
+`POST /api/v1/internal/files/scan-stream` is the scan for what `POST /internal/files/scan` (15 MB, base64) cannot take: a raw
+`application/octet-stream` body, with `Content-Length`, `x-scan-size` (equal) and `x-scan-media-class` (`video` or `audio`), at
+most 1,600,000,000 bytes, service token, never routed at the edge. `ScanStreamService.scan` checks the headers (400/413), takes
+one of 2 places (503 `SCAN_BUSY` + `Retry-After: 15`), then `FileSecurityManager.runMediaStreamChecks` reads the first 8 KiB
+(container of the declared class, not an archive) and pipes the body to `ClamavClient.scanStream` (INSTREAM frames written with
+backpressure; nothing held whole or written to disk). Answers `200 { clean: true }` or the upload's 422 with `reasonCodes`
+(`throwIfSecurityRefused`) or 503 `ANTIVIRUS_UNAVAILABLE`. No retry (a stream cannot be replayed). Deadline 10 minutes; 60 s idle
+while sending; after the last byte only the deadline bounds clamd's silent scan. A disconnect aborts the clamd socket.
+`main.ts` mounts `applyBodyParsing`: this path skips the JSON parser and the request-body budget. Tests:
+`modules/files/__tests__/scan-stream.spec.ts` (real HTTP stack, fake clamd on a real socket),
+`common/utilities/__tests__/clamav-stream.utility.spec.ts`. Full contract: ADR-262, addendum Track F3.

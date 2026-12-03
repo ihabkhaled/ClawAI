@@ -24,6 +24,7 @@ import {
   highlightFrameArgs,
   highlightScanArgs,
   highlightSheetArgs,
+  highlightUploadFfprobeArgs,
 } from '../utilities/highlight-ffmpeg-args.utility';
 import { parseHighlightFfprobe } from '../utilities/highlight-ffprobe-parse.utility';
 import {
@@ -104,6 +105,24 @@ describe('media paths', () => {
     }
     expect(() => highlightRelativePath(ROOT, ROOT)).toThrow();
     expect(() => highlightRelativePath(ROOT, `${ROOT}-sibling/x`)).toThrow();
+  });
+});
+
+describe('ffprobe formats (attack review item 5)', () => {
+  const whitelist = (args: string[]): string => args[args.indexOf('-format_whitelist') + 1] ?? '';
+
+  it('a download is probed with the full list, an upload only with mp4/mov and matroska/webm', () => {
+    expect(whitelist(highlightFfprobeArgs('/v/a.mkv'))).toBe('mov,matroska,webm,mpegts,flv,wav');
+    expect(whitelist(highlightUploadFfprobeArgs('/v/a.bin'))).toBe('mov,matroska,webm');
+  });
+
+  it('the upload probe keeps the protocol whitelist and writes -i once, after both whitelists', () => {
+    const args = highlightUploadFfprobeArgs('/v/a.bin');
+    expect(args.filter((arg) => arg === '-i')).toHaveLength(1);
+    expect(args.indexOf('-protocol_whitelist')).toBeLessThan(args.indexOf('-i'));
+    expect(args.indexOf('-format_whitelist')).toBeLessThan(args.indexOf('-i'));
+    expect(args[args.indexOf('-protocol_whitelist') + 1]).toBe('file');
+    expect(args.at(-1)).toBe('/v/a.bin');
   });
 });
 

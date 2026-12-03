@@ -118,7 +118,7 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     limitSize: 'Files up to {size}.',
     selected: 'Selected file:',
     starting: 'Getting ready to receive your video…',
-    checking: 'Checking your video…',
+    checking: 'Checking the file for safety…',
     cancel: 'Cancel upload',
     retry: 'Try again',
     another: 'Choose another file',
@@ -454,6 +454,15 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     downloadScopeGranted:
       'Optional extra permission granted: download of your public YouTube videos (not used yet).',
     noAccounts: 'No channel is connected.',
+    pickerOpen: 'Pick one of my YouTube videos',
+    pickerTitle: 'Your YouTube videos',
+    pickerLoading: 'Loading your videos…',
+    pickerEmpty: 'No videos were found on your channel.',
+    pickerError: 'Your videos could not be loaded right now. Try again.',
+    pickerMore: 'Load more',
+    pickerStudio: 'Open in YouTube Studio',
+    pickerStudioHint:
+      'If YouTube blocks our server from reading a video, open it in YouTube Studio, download the original and use the upload tab.',
     callbackTitle: 'YouTube connection',
     callbackWorking: 'Connecting your channel…',
     callbackConnected: 'Connected to {channel}.',
@@ -478,6 +487,9 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     notMeasured: 'Not measured',
     youtubeInserts: 'YouTube uploads today',
     providerCost: 'Platform model cost today',
+    tabOverview: 'Overview and settings',
+    tabJobs: 'Jobs',
+    pageNumber: 'Page {page}',
     jobsTitle: 'All jobs',
     jobsEmpty: 'There are no jobs yet.',
     columnUser: 'User',
@@ -618,6 +630,8 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     youtubeSourceForbidden: 'Clips from a YouTube video are never uploaded.',
     youtubeSourceNotOwned:
       'This video is not on the YouTube channel you connected, so its clips cannot be uploaded there.',
+    youtubeOwnershipUnverified:
+      'We could not confirm that this video is on your connected YouTube channel. Please try again in a few minutes.',
     youtubeReconnect: 'Reconnect your YouTube channel and give upload access.',
     youtubeConnectFailed: 'The YouTube connection did not finish. Start it again.',
     youtubeNoChannel: 'This Google account has no YouTube channel.',
@@ -633,5 +647,10 @@ export const highlightsEn: HighlightsLocaleTranslation = {
       'Starting from an uploaded file is switched off right now. Use a video link.',
     dailyUploadLimit: 'You uploaded too many videos today. Try again tomorrow.',
     uploadFailed: 'The upload could not be sent. Try again.',
+    sourceScanLimit:
+      'This video is larger than the safety scan can check. Try a shorter or lower-quality version, or upload the file instead.',
+    uploadInfected: 'This file was blocked because it did not pass the safety scan.',
+    uploadScanUnavailable:
+      'We could not scan the file right now. Please try again in a few minutes.',
   },
 };

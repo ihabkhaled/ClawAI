@@ -20,4 +20,8 @@ export enum SpeechRefusal {
   UNREADABLE = 'UNREADABLE',
   NO_SPEECH = 'NO_SPEECH',
   TRANSCRIPTION_FAILED = 'TRANSCRIPTION_FAILED',
+  /** file-service's security pipeline refused the bytes (ADR-262): infected or blocked. */
+  SAFETY_BLOCKED = 'SAFETY_BLOCKED',
+  /** file-service's virus scanner could not be reached (ADR-262): transient, never cached. */
+  SCANNER_UNAVAILABLE = 'SCANNER_UNAVAILABLE',
 }

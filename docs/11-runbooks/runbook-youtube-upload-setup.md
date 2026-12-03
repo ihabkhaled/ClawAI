@@ -119,9 +119,16 @@ Needed to remove the warning and the 100-user limit. Not needed for your own tes
 
 **Clips of the user's own YouTube video (ADR-258).** A finished job made from a YouTube link offers "Upload all to YouTube"
 only when the user has a connected channel, and an upload is refused with `HIGHLIGHT_YOUTUBE_SOURCE_NOT_OWNED` unless
-YouTube (`videos.list`, quota 1, once per job and channel) names that channel as the video's owner. "Not available right
-now" on such a job means the check could not be made (YouTube error or quota); it is tried again, never allowed. Migration
+YouTube (`videos.list`, quota 1, once per job and channel) names that channel as the video's owner. "We could not confirm that
+this video is on your connected channel" (`HIGHLIGHT_YOUTUBE_OWNERSHIP_UNVERIFIED`, ADR-260) on such a job means the check could
+not be made (YouTube error or quota); it is tried again, never allowed. Migration
 `20261202170000` adds `highlight_jobs.source_channel_id`: deploy it with the live-service image, no data step.
+
+**Pick one of my YouTube videos and auto-upload at creation (ADR-260).** The wizard lists the connected channel's own uploads
+(`GET /highlights/youtube/videos`, about 3 Google quota units a page, only when the user opens the list; nothing is stored).
+A user with a connected channel can also tick "upload when ready" for a YouTube link; if the video turns out not to be on that
+channel nothing is uploaded and the job page says so. Migration `20261203110000` adds `highlight_jobs.auto_upload_note`
+(nullable): deploy it with the live-service image, no data step. Nothing to enter in the Google console.
 
 **Switch it off:** turn off **Use this app** or **Allow YouTube uploads**, or turn on **Emergency stop**. Waiting
 uploads are held, and fail when their job's download time ends (ADR-249). Users can still disconnect their channels

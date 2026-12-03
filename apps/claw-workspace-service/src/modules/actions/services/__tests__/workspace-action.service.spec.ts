@@ -11,6 +11,14 @@ import { EntityNotFoundException } from '../../../../common/errors/entity-not-fo
 import { WorkspaceActionStatus } from '../../../../common/enums/workspace-action-status.enum';
 import { WorkspacePermissionLevel } from '../../../../common/enums/workspace-permission-level.enum';
 import { ConnectorAccessService } from '../../../connector-access/services/connector-access.service';
+import { FileScanVerdict } from '../../../../common/enums/file-scan-verdict.enum';
+import { scanBytesInternal } from '../../../../common/utilities/file-scan-client.utility';
+import { resetDraftScanCache } from '../../../../common/utilities/outbound-upload-scan.utility';
+
+// The upload scan has its own spec; here it only decides whether an upload draft is stored.
+vi.mock('../../../../common/utilities/file-scan-client.utility', () => ({
+  scanBytesInternal: vi.fn(),
+}));
 
 const mockActionRepository = {
   create: vi.fn(),
@@ -78,6 +86,8 @@ describe('WorkspaceActionService', () => {
     service = module.get<WorkspaceActionService>(WorkspaceActionService);
     vi.clearAllMocks();
     mockAccessService.can.mockResolvedValue(true);
+    vi.mocked(scanBytesInternal).mockResolvedValue(FileScanVerdict.CLEAN);
+    resetDraftScanCache();
   });
 
   describe('createDraft', () => {
@@ -283,6 +293,77 @@ describe('WorkspaceActionService', () => {
         }),
       );
       await expect(service.approve('a1', 'u1')).rejects.toThrow(BusinessException);
+    });
+  });
+
+  describe('upload drafts are scanned before they are stored (rule 69)', () => {
+    const uploadDto = {
+      connectorId: 'c1',
+      actionType: 'UPLOAD_ONEDRIVE' as any,
+      payload: {
+        driveId: 'd1',
+        fileName: 'a.pdf',
+        contentBase64: Buffer.from('hello').toString('base64'),
+      },
+      expiresInHours: 24,
+    };
+
+    beforeEach(() => {
+      mockConnectorRepository.findById.mockResolvedValue(makeConnector());
+      mockActionRepository.create.mockResolvedValue({ id: 'a1' });
+      mockActionRepository.findById.mockResolvedValue(makeAction());
+    });
+
+    it('stores a clean upload draft unchanged', async () => {
+      const result = await service.createDraft('u1', uploadDto);
+
+      expect(result.id).toBe('a1');
+      expect(scanBytesInternal).toHaveBeenCalledTimes(1);
+      expect(mockActionRepository.create).toHaveBeenCalled();
+    });
+
+    it('does not store an infected upload draft and publishes nothing', async () => {
+      vi.mocked(scanBytesInternal).mockResolvedValue(FileScanVerdict.REJECTED);
+
+      await expect(service.createDraft('u1', uploadDto)).rejects.toMatchObject({
+        code: 'FILE_SECURITY_CHECK_FAILED',
+      });
+      expect(mockActionRepository.create).not.toHaveBeenCalled();
+      expect(mockRabbitMQ.publish).not.toHaveBeenCalled();
+    });
+
+    it('does not store an upload draft while the scanner is down', async () => {
+      vi.mocked(scanBytesInternal).mockResolvedValue(FileScanVerdict.UNAVAILABLE);
+
+      await expect(service.createDraft('u1', uploadDto)).rejects.toMatchObject({
+        code: 'ANTIVIRUS_UNAVAILABLE',
+      });
+      expect(mockActionRepository.create).not.toHaveBeenCalled();
+    });
+
+    it('scans nothing for a draft that carries no file', async () => {
+      await service.createDraft('u1', {
+        connectorId: 'c1',
+        actionType: 'CREATE_ISSUE' as any,
+        payload: { title: 'Bug' },
+        expiresInHours: 24,
+      });
+
+      expect(scanBytesInternal).not.toHaveBeenCalled();
+    });
+
+    it('scans an edited upload payload and keeps the old draft when it is refused', async () => {
+      mockActionRepository.findById.mockResolvedValue(
+        makeAction({ actionType: 'UPLOAD_SHAREPOINT', payload: { old: true } }),
+      );
+      vi.mocked(scanBytesInternal).mockResolvedValue(FileScanVerdict.REJECTED);
+
+      await expect(
+        service.editDraft('a1', 'u1', {
+          payload: { fileName: 'b.bin', contentBase64: Buffer.from('bad').toString('base64') },
+        }),
+      ).rejects.toMatchObject({ code: 'FILE_SECURITY_CHECK_FAILED' });
+      expect(mockActionRepository.update).not.toHaveBeenCalled();
     });
   });
 

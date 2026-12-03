@@ -807,10 +807,54 @@ error page with 200). Never render an `<img>` for an attachment without an
 a localized detail picked by CODE (`extractionErrorDetailKey`,
 `utilities/extraction-error.utility.ts`): the video
 `extractionMetadata.media.failureReason` → `mediaUi.attachmentState.failureDetail.*`,
-an archive `ZIP_…:` / `ARCHIVE_…:` prefix → `files.archive.rejected.*`, anything
+an archive `ZIP_…:` / `ARCHIVE_…:` prefix → `files.archive.rejected.*`, a PDF `PDF_EMPTY:` /
+`PDF_TEXT_NOT_STORED:` prefix → `failureDetail.pdfEmpty` / `pdfTextNotStored`, anything
 else → `failureDetail.generic`. A new backend code needs a map entry in
 `constants/extraction-error.constants.ts` plus the key in all 13 locales of
 `media-ui-translations.ts` and `i18n.types.ts`.
+
+## A refused upload says why, in the reader's language (2026-12-03)
+
+`fileUploadErrorKey` (`utilities/file-upload-error.utility.ts`, constants in `constants/file-upload-error.constants.ts`) turns
+what file-service (and plugin-service, workspace-service) answer into one key: `ANTIVIRUS_UNAVAILABLE` (503) →
+`files.antivirusUnavailable` (try again); `INVALID_MIME_TYPE` → `mediaUi.uploadRefusal.unsupportedType`;
+`FILE_SECURITY_CHECK_FAILED` (422) → by the body's `reasonCodes` (ADR-262; `ApiClientError.reasonCodes`, kept on a 4xx and on
+the 503, strings only): `antivirus_scan` → `infected`, `magic_bytes` / `dangerous_extension` / `double_extension_attack` →
+`unsupportedType`, `antivirus_unavailable` and `antivirus_unexpected_response` (a scanner reply that was neither OK nor
+FOUND) → the try-again key, anything else → `rejected`; a scanner outcome wins over `magic_bytes` in a mixed list. The code
+`antivirus_scan` is its name only (no reply), so only an older backend's scan with no verdict (`antivirus_scan:
+unexpected_response` in the message) is still told apart by searching the message. An older backend sends no `reasonCodes`: the whole decision then
+reads the same stable names out of the message. The message is never shown (it can carry a signature name). The chunked
+upload codes `CHUNKED_UPLOAD_EXCEEDS_DECLARED_SIZE` (413) and `CHUNKED_UPLOAD_TOO_MANY_SESSIONS` (429) map to
+`mediaUi.uploadRefusal.chunkedExceedsDeclaredSize` / `chunkedTooManySessions` (composer, Files page, mask editor through
+`resolveApiErrorMessage`); `SCAN_PAYLOAD_TOO_LARGE` is internal and not mapped.
+`resolveApiErrorMessage` calls it, so the composer chip, Files page toast and mask editor are covered; the feedback
+attachments hook and `pluginImportErrorKey` call it directly; a failed workspace upload action's `errorMessage`
+(`FILE_SECURITY_CHECK_FAILED: ...` / `ANTIVIRUS_UNAVAILABLE (503): ...`) goes through `localizeUploadErrorText` in
+`WorkspaceActionRow`. Highlight keeps its own `HIGHLIGHT_UPLOAD_*` codes. Copy lives in `media-ui-translations.ts`
+(`mediaUi.uploadRefusal.*`, 13 locales, never a host or a signature). A new upload surface routes its error through
+`resolveApiErrorMessage` or this function and never prints `error.message`.
+
+Review fixes (2026-12-03, `2026-12-03-frontend-review-fixes.md`):
+
+- **Upload surfaces never show server text.** `resolveApiErrorMessage(error, t, fallback, { uploadSurface: true })` reads a
+  4xx it has no sentence for as `fallback` (the composer chip and its toast pass it with `files.fileUploadFailed`);
+  `localizeUploadErrorText(text, t, true)` does the same for a stored text that starts with an unmapped code, and
+  `WorkspaceActionRow` passes `true` for `WORKSPACE_UPLOAD_ACTION_TYPES` (Drive, OneDrive, SharePoint uploads) only. Other
+  callers of both functions are unchanged. `classifyUploadError` sets the chip state `Unsupported` for 415 and for any refusal
+  the shared mapper reads as `unsupportedType` (400 `INVALID_MIME_TYPE`, a 422 magic-bytes / extension refusal), so the state
+  word matches the sentence.
+- **Chunked upload.** `use-chunked-upload` no longer retries a chunk the server refused with a 4xx other than 408 and 429
+  (`isFinalChunkFailure`, `CHUNK_RETRYABLE_CLIENT_STATUSES`): the user sees a 413 at once, not after 4 attempts and the
+  backoff. That 4xx (and a refused completing call) also DELETEs the server session and forgets it, so a refused upload does
+  not hold one of the few open sessions for 24 h and the "Finish or cancel one" sentence stays true; a flaky network keeps the
+  session and the next call for the same file resumes it.
+- **Plugin import** lists no `FILE_SECURITY_CHECK_FAILED` / `ANTIVIRUS_UNAVAILABLE` entry any more: they fall through to the
+  shared mapper, so a plugin archive can say infected, unsupported or try again.
+- **`/agent/pair?code=`** shows only a code shaped `ABCD-EFGH` (`normalizeDeviceUserCode`, the agent-service pattern, trimmed
+  and upper-cased); anything else is the expired state, and the code element breaks long words.
+- **`MemoryCard`'s switch** is named `memory.enabled` and `aria-describedby` points at the memory text, whose id comes from
+  `useId` (two cards of one memory never collide).
 
 ## Inpainting mask editor (2026-09-29)
 
@@ -1486,8 +1530,15 @@ Details: `docs/05-frontend/mixed-direction-text.md`.
 - Choosing saved files in the library sends their ids only; nothing is re-uploaded or downloaded.
 - The text viewer uses `GET /files/:id/chunks` (`useFileChunks`) and shows a "first part" note when cut.
 - Only archive expansion makes a file an archive (`fileEntryCount`), not any stored details.
-- Every upload goes through `useChunkedUpload` (chat and Files page). Never send a user's file as one
-  base64 request: at phone speed it outlives the 30 s client timeout.
+- Every upload goes through `useChunkedUpload` (chat and Files page): a file input calls `ingestFiles` or the hook, never a
+  route of its own. Two small single-shot base64 calls to `POST /files/upload` exist on purpose, the mask editor PNG
+  (`useMaskEditorDialog`) and the feedback attachments (`useFeedbackAttachments`); both end in the same server scan (the feedback ones are capped by
+  `FEEDBACK_MAX_ATTACHMENT_BYTES`). Do not add a third, and never send a user's file as one base64 request: at phone speed it outlives the 30 s
+  client timeout. The Highlight upload tab (`/highlights/uploads*`), the plugin import form (`/plugins/imports/preview/upload`)
+  and the Live tab audio are the other byte-taking inputs. Every byte a user hands us is scanned server-side before it is
+  used ([rules/73](../../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md), the table in
+  [`context/upload-entry-points.md`](../../context/upload-entry-points.md), the steps in
+  [`skills/add-an-upload-path.md`](../../skills/add-an-upload-path.md)); the UI only shows the refusal, it never decides.
 
 ## Long text is read in one pass (2026-11-29)
 
@@ -1528,6 +1579,8 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
 
 - Routes: `/highlights`, `/highlights/new`, `/highlights/[jobId]`, `/highlights/youtube/callback`, `/admin/highlights`.
   Wire types and enums come from `@claw/shared-types`; never redeclare them. API: `repositories/highlights/*`.
+- `/admin/highlights` has two tabs (Overview and settings, Jobs). The Jobs tab shows ONE page (10/20/50) with Previous/Next,
+  reads nothing until it is open, and pages by cursor: never go back to "load more" that grows the DOM.
 - Gates: `useFeatureAccess(HIGHLIGHTS)` (see "Product-feature access" below); the create form also needs
   `planAllowed`. Own jobs, downloads and deletes stay visible when new work is blocked. No route permission: the
   admin entry never depends on the switch.
@@ -1550,6 +1603,19 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
   cards carry one line per plan (`PlanHighlightLine`, matched by slug, none without data). Words live in the
   `highlightPlans` namespace (`lib/i18n/locales/highlight-plans/`), never in `highlights/*.ts`; figures go through
   `utilities/highlight-plan-limits.utility.ts` (`Intl` numbers and units, `pluralText`), never `'{n} minutes'`.
+- **Own YouTube videos (ADR-260).** Step 1 shows `HighlightOwnVideoPicker` ("Pick one of my YouTube videos") only when
+  `wizard.youtube.accounts` (ACTIVE channels; the page reads them on step 1 too) is not empty. `useHighlightOwnVideoPicker`
+  lists `GET /highlights/youtube/videos` by cursor only while open (`gcTime: 0`: nothing kept in the browser either);
+  a row (`HighlightOwnVideoRow`) is the title and length as text (no remote image, never a thumbnail) plus an "Open in
+  YouTube Studio" link (`highlightYoutubeStudioUrl`, new tab, `noopener`) for downloading the original when YouTube blocks
+  our server. Choosing a row calls `useHighlightSourceStep.pickVideo(watchUrl)`: it fills the link field, returns to the
+  link tab and runs the SAME probe as Check, so "Upload the file instead" still applies. Ids become addresses only through
+  `highlightYoutubeWatchUrl` (pattern-checked). A list failure about the channel (`REAUTH_REQUIRED`, `ACCOUNT_NOT_FOUND`,
+  `HIGHLIGHT_PICKER_CHANNEL_ERROR_CODES`) uses the reconnect sentence; any other says `highlights.youtube.pickerError`.
+  Step 4's auto-upload checkbox needs no special case: the probe answers `AVAILABLE` for a YouTube link with a connected
+  channel. On the finished job `HighlightAutoUploadNote` shows the existing message of `job.autoUploadNote` (an error
+  code the server kept when nothing was uploaded because the video is not on the channel). An unanswered ownership check
+  is `HIGHLIGHT_YOUTUBE_OWNERSHIP_UNVERIFIED` -> `highlights.errors.youtubeOwnershipUnverified`.
 - The YouTube callback exchange is a `useQuery` on purpose: it is sent once in Strict Mode and its result is not lost.
 - `HIGHLIGHT_YOUTUBE_CONSENT_VERSION` comes from `@claw/shared-types` (live-service refuses any other version).
 - Policy switches added after version 1 (`wordTimingEnabled`, ADR-247) are optional: an absent one shows as ON and is
@@ -1679,7 +1745,7 @@ in USD and sent as micro-USD; an unreadable box refuses the save instead of savi
 `lib/i18n/locales/research-governance/`.
 
 ADR-251 adds the speech-to-text switch (depth card) and each plan's media minutes. Both are hidden when the service
-does not send them. `Switch` forwards only `aria-label`: name a switch with it, never `aria-labelledby`.
+does not send them. `Switch` forwards `aria-label`, `aria-labelledby` and `aria-describedby` (2026-12-03: it used to drop the last two, which left the level-5 switch unnamed): name a switch with `aria-label` when the words are a translation key, with `aria-labelledby` when a visible text already says it, as the memory card does.
 
 ## A model row says who sees images (2026-12-01)
 
@@ -1762,3 +1828,31 @@ what Disconnect removes. Say only that, never how the service runs, and never th
 literals `YouTube API Services`, `youtube.readonly`, `youtube.upload` and `30` in every language and the three Google links
 as real anchors (`PublicLaunchSectionExtras`, rel noopener); `public-launch-youtube-privacy-section.test.ts` guards them.
 Doc: `docs/05-frontend/seo-content-architecture.md`.
+
+## Dead links, the research runs list and the bare CTA buttons (2026-12-03)
+
+- `app/__tests__/internal-links-resolve.test.ts` fails on any `ROUTES` entry, literal link or service-built URL that names
+  no `page.tsx`. A new link to a page that is not built yet fails the build, which is the point. `/agent/pair?code=` (the
+  device-code verification link agent-service sends) is a page now: it shares `ConnectDeviceView` with `/agent/connect`.
+  Doc: `docs/05-frontend/routing-and-pages.md` section 8.
+- `/research/runs` held 30 runs of up to 40 evidence items with ~6 KB snippets: 2.4 MB of text in the DOM, 22 s of main-thread
+  blocking on a phone at 4x CPU. `EvidenceViewer` takes `maxSnippetChars` and the list page passes
+  `RESEARCH_RUN_SNIPPET_PREVIEW_CHARS` (600); the single-result callers (chat run details, deep research) still show the whole
+  snippet. After: 7 s and 0.35 MB. 2026-12-03: research-service now cuts the LIST's snippets to 600 chars
+  (`snippetTruncated` on a cut item; the detail route and every other caller keep the whole text), and
+  `useResearchRuns` polls (`QUERY_POLL_LIVE_MS`) only while the list holds a `RUNNING` run younger than
+  `RESEARCH_RUN_POLL_MAX_AGE_MS` (10 min, so an orphaned row never polls forever); otherwise `refetchInterval` is
+  `false` and window focus or reopening the page refetches (`hasActiveResearchRun`, `use-research-runs.test.tsx`). A failed
+  load is retried at the same beat, at most `QUERY_POLL_ERROR_MAX_ATTEMPTS` (6) times, then waits for focus.
+- `editorial-comparison__cta-secondary` is ink on paper bare and paper on ink inside `__cta` (it was paper on paper bare, so
+  invisible). Test: `editorial-cta-buttons-contrast.test.ts`. Doc: `docs/05-frontend/styling-guide.md` section 10.
+- Browser proof (local stack, throw-away accounts): `tests/e2e/internal-links-crawl.spec.ts`, `tests/e2e/research-live-a11y.spec.ts`.
+
+## A file's own type never decides what "View" renders (2026-12-03)
+
+A `blob:` URL is our origin, so a file opened in a tab through one runs as the app if it is typed `image/svg+xml` or `text/html`.
+`useAuthenticatedFileBlob(path, autoLoad, safePreviewType)` retypes the blob with `toSafePreviewBlob`
+(`utilities/safe-preview-blob.utility.ts`: png, jpeg, gif, webp and PDF kept, text-like to `text/plain`, everything else to
+`application/octet-stream`) and `useAttachmentFilePreview` (the View and Download of a PDF, text or generic attachment) always asks
+for it. Players and `<img>` callers leave it off. Any NEW code that opens a blob in a tab must retype it the same way
+(`use-file-viewer.ts` / `workspace-object-content.repository.ts` do not yet: reported, not changed). Doc: ADR-262 addendum.

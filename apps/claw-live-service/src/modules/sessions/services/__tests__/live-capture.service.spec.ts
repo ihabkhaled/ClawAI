@@ -2,6 +2,8 @@ import { HttpStatus } from '@nestjs/common';
 
 import { LiveCapability, LiveSessionState } from '../../../../generated/prisma';
 import { pcmToWav } from '../../../processing/utilities/wav.utility';
+import { LiveScanRefusalReason } from '../../../file-scan/enums/live-scan-refusal-reason.enum';
+import { LiveScanRefusalError } from '../../../file-scan/errors/live-scan-refusal.error';
 import { LiveCaptureService } from '../live-capture.service';
 
 const target = {
@@ -22,12 +24,82 @@ function setup() {
     enqueue: vi.fn().mockResolvedValue(undefined),
   };
   const access = { requireRunning: vi.fn().mockResolvedValue(undefined) };
+  // The scan itself is proven over HTTP in live-capture-scan.spec.ts; here the guard is a clean fake.
+  const guard = { assertWav: vi.fn().mockResolvedValue(undefined) };
   return {
-    service: new LiveCaptureService(targets as never, capture as never, access as never),
+    service: new LiveCaptureService(
+      targets as never,
+      capture as never,
+      access as never,
+      guard as never,
+    ),
     targets,
     capture,
+    guard,
   };
 }
+
+describe('LiveCaptureService: the safety scan (G6)', () => {
+  it('scans the chunk after every other check and before it is queued', async () => {
+    const { service, capture, guard } = setup();
+    const order: string[] = [];
+    guard.assertWav.mockImplementation(() => {
+      order.push('scan');
+      return Promise.resolve();
+    });
+    capture.enqueue.mockImplementation(() => {
+      order.push('queue');
+      return Promise.resolve();
+    });
+    await service.ingest('sess1', 'u1', wav, String(Date.now() - 6000));
+    expect(order).toEqual(['scan', 'queue']);
+    expect(guard.assertWav).toHaveBeenCalledWith(wav);
+  });
+
+  it('422 invalid audio (no signature, no reason) when the scan refuses it, and nothing is queued', async () => {
+    const { service, capture, guard } = setup();
+    guard.assertWav.mockRejectedValue(new LiveScanRefusalError(LiveScanRefusalReason.REJECTED));
+    await expect(
+      service.ingest('sess1', 'u1', wav, String(Date.now() - 6000)),
+    ).rejects.toMatchObject({
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      response: { message: 'Invalid audio chunk', errorCode: 'LIVE_CAPTURE_AUDIO_INVALID' },
+    });
+    expect(capture.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('503 with its own code when the scan gave no verdict, and nothing is queued', async () => {
+    const { service, capture, guard } = setup();
+    guard.assertWav.mockRejectedValue(new LiveScanRefusalError(LiveScanRefusalReason.UNAVAILABLE));
+    await expect(
+      service.ingest('sess1', 'u1', wav, String(Date.now() - 6000)),
+    ).rejects.toMatchObject({
+      status: HttpStatus.SERVICE_UNAVAILABLE,
+      response: expect.objectContaining({ errorCode: 'LIVE_CAPTURE_SCAN_UNAVAILABLE' }),
+    });
+    expect(capture.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('an error that is not a refusal is not turned into a pass or a 422', async () => {
+    const { service, capture, guard } = setup();
+    guard.assertWav.mockRejectedValue(new Error('boom'));
+    await expect(service.ingest('sess1', 'u1', wav, String(Date.now() - 6000))).rejects.toThrow(
+      'boom',
+    );
+    expect(capture.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('never scans a chunk that failed an earlier check', async () => {
+    const { service, capture, guard } = setup();
+    capture.claimRateSlot.mockResolvedValue(false);
+    await expect(service.ingest('sess1', 'u1', wav, String(Date.now()))).rejects.toBeDefined();
+    capture.claimRateSlot.mockResolvedValue(true);
+    await expect(
+      service.ingest('sess1', 'u1', Buffer.from('not a wav'), String(Date.now())),
+    ).rejects.toBeDefined();
+    expect(guard.assertWav).not.toHaveBeenCalled();
+  });
+});
 
 describe('LiveCaptureService', () => {
   it('queues a valid chunk with media time start..start+duration and answers accepted', async () => {

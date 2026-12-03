@@ -1,14 +1,22 @@
+import { FileScanVerdict } from '../../../../common/enums/file-scan-verdict.enum';
 import { ImportErrorCode } from '../../../../common/enums/import-error-code.enum';
 import { ImportSourceKind } from '../../../../common/enums/import-source-kind.enum';
 import { buildZip } from '../../__tests__/archive-builders';
 import { file, iHaveHeadacheLayout } from '../../__tests__/plugin-fixtures';
 import { ImportInstallOutcome } from '../../../../common/enums/import-install-outcome.enum';
+import { ImportScanManager } from '../../managers/import-scan.manager';
 import { type DraftRecord } from '../../types/plugin-import.types';
+import * as archiveReader from '../../utilities/read-archive.utility';
 import { PluginImportService } from '../plugin-import.service';
+
+vi.mock('../../utilities/read-archive.utility', async (importOriginal) => {
+  const original = await importOriginal<typeof archiveReader>();
+  return { ...original, readArchive: vi.fn(original.readArchive) };
+});
 
 const SHA = 'b'.repeat(40);
 
-function build(overrides: { fetched?: unknown } = {}) {
+function build(overrides: { fetched?: unknown; verdict?: FileScanVerdict } = {}) {
   const github = {
     fetch: vi
       .fn()
@@ -45,8 +53,14 @@ function build(overrides: { fetched?: unknown } = {}) {
     remove: vi.fn(),
   };
   const planGate = { resolveInstallCap: vi.fn().mockResolvedValue(null) };
-  const service = new PluginImportService(github as never, repository as never, planGate as never);
-  return { service, github, repository, planGate };
+  const scanner = { scan: vi.fn().mockResolvedValue(overrides.verdict ?? FileScanVerdict.CLEAN) };
+  const service = new PluginImportService(
+    github as never,
+    repository as never,
+    planGate as never,
+    new ImportScanManager(scanner as never),
+  );
+  return { service, github, repository, planGate, scanner };
 }
 
 describe('plugin import service', () => {
@@ -198,7 +212,9 @@ describe('plugin import service', () => {
   });
 
   it('turns a parser crash into a coded refusal instead of a bare 500', async () => {
-    const { service } = build({ fetched: { files: null, commitSha: SHA, ref: 'main' } });
+    const { service } = build({
+      fetched: { files: [{ path: null, content: Buffer.from('x') }], commitSha: SHA, ref: 'main' },
+    });
 
     await expect(service.previewGithub('user-1', 'owner/repo')).rejects.toMatchObject({
       importCode: ImportErrorCode.PARSE_FAILED,
@@ -219,6 +235,102 @@ describe('plugin import service', () => {
       service.confirm('user-1', 'draft-1', preview.draft.checksum),
     ).rejects.toMatchObject({
       importCode: code,
+    });
+  });
+  describe('every byte is scanned before it is read (rule 69)', () => {
+    const readArchive = vi.mocked(archiveReader.readArchive);
+    const hostile = () => ({
+      buffer: buildZip(iHaveHeadacheLayout().map((f) => ({ name: f.path, data: f.content }))),
+      originalname: 'headache.zip',
+    });
+
+    beforeEach(() => {
+      readArchive.mockClear();
+    });
+
+    it('scans the raw uploaded archive and lets a clean one through unchanged', async () => {
+      const { service, scanner } = build();
+      const upload = hostile();
+
+      const result = await service.previewUpload('user-1', upload);
+
+      expect(result.kind).toBe('PLUGIN');
+      expect(scanner.scan).toHaveBeenCalledTimes(1);
+      expect(scanner.scan).toHaveBeenCalledWith(
+        expect.objectContaining({ mimeType: 'application/zip', content: upload.buffer }),
+      );
+    });
+
+    it('refuses an infected upload: nothing is extracted and no draft is stored', async () => {
+      const { service, repository } = build({ verdict: FileScanVerdict.REJECTED });
+
+      await expect(service.previewUpload('user-1', hostile())).rejects.toMatchObject({
+        importCode: ImportErrorCode.SCAN_REJECTED,
+      });
+      expect(readArchive).not.toHaveBeenCalled();
+      expect(repository.createDraft).not.toHaveBeenCalled();
+    });
+
+    it('refuses with the 503 outage code when the scanner is down: nothing is extracted', async () => {
+      const { service, repository } = build({ verdict: FileScanVerdict.UNAVAILABLE });
+
+      await expect(service.previewUpload('user-1', hostile())).rejects.toMatchObject({
+        importCode: ImportErrorCode.SCAN_UNAVAILABLE,
+        status: 503,
+      });
+      expect(readArchive).not.toHaveBeenCalled();
+      expect(repository.createDraft).not.toHaveBeenCalled();
+    });
+
+    it('scans an upload the plan gate allows, and does not scan one the plan refuses', async () => {
+      const { service, planGate, scanner } = build();
+      planGate.resolveInstallCap.mockRejectedValue(new Error('plan disabled'));
+
+      await expect(service.previewUpload('user-1', hostile())).rejects.toThrow('plan disabled');
+      expect(scanner.scan).not.toHaveBeenCalled();
+    });
+
+    it.each([FileScanVerdict.REJECTED, FileScanVerdict.UNAVAILABLE])(
+      'scans what GitHub returned before parsing it: %s stores no draft',
+      async (verdict) => {
+        const { service, repository, scanner } = build({ verdict });
+
+        await expect(service.previewGithub('user-1', 'owner/repo')).rejects.toBeInstanceOf(Error);
+        expect(scanner.scan).toHaveBeenCalled();
+        expect(repository.createDraft).not.toHaveBeenCalled();
+      },
+    );
+
+    it('refuses an empty upload as an empty upload (not as an outage) and never calls the scanner', async () => {
+      const { service, scanner } = build({ verdict: FileScanVerdict.UNAVAILABLE });
+
+      await expect(
+        service.previewUpload('user-1', { buffer: Buffer.alloc(0), originalname: 'a.zip' }),
+      ).rejects.toMatchObject({ importCode: ImportErrorCode.UPLOAD_MISSING });
+      expect(scanner.scan).not.toHaveBeenCalled();
+    });
+
+    it('imports a repository that holds one empty file: only the real files are scanned', async () => {
+      const fetched = {
+        files: [...iHaveHeadacheLayout(), { path: 'agents/empty.md', content: Buffer.alloc(0) }],
+        commitSha: SHA,
+        ref: 'main',
+      };
+      const { service, scanner } = build({ fetched });
+
+      const result = await service.previewGithub('user-1', 'owner/repo');
+
+      expect(result.kind).toBe('PLUGIN');
+      expect(scanner.scan).toHaveBeenCalledTimes(iHaveHeadacheLayout().length);
+    });
+
+    it('lets a clean GitHub source through unchanged', async () => {
+      const { service, scanner } = build();
+
+      const result = await service.previewGithub('user-1', 'owner/repo');
+
+      expect(result.kind).toBe('PLUGIN');
+      expect(scanner.scan).toHaveBeenCalledTimes(iHaveHeadacheLayout().length);
     });
   });
 });

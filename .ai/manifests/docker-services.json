@@ -146,6 +146,13 @@
     },
     {
       "files": [
+        "docker/docker-compose.dev.services.yml",
+        "docker/docker-compose.prod.services.yml"
+      ],
+      "name": "highlight-clamav"
+    },
+    {
+      "files": [
         "docker/docker-compose.prod.services.yml"
       ],
       "name": "highlight-db-relay"

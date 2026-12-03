@@ -578,7 +578,10 @@ services:
     labels:
       claw.service: clamav
     logging: *claw-logging
-    image: clamav/clamav-debian:stable
+    # Pinned by version and digest, the same image as highlight-clamav (a floating tag moves between two pulls:
+    # production ran 1.5.3 while the registry's stable was 1.5.5). Bump both together;
+    # tools/__tests__/clamav-fileservice-config.test.mjs fails when they differ.
+    image: clamav/clamav-debian:1.5.5@sha256:5d5e5c417136d53eb326985c8cb7b39427e8cd70f1d8d1ab039622d80322e7cf
     container_name: claw-clamav
     restart: unless-stopped
     # When the host runs short of memory the kernel OOM killer picks the
@@ -592,6 +595,9 @@ services:
       - '${CLAMAV_PORT:-3310}:3310'
     volumes:
       - clamav-data:/var/lib/clamav
+      # The scan limits (infra/clamav-fileservice/clamd.conf, ADR-262). A DIRECTORY, never the single file: a file mount
+      # keeps its old inode when git replaces the file (docs/11-runbooks/runbook-nginx-stale-config.md).
+      - ../infra/clamav-fileservice:/etc/claw-clamd:ro
     environment:
       - CLAMAV_NO_FRESHCLAMD=false
     # The image's /init ends in `exec tail -f /dev/null`, so when the kernel
@@ -602,6 +608,9 @@ services:
     entrypoint: ['/bin/sh', '-c']
     command:
       - |
+        # Without this config clamd answers "OK" for an archive member it skipped (limits above), so a missing or
+        # unreadable file stops the container instead of starting clamd with the image's defaults.
+        cp /etc/claw-clamd/clamd.conf /etc/clamav/clamd.conf || exit 1
         trap 'kill "$$init_pid" 2>/dev/null; exit 0' TERM INT
         /init &
         init_pid=$$!

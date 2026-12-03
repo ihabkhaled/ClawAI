@@ -49,6 +49,8 @@ export class HighlightChatGenerateClient {
     const base = AppConfig.get().CHAT_SERVICE_URL;
     const url = `${base}${HIGHLIGHT_CHAT_GENERATE_PATH}`;
     assertSafeRequestUrl(url, declaredHost(base));
+    // A job stopped while this pick was being prepared: nothing is sent, so nobody was billed.
+    if (request.signal.aborted) return { kind: HighlightChatOutcomeKind.NOT_SENT };
     try {
       const response = await fetch(url, {
         method: 'POST',

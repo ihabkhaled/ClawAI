@@ -1,5 +1,6 @@
 // Disk arithmetic: size estimates, per-job reservations and admission. Pure.
 
+import { HIGHLIGHT_CLAMD_MAX_STREAM_BYTES } from '../../contracts/constants/highlight-policy.constants';
 import {
   HIGHLIGHT_ESTIMATE_MARGIN_PERCENT,
   HIGHLIGHT_FALLBACK_BYTES_PER_SECOND,
@@ -15,6 +16,17 @@ import type {
 
 function larger(first: bigint, second: bigint): bigint {
   return first > second ? first : second;
+}
+
+/**
+ * The most a link download may be (audit gap G3): the policy's cap, and never more than ClamAV can scan in one
+ * stream (2 GiB minus 3, ADR-259). A bigger file could only be refused after it was downloaded, so the download
+ * itself (yt-dlp's size cap, the wire cap, the watchdog) stops at this figure.
+ */
+export function highlightLinkSourceMaxBytes(policyMaxBytes: number): bigint {
+  const scannable = BigInt(HIGHLIGHT_CLAMD_MAX_STREAM_BYTES);
+  const allowed = BigInt(policyMaxBytes);
+  return allowed < scannable ? allowed : scannable;
 }
 
 /** The source size to plan for: the site's figure (or a high-rate guess) plus the margin. */

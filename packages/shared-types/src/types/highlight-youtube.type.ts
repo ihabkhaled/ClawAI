@@ -20,6 +20,21 @@ export type HighlightYoutubeAccountsResponse = {
   items: HighlightYoutubeAccountView[];
 };
 
+/** One video of the connected channel's own uploads, as the picker lists it (ADR-260). Never stored. */
+export type HighlightYoutubeVideoView = {
+  videoId: string;
+  title: string;
+  /** Length in whole seconds; null when YouTube names none (a live stream, a premiere). */
+  durationSeconds: number | null;
+};
+
+/** `GET /highlights/youtube/videos?accountId&cursor`: one page (at most 25) of the channel's own uploads. */
+export type HighlightYoutubeVideosResponse = {
+  items: HighlightYoutubeVideoView[];
+  /** Pass it back as `cursor` for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+
 /** `POST /highlights/youtube/oauth/start` */
 export type HighlightYoutubeOauthStartRequest = {
   /** Version of the consent text the user accepted. */

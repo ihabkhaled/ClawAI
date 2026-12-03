@@ -99,4 +99,40 @@ describe('useAuthenticatedFileBlob', () => {
     expect(result.current.blobUrl).toBeNull();
     expect(result.current.isLoading).toBe(false);
   });
+
+  // G4: a blob: URL is our origin, so a file's own type must not decide what it renders as.
+  it('with safePreviewType, a hostile SVG or HTML blob is retyped before its URL is made', async () => {
+    const createObjectURL = vi.fn(() => 'blob:safe');
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL: vi.fn() });
+    const hostile = new Blob(['<svg onload=alert(1)>'], { type: 'image/svg+xml' });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, blob: async () => hostile }));
+
+    const { result } = renderHook(() =>
+      useAuthenticatedFileBlob('/api/v1/files/download/f1', false, true),
+    );
+    await act(async () => {
+      result.current.load();
+    });
+
+    await waitFor(() => expect(result.current.blobUrl).toBe('blob:safe'));
+    const made = (createObjectURL.mock.calls[0] as unknown as [Blob])[0];
+    expect(made.type).toBe('application/octet-stream');
+    expect(result.current.blob?.type).toBe('application/octet-stream');
+  });
+
+  it('keeps a PDF a PDF with safePreviewType, and leaves every other caller untouched', async () => {
+    const createObjectURL = vi.fn(() => 'blob:pdf');
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL: vi.fn() });
+    const pdf = new Blob(['%PDF'], { type: 'application/pdf' });
+    const audio = new Blob(['x'], { type: 'audio/webm' });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({ ok: true, blob: async () => pdf }));
+    const first = renderHook(() =>
+      useAuthenticatedFileBlob('/api/v1/files/download/f1', true, true),
+    );
+    await waitFor(() => expect(first.result.current.blob?.type).toBe('application/pdf'));
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({ ok: true, blob: async () => audio }));
+    const second = renderHook(() => useAuthenticatedFileBlob('/api/v1/files/download/f2', true));
+    await waitFor(() => expect(second.result.current.blob).toBe(audio));
+  });
 });

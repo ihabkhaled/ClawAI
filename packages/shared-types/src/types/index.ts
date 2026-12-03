@@ -252,6 +252,8 @@ export type {
   HighlightYoutubeOauthCompleteRequest,
   HighlightYoutubeOauthStartRequest,
   HighlightYoutubeOauthStartResponse,
+  HighlightYoutubeVideosResponse,
+  HighlightYoutubeVideoView,
 } from './highlight-youtube.type';
 export type {
   HighlightCategoryPackView,

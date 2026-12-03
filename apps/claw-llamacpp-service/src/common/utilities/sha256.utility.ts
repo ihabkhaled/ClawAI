@@ -1,6 +1,7 @@
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import { Logger } from '@nestjs/common';
+import { SHA256_HEX_PATTERN, SHA256_ZERO_PLACEHOLDER } from '../constants/sha256.constants';
 
 const logger = new Logger('Sha256');
 
@@ -25,4 +26,11 @@ export async function computeSha256(filePath: string): Promise<string> {
 export async function verifySha256(filePath: string, expectedHex: string): Promise<boolean> {
   const actual = await computeSha256(filePath);
   return actual.toLowerCase() === expectedHex.toLowerCase();
+}
+
+/** True only for a real digest: 64 hex characters that are not the all-zero placeholder. */
+export function isPinnedSha256(value: unknown): value is string {
+  return (
+    typeof value === 'string' && SHA256_HEX_PATTERN.test(value) && value !== SHA256_ZERO_PLACEHOLDER
+  );
 }

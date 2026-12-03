@@ -139,3 +139,7 @@ export const HIGHLIGHT_POLICY_ORDER_RULES: ReadonlyArray<HighlightPolicyOrderRul
   { field: 'minVisionModels', other: 'minPickedModels', mustBeAtLeast: false },
   { field: 'minJudgeModels', other: 'minPickedModels', mustBeAtLeast: false },
 ];
+
+/** Rows per page of the admin job list. The server caps a page at 50, so 50 is the top on purpose. */
+export const HIGHLIGHT_ADMIN_JOB_PAGE_SIZES: readonly number[] = [10, 20, 50];
+export const HIGHLIGHT_ADMIN_JOB_DEFAULT_PAGE_SIZE = 20;

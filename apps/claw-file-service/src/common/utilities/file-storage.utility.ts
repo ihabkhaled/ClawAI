@@ -1,12 +1,23 @@
 import * as fs from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
 import { type Readable, type Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { Logger } from '@nestjs/common';
 import { AppConfig } from '../../app/config/app.config';
+import { STORED_NAME_TAIL_MAX_CHARS } from '../../modules/files/constants/ooxml.constants';
 import { type StoredFileStream } from '../types/stored-file.types';
 
 const logger = new Logger('FileStorageUtility');
+
+/**
+ * The on-disk name for an upload: clock, a random id, then the (sanitised) file name's tail. The clock alone
+ * collided when two uploads shared a millisecond and a sanitised name, and the second overwrote the first while
+ * both rows pointed at one file. The id makes every stored name unique; the name part is only for humans.
+ */
+export function uniqueStoredName(safeName: string, prefix = ''): string {
+  return `${prefix}${String(Date.now())}-${randomUUID()}-${safeName.slice(-STORED_NAME_TAIL_MAX_CHARS)}`;
+}
 
 function sanitizeFilename(filename: string): string {
   logger.debug(`sanitizeFilename: sanitizing "${filename}"`);

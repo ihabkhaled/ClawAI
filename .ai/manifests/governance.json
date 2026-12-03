@@ -1,7 +1,7 @@
 {
   "aiEntrypoints": [
     {
-      "bytes": 11605,
+      "bytes": 12469,
       "file": "CLAUDE.md"
     },
     {
@@ -13,7 +13,7 @@
       "file": "cursor.md"
     },
     {
-      "bytes": 6106,
+      "bytes": 6107,
       "file": "AGENTS.md"
     },
     {
@@ -62,7 +62,7 @@
       "file": "rules/00-master-rules.md"
     },
     {
-      "bytes": 8861,
+      "bytes": 9566,
       "file": "rules/00-non-negotiable-rules.md"
     },
     {
@@ -126,7 +126,7 @@
       "file": "rules/08-backend-managers-and-use-cases.md"
     },
     {
-      "bytes": 9153,
+      "bytes": 9504,
       "file": "rules/08-security-rules.md"
     },
     {
@@ -182,7 +182,7 @@
       "file": "rules/20-i18n-and-user-facing-messages.md"
     },
     {
-      "bytes": 5815,
+      "bytes": 6066,
       "file": "rules/21-security-and-secrets.md"
     },
     {
@@ -390,13 +390,17 @@
       "file": "rules/72-production-images-install-from-the-lockfile.md"
     },
     {
-      "bytes": 11338,
+      "bytes": 8206,
+      "file": "rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md"
+    },
+    {
+      "bytes": 11958,
       "file": "rules/README.md"
     }
   ],
   "skills": [
     {
-      "bytes": 41264,
+      "bytes": 41586,
       "file": "skills/00-index.md"
     },
     {
@@ -510,6 +514,10 @@
     {
       "bytes": 9807,
       "file": "skills/add-an-outbound-http-destination.md"
+    },
+    {
+      "bytes": 7495,
+      "file": "skills/add-an-upload-path.md"
     },
     {
       "bytes": 3695,
@@ -800,11 +808,11 @@
       "file": "skills/run-threads-generation-queue.md"
     },
     {
-      "bytes": 11055,
+      "bytes": 11567,
       "file": "skills/secure-every-change.md"
     },
     {
-      "bytes": 4532,
+      "bytes": 4803,
       "file": "skills/security-review.md"
     },
     {

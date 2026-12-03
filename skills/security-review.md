@@ -60,7 +60,7 @@ validation_lane: the hooks (git commit, then git push) gate this change for its 
 3. **No secret in responses**: `encryptedConfig`/`encryptedTokens`/`passwordHash` stripped in the REPOSITORY mapping layer, never returned to FE.
 4. **Zod validation**: every DTO validated; every `z.string()` has `.max()`, every `z.array()` has `.max()`; validate at HTTP controllers AND RabbitMQ consumers.
 5. **Injection**: Prisma only (no raw SQL); no `eval`/`new Function`; no `dangerouslySetInnerHTML`; no `child_process.exec` with user input; filename sanitization on uploads.
-6. **File uploads** go through `FileSecurityManager` (antivirus + magic byte + filename + zip-bomb); failed check → 422.
+6. **User bytes** (any upload, import, base64 field, relay to a third party) are cleared by `FileSecurityManager` (antivirus + magic byte + filename + zip-bomb) before use, failed check → 422, scanner unknown → refuse; a new entry point is listed in the rule 73 guard ([rules/73](../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md), [add-an-upload-path](add-an-upload-path.md)).
 7. **Transport**: Helmet headers present; CORS limited to `CORS_ORIGINS`; `@nestjs/throttler` active; `@SkipThrottle()` on SSE endpoints; `X-Request-ID` propagated.
 8. **Tokens**: never in URL query params; SSE uses `fetch()` + Authorization header, never `EventSource`.
 9. **SSRF**: connector/config URLs validated before outbound requests.

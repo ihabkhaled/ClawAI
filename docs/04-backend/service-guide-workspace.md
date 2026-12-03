@@ -442,6 +442,14 @@ AUTO ranks the best model per provider from connector-service's public catalog. 
 
 ---
 
+## Uploads are scanned before they leave (2026-12-03, ADR-264)
+
+`UPLOAD_ONEDRIVE`, `UPLOAD_SHAREPOINT` and `UPLOAD_DRIVE` carry the file inside the action payload. The bytes are scanned through
+file-service's `POST /api/v1/internal/files/scan` when the draft is created or edited and again, on the exact buffer, right before
+the adapter relays them to Microsoft or Google. Infected, blocked or unjudged (scanner down) is refused and nothing is sent. The
+codes are the upload ones: `FILE_SECURITY_CHECK_FAILED` (422) and `ANTIVIRUS_UNAVAILABLE` (503). Detail:
+[service-guide-workspace-security.md](service-guide-workspace-security.md) section 5 and the service's `CLAUDE.md`.
+
 ## Related Docs
 
 - [Services Index](services-index.md)

@@ -65,7 +65,7 @@ research, and workspace add `@claw/shared-auth`. All 17 non-health services publ
 - **Owns:** File, FileChunk
 - **Responsibility:** upload + 4-check security (ClamAV, magic bytes, filename, ZIP bomb), chunking (JSON/CSV/MD/text), OCR (optional), retention sweep, `/internal/files/*` for chat/image.
 - **Produces:** `file.uploaded/chunked/deleted/downloaded/failed`, `file.upload_started/completed`, `file.ocr_started/completed/failed`, `file.extraction_failed`, `file.retention_expired`, `file.archive_expanded`.
-- **Pitfalls:** ClamAV fail-safe rejects on scanner down; ZIP guardrails run before extraction.
+- **Pitfalls:** ClamAV fail-safe rejects on scanner down; ZIP guardrails run before extraction. Every route that takes a user's bytes scans first, and other services call `POST /api/v1/internal/files/scan` instead of carrying a scanner ([rule 73](../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md), [every entry point](upload-entry-points.md)).
 - **Billed media read:** `POST /api/v1/files/transcribe-text` (stateless; audio, or the audio track of a video; `PaygSurface.TRANSCRIPTION_READ`; ADR-216). Needs ffmpeg for video; unit-tested only so far.
 
 ## claw-audit-service — :4007 · MongoDB
@@ -176,6 +176,6 @@ research, and workspace add `@claw/shared-auth`. All 17 non-health services publ
 
 ## claw-live-service — :4022 · live intelligence
 
-- **Path:** `apps/claw-live-service` · **Gateway:** `/api/v1/live` (the SSE route `/api/v1/live/sessions/:id/stream` and the HLS proxy `/api/v1/live/streams/:id/hls/*` are unbuffered; its `/api/v1/internal/*` routes are closed at the edge)
+- **Path:** `apps/claw-live-service` · **Gateway:** `/api/v1/live` (the SSE route `/api/v1/live/sessions/:id/stream` and the HLS proxy `/api/v1/live/streams/:id/hls/*` are unbuffered; its `/api/v1/internal/*` routes are closed at the edge) · **Also in production:** the Highlight worker's sidecars `highlight-db-relay`, `highlight-egress` and `highlight-clamav` (the upload scanner: official ClamAV image, no port, reachable only from the worker over the internal `claw-highlight-scan` network, ADR-259; not file-service's `clamav`)
 - **Owns:** `claw_live` PostgreSQL (streams, processing runs, transcript segments, feed events and versions, translations, memory snapshots, viewer sessions and coverage, usage months and charges, billing state, provider costs, versioned policy, run tombstones) and the Redis keys `live:*` / `claw:live:*` (presence, SSE fan-out and replay).
 - **Responsibility:** one shared processing run per source and mode (chunked ffmpeg audio, STT through file-service, summaries through a platform-paid model chain), per-viewer sessions, hybrid billing (free monthly seconds, then PAYG blocks), admin policy and the `user.deleted` purge (pending). Needs ffmpeg in both images. Skeleton only so far (health, config, auth guards, first migration, default policy seeder). Contract: [live-intelligence-architecture](../docs/03-architecture/live-intelligence-architecture.md); decision [ADR-221](../docs/13-adr/adr-221-live-intelligence-shared-live-stream-analysis.md).

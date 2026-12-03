@@ -64,3 +64,61 @@ describe('MemoryCard (owner bug 8 — memories are markdown)', () => {
     expect(body.textContent).not.toContain('# Documentation Date');
   });
 });
+
+describe('MemoryCard switch', () => {
+  const renderCard = () =>
+    render(
+      <MemoryCard
+        memory={memory}
+        onToggle={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        isTogglePending={false}
+      />,
+    );
+
+  it('has a short name, not the whole memory text', () => {
+    renderCard();
+
+    expect(screen.getByRole('switch', { name: 'memory.enabled' })).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /Documentation Date/ })).toBeNull();
+  });
+
+  it('is described by the memory it turns on and off', () => {
+    renderCard();
+
+    expect(screen.getByRole('switch', { name: 'memory.enabled' })).toHaveAccessibleDescription(
+      /Documentation Date/,
+    );
+  });
+
+  it('keeps every card its own description target when the same memory is rendered twice', () => {
+    render(
+      <>
+        <MemoryCard
+          memory={memory}
+          onToggle={vi.fn()}
+          onEdit={vi.fn()}
+          onDelete={vi.fn()}
+          isTogglePending={false}
+        />
+        <MemoryCard
+          memory={memory}
+          onToggle={vi.fn()}
+          onEdit={vi.fn()}
+          onDelete={vi.fn()}
+          isTogglePending={false}
+        />
+      </>,
+    );
+
+    const ids = screen
+      .getAllByTestId('memory-card-content')
+      .map((content) => content.getAttribute('id'));
+    expect(new Set(ids).size).toBe(2);
+    const targets = screen
+      .getAllByRole('switch')
+      .map((toggle) => toggle.getAttribute('aria-describedby'));
+    expect(targets).toEqual(ids);
+  });
+});

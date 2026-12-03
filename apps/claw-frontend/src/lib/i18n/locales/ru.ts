@@ -4053,6 +4053,7 @@ export const ru: TranslationDictionary = {
     connect: {
       title: 'Подключить устройство',
       approveDescription: 'Проверьте детали устройства и разрешения перед согласованием.',
+      codeConfirm: 'Убедитесь, что этот код совпадает с кодом в вашем терминале:',
       scopesLabel: 'Разрешения (области)',
       approveButton: 'Согласовать',
       denyButton: 'Отмена',

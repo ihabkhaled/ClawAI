@@ -4,6 +4,13 @@ import type { DeviceScope, MutationStatus } from '../enums';
 
 import type { Device, DeviceWithCounts } from './agent.types';
 
+export type DeviceApprovalFormState = {
+  deviceName: string;
+  setDeviceName: Dispatch<SetStateAction<string>>;
+  selectedScopes: DeviceScope[];
+  setSelectedScopes: Dispatch<SetStateAction<DeviceScope[]>>;
+};
+
 export type UseConnectDevicePageResult = {
   pairingCode: string | null;
   deviceName: string;

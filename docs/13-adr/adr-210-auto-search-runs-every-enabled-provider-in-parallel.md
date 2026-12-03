@@ -38,6 +38,22 @@ Flagged, for the owner:
 3. Nothing double-charges a user: request ids are `runId:providerId:n`, unique per call, and the removed sequential re-run no longer repeats provider calls.
 4. Provider spend (SerpAPI, Firecrawl, Exa credits) is the platform's, and is now N calls per search instead of 1.
 
+## Amendment 2026-12-03 (wave 7, D1): one provider that times out never fails the run
+
+A provider that never answers (the local Ollama web search timed out at 10 s on two live runs and "failed the whole
+run") is one recorded provider failure, not a failed run:
+
+- The search service already bounds each provider by its own timeout and records one `TIMEOUT` outcome; its warning now
+  has fixed text: `Provider <name> did not answer in time and was left out of this search.` (it carried the raw error
+  message before). The provider is asked once per search; nothing asks again after a total failure.
+- When EVERY provider failed the search still ends `SEARCH_FAILED` (an endpoint caller sees it), but a research **run**
+  no longer dies with it if something else produced evidence: a page the user linked, an expansion query, a platform
+  API. The run then says so in `warnings` with one of two fixed lines (`SEARCH_TIMED_OUT_WARNING`, `SEARCH_FAILED_WARNING`,
+  `modules/research/constants/search-failure.constants.ts`) and a `search` trace line. It fails, as before, only when the
+  search failed and nothing else answered. A plan refusal and any non-search error still end the run at once.
+- Tests: `research-search-provider-timeout.spec.ts` (a real `SearchExecutionService` with an adapter that never answers),
+  `research-engine.spec.ts`.
+
 ## Consequences
 
 - Search latency is the slowest provider (measured locally: max, not sum; see the change record), bounded by 20 s. A slow provider slows every search until its breaker opens.

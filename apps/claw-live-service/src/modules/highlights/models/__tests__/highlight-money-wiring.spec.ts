@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { describe, expect, it, vi } from 'vitest';
 
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { LIVE_REDIS_CLIENT } from '../../../../infrastructure/redis/constants/redis.constants';
 import { HighlightBillingModule } from '../../billing/highlight-billing.module';
 import { HighlightSpendRecoveryService } from '../../billing/services/highlight-spend-recovery.service';
 import {
@@ -33,8 +34,10 @@ vi.mock('../../../../app/config/app.config', () => ({
   providers: [
     { provide: PrismaService, useValue: {} },
     { provide: HIGHLIGHT_POLICY_PORT, useValue: {} },
+    // The Redis module is global in the app; the pick lease reads it.
+    { provide: LIVE_REDIS_CLIENT, useValue: {} },
   ],
-  exports: [PrismaService, HIGHLIGHT_POLICY_PORT],
+  exports: [PrismaService, HIGHLIGHT_POLICY_PORT, LIVE_REDIS_CLIENT],
 })
 class FakePrismaModule {}
 

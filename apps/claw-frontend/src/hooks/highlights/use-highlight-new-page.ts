@@ -40,8 +40,10 @@ export function useHighlightNewPage(): UseHighlightNewPageResult {
     access.canCreate,
   );
   const isLast = steps.step === HighlightWizardStep.PUBLISH;
+  // The channel list is read on step 1 too, for "pick one of my YouTube videos" (ADR-260).
   const youtube = useYoutubeAccounts(
-    isLast && source.probe?.youtubeUpload === HighlightYoutubeAvailability.AVAILABLE,
+    steps.step === HighlightWizardStep.SOURCE ||
+      (isLast && source.probe?.youtubeUpload === HighlightYoutubeAvailability.AVAILABLE),
   );
   const canEstimate =
     isLast && limits !== undefined && source.probe !== null && isHighlightOutputValid(form, limits);

@@ -4,13 +4,13 @@
 **Port:** 4017
 **DB:** `claw_llamacpp` (PostgreSQL)
 **Volume:** `llamacpp-data` mounted at `/var/lib/claw/llamacpp`
-**Status:** v0.2 — all foundation phases delivered AND fully wired across the stack: dynamic GitHub-API binary resolver (no manual SHA pinning), per-vendor GPU passthrough overlays auto-detected by `claw.sh`, audit consumer for all 11 events, connector adapter (`LLAMACPP` provider), chat-execution dispatch (`callLlamacpp`), routing health probe + runtime fallback, and a complete frontend page with hardware panel / filters / live download SSE / 3 dialogs across 9 i18n locales.
+**Status:** v0.2 — all foundation phases delivered AND fully wired across the stack: pinned, SHA-256-verified binary install (ADR-263; the dynamic GitHub-API resolver was removed), per-vendor GPU passthrough overlays auto-detected by `claw.sh`, audit consumer for all 11 events, connector adapter (`LLAMACPP` provider), chat-execution dispatch (`callLlamacpp`), routing health probe + runtime fallback, and a complete frontend page with hardware panel / filters / live download SSE / 3 dialogs across 9 i18n locales.
 
 ## What landed in v0.2 (post-foundation wiring pass)
 
 | Area                          | Change                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Binary install**            | Replaced static `BINARY_RELEASES` map with dynamic resolution against `https://api.github.com/repos/ggml-org/llama.cpp/releases/latest`; `PLATFORM_ASSET_PATTERNS` matches the right archive per platform (incl. new `linux-x64-rocm`, `linux-arm64-vulkan`). The `0×64` SHA placeholders are no longer load-bearing — kept only as fallback when the API is unreachable.                                                     |
+| **Binary install**            | Pinned `BINARY_RELEASES` map (b9095), every entry with the real SHA-256 from the GitHub Releases API; a missing, zero or wrong hash is refused before extract/chmod/spawn (ADR-263). The dynamic `releases/latest` resolver this row used to describe was removed: that endpoint answers `v1.1.0` with only `nightly-tag.txt`, so it never matched an asset.                                                                  |
 | **GPU detection (host)**      | `scripts/claw.sh` cross-platform probe: NVIDIA (`nvidia-smi -L`), AMD ROCm (`/dev/kfd`), Intel/Vulkan (`/dev/dri/render*`), macOS warn. Picks the matching `docker/docker-compose.{dev,prod}.gpu-{nvidia,rocm,vulkan}.yml` overlay automatically.                                                                                                                                                                             |
 | **GPU detection (container)** | Service-side `detectGpuBackend()` cascades NVIDIA → ROCm → Vulkan → CPU; new `rocm-smi.utility.ts` + `dri.utility.ts`; `GpuBackend.ROCM` enum added. Once GPU passthrough is on, the binary installer picks the matching CUDA / ROCm / Vulkan archive.                                                                                                                                                                        |
 | **Catalog**                   | 12 entries seeded (was 9): added 3 dev-class (`phi-4-mini` Q4 ~2 GB, `qwen3-coder` Q4 ~5 GB, `llama-3.3` 70 B IQ2_XS ~22 GB) so contributors with consumer GPUs can validate the full pull → load → inference pipeline.                                                                                                                                                                                                       |
@@ -155,21 +155,17 @@ Published by claw-llamacpp-service, consumed by `claw-audit-service` (and `claw-
 
 ## Lifecycle sequences
 
-### Cold start (binary install — dynamic resolver)
+### Cold start (binary install, pinned and verified)
 
 1. Service boots → `BinaryService.onApplicationBootstrap` runs.
 2. `BinaryInstallerManager.ensureInstalled()` detects platform (e.g. `linux-x64-cuda12`).
-3. `resolveRelease(platformKey)` — primary path is dynamic:
-   - `GET https://api.github.com/repos/ggml-org/llama.cpp/releases/latest`
-   - Filter `release.assets[].name` against `PLATFORM_ASSET_PATTERNS[platformKey]` (multiple regex patterns in priority order)
-   - Returns `{ tag, archiveUrl, assetName, binaryName }`
-4. Fallback to static `BINARY_RELEASES[platformKey]` only if API fails (network down, rate-limit).
-5. If existing DB record's `version === resolved tag` AND binary present on disk → no-op (idempotent).
-6. Otherwise: download → SHA-256 verify (skipped with WARN log when no real SHA pinned — accepted for dev) → extract to `${LLAMACPP_DATA_PATH}/bin/` → recursive `locateBinary()` finds the unpacked `llama-server[.exe]` (release archives nest binaries under subdirs).
-7. Persist `BinaryRelease` row with `isActive=true`. Publish `llamacpp.binary.installed` (or `.updated` if previousVersion existed).
-8. Health endpoint flips `binary.installed` to `true`.
+3. `resolveRelease(platformKey)` reads `BINARY_RELEASES[platformKey]` (pinned tag `PINNED_LLAMACPP_VERSION`); an unknown platform returns `null` and nothing is downloaded.
+4. If the existing DB record's `version === tag` AND its `archiveSha256` equals the pinned digest (case-insensitive) AND the binary is present on disk → no-op (idempotent). A legacy row (digest `''`, written before ADR-263) or a different digest is installed again once through the verified path; boot hydrate reports such a row as not installed. Concurrent callers (boot install, `POST /runtime/update`) share one in-flight install.
+5. Otherwise: the pinned `archiveSha256` must be 64 hex characters and not all zeros (else `BINARY_ARCHIVE_HASH_INVALID`, before any request) → download (https, 3 GitHub hosts, 5 redirects, 512 MiB cap) → SHA-256 must equal the pin (else `BINARY_ARCHIVE_HASH_MISMATCH`, nothing extracted) → extract into a fresh `${LLAMACPP_DATA_PATH}/bin/.staging-<uuid>` → recursive `locateBinary()` searches only that staging dir for `llama-server[.exe]` (release archives nest binaries under subdirs) → chmod → rename the staging dir to `bin/<tag>-<platformKey>`; a failed extract removes the staging dir.
+6. Persist `BinaryRelease` row with `isActive=true` and the verified `archiveSha256`. Publish `llamacpp.binary.installed` (or `.updated` if previousVersion existed).
+7. Health endpoint flips `binary.installed` to `true`.
 
-**Verified live**: container today reports `{"installed":true,"version":"b8994","platform":"linux-x64-cpu","path":"data/llamacpp/bin/llama-server"}` — installed entirely via the dynamic resolver, no static URL update required.
+**Verified live (2026-11-29)**: the dev container installed `llama-server` b9095. Release assets and digests: `gh api repos/ggml-org/llama.cpp/releases/tags/b9095 --jq '.assets[]|{name,digest}'`; ADR-263 records why the installer is pinned and fail-closed.
 
 ### Model load (single-resident mutex)
 

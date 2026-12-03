@@ -40,6 +40,12 @@ import {
   SCANNED_PDF_RENDER_SCALE,
 } from '../constants/file-processing.constants';
 import { isArchiveMimeType } from '../../../common/utilities/archive-format.utility';
+import { PdfExtractionFailureCode } from '../../../common/enums/pdf-extraction-failure-code.enum';
+import {
+  describeProcessingFailure,
+  pdfFailure,
+  stripNulCharacters,
+} from '../utilities/pdf-extraction-failure.utility';
 import { AUDIO_PLACEHOLDER_PREFIX } from '../constants/transcription.constants';
 import { VIDEO_PLACEHOLDER_PREFIX } from '../constants/video-processing.constants';
 import { ZipExpansionManager } from './zip-expansion.manager';
@@ -89,8 +95,11 @@ export class FileProcessingManager {
       await this.requestTranscription(file);
       await this.requestVideoProcessing(file);
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown processing error';
+      // A PDF that cannot be kept ends with a code, never a database or library message, and with no chunks.
+      const isPdf = file.mimeType === MIME_TYPE_PDF;
+      const errorMessage = describeProcessingFailure(error, isPdf);
       this.logger.error(`File ${file.id} processing failed: ${errorMessage}`);
+      if (isPdf) await this.removeChunksQuietly(file.id);
       // The reason is stored, not just the status. Chat-service reads it so the
       // user is told "this PDF is password protected" rather than the useless
       // "content not extractable".
@@ -127,6 +136,17 @@ export class FileProcessingManager {
       status: FileIngestionStatus.COMPLETED,
     });
     return chunks.length;
+  }
+
+  /** Best effort: the failed row must still be written even when the cleanup itself fails. */
+  private async removeChunksQuietly(fileId: string): Promise<void> {
+    try {
+      await this.fileChunksRepository.deleteByFileId(fileId);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `removeChunksQuietly: fileId=${fileId} chunks not removed — ${error instanceof Error ? error.name : 'error'}`,
+      );
+    }
   }
 
   async updateIngestionStatus(fileId: string, status: FileIngestionStatus): Promise<void> {
@@ -210,14 +230,20 @@ export class FileProcessingManager {
     file: FileRow,
     storagePath: string,
   ): Promise<string> {
+    if (buffer.length === 0) {
+      throw pdfFailure(PdfExtractionFailureCode.EMPTY);
+    }
     const cfg = AppConfig.get();
     const { text, isScanned } = await extractTextFromPdf(buffer, cfg.SCANNED_PDF_CHAR_THRESHOLD);
     this.logger.debug(
       `extractPdfText: fileId=${file.id} chars=${String(text.length)} isScanned=${String(isScanned)} ocrEnabled=${String(cfg.OCR_ENABLED)}`,
     );
-    return !isScanned || !cfg.OCR_ENABLED
-      ? text
-      : this.runOcrFallback(file, storagePath, true, buffer);
+    // PostgreSQL refuses a NUL in text, and a PDF text layer can carry one.
+    return stripNulCharacters(
+      !isScanned || !cfg.OCR_ENABLED
+        ? text
+        : await this.runOcrFallback(file, storagePath, true, buffer),
+    );
   }
 
   // Slice D backend 3 — Image OCR branch.

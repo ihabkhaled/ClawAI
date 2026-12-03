@@ -69,6 +69,16 @@ export class HighlightUploadFilesAdapter {
     }
   }
 
+  /** True when `path` is a real folder (a link is not). */
+  async hasDirectory(path: string): Promise<boolean> {
+    try {
+      return (await lstat(path)).isDirectory();
+    } catch (error: unknown) {
+      if (isMissingPathError(error)) return false;
+      throw error;
+    }
+  }
+
   rename(from: string, to: string): Promise<void> {
     return rename(from, to);
   }

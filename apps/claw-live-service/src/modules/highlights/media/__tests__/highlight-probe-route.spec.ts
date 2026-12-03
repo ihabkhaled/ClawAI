@@ -165,10 +165,15 @@ describe('POST /highlights/sources/probe', () => {
       platform: 'YOUTUBE',
       watchUrl: YOUTUBE,
       durationMs: 19_000,
-      youtubeUpload: 'SOURCE_IS_YOUTUBE',
+      youtubeUpload: 'AVAILABLE',
     });
-    // A YouTube source is never asked about uploading.
-    expect(publications.availability).not.toHaveBeenCalled();
+    // ADR-260: a YouTube link is asked like any other source, with the own-channel rule (the owner
+    // of the video is proven when the job finishes), so a connected channel offers auto-upload.
+    expect(publications.availability).toHaveBeenCalledWith({
+      userId: 'alice',
+      sourcePlatform: 'YOUTUBE',
+      ownJob: true,
+    });
     expect(runner.read).toHaveBeenCalledWith(YOUTUBE, 7200, undefined);
     const token = String(answer.body['probeToken']);
     expect(token.length).toBeLessThanOrEqual(8192);
@@ -184,9 +189,25 @@ describe('POST /highlights/sources/probe', () => {
     expect(runner.read).toHaveBeenCalledWith(YOUTUBE, 900, undefined);
   });
 
-  it('asks the publishing package about other platforms', async () => {
+  it('asks the publishing package about other platforms, without the own-channel rule', async () => {
     const answer = await call({ url: 'https://vimeo.com/76979871' });
     expect(answer.body['youtubeUpload']).toBe('AVAILABLE');
+    expect(publications.availability).toHaveBeenCalledWith({
+      userId: 'alice',
+      sourcePlatform: 'VIMEO',
+    });
+  });
+
+  it('keeps SOURCE_IS_YOUTUBE for a YouTube link when the package says the user has no channel', async () => {
+    publications.availability.mockResolvedValueOnce('SOURCE_IS_YOUTUBE');
+    const answer = await call({ url: YOUTUBE });
+    expect(answer.body['youtubeUpload']).toBe('SOURCE_IS_YOUTUBE');
+  });
+
+  it('keeps SOURCE_IS_YOUTUBE for a YouTube link when the package fails: no checkbox on a guess', async () => {
+    publications.availability.mockRejectedValueOnce(new Error('down'));
+    const answer = await call({ url: YOUTUBE });
+    expect(answer.body['youtubeUpload']).toBe('SOURCE_IS_YOUTUBE');
   });
 
   it.each([{ featureEnabled: false }, { killSwitch: true }])(

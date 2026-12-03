@@ -14,6 +14,7 @@ const STATUS_BY_CODE = new Map<ImportErrorCode, HttpStatus>([
   [ImportErrorCode.CHECKSUM_MISMATCH, HttpStatus.CONFLICT],
   [ImportErrorCode.QUOTA_PLUGINS, HttpStatus.FORBIDDEN],
   [ImportErrorCode.QUOTA_BYTES, HttpStatus.FORBIDDEN],
+  [ImportErrorCode.SCAN_UNAVAILABLE, HttpStatus.SERVICE_UNAVAILABLE],
 ]);
 
 /** A refusal with a stable code. The message is for logs; the UI localizes by `errorCode`. */

@@ -30,6 +30,9 @@ import {
 import { planExpansionQueries } from '../utilities/query-expansion.utility';
 import { withContradictionQuery } from '../utilities/contradiction-query.utility';
 import { fuseQueryResults } from '../utilities/query-fusion.utility';
+import { isTotalSearchFailure, searchFailureWarning } from '../utilities/search-failure.utility';
+import { SEARCH_FAILED_TRACE_DETAIL } from '../constants/search-failure.constants';
+import type { BusinessException } from '../../../common/errors/business.exception';
 import type { ExecuteResearchDto } from '../dto/execute-research.dto';
 import type { ExecuteSearchDto } from '../../search/dto/execute-search.dto';
 import type { SearchProvider } from '../../../generated/prisma';
@@ -105,7 +108,9 @@ export class MultiQuerySearchManager {
     const phase = this.phasePlan(dto, state, clamped.query, plan, google, trace);
     const answers = await this.executeAll(userId, phase);
     const searchOutcomes = [...answers.outcomes, ...answers.sites.map((site) => site.outcome)];
-    if (answers.primary === null) {
+    if (answers.primaryFailure !== null) {
+      warnings.push(searchFailureWarning(answers.primaryFailure));
+    } else if (answers.primary === null) {
       warnings.push(
         'The main search query was skipped in this follow-up round: no search provider is enabled for query expansion.',
       );
@@ -126,6 +131,10 @@ export class MultiQuerySearchManager {
     const fused = fuseQueryResults(this.resultSets(clamped.query, all, answers))
       .map((result) => (plan === null ? result : tagResultByHost(result, plan.all)))
       .filter((result) => !state.excludes(result.url));
+    if (answers.primaryFailure !== null && fused.length === 0) {
+      // Nothing else produced a result either: the run fails as it always did.
+      throw answers.primaryFailure;
+    }
     state.recordSearch({
       queries: all.map(({ query }) => query),
       cachedSearches: results.filter((result) => result.cached === true).length,
@@ -141,6 +150,7 @@ export class MultiQuerySearchManager {
     this.traceSearch(
       trace,
       answers.primary,
+      answers.primaryFailure !== null,
       answeredExtras,
       searchOutcomes.length,
       Date.now() - start,
@@ -193,6 +203,7 @@ export class MultiQuerySearchManager {
   private async executeAll(userId: string, phase: SearchPhasePlan): Promise<SearchPhaseAnswers> {
     const { base, useCache, plan } = phase;
     const { google } = phase;
+    let primaryFailure: BusinessException | null = null;
     const [primary, outcomes, sites, apis, pages] = await Promise.all([
       this.runPrimary(
         userId,
@@ -200,7 +211,15 @@ export class MultiQuerySearchManager {
         useCache,
         phase.round,
         google.primary,
-      ),
+      ).catch((error: unknown) => {
+        // Every provider failed or timed out, each asked once: the other queries, the platforms'
+        // APIs and the pages still count. Any other error (a plan refusal, a bug) ends the run.
+        if (!isTotalSearchFailure(error)) {
+          throw error;
+        }
+        primaryFailure = error;
+        return null;
+      }),
       Promise.all(
         phase.expansions.map((query) =>
           this.runExpansion(
@@ -234,7 +253,7 @@ export class MultiQuerySearchManager {
         ),
       ),
     ]);
-    return { primary, outcomes, sites, apis, pages };
+    return { primary, primaryFailure, outcomes, sites, apis, pages };
   }
 
   /**
@@ -512,11 +531,14 @@ export class MultiQuerySearchManager {
   private traceSearch(
     trace: ResearchTraceEntry[],
     primary: SearchExecutionResult | null,
+    primaryFailed: boolean,
     answered: number,
     planned: number,
     latencyMs: number,
   ): void {
-    if (primary === null) {
+    if (primaryFailed) {
+      trace.push(traceEntry('search', 'warning', latencyMs, SEARCH_FAILED_TRACE_DETAIL));
+    } else if (primary === null) {
       trace.push(
         traceEntry(
           'search',

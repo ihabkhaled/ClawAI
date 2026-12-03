@@ -42,6 +42,21 @@ describe('AppConfig', () => {
     expect(config.RABBITMQ_URL).toBe('amqp://localhost:5672');
   });
 
+  it('reads the file-service address the import scan calls, with the platform default', () => {
+    stubBaseEnv();
+    delete process.env['FILE_SERVICE_URL'];
+    expect(AppConfig.validate().FILE_SERVICE_URL).toBe('https://file-service:4006');
+
+    stubBaseEnv({ FILE_SERVICE_URL: 'https://files.internal:4006' });
+    expect(AppConfig.validate().FILE_SERVICE_URL).toBe('https://files.internal:4006');
+  });
+
+  it('rejects a file-service address that is not a URL', () => {
+    stubBaseEnv({ FILE_SERVICE_URL: 'not a url' });
+
+    expect(() => AppConfig.validate()).toThrow('Invalid environment configuration');
+  });
+
   it('rejects a malformed service port', () => {
     stubBaseEnv({ PLUGIN_SERVICE_PORT: 'invalid' });
 

@@ -112,7 +112,7 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     limitSize: 'ไฟล์ขนาดไม่เกิน {size}',
     selected: 'ไฟล์ที่เลือก:',
     starting: 'กำลังเตรียมรับวิดีโอของคุณ…',
-    checking: 'กำลังตรวจสอบวิดีโอของคุณ…',
+    checking: 'กำลังตรวจสอบความปลอดภัยของไฟล์…',
     cancel: 'ยกเลิกการอัปโหลด',
     retry: 'ลองอีกครั้ง',
     another: 'เลือกไฟล์อื่น',
@@ -428,6 +428,15 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     downloadScopeGranted:
       'ให้สิทธิ์เสริมแบบไม่บังคับแล้ว: ดาวน์โหลดวิดีโอสาธารณะบน YouTube ของคุณ (ยังไม่ได้ใช้งาน)',
     noAccounts: 'ยังไม่มีช่องที่เชื่อมต่อ',
+    pickerOpen: 'เลือกจากวิดีโอ YouTube ของฉัน',
+    pickerTitle: 'วิดีโอ YouTube ของคุณ',
+    pickerLoading: 'กำลังโหลดวิดีโอของคุณ…',
+    pickerEmpty: 'ไม่พบวิดีโอในช่องของคุณ',
+    pickerError: 'ไม่สามารถโหลดวิดีโอของคุณได้ในตอนนี้ ลองอีกครั้ง',
+    pickerMore: 'โหลดเพิ่ม',
+    pickerStudio: 'เปิดใน YouTube Studio',
+    pickerStudioHint:
+      'หาก YouTube บล็อกเซิร์ฟเวอร์ของเราไม่ให้อ่านวิดีโอ ให้เปิดใน YouTube Studio ดาวน์โหลดไฟล์ต้นฉบับ แล้วใช้แท็บอัปโหลด',
     callbackTitle: 'การเชื่อมต่อ YouTube',
     callbackWorking: 'กำลังเชื่อมต่อช่องของคุณ…',
     callbackConnected: 'เชื่อมต่อกับ {channel} แล้ว',
@@ -452,6 +461,9 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     notMeasured: 'ยังไม่ได้วัด',
     youtubeInserts: 'อัปโหลดไป YouTube วันนี้',
     providerCost: 'ค่าโมเดลของแพลตฟอร์มวันนี้',
+    tabOverview: 'ภาพรวมและการตั้งค่า',
+    tabJobs: 'งาน',
+    pageNumber: 'หน้า {page}',
     jobsTitle: 'งานทั้งหมด',
     jobsEmpty: 'ยังไม่มีงาน',
     columnUser: 'ผู้ใช้',
@@ -587,6 +599,8 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     youtubeUnavailable: 'ขณะนี้อัปโหลดไป YouTube ไม่ได้',
     youtubeSourceForbidden: 'คลิปจากวิดีโอ YouTube ไม่มีการอัปโหลด',
     youtubeSourceNotOwned: 'วิดีโอนี้ไม่ได้อยู่ในช่อง YouTube ที่คุณเชื่อมต่อ จึงอัปโหลดคลิปของวิดีโอนี้ไปที่นั่นไม่ได้',
+    youtubeOwnershipUnverified:
+      'เราไม่สามารถยืนยันได้ว่าวิดีโอนี้อยู่ในช่อง YouTube ที่คุณเชื่อมต่อ โปรดลองอีกครั้งในอีกสองสามนาที',
     youtubeReconnect: 'เชื่อมต่อช่อง YouTube ใหม่และให้สิทธิ์อัปโหลด',
     youtubeConnectFailed: 'การเชื่อมต่อ YouTube ไม่เสร็จ เริ่มใหม่',
     youtubeNoChannel: 'บัญชี Google นี้ไม่มีช่อง YouTube',
@@ -601,5 +615,9 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     fileSourceDisabled: 'การเริ่มจากไฟล์ที่อัปโหลดปิดอยู่ในขณะนี้ ใช้ลิงก์วิดีโอแทน',
     dailyUploadLimit: 'วันนี้คุณอัปโหลดวิดีโอมากเกินไป ลองใหม่พรุ่งนี้',
     uploadFailed: 'ส่งการอัปโหลดไม่ได้ ลองอีกครั้ง',
+    sourceScanLimit:
+      'วิดีโอนี้ใหญ่เกินกว่าที่การสแกนความปลอดภัยจะตรวจสอบได้ ลองใช้เวอร์ชันที่สั้นลงหรือคุณภาพต่ำลง หรืออัปโหลดไฟล์แทน',
+    uploadInfected: 'ไฟล์นี้ถูกบล็อกเพราะไม่ผ่านการสแกนความปลอดภัย',
+    uploadScanUnavailable: 'ขณะนี้เราไม่สามารถสแกนไฟล์ได้ โปรดลองอีกครั้งในอีกสองสามนาที',
   },
 };

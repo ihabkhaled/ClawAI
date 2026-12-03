@@ -26,3 +26,4 @@ export { TranscribeChunkErrorCode } from './transcribe-chunk-error-code.enum';
 export { TranscribeMediaOutcome } from './transcribe-media-outcome.enum';
 export { TranscribeMediaRefusal } from './transcribe-media-refusal.enum';
 export { TranscriptionUnusableReason } from './transcription-unusable-reason.enum';
+export { PdfExtractionFailureCode } from './pdf-extraction-failure-code.enum';

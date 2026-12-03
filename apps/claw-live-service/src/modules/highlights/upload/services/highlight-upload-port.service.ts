@@ -25,7 +25,8 @@ export class HighlightUploadPortService implements HighlightUploadPort {
 
   async isUsable(userId: string, uploadId: string): Promise<boolean> {
     const row = await this.repository.findOwned(userId, uploadId);
-    const isChecked = row?.status === HighlightUploadStatus.READY;
+    // READY and scanned: a row the isolated check did not clear is never usable.
+    const isChecked = row?.status === HighlightUploadStatus.READY && row.scannedAt !== null;
     return isChecked && (await this.repository.jobOf(row.id)) === null;
   }
 

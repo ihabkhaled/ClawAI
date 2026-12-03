@@ -3974,6 +3974,7 @@ export const en: TranslationDictionary = {
     connect: {
       title: 'Connect a device',
       approveDescription: 'Review the device details and scopes before approving.',
+      codeConfirm: 'Check that this code matches the one in your terminal:',
       scopesLabel: 'Permissions (scopes)',
       approveButton: 'Approve',
       denyButton: 'Cancel',

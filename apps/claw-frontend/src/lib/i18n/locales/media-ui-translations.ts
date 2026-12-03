@@ -64,8 +64,20 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         toolUnavailable: 'video processing is not available right now',
         fileNotFound: 'the file no longer exists',
         processingError: 'something went wrong while processing it',
+        pdfEmpty: 'the PDF file is empty',
+        pdfTextNotStored: 'the text of this PDF could not be saved',
         generic: 'please try uploading it again',
       },
+    },
+    uploadRefusal: {
+      infected:
+        'This file was blocked because it may contain a virus or other harmful content. It was not uploaded.',
+      unsupportedType: 'This file type is not supported, or the file does not match its type.',
+      rejected: 'This file was blocked by the safety checks and was not accepted.',
+      chunkedExceedsDeclaredSize:
+        'The upload did not match the size of the file and was stopped. Please try again.',
+      chunkedTooManySessions:
+        'Too many uploads are open at once. Finish or cancel one, then try again.',
     },
     deliveryReason: {
       noVision: 'This model cannot view images',
@@ -186,8 +198,19 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         toolUnavailable: 'معالجة الفيديو غير متاحة حاليًا',
         fileNotFound: 'الملف لم يعد موجودًا',
         processingError: 'حدث خطأ أثناء المعالجة',
+        pdfEmpty: 'ملف PDF فارغ',
+        pdfTextNotStored: 'تعذّر حفظ نص ملف PDF هذا',
         generic: 'يُرجى رفعه مرة أخرى',
       },
+    },
+    uploadRefusal: {
+      infected: 'تم حظر هذا الملف لأنه قد يحتوي على فيروس أو محتوى ضار. لم يتم رفعه.',
+      unsupportedType: 'نوع هذا الملف غير مدعوم، أو أن محتواه لا يطابق نوعه.',
+      rejected: 'حظرت فحوصات الأمان هذا الملف ولم يتم قبوله.',
+      chunkedExceedsDeclaredSize:
+        'لم يتطابق الرفع مع حجم الملف فتم إيقافه. يرجى المحاولة مرة أخرى.',
+      chunkedTooManySessions:
+        'هناك عدد كبير جدًا من عمليات الرفع المفتوحة في الوقت نفسه. أنهِ إحداها أو ألغِها ثم حاول مرة أخرى.',
     },
     deliveryReason: {
       noVision: 'لا يستطيع هذا النموذج رؤية الصور',
@@ -305,8 +328,21 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         toolUnavailable: 'le traitement vidéo n’est pas disponible pour le moment',
         fileNotFound: 'le fichier n’existe plus',
         processingError: 'une erreur est survenue pendant le traitement',
+        pdfEmpty: 'le fichier PDF est vide',
+        pdfTextNotStored: 'le texte de ce PDF n’a pas pu être enregistré',
         generic: 'veuillez le téléverser à nouveau',
       },
+    },
+    uploadRefusal: {
+      infected:
+        'Ce fichier a été bloqué, car il pourrait contenir un virus ou un autre contenu nuisible. Il n’a pas été envoyé.',
+      unsupportedType:
+        'Ce type de fichier n’est pas pris en charge, ou son contenu ne correspond pas à son type.',
+      rejected: 'Les contrôles de sécurité ont bloqué ce fichier, qui n’a pas été accepté.',
+      chunkedExceedsDeclaredSize:
+        'Le téléversement ne correspondait pas à la taille du fichier et a été arrêté. Veuillez réessayer.',
+      chunkedTooManySessions:
+        'Trop de téléversements sont ouverts en même temps. Terminez-en un ou annulez-le, puis réessayez.',
     },
     deliveryReason: {
       noVision: 'Ce modèle ne peut pas voir les images',
@@ -432,8 +468,21 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         toolUnavailable: 'l’elaborazione video non è disponibile al momento',
         fileNotFound: 'il file non esiste più',
         processingError: 'si è verificato un errore durante l’elaborazione',
+        pdfEmpty: 'il file PDF è vuoto',
+        pdfTextNotStored: 'non è stato possibile salvare il testo di questo PDF',
         generic: 'prova a caricarlo di nuovo',
       },
+    },
+    uploadRefusal: {
+      infected:
+        'Questo file è stato bloccato perché potrebbe contenere un virus o altri contenuti dannosi. Non è stato caricato.',
+      unsupportedType:
+        'Questo tipo di file non è supportato, oppure il contenuto non corrisponde al tipo.',
+      rejected: 'I controlli di sicurezza hanno bloccato questo file, che non è stato accettato.',
+      chunkedExceedsDeclaredSize:
+        'Il caricamento non corrispondeva alla dimensione del file ed è stato interrotto. Riprova.',
+      chunkedTooManySessions:
+        'Ci sono troppi caricamenti aperti contemporaneamente. Completane o annullane uno, poi riprova.',
     },
     deliveryReason: {
       noVision: 'Questo modello non può vedere le immagini',
@@ -560,8 +609,21 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         toolUnavailable: 'die Videoverarbeitung ist gerade nicht verfügbar',
         fileNotFound: 'die Datei existiert nicht mehr',
         processingError: 'bei der Verarbeitung ist ein Fehler aufgetreten',
+        pdfEmpty: 'die PDF-Datei ist leer',
+        pdfTextNotStored: 'der Text dieser PDF konnte nicht gespeichert werden',
         generic: 'bitte lade sie erneut hoch',
       },
+    },
+    uploadRefusal: {
+      infected:
+        'Diese Datei wurde blockiert, da sie einen Virus oder andere schädliche Inhalte enthalten könnte. Sie wurde nicht hochgeladen.',
+      unsupportedType:
+        'Dieser Dateityp wird nicht unterstützt, oder der Inhalt passt nicht zum Dateityp.',
+      rejected: 'Diese Datei wurde von den Sicherheitsprüfungen blockiert und nicht akzeptiert.',
+      chunkedExceedsDeclaredSize:
+        'Der Upload stimmte nicht mit der Dateigröße überein und wurde gestoppt. Bitte versuche es erneut.',
+      chunkedTooManySessions:
+        'Es sind zu viele Uploads gleichzeitig offen. Schließe einen ab oder brich ihn ab und versuche es dann erneut.',
     },
     deliveryReason: {
       noVision: 'Dieses Modell kann keine Bilder sehen',
@@ -687,8 +749,21 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         toolUnavailable: 'el procesamiento de vídeo no está disponible ahora',
         fileNotFound: 'el archivo ya no existe',
         processingError: 'algo salió mal al procesarlo',
+        pdfEmpty: 'el archivo PDF está vacío',
+        pdfTextNotStored: 'no se pudo guardar el texto de este PDF',
         generic: 'vuelve a subirlo',
       },
+    },
+    uploadRefusal: {
+      infected:
+        'Este archivo se bloqueó porque podría contener un virus u otro contenido dañino. No se subió.',
+      unsupportedType:
+        'Este tipo de archivo no es compatible, o el contenido no coincide con su tipo.',
+      rejected: 'Las comprobaciones de seguridad bloquearon este archivo y no se aceptó.',
+      chunkedExceedsDeclaredSize:
+        'La subida no coincidía con el tamaño del archivo y se detuvo. Inténtalo de nuevo.',
+      chunkedTooManySessions:
+        'Hay demasiadas subidas abiertas a la vez. Termina o cancela una e inténtalo de nuevo.',
     },
     deliveryReason: {
       noVision: 'Este modelo no puede ver imágenes',
@@ -811,8 +886,21 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         toolUnavailable: 'обработка видео сейчас недоступна',
         fileNotFound: 'файл больше не существует',
         processingError: 'при обработке произошла ошибка',
+        pdfEmpty: 'PDF-файл пуст',
+        pdfTextNotStored: 'не удалось сохранить текст этого PDF',
         generic: 'попробуйте загрузить его снова',
       },
+    },
+    uploadRefusal: {
+      infected:
+        'Этот файл заблокирован: он может содержать вирус или другое вредоносное содержимое. Он не был загружен.',
+      unsupportedType:
+        'Этот тип файла не поддерживается, или содержимое не соответствует его типу.',
+      rejected: 'Проверки безопасности заблокировали этот файл, он не был принят.',
+      chunkedExceedsDeclaredSize:
+        'Загрузка не совпала с размером файла и была остановлена. Повторите попытку.',
+      chunkedTooManySessions:
+        'Одновременно открыто слишком много загрузок. Завершите или отмените одну из них и повторите попытку.',
     },
     deliveryReason: {
       noVision: 'Эта модель не видит изображения',
@@ -932,8 +1020,21 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         toolUnavailable: 'o processamento de vídeo não está disponível agora',
         fileNotFound: 'o arquivo não existe mais',
         processingError: 'algo deu errado ao processá-lo',
+        pdfEmpty: 'o arquivo PDF está vazio',
+        pdfTextNotStored: 'não foi possível salvar o texto deste PDF',
         generic: 'tente enviá-lo novamente',
       },
+    },
+    uploadRefusal: {
+      infected:
+        'Este arquivo foi bloqueado porque pode conter um vírus ou outro conteúdo prejudicial. Ele não foi enviado.',
+      unsupportedType:
+        'Este tipo de arquivo não é compatível, ou o conteúdo não corresponde ao tipo.',
+      rejected: 'As verificações de segurança bloquearam este arquivo, que não foi aceito.',
+      chunkedExceedsDeclaredSize:
+        'O envio não correspondia ao tamanho do arquivo e foi interrompido. Tente novamente.',
+      chunkedTooManySessions:
+        'Há envios demais abertos ao mesmo tempo. Conclua ou cancele um deles e tente novamente.',
     },
     deliveryReason: {
       noVision: 'Este modelo não consegue ver imagens',
@@ -1056,8 +1157,20 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         toolUnavailable: 'वीडियो प्रोसेसिंग अभी उपलब्ध नहीं है',
         fileNotFound: 'फ़ाइल अब मौजूद नहीं है',
         processingError: 'प्रोसेस करते समय कुछ गलत हो गया',
+        pdfEmpty: 'PDF फ़ाइल खाली है',
+        pdfTextNotStored: 'इस PDF का टेक्स्ट सहेजा नहीं जा सका',
         generic: 'कृपया इसे फिर से अपलोड करें',
       },
+    },
+    uploadRefusal: {
+      infected:
+        'इस फ़ाइल को ब्लॉक कर दिया गया क्योंकि इसमें वायरस या अन्य हानिकारक सामग्री हो सकती है। यह अपलोड नहीं हुई।',
+      unsupportedType: 'यह फ़ाइल प्रकार समर्थित नहीं है, या फ़ाइल की सामग्री उसके प्रकार से मेल नहीं खाती।',
+      rejected: 'सुरक्षा जाँचों ने इस फ़ाइल को ब्लॉक कर दिया और इसे स्वीकार नहीं किया गया।',
+      chunkedExceedsDeclaredSize:
+        'अपलोड फ़ाइल के आकार से मेल नहीं खाया, इसलिए उसे रोक दिया गया। कृपया फिर से कोशिश करें।',
+      chunkedTooManySessions:
+        'एक साथ बहुत सारे अपलोड खुले हैं। किसी एक को पूरा करें या रद्द करें, फिर दोबारा कोशिश करें।',
     },
     deliveryReason: {
       noVision: 'यह मॉडल चित्र नहीं देख सकता',
@@ -1175,8 +1288,20 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         toolUnavailable: '現在、動画処理は利用できません',
         fileNotFound: 'ファイルはもう存在しません',
         processingError: '処理中に問題が発生しました',
+        pdfEmpty: 'PDF ファイルが空です',
+        pdfTextNotStored: 'この PDF のテキストを保存できませんでした',
         generic: 'もう一度アップロードしてください',
       },
+    },
+    uploadRefusal: {
+      infected:
+        'このファイルにはウイルスなどの有害な内容が含まれている可能性があるため、ブロックされました。アップロードされていません。',
+      unsupportedType: 'このファイル形式には対応していないか、ファイルの内容が形式と一致しません。',
+      rejected: 'セキュリティチェックでこのファイルはブロックされ、受け付けられませんでした。',
+      chunkedExceedsDeclaredSize:
+        'アップロードの内容がファイルのサイズと一致しなかったため、中止されました。もう一度お試しください。',
+      chunkedTooManySessions:
+        '同時に開いているアップロードが多すぎます。どれか1つを完了またはキャンセルしてから、もう一度お試しください。',
     },
     deliveryReason: {
       noVision: 'このモデルは画像を見ることができません',
@@ -1295,8 +1420,18 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         toolUnavailable: 'การประมวลผลวิดีโอยังไม่พร้อมใช้งานในขณะนี้',
         fileNotFound: 'ไฟล์นี้ไม่มีอยู่แล้ว',
         processingError: 'เกิดข้อผิดพลาดระหว่างการประมวลผล',
+        pdfEmpty: 'ไฟล์ PDF ว่างเปล่า',
+        pdfTextNotStored: 'ไม่สามารถบันทึกข้อความของ PDF นี้ได้',
         generic: 'โปรดอัปโหลดอีกครั้ง',
       },
+    },
+    uploadRefusal: {
+      infected: 'ไฟล์นี้ถูกบล็อก เพราะอาจมีไวรัสหรือเนื้อหาที่เป็นอันตราย จึงไม่ได้อัปโหลด',
+      unsupportedType: 'ไม่รองรับไฟล์ประเภทนี้ หรือเนื้อหาของไฟล์ไม่ตรงกับประเภทของไฟล์',
+      rejected: 'การตรวจสอบความปลอดภัยบล็อกไฟล์นี้ จึงไม่ได้รับไฟล์',
+      chunkedExceedsDeclaredSize: 'การอัปโหลดไม่ตรงกับขนาดของไฟล์ จึงถูกหยุดไว้ โปรดลองอีกครั้ง',
+      chunkedTooManySessions:
+        'มีการอัปโหลดที่เปิดอยู่พร้อมกันมากเกินไป โปรดทำให้เสร็จหรือยกเลิกหนึ่งรายการ แล้วลองอีกครั้ง',
     },
     deliveryReason: {
       noVision: 'โมเดลนี้มองเห็นรูปภาพไม่ได้',
@@ -1410,8 +1545,19 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         toolUnavailable: 'پردازش ویدیو در حال حاضر در دسترس نیست',
         fileNotFound: 'این فایل دیگر وجود ندارد',
         processingError: 'هنگام پردازش مشکلی پیش آمد',
+        pdfEmpty: 'فایل PDF خالی است',
+        pdfTextNotStored: 'متن این PDF ذخیره نشد',
         generic: 'لطفاً دوباره آن را بارگذاری کنید',
       },
+    },
+    uploadRefusal: {
+      infected: 'این فایل مسدود شد، زیرا ممکن است حاوی ویروس یا محتوای مضر باشد. آپلود نشد.',
+      unsupportedType: 'این نوع فایل پشتیبانی نمی‌شود یا محتوای آن با نوعش مطابقت ندارد.',
+      rejected: 'بررسی‌های امنیتی این فایل را مسدود کردند و پذیرفته نشد.',
+      chunkedExceedsDeclaredSize:
+        'آپلود با اندازهٔ فایل مطابقت نداشت و متوقف شد. لطفاً دوباره تلاش کنید.',
+      chunkedTooManySessions:
+        'تعداد آپلودهای باز هم‌زمان بیش از حد است. یکی را تمام یا لغو کنید و دوباره تلاش کنید.',
     },
     deliveryReason: {
       noVision: 'این مدل نمی‌تواند تصویر ببیند',
@@ -1527,8 +1673,17 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         toolUnavailable: '视频处理暂时不可用',
         fileNotFound: '文件已不存在',
         processingError: '处理时出现问题',
+        pdfEmpty: 'PDF 文件为空',
+        pdfTextNotStored: '无法保存此 PDF 的文本',
         generic: '请重新上传',
       },
+    },
+    uploadRefusal: {
+      infected: '此文件已被拦截，因为它可能含有病毒或其他有害内容，未上传。',
+      unsupportedType: '不支持此文件类型，或文件内容与其类型不符。',
+      rejected: '安全检查拦截了此文件，未被接受。',
+      chunkedExceedsDeclaredSize: '上传内容与文件大小不符，已被停止。请重试。',
+      chunkedTooManySessions: '同时打开的上传太多。请先完成或取消其中一个，然后重试。',
     },
     deliveryReason: {
       noVision: '此模型无法查看图片',

@@ -111,6 +111,14 @@ export enum ApiErrorCode {
   // usually because it is restarting. The upload failed closed; retrying in a
   // minute works. 503, never a verdict on the file.
   ANTIVIRUS_UNAVAILABLE = 'ANTIVIRUS_UNAVAILABLE',
+  // file-service: an upload that failed the security checks (422: virus found, type does not match
+  // its content, unsafe name) or a MIME type that is not accepted (400).
+  FILE_SECURITY_CHECK_FAILED = 'FILE_SECURITY_CHECK_FAILED',
+  INVALID_MIME_TYPE = 'INVALID_MIME_TYPE',
+  // file-service chunked upload: a chunk took the staged bytes over the declared size (413), and a user
+  // already holding the maximum of open upload sessions (429).
+  CHUNKED_UPLOAD_EXCEEDS_DECLARED_SIZE = 'CHUNKED_UPLOAD_EXCEEDS_DECLARED_SIZE',
+  CHUNKED_UPLOAD_TOO_MANY_SESSIONS = 'CHUNKED_UPLOAD_TOO_MANY_SESSIONS',
   // image-service: a drawn inpainting mask is not a valid PNG, has no alpha, or
   // does not match the image size (422); or the routed model cannot take a mask (422).
   IMAGE_MASK_INVALID = 'IMAGE_MASK_INVALID',

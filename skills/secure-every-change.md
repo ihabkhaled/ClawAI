@@ -48,7 +48,7 @@ release time, by every agent and every tool.
 
 - Every change that touches input, auth, network, files, secrets, models, money, dependencies, a workflow or the release.
 - GitHub shows a code-scanning, Dependabot or secret-scanning alert, or a security job in CI is red.
-- A new library, a new outbound call, a new endpoint, a new upload path, a new prompt-fed tool.
+- A new library, a new outbound call, a new endpoint, a new upload path (also run [add-an-upload-path](add-an-upload-path.md): every byte a user hands us is scanned, [rule 73](../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md)), a new prompt-fed tool.
 
 ## When NOT to use
 
@@ -76,7 +76,9 @@ release time, by every agent and every tool.
    and oversized input (every `z.string()` and `z.array()` has `.max()`), injection (path, command, header, prompt),
    SSRF and private addresses, replay and duplicates, ReDoS, a secret leaking into a log, response or error, and the
    default (flag-off) state. Fake secrets are built at run time, never typed ([rule 69](../rules/69-security-pass-on-every-change.md) item 6).
-   Existing patterns: `ssrf-pentest.spec.ts` in claw-plugin-service, `tools/__tests__/internal-controllers-guarded.test.mjs`.
+   Existing patterns: `ssrf-pentest.spec.ts` in claw-plugin-service, `tools/__tests__/internal-controllers-guarded.test.mjs`,
+   `tools/__tests__/upload-entry-points-scanned.test.mjs` (every place user bytes arrive is listed with its scan site).
+   A change that takes bytes adds the EICAR, wrong-magic-byte, archive-bomb and scanner-down tests ([rule 73](../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md)).
 4. **Penetration-style trial.** Run the feature the way an attacker would, through its real entry point (nginx at
    `https://claw.local/api/v1`, the UI in Playwright), with the hostile inputs from step 3. `scripts/qa/live-authz-check.mjs`
    is the template for authorization and IDOR trials. Any unauthorised side effect is a blocking failure, even when the UI
@@ -131,6 +133,6 @@ release time, by every agent and every tool.
 - [ ] GitHub shows no open code-scanning, Dependabot or secret-scanning alert; no security job is red.
 - [ ] No secret-shaped literal added, no allowlist widened for a real finding.
 
-Related: [security-review](security-review.md) (the code-review checklist), [investigate-a-production-intrusion](investigate-a-production-intrusion.md),
+Related: [security-review](security-review.md) (the code-review checklist), [add-an-upload-path](add-an-upload-path.md), [investigate-a-production-intrusion](investigate-a-production-intrusion.md),
 [run-the-qa-team](run-the-qa-team.md), [rules/08](../rules/08-security-rules.md), [rules/21](../rules/21-security-and-secrets.md),
 [rules/68](../rules/68-internal-surfaces-stay-internal.md).

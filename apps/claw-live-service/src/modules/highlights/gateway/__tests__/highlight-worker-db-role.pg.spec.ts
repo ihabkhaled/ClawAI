@@ -34,6 +34,7 @@ import { HighlightFinalizeRepository } from '../../jobs/repositories/highlight-f
 import { HighlightMediaRepository } from '../../media/repositories/highlight-media.repository';
 import { HighlightPolicyRepository } from '../../policy/repositories/highlight-policy.repository';
 import { HighlightRenderRepository } from '../../render/repositories/highlight-render.repository';
+import { HighlightUploadCheckRepository } from '../../upload-check/repositories/highlight-upload-check.repository';
 import { HighlightResearchRepository } from '../../research/repositories/highlight-research.repository';
 import { HighlightPurgeRepository } from '../../retention/repositories/highlight-purge.repository';
 import { HighlightSweepRepository } from '../../retention/repositories/highlight-sweep.repository';
@@ -498,5 +499,404 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     // The owner (the API) is never held back by the guards.
     await owner.highlightJob.update({ where: { id: jobId }, data: { status: 'DELETING' } });
     await owner.highlightJob.delete({ where: { id: jobId } });
+  });
+  it('the upload check (ADR-259): the worker claims, passes, refuses and retries under its fence, and nothing more', async () => {
+    const checks = new HighlightUploadCheckRepository(worker as never);
+    const queue = async (userId: string): Promise<string> => {
+      const row = await owner.highlightUpload.create({
+        data: {
+          userId,
+          extension: 'mp4',
+          sizeBytes: 1000n,
+          chunkBytes: 4_194_304,
+          totalChunks: 1,
+          received: new Uint8Array(1),
+          status: 'VALIDATING',
+          checkMaxSeconds: 1800,
+          checkMaxHeight: 1080,
+          checkMaxBytes: 4_294_967_296n,
+          checkQueuedAt: new Date(),
+        },
+      });
+      return row.id;
+    };
+    await owner.highlightUpload.deleteMany({});
+    const first = await queue('user-a');
+    // Not queued yet (still receiving): never claimed.
+    await owner.highlightUpload.create({
+      data: {
+        userId: 'user-b',
+        extension: 'mp4',
+        sizeBytes: 10n,
+        chunkBytes: 1,
+        totalChunks: 1,
+        received: new Uint8Array(1),
+      },
+    });
+    const claim = await checks.claimNext('worker-1', 90_000);
+    expect(claim).toMatchObject({ id: first, generation: 1, attempts: 1, maxSeconds: 1800 });
+    // A held lease is not claimed twice; the second worker gets nothing.
+    expect(await checks.claimNext('worker-2', 90_000)).toBeNull();
+    expect(await checks.renew(claim as never, 'worker-1', 90_000)).toBe(true);
+    expect(await checks.renew(claim as never, 'worker-2', 90_000)).toBe(false);
+    // Retry later: the lease is released and the retry time is in the future.
+    expect(await checks.retryLater(claim as never, 'worker-1', 60_000)).toBe(true);
+    expect(await checks.claimNext('worker-1', 90_000)).toBeNull();
+    await owner.$executeRawUnsafe(
+      `UPDATE highlight_uploads SET check_retry_at = now() - interval '1 minute' WHERE id = '${first}'`,
+    );
+    const again = await checks.claimNext('worker-1', 90_000);
+    expect(again).toMatchObject({ id: first, generation: 2, attempts: 2 });
+    // The first claim's generation can no longer write.
+    expect(
+      await checks.pass(claim as never, 'worker-1', {
+        durationMs: 1,
+        width: 1,
+        height: 1,
+        sha256: 'a'.repeat(64),
+      }),
+    ).toBe(false);
+    expect(
+      await checks.pass(again as never, 'worker-1', {
+        durationMs: 60_000,
+        width: 640,
+        height: 360,
+        sha256: 'b'.repeat(64),
+      }),
+    ).toBe(true);
+    const ready = await owner.highlightUpload.findUniqueOrThrow({ where: { id: first } });
+    expect(ready).toMatchObject({ status: 'READY', sha256: 'b'.repeat(64), checkLeaseOwner: null });
+    expect(ready.scannedAt).toBeInstanceOf(Date);
+    // A READY row is out of the worker's hands.
+    expect(
+      await checks.refuse(again as never, 'worker-1', HighlightErrorCode.HIGHLIGHT_UPLOAD_INFECTED),
+    ).toBe(false);
+    await expect(
+      sql(
+        `UPDATE highlight_uploads SET status = 'REJECTED', failure_code = 'X' WHERE id = '${first}'`,
+      ),
+    ).rejects.toThrow(/being checked/u);
+    // A refused row carries its code only.
+    const second = await queue('user-c');
+    const claimed = await checks.claimNext('worker-1', 90_000);
+    expect(claimed?.id).toBe(second);
+    expect(
+      await checks.refuse(
+        claimed as never,
+        'worker-1',
+        HighlightErrorCode.HIGHLIGHT_UPLOAD_INFECTED,
+      ),
+    ).toBe(true);
+    expect(await owner.highlightUpload.findUniqueOrThrow({ where: { id: second } })).toMatchObject({
+      status: 'REJECTED',
+      failureCode: 'HIGHLIGHT_UPLOAD_INFECTED',
+      scannedAt: null,
+    });
+  });
+
+  it('the upload guard: no owner, size, bitmap or limit change, no insert or delete, no state the check never makes', async () => {
+    await owner.highlightUpload.deleteMany({});
+    const id = (
+      await owner.highlightUpload.create({
+        data: {
+          userId: 'victim',
+          extension: 'mp4',
+          sizeBytes: 1000n,
+          chunkBytes: 4_194_304,
+          totalChunks: 1,
+          received: new Uint8Array(1),
+          status: 'VALIDATING',
+          checkMaxSeconds: 1800,
+          checkMaxHeight: 1080,
+          checkMaxBytes: 4_294_967_296n,
+          checkQueuedAt: new Date(),
+          checkGeneration: 3,
+        },
+      })
+    ).id;
+    for (const column of [
+      `user_id = 'thief'`,
+      `size_bytes = 1`,
+      `extension = 'exe'`,
+      `chunk_bytes = 1`,
+      `total_chunks = 9`,
+      `received = '\\x00'::bytea`,
+      `check_max_seconds = 99999`,
+      `check_max_height = 99999`,
+      `check_max_bytes = 1`,
+      `check_queued_at = now()`,
+      `created_at = now()`,
+    ]) {
+      await expect(
+        sql(`UPDATE highlight_uploads SET ${column} WHERE id = '${id}'`),
+      ).rejects.toThrow(/permission denied/u);
+    }
+    await expect(sql(`DELETE FROM highlight_uploads WHERE id = '${id}'`)).rejects.toThrow(
+      /permission denied/u,
+    );
+    await expect(
+      sql(
+        `INSERT INTO highlight_uploads (id, user_id, extension, size_bytes, chunk_bytes, total_chunks, received) VALUES ('x', 'u', 'mp4', 1, 1, 1, '\\x00')`,
+      ),
+    ).rejects.toThrow(/permission denied/u);
+    for (const status of ['UPLOADING', 'CANCELLED', 'EXPIRED', 'CONSUMED']) {
+      await expect(
+        sql(`UPDATE highlight_uploads SET status = '${status}' WHERE id = '${id}'`),
+      ).rejects.toThrow(/state change of the upload check/u);
+    }
+    await expect(
+      sql(`UPDATE highlight_uploads SET check_generation = 2 WHERE id = '${id}'`),
+    ).rejects.toThrow(/generation/u);
+    // READY only with a scan time, a hash and a length; REJECTED only with a code.
+    await expect(
+      sql(`UPDATE highlight_uploads SET status = 'READY' WHERE id = '${id}'`),
+    ).rejects.toThrow(/READY only with/u);
+    await expect(
+      sql(
+        `UPDATE highlight_uploads SET status = 'READY', sha256 = 'a', duration_ms = 1 WHERE id = '${id}'`,
+      ),
+    ).rejects.toThrow(/READY only with/u);
+    await expect(
+      sql(`UPDATE highlight_uploads SET status = 'REJECTED' WHERE id = '${id}'`),
+    ).rejects.toThrow(/carries its code/u);
+    // Reading is allowed; the API (the owner) is never held back.
+    await expect(sql(`SELECT id FROM highlight_uploads WHERE id = '${id}'`)).resolves.toBeDefined();
+    await owner.highlightUpload.update({
+      where: { id },
+      data: { status: 'CANCELLED', userId: 'victim' },
+    });
+  });
+
+  // Attack review item 2 (ADR-259 amendment): the worker's READY or REJECTED is bound to a live lease, a real hash,
+  // a length and a size within the limits queued with the row, and a scan time of now. Run AS the worker role.
+  describe('the upload guard bounds what a verdict may say', () => {
+    const leaseUntil = (secondsFromNow: number | null): Date | null =>
+      secondsFromNow === null ? null : new Date(Date.now() + secondsFromNow * 1000);
+    const queued = async (lease: number | null): Promise<string> => {
+      const row = await owner.highlightUpload.create({
+        data: {
+          userId: 'victim',
+          extension: 'mp4',
+          sizeBytes: 1000n,
+          chunkBytes: 4_194_304,
+          totalChunks: 1,
+          received: new Uint8Array(1),
+          status: 'VALIDATING',
+          checkMaxSeconds: 1800,
+          checkMaxHeight: 1080,
+          checkMaxBytes: 4_294_967_296n,
+          checkQueuedAt: new Date(),
+          checkGeneration: 2,
+          checkLeaseOwner: lease === null ? null : 'worker-x',
+          checkLeaseExpiresAt: leaseUntil(lease),
+        },
+      });
+      return row.id;
+    };
+    const HASH = 'c'.repeat(64);
+    const ready = (id: string, set: string): Promise<unknown> =>
+      sql(`UPDATE highlight_uploads SET status = 'READY', ${set} WHERE id = '${id}'`);
+    const GOOD = `sha256 = '${HASH}', duration_ms = 60000, width = 1920, height = 1080, scanned_at = timezone('utc', now()), check_lease_owner = NULL, check_lease_expires_at = NULL`;
+
+    it('finishes only an upload it holds an unexpired lease on', async () => {
+      await owner.highlightUpload.deleteMany({});
+      for (const [name, lease] of [
+        ['no lease', null],
+        ['an expired lease', -30],
+      ] as const) {
+        const id = await queued(lease);
+        await expect(ready(id, GOOD), name).rejects.toThrow(/lease/u);
+        await expect(
+          sql(
+            `UPDATE highlight_uploads SET status = 'REJECTED', failure_code = 'X' WHERE id = '${id}'`,
+          ),
+          name,
+        ).rejects.toThrow(/lease/u);
+      }
+      const held = await queued(60);
+      await expect(ready(held, GOOD)).resolves.toBeDefined();
+    });
+
+    it.each([
+      [
+        'a hash that is not 64 hex characters',
+        `sha256 = 'zz', duration_ms = 60000, width = 640, height = 360, scanned_at = timezone('utc', now())`,
+      ],
+      [
+        'an upper-case hash',
+        `sha256 = '${'C'.repeat(64)}', duration_ms = 60000, width = 640, height = 360, scanned_at = timezone('utc', now())`,
+      ],
+      [
+        'a negative length',
+        `sha256 = '${HASH}', duration_ms = -5, width = 640, height = 360, scanned_at = timezone('utc', now())`,
+      ],
+      [
+        'a zero length',
+        `sha256 = '${HASH}', duration_ms = 0, width = 640, height = 360, scanned_at = timezone('utc', now())`,
+      ],
+      [
+        'a length far above the plan limit queued with the row',
+        `sha256 = '${HASH}', duration_ms = 99999999, width = 640, height = 360, scanned_at = timezone('utc', now())`,
+      ],
+      [
+        'a picture taller than the limit queued with the row',
+        `sha256 = '${HASH}', duration_ms = 60000, width = 640, height = 99999999, scanned_at = timezone('utc', now())`,
+      ],
+      [
+        'a negative width',
+        `sha256 = '${HASH}', duration_ms = 60000, width = -1, height = 360, scanned_at = timezone('utc', now())`,
+      ],
+      [
+        'no picture size',
+        `sha256 = '${HASH}', duration_ms = 60000, scanned_at = timezone('utc', now())`,
+      ],
+      [
+        'a scan time in 1970',
+        `sha256 = '${HASH}', duration_ms = 60000, width = 640, height = 360, scanned_at = '1970-01-01'`,
+      ],
+      [
+        'a scan time in the future',
+        `sha256 = '${HASH}', duration_ms = 60000, width = 640, height = 360, scanned_at = timezone('utc', now()) + interval '1 hour'`,
+      ],
+    ])('refuses READY with %s', async (_name, set) => {
+      await owner.highlightUpload.deleteMany({});
+      const id = await queued(60);
+      await expect(ready(id, set)).rejects.toThrow(/42501|READY|lease|upload/u);
+      expect(await owner.highlightUpload.findUniqueOrThrow({ where: { id } })).toMatchObject({
+        status: 'VALIDATING',
+      });
+    });
+
+    it('cannot approve every queued upload of every user in one statement', async () => {
+      await owner.highlightUpload.deleteMany({});
+      await queued(null);
+      await queued(-60);
+      await queued(60);
+      await expect(
+        sql(
+          `UPDATE highlight_uploads SET status = 'READY', sha256 = repeat('0', 64), duration_ms = 1, scanned_at = now() WHERE status = 'VALIDATING'`,
+        ),
+      ).rejects.toThrow(/42501|lease|READY/u);
+      expect(await owner.highlightUpload.count({ where: { status: 'READY' } })).toBe(0);
+    });
+
+    // Independent review RV-L, item 1: the lease columns are the worker's to write (it claims and renews), so the
+    // lease rule must not be satisfiable by writing the lease first. A lease is only CLAIMED (generation + 1, on a row
+    // nobody holds and whose retry is due), RENEWED (same generation and owner, still held, a short extension) or
+    // RELEASED (both columns NULL, only while held); a verdict is a release; a statement changes one row.
+    const set = (id: string, assignments: string): Promise<unknown> =>
+      sql(`UPDATE highlight_uploads SET ${assignments} WHERE id = '${id}'`);
+    const NOW = "timezone('utc', now())";
+    const CLAIM = `check_lease_owner = 'me', check_lease_expires_at = ${NOW} + interval '90 seconds', check_generation = check_generation + 1`;
+
+    it('cannot write its own lease on an expired row and then approve it (the reviewer repro)', async () => {
+      await owner.highlightUpload.deleteMany({});
+      const id = await queued(-3600);
+      await expect(
+        set(id, `check_lease_owner = 'me', check_lease_expires_at = ${NOW} + interval '1 hour'`),
+      ).rejects.toThrow(/lease/u);
+      await expect(ready(id, GOOD)).rejects.toThrow(/lease/u);
+      expect(await owner.highlightUpload.findUniqueOrThrow({ where: { id } })).toMatchObject({
+        status: 'VALIDATING',
+      });
+    });
+
+    it('claims only a row nobody holds, with the generation moved up by one and a short lease', async () => {
+      await owner.highlightUpload.deleteMany({});
+      const held = await queued(60);
+      await expect(set(held, CLAIM)).rejects.toThrow(/claims only/u);
+      const free = await queued(-60);
+      for (const bad of [
+        `check_lease_owner = 'me', check_lease_expires_at = ${NOW} + interval '90 seconds'`,
+        `check_lease_owner = 'me', check_lease_expires_at = ${NOW} + interval '90 seconds', check_generation = check_generation + 2`,
+        `check_lease_owner = 'me', check_lease_expires_at = ${NOW} + interval '1 day', check_generation = check_generation + 1`,
+      ]) {
+        await expect(set(free, bad), bad).rejects.toThrow(/lease/u);
+      }
+      await expect(set(free, CLAIM)).resolves.toBeDefined();
+    });
+
+    it('waits for a retry that is not due: a claim before check_retry_at is refused', async () => {
+      await owner.highlightUpload.deleteMany({});
+      const id = await queued(null);
+      await owner.$executeRawUnsafe(
+        `UPDATE highlight_uploads SET check_retry_at = timezone('utc', now()) + interval '5 minutes' WHERE id = '${id}'`,
+      );
+      await expect(set(id, CLAIM)).rejects.toThrow(/claims only/u);
+    });
+
+    it('renews a lease it still holds by a short step, never an expired one and never by hours', async () => {
+      await owner.highlightUpload.deleteMany({});
+      const held = await queued(60);
+      await expect(
+        set(held, `check_lease_expires_at = ${NOW} + interval '90 seconds'`),
+      ).resolves.toBeDefined();
+      await expect(
+        set(held, `check_lease_expires_at = ${NOW} + interval '5 hours'`),
+      ).rejects.toThrow(/lease/u);
+      await expect(set(held, `check_lease_owner = 'someone-else'`)).rejects.toThrow(/lease/u);
+      const expired = await queued(-60);
+      await expect(
+        set(expired, `check_lease_expires_at = ${NOW} + interval '90 seconds'`),
+      ).rejects.toThrow(/lease/u);
+    });
+
+    it('releases a lease only while it is held, with both columns cleared', async () => {
+      await owner.highlightUpload.deleteMany({});
+      const held = await queued(60);
+      const expired = await queued(-60);
+      await expect(
+        set(expired, 'check_lease_owner = NULL, check_lease_expires_at = NULL'),
+      ).rejects.toThrow(/lease/u);
+      await expect(set(held, 'check_lease_owner = NULL')).rejects.toThrow(/lease/u);
+      await expect(
+        set(held, 'check_lease_owner = NULL, check_lease_expires_at = NULL'),
+      ).resolves.toBeDefined();
+    });
+
+    it('a verdict is a release: READY or REJECTED that keeps or writes a lease is refused', async () => {
+      await owner.highlightUpload.deleteMany({});
+      const id = await queued(60);
+      await expect(
+        ready(
+          id,
+          `sha256 = '${HASH}', duration_ms = 60000, width = 1920, height = 1080, scanned_at = ${NOW}, check_lease_expires_at = ${NOW} + interval '1 hour'`,
+        ),
+      ).rejects.toThrow(/lease/u);
+      await expect(
+        ready(
+          id,
+          `sha256 = '${HASH}', duration_ms = 60000, width = 1920, height = 1080, scanned_at = ${NOW}`,
+        ),
+      ).rejects.toThrow(/lease/u);
+      await expect(set(id, "status = 'REJECTED', failure_code = 'X'")).rejects.toThrow(/lease/u);
+      await expect(
+        set(
+          id,
+          "status = 'REJECTED', failure_code = 'X', check_lease_owner = NULL, check_lease_expires_at = NULL",
+        ),
+      ).resolves.toBeDefined();
+    });
+
+    it('changes one upload per statement: a mass touch of queued rows is refused whatever it sets', async () => {
+      await owner.highlightUpload.deleteMany({});
+      await queued(60);
+      await queued(60);
+      await expect(
+        sql("UPDATE highlight_uploads SET updated_at = now() WHERE status = 'VALIDATING'"),
+      ).rejects.toThrow(/one upload at a time/u);
+      await expect(
+        sql(
+          "UPDATE highlight_uploads SET status = 'REJECTED', failure_code = 'X', check_lease_owner = NULL, check_lease_expires_at = NULL WHERE status = 'VALIDATING'",
+        ),
+      ).rejects.toThrow(/one upload at a time/u);
+      expect(await owner.highlightUpload.count({ where: { status: 'VALIDATING' } })).toBe(2);
+      // The owner (the API) is never held to this: its sweeper changes many rows.
+      await expect(
+        owner.$executeRawUnsafe(
+          "UPDATE highlight_uploads SET updated_at = now() WHERE status = 'VALIDATING'",
+        ),
+      ).resolves.toBe(2);
+    });
   });
 });

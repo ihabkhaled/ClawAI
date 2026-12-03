@@ -87,6 +87,22 @@ const appConfigSchema = z.object({
 
 export type AppConfigType = z.infer<typeof appConfigSchema>;
 
+/**
+ * ADR-262 — `CLAMAV_ENABLED=false` makes every scan report "clean" (`ClamavClient`), so in production it
+ * means every file is accepted unscanned. Refuse to boot instead of failing open. Development and test
+ * stacks without a clamd keep the switch. Mirrors live-service's `highlightUploadScanMaySkip`.
+ */
+export function assertAntivirusEnabledInProduction(
+  clamavEnabled: boolean,
+  nodeEnv: string | undefined,
+): void {
+  if (!clamavEnabled && nodeEnv === 'production') {
+    throw new Error(
+      'CLAMAV_ENABLED=false is refused in production: every upload would be accepted unscanned. Set CLAMAV_ENABLED=true (or remove it) and run clamd.',
+    );
+  }
+}
+
 let cachedConfig: AppConfigType | undefined;
 
 export class AppConfig {
@@ -102,6 +118,7 @@ export class AppConfig {
       result.data.INTER_SERVICE_AUTH_TOKEN,
       process.env.NODE_ENV,
     );
+    assertAntivirusEnabledInProduction(result.data.CLAMAV_ENABLED, process.env.NODE_ENV);
     cachedConfig = result.data;
     return cachedConfig;
   }

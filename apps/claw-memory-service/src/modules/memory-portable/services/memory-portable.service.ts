@@ -1,8 +1,19 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { type MemoryRecord, MemoryType } from '../../../generated/prisma';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import type { MemoryRecord } from '../../../generated/prisma';
+import { BusinessException } from '../../../common/errors';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { MemoryService } from '../../memory/services/memory.service';
+import { MemoryRepository } from '../../memory/repositories/memory.repository';
+import {
+  MEMORY_EXPORT_REDACTED_MARKER,
+  MEMORY_IMPORT_MAX_LINES,
+  MEMORY_IMPORT_STOP_CODES,
+  MEMORY_IMPORT_TIME_BUDGET_MS,
+  MemoryImportReason,
+} from '../constants/memory-portable.constants';
+import { type ImportMemoryRowDto, importMemoryRowSchema } from '../dto/import-memories.dto';
 import type { ImportResult, ImportRow } from '../types/memory-portable.types';
+import { splitImportLines } from '../utilities/split-import-lines.utility';
 
 export type { ImportResult, ImportRow };
 
@@ -13,6 +24,7 @@ export class MemoryPortableService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly memoryService: MemoryService,
+    private readonly memoryRepository: MemoryRepository,
   ) {}
 
   async exportNdjson(userId: string): Promise<string> {
@@ -25,47 +37,81 @@ export class MemoryPortableService {
   }
 
   async importNdjson(userId: string, body: string): Promise<ImportResult> {
-    const result: ImportResult = { inserted: 0, skipped: 0, errors: [] };
-    const lines = body.split(/\r?\n/).filter((line) => line.trim().length > 0);
-    for (let i = 0; i < lines.length; i += 1) {
-      const raw = lines[i] ?? '';
-      try {
-        const parsed = JSON.parse(raw) as Partial<ImportRow>;
-        if (!parsed.content || parsed.content.length === 0) {
-          result.skipped += 1;
-          result.errors.push({ index: i, reason: 'missing_content' });
-          continue;
-        }
-        const memoryType = this.coerceType(parsed.type);
-        if (memoryType === null) {
-          result.skipped += 1;
-          result.errors.push({ index: i, reason: 'invalid_type' });
-          continue;
-        }
-        await this.memoryService.createMemory(userId, {
-          type: memoryType,
-          content: parsed.content,
-          tags: parsed.tags,
-          category: parsed.category,
-          pinned: parsed.pinned,
-        });
-        result.inserted += 1;
-      } catch (error) {
-        const msg = error instanceof Error ? error.message : 'unknown';
-        result.errors.push({ index: i, reason: msg });
-        result.skipped += 1;
+    const result: ImportResult = {
+      inserted: 0,
+      skipped: 0,
+      failed: 0,
+      stoppedReason: null,
+      errors: [],
+    };
+    const lines = this.linesOrRefuse(body);
+    const startedAt = Date.now();
+    // Once set, every later line is reported with this one reason and never parsed or created.
+    let notAttemptedReason: string | null = null;
+    for (const [i, line] of lines.entries()) {
+      if (notAttemptedReason === null && Date.now() - startedAt >= MEMORY_IMPORT_TIME_BUDGET_MS) {
+        notAttemptedReason = MemoryImportReason.TIME_BUDGET;
+        result.stoppedReason = MemoryImportReason.TIME_BUDGET;
+      }
+      const row = notAttemptedReason ?? this.parseRow(line);
+      if (typeof row === 'string') {
+        this.skip(result, i, row);
+        continue;
+      }
+      const planCode = await this.createRow(userId, row, i, result);
+      if (planCode !== null) {
+        // The row that hit the plan keeps its own code; the lines after it are only "not attempted".
+        result.stoppedReason = planCode;
+        notAttemptedReason = MemoryImportReason.NOT_ATTEMPTED_PLAN_LIMIT;
       }
     }
     this.logger.log(
-      `importNdjson: userId=${userId} inserted=${String(result.inserted)} skipped=${String(result.skipped)}`,
+      `importNdjson: userId=${userId} inserted=${String(result.inserted)} skipped=${String(result.skipped)} failed=${String(result.failed)}`,
     );
     return result;
+  }
+
+  private skip(result: ImportResult, index: number, reason: string): void {
+    result.skipped += 1;
+    result.errors.push({ index, reason });
+  }
+
+  /** Creates one parsed row and records its outcome; returns the plan code when the plan refused it. */
+  private async createRow(
+    userId: string,
+    row: ImportMemoryRowDto,
+    index: number,
+    result: ImportResult,
+  ): Promise<string | null> {
+    try {
+      // A retry of a file (or a repeated line) must not store the same memory twice.
+      if (await this.memoryRepository.existsByExactContent(userId, row.content)) {
+        this.skip(result, index, MemoryImportReason.DUPLICATE);
+        return null;
+      }
+      await this.memoryService.createMemory(userId, row);
+      result.inserted += 1;
+      return null;
+    } catch (error) {
+      if (error instanceof BusinessException && MEMORY_IMPORT_STOP_CODES.includes(error.code)) {
+        this.skip(result, index, error.code);
+        return error.code;
+      }
+      // Any other failure may carry a database or driver message that quotes the row:
+      // only a fixed reason is returned.
+      result.failed += 1;
+      this.skip(result, index, MemoryImportReason.CREATE_FAILED);
+      this.logger.warn(
+        `importNdjson: row ${String(index)} failed: ${error instanceof Error ? error.name : 'unknown'}`,
+      );
+      return null;
+    }
   }
 
   private serialise(memory: MemoryRecord): Record<string, unknown> {
     return {
       type: memory.type,
-      content: memory.sensitivity === 'REDACTED' ? '[REDACTED]' : memory.content,
+      content: memory.sensitivity === 'REDACTED' ? MEMORY_EXPORT_REDACTED_MARKER : memory.content,
       scope: memory.scope,
       scopeRef: memory.scopeRef,
       tags: memory.tags,
@@ -78,15 +124,43 @@ export class MemoryPortableService {
     };
   }
 
-  private coerceType(input: unknown): MemoryType | null {
-    if (typeof input !== 'string') return null;
-    const candidate = input.toUpperCase();
-    const valid: MemoryType[] = [
-      MemoryType.FACT,
-      MemoryType.PREFERENCE,
-      MemoryType.INSTRUCTION,
-      MemoryType.SUMMARY,
-    ];
-    return valid.find((v) => v === candidate) ?? null;
+  private linesOrRefuse(body: string): string[] {
+    const lines = splitImportLines(body, MEMORY_IMPORT_MAX_LINES);
+    if (lines === null) {
+      throw new BadRequestException({
+        message: 'Validation failed',
+        errors: {
+          ndjson: [
+            `At most ${String(MEMORY_IMPORT_MAX_LINES)} lines per import; split the file and import it in parts`,
+          ],
+        },
+      });
+    }
+    return lines;
+  }
+
+  /** The create-memory input for one line, or the `errors[].reason` that refuses it. */
+  private parseRow(line: string): ImportMemoryRowDto | string {
+    let json: unknown;
+    try {
+      json = JSON.parse(line);
+    } catch {
+      return MemoryImportReason.INVALID_JSON;
+    }
+    const parsed = importMemoryRowSchema.safeParse(json);
+    if (parsed.success) {
+      // The export writes this placeholder for a masked secret: it is not a memory.
+      return parsed.data.content.trim() === MEMORY_EXPORT_REDACTED_MARKER
+        ? MemoryImportReason.REDACTED
+        : parsed.data;
+    }
+    const issue = parsed.error.issues[0];
+    if (issue?.path[0] === 'type') return MemoryImportReason.INVALID_TYPE;
+    if (issue?.path[0] === 'content') {
+      return issue.code === 'too_big'
+        ? MemoryImportReason.CONTENT_TOO_LONG
+        : MemoryImportReason.MISSING_CONTENT;
+    }
+    return MemoryImportReason.INVALID_ROW;
   }
 }

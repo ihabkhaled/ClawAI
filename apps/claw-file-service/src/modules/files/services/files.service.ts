@@ -30,6 +30,7 @@ import {
   sendStoredFile,
   writeStoredFile,
 } from '../../../common/utilities';
+import { uniqueStoredName } from '../../../common/utilities/file-storage.utility';
 import { resolveUploadMimeType } from '../../../common/utilities/archive-format.utility';
 import {
   contentReadBudget,
@@ -46,14 +47,12 @@ import {
 } from '../../../common/utilities/document-text.utility';
 import { normalizeImageUpload } from '../../../common/utilities/image-normalization.utility';
 import {
+  INLINE_IMAGE_MIME_TYPES,
   MAX_PUBLISHED_COPY_BYTES,
-  PUBLISHABLE_COPY_MIME_PREFIX,
+  PUBLISHABLE_COPY_MIME_TYPES,
 } from '../constants/published-copy.constants';
 import { EXTRACTION_REQUIRED_MIME_TYPES } from '../constants/file-processing.constants';
-import {
-  ANTIVIRUS_UNAVAILABLE_ERROR_CODE,
-  ANTIVIRUS_UNAVAILABLE_MESSAGE,
-} from '../../../common/constants/clamav.constants';
+import { throwIfSecurityRefused } from '../../../common/utilities/security-verdict.utility';
 import { VIDEO_PROCESSING_STALE_MS } from '../constants/video-processing.constants';
 import {
   isVideoPlaceholderRow,
@@ -86,10 +85,18 @@ import {
   type ExtractedTextResult,
   type FileRow,
   MAX_FILE_SIZE,
+  type ScanFileResult,
   type SiblingStoredExtra,
   type SiblingStoredFile,
 } from '../types/files.types';
 import { type ExtractTextDto } from '../dto/extract-text.dto';
+import { type ScanFileDto } from '../dto/scan-file.dto';
+import {
+  EXTRACT_TEXT_SCAN_MIME_BY_EXTENSION,
+  EXTRACT_TEXT_SCAN_NAME,
+  SCAN_ONLY_MAX_BASE64_LENGTH,
+  SCAN_ONLY_MAX_DECODED_BYTES,
+} from '../constants/byte-scan.constants';
 import { EXTRACT_TEXT_SCANNED_PAGE_MIN_CHARS } from '../constants/extract-text.constants';
 import { extractTextFromPdf } from '../../../common/utilities/pdf-parser.utility';
 import { FileProcessingManager } from '../managers/file-processing.manager';
@@ -145,7 +152,7 @@ export class FilesService {
       });
       const safeName = this.fileSecurityManager.getSanitizedFilename(stored.filename);
       // Written without blocking, like every upload: a synchronous write stalls every request.
-      const storagePath = await writeStoredFile(`${String(Date.now())}-${safeName}`, stored.buffer);
+      const storagePath = await writeStoredFile(uniqueStoredName(safeName), stored.buffer);
       const file = await this.filesRepository.create({
         userId: body.userId,
         filename: safeName,
@@ -300,7 +307,7 @@ export class FilesService {
     });
     const safeName = this.fileSecurityManager.getSanitizedFilename(stored.filename);
     // Written without blocking: a synchronous 45 MB write stalled every other request.
-    const storagePath = await writeStoredFile(`${String(Date.now())}-${safeName}`, stored.buffer);
+    const storagePath = await writeStoredFile(uniqueStoredName(safeName), stored.buffer);
     return {
       userId,
       filename: safeName,
@@ -386,6 +393,11 @@ export class FilesService {
     void this.rabbitMQService.publish(EventPattern.FILE_UPLOADED, completedPayload);
   }
 
+  /**
+   * The upload pipeline's one entry: filename, magic bytes, archive shape, ClamAV. Throws the shared
+   * refusal (422, or 503 when the scanner is the sole failing check). Rule 73: a refusal is never logged
+   * with the file's name.
+   */
   private async runSecurityChecks(
     filename: string,
     mimeType: string,
@@ -395,23 +407,15 @@ export class FilesService {
     if (result.antivirusUnavailable) {
       // Fail closed, but say so as a retryable outage, not as a verdict on the
       // file — and never with the raw socket error, which names an internal IP.
-      this.logger.warn(`runSecurityChecks: REFUSED "${filename}" — antivirus unavailable`);
-      throw new BusinessException(
-        ANTIVIRUS_UNAVAILABLE_MESSAGE,
-        ANTIVIRUS_UNAVAILABLE_ERROR_CODE,
-        HttpStatus.SERVICE_UNAVAILABLE,
-      );
+      this.logger.warn('runSecurityChecks: REFUSED a file — antivirus unavailable');
+    } else if (!result.passed) {
+      const reasons = result.checks
+        .filter((c) => !c.passed)
+        .map((c) => `${c.name}: ${c.reason}`)
+        .join('; ');
+      this.logger.warn(`runSecurityChecks: REJECTED a file — ${reasons}`);
     }
-    if (!result.passed) {
-      const failedChecks = result.checks.filter((c) => !c.passed);
-      const reasons = failedChecks.map((c) => `${c.name}: ${c.reason}`).join('; ');
-      this.logger.warn(`runSecurityChecks: REJECTED "${filename}" — ${reasons}`);
-      throw new BusinessException(
-        `File rejected by security checks: ${reasons}`,
-        'FILE_SECURITY_CHECK_FAILED',
-        HttpStatus.UNPROCESSABLE_ENTITY,
-      );
-    }
+    throwIfSecurityRefused(result);
   }
 
   async getFiles(userId: string, query: ListFilesQueryDto): Promise<PaginatedResult<FileListRow>> {
@@ -766,21 +770,27 @@ export class FilesService {
     this.publishFileDownloaded(file, 'system', 'INTERNAL_API');
   }
 
-  /** Sends the stored bytes from disk as a stream; an image shows inline, anything else downloads. */
+  /**
+   * Sends the stored bytes from disk as a stream; a raster image shows inline, anything else downloads.
+   * An SVG is an attachment, never inline, and `nosniff` stops a browser from reading a type into the bytes.
+   */
   private async streamStoredFile(
     file: OwnerFileView,
     res: Response,
     cacheControl: string,
   ): Promise<number> {
     const { stream, sizeBytes } = await openStoredFile(file.storagePath);
-    const isImage = file.mimeType.startsWith('image/');
-    const disposition = isImage ? ContentDispositionType.INLINE : ContentDispositionType.ATTACHMENT;
+    const isInlineImage = INLINE_IMAGE_MIME_TYPES.has(file.mimeType);
+    const disposition = isInlineImage
+      ? ContentDispositionType.INLINE
+      : ContentDispositionType.ATTACHMENT;
 
     res.set({
       'Content-Type': file.mimeType,
       'Content-Disposition': contentDispositionHeader(disposition, file.filename),
       'Content-Length': String(sizeBytes),
       'Cache-Control': cacheControl,
+      'X-Content-Type-Options': 'nosniff',
     });
     await sendStoredFile(stream, res);
     return sizeBytes;
@@ -842,7 +852,7 @@ export class FilesService {
     return this.withinMemoryBudget(file.filename, buffer.length, async () => {
       await this.runSecurityChecks(file.filename, file.mimeType, buffer);
       const safeName = this.fileSecurityManager.getSanitizedFilename(file.filename);
-      const storagePath = await writeStoredFile(`${String(Date.now())}-${safeName}`, buffer);
+      const storagePath = await writeStoredFile(uniqueStoredName(safeName), buffer);
       return this.filesRepository.create({
         userId: file.userId,
         filename: safeName,
@@ -935,9 +945,9 @@ export class FilesService {
       this.logger.warn(`createPublishedCopy: source ${sourceFileId} not found`);
       return null;
     }
-    if (!source.mimeType.startsWith(PUBLISHABLE_COPY_MIME_PREFIX)) {
+    if (!PUBLISHABLE_COPY_MIME_TYPES.has(source.mimeType)) {
       this.logger.warn(
-        `createPublishedCopy: refusing non-image ${sourceFileId} (${source.mimeType})`,
+        `createPublishedCopy: refusing non-raster ${sourceFileId} (${source.mimeType})`,
       );
       return null;
     }
@@ -949,7 +959,7 @@ export class FilesService {
     }
 
     const buffer = readFile(source.storagePath);
-    const storagePath = saveFile(`share-${String(Date.now())}-${source.filename}`, buffer);
+    const storagePath = saveFile(uniqueStoredName(source.filename, 'share-'), buffer);
     const copy = await this.filesRepository.create({
       userId: source.userId,
       filename: source.filename,
@@ -1012,28 +1022,72 @@ export class FilesService {
     if (buffer.length === 0) {
       throw new BadRequestException('contentBase64 decoded to no bytes');
     }
-    if (documentExtension !== undefined) {
-      const text = await extractTextFromDocument(documentExtension, buffer);
-      this.logger.debug(`extractText: "${dto.filename}" ${String(text.length)} chars`);
-      return { text, pages: [{ number: 1, text }], totalPages: 1, isScanned: false };
+    // ADR-262: scanned BEFORE any parser, and held inside the whole-file budget like every route that
+    // holds a file. Nothing is stored, so the name is neutral (see byte-scan.constants.ts).
+    const scanExtension = documentExtension ?? '.pdf';
+    return this.withinMemoryBudget('extract-text', buffer.length, async () => {
+      await this.runSecurityChecks(
+        `${EXTRACT_TEXT_SCAN_NAME}${scanExtension}`,
+        EXTRACT_TEXT_SCAN_MIME_BY_EXTENSION.get(scanExtension) ?? 'application/octet-stream',
+        buffer,
+      );
+      if (documentExtension !== undefined) {
+        const text = await extractTextFromDocument(documentExtension, buffer);
+        this.logger.debug(`extractText: "${dto.filename}" ${String(text.length)} chars`);
+        return { text, pages: [{ number: 1, text }], totalPages: 1, isScanned: false };
+      }
+      const cfg = AppConfig.get();
+      const extraction = await extractTextFromPdf(
+        buffer,
+        cfg.SCANNED_PDF_CHAR_THRESHOLD,
+        dto.pages,
+      );
+      this.logger.debug(
+        `extractText: "${dto.filename}" ${String(extraction.pages.length)}/${String(extraction.totalPages)} pages, ${String(extraction.text.length)} chars`,
+      );
+      return {
+        text: extraction.text,
+        pages: extraction.pages.map((page) => ({ number: page.number, text: page.text })),
+        totalPages: extraction.totalPages,
+        // Per page, not on total length: see EXTRACT_TEXT_SCANNED_PAGE_MIN_CHARS.
+        // The utility's own `isScanned` stays as it is, because the upload path
+        // uses it to decide whether to run OCR on a whole document.
+        isScanned:
+          extraction.pages.length > 0 &&
+          extraction.pages.every(
+            (page) =>
+              page.text.replaceAll(/\s+/gu, '').length < EXTRACT_TEXT_SCANNED_PAGE_MIN_CHARS,
+          ),
+      };
+    });
+  }
+
+  /**
+   * ADR-262 — bytes another service holds, checked by the whole upload pipeline (name, magic bytes, archive
+   * shape, ClamAV) and NOT stored: no file, no row, no event, no log of the name. Resolves `{ clean: true }`
+   * for bytes that passed; a refusal is the upload's (422 with reason codes, 503 when the scanner is the
+   * sole failing check).
+   */
+  async scanBytes(dto: ScanFileDto): Promise<ScanFileResult> {
+    this.assertScanSize(dto);
+    const buffer = Buffer.from(dto.contentBase64, 'base64');
+    if (buffer.length === 0) {
+      throw new BadRequestException('contentBase64 decoded to no bytes');
     }
-    const cfg = AppConfig.get();
-    const extraction = await extractTextFromPdf(buffer, cfg.SCANNED_PDF_CHAR_THRESHOLD, dto.pages);
-    this.logger.debug(
-      `extractText: "${dto.filename}" ${String(extraction.pages.length)}/${String(extraction.totalPages)} pages, ${String(extraction.text.length)} chars`,
-    );
-    return {
-      text: extraction.text,
-      pages: extraction.pages.map((page) => ({ number: page.number, text: page.text })),
-      totalPages: extraction.totalPages,
-      // Per page, not on total length: see EXTRACT_TEXT_SCANNED_PAGE_MIN_CHARS.
-      // The utility's own `isScanned` stays as it is, because the upload path
-      // uses it to decide whether to run OCR on a whole document.
-      isScanned:
-        extraction.pages.length > 0 &&
-        extraction.pages.every(
-          (page) => page.text.replaceAll(/\s+/gu, '').length < EXTRACT_TEXT_SCANNED_PAGE_MIN_CHARS,
-        ),
-    };
+    return this.withinMemoryBudget('scan', buffer.length, async () => {
+      await this.runSecurityChecks(dto.filename, dto.mimeType, buffer);
+      return { clean: true };
+    });
+  }
+
+  /** Judged on the string, before it is decoded: a bigger body is refused with nothing parsed. */
+  private assertScanSize(dto: ScanFileDto): void {
+    if (dto.contentBase64.length > SCAN_ONLY_MAX_BASE64_LENGTH) {
+      throw new BusinessException(
+        `The file is larger than ${String(SCAN_ONLY_MAX_DECODED_BYTES)} bytes`,
+        'SCAN_PAYLOAD_TOO_LARGE',
+        HttpStatus.PAYLOAD_TOO_LARGE,
+      );
+    }
   }
 }

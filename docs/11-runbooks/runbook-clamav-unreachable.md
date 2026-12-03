@@ -12,6 +12,19 @@
 Port 3310 is clamd (ClamAV). File-service fails closed on purpose: no scan, no
 file. It never accepts an unscanned upload.
 
+**Since ADR-262 (2026-12-03) the same outage also refuses** reading a document (`POST /files/extract-text`), reading audio or
+video (`POST /files/transcribe-text`, 503 `ANTIVIRUS_UNAVAILABLE`, nothing held), live audio chunks (`transcribe-chunk`, 503),
+hosted pages (`POST /artifacts`, 503) and every other service's scan (`POST /internal/files/scan`, 503; plugin imports, drive
+uploads and Live audio fail with it). A link recording read for research (`transcribe-media`) answers `200 REFUSED` with reason
+`SCANNER_UNAVAILABLE` and nothing spent. Recovery is the same: bring clamd back and retry; nothing was parsed or stored. And
+**file-service refuses to boot in production with `CLAMAV_ENABLED=false`**: if it restarts in a loop with that message, remove the
+line from the production `.env` (the default is on), do not turn the check off.
+
+This runbook is about the `clamav` container of file-service (chat attachments and file uploads). Highlight Studio's
+uploaded videos are scanned by a different, isolated container, `highlight-clamav` (ADR-259): when THOSE uploads end
+"we could not scan the file right now", use [runbook-highlight-worker](runbook-highlight-worker.md), "Scanner symptoms".
+The two do not share a database, a network or a failure: one can be down while the other is healthy.
+
 ## What file-service does on its own (2026-09-25)
 
 `ClamavClient.scan` (`apps/claw-file-service/src/infrastructure/clamav/`)
@@ -80,6 +93,34 @@ Where it shows up without a shell:
 - A compose change to a database-file service is applied with
   `./scripts/claw.sh --prod db:up` (recreates only changed containers).
 - Check the setting took: `docker inspect claw-clamav --format '{{.HostConfig.OomScoreAdj}}'` → `-900`.
+
+## The image and the configuration (2026-12-03, ADR-262)
+
+The `clamav` service is no longer the floating `clamav/clamav-debian:stable` with the image's defaults. It runs
+`clamav/clamav-debian:1.5.5@sha256:5d5e5c417136...` (ClamAV 1.5.5, the multi-arch index digest; production ran 1.5.3; the same image as `highlight-clamav`; a test fails when the two
+differ) and reads `infra/clamav-fileservice/clamd.conf`, mounted as a read-only DIRECTORY at `/etc/claw-clamd` and copied
+over `/etc/clamav/clamd.conf` by the container's command before `/init` starts. The file raises the three size limits to
+2147483647, sets `AlertExceedsMax yes` and `MaxScanTime 600000`: without them clamd answers `OK` for an archive member it
+skipped (a member above 100 MiB), and file-service reads `OK` as clean. The healthcheck, watchdog, `oom_score_adj` and the
+signature volume are unchanged.
+
+- **Apply a change by hand.** The deployer never recreates a database-file container (`scripts/deploy-prod.sh` lists the
+  changed compose file as "apply by hand"). An image bump or a changed compose block: `./scripts/claw.sh --prod db:up`
+  (recreates only the containers whose configuration changed; the signatures stay on the `clamav-data` volume). An edit of
+  `clamd.conf` alone changes no compose line, so `docker restart claw-clamav` is what loads it (the mount is a directory, so
+  the restart sees the new file; the command copies it again at every start).
+- **What users see meanwhile.** A recreated clamd is healthy in about 20 s when the volume already holds signatures, and up
+  to 60 to 90 s when it loads them cold. file-service retries for 90 s, so most scans only wait; after that they answer 503
+  `ANTIVIRUS_UNAVAILABLE` (fail closed), and the next 30 s try once instead of waiting.
+- **The container restarts in a loop right after an edit.** Read `docker logs claw-clamav`: `cp: cannot stat` means the
+  directory mount is missing (the command exits on purpose rather than start clamd with the defaults); a clamd error naming a
+  directive means a bad line in `clamd.conf` (a carriage return stops it: `.gitattributes` keeps the file LF).
+- **Check the configuration took.** `docker exec claw-clamav clamconf | grep -E 'AlertExceedsMax|MaxFileSize|MaxScanSize|StreamMaxLength'`
+  shows `yes` and `2147483647` (a later `MaxFileSize = 104857600` belongs to the milter, not clamd). To prove an over-limit
+  stream is refused, never `OK`, run a temporary container with `MaxFileSize 1M` and `AlertExceedsMax yes`: a 3 MB stream
+  answers `Heuristics.Limits.Exceeded.MaxFileSize FOUND`.
+- **A refusal naming `Heuristics.Limits.Exceeded...` in the file-service log** is a file over a limit, or an archive that
+  expands past 2 GiB. It is a refusal on purpose, not a scanner fault.
 
 ## Also check
 

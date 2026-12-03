@@ -26,6 +26,7 @@ import { HighlightVideoDataRepository } from './repositories/highlight-video-dat
 import { HighlightYoutubeAccountRepository } from './repositories/highlight-youtube-account.repository';
 import { HighlightYoutubeAppRepository } from './repositories/highlight-youtube-app.repository';
 import { HighlightYoutubeQuotaRepository } from './repositories/highlight-youtube-quota.repository';
+import { HighlightOwnVideosService } from './services/highlight-own-videos.service';
 import { HighlightPublicationAdmissionService } from './services/highlight-publication-admission.service';
 import { HighlightPublicationAutoService } from './services/highlight-publication-auto.service';
 import { HighlightPublicationControlService } from './services/highlight-publication-control.service';
@@ -95,6 +96,7 @@ import { HighlightYoutubeVideoDataService } from './services/highlight-youtube-v
     HighlightYoutubeRevocationService,
     HighlightYoutubeAccountService,
     HighlightYoutubeConnectService,
+    HighlightOwnVideosService,
     HighlightYoutubeVerificationService,
     HighlightYoutubeVideoDataService,
     HighlightPublicationEventService,

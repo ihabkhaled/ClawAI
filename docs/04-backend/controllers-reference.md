@@ -230,12 +230,13 @@ Complete reference for all controllers across all 15 ClawAI backend services. Ev
 **Route Prefix**: `/api/v1/internal/files`
 **File**: `apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts`
 
-| Method | Path                           | Auth   | Description                      | Input DTO                                          | Response Type                         | Error Codes |
-| ------ | ------------------------------ | ------ | -------------------------------- | -------------------------------------------------- | ------------------------------------- | ----------- |
-| `GET`  | `/internal/files/:id/chunks`   | Public | Get file chunks (inter-service)  | Path: `id` (UUID)                                  | `FileChunk[]`                         | --          |
-| `GET`  | `/internal/files/:id/content`  | Public | Get file content (inter-service) | Path: `id` (UUID)                                  | `{ id, filename, mimeType, content }` | --          |
-| `GET`  | `/internal/files/download/:id` | Public | Download file (inter-service)    | Path: `id` (UUID)                                  | Binary stream                         | --          |
-| `POST` | `/internal/files/store-image`  | Public | Store a generated image          | Body: `{ userId, filename, mimeType, base64Data }` | `{ fileId }`                          | --          |
+| Method | Path                           | Auth   | Description                                            | Input DTO                                                     | Response Type                         | Error Codes |
+| ------ | ------------------------------ | ------ | ------------------------------------------------------ | ------------------------------------------------------------- | ------------------------------------- | ----------- |
+| `GET`  | `/internal/files/:id/chunks`   | Public | Get file chunks (inter-service)                        | Path: `id` (UUID)                                             | `FileChunk[]`                         | --          |
+| `GET`  | `/internal/files/:id/content`  | Public | Get file content (inter-service)                       | Path: `id` (UUID)                                             | `{ id, filename, mimeType, content }` | --          |
+| `GET`  | `/internal/files/download/:id` | Public | Download file (inter-service)                          | Path: `id` (UUID)                                             | Binary stream                         | --          |
+| `POST` | `/internal/files/store-image`  | Public | Store a generated image                                | Body: `{ userId, filename, mimeType, base64Data }`            | `{ fileId }`                          | --          |
+| `POST` | `/internal/files/scan`         | Public | Security pipeline over bytes, stores nothing (ADR-262) | Body: `{ filename, mimeType, contentBase64 }` (15 MB decoded) | `{ clean: true }` or 422 / 503        | --          |
 
 ---
 

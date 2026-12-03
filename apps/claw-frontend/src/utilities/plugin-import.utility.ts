@@ -13,6 +13,7 @@ import {
 } from '@/constants/plugin-import.constants';
 import { ApiClientError } from '@/services/shared/api-client';
 import type { PluginsTranslate } from '@/types/plugins.types';
+import { fileUploadErrorKey } from '@/utilities/file-upload-error.utility';
 
 function lookup(
   table: Readonly<Record<string, string>>,
@@ -29,6 +30,11 @@ export function pluginImportErrorKey(error: unknown): string {
   const byCode = lookup(PLUGIN_IMPORT_ERROR_KEYS, error.code);
   if (byCode !== undefined) {
     return byCode;
+  }
+  // The security scan answers with the codes every upload surface shares, so the text is shared too.
+  const byUploadScan = fileUploadErrorKey(error);
+  if (byUploadScan !== null) {
+    return byUploadScan;
   }
   return error.status === PLUGIN_IMPORT_HTTP_PAYLOAD_TOO_LARGE
     ? PLUGIN_IMPORT_UPLOAD_TOO_LARGE_KEY

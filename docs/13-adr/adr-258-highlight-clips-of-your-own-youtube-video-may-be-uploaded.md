@@ -2,6 +2,9 @@
 
 - Status: Accepted (2026-12-02)
 - Amends: [ADR-237](adr-237-highlight-studio.md) ("a YouTube-link source is never uploaded")
+- Amended by: [ADR-260](adr-260-highlight-own-video-picker-and-creation-time-auto-upload.md) (a failed lookup has its own code
+  `HIGHLIGHT_YOUTUBE_OWNERSHIP_UNVERIFIED`; the probe and the job-creation check now answer `AVAILABLE` for a YouTube link
+  with a connected channel, so auto-upload can be chosen at creation; own-video picker)
 
 ## Context
 
@@ -19,7 +22,8 @@ admission, auto-upload, upload check, retry, the uploader's pre-send checks), an
   the job's stored canonical watch address. Only a boolean is logged, never the video id or the address.
 - **Three outcomes, never a silent allow.** Owned: the upload goes on. A definite no (another channel, a video YouTube does
   not list for this token, an address with no video id): `HIGHLIGHT_YOUTUBE_SOURCE_NOT_OWNED` (new, 422). A lookup that could
-  not be made: `HIGHLIGHT_YOUTUBE_UPLOADS_DISABLED` ("not available right now"), or `HIGHLIGHT_YOUTUBE_REAUTH_REQUIRED` when the
+  not be made: `HIGHLIGHT_YOUTUBE_UPLOADS_DISABLED` ("not available right now"; since ADR-260 it is
+  `HIGHLIGHT_YOUTUBE_OWNERSHIP_UNVERIFIED`, "we could not confirm..."), or `HIGHLIGHT_YOUTUBE_REAUTH_REQUIRED` when the
   token is refused. The uploader's checks treat a failed lookup like any unreadable answer: the upload waits, it never passes.
   A source stored under another platform but with a YouTube host is still `HIGHLIGHT_YOUTUBE_SOURCE_FORBIDDEN`.
 - **One rule in every path**: single-clip and upload-all admission, retry and visibility, auto-upload enqueue, and the
@@ -30,8 +34,8 @@ admission, auto-upload, upload check, retry, the uploader's pre-send checks), an
   Only the API writes it; the worker role needs no grant.
 - **Availability.** The job view (`ownJob: true`) answers `AVAILABLE` for a YouTube-link job when the user has at least one
   ACTIVE connected channel and uploads are otherwise open; with none it stays `SOURCE_IS_YOUTUBE`, and the page shows one line
-  linking to `/highlights?panel=youtube`. The probe and the wizard keep `SOURCE_IS_YOUTUBE` for a YouTube link: there is no
-  auto-upload checkbox at creation (out of scope).
+  linking to `/highlights?panel=youtube`. ~~The probe and the wizard keep `SOURCE_IS_YOUTUBE` for a YouTube link: there is no
+  auto-upload checkbox at creation (out of scope).~~ Superseded by ADR-260: the probe asks with the same own-channel rule.
 
 ## Consequences
 
@@ -39,7 +43,7 @@ admission, auto-upload, upload check, retry, the uploader's pre-send checks), an
 - The old message "Clips from a YouTube video are never uploaded" is now reached only by the rare host-only case.
 - A user whose own channel owns a video uploaded by someone else's account (a brand account, a shared channel) is answered
   by the channel id, which is what YouTube names as the owner.
-- Not covered: auto-upload chosen at creation for a YouTube link, a video of another user's channel that the user manages.
+- Not covered: a video of another user's channel that the user manages. (Auto-upload chosen at creation: ADR-260.)
 
 ## Tests
 

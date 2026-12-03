@@ -19,6 +19,8 @@ deploy that carries it (a new volume: recreate `live-service` and `highlight-wor
 volume refuses new uploads with `HIGHLIGHT_DISK_UNAVAILABLE` and never touches a running job. `claw.sh reset:credentials`
 removes it with the others.
 
+A fifth container, `claw-highlight-clamav`, is the upload scanner (below); it is not this image.
+
 Development runs ONE `claw-live-service` with `LIVE_ROLE=all` (everything, both volumes, migrates).
 Unset means `api`: that is the service's own default (`app.config.ts`), so a container started without
 the variable never runs the Highlight engine inside the API process. An unknown role refuses to start
@@ -100,7 +102,7 @@ table is denied until it is added to `highlight-worker-grants.constants.ts`; pro
 ## Network boundary (2026-11-30)
 
 A compromised decoder opens its own sockets, so the boundary is Docker's routing, not the application. The
-worker is on **two internal networks and nothing else**. All of it is in
+worker is on **three internal networks and nothing else**. All of it is in
 `docker/docker-compose.prod.services.yml`; no host firewall rule is needed for it.
 
 ```text
@@ -109,13 +111,17 @@ worker is on **two internal networks and nothing else**. All of it is in
                      └── highlight-db-relay:5432 ─────────────── pg-live:5432 only
   highlight-worker ──── highlight-egress:3128 ── claw-highlight-uplink ── public internet (80, 443)
                 claw-highlight-egress (internal)
+  highlight-worker ──── highlight-clamav:3310 ───── claw-highlight-scan-uplink ── signature servers (freshclam only)
+                claw-highlight-scan (internal)
 ```
 
-| Network                 | Settings                       | Members (pinned by the test)                             |
-| ----------------------- | ------------------------------ | -------------------------------------------------------- |
-| `claw-highlight-link`   | internal, no host address      | `highlight-worker`, `live-service`, `highlight-db-relay` |
-| `claw-highlight-egress` | internal, no host address      | `highlight-worker`, `highlight-egress`                   |
-| `claw-highlight-uplink` | ordinary bridge (has internet) | `highlight-egress`                                       |
+| Network                      | Settings                       | Members (pinned by the test)                             |
+| ---------------------------- | ------------------------------ | -------------------------------------------------------- |
+| `claw-highlight-link`        | internal, no host address      | `highlight-worker`, `live-service`, `highlight-db-relay` |
+| `claw-highlight-egress`      | internal, no host address      | `highlight-worker`, `highlight-egress`                   |
+| `claw-highlight-uplink`      | ordinary bridge (has internet) | `highlight-egress`                                       |
+| `claw-highlight-scan`        | internal, no host address      | `highlight-worker`, `highlight-clamav`                   |
+| `claw-highlight-scan-uplink` | ordinary bridge (has internet) | `highlight-clamav`                                       |
 
 - **`internal: true`** gives no route out: no internet, no cloud metadata (`169.254.169.254`), no other Docker
   network, and no lookup of external names.
@@ -139,13 +145,331 @@ worker is on **two internal networks and nothing else**. All of it is in
 - **Redis and RabbitMQ are not reachable and not needed**: the worker uses neither.
 
 `tools/__tests__/highlight-worker-network.test.mjs` reads every compose file and fails when the worker gets
-another network, when anything else joins one of these three, or when the two options or a sidecar's hardening
+another network, when anything else joins one of these five, or when the two options or a sidecar's hardening
 go missing. **The proof with real containers** is `node scripts/qa/highlight-worker-network-proof.mjs` (a
 throwaway compose project derived from the production files; its header says how to compile first). Run it after
 any change to these networks, the two sidecars or the egress guard.
 
 Development has no separate worker (one `claw-live-service` with `LIVE_ROLE=all`), so **development is not
-isolated**. Do not process untrusted sources on a development stack that holds real secrets.
+isolated**; its upload scanner is the optional compose profile `highlight-scan` on the shared network. Do not process untrusted sources on a development stack that holds real secrets.
+
+## Upload scanner (ADR-259, 2026-12-03)
+
+An uploaded video file is checked **in this worker**, not in the API container: magic bytes, then ClamAV, then ffprobe.
+Decision and numbers: [ADR-259](../13-adr/adr-259-highlight-upload-is-checked-in-the-isolated-worker-with-clamav.md).
+
+| Item      | Value                                                                                                                                   |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Container | `claw-highlight-clamav`, service `highlight-clamav`, in `docker/docker-compose.prod.services.yml` (dev: profile `highlight-scan`)       |
+| Image     | `clamav/clamav-debian:1.5.5@sha256:5d5e5c417136d53eb326985c8cb7b39427e8cd70f1d8d1ab039622d80322e7cf` (version and digest move together) |
+| Runs as   | uid 1000, read-only root, `cap_drop: ALL`, `no-new-privileges`, 2 CPUs, 3 GiB no swap, 128 processes, no port, no `.env`                |
+| Config    | `infra/clamav/{clamd.conf,freshclam.conf,entrypoint.sh}` mounted as a directory; LF only (`.gitattributes`)                             |
+| Volume    | `highlight-clamav-data` at `/var/lib/clamav`: signatures and the `scratch` folder (emptied at each start)                               |
+| Networks  | `claw-highlight-scan` (internal; the worker is the other member) and `claw-highlight-scan-uplink` (its own freshclam route)             |
+| Health    | the image's `clamdcheck.sh` (PING, PONG on 3310), every 30 s, start period 180 s                                                        |
+| Updates   | `freshclam --daemon` inside it, 12 checks a day; clamd reloads every 10 minutes (`SelfCheck 600`)                                       |
+| Memory    | about 1 GiB resident after start (measured 962 MiB); limit 3 GiB                                                                        |
+
+What the user sees: the upload shows "Checking the file for safety" while the row is `VALIDATING`. A clean file becomes
+READY. An infected file is refused (`HIGHLIGHT_UPLOAD_INFECTED`, "blocked because it did not pass the safety scan"), the file
+is deleted by the API and the signature is never shown or logged. **A scanner that cannot answer never lets a file through:**
+the check is retried 15 s, 45 s and 120 s later (4 tries, 20 minutes at most), then refused with
+`HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE` ("we could not scan the file right now"). The largest upload is 2,147,483,645 bytes
+(what ClamAV can scan); a longer video uses the link path.
+
+### Deploy order for the scanner
+
+The whole release is ordered by the deployer and listed step by step in "Rollout of the every-byte-scanned release" below
+(preconditions, order, the three migrations with their locks, the post-deploy checks). The scanner's own steps:
+
+1. **Migrations** (live-service runs them at boot, additive; three of them in this release, not one):
+   `20261203100000_highlight_upload_check` (it also refuses an upload an older image left checked or checking with no job,
+   whose owner starts again), `20261203110000_highlight_auto_upload_note` and
+   `20261203130000_highlight_jobs_admin_list_index`. What each locks and how long it takes: the table in the rollout section.
+2. **The scanner, healthy, before `live-service` and the worker are recreated: the deployer does it, nothing by hand.**
+   `ensure_highlight_scanner` in `scripts/deploy-prod.sh` runs after the build and before the first application container
+   is recreated (`compose up --no-deps` never waits for a `depends_on`, and image-only services used to be created last, so
+   the first release would have started the worker with no scanner). It force-recreates the scanner when `infra/clamav` or
+   the compose file is in the release (the first release that declares it is exactly that), and only makes sure it exists
+   and runs (`--no-recreate`) when just the worker's code moved. Then it waits for it to be healthy with the deployer's own
+   bounded wait (`CLAW_DEPLOY_HEALTH_TIMEOUT`, default 420 s; a crash loop fails after 3 restarts). **A scanner that does
+   not come up fails the deployment right there**: `the upload scanner (highlight-clamav) did not become healthy`, with its
+   last 200 log lines, no application container recreated, the recorded SHA unchanged. A release that changes only
+   `infra/clamav` recreates the scanner once and touches nothing else. Rehearsed in `tools/__tests__/deploy-prod-e2e.sh`
+   (scanner-only, worker-only, broad and unhealthy-scanner releases). Check the host first (`free -h`; "Host budget" below).
+
+   To bring it up by hand (a deployer that cannot run, or a stopped scanner), on the server in `/srv/clawai` with the
+   release commit's compose file:
+
+   ```bash
+   docker compose --env-file .env -p claw -f docker/docker-compose.prod.databases.yml -f docker/docker-compose.prod.services.yml \
+     up -d --no-deps --no-build highlight-clamav
+   for i in $(seq 1 42); do [ "$(docker inspect --format '{{.State.Health.Status}}' claw-highlight-clamav)" = healthy ] && break; sleep 10; done
+   docker inspect --format '{{.State.Health.Status}}' claw-highlight-clamav     # healthy, or read its logs
+   docker stats --no-stream claw-highlight-clamav     # about 1 GiB; the host needs it besides the worker's 3 GiB
+   ```
+
+   The image ships signatures, so it is healthy in about a minute (the start period is 180 s); freshclam then updates them.
+
+3. Then file-service alone (`ensure_file_service_first`, healthy before any caller of its scan route is recreated), then the
+   rest of the release: the application containers (live-service, the worker, plugin-service, workspace-service) and nginx. `infra/nginx/locations.conf`
+   changed (the upload chunk cap went from 5m to 4m, exactly one chunk) and the deployer reloads it itself
+   (`reload_nginx`). A later release that touches `infra/clamav` or the compose file recreates the scanner first; for a
+   minute or two its signatures load, uploads wait and retry, nothing is accepted unscanned.
+4. Verify (names and outputs only):
+
+   ```bash
+   docker inspect --format '{{.Name}} {{.State.Health.Status}} user={{.Config.User}} ro={{.HostConfig.ReadonlyRootfs}} ports={{json .HostConfig.PortBindings}}' claw-highlight-clamav
+   docker inspect --format '{{range $n, $_ := .NetworkSettings.Networks}}{{$n}} {{end}}' claw-highlight-clamav   # claw-highlight-scan claw-highlight-scan-uplink
+   docker inspect --format '{{range $n, $_ := .NetworkSettings.Networks}}{{$n}} {{end}}' claw-highlight-worker  # claw-highlight-egress claw-highlight-link claw-highlight-scan
+   docker logs --tail 20 claw-highlight-clamav | grep -E 'database|Self checking'      # signatures loaded and updating
+   docker exec claw-highlight-clamav find /var/lib/clamav -maxdepth 1 -name 'daily.c*' -mtime -1 -print   # a file: updated within a day
+   docker exec claw-highlight-worker node -e "const s=require('node:net').connect(3310,'highlight-clamav',()=>s.write('zPING\\0'));s.on('data',d=>{console.log(String(d));s.end()});s.on('error',e=>console.log(e.code))"   # PONG
+   ```
+
+### Rollout of the every-byte-scanned release (ordered checklist)
+
+The release that ships the scanner also makes **every byte a user hands the platform go through a virus scan**: the
+Highlight upload and link download (this worker plus `highlight-clamav`), Live Intelligence chunks, segments and recordings
+(`live-service`), plugin imports (`plugin-service`) and Drive, OneDrive and SharePoint uploads (`workspace-service`), the
+last three through file-service's `POST /api/v1/internal/files/scan`, and file-service itself, which now refuses to boot in
+production with `CLAMAV_ENABLED=false` (ADR-262, ADR-264). Because the compose file changes (a broad-impact path) **every
+image is rebuilt**. **Never push to `main` without the owner's explicit "deploy": a push to `main` is a production deploy.**
+
+**Preconditions (hold the deploy if any one fails; all read-only):**
+
+| Check                                     | Command                                                                                | Needs                                                                                   |
+| ----------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Available memory at least 3 GiB, low load | `free -m` (column `available`), `uptime`                                               | `available` of 3,072 MB or more, load average under 8 (the CPU count), no build running |
+| Disk                                      | `df -h /`                                                                              | under 80% used (27% measured 2026-12-03); an image build and its cache need room        |
+| Nothing unhealthy                         | `docker ps --filter health=unhealthy --format '{{.Names}}'`                            | empty output                                                                            |
+| No deploy running                         | `pgrep -fa deploy-prod.sh`; `ls /srv/clawai/.deploy/`                                  | no process; no held `deploy.lock*`; `status.json` state not `running`                   |
+| CI green on the exact commit              | `gh run list --commit <sha>`                                                           | every required run `success` on the commit that will be deployed                        |
+| Scanning is on in file-service            | the deployer's preflight (manifest rule `file-service\|CLAMAV_ENABLED\|literal\|true`) | `.env` carries `CLAMAV_ENABLED=true`; any other value stops the release before a build  |
+
+**Order (the deployer does all of it, in this order; nothing is typed by hand):**
+
+1. **Preflight**: the required production `.env` values (names only, never values), the database containers, the TLS
+   names. Nothing is built or recreated until it passes.
+2. **Build every image, one at a time** (`COMPOSE_PARALLEL_LIMIT` defaults to 1). A failed build leaves production running
+   the previous commit.
+3. **`highlight-clamav`**: force-recreated and healthy (`ensure_highlight_scanner`).
+4. **`file-service` alone**, healthy (`ensure_file_service_first`). It is recreated by itself because live-service,
+   plugin-service and workspace-service call its scan route and answer 503 while it is missing or refused. A file-service
+   that does not turn healthy fails the deployment here (`file-service did not become healthy`, last 200 log lines,
+   `No caller was recreated`): none of the callers was touched, the SHA is not recorded, the status is `failed`.
+5. **`chat-service` rolling**, one replica at a time.
+6. **The remaining single-replica services together**: `live-service` (migrates the three migrations below, then writes the
+   worker database role and the upload trigger), `highlight-worker` (waits for the role and the trigger), `plugin-service`,
+   `workspace-service`, `memory-service`, `frontend`.
+7. **The other image-only containers**, then **nginx**: `nginx -t`, then reload (the 4m upload chunk cap and the
+   `/api/contact` location arrive here).
+8. **Health wait** on every service of the plan, a **signature-age warning** if the scanner's database is older than two days,
+   then the SHA is recorded.
+
+The same order is rehearsed in `tools/__tests__/deploy-prod-e2e.sh` (stub docker, the real production compose): scanner
+first, file-service alone before live-service, an unhealthy file-service stopping the release, file-service absent from the
+plan changing nothing.
+
+**Migrations (live-service, applied in order at live-service boot).** Prisma applies them when the new container starts,
+**after the old container has stopped** (compose recreates it), so the Highlight API and the Live API are down for the
+recreate plus the migration plus the boot, normally under a minute. `highlight-worker` is recreated in the same step and
+waits for the database role and the trigger that live-service writes at boot, so it turns healthy only after them.
+Measured on production on 2026-12-03 (read-only): `highlight_jobs` 5 rows (208 kB), `highlight_uploads` 0 rows.
+
+| Migration                                        | What it does                                                                                                                                                                  | Lock                                                                                                                                      | Expected time on production                                                       |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `20261203100000_highlight_upload_check`          | ten columns on `highlight_uploads` (nullable or constant default, no rewrite), then one `UPDATE` that refuses old unscanned `READY` and `VALIDATING` uploads that have no job | `ACCESS EXCLUSIVE` on `highlight_uploads` from the `ALTER` until the transaction ends, so through the `UPDATE`; it reads `highlight_jobs` | milliseconds (0 rows to update); scales with the row count of `highlight_uploads` |
+| `20261203110000_highlight_auto_upload_note`      | one nullable column on `highlight_jobs`, no default, no backfill                                                                                                              | `ACCESS EXCLUSIVE` on `highlight_jobs` for the instant of the `ALTER`                                                                     | milliseconds                                                                      |
+| `20261203130000_highlight_jobs_admin_list_index` | `CREATE INDEX` (not `CONCURRENTLY`) on `highlight_jobs (created_at DESC, id DESC)`                                                                                            | `SHARE` on `highlight_jobs`: writes wait while it builds, reads continue                                                                  | milliseconds (5 rows); the lock is held for the build only                        |
+
+(`20261203120000` is not used.) If a migration fails, live-service does not start, `compose up` fails or the health wait
+fails, and the deployment ends `failed` with the SHA unrecorded; read `docker logs claw-live-service`, never reverse a
+migration by hand (they are additive).
+
+**Post-deploy verification (names and outputs only; all read-only except the one admin upload):**
+
+```bash
+docker ps --filter health=unhealthy --format '{{.Names}}'                                    # nothing
+docker inspect --format '{{.State.Health.Status}} oom={{.State.OOMKilled}} restarts={{.RestartCount}}' claw-highlight-clamav   # healthy oom=false restarts=0
+docker inspect --format '{{range $n, $_ := .NetworkSettings.Networks}}{{$n}} {{end}}' claw-highlight-clamav   # claw-highlight-scan claw-highlight-scan-uplink
+docker inspect --format '{{range $n, $_ := .NetworkSettings.Networks}}{{$n}} {{end}}' claw-highlight-worker   # claw-highlight-egress claw-highlight-link claw-highlight-scan
+docker exec claw-highlight-worker node -e "const s=require('node:net').connect(3310,'highlight-clamav',()=>s.write('zPING\\0'));s.on('data',d=>{console.log(String(d));s.end()});s.on('error',e=>console.log(e.code))"   # PONG
+docker exec claw-highlight-clamav find /var/lib/clamav -maxdepth 1 -name 'daily.c*' -mtime -1 -print   # a file: signatures updated within a day
+free -m                                                                                      # after the first freshclam update; compare with before
+docker logs claw-live-service 2>&1 | grep -c 'highlight worker database role is written'     # 1 per live-service start
+echo "select count(*) from _prisma_migrations where migration_name like '202612031%' and finished_at is not null" | docker exec -i claw-pg-live sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'   # 3
+docker exec claw-nginx nginx -t                                                              # syntax is ok
+docker exec claw-nginx nginx -T 2>/dev/null | grep -c 'client_max_body_size 4m'   # at least 1: the upload chunk cap
+docker exec claw-nginx nginx -T 2>/dev/null | grep -c 'location = /api/contact'   # 1
+```
+
+Then, once, as an administrator in the browser (one real action; not a probe script): upload one small clean MP4 in the
+Highlight wizard and watch it go `VALIDATING` then `READY`. **Never put the EICAR test file on production**: its detection is
+proven by `scripts/qa/highlight-worker-network-proof.mjs` on a developer machine, and a real user's upload of it is refused
+the same way. After 15 minutes with real traffic, check again:
+
+```bash
+docker logs --since 15m claw-live-service 2>&1 | grep -ciE 'SCAN_UNAVAILABLE|files/scan.*404'     # 0
+docker logs --since 15m claw-plugin-service 2>&1 | grep -ciE 'SCAN_UNAVAILABLE|files/scan.*404'   # 0
+docker logs --since 15m claw-workspace-service 2>&1 | grep -ciE 'SCAN_UNAVAILABLE|files/scan.*404' # 0
+docker logs --since 15m claw-highlight-worker 2>&1 | grep -c 'no verdict'                         # 0 once signatures are loaded
+free -m; df -h /; docker ps --filter health=unhealthy --format '{{.Names}}'                       # memory, disk, nothing unhealthy
+docker inspect --format '{{.Name}} restarts={{.RestartCount}}' claw-highlight-clamav claw-file-service claw-live-service claw-highlight-worker   # all 0
+```
+
+A non-zero count in the first three, or a scanner with `restarts` above 0 or `oom=true`, is the "Scanner symptoms" table
+below, not something to leave for later.
+
+### Rollback of the every-byte-scanned release
+
+There is **deliberately no lever to turn the scan off**: no flag, no `.env` value (file-service refuses `CLAMAV_ENABLED=false`
+at boot in production), no policy field, no skip header. The only way back is the code.
+
+1. **Revert and redeploy.** Revert the release commit(s) on `main` and deploy (the owner's "deploy" again). Every image is
+   rebuilt, because the compose change that is reverted is broad-impact. The deployer never removes a service that left the
+   compose file: remove the scanner deliberately when you are sure (`docker rm -f claw-highlight-clamav`); never remove the
+   volume `highlight-clamav-data` as a way to refresh signatures.
+2. **The schema is additive and stays.** The ten `check_*` columns and `scanned_at`, `auto_upload_note` and the
+   `highlight_jobs_created_at_id_idx` index are harmless to older code, and the worker role, the `highlight_worker_upload_guard`
+   trigger and the grants are harmless after a revert (older code never reads them). **Never reverse a migration by hand.**
+3. **The one step that cannot be undone:** `20261203100000`'s `UPDATE` turned every old unscanned `READY` or `VALIDATING`
+   upload that had **no job** into `REJECTED` with `HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE`. A revert does not bring those rows
+   back; their owners upload the file again (uploads that already had a job were not touched). On 2026-12-03 production held
+   0 rows in `highlight_uploads`, so nobody is expected to be affected by the first release.
+4. **A failed deploy leaves the new `:latest` images on disk**, so a plain `docker restart` or a compose `up` of any service
+   afterwards runs the NEW code, not the previous release. After a failed release either finish it (fix and redeploy the same
+   commit: the SHA was not recorded, so the deployer tries again) or revert and redeploy; do not "just restart" a service and
+   assume it is the old version (`docker inspect --format '{{.Image}}' <container>` against `docker images`).
+5. While the scanner or file-service is down the platform **refuses** uploads (503 or "we could not scan the file right now");
+   it never accepts a file unscanned. That is the intended failure, not a rollback trigger on its own.
+
+### Signatures survive a recreate
+
+The signatures and the scan scratch folder are on the named volume `highlight-clamav-data` (`/var/lib/clamav`). A deploy
+recreates the container, never the volume (`deploy-prod.sh` runs no `docker volume rm`, no `down`; a test fails on either),
+so a restart reloads the signatures from disk in 60 to 90 s and downloads nothing: the entry point runs a foreground
+`freshclam` only when the volume holds no database (it never does: the image ships one and Docker seeds the new volume from
+it), and the daemon's twelve checks a day are version lookups that download only a newer database, so a release or a crash
+loop cannot reach the mirror's rate limit. Raising the image version keeps the volume (freshclam brings it up to date);
+never remove the volume to "refresh" signatures. The health check's start period (180 s) is double the measured load, and
+start period + 5 retries + timeout (340 s) fits inside the deployer's 420 s wait (`highlight-clamav-config.test.mjs`).
+
+### Host budget (production memory and CPU)
+
+**Measured on the production host on 2026-12-03 (read-only):**
+
+| Item                      | Value                                                                                                                                                                                                                      |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Memory                    | 15,986 MB total, about 7.4 GB available (one later reading: 6.5 GB available), swap 5.3 of 8.2 GB used                                                                                                                     |
+| CPU                       | 8                                                                                                                                                                                                                          |
+| Containers                | 58, all healthy                                                                                                                                                                                                            |
+| Existing clamd            | file-service's own `clamav`: about 1.0 GiB resident, a 16 s signature reload                                                                                                                                               |
+| The new scanner           | about 1 GiB resident in steady state (962 MiB measured right after start), up to about 2 GiB while it reloads (an estimate, not measured: `ConcurrentDatabaseReload yes` keeps the old engine until the new one is loaded) |
+| Caps added by this change | the scanner 3 GiB (no swap) and 2 CPUs, the worker 3 GiB and 2 CPUs                                                                                                                                                        |
+
+The production compose declares hard caps only for `file-service` (6 GiB), the worker (3), the scanner (3) and the two worker
+sidecars (0.44): **12.44 GiB of caps, and every other container (about 40, the databases and file-service's own `clamav`
+included) has none.** On a 16 GB host with the stack running, the scanner is a second clamd beside file-service's, and 4 of
+the 8 CPUs can be claimed by the worker and the scanner together: it is an overcommit of the caps, not of the typical use. The
+host already uses about 5 GB of swap, so memory pressure is real: a build on this host takes memory and CPU too
+([runbook-server-overloaded-by-builds](runbook-server-overloaded-by-builds.md); clamd was OOM-killed once there under build
+pressure). The worker's `oom_score_adj` of 500 makes the kernel kill the worker before the scanner.
+
+**Precondition: hold the deploy, do not start it, if `free -m` shows less than 3 GiB (3,072 MB) in the `available` column**, or
+the load is high, or a build is running. Free memory or wait; lower the scanner's `mem_limit` only after measuring its reload
+peak (watch `docker stats --no-stream claw-highlight-clamav` across a freshclam update). After the first freshclam update of
+the new scanner, read `free -m` again and record it in the QA record of the release.
+
+### Prove the scanner (after a change of the image or of `infra/clamav`)
+
+`node scripts/qa/highlight-worker-network-proof.mjs` builds a throwaway project with the REAL pinned image and
+configuration, shows the worker reaches `highlight-clamav:3310` and nothing else, no other container reaches it, it has its own
+route for freshclam, and that the worker's own client scans a clean file (CLEAN) and the EICAR test file (INFECTED). For
+the real client alone against a scanner started the way production starts it:
+
+```bash
+docker run -d --name hl-clam --user 1000:1000 --read-only --tmpfs /tmp:rw,size=64m,uid=1000,gid=1000 --cap-drop ALL \
+  -v hl-clam-data:/var/lib/clamav -v "$PWD/infra/clamav:/etc/claw-clamav:ro" -p 127.0.0.1:33310:3310 \
+  --entrypoint /bin/sh <the pinned image> /etc/claw-clamav/entrypoint.sh
+HIGHLIGHT_CLAMD_SPEC_PORT=33310 npx vitest run src/modules/highlights/upload-check/__tests__/highlight-clamd-real.spec.ts
+```
+
+Never relax `AlertExceedsMax yes` or lower `StreamMaxLength`, `MaxFileSize` or `MaxScanSize`: ClamAV then answers "stream: OK"
+for a file over a limit WITHOUT scanning it (measured). ClamAV detects the EICAR test file only when it is the whole file.
+
+### Scanner symptoms
+
+| Symptom                                        | Likely cause                                                                       | Action                                                                                                                            |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| every upload ends "we could not scan the file" | the scanner is down, unhealthy or still loading its signatures                     | `docker ps`, `docker logs claw-highlight-clamav`; `docker restart` it; wait for healthy                                           |
+| the worker log says `no verdict (UNREACHABLE)` | the scanner is not on `claw-highlight-scan`, or is restarting                      | `docker inspect` its networks; compose recreates it with the right ones                                                           |
+| `no verdict (PROTOCOL)`                        | clamd answered an error (a limit smaller than the file, a bad signature database)  | `docker logs claw-highlight-clamav`; compare `clamd.conf` limits with `HIGHLIGHT_CLAMD_MAX_STREAM_BYTES`                          |
+| `no verdict (TIMEOUT)`                         | a very slow disk or CPU starvation (a 2 GiB file may take minutes)                 | `docker stats`; the whole-scan limit is 10 minutes, then it is retried                                                            |
+| the scanner restarts again and again           | killed for memory (`OOMKilled true`), or a config line it refuses (a CR in a file) | `docker inspect --format '{{.State.OOMKilled}}'`; the log names the option; keep the files LF                                     |
+| signatures are old                             | freshclam cannot reach `database.clamav.net` (its uplink network, DNS, a firewall) | `docker logs claw-highlight-clamav \| grep -i fresh`; the uplink network has the internet route                                   |
+| `daily.c*` older than a day                    | the same; nothing alerts on it (see below)                                         | `docker exec claw-highlight-clamav find /var/lib/clamav -maxdepth 1 -name 'daily.c*' -mtime -1 -print`: prints nothing when stale |
+
+**Known gap: no alert for a scanner that is down or whose signatures are stale.** The status page and `claw_service_up` know
+only file-service's `clamav`; the Highlight scanner sits on an isolated network no exporter reaches, and `prometheus.yml`
+has no alert rules. What exists: the check above, the deployer's **warning** after a release that carries the scanner or the
+worker (`warn_stale_scanner_signatures`: no `daily.c*` updated in two days; it never fails a release), and a refusing
+platform (a scanner that cannot answer never lets a file through, so the failure is visible to users as "we could not scan
+the file right now"). **Trigger to fix it:** the first time that message reaches a user while the scanner is down, or the
+first stale-signature warning in a deploy log; then add a status component for the Highlight scanner (health-service plus the
+frontend status enum) and a Prometheus rule on its health. That needs a code decision outside the runbook.
+
+### The private copy of an upload (attack review, 2026-12-03)
+
+The check reads an upload once into `work/upload-check/<id>-g<generation>.bin` (mode 0400) on the worker's own volume, and
+sniffs, scans and probes that copy, because the API container can rewrite the original. Operate it like this:
+
+- **Disk:** up to 2 GiB more on the worker volume while a check runs (one check at a time per replica), on top of the job
+  budget. A volume without room makes the check "no verdict": retried, then "we could not scan the file right now".
+- **Leftovers:** the copy is removed when the check ends, whatever the outcome. After a crash, files of that folder older
+  than 3 hours are removed when the worker starts. Never delete a fresh one by hand while a check runs.
+- **Trigger:** `highlight_worker_upload_guard` is rewritten by the API at boot (worker-role provisioning), not by a
+  migration, so the API (new image) must start before the worker relies on it. A worker verdict now needs an unexpired lease on
+  the row, a lowercase 64-hex sha256, a length within the row's queued limit, a picture size, and a scan time within 60 s of
+  now; an error `42501` naming one of those is that rule firing.
+- **The guard is a narrowing, not a seal:** the worker role is shared and is the checker. The trigger now allows a lease
+  write only as a claim, renewal or release, a verdict only as a release, and one row per statement; a compromised worker can
+  still claim an unleased queued row and finish it with a made-up hash inside the bounds. An error `42501` naming "claims
+  only", "renews only", "releases only", "holds a lease on" or "one upload at a time" is that rule firing.
+- **Recordings above 15,000,000 bytes** (Live Intelligence, API role) are streamed to file-service `POST /api/v1/internal/files/scan-stream`
+  (up to 1,600,000,000 bytes, ClamAV in constant memory, 2 at a time per file-service process; live-service allows one in flight).
+  A recording that keeps ending "no verdict" is file-service busy (`503 SCAN_BUSY`, `Retry-After: 15`) or its ClamAV down: it is
+  sent again every 15 s and the run ends after 10 minutes of that. **Deploy order: file-service before live-service**
+  (`deploy-prod.sh` `ensure_file_service_first` already does it); an older file-service has no such route and every recording
+  would end as no verdict. A big TS, FLV or old-QuickTime recording is refused by file-service's class check.
+- **Leftover copies:** a new claim removes the earlier claims' copies of the same upload; the loop purges copies older than
+  3 hours every 10 minutes.
+- **Known risk, not fixed:** about 50 accounts that each start a sparse 2 GiB upload can reserve the 100 GiB
+  `diskBudgetBytes` default until the sweeper removes them (1 hour). Look at `highlight_uploads` in `UPLOADING`/`VALIDATING`
+  by user and at free space; the control is sign-up abuse handling (rule 69), not a queue cap here.
+- **"Too large" on a file under the cap:** ClamAV's own limits (`Heuristics.Limits.Exceeded.*`, for example MaxScanTime) end
+  as `HIGHLIGHT_SOURCE_SCAN_LIMIT`, once, with no retry; if it happens on ordinary files, `infra/clamav/clamd.conf` limits
+  are lower than the largest upload.
+
+### Link downloads use the same scanner (Track L, 2026-12-03)
+
+A video the worker downloads from a link is sniffed and scanned by this scanner too, between the download and ffprobe
+(ADR-259 amendment, decision 11). Nothing new to deploy for it: the same `highlight-clamav`, the same network, the same
+worker image. What changes for the operator:
+
+- A job that shows "we could not scan the file right now" (`HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE`) at ACQUIRE is the scanner
+  being unavailable for about 26 minutes (8 tries; the downloaded file is kept between tries). Fix the scanner (the table
+  above), then resume or recreate the job.
+- `no verdict` lines in the worker log now also come from jobs, not only uploads. They carry a category and never a link.
+- An infected download fails the job with `HIGHLIGHT_UPLOAD_INFECTED` and the file is deleted at once; the log line is
+  `an uploaded file did not pass the safety scan (infected=true)` (the wording is the upload check's) and names nothing.
+- A download is capped at 2,147,483,645 bytes (what ClamAV can scan): a very long 1080p video fails `HIGHLIGHT_SOURCE_SCAN_LIMIT`
+  while downloading. Lowering `maxSourceHeight` in the Highlight policy makes downloads smaller.
+- **Not this scanner:** browser tab audio, HLS segments and recordings of Live Intelligence run in the API role, which cannot
+  reach `highlight-clamav`; they use file-service's `POST /api/v1/internal/files/scan`. If every Live chunk, segment or
+  recording suddenly fails (503 `LIVE_CAPTURE_SCAN_UNAVAILABLE`, "poll failed ... LIVE_SCAN_UNAVAILABLE" in live-service's
+  log), file-service or its `clamav` is down or too old to have that endpoint. file-service always deploys BEFORE live-service
+  (the deployer enforces it: "Rollout of the every-byte-scanned release").
 
 ### What a taken-over worker can still do
 
@@ -235,7 +559,8 @@ recreated or restarted, no volume changes and no host firewall rule is needed.**
 
 3. **Check the root certificate is a readable file** (a missing source would make Docker create a directory):
    `test -f certs/rootCA.pem && stat -c '%A' certs/rootCA.pem` (it must be readable by others, uid 1001).
-4. Deploy auth, chat and file-service no later than live-service (their Highlight changes come first). The
+4. Deploy auth, chat and file-service no later than live-service (their Highlight changes come first; the deployer recreates
+   file-service alone and waits for it before live-service, plugin-service and workspace-service). The
    release edits the production compose file, a broad-impact path, so every image is rebuilt. The deployer
    builds `claw-live-service` ONCE and creates all four containers of the table above from it
    ([deployment-guide](../08-runtime-devops/deployment-guide.md), "One image, several containers"). Compose

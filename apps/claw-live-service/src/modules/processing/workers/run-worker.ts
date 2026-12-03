@@ -4,13 +4,16 @@ import { LiveChunkOutcome } from '../../../common/enums/live-chunk-outcome.enum'
 import { LiveRunEndReason } from '../../../common/enums/live-run-end-reason.enum';
 import { LiveStatusCode } from '../../../common/enums/live-status-code.enum';
 import { LiveRunStatus } from '../../../generated/prisma';
+import { LiveScanRefusalReason } from '../../file-scan/enums/live-scan-refusal-reason.enum';
+import { LiveScanRefusalError } from '../../file-scan/errors/live-scan-refusal.error';
 import {
   RUN_LEASE_MS,
   WORKER_DELAYED_AFTER_MS,
   WORKER_MAX_POLL_FAILURES,
   WORKER_POLL_MS,
+  WORKER_SCAN_UNAVAILABLE_CEILING_MS,
 } from '../constants/processing.constants';
-import { LeaseLostError } from '../errors/processing.errors';
+import { LeaseLostError, LiveRunFatalError } from '../errors/processing.errors';
 import type { RunWorkerDeps } from '../types/run-worker.types';
 import type {
   AudioChunk,
@@ -37,6 +40,8 @@ export class RunWorker {
   private status: LiveRunStatus = LiveRunStatus.PENDING;
   private lastProgressWallAt = Date.now();
   private pollFailures = 0;
+  /** When the safety scan first gave no verdict in the current unbroken stretch; null while it answers. */
+  private scanUnavailableSince: number | null = null;
   private background: Promise<void> | null = null;
   private contextJob: Promise<void> | null = null;
 
@@ -126,9 +131,18 @@ export class RunWorker {
     try {
       const poll = await this.source.poll();
       this.pollFailures = 0;
+      this.scanUnavailableSince = null;
       return poll;
     } catch (error: unknown) {
       if (error instanceof LeaseLostError) throw error;
+      // A failure that cannot change by polling again, or an infected input: the run ends now, not after 30 polls.
+      if (this.endsTheRun(error)) throw error;
+      if (
+        error instanceof LiveScanRefusalError &&
+        error.reason === LiveScanRefusalReason.UNAVAILABLE
+      ) {
+        return this.scanUnavailable();
+      }
       this.pollFailures += 1;
       // The reason only (a fetcher message names the host, never a signed query string).
       const reason = error instanceof Error ? error.message.slice(0, 160) : 'unknown';
@@ -136,6 +150,26 @@ export class RunWorker {
       if (this.pollFailures >= WORKER_MAX_POLL_FAILURES) throw new Error('LIVE_SOURCE_UNREACHABLE');
       return { chunks: [], ended: false, latestSegmentFile: null };
     }
+  }
+
+  private endsTheRun(error: unknown): boolean {
+    return (
+      error instanceof LiveRunFatalError ||
+      (error instanceof LiveScanRefusalError && error.reason === LiveScanRefusalReason.REJECTED)
+    );
+  }
+
+  /**
+   * The safety scan gave no verdict: the input was refused, so nothing is read, but the run waits (file-service
+   * restarts and deploys) instead of counting a failed poll. A separate ceiling ends a scanner that does not come back.
+   */
+  private scanUnavailable(): ChunkPoll {
+    this.scanUnavailableSince ??= Date.now();
+    if (Date.now() - this.scanUnavailableSince >= WORKER_SCAN_UNAVAILABLE_CEILING_MS) {
+      throw new Error('LIVE_SCAN_UNAVAILABLE');
+    }
+    this.logger.warn(`run ${this.runId} waits: the safety scan gave no verdict`);
+    return { chunks: [], ended: false, latestSegmentFile: null };
   }
 
   private async processChunk(chunk: AudioChunk): Promise<void> {

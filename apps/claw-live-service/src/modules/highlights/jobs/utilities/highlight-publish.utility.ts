@@ -51,7 +51,11 @@ export function highlightAutoUploadError(
     return HighlightErrorCode.HIGHLIGHT_YOUTUBE_DECLARATIONS_REQUIRED;
   }
   // The YouTube-source and policy switches are checked here too, never only by the publication port.
-  if (check.platform === HIGHLIGHT_YOUTUBE_SOURCE_PLATFORM) {
+  // A YouTube link is allowed only when the port offers the upload for the user's own channel (ADR-260).
+  if (
+    check.platform === HIGHLIGHT_YOUTUBE_SOURCE_PLATFORM &&
+    check.availability === HighlightYoutubeAvailability.SOURCE_IS_YOUTUBE
+  ) {
     return HighlightErrorCode.HIGHLIGHT_YOUTUBE_SOURCE_FORBIDDEN;
   }
   if (!check.uploadsEnabled) return HighlightErrorCode.HIGHLIGHT_YOUTUBE_UPLOADS_DISABLED;

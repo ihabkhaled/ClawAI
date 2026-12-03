@@ -13,7 +13,7 @@ against the local stack with real jobs at 1440, 768 and 390 px and in Arabic
 | `/highlights/new`              | The four-step wizard: link or file, models, clips, price and start   |
 | `/highlights/[jobId]`          | Progress, research notes, clips, uploads, resume and delete          |
 | `/highlights/youtube/callback` | Google's redirect target; posts `code` and `state` once              |
-| `/admin/highlights`            | Overview, jobs, policy and the Google OAuth app                      |
+| `/admin/highlights`            | Two tabs: Overview and settings, and Jobs (paged list of every job)  |
 
 Wire types and enums come from `@claw/shared-types`; API calls are in `repositories/highlights/*`; copy is one file per
 locale in `lib/i18n/locales/highlights/`, typed by `HighlightsLocaleTranslation`.
@@ -93,7 +93,11 @@ Step 1 has two tabs: "Video link" (as before) and "Upload a file", so YouTube's 
 - **Errors** about a file use `highlights.upload.errors.*` (`HIGHLIGHT_UPLOAD_ERROR_KEYS`: unsupported, unreadable,
   incomplete, too long with the plan's minutes, too big, another upload running); the new codes
   `HIGHLIGHT_FILE_SOURCE_DISABLED`, `HIGHLIGHT_DAILY_UPLOAD_LIMIT`, `HIGHLIGHT_UPLOAD_CHUNK_INVALID` and
-  `HIGHLIGHT_UPLOAD_INCOMPLETE` are in the ordinary error map.
+  `HIGHLIGHT_UPLOAD_INCOMPLETE` are in the ordinary error map. ADR-259: the "checking" step now reads "Checking the file for
+  safety" (the isolated worker scans the file, so it can take longer, and the client waits up to 25 minutes);
+  `HIGHLIGHT_UPLOAD_INFECTED` ("blocked because it did not pass the safety scan"; `isHighlightUploadRefusal`: refused for good)
+  and `HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE` ("we could not scan the file right now, try again in a few minutes"; not a refusal of
+  the file, the user picks it again later) are in the same map, in all 13 locales.
 - **Jobs from a file** read "Uploaded file" instead of a platform in the list (`job.sourceKind`), have no watch link
   (`watchUrl` is empty and nothing in the app links `watchUrl`), and the job page never shows a file name.
 - **Admin:** the policy page has the switch "Allow users to start a job from an uploaded video file" (absent shows as
@@ -133,7 +137,14 @@ a number into the app's strings.
 
 ## YouTube upload
 
-- Offered only when `youtubeUpload === AVAILABLE`, never for a YouTube link.
+- Offered only when `youtubeUpload === AVAILABLE`. For a YouTube link the server answers `AVAILABLE` only with a connected
+  channel (ADR-258, ADR-260) and proves the video is on it when the job finishes; with no channel it stays
+  `SOURCE_IS_YOUTUBE`. If the video is not on the channel, nothing is uploaded and the finished job page shows the "not on
+  your channel" sentence (`autoUploadNote`).
+- **Pick one of my YouTube videos (ADR-260).** Step 1 of the wizard offers it to a user with a connected channel: the
+  channel's own uploads as text rows (title, length, no image) and an "Open in YouTube Studio" link per row (to download the
+  original and use the upload tab when YouTube blocks our server). Choosing one fills the link field and runs the normal
+  link check. Nothing is stored; the list is read from YouTube only while it is open.
 - Made for kids, paid promotion and altered content have no default. The rights tick belongs to one checked link and is
   never saved. The connect button sends `HIGHLIGHT_YOUTUBE_CONSENT_VERSION` from `@claw/shared-types`.
 - **Automatic uploads are always private.** The wizard offers no visibility for them
@@ -245,3 +256,12 @@ is a `useQuery` on purpose, so Strict Mode sends it once.
 ## Not built
 
 Re-render, trim and caption settings, source previews, and removing a saved Google secret from the admin form.
+
+## Admin job list (`/admin/highlights`, Jobs tab, 2026-12-03)
+
+The all-jobs table used to sit at the bottom of the admin page and grew with every "Load more". It is now its own
+tab. Only one page is rendered, 10, 20 or 50 rows (the server caps a page at 50), with Previous / Next and the page
+number. The server pages by cursor (`createdAt` + `id`, newest first), so there is no offset scan and no total count;
+Previous steps back through the cursors already seen. The list is read only while the Jobs tab is open, and the page on
+screen stays until the next one arrives. Migration `20261203130000_highlight_jobs_admin_list_index` adds the
+`(created_at DESC, id DESC)` index the list sorts by. Code: `useAdminHighlightJobs`, `AdminHighlightJobsPager`.

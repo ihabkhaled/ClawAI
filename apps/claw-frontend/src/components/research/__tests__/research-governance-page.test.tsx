@@ -135,6 +135,13 @@ describe('Research budgets page', () => {
     expect(document.body.textContent).not.toMatch(/researchGovernance\./u);
   });
 
+  it('names the level-5 switch by the text beside it (it used to be unnamed)', async () => {
+    renderPage();
+    await screen.findByTestId('research-health-table');
+
+    expect(screen.getByRole('switch', { name: /Level 5/iu })).toBeInTheDocument();
+  });
+
   it('saves an edited plan row as numbers, and only once something changed', async () => {
     renderPage();
     const row = await screen.findByTestId('research-plan-row-pro');

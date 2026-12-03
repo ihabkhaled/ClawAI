@@ -1,6 +1,6 @@
 # ADR-257: Highlight jobs use the user's daily token allowance
 
-- Status: Accepted (2026-12-02)
+- Status: Accepted (2026-12-02), amended 2026-12-03 (billed picks of one user are serialized)
 - Amends: [ADR-237](adr-237-highlight-studio.md) (a Free job's picks touch no user quota),
   [ADR-250](adr-250-unusable-model-replies-are-the-platforms-cost.md) (an unusable reply is never counted for the user, now
   also in tokens) and [ADR-255](adr-255-a-failed-judge-is-replaced-not-failed.md) (a quota answer still pauses, now with its
@@ -100,13 +100,46 @@ strings exist in the 13 locales. The `CREDITS` sentence no longer names the plan
 - A Free user with an empty day cannot start a job, and one whose day runs out is paused instead of failed.
 - The hold of a Free call is sized at its largest, so a user with less room than that (but enough for the real usage)
   pauses early. A billed pick has no such margin: chat clamps its output to the room.
-- Only the Free path is atomic on the day window. A billed pick keeps chat's check-then-count, so two billed jobs of one
-  user in parallel can pass the same last room, as two chat requests can.
+- Only the Free path is atomic on the day window (auth's reserve). A billed pick keeps chat's check-then-count; the
+  amendment below serializes the billed picks of one user so two Highlight jobs cannot pass the same last room.
 - Week and month are checked at hold time but moved without a check by auth's `reserve`.
 - Deploy order: the migration is additive and safe before the code; `live-service` (one image, both roles), then the
   frontend (an older frontend shows a `TOKENS` pause with the credit sentence). Chat and auth are unchanged.
 - Rollback: an older live-service never writes `TOKENS` or reads the table; rows left in `highlight_token_holds` are
   harmless, and open holds stay counted until the window resets.
+
+## Amendment (2026-12-03): billed picks of one user run one at a time
+
+Closes the open risk above, on live-service's side only (chat and auth are unchanged).
+
+- **What races.** Chat checks the user's windows before a billed pick's provider call and counts the reply only at its
+  CHARGE (`generate/settle`), live's last step. Two billed picks of one user whose calls overlap both read the same
+  room, so a day with room for one reply could take two.
+- **The turn.** `HIGHLIGHT_PICK_LEASE_PORT` (`highlights/tokens`, `HighlightPickLeaseService`, API role) is a Redis key per
+  user (`highlight:pick-lease:<userId>`, `SET NX PX`, released by a compare-and-delete script). `HighlightPickedCallManager`
+  holds it for each billed dial (reserve, call, record, charge or release, so chat's check and its count sit inside one
+  turn) and for the charge of a replayed reply whose charge was still pending. Free picks never take it: they are atomic
+  already. Picks of different users never wait for each other.
+- **Bounds.** The turn expires after 12 minutes (chat's 10-minute call timeout plus the settle tries), so a dead holder
+  never blocks a user longer. A waiting pick gives up after 10 minutes (the call timeout) and when its job is stopped;
+  it holds no wallet reservation while it waits. A turn that cannot be had (timeout, abort, Redis unable to answer) is a
+  transient failure: the unit is retried, never a free pass and never a pause.
+- **What it does to a job.** The empty-window answer is the same: the second pick now sees the first one's count and
+  pauses with `TOKENS`. A billed job's picks (a judge wave runs up to 10 units at once) now call the provider one at a
+  time per user, so a billed job takes longer than before when its wave is wide. A pick that waited re-reads its stored
+  reply before dialling, so a repeat of an answered request id never dials a second time.
+- **Remaining honest limit.** Only Highlight picks are serialized. A chat message of the same user at the same moment
+  still reads the same room as a Highlight pick (and the other way round), exactly as two chat messages can today. Week
+  and month windows keep the limit above.
+- **Proof.** `models/__tests__/highlight-billed-pick-turn.spec.ts` (two concurrent billed picks with room for one: the
+  control without the turn overruns the day, with it one is answered and one pauses on `TOKENS`),
+  `tokens/__tests__/highlight-pick-lease.redis.spec.ts` (real Redis, skipped without `HIGHLIGHT_REDIS_SPEC_URL`).
+- **Two defects found by auditing the cost records (same day).** (1) A pick whose job was stopped between the check at
+  the top of `invoke` and the dial wrote a phantom `highlight_provider_costs` row (the 50,000 micro-USD unknown figure,
+  counted against the day and the user's unpaid limit) for a call never sent; the chat client now sends nothing and
+  answers `NOT_SENT` when the signal is already aborted, and the existing path discards the row. (2) The re-read above.
+  No migration. The rest of the audit (no defect, cases checked) is in the QA record
+  `docs/qa-evidence/2026-12-03-highlight-pick-turn-and-cost-audit.md`.
 
 ## Alternatives rejected
 
@@ -114,4 +147,7 @@ strings exist in the 13 locales. The `CREDITS` sentence no longer names the plan
 - Making chat count `platformPaid` calls: it would couple the platform-cost rule (ADR-237) to the quota, and chat has no
   replay for these calls; live knows the record and the unusable reply.
 - Holding for billed picks as well: chat already counts them at CHARGE, so it would count twice.
+- A Postgres advisory lock for the turn: a session lock needs one pinned connection for a call of up to 10 minutes, and a
+  dead holder would hold it until the connection drops; a Redis key with a TTL bounds a dead holder by itself.
+- Serializing by room (skip the turn when the day has plenty left): needs a window read that is itself racy; not decided.
 - Billing hidden thinking, or a new wallet charge: not decided by the owner; nothing new is billed.

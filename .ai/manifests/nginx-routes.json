@@ -404,6 +404,12 @@
       "source": "infra/nginx/locations.conf"
     },
     {
+      "location": "/api/v1/workspace/actions",
+      "port": 4014,
+      "service": "workspace-service",
+      "source": "infra/nginx/locations.conf"
+    },
+    {
       "location": "/api/v1/workspace/ai-actions/run",
       "port": 4014,
       "service": "workspace-service",
@@ -431,6 +437,12 @@
       "location": "=",
       "port": 4007,
       "service": "audit-service",
+      "source": "infra/nginx/locations.conf"
+    },
+    {
+      "location": "=",
+      "port": 3000,
+      "service": "claw-frontend",
       "source": "infra/nginx/locations.conf"
     },
     {

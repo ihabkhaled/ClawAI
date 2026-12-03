@@ -107,6 +107,30 @@ describe('the highlight worker module', () => {
     expect(providerNames.filter((name) => name.includes('RabbitMQ'))).toEqual([]);
   });
 
+  it('runs the isolated upload check (ADR-259): the scanner client, the check and its loop, no HTTP and no key', () => {
+    for (const name of [
+      'HighlightClamdClient',
+      'HighlightUploadCheckService',
+      'HighlightUploadCheckLoopService',
+      'HighlightUploadCheckRepository',
+    ]) {
+      expect(instances).toContain(name);
+    }
+    // The API's upload routes, sweeper and token signer never load here.
+    expect(instances).not.toContain('HighlightUploadRouteService');
+    expect(instances).not.toContain('HighlightUploadSweeperService');
+    expect(instances).not.toContain('HighlightUploadTokenService');
+  });
+
+  it('hands ACQUIRE the scanner of a link download (G3): an optional port that is missing would retry every link job forever', async () => {
+    const { HighlightAcquireStageService } =
+      await import('../../modules/highlights/media/services/highlight-acquire-stage.service');
+    const stage = moduleRef.get(HighlightAcquireStageService, { strict: false }) as unknown as {
+      scanner?: object;
+    };
+    expect(stage.scanner?.constructor.name).toBe('HighlightSourceScanService');
+  });
+
   it('has no route at all, so no gateway and nothing that listens', () => {
     expect(controllers).toBe(0);
   });

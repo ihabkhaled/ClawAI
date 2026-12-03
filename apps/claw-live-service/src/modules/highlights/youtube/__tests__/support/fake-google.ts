@@ -12,7 +12,15 @@ export const FAKE_UPLOAD_SCOPES =
   'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly';
 
 export type FakeRoute =
-  'token' | 'revoke' | 'tokeninfo' | 'channels' | 'videos' | 'init' | 'chunk' | 'query';
+  | 'token'
+  | 'revoke'
+  | 'tokeninfo'
+  | 'channels'
+  | 'videos'
+  | 'playlistitems'
+  | 'init'
+  | 'chunk'
+  | 'query';
 
 export type FakeFault = {
   /** HTTP status to answer instead; 0 drops the connection. */
@@ -50,6 +58,10 @@ export type FakeVideo = {
   processingStatus?: string;
   /** The channel that owns the video, answered for part=snippet. */
   channelId?: string;
+  /** The title the uploads playlist shows for it. */
+  title?: string;
+  /** ISO 8601 length answered for part=contentDetails (`P0D` is a live stream). */
+  duration?: string;
 };
 
 export type FakeSeen = {
@@ -58,6 +70,8 @@ export type FakeSeen = {
   contentRange: string | null;
   contentLength: string | null;
   bytes: number;
+  /** The query string, to prove which playlist and token a read named. */
+  search: string;
 };
 
 export class FakeGoogle {
@@ -70,6 +84,8 @@ export class FakeGoogle {
   readonly tokenInfoUrls: string[] = [];
   readonly sessions: FakeSession[] = [];
   readonly videos = new Map<string, FakeVideo>();
+  /** Each channel's uploads playlist, newest first. An id with no `videos` entry is a deleted video. */
+  readonly uploads = new Map<string, string[]>();
   readonly seen: FakeSeen[] = [];
   readonly clientSecret = 'fake-client-secret';
   rotateRefreshTo: string | null = null;
@@ -135,6 +151,7 @@ export class FakeGoogle {
       contentRange: request.headers['content-range'] ?? null,
       contentLength: request.headers['content-length'] ?? null,
       bytes: body.length,
+      search: url.search,
     });
     const fault = this.faults.get(route)?.shift();
     if (fault !== undefined) {
@@ -165,6 +182,7 @@ export class FakeGoogle {
     if (url.pathname === '/tokeninfo') return 'tokeninfo';
     if (url.pathname === '/youtube/v3/channels') return 'channels';
     if (url.pathname === '/youtube/v3/videos') return 'videos';
+    if (url.pathname === '/youtube/v3/playlistItems') return 'playlistitems';
     if (url.pathname !== '/upload/youtube/v3/videos') return null;
     if (request.method === 'POST') return 'init';
     return (request.headers['content-range'] ?? '').startsWith('bytes */') ? 'query' : 'chunk';
@@ -218,8 +236,18 @@ export class FakeGoogle {
         items:
           grant.channelId === null
             ? []
-            : [{ id: grant.channelId, snippet: { title: grant.channelTitle ?? 'My channel' } }],
+            : [
+                {
+                  id: grant.channelId,
+                  snippet: { title: grant.channelTitle ?? 'My channel' },
+                  contentDetails: { relatedPlaylists: { uploads: `UU${grant.channelId}` } },
+                },
+              ],
       });
+      return;
+    }
+    if (route === 'playlistitems') {
+      this.playlistItems(url, response);
       return;
     }
     if (route === 'videos') {
@@ -237,6 +265,9 @@ export class FakeGoogle {
                     privacyStatus: video.privacyStatus,
                   },
                   processingDetails: { processingStatus: video.processingStatus ?? 'processing' },
+                  ...(video.duration === undefined
+                    ? {}
+                    : { contentDetails: { duration: video.duration } }),
                   ...(video.channelId === undefined
                     ? {}
                     : { snippet: { channelId: video.channelId } }),
@@ -257,6 +288,24 @@ export class FakeGoogle {
     }
     if (route === 'chunk') this.store(url, request, body);
     this.progress(session, response);
+  }
+
+  /** playlistItems.list over `uploads`: `pageToken` is `p<offset>`, `maxResults` is honoured. */
+  private playlistItems(url: URL, response: ServerResponse): void {
+    const channelId = (url.searchParams.get('playlistId') ?? '').replace(/^UU/u, '');
+    const ids = this.uploads.get(channelId) ?? [];
+    const offset = Number((url.searchParams.get('pageToken') ?? 'p0').slice(1));
+    const size = Number(url.searchParams.get('maxResults') ?? '5');
+    const page = ids.slice(offset, offset + size);
+    this.send(response, 200, {
+      items: page.map((id) => ({
+        snippet: {
+          title: this.videos.get(id)?.title ?? 'Deleted video',
+          resourceId: { kind: 'youtube#video', videoId: id },
+        },
+      })),
+      ...(offset + size < ids.length ? { nextPageToken: `p${String(offset + size)}` } : {}),
+    });
   }
 
   private token(form: URLSearchParams, response: ServerResponse): void {

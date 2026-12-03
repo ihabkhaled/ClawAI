@@ -61,6 +61,8 @@ export const PLUGIN_IMPORT_ERROR_KEYS: Readonly<Record<string, string>> = {
   PLUGIN_IMPORT_CONTENT_INVALID: 'pluginQa.errors.contentInvalid',
   PLUGIN_IMPORT_PARSE_FAILED: 'pluginQa.errors.parseFailed',
   PLUGIN_PLAN_DISABLED: 'pluginImport.errors.planDisabled',
+  // The virus-scan refusals (FILE_SECURITY_CHECK_FAILED, ANTIVIRUS_UNAVAILABLE) are not listed: they fall
+  // through to the shared upload mapper, which reads the stable reason codes (infected, unsupported, try again).
 };
 
 export const PLUGIN_IMPORT_RATE_LIMITED_CODE = 'PLUGIN_IMPORT_SOURCE_RATE_LIMITED';

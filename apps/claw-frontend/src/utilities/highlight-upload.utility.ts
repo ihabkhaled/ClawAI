@@ -65,7 +65,8 @@ export function isHighlightUploadRefusal(code: string | null): boolean {
     code === HighlightErrorCode.HIGHLIGHT_SOURCE_UNREADABLE ||
     code === HighlightErrorCode.HIGHLIGHT_SOURCE_TOO_LONG ||
     code === HighlightErrorCode.HIGHLIGHT_SOURCE_TOO_LARGE ||
-    code === HighlightErrorCode.HIGHLIGHT_SOURCE_INCOMPLETE
+    code === HighlightErrorCode.HIGHLIGHT_SOURCE_INCOMPLETE ||
+    code === HighlightErrorCode.HIGHLIGHT_UPLOAD_INFECTED
   );
 }
 

@@ -1,6 +1,14 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { GoogleDriveAdapter } from '../google-drive.adapter';
 import { WorkspaceConnectorStatus } from '../../../../common/enums/workspace-connector-status.enum';
+import { FileScanVerdict } from '../../../../common/enums/file-scan-verdict.enum';
+import { scanBytesInternal } from '../../../../common/utilities/file-scan-client.utility';
+
+// The upload scan has its own spec; here it is a switch so each adapter's relay can be tested clean, refused
+// and unjudged. Its default is CLEAN so the existing upload behaviour is tested unchanged.
+vi.mock('../../../../common/utilities/file-scan-client.utility', () => ({
+  scanBytesInternal: vi.fn(),
+}));
 
 global.fetch = vi.fn();
 
@@ -9,6 +17,7 @@ describe('GoogleDriveAdapter', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(scanBytesInternal).mockResolvedValue(FileScanVerdict.CLEAN);
     adapter = new GoogleDriveAdapter();
   });
 
@@ -328,6 +337,83 @@ describe('GoogleDriveAdapter', () => {
         expect(result.success).toBe(false);
         expect(result.errorMessage).toContain('requires {name, content}');
         expect(global.fetch).not.toHaveBeenCalled();
+        expect(scanBytesInternal).not.toHaveBeenCalled();
+      });
+
+      describe('virus scan before the relay (rule 69)', () => {
+        const payload = {
+          name: 'notes.txt',
+          content: 'hello world',
+        };
+
+        it('sends the exact bytes to the scan, then relays only a clean file', async () => {
+          (global.fetch as Mock).mockResolvedValue({ ok: true, json: async () => ({ id: 'x' }) });
+
+          const result = await adapter.executeWriteAction('token', 'UPLOAD_DRIVE', payload);
+
+          expect(result.success).toBe(true);
+          expect(scanBytesInternal).toHaveBeenCalledTimes(1);
+          expect((global.fetch as Mock).mock.calls).toHaveLength(1);
+        });
+
+        it('refuses an infected or blocked file: nothing is sent to Google', async () => {
+          vi.mocked(scanBytesInternal).mockResolvedValue(FileScanVerdict.REJECTED);
+
+          const result = await adapter.executeWriteAction('token', 'UPLOAD_DRIVE', payload);
+
+          expect(result.success).toBe(false);
+          expect(result.errorMessage).toMatch(/^FILE_SECURITY_CHECK_FAILED/);
+          expect(global.fetch).not.toHaveBeenCalled();
+        });
+
+        it.each([
+          { label: 'trailing slash', name: 'evil.exe/', parent: '' },
+          { label: 'dot segment', name: 'docs/evil.exe/.', parent: '' },
+          { label: 'blank name', name: '  ', parent: '' },
+        ])(
+          'refuses a name the relay would read differently ($label): nothing is scanned or sent',
+          async ({ name }) => {
+            const result = await adapter.executeWriteAction('token', 'UPLOAD_DRIVE', {
+              name,
+              content: 'hello world',
+            });
+
+            expect(result.success).toBe(false);
+            expect(result.errorMessage).toMatch(/^FILE_SECURITY_CHECK_FAILED/);
+            expect(scanBytesInternal).not.toHaveBeenCalled();
+            expect(global.fetch).not.toHaveBeenCalled();
+          },
+        );
+
+        it('refuses a media type with a line break (it would inject a part into the multipart body): nothing is sent', async () => {
+          const mimeType = [
+            'text/plain',
+            '',
+            'INJECTED',
+            '--claw-upload-x',
+            'Content-Type: application/x-msdownload',
+          ].join('\r\n');
+
+          const result = await adapter.executeWriteAction('token', 'UPLOAD_DRIVE', {
+            name: 'a.txt',
+            content: 'clean',
+            mimeType,
+          });
+
+          expect(result.success).toBe(false);
+          expect(result.errorMessage).toMatch(/^FILE_SECURITY_CHECK_FAILED/);
+          expect(global.fetch).not.toHaveBeenCalled();
+        });
+
+        it('refuses when the scanner cannot answer: nothing is sent to Google', async () => {
+          vi.mocked(scanBytesInternal).mockResolvedValue(FileScanVerdict.UNAVAILABLE);
+
+          const result = await adapter.executeWriteAction('token', 'UPLOAD_DRIVE', payload);
+
+          expect(result.success).toBe(false);
+          expect(result.errorMessage).toMatch(/^ANTIVIRUS_UNAVAILABLE/);
+          expect(global.fetch).not.toHaveBeenCalled();
+        });
       });
 
       it('returns success:false on a non-ok upload response', async () => {

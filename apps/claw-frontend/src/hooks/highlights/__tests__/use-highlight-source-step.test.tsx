@@ -1,5 +1,6 @@
 import { HighlightErrorCode, HighlightYoutubeAvailability } from '@claw/shared-types';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { HighlightSourceTab, HighlightUploadPhase } from '@/enums/highlight.enum';
@@ -100,5 +101,61 @@ describe('useHighlightSourceStep with a file source', () => {
     expect(result.current.upload.maxSourceSeconds).toBe(600);
     act(() => result.current.setTab(HighlightSourceTab.LINK));
     expect(result.current.probe).toEqual(probe);
+  });
+});
+
+describe('useHighlightSourceStep.pickVideo (ADR-260)', () => {
+  const PICKED = 'https://www.youtube.com/watch?v=aaaaaaaaaaa';
+
+  /** The hook with the address held in state, as the wizard form holds it. */
+  function mountStateful() {
+    return renderHook(
+      () => {
+        const [url, setUrl] = useState('');
+        const step = useHighlightSourceStep(
+          url,
+          ({ url: next }) => setUrl(next ?? ''),
+          englishT,
+          {},
+        );
+        return { url, step };
+      },
+      { wrapper: createHighlightWrapper() },
+    );
+  }
+
+  it('fills the link field and runs the normal link check on exactly that address', async () => {
+    vi.mocked(highlightRepository.probeSource).mockResolvedValue({ ...probe, watchUrl: PICKED });
+    const { result } = mountStateful();
+
+    act(() => result.current.step.pickVideo(PICKED));
+
+    expect(result.current.url).toBe(PICKED);
+    await waitFor(() => expect(result.current.step.probe?.watchUrl).toBe(PICKED));
+    expect(highlightRepository.probeSource).toHaveBeenCalledTimes(1);
+    expect(highlightRepository.probeSource).toHaveBeenCalledWith({ url: PICKED });
+  });
+
+  it('puts the user back on the link tab, with nothing of the file tab kept', async () => {
+    vi.mocked(highlightRepository.probeSource).mockResolvedValue({ ...probe, watchUrl: PICKED });
+    const { result } = mountStateful();
+    act(() => result.current.step.setTab(HighlightSourceTab.FILE));
+
+    act(() => result.current.step.pickVideo(PICKED));
+
+    expect(result.current.step.tab).toBe(HighlightSourceTab.LINK);
+  });
+
+  it('keeps the existing Upload the file instead path when YouTube blocks our server', async () => {
+    vi.mocked(highlightRepository.probeSource).mockRejectedValue(
+      Object.assign(new Error('x'), { code: HighlightErrorCode.HIGHLIGHT_SOURCE_SERVER_BLOCKED }),
+    );
+    const { result } = mountStateful();
+
+    act(() => result.current.step.pickVideo(PICKED));
+
+    await waitFor(() => expect(result.current.step.canUploadInstead).toBe(true));
+    act(() => result.current.step.uploadInstead());
+    expect(result.current.step.tab).toBe(HighlightSourceTab.FILE);
   });
 });

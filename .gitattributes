@@ -23,3 +23,8 @@ docker/*.yml text eol=lf
 
 # Vitest writes snapshots with LF; a CRLF checkout made them show as modified after every run.
 *.snap text eol=lf
+
+# The upload scanner reads these inside its container; a CR in a clamd option refuses to start it (proven 2026-12-03).
+infra/clamav/* text eol=lf
+# Same for file-service's clamd: the container copies this file over its own config at every start (ADR-262).
+infra/clamav-fileservice/* text eol=lf

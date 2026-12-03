@@ -4,6 +4,8 @@ import { AppConfig } from '../../../app/config/app.config';
 import { BusinessException } from '../../../common/errors';
 import { type PaginatedResult } from '../../../common/types';
 import { trimTrailingSlashes } from '../../../common/utilities/trim-trailing-slashes.utility';
+import { ARTIFACT_SCAN_NAME } from '../../files/constants/byte-scan.constants';
+import { FileSecurityManager } from '../../files/managers/file-security.manager';
 import { MAX_ARTIFACT_BYTES, PUBLIC_ARTIFACT_PATH } from '../constants/artifact.constants';
 import { type PublishArtifactDto } from '../dto/publish-artifact.dto';
 import { ArtifactErrorCode } from '../enums/artifact-error-code.enum';
@@ -26,14 +28,17 @@ import { containsArtifactSecret } from '../utilities/artifact-secret-scan.utilit
 export class ArtifactsService {
   private readonly logger = new Logger(ArtifactsService.name);
 
-  constructor(private readonly repository: PublishedArtifactsRepository) {}
+  constructor(
+    private readonly repository: PublishedArtifactsRepository,
+    private readonly security: FileSecurityManager,
+  ) {}
 
   async publish(
     userId: string,
     dto: PublishArtifactDto,
     zeroRetention: boolean,
   ): Promise<ArtifactSummary> {
-    const { sizeBytes, sha256 } = this.assertPublishable(userId, dto, zeroRetention);
+    const { sizeBytes, sha256 } = await this.assertPublishable(userId, dto, zeroRetention);
     const row = await this.repository.create({
       publicId: generateArtifactPublicId(),
       userId,
@@ -49,11 +54,11 @@ export class ArtifactsService {
   }
 
   /** Every refusal, in order, before anything is written. Returns what it measured. */
-  private assertPublishable(
+  private async assertPublishable(
     userId: string,
     dto: PublishArtifactDto,
     zeroRetention: boolean,
-  ): ArtifactMeasurement {
+  ): Promise<ArtifactMeasurement> {
     if (zeroRetention) {
       throw new BusinessException(
         'Zero data retention is on, so nothing is published: a published page is stored on the server.',
@@ -76,6 +81,7 @@ export class ArtifactsService {
         HttpStatus.UNPROCESSABLE_ENTITY,
       );
     }
+    await this.assertScanned(dto);
     const sha256 = createHash('sha256').update(dto.content, 'utf8').digest('hex');
     if (sha256 !== dto.sha256) {
       throw new BusinessException(
@@ -94,6 +100,18 @@ export class ArtifactsService {
       );
     }
     return { sizeBytes, sha256 };
+  }
+
+  /**
+   * ADR-262: hosted text is bytes anyone can hand us, scanned (ClamAV + the content checks) before it is
+   * stored. A scanner that is down refuses it (503), never publishes it unscanned.
+   */
+  private async assertScanned(dto: PublishArtifactDto): Promise<void> {
+    await this.security.assertClean(
+      ARTIFACT_SCAN_NAME,
+      dto.mimeType,
+      Buffer.from(dto.content, 'utf8'),
+    );
   }
 
   async list(

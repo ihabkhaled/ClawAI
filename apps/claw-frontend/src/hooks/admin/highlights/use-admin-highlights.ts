@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 
 import { QUERY_POLL_BACKGROUND_MS } from '@/constants/query-policy.constants';
+import { AdminHighlightsTab } from '@/enums/admin-highlights-tab.enum';
 import { useAdminHighlightJobs } from '@/hooks/admin/highlights/use-admin-highlight-jobs';
 import { useAdminHighlightPolicy } from '@/hooks/admin/highlights/use-admin-highlight-policy';
 import { useAdminHighlightYoutube } from '@/hooks/admin/highlights/use-admin-highlight-youtube';
@@ -9,9 +11,10 @@ import { highlightAdminRepository } from '@/repositories/highlights/highlight-ad
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { UseAdminHighlightsResult } from '@/types/highlight-admin.types';
 
-/** Controller for /admin/highlights: overview, jobs, policy and the Google OAuth app. */
+/** Controller for /admin/highlights: overview, jobs (read only while its tab is open), policy and the Google OAuth app. */
 export function useAdminHighlights(): UseAdminHighlightsResult {
   const { t, locale } = useTranslation();
+  const [tab, setTab] = useState<AdminHighlightsTab>(AdminHighlightsTab.Overview);
   const overview = useQuery({
     queryKey: queryKeys.highlights.adminOverview(),
     queryFn: () => highlightAdminRepository.getOverview(),
@@ -25,7 +28,9 @@ export function useAdminHighlights(): UseAdminHighlightsResult {
     isOverviewLoading: overview.isLoading,
     isOverviewError: overview.isError,
     retryOverview: () => void overview.refetch(),
-    jobs: useAdminHighlightJobs(t),
+    tab,
+    setTab,
+    jobs: useAdminHighlightJobs(t, tab === AdminHighlightsTab.Jobs),
     policy: useAdminHighlightPolicy(t),
     youtube: useAdminHighlightYoutube(t),
   };

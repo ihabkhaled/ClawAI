@@ -1,3 +1,4 @@
+import { AdminHighlightJobsPager } from '@/components/admin/highlights/admin-highlight-jobs-pager';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { DataTable } from '@/components/common/data-table';
 import { Button } from '@/components/ui/button';
@@ -31,10 +32,8 @@ export function AdminHighlightJobs({ controller }: AdminHighlightSectionProps): 
           emptyMessage={t('highlights.admin.jobsEmpty')}
         />
       ) : null}
-      {jobs.hasMore ? (
-        <Button variant="outline" className="self-center" onClick={jobs.loadMore}>
-          {t('highlights.list.loadMore')}
-        </Button>
+      {!jobs.isLoading && (!jobs.isError || jobs.page > 1) ? (
+        <AdminHighlightJobsPager jobs={jobs} t={t} />
       ) : null}
       <ConfirmDialog
         open={jobs.stopId !== null}

@@ -19,6 +19,7 @@ import {
   computeChunkCount,
   computeChunkRange,
   computeUploadProgress,
+  isFinalChunkFailure,
   shouldChunkUpload,
   sleep,
   throwIfUploadAborted,
@@ -43,7 +44,9 @@ import { resolveUploadMimeType } from '@/utilities/upload-mime.utility';
  * tile). Every request carries it, the chunk loop and the retry loop check it
  * before each request, and an aborted chunked upload DELETEs its server
  * session once (best effort — the server's TTL sweep is the backstop), so the
- * temp chunks are freed now rather than when the session expires.
+ * temp chunks are freed now rather than when the session expires. A chunk the server refuses with a
+ * 4xx a retry cannot change (413, 404, 400, 422; not 408 or 429) is not retried, and its session is
+ * deleted the same way, so a refused upload does not hold one of the user's few open sessions for 24 h.
  */
 export function useChunkedUpload({
   onProgress,
@@ -87,6 +90,10 @@ export function useChunkedUpload({
           lastError = attemptError;
           // An aborted request is not a flaky network: no retry, no backoff.
           throwIfUploadAborted(signal);
+          // A 4xx (413, 404, 400, ...) is the server's answer: a retry only repeats it.
+          if (isFinalChunkFailure(attemptError)) {
+            break;
+          }
           if (attempt < CHUNKED_UPLOAD_MAX_RETRIES_PER_CHUNK) {
             await sleep(computeBackoffMs(attempt));
           }
@@ -151,7 +158,10 @@ export function useChunkedUpload({
         sessionRef.current = null;
         return uploaded.id;
       } catch (chunkedError) {
-        if (signal?.aborted === true) {
+        // The user took the file back, or the server refused this session for good (a 4xx a retry
+        // cannot change): the session cannot be resumed, so it is forgotten and freed now. A flaky
+        // network keeps it, and the next call for this same file resumes it.
+        if (signal?.aborted === true || isFinalChunkFailure(chunkedError)) {
           if (sessionRef.current?.key === key) {
             sessionRef.current = null;
           }
@@ -162,7 +172,7 @@ export function useChunkedUpload({
               logger.warn({
                 component: 'files',
                 action: 'chunked-upload-abort-failed',
-                message: 'Deleting an aborted upload session failed; the server TTL will free it',
+                message: 'Deleting an upload session failed; the server TTL will free it',
                 details: { uploadId: abortedId },
               });
             });

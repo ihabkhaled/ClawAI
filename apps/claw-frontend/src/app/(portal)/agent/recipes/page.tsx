@@ -1,7 +1,6 @@
 'use client';
 
 import { ChefHat, ToggleLeft, ToggleRight, Trash2 } from 'lucide-react';
-import Link from 'next/link';
 import type { ReactElement } from 'react';
 
 import { EmptyState } from '@/components/common/empty-state';
@@ -59,12 +58,7 @@ export default function AgentRecipesPage(): ReactElement {
                   <ToggleLeft className="text-muted-foreground size-4" />
                 )}
                 <div className="flex flex-1 flex-col gap-1 truncate">
-                  <Link
-                    href={`/agent/recipes/${r.id}`}
-                    className="text-sm font-semibold hover:underline"
-                  >
-                    {r.name}
-                  </Link>
+                  <span className="text-sm font-semibold">{r.name}</span>
                   {r.description !== null && (
                     <p className="text-muted-foreground truncate text-xs">{r.description}</p>
                   )}

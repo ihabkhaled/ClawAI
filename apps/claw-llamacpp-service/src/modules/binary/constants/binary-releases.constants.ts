@@ -1,89 +1,36 @@
 import { type BinaryReleaseInfo } from '../types/binary.types';
 
-// Static fallback used when api.github.com is unreachable from the container.
-// Bumped to b9095 (live-tested 2026-05-09) — the b4123 assets used a `-cpu` /
-// `-cuda-cu12.2.0` suffix that newer llama.cpp releases dropped. Update both
-// this constant AND the BINARY_RELEASES URLs together when bumping versions;
-// the dynamic resolver in BinaryInstallerManager picks the right asset by
-// PLATFORM_ASSET_PATTERNS regex when GitHub IS reachable.
+// The ONE release this service installs (ADR-263). Every BINARY_RELEASES entry pins the SHA-256 that GitHub
+// publishes for its asset (`gh api repos/ggml-org/llama.cpp/releases/tags/<tag> --jq '.assets[]|{name,digest}'`;
+// llama.cpp ships no SHA256SUMS). To bump: change this tag AND every archiveUrl AND every archiveSha256 together,
+// from that API; binary-resolver.spec.ts holds the digest table and fails on a mismatch.
 export const PINNED_LLAMACPP_VERSION = 'b9095';
 
-/**
- * GitHub API endpoint for the latest llama.cpp release.
- * Used by BinaryInstallerManager to dynamically resolve the newest binary,
- * since pinning a specific release tag breaks every time upstream renames.
- */
-export const LATEST_LLAMACPP_RELEASE_API_URL =
-  'https://api.github.com/repos/ggml-org/llama.cpp/releases/latest';
-
-/**
- * Per-platform asset name patterns used to pick the right archive from the
- * GitHub release's `assets[].name` list. Matched in priority order.
- * Newer llama.cpp drops the "-cpu" suffix on Linux ubuntu-x64 builds.
- */
-export const PLATFORM_ASSET_PATTERNS: Readonly<Record<string, RegExp[]>> = Object.freeze({
-  'linux-x64-cpu': [/^llama-.*-bin-ubuntu-x64\.tar\.gz$/, /^llama-.*-bin-ubuntu-cpu-x64\.tar\.gz$/],
-  'linux-x64-vulkan': [/^llama-.*-bin-ubuntu-vulkan-x64\.tar\.gz$/],
-  // Upstream stopped publishing Linux CUDA prebuilts in mid-2024 (CUDA
-  // toolchain matrix got too painful — they shifted to source builds or
-  // SYCL/Vulkan). On NVIDIA hosts we fall back to the Vulkan binary,
-  // which uses NVIDIA's Vulkan ICD via nvidia-container-toolkit (requires
-  // NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics). CPU is the
-  // last-resort if even Vulkan isn't published in a given release.
-  'linux-x64-cuda12': [
-    /^llama-.*-bin-ubuntu-cuda.*x64\.tar\.gz$/,
-    /^llama-.*-bin-ubuntu-vulkan-x64\.tar\.gz$/,
-    /^llama-.*-bin-ubuntu-x64\.tar\.gz$/,
-  ],
-  'linux-x64-rocm': [
-    /^llama-.*-bin-ubuntu-rocm.*x64\.tar\.gz$/,
-    /^llama-.*-bin-ubuntu-vulkan-x64\.tar\.gz$/,
-    /^llama-.*-bin-ubuntu-x64\.tar\.gz$/,
-  ],
-  'linux-arm64-cpu': [/^llama-.*-bin-ubuntu-arm64\.tar\.gz$/],
-  'linux-arm64-vulkan': [/^llama-.*-bin-ubuntu-vulkan-arm64\.tar\.gz$/],
-  'win-x64-cpu': [/^llama-.*-bin-win-cpu-x64\.zip$/],
-  'win-x64-cuda12': [
-    /^llama-.*-bin-win-cuda-12\..*-x64\.zip$/,
-    /^llama-.*-bin-win-cuda-cu12.*-x64\.zip$/,
-  ],
-  'win-x64-cuda13': [/^llama-.*-bin-win-cuda-13\..*-x64\.zip$/],
-  'win-x64-vulkan': [/^llama-.*-bin-win-vulkan-x64\.zip$/],
-  'darwin-arm64-metal': [/^llama-.*-bin-macos-arm64\.tar\.gz$/, /^llama-.*-bin-macos-arm64\.zip$/],
-  'darwin-x64-cpu': [/^llama-.*-bin-macos-x64\.tar\.gz$/, /^llama-.*-bin-macos-x64\.zip$/],
-});
-
-export const BINARY_RESOLVE_TIMEOUT_MS = 15_000;
-
-// Static fallback URLs used only when api.github.com is unreachable. URLs
-// pinned to PINNED_LLAMACPP_VERSION above. NOTE: newer llama.cpp releases
-// dropped the `-cpu` suffix on Linux/macOS x64 builds and renamed CUDA
-// archives from `cu12.2.0` to `12.4` / `13.1`. Keep this map's keys in sync
-// with PLATFORM_ASSET_PATTERNS — the dynamic resolver tries the regexes
-// first; this map is a last-resort offline fallback.
+// One entry per platform key `detectPlatform` can return. The key set is the platform list; the URL is pinned to
+// PINNED_LLAMACPP_VERSION. A missing, zero or malformed archiveSha256 makes the installer refuse the platform.
 export const BINARY_RELEASES: Readonly<Record<string, BinaryReleaseInfo>> = Object.freeze({
   'win-x64-cuda12': {
     archiveUrl:
       'https://github.com/ggml-org/llama.cpp/releases/download/b9095/llama-b9095-bin-win-cuda-12.4-x64.zip',
-    archiveSha256: '0000000000000000000000000000000000000000000000000000000000000000',
+    archiveSha256: '76b380ecc505a3786733a2d583eb1dfe930fa326809bd4829fa861d67ad47621',
     binaryName: 'llama-server.exe',
   },
   'win-x64-cuda13': {
     archiveUrl:
       'https://github.com/ggml-org/llama.cpp/releases/download/b9095/llama-b9095-bin-win-cuda-13.1-x64.zip',
-    archiveSha256: '0000000000000000000000000000000000000000000000000000000000000000',
+    archiveSha256: '1cab75adafa534c7ac8a4b4ec3777a149a52a496bacf5a240fc6740a51bb99fa',
     binaryName: 'llama-server.exe',
   },
   'win-x64-vulkan': {
     archiveUrl:
       'https://github.com/ggml-org/llama.cpp/releases/download/b9095/llama-b9095-bin-win-vulkan-x64.zip',
-    archiveSha256: '0000000000000000000000000000000000000000000000000000000000000000',
+    archiveSha256: '297209d9f17ac0c25cd146c8e0b11bdb77fc672512aba84045e20ab0d51c96a9',
     binaryName: 'llama-server.exe',
   },
   'win-x64-cpu': {
     archiveUrl:
       'https://github.com/ggml-org/llama.cpp/releases/download/b9095/llama-b9095-bin-win-cpu-x64.zip',
-    archiveSha256: '0000000000000000000000000000000000000000000000000000000000000000',
+    archiveSha256: 'af06a08fd6d62d7333437d186642ea3c0d7bc41ca168b48d14cc0fcf8f0cf4af',
     binaryName: 'llama-server.exe',
   },
   // No standalone Linux CUDA archive in b9095 — Linux CUDA users get the CPU
@@ -91,52 +38,63 @@ export const BINARY_RELEASES: Readonly<Record<string, BinaryReleaseInfo>> = Obje
   'linux-x64-cuda12': {
     archiveUrl:
       'https://github.com/ggml-org/llama.cpp/releases/download/b9095/llama-b9095-bin-ubuntu-x64.tar.gz',
-    archiveSha256: '0000000000000000000000000000000000000000000000000000000000000000',
+    archiveSha256: '167e12288da2dc4dcece7327010844edcfb18ee3a76eb45b2e232a04723865e6',
     binaryName: 'llama-server',
   },
   'linux-x64-vulkan': {
     archiveUrl:
       'https://github.com/ggml-org/llama.cpp/releases/download/b9095/llama-b9095-bin-ubuntu-vulkan-x64.tar.gz',
-    archiveSha256: '0000000000000000000000000000000000000000000000000000000000000000',
+    archiveSha256: '3ccb127c298abb2640911aac3e3d9221f197bbf6b7c1e0fedfb4a4dae1ab640b',
     binaryName: 'llama-server',
   },
   'linux-x64-rocm': {
     archiveUrl:
       'https://github.com/ggml-org/llama.cpp/releases/download/b9095/llama-b9095-bin-ubuntu-rocm-7.2-x64.tar.gz',
-    archiveSha256: '0000000000000000000000000000000000000000000000000000000000000000',
+    archiveSha256: 'c113fac42f91d9b35b6a0cc6652359517679d208de4c14bcc28c89b8700a606a',
     binaryName: 'llama-server',
   },
   'linux-x64-cpu': {
     archiveUrl:
       'https://github.com/ggml-org/llama.cpp/releases/download/b9095/llama-b9095-bin-ubuntu-x64.tar.gz',
-    archiveSha256: '0000000000000000000000000000000000000000000000000000000000000000',
+    archiveSha256: '167e12288da2dc4dcece7327010844edcfb18ee3a76eb45b2e232a04723865e6',
     binaryName: 'llama-server',
   },
   'linux-arm64-cpu': {
     archiveUrl:
       'https://github.com/ggml-org/llama.cpp/releases/download/b9095/llama-b9095-bin-ubuntu-arm64.tar.gz',
-    archiveSha256: '0000000000000000000000000000000000000000000000000000000000000000',
+    archiveSha256: '75d521555c5206dd5274953478ab794ea4b077c8a33a1626660ac9f40a3ea091',
     binaryName: 'llama-server',
   },
   'linux-arm64-vulkan': {
     archiveUrl:
       'https://github.com/ggml-org/llama.cpp/releases/download/b9095/llama-b9095-bin-ubuntu-vulkan-arm64.tar.gz',
-    archiveSha256: '0000000000000000000000000000000000000000000000000000000000000000',
+    archiveSha256: '2d87cb9ab9924460c700ddc1cbd4e0ea6acd27286acab8b03612e6d013ad5966',
     binaryName: 'llama-server',
   },
   'darwin-arm64-metal': {
     archiveUrl:
       'https://github.com/ggml-org/llama.cpp/releases/download/b9095/llama-b9095-bin-macos-arm64.tar.gz',
-    archiveSha256: '0000000000000000000000000000000000000000000000000000000000000000',
+    archiveSha256: '90fea82a8e712274adcdc90ceb6c993d959c1c49bbbb77b97584986c9e366bdd',
     binaryName: 'llama-server',
   },
   'darwin-x64-cpu': {
     archiveUrl:
       'https://github.com/ggml-org/llama.cpp/releases/download/b9095/llama-b9095-bin-macos-x64.tar.gz',
-    archiveSha256: '0000000000000000000000000000000000000000000000000000000000000000',
+    archiveSha256: 'a9e6c3967d2d0d96b5a72a4b5610b14945d8b8448e510a4b3d012a3c7284566f',
     binaryName: 'llama-server',
   },
 });
 
 export const BINARY_DOWNLOAD_TIMEOUT_MS = 30 * 60 * 1000;
+export const BINARY_DOWNLOAD_HEADERS_TIMEOUT_MS = 30_000;
+// The download and every redirect of it may only be on these hosts (GitHub's release CDN answers
+// github.com/.../releases/download/... with a 302 to release-assets.githubusercontent.com, checked 2026-12-03).
+export const BINARY_DOWNLOAD_ALLOWED_HOSTS: readonly string[] = Object.freeze([
+  'github.com',
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+]);
+export const BINARY_DOWNLOAD_MAX_REDIRECTS = 5;
+// Largest pinned b9095 asset is 218 MB (win-cuda-12.4); 512 MiB leaves room for a bump, not for a runaway body.
+export const BINARY_ARCHIVE_MAX_BYTES = 512 * 1024 * 1024;
 export const BINARY_REQUIRED_FREE_BYTES = 1_073_741_824n;

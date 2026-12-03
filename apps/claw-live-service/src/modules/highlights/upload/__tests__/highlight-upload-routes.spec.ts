@@ -1,6 +1,7 @@
-// `/highlights/uploads` over HTTP (ADR-254): the real controller, gate, error filter, route service,
-// check, token service and file adapter on a temp volume. Only the database, ffprobe, the policy and
-// the entitlements are fakes. The security cases of rule 69 are tested here through the real routes.
+// `/highlights/uploads` over HTTP (ADR-254, ADR-259): the real controller, gate, error filter, route service,
+// token service and file adapter on a temp volume, and the isolated worker's real check loop, check service
+// and clamd client against a fake clamd on a real socket. Only the database, ffprobe, the policy and the
+// entitlements are fakes. The security cases of rule 69 are tested here through the real routes.
 
 import { createHash } from 'node:crypto';
 import { readdir, readFile, stat } from 'node:fs/promises';
@@ -31,6 +32,17 @@ import {
 } from '../../media/utilities/highlight-probe-token.utility';
 import { HighlightAccessService } from '../../shared/services/highlight-access.service';
 import { HighlightKeyedQueueService } from '../../shared/services/highlight-keyed-queue.service';
+import { HighlightUploadCheckCopyAdapter } from '../../upload-check/adapters/highlight-upload-check-copy.adapter';
+import { HighlightUploadCheckFilesAdapter } from '../../upload-check/adapters/highlight-upload-check-files.adapter';
+import { HighlightClamdClient } from '../../upload-check/clients/highlight-clamd.client';
+import { HighlightUploadCheckLoopService } from '../../upload-check/services/highlight-upload-check-loop.service';
+import { HighlightUploadCheckService } from '../../upload-check/services/highlight-upload-check.service';
+import {
+  type FakeClamd,
+  fakeVirusMarker,
+  startFakeClamd,
+} from '../../upload-check/__tests__/support/fake-clamd';
+import { FakeUploadCheckRepository } from '../../upload-check/__tests__/support/fake-upload-check-repository';
 import { HighlightUploadFilesAdapter } from '../adapters/highlight-upload-files.adapter';
 import {
   HIGHLIGHT_UPLOAD_CHUNK_BODY_LIMIT,
@@ -42,11 +54,15 @@ import { HighlightUploadController } from '../controllers/highlight-upload.contr
 import { HighlightUploadRepository } from '../repositories/highlight-upload.repository';
 import { HighlightUploadRouteService } from '../services/highlight-upload-route.service';
 import { HighlightUploadTokenService } from '../services/highlight-upload-token.service';
-import { HighlightUploadValidatorService } from '../services/highlight-upload-validator.service';
 import { createUploadRoot, FakeUploadRepository } from './support/highlight-upload-world';
 
 const SECRET = 'j'.repeat(40);
-vi.mock('../../../../app/config/app.config', () => ({ AppConfig: { jwtSecret: () => SECRET } }));
+vi.mock('../../../../app/config/app.config', () => ({
+  AppConfig: {
+    jwtSecret: () => SECRET,
+    get: () => ({ LIVE_ROLE: 'all', NODE_ENV: 'test', HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP: false }),
+  },
+}));
 
 class HeaderUserGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
@@ -107,14 +123,31 @@ const tool = {
 
 let world: Awaited<ReturnType<typeof createUploadRoot>>;
 let repository: FakeUploadRepository;
-let routes: HighlightUploadRouteService;
+let clamd: FakeClamd;
+let checkRepository: FakeUploadCheckRepository;
+let loop: HighlightUploadCheckLoopService;
 let app: INestApplication;
 let base = '';
 
 beforeEach(async () => {
   world = await createUploadRoot();
   repository = new FakeUploadRepository();
+  clamd = await startFakeClamd();
+  checkRepository = new FakeUploadCheckRepository(repository.rows);
+  loop = new HighlightUploadCheckLoopService(
+    checkRepository as never,
+    new HighlightUploadCheckService(
+      world.root,
+      new HighlightUploadCheckFilesAdapter(),
+      new HighlightClamdClient({ host: '127.0.0.1', port: clamd.port }),
+      tool as never,
+      new HighlightUploadCheckCopyAdapter(),
+    ),
+    new HighlightUploadCheckCopyAdapter(),
+    world.root,
+  );
   probed = info;
+  tool.probeFile.mockClear();
   config.maxUploadBytes = 64 * MIB;
   config.fileSourceEnabled = undefined;
   config.killSwitch = false;
@@ -123,7 +156,6 @@ beforeEach(async () => {
     providers: [
       HighlightUploadRouteService,
       HighlightUploadTokenService,
-      HighlightUploadValidatorService,
       HighlightUploadFilesAdapter,
       HighlightKeyedQueueService,
       HighlightAccessService,
@@ -143,13 +175,20 @@ beforeEach(async () => {
   app.setGlobalPrefix('api/v1');
   await app.listen(0, '127.0.0.1');
   base = `${await app.getUrl()}/api/v1/highlights/uploads`;
-  routes = testing.get(HighlightUploadRouteService);
 });
 
 afterEach(async () => {
   await app.close();
+  await clamd.close();
   await world.remove();
 });
+
+/** The isolated worker: claims queued checks one at a time until none is due. */
+async function worker(): Promise<void> {
+  while (await loop.tick()) {
+    // each pass is one check
+  }
+}
 
 type Answer<TBody = Record<string, unknown>> = { status: number; body: TBody };
 
@@ -171,9 +210,12 @@ async function call<TBody = Record<string, unknown>>(
   return { status: response.status, body: (text === '' ? {} : JSON.parse(text)) as TBody };
 }
 
-/** A file of `size` bytes with a recognizable content. */
+/** A file of `size` bytes with a recognizable content and a real MP4 signature (`ftyp` at byte 4). */
 function content(size: number): Buffer {
-  return Buffer.alloc(size, 'v');
+  const data = Buffer.alloc(size, 'v');
+  if (size >= 12)
+    Buffer.from([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]).copy(data);
+  return data;
 }
 
 async function create(
@@ -204,7 +246,7 @@ async function upload(size = MIB, user = 'alice'): Promise<HighlightUploadView> 
   expect(made.status).toBe(201);
   await sendAll(made.body.id, content(size), user);
   expect((await call('POST', `/${made.body.id}/complete`, { user })).status).toBe(202);
-  await routes.idle();
+  await worker();
   return (await call<HighlightUploadView>('GET', `/${made.body.id}`, { user })).body;
 }
 
@@ -236,7 +278,11 @@ describe('a good upload', () => {
     const done = await call<HighlightUploadView>('POST', `/${made.body.id}/complete`);
     expect(done.status).toBe(202);
     expect(done.body.status).toBe(HighlightUploadStatus.VALIDATING);
-    await routes.idle();
+    // The API only queued the check: no tool ran on the bytes here, and the file is sealed as source.bin.
+    expect(tool.probeFile).not.toHaveBeenCalled();
+    expect(await readdir(join(world.root, 'uploads', made.body.id))).toEqual(['source.bin']);
+    await worker();
+    expect(tool.probeFile).toHaveBeenCalledTimes(1);
     const ready = (await call<HighlightUploadView>('GET', `/${made.body.id}`)).body;
     expect(ready.status).toBe(HighlightUploadStatus.READY);
     const source = ready.source;
@@ -489,7 +535,7 @@ describe('chunks', () => {
     expect([first.status, replay.status]).toEqual([200, 200]);
     expect(replay.body.receivedChunks).toEqual([0]);
     expect((await call('POST', `/${made.id}/complete`)).status).toBe(202);
-    await routes.idle();
+    await worker();
     const stored = await readFile(join(world.root, 'uploads', made.id, 'source.bin'));
     expect(stored.equals(body)).toBe(true);
   });
@@ -603,40 +649,112 @@ describe('the check on complete', () => {
     expect(JSON.stringify(refused)).not.toContain('secret');
   });
 
-  it('answers capacity, not a lost upload, when too many checks run at once', async () => {
-    const gates: Array<() => void> = [];
-    tool.probeFile.mockImplementation(
-      (path: string) =>
-        new Promise((resolve) => {
-          gates.push(
-            () => void stat(path).then((s) => resolve({ ...info, bytes: BigInt(s.size) })),
-          );
-        }),
+  it('keeps a queued check VALIDATING with its limits stored, until the worker claims it', async () => {
+    const made = (await create(MIB)).body;
+    await sendAll(made.id, content(MIB));
+    expect((await call('POST', `/${made.id}/complete`)).status).toBe(202);
+    const seen = await call<HighlightUploadView>('GET', `/${made.id}`);
+    expect(seen.body.status).toBe(HighlightUploadStatus.VALIDATING);
+    expect(seen.body.source).toBeNull();
+    expect(repository.rows.get(made.id)).toMatchObject({
+      status: DbStatus.VALIDATING,
+      checkMaxSeconds: 1800,
+      checkMaxHeight: 1080,
+      checkMaxBytes: BigInt(64 * MIB),
+      scannedAt: null,
+    });
+    // Chunks are closed once the check is queued, and a second complete only repeats the view.
+    expect((await call('POST', `/${made.id}/chunks/0`, { body: content(MIB) })).status).toBe(409);
+    const again = await call<HighlightUploadView>('POST', `/${made.id}/complete`);
+    expect(again.body.status).toBe(HighlightUploadStatus.VALIDATING);
+    expect(checkRepository.writes).toEqual([]);
+    await worker();
+    expect((await call<HighlightUploadView>('GET', `/${made.id}`)).body.status).toBe(
+      HighlightUploadStatus.READY,
     );
-    const ids: string[] = [];
-    for (const user of ['u1', 'u2', 'u3']) {
-      const made = (await create(MIB, user)).body;
-      await sendAll(made.id, content(MIB), user);
-      ids.push(made.id);
+    expect(repository.rows.get(made.id)?.scannedAt).toBeInstanceOf(Date);
+  });
+
+  it('refuses a file that is not an MP4, MOV, WebM or Matroska by its first bytes, before any scan or probe', async () => {
+    const made = (await create(MIB)).body;
+    await sendAll(made.id, Buffer.alloc(MIB, 'v'));
+    await call('POST', `/${made.id}/complete`);
+    await worker();
+    const seen = (await call<HighlightUploadView>('GET', `/${made.id}`)).body;
+    expect(seen.status).toBe(HighlightUploadStatus.REJECTED);
+    expect(seen.errorCode).toBe(HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED);
+    expect(clamd.connections).toBe(0);
+    expect(tool.probeFile).not.toHaveBeenCalled();
+    expect(await folders()).toEqual([]);
+  });
+});
+
+describe('the safety scan', () => {
+  it('refuses an infected file with a plain code, never names the signature, and deletes the file', async () => {
+    const size = MIB;
+    const data = content(size);
+    fakeVirusMarker().copy(data, 4096);
+    const made = (await create(size)).body;
+    await sendAll(made.id, data);
+    await call('POST', `/${made.id}/complete`);
+    await worker();
+    const poll = await call<HighlightUploadView>('GET', `/${made.id}`);
+    expect(poll.body.status).toBe(HighlightUploadStatus.REJECTED);
+    expect(poll.body.errorCode).toBe(HighlightErrorCode.HIGHLIGHT_UPLOAD_INFECTED);
+    expect(poll.body.source).toBeNull();
+    expect(JSON.stringify(poll.body).toLowerCase()).not.toContain('marker');
+    expect(tool.probeFile).not.toHaveBeenCalled();
+    expect(await folders()).toEqual([]);
+    expect(repository.rows.get(made.id)?.scannedAt).toBeNull();
+  });
+
+  it('never hands a token for a READY row the scan did not clear', async () => {
+    const ready = await upload();
+    expect(ready.source?.probeToken).toBeTruthy();
+    const row = repository.rows.get(ready.id);
+    if (row) row.scannedAt = null;
+    const again = (await call<HighlightUploadView>('GET', `/${ready.id}`)).body;
+    expect(again.source).toBeNull();
+  });
+
+  it('says the check is still running while a scanner is down, and never accepts the file unscanned', async () => {
+    await clamd.close();
+    const made = (await create(MIB)).body;
+    await sendAll(made.id, content(MIB));
+    await call('POST', `/${made.id}/complete`);
+    await worker();
+    const seen = (await call<HighlightUploadView>('GET', `/${made.id}`)).body;
+    expect(seen.status).toBe(HighlightUploadStatus.VALIDATING);
+    expect(seen.source).toBeNull();
+    expect(tool.probeFile).not.toHaveBeenCalled();
+    expect(repository.rows.get(made.id)?.checkRetryAt).toBeInstanceOf(Date);
+  });
+
+  it('a user cannot finish the check themselves: no route moves a row to READY', async () => {
+    const made = (await create(MIB)).body;
+    for (const [method, path] of [
+      ['PUT', `/${made.id}`],
+      ['PATCH', `/${made.id}`],
+      ['POST', `/${made.id}/ready`],
+      ['POST', `/${made.id}/check`],
+      ['POST', `/${made.id}/scan`],
+    ] as const) {
+      expect([
+        method,
+        path,
+        (await call(method, path, { json: { status: 'READY' } })).status,
+      ]).toEqual([method, path, 404]);
     }
-    expect((await call('POST', `/${ids[0]}/complete`, { user: 'u1' })).status).toBe(202);
-    expect((await call('POST', `/${ids[1]}/complete`, { user: 'u2' })).status).toBe(202);
-    const third = await call('POST', `/${ids[2]}/complete`, { user: 'u3' });
-    expect([third.status, third.body.message]).toEqual([
-      503,
-      HighlightErrorCode.HIGHLIGHT_CAPACITY,
-    ]);
-    // Still receiving: it can complete again later.
-    expect((await call<HighlightUploadView>('GET', `/${ids[2]}`, { user: 'u3' })).body.status).toBe(
-      HighlightUploadStatus.UPLOADING,
-    );
-    await vi.waitFor(() => expect(gates).toHaveLength(2));
-    for (const open of gates) open();
-    await routes.idle();
-    tool.probeFile.mockImplementation(async (path: string) => ({
-      ...info,
-      bytes: BigInt((await stat(path)).size),
-    }));
+    expect(repository.rows.get(made.id)?.status).toBe(DbStatus.UPLOADING);
+  });
+
+  it("another user's complete cannot queue or read someone else's check", async () => {
+    const made = (await create(MIB)).body;
+    await sendAll(made.id, content(MIB));
+    expect((await call('POST', `/${made.id}/complete`, { user: 'bob' })).status).toBe(404);
+    expect(repository.rows.get(made.id)?.status).toBe(DbStatus.UPLOADING);
+    expect((await call('POST', `/${made.id}/complete`)).status).toBe(202);
+    expect((await call('GET', `/${made.id}`, { user: 'bob' })).status).toBe(404);
   });
 });
 

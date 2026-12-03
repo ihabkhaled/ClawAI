@@ -22,6 +22,7 @@ import { TranscriptionReadManager } from '../transcription-read.manager';
 import { VideoMediaManager } from '../video-media.manager';
 import { VideoPlanLimitManager } from '../video-plan-limit.manager';
 import { FileMediaMetricsService } from '../../../metrics/services/file-media-metrics.service';
+import { FileSecurityManager } from '../file-security.manager';
 import { FilesRepository } from '../../repositories/files.repository';
 import { TranscriptionCapabilityClient } from '../../clients/transcription-capability.client';
 import { FilesController } from '../../controllers/files.controller';
@@ -142,6 +143,11 @@ const buildHarness = async (
       TranscriptionReadManager,
       TranscriptionReadService,
       FileMediaMetricsService,
+      // ADR-262: the scan itself is proved in every-byte-path-scanned.spec.ts; here the bytes are clean.
+      {
+        provide: FileSecurityManager,
+        useValue: { assertClean: vi.fn().mockResolvedValue(undefined) },
+      },
       { provide: FilesRepository, useValue: {} },
       { provide: RabbitMQService, useValue: { publish: vi.fn(), subscribe: vi.fn() } },
       { provide: TranscriptionCapabilityClient, useValue: capability },

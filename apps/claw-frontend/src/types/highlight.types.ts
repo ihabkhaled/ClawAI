@@ -15,6 +15,7 @@ import type {
   HighlightVisibility,
   HighlightYoutubeAccountView,
   HighlightYoutubeAvailability,
+  HighlightYoutubeVideoView,
   Locale,
 } from '@claw/shared-types';
 import type { ReactNode } from 'react';
@@ -127,6 +128,22 @@ export type UseYoutubeAccountsResult = {
   retry: () => void;
 };
 
+/** The wizard's "pick one of my YouTube videos" (ADR-260): the channel's own uploads, by page. */
+export type UseHighlightOwnVideoPickerResult = {
+  isOpen: boolean;
+  toggle: () => void;
+  videos: HighlightYoutubeVideoView[];
+  isLoading: boolean;
+  /** A translated sentence, or null when nothing failed. */
+  errorMessage: string | null;
+  hasMore: boolean;
+  isLoadingMore: boolean;
+  loadMore: () => void;
+  retry: () => void;
+  /** Fills the link field with the video's address and runs the normal link check. */
+  pick: (videoId: string) => void;
+};
+
 export type UseYoutubeConnectionResult = UseYoutubeAccountsResult & {
   t: TranslateFunction;
   locale: string;
@@ -175,6 +192,8 @@ export type UseHighlightSourceStepResult = {
   /** The link check failed because the video site blocks our server or was too slow. */
   canUploadInstead: boolean;
   uploadInstead: () => void;
+  /** Puts one of the user's own YouTube videos in the link field and checks it (ADR-260). */
+  pickVideo: (watchUrl: string) => void;
 };
 
 export type UseHighlightModelEligibilityResult = {

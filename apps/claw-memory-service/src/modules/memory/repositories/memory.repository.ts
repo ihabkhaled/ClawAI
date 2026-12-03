@@ -165,6 +165,15 @@ export class MemoryRepository {
     return existing !== null;
   }
 
+  /** Whether this user already has a memory whose content is exactly `content` (any type, scope or state). */
+  async existsByExactContent(userId: string, content: string): Promise<boolean> {
+    const existing = await this.prisma.memoryRecord.findFirst({
+      where: { userId, content },
+      select: { id: true },
+    });
+    return existing !== null;
+  }
+
   async findExpired(now: Date, limit: number): Promise<MemoryRecord[]> {
     return this.prisma.memoryRecord.findMany({
       where: { expiresAt: { lt: now }, isEnabled: true },

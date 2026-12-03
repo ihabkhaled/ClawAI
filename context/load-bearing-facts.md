@@ -49,7 +49,10 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   through the worker gateway in the API role. A new worker query needs its grant in
   `highlight-worker-grants.constants.ts`; a new worker provider goes into `highlight-worker-pipeline.module.ts`.
   **It is never on `claw-network`:** production puts it on two internal networks only, reaching `live-service`,
-  `highlight-db-relay` (to `pg-live`) and `highlight-egress` (public web only). A new outbound call from the worker
+  `highlight-db-relay` (to `pg-live`), `highlight-egress` (public web only) and the upload scanner `highlight-clamav`
+  (clamd's TCP port only; an uploaded video is scanned there BEFORE ffprobe, ADR-259; a scanner with no verdict means
+  retry then refuse, never accept unscanned; ClamAV answers "OK" for a file over its limit unless `AlertExceedsMax yes`, and
+  scans at most 2,147,483,645 bytes). A new outbound call from the worker
   goes through `EGRESS_UPSTREAM`; a plain `fetch` works in development and fails in production. Never add anything
   to a `claw-highlight-*` network (`tools/__tests__/highlight-worker-network.test.mjs`). Development is not isolated.
 - **Highlight Studio money and limits:** every priced call reserves against the job's approved maximum (a database
@@ -65,7 +68,8 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   billed pick is checked and counted by chat at CHARGE (live adds nothing or it counts twice), a Free pick is held, settled
   and released by live through auth's reserve, finalize and release (one `highlight_token_holds` row per attempt id,
   written before each non-idempotent auth call). An empty window pauses with `TOKENS`, blocks a new job and a resume
-  (409 `HIGHLIGHT_DAILY_TOKENS_EXHAUSTED`); hidden thinking is never billed
+  (409 `HIGHLIGHT_DAILY_TOKENS_EXHAUSTED`); hidden thinking is never billed; the billed picks of one user run one at a
+  time under a Redis turn (`highlight:pick-lease:<userId>`, 12 min TTL), so two jobs cannot pass the same last room
   ([ADR-257](../docs/13-adr/adr-257-highlight-jobs-use-the-daily-token-allowance.md)).
 - **Live & Videos reads every platform but Discord through yt-dlp on the server** (live → shared `SERVER_PULL`,
   recorded → private `RECORDED`, one-click summary → `SUMMARY:<userId>` billed by processed video seconds, never wall
@@ -99,3 +103,8 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   binaries ignore the `[[allowlists]]` blocks of `.gitleaks.toml` (CI pins 8.30.1), and a scan of the directory walks
   node_modules and nested worktrees. `npm run security:check` scans only the files git knows and marks an old gitleaks
   SKIPPED, never PASS ([rules/69](../rules/69-security-pass-on-every-change.md)).
+- **Every byte a user hands us is scanned before it is used, on every route, not only /files/upload.** Multipart, raw chunks,
+  base64 or NDJSON fields, archive entries, bytes fetched from a link and bytes relayed to Drive or a provider need the
+  filename, magic-byte, archive-bomb and ClamAV verdict first; an unsure scanner refuses. A new entry point fails
+  `tools/__tests__/upload-entry-points-scanned.test.mjs` until it is listed with its scan site; the table is
+  [upload-entry-points.md](upload-entry-points.md) ([rules/73](../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md)).

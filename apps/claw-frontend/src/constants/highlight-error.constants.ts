@@ -45,6 +45,10 @@ export const HIGHLIGHT_ERROR_MESSAGES: Readonly<Record<HighlightErrorCode, Highl
     [HighlightErrorCode.HIGHLIGHT_FILE_SOURCE_DISABLED]: HighlightErrorMessage.FILE_SOURCE_DISABLED,
     [HighlightErrorCode.HIGHLIGHT_UPLOAD_CHUNK_INVALID]: HighlightErrorMessage.UPLOAD_FAILED,
     [HighlightErrorCode.HIGHLIGHT_UPLOAD_INCOMPLETE]: HighlightErrorMessage.UPLOAD_FAILED,
+    [HighlightErrorCode.HIGHLIGHT_UPLOAD_INFECTED]: HighlightErrorMessage.UPLOAD_INFECTED,
+    [HighlightErrorCode.HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE]:
+      HighlightErrorMessage.UPLOAD_SCAN_UNAVAILABLE,
+    [HighlightErrorCode.HIGHLIGHT_SOURCE_SCAN_LIMIT]: HighlightErrorMessage.SOURCE_SCAN_LIMIT,
     [HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED]: HighlightErrorMessage.SOURCE_UNSUPPORTED,
     [HighlightErrorCode.HIGHLIGHT_SOURCE_IS_LIVE]: HighlightErrorMessage.SOURCE_NOT_FINISHED,
     [HighlightErrorCode.HIGHLIGHT_SOURCE_UPCOMING]: HighlightErrorMessage.SOURCE_NOT_FINISHED,
@@ -92,6 +96,8 @@ export const HIGHLIGHT_ERROR_MESSAGES: Readonly<Record<HighlightErrorCode, Highl
       HighlightErrorMessage.YOUTUBE_SOURCE_FORBIDDEN,
     [HighlightErrorCode.HIGHLIGHT_YOUTUBE_SOURCE_NOT_OWNED]:
       HighlightErrorMessage.YOUTUBE_SOURCE_NOT_OWNED,
+    [HighlightErrorCode.HIGHLIGHT_YOUTUBE_OWNERSHIP_UNVERIFIED]:
+      HighlightErrorMessage.YOUTUBE_OWNERSHIP_UNVERIFIED,
     [HighlightErrorCode.HIGHLIGHT_YOUTUBE_ACCOUNT_NOT_FOUND]:
       HighlightErrorMessage.YOUTUBE_RECONNECT,
     [HighlightErrorCode.HIGHLIGHT_YOUTUBE_REAUTH_REQUIRED]: HighlightErrorMessage.YOUTUBE_RECONNECT,

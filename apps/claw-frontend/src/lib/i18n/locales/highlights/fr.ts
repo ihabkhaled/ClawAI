@@ -122,7 +122,7 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     limitSize: 'Fichiers jusqu’à {size}.',
     selected: 'Fichier choisi :',
     starting: 'Préparation de la réception de votre vidéo…',
-    checking: 'Vérification de votre vidéo…',
+    checking: 'Vérification de la sécurité du fichier…',
     cancel: 'Annuler le téléversement',
     retry: 'Réessayer',
     another: 'Choisir un autre fichier',
@@ -421,7 +421,7 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     upload: 'Envoyer sur YouTube',
     uploadAll: 'Tout envoyer sur YouTube',
     connectOwnChannel:
-      'Connectez votre chaîne YouTube pour envoyer les clips de vos propres vidéos.',
+      'Connectez votre chaîne YouTube pour envoyer les extraits de vos propres vidéos.',
     dialogTitle: 'Envoyer cet extrait sur YouTube',
     dialogAllTitle: 'Envoyer tous les extraits prêts sur YouTube',
     aspectLabel: 'Format à envoyer',
@@ -462,6 +462,15 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     downloadScopeGranted:
       'Autorisation supplémentaire facultative accordée : téléchargement de vos vidéos YouTube publiques (pas encore utilisée).',
     noAccounts: 'Aucune chaîne connectée.',
+    pickerOpen: 'Choisir l’une de mes vidéos YouTube',
+    pickerTitle: 'Vos vidéos YouTube',
+    pickerLoading: 'Chargement de vos vidéos…',
+    pickerEmpty: 'Aucune vidéo n’a été trouvée sur votre chaîne.',
+    pickerError: 'Vos vidéos n’ont pas pu être chargées pour le moment. Réessayez.',
+    pickerMore: 'Charger plus',
+    pickerStudio: 'Ouvrir dans YouTube Studio',
+    pickerStudioHint:
+      'Si YouTube empêche notre serveur de lire une vidéo, ouvrez-la dans YouTube Studio, téléchargez l’original et utilisez l’onglet de téléversement.',
     callbackTitle: 'Connexion YouTube',
     callbackWorking: 'Connexion de votre chaîne…',
     callbackConnected: 'Connecté à {channel}.',
@@ -486,6 +495,9 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     notMeasured: 'Non mesuré',
     youtubeInserts: 'Envois YouTube aujourd’hui',
     providerCost: 'Coût des modèles de la plateforme aujourd’hui',
+    tabOverview: 'Aperçu et réglages',
+    tabJobs: 'Traitements',
+    pageNumber: 'Page n° {page}',
     jobsTitle: 'Tous les traitements',
     jobsEmpty: 'Aucun traitement pour l’instant.',
     columnUser: 'Utilisateur',
@@ -632,7 +644,9 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     youtubeUnavailable: 'L’envoi vers YouTube est indisponible pour le moment.',
     youtubeSourceForbidden: 'Les extraits d’une vidéo YouTube ne sont jamais envoyés.',
     youtubeSourceNotOwned:
-      'Cette vidéo n’est pas sur la chaîne YouTube que vous avez connectée : ses clips ne peuvent pas y être envoyés.',
+      'Cette vidéo n’est pas sur la chaîne YouTube que vous avez connectée : ses extraits ne peuvent pas y être envoyés.',
+    youtubeOwnershipUnverified:
+      'Nous n’avons pas pu confirmer que cette vidéo se trouve sur votre chaîne YouTube connectée. Réessayez dans quelques minutes.',
     youtubeReconnect: 'Reconnectez votre chaîne YouTube et autorisez l’envoi.',
     youtubeConnectFailed: 'La connexion YouTube n’a pas abouti. Recommencez.',
     youtubeNoChannel: 'Ce compte Google n’a pas de chaîne YouTube.',
@@ -648,5 +662,10 @@ export const highlightsFr: HighlightsLocaleTranslation = {
       'Démarrer depuis un fichier téléversé est désactivé pour le moment. Utilisez un lien vidéo.',
     dailyUploadLimit: 'Vous avez téléversé trop de vidéos aujourd’hui. Réessayez demain.',
     uploadFailed: 'Le téléversement n’a pas pu être envoyé. Réessayez.',
+    sourceScanLimit:
+      'Cette vidéo est trop volumineuse pour l’analyse de sécurité. Essayez une version plus courte ou de moindre qualité, ou importez le fichier à la place.',
+    uploadInfected: 'Ce fichier a été bloqué car il n’a pas passé l’analyse de sécurité.',
+    uploadScanUnavailable:
+      'Nous n’avons pas pu analyser le fichier pour le moment. Veuillez réessayer dans quelques minutes.',
   },
 };

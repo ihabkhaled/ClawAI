@@ -1,9 +1,13 @@
 import { CheckCircle, XCircle } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { WORKSPACE_ACTION_TYPE_LABEL } from '@/constants/workspace-action.constants';
+import {
+  WORKSPACE_ACTION_TYPE_LABEL,
+  WORKSPACE_UPLOAD_ACTION_TYPES,
+} from '@/constants/workspace-action.constants';
 import { WorkspaceActionStatus } from '@/enums/workspace-action-status.enum';
 import type { WorkspaceActionRowProps } from '@/types/component.types';
+import { localizeUploadErrorText } from '@/utilities/file-upload-error.utility';
 import { formatPayloadPreview } from '@/utilities/workspace-action-payload.utility';
 
 import { WorkspaceActionStatusBadge } from './workspace-action-status-badge';
@@ -40,7 +44,13 @@ export function WorkspaceActionRow({
           </details>
         ) : null}
         {action.errorMessage !== null ? (
-          <p className="text-destructive mt-1 text-xs">{action.errorMessage}</p>
+          <p className="text-destructive mt-1 text-xs">
+            {localizeUploadErrorText(
+              action.errorMessage,
+              t,
+              WORKSPACE_UPLOAD_ACTION_TYPES.has(action.actionType),
+            )}
+          </p>
         ) : null}
         {action.rejectionReason !== null ? (
           <p className="text-muted-foreground mt-1 text-xs">

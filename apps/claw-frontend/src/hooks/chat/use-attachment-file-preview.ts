@@ -25,6 +25,8 @@ export function useAttachmentFilePreview(
   const { blobUrl, blob, isLoading, error, load } = useAuthenticatedFileBlob(
     `/api/v1/files/download/${fileId}`,
     false,
+    // "View" opens the blob in a tab on our origin: an SVG or HTML file must never keep its own type.
+    true,
   );
   const [previewText, setPreviewText] = useState<string | null>(null);
   const [isPreviewTruncated, setIsPreviewTruncated] = useState(false);

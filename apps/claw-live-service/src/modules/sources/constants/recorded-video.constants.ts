@@ -38,8 +38,22 @@ export const YTDLP_LIVE_EXTRACTOR_PATTERN = /live/iu;
  * The worker's download: smallest video that still gives a readable frame plus the audio (vision
  * modes), or the audio alone (AUDIO). Bounded by size; the file lands in the run's temp dir.
  */
-export const YTDLP_RECORDED_VISION_FORMAT = 'b[height<=480]/bv*[height<=480]+ba/wv*+ba/b/ba';
-export const YTDLP_RECORDED_AUDIO_FORMAT = 'ba/b[height<=480]/wv*+ba/b';
+export const YTDLP_RECORDED_VISION_FORMAT = 'b[height<=480]/b/ba';
+export const YTDLP_RECORDED_AUDIO_FORMAT = 'ba/b[height<=480]/b';
+/**
+ * No selector above has a `+`, and no `--merge-output-format` is given: yt-dlp never joins two streams with its own
+ * ffmpeg BEFORE the safety scan (this runs in the container that holds the platform's secrets). A site that only
+ * offers separate streams gives audio only.
+ */
+/**
+ * The most a recording may be: what file-service's STREAM scan takes (`FILE_SCAN_STREAM_MAX_BYTES`, 1,600,000,000,
+ * ADR-262 addendum). yt-dlp skips a larger one instead of downloading it to be refused. 1500M is 1,572,864,000 bytes,
+ * under that cap; tools/__tests__/upload-scan-cap-agree.test.mjs keeps the two in step (it was 14M, under the 15 MB of the
+ * base64 route, until the stream route existed).
+ */
+export const YTDLP_RECORDED_MAX_FILESIZE = '1500M';
+/** What yt-dlp says when it skipped the file for `--max-filesize` (it exits 0 with no file). */
+export const YTDLP_RECORDED_TOO_LARGE_MARK = 'larger than max-filesize';
 export const YTDLP_RECORDED_DOWNLOAD_ARGS: readonly string[] = [
   '--no-config',
   '--js-runtimes',
@@ -56,9 +70,7 @@ export const YTDLP_RECORDED_DOWNLOAD_ARGS: readonly string[] = [
   '--cache-dir',
   '/tmp/yt-dlp-cache',
   '--max-filesize',
-  '1500M',
-  '--merge-output-format',
-  'mkv',
+  YTDLP_RECORDED_MAX_FILESIZE,
   '--print',
   'after_move:filepath',
 ];

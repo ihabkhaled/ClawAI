@@ -31,6 +31,7 @@ import {
   HIGHLIGHT_EVENT_PORT,
   HIGHLIGHT_MODEL_GATEWAY_PORT,
   HIGHLIGHT_POLICY_PORT,
+  HIGHLIGHT_SOURCE_SCAN_PORT,
 } from '../../contracts/constants/highlight-tokens.constants';
 import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
 import { HIGHLIGHT_CLIP_STORE_ROOT } from '../../delivery/constants/highlight-delivery.constants';
@@ -39,6 +40,7 @@ import {
   HIGHLIGHT_HEARTBEAT_FILE_PATH,
 } from '../../engine/constants/highlight-engine-runtime.constants';
 import { HighlightsModule } from '../../highlights.module';
+import { hashingScanner } from '../../media/__tests__/support/hashing-scanner';
 import { HighlightFinishedPublisherService } from '../../jobs/services/highlight-finished-publisher.service';
 import { HIGHLIGHT_MEDIA_ROOT } from '../../media/constants/highlight-media.constants';
 import { HighlightMediaToolService } from '../../media/services/highlight-media-tool.service';
@@ -68,6 +70,7 @@ import {
 import { fakeTokenMeter } from '../../tokens/__tests__/support/highlight-token-meter.fake';
 import { CHAIN_DURATION_MS, HighlightChainWorld } from './support/highlight-chain-fakes';
 import { HighlightChainPrisma } from './support/highlight-chain-prisma';
+import { passThroughPickLease } from '../../tokens/__tests__/support/highlight-pick-lease.fake';
 
 const PLAN: HighlightPlanPolicy = {
   enabled: true,
@@ -314,6 +317,7 @@ const picked = new HighlightPickedCallManager(
   {} as never,
   {} as never,
   pricing as never,
+  passThroughPickLease,
 );
 const fallback = new HighlightPickFallbackManager(
   picked,
@@ -401,6 +405,8 @@ beforeAll(async () => {
       },
     ],
     [HIGHLIGHT_CHARGE_PORT, world.charge],
+    // The fake download is not a video; the scan of a download is proven in highlight-link-scan-acquire.spec.ts.
+    [HIGHLIGHT_SOURCE_SCAN_PORT, hashingScanner()],
     [HIGHLIGHT_EVENT_PORT, world.events],
     [HighlightEventBusService, world.events],
     [

@@ -12,4 +12,8 @@ export enum TranscribeMediaRefusal {
   /** The provider's content policy refused this audio. */
   BLOCKED = 'BLOCKED',
   PROVIDER_FAILED = 'PROVIDER_FAILED',
+  /** The security pipeline (name, magic bytes, ClamAV) refused the bytes (ADR-262). Nothing was parsed or spent. */
+  REJECTED = 'REJECTED',
+  /** The virus scanner could not be reached, so the bytes were not accepted (ADR-262). A retry may work. */
+  SCANNER_UNAVAILABLE = 'SCANNER_UNAVAILABLE',
 }

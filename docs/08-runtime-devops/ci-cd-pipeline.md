@@ -90,6 +90,18 @@ whole-build cap) and `CLAW_DEPLOY_BUILD_STALL_SECONDS` (600 s without build outp
 aborts that service and retries it once on a fresh BuildKit session; a second
 stall fails as `BUILD_STALLED`).
 
+Deploy order guard (`scripts/deploy-prod.sh`, ADR-259): the Highlight upload scanner `highlight-clamav` is made healthy
+(bounded by `CLAW_DEPLOY_HEALTH_TIMEOUT`) BEFORE any application container is recreated; a scanner that does not come up
+fails the deployment with no application container touched and the recorded SHA unchanged. The rehearsal covers a
+scanner-only release, a worker-only release, a broad release and an unhealthy scanner.
+
+Second deploy order guard (ADR-262, ADR-264): `file-service` is recreated ALONE and waited for (the same bounded wait) BEFORE
+live-service, plugin-service and workspace-service, the callers of its scan route; an unhealthy file-service fails the
+deployment with no caller touched. A release without file-service changes nothing. The rehearsal adds a file-service plus
+live-service release (call-log order asserted), an unhealthy file-service, a file-service-only release, a release with
+file-service absent, and the stale-signature warning. `scripts/prod-required-env.manifest` pins `CLAMAV_ENABLED=true` for
+file-service (`tools/__tests__/prod-required-env.test.mjs`).
+
 Deploy paths: `scripts/deploy*`, `tools/release/**`, `tools/__tests__/deploy-prod*`,
 `docker/**`, `.github/workflows/deploy-production.yml`.
 

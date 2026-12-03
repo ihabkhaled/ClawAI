@@ -203,6 +203,12 @@ export type ApprovePairingRequest = {
   deviceName?: string;
 };
 
+export type ApproveDeviceCodeRequest = {
+  userCode: string;
+  scopes: DeviceScope[];
+  deviceName?: string;
+};
+
 export type DenyPairingRequest = {
   pairingCode: string;
 };

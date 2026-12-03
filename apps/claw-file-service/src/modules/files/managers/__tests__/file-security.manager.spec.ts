@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { vi } from 'vitest';
 import { FileSecurityManager } from '../file-security.manager';
 import { type ClamavClient } from '../../../../infrastructure/clamav/clamav.client';
@@ -58,5 +59,52 @@ describe('FileSecurityManager antivirus outcome', () => {
     );
     const result = await manager.runAllChecks('notes.txt', 'text/plain', PLAIN_TEXT);
     expect(result).toMatchObject({ passed: false, antivirusUnavailable: false });
+  });
+});
+
+describe('FileSecurityManager.assertClean and the name-free logs (rule 73, ADR-262)', () => {
+  const clean: ClamScanResult = { clean: true, outcome: ClamScanOutcome.CLEAN, reason: 'clean' };
+  const infected: ClamScanResult = {
+    clean: false,
+    outcome: ClamScanOutcome.INFECTED,
+    reason: 'Eicar-Test-Signature',
+  };
+
+  it('resolves for bytes that passed', async () => {
+    const manager = new FileSecurityManager(clamavReturning(clean) as ClamavClient);
+    await expect(
+      manager.assertClean('notes.txt', 'text/plain', PLAIN_TEXT),
+    ).resolves.toBeUndefined();
+  });
+
+  it('refuses an infected file with 422 and the reason, and never reaches a caller as clean', async () => {
+    const manager = new FileSecurityManager(clamavReturning(infected) as ClamavClient);
+    await expect(manager.assertClean('notes.txt', 'text/plain', PLAIN_TEXT)).rejects.toMatchObject({
+      code: 'FILE_SECURITY_CHECK_FAILED',
+      status: 422,
+    });
+  });
+
+  it('refuses with a retryable 503 when only the scanner failed', async () => {
+    const manager = new FileSecurityManager(clamavReturning(unavailable) as ClamavClient);
+    await expect(manager.assertClean('notes.txt', 'text/plain', PLAIN_TEXT)).rejects.toMatchObject({
+      code: 'ANTIVIRUS_UNAVAILABLE',
+      status: 503,
+    });
+  });
+
+  it('keeps the file name out of every log line, scanned, passed or refused', async () => {
+    const manager = new FileSecurityManager(clamavReturning(infected) as ClamavClient);
+    const lines: string[] = [];
+    for (const level of ['log', 'warn', 'debug'] as const) {
+      vi.spyOn(Logger.prototype, level).mockImplementation((message: unknown) => {
+        lines.push(String(message));
+      });
+    }
+    await manager.runAllChecks('secret-name.txt', 'text/plain', PLAIN_TEXT);
+    await manager.runAllChecks('secret-name.exe', 'text/plain', PLAIN_TEXT);
+    vi.restoreAllMocks();
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.join(' | ')).not.toContain('secret-name');
   });
 });

@@ -10,8 +10,8 @@ import { join } from 'node:path';
 import { type HighlightUpload, HighlightUploadStatus } from '../../../../../generated/prisma';
 import type {
   HighlightNewUpload,
-  HighlightUploadFacts,
   HighlightUploadJob,
+  HighlightUploadLimits,
 } from '../../types/highlight-upload.types';
 import { highlightUploadEmptyBitmap } from '../../utilities/highlight-upload-rules.utility';
 
@@ -38,6 +38,16 @@ export class FakeUploadRepository {
       width: null,
       height: null,
       sha256: null,
+      checkMaxSeconds: null,
+      checkMaxHeight: null,
+      checkMaxBytes: null,
+      checkQueuedAt: null,
+      checkAttempts: 0,
+      checkGeneration: 0,
+      checkLeaseOwner: null,
+      checkLeaseExpiresAt: null,
+      checkRetryAt: null,
+      scannedAt: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -102,11 +112,41 @@ export class FakeUploadRepository {
     return Promise.resolve(true);
   }
 
-  markReady(id: string, facts: HighlightUploadFacts): Promise<boolean> {
+  queueCheck(id: string, limits: HighlightUploadLimits): Promise<boolean> {
     const row = this.rows.get(id);
-    if (row?.status !== HighlightUploadStatus.VALIDATING) return Promise.resolve(false);
-    Object.assign(row, facts, { status: HighlightUploadStatus.READY, updatedAt: new Date() });
+    if (row?.status !== HighlightUploadStatus.UPLOADING) return Promise.resolve(false);
+    const now = new Date();
+    Object.assign(row, {
+      status: HighlightUploadStatus.VALIDATING,
+      checkMaxSeconds: limits.maxSeconds,
+      checkMaxHeight: limits.maxHeight,
+      checkMaxBytes: limits.maxBytes,
+      checkQueuedAt: now,
+      updatedAt: now,
+    });
     return Promise.resolve(true);
+  }
+
+  staleChecks(cutoff: Date, take: number): Promise<HighlightUpload[]> {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter(
+          (row) =>
+            row.status === HighlightUploadStatus.VALIDATING &&
+            (row.checkQueuedAt ?? row.updatedAt) < cutoff,
+        )
+        .slice(0, take)
+        .map((row) => ({ ...row })),
+    );
+  }
+
+  recentlyRefused(since: Date, take: number): Promise<HighlightUpload[]> {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((row) => row.status === HighlightUploadStatus.REJECTED && row.updatedAt >= since)
+        .slice(0, take)
+        .map((row) => ({ ...row })),
+    );
   }
 
   idleSince(

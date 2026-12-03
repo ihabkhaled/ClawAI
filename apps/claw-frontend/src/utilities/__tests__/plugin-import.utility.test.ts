@@ -35,6 +35,18 @@ describe('plugin import utilities', () => {
     expect(pluginImportErrorKey(new Error('boom'))).toBe('pluginImport.errors.generic');
   });
 
+  it('reads a security-scan refusal with the upload sentences, host-free', () => {
+    const refused = new ApiClientError({
+      message: 'the security scan refused this file',
+      status: 422,
+      code: 'FILE_SECURITY_CHECK_FAILED',
+    });
+    expect(pluginImportErrorKey(refused)).toBe('mediaUi.uploadRefusal.rejected');
+    expect(pluginImportErrorKey(failure(503, 'ANTIVIRUS_UNAVAILABLE'))).toBe(
+      'files.antivirusUnavailable',
+    );
+  });
+
   it('skips an unknown reason or warning instead of showing a raw code', () => {
     expect(pluginImportReasonKey('stdio')).toBe('pluginImport.reason.stdio');
     expect(pluginImportReasonKey('brand-new')).toBeUndefined();
@@ -64,6 +76,37 @@ describe('plugin import utilities', () => {
     );
     expect(pluginImportErrorKey(failure(422, 'PLUGIN_IMPORT_UPLOAD_MISSING'))).toBe(
       'pluginImport.errors.uploadMissing',
+    );
+  });
+
+  it('maps the virus-scan refusals: a blocked file and the scanner being down', () => {
+    expect(pluginImportErrorKey(failure(422, 'FILE_SECURITY_CHECK_FAILED'))).toBe(
+      'mediaUi.uploadRefusal.rejected',
+    );
+    expect(pluginImportErrorKey(failure(503, 'ANTIVIRUS_UNAVAILABLE'))).toBe(
+      'files.antivirusUnavailable',
+    );
+  });
+
+  it('reads the stable reason codes of a refused archive, as every upload surface does', () => {
+    const refused = (reasonCodes: string[]): ApiClientError =>
+      new ApiClientError({
+        message: 'File rejected by security checks',
+        status: 422,
+        code: 'FILE_SECURITY_CHECK_FAILED',
+        reasonCodes,
+      });
+    expect(pluginImportErrorKey(refused(['antivirus_scan']))).toBe(
+      'mediaUi.uploadRefusal.infected',
+    );
+    expect(pluginImportErrorKey(refused(['magic_bytes', 'mime_magic_mismatch']))).toBe(
+      'mediaUi.uploadRefusal.unsupportedType',
+    );
+    expect(pluginImportErrorKey(refused(['antivirus_unexpected_response']))).toBe(
+      'files.antivirusUnavailable',
+    );
+    expect(pluginImportErrorKey(refused(['filename_validation', 'invalid_characters']))).toBe(
+      'mediaUi.uploadRefusal.rejected',
     );
   });
 

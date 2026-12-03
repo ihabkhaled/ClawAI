@@ -170,7 +170,8 @@ Retained: `AGENT_DATABASE_URL`, `AGENT_PORT`, `REDIS_URL`, `RABBITMQ_URL`,
 
 - `npm run test --workspace apps/claw-agent-service` (unit).
 - `bash qa/test-agent-phase-a.sh` (integration + DB + logs).
-- Manual UI: `/agent/connect?pairingCode=…`, `/settings/devices`,
+- Manual UI: `/agent/connect?pairingCode=…`, `/agent/pair?code=<user code>` (the device-code verification page, added
+  2026-12-03; the link was dead before), `/settings/devices`,
   `/settings/devices/:id`.
 
 ## Observability

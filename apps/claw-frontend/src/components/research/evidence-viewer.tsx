@@ -5,9 +5,14 @@ import { ExternalLink, Search } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { EvidenceViewerProps } from '@/types';
+import { previewSnippet } from '@/utilities/evidence-snippet.utility';
 import { describeFetchStrategy } from '@/utilities/narration.utility';
 
-export function EvidenceViewer({ bundle, t }: EvidenceViewerProps): React.ReactElement | null {
+export function EvidenceViewer({
+  bundle,
+  t,
+  maxSnippetChars,
+}: EvidenceViewerProps): React.ReactElement | null {
   if (bundle === null) {
     return null;
   }
@@ -60,7 +65,9 @@ export function EvidenceViewer({ bundle, t }: EvidenceViewerProps): React.ReactE
                 <div className="text-sm font-medium break-words">
                   {item.title ?? t('research.evidence.noTitle')}
                 </div>
-                <div className="text-muted-foreground text-xs break-words">{item.snippet}</div>
+                <div className="text-muted-foreground text-xs break-words">
+                  {previewSnippet(item.snippet, maxSnippetChars)}
+                </div>
                 <div className="text-muted-foreground touch:text-xs flex flex-wrap gap-2 text-[10px]">
                   <span>{item.source}</span>
                   {item.fetch !== undefined ? (

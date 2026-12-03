@@ -42,6 +42,12 @@ export const QUERY_POLL_LIVE_MS = 5_000;
  */
 export const QUERY_POLL_LIVE_SLOW_MS = 10_000;
 
+/**
+ * How many failed loads a live poll keeps retrying at QUERY_POLL_LIVE_MS before it waits for the next window
+ * focus. Bounded on purpose: a backend that is down is not asked every five seconds forever.
+ */
+export const QUERY_POLL_ERROR_MAX_ATTEMPTS = 6;
+
 /** Dashboards, metrics and log tails: drifts, but nobody is watching a row. */
 export const QUERY_POLL_BACKGROUND_MS = 60_000;
 

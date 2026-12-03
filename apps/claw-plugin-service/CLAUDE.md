@@ -132,3 +132,39 @@ ADR: [ADR-186](../../docs/13-adr/adr-186-plugins-are-imported-from-github-or-an-
 the regex is quadratic on a long run that does not reach the end (200,000 underscores took 16 s). The name is cut
 to `LOCAL_TOOL_NAME_MAX` first today, so a real server cannot hit it, but the loop does not depend on that.
 `modules/mcp-servers/utilities/__tests__/to-local-tool-name-linear.spec.ts` compares it with the old code.
+
+## Every byte path is scanned (2026-12-03, rule 73, ADR-264)
+
+Owner order: every byte anyone can hand us is scanned by ClamAV plus the multi-check pipeline, 100 percent. This service
+carries no scanner ([rule 73](../../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md) item 3): it asks
+file-service, `POST /api/v1/internal/files/scan` (service token, nothing stored, at most 15 MB decoded), through
+`plugin-import/clients/file-scan.client.ts`. `FILE_SERVICE_URL` is the shared `.env` value (default `https://file-service:4006`);
+nothing new in `.env`.
+
+| Entry point                              | Bytes                                                                                                                  | Scan site (before any reader or parser)                                                                                                                                                                                                                                                                                               |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /plugins/imports/preview/upload`   | the raw `.zip` / `.tgz` (5 MiB)                                                                                        | `PluginImportService.previewUpload` -> `ImportScanManager.assertArchiveClean`, after the plan gate and before `readArchive`. ClamAV opens the archive, so entries are covered without unpacking anything. Scanned under a neutral name chosen from the MAGIC BYTES (`plugin-archive.zip`, `.tgz`, `.bin`), never the user's file name |
+| `POST /plugins/imports/preview/github`   | every file fetched from the repository (<= 150 text files)                                                             | `PluginImportService.previewGithub` -> `ImportScanManager.assertFilesClean`, before `parsePluginBundle`; scanned as `plugin-file.txt` / `text/plain`, 4 at once, the first bad verdict stops the rest                                                                                                                                 |
+| `POST /plugins/imports/:draftId/confirm` | none: it installs the stored draft, whose bytes were scanned when the draft was made and whose checksum is re-verified | no new scan                                                                                                                                                                                                                                                                                                                           |
+
+Rules for anyone touching it:
+
+- **Fail closed.** Only `200 { clean: true }` is CLEAN. A 422 or `clean: false` is `FILE_SECURITY_CHECK_FAILED` (422); a
+  timeout, a refused connection, a 401/404/5xx or an unreadable body is `ANTIVIRUS_UNAVAILABLE` (503). Both stop the
+  import, and nothing is extracted, parsed or stored. Never a catch that carries on.
+- **Both codes are the ones every upload surface already answers**, so the frontend's existing translated texts apply
+  (`mediaUi.uploadRefusal.rejected`, `files.antivirusUnavailable`, mapped in `constants/plugin-import.constants.ts`).
+  No new user string.
+- **Never log or send a file name, bytes or the error text** of a failed scan (the text can name an internal address).
+  The client calls `fetch` behind the shared URL guard (like the quota client), not the shared `httpRequest`, so a call logs
+  nothing on success and no parse error text on a refusal. A 422 is a refusal whatever its body; a 413 is a refusal too.
+- **Empty bytes are skipped.** file-service refuses an empty body, so an empty fetched file is not sent (one empty file in a
+  repository must not make it unimportable) and an empty upload is left to `readArchive` (its `UPLOAD_MISSING` answer, not 503).
+- **A refusal outranks an outage** when both are seen in one source. Identical bytes are scanned once: `ImportScanManager`
+  remembers CLEAN verdicts by SHA-256 of the bytes (500 entries, 5 minutes, never a refusal or outage, never a name) and shares
+  one call between identical files in flight. Archive uploads are not remembered.
+- **A new place that reads imported bytes** (another source kind, a re-read on confirm) calls `ImportScanManager` first and
+  is added to `tools/__tests__/upload-entry-points-scanned.test.mjs` in the same change.
+- Specs: `managers/__tests__/import-scan.manager.spec.ts`, `clients/__tests__/file-scan.client.spec.ts`, and the
+  "every byte is scanned before it is read" block of `services/__tests__/plugin-import.service.spec.ts` (an infected or
+  unjudged archive is refused with `readArchive` never called and no draft stored).

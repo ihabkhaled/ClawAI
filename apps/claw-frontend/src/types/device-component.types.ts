@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { DeviceScope, PairingEmptyStateKind, RiskLabel } from '../enums';
 
 import type { Device, DeviceWithCounts } from './agent.types';
+import type { UseConnectDevicePageResult } from './device-hook.types';
 import type { TranslateFunction } from './i18n.types';
 
 export type ScopeCheckboxListProps = {
@@ -48,4 +49,10 @@ export type DeviceDetailCardProps = {
 export type RiskBadgeProps = {
   label: RiskLabel;
   score: number;
+};
+
+export type ConnectDeviceViewProps = {
+  page: UseConnectDevicePageResult;
+  /** Show the code being approved, so it can be compared with the one in the terminal. */
+  confirmCode?: boolean;
 };

@@ -4076,6 +4076,7 @@ export const es: TranslationDictionary = {
     connect: {
       title: 'Vincular un dispositivo',
       approveDescription: 'Revisa los detalles del dispositivo y los permisos antes de aprobar.',
+      codeConfirm: 'Comprueba que este código coincide con el de tu terminal:',
       scopesLabel: 'Permisos (scopes)',
       approveButton: 'Aprobar',
       denyButton: 'Cancelar',

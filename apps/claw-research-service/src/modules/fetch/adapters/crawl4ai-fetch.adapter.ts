@@ -5,12 +5,12 @@ import { FETCH_DEFAULT_TIMEOUT_MS } from '../../../common/constants/fetch.consta
 import { resolvePinnedAddress } from '../../../common/utilities/dns-guard.utility';
 import { assertSafeOutboundUrl } from '../../../common/utilities/url-safety.utility';
 import { FetchStrategyKind } from '../../../generated/prisma';
+import { CRAWL4AI_TOKEN_MISSING_MESSAGE } from '../constants/fetch-strategy.constants';
 import {
-  CRAWL4AI_TOKEN_MISSING_MESSAGE,
-  SIDECAR_DEFAULT_BASE_URL,
-} from '../constants/fetch-strategy.constants';
-import { buildSidecarResult, postSidecarJson } from '../utilities/sidecar-client.utility';
-import { resolveStrategyBaseUrl } from '../utilities/strategy-config.utility';
+  buildSidecarResult,
+  postSidecarJson,
+  resolveSidecarBaseUrl,
+} from '../utilities/sidecar-client.utility';
 import type { FetchStrategyAdapter } from './fetch-strategy-adapter.interface';
 import type { FetchRequest, FetchResult } from '../types/fetch.types';
 import type { Crawl4AiCrawlResponse } from '../types/sidecar.types';
@@ -52,10 +52,7 @@ export class Crawl4AiFetchAdapter implements FetchStrategyAdapter {
     // The sidecar resolves the name itself, so a name pointing inside is refused here.
     await resolvePinnedAddress(target.hostname, { allowPrivate: false });
     const timeoutMs = request.timeoutMs ?? FETCH_DEFAULT_TIMEOUT_MS;
-    const baseUrl = resolveStrategyBaseUrl(
-      request.strategyConfig,
-      SIDECAR_DEFAULT_BASE_URL[FetchStrategyKind.CRAWL4AI],
-    );
+    const baseUrl = resolveSidecarBaseUrl(FetchStrategyKind.CRAWL4AI, request.strategyConfig);
     const reply = await postSidecarJson<Crawl4AiCrawlResponse>(
       baseUrl,
       '/crawl',

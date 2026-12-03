@@ -9,6 +9,8 @@ import {
   HLS_PLAYLIST_MAX_BYTES,
   HLS_SEGMENT_MAX_BYTES,
 } from '../../sources/constants/sources.constants';
+import { FILE_SCAN_MAX_BYTES } from '../../file-scan/constants/file-scan.constants';
+import type { LiveMediaGuardService } from '../../file-scan/services/live-media-guard.service';
 import type { FixtureBroadcasterService } from '../../sources/services/fixture-broadcaster.service';
 import type { HlsFetcherService } from '../../sources/services/hls-fetcher.service';
 import type { HlsHostPin } from '../../sources/types/hls-proxy.types';
@@ -36,6 +38,9 @@ import type {
 import { parsePlaylist, pickPlaylistVariant } from '../utilities/hls-playlist.utility';
 import { pcmToWav } from '../utilities/wav.utility';
 
+/** A segment is fetched up to what the scan endpoint can take: a larger one would be refused after the download. */
+const SCANNABLE_SEGMENT_MAX_BYTES = Math.min(HLS_SEGMENT_MAX_BYTES, FILE_SCAN_MAX_BYTES);
+
 /**
  * Pulls a live HLS source into 6 s, 16 kHz mono WAV chunks stamped with media time.
  *
@@ -43,6 +48,12 @@ import { pcmToWav } from '../utilities/wav.utility';
  * (SSRF guard, host pin, DNS-pinned connection, size caps); ffmpeg only ever decodes a
  * local file in a real media container (`FFMPEG_INPUT_GUARD`), so it can never be steered to
  * another host, follow a redirect or read another file a segment names. FIXTURE sources read the local broadcaster's files.
+ *
+ * Every segment fetched from the network (init segment included) is sniffed and scanned through file-service
+ * BEFORE it is written to the disk (owner order 2026-12-03, `LiveMediaGuardService`): an infected, unrecognised,
+ * over-limit or unscanned segment is never written and never decoded, and fails the poll (the run worker counts
+ * it like any failed poll). The local fixture broadcaster's files are platform content, not bytes anyone handed
+ * us, and are not scanned.
  *
  * A fresh source starts at the Live Edge (the newest segment) and never back-fills.
  * Media time comes from EXT-X-PROGRAM-DATE-TIME, else from capture wall clock.
@@ -67,6 +78,7 @@ export class HlsChunkSource implements RunChunkSource {
     private readonly context: WorkerContext,
     private readonly fetcher: HlsFetcherService,
     private readonly fixtures: FixtureBroadcasterService,
+    private readonly guard: LiveMediaGuardService,
     private readonly directory: string,
     private readonly pull: ServerPullSource | null = null,
   ) {}
@@ -183,7 +195,7 @@ export class HlsChunkSource implements RunChunkSource {
       const fetched = await this.fetcher.fetchObject(
         new URL(segment.uri, base),
         this.hostPin(),
-        HLS_SEGMENT_MAX_BYTES,
+        SCANNABLE_SEGMENT_MAX_BYTES,
         this.pulledHeaders,
       );
       body = fetched.body;
@@ -192,12 +204,14 @@ export class HlsChunkSource implements RunChunkSource {
           await this.fetcher.fetchObject(
             new URL(playlist.mapUri, base),
             this.hostPin(),
-            HLS_SEGMENT_MAX_BYTES,
+            SCANNABLE_SEGMENT_MAX_BYTES,
             this.pulledHeaders,
           )
         ).body;
         body = Buffer.concat([this.initSegment, body]);
       }
+      // Before a byte reaches the disk, and so before ffmpeg: sniffed, then scanned.
+      await this.guard.assertMediaBytes(body);
     }
     this.fileCounter += 1;
     const file = join(this.directory, `segment-${String(this.fileCounter)}.bin`);

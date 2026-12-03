@@ -61,6 +61,7 @@ function wizard(
     locale: 'en',
     config: { config, isLoading: false, isError: false },
     form: createHighlightForm(config, 'en'),
+    youtube: { accounts: [] },
     source: {
       probe: null,
       isChecking: false,
@@ -74,6 +75,7 @@ function wizard(
       upload: upload(),
       canUploadInstead: false,
       uploadInstead: vi.fn(),
+      pickVideo: vi.fn(),
       ...overrides,
     },
   } as unknown as HighlightWizardStepProps['wizard'];
@@ -225,7 +227,7 @@ describe('the upload panel', () => {
 
   it('says the check is running', () => {
     panel(upload({ phase: HighlightUploadPhase.CHECKING, fileName: 'a.mp4' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Checking your video');
+    expect(screen.getByRole('status')).toHaveTextContent('Checking the file for safety');
   });
 
   it('shows a failure with Try again, only when sending again can help', () => {

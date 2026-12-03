@@ -22,6 +22,7 @@ import { FetchEscalationError } from '../errors/fetch-escalation.error';
 import { FetchJobRepository } from '../repositories/fetch-job.repository';
 import { PageCacheRepository } from '../repositories/page-cache.repository';
 import { evaluateDomainPolicy } from '../utilities/domain-policy.utility';
+import { withoutNul } from '../utilities/without-nul.utility';
 import { loggablePath } from '../utilities/escalation-helpers.utility';
 import { FetchStrategyOrchestratorService } from './fetch-strategy-orchestrator.service';
 import { RobotsPolicyService } from './robots-policy.service';
@@ -320,8 +321,8 @@ export class FetchService {
       finalUrl: result.finalUrl,
       httpStatus: result.httpStatus,
       mimeType: result.mimeType,
-      title: result.title,
-      content: result.content,
+      title: withoutNul(result.title),
+      content: withoutNul(result.content),
       links: result.links,
       byteSize: result.byteSize,
       fetchedAt: new Date(),
@@ -333,8 +334,8 @@ export class FetchService {
       finalUrl: result.finalUrl,
       mimeType: result.mimeType,
       byteSize: result.byteSize,
-      title: result.title,
-      content: result.content,
+      title: withoutNul(result.title),
+      content: withoutNul(result.content),
       links: result.links,
       latencyMs: result.latencyMs,
       servedBy: result.servedBy ?? null,

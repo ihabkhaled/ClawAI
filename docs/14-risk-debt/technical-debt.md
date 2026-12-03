@@ -75,11 +75,16 @@ Last updated: 2026-09-10
   closed a hole in the two older pinned helpers (research, live): Node's default agent reused a pooled socket without
   calling the pinned `lookup`. `assertSafeRequestUrl` stays text-only and now guards platform-chosen hosts; a URL the
   platform did not choose must use the pinned module (rule 21).
+- **Closed 2026-12-03 ([ADR-245 amendment](../13-adr/adr-245-pinned-outbound-requests.md))**: the sidecars' own address
+  is now a constant (a configuration row could send every page URL, and Crawl4AI's token, to any host); chat-service's
+  provider calls are pinned like connector-service's (one `send` for all five client functions); structural specs fail
+  on a raw client in either service.
 - **Still open, sidecars**: Crawl4AI, FlareSolverr and Firecrawl fetch from their own containers. The name is checked
-  before the hand-over and the final URL after it, they follow redirects themselves, and their compose network
-  isolation is the containment (ADR-121 §6). The fix is an egress proxy container with its own network boundary.
-- **Still open, outside this entry's original list**: other services' calls to a connector's base URL through their own
-  clients (chat-service providers, thread, image generate/edit, audio, file transcription) check text only.
+  before the hand-over and the final URL after it; the rebinding window, their redirect hops and their sub-requests
+  cannot be pinned from research-service. `claw-scrapers` is a plain bridge (internet, host gateway, metadata on a
+  cloud VM): the fix is an internal network with an egress proxy container, as the Highlight worker has (ADR-237).
+- **Still open, outside this entry's original list**: thread, image generate/edit, audio and file-transcription calls
+  to a connector's base URL through their own clients check text only.
 
 ### TD-042: Grafana is served from the app's own origin (2026-09-23)
 

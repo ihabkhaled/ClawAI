@@ -16,12 +16,14 @@ export const HIGHLIGHT_UNIT_BACKOFF_SECONDS: readonly number[] = [10, 60, 300];
 export const HIGHLIGHT_MAX_UNIT_OUTAGE_ATTEMPTS = 8;
 /**
  * The retry codes that mean a dependency did not answer: a model service (chat or a provider),
- * the credit meter, or speech-to-text. Every other code keeps HIGHLIGHT_MAX_UNIT_ATTEMPTS.
+ * the credit meter, speech-to-text, or the virus scanner. Every other code keeps HIGHLIGHT_MAX_UNIT_ATTEMPTS.
  */
 export const HIGHLIGHT_OUTAGE_ERROR_CODES: readonly HighlightErrorCode[] = [
   HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE,
   HighlightErrorCode.HIGHLIGHT_BILLING_UNAVAILABLE,
   HighlightErrorCode.HIGHLIGHT_TRANSCRIPTION_FAILED,
+  /** The virus scanner of a link download (G3): a restarting scanner needs minutes, not seconds. */
+  HighlightErrorCode.HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE,
 ];
 /** Claims without a committed write after which a job is FAILED with HIGHLIGHT_POISON. */
 export const HIGHLIGHT_MAX_STALE_CLAIMS = 5;

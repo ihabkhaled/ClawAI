@@ -7,6 +7,20 @@ import type { ResearchOptions } from '@/types';
 // unless the user knew to change a dropdown first. AUTO is conservative — it
 // searches on explicit evidence and stays quiet otherwise — and NONE is still
 // there for anyone who wants the web off.
+// The runs list holds up to 30 runs of up to 40 evidence items, each with a snippet of about 6 KB. Drawn whole that is
+// 2.4 MB of text in the DOM and a 22 s main-thread block on a phone at 4x CPU (measured 2026-12-03); the source link
+// still opens the whole page.
+export const RESEARCH_RUN_SNIPPET_PREVIEW_CHARS = 600;
+
+/**
+ * The runs list polls only while a run is RUNNING, and only for a run that started less than this long ago.
+ * A search run ends within a minute and a site crawl within five, so an older "RUNNING" row is an orphan (the
+ * service restarted) that will never change: it must not keep a poll going forever.
+ */
+export const RESEARCH_RUN_POLL_MAX_AGE_MS = 10 * 60_000;
+/** The only run status that can still change (research-service `ResearchRunStatus`). */
+export const RESEARCH_RUN_ACTIVE_STATUS = 'RUNNING';
+
 export const DEFAULT_RESEARCH_OPTIONS: ResearchOptions = { mode: ResearchMode.AUTO };
 
 // Labels bind to the canonical `research.modes.*` i18n keys after the Phase 2

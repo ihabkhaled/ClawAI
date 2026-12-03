@@ -85,14 +85,38 @@ one pinned Hugging Face revision and checked against its SHA-256 (ADR-247); the 
 [runbook-highlight-worker](../11-runbooks/runbook-highlight-worker.md).
 
 **Networks of the Highlight worker (production only).** The worker decodes untrusted media, so it is never on
-`claw-network`. It is on `claw-highlight-link` (with `live-service` and `highlight-db-relay`) and
-`claw-highlight-egress` (with `highlight-egress`), both `internal: true` with
+`claw-network`. It is on `claw-highlight-link` (with `live-service` and `highlight-db-relay`),
+`claw-highlight-egress` (with `highlight-egress`) and `claw-highlight-scan` (with the upload scanner
+`highlight-clamav`, ADR-259), all three `internal: true` with
 `gateway_mode_ipv4: isolated` and `inhibit_ipv4: 'true'`, which leave the Docker host without an address on them
 (`internal: true` alone does not). `highlight-egress` is the only member of the ordinary bridge
 `claw-highlight-uplink`. The two sidecars are two more containers of the `claw-live-service` image with their own
 command: `highlight-db-relay` (bytes to `pg-live:5432`; also on `claw-network`) and `highlight-egress` (a forward
-proxy for public addresses on ports 80 and 443). Compose creates the three networks; `scripts/claw.sh` still owns
+proxy for public addresses on ports 80 and 443). Compose creates the five networks; `scripts/claw.sh` still owns
 `claw-network` only. Details and proof: the runbook's "Network boundary".
+
+**`highlight-clamav` (the upload scanner, ADR-259).** The official `clamav/clamav-debian` image pinned by version
+and digest, not built here: uid 1000, read-only root, every capability dropped, `no-new-privileges`, 2 CPUs, 3 GiB
+with no swap, 128 processes, no published port, no `.env`, the `clamdcheck.sh` health check, and the
+`infra/clamav` directory mounted read-only as its configuration. Signatures and the scan scratch folder are on the
+named volume `highlight-clamav-data`. It is on `claw-highlight-scan` (the worker is its only neighbour) and on
+`claw-highlight-scan-uplink` (an ordinary bridge holding only the scanner, for `freshclam`). The existing `clamav`
+container in the databases file is file-service's and is not used here. In development it is the optional compose
+profile `highlight-scan` (`COMPOSE_PROFILES=highlight-scan ./scripts/claw.sh up`) on `claw-network`; without it
+`HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP=true` in `.env` is the one explicit switch that skips the scan (never in production).
+In production the deployer makes it healthy BEFORE it recreates the worker (`ensure_highlight_scanner`, bounded by
+`CLAW_DEPLOY_HEALTH_TIMEOUT`), its signatures live on `highlight-clamav-data` and survive every recreate, and the host
+budget (about 1 GiB resident, 3 GiB cap, beside the worker's 3 GiB; the 16 GB host figure is unverified) is in the
+runbook's "Host budget".
+
+**`clamav` (file-service's scanner, ADR-262), in the databases files.** Pinned by version and digest to the same image as
+`highlight-clamav` (`clamav-debian:1.5.5`; a floating `stable` moves between pulls), published on loopback only in production.
+The `infra/clamav-fileservice` directory is mounted read-only at `/etc/claw-clamd` and the container's command copies its
+`clamd.conf` over `/etc/clamav/clamd.conf` before `/init` (and exits if it cannot): size limits 2147483647 and
+`AlertExceedsMax yes`, because clamd skips an archive member above 100 MiB and still answers `OK`. Watchdog, health check,
+`oom_score_adj -900` and the `clamav-data` signature volume are unchanged. It lives in a database file, so the deployer never
+recreates it: apply an image or compose change with `./scripts/claw.sh --prod db:up`, a `clamd.conf` edit with
+`docker restart claw-clamav` (runbook-clamav-unreachable, "The image and the configuration").
 
 ### Proxy and Frontend (2 containers)
 

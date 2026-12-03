@@ -27,3 +27,6 @@ export interface TranscribeReadClassification {
   /** The mime type sent to the provider (audio only; a video's track is audio/mpeg). */
   mimeType: string;
 }
+
+/** What the security pipeline is shown for a recording that is read and never stored (ADR-262). */
+export type RecordingScanTarget = { filename: string; mimeType: string };

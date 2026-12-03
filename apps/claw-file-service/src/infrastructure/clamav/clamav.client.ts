@@ -1,12 +1,20 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AppConfig } from '../../app/config/app.config';
 import {
+  ANTIVIRUS_STREAM_INFECTED_REASON,
   ANTIVIRUS_UNAVAILABLE_REASON,
+  ANTIVIRUS_UNEXPECTED_REASON_PREFIX,
   CLAMAV_FAIL_FAST_WINDOW_MS,
   CLAMAV_PING_TIMEOUT_MS,
   CLAMAV_PONG_REPLY,
   CLAMAV_SCAN_DEADLINE_MS,
   CLAMAV_SCAN_SOCKET_TIMEOUT_MS,
+  CLAMAV_STREAM_CALLER_ERROR_CODES,
+  CLAMAV_STREAM_CONNECT_TIMEOUT_MS,
+  CLAMAV_STREAM_FRAME_BYTES,
+  CLAMAV_STREAM_IDLE_TIMEOUT_MS,
+  CLAMAV_STREAM_SHORT_ERROR_CODE,
+  CLAMAV_STREAM_TOO_LARGE_ERROR_CODE,
 } from '../../common/constants/clamav.constants';
 import { ClamScanOutcome } from '../../common/enums/clam-scan-outcome.enum';
 import {
@@ -14,8 +22,11 @@ import {
   computeClamBackoffMs,
   isTransientClamError,
   sendInstream,
+  sendInstreamStream,
   sendPing,
 } from '../../common/utilities/clamav-scanner.utility';
+import { ClamavSocketError } from '../../common/errors/clamav-socket.error';
+import type { ClamStreamScanOptions } from '../../common/types/clamav-stream.types';
 import type { ClamScanResult } from '../../modules/files/types/file-security.types';
 
 /**
@@ -92,6 +103,48 @@ export class ClamavClient {
   }
 
   /**
+   * Scans a body that is still arriving, piped to clamd as it comes (ADR-262 addendum). Constant memory.
+   * NO retry and no fail-fast window: a stream cannot be replayed, so clamd giving no verdict (down, loading,
+   * silent, closed mid-stream, past `signal`'s deadline) is `UNAVAILABLE` at once and the caller sends the file
+   * again. The verdict's wording (a signature name, an error line) never reaches the result or a log. A body
+   * longer or shorter than `expectedBytes`, or a sender that left, is the caller's error and is rethrown.
+   */
+  async scanStream(
+    chunks: AsyncIterable<Buffer>,
+    options: ClamStreamScanOptions,
+  ): Promise<ClamScanResult> {
+    const config = AppConfig.get();
+    if (!config.CLAMAV_ENABLED) {
+      this.logger.debug('scanStream: ClamAV disabled — skipping scan');
+      await this.drainCounting(chunks, options.expectedBytes);
+      return { clean: true, outcome: ClamScanOutcome.DISABLED, reason: 'scan_disabled' };
+    }
+    try {
+      const reply = await sendInstreamStream(config.CLAMAV_HOST, config.CLAMAV_PORT, chunks, {
+        signal: options.signal,
+        expectedBytes: options.expectedBytes,
+        connectMs: CLAMAV_STREAM_CONNECT_TIMEOUT_MS,
+        idleMs: CLAMAV_STREAM_IDLE_TIMEOUT_MS,
+        frameBytes: CLAMAV_STREAM_FRAME_BYTES,
+      });
+      return this.interpret(reply, true);
+    } catch (error: unknown) {
+      const code = clamErrorCode(error);
+      if (CLAMAV_STREAM_CALLER_ERROR_CODES.has(code)) {
+        throw error;
+      }
+      this.logger.error(
+        `scanStream: FAIL CLOSED — clamd gave no verdict (${code}); a stream cannot be replayed`,
+      );
+      return {
+        clean: false,
+        outcome: ClamScanOutcome.UNAVAILABLE,
+        reason: ANTIVIRUS_UNAVAILABLE_REASON,
+      };
+    }
+  }
+
+  /**
    * clamd readiness: true on PONG, false when it does not answer in
    * CLAMAV_PING_TIMEOUT_MS, null when ClamAV is disabled (not measured).
    */
@@ -109,22 +162,53 @@ export class ClamavClient {
     }
   }
 
-  private interpret(reply: string): ClamScanResult {
+  /** `redact`: the stream route keeps neither a signature name nor the scanner's words, in the result or a log. */
+  private interpret(reply: string, redact = false): ClamScanResult {
     if (reply.endsWith('OK')) {
       this.logger.debug('scan: file is clean');
       return { clean: true, outcome: ClamScanOutcome.CLEAN, reason: 'clean' };
     }
     if (reply.endsWith('FOUND')) {
       const threat = reply.replace('stream: ', '').replace(' FOUND', '').trim();
-      this.logger.warn(`scan: THREAT DETECTED — ${threat}`);
-      return { clean: false, outcome: ClamScanOutcome.INFECTED, reason: threat };
+      this.logger.warn(
+        redact ? 'scan: THREAT DETECTED in a stream' : `scan: THREAT DETECTED — ${threat}`,
+      );
+      return {
+        clean: false,
+        outcome: ClamScanOutcome.INFECTED,
+        reason: redact ? ANTIVIRUS_STREAM_INFECTED_REASON : threat,
+      };
     }
-    this.logger.warn(`scan: unexpected clamd reply — ${reply}`);
+    this.logger.warn(
+      redact
+        ? 'scan: unexpected clamd reply to a stream'
+        : `scan: unexpected clamd reply — ${reply}`,
+    );
     return {
       clean: false,
       outcome: ClamScanOutcome.UNEXPECTED,
-      reason: `unexpected_response: ${reply}`,
+      reason: redact ? ANTIVIRUS_UNEXPECTED_REASON_PREFIX : `unexpected_response: ${reply}`,
     };
+  }
+
+  /** ClamAV switched off (development only): the body is still read and its size still checked. */
+  private async drainCounting(chunks: AsyncIterable<Buffer>, expectedBytes: number): Promise<void> {
+    let seen = 0;
+    for await (const chunk of chunks) {
+      seen += chunk.length;
+      if (seen > expectedBytes) {
+        throw new ClamavSocketError(
+          CLAMAV_STREAM_TOO_LARGE_ERROR_CODE,
+          'the body is longer than it declared',
+        );
+      }
+    }
+    if (seen !== expectedBytes) {
+      throw new ClamavSocketError(
+        CLAMAV_STREAM_SHORT_ERROR_CODE,
+        'the body is shorter than it declared',
+      );
+    }
   }
 
   private sleep(ms: number): Promise<void> {

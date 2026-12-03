@@ -41,6 +41,8 @@ import { type MediaWorkspace, type VideoProbeSummary } from '../types/video-proc
 import { probeAudioSeconds } from '../utilities/audio-duration.utility';
 import { boundReadText, classifyReadMedia } from '../utilities/transcribe-read-media.utility';
 import { isSilentPeak } from '../utilities/volume-detect.utility';
+import { recordingScanTarget } from '../utilities/transcribe-scan.utility';
+import { FileSecurityManager } from './file-security.manager';
 import { TranscriptionManager } from './transcription.manager';
 import { VideoMediaManager } from './video-media.manager';
 import { VideoPlanLimitManager } from './video-plan-limit.manager';
@@ -67,6 +69,7 @@ export class TranscriptionReadManager {
     private readonly media: VideoMediaManager,
     private readonly planLimit: VideoPlanLimitManager,
     private readonly metrics: FileMediaMetricsService,
+    private readonly security: FileSecurityManager,
   ) {}
 
   async read(userId: string, dto: TranscribeTextDto): Promise<TranscribeReadResult> {
@@ -97,6 +100,9 @@ export class TranscriptionReadManager {
     }
     this.inFlight += 1;
     try {
+      // ADR-262: scanned BEFORE the size gates, ffprobe, ffmpeg or any provider (and before a hold).
+      const target = recordingScanTarget(classification, dto.fileName);
+      await this.security.assertClean(target.filename, target.mimeType, bytes);
       return classification.kind === 'audio'
         ? await this.readAudio(userId, bytes, classification.mimeType)
         : await this.readVideo(userId, bytes);

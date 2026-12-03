@@ -10,6 +10,7 @@ import {
   HIGHLIGHT_FFMPEG_PROTOCOLS,
   HIGHLIGHT_FFPROBE_ENTRIES,
   HIGHLIGHT_JPEG_QUALITY,
+  HIGHLIGHT_UPLOAD_FFMPEG_FORMATS,
 } from '../constants/highlight-ffmpeg.constants';
 import {
   HIGHLIGHT_SCAN_AUDIO_FILTERS,
@@ -22,15 +23,32 @@ export function highlightSeconds(milliseconds: number): string {
 }
 
 /** One input: the input options, the two whitelists, then `-i`. The only place `-i` is written. */
-export function highlightFfmpegInput(path: string, options: readonly string[] = []): string[] {
+export function highlightFfmpegInput(
+  path: string,
+  options: readonly string[] = [],
+  formats: string = HIGHLIGHT_FFMPEG_FORMATS,
+): string[] {
   return [
     ...options,
     '-protocol_whitelist',
     HIGHLIGHT_FFMPEG_PROTOCOLS,
     '-format_whitelist',
-    HIGHLIGHT_FFMPEG_FORMATS,
+    formats,
     '-i',
     path,
+  ];
+}
+
+/** The probe of an uploaded video: the same arguments with the whitelist cut to mp4/mov and matroska/webm. */
+export function highlightUploadFfprobeArgs(path: string): string[] {
+  return [
+    '-v',
+    'error',
+    '-show_entries',
+    HIGHLIGHT_FFPROBE_ENTRIES,
+    '-of',
+    'json',
+    ...highlightFfmpegInput(path, [], HIGHLIGHT_UPLOAD_FFMPEG_FORMATS),
   ];
 }
 

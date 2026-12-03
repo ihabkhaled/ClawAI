@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { AccessModule } from '../access/access.module';
 import { BillingModule } from '../billing/billing.module';
+import { FileScanModule } from '../file-scan/file-scan.module';
 import { ProcessingModule } from '../processing/processing.module';
 import { RealtimeModule } from '../realtime/realtime.module';
 import { SourcesModule } from '../sources/sources.module';
@@ -26,7 +27,14 @@ import { LiveSessionsService } from './services/live-sessions.service';
 
 /** Viewer sessions: create/attach, heartbeat accrual, coverage, approval, close, reaper, usage, browser-capture audio. */
 @Module({
-  imports: [AccessModule, SourcesModule, ProcessingModule, BillingModule, RealtimeModule],
+  imports: [
+    AccessModule,
+    SourcesModule,
+    ProcessingModule,
+    BillingModule,
+    RealtimeModule,
+    FileScanModule,
+  ],
   controllers: [
     LiveSourcesController,
     LiveSessionsController,

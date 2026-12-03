@@ -71,6 +71,10 @@ import { ClaimModelAssessmentManager } from '../../validation/managers/claim-mod
 import { MediaSpeechService } from '../../media/services/media-speech.service';
 import type { SpeechRun } from '../../media/types/media-speech.types';
 import { MultiQuerySearchManager } from './multi-query-search.manager';
+import { SEARCH_FAILED_TRACE_DETAIL } from '../constants/search-failure.constants';
+import { isTotalSearchFailure, searchFailureWarning } from '../utilities/search-failure.utility';
+import { BusinessException } from '../../../common/errors/business.exception';
+import type { SearchExecutionResult } from '../../search/types/search-execution-result.types';
 import { SiteAuditManager } from './site-audit.manager';
 import { SiteCrawlManager } from './site-crawl.manager';
 import type { ExecuteResearchDto } from '../dto/execute-research.dto';
@@ -248,6 +252,10 @@ export class ResearchManager {
     }
     state.noteDirect(await this.addTranscript(speech, items, warnings, toolsUsed));
     items.push(...state.threadExtras(dto.intent, items));
+    if (search.failure !== undefined && items.length === 0) {
+      // The search failed outright and nothing else produced evidence: the run fails as it always did.
+      throw search.failure;
+    }
 
     const bundle = this.finalize(
       dto,
@@ -514,6 +522,64 @@ export class ResearchManager {
     }
   }
 
+  /** One search call. A total failure comes back as a value (see `searchFailed`); any other error throws. */
+  private async searchOnce(
+    userId: string,
+    dto: ExecuteResearchDto,
+    query: string,
+  ): Promise<SearchExecutionResult | BusinessException> {
+    try {
+      return await this.searchService.execute(userId, {
+        providerId: dto.searchProviderId,
+        query,
+        maxResults: dto.maxResults,
+        filters: {
+          ...(dto.filters ?? {}),
+          researchWorkflow: dto.workflow,
+          researchMode: dto.mode,
+        },
+      });
+    } catch (error) {
+      if (isTotalSearchFailure(error)) {
+        return error;
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Every provider the search asked failed or timed out (each asked once). The run is not over: a page the user
+   * linked, a thread's earlier sources or the other steps may still answer. The caller fails the run when they
+   * did not. Any other error (a plan refusal, a bug) still ends it here.
+   */
+  private searchFailed(
+    failure: BusinessException,
+    state: ResearchRunState,
+    trace: ResearchTraceEntry[],
+    warnings: string[],
+    start: number,
+  ): {
+    items: EvidenceItem[];
+    providerSelection: EvidenceBundle['providerSelection'];
+    failure: BusinessException;
+  } {
+    warnings.push(searchFailureWarning(failure));
+    trace.push(traceEntry('search', 'warning', Date.now() - start, SEARCH_FAILED_TRACE_DETAIL));
+    state.recordSearch({ queries: [], cachedSearches: 0, providersUsed: [], resultsFound: 0 });
+    return {
+      items: [],
+      providerSelection: {
+        providerId: null,
+        providerName: null,
+        providerKind: null,
+        selectionMode: ProviderSelectionMode.NONE,
+        fallbackUsed: false,
+        attemptedProviders: [],
+      },
+      failure,
+    };
+  }
+
   private needsFetch(workflow: ResearchWorkflowKind): boolean {
     return (
       workflow === ResearchWorkflowKind.SEARCH_THEN_FETCH ||
@@ -535,6 +601,7 @@ export class ResearchManager {
   ): Promise<{
     items: EvidenceItem[];
     providerSelection: EvidenceBundle['providerSelection'];
+    failure?: BusinessException;
   }> {
     if (state.engine) {
       return this.multiQuerySearch.run(userId, dto, state, trace, toolsUsed, warnings);
@@ -552,16 +619,10 @@ export class ResearchManager {
           `your full message was still used for everything else.`,
       );
     }
-    const searchResult = await this.searchService.execute(userId, {
-      providerId: dto.searchProviderId,
-      query: clamped.query,
-      maxResults: dto.maxResults,
-      filters: {
-        ...(dto.filters ?? {}),
-        researchWorkflow: dto.workflow,
-        researchMode: dto.mode,
-      },
-    });
+    const searchResult = await this.searchOnce(userId, dto, clamped.query);
+    if (searchResult instanceof BusinessException) {
+      return this.searchFailed(searchResult, state, trace, warnings, start);
+    }
     warnings.push(...(searchResult.warnings ?? []));
     toolsUsed.push('web_search', `search:${String(searchResult.providerKind).toLowerCase()}`);
     const searchStatus =

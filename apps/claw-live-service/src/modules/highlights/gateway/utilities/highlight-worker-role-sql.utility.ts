@@ -11,6 +11,7 @@ import {
   HIGHLIGHT_WORKER_ROLE_CONNECTION_LIMIT,
   HIGHLIGHT_WORKER_TABLE_GRANTS,
   HIGHLIGHT_WORKER_TOMBSTONE_COLUMNS,
+  HIGHLIGHT_WORKER_UPLOAD_COLUMNS,
 } from '../constants/highlight-worker-grants.constants';
 
 /**
@@ -57,6 +58,7 @@ END $create$`,
     ),
     `GRANT UPDATE (${HIGHLIGHT_WORKER_JOB_COLUMNS.join(', ')}) ON TABLE highlight_jobs TO ${role}`,
     `GRANT UPDATE (${HIGHLIGHT_WORKER_TOMBSTONE_COLUMNS.join(', ')}) ON TABLE highlight_tombstones TO ${role}`,
+    `GRANT UPDATE (${HIGHLIGHT_WORKER_UPLOAD_COLUMNS.join(', ')}) ON TABLE highlight_uploads TO ${role}`,
     ...HIGHLIGHT_WORKER_GUARD_STATEMENTS,
   ];
 }

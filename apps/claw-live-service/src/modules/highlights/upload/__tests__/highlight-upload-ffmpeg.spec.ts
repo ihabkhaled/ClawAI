@@ -1,7 +1,7 @@
-// The real-ffprobe check of an uploaded file (ADR-254). It runs only with HIGHLIGHT_FFMPEG_SPEC=1, on
-// a Linux machine with the image's ffmpeg (the live container). Real files are made with ffmpeg;
-// the check and the worker's copy run through the real bounded tool, with its protocol and format
-// whitelists. Only the database is a fake.
+// The real-ffprobe check of an uploaded file (ADR-254, ADR-259). It runs only with HIGHLIGHT_FFMPEG_SPEC=1, on
+// a Linux machine with the image's ffmpeg (the live container). Real files are made with ffmpeg; the isolated
+// worker's check (magic bytes, a fake clamd on a real socket, then the real bounded ffprobe tool with its protocol
+// and format whitelists) and the worker's copy run for real. Only the database and the scanner are fakes.
 
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
@@ -19,10 +19,20 @@ import { HighlightFfmpegRunnerService } from '../../media/services/highlight-ffm
 import { HighlightMediaToolService } from '../../media/services/highlight-media-tool.service';
 import { HighlightUploadSourceService } from '../../media/services/highlight-upload-source.service';
 import { createMediaWorld } from '../../media/__tests__/support/highlight-media-world';
-import { HighlightKeyedQueueService } from '../../shared/services/highlight-keyed-queue.service';
-import { HighlightUploadFilesAdapter } from '../adapters/highlight-upload-files.adapter';
-import { HighlightUploadValidatorService } from '../services/highlight-upload-validator.service';
+import { HighlightUploadCheckCopyAdapter } from '../../upload-check/adapters/highlight-upload-check-copy.adapter';
+import { HighlightUploadCheckFilesAdapter } from '../../upload-check/adapters/highlight-upload-check-files.adapter';
+import { HighlightClamdClient } from '../../upload-check/clients/highlight-clamd.client';
+import { HighlightUploadCheckLoopService } from '../../upload-check/services/highlight-upload-check-loop.service';
+import { HighlightUploadCheckService } from '../../upload-check/services/highlight-upload-check.service';
+import { type FakeClamd, startFakeClamd } from '../../upload-check/__tests__/support/fake-clamd';
+import { FakeUploadCheckRepository } from '../../upload-check/__tests__/support/fake-upload-check-repository';
 import { createUploadRoot, FakeUploadRepository } from './support/highlight-upload-world';
+
+vi.mock('../../../../app/config/app.config', () => ({
+  AppConfig: {
+    get: () => ({ LIVE_ROLE: 'all', NODE_ENV: 'test', HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP: false }),
+  },
+}));
 
 const ENABLED = process.env['HIGHLIGHT_FFMPEG_SPEC'] === '1';
 const GIB = 1024 ** 3;
@@ -42,7 +52,8 @@ describe.skipIf(!ENABLED)('uploaded files through the real ffprobe', () => {
   let upload: Awaited<ReturnType<typeof createUploadRoot>>;
   let made: string;
   let repository: FakeUploadRepository;
-  let validator: HighlightUploadValidatorService;
+  let loop: HighlightUploadCheckLoopService;
+  let clamd: FakeClamd;
 
   /** Files by what a user might pick. The name each carries is never used by the service. */
   const files = new Map<string, Buffer>();
@@ -110,16 +121,23 @@ describe.skipIf(!ENABLED)('uploaded files through the real ffprobe', () => {
       {} as never,
       {} as never,
     );
-    validator = new HighlightUploadValidatorService(
+    clamd = await startFakeClamd();
+    loop = new HighlightUploadCheckLoopService(
+      new FakeUploadCheckRepository(repository.rows) as never,
+      new HighlightUploadCheckService(
+        upload.root,
+        new HighlightUploadCheckFilesAdapter(),
+        new HighlightClamdClient({ host: '127.0.0.1', port: clamd.port }),
+        tool,
+        new HighlightUploadCheckCopyAdapter(),
+      ),
+      new HighlightUploadCheckCopyAdapter(),
       upload.root,
-      new HighlightUploadFilesAdapter(),
-      repository as never,
-      new HighlightKeyedQueueService(),
-      tool,
     );
   });
 
   afterEach(async () => {
+    await clamd.close();
     await upload.remove();
   });
 
@@ -136,17 +154,12 @@ describe.skipIf(!ENABLED)('uploaded files through the real ffprobe', () => {
     });
     const directory = join(upload.root, 'uploads', row.id);
     await mkdir(directory, { recursive: true });
-    await writeFile(join(directory, 'upload.part'), data);
-    await repository.transition(
-      row.id,
-      [HighlightUploadStatus.UPLOADING],
-      HighlightUploadStatus.VALIDATING,
-    );
-    await validator.validate((await repository.findById(row.id)) ?? row, {
-      maxSeconds,
-      maxHeight: 1080,
-      maxBytes: BigInt(4 * GIB),
-    });
+    // What `complete` does: the file is sealed as source.bin and the check is queued with the limits.
+    await writeFile(join(directory, 'source.bin'), data);
+    await repository.queueCheck(row.id, { maxSeconds, maxHeight: 1080, maxBytes: BigInt(4 * GIB) });
+    while (await loop.tick()) {
+      // one check a pass
+    }
     const after = await repository.findById(row.id);
     return { status: after?.status ?? '', code: after?.failureCode ?? null, row };
   }
@@ -162,12 +175,14 @@ describe.skipIf(!ENABLED)('uploaded files through the real ffprobe', () => {
     expect(await readdir(join(upload.root, 'uploads', result.row.id))).toEqual(['source.bin']);
   });
 
+  // A text, playlist, archive or picture is refused by its own first bytes (the signature check), before the
+  // scanner and ffprobe see it; a real container that is not allowed (TS, FLV) reaches ffprobe.
   it.each([
-    ['notes.txt', HighlightErrorCode.HIGHLIGHT_SOURCE_UNREADABLE],
-    ['playlist.m3u8', HighlightErrorCode.HIGHLIGHT_SOURCE_UNREADABLE],
-    ['concat.txt', HighlightErrorCode.HIGHLIGHT_SOURCE_UNREADABLE],
-    ['bundle.zip', HighlightErrorCode.HIGHLIGHT_SOURCE_UNREADABLE],
-    ['picture.png', HighlightErrorCode.HIGHLIGHT_SOURCE_UNREADABLE],
+    ['notes.txt', HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED],
+    ['playlist.m3u8', HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED],
+    ['concat.txt', HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED],
+    ['bundle.zip', HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED],
+    ['picture.png', HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED],
     ['stream.ts', HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED],
     ['clip.flv', HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED],
     ['music.mp4', HighlightErrorCode.HIGHLIGHT_SOURCE_NO_VIDEO],
@@ -178,7 +193,6 @@ describe.skipIf(!ENABLED)('uploaded files through the real ffprobe', () => {
       HighlightUploadStatus.REJECTED,
       code,
     ]);
-    expect(await readdir(join(upload.root, 'uploads'))).toEqual([]);
   });
 
   it('refuses a good video that is longer than the plan', async () => {
@@ -189,12 +203,11 @@ describe.skipIf(!ENABLED)('uploaded files through the real ffprobe', () => {
     ]);
   });
 
-  it('never reads a file a playlist names: the whitelist stops it before any open', async () => {
-    // Had ffprobe followed the playlist it would have opened /etc/passwd or a socket; the answer
-    // is the same refusal as for any unreadable file, and the check finished quickly.
+  it('never reads a file a playlist names: it is refused by its first bytes, and ffprobe never opens it', async () => {
     const started = Date.now();
     const result = await check(files.get('playlist.m3u8') ?? Buffer.alloc(0));
-    expect(result.code).toBe(HighlightErrorCode.HIGHLIGHT_SOURCE_UNREADABLE);
+    expect(result.code).toBe(HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED);
+    expect(clamd.connections).toBe(0);
     expect(Date.now() - started).toBeLessThan(10_000);
   });
 

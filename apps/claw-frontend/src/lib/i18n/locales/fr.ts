@@ -4101,6 +4101,7 @@ export const fr: TranslationDictionary = {
     connect: {
       title: 'Connecter un appareil',
       approveDescription: "Examinez les détails de l'appareil et les portées avant d'approuver.",
+      codeConfirm: 'Vérifiez que ce code correspond à celui de votre terminal :',
       scopesLabel: 'Permissions (portées)',
       approveButton: 'Approuver',
       denyButton: 'Annuler',

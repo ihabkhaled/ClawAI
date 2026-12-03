@@ -88,20 +88,28 @@ export class HighlightProbeRouteService {
     }
   }
 
-  /** A YouTube-link source is never uploaded, whatever the publishing package would say. */
+  /**
+   * Whether the clips of this source may be uploaded to the user's channel. A YouTube link is asked
+   * with the own-channel rule (ADR-260): the publishing package answers AVAILABLE only when the user
+   * has a working connected channel, and the owner of the video is proven when the job finishes. With
+   * no answer a YouTube link stays SOURCE_IS_YOUTUBE (no auto-upload on a guess).
+   */
   private async youtubeAvailability(
     userId: string,
     sourcePlatform: LivePlatform,
   ): Promise<HighlightYoutubeAvailability> {
-    if (sourcePlatform === LivePlatform.YOUTUBE) {
-      return HighlightYoutubeAvailability.SOURCE_IS_YOUTUBE;
-    }
+    const isYoutube = sourcePlatform === LivePlatform.YOUTUBE;
+    const unanswered = isYoutube
+      ? HighlightYoutubeAvailability.SOURCE_IS_YOUTUBE
+      : HighlightYoutubeAvailability.NOT_CONFIGURED;
     try {
-      const answer = await this.publications?.availability({ userId, sourcePlatform });
-      return answer ?? HighlightYoutubeAvailability.NOT_CONFIGURED;
+      const answer = await this.publications?.availability(
+        isYoutube ? { userId, sourcePlatform, ownJob: true } : { userId, sourcePlatform },
+      );
+      return answer ?? unanswered;
     } catch {
       this.logger.warn('YouTube availability could not be read');
-      return HighlightYoutubeAvailability.NOT_CONFIGURED;
+      return unanswered;
     }
   }
 }

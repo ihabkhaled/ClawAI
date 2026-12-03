@@ -12,14 +12,12 @@ const mockLoad = vi.fn(() => {
 const mockOpenBlobInNewTab = vi.fn();
 const mockTriggerBrowserDownload = vi.fn();
 
+const mockUseAuthenticatedFileBlob = vi.fn();
 vi.mock('@/hooks/chat/use-authenticated-file-blob', () => ({
-  useAuthenticatedFileBlob: () => ({
-    blobUrl: mockBlobUrl,
-    blob: mockBlob,
-    isLoading: false,
-    error: null,
-    load: mockLoad,
-  }),
+  useAuthenticatedFileBlob: (...args: unknown[]) => {
+    mockUseAuthenticatedFileBlob(...args);
+    return { blobUrl: mockBlobUrl, blob: mockBlob, isLoading: false, error: null, load: mockLoad };
+  },
 }));
 vi.mock('@/utilities/download-blob.utility', () => ({
   openBlobInNewTab: (...args: unknown[]) => mockOpenBlobInNewTab(...args),
@@ -34,6 +32,7 @@ describe('useAttachmentFilePreview', () => {
     mockBlobUrl = null;
     mockBlob = null;
     mockLoad.mockClear();
+    mockUseAuthenticatedFileBlob.mockClear();
     mockOpenBlobInNewTab.mockClear();
     mockTriggerBrowserDownload.mockClear();
   });
@@ -127,5 +126,19 @@ describe('useAttachmentFilePreview', () => {
     renderHook(() => useAttachmentFilePreview('f1', 'report.pdf', AttachmentPreviewKind.Pdf));
 
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  // G4: "View" opens this blob in a tab on our origin, so the file's own type (SVG, HTML) must never decide it.
+  it.each([
+    AttachmentPreviewKind.Pdf,
+    AttachmentPreviewKind.Text,
+    AttachmentPreviewKind.Generic,
+  ] as const)('asks for the retyped, origin-safe blob for a %s attachment', (kind) => {
+    renderHook(() => useAttachmentFilePreview('f1', 'page.html', kind, 'text/html'));
+    expect(mockUseAuthenticatedFileBlob).toHaveBeenCalledWith(
+      '/api/v1/files/download/f1',
+      false,
+      true,
+    );
   });
 });

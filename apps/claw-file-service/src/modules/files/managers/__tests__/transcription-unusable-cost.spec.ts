@@ -24,6 +24,7 @@ import {
 } from '../../../../common/enums';
 import { TranscribeChunkException } from '../../../../common/errors';
 import { FileMediaMetricsService } from '../../../metrics/services/file-media-metrics.service';
+import { FileSecurityManager } from '../file-security.manager';
 import { TranscriptionCapabilityClient } from '../../clients/transcription-capability.client';
 import { TranscriptionRateClient } from '../../clients/transcription-rate.client';
 import { type TranscribeChunkDto } from '../../dto/transcribe-chunk.dto';
@@ -155,6 +156,11 @@ const buildHarness = async (
       TranscriptionChunkManager,
       TranscriptionReadManager,
       FileMediaMetricsService,
+      // ADR-262: the scan itself is proved in every-byte-path-scanned.spec.ts; here the bytes are clean.
+      {
+        provide: FileSecurityManager,
+        useValue: { assertClean: vi.fn().mockResolvedValue(undefined) },
+      },
       { provide: TranscriptionPlatformCostRepository, useValue: ledger },
       { provide: TranscriptionRateClient, useValue: rates },
       { provide: FilesRepository, useValue: {} },

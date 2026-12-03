@@ -26,9 +26,13 @@ Manages the full lifecycle of frontier open-weight models that exceed Ollama's p
 - `llama-server` is spawned via `LlamaServerLauncherManager.spawn()` — argv is built from typed `RuntimeConfig`. NEVER interpolate user strings into argv. `customArgs` parser enforces allowlist (`--n-batch`, `--n-ubatch`, `--mlock`, `--no-mmap`, `--numa`, `--rope-freq-base`, `--rope-freq-scale`, `--cache-type-k`, `--cache-type-v`, `--keep`, `--main-gpu`, `--tensor-split`) and forbids shell metacharacters.
 - All weight paths resolved via `resolveSafePath(LLAMACPP_DATA_PATH, segment)` which throws on traversal.
 - llama-server always binds to `127.0.0.1` (config `LLAMACPP_BIND_HOST`); a random port from `[LLAMACPP_PROCESS_PORT_MIN, LLAMACPP_PROCESS_PORT_MAX]` (default 48500–48999) is allocated per load.
-- **Binary install is dynamic** — `BinaryInstallerManager.resolveRelease()` queries `https://api.github.com/repos/ggml-org/llama.cpp/releases/latest` and matches `release.assets[].name` against `PLATFORM_ASSET_PATTERNS[platformKey]` (regex array per platform — supports `linux-x64-{cpu,cuda12,rocm,vulkan}`, `linux-arm64-{cpu,vulkan}`, `win-x64-{cpu,cuda12,cuda13,vulkan}`, `darwin-{arm64-metal,x64-cpu}`). The static `BINARY_RELEASES` map is a fallback only when the GitHub API is unreachable.
-- Binary archive SHA-256 verification: `maybeVerifyArchive` only runs when a real (non-`0×64`) hash is pinned in `BINARY_RELEASES`. With dynamic resolution we WARN and skip — the GitHub-served URL is the implicit trust anchor. To re-enable per-archive SHA verification, fill real hashes into the static map and the verifier will pick them up.
-- After extract, `locateBinary()` recursively searches the extracted tree for `llama-server[.exe]` (recent llama.cpp release archives nest binaries under sub-directories like `build/bin/`).
+- **Binary install is pinned and verified (ADR-263)** — `BinaryInstallerManager` installs only the `BINARY_RELEASES[platformKey]` entry for `PINNED_LLAMACPP_VERSION` (b9095): 12 platform keys (`linux-x64-{cpu,cuda12,rocm,vulkan}`, `linux-arm64-{cpu,vulkan}`, `win-x64-{cpu,cuda12,cuda13,vulkan}`, `darwin-{arm64-metal,x64-cpu}`). Every entry pins the real SHA-256 GitHub publishes for the asset. The dynamic `releases/latest` resolver and `PLATFORM_ASSET_PATTERNS` were removed: `releases/latest` of `ggml-org/llama.cpp` answers `v1.1.0` with only `nightly-tag.txt` (every `bNNNN` build is a pre-release), so no asset ever matched. `LLAMACPP_FORCE_PINNED_BINARY` stays in the schema as a no-op.
+- **No unverified binary is ever extracted, made executable or spawned.** A pinned hash that is missing, all zeros or not 64 hex characters stops the install before the download (`BinaryInstallError` code `BINARY_ARCHIVE_HASH_INVALID`); a downloaded archive that does not hash to the pin is refused (`BINARY_ARCHIVE_HASH_MISMATCH`) and the temp dir is removed. There is no "skip verification" path; do not add one. The verified hash is stored in `binary_releases.archive_sha256`.
+- **Download limits** (`common/utilities/binary-download.utility.ts`, constants in `binary-releases.constants.ts`): https only, hosts `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com` for the first URL and every redirect, 5 redirects, 512 MiB (header and streamed bytes). Codes `BINARY_DOWNLOAD_HOST_NOT_ALLOWED`, `_TOO_MANY_REDIRECTS`, `_TOO_LARGE`, `_FAILED`. Errors never include a redirect URL (signed token).
+- **An install is reused only when it was verified (ADR-263 addendum).** `ensureInstalled` and the boot hydrate (`BinaryService.hydrateFromDb` through `BinaryInstallerManager.findVerifiedActive()`) accept the active `binary_releases` row only when its tag is the pinned tag AND its `archive_sha256` equals the pinned digest (case-insensitive, and the pin itself must be valid). A row written before ADR-263 (digest `''`, tag b9095) or with another digest is not reported as installed and is installed again once through the verified path: each legacy host re-downloads its archive once (8-218 MB). If that download fails the host has no binary until it succeeds; it never falls back to the unverified file. The row stores the archive hash only, so the extracted binary is not re-hashed at boot (no column for a binary hash; none added).
+- **Extraction is staged and atomic.** Each install uses `tmp/binary-<uuid>` for the download and `bin/.staging-<uuid>` for the extract (same volume), finds `llama-server[.exe]` (recursive, depth 3; archives nest under `build/bin/`) ONLY in that fresh staging directory, then replaces `bin/<tag>-<platformKey>` with it by rename and stores the path inside it (the binary stays next to its shared libraries). A failed or partial extract removes its staging dir and records nothing, so a stale `llama-server` in `bin/` is never picked. Files an old install left directly in `bin/` are not deleted (a running model may use them); the owner can clear them by hand.
+- **One install at a time.** `ensureInstalled()` keeps an in-flight promise: the boot install and `forceUpdate()` (`POST /runtime/update`) share it, so the archive is downloaded and extracted once. A failure clears the guard and the next call retries.
+- A `Location` header that cannot be parsed raises `BINARY_DOWNLOAD_HOST_NOT_ALLOWED` (typed, still fail closed), never a raw `TypeError`.
 - `DELETE /models/:id/weights` requires `confirmName === "<name>:<tag>"` body and refuses if model is currently RESIDENT.
 
 ## Testing patterns
@@ -54,13 +58,12 @@ Manages the full lifecycle of frontier open-weight models that exceed Ollama's p
 
 ## How to upgrade pinned llama.cpp version
 
-**Default path (recommended)** — do nothing. The dynamic resolver picks the newest release on every container start. To upgrade, just restart the container.
-
-**Pinning a specific version** (only if you need reproducibility for prod):
+There is no automatic "latest" (ADR-263). To upgrade:
 
 1. Update `PINNED_LLAMACPP_VERSION` in `src/modules/binary/constants/binary-releases.constants.ts`.
-2. Fill `archiveUrl` and `archiveSha256` for each platform with real values from the GitHub release page.
-3. Restart container — current behavior always tries dynamic first; if you also need to bypass the API and ALWAYS use the static map, gate that in `resolveRelease()`.
+2. Update every platform's `archiveUrl` AND `archiveSha256` from `gh api repos/ggml-org/llama.cpp/releases/tags/<tag> --jq '.assets[]|{name,digest}'` (the `digest` is `sha256:<hex>`; never type a hash from memory). Check the largest asset is below `BINARY_ARCHIVE_MAX_BYTES`.
+3. Update the digest table in `src/modules/binary/__tests__/binary-resolver.spec.ts`; the spec fails on any entry that differs.
+4. Restart the container; `ensureInstalled` sees the new tag and installs it.
 
 ## Cross-service wiring (read this if you touch any of these)
 

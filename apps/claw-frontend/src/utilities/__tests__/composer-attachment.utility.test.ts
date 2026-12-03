@@ -165,6 +165,47 @@ describe('classifyUploadError', () => {
     );
     expect(classifyUploadError(new Error('offline'))).toBe(ComposerAttachmentState.Failed);
   });
+
+  it('reads a refusal whose sentence says "unsupported type" as Unsupported, whatever its status', () => {
+    const refused = (status: number, code: string, reasonCodes?: string[]): ApiClientError =>
+      new ApiClientError({ message: 'x', status, code, reasonCodes });
+    expect(classifyUploadError(refused(400, 'INVALID_MIME_TYPE'))).toBe(
+      ComposerAttachmentState.Unsupported,
+    );
+    expect(
+      classifyUploadError(
+        refused(422, 'FILE_SECURITY_CHECK_FAILED', ['magic_bytes', 'mime_magic_mismatch']),
+      ),
+    ).toBe(ComposerAttachmentState.Unsupported);
+    expect(
+      classifyUploadError(
+        refused(422, 'FILE_SECURITY_CHECK_FAILED', ['filename_validation', 'dangerous_extension']),
+      ),
+    ).toBe(ComposerAttachmentState.Unsupported);
+  });
+
+  it('keeps a virus verdict, a scanner outage, a size limit and an unknown refusal as Failed', () => {
+    const refused = (status: number, code: string, reasonCodes?: string[]): ApiClientError =>
+      new ApiClientError({ message: 'x', status, code, reasonCodes });
+    expect(
+      classifyUploadError(refused(422, 'FILE_SECURITY_CHECK_FAILED', ['antivirus_scan'])),
+    ).toBe(ComposerAttachmentState.Failed);
+    expect(
+      classifyUploadError(
+        refused(422, 'FILE_SECURITY_CHECK_FAILED', [
+          'magic_bytes',
+          'antivirus_unexpected_response',
+        ]),
+      ),
+    ).toBe(ComposerAttachmentState.Failed);
+    expect(
+      classifyUploadError(refused(503, 'ANTIVIRUS_UNAVAILABLE', ['antivirus_unavailable'])),
+    ).toBe(ComposerAttachmentState.Failed);
+    expect(classifyUploadError(refused(413, 'CHUNKED_UPLOAD_EXCEEDS_DECLARED_SIZE'))).toBe(
+      ComposerAttachmentState.Failed,
+    );
+    expect(classifyUploadError(refused(400, 'SOMETHING_NEW'))).toBe(ComposerAttachmentState.Failed);
+  });
 });
 
 describe('video processing cancellation (pack §72)', () => {

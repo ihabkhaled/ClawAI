@@ -85,6 +85,12 @@ const appConfigObjectSchema = z.object({
    */
   LIVE_ROLE: z.nativeEnum(LiveRole).default(LiveRole.API),
   ENCRYPTION_KEY: optionalEncryptionKey,
+  /**
+   * Development only (ADR-259): lets an uploaded video skip the ClamAV scan when the scanner container is not
+   * running. It takes effect only with NODE_ENV not `production` AND LIVE_ROLE `all`; production refuses to boot
+   * with it set, and the highlight worker's schema does not read it at all.
+   */
+  HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP: booleanFlag,
   CORS_ORIGINS: z.string().optional(),
   CLAW_HOSTNAME: z.string().default('claw.local'),
 });
@@ -95,6 +101,14 @@ const appConfigSchema = appConfigObjectSchema.superRefine((config, ctx) => {
       code: 'custom',
       path: ['JWT_SECRET'],
       message: 'JWT_SECRET is required unless LIVE_ROLE is highlight-worker',
+    });
+  }
+  if (config.HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP && config.NODE_ENV === 'production') {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP'],
+      message:
+        'HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP is a development switch and must not be set in production',
     });
   }
   // A worker token equal to a wider secret would hand that secret to the media container.
@@ -189,6 +203,8 @@ function workerConfig(parsed: z.output<typeof workerConfigSchema>): AppConfigTyp
     INTER_SERVICE_AUTH_TOKEN: '',
     JWT_SECRET: undefined,
     ENCRYPTION_KEY: undefined,
+    // The worker never reads the development switch: it always scans.
+    HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP: false,
     CORS_ORIGINS: undefined,
   };
 }

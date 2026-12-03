@@ -918,6 +918,53 @@ services:
       - highlight-egress
       - highlight-uplink
 
+  # Upload scanner (ADR-259): ClamAV for the files users upload as a Highlight job's source. The official
+  # image, pinned by version AND digest (move both together, never to a floating tag), run as the clamav user
+  # with no capability, a read-only root, no published port and its own limits. Its configuration is
+  # infra/clamav (a directory mount, so a change reaches the container at its recreate: the deployer recreates it
+  # when that directory changes). It holds nothing but signatures and a scratch folder on one named volume.
+  # Network: `highlight-scan` is internal (no route out) and holds this container and the highlight worker, which
+  # sends each file over TCP (INSTREAM) and gets one line back. `highlight-scan-uplink` is this container's own
+  # route for its own freshclam; the worker is not on it, so the worker still has no route out.
+  # Signatures are kept fresh by the freshclam daemon inside this container (twelve checks a day). A scanner that
+  # is down or still loading its signatures never lets a file through: the check retries, then refuses.
+  highlight-clamav:
+    labels:
+      claw.service: highlight-clamav
+    logging: *claw-logging
+    image: clamav/clamav-debian:1.5.5@sha256:5d5e5c417136d53eb326985c8cb7b39427e8cd70f1d8d1ab039622d80322e7cf
+    container_name: claw-highlight-clamav
+    restart: unless-stopped
+    user: '1000:1000'
+    entrypoint: ['/bin/sh', '/etc/claw-clamav/entrypoint.sh']
+    init: true
+    read_only: true
+    cpus: 2
+    mem_limit: 3g
+    memswap_limit: 3g
+    pids_limit: 128
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 20s
+    tmpfs:
+      - /tmp:rw,size=64m,uid=1000,gid=1000
+    volumes:
+      # Signatures, and the scratch folder a scan writes its stream to (emptied at every start).
+      - highlight-clamav-data:/var/lib/clamav
+      - ../infra/clamav:/etc/claw-clamav:ro
+    # The image's own check: PING answered PONG on 3310.
+    healthcheck:
+      test: ['CMD', 'clamdcheck.sh']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
+    networks:
+      - highlight-scan
+      - highlight-scan-uplink
+
   # Highlight Studio worker: the same image as live-service, built exactly like it.
   # Downloads, decodes, scans and renders untrusted media, so it is boxed in: 2 CPUs,
   # 3 GiB with no swap, 256 processes, no capabilities, no privilege escalation, the
@@ -970,6 +1017,10 @@ services:
         condition: service_healthy
       highlight-egress:
         condition: service_healthy
+      # The isolated upload check needs the scanner (a scanner that is down only delays an upload check, it never
+      # lets a file through; this keeps a deploy from starting the worker before it exists).
+      highlight-clamav:
+        condition: service_healthy
     init: true
     cpus: 2
     mem_limit: 3g
@@ -1007,6 +1058,8 @@ services:
     networks:
       - highlight-link
       - highlight-egress
+      # The scanner of the upload check: reachable only from here, and with no route out of its own.
+      - highlight-scan
 
   # Frontend
   # ---------------------------------------------------------------------------
@@ -1423,6 +1476,10 @@ volumes:
   # Uploaded video files waiting for their job (ADR-254): written by live-service, read by the worker.
   highlight-upload-data:
     driver: local
+  # The upload scanner's signatures and scan scratch folder (ADR-259). Created clamav-owned from the image's
+  # own directory on first use; the signatures survive a recreate, so a deploy never downloads them again.
+  highlight-clamav-data:
+    driver: local
   llamacpp-data:
     driver: local
   # Shared with claw-comfyui (defined in docker-compose.prod.ollama.yml).
@@ -1442,7 +1499,7 @@ networks:
   # no route to ClawAI services. Compose-managed, created on first use.
   claw-scrapers:
     name: claw-scrapers
-  # The highlight worker's boundary (ADR-237). Compose creates all three. Never add a service to one
+  # The highlight worker's boundary (ADR-237, ADR-259). Compose creates all five. Never add a service to one
   # of them: the member list is pinned by tools/__tests__/highlight-worker-network.test.mjs.
   # internal: no route out (no internet, no cloud metadata, no other Docker network).
   # The two options leave the bridge without a host address, so no host service answers either
@@ -1464,6 +1521,18 @@ networks:
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated
       com.docker.network.bridge.inhibit_ipv4: 'true'
+  # worker <-> the upload scanner (ADR-259). Nothing else is on it.
+  highlight-scan:
+    name: claw-highlight-scan
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.inhibit_ipv4: 'true'
+  # The scanner's own route to the internet, for its signature updates (freshclam). Only the scanner is on it.
+  highlight-scan-uplink:
+    name: claw-highlight-scan-uplink
+    driver: bridge
   # The egress proxy's route to the internet. Only that proxy is on it.
   highlight-uplink:
     name: claw-highlight-uplink

@@ -4,9 +4,11 @@ import { FETCH_DEFAULT_TIMEOUT_MS } from '../../../common/constants/fetch.consta
 import { resolvePinnedAddress } from '../../../common/utilities/dns-guard.utility';
 import { assertSafeOutboundUrl } from '../../../common/utilities/url-safety.utility';
 import { FetchStrategyKind } from '../../../generated/prisma';
-import { SIDECAR_DEFAULT_BASE_URL } from '../constants/fetch-strategy.constants';
-import { buildSidecarResult, postSidecarJson } from '../utilities/sidecar-client.utility';
-import { resolveStrategyBaseUrl } from '../utilities/strategy-config.utility';
+import {
+  buildSidecarResult,
+  postSidecarJson,
+  resolveSidecarBaseUrl,
+} from '../utilities/sidecar-client.utility';
 import type { FetchStrategyAdapter } from './fetch-strategy-adapter.interface';
 import type { FetchRequest, FetchResult } from '../types/fetch.types';
 import type { FlareSolverrResponse } from '../types/sidecar.types';
@@ -32,10 +34,7 @@ export class FlareSolverrFetchAdapter implements FetchStrategyAdapter {
     // The sidecar resolves the name itself, so a name pointing inside is refused here.
     await resolvePinnedAddress(target.hostname, { allowPrivate: false });
     const timeoutMs = request.timeoutMs ?? FETCH_DEFAULT_TIMEOUT_MS;
-    const baseUrl = resolveStrategyBaseUrl(
-      request.strategyConfig,
-      SIDECAR_DEFAULT_BASE_URL[FetchStrategyKind.FLARESOLVERR],
-    );
+    const baseUrl = resolveSidecarBaseUrl(FetchStrategyKind.FLARESOLVERR, request.strategyConfig);
     const reply = await postSidecarJson<FlareSolverrResponse>(
       baseUrl,
       '/v1',

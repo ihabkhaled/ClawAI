@@ -188,3 +188,39 @@ The ollama.com search page and its tag lists are fetched text, and the old patte
 Do not put the old patterns back. A new scan over fetched text needs a parity test and a 200,000-character hostile test
 (see `library-listing-scan.utility.spec.ts`; its fixtures were recorded from the old pattern, which is not repeated because it
 is a tag-matching expression).
+
+## ComfyUI weights are pinned and verified (ADR-261, 2026-12-03)
+
+`ComfyUIRuntimeAdapter.pullModel` writes `.safetensors` files into the shared models volume. They are no longer fetched from
+`/resolve/main/`:
+
+- **Every entry in `comfyui-downloads.constants.ts` carries `url` (a full 40-hex commit), `sha256` and `sizeBytes`.** Take the
+  hash from `GET https://huggingface.co/api/models/<repo>/tree/<commit>?recursive=true` (`lfs.oid`, `lfs.size`) and confirm with
+  a HEAD of the resolve URL (`X-Linked-ETag`, `X-Linked-Size`). Never type or guess a hash. A file that is not LFS or a hash you
+  cannot read means the entry is not added: `assertDescriptorIsPinned` refuses an entry without 64 lowercase hex and a size,
+  before any request.
+- **`utilities/verified-weights-download.utility.ts`** does the work: `fetchWeightsFollowingAllowedRedirects` (by hand, at
+  most 5 hops, each through `pinnedFetch`, each target `https` on `huggingface.co` or a `.huggingface.co` / `.hf.co` host, see
+  `isComfyUIDownloadUrlAllowed`) and `streamVerifiedToFile` (SHA-256 and byte counter while streaming, cut off at size + 1 MiB,
+  `.partial` deleted and an error thrown on any mismatch; only a verified file is renamed into place). No retry in the adapter.
+- **Do not put `redirect: 'follow'` or a `main` URL back.** A new redirect host that Hugging Face starts to use is a refused
+  install until the suffix list in `comfyui.constants.ts` is extended.
+- Ollama pulls are verified by the Ollama daemon (layer digests); this service sends no `insecure` flag. It is the only code
+  here that writes downloaded bytes to disk (`ComfyUIRuntimeAdapter`; the llama.cpp, vLLM and LocalAI adapters throw "not yet
+  implemented").
+- Spec: `managers/adapters/comfyui-runtime.adapter.download.spec.ts` (real adapter, real `pinnedFetch`, a loopback HTTP server)
+  and `constants/__tests__/comfyui-downloads.constants.spec.ts`.
+- **One download per target file** (review RV-W, ADR-261 addendum). `pullModel` keeps a module-level map keyed by the target path
+  (`pullsInFlight`): a second pull of the same file joins the first one's result and makes no request. The temp file is
+  `<file>.<random uuid>.partial`, so nothing else ever opens it; after the stream closes its size on disk must equal
+  `sizeBytes` before the rename. `OllamaManager.pullModelFromCatalog` has the same join (`catalogPullStarts`, by model name) so
+  its "is a job active" check and job insert cannot both run for one model. **Both guards are in memory: the service runs one
+  replica.** A second replica needs a lock in the database or on the shared volume.
+- **"Already present" means the exact pinned size** (`size === descriptor.sizeBytes`, O(1), no hashing). Any other size (an old
+  `resolve/main` download, a damaged file) is downloaded again through the verified path. A file of the right size but the
+  wrong bytes is still not caught: only a pull that streams it can prove the hash.
+- **Before a download:** `assertEnoughFreeDiskSpace` (`statfs` of the target directory) refuses with
+  `InsufficientDiskSpaceException` (`INSUFFICIENT_DISK_SPACE`, 507) when free space is below `sizeBytes` +
+  `COMFYUI_DISK_SPACE_MARGIN_BYTES` (1 GiB), or when free space cannot be read. `sweepStalePartialFiles` deletes
+  `<file>.*.partial` of that target's own prefix older than `COMFYUI_STALE_PARTIAL_MAX_AGE_MS` (1 day) at pull start; other
+  files and recent partials are kept.

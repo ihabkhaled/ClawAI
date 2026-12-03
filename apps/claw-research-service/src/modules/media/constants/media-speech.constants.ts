@@ -139,7 +139,18 @@ export const SPEECH_REFUSAL_NOTES: Readonly<Record<SpeechRefusal, string>> = {
   [SpeechRefusal.UNREADABLE]: 'the file could not be read as audio or video.',
   [SpeechRefusal.NO_SPEECH]: 'no speech was heard in it.',
   [SpeechRefusal.TRANSCRIPTION_FAILED]: 'the speech-to-text step failed. Try again later.',
+  [SpeechRefusal.SAFETY_BLOCKED]: 'the linked media was blocked by the safety check.',
+  [SpeechRefusal.SCANNER_UNAVAILABLE]:
+    'the safety check is not available right now, so the file was not read. Try again later.',
 };
+
+/**
+ * Refusals that are an outage, not a verdict on the file: never remembered, so the next ask goes to
+ * file-service again instead of being served the outage for `SPEECH_REFUSAL_CACHE_TTL_SECONDS`.
+ */
+export const SPEECH_TRANSIENT_REFUSALS: ReadonlySet<SpeechRefusal> = new Set([
+  SpeechRefusal.SCANNER_UNAVAILABLE,
+]);
 
 export const SPEECH_PENDING_NOTE =
   "did not finish within this research run's time limit. The transcript is not part of this answer; ask again in a minute to use it (it is kept for one hour).";

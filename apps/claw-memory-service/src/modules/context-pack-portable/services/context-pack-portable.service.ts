@@ -1,8 +1,9 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { ContextPackItemType } from '../../../generated/prisma';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import { ContextPacksRepository } from '../../context-packs/repositories/context-packs.repository';
 import { ContextPacksService } from '../../context-packs/services/context-packs.service';
+import { CONTEXT_PACK_IMPORT_ITEM_FAILED } from '../constants/context-pack-portable.constants';
+import type { ImportContextPackDto } from '../dto/import-context-pack.dto';
 import type { PackExportPayload, PackImportResult } from '../types/context-pack-portable.types';
 
 export type { PackExportPayload, PackImportResult };
@@ -46,7 +47,7 @@ export class ContextPackPortableService {
     };
   }
 
-  async importPack(userId: string, payload: PackExportPayload): Promise<PackImportResult> {
+  async importPack(userId: string, payload: ImportContextPackDto): Promise<PackImportResult> {
     const created = await this.packsService.createContextPack(userId, {
       name: payload.name,
       description: payload.description ?? undefined,
@@ -55,15 +56,10 @@ export class ContextPackPortableService {
     const errors: string[] = [];
     let inserted = 0;
     let skipped = 0;
-    for (let i = 0; i < payload.items.length; i += 1) {
-      const it = payload.items[i];
-      if (!it) {
-        skipped += 1;
-        continue;
-      }
+    for (const [i, it] of payload.items.entries()) {
       try {
         await this.packsService.addItem(created.id, userId, {
-          itemType: it.itemType as ContextPackItemType,
+          itemType: it.itemType,
           content: it.content ?? undefined,
           url: it.url ?? undefined,
           sortOrder: it.sortOrder,
@@ -71,8 +67,14 @@ export class ContextPackPortableService {
         });
         inserted += 1;
       } catch (error) {
-        const msg = error instanceof Error ? error.message : 'unknown';
-        errors.push(`item ${String(i)}: ${msg}`);
+        // A BusinessException carries a safe code; any other failure may carry a database
+        // or driver message that can quote the item, so only its class is logged and nothing is returned.
+        const reason =
+          error instanceof BusinessException ? error.code : CONTEXT_PACK_IMPORT_ITEM_FAILED;
+        this.logger.warn(
+          `importPack: item ${String(i)} failed: ${error instanceof Error ? error.name : 'unknown'}`,
+        );
+        errors.push(`item ${String(i)}: ${reason}`);
         skipped += 1;
       }
     }

@@ -116,7 +116,7 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     limitSize: 'فایل‌ها تا {size}.',
     selected: 'فایل انتخاب‌شده:',
     starting: 'در حال آماده‌سازی برای دریافت ویدیو…',
-    checking: 'در حال بررسی ویدیو…',
+    checking: 'در حال بررسی ایمنی فایل…',
     cancel: 'لغو بارگذاری',
     retry: 'دوباره تلاش کنید',
     another: 'انتخاب فایل دیگر',
@@ -448,6 +448,15 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     downloadScopeGranted:
       'مجوز اضافی اختیاری داده شد: دانلود ویدیوهای عمومی YouTube شما (هنوز استفاده نمی‌شود).',
     noAccounts: 'هیچ کانالی متصل نیست.',
+    pickerOpen: 'انتخاب یکی از ویدیوهای YouTube من',
+    pickerTitle: 'ویدیوهای YouTube شما',
+    pickerLoading: 'در حال بارگذاری ویدیوهای شما…',
+    pickerEmpty: 'هیچ ویدیویی در کانال شما پیدا نشد.',
+    pickerError: 'اکنون نتوانستیم ویدیوهای شما را بارگذاری کنیم. دوباره امتحان کنید.',
+    pickerMore: 'نمایش بیشتر',
+    pickerStudio: 'باز کردن در YouTube Studio',
+    pickerStudioHint:
+      'اگر YouTube اجازه‌ی خواندن یک ویدیو را به سرور ما نمی‌دهد، آن را در YouTube Studio باز کنید، فایل اصلی را دانلود کنید و از زبانه‌ی بارگذاری استفاده کنید.',
     callbackTitle: 'اتصال YouTube',
     callbackWorking: 'در حال اتصال کانال شما…',
     callbackConnected: 'به {channel} متصل شد.',
@@ -472,6 +481,9 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     notMeasured: 'اندازه‌گیری نشده',
     youtubeInserts: 'بارگذاری‌های امروز YouTube',
     providerCost: 'هزینهٔ امروز مدل‌های سکو',
+    tabOverview: 'نمای کلی و تنظیمات',
+    tabJobs: 'کارها',
+    pageNumber: 'صفحه {page}',
     jobsTitle: 'همهٔ کارها',
     jobsEmpty: 'هنوز کاری نیست.',
     columnUser: 'کاربر',
@@ -610,7 +622,9 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     youtubeUnavailable: 'بارگذاری در YouTube فعلاً ممکن نیست.',
     youtubeSourceForbidden: 'کلیپ‌های ویدیوی YouTube هرگز بارگذاری نمی‌شوند.',
     youtubeSourceNotOwned:
-      'این ویدیو در کانال YouTube‌ای که وصل کرده‌اید نیست، بنابراین کلیپ‌هایش را نمی‌توان در آنجا بارگذاری کرد.',
+      'این ویدیو در کانال YouTube متصل‌شده‌ی شما نیست، بنابراین کلیپ‌های آن را نمی‌توان در آنجا بارگذاری کرد.',
+    youtubeOwnershipUnverified:
+      'نتوانستیم تأیید کنیم که این ویدیو در کانال YouTube متصل‌شده‌ی شما است. لطفاً چند دقیقه دیگر دوباره امتحان کنید.',
     youtubeReconnect: 'کانال YouTube را دوباره وصل کنید و اجازهٔ بارگذاری بدهید.',
     youtubeConnectFailed: 'اتصال YouTube کامل نشد. دوباره آغاز کنید.',
     youtubeNoChannel: 'این حساب Google کانال YouTube ندارد.',
@@ -625,5 +639,10 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     fileSourceDisabled: 'شروع از فایل بارگذاری‌شده فعلاً خاموش است. از پیوند ویدیو استفاده کنید.',
     dailyUploadLimit: 'امروز ویدیوهای زیادی بارگذاری کرده‌اید. فردا دوباره امتحان کنید.',
     uploadFailed: 'بارگذاری ارسال نشد. دوباره تلاش کنید.',
+    sourceScanLimit:
+      'این ویدیو بزرگ‌تر از آن است که بررسی ایمنی بتواند آن را بررسی کند. نسخه کوتاه‌تر یا با کیفیت پایین‌تر را امتحان کنید یا به‌جای آن فایل را بارگذاری کنید.',
+    uploadInfected: 'این فایل مسدود شد زیرا از بررسی ایمنی عبور نکرد.',
+    uploadScanUnavailable:
+      'اکنون نتوانستیم فایل را بررسی کنیم. لطفاً چند دقیقه دیگر دوباره تلاش کنید.',
   },
 };

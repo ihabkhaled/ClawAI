@@ -4,6 +4,7 @@ import type {
   PlatformApiOutcome,
   PlatformTaggedResult,
 } from '../../platforms/types/platform.types';
+import type { BusinessException } from '../../../common/errors/business.exception';
 import type { ExecuteSearchDto } from '../../search/dto/execute-search.dto';
 import type { GoogleRoute } from '../../search/types/search-provider-selection.types';
 import type { SearchExecutionResult } from '../../search/types/search-execution-result.types';
@@ -163,9 +164,13 @@ export type SearchPhasePlan = {
   round: number;
 };
 
-/** Every answer of the search phase; the primary is null when a follow-up round had no expansion provider. */
+/**
+ * Every answer of the search phase; the primary is null when a follow-up round had no expansion provider,
+ * or when every provider failed (`primaryFailure` then holds why: the run goes on without it).
+ */
 export type SearchPhaseAnswers = {
   primary: SearchExecutionResult | null;
+  primaryFailure: BusinessException | null;
   outcomes: ExpansionOutcome[];
   sites: SiteSearchOutcome[];
   apis: PlatformApiOutcome[];

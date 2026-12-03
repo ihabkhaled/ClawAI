@@ -121,6 +121,8 @@ export const HIGHLIGHT_DOWNLOAD_WIRE_SLACK_BYTES = 64n * 1024n * 1024n;
 
 export const HIGHLIGHT_DOWNLOAD_DIRECTORY_NAME = 'download';
 export const HIGHLIGHT_SOURCE_FILE_STEM = 'source';
+/** Where an uploaded file is copied and hash-checked before anything probes it; renamed to `source.<ext>` after. */
+export const HIGHLIGHT_UPLOAD_STAGING_NAME = 'upload-copy';
 export const HIGHLIGHT_SOURCE_EXTENSIONS: ReadonlySet<string> = new Set([
   'mkv',
   'mp4',

@@ -52,6 +52,10 @@ live-service|ENCRYPTION_KEY|hex64|
 live-service|HIGHLIGHT_WORKER_TOKEN|hex64|
 highlight-worker|HIGHLIGHT_WORKER_TOKEN|hex64|
 highlight-worker|-|database|claw-pg-live
+# Every byte is scanned: file-service refuses to boot in production with CLAMAV_ENABLED=false (ADR-262), and the
+# live, plugin and workspace uploads call its scan route. A production .env that sets it to anything but true stops
+# the release here, before the callers are recreated. Missing is also reported: the fix appends the true it needs.
+file-service|CLAMAV_ENABLED|literal|true
 # Firecrawl's own stores (ADR-232): no default guest user, no passwordless Redis.
 firecrawl-api|FIRECRAWL_REDIS_PASSWORD|password|
 firecrawl-api|FIRECRAWL_RABBITMQ_PASSWORD|password|

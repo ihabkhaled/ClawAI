@@ -4,6 +4,7 @@ import type {
   HighlightYoutubeOauthCompleteRequest,
   HighlightYoutubeOauthStartRequest,
   HighlightYoutubeOauthStartResponse,
+  HighlightYoutubeVideosResponse,
 } from '@claw/shared-types';
 
 import { HIGHLIGHT_API } from '@/constants/highlight.constants';
@@ -14,6 +15,18 @@ export const highlightYoutubeRepository = {
   async listAccounts(): Promise<HighlightYoutubeAccountsResponse> {
     const response = await apiClient.get<HighlightYoutubeAccountsResponse>(
       HIGHLIGHT_API.YOUTUBE_ACCOUNTS,
+    );
+    return response.data;
+  },
+
+  /** One page of the channel's own uploads; the server reads them from YouTube and keeps nothing. */
+  async listVideos(
+    accountId: string,
+    cursor: string | null,
+  ): Promise<HighlightYoutubeVideosResponse> {
+    const response = await apiClient.get<HighlightYoutubeVideosResponse>(
+      HIGHLIGHT_API.YOUTUBE_VIDEOS,
+      { accountId, ...(cursor === null ? {} : { cursor }) },
     );
     return response.data;
   },

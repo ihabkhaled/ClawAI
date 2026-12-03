@@ -123,6 +123,7 @@ it is what keeps the key from a custom base URL. Never log the key.
 ## Search invariants (ADR-210)
 
 - `POST /research/search` without `providerId` runs EVERY enabled + ACTIVE provider in parallel and returns only after all settled (success, failure or `min(timeoutMs, 20 s)`). No quorum, no early return, no hard-coded provider count.
+- A provider that times out is one recorded failure with fixed text (`Provider <name> did not answer in time and was left out of this search.`). A research **run** survives a total search failure when a linked page, an expansion or a platform API answered: it adds `SEARCH_TIMED_OUT_WARNING` / `SEARCH_FAILED_WARNING` (`research/constants/search-failure.constants.ts`) and fails only when nothing at all produced evidence. A plan refusal still ends it. Never put a provider's own error text in a warning.
 - Never re-call providers after a total failure: one call per provider per search, then `SEARCH_FAILED`. A `SearchRun` always ends `COMPLETED` or `FAILED`.
 - Response fields `mode` and `providers[]` and result `providers` are additive; do not rename the older fields (chat-service and threads-service read them).
 - Merged scores are rank-based per provider. Explicit `providerId` keeps the provider's own scores and skips the merge and the breaker.
@@ -414,6 +415,13 @@ before it crashed.
   `html-scan.utility.spec.ts` proves the scans match reference patterns (end tags with spaces and
   attributes included) on random pages.
 
+## A fetched page never carries a NUL into the database (2026-12-03)
+
+PostgreSQL text cannot hold a NUL character (0x00). A fetched PDF or page can put one in its extracted text, and the cache
+and job writes then failed with a database error (seen in the 2026-12-01 research QA). `FetchService.persist` writes the
+title and content through `withoutNul` (`modules/fetch/utilities/without-nul.utility.ts`, linear, same string back when
+clean). A new write of fetched text into a text column does the same; `fetch.service.nul-text.spec.ts` pins it.
+
 ## Country-targeted Google searches (2026-11-29)
 
 `filters.country` (`SERPAPI_COUNTRY_PATTERN`, two lower-case letters) is sent as SerpAPI `gl`, beside `hl` from
@@ -434,7 +442,14 @@ country Brave does not serve never turns a Brave search into an error. Brave's `
   loopback proxy (`common/utilities/research-egress-proxy.utility.ts`), which resolves, checks and pins every
   connection (redirect hops and WebSockets included). Never construct impit without `proxyUrl` or launch Chromium
   without `proxy` and `bypass: <-loopback>`. `RESEARCH_DOMAIN_ALLOWLIST` hosts may be private there; metadata never.
-- Not covered: the Crawl4AI, FlareSolverr and Firecrawl sidecars (TD-047).
+- **The sidecars (Crawl4AI, FlareSolverr, Firecrawl) fetch from their own containers: nothing here can pin that.** What
+  research-service does (ADR-245 amendment, 2026-12-03): the page URL is judged (syntax, every resolved answer) before
+  it is handed over; the sidecar's address is the constant `SIDECAR_DEFAULT_BASE_URL`, whatever a config row says
+  (`resolveSidecarBaseUrl`, same origin only: a row naming another host used to receive every URL and Crawl4AI's token);
+  the token goes to Crawl4AI's own address only; the reply is capped (8 MiB) and bounded by the caller's deadline; the
+  final URL is judged again. Never call `resolveStrategyBaseUrl` for a sidecar and never add a sidecar field that takes
+  an address. Still open (TD-047): the rebinding window and the sidecars' own hops, and `claw-scrapers` has no egress proxy.
+  Tests: `sidecar-egress-guard.spec.ts`, `delegated-fetch-dns-guard.spec.ts`.
 
 ## Validation, captions and the frontier (research engine B5+B6, ADR-243, 2026-12-01)
 
@@ -485,6 +500,12 @@ country Brave does not serve never turns a Brave search into an error. Brave's `
 - file-service transcribes (`POST /internal/files/transcribe-media`). research-service books its cost once:
   `ResearchSpendService.recordMedia` + a `research_media_transcriptions` row (no URL, no text).
 - Warnings hold fixed text, the host name and numbers only.
+- **Scan refusals of file-service (ADR-262).** `transcribe-media` scans the bytes before ffmpeg and answers
+  `200 REFUSED`: reason `REJECTED` (infected or blocked) maps to `SpeechRefusal.SAFETY_BLOCKED`, a fixed "blocked by
+  the safety check" note that never names a signature, link or file; `SCANNER_UNAVAILABLE` maps to a fixed "try again
+  later" note and is in `SPEECH_TRANSIENT_REFUSALS`, so `writeCache` never stores it (a verdict is cached 10 min, an
+  outage is not). Both book 0 seconds and $0. Notes are fixed English server strings (chat prints warnings): no locale
+  keys. Never put the scanner's `reason` text or a signature into a note or log.
 
 ## Claims without figures and other languages (ADR-252, 2026-12-01)
 
@@ -567,3 +588,14 @@ waits on another service, because chat-service drops the whole run at 60 s. SITE
   model's output into a query here without a new decision (injection).
 - Metered calls run inside a `ResearchSpendService` scope so the job and the ledger row carry their cost.
 - The result is the shared `EvidenceBundle` on the job's `ResearchRun`; keep new warnings fixed text and numbers.
+
+## The runs list sends cut snippets (2026-12-03)
+
+[Guide](../../docs/04-backend/service-guide-research.md#update-2026-12-03---the-runs-list-sends-cut-snippets).
+
+- `GET /research/runs` (admin runs page) returns each evidence snippet cut to
+  `RESEARCH_RUN_LIST_SNIPPET_MAX_CHARS` (600, ellipsis included) with `snippetTruncated: true` on a cut item
+  (`toRunListView`, called by `ResearchService.listRunsForList`). A copy: the stored row is untouched.
+- `GET /research/runs/:id`, `POST /research/runs` and every `internal/research/runs` caller (chat, threads, live)
+  still get the whole snippet. A new reader of the LIST must not need the full text; send it to the detail route.
+- Budget (`research-run-list-view.utility.spec.ts`): 30 runs x 40 items, 7.69 MB before, 1.24 MB after, under 1.5 MB.

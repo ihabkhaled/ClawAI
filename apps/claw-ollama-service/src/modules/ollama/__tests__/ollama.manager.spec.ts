@@ -249,6 +249,41 @@ describe('OllamaManager', () => {
     });
   });
 
+  describe('pullModelFromCatalog start (review RV-W)', () => {
+    const entry = {
+      id: 'catalog-1',
+      name: 'sd-1.5',
+      tag: 'latest',
+      runtime: RuntimeType.COMFYUI,
+      ollamaName: 'sd-1.5:latest',
+      sizeBytes: BigInt(0),
+      parameterCount: null,
+      category: null,
+    } as never;
+
+    it('starts one pull job for two simultaneous starts of the same model', async () => {
+      pullJobsRepo.create?.mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return { id: 'job-1', status: PullJobStatus.IN_PROGRESS, startedAt: new Date() };
+      });
+
+      const [first, second] = await Promise.all([
+        manager.pullModelFromCatalog(entry),
+        manager.pullModelFromCatalog(entry),
+      ]);
+
+      expect(pullJobsRepo.create).toHaveBeenCalledTimes(1);
+      expect(second).toEqual(first);
+    });
+
+    it('starts a new pull job after the earlier start has been answered', async () => {
+      await manager.pullModelFromCatalog(entry);
+      await manager.pullModelFromCatalog(entry);
+
+      expect(pullJobsRepo.create).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe('assignRole', () => {
     it('should deactivate previous role holder before assigning', async () => {
       await manager.assignRole('model-1', LocalModelRole.LOCAL_FALLBACK_CHAT);

@@ -75,6 +75,13 @@ Every workspace — every `apps/claw-*` service, `apps/claw-frontend`, every
     action pin goes down; open dependency PRs are applied together, never merged
     one by one; `npm run deps:check` proves it
     ([rules/70](70-dependency-upgrades-only-move-up.md)).
+19. **Every byte a user hands us is scanned before use.** Multipart, raw chunks,
+    base64 or NDJSON fields, archive entries, bytes fetched from a user's URL and
+    bytes relayed to Drive or a provider are stored, parsed, transcribed or forwarded
+    only after the filename, magic-byte, archive-bomb and ClamAV checks say CLEAN;
+    a scanner that is down or unsure refuses; a new entry point is listed in the
+    guard with its scan site in the same change
+    ([rules/73](73-every-byte-a-user-hands-us-is-scanned-before-use.md)).
 
 ## Prohibited patterns
 
@@ -123,6 +130,8 @@ git push     # hooks: related tests, build; then CI
 - 17 → **Git hooks** (gitleaks at pre-commit; audit and gitleaks over the outgoing
   commits at pre-push) + **CI** (`secrets`, `codeql`, `osv-scan`, the weekly
   `security-scan` workflow) + **Review checklist**.
+- 19 → **Architecture test** (`tools/__tests__/upload-entry-points-scanned.test.mjs`,
+  `npm run knowledge:test`, CI `ai-native-os`) + the abuse tests of each scan site.
 
 ## Related skills
 

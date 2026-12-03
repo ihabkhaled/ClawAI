@@ -15,6 +15,7 @@ import { highlightUploadMaxBytes } from '../../contracts/utilities/highlight-upl
 import {
   highlightUploadDirectory,
   highlightUploadPartPath,
+  highlightUploadSourcePath,
   highlightUploadsRoot,
   isHighlightUploadId,
 } from '../../contracts/utilities/highlight-upload-path.utility';
@@ -29,11 +30,10 @@ import {
 } from '../constants/highlight-upload-status.constants';
 import {
   HIGHLIGHT_UPLOAD_CHUNK_BYTES,
-  HIGHLIGHT_UPLOAD_MAX_VALIDATIONS,
   HIGHLIGHT_UPLOAD_STALE_MS,
 } from '../constants/highlight-upload.constants';
 import { HighlightUploadRepository } from '../repositories/highlight-upload.repository';
-import type { HighlightUploadRow } from '../types/highlight-upload.types';
+import type { HighlightUploadLimits, HighlightUploadRow } from '../types/highlight-upload.types';
 import {
   highlightUploadChunkCount,
   highlightUploadChunkLength,
@@ -48,7 +48,6 @@ import {
 } from '../utilities/highlight-upload-rules.utility';
 import { toHighlightUploadView } from '../utilities/highlight-upload-view.utility';
 import { HighlightUploadTokenService } from './highlight-upload-token.service';
-import { HighlightUploadValidatorService } from './highlight-upload-validator.service';
 
 /**
  * `/highlights/uploads` (ADR-254): create, chunk, complete, cancel, status. Every read and write is
@@ -56,12 +55,14 @@ import { HighlightUploadValidatorService } from './highlight-upload-validator.se
  * work and needs the feature-access rule; a chunk only needs the platform switches, because the
  * upload it belongs to was created under the full rule. One active upload per user, a daily cap
  * from the plan, a size cap from the policy, a length cap from the plan, and no file name anywhere.
+ *
+ * ADR-259: `complete` only seals the file and QUEUES the check (status VALIDATING with the caller's limits).
+ * The scan and the ffprobe run in the isolated highlight worker; this container never opens the bytes with a
+ * parser, and never runs a process on them.
  */
 @Injectable()
 export class HighlightUploadRouteService {
   private readonly logger = new Logger(HighlightUploadRouteService.name);
-  private validating = 0;
-  private readonly pending = new Set<Promise<void>>();
 
   constructor(
     @Inject(HIGHLIGHT_MEDIA_ROOT) private readonly root: string,
@@ -70,13 +71,7 @@ export class HighlightUploadRouteService {
     private readonly files: HighlightUploadFilesAdapter,
     private readonly queue: HighlightKeyedQueueService,
     private readonly tokens: HighlightUploadTokenService,
-    private readonly validator: HighlightUploadValidatorService,
   ) {}
-
-  /** Resolves when every started check has ended (specs and shutdown). */
-  async idle(): Promise<void> {
-    await Promise.all([...this.pending]);
-  }
 
   async create(
     userId: string,
@@ -157,21 +152,24 @@ export class HighlightUploadRouteService {
     if (!highlightUploadIsComplete(row.received, row.totalChunks)) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_UPLOAD_INCOMPLETE);
     }
-    if (this.validating >= HIGHLIGHT_UPLOAD_MAX_VALIDATIONS) {
-      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_CAPACITY);
-    }
-    const moved = await this.repository.transition(
-      uploadId,
-      [HighlightUploadStatus.UPLOADING],
-      HighlightUploadStatus.VALIDATING,
-    );
-    if (!moved) return this.view(userId, await this.owned(userId, uploadId));
-    this.startCheck(row, caller);
-    return toHighlightUploadView({ ...row, status: HighlightUploadStatus.VALIDATING }, null);
+    const { config } = caller.policy;
+    const limits: HighlightUploadLimits = {
+      maxSeconds: Math.min(caller.plan.maxSourceSeconds, HIGHLIGHT_SOURCE_SECONDS_CEILING),
+      maxHeight: config.maxSourceHeight,
+      maxBytes: BigInt(highlightUploadMaxBytes(config)),
+    };
+    // After every chunk write that was already running: a write cannot land in the sealed file.
+    const sealed = await this.queue.serialize(uploadId, () => this.seal(row, limits));
+    return toHighlightUploadView(sealed, null);
   }
 
   async status(userId: string, uploadId: string): Promise<HighlightUploadView> {
-    return this.view(userId, await this.owned(userId, uploadId));
+    const row = await this.owned(userId, uploadId);
+    // A refused file (infected included) is deleted at the first look, not only at the sweeper's next pass.
+    if (row.status === HighlightUploadStatus.REJECTED) {
+      await this.queue.serialize(row.id, () => this.removeFiles(row.id)).catch(() => null);
+    }
+    return this.view(userId, row);
   }
 
   /** Idempotent: an upload that ended is done. A file a job is waiting for is not cancelled here. */
@@ -197,8 +195,8 @@ export class HighlightUploadRouteService {
   }
 
   private async view(userId: string, row: HighlightUploadRow): Promise<HighlightUploadView> {
-    const isReady = row.status === HighlightUploadStatus.READY;
-    // A READY upload that a job already took has nothing left to hand out.
+    // Scanned and READY only; and a READY upload that a job already took has nothing left to hand out.
+    const isReady = row.status === HighlightUploadStatus.READY && row.scannedAt !== null;
     const free = isReady && (await this.repository.jobOf(row.id)) === null;
     const source: HighlightProbeResponse | null = free
       ? await this.tokens.sourceFor(userId, row)
@@ -303,20 +301,59 @@ export class HighlightUploadRouteService {
     }
   }
 
-  private startCheck(row: HighlightUploadRow, caller: HighlightCallerAccess): void {
-    const { config } = caller.policy;
-    this.validating += 1;
-    const run = this.validator
-      .validate(row, {
-        maxSeconds: Math.min(caller.plan.maxSourceSeconds, HIGHLIGHT_SOURCE_SECONDS_CEILING),
-        maxHeight: config.maxSourceHeight,
-        maxBytes: BigInt(highlightUploadMaxBytes(config)),
-      })
-      .finally(() => {
-        this.validating -= 1;
-        this.pending.delete(run);
-      });
-    this.pending.add(run);
+  /**
+   * Seals the finished file (flushed, renamed to `source.bin`) and queues the check for the isolated worker:
+   * VALIDATING with the limits of this caller's plan and the policy. A file that is not the size recorded, or
+   * is past the cap, is refused here (a size is not a parse of the bytes).
+   */
+  private async seal(
+    row: HighlightUploadRow,
+    limits: HighlightUploadLimits,
+  ): Promise<HighlightUploadRow> {
+    const current = await this.repository.findOwned(row.userId, row.id);
+    if (current?.status !== HighlightUploadStatus.UPLOADING) return current ?? row;
+    const refusal = await this.sealFile(row, limits);
+    if (refusal !== null) return this.refuse(row, refusal);
+    const queued = await this.repository.queueCheck(row.id, limits);
+    return queued
+      ? { ...row, status: HighlightUploadStatus.VALIDATING }
+      : ((await this.repository.findOwned(row.userId, row.id)) ?? row);
+  }
+
+  /** Null when the file is sealed as `source.bin`; else the code it is refused with. */
+  private async sealFile(
+    row: HighlightUploadRow,
+    limits: HighlightUploadLimits,
+  ): Promise<HighlightErrorCode | null> {
+    const part = highlightUploadPartPath(this.root, row.id);
+    const source = highlightUploadSourcePath(this.root, row.id);
+    if (part === null || source === null) return HighlightErrorCode.HIGHLIGHT_INVALID_STATE;
+    try {
+      if ((await this.files.fileBytes(part)) !== row.sizeBytes) {
+        return HighlightErrorCode.HIGHLIGHT_SOURCE_INCOMPLETE;
+      }
+      if (row.sizeBytes > limits.maxBytes) return HighlightErrorCode.HIGHLIGHT_SOURCE_TOO_LARGE;
+      await this.files.flush(part);
+      await this.files.rename(part, source);
+      return null;
+    } catch {
+      this.logger.warn(`upload ${row.id}: the file could not be sealed`);
+      return HighlightErrorCode.HIGHLIGHT_SOURCE_UNREADABLE;
+    }
+  }
+
+  private async refuse(
+    row: HighlightUploadRow,
+    code: HighlightErrorCode,
+  ): Promise<HighlightUploadRow> {
+    await this.removeFiles(row.id);
+    await this.repository.transition(
+      row.id,
+      [HighlightUploadStatus.UPLOADING],
+      HighlightUploadStatus.REJECTED,
+      { failureCode: code },
+    );
+    return { ...row, status: HighlightUploadStatus.REJECTED, failureCode: code };
   }
 
   /** Ends an open upload: the status first, then its folder. */

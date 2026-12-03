@@ -84,4 +84,6 @@ export const HIGHLIGHT_TRANSIENT_MEDIA_ERRORS: ReadonlySet<HighlightErrorCode> =
   HighlightErrorCode.HIGHLIGHT_SOURCE_FAILED,
   HighlightErrorCode.HIGHLIGHT_DISK_UNAVAILABLE,
   HighlightErrorCode.HIGHLIGHT_CAPACITY,
+  /** The scanner of a link download gave no verdict (G3): tried again, then refused; never a pass. */
+  HighlightErrorCode.HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE,
 ]);

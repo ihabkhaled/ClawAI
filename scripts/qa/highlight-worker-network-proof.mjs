@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// Proof of the highlight worker's network boundary (ADR-237) with real containers, in a THROWAWAY compose
+// Proof of the highlight worker's network boundary (ADR-237, ADR-259) with real containers, in a THROWAWAY compose
 // project. It never touches the dev or production stack: every container, network and volume carries a random
 // `hlproof-` prefix, nothing is published except one random loopback port, and all of it is removed at the end.
 //
 // The project is derived from the REAL production compose files: each service's `networks` list, the network
 // definitions, the worker's environment, limits and healthcheck, and both sidecars' commands and healthchecks
 // are copied from them. pg-live, redis, rabbitmq, live-service (it migrates and writes the restricted role),
-// highlight-db-relay, highlight-egress and highlight-worker are real; every other datastore and service is a
+// highlight-db-relay, highlight-egress, highlight-clamav (the upload scanner: the pinned official image with the
+// real infra/clamav configuration) and highlight-worker are real; every other datastore and service is a
 // stand-in that really listens. For comparison one container sits where the worker used to sit (claw-network),
 // one on a plain `internal: true` network, and a host-network listener stands for "a service on the Docker host".
 //
@@ -95,6 +96,7 @@ const REAL = [
   'live-service',
   'highlight-db-relay',
   'highlight-egress',
+  'highlight-clamav',
   'highlight-worker',
 ];
 
@@ -155,7 +157,9 @@ function buildProject(certs, secrets) {
     'live-service': appContainer('live-service', {
       entrypoint: ['sh', '-c'],
       command: [
-        './node_modules/.bin/prisma migrate deploy >/dev/null &&node prisma/seeders/live-policy.seeder.cjs && exec node dist/main.js',
+        // The CLI is in the workspace's own node_modules on some images and hoisted to the repository root on others
+        // (`$$` is compose's escape for a literal dollar sign).
+        'P=./node_modules/.bin/prisma; [ -x "$$P" ] || P=../../node_modules/.bin/prisma; "$$P" migrate deploy >/dev/null && node prisma/seeders/live-policy.seeder.cjs && exec node dist/main.js',
       ],
       environment: {
         NODE_ENV: 'production',
@@ -202,6 +206,22 @@ function buildProject(certs, secrets) {
       user: '1001:1001',
       volumes: code,
     }),
+    // The upload scanner: the real image, entry point, user, mounts and limits of the production file.
+    'highlight-clamav': {
+      ...copy('highlight-clamav', [
+        ...hardening,
+        'image',
+        'user',
+        'entrypoint',
+        'tmpfs',
+        'networks',
+        'stop_grace_period',
+      ]),
+      volumes: [
+        'highlight-clamav-data:/var/lib/clamav',
+        `${slashes(repoPath('infra/clamav'))}:/etc/claw-clamav:ro`,
+      ],
+    },
     'highlight-worker': appContainer('highlight-worker', {
       ...copy('highlight-worker', [...hardening, 'environment', 'depends_on']),
       entrypoint: ['node', 'dist/main.js'],
@@ -280,7 +300,12 @@ function buildProject(certs, secrets) {
     name: PREFIX,
     services,
     networks,
-    volumes: { 'pg-live-data': {}, 'highlight-work-data': {}, 'highlight-clips-data': {} },
+    volumes: {
+      'pg-live-data': {},
+      'highlight-work-data': {},
+      'highlight-clips-data': {},
+      'highlight-clamav-data': {},
+    },
   };
 }
 
@@ -425,10 +450,39 @@ console.log(JSON.stringify({
 process.exit(0);
 `;
 
+// The worker's own scanner client (the compiled class, over the real network) scans files it writes on its work volume:
+// a clean file, and the standard EICAR test file built from two halves (it is not malware; every engine flags it).
+const SCAN_PROBE = `
+import { mkdir, rm, writeFile } from 'node:fs/promises';
+const { HighlightClamdClient } = await import('${APP}/dist/modules/highlights/upload-check/clients/highlight-clamd.client.js');
+const directory = '/var/lib/claw-highlights/work/scan-proof';
+await mkdir(directory, { recursive: true });
+const client = new HighlightClamdClient();
+const scan = async (name, content) => {
+  const path = directory + '/' + name;
+  await writeFile(path, content);
+  try {
+    const verdict = await client.scanFile(path, BigInt(content.length), BigInt(content.length), new AbortController().signal);
+    return verdict.kind;
+  } catch (error) {
+    return 'NO-VERDICT(' + (error.failure ?? error.name) + ')';
+  }
+};
+const eicar = Buffer.from('X5O!P%@AP[4\\\\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*', 'latin1');
+const out = {
+  clean: await scan('clean.bin', Buffer.alloc(2_000_000, 'a clean video would be here ')),
+  eicar: await scan('eicar.bin', eicar),
+};
+await rm(directory, { recursive: true, force: true });
+console.log(JSON.stringify(out));
+process.exit(0);
+`;
+
 const DATABASE_PROBE = `
 import pg from 'pg';
-import { createHmac } from 'node:crypto';
-const password = createHmac('sha256', process.env.HIGHLIGHT_WORKER_TOKEN).update('claw:highlight-worker:postgres:v1').digest('hex');
+import { hkdfSync } from 'node:crypto';
+// The same derivation as the service (deriveHighlightWorkerDbPassword: HKDF-SHA256 of the worker token).
+const password = Buffer.from(hkdfSync('sha256', process.env.HIGHLIGHT_WORKER_TOKEN, '', 'claw:highlight-worker:postgres:v1', 32)).toString('hex');
 const attempt = async (user, secretValue, sql) => {
   const client = new pg.Client({ host: 'highlight-db-relay', port: 5432, database: 'claw_live', user, password: secretValue, connectionTimeoutMillis: 8000 });
   try {
@@ -521,7 +575,12 @@ async function main() {
       allowFailure: true,
     });
     const ids = {};
-    for (const service of ['live-service', 'highlight-db-relay', 'highlight-egress']) {
+    for (const service of [
+      'live-service',
+      'highlight-db-relay',
+      'highlight-egress',
+      'highlight-clamav',
+    ]) {
       ids[service] = await waitHealthy(project, service, 300);
     }
     ids.worker = await waitHealthy(project, 'highlight-worker', 300);
@@ -530,7 +589,13 @@ async function main() {
     }
 
     console.log('\n[1] the real containers on the real network layout');
-    for (const service of ['live-service', 'highlight-db-relay', 'highlight-egress', 'worker']) {
+    for (const service of [
+      'live-service',
+      'highlight-db-relay',
+      'highlight-egress',
+      'highlight-clamav',
+      'worker',
+    ]) {
       const state = inspect(ids[service]).State.Health.Status;
       expect(`${service} healthcheck (copied from the production compose)`, state, 'healthy');
     }
@@ -538,7 +603,7 @@ async function main() {
     expect(
       'networks of the worker container',
       attached.join(','),
-      `${PREFIX}-highlight-egress,${PREFIX}-highlight-link`,
+      `${PREFIX}-highlight-egress,${PREFIX}-highlight-link,${PREFIX}-highlight-scan`,
     );
     const interfaces = docker([
       'exec',
@@ -567,16 +632,21 @@ async function main() {
       const id = docker(['network', 'inspect', `${PREFIX}-${key}`, '--format', '{{.Id}}']);
       return `br-${id.slice(0, 12)}`;
     };
-    const workerBridges = ['highlight-link', 'highlight-egress'].map(bridgeOf);
+    const workerBridges = ['highlight-link', 'highlight-egress', 'highlight-scan'].map(bridgeOf);
     const onWorkerBridges = hostAddresses.filter(([name]) => workerBridges.includes(name));
     expect(
-      'IPv4 addresses the Docker host holds on the two worker bridges',
+      'IPv4 addresses the Docker host holds on the three worker bridges',
       String(onWorkerBridges.length),
       '0',
     );
     const plainBridge = bridgeOf('plain-internal-net');
     const plainGateway = hostAddresses.find(([name]) => name === plainBridge)?.[1] ?? 'none';
 
+    const scannerIps = Object.fromEntries(
+      Object.entries(inspect(ids['highlight-clamav']).NetworkSettings.Networks).map(
+        ([name, entry]) => [name, entry.IPAddress],
+      ),
+    );
     const forbidden = [
       ['redis by name', ['redis', 6379]],
       ['redis by IP', [ipsOf(ids.redis)[0], 6379]],
@@ -584,6 +654,8 @@ async function main() {
       ['mongodb by name', ['mongodb', 27_017]],
       ['mongodb by IP', [sharedStandIn, 27_017]],
       ['clamav by IP', [sharedStandIn, 3310]],
+      // The scanner's address on its own uplink network: the worker is not on that network.
+      ['the scanner uplink address', [scannerIps[`${PREFIX}-highlight-scan-uplink`], 3310]],
       ['pg-live by name (only the relay may reach it)', ['pg-live', 5432]],
       ['pg-live by IP', [ipsOf(ids['pg-live'])[0], 5432]],
       ['pg-auth by name', ['pg-auth', 5432]],
@@ -644,6 +716,7 @@ async function main() {
 
     console.log('\n[5] what the worker must reach');
     const allowed = [
+      ['highlight-clamav:3310 (the upload scanner, clamd only)', ['highlight-clamav', 3310]],
       ['live-service:4022 (worker gateway)', ['live-service', 4022]],
       ['live-service link IP', [linkIp, 4022]],
       ['highlight-db-relay:5432', ['highlight-db-relay', 5432]],
@@ -658,12 +731,54 @@ async function main() {
       ['highlight-db-relay', 6379],
       ['highlight-egress', 5432],
       ['live-service', 5432],
+      ['highlight-clamav', 22],
+      ['highlight-clamav', 5432],
     ]);
     expect(
-      'no other port answers on those three',
+      'no other port answers on those four',
       closed.every((result) => result.startsWith('BLOCKED')) ? 'all blocked' : closed.join(' '),
       'all blocked',
     );
+
+    console.log(
+      '\n[5b] the upload scanner: reachable only from the worker, with the one route out of the group',
+    );
+    // The old position and the shared network cannot see the scanner at all.
+    const fromOutside = connectAll(ids['before-worker'], [
+      ['highlight-clamav', 3310],
+      [scannerIps[`${PREFIX}-highlight-scan`], 3310],
+      [scannerIps[`${PREFIX}-highlight-scan-uplink`], 3310],
+    ]);
+    expect(
+      'a container on the shared network reaching the scanner (name, scan IP, uplink IP)',
+      fromOutside.every((result) => result.startsWith('BLOCKED'))
+        ? 'all blocked'
+        : fromOutside.join(' '),
+      'all blocked',
+    );
+    const scanner = inspect(ids['highlight-clamav']);
+    expect('scanner runs as', scanner.Config.User, '1000:1000');
+    expect('scanner root filesystem read-only', String(scanner.HostConfig.ReadonlyRootfs), 'true');
+    expect('scanner capabilities dropped', scanner.HostConfig.CapDrop.join(','), 'ALL');
+    expect('scanner published ports', JSON.stringify(scanner.HostConfig.PortBindings ?? {}), '{}');
+    expect('scanner memory limit', String(scanner.HostConfig.Memory), String(3 * 1024 ** 3));
+    const route = docker([
+      'exec',
+      ids['highlight-clamav'],
+      'sh',
+      '-c',
+      'awk \'NR>1 && $2=="00000000" {n++} END {print n+0}\' /proc/net/route',
+    ]);
+    expect('scanner has a default route (its own freshclam needs one)', route, '1');
+    const logs = docker(['logs', ids['highlight-clamav']], { allowFailure: true });
+    expect(
+      'freshclam reached the signature servers from inside the scanner',
+      /(updated|up-to-date)/u.test(logs) ? 'updated' : 'no update line',
+      'updated',
+    );
+    const verdicts = runModule(ids.worker, SCAN_PROBE, null);
+    expect('the worker scans a clean file through its own client', verdicts.clean, 'CLEAN');
+    expect('the worker scans the standard EICAR test file', verdicts.eicar, 'INFECTED');
 
     console.log('\n[6] the database through the relay');
     const database = runModule(ids.worker, DATABASE_PROBE, null);

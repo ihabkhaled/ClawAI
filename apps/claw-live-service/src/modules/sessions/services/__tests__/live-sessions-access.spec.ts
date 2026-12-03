@@ -351,18 +351,22 @@ describe('browser-capture audio', () => {
     const world = setup();
     world.adapter.getEntitlements.mockImplementation(answer);
     const capture = { claimRateSlot: vi.fn().mockResolvedValue(true), enqueue: vi.fn() };
+    const guard = { assertWav: vi.fn().mockResolvedValue(undefined) };
     const service = new LiveCaptureService(
       {
         findTarget: vi.fn().mockResolvedValue({ ...target, lastHeartbeatAt: new Date() }),
       } as never,
       capture as never,
       world.access,
+      guard as never,
     );
 
     await expect(
       service.ingest('sess1', 'u1', pcmToWav(Buffer.alloc(32_000), 16_000, 1), String(Date.now())),
     ).rejects.toMatchObject({ status });
     expect(capture.enqueue).not.toHaveBeenCalled();
+    // Access is checked before the scan: a caller who may not use Live never costs one.
+    expect(guard.assertWav).not.toHaveBeenCalled();
   });
 });
 

@@ -139,9 +139,9 @@ Every uploaded file passes 4 security checks before storage:
 
 ### 1. Antivirus Scan (ClamAV)
 
-- ClamAV Docker container (`clamav/clamav-debian:stable`, port 3310)
+- ClamAV Docker container (`clamav/clamav-debian` pinned by version and digest, `AlertExceedsMax yes`, port 3310)
 - Files sent via TCP INSTREAM protocol
-- **Fail-closed**: if ClamAV is down, upload is rejected (not allowed through)
+- **Fail-closed**: if ClamAV is down, upload is rejected (not allowed through); the same pipeline runs on `extract-text`, `transcribe-*`, hosted artifacts and `POST /internal/files/scan` (ADR-262), and production refuses `CLAMAV_ENABLED=false`
 - Configure: `CLAMAV_HOST`, `CLAMAV_PORT`, `CLAMAV_ENABLED`
 
 ### 2. Magic Byte Validation

@@ -9,12 +9,14 @@ import { join } from 'node:path';
 import { HighlightErrorCode, HighlightSourceKind, HighlightStage } from '@claw/shared-types';
 
 import { HighlightAssetKind } from '../../../../generated/prisma';
+import { HighlightProbeScope } from '../../contracts/enums/highlight-probe-scope.enum';
 import { HighlightUnitOutcomeKind } from '../../contracts/enums/highlight-unit-outcome-kind.enum';
 import type { StageContext, WorkUnit } from '../../contracts/types/highlight-stage.types';
 import { HighlightAcquireStageService } from '../services/highlight-acquire-stage.service';
 import { HighlightPreflightStageService } from '../services/highlight-preflight-stage.service';
 import { HighlightUploadSourceService } from '../services/highlight-upload-source.service';
 import { isHighlightWatchUrl } from '../utilities/highlight-source-url.utility';
+import { hashingScanner } from './support/hashing-scanner';
 import { createMediaWorld, TX } from './support/highlight-media-world';
 
 const GIB = 1024 ** 3;
@@ -72,6 +74,8 @@ afterEach(async () => {
 });
 
 const uploads = () => new HighlightUploadSourceService(world.root, world.files);
+// A link job is scanned (G3, highlight-link-scan-acquire.spec.ts); here the scanner is a clean fake.
+const scanner = hashingScanner();
 const acquire = (withUploads = true) =>
   new HighlightAcquireStageService(
     world.root,
@@ -80,6 +84,7 @@ const acquire = (withUploads = true) =>
     world.workspace,
     registry as never,
     withUploads ? uploads() : undefined,
+    scanner as never,
   );
 const preflight = () =>
   new HighlightPreflightStageService(
@@ -192,6 +197,31 @@ describe('ACQUIRE of an uploaded file', () => {
       errorCode: HighlightErrorCode.HIGHLIGHT_SOURCE_UNREADABLE,
     });
     expect(await readdir(join(world.root, 'work', 'job1'))).toEqual([]);
+  });
+
+  it('copies and verifies the hash FIRST, then probes the copy: no tool ever opens the API-writable upload (attack review item 1)', async () => {
+    const uploaded = await putUpload();
+    const probed: string[] = [];
+    tool.probeFile.mockImplementation((path: string) => {
+      probed.push(path);
+      return Promise.resolve(info);
+    });
+    await acquire().runUnit(context(), unit(), signal, none);
+    expect(probed.length).toBeGreaterThan(0);
+    expect(probed).not.toContain(uploaded);
+    for (const path of probed) expect(path).toContain(join(world.root, 'work', 'job1'));
+  });
+
+  it('a file swapped after the check is never probed at all: the hash is compared before any parser reads it', async () => {
+    await putUpload(Buffer.from('somebody changed these bytes'));
+    await acquire().runUnit(context(), unit(), signal, none);
+    expect(tool.probeFile).not.toHaveBeenCalled();
+  });
+
+  it('probes an upload with the upload scope (mp4/mov and matroska/webm only)', async () => {
+    await putUpload();
+    await acquire().runUnit(context(), unit(), signal, none);
+    for (const call of tool.probeFile.mock.calls) expect(call[2]).toBe(HighlightProbeScope.UPLOAD);
   });
 
   it('applies the plan and policy limits again', async () => {

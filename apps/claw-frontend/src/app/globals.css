@@ -1511,15 +1511,28 @@
     color: var(--editorial-paper);
   }
 
+  /* Bare on the page the ground is paper, so the secondary button takes the ink colour. Inside the inverted
+   * panel (ground = ink) it takes paper. Written for the panel only it was paper on paper on
+   * /features/live-intelligence, in both themes. */
   .editorial-comparison__cta-secondary {
-    border: 1px solid var(--editorial-paper);
+    border: 1px solid var(--editorial-ink);
+    color: var(--editorial-ink);
+  }
+
+  .editorial-comparison__cta .editorial-comparison__cta-secondary {
+    border-color: var(--editorial-paper);
     color: var(--editorial-paper);
   }
 
   .editorial-comparison__cta-primary:focus-visible,
   .editorial-comparison__cta-secondary:focus-visible {
-    outline: 3px solid var(--editorial-paper);
+    outline: 3px solid var(--editorial-ink);
     outline-offset: 0.25rem;
+  }
+
+  .editorial-comparison__cta .editorial-comparison__cta-primary:focus-visible,
+  .editorial-comparison__cta .editorial-comparison__cta-secondary:focus-visible {
+    outline-color: var(--editorial-paper);
   }
 
   .editorial-comparison:dir(rtl) .editorial-comparison__stamp,

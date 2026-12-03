@@ -46,6 +46,10 @@ export class OllamaManager {
 
   private readonly pullProgressSubjects = new Map<string, Subject<PullProgressEvent>>();
   private readonly activePullJobs = new Set<string>();
+  // Pull starts in progress, by model name. "Is a job active" and the job insert are two database
+  // calls, so two simultaneous starts would both insert; the second joins the first one's answer.
+  // In-memory on purpose: one replica runs this service (ADR-261 addendum).
+  private readonly catalogPullStarts = new Map<string, Promise<{ pullJobId: string }>>();
 
   constructor(
     private readonly localModelsRepository: LocalModelsRepository,
@@ -139,6 +143,24 @@ export class OllamaManager {
       `pullModelFromCatalog: pulling ${modelFullName} from catalog id=${catalogEntry.id}`,
     );
 
+    const starting = this.catalogPullStarts.get(modelFullName);
+    if (starting !== undefined) {
+      this.logger.log(`pullModelFromCatalog: ${modelFullName} is already starting — joining it`);
+      return starting;
+    }
+    const start = this.startCatalogPull(catalogEntry, modelFullName);
+    this.catalogPullStarts.set(modelFullName, start);
+    try {
+      return await start;
+    } finally {
+      this.catalogPullStarts.delete(modelFullName);
+    }
+  }
+
+  private async startCatalogPull(
+    catalogEntry: ModelCatalogEntry,
+    modelFullName: string,
+  ): Promise<{ pullJobId: string }> {
     const existingJob = await this.pullJobsRepository.findActiveByModelName(modelFullName);
     if (existingJob) {
       this.logger.log(

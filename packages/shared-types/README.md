@@ -76,6 +76,9 @@ as on when absent. A saved policy that holds it is refused by an older image, so
 - `HighlightSourceKind` and `HighlightUploadStatus` (enums) and the upload request and response types in
   `highlight-upload.type.ts` serve the video-file source (ADR-254). New error codes were added to
   `HighlightErrorCode`; the frontend maps every code to a translated string.
+- `HighlightErrorCode.HIGHLIGHT_UPLOAD_INFECTED` and `HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE` (ADR-259): an uploaded file is checked in the
+  isolated worker (magic bytes, ClamAV, ffprobe). Infected = refused and deleted (the signature is never named);
+  scanner unreachable for the whole retry window = refused, never accepted unscanned. Additive; translated in every locale.
 - `HighlightPlanLimitsView` and `HighlightPlanLimitsResponse` are the public `GET /highlights/plans` contract
   (ADR-256): plan slug, `jobsPerMonth` (null = unlimited), per-day cap, longest video, clips, output height.
 - `HighlightJobModelView.replacedFrom` (optional) names the pick a replacement judge stands in for (ADR-255).
@@ -85,3 +88,7 @@ as on when absent. A saved policy that holds it is refused by an older image, so
   (optional) says whether a channel granted it. Nothing in ClawAI uses the permission yet (ADR-237 addendum).
 - `HighlightErrorCode.HIGHLIGHT_YOUTUBE_SOURCE_NOT_OWNED` (ADR-258): clips of a YouTube-link job upload only when the video
   belongs to the connected channel; the frontend maps it to a translated message.
+- `HighlightErrorCode.HIGHLIGHT_YOUTUBE_OWNERSHIP_UNVERIFIED` (ADR-260): the ownership check could not be answered (Google
+  unreachable or an error answer); additive, translated in every locale, never a refusal of the video itself.
+  `HighlightYoutubeVideosResponse` / `HighlightYoutubeVideoView` (`GET /highlights/youtube/videos`) list a channel's own
+  uploads for the wizard picker; `HighlightJobDetail.autoUploadNote` (optional) says why a creation-time auto-upload sent nothing.

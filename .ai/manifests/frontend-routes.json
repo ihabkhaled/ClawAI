@@ -477,6 +477,11 @@
       "route": "/agent"
     },
     {
+      "file": "apps/claw-frontend/src/app/(portal)/agent/pair/page.tsx",
+      "kind": "page",
+      "route": "/agent/pair"
+    },
+    {
       "file": "apps/claw-frontend/src/app/(portal)/agent/recipe-runs/[runId]/page.tsx",
       "kind": "page",
       "route": "/agent/recipe-runs/[runId]"

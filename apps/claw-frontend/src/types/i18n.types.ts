@@ -4026,6 +4026,7 @@ export type TranslationDictionary = {
     connect: {
       title: string;
       approveDescription: string;
+      codeConfirm: string;
       scopesLabel: string;
       approveButton: string;
       denyButton: string;
@@ -7814,8 +7815,20 @@ export type MediaUiLocaleTranslation = {
       toolUnavailable: string;
       fileNotFound: string;
       processingError: string;
+      pdfEmpty: string;
+      pdfTextNotStored: string;
       generic: string;
     };
+  };
+  /** An upload the file-service refused: infected, unsupported type, or any other failed safety check. */
+  uploadRefusal: {
+    infected: string;
+    unsupportedType: string;
+    rejected: string;
+    /** A chunk took the staged bytes over the size the upload declared (413). */
+    chunkedExceedsDeclaredSize: string;
+    /** The user already holds the maximum of open upload sessions (429). */
+    chunkedTooManySessions: string;
   };
   deliveryReason: {
     noVision: string;

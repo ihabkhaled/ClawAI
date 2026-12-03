@@ -381,6 +381,8 @@ connection is made to a checked address: private is allowed for a connector base
 definition base is `publicOnly` while a request still goes to its own host (`OpenAICompatibleAdapter` third argument).
 A new adapter passes `declaredHost(url)` as before and needs nothing else. Tests replace the seams in
 `common/constants/outbound.constants.ts` (`vitest.setup.ts`); never add a test that resolves a real name.
+`outbound-call-sites.spec.ts` (2026-12-03, TD-047) fails if a raw `fetch`, axios or `node:http` client appears outside
+`http.utility.ts`: add the call there, never beside it.
 
 ## Ollama vision: ask Ollama, never the name (2026-12-01)
 

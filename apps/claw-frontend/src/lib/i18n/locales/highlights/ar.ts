@@ -125,7 +125,7 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     limitSize: 'ملفات حتى {size}.',
     selected: 'الملف المختار:',
     starting: 'نجهّز لاستقبال الفيديو…',
-    checking: 'نفحص الفيديو…',
+    checking: 'نفحص الملف للتأكد من سلامته…',
     cancel: 'إلغاء الرفع',
     retry: 'حاول مرة أخرى',
     another: 'اختر ملفًا آخر',
@@ -414,7 +414,7 @@ export const highlightsAr: HighlightsLocaleTranslation = {
   publication: {
     upload: 'رفع إلى YouTube',
     uploadAll: 'رفع الكل إلى YouTube',
-    connectOwnChannel: 'اربط قناتك على YouTube لرفع مقاطع فيديوهاتك الخاصة.',
+    connectOwnChannel: 'اربط قناتك على YouTube لرفع مقاطع من فيديوهاتك الخاصة.',
     dialogTitle: 'رفع هذا المقطع إلى YouTube',
     dialogAllTitle: 'رفع كل المقاطع الجاهزة إلى YouTube',
     aspectLabel: 'أي شكل سيُرفع',
@@ -454,6 +454,15 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     downloadScopeGranted:
       'تم منح إذن إضافي اختياري: تنزيل فيديوهاتك العامة على YouTube (غير مستخدم حتى الآن).',
     noAccounts: 'لا توجد قناة مربوطة.',
+    pickerOpen: 'اختر أحد فيديوهاتي على YouTube',
+    pickerTitle: 'فيديوهاتك على YouTube',
+    pickerLoading: 'جارٍ تحميل فيديوهاتك…',
+    pickerEmpty: 'لم يُعثر على أي فيديو على قناتك.',
+    pickerError: 'تعذّر تحميل فيديوهاتك الآن. حاول مرة أخرى.',
+    pickerMore: 'تحميل المزيد',
+    pickerStudio: 'فتح في YouTube Studio',
+    pickerStudioHint:
+      'إذا منع YouTube خادمنا من قراءة أحد الفيديوهات، فافتحه في YouTube Studio ونزّل النسخة الأصلية واستخدم علامة تبويب الرفع.',
     callbackTitle: 'ربط YouTube',
     callbackWorking: 'جارٍ ربط قناتك…',
     callbackConnected: 'تم الربط مع {channel}.',
@@ -478,6 +487,9 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     notMeasured: 'لم تُقَس',
     youtubeInserts: 'عمليات الرفع إلى YouTube اليوم',
     providerCost: 'تكلفة نماذج المنصة اليوم',
+    tabOverview: 'النظرة العامة والإعدادات',
+    tabJobs: 'المهام',
+    pageNumber: 'الصفحة {page}',
     jobsTitle: 'كل المهام',
     jobsEmpty: 'لا توجد مهام بعد.',
     columnUser: 'المستخدم',
@@ -615,6 +627,8 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     youtubeSourceForbidden: 'مقاطع فيديو YouTube لا تُرفع أبدًا.',
     youtubeSourceNotOwned:
       'هذا الفيديو ليس على قناة YouTube التي ربطتها، لذلك لا يمكن رفع مقاطعه إليها.',
+    youtubeOwnershipUnverified:
+      'تعذّر علينا التأكد من أن هذا الفيديو موجود على قناة YouTube التي ربطتها. يُرجى المحاولة مرة أخرى بعد بضع دقائق.',
     youtubeReconnect: 'أعد ربط قناتك على YouTube وامنح إذن الرفع.',
     youtubeConnectFailed: 'لم يكتمل ربط YouTube. ابدأ من جديد.',
     youtubeNoChannel: 'لا توجد قناة YouTube لحساب Google هذا.',
@@ -629,5 +643,9 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     fileSourceDisabled: 'البدء من ملف مرفوع متوقف الآن. استخدم رابط فيديو.',
     dailyUploadLimit: 'رفعت فيديوهات كثيرة اليوم. حاول غدًا.',
     uploadFailed: 'تعذّر إرسال الملف. حاول مرة أخرى.',
+    sourceScanLimit:
+      'هذا الفيديو أكبر من أن يفحصه فحص السلامة. جرّب نسخة أقصر أو بجودة أقل، أو ارفع الملف بدلًا من ذلك.',
+    uploadInfected: 'تم حظر هذا الملف لأنه لم يجتز فحص السلامة.',
+    uploadScanUnavailable: 'تعذّر علينا فحص الملف الآن. يُرجى المحاولة مرة أخرى بعد بضع دقائق.',
   },
 };

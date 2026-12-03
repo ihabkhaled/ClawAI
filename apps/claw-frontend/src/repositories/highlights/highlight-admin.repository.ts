@@ -8,7 +8,7 @@ import type {
   HighlightAdminYoutubeAppView,
 } from '@claw/shared-types';
 
-import { HIGHLIGHT_API, HIGHLIGHT_JOB_PAGE_SIZE } from '@/constants/highlight.constants';
+import { HIGHLIGHT_API } from '@/constants/highlight.constants';
 import { apiClient } from '@/services/shared/api-client';
 
 /** Highlight Studio admin API (ADMIN_HIGHLIGHTS_MANAGE). */
@@ -18,9 +18,9 @@ export const highlightAdminRepository = {
     return response.data;
   },
 
-  async listJobs(cursor: string | null): Promise<HighlightAdminJobListResponse> {
+  async listJobs(cursor: string | null, limit: number): Promise<HighlightAdminJobListResponse> {
     const response = await apiClient.get<HighlightAdminJobListResponse>(HIGHLIGHT_API.ADMIN_JOBS, {
-      limit: String(HIGHLIGHT_JOB_PAGE_SIZE),
+      limit: String(limit),
       ...(cursor === null ? {} : { cursor }),
     });
     return response.data;

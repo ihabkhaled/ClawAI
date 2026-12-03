@@ -49,6 +49,15 @@ export enum HighlightErrorCode {
   HIGHLIGHT_UPLOAD_CHUNK_INVALID = 'HIGHLIGHT_UPLOAD_CHUNK_INVALID',
   /** `complete` was called before every chunk arrived. */
   HIGHLIGHT_UPLOAD_INCOMPLETE = 'HIGHLIGHT_UPLOAD_INCOMPLETE',
+  /** The isolated check (virus scan) found the uploaded file unsafe. The file is deleted; the signature is never named (ADR-259). */
+  HIGHLIGHT_UPLOAD_INFECTED = 'HIGHLIGHT_UPLOAD_INFECTED',
+  /** The scanner could not be reached for the whole retry window. The file is refused, never accepted unscanned (ADR-259). */
+  HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE = 'HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE',
+  /**
+   * The file is bigger than the safety scan can check (2 GiB minus 3, or ClamAV's own limits): a limit WE introduced, so it
+   * never counts against the user's monthly jobs. The user's own too-long or too-large video stays HIGHLIGHT_SOURCE_TOO_LARGE.
+   */
+  HIGHLIGHT_SOURCE_SCAN_LIMIT = 'HIGHLIGHT_SOURCE_SCAN_LIMIT',
   HIGHLIGHT_SOURCE_UNSUPPORTED = 'HIGHLIGHT_SOURCE_UNSUPPORTED',
   HIGHLIGHT_SOURCE_IS_LIVE = 'HIGHLIGHT_SOURCE_IS_LIVE',
   HIGHLIGHT_SOURCE_UPCOMING = 'HIGHLIGHT_SOURCE_UPCOMING',
@@ -93,6 +102,8 @@ export enum HighlightErrorCode {
   HIGHLIGHT_YOUTUBE_SOURCE_FORBIDDEN = 'HIGHLIGHT_YOUTUBE_SOURCE_FORBIDDEN',
   /** The YouTube video is not on the channel the user connected (ADR-258). */
   HIGHLIGHT_YOUTUBE_SOURCE_NOT_OWNED = 'HIGHLIGHT_YOUTUBE_SOURCE_NOT_OWNED',
+  /** Google could not be reached or answered an error while checking who owns the video (ADR-260). */
+  HIGHLIGHT_YOUTUBE_OWNERSHIP_UNVERIFIED = 'HIGHLIGHT_YOUTUBE_OWNERSHIP_UNVERIFIED',
   HIGHLIGHT_YOUTUBE_ACCOUNT_NOT_FOUND = 'HIGHLIGHT_YOUTUBE_ACCOUNT_NOT_FOUND',
   HIGHLIGHT_YOUTUBE_REAUTH_REQUIRED = 'HIGHLIGHT_YOUTUBE_REAUTH_REQUIRED',
   HIGHLIGHT_YOUTUBE_OAUTH_STATE_INVALID = 'HIGHLIGHT_YOUTUBE_OAUTH_STATE_INVALID',

@@ -6,6 +6,8 @@ import {
   TranscriptionMetricSource,
   TranscriptionUnusableReason,
 } from '../../../common/enums';
+import { ANTIVIRUS_UNAVAILABLE_ERROR_CODE } from '../../../common/constants/clamav.constants';
+import { BusinessException } from '../../../common/errors';
 import { FileMediaMetricsService } from '../../metrics/services/file-media-metrics.service';
 import { TranscriptionCapabilityClient } from '../clients/transcription-capability.client';
 import {
@@ -30,6 +32,7 @@ import {
 } from '../constants/video-processing.constants';
 import { type TranscribeMediaDto } from '../dto/transcribe-media.dto';
 import { type TranscribeChunkCaller } from '../types/transcribe-chunk.types';
+import { type RecordingScanTarget } from '../types/transcribe-read.types';
 import {
   type ReadableRecording,
   type RecordingPreparation,
@@ -53,6 +56,8 @@ import {
 import { classifyReadMedia } from '../utilities/transcribe-read-media.utility';
 import { isNonSpeechChunk } from '../utilities/transcribe-chunk-language.utility';
 import { isSilentPeak } from '../utilities/volume-detect.utility';
+import { recordingScanTarget } from '../utilities/transcribe-scan.utility';
+import { FileSecurityManager } from './file-security.manager';
 import { TranscriptionCostManager } from './transcription-cost.manager';
 import { TranscriptionManager } from './transcription.manager';
 import { VideoMediaManager } from './video-media.manager';
@@ -73,6 +78,7 @@ export class TranscriptionMediaManager {
     private readonly media: VideoMediaManager,
     private readonly costs: TranscriptionCostManager,
     private readonly metrics: FileMediaMetricsService,
+    private readonly security: FileSecurityManager,
   ) {}
 
   async transcribe(
@@ -111,12 +117,37 @@ export class TranscriptionMediaManager {
     if (kind === null) {
       return this.notReady(TranscribeMediaRefusal.UNSUPPORTED);
     }
+    // ADR-262: bytes fetched from a link are scanned BEFORE ffprobe, ffmpeg or any provider. A refusal is
+    // this route's own answer (REFUSED, nothing spent), never a thrown error the caller would book.
+    const unsafe = await this.scanRefusal(recordingScanTarget(kind, dto.fileName), bytes);
+    if (unsafe !== null) {
+      return this.notReady(unsafe);
+    }
     if (kind.kind === 'video' || (await this.holdsRealVideo(bytes))) {
       return this.media.withBufferWorkspace(bytes, (workspace) =>
         this.prepareTrack(workspace, dto.maxSeconds),
       );
     }
     return this.prepareAudio(bytes, kind.mimeType, dto.maxSeconds);
+  }
+
+  /** Why the pipeline refused these bytes, or null when they passed. The scanner being down is not a verdict. */
+  private async scanRefusal(
+    target: RecordingScanTarget,
+    bytes: Buffer,
+  ): Promise<TranscribeMediaRefusal | null> {
+    try {
+      await this.security.assertClean(target.filename, target.mimeType, bytes);
+      return null;
+    } catch (error: unknown) {
+      if (!(error instanceof BusinessException)) {
+        throw error;
+      }
+      this.logger.warn(`scanRefusal: recording refused (${error.code})`);
+      return error.code === ANTIVIRUS_UNAVAILABLE_ERROR_CODE
+        ? TranscribeMediaRefusal.SCANNER_UNAVAILABLE
+        : TranscribeMediaRefusal.REJECTED;
+    }
   }
 
   private async prepareAudio(

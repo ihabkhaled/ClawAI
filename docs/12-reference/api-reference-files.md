@@ -167,6 +167,21 @@ Store a base64-encoded image as a file. Used by image-service.
 
 Response: `{ "fileId": "clfile..." }`
 
+### POST /internal/files/scan
+
+[ADR-262](../13-adr/adr-262-every-byte-path-of-file-service-is-scanned-and-the-scan-is-callable.md). Service token. The whole
+upload security pipeline (filename, magic bytes, archive shape, ClamAV) over bytes the caller holds; **nothing is stored**
+(no file, row or event) and neither content nor name is logged. At most 15,000,000 bytes decoded; a bigger body is `413 SCAN_PAYLOAD_TOO_LARGE`.
+
+```json
+{ "filename": "report.pdf", "mimeType": "application/pdf", "contentBase64": "JVBERi0x..." }
+```
+
+Response: `200 { "clean": true }`. A refusal is the upload's: `422 FILE_SECURITY_CHECK_FAILED` (reason codes in the
+message, and as `reasonCodes`, e.g. `["filename_validation","dangerous_extension"]` or `["antivirus_scan"]`), or
+`503 ANTIVIRUS_UNAVAILABLE` with `reasonCodes: ["antivirus_unavailable"]` when the scanner is the only failing check (retryable). `400` for a body that
+breaks the contract (strict: unknown fields refused).
+
 ### POST /internal/files/transcribe-chunk
 
 Live Intelligence ([ADR-221](../13-adr/adr-221-live-intelligence-shared-live-stream-analysis.md)).

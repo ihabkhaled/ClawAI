@@ -22,4 +22,6 @@ export enum LiveErrorCode {
   LIVE_CAPTURE_CHUNK_TIME_INVALID = 'LIVE_CAPTURE_CHUNK_TIME_INVALID',
   /** Browser capture: body larger than 400 KB (413). */
   LIVE_CAPTURE_TOO_LARGE = 'LIVE_CAPTURE_TOO_LARGE',
+  /** Browser capture: the safety scan of the chunk gave no verdict, so it was not queued (503, retry later). */
+  LIVE_CAPTURE_SCAN_UNAVAILABLE = 'LIVE_CAPTURE_SCAN_UNAVAILABLE',
 }

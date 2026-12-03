@@ -12,6 +12,14 @@ export const CHUNKED_UPLOAD_THRESHOLD_BYTES = 4 * 1024 * 1024; // 4MB
 /** Per-chunk ceiling. Keeps each request body small regardless of client chunk size. */
 export const CHUNKED_UPLOAD_MAX_CHUNK_BYTES = 8 * 1024 * 1024; // 8MB
 
+/**
+ * Sessions one user may hold open at once (ADR-262). Staged chunks are NOT scanned until `complete`, so
+ * what a user can park on disk is bounded: this many sessions, each at most its declared size (50 MB), i.e.
+ * 500 MB per user, for at most CHUNKED_UPLOAD_SESSION_TTL_MS. A composer attaches a handful of large files
+ * at once and aborts a removed one at once; abandoned ones count until swept.
+ */
+export const CHUNKED_UPLOAD_MAX_OPEN_SESSIONS_PER_USER = 10;
+
 /** A session cannot declare more chunks than this — bounds directory listing cost. */
 export const CHUNKED_UPLOAD_MAX_CHUNKS = 2000;
 

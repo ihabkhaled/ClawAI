@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { ArchiveFormat } from '../enums/archive-format.enum';
+import { ScanStreamMediaClass } from '../enums/scan-stream-media-class.enum';
 import type { FileValidationResult } from '../../modules/files/types/file-security.types';
 import { acceptedArchiveFormats, sniffArchiveFormat } from './archive-format.utility';
 import {
@@ -51,7 +52,8 @@ export function validateFilename(filename: string): FileValidationResult {
 
   const ext = filename.slice(filename.lastIndexOf('.')).toLowerCase();
   if (DANGEROUS_EXTENSIONS.has(ext)) {
-    logger.warn(`validateFilename: dangerous extension blocked — "${ext}" in "${filename}"`);
+    // The name is the caller's and may come from a link: log the extension only.
+    logger.warn(`validateFilename: dangerous extension blocked — "${ext}"`);
     return { valid: false, reason: `dangerous_extension: ${ext}` };
   }
 
@@ -104,6 +106,28 @@ export async function validateMagicBytes(
     `validateMagicBytes: MISMATCH — declared ${declaredMimeType} but magic bytes don't match`,
   );
   return { valid: false, reason: `mime_magic_mismatch: declared ${declaredMimeType}` };
+}
+
+/**
+ * The first bytes of a recording that is scanned as a stream (ADR-262 addendum): is it a container of the
+ * class the sender declared? The same detectors `validateMagicBytes` uses for video and audio, asked "is it any
+ * container of this class" because a stream carries a class, not a MIME type.
+ */
+export function validateMediaClassHead(
+  buffer: Buffer,
+  mediaClass: ScanStreamMediaClass,
+): FileValidationResult {
+  const detected =
+    mediaClass === ScanStreamMediaClass.VIDEO
+      ? detectVideoMimeType(buffer)
+      : detectAudioMimeType(buffer);
+  if (detected !== undefined) {
+    return { valid: true, reason: 'magic_bytes_match' };
+  }
+  logger.warn(
+    `validateMediaClassHead: MISMATCH — declared ${mediaClass} but magic bytes don't match`,
+  );
+  return { valid: false, reason: `mime_magic_mismatch: declared ${mediaClass}` };
 }
 
 // Batch A2 — 7z, RAR, tar, gzip, bzip2, xz. A tar has no offset-0 signature

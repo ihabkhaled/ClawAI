@@ -13,15 +13,7 @@ export type HighlightNewUpload = {
   totalChunks: number;
 };
 
-/** What the check measured on a file that passed. */
-export type HighlightUploadFacts = {
-  durationMs: number;
-  width: number | null;
-  height: number | null;
-  sha256: string;
-};
-
-/** What `complete` hands the check, taken from the caller's plan and the active policy. */
+/** What `complete` stores with the queued check, taken from the caller's plan and the active policy. */
 export type HighlightUploadLimits = {
   maxSeconds: number;
   maxHeight: number;

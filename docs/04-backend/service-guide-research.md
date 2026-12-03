@@ -239,6 +239,18 @@ their own containers: no pin, they follow redirects themselves, and their
 network isolation is the containment. The proxy steers only a client that uses
 it: code execution inside Chromium could open its own socket.
 
+**Sidecar address and reply (2026-12-03, ADR-245 amendment).** The address a page
+URL and Crawl4AI's token are handed to is the constant in
+`SIDECAR_DEFAULT_BASE_URL`: `resolveSidecarBaseUrl` accepts a configuration row's
+`baseUrl` only when it has the same origin, so an administrator-written row can no
+longer redirect the sidecar traffic (before, any http(s) host that was not a
+metadata literal was used). The health probe uses the same function. The reply is
+capped at 8 MiB and by the caller's deadline, a redirect from the sidecar is an
+error, and the final URL it reports is judged again. What stays open is written in
+the ADR: the rebinding window between our one DNS check and the sidecar's own, the
+sidecar's own redirect hops, and `claw-scrapers` being a plain bridge with no
+egress proxy container.
+
 ### Reporting refused URLs (ADR-233)
 
 Only the **runtime crawl** reports `SSRF_REFUSED` to auth-service (`POST /research/crawl/runs`: the refused start URL, a
@@ -473,6 +485,15 @@ flaresolverr, firecrawl } }`, each `up`/`down`/`disabled`. Disabled rows are
 - All 7 Docker compose files (all-in-one dev, all-in-one prod, dev/prod split databases, dev/prod split services) register `pg-research` (port **5452**) and `research-service` (port **4016**).
 - `.env.example`, `.env`, `scripts/install.sh`, `scripts/install.ps1` seed `PG_RESEARCH_*`, `RESEARCH_PORT`, `RESEARCH_DATABASE_URL`, `RESEARCH_SERVICE_URL`, `RESEARCH_HEADLESS_RENDER_ENABLED`, `CLAW_SCRAPER_PROFILES`, the two `FIRECRAWL_*` secrets and `CRAWL4AI_API_TOKEN` (ADR-121; generated, preserved across re-runs).
 - `packages/shared-constants` exports `RESEARCH_SERVICE` and `RESEARCH_SERVICE_PORT`.
+
+## A search that fails does not fail the run (2026-12-03, ADR-210 amendment)
+
+A provider that times out is one `TIMEOUT` outcome with the fixed warning `Provider <name> did not answer in time and was
+left out of this search.` When every provider failed, `POST /research/search` still answers `SEARCH_FAILED` (one call
+per provider, never a second round). A research **run** keeps going when a page the user linked, an expansion query or a
+platform API produced evidence: `warnings` gets one fixed line (`SEARCH_TIMED_OUT_WARNING` or `SEARCH_FAILED_WARNING`) and
+the trace a `search` warning. It is `FAILED` only when the search failed and nothing else answered; a plan refusal ends
+it at once. Spec: `research-search-provider-timeout.spec.ts` (a real `SearchExecutionService`, an adapter that never answers).
 
 ## What's next (phases 2-5)
 
@@ -856,3 +877,28 @@ Decision and limits: [ADR-251](../13-adr/adr-251-research-transcribes-only-media
   counts only; a download failure line can name the host.
 - **Admin:** research budgets page (`/research/governance`): the switch and each plan's media minutes.
 - **Env:** `FILE_SERVICE_URL` (root `.env`).
+- **Scan refusals (ADR-262):** file-service scans the bytes before ffmpeg. `REJECTED` reads "the linked media was
+  blocked by the safety check" (no signature, link or file name) and is remembered 10 minutes like any refusal;
+  `SCANNER_UNAVAILABLE` reads "try again later" and is never cached, so the next ask reaches file-service again.
+  Neither uses any of the user's minutes or spends money.
+
+## Update 2026-12-03 - the runs list sends cut snippets
+
+The admin runs page (`/research/runs`, frontend) polled `GET /api/v1/research/runs?limit=30` every 5 s and received
+3.5 MB each time: up to 40 evidence items per run, each with a fetched page's snippet of about 6 KB.
+
+- **List only.** `ResearchService.listRunsForList` maps each run through `toRunListView`
+  (`research/utilities/research-run-list-view.utility.ts`): every `bundle.items[].snippet` longer than
+  `RESEARCH_RUN_LIST_SNIPPET_MAX_CHARS` (600, `research/constants/research-run-list.constants.ts`) is cut to that
+  length with `…` inside it, and the item gets `snippetTruncated: true`. Items that fit are not touched and carry no
+  flag. The function returns a copy; the database row is never changed.
+- **Everything else is whole.** `GET /research/runs/:id` returns the stored run. `POST /research/runs` and
+  `POST /internal/research/runs` (chat-service, thread-generation-service, live-service highlight and processing)
+  return the bundle they always did. The only caller of the list is the frontend `researchRepository.listRuns`
+  (searched across `apps/` and `packages/`; the coding agent does not call it).
+- **No shared-types change.** The flag is optional and read only by the frontend type `ResearchEvidenceItem`.
+- **Measured** (spec fixture 30 runs x 40 items x 6,000-char snippets): 7,693,131 bytes before, 1,244,331 after; the
+  spec fails above 1.5 MB. Dev database, newest 30 runs (all users): bundles 1.37 MB, of which snippets 0.76 MB.
+- **Not cut:** `items[].structured` (0.46 MB of that dev sample, SEARCH_FETCH_EXTRACT profile data) and the run's
+  `trace`. The runs page does not read `structured`; trimming it is a separate decision.
+- Frontend side: the same page polls only while a run is `RUNNING` (see `apps/claw-frontend/CLAUDE.md`).

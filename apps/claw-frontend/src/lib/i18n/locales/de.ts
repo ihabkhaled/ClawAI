@@ -4110,6 +4110,7 @@ export const de: TranslationDictionary = {
     connect: {
       title: 'Gerät verbinden',
       approveDescription: 'Gerätedetails und Berechtigungen vor der Genehmigung prüfen.',
+      codeConfirm: 'Prüfen Sie, ob dieser Code mit dem in Ihrem Terminal übereinstimmt:',
       scopesLabel: 'Berechtigungen (Scopes)',
       approveButton: 'Genehmigen',
       denyButton: 'Abbrechen',

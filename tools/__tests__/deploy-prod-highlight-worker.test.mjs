@@ -61,6 +61,8 @@ test('production builds live-service and highlight-worker exactly alike, into ON
     // The worker's only routes to its database and to the internet (highlight-worker-network.test.mjs).
     'highlight-db-relay': { condition: 'service_healthy' },
     'highlight-egress': { condition: 'service_healthy' },
+    // The upload scanner (ADR-259): the isolated check scans every uploaded video before it probes it.
+    'highlight-clamav': { condition: 'service_healthy' },
   });
 });
 
@@ -346,6 +348,109 @@ test('the deployer plans every container of the image from the REAL production c
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('the deployer makes the upload scanner healthy BEFORE it recreates any application container (ADR-259)', () => {
+  const deployer = read('scripts/deploy-prod.sh');
+  // The scanner's configuration directory maps to its service, so a change there recreates it.
+  assert.match(deployer, /^ {2}'infra\/clamav\|highlight-clamav'$/mu);
+  // The scanner is an image-only service: `compose up --no-deps` never waits for a depends_on, and image-only
+  // services used to be created after every application container. One function brings it up and waits for it.
+  const start = deployer.indexOf('ensure_highlight_scanner() {');
+  assert.ok(start > 0, 'the deployer has a step that makes the scanner healthy first');
+  const body = deployer.slice(start, deployer.indexOf('\n}\n', start));
+  assert.match(
+    body,
+    /wait_for_service_health "\$HIGHLIGHT_SCANNER_SERVICE"/u,
+    'bounded health wait',
+  );
+  assert.match(body, /--force-recreate/u, 'a changed configuration is recreated, never restarted');
+  assert.match(
+    body,
+    /--no-recreate/u,
+    'a running scanner is left alone when only the worker moves',
+  );
+  assert.match(body, /did not become healthy/u, 'a clear failure');
+  assert.match(body, /No application container was recreated/u);
+  // Bounded: no loop of its own, only the deployer's health wait (CLAW_DEPLOY_HEALTH_TIMEOUT, crash-loop fail-fast).
+  assert.doesNotMatch(body, /\b(?:while|until)\b/u, 'no polling loop of its own');
+  assert.match(deployer, /^HIGHLIGHT_SCANNER_SERVICE="highlight-clamav"$/mu);
+  assert.match(deployer, /^HIGHLIGHT_WORKER_SERVICE="highlight-worker"$/mu);
+  // It runs after the build and before the first application container is recreated (bulk or rolling).
+  const call = deployer.indexOf('\n  ensure_highlight_scanner\n');
+  assert.ok(call > 0, 'the step is called');
+  assert.ok(
+    call > deployer.indexOf('if ! build_services; then'),
+    'after the build, so a failed build touches nothing',
+  );
+  assert.ok(call < deployer.indexOf('rolling_recreate_service "$svc"'), 'before a rolling replace');
+  assert.ok(
+    call < deployer.indexOf('compose up -d --no-deps --no-build "${BULK_SERVICES[@]}"'),
+    'before the bulk recreate',
+  );
+  // The scanner is not recreated a second time with the other image-only services, and the health loop still sees it.
+  assert.match(deployer, /OTHER_IMAGE_SERVICES/u);
+  assert.match(
+    deployer,
+    /compose up -d --no-deps --no-build --force-recreate "\$\{OTHER_IMAGE_SERVICES\[@\]\}"/u,
+  );
+  assert.match(
+    deployer,
+    /for svc in "\$\{PLAN_SERVICES\[@\]\}" "\$\{PLAN_IMAGE_SERVICES\[@\]\}"; do/u,
+  );
+  // The names the deployer waits on are the compose names.
+  assert.ok(PROD.services['highlight-clamav'] && PROD.services['highlight-worker']);
+  assert.equal(PROD.services['highlight-clamav'].image.startsWith('clamav/clamav-debian:'), true);
+});
+
+test('the deployer makes file-service healthy ALONE before any caller of its scan route is recreated (ADR-262)', () => {
+  const deployer = read('scripts/deploy-prod.sh');
+  assert.match(deployer, /^FILE_SERVICE="file-service"$/mu);
+  const start = deployer.indexOf('ensure_file_service_first() {');
+  assert.ok(start > 0, 'the deployer has a step that makes file-service healthy first');
+  const body = deployer.slice(start, deployer.indexOf('\n}\n', start));
+  // Alone: one named service, no other service in the same compose command.
+  assert.match(body, /compose up -d --no-deps --no-build "\$FILE_SERVICE"/u, 'file-service alone');
+  assert.match(body, /wait_for_service_health "\$FILE_SERVICE"/u, 'the deployer own bounded wait');
+  assert.doesNotMatch(body, /\b(?:while|until)\b/u, 'no polling loop of its own');
+  assert.match(body, /No caller was recreated/u, 'a clear failure that names what was not touched');
+  assert.match(body, /did not become healthy/u);
+  // A replicated file-service keeps the rolling path (a plain `up` would recreate every replica together).
+  assert.match(body, /-gt 1/u, 'a scaled service is left to the rolling replace');
+  // It runs after the build and the scanner step and before every other application container (rolling or bulk).
+  const call = deployer.indexOf('\n  ensure_file_service_first\n');
+  assert.ok(call > 0, 'the step is called');
+  assert.ok(
+    call > deployer.indexOf('\n  ensure_highlight_scanner\n'),
+    'after the scanner is healthy',
+  );
+  assert.ok(call < deployer.indexOf('rolling_recreate_service "$svc"'), 'before a rolling replace');
+  assert.ok(
+    call < deployer.indexOf('compose up -d --no-deps --no-build "${BULK_SERVICES[@]}"'),
+    'before the bulk recreate that carries live, plugin and workspace',
+  );
+  // The bulk loop does not recreate it a second time.
+  assert.match(deployer, /FILE_SERVICE_RECREATED/u);
+  // Its callers exist and are single-replica containers of this compose file: the bulk path would start them together.
+  for (const caller of ['live-service', 'plugin-service', 'workspace-service']) {
+    assert.ok(PROD.services[caller], `${caller} is a production service`);
+  }
+  assert.ok(PROD.services['file-service'], 'file-service is a production service');
+  assert.equal(PROD.services['file-service'].deploy, undefined, 'file-service is single-replica');
+});
+
+test('the deployer only WARNS about stale scanner signatures after a release, and never fails on it', () => {
+  const deployer = read('scripts/deploy-prod.sh');
+  const start = deployer.indexOf('warn_stale_scanner_signatures() {');
+  assert.ok(start > 0, 'the deployer checks the scanner signature age');
+  const body = deployer.slice(start, deployer.indexOf('\n}\n', start));
+  assert.match(body, /daily\.c\*/u);
+  assert.match(body, /-mtime -2/u, 'two days');
+  assert.match(body, /WARNING/u);
+  assert.doesNotMatch(body, /\bdie\b|exit 1/u, 'a warning, never a failure');
+  const call = deployer.indexOf('\n  warn_stale_scanner_signatures\n');
+  assert.ok(call > deployer.indexOf('health verification failed'), 'after the health verification');
+  assert.ok(call < deployer.indexOf('record_deployment "$new_sha" "${PLAN_SERVICES[*]}'));
 });
 
 // --- entrypoints ---------------------------------------------------------------------------------------------------

@@ -131,7 +131,8 @@ workers never report: those hosts are not the viewer's choice (a public stream i
 - Production runs this one image as four containers: `live-service` (`LIVE_ROLE=api`), `highlight-worker`
   (`LIVE_ROLE=highlight-worker`, 2 CPUs, 3 GiB, no swap, 256 processes, no port) and the worker's two small
   sidecars, `highlight-db-relay` (`dist/highlight-db-relay.main.js`) and `highlight-egress`
-  (`dist/highlight-egress.main.js`). Development runs one container with `LIVE_ROLE=all`. The worker, its networks,
+  (`dist/highlight-egress.main.js`), plus the upload scanner `highlight-clamav` (the pinned official ClamAV image, not this
+  image, ADR-259). Development runs one container with `LIVE_ROLE=all`. The worker, its networks,
   volumes, heartbeat and the deploy order are in
   the [highlight worker runbook](../11-runbooks/runbook-highlight-worker.md).
 - Gateway: `location /api/v1/live` plus two regex locations in `infra/nginx/locations.conf` and the distributed template
@@ -269,8 +270,11 @@ user; if it held `ENCRYPTION_KEY`, it could read the YouTube tokens. So:
   `LIVE_SERVICE_URL`, `HIGHLIGHT_EGRESS_URL`, `HIGHLIGHT_WORKER_TOKEN`, `NODE_EXTRA_CA_CERTS`,
   `LIVE_ALLOW_HTTP_SOURCES`, `NODE_ENV`. It refuses to boot with any name in `HIGHLIGHT_WORKER_FORBIDDEN_ENV`, or
   without a valid `HIGHLIGHT_EGRESS_URL`.
-- **Network boundary (production).** The worker is on `claw-highlight-link` and `claw-highlight-egress` only, both
-  internal and without a host address. It reaches `live-service:4022`, `highlight-db-relay:5432` (bytes to
+- **Network boundary (production).** The worker is on `claw-highlight-link`, `claw-highlight-egress` and
+  `claw-highlight-scan` only, all three internal and without a host address; the last one holds the worker and the upload
+  scanner `highlight-clamav` (`3310`, clamd's TCP protocol only, `upload-check/clients/highlight-clamd.client.ts`) and
+  nothing else, and the scanner's own route to the internet (for `freshclam`) is on a fourth network the worker is not
+  on. It reaches `live-service:4022`, `highlight-db-relay:5432` (bytes to
   `pg-live:5432`, `highlights/worker/adapters/highlight-db-relay.adapter.ts`) and `highlight-egress:3128`
   (`sources/utilities/egress-gate.utility.ts`, the same `EgressProxy` class listening). The worker module provides
   `EGRESS_UPSTREAM`; `EgressProxyService` chains every per-run proxy to it (names are not resolved locally, IP
@@ -596,8 +600,20 @@ WHERE job_id = …` is the whole story of one job's tokens.
 | `token usage not confirmed holdId=…`                    | Auth did not confirm a settlement; not repeated. The hold's estimate stays counted until the window resets              |
 | `settled an abandoned token hold`                       | The sweep counted a hold from its record after a crash. Normal after a deploy                                           |
 
-Known limits: only the Free path is atomic on the day window (auth's `reserve`); a billed pick keeps chat's check, then
-count, so two billed jobs of one user can pass the same last room. Auth's `reserve` moves the week and month windows without
+Billed picks of one user run one at a time (amendment 2026-12-03): chat checks the window before a billed call and counts
+at CHARGE, so `HighlightPickedCallManager` takes `HIGHLIGHT_PICK_LEASE_PORT` (a Redis key `highlight:pick-lease:<userId>`,
+TTL 12 minutes, a wait of at most 10 minutes, then the unit is retried) around each billed dial and around the charge of a
+replayed pending reply. Two jobs of one user with room for one reply: one is answered, the other pauses with `TOKENS`.
+A wide judge wave of a billed job now calls the provider one pick at a time. Free picks never take the turn.
+
+| Log line                                                 | Meaning and action                                                                        |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `a billed pick waited its whole turn and was not served` | Another pick of the same user held the turn for 10 minutes; the unit is retried           |
+| `the pick lease store could not answer: …`               | Redis failed: the pick was not made and is retried (never a free pass). Many: check Redis |
+| `a pick lease could not be released; its TTL will`       | The turn frees itself within 12 minutes; one user's other billed picks wait until then    |
+
+Known limits: only Highlight picks are serialized, so a chat message of the same user at the same moment can still pass the
+same room as a pick, exactly as two chat messages can. Auth's `reserve` moves the week and month windows without
 checking them (live reads them first). A Free hold is sized at the call's largest, so a user with less room than that
 pauses early. Deploy: the migration first or with `live-service` (one image, both roles), then the frontend; chat and auth
 are unchanged.
@@ -622,7 +638,15 @@ OAuth app (`PUT /api/v1/highlights/admin/youtube-app`; the secret is write-only)
 channel only when YouTube says that channel owns the video: `videos.list` (`part=snippet`, quota 1) through the channel's
 token, `snippet.channelId` equal to the account's channel id, recorded in `highlight_jobs.source_channel_id` (migration
 `20261202170000`). Someone else's video is `HIGHLIGHT_YOUTUBE_SOURCE_NOT_OWNED`; a lookup that fails is never an allow
-(`UPLOADS_DISABLED`, or `REAUTH_REQUIRED`). The finished-job view offers the button when a channel is connected.
+(`OWNERSHIP_UNVERIFIED` since ADR-260, or `REAUTH_REQUIRED`). The finished-job view offers the button when a channel is connected.
+
+**Pick one of my YouTube videos, and auto-upload at creation (ADR-260, 2026-12-03).** `GET /api/v1/highlights/youtube/videos`
+(`accountId`, `cursor`) lists a page of 25 of the connected channel's own uploads (title, length) for the wizard's step 1:
+`channels.list` + `playlistItems.list` + `videos.list` through the channel's `youtube.readonly` token (about 3 quota units),
+new-work gate, nothing stored. The probe and the job-creation check now answer `AVAILABLE` for a YouTube link when the user has
+a working connected channel, so the auto-upload checkbox appears; when the job finishes the ownership proof runs, a definite
+no uploads nothing and keeps the code in `highlight_jobs.auto_upload_note` (migration `20261203110000`, additive, API role
+writes only), shown on the job page with the existing "not on your channel" message.
 
 | Upload status     | Meaning and what happens next                                                                             |
 | ----------------- | --------------------------------------------------------------------------------------------------------- |
@@ -832,7 +856,9 @@ the link path is best effort. What the link check does, all of it in `highlights
 
 The second answer to the YouTube block: the user uploads the file. Module `highlights/upload/` (API role only), the
 worker's read side in `media/services/highlight-upload-source.service.ts`. Decision and rejected options:
-[ADR-254](../13-adr/adr-254-highlight-video-file-source.md).
+[ADR-254](../13-adr/adr-254-highlight-video-file-source.md); the check of the file (scan, magic bytes, ffprobe) runs in the
+isolated worker, not here: [ADR-259](../13-adr/adr-259-highlight-upload-is-checked-in-the-isolated-worker-with-clamav.md)
+and the next section.
 
 - **Routes** (`/api/v1/highlights/uploads`): `POST` (create: `{ sizeBytes, extension }`, no file name field, a strict
   body), `POST :id/chunks/:index` (raw `application/octet-stream`, the raw parser is mounted for that path only in
@@ -843,8 +869,9 @@ worker's read side in `media/services/highlight-upload-source.service.ts`. Decis
 - **State** is `highlight_uploads` (migration `20261202100000_highlight_upload_source`): status `UPLOADING`,
   `VALIDATING`, `READY`, `REJECTED`, `CANCELLED`, `EXPIRED`, `CONSUMED`; `received` is a bitmap, one bit per chunk,
   set with `set_bit` in one statement (parallel chunks do not overwrite each other). No file name, no URL. The job
-  row gains `source_kind` (default `LINK`) and a unique `source_upload_id` (migration `20261202101000_...`). The
-  worker role has **no grant on `highlight_uploads`**: it reads the job's own columns only (table-level SELECT).
+  row gains `source_kind` (default `LINK`) and a unique `source_upload_id` (migration `20261202101000_...`). Since
+  ADR-259 the worker role has SELECT on `highlight_uploads` and UPDATE of its verdict, facts and lease columns only
+  (`HIGHLIGHT_WORKER_UPLOAD_COLUMNS`, guard trigger `highlight_worker_upload_guard`).
 - **Files.** `uploads/<id>/upload.part` while receiving (a sparse file of the final size, written at each chunk's
   offset, a stored chunk is never written twice), renamed to `source.bin` at complete. Ids are cuid path segments;
   every path comes from `contracts/utilities/highlight-upload-path.utility.ts`; links are never followed
@@ -852,21 +879,40 @@ worker's read side in `media/services/highlight-upload-source.service.ts`. Decis
   `highlight-worker`; `scripts/claw.sh reset:credentials` removes it too.
 - **Limits.** One active upload per user (a repeated create for the same untouched file answers the same upload; replaced when idle for 2 minutes or when it is a checked file no job took;
   `429 HIGHLIGHT_CONCURRENCY_LIMIT` otherwise); a daily cap of `max(5, 3 x plan.jobsPerDay)` creates
-  (`429 HIGHLIGHT_DAILY_UPLOAD_LIMIT`); size `min(maxUploadBytes ?? 4 GiB, maxSourceBytes)`
-  (`422 HIGHLIGHT_SOURCE_TOO_LARGE`); open uploads must fit `diskBudgetBytes` and the volume's free space
-  (`503 HIGHLIGHT_DISK_UNAVAILABLE`); throttles 10 creates and 20 completes a minute, 600 chunks, 240 status reads;
-  at most 2 checks at once per replica (`503 HIGHLIGHT_CAPACITY`, the upload stays receiving and can complete again).
-- **The check** (`HighlightUploadValidatorService`, after the last chunk, serialized with chunk writes): flush, rename,
-  `MediaToolPort.probeFile` (ffprobe through the bounded runner: whitelists `file` and `mov,matroska,webm,mpegts,flv,wav`
-  in argv, 60 s, 256 KB), container `mov/mp4` or `matroska/webm` only, a video stream, claimed length x 500 bytes <=
-  size, then `highlightSourceFileError` (plan length, policy height, pixel and frame-rate bomb limits), then sha256.
+  (`429 HIGHLIGHT_DAILY_UPLOAD_LIMIT`); size `min(maxUploadBytes ?? 4 GiB, maxSourceBytes, 2,147,483,645)` (the last is what ClamAV can scan;
+  `422 HIGHLIGHT_SOURCE_TOO_LARGE`); open uploads must fit `diskBudgetBytes` and the volume's free space
+  (`503 HIGHLIGHT_DISK_UNAVAILABLE`); throttles 10 creates and 20 completes a minute, 600 chunks, 240 status reads.
+- **Complete** (`HighlightUploadRouteService.seal`, serialized with chunk writes): the file is the recorded size and
+  within the cap, flushed, renamed to `source.bin`, and the check is QUEUED (`highlight_uploads.status = VALIDATING` with
+  `check_max_seconds`, `check_max_height`, `check_max_bytes`, `check_queued_at`). Nothing in `highlights/upload/` opens the
+  bytes with a parser or runs a process (`upload-check/__tests__/highlight-upload-no-shell.spec.ts` fails if it did).
+- **The check** (ADR-259, `highlights/upload-check/`, `highlight-worker` and `all` roles only; the `api` role never starts
+  its loop). `HighlightUploadCheckLoopService` claims ONE queued row per replica every 3 s
+  (`HighlightUploadCheckRepository.claimNext`: `FOR UPDATE SKIP LOCKED`, a 90 s lease renewed every 20 s,
+  `check_generation` is the fence every write names, a due `check_retry_at`) and `HighlightUploadCheckService.run` does, in
+  order: size and cap; magic bytes (`highlightUploadSniff`: `ftyp` at byte 4 or the EBML magic, the name, extension and
+  content type are never read); the scan (`HighlightClamdClient`, a plain TCP INSTREAM client to `highlight-clamav:3310`,
+  frames of 256 KiB, connect 5 s, idle 60 s, whole scan 10 min, only `stream: OK` and `stream: <name> FOUND` are verdicts, the
+  sha256 is taken in the same pass); then `MediaToolPort.probeFile` (ffprobe through the bounded runner: whitelists `file`
+  and `mov,matroska,webm,mpegts,flv,wav` in argv, 60 s, 256 KB, no decode), container `mov/mp4` or `matroska/webm` only, a
+  video stream, claimed length x 500 bytes <= size, then `highlightSourceFileError` (plan length, policy height, pixel and
+  frame-rate bomb limits). **Outcomes:** READY (`scanned_at`, `sha256`, `duration_ms`, size), REJECTED with a code
+  (`HIGHLIGHT_UPLOAD_INFECTED` for an infection: only `infected=true` is logged, never the signature), or RETRY when the
+  scanner gave no verdict (down, loading, silent, garbage, a smaller limit): the row is released with `check_retry_at`
+  15, 45 and 120 s ahead, at most 4 tries and 20 minutes from `check_queued_at`, then REJECTED
+  `HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE`; a row claimed a fifth time (a worker that keeps dying) is refused the same way; the
+  API's sweeper refuses a check queued for 40 minutes. The worker's volume is read-only, so **the API deletes the file of
+  a refused upload** (at the first `GET :id` and in the sweeper). The development switch `HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP`
+  is read by `highlightUploadScanMaySkip` only with the flag, a non-production `NODE_ENV` and `LIVE_ROLE=all`.
   Real ffprobe results on generated files (mp4, silent mp4, webm, mkv accepted; text, random bytes, an HLS playlist
-  naming `file:///etc/passwd`, a concat file, a zip, a PNG, a transport stream, an flv and an audio-only mp4 refused,
-  each folder removed in about 50 ms) are in the QA record.
+  naming `file:///etc/passwd`, a concat file, a zip, a PNG refused by their first bytes; a transport stream, an flv and an
+  audio-only mp4 refused by ffprobe) are in the QA record. The scanner image, its configuration and the two limits found
+  by measuring it are in ADR-259 decision 8 (`infra/clamav/clamd.conf`).
 - **The token.** `HighlightUploadTokenService.sourceFor` signs the claims with the probe token's own key and shape
   (`upload` claim added to `highlightProbeClaimsSchema`, optional, strict): `sourceUrl` and `watchUrl` are
   `upload:<id>`, `platform` the placeholder `DISCORD` (`HIGHLIGHT_UPLOAD_PLATFORM_PLACEHOLDER`), `sourceIdentity` the
-  sha256. `GET :id` while READY mints a fresh token every call (the frontend renews one minute before it ends).
+  sha256. `GET :id` while READY mints a fresh token every call (the frontend renews one minute before it ends), but only for a row
+  with `scanned_at`: a READY row no scan cleared hands out nothing and `HighlightUploadPortService.isUsable` says false.
   `HighlightJobRepository.admit` refuses a second job for the same upload under the user's admission lock
   (`HIGHLIGHT_PROBE_TOKEN_INVALID`); `HighlightQuoteService` refuses a file that is not the caller's, not READY or
   already taken, and every file when `fileSourceEnabled` is false.
@@ -877,19 +923,106 @@ worker's read side in `media/services/highlight-upload-source.service.ts`. Decis
   pipeline module (`HighlightMediaFilesAdapter.copyWithDigest` does the copy and the hash).
 - **Views.** `toHighlightJobSummary` and the admin view say `platform: 'UPLOAD'`, `watchUrl: ''` and `sourceKind`
   for an upload; `sourceUrl` and the placeholder never leave the server.
-- **Removal.** `HighlightUploadSweeperService` (60 s; see the ADR, decision 7), `HighlightJobPurgeService.erase`
+- **Removal.** `HighlightUploadSweeperService` (60 s; see the ADR, decision 7; ADR-259 adds the refused file and the stuck
+  check), `HighlightJobPurgeService.erase`
   (asks `HIGHLIGHT_UPLOAD_PORT.uploadOfJob` before the job's rows go, removes after) and `HighlightUserPurgeService`
   (`purgeUser`). The worker role does not run the sweeper and has no upload port.
 - **Policy.** `fileSourceEnabled` (absent = on) and `maxUploadBytes` (absent = 4 GiB, range 1 to 20 GiB in
-  `HIGHLIGHT_POLICY_BOUNDS.added`), both optional in the strict schema like `wordTimingEnabled`; `GET
+  `HIGHLIGHT_POLICY_BOUNDS.added`; the effective cap is never above 2,147,483,645, ADR-259), both optional in the strict schema like `wordTimingEnabled`; `GET
 /highlights/config` sends `limits.maxUploadBytes` and `limits.fileSourceEnabled`. The admin editor has the switch
   and a MiB field.
-- **Edge.** nginx location `~ ^/api/v1/highlights/uploads/[^/]+/chunks/[0-9]+$` (POST, 5 MiB), in `locations.conf`
+- **Edge.** nginx location `~ ^/api/v1/highlights/uploads/[^/]+/chunks/[0-9]+$` (POST, 4 MiB: exactly one chunk, the raw parser's limit; 5 MiB until ADR-259), in `locations.conf`
   and the distributed template, pinned by `tools/__tests__/live-nginx-routing.test.mjs`.
-- **Tests.** `upload/__tests__/` (HTTP routes with the security cases, rules, sweeper and purge),
+- **Tests.** `upload/__tests__/` (HTTP routes with the security cases, the real check loop behind them, rules, sweeper,
+  purge, file modes), `upload-check/__tests__/` (the clamd client against a fake clamd on a real socket with the EICAR test
+  string built from two halves, the check order, the loop, retries and fences, the magic bytes, the no-shell source scan,
+  `highlight-clamd-real.spec.ts` against the real pinned image with `HIGHLIGHT_CLAMD_SPEC_PORT`),
+  `gateway/__tests__/highlight-worker-upload-grants.spec.ts` and the pg spec (the worker's grants and guard on real
+  Postgres), `tools/__tests__/highlight-clamav-config.test.mjs` and `highlight-worker-network.test.mjs`,
   `media/__tests__/highlight-upload-acquire.spec.ts`, `jobs/__tests__/highlight-upload-source.spec.ts`,
   `policy/__tests__/highlight-policy-file-source.spec.ts`, and `upload/__tests__/highlight-upload-ffmpeg.spec.ts`
   (real ffprobe, only with `HIGHLIGHT_FFMPEG_SPEC=1` on Linux with the image's ffmpeg).
+
+### Every byte path is scanned (owner order 2026-12-03, ADR-259 amendment: built and tested on fakes, not deployed)
+
+The order after the upload incident: every byte a user or a third party hands live-service is sniffed by its own first
+bytes and scanned before a media parser or a disk sees it. Decision: the amendment at the end of
+[ADR-259](../13-adr/adr-259-highlight-upload-is-checked-in-the-isolated-worker-with-clamav.md); the table of every entry is in
+`apps/claw-live-service/CLAUDE.md`, "Every byte path is scanned". The audit found three paths with no scan:
+
+- **G3, a Highlight LINK source.** `HighlightAcquireStageService` downloads with yt-dlp, then calls
+  `HIGHLIGHT_SOURCE_SCAN_PORT` (`HighlightSourceScanService`, `upload-check/`, exported by `HighlightUploadCheckModule`)
+  BEFORE the first ffprobe: size and cap, `highlightSourceSniff` (the upload sniff plus MPEG-TS, 3 sync bytes at 0, 188 and
+  376, and FLV, because `HIGHLIGHT_SOURCE_EXTENSIONS` allows both), then the upload check's own `scan` (the same
+  `HighlightClamdClient`, fail-closed outcomes and development switch). Outcomes: clean goes on to ffprobe; infected
+  (`HIGHLIGHT_UPLOAD_INFECTED`), not a video (`HIGHLIGHT_SOURCE_UNSUPPORTED`), too large or empty: the file is deleted and the
+  unit FAILS; no verdict (`HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE`, now in `HIGHLIGHT_TRANSIENT_MEDIA_ERRORS` and
+  `HIGHLIGHT_OUTAGE_ERROR_CODES`): the unit is retried 8 times over about 26 minutes and the file is kept, so the retry
+  scans `source.<ext>` again instead of downloading again (`finishedDownload`), then the job fails with that code. A build
+  with no scanner provided behaves the same (the port is `@Optional()` so the class still builds; the worker graph spec proves
+  it is wired). Not scanned twice: an UPLOAD job (its check did) and a source an earlier run recorded. The download itself is
+  capped at `highlightLinkSourceMaxBytes` = min(policy `maxSourceBytes`, 2,147,483,645), so a file ClamAV cannot take stops
+  early. The billing, retention and quota rules are unchanged (the new failure codes are not in
+  `HIGHLIGHT_USER_CAUSED_FAILURE_CODES`, so a scanner outage never counts against the user's month; an infected file does not
+  count either, the daily limit still counts every job).
+- **G6, `POST /live/sessions/:id/audio`.** `LiveCaptureService.ingest` scans the chunk (one call, at most 400 KB) AFTER the
+  owner, state, access, rate, WAV and time checks and BEFORE `enqueue`: `LiveMediaGuardService.assertWav` (RIFF/WAVE, then
+  `FileScanClient`). 422 `LIVE_CAPTURE_AUDIO_INVALID` (no reason given) for a refusal, 503 `LIVE_CAPTURE_SCAN_UNAVAILABLE`
+  for no verdict; nothing is queued. The browser's capture hook treats 422 as fatal (it stops) and 503 as one lost chunk.
+- **G4, HLS segments and recordings.** `HlsChunkSource.materialize` sniffs (`liveMediaSniff`: the families
+  `FFMPEG_INPUT_GUARD` allows) and scans the assembled body (init segment included) BEFORE `writeFile`, so an unscanned
+  segment never touches the disk or ffmpeg; a refusal fails the poll and the run worker counts it. `RecordedChunkSource`
+  scans the downloaded file BEFORE ffprobe; a permanent refusal removes the file and is remembered (no second scan), no verdict
+  asks again at the next poll. `FIXTURE` (local demo files) is not scanned.
+
+**What is probed is what was scanned (attack review of ADR-259, 2026-12-03).** `HighlightUploadCheckService.run` copies the
+upload once into `work/upload-check/<id>-g<generation>.bin` (`HighlightUploadCheckCopyAdapter`: created exclusively, 0400, removed
+in a `finally`, stale ones purged at worker start after 3 h) and runs the size check, the signature, the clamd scan and
+ffprobe on the COPY, so a swap of the API-writable original after the scan changes nothing (`highlight-upload-check-private-copy.spec.ts`).
+`copyUpload` in ACQUIRE copies to `upload-copy`, compares the sha256 with the signed identity, and only then probes
+(scope UPLOAD: `mov,matroska,webm`), then renames to `source.<ext>`. `scanDownloaded` returns the scanned sha256 and
+ACQUIRE refuses a recorded file whose digest differs. `parseHighlightClamdReply` returns `LIMIT_EXCEEDED` for
+`Heuristics.Limits.Exceeded.*` (the client throws SCAN_LIMIT: `HIGHLIGHT_SOURCE_SCAN_LIMIT`, no retry). The worker guard trigger
+now needs an unexpired lease and bounded READY facts (real-Postgres spec in `highlight-worker-db-role.pg.spec.ts`).
+
+**Second review (RV-L, 2026-12-03).** The guard trigger now classifies every lease write (claim, renewal, release), makes a
+verdict a release and refuses a statement that changes more than one upload row (`highlight_worker_upload_statement_guard`);
+it narrows the gap and does not close it (ADR-259 decision 16). `HIGHLIGHT_SOURCE_SCAN_LIMIT` is the code for a limit we
+introduced (scanner size, clamd limits, a download over the scannable cap under a larger policy); it is not user-caused and
+is translated in 13 locales. The sniffs take `moov`, `mdat`, `free`, `skip`, `wide`, `pnot`, `junk` as first atoms. Superseded
+and stale private copies are removed (`removeSuperseded`, the loop's purge every 10 minutes). Live recordings: selectors
+without `+`, no merge flag, `--max-filesize 1500M`, `RecordedVideoTooLargeError` and `LiveRunFatalError` end the run at once;
+`RunWorker` does not count an unavailable scan as a failed poll (ceiling `WORKER_SCAN_UNAVAILABLE_CEILING_MS`, 10 minutes) and
+ends the run at once on an infected input; `RecordedChunkSource` scans a clean file once. The entry-points guard test
+(`tools/__tests__/upload-entry-points-scanned.test.mjs`) lists the recorded-video scan and checks that the scan call comes
+BEFORE the enqueue, the write and the probe it protects (`before`).
+
+**The scan endpoint** (`file-scan/`, `FileScanClient`): file-service `POST /api/v1/internal/files/scan`, Service auth,
+body `{ filename, mimeType, contentBase64 }` (at most 15 MiB decoded; a fixed generic name; `audio/wav` for a chunk,
+`application/octet-stream` for media because Live's own sniff already decided the family), `200 { clean: true }` the only pass,
+422 a refusal, 503 (the scanner is the sole failing check) and every other answer, a malformed 200 or a 15 s timeout: no
+verdict. One try, no retry on a live path; a warning at most every 30 s, category only. **Limits that follow:** a segment or
+a segment above 15,000,000 bytes is refused as `TOO_LARGE`, never skipped. **A recording above that goes to the stream route**
+(`FileScanClient.streamScan`, file-service `POST /api/v1/internal/files/scan-stream`, ADR-262 addendum; `LiveMediaGuardService.assertMediaFile`
+sniffs first, then picks the route by size with `liveScanRouteOf`: JSON up to 15,000,000, STREAM up to 1,600,000,000, else `TOO_LARGE`).
+It is sent with `node:http` from a file stream (a fetch with a stream body would be chunked, which file-service refuses), `Content-Length`
+and `x-scan-size` from `lstat`, `x-scan-media-class`, a 10-minute deadline and 60 s idle, no name; only `200 { clean: true }` passes; 422,
+413 and 400 are refusals; 503 (`SCAN_BUSY`, `ANTIVIRUS_UNAVAILABLE`), a reset while sending and everything else are no verdict. One stream scan in
+flight per process (`FILE_SCAN_STREAM_MAX_CONCURRENT`, a second is no verdict at once), the recording is sent again after 15 s
+(`FILE_SCAN_STREAM_RETRY_MS`), and the 10-minute unavailable ceiling applies. Specs: `file-scan-stream.client.spec.ts` (a fake file-service on a real
+socket, 400 MB streamed with bounded memory). Latency:
+a chunk is about 190 KB (a 6 s chunk), one call every 6 s a session; a segment of a few MB is one call per segment, run one
+after the other inside the poll; both are estimates, not measurements (the endpoint was not built when this was written).
+
+**Deploy order:** file-service with the scan endpoint BEFORE live-service. An older file-service answers 404, which is "no
+verdict": every browser chunk, segment and recording is refused (503). Highlight link downloads need only the worker and its
+scanner (already deployed with ADR-259).
+
+**Tests.** `upload-check/__tests__/highlight-source-scan.spec.ts` and `highlight-source-sniff.spec.ts` (a fake clamd on a
+real socket, EICAR built from two halves), `media/__tests__/highlight-link-scan-acquire.spec.ts` (order, infected deleted,
+scanner down retried and kept, no double scan, the cap), `app/__tests__/highlight-worker-graph.spec.ts` (the scanner is
+wired), `file-scan/__tests__/` (client contract, guard, sniff), `sessions/services/__tests__/live-capture-scan.spec.ts`
+(the real route over HTTP against a fake file-service on a real socket), `processing/workers/__tests__/live-media-scan-sources.spec.ts`.
 
 ### Choosing the clips and writing their text (work package 7, 2026-11-29, tests on fakes only, no real model or Postgres)
 

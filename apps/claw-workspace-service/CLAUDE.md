@@ -330,3 +330,47 @@ service's only thread for 4 to 19 s. Now: `common/utilities/nested-quantifier.ut
 spec that compares the old pattern with the new code and times 200,000 hostile characters (budget 500 ms).
 `stripImages` (`/<img\b[^>]*>/`) runs only on DOMPurify output, where an unclosed `<img` cannot survive (probed), so it
 stays. A tag-like old pattern is never kept in a test (CodeQL `js/bad-tag-filter`): assert recorded outputs instead.
+
+## Every byte path is scanned (2026-12-03, rule 73, ADR-264)
+
+Owner order: every byte anyone can hand us is scanned by ClamAV plus the multi-check pipeline, 100 percent. This service
+carries no scanner ([rule 73](../../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md) item 3): it asks
+file-service, `POST /api/v1/internal/files/scan` (service token, nothing stored, at most 15 MB decoded, name at most 255,
+type at most 127), through `common/utilities/file-scan-client.utility.ts` (`scanBytesInternal`, same `guardedFetch` door as
+`uploadInternal`). `FILE_SERVICE_URL` is the existing value; nothing new in `.env`.
+
+**The one gate for bytes that leave under ClawAI's OAuth app** is `common/utilities/outbound-upload-scan.utility.ts`:
+
+| Entry point                                                                    | Bytes                                         | Scan site                                                                                                                                                        |
+| ------------------------------------------------------------------------------ | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UPLOAD_ONEDRIVE`, `UPLOAD_SHAREPOINT` (`contentBase64` in the action payload) | decoded, 4 MiB cap                            | `onedrive.adapter.ts` / `sharepoint.adapter.ts` `uploadFile`: `scanOutboundBytes` on the exact buffer, right before the Graph `PUT`                              |
+| `UPLOAD_DRIVE` (`content`, UTF-8 text)                                         | the text as bytes                             | `google-drive.adapter.ts`, right before the multipart `POST`                                                                                                     |
+| the same three at draft time                                                   | same                                          | `WorkspaceActionService.createDraft` and `editDraft` call `assertUploadDraftClean` (422 / 503 `BusinessException`), so a refused file is never stored as a draft |
+| approval, bulk approval and chain steps                                        | same                                          | they all end in the adapter's `executeWriteAction`, so the adapter scan covers them (`ActionExecutionManager`, `ChainExecutorManager`)                           |
+| Gmail `SEND_EMAIL` / `REPLY_EMAIL` / `CREATE_DRAFT`                            | text/plain body, no attachment is ever built  | no file bytes exist: not scanned (text only)                                                                                                                     |
+| Gmail inbound attachments (`gmail-attachment.helper.ts`)                       | bytes from Gmail                              | stored through `uploadInternal` -> file-service's full upload pipeline; a refused one is skipped and its text is never extracted                                 |
+| signed provider webhooks                                                       | JSON text, capped by `WEBHOOK_BODY_MAX_BYTES` | signature-checked, not files                                                                                                                                     |
+
+Rules for anyone touching it:
+
+- **Scan the buffer you send.** An adapter that relays user bytes calls `scanOutboundBytes` with the very buffer it is about to
+  send and returns `{ success: false, errorMessage }` from `uploadRefusalMessage(verdict)` unless the verdict is CLEAN. A new
+  upload action type goes in `BYTE_UPLOAD_ACTION_TYPES` and `extractUploadBytes`, and in
+  `tools/__tests__/upload-entry-points-scanned.test.mjs`, in the same change.
+- **Fail closed.** Only `200 { clean: true }` is CLEAN; a 422 (any body), a 413 or `clean: false` is `FILE_SECURITY_CHECK_FAILED`; a timeout, a
+  refused connection, a 401/404/5xx or an unreadable body is `ANTIVIRUS_UNAVAILABLE (503)`. A file over 15 MB or with a type
+  over 127 characters is refused without a call; an empty file has nothing to scan. The text of the refusal names no host,
+  signature or file; `(503)` keeps the chain classifier reading an outage as TRANSIENT.
+- **Judge what is relayed.** The name scanned is the last NON-EMPTY segment of the relayed path; a name ending in a separator or a
+  dot segment, or an empty or blank one, is refused (`evil.exe/` is stored as `evil.exe`). The declared type must be a
+  well-formed `type/subtype` with optional parameters and no control character (a line break would inject a part into the Drive
+  multipart body). Both are refused even for an empty file, without a call.
+- **Draft cache and budget.** `assertUploadDraftClean` remembers CLEAN verdicts for 5 minutes (200 entries, key = SHA-256 over
+  bytes, name and type; never a refusal or outage); the adapters never use it. `POST /workspace/actions` and
+  `PATCH /workspace/actions/:id` carry `ACTION_DRAFT_THROTTLE` (30 a minute per user).
+- **Never log a file name on a scan failure.** `gmail-attachment.helper.ts` logs a fixed line with the file-service status only.
+- **Never log or send the error text** of a failed scan, a file name or the bytes. The scan name is the last path segment of
+  the user's file name (at most 255), because the extension blocklist is meant to judge it.
+- Specs: `common/utilities/__tests__/file-scan-client.utility.spec.ts`, `outbound-upload-scan.utility.spec.ts`, the three
+  adapters' "virus scan before the relay" blocks, `actions/managers/__tests__/action-execution-upload-scan.spec.ts` (real
+  adapters, nothing reaches Microsoft or Google when the scan refuses), the chain and draft specs.

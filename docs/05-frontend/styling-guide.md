@@ -8,13 +8,13 @@
 
 ClawAI uses a CSS-variable-driven design system with Tailwind CSS for utility classes. Dark mode is handled automatically through CSS variables -- no `dark:` prefixes are used anywhere.
 
-| Layer           | Technology           | Purpose                              |
-| --------------- | -------------------- | ------------------------------------ |
-| Design Tokens   | CSS Custom Properties| Colors, spacing, radius, shadows     |
-| Utility Classes | Tailwind CSS         | Layout, spacing, typography          |
-| Components      | shadcn/ui + Radix UI | Form inputs, dialogs, menus          |
-| Icons           | Lucide React         | Consistent icon set                  |
-| Class Merging   | cn() utility         | Conditional class composition        |
+| Layer           | Technology            | Purpose                          |
+| --------------- | --------------------- | -------------------------------- |
+| Design Tokens   | CSS Custom Properties | Colors, spacing, radius, shadows |
+| Utility Classes | Tailwind CSS          | Layout, spacing, typography      |
+| Components      | shadcn/ui + Radix UI  | Form inputs, dialogs, menus      |
+| Icons           | Lucide React          | Consistent icon set              |
+| Class Merging   | cn() utility          | Conditional class composition    |
 
 ---
 
@@ -50,6 +50,7 @@ All colors are defined as CSS custom properties in `src/app/globals.css`. Themes
 ### Theme Detection
 
 Theme is detected from:
+
 1. System preference via `prefers-color-scheme`
 2. User override stored in auth preferences
 3. Applied by the ThemeProvider in `src/lib/theme/`
@@ -108,6 +109,7 @@ Use Tailwind breakpoints with mobile-first approach:
 ```
 
 Breakpoints:
+
 - `sm:` -- 640px+
 - `md:` -- 768px+
 - `lg:` -- 1024px+
@@ -167,10 +169,10 @@ function Card({ className, children }: CardProps) {
 
 ```tsx
 // Without cn(): both padding values remain, causing unpredictable results
-`p-4 ${className}` // className = "p-8" -> "p-4 p-8" (conflict!)
+`p-4 ${className}`; // className = "p-8" -> "p-4 p-8" (conflict!)
 
 // With cn(): conflicting values are resolved (last wins)
-cn('p-4', className) // className = "p-8" -> "p-8" (correct!)
+cn('p-4', className); // className = "p-8" -> "p-8" (correct!)
 ```
 
 ---
@@ -180,6 +182,7 @@ cn('p-4', className) // className = "p-8" -> "p-8" (correct!)
 All form controls use shadcn/ui components (built on Radix UI primitives):
 
 ### Form Inputs (MUST use these, never raw HTML)
+
 - `Input` -- text input
 - `Textarea` -- multi-line text
 - `Select` -- dropdown selection
@@ -188,6 +191,7 @@ All form controls use shadcn/ui components (built on Radix UI primitives):
 - `Slider` -- range input
 
 ### Overlay Components
+
 - `Dialog` -- modal dialogs
 - `Sheet` -- slide-out panels
 - `Popover` -- floating content
@@ -195,6 +199,7 @@ All form controls use shadcn/ui components (built on Radix UI primitives):
 - `Tooltip` -- hover hints
 
 ### Display Components
+
 - `Button` -- all clickable actions
 - `Badge` -- status labels
 - `Card` -- content containers
@@ -203,6 +208,7 @@ All form controls use shadcn/ui components (built on Radix UI primitives):
 - `Toast` -- notification popups
 
 ### Rules
+
 - shadcn/ui files in `src/components/ui/` are auto-generated -- **never edit manually**
 - Always use shadcn/ui over raw HTML elements
 - Compose shadcn/ui primitives in feature components
@@ -219,7 +225,7 @@ import { Search, Plus, Trash2, Settings } from 'lucide-react';
 <Button>
   <Plus className="mr-2 h-4 w-4" />
   {t('common.create')}
-</Button>
+</Button>;
 ```
 
 No other icon libraries are permitted.
@@ -256,13 +262,13 @@ No other icon libraries are permitted.
 
 Status indicators use a semantic color mapping:
 
-| Status     | Background Class              | Text Class                     |
-| ---------- | ----------------------------- | ------------------------------ |
-| Healthy    | `bg-green-100`                | `text-green-800`               |
-| Degraded   | `bg-yellow-100`               | `text-yellow-800`              |
-| Unhealthy  | `bg-red-100`                  | `text-red-800`                 |
-| Info       | `bg-blue-100`                 | `text-blue-800`                |
-| Inactive   | `bg-muted`                    | `text-muted-foreground`        |
+| Status    | Background Class | Text Class              |
+| --------- | ---------------- | ----------------------- |
+| Healthy   | `bg-green-100`   | `text-green-800`        |
+| Degraded  | `bg-yellow-100`  | `text-yellow-800`       |
+| Unhealthy | `bg-red-100`     | `text-red-800`          |
+| Info      | `bg-blue-100`    | `text-blue-800`         |
+| Inactive  | `bg-muted`       | `text-muted-foreground` |
 
 These are applied through the `StatusBadge` component and utility functions in `src/utilities/health-status.utility.ts`.
 
@@ -280,3 +286,12 @@ Before submitting styling changes, verify:
 - [ ] All icons from Lucide React
 - [ ] Mobile-first responsive breakpoints
 - [ ] CSS variables used for all theme-dependent colors
+
+## 10. Editorial call-to-action buttons have two grounds (2026-12-03)
+
+`editorial-comparison__cta-primary` and `__cta-secondary` are used inside the inverted `__cta` panel (ground: ink) and bare
+on the page (ground: paper). The secondary button was written for the panel only, with paper-coloured text and border, so
+the bare ones on `/features/live-intelligence` and its platforms page were paper on paper (1.0:1) in both themes. The
+bare button is now ink on paper (16.8:1 light, 16.9:1 dark); the panel rule keeps paper on ink; the focus ring follows
+the ground. `editorial-cta-buttons-contrast.test.ts` pins both rules. Measured headless at 1440 and 390, light and dark,
+English and Arabic. A new button in this vocabulary needs no per-page colour: put it in or out of the panel.

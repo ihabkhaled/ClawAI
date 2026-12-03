@@ -1,5 +1,7 @@
 import { VideoProcessingFailureReason } from '@claw/shared-types';
 
+import { PdfExtractionFailureCode } from '@/enums/pdf-extraction-failure-code.enum';
+
 /**
  * A failed file's `extractionError` is the backend's English sentence, so it is
  * never shown as-is. Its CODE (the video `failureReason` on the row's metadata,
@@ -56,5 +58,19 @@ export const EXTRACTION_ERROR_KEY_BY_VIDEO_REASON: ReadonlyMap<string, string> =
   [
     VideoProcessingFailureReason.PROCESSING_ERROR,
     'mediaUi.attachmentState.failureDetail.processingError',
+  ],
+]);
+
+/**
+ * A PDF that failed for a reason file-service names itself: its `extractionError` starts with the code
+ * (`PDF_EMPTY: ...`), the way archives start with `ZIP_...:`. Any other PDF sentence stays generic.
+ */
+export const EXTRACTION_ERROR_PDF_CODE_PATTERN = /^(PDF_[A-Z_]+):/u;
+
+export const EXTRACTION_ERROR_KEY_BY_PDF_CODE: ReadonlyMap<string, string> = new Map([
+  [PdfExtractionFailureCode.EMPTY, 'mediaUi.attachmentState.failureDetail.pdfEmpty'],
+  [
+    PdfExtractionFailureCode.TEXT_NOT_STORED,
+    'mediaUi.attachmentState.failureDetail.pdfTextNotStored',
   ],
 ]);

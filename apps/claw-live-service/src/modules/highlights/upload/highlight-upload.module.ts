@@ -12,14 +12,14 @@ import { HighlightUploadPortService } from './services/highlight-upload-port.ser
 import { HighlightUploadRouteService } from './services/highlight-upload-route.service';
 import { HighlightUploadSweeperService } from './services/highlight-upload-sweeper.service';
 import { HighlightUploadTokenService } from './services/highlight-upload-token.service';
-import { HighlightUploadValidatorService } from './services/highlight-upload-validator.service';
 
 /**
  * A video file the user uploads as the source of a Highlight job (ADR-254): the routes under
- * `/highlights/uploads`, the check of the finished file, the signed source token and the sweeper.
- * API role only (`api` and `all`): the worker never loads it. It provides and exports
- * HIGHLIGHT_UPLOAD_PORT (jobs ask whether a file is usable; retention removes files with a job or an
- * account); @Global, so no other module imports it. Needs HIGHLIGHT_MEDIA_TOOL_PORT (media).
+ * `/highlights/uploads`, the signed source token and the sweeper. API role only (`api` and `all`): the
+ * worker never loads it. The check of the finished file (virus scan, magic bytes, ffprobe) is NOT here:
+ * it runs in the isolated worker (`upload-check/`, ADR-259), and this module never runs a tool on the
+ * bytes. It provides and exports HIGHLIGHT_UPLOAD_PORT (jobs ask whether a file is usable; retention
+ * removes files with a job or an account); @Global, so no other module imports it.
  */
 @Global()
 @Module({
@@ -31,7 +31,6 @@ import { HighlightUploadValidatorService } from './services/highlight-upload-val
     HighlightUploadFilesAdapter,
     HighlightUploadRepository,
     HighlightUploadTokenService,
-    HighlightUploadValidatorService,
     HighlightUploadRouteService,
     HighlightUploadPortService,
     HighlightUploadSweeperService,

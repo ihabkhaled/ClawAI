@@ -197,15 +197,15 @@ At minimum, update these values:
 
 If you want to test the newer platform capabilities, also review:
 
-| Variable                                    | Purpose                              |
-| ------------------------------------------- | ------------------------------------ |
-| `WORKSPACE_SERVICE_URL`                     | Internal workspace service base URL  |
-| `AGENT_SERVICE_URL`                         | Internal agent service base URL      |
-| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub workspace OAuth               |
-| `SLACK_CLIENT_ID` / `SLACK_CLIENT_SECRET`   | Slack workspace OAuth                |
-| `JIRA_CLIENT_ID` / `JIRA_CLIENT_SECRET`     | Jira workspace OAuth                 |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google workspace OAuth               |
-| `CLAMAV_ENABLED`                            | Enable or disable antivirus scanning |
+| Variable                                    | Purpose                                                      |
+| ------------------------------------------- | ------------------------------------------------------------ |
+| `WORKSPACE_SERVICE_URL`                     | Internal workspace service base URL                          |
+| `AGENT_SERVICE_URL`                         | Internal agent service base URL                              |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub workspace OAuth                                       |
+| `SLACK_CLIENT_ID` / `SLACK_CLIENT_SECRET`   | Slack workspace OAuth                                        |
+| `JIRA_CLIENT_ID` / `JIRA_CLIENT_SECRET`     | Jira workspace OAuth                                         |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google workspace OAuth                                       |
+| `CLAMAV_ENABLED`                            | Antivirus scanning (keep `true`: production refuses `false`) |
 
 To generate secure random values:
 

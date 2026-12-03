@@ -7,9 +7,11 @@ import {
   YTDLP_RECORDED_DOWNLOAD_TIMEOUT_MS,
   YTDLP_RECORDED_OUTPUT_TEMPLATE,
   YTDLP_RECORDED_PROBE_ARGS,
+  YTDLP_RECORDED_TOO_LARGE_MARK,
   YTDLP_RECORDED_VISION_FORMAT,
 } from '../constants/recorded-video.constants';
 import { YTDLP_TIMEOUT_MS } from '../constants/server-pull.constants';
+import { RecordedVideoTooLargeError } from '../errors/recorded-video-too-large.error';
 import type { RecordedProbe } from '../types/server-pull.types';
 import { parseRecordedProbeLine, recordedFilePath } from '../utilities/recorded-video.utility';
 import { YtdlpRunnerService } from './ytdlp-runner.service';
@@ -36,8 +38,12 @@ export class RecordedVideoService {
     return result === null ? null : parseRecordedProbeLine(result.stdout.toString('utf8'));
   }
 
-  /** Downloads the video (vision modes) or its audio into `directory`; the local file, or null. */
+  /**
+   * Downloads the video (vision modes) or its audio into `directory`; the local file, or null. Throws
+   * RecordedVideoTooLargeError when yt-dlp skipped it for being over `--max-filesize` (what the safety scan takes).
+   */
   async download(watchUrl: string, directory: string, withVideo: boolean): Promise<string | null> {
+    let skippedAsTooLarge = false;
     const result = await this.ytdlp.run({
       args: [
         ...YTDLP_RECORDED_DOWNLOAD_ARGS,
@@ -52,9 +58,14 @@ export class RecordedVideoService {
       ],
       watchUrl,
       timeoutMs: YTDLP_RECORDED_DOWNLOAD_TIMEOUT_MS,
-      accept: (run) =>
-        run.exitCode === 0 && recordedFilePath(run.stdout.toString('utf8'), directory) !== null,
+      accept: (run) => {
+        skippedAsTooLarge ||= run.stderrTail.includes(YTDLP_RECORDED_TOO_LARGE_MARK);
+        return (
+          run.exitCode === 0 && recordedFilePath(run.stdout.toString('utf8'), directory) !== null
+        );
+      },
     });
+    if (result === null && skippedAsTooLarge) throw new RecordedVideoTooLargeError();
     return result === null ? null : recordedFilePath(result.stdout.toString('utf8'), directory);
   }
 }

@@ -1,3 +1,4 @@
+import { HighlightErrorCode } from '@claw/shared-types';
 import {
   Inject,
   Injectable,
@@ -30,7 +31,9 @@ import type { HighlightUploadRow } from '../types/highlight-upload.types';
  * Keeps the upload volume honest (LIVE_ROLE api and all; every step is idempotent, so two replicas
  * running it at once only do the same work twice):
  *  - an upload nobody touched for an hour, and a checked file no job took in an hour, is dropped;
- *  - a check that died with its process is refused;
+ *  - a check no worker finished (none alive, or a scanner that never answered) is refused;
+ *  - the file of a refused upload (an infected one included) is deleted: the worker's volume is read-only, so
+ *    this is the only place a refused file is removed;
  *  - the file of an upload whose job copied it, ended or was deleted is removed (the job's own copy
  *    is the worker's and goes with the job);
  *  - a folder with no row is removed once it is an hour old;
@@ -69,6 +72,7 @@ export class HighlightUploadSweeperService implements OnModuleInit, OnModuleDest
       for (const step of [
         () => this.dropAbandoned(now),
         () => this.refuseStuckChecks(now),
+        () => this.removeRefusedFiles(now),
         () => this.releaseUsedFiles(),
         () => this.removeOrphanFolders(now),
         () =>
@@ -111,13 +115,26 @@ export class HighlightUploadSweeperService implements OnModuleInit, OnModuleDest
 
   private async refuseStuckChecks(now: Date): Promise<number> {
     const cutoff = new Date(now.getTime() - HIGHLIGHT_UPLOAD_VALIDATING_STUCK_MS);
-    const rows = await this.repository.idleSince(
-      [HighlightUploadStatus.VALIDATING],
-      cutoff,
-      HIGHLIGHT_UPLOAD_SWEEP_BATCH,
-    );
-    for (const row of rows) await this.end(row, HighlightUploadStatus.EXPIRED);
+    const rows = await this.repository.staleChecks(cutoff, HIGHLIGHT_UPLOAD_SWEEP_BATCH);
+    for (const row of rows) {
+      await this.end(row, HighlightUploadStatus.REJECTED, {
+        failureCode: HighlightErrorCode.HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE,
+      });
+    }
     return rows.length;
+  }
+
+  /** Refused uploads (the worker refuses; it cannot delete): their folders go within a pass. */
+  private async removeRefusedFiles(now: Date): Promise<number> {
+    const since = new Date(now.getTime() - HIGHLIGHT_UPLOAD_ABANDON_MS);
+    let removed = 0;
+    for (const row of await this.repository.recentlyRefused(since, HIGHLIGHT_UPLOAD_SWEEP_BATCH)) {
+      const directory = highlightUploadDirectory(this.root, row.id);
+      if (directory === null || !(await this.files.hasDirectory(directory))) continue;
+      await this.queue.serialize(row.id, () => this.files.removeDirectory(directory));
+      removed += 1;
+    }
+    return removed;
   }
 
   /** READY uploads whose job copied the file, ended, or no longer exists as a waiting job. */
@@ -149,7 +166,11 @@ export class HighlightUploadSweeperService implements OnModuleInit, OnModuleDest
     return removed;
   }
 
-  private async end(row: HighlightUploadRow, to: HighlightUploadStatus): Promise<void> {
+  private async end(
+    row: HighlightUploadRow,
+    to: HighlightUploadStatus,
+    data: { failureCode?: string } = {},
+  ): Promise<void> {
     const directory = highlightUploadDirectory(this.root, row.id);
     if (directory !== null) {
       await this.queue.serialize(row.id, () => this.files.removeDirectory(directory));
@@ -162,6 +183,7 @@ export class HighlightUploadSweeperService implements OnModuleInit, OnModuleDest
         HighlightUploadStatus.READY,
       ],
       to,
+      data,
     );
   }
 }

@@ -120,7 +120,7 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     limitSize: 'Dateien bis {size}.',
     selected: 'Gewählte Datei:',
     starting: 'Wir bereiten den Empfang deines Videos vor…',
-    checking: 'Dein Video wird geprüft…',
+    checking: 'Die Datei wird auf Sicherheit geprüft…',
     cancel: 'Upload abbrechen',
     retry: 'Erneut versuchen',
     another: 'Andere Datei wählen',
@@ -461,6 +461,15 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     downloadScopeGranted:
       'Zusätzliche optionale Berechtigung erteilt: Download deiner öffentlichen YouTube-Videos (noch ungenutzt).',
     noAccounts: 'Kein Kanal ist verbunden.',
+    pickerOpen: 'Eines meiner YouTube-Videos auswählen',
+    pickerTitle: 'Deine YouTube-Videos',
+    pickerLoading: 'Deine Videos werden geladen…',
+    pickerEmpty: 'Auf deinem Kanal wurden keine Videos gefunden.',
+    pickerError: 'Deine Videos konnten gerade nicht geladen werden. Versuche es erneut.',
+    pickerMore: 'Mehr laden',
+    pickerStudio: 'In YouTube Studio öffnen',
+    pickerStudioHint:
+      'Wenn YouTube unserem Server das Lesen eines Videos verwehrt, öffne es in YouTube Studio, lade das Original herunter und nutze den Upload-Tab.',
     callbackTitle: 'YouTube-Verbindung',
     callbackWorking: 'Dein Kanal wird verbunden…',
     callbackConnected: 'Mit {channel} verbunden.',
@@ -485,6 +494,9 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     notMeasured: 'Nicht gemessen',
     youtubeInserts: 'YouTube-Uploads heute',
     providerCost: 'Heutige Modellkosten der Plattform',
+    tabOverview: 'Übersicht und Einstellungen',
+    tabJobs: 'Aufträge',
+    pageNumber: 'Seite {page}',
     jobsTitle: 'Alle Aufträge',
     jobsEmpty: 'Es gibt noch keine Aufträge.',
     columnUser: 'Benutzer',
@@ -635,6 +647,8 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     youtubeSourceForbidden: 'Clips aus einem YouTube-Video werden nie hochgeladen.',
     youtubeSourceNotOwned:
       'Dieses Video ist nicht auf dem YouTube-Kanal, den du verbunden hast. Seine Clips können dort nicht hochgeladen werden.',
+    youtubeOwnershipUnverified:
+      'Wir konnten nicht bestätigen, dass dieses Video auf deinem verbundenen YouTube-Kanal liegt. Versuche es in ein paar Minuten erneut.',
     youtubeReconnect: 'Verbinde deinen YouTube-Kanal neu und erlaube den Upload.',
     youtubeConnectFailed: 'Die YouTube-Verbindung wurde nicht abgeschlossen. Starte sie erneut.',
     youtubeNoChannel: 'Dieses Google-Konto hat keinen YouTube-Kanal.',
@@ -650,5 +664,11 @@ export const highlightsDe: HighlightsLocaleTranslation = {
       'Der Start aus einer hochgeladenen Datei ist gerade abgeschaltet. Nutze einen Videolink.',
     dailyUploadLimit: 'Du hast heute zu viele Videos hochgeladen. Versuche es morgen erneut.',
     uploadFailed: 'Der Upload konnte nicht gesendet werden. Versuche es erneut.',
+    sourceScanLimit:
+      'Dieses Video ist zu groß für die Sicherheitsprüfung. Versuche eine kürzere Version oder eine mit geringerer Qualität, oder lade die Datei stattdessen hoch.',
+    uploadInfected:
+      'Diese Datei wurde blockiert, weil sie die Sicherheitsprüfung nicht bestanden hat.',
+    uploadScanUnavailable:
+      'Wir konnten die Datei gerade nicht prüfen. Bitte versuche es in ein paar Minuten erneut.',
   },
 };

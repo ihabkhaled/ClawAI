@@ -32,6 +32,7 @@ import {
   type FakeTokenMeter,
   fakeTokenMeter,
 } from '../../tokens/__tests__/support/highlight-token-meter.fake';
+import { passThroughPickLease } from '../../tokens/__tests__/support/highlight-pick-lease.fake';
 
 vi.mock('../../../../app/config/app.config', () => ({
   AppConfig: {
@@ -149,6 +150,7 @@ beforeEach(() => {
       new HighlightPickSettlementManager(calls, chat, absorbed, harness.billing),
       harness.billing,
       pricing,
+      passThroughPickLease,
     );
   };
   rebuild();
@@ -521,6 +523,28 @@ describe('a Free job uses the user’s daily tokens', () => {
     expect(costs()).toHaveLength(0);
     expect(tokenMeter.counted()).toBe(0);
     expect(harness.db.job()['chargedMicroUsd']).toBe(0n);
+  });
+
+  it('a cancel that lands after the hold and before the dial leaves no cost row and no hold', async () => {
+    const abort = new AbortController();
+    const reserve = tokenMeter.reserve.bind(tokenMeter);
+    tokenMeter.reserve = async (input) => {
+      abort.abort();
+      return reserve(input);
+    };
+    // What fetch does with a signal that is already aborted: nothing is sent.
+    vi.stubGlobal('fetch', async (_url: string, init: { signal?: AbortSignal }) => {
+      dialled.push({ url: 'sent', body: {} });
+      if (init.signal?.aborted === true) throw new DOMException('aborted', 'AbortError');
+      return chatReply('{"score": 7}');
+    });
+
+    const result = await manager.invoke(request({ signal: abort.signal }));
+
+    expect(result.kind).toBe(HighlightModelResultKind.TRANSIENT);
+    expect(costs()).toHaveLength(0);
+    expect(tokenMeter.released).toHaveLength(1);
+    expect(tokenMeter.counted()).toBe(0);
   });
 
   it('keeps the budget row out of a paused call, so the resume starts from nothing', async () => {

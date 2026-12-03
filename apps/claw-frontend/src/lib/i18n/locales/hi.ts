@@ -3907,6 +3907,7 @@ export const hi: TranslationDictionary = {
     connect: {
       title: 'डिवाइस कनेक्ट करें',
       approveDescription: 'अनुमोदन से पहले डिवाइस विवरण और स्कोप की समीक्षा करें।',
+      codeConfirm: 'जाँचें कि यह कोड आपके टर्मिनल में दिखे कोड से मेल खाता है:',
       scopesLabel: 'अनुमतियां (स्कोप)',
       approveButton: 'अनुमोदन करें',
       denyButton: 'रद्द करें',

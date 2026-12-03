@@ -69,6 +69,7 @@ function mockError(
     code?: string;
     errorCode?: string;
     errors?: Record<string, string[]>;
+    reasonCodes?: unknown;
   },
 ): void {
   mockHandlers.push({ error: { response: { status, data } } });
@@ -177,6 +178,52 @@ describe('apiClient', () => {
     expect(apiError.status).toBe(503);
     expect(apiError.code).toBe('ANTIVIRUS_UNAVAILABLE');
     expect(apiError.message).not.toContain('172.18');
+  });
+
+  it('keeps the stable reasonCodes of a refused upload (422)', async () => {
+    mockError(422, {
+      message: 'File rejected by security checks: antivirus_scan: Win.Test.EICAR_HDB-1',
+      code: 'FILE_SECURITY_CHECK_FAILED',
+      reasonCodes: ['filename_validation', 'dangerous_extension'],
+    });
+
+    const error: unknown = await apiClient
+      .post('/files/upload', {})
+      .catch((caught: unknown) => caught);
+    expect((error as ApiClientError).code).toBe('FILE_SECURITY_CHECK_FAILED');
+    expect((error as ApiClientError).reasonCodes).toEqual([
+      'filename_validation',
+      'dangerous_extension',
+    ]);
+  });
+
+  it('keeps reasonCodes on a 503 together with its code', async () => {
+    mockError(503, {
+      message: 'x',
+      code: 'ANTIVIRUS_UNAVAILABLE',
+      reasonCodes: ['antivirus_unavailable'],
+    });
+
+    const error: unknown = await apiClient.post('/files/upload', {}).catch((c: unknown) => c);
+    expect((error as ApiClientError).reasonCodes).toEqual(['antivirus_unavailable']);
+  });
+
+  it('drops reasonCodes on any other 5xx, and anything that is not a list of strings', async () => {
+    mockError(500, { message: 'boom', code: 'INTERNAL_THING', reasonCodes: ['x'] });
+    const serverError: unknown = await apiClient.get('/x').catch((caught: unknown) => caught);
+    expect((serverError as ApiClientError).reasonCodes).toBeUndefined();
+
+    mockError(422, { message: 'x', code: 'C', reasonCodes: 'antivirus_scan' });
+    const notAList: unknown = await apiClient.get('/x').catch((caught: unknown) => caught);
+    expect((notAList as ApiClientError).reasonCodes).toBeUndefined();
+
+    mockError(422, { message: 'x', code: 'C', reasonCodes: ['a', 3, null, 'b'] });
+    const mixed: unknown = await apiClient.get('/x').catch((caught: unknown) => caught);
+    expect((mixed as ApiClientError).reasonCodes).toEqual(['a', 'b']);
+
+    mockError(422, { message: 'x', code: 'C' });
+    const absent: unknown = await apiClient.get('/x').catch((caught: unknown) => caught);
+    expect((absent as ApiClientError).reasonCodes).toBeUndefined();
   });
 
   it('still suppresses the code of any other 5xx', async () => {

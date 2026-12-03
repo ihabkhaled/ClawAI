@@ -1,48 +1,87 @@
+import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
-import { Agent, interceptors, request } from 'undici';
 import {
   computeSha256,
   detectPlatform,
+  downloadPinnedArchive,
   extractArchive,
   getDiskSpace,
+  isPinnedSha256,
 } from '../../../common/utilities';
 import { AppConfig } from '../../../app/config/app.config';
+import { BinaryInstallErrorCode } from '../../../common/enums';
+import { BinaryInstallError } from '../../../common/errors';
 import { BinaryReleaseRepository } from '../repositories/binary-release.repository';
 import {
+  BINARY_ARCHIVE_MAX_BYTES,
+  BINARY_DOWNLOAD_ALLOWED_HOSTS,
+  BINARY_DOWNLOAD_HEADERS_TIMEOUT_MS,
+  BINARY_DOWNLOAD_MAX_REDIRECTS,
   BINARY_DOWNLOAD_TIMEOUT_MS,
   BINARY_RELEASES,
   BINARY_REQUIRED_FREE_BYTES,
-  BINARY_RESOLVE_TIMEOUT_MS,
-  LATEST_LLAMACPP_RELEASE_API_URL,
   PINNED_LLAMACPP_VERSION,
-  PLATFORM_ASSET_PATTERNS,
 } from '../constants/binary-releases.constants';
-import {
-  type BinaryInstallResult,
-  type GithubReleaseAsset,
-  type GithubReleaseResponse,
-  type ResolvedBinaryRelease,
-} from '../types/binary.types';
+import { type BinaryInstallResult, type ResolvedBinaryRelease } from '../types/binary.types';
 
 @Injectable()
 export class BinaryInstallerManager {
   private readonly logger = new Logger(BinaryInstallerManager.name);
 
+  // One install at a time: the boot install and a forced update (POST /runtime/update) share the running promise,
+  // so two downloads never extract into the same install directory.
+  private inFlight: Promise<BinaryInstallResult | null> | null = null;
+
   constructor(private readonly releaseRepo: BinaryReleaseRepository) {}
 
   async ensureInstalled(): Promise<BinaryInstallResult | null> {
+    if (this.inFlight) {
+      this.logger.log('ensureInstalled: an install is already running, sharing it');
+      return this.inFlight;
+    }
+    const run = this.runEnsureInstalled().finally(() => {
+      if (this.inFlight === run) {
+        this.inFlight = null;
+      }
+    });
+    this.inFlight = run;
+    return run;
+  }
+
+  /**
+   * The active install, only if it was installed through the verified path: same tag AND the stored archive digest equals
+   * the pinned one. A row from before ADR-263 (digest '') is not an install we can vouch for, so it reports null.
+   */
+  async findVerifiedActive(): Promise<BinaryInstallResult | null> {
+    const platform = await detectPlatform();
+    const release = this.resolveRelease(platform.key);
+    if (!release) {
+      return null;
+    }
+    const existing = await this.releaseRepo.findActive(platform.key);
+    if (!existing || !this.isVerifiedInstall(existing, release)) {
+      return null;
+    }
+    return {
+      binaryPath: existing.binaryPath,
+      version: existing.version,
+      platform: existing.platform,
+    };
+  }
+
+  private async runEnsureInstalled(): Promise<BinaryInstallResult | null> {
     this.logger.debug('ensureInstalled: starting');
     const platform = await detectPlatform();
-    const release = await this.resolveRelease(platform.key);
+    const release = this.resolveRelease(platform.key);
     if (!release) {
       this.logger.warn(`ensureInstalled: no release available for platform=${platform.key}`);
       return null;
     }
 
     const existing = await this.releaseRepo.findActive(platform.key);
-    if (existing?.version === release.tag) {
+    if (existing && this.isVerifiedInstall(existing, release)) {
       const onDisk = await this.binaryExists(existing.binaryPath);
       if (onDisk) {
         this.logger.log(
@@ -55,37 +94,33 @@ export class BinaryInstallerManager {
         };
       }
       this.logger.warn(`ensureInstalled: DB record present but binary missing on disk`);
+    } else if (existing) {
+      this.logger.warn(
+        `ensureInstalled: recorded install v${existing.version} was not verified against the pinned digest, installing again through the verified path`,
+      );
     }
 
     return this.install(platform.key, release);
   }
 
-  private async resolveRelease(platformKey: string): Promise<ResolvedBinaryRelease | null> {
-    if (AppConfig.get().LLAMACPP_FORCE_PINNED_BINARY) {
-      this.logger.log(
-        `resolveRelease: LLAMACPP_FORCE_PINNED_BINARY=true — skipping dynamic GitHub lookup`,
-      );
-      return this.resolvePinnedRelease(platformKey);
-    }
-
-    try {
-      const dynamic = await this.fetchLatestRelease(platformKey);
-      if (dynamic) {
-        this.logger.log(
-          `resolveRelease: dynamic ${dynamic.tag} → ${dynamic.assetName} (platform=${platformKey})`,
-        );
-        return dynamic;
-      }
-    } catch (error) {
-      this.logger.warn(
-        `resolveRelease: dynamic lookup failed — ${(error as Error).message}; falling back to pinned`,
-      );
-    }
-
-    return this.resolvePinnedRelease(platformKey);
+  // Reuse needs the same tag and a stored digest equal to the pinned one (case-insensitive). The pinned hash must itself be
+  // valid, otherwise an empty stored digest would "equal" an empty pin.
+  private isVerifiedInstall(
+    existing: { version: string; archiveSha256: string },
+    release: ResolvedBinaryRelease,
+  ): boolean {
+    return (
+      existing.version === release.tag &&
+      isPinnedSha256(release.archiveSha256) &&
+      existing.archiveSha256.toLowerCase() === release.archiveSha256.toLowerCase()
+    );
   }
 
-  private resolvePinnedRelease(platformKey: string): ResolvedBinaryRelease | null {
+  // Only the pinned release is ever installed (ADR-263). The old "latest release" lookup could not succeed:
+  // releases/latest of ggml-org/llama.cpp answers v1.1.0 with a single nightly-tag.txt (every bNNNN build is a
+  // pre-release), so no asset matched and it always fell back here. LLAMACPP_FORCE_PINNED_BINARY is kept in the
+  // config schema (installers still write it) but changes nothing: the behaviour it asked for is the only one.
+  private resolveRelease(platformKey: string): ResolvedBinaryRelease | null {
     const pinned = Object.entries(BINARY_RELEASES).find(([k]) => k === platformKey)?.[1];
     if (!pinned) {
       return null;
@@ -94,62 +129,17 @@ export class BinaryInstallerManager {
     return {
       tag: PINNED_LLAMACPP_VERSION,
       archiveUrl: pinned.archiveUrl,
+      archiveSha256: pinned.archiveSha256,
       assetName: path.basename(pinned.archiveUrl),
       binaryName: pinned.binaryName,
     };
-  }
-
-  private async fetchLatestRelease(platformKey: string): Promise<ResolvedBinaryRelease | null> {
-    this.logger.debug(`fetchLatestRelease: GET ${LATEST_LLAMACPP_RELEASE_API_URL}`);
-    const response = await request(LATEST_LLAMACPP_RELEASE_API_URL, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/vnd.github+json',
-        'User-Agent': 'claw-llamacpp-service',
-      },
-      headersTimeout: BINARY_RESOLVE_TIMEOUT_MS,
-      bodyTimeout: BINARY_RESOLVE_TIMEOUT_MS,
-    });
-    if (response.statusCode !== 200) {
-      throw new Error(`GitHub API returned ${String(response.statusCode)}`);
-    }
-    const body = (await response.body.json()) as GithubReleaseResponse;
-    const tag = body.tag_name;
-    const asset = this.pickAsset(body.assets ?? [], platformKey);
-    if (!asset) {
-      this.logger.warn(
-        `fetchLatestRelease: no matching asset for ${platformKey} in release ${tag}`,
-      );
-      return null;
-    }
-    return {
-      tag,
-      archiveUrl: asset.browser_download_url,
-      assetName: asset.name,
-      binaryName: this.deriveBinaryName(platformKey),
-    };
-  }
-
-  private pickAsset(assets: GithubReleaseAsset[], platformKey: string): GithubReleaseAsset | null {
-    const patterns =
-      Object.entries(PLATFORM_ASSET_PATTERNS).find(([k]) => k === platformKey)?.[1] ?? [];
-    for (const pattern of patterns) {
-      const match = assets.find((asset) => pattern.test(asset.name));
-      if (match) {
-        return match;
-      }
-    }
-    return null;
-  }
-
-  private deriveBinaryName(platformKey: string): string {
-    return platformKey.startsWith('win-') ? 'llama-server.exe' : 'llama-server';
   }
 
   private async install(
     platformKey: string,
     release: ResolvedBinaryRelease,
   ): Promise<BinaryInstallResult> {
+    const expectedSha256 = this.assertPinnedHash(release.archiveSha256, platformKey);
     const config = AppConfig.get();
     const dataPath = config.LLAMACPP_DATA_PATH;
     const binDir = path.join(dataPath, 'bin');
@@ -157,28 +147,41 @@ export class BinaryInstallerManager {
     await fs.promises.mkdir(binDir, { recursive: true });
     await this.assertDiskSpace(binDir);
 
-    const tempDir = path.join(dataPath, 'tmp', `binary-${Date.now()}`);
+    // Unique per install: the download goes to its own temp dir and the archive is extracted into its own staging
+    // dir inside bin/ (same volume, so the final rename is atomic). Nothing is ever extracted into a directory that
+    // already holds files, so a failed or partial extract cannot leave a binary that a later search would pick up.
+    const installId = randomUUID();
+    const tempDir = path.join(dataPath, 'tmp', `binary-${installId}`);
+    const stagingDir = path.join(binDir, `.staging-${installId}`);
+    const installDir = path.join(binDir, `${release.tag}-${platformKey}`);
     const archivePath = path.join(tempDir, release.assetName);
     await fs.promises.mkdir(tempDir, { recursive: true });
 
     try {
       await this.downloadArchive(release.archiveUrl, archivePath);
-      await this.maybeVerifyArchive(archivePath, platformKey);
-      await extractArchive(archivePath, binDir);
-      const resolvedBinaryPath = await this.locateBinary(binDir, release.binaryName);
+      await this.verifyArchive(archivePath, expectedSha256);
+      await fs.promises.mkdir(stagingDir, { recursive: true });
+      await extractArchive(archivePath, stagingDir);
+      const stagedBinaryPath = await this.locateBinary(stagingDir, release.binaryName);
       if (process.platform !== 'win32') {
-        await fs.promises.chmod(resolvedBinaryPath, 0o755).catch(() => {});
+        await fs.promises.chmod(stagedBinaryPath, 0o755).catch(() => {});
       }
+      const relativeBinaryPath = path.relative(stagingDir, stagedBinaryPath);
+      // The install directory keeps the binary next to the shared libraries of its archive. It is replaced whole.
+      await fs.promises.rm(installDir, { recursive: true, force: true });
+      await fs.promises.rename(stagingDir, installDir);
+      const resolvedBinaryPath = path.join(installDir, relativeBinaryPath);
       await this.releaseRepo.upsertActive({
         version: release.tag,
         platform: platformKey,
         archiveUrl: release.archiveUrl,
-        archiveSha256: '',
+        archiveSha256: expectedSha256,
         binaryPath: resolvedBinaryPath,
       });
       this.logger.log(`install: ${platformKey} v${release.tag} installed at ${resolvedBinaryPath}`);
       return { binaryPath: resolvedBinaryPath, version: release.tag, platform: platformKey };
     } finally {
+      await fs.promises.rm(stagingDir, { recursive: true, force: true }).catch(() => {});
       await fs.promises.rm(tempDir, { recursive: true, force: true }).catch(() => {});
     }
   }
@@ -203,51 +206,49 @@ export class BinaryInstallerManager {
   }
 
   private async downloadArchive(url: string, destPath: string): Promise<void> {
-    this.logger.log(`downloadArchive: ${url} → ${destPath}`);
-    const dispatcher = new Agent({
-      headersTimeout: 30_000,
-      bodyTimeout: BINARY_DOWNLOAD_TIMEOUT_MS,
-    }).compose(interceptors.redirect({ maxRedirections: 5 }));
-    const response = await request(url, {
-      method: 'GET',
-      dispatcher,
-    });
-    if (response.statusCode >= 400) {
-      throw new Error(`Binary download failed: HTTP ${response.statusCode}`);
-    }
-    const writer = fs.createWriteStream(destPath);
-    await new Promise<void>((resolve, reject) => {
-      response.body.pipe(writer);
-      writer.on('finish', () => resolve());
-      writer.on('error', reject);
-      response.body.on('error', reject);
+    this.logger.log(`downloadArchive: ${url} -> ${destPath}`);
+    await downloadPinnedArchive(url, destPath, {
+      allowedHosts: BINARY_DOWNLOAD_ALLOWED_HOSTS,
+      maxRedirects: BINARY_DOWNLOAD_MAX_REDIRECTS,
+      maxBytes: BINARY_ARCHIVE_MAX_BYTES,
+      headersTimeoutMs: BINARY_DOWNLOAD_HEADERS_TIMEOUT_MS,
+      bodyTimeoutMs: BINARY_DOWNLOAD_TIMEOUT_MS,
     });
   }
 
-  private async maybeVerifyArchive(archivePath: string, platformKey: string): Promise<void> {
-    const pinned = Object.entries(BINARY_RELEASES).find(([k]) => k === platformKey)?.[1];
-    const expected = pinned?.archiveSha256;
-    if (!expected || expected === '0'.repeat(64)) {
-      this.logger.warn(
-        `maybeVerifyArchive: no real SHA pinned for ${platformKey} — skipping verification`,
+  // A binary that is extracted, made executable and spawned must match a pinned digest. A missing, zero or
+  // malformed one is a refusal, never a skip: the install stops before anything is downloaded.
+  private assertPinnedHash(archiveSha256: string, platformKey: string): string {
+    if (!isPinnedSha256(archiveSha256)) {
+      this.logger.error(`assertPinnedHash: no valid SHA-256 pinned for ${platformKey}, refusing`);
+      throw new BinaryInstallError(
+        `No valid SHA-256 is pinned for ${platformKey}; refusing to install an unverified binary`,
+        BinaryInstallErrorCode.ARCHIVE_HASH_INVALID,
       );
-      return;
     }
-    const actual = await computeSha256(archivePath);
-    if (actual.toLowerCase() !== expected.toLowerCase()) {
-      this.logger.error(`maybeVerifyArchive: mismatch — expected=${expected} actual=${actual}`);
-      throw new Error('Binary archive SHA-256 mismatch');
+    return archiveSha256.toLowerCase();
+  }
+
+  private async verifyArchive(archivePath: string, expectedSha256: string): Promise<void> {
+    const actual = (await computeSha256(archivePath)).toLowerCase();
+    if (actual !== expectedSha256) {
+      this.logger.error(`verifyArchive: mismatch, expected=${expectedSha256} actual=${actual}`);
+      throw new BinaryInstallError(
+        'Binary archive SHA-256 mismatch',
+        BinaryInstallErrorCode.ARCHIVE_HASH_MISMATCH,
+      );
     }
   }
 
-  private async locateBinary(binDir: string, binaryName: string): Promise<string> {
-    const direct = path.join(binDir, binaryName);
+  // Searches only the fresh staging directory of this install, so a file left in bin/ by an earlier install cannot match.
+  private async locateBinary(stagingDir: string, binaryName: string): Promise<string> {
+    const direct = path.join(stagingDir, binaryName);
     if (await this.binaryExists(direct)) {
       return direct;
     }
-    const found = await this.searchBinaryRecursive(binDir, binaryName, 3);
+    const found = await this.searchBinaryRecursive(stagingDir, binaryName, 3);
     if (!found) {
-      throw new Error(`locateBinary: ${binaryName} not found under ${binDir}`);
+      throw new Error(`locateBinary: ${binaryName} not found in the extracted archive`);
     }
     return found;
   }

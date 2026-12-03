@@ -7,18 +7,9 @@ export interface BinaryReleaseInfo {
 export interface ResolvedBinaryRelease {
   tag: string;
   archiveUrl: string;
+  archiveSha256: string;
   assetName: string;
   binaryName: string;
-}
-
-export interface GithubReleaseAsset {
-  name: string;
-  browser_download_url: string;
-}
-
-export interface GithubReleaseResponse {
-  tag_name: string;
-  assets: GithubReleaseAsset[];
 }
 
 export interface BinaryStatus {

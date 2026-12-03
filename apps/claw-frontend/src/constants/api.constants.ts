@@ -44,3 +44,14 @@ export const API_CODE_PASSTHROUGH_SERVER_STATUSES: ReadonlySet<number> = new Set
 
 /** A FormData body goes out as a form, not as the client's default JSON; the browser adds the boundary. */
 export const MULTIPART_FORM_HEADERS = { 'Content-Type': 'multipart/form-data' } as const;
+
+/**
+ * 4xx statuses of a chunk request that are still worth a retry: 408 (the request timed out on the way) and
+ * 429 (a rate limiter said slow down). Every other 4xx is the server's answer about this request and a
+ * retry sends the same bytes into the same refusal.
+ */
+export const CHUNK_RETRYABLE_CLIENT_STATUSES: ReadonlySet<number> = new Set([408, 429]);
+
+/** The 4xx range: the server answered about this request, so its prose is not for a user. */
+export const HTTP_CLIENT_ERROR_STATUS_MIN = 400;
+export const HTTP_CLIENT_ERROR_STATUS_MAX = 499;

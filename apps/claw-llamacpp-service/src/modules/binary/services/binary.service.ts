@@ -3,7 +3,6 @@ import { detectPlatform } from '../../../common/utilities';
 import { AppConfig } from '../../../app/config/app.config';
 import { LlamacppEventsPublisher } from '../../../common/events/llamacpp-events.publisher';
 import { BinaryInstallerManager } from '../managers/binary-installer.manager';
-import { BinaryReleaseRepository } from '../repositories/binary-release.repository';
 import { type BinaryStatus, type RuntimeInfo } from '../types/binary.types';
 
 @Injectable()
@@ -18,7 +17,6 @@ export class BinaryService implements OnApplicationBootstrap {
 
   constructor(
     private readonly installer: BinaryInstallerManager,
-    private readonly releaseRepo: BinaryReleaseRepository,
     private readonly events: LlamacppEventsPublisher,
   ) {}
 
@@ -72,8 +70,10 @@ export class BinaryService implements OnApplicationBootstrap {
 
   private async hydrateFromDb(): Promise<void> {
     try {
-      const platform = await detectPlatform();
-      const existing = await this.releaseRepo.findActive(platform.key);
+      // Only an install made through the verified path counts (same tag and the pinned archive digest). A row written
+      // before ADR-263 has no digest: it is not reported as installed, so the unverified file is never spawned, and the
+      // boot install replaces it.
+      const existing = await this.installer.findVerifiedActive();
       if (existing) {
         this.currentStatus = {
           installed: true,

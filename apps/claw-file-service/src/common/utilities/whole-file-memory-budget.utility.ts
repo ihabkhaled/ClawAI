@@ -12,7 +12,9 @@ import {
   WHOLE_FILE_MEMORY_BYPASS_BYTES,
   WHOLE_FILE_MEMORY_MAX_WAIT_MS,
 } from '../constants/whole-file-memory.constants';
+import { SCAN_STREAM_MAX_CONCURRENT } from '../../modules/files/constants/scan-stream.constants';
 import { ByteBudget } from './byte-budget.utility';
+import { ConcurrencyGate } from './concurrency-gate.utility';
 
 /**
  * The one budget every piece of work on a whole uploaded file shares: finishing an upload (reading
@@ -53,3 +55,9 @@ export const archiveExpansionSlots = new ByteBudget(
 );
 
 export const videoFrameSlots = new ByteBudget(VIDEO_FRAME_SLOTS, 0, VIDEO_FRAME_SLOT_MAX_WAIT_MS);
+
+/**
+ * Stream scans (`POST /internal/files/scan-stream`) running at once. They hold no file in memory, so they do
+ * not draw on the budgets above; they are bounded by what clamd can take, and a third is refused, not queued.
+ */
+export const scanStreamSlots = new ConcurrencyGate(SCAN_STREAM_MAX_CONCURRENT);

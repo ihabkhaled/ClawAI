@@ -28,6 +28,9 @@ export class ApiClientError extends Error {
   banPermanent?: boolean;
   // ACCOUNT_BANNED only (ADR-233): true for an automatic, temporary suspension. Never says why.
   autoSuspended?: boolean;
+  // A file the file-service refused (422) or could not check (503), ADR-262: the stable names of the
+  // checks that said so (`magic_bytes`, `antivirus_scan`, ...). Never a signature, a file name or text.
+  reasonCodes?: string[];
 
   constructor(params: {
     message: string;
@@ -39,6 +42,7 @@ export class ApiClientError extends Error {
     bannedUntil?: string | null;
     banPermanent?: boolean;
     autoSuspended?: boolean;
+    reasonCodes?: string[];
   }) {
     super(params.message);
     this.name = 'ApiClientError';
@@ -50,6 +54,7 @@ export class ApiClientError extends Error {
     this.bannedUntil = params.bannedUntil;
     this.banPermanent = params.banPermanent;
     this.autoSuspended = params.autoSuspended;
+    this.reasonCodes = params.reasonCodes;
   }
 }
 
@@ -166,6 +171,15 @@ export const apiClient = {
   },
 };
 
+/** The `reasonCodes` of an error body when it is a list that holds strings, else undefined. */
+function readReasonCodes(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const codes = value.filter((entry): entry is string => typeof entry === 'string');
+  return codes.length > 0 ? codes : undefined;
+}
+
 /**
  * Sanitizes backend error responses so internal details are never exposed
  * to users. For 5xx (server) errors, a generic message is always used
@@ -186,6 +200,7 @@ function toApiClientError(error: unknown): ApiClientError {
           bannedUntil?: string | null;
           banPermanent?: boolean;
           autoSuspended?: boolean;
+          reasonCodes?: unknown;
         };
       };
     };
@@ -213,6 +228,11 @@ function toApiClientError(error: unknown): ApiClientError {
       bannedUntil: isServerError ? undefined : axiosError.response?.data?.bannedUntil,
       banPermanent: isServerError ? undefined : axiosError.response?.data?.banPermanent,
       autoSuspended: isServerError ? undefined : axiosError.response?.data?.autoSuspended,
+      // Stable names only: kept on a 4xx and on the 503 whose code passes through, like `code`.
+      reasonCodes:
+        isServerError && !API_CODE_PASSTHROUGH_SERVER_STATUSES.has(status)
+          ? undefined
+          : readReasonCodes(axiosError.response?.data?.reasonCodes),
     });
   }
   return new ApiClientError({ message: 'Network error', status: 0 });

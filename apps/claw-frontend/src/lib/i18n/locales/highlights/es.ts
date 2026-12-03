@@ -123,7 +123,7 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     limitSize: 'Archivos de hasta {size}.',
     selected: 'Archivo elegido:',
     starting: 'Preparándonos para recibir tu vídeo…',
-    checking: 'Comprobando tu vídeo…',
+    checking: 'Comprobando la seguridad del archivo…',
     cancel: 'Cancelar la subida',
     retry: 'Reintentar',
     another: 'Elegir otro archivo',
@@ -462,6 +462,15 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     downloadScopeGranted:
       'Permiso adicional opcional concedido: descargar tus vídeos públicos de YouTube (aún sin uso).',
     noAccounts: 'No hay ningún canal conectado.',
+    pickerOpen: 'Elegir uno de mis vídeos de YouTube',
+    pickerTitle: 'Tus vídeos de YouTube',
+    pickerLoading: 'Cargando tus vídeos…',
+    pickerEmpty: 'No se encontró ningún vídeo en tu canal.',
+    pickerError: 'No se pudieron cargar tus vídeos ahora. Inténtalo de nuevo.',
+    pickerMore: 'Cargar más',
+    pickerStudio: 'Abrir en YouTube Studio',
+    pickerStudioHint:
+      'Si YouTube impide que nuestro servidor lea un vídeo, ábrelo en YouTube Studio, descarga el original y usa la pestaña de subida.',
     callbackTitle: 'Conexión con YouTube',
     callbackWorking: 'Conectando tu canal…',
     callbackConnected: 'Conectado a {channel}.',
@@ -486,6 +495,9 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     notMeasured: 'Sin medir',
     youtubeInserts: 'Subidas a YouTube hoy',
     providerCost: 'Coste de modelos de la plataforma hoy',
+    tabOverview: 'Resumen y ajustes',
+    tabJobs: 'Trabajos',
+    pageNumber: 'Página {page}',
     jobsTitle: 'Todos los trabajos',
     jobsEmpty: 'Todavía no hay trabajos.',
     columnUser: 'Usuario',
@@ -631,6 +643,8 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     youtubeSourceForbidden: 'Los clips de un vídeo de YouTube nunca se suben.',
     youtubeSourceNotOwned:
       'Este vídeo no está en el canal de YouTube que conectaste, así que sus clips no se pueden subir allí.',
+    youtubeOwnershipUnverified:
+      'No pudimos confirmar que este vídeo esté en tu canal de YouTube conectado. Inténtalo de nuevo en unos minutos.',
     youtubeReconnect: 'Vuelve a conectar tu canal de YouTube y concede el permiso de subida.',
     youtubeConnectFailed: 'La conexión con YouTube no terminó. Vuelve a iniciarla.',
     youtubeNoChannel: 'Esta cuenta de Google no tiene canal de YouTube.',
@@ -646,5 +660,10 @@ export const highlightsEs: HighlightsLocaleTranslation = {
       'Empezar desde un archivo subido está desactivado ahora. Usa un enlace de vídeo.',
     dailyUploadLimit: 'Hoy has subido demasiados vídeos. Inténtalo mañana.',
     uploadFailed: 'No se pudo enviar la subida. Inténtalo de nuevo.',
+    sourceScanLimit:
+      'Este vídeo es demasiado grande para el análisis de seguridad. Prueba con una versión más corta o de menor calidad, o sube el archivo en su lugar.',
+    uploadInfected: 'Este archivo se bloqueó porque no superó el análisis de seguridad.',
+    uploadScanUnavailable:
+      'No pudimos analizar el archivo en este momento. Inténtalo de nuevo en unos minutos.',
   },
 };

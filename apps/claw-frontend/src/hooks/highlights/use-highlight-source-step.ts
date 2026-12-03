@@ -70,5 +70,12 @@ export function useHighlightSourceStep(
     canUploadInstead:
       fileSourceAvailable && failedCode !== null && HIGHLIGHT_UPLOAD_INSTEAD_CODES.has(failedCode),
     uploadInstead: () => setTab(HighlightSourceTab.FILE),
+    pickVideo: (watchUrl) => {
+      // The same path as typing the address and pressing Check: nothing else about the link changes.
+      patch({ url: watchUrl });
+      setTab(HighlightSourceTab.LINK);
+      setCheckedUrl(watchUrl);
+      probe.mutate(watchUrl);
+    },
   };
 }

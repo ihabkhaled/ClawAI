@@ -132,6 +132,25 @@ When the chat service assembles context, it calls the memory service's internal 
 - `POST /api/v1/internal/memories/save-from-chat` `{ userId, type, content, sourceThreadId, sourceMessageId }` → `{ memory, created }`. Idempotent: an existing memory with the same `(userId, sourceMessageId)` is returned. Same masking, plan gate and item limit as a manual create.
 - `POST /api/v1/internal/context-packs/save-from-chat` `{ userId, name, content, sourceMessageId }` → `{ created, packId, name }`. Creates a USER-scope pack (on for every chat) with one MARKDOWN item, tagged `chat:<messageId>` as the idempotency key.
 
+### Portable import and export (`/api/v1/memories-portable`, `/api/v1/context-packs`)
+
+| Method | Path                      | Description                                                                 |
+| ------ | ------------------------- | --------------------------------------------------------------------------- |
+| GET    | /memories-portable/export | The user's memories as NDJSON (10,000 rows at most)                         |
+| POST   | /memories-portable/import | `{ ndjson }`: at most 1,000 non-blank lines, 4,000,000 characters           |
+| GET    | /context-packs/:id/export | One pack as JSON (owner only, 403 otherwise)                                |
+| POST   | /context-packs/import     | A pack JSON: name, tags, at most 200 items; always a new pack of the caller |
+
+Both imports validate with Zod at the controller and answer 400 (standard validation error) for a malformed body. The memory
+import parses each row with the create-memory rules, imports only type, content, tags, category and pinned, counts bad rows as
+`skipped` with a reason, and stops at the first plan refusal (`PLAN_MEMORY_ITEM_LIMIT_EXCEEDED`, `PLAN_FEATURE_DISABLED`): the
+row keeps its own code and the rest are `skipped` as `not_attempted_plan_limit` at no database cost. It reads a UTF-8 BOM and
+CRLF, LF or lone-CR line endings, skips the export's `[REDACTED]` placeholder rows (`redacted`), skips a row whose content the
+user already has (`duplicate`, so a retry never stores twice), and stops after a 30 s time budget with `stoppedReason:
+'time_budget'` (the rest are `skipped` as `time_budget`; resend the file to continue). Response: `{ inserted, skipped,
+errors[{index, reason}], failed, stoppedReason }`. The pack import refuses the whole request when any item is invalid or there are more than 200 items, before a
+pack exists. Caps and reasons: `apps/claw-memory-service/CLAUDE.md`, "Import validation and caps".
+
 ## Secret masking and model replies are linear (2026-11-29)
 
 A memory can be 250,000 characters, and `maskSecrets` runs on every create and update. The JWT pattern

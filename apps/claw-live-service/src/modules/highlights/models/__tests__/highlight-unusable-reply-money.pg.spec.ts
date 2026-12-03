@@ -30,6 +30,7 @@ import type { HighlightPlatformPickManager } from '../managers/highlight-platfor
 import { HighlightModelCallRepository } from '../repositories/highlight-model-call.repository';
 import { HighlightPlatformBudgetRepository } from '../repositories/highlight-platform-budget.repository';
 import { HighlightPlatformBudgetService } from '../services/highlight-platform-budget.service';
+import { passThroughPickLease } from '../../tokens/__tests__/support/highlight-pick-lease.fake';
 
 // ADR-250's money paths on REAL Postgres: the row lock, the unique keys, the advisory lock of the
 // platform ledger and the Json column that says a charge is still pending. Skipped unless
@@ -97,6 +98,7 @@ function replica(): {
       new HighlightPickSettlementManager(calls, chatClient, absorbed, billing),
       billing,
       { rateFor: async () => RATE, maxCallMicroUsd: highlightCallMaxMicroUsd },
+      passThroughPickLease,
     ),
     recovery,
     budget,

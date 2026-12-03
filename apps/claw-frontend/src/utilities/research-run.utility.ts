@@ -1,4 +1,22 @@
+import {
+  RESEARCH_RUN_ACTIVE_STATUS,
+  RESEARCH_RUN_POLL_MAX_AGE_MS,
+} from '@/constants/research.constants';
 import type { ChatMessage, ResearchRun } from '@/types';
+
+/** True while a listed run can still change: RUNNING and younger than `RESEARCH_RUN_POLL_MAX_AGE_MS`. */
+export function hasActiveResearchRun(
+  runs: readonly Pick<ResearchRun, 'status' | 'startedAt'>[],
+  nowMs: number,
+): boolean {
+  return runs.some((run) => {
+    if (run.status !== RESEARCH_RUN_ACTIVE_STATUS) {
+      return false;
+    }
+    const startedMs = Date.parse(run.startedAt);
+    return Number.isFinite(startedMs) && nowMs - startedMs <= RESEARCH_RUN_POLL_MAX_AGE_MS;
+  });
+}
 
 export function getResearchRunFromMessage(message: ChatMessage): ResearchRun | null {
   const metadata = message.metadata;

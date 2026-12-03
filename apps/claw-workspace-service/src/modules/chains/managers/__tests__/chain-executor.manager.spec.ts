@@ -1,6 +1,14 @@
 import { type Mock, vi } from 'vitest';
 import { BusinessException } from '../../../../common/errors/business.exception';
+import { FileScanVerdict } from '../../../../common/enums/file-scan-verdict.enum';
+import { scanBytesInternal } from '../../../../common/utilities/file-scan-client.utility';
+import { OneDriveAdapter } from '../../../workspace/adapters/onedrive.adapter';
 import { ChainExecutorManager } from '../chain-executor.manager';
+
+// The upload scan has its own spec; the chain test below only decides its verdict.
+vi.mock('../../../../common/utilities/file-scan-client.utility', () => ({
+  scanBytesInternal: vi.fn(),
+}));
 
 // Two-step chain: create a Jira ticket, then post a Slack message
 // referencing the ticket's externalId via a placeholder.
@@ -126,6 +134,47 @@ describe('ChainExecutorManager', () => {
       'run-1',
       expect.objectContaining({ status: 'COMPLETED' }),
     );
+  });
+
+  it('fails an upload step the virus scan refuses and relays nothing (rule 69)', async () => {
+    vi.mocked(scanBytesInternal).mockResolvedValue(FileScanVerdict.REJECTED);
+    const relay = vi.fn();
+    vi.stubGlobal('fetch', relay);
+    try {
+      const uploadDsl = {
+        steps: [
+          {
+            id: 'put',
+            connectorId: 'c1',
+            actionType: 'UPLOAD_ONEDRIVE',
+            payload: {
+              driveId: 'd1',
+              parentFolderPath: '/Docs',
+              fileName: 'r.pdf',
+              contentBase64: Buffer.from('x').toString('base64'),
+            },
+          },
+        ],
+      };
+      const { manager, chainRepo } = makeDeps({
+        chain: { id: 'chain-1', userId: 'u1', isEnabled: true, dsl: uploadDsl },
+        connector: { id: 'c1', provider: 'ONEDRIVE', encryptedTokens: 'enc' },
+        adapter: new OneDriveAdapter() as never,
+      });
+
+      await manager.run('u1', 'chain-1');
+
+      expect(relay).not.toHaveBeenCalled();
+      expect(chainRepo['updateStep']).toHaveBeenCalledWith(
+        'step-put',
+        expect.objectContaining({
+          status: 'FAILED',
+          error: expect.stringContaining('FILE_SECURITY_CHECK_FAILED'),
+        }),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('fails the run when a step has unresolved placeholders', async () => {

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { HighlightErrorCode } from '@claw/shared-types';
 
+import { LivePlatform } from '../../../../generated/prisma';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import { HighlightJobRepository } from '../repositories/highlight-job.repository';
 import type { HighlightPublishCheckRequest } from '../types/highlight-publish.types';
@@ -31,7 +32,13 @@ export class HighlightPublishCheckService {
       rightsAccepted: request.rightsAccepted,
       uploadsEnabled: request.uploadsEnabled,
       platform: request.platform,
-      availability: await this.youtube.availability(request.userId, request.platform),
+      // A YouTube link is asked with the own-channel rule (ADR-260): the video's owner is proven when
+      // the job finishes, so AVAILABLE only means "a working connected channel exists".
+      availability: await this.youtube.availability(
+        request.userId,
+        request.platform,
+        request.platform === LivePlatform.YOUTUBE,
+      ),
       accountStatus,
     });
     if (errorCode !== null) throw new HighlightError(errorCode);

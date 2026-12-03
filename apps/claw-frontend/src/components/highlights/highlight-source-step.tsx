@@ -1,3 +1,4 @@
+import { HighlightOwnVideoPicker } from '@/components/highlights/highlight-own-video-picker';
 import { HighlightPlanLimits } from '@/components/highlights/highlight-plan-limits';
 import { HighlightUploadPanel } from '@/components/highlights/highlight-upload-panel';
 import { Button } from '@/components/ui/button';
@@ -18,6 +19,9 @@ export function HighlightSourceStep({ wizard }: HighlightWizardStepProps): React
   const { t, source, form } = wizard;
   const { probe } = source;
   const limits = wizard.config.config?.limits;
+  // A user with a connected channel may pick one of their own uploads instead of pasting a link
+  // (the wizard's channel list holds only channels that can work, ADR-260).
+  const [ownChannel] = wizard.youtube.accounts;
   const linkForm = (
     <div className="flex flex-col gap-3">
       <form
@@ -53,6 +57,9 @@ export function HighlightSourceStep({ wizard }: HighlightWizardStepProps): React
           {t('highlights.wizard.check')}
         </Button>
       </form>
+      {ownChannel === undefined ? null : (
+        <HighlightOwnVideoPicker accountId={ownChannel.id} onPickUrl={source.pickVideo} t={t} />
+      )}
       {source.error === null ? null : (
         <p id="highlight-url-error" role="alert" className="text-destructive text-sm">
           {source.error}

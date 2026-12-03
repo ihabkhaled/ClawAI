@@ -158,6 +158,7 @@ export class FakeOutside {
 
 function fakeRedis(): Record<string, unknown> {
   const counters = new Map<string, number>();
+  const leases = new Map<string, string>();
   return {
     incr: async (key: string) => {
       const next = (counters.get(key) ?? 0) + 1;
@@ -165,6 +166,17 @@ function fakeRedis(): Record<string, unknown> {
       return next;
     },
     expire: async () => 1,
+    // The pick lease (ADR-257): a free key is taken, and the release script deletes it.
+    set: async (key: string, owner: string) => {
+      if (leases.has(key)) return null;
+      leases.set(key, owner);
+      return 'OK';
+    },
+    eval: async (_script: string, _keys: number, key: string, owner: string) => {
+      if (leases.get(key) !== owner) return 0;
+      leases.delete(key);
+      return 1;
+    },
   };
 }
 

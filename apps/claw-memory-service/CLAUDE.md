@@ -107,6 +107,57 @@ strip the framed media blocks at that input first** (copy the marker literals fr
 `constants/vision-helper.constants.ts`, `voice-note.constants.ts`, `video-delivery.constants.ts`
 with a comment naming the source; no shared-package dependency) and test it.
 
+## Imports are bounded text (rule 73, 2026-12-03)
+
+`POST /memories-portable/import` (NDJSON) and `POST /context-packs/import` (JSON) take TEXT, parsed line by line or item by item
+and capped (`MEMORY_IMPORT_NDJSON_MAX_CHARS` and `MEMORY_IMPORT_MAX_LINES`, `CONTEXT_PACK_IMPORT_MAX_ITEMS`, all under the 4 MB
+`MEMORY_SERVICE_BODY_LIMIT`); they never store, decode or forward bytes as a file. They are `textOnly` entries of `tools/__tests__/upload-entry-points-scanned.test.mjs`. An import that would carry a file or
+a base64 field goes through file-service instead ([rules/73](../../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md)).
+
+### Import validation and caps (2026-12-03)
+
+Both imports are validated by Zod at the controller (`ZodValidationPipe`, rule 11); a malformed body is a 400 with the standard
+`{ message: 'Validation failed', errors: { '<field>': [...] } }`, never a 500.
+
+- **Context pack** (`context-pack-portable/dto/import-context-pack.dto.ts`): the field rules are the create-pack and add-item DTOs'
+  own (`.shape` reuse), plus `null` for an empty `content`/`url` because the export writes null. `items` is required and capped at
+  `CONTEXT_PACK_IMPORT_MAX_ITEMS` = 200 (each item is a row, a RabbitMQ event and an embedding call). One invalid item refuses
+  the whole request (400, field path like `items.3.content`) before any pack is created. Only itemType/content/url/sortOrder/pinned
+  are imported; `fileId`, `memoryRefId`, `isEnabled`, scope and visibility in a file are dropped. A failing item is counted in
+  `skippedItems` and listed as `item <n>: <BusinessException code | create_failed>`; a driver message is never returned.
+- **Memory NDJSON** (`memory-portable/dto/import-memories.dto.ts`): `ndjson` is a required string of at most
+  `MEMORY_IMPORT_NDJSON_MAX_CHARS` = 4,000,000. More than `MEMORY_IMPORT_MAX_LINES` = 1,000 non-blank lines is a 400 with no DB
+  call (split the file; an export can hold up to 10,000 rows). Each row is parsed with `importMemoryRowSchema` (the create-memory
+  field rules, including the 250,000-character content limit); only type, content, tags, category and pinned are imported, so a file
+  never picks a row's sensitivity, scope, source or expiry. A bad row is counted in `skipped` with a reason (`invalid_json`,
+  `invalid_row`, `missing_content`, `content_too_long`, `invalid_type`, `create_failed`). The first `PLAN_MEMORY_ITEM_LIMIT_EXCEEDED`
+  or `PLAN_FEATURE_DISABLED` ends the import: the row that hit it keeps its own code and every later line is reported as
+  `not_attempted_plan_limit` (one reason, never parsed, no DB call). Response is additive:
+  `{ inserted, skipped, errors, failed, stoppedReason }` (`skipped` still counts every row not imported; `failed` is the part
+  whose create threw unexpectedly; `stoppedReason` is the plan code or `time_budget`).
+- **Text reading** (`utilities/split-import-lines.utility.ts`): one leading UTF-8 BOM is dropped; lines end at CRLF, LF or a lone
+  CR; blank lines are free; the 1,000 cap counts non-blank lines whatever the endings.
+- **Round trip with the export**: the export writes `[REDACTED]` as the content of a row stored as a masked secret
+  (`MEMORY_EXPORT_REDACTED_MARKER`). Import skips a row whose content is exactly that marker (`redacted`, counted in `skipped`),
+  so the service's own export never creates a memory whose text is the placeholder.
+- **Time budget and duplicates (2026-12-03)**: rows are created one after the other and the edge proxy's default read
+  timeout is 60 s for these routes, so `MEMORY_IMPORT_TIME_BUDGET_MS` = 30 s bounds a request. When it runs out the import stops
+  (`stoppedReason: 'time_budget'`) and every unprocessed row is `skipped` with reason `time_budget`; resend the same file to
+  continue. A row whose exact `content` the user already has (`MemoryRepository.existsByExactContent`, any type or scope) is
+  skipped as `duplicate`, so a retry after a cut, a 504 or a double click stores nothing twice; a repeated line inside one file is
+  a duplicate too. A lookup that throws is a `create_failed` row. Known limits: the match is on the text a row would store, so a
+  row the sensitivity classifier would mask is not matched against its masked copy; there is no unique index on
+  `(user_id, content)` (a long TEXT column, so a unique index would need a content-hash column and a backfill migration, which is
+  the right long-term fix if duplicates still matter). No nginx change was needed: the budget is under the 60 s default.
+- **Embedding bound**: `MemoryEmbeddingManager.embedOne` is fire-and-forget after every create; it now takes one of
+  `MEMORY_EMBED_MAX_IN_FLIGHT` = 4 slots (the rest queue, a failure frees its slot), so 1,000 imported rows are not 1,000 Ollama
+  calls at once. The `MEMORY_EXTRACTED` events are queue writes, one per created row, bounded by the 1,000-row cap.
+- A 413 for a body over 4 MB is the standard `{ statusCode, message: 'request entity too large', timestamp }`: no request text, no
+  limit value, no stack (tested through the real HTTP stack).
+- Specs drive the real routes with a spy on the create calls: `memory-portable/__tests__/memory-portable.import.spec.ts`,
+  `context-pack-portable/__tests__/context-pack-portable.import.spec.ts`. The context-pack import is still not deduplicated (a replay
+  makes a new pack, bounded by the plan limit); the memory import is (see above).
+
 ## Baseline rules
 
 Baseline rules for every backend service (commands, absolute rules, declarations, library wrapping, Docker rebuild, workflow phases, checklists, output format): [docs/04-backend/backend-service-baseline.md](../../docs/04-backend/backend-service-baseline.md). This file adds only what is specific to `claw-memory-service`.

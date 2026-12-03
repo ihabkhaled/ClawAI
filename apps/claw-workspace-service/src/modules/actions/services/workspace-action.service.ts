@@ -15,6 +15,7 @@ import { ConnectorAction } from '../../connector-access/enums/connector-action.e
 import { ConnectorAccessService } from '../../connector-access/services/connector-access.service';
 import { BusinessException } from '../../../common/errors/business.exception';
 import { EntityNotFoundException } from '../../../common/errors/entity-not-found.exception';
+import { assertUploadDraftClean } from '../../../common/utilities/outbound-upload-scan.utility';
 import { WorkspaceActionStatus } from '../../../common/enums/workspace-action-status.enum';
 import { WorkspaceConnectorStatus } from '../../../common/enums/workspace-connector-status.enum';
 import { WorkspacePermissionLevel } from '../../../common/enums/workspace-permission-level.enum';
@@ -90,6 +91,9 @@ export class WorkspaceActionService {
         HttpStatus.FORBIDDEN,
       );
     }
+
+    // An upload's bytes are scanned before the draft is stored (rule 69); execution scans them again.
+    await assertUploadDraftClean(dto.actionType, dto.payload);
 
     const expiresAt = new Date(Date.now() + dto.expiresInHours * 60 * 60 * 1000);
     const action = await this.repository.create({
@@ -186,6 +190,7 @@ export class WorkspaceActionService {
   ): Promise<WorkspaceActionWithConnector> {
     const action = await this.getAction(id, userId);
     this.assertEditable(action);
+    await assertUploadDraftClean(action.actionType, dto.payload);
 
     const history = this.pushDraftRevision(action, userId, dto);
     const edited = await this.repository.update(id, {
@@ -312,10 +317,9 @@ export class WorkspaceActionService {
       return 'Action has expired';
     }
     const status = action.connector.status as WorkspaceConnectorStatus;
-    if (STALE_WRITE_BLOCKING_STATUSES.has(status)) {
-      return `Connector is ${status} — resolve before approving writes`;
-    }
-    return null;
+    return STALE_WRITE_BLOCKING_STATUSES.has(status)
+      ? `Connector is ${status} — resolve before approving writes`
+      : null;
   }
 
   private pushDraftRevision(
@@ -337,10 +341,7 @@ export class WorkspaceActionService {
 
   private readDraftHistory(action: WorkspaceActionWithConnector): ActionDraftRevision[] {
     const raw = action.draftHistory;
-    if (Array.isArray(raw)) {
-      return raw as ActionDraftRevision[];
-    }
-    return [];
+    return Array.isArray(raw) ? (raw as ActionDraftRevision[]) : [];
   }
 
   private async runExecution(action: WorkspaceActionWithConnector, userId: string): Promise<void> {

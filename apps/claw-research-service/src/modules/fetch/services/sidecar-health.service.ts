@@ -8,8 +8,7 @@ import {
 import { SidecarHealthState } from '../enums/sidecar-health-state.enum';
 import { FetchStrategyConfigRepository } from '../repositories/fetch-strategy-config.repository';
 import { publicConfigOf } from '../utilities/escalation-helpers.utility';
-import { probeSidecarReachable } from '../utilities/sidecar-client.utility';
-import { resolveStrategyBaseUrl } from '../utilities/strategy-config.utility';
+import { probeSidecarReachable, resolveSidecarBaseUrl } from '../utilities/sidecar-client.utility';
 import type { FetchStrategyConfig, FetchStrategyKind } from '../../../generated/prisma';
 import type {
   CachedSidecarHealth,
@@ -79,7 +78,7 @@ export class SidecarHealthService {
     }
     let baseUrl: string;
     try {
-      baseUrl = resolveStrategyBaseUrl(publicConfigOf(row), probe.defaultBaseUrl);
+      baseUrl = resolveSidecarBaseUrl(probe.kind, publicConfigOf(row));
     } catch {
       return SidecarHealthState.DOWN;
     }

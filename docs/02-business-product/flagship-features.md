@@ -73,7 +73,7 @@ Decisions: [ADR-105](../13-adr/adr-105-answer-export-through-the-file-pipeline.m
 | Password-protected archive: retry the password in the chat                | `file-archive.controller.ts` `POST :id/archive-password`; `archive-attachment-card.tsx`                  | 3 attempts                                                               |
 | Drop files anywhere on the chat panel; send with no text                  | `apps/claw-frontend/src/components/chat/chat-panel-dropzone.tsx`                                         | —                                                                        |
 | Owner-only downloads that expire after an hour                            | `FileGenerationOwnerGuard`, `FILE_ASSET_TTL_MS`                                                          | **AI-generated files only**, not uploads; an expired file can be rebuilt |
-| Every upload is virus-scanned (ClamAV) and refused if the scanner is down | `FilesService.runSecurityChecks` → `ClamavClient.scan`                                                   | Operators can disable with `CLAMAV_ENABLED`                              |
+| Every upload is virus-scanned (ClamAV) and refused if the scanner is down | `FilesService.runSecurityChecks` → `ClamavClient.scan`                                                   | Production refuses to boot with `CLAMAV_ENABLED=false` (ADR-262)         |
 
 Decisions: [ADR-104](../13-adr/adr-104-expiring-owner-only-file-downloads.md),
 [ADR-114](../13-adr/adr-114-seven-zip-wasm-for-every-archive-format.md).

@@ -97,13 +97,15 @@ export class HighlightPublicationAutoService {
   private async admit(job: HighlightAutoJobRow): Promise<HighlightAutoAdmission | null> {
     const account = await this.accounts.findOwned(job.userId, job.youtubeAccountId ?? '');
     if (account === null) return null;
-    // A YouTube-link job uploads only to the channel that owns the video (ADR-258); a lookup that
-    // fails throws, so the delivery is tried again.
-    if (
-      isHighlightYoutubeSource(job) &&
-      (await this.ownership.refusal(job.id, job, account)) !== null
-    ) {
-      return null;
+    // A YouTube-link job uploads only to the channel that owns the video (ADR-258, chosen at creation
+    // by ADR-260); a lookup that fails throws, so the delivery is tried again. A definite no uploads
+    // nothing and leaves the reason on the job, for the job page to say it with an existing message.
+    if (isHighlightYoutubeSource(job)) {
+      const refusal = await this.ownership.refusal(job.id, job, account);
+      if (refusal !== null) {
+        await this.sources.recordAutoUploadNote(job.id, refusal);
+        return null;
+      }
     }
     const choice = this.choiceOf(job, account);
     const attested = choice !== null && (await this.rights.hasAttestation(job.userId, job.id));

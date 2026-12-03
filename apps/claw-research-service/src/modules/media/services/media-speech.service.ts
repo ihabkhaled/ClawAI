@@ -22,6 +22,7 @@ import {
 import { SpeechRefusal } from '../enums/speech-refusal.enum';
 import { TranscribeMediaOutcome } from '../enums/transcribe-media-outcome.enum';
 import {
+  isTransientRefusal,
   nothingSpoken,
   pendingNote,
   refusalNote,
@@ -246,6 +247,10 @@ export class MediaSpeechService {
     result: SpeechJobResult,
     answer: MediaTranscriptionAnswer,
   ): Promise<void> {
+    if (isTransientRefusal(answer)) {
+      // An outage says nothing about the file: the next ask must reach file-service again.
+      return;
+    }
     const delivered = result.item !== null || answer.outcome === TranscribeMediaOutcome.NO_SPEECH;
     try {
       await this.redis.setBounded(

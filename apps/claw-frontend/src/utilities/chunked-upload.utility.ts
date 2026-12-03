@@ -1,8 +1,14 @@
 import {
+  CHUNK_RETRYABLE_CLIENT_STATUSES,
+  HTTP_CLIENT_ERROR_STATUS_MAX,
+  HTTP_CLIENT_ERROR_STATUS_MIN,
+} from '@/constants/api.constants';
+import {
   CHUNKED_UPLOAD_CHUNK_BYTES,
   CHUNKED_UPLOAD_RETRY_BASE_MS,
   CHUNKED_UPLOAD_RETRY_MAX_MS,
 } from '@/constants/chunked-upload.constants';
+import { ApiClientError } from '@/services/shared/api-client';
 import type { UploadProgressSnapshot } from '@/types/upload-progress.types';
 
 /**
@@ -15,6 +21,20 @@ export function throwIfUploadAborted(signal: AbortSignal | undefined): void {
   if (signal?.aborted === true) {
     throw new Error('Upload aborted');
   }
+}
+
+/**
+ * Whether a failed chunk request can never succeed on a retry: the server answered with a 4xx about this
+ * request (413 too large, 404 session gone, 400/422 refused). 408 and 429 stay retryable, and so does a
+ * network error or a 5xx.
+ */
+export function isFinalChunkFailure(error: unknown): boolean {
+  return (
+    error instanceof ApiClientError &&
+    error.status >= HTTP_CLIENT_ERROR_STATUS_MIN &&
+    error.status <= HTTP_CLIENT_ERROR_STATUS_MAX &&
+    !CHUNK_RETRYABLE_CLIENT_STATUSES.has(error.status)
+  );
 }
 
 /** Promise-based delay, for the bounded backoff between chunk retry attempts. */

@@ -111,18 +111,33 @@ describe('SidecarHealthService', () => {
     });
   });
 
-  it('probes the admin-configured base URL, and never a metadata host', async () => {
+  it("probes only the sidecar's own address, never a configured other host or a metadata host (TD-047)", async () => {
     repository.listAll.mockResolvedValue([
       row(FetchStrategyKind.CRAWL4AI, true, 'http://scraper-box:9000'),
       row(FetchStrategyKind.FLARESOLVERR, true, 'http://169.254.169.254'),
+      row(FetchStrategyKind.FIRECRAWL, false, 'http://firecrawl-api:3002'),
+    ]);
+    fetchMock.mockResolvedValue(answer(CRAWL4AI_HEALTH));
+
+    const report = await service.report(0);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(report['crawl4ai']).toBe(SidecarHealthState.DOWN);
+    expect(report['flaresolverr']).toBe(SidecarHealthState.DOWN);
+    // A disabled row is still DISABLED, not an outage.
+    expect(report['firecrawl']).toBe(SidecarHealthState.DISABLED);
+  });
+
+  it('a missing row (never seeded) is disabled', async () => {
+    repository.listAll.mockResolvedValue([
+      row(FetchStrategyKind.CRAWL4AI, true, 'http://crawl4ai:11235'),
     ]);
     fetchMock.mockResolvedValue(answer(CRAWL4AI_HEALTH));
 
     const report = await service.report(0);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://scraper-box:9000/health');
-    expect(report['flaresolverr']).toBe(SidecarHealthState.DOWN);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://crawl4ai:11235/health');
     // A missing row (never seeded) is disabled, not an outage.
     expect(report['firecrawl']).toBe(SidecarHealthState.DISABLED);
   });

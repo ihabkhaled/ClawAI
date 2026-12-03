@@ -9,6 +9,8 @@ const appConfigSchema = z.object({
   PLUGIN_SERVICE_PORT: z.coerce.number().int().positive().default(4021),
   PLUGIN_DATABASE_URL: z.string().min(1),
   AUTH_SERVICE_URL: z.string().url(),
+  /** The import scan route (every uploaded or fetched byte is scanned there). Same variable the other services read. */
+  FILE_SERVICE_URL: z.string().url().default('https://file-service:4006'),
   INTER_SERVICE_AUTH_TOKEN: z.string().min(32),
   JWT_SECRET: z.string().min(32),
   PLUGIN_ENCRYPTION_KEY: z

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { HighlightErrorCode } from '@claw/shared-types';
 
 import { HighlightClipStatus, HighlightJobStatus } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
@@ -13,7 +14,7 @@ import type {
 } from '../types/highlight-publication.types';
 import type { HighlightUploadFile } from '../types/highlight-upload.types';
 
-/** What publishing reads of jobs, clips and files. It writes only the proven source channel of a job. */
+/** What publishing reads of jobs, clips and files. It writes only the proven source channel and the auto-upload note of a job. */
 @Injectable()
 export class HighlightPublishSourceRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -35,6 +36,14 @@ export class HighlightPublishSourceRepository {
     await this.prisma.highlightJob.updateMany({
       where: { id: jobId },
       data: { sourceChannelId: channelId },
+    });
+  }
+
+  /** Records why a creation-time auto-upload sent nothing: an error code, never a link or an id (ADR-260). */
+  async recordAutoUploadNote(jobId: string, code: HighlightErrorCode): Promise<void> {
+    await this.prisma.highlightJob.updateMany({
+      where: { id: jobId },
+      data: { autoUploadNote: code },
     });
   }
 

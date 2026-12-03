@@ -157,7 +157,7 @@
         "MessageAttachment",
         "PromptTemplate"
       ],
-      "testFiles": 439,
+      "testFiles": 440,
       "testRunner": "vitest"
     },
     {
@@ -205,7 +205,7 @@
         "ConnectorProviderDefinition",
         "ModelSyncRun"
       ],
-      "testFiles": 73,
+      "testFiles": 74,
       "testRunner": "vitest"
     },
     {
@@ -234,7 +234,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-file-service",
-      "endpointCount": 39,
+      "endpointCount": 41,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -253,7 +253,7 @@
         "PublishedArtifact",
         "TranscriptionPlatformCost"
       ],
-      "testFiles": 109,
+      "testFiles": 128,
       "testRunner": "vitest"
     },
     {
@@ -304,7 +304,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-live-service",
-      "endpointCount": 78,
+      "endpointCount": 79,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -364,7 +364,7 @@
         "LiveUsageMonth",
         "LiveViewerSession"
       ],
-      "testFiles": 252,
+      "testFiles": 278,
       "testRunner": "vitest"
     },
     {
@@ -392,7 +392,7 @@
         "PullJob",
         "RuntimeConfig"
       ],
-      "testFiles": 27,
+      "testFiles": 29,
       "testRunner": "vitest"
     },
     {
@@ -425,7 +425,7 @@
         "MemoryUsage",
         "WorkspaceObjectEmbedding"
       ],
-      "testFiles": 30,
+      "testFiles": 35,
       "testRunner": "vitest"
     },
     {
@@ -454,7 +454,7 @@
         "PullJob",
         "RuntimeConfig"
       ],
-      "testFiles": 30,
+      "testFiles": 31,
       "testRunner": "vitest"
     },
     {
@@ -535,7 +535,7 @@
         "PluginToolConsent",
         "PluginVersion"
       ],
-      "testFiles": 95,
+      "testFiles": 98,
       "testRunner": "vitest"
     },
     {
@@ -578,7 +578,7 @@
         "SearchProvider",
         "SearchRun"
       ],
-      "testFiles": 144,
+      "testFiles": 150,
       "testRunner": "vitest"
     },
     {
@@ -759,7 +759,7 @@
         "WorkspaceProviderDefinition",
         "WorkspaceSyncRun"
       ],
-      "testFiles": 127,
+      "testFiles": 133,
       "testRunner": "vitest"
     }
   ]

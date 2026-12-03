@@ -3838,6 +3838,7 @@ export const th: TranslationDictionary = {
     connect: {
       title: 'เชื่อมต่ออุปกรณ์',
       approveDescription: 'ตรวจสอบรายละเอียดอุปกรณ์และขอบเขตก่อนอนุมัติ',
+      codeConfirm: 'ตรวจสอบว่ารหัสนี้ตรงกับรหัสในเทอร์มินัลของคุณ:',
       scopesLabel: 'สิทธิ์ (ขอบเขต)',
       approveButton: 'อนุมัติ',
       denyButton: 'ยกเลิก',

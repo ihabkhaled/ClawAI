@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { API_BASE_URL } from '@/constants';
 import type { UseAuthenticatedFileBlobReturn } from '@/types/attachment-preview.types';
 import { getAccessToken, logger } from '@/utilities';
+import { toSafePreviewBlob } from '@/utilities/safe-preview-blob.utility';
 
 /**
  * Authenticated fetch-to-blob-URL for one file, shared by every non-image
@@ -11,10 +12,15 @@ import { getAccessToken, logger } from '@/utilities';
  * downloaded until `load()` is called — a voice note is small enough to fetch
  * eagerly, but a video or a 50MB archive member is not, so those wait for the
  * user to press play/download.
+ *
+ * `safePreviewType` retypes the blob before its URL is made (`toSafePreviewBlob`): a blob: URL is our origin,
+ * so a file the user can open in a tab must not keep an SVG or HTML type. Callers that only feed a player or
+ * an <img> leave it off.
  */
 export function useAuthenticatedFileBlob(
   path: string,
   autoLoad: boolean,
+  safePreviewType = false,
 ): UseAuthenticatedFileBlobReturn {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
@@ -41,7 +47,8 @@ export function useAuthenticatedFileBlob(
         }
         return response.blob();
       })
-      .then((fetchedBlob) => {
+      .then((downloaded) => {
+        const fetchedBlob = safePreviewType ? toSafePreviewBlob(downloaded) : downloaded;
         if (previousUrlRef.current) {
           URL.revokeObjectURL(previousUrlRef.current);
         }
@@ -65,7 +72,7 @@ export function useAuthenticatedFileBlob(
       .finally(() => {
         setIsLoading(false);
       });
-  }, [path]);
+  }, [path, safePreviewType]);
 
   useEffect(() => {
     if (autoLoad) {

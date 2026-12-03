@@ -2,7 +2,9 @@ import { Body, Controller, Get, Header, Param, Post } from '@nestjs/common';
 import { Permission } from '@claw/shared-types';
 import { RequirePermissions } from '@claw/shared-entitlements';
 import { CurrentUser } from '../../../app/decorators/current-user.decorator';
+import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import type { AuthenticatedUser } from '../../../common/types';
+import { type ImportContextPackDto, importContextPackSchema } from '../dto/import-context-pack.dto';
 import {
   ContextPackPortableService,
   type PackExportPayload,
@@ -27,7 +29,7 @@ export class ContextPackPortableController {
   @Post('import')
   async importPack(
     @CurrentUser() user: AuthenticatedUser,
-    @Body() body: PackExportPayload,
+    @Body(new ZodValidationPipe(importContextPackSchema)) body: ImportContextPackDto,
   ): Promise<PackImportResult> {
     return this.service.importPack(user.id, body);
   }

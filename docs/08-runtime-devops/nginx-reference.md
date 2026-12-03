@@ -151,12 +151,13 @@ real nginx in `tools/__tests__/nginx-edge-docker.test.mjs` for dot segments, enc
 The production `highlight-worker` container (same image) has no route: everything below reaches the API
 container, `live-service`.
 
-| Frontend Path                        | Backend Destination         | Notes                                                                                                                                                                                                                                                                                                                                                          |
-| ------------------------------------ | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/api/v1/highlights/jobs/:id/stream` | `https://live-service:4022` | Job progress as Server-Sent Events: regex location, `proxy_buffering off`, 86400 s read timeout, headers restated, placed before the prefix                                                                                                                                                                                                                    |
-| `/api/v1/highlights/media/:token`    | `https://live-service:4022` | Clip and thumbnail media. The token is a short-lived bearer credential IN THE PATH. GET/HEAD only (`limit_except GET`, others 403), unbuffered, `Range`/`If-Range` forwarded (206), 300 s read timeout, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, every security header restated, access log `claw_media` (fixed path), error log `crit` only |
-| `/api/v1/highlights/plans`           | `https://live-service:4022` | The public plan limits (ADR-256): exact-match location (`location =`), before the prefix. GET/HEAD only, `Cache-Control: public, max-age=30` on successful answers only (no `always`, so a 503 is never cached), every security header restated, upstream copies hidden. Limits only, no price. The service also caches 30 s and throttles per address         |
-| `/api/v1/highlights/*`               | `https://live-service:4022` | Config, probes, estimates, jobs, clips, publications, YouTube, admin. `client_max_body_size 256k` (small JSON; sources are links, nothing is uploaded; above the service's own 100 KB)                                                                                                                                                                         |
+| Frontend Path                                  | Backend Destination         | Notes                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/v1/highlights/jobs/:id/stream`           | `https://live-service:4022` | Job progress as Server-Sent Events: regex location, `proxy_buffering off`, 86400 s read timeout, headers restated, placed before the prefix                                                                                                                                                                                                                                                                                         |
+| `/api/v1/highlights/media/:token`              | `https://live-service:4022` | Clip and thumbnail media. The token is a short-lived bearer credential IN THE PATH. GET/HEAD only (`limit_except GET`, others 403), unbuffered, `Range`/`If-Range` forwarded (206), 300 s read timeout, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, every security header restated, access log `claw_media` (fixed path), error log `crit` only                                                                      |
+| `/api/v1/highlights/plans`                     | `https://live-service:4022` | The public plan limits (ADR-256): exact-match location (`location =`), before the prefix. GET/HEAD only, `Cache-Control: public, max-age=30` on successful answers only (no `always`, so a 503 is never cached), every security header restated, upstream copies hidden. Limits only, no price. The service also caches 30 s and throttles per address                                                                              |
+| `/api/v1/highlights/uploads/:id/chunks/:index` | `https://live-service:4022` | A video-file upload chunk (ADR-254, ADR-259): regex location, POST only (`limit_except POST`), a raw body of at most 4 MiB (`client_max_body_size 4m`, equal to the service's `raw` limit), 120 s read timeout, placed before the prefix. The assembled file is checked in the isolated worker (sniff, ClamAV, ffprobe) before any decoder reads it ([rule 73](../../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md)) |
+| `/api/v1/highlights/*`                         | `https://live-service:4022` | Config, probes, estimates, jobs, clips, publications, YouTube, admin. `client_max_body_size 256k` (small JSON, including the JSON of the upload routes; above the service's own 100 KB)                                                                                                                                                                                                                                             |
 
 **The YouTube OAuth callback (a frontend page).** Google redirects the browser to
 `/highlights/youtube/callback?code=...&state=...`, and the frontend answers a 308 to the locale-prefixed path with
@@ -254,6 +255,14 @@ proxy_read_timeout    60s;   # Time to read response from upstream (overridden f
 
 These apply to all non-SSE routes. SSE endpoints override `proxy_read_timeout` to 86400s (24 hours).
 
+**Scan-backed routes outlast the scanner.** file-service waits up to 90 s for a restarting ClamAV
+(`CLAMAV_SCAN_DEADLINE_MS`) before it answers `503 ANTIVIRUS_UNAVAILABLE`; the 60 s default would turn that into a `504`.
+Every route whose request waits on the scan therefore reads longer than 100 s, in both edge files: `/api/v1/files` (150 s
+here, 300 s in the distributed template), `/api/v1/artifacts` (same, plus `client_body_timeout 120s`), `/api/v1/plugins`
+(import scans the archive) and `/api/v1/workspace/actions` (Drive, OneDrive and SharePoint upload actions scan first).
+Live audio waits at most 15 s, and the Highlight chunk route does not wait: its check runs in the worker afterwards.
+`tools/__tests__/nginx-scan-route-timeouts.test.mjs` fails when one of them drops below 100 s.
+
 ---
 
 ## Request Body Limits
@@ -262,7 +271,7 @@ These apply to all non-SSE routes. SSE endpoints override `proxy_read_timeout` t
 client_max_body_size 75m;
 ```
 
-This allows file uploads up to 75 MB and is the cap for every route that does not set its own: chat takes 1 MiB, Threads 8 MiB, thread generation 16 MiB, files 75 MiB, so none of those locations lowers it. Only routes whose services take tiny JSON have a smaller cap: login, register and bot-check 64k, `/api/v1/auth` and client logs 256k, the payment and billing routes 256k, feedback 16k. If you need larger uploads, increase the global value and restart the nginx container.
+This allows file uploads up to 75 MB and is the cap for every route that does not set its own: chat takes 1 MiB, Threads 8 MiB, thread generation 16 MiB, files 75 MiB, so none of those locations lowers it. Only routes whose services take tiny JSON have a smaller cap: login, register and bot-check 64k, `/api/v1/auth` and client logs 256k, the payment and billing routes 256k (the admin billing and payment-gateway routes too, in both edge files), feedback 16k, and the contact form `POST /api/contact` 32k (a 5000-character message is up to ~15 KB as CJK) (a Next route handler reads its whole body, so nginx is its cap; an exact-match location with the frontend catch-all's proxy settings restated). The same test fails when a cap in `locations.conf` differs from, or is missing in, `nginx.distributed.conf.template`. If you need larger uploads, increase the global value and restart the nginx container.
 
 ---
 
@@ -441,7 +450,7 @@ matched. nginx itself answers `400` to a path that climbs out of the root.
 
 ### Slow clients, TLS
 
-`client_header_timeout 15s`, `client_body_timeout 30s` (120 s on `/api/v1/files`), `send_timeout 30s`, `keepalive_timeout 30s`,
+`client_header_timeout 15s`, `client_body_timeout 30s` (120 s on `/api/v1/files` and `/api/v1/artifacts`), `send_timeout 30s`, `keepalive_timeout 30s`,
 `reset_timedout_connection on`, `client_header_buffer_size 4k`, `large_client_header_buffers 4 16k`, `worker_processes auto`, 4096
 connections. A stream that is silent for longer than 30 s survives (proven with a 36 s silence). TLS 1.2 is limited to
 `ECDHE-{ECDSA,RSA}-{AES128-GCM-SHA256,AES256-GCM-SHA384,CHACHA20-POLY1305}`: no CBC, no RSA key exchange; TLS 1.3 is unchanged.

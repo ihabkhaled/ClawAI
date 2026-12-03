@@ -335,7 +335,8 @@ case "$1" in
     # started in a previous `--local-ai up` are removed even when this `down`
     # was invoked without the flag. Harmless when nothing profiled is running.
     # Scraper profiles too (ADR-121), so sidecars from an earlier run go as well.
-    export COMPOSE_PROFILES="local-ai,$ALL_SCRAPER_PROFILES"
+    # highlight-scan: the optional upload scanner of Highlight Studio (ADR-259), so `down` removes it too.
+    export COMPOSE_PROFILES="local-ai,highlight-scan,$ALL_SCRAPER_PROFILES"
     SVC_FLAGS=$(build_svc_compose_flags)
     OLLAMA_FLAGS=$(build_ollama_compose_flags)
     # shellcheck disable=SC2086
@@ -521,7 +522,7 @@ case "$1" in
   status)
     detect_gpu
     # Force the profile so the status view includes any running local runtime.
-    export COMPOSE_PROFILES="local-ai,$ALL_SCRAPER_PROFILES"
+    export COMPOSE_PROFILES="local-ai,highlight-scan,$ALL_SCRAPER_PROFILES"
     SVC_FLAGS=$(build_svc_compose_flags)
     OLLAMA_FLAGS=$(build_ollama_compose_flags)
     echo "=== ClawAI Status ($MODE mode, gpu=$GPU_VENDOR, local-ai=$LOCAL_AI) ==="

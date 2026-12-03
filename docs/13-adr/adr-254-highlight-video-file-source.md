@@ -1,6 +1,9 @@
 # ADR-254: A Highlight job can start from a video file the user uploads
 
 - Status: Accepted (2026-12-02). Built and tested; deploy state is in the QA record.
+- **Amended by [ADR-259](adr-259-highlight-upload-is-checked-in-the-isolated-worker-with-clamav.md) (2026-12-03):** the check
+  described in decision 4 and in "Not chosen" no longer runs in the API container. The API only queues it; the isolated
+  worker scans the file with ClamAV, then probes it. The upload cap is also never above what ClamAV can scan (2 GiB - 3).
 - Amends: [ADR-237](adr-237-highlight-studio.md) (the source was always a link) and
   [ADR-247](adr-247-highlight-speech-pieces-and-forced-cuts.md) (nothing changes after ACQUIRE).
 - QA: [highlight-video-file-source](../qa-evidence/2026-12-02-highlight-video-file-source.md).
@@ -77,7 +80,7 @@ policy.maxSourceBytes)`; the declared sizes of open uploads must fit `diskBudget
    `platform` column is not nullable, so an upload job stores the placeholder `DISCORD` (never shown, never denied:
    every reader checks `sourceKind` first); adding a value to `LivePlatform` would have changed Live's own server-pull
    defaults.
-9. **Edge.** One nginx location, `~ ^/api/v1/highlights/uploads/[^/]+/chunks/[0-9]+$`, POST only, body cap 5 MiB (the
+9. **Edge.** One nginx location, `~ ^/api/v1/highlights/uploads/[^/]+/chunks/[0-9]+$`, POST only, body cap 5 MiB (4 MiB since ADR-259: exactly one chunk) (the
    service's raw parser allows exactly 4 MiB); every other Highlight route keeps 256 KB. The chunk route is the only
    route with a raw parser, mounted for that path before Nest's JSON parser.
 

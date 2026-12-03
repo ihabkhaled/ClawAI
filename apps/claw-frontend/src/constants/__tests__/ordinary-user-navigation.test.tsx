@@ -96,6 +96,7 @@ const MEANT_FOR_USERS = [
   '/workspace/oauth/callback',
   '/agent',
   '/agent/connect',
+  '/agent/pair',
   '/plugins',
   '/plugins/installed',
   '/pricing',

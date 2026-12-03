@@ -13,6 +13,7 @@ import { HighlightUploadPhase } from '@/enums/highlight.enum';
 import { useHighlightUpload } from '@/hooks/highlights/use-highlight-upload';
 import { highlightRepository } from '@/repositories/highlights/highlight.repository';
 import { englishT } from '@/utilities/__tests__/highlight-ui.fixture';
+import { isHighlightUploadRefusal } from '@/utilities/highlight-upload.utility';
 
 vi.mock('@/repositories/highlights/highlight.repository', () => ({
   highlightRepository: {
@@ -197,6 +198,40 @@ describe('useHighlightUpload', () => {
     act(() => result.current.choose(file()));
     await waitFor(() => expect(result.current.phase).toBe(HighlightUploadPhase.FAILED));
     expect(result.current.error).toBe(englishT(key));
+  });
+
+  it.each([
+    [HighlightErrorCode.HIGHLIGHT_UPLOAD_INFECTED, 'highlights.errors.uploadInfected', false],
+    [
+      HighlightErrorCode.HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE,
+      'highlights.errors.uploadScanUnavailable',
+      true,
+    ],
+  ])(
+    'shows the result of the isolated safety check (%s) by its code, and calls only an infection a refusal for good',
+    async (code, key, retry) => {
+      repo.getUpload.mockResolvedValue(
+        view({ status: HighlightUploadStatus.REJECTED, errorCode: code }),
+      );
+      const { result } = mount();
+      act(() => result.current.choose(file()));
+      await waitFor(() => expect(result.current.phase).toBe(HighlightUploadPhase.FAILED));
+      expect(result.current.error).toBe(englishT(key));
+      // A file that did not pass is refused for good; an unavailable scanner says nothing about the file.
+      expect(isHighlightUploadRefusal(code)).toBe(!retry);
+    },
+  );
+
+  it('waits for the safety check while the server still says VALIDATING, then follows its verdict', async () => {
+    repo.getUpload
+      .mockResolvedValueOnce(view({ status: HighlightUploadStatus.VALIDATING }))
+      .mockResolvedValueOnce(view({ status: HighlightUploadStatus.VALIDATING }))
+      .mockResolvedValue(view({ status: HighlightUploadStatus.READY, source }));
+    const { result } = mount();
+    act(() => result.current.choose(file()));
+    await waitFor(() => expect(result.current.phase).toBe(HighlightUploadPhase.READY));
+    expect(repo.getUpload.mock.calls.length).toBeGreaterThanOrEqual(3);
+    expect(englishT('highlights.upload.checking')).toBe('Checking the file for safety…');
   });
 
   it('cancels: stops sending, asks the server to drop the upload and forgets it', async () => {

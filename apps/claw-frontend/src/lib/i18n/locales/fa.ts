@@ -3996,6 +3996,7 @@ export const fa: TranslationDictionary = {
     connect: {
       title: 'یک دستگاه را وصل کنید',
       approveDescription: 'قبل از تأیید، جزئیات و دامنه دستگاه را بررسی کنید.',
+      codeConfirm: 'بررسی کنید که این کد با کد نمایش‌داده‌شده در ترمینال شما یکی باشد:',
       scopesLabel: 'مجوزها (محدوده ها)',
       approveButton: 'تایید کنید',
       denyButton: 'لغو کنید',

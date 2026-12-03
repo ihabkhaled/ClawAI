@@ -16,7 +16,7 @@ npm run knowledge:context -- --task="<what you are doing>"
 # and known pitfalls, then follow the rules it cites.
 ```
 
-The packs live in `.ai/packs/*.md` (generated). The 11 canonical task kinds:
+The packs live in `.ai/packs/*.md` (generated). The canonical task kinds:
 
 ## Task packs
 
@@ -34,6 +34,7 @@ The packs live in `.ai/packs/*.md` (generated). The 11 canonical task kinds:
 | **infrastructure**           | docker, nginx, env, port, compose, CI                                 | `infra/`, `docker/`, `scripts/`, ci.yml      | 05-infra                  | 06-docker-toolkit                         | infra reviewer                       | `node --check` / compose validate + 18-item infra checklist               |
 | **documentation**            | docs, governance, README, CLAUDE.md                                   | `docs/`, `context/`, `rules/`                | 06-docs                   | —                                         | docs reviewer                        | `npm run knowledge:verify` (docs:check)                                   |
 | **attachment-understanding** | attachment, upload, PDF, DOCX, XLSX, PPTX, OCR, "can't read the file" | claw-file-service + claw-chat-service        | 02-backend, 42-attachment | debug-an-attachment-the-model-cannot-read | data reviewer, security              | per-folder gates on file-service and chat-service                         |
+| **upload-entry-points**      | upload, import, base64, multipart, recorder, ClamAV, antivirus, scan  | file-service + the service taking the bytes  | 73, 42-attachment, 69     | add-an-upload-path                        | security, data reviewer              | upload-entry-points-scanned guard + scan-site abuse tests                 |
 
 Reviewer roles are defined under `agents/`. Rules are `rules/0N-*.md`; skills are
 `skills/0N-*.md`.

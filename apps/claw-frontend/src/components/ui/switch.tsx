@@ -7,6 +7,8 @@ type SwitchProps = {
   className?: string;
   id?: string;
   'aria-label'?: string;
+  'aria-labelledby'?: string;
+  'aria-describedby'?: string;
 };
 
 function Switch({
@@ -16,6 +18,8 @@ function Switch({
   className,
   id,
   'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
+  'aria-describedby': ariaDescribedBy,
 }: SwitchProps) {
   return (
     <button
@@ -24,6 +28,8 @@ function Switch({
       role="switch"
       aria-checked={checked}
       aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
+      aria-describedby={ariaDescribedBy}
       disabled={disabled}
       onClick={() => onCheckedChange(!checked)}
       className={cn(

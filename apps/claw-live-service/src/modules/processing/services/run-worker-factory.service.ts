@@ -6,6 +6,7 @@ import type Redis from 'ioredis';
 
 import { LiveCapability, type LivePlatform } from '../../../generated/prisma';
 import { LIVE_REDIS_CLIENT } from '../../../infrastructure/redis/constants/redis.constants';
+import { LiveMediaGuardService } from '../../file-scan/services/live-media-guard.service';
 import { FixtureBroadcasterService } from '../../sources/services/fixture-broadcaster.service';
 import { HlsFetcherService } from '../../sources/services/hls-fetcher.service';
 import { RecordedVideoService } from '../../sources/services/recorded-video.service';
@@ -55,6 +56,7 @@ export class RunWorkerFactory {
     private readonly serverPull: ServerPullResolverService,
     private readonly recordedVideos: RecordedVideoService,
     @Inject(LIVE_REDIS_CLIENT) private readonly redis: Redis,
+    private readonly guard: LiveMediaGuardService,
   ) {}
 
   /** Null when the run vanished or its source can never be processed (PLAYER_ONLY, LINK_ONLY). */
@@ -109,7 +111,7 @@ export class RunWorkerFactory {
     if (capability === LiveCapability.RECORDED) {
       const directory = await mkdtemp(join(tmpdir(), WORKER_TEMP_PREFIX));
       const summary = accessScope.startsWith(SUMMARY_ACCESS_SCOPE_PREFIX);
-      return new RecordedChunkSource(context, this.recordedVideos, directory, {
+      return new RecordedChunkSource(context, this.recordedVideos, this.guard, directory, {
         watchUrl: context.sourceUrl,
         summary,
         canAdvance: (position) =>
@@ -122,7 +124,7 @@ export class RunWorkerFactory {
     const pull =
       capability === LiveCapability.SERVER_PULL ? this.serverPullSource(context, platform) : null;
     const directory = await mkdtemp(join(tmpdir(), WORKER_TEMP_PREFIX));
-    return new HlsChunkSource(context, this.fetcher, this.fixtures, directory, pull);
+    return new HlsChunkSource(context, this.fetcher, this.fixtures, this.guard, directory, pull);
   }
 
   /** The stream's watch URL re-parsed into its platform match (id and canonical watch URL). */

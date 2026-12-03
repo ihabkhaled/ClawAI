@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { ApiClientError } from '@/services/shared/api-client';
 import {
   computeBackoffMs,
   computeChunkCount,
@@ -7,6 +8,7 @@ import {
   computeUploadProgress,
   formatUploadDuration,
   formatUploadSpeed,
+  isFinalChunkFailure,
   shouldChunkUpload,
 } from '@/utilities/chunked-upload.utility';
 
@@ -95,5 +97,26 @@ describe('formatUploadSpeed / formatUploadDuration', () => {
     expect(formatUploadDuration(5)).toBe('0:05');
     expect(formatUploadDuration(65)).toBe('1:05');
     expect(formatUploadDuration(0)).toBe('0:00');
+  });
+});
+
+describe('isFinalChunkFailure', () => {
+  const apiError = (status: number): ApiClientError => new ApiClientError({ message: 'x', status });
+
+  it.each([400, 401, 403, 404, 413, 422])(
+    'is final for a %i (a retry cannot change it)',
+    (status) => {
+      expect(isFinalChunkFailure(apiError(status))).toBe(true);
+    },
+  );
+
+  it.each([408, 429, 500, 502, 503, 504])('is retryable for a %i', (status) => {
+    expect(isFinalChunkFailure(apiError(status))).toBe(false);
+  });
+
+  it('is retryable for a network error and for anything that is not an API error', () => {
+    expect(isFinalChunkFailure(new Error('Network Error'))).toBe(false);
+    expect(isFinalChunkFailure('boom')).toBe(false);
+    expect(isFinalChunkFailure(null)).toBe(false);
   });
 });

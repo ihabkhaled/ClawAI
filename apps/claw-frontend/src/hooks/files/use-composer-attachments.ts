@@ -104,16 +104,17 @@ export function useComposerAttachments({
           });
           return;
         }
-        settle(pending.key, {
-          state: classifyUploadError(error),
-          reason: resolveApiErrorMessage(error, t, t('files.fileUploadFailed')),
+        // An upload surface never shows the server's English for a refusal it has no sentence for.
+        const reason = resolveApiErrorMessage(error, t, t('files.fileUploadFailed'), {
+          uploadSurface: true,
         });
+        settle(pending.key, { state: classifyUploadError(error), reason });
         logger.error({
           component: 'chat',
           action: 'composer-attachment-error',
           message: (error as Error).message,
         });
-        showToast.apiError(error, t('files.fileUploadFailed'), { translate: t });
+        showToast.error({ title: t('files.fileUploadFailed'), description: reason });
       } finally {
         controllersRef.current.delete(pending.key);
         pendingRef.current = Math.max(0, pendingRef.current - 1);

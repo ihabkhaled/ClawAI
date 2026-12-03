@@ -15,6 +15,10 @@ import {
   OAUTH_PROBE_INVALID_REDIRECT_URI,
 } from '../../../common/constants/workspace.constants';
 import { encodeGraphPath } from '../../../common/utilities/microsoft-graph-path.utility';
+import {
+  scanOutboundBytes,
+  uploadRefusalMessage,
+} from '../../../common/utilities/outbound-upload-scan.utility';
 import { OAuthProbeOutcome } from '../enums/oauth-probe-outcome.enum';
 import { probeOAuthAppCredentials } from '../utilities/oauth-app-probe.utility';
 import { buildOAuthErrorMessage } from '../utilities/oauth-error.utility';
@@ -385,6 +389,14 @@ export class OneDriveAdapter implements WorkspaceAdapter {
         success: false,
         errorMessage: `FILE_TOO_LARGE_FOR_SIMPLE_UPLOAD (size=${String(buf.length)}, max=${String(MICROSOFT_GRAPH_SIMPLE_UPLOAD_MAX_BYTES)})`,
       };
+    }
+    // Scanned right before the relay, on the exact bytes about to be sent (rule 69): infected, blocked or no
+    // verdict means nothing leaves under our OAuth app.
+    const refusal = uploadRefusalMessage(
+      await scanOutboundBytes({ filename: fileName, mimeType, content: buf }),
+    );
+    if (refusal !== null) {
+      return { success: false, errorMessage: refusal };
     }
     const fullPath = encodeGraphPath(`${parentFolderPath}/${fileName}`);
     const url = `${MICROSOFT_GRAPH_API_BASE}/drives/${encodeURIComponent(driveId)}/root:${fullPath}:/content`;

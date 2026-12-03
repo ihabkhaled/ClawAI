@@ -26,7 +26,15 @@ const parseDocument = vi.mocked(extractTextFromDocument);
 // repository, the queue or storage, so a test that gave it one could not tell
 // whether it stayed away from them.
 const service = (): FilesService =>
-  new FilesService({} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+  new FilesService(
+    {} as never,
+    {} as never,
+    {} as never,
+    // ADR-262: the scan is proved in every-byte-path-scanned.spec.ts; here the bytes are clean.
+    { runAllChecks: vi.fn().mockResolvedValue({ passed: true, checks: [] }) } as never,
+    {} as never,
+    {} as never,
+  );
 
 const request = (overrides: Partial<ExtractTextDto> = {}): ExtractTextDto => ({
   filename: 'handbook.pdf',

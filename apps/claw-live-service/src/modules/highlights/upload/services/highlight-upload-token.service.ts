@@ -41,7 +41,8 @@ export class HighlightUploadTokenService {
 
   /** The answer of a link check for this READY upload, with a fresh token. */
   async sourceFor(userId: string, row: HighlightUploadRow): Promise<HighlightProbeResponse> {
-    if (row.sha256 === null || row.durationMs === null) {
+    // Never a token for a file the isolated check did not clear: `scannedAt` is set by a clean scan only.
+    if (row.sha256 === null || row.durationMs === null || row.scannedAt === null) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_INVALID_STATE);
     }
     const address = `${HIGHLIGHT_UPLOAD_ADDRESS_PREFIX}${row.id}`;

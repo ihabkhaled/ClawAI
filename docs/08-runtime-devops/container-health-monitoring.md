@@ -102,6 +102,14 @@ own port and expects the answer to come back **through** it from pg-live (`S` or
 sends itself a `CONNECT` to loopback and is healthy only when it answers **403**, so a proxy that stopped refusing
 inside destinations is unhealthy. Both run every 15 s with four retries.
 
+`claw-highlight-clamav` (the upload scanner, ADR-259) runs the image's own `clamdcheck.sh` (a `PING` answered `PONG` on
+port 3310) every 30 s with five retries and a 180 s start period (the signatures load in about a minute). It is not
+reported to the status page: an unhealthy scanner never lets a file through, it makes uploads wait, retry and then be
+refused with "we could not scan the file right now", so `docker ps` and the worker's `docker logs` (the line
+`the virus scanner gave no verdict (<category>)`) are the signal. `docker stats` shows about 1 GiB while it is up. The
+deployer waits for this check BEFORE it recreates the worker and fails the deployment, touching no application container,
+if it does not turn healthy (`scripts/deploy-prod.sh`, `ensure_highlight_scanner`).
+
 ### Ollama
 
 ```yaml

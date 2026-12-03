@@ -22,6 +22,8 @@ import {
   internalFileContentQuerySchema,
 } from '../dto/internal-file-content-query.dto';
 import { type PublishCopyDto, publishCopySchema } from '../dto/publish-copy.dto';
+import { type ScanFileDto, scanFileSchema } from '../dto/scan-file.dto';
+import { type StoreImageDto, storeImageSchema } from '../dto/store-image.dto';
 import { FileChunksRepository } from '../repositories/file-chunks.repository';
 import { FilesRepository } from '../repositories/files.repository';
 import { FilesService } from '../services/files.service';
@@ -44,6 +46,7 @@ import { type VideoFrame } from '../types/video-processing.types';
 import type { CreateInternalFileBody, FileIngestionState } from '../types/internal-file.types';
 import { type PublishedCopyResult } from '../types/published-copy.types';
 import { type OwnerFileView } from '../types/owner-file-view.types';
+import { type ScanFileResult } from '../types/files.types';
 
 /**
  * Service-to-service only. `@Public()` on each route lifts the user JWT; the class-level
@@ -80,6 +83,22 @@ export class FilesInternalController {
       body,
       watchTranscribeCaller(response, callerTimeout),
     );
+  }
+
+  /**
+   * ADR-262 — the scan other services call before they keep or parse bytes themselves (plugin-service,
+   * workspace-service). The whole upload pipeline (name, magic bytes, archive shape, ClamAV) runs and
+   * NOTHING is stored: 200 `{ clean: true }`, or the upload's refusal (422 with reason codes, 503
+   * ANTIVIRUS_UNAVAILABLE when only the scanner failed). At most 15 MB decoded. Service token only; nginx
+   * never routes `/api/v1/internal/` to the edge (rules/68). Never logs content or names.
+   */
+  @Public()
+  @Post('scan')
+  @HttpCode(HttpStatus.OK)
+  async scan(
+    @Body(new ZodValidationPipe(scanFileSchema)) body: ScanFileDto,
+  ): Promise<ScanFileResult> {
+    return this.filesService.scanBytes(body);
   }
 
   @Public()
@@ -147,7 +166,7 @@ export class FilesInternalController {
   @Public()
   @Post('store-image')
   async storeImage(
-    @Body() body: { userId: string; filename: string; mimeType: string; base64Data: string },
+    @Body(new ZodValidationPipe(storeImageSchema)) body: StoreImageDto,
   ): Promise<{ fileId: string }> {
     return this.filesService.storeImage(body);
   }

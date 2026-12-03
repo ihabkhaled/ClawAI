@@ -1,5 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { guardedFetch } from '../../../common/utilities/guarded-fetch.utility';
+import {
+  scanOutboundBytes,
+  uploadRefusalMessage,
+} from '../../../common/utilities/outbound-upload-scan.utility';
 import { WorkspaceActionType } from '../../../common/enums/workspace-action-type.enum';
 import { WorkspaceConnectorStatus } from '../../../common/enums/workspace-connector-status.enum';
 import {
@@ -375,6 +379,7 @@ export class GoogleDriveAdapter implements WorkspaceAdapter {
         ext: '.pdf',
       },
     };
+    // eslint-disable-next-line security/detect-object-injection -- a lookup in a fixed export table; an unknown type reads undefined and is handled below
     const exportTarget = exportMap[mimeType];
     const url =
       exportTarget !== undefined
@@ -419,6 +424,18 @@ export class GoogleDriveAdapter implements WorkspaceAdapter {
           success: false,
           errorMessage: 'UPLOAD_DRIVE requires {name, content} in payload',
         };
+      }
+      // Scanned right before the relay, on the exact bytes about to be sent (rule 69): infected, blocked or
+      // no verdict means nothing leaves under our OAuth app.
+      const refusal = uploadRefusalMessage(
+        await scanOutboundBytes({
+          filename: name,
+          mimeType,
+          content: Buffer.from(content, 'utf8'),
+        }),
+      );
+      if (refusal !== null) {
+        return { success: false, errorMessage: refusal };
       }
       const boundary = `claw-upload-${Date.now().toString(16)}`;
       const metadata: Record<string, unknown> = { name, mimeType };

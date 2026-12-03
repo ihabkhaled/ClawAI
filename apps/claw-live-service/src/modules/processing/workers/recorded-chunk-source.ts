@@ -1,4 +1,4 @@
-import { rm } from 'node:fs/promises';
+import { rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { runBoundedProcess } from '../../../common/utilities/process.utility';
@@ -7,6 +7,13 @@ import {
   RECORDED_FRAME_FILE,
   RECORDED_MAX_CHUNKS_PER_POLL,
 } from '../../sources/constants/recorded-video.constants';
+import { FILE_SCAN_STREAM_RETRY_MS } from '../../file-scan/constants/file-scan.constants';
+import { FileScanMediaClass } from '../../file-scan/enums/file-scan-media-class.enum';
+import { LiveScanRefusalReason } from '../../file-scan/enums/live-scan-refusal-reason.enum';
+import { LiveScanRefusalError } from '../../file-scan/errors/live-scan-refusal.error';
+import type { LiveMediaGuardService } from '../../file-scan/services/live-media-guard.service';
+import { LiveRunFatalError } from '../errors/processing.errors';
+import { RecordedVideoTooLargeError } from '../../sources/errors/recorded-video-too-large.error';
 import type { RecordedVideoService } from '../../sources/services/recorded-video.service';
 import {
   AUDIO_CHANNELS,
@@ -40,6 +47,11 @@ import { pcmToWav } from '../utilities/wav.utility';
  * for the vision modes, and nothing advances while no viewer is billable. ffmpeg only ever reads the local file, and only real media (`FFMPEG_INPUT_GUARD`). The run ends
  * when the clock passes the video's end. Nothing waits on the download: polls answer empty until
  * it lands (the run reads DELAYED meanwhile, so nothing accrues).
+ *
+ * The downloaded file is sniffed and scanned through file-service BEFORE ffprobe or ffmpeg open it (owner order
+ * 2026-12-03, `LiveMediaGuardService`). A file that is infected, not media, or above what the scan takes (15 MiB)
+ * is removed and refused for good (the same refusal on every later poll, never scanned again); a scan with no
+ * verdict keeps the file and asks again on the next poll. Nothing is ever read unscanned.
  */
 export class RecordedChunkSource implements RunChunkSource {
   private download: Promise<void> | null = null;
@@ -51,10 +63,19 @@ export class RecordedChunkSource implements RunChunkSource {
   private mediaZeroAt = 0;
   private pausedSince: number | null = null;
   private positionSeconds = 0;
+  /** A permanent refusal of the downloaded file: remembered, so it is neither scanned nor read again. */
+  private refusal: LiveRunFatalError | null = null;
+  /** The file the scan last called clean, by path, size and modification time. */
+  private scannedFingerprint: string | null = null;
+  /** Not before this time is the file sent to the scan again after "no verdict". */
+  private scanRetryAt = 0;
+  /** Why the download gave no file, when it threw. */
+  private downloadFailure: unknown = null;
 
   constructor(
     private readonly context: WorkerContext,
     private readonly videos: RecordedVideoService,
+    private readonly guard: LiveMediaGuardService,
     private readonly directory: string,
     private readonly options: RecordedSourceOptions,
   ) {}
@@ -114,10 +135,20 @@ export class RecordedChunkSource implements RunChunkSource {
       .download(this.options.watchUrl, this.directory, this.context.mode !== LiveMode.AUDIO)
       .then((file) => {
         this.downloaded = file;
+      })
+      .catch((error: unknown) => {
+        // yt-dlp's own refusal (over the size the scan takes) is a code; anything else is "the download failed".
+        this.downloaded = null;
+        this.downloadFailure = error;
       });
     const file = this.downloaded;
     if (file === undefined) return false;
-    if (file === null) throw new Error('LIVE_RECORDED_DOWNLOAD_FAILED');
+    if (file === null) {
+      throw this.downloadFailure instanceof RecordedVideoTooLargeError
+        ? new LiveRunFatalError(this.downloadFailure.message)
+        : new Error('LIVE_RECORDED_DOWNLOAD_FAILED');
+    }
+    await this.assertScanned(file);
     const duration = await this.probeDuration(file);
     if (duration === null) throw new Error('LIVE_RECORDED_UNREADABLE');
     this.file = file;
@@ -125,6 +156,50 @@ export class RecordedChunkSource implements RunChunkSource {
     // A summary's media time starts at the run's start, so the page can show mm:ss offsets.
     this.mediaZeroAt = this.options.summary ? this.context.startedAt.getTime() : Date.now();
     return true;
+  }
+
+  /**
+   * Returns only for a file the scan called clean. A clean file is remembered (path, size and modification time), so
+   * a recording that cannot be played is not sent to the scan again on every poll. A refusal that cannot change
+   * removes the file and ends the run at once (a fatal error).
+   */
+  private async assertScanned(file: string): Promise<void> {
+    if (this.refusal !== null) throw this.refusal;
+    const fingerprint = await this.fingerprint(file);
+    if (fingerprint !== null && fingerprint === this.scannedFingerprint) return;
+    // A busy or absent scanner is asked again after its own retry wait, not on every poll (a recording is sent whole).
+    if (this.scanRetryAt > Date.now()) {
+      throw new LiveScanRefusalError(LiveScanRefusalReason.UNAVAILABLE);
+    }
+    try {
+      await this.guard.assertMediaFile(
+        file,
+        this.context.mode === LiveMode.AUDIO ? FileScanMediaClass.AUDIO : FileScanMediaClass.VIDEO,
+      );
+    } catch (error: unknown) {
+      if (
+        error instanceof LiveScanRefusalError &&
+        error.reason === LiveScanRefusalReason.UNAVAILABLE
+      ) {
+        this.scanRetryAt = Date.now() + FILE_SCAN_STREAM_RETRY_MS;
+      }
+      if (
+        error instanceof LiveScanRefusalError &&
+        error.reason !== LiveScanRefusalReason.UNAVAILABLE
+      ) {
+        this.refusal = new LiveRunFatalError(error.message);
+        await rm(file, { force: true }).catch(() => {});
+        throw this.refusal;
+      }
+      throw error;
+    }
+    this.scannedFingerprint = fingerprint;
+  }
+
+  private async fingerprint(file: string): Promise<string | null> {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- the run's own temp directory
+    const stats = await stat(file).catch(() => null);
+    return stats === null ? null : `${file}:${String(stats.size)}:${String(stats.mtimeMs)}`;
   }
 
   private async probeDuration(file: string): Promise<number | null> {

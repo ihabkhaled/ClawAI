@@ -91,4 +91,44 @@ describe('resolveApiErrorMessage rate limit', () => {
     });
     expect(resolveApiErrorMessage(error, (key) => key, 'fb')).toBe('promptLibrary.limitReached');
   });
+  describe('uploadSurface (a file upload never shows the server English)', () => {
+    const t = (key: string): string => `translated:${key}`;
+    const unmapped = (status: number): ApiClientError =>
+      new ApiClientError({
+        message: 'Tenant acme-internal over quota',
+        status,
+        code: 'SOMETHING_NEW',
+      });
+
+    it.each([400, 403, 404, 413, 422, 429])(
+      'reads an unmapped %i as the generic fallback',
+      (status) => {
+        expect(
+          resolveApiErrorMessage(unmapped(status), t, 'generic', { uploadSurface: true }),
+        ).toBe('generic');
+      },
+    );
+
+    it('still maps a known upload code and a known API code', () => {
+      const refused = new ApiClientError({
+        message: 'x',
+        status: 422,
+        code: 'FILE_SECURITY_CHECK_FAILED',
+        reasonCodes: ['antivirus_scan'],
+      });
+      expect(resolveApiErrorMessage(refused, t, 'generic', { uploadSurface: true })).toBe(
+        'translated:mediaUi.uploadRefusal.infected',
+      );
+      const trial = new ApiClientError({ message: 'x', status: 403, code: 'PLAN_TRIAL_EXPIRED' });
+      expect(resolveApiErrorMessage(trial, t, 'generic', { uploadSurface: true })).toBe(
+        'translated:chat.errors.planTrialExpired',
+      );
+    });
+
+    it('does not change any other caller: without the option the message is kept', () => {
+      expect(resolveApiErrorMessage(unmapped(400), t, 'generic')).toBe(
+        'Tenant acme-internal over quota',
+      );
+    });
+  });
 });

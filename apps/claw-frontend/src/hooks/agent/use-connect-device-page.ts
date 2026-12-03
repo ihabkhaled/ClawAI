@@ -1,27 +1,26 @@
 import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
 
-import { DEFAULT_CONNECT_SCOPES } from '../../constants/device.constants';
-import type { MutationStatus, DeviceScope } from '../../enums';
+import type { MutationStatus } from '../../enums';
 import type { UseConnectDevicePageResult } from '../../types/device-hook.types';
 
+import { useDeviceApprovalFormState } from './use-device-approval-form-state';
 import { useApprovePairing, useDenyPairing } from './use-pairing-mutations';
 
 export function useConnectDevicePage(): UseConnectDevicePageResult {
   const params = useSearchParams();
   const pairingCode = params.get('pairingCode') ?? null;
-  const [deviceName, setDeviceName] = useState<string>('');
-  const [selectedScopes, setSelectedScopes] = useState<DeviceScope[]>(DEFAULT_CONNECT_SCOPES);
+  const form = useDeviceApprovalFormState();
   const approveMutation = useApprovePairing();
   const denyMutation = useDenyPairing();
   const approve = async (): Promise<void> => {
     if (pairingCode === null) {
       return;
     }
+    const name = form.deviceName.trim();
     await approveMutation.mutateAsync({
       pairingCode,
-      scopes: selectedScopes,
-      deviceName: deviceName.trim().length > 0 ? deviceName.trim() : undefined,
+      scopes: form.selectedScopes,
+      deviceName: name.length > 0 ? name : undefined,
     });
   };
   const deny = async (): Promise<void> => {
@@ -32,10 +31,7 @@ export function useConnectDevicePage(): UseConnectDevicePageResult {
   };
   return {
     pairingCode,
-    deviceName,
-    setDeviceName,
-    selectedScopes,
-    setSelectedScopes,
+    ...form,
     approve,
     deny,
     approveStatus: approveMutation.status as MutationStatus,

@@ -67,7 +67,9 @@
 
 ## File Upload Security (FileSecurityManager)
 
-Every file upload goes through 4 mandatory checks:
+Every byte a user hands us, on every route, not only the file upload, is cleared before it is used: where the
+pipeline must run, the one-scanner-per-zone rule and the guard that fails the build are in
+[rules/73](73-every-byte-a-user-hands-us-is-scanned-before-use.md). Every file upload goes through 4 mandatory checks:
 
 1. **Antivirus** — ClamAV Docker container. Graceful degradation if down (fail-safe: rejects)
 2. **Magic Byte Validation** — File content must match declared MIME type
@@ -164,7 +166,7 @@ set it to nginx's egress IPs there.
 - [ ] All new endpoints have role check (or explicit any-role)
 - [ ] Zod validation on all new DTO inputs
 - [ ] .max() on all string and array fields
-- [ ] File upload endpoints use FileSecurityManager
+- [ ] File upload endpoints use FileSecurityManager, and a new place that takes user bytes is in the rule 73 guard with its scan site
 - [ ] SSE endpoints have @SkipThrottle()
 - [ ] ThrottlerModule is wired with `buildThrottlerOptions()`; new nginx blocks that set headers restate `X-Real-IP`
 - [ ] No raw SQL introduced

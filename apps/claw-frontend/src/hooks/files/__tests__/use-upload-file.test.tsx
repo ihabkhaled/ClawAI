@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { useUploadFile } from '@/hooks/files/use-upload-file';
 import { filesRepository } from '@/repositories/files/files.repository';
+import { ApiClientError } from '@/services/shared/api-client';
 
 const mockUpload = vi.fn<(file: File) => Promise<string>>();
 vi.mock('@/hooks/files/use-chunked-upload', () => ({
@@ -13,6 +14,8 @@ vi.mock('@/hooks/files/use-chunked-upload', () => ({
 vi.mock('@/repositories/files/files.repository', () => ({
   filesRepository: { uploadFile: vi.fn() },
 }));
+const mockToast = vi.fn();
+vi.mock('@/components/ui/use-toast', () => ({ toast: (options: unknown) => mockToast(options) }));
 vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({ t: (key: string) => key, locale: 'en', dir: 'ltr' }),
 }));
@@ -32,5 +35,24 @@ describe('useUploadFile (Files page)', () => {
 
     await waitFor(() => expect(mockUpload).toHaveBeenCalledWith(file));
     expect(filesRepository.uploadFile).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'CHUNKED_UPLOAD_EXCEEDS_DECLARED_SIZE',
+      413,
+      'mediaUi.uploadRefusal.chunkedExceedsDeclaredSize',
+    ],
+    ['CHUNKED_UPLOAD_TOO_MANY_SESSIONS', 429, 'mediaUi.uploadRefusal.chunkedTooManySessions'],
+  ])('shows the translated sentence for %s, never the server text', async (code, status, key) => {
+    mockToast.mockClear();
+    mockUpload.mockRejectedValue(new ApiClientError({ message: 'server english', status, code }));
+    const { result } = renderHook(() => useUploadFile(), { wrapper });
+
+    act(() => result.current.uploadFile(new File([new Uint8Array(10)], 'a.mp4')));
+
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ description: key })),
+    );
   });
 });

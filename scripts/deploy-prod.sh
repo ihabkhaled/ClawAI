@@ -175,6 +175,7 @@ CONFIG_DIR_SERVICES=(
   'infra/vector|log-shipper'
   'infra/prometheus|prometheus'
   'infra/grafana|grafana'
+  'infra/clamav|highlight-clamav'
 )
 
 BROAD_IMPACT_PATHS=(
@@ -231,6 +232,20 @@ PLAN_INFRA_MANUAL=()
 PLAN_NGINX_RELOAD=0
 PLAN_REASON=""
 PLAN_SELECTED='|'
+
+# The Highlight Studio upload scanner (ADR-259) is an image-only service the worker's upload check cannot do without.
+# ensure_highlight_scanner makes it healthy BEFORE any application container is recreated, so a release never starts
+# the worker with no scanner and a scanner that will not start fails the deployment before anything moves.
+HIGHLIGHT_SCANNER_SERVICE="highlight-clamav"
+HIGHLIGHT_WORKER_SERVICE="highlight-worker"
+# PLAN_IMAGE_SERVICES minus the scanner: the image-only containers recreated after the application containers.
+OTHER_IMAGE_SERVICES=()
+
+# file-service owns the scan route (POST /api/v1/internal/files/scan) that live-service, plugin-service and
+# workspace-service call for every byte they accept, and it refuses to boot in production with scanning off (ADR-262).
+# ensure_file_service_first recreates it ALONE and waits for it BEFORE those callers are recreated.
+FILE_SERVICE="file-service"
+FILE_SERVICE_RECREATED=0
 
 # Safe deployment-status projection. Raw errors and command output never enter
 # this state; failureCode is deliberately bounded and machine-readable.
@@ -1658,6 +1673,117 @@ dump_diagnostics() {
   err ""
 }
 
+# Brings the Highlight upload scanner up and waits for it BEFORE any application container is recreated.
+#
+# `compose up --no-deps` never waits for a depends_on, and image-only services are created after the application
+# containers, so on the release that first declares the scanner the worker used to start with none (an upload then
+# waits, retries and is refused, never accepted unscanned, but the user sees a stuck check) and a scanner that failed
+# to start was noticed only at the very end. Two cases need it:
+#   * the scanner is in the plan (its config directory or the compose file changed): force-recreate it, as every
+#     image-only container is (a bind-mounted directory keeps its old inode across a restart);
+#   * the worker is in the plan and the scanner is declared but not in the plan: make sure it exists and runs
+#     (`--no-recreate` creates a missing or stopped one and leaves a running one alone).
+# The wait is the deployer's own bounded health wait (CLAW_DEPLOY_HEALTH_TIMEOUT, a crash loop fails fast; the
+# scanner's 180 s start period is inside it). Its signatures live on a named volume, so a recreate reloads them from
+# disk in about a minute and downloads nothing. Failure dies before the first application container is touched; the
+# recorded SHA is unchanged, so the next deployment of the same commit tries again.
+ensure_highlight_scanner() {
+  local svc scanner_planned=0 worker_planned=0 mode
+  OTHER_IMAGE_SERVICES=()
+  for svc in "${PLAN_IMAGE_SERVICES[@]}"; do
+    if [ "$svc" = "$HIGHLIGHT_SCANNER_SERVICE" ]; then
+      scanner_planned=1
+    else
+      OTHER_IMAGE_SERVICES+=("$svc")
+    fi
+  done
+  for svc in "${PLAN_SERVICES[@]}"; do
+    [ "$svc" = "$HIGHLIGHT_WORKER_SERVICE" ] && worker_planned=1
+  done
+
+  if [ "$scanner_planned" = "1" ]; then
+    mode="--force-recreate"
+  elif [ "$worker_planned" = "1" ] && grep -qx "$HIGHLIGHT_SCANNER_SERVICE" "$TMP_DIR/image-only" 2>/dev/null; then
+    mode="--no-recreate"
+  else
+    return 0
+  fi
+
+  section "Upload scanner first ($HIGHLIGHT_SCANNER_SERVICE, before the application containers):"
+  set_deployment_phase "deploying" "$HIGHLIGHT_SCANNER_SERVICE"
+  if ! compose up -d --no-deps --no-build "$mode" "$HIGHLIGHT_SCANNER_SERVICE"; then
+    err ""
+    dump_diagnostics "$HIGHLIGHT_SCANNER_SERVICE"
+    die "docker compose up failed for the upload scanner ($HIGHLIGHT_SCANNER_SERVICE). No application container was recreated; the recorded deployed SHA is unchanged."
+  fi
+  set_deployment_phase "verifying" "$HIGHLIGHT_SCANNER_SERVICE"
+  if ! wait_for_service_health "$HIGHLIGHT_SCANNER_SERVICE"; then
+    err ""
+    dump_diagnostics "$HIGHLIGHT_SCANNER_SERVICE"
+    die "the upload scanner ($HIGHLIGHT_SCANNER_SERVICE) did not become healthy within ${HEALTH_TIMEOUT_SECONDS}s. No application container was recreated; the recorded deployed SHA is unchanged (docs/11-runbooks/runbook-highlight-worker.md, 'Scanner symptoms')."
+  fi
+}
+
+# Recreates file-service ALONE and waits for it BEFORE any other application container is recreated.
+#
+# live-service, plugin-service and workspace-service call file-service's scan route for every byte (Highlight chunks,
+# segments, recordings and uploads, plugin imports, drive uploads) and answer 503 while it is refused or missing. They
+# are single-replica services recreated together in ONE `compose up --no-deps`, which never waits for a depends_on, and
+# file-service refuses to boot in production with CLAMAV_ENABLED=false: without this step a file-service that failed to
+# boot was noticed only at the final health wait, with every caller already recreated. Now the failure dies here with
+# no caller touched; the recorded SHA is unchanged, so the next deployment of the same commit tries again.
+# Only when file-service is in the plan; nothing changes otherwise. A replicated file-service (none in production)
+# keeps the rolling replace, because a plain `up` would recreate every replica together. The wait is the deployer's
+# own bounded health wait (CLAW_DEPLOY_HEALTH_TIMEOUT, a crash loop fails fast), no loop of its own.
+ensure_file_service_first() {
+  local svc planned=0
+  FILE_SERVICE_RECREATED=0
+  for svc in "${PLAN_SERVICES[@]}"; do
+    [ "$svc" = "$FILE_SERVICE" ] && planned=1
+  done
+  [ "$planned" = "1" ] || return 0
+  if [ "$(service_container_ids "$FILE_SERVICE" | grep -c . || true)" -gt 1 ]; then
+    return 0
+  fi
+
+  section "file-service first (alone, before the services that call its scan route):"
+  set_deployment_phase "deploying" "$FILE_SERVICE"
+  if ! compose up -d --no-deps --no-build "$FILE_SERVICE"; then
+    err ""
+    dump_diagnostics "$FILE_SERVICE"
+    die "docker compose up failed for $FILE_SERVICE. No caller was recreated; the recorded deployed SHA is unchanged."
+  fi
+  FILE_SERVICE_RECREATED=1
+  set_deployment_phase "verifying" "$FILE_SERVICE"
+  if ! wait_for_service_health "$FILE_SERVICE"; then
+    err ""
+    dump_diagnostics "$FILE_SERVICE"
+    die "$FILE_SERVICE did not become healthy within ${HEALTH_TIMEOUT_SECONDS}s. No caller was recreated (live-service, plugin-service and workspace-service still run their previous containers); the recorded deployed SHA is unchanged (docs/11-runbooks/runbook-highlight-worker.md, 'Rollout order')."
+  fi
+}
+
+# Warns, never fails, when the upload scanner's signatures are older than two days. Nothing else alerts on it: the status
+# page and claw_service_up know only file-service's clamd, and Prometheus has no rules. The scanner updates its
+# signatures itself (freshclam, several times a day, onto a named volume), and an upload is still scanned against the
+# old ones, so a stale database is a risk to look at, not a reason to undo a release that is otherwise healthy.
+warn_stale_scanner_signatures() {
+  local scanner_cid fresh svc relevant=0
+  # Only a release that carries the scanner or the worker that depends on it.
+  for svc in ${PLAN_SERVICES[@]+"${PLAN_SERVICES[@]}"} ${PLAN_IMAGE_SERVICES[@]+"${PLAN_IMAGE_SERVICES[@]}"}; do
+    if [ "$svc" = "$HIGHLIGHT_SCANNER_SERVICE" ] || [ "$svc" = "$HIGHLIGHT_WORKER_SERVICE" ]; then
+      relevant=1
+    fi
+  done
+  [ "$relevant" = "1" ] || return 0
+  scanner_cid="$(service_container_ids "$HIGHLIGHT_SCANNER_SERVICE" | head -n 1)"
+  [ -n "$scanner_cid" ] || return 0
+  fresh="$(docker exec "$scanner_cid" find /var/lib/clamav -maxdepth 1 -name 'daily.c*' -mtime -2 -print -quit 2>/dev/null 200>&- || true)"
+  if [ -z "$fresh" ]; then
+    err "WARNING: the upload scanner's signatures are older than 2 days (no daily.c* file in /var/lib/clamav was updated). Uploads are still scanned, against old signatures. See docs/11-runbooks/runbook-highlight-worker.md, 'Scanner symptoms'."
+  fi
+  return 0
+}
+
 # nginx's configuration arrives through SINGLE-FILE bind mounts, and a file bind
 # mount binds the INODE, not the path. `git pull` does not edit these files in
 # place — it writes a replacement and renames it over the original, which is a
@@ -2242,8 +2368,16 @@ main() {
   # Scaled services roll one replica at a time so the service stays available;
   # single-replica services take the original bulk path, which is faster and
   # has nothing to keep serving.
+  # The Highlight upload scanner first (ADR-259): healthy before the worker is recreated, or the deployment fails
+  # here with no application container touched.
+  ensure_highlight_scanner
+  # file-service next (ADR-262), alone and healthy before live, plugin and workspace (its callers) are recreated.
+  ensure_file_service_first
   BULK_SERVICES=()
   for svc in "${PLAN_SERVICES[@]}"; do
+    if [ "$svc" = "$FILE_SERVICE" ] && [ "$FILE_SERVICE_RECREATED" = "1" ]; then
+      continue
+    fi
     if [ "$(service_container_ids "$svc" | grep -c . || true)" -gt 1 ]; then
       if ! rolling_recreate_service "$svc"; then
         die "rolling deployment of $svc failed"
@@ -2268,10 +2402,10 @@ main() {
   # force-recreated instead. A named volume (a metrics TSDB, for example)
   # survives a recreate; only `docker volume rm` destroys data, and this script
   # never does that.
-  if [ "${#PLAN_IMAGE_SERVICES[@]}" -gt 0 ]; then
-    if ! compose up -d --no-deps --no-build --force-recreate "${PLAN_IMAGE_SERVICES[@]}"; then
+  if [ "${#OTHER_IMAGE_SERVICES[@]}" -gt 0 ]; then
+    if ! compose up -d --no-deps --no-build --force-recreate "${OTHER_IMAGE_SERVICES[@]}"; then
       err ""
-      for svc in "${PLAN_IMAGE_SERVICES[@]}"; do
+      for svc in "${OTHER_IMAGE_SERVICES[@]}"; do
         dump_diagnostics "$svc"
       done
       die "docker compose up failed for an image-only service"
@@ -2304,6 +2438,8 @@ main() {
     err "volumes were not touched, and no migration was reversed."
     die "health verification failed"
   fi
+
+  warn_stale_scanner_signatures
 
   set_deployment_phase "finalizing"
   cleanup_build_cache

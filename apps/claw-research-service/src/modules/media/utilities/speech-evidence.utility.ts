@@ -8,6 +8,7 @@ import {
   SPEECH_SEGMENT_MAX_CHARS,
   SPEECH_SNIPPET_HEADING,
   SPEECH_SNIPPET_MAX_CHARS,
+  SPEECH_TRANSIENT_REFUSALS,
 } from '../constants/media-speech.constants';
 import { SpeechRefusal } from '../enums/speech-refusal.enum';
 import { TranscribeMediaOutcome } from '../enums/transcribe-media-outcome.enum';
@@ -81,7 +82,19 @@ const FILE_SERVICE_REFUSALS: ReadonlyMap<string, SpeechRefusal> = new Map([
   ['NO_AUDIO_TRACK', SpeechRefusal.NO_SPEECH],
   ['COST_CAP', SpeechRefusal.UNAVAILABLE],
   ['NO_PROVIDER', SpeechRefusal.UNAVAILABLE],
+  ['REJECTED', SpeechRefusal.SAFETY_BLOCKED],
+  ['SCANNER_UNAVAILABLE', SpeechRefusal.SCANNER_UNAVAILABLE],
 ]);
+
+/** True when file-service refused for an outage that a retry may fix: that answer is never cached. */
+export function isTransientRefusal(answer: MediaTranscriptionAnswer): boolean {
+  const reason = FILE_SERVICE_REFUSALS.get(answer.reason ?? '');
+  return (
+    answer.outcome === TranscribeMediaOutcome.REFUSED &&
+    reason !== undefined &&
+    SPEECH_TRANSIENT_REFUSALS.has(reason)
+  );
+}
 
 /** file-service's answer as one timed source, or the reason there is none. */
 export function speechResultOf(url: string, answer: MediaTranscriptionAnswer): SpeechJobResult {

@@ -111,6 +111,11 @@ calls `parser.destroy()`). `DOCUMENT_TEXT_MAX_CHARS` (1,000,000) caps joined and
 (`capDocumentText`). Honest limit: pdfjs cannot be cancelled mid-parse, so the budget stops waiting and
 frees the request, but a parse that spins synchronously keeps its thread until it yields. No live
 crafted-PDF check and no controller-level 422 test yet. ODT/ODS/ODP have no reader.
+**A PDF never reaches the database with a NUL, and never fails with a database sentence (2026-12-03):** Postgres
+refuses 0x00 in text (22021), so `extractPdfText` strips it (`stripNulCharacters`, also OCR text); a zero-byte PDF ends
+`FAILED` `PDF_EMPTY: ...` before parsing; a Prisma refusal on a PDF ends `PDF_TEXT_NOT_STORED: ...` and its chunks are
+deleted (`describeProcessingFailure`, PDF only; other types keep their message). The code is the `extractionError`
+prefix (`PdfExtractionFailureCode`); keep codes there, never a raw library or database text.
 
 ## ClamAV: retried to a deadline, then fail closed (2026-09-25)
 
@@ -135,9 +140,72 @@ wire protocol only (INSTREAM, PING); never open a clamd socket anywhere else.
   fail the container healthcheck; restarting file-service does not fix clamd.
   health-service reads that key for the "Antivirus scanner" status component.
 - nginx `/api/v1/files` `proxy_read_timeout 150s` must stay above the deadline.
+- **The reply `…OK` is read as clean, so clamd's own config is part of this contract** (ADR-262): the `clamav` service is
+  pinned by digest and mounts `infra/clamav-fileservice/clamd.conf` (limits 2147483647, `AlertExceedsMax yes`); clamd skips an
+  archive member above `MaxFileSize` and still says `OK` otherwise. `Heuristics.Limits.Exceeded… FOUND` is a refusal
+  (`INFECTED`, 422), an `ERROR` reply is `UNEXPECTED`: keep `interpret` that way. A streaming scan of a very large file must
+  also lift `CLAMAV_SCAN_SOCKET_TIMEOUT_MS` (30 s of silence). Guard: `tools/__tests__/clamav-fileservice-config.test.mjs`.
 
 Runbook: [`runbook-clamav-unreachable.md`](../../docs/11-runbooks/runbook-clamav-unreachable.md) ·
 rule: [`rules/18`](../../rules/18-error-handling-and-reliability.md) item 9.
+
+## Every byte path is scanned (2026-12-03, ADR-262, rule 73)
+
+Every byte anyone can hand this service goes through `FileSecurityManager.runAllChecks` (filename, magic bytes, archive
+shape, ClamAV) BEFORE any parser, workspace, ffprobe, ffmpeg, hold, provider or storage. The verdict becomes an HTTP refusal in
+ONE place, `throwIfSecurityRefused` (`common/utilities/security-verdict.utility.ts`): **422 `FILE_SECURITY_CHECK_FAILED`** with
+reason codes, or **503 `ANTIVIRUS_UNAVAILABLE`** when the scanner is the sole failing check. Never write a second mapping.
+
+| Entry point                                                     | Scan site (before what)                                                                                    |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `POST /files/upload`, `upload/chunked/:id/complete`             | `FilesService.prepareUpload` -> `runSecurityChecks` (before storage); chunked: once, on the assembled file |
+| `POST /internal/files/upload-internal`                          | `createInternalFile` -> `runSecurityChecks`                                                                |
+| `store-image`, `store-generated-audio`, `store-generated-video` | `storeSiblingBytes` -> `runSecurityChecks` (`store-image` body is zod-validated)                           |
+| archive entries                                                 | `ZipExpansionManager.onboardSingleEntry` -> `runAllChecks` per entry                                       |
+| `POST /files/extract-text`                                      | `FilesService.extractText` -> `runSecurityChecks`, inside `wholeFileMemoryBudget`, before pdfjs/OOXML/RTF  |
+| `POST /files/transcribe-text`                                   | `TranscriptionReadManager.read` -> `security.assertClean`, before the size gates, ffprobe, hold, provider  |
+| `POST /internal/files/transcribe-media`                         | `TranscriptionMediaManager.prepare` -> `scanRefusal`, before ffprobe, ffmpeg, provider                     |
+| `POST /internal/files/transcribe-chunk`                         | `TranscriptionChunkManager.transcribe` -> `security.assertClean`, before the length probe and provider     |
+| `POST /artifacts`                                               | `ArtifactsService.assertScanned` (after the NUL check), before the row is written                          |
+| `POST /internal/files/scan` (service token)                     | `FilesService.scanBytes` -> `runSecurityChecks`; stores nothing                                            |
+
+- **Routes that store nothing scan under a neutral name** (`byte-scan.constants.ts`: `document.pdf`, `recording.mp3`,
+  `chunk.audio`, `artifact.txt`), never the caller's: it can be a path or a link and is not stored. The type is what the
+  magic-byte check judges (`recordingScanTarget`, `EXTRACT_TEXT_SCAN_MIME_BY_EXTENSION`). A live chunk's type loses its
+  parameters (`audio/wav`); a type the audio check does not know is refused.
+- **`transcribe-media` never throws a refusal**: it answers `200 REFUSED` with reason `REJECTED` or `SCANNER_UNAVAILABLE` and
+  `costMicroUsd: 0` (its caller books a thrown error as a possibly billed call).
+- **`POST /internal/files/scan` is a contract other services code against** (plugin-service, workspace-service,
+  live-service): body `{ filename <= 255, mimeType <= 127, contentBase64 }` (strict), at most **15,000,000 bytes decoded** (bigger: 413 `SCAN_PAYLOAD_TOO_LARGE`, before any decode; the 75 MB parser in `main.ts` admits the ~21 MB body), answer
+  `200 { clean: true }` or the upload's 422/503. Service-token guard like every `/internal/files` route; nginx never routes
+  `/api/v1/internal/`. Change it only with every caller in the same change.
+- **`POST /internal/files/scan-stream` is the scan for a recording over 15 MB (2026-12-03, ADR-262 addendum F3).** Raw
+  `application/octet-stream`, `Content-Length` = `x-scan-size`, `x-scan-media-class` `video`|`audio`, at most 1,600,000,000 bytes
+  (`SCAN_STREAM_MAX_BYTES`, below libclamav's 2,147,483,645), service token, never at the edge. `ScanStreamService.scan` ->
+  `FileSecurityManager.runMediaStreamChecks` (first 8 KiB must be a container of the class and not an archive; the filename and
+  bomb checks do not apply to a media container) -> `ClamavClient.scanStream` (`sendInstreamStream`, the one clamd protocol file).
+  Constant memory, nothing on disk, **no retry** (503 `ANTIVIRUS_UNAVAILABLE`, the caller resends), 2 at once (503 `SCAN_BUSY`,
+  `Retry-After: 15`, never queued), deadline 10 min (`CLAMAV_STREAM_DEADLINE_MS`), 60 s idle while sending, a disconnect aborts
+  the clamd socket. Its timeouts are its own: `CLAMAV_SCAN_SOCKET_TIMEOUT_MS` (30 s) is for small files and was not raised.
+  Never log a name, byte, signature or clamd reply. `main.ts` uses `applyBodyParsing`: the JSON parser and the request-body
+  budget skip this path only. Change the route only with live-service in the same change.
+- **The refusal body carries `reasonCodes: string[]`** (additive, `FileSecurityRefusalException` + `GlobalExceptionFilter`): the stable
+  names of the checks that failed, `filename_validation`, `magic_bytes`, `zip_bomb_detection`, `antivirus_scan`, each followed by its
+  reason name without detail (`dangerous_extension`, `double_extension_attack`, `mime_magic_mismatch`, `invalid_characters`, ...);
+  a 503 carries `["antivirus_unavailable"]`. Never a signature name, file name or content (the antivirus check contributes
+  its name only, except an unreadable scanner reply, which is `antivirus_unexpected_response` instead: see the 2026-12-03 section
+  below; an Office package refusal adds `ooxml_package`). The English `message` is unchanged and is not for clients to parse: read `code` and `reasonCodes`.
+  `transcribe-media` has no such body (it answers `200 REFUSED` with `reason`).
+- **A scan failure is never logged with the file's name, bytes or link** (rule 73). Log type and size.
+- **Chunked staging is bounded before the scan**: a chunk that takes the staged bytes over the declared size is 413
+  `CHUNKED_UPLOAD_EXCEEDS_DECLARED_SIZE`; a user with `CHUNKED_UPLOAD_MAX_OPEN_SESSIONS_PER_USER` (10) open sessions gets 429
+  `CHUNKED_UPLOAD_TOO_MANY_SESSIONS`.
+- **Production refuses `CLAMAV_ENABLED=false`** (`assertAntivirusEnabledInProduction` in `AppConfig.validate`). Never set it
+  in a compose file, installer, workflow or `.env.example`.
+- **A new route that takes bytes** is a row here, a row in `context/upload-entry-points.md`, an entry in the guard
+  `tools/__tests__/upload-entry-points-scanned.test.mjs` and a case in `modules/files/__tests__/every-byte-path-scanned.spec.ts`
+  (the real route, a fake clamd, FOUND and scanner-down refused, no parser or provider called).
+  Runbook: [`skills/add-an-upload-path.md`](../../skills/add-an-upload-path.md).
 
 ## An archive's text is its manifest (2026-09-23)
 
@@ -681,3 +749,33 @@ finalize input and the chunk cost. Not confirmed against a live Gemini bill.
   so a 200,000-character name must not reach it. `seven-zip-extraction.utility.ts` joined
   `archive-policy.utility.ts` in the `security/detect-non-literal-fs-filename` waiver (eslint.config.mjs): its
   paths are the stored temp archive or `resolveSafeOutputPath`-confined staging paths.
+
+## What a stored file may do after the scan: SVG, names, Office packages (2026-12-03, ADR-262 addendum)
+
+- **An SVG is never inline.** `streamStoredFile` sends only `INLINE_IMAGE_MIME_TYPES` (png, jpeg, gif, webp, avif, bmp) inline;
+  every other type, an SVG above all, is an `attachment`, and every download carries `X-Content-Type-Options: nosniff`.
+  `image/svg+xml` stays an accepted upload type (chat reads it as text, the attachment preview lists it) and is not parsed or
+  sanitised here: it is never rendered by us. `publish-copy` copies only `PUBLISHABLE_COPY_MIME_TYPES` (png, jpeg, gif, webp);
+  anything else answers an empty 200 and the share drops the asset.
+- **Every stored name is `uniqueStoredName(safeName)`** (clock, `randomUUID()`, the last 120 characters of the name), including
+  `share-` copies. Never write `${Date.now()}-${name}` again: two uploads in one millisecond overwrote each other. Old rows keep
+  their paths.
+- **Office packages (`.docx` `.xlsx` `.pptx`) get an `ooxml_package` check** in `FileSecurityManager.runAllChecks`
+  (`common/utilities/ooxml-package-check.utility.ts`, relationship parts in `ooxml-relationships.utility.ts`). Refused, with
+  `reasonCodes` `ooxml_package` plus one of `ooxml_macro_project`, `ooxml_external_relationship`,
+  `ooxml_relationship_part_unreadable`, `ooxml_relationship_part_too_large`, `ooxml_too_many_parts`, `ooxml_package_unreadable`:
+  a macro project; an external relationship that is not the whole hyperlink type URI; ZIP64, a truncated, doubled or lying end
+  record, a central/local name mismatch, a duplicate (case-insensitive) or unsafe part name. **Fail closed**: a package this
+  reader cannot establish is refused, never waved through. The macro-enabled MIME types are not accepted at all. The check reads
+  the central directory of the buffer, inflates only `.rels` parts under 1 MiB each (16 MiB in all) and extracts nothing. A test
+  fixture declared as an Office type must be a real package (the scanned-routes spec builds one with JSZip).
+- **No XML parser dependency here.** The relationship tokenizer is strict and fail closed (no DOCTYPE, comment, CDATA, PI, `&`,
+  duplicate attribute, non-UTF encoding). If a parser dependency is added (lockfile change, rule 13 wrapper) swap it in under the
+  same tests.
+- **A scanner reply that is neither OK nor FOUND** (`ClamScanOutcome.UNEXPECTED`) answers 422 with `reasonCodes`
+  `["antivirus_unexpected_response"]`, NOT `antivirus_scan` (which means infected). The English message is unchanged; the reply
+  text never reaches the code. Clients: `antivirus_unavailable` = try again, `antivirus_unexpected_response` = scanner trouble
+  (not the user's file), `antivirus_scan` = infected.
+- **Not covered:** PDF scripts (pdf-parse runs pdfjs with `{ data }` only, so `isEvalSupported` keeps pdfjs's default `true`;
+  scripting is never enabled; forcing it off is a later one-line hardening), Office field codes (DDE, INCLUDEPICTURE), embedded
+  OLE or ActiveX binaries, and a ZIP read differently by Office than by every reader here.

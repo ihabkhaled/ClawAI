@@ -188,6 +188,8 @@ export function toHighlightJobDetail(
     estimateHighMicroUsd: Number(row.estimateHighMicroUsd),
     rightsAttested: facts.rightsAttested,
     youtubeUpload: facts.youtubeUpload,
+    // ADR-260: only an existing error code ever leaves the server here.
+    autoUploadNote: errorCodeOf(row.autoUploadNote),
     stages: toStageViews(row.stageRuns),
     // Research notes are part of the results: gone with them (ADR-249).
     researchNotes: summary.resultsExpired ? [] : row.researchNotes.map(toResearchNoteView),

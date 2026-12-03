@@ -30,4 +30,8 @@ export enum ImportErrorCode {
   FILE_TOO_LARGE = 'PLUGIN_IMPORT_FILE_TOO_LARGE',
   CONTENT_INVALID = 'PLUGIN_IMPORT_CONTENT_INVALID',
   PARSE_FAILED = 'PLUGIN_IMPORT_PARSE_FAILED',
+  /** The security scan refused the bytes (infected, blocked, malformed). The code file-service's upload answers, so the UI already has its text. */
+  SCAN_REJECTED = 'FILE_SECURITY_CHECK_FAILED',
+  /** The scan could not run. Same code every upload surface answers (503), same reason. */
+  SCAN_UNAVAILABLE = 'ANTIVIRUS_UNAVAILABLE',
 }

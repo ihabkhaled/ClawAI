@@ -1,7 +1,12 @@
+import {
+  HTTP_CLIENT_ERROR_STATUS_MAX,
+  HTTP_CLIENT_ERROR_STATUS_MIN,
+} from '@/constants/api.constants';
 import { ApiErrorCode } from '@/enums';
 import type { ApiClientError } from '@/services/shared/api-client';
 import type { TranslateFunction } from '@/types';
 
+import { fileUploadErrorKey } from './file-upload-error.utility';
 import { translateRateLimitError } from './rate-limit.utility';
 
 const API_ERROR_MESSAGE_KEY_BY_CODE: ReadonlyMap<string, string> = new Map([
@@ -66,10 +71,24 @@ const API_ERROR_MESSAGE_KEY_BY_CODE: ReadonlyMap<string, string> = new Map([
   [ApiErrorCode.CONTEXT_SAVE_UNAVAILABLE, 'chat.contextSave.reasons.UNAVAILABLE'],
 ]);
 
+function isClientErrorStatus(error: unknown): boolean {
+  const status = (error as { status?: unknown } | null)?.status;
+  return (
+    typeof status === 'number' &&
+    status >= HTTP_CLIENT_ERROR_STATUS_MIN &&
+    status <= HTTP_CLIENT_ERROR_STATUS_MAX
+  );
+}
+
+/**
+ * `uploadSurface`: the text is for a file upload. A refusal the server answered with a 4xx that has no sentence
+ * here reads as `fallback` (the caller's generic, translated upload failure), never the server's English.
+ */
 export function resolveApiErrorMessage(
   error: unknown,
   t: TranslateFunction,
   fallback: string,
+  options?: { uploadSurface?: boolean },
 ): string {
   if (error !== null && typeof error === 'object' && 'code' in error) {
     const apiError = error as ApiClientError;
@@ -80,10 +99,19 @@ export function resolveApiErrorMessage(
     }
   }
 
+  const uploadKey = fileUploadErrorKey(error);
+  if (uploadKey !== null) {
+    return t(uploadKey);
+  }
+
   // A sign-in / sign-up 429 says how long to wait, in the reader's language.
   const rateLimited = translateRateLimitError(error, t);
   if (rateLimited !== null) {
     return rateLimited;
+  }
+
+  if (options?.uploadSurface === true && isClientErrorStatus(error)) {
+    return fallback;
   }
 
   if (error instanceof Error && error.message.length > 0) {

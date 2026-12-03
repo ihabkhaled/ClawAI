@@ -10,10 +10,49 @@ import {
   assertSafeOutboundUrl,
   isCloudMetadataHost,
 } from '../../../common/utilities/url-safety.utility';
+import {
+  SIDECAR_BASE_URL_REFUSED_MESSAGE,
+  SIDECAR_DEFAULT_BASE_URL,
+} from '../constants/fetch-strategy.constants';
 import { readLimitedBody } from './limited-body.utility';
 import { extractPageContent } from './page-content.utility';
+import { resolveStrategyBaseUrl } from './strategy-config.utility';
+import type { FetchStrategyKind } from '../../../generated/prisma';
 import type { FetchResult } from '../types/fetch.types';
 import type { SidecarPage } from '../types/sidecar.types';
+
+/**
+ * The address research-service hands a page URL (and Crawl4AI's token) to: the sidecar's own
+ * constant (`SIDECAR_DEFAULT_BASE_URL`). A configuration row may repeat that address (the seed
+ * does) but never name another: an administrator-typed host would receive the URL and the
+ * credential, and a name that resolves to metadata or the network's inside would be reached with
+ * a text check only (TD-047). Same origin, so scheme, host and port all match.
+ */
+export function resolveSidecarBaseUrl(
+  kind: FetchStrategyKind,
+  strategyConfig: Record<string, unknown> | undefined,
+): string {
+  const own = new Map<string, string | undefined>(Object.entries(SIDECAR_DEFAULT_BASE_URL)).get(
+    kind,
+  );
+  if (own === undefined) {
+    throw new Error('Strategy has no sidecar address');
+  }
+  const configured = resolveStrategyBaseUrl(strategyConfig, own);
+  let configuredUrl: URL;
+  try {
+    configuredUrl = new URL(configured);
+  } catch {
+    throw new Error(SIDECAR_BASE_URL_REFUSED_MESSAGE);
+  }
+  if (isCloudMetadataHost(configuredUrl.hostname)) {
+    throw new Error(`Refusing sidecar base URL on a metadata host: ${configuredUrl.hostname}`);
+  }
+  if (configuredUrl.origin !== new URL(own).origin) {
+    throw new Error(SIDECAR_BASE_URL_REFUSED_MESSAGE);
+  }
+  return configured;
+}
 
 /**
  * POSTs JSON to one of our own scraping sidecars (Crawl4AI, FlareSolverr,

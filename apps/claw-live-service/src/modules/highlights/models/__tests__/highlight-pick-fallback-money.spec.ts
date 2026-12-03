@@ -26,6 +26,7 @@ import { HighlightPlatformBudgetRepository } from '../repositories/highlight-pla
 import { HighlightPlatformBudgetService } from '../services/highlight-platform-budget.service';
 import type { HighlightPickReplacementRecord } from '../types/highlight-fallback.types';
 import { fakeTokenMeter } from '../../tokens/__tests__/support/highlight-token-meter.fake';
+import { passThroughPickLease } from '../../tokens/__tests__/support/highlight-pick-lease.fake';
 
 vi.mock('../../../../app/config/app.config', () => ({
   AppConfig: {
@@ -123,6 +124,7 @@ function build(planSlug: 'pro' | 'free'): void {
     new HighlightPickSettlementManager(calls, client, absorbed, harness.billing),
     harness.billing,
     pricing,
+    passThroughPickLease,
   );
   const catalog = {
     fallbackCatalog: async () => ({

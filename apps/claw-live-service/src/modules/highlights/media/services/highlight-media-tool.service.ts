@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { HighlightErrorCode } from '@claw/shared-types';
 import { Inject, Injectable } from '@nestjs/common';
 
+import { HighlightProbeScope } from '../../contracts/enums/highlight-probe-scope.enum';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { MediaToolPort } from '../../contracts/ports/highlight-media-tool.port';
 import type {
@@ -32,6 +33,7 @@ import {
   highlightFrameArgs,
   highlightScanArgs,
   highlightSheetArgs,
+  highlightUploadFfprobeArgs,
 } from '../utilities/highlight-ffmpeg-args.utility';
 import { parseHighlightFfprobe } from '../utilities/highlight-ffprobe-parse.utility';
 import {
@@ -63,9 +65,17 @@ export class HighlightMediaToolService implements MediaToolPort {
     private readonly sheets: HighlightSheetManager,
   ) {}
 
-  async probeFile(path: string, signal: AbortSignal): Promise<HighlightMediaFileInfo> {
+  async probeFile(
+    path: string,
+    signal: AbortSignal,
+    scope: HighlightProbeScope = HighlightProbeScope.DOWNLOAD,
+  ): Promise<HighlightMediaFileInfo> {
     const file = await this.inputFile(path);
-    const output = await this.runner.probe(highlightFfprobeArgs(file.path), signal);
+    const args =
+      scope === HighlightProbeScope.UPLOAD
+        ? highlightUploadFfprobeArgs(file.path)
+        : highlightFfprobeArgs(file.path);
+    const output = await this.runner.probe(args, signal);
     return parseHighlightFfprobe(output, file.bytes);
   }
 

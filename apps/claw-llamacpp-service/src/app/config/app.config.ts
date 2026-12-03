@@ -13,9 +13,9 @@ const appConfigSchema = z.object({
     .string()
     .default('true')
     .transform((value) => value.toLowerCase() === 'true'),
-  // When true, BinaryInstallerManager skips the dynamic GitHub-API resolver
-  // and uses the static BINARY_RELEASES map only. Use for prod reproducibility
-  // when you need a specific pinned version + real SHA-256 verification.
+  // No longer changes anything (ADR-263): BinaryInstallerManager always installs the pinned BINARY_RELEASES
+  // entry and verifies its SHA-256; the dynamic GitHub-API resolver was removed. Kept so existing .env files
+  // and installers that still write it stay valid.
   LLAMACPP_FORCE_PINNED_BINARY: z
     .string()
     .default('false')
@@ -98,7 +98,7 @@ export class AppConfig {
   }
 
   static get(): AppConfigType {
-    return !cachedConfig ? AppConfig.validate() : cachedConfig;
+    return cachedConfig ?? AppConfig.validate();
   }
 
   static reset(): void {

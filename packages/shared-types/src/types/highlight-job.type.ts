@@ -225,6 +225,11 @@ export type HighlightJobDetail = HighlightJobSummary & {
   estimateHighMicroUsd: number;
   rightsAttested: boolean;
   youtubeUpload: HighlightYoutubeAvailability;
+  /**
+   * ADR-260: why the auto-upload chosen at creation uploaded nothing (the video is not on the connected
+   * channel), as an existing error code; null when there is nothing to say. Absent from an older server.
+   */
+  autoUploadNote?: HighlightErrorCode | null;
   stages: HighlightStageView[];
   researchNotes: HighlightResearchNoteView[];
 };

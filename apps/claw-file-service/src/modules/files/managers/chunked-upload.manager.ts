@@ -8,6 +8,7 @@ import {
   CHUNKED_UPLOAD_ID_PATTERN,
   CHUNKED_UPLOAD_MANIFEST_FILE,
   CHUNKED_UPLOAD_MAX_CHUNK_BYTES,
+  CHUNKED_UPLOAD_MAX_OPEN_SESSIONS_PER_USER,
   CHUNKED_UPLOAD_SESSION_DIR,
   CHUNKED_UPLOAD_SESSION_TTL_MS,
 } from '../constants/chunked-upload.constants';
@@ -132,11 +133,50 @@ export class ChunkedUploadManager {
     }
   }
 
+  /** Sessions this user holds open (a session whose manifest cannot be read is not counted). */
+  private countOpenSessions(userId: string): number {
+    const root = this.sessionsRoot();
+    if (!fs.existsSync(root)) {
+      return 0;
+    }
+    let open = 0;
+    for (const entry of fs.readdirSync(root)) {
+      try {
+        if (this.readManifest(entry).userId === userId) {
+          open += 1;
+        }
+      } catch {
+        // Unreadable or half-written: sweepExpired reports it; it cannot be attributed to anyone.
+      }
+    }
+    return open;
+  }
+
+  /** Bytes already staged for the OTHER chunks of a session (a re-sent chunk replaces its own file). */
+  private stagedBytesExcept(manifest: ChunkedUploadManifest, index: number): number {
+    return manifest.receivedChunks
+      .filter((received) => received !== index)
+      .reduce((sum, received) => {
+        try {
+          return sum + fs.statSync(this.chunkPath(manifest.uploadId, received)).size;
+        } catch {
+          return sum;
+        }
+      }, 0);
+  }
+
   init(
     userId: string,
     args: { filename: string; mimeType: string; sizeBytes: number; totalChunks: number },
   ): ChunkedUploadStatus {
     this.sweepExpired();
+    if (this.countOpenSessions(userId) >= CHUNKED_UPLOAD_MAX_OPEN_SESSIONS_PER_USER) {
+      throw new BusinessException(
+        'Too many uploads are open at once. Finish or cancel one, then try again.',
+        'CHUNKED_UPLOAD_TOO_MANY_SESSIONS',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
     const uploadId = crypto.randomUUID();
     fs.mkdirSync(this.sessionDir(uploadId), { recursive: true });
     const manifest: ChunkedUploadManifest = {
@@ -177,6 +217,15 @@ export class ChunkedUploadManager {
         `Chunk exceeds ${String(CHUNKED_UPLOAD_MAX_CHUNK_BYTES)} bytes`,
         'CHUNK_TOO_LARGE',
         HttpStatus.BAD_REQUEST,
+      );
+    }
+    // Staged bytes are unscanned until `complete`: never let them pass the size the session declared.
+    // (One request at a time here: this method is synchronous, so the check and the write cannot interleave.)
+    if (this.stagedBytesExcept(manifest, index) + buffer.length > manifest.sizeBytes) {
+      throw new BusinessException(
+        'The chunks are larger than the size this upload declared',
+        'CHUNKED_UPLOAD_EXCEEDS_DECLARED_SIZE',
+        HttpStatus.PAYLOAD_TOO_LARGE,
       );
     }
     fs.writeFileSync(this.chunkPath(uploadId, index), buffer);

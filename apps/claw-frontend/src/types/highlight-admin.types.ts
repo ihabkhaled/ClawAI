@@ -10,6 +10,7 @@ import type {
   HighlightPolicySettings,
 } from '@claw/shared-types';
 
+import type { AdminHighlightsTab } from '@/enums/admin-highlights-tab.enum';
 import type {
   HighlightPolicyChain,
   HighlightPolicyFieldKind,
@@ -110,8 +111,16 @@ export type UseAdminHighlightJobsResult = {
   jobs: HighlightAdminJobView[];
   isLoading: boolean;
   isError: boolean;
-  hasMore: boolean;
-  loadMore: () => void;
+  /** True while a page is being read; the page on screen stays until the next one arrives. */
+  isFetching: boolean;
+  /** 1-based; only this page is rendered. */
+  page: number;
+  pageSize: number;
+  hasPrevious: boolean;
+  hasNext: boolean;
+  goPrevious: () => void;
+  goNext: () => void;
+  setPageSize: (size: number) => void;
   retry: () => void;
   stopId: string | null;
   isStopping: boolean;
@@ -148,12 +157,19 @@ export type UseAdminHighlightsResult = {
   isOverviewLoading: boolean;
   isOverviewError: boolean;
   retryOverview: () => void;
+  tab: AdminHighlightsTab;
+  setTab: (tab: AdminHighlightsTab) => void;
   jobs: UseAdminHighlightJobsResult;
   policy: UseAdminHighlightPolicyResult;
   youtube: UseAdminHighlightYoutubeResult;
 };
 
 export type AdminHighlightSectionProps = { controller: UseAdminHighlightsResult };
+
+export type AdminHighlightJobsPagerProps = {
+  jobs: UseAdminHighlightJobsResult;
+  t: TranslateFunction;
+};
 
 export type AdminHighlightPolicySectionProps = {
   policy: UseAdminHighlightPolicyResult;

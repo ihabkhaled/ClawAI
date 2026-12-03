@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { BusinessException } from '../../../../common/errors';
 import { MAX_ARTIFACT_BYTES } from '../../constants/artifact.constants';
 import { ArtifactErrorCode } from '../../enums/artifact-error-code.enum';
+import { FileSecurityManager } from '../../../files/managers/file-security.manager';
 import { PublishedArtifactsRepository } from '../../repositories/published-artifacts.repository';
 import { ArtifactsService } from '../artifacts.service';
 
@@ -68,13 +69,17 @@ async function expectRefusal(
 describe('ArtifactsService', () => {
   let repository: ReturnType<typeof makeRepository>;
   let service: ArtifactsService;
+  let security: { assertClean: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     repository = makeRepository();
+    security = { assertClean: vi.fn().mockResolvedValue(undefined) };
     const moduleRef = await Test.createTestingModule({
       providers: [
         ArtifactsService,
         { provide: PublishedArtifactsRepository, useValue: repository },
+        // ADR-262: the scan itself is proved in every-byte-path-scanned.spec.ts; here the text is clean.
+        { provide: FileSecurityManager, useValue: security },
       ],
     }).compile();
     service = moduleRef.get(ArtifactsService);

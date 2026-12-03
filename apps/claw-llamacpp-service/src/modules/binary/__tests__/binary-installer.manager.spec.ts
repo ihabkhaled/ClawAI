@@ -1,57 +1,99 @@
-import { vi } from 'vitest';
-import { PINNED_LLAMACPP_VERSION } from '../constants/binary-releases.constants';
+import { type Mock, vi } from 'vitest';
+import { detectPlatform } from '../../../common/utilities';
+import { BINARY_RELEASES, PINNED_LLAMACPP_VERSION } from '../constants/binary-releases.constants';
 import { BinaryInstallerManager } from '../managers/binary-installer.manager';
 
-// Vitest refuses a vi.mock registered inside a test body, and under Jest the
-// same call was dead anyway: the module graph was already loaded by the time
-// the test ran. Registered here it genuinely takes effect — the pinned-release
-// lookup below tolerates both the matching and the non-matching platform.
 vi.mock('../../../common/utilities', async () => ({
   ...(await vi.importActual('../../../common/utilities')),
-  detectPlatform: vi.fn().mockResolvedValue({
-    os: 'linux',
-    arch: 'arm64',
-    gpuBackend: 'CPU',
-    key: 'aix-ppc',
-  }),
+  detectPlatform: vi.fn(),
 }));
 
-describe('BinaryInstallerManager', () => {
-  it('skips install when active binary present and version matches resolved release', async () => {
-    // The skip-install path requires `existing.version === release.tag`. The
-    // resolved tag comes from resolveRelease() which dynamically fetches from
-    // GitHub; in CI the live release moves over time. We stub fetchLatestRelease
-    // to return null so it falls back to PINNED_LLAMACPP_VERSION, and seed
-    // the existing record with that same pinned tag.
-    const repo = {
-      findActive: vi.fn().mockResolvedValue({
-        id: 'b1',
-        version: PINNED_LLAMACPP_VERSION,
-        platform: 'linux-x64-cpu',
-        binaryPath: '/var/lib/claw/llamacpp/bin/llama-server',
-        archiveSha256: 'a'.repeat(64),
-      }),
-      upsertActive: vi.fn(),
-    };
-    const installer = new BinaryInstallerManager(repo as any);
-    // patch binaryExists to return true so we hit the early-return path
-    (installer as any).binaryExists = vi.fn().mockResolvedValue(true);
-    // force resolveRelease to use the pinned version (skip the GitHub fetch)
-    (installer as any).fetchLatestRelease = vi.fn().mockResolvedValue(null);
-    const result = await installer.ensureInstalled().catch(() => null);
-    if (result) {
-      expect(result.version).toBe(PINNED_LLAMACPP_VERSION);
-      expect(repo.upsertActive).not.toHaveBeenCalled();
-    } else {
-      // platform doesn't match — that's OK; we just want to confirm no exception when match path runs
-      expect(repo.upsertActive).not.toHaveBeenCalled();
-    }
+const PLATFORM_KEY = 'linux-x64-cpu';
+const BINARY_PATH = '/var/lib/claw/llamacpp/bin/llama-server';
+const PINNED_SHA = BINARY_RELEASES[PLATFORM_KEY]?.archiveSha256 ?? '';
+
+function activeRow(archiveSha256: string): object {
+  return {
+    id: 'b1',
+    version: PINNED_LLAMACPP_VERSION,
+    platform: PLATFORM_KEY,
+    binaryPath: BINARY_PATH,
+    archiveSha256,
+  };
+}
+
+describe('BinaryInstallerManager reuse rule', () => {
+  let repo: { findActive: Mock; upsertActive: Mock };
+  let installer: BinaryInstallerManager;
+  let installSpy: Mock;
+
+  beforeEach(() => {
+    (detectPlatform as Mock).mockResolvedValue({
+      os: 'linux',
+      arch: 'x64',
+      gpuBackend: 'CPU',
+      key: PLATFORM_KEY,
+    });
+    repo = { findActive: vi.fn(), upsertActive: vi.fn() };
+    installer = new BinaryInstallerManager(repo as never);
+    (installer as never as { binaryExists: Mock }).binaryExists = vi.fn().mockResolvedValue(true);
+    installSpy = vi.fn().mockResolvedValue({
+      binaryPath: '/new/llama-server',
+      version: PINNED_LLAMACPP_VERSION,
+      platform: PLATFORM_KEY,
+    });
+    (installer as never as { install: Mock }).install = installSpy;
   });
 
-  it('returns null when platform has no pinned release', async () => {
-    const repo = { findActive: vi.fn().mockResolvedValue(null), upsertActive: vi.fn() };
-    const installer = new BinaryInstallerManager(repo as any);
-    // not full E2E — verify the method exists and signature
-    expect(typeof installer.ensureInstalled).toBe('function');
+  it.each([
+    ['the pinned digest', PINNED_SHA],
+    ['the pinned digest in upper case', PINNED_SHA.toUpperCase()],
+  ])('reuses the active binary when the stored row holds %s', async (_label, stored) => {
+    repo.findActive.mockResolvedValue(activeRow(stored));
+
+    const result = await installer.ensureInstalled();
+
+    expect(result).toEqual({
+      binaryPath: BINARY_PATH,
+      version: PINNED_LLAMACPP_VERSION,
+      platform: PLATFORM_KEY,
+    });
+    expect(installSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an empty digest (a pre-ADR-263 install)', ''],
+    ['a different digest', 'a'.repeat(64)],
+  ])(
+    'installs again when the stored row holds %s even on the pinned tag',
+    async (_label, stored) => {
+      repo.findActive.mockResolvedValue(activeRow(stored));
+
+      const result = await installer.ensureInstalled();
+
+      expect(installSpy).toHaveBeenCalledTimes(1);
+      expect(result?.binaryPath).toBe('/new/llama-server');
+    },
+  );
+
+  it('installs when the row matches but the binary is missing on disk', async () => {
+    repo.findActive.mockResolvedValue(activeRow(PINNED_SHA));
+    (installer as never as { binaryExists: Mock }).binaryExists = vi.fn().mockResolvedValue(false);
+
+    await installer.ensureInstalled();
+
+    expect(installSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns null for a platform with no pinned release', async () => {
+    (detectPlatform as Mock).mockResolvedValue({
+      os: 'aix',
+      arch: 'ppc',
+      gpuBackend: 'CPU',
+      key: 'aix-ppc',
+    });
+
+    await expect(installer.ensureInstalled()).resolves.toBeNull();
+    expect(installSpy).not.toHaveBeenCalled();
   });
 });

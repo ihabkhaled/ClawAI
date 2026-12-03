@@ -37,9 +37,10 @@ export class HighlightYoutubeGateService {
   }
 
   /**
-   * A finished YouTube-link job may offer the upload when the user has a connected channel: the
-   * video's owner is proven when an upload is asked for (ADR-258). A link being checked or created
-   * never offers it, and a user with no channel connected is not offered it either.
+   * A YouTube-link job, finished or being created, may offer the upload when the user has a connected
+   * channel: the video's owner is proven when an upload is asked for (ADR-258, ADR-260). A user with
+   * no channel connected is not offered it, and a caller that does not say it is about the user's own
+   * video (`ownJob`) is not either.
    */
   private async ownJob(query: HighlightAvailabilityQuery): Promise<boolean> {
     return query.ownJob === true && (await this.accounts.hasActive(query.userId));

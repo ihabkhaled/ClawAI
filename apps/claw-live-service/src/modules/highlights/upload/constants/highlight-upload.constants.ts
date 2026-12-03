@@ -23,17 +23,17 @@ export const HIGHLIGHT_UPLOAD_MATROSKA_FORMATS: readonly string[] = ['matroska',
 export const HIGHLIGHT_UPLOAD_ABANDON_MS = 60 * 60_000;
 /** A new upload may replace the caller's own unfinished one only after it has been idle this long. */
 export const HIGHLIGHT_UPLOAD_STALE_MS = 2 * 60_000;
-/** A check that has not ended after this long died with its process. */
-export const HIGHLIGHT_UPLOAD_VALIDATING_STUCK_MS = 15 * 60_000;
+/**
+ * A check still queued this long after `complete` is refused (no worker alive, or a scanner that never
+ * answers). The worker's own window is 20 minutes (`HIGHLIGHT_UPLOAD_CHECK_BUDGET_MS`); this is the backstop.
+ */
+export const HIGHLIGHT_UPLOAD_VALIDATING_STUCK_MS = 40 * 60_000;
 /** Rows are kept this long after the file is gone, so the daily cap can count them. */
 export const HIGHLIGHT_UPLOAD_ROW_KEEP_MS = 3 * 24 * 60 * 60_000;
 /** A folder on the volume with no row is removed once it is this old. */
 export const HIGHLIGHT_UPLOAD_ORPHAN_MIN_AGE_MS = 60 * 60_000;
 export const HIGHLIGHT_UPLOAD_SWEEP_INTERVAL_MS = 60_000;
 export const HIGHLIGHT_UPLOAD_SWEEP_BATCH = 100;
-
-/** Checks one replica runs at once; past it `complete` answers HIGHLIGHT_CAPACITY and can be retried. */
-export const HIGHLIGHT_UPLOAD_MAX_VALIDATIONS = 2;
 
 /**
  * Uploads a user may start in a UTC day: `jobsPerDay` of their plan times 3, never fewer than 5. A

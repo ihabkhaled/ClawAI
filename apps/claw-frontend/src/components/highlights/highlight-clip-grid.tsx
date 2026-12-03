@@ -1,6 +1,7 @@
 import { HighlightClipStatus } from '@claw/shared-types';
 import { Upload } from 'lucide-react';
 
+import { HighlightAutoUploadNote } from '@/components/highlights/highlight-auto-upload-note';
 import { HighlightClipCard } from '@/components/highlights/highlight-clip-card';
 import { HighlightOwnYoutubeNote } from '@/components/highlights/highlight-own-youtube-note';
 import { Button } from '@/components/ui/button';
@@ -49,6 +50,9 @@ export function HighlightClipGrid({ page, job }: HighlightClipGridProps): React.
       {page.access.canCreate && hasReady && needsOwnYoutubeChannel(job) ? (
         <HighlightOwnYoutubeNote t={t} />
       ) : null}
+      {job.autoUploadNote === null || job.autoUploadNote === undefined ? null : (
+        <HighlightAutoUploadNote code={job.autoUploadNote} t={t} />
+      )}
       {data.clips.length > 1 ? (
         <div className="flex flex-wrap items-center gap-2">
           <Select

@@ -20,6 +20,7 @@ import {
   TRANSCRIBE_CHUNK_TOO_LONG_MESSAGE,
   TRANSCRIBE_CHUNK_UNAVAILABLE_MESSAGE,
 } from '../constants/transcribe-chunk.constants';
+import { TRANSCRIBE_CHUNK_SCAN_NAME } from '../constants/byte-scan.constants';
 import { TRANSCRIBE_REPLY_MARGIN_MS } from '../constants/transcription-deadline.constants';
 import { type TranscribeChunkDto } from '../dto/transcribe-chunk.dto';
 import {
@@ -38,6 +39,7 @@ import {
   isNonSpeechChunk,
   splitChunkLanguageTag,
 } from '../utilities/transcribe-chunk-language.utility';
+import { FileSecurityManager } from './file-security.manager';
 import { TranscriptionCostManager } from './transcription-cost.manager';
 import { TranscriptionManager } from './transcription.manager';
 
@@ -60,6 +62,7 @@ export class TranscriptionChunkManager {
     private readonly transcription: TranscriptionManager,
     private readonly costs: TranscriptionCostManager,
     private readonly metrics: FileMediaMetricsService,
+    private readonly security: FileSecurityManager,
   ) {}
 
   async transcribe(
@@ -83,6 +86,13 @@ export class TranscriptionChunkManager {
         HttpStatus.PAYLOAD_TOO_LARGE,
       );
     }
+    // ADR-262: the whole pipeline (magic bytes + ClamAV) BEFORE ffprobe or any provider sees the bytes.
+    // It rides the one clamd client, so a dead scanner is the existing fail-fast window, not a new wait.
+    await this.security.assertClean(
+      TRANSCRIBE_CHUNK_SCAN_NAME,
+      dto.mimeType.split(';')[0]?.trim().toLowerCase() ?? dto.mimeType,
+      bytes,
+    );
     const base64 = bytes.toString('base64');
     // Fails open: an unmeasurable chunk keeps the byte-derived estimate, and the
     // 2 MiB ceiling still bounds it.

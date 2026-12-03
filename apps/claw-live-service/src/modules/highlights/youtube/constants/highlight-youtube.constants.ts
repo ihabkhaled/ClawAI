@@ -100,6 +100,24 @@ export const HIGHLIGHT_YOUTUBE_REAUTH_KEY_PREFIX = 'hl-yt-reauth:';
 
 export const HIGHLIGHT_OAUTH_THROTTLE = { default: { limit: 10, ttl: 60_000 } };
 export const HIGHLIGHT_PUBLISH_THROTTLE = { default: { limit: 20, ttl: 60_000 } };
+/** The picker's own-uploads list: a page is about 3 quota units, so a user pages at human speed. */
+export const HIGHLIGHT_OWN_VIDEOS_THROTTLE = { default: { limit: 30, ttl: 60_000 } };
+/** Videos per page of the picker (the Data API allows 50; 25 keeps a page at about 3 quota units). */
+export const HIGHLIGHT_OWN_VIDEOS_PAGE_SIZE = 25;
+export const HIGHLIGHT_VIDEO_TITLE_MAX_CHARS = 200;
+/** Google's own page token, passed back untouched: word characters, `-` and `=`, bounded. */
+export const HIGHLIGHT_PAGE_TOKEN_PATTERN = /^[\w=-]{1,200}$/u;
+/** Seconds per unit of an ISO 8601 duration (`P1DT2H3M4S`): the date half names days, the time half the rest. */
+export const HIGHLIGHT_ISO_DATE_UNIT_SECONDS: ReadonlyMap<string, number> = new Map([
+  ['D', 86_400],
+]);
+export const HIGHLIGHT_ISO_TIME_UNIT_SECONDS: ReadonlyMap<string, number> = new Map([
+  ['H', 3600],
+  ['M', 60],
+  ['S', 1],
+]);
+export const HIGHLIGHT_ISO_DURATION_MAX_CHARS = 32;
+export const HIGHLIGHT_ISO_DURATION_MAX_DIGITS = 4;
 
 export const HIGHLIGHT_ADMIN_CLIENT_ID_PATTERN = /^[\w.-]{1,256}$/u;
 /** Printable ASCII with no space. */

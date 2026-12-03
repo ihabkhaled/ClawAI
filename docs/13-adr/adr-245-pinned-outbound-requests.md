@@ -83,11 +83,70 @@ A research host on `RESEARCH_DOMAIN_ALLOWLIST` may be private in the proxy too, 
 - **Binding the proxy to a network interface so the sidecars could use it.** An open forwarder on an internal network
   needs its own container and network boundary (as Highlight Studio's worker has). Not done here.
 
+## Amendment 2026-12-03 (wave 7, D1): the sidecars, chat-service and connector-service
+
+QA: [pinning-and-ollama-timeout](../qa-evidence/2026-12-02-pinning-and-ollama-timeout.md).
+
+### What leaves research-service for a sidecar
+
+| Request                                                                  | Goes to                                                                                                             | Carries                                                                                                  |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `POST /crawl` (Crawl4AI), `/v1` (FlareSolverr), `/v2/scrape` (Firecrawl) | the sidecar's own address (`SIDECAR_DEFAULT_BASE_URL`: `crawl4ai:11235`, `flaresolverr:8191`, `firecrawl-api:3002`) | the page URL (`target.href`), render options; Crawl4AI also `Authorization: Bearer <CRAWL4AI_API_TOKEN>` |
+| health `GET` (`/health`, `/`)                                            | the same address                                                                                                    | nothing                                                                                                  |
+
+The page itself is fetched by the sidecar, inside its own container, with its own redirects and sub-requests.
+
+### Closed from research-service's side
+
+- **The sidecar's address is a constant.** `resolveSidecarBaseUrl` takes `FetchStrategyConfig.publicConfig.baseUrl` only
+  when its origin (scheme, host, port) is the constant's. Before, an administrator-written row (`PATCH
+/research/fetch-strategies/<KIND>`) could name any http(s) host that was not a metadata literal: that host received
+  every page URL a user or a model asked for, and Crawl4AI's Bearer token, and a name resolving to metadata or to the
+  network's inside was reached with a text check only. Seen failing first: 15 cases in `sidecar-egress-guard.spec.ts`.
+  The adapters and the health probe both use it; a refused row is a failed attempt (or a DOWN sidecar), with fixed text.
+- **Proved, unchanged:** the page URL is judged before anything is handed over (syntax, then every resolved answer:
+  private, loopback, metadata in every spelling, mapped, NAT64 and 6to4 IPv6, embedded credentials, non-http schemes,
+  decimal and hex IPv4); only Crawl4AI's own address gets its token; the reply is capped at 8 MiB and by the caller's
+  deadline; the request to the sidecar never follows a redirect; the final URL the sidecar reports is judged again.
+
+### Not closable here (stays in TD-047)
+
+- **The window between our one DNS check and the sidecar's own lookup** (rebinding), and every redirect hop or
+  sub-resource the sidecar fetches itself. The page URL cannot be replaced by an address: https certificates are for
+  names. When the final URL fails the check the blind request has already been made.
+- **Network isolation is missing, and it is the real containment.** `claw-scrapers` is a plain bridge: internet egress,
+  the host's gateway (any service the host publishes on `0.0.0.0`) and, on a cloud VM, the metadata address through
+  that route. It has no `internal: true`, no isolated gateway mode and no egress proxy container, unlike the Highlight
+  worker's boundary (ADR-237). The fix is that pattern: the three sidecars on an internal network whose only exit is a
+  proxy container with the private-range and metadata refusal, and each sidecar configured to use it (FlareSolverr's
+  `proxy` request field, Crawl4AI's browser proxy settings, Firecrawl's `PROXY_SERVER`). Not done: it changes the compose
+  files and the containers, which this track may not.
+- The proxy steers only a client that uses it. Code execution inside Chromium could open its own socket.
+
+### chat-service
+
+Reviewed and left as it is. `common/utilities/http-client.utility.ts` sends the provider calls (chat completions and streams,
+speech, binary reads) with the ordinary `fetch` to a connector's base URL, which an administrator typed. No chat call
+takes a URL from a user's message, a model or a web page: those only reach research-service, a fixed internal address.
+Pinning every provider connection was tried and reverted: it removes keep-alive and `HTTP_PROXY` support from all chat
+traffic, including streaming, to close a hole that needs an administrator to type a hostile address. Revisit it only with
+measured numbers.
+
+### connector-service
+
+Nothing to change: every adapter, the model-visibility lookup and the credit-headroom read already go through
+`common/utilities/http.utility.ts` (this ADR, first version). `outbound-call-sites.spec.ts` now fails if a raw client is
+added anywhere else.
+
+### Consequences of the amendment
+
+- A sidecar configuration row that names another address is ignored by failing. Check `fetch_strategy_configs` before
+  deploy: the seed, and every row so far, hold the constant.
+
 ## Not covered (stays in TD-047)
 
-- Crawl4AI, FlareSolverr and Firecrawl fetch from their own containers: the name is checked before the hand-over and
-  the final URL after it, they follow redirects themselves, and their network isolation is the containment
-  (ADR-121 §6).
+- Crawl4AI, FlareSolverr and Firecrawl fetch from their own containers: see the amendment above. Their network
+  isolation is the containment (ADR-121 §6) and it is not strong enough yet.
 - The proxy steers only a client that uses it. Code execution inside Chromium could open its own socket.
-- chat-service, thread, image, audio and file adapters that call a connector's base URL through their own clients are
-  not part of TD-047 and still check text only.
+- thread, image, audio and file adapters that call a connector's base URL through their own clients are not part of
+  TD-047 and still check text only (connector-service is covered since 2026-12-03; chat-service was reviewed and left as it is).

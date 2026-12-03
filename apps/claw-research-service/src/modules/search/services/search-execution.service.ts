@@ -577,8 +577,13 @@ export class SearchExecutionService {
       code: classified.code,
     });
     this.observe(run, outcome);
+    // A timeout reads the same whoever raised it (our bound or the adapter's own signal): fixed text.
     const message = error instanceof Error ? error.message : 'Unknown error';
-    warnings.push(`Provider ${provider.name} failed: ${message}`);
+    warnings.push(
+      classified.status === SearchProviderRunStatus.TIMEOUT
+        ? `Provider ${provider.name} did not answer in time and was left out of this search.`
+        : `Provider ${provider.name} failed: ${message}`,
+    );
     return {
       provider,
       outcome,

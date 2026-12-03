@@ -1,7 +1,10 @@
 import { VideoProcessingFailureReason } from '@claw/shared-types';
 import { describe, expect, it } from 'vitest';
 
-import { EXTRACTION_ERROR_KEY_BY_VIDEO_REASON } from '@/constants/extraction-error.constants';
+import {
+  EXTRACTION_ERROR_KEY_BY_PDF_CODE,
+  EXTRACTION_ERROR_KEY_BY_VIDEO_REASON,
+} from '@/constants/extraction-error.constants';
 import { FileIngestionStatus } from '@/enums/file-ingestion-status.enum';
 import { MEDIA_UI_TRANSLATIONS } from '@/lib/i18n/locales/media-ui-translations';
 import type { ComposerAttachmentFileStatus } from '@/types/composer-attachment.types';
@@ -36,6 +39,25 @@ describe('extractionErrorDetailKey', () => {
     ).toBe('files.archive.rejected.traversal');
   });
 
+  it.each([
+    [
+      'PDF_EMPTY: The PDF file is empty (0 bytes).',
+      'mediaUi.attachmentState.failureDetail.pdfEmpty',
+    ],
+    [
+      'PDF_TEXT_NOT_STORED: The text of this PDF could not be saved.',
+      'mediaUi.attachmentState.failureDetail.pdfTextNotStored',
+    ],
+  ])('maps the PDF code in %s to its own key, never the English sentence', (error, key) => {
+    expect(extractionErrorDetailKey(failed({ extractionError: error }))).toBe(key);
+  });
+
+  it('keeps a PDF library sentence without a code on the generic key', () => {
+    expect(extractionErrorDetailKey(failed({ extractionError: 'Invalid PDF structure.' }))).toBe(
+      'mediaUi.attachmentState.failureDetail.generic',
+    );
+  });
+
   it('falls back to the generic key for an unknown or missing code', () => {
     expect(extractionErrorDetailKey(failed({}))).toBe(
       'mediaUi.attachmentState.failureDetail.generic',
@@ -48,6 +70,7 @@ describe('extractionErrorDetailKey', () => {
   it('every mapped key resolves to a real, non-English-placeholder string in all 13 locales', () => {
     const keys = [
       ...EXTRACTION_ERROR_KEY_BY_VIDEO_REASON.values(),
+      ...EXTRACTION_ERROR_KEY_BY_PDF_CODE.values(),
       'mediaUi.attachmentState.failureDetail.generic',
     ];
     const english = MEDIA_UI_TRANSLATIONS.en.attachmentState.failureDetail;

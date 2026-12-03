@@ -18,6 +18,13 @@ working in Claude Code, plus a compact index
 > `npm run security:check`, the change's threats tested through the real entry point, and no scanner or GitHub alert
 > left red; SKIPPED is never PASS. Runbook: [`skills/secure-every-change.md`](skills/secure-every-change.md).
 
+> **Every byte a user hands us is scanned before use ([rule 73](rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md)).**
+> Multipart, raw chunks, base64 or NDJSON fields, archive entries, bytes fetched from a link and bytes relayed to Drive or a
+> provider are cleared by ClamAV and the multi-check pipeline before they are stored, parsed or forwarded; a scanner that is
+> down or unsure refuses; a new entry point is listed in the guard
+> (`tools/__tests__/upload-entry-points-scanned.test.mjs`) with its scan site. Runbook: [`skills/add-an-upload-path.md`](skills/add-an-upload-path.md), table:
+> [`context/upload-entry-points.md`](context/upload-entry-points.md).
+
 > **Akinator runs on every change, with no command ([rule 65](rules/65-akinator-runs-on-every-change.md)).** The plugin is optional: the in-repo
 > [`skills/akinator/SKILL.md`](skills/akinator/SKILL.md) is the source. A new flagship or big feature ships its public marketing page in the
 > same change ([rule 66](rules/66-every-flagship-feature-ships-a-public-marketing-page.md)).
@@ -87,7 +94,9 @@ for the workspace you touch.
 - **Always-on passes:** [rules/65 Akinator](rules/65-akinator-runs-on-every-change.md) · [skills/akinator](skills/akinator/SKILL.md) ·
   [where it triggers](context/akinator-always-on.md) · [rules/66 marketing page](rules/66-every-flagship-feature-ships-a-public-marketing-page.md) ·
   [skill](skills/ship-a-feature-marketing-page.md) ·
-  [rules/69 security pass](rules/69-security-pass-on-every-change.md) · [skill](skills/secure-every-change.md)
+  [rules/69 security pass](rules/69-security-pass-on-every-change.md) · [skill](skills/secure-every-change.md) ·
+  [rules/73 every byte scanned](rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md) · [skill](skills/add-an-upload-path.md) ·
+  [entry points](context/upload-entry-points.md)
 - **Docs and knowledge:** [rules/63](rules/63-docs-move-with-code.md) ·
   [rules/33](rules/33-knowledge-compounding-and-context-velocity.md) ·
   [rules/24](rules/24-generated-files-and-knowledge-freshness.md) ·

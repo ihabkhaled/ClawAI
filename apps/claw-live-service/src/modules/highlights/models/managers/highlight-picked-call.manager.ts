@@ -55,9 +55,11 @@ import {
 import {
   HIGHLIGHT_CALL_PRICING_PORT,
   HIGHLIGHT_MODEL_SPEND_PORT,
+  HIGHLIGHT_PICK_LEASE_PORT,
 } from '../../contracts/constants/highlight-tokens.constants';
 import type { HighlightCallPricingPort } from '../../contracts/ports/highlight-call-pricing.port';
 import type { HighlightModelSpendPort } from '../../contracts/ports/highlight-model-spend.port';
+import type { HighlightPickLeasePort } from '../../contracts/ports/highlight-pick-lease.port';
 import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
 import { HighlightAbsorbedCostManager } from './highlight-absorbed-cost.manager';
 import { HighlightPickSettlementManager } from './highlight-pick-settlement.manager';
@@ -70,6 +72,12 @@ import { HighlightPlatformPickManager } from './highlight-platform-pick.manager'
  * nothing), validate, store the reply, tell chat to charge, settle. A reply that cannot be used is
  * given back to the user and booked as the platform's cost, and is asked for once more, with its
  * own reservation and its own chat request id.
+ *
+ * One billed pick of a user runs at a time (HIGHLIGHT_PICK_LEASE_PORT, ADR-257): chat checks the
+ * daily token window before the call and counts the reply only at its charge, so the turn is held
+ * from the attempt's start to its charge or release, and for the charge of a replayed reply. The
+ * turn is taken before anything is reserved, so a waiting pick holds no money. A turn that does not
+ * come is retried later like any transient failure.
  */
 @Injectable()
 export class HighlightPickedCallManager {
@@ -83,6 +91,7 @@ export class HighlightPickedCallManager {
     private readonly settlement: HighlightPickSettlementManager,
     @Inject(HIGHLIGHT_MODEL_SPEND_PORT) private readonly spend: HighlightModelSpendPort,
     @Inject(HIGHLIGHT_CALL_PRICING_PORT) private readonly pricing: HighlightCallPricingPort,
+    @Inject(HIGHLIGHT_PICK_LEASE_PORT) private readonly lease: HighlightPickLeasePort,
   ) {}
 
   async invoke<TReply>(
@@ -90,7 +99,7 @@ export class HighlightPickedCallManager {
   ): Promise<HighlightModelResult<TReply>> {
     assertHighlightModelRequest(request);
     const stored = await this.calls.findByRequestId(request.requestId);
-    if (stored !== null) return this.replay(request, stored);
+    if (stored !== null) return this.replayInTurn(request, stored);
     if (request.signal.aborted) return highlightTransient();
     if (isHighlightPlatformPaidPlan(await this.calls.jobPlanSlug(request.jobId))) {
       return this.platformPicks.invoke(request);
@@ -111,12 +120,49 @@ export class HighlightPickedCallManager {
         );
   }
 
-  private async attempt<TReply>(
+  /** One dial, alone among the user's billed picks. */
+  private attempt<TReply>(
     request: HighlightPickedModelRequest<TReply>,
     rate: HighlightModelRate,
     chatRequestId: string,
     userPrompt: string,
   ): Promise<HighlightModelResult<TReply>> {
+    return this.inTurn(request, () => this.attemptDial(request, rate, chatRequestId, userPrompt));
+  }
+
+  /** A stored reply whose charge is still pending counts tokens at chat: it waits for its turn. */
+  private replayInTurn<TReply>(
+    request: HighlightPickedModelRequest<TReply>,
+    stored: HighlightModelCall,
+  ): Promise<HighlightModelResult<TReply>> {
+    const owesCharge = highlightPendingSettlementSchema.safeParse(stored.pendingSettlement).success;
+    return owesCharge
+      ? this.inTurn(request, () => this.replay(request, stored))
+      : this.replay(request, stored);
+  }
+
+  private async inTurn<TReply>(
+    request: HighlightPickedModelRequest<TReply>,
+    work: () => Promise<HighlightModelResult<TReply>>,
+  ): Promise<HighlightModelResult<TReply>> {
+    const giveBack = await this.lease.acquire(request.userId, request.signal);
+    if (giveBack === null) return highlightTransient();
+    try {
+      return await work();
+    } finally {
+      await giveBack();
+    }
+  }
+
+  private async attemptDial<TReply>(
+    request: HighlightPickedModelRequest<TReply>,
+    rate: HighlightModelRate,
+    chatRequestId: string,
+    userPrompt: string,
+  ): Promise<HighlightModelResult<TReply>> {
+    // Another holder of this request id may have answered while this one waited for its turn.
+    const stored = await this.calls.findByRequestId(request.requestId);
+    if (stored !== null) return this.replay(request, stored);
     const refusal = await this.absorbed.refusalFor(request);
     if (refusal !== null) return refusal;
     const maximum = this.pricing.maxCallMicroUsd(rate, {

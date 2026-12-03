@@ -196,3 +196,6 @@ export type ExtractedTextResult = {
    */
   isScanned: boolean;
 };
+
+/** Answer of `POST /internal/files/scan` (ADR-262): only ever `clean: true`; a refusal is an error. */
+export type ScanFileResult = { clean: true };

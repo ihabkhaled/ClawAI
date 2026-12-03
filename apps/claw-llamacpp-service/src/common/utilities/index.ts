@@ -1,4 +1,5 @@
-export { computeSha256, verifySha256 } from './sha256.utility';
+export { computeSha256, isPinnedSha256, verifySha256 } from './sha256.utility';
+export { downloadPinnedArchive } from './binary-download.utility';
 export { detectPlatform } from './platform.utility';
 export { detectNvidiaGpus } from './nvidia-smi.utility';
 export { detectRocmGpus } from './rocm-smi.utility';

@@ -64,5 +64,51 @@ export const ANTIVIRUS_UNAVAILABLE_REASON = 'antivirus_unavailable';
 
 /** API error code + safe message for an upload refused because clamd is down. */
 export const ANTIVIRUS_UNAVAILABLE_ERROR_CODE = 'ANTIVIRUS_UNAVAILABLE';
+/** API error code of a file the security pipeline refused (name, magic bytes, archive shape, ClamAV). */
+export const FILE_SECURITY_CHECK_FAILED_ERROR_CODE = 'FILE_SECURITY_CHECK_FAILED';
+/** Name of the antivirus check in `FileSecurityCheckResult.checks` (its reason is never exposed). */
+export const ANTIVIRUS_CHECK_NAME = 'antivirus_scan';
+
+/** `reasonCodes` entry of a refusal whose only failing check is the scanner being unreachable. */
+export const ANTIVIRUS_UNAVAILABLE_REASON_CODE = 'antivirus_unavailable';
+/**
+ * The reason prefix of a scan whose reply was neither OK nor FOUND (`ClamScanOutcome.UNEXPECTED`), and the
+ * `reasonCodes` entry it gets INSTEAD of `antivirus_scan`: the file is not known to be infected, so a client must
+ * not read it as infected. Never the reply text.
+ */
+export const ANTIVIRUS_UNEXPECTED_REASON_PREFIX = 'unexpected_response';
+export const ANTIVIRUS_UNEXPECTED_RESPONSE_REASON_CODE = 'antivirus_unexpected_response';
 export const ANTIVIRUS_UNAVAILABLE_MESSAGE =
   'The virus scanner is restarting. Please try again in a minute.';
+
+/**
+ * `POST /internal/files/scan-stream` (ADR-262 addendum, 2026-12-03): a body piped to clamd INSTREAM as it
+ * arrives. A stream cannot be replayed, so none of the retry or fail-fast machinery above applies: clamd
+ * not answering is `UNAVAILABLE` at once and the caller sends the file again.
+ */
+/** The whole stream scan, connect to verdict. ADR-259 measured 152 s for 2 GiB; 10 minutes is the ceiling. */
+export const CLAMAV_STREAM_DEADLINE_MS = 600_000;
+/** No byte moving either way for this long ends the scan (a sender that stalls, a clamd that stops reading). */
+export const CLAMAV_STREAM_IDLE_TIMEOUT_MS = 60_000;
+/** The TCP connect to clamd. */
+export const CLAMAV_STREAM_CONNECT_TIMEOUT_MS = 5_000;
+/** Largest INSTREAM frame written: a bigger piece of the body is split. */
+export const CLAMAV_STREAM_FRAME_BYTES = 262_144;
+/**
+ * Error codes of a stream scan that are the CALLER's doing, not clamd's: the body was longer or shorter than it
+ * declared, or the sender left. They are rethrown (a refusal or a vanished client), never turned into
+ * `UNAVAILABLE`.
+ */
+export const CLAMAV_STREAM_TOO_LARGE_ERROR_CODE = 'CLAMAV_STREAM_TOO_LARGE';
+export const CLAMAV_STREAM_SHORT_ERROR_CODE = 'CLAMAV_STREAM_SHORT';
+export const CLAMAV_STREAM_SOURCE_CLOSED_ERROR_CODE = 'CLAMAV_STREAM_SOURCE_CLOSED';
+export const CLAMAV_STREAM_CALLER_ERROR_CODES: ReadonlySet<string> = new Set([
+  CLAMAV_STREAM_TOO_LARGE_ERROR_CODE,
+  CLAMAV_STREAM_SHORT_ERROR_CODE,
+  CLAMAV_STREAM_SOURCE_CLOSED_ERROR_CODE,
+]);
+/**
+ * The check reason of a stream the scanner called infected, and of one it answered oddly. The scanner's own
+ * words (a signature name, an error line) are never kept: they would reach a response or a log.
+ */
+export const ANTIVIRUS_STREAM_INFECTED_REASON = 'infected';

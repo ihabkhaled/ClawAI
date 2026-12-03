@@ -110,6 +110,20 @@ test('the public plan-limits route is an exact match with a 30 s cache on succes
   }
 });
 
+test('the edge cap of an upload chunk equals the service chunk size and its raw parser limit (ADR-259)', async () => {
+  const constants = await readFile(
+    new URL(
+      '../../apps/claw-live-service/src/modules/highlights/upload/constants/highlight-upload.constants.ts',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  assert.match(constants, /HIGHLIGHT_UPLOAD_CHUNK_BYTES = 4 \* 1024 \* 1024;/u);
+  assert.match(constants, /HIGHLIGHT_UPLOAD_CHUNK_BODY_LIMIT = '4mb';/u);
+  const locations = await readConfig('locations.conf');
+  assert.match(locations, /client_max_body_size 4m;/u);
+});
+
 test('video-file upload chunks have their own larger body cap on that path only (ADR-254)', async () => {
   const [locations, distributed] = await Promise.all([
     readConfig('locations.conf'),
@@ -126,10 +140,12 @@ test('video-file upload chunks have their own larger body cap on that path only 
     assert.ok(chunk < prefix, 'it sits before the generic Highlight prefix');
     const block = code.slice(chunk, code.indexOf('client_max_body_size', chunk) + 40);
     assert.match(block, /limit_except POST\s*\{\s*deny all;/u);
-    assert.match(block, /client_max_body_size 5m;/u);
+    // Exactly one chunk (4 MiB, `HIGHLIGHT_UPLOAD_CHUNK_BYTES`): nginx reads no byte more than the service accepts.
+    assert.match(block, /client_max_body_size 4m;/u);
     // Every other Highlight route keeps the small cap: nothing else may take a large body.
     const caps = [...code.matchAll(/client_max_body_size\s+(\S+);/gu)].map((match) => match[1]);
-    assert.equal(caps.filter((cap) => cap === '5m').length, 1);
+    assert.equal(caps.filter((cap) => cap === '4m').length, 1);
+    assert.equal(caps.includes('5m'), false, 'the old 5 MiB cap is gone');
     assert.match(code, /location\s+\/api\/v1\/highlights\/\s*\{[^}]*client_max_body_size 256k;/u);
   }
 });

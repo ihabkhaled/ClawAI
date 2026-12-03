@@ -10,7 +10,8 @@ export const HIGHLIGHT_UPLOAD_CONTENT_TYPE = 'application/octet-stream';
 
 /** Every wait of the upload has a ceiling (never an endless poll). */
 export const HIGHLIGHT_UPLOAD_POLL_MS = 1000;
-export const HIGHLIGHT_UPLOAD_POLL_MAX = 600;
+/** The isolated safety check may retry its scanner for up to 20 minutes before it refuses (ADR-259): wait longer. */
+export const HIGHLIGHT_UPLOAD_POLL_MAX = 1500;
 /** The source token is renewed this long before it ends, and never sooner than this from now. */
 export const HIGHLIGHT_UPLOAD_REFRESH_EARLY_MS = 60_000;
 export const HIGHLIGHT_UPLOAD_REFRESH_MIN_MS = 5000;

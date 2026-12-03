@@ -1,4 +1,5 @@
 import { ExternalLink, MoreVertical, Pencil, Trash2 } from 'lucide-react';
+import { useId } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -25,6 +26,8 @@ export function MemoryCard({
   isTogglePending,
 }: MemoryCardProps) {
   const { t } = useTranslation();
+  // Per rendered card, not per memory id: the same memory can be on screen twice (a list and a search result).
+  const contentId = useId();
   const typeLabel = t(MEMORY_TYPE_LABELS[memory.type] ?? memory.type);
   const typeColor =
     MEMORY_TYPE_COLORS[memory.type] ??
@@ -49,6 +52,8 @@ export function MemoryCard({
         </div>
         <div className="flex items-center gap-2">
           <Switch
+            aria-label={t('memory.enabled')}
+            aria-describedby={contentId}
             checked={memory.isEnabled}
             onCheckedChange={() => onToggle(memory.id)}
             disabled={isTogglePending}
@@ -78,6 +83,7 @@ export function MemoryCard({
       </CardHeader>
       <CardContent>
         <div
+          id={contentId}
           className="max-h-72 overflow-y-auto text-sm leading-relaxed"
           data-testid="memory-card-content"
         >

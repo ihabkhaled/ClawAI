@@ -5,11 +5,18 @@ export const HIGHLIGHT_GOOGLE_MAX_RESPONSE_BYTES = 256 * 1024;
 
 export const HIGHLIGHT_CHANNELS_PATH = '/youtube/v3/channels';
 export const HIGHLIGHT_VIDEOS_PATH = '/youtube/v3/videos';
+export const HIGHLIGHT_PLAYLIST_ITEMS_PATH = '/youtube/v3/playlistItems';
 export const HIGHLIGHT_UPLOAD_PATH = '/upload/youtube/v3/videos';
 export const HIGHLIGHT_UPLOAD_PARTS = 'snippet,status,paidProductPlacementDetails';
 export const HIGHLIGHT_VIDEO_STATUS_PARTS = 'status,processingDetails';
 /** videos.list part that names the channel a video belongs to (quota 1). */
 export const HIGHLIGHT_VIDEO_OWNER_PARTS = 'snippet';
+/** channels.list part that names the channel's uploads playlist (quota 1), ADR-260. */
+export const HIGHLIGHT_CHANNEL_UPLOADS_PARTS = 'contentDetails';
+/** playlistItems.list part with the title and the video id of each entry (quota 1). */
+export const HIGHLIGHT_PLAYLIST_ITEM_PARTS = 'snippet';
+/** videos.list part with each video's length and owner (quota 1). */
+export const HIGHLIGHT_VIDEO_LENGTH_PARTS = 'contentDetails,snippet';
 export const HIGHLIGHT_UPLOAD_MIME_TYPE = 'video/mp4';
 export const HIGHLIGHT_SESSION_URL_MAX_CHARS = 4096;
 

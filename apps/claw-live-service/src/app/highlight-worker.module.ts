@@ -8,6 +8,7 @@ import { HighlightEngineModule } from '../modules/highlights/engine/highlight-en
 import { HighlightPolicyModule } from '../modules/highlights/policy/highlight-policy.module';
 import { HighlightRenderModule } from '../modules/highlights/render/highlight-render.module';
 import { HighlightSelectionModule } from '../modules/highlights/selection/highlight-selection.module';
+import { HighlightUploadCheckModule } from '../modules/highlights/upload-check/highlight-upload-check.module';
 import { HighlightWorkerPipelineModule } from '../modules/highlights/worker/highlight-worker-pipeline.module';
 import { AppConfig } from './config/app.config';
 
@@ -31,6 +32,7 @@ import { AppConfig } from './config/app.config';
     HighlightSelectionModule,
     HighlightCopyModule,
     HighlightRenderModule,
+    HighlightUploadCheckModule,
   ],
 })
 export class HighlightWorkerModule {}

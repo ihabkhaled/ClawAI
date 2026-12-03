@@ -51,6 +51,12 @@ export const WORKER_POLL_MS = 2000;
 export const WORKER_DELAYED_AFTER_MS = 20_000;
 /** Consecutive failed playlist polls before the run is FAILED (~60 s). */
 export const WORKER_MAX_POLL_FAILURES = 30;
+/**
+ * How long a run keeps trying while the safety scan (file-service) gives no verdict, in a row: a restart or a deploy of
+ * file-service must not end every run, and a scanner that stays away is not for ever. Not counted toward
+ * WORKER_MAX_POLL_FAILURES (it would end a run in about a minute).
+ */
+export const WORKER_SCAN_UNAVAILABLE_CEILING_MS = 10 * 60_000;
 export const WORKER_TEMP_PREFIX = 'claw-live-run-';
 export const FFMPEG_BINARY = 'ffmpeg';
 export const FFPROBE_BINARY = 'ffprobe';

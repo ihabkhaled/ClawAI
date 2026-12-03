@@ -297,6 +297,17 @@ export default tseslint.config(
       'src/modules/highlights/upload/__tests__/highlight-upload-routes.spec.ts',
       'src/modules/highlights/upload/__tests__/highlight-upload-sweeper.spec.ts',
       'src/modules/highlights/upload/__tests__/highlight-upload-ffmpeg.spec.ts',
+      // ADR-259: the isolated upload check reads the volume read-only (paths are built from a validated id and a
+      // fixed name) and the specs read the module's own source or make files in a temp folder.
+      'src/modules/highlights/upload/__tests__/highlight-upload-files-mode.spec.ts',
+      'src/modules/highlights/upload-check/adapters/highlight-upload-check-files.adapter.ts',
+      'src/modules/highlights/upload-check/clients/highlight-clamd.client.ts',
+      'src/modules/highlights/upload-check/__tests__/highlight-clamd-client.spec.ts',
+      'src/modules/highlights/upload-check/__tests__/highlight-clamd-real.spec.ts',
+      'src/modules/highlights/upload-check/__tests__/highlight-upload-check.spec.ts',
+      'src/modules/highlights/upload-check/__tests__/highlight-upload-check-loop.spec.ts',
+      'src/modules/highlights/upload-check/__tests__/highlight-upload-no-shell.spec.ts',
+      'src/modules/highlights/gateway/__tests__/highlight-worker-upload-grants.spec.ts',
       'src/modules/highlights/delivery/adapters/highlight-clip-volume.adapter.ts',
       'src/modules/highlights/delivery/__tests__/highlight-clip-volume.spec.ts',
       'src/modules/highlights/delivery/__tests__/highlight-media-routes.spec.ts',

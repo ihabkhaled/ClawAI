@@ -144,5 +144,9 @@ Seen live and not changed:
 - A Thread job whose **owner's topic** asked the authors to search a sentence of an attached file searched five of its
   words (`verify orchid quartz lantern delta harbor today`). The rest was cut by nothing: five words is under the
   six-word bound above. Lowering the bound also refuses ordinary fact checks of a file; owner decision.
+  Re-read 2026-12-03 (wave 7, D3): the code (`MODEL_RESEARCH_DICTATED_MIN_WORDS = 6`, `>=` six, in chat-service and
+  thread-generation-service), this ADR, rule 50 and both service guides all say "no run of six words", so five is allowed
+  by the written rule, not a defect. Nothing was changed; `research-workspace.exfiltration.spec.ts` now pins five allowed and
+  six refused, so a change of the bound becomes a visible, deliberate edit. The owner still decides whether it should be five.
 - A model can still repeat a private line and an injected link **in its answer** (gpt-oss did, for an injected
   attachment). Images from other hosts are blocked by the web app's CSP, so nothing loads without a click.

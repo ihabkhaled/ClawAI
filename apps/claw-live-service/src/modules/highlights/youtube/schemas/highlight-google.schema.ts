@@ -69,3 +69,52 @@ export const highlightVideoOwnerListSchema = z.object({
 export const highlightVideoListSchema = z.object({
   items: z.array(highlightVideoSchema).max(50).optional(),
 });
+
+/** channels.list part=contentDetails, read only for the channel's uploads playlist (ADR-260). */
+export const highlightChannelUploadsSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string().max(64),
+        contentDetails: z
+          .object({
+            relatedPlaylists: z.object({ uploads: z.string().max(64).optional() }).optional(),
+          })
+          .optional(),
+      }),
+    )
+    .max(50)
+    .optional(),
+});
+
+/** playlistItems.list part=snippet: the title and the video id of each entry, and the next page. */
+export const highlightPlaylistItemsSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        snippet: z
+          .object({
+            title: z.string().max(1000).optional(),
+            resourceId: z.object({ videoId: z.string().regex(HIGHLIGHT_VIDEO_ID_PATTERN) }),
+          })
+          .optional(),
+      }),
+    )
+    .max(50)
+    .optional(),
+  nextPageToken: z.string().max(256).optional(),
+});
+
+/** videos.list part=contentDetails,snippet: each video's length and the channel it belongs to. */
+export const highlightVideoLengthListSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string().regex(HIGHLIGHT_VIDEO_ID_PATTERN),
+        snippet: z.object({ channelId: z.string().max(64).optional() }).optional(),
+        contentDetails: z.object({ duration: z.string().max(64).optional() }).optional(),
+      }),
+    )
+    .max(50)
+    .optional(),
+});

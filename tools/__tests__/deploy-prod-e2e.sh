@@ -97,8 +97,24 @@ cat >"$STUB_BIN/docker" <<'STUB'
 printf '%s\n' "$*" >>"$CLAW_STUB_LOG"
 case "${1:-}" in
   version) exit 0 ;;
-  inspect) printf '%s\n' "${CLAW_STUB_HEALTH:-healthy}"; exit 0 ;;
-  exec) exit 0 ;;
+  inspect)
+    # CLAW_STUB_UNHEALTHY_CID=<id>: only the container whose id contains it is unhealthy (a service's id is
+    # `cid-<service>`), so one sidecar can fail while the rest are healthy.
+    if [ -n "${CLAW_STUB_UNHEALTHY_CID:-}" ] && [[ "$*" == *"${CLAW_STUB_UNHEALTHY_CID}"* ]]; then
+      printf 'unhealthy\n'
+    else
+      printf '%s\n' "${CLAW_STUB_HEALTH:-healthy}"
+    fi
+    exit 0
+    ;;
+  exec)
+    # The scanner's signature-age check (`find ... daily.c* -mtime -2`) prints the fresh file it found; nothing
+    # printed means stale. CLAW_STUB_SIGS_STALE=1 stands in for a scanner whose signatures stopped updating.
+    if [[ "$*" == *" find "* ]] && [ "${CLAW_STUB_SIGS_STALE:-0}" != "1" ]; then
+      printf '/var/lib/clamav/daily.cld\n'
+    fi
+    exit 0
+    ;;
   compose)
     shift
     while [ $# -gt 0 ]; do
@@ -166,7 +182,7 @@ git -C "$SRC" config commit.gpgsign false
 
 mkdir -p "$SRC/docker" "$SRC/scripts" "$SRC/.ai/manifests" "$SRC/apps/claw-payment-service/src" \
   "$SRC/apps/claw-frontend/src" "$SRC/packages/shared-auth/src" "$SRC/docs" "$SRC/infra/nginx" \
-  "$SRC/infra/vector"
+  "$SRC/infra/vector" "$SRC/infra/clamav" "$SRC/apps/claw-live-service/src" "$SRC/apps/claw-file-service/src"
 
 cp "$REPO_ROOT/docker/docker-compose.prod.services.yml" "$SRC/docker/"
 cp "$REPO_ROOT/.ai/manifests/workspace-dependency-graph.json" "$SRC/.ai/manifests/"
@@ -181,6 +197,9 @@ printf 'v1\n' >"$SRC/packages/shared-auth/src/index.ts"
 printf 'v1\n' >"$SRC/docs/notes.md"
 printf 'v1\n' >"$SRC/infra/nginx/locations.conf"
 printf 'v1\n' >"$SRC/infra/vector/vector.yaml"
+printf 'v1\n' >"$SRC/infra/clamav/clamd.conf"
+printf 'v1\n' >"$SRC/apps/claw-live-service/src/main.ts"
+printf 'v1\n' >"$SRC/apps/claw-file-service/src/main.ts"
 
 git -C "$SRC" add -A >/dev/null
 git -C "$SRC" commit --quiet --no-verify -m "base" >/dev/null
@@ -373,6 +392,181 @@ done
 assert_equals "the profile-on deployment is recorded" "$(deployed_sha)" "$SHA_PROFILE_ON"
 # Back to the default for every later scenario.
 sed -i '/^CLAW_SCRAPER_PROFILES=/d' "$PROD/.env"
+
+# ─── The Highlight upload scanner is healthy BEFORE the worker is recreated ──
+# highlight-clamav (ADR-259) is an image-only service. Image-only services used to be created AFTER every
+# application container, and `up --no-deps` never waits for a depends_on, so on the first release the worker
+# started with no scanner (an upload would wait, retry and be refused, never accepted unscanned, but the user saw
+# a stuck check) and a scanner that failed to start was only noticed at the very end. The deployer now brings it
+# up and waits for it (bounded by CLAW_DEPLOY_HEALTH_TIMEOUT) first; a scanner that does not come up fails the
+# deployment before any application container is touched.
+up_line_number() {
+  grep -n " up -d .*$1" "$CLAW_STUB_LOG" | head -1 | cut -d: -f1
+}
+up_line_count() {
+  grep -c " up -d .*$1" "$CLAW_STUB_LOG" || true
+}
+
+# Only the scanner's configuration changed: it alone is recreated, once, and no application container moves.
+SHA_SCANNER="$(commit_change infra/clamav/clamd.conf 'scanner config')"
+reset_docker_log
+out="$(deploy "$SHA_SCANNER")"
+assert_contains "a scanner-config-only deployment succeeds" "$out" "Deployment successful"
+assert_contains "the plan names the scanner as image-only" "$out" "highlight-clamav (image only)"
+assert_equals "the scanner is recreated exactly once" "$(up_line_count highlight-clamav)" "1"
+assert_contains "the scanner is force-recreated (a directory mount, never a restart)" "$(grep -m1 ' up -d .*highlight-clamav' "$CLAW_STUB_LOG")" "--force-recreate"
+assert_equals "no application container moves for a scanner-only change" "$(grep -c ' up -d .*\(live-service\|highlight-worker\)' "$CLAW_STUB_LOG" || true)" "0"
+assert_contains "the scanner is waited for until healthy" "$out" "highlight-clamav -> healthy"
+assert_equals "the scanner-only deployment is recorded" "$(deployed_sha)" "$SHA_SCANNER"
+
+# Only application code changed: the worker is recreated, so the scanner is first made sure of (created if it is
+# missing, left alone if it runs: no recreate) and is healthy before the worker is touched.
+SHA_LIVE="$(commit_change apps/claw-live-service/src/main.ts 'live-service code')"
+reset_docker_log
+out="$(deploy "$SHA_LIVE")"
+assert_contains "a worker-only deployment succeeds" "$out" "Deployment successful"
+assert_contains "the plan recreates the worker" "$out" "- highlight-worker"
+scanner_line="$(up_line_number highlight-clamav)"
+worker_line="$(up_line_number highlight-worker)"
+assert_contains "the scanner is ensured although its own files did not change" "$(sed -n "${scanner_line:-0}p" "$CLAW_STUB_LOG")" "highlight-clamav"
+assert_contains "an ensured scanner is never recreated" "$(sed -n "${scanner_line:-0}p" "$CLAW_STUB_LOG")" "--no-recreate"
+assert_not_contains "an ensured scanner is never force-recreated" "$(sed -n "${scanner_line:-0}p" "$CLAW_STUB_LOG")" "--force-recreate"
+if [ -n "$scanner_line" ] && [ -n "$worker_line" ] && [ "$scanner_line" -lt "$worker_line" ]; then
+  ok "the scanner is brought up before the worker"
+else
+  bad "the scanner is brought up before the worker" "scanner line: ${scanner_line:-none}, worker line: ${worker_line:-none}"
+fi
+assert_contains "the scanner is waited for before the worker is recreated" "$out" "highlight-clamav -> healthy"
+assert_equals "the worker-only deployment is recorded" "$(deployed_sha)" "$SHA_LIVE"
+
+# A broad release (the first one that declares the scanner is this shape): the scanner is recreated ONCE, first.
+printf 'scanner config, broad\n' >>"$SRC/infra/clamav/clamd.conf"
+printf '# rehearsal broad-impact touch 3\n' >>"$SRC/docker/docker-compose.prod.services.yml"
+git -C "$SRC" add -A >/dev/null
+git -C "$SRC" commit --quiet --no-verify -m 'broad-impact compose edit plus scanner config' >/dev/null
+git -C "$SRC" push --quiet origin HEAD:refs/heads/main >/dev/null 2>&1
+SHA_BROAD_SCANNER="$(git -C "$SRC" rev-parse HEAD)"
+reset_docker_log
+out="$(deploy "$SHA_BROAD_SCANNER")"
+assert_contains "a broad deployment that carries the scanner succeeds" "$out" "Deployment successful"
+assert_equals "a broad deployment recreates the scanner exactly once" "$(up_line_count highlight-clamav)" "1"
+assert_contains "a broad deployment force-recreates the scanner" "$(grep -m1 ' up -d .*highlight-clamav' "$CLAW_STUB_LOG")" "--force-recreate"
+scanner_line="$(up_line_number highlight-clamav)"
+worker_line="$(up_line_number highlight-worker)"
+if [ -n "$scanner_line" ] && [ -n "$worker_line" ] && [ "$scanner_line" -lt "$worker_line" ]; then
+  ok "a broad deployment brings the scanner up before the worker"
+else
+  bad "a broad deployment brings the scanner up before the worker" "scanner line: ${scanner_line:-none}, worker line: ${worker_line:-none}"
+fi
+assert_contains "a broad deployment still recreates the other image-only containers" "$(grep -m1 ' up -d .*log-shipper' "$CLAW_STUB_LOG")" "--force-recreate"
+assert_not_contains "the other image-only containers are not given the scanner's line" "$(grep -m1 ' up -d .*log-shipper' "$CLAW_STUB_LOG")" "highlight-clamav"
+assert_equals "the broad scanner deployment is recorded" "$(deployed_sha)" "$SHA_BROAD_SCANNER"
+
+# A scanner that does not become healthy fails the deployment BEFORE any application container is recreated, and
+# the recorded SHA stays where it was.
+printf 'scanner config, broken\n' >>"$SRC/infra/clamav/clamd.conf"
+printf '# rehearsal broad-impact touch 4\n' >>"$SRC/docker/docker-compose.prod.services.yml"
+git -C "$SRC" add -A >/dev/null
+git -C "$SRC" commit --quiet --no-verify -m 'broad-impact compose edit plus a scanner that will not start' >/dev/null
+git -C "$SRC" push --quiet origin HEAD:refs/heads/main >/dev/null 2>&1
+SHA_SCANNER_BROKEN="$(git -C "$SRC" rev-parse HEAD)"
+reset_docker_log
+out="$(CLAW_STUB_UNHEALTHY_CID=cid-highlight-clamav deploy "$SHA_SCANNER_BROKEN")"
+assert_contains "an unhealthy scanner is named" "$out" "highlight-clamav -> unhealthy"
+assert_contains "an unhealthy scanner fails the deployment with a clear message" "$out" "the upload scanner (highlight-clamav) did not become healthy"
+assert_contains "the failure says nothing was recreated" "$out" "No application container was recreated"
+assert_contains "the failure dumps the scanner's logs" "$out" "last 200 log lines: highlight-clamav"
+assert_equals "no application container is recreated after a failed scanner" "$(grep -c ' up -d .*\(live-service\|highlight-worker\)' "$CLAW_STUB_LOG" || true)" "0"
+assert_equals "an unhealthy scanner does not record the SHA" "$(deployed_sha)" "$SHA_BROAD_SCANNER"
+assert_contains "an unhealthy scanner records failed status" "$(cat "$PROD/.deploy/status.json")" '"state":"failed"'
+
+# ─── file-service is healthy ALONE before its callers are recreated (ADR-262) ─
+# live-service, plugin-service and workspace-service call file-service's scan route, and file-service refuses to boot
+# in production with scanning off. They are single-replica services recreated together in ONE `compose up --no-deps`,
+# which never waits for a depends_on: a file-service that failed to boot used to be noticed only at the final health
+# wait, with the callers already recreated and answering 503 to every upload. The deployer now recreates file-service
+# alone and waits for it first; a failure dies with no caller touched.
+commit_two() {
+  mkdir -p "$(dirname "$SRC/$1")" "$(dirname "$SRC/$2")"
+  printf '%s\n' "$3" >>"$SRC/$1"
+  printf '%s\n' "$3" >>"$SRC/$2"
+  git -C "$SRC" add -A >/dev/null
+  git -C "$SRC" commit --quiet --no-verify -m "$3" >/dev/null
+  git -C "$SRC" push --quiet origin HEAD:refs/heads/main >/dev/null 2>&1
+  git -C "$SRC" rev-parse HEAD
+}
+first_line_after() {
+  # first_line_after <pattern> <line number>: the first log line matching the pattern after that line.
+  grep -n "$1" "$CLAW_STUB_LOG" | cut -d: -f1 | awk -v after="$2" '$1 > after { print; exit }'
+}
+
+printf '%s\n' "$SHA_SCANNER_BROKEN" >"$PROD/.deploy/deployed-sha"
+SHA_FS_LIVE="$(commit_two apps/claw-file-service/src/main.ts apps/claw-live-service/src/main.ts 'file-service and live-service code')"
+reset_docker_log
+out="$(deploy "$SHA_FS_LIVE")"
+assert_contains "a file-service plus live-service deployment succeeds" "$out" "Deployment successful"
+assert_contains "the plan recreates file-service" "$out" "- file-service"
+assert_equals "file-service is recreated exactly once" "$(up_line_count file-service)" "1"
+fs_line="$(up_line_number file-service)"
+live_line="$(up_line_number live-service)"
+assert_equals "file-service is recreated ALONE (its own compose line)" "$(sed -n "${fs_line:-0}p" "$CLAW_STUB_LOG" | grep -c 'live-service\|plugin-service\|workspace-service\|highlight-worker' || true)" "0"
+if [ -n "$fs_line" ] && [ -n "$live_line" ] && [ "$fs_line" -lt "$live_line" ]; then
+  ok "file-service is recreated before live-service"
+else
+  bad "file-service is recreated before live-service" "file-service line: ${fs_line:-none}, live-service line: ${live_line:-none}"
+fi
+health_line="$(first_line_after 'inspect.*cid-file-service' "${fs_line:-0}")"
+if [ -n "$health_line" ] && [ -n "$live_line" ] && [ "$health_line" -lt "$live_line" ]; then
+  ok "file-service is inspected for health BEFORE live-service is recreated"
+else
+  bad "file-service is inspected for health BEFORE live-service is recreated" "health line: ${health_line:-none}, live-service line: ${live_line:-none}"
+fi
+assert_contains "the deployment says file-service goes first" "$out" "file-service first"
+assert_contains "file-service is waited for until healthy" "$out" "file-service -> healthy"
+assert_equals "the file-service deployment is recorded" "$(deployed_sha)" "$SHA_FS_LIVE"
+
+# file-service does not turn healthy: the deployment dies before ANY caller is recreated, the SHA stays, status is failed.
+SHA_FS_BROKEN="$(commit_two apps/claw-file-service/src/main.ts apps/claw-live-service/src/main.ts 'file-service that will not start')"
+reset_docker_log
+out="$(CLAW_STUB_UNHEALTHY_CID=cid-file-service deploy "$SHA_FS_BROKEN")"
+assert_contains "an unhealthy file-service is named" "$out" "file-service -> unhealthy"
+assert_contains "an unhealthy file-service fails the deployment with a clear message" "$out" "file-service did not become healthy"
+assert_contains "the failure says no caller was recreated" "$out" "No caller was recreated"
+assert_contains "the failure dumps file-service's logs" "$out" "last 200 log lines: file-service"
+assert_equals "no caller is recreated after a failed file-service" "$(grep -c ' up -d .*\(live-service\|plugin-service\|workspace-service\|highlight-worker\)' "$CLAW_STUB_LOG" || true)" "0"
+assert_equals "an unhealthy file-service does not record the SHA" "$(deployed_sha)" "$SHA_FS_LIVE"
+assert_contains "an unhealthy file-service records failed status" "$(cat "$PROD/.deploy/status.json")" '"state":"failed"'
+assert_contains "an unhealthy file-service keeps the bounded failure code" "$(cat "$PROD/.deploy/status.json")" '"failureCode":"DEPLOYMENT_FAILED"'
+
+# file-service alone changed: it is recreated and waited for; no caller moves.
+printf '%s\n' "$SHA_FS_BROKEN" >"$PROD/.deploy/deployed-sha"
+SHA_FS_ONLY="$(commit_change apps/claw-file-service/src/main.ts 'file-service code only')"
+reset_docker_log
+out="$(deploy "$SHA_FS_ONLY")"
+assert_contains "a file-service-only deployment succeeds" "$out" "Deployment successful"
+assert_equals "file-service alone is recreated once" "$(up_line_count file-service)" "1"
+assert_equals "no caller moves for a file-service-only change" "$(grep -c ' up -d .*\(live-service\|plugin-service\|workspace-service\|highlight-worker\)' "$CLAW_STUB_LOG" || true)" "0"
+assert_equals "the file-service-only deployment is recorded" "$(deployed_sha)" "$SHA_FS_ONLY"
+
+# file-service is NOT in the plan: nothing changes (no extra step, no file-service line).
+SHA_LIVE_ONLY="$(commit_change apps/claw-live-service/src/main.ts 'live-service code, file-service untouched')"
+reset_docker_log
+out="$(deploy "$SHA_LIVE_ONLY")"
+assert_contains "a live-service-only deployment succeeds" "$out" "Deployment successful"
+assert_equals "file-service is not touched when it is not in the plan" "$(up_line_count file-service)" "0"
+assert_not_contains "no file-service step when it is not in the plan" "$out" "file-service first"
+assert_equals "the live-service-only deployment is recorded" "$(deployed_sha)" "$SHA_LIVE_ONLY"
+
+# ─── Stale scanner signatures warn, never fail ───────────────────────────────
+# Nothing alerts on a scanner whose signatures stopped updating (the status page and claw_service_up know only
+# file-service's clamd), so a release that touches the worker or the scanner reads the age of daily.c* and warns.
+assert_not_contains "fresh signatures print no warning" "$out" "signatures are older than 2 days"
+SHA_LIVE_STALE="$(commit_change apps/claw-live-service/src/main.ts 'live-service code, stale signatures')"
+reset_docker_log
+out="$(CLAW_STUB_SIGS_STALE=1 deploy "$SHA_LIVE_STALE")"
+assert_contains "stale signatures only warn: the deployment succeeds" "$out" "Deployment successful"
+assert_contains "stale signatures print the warning" "$out" "WARNING: the upload scanner's signatures are older than 2 days"
+assert_equals "stale signatures do not block recording the SHA" "$(deployed_sha)" "$SHA_LIVE_STALE"
 
 # ─── No-op (docs only) ───────────────────────────────────────────────────────
 # Deploy the docs commit on top of the payment commit by rewinding state.

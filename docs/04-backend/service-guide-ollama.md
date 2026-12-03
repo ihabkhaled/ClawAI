@@ -198,3 +198,20 @@ The discovery manager no longer uses one global pattern with lazy groups for the
 tag's size. `scanLibraryItems`, `findParameterSizeInTag`, `hyphenateLetterNumberRuns` and `trimTrailingSlashes` give the same
 answers in a single pass, so a hostile or huge page cannot hold the service for seconds. What was replaced, the measured
 before/after and the rule for new scans are in the service's `CLAUDE.md` ("Scraped pages and tags are read in one pass").
+
+## ComfyUI weights are pinned and verified (ADR-261, 2026-12-03)
+
+Image-generation catalog entries (runtime `COMFYUI`) are not pulled through Ollama. `ComfyUIRuntimeAdapter` downloads each
+`.safetensors` file from Hugging Face into the shared `comfyui-models-data` volume. Each registry entry in
+`comfyui-downloads.constants.ts` is pinned to a commit revision and carries the file's `sha256` and `sizeBytes`; the download is
+streamed through SHA-256, refused and deleted on a mismatch, size-capped, and its redirects (Hugging Face answers with a 302 to
+its CDN, `us.aws.cdn.hf.co` on 2026-12-03) are followed by hand, at most 5 hops, each `https` on a Hugging Face host and each
+through `pinnedFetch`. An entry with no verified hash is refused before any request. Ollama model pulls are verified by the
+Ollama daemon itself. Rules, how to take a hash and the spec names are in the service's `CLAUDE.md`; the decision is
+[ADR-261](../13-adr/adr-261-comfyui-weights-are-pinned-to-a-commit-and-verified-by-sha256.md).
+
+Concurrency, "already present" and disk (review RV-W, ADR-261 addendum): one download per target file (a second pull of the
+same file joins the first; the temp file is `<file>.<uuid>.partial` and its size on disk is checked before the rename); a file
+counts as installed only at the exact pinned size, otherwise it is downloaded again through the verified path; a download needs
+its size plus 1 GiB free (`InsufficientDiskSpaceException`, 507) and stale `<file>.*.partial` files older than a day are deleted
+at pull start. The in-flight guards are in memory: the service runs one replica.

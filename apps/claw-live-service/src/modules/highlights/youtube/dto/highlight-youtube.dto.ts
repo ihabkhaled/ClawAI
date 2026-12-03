@@ -8,6 +8,7 @@ import {
   HIGHLIGHT_CONSENT_VERSION_MAX_CHARS,
   HIGHLIGHT_OAUTH_CODE_MAX_CHARS,
   HIGHLIGHT_OAUTH_STATE_PATTERN,
+  HIGHLIGHT_PAGE_TOKEN_PATTERN,
   HIGHLIGHT_PRINTABLE_TOKEN_PATTERN,
   HIGHLIGHT_REDIRECT_URI_MAX_CHARS,
 } from '../constants/highlight-youtube.constants';
@@ -62,4 +63,10 @@ export const highlightYoutubeAppBodySchema = z.strictObject({
   // Optional: the server has one address. A different one is refused.
   redirectUri: z.string().min(1).max(HIGHLIGHT_REDIRECT_URI_MAX_CHARS).optional(),
   enabled: z.boolean(),
+});
+
+/** `GET /highlights/youtube/videos`: both optional; the cursor is Google's own page token. */
+export const highlightOwnVideosQuerySchema = z.strictObject({
+  accountId: highlightPathIdSchema.optional(),
+  cursor: z.string().regex(HIGHLIGHT_PAGE_TOKEN_PATTERN).optional(),
 });

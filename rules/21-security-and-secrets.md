@@ -26,6 +26,8 @@ frontend, and `infra/`.
 5. **File uploads run the 4-check pipeline** (`FileSecurityManager`): ClamAV scan,
    magic-byte MIME validation, filename/extension validation, ZIP-bomb detection.
    Failed checks → HTTP 422 with reason codes; ClamAV down → fail-safe reject.
+   This is not limited to the upload route: every byte a user hands us is cleared the
+   same way before it is used ([rules/73](73-every-byte-a-user-hands-us-is-scanned-before-use.md)).
 6. **Rate limiting + Helmet on every service** (`@nestjs/throttler`, configurable
    `THROTTLE_TTL/LIMIT`); SSE endpoints `@SkipThrottle()` (long-lived).
 7. **TLS end-to-end in local/prod** via mkcert — browser → nginx → services all
@@ -60,7 +62,7 @@ admin screen) goes through `@claw/shared-utilities` `pinned-egress/`
 - A new `fetch`, axios or `http.request` call to a URL the platform did not choose that bypasses `pinned-egress/`.
 - Returning `encryptedConfig`, `passwordHash`, `refreshToken`, or tokens in an API response.
 - Storing a plaintext credential, or logging a decrypted secret.
-- Skipping the upload security pipeline for "trusted" files.
+- Skipping the upload security pipeline for "trusted" files, or taking user bytes on a route the rule 73 guard does not list.
 - Adding a new service without its `install-tls` SAN entry (breaks inter-service TLS).
 
 ## Correct pattern

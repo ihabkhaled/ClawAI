@@ -164,8 +164,9 @@ describe('a lookup that fails', () => {
 
     const answer = await world.publish(ALICE, clipId, ACCOUNT);
 
-    expect(answer.body['errorCode']).toBe('HIGHLIGHT_YOUTUBE_UPLOADS_DISABLED');
+    expect(answer.body['errorCode']).toBe('HIGHLIGHT_YOUTUBE_OWNERSHIP_UNVERIFIED');
     expect(answer.body['errorCode']).not.toBe('HIGHLIGHT_YOUTUBE_SOURCE_NOT_OWNED');
+    expect(answer.body['errorCode']).not.toBe('HIGHLIGHT_YOUTUBE_UPLOADS_DISABLED');
     expect(publications()).toHaveLength(0);
     expect(job()['sourceChannelId']).toBeUndefined();
   });
@@ -188,6 +189,32 @@ describe('a lookup that fails', () => {
 
     expect(publications()).toHaveLength(0);
     expect(answer.status).not.toBe(201);
+    expect(answer.body['errorCode']).toBe('HIGHLIGHT_YOUTUBE_OWNERSHIP_UNVERIFIED');
+  });
+
+  it('says the same when the quota of the project is used up', async () => {
+    pointAt(OWN_VIDEO);
+    world.google.fault('videos', { status: 403, reason: 'quotaExceeded' });
+
+    const answer = await world.publish(ALICE, clipId, ACCOUNT);
+
+    expect(answer.body['errorCode']).toBe('HIGHLIGHT_YOUTUBE_OWNERSHIP_UNVERIFIED');
+    expect(publications()).toHaveLength(0);
+  });
+
+  it('says it for a retry of a failed upload too', async () => {
+    await world.publish(ALICE, clipId, ACCOUNT);
+    Object.assign(world.db.highlightPublication.rows[0]!, { status: 'FAILED', activeKey: null });
+    pointAt(OWN_VIDEO);
+    world.google.fault('videos', { status: 500 });
+
+    const answer = await world.call(
+      'POST',
+      `/highlights/publications/${String(world.db.highlightPublication.rows[0]!['id'])}/retry`,
+      { user: ALICE, body: {} },
+    );
+
+    expect(answer.body['errorCode']).toBe('HIGHLIGHT_YOUTUBE_OWNERSHIP_UNVERIFIED');
   });
 });
 
@@ -202,7 +229,7 @@ describe('a source that is not a YouTube link', () => {
 });
 
 describe('the finished job view and the other availability questions', () => {
-  it('offers the upload for a YouTube-link job when a channel is connected', async () => {
+  it('offers the upload for a YouTube-link job or link of the own video when a channel is connected', async () => {
     await expect(
       world.port.availability({ userId: ALICE, sourcePlatform: 'YOUTUBE' as never, ownJob: true }),
     ).resolves.toBe('AVAILABLE');
@@ -222,7 +249,7 @@ describe('the finished job view and the other availability questions', () => {
     ).resolves.toBe('SOURCE_IS_YOUTUBE');
   });
 
-  it('keeps the link check and the wizard on SOURCE_IS_YOUTUBE', async () => {
+  it('answers SOURCE_IS_YOUTUBE to a caller that does not say it is about the own video', async () => {
     await expect(
       world.port.availability({ userId: ALICE, sourcePlatform: 'YOUTUBE' as never }),
     ).resolves.toBe('SOURCE_IS_YOUTUBE');
@@ -291,6 +318,9 @@ describe('checked again before sending', () => {
     await world.tick();
 
     expect(publications()[0]?.['status']).not.toBe('FAILED');
+    expect(publications()[0]?.['errorCode'] ?? null).not.toBe(
+      'HIGHLIGHT_YOUTUBE_OWNERSHIP_UNVERIFIED',
+    );
     expect(world.google.calls('init')).toHaveLength(0);
   });
 });
@@ -305,20 +335,59 @@ describe('auto-upload of an owned YouTube-link job', () => {
 
     await expect(world.port.enqueueForJob(jobId)).resolves.toBe(2);
     expect(job()['sourceChannelId']).toBe(CHANNEL);
+    expect(job()['autoUploadNote'] ?? null).toBeNull();
   });
 
-  it('queues nothing for someone else video', async () => {
+  it('queues nothing for someone else video and keeps the reason on the job (ADR-260)', async () => {
     pointAt(OTHER_VIDEO);
 
     await expect(world.port.enqueueForJob(jobId)).resolves.toBe(0);
     expect(publications()).toHaveLength(0);
+    expect(job()['autoUploadNote']).toBe('HIGHLIGHT_YOUTUBE_SOURCE_NOT_OWNED');
+  });
+
+  it('keeps the reason when the delivery runs again, and still queues nothing', async () => {
+    pointAt(OTHER_VIDEO);
+
+    await world.port.enqueueForJob(jobId);
+    await expect(world.port.enqueueForJob(jobId)).resolves.toBe(0);
+
+    expect(job()['autoUploadNote']).toBe('HIGHLIGHT_YOUTUBE_SOURCE_NOT_OWNED');
+    expect(publications()).toHaveLength(0);
+  });
+
+  it('treats a video YouTube does not list for the channel as a no', async () => {
+    pointAt(MISSING_VIDEO);
+
+    await expect(world.port.enqueueForJob(jobId)).resolves.toBe(0);
+    expect(job()['autoUploadNote']).toBe('HIGHLIGHT_YOUTUBE_SOURCE_NOT_OWNED');
+  });
+
+  it('writes no note for a job that did not ask for auto-upload, nor for a source that is not YouTube', async () => {
+    Object.assign(job(), { autoUpload: false });
+    pointAt(OTHER_VIDEO);
+    await world.port.enqueueForJob(jobId);
+    expect(job()['autoUploadNote'] ?? null).toBeNull();
+
+    Object.assign(job(), {
+      autoUpload: true,
+      platform: 'TWITCH',
+      watchUrl: 'https://www.twitch.tv/videos/1',
+      sourceUrl: 'https://www.twitch.tv/videos/1',
+    });
+    await world.port.enqueueForJob(jobId);
+    expect(job()['autoUploadNote'] ?? null).toBeNull();
   });
 
   it('tries again later when the check cannot be made', async () => {
     pointAt(OWN_VIDEO);
     world.google.fault('videos', { status: 500 });
 
-    await expect(world.port.enqueueForJob(jobId)).rejects.toBeDefined();
+    await expect(world.port.enqueueForJob(jobId)).rejects.toMatchObject({
+      code: 'HIGHLIGHT_YOUTUBE_OWNERSHIP_UNVERIFIED',
+    });
     expect(publications()).toHaveLength(0);
+    // Not a "no": nothing is said about the video, the delivery tries again.
+    expect(job()['autoUploadNote'] ?? null).toBeNull();
   });
 });

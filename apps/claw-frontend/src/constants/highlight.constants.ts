@@ -1,4 +1,8 @@
-import { HighlightJobStatus, HighlightPublicationStatus } from '@claw/shared-types';
+import {
+  HighlightErrorCode,
+  HighlightJobStatus,
+  HighlightPublicationStatus,
+} from '@claw/shared-types';
 
 import { HighlightWalletScope } from '@/enums/highlight.enum';
 
@@ -40,6 +44,8 @@ export const HIGHLIGHT_API = {
   PUBLICATION_VISIBILITY: (id: string): string =>
     `/highlights/publications/${encodeURIComponent(id)}/visibility`,
   YOUTUBE_ACCOUNTS: '/highlights/youtube/accounts',
+  /** The connected channel's own uploads, one page at a time (ADR-260). */
+  YOUTUBE_VIDEOS: '/highlights/youtube/videos',
   YOUTUBE_ACCOUNT: (id: string): string => `/highlights/youtube/accounts/${encodeURIComponent(id)}`,
   YOUTUBE_OAUTH_START: '/highlights/youtube/oauth/start',
   YOUTUBE_OAUTH_COMPLETE: '/highlights/youtube/oauth/complete',
@@ -170,3 +176,12 @@ export const HIGHLIGHT_WALLET_KEYS: Readonly<
     unknown: 'highlights.job.walletUnknown',
   },
 };
+
+/**
+ * A failure of the picker's list that is about the channel itself is said with the usual sentence
+ * (connect again); any other failure is "your videos could not be loaded" (ADR-260).
+ */
+export const HIGHLIGHT_PICKER_CHANNEL_ERROR_CODES: ReadonlySet<string> = new Set([
+  HighlightErrorCode.HIGHLIGHT_YOUTUBE_REAUTH_REQUIRED,
+  HighlightErrorCode.HIGHLIGHT_YOUTUBE_ACCOUNT_NOT_FOUND,
+]);

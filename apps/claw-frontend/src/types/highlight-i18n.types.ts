@@ -332,6 +332,15 @@ export type HighlightsLocaleTranslation = {
     adminSetup: string;
     downloadScopeGranted: string;
     noAccounts: string;
+    /** "Pick one of my YouTube videos" on step 1 of the new-job wizard (ADR-260). */
+    pickerOpen: string;
+    pickerTitle: string;
+    pickerLoading: string;
+    pickerEmpty: string;
+    pickerError: string;
+    pickerMore: string;
+    pickerStudio: string;
+    pickerStudioHint: string;
     callbackTitle: string;
     callbackWorking: string;
     callbackConnected: string;
@@ -356,6 +365,9 @@ export type HighlightsLocaleTranslation = {
     notMeasured: string;
     youtubeInserts: string;
     providerCost: string;
+    tabOverview: string;
+    tabJobs: string;
+    pageNumber: string;
     jobsTitle: string;
     jobsEmpty: string;
     columnUser: string;

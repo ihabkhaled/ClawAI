@@ -5,12 +5,16 @@ import {
   Injectable,
   NotFoundException,
   PayloadTooLargeException,
+  ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 
 import { LiveErrorCode } from '../../../common/enums/live-error-code.enum';
 import { LiveCapability } from '../../../generated/prisma';
 import { LiveAccessService } from '../../access/services/live-access.service';
+import { LiveScanRefusalReason } from '../../file-scan/enums/live-scan-refusal-reason.enum';
+import { LiveScanRefusalError } from '../../file-scan/errors/live-scan-refusal.error';
+import { LiveMediaGuardService } from '../../file-scan/services/live-media-guard.service';
 import {
   LIVE_CAPTURE_ACCEPTING_STATES,
   LIVE_CAPTURE_HEARTBEAT_FRESH_MS,
@@ -25,7 +29,10 @@ import { parseCaptureWav, parseChunkStartAt } from '../utilities/live-capture-wa
  * Browser capture: accepts one tab-audio WAV chunk from the viewer's own browser and queues
  * it for the run's worker. Checks, in order: owner (404), session open (409), source is
  * BROWSER_CAPTURE (422), this session owns the run's audio (409), the owner may still use Live
- * (403, or 503 after five minutes without an answer), rate (429), WAV (422), chunk time (422). Media time = X-Chunk-Start-At, end = start + WAV duration.
+ * (403, or 503 after five minutes without an answer), rate (429), WAV (422), chunk time (422), then the safety
+ * scan through file-service (one call a chunk, at most 400 KB; owner order 2026-12-03): an infected or refused chunk
+ * is 422, a scan with no verdict is 503, and in neither case is anything queued. Media time = X-Chunk-Start-At,
+ * end = start + WAV duration.
  */
 @Injectable()
 export class LiveCaptureService {
@@ -33,6 +40,7 @@ export class LiveCaptureService {
     private readonly targets: LiveCaptureRepository,
     private readonly capture: LiveCaptureManager,
     private readonly access: LiveAccessService,
+    private readonly guard: LiveMediaGuardService,
   ) {}
 
   async ingest(
@@ -69,8 +77,29 @@ export class LiveCaptureService {
     if (startAt === null) {
       throw this.unprocessable(LiveErrorCode.LIVE_CAPTURE_CHUNK_TIME_INVALID, 'Invalid chunk time');
     }
+    await this.assertClean(wav);
     await this.capture.enqueue(runId, { wav, startAt, endAt: startAt + durationMs });
     return { accepted: true };
+  }
+
+  /**
+   * The bytes are scanned BEFORE they are queued, after every cheap check (so a chunk that is not a WAV, a stranger
+   * or a session that is not analysing never costs a scan). A refused chunk is told only "invalid audio": no
+   * signature, no reason. No verdict is a 503 with a host-free message, never a pass.
+   */
+  private async assertClean(wav: Buffer): Promise<void> {
+    try {
+      await this.guard.assertWav(wav);
+    } catch (error: unknown) {
+      if (!(error instanceof LiveScanRefusalError)) throw error;
+      if (error.reason === LiveScanRefusalReason.UNAVAILABLE) {
+        throw new ServiceUnavailableException({
+          message: 'The audio chunk could not be checked right now',
+          errorCode: LiveErrorCode.LIVE_CAPTURE_SCAN_UNAVAILABLE,
+        });
+      }
+      throw this.unprocessable(LiveErrorCode.LIVE_CAPTURE_AUDIO_INVALID, 'Invalid audio chunk');
+    }
   }
 
   /** State, capability and capture ownership; returns the run id the chunk goes to. */

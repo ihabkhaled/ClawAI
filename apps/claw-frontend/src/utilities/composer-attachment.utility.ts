@@ -12,6 +12,7 @@ import {
   COMPOSER_ATTACHMENT_UPLOAD_FAILED_KEY,
   COMPOSER_CANCELLABLE_MIME_PREFIX,
 } from '@/constants/composer-attachment.constants';
+import { FILE_UPLOAD_REFUSAL_KEYS } from '@/constants/file-upload-error.constants';
 import { ComposerAttachmentState } from '@/enums/composer-attachment-state.enum';
 import { FileIngestionStatus } from '@/enums/file-ingestion-status.enum';
 import { ApiClientError } from '@/services/shared/api-client';
@@ -23,6 +24,7 @@ import type {
 } from '@/types/composer-attachment.types';
 import type { TranslateFunction } from '@/types/i18n.types';
 import { extractionErrorDetailKey } from '@/utilities/extraction-error.utility';
+import { fileUploadErrorKey } from '@/utilities/file-upload-error.utility';
 
 /**
  * Where each composer attachment is, as one ordered list of chips.
@@ -108,11 +110,17 @@ function resolveSelectedFileState(
   }
 }
 
-/** A refused type (HTTP 415) is Unsupported; anything else is a failed upload. */
+/**
+ * A refused type is Unsupported, as the sentence under the chip says: HTTP 415, or any refusal the shared
+ * upload mapper reads as "unsupported type" (an INVALID_MIME_TYPE 400, a 422 whose reason codes are a
+ * magic-bytes, dangerous-extension or double-extension check). Anything else is a failed upload.
+ */
 export function classifyUploadError(error: unknown): ComposerAttachmentState {
-  return error instanceof ApiClientError && error.status === COMPOSER_ATTACHMENT_UNSUPPORTED_STATUS
-    ? ComposerAttachmentState.Unsupported
-    : ComposerAttachmentState.Failed;
+  const unsupported =
+    error instanceof ApiClientError &&
+    (error.status === COMPOSER_ATTACHMENT_UNSUPPORTED_STATUS ||
+      fileUploadErrorKey(error) === FILE_UPLOAD_REFUSAL_KEYS.unsupportedType);
+  return unsupported ? ComposerAttachmentState.Unsupported : ComposerAttachmentState.Failed;
 }
 
 /**

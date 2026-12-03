@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Query,
   UseFilters,
 } from '@nestjs/common';
 import { CurrentUser } from '@claw/shared-auth';
@@ -17,17 +18,23 @@ import {
   type HighlightYoutubeOauthCompleteRequest,
   type HighlightYoutubeOauthStartRequest,
   type HighlightYoutubeOauthStartResponse,
+  type HighlightYoutubeVideosResponse,
 } from '@claw/shared-types';
 import { Throttle } from '@nestjs/throttler';
 
 import { ZodValidationPipe } from '../../../../app/pipes/zod-validation.pipe';
 import { HighlightErrorFilter } from '../../shared/filters/highlight-error.filter';
-import { HIGHLIGHT_OAUTH_THROTTLE } from '../constants/highlight-youtube.constants';
+import {
+  HIGHLIGHT_OAUTH_THROTTLE,
+  HIGHLIGHT_OWN_VIDEOS_THROTTLE,
+} from '../constants/highlight-youtube.constants';
 import {
   highlightOauthCompleteBodySchema,
   highlightOauthStartBodySchema,
+  highlightOwnVideosQuerySchema,
   highlightPathIdSchema,
 } from '../dto/highlight-youtube.dto';
+import { HighlightOwnVideosService } from '../services/highlight-own-videos.service';
 import { HighlightYoutubeAccountService } from '../services/highlight-youtube-account.service';
 import { HighlightYoutubeConnectService } from '../services/highlight-youtube-connect.service';
 
@@ -41,11 +48,23 @@ export class HighlightYoutubeAccountsController {
   constructor(
     private readonly accounts: HighlightYoutubeAccountService,
     private readonly connection: HighlightYoutubeConnectService,
+    private readonly videos: HighlightOwnVideosService,
   ) {}
 
   @Get('accounts')
   list(@CurrentUser() user: AuthenticatedUser): Promise<HighlightYoutubeAccountsResponse> {
     return this.accounts.list(user.id);
+  }
+
+  /** The channel's own uploads for the wizard's picker (ADR-260): new work, owner-scoped, never stored. */
+  @Get('videos')
+  @Throttle(HIGHLIGHT_OWN_VIDEOS_THROTTLE)
+  ownVideos(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query(new ZodValidationPipe(highlightOwnVideosQuerySchema))
+    query: { accountId?: string; cursor?: string },
+  ): Promise<HighlightYoutubeVideosResponse> {
+    return this.videos.list(user.id, query.accountId ?? null, query.cursor ?? null);
   }
 
   @Post('oauth/start')

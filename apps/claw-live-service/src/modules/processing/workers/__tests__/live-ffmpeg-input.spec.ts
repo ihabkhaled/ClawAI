@@ -20,6 +20,9 @@ import { RecordedChunkSource } from '../recorded-chunk-source';
 const ENABLED = process.env['LIVE_FFMPEG_SPEC'] === '1';
 /** 44 bytes of WAV header and nothing decoded. */
 const EMPTY_WAV_BYTES = 44;
+// The scan is proven in live-media-scan-sources.spec.ts. These specs prove what ffmpeg itself refuses (a playlist or
+// concat script that got past every other check), so the guard is a clean fake here on purpose.
+const cleanGuard = { assertMediaBytes: async () => {}, assertMediaFile: async () => {} };
 
 const context = (mode: LiveMode) => ({
   lease: { runId: 'run-1', generation: 1 },
@@ -127,6 +130,7 @@ async function hlsPcmBytes(segment: Buffer): Promise<{ pcm: number; file: string
     context(LiveMode.AUDIO),
     {} as never,
     fixtures as never,
+    cleanGuard as never,
     directory,
   );
   const poll = await source.poll();
@@ -143,6 +147,7 @@ async function recorded(bytes: Buffer): Promise<{ pcm: number; frame: Buffer | n
   const source = new RecordedChunkSource(
     context(LiveMode.AUDIO_VISION),
     { download: async () => media } as never,
+    cleanGuard as never,
     directory,
     { watchUrl: 'https://example.com/v', summary: true, canAdvance: async () => true },
   );

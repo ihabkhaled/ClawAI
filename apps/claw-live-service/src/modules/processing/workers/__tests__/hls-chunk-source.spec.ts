@@ -10,6 +10,9 @@ import { LiveMode, LiveSourceKind } from '../../../../generated/prisma';
 import { AUDIO_CHUNK_BYTES, FFMPEG_INPUT_GUARD } from '../../constants/processing.constants';
 import { HlsChunkSource } from '../hls-chunk-source';
 
+// The scan of segments and recordings is proven in live-media-scan-sources.spec.ts; here it is a clean fake.
+const cleanGuard = { assertMediaBytes: vi.fn(), assertMediaFile: vi.fn() };
+
 const PDT = Date.parse('2026-11-22T10:00:00.000Z');
 
 function playlist(first: number, count: number, endList = false): string {
@@ -52,6 +55,7 @@ describe('HlsChunkSource', () => {
       context,
       fetcher as never,
       fixtures as never,
+      cleanGuard as never,
       mkdtempSync(join(tmpdir(), 'chunk-spec-')),
     );
   }
@@ -129,6 +133,7 @@ describe('HlsChunkSource', () => {
       },
       fetcher as never,
       fixtures as never,
+      cleanGuard as never,
       directory,
     );
     let mediaFirst = 0;
@@ -187,6 +192,7 @@ describe('HlsChunkSource', () => {
         context,
         fetcher as never,
         fixtures as never,
+        cleanGuard as never,
         mkdtempSync(join(tmpdir(), 'chunk-spec-')),
         {
           resolve: async (fresh) => {

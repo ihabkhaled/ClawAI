@@ -211,9 +211,7 @@ export class ZipExpansionManager {
     }
     const check = await this.fileSecurityManager.runAllChecks(filename, mimeType, buffer);
     if (!check.passed) {
-      this.logger.warn(
-        `onboardSingleEntry: SKIPPED unsafe entry parentId=${parentFile.id} name=${filename}`,
-      );
+      this.logger.warn(`onboardSingleEntry: SKIPPED unsafe entry parentId=${parentFile.id}`);
       return toSkippedRow({
         archivePath: entry.archivePath,
         sizeBytes: entry.sizeBytes,

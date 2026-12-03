@@ -37,3 +37,11 @@ export const HIGHLIGHT_UPLOAD_PLATFORM_LABEL = 'UPLOAD';
 export const HIGHLIGHT_UPLOAD_ADDRESS_PREFIX = 'upload:';
 /** Used while a policy version carries no `maxUploadBytes`: 4 GiB (never above `maxSourceBytes`). */
 export const HIGHLIGHT_DEFAULT_MAX_UPLOAD_BYTES = 4 * 1024 ** 3;
+/**
+ * The largest file ClamAV can scan: 2,147,483,645 bytes (measured on the pinned image: a stream of exactly that
+ * size is scanned, one byte more is `Heuristics.Limits.Exceeded.MaxFileSize FOUND`; libclamav takes 2 off the
+ * 2,147,483,647 that `infra/clamav/clamd.conf` sets for StreamMaxLength, MaxFileSize and MaxScanSize). An upload
+ * above it could not be checked, and a file is never accepted unscanned (ADR-259), so the upload cap never
+ * exceeds it. `tools/__tests__/highlight-clamav-config.test.mjs` keeps the two numbers in step.
+ */
+export const HIGHLIGHT_CLAMD_MAX_STREAM_BYTES = 2_147_483_645;

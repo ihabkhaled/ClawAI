@@ -54,3 +54,7 @@ export const HIGHLIGHT_PUBLICATION_PORT = Symbol('HIGHLIGHT_PUBLICATION_PORT');
 export const HIGHLIGHT_UPLOAD_PORT = Symbol('HIGHLIGHT_UPLOAD_PORT');
 /** tokens: HighlightTokenMeterPort, the user's daily token allowance held per call (ADR-257). */
 export const HIGHLIGHT_TOKEN_METER_PORT = Symbol('HIGHLIGHT_TOKEN_METER_PORT');
+/** tokens: HighlightPickLeasePort, one billed pick at a time per user (ADR-257). */
+export const HIGHLIGHT_PICK_LEASE_PORT = Symbol('HIGHLIGHT_PICK_LEASE_PORT');
+/** upload-check: HighlightSourceScanPort, the sniff and ClamAV scan of a link download (G3, ADR-259). */
+export const HIGHLIGHT_SOURCE_SCAN_PORT = Symbol('HIGHLIGHT_SOURCE_SCAN_PORT');

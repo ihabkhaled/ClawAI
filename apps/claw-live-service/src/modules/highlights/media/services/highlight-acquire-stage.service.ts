@@ -1,13 +1,23 @@
 import { HighlightErrorCode, HighlightSourceKind, HighlightStage } from '@claw/shared-types';
+import { join } from 'node:path';
+
 import { Inject, Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 
 import { HighlightAssetKind } from '../../../../generated/prisma';
 import { HIGHLIGHT_SINGLE_UNIT_KEY } from '../../contracts/constants/highlight-stage.constants';
-import { HIGHLIGHT_STAGE_REGISTRY } from '../../contracts/constants/highlight-tokens.constants';
+import {
+  HIGHLIGHT_SOURCE_SCAN_PORT,
+  HIGHLIGHT_STAGE_REGISTRY,
+} from '../../contracts/constants/highlight-tokens.constants';
+import { HighlightProbeScope } from '../../contracts/enums/highlight-probe-scope.enum';
 import { HighlightUnitOutcomeKind } from '../../contracts/enums/highlight-unit-outcome-kind.enum';
 import { HighlightError } from '../../contracts/errors/highlight.error';
+import type { HighlightSourceScanPort } from '../../contracts/ports/highlight-source-scan.port';
 import type { HighlightStageRegistryPort } from '../../contracts/ports/highlight-stage-registry.port';
-import type { HighlightAssetRef } from '../../contracts/types/highlight-media.types';
+import type {
+  HighlightAssetRef,
+  HighlightMediaFileInfo,
+} from '../../contracts/types/highlight-media.types';
 import type {
   FencedTx,
   HighlightStageHandler,
@@ -18,9 +28,15 @@ import type {
 } from '../../contracts/types/highlight-stage.types';
 import { HighlightMediaFilesAdapter } from '../adapters/highlight-media-files.adapter';
 import { HIGHLIGHT_MEDIA_ROOT } from '../constants/highlight-media.constants';
-import { HIGHLIGHT_DOWNLOAD_MAX_TIMEOUT_MS } from '../constants/highlight-ytdlp.constants';
+import {
+  HIGHLIGHT_DOWNLOAD_MAX_TIMEOUT_MS,
+  HIGHLIGHT_SOURCE_EXTENSIONS,
+  HIGHLIGHT_SOURCE_FILE_STEM,
+  HIGHLIGHT_UPLOAD_STAGING_NAME,
+} from '../constants/highlight-ytdlp.constants';
 import { highlightAcquireResultSchema } from '../schemas/highlight-stage-result.schema';
 import {
+  highlightLinkSourceMaxBytes,
   highlightReservationBytes,
   highlightSourceBytesEstimate,
 } from '../utilities/highlight-disk.utility';
@@ -37,6 +53,12 @@ import { HighlightUploadSourceService } from './highlight-upload-source.service'
 /**
  * ACQUIRE: download the source once (up to 1080p), check what actually arrived (a video, complete,
  * within the limits) and record it as the SOURCE asset.
+ *
+ * A link's finished file is sniffed and scanned by ClamAV BEFORE ffprobe or ffmpeg read it (audit gap G3,
+ * `HighlightSourceScanPort`): infected or not a video is deleted and failed; a scanner with no verdict retries the
+ * unit (the file is kept and scanned again, not downloaded again) and never goes on unscanned; a build with no
+ * scanner at all does the same. An uploaded file was scanned by its own check and a source an earlier run
+ * recorded by this one: neither is scanned twice.
  */
 @Injectable()
 export class HighlightAcquireStageService implements HighlightStageHandler, OnModuleInit {
@@ -50,6 +72,9 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
     private readonly workspace: HighlightMediaWorkspaceService,
     @Inject(HIGHLIGHT_STAGE_REGISTRY) private readonly registry: HighlightStageRegistryPort,
     @Optional() private readonly uploads?: HighlightUploadSourceService,
+    @Optional()
+    @Inject(HIGHLIGHT_SOURCE_SCAN_PORT)
+    private readonly scanner?: HighlightSourceScanPort,
   ) {}
 
   onModuleInit(): void {
@@ -105,12 +130,12 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
     signal: AbortSignal,
     progress: (fraction: number) => void,
   ): Promise<UnitOutcome> {
-    const kept = await this.existingSource(ctx.job.id);
-    if (kept === null && !(await this.ensureReservation(ctx))) {
+    const source = await this.resolveSource(ctx, signal, progress);
+    if (source === null) {
       return highlightMediaFailure(HighlightErrorCode.HIGHLIGHT_DISK_UNAVAILABLE);
     }
-    const path = kept?.path ?? (await this.fetchSource(ctx, signal, progress));
-    const info = await this.tool.probeFile(path, signal);
+    const path = source.path;
+    const info = await this.tool.probeFile(path, signal, this.probeScope(ctx));
     const invalid = highlightSourceFileError(info, {
       expectedMs: ctx.job.durationMs,
       maxSeconds: ctx.plan.maxSourceSeconds,
@@ -121,6 +146,11 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
       return highlightMediaFailure(invalid);
     }
     const digest = await this.workspace.describeFile(path);
+    if (!this.isTheScannedFile(digest.sha256, source.scannedSha256)) {
+      // The file is not the one the scanner cleared (swapped after the scan): never recorded.
+      await this.files.removeFile(path);
+      return highlightMediaFailure(HighlightErrorCode.HIGHLIGHT_SOURCE_UNREADABLE);
+    }
     return {
       kind: HighlightUnitOutcomeKind.DONE,
       result: {
@@ -135,15 +165,76 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
     };
   }
 
-  /** A link is downloaded; a video file the user uploaded is verified again and copied. */
-  private fetchSource(
+  /**
+   * The source file: one an earlier run recorded and that is still whole (nothing scanned again), else a fetched one
+   * (downloaded and scanned, or copied from an upload). Null when there is no disk to fetch it into.
+   */
+  private async resolveSource(
     ctx: StageContext,
     signal: AbortSignal,
     progress: (fraction: number) => void,
-  ): Promise<string> {
+  ): Promise<{ path: string; scannedSha256?: string } | null> {
+    const kept = await this.existingSource(ctx.job.id);
+    if (kept !== null) return { path: kept.path };
+    if (!(await this.ensureReservation(ctx))) return null;
+    return this.fetchSource(ctx, signal, progress);
+  }
+
+  /** An uploaded video is only MP4/MOV or Matroska/WebM: its probe loads no other parser. */
+  private probeScope(ctx: StageContext): HighlightProbeScope {
     return ctx.job.sourceKind === HighlightSourceKind.UPLOAD
-      ? this.copyUpload(ctx, signal, progress)
-      : this.download(ctx, signal, progress);
+      ? HighlightProbeScope.UPLOAD
+      : HighlightProbeScope.DOWNLOAD;
+  }
+
+  /** True when no scan hash applies (an upload, a recorded source) or the file still has the hash that was scanned. */
+  private isTheScannedFile(sha256: string, scanned: string | undefined): boolean {
+    return scanned === undefined || sha256 === scanned;
+  }
+
+  /**
+   * A link is downloaded and then scanned; a video file the user uploaded is verified again and copied (its own
+   * check scanned it).
+   */
+  private async fetchSource(
+    ctx: StageContext,
+    signal: AbortSignal,
+    progress: (fraction: number) => void,
+  ): Promise<{ path: string; scannedSha256?: string }> {
+    if (ctx.job.sourceKind === HighlightSourceKind.UPLOAD) {
+      return { path: await this.copyUpload(ctx, signal, progress) };
+    }
+    const path = await this.download(ctx, signal, progress);
+    return { path, scannedSha256: await this.scanDownload(path, ctx, signal) };
+  }
+
+  /**
+   * The sniff and ClamAV scan of what yt-dlp produced, before the first ffprobe. Whatever is not a clean video is
+   * deleted. Only a scanner that gave no verdict (or an abort) keeps the file: the retry scans it, it does not
+   * download it again.
+   */
+  private async scanDownload(
+    path: string,
+    ctx: StageContext,
+    signal: AbortSignal,
+  ): Promise<string> {
+    try {
+      if (this.scanner === undefined) {
+        throw new HighlightError(HighlightErrorCode.HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE);
+      }
+      const scanned = await this.scanner.scanDownloaded(
+        path,
+        { maxBytes: BigInt(ctx.policy.maxSourceBytes) },
+        signal,
+      );
+      return scanned.sha256;
+    } catch (error: unknown) {
+      const kept =
+        !(error instanceof HighlightError) ||
+        error.code === HighlightErrorCode.HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE;
+      if (!kept) await this.files.removeFile(path);
+      throw error;
+    }
   }
 
   /**
@@ -161,31 +252,44 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
     if (this.uploads === undefined || uploadId === undefined || uploadId === null) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED);
     }
-    const from = await this.uploads.sourcePath(uploadId);
-    const first = await this.tool.probeFile(from, signal);
-    const invalid = highlightSourceFileError(first, {
-      expectedMs: ctx.job.durationMs,
-      maxSeconds: ctx.plan.maxSourceSeconds,
-      maxHeight: ctx.policy.maxSourceHeight,
-    });
-    if (invalid !== null) throw new HighlightError(invalid);
+    await this.uploads.sourcePath(uploadId);
     await this.workspace.jobDirectory(ctx.job.id);
-    const finalPath = this.workspace.workFilePath(
-      ctx.job.id,
-      this.uploads.workName(first.formatName),
-    );
+    // Copy and verify FIRST (the API container writes the upload, so no tool may open it): the copy is hashed while it
+    // is written and must equal the identity the API signed. Only that verified copy is probed.
+    const stagingPath = this.workspace.workFilePath(ctx.job.id, HIGHLIGHT_UPLOAD_STAGING_NAME);
     const digest = await this.uploads.copyInto({
       uploadId,
-      finalPath,
+      finalPath: stagingPath,
       generation: ctx.lease.generation,
       maxBytes: BigInt(ctx.policy.maxSourceBytes),
       signal,
       progress,
     });
     if (digest.sha256 !== ctx.job.sourceIdentity) {
-      await this.files.removeFile(finalPath);
+      await this.files.removeFile(stagingPath);
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_UNREADABLE);
     }
+    let first: HighlightMediaFileInfo;
+    try {
+      first = await this.tool.probeFile(stagingPath, signal, HighlightProbeScope.UPLOAD);
+    } catch (error: unknown) {
+      if (!signal.aborted) await this.files.removeFile(stagingPath);
+      throw error;
+    }
+    const invalid = highlightSourceFileError(first, {
+      expectedMs: ctx.job.durationMs,
+      maxSeconds: ctx.plan.maxSourceSeconds,
+      maxHeight: ctx.policy.maxSourceHeight,
+    });
+    if (invalid !== null) {
+      await this.files.removeFile(stagingPath);
+      throw new HighlightError(invalid);
+    }
+    const finalPath = this.workspace.workFilePath(
+      ctx.job.id,
+      this.uploads.workName(first.formatName),
+    );
+    await this.files.rename(stagingPath, finalPath);
     return finalPath;
   }
 
@@ -194,11 +298,53 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
     signal: AbortSignal,
     progress: (fraction: number) => void,
   ): Promise<string> {
+    const directory = await this.workspace.jobDirectory(ctx.job.id);
+    // Only when no SOURCE row exists: a stale row means the file was found changed or gone, so it is fetched again.
+    const hasRow = (await this.workspace.findAsset(ctx.job.id, HighlightAssetKind.SOURCE)) !== null;
+    const finished = hasRow ? null : await this.finishedDownload(directory);
+    if (finished !== null) return finished;
+    const file = await this.downloadWithinScanLimit(ctx, directory, signal, progress);
+    return file.path;
+  }
+
+  /**
+   * The download, capped at what the scanner can take. When it overflows that cap while the policy allows more, the
+   * limit is OURS: the scan-limit code, which never costs the user a monthly job (owner decision 2026-12-03). Under a
+   * policy that is itself the smaller cap, too large stays the user's own.
+   */
+  private async downloadWithinScanLimit(
+    ctx: StageContext,
+    directory: string,
+    signal: AbortSignal,
+    progress: (fraction: number) => void,
+  ): Promise<{ path: string }> {
+    try {
+      return await this.downloadFile(ctx, directory, signal, progress);
+    } catch (error: unknown) {
+      const cap = highlightLinkSourceMaxBytes(ctx.policy.maxSourceBytes);
+      if (
+        error instanceof HighlightError &&
+        error.code === HighlightErrorCode.HIGHLIGHT_SOURCE_TOO_LARGE &&
+        BigInt(ctx.policy.maxSourceBytes) > cap
+      ) {
+        throw new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_SCAN_LIMIT);
+      }
+      throw error;
+    }
+  }
+
+  private async downloadFile(
+    ctx: StageContext,
+    directory: string,
+    signal: AbortSignal,
+    progress: (fraction: number) => void,
+  ): Promise<{ path: string }> {
     const file = await this.tool.download(
       {
         watchUrl: ctx.job.watchUrl,
-        targetDirectory: await this.workspace.jobDirectory(ctx.job.id),
-        maxBytes: BigInt(ctx.policy.maxSourceBytes),
+        targetDirectory: directory,
+        // Never more than the scanner can take: a bigger file would only be refused after it was downloaded.
+        maxBytes: highlightLinkSourceMaxBytes(ctx.policy.maxSourceBytes),
         maxHeight: ctx.policy.maxSourceHeight,
         timeoutMs: HIGHLIGHT_DOWNLOAD_MAX_TIMEOUT_MS,
         generation: ctx.lease.generation,
@@ -206,7 +352,21 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
       signal,
       progress,
     );
-    return file.path;
+    return { path: file.path };
+  }
+
+  /**
+   * A finished download an earlier try of this unit left (the scanner gave no verdict): scanned again, not
+   * downloaded again. `source.<ext>` only exists once yt-dlp finished and its size was checked; anything else is
+   * the next download's to replace.
+   */
+  private async finishedDownload(directory: string): Promise<string | null> {
+    for (const extension of HIGHLIGHT_SOURCE_EXTENSIONS) {
+      const path = join(directory, `${HIGHLIGHT_SOURCE_FILE_STEM}.${extension}`);
+      const bytes = await this.files.fileBytes(path);
+      if (bytes !== null && bytes > 0n) return path;
+    }
+    return null;
   }
 
   /** A source an earlier run recorded and that is still whole: it is not downloaded again. */

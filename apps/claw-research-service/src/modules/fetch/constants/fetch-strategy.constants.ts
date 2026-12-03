@@ -135,6 +135,14 @@ export const SIDECAR_HEALTH_CACHE_TTL_MS = 15_000;
 export const CRAWL4AI_TOKEN_MISSING_MESSAGE =
   'CRAWL4AI strategy unavailable: CRAWL4AI_API_TOKEN is not set, so the crawl4ai sidecar only listens on its own loopback. Skipping this tier.';
 
+/**
+ * Thrown (never with the configured value) when a sidecar's configuration row names an address
+ * other than the sidecar's own (TD-047). The page address and, for Crawl4AI, the API token would
+ * go to whatever the row says, so the row may only repeat the constant.
+ */
+export const SIDECAR_BASE_URL_REFUSED_MESSAGE =
+  "Refusing a sidecar base URL that is not the sidecar's own address";
+
 /** Strategies that send a request to the target site (directly or via a renderer). */
 export const STRATEGIES_TOUCHING_ORIGIN: ReadonlySet<FetchStrategyKind> = new Set([
   FetchStrategyKind.OFFICIAL_API,

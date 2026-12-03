@@ -3,6 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { vi } from 'vitest';
 import { ChunkedUploadManager } from '../chunked-upload.manager';
+import { CHUNKED_UPLOAD_MAX_OPEN_SESSIONS_PER_USER } from '../../constants/chunked-upload.constants';
 
 // Real disk (a fresh temp dir per test), real fs — only AppConfig is stubbed
 // so FILE_STORAGE_PATH points at that temp dir. This proves reassembly
@@ -88,15 +89,15 @@ describe('ChunkedUploadManager', () => {
     const session = manager.init('user-1', {
       filename: 'a.bin',
       mimeType: 'application/octet-stream',
-      sizeBytes: 4,
+      sizeBytes: 8,
       totalChunks: 2,
     });
     manager.receiveChunk('user-1', session.uploadId, 0, Buffer.from('aaaa').toString('base64'));
-    manager.receiveChunk('user-1', session.uploadId, 1, Buffer.from('bbbb').toString('base64'));
+    manager.receiveChunk('user-1', session.uploadId, 1, Buffer.from('bb').toString('base64'));
     const readSpy = vi.spyOn(fs.promises, 'readFile');
 
     await expect(manager.reassemble('user-1', session.uploadId)).rejects.toThrow(
-      /Reassembled size 8 does not match declared size 4/,
+      /Reassembled size 6 does not match declared size 8/,
     );
     expect(readSpy).not.toHaveBeenCalled();
     readSpy.mockRestore();
@@ -300,6 +301,64 @@ describe('ChunkedUploadManager', () => {
       expect(send(-1)).toThrow(/outside session bounds/i);
       const dir = path.join(storageRoot, '.chunk-sessions', session.uploadId);
       expect(fs.readdirSync(dir)).toEqual(['manifest.json']);
+    });
+
+    // ADR-262: staged chunks are unscanned until complete, so they may never pass the declared size.
+    describe('staging is bounded by the declared size and the sessions a user may hold', () => {
+      const open = (userId: string, sizeBytes: number, totalChunks = 2): string =>
+        manager.init(userId, {
+          filename: 'a.bin',
+          mimeType: 'application/octet-stream',
+          sizeBytes,
+          totalChunks,
+        }).uploadId;
+      const send = (userId: string, uploadId: string, index: number, text: string): unknown =>
+        manager.receiveChunk(userId, uploadId, index, Buffer.from(text).toString('base64'));
+      const stagedFiles = (uploadId: string): string[] =>
+        fs.readdirSync(path.join(storageRoot, '.chunk-sessions', uploadId)).sort();
+
+      it('refuses the chunk that takes the staged bytes over the declared size, and writes none of it', () => {
+        const id = open('user-1', 10);
+        send('user-1', id, 0, '123456');
+        expect(() => send('user-1', id, 1, '78901')).toThrow(/larger than the size/);
+        expect(stagedFiles(id)).toEqual(['chunk-0.bin', 'manifest.json']);
+      });
+
+      it('accepts chunks that add up to exactly the declared size', () => {
+        const id = open('user-1', 10);
+        send('user-1', id, 0, '123456');
+        expect(send('user-1', id, 1, '7890')).toMatchObject({ complete: true });
+      });
+
+      it('refuses one chunk larger than the whole declared file', () => {
+        const id = open('user-1', 4, 1);
+        expect(() => send('user-1', id, 0, '12345')).toThrow(/larger than the size/);
+        expect(stagedFiles(id)).toEqual(['manifest.json']);
+      });
+
+      it('counts a re-sent chunk once, whatever its new size', () => {
+        const id = open('user-1', 10);
+        send('user-1', id, 0, '123456');
+        expect(() => send('user-1', id, 0, '1234567890')).not.toThrow();
+        expect(() => send('user-1', id, 0, '12345678901')).toThrow(/larger than the size/);
+        expect(stagedFiles(id)).toEqual(['chunk-0.bin', 'manifest.json']);
+      });
+
+      it('refuses the next open session from a user at the cap, and only that user', () => {
+        for (let opened = 0; opened < CHUNKED_UPLOAD_MAX_OPEN_SESSIONS_PER_USER; opened += 1) {
+          open('user-1', 10);
+        }
+        expect(() => open('user-1', 10)).toThrow(/Too many uploads are open/);
+        expect(() => open('user-2', 10)).not.toThrow();
+      });
+
+      it('gives a place back when a session is aborted or completed away', () => {
+        const ids = Array.from({ length: CHUNKED_UPLOAD_MAX_OPEN_SESSIONS_PER_USER }, () =>
+          open('user-1', 10),
+        );
+        manager.abort('user-1', ids[0] as string);
+        expect(() => open('user-1', 10)).not.toThrow();
+      });
     });
 
     it('a sweep skips a stray non-session directory instead of reading through it', () => {

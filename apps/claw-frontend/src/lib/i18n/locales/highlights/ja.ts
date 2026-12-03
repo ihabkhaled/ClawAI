@@ -116,7 +116,7 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     limitSize: '{size} までのファイル。',
     selected: '選択したファイル：',
     starting: '動画を受け取る準備をしています…',
-    checking: '動画を確認しています…',
+    checking: 'ファイルの安全性を確認しています…',
     cancel: 'アップロードをキャンセル',
     retry: 'もう一度試す',
     another: '別のファイルを選ぶ',
@@ -454,6 +454,15 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     downloadScopeGranted:
       '追加の任意権限が許可されています: 公開 YouTube 動画のダウンロード(まだ使われていません)。',
     noAccounts: '接続されたチャンネルはありません。',
+    pickerOpen: '自分の YouTube 動画から選ぶ',
+    pickerTitle: 'あなたの YouTube 動画',
+    pickerLoading: '動画を読み込んでいます…',
+    pickerEmpty: 'チャンネルに動画が見つかりませんでした。',
+    pickerError: '現在、動画を読み込めません。もう一度お試しください。',
+    pickerMore: 'さらに読み込む',
+    pickerStudio: 'YouTube Studio で開く',
+    pickerStudioHint:
+      'YouTube が当社のサーバーによる動画の読み取りをブロックする場合は、YouTube Studio で開いて元の動画をダウンロードし、アップロードタブを使ってください。',
     callbackTitle: 'YouTube の接続',
     callbackWorking: 'チャンネルを接続しています…',
     callbackConnected: '{channel} に接続しました。',
@@ -478,6 +487,9 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     notMeasured: '未計測',
     youtubeInserts: '本日の YouTube アップロード',
     providerCost: '本日のプラットフォームモデル費用',
+    tabOverview: '概要と設定',
+    tabJobs: 'ジョブ',
+    pageNumber: '{page} ページ',
     jobsTitle: 'すべてのジョブ',
     jobsEmpty: 'ジョブはまだありません。',
     columnUser: 'ユーザー',
@@ -618,6 +630,8 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     youtubeSourceForbidden: 'YouTube 動画のクリップはアップロードされません。',
     youtubeSourceNotOwned:
       'この動画は接続した YouTube チャンネルにないため、クリップをそこにアップロードできません。',
+    youtubeOwnershipUnverified:
+      'この動画が接続した YouTube チャンネルにあることを確認できませんでした。数分後にもう一度お試しください。',
     youtubeReconnect: 'YouTube チャンネルを再接続し、アップロードを許可してください。',
     youtubeConnectFailed: 'YouTube の接続が完了しませんでした。やり直してください。',
     youtubeNoChannel: 'この Google アカウントには YouTube チャンネルがありません。',
@@ -633,5 +647,9 @@ export const highlightsJa: HighlightsLocaleTranslation = {
       'アップロードしたファイルからの開始は現在オフです。動画リンクをご利用ください。',
     dailyUploadLimit: '本日アップロードした動画が多すぎます。明日もう一度お試しください。',
     uploadFailed: 'アップロードを送信できませんでした。もう一度お試しください。',
+    sourceScanLimit:
+      'この動画は安全性スキャンで確認できるサイズを超えています。より短いバージョンか画質を下げたバージョンをお試しいただくか、代わりにファイルをアップロードしてください。',
+    uploadInfected: 'このファイルは安全性スキャンに合格しなかったためブロックされました。',
+    uploadScanUnavailable: '現在ファイルをスキャンできません。数分後にもう一度お試しください。',
   },
 };

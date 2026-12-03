@@ -7,6 +7,7 @@ import { InstallPlanGateManager } from '../../installs/managers/install-plan-gat
 import { ARCHIVE_SUFFIX, UPLOAD_NAME_MAX } from '../constants/plugin-import.constants';
 import { PluginImportError } from '../errors/plugin-import.error';
 import { GithubSourceManager } from '../managers/github-source.manager';
+import { ImportScanManager } from '../managers/import-scan.manager';
 import { PluginImportRepository } from '../repositories/plugin-import.repository';
 import {
   type BundleFile,
@@ -35,6 +36,7 @@ export class PluginImportService {
     private readonly github: GithubSourceManager,
     private readonly repository: PluginImportRepository,
     private readonly planGate: InstallPlanGateManager,
+    private readonly scan: ImportScanManager,
   ) {}
 
   async previewGithub(
@@ -46,6 +48,8 @@ export class PluginImportService {
     const coordinates = parseGithubSource(source);
     if (subdir !== undefined && subdir !== '') coordinates.subdir = subdir;
     const fetched = await this.github.fetch(coordinates);
+    // Nothing fetched is parsed before file-service has scanned it (rule 69, owner order 2026-12-03).
+    await this.scan.assertFilesClean(fetched.files);
     const folderName = coordinates.subdir.split('/').pop();
     const parsed = this.parseSafely(() =>
       parsePluginBundle({
@@ -76,6 +80,8 @@ export class PluginImportService {
       throw new PluginImportError(ImportErrorCode.UPLOAD_MISSING, 'no file was uploaded');
     }
     await this.planGate.resolveInstallCap(userId);
+    // The raw archive is scanned BEFORE any reader opens it: infected, blocked or no verdict means no extraction.
+    await this.scan.assertArchiveClean(upload.buffer);
     const read = this.parseSafely(() => readArchive(upload.buffer, isReadablePath));
     const parsed = this.parseSafely(() =>
       parsePluginBundle({

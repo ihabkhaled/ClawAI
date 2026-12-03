@@ -373,8 +373,28 @@ services that build the same Dockerfile into the same named image are ONE image
 run as several containers. The first such group is Highlight Studio's: `live-service`
 (`LIVE_ROLE=api`), `highlight-worker` (`LIVE_ROLE=highlight-worker`) and the worker's
 sidecars `highlight-db-relay` and `highlight-egress` (their own command), all
-built from `apps/claw-live-service/Dockerfile` into `claw-live-service`
+built from `apps/claw-live-service/Dockerfile` into `claw-live-service`. The upload scanner `highlight-clamav` is
+an image-only service (the pinned official ClamAV image) and the one image-only service the deployer does NOT leave
+for last: `ensure_highlight_scanner` creates it (force-recreate when `infra/clamav` or the compose file changed,
+`--no-recreate` when only the worker's code moved) and waits for it to be healthy, bounded by
+`CLAW_DEPLOY_HEALTH_TIMEOUT`, BEFORE any application container is recreated. A scanner that does not come up fails the
+deployment there (`the upload scanner (highlight-clamav) did not become healthy`) with no application container
+touched and the recorded SHA unchanged; a scanner-only change recreates it once and nothing else. Nothing is done by
+hand for it any more (runbook, "Upload scanner")
 ([runbook-highlight-worker](../11-runbooks/runbook-highlight-worker.md)).
+
+**Cross-service release order (enforced, ADR-262, ADR-264).** live-service, plugin-service and workspace-service call
+file-service's `POST /api/v1/internal/files/scan` for every byte they accept (a missing route or a refusing file-service is a
+503 for the user), and file-service refuses to boot in production with `CLAMAV_ENABLED=false`. They are single-replica
+services recreated together in one `compose up --no-deps`, which never waits for a `depends_on`, so the deployer's
+`ensure_file_service_first` recreates **file-service alone and waits for it to be healthy** (the same bounded wait) after the
+scanner and BEFORE any other application container. A file-service that does not come up fails the deployment there
+(`file-service did not become healthy`, `No caller was recreated`), the recorded SHA unchanged. A release without
+file-service changes nothing. The preflight also pins `CLAMAV_ENABLED=true` in the production `.env`
+(`scripts/prod-required-env.manifest`), and a release that carries the scanner or the worker ends with a **warning** (never a
+failure) when the scanner's signatures are older than two days. The whole ordered rollout with its preconditions, the three
+live-service migrations and what they lock, the post-deploy checks and the rollback are in the runbook, "Rollout of the
+every-byte-scanned release" and "Rollback of the every-byte-scanned release".
 
 `scripts/deploy-prod.sh` plans such a pair as one unit:
 

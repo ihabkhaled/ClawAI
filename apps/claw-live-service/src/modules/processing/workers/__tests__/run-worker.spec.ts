@@ -1,6 +1,9 @@
 import { LiveChunkOutcome } from '../../../../common/enums/live-chunk-outcome.enum';
 import { LiveMode, LiveRunStatus, LiveSourceKind } from '../../../../generated/prisma';
-import { LeaseLostError } from '../../errors/processing.errors';
+import { LiveScanRefusalReason } from '../../../file-scan/enums/live-scan-refusal-reason.enum';
+import { LiveScanRefusalError } from '../../../file-scan/errors/live-scan-refusal.error';
+import { WORKER_SCAN_UNAVAILABLE_CEILING_MS } from '../../constants/processing.constants';
+import { LeaseLostError, LiveRunFatalError } from '../../errors/processing.errors';
 import { RunWorker } from '../run-worker';
 
 const context = {
@@ -211,6 +214,75 @@ describe('RunWorker', () => {
     for (let attempt = 0; attempt < 29; attempt += 1)
       await expect(runner.iterate()).resolves.toBe(false);
     await expect(runner.iterate()).rejects.toThrow('LIVE_SOURCE_UNREACHABLE');
+  });
+
+  // Independent review RV-L, item 4: a file-service restart or deploy must not end every HLS or recorded run.
+  describe('the safety scan (owner order 2026-12-03)', () => {
+    const unavailable = () => new LiveScanRefusalError(LiveScanRefusalReason.UNAVAILABLE);
+
+    afterEach(() => vi.useRealTimers());
+
+    it('an unavailable scanner is not a poll failure: a hundred of them in a row do not end the run', async () => {
+      source.poll.mockRejectedValue(unavailable());
+      const runner = worker();
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        await expect(runner.iterate()).resolves.toBe(false);
+      }
+    });
+
+    it('and they do not use up the ordinary budget: 29 other failures after them still do not end the run', async () => {
+      source.poll.mockRejectedValue(unavailable());
+      const runner = worker();
+      for (let attempt = 0; attempt < 40; attempt += 1) await runner.iterate();
+      source.poll.mockRejectedValue(new Error('LIVE_UPSTREAM_FAILED'));
+      for (let attempt = 0; attempt < 29; attempt += 1) {
+        await expect(runner.iterate()).resolves.toBe(false);
+      }
+    });
+
+    it('ends the run only after the scanner has been unavailable for the whole ceiling, in a row', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(1_000_000);
+      source.poll.mockRejectedValue(unavailable());
+      const runner = worker();
+      await expect(runner.iterate()).resolves.toBe(false);
+      vi.setSystemTime(1_000_000 + WORKER_SCAN_UNAVAILABLE_CEILING_MS - 1000);
+      await expect(runner.iterate()).resolves.toBe(false);
+      vi.setSystemTime(1_000_000 + WORKER_SCAN_UNAVAILABLE_CEILING_MS + 1000);
+      await expect(runner.iterate()).rejects.toThrow('LIVE_SCAN_UNAVAILABLE');
+    });
+
+    it('a poll that works again restarts the ceiling', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(1_000_000);
+      const runner = worker();
+      source.poll.mockRejectedValue(unavailable());
+      await runner.iterate();
+      vi.setSystemTime(1_000_000 + WORKER_SCAN_UNAVAILABLE_CEILING_MS - 1000);
+      source.poll.mockResolvedValue({ chunks: [], ended: false, latestSegmentFile: null });
+      await runner.iterate();
+      vi.setSystemTime(1_000_000 + 2 * WORKER_SCAN_UNAVAILABLE_CEILING_MS);
+      source.poll.mockRejectedValue(unavailable());
+      await expect(runner.iterate()).resolves.toBe(false);
+    });
+
+    it('an infected input ends the run at once, not after 30 polls', async () => {
+      source.poll.mockRejectedValue(new LiveScanRefusalError(LiveScanRefusalReason.REJECTED));
+      await expect(worker().iterate()).rejects.toThrow('LIVE_SCAN_REJECTED');
+    });
+
+    it('a failure the source says is permanent ends the run at once', async () => {
+      source.poll.mockRejectedValue(new LiveRunFatalError('LIVE_RECORDED_TOO_LARGE'));
+      await expect(worker().iterate()).rejects.toThrow('LIVE_RECORDED_TOO_LARGE');
+    });
+
+    it('a segment that is only unsupported or too large is an ordinary failed poll, not the end of the run', async () => {
+      source.poll.mockRejectedValue(new LiveScanRefusalError(LiveScanRefusalReason.UNSUPPORTED));
+      const runner = worker();
+      for (let attempt = 0; attempt < 29; attempt += 1) {
+        await expect(runner.iterate()).resolves.toBe(false);
+      }
+    });
   });
 
   it('stop() ends the loop at the next boundary', async () => {

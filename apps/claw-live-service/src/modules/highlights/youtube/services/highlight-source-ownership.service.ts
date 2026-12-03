@@ -34,7 +34,8 @@ export class HighlightSourceOwnershipService {
   /**
    * null when the source may go to this channel; otherwise the refusal. A definite answer from
    * YouTube that the video is not the channel's is NOT_OWNED. A lookup that could not be made THROWS
-   * (the upload checks wait, a request is refused): never a silent allow.
+   * (the upload checks wait, a request is refused with OWNERSHIP_UNVERIFIED, or REAUTH_REQUIRED for a
+   * refused token): never a silent allow.
    */
   async refusal(
     jobId: string,
@@ -78,7 +79,7 @@ export class HighlightSourceOwnershipService {
     return new HighlightError(
       failure === HighlightYoutubeFailure.AUTH
         ? HighlightErrorCode.HIGHLIGHT_YOUTUBE_REAUTH_REQUIRED
-        : HighlightErrorCode.HIGHLIGHT_YOUTUBE_UPLOADS_DISABLED,
+        : HighlightErrorCode.HIGHLIGHT_YOUTUBE_OWNERSHIP_UNVERIFIED,
     );
   }
 }

@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { MAX_ATTACHMENTS_PER_MESSAGE } from '@/constants/composer-attachment.constants';
 import { ComposerAttachmentState } from '@/enums/composer-attachment-state.enum';
 import { useComposerAttachments } from '@/hooks/files/use-composer-attachments';
+import { ApiClientError } from '@/services/shared/api-client';
 import { showToast } from '@/utilities';
 
 const mockUpload = vi.fn();
@@ -203,6 +204,111 @@ describe('useComposerAttachments', () => {
       result.current.dismissUpload(localId);
     });
     expect(result.current.uploads).toEqual([]);
+  });
+
+  it.each([
+    [
+      'a virus verdict',
+      'FILE_SECURITY_CHECK_FAILED',
+      422,
+      'File rejected by security checks: antivirus_scan: Win.Test.EICAR_HDB-1',
+      'mediaUi.uploadRefusal.infected',
+    ],
+    [
+      'an unreachable scanner',
+      'ANTIVIRUS_UNAVAILABLE',
+      503,
+      'The virus scanner is restarting.',
+      'files.antivirusUnavailable',
+    ],
+    [
+      'a type that does not match its content',
+      'FILE_SECURITY_CHECK_FAILED',
+      422,
+      'File rejected by security checks: magic_bytes: mime_magic_mismatch: declared image/png',
+      'mediaUi.uploadRefusal.unsupportedType',
+    ],
+    [
+      'a mime type the service does not accept',
+      'INVALID_MIME_TYPE',
+      400,
+      'File type application/x-foo is not allowed',
+      'mediaUi.uploadRefusal.unsupportedType',
+    ],
+    [
+      'a chunk beyond the declared size',
+      'CHUNKED_UPLOAD_EXCEEDS_DECLARED_SIZE',
+      413,
+      'The chunks are larger than the size this upload declared',
+      'mediaUi.uploadRefusal.chunkedExceedsDeclaredSize',
+    ],
+    [
+      'too many open uploads',
+      'CHUNKED_UPLOAD_TOO_MANY_SESSIONS',
+      429,
+      'Too many uploads are open at once. Finish or cancel one, then try again.',
+      'mediaUi.uploadRefusal.chunkedTooManySessions',
+    ],
+  ])(
+    'shows the localized reason for %s, never the server sentence',
+    async (_name, code, status, message, key) => {
+      // The chip state matches the sentence: an unsupported-type sentence is the Unsupported state.
+      const state =
+        key === 'mediaUi.uploadRefusal.unsupportedType'
+          ? ComposerAttachmentState.Unsupported
+          : ComposerAttachmentState.Failed;
+      mockUpload.mockRejectedValue(new ApiClientError({ message, status, code }));
+      const { result } = renderHook(
+        () =>
+          useComposerAttachments({
+            selectedFileIds: [],
+            onChange: stateSink([]).onChange,
+            disabled: false,
+          }),
+        { wrapper: makeWrapper() },
+      );
+
+      act(() => {
+        result.current.ingestFiles([pngFile('shot.png')]);
+      });
+      await waitFor(() => {
+        expect(result.current.uploads[0]).toEqual(expect.objectContaining({ state, reason: key }));
+      });
+      expect(result.current.uploads[0]?.reason).not.toContain('EICAR');
+    },
+  );
+
+  it('never shows the server English for a refusal it has no sentence for (chip and toast)', async () => {
+    vi.mocked(showToast.error).mockClear();
+    mockUpload.mockRejectedValue(
+      new ApiClientError({
+        message: 'Quota for tenant acme-internal exceeded',
+        status: 400,
+        code: 'SOMETHING_NEW',
+      }),
+    );
+    const { result } = renderHook(
+      () =>
+        useComposerAttachments({
+          selectedFileIds: [],
+          onChange: stateSink([]).onChange,
+          disabled: false,
+        }),
+      { wrapper: makeWrapper() },
+    );
+
+    act(() => {
+      result.current.ingestFiles([pngFile('shot.png')]);
+    });
+    await waitFor(() => {
+      expect(result.current.uploads[0]).toEqual(
+        expect.objectContaining({
+          state: ComposerAttachmentState.Failed,
+          reason: 'files.fileUploadFailed',
+        }),
+      );
+    });
+    expect(JSON.stringify(vi.mocked(showToast.error).mock.calls)).not.toContain('acme-internal');
   });
 });
 

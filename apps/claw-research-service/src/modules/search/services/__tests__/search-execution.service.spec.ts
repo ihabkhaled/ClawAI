@@ -370,7 +370,11 @@ describe('SearchExecutionService', () => {
     expect(result.fallbackUsed).toBe(true);
     expect(result.attemptedProviders).toEqual(['Firecrawl', 'Exa']);
     expect(result.searchRequestCount).toBe(2);
-    expect(result.warnings).toEqual(expect.arrayContaining(['Provider Firecrawl failed: timeout']));
+    expect(result.warnings).toEqual(
+      expect.arrayContaining([
+        'Provider Firecrawl did not answer in time and was left out of this search.',
+      ]),
+    );
   });
 
   it('honors an explicit provider selection (unchanged shape and scores)', async () => {

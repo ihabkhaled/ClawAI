@@ -40,6 +40,7 @@ describe('RunWorkerFactory', () => {
       {} as never,
       {} as never,
       {} as never,
+      { assertMediaBytes: vi.fn(), assertMediaFile: vi.fn() } as never,
     );
     runs.findRunWithStream.mockResolvedValueOnce({
       id: 'run-1',
@@ -88,6 +89,7 @@ describe('RunWorkerFactory', () => {
       {} as never,
       {} as never,
       redis as never,
+      { assertMediaBytes: vi.fn(), assertMediaFile: vi.fn() } as never,
     );
     runs.findRunWithStream.mockResolvedValueOnce({
       id: 'run-c',
@@ -148,6 +150,7 @@ describe('RunWorkerFactory', () => {
       serverPull as never,
       {} as never,
       {} as never,
+      { assertMediaBytes: vi.fn(), assertMediaFile: vi.fn() } as never,
     );
     runs.findRunWithStream.mockResolvedValueOnce({
       id: 'run-p',

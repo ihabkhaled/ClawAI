@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { FilesController } from './controllers/files.controller';
 import { FilesInternalController } from './controllers/files-internal.controller';
+import { FilesScanStreamController } from './controllers/files-scan-stream.controller';
+import { ScanStreamService } from './services/scan-stream.service';
 import { FileArchiveController } from './controllers/file-archive.controller';
 import { FilesService } from './services/files.service';
 import { ArchiveEntriesService } from './services/archive-entries.service';
@@ -41,10 +43,13 @@ import { TranscriptionCostReportService } from './services/transcription-cost-re
     FilesController,
     FileArchiveController,
     FilesInternalController,
+    FilesScanStreamController,
     FilesMediaInternalController,
   ],
   providers: [
     FilesService,
+    // ADR-262 addendum: the stream scan other services call for a recording over 15 MB.
+    ScanStreamService,
     ArchiveEntriesService,
     FilesRepository,
     FileChunksRepository,
@@ -88,6 +93,6 @@ import { TranscriptionCostReportService } from './services/transcription-cost-re
     TranscriptionPlatformCostRepository,
     TranscriptionCostReportService,
   ],
-  exports: [FilesService, FilesRepository, FileChunksRepository],
+  exports: [FilesService, FilesRepository, FileChunksRepository, FileSecurityManager],
 })
 export class FilesModule {}

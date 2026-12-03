@@ -123,7 +123,7 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     limitSize: 'Файлы до {size}.',
     selected: 'Выбранный файл:',
     starting: 'Готовимся принять ваше видео…',
-    checking: 'Проверяем ваше видео…',
+    checking: 'Проверяем безопасность файла…',
     cancel: 'Отменить загрузку',
     retry: 'Повторить',
     another: 'Выбрать другой файл',
@@ -460,6 +460,15 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     downloadScopeGranted:
       'Дополнительное необязательное разрешение выдано: скачивание ваших публичных видео YouTube (пока не используется).',
     noAccounts: 'Нет подключённых каналов.',
+    pickerOpen: 'Выбрать одно из моих видео на YouTube',
+    pickerTitle: 'Ваши видео на YouTube',
+    pickerLoading: 'Загружаем ваши видео…',
+    pickerEmpty: 'На вашем канале не найдено видео.',
+    pickerError: 'Сейчас не удалось загрузить ваши видео. Повторите попытку.',
+    pickerMore: 'Показать ещё',
+    pickerStudio: 'Открыть в YouTube Studio',
+    pickerStudioHint:
+      'Если YouTube не даёт нашему серверу прочитать видео, откройте его в YouTube Studio, скачайте оригинал и используйте вкладку загрузки файла.',
     callbackTitle: 'Подключение YouTube',
     callbackWorking: 'Подключаем ваш канал…',
     callbackConnected: 'Подключён канал {channel}.',
@@ -484,6 +493,9 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     notMeasured: 'Не измерено',
     youtubeInserts: 'Загрузок на YouTube сегодня',
     providerCost: 'Расходы на модели платформы сегодня',
+    tabOverview: 'Обзор и настройки',
+    tabJobs: 'Задачи',
+    pageNumber: 'Страница {page}',
     jobsTitle: 'Все задачи',
     jobsEmpty: 'Задач пока нет.',
     columnUser: 'Пользователь',
@@ -626,6 +638,8 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     youtubeSourceForbidden: 'Клипы из видео YouTube никогда не загружаются.',
     youtubeSourceNotOwned:
       'Этого видео нет на подключённом вами канале YouTube, поэтому его клипы нельзя загрузить туда.',
+    youtubeOwnershipUnverified:
+      'Не удалось подтвердить, что это видео находится на подключённом канале YouTube. Повторите попытку через несколько минут.',
     youtubeReconnect: 'Переподключите канал YouTube и разрешите загрузку.',
     youtubeConnectFailed: 'Подключение YouTube не завершилось. Начните заново.',
     youtubeNoChannel: 'У этого аккаунта Google нет канала YouTube.',
@@ -642,5 +656,10 @@ export const highlightsRu: HighlightsLocaleTranslation = {
       'Запуск из загруженного файла сейчас отключён. Используйте ссылку на видео.',
     dailyUploadLimit: 'Сегодня вы загрузили слишком много видео. Попробуйте завтра.',
     uploadFailed: 'Не удалось отправить загрузку. Попробуйте ещё раз.',
+    sourceScanLimit:
+      'Это видео слишком большое для проверки безопасности. Попробуйте более короткую версию или версию с меньшим качеством, либо загрузите файл.',
+    uploadInfected: 'Этот файл заблокирован, так как не прошёл проверку безопасности.',
+    uploadScanUnavailable:
+      'Сейчас не удалось проверить файл. Повторите попытку через несколько минут.',
   },
 };

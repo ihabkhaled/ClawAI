@@ -63,11 +63,8 @@ export class PublicChatSharesController {
   @Get(':publicShareId/assets/:publicAssetId')
   @Header('Cache-Control', PUBLIC_SHARE_CACHE_CONTROL)
   @Header('X-Robots-Tag', 'noindex, nofollow, noarchive')
-  // An image served from a user-shared page is untrusted content. It must never
-  // be interpreted as a document, so it is forced to download-or-render-as-image
-  // rather than being sniffed.
-  @Header('X-Content-Type-Options', 'nosniff')
-  @Header('Content-Disposition', 'inline')
+  // An image served from a user-shared page is untrusted content. The service sets the type from an allow-list,
+  // the disposition, the sandbox CSP and nosniff (G4): never a stored type, never an SVG or HTML inline.
   async findAsset(
     @Param(new ZodValidationPipe(publicShareAssetParamSchema)) params: PublicShareAssetParamDto,
     @Res() response: Response,

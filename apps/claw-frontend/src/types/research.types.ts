@@ -69,6 +69,8 @@ export type ResearchEvidenceItem = {
   publishedAt: string | null;
   fetchedAt: string | null;
   confidence: number;
+  /** True when the runs list sent a cut snippet; GET /research/runs/:id has the whole text. Absent otherwise. */
+  snippetTruncated?: boolean;
   /** Absent for search hits and cached pages. */
   fetch?: ResearchFetchProvenance;
 };

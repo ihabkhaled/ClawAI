@@ -98,6 +98,16 @@ describe('needsOwnYoutubeChannel', () => {
 const KEYS = [
   'highlights.publication.connectOwnChannel',
   'highlights.errors.youtubeSourceNotOwned',
+  // ADR-260
+  'highlights.errors.youtubeOwnershipUnverified',
+  'highlights.youtube.pickerOpen',
+  'highlights.youtube.pickerTitle',
+  'highlights.youtube.pickerLoading',
+  'highlights.youtube.pickerEmpty',
+  'highlights.youtube.pickerError',
+  'highlights.youtube.pickerMore',
+  'highlights.youtube.pickerStudio',
+  'highlights.youtube.pickerStudioHint',
 ];
 const text = (locale: Locale, key: string): string =>
   resolveTranslation(getDictionary(locale), key);
@@ -112,7 +122,19 @@ describe('the refusal when the video is not on the connected channel', () => {
     );
   });
 
-  it.each(Object.values(Locale))('%s has both new sentences, translated', (locale) => {
+  it('names an unanswered ownership check with its own sentence, not the "not available" one (ADR-260)', () => {
+    const key = highlightErrorMessageKey(HighlightErrorCode.HIGHLIGHT_YOUTUBE_OWNERSHIP_UNVERIFIED);
+
+    expect(key).toBe('highlights.errors.youtubeOwnershipUnverified');
+    expect(englishT(key)).toBe(
+      'We could not confirm that this video is on your connected YouTube channel. Please try again in a few minutes.',
+    );
+    expect(key).not.toBe(
+      highlightErrorMessageKey(HighlightErrorCode.HIGHLIGHT_YOUTUBE_UPLOADS_DISABLED),
+    );
+  });
+
+  it.each(Object.values(Locale))('%s has every new sentence, translated', (locale) => {
     for (const key of KEYS) {
       const value = text(locale, key);
       expect([key, value.trim().length > 0, value === key]).toEqual([key, true, false]);

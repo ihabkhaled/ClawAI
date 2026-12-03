@@ -4,12 +4,14 @@ import { join } from 'node:path';
 import { HighlightErrorCode, HighlightStage } from '@claw/shared-types';
 
 import { HighlightAssetKind } from '../../../../generated/prisma';
+import { HIGHLIGHT_CLAMD_MAX_STREAM_BYTES } from '../../contracts/constants/highlight-policy.constants';
 import { HighlightUnitOutcomeKind } from '../../contracts/enums/highlight-unit-outcome-kind.enum';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { StageContext, WorkUnit } from '../../contracts/types/highlight-stage.types';
 import { HighlightAcquireStageService } from '../services/highlight-acquire-stage.service';
 import { HighlightPreflightStageService } from '../services/highlight-preflight-stage.service';
 import { HighlightScanStageService } from '../services/highlight-scan-stage.service';
+import { hashingScanner } from './support/hashing-scanner';
 import { createMediaWorld, TX } from './support/highlight-media-world';
 
 const GIB = 1024 ** 3;
@@ -69,6 +71,8 @@ const preflight = () =>
     world.policy as never,
     registry as never,
   );
+// A link download is scanned before it is probed (G3, highlight-link-scan-acquire.spec.ts): a clean fake here.
+const scanner = hashingScanner();
 const acquire = () =>
   new HighlightAcquireStageService(
     world.root,
@@ -76,6 +80,8 @@ const acquire = () =>
     tool as never,
     world.workspace,
     registry as never,
+    undefined,
+    scanner as never,
   );
 const scan = () =>
   new HighlightScanStageService(
@@ -166,7 +172,8 @@ describe('ACQUIRE', () => {
       expect.objectContaining({
         watchUrl: ctx.job.watchUrl,
         maxHeight: 1080,
-        maxBytes: BigInt(8 * GIB),
+        // The policy allows 8 GiB; a download is capped at what ClamAV can scan (G3).
+        maxBytes: BigInt(HIGHLIGHT_CLAMD_MAX_STREAM_BYTES),
         generation: 3,
         timeoutMs: 3_600_000,
       }),

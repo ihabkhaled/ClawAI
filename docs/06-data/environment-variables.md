@@ -179,12 +179,19 @@ That blocked the 2026-11-27 release until two hand-edited production values were
 - connector-service reads `ROUTING_SERVICE_URL` (default `http://routing-service:4004`, 2026-11-22) only for the admin "Why hidden?" model diagnostic (`GET /internal/router-models/visibility`, service token); the shared `.env` value is used, no new variable.
 - research-service reads `ROUTING_SERVICE_URL` (default `http://routing-service:4004`, ADR-252, 2026-12-01) for the `RESEARCH_VALIDATION` model an admin chose and that model's published price; the shared `.env` value is used, no new variable.
 - research-service reads `FILE_SERVICE_URL` (shared `.env` value, default `https://file-service:4006`, 2026-12-01, ADR-251) to have audio or video the user linked transcribed. No new variable.
-- The plugin service uses `PLUGIN_DATABASE_URL`; the installer derives its password from `PG_PLUGIN_PASSWORD`.
+- The plugin service uses `PLUGIN_DATABASE_URL`; the installer derives its password from `PG_PLUGIN_PASSWORD`. It also reads `FILE_SERVICE_URL` (shared `.env` value, default `https://file-service:4006`, 2026-12-03, ADR-264) to have every imported archive or fetched file scanned by file-service before it is read. No new variable.
+- workspace-service already reads `FILE_SERVICE_URL`; since 2026-12-03 (ADR-264) it also uses it for the pre-relay scan of Drive, OneDrive and SharePoint uploads. No new variable.
 - The live service uses `LIVE_DATABASE_URL`; the installer derives its password from `PG_LIVE_PASSWORD`. It also reads `REDIS_URL`, `FILE_SERVICE_URL`, `CONNECTOR_SERVICE_URL`, `AUTH_SERVICE_URL`, `CHAT_SERVICE_URL`, `FILE_GENERATION_SERVICE_URL` and `INTER_SERVICE_AUTH_TOKEN` (shared values), plus `LIVE_ALLOW_HTTP_SOURCES` (default `false`; `true` lets dev and QA use plain `http://` streams) `LIVE_WORKER_MAX_CONCURRENCY` (default `4`; processing runs one replica works at once) and `LIVE_TWITCH_CLIENT_ID` (2026-11-23; Twitch's public web-player client id for Twitch server pull, not a secret; **since 2026-11-30 only the fallback, kept for one release, of the Live policy's `twitchClientId`**; both empty = Twitch's native pull is off and yt-dlp reads Twitch; kept out of code because gitleaks' `twitch-api-token` rule matches it). The default policy is a DB row (`live_policy_versions`, seeded as version 1), not an env var.
 - `LIVE_ROLE` (live-service, 2026-11-29, **new**): `api` | `highlight-worker` | `all`; **unset means `api`**. It picks what a process runs: `api` is the HTTP API and Live Intelligence, `highlight-worker` is the Highlight Studio engine only (no Live background work), `all` runs both in one process. Compose sets it per container (dev `all`; prod `api` for `live-service` and `highlight-worker` for the worker), so it is **not set in `.env`** (a value in `.env.example` is only a commented example, and compose overrides it). Only `api`, `all` or unset migrate and seed; an unknown value stops the entrypoint (exit 64) and the service refuses to boot. See [service-guide-live](../04-backend/service-guide-live.md) and the [highlight worker runbook](../11-runbooks/runbook-highlight-worker.md).
 - live-service also reads the shared `ENCRYPTION_KEY` (below, 2026-11-29): optional at boot, 64 hex characters and not all zeros when set (a blank value counts as unset), and **refused when `LIVE_ROLE=highlight-worker`**. `JWT_SECRET` is required for `api` and `all` and **optional for `highlight-worker`**. The production worker gets no `env_file`: it holds neither, and refuses to boot with a shared secret set.
 - `HIGHLIGHT_WORKER_TOKEN` (live-service, 2026-11-30, **new secret**, ADR-237): the Highlight worker's only secret. It opens live-service's worker gateway (`/api/v1/internal/highlight-worker/`) and nothing else, and the worker's database password is derived from it. At least 32 characters of letters, digits, `_` or `-`; it must differ from `INTER_SERVICE_AUTH_TOKEN`, `JWT_SECRET` and `ENCRYPTION_KEY` (live-service refuses to boot otherwise). Optional for `api` and `all` (unset: the gateway refuses every call, no worker database role is written, Live is unaffected); required for `highlight-worker`. Production: created on the server by `scripts/ensure-prod-env.sh` (64 hex, never printed); the installers generate it. Empty in development (`all` calls directly). Rotation: [highlight worker runbook](../11-runbooks/runbook-highlight-worker.md).
 - The production `highlight-worker` gets exactly: `NODE_ENV`, `LIVE_ROLE`, `LIVE_DATABASE_URL` (set by compose to the `claw_highlight_worker` role with no password, host `highlight-db-relay`), `LIVE_SERVICE_URL`, `HIGHLIGHT_EGRESS_URL`, `HIGHLIGHT_WORKER_TOKEN`, `NODE_EXTRA_CA_CERTS` and `LIVE_ALLOW_HTTP_SOURCES`.
+- `HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP` (live-service, 2026-12-03, **new, development only, not a secret**, ADR-259): `true` lets an
+  uploaded video skip the ClamAV scan when the optional dev scanner (`COMPOSE_PROFILES=highlight-scan`) is not running. Default
+  `false`. It works only with ALL of: the flag, a `NODE_ENV` that is not `production`, and `LIVE_ROLE=all`. A production
+  configuration refuses to boot with it set; the highlight worker's configuration does not read it; production compose never
+  carries it (`tools/__tests__/highlight-worker-network.test.mjs`). The scanner's address (`highlight-clamav:3310`) is a
+  constant in code and compose, not a variable.
 - `HIGHLIGHT_EGRESS_URL` (highlight-worker only, 2026-11-30, **new, not a secret, not in `.env`**): `http://highlight-egress:3128`, set by the production compose file. The worker's networks have no route out, so every download and direct request goes through this proxy. Required for `LIVE_ROLE=highlight-worker` (`http://host:port`, no path or credentials, else the worker refuses to boot); no other role reads it. The `highlight-db-relay` and `highlight-egress` containers read no variable at all.
 - Memory service uses pgvector extension for embedding similarity search.
 
@@ -404,12 +411,12 @@ in the DB. See ADR-121 and `skills/add-a-fetch-strategy.md`.
 
 ## File Storage
 
-| Variable            | Required | Default         | Description                                   |
-| ------------------- | -------- | --------------- | --------------------------------------------- |
-| `FILE_STORAGE_PATH` | Yes      | `/data/uploads` | Absolute path where uploaded files are stored |
-| `CLAMAV_HOST`       | No       | `clamav`        | ClamAV container host                         |
-| `CLAMAV_PORT`       | No       | `3310`          | ClamAV TCP port                               |
-| `CLAMAV_ENABLED`    | No       | `true`          | Enable/disable antivirus scanning             |
+| Variable            | Required | Default         | Description                                                                                                       |
+| ------------------- | -------- | --------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `FILE_STORAGE_PATH` | Yes      | `/data/uploads` | Absolute path where uploaded files are stored                                                                     |
+| `CLAMAV_HOST`       | No       | `clamav`        | ClamAV container host                                                                                             |
+| `CLAMAV_PORT`       | No       | `3310`          | ClamAV TCP port                                                                                                   |
+| `CLAMAV_ENABLED`    | No       | `true`          | Antivirus scanning; `false` is for development only, file-service refuses to boot with it in production (ADR-262) |
 
 ---
 

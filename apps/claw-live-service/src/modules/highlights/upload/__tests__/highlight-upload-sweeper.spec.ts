@@ -3,6 +3,8 @@
 import { mkdir, readdir, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { HighlightErrorCode } from '@claw/shared-types';
+
 import { HighlightUploadStatus } from '../../../../generated/prisma';
 import { HighlightKeyedQueueService } from '../../shared/services/highlight-keyed-queue.service';
 import { HighlightUploadFilesAdapter } from '../adapters/highlight-upload-files.adapter';
@@ -49,6 +51,8 @@ async function row(userId: string, status: HighlightUploadStatus, ageMs = 0): Pr
   const stored = repository.rows.get(made.id);
   if (stored) {
     stored.status = status;
+    // A READY row carries the moment of its clean scan (ADR-259): without it nothing is handed out.
+    if (status === HighlightUploadStatus.READY) stored.scannedAt = new Date();
     stored.updatedAt = new Date(Date.now() - ageMs);
     stored.createdAt = stored.updatedAt;
   }
@@ -90,11 +94,26 @@ describe('the sweeper', () => {
     expect(repository.rows.get(id)?.status).toBe(HighlightUploadStatus.CONSUMED);
   });
 
-  it('refuses a check that died with its process', async () => {
-    const id = await row('a', HighlightUploadStatus.VALIDATING, HOUR / 2);
+  it('refuses a check no worker finished, with the scan-unavailable code, and deletes its file', async () => {
+    const id = await row('a', HighlightUploadStatus.VALIDATING, (HOUR * 2) / 3 + 60_000);
+    const young = await row('a', HighlightUploadStatus.VALIDATING, 5 * 60_000);
     await sweeper().tick();
-    expect(await folders()).toEqual([]);
-    expect(repository.rows.get(id)?.status).toBe(HighlightUploadStatus.EXPIRED);
+    expect(await folders()).toEqual([young]);
+    expect(repository.rows.get(id)).toMatchObject({
+      status: HighlightUploadStatus.REJECTED,
+      failureCode: HighlightErrorCode.HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE,
+    });
+    expect(repository.rows.get(young)?.status).toBe(HighlightUploadStatus.VALIDATING);
+  });
+
+  it('deletes the file of a refused upload (the worker cannot: its volume is read-only)', async () => {
+    const infected = await row('a', HighlightUploadStatus.REJECTED, 1000);
+    const repository2 = repository.rows.get(infected);
+    if (repository2) repository2.failureCode = HighlightErrorCode.HIGHLIGHT_UPLOAD_INFECTED;
+    const old = await row('a', HighlightUploadStatus.REJECTED, 2 * HOUR);
+    expect(await sweeper().tick()).toBeGreaterThanOrEqual(1);
+    expect(await folders()).toEqual([old]);
+    expect(repository.rows.get(infected)?.status).toBe(HighlightUploadStatus.REJECTED);
   });
 
   it('removes a folder with no row once it is an hour old, and only then', async () => {
@@ -134,6 +153,13 @@ describe('the cleanup port', () => {
     expect(await port().isUsable('a', id)).toBe(false);
     const uploading = await row('a', HighlightUploadStatus.UPLOADING);
     expect(await port().isUsable('a', uploading)).toBe(false);
+  });
+
+  it('never says a READY upload is usable when no scan cleared it', async () => {
+    const id = await row('a', HighlightUploadStatus.READY);
+    const stored = repository.rows.get(id);
+    if (stored) stored.scannedAt = null;
+    expect(await port().isUsable('a', id)).toBe(false);
   });
 
   it("removes the file and the row of a deleted job's upload, and a missing one is done", async () => {

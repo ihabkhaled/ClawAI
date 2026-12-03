@@ -11,6 +11,7 @@ import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { ModelCostClass, type ModelCostRates } from '@claw/shared-types';
 import { TranscribeMediaOutcome, TranscribeMediaRefusal } from '../../../../common/enums';
 import { FileMediaMetricsService } from '../../../metrics/services/file-media-metrics.service';
+import { FileSecurityManager } from '../file-security.manager';
 import { transcribeWithGemini } from '../../adapters/gemini-transcription.adapter';
 import { TranscriptionCapabilityClient } from '../../clients/transcription-capability.client';
 import { TranscriptionRateClient } from '../../clients/transcription-rate.client';
@@ -108,6 +109,11 @@ async function harness(
       TranscriptionCostManager,
       TranscriptionMediaManager,
       FileMediaMetricsService,
+      // ADR-262: the scan itself is proved in every-byte-path-scanned.spec.ts; here the bytes are clean.
+      {
+        provide: FileSecurityManager,
+        useValue: { assertClean: vi.fn().mockResolvedValue(undefined) },
+      },
       { provide: VideoMediaManager, useValue: media },
       { provide: TranscriptionPlatformCostRepository, useValue: ledger },
       { provide: FilesRepository, useValue: {} },

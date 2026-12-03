@@ -29,6 +29,7 @@ import {
   HIGHLIGHT_EVENT_PORT,
   HIGHLIGHT_MODEL_GATEWAY_PORT,
   HIGHLIGHT_POLICY_PORT,
+  HIGHLIGHT_SOURCE_SCAN_PORT,
   HIGHLIGHT_STAGE_REGISTRY,
 } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightEngineState } from '../../contracts/enums/highlight-engine-state.enum';
@@ -42,6 +43,7 @@ import {
 } from '../../engine/constants/highlight-engine-runtime.constants';
 import { HighlightStageRegistryService } from '../../engine/services/highlight-stage-registry.service';
 import { HighlightsModule } from '../../highlights.module';
+import { hashingScanner } from '../../media/__tests__/support/hashing-scanner';
 import { highlightStoredExplanationSchema } from '../../contracts/schemas/highlight-clip-explanation.schema';
 import { HighlightFinishedPublisherService } from '../../jobs/services/highlight-finished-publisher.service';
 import { HIGHLIGHT_MEDIA_ROOT } from '../../media/constants/highlight-media.constants';
@@ -174,6 +176,8 @@ beforeAll(async () => {
     [HighlightResearchClient, world.search],
     [HIGHLIGHT_MODEL_GATEWAY_PORT, world.gateway],
     [HIGHLIGHT_CHARGE_PORT, world.charge],
+    // The fake download is not a video; the scan of a download is proven in highlight-link-scan-acquire.spec.ts.
+    [HIGHLIGHT_SOURCE_SCAN_PORT, hashingScanner()],
     [HIGHLIGHT_EVENT_PORT, world.events],
     [HighlightEventBusService, world.events],
     [

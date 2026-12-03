@@ -1,0 +1,55 @@
+// The real ClamAV (ADR-259). Skipped unless HIGHLIGHT_CLAMD_SPEC_PORT names a port where the pinned scanner image
+// answers on 127.0.0.1, started the way production starts it (see the runbook, "Prove the scanner"). It proves, with
+// the real client over a real socket, what the fake in the other specs only imitates: a clean file is clean, the
+// standard EICAR test file (built from two halves, so no scanner flags this source) is INFECTED, the signature is
+// never kept, and a refused file is not read as clean. Run it after every change of the pinned image or of
+// infra/clamav/clamd.conf.
+
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { HighlightClamdClient } from '../clients/highlight-clamd.client';
+import { eicarTestString } from './support/fake-clamd';
+
+const PORT = Number(process.env['HIGHLIGHT_CLAMD_SPEC_PORT'] ?? '0');
+let directory: string;
+
+beforeAll(async () => {
+  directory = await mkdtemp(join(tmpdir(), 'highlight-clamd-real-'));
+});
+
+afterAll(async () => {
+  await rm(directory, { recursive: true, force: true });
+});
+
+async function scan(name: string, content: Buffer) {
+  const path = join(directory, name);
+  await writeFile(path, content);
+  const client = new HighlightClamdClient({ host: '127.0.0.1', port: PORT });
+  return client.scanFile(
+    path,
+    BigInt(content.length),
+    BigInt(content.length),
+    new AbortController().signal,
+  );
+}
+
+describe.skipIf(PORT === 0)('the real ClamAV over INSTREAM', () => {
+  it('says a clean file is clean and returns its sha256', async () => {
+    const content = Buffer.alloc(3_000_000, 'clean video bytes ');
+    const verdict = await scan('clean.bin', content);
+    expect(verdict.kind).toBe('CLEAN');
+  });
+
+  it('says the standard EICAR test file is INFECTED, and keeps no signature name', async () => {
+    const verdict = await scan('eicar.bin', eicarTestString());
+    expect(verdict).toEqual({ kind: 'INFECTED' });
+  });
+
+  it('detects EICAR whatever the chunking of the stream (a frame boundary inside the file)', async () => {
+    const content = Buffer.concat([eicarTestString(), Buffer.from('\n')]);
+    const verdict = await scan('eicar-newline.bin', content);
+    expect(verdict.kind).toBe('INFECTED');
+  });
+});

@@ -3812,6 +3812,7 @@ export const zh: TranslationDictionary = {
     connect: {
       title: '连接设备',
       approveDescription: '在批准之前查看设备详细信息和范围。',
+      codeConfirm: '请确认此配对码与终端中显示的一致：',
       scopesLabel: '权限（范围）',
       approveButton: '批准',
       denyButton: '取消',

@@ -2508,3 +2508,11 @@ ADR-133 and ADR-244 amendments.
 - **A step between two model calls holds the thread's Stop key** (`openStopScope`), or Stop is silently lost.
 - **A long text read on the request path is remembered, not re-read.** Fold or index it through `LongTextCache`
   (bounded) and test the work by counting computations, never by a tight clock: CI runs under coverage, several times slower.
+
+## The public share asset route never echoes a stored type (2026-12-03, ADR-262 addendum)
+
+`GET /public/chat-shares/:id/assets/:assetId` is anonymous and on the app's origin. `PublicChatShareService.streamPublicAsset`
+sends png, jpeg, gif or webp (`PUBLIC_SHARE_ASSET_CONTENT_TYPES`) `inline`; any other stored type (an SVG row from before
+file-service's allow-list included) goes out as `application/octet-stream` + `attachment`. Every response carries
+`Content-Security-Policy: default-src 'none'; sandbox` and `nosniff`. Never set the type from `asset.mimeType` directly.
+Test: `controllers/__tests__/public-chat-shares.controller.spec.ts`.

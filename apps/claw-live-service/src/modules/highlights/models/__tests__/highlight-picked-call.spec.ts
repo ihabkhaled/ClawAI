@@ -15,6 +15,7 @@ import { HighlightModelCallRepository } from '../repositories/highlight-model-ca
 import { HighlightPlatformBudgetRepository } from '../repositories/highlight-platform-budget.repository';
 import { HighlightPlatformBudgetService } from '../services/highlight-platform-budget.service';
 import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
+import { passThroughPickLease } from '../../tokens/__tests__/support/highlight-pick-lease.fake';
 
 vi.mock('../../../../app/config/app.config', () => ({
   AppConfig: {
@@ -107,6 +108,7 @@ beforeEach(() => {
     new HighlightPickSettlementManager(calls, chat, absorbed, harness.billing),
     harness.billing,
     { rateFor: async () => rate, maxCallMicroUsd: highlightCallMaxMicroUsd },
+    passThroughPickLease,
   );
 });
 

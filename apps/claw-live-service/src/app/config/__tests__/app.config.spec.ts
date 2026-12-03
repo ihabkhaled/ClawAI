@@ -233,6 +233,31 @@ describe('AppConfig', () => {
       AppConfig.validate();
       expect(() => AppConfig.jwtSecret()).toThrow('JWT_SECRET');
     });
+
+    it('never reads the development switch that skips the upload scan: it always scans (ADR-259)', () => {
+      stubWorkerEnv({ HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP: 'true', NODE_ENV: 'development' });
+      expect(AppConfig.validate().HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP).toBe(false);
+    });
+  });
+
+  describe('the development switch that skips the upload scan (ADR-259)', () => {
+    it('is off by default and parses as a flag', () => {
+      stubBaseEnv();
+      delete process.env['HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP'];
+      expect(AppConfig.validate().HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP).toBe(false);
+      stubBaseEnv({ HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP: 'true', NODE_ENV: 'development' });
+      expect(AppConfig.validate().HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP).toBe(true);
+    });
+
+    it('stops production from booting with it set, naming it', () => {
+      stubBaseEnv({ HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP: 'true', NODE_ENV: 'production' });
+      expect(() => AppConfig.validate()).toThrow('HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP');
+    });
+
+    it('refuses a value that is not true or false', () => {
+      stubBaseEnv({ HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP: 'yes' });
+      expect(() => AppConfig.validate()).toThrow('HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP');
+    });
   });
 
   describe('the worker token on the API side', () => {

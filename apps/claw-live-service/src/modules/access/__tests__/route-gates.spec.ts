@@ -50,6 +50,7 @@ const LIFECYCLE = 'highlights/jobs/services/highlight-job-lifecycle.service.ts';
 const PUBLISH = 'highlights/youtube/services/highlight-publication-create.service.ts';
 const CONTROL = 'highlights/youtube/services/highlight-publication-control.service.ts';
 const CONNECT = 'highlights/youtube/services/highlight-youtube-connect.service.ts';
+const OWN_VIDEOS = 'highlights/youtube/services/highlight-own-videos.service.ts';
 
 const newWork = (file: string): readonly [Gate, Enforcement] => [
   'NEW_WORK',
@@ -109,6 +110,8 @@ const ROUTES: Readonly<Record<string, Gate | readonly [Gate, Enforcement]>> = {
   'POST highlights/publications/:id/visibility': newWork(CONTROL),
   'POST highlights/youtube/oauth/start': newWork(CONNECT),
   'POST highlights/youtube/oauth/complete': newWork(CONNECT),
+  // The wizard's picker of the channel's own uploads (ADR-260): new work, owner-scoped, nothing stored.
+  'GET highlights/youtube/videos': newWork(OWN_VIDEOS),
   // A chunk is the owner's own upload, created under the full rule; the platform switches still apply.
   'POST highlights/uploads/:id/chunks/:index': 'OWNER',
   'GET highlights/uploads/:id': 'OWNER',
