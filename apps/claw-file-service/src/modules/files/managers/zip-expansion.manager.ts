@@ -12,7 +12,11 @@ import { AppConfig } from '../../../app/config/app.config';
 import { BusinessException } from '../../../common/errors/business.exception';
 import { archiveExpansionSlots } from '../../../common/utilities/whole-file-memory-budget.utility';
 import { ArchiveEntryStatus } from '../../../common/enums/archive-entry-status.enum';
-import { readStagedEntry, saveFile } from '../../../common/utilities/file-storage.utility';
+import {
+  deleteFile,
+  readStagedEntry,
+  saveFile,
+} from '../../../common/utilities/file-storage.utility';
 import {
   prepareExtractionDir,
   removeExtractionDir,
@@ -24,6 +28,7 @@ import {
 } from '../../../common/utilities/archive-format.utility';
 import {
   ARCHIVE_ENCRYPTED_ERROR_CODE,
+  ARCHIVE_REMOVED_MESSAGE,
   ARCHIVE_ROOT_DEPTH,
   ARCHIVE_STAGING_FAILED_MESSAGE,
   BYTES_PER_MEGABYTE,
@@ -255,28 +260,26 @@ export class ZipExpansionManager {
     // lost its bytes on the next restart. The UUID keeps two entries with the
     // same basename (src/index.ts, test/index.ts) from overwriting each other.
     const storagePath = saveFile(`${String(Date.now())}-${randomUUID()}-${filename}`, buffer);
-    const child = await this.filesRepository.create({
-      userId: parentFile.userId,
-      filename,
-      mimeType,
-      sizeBytes: entry.sizeBytes,
-      storagePath,
-      // A child lives exactly as long as the archive it came from.
-      retentionExpiresAt: parentFile.retentionExpiresAt,
-    });
+    const child = await this.filesRepository.createExtractedChild(
+      {
+        userId: parentFile.userId,
+        filename,
+        mimeType,
+        sizeBytes: entry.sizeBytes,
+        storagePath,
+        // A child lives exactly as long as the archive it came from.
+        retentionExpiresAt: parentFile.retentionExpiresAt,
+      },
+      parentFile.id,
+      entry.archivePath,
+    );
+    if (child === null) {
+      // The archive was deleted while it was being expanded: keep no bytes and stop.
+      deleteFile(storagePath);
+      throw new Error(ARCHIVE_REMOVED_MESSAGE);
+    }
 
-    // Stamp the parent linkage. We do it after create because CreateFileData
-    // does not (yet) accept parentFileId / isExtracted — this keeps the
-    // repository contract narrow while still persisting the relationship.
-    await this.filesRepository.markAsExtractedChild(child.id, parentFile.id, entry.archivePath);
-
-    const linkedChild: FileRow = {
-      ...child,
-      parentFileId: parentFile.id,
-      isExtracted: true,
-      archivePath: entry.archivePath,
-    };
-    await this.processChild(linkedChild, context);
+    await this.processChild(child, context);
 
     const state = await this.filesRepository.findExtractionState(child.id);
     return classifyExtractedChild({
@@ -385,6 +388,13 @@ export class ZipExpansionManager {
   ): Promise<void> {
     const errorMessage = error instanceof Error ? error.message : 'Unknown ZIP expansion error';
     const code = error instanceof BusinessException ? error.code : ZIP_EXPANSION_FAILED_ERROR_CODE;
+    // A deleted archive has no row to mark and nobody to tell.
+    if (!(await this.filesRepository.isLiveRow(parentFile.id))) {
+      this.logger.log(
+        `expandArchive: parentFileId=${parentFile.id} was removed, expansion stopped`,
+      );
+      return;
+    }
     this.logger.error(
       `expandArchive: parentFileId=${parentFile.id} failed code=${code} message=${errorMessage}`,
     );

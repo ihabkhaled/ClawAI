@@ -22,6 +22,7 @@ import { type FileChunksRepository } from '../../repositories/file-chunks.reposi
 import { type FileSecurityManager } from '../../managers/file-security.manager';
 import { FileRetentionSweeperManager } from '../../managers/file-retention-sweeper.manager';
 import { type File, FileIngestionStatus } from '../../../../generated/prisma';
+import { FileRemovalManager } from '../../managers/file-removal.manager';
 
 vi.mock('../../../../common/utilities', () => {
   const saveFile = vi.fn().mockReturnValue('/data/uploads/test-file.txt');
@@ -88,12 +89,14 @@ const mockFilesRepository = (): Record<keyof FilesRepository, Mock> => ({
   findAll: vi.fn(),
   updateIngestionStatus: vi.fn(),
   saveExtractionResult: vi.fn(),
-  delete: vi.fn(),
   countAll: vi.fn(),
   findExpiredBefore: vi.fn(),
   findStaleProcessingBefore: vi.fn().mockResolvedValue([]),
-  deleteById: vi.fn(),
-  markAsExtractedChild: vi.fn(),
+  markForRemoval: vi.fn(),
+  findChildrenForRemoval: vi.fn(),
+  deleteIfPresent: vi.fn(),
+  isLiveRow: vi.fn(),
+  createExtractedChild: vi.fn(),
   recordExtractionMetadata: vi.fn(),
   findExtractionState: vi.fn(),
   findExtractedText: vi.fn(),
@@ -157,6 +160,10 @@ describe('FilesService lifecycle events (Slice D backend 3)', () => {
         cleanup: vi.fn(),
       } as never,
       mockProcessingManager(),
+      new FileRemovalManager(
+        filesRepo as unknown as FilesRepository,
+        chunksRepo as unknown as FileChunksRepository,
+      ),
     );
   });
 
@@ -360,7 +367,8 @@ describe('FilesService lifecycle events (Slice D backend 3)', () => {
     it("publishes FILE_DELETED with reason='USER' and deletedBy=authenticated userId", async () => {
       const file = buildFile({ id: 'file-del', userId: 'user-1', filename: 'gone.txt' });
       filesRepo.findById.mockResolvedValue(file);
-      filesRepo.delete.mockResolvedValue(file);
+      filesRepo.findChildrenForRemoval.mockResolvedValue([]);
+      filesRepo.deleteIfPresent.mockResolvedValue(true);
       chunksRepo.deleteByFileId.mockResolvedValue(0);
 
       const shown = await service.deleteFile('file-del', 'user-1');
@@ -398,10 +406,16 @@ describe('FileRetentionSweeperManager retention sweep events (Slice D backend 3)
   beforeEach(() => {
     vi.clearAllMocks();
     filesRepo = mockFilesRepository();
+    filesRepo.findChildrenForRemoval.mockResolvedValue([]);
+    filesRepo.deleteIfPresent.mockResolvedValue(true);
     rabbitMQ = mockRabbitMQ();
     manager = new FileRetentionSweeperManager(
       filesRepo as unknown as FilesRepository,
       rabbitMQ as unknown as RabbitMQService,
+      new FileRemovalManager(
+        filesRepo as unknown as FilesRepository,
+        mockFileChunksRepository() as unknown as FileChunksRepository,
+      ),
     );
   });
 
@@ -420,7 +434,7 @@ describe('FileRetentionSweeperManager retention sweep events (Slice D backend 3)
 
     // Disk + DB delete happened first.
     expect(mockedDeleteFile).toHaveBeenCalledWith('/data/uploads/old.txt');
-    expect(filesRepo.deleteById).toHaveBeenCalledWith('expired-1');
+    expect(filesRepo.deleteIfPresent).toHaveBeenCalledWith('expired-1');
 
     // BOTH events published — 2 events per reaped file.
     const retentionCalls = rabbitMQ.publish!.mock.calls.filter(

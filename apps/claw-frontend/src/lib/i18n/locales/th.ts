@@ -38,6 +38,7 @@ import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
 import { researchGovernanceTh } from './research-governance/th';
+import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -2686,6 +2687,8 @@ export const th: TranslationDictionary = {
     openCta: 'เปิด',
   },
   catalog: {
+    elapsed: 'ผ่านไป {duration}',
+    timeLeft: 'เหลือประมาณ {duration}',
     title: 'แคตตาล็อกรุ่น',
     description: 'เรียกดูและดาวน์โหลดโมเดล AI',
     searchPlaceholder: 'ค้นหารุ่น...',
@@ -4853,6 +4856,7 @@ export const th: TranslationDictionary = {
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.th,
   pickedModel: PICKED_MODEL_TRANSLATIONS.th,
   modelScale: MODEL_SCALE_TRANSLATIONS.th,
+  researchNotice: RESEARCH_NOTICE_TRANSLATIONS.th,
   creditFallback: CREDIT_FALLBACK_TRANSLATIONS.th,
   highlightPlans: highlightPlansTh,
   highlights: highlightsTh,

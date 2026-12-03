@@ -228,12 +228,12 @@ describe('describeResearchPlatformTest', () => {
       describeResearchPlatformTest(
         {
           outcome: ResearchPlatformTestOutcome.FAILED,
-          result: { ...result, ok: false, errorCode: 'BLOCKED' },
+          result: { ...result, ok: false, errorCode: 'UNSAFE_URL' },
         },
         t,
         'en',
       ).label,
-    ).toBe('Failed (BLOCKED) after 121 ms');
+    ).toBe(`Failed (${getTranslation(Locale.EN, 'researchNotice.page.notAllowed')}) after 121 ms`);
     expect(
       describeResearchPlatformTest(
         { outcome: ResearchPlatformTestOutcome.REQUEST_FAILED, result: null },

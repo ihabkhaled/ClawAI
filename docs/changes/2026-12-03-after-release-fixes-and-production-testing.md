@@ -29,3 +29,16 @@ this wave's commit; this change record.
 
 Also: `package-lock.json` (one declared frontend dependency, already installed), `skills/add-an-archive-format.md`, the
 regenerated routers (`CODEX.md`, `DEEPSEEK.md`, `GEMINI.md`, `GLM.md`, `KIMI.md`, `MISTRAL.md`, `QWEN.md`) and `wiki/**`.
+
+## Second production pass (v1.268.2)
+
+Uploads, a Free Highlight upload and the interface fixes were walked again on production. Fixed from that pass:
+
+- Deleting an archive now removes everything extracted from it, nested archives included (it left the entries readable).
+  A read-only production count found no orphaned entries.
+- Upload speed names "per second" once.
+- Right-to-left tables align their headers; the top bar title is readable on a phone in landscape.
+- Research codes, warnings and download progress words are translated; stored server error text is no longer shown.
+
+Still open, owner decisions: account deletion removes no files; the daily antivirus signature reload can show one
+down bucket (see the ClamAV runbook); the paid research providers answering 402 and 429 need their accounts checked.

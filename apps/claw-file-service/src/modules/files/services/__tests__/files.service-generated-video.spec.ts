@@ -41,6 +41,7 @@ describe('FilesService.storeGeneratedVideo', () => {
       { runAllChecks, getSanitizedFilename: vi.fn((name: string) => name) } as never,
       {} as never,
       { processFile, requestVideoProcessing: vi.fn(), updateIngestionStatus: vi.fn() },
+      {} as never,
     );
   });
 

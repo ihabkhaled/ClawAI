@@ -38,6 +38,7 @@ import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
 import { researchGovernancePt } from './research-governance/pt';
+import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -2851,6 +2852,8 @@ export const pt: TranslationDictionary = {
     openCta: 'Abrir',
   },
   catalog: {
+    elapsed: '{duration} decorridos',
+    timeLeft: 'faltam ~{duration}',
     title: 'Catálogo de Modelos',
     description: 'Navegar e baixar modelos de IA',
     searchPlaceholder: 'Pesquisar modelos...',
@@ -5091,6 +5094,7 @@ export const pt: TranslationDictionary = {
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.pt,
   pickedModel: PICKED_MODEL_TRANSLATIONS.pt,
   modelScale: MODEL_SCALE_TRANSLATIONS.pt,
+  researchNotice: RESEARCH_NOTICE_TRANSLATIONS.pt,
   creditFallback: CREDIT_FALLBACK_TRANSLATIONS.pt,
   highlightPlans: highlightPlansPt,
   highlights: highlightsPt,

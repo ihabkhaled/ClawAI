@@ -159,13 +159,20 @@ describe('Research platforms page', () => {
 
   it('shows a failed test with its code, and a request that never ran', async () => {
     mocks.test
-      .mockResolvedValueOnce({ ok: false, resultCount: 0, latencyMs: 8000, errorCode: 'TIMEOUT' })
+      .mockResolvedValueOnce({
+        ok: false,
+        resultCount: 0,
+        latencyMs: 8000,
+        errorCode: 'SEARCH_TIMEOUT',
+      })
       .mockRejectedValueOnce(new Error('network'));
     renderPage();
 
     fireEvent.click(await screen.findByTestId('research-platform-test-reddit'));
     const failed = await screen.findByTestId('research-platform-test-result-reddit');
-    expect(failed).toHaveTextContent('Failed (TIMEOUT) after 8000 ms');
+    expect(failed).toHaveTextContent(
+      'Failed (The web search took too long, so this answer may be missing sources.) after 8000 ms',
+    );
     expect(failed).toHaveAttribute('data-outcome', ResearchPlatformTestOutcome.FAILED);
 
     fireEvent.click(screen.getByTestId('research-platform-test-arxiv'));

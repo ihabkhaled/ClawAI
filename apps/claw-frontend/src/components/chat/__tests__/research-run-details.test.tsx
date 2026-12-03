@@ -99,4 +99,18 @@ describe('ResearchRunDetails', () => {
     expect(screen.getByText('research.evidence.warningGeneric')).toBeInTheDocument();
     expect(screen.queryByText(raw)).not.toBeInTheDocument();
   });
+
+  it('shows translated workflow, mode, step and status words instead of stored codes', () => {
+    render(<ResearchRunDetails message={message} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'research.results.open' }));
+
+    expect(
+      screen.getAllByText('research.runs.workflows.SEARCH_FETCH_EXTRACT').length,
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText('researchNotice.modes.detailed').length).toBeGreaterThan(0);
+    expect(screen.getByText('researchNotice.phases.search')).toBeInTheDocument();
+    expect(screen.getByText('researchNotice.traceStatus.ok')).toBeInTheDocument();
+    expect(screen.queryByText('2 results from Exa')).not.toBeInTheDocument();
+  });
 });

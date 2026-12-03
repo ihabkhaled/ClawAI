@@ -1895,9 +1895,28 @@ blocked, but the page is still drawn on our origin and a `meta refresh` redirect
   (`research.runs.workflows.*`, `.statuses.*`), a Highlight platform uses `highlightPlatformName`. Dates take the app
   `locale`, not the browser's.
 
-## Research warnings are never raw driver text (2026-12-03)
+## Research views never print stored text or codes (2026-12-03)
 
-`EvidenceViewer`, the runs page and the chat Search Results trace show a stored warning, error or message through `researchWarningText`
-(`utilities/research-warning.utility.ts`): database, network and JavaScript runtime text from older rows becomes
-`research.evidence.warningGeneric` (13 locales). The patterns are narrow on purpose, since a warning may quote the user.
-Warning rows wrap anywhere (`[overflow-wrap:anywhere]`) and a source address is 44px tall under `touch:`.
+- A stored warning, error or trace message is **never** rendered. `describeResearchWarning(s)`
+  (`utilities/research-warning.utility.ts`) maps each shape research-service writes (old rows included) to one
+  translated `researchNotice.*` sentence plus an address or host list shown in `<bdi dir="ltr">`
+  (`ResearchNoticeLine`); anything unknown is `research.evidence.warningGeneric`. No vendor name, HTTP status or code.
+- A new service sentence or `ResearchErrorCode` gets its line in `constants/research-warning.constants.ts`
+  (the utility test reads the service's code enum, so a new code fails the build). Rules are anchored and linear.
+- Workflow, mode, source, tool, provider kind, trace phase and status are words from
+  `utilities/research-evidence-label.utility.ts`, never the stored value. The chat message provenance line and the
+  platform test result use the same helpers.
+- Titles, snippets and intents take `dir={resolveTextDirection(x) ?? 'auto'}`; addresses are `dir="ltr"`.
+- The service's API still returns the English text (the answering model reads it); only the UI maps it.
+- Warning rows wrap anywhere (`[overflow-wrap:anywhere]`) and a source address is 44px tall under `touch:`.
+
+## Top bar title width and table direction (2026-12-03)
+
+- The secondary top bar controls (currency, language, tours, feedback, theme) are inline only from
+  `@min-[60rem]` of the bar's content box; below it they are in the "More" panel (`topbar.tsx` and
+  `topbar-overflow-menu.tsx` change together). Do not lower it: from `@3xl` an 844px landscape phone left the page
+  title 0 to 16px wide. `@5xl` is too high: a 1280px laptop beside the sidebar has 61rem. A new top bar control is
+  re-measured with `tests/e2e/topbar-title-table-rtl.spec.ts`.
+- Every table aligns with logical classes (`text-start`, `text-end`, `ps-*`, `pe-*`), never `text-left`/`text-right`:
+  headers stayed left aligned in Arabic. `components/ui/__tests__/table-logical-direction.test.tsx` scans every file
+  that draws a table.

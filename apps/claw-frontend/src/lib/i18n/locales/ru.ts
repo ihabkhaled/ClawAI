@@ -38,6 +38,7 @@ import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
 import { researchGovernanceRu } from './research-governance/ru';
+import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -2842,6 +2843,8 @@ export const ru: TranslationDictionary = {
     openCta: 'Открыть',
   },
   catalog: {
+    elapsed: 'прошло {duration}',
+    timeLeft: 'осталось ~{duration}',
     title: 'Каталог моделей',
     description: 'Просмотр и загрузка моделей ИИ',
     searchPlaceholder: 'Поиск моделей...',
@@ -5089,6 +5092,7 @@ export const ru: TranslationDictionary = {
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.ru,
   pickedModel: PICKED_MODEL_TRANSLATIONS.ru,
   modelScale: MODEL_SCALE_TRANSLATIONS.ru,
+  researchNotice: RESEARCH_NOTICE_TRANSLATIONS.ru,
   creditFallback: CREDIT_FALLBACK_TRANSLATIONS.ru,
   highlightPlans: highlightPlansRu,
   highlights: highlightsRu,

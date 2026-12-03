@@ -77,12 +77,14 @@ describe('FilesService extraction wiring', () => {
       findAll: vi.fn(),
       updateIngestionStatus: vi.fn(),
       saveExtractionResult: vi.fn(),
-      delete: vi.fn(),
       countAll: vi.fn(),
       findExpiredBefore: vi.fn(),
       findStaleProcessingBefore: vi.fn(),
-      deleteById: vi.fn(),
-      markAsExtractedChild: vi.fn(),
+      markForRemoval: vi.fn(),
+      findChildrenForRemoval: vi.fn(),
+      deleteIfPresent: vi.fn(),
+      isLiveRow: vi.fn(),
+      createExtractedChild: vi.fn(),
       recordExtractionMetadata: vi.fn(),
       countChildrenByParent: vi.fn().mockResolvedValue(new Map()),
     };
@@ -113,6 +115,7 @@ describe('FilesService extraction wiring', () => {
         cleanup: vi.fn(),
       } as never,
       processing,
+      {} as never,
     );
   });
 

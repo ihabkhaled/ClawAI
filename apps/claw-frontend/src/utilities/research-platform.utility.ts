@@ -25,6 +25,7 @@ import type {
   UpdateResearchPlatformRequest,
 } from '@/types/research-platform.types';
 import { pluralText } from '@/utilities/plural-text.utility';
+import { describeResearchWarning } from '@/utilities/research-warning.utility';
 
 /** Entries of a domains / languages box: split on commas, spaces or new lines, blanks and repeats dropped. */
 export function parseResearchPlatformList(text: string, lowercase: boolean): string[] {
@@ -178,7 +179,7 @@ export function describeResearchPlatformTest(
     outcome: state.outcome,
     label:
       code.length > 0
-        ? t('researchPlatforms.testFailed', { code, ms })
+        ? t('researchPlatforms.testFailed', { code: describeResearchWarning(code, t).text, ms })
         : t('researchPlatforms.testFailedNoCode', { ms }),
   };
 }

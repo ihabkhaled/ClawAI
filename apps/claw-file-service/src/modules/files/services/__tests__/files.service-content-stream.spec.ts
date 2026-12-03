@@ -85,11 +85,19 @@ describe('FilesService.sendFileContent', () => {
       findStoredContent: vi.fn(async () => BYTES.toString('base64')),
       hasStoredContent: vi.fn(async () => true),
     };
-    service = new FilesService(files as never, {} as never, {} as never, {} as never, {} as never, {
-      processFile: vi.fn(),
-      requestVideoProcessing: vi.fn(),
-      updateIngestionStatus: vi.fn(),
-    });
+    service = new FilesService(
+      files as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {
+        processFile: vi.fn(),
+        requestVideoProcessing: vi.fn(),
+        updateIngestionStatus: vi.fn(),
+      },
+      {} as never,
+    );
   });
 
   const send = (res: Reader, includeContent = true, userId = 'owner-1') =>

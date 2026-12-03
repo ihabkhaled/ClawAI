@@ -38,6 +38,7 @@ import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
 import { researchGovernanceJa } from './research-governance/ja';
+import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -2802,6 +2803,8 @@ export const ja: TranslationDictionary = {
     openCta: '開く',
   },
   catalog: {
+    elapsed: '経過 {duration}',
+    timeLeft: '残り約 {duration}',
     title: 'モデルカタログ',
     description: 'AI モデルを参照してダウンロードする',
     searchPlaceholder: 'モデルを検索...',
@@ -5043,6 +5046,7 @@ export const ja: TranslationDictionary = {
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.ja,
   pickedModel: PICKED_MODEL_TRANSLATIONS.ja,
   modelScale: MODEL_SCALE_TRANSLATIONS.ja,
+  researchNotice: RESEARCH_NOTICE_TRANSLATIONS.ja,
   creditFallback: CREDIT_FALLBACK_TRANSLATIONS.ja,
   highlightPlans: highlightPlansJa,
   highlights: highlightsJa,

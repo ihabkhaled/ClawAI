@@ -94,7 +94,7 @@ export function SmartRouterRevisionsTab({
                 <TableHead>{t('smartRouterAdmin.revisions.columnMode')}</TableHead>
                 <TableHead>{t('smartRouterAdmin.revisions.columnEntries')}</TableHead>
                 <TableHead>{t('smartRouterAdmin.revisions.columnPublished')}</TableHead>
-                <TableHead className="text-right" />
+                <TableHead className="text-end" />
               </TableRow>
             </TableHeader>
             <TableBody>

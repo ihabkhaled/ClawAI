@@ -34,6 +34,7 @@ const service = (): FilesService =>
     { runAllChecks: vi.fn().mockResolvedValue({ passed: true, checks: [] }) } as never,
     {} as never,
     {} as never,
+    {} as never,
   );
 
 const request = (overrides: Partial<ExtractTextDto> = {}): ExtractTextDto => ({

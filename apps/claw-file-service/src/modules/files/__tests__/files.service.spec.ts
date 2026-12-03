@@ -10,6 +10,7 @@ import { EventPattern } from '@claw/shared-types';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import { FileIngestionStatus } from '../../../generated/prisma';
 import { MAX_FILE_SIZE } from '../types/files.types';
+import { FileRemovalManager } from '../managers/file-removal.manager';
 
 vi.mock('../../../common/utilities', () => {
   const saveFile = vi.fn().mockReturnValue('/data/uploads/test-file.txt');
@@ -83,12 +84,14 @@ const mockFilesRepository = (): Record<keyof FilesRepository, Mock> => ({
   findAll: vi.fn(),
   updateIngestionStatus: vi.fn(),
   saveExtractionResult: vi.fn(),
-  delete: vi.fn(),
   countAll: vi.fn(),
   findExpiredBefore: vi.fn(),
   findStaleProcessingBefore: vi.fn().mockResolvedValue([]),
-  deleteById: vi.fn(),
-  markAsExtractedChild: vi.fn(),
+  markForRemoval: vi.fn(),
+  findChildrenForRemoval: vi.fn(),
+  deleteIfPresent: vi.fn(),
+  isLiveRow: vi.fn(),
+  createExtractedChild: vi.fn(),
   recordExtractionMetadata: vi.fn(),
   findExtractionState: vi.fn(),
   findExtractedText: vi.fn(),
@@ -146,6 +149,10 @@ describe('FilesService', () => {
         cleanup: vi.fn(),
       } as never,
       mockProcessingManager,
+      new FileRemovalManager(
+        filesRepo as unknown as FilesRepository,
+        chunksRepo as unknown as FileChunksRepository,
+      ),
     );
   });
 
@@ -521,14 +528,15 @@ describe('FilesService', () => {
   describe('deleteFile', () => {
     it('should delete file, chunks, and disk file', async () => {
       filesRepo.findById.mockResolvedValue(mockFileWithChunks);
-      filesRepo.delete.mockResolvedValue(mockFile);
+      filesRepo.findChildrenForRemoval.mockResolvedValue([]);
+      filesRepo.deleteIfPresent.mockResolvedValue(true);
       chunksRepo.deleteByFileId.mockResolvedValue(1);
 
       const result = await service.deleteFile('file-1', 'user-1');
 
-      expect(result).toEqual(toOwnerFileView(mockFile));
+      expect(result).toEqual(toOwnerFileView(mockFileWithChunks));
       expect(chunksRepo.deleteByFileId).toHaveBeenCalledWith('file-1');
-      expect(filesRepo.delete).toHaveBeenCalledWith('file-1');
+      expect(filesRepo.deleteIfPresent).toHaveBeenCalledWith('file-1');
     });
 
     it('should throw EntityNotFoundException when not found', async () => {

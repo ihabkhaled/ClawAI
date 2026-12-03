@@ -49,7 +49,7 @@ export function ResearchProviderRow({
       </td>
       <td
         data-label={t('research.providers.col.actions')}
-        className="touch:block touch:border-t px-3 py-2 text-right"
+        className="touch:block touch:border-t px-3 py-2 text-end"
       >
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button

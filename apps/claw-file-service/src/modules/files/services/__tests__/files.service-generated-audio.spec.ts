@@ -40,6 +40,7 @@ describe('FilesService.storeGeneratedAudio', () => {
       } as never,
       {} as never,
       { processFile, requestVideoProcessing: vi.fn(), updateIngestionStatus: vi.fn() },
+      {} as never,
     );
   });
 

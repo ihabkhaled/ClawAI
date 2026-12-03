@@ -34,27 +34,36 @@ const stored = (warnings: string[]): void => {
 
 describe('EvidenceViewer warnings', () => {
   it.each([
-    `Fetch failed for ${url}: Invalid \`prisma.pageCache.upsert()\` invocation: Database error. Code: \`22021\`. Message: \`invalid byte sequence for encoding "UTF8": 0x00\``,
-    'Provider Firecrawl failed: (data.data ?? []).map is not a function',
-    'Provider Exa failed: connect ECONNREFUSED 10.0.0.4:443',
-    'Provider Exa failed: fetch failed',
-    "Scrape failed for https://a.example: Cannot read properties of undefined (reading 'x')",
-  ])('shows a translated sentence instead of the raw text of an old row: %s', (raw) => {
+    [
+      `Fetch failed for ${url}: Invalid \`prisma.pageCache.upsert()\` invocation: Database error. Code: \`22021\`. Message: \`invalid byte sequence for encoding "UTF8": 0x00\``,
+      'researchNotice.page.unread',
+    ],
+    [
+      'Provider Firecrawl failed: Firecrawl search failed: HTTP 402',
+      'researchNotice.search.sourceFailed',
+    ],
+    [
+      'Provider Exa failed: connect ECONNREFUSED 10.0.0.4:443',
+      'researchNotice.search.sourceFailed',
+    ],
+    [
+      "Scrape failed for https://a.example: Cannot read properties of undefined (reading 'x')",
+      'researchNotice.page.extractFailed',
+    ],
+    ['(data.data ?? []).map is not a function', 'research.evidence.warningGeneric'],
+  ])('shows a translated sentence instead of the stored text: %s', (raw, key) => {
     stored([raw]);
 
-    expect(screen.getByRole('listitem')).toHaveTextContent('research.evidence.warningGeneric');
+    expect(screen.getByRole('listitem')).toHaveTextContent(key);
     expect(screen.queryByText(raw)).not.toBeInTheDocument();
+    expect(screen.getByRole('listitem').textContent).not.toMatch(/Firecrawl|HTTP|prisma|ECONN/u);
   });
 
-  it.each([
-    'Combined results from 3 providers: Exa.AI, Google Search, Ollama Web Search',
-    'Fetch failed for https://a.example/x: The server answered HTTP 404.',
-    'Provider Exa failed: It could not be processed.',
-    'Search results were withheld because the returned pages were too weakly matched to the request: "database error".',
-  ])('keeps a readable warning as it is: %s', (warning) => {
-    stored([warning]);
+  it('shows the page address of a failed read left to right', () => {
+    stored(['Fetch failed for https://a.example/x: The server answered HTTP 404.']);
 
-    expect(screen.getByRole('listitem')).toHaveTextContent(warning);
+    expect(screen.getByRole('listitem')).toHaveTextContent('researchNotice.page.notFound');
+    expect(screen.getByText('https://a.example/x')).toHaveAttribute('dir', 'ltr');
   });
 
   it('wraps a long address inside the warning box', () => {

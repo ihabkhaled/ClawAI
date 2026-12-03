@@ -38,6 +38,7 @@ import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
 import { researchGovernanceZh } from './research-governance/zh';
+import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -2675,6 +2676,8 @@ export const zh: TranslationDictionary = {
     openCta: '打开',
   },
   catalog: {
+    elapsed: '已用时 {duration}',
+    timeLeft: '剩余约 {duration}',
     title: '型号目录',
     description: '浏览并下载AI模型',
     searchPlaceholder: '搜索型号...',
@@ -4817,6 +4820,7 @@ export const zh: TranslationDictionary = {
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.zh,
   pickedModel: PICKED_MODEL_TRANSLATIONS.zh,
   modelScale: MODEL_SCALE_TRANSLATIONS.zh,
+  researchNotice: RESEARCH_NOTICE_TRANSLATIONS.zh,
   creditFallback: CREDIT_FALLBACK_TRANSLATIONS.zh,
   highlightPlans: highlightPlansZh,
   highlights: highlightsZh,

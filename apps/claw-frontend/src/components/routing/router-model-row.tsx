@@ -34,12 +34,12 @@ export function RouterModelRow({ row, onSelect }: RouterModelRowProps): ReactEle
           {row.lifecycle}
         </Badge>
         {row.isRouterOnly ? (
-          <Badge variant="outline" className="ml-1">
+          <Badge variant="outline" className="ms-1">
             router-only
           </Badge>
         ) : null}
         {row.isLocal ? (
-          <Badge variant="outline" className="ml-1">
+          <Badge variant="outline" className="ms-1">
             local
           </Badge>
         ) : null}

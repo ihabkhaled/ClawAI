@@ -106,7 +106,7 @@ export default function RouterModelsPage(): ReactElement {
           {!isLoading && !isError && models.length > 0 ? (
             <div className="max-w-full">
               <table className="touch:block w-full border-collapse text-sm">
-                <thead className="bg-muted/50 text-muted-foreground touch:hidden text-left text-xs tracking-wide uppercase">
+                <thead className="bg-muted/50 text-muted-foreground touch:hidden text-start text-xs tracking-wide uppercase">
                   <tr>
                     <th className="px-3 py-2">{t('routing.models.columnModelKey')}</th>
                     <th className="px-3 py-2">{t('routing.models.columnProvider')}</th>

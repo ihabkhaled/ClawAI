@@ -278,7 +278,7 @@ npx playwright test tests/chat.spec.ts
 Run from `apps/claw-frontend`, headless, against `https://claw.local`:
 
 ```bash
-PLAYWRIGHT_BASE_URL=https://claw.local node --env-file=../../.env   ../../node_modules/@playwright/test/cli.js test   tests/e2e/dashboard-connectors.spec.ts tests/e2e/feature-access.spec.ts   tests/e2e/admin-feature-screens.spec.ts tests/e2e/public-feature-pages-a11y.spec.ts   tests/e2e/localized-navigation.spec.ts   tests/e2e/route-gate.spec.ts
+PLAYWRIGHT_BASE_URL=https://claw.local node --env-file=../../.env   ../../node_modules/@playwright/test/cli.js test   tests/e2e/dashboard-connectors.spec.ts tests/e2e/feature-access.spec.ts   tests/e2e/admin-feature-screens.spec.ts tests/e2e/public-feature-pages-a11y.spec.ts   tests/e2e/localized-navigation.spec.ts   tests/e2e/route-gate.spec.ts   tests/e2e/topbar-title-table-rtl.spec.ts
 ```
 
 | Spec                        | What it proves                                                                                                     |
@@ -289,6 +289,7 @@ PLAYWRIGHT_BASE_URL=https://claw.local node --env-file=../../.env   ../../node_m
 | `public-feature-pages-a11y` | pricing, the three feature pages and Threads discovery, light and dark, desktop and phone                          |
 | `localized-navigation`      | on a `/<language>/` address the sidebar marks the current entry and opens its group                                |
 | `route-gate`                | refused pages never draw; a role refusal offers Chat, a plan one the upgrade; no menu link is refused; admins pass |
+| `topbar-title-table-rtl`    | the top bar title stays readable and every control reachable (390 to 1440, en and ar); table headers follow cells  |
 
 - `helpers/local-stack.ts` makes throw-away users, plans and roles through the real API and removes them in
   `afterAll` (users are deactivated and plans retired: the API has no hard delete). It refuses a non-local host.

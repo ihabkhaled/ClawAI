@@ -18,6 +18,7 @@ describe('FilesRepository', () => {
       update: Mock;
       updateMany: Mock;
       delete: Mock;
+      deleteMany: Mock;
       count: Mock;
       groupBy: Mock;
     };
@@ -32,13 +33,18 @@ describe('FilesRepository', () => {
         update: vi.fn().mockResolvedValue({ id: 'f1' }),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         delete: vi.fn().mockResolvedValue({ id: 'f1' }),
+        deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
         count: vi.fn().mockResolvedValue(3),
         groupBy: vi.fn().mockResolvedValue([]),
       },
     };
 
+    const client = {
+      ...prismaMock,
+      $transaction: async (task: (inner: unknown) => unknown) => task(prismaMock),
+    };
     const module: TestingModule = await Test.createTestingModule({
-      providers: [FilesRepository, { provide: PrismaService, useValue: prismaMock }],
+      providers: [FilesRepository, { provide: PrismaService, useValue: client }],
     }).compile();
 
     repository = module.get<FilesRepository>(FilesRepository);
@@ -84,13 +90,28 @@ describe('FilesRepository', () => {
       });
     });
 
-    it('markAsExtractedChild selects the id alone', async () => {
-      await repository.markAsExtractedChild('c1', 'p1', 'dir/a.txt');
-      expect(prismaMock.file.update).toHaveBeenCalledWith({
-        where: { id: 'c1' },
-        data: { parentFileId: 'p1', isExtracted: true, archivePath: 'dir/a.txt' },
-        select: { id: true },
+    it('createExtractedChild links the entry only while the archive lives', async () => {
+      await repository.createExtractedChild({ userId: 'u1' } as never, 'p1', 'dir/a.txt');
+      expect(prismaMock.file.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'p1',
+          userId: 'u1',
+          OR: [{ retentionExpiresAt: null }, { retentionExpiresAt: { gt: expect.any(Date) } }],
+        },
+        data: { updatedAt: expect.any(Date) },
       });
+      expect(prismaMock.file.create).toHaveBeenCalledWith({
+        data: { userId: 'u1', parentFileId: 'p1', isExtracted: true, archivePath: 'dir/a.txt' },
+        omit: { content: true },
+      });
+    });
+
+    it('createExtractedChild creates nothing when the archive is gone or being removed', async () => {
+      prismaMock.file.updateMany.mockResolvedValue({ count: 0 });
+      await expect(
+        repository.createExtractedChild({ userId: 'u1' } as never, 'p1', 'dir/a.txt'),
+      ).resolves.toBeNull();
+      expect(prismaMock.file.create).not.toHaveBeenCalled();
     });
 
     it('recordExtractionMetadata selects the id alone: the parent row holds the whole upload', async () => {
@@ -263,12 +284,27 @@ describe('FilesRepository', () => {
     });
   });
 
-  it('delete delegates to prisma', async () => {
-    await repository.delete('f1');
-    expect(prismaMock.file.delete).toHaveBeenCalledWith({
+  it('deleteIfPresent says whether this call removed the row', async () => {
+    await expect(repository.deleteIfPresent('f1')).resolves.toBe(true);
+    prismaMock.file.deleteMany.mockResolvedValue({ count: 0 });
+    await expect(repository.deleteIfPresent('f1')).resolves.toBe(false);
+    expect(prismaMock.file.deleteMany).toHaveBeenCalledWith({ where: { id: 'f1' } });
+  });
+
+  it('markForRemoval expires the row', async () => {
+    await repository.markForRemoval('f1');
+    expect(prismaMock.file.updateMany).toHaveBeenCalledWith({
       where: { id: 'f1' },
-      omit: { content: true, extractedText: true },
+      data: { retentionExpiresAt: new Date(0) },
     });
+  });
+
+  it('findChildrenForRemoval follows only the owner rows and never reads bytes or text', async () => {
+    await repository.findChildrenForRemoval('p1', 'u1');
+    const args = prismaMock.file.findMany.mock.calls[0]?.[0];
+    expect(args.where).toEqual({ parentFileId: 'p1', userId: 'u1' });
+    expect(args.select).not.toHaveProperty('content');
+    expect(args.select).not.toHaveProperty('extractedText');
   });
 
   describe('archive reads', () => {

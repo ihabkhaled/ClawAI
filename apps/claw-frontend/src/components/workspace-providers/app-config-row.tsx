@@ -70,7 +70,7 @@ export function AppConfigRow({
       </td>
       <td
         data-label={t('workspaceProviders.appConfigs.columns.actions')}
-        className="touch:block touch:border-t px-4 py-2 text-right"
+        className="touch:block touch:border-t px-4 py-2 text-end"
       >
         <div className="flex flex-wrap items-center justify-end gap-2">
           {canManage ? (

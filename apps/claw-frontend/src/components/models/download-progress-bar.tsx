@@ -14,8 +14,10 @@ export function DownloadProgressBar({
   t,
 }: DownloadProgressBarProps) {
   const progressValue = job.progress ?? 0;
-  const canCancel = job.status === 'PENDING' || job.status === 'IN_PROGRESS' || job.status === 'INSTALLING';
-  const isInstalling = job.status === 'INSTALLING' || job.phase === 'INSTALLING' || job.phase === 'FINALIZING';
+  const canCancel =
+    job.status === 'PENDING' || job.status === 'IN_PROGRESS' || job.status === 'INSTALLING';
+  const isInstalling =
+    job.status === 'INSTALLING' || job.phase === 'INSTALLING' || job.phase === 'FINALIZING';
   const retryAttempts = job.retryAttempts ?? 0;
 
   return (
@@ -23,36 +25,40 @@ export function DownloadProgressBar({
       <div className="min-w-0 flex-1">
         <div className="mb-1 flex items-center justify-between text-sm">
           <span className="truncate font-medium">{job.modelName}</span>
-          <div className="flex shrink-0 items-center gap-2 text-muted-foreground">
+          <div className="text-muted-foreground flex shrink-0 items-center gap-2">
             {!isInstalling && stats && stats.speedBytesPerSec > 0 ? (
               <span className="text-xs">{formatSpeed(stats.speedBytesPerSec)}</span>
             ) : null}
             {isInstalling ? (
-              <Loader2 className="size-3 animate-spin text-primary" aria-hidden />
+              <Loader2 className="text-primary size-3 animate-spin" aria-hidden />
             ) : null}
             <span>{PULL_JOB_STATUS_LABELS[job.status] ?? job.status}</span>
           </div>
         </div>
         <Progress value={isInstalling ? 100 : progressValue} className="h-2" />
         {isInstalling ? (
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+          <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 text-xs">
             <span className="text-primary">{t('catalog.installing')}</span>
-            {job.installStep ? (
-              <span className="font-mono">{job.installStep}</span>
+            {job.installStep ? <span className="font-mono">{job.installStep}</span> : null}
+            {stats ? (
+              <span>{t('catalog.elapsed', { duration: formatDuration(stats.elapsedMs) })}</span>
             ) : null}
-            {stats ? <span>{formatDuration(stats.elapsedMs)} elapsed</span> : null}
           </div>
         ) : (
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+          <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 text-xs">
             <span>{Math.round(progressValue)}%</span>
             {job.downloadedBytes !== null && job.totalBytes !== null ? (
               <span>
                 {formatBytes(job.downloadedBytes)} / {formatBytes(job.totalBytes)}
               </span>
             ) : null}
-            {stats ? <span>{formatDuration(stats.elapsedMs)} elapsed</span> : null}
+            {stats ? (
+              <span>{t('catalog.elapsed', { duration: formatDuration(stats.elapsedMs) })}</span>
+            ) : null}
             {stats && stats.estimatedRemainingMs !== null ? (
-              <span>~{formatDuration(stats.estimatedRemainingMs)} left</span>
+              <span>
+                {t('catalog.timeLeft', { duration: formatDuration(stats.estimatedRemainingMs) })}
+              </span>
             ) : null}
             {retryAttempts > 0 ? (
               <span className="text-amber-500">

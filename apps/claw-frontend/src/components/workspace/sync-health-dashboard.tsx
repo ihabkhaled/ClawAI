@@ -45,7 +45,7 @@ export function SyncHealthDashboardView({
           {t('workspaceSync.dashboard.connectors_title')}
         </h2>
         <div className="max-w-full md:overflow-x-auto">
-          <table className="touch:block w-full text-left">
+          <table className="touch:block w-full text-start">
             <thead className="bg-muted/30 touch:hidden">
               <tr>
                 <th className="text-muted-foreground px-3 py-2 text-xs font-medium">

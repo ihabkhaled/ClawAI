@@ -16,7 +16,7 @@ import { TopbarFeedbackButton } from './topbar-feedback-button';
 /**
  * The secondary controls (currency, language, theme, tours, feedback) gathered in one panel for a
  * narrow top bar, so the account menu is never pushed off the edge. They sit side by side and are
- * all visible at once when the panel opens. Shown only below the bar's `@3xl` container width: from
+ * all visible at once when the panel opens. Shown only below the bar's 60rem container width: from
  * there up they sit inline in the bar itself.
  */
 export function TopbarOverflowMenu(): ReactElement {
@@ -29,7 +29,7 @@ export function TopbarOverflowMenu(): ReactElement {
           type="button"
           variant="ghost"
           size="icon"
-          className="shrink-0 @3xl:hidden"
+          className="shrink-0 @min-[60rem]:hidden"
           aria-label={t('nav.more')}
           title={t('nav.more')}
           data-testid="topbar-overflow-trigger"

@@ -33,6 +33,7 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 - Still open: at 844x390 the title no longer stacks over the page but is only 7 to 16px wide, because every
   secondary control sits inline from the `@3xl` container width (`components/layout/topbar.tsx`). Smallest fix:
   collapse into the "More" panel up to `@4xl`. Not changed: outside this item.
+  Fixed later the same day (`@min-[60rem]`, measured): `2026-12-03-topbar-title-and-rtl-table-headers.md`.
 - Still open: `components/highlights/highlight-job-row.tsx` and `highlight-source-step.tsx` still print the raw
   platform enum; `highlightPlatformName` would fix both.
 - Local only: the `claw-frontend` container hung on a corrupted Turbopack cache and then a PostCSS timeout;

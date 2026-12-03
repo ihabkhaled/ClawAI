@@ -45,6 +45,22 @@ describe('Topbar sizes its controls against its own width', () => {
     expect(screen.getByRole('banner').className.split(/\s+/)).toContain('@container');
   });
 
+  // Production, 2026-12-03: at 844x390 every secondary control sat inline and the page title was
+  // 0 to 16px wide. Inline needs 60rem of bar; below it they live behind "More".
+  it('keeps the secondary controls behind More until the bar has 60rem', () => {
+    render(<Topbar />);
+
+    const inline = screen.getByTestId('topbar-inline-controls').className.split(/\s+/);
+    const more = screen.getByTestId('topbar-overflow-trigger').className.split(/\s+/);
+
+    expect(inline).toEqual(expect.arrayContaining(['hidden', '@min-[60rem]:flex']));
+    expect(more).toContain('@min-[60rem]:hidden');
+    for (const narrower of ['@2xl', '@3xl', '@4xl']) {
+      expect(inline).not.toContain(`${narrower}:flex`);
+      expect(more).not.toContain(`${narrower}:hidden`);
+    }
+  });
+
   it('reveals the account name on the CONTAINER width, never the viewport width', () => {
     render(<UserMenu />);
 

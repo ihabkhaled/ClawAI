@@ -72,6 +72,7 @@ describe('FilesService when the antivirus scanner is unavailable', () => {
         cleanup,
       } as never,
       { processFile: vi.fn(), requestVideoProcessing: vi.fn(), updateIngestionStatus: vi.fn() },
+      {} as never,
     );
   });
 

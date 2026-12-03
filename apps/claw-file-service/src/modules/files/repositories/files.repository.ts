@@ -12,7 +12,9 @@ import { type ArchiveExtractionMetadata } from '../types/zip-expansion.types';
 import { type ArchiveChildRow, type ArchiveParentRow } from '../types/archive-entries.types';
 import { type FindFileOptions, type OwnerFileView } from '../types/owner-file-view.types';
 import { type VideoExtractionWrite } from '../types/video-processing.types';
+import { REMOVAL_REQUESTED_EXPIRY } from '../constants/file-removal.constants';
 import { VIDEO_PLACEHOLDER_PREFIX } from '../constants/video-processing.constants';
+import { type RemovableFile } from '../types/file-removal.types';
 import {
   effectiveIngestionStatusWhere,
   placeholderRowWhere,
@@ -220,24 +222,70 @@ export class FilesRepository {
     return count === 1;
   }
 
-  /** The deleted row's metadata: the owner's answer never carried the bytes or the text. */
-  async delete(id: string): Promise<OwnerFileView> {
-    return this.prisma.file.delete({ where: { id }, omit: { content: true, extractedText: true } });
+  /** Writes `REMOVAL_REQUESTED_EXPIRY`: no entry can be linked to this row from now on. */
+  async markForRemoval(id: string): Promise<void> {
+    await this.prisma.file.updateMany({
+      where: { id },
+      data: { retentionExpiresAt: REMOVAL_REQUESTED_EXPIRY },
+    });
   }
 
-  // Slice C backend 2 — ZIP archive expansion.
-  // Stamps the parent linkage on a child file after it has been onboarded
-  // from an extracted entry. Kept as a focused update so the repository
-  // contract stays narrow (CreateFileData remains the upload-only shape).
-  // `archivePath` is the entry's path inside the archive; `filename` is only
-  // its basename.
-  async markAsExtractedChild(id: string, parentFileId: string, archivePath: string): Promise<void> {
-    this.logger.debug(`markAsExtractedChild: id=${id} parentFileId=${parentFileId}`);
-    await this.prisma.file.update({
-      where: { id },
-      data: { parentFileId, isExtracted: true, archivePath },
-      select: { id: true },
+  /** Every file extracted from `parentFileId` that belongs to the same owner. */
+  async findChildrenForRemoval(parentFileId: string, userId: string): Promise<RemovableFile[]> {
+    return this.prisma.file.findMany({
+      where: { parentFileId, userId },
+      select: {
+        id: true,
+        userId: true,
+        filename: true,
+        storagePath: true,
+        sizeBytes: true,
+        retentionExpiresAt: true,
+      },
     });
+  }
+
+  /** Deletes the row (chunks cascade). False when another removal already did. */
+  async deleteIfPresent(id: string): Promise<boolean> {
+    const { count } = await this.prisma.file.deleteMany({ where: { id } });
+    return count > 0;
+  }
+
+  /** Whether the row exists and is neither expired nor being removed. */
+  async isLiveRow(id: string): Promise<boolean> {
+    const rows = await this.prisma.file.count({ where: { id, ...this.notExpiredWhere() } });
+    return rows > 0;
+  }
+
+  /**
+   * One archive entry, created already linked to its archive; null when the archive is gone or being
+   * removed. The write on the parent locks its row until commit, so a removal that arrives now waits
+   * and then finds this child: no entry can appear after its archive was removed.
+   * `archivePath` is the entry's path inside the archive; `filename` is only its basename.
+   */
+  async createExtractedChild(
+    data: CreateFileData,
+    parentFileId: string,
+    archivePath: string,
+  ): Promise<FileRow | null> {
+    this.logger.debug(`createExtractedChild: parentFileId=${parentFileId}`);
+    return this.prisma.$transaction(async (transaction) => {
+      const { count } = await transaction.file.updateMany({
+        where: { id: parentFileId, userId: data.userId, ...this.notExpiredWhere() },
+        data: { updatedAt: new Date() },
+      });
+      if (count === 0) {
+        return null;
+      }
+      return transaction.file.create({
+        data: { ...data, parentFileId, isExtracted: true, archivePath },
+        omit: { content: true },
+      });
+    });
+  }
+
+  private notExpiredWhere(): Prisma.FileWhereInput {
+    return { OR: [{ retentionExpiresAt: null }, { retentionExpiresAt: { gt: new Date() } }] };
   }
 
   /**
@@ -369,21 +417,6 @@ export class FilesRepository {
       take: limit,
       orderBy: { retentionExpiresAt: 'asc' },
     });
-  }
-
-  // Repository purity: no throw. Caller decides what to do on failure.
-  // We swallow Prisma errors here (e.g. row already deleted by a concurrent
-  // sweep, FK constraint dropped) and only log — the sweeper manager logs
-  // before calling us, so silent return is safe.
-  async deleteById(id: string): Promise<void> {
-    this.logger.debug(`deleteById: id=${id}`);
-    try {
-      await this.prisma.file.delete({ where: { id } });
-    } catch (error) {
-      this.logger.warn(
-        `deleteById: prisma delete failed for id=${id} — ${(error as Error).message}`,
-      );
-    }
   }
 
   private buildWhereClause(filters: FileFilters): Prisma.FileWhereInput {

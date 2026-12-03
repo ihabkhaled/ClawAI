@@ -7,7 +7,9 @@ import type { RoutingMode } from '@/enums';
 import { useToggle } from '@/hooks/common/use-toggle';
 import { useTranslation } from '@/lib/i18n';
 import type { MessageProvenanceProps } from '@/types';
+import type { ResearchRoadmapSummary } from '@/types/research-notice.types';
 import { estimateCost, formatLatency } from '@/utilities';
+import { researchRoadmapLine } from '@/utilities/research-evidence-label.utility';
 
 export function MessageProvenance({ message }: MessageProvenanceProps) {
   const { t } = useTranslation();
@@ -16,12 +18,7 @@ export function MessageProvenance({ message }: MessageProvenanceProps) {
   const routeRoadmap = metadata?.['routeRoadmap'] as
     | {
         routerModel?: string | null;
-        research?: {
-          workflow?: string | null;
-          toolsUsed?: string[];
-          itemCount?: number;
-          warningCount?: number;
-        } | null;
+        research?: ResearchRoadmapSummary | null;
         finalDisplayName?: string | null;
         finalProvider?: string | null;
         finalModel?: string | null;
@@ -121,20 +118,10 @@ export function MessageProvenance({ message }: MessageProvenanceProps) {
 
             {researchSummary ? (
               <div className="col-span-2">
-                <span className="text-muted-foreground">Research: </span>
-                <span>
-                  {researchSummary.workflow ?? 'unknown'}
-                  {typeof researchSummary.itemCount === 'number'
-                    ? ` • ${String(researchSummary.itemCount)} items`
-                    : ''}
-                  {Array.isArray(researchSummary.toolsUsed) && researchSummary.toolsUsed.length > 0
-                    ? ` • ${researchSummary.toolsUsed.join(', ')}`
-                    : ''}
-                  {typeof researchSummary.warningCount === 'number' &&
-                  researchSummary.warningCount > 0
-                    ? ` • ${String(researchSummary.warningCount)} warnings`
-                    : ''}
+                <span className="text-muted-foreground">
+                  {t('researchNotice.provenance.label')}:{' '}
                 </span>
+                <span>{researchRoadmapLine(researchSummary, t)}</span>
               </div>
             ) : null}
 

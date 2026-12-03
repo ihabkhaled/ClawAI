@@ -38,6 +38,7 @@ import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
 import { researchGovernanceHi } from './research-governance/hi';
+import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -2733,6 +2734,8 @@ export const hi: TranslationDictionary = {
     openCta: 'खोलें',
   },
   catalog: {
+    elapsed: '{duration} बीते',
+    timeLeft: 'लगभग {duration} बाकी',
     title: 'मॉडल कैटलॉग',
     description: 'AI मॉडल ब्राउज़ और डाउनलोड करें',
     searchPlaceholder: 'मॉडल खोजें...',
@@ -4927,6 +4930,7 @@ export const hi: TranslationDictionary = {
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.hi,
   pickedModel: PICKED_MODEL_TRANSLATIONS.hi,
   modelScale: MODEL_SCALE_TRANSLATIONS.hi,
+  researchNotice: RESEARCH_NOTICE_TRANSLATIONS.hi,
   creditFallback: CREDIT_FALLBACK_TRANSLATIONS.hi,
   highlightPlans: highlightPlansHi,
   highlights: highlightsHi,

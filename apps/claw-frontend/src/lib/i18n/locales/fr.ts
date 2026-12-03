@@ -38,6 +38,7 @@ import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
 import { researchGovernanceFr } from './research-governance/fr';
+import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -2877,6 +2878,8 @@ export const fr: TranslationDictionary = {
     openCta: 'Ouvrir',
   },
   catalog: {
+    elapsed: '{duration} écoulées',
+    timeLeft: 'environ {duration} restantes',
     title: 'Catalogue de modèles',
     description: 'Parcourez et téléchargez des modèles IA',
     searchPlaceholder: 'Rechercher des modèles...',
@@ -5145,6 +5148,7 @@ export const fr: TranslationDictionary = {
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.fr,
   pickedModel: PICKED_MODEL_TRANSLATIONS.fr,
   modelScale: MODEL_SCALE_TRANSLATIONS.fr,
+  researchNotice: RESEARCH_NOTICE_TRANSLATIONS.fr,
   creditFallback: CREDIT_FALLBACK_TRANSLATIONS.fr,
   highlightPlans: highlightPlansFr,
   highlights: highlightsFr,

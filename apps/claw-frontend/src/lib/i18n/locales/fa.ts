@@ -38,6 +38,7 @@ import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
 import { researchGovernanceFa } from './research-governance/fa';
+import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -2800,6 +2801,8 @@ export const fa: TranslationDictionary = {
     openCta: 'باز کنید',
   },
   catalog: {
+    elapsed: 'زمان سپری‌شده: {duration}',
+    timeLeft: 'تقریباً باقی‌مانده: {duration}',
     title: 'کاتالوگ مدل',
     description: 'مدل های هوش مصنوعی را مرور و دانلود کنید',
     searchPlaceholder: 'جستجوی مدل های ...',
@@ -5035,6 +5038,7 @@ export const fa: TranslationDictionary = {
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.fa,
   pickedModel: PICKED_MODEL_TRANSLATIONS.fa,
   modelScale: MODEL_SCALE_TRANSLATIONS.fa,
+  researchNotice: RESEARCH_NOTICE_TRANSLATIONS.fa,
   creditFallback: CREDIT_FALLBACK_TRANSLATIONS.fa,
   highlightPlans: highlightPlansFa,
   highlights: highlightsFa,

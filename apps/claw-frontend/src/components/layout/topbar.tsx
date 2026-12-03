@@ -72,12 +72,16 @@ export function Topbar() {
       <div className="flex min-w-0 shrink-0 items-center gap-0.5 sm:gap-2">
         <GlobalSearch />
         <NotificationBell />
-        {/* Wide bar: every secondary control sits inline. Narrow bar (a phone or a tablet beside the
-            sidebar rail): the same controls are gathered in one panel behind the "More" button, so
-            nothing is lost and the account menu is never pushed off the edge. The language and
-            currency controls stay reachable at every width, which is why they are in the panel
-            rather than dropped. */}
-        <div className="hidden items-center gap-1 @3xl:flex @3xl:gap-2">
+        {/* Wide bar: every secondary control sits inline. Narrow bar (a phone in either
+            orientation, or a tablet beside the sidebar rail): the same controls are gathered in one
+            panel behind the "More" button, so nothing is lost, the account menu is never pushed off
+            the edge and the page title keeps its width. Inline needs 60rem of the bar's content box:
+            from `@3xl` an 844px landscape phone put all of them inline and left the title 0 to 16px.
+            Not `@5xl` (64rem): a 1280px laptop has 61rem there and the room to show them. */}
+        <div
+          className="hidden items-center gap-1 @min-[60rem]:flex @min-[60rem]:gap-2"
+          data-testid="topbar-inline-controls"
+        >
           <Separator orientation="vertical" className="h-6" />
           <CurrencySwitcher />
           <LocaleSwitcher />

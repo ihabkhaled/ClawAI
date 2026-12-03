@@ -146,6 +146,7 @@ beforeAll(async () => {
     security,
     new ChunkedUploadManager(),
     { processFile: vi.fn().mockResolvedValue(undefined) } as never,
+    {} as never,
   );
   const media = { withBufferWorkspace: spies.withBufferWorkspace, probe: spies.probe };
   const capability = { findCapableModels: spies.findCapableModels };

@@ -11,6 +11,7 @@ import { FileChunksRepository } from './repositories/file-chunks.repository';
 import { FileProcessingManager } from './managers/file-processing.manager';
 import { FileSecurityManager } from './managers/file-security.manager';
 import { ChunkedUploadManager } from './managers/chunked-upload.manager';
+import { FileRemovalManager } from './managers/file-removal.manager';
 import { FileRetentionSweeperManager } from './managers/file-retention-sweeper.manager';
 import { ZipExpansionManager } from './managers/zip-expansion.manager';
 import { TranscriptionManager } from './managers/transcription.manager';
@@ -56,6 +57,8 @@ import { TranscriptionCostReportService } from './services/transcription-cost-re
     FileProcessingManager,
     FileSecurityManager,
     ChunkedUploadManager,
+    // The one way a file is removed, descendants included.
+    FileRemovalManager,
     FileRetentionSweeperManager,
     ZipExpansionManager,
     // B6b - audio transcription. The manager subscribes to

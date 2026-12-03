@@ -14,7 +14,7 @@ export function RuntimeProbeEventRow({ event }: RuntimeProbeEventRowProps): Reac
       <td className="touch:text-xs text-muted-foreground px-2 py-1 font-mono text-[11px]">
         {event.modelId ?? '—'}
       </td>
-      <td className="touch:text-xs text-muted-foreground px-2 py-1 text-right font-mono text-[11px]">
+      <td className="touch:text-xs text-muted-foreground px-2 py-1 text-end font-mono text-[11px]">
         {event.durationMs !== undefined ? `${event.durationMs}ms` : '—'}
       </td>
     </tr>

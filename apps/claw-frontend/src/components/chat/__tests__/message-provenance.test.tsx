@@ -42,7 +42,7 @@ describe('MessageProvenance', () => {
           routerModel: 'qwen3:1.7b',
           research: {
             workflow: 'SEARCH_FETCH_EXTRACT',
-            toolsUsed: ['search', 'fetch'],
+            toolsUsed: ['web_search', 'web_fetch'],
             itemCount: 3,
             warningCount: 1,
           },
@@ -83,9 +83,11 @@ describe('MessageProvenance', () => {
         'router: local-ollama/qwen3:1.7b -> research: research-service/Research workflow -> execution: local-ollama/glm-5.1:cloud',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText('Research:')).toBeInTheDocument();
+    expect(screen.getByText('researchNotice.provenance.label:')).toBeInTheDocument();
     expect(
-      screen.getByText('SEARCH_FETCH_EXTRACT • 3 items • search, fetch • 1 warnings'),
+      screen.getByText(
+        'research.runs.workflows.SEARCH_FETCH_EXTRACT • researchNotice.provenance.items • researchNotice.tools.webSearch, researchNotice.tools.pageRead • researchNotice.provenance.warnings',
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText('Progress summary:')).toBeInTheDocument();
     expect(screen.getByText('Queued successfully.')).toBeInTheDocument();

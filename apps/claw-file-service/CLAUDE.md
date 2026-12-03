@@ -209,6 +209,15 @@ reason codes, or **503 `ANTIVIRUS_UNAVAILABLE`** when the scanner is the sole fa
   (the real route, a fake clamd, FOUND and scanner-down refused, no parser or provider called).
   Runbook: [`skills/add-an-upload-path.md`](../../skills/add-an-upload-path.md).
 
+## One way to remove a file (2026-12-03)
+
+`FileRemovalManager.removeTree` removes the file AND every row extracted from it (nested archives
+too): disk bytes, chunks, row, one event each. Never delete a row or a blob anywhere else, and never
+link an archive entry with anything but `FilesRepository.createExtractedChild` (it refuses an archive
+that is gone or being removed, so a running expansion leaves no orphan). A removal first sets
+`retention_expires_at` to 1970, so the daily sweep finishes one that failed half way. Details:
+`docs/04-backend/service-guide-file.md` → "Removing a file".
+
 ## An archive's text is its manifest (2026-09-23)
 
 An attached archive (`.zip`, and since A2 every format below) reaches the model through its own `extractedText`, which

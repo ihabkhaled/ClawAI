@@ -95,3 +95,8 @@ Text direction (above) is per block of text. The direction of a CONTROL is the i
 in `app/providers.tsx` gives Radix (tabs, select, dropdown menu, toast) the direction of the active locale. Radix
 defaults to `ltr` and writes `dir` on its own element, which overrides `<html dir="rtl">` for everything inside it.
 Test: `components/ui/__tests__/locale-direction-provider.test.tsx`.
+
+Tables follow the interface direction too: the shared `components/ui/table.tsx` and every hand-written table use
+`text-start` / `text-end` / `pe-*`, never `text-left` / `text-right`, which kept Arabic headers on the left of cells
+aligned right. Tests: `components/ui/__tests__/table-logical-direction.test.tsx` (classes, all table files) and
+`tests/e2e/topbar-title-table-rtl.spec.ts` (computed alignment in a real browser).

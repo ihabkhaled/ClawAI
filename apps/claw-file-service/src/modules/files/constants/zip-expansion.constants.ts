@@ -130,3 +130,6 @@ export const ARCHIVE_PASSWORD_MAX_ATTEMPTS = 3;
 export const ARCHIVE_NOT_ENCRYPTED_ERROR_CODE = 'ARCHIVE_NOT_ENCRYPTED';
 /** The retry cap (ARCHIVE_PASSWORD_MAX_ATTEMPTS) was already spent. */
 export const ARCHIVE_PASSWORD_ATTEMPTS_EXCEEDED_ERROR_CODE = 'ARCHIVE_PASSWORD_ATTEMPTS_EXCEEDED';
+
+/** Ends an expansion whose archive was deleted under it; never stored or shown. */
+export const ARCHIVE_REMOVED_MESSAGE = 'The archive was removed during expansion';

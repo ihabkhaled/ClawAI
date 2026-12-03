@@ -106,7 +106,7 @@ export function RuntimeProbeCard({
                 className={cn('h-3.5 w-3.5', isLoading && 'animate-spin')}
                 aria-hidden="true"
               />
-              <span className="ml-1.5">{t('runtimeProgress.diagnostics.refresh')}</span>
+              <span className="ms-1.5">{t('runtimeProgress.diagnostics.refresh')}</span>
             </Button>
           ) : null}
         </div>
@@ -193,7 +193,7 @@ export function RuntimeProbeCard({
                 </p>
               ) : (
                 <div className="border-border/60 overflow-x-auto rounded-lg border">
-                  <table className="w-full table-fixed text-left">
+                  <table className="w-full table-fixed text-start">
                     <thead className="bg-muted/40">
                       <tr>
                         <th className="text-muted-foreground touch:text-xs px-2 py-1 text-[10px] font-medium tracking-wide uppercase">
@@ -205,7 +205,7 @@ export function RuntimeProbeCard({
                         <th className="text-muted-foreground touch:text-xs px-2 py-1 text-[10px] font-medium tracking-wide uppercase">
                           {t('runtimeProgress.diagnostics.recentEventsModel')}
                         </th>
-                        <th className="text-muted-foreground touch:text-xs px-2 py-1 text-right text-[10px] font-medium tracking-wide uppercase">
+                        <th className="text-muted-foreground touch:text-xs px-2 py-1 text-end text-[10px] font-medium tracking-wide uppercase">
                           {t('runtimeProgress.diagnostics.recentEventsDuration')}
                         </th>
                       </tr>

@@ -25,7 +25,7 @@ export function SmartRouterRevisionRow({
       <TableCell>{t(SMART_ROUTER_MODE_LABEL_KEYS[revision.mode])}</TableCell>
       <TableCell>{revision.entryCount}</TableCell>
       <TableCell>{formatOptionalIsoDate(revision.publishedAt)}</TableCell>
-      <TableCell className="text-right">
+      <TableCell className="text-end">
         <Button type="button" variant="outline" size="sm" onClick={() => onSelect(revision.id)}>
           {t('smartRouterAdmin.revisions.view')}
         </Button>

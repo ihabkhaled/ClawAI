@@ -2,12 +2,21 @@
 
 import { ExternalLink, Search } from 'lucide-react';
 
+import { ResearchNoticeLine } from '@/components/research/research-notice-line';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { EvidenceViewerProps } from '@/types';
 import { previewSnippet } from '@/utilities/evidence-snippet.utility';
 import { describeFetchStrategy } from '@/utilities/narration.utility';
-import { researchWarningText } from '@/utilities/research-warning.utility';
+import {
+  researchModeLabel,
+  researchProviderLabel,
+  researchSourceLabel,
+  researchToolsLabel,
+} from '@/utilities/research-evidence-label.utility';
+import { researchRunWorkflowLabel } from '@/utilities/research-run.utility';
+import { describeResearchWarnings } from '@/utilities/research-warning.utility';
+import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 export function EvidenceViewer({
   bundle,
@@ -25,10 +34,10 @@ export function EvidenceViewer({
           <CardTitle className="text-sm">{t('research.evidence.title')}</CardTitle>
           <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-2 text-xs">
             <Badge variant="outline" className="touch:text-xs text-[10px]">
-              {bundle.workflow}
+              {researchRunWorkflowLabel(bundle.workflow, t)}
             </Badge>
             <Badge variant="outline" className="touch:text-xs text-[10px]">
-              {bundle.mode}
+              {researchModeLabel(bundle.mode, t)}
             </Badge>
             {bundle.requestedModel !== null ? (
               <span>
@@ -36,7 +45,7 @@ export function EvidenceViewer({
               </span>
             ) : null}
             <span>
-              {t('research.evidence.toolsUsed')}: {bundle.toolsUsed.join(', ') || '—'}
+              {t('research.evidence.toolsUsed')}: {researchToolsLabel(bundle.toolsUsed, t)}
             </span>
           </div>
         </div>
@@ -57,20 +66,27 @@ export function EvidenceViewer({
                     href={item.url}
                     target="_blank"
                     rel="noopener noreferrer"
+                    dir="ltr"
                     className="text-primary touch:min-h-11 touch:items-center inline-flex max-w-full min-w-0 items-start gap-1 text-xs break-all hover:underline"
                   >
                     {item.url}
                     <ExternalLink className="mt-0.5 size-3 shrink-0" />
                   </a>
                 </div>
-                <div className="text-sm font-medium break-words">
+                <div
+                  dir={resolveTextDirection(item.title ?? '') ?? 'auto'}
+                  className="text-sm font-medium break-words"
+                >
                   {item.title ?? t('research.evidence.noTitle')}
                 </div>
-                <div className="text-muted-foreground text-xs break-words">
+                <div
+                  dir={resolveTextDirection(item.snippet) ?? 'auto'}
+                  className="text-muted-foreground text-xs break-words"
+                >
                   {previewSnippet(item.snippet, maxSnippetChars)}
                 </div>
                 <div className="text-muted-foreground touch:text-xs flex flex-wrap gap-2 text-[10px]">
-                  <span>{item.source}</span>
+                  <span>{researchSourceLabel(item.source, t)}</span>
                   {item.fetch !== undefined ? (
                     <Badge
                       variant="outline"
@@ -80,7 +96,10 @@ export function EvidenceViewer({
                       {t('narration.strategyLabel')} {describeFetchStrategy(item.fetch.strategy, t)}
                     </Badge>
                   ) : null}
-                  {item.providerKind !== null ? <span>• {item.providerKind}</span> : null}
+                  {item.providerKind !== null &&
+                  researchProviderLabel(item.providerKind) !== null ? (
+                    <span>• {researchProviderLabel(item.providerKind)}</span>
+                  ) : null}
                   <span>
                     • {t('research.evidence.confidence')}: {(item.confidence * 100).toFixed(0)}%
                   </span>
@@ -93,9 +112,9 @@ export function EvidenceViewer({
           <div className="max-w-full min-w-0 rounded border border-amber-500/40 bg-amber-500/10 p-2 text-xs">
             <div className="mb-1 font-medium">{t('research.evidence.warnings')}</div>
             <ul className="list-inside list-disc space-y-1">
-              {bundle.warnings.map((w, i) => (
-                <li key={`${w}-${i.toString()}`} className="[overflow-wrap:anywhere]">
-                  {researchWarningText(w, t)}
+              {describeResearchWarnings(bundle.warnings, t).map((notice) => (
+                <li key={`${notice.text}-${notice.detail}`} className="[overflow-wrap:anywhere]">
+                  <ResearchNoticeLine text={notice.text} detail={notice.detail} />
                 </li>
               ))}
             </ul>

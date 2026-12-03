@@ -110,7 +110,7 @@ export default function WorkspaceAppConfigsPage(): React.ReactElement {
         <div className="touch:border-0 max-w-full rounded border">
           <table className="touch:block w-full">
             <thead className="touch:hidden">
-              <tr className="bg-muted/50 text-muted-foreground text-left text-xs uppercase">
+              <tr className="bg-muted/50 text-muted-foreground text-start text-xs uppercase">
                 <th className="px-4 py-2">
                   {ctrl.t('workspaceProviders.appConfigs.columns.name')}
                 </th>
@@ -129,7 +129,7 @@ export default function WorkspaceAppConfigsPage(): React.ReactElement {
                 <th className="px-4 py-2">
                   {ctrl.t('workspaceProviders.appConfigs.columns.lastValidated')}
                 </th>
-                <th className="px-4 py-2 text-right">
+                <th className="px-4 py-2 text-end">
                   {ctrl.t('workspaceProviders.appConfigs.columns.actions')}
                 </th>
               </tr>

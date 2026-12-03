@@ -87,10 +87,10 @@ describe('computeUploadProgress', () => {
 });
 
 describe('formatUploadSpeed / formatUploadDuration', () => {
-  it('formats speed in B/s, KB/s, MB/s by magnitude', () => {
-    expect(formatUploadSpeed(500)).toBe('500 B/s');
-    expect(formatUploadSpeed(2048)).toBe('2 KB/s');
-    expect(formatUploadSpeed(5 * 1024 * 1024)).toBe('5.0 MB/s');
+  it('formats speed in B, KB, MB by magnitude, leaving "per second" to the translation', () => {
+    expect(formatUploadSpeed(500)).toBe('500 B');
+    expect(formatUploadSpeed(2048)).toBe('2 KB');
+    expect(formatUploadSpeed(5 * 1024 * 1024)).toBe('5.0 MB');
   });
 
   it('formats a duration as m:ss', () => {

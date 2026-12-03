@@ -294,11 +294,36 @@ Uploaded files are not stored forever. A nightly cron sweeper deletes rows whose
 Each sweep run:
 
 1. Queries up to `FILE_RETENTION_SWEEP_BATCH_LIMIT` rows where `createdAt < now() - FILE_RETENTION_DAYS days` and `ingestionStatus IN (COMPLETED, FAILED)`.
-2. For each row: removes the blob at `storagePath`, deletes `FileChunk` rows (Prisma cascade), then deletes the `File` row.
+2. For each row: removes it through `FileRemovalManager` (see "Removing a file" below): the files extracted from it, the blob at `storagePath`, the `FileChunk` rows, then the `File` row.
 3. Emits a structured log event per deleted file with `requestId=retention-sweep-<runId>` for traceability.
 4. Surfaces the i18n key `files.retention.expired` to the UI when a thread later tries to reference the removed file.
 
-Failures (e.g., blob already missing on disk) are logged as `warn` and do NOT abort the sweep — the DB row is still removed so the table doesn't grow unbounded with orphan rows.
+A blob already missing on disk is not a failure. A real disk error keeps that row for the next tick and does not abort the sweep.
+
+## Removing a file
+
+`FileRemovalManager.removeTree` is the ONE way a stored file is removed: user delete
+(`DELETE /files/:id`), internal delete, published-copy delete and the retention sweep all use it.
+Never call a row or disk delete from anywhere else.
+
+- **Everything extracted from it goes too** (`parent_file_id`, at any depth, same owner only):
+  rows, chunks, disk bytes. `parent_file_id` has no database cascade. Each removed row gets the event
+  a delete of its own would publish (`FILE_DELETED` `USER`, or `FILE_RETENTION_EXPIRED` plus
+  `FILE_DELETED` `RETENTION`; a published copy publishes none).
+- **Mark first.** The row gets `retention_expires_at = 1970-01-01` (`REMOVAL_REQUESTED_EXPIRY`)
+  before anything is removed. `createExtractedChild` links an archive entry only while its archive is
+  not expired, in one transaction that locks the archive row, so an expansion that is still running
+  cannot add an entry afterwards; it removes the bytes it just wrote and stops.
+- **Children first, the file last.** A disk error keeps that row and every row above it and the
+  request fails; deleting again finishes. If nobody retries, the marked row is expired and the daily
+  sweep finishes it (published with reason `RETENTION`).
+- A `storage_path` outside `FILE_STORAGE_PATH` (entries stored on tmpfs by old releases) has nothing
+  to delete and does not block the row.
+- Until 2026-12-03 only the named row was removed: an archive's entries stayed downloadable and the
+  Files list hid them (fixed; production counted 0 such rows that day). Detect them with
+  `parent_file_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM files p WHERE p.id = files.parent_file_id)`.
+- **Not covered:** deleting an account does not remove its files (file-service does not consume
+  `user.deleted`); deleting a chat thread keeps files in the library by design.
 
 ## ZIP archive expansion
 
@@ -931,7 +956,8 @@ upload into `extractedText` (ADR-095), and that is still what chat reads.
 ## Internal delete (ADR-104, 2026-09-19)
 
 `DELETE /api/v1/internal/files/:id?userId=`: service token, owner-checked via
-`FilesService.deleteFile`. file-generation uses it to expire generated files.
+`FilesService.deleteFile`. file-generation uses it to expire generated files. It removes what was
+extracted from the file too ("Removing a file").
 
 ## Download headers (2026-09-19)
 

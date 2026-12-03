@@ -5,6 +5,7 @@ import {
   type APIRequestContext,
   type Browser,
   type BrowserContext,
+  type BrowserContextOptions,
 } from '@playwright/test';
 
 import { AUTH_STORAGE_KEY } from '../../../src/constants/auth.constants';
@@ -251,8 +252,10 @@ export async function openSignedInContext(
   browser: Browser,
   session: Session,
   viewport: { width: number; height: number } = { width: 1280, height: 900 },
+  device: Pick<BrowserContextOptions, 'hasTouch' | 'isMobile'> = {},
 ): Promise<BrowserContext> {
   return browser.newContext({
+    ...device,
     baseURL: STACK_URL,
     ignoreHTTPSErrors: true,
     viewport,

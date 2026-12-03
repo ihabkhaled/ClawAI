@@ -38,6 +38,7 @@ import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
 import { researchGovernanceAr } from './research-governance/ar';
+import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -2736,6 +2737,8 @@ export const ar: TranslationDictionary = {
     openCta: 'فتح',
   },
   catalog: {
+    elapsed: 'الوقت المنقضي: {duration}',
+    timeLeft: 'المتبقي تقريبًا: {duration}',
     title: 'فهرس النماذج',
     description: 'استعرض وحمّل نماذج الذكاء الاصطناعي',
     searchPlaceholder: 'بحث في النماذج...',
@@ -4927,6 +4930,7 @@ export const ar: TranslationDictionary = {
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.ar,
   pickedModel: PICKED_MODEL_TRANSLATIONS.ar,
   modelScale: MODEL_SCALE_TRANSLATIONS.ar,
+  researchNotice: RESEARCH_NOTICE_TRANSLATIONS.ar,
   creditFallback: CREDIT_FALLBACK_TRANSLATIONS.ar,
   highlightPlans: highlightPlansAr,
   highlights: highlightsAr,

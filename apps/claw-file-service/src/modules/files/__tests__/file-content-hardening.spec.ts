@@ -103,6 +103,7 @@ beforeAll(async () => {
     security,
     new ChunkedUploadManager(),
     { processFile: vi.fn().mockResolvedValue(undefined) } as never,
+    {} as never,
   );
   const moduleRef = await Test.createTestingModule({
     controllers: [FilesController, FilesInternalController],

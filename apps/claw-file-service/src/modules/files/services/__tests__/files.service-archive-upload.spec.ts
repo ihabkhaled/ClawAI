@@ -99,6 +99,7 @@ describe('FilesService archive uploads (magic-byte routing)', () => {
         cleanup: vi.fn(),
       } as never,
       processing,
+      {} as never,
     );
   });
 

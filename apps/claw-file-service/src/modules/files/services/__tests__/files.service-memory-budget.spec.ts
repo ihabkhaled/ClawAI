@@ -67,6 +67,7 @@ describe('FilesService finishes large uploads inside the memory budget', () => {
         requestVideoProcessing: vi.fn(),
         updateIngestionStatus: vi.fn(),
       },
+      {} as never,
     );
   });
 

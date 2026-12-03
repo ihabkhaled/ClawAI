@@ -111,15 +111,19 @@ export function computeUploadProgress(args: {
   };
 }
 
-/** `1.2 MB/s`, `340 KB/s` — for the upload-progress readout's speed line. */
+/**
+ * `1.2 MB`, `340 KB`: the amount sent in one second, WITHOUT "/s". The translated
+ * `files.uploadProgress.speedLabel` is the one place that says "per second"; adding
+ * it here too showed users "0 B/s per second".
+ */
 export function formatUploadSpeed(bytesPerSecond: number): string {
   if (bytesPerSecond >= 1024 * 1024) {
-    return `${(bytesPerSecond / (1024 * 1024)).toFixed(1)} MB/s`;
+    return `${(bytesPerSecond / (1024 * 1024)).toFixed(1)} MB`;
   }
   if (bytesPerSecond >= 1024) {
-    return `${(bytesPerSecond / 1024).toFixed(0)} KB/s`;
+    return `${(bytesPerSecond / 1024).toFixed(0)} KB`;
   }
-  return `${Math.round(bytesPerSecond)} B/s`;
+  return `${Math.round(bytesPerSecond)} B`;
 }
 
 /** `m:ss` for a duration in seconds — the same shape as formatRecordingElapsed. */

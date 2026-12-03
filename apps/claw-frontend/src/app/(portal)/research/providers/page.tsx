@@ -62,13 +62,13 @@ export default function ResearchProvidersPage(): React.ReactElement {
         <div className="touch:border-0 max-w-full rounded border">
           <table className="touch:block w-full">
             <thead className="touch:hidden">
-              <tr className="bg-muted/50 text-muted-foreground text-left text-xs uppercase">
+              <tr className="bg-muted/50 text-muted-foreground text-start text-xs uppercase">
                 <th className="px-3 py-2">{ctrl.t('research.providers.col.name')}</th>
                 <th className="px-3 py-2">{ctrl.t('research.providers.col.kind')}</th>
                 <th className="px-3 py-2">{ctrl.t('research.providers.col.baseUrl')}</th>
                 <th className="px-3 py-2">{ctrl.t('research.providers.col.status')}</th>
                 <th className="px-3 py-2">{ctrl.t('research.providers.col.secret')}</th>
-                <th className="px-3 py-2 text-right">{ctrl.t('research.providers.col.actions')}</th>
+                <th className="px-3 py-2 text-end">{ctrl.t('research.providers.col.actions')}</th>
               </tr>
             </thead>
             <tbody className="touch:block touch:space-y-3">

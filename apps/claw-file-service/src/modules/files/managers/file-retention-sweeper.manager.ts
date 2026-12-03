@@ -1,15 +1,14 @@
 // Slice C foundation 3 — file retention sweeper.
 //
 // Runs on a cron (default 02:00 daily, configurable via FILE_RETENTION_SWEEP_CRON)
-// and reaps files whose retentionExpiresAt has passed. For each expired file we
-// delete the on-disk blob first, then the DB row, then publish
-// EventPattern.FILE_RETENTION_EXPIRED so audit-service can record the action.
+// and reaps files whose retentionExpiresAt has passed, through FileRemovalManager
+// (the file and everything extracted from it), publishing
+// EventPattern.FILE_RETENTION_EXPIRED for each removed row. It also finishes a
+// user removal that stopped half way: those rows are marked expired.
 //
-// Failure model: if disk deletion fails for one file we LOG and LEAVE the DB row
-// in place. The next sweep tick will see the same row (retentionExpiresAt is
-// still in the past) and retry. This is deliberate — we never want a DB row
-// pointing at a non-existent path, but a transient EBUSY/EPERM should not
-// strand the rest of the batch.
+// Failure model: if a removal fails we LOG and LEAVE the DB row in place. The
+// next sweep tick will see the same row and retry; a transient EBUSY/EPERM must
+// not strand the rest of the batch.
 
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
@@ -21,9 +20,10 @@ import {
 } from '@claw/shared-types';
 import { type File } from '../../../generated/prisma';
 import { AppConfig } from '../../../app/config/app.config';
-import { deleteFile } from '../../../common/utilities';
 import { FilesRepository } from '../repositories/files.repository';
 import { STALE_PROCESSING_TIMEOUT_MS } from '../constants/file-processing.constants';
+import { type RemovableFile } from '../types/file-removal.types';
+import { FileRemovalManager } from './file-removal.manager';
 
 @Injectable()
 export class FileRetentionSweeperManager {
@@ -32,6 +32,7 @@ export class FileRetentionSweeperManager {
   constructor(
     private readonly filesRepository: FilesRepository,
     private readonly rabbitMQService: RabbitMQService,
+    private readonly fileRemovalManager: FileRemovalManager,
   ) {}
 
   /**
@@ -102,21 +103,18 @@ export class FileRetentionSweeperManager {
     }
   }
 
-  // Returns true when the file was successfully deleted from disk + DB and
-  // the retention-expired event was published. Returns false when disk
-  // deletion failed (we leave the DB row in place for the next tick).
+  // Returns false when the removal failed (the row stays for the next tick).
   private async reapOne(file: File): Promise<boolean> {
     try {
-      deleteFile(file.storagePath);
+      await this.fileRemovalManager.removeTree(file, (removed) => this.publishReaped(removed));
     } catch (error) {
-      this.logger.error(
-        `reapOne: disk delete failed fileId=${file.id} path=${file.storagePath} — ${(error as Error).message}`,
-      );
+      this.logger.error(`reapOne: removal failed fileId=${file.id} — ${(error as Error).message}`);
       return false;
     }
+    return true;
+  }
 
-    await this.filesRepository.deleteById(file.id);
-
+  private publishReaped(file: RemovableFile): void {
     const payload: FileRetentionExpiredPayload = {
       fileId: file.id,
       userId: file.userId,
@@ -141,7 +139,6 @@ export class FileRetentionSweeperManager {
     };
     void this.rabbitMQService.publish(EventPattern.FILE_DELETED, deletedPayload);
 
-    this.logger.debug(`reapOne: reaped fileId=${file.id} filename="${file.filename}"`);
-    return true;
+    this.logger.debug(`publishReaped: reaped fileId=${file.id}`);
   }
 }

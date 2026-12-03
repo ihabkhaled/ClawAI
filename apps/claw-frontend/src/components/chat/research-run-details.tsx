@@ -4,6 +4,7 @@ import { Search } from 'lucide-react';
 import { useState } from 'react';
 
 import { EvidenceViewer } from '@/components/research/evidence-viewer';
+import { ResearchNoticeLine } from '@/components/research/research-notice-line';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,7 +17,14 @@ import {
 import { useTranslation } from '@/lib/i18n';
 import type { ResearchEvidenceBundle, ResearchRunDetailsProps } from '@/types';
 import { formatLatency, getResearchRunFromMessage } from '@/utilities';
-import { researchWarningText } from '@/utilities/research-warning.utility';
+import {
+  describeResearchTraceMessage,
+  researchModeLabel,
+  researchTracePhaseLabel,
+  researchTraceStatusLabel,
+} from '@/utilities/research-evidence-label.utility';
+import { researchRunWorkflowLabel } from '@/utilities/research-run.utility';
+import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 export function ResearchRunDetails({
   message,
@@ -51,8 +59,8 @@ export function ResearchRunDetails({
           </DialogHeader>
 
           <div className="text-muted-foreground flex flex-wrap gap-2 text-xs">
-            <Badge variant="outline">{researchRun.workflow}</Badge>
-            <Badge variant="outline">{researchRun.bundle.mode}</Badge>
+            <Badge variant="outline">{researchRunWorkflowLabel(researchRun.workflow, t)}</Badge>
+            <Badge variant="outline">{researchModeLabel(bundle.mode, t)}</Badge>
             <Badge variant="outline">
               {t('research.results.provider')}: {selection.providerName ?? t('common.unknown')}
             </Badge>
@@ -72,7 +80,9 @@ export function ResearchRunDetails({
               <div className="text-muted-foreground text-xs font-medium">
                 {t('research.results.query')}
               </div>
-              <p className="mt-1 text-sm">{researchRun.intent}</p>
+              <p dir={resolveTextDirection(researchRun.intent) ?? 'auto'} className="mt-1 text-sm">
+                {researchRun.intent}
+              </p>
             </div>
             <div className="rounded border p-3">
               <div className="text-muted-foreground text-xs font-medium">
@@ -106,8 +116,8 @@ export function ResearchRunDetails({
                   className="border-muted bg-muted/30 rounded border p-2 text-sm"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="outline">{entry.phase}</Badge>
-                    <Badge variant="outline">{entry.status}</Badge>
+                    <Badge variant="outline">{researchTracePhaseLabel(entry.phase, t)}</Badge>
+                    <Badge variant="outline">{researchTraceStatusLabel(entry.status, t)}</Badge>
                     {entry.latencyMs !== null ? (
                       <span className="text-muted-foreground text-xs">
                         {formatLatency(entry.latencyMs)}
@@ -116,7 +126,9 @@ export function ResearchRunDetails({
                   </div>
                   {entry.message !== null ? (
                     <p className="mt-1 text-sm [overflow-wrap:anywhere]">
-                      {researchWarningText(entry.message, t)}
+                      <ResearchNoticeLine
+                        {...describeResearchTraceMessage(entry.message, entry.status, t)}
+                      />
                     </p>
                   ) : null}
                 </div>

@@ -62,9 +62,9 @@ describe('the language control is reachable at every width', () => {
     const inline = screen.getAllByTestId('locale-switcher')[0];
     expect(inline).toBeDefined();
     const chain = classChain(inline as HTMLElement);
-    // Hidden below the bar's @3xl width, shown from there up: never `hidden` without a matching
-    // `@3xl:flex` on the same wrapper.
-    expect(chain).toContain('@3xl:flex');
+    // Hidden below the bar's 60rem width, shown from there up: never `hidden` without a matching
+    // `@min-[60rem]:flex` on the same wrapper.
+    expect(chain).toContain('@min-[60rem]:flex');
   });
 
   it('is always reachable on a narrow bar through the More panel', () => {
@@ -76,6 +76,8 @@ describe('the language control is reachable at every width', () => {
 
   it('keeps the More button visible on a narrow bar and hides it on a wide one', () => {
     render(<Topbar />);
-    expect(classChain(screen.getByTestId('topbar-overflow-trigger'))).toContain('@3xl:hidden');
+    expect(classChain(screen.getByTestId('topbar-overflow-trigger'))).toContain(
+      '@min-[60rem]:hidden',
+    );
   });
 });

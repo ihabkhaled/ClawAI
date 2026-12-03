@@ -38,6 +38,7 @@ import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
 import { researchGovernanceIt } from './research-governance/it';
+import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -2868,6 +2869,8 @@ export const it: TranslationDictionary = {
     openCta: 'Apri',
   },
   catalog: {
+    elapsed: '{duration} trascorsi',
+    timeLeft: 'circa {duration} rimanenti',
     title: 'Catalogo modelli',
     description: 'Sfoglia e scarica modelli IA',
     searchPlaceholder: 'Cerca modelli...',
@@ -5120,6 +5123,7 @@ export const it: TranslationDictionary = {
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.it,
   pickedModel: PICKED_MODEL_TRANSLATIONS.it,
   modelScale: MODEL_SCALE_TRANSLATIONS.it,
+  researchNotice: RESEARCH_NOTICE_TRANSLATIONS.it,
   creditFallback: CREDIT_FALLBACK_TRANSLATIONS.it,
   highlightPlans: highlightPlansIt,
   highlights: highlightsIt,

@@ -58,6 +58,16 @@ the container stayed "running" and `restart: unless-stopped` never fired —
 Docker does not restart a merely _unhealthy_ container. Uploads failed for ~10
 hours on 2026-09-24.
 
+## Daily blip after the signature reload (observed 2026-12-03)
+
+`freshclam` checks once a day, timed from container start. When clamd then loads a new database, the status page can
+show the scanner down for one 5-minute bucket: one failed 15 s sample marks the whole bucket
+(`PROMQL_FAILING_BUCKETS`). Seen every day from 11-29 to 12-03, with no restart, OOM kill or refused upload; two
+uploads made during the 12-02 window returned 201. `ConcurrentDatabaseReload` is already `yes`. Likely cause
+(inference, not proven): clamd was mostly swapped out and paging it back in outlasted the 2 s PING. An older reload on
+11-25 took about 7 minutes. A buffered upload retries for 90 s; the streaming scan does not retry. Only memory
+headroom removes the stall. Do not restart `clamav` for a single bucket that has already recovered.
+
 ## Diagnose
 
 ```bash

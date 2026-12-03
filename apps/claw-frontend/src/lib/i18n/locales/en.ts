@@ -38,6 +38,7 @@ import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
 import { researchGovernanceEn } from './research-governance/en';
+import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -2793,6 +2794,8 @@ export const en: TranslationDictionary = {
     openCta: 'Open',
   },
   catalog: {
+    elapsed: '{duration} elapsed',
+    timeLeft: '~{duration} left',
     title: 'Model Catalog',
     description: 'Browse and download AI models',
     searchPlaceholder: 'Search models...',
@@ -5004,6 +5007,7 @@ export const en: TranslationDictionary = {
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.en,
   pickedModel: PICKED_MODEL_TRANSLATIONS.en,
   modelScale: MODEL_SCALE_TRANSLATIONS.en,
+  researchNotice: RESEARCH_NOTICE_TRANSLATIONS.en,
   creditFallback: CREDIT_FALLBACK_TRANSLATIONS.en,
   highlightPlans: highlightPlansEn,
   highlights: highlightsEn,

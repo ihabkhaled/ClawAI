@@ -139,11 +139,20 @@ describe('ZipExpansionManager', () => {
     };
     rabbitMQ = { publish: vi.fn() };
     filesRepo = {
-      create: vi.fn(async (data: Partial<File>) => {
-        childCounter += 1;
-        return buildFile({ ...data, id: `child-${String(childCounter)}`, content: null });
-      }),
-      markAsExtractedChild: vi.fn(),
+      createExtractedChild: vi.fn(
+        async (data: Partial<File>, parentFileId: string, archivePath: string) => {
+          childCounter += 1;
+          return buildFile({
+            ...data,
+            parentFileId,
+            archivePath,
+            isExtracted: true,
+            id: `child-${String(childCounter)}`,
+            content: null,
+          });
+        },
+      ),
+      isLiveRow: vi.fn().mockResolvedValue(true),
       recordExtractionMetadata: vi.fn(),
       saveExtractionResult: vi.fn(async (id: string, result: { extractedText: string | null }) => {
         if (result.extractedText !== null) {
@@ -192,14 +201,14 @@ describe('ZipExpansionManager', () => {
 
       await manager.expandArchive(buildFile());
 
-      expect(filesRepo.create).toHaveBeenCalledTimes(2);
-      for (const call of filesRepo.create!.mock.calls) {
+      expect(filesRepo.createExtractedChild).toHaveBeenCalledTimes(2);
+      for (const call of filesRepo.createExtractedChild!.mock.calls) {
         const data = call[0] as { storagePath: string; filename: string };
         expect(path.resolve(data.storagePath).startsWith(path.resolve(dirs.storage))).toBe(true);
         expect(fs.existsSync(data.storagePath)).toBe(true);
         expect(data.storagePath.startsWith(dirs.staging)).toBe(false);
       }
-      const names = filesRepo.create!.mock.calls.map(
+      const names = filesRepo.createExtractedChild!.mock.calls.map(
         (c) => (c[0] as { filename: string }).filename,
       );
       expect(names).toEqual(['intro.md', 'index.ts']);
@@ -210,16 +219,16 @@ describe('ZipExpansionManager', () => {
 
       await manager.expandArchive(buildFile());
 
-      for (const call of filesRepo.create!.mock.calls) {
+      for (const call of filesRepo.createExtractedChild!.mock.calls) {
         expect((call[0] as { retentionExpiresAt: Date }).retentionExpiresAt).toEqual(RETENTION);
       }
-      expect(filesRepo.markAsExtractedChild).toHaveBeenCalledWith(
-        'child-1',
+      expect(filesRepo.createExtractedChild).toHaveBeenCalledWith(
+        expect.any(Object),
         'parent-file-id',
         'docs/intro.md',
       );
-      expect(filesRepo.markAsExtractedChild).toHaveBeenCalledWith(
-        'child-2',
+      expect(filesRepo.createExtractedChild).toHaveBeenCalledWith(
+        expect.any(Object),
         'parent-file-id',
         'src/index.ts',
       );
@@ -291,7 +300,7 @@ describe('ZipExpansionManager', () => {
 
       await manager.expandArchive(buildFile());
 
-      expect(filesRepo.create).not.toHaveBeenCalled();
+      expect(filesRepo.createExtractedChild).not.toHaveBeenCalled();
       expect(savedResultFor('parent-file-id')).toEqual({
         extractedText: null,
         extractionError: expect.stringContaining('ZIP_BOMB_RATIO'),
@@ -310,7 +319,7 @@ describe('ZipExpansionManager', () => {
 
     it('removes staging when onboarding a child throws', async () => {
       mockedExtract.mockImplementation(extractInto([{ archivePath: 'a.txt', body: 'a' }]));
-      filesRepo.create!.mockRejectedValueOnce(new Error('db down'));
+      filesRepo.createExtractedChild!.mockRejectedValueOnce(new Error('db down'));
 
       await manager.expandArchive(buildFile());
 
@@ -406,7 +415,7 @@ describe('ZipExpansionManager', () => {
 
       await manager.expandArchive(buildFile());
 
-      expect(filesRepo.create).toHaveBeenCalledTimes(2);
+      expect(filesRepo.createExtractedChild).toHaveBeenCalledTimes(2);
       const manifest = manifestFor('parent-file-id');
       expect(manifest).toContain('- infected.txt (9 B) — skipped-unsafe');
       expect(manifest).not.toContain('X5O!P%@AP');
@@ -513,8 +522,10 @@ describe('ZipExpansionManager', () => {
       await manager.expandArchive(buildFile());
 
       expect(contexts).toHaveLength(2);
-      expect(filesRepo.create).toHaveBeenCalledWith(
+      expect(filesRepo.createExtractedChild).toHaveBeenCalledWith(
         expect.objectContaining({ filename: 'backup', mimeType: 'application/gzip' }),
+        'parent-file-id',
+        'backup',
       );
       expect(security.runAllChecks).toHaveBeenCalledWith(
         'backup',
@@ -541,7 +552,7 @@ describe('ZipExpansionManager', () => {
       });
 
       expect(mockedExtract).toHaveBeenCalledTimes(1);
-      expect(filesRepo.create).not.toHaveBeenCalled();
+      expect(filesRepo.createExtractedChild).not.toHaveBeenCalled();
       expect(manifestFor('parent-file-id')).toContain('- deeper (');
       expect(manifestFor('parent-file-id')).toContain('skipped-nesting-depth');
     });

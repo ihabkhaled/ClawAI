@@ -38,6 +38,7 @@ import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
 import { researchGovernanceDe } from './research-governance/de';
+import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -2890,6 +2891,8 @@ export const de: TranslationDictionary = {
     openCta: 'Öffnen',
   },
   catalog: {
+    elapsed: '{duration} vergangen',
+    timeLeft: 'noch ca. {duration}',
     title: 'Modellkatalog',
     description: 'KI-Modelle durchsuchen und herunterladen',
     searchPlaceholder: 'Modelle suchen...',
@@ -5152,6 +5155,7 @@ export const de: TranslationDictionary = {
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.de,
   pickedModel: PICKED_MODEL_TRANSLATIONS.de,
   modelScale: MODEL_SCALE_TRANSLATIONS.de,
+  researchNotice: RESEARCH_NOTICE_TRANSLATIONS.de,
   creditFallback: CREDIT_FALLBACK_TRANSLATIONS.de,
   highlightPlans: highlightPlansDe,
   highlights: highlightsDe,

@@ -23,7 +23,6 @@ import { type StoreGeneratedAudioDto } from '../dto/store-generated-audio.dto';
 import { type StoreGeneratedVideoDto } from '../dto/store-generated-video.dto';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import {
-  deleteFile,
   openStoredFile,
   readFile,
   saveFile,
@@ -67,6 +66,7 @@ import { FilesRepository } from '../repositories/files.repository';
 import { FileChunksRepository } from '../repositories/file-chunks.repository';
 import { FileSecurityManager } from '../managers/file-security.manager';
 import { ChunkedUploadManager } from '../managers/chunked-upload.manager';
+import { FileRemovalManager } from '../managers/file-removal.manager';
 import {
   type ChunkedUploadAbortResult,
   type ChunkedUploadStatus,
@@ -103,6 +103,7 @@ import { FileProcessingManager } from '../managers/file-processing.manager';
 import { readVideoMediaSummary } from '../utilities/video-media-summary.utility';
 import { type FileProcessingContract } from '../types/zip-expansion.types';
 import { type FileListRow } from '../types/archive-entries.types';
+import { type RemovableFile } from '../types/file-removal.types';
 import {
   type ChunkPreview,
   type FileOwnerRef,
@@ -127,6 +128,7 @@ export class FilesService {
     // evaluating. Do not widen it back to the class type.
     @Inject(forwardRef(() => FileProcessingManager))
     private readonly fileProcessingManager: FileProcessingContract,
+    private readonly fileRemovalManager: FileRemovalManager,
   ) {}
 
   /**
@@ -660,20 +662,14 @@ export class FilesService {
     }
     this.validateOwnership(file, userId);
 
-    await this.fileChunksRepository.deleteByFileId(id);
-
-    try {
-      deleteFile(file.storagePath);
-    } catch {
-      this.logger.warn(`deleteFile: failed to delete file from disk — path=${file.storagePath}`);
-    }
-
-    const deleted = await this.filesRepository.delete(id);
-    this.logger.log(
-      `deleteFile: completed — fileId=${id}, filename="${file.filename}", mimeType=${file.mimeType}, sizeBytes=${String(file.sizeBytes)}`,
+    // An archive takes everything extracted from it along; each removed file gets its own event.
+    await this.fileRemovalManager.removeTree(file, (removed) =>
+      this.publishFileDeleted(removed, userId, 'USER'),
     );
-    this.publishFileDeleted(deleted, userId, 'USER');
-    return toOwnerFileView(deleted);
+    this.logger.log(
+      `deleteFile: completed — fileId=${id}, mimeType=${file.mimeType}, sizeBytes=${String(file.sizeBytes)}`,
+    );
+    return toOwnerFileView(file);
   }
 
   // Slice D backend 3 — file-deletion lifecycle event.
@@ -681,7 +677,7 @@ export class FilesService {
   // publishes its own FILE_DELETED via the FileRetentionSweeperManager so
   // every delete path lands a single canonical event in the audit trail.
   private publishFileDeleted(
-    file: OwnerFileView,
+    file: RemovableFile,
     deletedBy: string,
     reason: FileDeletionReason,
   ): void {
@@ -976,21 +972,14 @@ export class FilesService {
     return { fileId: copy.id, mimeType: copy.mimeType, byteSize: copy.sizeBytes };
   }
 
-  /**
-   * Removes a share-owned copy, blob then row.
-   *
-   * Blob first for the same reason the retention sweeper does it that way: a
-   * row without a blob is a recoverable inconsistency the next pass can finish,
-   * while a blob without a row is unreachable garbage nobody will ever find.
-   */
+  /** Removes a share-owned copy through the same removal every other delete uses. */
   async deletePublishedCopy(fileId: string): Promise<void> {
     const file = await this.filesRepository.findById(fileId, { metadataOnly: true });
     if (!file) {
       this.logger.debug(`deletePublishedCopy: ${fileId} already gone`);
       return;
     }
-    deleteFile(file.storagePath);
-    await this.filesRepository.deleteById(fileId);
+    await this.fileRemovalManager.removeTree(file);
     this.logger.log(`deletePublishedCopy: removed ${fileId}`);
   }
 

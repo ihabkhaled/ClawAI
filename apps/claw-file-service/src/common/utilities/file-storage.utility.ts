@@ -5,6 +5,7 @@ import { type Readable, type Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { Logger } from '@nestjs/common';
 import { AppConfig } from '../../app/config/app.config';
+import { OUTSIDE_STORAGE_ROOT_MESSAGE } from '../constants/file-storage.constants';
 import { STORED_NAME_TAIL_MAX_CHARS } from '../../modules/files/constants/ooxml.constants';
 import { type StoredFileStream } from '../types/stored-file.types';
 
@@ -33,7 +34,7 @@ function ensureWithinStorageRoot(resolvedPath: string, storageRoot: string): voi
   const normalizedPath = path.resolve(resolvedPath);
   if (!normalizedPath.startsWith(normalizedRoot + path.sep) && normalizedPath !== normalizedRoot) {
     logger.error('ensureWithinStorageRoot: path traversal detected');
-    throw new Error('Path traversal detected: resolved path is outside storage root');
+    throw new Error(OUTSIDE_STORAGE_ROOT_MESSAGE);
   }
   logger.debug('ensureWithinStorageRoot: path is safe');
 }

@@ -39,6 +39,7 @@ beforeAll(async () => {
     { runAllChecks: spies.scan } as never,
     new ChunkedUploadManager(),
     { processFile: spies.process } as never,
+    {} as never,
   );
   const moduleRef = await Test.createTestingModule({
     controllers: [FilesController],

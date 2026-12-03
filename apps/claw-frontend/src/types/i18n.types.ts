@@ -26,6 +26,7 @@ import type {
   RawPluralForms,
 } from '@/types/plugin-qa-fixes-i18n.types';
 import type { ResearchGovernanceLocaleTranslation } from '@/types/research-governance-i18n.types';
+import type { ResearchNoticeLocaleTranslation } from '@/types/research-notice-i18n.types';
 import type { ResearchPlatformsLocaleTranslation } from '@/types/research-platforms-i18n.types';
 import type { SpeechCostsLocaleTranslation } from '@/types/speech-cost-i18n.types';
 
@@ -2640,6 +2641,8 @@ export type TranslationDictionary = {
     openCta: string;
   };
   catalog: {
+    elapsed: string;
+    timeLeft: string;
     title: string;
     description: string;
     searchPlaceholder: string;
@@ -4757,6 +4760,7 @@ export type TranslationDictionary = {
   pickedModel: PickedModelLocaleTranslation;
   /** The words beside a model's name in every model list: "1M context · 750B params" (ADR-234). */
   modelScale: ModelScaleLocaleTranslation;
+  researchNotice: ResearchNoticeLocaleTranslation;
   creditFallback: CreditFallbackLocaleTranslation;
   highlights: HighlightsLocaleTranslation;
   /** The Highlight limits of every plan: marketing page, pricing cards, in-app pages (highlight-plans/). */
