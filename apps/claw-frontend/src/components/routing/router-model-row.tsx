@@ -35,12 +35,12 @@ export function RouterModelRow({ row, onSelect }: RouterModelRowProps): ReactEle
         </Badge>
         {row.isRouterOnly ? (
           <Badge variant="outline" className="ms-1">
-            router-only
+            {t('routing.models.routerOnlyRouter')}
           </Badge>
         ) : null}
         {row.isLocal ? (
           <Badge variant="outline" className="ms-1">
-            local
+            {t('routing.models.localBadge')}
           </Badge>
         ) : null}
       </td>
@@ -54,7 +54,9 @@ export function RouterModelRow({ row, onSelect }: RouterModelRowProps): ReactEle
         data-label={t('routing.models.columnCost')}
         className="touch:before:text-muted-foreground touch:flex touch:justify-between touch:gap-3 touch:before:text-xs touch:before:content-[attr(data-label)] px-3 py-2 text-sm"
       >
-        {row.costClass !== null ? `${row.costClass} (${row.costConfidenceLabel})` : '—'}
+        {row.costClass !== null
+          ? `${row.costClass} (${row.costConfidenceKey === null ? '?' : t(row.costConfidenceKey)})`
+          : '—'}
       </td>
       <td
         data-label={t('routing.models.columnLatency')}
@@ -63,7 +65,7 @@ export function RouterModelRow({ row, onSelect }: RouterModelRowProps): ReactEle
         {row.latencyP95Ms !== null ? `${row.latencyP95Ms}ms` : '—'}
       </td>
       <td
-        data-label="Privacy"
+        data-label={t('routingPlayground.result.privacy')}
         className="touch:before:text-muted-foreground touch:flex touch:justify-between touch:gap-3 touch:before:text-xs touch:before:content-[attr(data-label)] px-3 py-2 text-sm"
       >
         {row.privacy}

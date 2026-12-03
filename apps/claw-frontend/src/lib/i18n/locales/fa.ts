@@ -2150,6 +2150,15 @@ export const fa: TranslationDictionary = {
       routerOnlyAll: 'همه مدل‌ها',
       routerOnlyExecution: 'فقط اجرا',
       routerOnlyRouter: 'فقط مسیریاب',
+      localBadge: 'مدل محلی',
+      confidenceExact: 'دقیق',
+      confidenceEstimated: 'تخمینی',
+      totalAndPage: 'مجموع: {total} · صفحهٔ {page} از {totalPages}',
+      loadFailedTitle: 'بارگیری مدل‌ها ناموفق بود',
+      loadFailedDescription: 'فهرست مدل‌ها خطا برگرداند. بررسی کنید سرویس مسیریابی سالم باشد.',
+      emptyTitle: 'هنوز مدلی وجود ندارد',
+      emptyDescription:
+        'اسکریپت‌های دادهٔ اولیه را اجرا کنید یا یک همگام‌سازی را آغاز کنید تا فهرست پر شود.',
     },
   },
   models: {

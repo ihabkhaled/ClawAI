@@ -92,15 +92,15 @@ export default function RouterModelsPage(): ReactElement {
           {!isLoading && isError ? (
             <EmptyState
               icon={Database}
-              title="Failed to load models"
-              description="The registry endpoint returned an error. Check that claw-routing-service is healthy."
+              title={t('routing.models.loadFailedTitle')}
+              description={t('routing.models.loadFailedDescription')}
             />
           ) : null}
           {!isLoading && !isError && models.length === 0 ? (
             <EmptyState
               icon={Database}
-              title="No models yet"
-              description="Run the seed scripts or trigger an upstream sync to populate the registry."
+              title={t('routing.models.emptyTitle')}
+              description={t('routing.models.emptyDescription')}
             />
           ) : null}
           {!isLoading && !isError && models.length > 0 ? (
@@ -114,7 +114,7 @@ export default function RouterModelsPage(): ReactElement {
                     <th className="px-3 py-2">{t('routing.models.columnQuality')}</th>
                     <th className="px-3 py-2">{t('routing.models.columnCost')}</th>
                     <th className="px-3 py-2">{t('routing.models.columnLatency')}</th>
-                    <th className="px-3 py-2">Privacy</th>
+                    <th className="px-3 py-2">{t('routingPlayground.result.privacy')}</th>
                   </tr>
                 </thead>
                 <tbody className="touch:block touch:space-y-3">
@@ -129,7 +129,11 @@ export default function RouterModelsPage(): ReactElement {
               </table>
               {meta !== null ? (
                 <p className="text-muted-foreground mt-3 text-xs">
-                  {meta.total} total · page {meta.page} of {meta.totalPages}
+                  {t('routing.models.totalAndPage', {
+                    total: meta.total,
+                    page: meta.page,
+                    totalPages: meta.totalPages,
+                  })}
                 </p>
               ) : null}
             </div>

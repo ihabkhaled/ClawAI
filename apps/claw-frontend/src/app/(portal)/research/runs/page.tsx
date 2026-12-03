@@ -79,6 +79,7 @@ export default function ResearchRunsPage(): React.ReactElement {
                 <EvidenceViewer
                   bundle={run.bundle as ResearchEvidenceBundle}
                   t={t}
+                  locale={locale}
                   maxSnippetChars={RESEARCH_RUN_SNIPPET_PREVIEW_CHARS}
                 />
               ) : null}

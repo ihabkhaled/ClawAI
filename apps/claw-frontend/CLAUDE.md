@@ -1920,3 +1920,11 @@ blocked, but the page is still drawn on our origin and a `meta refresh` redirect
 - Every table aligns with logical classes (`text-start`, `text-end`, `ps-*`, `pe-*`), never `text-left`/`text-right`:
   headers stayed left aligned in Arabic. `components/ui/__tests__/table-logical-direction.test.tsx` scans every file
   that draws a table.
+- A `th` follows its table's alignment through one base rule (`th { text-align: inherit }` in `globals.css`); without
+  it the browser centres every header that names no alignment. Add `text-end` / `text-center` only on purpose
+  (`app/__tests__/table-header-alignment.test.ts`; the e2e spec above measures five admin tables).
+- A table with a column of several buttons gives the button wrapper a minimum width (`/admin/users`: `min-w-56`, cell
+  padding `px-2`); squeezed to its min-content it stacked seven buttons into 358px rows.
+- A list of words in a sentence is joined with `formatLocalList(items, locale)`, never `join(', ')`
+  (research tool lists). The research source chip reads `Method: {strategy}`; a label must not repeat the source
+  line's words ("Page read" then "Read via").

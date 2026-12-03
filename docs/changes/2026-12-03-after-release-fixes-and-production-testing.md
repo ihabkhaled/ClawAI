@@ -39,6 +39,8 @@ Uploads, a Free Highlight upload and the interface fixes were walked again on pr
 - Upload speed names "per second" once.
 - Right-to-left tables align their headers; the top bar title is readable on a phone in landscape.
 - Research codes, warnings and download progress words are translated; stored server error text is no longer shown.
+- Third pass: headers align on every plain table, the routing models table is translated, research read labels no
+  longer repeat words, and user rows are shorter.
 
 Still open, owner decisions: account deletion removes no files; the daily antivirus signature reload can show one
 down bucket (see the ClamAV runbook); the paid research providers answering 402 and 429 need their accounts checked.

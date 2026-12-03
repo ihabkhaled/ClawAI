@@ -12,7 +12,7 @@ import { estimateCost, formatLatency } from '@/utilities';
 import { researchRoadmapLine } from '@/utilities/research-evidence-label.utility';
 
 export function MessageProvenance({ message }: MessageProvenanceProps) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { isOpen: isExpanded, toggle: toggleExpanded } = useToggle(false);
   const metadata = message.metadata as Record<string, unknown> | null;
   const routeRoadmap = metadata?.['routeRoadmap'] as
@@ -121,7 +121,7 @@ export function MessageProvenance({ message }: MessageProvenanceProps) {
                 <span className="text-muted-foreground">
                   {t('researchNotice.provenance.label')}:{' '}
                 </span>
-                <span>{researchRoadmapLine(researchSummary, t)}</span>
+                <span>{researchRoadmapLine(researchSummary, t, locale)}</span>
               </div>
             ) : null}
 

@@ -2150,6 +2150,16 @@ export const ja: TranslationDictionary = {
       routerOnlyAll: 'すべてのモデル',
       routerOnlyExecution: '実行のみ',
       routerOnlyRouter: 'ルーターのみ',
+      localBadge: 'ローカルモデル',
+      confidenceExact: '正確な値',
+      confidenceEstimated: '推定値',
+      totalAndPage: '合計: {total} · {totalPages} ページ中 {page} ページ',
+      loadFailedTitle: 'モデルを読み込めませんでした',
+      loadFailedDescription:
+        'モデルレジストリがエラーを返しました。ルーティングサービスが正常か確認してください。',
+      emptyTitle: 'モデルはまだありません',
+      emptyDescription:
+        'シードスクリプトを実行するか、上流との同期を開始してレジストリを埋めてください。',
     },
   },
   models: {

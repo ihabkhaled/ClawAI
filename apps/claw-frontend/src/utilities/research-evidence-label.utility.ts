@@ -17,6 +17,7 @@ import {
 } from '@/constants/research-evidence-label.constants';
 import type { TranslateFunction } from '@/types';
 import type { ResearchRoadmapSummary } from '@/types/research-notice.types';
+import { formatLocalList } from '@/utilities/list-format.utility';
 import { researchPlatformDisplayName } from '@/utilities/research-platform-name.utility';
 import { researchRunWorkflowLabel } from '@/utilities/research-run.utility';
 import { describeResearchWarning } from '@/utilities/research-warning.utility';
@@ -55,10 +56,14 @@ function researchToolLabel(tool: string, t: TranslateFunction): string {
   return t(RESEARCH_OTHER_TOOL_KEY);
 }
 
-/** The tools of a run in words, each named once; `—` when it used none. */
-export function researchToolsLabel(tools: readonly string[], t: TranslateFunction): string {
+/** The tools of a run in words, each named once, listed as the language lists; `—` for none. */
+export function researchToolsLabel(
+  tools: readonly string[],
+  t: TranslateFunction,
+  locale: string,
+): string {
   const labels = new Set(tools.map((tool) => researchToolLabel(tool, t)));
-  return [...labels].join(', ') || '—';
+  return formatLocalList([...labels], locale) || '—';
 }
 
 export function researchTracePhaseLabel(phase: string, t: TranslateFunction): string {
@@ -93,7 +98,11 @@ export function describeResearchTraceMessage(
 }
 
 /** The research line of a message's provenance: workflow, sources, tools and warnings. */
-export function researchRoadmapLine(summary: ResearchRoadmapSummary, t: TranslateFunction): string {
+export function researchRoadmapLine(
+  summary: ResearchRoadmapSummary,
+  t: TranslateFunction,
+  locale: string,
+): string {
   const { workflow, itemCount, toolsUsed, warningCount = 0 } = summary;
   const parts = [
     typeof workflow === 'string' ? researchRunWorkflowLabel(workflow, t) : t('common.unknown'),
@@ -102,7 +111,7 @@ export function researchRoadmapLine(summary: ResearchRoadmapSummary, t: Translat
     parts.push(t('researchNotice.provenance.items', { count: String(itemCount) }));
   }
   if (Array.isArray(toolsUsed) && toolsUsed.length > 0) {
-    parts.push(researchToolsLabel(toolsUsed, t));
+    parts.push(researchToolsLabel(toolsUsed, t, locale));
   }
   if (warningCount > 0) {
     parts.push(t('researchNotice.provenance.warnings', { count: String(warningCount) }));

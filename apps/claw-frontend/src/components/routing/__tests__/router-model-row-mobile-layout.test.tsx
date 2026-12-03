@@ -22,7 +22,7 @@ const row: RouterModelRowDisplay = {
   lifecycle: RouterModelLifecycle.ACTIVE,
   qualityTier: QualityTier.A,
   costClass: CostClass.STANDARD,
-  costConfidenceLabel: 'exact',
+  costConfidenceKey: 'routing.models.confidenceExact',
   privacy: PrivacyClass.CLOUD_PERMITTED,
   latencyP95Ms: 250,
 };

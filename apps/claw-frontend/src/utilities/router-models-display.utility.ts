@@ -13,19 +13,20 @@ export function toRouterModelRowDisplay(model: RouterModel): RouterModelRowDispl
     lifecycle: model.lifecycle,
     qualityTier: model.qualityTier,
     costClass: model.costClass,
-    costConfidenceLabel: costConfidenceLabel(model.costConfidence),
+    costConfidenceKey: costConfidenceKey(model.costConfidence),
     privacy: model.privacySupport,
     latencyP95Ms: model.latencyP95Ms,
   };
 }
 
-function costConfidenceLabel(confidence: CostConfidence): string {
+/** The translation key of how sure a price is; `null` when it is not known. */
+function costConfidenceKey(confidence: CostConfidence): string | null {
   switch (confidence) {
     case CostConfidence.EXACT:
-      return 'exact';
+      return 'routing.models.confidenceExact';
     case CostConfidence.ESTIMATED:
-      return 'est';
+      return 'routing.models.confidenceEstimated';
     case CostConfidence.UNKNOWN:
-      return '?';
+      return null;
   }
 }

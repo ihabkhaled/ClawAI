@@ -73,6 +73,7 @@ export default function DeepResearchPage(): React.ReactElement {
       {ctrl.selected === null ? null : (
         <DeepResearchResultCard
           t={t}
+          locale={ctrl.locale}
           job={ctrl.selected}
           isAttaching={ctrl.actions.isAttaching}
           onUseInChat={ctrl.actions.useInChat}

@@ -2209,6 +2209,16 @@ export const fr: TranslationDictionary = {
       routerOnlyAll: 'Tous les modèles',
       routerOnlyExecution: 'Exécution uniquement',
       routerOnlyRouter: 'Routeur uniquement',
+      localBadge: 'Modèle local',
+      confidenceExact: 'valeur exacte',
+      confidenceEstimated: 'estimation',
+      totalAndPage: 'Total : {total} · Page {page} sur {totalPages}',
+      loadFailedTitle: 'Impossible de charger les modèles',
+      loadFailedDescription:
+        'Le registre des modèles a renvoyé une erreur. Vérifiez que le service de routage fonctionne.',
+      emptyTitle: 'Aucun modèle pour le moment',
+      emptyDescription:
+        'Exécutez les scripts d’initialisation ou lancez une synchronisation pour remplir le registre.',
     },
   },
   models: {

@@ -161,6 +161,7 @@ export type DeepResearchJobRowProps = {
 
 export type DeepResearchResultCardProps = {
   t: TranslateFunction;
+  locale: string;
   job: DeepResearchJobDetail;
   isAttaching: boolean;
   onUseInChat: (job: DeepResearchJob) => void;

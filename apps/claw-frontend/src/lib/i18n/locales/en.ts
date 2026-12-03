@@ -2140,6 +2140,15 @@ export const en: TranslationDictionary = {
       routerOnlyAll: 'All models',
       routerOnlyExecution: 'Execution only',
       routerOnlyRouter: 'Router only',
+      localBadge: 'Local model',
+      confidenceExact: 'exact',
+      confidenceEstimated: 'estimate',
+      totalAndPage: 'Total: {total} · Page {page} of {totalPages}',
+      loadFailedTitle: 'Failed to load models',
+      loadFailedDescription:
+        'The model registry returned an error. Check that the routing service is healthy.',
+      emptyTitle: 'No models yet',
+      emptyDescription: 'Run the seed scripts or start an upstream sync to fill the registry.',
     },
   },
   models: {

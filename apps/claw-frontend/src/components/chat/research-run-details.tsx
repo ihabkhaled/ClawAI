@@ -29,7 +29,7 @@ import { resolveTextDirection } from '@/utilities/text-direction.utility';
 export function ResearchRunDetails({
   message,
 }: ResearchRunDetailsProps): React.ReactElement | null {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [open, setOpen] = useState(false);
   const researchRun = getResearchRunFromMessage(message);
 
@@ -103,7 +103,7 @@ export function ResearchRunDetails({
             </p>
           </div>
 
-          <EvidenceViewer bundle={bundle} t={t} />
+          <EvidenceViewer bundle={bundle} t={t} locale={locale} />
 
           <div className="rounded border p-3">
             <div className="text-muted-foreground mb-2 text-xs font-medium">

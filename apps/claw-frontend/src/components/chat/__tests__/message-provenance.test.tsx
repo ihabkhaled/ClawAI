@@ -86,7 +86,7 @@ describe('MessageProvenance', () => {
     expect(screen.getByText('researchNotice.provenance.label:')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'research.runs.workflows.SEARCH_FETCH_EXTRACT • researchNotice.provenance.items • researchNotice.tools.webSearch, researchNotice.tools.pageRead • researchNotice.provenance.warnings',
+        'research.runs.workflows.SEARCH_FETCH_EXTRACT • researchNotice.provenance.items • researchNotice.tools.webSearch and researchNotice.tools.pageRead • researchNotice.provenance.warnings',
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('Progress summary:')).toBeInTheDocument();

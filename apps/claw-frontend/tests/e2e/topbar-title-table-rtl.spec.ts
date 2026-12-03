@@ -23,6 +23,8 @@ import { settle } from './helpers/settle';
 const READABLE_TITLE_PX = 96;
 const SECONDARY_CONTROLS = 5;
 const PAGE_TIMEOUT_MS = 180_000;
+// Seven action buttons in at most five lines; they stacked one per line (358px rows) before.
+const MAX_USER_ROW_PX = 240;
 
 const VIEWPORTS = [
   { name: '390x844-touch', width: 390, height: 844, touch: true },
@@ -46,6 +48,15 @@ const LOCALES = [
 const ACCOUNTS = [
   { name: 'admin', path: '/admin/highlights' },
   { name: 'user', path: '/files' },
+] as const;
+
+// Admin pages with a data table; the last four showed centred headers on production.
+const TABLE_PAGES = [
+  '/admin/users',
+  '/routing/models',
+  '/workspace/sync-health',
+  '/workspace/app-configs',
+  '/research/providers',
 ] as const;
 
 type Account = (typeof ACCOUNTS)[number]['name'];
@@ -80,6 +91,38 @@ async function openPage(
   });
   await settle(page);
   return title;
+}
+
+/**
+ * The side each header and each first-row cell actually reads from, column by column. A `th` with no
+ * alignment of its own computes to the browser's `center`, which matches no cell.
+ */
+async function measureTable(
+  page: Page,
+): Promise<{ headers: string[]; cells: string[]; rowHeights: number[] }> {
+  return page
+    .locator('main table')
+    .first()
+    .evaluate((table) => {
+      const side = (element: Element): string => {
+        const value = getComputedStyle(element).textAlign;
+        const rtl = getComputedStyle(element).direction === 'rtl';
+        if (value === 'start') {
+          return rtl ? 'right' : 'left';
+        }
+        if (value === 'end') {
+          return rtl ? 'left' : 'right';
+        }
+        return value;
+      };
+      return {
+        headers: Array.from(table.querySelectorAll('thead th'), side),
+        cells: Array.from(table.querySelectorAll('tbody tr:first-child td'), side),
+        rowHeights: Array.from(table.querySelectorAll('tbody tr'), (row) =>
+          Math.round(row.getBoundingClientRect().height),
+        ).slice(0, 5),
+      };
+    });
 }
 
 test.describe('Top bar title and right-to-left tables', () => {
@@ -184,28 +227,24 @@ test.describe('Top bar title and right-to-left tables', () => {
       const session = await useLanguage(accounts.get('admin') as CreatedUser, preference);
       const context = await openSignedInContext(browser, session, { width: 1440, height: 900 });
       const page = await context.newPage();
-      await openPage(page, locale, '/admin/users');
-      await expect(page.locator('main tbody td').first()).toBeVisible({ timeout: PAGE_TIMEOUT_MS });
-      const alignments = await page
-        .locator('main table')
-        .first()
-        .evaluate((table) => ({
-          headers: Array.from(
-            table.querySelectorAll('thead th'),
-            (th) => getComputedStyle(th).textAlign,
-          ),
-          cells: Array.from(
-            table.querySelectorAll('tbody tr:first-child td'),
-            (td) => getComputedStyle(td).textAlign,
-          ),
-        }));
-      const direction = await page.locator('html').getAttribute('dir');
-      process.stdout.write(`${locale} ${String(direction)} table ${JSON.stringify(alignments)}
+      for (const path of TABLE_PAGES) {
+        await openPage(page, locale, path);
+        await expect(page.locator('main tbody td').first(), path).toBeVisible({
+          timeout: PAGE_TIMEOUT_MS,
+        });
+        const measured = await measureTable(page);
+        process.stdout.write(`${locale} ${path} ${JSON.stringify(measured)}
 `);
 
-      expect(direction).toBe(locale === 'ar' ? 'rtl' : 'ltr');
-      expect(alignments.headers.length).toBeGreaterThan(0);
-      expect(alignments.headers).toEqual(alignments.cells);
+        await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
+        expect.soft(measured.headers.length, `headers on ${path}`).toBeGreaterThan(0);
+        expect.soft(measured.headers, `header sides on ${path}`).toEqual(measured.cells);
+        if (path === '/admin/users') {
+          expect
+            .soft(Math.max(...measured.rowHeights), 'tallest user row')
+            .toBeLessThanOrEqual(MAX_USER_ROW_PX);
+        }
+      }
       await context.close();
     });
   }

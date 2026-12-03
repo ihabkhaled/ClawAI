@@ -50,7 +50,7 @@ const bundle: ResearchEvidenceBundle = {
 };
 
 const draw = (): ReturnType<typeof render> =>
-  render(<EvidenceViewer bundle={bundle} t={(key) => key} />);
+  render(<EvidenceViewer locale="en" bundle={bundle} t={(key) => key} />);
 
 describe('EvidenceViewer labels', () => {
   it('shows translated labels instead of stored codes', () => {
@@ -66,7 +66,7 @@ describe('EvidenceViewer labels', () => {
       /SEARCH_FETCH_EXTRACT(?<!workflows\.SEARCH_FETCH_EXTRACT)|web_search|web_fetch|web_extract|scrape:|search:exa|OLLAMA_WEB|PLATFORM:/u,
     );
     expect(container.textContent).toContain(
-      'researchNotice.tools.webSearch, researchNotice.tools.searchWith, researchNotice.tools.pageRead, researchNotice.tools.extract',
+      'researchNotice.tools.webSearch, researchNotice.tools.searchWith, researchNotice.tools.pageRead, and researchNotice.tools.extract',
     );
   });
 

@@ -100,3 +100,9 @@ Tables follow the interface direction too: the shared `components/ui/table.tsx` 
 `text-start` / `text-end` / `pe-*`, never `text-left` / `text-right`, which kept Arabic headers on the left of cells
 aligned right. Tests: `components/ui/__tests__/table-logical-direction.test.tsx` (classes, all table files) and
 `tests/e2e/topbar-title-table-rtl.spec.ts` (computed alignment in a real browser).
+
+A header that names no alignment at all keeps the browser's `center`: a class on `thead` or `tr` does not reach it.
+`app/globals.css` therefore sets `th { text-align: inherit }` in the base layer, which every utility and component
+rule still overrides. Test: `app/__tests__/table-header-alignment.test.ts`.
+
+Lists inside a sentence use the language's own separators (`formatLocalList`, `Intl.ListFormat`), not a Latin comma.

@@ -51,7 +51,7 @@ describe('EvidenceViewer fetch strategy chip', () => {
         { ...base, id: 'b' },
       ],
     };
-    render(<EvidenceViewer bundle={withFetch} t={(key) => key} />);
+    render(<EvidenceViewer locale="en" bundle={withFetch} t={(key) => key} />);
 
     const chips = screen.getAllByTestId('fetch-strategy-chip');
     expect(chips).toHaveLength(1);
@@ -61,7 +61,7 @@ describe('EvidenceViewer fetch strategy chip', () => {
 
 describe('EvidenceViewer mobile layout', () => {
   it('contains long source URLs inside shrinkable evidence cards', () => {
-    const { container } = render(<EvidenceViewer bundle={bundle} t={(key) => key} />);
+    const { container } = render(<EvidenceViewer locale="en" bundle={bundle} t={(key) => key} />);
 
     expect(container.firstElementChild).toHaveClass('min-w-0', 'max-w-full');
     expect(screen.getByRole('link')).toHaveClass('min-w-0', 'break-all');

@@ -29,7 +29,7 @@ const bundle: ResearchEvidenceBundle = {
 };
 
 const stored = (warnings: string[]): void => {
-  render(<EvidenceViewer bundle={{ ...bundle, warnings }} t={(key) => key} />);
+  render(<EvidenceViewer locale="en" bundle={{ ...bundle, warnings }} t={(key) => key} />);
 };
 
 describe('EvidenceViewer warnings', () => {
@@ -76,6 +76,7 @@ describe('EvidenceViewer warnings', () => {
   it('gives a source address a finger-sized target', () => {
     render(
       <EvidenceViewer
+        locale="en"
         bundle={{
           ...bundle,
           items: [

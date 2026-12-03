@@ -21,6 +21,7 @@ import { resolveTextDirection } from '@/utilities/text-direction.utility';
 export function EvidenceViewer({
   bundle,
   t,
+  locale,
   maxSnippetChars,
 }: EvidenceViewerProps): React.ReactElement | null {
   if (bundle === null) {
@@ -45,7 +46,7 @@ export function EvidenceViewer({
               </span>
             ) : null}
             <span>
-              {t('research.evidence.toolsUsed')}: {researchToolsLabel(bundle.toolsUsed, t)}
+              {t('research.evidence.toolsUsed')}: {researchToolsLabel(bundle.toolsUsed, t, locale)}
             </span>
           </div>
         </div>

@@ -2017,6 +2017,14 @@ export type TranslationDictionary = {
       routerOnlyAll: string;
       routerOnlyExecution: string;
       routerOnlyRouter: string;
+      localBadge: string;
+      confidenceExact: string;
+      confidenceEstimated: string;
+      totalAndPage: string;
+      loadFailedTitle: string;
+      loadFailedDescription: string;
+      emptyTitle: string;
+      emptyDescription: string;
     };
   };
   models: {

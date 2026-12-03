@@ -2181,6 +2181,16 @@ export const ru: TranslationDictionary = {
       routerOnlyAll: 'Все модели',
       routerOnlyExecution: 'Только выполнение',
       routerOnlyRouter: 'Только маршрутизатор',
+      localBadge: 'Локальная модель',
+      confidenceExact: 'точно',
+      confidenceEstimated: 'оценка',
+      totalAndPage: 'Всего: {total} · Страница {page} из {totalPages}',
+      loadFailedTitle: 'Не удалось загрузить модели',
+      loadFailedDescription:
+        'Реестр моделей вернул ошибку. Проверьте, что служба маршрутизации работает.',
+      emptyTitle: 'Моделей пока нет',
+      emptyDescription:
+        'Запустите скрипты начального заполнения или синхронизацию, чтобы наполнить реестр.',
     },
   },
   models: {

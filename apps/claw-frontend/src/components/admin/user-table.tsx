@@ -293,7 +293,7 @@ export function UserTable({
       // Deactivate action rather than being silently approved by a button
       // labelled "reactivate".
       render: (user) => (
-        <div className="touch:grid touch:w-full touch:grid-cols-2 flex min-w-0 flex-wrap justify-end gap-2">
+        <div className="touch:grid touch:w-full touch:min-w-0 touch:grid-cols-2 flex min-w-56 flex-wrap justify-end gap-2">
           <Button
             variant="outline"
             size="sm"
@@ -436,6 +436,8 @@ export function UserTable({
         keyExtractor={(user) => user.id}
         emptyMessage={t('admin.noUsers')}
         mobileTitleKey="username"
+        // Eight columns: the narrower cell padding pays for the width the action buttons need.
+        className="[&_td]:px-2 [&_th]:px-2"
       />
       <ConfirmDialog
         open={pendingRoleChange !== null}

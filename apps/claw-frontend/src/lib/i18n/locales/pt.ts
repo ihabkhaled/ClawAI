@@ -2188,6 +2188,16 @@ export const pt: TranslationDictionary = {
       routerOnlyAll: 'Todos os modelos',
       routerOnlyExecution: 'Apenas execução',
       routerOnlyRouter: 'Apenas roteador',
+      localBadge: 'Modelo local',
+      confidenceExact: 'exato',
+      confidenceEstimated: 'estimado',
+      totalAndPage: 'Total: {total} · Página {page} de {totalPages}',
+      loadFailedTitle: 'Não foi possível carregar os modelos',
+      loadFailedDescription:
+        'O registro de modelos retornou um erro. Verifique se o serviço de roteamento está funcionando.',
+      emptyTitle: 'Ainda não há modelos',
+      emptyDescription:
+        'Execute os scripts de dados iniciais ou inicie uma sincronização para preencher o registro.',
     },
   },
   models: {

@@ -47,7 +47,8 @@ export type RouterModelRowDisplay = {
   lifecycle: RouterModelLifecycle;
   qualityTier: QualityTier;
   costClass: CostClass | null;
-  costConfidenceLabel: string;
+  /** Translation key of how sure the cost is; `null` when unknown. */
+  costConfidenceKey: string | null;
   privacy: PrivacyClass;
   latencyP95Ms: number | null;
 };

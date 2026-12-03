@@ -1232,6 +1232,8 @@ export type ResearchToggleProps = {
 export type EvidenceViewerProps = {
   bundle: ResearchEvidenceBundle | null;
   t: TranslateFunction;
+  /** The reader's language, for how the list of tools is joined. */
+  locale: string;
   /** Cut each snippet to this many characters. Omitted: the whole snippet. */
   maxSnippetChars?: number;
 };

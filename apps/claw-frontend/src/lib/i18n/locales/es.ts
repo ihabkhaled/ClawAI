@@ -2194,6 +2194,16 @@ export const es: TranslationDictionary = {
       routerOnlyAll: 'Todos los modelos',
       routerOnlyExecution: 'Solo ejecución',
       routerOnlyRouter: 'Solo router',
+      localBadge: 'Modelo local',
+      confidenceExact: 'exacto',
+      confidenceEstimated: 'estimado',
+      totalAndPage: 'Total: {total} · Página {page} de {totalPages}',
+      loadFailedTitle: 'No se pudieron cargar los modelos',
+      loadFailedDescription:
+        'El registro de modelos devolvió un error. Comprueba que el servicio de enrutamiento funcione.',
+      emptyTitle: 'Aún no hay modelos',
+      emptyDescription:
+        'Ejecuta los scripts de datos iniciales o inicia una sincronización para llenar el registro.',
     },
   },
   models: {

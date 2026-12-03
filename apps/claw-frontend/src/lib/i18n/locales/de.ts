@@ -2221,6 +2221,16 @@ export const de: TranslationDictionary = {
       routerOnlyAll: 'Alle Modelle',
       routerOnlyExecution: 'Nur Ausführung',
       routerOnlyRouter: 'Nur Router',
+      localBadge: 'Lokales Modell',
+      confidenceExact: 'genau',
+      confidenceEstimated: 'geschätzt',
+      totalAndPage: 'Gesamt: {total} · Seite {page} von {totalPages}',
+      loadFailedTitle: 'Modelle konnten nicht geladen werden',
+      loadFailedDescription:
+        'Das Modellregister meldete einen Fehler. Prüfen Sie, ob der Routing-Dienst läuft.',
+      emptyTitle: 'Noch keine Modelle',
+      emptyDescription:
+        'Führen Sie die Seed-Skripte aus oder starten Sie eine Synchronisierung, um das Register zu füllen.',
     },
   },
   models: {

@@ -58,13 +58,13 @@ const bundle: ResearchEvidenceBundle = {
 
 describe('EvidenceViewer snippet preview', () => {
   it('shows the whole snippet when no limit is given', () => {
-    render(<EvidenceViewer bundle={bundle} t={(key) => key} />);
+    render(<EvidenceViewer locale="en" bundle={bundle} t={(key) => key} />);
 
     expect(screen.getByText(/END-OF-SNIPPET/u)).toBeInTheDocument();
   });
 
   it('cuts a long snippet to the limit with an ellipsis and leaves a short one alone', () => {
-    render(<EvidenceViewer bundle={bundle} t={(key) => key} maxSnippetChars={200} />);
+    render(<EvidenceViewer locale="en" bundle={bundle} t={(key) => key} maxSnippetChars={200} />);
 
     expect(screen.queryByText(/END-OF-SNIPPET/u)).toBeNull();
     const cut = screen.getByText(/^word word/u);

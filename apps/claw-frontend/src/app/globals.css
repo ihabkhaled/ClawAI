@@ -485,6 +485,15 @@
   }
 }
 
+/* A `th` keeps the browser's `center` unless told otherwise, which matches none of its
+ * column's cells. It follows its table instead; `text-end` and `text-center` still win,
+ * because utilities are a later layer. */
+@layer base {
+  th {
+    text-align: inherit;
+  }
+}
+
 @layer base {
   * {
     @apply border-border;

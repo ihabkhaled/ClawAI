@@ -6,6 +6,7 @@ import type { DeepResearchResultCardProps } from '@/types/deep-research.types';
 /** The finished evidence bundle, and a new chat that can read its sources. */
 export function DeepResearchResultCard({
   t,
+  locale,
   job,
   isAttaching,
   onUseInChat,
@@ -30,7 +31,7 @@ export function DeepResearchResultCard({
             ? t('deepResearch.actions.openingChat')
             : t('deepResearch.actions.useInChat')}
         </Button>
-        <EvidenceViewer bundle={job.bundle} t={t} />
+        <EvidenceViewer bundle={job.bundle} t={t} locale={locale} />
       </CardContent>
     </Card>
   );
