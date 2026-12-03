@@ -72,9 +72,10 @@ and the frontend feature-gate hook.
 11. **A device-credential class is default-deny** ([ADR-144](../docs/13-adr/adr-144-mobile-device-token-class.md)).
     In agent-service a `mobile` device token reaches a route only if it carries `@MobileRoute()` and names a
     mobile scope with `@RequireScopes`; `DeviceAccessGuard` refuses it everywhere else, and refuses a desktop
-    token on a `@MobileRoute()` route. A narrow credential is signed with a key DERIVED from `JWT_SECRET` under
-    its own audience, because twelve services verify a bearer by signature alone. Adding a mobile route means
-    adding it to the allow-list in `mobile-token-route-inventory.spec.ts` in the same change.
+    token on a `@MobileRoute()` route. Every non-user token (mobile AND desktop device, ADR-269) is signed with
+    its own key DERIVED from `JWT_SECRET` under its own audience, never `JWT_SECRET` itself, because twelve
+    services verify a bearer by signature alone. Adding a mobile route means adding it to the allow-list in
+    `mobile-token-route-inventory.spec.ts` in the same change.
 
 12. **A route that costs compute is never `@Public()`** ([ADR-146](../docs/13-adr/adr-146-model-inference-requires-auth.md)).
     Model inference (ollama `generate`/`chat`, llama.cpp `v1/chat/completions`/`v1/completions`)
@@ -83,6 +84,19 @@ and the frontend feature-gate hook.
     route marked `@AllowServiceToken()`; on any other route it is a 401. `/internal/*` there is
     `@UseGuards(ServiceTokenGuard)` (service token only). A caller of these routes sends
     `buildInterServiceAuthHeader()`. Only health stays public.
+
+13. **A pending password change is refused on the server** ([ADR-265](../docs/13-adr/adr-265-forced-password-change-is-enforced-by-every-service.md)).
+    `SessionRevocationGuard` answers 403 `PASSWORD_CHANGE_REQUIRED`. Add `@AllowDuringPasswordChange()` to no new
+    route. A new guard that admits a credential without the user claim calls `assertNoPendingPasswordChange(userId)`;
+    a new exception filter keeps the code with `pickPasswordChangeRefusalCode`.
+
+14. **A blocked account loses its machine credentials** ([ADR-269](../docs/13-adr/adr-269-agent-credentials-stay-in-agent-service-and-end-with-the-account.md)).
+    Banned, suspended, deactivated or deleted: no refresh, and every long-lived credential is revoked. A new
+    long-lived credential (one that outlives an access token) is added to that revocation in the same change.
+    Unknown standing issues nothing and revokes nothing.
+
+15. **Revoke in the database first; never wait on Redis to do it** (ADR-269). Every revocation or marker write is
+    time-bounded, because the client queues a command for as long as Redis is down.
 
 ## Prohibited patterns
 

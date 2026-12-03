@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { type File, FileIngestionStatus, Prisma } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { ACCOUNT_WRITE_TRANSACTION_OPTIONS } from '../../../common/constants/account-write.constants';
+import { isOwnerDeleted } from '../../../common/utilities/account-lock.utility';
 import {
   type CreateFileData,
   type FileFilters,
@@ -9,9 +11,14 @@ import {
 } from '../types/files.types';
 import { type ChildExtractionState } from '../types/archive-manifest.types';
 import { type ArchiveExtractionMetadata } from '../types/zip-expansion.types';
-import { type ArchiveChildRow, type ArchiveParentRow } from '../types/archive-entries.types';
+import {
+  type ArchiveChildPath,
+  type ArchiveChildRow,
+  type ArchiveParentRow,
+} from '../types/archive-entries.types';
 import { type FindFileOptions, type OwnerFileView } from '../types/owner-file-view.types';
 import { type VideoExtractionWrite } from '../types/video-processing.types';
+import { ARCHIVE_MIME_TYPES } from '../constants/archive-formats.constants';
 import { REMOVAL_REQUESTED_EXPIRY } from '../constants/file-removal.constants';
 import { VIDEO_PLACEHOLDER_PREFIX } from '../constants/video-processing.constants';
 import { type RemovableFile } from '../types/file-removal.types';
@@ -31,10 +38,13 @@ export class FilesRepository {
   // and extraction save pulled about 225 MB back through pg into strings no caller read, and
   // six uploads at once peaked the service at about 1.5 GB.
 
-  /** The new row without its stored bytes. */
-  async create(data: CreateFileData): Promise<FileRow> {
+  /** The new row without its stored bytes; null when the owner's account was deleted (ADR-266). */
+  async create(data: CreateFileData): Promise<FileRow | null> {
     this.logger.debug(`create: filename=${data.filename}`);
-    return this.prisma.file.create({ data, omit: { content: true } });
+    return this.prisma.$transaction(async (transaction) => {
+      const deleted = await isOwnerDeleted(transaction, data.userId);
+      return deleted ? null : transaction.file.create({ data, omit: { content: true } });
+    }, ACCOUNT_WRITE_TRANSACTION_OPTIONS);
   }
 
   findById(id: string): Promise<FileWithChunks | null>;
@@ -187,6 +197,29 @@ export class FilesRepository {
   }
 
   /**
+   * Archives created before `before` that were never opened: no bytes, oldest first. `skipIds` are
+   * the ones this run has already taken.
+   */
+  async findPendingArchives(
+    before: Date,
+    skipIds: ReadonlyArray<string>,
+    limit: number,
+  ): Promise<FileRow[]> {
+    return this.prisma.file.findMany({
+      where: {
+        ingestionStatus: FileIngestionStatus.PENDING,
+        mimeType: { in: [...ARCHIVE_MIME_TYPES] },
+        createdAt: { lt: before },
+        id: { notIn: [...skipIds] },
+        ...this.notExpiredWhere(),
+      },
+      omit: { content: true },
+      take: limit,
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  /**
    * Video rows still awaiting their job (the `isVideoAwaitingProcessing` state)
    * and untouched since `cutoff` — what the stale-video recovery re-queues.
    */
@@ -259,7 +292,7 @@ export class FilesRepository {
 
   /**
    * One archive entry, created already linked to its archive; null when the archive is gone or being
-   * removed. The write on the parent locks its row until commit, so a removal that arrives now waits
+   * removed, or its owner's account was deleted. The write on the parent locks its row until commit, so a removal that arrives now waits
    * and then finds this child: no entry can appear after its archive was removed.
    * `archivePath` is the entry's path inside the archive; `filename` is only its basename.
    */
@@ -270,6 +303,9 @@ export class FilesRepository {
   ): Promise<FileRow | null> {
     this.logger.debug(`createExtractedChild: parentFileId=${parentFileId}`);
     return this.prisma.$transaction(async (transaction) => {
+      if (await isOwnerDeleted(transaction, data.userId)) {
+        return null;
+      }
       const { count } = await transaction.file.updateMany({
         where: { id: parentFileId, userId: data.userId, ...this.notExpiredWhere() },
         data: { updatedAt: new Date() },
@@ -281,7 +317,33 @@ export class FilesRepository {
         data: { ...data, parentFileId, isExtracted: true, archivePath },
         omit: { content: true },
       });
+    }, ACCOUNT_WRITE_TRANSACTION_OPTIONS);
+  }
+
+  /** The next files of one account in id order, for its purge. */
+  async findRemovableByUser(
+    userId: string,
+    afterId: string,
+    limit: number,
+  ): Promise<RemovableFile[]> {
+    return this.prisma.file.findMany({
+      where: { userId, id: { gt: afterId } },
+      select: {
+        id: true,
+        userId: true,
+        filename: true,
+        storagePath: true,
+        sizeBytes: true,
+        retentionExpiresAt: true,
+      },
+      take: limit,
+      orderBy: { id: 'asc' },
     });
+  }
+
+  /** Every row of one account, archive entries included. */
+  async countByOwner(userId: string): Promise<number> {
+    return this.prisma.file.count({ where: { userId } });
   }
 
   private notExpiredWhere(): Prisma.FileWhereInput {
@@ -394,6 +456,15 @@ export class FilesRepository {
       },
       orderBy: { archivePath: 'asc' },
       take: limit,
+    });
+  }
+
+  /** The path inside the archive of every file already extracted from it, owner-scoped. */
+  async findExtractedChildPaths(parentFileId: string, userId: string): Promise<ArchiveChildPath[]> {
+    return this.prisma.file.findMany({
+      where: { parentFileId, userId },
+      select: { id: true, archivePath: true },
+      orderBy: { createdAt: 'asc' },
     });
   }
 

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
-import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
+import { forwardRef, HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import {
   EventPattern,
@@ -30,7 +30,10 @@ import {
   ARCHIVE_ENCRYPTED_ERROR_CODE,
   ARCHIVE_REMOVED_MESSAGE,
   ARCHIVE_ROOT_DEPTH,
+  ARCHIVE_STAGING_FAILED_ERROR_CODE,
   ARCHIVE_STAGING_FAILED_MESSAGE,
+  ARCHIVE_WRONG_PASSWORD_ERROR_CODE,
+  ARCHIVE_WRONG_PASSWORD_MESSAGE,
   BYTES_PER_MEGABYTE,
   ZIP_EXPANSION_FAILED_ERROR_CODE,
 } from '../constants/zip-expansion.constants';
@@ -156,17 +159,44 @@ export class ZipExpansionManager {
       await this.handleExtractionFailure(parentFile, new Error(ARCHIVE_STAGING_FAILED_MESSAGE));
       return;
     }
-    // A password retry: the password was never tried, so no attempt is spent, and the row keeps its
-    // ARCHIVE_ENCRYPTED reason and manifest, or submitPassword would refuse the next try.
+    await this.refuseUncheckedRetry(parentFile);
+  }
+
+  // A password retry the server could not carry out (no staging, full disk, a damaged archive): no
+  // attempt is spent, and the caller gets its own code, never one that reads as "wrong password".
+  private async refuseUncheckedRetry(parentFile: FileRow): Promise<never> {
+    await this.restoreRow(parentFile);
+    throw new BusinessException(
+      ARCHIVE_STAGING_FAILED_MESSAGE,
+      ARCHIVE_STAGING_FAILED_ERROR_CODE,
+      HttpStatus.SERVICE_UNAVAILABLE,
+    );
+  }
+
+  private async refuseWrongPassword(parentFile: FileRow, passwordAttempts: number): Promise<void> {
+    await this.recordFailedPasswordAttempt(parentFile, passwordAttempts);
+    await this.restoreRow(parentFile);
+    // A wholly encrypted archive is still FAILED with ARCHIVE_ENCRYPTED, which already says it.
+    if (parentFile.ingestionStatus !== FileIngestionStatus.FAILED) {
+      throw new BusinessException(
+        ARCHIVE_WRONG_PASSWORD_MESSAGE,
+        ARCHIVE_WRONG_PASSWORD_ERROR_CODE,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+  }
+
+  // The row goes back exactly as it was before the retry: its manifest, its readable files and the
+  // ARCHIVE_ENCRYPTED reason that lets the next password in.
+  private async restoreRow(parentFile: FileRow): Promise<void> {
     await this.filesRepository.saveExtractionResult(parentFile.id, {
       extractedText: parentFile.extractedText,
       extractionError: parentFile.extractionError,
-      status: FileIngestionStatus.FAILED,
+      status: parentFile.ingestionStatus,
     });
-    this.publishFailure(
-      parentFile,
-      `${ZIP_EXPANSION_FAILED_ERROR_CODE}: ${ARCHIVE_STAGING_FAILED_MESSAGE}`,
-    );
+    if (parentFile.ingestionStatus === FileIngestionStatus.FAILED) {
+      this.publishFailure(parentFile, parentFile.extractionError ?? ARCHIVE_STAGING_FAILED_MESSAGE);
+    }
   }
 
   private createRootContext(): ZipExtractionContext {
@@ -199,7 +229,13 @@ export class ZipExpansionManager {
     }
 
     try {
-      const rows = await this.onboardExtractedEntries(parentFile, extraction.entries, context);
+      const existing = await this.findAlreadyExtracted(parentFile, passwordAttempts);
+      const rows = await this.onboardExtractedEntries(
+        parentFile,
+        extraction.entries,
+        context,
+        existing,
+      );
       await this.finalize(parentFile, rows, extraction, context, passwordAttempts);
     } catch (error: unknown) {
       await this.handleExtractionFailure(parentFile, error, passwordAttempts);
@@ -216,16 +252,61 @@ export class ZipExpansionManager {
     };
   }
 
+  /**
+   * What an earlier run of this archive already made into files, as `archivePath -> ids`. Only a
+   * password retry runs an archive twice: the entries of a partly encrypted one are already there.
+   * Read inside the expansion's turn, so two retries cannot both miss them.
+   */
+  private async findAlreadyExtracted(
+    parentFile: FileRow,
+    passwordAttempts: number,
+  ): Promise<Map<string, string[]>> {
+    const byPath = new Map<string, string[]>();
+    if (passwordAttempts === 0) {
+      return byPath;
+    }
+    const children = await this.filesRepository.findExtractedChildPaths(
+      parentFile.id,
+      parentFile.userId,
+    );
+    for (const child of children) {
+      if (child.archivePath !== null) {
+        byPath.set(child.archivePath, [...(byPath.get(child.archivePath) ?? []), child.id]);
+      }
+    }
+    return byPath;
+  }
+
   private async onboardExtractedEntries(
     parentFile: FileRow,
     entries: ReadonlyArray<ExtractedEntry>,
     context: ZipExtractionContext,
+    existing: Map<string, string[]>,
   ): Promise<ArchiveManifestRow[]> {
     const rows: ArchiveManifestRow[] = [];
     for (const entry of entries) {
-      rows.push(await this.onboardSingleEntry(parentFile, entry, context));
+      // Keeps its id: a message may already attach it. Each existing file answers for one entry.
+      const childId = existing.get(entry.archivePath)?.shift();
+      rows.push(
+        childId === undefined
+          ? await this.onboardSingleEntry(parentFile, entry, context)
+          : await this.describeChild(childId, entry),
+      );
     }
     return rows;
+  }
+
+  private async describeChild(
+    childFileId: string,
+    entry: ExtractedEntry,
+  ): Promise<ArchiveManifestRow> {
+    const state = await this.filesRepository.findExtractionState(childFileId);
+    return classifyExtractedChild({
+      archivePath: entry.archivePath,
+      sizeBytes: entry.sizeBytes,
+      childFileId,
+      state,
+    });
   }
 
   private async onboardSingleEntry(
@@ -281,13 +362,7 @@ export class ZipExpansionManager {
 
     await this.processChild(child, context);
 
-    const state = await this.filesRepository.findExtractionState(child.id);
-    return classifyExtractedChild({
-      archivePath: entry.archivePath,
-      sizeBytes: entry.sizeBytes,
-      childFileId: child.id,
-      state,
-    });
+    return this.describeChild(child.id, entry);
   }
 
   // A nested archive — any supported format inside any other — recurses HERE,
@@ -399,9 +474,15 @@ export class ZipExpansionManager {
       `expandArchive: parentFileId=${parentFile.id} failed code=${code} message=${errorMessage}`,
     );
 
-    // A password attempt that still failed (wrong password) must record the
-    // spent attempt, or ArchiveEntriesService.submitPassword's cap never
-    // trips and a wrong password could be retried forever.
+    if (passwordAttempts > 0 && code === ARCHIVE_ENCRYPTED_ERROR_CODE) {
+      await this.refuseWrongPassword(parentFile, passwordAttempts);
+      return;
+    }
+    // Anything but a verdict on the archive's contents leaves it as it was.
+    if (passwordAttempts > 0 && code === ZIP_EXPANSION_FAILED_ERROR_CODE) {
+      await this.refuseUncheckedRetry(parentFile);
+    }
+    // A refusal of what the password unlocked (a bomb, a traversal) ends the archive, and counts.
     if (passwordAttempts > 0) {
       await this.recordFailedPasswordAttempt(parentFile, passwordAttempts);
     }

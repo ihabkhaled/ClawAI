@@ -100,3 +100,12 @@ export const HIGHLIGHT_POLICY_BOUNDS: Required<HighlightPolicyBounds> = {
     maxStoredBytes: between(0, HIGHLIGHT_DISK_BYTES_CEILING),
   },
 };
+
+/**
+ * The ranges of the Free upload settings. Not in `HIGHLIGHT_POLICY_BOUNDS.added`: the admin editor has
+ * no field for them yet, an administrator sets them through `PUT /highlights/admin/policy`.
+ */
+export const HIGHLIGHT_FREE_UPLOAD_BOUNDS = {
+  freeMaxOpenUploadBytesPerUser: between(1, HIGHLIGHT_DISK_BYTES_CEILING),
+  freeUploadSharePercent: between(1, 100),
+};

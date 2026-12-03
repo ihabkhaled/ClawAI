@@ -117,6 +117,7 @@ export class UsersService {
     const user = await this.createAccount(dto, passwordHash, selection, actorId);
 
     await this.assignSignupPlan(user.id);
+    await this.revocationCache.requirePasswordChange([user.id]);
 
     this.logger.log(`create: created user ${user.id}`);
     await this.rabbitMQService.publish(EventPattern.USER_CREATED, {
@@ -351,7 +352,8 @@ export class UsersService {
     // unique index guarantees at most one, and nothing re-creates it except a
     // fresh seed against an empty admin table.
     this.assertMutable(user, userId, SuperAdminMutationScope.DELETE);
-    await this.userDeletionOutbox.deleteAccount(userId);
+    // The access token in use is still signed and unexpired: publish the closed ids (ADR-112).
+    await this.revocationCache.revoke(await this.userDeletionOutbox.deleteAccount(userId));
     this.logger.log('deleteOwnAccount: account deletion committed with propagation event');
   }
 
@@ -552,7 +554,9 @@ export class UsersService {
       passwordHash: newHash,
       mustChangePassword: false,
     });
+    // Database revocation first: a cache outage must not stand in its way.
     await this.closeOtherSessions(userId, sessionId, SessionTerminationReason.PASSWORD_CHANGED);
+    await this.revocationCache.passwordChangeCompleted(userId, sessionId);
     this.logger.log(`changePassword: completed for user ${userId}`);
   }
 
@@ -688,6 +692,7 @@ export class UsersService {
     // still works, so they are not locked out.
     await this.usersRepository.updateById(id, { passwordHash, mustChangePassword: true });
     await this.closeSessions(id, SessionTerminationReason.PASSWORD_CHANGED);
+    await this.revocationCache.requirePasswordChange([id]);
     await this.rabbitMQService.publish(EventPattern.USER_TEMPORARY_PASSWORD_ISSUED, {
       userId: id,
       issuedBy: actorId,

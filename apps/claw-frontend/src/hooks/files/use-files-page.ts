@@ -7,6 +7,7 @@ import { logger } from '@/utilities';
 import { resolveUploadMimeType } from '@/utilities/upload-mime.utility';
 
 import { useDeleteFile } from './use-delete-file';
+import { useFileDeleteConfirm } from './use-file-delete-confirm';
 import { useFiles } from './use-files';
 import { useUploadFile } from './use-upload-file';
 
@@ -51,12 +52,7 @@ export function useFilesPage() {
     [uploadFile],
   );
 
-  const handleDelete = useCallback(
-    (id: string) => {
-      deleteFile(id);
-    },
-    [deleteFile],
-  );
+  const deleteConfirm = useFileDeleteConfirm(files, deleteFile);
 
   const handleViewChunks = useCallback((id: string) => {
     setViewingChunksId(id);
@@ -82,7 +78,8 @@ export function useFilesPage() {
     fileValidationError,
     uploadProgress,
     uploadingFilename,
-    handleDelete,
+    handleDelete: deleteConfirm.requestDelete,
+    deleteConfirmDialogProps: deleteConfirm.confirmDialogProps,
     isDeletePending,
     viewingChunksId,
     handleViewChunks,

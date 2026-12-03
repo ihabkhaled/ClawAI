@@ -1411,6 +1411,7 @@
     },
     {
       "consumers": [
+        "claw-file-service",
         "claw-live-service",
         "claw-plugin-service",
         "claw-thread-generation-service",

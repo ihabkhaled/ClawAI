@@ -9,6 +9,7 @@ import {
 import { useAgentTestConfig } from '../../../../common/testing/agent-test-env';
 import { DeviceRepository } from '../../repositories/device.repository';
 import { RefreshTokenRepository } from '../../repositories/refresh-token.repository';
+import { AccountStandingService } from '../account-standing.service';
 import { RefreshService } from '../refresh.service';
 import { RevocationCacheService } from '../revocation-cache.service';
 import { TokenService } from '../token.service';
@@ -72,7 +73,14 @@ function build(row: Device, stored: Partial<RefreshToken> = {}) {
   });
   const tokens = new TokenService();
   return {
-    service: new RefreshService(refreshRepo, deviceRepo, tokens, cache, rabbit),
+    service: new RefreshService(
+      refreshRepo,
+      deviceRepo,
+      tokens,
+      cache,
+      rabbit,
+      stub(AccountStandingService, { assertAllowed: vi.fn().mockResolvedValue(undefined) }),
+    ),
     tokens,
     created,
     published,

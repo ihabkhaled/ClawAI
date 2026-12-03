@@ -43,6 +43,11 @@ export const HIGHLIGHT_DEFAULT_MAX_UPLOAD_BYTES = 4 * 1024 ** 3;
  */
 export const HIGHLIGHT_DEFAULT_MAX_OPEN_UPLOAD_BYTES_PER_USER = 4 * 1024 ** 3;
 /**
+ * Used while a policy version carries no `freeUploadSharePercent`: Free uploads are accepted only
+ * while all open uploads together stay within half of `diskBudgetBytes`; the rest is for priced plans.
+ */
+export const HIGHLIGHT_DEFAULT_FREE_UPLOAD_SHARE_PERCENT = 50;
+/**
  * The largest file ClamAV can scan: 2,147,483,645 bytes (measured on the pinned image: a stream of exactly that
  * size is scanned, one byte more is `Heuristics.Limits.Exceeded.MaxFileSize FOUND`; libclamav takes 2 off the
  * 2,147,483,647 that `infra/clamav/clamd.conf` sets for StreamMaxLength, MaxFileSize and MaxScanSize). An upload

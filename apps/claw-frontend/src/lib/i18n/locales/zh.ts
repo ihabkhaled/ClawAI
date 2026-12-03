@@ -5,6 +5,7 @@ import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
+import { CODE_LABELS_TRANSLATIONS } from './code-labels-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { deepResearchZh } from './deep-research/zh';
@@ -65,6 +66,7 @@ export const zh: TranslationDictionary = {
   threadTime: THREAD_TIME_TRANSLATIONS.zh,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.zh,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.zh,
+  codeLabels: CODE_LABELS_TRANSLATIONS.zh,
   threadReview: THREAD_REVIEW_TRANSLATIONS.zh,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.zh,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.zh,
@@ -1815,6 +1817,9 @@ export const zh: TranslationDictionary = {
     antivirusUnavailable: '病毒扫描程序正在重启，请一分钟后重试。',
     fileDeleted: '文件已删除',
     fileDeleteFailed: '删除文件失败',
+    deleteConfirmTitle: '要删除此文件吗？',
+    deleteConfirmDesc: '“{name}”将被永久删除，且无法撤销。',
+    deleteArchiveConfirmDesc: '“{name}”以及从中解压出的所有文件将被永久删除，且无法撤销。',
     uploadFailed: '上传文件失败',
     loadFailed: '加载文件失败。',
     loadingFiles: '正在加载文件...',
@@ -2355,6 +2360,7 @@ export const zh: TranslationDictionary = {
     presenceBannedNow: '当前被封禁',
     presenceActiveNow: '当前活跃',
     viewUserDetails: '查看详情',
+    userMoreActions: '针对 {username} 的更多操作',
     userDetailTitle: '用户详情',
     userDetailDescription: '账户信息，仅管理员可见。',
     detailName: '姓名',
@@ -4049,6 +4055,7 @@ export const zh: TranslationDictionary = {
       open_in_gmail: '在 Gmail 中打开',
       unread: '未读',
       attachments: '附件（{count}）',
+      downloadFailed: '下载失败，请重试。',
       download: '下载{name}',
       htmlIframeTitle: '电子邮件正文',
       toggleHtml: '切换 HTML',

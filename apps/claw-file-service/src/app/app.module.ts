@@ -22,6 +22,7 @@ import { FilesModule } from '../modules/files/files.module';
 import { HealthModule } from '../modules/health/health.module';
 import { MetricsModule } from '../modules/metrics/metrics.module';
 import { ArtifactsModule } from '../modules/artifacts/artifacts.module';
+import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
 
 @Module({
   imports: [
@@ -74,6 +75,7 @@ import { ArtifactsModule } from '../modules/artifacts/artifacts.module';
     HealthModule,
     MetricsModule,
     ArtifactsModule,
+    AccountDeletionModule,
     EntitlementsModule.forRoot({
       authServiceUrl: AppConfig.get().AUTH_SERVICE_URL,
       interServiceToken: AppConfig.get().INTER_SERVICE_AUTH_TOKEN,

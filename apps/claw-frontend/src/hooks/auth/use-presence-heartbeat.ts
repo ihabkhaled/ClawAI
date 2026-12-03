@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 
 import { PRESENCE_HEARTBEAT_INTERVAL_MS } from '@/constants/admin-user-management.constants';
+import { useIsPasswordChangePending } from '@/hooks/auth/use-is-password-change-pending';
 import { presenceRepository } from '@/repositories/presence/presence.repository';
 import { useAuthStore } from '@/stores/auth.store';
 
@@ -14,9 +15,10 @@ import { useAuthStore } from '@/stores/auth.store';
  */
 export function usePresenceHeartbeat(): void {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const isPasswordChangePending = useIsPasswordChangePending();
 
   useEffect(() => {
-    if (!isAuthenticated || typeof document === 'undefined') {
+    if (!isAuthenticated || isPasswordChangePending || typeof document === 'undefined') {
       return undefined;
     }
     let timer: ReturnType<typeof setInterval> | null = null;
@@ -53,5 +55,5 @@ export function usePresenceHeartbeat(): void {
       stop();
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, isPasswordChangePending]);
 }

@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { buildThreadSnapshot } from '../thread-snapshot.utility';
 
+// Headers are put together at run time: no key-shaped literal in the source.
+const keyHeader = (label: string): string =>
+  `${'-'.repeat(5)}BEGIN ${label}PRIVATE KEY${label === 'PGP ' ? ' BLOCK' : ''}${'-'.repeat(5)}`;
+const KEY_LABELS = ['', 'RSA ', 'EC ', 'DSA ', 'OPENSSH ', 'ENCRYPTED ', 'PGP '];
+
 const message = (overrides: Record<string, unknown> = {}) => ({
   id: 'message-1',
   role: 'USER',
@@ -192,5 +197,25 @@ describe('buildThreadSnapshot attachment text (rule 42)', () => {
     });
 
     expect(result.attachmentNote).toContain('3 older attached file(s) not read');
+  });
+});
+
+describe('private key headers in a Thread snapshot', () => {
+  it.each(KEY_LABELS)('leaves out a message and a file with a "%sPRIVATE KEY" header', (label) => {
+    const text = `Here it is:
+${keyHeader(label)}
+body`;
+    const result = buildThreadSnapshot({
+      threadId: 'thread-1',
+      title: 'Keys',
+      createdAt: new Date('2026-10-01T10:00:00.000Z'),
+      messages: [
+        message({ id: 'key', content: text }),
+        message({ id: 'upload', attachments: [{ name: 'id.pem', mimeType: 'text/plain', text }] }),
+      ],
+    });
+
+    expect(result.messages.map(({ id }) => id)).toEqual(['upload']);
+    expect(JSON.stringify(result)).not.toContain('PRIVATE KEY');
   });
 });

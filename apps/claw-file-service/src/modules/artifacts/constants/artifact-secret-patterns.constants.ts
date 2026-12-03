@@ -1,3 +1,5 @@
+import { PRIVATE_KEY_HEADER_PATTERN } from '@claw/shared-utilities';
+
 // Credential shapes that refuse a publication server-side.
 //
 // The coding agent already scrubs and re-scans before sending. This is the
@@ -25,7 +27,7 @@ export const ARTIFACT_SECRET_PATTERNS: readonly RegExp[] = [
   // Stripe secret / restricted keys
   /\b[rs]k_(?:live|test)_[0-9A-Za-z]{20,64}\b/u,
   // PEM private key blocks
-  /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----/u,
+  PRIVATE_KEY_HEADER_PATTERN,
   // JWT — three base64url segments, bounded.
   /\beyJ[A-Za-z0-9_-]{10,2000}\.[A-Za-z0-9_-]{10,2000}\.[A-Za-z0-9_-]{10,2000}\b/u,
   // Connection strings carrying inline credentials

@@ -5,6 +5,7 @@ import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
+import { CODE_LABELS_TRANSLATIONS } from './code-labels-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { deepResearchDe } from './deep-research/de';
@@ -65,6 +66,7 @@ export const de: TranslationDictionary = {
   threadTime: THREAD_TIME_TRANSLATIONS.de,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.de,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.de,
+  codeLabels: CODE_LABELS_TRANSLATIONS.de,
   threadReview: THREAD_REVIEW_TRANSLATIONS.de,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.de,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.de,
@@ -1978,6 +1980,11 @@ export const de: TranslationDictionary = {
       'Der Virenscanner wird gerade neu gestartet. Bitte versuche es in einer Minute erneut.',
     fileDeleted: 'Datei gelöscht',
     fileDeleteFailed: 'Datei konnte nicht gelöscht werden',
+    deleteConfirmTitle: 'Diese Datei löschen?',
+    deleteConfirmDesc:
+      '„{name}“ wird dauerhaft gelöscht. Das kann nicht rückgängig gemacht werden.',
+    deleteArchiveConfirmDesc:
+      '„{name}“ und alle daraus entpackten Dateien werden dauerhaft gelöscht. Das kann nicht rückgängig gemacht werden.',
     uploadFailed: 'Datei konnte nicht hochgeladen werden',
     loadFailed: 'Dateien konnten nicht geladen werden.',
     loadingFiles: 'Dateien werden geladen...',
@@ -2545,6 +2552,7 @@ export const de: TranslationDictionary = {
     presenceBannedNow: 'Jetzt gesperrt',
     presenceActiveNow: 'Jetzt aktiv',
     viewUserDetails: 'Details anzeigen',
+    userMoreActions: 'Weitere Aktionen für {username}',
     userDetailTitle: 'Benutzerdetails',
     userDetailDescription: 'Kontoinformationen. Nur für Administratoren sichtbar.',
     detailName: 'Name',
@@ -4353,6 +4361,7 @@ export const de: TranslationDictionary = {
       open_in_gmail: 'In Gmail öffnen',
       unread: 'Ungelesen',
       attachments: 'Anhänge ({count})',
+      downloadFailed: 'Download fehlgeschlagen. Versuchen Sie es erneut.',
       download: '{name} herunterladen',
       htmlIframeTitle: 'E-Mail-Inhalt',
       toggleHtml: 'HTML umschalten',

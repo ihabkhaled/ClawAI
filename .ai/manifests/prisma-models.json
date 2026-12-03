@@ -57,6 +57,7 @@
       "ThreadJobBudget",
       "ThreadJobBudgetCall",
       "TokenUsageLedger",
+      "UnbilledThinkingRecord",
       "User",
       "UserClientPresence",
       "UserCreditWallet",
@@ -93,6 +94,7 @@
       "FileGenerationEvent"
     ],
     "claw-file-service": [
+      "DeletedAccount",
       "File",
       "FileChunk",
       "PublishedArtifact",

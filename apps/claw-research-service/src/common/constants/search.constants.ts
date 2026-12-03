@@ -6,6 +6,11 @@ export const SEARCH_MAX_QUERY_LENGTH = 500;
 export const SEARCH_MAX_MAX_RESULTS = 25;
 export const SEARCH_DEFAULT_TIMEOUT_MS = 15_000;
 export const HEALTH_CHECK_TIMEOUT_MS = 5_000;
+/** After the provider's name when its answer does not have the expected shape. */
+export const PROVIDER_REPLY_UNREADABLE = 'search failed: the answer could not be read';
+
+/** The most of a provider's answer that is read; a longer one is refused. */
+export const SEARCH_REPLY_MAX_BYTES = 8 * 1024 * 1024;
 
 /** Tavily Search API. */
 export const TAVILY_API_DEFAULT_BASE = 'https://api.tavily.com';
@@ -151,6 +156,13 @@ export const SEARCH_AGREEMENT_BONUS = 0.05;
 export const SEARCH_BREAKER_FAILURE_THRESHOLD = 3;
 /** How long an open breaker skips a provider before one probe is allowed. */
 export const SEARCH_BREAKER_COOLDOWN_MS = 30_000;
+/**
+ * The cool-down after a quota refusal: HTTP 402 (the account is out of credit), or HTTP 429 again
+ * on the retry after a short cool-down (a rate limit clears in 30 s, a spent account does not).
+ */
+export const SEARCH_BREAKER_QUOTA_COOLDOWN_MS = 900_000;
+export const SEARCH_PAYMENT_REQUIRED_STATUS = 402;
+export const SEARCH_TOO_MANY_REQUESTS_STATUS = 429;
 /** Upper bound on providers tracked by the breaker map. */
 export const SEARCH_BREAKER_MAX_TRACKED = 200;
 /** Redis key of an open breaker, shared across restarts and replicas: value = openedAt epoch ms. */

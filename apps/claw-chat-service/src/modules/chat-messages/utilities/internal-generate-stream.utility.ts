@@ -9,6 +9,7 @@ import {
 } from '../constants/internal-generate.constants';
 import type { FoldedProviderStream } from '../types/internal-generate-stream.types';
 import { splitOllamaMessageReasoning } from './buffered-reasoning.utility';
+import { streamHiddenTokens } from './stream-hidden-tokens.utility';
 import { ProviderStreamReader } from './provider-stream-reader.utility';
 import type { NormalizedStreamFragment } from '../types/provider-stream.types';
 import type { OllamaChatResponse } from '../types/execution.types';
@@ -79,6 +80,7 @@ function applyFragment(folded: FoldedProviderStream, fragment: NormalizedStreamF
     folded.audioPromptTokens = fragment.audioPromptTokens ?? folded.audioPromptTokens;
     folded.cachedAudioPromptTokens =
       fragment.cachedAudioPromptTokens ?? folded.cachedAudioPromptTokens;
+    folded.unreportedOutputTokens = streamHiddenTokens(fragment) ?? folded.unreportedOutputTokens;
     return;
   }
   if (fragment.kind === 'tool-calls') {

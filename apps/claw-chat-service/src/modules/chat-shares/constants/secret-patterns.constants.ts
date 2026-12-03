@@ -1,3 +1,5 @@
+import { PRIVATE_KEY_HEADER_PATTERN } from '@claw/shared-utilities';
+
 // Patterns that block a snapshot from becoming indexable.
 //
 // This is a safety net, not a guarantee. It exists because the realistic
@@ -25,7 +27,7 @@ export const SECRET_PATTERNS: RegExp[] = [
   // Stripe secret / restricted keys
   /\b[rs]k_(?:live|test)_[0-9A-Za-z]{20,64}\b/,
   // PEM private key blocks
-  /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----/,
+  PRIVATE_KEY_HEADER_PATTERN,
   // JWT — three base64url segments. Bounded to avoid backtracking.
   /\beyJ[A-Za-z0-9_-]{10,2000}\.[A-Za-z0-9_-]{10,2000}\.[A-Za-z0-9_-]{10,2000}\b/,
   // Connection strings carrying inline credentials

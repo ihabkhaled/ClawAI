@@ -2,9 +2,11 @@ import { Loader2, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import { PULL_JOB_STATUS_LABELS } from '@/constants';
+import { PULL_JOB_STATUS_LABEL_KEYS } from '@/constants/code-label.constants';
+import { useTranslation } from '@/lib/i18n';
 import type { DownloadProgressBarProps } from '@/types';
 import { formatBytes, formatDuration, formatSpeed } from '@/utilities';
+import { codeLabel } from '@/utilities/code-label.utility';
 
 export function DownloadProgressBar({
   job,
@@ -13,6 +15,7 @@ export function DownloadProgressBar({
   isCancelPending,
   t,
 }: DownloadProgressBarProps) {
+  const { locale } = useTranslation();
   const progressValue = job.progress ?? 0;
   const canCancel =
     job.status === 'PENDING' || job.status === 'IN_PROGRESS' || job.status === 'INSTALLING';
@@ -27,12 +30,12 @@ export function DownloadProgressBar({
           <span className="truncate font-medium">{job.modelName}</span>
           <div className="text-muted-foreground flex shrink-0 items-center gap-2">
             {!isInstalling && stats && stats.speedBytesPerSec > 0 ? (
-              <span className="text-xs">{formatSpeed(stats.speedBytesPerSec)}</span>
+              <span className="text-xs">{formatSpeed(stats.speedBytesPerSec, locale)}</span>
             ) : null}
             {isInstalling ? (
               <Loader2 className="text-primary size-3 animate-spin" aria-hidden />
             ) : null}
-            <span>{PULL_JOB_STATUS_LABELS[job.status] ?? job.status}</span>
+            <span>{codeLabel(PULL_JOB_STATUS_LABEL_KEYS, job.status, t)}</span>
           </div>
         </div>
         <Progress value={isInstalling ? 100 : progressValue} className="h-2" />
@@ -41,7 +44,9 @@ export function DownloadProgressBar({
             <span className="text-primary">{t('catalog.installing')}</span>
             {job.installStep ? <span className="font-mono">{job.installStep}</span> : null}
             {stats ? (
-              <span>{t('catalog.elapsed', { duration: formatDuration(stats.elapsedMs) })}</span>
+              <span>
+                {t('catalog.elapsed', { duration: formatDuration(stats.elapsedMs, locale) })}
+              </span>
             ) : null}
           </div>
         ) : (
@@ -53,11 +58,15 @@ export function DownloadProgressBar({
               </span>
             ) : null}
             {stats ? (
-              <span>{t('catalog.elapsed', { duration: formatDuration(stats.elapsedMs) })}</span>
+              <span>
+                {t('catalog.elapsed', { duration: formatDuration(stats.elapsedMs, locale) })}
+              </span>
             ) : null}
             {stats && stats.estimatedRemainingMs !== null ? (
               <span>
-                {t('catalog.timeLeft', { duration: formatDuration(stats.estimatedRemainingMs) })}
+                {t('catalog.timeLeft', {
+                  duration: formatDuration(stats.estimatedRemainingMs, locale),
+                })}
               </span>
             ) : null}
             {retryAttempts > 0 ? (

@@ -23,6 +23,9 @@ this file disagree, fix one in the same change) - decision:
   only except the server-pull and recorded-video probes and the one Facebook share-link redirect `ShareLinkService` follows), the HLS proxy (`GET /live/streams/:streamId/hls/p` and `/hls/:file`), the
   SSRF guard (`source-url-guard.service.ts`), the fetcher and the fixture broadcaster (a looped recording served as a
   local HLS window; real source, nothing mocked).
+- **A run never stays alive with nothing to do it.** The reconciler ends a run whose worker cannot be built
+  (`RunLifecycleManager.abandon`: FAILED with a safe reason, STOPPED if already stopping) and stops a live run older
+  than 60 s that no open session holds (`stopViewerless`). A new way to create a run keeps both true.
 - **processing** - `BROWSER_CAPTURE` runs read the viewer's tab audio from the Redis list `live:capture:<runId>`
   (`workers/capture-chunk-source.ts`), never the source; `SERVER_PULL` runs pull the resolved playlist (Twitch token or yt-dlp URL,
   re-resolved after a failed playlist fetch, at most once per 30 s); every other run pulls HLS. One run per processing key with a DB lease and generation fence (`run-coordinator`,
@@ -535,6 +538,10 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   folders; `HighlightJobPurgeService` and `HighlightUserPurgeService` remove them with a job or an account
   (`HIGHLIGHT_UPLOAD_PORT`). One user's open and queued uploads reserve at most `maxOpenUploadBytesPerUser` (default 4 GiB; summed and inserted
   under a per-user advisory lock in `createWithinUserLimit`, the only way to create one; ADR-259 decision 17).
+  **Free is tighter (decisions 20 to 22):** one largest file per Free account, and Free creates stop at half of
+  `diskBudgetBytes` (summed under one pool lock, never below one largest file); policy keys
+  `freeMaxOpenUploadBytesPerUser` and `freeUploadSharePercent`. An upload still receiving after 24 hours is dropped.
+  Never lower a limit below `highlightUploadMaxBytes`: a single upload is never reduced.
   Optional policy keys `fileSourceEnabled`, `maxUploadBytes` and `maxOpenUploadBytesPerUser` (never required, older images
   refuse a version that names them). A new nginx location caps chunk bodies at 4 MiB (exactly one chunk, ADR-259; it was 5 MiB); every other Highlight route keeps
   256 KB. Service guide: "A video file as the source".

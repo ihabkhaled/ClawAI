@@ -138,6 +138,7 @@ export class UserAdminActionsService {
     const passwordHash = await hashPassword(password);
     await this.usersRepository.updateById(id, { passwordHash, mustChangePassword: true });
     await this.closeSessions(id, SessionTerminationReason.PASSWORD_CHANGED);
+    await this.revocationCache.requirePasswordChange([id]);
     this.logger.log(`setPassword: ${dto.mode} password set for user ${id} by actor ${actorId}`);
     await this.rabbitMQService.publish(EventPattern.USER_TEMPORARY_PASSWORD_ISSUED, {
       userId: id,

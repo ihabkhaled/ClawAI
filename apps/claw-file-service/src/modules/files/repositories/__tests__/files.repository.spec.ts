@@ -39,9 +39,15 @@ describe('FilesRepository', () => {
       },
     };
 
+    // The account lock and tombstone read every write makes (ADR-266): nobody is deleted here.
+    const inner = {
+      ...prismaMock,
+      $executeRaw: vi.fn().mockResolvedValue(1),
+      deletedAccount: { count: vi.fn().mockResolvedValue(0) },
+    };
     const client = {
       ...prismaMock,
-      $transaction: async (task: (inner: unknown) => unknown) => task(prismaMock),
+      $transaction: async (task: (transaction: unknown) => unknown) => task(inner),
     };
     const module: TestingModule = await Test.createTestingModule({
       providers: [FilesRepository, { provide: PrismaService, useValue: client }],

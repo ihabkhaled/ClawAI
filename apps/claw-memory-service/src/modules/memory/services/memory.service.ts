@@ -19,12 +19,21 @@ import { MemoryRepository } from '../repositories/memory.repository';
 import { MemoryEmbeddingManager } from '../managers/memory-embedding.manager';
 import { MemoryExtractionManager } from '../managers/memory-extraction.manager';
 import { MemorySensitivityManager } from '../managers/memory-sensitivity.manager';
+import { type SensitivityVerdict } from '../types/memory-sensitivity.types';
 import { type CreateMemoryDto } from '../dto/create-memory.dto';
 import { type UpdateMemoryDto } from '../dto/update-memory.dto';
 import { type ListMemoriesQueryDto } from '../dto/list-memories-query.dto';
 import { parseOptionalDate } from '../../../common/utilities/date-coerce.utility';
 import { ResourceEntitlementService } from '../../../common/services/resource-entitlement.service';
-import { type CreateMemoryData, type SaveMemoryFromChatResult } from '../types/memory.types';
+import {
+  type CompletedTurn,
+  type CreateMemoryBaseData,
+  type CreateMemoryData,
+  type ExtractedMemory,
+  type GuardedMemoryEdit,
+  type SaveMemoryFromChatResult,
+} from '../types/memory.types';
+import { strictestSensitivity } from '../../../common/utilities/strictest-sensitivity.utility';
 import { type SaveMemoryFromChatDto } from '../dto/save-memory-from-chat.dto';
 
 @Injectable()
@@ -51,62 +60,17 @@ export class MemoryService implements OnModuleInit {
 
   async createMemory(userId: string, dto: CreateMemoryDto): Promise<MemoryRecord> {
     this.logger.log(`createMemory: type=${dto.type} userId=${userId} scope=${dto.scope ?? 'USER'}`);
-    const sensitivity = dto.sensitivity ?? this.sensitivityManager.classify(dto.content).verdict;
-    if (sensitivity === MemorySensitivity.REDACTED && dto.source !== MemorySource.IMPORTED) {
-      // Even on manual creation, we never persist raw redacted content without
-      // explicit override. Store the redacted preview instead.
-      const redacted = this.sensitivityManager.classify(dto.content);
-      const memory = await this.createWithinLimit(userId, {
-        userId,
-        type: dto.type,
-        content: redacted.redactedPreview ?? '[REDACTED]',
-        sourceThreadId: dto.sourceThreadId,
-        sourceMessageId: dto.sourceMessageId,
-        scope: dto.scope,
-        scopeRef: dto.scopeRef,
-        tags: dto.tags,
-        category: dto.category,
-        priority: dto.priority,
-        confidence: dto.confidence,
-        source: dto.source ?? MemorySource.USER_MANUAL,
-        sensitivity: MemorySensitivity.REDACTED,
-        retentionPolicy: dto.retentionPolicy,
-        expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : undefined,
-        pinned: dto.pinned,
-        provenanceJson: {
-          ...(dto.provenanceJson ?? {}),
-          redactionReason: redacted.reason,
-          redactedAt: new Date().toISOString(),
-        },
-      });
-      await this.recordAudit(userId, memory.id, MemoryAuditAction.REDACTED, {
-        reason: redacted.reason,
-      });
-      void this.rabbitMQService.publish(EventPattern.MEMORY_REDACTED, {
-        memoryId: memory.id,
-        userId,
-        reason: redacted.reason ?? 'regex_match',
-        timestamp: new Date().toISOString(),
-      });
-      return memory;
+    // The server always classifies. The client's value can only raise the label, and no
+    // client field (sensitivity or source) switches masking off.
+    const verdict = this.sensitivityManager.classify(dto.content);
+    const sensitivity = strictestSensitivity(verdict.verdict, dto.sensitivity);
+    if (sensitivity === MemorySensitivity.REDACTED) {
+      return this.createRedacted(userId, dto, verdict);
     }
     const memory = await this.createWithinLimit(userId, {
-      userId,
-      type: dto.type,
+      ...this.toCreateData(userId, dto),
       content: dto.content,
-      sourceThreadId: dto.sourceThreadId,
-      sourceMessageId: dto.sourceMessageId,
-      scope: dto.scope,
-      scopeRef: dto.scopeRef,
-      tags: dto.tags,
-      category: dto.category,
-      priority: dto.priority,
-      confidence: dto.confidence,
-      source: dto.source ?? MemorySource.USER_MANUAL,
       sensitivity,
-      retentionPolicy: dto.retentionPolicy,
-      expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : undefined,
-      pinned: dto.pinned,
       provenanceJson: dto.provenanceJson,
     });
     await this.recordAudit(userId, memory.id, MemoryAuditAction.CREATED, {
@@ -122,6 +86,53 @@ export class MemoryService implements OnModuleInit {
       timestamp: new Date().toISOString(),
     });
     return memory;
+  }
+
+  /** Raw redacted content is never persisted: the masked text is stored instead. */
+  private async createRedacted(
+    userId: string,
+    dto: CreateMemoryDto,
+    verdict: SensitivityVerdict,
+  ): Promise<MemoryRecord> {
+    const memory = await this.createWithinLimit(userId, {
+      ...this.toCreateData(userId, dto),
+      content: verdict.redactedPreview ?? '[REDACTED]',
+      sensitivity: MemorySensitivity.REDACTED,
+      provenanceJson: {
+        ...(dto.provenanceJson ?? {}),
+        redactionReason: verdict.reason,
+        redactedAt: new Date().toISOString(),
+      },
+    });
+    await this.recordAudit(userId, memory.id, MemoryAuditAction.REDACTED, {
+      reason: verdict.reason,
+    });
+    void this.rabbitMQService.publish(EventPattern.MEMORY_REDACTED, {
+      memoryId: memory.id,
+      userId,
+      reason: verdict.reason ?? 'regex_match',
+      timestamp: new Date().toISOString(),
+    });
+    return memory;
+  }
+
+  private toCreateData(userId: string, dto: CreateMemoryDto): CreateMemoryBaseData {
+    return {
+      userId,
+      type: dto.type,
+      sourceThreadId: dto.sourceThreadId,
+      sourceMessageId: dto.sourceMessageId,
+      scope: dto.scope,
+      scopeRef: dto.scopeRef,
+      tags: dto.tags,
+      category: dto.category,
+      priority: dto.priority,
+      confidence: dto.confidence,
+      source: dto.source ?? MemorySource.USER_MANUAL,
+      retentionPolicy: dto.retentionPolicy,
+      expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : undefined,
+      pinned: dto.pinned,
+    };
   }
 
   /**
@@ -199,16 +210,10 @@ export class MemoryService implements OnModuleInit {
     const memory = await this.memoryRepository.findById(id);
     if (!memory) throw new EntityNotFoundException('MemoryRecord', id);
     this.validateOwnership(memory, userId);
-    // An edit is a write like any other: a secret pasted into an existing
-    // memory is masked exactly as it would be on create.
-    const verdict =
-      dto.content !== undefined && dto.content !== memory.content
-        ? this.sensitivityManager.classify(dto.content)
-        : null;
-    const isRedacted = verdict?.verdict === MemorySensitivity.REDACTED;
+    const guarded = this.guardEdit(memory, dto);
     const updated = await this.memoryRepository.update(id, {
       type: dto.type,
-      content: isRedacted ? (verdict.redactedPreview ?? dto.content) : dto.content,
+      content: guarded.content,
       isEnabled: dto.isEnabled,
       scope: dto.scope,
       scopeRef: dto.scopeRef,
@@ -217,12 +222,12 @@ export class MemoryService implements OnModuleInit {
       priority: dto.priority,
       retentionPolicy: dto.retentionPolicy,
       expiresAt: parseOptionalDate(dto.expiresAt),
-      sensitivity: isRedacted ? MemorySensitivity.REDACTED : dto.sensitivity,
+      sensitivity: guarded.sensitivity,
       pinned: dto.pinned,
       pausedUntil: parseOptionalDate(dto.pausedUntil),
     });
     await this.recordAudit(userId, id, MemoryAuditAction.UPDATED, { fields: Object.keys(dto) });
-    if (dto.content !== undefined && dto.content !== memory.content) {
+    if (guarded.content !== undefined && guarded.content !== memory.content) {
       // Content changed → re-embed.
       void this.embeddingManager.embedOne(updated.id, updated.content);
     }
@@ -270,6 +275,22 @@ export class MemoryService implements OnModuleInit {
     return this.memoryRepository.findEnabledByUserId(userId, limit);
   }
 
+  /**
+   * The text and label an edit stores. An edit is a write like any other: a secret is
+   * masked as on create, also one an older row still holds in the clear. The label never
+   * goes down. An edit that sends neither content nor sensitivity changes neither.
+   */
+  private guardEdit(memory: MemoryRecord, dto: UpdateMemoryDto): GuardedMemoryEdit {
+    if (dto.content === undefined && dto.sensitivity === undefined) {
+      return {};
+    }
+    const verdict = this.sensitivityManager.classify(dto.content ?? memory.content);
+    return {
+      content: verdict.redactedPreview ?? dto.content,
+      sensitivity: strictestSensitivity(memory.sensitivity, verdict.verdict, dto.sensitivity),
+    };
+  }
+
   private validateOwnership(memory: MemoryRecord, userId: string): void {
     if (memory.userId !== userId) {
       throw new BusinessException(
@@ -301,19 +322,37 @@ export class MemoryService implements OnModuleInit {
   }
 
   private async handleMessageCompleted(data: unknown): Promise<void> {
+    const turn = this.readCompletedTurn(data);
+    if (!turn) return;
+    const preference = await this.preferenceService.get(turn.userId);
+    if (preference.pausedAll) {
+      this.logger.debug(
+        `handleMessageCompleted: extraction skipped — userId=${turn.userId} paused`,
+      );
+      return;
+    }
+    const extracted = await this.memoryExtractionManager.extract(
+      turn.userContent,
+      turn.assistantContent,
+    );
+    for (const memory of extracted) {
+      await this.suggestExtracted(memory, turn, preference.autoApproveThreshold);
+    }
+  }
+
+  /** The turn to learn from, or null when this event is not a memory source. */
+  private readCompletedTurn(data: unknown): CompletedTurn | null {
     const payload = data as Record<string, unknown>;
     const messageId = payload['messageId'] as string | undefined;
     const threadId = payload['threadId'] as string | undefined;
     if (!messageId || !threadId) {
       this.logger.warn('handleMessageCompleted: missing messageId or threadId');
-      return;
+      return null;
     }
     const assistantContent = payload['content'] as string | undefined;
-    const userContent = payload['userContent'] as string | undefined;
     if (!assistantContent) {
-      return;
+      return null;
     }
-    const userId = (payload['userId'] as string) ?? 'system';
     // SEC-006: turning memory off in a chat used to stop memories being
     // injected into it while still extracting new ones FROM it. Absent means
     // an older publisher, which predates the switch travelling — treated as on.
@@ -321,59 +360,62 @@ export class MemoryService implements OnModuleInit {
       this.logger.debug(
         `handleMessageCompleted: extraction skipped — thread=${threadId} has memory off`,
       );
-      return;
+      return null;
     }
-    const preference = await this.preferenceService.get(userId);
-    if (preference.pausedAll) {
-      this.logger.debug(`handleMessageCompleted: extraction skipped — userId=${userId} paused`);
-      return;
-    }
-    const extracted = await this.memoryExtractionManager.extract(
-      userContent ?? '',
+    return {
+      userId: (payload['userId'] as string) ?? 'system',
+      threadId,
+      messageId,
+      userContent: (payload['userContent'] as string | undefined) ?? '',
       assistantContent,
+    };
+  }
+
+  private async suggestExtracted(
+    memory: ExtractedMemory,
+    turn: CompletedTurn,
+    autoApproveThreshold: number,
+  ): Promise<void> {
+    const { userId, threadId, messageId } = turn;
+    // Use the Ollama-backed classifier here — extraction runs offline and
+    // can afford the extra latency for the ambiguous-case verdict.
+    const sensitivity = await this.sensitivityManager.classifyWithOllama(memory.content);
+    const isDuplicate = await this.memoryRepository.existsSimilar(
+      userId,
+      memory.type,
+      memory.content,
     );
-    if (extracted.length === 0) return;
-    for (const memory of extracted) {
-      // Use the Ollama-backed classifier here — extraction runs offline and
-      // can afford the extra latency for the ambiguous-case verdict.
-      const sensitivity = await this.sensitivityManager.classifyWithOllama(memory.content);
-      const isDuplicate = await this.memoryRepository.existsSimilar(
-        userId,
-        memory.type,
-        memory.content,
-      );
-      if (isDuplicate) {
-        continue;
-      }
-      const suggestion = await this.suggestionRepository.create({
-        userId,
-        type: memory.type,
-        content:
-          sensitivity.verdict === MemorySensitivity.REDACTED
-            ? (sensitivity.redactedPreview ?? '[REDACTED]')
-            : memory.content,
-        confidence: memory.confidence ?? 0.7,
-        sensitivity: sensitivity.verdict,
-        reason: sensitivity.reason ?? memory.reason ?? null,
-        sourceThreadId: threadId,
-        sourceMessageId: messageId,
-      });
-      void this.rabbitMQService.publish(EventPattern.MEMORY_SUGGESTED, {
-        suggestionId: suggestion.id,
-        userId,
-        type: suggestion.type,
-        confidence: suggestion.confidence,
-        sensitivity: suggestion.sensitivity,
-        sourceThreadId: threadId,
-        sourceMessageId: messageId,
-        timestamp: new Date().toISOString(),
-      });
-      if (
-        suggestion.sensitivity === MemorySensitivity.NORMAL &&
-        suggestion.confidence >= preference.autoApproveThreshold
-      ) {
-        await this.autoApproveSuggestion(suggestion, userId);
-      }
+    if (isDuplicate) {
+      return;
+    }
+    const suggestion = await this.suggestionRepository.create({
+      userId,
+      type: memory.type,
+      content:
+        sensitivity.verdict === MemorySensitivity.REDACTED
+          ? (sensitivity.redactedPreview ?? '[REDACTED]')
+          : memory.content,
+      confidence: memory.confidence ?? 0.7,
+      sensitivity: sensitivity.verdict,
+      reason: sensitivity.reason ?? memory.reason ?? null,
+      sourceThreadId: threadId,
+      sourceMessageId: messageId,
+    });
+    void this.rabbitMQService.publish(EventPattern.MEMORY_SUGGESTED, {
+      suggestionId: suggestion.id,
+      userId,
+      type: suggestion.type,
+      confidence: suggestion.confidence,
+      sensitivity: suggestion.sensitivity,
+      sourceThreadId: threadId,
+      sourceMessageId: messageId,
+      timestamp: new Date().toISOString(),
+    });
+    if (
+      suggestion.sensitivity === MemorySensitivity.NORMAL &&
+      suggestion.confidence >= autoApproveThreshold
+    ) {
+      await this.autoApproveSuggestion(suggestion, userId);
     }
   }
 

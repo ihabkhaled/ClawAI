@@ -582,3 +582,8 @@ thousands of small generated texts) and a 200,000-character hostile test that mu
 - Anything that runs after the decision (calibration, plan gate, shadow analyzers, replay) must check
   `mustStayOnPremise` (`utilities/local-only-routing.utility.ts`) before it may touch the prompt or the pick.
 - "A local model" excludes `:cloud` / `-cloud` tags, and is read fresh from the installed list.
+
+## Forced password change (ADR-265)
+
+- A caller who still has to change their password gets 403 `PASSWORD_CHANGE_REQUIRED`. The global
+  exception filter keeps that code (`pickPasswordChangeRefusalCode`); do not drop it when editing the filter.

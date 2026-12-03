@@ -45,6 +45,7 @@ export type LoopState = {
   reasoningTokens?: number;
   audioPromptTokens?: number;
   cachedAudioPromptTokens?: number;
+  unreportedOutputTokens?: number;
   finishReason?: string;
   sawContent: boolean;
   lastMetricsAt: number;

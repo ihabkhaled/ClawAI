@@ -1299,7 +1299,15 @@ async function main() {
     const created = await http(baseUrl, admin, 'POST', '/users', {
       json: { email, username: `qa_scan_${suffix}`, password },
     });
-    const loginQa = await http(baseUrl, null, 'POST', '/auth/login', { json: { email, password } });
+    // An admin-made account must change its password before anything else answers it (ADR-265).
+    const first = await http(baseUrl, null, 'POST', '/auth/login', { json: { email, password } });
+    const nextPassword = `Qa-${randomBytes(12).toString('base64url')}9a!`;
+    await http(baseUrl, first.data?.tokens?.accessToken ?? '', 'PATCH', '/users/me/password', {
+      json: { currentPassword: password, newPassword: nextPassword },
+    });
+    const loginQa = await http(baseUrl, null, 'POST', '/auth/login', {
+      json: { email, password: nextPassword },
+    });
     ctx.qa = { id: created.data?.id ?? '', token: loginQa.data?.tokens?.accessToken ?? '' };
     if (!ctx.qa.token) {
       console.error(

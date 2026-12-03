@@ -84,3 +84,13 @@ export const PDF_TEXT_MAX_PAGES = 500;
 export const PDF_TEXT_TIMEOUT_MS = 60_000;
 
 export const DOCUMENT_TEXT_EXTENSIONS = ['.docx', '.xlsx', '.pptx', '.rtf'] as const;
+
+/** The `name` of the error pdf.js throws for a document that needs a password. */
+export const PDF_PASSWORD_ERROR_NAME = 'PasswordException';
+
+/** pdf.js's own names for a document it cannot make sense of. */
+export const PDF_DAMAGED_ERROR_NAMES: ReadonlySet<string> = new Set([
+  'InvalidPDFException',
+  'FormatError',
+  'UnknownErrorException',
+]);

@@ -3,6 +3,7 @@ import type { VideoProcessingFailureReason } from '@claw/shared-types';
 import type { FileIngestionStatus } from '@/enums';
 
 import type { ArchiveExtractionSummary } from './archive.types';
+import type { ConfirmDialogProps } from './component.types';
 import type { TranslateFunction } from './i18n.types';
 
 /**
@@ -99,4 +100,9 @@ export type FileProcessingCancelResult = {
   ingestionStatus: FileIngestionStatus;
   /** False when there was nothing to stop. */
   cancelled: boolean;
+};
+
+export type UseFileDeleteConfirmReturn = {
+  requestDelete: (id: string) => void;
+  confirmDialogProps: ConfirmDialogProps;
 };

@@ -1,3 +1,5 @@
+import { PRIVATE_KEY_HEADER_PATTERN } from '@claw/shared-utilities';
+
 import type { TextPattern } from '../types/text-pattern.types';
 import { containsJwtShape } from '../utilities/jwt-shape.utility';
 
@@ -17,7 +19,7 @@ export const CAPABILITY_SECRET_PATTERNS: ReadonlyArray<TextPattern> = [
   /sk_live_[0-9a-zA-Z]{24,}/, // Stripe live secret
   /ghp_[0-9a-zA-Z]{20,}/, // GitHub PAT
   { test: containsJwtShape }, // JWT, as /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/
-  /-----BEGIN [A-Z ]+ PRIVATE KEY-----/, // PEM private key block
+  PRIVATE_KEY_HEADER_PATTERN, // private key armor: PEM, encrypted, OpenSSH, PGP
   /xox[abp]-[0-9a-zA-Z-]{20,}/, // Slack token
 ];
 

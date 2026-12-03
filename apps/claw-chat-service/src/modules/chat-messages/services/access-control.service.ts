@@ -94,6 +94,8 @@ import { isLocalLabProvider } from '../utilities/lab-model-target.utility';
 import { isLocalRuntimeProvider } from '../utilities/local-runtime-model.utility';
 import { currentClientKind } from '../utilities/client-surface.utility';
 import { currentLabRun, isLabRunStopped } from '../utilities/lab-run.utility';
+import { UnbilledThinkingClient } from '../clients/unbilled-thinking.client';
+import type { UnbilledThinkingCall } from '../types/unbilled-thinking.types';
 
 // Backend enforcement of plan model-access + daily token quota + plan-level
 // feature gates at the chat entry point. Fail-OPEN on entitlement-service
@@ -106,6 +108,7 @@ export class AccessControlService {
   private readonly exposure = new ModelExposureClient();
   private readonly capabilities = new ModelCapabilityClient();
   private readonly metrics = new ModelAuthorizationMetricsService();
+  private readonly unbilledThinking = new UnbilledThinkingClient();
   // Tokens each user's lab calls on this replica may still use, until their usage is recorded.
   private readonly labTokensInFlight = new Map<string, number>();
 
@@ -809,6 +812,14 @@ export class AccessControlService {
         `recordUsage: failed for user=${params.userId} — ${(error as Error).message}`,
       );
     }
+  }
+
+  /**
+   * Records thinking the provider billed the platform and left out of the reported completion
+   * (ADR-267). A record only: no hold, no quota, no token counter, no price to anyone. Never throws.
+   */
+  async recordUnbilledThinking(call: UnbilledThinkingCall): Promise<void> {
+    await this.unbilledThinking.record(call);
   }
 
   /**

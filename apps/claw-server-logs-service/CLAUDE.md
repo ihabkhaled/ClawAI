@@ -41,3 +41,8 @@ Baseline rules for every backend service (commands, absolute rules, declarations
   (`Authorization: Ops <token>`). It verifies via auth-service, caches for
   30 s and fails closed.
 - Read-only: never add a POST under `/ops`.
+
+## Forced password change (ADR-265)
+
+- A caller who still has to change their password gets 403 `PASSWORD_CHANGE_REQUIRED`. The global
+  exception filter keeps that code (`pickPasswordChangeRefusalCode`); do not drop it when editing the filter.

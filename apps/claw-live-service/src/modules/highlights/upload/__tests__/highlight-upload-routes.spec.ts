@@ -88,17 +88,21 @@ const config = {
   maxUploadBytes: (64 * MIB) as number | undefined,
   fileSourceEnabled: undefined as boolean | undefined,
   maxOpenUploadBytesPerUser: undefined as number | undefined,
+  freeMaxOpenUploadBytesPerUser: undefined as number | undefined,
+  freeUploadSharePercent: undefined as number | undefined,
 };
+/** Users on a priced plan; everyone else is on Free. */
+const paidUsers = new Set<string>();
 const policy = {
   active: vi.fn(() => Promise.resolve({ version: 1, config })),
   planPolicy: vi.fn(() => ({ enabled: true, maxSourceSeconds: 1800, jobsPerDay: 1 })),
 };
 const entitlements = {
-  getEntitlements: vi.fn(() =>
+  getEntitlements: vi.fn((userId: string) =>
     Promise.resolve({
       isAdmin: false,
       permissions: [Permission.HIGHLIGHTS_USE],
-      plan: { slug: 'free' },
+      plan: { slug: paidUsers.has(userId) ? 'starter' : 'free' },
       featureAccess: { HIGHLIGHTS: 'ENABLED' },
     }),
   ),
@@ -152,6 +156,9 @@ beforeEach(async () => {
   config.maxUploadBytes = 64 * MIB;
   config.fileSourceEnabled = undefined;
   config.maxOpenUploadBytesPerUser = undefined;
+  config.freeMaxOpenUploadBytesPerUser = undefined;
+  config.freeUploadSharePercent = undefined;
+  paidUsers.clear();
   config.diskBudgetBytes = 100 * GIB;
   config.killSwitch = false;
   const testing = await Test.createTestingModule({
@@ -841,6 +848,7 @@ describe('the open upload bytes of one user', () => {
   });
 
   it('caps at 4 GiB when the policy names no number, counting queued checks too', async () => {
+    paidUsers.add('alice');
     await seeded(BigInt(4 * GIB - MIB), DbStatus.READY);
     expect((await create(2 * MIB)).status).toBe(429);
     expect((await create(MIB)).status).toBe(201);
@@ -851,6 +859,82 @@ describe('the open upload bytes of one user', () => {
     const first = await create(MIB);
     const again = await create(MIB);
     expect([again.status, again.body.id]).toEqual([201, first.body.id]);
+  });
+});
+
+describe('many accounts cannot fill the shared upload space', () => {
+  const refusedAs = (code: HighlightErrorCode) => ({ body: { errorCode: code } });
+
+  /** A checked file a waiting job holds, written without a single byte of traffic. */
+  async function parked(user: string, size: number): Promise<void> {
+    const made = await create(size, user);
+    expect(made.status).toBe(201);
+    const stored = repository.rows.get(made.body.id);
+    if (stored) stored.status = DbStatus.READY;
+    repository.jobs.set(made.body.id, { id: 'j', isEnded: false, hasSourceAsset: false });
+  }
+
+  beforeEach(() => {
+    config.maxUploadBytes = 2 * MIB;
+  });
+
+  it('lets a Free account hold one largest file, and a priced plan more', async () => {
+    paidUsers.add('paid');
+    await parked('alice', 2 * MIB);
+    await parked('paid', 2 * MIB);
+    expect(await create(MIB)).toMatchObject(
+      refusedAs(HighlightErrorCode.HIGHLIGHT_UPLOAD_SPACE_LIMIT),
+    );
+    expect((await create(2 * MIB, 'paid')).status).toBe(201);
+  });
+
+  it('lets an administrator raise the Free cap, never past the per-user cap', async () => {
+    config.freeMaxOpenUploadBytesPerUser = 4 * MIB;
+    config.maxOpenUploadBytesPerUser = 3 * MIB;
+    await parked('alice', 2 * MIB);
+    expect((await create(2 * MIB)).status).toBe(429);
+    expect((await create(MIB)).status).toBe(201);
+  });
+
+  it('refuses Free once half the budget is held, and keeps the rest for priced plans', async () => {
+    config.diskBudgetBytes = 8 * MIB;
+    paidUsers.add('paid');
+    await parked('bob', 2 * MIB);
+    await parked('carol', 2 * MIB);
+    const refused = await create(MIB, 'dave');
+    expect(refused.status).toBe(503);
+    expect(refused).toMatchObject(refusedAs(HighlightErrorCode.HIGHLIGHT_DISK_UNAVAILABLE));
+    expect(repository.rows.size).toBe(2);
+    expect((await create(2 * MIB, 'paid')).status).toBe(201);
+  });
+
+  it('holds the share against many Free creates at once', async () => {
+    config.diskBudgetBytes = 8 * MIB;
+    const answers = await Promise.all(
+      Array.from({ length: 8 }, (_unused, index) => create(2 * MIB, `user-${String(index)}`)),
+    );
+    expect(answers.filter((answer) => answer.status === 201)).toHaveLength(2);
+  });
+
+  it('never shrinks what one Free upload can do: an empty volume takes the largest file', async () => {
+    config.diskBudgetBytes = 3 * MIB;
+    expect((await create(2 * MIB)).status).toBe(201);
+    expect((await create(MIB, 'bob')).status).toBe(503);
+  });
+
+  it('follows the share an administrator sets', async () => {
+    config.diskBudgetBytes = 8 * MIB;
+    config.freeUploadSharePercent = 100;
+    for (const user of ['bob', 'carol', 'dave', 'erin']) await parked(user, 2 * MIB);
+    expect((await create(MIB, 'frank')).status).toBe(503);
+  });
+
+  it('does not count the upload a Free create replaces against the share', async () => {
+    config.diskBudgetBytes = 4 * MIB;
+    const made = await create(2 * MIB);
+    const stored = repository.rows.get(made.body.id);
+    if (stored) stored.updatedAt = new Date(Date.now() - 3 * 60_000);
+    expect((await create(2 * MIB, 'alice', 'webm')).status).toBe(201);
   });
 });
 

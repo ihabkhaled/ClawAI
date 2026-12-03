@@ -461,11 +461,13 @@ docker exec claw-pg-live psql -U claw -d claw_live -c 'select * from highlight_s
 - **Limit:** the row is the worker's word. A taken-over worker could write "healthy"; it is already the checker of every
   upload ("What a taken-over worker can still do"). The CHECK constraint keeps it to one row.
 
-**Alerting: there is no alert rule mechanism in this stack** (`prometheus.yml` has no `rule_files`, there is no
-Alertmanager, `infra/grafana/provisioning/alerting/` is empty). The signal is the status page, its incident list, the
-aggregate health (`degraded`) and the worker's WARN line. The deployer also warns after a release that carries the scanner
-or the worker (`warn_stale_scanner_signatures`; it never fails a release). When alerting is added, the rule is
-`min_over_time(claw_service_up{service=~"highlight-clamav.*"}[10m]) == 0`.
+**Alerting (ADR-268).** There are no Prometheus alert rules; health-service mails `CONTACT_EMAIL_TO` itself when
+`highlight-clamav` stays down for 10 minutes, or `highlight-clamav-signatures` stays down for 10 minutes while the
+scanner is up, and again when it recovers. One mail per incident; see "Where it shows up" in
+[runbook-clamav-unreachable](runbook-clamav-unreachable.md) for a missing mail (the Redis keys end in the row name).
+Also visible: the status page, its incident list, the aggregate health (`degraded`) and the worker's WARN line. The
+deployer warns after a release that carries the scanner or the worker (`warn_stale_scanner_signatures`; it never fails
+a release).
 
 ### The private copy of an upload (attack review, 2026-12-03)
 
@@ -494,9 +496,12 @@ sniffs, scans and probes that copy, because the API container can rewrite the or
   file-service does not know (ADR-262 addendum).
 - **Leftover copies:** a new claim removes the earlier claims' copies of the same upload; the loop purges copies older than
   3 hours every 10 minutes.
-- **Known risk, not fixed:** about 50 accounts that each start a sparse 2 GiB upload can reserve the 100 GiB
-  `diskBudgetBytes` default until the sweeper removes them (1 hour). Look at `highlight_uploads` in `UPLOADING`/`VALIDATING`
-  by user and at free space; the control is sign-up abuse handling (rule 69), not a queue cap here.
+- **Shared upload space (ADR-259 decisions 20 to 23):** a Free account holds one largest file, and Free creates are
+  refused (`HIGHLIGHT_DISK_UNAVAILABLE`) once all open uploads would pass half of `diskBudgetBytes` (policy
+  `freeUploadSharePercent`, per account `freeMaxOpenUploadBytesPerUser`; both via `PUT /api/v1/highlights/admin/policy`).
+  An upload still receiving after 24 hours is dropped. If Free users report "no space" while the volume has room, look at
+  `highlight_uploads` in `UPLOADING`/`VALIDATING`/`READY` by user: about 25 busy Free accounts can fill the Free half;
+  the control for that is sign-up abuse handling (rule 69).
 - **"Too large" on a file under the cap:** ClamAV's own limits (`Heuristics.Limits.Exceeded.*`, for example MaxScanTime) end
   as `HIGHLIGHT_SOURCE_SCAN_LIMIT`, once, with no retry; if it happens on ordinary files, `infra/clamav/clamd.conf` limits
   are lower than the largest upload.

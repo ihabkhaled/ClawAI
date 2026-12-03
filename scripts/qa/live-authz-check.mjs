@@ -25,6 +25,7 @@ const login = async (email, password) =>
   (await call(null, 'POST', '/auth/login', { email, password })).data.tokens.accessToken;
 const admin = await login(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
 const password = `Qa-${randomBytes(12).toString('base64url')}9a!`;
+const nextPassword = `Qa-${randomBytes(12).toString('base64url')}9a!`;
 async function makeUser(tag) {
   const suffix = randomBytes(4).toString('hex');
   const email = `qa-${tag}-${suffix}@claw.local`;
@@ -33,7 +34,13 @@ async function makeUser(tag) {
     username: `qa_${tag}_${suffix}`,
     password,
   });
-  return { id: created.data?.id, token: await login(email, password) };
+  // An admin-made account must change its password before anything else answers it (ADR-265).
+  const changed = await call(await login(email, password), 'PATCH', '/users/me/password', {
+    currentPassword: password,
+    newPassword: nextPassword,
+  });
+  if (changed.status >= 300) throw new Error(`password change failed ${changed.status}`);
+  return { id: created.data?.id, token: await login(email, nextPassword) };
 }
 const owner = await makeUser('owner');
 const attacker = await makeUser('authz');

@@ -2,13 +2,18 @@ import { ChevronDown, ChevronUp, Info } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ROUTING_MODE_LABELS } from '@/constants';
-import type { RoutingMode } from '@/enums';
+import { ROUTING_MODE_LABEL_KEYS } from '@/constants';
+import {
+  PROGRESS_STATUS_LABEL_KEYS,
+  ROUTE_STAGE_LABEL_KEYS,
+} from '@/constants/code-label.constants';
+import { providerDisplayName } from '@/constants/connector.constants';
 import { useToggle } from '@/hooks/common/use-toggle';
 import { useTranslation } from '@/lib/i18n';
 import type { MessageProvenanceProps } from '@/types';
 import type { ResearchRoadmapSummary } from '@/types/research-notice.types';
-import { estimateCost, formatLatency } from '@/utilities';
+import { estimateCost, formatMilliseconds } from '@/utilities';
+import { codeLabel } from '@/utilities/code-label.utility';
 import { researchRoadmapLine } from '@/utilities/research-evidence-label.utility';
 
 export function MessageProvenance({ message }: MessageProvenanceProps) {
@@ -43,9 +48,13 @@ export function MessageProvenance({ message }: MessageProvenanceProps) {
   const routePath = Array.isArray(routeRoadmap?.steps)
     ? routeRoadmap.steps
         .map((step) => {
-          const stagePrefix = typeof step.stage === 'string' ? `${step.stage}: ` : '';
-          const display = step.displayName ?? step.model ?? 'unknown';
-          const provider = step.provider ?? 'unknown';
+          const stagePrefix =
+            typeof step.stage === 'string'
+              ? `${codeLabel(ROUTE_STAGE_LABEL_KEYS, step.stage, t)}: `
+              : '';
+          const unknown = t('codeLabels.messageDetails.unknown');
+          const display = step.displayName ?? step.model ?? unknown;
+          const provider = step.provider ?? unknown;
           return `${stagePrefix}${provider}/${display}`;
         })
         .join(' -> ')
@@ -84,16 +93,16 @@ export function MessageProvenance({ message }: MessageProvenanceProps) {
           <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
             {message.provider !== null ? (
               <div>
-                <span className="text-muted-foreground">Provider: </span>
+                <span className="text-muted-foreground">{t('chat.provenanceProvider')}: </span>
                 <Badge variant="outline" className="text-xs">
-                  {message.provider}
+                  {providerDisplayName(message.provider)}
                 </Badge>
               </div>
             ) : null}
 
             {message.model !== null ? (
               <div>
-                <span className="text-muted-foreground">Model: </span>
+                <span className="text-muted-foreground">{t('chat.provenanceModel')}: </span>
                 <Badge variant="outline" className="text-xs">
                   {message.model}
                 </Badge>
@@ -102,7 +111,9 @@ export function MessageProvenance({ message }: MessageProvenanceProps) {
 
             {routeRoadmap?.routerModel ? (
               <div className="col-span-2">
-                <span className="text-muted-foreground">Router model: </span>
+                <span className="text-muted-foreground">
+                  {t('codeLabels.messageDetails.routerModel')}:{' '}
+                </span>
                 <Badge variant="outline" className="text-xs">
                   {routeRoadmap.routerModel}
                 </Badge>
@@ -111,8 +122,10 @@ export function MessageProvenance({ message }: MessageProvenanceProps) {
 
             {routePath ? (
               <div className="col-span-2">
-                <span className="text-muted-foreground">Route path: </span>
-                <span>{routePath}</span>
+                <span className="text-muted-foreground">
+                  {t('codeLabels.messageDetails.routePath')}:{' '}
+                </span>
+                <bdi>{routePath}</bdi>
               </div>
             ) : null}
 
@@ -127,7 +140,9 @@ export function MessageProvenance({ message }: MessageProvenanceProps) {
 
             {progressSummary.length > 0 ? (
               <div className="col-span-2">
-                <span className="text-muted-foreground">Progress summary: </span>
+                <span className="text-muted-foreground">
+                  {t('codeLabels.messageDetails.progressSummary')}:{' '}
+                </span>
                 <div className="mt-1 flex flex-col gap-1">
                   {progressSummary.map((step, index) => (
                     <div
@@ -135,16 +150,20 @@ export function MessageProvenance({ message }: MessageProvenanceProps) {
                       className="border-border/60 rounded-md border px-2 py-1"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-foreground font-medium">{step.label ?? 'Step'}</span>
+                        <span className="text-foreground font-medium">
+                          {step.label ?? t('codeLabels.messageDetails.step')}
+                        </span>
                         <Badge variant="outline" className="touch:text-xs text-[10px]">
-                          {step.status ?? 'completed'}
+                          {codeLabel(PROGRESS_STATUS_LABEL_KEYS, step.status ?? 'completed', t)}
                         </Badge>
                       </div>
                       {typeof step.description === 'string' && step.description.length > 0 ? (
                         <div className="text-muted-foreground">{step.description}</div>
                       ) : null}
                       {typeof step.actorName === 'string' && step.actorName.length > 0 ? (
-                        <div className="text-muted-foreground">Actor: {step.actorName}</div>
+                        <div className="text-muted-foreground">
+                          {t('codeLabels.messageDetails.actor')}: <bdi>{step.actorName}</bdi>
+                        </div>
                       ) : null}
                     </div>
                   ))}
@@ -154,44 +173,42 @@ export function MessageProvenance({ message }: MessageProvenanceProps) {
 
             {message.latencyMs !== null ? (
               <div>
-                <span className="text-muted-foreground">Latency: </span>
-                <span>{formatLatency(message.latencyMs)}</span>
+                <span className="text-muted-foreground">{t('chat.provenanceLatency')}: </span>
+                <span>{formatMilliseconds(message.latencyMs, locale)}</span>
               </div>
             ) : null}
 
             {message.inputTokens !== null ? (
               <div>
-                <span className="text-muted-foreground">Input tokens: </span>
-                <span>{message.inputTokens.toLocaleString()}</span>
+                <span className="text-muted-foreground">{t('chat.provenanceInputTokens')}: </span>
+                <span>{message.inputTokens.toLocaleString(locale)}</span>
               </div>
             ) : null}
 
             {message.outputTokens !== null ? (
               <div>
-                <span className="text-muted-foreground">Output tokens: </span>
-                <span>{message.outputTokens.toLocaleString()}</span>
+                <span className="text-muted-foreground">{t('chat.provenanceOutputTokens')}: </span>
+                <span>{message.outputTokens.toLocaleString(locale)}</span>
               </div>
             ) : null}
 
             {cost !== null ? (
               <div>
-                <span className="text-muted-foreground">Estimated cost: </span>
+                <span className="text-muted-foreground">{t('chat.provenanceEstimatedCost')}: </span>
                 <span>{cost}</span>
               </div>
             ) : null}
 
             {message.routingMode !== null ? (
               <div>
-                <span className="text-muted-foreground">Routing mode: </span>
-                <span>
-                  {ROUTING_MODE_LABELS[message.routingMode as RoutingMode] ?? message.routingMode}
-                </span>
+                <span className="text-muted-foreground">{t('chat.provenanceRoutingMode')}: </span>
+                <span>{codeLabel(ROUTING_MODE_LABEL_KEYS, message.routingMode, t)}</span>
               </div>
             ) : null}
 
             <div>
-              <span className="text-muted-foreground">Fallback used: </span>
-              <span>{message.usedFallback ? 'Yes' : 'No'}</span>
+              <span className="text-muted-foreground">{t('chat.provenanceFallbackUsed')}: </span>
+              <span>{t(message.usedFallback ? 'chat.provenanceYes' : 'chat.provenanceNo')}</span>
             </div>
           </div>
         </div>

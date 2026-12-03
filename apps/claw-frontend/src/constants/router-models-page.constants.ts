@@ -25,6 +25,11 @@ export const ROUTER_MODELS_PROVIDER_OPTIONS: ReadonlyArray<string> = Object.free
   'LLAMACPP',
 ]);
 
+/** Registry provider codes whose brand name sits under another code. */
+export const ROUTER_PROVIDER_ALIASES: Readonly<Record<string, string>> = Object.freeze({
+  BEDROCK: 'AWS_BEDROCK',
+});
+
 export const ROUTER_MODELS_LIFECYCLE_OPTIONS: ReadonlyArray<RouterModelsLifecycleFilter> =
   Object.freeze(Object.values(RouterModelsLifecycleFilter));
 

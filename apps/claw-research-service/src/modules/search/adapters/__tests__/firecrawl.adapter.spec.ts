@@ -2,6 +2,7 @@ import { type Mock, vi } from 'vitest';
 import { SearchProviderKind } from '../../../../common/enums/search-provider-kind.enum';
 import { FirecrawlAdapter } from '../firecrawl.adapter';
 import { runSearchAdapterContract } from './search-adapter-contract';
+import { jsonReply } from './support/provider-reply';
 
 global.fetch = vi.fn();
 
@@ -13,7 +14,7 @@ const context = {
 };
 
 function answer(body: unknown): void {
-  (global.fetch as Mock).mockResolvedValue({ ok: true, status: 200, json: async () => body });
+  (global.fetch as Mock).mockResolvedValue(jsonReply(body));
 }
 
 describe('FirecrawlAdapter', () => {

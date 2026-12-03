@@ -17,7 +17,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import {
-  ROUTING_MODE_LABELS,
+  ROUTING_MODE_LABEL_KEYS,
   ROUTING_PLAYGROUND_MAX_MESSAGE_CHARS,
   ROUTING_PLAYGROUND_TAB_SEMANTIC,
 } from '@/constants';
@@ -86,7 +86,7 @@ export default function RoutingPlaygroundPage(): React.ReactElement {
                     <SelectContent>
                       {routingModeOptions.map((mode) => (
                         <SelectItem key={mode} value={mode}>
-                          {ROUTING_MODE_LABELS[mode] ?? mode}
+                          {t(ROUTING_MODE_LABEL_KEYS[mode])}
                         </SelectItem>
                       ))}
                     </SelectContent>

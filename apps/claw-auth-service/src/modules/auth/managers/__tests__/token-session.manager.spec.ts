@@ -34,6 +34,7 @@ const userFixture = {
   email: 'user@example.com',
   role: UserRole.USER,
   status: UserStatus.ACTIVE,
+  mustChangePassword: false,
 };
 
 const sessionFixture = {

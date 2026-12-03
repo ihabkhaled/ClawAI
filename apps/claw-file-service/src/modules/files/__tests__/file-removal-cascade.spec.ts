@@ -152,6 +152,9 @@ const fileModel = {
 
 const prisma = {
   file: fileModel,
+  // The account lock and tombstone read every write makes (ADR-266): nobody is deleted here.
+  $executeRaw: async (): Promise<number> => 1,
+  deletedAccount: { count: async (): Promise<number> => 0 },
   $transaction: async <T>(task: (client: unknown) => Promise<T>): Promise<T> => task(prisma),
 };
 

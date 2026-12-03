@@ -5,6 +5,7 @@ import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
+import { CODE_LABELS_TRANSLATIONS } from './code-labels-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { deepResearchAr } from './deep-research/ar';
@@ -65,6 +66,7 @@ export const ar: TranslationDictionary = {
   threadTime: THREAD_TIME_TRANSLATIONS.ar,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.ar,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.ar,
+  codeLabels: CODE_LABELS_TRANSLATIONS.ar,
   threadReview: THREAD_REVIEW_TRANSLATIONS.ar,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.ar,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.ar,
@@ -1861,6 +1863,10 @@ export const ar: TranslationDictionary = {
     antivirusUnavailable: 'ماسح الفيروسات قيد إعادة التشغيل. يرجى المحاولة مرة أخرى بعد دقيقة.',
     fileDeleted: 'تم حذف الملف',
     fileDeleteFailed: 'فشل حذف الملف',
+    deleteConfirmTitle: 'حذف هذا الملف؟',
+    deleteConfirmDesc: 'سيُحذف «{name}» نهائيًا. لا يمكن التراجع عن ذلك.',
+    deleteArchiveConfirmDesc:
+      'سيُحذف «{name}» وكل الملفات المستخرجة منه نهائيًا. لا يمكن التراجع عن ذلك.',
     uploadFailed: 'فشل رفع الملف',
     loadFailed: 'فشل تحميل الملفات.',
     loadingFiles: 'جار تحميل الملفات...',
@@ -2405,6 +2411,7 @@ export const ar: TranslationDictionary = {
     presenceBannedNow: 'محظورون الآن',
     presenceActiveNow: 'نشط الآن',
     viewUserDetails: 'عرض التفاصيل',
+    userMoreActions: 'إجراءات أخرى للمستخدم {username}',
     userDetailTitle: 'تفاصيل المستخدم',
     userDetailDescription: 'معلومات الحساب. تظهر للمسؤولين فقط.',
     detailName: 'الاسم',
@@ -4139,6 +4146,7 @@ export const ar: TranslationDictionary = {
       open_in_gmail: 'فتح في Gmail',
       unread: 'غير مقروء',
       attachments: 'المرفقات ({count})',
+      downloadFailed: 'تعذر التنزيل. حاول مرة أخرى.',
       download: 'تنزيل {name}',
       htmlIframeTitle: 'محتوى البريد الإلكتروني',
       toggleHtml: 'تبديل HTML',

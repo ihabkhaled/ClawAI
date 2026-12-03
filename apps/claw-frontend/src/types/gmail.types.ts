@@ -42,7 +42,6 @@ export type UseGmailPageResult = {
   isDraftPending: boolean;
 };
 
-
 export type UseGmailMessageViewResult = {
   showHtml: boolean;
   setShowHtml: (next: boolean) => void;
@@ -50,8 +49,12 @@ export type UseGmailMessageViewResult = {
   setLoadImages: (next: boolean) => void;
 };
 
-
 export type GmailAttachmentListProps = {
   attachments: GmailAttachmentRef[];
+  t: TranslateFunction;
+};
+
+export type GmailAttachmentRowProps = {
+  attachment: GmailAttachmentRef;
   t: TranslateFunction;
 };

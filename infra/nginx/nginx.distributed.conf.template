@@ -1082,8 +1082,8 @@ http {
             proxy_read_timeout 300s;
         }
 
-        # A chain run or resume executes its upload steps (and their scan) inside the request: same timeouts as
-        # the actions block above. Only these two chain routes wait; the others keep the 60 s default.
+        # A chain run or resume waits up to 20 s in the request, then answers RUNNING and finishes on its own
+        # (CHAIN_RUN_RESPONSE_WAIT_MS), so a long chain no longer depends on these timeouts. Kept as headroom.
         location ~ ^/api/v1/workspace/chains/[^/]+/(run|runs/[^/]+/resume)/?$ {
             set $backend https://$origin_workspace;
             proxy_pass $backend;

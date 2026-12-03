@@ -5,6 +5,7 @@ import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
+import { CODE_LABELS_TRANSLATIONS } from './code-labels-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { deepResearchFr } from './deep-research/fr';
@@ -65,6 +66,7 @@ export const fr: TranslationDictionary = {
   threadTime: THREAD_TIME_TRANSLATIONS.fr,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.fr,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.fr,
+  codeLabels: CODE_LABELS_TRANSLATIONS.fr,
   threadReview: THREAD_REVIEW_TRANSLATIONS.fr,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.fr,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.fr,
@@ -1965,6 +1967,10 @@ export const fr: TranslationDictionary = {
     antivirusUnavailable: 'L’analyseur antivirus redémarre. Veuillez réessayer dans une minute.',
     fileDeleted: 'Fichier supprimé',
     fileDeleteFailed: 'Échec de la suppression du fichier',
+    deleteConfirmTitle: 'Supprimer ce fichier ?',
+    deleteConfirmDesc: '« {name} » sera définitivement supprimé. Cette action est irréversible.',
+    deleteArchiveConfirmDesc:
+      '« {name} » et tous les fichiers qui en ont été extraits seront définitivement supprimés. Cette action est irréversible.',
     uploadFailed: 'Échec du téléversement du fichier',
     loadFailed: 'Échec du chargement des fichiers.',
     loadingFiles: 'Chargement des fichiers...',
@@ -2342,7 +2348,7 @@ export const fr: TranslationDictionary = {
         chat: 'Chat',
         files: 'Fichiers',
         antivirus: 'Analyseur antivirus (ClamAV)',
-        highlightAntivirus: 'Antivirus des vidéos importées (ClamAV)',
+        highlightAntivirus: 'Antivirus des vidéos téléversées (ClamAV)',
         webScraperCrawl4ai: 'Extracteur web : Crawl4AI',
         webScraperFlaresolverr: 'Extracteur web : FlareSolverr',
         webScraperFirecrawl: 'Extracteur web : Firecrawl',
@@ -2536,6 +2542,7 @@ export const fr: TranslationDictionary = {
     presenceBannedNow: 'Bannis actuellement',
     presenceActiveNow: 'Actif maintenant',
     viewUserDetails: 'Voir les détails',
+    userMoreActions: 'Autres actions pour {username}',
     userDetailTitle: 'Détails de l’utilisateur',
     userDetailDescription: 'Informations du compte. Visibles uniquement par les administrateurs.',
     detailName: 'Nom',
@@ -3881,7 +3888,7 @@ export const fr: TranslationDictionary = {
       statuses: {
         RUNNING: 'En cours',
         COMPLETED: 'Terminée',
-        FAILED: 'Échouée',
+        FAILED: 'Échec',
       },
     },
     evidence: {
@@ -4344,6 +4351,7 @@ export const fr: TranslationDictionary = {
       open_in_gmail: 'Ouvrir dans Gmail',
       unread: 'Non lu',
       attachments: 'Pièces jointes ({count})',
+      downloadFailed: 'Le téléchargement a échoué. Réessayez.',
       download: 'Télécharger {name}',
       htmlIframeTitle: 'Corps de l’e-mail',
       toggleHtml: 'Basculer HTML',

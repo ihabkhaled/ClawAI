@@ -54,6 +54,23 @@ export class ChainRepository {
     return this.prisma.workspaceChainRun.update({ where: { id }, data });
   }
 
+  // Heartbeat of a running chain; a row that is no longer RUNNING is left alone.
+  async touchRunningRun(id: string): Promise<void> {
+    await this.prisma.workspaceChainRun.updateMany({
+      where: { id, status: 'RUNNING' },
+      data: { updatedAt: new Date() },
+    });
+  }
+
+  // Compare-and-set FAILED -> RUNNING. False when another resume already took the run.
+  async claimFailedRunForResume(id: string): Promise<boolean> {
+    const result = await this.prisma.workspaceChainRun.updateMany({
+      where: { id, status: 'FAILED' },
+      data: { status: 'RUNNING', error: null, finishedAt: null, wasResumed: true },
+    });
+    return result.count === 1;
+  }
+
   async findRunWithSteps(
     id: string,
   ): Promise<(WorkspaceChainRun & { steps: WorkspaceChainRunStep[] }) | null> {
@@ -86,18 +103,15 @@ export class ChainRepository {
   }
 
   /**
-   * Sweeps WorkspaceChainRun rows stuck in status=RUNNING longer than
-   * olderThan and marks them FAILED. Mirrors
-   * WorkspaceConnectorRepository.markOrphanedRunsAsFailed — without this,
-   * a process crash mid-chain leaves an orphan row RUNNING forever, since
-   * ChainExecutorManager.run() executes the whole chain synchronously in
-   * one process with no separate heartbeat/lease to detect a dead worker.
+   * Marks FAILED the RUNNING runs whose last heartbeat (updatedAt, see
+   * touchRunningRun) is older than silentSince: the process that ran them is
+   * gone. startedAt is not used, because a long or resumed run is old and alive.
    */
-  async markOrphanedRunsAsFailed(olderThan: Date, reason: string): Promise<number> {
+  async markOrphanedRunsAsFailed(silentSince: Date, reason: string): Promise<number> {
     const result = await this.prisma.workspaceChainRun.updateMany({
       where: {
         status: 'RUNNING',
-        startedAt: { lt: olderThan },
+        updatedAt: { lt: silentSince },
       },
       data: {
         status: 'FAILED',

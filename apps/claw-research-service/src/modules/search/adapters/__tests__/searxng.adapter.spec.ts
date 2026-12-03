@@ -1,7 +1,8 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { SearchProviderKind } from '../../../../common/enums/search-provider-kind.enum';
 import { SearxngAdapter } from '../searxng.adapter';
 import { runSearchAdapterContract } from './search-adapter-contract';
+import { jsonReply } from './support/provider-reply';
 
 global.fetch = vi.fn();
 
@@ -21,16 +22,15 @@ describe('SearxngAdapter', () => {
   });
 
   it('search normalizes SearXNG results', async () => {
-    (global.fetch as Mock).mockResolvedValue({
-      ok: true,
-      json: async () => ({
+    (global.fetch as Mock).mockResolvedValue(
+      jsonReply({
         query: 'q',
         results: [
           { title: 'A', url: 'https://x.com/a', content: 'sa' },
           { title: 'B', url: 'https://x.com/b', content: 'sb' },
         ],
       }),
-    });
+    );
     const response = await adapter.search({ query: 'q', maxResults: 5 }, context);
     expect(response.results[0]?.providerKind).toBe(SearchProviderKind.SEARXNG);
   });

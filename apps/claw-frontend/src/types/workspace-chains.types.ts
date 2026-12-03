@@ -72,6 +72,13 @@ export type WorkspaceChainRun = {
   updatedAt: string;
 };
 
+// What the follow-a-running-run poll decides from (a slice of the query state).
+export type ChainRunPollState = {
+  data: WorkspaceChainRun[] | undefined;
+  dataUpdateCount: number;
+  errorUpdateCount: number;
+};
+
 export type InstantiateChainTemplateRequest = {
   name: string;
   connectorSelections: Record<string, string>;

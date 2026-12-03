@@ -8,6 +8,11 @@ export const SECONDS_PER_MINUTE = 60;
 export const SECONDS_PER_HOUR = 60 * SECONDS_PER_MINUTE;
 export const SECONDS_PER_DAY = 24 * SECONDS_PER_HOUR;
 export const TOKEN_TYPE = 'Bearer' as const;
+/**
+ * The longest a revocation or password-change marker write is waited for. The client queues for
+ * ever while Redis is down (`maxRetriesPerRequest: null`), and no request may wait with it.
+ */
+export const REVOCATION_WRITE_TIMEOUT_MS = 2_000;
 
 /**
  * A refresh token used this recently may be presented again and gets a sibling

@@ -40,7 +40,8 @@ export class UserDeletionOutboxPublisher {
     for (const event of events) {
       if (!event.userId) continue;
       try {
-        await this.rabbit.publish(EventPattern.USER_DELETED, {
+        // Confirmed: the row forgets the user id once marked, so a dropped publish is final.
+        await this.rabbit.publishConfirmed(EventPattern.USER_DELETED, {
           eventId: event.eventId,
           userId: event.userId,
           deletedAt: event.deletedAt.toISOString(),

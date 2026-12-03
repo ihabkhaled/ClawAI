@@ -38,9 +38,10 @@ disabled.
 | `VAPID_PRIVATE_KEY`      | Web Push             | —                     | VAPID private key; a secret, never log or expose                                                                           |
 | `VAPID_SUBJECT`          | Web Push             | —                     | `mailto:` or `https:` contact the push service may use                                                                     |
 
-`CONTACT_EMAIL_TO`, `CONTACT_RATE_LIMIT_MAX`, and
-`CONTACT_RATE_LIMIT_WINDOW_MS` are contact-form-only. Invoice delivery uses the
-recipient frozen from the authenticated checkout and never accepts a webhook
+`CONTACT_RATE_LIMIT_MAX` and `CONTACT_RATE_LIMIT_WINDOW_MS` are contact-form-only.
+`CONTACT_EMAIL_TO` is the operator mailbox: the contact form, the deployment notice
+and health-service's virus-scanner alert (ADR-268) send to it. Invoice delivery uses
+the recipient frozen from the authenticated checkout and never accepts a webhook
 recipient.
 
 ---

@@ -16,7 +16,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { ROUTING_MODE_LABELS } from '@/constants';
+import { ROUTING_MODE_LABEL_KEYS } from '@/constants';
 import type { RoutingMode } from '@/enums';
 import { usePolicyFormState } from '@/hooks/routing/use-policy-form-state';
 import { useTranslation } from '@/lib/i18n';
@@ -85,7 +85,7 @@ export function PolicyForm({ open, onOpenChange, onSubmit, isPending, policy }: 
               <SelectContent>
                 {routingModeOptions.map((mode) => (
                   <SelectItem key={mode} value={mode}>
-                    {ROUTING_MODE_LABELS[mode]}
+                    {t(ROUTING_MODE_LABEL_KEYS[mode])}
                   </SelectItem>
                 ))}
               </SelectContent>

@@ -249,9 +249,6 @@
     "apps/claw-auth-service/src/modules/quota/constants/quota.constants.ts": {
       "unicorn/prefer-ternary": 2
     },
-    "apps/claw-auth-service/src/modules/quota/controllers/quota-internal.controller.ts": {
-      "unicorn/prefer-ternary": 1
-    },
     "apps/claw-auth-service/src/modules/quota/services/__tests__/feature-policy.service.spec.ts": {
       "sort-imports": 1
     },
@@ -624,9 +621,6 @@
     "apps/claw-file-service/src/app/pipes/zod-validation.pipe.ts": {
       "security/detect-object-injection": 1
     },
-    "apps/claw-file-service/src/common/utilities/__tests__/__fixtures__/archive-fixtures.ts": {
-      "security/detect-non-literal-fs-filename": 1
-    },
     "apps/claw-file-service/src/common/utilities/archive-format.utility.ts": {
       "security/detect-non-literal-fs-filename": 1,
       "security/detect-object-injection": 1
@@ -635,21 +629,12 @@
       "security/detect-non-literal-fs-filename": 2,
       "security/detect-object-injection": 1
     },
-    "apps/claw-file-service/src/common/utilities/seven-zip-extraction.utility.ts": {
-      "security/detect-non-literal-fs-filename": 3
-    },
     "apps/claw-file-service/src/common/utilities/seven-zip.utility.ts": {
       "security/detect-non-literal-fs-filename": 1,
       "security/detect-object-injection": 2
     },
-    "apps/claw-file-service/src/common/utilities/zip-extraction.utility.ts": {
-      "security/detect-non-literal-fs-filename": 1
-    },
     "apps/claw-file-service/src/modules/files/repositories/__tests__/file-chunks.repository.spec.ts": {
       "sort-imports": 1
-    },
-    "apps/claw-file-service/src/modules/files/services/archive-entries.service.ts": {
-      "@typescript-eslint/prefer-optional-chain": 1
     },
     "apps/claw-frontend/src/app/__tests__/color-contrast-tokens.test.ts": {
       "security/detect-non-literal-regexp": 2
@@ -677,9 +662,6 @@
     },
     "apps/claw-frontend/src/hooks/chat/use-parallel-compare-page.ts": {
       "react-hooks/exhaustive-deps": 1
-    },
-    "apps/claw-frontend/src/lib/http-client.ts": {
-      "security/detect-possible-timing-attacks": 1
     },
     "apps/claw-health-service/src/main.ts": {
       "security/detect-non-literal-fs-filename": 2
@@ -763,9 +745,6 @@
     "apps/claw-memory-service/src/app/pipes/zod-validation.pipe.ts": {
       "security/detect-object-injection": 1
     },
-    "apps/claw-memory-service/src/common/constants/memory-sensitivity.constants.ts": {
-      "security/detect-unsafe-regex": 1
-    },
     "apps/claw-memory-service/src/common/utilities/constant-time-equal.utility.ts": {
       "unicorn/prefer-ternary": 1
     },
@@ -794,16 +773,8 @@
     "apps/claw-memory-service/src/modules/memory-suggestions/repositories/memory-suggestion.repository.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-memory-service/src/modules/memory-suggestions/services/memory-suggestion.service.ts": {
-      "complexity": 1,
-      "max-lines-per-function": 1
-    },
     "apps/claw-memory-service/src/modules/memory/__tests__/memory.service.spec.ts": {
       "@typescript-eslint/prefer-nullish-coalescing": 1
-    },
-    "apps/claw-memory-service/src/modules/memory/services/memory.service.ts": {
-      "complexity": 2,
-      "max-lines-per-function": 2
     },
     "apps/claw-ollama-service/src/app/config/app.config.ts": {
       "@typescript-eslint/prefer-nullish-coalescing": 1
@@ -1121,12 +1092,6 @@
     "apps/claw-research-service/src/modules/research/managers/site-audit.manager.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-research-service/src/modules/search/adapters/__tests__/searxng.adapter.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-research-service/src/modules/search/adapters/__tests__/tavily.adapter.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-research-service/src/modules/search/services/__tests__/search-provider-bootstrap.service.spec.ts": {
       "sort-imports": 1
     },
@@ -1427,14 +1392,6 @@
     "apps/claw-workspace-service/src/modules/chains/managers/__tests__/chain-orphan-run-recovery.manager.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-workspace-service/src/modules/chains/managers/chain-executor.manager.ts": {
-      "@typescript-eslint/prefer-optional-chain": 4,
-      "max-lines-per-function": 1,
-      "security/detect-object-injection": 2
-    },
-    "apps/claw-workspace-service/src/modules/chains/managers/chain-orphan-run-recovery.manager.ts": {
-      "unicorn/prefer-ternary": 1
-    },
     "apps/claw-workspace-service/src/modules/chains/services/__tests__/chain-template.service.spec.ts": {
       "sort-imports": 1
     },
@@ -1448,9 +1405,6 @@
     "apps/claw-workspace-service/src/modules/chains/services/chain.service.ts": {
       "@typescript-eslint/prefer-optional-chain": 1,
       "complexity": 1
-    },
-    "apps/claw-workspace-service/src/modules/chains/utilities/chain-error-classifier.utility.ts": {
-      "unicorn/prefer-ternary": 1
     },
     "apps/claw-workspace-service/src/modules/chains/utilities/chain-placeholder-resolver.utility.ts": {
       "security/detect-object-injection": 3,
@@ -1593,9 +1547,6 @@
     },
     "apps/claw-workspace-service/src/modules/workspace/utilities/oauth-error.utility.ts": {
       "unicorn/prefer-ternary": 1
-    },
-    "packages/shared-auth/src/decorators.ts": {
-      "sort-imports": 2
     },
     "packages/shared-auth/src/roles.guard.ts": {
       "sort-imports": 1,

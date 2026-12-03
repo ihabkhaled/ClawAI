@@ -36,7 +36,7 @@ export function ArchiveAttachmentCard({
           className="truncate-fixed min-w-0 flex-1 text-sm font-medium"
           title={listing.filename}
         >
-          {listing.filename}
+          <bdi>{listing.filename}</bdi>
         </span>
         <span className="text-muted-foreground shrink-0 text-xs">
           {t('files.archive.fileCount', { count })}

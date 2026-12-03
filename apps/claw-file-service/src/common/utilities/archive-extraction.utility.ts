@@ -23,8 +23,7 @@ const logger = new Logger('ArchiveExtraction');
  * through 7-Zip (WASM). Both apply the rules in archive-policy.utility.ts and
  * return the same result shape, so ZipExpansionManager does not know which ran.
  *
- * `options.password` is accepted for batch A3 and reaches the 7-Zip engine
- * only; an encrypted ZIP entry is still reported, not decrypted.
+ * `options.password` (batch A3) decrypts encrypted entries in either engine. It is an argument only.
  */
 export async function validateAndExtractArchive(
   archivePath: string,
@@ -45,6 +44,6 @@ export async function validateAndExtractArchive(
     );
   }
   return format === ArchiveFormat.ZIP
-    ? validateAndExtractZip(archivePath, destDir, thresholds, context)
+    ? validateAndExtractZip(archivePath, destDir, thresholds, context, options.password)
     : extractWithSevenZip(archivePath, format, destDir, thresholds, context, options);
 }

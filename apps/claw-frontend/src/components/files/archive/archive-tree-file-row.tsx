@@ -43,10 +43,10 @@ export function ArchiveTreeFileRow({
       )}
       <label
         htmlFor={canSelect ? inputId : undefined}
-        className="min-w-0 flex-1 basis-28 truncate text-sm"
+        className="truncate-fixed min-w-0 flex-1 basis-28 text-sm"
         title={entry.archivePath}
       >
-        {node.name}
+        <bdi>{node.name}</bdi>
       </label>
       <span className="text-muted-foreground touch:text-xs shrink-0 text-[11px] tabular-nums">
         {formatFileSize(entry.sizeBytes)}

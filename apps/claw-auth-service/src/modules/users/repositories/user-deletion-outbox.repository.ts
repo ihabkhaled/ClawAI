@@ -8,8 +8,13 @@ import { USER_DELETION_OUTBOX_BATCH_SIZE } from '../constants/user-deletion-outb
 export class UserDeletionOutboxRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async deleteAccount(userId: string, deletedAt = new Date()): Promise<void> {
-    await this.prisma.$transaction(async (transaction) => {
+  /** Returns the ids of the sessions that were open, for the revocation cache. */
+  async deleteAccount(userId: string, deletedAt = new Date()): Promise<string[]> {
+    return this.prisma.$transaction(async (transaction) => {
+      const open = await transaction.session.findMany({
+        where: { userId, revokedAt: null },
+        select: { id: true },
+      });
       await transaction.session.updateMany({
         where: { userId, revokedAt: null },
         data: { revokedAt: deletedAt },
@@ -23,6 +28,7 @@ export class UserDeletionOutboxRepository {
           deletedAt,
         },
       });
+      return open.map((session) => session.id);
     });
   }
 

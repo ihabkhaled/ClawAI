@@ -50,7 +50,19 @@ The retrieval endpoint `POST /internal/memories/retrieve` is the canonical entry
 - `MemorySensitivityManager.classify(content)` runs on EVERY new memory before persistence (manual create and auto-extract).
 - Hits for `aws_access_key`, `aws_secret_key`, `private_key_block`, `jwt`, `ssn_us`, `credit_card`, `google_api_key`, `github_token`, `openai_key` → verdict `REDACTED`, content is masked to `XX*****YYYY` before write.
 - Masking is `maskSecrets()` (`common/utilities/mask-secrets.utility.ts`): whole text, length-preserving, only the matched span starred. It NEVER returns a preview — the old `redact()` returned `slice(0, 256)` and that stub was stored as the memory (ADR-127, rules/57). `aws_secret_key` and `credit_card` carry an `accept` check (mixed case + digit; Luhn) because the bare regex matches URL paths and order numbers.
-- Updates re-run the classifier when content changes; retrieval re-masks REDACTED rows and returns them — never `content: null`.
+- **The server's verdict is a floor (2026-12-03).** A client value can only RAISE a label (`strictestSensitivity`), and no
+  client field switches masking off: `sensitivity: "NORMAL"` and `source: "IMPORTED"` used to store a secret in the clear.
+  Create, update and suggestion approval (its `editedContent` too, so bulk approve as well) all classify the text being
+  stored. An update that sends `content` or `sensitivity` classifies the resulting text (also unchanged text, so an old
+  clear-text row is masked when saved again) and never lowers the stored label; an update with neither changes neither. There
+  is no way to lower a label: delete the memory and create it again. Spec: `memory-sensitivity-floor.spec.ts`.
+- **A private key is masked as a whole block (2026-12-03).** `findPrivateKeySpans` (`common/utilities/private-key-span.utility.ts`,
+  shapes in `private-key-shape.constants.ts`) takes BEGIN through END (PEM, encrypted, OpenSSH, PGP); with no END line it takes
+  the key material that follows and stops at the first ordinary word. Two armor lines with no 32-character base64 run between
+  them are prose naming them: only the BEGIN line is masked. It runs FIRST in the pattern list, so no later pattern stars part
+  of a body and hides the rest. Only the old BEGIN line used to be masked. Not covered: an END line whose BEGIN was cut off.
+  Spec: `common/utilities/__tests__/private-key-mask.spec.ts` (also times 250,000-character hostile inputs).
+- Retrieval re-masks REDACTED rows and returns them — never `content: null`.
 - Limits: `MEMORY_CONTENT_MAX_CHARS` / `CONTEXT_PACK_ITEM_CONTENT_MAX_CHARS` = 250,000; JSON body limit `MEMORY_SERVICE_BODY_LIMIT` = 4 MB in `main.ts`. Frontend mirrors them in `@/constants`.
 - Chat reads packs ONLY via `POST /internal/context-packs/for-chat` (ServiceTokenGuard; `userId` in every WHERE branch; attached ids + USER-scope + THREAD-scope for the thread).
 - Soft hints (`password`, `salary`, `medical`, …) → verdict `SENSITIVE` with confidence < 1.

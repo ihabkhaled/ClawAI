@@ -27,6 +27,7 @@ export type FakePaygAccessControl = {
   releaseCredit: Mock;
   meterOrchestrationCall: Mock;
   recordUsage: Mock;
+  recordUnbilledThinking: Mock;
   recordFeatureUsage: Mock;
   reserveFeature: Mock;
   settleFeature: Mock;
@@ -106,6 +107,7 @@ export function createFakePaygAccessControl(
     releaseCredit,
     meterOrchestrationCall,
     recordUsage: vi.fn(),
+    recordUnbilledThinking: vi.fn(async () => {}),
     recordFeatureUsage: vi.fn(async () => {}),
     reserveFeature: vi.fn(async () =>
       options.fileLimit === undefined

@@ -21,7 +21,10 @@ import {
 import { type File } from '../../../generated/prisma';
 import { AppConfig } from '../../../app/config/app.config';
 import { FilesRepository } from '../repositories/files.repository';
-import { STALE_PROCESSING_TIMEOUT_MS } from '../constants/file-processing.constants';
+import {
+  EXTRACTION_INTERRUPTED_MESSAGE,
+  STALE_PROCESSING_TIMEOUT_MS,
+} from '../constants/file-processing.constants';
 import { type RemovableFile } from '../types/file-removal.types';
 import { FileRemovalManager } from './file-removal.manager';
 
@@ -57,7 +60,7 @@ export class FileRetentionSweeperManager {
       for (const file of stranded) {
         await this.filesRepository.saveExtractionResult(file.id, {
           extractedText: null,
-          extractionError: 'Extraction did not finish before the service restarted',
+          extractionError: EXTRACTION_INTERRUPTED_MESSAGE,
           status: 'FAILED',
         });
       }

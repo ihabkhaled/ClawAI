@@ -182,3 +182,31 @@ describe('useArchivePasswordPrompt', () => {
     errorSpy.mockRestore();
   });
 });
+
+describe('useArchivePasswordPrompt refusals by code', () => {
+  it.each([
+    ['ARCHIVE_WRONG_PASSWORD', 400, ArchivePasswordPromptStatus.WrongPassword],
+    ['ARCHIVE_STAGING_FAILED', 503, ArchivePasswordPromptStatus.StagingFailed],
+    ['ZIP_EXPANSION_FAILED', 400, ArchivePasswordPromptStatus.Error],
+  ])('reads %s (%i) as %s and clears the password', async (code, status, expected) => {
+    mockSubmitArchivePassword.mockRejectedValueOnce(
+      new ApiClientError({ message: 'server text', status, code }),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result } = renderHook(() => useArchivePasswordPrompt('file-1'), {
+      wrapper: wrapper(client),
+    });
+
+    act(() => {
+      result.current.open();
+      result.current.setPassword(SECRET);
+    });
+    act(() => {
+      result.current.submit();
+    });
+
+    await waitFor(() => expect(result.current.status).toBe(expected));
+    expect(result.current.password).toBe('');
+    expect(result.current.isOpen).toBe(true);
+  });
+});

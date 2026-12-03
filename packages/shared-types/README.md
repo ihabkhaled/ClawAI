@@ -96,3 +96,6 @@ as on when absent. A saved policy that holds it is refused by an older image, so
 - 2026-12-03: `HighlightErrorCode.HIGHLIGHT_UPLOAD_SPACE_LIMIT` and the optional policy key `maxOpenUploadBytesPerUser`
   (bytes of one user's open or waiting uploads, default 4 GiB). Additive: an older reader ignores the code, and an older
   live-service refuses a policy that names the key, so set a value only after the release settled.
+
+- 2026-12-03: `UserAccessTokenPayload.mustChangePassword` (optional, present only while true) lets every service refuse an
+  account that still has to change its password (ADR-265). Additive: an older reader ignores it.

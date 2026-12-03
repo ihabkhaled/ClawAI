@@ -53,6 +53,23 @@ describe('useChangePassword', () => {
     expect(useAuthStore.getState().user?.mustChangePassword).toBe(false);
   });
 
+  // Nothing but the profile was read while flagged: the plan and the notifications are read now, so
+  // the sidebar is right without a reload.
+  it('marks every query stale, not only the profile', async () => {
+    queryClient.setQueryData(queryKeys.myEntitlements.all, {});
+    queryClient.setQueryData(queryKeys.notifications.unread(), {});
+    const { result } = renderHook(() => useChangePassword(), { wrapper });
+
+    act(() => {
+      result.current.changePassword({ currentPassword: 'old', newPassword: 'NewPass123!' });
+    });
+
+    await waitFor(() => {
+      expect(queryClient.getQueryState(queryKeys.myEntitlements.all)?.isInvalidated).toBe(true);
+    });
+    expect(queryClient.getQueryState(queryKeys.notifications.unread())?.isInvalidated).toBe(true);
+  });
+
   // Without a translator the refusal is shown in the server's English.
   it('hands the toast a translator when the server refuses', async () => {
     const refusal = new Error('New password cannot be the same as the current password');

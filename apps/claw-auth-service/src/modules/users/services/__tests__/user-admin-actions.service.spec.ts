@@ -58,6 +58,7 @@ describe('UserAdminActionsService', () => {
     revokeSessionsReturningIds: Mock;
   };
   let revoke: Mock;
+  let requirePasswordChange: Mock;
   let publish: Mock;
   let markForLifetimeBan: Mock;
   let liftDevices: Mock;
@@ -86,6 +87,7 @@ describe('UserAdminActionsService', () => {
       revokeSessionsReturningIds: vi.fn().mockResolvedValue(['s1', 's2']),
     };
     revoke = vi.fn().mockResolvedValue(undefined);
+    requirePasswordChange = vi.fn().mockResolvedValue(undefined);
     publish = vi.fn().mockResolvedValue(undefined);
     markForLifetimeBan = vi.fn().mockResolvedValue(2);
     liftDevices = vi.fn().mockResolvedValue(2);
@@ -104,7 +106,7 @@ describe('UserAdminActionsService', () => {
     service = new UserAdminActionsService(
       repo as unknown as UsersRepository,
       usersService,
-      { revoke } as unknown as SessionRevocationCacheService,
+      { revoke, requirePasswordChange } as unknown as SessionRevocationCacheService,
       rabbit as never,
       { markForLifetimeBan, liftForUser: liftDevices } as unknown as BannedDeviceService,
       { liftForUser: liftSuspension } as unknown as AbuseSuspensionService,
@@ -238,6 +240,7 @@ describe('UserAdminActionsService', () => {
         mustChangePassword: true,
       });
       expect(revoke).toHaveBeenCalledWith(['s1', 's2']);
+      expect(requirePasswordChange).toHaveBeenCalledWith(['user-1']);
       expect(publish).toHaveBeenCalledWith(
         EventPattern.USER_TEMPORARY_PASSWORD_ISSUED,
         expect.objectContaining({ userId: 'user-1', issuedBy: ADMIN }),

@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 
-import { ARCHIVE_PASSWORD_ATTEMPTS_EXCEEDED_CODE } from '@/constants/archive.constants';
+import { ARCHIVE_PASSWORD_STATUS_BY_ERROR_CODE } from '@/constants/archive.constants';
 import { ArchivePasswordPromptStatus } from '@/enums/archive-password-prompt-status.enum';
 import { ArchiveRejectionReason } from '@/enums/archive-rejection-reason.enum';
 import { filesRepository } from '@/repositories/files/files.repository';
@@ -48,9 +48,8 @@ export function useArchivePasswordPrompt(fileId: string): UseArchivePasswordProm
     onError: (error: ApiClientError) => {
       setPassword('');
       setStatus(
-        error.code === ARCHIVE_PASSWORD_ATTEMPTS_EXCEEDED_CODE
-          ? ArchivePasswordPromptStatus.AttemptsExceeded
-          : ArchivePasswordPromptStatus.Error,
+        ARCHIVE_PASSWORD_STATUS_BY_ERROR_CODE.get(error.code ?? '') ??
+          ArchivePasswordPromptStatus.Error,
       );
     },
   });

@@ -162,6 +162,10 @@ Mechanical, multi-step automation runs against connectors, driven by a step DSL.
 3. Frontend: `apps/claw-frontend/src/app/(portal)/workspace/automations/` — the Automations page
    (Phase 08) is the only UI surface for chains; there is no separate "workflow" concept to keep in
    sync with it.
+4. A run is never tied to its request (2026-12-03): `run`/`resume` wait `CHAIN_RUN_RESPONSE_WAIT_MS`
+   (20 s) and then answer `RUNNING`. Do not make them await the whole chain again, and do not raise
+   timeouts instead. The orphan sweep judges the heartbeat (`updatedAt`), never `startedAt`. A resume
+   claims the run with `claimFailedRunForResume` before any write.
 
 ## Webhooks & Event Fabric (Phases 03, 14)
 

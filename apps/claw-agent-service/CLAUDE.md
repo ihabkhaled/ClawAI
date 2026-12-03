@@ -84,6 +84,21 @@ rate window, never reads the body into the prompt, and answers one 401 for every
   platform admins included — get 404; only an OWNER grants OWNER; re-adding a member is 409.
   A new org endpoint that skips this is REQ-SEC-001 again. See `context/permission-map.md`.
 
+## Pending password change (ADR-265, 2026-12-03)
+
+Device, legacy session-key and runner guards call `assertNoPendingPasswordChange(userId)` (403
+`PASSWORD_CHANGE_REQUIRED`). `CompatAgentGuard` rethrows it: turned into 401, a device would pair again for nothing.
+A new guard here that admits a credential does the same.
+
+## Credentials stay here and end with the account (ADR-269, 2026-12-03)
+
+- A device access token (desktop or mobile) is signed with its own key derived from `JWT_SECRET`, never `JWT_SECRET`:
+  sibling services check only the signature. A new token class gets its own context string.
+- A banned, suspended, deactivated or deleted account loses devices, refresh tokens, sessions and runner tokens
+  (`AccountStandingService`, at refresh and every 60 s). A new long-lived credential table is added to
+  `AccountCredentialRepository` in the same change.
+- auth-service's answer unknown: refresh is 503, the sweep revokes nothing. Never read unknown as allowed or blocked.
+
 ## Phase B — Policy Engine
 
 - AccessPolicy table with PolicyKind (ALLOW, DENY, AUTO_APPROVE) + RiskLabel (LOW, MEDIUM,

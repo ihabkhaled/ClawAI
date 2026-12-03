@@ -47,6 +47,9 @@ export interface WorkerContext {
   startedAt: Date;
 }
 
+/** What ending a run needs of it: no source, so a run no worker was built for can end too. */
+export type RunEndContext = Pick<WorkerContext, 'lease' | 'streamId' | 'startedAt'>;
+
 export interface TranscriptLine {
   /** LiveTranscriptSegment.id (the translation cache target). */
   id: string;

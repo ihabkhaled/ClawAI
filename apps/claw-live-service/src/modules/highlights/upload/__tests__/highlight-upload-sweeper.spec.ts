@@ -116,6 +116,23 @@ describe('the sweeper', () => {
     expect(repository.rows.get(id)?.status).toBe(HighlightUploadStatus.UPLOADING);
   });
 
+  it('drops an upload still receiving a day after it began, however recent its last chunk', async () => {
+    const trickled = await row('a', HighlightUploadStatus.UPLOADING);
+    const young = await row('b', HighlightUploadStatus.UPLOADING);
+    const checking = await row('c', HighlightUploadStatus.VALIDATING);
+    for (const [id, age] of [
+      [trickled, 25 * HOUR],
+      [young, 23 * HOUR],
+      [checking, 25 * HOUR],
+    ] as const) {
+      const stored = repository.rows.get(id);
+      if (stored) stored.createdAt = new Date(Date.now() - age);
+    }
+    await sweeper().tick();
+    expect((await folders()).sort()).toEqual([young, checking].sort());
+    expect(repository.rows.get(trickled)?.status).toBe(HighlightUploadStatus.EXPIRED);
+  });
+
   it('keeps a checked file a waiting job will read, then releases it once the job copied it', async () => {
     const id = await row('a', HighlightUploadStatus.READY, 3 * HOUR);
     repository.jobs.set(id, { id: 'j1', isEnded: false, hasSourceAsset: false });

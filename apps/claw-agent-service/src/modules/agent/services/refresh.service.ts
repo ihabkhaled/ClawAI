@@ -8,6 +8,7 @@ import { RefreshTokenStatus } from '../../../common/enums/refresh-token-status.e
 import { parseDeviceTokenClass, parseScopesCsv } from '../../../common/utilities/device.utility';
 import { DeviceRepository } from '../repositories/device.repository';
 import { RefreshTokenRepository } from '../repositories/refresh-token.repository';
+import { AccountStandingService } from './account-standing.service';
 import { RevocationCacheService } from './revocation-cache.service';
 import { TokenService } from './token.service';
 import type { Device, RefreshToken } from '../../../generated/prisma';
@@ -23,6 +24,7 @@ export class RefreshService {
     private readonly tokenService: TokenService,
     private readonly revocationCache: RevocationCacheService,
     private readonly rabbitMQ: RabbitMQService,
+    private readonly accounts: AccountStandingService,
   ) {}
 
   async refresh(presentedToken: string, ip: string | null): Promise<IssuedTokenPair> {
@@ -31,6 +33,8 @@ export class RefreshService {
     if (stored.status === RefreshTokenStatus.REVOKED) {
       throw this.unauthorized('agent.device.revoked', 'device_revoked');
     }
+    // Before anything is spent: a blocked account gets nothing, an unknown one retries (ADR-269).
+    await this.accounts.assertAllowed(device.userId);
     return stored.status === RefreshTokenStatus.USED
       ? this.handleReuse(
           stored.id,

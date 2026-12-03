@@ -41,7 +41,9 @@ export function useChangePassword(onSuccess?: () => void) {
       if (stored !== null && stored !== undefined) {
         useAuthStore.getState().setUser({ ...stored, mustChangePassword: false });
       }
-      void queryClient.invalidateQueries({ queryKey: queryKeys.auth.me });
+      // Everything, not only the profile: while flagged the plan, the notifications and the platform
+      // switches were not read, and what was refused is stale. The sidebar is right without a reload.
+      void queryClient.invalidateQueries();
       showToast.success({ title: t('settings.passwordChanged') });
       onSuccess?.();
     },

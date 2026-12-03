@@ -399,3 +399,8 @@ in production) while ollama.com reports `vision` for it. Now `ollama.adapter.ts`
   definition's "Supports vision" box is a provider-wide default used only when its list reports no modality, so
   ticking it marks every listed model as seeing.
 - `supportsTools` is still the family list (`ollama-tool-heuristics.constants.ts`); it was not changed.
+
+## Forced password change (ADR-265)
+
+- A caller who still has to change their password gets 403 `PASSWORD_CHANGE_REQUIRED`. The global
+  exception filter keeps that code (`pickPasswordChangeRefusalCode`); do not drop it when editing the filter.

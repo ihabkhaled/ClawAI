@@ -4,6 +4,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { assertNoPendingPasswordChange } from '@claw/shared-auth';
 import { RunnerCredentialRepository } from '../../modules/agent/repositories/runner-credential.repository';
 import { hashRunnerToken, looksLikeRunnerToken } from '../utilities/runner-token.utility';
 import type { AgentRequest } from '../types/auth.types';
@@ -26,6 +27,7 @@ export class RunnerTokenGuard implements CanActivate {
     if (!looksLikeRunnerToken(token)) throw this.refused();
     const identity = await this.credentials.findActiveByHash(hashRunnerToken(token));
     if (identity === null) throw this.refused();
+    await assertNoPendingPasswordChange(identity.userId);
     request.agentSession = { sessionId: identity.sessionId, userId: identity.userId };
     return true;
   }

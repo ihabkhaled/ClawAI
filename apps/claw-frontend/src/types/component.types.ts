@@ -642,6 +642,32 @@ export type UserTableProps = {
   security: UserSecurityHandlers;
 };
 
+export type UserRowActionsProps = {
+  user: AdminUser;
+  actor: AdminUserActor | null;
+  pendingId: string | null;
+  canViewUsage: boolean;
+  canViewSubscription: boolean;
+  isRoleChangePending: boolean;
+  isDeactivatePending: boolean;
+  isReactivatePending: boolean;
+  isActivatePending: boolean;
+  isUpdateUserPending: boolean;
+  isTemporaryPasswordPending: boolean;
+  isUnbanPending: boolean;
+  onViewDetails: (user: AdminUser) => void;
+  onViewUsage: (user: AdminUser) => void;
+  onViewSubscription: (user: AdminUser) => void;
+  onEdit: (user: AdminUser) => void;
+  onTemporaryPassword: (userId: string) => void;
+  onActivate: (userId: string) => void;
+  onReactivate: (userId: string) => void;
+  onDeactivate: (userId: string) => void;
+  onBan: (user: AdminUser) => void;
+  onUnban: (userId: string) => void;
+  t: TranslateFunction;
+};
+
 export type RoleSelectProps = {
   id: string;
   label: string;

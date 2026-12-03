@@ -7,9 +7,10 @@ import {
 } from '../../../common/constants/search.constants';
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { sha1Short } from '../../../common/utilities/hash.utility';
+import { searxngReplySchema, searxngRowSchema } from '../schemas/provider-reply.schema';
+import { readProviderRows } from '../utilities/provider-reply.utility';
 import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
 import type { SearchAdapter } from './search-adapter.interface';
-import type { SearxngResponse } from '../types/searxng.types';
 import type {
   ProviderHealthResult,
   SearchAdapterContext,
@@ -65,18 +66,18 @@ export class SearxngAdapter implements SearchAdapter {
     if (!response.ok) {
       throw new Error(`SearXNG search failed: HTTP ${response.status}`);
     }
-    const data = (await response.json()) as SearxngResponse;
-    const items = data.results.slice(0, request.maxResults);
+    const rows = await readProviderRows('SearXNG', response, searxngReplySchema, searxngRowSchema);
+    const items = rows.slice(0, request.maxResults);
     const results: SearchResult[] = items.map((item, index) => ({
       id: sha1Short(item.url),
-      title: item.title,
+      title: item.title ?? item.url,
       url: item.url,
       snippet: item.content ?? null,
       publishedAt: item.publishedDate ?? null,
       freshness: null,
       score: item.score ?? 1 - index / Math.max(1, request.maxResults),
       providerKind: SearchProviderKind.SEARXNG,
-      raw: item as unknown as Record<string, unknown>,
+      raw: item,
     }));
     return { results, latencyMs: Date.now() - start };
   }

@@ -11,9 +11,10 @@ import {
 } from '../../../common/constants/search.constants';
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { sha1Short } from '../../../common/utilities/hash.utility';
+import { braveReplySchema, braveRowSchema } from '../schemas/provider-reply.schema';
+import { readProviderRows } from '../utilities/provider-reply.utility';
 import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
 import type { SearchAdapter } from './search-adapter.interface';
-import type { BraveSearchResponse } from '../types/brave.types';
 import type {
   ProviderHealthResult,
   SearchAdapterContext,
@@ -69,8 +70,8 @@ export class BraveAdapter implements SearchAdapter {
       throw new Error(`Brave search failed: HTTP ${response.status}`);
     }
 
-    const data = (await response.json()) as BraveSearchResponse;
-    const results: SearchResult[] = (data.web?.results ?? []).map((item, index) => ({
+    const rows = await readProviderRows('Brave', response, braveReplySchema, braveRowSchema);
+    const results: SearchResult[] = rows.map((item, index) => ({
       id: sha1Short(item.url),
       title: item.title ?? item.profile?.long_name ?? item.url,
       url: item.url,
@@ -79,7 +80,7 @@ export class BraveAdapter implements SearchAdapter {
       freshness: item.age ?? null,
       score: 1 - index / Math.max(1, request.maxResults),
       providerKind: SearchProviderKind.BRAVE,
-      raw: item as unknown as Record<string, unknown>,
+      raw: item,
     }));
 
     return { results, latencyMs: Date.now() - start };

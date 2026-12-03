@@ -83,3 +83,12 @@ The one table for Gemini's hidden thinking, used by chat-service (Highlight pick
 - `unreportedOutputTokens(body)`: `total_tokens - prompt_tokens - completion_tokens`, never below 0. Gemini reports
   its thinking only in the total. A provider that already counts reasoning in completion gives 0, so
   `completion + unreported` counts each billed token once.
+
+## private-key (2026-12-03)
+
+`findPrivateKeySpans(text)` returns every private key block (PEM, encrypted, OpenSSH, PGP, DSA): BEGIN line through END
+line, or, with no END line, through the key material that follows. `PRIVATE_KEY_HEADER_PATTERN` is the non-global test
+for a BEGIN line. Detection uses the pattern; anything that hides a key uses the spans, never the BEGIN line alone (that
+published key bodies in threads-service). Linear, timed on 250,000-character hostile inputs. Used by threads, chat, file
+(artifacts), workspace (handoff) and agent (risk score). memory-service still has its own copy of the span finder.
+Rebuild this package before restarting a dev service that imports it.

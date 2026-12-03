@@ -7,6 +7,12 @@ export type PublicationSafetyResult = {
 
 export type PublicationSafetyFindingKind = 'SECRET' | 'EMAIL' | 'CARD' | 'ACCOUNT' | 'SSN' | 'IBAN';
 
+/** One scanner match as `[start, end)`, before overlapping matches are merged. */
+export type SensitiveHit = {
+  kind: PublicationSafetyFindingKind;
+  range: [number, number];
+};
+
 /** A flagged value's place in the article. Never logged or returned as it is. */
 export type PublicationSensitiveSpan = {
   kind: PublicationSafetyFindingKind;

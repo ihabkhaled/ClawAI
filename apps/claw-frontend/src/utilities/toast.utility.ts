@@ -1,5 +1,6 @@
 import { toast } from '@/components/ui/use-toast';
 import type { ToastAction } from '@/components/ui/use-toast';
+import { ApiErrorCode } from '@/enums/api-error-code.enum';
 import { ToastVariant } from '@/enums/toast-variant.enum';
 import type { ApiClientError } from '@/services/shared/api-client';
 import type { ToastTitleFields, TranslateFunction } from '@/types';
@@ -69,6 +70,11 @@ function error(options: ToastOptions): void {
  * Extract a user-friendly message from an API error and show an error toast.
  */
 function apiError(err: unknown, fallbackMessage?: string, options?: ToastOptions): void {
+  // The portal is already on its way to the change page (ADR-265): every refused call would add one.
+  if ((err as { code?: unknown } | null)?.code === ApiErrorCode.PASSWORD_CHANGE_REQUIRED) {
+    return;
+  }
+
   let message = fallbackMessage ?? 'An unexpected error occurred';
 
   if (options?.translate) {

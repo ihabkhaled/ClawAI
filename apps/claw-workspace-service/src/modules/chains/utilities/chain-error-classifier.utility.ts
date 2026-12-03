@@ -18,6 +18,11 @@ import type { WorkspaceChainStepErrorClass } from '../../../generated/prisma';
  * different fix first (AUTH → reconnect; VALIDATION/PERMISSION → fix the
  * chain definition or grant; PERMANENT → resuming will just fail again).
  */
+// The message a caught value carries, as stored on a chain step.
+export function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : 'unknown adapter error';
+}
+
 export function classifyChainStepError(message: string): WorkspaceChainStepErrorClass {
   const lower = message.toLowerCase();
 

@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { type HighlightUpload, HighlightUploadStatus } from '../../../../../generated/prisma';
+import { HIGHLIGHT_UPLOAD_POOL_FULL } from '../../constants/highlight-upload.constants';
 import type {
   HighlightNewUpload,
   HighlightUploadJob,
@@ -86,12 +87,20 @@ export class FakeUploadRepository {
     input: HighlightNewUpload,
     maxOpenBytes: bigint,
     replacedIds: readonly string[],
-  ): Promise<HighlightUpload | null> {
-    const held = [...this.rows.values()]
-      .filter((row) => row.userId === input.userId && OPEN.includes(row.status as never))
-      .filter((row) => !replacedIds.includes(row.id))
-      .reduce((total, row) => total + row.sizeBytes, 0n);
-    return held + input.sizeBytes > maxOpenBytes ? Promise.resolve(null) : this.create(input);
+    poolMaxBytes: bigint | null = null,
+  ): Promise<HighlightUpload | typeof HIGHLIGHT_UPLOAD_POOL_FULL | null> {
+    const open = [...this.rows.values()]
+      .filter((row) => OPEN.includes(row.status as never))
+      .filter((row) => !replacedIds.includes(row.id));
+    const total = (rows: HighlightUpload[]): bigint =>
+      rows.reduce((sum, row) => sum + row.sizeBytes, input.sizeBytes);
+    if (total(open.filter((row) => row.userId === input.userId)) > maxOpenBytes) {
+      return Promise.resolve(null);
+    }
+    if (poolMaxBytes !== null && total(open) > poolMaxBytes) {
+      return Promise.resolve(HIGHLIGHT_UPLOAD_POOL_FULL);
+    }
+    return this.create(input);
   }
 
   untouchedSince(cutoff: Date, take: number): Promise<Array<{ id: string; received: Uint8Array }>> {
@@ -128,6 +137,15 @@ export class FakeUploadRepository {
     }
     Object.assign(row, { status: HighlightUploadStatus.EXPIRED, updatedAt: new Date() });
     return Promise.resolve(true);
+  }
+
+  uploadingStartedBefore(cutoff: Date, take: number): Promise<HighlightUpload[]> {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((row) => row.status === HighlightUploadStatus.UPLOADING && row.createdAt < cutoff)
+        .slice(0, take)
+        .map((row) => ({ ...row })),
+    );
   }
 
   countSince(userId: string, since: Date): Promise<number> {

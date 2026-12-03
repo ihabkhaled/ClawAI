@@ -208,6 +208,14 @@ Auth: `GET` requires `ADMIN` or `OPERATOR`; replay requires `ADMIN`.
 | `GET`    | `/api/v1/workspace/chain-templates`                  | List the mechanical starter-chain template library (Phase 07)                                       |
 | `POST`   | `/api/v1/workspace/chain-templates/:key/instantiate` | Instantiate a template into a saved chain                                                           |
 
+**Long runs (2026-12-03).** A chain has up to 20 sequential steps and can take minutes. `run` and `resume` wait at
+most 20 s (`CHAIN_RUN_RESPONSE_WAIT_MS`, under the browser's 30 s and nginx's timeouts), then answer with the run view
+at status `RUNNING`; execution continues in the service and every step is recorded. Read the outcome with
+`GET .../runs` (the Automations page follows it, at most 720 polls). A running chain heartbeats `updated_at` every 60 s;
+the orphan sweep fails a run only after 15 min of silence (a crash or redeploy), never for being old. `resume` claims
+the run atomically (`FAILED` to `RUNNING`), so two resumes cannot replay the same writes. Not durable: a redeploy
+stops an in-flight run, and the step it was in may already have reached the provider before a resume repeats it.
+
 Frontend: `apps/claw-frontend/src/app/(portal)/workspace/automations/` is the only UI surface for
 this API (Phase 08).
 

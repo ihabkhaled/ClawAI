@@ -2,6 +2,13 @@
 
 The shared NestJS guards. See [AGENTS.md](AGENTS.md) for the generated workspace map.
 
+## Forced password change (ADR-265, 2026-12-03)
+
+`SessionRevocationGuard` also refuses a token carrying `mustChangePassword` (403 `PASSWORD_CHANGE_REQUIRED`) unless the
+route has `@AllowDuringPasswordChange()`. It reads the header or `?token=`, as `AuthGuard` does. A guard that admits a
+credential without that claim calls `assertNoPendingPasswordChange(userId)`; an exception filter keeps the code with
+`pickPasswordChangeRefusalCode`.
+
 ## The client claim (ADR-238, 2026-11-30)
 
 `AuthGuard` copies the signed `clientSurface` claim onto the principal through `resolveClientSurface`: a missing or

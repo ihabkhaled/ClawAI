@@ -90,9 +90,9 @@ export class ChainController {
     await this.service.deleteById(user.id, id);
   }
 
-  // Run the chain synchronously and return the full run view (every
-  // step's status + output). A chain is ≤20 steps so synchronous is
-  // acceptable for v1.
+  // Starts a run and returns the run view. A short chain answers COMPLETED or
+  // FAILED; one still going after CHAIN_RUN_RESPONSE_WAIT_MS answers RUNNING
+  // and finishes on its own (read it back through GET :id/runs).
   @Post(':id/run')
   @HttpCode(HttpStatus.OK)
   async runChain(

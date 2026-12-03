@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ROUTING_MODE_LABELS } from '@/constants';
+import { ROUTING_MODE_LABEL_KEYS } from '@/constants';
 import { RoutingMode } from '@/enums';
 import { useRoutingPage } from '@/hooks/routing/use-routing-page';
 import { useTranslation } from '@/lib/i18n';
@@ -131,7 +131,7 @@ export default function RoutingPage(): React.ReactElement {
                 <SelectContent>
                   {routingModeOptions.map((mode) => (
                     <SelectItem key={mode} value={mode}>
-                      {ROUTING_MODE_LABELS[mode]}
+                      {t(ROUTING_MODE_LABEL_KEYS[mode])}
                     </SelectItem>
                   ))}
                 </SelectContent>

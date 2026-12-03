@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/select';
 import { HF_CATEGORY_OPTIONS, HF_QUALITY_TIER_OPTIONS } from '@/constants/hf-search.constants';
 import type { HfCategoryChoice, HfQualityTierChoice } from '@/enums/hf-search.enum';
+import { useTranslation } from '@/lib/i18n';
 import type { HfDetailsPanelProps, HfFieldProps } from '@/types/hf-search.types';
 import { formatHfBytes } from '@/utilities/hf-format.utility';
 
@@ -25,10 +26,11 @@ export function HfDetailsPanel({
   qualityTier,
   setQualityTier,
 }: HfDetailsPanelProps): React.ReactElement {
+  const { t } = useTranslation();
   if (!selectedRepo) {
     return (
       <div className="border-border text-muted-foreground flex h-96 items-center justify-center rounded-md border border-dashed text-xs">
-        Pick a model on the left to see its GGUF files and import.
+        {t('codeLabels.huggingFace.pickModel')}
       </div>
     );
   }
@@ -56,16 +58,16 @@ export function HfDetailsPanel({
           rel="noreferrer"
           className="touch:text-xs text-primary inline-flex items-center gap-1 text-[11px] hover:underline"
         >
-          View on HuggingFace
+          {t('codeLabels.huggingFace.viewOn')}
           <ExternalLink className="size-3" aria-hidden />
         </a>
       </div>
 
       <div className="grid grid-cols-2 gap-2 text-xs">
-        <HfField label="Quantization">
+        <HfField label={t('codeLabels.huggingFace.quantization')}>
           <Select value={quantization} onValueChange={setQuantization}>
             <SelectTrigger>
-              <SelectValue placeholder="Quant" />
+              <SelectValue placeholder={t('codeLabels.huggingFace.quantization')} />
             </SelectTrigger>
             <SelectContent>
               {quantOptions.length === 0 ? (
@@ -80,54 +82,54 @@ export function HfDetailsPanel({
             </SelectContent>
           </Select>
         </HfField>
-        <HfField label="Category">
+        <HfField label={t('localFrontier.filters.category')}>
           <Select
             value={category}
             onValueChange={(value) => setCategory(value as HfCategoryChoice)}
           >
             <SelectTrigger>
-              <SelectValue placeholder="Category" />
+              <SelectValue placeholder={t('localFrontier.filters.category')} />
             </SelectTrigger>
             <SelectContent>
               {HF_CATEGORY_OPTIONS.map((opt) => (
                 <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {t(opt.labelKey)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </HfField>
-        <HfField label="Quality tier">
+        <HfField label={t('localFrontier.filters.qualityTier')}>
           <Select
             value={qualityTier}
             onValueChange={(value) => setQualityTier(value as HfQualityTierChoice)}
           >
             <SelectTrigger>
-              <SelectValue placeholder="Quality tier" />
+              <SelectValue placeholder={t('localFrontier.filters.qualityTier')} />
             </SelectTrigger>
             <SelectContent>
               {HF_QUALITY_TIER_OPTIONS.map((opt) => (
                 <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {t(opt.labelKey)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </HfField>
-        <HfField label="Recommended file">
+        <HfField label={t('codeLabels.huggingFace.recommendedFile')}>
           <span className="text-foreground truncate">
             {details.recommendedFile
               ? `${details.recommendedFile.name} (${formatHfBytes(
                   details.recommendedFile.sizeBytes,
                 )})`
-              : 'No recommendation'}
+              : t('codeLabels.huggingFace.noRecommendation')}
           </span>
         </HfField>
       </div>
 
       <div>
         <p className="touch:text-xs text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">
-          GGUF files ({details.ggufFiles.length})
+          {t('codeLabels.huggingFace.ggufFiles', { count: details.ggufFiles.length })}
         </p>
         <ul className="touch:text-xs text-muted-foreground mt-1 max-h-32 overflow-y-auto text-[11px]">
           {details.ggufFiles.map((file) => (

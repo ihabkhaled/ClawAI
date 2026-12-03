@@ -1,4 +1,8 @@
-/** Matched against the whole text, URLs included: a secret or an address is dangerous wherever it sits. */
+/**
+ * Matched against the whole text, URLs included: a secret or an address is dangerous wherever it sits.
+ * Private keys are not here: `findPrivateKeySpans` (`@claw/shared-utilities`) takes the whole block.
+ * A pattern for the BEGIN line alone made "hide" publish the key body (2026-12-03).
+ */
 export const PUBLICATION_SECRET_PATTERNS = [
   /\bAKIA[0-9A-Z]{16}\b/u,
   /\bgh[pousr]_[A-Za-z0-9]{36,255}\b/u,
@@ -6,7 +10,6 @@ export const PUBLICATION_SECRET_PATTERNS = [
   /\bAIza[0-9A-Za-z_-]{35}\b/u,
   /\bxox[baprs]-[0-9A-Za-z-]{10,120}\b/u,
   /\b[rs]k_(?:live|test)_[0-9A-Za-z]{20,64}\b/u,
-  /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----/u,
   /\beyJ[A-Za-z0-9_-]{10,2000}\.[A-Za-z0-9_-]{10,2000}\.[A-Za-z0-9_-]{10,2000}\b/u,
   /\b(?:postgres|postgresql|mysql|mongodb|redis|amqp)(?:\+srv)?:\/\/[^\s:@/]{1,128}:[^\s:@/]{1,128}@/iu,
   /\b(?:api[_-]?key|secret[_-]?key|access[_-]?token|client[_-]?secret|password)\s*[=:]\s*["']?[A-Za-z0-9_\-./+]{16,128}/iu,

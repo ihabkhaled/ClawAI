@@ -5,6 +5,7 @@ import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import { EntitlementsService } from '../../entitlements/services/entitlements.service';
 import { QuotaService } from '../services/quota.service';
 import { FeatureUsageConsumptionService } from '../services/feature-usage-consumption.service';
+import { UnbilledThinkingService } from '../services/unbilled-thinking.service';
 import {
   ConsumeFeatureUsageDto,
   consumeFeatureUsageSchema,
@@ -18,6 +19,8 @@ import {
   reserveQuotaSchema,
   SettleFeatureUsageDto,
   settleFeatureUsageSchema,
+  UnbilledThinkingDto,
+  unbilledThinkingSchema,
 } from '../dto/quota.dto';
 import { type FeatureReservationDecision, type ReserveResult } from '../types/quota.types';
 
@@ -35,6 +38,7 @@ export class QuotaInternalController {
     private readonly quotaService: QuotaService,
     private readonly entitlementsService: EntitlementsService,
     private readonly featureUsage: FeatureUsageConsumptionService,
+    private readonly unbilledThinkingRecords: UnbilledThinkingService,
   ) {}
 
   @Post('reserve')
@@ -66,6 +70,15 @@ export class QuotaInternalController {
       settledReservationIds: dto.settledReservationIds,
       clientKind: dto.clientKind,
     });
+  }
+
+  /** Hidden thinking tokens: kept on record, never billed or counted (ADR-267). */
+  @Post('unbilled-thinking')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async unbilledThinking(
+    @Body(new ZodValidationPipe(unbilledThinkingSchema)) dto: UnbilledThinkingDto,
+  ): Promise<void> {
+    await this.unbilledThinkingRecords.record(dto);
   }
 
   @Post('release')

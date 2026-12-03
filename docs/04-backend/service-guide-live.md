@@ -38,6 +38,10 @@ design (about 7-12 s).
 | admin, policy | overview, stop a run, versioned policy (`LivePolicyVersion`), rollback                                                                                                                    |
 | highlights    | Highlight Studio: 16 global sub-modules, `contracts/` and `shared/`. Built 2026-11-29/30 (routes, engine, all stages, billing, delivery, YouTube); seeded off, not live (ADR-237)         |
 
+**A run never stays alive with nothing to do it** (2026-12-03). When no worker can be built for a claimed run, the
+reconciler ends it `FAILED` with a safe reason (`STOPPED` if it was already stopping). Each pass also moves a live run
+older than 60 s that no open session holds to `STOPPING`. Detail: the architecture doc, section 3.
+
 ## API (`/api/v1/live`, user auth unless noted)
 
 | Method and path                                                         | Purpose                                                                    |
@@ -886,9 +890,14 @@ and the next section.
   `429 HIGHLIGHT_CONCURRENCY_LIMIT` otherwise); a daily cap of `max(5, 3 x plan.jobsPerDay)` creates
   (`429 HIGHLIGHT_DAILY_UPLOAD_LIMIT`); size `min(maxUploadBytes ?? 4 GiB, maxSourceBytes, 2,147,483,645)` (the last is what ClamAV can scan;
   `422 HIGHLIGHT_SOURCE_TOO_LARGE`); the user's own open and queued uploads together at most `maxOpenUploadBytesPerUser ?? 4 GiB` (summed and inserted
-  under a per-user advisory lock; `429 HIGHLIGHT_UPLOAD_SPACE_LIMIT`, ADR-259 decision 17; an idle upload is replaced only
+  under a per-user advisory lock; `429 HIGHLIGHT_UPLOAD_SPACE_LIMIT`, ADR-259 decision 17; a Free account's cap is
+  `min(freeMaxOpenUploadBytesPerUser ?? the largest upload, that per-user cap)`, and a Free create is refused with
+  `503 HIGHLIGHT_DISK_UNAVAILABLE` once all open uploads would pass
+  `max(diskBudgetBytes x (freeUploadSharePercent ?? 50) / 100, the largest upload)`, summed under one lock (ADR-259
+  decisions 20 to 22); an idle upload is replaced only
   after the new one is created, and a policy cap below the largest upload is refused); an upload that never
-  received a chunk is dropped after 10 minutes (others after 1 hour); open uploads must fit `diskBudgetBytes` and the volume's free space
+  received a chunk is dropped after 10 minutes (others after 1 hour idle, and one still receiving 24 hours after it
+  began is dropped whatever its last chunk); open uploads must fit `diskBudgetBytes` and the volume's free space
   (`503 HIGHLIGHT_DISK_UNAVAILABLE`); throttles 10 creates and 20 completes a minute, 600 chunks, 240 status reads.
 - **Complete** (`HighlightUploadRouteService.seal`, serialized with chunk writes): the file is the recorded size and
   within the cap, flushed, renamed to `source.bin`, and the check is QUEUED (`highlight_uploads.status = VALIDATING` with
@@ -935,6 +944,11 @@ and the next section.
   check), `HighlightJobPurgeService.erase`
   (asks `HIGHLIGHT_UPLOAD_PORT.uploadOfJob` before the job's rows go, removes after) and `HighlightUserPurgeService`
   (`purgeUser`). The worker role does not run the sweeper and has no upload port.
+- **Free upload policy.** `freeMaxOpenUploadBytesPerUser` (1 byte to the disk ceiling, never below the largest
+  upload; absent = the largest upload) and `freeUploadSharePercent` (1 to 100; absent = 50, 100 = no share kept back).
+  No seeder writes them and the admin editor has no field for them yet: an administrator sets them with
+  `PUT /api/v1/highlights/admin/policy` (the editor keeps them on its next save). An older live-service refuses a
+  version that names them.
 - **Policy.** `maxOpenUploadBytesPerUser` (absent = 4 GiB, MiB field in the admin editor), `fileSourceEnabled` (absent = on) and `maxUploadBytes` (absent = 4 GiB, range 1 to 20 GiB in
   `HIGHLIGHT_POLICY_BOUNDS.added`; the effective cap is never above 2,147,483,645, ADR-259), both optional in the strict schema like `wordTimingEnabled`; `GET
 /highlights/config` sends `limits.maxUploadBytes` and `limits.fileSourceEnabled`. The admin editor has the switch

@@ -153,6 +153,7 @@ describe('ZipExpansionManager', () => {
         },
       ),
       isLiveRow: vi.fn().mockResolvedValue(true),
+      findExtractedChildPaths: vi.fn().mockResolvedValue([]),
       recordExtractionMetadata: vi.fn(),
       saveExtractionResult: vi.fn(async (id: string, result: { extractedText: string | null }) => {
         if (result.extractedText !== null) {
@@ -370,7 +371,9 @@ describe('ZipExpansionManager', () => {
     });
 
     it('does not spend a password attempt on a password that was never tried', async () => {
-      await manager.expandArchive(buildFile(), undefined, 'not-tried', 1);
+      await expect(
+        manager.expandArchive(buildFile(), undefined, 'not-tried', 1),
+      ).rejects.toMatchObject({ code: 'ARCHIVE_STAGING_FAILED' });
 
       expect(filesRepo.recordExtractionMetadata).not.toHaveBeenCalled();
     });
@@ -380,12 +383,18 @@ describe('ZipExpansionManager', () => {
     it('keeps the encrypted reason and manifest, so the password can be submitted again', async () => {
       const encrypted = 'ARCHIVE_ENCRYPTED: all 2 files are password-protected';
 
-      await manager.expandArchive(
-        buildFile({ extractionError: encrypted, extractedText: 'the manifest' }),
-        undefined,
-        'not-tried',
-        1,
-      );
+      await expect(
+        manager.expandArchive(
+          buildFile({
+            extractionError: encrypted,
+            extractedText: 'the manifest',
+            ingestionStatus: FileIngestionStatus.FAILED,
+          }),
+          undefined,
+          'not-tried',
+          1,
+        ),
+      ).rejects.toMatchObject({ code: 'ARCHIVE_STAGING_FAILED' });
 
       expect(savedResultFor('parent-file-id')).toEqual({
         status: FileIngestionStatus.FAILED,
@@ -393,6 +402,123 @@ describe('ZipExpansionManager', () => {
         extractedText: 'the manifest',
       });
       expect(rabbitMQ.publish).toHaveBeenCalledWith(EventPattern.FILE_FAILED, expect.anything());
+    });
+
+    // The dialog read the unchanged ARCHIVE_ENCRYPTED row as "wrong password".
+    it('answers a password retry with its own retryable code, never the wrong-password one', async () => {
+      const error = await manager
+        .expandArchive(buildFile(), undefined, 'right-password', 1)
+        .catch((thrown: unknown) => thrown);
+
+      expect(error).toBeInstanceOf(BusinessException);
+      expect((error as BusinessException).code).toBe('ARCHIVE_STAGING_FAILED');
+      expect((error as BusinessException).getStatus()).toBe(HttpStatus.SERVICE_UNAVAILABLE);
+      expect(JSON.stringify((error as BusinessException).getResponse())).not.toContain(
+        'right-password',
+      );
+    });
+
+    it('leaves a partly encrypted archive usable when its retry could not be staged', async () => {
+      const partly = 'ARCHIVE_ENCRYPTED: 1 of 2 files are password-protected and were skipped';
+
+      await expect(
+        manager.expandArchive(
+          buildFile({
+            extractionError: partly,
+            extractedText: 'the manifest',
+            ingestionStatus: FileIngestionStatus.COMPLETED,
+          }),
+          undefined,
+          'not-tried',
+          1,
+        ),
+      ).rejects.toMatchObject({ code: 'ARCHIVE_STAGING_FAILED' });
+
+      expect(savedResultFor('parent-file-id')).toEqual({
+        status: FileIngestionStatus.COMPLETED,
+        extractionError: partly,
+        extractedText: 'the manifest',
+      });
+      expect(rabbitMQ.publish).not.toHaveBeenCalledWith(
+        EventPattern.FILE_FAILED,
+        expect.anything(),
+      );
+    });
+  });
+
+  // A partly encrypted archive keeps ARCHIVE_ENCRYPTED, so its password can be submitted after the
+  // readable entries already became files.
+  describe('a password retry on a partly encrypted archive', () => {
+    const readable: FakeEntry = { archivePath: 'public/readme.txt', body: 'readable part' };
+    const secret: FakeEntry = { archivePath: 'secret/keys.txt', body: 'unlocked part' };
+    const created: { id: string; archivePath: string }[] = [];
+
+    beforeEach(() => {
+      created.length = 0;
+      const create = filesRepo.createExtractedChild as Mock;
+      const original = create.getMockImplementation() as (...args: unknown[]) => Promise<File>;
+      create.mockImplementation(async (...args: unknown[]) => {
+        const child = await original(...args);
+        created.push({ id: child.id, archivePath: String(args[2]) });
+        return child;
+      });
+      filesRepo.findExtractedChildPaths = vi.fn(async () => [...created]);
+    });
+
+    const expandBoth = async (): Promise<void> => {
+      mockedExtract.mockImplementation(
+        extractInto(
+          [readable],
+          [
+            {
+              archivePath: secret.archivePath,
+              sizeBytes: 13,
+              status: ArchiveEntryStatus.SKIPPED_ENCRYPTED,
+            },
+          ],
+          1,
+        ),
+      );
+      await manager.expandArchive(buildFile());
+      mockedExtract.mockImplementation(extractInto([readable, secret]));
+      await manager.expandArchive(buildFile(), undefined, 'right-password', 1);
+    };
+
+    it('creates only the entries that did not exist yet', async () => {
+      await expandBoth();
+
+      expect(created.map((child) => child.archivePath)).toEqual([
+        readable.archivePath,
+        secret.archivePath,
+      ]);
+      expect(fs.readdirSync(dirs.storage)).toHaveLength(2);
+      expect(processing.processFile).toHaveBeenCalledTimes(2);
+    });
+
+    it('still lists every entry in the new manifest', async () => {
+      await expandBoth();
+
+      const calls = filesRepo.saveExtractionResult?.mock.calls.filter(
+        (call) => call[0] === 'parent-file-id',
+      );
+      const manifest = String(
+        (calls?.at(-1)?.[1] as { extractedText: string } | undefined)?.extractedText,
+      );
+      expect(manifest).toContain('readable part');
+      expect(manifest).toContain('unlocked part');
+      expect(filesRepo.recordExtractionMetadata).toHaveBeenLastCalledWith(
+        'parent-file-id',
+        expect.objectContaining({ childFileCount: 2 }),
+      );
+    });
+
+    it('keeps two entries that share one path inside the archive apart', async () => {
+      mockedExtract.mockImplementation(extractInto([readable, readable]));
+
+      await manager.expandArchive(buildFile());
+      await manager.expandArchive(buildFile(), undefined, 'right-password', 1);
+
+      expect(created).toHaveLength(2);
     });
   });
 
@@ -712,6 +838,102 @@ describe('ZipExpansionManager', () => {
   });
 
   // 2026-11-30: three archives expanding at once filled the 1 GiB tmpfs (memory), one with ENOSPC.
+  describe('a password retry that does not succeed', () => {
+    const partly = 'ARCHIVE_ENCRYPTED: 1 of 2 files are password-protected and were skipped';
+    const all = 'ARCHIVE_ENCRYPTED: all 2 files are password-protected';
+    const partlyFile = (): File =>
+      buildFile({
+        extractionError: partly,
+        extractedText: 'the manifest',
+        ingestionStatus: FileIngestionStatus.COMPLETED,
+      });
+    const wrongPassword = new BusinessException(
+      'The password did not unlock this archive',
+      'ARCHIVE_ENCRYPTED',
+      HttpStatus.BAD_REQUEST,
+    );
+    const retry = (file: File): Promise<unknown> =>
+      manager.expandArchive(file, undefined, 'guess', 1).catch((thrown: unknown) => thrown);
+    const unchanged = {
+      status: FileIngestionStatus.COMPLETED,
+      extractionError: partly,
+      extractedText: 'the manifest',
+    };
+
+    it('keeps a partly encrypted archive as it was and answers ARCHIVE_WRONG_PASSWORD', async () => {
+      mockedExtract.mockRejectedValue(wrongPassword);
+
+      const error = await retry(partlyFile());
+
+      expect(error).toMatchObject({ code: 'ARCHIVE_WRONG_PASSWORD' });
+      expect(savedResultFor('parent-file-id')).toEqual(unchanged);
+      expect(filesRepo.recordExtractionMetadata).toHaveBeenCalledWith(
+        'parent-file-id',
+        expect.objectContaining({ passwordAttempts: 1 }),
+      );
+    });
+
+    it('keeps the manifest of a fully encrypted archive and counts the attempt', async () => {
+      mockedExtract.mockRejectedValue(wrongPassword);
+
+      const outcome = await retry(
+        buildFile({
+          extractionError: all,
+          extractedText: 'the manifest',
+          ingestionStatus: FileIngestionStatus.FAILED,
+        }),
+      );
+
+      expect(outcome).toBeUndefined();
+      expect(savedResultFor('parent-file-id')).toEqual({
+        status: FileIngestionStatus.FAILED,
+        extractionError: all,
+        extractedText: 'the manifest',
+      });
+      expect(filesRepo.recordExtractionMetadata).toHaveBeenCalledWith(
+        'parent-file-id',
+        expect.objectContaining({ passwordAttempts: 1 }),
+      );
+    });
+
+    it.each([
+      [
+        '7-Zip failing for another reason',
+        new BusinessException('x', 'ZIP_EXPANSION_FAILED', HttpStatus.BAD_REQUEST),
+      ],
+      ['a full disk', new Error('ENOSPC: no space left on device')],
+    ])('spends no attempt and never says wrong password on %s', async (_name, failure) => {
+      mockedExtract.mockRejectedValue(failure);
+
+      const error = await retry(partlyFile());
+
+      expect(error).toMatchObject({ code: 'ARCHIVE_STAGING_FAILED' });
+      expect(savedResultFor('parent-file-id')).toEqual(unchanged);
+      expect(filesRepo.recordExtractionMetadata).not.toHaveBeenCalled();
+    });
+
+    it('spends no attempt when an unlocked entry cannot be stored', async () => {
+      mockedExtract.mockImplementation(extractInto([{ archivePath: 'secret.txt', body: 'text' }]));
+      (filesRepo.createExtractedChild as Mock).mockRejectedValue(new Error('ENOSPC'));
+
+      const error = await retry(partlyFile());
+
+      expect(error).toMatchObject({ code: 'ARCHIVE_STAGING_FAILED' });
+      expect(savedResultFor('parent-file-id')).toEqual(unchanged);
+      expect(filesRepo.recordExtractionMetadata).toHaveBeenCalledTimes(0);
+    });
+
+    it('still ends FAILED when the unlocked content is refused as a bomb', async () => {
+      mockedExtract.mockRejectedValue(
+        new BusinessException('too big', 'ZIP_BOMB_RATIO', HttpStatus.BAD_REQUEST),
+      );
+
+      await retry(partlyFile());
+
+      expect(savedResultFor('parent-file-id')?.['status']).toBe(FileIngestionStatus.FAILED);
+    });
+  });
+
   describe('one uploaded archive at a time', () => {
     it('does not extract the next uploaded archive until the first has finished', async () => {
       let running = 0;

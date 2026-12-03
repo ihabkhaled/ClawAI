@@ -205,3 +205,8 @@ installed (dev stack, 2026-11-29). Vitest defines `require` for the modules it l
 `archive.utility.spec.ts` extracts a real `.tar.gz` and `.zip` and also fails if the file calls `require(` again. Live proof: after
 the change the dev container installed `llama-server` b9095 (`llama-server --version` answers `version: 9095`). Never use `require` in
 this service's source.
+
+## Forced password change (ADR-265)
+
+- A caller who still has to change their password gets 403 `PASSWORD_CHANGE_REQUIRED`. The global
+  exception filter keeps that code (`pickPasswordChangeRefusalCode`); do not drop it when editing the filter.

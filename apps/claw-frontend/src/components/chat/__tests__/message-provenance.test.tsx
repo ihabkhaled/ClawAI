@@ -75,12 +75,12 @@ describe('MessageProvenance', () => {
 
     fireEvent.click(screen.getByLabelText('chat.toggleProvenance'));
 
-    expect(screen.getByText('Router model:')).toBeInTheDocument();
+    expect(screen.getByText('codeLabels.messageDetails.routerModel:')).toBeInTheDocument();
     expect(screen.getByText('qwen3:1.7b')).toBeInTheDocument();
-    expect(screen.getByText('Route path:')).toBeInTheDocument();
+    expect(screen.getByText('codeLabels.messageDetails.routePath:')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'router: local-ollama/qwen3:1.7b -> research: research-service/Research workflow -> execution: local-ollama/glm-5.1:cloud',
+        'codeLabels.messageDetails.stages.router: local-ollama/qwen3:1.7b -> codeLabels.messageDetails.stages.research: research-service/Research workflow -> codeLabels.messageDetails.stages.execution: local-ollama/glm-5.1:cloud',
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('researchNotice.provenance.label:')).toBeInTheDocument();
@@ -89,7 +89,7 @@ describe('MessageProvenance', () => {
         'research.runs.workflows.SEARCH_FETCH_EXTRACT • researchNotice.provenance.items • researchNotice.tools.webSearch and researchNotice.tools.pageRead • researchNotice.provenance.warnings',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText('Progress summary:')).toBeInTheDocument();
+    expect(screen.getByText('codeLabels.messageDetails.progressSummary:')).toBeInTheDocument();
     expect(screen.getByText('Queued successfully.')).toBeInTheDocument();
   });
 });

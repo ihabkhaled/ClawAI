@@ -13,7 +13,11 @@ import {
   formatHighlightDeadline,
   formatHighlightTimeLeft,
 } from '@/utilities/highlight-deadline.utility';
-import { formatHighlightTime, highlightEnumKey } from '@/utilities/highlight-format.utility';
+import {
+  formatHighlightTime,
+  highlightEnumKey,
+  highlightPlatformName,
+} from '@/utilities/highlight-format.utility';
 import { hasHighlightResults } from '@/utilities/highlight-job.utility';
 import { highlightWalletMessage } from '@/utilities/highlight-wallet.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
@@ -47,7 +51,7 @@ export function HighlightJobRow({
           <bdi>
             {job.sourceKind === HighlightSourceKind.UPLOAD
               ? t('highlights.upload.platformName')
-              : job.platform}
+              : highlightPlatformName(job.platform, t)}
           </bdi>
           <bdi dir="ltr">{formatHighlightTime(job.durationMs)}</bdi>
           <RelativeTime value={job.createdAt} />

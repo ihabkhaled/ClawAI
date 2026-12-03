@@ -224,3 +224,8 @@ is a tag-matching expression).
   `COMFYUI_DISK_SPACE_MARGIN_BYTES` (1 GiB), or when free space cannot be read. `sweepStalePartialFiles` deletes
   `<file>.*.partial` of that target's own prefix older than `COMFYUI_STALE_PARTIAL_MAX_AGE_MS` (1 day) at pull start; other
   files and recent partials are kept.
+
+## Forced password change (ADR-265)
+
+- A caller who still has to change their password gets 403 `PASSWORD_CHANGE_REQUIRED`. The global
+  exception filter keeps that code (`pickPasswordChangeRefusalCode`); do not drop it when editing the filter.

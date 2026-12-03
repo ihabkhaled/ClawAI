@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -162,6 +162,29 @@ const baseProps = {
   },
 };
 
+// A Radix menu item is a div: it is disabled by attribute, not by the `disabled` property.
+function expectDisabled(item: HTMLElement): void {
+  expect(item).toHaveAttribute('aria-disabled', 'true');
+}
+
+function expectEnabled(item: HTMLElement): void {
+  expect(item).not.toHaveAttribute('aria-disabled');
+}
+
+function moreTrigger(index = 0): HTMLElement {
+  return screen.getAllByRole('button', { name: 'admin.userMoreActions' })[index] as HTMLElement;
+}
+
+async function openRowMenu(index = 0): Promise<HTMLElement> {
+  await userEvent.click(moreTrigger(index));
+  return screen.getByRole('menu');
+}
+
+async function chooseRowAction(name: string): Promise<void> {
+  const menu = await openRowMenu();
+  await userEvent.click(within(menu).getByRole('menuitem', { name }));
+}
+
 // UserTable now uses the responsive DataTable wrapper which mounts BOTH
 // the mobile-card and desktop-table representations in the DOM (CSS
 // toggles visibility). In jsdom CSS is not applied, so every element
@@ -267,9 +290,8 @@ describe('UserTable lifecycle actions', () => {
     const onUpdateUser = vi.fn();
     render(<UserTable users={[makeUser()]} {...baseProps} onUpdateUser={onUpdateUser} />);
 
-    await userEvent.click(
-      screen.getAllByRole('button', { name: 'admin.editUser' })[0] as HTMLElement,
-    );
+    await chooseRowAction('admin.editUser');
+    await screen.findByRole('dialog');
 
     const username = screen.getByLabelText('admin.editUserUsername');
     await userEvent.clear(username);
@@ -285,31 +307,42 @@ describe('UserTable lifecycle actions', () => {
       lastName: 'Lovelace',
     });
   });
-  it('offers Deactivate for an active user', () => {
+
+  it('offers Deactivate for an active user', async () => {
     render(<UserTable users={[makeUser({ status: 'ACTIVE' })]} {...baseProps} />);
-    expect(screen.getAllByRole('button', { name: 'admin.deactivate' }).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: 'admin.reactivate' })).toBeNull();
+    const menu = await openRowMenu();
+    expect(within(menu).getByRole('menuitem', { name: 'admin.deactivate' })).toBeInTheDocument();
+    expect(within(menu).queryByRole('menuitem', { name: 'admin.reactivate' })).toBeNull();
   });
 
   // The regression this column was rewritten for: a suspended account used to
   // render a permanently disabled Deactivate button, leaving no way back from
   // the admin page at all.
-  it('offers Reactivate for a suspended user instead of a dead Deactivate button', () => {
+  it('offers Reactivate for a suspended user instead of a dead Deactivate action', async () => {
     render(<UserTable users={[makeUser({ status: 'SUSPENDED' })]} {...baseProps} />);
-    const buttons = screen.getAllByRole('button', { name: 'admin.reactivate' });
-    expect(buttons.length).toBeGreaterThan(0);
-    for (const button of buttons) {
-      expect(button).not.toBeDisabled();
-    }
-    expect(screen.queryByRole('button', { name: 'admin.deactivate' })).toBeNull();
+    const menu = await openRowMenu();
+    expectEnabled(within(menu).getByRole('menuitem', { name: 'admin.reactivate' }));
+    expect(within(menu).queryByRole('menuitem', { name: 'admin.deactivate' })).toBeNull();
   });
 
   // A pending account has never been suspended, so "reactivate" would be the
   // wrong verb for it — approving a signup is a different decision.
-  it('keeps Deactivate for a pending user rather than offering Reactivate', () => {
-    render(<UserTable users={[makeUser({ status: 'PENDING' })]} {...baseProps} />);
-    expect(screen.getAllByRole('button', { name: 'admin.deactivate' }).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: 'admin.reactivate' })).toBeNull();
+  it('offers Activate and Deactivate, never Reactivate, for a pending user', async () => {
+    const onActivate = vi.fn();
+    render(
+      <UserTable
+        users={[makeUser({ status: 'PENDING' })]}
+        {...baseProps}
+        onActivate={onActivate}
+      />,
+    );
+    const menu = await openRowMenu();
+    expect(within(menu).getByRole('menuitem', { name: 'admin.deactivate' })).toBeInTheDocument();
+    expect(within(menu).queryByRole('menuitem', { name: 'admin.reactivate' })).toBeNull();
+    await userEvent.click(
+      within(menu).getByRole('menuitem', { name: 'admin.activatePendingUser' }),
+    );
+    expect(onActivate).toHaveBeenCalledWith('u1');
   });
 
   it('calls onReactivate with the user id', async () => {
@@ -322,8 +355,7 @@ describe('UserTable lifecycle actions', () => {
       />,
     );
 
-    const [button] = screen.getAllByRole('button', { name: 'admin.reactivate' });
-    await userEvent.click(button as HTMLElement);
+    await chooseRowAction('admin.reactivate');
 
     expect(onReactivate).toHaveBeenCalledWith('u9');
   });
@@ -338,69 +370,99 @@ describe('UserTable lifecycle actions', () => {
       />,
     );
 
-    const [button] = screen.getAllByRole('button', { name: 'admin.deactivate' });
-    await userEvent.click(button as HTMLElement);
+    await chooseRowAction('admin.deactivate');
 
     expect(onDeactivate).toHaveBeenCalledWith('u9');
   });
 
-  it('disables Reactivate while a reactivation is in flight', () => {
+  it('disables Reactivate while a reactivation is in flight', async () => {
     render(
       <UserTable users={[makeUser({ status: 'SUSPENDED' })]} {...baseProps} isReactivatePending />,
     );
-    for (const button of screen.getAllByRole('button', { name: 'admin.reactivate' })) {
-      expect(button).toBeDisabled();
+    const menu = await openRowMenu();
+    expectDisabled(within(menu).getByRole('menuitem', { name: 'admin.reactivate' }));
+  });
+});
+
+describe('UserTable row layout', () => {
+  it('keeps two controls in the row and every other action behind More', async () => {
+    mockCan.mockReturnValue(true);
+    render(<UserTable users={[makeUser()]} {...baseProps} />);
+
+    expect(screen.getAllByRole('button', { name: 'admin.viewUserDetails' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'admin.userMoreActions' })).toHaveLength(2);
+    for (const name of ['admin.editUser', 'admin.banAction', 'admin.deactivate']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
     }
+
+    const menu = await openRowMenu();
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'admin.userUsageAction',
+      'admin.userSubscriptionAction',
+      'admin.editUser',
+      'admin.issueTemporaryPassword',
+      'admin.banAction',
+      'admin.deactivate',
+    ]);
+  });
+
+  it('opens from the keyboard and gives focus back to the trigger on Escape', async () => {
+    render(<UserTable users={[makeUser()]} {...baseProps} />);
+    const trigger = moreTrigger();
+    trigger.focus();
+
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('gives focus back to the More trigger when a dialog it opened is closed', async () => {
+    render(<UserTable users={[makeUser()]} {...baseProps} />);
+    const trigger = moreTrigger();
+    trigger.focus();
+    await userEvent.keyboard('{Enter}');
+    screen.getByRole('menuitem', { name: 'admin.editUser' }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(document.body.style.pointerEvents).not.toBe('none');
   });
 });
 
 describe('UserTable temporary password action', () => {
-  it('wraps mobile actions into a two-column grid without overflowing the card', () => {
+  it('lets a long action label wrap inside the menu instead of clipping it', async () => {
     render(<UserTable users={[makeUser()]} {...baseProps} />);
 
-    const mobileAction = screen
-      .getAllByRole('button', { name: 'admin.issueTemporaryPassword' })
-      .find((button) => button.closest('.touch\\:block'));
-    expect(mobileAction?.parentElement).toHaveClass(
-      'touch:grid',
-      'touch:grid-cols-2',
-      'touch:w-full',
-    );
-    expect(mobileAction?.querySelector('span')).toHaveClass('whitespace-normal', 'text-center');
-  });
-
-  // Regression: the "sm" button size fixes a 36px height (44px on mobile via
-  // min-height), which does not grow for wrapped content. A long label such
-  // as "Issue temporary password" then wraps to 2-3 lines that spill outside
-  // the button's fixed box instead of being contained by it. `h-auto` lets
-  // the button grow to fit every wrapped line so the label always renders
-  // fully inside its own border at mobile widths.
-  it('lets the action buttons grow to fit wrapped multi-line labels instead of clipping them', () => {
-    render(<UserTable users={[makeUser()]} {...baseProps} />);
-
-    const mobileIssueButton = screen
-      .getAllByRole('button', { name: 'admin.issueTemporaryPassword' })
-      .find((button) => button.closest('.touch\\:block'));
-    expect(mobileIssueButton).toHaveClass('h-auto');
-    expect(mobileIssueButton).not.toHaveClass('h-9');
-
-    const mobileEditButton = screen
-      .getAllByRole('button', { name: 'admin.editUser' })
-      .find((button) => button.closest('.touch\\:block'));
-    expect(mobileEditButton).toHaveClass('h-auto');
-    expect(mobileEditButton).not.toHaveClass('h-9');
-  });
-
-  it('renders the honest temporary-password label', () => {
-    render(<UserTable users={[makeUser()]} {...baseProps} />);
+    const menu = await openRowMenu();
 
     expect(
-      screen.getAllByRole('button', { name: 'admin.issueTemporaryPassword' }).length,
-    ).toBeGreaterThan(0);
+      within(menu).getByRole('menuitem', { name: 'admin.issueTemporaryPassword' }),
+    ).toHaveClass('whitespace-normal');
+  });
+
+  it('renders the honest temporary-password label', async () => {
+    render(<UserTable users={[makeUser()]} {...baseProps} />);
+
+    const menu = await openRowMenu();
+
+    expect(
+      within(menu).getByRole('menuitem', { name: 'admin.issueTemporaryPassword' }),
+    ).toBeInTheDocument();
     expect(screen.queryByText('settings.changePassword')).toBeNull();
   });
 
-  it('leaves other rows enabled while one user is pending', () => {
+  it('leaves other rows enabled while one user is pending', async () => {
     render(
       <UserTable
         users={[makeUser({ id: 'u1' }), makeUser({ id: 'u2' })]}
@@ -410,9 +472,12 @@ describe('UserTable temporary password action', () => {
       />,
     );
 
-    const buttons = screen.getAllByRole('button', { name: 'admin.issueTemporaryPassword' });
-    expect(buttons.some((button) => button.hasAttribute('disabled'))).toBe(true);
-    expect(buttons.some((button) => !button.hasAttribute('disabled'))).toBe(true);
+    // Cards for both rows come first, then the table rows.
+    const pending = await openRowMenu(0);
+    expectDisabled(within(pending).getByRole('menuitem', { name: 'admin.issueTemporaryPassword' }));
+    await userEvent.keyboard('{Escape}');
+    const other = await openRowMenu(1);
+    expectEnabled(within(other).getByRole('menuitem', { name: 'admin.issueTemporaryPassword' }));
   });
 
   it('requires confirmation before issuing the temporary password', async () => {
@@ -425,12 +490,10 @@ describe('UserTable temporary password action', () => {
       />,
     );
 
-    await userEvent.click(
-      screen.getAllByRole('button', { name: 'admin.issueTemporaryPassword' })[0] as HTMLElement,
-    );
+    await chooseRowAction('admin.issueTemporaryPassword');
     expect(onTemporaryPassword).not.toHaveBeenCalled();
 
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     expect(
       within(dialog).getByText('admin.issueTemporaryPasswordConfirmTitle'),
     ).toBeInTheDocument();
@@ -442,19 +505,18 @@ describe('UserTable temporary password action', () => {
     expect(onTemporaryPassword).toHaveBeenCalledWith('u7');
   });
 
-  it('locks every control on the super admin row for another administrator', () => {
+  it('locks every control on the super admin row for another administrator', async () => {
     render(<UserTable users={[makeUser({ id: 'super-1', isSuperAdmin: true })]} {...baseProps} />);
 
-    const edit = screen.getAllByRole('button', { name: 'admin.editUser' })[0] as HTMLElement;
-    const rotate = screen.getAllByRole('button', {
-      name: 'admin.issueTemporaryPassword',
-    })[0] as HTMLElement;
+    const menu = await openRowMenu();
 
-    expect(edit).toBeDisabled();
-    expect(rotate).toBeDisabled();
+    for (const name of ['admin.editUser', 'admin.issueTemporaryPassword', 'admin.banAction']) {
+      expectDisabled(within(menu).getByRole('menuitem', { name }));
+    }
+    expectDisabled(within(menu).getByRole('menuitem', { name: 'admin.deactivate' }));
   });
 
-  it('lets the super admin open their own row for editing, while rotation stays locked', () => {
+  it('lets the super admin open their own row for editing, while rotation stays locked', async () => {
     render(
       <UserTable
         users={[makeUser({ id: 'super-1', isSuperAdmin: true })]}
@@ -463,13 +525,10 @@ describe('UserTable temporary password action', () => {
       />,
     );
 
-    const edit = screen.getAllByRole('button', { name: 'admin.editUser' })[0] as HTMLElement;
-    const rotate = screen.getAllByRole('button', {
-      name: 'admin.issueTemporaryPassword',
-    })[0] as HTMLElement;
+    const menu = await openRowMenu();
 
-    expect(edit).toBeEnabled();
-    expect(rotate).toBeDisabled();
+    expectEnabled(within(menu).getByRole('menuitem', { name: 'admin.editUser' }));
+    expectDisabled(within(menu).getByRole('menuitem', { name: 'admin.issueTemporaryPassword' }));
   });
 });
 
@@ -477,62 +536,62 @@ describe('UserTable temporary password action', () => {
 // control on the parent page's permission ships a button that 403s on every
 // click. `usage-statistics` enforces ADMIN_USAGE_VIEW and both billing reads
 // enforce ADMIN_PLANS_MANAGE — neither is the page's ADMIN_USERS_MANAGE.
-describe('UserTable per-row statistics buttons', () => {
-  it('hides both buttons from an administrator holding neither permission', () => {
-    render(<UserTable users={[makeUser()]} {...baseProps} />);
+describe('UserTable per-row statistics actions', () => {
+  const usage = { name: 'admin.userUsageAction' };
+  const subscription = { name: 'admin.userSubscriptionAction' };
 
-    expect(screen.queryByRole('button', { name: 'admin.userUsageAction' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'admin.userSubscriptionAction' })).toBeNull();
+  it('hides both actions from an administrator holding neither permission', async () => {
+    render(<UserTable users={[makeUser()]} {...baseProps} />);
+    const menu = await openRowMenu();
+
+    expect(within(menu).queryByRole('menuitem', usage)).toBeNull();
+    expect(within(menu).queryByRole('menuitem', subscription)).toBeNull();
   });
 
-  it('hides both buttons from a user-manager who holds only ADMIN_USERS_MANAGE', () => {
+  it('hides both actions from a user-manager who holds only ADMIN_USERS_MANAGE', async () => {
     mockCan.mockImplementation((permission) => permission === Permission.ADMIN_USERS_MANAGE);
     render(<UserTable users={[makeUser()]} {...baseProps} />);
+    const menu = await openRowMenu();
 
-    expect(screen.queryByRole('button', { name: 'admin.userUsageAction' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'admin.userSubscriptionAction' })).toBeNull();
+    expect(within(menu).queryByRole('menuitem', usage)).toBeNull();
+    expect(within(menu).queryByRole('menuitem', subscription)).toBeNull();
   });
 
-  it('shows only the usage button for ADMIN_USAGE_VIEW alone', () => {
+  it('shows only the usage action for ADMIN_USAGE_VIEW alone', async () => {
     mockCan.mockImplementation((permission) => permission === Permission.ADMIN_USAGE_VIEW);
     render(<UserTable users={[makeUser()]} {...baseProps} />);
+    const menu = await openRowMenu();
 
-    expect(screen.getAllByRole('button', { name: 'admin.userUsageAction' }).length).toBeGreaterThan(
-      0,
-    );
-    expect(screen.queryByRole('button', { name: 'admin.userSubscriptionAction' })).toBeNull();
+    expect(within(menu).getByRole('menuitem', usage)).toBeInTheDocument();
+    expect(within(menu).queryByRole('menuitem', subscription)).toBeNull();
   });
 
-  it('shows only the subscription button for ADMIN_PLANS_MANAGE alone', () => {
+  it('shows only the subscription action for ADMIN_PLANS_MANAGE alone', async () => {
     mockCan.mockImplementation((permission) => permission === Permission.ADMIN_PLANS_MANAGE);
     render(<UserTable users={[makeUser()]} {...baseProps} />);
+    const menu = await openRowMenu();
 
-    expect(
-      screen.getAllByRole('button', { name: 'admin.userSubscriptionAction' }).length,
-    ).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: 'admin.userUsageAction' })).toBeNull();
+    expect(within(menu).getByRole('menuitem', subscription)).toBeInTheDocument();
+    expect(within(menu).queryByRole('menuitem', usage)).toBeNull();
   });
 
-  it('shows both buttons when the actor holds both permissions', () => {
+  it('shows both actions when the actor holds both permissions', async () => {
     mockCan.mockReturnValue(true);
     render(<UserTable users={[makeUser()]} {...baseProps} />);
+    const menu = await openRowMenu();
 
-    expect(screen.getAllByRole('button', { name: 'admin.userUsageAction' }).length).toBeGreaterThan(
-      0,
-    );
-    expect(
-      screen.getAllByRole('button', { name: 'admin.userSubscriptionAction' }).length,
-    ).toBeGreaterThan(0);
+    expect(within(menu).getByRole('menuitem', usage)).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', subscription)).toBeInTheDocument();
   });
 
   // The super-administrator row locks editing and rotation, but reading what an
   // account spent is not a mutation of it.
-  it('keeps the statistics buttons available on a row whose mutations are locked', () => {
+  it('keeps the statistics actions available on a row whose mutations are locked', async () => {
     mockCan.mockReturnValue(true);
     render(<UserTable users={[makeUser({ id: 'super-1', isSuperAdmin: true })]} {...baseProps} />);
+    const menu = await openRowMenu();
 
-    const usage = screen.getAllByRole('button', { name: 'admin.userUsageAction' })[0];
-    expect(usage).toBeEnabled();
-    expect(screen.getAllByRole('button', { name: 'admin.editUser' })[0]).toBeDisabled();
+    expectEnabled(within(menu).getByRole('menuitem', usage));
+    expectDisabled(within(menu).getByRole('menuitem', { name: 'admin.editUser' }));
   });
 });

@@ -387,9 +387,18 @@ untrusted fence. Production showed a Prisma error and a JavaScript `TypeError` t
 - LOGS use `describeErrorForLog(error)` (the raw reason). Never put its result into a warning, row or response.
 - A provider failure warning is `Provider <name> failed: <sentence>`. Never read `.message` off a caught error for a
   user (rule 41: every failed web step is still SAID, with its HTTP status).
-- Not covered: a search provider's health-check `errorMessage` / `validationError` (admin screen only).
-- **Firecrawl `/v2/search` answers `data: { web: [...] }`**, not a list (`firecrawlRows`). An adapter must check the
-  shape of a provider's answer before it maps over it.
+- A health check's `errorMessage` / `validationError` is fixed too: `testConnection` maps it
+  (`safeProviderValidationError`) and `sanitizeProvider` maps old rows. The provider list is readable by every user
+  with `RESEARCH_USE`.
+- **Old rows are mapped at read time** (`common/utilities/stored-failure-text.utility.ts`): research runs, search runs,
+  fetch jobs. A new route that returns a stored `errorMessage`, warning or trace goes through it. A new FIXED sentence
+  that follows `Fetch failed for <url>: ` (or a similar prefix) goes into `STORED_FIXED_REASONS`, or it is replaced.
+- **Firecrawl `/v2/search` answers `data: { web: [...] }`**, not a list (`firecrawlRows`).
+- **Every search adapter reads its answer through `readProviderRows`** (`search/utilities/provider-reply.utility.ts`)
+  with an envelope and a row schema in `search/schemas/provider-reply.schema.ts`. Never `as` a provider's JSON, and never
+  `response.json()` or `.text()`: `readReplyBody` / `readReplyText` stop at `SEARCH_REPLY_MAX_BYTES` (8 MiB). A new
+  provider gets a case in `search-adapter-reply-shape.spec.ts`.
+- **Breaker cool-down:** 30 s; 15 minutes after a quota refusal (`breakerCooldownOf`: 402, or 429 again on the retry).
 
 - **Embedded-data scans are linear and capped** (security review 2026-11-23): script blocks and React Router stream chunks are found with `indexOf`, never a lazy regex over the raw page; input is capped at 5,000,000 chars and 500 script blocks (`embedded-content.constants.ts`).
 

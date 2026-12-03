@@ -1041,6 +1041,28 @@ model WeightedUsageRecord {
   @@map("weighted_usage_records")
 }
 
+// Model "thinking" tokens a provider spent and did not report as output
+// (ADR-267). Recorded, never billed: no quota, credit, price or usage query may
+// read this table.
+model UnbilledThinkingRecord {
+  id             String  @id @default(cuid())
+  userId         String  @map("user_id")
+  provider       String
+  model          String
+  thinkingTokens Int     @map("thinking_tokens")
+  // At the model's published output price; NULL when it has none.
+  estimatedCostMicroUsd BigInt?  @map("estimated_cost_micro_usd")
+  // TokenLedgerContext or the internal-generate surface of the call.
+  context        String
+  // False when the call failed and the user got no answer.
+  answered       Boolean
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("unbilled_thinking_records")
+}
+
 // Inbox for billing events published by the payment service. Auth applies an
 // entitlement change exactly once: the unique eventId rejects redelivery, and
 // a stale event is skipped rather than allowed to overwrite newer state.

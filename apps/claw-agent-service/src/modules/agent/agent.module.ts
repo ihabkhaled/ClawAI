@@ -28,6 +28,10 @@ import { AgentEventService } from './services/agent-event.service';
 import { PairingService } from './services/pairing.service';
 import { DeviceCodeService } from './services/device-code.service';
 import { RefreshService } from './services/refresh.service';
+import { AccountStandingService } from './services/account-standing.service';
+import { AccountStandingClient } from './clients/account-standing.client';
+import { AccountCredentialRepository } from './repositories/account-credential.repository';
+import { AccountStandingSweeperManager } from './managers/account-standing-sweeper.manager';
 import { DeviceService } from './services/device.service';
 import { TokenService } from './services/token.service';
 import { RevocationCacheService } from './services/revocation-cache.service';
@@ -108,6 +112,10 @@ import { RunnerTokenGuard } from '../../common/guards/runner-token.guard';
     PairingService,
     DeviceCodeService,
     RefreshService,
+    AccountStandingService,
+    AccountStandingClient,
+    AccountCredentialRepository,
+    AccountStandingSweeperManager,
     DeviceService,
     TokenService,
     RevocationCacheService,

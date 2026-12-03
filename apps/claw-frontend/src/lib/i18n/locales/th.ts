@@ -5,6 +5,7 @@ import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
+import { CODE_LABELS_TRANSLATIONS } from './code-labels-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { deepResearchTh } from './deep-research/th';
@@ -65,6 +66,7 @@ export const th: TranslationDictionary = {
   threadTime: THREAD_TIME_TRANSLATIONS.th,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.th,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.th,
+  codeLabels: CODE_LABELS_TRANSLATIONS.th,
   threadReview: THREAD_REVIEW_TRANSLATIONS.th,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.th,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.th,
@@ -1824,6 +1826,9 @@ export const th: TranslationDictionary = {
     antivirusUnavailable: 'ตัวสแกนไวรัสกำลังเริ่มระบบใหม่ โปรดลองอีกครั้งในอีกหนึ่งนาที',
     fileDeleted: 'ลบไฟล์แล้ว',
     fileDeleteFailed: 'ไม่สามารถลบไฟล์ได้',
+    deleteConfirmTitle: 'ลบไฟล์นี้หรือไม่',
+    deleteConfirmDesc: '“{name}” จะถูกลบอย่างถาวร และไม่สามารถกู้คืนได้',
+    deleteArchiveConfirmDesc: '“{name}” และไฟล์ทั้งหมดที่แตกออกมาจากไฟล์นี้จะถูกลบอย่างถาวร และไม่สามารถกู้คืนได้',
     uploadFailed: 'ล้มเหลวในการอัปโหลดไฟล์',
     loadFailed: 'โหลดไฟล์ไม่สำเร็จ',
     loadingFiles: 'กำลังโหลดไฟล์...',
@@ -2364,6 +2369,7 @@ export const th: TranslationDictionary = {
     presenceBannedNow: 'ถูกระงับอยู่ตอนนี้',
     presenceActiveNow: 'ใช้งานอยู่ตอนนี้',
     viewUserDetails: 'ดูรายละเอียด',
+    userMoreActions: 'การดำเนินการเพิ่มเติมสำหรับ {username}',
     userDetailTitle: 'รายละเอียดผู้ใช้',
     userDetailDescription: 'ข้อมูลบัญชี แสดงเฉพาะผู้ดูแลระบบ',
     detailName: 'ชื่อ',
@@ -4076,7 +4082,8 @@ export const th: TranslationDictionary = {
       open_in_gmail: 'เปิดใน Gmail',
       unread: 'ยังไม่ได้อ่าน',
       attachments: 'ไฟล์แนบ ({count})',
-      download: 'ดาวน์โหลด {name}.dll',
+      downloadFailed: 'ดาวน์โหลดไม่สำเร็จ ลองอีกครั้ง',
+      download: 'ดาวน์โหลด {name}',
       htmlIframeTitle: 'เนื้อความอีเมล',
       toggleHtml: 'สลับ HTML',
       showHtml: 'แสดง HTML',

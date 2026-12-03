@@ -12,7 +12,9 @@ import {
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import type { PaginatedResult } from '../../../common/types';
 import { MemoryAuditService } from '../../memory-audit/services/memory-audit.service';
+import { MemorySensitivityManager } from '../../memory/managers/memory-sensitivity.manager';
 import { MemoryRepository } from '../../memory/repositories/memory.repository';
+import { strictestSensitivity } from '../../../common/utilities/strictest-sensitivity.utility';
 import { MemorySuggestionRepository } from '../repositories/memory-suggestion.repository';
 import type { ApproveSuggestionDto } from '../dto/approve-suggestion.dto';
 import type { ListMemorySuggestionsQueryDto } from '../dto/list-memory-suggestions-query.dto';
@@ -28,6 +30,7 @@ export class MemorySuggestionService {
     private readonly memoryRepo: MemoryRepository,
     private readonly auditService: MemoryAuditService,
     private readonly rabbitMQService: RabbitMQService,
+    private readonly sensitivityManager: MemorySensitivityManager,
   ) {}
 
   async list(
@@ -66,35 +69,8 @@ export class MemorySuggestionService {
         return existing;
       }
     }
-    if (this.isDecided(suggestion)) {
-      throw new BusinessException(
-        'Suggestion already decided',
-        'SUGGESTION_ALREADY_DECIDED',
-        HttpStatus.CONFLICT,
-      );
-    }
-    if (suggestion.sensitivity === MemorySensitivity.REDACTED && dto.editedContent === undefined) {
-      throw new BusinessException(
-        'Edit required to approve a redacted suggestion',
-        'REDACTED_REQUIRES_EDIT',
-        HttpStatus.UNPROCESSABLE_ENTITY,
-      );
-    }
-    const memory = await this.memoryRepo.create({
-      userId,
-      type: suggestion.type,
-      content: dto.editedContent ?? suggestion.content,
-      sourceThreadId: suggestion.sourceThreadId ?? undefined,
-      sourceMessageId: suggestion.sourceMessageId ?? undefined,
-      scope: dto.scope,
-      scopeRef: dto.scopeRef,
-      retentionPolicy: dto.retentionPolicy,
-      expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : undefined,
-      source: MemorySource.AI_EXTRACTED,
-      sensitivity: suggestion.sensitivity,
-      confidence: suggestion.confidence,
-      provenanceJson: { suggestionId },
-    });
+    this.assertApprovable(suggestion, dto);
+    const memory = await this.createApproved(userId, suggestion, dto);
     await this.suggestionRepo.decide(suggestionId, {
       status: MemorySuggestionStatus.APPROVED,
       decidedBy: userId,
@@ -194,6 +170,48 @@ export class MemorySuggestionService {
       }
     }
     return { approved, skipped };
+  }
+
+  private assertApprovable(suggestion: MemorySuggestion, dto: ApproveSuggestionDto): void {
+    if (this.isDecided(suggestion)) {
+      throw new BusinessException(
+        'Suggestion already decided',
+        'SUGGESTION_ALREADY_DECIDED',
+        HttpStatus.CONFLICT,
+      );
+    }
+    if (suggestion.sensitivity === MemorySensitivity.REDACTED && dto.editedContent === undefined) {
+      throw new BusinessException(
+        'Edit required to approve a redacted suggestion',
+        'REDACTED_REQUIRES_EDIT',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
+  }
+
+  private async createApproved(
+    userId: string,
+    suggestion: MemorySuggestion,
+    dto: ApproveSuggestionDto,
+  ): Promise<MemoryRecord> {
+    // The edited text is client input: it is classified and masked like any other write.
+    const content = dto.editedContent ?? suggestion.content;
+    const verdict = this.sensitivityManager.classify(content);
+    return this.memoryRepo.create({
+      userId,
+      type: suggestion.type,
+      content: verdict.redactedPreview ?? content,
+      sourceThreadId: suggestion.sourceThreadId ?? undefined,
+      sourceMessageId: suggestion.sourceMessageId ?? undefined,
+      scope: dto.scope,
+      scopeRef: dto.scopeRef,
+      retentionPolicy: dto.retentionPolicy,
+      expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : undefined,
+      source: MemorySource.AI_EXTRACTED,
+      sensitivity: strictestSensitivity(suggestion.sensitivity, verdict.verdict),
+      confidence: suggestion.confidence,
+      provenanceJson: { suggestionId: suggestion.id },
+    });
   }
 
   private async assertOwnedSuggestion(

@@ -10,8 +10,10 @@ import {
   RESEARCH_PLATFORM_CELL_CLASS,
   RESEARCH_PLATFORM_EMPTY_CELL,
 } from '@/constants/research-platform.constants';
+import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { ResearchPlatformRowProps } from '@/types/research-platform.types';
+import { formatLocalList } from '@/utilities/list-format.utility';
 
 /** One platform: a table row on a mouse, a labelled card on touch (like the search providers page). */
 export function ResearchPlatformRow({
@@ -25,6 +27,7 @@ export function ResearchPlatformRow({
   onEdit,
   onDelete,
 }: ResearchPlatformRowProps): React.ReactElement {
+  const { locale } = useTranslation();
   return (
     <tr
       data-testid={`research-platform-row-${platform.slug}`}
@@ -58,14 +61,16 @@ export function ResearchPlatformRow({
         data-label={t('researchPlatforms.col.domains')}
         className={cn(RESEARCH_PLATFORM_CELL_CLASS, 'text-muted-foreground break-all')}
       >
-        {platform.domains.length > 0 ? platform.domains.join(', ') : RESEARCH_PLATFORM_EMPTY_CELL}
+        {platform.domains.length > 0
+          ? formatLocalList(platform.domains, locale)
+          : RESEARCH_PLATFORM_EMPTY_CELL}
       </td>
       <td
         data-label={t('researchPlatforms.col.languages')}
         className={cn(RESEARCH_PLATFORM_CELL_CLASS, 'text-muted-foreground')}
       >
         {platform.languages.length > 0
-          ? platform.languages.join(', ')
+          ? formatLocalList(platform.languages, locale)
           : t('researchPlatforms.anyLanguage')}
       </td>
       <td

@@ -265,3 +265,19 @@ and `20261130090100_add_client_presence_and_usage_client` (both additive and ide
 
 The column is a label for statistics only. Rollback: an older auth image cannot read a row holding `CLI` or
 `UNKNOWN`; rewrite or revoke those sessions first.
+
+## Unbilled thinking records (2026-12-03, ADR-267)
+
+Migration `20261203120000_add_unbilled_thinking_records` (additive and idempotent, no backfill). Written only by
+`UnbilledThinkingRepository`; never read by quota, credit, billing or statistics code. No foreign key to `users`.
+
+| Column                     | Type              | Notes                                       |
+| -------------------------- | ----------------- | ------------------------------------------- |
+| `id`                       | TEXT, primary key |                                             |
+| `user_id`                  | TEXT              | index (`user_id`, `created_at`)             |
+| `provider`, `model`        | TEXT              |                                             |
+| `thinking_tokens`          | INTEGER           | spent by the provider, billed to nobody     |
+| `estimated_cost_micro_usd` | BIGINT, NULL      | NULL = the model has no published price     |
+| `context`                  | TEXT              | ledger context or internal-generate surface |
+| `answered`                 | BOOLEAN           | false when the call failed                  |
+| `created_at`               | TIMESTAMP(3)      | indexed                                     |

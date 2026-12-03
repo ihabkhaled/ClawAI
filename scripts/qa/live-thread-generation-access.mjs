@@ -70,6 +70,7 @@ const must = (label, answer) => {
 
 const admin = await signIn(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
 const email = `qa-threadaccess-${stamp}@example.com`;
+const initialPassword = `Qa1!${randomBytes(18).toString('base64url')}`;
 const password = `Qa1!${randomBytes(18).toString('base64url')}`;
 const publicationId = `qathreadaccesspub${stamp}`;
 const jobId = `qathreadaccessjob${stamp}`;
@@ -118,10 +119,18 @@ try {
     await call('POST', '/users', admin.token, {
       email,
       username: `qa-threadaccess-${stamp}`,
-      password,
+      password: initialPassword,
       role: 'USER',
     }),
   ).id;
+  // An admin-made account must change its password before anything else answers it (ADR-265).
+  must(
+    'password change',
+    await call('PATCH', '/users/me/password', (await signIn(email, initialPassword)).token, {
+      currentPassword: initialPassword,
+      newPassword: password,
+    }),
+  );
   must(
     'plan assign',
     await call('POST', `/admin/plans/users/${userId}/assign`, admin.token, {

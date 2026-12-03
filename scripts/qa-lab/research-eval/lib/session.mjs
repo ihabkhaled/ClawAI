@@ -40,6 +40,17 @@ export async function provisionEvalUser(
     );
     if (!assigned.ok) throw new Error(`plan not assigned: ${assigned.status}`);
     await client.loginAs(account.email, account.password);
+    // An admin-made account must change its password before anything else answers it (ADR-265).
+    const password = `Qa2!${crypto.randomBytes(18).toString('base64url')}`;
+    const changed = await client.api(
+      'PATCH',
+      '/users/me/password',
+      { currentPassword: account.password, newPassword: password },
+      { retries: 0 },
+    );
+    if (!changed.ok) throw new Error(`password not changed: ${changed.status}`);
+    session.password = password;
+    await client.loginAs(account.email, password);
   } catch (error) {
     await client.loginAs(process.env.QA_LAB_EMAIL, process.env.QA_LAB_PASSWORD);
     await client.api('DELETE', `/users/${id}`, undefined, { retries: 0 });

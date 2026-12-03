@@ -5,6 +5,7 @@ import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { PlanLockedOffer } from '@/components/feature-access/plan-locked-offer';
 import { PLAN_FEATURE_LABEL_KEYS } from '@/constants/upgrade-cta.constants';
 import { ComponentSize } from '@/enums';
+import { usePasswordChangeHold } from '@/hooks/auth/use-password-change-hold';
 import { useRoutePermissionGuard } from '@/hooks/auth/use-route-permission-guard';
 import { useTranslation } from '@/lib/i18n';
 import type { PortalContentProps } from '@/types';
@@ -17,9 +18,11 @@ import type { PortalContentProps } from '@/types';
 // The backend still enforces access — this is the UI layer only.
 export function PortalContent({ children }: PortalContentProps): React.ReactElement {
   const { allowed, isLoading, lockedPlanFeature } = useRoutePermissionGuard();
+  const isHeldForPasswordChange = usePasswordChangeHold();
   const { t } = useTranslation();
 
-  if (isLoading && !allowed) {
+  // A forced password change draws no other page: its queries would all be refused (ADR-265).
+  if (isHeldForPasswordChange || (isLoading && !allowed)) {
     return (
       <div className="flex items-center justify-center py-20">
         <LoadingSpinner size={ComponentSize.MD} label={t('common.loading')} />

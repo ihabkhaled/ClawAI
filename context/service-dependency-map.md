@@ -110,5 +110,9 @@ wallet reservations stay in the existing credit system.
 `claw-threads-service` and `claw-thread-generation-service` consume independently
 and write hashed tombstones in their own databases. `claw-plugin-service` consumes it
 too and deletes the user's installs, consents, credentials and invocation audit
-(idempotent, no tombstone needed). No cross-service database access is allowed.
+(idempotent, no tombstone needed). `claw-file-service` records a hashed tombstone in
+`claw_files` and removes the user's files, chunks, bytes and published pages (ADR-266). Before
+removing, it confirms over HTTP with `claw-auth-service` (`internal/users/:id/identity`, service
+token) that the user row is gone.
+No cross-service database access is allowed.
 See ADR-160, ADR-172 and rule 61.

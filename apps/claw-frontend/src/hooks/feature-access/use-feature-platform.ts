@@ -1,6 +1,7 @@
 import { ProductFeature } from '@claw/shared-types';
 import { useMemo } from 'react';
 
+import { useIsPasswordChangePending } from '@/hooks/auth/use-is-password-change-pending';
 import { useHighlightConfig } from '@/hooks/highlights/use-highlight-config';
 import { useLiveConfig } from '@/hooks/live/use-live-config';
 import type { FeaturePlatformState } from '@/types/feature-access.types';
@@ -14,8 +15,9 @@ export function useFeaturePlatform(
   feature: ProductFeature,
   enabled: boolean,
 ): FeaturePlatformState {
-  const live = useLiveConfig(enabled && feature === ProductFeature.LIVE_VIDEOS);
-  const highlights = useHighlightConfig(enabled && feature === ProductFeature.HIGHLIGHTS);
+  const canAsk = !useIsPasswordChangePending() && enabled;
+  const live = useLiveConfig(canAsk && feature === ProductFeature.LIVE_VIDEOS);
+  const highlights = useHighlightConfig(canAsk && feature === ProductFeature.HIGHLIGHTS);
 
   return useMemo((): FeaturePlatformState => {
     if (feature === ProductFeature.LIVE_VIDEOS) {

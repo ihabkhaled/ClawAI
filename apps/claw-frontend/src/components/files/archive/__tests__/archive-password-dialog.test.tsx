@@ -135,3 +135,24 @@ describe('ArchivePasswordDialog', () => {
     logSpy.mockRestore();
   });
 });
+
+describe('ArchivePasswordDialog when the server could not unpack', () => {
+  it('says no attempt was used and keeps the input usable', () => {
+    render(
+      <ArchivePasswordDialog
+        open
+        password="x"
+        status={ArchivePasswordPromptStatus.StagingFailed}
+        onOpenChange={vi.fn()}
+        onPasswordChange={vi.fn()}
+        onSubmit={vi.fn()}
+        t={t}
+      />,
+    );
+
+    expect(screen.getByTestId('archive-password-error')).toHaveTextContent(
+      'codeLabels.apiErrors.archiveStagingFailed',
+    );
+    expect(screen.getByTestId('archive-password-input')).toBeEnabled();
+  });
+});

@@ -9,6 +9,7 @@ import { BusinessException } from '../../../common/errors/business.exception';
 import { EntityNotFoundException } from '../../../common/errors/entity-not-found.exception';
 import { sha256Hex } from '../../../common/utilities/crypto.utility';
 import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
+import { withSafeErrorMessage } from '../../../common/utilities/stored-failure-text.utility';
 import { withoutNul } from '../../../common/utilities/without-nul.utility';
 import { ResearchUsageService } from '../../../common/services/research-usage.service';
 import { ResearchSpendKind } from '../../governance/enums/research-spend-kind.enum';
@@ -185,11 +186,12 @@ export class FetchService {
     if (job === null) {
       throw new EntityNotFoundException('FetchJob', id);
     }
-    return job;
+    return withSafeErrorMessage(job);
   }
 
   async listJobs(userId: string, limit: number): Promise<Omit<FetchJob, 'content'>[]> {
-    return this.jobs.listByUser(userId, limit);
+    const jobs = await this.jobs.listByUser(userId, limit);
+    return jobs.map((job) => withSafeErrorMessage(job));
   }
 
   /**

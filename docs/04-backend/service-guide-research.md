@@ -45,7 +45,7 @@ Every adapter returns the same normalized `SearchResult` shape (`id`, `title`, `
 - Merge: score from the rank inside each provider's list, canonical-URL dedupe, +0.05 per extra provider that found it.
 - One or more providers down is tolerated and reported. All down: run `FAILED`, `SEARCH_FAILED` 502, no second round of calls.
 - 429 `PROVIDER_RATE_LIMITED`, 401/403 `PROVIDER_AUTH_FAILED`, 5xx/network `PROVIDER_UNAVAILABLE`, bound `SEARCH_TIMEOUT`.
-- Breaker (this process only): 3 consecutive failures, `SKIPPED` for 30 s, then one half-open probe; if all are open all are tried.
+- Breaker (this process only): 3 consecutive failures, `SKIPPED` for 30 s, then one half-open probe; if all are open all are tried. A quota refusal keeps it out for 15 minutes (see "provider replies, old rows and quota refusals").
 - Billing: one `WEB_SEARCH` unit per adapter call, so N units per search (Ollama Web may add up to 2 for its parallel DuckDuckGo/Bing fallbacks). The plan's rule is enforced (see "The web search and web fetch allowance"). No seeded plan caps it; a `LIMITED` number counts provider calls, not searches.
 - Log line per provider: `search.provider run= provider= kind= status= latencyMs= results= code=`.
 
@@ -916,5 +916,30 @@ The admin runs page (`/research/runs`, frontend) polled `GET /api/v1/research/ru
 - **NUL.** Every repository write of outside text removes NUL characters (`without-nul.utility.ts`).
 - **Firecrawl.** `/v2/search` returns `data.web`; the adapter read `data` as a list and failed every search with
   `map is not a function`. Both shapes are read now; any other shape is a provider failure with a fixed sentence.
-- **Old rows.** Rows stored before this change keep their text; the web app shows one translated sentence in place of
-  driver or runtime text.
+- **Old rows.** Rows stored before this change keep their text in the database; the API no longer returns it (next
+  section).
+
+## Update 2026-12-03 - provider replies, old rows and quota refusals
+
+- **Every search provider's answer is shape-checked** (`search/schemas/provider-reply.schema.ts`,
+  `search/utilities/provider-reply.utility.ts`): Tavily, Exa, SearXNG, Brave, SerpApi, Ollama web and Firecrawl. An
+  answer that is not JSON or has no readable list is a provider failure, `<Name> search failed: the answer could not be
+read`. A row without an `http(s)` address is skipped; a field of the wrong type is dropped (a missing title becomes
+  the address). Brave without `web` and SerpApi without `organic_results` are still zero results. The Bing RSS and
+  DuckDuckGo fallbacks are text parsers: their parsing is unchanged.
+- **Replies are size-limited.** JSON, Bing RSS and DuckDuckGo pages are read through `readLimitedBody` up to
+  `SEARCH_REPLY_MAX_BYTES` (8 MiB). Past it the download is cancelled and the answer is unreadable.
+- **Runtime-crawl start refusal.** The `UNSAFE_URL` exception carries a fixed sentence, not the URL-safety text
+  that names the host. The exception filter never sent `details` to the client.
+- **Health checks.** `testConnection` stores and returns only fixed text: `HTTP <status>`, `<Name> requires apiKey` or
+  a failure sentence. An older raw `validationError` is mapped when the provider is read (that list is readable with
+  `RESEARCH_USE`). A passing test also clears the provider's breaker.
+- **Old rows are made safe when read** (`common/utilities/stored-failure-text.utility.ts`): `GET /research/runs[/:id]`
+  (`errorMessage`, `bundle.warnings`, `trace[].message`), `GET /research/search/runs[/:id]` and
+  `GET /research/fetch/jobs[/:id]` (`errorMessage`). A raw reason becomes the fixed text that keeps the web app's
+  sentence (`research-warning.constants.ts` order). The row is not rewritten. No migration. Runtime-crawl rows are not
+  mapped: they are purged after 7 days. Chat messages that already copied a run are outside this service.
+- **Quota refusals.** At the third consecutive failure, HTTP 402 opens the breaker for
+  `SEARCH_BREAKER_QUOTA_COOLDOWN_MS` (15 minutes), not 30 s. HTTP 429 gets the 30 s first; a 429 on the retry opens it
+  for 15 minutes. Redis holds `openedAt:cooldownMs` for a long one. It is the AUTO breaker only: a picked
+  `providerId` (including SerpApi's deeper result pages) and the "all breakers open" case still call the provider.

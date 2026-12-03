@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ToastVariant } from '@/enums/toast-variant.enum';
+import { ApiClientError } from '@/services/shared/api-client';
 import { showToast } from '@/utilities/toast.utility';
 
 const mockToast = vi.fn();
@@ -12,6 +13,16 @@ vi.mock('@/components/ui/use-toast', () => ({
 describe('showToast', () => {
   beforeEach(() => {
     mockToast.mockClear();
+  });
+
+  it('says nothing about a refusal the change page already explains (ADR-265)', () => {
+    showToast.apiError(
+      new ApiClientError({ message: '', status: 403, code: 'PASSWORD_CHANGE_REQUIRED' }),
+      'Something failed',
+      { translate: (key) => key },
+    );
+
+    expect(mockToast).not.toHaveBeenCalled();
   });
 
   // ---------- success ----------

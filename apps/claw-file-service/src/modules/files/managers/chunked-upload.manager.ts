@@ -350,6 +350,47 @@ export class ChunkedUploadManager {
     return { uploadId, aborted: true };
   }
 
+  /**
+   * Every half-finished upload of one account, for its deletion (ADR-266). Never throws: one bad
+   * folder must not stop the rest of the removal. `failed` is what a later pass has to retry.
+   */
+  removeAllForOwner(userId: string): { removed: number; failed: number } {
+    const outcome = { removed: 0, failed: 0 };
+    for (const entry of this.listSessions(outcome)) {
+      if (!this.isOwnedBy(entry, userId)) {
+        continue;
+      }
+      try {
+        this.cleanup(entry);
+        outcome.removed += 1;
+      } catch {
+        outcome.failed += 1;
+        this.logger.warn(`removeAllForOwner: "${entry}" not removed, will retry`);
+      }
+    }
+    return outcome;
+  }
+
+  private listSessions(outcome: { failed: number }): string[] {
+    const root = this.sessionsRoot();
+    try {
+      return fs.existsSync(root) ? fs.readdirSync(root) : [];
+    } catch {
+      outcome.failed += 1;
+      this.logger.warn('listSessions: the staging area cannot be listed, will retry');
+      return [];
+    }
+  }
+
+  /** An unreadable folder cannot be attributed to anyone; the TTL sweep reports it. */
+  private isOwnedBy(uploadId: string, userId: string): boolean {
+    try {
+      return this.readManifest(uploadId).userId === userId;
+    } catch {
+      return false;
+    }
+  }
+
   cleanup(uploadId: string): void {
     const dir = this.sessionDir(uploadId);
     if (fs.existsSync(dir)) {

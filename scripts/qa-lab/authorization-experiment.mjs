@@ -11,7 +11,8 @@
 //   export NODE_EXTRA_CA_CERTS=./certs/rootCA.pem
 //   export QA_LAB_EMAIL=… QA_LAB_PASSWORD=…      (user A)
 //   node authorization-experiment.mjs
-import { BASE, login, loadAllowedModels, api, createThread, sendMessage, awaitAssistant, getReceipt, writeJson, sleep } from './client.mjs';
+import { randomBytes } from 'node:crypto';
+import { BASE, login, loadAllowedModels, createThread, sendMessage, awaitAssistant, getReceipt, writeJson, sleep } from './client.mjs';
 
 const RUN_ID = `AUTHZ-${Date.now().toString(36)}`;
 const OUT = `./results/${RUN_ID}`;
@@ -30,7 +31,7 @@ const suffix = Date.now().toString(36);
 const attacker = {
   email: `qa-authz-${suffix}@claw.local`,
   username: `qaauthz${suffix}`,
-  password: 'QaAuthzProbe123!',
+  password: `Qa1!${randomBytes(12).toString('hex')}Zz`,
   firstName: 'Authz',
   lastName: 'Probe',
 };
@@ -89,9 +90,23 @@ const created = await rawRequest('POST', '/users', adminLogin.body.tokens.access
 if (created.status >= 400 && created.status !== 409) {
   throw new Error(`create attacker failed ${created.status} ${JSON.stringify(created.body)}`);
 }
-const loggedIn = await rawRequest('POST', '/auth/login', null, {
+// An admin-made account must change its password first (ADR-265). Without this every probe below
+// is refused for that reason alone and would be scored as "denied".
+const initialLogin = await rawRequest('POST', '/auth/login', null, {
   email: attacker.email,
   password: attacker.password,
+});
+const nextPassword = `Qa2!${randomBytes(12).toString('hex')}Zz`;
+const changed = await rawRequest(
+  'PATCH',
+  '/users/me/password',
+  initialLogin.body?.tokens?.accessToken,
+  { currentPassword: attacker.password, newPassword: nextPassword },
+);
+if (changed.status >= 300) throw new Error(`attacker password change failed ${changed.status}`);
+const loggedIn = await rawRequest('POST', '/auth/login', null, {
+  email: attacker.email,
+  password: nextPassword,
 });
 if (loggedIn.status !== 200) {
   throw new Error(`attacker login failed ${loggedIn.status} ${JSON.stringify(loggedIn.body)}`);

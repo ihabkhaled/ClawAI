@@ -972,4 +972,28 @@ field silently bills a long prompt at the short-prompt price. Pinned by `credit-
 
 `UsersService.changePassword` refuses a new password that verifies against the stored hash (`SAME_PASSWORD_ERROR`, 400),
 for forced and ordinary changes alike: a forced change must not "rotate" to the password the administrator knows.
-`mustChangePassword` is enforced by the web app only. No service refuses other requests while it is true.
+
+## Forced password change (ADR-265, 2026-12-03)
+
+- `mustChangePassword` is refused server-side by every service (403 `PASSWORD_CHANGE_REQUIRED`). The signer puts the
+  claim in the access token; `SessionRevocationGuard` enforces it.
+- `@AllowDuringPasswordChange()` is on logout, `GET /auth/me` and `PATCH /users/me/password` only. A root test fails
+  a fourth.
+- Whatever SETS the flag must also call `SessionRevocationCacheService.requirePasswordChange`; whatever clears it on
+  the user's own change calls `passwordChangeCompleted` (the token already held works at once).
+  `PasswordChangeMarkerService` rewrites the per-user markers every 60 s for credentials that carry no claim.
+- The refusal is not a `ForbiddenException`: it must never feed the abuse classifier.
+
+## Revocation never waits on Redis (ADR-269, 2026-12-03)
+
+- Close sessions in the database first, then publish. `SessionRevocationCacheService` bounds every write (2 s): the
+  client queues commands for as long as Redis is down, so an unbounded await hangs the request.
+- `POST internal/users/blocked` tells agent-service which accounts are banned, not `ACTIVE` or gone. A new way to
+  block an account must show up in `findBlockedIds`.
+- Publish `user.deleted` with `publishConfirmed`, never `publish`.
+
+## Unbilled thinking records (ADR-267, 2026-12-03)
+
+`POST internal/quota/unbilled-thinking` writes `unbilled_thinking_records`: provider cost nobody is billed for. Never
+read that table from quota, credit, billing or statistics code; `unbilled-thinking.endpoint.spec.ts` fails if a second
+file touches it.

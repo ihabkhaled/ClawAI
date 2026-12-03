@@ -1332,10 +1332,10 @@ export const LIVE_TRANSLATIONS: Record<Locale, LiveLocaleTranslation> = {
       failedTitle: 'El análisis falló',
       failedDescription: 'El análisis se detuvo por un error. Inténtalo de nuevo más tarde.',
       failedTooLargeDescription:
-        'Esta grabación es demasiado grande para analizarla. Prueba con un video más corto o de menor calidad.',
+        'Esta grabación es demasiado grande para analizarla. Prueba con un vídeo más corto o de menor calidad.',
       failedRejectedDescription:
         'Este contenido no superó nuestra comprobación de seguridad, así que no se analizó.',
-      failedUnusableDescription: 'El servidor no pudo leer audio ni video de esta fuente.',
+      failedUnusableDescription: 'El servidor no pudo leer audio ni vídeo de esta fuente.',
       failedScanUnavailableDescription:
         'Nuestra comprobación de seguridad no está disponible ahora, así que no se analizó nada. Inténtalo más tarde.',
       failedSourceDescription:

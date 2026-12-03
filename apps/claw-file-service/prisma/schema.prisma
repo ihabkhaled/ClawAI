@@ -103,3 +103,20 @@ model PublishedArtifact {
   @@index([userId, createdAt])
   @@map("published_artifacts")
 }
+
+// A deleted account (ADR-266). Written when `user.deleted` arrives and read by every write that
+// would make a file or a page for a user. `userId` is kept only until the purge is complete; the
+// hash stays, so nothing can ever be created for that account again.
+model DeletedAccount {
+  accountHash   String    @id @map("account_hash")
+  userId        String?   @map("user_id")
+  eventId       String    @map("event_id")
+  deletedAt     DateTime  @map("deleted_at")
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at")
+  purgedAt      DateTime? @map("purged_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@index([purgedAt, nextAttemptAt])
+  @@map("deleted_accounts")
+}

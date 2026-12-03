@@ -158,6 +158,29 @@ describe('the source step with two ways in', () => {
     expect(preview).toHaveTextContent('2:05');
     expect(preview).not.toHaveTextContent('UPLOAD');
   });
+
+  it('names a checked link by its platform brand, never the platform code', () => {
+    render(
+      <HighlightSourceStep
+        wizard={wizard({
+          probe: {
+            probeToken: 't',
+            expiresAt: '2026-12-02T12:00:00.000Z',
+            platform: 'YOUTUBE',
+            watchUrl: 'https://www.youtube.com/watch?v=abcdefghijk',
+            title: null,
+            durationMs: 125_000,
+            width: null,
+            height: null,
+            youtubeUpload: HighlightYoutubeAvailability.AVAILABLE,
+          },
+        })}
+      />,
+    );
+    const preview = screen.getByTestId('highlight-source-preview');
+    expect(preview).toHaveTextContent('YouTube');
+    expect(preview).not.toHaveTextContent('YOUTUBE');
+  });
 });
 
 describe('the upload panel', () => {

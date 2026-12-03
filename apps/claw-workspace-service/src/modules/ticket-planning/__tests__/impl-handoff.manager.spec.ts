@@ -18,6 +18,11 @@ vi.mock('../../../app/config/app.config', () => ({
   },
 }));
 
+// Headers are put together at run time: no key-shaped literal in the source.
+const keyHeader = (label: string): string =>
+  `${'-'.repeat(5)}BEGIN ${label}PRIVATE KEY${label === 'PGP ' ? ' BLOCK' : ''}${'-'.repeat(5)}`;
+const KEY_LABELS = ['', 'RSA ', 'EC ', 'DSA ', 'OPENSSH ', 'ENCRYPTED ', 'PGP '];
+
 const ROW = {
   id: 'handoff-1',
   sourceQueueId: 'queue-1',
@@ -99,5 +104,25 @@ describe('ImplHandoffManager service-to-service calls', () => {
       expect.anything(),
     );
     expect(sentHeaders().Authorization).toBe('Service service-secret-token-0000000000');
+  });
+});
+
+describe('ImplHandoffManager private keys', () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it.each(KEY_LABELS)('refuses a brief with a "%sPRIVATE KEY" header', async (label) => {
+    await expect(
+      manager().handoff({
+        sourceQueueId: 'queue-1',
+        userId: 'user-1',
+        mode: 'CHAT' as never,
+        brief: `Use this:
+${keyHeader(label)}
+body`,
+      }),
+    ).rejects.toMatchObject({ code: 'IMPL_PROMPT_SECRET_DETECTED' });
+    expect(guardedFetch).not.toHaveBeenCalled();
   });
 });

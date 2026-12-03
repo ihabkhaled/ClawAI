@@ -439,6 +439,25 @@ describe('RuntimeCrawlManager.start (extract)', () => {
     );
   });
 
+  it.each([
+    'http://192.168.1.1/internal-path',
+    'ftp://files.example.com/secret',
+    'https://user:pass@example.com/',
+    'http://169.254.169.254/latest/meta-data/',
+  ])('the refusal of %s carries a fixed sentence, never the URL or its host', async (url) => {
+    const ctx = build();
+    const error = await ctx.manager
+      .start('user-1', { url, profile: 'extract' })
+      .catch((caught: unknown) => caught);
+
+    expect((error as BusinessException).details).toEqual({
+      message: 'The address is not allowed.',
+    });
+    expect(JSON.stringify((error as BusinessException).getResponse())).not.toContain(
+      new URL(url).hostname,
+    );
+  });
+
   it('reports the user when the fetch layer refuses a start URL that passed the syntax check', async () => {
     const ctx = build();
     ctx.fetchService.fetchPage.mockRejectedValue(

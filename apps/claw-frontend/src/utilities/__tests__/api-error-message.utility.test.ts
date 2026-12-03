@@ -132,3 +132,15 @@ describe('resolveApiErrorMessage rate limit', () => {
     });
   });
 });
+
+describe('resolveApiErrorMessage account and run codes', () => {
+  it.each([
+    ['PASSWORD_CHANGE_REQUIRED', 403, 'auth.mustChangePasswordBody'],
+    ['ACCOUNT_DELETED', 410, 'codeLabels.apiErrors.accountDeleted'],
+    ['RUN_NOT_RESUMABLE', 400, 'codeLabels.chainRun.notResumable'],
+  ])('%s (%i) has its own sentence', (code, status, key) => {
+    const error = new ApiClientError({ message: 'server English', status, code });
+
+    expect(resolveApiErrorMessage(error, (value) => value, 'fallback')).toBe(key);
+  });
+});

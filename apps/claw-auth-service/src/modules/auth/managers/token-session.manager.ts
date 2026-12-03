@@ -281,6 +281,8 @@ export class TokenSessionManager {
         // Which app, from the session row. Analytics only: never read it for a
         // permission, a limit or a price (the client named itself).
         clientSurface: session.client,
+        // Every service refuses such a token outside the password change itself (ADR-265).
+        ...(user.mustChangePassword ? { mustChangePassword: true } : {}),
       },
       config.JWT_SECRET,
       expiresIn,

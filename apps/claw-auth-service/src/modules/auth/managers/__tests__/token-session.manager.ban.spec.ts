@@ -27,7 +27,13 @@ vi.mock('../../../../app/config/app.config', () => ({
   },
 }));
 
-const active = { id: 'user-1', email: 'u@x.co', role: UserRole.USER, status: UserStatus.ACTIVE };
+const active = {
+  id: 'user-1',
+  email: 'u@x.co',
+  role: UserRole.USER,
+  status: UserStatus.ACTIVE,
+  mustChangePassword: false,
+};
 const session = {
   id: 'session-1',
   userId: 'user-1',

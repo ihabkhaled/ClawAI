@@ -3,6 +3,7 @@ import { type Mock, vi } from 'vitest';
 import { SearchProviderKind } from '../../../../common/enums/search-provider-kind.enum';
 import { BraveAdapter } from '../brave.adapter';
 import { runSearchAdapterContract } from './search-adapter-contract';
+import { jsonReply } from './support/provider-reply';
 
 global.fetch = vi.fn();
 
@@ -15,17 +16,14 @@ const context = {
   onNetworkCall,
 };
 
-const webResults = {
-  ok: true,
-  json: async () => ({
-    web: {
-      results: [
-        { url: 'https://a.example/1', title: 'A', description: 'a' },
-        { url: 'https://b.example/2', title: 'B', description: 'b' },
-      ],
-    },
-  }),
-};
+const webResults = jsonReply({
+  web: {
+    results: [
+      { url: 'https://a.example/1', title: 'A', description: 'a' },
+      { url: 'https://b.example/2', title: 'B', description: 'b' },
+    ],
+  },
+});
 
 /** The URL of the first Brave request. */
 const sentUrl = (): URL => {

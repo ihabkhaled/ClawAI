@@ -12,6 +12,8 @@ export const PIPELINE_VERSION = 1;
 export const RUN_LEASE_SECONDS = 15;
 export const RUN_LEASE_MS = RUN_LEASE_SECONDS * 1000;
 export const RECONCILE_INTERVAL_MS = 2000;
+/** A run older than this that no open viewer session holds is stopped. */
+export const VIEWERLESS_RUN_GRACE_MS = 60_000;
 /** Statuses a worker may write under (fenced commit). */
 export const FENCED_RUN_STATUSES: readonly LiveRunStatus[] = [
   LiveRunStatus.PENDING,

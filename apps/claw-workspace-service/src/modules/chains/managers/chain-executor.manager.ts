@@ -6,9 +6,15 @@ import { ConnectorAccessService } from '../../connector-access/services/connecto
 import { WorkspaceAdapterFactory } from '../../workspace/adapters/workspace-adapter.factory';
 import { TokenRefreshManager } from '../../workspace/managers/token-refresh.manager';
 import { WorkspaceConnectorRepository } from '../../workspace/repositories/workspace-connector.repository';
+import {
+  CHAIN_RUN_ABORTED_MESSAGE,
+  CHAIN_RUN_HEARTBEAT_MS,
+  CHAIN_RUN_RESPONSE_WAIT_MS,
+} from '../constants/chain-cadence.constants';
 import { ChainRepository } from '../repositories/chain.repository';
-import { classifyChainStepError } from '../utilities/chain-error-classifier.utility';
+import { classifyChainStepError, describeError } from '../utilities/chain-error-classifier.utility';
 import { resolveChainPayload } from '../utilities/chain-placeholder-resolver.utility';
+import type { WorkspaceAdapter } from '../../workspace/adapters/workspace-adapter.interface';
 import type { ChainDsl, ChainRunView, ChainStep, ChainStepOutputs } from '../types/chain.types';
 import type { Prisma, WorkspaceProvider } from '../../../generated/prisma';
 import type { WorkspaceProvider as ProviderEnum } from '../../../common/enums/workspace-provider.enum';
@@ -26,6 +32,11 @@ import type { WorkspaceProvider as ProviderEnum } from '../../../common/enums/wo
 // Any step failure (unresolved placeholder, access denied, adapter
 // error, adapter returns success=false) fails the step AND the run,
 // and execution stops — a chain is all-or-nothing by design.
+//
+// Execution is not tied to the request: 20 slow steps outlive the browser
+// (30 s) and nginx timeouts. run()/resume() wait CHAIN_RUN_RESPONSE_WAIT_MS,
+// then answer with the RUNNING view; the run carries on, records every step,
+// and is read back through GET :id/runs.
 @Injectable()
 export class ChainExecutorManager {
   private readonly logger = new Logger(ChainExecutorManager.name);
@@ -40,7 +51,7 @@ export class ChainExecutorManager {
 
   async run(userId: string, chainId: string): Promise<ChainRunView> {
     const chain = await this.chainRepo.findById(chainId);
-    if (chain === null || chain.userId !== userId) {
+    if (chain?.userId !== userId) {
       throw new BusinessException('workspace.chain.not_found', 'NOT_FOUND', HttpStatus.NOT_FOUND);
     }
     if (!chain.isEnabled) {
@@ -59,7 +70,7 @@ export class ChainExecutorManager {
       startedAt: new Date(),
     });
 
-    return this.executeFromIndex(userId, runRow.id, dsl, {}, 0);
+    return this.respondWithin(runRow.id, this.executeFromIndex(userId, runRow.id, dsl, {}, 0));
   }
 
   /**
@@ -80,11 +91,11 @@ export class ChainExecutorManager {
    */
   async resume(userId: string, chainId: string, runId: string): Promise<ChainRunView> {
     const chain = await this.chainRepo.findById(chainId);
-    if (chain === null || chain.userId !== userId) {
+    if (chain?.userId !== userId) {
       throw new BusinessException('workspace.chain.not_found', 'NOT_FOUND', HttpStatus.NOT_FOUND);
     }
     const run = await this.chainRepo.findRunWithSteps(runId);
-    if (run === null || run.chainId !== chainId || run.userId !== userId) {
+    if (run?.chainId !== chainId || run.userId !== userId) {
       throw new BusinessException(
         'workspace.chain.run_not_found',
         'NOT_FOUND',
@@ -92,66 +103,100 @@ export class ChainExecutorManager {
       );
     }
     if (run.status !== 'FAILED') {
-      throw new BusinessException(
-        'workspace.chain.run_not_resumable',
-        'RUN_NOT_RESUMABLE',
-        HttpStatus.BAD_REQUEST,
-        { status: run.status },
-      );
+      throw this.notResumable(run.status);
     }
 
     const dsl = run.dslSnapshot as unknown as ChainDsl;
     const outputs: ChainStepOutputs = {};
     let resumeIndex = dsl.steps.length;
     for (let i = 0; i < dsl.steps.length; i += 1) {
-      const step = dsl.steps[i];
+      const step = dsl.steps.at(i);
       if (step === undefined) continue;
       const priorAttempt = run.steps.find((s) => s.stepId === step.id && s.status === 'SUCCEEDED');
       if (priorAttempt === undefined) {
         resumeIndex = i;
         break;
       }
-      outputs[step.id] = (priorAttempt.output as Record<string, unknown> | null) ?? {};
+      Object.assign(outputs, {
+        [step.id]: (priorAttempt.output as Record<string, unknown> | null) ?? {},
+      });
     }
 
-    await this.chainRepo.updateRun(runId, {
-      status: 'RUNNING',
-      error: null,
-      finishedAt: null,
-      wasResumed: true,
-    });
-    return this.executeFromIndex(userId, runId, dsl, outputs, resumeIndex);
+    // Atomic: of two resumes sent together only one may replay the writes.
+    if (!(await this.chainRepo.claimFailedRunForResume(runId))) {
+      throw this.notResumable('RUNNING');
+    }
+    return this.respondWithin(
+      runId,
+      this.executeFromIndex(userId, runId, dsl, outputs, resumeIndex),
+    );
   }
 
+  private notResumable(status: string): BusinessException {
+    return new BusinessException(
+      'workspace.chain.run_not_resumable',
+      'RUN_NOT_RESUMABLE',
+      HttpStatus.BAD_REQUEST,
+      { status },
+    );
+  }
+
+  // Waits for the run up to the response budget, then returns whatever state the run has reached.
+  private async respondWithin(runId: string, execution: Promise<void>): Promise<ChainRunView> {
+    let timer: NodeJS.Timeout | undefined;
+    const budget = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, CHAIN_RUN_RESPONSE_WAIT_MS);
+    });
+    await Promise.race([execution, budget]);
+    clearTimeout(timer);
+    return this.buildRunView(runId);
+  }
+
+  // Never rejects: it may outlive its request, where a rejection would reach nobody.
   private async executeFromIndex(
     userId: string,
     runId: string,
     dsl: ChainDsl,
     outputs: ChainStepOutputs,
     startIndex: number,
-  ): Promise<ChainRunView> {
-    let runFailed = false;
-    let runError: string | null = null;
-
-    for (let i = startIndex; i < dsl.steps.length; i += 1) {
-      const step = dsl.steps[i];
-      if (step === undefined) continue;
-      const stepResult = await this.executeStep(userId, runId, step, i, outputs);
-      if (!stepResult.ok) {
-        runFailed = true;
-        runError = stepResult.error;
-        break;
+  ): Promise<void> {
+    const heartbeat = setInterval(() => void this.beat(runId), CHAIN_RUN_HEARTBEAT_MS);
+    try {
+      let runError: string | null = null;
+      for (let i = startIndex; i < dsl.steps.length; i += 1) {
+        const step = dsl.steps.at(i);
+        if (step === undefined) continue;
+        const stepResult = await this.executeStep(userId, runId, step, i, outputs);
+        if (!stepResult.ok) {
+          runError = stepResult.error;
+          break;
+        }
+        Object.assign(outputs, { [step.id]: stepResult.output });
       }
-      outputs[step.id] = stepResult.output;
+      await this.finishRun(runId, runError);
+    } catch (error) {
+      this.logger.error(`run: runId=${runId} aborted: ${describeError(error)}`);
+      await this.finishRun(runId, CHAIN_RUN_ABORTED_MESSAGE).catch((failure: unknown) => {
+        // The row stays RUNNING without a heartbeat, so the orphan sweep closes it.
+        this.logger.error(`run: runId=${runId} could not be closed: ${describeError(failure)}`);
+      });
+    } finally {
+      clearInterval(heartbeat);
     }
+  }
 
-    await this.chainRepo.updateRun(runId, {
-      status: runFailed ? 'FAILED' : 'COMPLETED',
-      error: runError,
-      finishedAt: new Date(),
-    });
-    this.logger.log(`run: runId=${runId} status=${runFailed ? 'FAILED' : 'COMPLETED'}`);
-    return this.buildRunView(runId);
+  private async finishRun(runId: string, runError: string | null): Promise<void> {
+    const status = runError === null ? 'COMPLETED' : 'FAILED';
+    await this.chainRepo.updateRun(runId, { status, error: runError, finishedAt: new Date() });
+    this.logger.log(`run: runId=${runId} status=${status}`);
+  }
+
+  private async beat(runId: string): Promise<void> {
+    try {
+      await this.chainRepo.touchRunningRun(runId);
+    } catch (error) {
+      this.logger.warn(`run: runId=${runId} heartbeat failed: ${describeError(error)}`);
+    }
   }
 
   // Executes one step. Returns { ok, output } on success or
@@ -188,35 +233,16 @@ export class ChainExecutorManager {
       return fail(`unresolved placeholders: ${unresolved.join(', ')}`);
     }
 
-    const canPropose = await this.accessService.can(
-      userId,
-      step.connectorId,
-      ConnectorAction.PROPOSE_AI_ACTION,
-    );
-    if (!canPropose) {
-      return fail(`no access to connector ${step.connectorId}`);
+    const writer = await this.resolveWriter(userId, step);
+    if (typeof writer === 'string') {
+      return fail(writer);
     }
-
-    const connector = await this.connectorRepo.findById(step.connectorId);
-    if (connector === null || connector.encryptedTokens === null) {
-      return fail(`connector ${step.connectorId} missing or unauthenticated`);
-    }
-    const accessToken = await this.tokenRefresh.getValidAccessToken(connector);
-    if (accessToken === null || accessToken.length === 0) {
-      return fail(`could not resolve a valid token for connector ${step.connectorId}`);
-    }
-
-    const adapter = this.adapterFactory.getAdapter(
-      connector.provider as WorkspaceProvider as ProviderEnum,
-    );
-    if (adapter.executeWriteAction === undefined) {
-      return fail(`provider ${connector.provider} has no executeWriteAction`);
-    }
+    const { adapter, accessToken } = writer;
 
     try {
-      const result = await adapter.executeWriteAction(accessToken, step.actionType, payload);
-      if (!result.success) {
-        const errorMessage = result.errorMessage ?? 'adapter returned success=false';
+      const result = await adapter.executeWriteAction?.(accessToken, step.actionType, payload);
+      if (!result?.success) {
+        const errorMessage = result?.errorMessage ?? 'adapter returned success=false';
         await this.chainRepo.updateStep(stepRow.id, {
           status: 'FAILED',
           resolvedPayload: payload as Prisma.InputJsonValue,
@@ -240,9 +266,44 @@ export class ChainExecutorManager {
       });
       return { ok: true, output };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'unknown adapter error';
-      return fail(message);
+      return fail(describeError(error));
     }
+  }
+
+  // The adapter and token a step writes with, or the reason it may not write.
+  private async resolveWriter(
+    userId: string,
+    step: ChainStep,
+  ): Promise<{ adapter: WorkspaceAdapter; accessToken: string } | string> {
+    const canPropose = await this.accessService.can(
+      userId,
+      step.connectorId,
+      ConnectorAction.PROPOSE_AI_ACTION,
+    );
+    if (!canPropose) {
+      return `no access to connector ${step.connectorId}`;
+    }
+
+    const connector = await this.connectorRepo.findById(step.connectorId);
+    if (!connector?.encryptedTokens) {
+      return `connector ${step.connectorId} missing or unauthenticated`;
+    }
+    let accessToken: string | null;
+    try {
+      accessToken = await this.tokenRefresh.getValidAccessToken(connector);
+    } catch (error) {
+      return describeError(error);
+    }
+    if (!accessToken) {
+      return `could not resolve a valid token for connector ${step.connectorId}`;
+    }
+
+    const adapter = this.adapterFactory.getAdapter(
+      connector.provider as WorkspaceProvider as ProviderEnum,
+    );
+    return adapter.executeWriteAction === undefined
+      ? `provider ${connector.provider} has no executeWriteAction`
+      : { adapter, accessToken };
   }
 
   private async buildRunView(runId: string): Promise<ChainRunView> {

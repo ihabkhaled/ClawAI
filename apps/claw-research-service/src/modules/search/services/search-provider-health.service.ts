@@ -9,19 +9,26 @@ import {
 } from '../../../common/constants/search.constants';
 import { SearchProviderRunStatus } from '../../../common/enums/search-provider-run-status.enum';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
+import {
+  breakerCooldownOf,
+  parseSharedBreaker,
+  sharedBreakerValue,
+} from '../utilities/breaker-cooldown.utility';
 import type { ProviderCounters, ProviderHealthState } from '../types/search-provider-health.types';
 
 /**
  * Per-process circuit breaker and outcome counters for search providers.
  *
  * Closed -> (N consecutive failures) -> open -> (cool-down) -> half-open:
+ * (the cool-down is long after a quota refusal, see `breakerCooldownOf`)
  * exactly ONE probe is let through; its success closes the breaker, its
  * failure re-opens it for another cool-down. While open a provider is skipped,
  * so a dead provider stops costing every search its full timeout.
  *
  * Memory is the fast path and the source of every decision. Since research
  * engine B1 (2026-11-28) an OPEN breaker is also written to Redis
- * (`research:breaker:<providerId>` = openedAt, TTL = the cool-down) and cleared
+ * (`research:breaker:<providerId>` = openedAt, with `:<cooldownMs>` for a long one, TTL = the
+ * cool-down) and cleared
  * on the success that closes it, so a restarted process does not re-learn a
  * dead provider by paying its timeout again: `hydrate` reads the key once per
  * provider per process, before that provider's first AUTO search. Redis being
@@ -56,13 +63,12 @@ export class SearchProviderHealthService {
         `${SEARCH_BREAKER_KEY_PREFIX}${providerId}`,
         SEARCH_REDIS_TIMEOUT_MS,
       );
-      const openedAt = Number(raw ?? Number.NaN);
-      const stillOpen =
-        Number.isFinite(openedAt) && Date.now() - openedAt < SEARCH_BREAKER_COOLDOWN_MS;
+      const shared = parseSharedBreaker(raw);
+      const stillOpen = shared !== null && Date.now() - shared.openedAt < shared.cooldownMs;
       if (stillOpen && !this.states.has(providerId)) {
         this.states.set(providerId, {
           consecutiveFailures: SEARCH_BREAKER_FAILURE_THRESHOLD,
-          openedAt,
+          ...shared,
           probing: false,
         });
       }
@@ -74,15 +80,15 @@ export class SearchProviderHealthService {
   }
 
   /** Fire-and-forget mirror of an open/closed breaker; a Redis failure changes nothing. */
-  private share(providerId: string, openedAt: number | null): void {
+  private share(providerId: string, state: ProviderHealthState | null): void {
     const key = `${SEARCH_BREAKER_KEY_PREFIX}${providerId}`;
     const write =
-      openedAt === null
+      state === null
         ? this.redis?.delBounded(key, SEARCH_REDIS_TIMEOUT_MS)
         : this.redis?.setBounded(
             key,
-            String(openedAt),
-            Math.ceil(SEARCH_BREAKER_COOLDOWN_MS / 1000),
+            sharedBreakerValue(state),
+            Math.ceil(state.cooldownMs / 1000),
             SEARCH_REDIS_TIMEOUT_MS,
           );
     write?.catch(() => {});
@@ -94,7 +100,7 @@ export class SearchProviderHealthService {
     if (state === undefined || state.consecutiveFailures < SEARCH_BREAKER_FAILURE_THRESHOLD) {
       return true;
     }
-    if (Date.now() - state.openedAt < SEARCH_BREAKER_COOLDOWN_MS) {
+    if (Date.now() - state.openedAt < state.cooldownMs) {
       return false;
     }
     if (state.probing) {
@@ -121,7 +127,7 @@ export class SearchProviderHealthService {
     return (
       state !== undefined &&
       state.consecutiveFailures >= SEARCH_BREAKER_FAILURE_THRESHOLD &&
-      (Date.now() - state.openedAt < SEARCH_BREAKER_COOLDOWN_MS || state.probing)
+      (Date.now() - state.openedAt < state.cooldownMs || state.probing)
     );
   }
 
@@ -133,17 +139,28 @@ export class SearchProviderHealthService {
     }
   }
 
-  recordFailure(providerId: string): void {
+  /** Forgets this provider's breaker, here and in Redis (a passing admin test). */
+  reset(providerId: string): void {
+    this.states.delete(providerId);
+    this.hydrated.add(providerId);
+    this.share(providerId, null);
+  }
+
+  recordFailure(providerId: string, httpStatus: number | null = null): void {
     const state = this.states.get(providerId) ?? {
       consecutiveFailures: 0,
       openedAt: 0,
+      cooldownMs: SEARCH_BREAKER_COOLDOWN_MS,
       probing: false,
     };
+    const failedProbe = state.probing;
     state.consecutiveFailures += 1;
     state.probing = false;
     if (state.consecutiveFailures >= SEARCH_BREAKER_FAILURE_THRESHOLD) {
-      state.openedAt = Date.now();
-      this.share(providerId, state.openedAt);
+      const now = Date.now();
+      state.cooldownMs = breakerCooldownOf(state, httpStatus, failedProbe, now);
+      state.openedAt = now;
+      this.share(providerId, state);
     }
     this.states.delete(providerId);
     this.states.set(providerId, state);

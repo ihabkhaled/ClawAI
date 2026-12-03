@@ -66,6 +66,11 @@ async function expectRefusal(
   expect(error.getStatus()).toBe(status);
 }
 
+// Headers are put together at run time: no key-shaped literal in the source.
+const keyHeader = (label: string): string =>
+  `${'-'.repeat(5)}BEGIN ${label}PRIVATE KEY${label === 'PGP ' ? ' BLOCK' : ''}${'-'.repeat(5)}`;
+const KEY_LABELS = ['', 'RSA ', 'EC ', 'DSA ', 'OPENSSH ', 'ENCRYPTED ', 'PGP '];
+
 describe('ArtifactsService', () => {
   let repository: ReturnType<typeof makeRepository>;
   let service: ArtifactsService;
@@ -158,6 +163,19 @@ describe('ArtifactsService', () => {
         ArtifactErrorCode.NOT_TEXT,
         HttpStatus.UNPROCESSABLE_ENTITY,
       );
+    });
+
+    it.each(KEY_LABELS)('refuses a "%sPRIVATE KEY" header with 422', async (label) => {
+      const page = `# Notes
+
+${keyHeader(label)}
+body`;
+      await expectRefusal(
+        service.publish('user_1', { ...dto, content: page, sha256: sha(page) }, false),
+        ArtifactErrorCode.CONTAINS_SECRET,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+      expect(repository.create).not.toHaveBeenCalled();
     });
 
     it('refuses a sha256 that does not match the content with 400', async () => {

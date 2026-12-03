@@ -11,6 +11,8 @@ import { PlansModule } from '../plans/plans.module';
 import { UserDeletionOutboxRepository } from './repositories/user-deletion-outbox.repository';
 import { UserDeletionOutboxPublisher } from './services/user-deletion-outbox.publisher';
 import { UserAdminActionsService } from './services/user-admin-actions.service';
+import { PasswordChangeMarkerService } from './services/password-change-marker.service';
+import { AccountStandingService } from './services/account-standing.service';
 
 @Module({
   // Roles and plans are imported for one reason each: the role audit trail, and the
@@ -22,6 +24,8 @@ import { UserAdminActionsService } from './services/user-admin-actions.service';
   providers: [
     UsersService,
     UserAdminActionsService,
+    PasswordChangeMarkerService,
+    AccountStandingService,
     UsersRepository,
     UserRoleRepository,
     UserDeletionOutboxRepository,

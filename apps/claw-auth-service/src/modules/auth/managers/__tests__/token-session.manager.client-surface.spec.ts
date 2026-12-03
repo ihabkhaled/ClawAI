@@ -35,6 +35,7 @@ const user = {
   email: 'user@example.com',
   role: UserRole.USER,
   status: UserStatus.ACTIVE,
+  mustChangePassword: false,
 };
 
 const sessionOf = (clientKind: SessionClientKind): Record<string, unknown> => ({

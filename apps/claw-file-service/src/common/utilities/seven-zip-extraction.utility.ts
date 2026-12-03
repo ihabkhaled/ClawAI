@@ -7,6 +7,7 @@ import {
   SEVEN_ZIP_EXIT_WARNING,
   SEVEN_ZIP_LISTING_BASE_BYTES,
   SEVEN_ZIP_LISTING_BYTES_PER_ENTRY,
+  SEVEN_ZIP_WRONG_PASSWORD_TEXT,
   STREAM_PAYLOAD_SUFFIX,
 } from '../../modules/files/constants/archive-formats.constants';
 import {
@@ -110,18 +111,14 @@ async function extractContainerArchive(
   rejectArchiveBombRatio(sumDeclaredBytes(plan.toExtract), source.compressedBytes, thresholds);
 
   ensureDirectoryExists(destDir);
-  if (plan.toExtract.length > 0) {
-    const outcome = await extractSevenZipEntries({
-      archivePath: source.archivePath,
-      format: source.format,
-      destDir,
-      entryNames: plan.toExtract.map((entry) => entry.name),
-      password,
-    });
-    rejectFailedRun(outcome, 'extract', passwordProvided);
-  }
-
-  const collected = collectExtractedEntries(plan.toExtract, destDir, thresholds, context);
+  const collected = await extractWithSevenZipByName(
+    source,
+    plan.toExtract,
+    destDir,
+    thresholds,
+    context,
+    password,
+  );
   return {
     entries: collected.entries,
     skippedEntries: [...plan.skipped, ...collected.skipped],
@@ -129,6 +126,32 @@ async function extractContainerArchive(
     fileEntryCount: plan.fileEntryCount,
     encryptedEntryCount: plan.encryptedEntryCount,
   };
+}
+
+/**
+ * Has 7-Zip write exactly `planned` into `destDir`, then measures what landed against the same caps.
+ * The caller has already validated the entry table and checked the declared sizes. Also how an
+ * encrypted ZIP entry is decrypted (zip-extraction.utility.ts).
+ */
+export async function extractWithSevenZipByName(
+  source: Pick<ContainerArchiveSource, 'archivePath' | 'format'>,
+  planned: ReadonlyArray<ArchiveEntryHeader>,
+  destDir: string,
+  thresholds: ZipExtractionThresholds,
+  context: ZipExtractionContext,
+  password: string | undefined,
+): Promise<ArchiveExtractionOutput> {
+  if (planned.length > 0) {
+    const outcome = await extractSevenZipEntries({
+      archivePath: source.archivePath,
+      format: source.format,
+      destDir,
+      entryNames: planned.map((entry) => entry.name),
+      password,
+    });
+    rejectFailedRun(outcome, 'extract', password !== undefined);
+  }
+  return collectExtractedEntries(planned, destDir, thresholds, context);
 }
 
 async function listEntries(
@@ -157,7 +180,7 @@ async function listEntries(
       HttpStatus.BAD_REQUEST,
     );
   }
-  rejectFailedRun(listing, 'list');
+  rejectFailedRun(listing, 'list', password !== undefined);
   return parseSevenZipListing(listing.text, source.format);
 }
 
@@ -167,10 +190,9 @@ async function listEntries(
 // which is never part of `outcome.stderr` in the first place (seven-zip.utility.ts
 // logs the args WITHOUT the password).
 //
-// `passwordAttempted` is batch A3: a failed run when a password WAS supplied
-// is reported as ARCHIVE_ENCRYPTED (wrong password), not the generic
-// ZIP_EXPANSION_FAILED, so ArchiveEntriesService.submitPassword can tell a
-// wrong password from a genuinely broken archive and let the user retry.
+// `passwordAttempted` is batch A3. Only a failure 7-Zip puts down to the password
+// is ARCHIVE_ENCRYPTED: a full disk or a damaged archive must not spend one of
+// the user's attempts.
 function rejectFailedRun(
   outcome: SevenZipRunOutcome,
   step: string,
@@ -182,7 +204,7 @@ function rejectFailedRun(
   logger.warn(
     `rejectFailedRun: ${step} failed exit=${String(outcome.exitCode)} stderr=${outcome.stderr.trim().slice(0, 300)}`,
   );
-  if (passwordAttempted) {
+  if (passwordAttempted && isPasswordFailure(outcome, step)) {
     throw new BusinessException(
       'The password did not unlock this archive',
       ARCHIVE_ENCRYPTED_ERROR_CODE,
@@ -193,6 +215,13 @@ function rejectFailedRun(
     `The archive could not be read (${step} failed${outcome.exitCode === null ? '' : `, 7-Zip exit ${String(outcome.exitCode)}`})`,
     ZIP_EXPANSION_FAILED_ERROR_CODE,
     HttpStatus.BAD_REQUEST,
+  );
+}
+
+function isPasswordFailure(outcome: SevenZipRunOutcome, step: string): boolean {
+  return (
+    outcome.stderr.toLowerCase().includes(SEVEN_ZIP_WRONG_PASSWORD_TEXT) ||
+    (step === 'list' && outcome.exitCode === null)
   );
 }
 

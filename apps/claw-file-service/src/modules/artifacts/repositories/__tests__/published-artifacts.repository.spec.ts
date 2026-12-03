@@ -19,7 +19,19 @@ describe('PublishedArtifactsRepository', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         PublishedArtifactsRepository,
-        { provide: PrismaService, useValue: { publishedArtifact: delegate } },
+        {
+          provide: PrismaService,
+          useValue: {
+            publishedArtifact: delegate,
+            // The account lock and tombstone read every write makes (ADR-266).
+            $transaction: async (task: (transaction: unknown) => unknown) =>
+              task({
+                publishedArtifact: delegate,
+                $executeRaw: async () => 1,
+                deletedAccount: { count: async () => 0 },
+              }),
+          },
+        },
       ],
     }).compile();
     repository = moduleRef.get(PublishedArtifactsRepository);

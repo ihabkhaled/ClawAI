@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { useResearchTranscriptPanel } from '@/hooks/chat/use-research-transcript-panel';
 import { useTranslation } from '@/lib/i18n';
 import type { ResearchTranscriptPanelProps } from '@/types';
+import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 export function ResearchTranscriptPanel({
   transcript,
@@ -77,7 +78,12 @@ export function ResearchTranscriptPanel({
               className="border-border/50 flex flex-col gap-1 rounded border px-2 py-1.5"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-foreground font-medium">
+                <span
+                  dir={
+                    source.title.length > 0 ? (resolveTextDirection(source.title) ?? 'auto') : 'ltr'
+                  }
+                  className="text-foreground font-medium break-words"
+                >
                   {source.title.length > 0 ? source.title : source.url}
                 </span>
                 {typeof source.score === 'number' ? (
@@ -94,19 +100,28 @@ export function ResearchTranscriptPanel({
                   href={source.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-primary touch:text-xs inline-flex items-center gap-1 text-[11px] hover:underline"
+                  dir="ltr"
+                  className="text-primary touch:text-xs inline-flex items-center gap-1 text-[11px] break-all hover:underline"
                 >
                   <ExternalLink className="h-3 w-3" />
                   {source.url}
                 </a>
               </div>
               {source.snippet.length > 0 ? (
-                <p className="text-muted-foreground touch:text-xs text-[11px]">{source.snippet}</p>
+                <p
+                  dir={resolveTextDirection(source.snippet) ?? 'auto'}
+                  className="text-muted-foreground touch:text-xs text-[11px] break-words"
+                >
+                  {source.snippet}
+                </p>
               ) : null}
               {source.extracted !== undefined && source.extracted.length > 0 ? (
                 <details className="text-muted-foreground touch:text-xs text-[11px]">
                   <summary className="cursor-pointer">{t('research.transcript.expand')}</summary>
-                  <pre className="touch:text-xs mt-1 font-mono text-[10px] break-words whitespace-pre-wrap">
+                  <pre
+                    dir={resolveTextDirection(source.extracted) ?? 'auto'}
+                    className="touch:text-xs mt-1 font-mono text-[10px] break-words whitespace-pre-wrap"
+                  >
                     {source.extracted}
                   </pre>
                 </details>

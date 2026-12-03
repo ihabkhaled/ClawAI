@@ -961,6 +961,8 @@ nobody settles is released by auth's sweep after 15 minutes.
 `reasoning_effort`: `none` (2.5 Flash), `minimal` (3, 3.5, 3.6 Flash), `low` (3.7, 3.8, newer 3.x and the Pro
 models), nothing for lite models. Measured on the live models; without it `gemini-3-flash-preview` used 3,932 tokens
 of a 4,096 cap thinking. The table is `geminiThinkingSetting` in `@claw/shared-utilities`, shared with live-service.
+These hidden tokens are recorded, not billed (see
+[Hidden Gemini thinking](#hidden-gemini-thinking-is-recorded-never-billed-2026-12-03-adr-267)).
 A Pro model cannot be turned off, so its `max_tokens` is the held answer budget plus 2,048
 (`gemini-3.1-pro-preview` at `low` was cut off on the 1,536 clip-text call). The hold, the settle usage and the token
 quota do not change: hidden thinking is not in the reported completion, and auth never charges more than the hold. A
@@ -1829,3 +1831,22 @@ For Free Highlight jobs. Caller: live-service, which enforces the daily platform
   still be refused. The list ignores the plan: ask `POST /chat-messages/model-access` for `allowed`.
 - shared-utilities `extractOpenAiCompatibleUsage` (buffered replies) now reads `prompt_tokens_details.audio_tokens`
   and `cached_tokens_details.audio_tokens`, like the stream reader.
+
+## Hidden Gemini thinking is recorded, never billed (2026-12-03, ADR-267)
+
+[ADR-267](../13-adr/adr-267-hidden-gemini-thinking-is-recorded-and-never-billed.md). On Gemini's OpenAI-compatible
+surface thinking is not in `completion_tokens`; it is `total - prompt - completion`. chat-service carries it as
+`unreportedOutputTokens` and sends it to auth's `POST /api/v1/internal/quota/unbilled-thinking` with an estimated cost.
+It changes no hold, quota, usage row or answer.
+
+| Call                                                        | Recorded                                     |
+| ----------------------------------------------------------- | -------------------------------------------- |
+| Any `callProvider` or `streamCandidate` surface             | yes, under its ledger context                |
+| Stream stopped or failed after a usage frame                | yes (`answered: false` when it failed)       |
+| Stream stopped or failed before a usage frame               | no, nothing is estimated                     |
+| Internal generate, buffered or streamed, answered           | yes, under its surface                       |
+| Internal generate that failed, was cancelled, platform-paid | no                                           |
+| Native `generateContent`                                    | no: thinking is already in the billed output |
+| A provider other than `GEMINI`                              | no                                           |
+
+The send is not awaited and never throws. A new model call outside the chokepoint would not be recorded.

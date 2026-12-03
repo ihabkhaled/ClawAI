@@ -558,9 +558,25 @@ that 403s on every call.
 - Kind column, "Not offered in chat" + sync reason, and a per-row "Why hidden?" dialog (`GET /connectors/model-visibility`, fetched only while open); an expose that includes non-chat models shows a `notInPicker` warning (2026-11-22). Copy: `adminConnectors.visibility` (`locales/model-visibility-translations.ts`).
 - Doc: `docs/05-frontend/admin-model-billing-and-exposure.md`.
 
+## One line per user row, a delete that asks, a download with the session (2026-12-03)
+
+- **`/admin/users` rows** keep View details and a More menu (`user-row-actions.tsx`); every other action is a menu
+  item with the same capability or permission gate. A new row action goes in the menu, never as another button (seven
+  buttons made 221px rows and 72px (en) / 144px (ar) of sideways scroll at 1440). Username and email wrap, so a
+  long one cannot push the table sideways.
+- **A menu item that opens a dialog** runs through `useMenuAction` (`hooks/common/use-menu-action.ts`): put
+  `triggerRef` on the trigger, `onCloseAutoFocus` on the content, and call `runAfterClose` from `onSelect`. Opening
+  the dialog straight from `onSelect` leaves focus on `<body>` after it closes.
+- **Deleting a file asks first** (`useFileDeleteConfirm`, `ConfirmDialog`); an archive's text says its extracted files
+  go too. A new file delete entry point goes through the same hook.
+  `ConfirmDialog` wraps its description anywhere: an unbroken file name overflowed the dialog by 222px.
+- **An API download is never a plain link.** The file routes need the Authorization header, so an `<a href="/api/...">`
+  answers 401. Fetch with `useFileDownload` (or `filesRepository.downloadBlob`) and save with `saveBlobDownload`,
+  which retypes bytes a browser would render. Gmail attachments (`gmail-attachment-row.tsx`) do this.
+
 ## Admin per-user statistics modals: `/admin/users` (2026-09-06)
 
-Two per-row buttons on the users table, each opening a read-only modal.
+Two per-row menu items on the users table, each opening a read-only modal.
 Components live in `components/admin/user-statistics/`; open state and the
 permission flags come from `useUserStatisticsDialogState`, composed into
 `useUserTableState` so `UserTable.tsx` still calls exactly one controller hook.
@@ -574,11 +590,11 @@ permission flags come from `useUserStatisticsDialogState`, composed into
 
 Five things here are easy to get wrong:
 
-1. **Neither button may be gated on the page's permission.** The page is gated
+1. **Neither item may be gated on the page's permission.** The page is gated
    on `ADMIN_USERS_MANAGE`; none of the three endpoints is. Gating a control on
-   the parent page's permission hands a user-manager a button that 403s on every
+   the parent page's permission hands a user-manager a control that 403s on every
    click — the same trap the model-costs page hit. `user-table.test.tsx` asserts
-   each button's visibility against its own permission, including the case of an
+   each item's visibility against its own permission, including the case of an
    actor holding `ADMIN_USERS_MANAGE` alone.
 2. **`nextRenewalAt: null` means "will not renew", never a blank.** A cancelled
    subscription still carries a `currentPeriodEnd` — there it means when access
@@ -1876,7 +1892,13 @@ blocked, but the page is still drawn on our origin and a `meta refresh` redirect
   load its effect runs after the child `PasswordRotationBanner`'s redirect, so a same-path replace cancelled the forced
   change and left the page open (`forced-rotation-full-load.test.tsx`). Never add an unconditional navigation to a
   `PortalShell` effect.
-- The gate is the web app's alone: the API does not refuse requests while `mustChangePassword` is true.
+- **Every service refuses a flagged token** (ADR-265, 403 `PASSWORD_CHANGE_REQUIRED`). It is never a sign-out and the
+  server sentence is never shown. `lib/password-change-gate.ts` answers it for the axios client and `connectSse`:
+  `GET /auth/me` decides; flagged marks the auth store, a stale token is refreshed once. `showToast.apiError` stays
+  silent for it and `ApiClientError.message` is empty.
+- **While flagged, nothing is asked that would be refused.** `PortalContent` draws only the change page
+  (`usePasswordChangeHold`), and every query or timer mounted in the shell takes `useIsPasswordChangePending()` in
+  `enabled`. A new shell-level call does the same. The change itself invalidates every query.
 - `change-password.schema.ts` messages are i18n keys; `ChangePasswordCard` renders `t(message)`.
 - `showToast` has no translator: a toast without a title carries `titleKey` (`common.error|success|info|warning`) and
   `useToasterViewport` translates it. Never write an English default title in a utility.
@@ -1928,3 +1950,19 @@ blocked, but the page is still drawn on our origin and a `meta refresh` redirect
 - A list of words in a sentence is joined with `formatLocalList(items, locale)`, never `join(', ')`
   (research tool lists). The research source chip reads `Method: {strategy}`; a label must not repeat the source
   line's words ("Page read" then "Read via").
+
+## Codes and names on screen (2026-12-03)
+
+- A value the API sends as a code (routing mode, download status, lifecycle, privacy class, modality, domain,
+  route stage, provider, platform) is never printed. Read it with `codeLabel(KEYS, code, t)`
+  (`utilities/code-label.utility.ts`), which shows an unknown code as it came, or the brand helpers
+  `providerDisplayName`, `routerProviderName`, `highlightPlatformName`. Words: `codeLabels.*`
+  (`locales/code-labels-translations.ts`, 13 locales).
+- A user's or a page's text (file and archive names, source titles, snippets) is isolated: `<bdi>`, or
+  `dir={resolveTextDirection(x) ?? 'auto'}` on a block; addresses are `dir="ltr"`. A one-line name uses
+  `truncate-fixed`, because plain `truncate` wraps on touch.
+- The top bar breadcrumb shows by the bar's width (`@2xl`), not the window's: beside the sidebar a 768px tablet has a
+  512px bar and the crumbs cut the page title off.
+- Automation run statuses, the fixed abort text and a refused resume are `codeLabels.chainRun.*`;
+  `ARCHIVE_STAGING_FAILED` and `ACCOUNT_DELETED` are `codeLabels.apiErrors.*`. The archive password dialog reads the
+  refusal code (`ARCHIVE_PASSWORD_STATUS_BY_ERROR_CODE`): a staging failure used no attempt.

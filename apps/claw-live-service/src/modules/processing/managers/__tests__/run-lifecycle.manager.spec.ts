@@ -17,7 +17,9 @@ const context = {
 };
 
 describe('RunLifecycleManager', () => {
-  const tx = { liveProcessingRun: { update: vi.fn(), updateMany: vi.fn() } };
+  const tx = {
+    liveProcessingRun: { update: vi.fn(), updateMany: vi.fn(), findUnique: vi.fn() },
+  };
   const prisma = {
     liveProviderCost: { aggregate: vi.fn().mockResolvedValue({ _sum: { costMicroUsd: 1234n } }) },
     liveViewerSession: { findMany: vi.fn().mockResolvedValue([{ userId: 'a' }, { userId: 'b' }]) },
@@ -103,5 +105,55 @@ describe('RunLifecycleManager', () => {
       data: { failureCode: 'LIVE_RECORDED_TOO_LARGE' },
     });
     expect(rabbit.publish.mock.calls[0]?.[1]).toMatchObject({ reason: 'FAILED' });
+  });
+
+  it('abandons a run that never got a worker: FAILED, reason stored, key and lease freed', async () => {
+    tx.liveProcessingRun.findUnique.mockResolvedValueOnce({
+      status: LiveRunStatus.PENDING,
+      streamId: 'st1',
+      startedAt: context.startedAt,
+      processedMediaSeconds: 90,
+    });
+    await manager.abandon({ id: 'run-1', generation: 4 }, LiveRunFailureCode.FAILED);
+    expect(writer.commit.mock.calls[0]?.[0]).toEqual({ runId: 'run-1', generation: 4 });
+    expect(tx.liveProcessingRun.update.mock.calls[0]?.[0].data).toMatchObject({
+      status: LiveRunStatus.FAILED,
+      activeKey: null,
+      leaseOwner: null,
+      failureCode: LiveRunFailureCode.FAILED,
+    });
+    expect(events.emit.mock.calls[0]?.[0][0]).toMatchObject({
+      status: LiveStatusCode.FAILED,
+      data: { failureCode: LiveRunFailureCode.FAILED },
+    });
+    expect(rabbit.publish.mock.calls[0]?.[1]).toMatchObject({
+      reason: LiveRunEndReason.FAILED,
+      sourceId: 'st1',
+      analysedSeconds: 90,
+    });
+  });
+
+  it('closes an abandoned run that was already stopping as STOPPED, not FAILED', async () => {
+    tx.liveProcessingRun.findUnique.mockResolvedValueOnce({
+      status: LiveRunStatus.STOPPING,
+      streamId: 'st1',
+      startedAt: context.startedAt,
+      processedMediaSeconds: 0,
+    });
+    await manager.abandon({ id: 'run-1', generation: 5 }, LiveRunFailureCode.FAILED);
+    expect(tx.liveProcessingRun.update.mock.calls[0]?.[0].data).toMatchObject({
+      status: LiveRunStatus.STOPPED,
+      failureCode: null,
+    });
+    expect(rabbit.publish.mock.calls[0]?.[1]).toMatchObject({
+      reason: LiveRunEndReason.NO_VIEWERS,
+    });
+  });
+
+  it('writes nothing for a run that vanished before it could be abandoned', async () => {
+    tx.liveProcessingRun.findUnique.mockResolvedValueOnce(null);
+    await manager.abandon({ id: 'run-1', generation: 5 }, LiveRunFailureCode.FAILED);
+    expect(tx.liveProcessingRun.update).not.toHaveBeenCalled();
+    expect(rabbit.publish).not.toHaveBeenCalled();
   });
 });

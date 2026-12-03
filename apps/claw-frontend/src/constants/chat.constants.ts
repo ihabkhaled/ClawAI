@@ -1,13 +1,14 @@
 import { RoutingMode, MessageRole } from '@/enums';
 
-export const ROUTING_MODE_LABELS: Record<RoutingMode, string> = {
-  [RoutingMode.AUTO]: 'Auto',
-  [RoutingMode.MANUAL_MODEL]: 'Manual',
-  [RoutingMode.LOCAL_ONLY]: 'Local Only',
-  [RoutingMode.PRIVACY_FIRST]: 'Privacy First',
-  [RoutingMode.LOW_LATENCY]: 'Low Latency',
-  [RoutingMode.HIGH_REASONING]: 'High Reasoning',
-  [RoutingMode.COST_SAVER]: 'Cost Saver',
+/** i18n key per routing mode, resolved with t() at render. */
+export const ROUTING_MODE_LABEL_KEYS: Record<RoutingMode, string> = {
+  [RoutingMode.AUTO]: 'codeLabels.routingModes.AUTO',
+  [RoutingMode.MANUAL_MODEL]: 'codeLabels.routingModes.MANUAL_MODEL',
+  [RoutingMode.LOCAL_ONLY]: 'codeLabels.routingModes.LOCAL_ONLY',
+  [RoutingMode.PRIVACY_FIRST]: 'codeLabels.routingModes.PRIVACY_FIRST',
+  [RoutingMode.LOW_LATENCY]: 'codeLabels.routingModes.LOW_LATENCY',
+  [RoutingMode.HIGH_REASONING]: 'codeLabels.routingModes.HIGH_REASONING',
+  [RoutingMode.COST_SAVER]: 'codeLabels.routingModes.COST_SAVER',
 };
 
 // i18n key per role, resolved with t() at render. The map is exhaustive over

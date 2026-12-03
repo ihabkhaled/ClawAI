@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
+import { pickPasswordChangeRefusalCode } from '@claw/shared-auth';
 import { isClientHttpError } from '@claw/shared-utilities';
 import { Response } from 'express';
 import {
@@ -43,6 +44,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         const responseObj = exResponse as Record<string, unknown>;
         message = (responseObj['message'] as string) ?? exception.message;
         errors = responseObj['errors'] as unknown[] | undefined;
+        code = pickPasswordChangeRefusalCode(responseObj);
       } else {
         message = exception.message;
       }

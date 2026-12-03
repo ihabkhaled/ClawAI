@@ -52,6 +52,48 @@ describe('archive tree rows fit a small screen', () => {
     expect(row.className).not.toContain('overflow-hidden');
   });
 
+  it('keeps an entry name on one line and isolated from the page direction', () => {
+    const name = 'تقرير 2026 (final).txt';
+    const entry = {
+      archivePath: name,
+      sizeBytes: 10,
+      status: 'included' as const,
+      detail: null,
+      childFileId: null,
+      mimeType: 'text/plain',
+      childCount: 0,
+    };
+    render(
+      <>
+        <ArchiveTreeFileRow
+          node={{ kind: ArchiveTreeNodeKind.File, key: 'f#0', name, entry }}
+          depth={0}
+          ancestorIds={[]}
+          t={t}
+        />
+        <ArchiveTreeFolderRow
+          node={{
+            kind: ArchiveTreeNodeKind.Folder,
+            key: 'd',
+            name: 'ملفات 1',
+            children: [],
+            fileCount: 1,
+          }}
+          depth={0}
+          expanded={false}
+          onToggle={vi.fn()}
+          t={t}
+        />
+      </>,
+    );
+    // `bdi` isolates the name; plain `truncate` would wrap it on a touch screen.
+    for (const text of [name, 'ملفات 1']) {
+      const isolated = screen.getByText(text);
+      expect(isolated.tagName).toBe('BDI');
+      expect(isolated.parentElement).toHaveClass('truncate-fixed');
+    }
+  });
+
   it('shows no checkbox for a skipped entry — there is nothing to attach', () => {
     const node: ArchiveTreeFileNode = {
       kind: ArchiveTreeNodeKind.File,

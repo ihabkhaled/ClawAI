@@ -11,6 +11,7 @@ import {
 
 import { ArchiveEntryDisplayStatus } from '@/enums/archive-entry-display-status.enum';
 import { ArchiveEntryStatus } from '@/enums/archive-entry-status.enum';
+import { ArchivePasswordPromptStatus } from '@/enums/archive-password-prompt-status.enum';
 import { ArchiveRejectionReason } from '@/enums/archive-rejection-reason.enum';
 import type { ArchiveStatusPresentation } from '@/types/archive.types';
 
@@ -150,3 +151,17 @@ export const ARCHIVE_ENTRIES_STALE_MS = 5 * 60 * 1000;
  * generic failure, not the terminal "too many attempts" state.
  */
 export const ARCHIVE_PASSWORD_ATTEMPTS_EXCEEDED_CODE = 'ARCHIVE_PASSWORD_ATTEMPTS_EXCEEDED';
+
+/**
+ * What the same endpoint's other refusals mean for the prompt. `ARCHIVE_WRONG_PASSWORD` (400) is a
+ * wrong password on a partly encrypted archive, whose listing does not change.
+ * `ARCHIVE_STAGING_FAILED` (503): the server could not unpack, so the password was never tried.
+ */
+export const ARCHIVE_PASSWORD_STATUS_BY_ERROR_CODE: ReadonlyMap<
+  string,
+  ArchivePasswordPromptStatus
+> = new Map([
+  [ARCHIVE_PASSWORD_ATTEMPTS_EXCEEDED_CODE, ArchivePasswordPromptStatus.AttemptsExceeded],
+  ['ARCHIVE_WRONG_PASSWORD', ArchivePasswordPromptStatus.WrongPassword],
+  ['ARCHIVE_STAGING_FAILED', ArchivePasswordPromptStatus.StagingFailed],
+]);

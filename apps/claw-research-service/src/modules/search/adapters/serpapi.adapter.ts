@@ -11,9 +11,10 @@ import {
 } from '../../../common/constants/search.constants';
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { sha1Short } from '../../../common/utilities/hash.utility';
+import { serpApiReplySchema, serpApiRowSchema } from '../schemas/provider-reply.schema';
+import { readProviderRows } from '../utilities/provider-reply.utility';
 import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
 import type { SearchAdapter } from './search-adapter.interface';
-import type { SerpApiResponse } from '../types/serpapi.types';
 import type {
   ProviderHealthResult,
   SearchAdapterContext,
@@ -64,8 +65,8 @@ export class SerpApiAdapter implements SearchAdapter {
       throw new Error(`SerpApi search failed: HTTP ${response.status}`);
     }
 
-    const data = (await response.json()) as SerpApiResponse;
-    const results: SearchResult[] = (data.organic_results ?? []).map((item, index) => ({
+    const rows = await readProviderRows('SerpApi', response, serpApiReplySchema, serpApiRowSchema);
+    const results: SearchResult[] = rows.map((item, index) => ({
       id: sha1Short(item.link),
       title: item.title ?? item.link,
       url: item.link,
@@ -79,7 +80,7 @@ export class SerpApiAdapter implements SearchAdapter {
           : 1 - index / Math.max(1, request.maxResults),
       ),
       providerKind: SearchProviderKind.SERPAPI,
-      raw: item as unknown as Record<string, unknown>,
+      raw: item,
     }));
 
     return { results, latencyMs: Date.now() - start };

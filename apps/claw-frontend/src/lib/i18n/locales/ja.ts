@@ -5,6 +5,7 @@ import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
+import { CODE_LABELS_TRANSLATIONS } from './code-labels-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { deepResearchJa } from './deep-research/ja';
@@ -65,6 +66,7 @@ export const ja: TranslationDictionary = {
   threadTime: THREAD_TIME_TRANSLATIONS.ja,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.ja,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.ja,
+  codeLabels: CODE_LABELS_TRANSLATIONS.ja,
   threadReview: THREAD_REVIEW_TRANSLATIONS.ja,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.ja,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.ja,
@@ -1913,6 +1915,10 @@ export const ja: TranslationDictionary = {
       'ウイルススキャナーを再起動しています。1分ほどしてからもう一度お試しください。',
     fileDeleted: 'ファイルが削除されました',
     fileDeleteFailed: 'ファイルの削除に失敗しました',
+    deleteConfirmTitle: 'このファイルを削除しますか？',
+    deleteConfirmDesc: '「{name}」は完全に削除されます。この操作は元に戻せません。',
+    deleteArchiveConfirmDesc:
+      '「{name}」と、そこから展開されたすべてのファイルは完全に削除されます。この操作は元に戻せません。',
     uploadFailed: 'ファイルのアップロードに失敗しました',
     loadFailed: 'ファイルのロードに失敗しました。',
     loadingFiles: 'ファイルをロード中...',
@@ -2469,6 +2475,7 @@ export const ja: TranslationDictionary = {
     presenceBannedNow: '現在停止中',
     presenceActiveNow: '現在アクティブ',
     viewUserDetails: '詳細を表示',
+    userMoreActions: '{username} のその他の操作',
     userDetailTitle: 'ユーザーの詳細',
     userDetailDescription: 'アカウント情報。管理者のみ閲覧できます。',
     detailName: '名前',
@@ -4242,6 +4249,7 @@ export const ja: TranslationDictionary = {
       open_in_gmail: 'Gmail で開く',
       unread: '未読',
       attachments: 'アタッチメント ({count})',
+      downloadFailed: 'ダウンロードに失敗しました。もう一度お試しください。',
       download: '{name}をダウンロード',
       htmlIframeTitle: 'メール本文',
       toggleHtml: 'HTML を切り替え',

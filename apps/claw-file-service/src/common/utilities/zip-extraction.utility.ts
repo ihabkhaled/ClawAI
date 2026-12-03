@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { Logger } from '@nestjs/common';
 import StreamZip from 'node-stream-zip';
 import { ArchiveEntryStatus } from '../enums/archive-entry-status.enum';
+import { ArchiveFormat } from '../enums/archive-format.enum';
 import {
   POSIX_FILE_TYPE_MASK,
   POSIX_SYMLINK_BITS,
@@ -22,6 +23,7 @@ import {
   toArchivePath,
   validateEntries,
 } from './archive-policy.utility';
+import { extractWithSevenZipByName } from './seven-zip-extraction.utility';
 import type {
   ArchiveEntryHeader,
   ArchiveExtractionOutput,
@@ -42,7 +44,9 @@ export { toArchivePath } from './archive-policy.utility';
  * Throws {@link BusinessException} on a policy violation that makes the WHOLE
  * archive untrustworthy (traversal, ratio bomb, entry count, size cap). Entries
  * that are merely unusable are skipped and reported in `skippedEntries`:
- * - password-protected entries (`ARCHIVE_ENCRYPTED`; password support is batch A3)
+ * - password-protected entries (`ARCHIVE_ENCRYPTED`) when no `password` is given. With one they are
+ *   decrypted by 7-Zip (ZipCrypto and AES), because node-stream-zip cannot; plain entries are always
+ *   read here, so their names and bytes are the same with and without a password.
  * - nested archives at the `maxNestingDepth` limit
  * - entries larger than a single upload may be
  *
@@ -55,6 +59,7 @@ export async function validateAndExtractZip(
   destDir: string,
   thresholds: ZipExtractionThresholds,
   context: ZipExtractionContext,
+  password?: string,
 ): Promise<ZipExtractionResult> {
   logger.debug(
     `validateAndExtractZip: zipPath=${zipPath} destDir=${destDir} depth=${String(context.depth)} remainingBytes=${String(context.budget.remainingBytes)} thresholds=${JSON.stringify(thresholds)}`,
@@ -69,22 +74,30 @@ export async function validateAndExtractZip(
 
     validateEntries(entries, thresholds);
 
-    const plan = planExtraction(entries, thresholds, context);
+    const plan = planExtraction(entries, thresholds, context, password !== undefined);
     enforceDeclaredSize(plan.toExtract, thresholds, context);
 
     ensureDirectoryExists(destDir);
 
-    const extracted = await extractPlannedEntries(
+    const plain = await extractPlannedEntries(
       zip,
-      plan.toExtract,
+      plan.toExtract.filter((entry) => !entry.encrypted),
       destDir,
       thresholds,
       context,
     );
+    const unlocked = await extractWithSevenZipByName(
+      { archivePath: zipPath, format: ArchiveFormat.ZIP },
+      plan.toExtract.filter((entry) => entry.encrypted),
+      destDir,
+      thresholds,
+      context,
+      password,
+    );
     return {
-      entries: extracted.entries,
-      skippedEntries: [...plan.skipped, ...extracted.skipped],
-      totalExtractedBytes: extracted.totalBytes,
+      entries: [...plain.entries, ...unlocked.entries],
+      skippedEntries: [...plan.skipped, ...plain.skipped, ...unlocked.skipped],
+      totalExtractedBytes: plain.totalBytes + unlocked.totalBytes,
       fileEntryCount: plan.fileEntryCount,
       encryptedEntryCount: plan.encryptedEntryCount,
     };

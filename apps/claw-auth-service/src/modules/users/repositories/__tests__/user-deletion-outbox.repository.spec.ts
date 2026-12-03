@@ -6,6 +6,7 @@ describe('UserDeletionOutboxRepository', () => {
     const calls: string[] = [];
     const tx = {
       session: {
+        findMany: vi.fn(async () => [{ id: 's-web' }, { id: 's-ext' }]),
         updateMany: vi.fn(async () => {
           calls.push('sessions');
           return { count: 2 };
@@ -30,7 +31,11 @@ describe('UserDeletionOutboxRepository', () => {
     const repository = new UserDeletionOutboxRepository(prisma as never);
     const deletedAt = new Date('2026-10-05T12:00:00.000Z');
 
-    await repository.deleteAccount('user-private-1', deletedAt);
+    // The ids are read before the cascade removes the rows, so they can be published.
+    await expect(repository.deleteAccount('user-private-1', deletedAt)).resolves.toEqual([
+      's-web',
+      's-ext',
+    ]);
 
     expect(calls).toEqual(['sessions', 'user', 'outbox']);
     const event = tx.userDeletionOutboxEvent.create.mock.calls[0]?.[0].data;

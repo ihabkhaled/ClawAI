@@ -10,6 +10,7 @@ import { SerpApiAdapter } from '../serpapi.adapter';
 import { TavilyAdapter } from '../tavily.adapter';
 import type { SearchAdapter } from '../search-adapter.interface';
 import type { SearchAdapterContext } from '../../types/search.types';
+import { textReply } from './support/provider-reply';
 
 /**
  * TD-040. Every search-provider call carries the provider's API key, so its URL
@@ -159,8 +160,8 @@ describe('search adapters go through the outbound URL guard', () => {
     enforceLikeCi();
     fetchMock
       .mockResolvedValueOnce({ ok: false, status: 401 })
-      .mockResolvedValueOnce({ ok: true, status: 200, text: async () => '<html></html>' })
-      .mockResolvedValueOnce({ ok: true, status: 200, text: async () => '<rss></rss>' });
+      .mockResolvedValueOnce(textReply('<html></html>'))
+      .mockResolvedValueOnce(textReply('<rss></rss>'));
 
     await new OllamaWebSearchAdapter().search(
       { query: 'q', maxResults: 3 },

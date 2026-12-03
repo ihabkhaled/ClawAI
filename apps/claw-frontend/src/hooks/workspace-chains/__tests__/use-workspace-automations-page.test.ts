@@ -160,6 +160,35 @@ describe('useWorkspaceAutomationsPage', () => {
     });
   });
 
+  it('follows a run that answered RUNNING until the run list says how it ended', async () => {
+    const running = {
+      id: 'run-1',
+      chainId: 'chain-1',
+      status: 'RUNNING',
+      error: null,
+      wasResumed: false,
+      startedAt: '2026-12-03T10:00:00.000Z',
+      finishedAt: null,
+      steps: [],
+    };
+    mockRunChain.mockResolvedValue(running);
+    mockListChainRuns.mockResolvedValue([
+      { ...running, status: 'FAILED', error: 'step s9: HTTP 429', finishedAt: 'later' },
+    ]);
+    const { result } = renderHook(() => useWorkspaceAutomationsPage(), { wrapper: makeWrapper() });
+    await waitFor(() => expect(result.current.chains).toHaveLength(1));
+
+    await act(async () => {
+      await result.current.handleRun('chain-1');
+    });
+
+    await waitFor(() =>
+      expect(result.current.lastRunViewByChain['chain-1']?.status).toBe('FAILED'),
+    );
+    expect(result.current.lastRunViewByChain['chain-1']?.error).toBe('step s9: HTTP 429');
+    expect(mockListChainRuns).toHaveBeenCalledWith('chain-1');
+  });
+
   it('opens the history dialog, loads runs, and handleResume targets the open chain', async () => {
     mockListChainRuns.mockResolvedValue([{ id: 'run-1', status: 'FAILED' }]);
     mockResumeChainRun.mockResolvedValue({ id: 'run-1', status: 'RUNNING' });

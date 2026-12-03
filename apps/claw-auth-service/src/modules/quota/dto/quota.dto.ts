@@ -32,6 +32,19 @@ export const finalizeQuotaSchema = z.object({
 });
 export type FinalizeQuotaDto = z.infer<typeof finalizeQuotaSchema>;
 
+/** Hidden thinking tokens, recorded and never billed (ADR-267). */
+export const unbilledThinkingSchema = z.object({
+  userId: z.string().min(1).max(64),
+  provider: z.string().min(1).max(64),
+  model: z.string().min(1).max(128),
+  thinkingTokens: z.number().int().min(1).max(10_000_000),
+  // Null when the model has no published price.
+  estimatedCostMicroUsd: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable(),
+  context: z.string().min(1).max(64),
+  answered: z.boolean(),
+});
+export type UnbilledThinkingDto = z.infer<typeof unbilledThinkingSchema>;
+
 export const releaseQuotaSchema = z.object({
   userId: z.string().min(1).max(64),
   estimatedTokens: z.number().int().min(0).max(10_000_000),

@@ -35,7 +35,7 @@ Baseline rules for every backend service (commands, absolute rules, declarations
 
 - `GET /api/v1/health/status` is **admin-only** (`AuthGuard` +
   `SessionRevocationGuard` + `RolesGuard`, `@Roles(UserRole.ADMIN)`), throttled
-  at 120/min, `Cache-Control: private, max-age=30`. The public `/api/v1/health` is **reduced for anonymous callers** (status, per-service name + up/down, counts; `error` and `responseTimeMs` are always null, no `disabledDependencies`) because raw errors name internal hosts; a valid ADMIN bearer token gets the full report (`public-health.utility.ts`).
+  at 120/min, `Cache-Control: private, max-age=30`. The public `/api/v1/health` is **reduced for anonymous callers** (status, per-service name + up/down, counts; `error` and `responseTimeMs` are always null, no `disabledDependencies`) because raw errors name internal hosts; a valid ADMIN bearer token gets the full report (`public-health.utility.ts`), unless it carries `mustChangePassword` (ADR-265).
 - **It speaks components, never services.** `COMPONENT_MEMBERS` maps the
   services (plus the `clamav` and scraper-sidecar dependency rows) to 14 coarse groups. Nothing in `StatusPageResponse` may carry a
   service name, host, port, version or error text; the redaction spec in
@@ -85,5 +85,17 @@ row of its own, read from that service's `/health` body with no extra request:
   signatures (over 2 days) are the second row down alone, so it reads Degraded.
 - The scanner is on a network only the highlight worker reaches. Never give this service or live-service a path to it:
   the worker writes a database row that live-service reads (ADR-259 amendment).
-- No alert rules exist in this stack. Runbook: [`runbook-highlight-worker.md`](../../docs/11-runbooks/runbook-highlight-worker.md),
-  "Scanner health on the status page".
+- No Prometheus alert rules exist in this stack; the scanner alert below is the only alert. Runbook:
+  [`runbook-highlight-worker.md`](../../docs/11-runbooks/runbook-highlight-worker.md), "Scanner health on the status page".
+
+## The scanner-down alert (ADR-268)
+
+- `ScannerAlertService` reads the shared snapshot every 30 s and mails `CONTACT_EMAIL_TO` when a `SCANNER_ALERT_TARGETS`
+  row stays down 10 minutes, then once when it has been up 10 minutes. Never lower the 10 minutes below the daily
+  signature-reload blip.
+- The open incident is Redis `claw:health:scanner-alert:<row>`. Redis down must still send. Never log a Redis or SMTP
+  error message (they can carry a URL or an address): name or code only.
+- A row that is missing is not measured, never down. Signatures are judged only while that scanner is up.
+- Mail is fixed copy plus timestamps: no host, error text or user data.
+- A new `*clamav*` probe row needs a target (a spec fails otherwise).
+- This service now reads `REDIS_URL` and `CONTACT_*` through `app/config/app.config.ts`.

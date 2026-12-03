@@ -2,6 +2,7 @@
 
 import { FolderOpen } from 'lucide-react';
 
+import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { EmptyState } from '@/components/common/empty-state';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { PageHeader } from '@/components/common/page-header';
@@ -29,6 +30,7 @@ export default function FilesPage() {
     uploadProgress,
     uploadingFilename,
     handleDelete,
+    deleteConfirmDialogProps,
     isDeletePending,
     viewingChunksId,
     handleViewChunks,
@@ -97,6 +99,7 @@ export default function FilesPage() {
       ) : null}
 
       <FileChunksDialog fileId={viewingChunksId} onClose={handleCloseChunks} />
+      <ConfirmDialog {...deleteConfirmDialogProps} />
     </div>
   );
 }

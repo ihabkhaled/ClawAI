@@ -309,6 +309,9 @@ export default tseslint.config(
       // staged path is `resolveSafeOutputPath(destDir, name)` (confined to the per-archive
       // temp dir) or a path 7-Zip printed inside it. No request value is a path here.
       'src/common/utilities/seven-zip-extraction.utility.ts',
+      // 2026-12-03 — the one write is each ZIP entry to `resolveSafeOutputPath(destDir,
+      // entry.name)`, confined to the per-archive temp dir like the 7-Zip engine above.
+      'src/common/utilities/zip-extraction.utility.ts',
     ],
     rules: {
       'security/detect-non-literal-fs-filename': 'off',

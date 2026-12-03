@@ -4,9 +4,12 @@ import { FileDown, Loader2, RotateCw, Trash2, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { PULL_JOB_STATUS_LABEL_KEYS } from '@/constants/code-label.constants';
 import { FrontierPullJobPhase, FrontierPullJobStatus } from '@/enums/local-frontier.enum';
 import { useElapsedSince } from '@/hooks/local-frontier/use-elapsed-since';
+import { useTranslation } from '@/lib/i18n';
 import type { DownloadJobRowProps } from '@/types/local-frontier-ui.types';
+import { codeLabel } from '@/utilities/code-label.utility';
 import { formatDuration, formatSpeed } from '@/utilities/format-duration.utility';
 import { formatBytes, formatPercent } from '@/utilities/local-frontier-compat.utility';
 
@@ -22,6 +25,7 @@ export function DownloadJobRow({
   onRetry,
   labels,
 }: DownloadJobRowProps): React.ReactElement {
+  const { t, locale } = useTranslation();
   const { job, progress, entry } = view;
   const downloaded = progress?.bytesDownloaded ?? job.downloadedBytes;
   const total = progress?.totalBytes ?? job.totalBytes;
@@ -50,9 +54,9 @@ export function DownloadJobRow({
 
   // Clientside ticking timer — freezes at terminal state.
   const elapsedMs = useElapsedSince(job.startedAt, !isActive) ?? 0;
-  const elapsedLabel = elapsedMs > 0 ? formatDuration(elapsedMs) : '—';
-  const mbpsLabel = speedBytesPerSec > 0 ? formatSpeed(speedBytesPerSec) : '—';
-  const etaLabel = typeof eta === 'number' && eta > 0 ? formatDuration(eta * 1000) : '—';
+  const elapsedLabel = elapsedMs > 0 ? formatDuration(elapsedMs, locale) : '—';
+  const mbpsLabel = speedBytesPerSec > 0 ? formatSpeed(speedBytesPerSec, locale) : '—';
+  const etaLabel = typeof eta === 'number' && eta > 0 ? formatDuration(eta * 1000, locale) : '—';
   const bytesLabel = `${formatBytes(Number(downloaded))} / ${formatBytes(Number(total))}`;
   const phaseLabel = isActive && currentFile === null ? labels.preparing : null;
   const fileSubtitle = isInstalling
@@ -72,7 +76,7 @@ export function DownloadJobRow({
         <div className="flex items-center gap-2">
           {isActive ? <Loader2 className="text-primary size-3 animate-spin" aria-hidden /> : null}
           <span className="border-border bg-muted touch:text-xs text-muted-foreground rounded-full border px-2 py-0.5 text-[10px] uppercase">
-            {status}
+            {codeLabel(PULL_JOB_STATUS_LABEL_KEYS, status, t)}
           </span>
         </div>
       </div>

@@ -23,7 +23,9 @@ Three coexist:
    existing `/sessions`, `/commands`, `/events`, `/repos` admin endpoints.
 2. **Device access token (JWT)** — issued by `/auth/pair/poll` or
    `/auth/device-code/token`, 15-min TTL. Claims: `sub`, `deviceId`, `scopes`,
-   `jti`, `orgId`. Verified by `DeviceAccessGuard`.
+   `jti`, `orgId`. Verified by `DeviceAccessGuard`. Signed with a key derived from
+   `JWT_SECRET` (context `claw:agent-device-access-token:v1`), so no other service
+   accepts it (ADR-269).
 3. **Legacy `sessionKey`** — `CompatAgentGuard` on heartbeat /
    `/commands/pending` / `/commands/:id/complete` / `/events`. Responses carry
    `Deprecation: true` and `Sunset: 2026-07-01`.
@@ -158,6 +160,8 @@ New: `AGENT_ACCESS_TTL_SECONDS` (900), `AGENT_REFRESH_TTL_DAYS` (30),
 `AGENT_REFRESH_GRACE_SECONDS` (15).
 Retained: `AGENT_DATABASE_URL`, `AGENT_PORT`, `REDIS_URL`, `RABBITMQ_URL`,
 `JWT_SECRET`, `ENCRYPTION_KEY`, `NEXT_PUBLIC_APP_URL`.
+Account standing (ADR-269): `AUTH_SERVICE_URL` (default `https://auth-service:4001`)
+and `INTER_SERVICE_AUTH_TOKEN`.
 
 ## Managers (scheduler)
 
@@ -165,6 +169,7 @@ Retained: `AGENT_DATABASE_URL`, `AGENT_PORT`, `REDIS_URL`, `RABBITMQ_URL`,
 - `AgentCommandManager` — existing.
 - `PairingCleanupManager` — new; 30 s sweep of pending pairing/device-code.
 - `RefreshCleanupManager` — new; hourly purge of old refresh rows.
+- `AccountStandingSweeperManager` — 60 s; see "Blocked accounts" below.
 
 ## Testing
 
@@ -395,6 +400,19 @@ A phone gets a narrower device credential: `devices.tokenClass = 'mobile'`, scop
 - **Audit.** `agent.mobile_action` per approve/reject/cancel (success or refused); `agent.device_paired` and
   `agent.device_revoked` carry `tokenClass`. Consumed by claw-audit-service (`AGENT_MOBILE_ACTION`).
 - **Migration.** `20261001120000_add_device_token_class` (idempotent). No new env vars.
+
+## Blocked accounts (ADR-269, 2026-12-03)
+
+A banned, suspended, deactivated or deleted account loses every credential here
+([ADR-269](../13-adr/adr-269-agent-credentials-stay-in-agent-service-and-end-with-the-account.md)).
+
+- **Who decides.** auth-service: `POST /api/v1/internal/users/blocked` (service token, 1 to 200 ids).
+- **When.** Before `POST agent/auth/refresh` issues anything (`AccountStandingService.assertAllowed`), and a 60 s
+  sweep over every account that holds an active device, a not-disconnected session or an unrevoked runner credential.
+- **What.** One transaction: devices and refresh tokens `REVOKED`, sessions `DISCONNECTED`, runner credentials
+  revoked; `agent.device_revoked` (reason `account_blocked`) per device. Permanent: pair or register again.
+- **auth-service unreachable.** Refresh answers 503 `refresh_unavailable` and the refresh token is not spent; the
+  sweep revokes nothing.
 
 ## Linear text scans (2026-11-29)
 

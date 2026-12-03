@@ -1,11 +1,12 @@
-export const MODEL_CATEGORY_LABELS: Record<string, string> = {
-  CODING: 'Coding',
-  FILE_GENERATION: 'File Generation',
-  IMAGE_GENERATION: 'Image Generation',
-  ROUTING: 'Routing',
-  REASONING: 'Reasoning',
-  THINKING: 'Thinking & Search',
-  GENERAL: 'General',
+/** i18n key per catalog category, resolved with t() at render. */
+export const MODEL_CATEGORY_LABEL_KEYS: Record<string, string> = {
+  CODING: 'catalog.coding',
+  FILE_GENERATION: 'catalog.fileGeneration',
+  IMAGE_GENERATION: 'catalog.imageGeneration',
+  ROUTING: 'catalog.routing',
+  REASONING: 'catalog.reasoning',
+  THINKING: 'catalog.thinking',
+  GENERAL: 'codeLabels.modelCategoryGeneral',
 };
 
 export const MODEL_CATEGORIES = [
@@ -17,14 +18,6 @@ export const MODEL_CATEGORIES = [
   'THINKING',
   'GENERAL',
 ] as const;
-
-export const PULL_JOB_STATUS_LABELS: Record<string, string> = {
-  PENDING: 'Pending',
-  IN_PROGRESS: 'Downloading...',
-  INSTALLING: 'Installing...',
-  COMPLETED: 'Installed',
-  FAILED: 'Failed',
-};
 
 export const MODEL_RUNTIME_LABELS: Record<string, string> = {
   OLLAMA: 'Ollama',

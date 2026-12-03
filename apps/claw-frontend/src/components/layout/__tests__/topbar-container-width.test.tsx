@@ -61,6 +61,17 @@ describe('Topbar sizes its controls against its own width', () => {
     }
   });
 
+  // 768x1024 beside the sidebar is a 512px bar: the breadcrumb took the room the page title needed
+  // ("Sync Health" and "Research Platforms" were cut off).
+  it('shows the breadcrumb only when the bar itself is wide enough', () => {
+    render(<Topbar />);
+
+    const classes = screen.getByTestId('topbar-breadcrumb').className.split(/\s+/);
+
+    expect(classes).toEqual(expect.arrayContaining(['hidden', '@2xl:block']));
+    expect(classes).not.toContain('sm:block');
+  });
+
   it('reveals the account name on the CONTAINER width, never the viewport width', () => {
     render(<UserMenu />);
 

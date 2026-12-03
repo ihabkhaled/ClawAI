@@ -23,3 +23,5 @@ export const MS_PER_DAY = 24 * 60 * 60 * 1_000;
 
 export const DEVICE_JWT_ISSUER = 'claw-agent-service';
 export const DEVICE_JWT_AUDIENCE = 'claw-agent';
+/** HMAC context of the key a desktop device access token is signed with (ADR-269). */
+export const DEVICE_ACCESS_TOKEN_KEY_CONTEXT = 'claw:agent-device-access-token:v1';

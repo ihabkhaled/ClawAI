@@ -7,6 +7,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { assertNoPendingPasswordChange } from '@claw/shared-auth';
 import { DeviceTokenClass } from '@claw/shared-types';
 import { RevocationCacheService } from '../../modules/agent/services/revocation-cache.service';
 import { TokenService } from '../../modules/agent/services/token.service';
@@ -54,6 +55,8 @@ export class DeviceAccessGuard implements CanActivate {
     if (deviceClass === null || deviceClass !== claims.tokenClass) {
       throw new UnauthorizedException('Device credential class mismatch');
     }
+    // A device token carries no claim, so ask by user (ADR-265).
+    await assertNoPendingPasswordChange(claims.sub);
     const scopes = this.resolveScopes(context, deviceClass, claims.scopes, device.scopesCsv);
     const ctx: DeviceContext = {
       deviceId: claims.deviceId,

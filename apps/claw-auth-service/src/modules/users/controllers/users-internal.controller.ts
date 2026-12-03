@@ -2,7 +2,12 @@ import { Body, Controller, Get, HttpCode, Param, Post, UseGuards } from '@nestjs
 import { Public } from '../../../app/decorators/public.decorator';
 import { ServiceTokenGuard } from '../../../app/guards/service-token.guard';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
+import {
+  type BlockedAccountsBodyDto,
+  blockedAccountsBodySchema,
+} from '../dto/blocked-accounts.dto';
 import { type PublicProfilesBodyDto, publicProfilesBodySchema } from '../dto/public-profiles.dto';
+import { AccountStandingService } from '../services/account-standing.service';
 import { UsersService } from '../services/users.service';
 import {
   type PublicProfile,
@@ -17,7 +22,19 @@ import {
 @Public()
 @UseGuards(ServiceTokenGuard)
 export class UsersInternalController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly standing: AccountStandingService,
+  ) {}
+
+  /** agent-service asks which accounts may no longer hold an agent credential (ADR-269). */
+  @Post('blocked')
+  @HttpCode(200)
+  async getBlockedIds(
+    @Body(new ZodValidationPipe(blockedAccountsBodySchema)) body: BlockedAccountsBodyDto,
+  ): Promise<{ blocked: string[] }> {
+    return { blocked: await this.standing.findBlockedIds(body.ids) };
+  }
 
   /**
    * threads-service names comment authors and thread owners: id -> username + displayName.

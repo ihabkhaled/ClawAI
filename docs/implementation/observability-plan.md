@@ -18,7 +18,7 @@ for B2). Revised after the CTO, ops, analyst and PM reviews.
 | `/logs`, `/audits` pages                                   | **DONE**    | admin-gated browsers                                                                                                                                                           |
 | Service health                                             | **PARTIAL** | `health-service` fans out to 17 services on request. History + status page since B1/B3; no alerting                                                                            |
 | Metrics                                                    | **MISSING** | no `prom-client`, no `/metrics`, no store                                                                                                                                      |
-| Alerting                                                   | **MISSING** | —                                                                                                                                                                              |
+| Alerting                                                   | **PARTIAL** | Only the virus-scanner-down mail from `health-service` (ADR-268); no alert rules                                                                                               |
 
 `docs/LOGGING_OBSERVABILITY_ARCHITECTURE.md` says the same: the platform is
 **forensic**, not **operational**.

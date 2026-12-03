@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 
+import { findPrivateKeySpans } from '@claw/shared-utilities';
+
 import {
   PUBLICATION_CARD_CANDIDATE_PATTERN,
   PUBLICATION_CARD_NETWORK_PATTERNS,
@@ -18,6 +20,7 @@ import { passesLuhn } from './publication-luhn.utility';
 import type {
   PublicationSafetyFindingKind,
   PublicationSensitiveSpan,
+  SensitiveHit,
 } from '../types/publication-safety.types';
 
 export function isConsentableKind(kind: PublicationSafetyFindingKind): boolean {
@@ -74,7 +77,27 @@ function cardMatches(text: string): Array<[number, number]> {
 }
 
 /**
- * Where each flagged value sits in the article itself, in order and without overlaps. A grouped
+ * In order and without overlaps. A hit inside an earlier one is dropped, except that a secret is
+ * never cut by a value that starts before it: the two become one secret span covering both.
+ */
+function mergeHits(hits: readonly SensitiveHit[]): SensitiveHit[] {
+  const merged: SensitiveHit[] = [];
+  for (const { kind, range } of hits) {
+    const [start, end] = range;
+    const previous = merged.at(-1);
+    if (!previous || start >= previous.range[1]) {
+      merged.push({ kind, range });
+    } else if (kind === 'SECRET' || previous.kind === 'SECRET') {
+      previous.kind = 'SECRET';
+      previous.range = [previous.range[0], Math.max(previous.range[1], end)];
+    }
+  }
+  return merged;
+}
+
+/**
+ * Where each flagged value sits in the article itself, in order and without overlaps. A private
+ * key is one span from its BEGIN line to its END line (or the end of its material). A grouped
  * IBAN is one span, separators included, and its digit groups are not read as a card or an id.
  */
 export function findSensitiveSpans(markdown: string): PublicationSensitiveSpan[] {
@@ -82,7 +105,11 @@ export function findSensitiveSpans(markdown: string): PublicationSensitiveSpan[]
   const prose = numberSearchText(whole);
   const ibans = findIbanRanges(prose);
   const numbers = blankRanges(prose, ibans);
-  const hits: Array<{ kind: PublicationSafetyFindingKind; range: [number, number] }> = [
+  const hits: SensitiveHit[] = [
+    ...findPrivateKeySpans(whole).map(({ start, end }) => ({
+      kind: 'SECRET' as const,
+      range: [start, end] as [number, number],
+    })),
     ...PUBLICATION_SECRET_PATTERNS.flatMap((pattern) =>
       allMatches(pattern, whole).map((range) => ({ kind: 'SECRET' as const, range })),
     ),
@@ -100,19 +127,13 @@ export function findSensitiveSpans(markdown: string): PublicationSensitiveSpan[]
       range,
     })),
   ].sort((a, b) => a.range[0] - b.range[0] || b.range[1] - a.range[1]);
-  const spans: PublicationSensitiveSpan[] = [];
-  for (const { kind, range } of hits) {
-    const [start, end] = range;
-    if (start < (spans.at(-1)?.end ?? 0)) continue;
-    spans.push({
-      kind,
-      start,
-      end,
-      value: markdown.slice(start, end),
-      consentable: isConsentableKind(kind),
-    });
-  }
-  return spans;
+  return mergeHits(hits).map(({ kind, range: [start, end] }) => ({
+    kind,
+    start,
+    end,
+    value: markdown.slice(start, end),
+    consentable: isConsentableKind(kind),
+  }));
 }
 
 /** What replaces a hidden value: nothing of a secret or address, the last four of a number. */

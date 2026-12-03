@@ -81,7 +81,7 @@ describe('ChainRow', () => {
         t={t}
       />,
     );
-    expect(screen.getByText('FAILED')).toBeInTheDocument();
+    expect(screen.getByText('codeLabels.chainRun.statuses.FAILED')).toBeInTheDocument();
     expect(screen.getByText('workspaceChains.chain.wasResumed')).toBeInTheDocument();
     expect(screen.getByText('boom')).toBeInTheDocument();
   });
@@ -118,6 +118,20 @@ describe('ChainRow', () => {
     );
     await user.click(screen.getByRole('button', { name: 'workspaceChains.chain.viewRuns' }));
     expect(onViewRuns).toHaveBeenCalledWith('chain-1');
+  });
+
+  it('keeps Run disabled while the last run is still going on the server', () => {
+    render(
+      <ChainRow
+        chain={makeChain()}
+        onRun={vi.fn()}
+        onViewRuns={vi.fn()}
+        isRunPending={false}
+        lastRunView={makeRunView({ status: 'RUNNING', finishedAt: null })}
+        t={t}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'workspaceChains.chain.running' })).toBeDisabled();
   });
 
   it('shows the running label and disables Run while a run is pending', () => {

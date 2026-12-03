@@ -8,9 +8,10 @@ import {
 } from '../../../common/constants/search.constants';
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { sha1Short } from '../../../common/utilities/hash.utility';
+import { tavilyReplySchema, tavilyRowSchema } from '../schemas/provider-reply.schema';
+import { readProviderRows } from '../utilities/provider-reply.utility';
 import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
 import type { SearchAdapter } from './search-adapter.interface';
-import type { TavilySearchResponse } from '../types/tavily.types';
 import type {
   ProviderHealthResult,
   SearchAdapterContext,
@@ -83,17 +84,17 @@ export class TavilyAdapter implements SearchAdapter {
     if (!response.ok) {
       throw new Error(`Tavily search failed: HTTP ${response.status}`);
     }
-    const data = (await response.json()) as TavilySearchResponse;
-    const results: SearchResult[] = data.results.map((item) => ({
+    const rows = await readProviderRows('Tavily', response, tavilyReplySchema, tavilyRowSchema);
+    const results: SearchResult[] = rows.map((item, index) => ({
       id: sha1Short(item.url),
-      title: item.title,
+      title: item.title ?? item.url,
       url: item.url,
       snippet: item.content ?? null,
       publishedAt: item.published_date ?? null,
       freshness: null,
-      score: item.score,
+      score: item.score ?? 1 - index / Math.max(1, request.maxResults),
       providerKind: SearchProviderKind.TAVILY,
-      raw: item as unknown as Record<string, unknown>,
+      raw: item,
     }));
     return { results, latencyMs: Date.now() - start };
   }

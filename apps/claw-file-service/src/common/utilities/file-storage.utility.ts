@@ -134,3 +134,32 @@ export function readFile(storagePath: string): Buffer {
   logger.log(`readFile: read ${String(content.length)} bytes`);
   return content;
 }
+
+function storageRecordPath(directory: string, name: string): string {
+  const root = AppConfig.get().FILE_STORAGE_PATH;
+  const recordPath = path.resolve(root, directory, name);
+  ensureWithinStorageRoot(recordPath, root);
+  return recordPath;
+}
+
+/** A small record on the storage volume. Flushed, then renamed: a crash leaves all of it or none. */
+export function writeStorageRecord(directory: string, name: string, text: string): void {
+  const target = storageRecordPath(directory, name);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(`${target}.tmp`, text, { flush: true, mode: 0o600 });
+  fs.renameSync(`${target}.tmp`, target);
+}
+
+/** The finished records of one directory; an unfinished `.tmp` is not one. */
+export function listStorageRecords(directory: string): string[] {
+  const root = storageRecordPath(directory, '.');
+  return fs.existsSync(root) ? fs.readdirSync(root).filter((name) => name.endsWith('.json')) : [];
+}
+
+export function readStorageRecord(directory: string, name: string): string {
+  return fs.readFileSync(storageRecordPath(directory, name), 'utf8');
+}
+
+export function removeStorageRecord(directory: string, name: string): void {
+  fs.rmSync(storageRecordPath(directory, name), { force: true });
+}

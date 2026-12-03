@@ -74,6 +74,8 @@ const mockRepository = (): Record<keyof UsersRepository, Mock> => ({
   touchClientPresence: vi.fn(),
   countOnlineByClient: vi.fn(),
   findByIdWithPresence: vi.fn(),
+  findIdsPendingPasswordChange: vi.fn(),
+  findStandingByIds: vi.fn(),
 });
 
 const mockRabbitMQ = (): Partial<Record<keyof RabbitMQService, Mock>> => ({
@@ -108,6 +110,8 @@ describe('UsersService', () => {
   };
   let userDeletionOutbox: { deleteAccount: Mock };
   let revokeCache: Mock;
+  let requirePasswordChange: Mock;
+  let passwordChangeCompleted: Mock;
 
   beforeEach(() => {
     repository = mockRepository();
@@ -122,6 +126,8 @@ describe('UsersService', () => {
     };
     userDeletionOutbox = { deleteAccount: vi.fn() };
     revokeCache = vi.fn().mockResolvedValue(undefined);
+    requirePasswordChange = vi.fn().mockResolvedValue(undefined);
+    passwordChangeCompleted = vi.fn().mockResolvedValue(undefined);
     repository.revokeSessionsReturningIds.mockResolvedValue(['s1', 's2']);
     repository.revokeOtherSessionsReturningIds.mockResolvedValue(['s-other']);
     service = new UsersService(
@@ -130,7 +136,11 @@ describe('UsersService', () => {
       authEmailAdapter as unknown as AuthEmailAdapter,
       plansRepository as unknown as PlansRepository,
       userDeletionOutbox,
-      { revoke: revokeCache } as unknown as SessionRevocationCacheService,
+      {
+        revoke: revokeCache,
+        requirePasswordChange,
+        passwordChangeCompleted,
+      } as unknown as SessionRevocationCacheService,
       userRoles as unknown as UserRoleRepository,
       rbacAudit as unknown as RbacAuditService,
     );
@@ -552,6 +562,7 @@ describe('UsersService', () => {
           Number.MAX_SAFE_INTEGER,
       );
       expect(revokeCache).toHaveBeenCalledWith(['s1', 's2']);
+      expect(requirePasswordChange).toHaveBeenCalledWith([mockUser.id]);
       expect(rabbitMQ.publish).toHaveBeenCalledTimes(1);
       expect(repository.revokeSessionsReturningIds.mock.invocationCallOrder[0]).toBeLessThan(
         rabbitMQ.publish?.mock.invocationCallOrder[0] ?? Number.MAX_SAFE_INTEGER,
@@ -909,6 +920,8 @@ describe('UsersService', () => {
       );
       expect(repository.revokeSessionsReturningIds).not.toHaveBeenCalled();
       expect(revokeCache).toHaveBeenCalledWith(['s-other']);
+      // The token in use still carries the claim: this is what lets it work at once (ADR-265).
+      expect(passwordChangeCompleted).toHaveBeenCalledWith('user-1', 'session-in-use');
     });
 
     it('closes nothing when the current password is wrong', async () => {

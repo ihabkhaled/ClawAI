@@ -162,7 +162,14 @@ if (memberId) {
   });
   check('add as MEMBER', added.status === 201, `HTTP ${added.status}`);
   try {
-    const member = await login(`qa-f081-${stamp}@claw.local`, memberPassword);
+    // An admin-made account must change its password before anything else answers it (ADR-265).
+    const nextPassword = `Qa-${randomBytes(18).toString('base64url')}-9a`;
+    const changed = await call('PATCH', '/users/me/password', {
+      token: await login(`qa-f081-${stamp}@claw.local`, memberPassword),
+      body: { currentPassword: memberPassword, newPassword: nextPassword },
+    });
+    if (changed.status >= 300) throw new Error(`password change HTTP ${changed.status}`);
+    const member = await login(`qa-f081-${stamp}@claw.local`, nextPassword);
     const refused = await put(member, ['https://evil.example']);
     check(
       'RBAC: a MEMBER cannot change the policy',

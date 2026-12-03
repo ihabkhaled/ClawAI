@@ -12,6 +12,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { AllowDuringPasswordChange } from '@claw/shared-auth';
 import {
   type CancelEmailChangeDto,
   cancelEmailChangeSchema,
@@ -105,6 +106,7 @@ export class UsersController {
     return this.usersService.updatePreferences(user.id, dto);
   }
 
+  @AllowDuringPasswordChange()
   @Patch('me/password')
   @HttpCode(HttpStatus.NO_CONTENT)
   async changeMyPassword(

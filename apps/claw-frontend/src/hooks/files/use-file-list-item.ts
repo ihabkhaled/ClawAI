@@ -1,4 +1,5 @@
 import { INGESTION_STATUS_COLORS, INGESTION_STATUS_LABELS } from '@/constants';
+import { useMenuAction } from '@/hooks/common/use-menu-action';
 import { useToggle } from '@/hooks/common/use-toggle';
 import { useTranslation } from '@/lib/i18n';
 import type { UseFileListItemReturn } from '@/types/archive.types';
@@ -14,6 +15,7 @@ import {
 export function useFileListItem(file: UploadedFile): UseFileListItemReturn {
   const { t } = useTranslation();
   const { isOpen, toggle } = useToggle(false);
+  const menu = useMenuAction();
   const { Icon, tone } = getFileTypeDescriptor(file.mimeType, file.filename);
 
   return {
@@ -27,5 +29,6 @@ export function useFileListItem(file: UploadedFile): UseFileListItemReturn {
     rejection: getArchiveRejection(file.extractionError, file.ingestionStatus),
     isExpanded: isOpen,
     toggleExpanded: toggle,
+    menu,
   };
 }

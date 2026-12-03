@@ -61,12 +61,23 @@ formatBytes(0); // "0 Bytes"
 
 ### `format-duration.utility.ts`
 
-**Purpose**: Converts milliseconds to human-readable duration.
+**Purpose**: Durations, response times and transfer speeds in the reader's units, through `Intl` (the locale is
+required; negative or non-finite input reads as zero, an unknown locale tag as English).
 
 ```typescript
-formatDuration(1200); // "1.2s"
-formatDuration(65000); // "1m 5s"
+formatDuration(1200, 'en'); // "1s"
+formatDuration(65000, 'en'); // "1m 5s"
+formatMilliseconds(250, 'en'); // "250 ms"
+formatSpeed(1572864, 'en'); // "1.5 MB/s"
 ```
+
+`formatMediaClock` (`01:23`) is a position inside a media file and takes no locale.
+
+### `code-label.utility.ts`
+
+`codeLabel(keys, code, t)` turns a code the API sent into words through a key map
+(`constants/code-label.constants.ts`); a code without a key is shown as it came. `routerProviderName(code)` is the
+brand name of a router registry provider.
 
 ### `format.utility.ts`
 

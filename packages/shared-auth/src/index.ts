@@ -1,7 +1,28 @@
 export { AuthGuard } from './auth.guard';
 export { RolesGuard } from './roles.guard';
-export { Public, IS_PUBLIC_KEY, Roles, ROLES_KEY, CurrentUser } from './decorators';
-export { isSessionRevoked, resetSessionRevocationClient } from './session-revocation';
+export {
+  Public,
+  IS_PUBLIC_KEY,
+  Roles,
+  ROLES_KEY,
+  CurrentUser,
+  AllowDuringPasswordChange,
+} from './decorators';
+export {
+  isSessionRevoked,
+  isPasswordChangeSatisfied,
+  isPasswordChangeRequiredForUser,
+  resetSessionRevocationClient,
+} from './session-revocation';
+export { assertNoPendingPasswordChange, pickPasswordChangeRefusalCode } from './password-change';
+export { PasswordChangeRequiredException } from './password-change-required.exception';
+export { passwordChangeRequiredKey, passwordChangeSatisfiedKey } from './password-change-keys';
+export {
+  PASSWORD_CHANGE_ALLOWED_KEY,
+  PASSWORD_CHANGE_MARKER_REFRESH_MS,
+  PASSWORD_CHANGE_REQUIRED_CODE,
+  PASSWORD_CHANGE_REQUIRED_TTL_SECONDS,
+} from './password-change.constants';
 export { SessionRevocationGuard } from './session-revocation.guard';
 export {
   buildThrottlerOptions,

@@ -1,8 +1,10 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { DownloadProgressBar } from '@/components/models/download-progress-bar';
 import type { DownloadProgressBarProps } from '@/types';
+
+vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ locale: 'en' }) }));
 
 const t = (key: string, params?: Record<string, string | number>): string =>
   params === undefined ? key : `${key}:${String(params['duration'])}`;

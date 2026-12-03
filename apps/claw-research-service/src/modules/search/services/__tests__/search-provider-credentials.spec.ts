@@ -30,6 +30,7 @@ describe('SearchProviderService.buildContext credentials', () => {
     {
       getCloudApiKey,
     } as never,
+    {} as never,
   );
 
   beforeEach(() => {

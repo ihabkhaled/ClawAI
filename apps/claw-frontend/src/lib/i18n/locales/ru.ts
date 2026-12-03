@@ -5,6 +5,7 @@ import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
+import { CODE_LABELS_TRANSLATIONS } from './code-labels-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { deepResearchRu } from './deep-research/ru';
@@ -65,6 +66,7 @@ export const ru: TranslationDictionary = {
   threadTime: THREAD_TIME_TRANSLATIONS.ru,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.ru,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.ru,
+  codeLabels: CODE_LABELS_TRANSLATIONS.ru,
   threadReview: THREAD_REVIEW_TRANSLATIONS.ru,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.ru,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.ru,
@@ -1940,6 +1942,10 @@ export const ru: TranslationDictionary = {
     antivirusUnavailable: 'Антивирусный сканер перезапускается. Повторите попытку через минуту.',
     fileDeleted: 'Файл удалён',
     fileDeleteFailed: 'Не удалось удалить файл',
+    deleteConfirmTitle: 'Удалить этот файл?',
+    deleteConfirmDesc: 'Файл «{name}» будет удалён безвозвратно. Это действие нельзя отменить.',
+    deleteArchiveConfirmDesc:
+      'Файл «{name}» и все извлечённые из него файлы будут удалены безвозвратно. Это действие нельзя отменить.',
     uploadFailed: 'Не удалось загрузить файл',
     loadFailed: 'Не удалось загрузить файлы.',
     loadingFiles: 'Загрузка файлов...',
@@ -2502,6 +2508,7 @@ export const ru: TranslationDictionary = {
     presenceBannedNow: 'Заблокированы сейчас',
     presenceActiveNow: 'Активен сейчас',
     viewUserDetails: 'Показать подробности',
+    userMoreActions: 'Другие действия для {username}',
     userDetailTitle: 'Сведения о пользователе',
     userDetailDescription: 'Сведения об аккаунте. Видны только администраторам.',
     detailName: 'Имя',
@@ -4295,6 +4302,7 @@ export const ru: TranslationDictionary = {
       open_in_gmail: 'Открыть в Gmail',
       unread: 'Непрочитанное',
       attachments: 'Вложения ({count})',
+      downloadFailed: 'Не удалось скачать. Повторите попытку.',
       download: 'Скачать {name}',
       htmlIframeTitle: 'Текст письма',
       toggleHtml: 'Переключить HTML',

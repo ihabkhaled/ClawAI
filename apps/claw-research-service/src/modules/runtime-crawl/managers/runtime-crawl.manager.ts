@@ -145,7 +145,7 @@ export class RuntimeCrawlManager {
         'research.runtimeCrawl.unsafeUrl',
         ResearchErrorCode.UNSAFE_URL,
         HttpStatus.BAD_REQUEST,
-        { message: error instanceof Error ? error.message : 'Unsafe URL' },
+        { message: describeFetchFailure(error) },
       );
     }
   }

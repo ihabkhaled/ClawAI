@@ -489,7 +489,7 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     providerCost: '本日のプラットフォームモデル費用',
     tabOverview: '概要と設定',
     tabJobs: 'ジョブ',
-    pageNumber: '{page} ページ',
+    pageNumber: '{page} ページ目',
     jobsTitle: 'すべてのジョブ',
     jobsEmpty: 'ジョブはまだありません。',
     columnUser: 'ユーザー',

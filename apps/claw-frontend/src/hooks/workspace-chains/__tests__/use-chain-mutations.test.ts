@@ -11,12 +11,21 @@ import {
   useResumeChainRun,
   useRunChain,
 } from '@/hooks/workspace-chains/use-chain-mutations';
+import { ApiClientError } from '@/services/shared/api-client';
 
 const mockInstantiateTemplate = vi.fn();
 const mockRunChain = vi.fn();
 const mockResumeChainRun = vi.fn();
 const mockDraftFromNl = vi.fn();
 const mockCreate = vi.fn();
+const mockToast = vi.fn();
+
+vi.mock('@/components/ui/use-toast', () => ({
+  toast: (...args: unknown[]) => mockToast(...args),
+}));
+vi.mock('@/lib/i18n', () => ({
+  useTranslation: () => ({ t: (key: string) => key, locale: 'en' }),
+}));
 
 vi.mock('@/repositories/workspace/chain.repository', () => ({
   workspaceChainRepository: {
@@ -102,6 +111,23 @@ describe('useResumeChainRun', () => {
     });
 
     expect(mockResumeChainRun).toHaveBeenCalledWith('chain-1', 'run-1');
+  });
+
+  it('says in the reader language that a run cannot be resumed', async () => {
+    mockResumeChainRun.mockRejectedValue(
+      new ApiClientError({ message: 'server text', status: 400, code: 'RUN_NOT_RESUMABLE' }),
+    );
+    const { result } = renderHook(() => useResumeChainRun(), { wrapper: makeWrapper() });
+
+    await act(async () => {
+      await result.current
+        .mutateAsync({ chainId: 'chain-1', runId: 'run-1' })
+        .catch(() => undefined);
+    });
+
+    expect(mockToast).toHaveBeenCalledWith(
+      expect.objectContaining({ description: 'codeLabels.chainRun.notResumable' }),
+    );
   });
 });
 

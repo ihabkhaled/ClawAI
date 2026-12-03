@@ -4,11 +4,10 @@ import { HighlightUploadPanel } from '@/components/highlights/highlight-upload-p
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { HIGHLIGHT_UPLOAD_PLATFORM } from '@/constants/highlight-upload.constants';
 import { HIGHLIGHT_URL_LIMIT_CHARS } from '@/constants/highlight.constants';
 import { HighlightSourceTab } from '@/enums/highlight.enum';
 import type { HighlightWizardStepProps } from '@/types/highlight-component.types';
-import { formatHighlightTime } from '@/utilities/highlight-format.utility';
+import { formatHighlightTime, highlightPlatformName } from '@/utilities/highlight-format.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 /**
@@ -130,11 +129,7 @@ export function HighlightSourceStep({ wizard }: HighlightWizardStepProps): React
                 {t('highlights.wizard.sourcePlatform')}
               </dt>
               <dd>
-                <bdi>
-                  {probe.platform === HIGHLIGHT_UPLOAD_PLATFORM
-                    ? t('highlights.upload.platformName')
-                    : probe.platform}
-                </bdi>
+                <bdi>{highlightPlatformName(probe.platform, t)}</bdi>
               </dd>
             </div>
             <div>

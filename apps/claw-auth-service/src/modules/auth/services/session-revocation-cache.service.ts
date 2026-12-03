@@ -1,10 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
+import {
+  PASSWORD_CHANGE_REQUIRED_TTL_SECONDS,
+  passwordChangeRequiredKey,
+  passwordChangeSatisfiedKey,
+} from '@claw/shared-auth';
 import { revokedSessionKey } from '@claw/shared-constants';
 
 import { AppConfig } from '../../../app/config/app.config';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { REVOCATION_BATCH_SIZE } from '../../sessions/constants/session-admin.constants';
-import { DEFAULT_ACCESS_TOKEN_TTL_SECONDS } from '../constants/token-session.constants';
+import {
+  DEFAULT_ACCESS_TOKEN_TTL_SECONDS,
+  REVOCATION_WRITE_TIMEOUT_MS,
+} from '../constants/token-session.constants';
 import { expirySeconds } from '../utilities/expiry-seconds.utility';
 
 /**
@@ -22,6 +30,7 @@ import { expirySeconds } from '../utilities/expiry-seconds.utility';
  * Writing is best-effort. A revocation must not fail because Redis is down —
  * the database is still the truth, the refresh path still refuses, and the
  * guard falls back to the old behaviour for at most one token lifetime.
+ * Every write is time-bounded, so an outage delays a request and never holds it.
  */
 @Injectable()
 export class SessionRevocationCacheService {
@@ -40,7 +49,7 @@ export class SessionRevocationCacheService {
     await Promise.all(
       sessionIds.map(async (sessionId) => {
         try {
-          await this.redis.set(revokedSessionKey(sessionId), '1', ttlSeconds);
+          await this.bounded(this.redis.set(revokedSessionKey(sessionId), '1', ttlSeconds));
         } catch (error: unknown) {
           const message = error instanceof Error ? error.message : 'unknown error';
           this.logger.warn(
@@ -49,6 +58,70 @@ export class SessionRevocationCacheService {
         }
       }),
     );
+  }
+
+  /**
+   * Marks users who must change their password, for the credentials that carry no claim (agent
+   * devices, session keys, runners; ADR-265). Short lived and refreshed by
+   * PasswordChangeMarkerService, so a flag cleared anywhere retires itself. Best-effort.
+   */
+  async requirePasswordChange(userIds: readonly string[]): Promise<void> {
+    for (let start = 0; start < userIds.length; start += REVOCATION_BATCH_SIZE) {
+      try {
+        await this.bounded(
+          Promise.all(
+            userIds
+              .slice(start, start + REVOCATION_BATCH_SIZE)
+              .map((userId) =>
+                this.redis.set(
+                  passwordChangeRequiredKey(userId),
+                  '1',
+                  PASSWORD_CHANGE_REQUIRED_TTL_SECONDS,
+                ),
+              ),
+          ),
+        );
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : 'unknown error';
+        this.logger.warn(`requirePasswordChange: marker not written (${message})`);
+        return;
+      }
+    }
+  }
+
+  /** Takes back markers written for accounts that have changed their password since. */
+  async clearPasswordChangeRequired(userIds: readonly string[]): Promise<void> {
+    try {
+      await this.bounded(
+        Promise.all(userIds.map((userId) => this.redis.del(passwordChangeRequiredKey(userId)))),
+      );
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'unknown error';
+      this.logger.warn(`clearPasswordChangeRequired: marker left to expire (${message})`);
+    }
+  }
+
+  /**
+   * The password was changed from `sessionId`: the access token it already holds still carries
+   * the claim, so this says it is satisfied for that token's lifetime. Best-effort and tried
+   * twice: when it still fails the client is refused until it refreshes, which mints a token
+   * without the claim.
+   */
+  async passwordChangeCompleted(userId: string, sessionId: string): Promise<void> {
+    const ttlSeconds = expirySeconds(
+      AppConfig.get().JWT_ACCESS_EXPIRY,
+      DEFAULT_ACCESS_TOKEN_TTL_SECONDS,
+    );
+    const satisfy = (): Promise<void> =>
+      this.bounded(this.redis.set(passwordChangeSatisfiedKey(sessionId), '1', ttlSeconds));
+    // Independent: a failed "satisfied" write must not leave the account marked as well.
+    const results = await Promise.allSettled([
+      satisfy().catch(satisfy),
+      this.clearPasswordChangeRequired([userId]),
+    ]);
+    if (results[0].status === 'rejected') {
+      this.logger.warn(`passwordChangeCompleted: session ${sessionId} not cached`);
+    }
   }
 
   /**
@@ -74,7 +147,7 @@ export class SessionRevocationCacheService {
         for (const sessionId of chunk) {
           pipeline.set(revokedSessionKey(sessionId), '1', 'EX', ttlSeconds);
         }
-        await pipeline.exec();
+        await this.bounded(pipeline.exec());
         written += chunk.length;
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : 'unknown error';
@@ -84,5 +157,20 @@ export class SessionRevocationCacheService {
       }
     }
     return written;
+  }
+
+  private async bounded<T>(write: Promise<T>): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    const limit = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(
+        () => reject(new Error('redis write timed out')),
+        REVOCATION_WRITE_TIMEOUT_MS,
+      );
+    });
+    try {
+      return await Promise.race([write, limit]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }

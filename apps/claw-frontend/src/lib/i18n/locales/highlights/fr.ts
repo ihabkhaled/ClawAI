@@ -666,7 +666,7 @@ export const highlightsFr: HighlightsLocaleTranslation = {
       'Vos vidéos encore en cours d’envoi ou en attente d’une tâche occupent déjà tout l’espace d’envoi de votre compte. Attendez que vos tâches en cours aient démarré ou choisissez un fichier plus petit.',
     uploadFailed: 'Le téléversement n’a pas pu être envoyé. Réessayez.',
     sourceScanLimit:
-      'Cette vidéo est trop volumineuse pour l’analyse de sécurité. Essayez une version plus courte ou de moindre qualité, ou importez le fichier à la place.',
+      'Cette vidéo est trop volumineuse pour l’analyse de sécurité. Essayez une version plus courte ou de moindre qualité, ou téléversez le fichier à la place.',
     uploadInfected: 'Ce fichier a été bloqué car il n’a pas passé l’analyse de sécurité.',
     uploadScanUnavailable:
       'Nous n’avons pas pu analyser le fichier pour le moment. Veuillez réessayer dans quelques minutes.',

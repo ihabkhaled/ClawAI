@@ -5,6 +5,7 @@ import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
+import { CODE_LABELS_TRANSLATIONS } from './code-labels-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { deepResearchFa } from './deep-research/fa';
@@ -65,6 +66,7 @@ export const fa: TranslationDictionary = {
   threadTime: THREAD_TIME_TRANSLATIONS.fa,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.fa,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.fa,
+  codeLabels: CODE_LABELS_TRANSLATIONS.fa,
   threadReview: THREAD_REVIEW_TRANSLATIONS.fa,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.fa,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.fa,
@@ -1913,6 +1915,10 @@ export const fa: TranslationDictionary = {
       'اسکنر ویروس در حال راه‌اندازی مجدد است. لطفاً یک دقیقه دیگر دوباره تلاش کنید.',
     fileDeleted: 'فایل حذف شد',
     fileDeleteFailed: 'فایل حذف نشد',
+    deleteConfirmTitle: 'این فایل حذف شود؟',
+    deleteConfirmDesc: '«{name}» برای همیشه حذف می‌شود. این کار قابل بازگشت نیست.',
+    deleteArchiveConfirmDesc:
+      '«{name}» و همه فایل‌های استخراج‌شده از آن برای همیشه حذف می‌شوند. این کار قابل بازگشت نیست.',
     uploadFailed: 'فایل آپلود نشد',
     loadFailed: 'فایل ها بارگیری نشد.',
     loadingFiles: 'در حال بارگیری فایل ها...',
@@ -2467,6 +2473,7 @@ export const fa: TranslationDictionary = {
     presenceBannedNow: 'اکنون مسدود',
     presenceActiveNow: 'اکنون فعال',
     viewUserDetails: 'مشاهده جزئیات',
+    userMoreActions: 'اقدام‌های بیشتر برای {username}',
     userDetailTitle: 'جزئیات کاربر',
     userDetailDescription: 'اطلاعات حساب. فقط برای مدیران قابل مشاهده است.',
     detailName: 'نام',
@@ -4236,6 +4243,7 @@ export const fa: TranslationDictionary = {
       open_in_gmail: 'در Gmail باز کنید',
       unread: 'خوانده نشده',
       attachments: 'پیوست ها ({count})',
+      downloadFailed: 'دانلود ناموفق بود. دوباره تلاش کنید.',
       download: 'دانلود {name}',
       htmlIframeTitle: 'بدنه ایمیل',
       toggleHtml: 'HTML را تغییر دهید',

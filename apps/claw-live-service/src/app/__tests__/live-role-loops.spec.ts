@@ -31,8 +31,16 @@ describe.each([
 
   it(`the run reconciler ${runsLiveLoops ? 'polls for runs every 2 s' : 'never claims a run'}`, async () => {
     const claimNext = vi.fn().mockResolvedValue(null);
-    const runs = { claimNext, releaseLeases: vi.fn().mockResolvedValue(undefined) };
-    const reconciler = new RunReconcilerService(runs as never, { create: vi.fn() } as never);
+    const runs = {
+      claimNext,
+      releaseLeases: vi.fn().mockResolvedValue(undefined),
+      stopViewerless: vi.fn().mockResolvedValue(0),
+    };
+    const reconciler = new RunReconcilerService(
+      runs as never,
+      { create: vi.fn() } as never,
+      { abandon: vi.fn() } as never,
+    );
 
     reconciler.onModuleInit();
     await vi.advanceTimersByTimeAsync(RECONCILE_INTERVAL_MS * TICKS);

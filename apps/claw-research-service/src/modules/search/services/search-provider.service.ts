@@ -6,13 +6,19 @@ import { ResearchErrorCode } from '../../../common/enums/research-error-code.enu
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { SearchProviderStatus } from '../../../common/enums/search-provider-status.enum';
 import { decryptString, encryptString } from '../../../common/utilities/crypto.utility';
+import { safeProviderValidationError } from '../../../common/utilities/stored-failure-text.utility';
 import { SearchAdapterFactory } from '../adapters/search-adapter.factory';
 import { OllamaConnectorKeyClient } from '../clients/ollama-connector-key.client';
 import { SearchProviderRepository } from '../repositories/search-provider.repository';
 import { isOllamaCloudBaseUrl } from '../utilities/ollama-cloud-url.utility';
 import { sanitizeProvider, sanitizeProviders } from '../utilities/provider-sanitizer.utility';
+import { SearchProviderHealthService } from './search-provider-health.service';
 import type { SanitizedSearchProvider } from '../types/sanitized-search-provider.types';
-import type { SearchAdapterContext, SearchAdapterCredentials } from '../types/search.types';
+import type {
+  ProviderHealthResult,
+  SearchAdapterContext,
+  SearchAdapterCredentials,
+} from '../types/search.types';
 import type { CreateSearchProviderDto } from '../dto/create-search-provider.dto';
 import type { UpdateSearchProviderDto } from '../dto/update-search-provider.dto';
 import type { Prisma, SearchProvider } from '../../../generated/prisma';
@@ -25,6 +31,7 @@ export class SearchProviderService {
     private readonly repository: SearchProviderRepository,
     private readonly adapterFactory: SearchAdapterFactory,
     private readonly ollamaKey: OllamaConnectorKeyClient,
+    private readonly health: SearchProviderHealthService,
   ) {}
 
   async list(): Promise<SanitizedSearchProvider[]> {
@@ -94,19 +101,23 @@ export class SearchProviderService {
     await this.repository.delete(id);
   }
 
-  async testConnection(
-    id: string,
-  ): Promise<{ healthy: boolean; latencyMs: number; errorMessage?: string }> {
+  /** The adapter's error is raw (driver, network, URL) text: only a fixed sentence leaves here. */
+  async testConnection(id: string): Promise<ProviderHealthResult> {
     const provider = await this.loadOrThrow(id);
     const adapter = this.adapterFactory.getAdapter(provider.kind);
     const context = await this.buildContext(provider);
     const result = await adapter.healthCheck(context);
+    const errorMessage = safeProviderValidationError(result.errorMessage);
     await this.repository.update(id, {
       lastValidatedAt: new Date(),
-      validationError: result.errorMessage ?? null,
+      validationError: errorMessage,
       status: result.healthy ? SearchProviderStatus.ACTIVE : SearchProviderStatus.INVALID,
     });
-    return result;
+    // An admin who fixed the account (or its billing) does not wait out a long cool-down.
+    if (result.healthy) {
+      this.health.reset(id);
+    }
+    return errorMessage === null ? result : { ...result, errorMessage };
   }
 
   /** Build an adapter call context from a DB row — decrypts secrets. */

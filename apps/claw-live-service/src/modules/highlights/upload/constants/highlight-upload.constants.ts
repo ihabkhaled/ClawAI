@@ -26,6 +26,13 @@ export const HIGHLIGHT_UPLOAD_ABANDON_MS = 60 * 60_000;
  * A client sends its first 4 MiB chunk within seconds of the create.
  */
 export const HIGHLIGHT_UPLOAD_UNTOUCHED_ABANDON_MS = 10 * 60_000;
+/**
+ * An upload still receiving this long after it began is dropped, whatever its last chunk: one chunk an
+ * hour must not hold shared space for weeks. A day takes the largest file at 25 KB a second.
+ */
+export const HIGHLIGHT_UPLOAD_MAX_AGE_MS = 24 * 60 * 60_000;
+/** A create refused because the Free share of the upload space is full (the user's own cap is null). */
+export const HIGHLIGHT_UPLOAD_POOL_FULL = 'POOL_FULL';
 /** A new upload may replace the caller's own unfinished one only after it has been idle this long. */
 export const HIGHLIGHT_UPLOAD_STALE_MS = 2 * 60_000;
 /**

@@ -20,6 +20,7 @@ import {
 import { useChainRuns } from './use-chain-runs';
 import { useChainTemplates } from './use-chain-templates';
 import { useChains } from './use-chains';
+import { useFollowedChainRuns } from './use-followed-chain-runs';
 
 export function useWorkspaceAutomationsPage(): UseWorkspaceAutomationsPageReturn {
   const { t } = useTranslation();
@@ -40,6 +41,7 @@ export function useWorkspaceAutomationsPage(): UseWorkspaceAutomationsPageReturn
   const [nlDraft, setNlDraft] = useState<ChainDsl | null>(null);
 
   const runsQuery = useChainRuns(historyDialogChainId);
+  const followedRunViews = useFollowedChainRuns(lastRunViewByChain);
 
   const handleInstantiate = async (input: InstantiateChainTemplateRequest): Promise<void> => {
     if (instantiateDialogTemplate === null) {
@@ -58,7 +60,13 @@ export function useWorkspaceAutomationsPage(): UseWorkspaceAutomationsPageReturn
     if (historyDialogChainId === null) {
       return;
     }
-    await resumeMutation.mutateAsync({ chainId: historyDialogChainId, runId });
+    // A refusal is shown by the mutation itself; there is no run view to keep then.
+    const result = await resumeMutation
+      .mutateAsync({ chainId: historyDialogChainId, runId })
+      .catch(() => null);
+    if (result !== null) {
+      setLastRunViewByChain((prev) => ({ ...prev, [historyDialogChainId]: result }));
+    }
   };
 
   const closeNlDraftDialog = (): void => {
@@ -101,7 +109,7 @@ export function useWorkspaceAutomationsPage(): UseWorkspaceAutomationsPageReturn
     instantiateError: instantiateMutation.error?.message ?? null,
     handleRun,
     isRunPending: runMutation.isPending,
-    lastRunViewByChain,
+    lastRunViewByChain: followedRunViews,
     historyDialogChainId,
     openHistoryDialog: setHistoryDialogChainId,
     closeHistoryDialog: () => setHistoryDialogChainId(null),

@@ -9,6 +9,8 @@ import { WeightedUsageRepository } from './repositories/weighted-usage.repositor
 import { FeatureUsageRepository } from './repositories/feature-usage.repository';
 import { ProviderCostMetricsInternalController } from './controllers/provider-cost-metrics-internal.controller';
 import { ProviderCostMetricsService } from './services/provider-cost-metrics.service';
+import { UnbilledThinkingRepository } from './repositories/unbilled-thinking.repository';
+import { UnbilledThinkingService } from './services/unbilled-thinking.service';
 
 // QuotaService + ledgers only. The internal quota HTTP controller lives in
 // EntitlementsModule (it needs EntitlementsService to resolve a user's daily
@@ -28,6 +30,8 @@ import { ProviderCostMetricsService } from './services/provider-cost-metrics.ser
     WeightedUsageRepository,
     FeatureUsageRepository,
     ProviderCostMetricsService,
+    UnbilledThinkingRepository,
+    UnbilledThinkingService,
   ],
   exports: [
     QuotaService,
@@ -36,6 +40,7 @@ import { ProviderCostMetricsService } from './services/provider-cost-metrics.ser
     TokenLedgerRepository,
     WeightedUsageRepository,
     FeatureUsageRepository,
+    UnbilledThinkingService,
   ],
 })
 export class QuotaModule {}

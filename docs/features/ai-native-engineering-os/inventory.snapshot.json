@@ -1349,6 +1349,11 @@
         },
         {
           "method": "POST",
+          "route": "/internal/quota/unbilled-thinking",
+          "source": "apps/claw-auth-service/src/modules/quota/controllers/quota-internal.controller.ts"
+        },
+        {
+          "method": "POST",
           "route": "/internal/runtime/admissions",
           "source": "apps/claw-auth-service/src/modules/entitlements/controllers/runtime-admission-internal.controller.ts"
         },
@@ -1400,6 +1405,11 @@
         {
           "method": "GET",
           "route": "/internal/users/:id/speech-preferences",
+          "source": "apps/claw-auth-service/src/modules/users/controllers/users-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/users/blocked",
           "source": "apps/claw-auth-service/src/modules/users/controllers/users-internal.controller.ts"
         },
         {
@@ -10235,7 +10245,7 @@
           "file": "rules/15-configuration-and-environment.md"
         },
         {
-          "bytes": 8346,
+          "bytes": 9522,
           "file": "rules/16-authentication-and-authorization.md"
         },
         {
@@ -10399,7 +10409,7 @@
           "file": "rules/56-model-reasoning-never-in-the-answer.md"
         },
         {
-          "bytes": 13927,
+          "bytes": 14283,
           "file": "rules/57-memory-and-context-pack-integrity.md"
         },
         {
@@ -10971,7 +10981,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6435
+        "value": 6441
       },
       "localeCount": 13,
       "locales": [
@@ -12396,6 +12406,11 @@
           {
             "confidence": "verified",
             "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "value": "UnbilledThinkingRecord"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-auth-service/prisma/schema.prisma",
             "value": "User"
           },
           {
@@ -12569,6 +12584,11 @@
       },
       "claw-file-service": {
         "models": [
+          {
+            "confidence": "verified",
+            "source": "apps/claw-file-service/prisma/schema.prisma",
+            "value": "DeletedAccount"
+          },
           {
             "confidence": "verified",
             "source": "apps/claw-file-service/prisma/schema.prisma",
@@ -13793,7 +13813,7 @@
     "tests": {
       "@claw/shared-auth": {
         "runner": "vitest",
-        "testFiles": 6
+        "testFiles": 8
       },
       "@claw/shared-constants": {
         "runner": "vitest",
@@ -13813,11 +13833,11 @@
       },
       "@claw/shared-utilities": {
         "runner": "vitest",
-        "testFiles": 67
+        "testFiles": 68
       },
       "claw-agent-service": {
         "runner": "vitest",
-        "testFiles": 83
+        "testFiles": 86
       },
       "claw-audit-service": {
         "runner": "vitest",
@@ -13825,11 +13845,11 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 295
+        "testFiles": 299
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 440
+        "testFiles": 442
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -13845,15 +13865,15 @@
       },
       "claw-file-service": {
         "runner": "vitest",
-        "testFiles": 132
+        "testFiles": 139
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1266
+        "testFiles": 1278
       },
       "claw-health-service": {
         "runner": "vitest",
-        "testFiles": 15
+        "testFiles": 18
       },
       "claw-image-service": {
         "runner": "vitest",
@@ -13861,7 +13881,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 280
+        "testFiles": 281
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -13869,7 +13889,7 @@
       },
       "claw-memory-service": {
         "runner": "vitest",
-        "testFiles": 36
+        "testFiles": 38
       },
       "claw-ollama-service": {
         "runner": "vitest",
@@ -13885,7 +13905,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 153
+        "testFiles": 157
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -13901,11 +13921,11 @@
       },
       "claw-threads-service": {
         "runner": "vitest",
-        "testFiles": 152
+        "testFiles": 153
       },
       "claw-workspace-service": {
         "runner": "vitest",
-        "testFiles": 133
+        "testFiles": 135
       }
     },
     "workspaces": [
@@ -14779,7 +14799,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 64,
-    "endpointCount": 1100,
+    "endpointCount": 1102,
     "envVarCount": 404,
     "eventCount": 193,
     "frontendRouteCount": 203,
@@ -14791,7 +14811,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3844,
+    "totalTestFiles": 3888,
     "workspaceCount": 29
   }
 }

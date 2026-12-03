@@ -41,7 +41,9 @@ export function isAdminAuthorization(
     return false;
   }
   try {
-    return verifyUserAccessToken(token, secret).role === UserRole.ADMIN;
+    const claims = verifyUserAccessToken(token, secret);
+    // A pending password change gets the public view (ADR-265).
+    return claims.role === UserRole.ADMIN && claims.mustChangePassword !== true;
   } catch {
     return false;
   }

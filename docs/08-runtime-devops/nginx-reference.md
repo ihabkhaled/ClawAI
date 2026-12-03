@@ -261,10 +261,10 @@ Every route whose request waits on the scan therefore reads longer than 100 s, i
 here, 300 s in the distributed template), `/api/v1/artifacts` (same, plus `client_body_timeout 120s`), `/api/v1/plugins`
 (import scans the archive), `/api/v1/workspace/actions` (a Drive, OneDrive or SharePoint upload draft or edit is scanned
 before it is stored) and the regex location for `POST /api/v1/workspace/chains/:id/run` and
-`.../chains/:id/runs/:runId/resume` (150 s here, 300 s in the distributed template), the only routes that answer after
-the upload step has run: a scanner outage returns the run view with that step failed as `(503)` instead of a `504`.
-Action approve and bulk approve execute after the response, and the AI-action approval queue never executes. A chain has
-up to 20 sequential steps, so a long one can still outlast this timeout.
+`.../chains/:id/runs/:runId/resume` (150 s here, 300 s in the distributed template). Those two answer within
+`CHAIN_RUN_RESPONSE_WAIT_MS` (20 s): a chain of up to 20 sequential steps that is still going answers `RUNNING` and
+finishes on its own, so its length cannot cause a `504`; a scanner outage fails the upload step as `(503)` in the run
+record. Action approve and bulk approve execute after the response, and the AI-action approval queue never executes.
 Live audio waits at most 15 s, and the Highlight chunk route does not wait: its check runs in the worker afterwards.
 `tools/__tests__/nginx-scan-route-timeouts.test.mjs` fails when one of them drops below 100 s.
 

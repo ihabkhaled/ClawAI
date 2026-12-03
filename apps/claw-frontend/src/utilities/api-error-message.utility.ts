@@ -11,6 +11,9 @@ import { translateRateLimitError } from './rate-limit.utility';
 
 const API_ERROR_MESSAGE_KEY_BY_CODE: ReadonlyMap<string, string> = new Map([
   [ApiErrorCode.PLAN_TRIAL_EXPIRED, 'chat.errors.planTrialExpired'],
+  [ApiErrorCode.PASSWORD_CHANGE_REQUIRED, 'auth.mustChangePasswordBody'],
+  [ApiErrorCode.ACCOUNT_DELETED, 'codeLabels.apiErrors.accountDeleted'],
+  [ApiErrorCode.RUN_NOT_RESUMABLE, 'codeLabels.chainRun.notResumable'],
   [ApiErrorCode.ROLE_NOT_ASSIGNABLE, 'featureAccess.errors.ROLE_NOT_ASSIGNABLE'],
   [ApiErrorCode.ROLE_HAS_USERS, 'featureAccess.errors.ROLE_HAS_USERS'],
   [ApiErrorCode.ROLE_SLUG_TAKEN, 'featureAccess.errors.ROLE_SLUG_TAKEN'],

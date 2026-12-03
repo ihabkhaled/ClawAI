@@ -23,8 +23,8 @@ import { settle } from './helpers/settle';
 const READABLE_TITLE_PX = 96;
 const SECONDARY_CONTROLS = 5;
 const PAGE_TIMEOUT_MS = 180_000;
-// Seven action buttons in at most five lines; they stacked one per line (358px rows) before.
-const MAX_USER_ROW_PX = 240;
+// View details and the More menu on one line; seven buttons made 221px rows before.
+const MAX_USER_ROW_PX = 100;
 
 const VIEWPORTS = [
   { name: '390x844-touch', width: 390, height: 844, touch: true },
@@ -243,6 +243,21 @@ test.describe('Top bar title and right-to-left tables', () => {
           expect
             .soft(Math.max(...measured.rowHeights), 'tallest user row')
             .toBeLessThanOrEqual(MAX_USER_ROW_PX);
+          const sideways = await page
+            .locator('main table')
+            .first()
+            .evaluate((table) => {
+              const box = table.parentElement as HTMLElement;
+              return box.scrollWidth - box.clientWidth;
+            });
+          expect.soft(sideways, 'sideways scroll of the users table').toBeLessThanOrEqual(1);
+          // Every other row action is behind More, which the keyboard opens.
+          const more = page.locator('main tbody tr button[aria-haspopup="menu"]').first();
+          await more.focus();
+          await page.keyboard.press('Enter');
+          await expect(page.getByRole('menu').getByRole('menuitem').first()).toBeVisible();
+          await page.keyboard.press('Escape');
+          await expect(more).toBeFocused();
         }
       }
       await context.close();

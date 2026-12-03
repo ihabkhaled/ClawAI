@@ -96,6 +96,12 @@ summary stream; translation is per language and cached.
   `failureCode` (`LiveRunFailureCode`: `LIVE_RECORDED_TOO_LARGE`, `LIVE_MEDIA_REJECTED`, `LIVE_MEDIA_UNUSABLE`,
   `LIVE_SCAN_UNAVAILABLE`, `LIVE_SOURCE_UNREACHABLE`, else `FAILED`; no migration, the column already existed), and the
   viewer is told: a `status` frame `FAILED` with `data.failureCode`, and the same pair on every heartbeat.
+  A run never stays alive with nothing to do it (2026-12-03). When no worker can be built for a claimed run (the
+  factory throws, or the stream can no longer be processed), the reconciler ends it at once: `FAILED` with the safe
+  reason (`STOPPED` when it was already `STOPPING`), `activeKey` and lease freed. If that write fails, the lease
+  expires and the next claim, on any replica or after a restart, ends it. Each reconcile pass also moves a live run
+  older than 60 s that no open viewer session holds (a create that failed after the attach, or a lost leave) to
+  `STOPPING`. No credit hold belongs to a run: paid blocks reserve and finalize inside one settlement.
 - **Worker lease:** DB row lease on the run (`leaseOwner`, `leaseExpiresAt`, `generation`). Claim =
   `UPDATE … SET generation = generation + 1 … WHERE leaseExpiresAt < now() RETURNING generation`. Every
   commit is fenced: it runs in a transaction that first does

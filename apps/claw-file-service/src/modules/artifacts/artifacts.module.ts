@@ -11,5 +11,7 @@ import { ArtifactsService } from './services/artifacts.service';
   imports: [FilesModule],
   controllers: [ArtifactsController, PublicArtifactsController],
   providers: [ArtifactsService, PublishedArtifactsRepository],
+  // Account deletion (ADR-266) removes a user's pages.
+  exports: [PublishedArtifactsRepository],
 })
 export class ArtifactsModule {}

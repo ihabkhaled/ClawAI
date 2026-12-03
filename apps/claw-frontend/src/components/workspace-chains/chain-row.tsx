@@ -2,9 +2,14 @@
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { WORKSPACE_CHAIN_RUN_STATUS_VARIANT } from '@/constants/workspace-chain.constants';
-import type { WorkspaceChainRunStatus } from '@/enums/workspace-chain-run-status.enum';
+import {
+  WORKSPACE_CHAIN_RUN_STATUS_LABEL_KEYS,
+  WORKSPACE_CHAIN_RUN_STATUS_VARIANT,
+} from '@/constants/workspace-chain.constants';
+import { WorkspaceChainRunStatus } from '@/enums/workspace-chain-run-status.enum';
 import type { ChainRowProps } from '@/types';
+import { codeLabel } from '@/utilities/code-label.utility';
+import { chainRunErrorText } from '@/utilities/workspace-chain.utility';
 
 export function ChainRow({
   chain,
@@ -14,6 +19,8 @@ export function ChainRow({
   lastRunView,
   t,
 }: ChainRowProps): React.ReactElement {
+  // A long run keeps going after its request answered: no second run of the same steps meanwhile.
+  const isRunning = isRunPending || lastRunView?.status === WorkspaceChainRunStatus.RUNNING;
   return (
     <div className="flex flex-col gap-2 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex flex-col gap-1">
@@ -40,13 +47,13 @@ export function ChainRow({
               }
               className="text-xs"
             >
-              {lastRunView.status}
+              {codeLabel(WORKSPACE_CHAIN_RUN_STATUS_LABEL_KEYS, lastRunView.status, t)}
             </Badge>
             {lastRunView.wasResumed ? (
               <span className="text-muted-foreground">{t('workspaceChains.chain.wasResumed')}</span>
             ) : null}
             {lastRunView.error !== null ? (
-              <span className="text-destructive">{lastRunView.error}</span>
+              <span className="text-destructive">{chainRunErrorText(lastRunView.error, t)}</span>
             ) : null}
           </div>
         ) : null}
@@ -55,12 +62,8 @@ export function ChainRow({
         <Button size="sm" variant="outline" onClick={() => onViewRuns(chain.id)}>
           {t('workspaceChains.chain.viewRuns')}
         </Button>
-        <Button
-          size="sm"
-          onClick={() => onRun(chain.id)}
-          disabled={isRunPending || !chain.isEnabled}
-        >
-          {isRunPending ? t('workspaceChains.chain.running') : t('workspaceChains.chain.run')}
+        <Button size="sm" onClick={() => onRun(chain.id)} disabled={isRunning || !chain.isEnabled}>
+          {isRunning ? t('workspaceChains.chain.running') : t('workspaceChains.chain.run')}
         </Button>
       </div>
     </div>

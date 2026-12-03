@@ -41,7 +41,7 @@
         "ScheduledCommand",
         "TerminalCommand"
       ],
-      "testFiles": 83,
+      "testFiles": 86,
       "testRunner": "vitest"
     },
     {
@@ -72,7 +72,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-auth-service",
-      "endpointCount": 172,
+      "endpointCount": 174,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -116,6 +116,7 @@
         "ThreadJobBudget",
         "ThreadJobBudgetCall",
         "TokenUsageLedger",
+        "UnbilledThinkingRecord",
         "User",
         "UserClientPresence",
         "UserCreditWallet",
@@ -126,7 +127,7 @@
         "UserPlanAssignment",
         "WeightedUsageRecord"
       ],
-      "testFiles": 295,
+      "testFiles": 299,
       "testRunner": "vitest"
     },
     {
@@ -157,7 +158,7 @@
         "MessageAttachment",
         "PromptTemplate"
       ],
-      "testFiles": 440,
+      "testFiles": 442,
       "testRunner": "vitest"
     },
     {
@@ -248,12 +249,13 @@
       "port": 4006,
       "portSource": "shared-constants",
       "prismaModels": [
+        "DeletedAccount",
         "File",
         "FileChunk",
         "PublishedArtifact",
         "TranscriptionPlatformCost"
       ],
-      "testFiles": 132,
+      "testFiles": 139,
       "testRunner": "vitest"
     },
     {
@@ -270,7 +272,7 @@
       "port": 4009,
       "portSource": "shared-constants",
       "prismaModels": [],
-      "testFiles": 15,
+      "testFiles": 18,
       "testRunner": "vitest"
     },
     {
@@ -365,7 +367,7 @@
         "LiveUsageMonth",
         "LiveViewerSession"
       ],
-      "testFiles": 280,
+      "testFiles": 281,
       "testRunner": "vitest"
     },
     {
@@ -426,7 +428,7 @@
         "MemoryUsage",
         "WorkspaceObjectEmbedding"
       ],
-      "testFiles": 36,
+      "testFiles": 38,
       "testRunner": "vitest"
     },
     {
@@ -579,7 +581,7 @@
         "SearchProvider",
         "SearchRun"
       ],
-      "testFiles": 153,
+      "testFiles": 157,
       "testRunner": "vitest"
     },
     {
@@ -711,7 +713,7 @@
         "ThreadPublicationTranslation",
         "ThreadPublicationView"
       ],
-      "testFiles": 152,
+      "testFiles": 153,
       "testRunner": "vitest"
     },
     {
@@ -760,7 +762,7 @@
         "WorkspaceProviderDefinition",
         "WorkspaceSyncRun"
       ],
-      "testFiles": 133,
+      "testFiles": 135,
       "testRunner": "vitest"
     }
   ]

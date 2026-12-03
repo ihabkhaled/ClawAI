@@ -183,6 +183,10 @@ credential has a **class** (`devices.tokenClass`, `DeviceTokenClass` in
 | `POST .../commands/:id/approve`, `.../reject`, `POST .../capabilities/:id/approve`, `.../reject`         | `runs:approve` |
 | `POST .../commands/:id/cancel`, `POST .../capabilities/:id/cancel`                                       | `runs:cancel`  |
 
+Both classes are signed with their own key derived from `JWT_SECRET`, so no other service accepts them. A banned,
+suspended, deactivated or deleted account loses every device, session key and runner token
+([ADR-269](../docs/13-adr/adr-269-agent-credentials-stay-in-agent-service-and-end-with-the-account.md)).
+
 Rules that hold the line (all in agent-service, all tested):
 
 1. **Default deny.** `@MobileRoute()` is the only thing that makes a route reachable by a phone, and it also makes

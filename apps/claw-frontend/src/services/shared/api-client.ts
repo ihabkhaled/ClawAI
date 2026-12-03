@@ -3,6 +3,7 @@ import {
   MULTIPART_FORM_HEADERS,
 } from '@/constants/api.constants';
 import { RETRY_AFTER_HEADER } from '@/constants/rate-limit.constants';
+import { ApiErrorCode } from '@/enums/api-error-code.enum';
 import { httpClient } from '@/lib/http-client';
 import type { ApiClientDeleteOptions, ApiClientRequestOptions, ApiResponse } from '@/types';
 import { parseRetryAfterSeconds } from '@/utilities/rate-limit.utility';
@@ -209,19 +210,26 @@ function toApiClientError(error: unknown): ApiClientError {
     const isServerError = status >= 500;
     const rawRequestId = axiosError.response?.headers?.['x-request-id'];
 
+    // 5xx codes are suppressed alongside details so we never leak internals via the `code` field
+    // either — except a 503's, which is a stable "temporarily unavailable" identifier the UI translates.
+    const code =
+      isServerError && !API_CODE_PASSTHROUGH_SERVER_STATUSES.has(status)
+        ? undefined
+        : (axiosError.response?.data?.errorCode ?? axiosError.response?.data?.code);
+
+    // A forced password change is handled by the portal (ADR-265): its sentence is never printed.
+    const shownMessage =
+      code === ApiErrorCode.PASSWORD_CHANGE_REQUIRED
+        ? ''
+        : (axiosError.response?.data?.message ?? 'An unexpected error occurred');
+
     return new ApiClientError({
       message: isServerError
         ? 'An unexpected server error occurred. Please try again later.'
-        : (axiosError.response?.data?.message ?? 'An unexpected error occurred'),
+        : shownMessage,
       status,
       errors: isServerError ? undefined : axiosError.response?.data?.errors,
-      // 5xx codes are suppressed alongside details so we never leak internals
-      // via the `code` field either — except a 503's, which is a stable
-      // "temporarily unavailable" identifier the UI translates.
-      code:
-        isServerError && !API_CODE_PASSTHROUGH_SERVER_STATUSES.has(status)
-          ? undefined
-          : (axiosError.response?.data?.errorCode ?? axiosError.response?.data?.code),
+      code,
       requestId:
         typeof rawRequestId === 'string' && rawRequestId.length > 0 ? rawRequestId : undefined,
       retryAfterSeconds: parseRetryAfterSeconds(axiosError.response?.headers?.[RETRY_AFTER_HEADER]),

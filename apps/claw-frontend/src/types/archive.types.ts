@@ -8,6 +8,7 @@ import type { ArchiveTreeNodeKind } from '@/enums/archive-tree-node-kind.enum';
 
 import type { UploadedFile } from './file.types';
 import type { TranslateFunction } from './i18n.types';
+import type { UseMenuActionReturn } from './menu-action.types';
 import type { PaginationMeta } from './pagination.types';
 
 // ─── API contract: GET /files/:id/archive-entries (claw-file-service) ────────
@@ -171,6 +172,8 @@ export type UseFileListItemReturn = {
   rejection: ArchiveRejection | null;
   isExpanded: boolean;
   toggleExpanded: () => void;
+  /** The phone row menu: delete asks only after the menu has closed. */
+  menu: UseMenuActionReturn;
 };
 
 export type UseFileAttachmentPickerReturn = {

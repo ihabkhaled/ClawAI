@@ -7,6 +7,7 @@ import {
   type LiveStream,
 } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { LIVE_OPEN_SESSION_STATES } from '../../sessions/constants/live-session.constants';
 import {
   ATTACHED_SESSION_STATES,
   LIVE_RUN_STATUSES,
@@ -73,6 +74,23 @@ export class ProcessingRunRepository {
     return this.prisma.liveProcessingRun.count({
       where: { status: { in: [LiveRunStatus.ACTIVE, LiveRunStatus.DELAYED] } },
     });
+  }
+
+  /**
+   * Moves every live run that no open session holds (none was ever written, or each one detached)
+   * to STOPPING and frees its key. `createdBefore` spares a run whose first session is still being
+   * written. One statement, so a session that appears in the meantime keeps its run.
+   */
+  async stopViewerless(createdBefore: Date): Promise<number> {
+    const result = await this.prisma.liveProcessingRun.updateMany({
+      where: {
+        status: { in: [...LIVE_RUN_STATUSES] },
+        createdAt: { lt: createdBefore },
+        sessions: { none: { state: { in: [...LIVE_OPEN_SESSION_STATES] } } },
+      },
+      data: { status: LiveRunStatus.STOPPING, activeKey: null },
+    });
+    return result.count;
   }
 
   /**

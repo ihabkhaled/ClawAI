@@ -156,6 +156,7 @@ const admin = adminLogin.data?.tokens?.accessToken;
 if (!admin) throw new Error(`admin login failed ${adminLogin.status}`);
 
 const suffix = randomBytes(4).toString('hex');
+const initialPassword = `Qa-${randomBytes(12).toString('base64url')}9a!`;
 const password = `Qa-${randomBytes(12).toString('base64url')}9a!`;
 const plans = [];
 const users = [];
@@ -188,21 +189,28 @@ const createUser = async (label) => {
   const created = await call(admin, 'POST', '/users', {
     email,
     username: `qa_meter_${label}_${suffix}`,
-    password,
+    password: initialPassword,
   });
   if (created.status >= 300) throw new Error(`create user ${label} failed ${created.status}`);
   const user = { id: safeId(created.data.id), email, label, token: '' };
   users.push(user);
+  await signIn(user, initialPassword);
+  // An admin-made account must change its password before anything else answers it (ADR-265).
+  const changed = await call(user.token, 'PATCH', '/users/me/password', {
+    currentPassword: initialPassword,
+    newPassword: password,
+  });
+  if (changed.status >= 300) throw new Error(`password change ${label} failed ${changed.status}`);
   await signIn(user);
   return user;
 };
 // The edge allows a dozen sign-ins a minute, so a 429 here is waited out.
-const signIn = async (user) => {
+const signIn = async (user, secret = password) => {
   let res;
   for (let attempt = 0; attempt < 12; attempt += 1) {
     res = await call(null, 'POST', '/auth/login', {
       email: user.email,
-      password,
+      password: secret,
       clientKind: 'WEB',
     });
     if (res.status !== 429) break;

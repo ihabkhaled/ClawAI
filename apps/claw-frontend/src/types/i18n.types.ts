@@ -15,6 +15,7 @@ import type { ClientSurfaceLocaleTranslation } from '@/types/client-surface.type
 import type { DeepResearchLocaleTranslation } from '@/types/deep-research-i18n.types';
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import type { HighlightPlansLocaleTranslation } from '@/types/highlight-plans-i18n.types';
+import type { CodeLabelsLocaleTranslation } from '@/types/i18n-code-labels.types';
 import type { FeedbackTranslation } from '@/types/i18n-feedback.types';
 import type { LiveLocaleTranslation } from '@/types/live-i18n.types';
 import type { ModelScaleLocaleTranslation } from '@/types/model-scale.types';
@@ -50,6 +51,8 @@ export type TranslationDictionary = {
   threadArticle: ThreadArticleLocaleTranslation;
   /** The note under a table shortened before rendering (markdown-table-translations.ts). */
   markdownTable: MarkdownTableLocaleTranslation;
+  /** Names for codes the API sends: routing modes, download states, router registry (code-labels-translations.ts). */
+  codeLabels: CodeLabelsLocaleTranslation;
   threadReview: ThreadReviewLocaleTranslation;
   pluginsInstall: PluginsInstallLocaleTranslation;
   pluginsServers: PluginsServersLocaleTranslation;
@@ -1785,6 +1788,9 @@ export type TranslationDictionary = {
     antivirusUnavailable: string;
     fileDeleted: string;
     fileDeleteFailed: string;
+    deleteConfirmTitle: string;
+    deleteConfirmDesc: string;
+    deleteArchiveConfirmDesc: string;
     uploadFailed: string;
     loadFailed: string;
     loadingFiles: string;
@@ -2321,6 +2327,7 @@ export type TranslationDictionary = {
     presenceBannedNow: string;
     presenceActiveNow: string;
     viewUserDetails: string;
+    userMoreActions: string;
     userDetailTitle: string;
     userDetailDescription: string;
     detailName: string;
@@ -4255,6 +4262,7 @@ export type TranslationDictionary = {
       unread: string;
       attachments: string;
       download: string;
+      downloadFailed: string;
       htmlIframeTitle: string;
       toggleHtml: string;
       showHtml: string;

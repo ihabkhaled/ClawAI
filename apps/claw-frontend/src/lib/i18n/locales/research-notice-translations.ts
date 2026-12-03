@@ -504,18 +504,18 @@ export const RESEARCH_NOTICE_TRANSLATIONS: Record<Locale, ResearchNoticeLocaleTr
     },
     speech: {
       transcribed:
-        'El audio o video enlazado se transcribió automáticamente. La transcripción puede tener errores.',
+        'El audio o vídeo enlazado se transcribió automáticamente. La transcripción puede tener errores.',
       transcribedPart:
-        'Solo se usó la primera parte de la transcripción del audio o video enlazado. Puede tener errores.',
+        'Solo se usó la primera parte de la transcripción del audio o vídeo enlazado. Puede tener errores.',
       pending:
-        'La transcripción del audio o video enlazado tardó demasiado para esta respuesta. Vuelve a preguntar en un minuto para usarla.',
+        'La transcripción del audio o vídeo enlazado tardó demasiado para esta respuesta. Vuelve a preguntar en un minuto para usarla.',
       limit:
-        'No se transcribió el audio o video enlazado porque se alcanzó un límite o tu plan no lo incluye. Puedes adjuntar el archivo al chat.',
+        'No se transcribió el audio o vídeo enlazado porque se alcanzó un límite o tu plan no lo incluye. Puedes adjuntar el archivo al chat.',
       unavailable:
-        'No se transcribió el audio o video enlazado porque la transcripción no está disponible ahora. Inténtalo más tarde.',
-      site: 'No se transcribió el audio o video enlazado porque el sitio o la dirección no permiten la descarga.',
-      file: 'No se transcribió el audio o video enlazado. El archivo puede ser demasiado grande o largo, no tener sonido, estar bloqueado por la revisión de seguridad o no ser audio ni video.',
-      oneFile: 'Solo se transcribe un archivo de audio o video enlazado por ejecución.',
+        'No se transcribió el audio o vídeo enlazado porque la transcripción no está disponible ahora. Inténtalo más tarde.',
+      site: 'No se transcribió el audio o vídeo enlazado porque el sitio o la dirección no permiten la descarga.',
+      file: 'No se transcribió el audio o vídeo enlazado. El archivo puede ser demasiado grande o largo, no tener sonido, estar bloqueado por la revisión de seguridad o no ser audio ni vídeo.',
+      oneFile: 'Solo se transcribe un archivo de audio o vídeo enlazado por ejecución.',
     },
     deep: {
       summary: 'Investigación en segundo plano: búsquedas {queries}, páginas leídas {pages}.',
@@ -542,7 +542,7 @@ export const RESEARCH_NOTICE_TRANSLATIONS: Record<Locale, ResearchNoticeLocaleTr
       linkRead: 'Tu enlace',
       siteCrawl: 'Rastreo del sitio',
       extract: 'Extracción de contenido',
-      captions: 'Subtítulos de video',
+      captions: 'Subtítulos de vídeo',
       speech: 'Voz a texto',
       deep: 'Investigación en segundo plano',
       other: 'Otra herramienta',
@@ -644,19 +644,18 @@ export const RESEARCH_NOTICE_TRANSLATIONS: Record<Locale, ResearchNoticeLocaleTr
       models: 'شاید این منابع دربارهٔ یک نکته حرف‌های متضادی بزنند. هر دو را بخوانید.',
     },
     speech: {
-      transcribed:
-        'صوت یا ویدیوی پیوندشده به‌صورت خودکار پیاده‌سازی شد. متن ممکن است خطا داشته باشد.',
+      transcribed: 'متن صوت یا ویدیوی پیوندشده به‌صورت خودکار پیاده شد. ممکن است خطا داشته باشد.',
       transcribedPart:
         'فقط بخش نخست متن پیاده‌شدهٔ صوت یا ویدیوی پیوندشده استفاده شد. ممکن است خطا داشته باشد.',
       pending:
-        'پیاده‌سازی صوت یا ویدیوی پیوندشده برای این پاسخ بیش از حد طول کشید. برای استفاده از متن، یک دقیقه بعد دوباره بپرسید.',
+        'پیاده‌سازی متن صوت یا ویدیوی پیوندشده برای این پاسخ بیش از حد طول کشید. برای استفاده از متن، یک دقیقه بعد دوباره بپرسید.',
       limit:
-        'صوت یا ویدیوی پیوندشده پیاده‌سازی نشد چون به سقفی رسیده‌اید یا طرح شما آن را ندارد. می‌توانید پرونده را به گفت‌وگو پیوست کنید.',
+        'متن صوت یا ویدیوی پیوندشده پیاده نشد چون به سقفی رسیده‌اید یا طرح شما این قابلیت را ندارد. می‌توانید فایل را به گفت‌وگو پیوست کنید.',
       unavailable:
-        'صوت یا ویدیوی پیوندشده پیاده‌سازی نشد چون پیاده‌سازی اکنون در دسترس نیست. بعداً دوباره امتحان کنید.',
-      site: 'صوت یا ویدیوی پیوندشده پیاده‌سازی نشد چون وب‌سایت یا نشانی اجازهٔ بارگیری نمی‌دهد.',
-      file: 'صوت یا ویدیوی پیوندشده پیاده‌سازی نشد. شاید پرونده بیش از حد بزرگ یا طولانی، بی‌صدا، مسدودشده در بررسی ایمنی یا غیر از صوت و ویدیو باشد.',
-      oneFile: 'در هر اجرا فقط یک پروندهٔ صوتی یا ویدیویی پیوندشده پیاده‌سازی می‌شود.',
+        'متن صوت یا ویدیوی پیوندشده پیاده نشد چون پیاده‌سازی متن اکنون در دسترس نیست. بعداً دوباره امتحان کنید.',
+      site: 'متن صوت یا ویدیوی پیوندشده پیاده نشد چون وب‌سایت یا نشانی اجازهٔ بارگیری نمی‌دهد.',
+      file: 'متن صوت یا ویدیوی پیوندشده پیاده نشد. شاید فایل بیش از حد بزرگ یا طولانی، بی‌صدا، مسدودشده در بررسی ایمنی یا غیر از صوت و ویدیو باشد.',
+      oneFile: 'در هر اجرا فقط متن یک فایل صوتی یا ویدیویی پیوندشده پیاده می‌شود.',
     },
     deep: {
       summary: 'پژوهش پس‌زمینه: جست‌وجوها {queries}، صفحه‌های خوانده‌شده {pages}.',
@@ -804,7 +803,7 @@ export const RESEARCH_NOTICE_TRANSLATIONS: Record<Locale, ResearchNoticeLocaleTr
       unavailable:
         "L'audio ou la vidéo en lien n'a pas été transcrit car la transcription est indisponible pour le moment. Réessayez plus tard.",
       site: "L'audio ou la vidéo en lien n'a pas été transcrit car le site ou l'adresse n'autorise pas le téléchargement.",
-      file: "L'audio ou la vidéo en lien n'a pas été transcrit. Le fichier est peut-être trop gros, trop long, sans son, bloqué par le contrôle de sécurité ou ni audio ni vidéo.",
+      file: "L'audio ou la vidéo en lien n'a pas été transcrit. Le fichier est peut-être trop gros, trop long, sans son, bloqué par le contrôle de sécurité, ou il ne s'agit ni d'audio ni de vidéo.",
       oneFile: 'Un seul fichier audio ou vidéo en lien est transcrit par exécution.',
     },
     deep: {
@@ -922,7 +921,7 @@ export const RESEARCH_NOTICE_TRANSLATIONS: Record<Locale, ResearchNoticeLocaleTr
       planCap: 'आपका प्लान इस गहराई तक रिसर्च की अनुमति देता है।',
       levelFiveOff: 'सबसे गहरा रिसर्च स्तर बंद है।',
       planUnreadable: 'आपका प्लान जाँचा नहीं जा सका, इसलिए गहन रिसर्च नहीं हुई।',
-      deepRunsUsed: 'इस महीने की गहन रिसर्च पूरी हो चुकी हैं।',
+      deepRunsUsed: 'इस महीने के गहन रिसर्च रन खत्म हो चुके हैं।',
       budgetUsed: 'इस महीने का रिसर्च बजट खत्म हो गया है।',
       ledgerUnavailable: 'रिसर्च बजट जाँचे नहीं जा सके, इसलिए गहन रिसर्च नहीं हुई।',
     },
@@ -1468,7 +1467,7 @@ export const RESEARCH_NOTICE_TRANSLATIONS: Record<Locale, ResearchNoticeLocaleTr
       shell: 'Ссылка вернула почти пустую страницу. Возможно, требуется вход.',
       injection:
         'На странице есть текст, пытающийся давать указания ИИ. Относитесь к ней осторожно.',
-      secrets: 'Из страницы удалён текст, похожий на секретные данные.',
+      secrets: 'Со страницы удалён текст, похожий на секретные данные.',
     },
     search: {
       sourceFailed: 'Один из поисковых сервисов не сработал, поэтому его результатов нет.',

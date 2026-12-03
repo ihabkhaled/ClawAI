@@ -44,6 +44,14 @@ export type PublicProfileSource = {
   lastName: string | null;
 };
 
+/** What decides whether an account may hold a credential (ADR-269). */
+export type AccountStandingRow = {
+  id: string;
+  status: string;
+  bannedAt: Date | null;
+  bannedUntil: Date | null;
+};
+
 export type PublicProfile = {
   id: string;
   username: string;

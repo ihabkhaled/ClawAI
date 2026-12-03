@@ -9,7 +9,9 @@ import {
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { sha1Short } from '../../../common/utilities/hash.utility';
 import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
+import { firecrawlRowSchema } from '../schemas/provider-reply.schema';
 import { firecrawlRows } from '../utilities/firecrawl-rows.utility';
+import { readReplyBody, unreadableReply, usableRows } from '../utilities/provider-reply.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type {
   ProviderHealthResult,
@@ -71,11 +73,11 @@ export class FirecrawlAdapter implements SearchAdapter {
       throw new Error(`Firecrawl search failed: HTTP ${response.status}`);
     }
 
-    const rows = firecrawlRows(await response.json());
+    const rows = firecrawlRows(await readReplyBody(response));
     if (rows === null) {
-      throw new Error('Firecrawl search failed: the answer could not be read');
+      throw unreadableReply('Firecrawl');
     }
-    const results: SearchResult[] = rows.map((item, index) => ({
+    const results: SearchResult[] = usableRows(rows, firecrawlRowSchema).map((item, index) => ({
       id: sha1Short(item.url),
       title: item.title ?? item.url,
       url: item.url,
@@ -84,7 +86,7 @@ export class FirecrawlAdapter implements SearchAdapter {
       freshness: item.metadata?.publishedTime ?? null,
       score: 1 - index / Math.max(1, request.maxResults),
       providerKind: SearchProviderKind.FIRECRAWL,
-      raw: item as unknown as Record<string, unknown>,
+      raw: item,
     }));
 
     return { results, latencyMs: Date.now() - start };

@@ -197,6 +197,37 @@ describe('ArchiveEntriesService', () => {
       expect(zipExpansionManager.expandArchive).not.toHaveBeenCalled();
     });
 
+    // Production 2026-12-03 review: every submission read the same count before any of them wrote it.
+    it('lets simultaneous submissions reach the extractor no more than the limit', async () => {
+      let attempts = 0;
+      repo.findForPasswordRetry.mockImplementation(async () =>
+        encryptedFile({ extractionMetadata: { passwordAttempts: attempts } }),
+      );
+      zipExpansionManager.expandArchive.mockImplementation(async (...args: unknown[]) => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        attempts = args[3] as number;
+      });
+
+      const outcomes = await Promise.allSettled(
+        Array.from({ length: 8 }, (_, index) =>
+          service.submitPassword('zip-1', 'user-1', `guess-${String(index)}`),
+        ),
+      );
+
+      expect(zipExpansionManager.expandArchive).toHaveBeenCalledTimes(
+        ARCHIVE_PASSWORD_MAX_ATTEMPTS,
+      );
+      expect(outcomes.filter((outcome) => outcome.status === 'rejected')).toHaveLength(5);
+    });
+
+    it('keeps accepting submissions after one of them failed', async () => {
+      repo.findForPasswordRetry.mockResolvedValue(encryptedFile());
+      zipExpansionManager.expandArchive.mockRejectedValueOnce(new Error('boom'));
+
+      await expect(service.submitPassword('zip-1', 'user-1', 'first')).rejects.toThrow('boom');
+      await expect(service.submitPassword('zip-1', 'user-1', 'second')).resolves.toBeDefined();
+    });
+
     it('never puts the password in the thrown error', async () => {
       const SECRET = 'do-not-leak-me';
       repo.findForPasswordRetry.mockResolvedValue(

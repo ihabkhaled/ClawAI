@@ -87,23 +87,34 @@ const admin = adminLogin.data?.tokens?.accessToken;
 if (!admin) throw new Error(`admin login failed ${adminLogin.status}`);
 
 const suffix = randomBytes(4).toString('hex');
+const initialPassword = `Qa-${randomBytes(12).toString('base64url')}9a!`;
 const password = `Qa-${randomBytes(12).toString('base64url')}9a!`;
 const email = `qa-shared-meter-${suffix}@claw.local`;
 const created = await call(admin, 'POST', '/users', {
   email,
   username: `qa_meter_${suffix}`,
-  password,
+  password: initialPassword,
 });
 if (created.status >= 300) throw new Error(`create user failed ${created.status}`);
 const userId = created.data.id;
 if (!/^[a-z0-9_-]{8,64}$/iu.test(userId)) throw new Error('unexpected user id');
 console.log(`throw-away user ${userId}`);
 // The web app names itself at sign-in.
-const login = async () => {
-  const res = await call(null, 'POST', '/auth/login', { email, password, clientKind: 'WEB' });
+const login = async (secret = password) => {
+  const res = await call(null, 'POST', '/auth/login', {
+    email,
+    password: secret,
+    clientKind: 'WEB',
+  });
   if (res.status >= 300) throw new Error(`user login failed ${res.status}`);
   return res.data.tokens.accessToken;
 };
+// An admin-made account must change its password before anything else answers it (ADR-265).
+const changed = await call(await login(initialPassword), 'PATCH', '/users/me/password', {
+  currentPassword: initialPassword,
+  newPassword: password,
+});
+if (changed.status >= 300) throw new Error(`password change failed ${changed.status}`);
 let token = await login();
 
 // ── what every meter says ───────────────────────────────────────────────────

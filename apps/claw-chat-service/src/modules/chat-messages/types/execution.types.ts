@@ -174,6 +174,11 @@ export type LlmResponse = {
    */
   cachedAudioPromptTokens?: number;
   reasoningTokens?: number;
+  /**
+   * Tokens the provider counted in its total and in no other field: Gemini's hidden thinking on the
+   * OpenAI-compatible surface. Never part of `outputTokens`, never billed; recorded (ADR-267).
+   */
+  unreportedOutputTokens?: number;
   /** Set when this answer followed a promised search on a Compare or Consensus lane (ADR-227). */
   promisedSearch?: PromisedSearchRecord;
   /**

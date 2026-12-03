@@ -1,6 +1,7 @@
 import { revokedSessionKey } from '@claw/shared-constants';
 import Redis from 'ioredis';
 
+import { passwordChangeRequiredKey, passwordChangeSatisfiedKey } from './password-change-keys';
 import {
   REVOCATION_CHECK_TIMEOUT_MS,
   REVOCATION_CONNECT_TIMEOUT_MS,
@@ -37,7 +38,9 @@ function connection(): Redis | null {
     lazyConnect: false,
     connectTimeout: REVOCATION_CONNECT_TIMEOUT_MS,
     maxRetriesPerRequest: 1,
-    enableOfflineQueue: false,
+    // Queued, not refused, while the socket connects: the check below is bounded
+    // by its own timeout, and refusing made the first check after a restart wrong.
+    enableOfflineQueue: true,
     retryStrategy: (times) => Math.min(times * REVOCATION_RETRY_BASE_MS, REVOCATION_RETRY_MAX_MS),
   });
   // An unhandled 'error' event would take the process down; the guard already
@@ -52,13 +55,34 @@ function connection(): Redis | null {
 }
 
 export async function isSessionRevoked(sessionId: string): Promise<boolean> {
+  return keyExists(revokedSessionKey(sessionId));
+}
+
+/**
+ * Whether this session changed its password after its token was signed. Unreadable is `false`,
+ * so a flagged token stays refused; a refresh mints one without the claim (ADR-265).
+ */
+export async function isPasswordChangeSatisfied(sessionId: string): Promise<boolean> {
+  return keyExists(passwordChangeSatisfiedKey(sessionId));
+}
+
+/**
+ * Whether a user has a change pending, for a credential with no claim to read. Unreadable is
+ * `false` (fails open, like revocation).
+ */
+export async function isPasswordChangeRequiredForUser(userId: string): Promise<boolean> {
+  return keyExists(passwordChangeRequiredKey(userId));
+}
+
+/** False when the key is absent AND when Redis cannot answer in time. */
+async function keyExists(key: string): Promise<boolean> {
   const redis = connection();
   if (!redis) {
     return false;
   }
   try {
     const answer = await Promise.race([
-      redis.exists(revokedSessionKey(sessionId)),
+      redis.exists(key),
       new Promise<number>((resolve) => {
         setTimeout(() => resolve(0), REVOCATION_CHECK_TIMEOUT_MS);
       }),

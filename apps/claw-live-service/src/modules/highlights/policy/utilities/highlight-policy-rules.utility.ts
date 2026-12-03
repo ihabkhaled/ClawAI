@@ -5,6 +5,7 @@ import {
   HIGHLIGHT_FREE_PLAN_SLUG,
   HIGHLIGHT_HOURS_PER_DAY,
 } from '../../contracts/constants/highlight-policy.constants';
+import type { HighlightFreeUploadPolicyFacts } from '../../contracts/types/highlight-upload.types';
 import { highlightResultRetentionHours } from '../../contracts/utilities/highlight-result-retention.utility';
 import { highlightUploadMaxBytes } from '../../contracts/utilities/highlight-upload-limit.utility';
 import type { HighlightPolicyRuleIssue } from '../types/highlight-policy.types';
@@ -24,12 +25,13 @@ function planIssues(slug: string, plan: HighlightPlanPolicy): HighlightPolicyRul
 }
 
 /** A user's open uploads must have room for the largest file the policy lets them upload. */
-function openUploadCapHolds(config: HighlightPolicySettings): boolean {
-  const cap = config.maxOpenUploadBytesPerUser;
+function openUploadCapHolds(config: HighlightPolicySettings, cap: number | undefined): boolean {
   return cap === undefined || cap >= highlightUploadMaxBytes(config);
 }
 
-function orderIssues(config: HighlightPolicySettings): HighlightPolicyRuleIssue[] {
+function orderIssues(
+  config: HighlightPolicySettings & HighlightFreeUploadPolicyFacts,
+): HighlightPolicyRuleIssue[] {
   const rules: [boolean, string, string][] = [
     [config.minClipMs <= config.defaultClipMinMs, 'defaultClipMinMs', 'is below minClipMs'],
     [
@@ -46,7 +48,16 @@ function orderIssues(config: HighlightPolicySettings): HighlightPolicyRuleIssue[
     [config.minPickedModels <= config.maxPickedModels, 'maxPickedModels', 'is below the minimum'],
     [config.minVisionModels <= config.minPickedModels, 'minVisionModels', 'is above the picks'],
     [config.minJudgeModels <= config.minPickedModels, 'minJudgeModels', 'is above the picks'],
-    [openUploadCapHolds(config), 'maxOpenUploadBytesPerUser', 'is below the largest upload'],
+    [
+      openUploadCapHolds(config, config.maxOpenUploadBytesPerUser),
+      'maxOpenUploadBytesPerUser',
+      'is below the largest upload',
+    ],
+    [
+      openUploadCapHolds(config, config.freeMaxOpenUploadBytesPerUser),
+      'freeMaxOpenUploadBytesPerUser',
+      'is below the largest upload',
+    ],
     // A job row must outlive the results people may still download.
     [
       highlightResultRetentionHours(config) <= config.jobRetentionDays * HIGHLIGHT_HOURS_PER_DAY,

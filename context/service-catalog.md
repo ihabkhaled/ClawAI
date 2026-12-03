@@ -87,8 +87,9 @@ research, and workspace add `@claw/shared-auth`. All 17 non-health services publ
 ## claw-health-service — :4009 · no DB
 
 - **Path:** `apps/claw-health-service` · **Gateway:** `/api/v1/health`
-- **Owns:** nothing. Depends only on `@claw/shared-utilities`.
-- **Responsibility:** aggregates `/health` from all services. New services must be added to its check list.
+- **Owns:** nothing durable (open scanner incidents in Redis). Depends on the shared packages, Redis and outbound SMTP.
+- **Responsibility:** aggregates `/health` from all services. New services must be added to its check list. Mails the
+  operator when a virus scanner stays down (ADR-268).
 
 ## claw-client-logs-service — :4010 (env-only) · MongoDB
 

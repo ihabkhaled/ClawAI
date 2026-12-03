@@ -11,6 +11,11 @@ import type { PolicyRepository } from '../../repositories/policy.repository';
 import type { AccessPolicy } from '../../../../generated/prisma';
 import type { RiskAssessmentInput } from '../../types/capability.types';
 
+// Headers are put together at run time: no key-shaped literal in the source.
+const keyHeader = (label: string): string =>
+  `${'-'.repeat(5)}BEGIN ${label}PRIVATE KEY${label === 'PGP ' ? ' BLOCK' : ''}${'-'.repeat(5)}`;
+const KEY_LABELS = ['', 'RSA ', 'EC ', 'DSA ', 'OPENSSH ', 'ENCRYPTED ', 'PGP '];
+
 type AccessPolicyLike = {
   id: string;
   name: string;
@@ -458,5 +463,13 @@ describe('CapabilityRiskService content patterns', () => {
     const result = await service.assess(fsInput({ payload: { content } }));
     expect(performance.now() - started).toBeLessThan(500);
     expect(result.reasons).not.toContain('secret_pattern');
+  });
+});
+
+describe('CapabilityRiskService private key headers', () => {
+  it.each(KEY_LABELS)('scores a "%sPRIVATE KEY" header as a secret', async (label) => {
+    const service = new CapabilityRiskService(fakeRepoWith([]));
+    const result = await service.assess(fsInput({ payload: { text: keyHeader(label) } }));
+    expect(result.reasons).toContain('secret_pattern');
   });
 });

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { HighlightAssetKind, HighlightUploadStatus, Prisma } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { HIGHLIGHT_UPLOAD_POOL_FULL } from '../constants/highlight-upload.constants';
 import {
   HIGHLIGHT_UPLOAD_ENDED_JOB_STATUSES,
   HIGHLIGHT_UPLOAD_OPEN_STATUSES,
@@ -25,12 +26,17 @@ export class HighlightUploadRepository {
    * when they would not. `replacedIds` are the uploads the caller cancels once this one exists, so
    * they are not counted. The sum and the insert run under a per-user advisory lock, so parallel
    * creates (on any replica) cannot pass the cap together.
+   *
+   * `poolMaxBytes` (Free creates only) also bounds the open uploads of ALL users; it is summed under
+   * one lock, so many accounts at once cannot pass it either. A full pool answers
+   * HIGHLIGHT_UPLOAD_POOL_FULL and writes nothing.
    */
   createWithinUserLimit(
     input: HighlightNewUpload,
     maxOpenBytes: bigint,
     replacedIds: readonly string[],
-  ): Promise<HighlightUploadRow | null> {
+    poolMaxBytes: bigint | null = null,
+  ): Promise<HighlightUploadRow | typeof HIGHLIGHT_UPLOAD_POOL_FULL | null> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw(
         Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${`highlight:upload-user:${input.userId}`}, 0))`,
@@ -44,6 +50,21 @@ export class HighlightUploadRepository {
         _sum: { sizeBytes: true },
       });
       if ((held._sum.sizeBytes ?? 0n) + input.sizeBytes > maxOpenBytes) return null;
+      if (poolMaxBytes !== null) {
+        await tx.$executeRaw(
+          Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended('highlight:upload-pool', 0))`,
+        );
+        const all = await tx.highlightUpload.aggregate({
+          where: {
+            status: { in: [...HIGHLIGHT_UPLOAD_OPEN_STATUSES] },
+            id: { notIn: [...replacedIds] },
+          },
+          _sum: { sizeBytes: true },
+        });
+        if ((all._sum.sizeBytes ?? 0n) + input.sizeBytes > poolMaxBytes) {
+          return HIGHLIGHT_UPLOAD_POOL_FULL;
+        }
+      }
       return tx.highlightUpload.create({
         data: { ...input, received: highlightUploadEmptyBitmap(input.totalChunks) },
       });
@@ -112,6 +133,15 @@ export class HighlightUploadRepository {
       _sum: { sizeBytes: true },
     });
     return total._sum.sizeBytes ?? 0n;
+  }
+
+  /** Uploads still receiving although they began before `cutoff`, oldest first. */
+  uploadingStartedBefore(cutoff: Date, take: number): Promise<HighlightUploadRow[]> {
+    return this.prisma.highlightUpload.findMany({
+      where: { status: HighlightUploadStatus.UPLOADING, createdAt: { lt: cutoff } },
+      orderBy: { createdAt: 'asc' },
+      take,
+    });
   }
 
   countSince(userId: string, since: Date): Promise<number> {

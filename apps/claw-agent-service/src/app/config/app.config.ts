@@ -25,6 +25,8 @@ const appConfigSchema = z.object({
   // deployment without it still boots; ServiceTokenGuard then refuses every
   // internal call rather than admitting any.
   INTER_SERVICE_AUTH_TOKEN: z.string().min(32).optional(),
+  // Asked which accounts may no longer hold an agent credential (ADR-269).
+  AUTH_SERVICE_URL: z.string().url().default('https://auth-service:4001'),
 });
 
 export type AgentAppConfig = z.infer<typeof appConfigSchema>;

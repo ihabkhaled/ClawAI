@@ -121,6 +121,8 @@ When the chat service assembles context, it calls the memory service's internal 
 
 - **Limits:** memory content and pack item content accept up to 250,000 characters (`MEMORY_CONTENT_MAX_CHARS`, `CONTEXT_PACK_ITEM_CONTENT_MAX_CHARS`). The JSON body limit is 4 MB (`MEMORY_SERVICE_BODY_LIMIT` in `main.ts`); Express's 100 KB default used to cap every write near 100K characters.
 - **Masking:** `maskSecrets()` masks secret-shaped spans in place over the whole text and never shortens it. A REDACTED memory is stored masked and retrieved masked (never `null`).
+- **Private keys (2026-12-03):** the whole block is masked, BEGIN through END; a cut block with no END is masked through its key material. `findPrivateKeySpans` is a linear scanner, not one regex.
+- **Client values only raise (2026-12-03):** on `POST /memories`, `PATCH /memories/:id` and `POST /memory-suggestions/:id/approve` the server classifies the stored text; `sensitivity` from the client can raise that verdict (and the stored label), never lower it, and neither it nor `source` skips masking. A lower value is ignored, not refused.
 - **Updates:** `PATCH /memories/:id` accepts `type`; changed content is re-classified and re-embedded.
 - **Chat delivery:** `POST /api/v1/internal/context-packs/for-chat` (service token) with `{ userId, threadId?, packIds[] }` returns `{ packs: [{ id, name, autoApplied, items: [{ id, itemType, content }] }] }` — attached packs plus enabled, un-paused USER-scope packs and THREAD-scope packs for that thread. Chat-service ranks chunks of large items against the question (rules/57).
 

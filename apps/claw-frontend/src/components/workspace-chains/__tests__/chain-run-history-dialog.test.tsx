@@ -69,7 +69,7 @@ describe('ChainRunHistoryDialog', () => {
         t={t}
       />,
     );
-    expect(screen.getByText('FAILED')).toBeInTheDocument();
+    expect(screen.getByText('codeLabels.chainRun.statuses.FAILED')).toBeInTheDocument();
     expect(screen.getByText('workspaceChains.chain.wasResumed')).toBeInTheDocument();
     expect(screen.getByText('boom')).toBeInTheDocument();
   });
@@ -132,5 +132,28 @@ describe('ChainRunHistoryDialog', () => {
     expect(
       screen.getByRole('button', { name: 'workspaceChains.runHistory.resuming' }),
     ).toBeDisabled();
+  });
+});
+
+describe('ChainRunHistoryDialog words', () => {
+  it('names a running run and translates the fixed abort text', () => {
+    render(
+      <ChainRunHistoryDialog
+        open
+        chainId="chain-1"
+        runs={[
+          makeRun({ id: 'run-4', status: 'RUNNING' }),
+          makeRun({ id: 'run-5', status: 'FAILED', error: 'chain run stopped unexpectedly' }),
+        ]}
+        isLoading={false}
+        onClose={vi.fn()}
+        onResume={vi.fn()}
+        isResumePending={false}
+        t={t}
+      />,
+    );
+    expect(screen.getByText('codeLabels.chainRun.statuses.RUNNING')).toBeInTheDocument();
+    expect(screen.getByText('codeLabels.chainRun.aborted')).toBeInTheDocument();
+    expect(screen.queryByText('chain run stopped unexpectedly')).not.toBeInTheDocument();
   });
 });

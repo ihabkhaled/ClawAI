@@ -108,3 +108,8 @@ are quadratic on a long run that does not reach the end: one word of a 100,000-c
 took about 3.8 s, a 200,000-character name 17 to 22 s. The results are the same (`__tests__/linear-name-trims.spec.ts`
 compares the four functions with the old code on 8,000 generated inputs each and times 200,000 hostile
 characters). Do not put `x+$` or `^x+|x+$` back on a name, a title or a prompt.
+
+## Forced password change (ADR-265)
+
+- A caller who still has to change their password gets 403 `PASSWORD_CHANGE_REQUIRED`. The global
+  exception filter keeps that code (`pickPasswordChangeRefusalCode`); do not drop it when editing the filter.

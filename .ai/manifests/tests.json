@@ -2,7 +2,7 @@
   "byWorkspace": {
     "@claw/shared-auth": {
       "runner": "vitest",
-      "testFiles": 6
+      "testFiles": 8
     },
     "@claw/shared-constants": {
       "runner": "vitest",
@@ -22,11 +22,11 @@
     },
     "@claw/shared-utilities": {
       "runner": "vitest",
-      "testFiles": 67
+      "testFiles": 68
     },
     "claw-agent-service": {
       "runner": "vitest",
-      "testFiles": 83
+      "testFiles": 86
     },
     "claw-audit-service": {
       "runner": "vitest",
@@ -34,11 +34,11 @@
     },
     "claw-auth-service": {
       "runner": "vitest",
-      "testFiles": 295
+      "testFiles": 299
     },
     "claw-chat-service": {
       "runner": "vitest",
-      "testFiles": 440
+      "testFiles": 442
     },
     "claw-client-logs-service": {
       "runner": "vitest",
@@ -54,15 +54,15 @@
     },
     "claw-file-service": {
       "runner": "vitest",
-      "testFiles": 132
+      "testFiles": 139
     },
     "claw-frontend": {
       "runner": "vitest",
-      "testFiles": 1266
+      "testFiles": 1278
     },
     "claw-health-service": {
       "runner": "vitest",
-      "testFiles": 15
+      "testFiles": 18
     },
     "claw-image-service": {
       "runner": "vitest",
@@ -70,7 +70,7 @@
     },
     "claw-live-service": {
       "runner": "vitest",
-      "testFiles": 280
+      "testFiles": 281
     },
     "claw-llamacpp-service": {
       "runner": "vitest",
@@ -78,7 +78,7 @@
     },
     "claw-memory-service": {
       "runner": "vitest",
-      "testFiles": 36
+      "testFiles": 38
     },
     "claw-ollama-service": {
       "runner": "vitest",
@@ -94,7 +94,7 @@
     },
     "claw-research-service": {
       "runner": "vitest",
-      "testFiles": 153
+      "testFiles": 157
     },
     "claw-routing-service": {
       "runner": "vitest",
@@ -110,13 +110,13 @@
     },
     "claw-threads-service": {
       "runner": "vitest",
-      "testFiles": 152
+      "testFiles": 153
     },
     "claw-workspace-service": {
       "runner": "vitest",
-      "testFiles": 133
+      "testFiles": 135
     }
   },
   "generated": true,
-  "total": 3844
+  "total": 3888
 }

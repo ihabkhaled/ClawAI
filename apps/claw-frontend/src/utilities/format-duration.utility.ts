@@ -1,16 +1,46 @@
-export function formatDuration(ms: number): string {
-  const totalSeconds = Math.floor(ms / 1000);
+// A locale tag the runtime refuses must not break a progress bar.
+function usableLocale(locale: string): string {
+  try {
+    return Intl.NumberFormat.supportedLocalesOf(locale)[0] ?? 'en';
+  } catch {
+    return 'en';
+  }
+}
+
+function formatUnit(
+  value: number,
+  locale: string,
+  options: Pick<Intl.NumberFormatOptions, 'unit' | 'unitDisplay' | 'minimumFractionDigits'>,
+): string {
+  const safe = Number.isFinite(value) && value > 0 ? value : 0;
+  return new Intl.NumberFormat(usableLocale(locale), {
+    style: 'unit',
+    maximumFractionDigits: options.minimumFractionDigits ?? 0,
+    ...options,
+  }).format(safe);
+}
+
+/** An elapsed or remaining time in the reader's units: "1m 5s", "1 د و5 ث". */
+export function formatDuration(ms: number, locale: string): string {
+  const totalSeconds = Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : 0;
+  const unit = (value: number, name: 'hour' | 'minute' | 'second'): string =>
+    formatUnit(value, locale, { unit: name, unitDisplay: 'narrow' });
+  const list = (parts: string[]): string =>
+    new Intl.ListFormat(usableLocale(locale), { style: 'narrow', type: 'unit' }).format(parts);
+
   if (totalSeconds < 60) {
-    return `${String(totalSeconds)}s`;
+    return unit(totalSeconds, 'second');
   }
   const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
   if (minutes < 60) {
-    return `${String(minutes)}m ${String(seconds)}s`;
+    return list([unit(minutes, 'minute'), unit(totalSeconds % 60, 'second')]);
   }
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
-  return `${String(hours)}h ${String(remainingMinutes)}m`;
+  return list([unit(Math.floor(minutes / 60), 'hour'), unit(minutes % 60, 'minute')]);
+}
+
+/** A response time: "250 ms" in the reader's language. */
+export function formatMilliseconds(ms: number, locale: string): string {
+  return formatUnit(ms, locale, { unit: 'millisecond', unitDisplay: 'short' });
 }
 
 // A position inside a media file: 83_000 → `01:23`, 3_723_000 → `1:02:03`.
@@ -24,14 +54,17 @@ export function formatMediaClock(ms: number): string {
   return hours > 0 ? `${String(hours)}:${mmss}` : mmss;
 }
 
-export function formatSpeed(bytesPerSec: number): string {
-  if (bytesPerSec <= 0) {
-    return '0 MB/s';
-  }
-  const mbPerSec = bytesPerSec / (1024 * 1024);
+export function formatSpeed(bytesPerSec: number, locale: string): string {
+  const usable = Number.isFinite(bytesPerSec) && bytesPerSec > 0 ? bytesPerSec : 0;
+  const mbPerSec = usable / (1024 * 1024);
   if (mbPerSec >= 1) {
-    return `${mbPerSec.toFixed(1)} MB/s`;
+    return formatUnit(mbPerSec, locale, {
+      unit: 'megabyte-per-second',
+      unitDisplay: 'short',
+      minimumFractionDigits: 1,
+    });
   }
-  const kbPerSec = bytesPerSec / 1024;
-  return `${kbPerSec.toFixed(0)} KB/s`;
+  return usable === 0
+    ? formatUnit(0, locale, { unit: 'megabyte-per-second', unitDisplay: 'short' })
+    : formatUnit(usable / 1024, locale, { unit: 'kilobyte-per-second', unitDisplay: 'short' });
 }

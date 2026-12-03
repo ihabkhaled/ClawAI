@@ -106,7 +106,7 @@ export function buildRbacHarness(db: FakeRbacDb = buildRbacDb()): RbacHarness {
     {} as never,
     { findDefault: vi.fn().mockResolvedValue(null) } as never,
     {} as never,
-    { revoke } as never,
+    { revoke, requirePasswordChange: vi.fn(), passwordChangeCompleted: vi.fn() } as never,
     new UserRoleRepository(prisma),
     audit,
   );

@@ -33,6 +33,8 @@ const makeChainRepo = (overrides: Record<string, Mock> = {}): Record<string, Moc
     .mockImplementation((d: { stepId: string }) => Promise.resolve({ id: `step-${d.stepId}` })),
   updateStep: vi.fn().mockResolvedValue({}),
   findRunWithSteps: vi.fn(),
+  touchRunningRun: vi.fn().mockResolvedValue(undefined),
+  claimFailedRunForResume: vi.fn().mockResolvedValue(true),
   ...overrides,
 });
 
@@ -359,11 +361,8 @@ describe('ChainExecutorManager', () => {
 
       await manager.resume('u1', 'chain-1', 'run-1');
 
-      expect(chainRepo['updateRun']).toHaveBeenNthCalledWith(
-        1,
-        'run-1',
-        expect.objectContaining({ status: 'RUNNING', wasResumed: true }),
-      );
+      // The claim is the write that sets RUNNING and wasResumed (see ChainRepository).
+      expect(chainRepo['claimFailedRunForResume']).toHaveBeenCalledWith('run-1');
     });
 
     it('marks the run RUNNING before resuming and FAILED again if the resumed step fails again', async () => {
@@ -378,11 +377,7 @@ describe('ChainExecutorManager', () => {
 
       await manager.resume('u1', 'chain-1', 'run-1');
 
-      expect(chainRepo['updateRun']).toHaveBeenNthCalledWith(
-        1,
-        'run-1',
-        expect.objectContaining({ status: 'RUNNING' }),
-      );
+      expect(chainRepo['claimFailedRunForResume']).toHaveBeenCalledWith('run-1');
       expect(chainRepo['updateRun']).toHaveBeenLastCalledWith(
         'run-1',
         expect.objectContaining({ status: 'FAILED' }),

@@ -107,6 +107,17 @@ describe('Research platforms page', () => {
     ).toHaveAttribute('aria-checked', 'false');
   });
 
+  it('joins domains and languages the way the reader language joins a list', async () => {
+    mocks.list.mockResolvedValue([
+      platform({ domains: ['bbc.com', 'bbc.co.uk'], languages: ['en', 'ar'] }),
+    ]);
+    renderPage();
+
+    const row = await screen.findByTestId('research-platform-row-reddit');
+    expect(row).toHaveTextContent('bbc.com and bbc.co.uk');
+    expect(row).toHaveTextContent('en and ar');
+  });
+
   it('turns a platform off with one PATCH and reloads the list', async () => {
     mocks.update.mockResolvedValue({ ...REDDIT, enabled: false });
     renderPage();

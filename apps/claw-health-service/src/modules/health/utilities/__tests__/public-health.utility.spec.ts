@@ -60,6 +60,12 @@ describe('isAdminAuthorization', () => {
     expect(verifyMock).toHaveBeenCalledWith('tok', 's');
   });
 
+  // ADR-265: until the password is changed the account gets the public view.
+  it('is false for an administrator who must still change their password', () => {
+    verifyMock.mockReturnValue({ role: UserRole.ADMIN, mustChangePassword: true });
+    expect(isAdminAuthorization('Bearer tok', 's')).toBe(false);
+  });
+
   it('is false for a non-admin token', () => {
     verifyMock.mockReturnValue({ role: UserRole.USER });
     expect(isAdminAuthorization('Bearer tok', 's')).toBe(false);

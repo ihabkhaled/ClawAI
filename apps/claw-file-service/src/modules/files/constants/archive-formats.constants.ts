@@ -248,3 +248,9 @@ export const TAR_SPECIAL_TYPEFLAGS: ReadonlySet<string> = new Set(['3', '4', '6'
 // consumers already match on them.
 export const ARCHIVE_UNSUPPORTED_FORMAT_ERROR_CODE = 'ARCHIVE_UNSUPPORTED_FORMAT';
 export const ARCHIVE_LISTING_INVALID_ERROR_CODE = 'ARCHIVE_LISTING_INVALID';
+
+/**
+ * What 7-Zip prints (lower-cased) when the password is the problem. With an encrypted file list it
+ * prints nothing and throws while listing instead.
+ */
+export const SEVEN_ZIP_WRONG_PASSWORD_TEXT = 'wrong password';

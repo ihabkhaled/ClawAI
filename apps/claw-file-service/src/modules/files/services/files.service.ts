@@ -22,7 +22,9 @@ import { type File, FileIngestionStatus } from '../../../generated/prisma';
 import { type StoreGeneratedAudioDto } from '../dto/store-generated-audio.dto';
 import { type StoreGeneratedVideoDto } from '../dto/store-generated-video.dto';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
+import { AccountDeletedError } from '../../../common/errors/account-deleted.error';
 import {
+  deleteFile,
   openStoredFile,
   readFile,
   saveFile,
@@ -91,6 +93,7 @@ import {
 } from '../types/files.types';
 import { type ExtractTextDto } from '../dto/extract-text.dto';
 import { type ScanFileDto } from '../dto/scan-file.dto';
+import { type PdfExtractionResult } from '../../../common/types/ocr.types';
 import {
   EXTRACT_TEXT_SCAN_MIME_BY_EXTENSION,
   EXTRACT_TEXT_SCAN_NAME,
@@ -99,6 +102,9 @@ import {
 } from '../constants/byte-scan.constants';
 import { EXTRACT_TEXT_SCANNED_PAGE_MIN_CHARS } from '../constants/extract-text.constants';
 import { extractTextFromPdf } from '../../../common/utilities/pdf-parser.utility';
+import { PdfUnreadableError } from '../../../common/errors/pdf-unreadable.error';
+import { PdfPasswordProtectedError } from '../../../common/errors/pdf-password-protected.error';
+import { isDamagedPdfError, isPdfPasswordError } from '../utilities/pdf-read-error.utility';
 import { FileProcessingManager } from '../managers/file-processing.manager';
 import { readVideoMediaSummary } from '../utilities/video-media-summary.utility';
 import { type FileProcessingContract } from '../types/zip-expansion.types';
@@ -155,7 +161,7 @@ export class FilesService {
       const safeName = this.fileSecurityManager.getSanitizedFilename(stored.filename);
       // Written without blocking, like every upload: a synchronous write stalls every request.
       const storagePath = await writeStoredFile(uniqueStoredName(safeName), stored.buffer);
-      const file = await this.filesRepository.create({
+      const file = await this.createRow({
         userId: body.userId,
         filename: safeName,
         mimeType: stored.mimeType,
@@ -324,12 +330,25 @@ export class FilesService {
 
   /** Create the row, then publish and start extraction, as every upload path does. */
   private async saveUploadRecord(record: CreateFileData): Promise<FileRow> {
-    const file = await this.filesRepository.create(record);
+    const file = await this.createRow(record);
     this.logger.log(
       `persistUploadedFile: uploaded file ${file.id} "${file.filename}" (security checks passed)`,
     );
     this.publishUploadCompleted(file);
     this.startExtraction(file);
+    return file;
+  }
+
+  /**
+   * The row for bytes already on disk. An upload that finishes after its owner's account was deleted
+   * is refused, and its bytes go too: with no row, nothing would ever remove them (ADR-266).
+   */
+  private async createRow(data: CreateFileData): Promise<FileRow> {
+    const file = await this.filesRepository.create(data);
+    if (file === null) {
+      deleteFile(data.storagePath);
+      throw new AccountDeletedError();
+    }
     return file;
   }
 
@@ -827,7 +846,8 @@ export class FilesService {
       { userId: data.userId, filename: data.filename, mimeType: data.mimeType },
       contentBuffer,
       data.base64Data,
-      {},
+      // No job follows, so PENDING would be for ever. Text is read when the file is first used.
+      { ingestionStatus: FileIngestionStatus.COMPLETED, extractedText: null },
     );
 
     this.logger.log(
@@ -850,7 +870,7 @@ export class FilesService {
       await this.runSecurityChecks(file.filename, file.mimeType, buffer);
       const safeName = this.fileSecurityManager.getSanitizedFilename(file.filename);
       const storagePath = await writeStoredFile(uniqueStoredName(safeName), buffer);
-      return this.filesRepository.create({
+      return this.createRow({
         userId: file.userId,
         filename: safeName,
         mimeType: file.mimeType,
@@ -957,13 +977,15 @@ export class FilesService {
 
     const buffer = readFile(source.storagePath);
     const storagePath = saveFile(uniqueStoredName(source.filename, 'share-'), buffer);
-    const copy = await this.filesRepository.create({
+    const copy = await this.createRow({
       userId: source.userId,
       filename: source.filename,
       mimeType: source.mimeType,
       sizeBytes: buffer.length,
       storagePath,
       content: source.content,
+      // No job follows a copy: PENDING (the column default) would be for ever.
+      ingestionStatus: FileIngestionStatus.COMPLETED,
       // The whole point: no expiry, so the retention sweep never reaps it.
       retentionExpiresAt: null,
     });
@@ -1026,12 +1048,7 @@ export class FilesService {
         this.logger.debug(`extractText: "${dto.filename}" ${String(text.length)} chars`);
         return { text, pages: [{ number: 1, text }], totalPages: 1, isScanned: false };
       }
-      const cfg = AppConfig.get();
-      const extraction = await extractTextFromPdf(
-        buffer,
-        cfg.SCANNED_PDF_CHAR_THRESHOLD,
-        dto.pages,
-      );
+      const extraction = await this.readPdfForCaller(buffer, dto.pages);
       this.logger.debug(
         `extractText: "${dto.filename}" ${String(extraction.pages.length)}/${String(extraction.totalPages)} pages, ${String(extraction.text.length)} chars`,
       );
@@ -1050,6 +1067,24 @@ export class FilesService {
           ),
       };
     });
+  }
+
+  /** The PDF read behind `extractText`: a locked or damaged document is the caller's 422. */
+  private async readPdfForCaller(
+    buffer: Buffer,
+    pages: ExtractTextDto['pages'],
+  ): Promise<PdfExtractionResult> {
+    try {
+      return await extractTextFromPdf(buffer, AppConfig.get().SCANNED_PDF_CHAR_THRESHOLD, pages);
+    } catch (error: unknown) {
+      if (isPdfPasswordError(error)) {
+        throw new PdfPasswordProtectedError();
+      }
+      if (isDamagedPdfError(error)) {
+        throw new PdfUnreadableError();
+      }
+      throw error;
+    }
   }
 
   /**

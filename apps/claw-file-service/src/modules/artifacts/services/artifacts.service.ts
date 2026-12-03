@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { AppConfig } from '../../../app/config/app.config';
 import { BusinessException } from '../../../common/errors';
+import { AccountDeletedError } from '../../../common/errors/account-deleted.error';
 import { type PaginatedResult } from '../../../common/types';
 import { trimTrailingSlashes } from '../../../common/utilities/trim-trailing-slashes.utility';
 import { ARTIFACT_SCAN_NAME } from '../../files/constants/byte-scan.constants';
@@ -49,6 +50,9 @@ export class ArtifactsService {
       sizeBytes,
       sha256,
     });
+    if (row === null) {
+      throw new AccountDeletedError();
+    }
     this.logger.log(`artifact published id=${row.id} bytes=${String(sizeBytes)}`);
     return this.toSummary(row);
   }

@@ -29,14 +29,15 @@ export function ConfirmDialog({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          {description ? <DialogDescription>{description}</DialogDescription> : null}
+          {description ? (
+            // A file name can be one unbroken word wider than the dialog.
+            <DialogDescription className="[overflow-wrap:anywhere]">
+              {description}
+            </DialogDescription>
+          ) : null}
         </DialogHeader>
         <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={isConfirming}
-          >
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isConfirming}>
             {cancelLabel}
           </Button>
           <Button

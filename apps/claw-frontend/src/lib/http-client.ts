@@ -2,8 +2,10 @@ import axios from 'axios';
 import type { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios';
 
 import { API_BASE_URL } from '@/constants';
+import { answerPasswordChangeRefusal } from '@/lib/password-change-gate';
 import { bearerTokenOf, refreshSession } from '@/lib/session-refresh';
 import { clearAuthStorage, getAccessToken, isAuthRefreshExemptPath } from '@/utilities';
+import { isPasswordChangeRefusal } from '@/utilities/password-change.utility';
 import { redirectToLoginUnlessPublicPage } from '@/utilities/redirect-to-login.utility';
 
 function createHttpClient(): AxiosInstance {
@@ -26,7 +28,27 @@ function createHttpClient(): AxiosInstance {
   client.interceptors.response.use(
     (response) => response,
     async (error: AxiosError) => {
-      const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
+      const originalRequest = error.config as InternalAxiosRequestConfig & {
+        _retry?: boolean;
+        _passwordRetry?: boolean;
+      };
+
+      // "Change your password first" (ADR-265) is not a sign-out: the gate marks the account, or
+      // answers with a fresh token when the one sent is older than the change. One retry.
+      if (await isPasswordChangeRefusal(error.response?.status, error.response?.data)) {
+        if (originalRequest._passwordRetry) {
+          return Promise.reject(error);
+        }
+        originalRequest._passwordRetry = true;
+        const retryToken = await answerPasswordChangeRefusal(
+          bearerTokenOf(originalRequest.headers.Authorization),
+        );
+        if (retryToken === null) {
+          return Promise.reject(error);
+        }
+        originalRequest.headers.Authorization = `Bearer ${retryToken}`;
+        return client(originalRequest);
+      }
 
       // Only attempt refresh on 401 and not already retried
       if (error.response?.status !== 401 || originalRequest._retry) {

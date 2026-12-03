@@ -1,7 +1,5 @@
 'use client';
 
-import { Eye } from 'lucide-react';
-
 import { AssignPlanDialog } from '@/components/admin/assign-plan-dialog';
 import { BanUserDialog } from '@/components/admin/ban-user-dialog';
 import { EditUserDialog } from '@/components/admin/edit-user-dialog';
@@ -11,6 +9,7 @@ import { TemporaryPasswordDialog } from '@/components/admin/temporary-password-d
 import { UserDetailDialog } from '@/components/admin/user-detail-dialog';
 import { UserLinkedAccountsDialog } from '@/components/admin/user-linked-accounts/user-linked-accounts-dialog';
 import { UserPresenceDot } from '@/components/admin/user-presence-dot';
+import { UserRowActions } from '@/components/admin/user-row-actions';
 import { UserSubscriptionDialog } from '@/components/admin/user-statistics/user-subscription-dialog';
 import { UserUsageDialog } from '@/components/admin/user-statistics/user-usage-dialog';
 import { ClientBadges } from '@/components/common/client-badges';
@@ -18,7 +17,6 @@ import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { DataTable } from '@/components/common/data-table';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import {
   Select,
   SelectContent,
@@ -120,13 +118,16 @@ export function UserTable({
       render: (user) => (
         <div className="flex items-center gap-3">
           <UserPresenceDot state={resolvePresenceState(user.lastSeenAt)} t={t} />
-          <Avatar className="h-9 w-9">
+          <Avatar className="h-9 w-9 shrink-0">
             <AvatarFallback className="bg-primary/10 text-primary text-sm font-medium">
               {resolveUserInitial(user)}
             </AvatarFallback>
           </Avatar>
-          <span className="font-medium">{user.username}</span>
-          <ClientBadges clients={user.onlineClients} t={t} />
+          {/* A long name wraps instead of widening the table past a 1440px screen. */}
+          <div className="flex max-w-44 min-w-24 flex-col gap-1">
+            <span className="font-medium break-all">{user.username}</span>
+            <ClientBadges clients={user.onlineClients} t={t} />
+          </div>
         </div>
       ),
       renderMobileTitle: (user) => (
@@ -148,7 +149,11 @@ export function UserTable({
     {
       key: 'email',
       header: t('admin.colEmail'),
-      render: (user) => <span className="text-muted-foreground text-sm">{user.email}</span>,
+      render: (user) => (
+        <span className="text-muted-foreground inline-block max-w-48 min-w-32 text-sm break-all">
+          {user.email}
+        </span>
+      ),
     },
     {
       key: 'registration',
@@ -282,148 +287,32 @@ export function UserTable({
       key: 'actions',
       header: t('admin.colActions'),
       className: 'text-end',
-      // Suspension is reversible, so the action cell follows the account's
-      // status instead of offering a single button that greys out forever. A
-      // suspended user previously had no action available here at all, which
-      // made the admin page a one-way door and forced a database round trip to
-      // undo an ordinary mistake.
-      //
-      // Reactivate appears only for SUSPENDED, because that is precisely what
-      // it undoes. A PENDING account has not been suspended, so it keeps the
-      // Deactivate action rather than being silently approved by a button
-      // labelled "reactivate".
       render: (user) => (
-        <div className="touch:grid touch:w-full touch:min-w-0 touch:grid-cols-2 flex min-w-56 flex-wrap justify-end gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-auto py-1.5"
-            aria-label={t('admin.viewUserDetails')}
-            title={t('admin.viewUserDetails')}
-            onClick={() => openDetail(user)}
-          >
-            <Eye className="h-4 w-4" aria-hidden="true" />
-          </Button>
-          {/*
-            Each statistics button is gated on the permission ITS OWN endpoint
-            enforces, not on the ADMIN_USERS_MANAGE that gates this page. The
-            two are separate powers, so gating these on the page's permission
-            would hand a user-manager a control that 403s on every click.
-          */}
-          {canViewUsage ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-auto py-1.5"
-              onClick={() => openUsage(user)}
-            >
-              <span className="min-w-0 text-center leading-tight whitespace-normal">
-                {t('admin.userUsageAction')}
-              </span>
-            </Button>
-          ) : null}
-          {canViewSubscription ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-auto py-1.5"
-              onClick={() => openSubscription(user)}
-            >
-              <span className="min-w-0 text-center leading-tight whitespace-normal">
-                {t('admin.userSubscriptionAction')}
-              </span>
-            </Button>
-          ) : null}
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-auto py-1.5"
-            disabled={
-              !resolveAdminUserCapability(user, actor).canRotatePassword ||
-              (isTemporaryPasswordPending && pendingId === user.id)
-            }
-            onClick={() => requestTemporaryPassword(user.id)}
-          >
-            <span className="min-w-0 text-center leading-tight whitespace-normal">
-              {t('admin.issueTemporaryPassword')}
-            </span>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-auto py-1.5"
-            disabled={
-              !resolveAdminUserCapability(user, actor).canEditProfile || isUpdateUserPending
-            }
-            onClick={() => openEditUser(user)}
-          >
-            <span className="text-center leading-tight whitespace-normal">
-              {t('admin.editUser')}
-            </span>
-          </Button>
-          {user.isBanned ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-auto py-1.5"
-              disabled={!resolveAdminUserCapability(user, actor).canBan || security.isUnbanPending}
-              onClick={() => security.onUnban(user.id)}
-            >
-              {t('admin.unbanAction')}
-            </Button>
-          ) : (
-            <Button
-              variant="destructive"
-              size="sm"
-              className="h-auto py-1.5"
-              disabled={!resolveAdminUserCapability(user, actor).canBan}
-              onClick={() => openBan(user)}
-            >
-              {t('admin.banAction')}
-            </Button>
-          )}
-          {user.status === UserStatus.PENDING ? (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={
-                !resolveAdminUserCapability(user, actor).canChangeStatus || isActivatePending
-              }
-              onClick={() => onActivate(user.id)}
-            >
-              <span className="min-w-0 text-center leading-tight whitespace-normal">
-                {t('admin.activatePendingUser')}
-              </span>
-            </Button>
-          ) : null}
-          {user.status === UserStatus.SUSPENDED ? (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={
-                !resolveAdminUserCapability(user, actor).canChangeStatus ||
-                isReactivatePending ||
-                isRoleChangePending
-              }
-              onClick={() => onReactivate(user.id)}
-            >
-              {t('admin.reactivate')}
-            </Button>
-          ) : (
-            <Button
-              variant="destructive"
-              size="sm"
-              disabled={
-                !resolveAdminUserCapability(user, actor).canChangeStatus ||
-                isDeactivatePending ||
-                isRoleChangePending
-              }
-              onClick={() => onDeactivate(user.id)}
-            >
-              {t('admin.deactivate')}
-            </Button>
-          )}
-        </div>
+        <UserRowActions
+          user={user}
+          actor={actor}
+          pendingId={pendingId}
+          canViewUsage={canViewUsage}
+          canViewSubscription={canViewSubscription}
+          isRoleChangePending={isRoleChangePending}
+          isDeactivatePending={isDeactivatePending}
+          isReactivatePending={isReactivatePending}
+          isActivatePending={isActivatePending}
+          isUpdateUserPending={isUpdateUserPending}
+          isTemporaryPasswordPending={isTemporaryPasswordPending}
+          isUnbanPending={security.isUnbanPending}
+          onViewDetails={openDetail}
+          onViewUsage={openUsage}
+          onViewSubscription={openSubscription}
+          onEdit={openEditUser}
+          onTemporaryPassword={requestTemporaryPassword}
+          onActivate={onActivate}
+          onReactivate={onReactivate}
+          onDeactivate={onDeactivate}
+          onBan={openBan}
+          onUnban={security.onUnban}
+          t={t}
+        />
       ),
     },
   ];

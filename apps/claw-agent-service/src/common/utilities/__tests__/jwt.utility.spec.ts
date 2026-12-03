@@ -1,6 +1,9 @@
 import jwt from 'jsonwebtoken';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { verifyUserAccessToken } from '@claw/shared-utilities';
+import {
+  verifyAccessToken as verifySignatureOnly,
+  verifyUserAccessToken,
+} from '@claw/shared-utilities';
 import { DeviceTokenClass } from '@claw/shared-types';
 import { TEST_JWT_SECRET, useAgentTestConfig } from '../../testing/agent-test-env';
 import { deriveMobileAccessKey, signAccessToken, verifyAccessToken } from '../jwt.utility';
@@ -38,6 +41,29 @@ describe('device access tokens (F097 class separation)', () => {
     expect(() =>
       jwt.verify(token, deriveMobileAccessKey(TEST_JWT_SECRET), { algorithms: ['HS256'] }),
     ).not.toThrow();
+  });
+
+  it('signs a desktop token with its own derived key, not JWT_SECRET (ADR-269)', () => {
+    const { token } = signAccessToken(claims(DeviceTokenClass.DEVICE), TEST_JWT_SECRET, 900);
+    // What twelve sibling guards do with any bearer. It must fail for a paired device.
+    expect(() => verifySignatureOnly(token, TEST_JWT_SECRET)).toThrow();
+    expect(() => jwt.verify(token, deriveMobileAccessKey(TEST_JWT_SECRET))).toThrow();
+    expect(() => verifyUserAccessToken(token, TEST_JWT_SECRET)).toThrow();
+  });
+
+  it('refuses a desktop token signed with the raw JWT_SECRET (a token from before ADR-269)', () => {
+    const old = jwt.sign(
+      { sub: 'user-1', deviceId: 'd', scopes: ['shell:exec'] },
+      TEST_JWT_SECRET,
+      {
+        algorithm: 'HS256',
+        expiresIn: 600,
+        jwtid: 'j',
+        issuer: 'claw-agent-service',
+        audience: 'claw-agent',
+      },
+    );
+    expect(verifyAccessToken(old, TEST_JWT_SECRET)).toBeNull();
   });
 
   it('refuses a token signed with JWT_SECRET that calls itself mobile', () => {

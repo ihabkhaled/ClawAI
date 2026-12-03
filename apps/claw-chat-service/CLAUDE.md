@@ -2516,3 +2516,12 @@ sends png, jpeg, gif or webp (`PUBLIC_SHARE_ASSET_CONTENT_TYPES`) `inline`; any 
 file-service's allow-list included) goes out as `application/octet-stream` + `attachment`. Every response carries
 `Content-Security-Policy: default-src 'none'; sandbox` and `nosniff`. Never set the type from `asset.mimeType` directly.
 Test: `controllers/__tests__/public-chat-shares.controller.spec.ts`.
+
+## Hidden Gemini thinking is recorded, never billed (ADR-267, 2026-12-03)
+
+[Guide](../../docs/04-backend/service-guide-chat.md#hidden-gemini-thinking-is-recorded-never-billed-2026-12-03-adr-267).
+
+- Recording happens at the chokepoint (`recordUnbilledThinking` in `chat-execution.manager.ts`). Never add its tokens to
+  a hold, `recordUsage`, `finalizeCredit`, the quota or `outputTokens`.
+- A new provider path that reads usage keeps `unreportedOutputTokens`, or its thinking is lost.
+- Test doubles of `AccessControlService` need `recordUnbilledThinking` (`createFakePaygAccessControl` has it).

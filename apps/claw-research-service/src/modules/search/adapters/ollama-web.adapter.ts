@@ -9,6 +9,12 @@ import {
 } from '../../../common/constants/search.constants';
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { sha1Short } from '../../../common/utilities/hash.utility';
+import { ollamaWebReplySchema, ollamaWebRowSchema } from '../schemas/provider-reply.schema';
+import {
+  readProviderRows,
+  readReplyText,
+  unreadableReply,
+} from '../utilities/provider-reply.utility';
 import { stripTags } from '../../../common/utilities/html-scan.utility';
 import { lazySpans } from '../../../common/utilities/lazy-span.utility';
 import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
@@ -24,7 +30,6 @@ import {
 } from '../constants/bing-rss.constants';
 import { duckDuckGoResults } from '../utilities/duckduckgo-html.utility';
 import type { SearchAdapter } from './search-adapter.interface';
-import type { OllamaWebSearchResponse } from '../types/ollama-web.types';
 import type {
   ProviderHealthResult,
   ResultSetQuality,
@@ -129,15 +134,20 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
       redirect: 'error',
     });
     if (response.ok) {
-      const data = (await response.json()) as OllamaWebSearchResponse;
+      const rows = await readProviderRows(
+        'Ollama web search',
+        response,
+        ollamaWebReplySchema,
+        ollamaWebRowSchema,
+      );
       const primaryResults = this.rankByQueryRelevance(
         request.query,
         this.normalizeResults(
-          data.results.map((item) => ({
-            title: item.title,
+          rows.map((item) => ({
+            title: item.title ?? item.url,
             url: item.url,
             snippet: item.content ?? null,
-            raw: { ...item } as Record<string, unknown>,
+            raw: { ...item },
           })),
           request.maxResults,
         ),
@@ -247,7 +257,10 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
       throw new Error(`Bing RSS fallback failed: HTTP ${response.status}`);
     }
 
-    const rssXml = await response.text();
+    const rssXml = await readReplyText(response);
+    if (rssXml === null) {
+      throw unreadableReply('Bing RSS');
+    }
     const parsed = this.rankByQueryRelevance(
       request.query,
       this.parseBingRssResults(rssXml, request.maxResults),
@@ -498,7 +511,10 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
     if (!response.ok) {
       throw new Error(`DuckDuckGo HTML fallback failed: HTTP ${response.status}`);
     }
-    const html = await response.text();
+    const html = await readReplyText(response);
+    if (html === null) {
+      throw unreadableReply('DuckDuckGo HTML');
+    }
     const parsed = this.rankByQueryRelevance(
       request.query,
       this.parseDuckDuckGoHtmlResults(html, request.maxResults),

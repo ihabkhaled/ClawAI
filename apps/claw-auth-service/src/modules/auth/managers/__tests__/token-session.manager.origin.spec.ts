@@ -36,6 +36,7 @@ const user = {
   email: 'user@example.com',
   role: UserRole.USER,
   status: UserStatus.ACTIVE,
+  mustChangePassword: false,
 };
 
 /** The LOGIN's origin: a Cairo desktop Chrome. */

@@ -86,7 +86,9 @@ Four rules follow from it:
 
 - **Extraction is started by `FilesService.startExtraction`, unawaited.** If you
   add a third upload entry point, it must call it too. A row created without it
-  sits at PENDING forever and keeps the file-list poller alive.
+  sits at PENDING forever and keeps the file-list poller alive. A path that
+  deliberately starts none (generated media, `store-image`, the share copy) must
+  store `ingestionStatus: COMPLETED`.
 - **`ingestionStatus` is load-bearing.** `PENDING`/`PROCESSING` means "not yet",
   never "empty". A reader that treats an unfinished row as a blank file
   reintroduces the original bug in a new place.
@@ -218,6 +220,13 @@ that is gone or being removed, so a running expansion leaves no orphan). A remov
 `retention_expires_at` to 1970, so the daily sweep finishes one that failed half way. Details:
 `docs/04-backend/service-guide-file.md` → "Removing a file".
 
+**A deleted account gets no new row (ADR-266).** Create rows for a user only through the repository
+methods that call `isOwnerDeleted` in their transaction (`create`, `createExtractedChild`, the
+published-page create); they return `null` for a deleted account, and the caller removes the bytes
+and throws `AccountDeletedError`. Details: the service guide → "Deleting an account".
+The purge removes nothing until auth-service's identity route answers 404 `ENTITY_NOT_FOUND`, and a
+deletion the database refuses waits in `FILE_STORAGE_PATH/.pending-deletions/`.
+
 ## An archive's text is its manifest (2026-09-23)
 
 An attached archive (`.zip`, and since A2 every format below) reaches the model through its own `extractedText`, which
@@ -251,8 +260,10 @@ submitPassword` (`POST /files/:id/archive-password`, DTO in
 `dto/archive-password.dto.ts`) re-runs extraction with a password the user
 typed in chat. The chain is `ArchiveEntriesService.submitPassword` →
 `ZipExpansionManager.expandArchive(file, undefined, password, attempts)` →
-`extractWithSevenZip`, ending at the SAME `ArchiveExtractionOptions.password`
-argument decision 6 of ADR-114 already named. A right password now actually
+`validateAndExtractArchive`, ending at the SAME `ArchiveExtractionOptions.password`
+argument decision 6 of ADR-114 already named. In a ZIP (ZipCrypto and AES) the encrypted
+entries are decrypted by 7-Zip and the plain ones stay on node-stream-zip (7-Zip cannot
+select a non-UTF-8 name). A right password now actually
 decrypts the entries (`archive-policy.utility.ts`'s `skipReason` only skips an
 `encrypted` entry when NO password was supplied for this attempt) — before
 this batch an encrypted entry stayed `SKIPPED_ENCRYPTED` even with a correct
@@ -263,15 +274,17 @@ password, because nothing routed one down that far.
   `extractionMetadata.passwordAttempts` (the existing JSON column — no
   migration). `ArchiveEntriesService.submitPassword` checks the cap BEFORE
   calling the manager, so a 4th attempt never reaches 7-Zip.
-- **A wrong password reports `ARCHIVE_ENCRYPTED` again, not
-  `ZIP_EXPANSION_FAILED`.** `seven-zip-extraction.utility.ts`'s
-  `rejectFailedRun` takes a `passwordAttempted` flag and reclassifies a failed
-  extract run so the retry gate above can tell "wrong password" from "broken
-  archive" by the error code alone.
-- **The attempt count is written on every retry, right or wrong** — including
-  from the early-failure path (`ZipExpansionManager.
-recordFailedPasswordAttempt`), which runs BEFORE the normal `finalize` write
-  would have. Skipping it there is how a wrong password would retry forever.
+- **Only a password problem is a wrong password.** `rejectFailedRun` reports
+  `ARCHIVE_ENCRYPTED` only when 7-Zip says "wrong password" (or throws while listing an
+  encrypted file list). It spends an attempt and leaves the row as it was; a partly
+  encrypted archive answers 400 `ARCHIVE_WRONG_PASSWORD`.
+- **A retry the server could not carry out** (staging, full disk, damaged data) answers 503
+  `ARCHIVE_STAGING_FAILED`, counts nothing and leaves the row as it was
+  (`ZipExpansionManager.refuseUncheckedRetry`). A refusal of unlocked content (bomb,
+  traversal) still ends it `FAILED` and counts.
+- **One submission per archive at a time** (`KeyedQueue`, one replica): without it
+  simultaneous calls all read the same attempt count.
+- **A retry reuses existing entries** (matched by `archivePath`); never create them again.
 - **The password is never logged, stored beyond the attempt count, or put in
   an event.** `req.body.password` is redacted by the pino logger config in
   `app.module.ts`; every `BusinessException` message this flow throws is a

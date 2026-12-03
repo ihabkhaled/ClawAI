@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { useTranslation } from '@/lib/i18n';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import { workspaceChainRepository } from '@/repositories/workspace/chain.repository';
 import type {
@@ -11,6 +12,7 @@ import type {
   UseResumeChainRunReturn,
   UseRunChainReturn,
 } from '@/types';
+import { showToast } from '@/utilities/toast.utility';
 
 export function useInstantiateChainTemplate(): UseInstantiateChainTemplateReturn {
   const qc = useQueryClient();
@@ -45,11 +47,16 @@ export function useRunChain(): UseRunChainReturn {
 
 export function useResumeChainRun(): UseResumeChainRunReturn {
   const qc = useQueryClient();
+  const { t } = useTranslation();
   const mutation = useMutation({
     mutationFn: ({ chainId, runId }: { chainId: string; runId: string }) =>
       workspaceChainRepository.resumeChainRun(chainId, runId),
-    onSuccess: (_result, { chainId }) => {
+    // A refused resume (another one got there first) also leaves the list out of date.
+    onSettled: (_result, _error, { chainId }) => {
       void qc.invalidateQueries({ queryKey: queryKeys.workspaceChains.runs(chainId) });
+    },
+    onError: (error: Error) => {
+      showToast.apiError(error, t('common.error'), { translate: t });
     },
   });
   return {

@@ -17,4 +17,12 @@ describe('UserMenu mobile layout', () => {
 
     expect(screen.getByRole('button')).toHaveClass('min-h-11', 'min-w-11');
   });
+
+  it('clips a long user name on one line on touch screens too', () => {
+    render(<UserMenu />);
+
+    // Plain `truncate` wraps on touch (globals.css) and made the topbar two lines high.
+    expect(screen.getByText('claw-admin')).toHaveClass('truncate-fixed');
+    expect(screen.getByText('claw-admin')).not.toHaveClass('truncate');
+  });
 });

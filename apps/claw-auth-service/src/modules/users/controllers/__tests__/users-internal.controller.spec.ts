@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { UsersInternalController } from '../users-internal.controller';
+import { AccountStandingService } from '../../services/account-standing.service';
 import { UsersService } from '../../services/users.service';
 import { ServiceTokenGuard } from '../../../../app/guards/service-token.guard';
 
@@ -12,6 +13,7 @@ describe('UsersInternalController', () => {
     getPublicProfiles: vi.fn(),
     getPublicProfileByUsername: vi.fn(),
   };
+  const standingMock = { findBlockedIds: vi.fn() };
   let controller: UsersInternalController;
 
   beforeEach(async () => {
@@ -21,7 +23,10 @@ describe('UsersInternalController', () => {
     usersMock.getPublicProfileByUsername.mockReset();
     const module: TestingModule = await Test.createTestingModule({
       controllers: [UsersInternalController],
-      providers: [{ provide: UsersService, useValue: usersMock }],
+      providers: [
+        { provide: UsersService, useValue: usersMock },
+        { provide: AccountStandingService, useValue: standingMock },
+      ],
     })
       .overrideGuard(ServiceTokenGuard)
       .useValue({ canActivate: () => true })
@@ -56,6 +61,14 @@ describe('UsersInternalController', () => {
     usersMock.getPublicProfileByUsername.mockResolvedValue(profile);
     await expect(controller.getPublicProfileByUsername('ada')).resolves.toEqual(profile);
     expect(usersMock.getPublicProfileByUsername).toHaveBeenCalledWith('ada');
+  });
+
+  it('names which of the asked accounts are blocked (ADR-269)', async () => {
+    standingMock.findBlockedIds.mockResolvedValue(['u2']);
+    await expect(controller.getBlockedIds({ ids: ['u1', 'u2'] })).resolves.toEqual({
+      blocked: ['u2'],
+    });
+    expect(standingMock.findBlockedIds).toHaveBeenCalledWith(['u1', 'u2']);
   });
 
   it('declares by-username before the :id routes', () => {

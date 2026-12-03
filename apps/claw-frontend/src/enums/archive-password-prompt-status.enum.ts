@@ -7,5 +7,7 @@ export enum ArchivePasswordPromptStatus {
   Submitting = 'submitting',
   WrongPassword = 'wrong-password',
   AttemptsExceeded = 'attempts-exceeded',
+  // The server could not unpack (503): the password was never tried.
+  StagingFailed = 'staging-failed',
   Error = 'error',
 }

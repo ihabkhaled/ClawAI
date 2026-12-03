@@ -95,6 +95,11 @@ retrieval, internal routes) and `apps/claw-chat-service`
     every part (or each part's result, for whole-document requests); an answer cut by the output limit is continued.
     Pinned by `long-input-reader.manager.spec.ts` and `long-output.manager.spec.ts`.
 
+23. **The server's sensitivity verdict is a floor** (2026-12-03). Every path that stores memory text classifies that text
+    and masks it; a client `sensitivity` or `source` can raise a label, never lower it or skip masking
+    (`strictestSensitivity`). A new write path goes through the same two calls. Pinned by
+    `memory-sensitivity-floor.spec.ts`.
+
 ## How to check
 
 ```bash

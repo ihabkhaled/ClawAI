@@ -18,6 +18,7 @@ import { HighlightKeyedQueueService } from '../../shared/services/highlight-keye
 import { HighlightUploadFilesAdapter } from '../adapters/highlight-upload-files.adapter';
 import {
   HIGHLIGHT_UPLOAD_ABANDON_MS,
+  HIGHLIGHT_UPLOAD_MAX_AGE_MS,
   HIGHLIGHT_UPLOAD_ORPHAN_MIN_AGE_MS,
   HIGHLIGHT_UPLOAD_ROW_KEEP_MS,
   HIGHLIGHT_UPLOAD_SWEEP_BATCH,
@@ -33,6 +34,7 @@ import type { HighlightUploadRow } from '../types/highlight-upload.types';
  * running it at once only do the same work twice):
  *  - an upload that never received a chunk is dropped after 10 minutes;
  *  - an upload nobody touched for an hour, and a checked file no job took in an hour, is dropped;
+ *  - an upload still receiving a day after it began is dropped;
  *  - a check no worker finished (none alive, or a scanner that never answered) is refused;
  *  - the file of a refused upload (an infected one included) is deleted: the worker's volume is read-only, so
  *    this is the only place a refused file is removed;
@@ -74,6 +76,7 @@ export class HighlightUploadSweeperService implements OnModuleInit, OnModuleDest
       for (const step of [
         () => this.dropUntouched(now),
         () => this.dropAbandoned(now),
+        () => this.dropTooOld(now),
         () => this.refuseStuckChecks(now),
         () => this.removeRefusedFiles(now),
         () => this.releaseUsedFiles(),
@@ -129,6 +132,14 @@ export class HighlightUploadSweeperService implements OnModuleInit, OnModuleDest
       dropped += 1;
     }
     return dropped;
+  }
+
+  /** A slow trickle of chunks keeps an upload "touched" for ever; its age does not. */
+  private async dropTooOld(now: Date): Promise<number> {
+    const cutoff = new Date(now.getTime() - HIGHLIGHT_UPLOAD_MAX_AGE_MS);
+    const rows = await this.repository.uploadingStartedBefore(cutoff, HIGHLIGHT_UPLOAD_SWEEP_BATCH);
+    for (const row of rows) await this.end(row, HighlightUploadStatus.EXPIRED);
+    return rows.length;
   }
 
   private async refuseStuckChecks(now: Date): Promise<number> {

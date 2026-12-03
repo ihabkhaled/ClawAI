@@ -9,6 +9,7 @@ import {
   ARCHIVE_PASSWORD_MAX_ATTEMPTS,
 } from '../constants/zip-expansion.constants';
 import { ZipExpansionManager } from '../managers/zip-expansion.manager';
+import { KeyedQueue } from '../../../common/utilities/keyed-queue.utility';
 import { type ArchiveEntryListing } from '../types/archive-entries.types';
 import { type ArchiveExtractionMetadata } from '../types/zip-expansion.types';
 import {
@@ -28,6 +29,8 @@ import {
 @Injectable()
 export class ArchiveEntriesService {
   private readonly logger = new Logger(ArchiveEntriesService.name);
+  /** One submission per archive at a time (one replica), so each sees the attempts before it. */
+  private readonly submissions = new KeyedQueue();
 
   constructor(
     private readonly filesRepository: FilesRepository,
@@ -86,8 +89,17 @@ export class ArchiveEntriesService {
    * error message or event payload.
    */
   async submitPassword(id: string, userId: string, password: string): Promise<ArchiveEntryListing> {
+    // Keyed by owner too: another user's guesses at this id never queue ahead of the owner.
+    return this.submissions.run(`${userId}:${id}`, () => this.tryPassword(id, userId, password));
+  }
+
+  private async tryPassword(
+    id: string,
+    userId: string,
+    password: string,
+  ): Promise<ArchiveEntryListing> {
     const file = await this.filesRepository.findForPasswordRetry(id);
-    if (file === null || file.userId !== userId) {
+    if (file?.userId !== userId) {
       // Someone else's file is "not found", not "forbidden" — see getArchiveEntries.
       throw new EntityNotFoundException('File', id);
     }

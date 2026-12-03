@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { EventPattern, type LiveRunEndedPayload } from '@claw/shared-types';
 
-import type { LiveRunEndReason } from '../../../common/enums/live-run-end-reason.enum';
+import { LiveRunEndReason } from '../../../common/enums/live-run-end-reason.enum';
 import { LiveRunFailureCode } from '../../../common/enums/live-run-failure-code.enum';
 import { LiveStatusCode } from '../../../common/enums/live-status-code.enum';
 import { LiveStreamEventType } from '../../../common/enums/live-stream-event-type.enum';
@@ -11,7 +11,7 @@ import { PrismaService } from '../../../infrastructure/database/prisma/prisma.se
 import type { LiveStreamEvent } from '../../realtime/types/live-stream-event.types';
 import { FencedRunWriter } from '../services/fenced-run-writer.service';
 import { RunEventEmitter } from '../services/run-event-emitter.service';
-import type { WorkerContext } from '../types/processing.types';
+import type { ClaimedRunRow, RunEndContext, WorkerContext } from '../types/processing.types';
 
 /**
  * Run status transitions a worker makes (fenced) and the `live.run_ended` announcement:
@@ -50,11 +50,35 @@ export class RunLifecycleManager {
   }
 
   /**
+   * Ends a claimed run that never got a worker: FAILED with `failureCode`, or STOPPED when it was
+   * already stopping. Reads the run itself (fenced), because building the worker is what failed.
+   * A run that vanished or moved to another claim is left alone (LeaseLostError, or no row).
+   */
+  async abandon(claim: ClaimedRunRow, failureCode: LiveRunFailureCode): Promise<void> {
+    const lease = { runId: claim.id, generation: claim.generation };
+    const run = await this.writer.commit(lease, (tx) =>
+      tx.liveProcessingRun.findUnique({
+        where: { id: claim.id },
+        select: { status: true, streamId: true, startedAt: true, processedMediaSeconds: true },
+      }),
+    );
+    if (!run) return;
+    const stopping = run.status === LiveRunStatus.STOPPING;
+    await this.finish(
+      { lease, streamId: run.streamId, startedAt: run.startedAt },
+      stopping ? LiveRunStatus.STOPPED : LiveRunStatus.FAILED,
+      stopping ? LiveRunEndReason.NO_VIEWERS : LiveRunEndReason.FAILED,
+      run.processedMediaSeconds * 1000,
+      failureCode,
+    );
+  }
+
+  /**
    * Terminal transition (STOPPED/ENDED/FAILED): frees activeKey and the lease, then announces. A FAILED run stores
    * why (`failureCode`) and tells its viewers at once.
    */
   async finish(
-    context: WorkerContext,
+    context: RunEndContext,
     status: LiveRunStatus,
     reason: LiveRunEndReason,
     processedMs: number,
@@ -82,7 +106,7 @@ export class RunLifecycleManager {
   }
 
   private async announce(
-    context: WorkerContext,
+    context: RunEndContext,
     reason: LiveRunEndReason,
     endedAt: Date,
     processedMs: number,
@@ -115,7 +139,7 @@ export class RunLifecycleManager {
   }
 
   private statusEvent(
-    context: WorkerContext,
+    context: RunEndContext,
     status: LiveStatusCode,
     data: Record<string, unknown> = {},
   ): LiveStreamEvent {

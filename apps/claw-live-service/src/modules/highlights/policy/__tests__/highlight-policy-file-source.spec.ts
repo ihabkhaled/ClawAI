@@ -96,3 +96,35 @@ describe('the open upload cap may not be below the largest upload', () => {
     expect(parse({ maxOpenUploadBytesPerUser: SCAN_MAX - 1 }).success).toBe(false);
   });
 });
+
+describe('the Free upload settings', () => {
+  it('takes them as optional numbers in range and writes neither by itself', () => {
+    expect(seed()).not.toHaveProperty('freeMaxOpenUploadBytesPerUser');
+    expect(seed()).not.toHaveProperty('freeUploadSharePercent');
+    const settings = {
+      ...seed(),
+      freeMaxOpenUploadBytesPerUser: 4 * 1024 ** 3,
+      freeUploadSharePercent: 30,
+    };
+    expect(highlightPolicySchema.parse(settings)).toEqual(settings);
+    for (const change of [
+      { freeUploadSharePercent: 0 },
+      { freeUploadSharePercent: 101 },
+      { freeUploadSharePercent: 12.5 },
+      { freeMaxOpenUploadBytesPerUser: 0 },
+    ]) {
+      expect(highlightPolicySchema.safeParse({ ...seed(), ...change }).success).toBe(false);
+    }
+  });
+
+  it('refuses a Free cap below the largest upload: a single upload is never reduced', () => {
+    const refused = highlightPolicySchema.safeParse({
+      ...seed(),
+      maxUploadBytes: 64 * 1024 ** 2,
+      freeMaxOpenUploadBytesPerUser: 64 * 1024 ** 2 - 1,
+    });
+    expect(refused.error?.issues.map((found) => [found.path, found.message])).toEqual([
+      [['freeMaxOpenUploadBytesPerUser'], 'is below the largest upload'],
+    ]);
+  });
+});

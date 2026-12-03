@@ -5,6 +5,7 @@ import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
+import { CODE_LABELS_TRANSLATIONS } from './code-labels-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { deepResearchHi } from './deep-research/hi';
@@ -65,6 +66,7 @@ export const hi: TranslationDictionary = {
   threadTime: THREAD_TIME_TRANSLATIONS.hi,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.hi,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.hi,
+  codeLabels: CODE_LABELS_TRANSLATIONS.hi,
   threadReview: THREAD_REVIEW_TRANSLATIONS.hi,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.hi,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.hi,
@@ -1859,6 +1861,10 @@ export const hi: TranslationDictionary = {
     antivirusUnavailable: 'वायरस स्कैनर फिर से शुरू हो रहा है। कृपया एक मिनट बाद फिर से कोशिश करें।',
     fileDeleted: 'फ़ाइल हटाई गई',
     fileDeleteFailed: 'फ़ाइल हटाने में विफल',
+    deleteConfirmTitle: 'यह फ़ाइल हटाएं?',
+    deleteConfirmDesc: '“{name}” हमेशा के लिए हटा दी जाएगी। इसे वापस नहीं लाया जा सकता।',
+    deleteArchiveConfirmDesc:
+      '“{name}” और इससे निकाली गई सभी फ़ाइलें हमेशा के लिए हटा दी जाएंगी। इन्हें वापस नहीं लाया जा सकता।',
     uploadFailed: 'फ़ाइल अपलोड करने में विफल',
     loadFailed: 'फ़ाइलें लोड करने में विफल।',
     loadingFiles: 'फ़ाइलें लोड हो रही हैं...',
@@ -2404,6 +2410,7 @@ export const hi: TranslationDictionary = {
     presenceBannedNow: 'अभी प्रतिबंधित',
     presenceActiveNow: 'अभी सक्रिय',
     viewUserDetails: 'विवरण देखें',
+    userMoreActions: '{username} के लिए और कार्रवाइयां',
     userDetailTitle: 'उपयोगकर्ता विवरण',
     userDetailDescription: 'खाते की जानकारी। केवल व्यवस्थापकों को दिखती है।',
     detailName: 'नाम',
@@ -4146,6 +4153,7 @@ export const hi: TranslationDictionary = {
       open_in_gmail: 'Gmail में खोलें',
       unread: 'अपठित',
       attachments: 'अनुलग्नक ({count})',
+      downloadFailed: 'डाउनलोड विफल रहा। फिर से कोशिश करें।',
       download: '{name} डाउनलोड करें',
       htmlIframeTitle: 'ईमेल मुख्य भाग',
       toggleHtml: 'HTML टॉगल करें',

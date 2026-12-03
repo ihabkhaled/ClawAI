@@ -12,13 +12,11 @@ import { ChainRepository } from '../repositories/chain.repository';
  * Phase 05 (scoped safety-net slice) — mirrors
  * OrphanSyncRecoveryManager exactly, applied to WorkspaceChainRun.
  *
- * ChainExecutorManager.run() executes an entire chain synchronously
- * within one process/request; there is no separate worker heartbeat, so a
- * process crash mid-chain leaves the run row stuck at status=RUNNING
- * forever with no automatic recovery. This sweeps those stuck rows to
- * FAILED so they don't block forever and so ChainExecutorManager.resume()
- * (added alongside this) has a well-defined FAILED run to resume from
- * instead of a run that looks like it's still (falsely) in progress.
+ * ChainExecutorManager runs a chain inside this process and heartbeats the
+ * run row, so a process crash (or a redeploy) mid-chain leaves a RUNNING row
+ * that has gone silent. This sweeps those to FAILED so they don't block
+ * forever and so ChainExecutorManager.resume() has a well-defined FAILED run
+ * to resume from.
  */
 @Injectable()
 export class ChainOrphanRunRecoveryManager implements OnModuleInit {
@@ -63,14 +61,13 @@ export class ChainOrphanRunRecoveryManager implements OnModuleInit {
     const cutoff = new Date(now.getTime() - CHAIN_ORPHAN_RUN_MAX_AGE_MS);
     return this.chainRepo.markOrphanedRunsAsFailed(
       cutoff,
-      `Orphaned chain run recovered — exceeded ${String(CHAIN_ORPHAN_RUN_MAX_AGE_MS)}ms age threshold`,
+      `Orphaned chain run recovered — no heartbeat for ${String(CHAIN_ORPHAN_RUN_MAX_AGE_MS)}ms`,
     );
   }
 
   private formatError(error: unknown): Record<string, unknown> {
-    if (error instanceof Error) {
-      return { message: error.message, name: error.name };
-    }
-    return { error: String(error) };
+    return error instanceof Error
+      ? { message: error.message, name: error.name }
+      : { error: String(error) };
   }
 }

@@ -1,7 +1,8 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { SearchProviderKind } from '../../../../common/enums/search-provider-kind.enum';
 import { TavilyAdapter } from '../tavily.adapter';
 import { runSearchAdapterContract } from './search-adapter-contract';
+import { jsonReply } from './support/provider-reply';
 
 global.fetch = vi.fn();
 
@@ -37,9 +38,8 @@ describe('TavilyAdapter', () => {
   });
 
   it('search normalizes Tavily results', async () => {
-    (global.fetch as Mock).mockResolvedValue({
-      ok: true,
-      json: async () => ({
+    (global.fetch as Mock).mockResolvedValue(
+      jsonReply({
         query: 'q',
         results: [
           {
@@ -51,7 +51,7 @@ describe('TavilyAdapter', () => {
           },
         ],
       }),
-    });
+    );
     const response = await adapter.search({ query: 'q', maxResults: 5 }, context);
     expect(response.results).toHaveLength(1);
     expect(response.results[0]?.providerKind).toBe(SearchProviderKind.TAVILY);

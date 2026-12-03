@@ -97,7 +97,14 @@ const created = await call(admin, 'POST', '/users', {
 });
 const userId = created.data?.id;
 try {
-  const token = await login(email, password);
+  // An admin-made account must change its password before anything else answers it (ADR-265).
+  const nextPassword = `Qa-${randomBytes(12).toString('base64url')}9a!`;
+  const changed = await call(await login(email, password), 'PATCH', '/users/me/password', {
+    currentPassword: password,
+    newPassword: nextPassword,
+  });
+  if (changed.status >= 300) throw new Error(`password change failed ${changed.status}`);
+  const token = await login(email, nextPassword);
   const period = new Date().toISOString().slice(0, 7);
   sql(
     `insert into credit_free_allowance_usage (id, user_id, provider, period_key, used_count, updated_at) ` +

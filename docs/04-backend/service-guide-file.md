@@ -49,6 +49,12 @@ The file service handles file uploads, local storage, content extraction, and ch
 | chunkIndex | Int    | Sequential chunk number       |
 | content    | String | Chunk text content            |
 
+### DeletedAccount (`deleted_accounts`)
+
+One row per deleted account (ADR-266): `account_hash` (SHA-256 of the user id, primary key),
+`user_id` (cleared once the purge is complete), `event_id`, `deleted_at`, `attempts`,
+`next_attempt_at`, `purged_at`. The row is the permanent block on new files for that account.
+
 ## Supported File Types
 
 | Format   | MIME Type        | Chunking Strategy       |
@@ -265,6 +271,7 @@ FILE_STORAGE_PATH/
 | file.transcribe_requested / _completed / _failed | Publish + consume (self) | Audio transcription job                                                     |
 | file.video_process_requested                     | Publish + consume (self) | Video job (batch 7), `publishConfirmed` after the placeholder write         |
 | file.video_process_completed / _failed           | Publish                  | Carries ids, duration, `audioStatus` / `reasonCode` — never transcript text |
+| user.deleted                                     | Consume (auth)           | Removes everything the account owns — "Deleting an account" (ADR-266)       |
 
 ## Download Proxy
 
@@ -303,8 +310,8 @@ A blob already missing on disk is not a failure. A real disk error keeps that ro
 ## Removing a file
 
 `FileRemovalManager.removeTree` is the ONE way a stored file is removed: user delete
-(`DELETE /files/:id`), internal delete, published-copy delete and the retention sweep all use it.
-Never call a row or disk delete from anywhere else.
+(`DELETE /files/:id`), internal delete, published-copy delete, the retention sweep and the account
+purge all use it. Never call a row or disk delete from anywhere else.
 
 - **Everything extracted from it goes too** (`parent_file_id`, at any depth, same owner only):
   rows, chunks, disk bytes. `parent_file_id` has no database cascade. Each removed row gets the event
@@ -322,8 +329,35 @@ Never call a row or disk delete from anywhere else.
 - Until 2026-12-03 only the named row was removed: an archive's entries stayed downloadable and the
   Files list hid them (fixed; production counted 0 such rows that day). Detect them with
   `parent_file_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM files p WHERE p.id = files.parent_file_id)`.
-- **Not covered:** deleting an account does not remove its files (file-service does not consume
-  `user.deleted`); deleting a chat thread keeps files in the library by design.
+- **Not covered:** deleting a chat thread keeps files in the library by design.
+
+## Deleting an account (ADR-266)
+
+`claw-auth-service` hard-deletes an account and publishes `user.deleted`. `AccountDeletionConsumer`
+records it in `deleted_accounts` and starts a pass; `AccountPurgeManager` (also every 60 s) does the
+removal, so retries do not depend on the broker.
+
+- **Database refuses the record:** `PendingDeletionManager` keeps the event under
+  `FILE_STORAGE_PATH/.pending-deletions/` and every pass offers it again. A file there that does not
+  parse is logged and left for a person.
+- **Confirmed with auth first:** `AccountExistenceClient` asks
+  `GET <AUTH_SERVICE_URL>/api/v1/internal/users/:id/identity` (service token) before each pass removes
+  anything. 404 `ENTITY_NOT_FOUND` = remove; 200 = the record is discarded and logged as an error;
+  anything else = remove nothing, retry. If auth's route or its 404 code changes, purges stop (safely).
+
+- **Removed, for that user id only:** published pages, unfinished chunked uploads, and every file
+  (uploads, generated, archive entries) through `FileRemovalManager`: bytes, chunks, row, `FILE_DELETED`.
+- **Bounded:** 5 accounts per pass, 20 batches of 100 files each. A file that fails does not stop the
+  rest, nor does a broken upload folder; the account is retried for ever, backing off from 1 minute to
+  1 hour.
+- **No later write:** file, archive-entry and published-page rows are created in a transaction holding
+  the shared advisory lock of the user id; recording a deletion takes the exclusive one. A write for a
+  deleted account answers 410 `ACCOUNT_DELETED` and its bytes are removed.
+- The deletion stays open at least 1 hour (staged chunks have no row), then `user_id` is cleared.
+- **Not covered:** deletions published before this release; files already orphaned then.
+- Stuck deletion: `SELECT attempts, next_attempt_at FROM deleted_accounts WHERE purged_at IS NULL;`
+  and the `AccountPurgeManager` and `AccountExistenceClient` warnings; look in `.pending-deletions/`
+  for deletions the database has not taken.
 
 ## ZIP archive expansion
 
@@ -385,7 +419,7 @@ checked again during extraction with the same codes.
 
 | Status in the manifest  | Why                                                                                                      |
 | ----------------------- | -------------------------------------------------------------------------------------------------------- |
-| `skipped-encrypted`     | Password-protected. Detected up front from the entry flags, never attempted. Code `ARCHIVE_ENCRYPTED`.   |
+| `skipped-encrypted`     | Password-protected and no password given. Detected from the entry flags. Code `ARCHIVE_ENCRYPTED`.       |
 | `skipped-nesting-depth` | An archive (by extension, or by its bytes) inside one already at `ZIP_MAX_NESTING_DEPTH`. Not opened.    |
 | `skipped-link`          | A symbolic or hard link (tar, 7z, RAR, or a ZIP made on Unix). Never extracted.                          |
 | `skipped-special-file`  | A device node, FIFO or socket. Never extracted.                                                          |
@@ -397,7 +431,31 @@ If **every** file is encrypted, the archive ends `FAILED` with
 but it still carries a manifest that says so, and chat-service delivers it, so
 the model tells the user the archive is encrypted. If only some are, the archive
 is `COMPLETED` and `extractionError` records `ARCHIVE_ENCRYPTED: k of N files …`.
-Password support is a later batch.
+
+### Password retry
+
+`POST /files/:id/archive-password` runs the expansion again (at most 3 attempts).
+
+- **ZIP too** (ZipCrypto, AES-128/192/256): plain entries are still read by node-stream-zip, encrypted
+  ones are decrypted by 7-Zip under the same limits, and each is scanned like any entry. An encrypted
+  entry whose name is not valid UTF-8 shows as unreadable. PKWARE strong encryption is not supported.
+- **One submission per archive at a time** (in memory, one replica), so simultaneous calls cannot pass
+  the limit of 3.
+- Entries that already exist are reused (same ids), matched by `archivePath`; only new ones are
+  created. Until 2026-12-03 the readable entries of a partly encrypted archive were created twice.
+- **Wrong password** (what 7-Zip puts down to the password): one attempt is spent and the row keeps its
+  manifest, status and reason. A wholly encrypted archive answers with its listing, still `FAILED`; a
+  partly encrypted one answers 400 `ARCHIVE_WRONG_PASSWORD`.
+- **The server could not do it** (no staging folder, full disk, damaged data): 503
+  `ARCHIVE_STAGING_FAILED`, no attempt spent, row unchanged.
+- A bomb or unsafe path found in what the password unlocked ends the archive `FAILED` and counts.
+
+### An archive interrupted by a restart
+
+On boot `ArchiveRecoveryManager` takes archives still `PENDING` from before the start (20 at a time,
+10 batches at most, one after another). A top-level archive with no entries is expanded; a nested
+one, or one that already has entries, is ended `FAILED` so nothing is extracted twice. `PROCESSING`
+archives are still closed by the daily sweep. This relies on a single replica.
 
 ### Every other archive format (batch A2, ADR-114)
 
@@ -429,8 +487,7 @@ depth limit skipped. The 7-Zip path adds four:
 A 7z or RAR that encrypts its own file list cannot be listed without a password
 → `ARCHIVE_ENCRYPTED` (the engine's stdin throws, so it never waits on a
 prompt). Bytes that are no supported archive → `ARCHIVE_UNSUPPORTED_FORMAT`.
-`ArchiveExtractionOptions.password` is accepted by the 7-Zip path for batch A3
-(chat-supplied passwords); nothing supplies it yet.
+`ArchiveExtractionOptions.password` is what the password prompt supplies (see "Password retry").
 
 **The upload decides by magic bytes, not by label.** `resolveUploadMimeType`
 runs before the security checks on both upload paths:
@@ -865,6 +922,12 @@ Failure modes:
 
 `POST /files/extract-text` takes bytes and page numbers and returns text. It
 writes no row, publishes no event and keeps no bytes.
+A password-protected PDF answers 422 `PDF_PASSWORD_PROTECTED` and a damaged one 422 `PDF_UNREADABLE`
+(until 2026-12-03 both answered 500).
+
+**Rows no job follows.** `store-image` and the published share copy start no extraction, so they are
+stored `COMPLETED` (until 2026-12-03 they stayed `PENDING` for ever). Their text is read the first
+time the file is used.
 
 **Office documents too (2026-11-01).** The same call reads `.docx`, `.xlsx`, `.pptx`
 and `.rtf` (`documentTextExtension`, `extractTextFromDocument` in
@@ -1017,7 +1080,8 @@ and **never 404/405/501** — the extension reads those as "route missing":
 - sha256 not matching the content → 400 `ARTIFACT_HASH_MISMATCH`
 - a credential shape (`artifact-secret-patterns.constants.ts`, kept in step by
   hand with chat-service's share scan) → 422 `ARTIFACT_CONTAINS_SECRET`; the
-  match is never logged
+  match is never logged. Private key headers (PEM, encrypted, OpenSSH, PGP, DSA)
+  come from `PRIVATE_KEY_HEADER_PATTERN` in `@claw/shared-utilities`
 
 The public id is 24 CSPRNG bytes, base64url (32 chars); the URL is built from
 `PUBLIC_SITE_URL`, never from the request Host. The public read is **always

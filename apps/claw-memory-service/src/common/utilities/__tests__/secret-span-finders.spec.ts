@@ -93,6 +93,8 @@ function oldMaskSecrets(content: string): { masked: string; matched: string[] } 
   const matched: string[] = [];
   let masked = content;
   for (const { name, pattern, accept } of SENSITIVITY_PRE_FILTER_PATTERNS) {
+    // The private key finder has its own spec (private-key-mask.spec.ts); no input here has armor.
+    if (name === 'private_key_block') continue;
     const regex = typeof pattern === 'function' ? OLD_JWT : pattern;
     let hit = false;
     masked = masked.replaceAll(regex, (match) => {

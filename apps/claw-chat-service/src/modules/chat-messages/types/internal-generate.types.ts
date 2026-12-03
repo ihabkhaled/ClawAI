@@ -55,11 +55,8 @@ export type InternalGenerateSettleResponse = {
   costMicroUsd?: number;
 };
 
-/** A provider reply as the internal endpoint reads it. */
-export type InternalGenerateReply = LlmResponse & {
-  /** Tokens the provider counted in its total and in no other field: hidden thinking. */
-  unreportedOutputTokens?: number;
-};
+/** A provider reply as the internal endpoint reads it (`unreportedOutputTokens` = hidden thinking). */
+export type InternalGenerateReply = LlmResponse;
 
 export type InternalGenerateResponse = {
   content: string;

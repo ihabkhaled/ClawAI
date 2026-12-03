@@ -610,7 +610,7 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         fileNotFound: 'die Datei existiert nicht mehr',
         processingError: 'bei der Verarbeitung ist ein Fehler aufgetreten',
         pdfEmpty: 'die PDF-Datei ist leer',
-        pdfTextNotStored: 'der Text dieser PDF konnte nicht gespeichert werden',
+        pdfTextNotStored: 'der Text dieser PDF-Datei konnte nicht gespeichert werden',
         generic: 'bitte lade sie erneut hoch',
       },
     },

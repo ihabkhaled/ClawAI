@@ -88,6 +88,15 @@ export function ArchivePasswordDialog({
                 {t('files.archive.password.wrongPassword')}
               </p>
             ) : null}
+            {status === ArchivePasswordPromptStatus.StagingFailed ? (
+              <p
+                className="text-destructive text-sm"
+                role="alert"
+                data-testid="archive-password-error"
+              >
+                {t('codeLabels.apiErrors.archiveStagingFailed')}
+              </p>
+            ) : null}
             {status === ArchivePasswordPromptStatus.Error ? (
               <p
                 className="text-destructive text-sm"

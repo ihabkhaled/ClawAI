@@ -80,6 +80,34 @@ describe('ResearchTranscriptPanel', () => {
     expect(screen.getAllByText('https://example.com/news/2').length).toBeGreaterThan(0);
   });
 
+  it('reads each source in its own direction, and addresses left to right', () => {
+    const arabic: ResearchTranscript = {
+      sources: [
+        {
+          title: 'إطلاق نموذج جديد من الشركة',
+          url: 'https://example.com/ar/1',
+          snippet: 'أعلنت الشركة عن نموذجها الجديد.',
+          extracted: 'النص الكامل للمقال.',
+        },
+        { title: '', url: 'https://example.com/ar/2', snippet: '' },
+      ],
+    };
+    render(<ResearchTranscriptPanel transcript={arabic} />);
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(screen.getByText('إطلاق نموذج جديد من الشركة')).toHaveAttribute('dir', 'rtl');
+    expect(screen.getByText('أعلنت الشركة عن نموذجها الجديد.')).toHaveAttribute('dir', 'rtl');
+    expect(screen.getByText('النص الكامل للمقال.')).toHaveAttribute('dir', 'rtl');
+    for (const link of screen.getAllByRole('link')) {
+      expect(link).toHaveAttribute('dir', 'ltr');
+    }
+    // No title: the address stands in for it and is still read left to right.
+    const [stand] = screen
+      .getAllByText('https://example.com/ar/2')
+      .filter((node) => node.tagName === 'SPAN');
+    expect(stand).toHaveAttribute('dir', 'ltr');
+  });
+
   it('renders score and latency when provided', () => {
     render(<ResearchTranscriptPanel transcript={populatedTranscript} />);
     fireEvent.click(screen.getByRole('button', { name: /research\.transcript\.pagesRead/ }));

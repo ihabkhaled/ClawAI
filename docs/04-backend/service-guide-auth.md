@@ -24,7 +24,7 @@ The auth service handles user registration, login, JWT issuance, refresh token r
 | passwordHash           | String                   | Argon2 hash                          |
 | role                   | UserRole enum            | ADMIN, OPERATOR, VIEWER              |
 | status                 | UserStatus enum          | ACTIVE, SUSPENDED, PENDING           |
-| mustChangePassword     | Boolean                  | Web app holds the user on the change |
+| mustChangePassword     | Boolean                  | Every service refuses until changed  |
 | languagePreference     | UserLanguagePreference   | EN, AR, FR, IT, DE, ES, RU, PT       |
 | appearancePreference   | UserAppearancePreference | SYSTEM, LIGHT, DARK                  |
 | currencyPreferenceMode | CurrencyPreferenceMode   | AUTO, MANUAL — display only          |
@@ -59,9 +59,11 @@ indexed on both hashes, cascades with the user. `users.registration_network`
 (IPv4 /24 or IPv6 /48 of the registration IP) sits beside it. Both are personal
 data and admin-only, like `registration_ip`.
 
-`mustChangePassword` is enforced by the web app only: it holds the user on the change-password page, but no service
-refuses their other API requests. `PATCH /users/me/password` refuses a new password equal to the stored one
-(`SAME_PASSWORD_ERROR`) and clears the flag on success.
+While `mustChangePassword` is true every service refuses the account with 403 `PASSWORD_CHANGE_REQUIRED`
+([ADR-265](../13-adr/adr-265-forced-password-change-is-enforced-by-every-service.md)); only sign-out, refresh,
+`GET /auth/me` and the own password change answer, and the web app holds the user on the change-password page.
+`PATCH /users/me/password` refuses a new password equal to the stored one (`SAME_PASSWORD_ERROR`) and clears the flag
+on success; the token already held works at once.
 
 ## API Endpoints
 
@@ -1151,3 +1153,32 @@ All `/admin/plans` routes need the ADMIN role and `ADMIN_PLANS_MANAGE`.
 Cutting off or re-keying one (deactivate, reactivate, activate, status, ban, unban, passwords, sessions) answers
 `403 SUPER_ADMIN_REQUIRED` to an ordinary administrator. `PATCH /users/:id` with a status other than `ACTIVE`
 revokes every session (`ACCOUNT_DEACTIVATED`) and, for a new suspension, publishes `user.deactivated`.
+
+## Account standing and revocation writes (2026-12-03, ADR-269)
+
+[ADR-269](../13-adr/adr-269-agent-credentials-stay-in-agent-service-and-end-with-the-account.md).
+
+- `POST /api/v1/internal/users/blocked` (service token, not routed by nginx) takes `{ ids }` (1 to 200, strict) and
+  returns `{ blocked }`: ids with a live ban, a status other than `ACTIVE`, or no row. agent-service uses it to end
+  the machine credentials of such accounts.
+- Sessions are closed in the database before any Redis write. Every revocation and password-change marker write is
+  bounded to 2 s (`REVOCATION_WRITE_TIMEOUT_MS`), and startup does not wait for the markers.
+- Self-deletion publishes the closed session ids, so the old web token stops at once.
+- `user.deleted` is published with a broker confirm; the user id is erased from the outbox only after it.
+
+## Unbilled thinking records (2026-12-03, ADR-267)
+
+[ADR-267](../13-adr/adr-267-hidden-gemini-thinking-is-recorded-and-never-billed.md).
+`POST /api/v1/internal/quota/unbilled-thinking` (service token, 204, not routed by nginx) takes
+`{userId, provider, model, thinkingTokens (1..10,000,000), estimatedCostMicroUsd (integer or null), context, answered}`
+and writes one row of `unbilled_thinking_records`. It moves no quota, credit or usage row, and no billing or statistics
+query reads the table (a spec scans the source for any other reader). There is no read route or screen.
+
+Totals for an operator:
+
+```sql
+SELECT model, count(*), sum(thinking_tokens), sum(estimated_cost_micro_usd)
+FROM unbilled_thinking_records
+WHERE created_at >= now() - interval '30 days'
+GROUP BY model;
+```

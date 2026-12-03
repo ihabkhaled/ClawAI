@@ -68,6 +68,20 @@ describe('isSessionRevoked', () => {
     expect(construct).not.toHaveBeenCalled();
   });
 
+  // The first check runs while the socket is still connecting. Without the queue
+  // ioredis rejects it at once, so a revoked session passed and a changed
+  // password was refused once after every restart. The timeout still bounds it.
+  it('queues a check made while connecting instead of refusing it', async () => {
+    exists.mockResolvedValue(1);
+
+    await isSessionRevoked('session-1');
+
+    expect(construct).toHaveBeenCalledWith(
+      'redis://redis:6379',
+      expect.objectContaining({ enableOfflineQueue: true, maxRetriesPerRequest: 1 }),
+    );
+  });
+
   it('reuses one connection across checks', async () => {
     exists.mockResolvedValue(0);
 

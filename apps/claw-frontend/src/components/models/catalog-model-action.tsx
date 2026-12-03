@@ -1,8 +1,9 @@
 import { CheckCircle, Download, Loader2, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { PULL_JOB_STATUS_LABELS } from '@/constants';
+import { PULL_JOB_STATUS_LABEL_KEYS } from '@/constants/code-label.constants';
 import type { CatalogModelCardProps } from '@/types';
+import { codeLabel } from '@/utilities/code-label.utility';
 
 export function CatalogModelAction({
   entry,
@@ -19,7 +20,7 @@ export function CatalogModelAction({
     return (
       <Button variant="ghost" size="sm" disabled className="w-full">
         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-        {PULL_JOB_STATUS_LABELS[activeStatus] ?? t('catalog.downloading')}
+        {codeLabel(PULL_JOB_STATUS_LABEL_KEYS, activeStatus, t)}
       </Button>
     );
   }
@@ -35,7 +36,7 @@ export function CatalogModelAction({
           <Button
             variant="ghost"
             size="sm"
-            className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive shrink-0"
             onClick={() => onDelete(entry.installedModelId as string)}
             disabled={isDeletePending}
           >

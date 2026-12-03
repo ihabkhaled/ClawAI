@@ -53,6 +53,8 @@ export type StreamExecutionResult = {
   reasoningTokens?: number;
   audioPromptTokens?: number;
   cachedAudioPromptTokens?: number;
+  /** Tokens in the provider's total and in no other field (hidden thinking). Present only above 0. */
+  unreportedOutputTokens?: number;
   finishReason?: string;
   cancelled: boolean;
   // Native tool calls, in the raw shape the stream's own protocol produced.

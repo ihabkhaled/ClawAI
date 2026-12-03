@@ -76,6 +76,7 @@
         "ThreadJobBudget",
         "ThreadJobBudgetCall",
         "TokenUsageLedger",
+        "UnbilledThinkingRecord",
         "User",
         "UserClientPresence",
         "UserCreditWallet",
@@ -140,6 +141,7 @@
       "database": "postgresql",
       "mongooseModels": [],
       "prismaModels": [
+        "DeletedAccount",
         "File",
         "FileChunk",
         "PublishedArtifact",

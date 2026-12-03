@@ -16,6 +16,7 @@ import { buildTerminationData } from '../../sessions/utilities/termination-data.
 import { presenceCutoff } from '../service.utilities/presence.utility';
 import { CLIENT_PRESENCE_INCLUDE } from '../constants/user-admin.constants';
 import {
+  type AccountStandingRow,
   type PresenceSummary,
   type PublicProfileSource,
   type UpdateUserData,
@@ -93,6 +94,23 @@ export class UsersRepository {
       this.prisma.user.count({ where }),
     ]);
     return { users, total };
+  }
+
+  /** Ids of the accounts that still have to change their password (ADR-265). */
+  async findIdsPendingPasswordChange(): Promise<string[]> {
+    const rows = await this.prisma.user.findMany({
+      where: { mustChangePassword: true },
+      select: { id: true },
+    });
+    return rows.map((row) => row.id);
+  }
+
+  /** The columns that decide whether an account may hold a credential (ADR-269). */
+  async findStandingByIds(ids: readonly string[]): Promise<AccountStandingRow[]> {
+    return this.prisma.user.findMany({
+      where: { id: { in: [...ids] } },
+      select: { id: true, status: true, bannedAt: true, bannedUntil: true },
+    });
   }
 
   async updateById(id: string, data: UpdateUserData): Promise<User> {

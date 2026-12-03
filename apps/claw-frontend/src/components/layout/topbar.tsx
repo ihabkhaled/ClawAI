@@ -57,7 +57,9 @@ export function Topbar() {
         >
           <Menu className="h-5 w-5" />
         </Button>
-        <div className="hidden min-w-0 sm:block">
+        {/* By bar width, not window width: beside the sidebar a 768px tablet has a 512px bar,
+            and the crumbs cut the page title off. The sidebar still leads to the parent. */}
+        <div className="hidden min-w-0 @2xl:block" data-testid="topbar-breadcrumb">
           <Breadcrumb />
         </div>
         {title ? (

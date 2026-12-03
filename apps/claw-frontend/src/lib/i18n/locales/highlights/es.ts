@@ -661,7 +661,7 @@ export const highlightsEs: HighlightsLocaleTranslation = {
       'Empezar desde un archivo subido está desactivado ahora. Usa un enlace de vídeo.',
     dailyUploadLimit: 'Hoy has subido demasiados vídeos. Inténtalo mañana.',
     uploadSpaceLimit:
-      'Tus videos que aún se están subiendo o esperan un trabajo ya ocupan todo el espacio de subida de tu cuenta. Espera a que empiecen tus trabajos actuales o elige un archivo más pequeño.',
+      'Tus vídeos que aún se están subiendo o esperan un trabajo ya ocupan todo el espacio de subida de tu cuenta. Espera a que empiecen tus trabajos actuales o elige un archivo más pequeño.',
     uploadFailed: 'No se pudo enviar la subida. Inténtalo de nuevo.',
     sourceScanLimit:
       'Este vídeo es demasiado grande para el análisis de seguridad. Prueba con una versión más corta o de menor calidad, o sube el archivo en su lugar.',

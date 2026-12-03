@@ -30,13 +30,14 @@ import {
 } from '../../../common/utilities/describe-fetch-failure.utility';
 import { isAllowanceRefusal } from '../../../common/utilities/research-allowance.utility';
 import { ResearchUsageLease } from '../../../common/utilities/research-usage-lease.utility';
+import { withSafeErrorMessage } from '../../../common/utilities/stored-failure-text.utility';
 import { SearchAdapterFactory } from '../adapters/search-adapter.factory';
 import { SearchProviderRepository } from '../repositories/search-provider.repository';
 import { SearchRunRepository } from '../repositories/search-run.repository';
 import { SearchProviderHealthService } from './search-provider-health.service';
 import { SearchProviderService } from './search-provider.service';
 import { SearchResultCacheService } from './search-result-cache.service';
-import { classifySearchError } from '../utilities/classify-search-error.utility';
+import { classifySearchError, httpStatusOf } from '../utilities/classify-search-error.utility';
 import {
   isGoogleProvider,
   narrowToExpansionProviders,
@@ -575,7 +576,7 @@ export class SearchExecutionService {
     warnings: string[],
   ): ProviderCallEntry {
     const classified = classifySearchError(error);
-    this.health.recordFailure(provider.id);
+    this.health.recordFailure(provider.id, httpStatusOf(error));
     const outcome = this.buildOutcome(provider, classified.status, latencyMs, 0, {
       code: classified.code,
     });
@@ -764,11 +765,12 @@ export class SearchExecutionService {
     if (run === null) {
       throw new EntityNotFoundException('SearchRun', id);
     }
-    return run;
+    return withSafeErrorMessage(run);
   }
 
   async listRuns(userId: string, limit: number): Promise<SearchRun[]> {
-    return this.runRepository.listByUser(userId, limit);
+    const runs = await this.runRepository.listByUser(userId, limit);
+    return runs.map((run) => withSafeErrorMessage(run));
   }
 
   private async resolveProviders(

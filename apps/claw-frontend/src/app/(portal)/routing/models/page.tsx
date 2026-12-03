@@ -19,12 +19,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { ROUTER_LIFECYCLE_LABEL_KEYS } from '@/constants/code-label.constants';
 import {
+  ROUTER_MODELS_DEFAULT_FILTERS,
   ROUTER_MODELS_LIFECYCLE_OPTIONS,
   ROUTER_MODELS_PROVIDER_OPTIONS,
 } from '@/constants/router-models-page.constants';
+import { RouterModelsLifecycleFilter } from '@/enums/router-models-filter.enum';
 import { useRouterModelsPage } from '@/hooks/routing/use-router-models-page';
 import { useTranslation } from '@/lib/i18n';
+import { codeLabel, routerProviderName } from '@/utilities/code-label.utility';
 import { toRouterModelRowDisplay } from '@/utilities/router-models-display.utility';
 
 export default function RouterModelsPage(): ReactElement {
@@ -53,7 +57,9 @@ export default function RouterModelsPage(): ReactElement {
               <SelectContent>
                 {ROUTER_MODELS_PROVIDER_OPTIONS.map((p) => (
                   <SelectItem key={p} value={p}>
-                    {p}
+                    {p === ROUTER_MODELS_DEFAULT_FILTERS.provider
+                      ? t('codeLabels.registry.allProviders')
+                      : routerProviderName(p)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -68,7 +74,9 @@ export default function RouterModelsPage(): ReactElement {
               <SelectContent>
                 {ROUTER_MODELS_LIFECYCLE_OPTIONS.map((l) => (
                   <SelectItem key={l} value={l}>
-                    {l}
+                    {l === RouterModelsLifecycleFilter.ALL
+                      ? t('codeLabels.registry.allLifecycles')
+                      : codeLabel(ROUTER_LIFECYCLE_LABEL_KEYS, l, t)}
                   </SelectItem>
                 ))}
               </SelectContent>

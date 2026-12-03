@@ -8,6 +8,7 @@ import { splitBufferedReasoning } from '../utilities/buffered-reasoning.utility'
 import { StreamProgressTracker } from '../utilities/stream-progress-tracker.utility';
 import { estimateTokensFromText } from '../utilities/token-estimator.utility';
 import { computeFinalStreamMetrics } from '../utilities/final-metrics.utility';
+import { streamHiddenTokens } from '../utilities/stream-hidden-tokens.utility';
 import {
   redactProviderText,
   toProviderHttpFailure,
@@ -238,6 +239,7 @@ export class ProviderStreamExecutor {
       state.audioPromptTokens = fragment.audioPromptTokens ?? state.audioPromptTokens;
       state.cachedAudioPromptTokens =
         fragment.cachedAudioPromptTokens ?? state.cachedAudioPromptTokens;
+      state.unreportedOutputTokens = streamHiddenTokens(fragment) ?? state.unreportedOutputTokens;
       return;
     }
     if (fragment.kind === 'tool-calls') {
@@ -459,6 +461,9 @@ export class ProviderStreamExecutor {
       ...(state.cachedAudioPromptTokens === undefined
         ? {}
         : { cachedAudioPromptTokens: state.cachedAudioPromptTokens }),
+      ...(state.unreportedOutputTokens === undefined
+        ? {}
+        : { unreportedOutputTokens: state.unreportedOutputTokens }),
       finishReason: state.finishReason,
       cancelled: state.cancelled,
       ...(state.toolCalls === undefined ? {} : { toolCalls: state.toolCalls }),

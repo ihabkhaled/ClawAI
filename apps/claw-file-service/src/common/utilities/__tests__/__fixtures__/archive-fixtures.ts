@@ -191,10 +191,15 @@ export async function buildWithSevenZip(
   format: string,
   files: Record<string, string | Buffer>,
   extraSwitches: string[] = [],
+  existing?: Buffer,
 ): Promise<Buffer> {
   const engine = await SevenZip({ print: () => {}, printErr: () => {} });
   engine.FS.mkdir('/src');
   engine.FS.chdir('/src');
+  if (existing !== undefined) {
+    // `a` adds to an archive that is already there: how one archive gets plain and encrypted members.
+    engine.FS.writeFile('/out.bin', new Uint8Array(existing));
+  }
   for (const [name, content] of Object.entries(files)) {
     const dir = path.posix.dirname(name);
     if (dir !== '.') {

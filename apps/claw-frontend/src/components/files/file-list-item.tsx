@@ -46,18 +46,27 @@ export function FileListItem({ file, onDelete, onViewChunks, isDeletePending }: 
         <div className="sm:hidden">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label={t('files.fileFallback')}>
+              <Button
+                ref={ctrl.menu.triggerRef}
+                variant="ghost"
+                size="icon"
+                aria-label={t('files.fileFallback')}
+              >
                 <MoreVertical className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuContent
+              align="end"
+              className="w-44"
+              onCloseAutoFocus={ctrl.menu.onCloseAutoFocus}
+            >
               <DropdownMenuItem onClick={() => onViewChunks(file.id)}>
                 <ChevronDown className="me-2 h-4 w-4" />
                 {t('files.viewChunks')}
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="text-destructive focus:text-destructive"
-                onClick={() => onDelete(file.id)}
+                onSelect={() => ctrl.menu.runAfterClose(() => onDelete(file.id))}
                 disabled={isDeletePending}
               >
                 <Trash2 className="me-2 h-4 w-4" />

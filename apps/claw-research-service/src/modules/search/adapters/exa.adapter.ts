@@ -8,9 +8,10 @@ import {
 } from '../../../common/constants/search.constants';
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { sha1Short } from '../../../common/utilities/hash.utility';
+import { exaReplySchema, exaRowSchema } from '../schemas/provider-reply.schema';
+import { readProviderRows } from '../utilities/provider-reply.utility';
 import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
 import type { SearchAdapter } from './search-adapter.interface';
-import type { ExaSearchResponse } from '../types/exa.types';
 import type {
   ProviderHealthResult,
   SearchAdapterContext,
@@ -73,8 +74,8 @@ export class ExaAdapter implements SearchAdapter {
       throw new Error(`Exa search failed: HTTP ${response.status}`);
     }
 
-    const data = (await response.json()) as ExaSearchResponse;
-    const results: SearchResult[] = data.results.map((item, index) => ({
+    const rows = await readProviderRows('Exa', response, exaReplySchema, exaRowSchema);
+    const results: SearchResult[] = rows.map((item, index) => ({
       id: item.id ?? sha1Short(item.url),
       title: item.title ?? item.url,
       url: item.url,
@@ -83,7 +84,7 @@ export class ExaAdapter implements SearchAdapter {
       freshness: item.publishedDate ?? null,
       score: item.score ?? 1 - index / Math.max(1, request.maxResults),
       providerKind: SearchProviderKind.EXA,
-      raw: item as unknown as Record<string, unknown>,
+      raw: item,
     }));
 
     return { results, latencyMs: Date.now() - start };

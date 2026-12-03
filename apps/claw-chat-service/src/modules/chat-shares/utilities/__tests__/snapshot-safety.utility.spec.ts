@@ -15,6 +15,11 @@ function makeSnapshot(contents: string[]): SnapshotMessage[] {
   }));
 }
 
+// Headers are put together at run time: no key-shaped literal in the source.
+const keyHeader = (label: string): string =>
+  `${'-'.repeat(5)}BEGIN ${label}PRIVATE KEY${label === 'PGP ' ? ' BLOCK' : ''}${'-'.repeat(5)}`;
+const KEY_LABELS = ['', 'RSA ', 'EC ', 'DSA ', 'OPENSSH ', 'ENCRYPTED ', 'PGP '];
+
 // Long enough to clear the content threshold on its own.
 const FILLER = 'This is a substantial paragraph about configuring infrastructure. '.repeat(4);
 
@@ -134,5 +139,16 @@ describe('resolveAdsEligibility', () => {
     // Every condition must hold. A URL matching /share/chat/* is never enough
     // on its own to become an ad surface.
     expect(resolveAdsEligibility(status, meetsThreshold)).toBe(false);
+  });
+});
+
+describe('private key headers', () => {
+  it.each(KEY_LABELS)('holds back a share with a "%sPRIVATE KEY" header', (label) => {
+    const result = evaluateSnapshotSafety(
+      makeSnapshot([FILLER, `${FILLER} ${keyHeader(label)}`, FILLER, FILLER]),
+    );
+
+    expect(result.status).toBe(ChatShareSafetyStatus.REQUIRES_REVIEW);
+    expect(result.reasons).toContain(SnapshotSafetyReason.POSSIBLE_SECRET);
   });
 });

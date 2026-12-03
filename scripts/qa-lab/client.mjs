@@ -1,5 +1,6 @@
 // ClawAI conversational-context QA lab — HTTP client.
 // Hard rule: only PAYG-exempt (OLLAMA/LLAMACPP) models may ever execute.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -32,11 +33,17 @@ export async function login() {
       'QA_LAB_EMAIL and QA_LAB_PASSWORD must be set. See skills/audit-conversational-context.md.',
     );
   }
-  const res = await fetch(`${BASE}/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: activeEmail, password: activePassword }),
-  });
+  // The edge allows a dozen sign-ins a minute, so a 429 here is waited out.
+  let res;
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    res = await fetch(`${BASE}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: activeEmail, password: activePassword }),
+    });
+    if (res.status !== 429) break;
+    await sleep(7000);
+  }
   if (!res.ok) throw new Error(`login failed ${res.status} ${await res.text()}`);
   const body = await res.json();
   token = body.tokens.accessToken;
@@ -66,13 +73,15 @@ export async function loginAs(email, password) {
   return login();
 }
 
+const throwawayPassword = () => `Qa1!${crypto.randomBytes(12).toString('hex')}Zz`;
+
 /** Mint a brand-new empty account (admin credentials required). */
 export async function createIsolatedUser(tag) {
   const suffix = `${tag}${Date.now().toString(36)}`;
   const account = {
     email: `qa-${suffix}@claw.local`,
     username: `qa${suffix}`.replace(/[^a-z0-9]/gi, '').slice(0, 28),
-    password: 'QaIsolated123!',
+    password: throwawayPassword(),
     firstName: 'QA',
     lastName: 'Isolated',
   };
@@ -81,8 +90,16 @@ export async function createIsolatedUser(tag) {
   if (!created.ok) {
     throw new Error(`createIsolatedUser failed ${created.status} ${JSON.stringify(created.body)}`);
   }
-  const user = await loginAs(account.email, account.password);
-  return { ...account, id: user.id };
+  // An admin-made account must change its password before anything else answers it (ADR-265).
+  await loginAs(account.email, account.password);
+  const password = throwawayPassword();
+  const changed = await api('PATCH', '/users/me/password', {
+    currentPassword: account.password,
+    newPassword: password,
+  });
+  if (!changed.ok) throw new Error(`createIsolatedUser password change failed ${changed.status}`);
+  const user = await loginAs(account.email, password);
+  return { ...account, password, id: user.id };
 }
 
 async function ensureToken() {

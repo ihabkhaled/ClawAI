@@ -83,6 +83,11 @@ timeout) and reports `services.clamav` as `up` / `down` / `disabled`.
 
 Where it shows up without a shell:
 
+- **Mail to `CONTACT_EMAIL_TO`** (ADR-268): "ClawAI ALERT: Upload virus scanner (file-service ClamAV)" after 10 minutes
+  down, once per incident, and "ClawAI recovered: ..." after 10 minutes up. The daily blip below never mails. No mail
+  while the scanner is down: `docker logs claw-health-service | grep 'scanner alert'` (`NOT mailed` = SMTP or
+  `CONTACT_*`), and `redis-cli get claw:health:scanner-alert:clamav` (`sent|<start>` = already mailed). To be mailed
+  again for the same outage, delete that key and restart health-service.
 - **Admin → Observability → Service status**: the **Antivirus scanner (ClamAV)**
   row (`StatusComponent.ANTIVIRUS`), with 24 h / 7 d / 30 d uptime and incidents.
 - **health-service** `/api/v1/health`: a `clamav` row (derived from file-service's

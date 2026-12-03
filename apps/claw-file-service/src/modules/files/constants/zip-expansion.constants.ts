@@ -107,6 +107,11 @@ export const ZIP_CUMULATIVE_SIZE_EXCEEDED_ERROR_CODE = 'ZIP_CUMULATIVE_SIZE_EXCE
 export const ZIP_EXPANSION_FAILED_ERROR_CODE = 'ZIP_EXPANSION_FAILED';
 /** Stored when the staging directory cannot be created; the real cause names a server path. */
 export const ARCHIVE_STAGING_FAILED_MESSAGE = 'The archive could not be unpacked on the server';
+/**
+ * What a password retry answers (503) when the server could not stage the archive: the password was
+ * never tried, so it must not read as a wrong password.
+ */
+export const ARCHIVE_STAGING_FAILED_ERROR_CODE = 'ARCHIVE_STAGING_FAILED';
 export const ZIP_TOO_MANY_ENTRIES_ERROR_CODE = 'ZIP_TOO_MANY_ENTRIES';
 export const ZIP_PATH_TRAVERSAL_ERROR_CODE = 'ZIP_PATH_TRAVERSAL';
 /** One entry, or the whole archive, inflates past ZIP_COMPRESSION_RATIO_THRESHOLD. */
@@ -128,6 +133,13 @@ export const ARCHIVE_ENCRYPTED_ERROR_CODE = 'ARCHIVE_ENCRYPTED';
 export const ARCHIVE_PASSWORD_MAX_ATTEMPTS = 3;
 /** The archive's own extractionError does not carry ARCHIVE_ENCRYPTED — nothing to unlock. */
 export const ARCHIVE_NOT_ENCRYPTED_ERROR_CODE = 'ARCHIVE_NOT_ENCRYPTED';
+/**
+ * A wrong password on a PARTLY encrypted archive (400). That archive keeps its listing and reason, so
+ * an unchanged listing could not say the password failed. One that is wholly encrypted answers with
+ * its listing, still FAILED, as before.
+ */
+export const ARCHIVE_WRONG_PASSWORD_ERROR_CODE = 'ARCHIVE_WRONG_PASSWORD';
+export const ARCHIVE_WRONG_PASSWORD_MESSAGE = 'The password did not unlock this archive';
 /** The retry cap (ARCHIVE_PASSWORD_MAX_ATTEMPTS) was already spent. */
 export const ARCHIVE_PASSWORD_ATTEMPTS_EXCEEDED_ERROR_CODE = 'ARCHIVE_PASSWORD_ATTEMPTS_EXCEEDED';
 

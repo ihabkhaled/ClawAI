@@ -8,6 +8,7 @@ import {
   NOTIFICATIONS_STALE_MS,
   NOTIFICATIONS_UNREAD_POLL_MS,
 } from '@/constants/notifications.constants';
+import { useIsPasswordChangePending } from '@/hooks/auth/use-is-password-change-pending';
 import { useTranslation } from '@/lib/i18n';
 import { notificationsRepository } from '@/repositories/notifications/notifications.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
@@ -25,6 +26,7 @@ import { samePageHash } from '@/utilities/same-page-hash.utility';
  */
 export function useNotificationBell(): UseNotificationBellReturn {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const canRead = !useIsPasswordChangePending() && isAuthenticated;
   const queryClient = useQueryClient();
   const router = useRouter();
   const { t, locale } = useTranslation();
@@ -33,7 +35,7 @@ export function useNotificationBell(): UseNotificationBellReturn {
   const unread = useQuery({
     queryKey: queryKeys.notifications.unread(),
     queryFn: ({ signal }) => notificationsRepository.list(null, 1, signal),
-    enabled: isAuthenticated,
+    enabled: canRead,
     staleTime: NOTIFICATIONS_STALE_MS,
     // A hidden tab does not poll; a visible one asks once a minute.
     refetchInterval: () =>
@@ -48,7 +50,7 @@ export function useNotificationBell(): UseNotificationBellReturn {
       notificationsRepository.list(pageParam, NOTIFICATIONS_PAGE_SIZE, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
-    enabled: isAuthenticated && isOpen,
+    enabled: canRead && isOpen,
     // Opening the panel always shows fresh rows, and an open panel keeps itself current.
     staleTime: 0,
     refetchOnMount: 'always',

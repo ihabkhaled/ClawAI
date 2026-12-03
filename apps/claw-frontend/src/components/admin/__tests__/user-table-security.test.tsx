@@ -95,6 +95,10 @@ const props = {
   security,
 };
 
+async function openRowMenu(): Promise<void> {
+  await userEvent.click(screen.getAllByRole('button', { name: /^admin.userMoreActions/ })[0]!);
+}
+
 describe('UserTable: IP, country, presence, ban (ADR-200)', () => {
   it('shows the registration IP and the country in the table', () => {
     render(<UserTable users={[makeUser()]} {...props} />);
@@ -148,26 +152,46 @@ describe('UserTable: IP, country, presence, ban (ADR-200)', () => {
 
   it('offers Ban on an ordinary row and unbans a banned one with one click', async () => {
     const { unmount } = render(<UserTable users={[makeUser()]} {...props} />);
-    expect(screen.getAllByRole('button', { name: 'admin.banAction' })[0]).toBeEnabled();
+    await openRowMenu();
+    expect(screen.getByRole('menuitem', { name: 'admin.banAction' })).not.toHaveAttribute(
+      'aria-disabled',
+    );
     unmount();
 
     render(<UserTable users={[makeUser({ isBanned: true, banPermanent: true })]} {...props} />);
-    await userEvent.click(screen.getAllByRole('button', { name: 'admin.unbanAction' })[0]!);
+    await openRowMenu();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'admin.unbanAction' }));
     expect(security.onUnban).toHaveBeenCalledWith('u1');
   });
 
-  it('cannot ban yourself or the super administrator from the row', () => {
+  it('cannot ban yourself or the super administrator from the row', async () => {
     const { unmount } = render(<UserTable users={[makeUser({ id: 'admin-9' })]} {...props} />);
-    expect(screen.getAllByRole('button', { name: 'admin.banAction' })[0]).toBeDisabled();
+    await openRowMenu();
+    expect(screen.getByRole('menuitem', { name: 'admin.banAction' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     unmount();
 
     render(<UserTable users={[makeUser({ id: 'super-1', isSuperAdmin: true })]} {...props} />);
-    expect(screen.getAllByRole('button', { name: 'admin.banAction' })[0]).toBeDisabled();
+    await openRowMenu();
+    expect(screen.getByRole('menuitem', { name: 'admin.banAction' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('opens the ban dialog from the row', async () => {
     render(<UserTable users={[makeUser()]} {...props} />);
-    await userEvent.click(screen.getAllByRole('button', { name: 'admin.banAction' })[0]!);
+    await openRowMenu();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'admin.banAction' }));
     expect(await screen.findByLabelText('admin.banReason')).toBeInTheDocument();
+  });
+
+  it('names the More button after the account it acts on', () => {
+    render(<UserTable users={[makeUser()]} {...props} />);
+    expect(
+      screen.getAllByRole('button', { name: 'admin.userMoreActions|{"username":"alice"}' }),
+    ).toHaveLength(2);
   });
 });

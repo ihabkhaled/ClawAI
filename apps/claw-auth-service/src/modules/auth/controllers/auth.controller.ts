@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, UsePipes } from '@nestjs/common';
 import type { Request } from 'express';
+import { AllowDuringPasswordChange } from '@claw/shared-auth';
 import { resolveSessionOrigin } from '../utilities/session-origin.utility';
 import { resolveScreeningOrigin } from '../../anti-abuse/utilities/screening-origin.utility';
 import { AuthService } from '../services/auth.service';
@@ -75,12 +76,14 @@ export class AuthController {
     return this.authService.refresh(dto.refreshToken);
   }
 
+  @AllowDuringPasswordChange()
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
   async logout(@CurrentUser() user: AuthenticatedUser): Promise<void> {
     return this.authService.logout(user.id, user.sessionId, user.clientSurface);
   }
 
+  @AllowDuringPasswordChange()
   @Get('me')
   async me(@CurrentUser() user: AuthenticatedUser): Promise<UserProfile> {
     return this.authService.getProfile(user.id);

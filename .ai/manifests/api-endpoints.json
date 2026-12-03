@@ -1322,6 +1322,11 @@
       },
       {
         "method": "POST",
+        "route": "/internal/quota/unbilled-thinking",
+        "source": "apps/claw-auth-service/src/modules/quota/controllers/quota-internal.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/internal/runtime/admissions",
         "source": "apps/claw-auth-service/src/modules/entitlements/controllers/runtime-admission-internal.controller.ts"
       },
@@ -1373,6 +1378,11 @@
       {
         "method": "GET",
         "route": "/internal/users/:id/speech-preferences",
+        "source": "apps/claw-auth-service/src/modules/users/controllers/users-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/users/blocked",
         "source": "apps/claw-auth-service/src/modules/users/controllers/users-internal.controller.ts"
       },
       {
@@ -5546,5 +5556,5 @@
     ]
   },
   "generated": true,
-  "total": 1100
+  "total": 1102
 }

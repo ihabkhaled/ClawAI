@@ -5,6 +5,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { PasswordChangeRequiredException } from '@claw/shared-auth';
 import { AgentKeyGuard } from './agent-key.guard';
 import { DeviceAccessGuard } from './device-access.guard';
 import { AgentSessionRepository } from '../../modules/agent/repositories/agent-session.repository';
@@ -27,6 +28,8 @@ export class CompatAgentGuard implements CanActivate {
       // A credential the device guard recognised but refused (a mobile token on a
       // desktop route) is final: it is not a session key, so do not try it as one.
       if (primary instanceof ForbiddenException) throw primary;
+      // The credential was recognised; 401 here would make the device pair again (ADR-265).
+      if (primary instanceof PasswordChangeRequiredException) throw primary;
       return this.activateLegacy(context, primary);
     }
     // Outside the try: a device that names someone else's session must be
@@ -46,7 +49,8 @@ export class CompatAgentGuard implements CanActivate {
         }
       }
       return ok;
-    } catch {
+    } catch (secondary) {
+      if (secondary instanceof PasswordChangeRequiredException) throw secondary;
       if (primary instanceof UnauthorizedException) throw primary;
       throw new UnauthorizedException('Invalid agent credentials');
     }

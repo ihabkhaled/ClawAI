@@ -273,6 +273,11 @@ against the stored hash (forced and ordinary changes alike).
 **Side effect (ADR-233)**: every OTHER login of the account is closed and its access tokens stop working at once; the
 session that made the request stays signed in.
 
+**Forced change (ADR-265)**: while `mustChangePassword` is true, every authenticated route of every service answers
+`403` with `code` and `errorCode` `PASSWORD_CHANGE_REQUIRED`, except `POST /auth/logout`, `GET /auth/me` and this one.
+`POST /auth/login` and `POST /auth/refresh` still work. After a successful change the same access token is accepted at
+once. A client must not sign the user out on this code: it sends them to the password change.
+
 ---
 
 ## GET /admin/users/:userId/abuse

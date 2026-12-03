@@ -11,7 +11,10 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { HighlightUploadStatus } from '../../../../generated/prisma';
 import { HIGHLIGHT_SOURCE_SECONDS_CEILING } from '../../contracts/constants/highlight-limits.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
+import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
 import {
+  highlightFreeOpenUploadMaxBytes,
+  highlightFreeUploadPoolMaxBytes,
   highlightOpenUploadMaxBytes,
   highlightUploadMaxBytes,
 } from '../../contracts/utilities/highlight-upload-limit.utility';
@@ -33,6 +36,7 @@ import {
 } from '../constants/highlight-upload-status.constants';
 import {
   HIGHLIGHT_UPLOAD_CHUNK_BYTES,
+  HIGHLIGHT_UPLOAD_POOL_FULL,
   HIGHLIGHT_UPLOAD_STALE_MS,
 } from '../constants/highlight-upload.constants';
 import { HighlightUploadRepository } from '../repositories/highlight-upload.repository';
@@ -57,8 +61,9 @@ import { HighlightUploadTokenService } from './highlight-upload-token.service';
  * the caller's own (another user's id is a 404, like an unknown one). Creating and completing is new
  * work and needs the feature-access rule; a chunk only needs the platform switches, because the
  * upload it belongs to was created under the full rule. One active upload per user, a daily cap
- * from the plan, a size cap and a per-user cap on open and queued bytes from the policy, a length cap
- * from the plan, and no file name anywhere.
+ * from the plan, a size cap and a per-user cap on open and queued bytes from the policy (lower on
+ * Free, which also may only use part of the shared space), a length cap from the plan, and no file
+ * name anywhere.
  *
  * ADR-259: `complete` only seals the file and QUEUES the check (status VALIDATING with the caller's limits).
  * The scan and the ffprobe run in the isolated highlight worker; this container never opens the bytes with a
@@ -95,7 +100,7 @@ export class HighlightUploadRouteService {
       const again = await this.untouchedTwin(userId, extension, body.sizeBytes);
       if (again !== null) return again;
       await this.requireDailyRoom(userId, caller);
-      return this.startInPlaceOfIdle(userId, extension, body.sizeBytes, caller.policy.config);
+      return this.startInPlaceOfIdle(userId, extension, body.sizeBytes, caller);
     });
     return {
       ...toHighlightUploadView(row, null),
@@ -249,11 +254,11 @@ export class HighlightUploadRouteService {
     userId: string,
     extension: string,
     sizeBytes: number,
-    config: HighlightPolicySettings,
+    caller: HighlightCallerAccess,
   ): Promise<HighlightUploadRow> {
     const replaced = await this.replaceableUploads(userId);
-    await this.requireDisk(sizeBytes, config, replaced);
-    const made = await this.start(userId, extension, sizeBytes, config, replaced);
+    await this.requireDisk(sizeBytes, caller.policy.config, replaced);
+    const made = await this.start(userId, extension, sizeBytes, caller, replaced);
     for (const row of replaced) await this.discard(row, HighlightUploadStatus.CANCELLED);
     return made;
   }
@@ -297,9 +302,11 @@ export class HighlightUploadRouteService {
     userId: string,
     extension: string,
     sizeBytes: number,
-    config: HighlightPolicySettings,
+    caller: HighlightCallerAccess,
     replaced: readonly HighlightUploadRow[],
   ): Promise<HighlightUploadRow> {
+    const { config } = caller.policy;
+    const isFree = !caller.isAdmin && isHighlightPlatformPaidPlan(caller.planSlug);
     const row = await this.repository.createWithinUserLimit(
       {
         userId,
@@ -308,10 +315,16 @@ export class HighlightUploadRouteService {
         chunkBytes: HIGHLIGHT_UPLOAD_CHUNK_BYTES,
         totalChunks: highlightUploadChunkCount(sizeBytes),
       },
-      BigInt(highlightOpenUploadMaxBytes(config)),
+      BigInt(
+        isFree ? highlightFreeOpenUploadMaxBytes(config) : highlightOpenUploadMaxBytes(config),
+      ),
       replaced.map((old) => old.id),
+      isFree ? BigInt(highlightFreeUploadPoolMaxBytes(config)) : null,
     );
     if (row === null) throw new HighlightError(HighlightErrorCode.HIGHLIGHT_UPLOAD_SPACE_LIMIT);
+    if (row === HIGHLIGHT_UPLOAD_POOL_FULL) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_DISK_UNAVAILABLE);
+    }
     const directory = highlightUploadDirectory(this.root, row.id);
     const part = highlightUploadPartPath(this.root, row.id);
     try {

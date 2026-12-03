@@ -140,4 +140,10 @@ export enum ApiErrorCode {
   GLOBAL_PASSWORD_LOCKED = 'GLOBAL_PASSWORD_LOCKED',
   GLOBAL_TOKEN_INVALID = 'GLOBAL_TOKEN_INVALID',
   GLOBAL_PHRASE_INVALID = 'GLOBAL_PHRASE_INVALID',
+  // Every service refuses an account that must change its password first (ADR-265).
+  PASSWORD_CHANGE_REQUIRED = 'PASSWORD_CHANGE_REQUIRED',
+  // file-service refuses a write for a deleted account (410, ADR-266).
+  ACCOUNT_DELETED = 'ACCOUNT_DELETED',
+  // workspace-service: a chain run that is not FAILED (any more) cannot be resumed.
+  RUN_NOT_RESUMABLE = 'RUN_NOT_RESUMABLE',
 }

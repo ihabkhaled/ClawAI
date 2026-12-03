@@ -5,6 +5,7 @@ import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
+import { CODE_LABELS_TRANSLATIONS } from './code-labels-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { deepResearchPt } from './deep-research/pt';
@@ -65,6 +66,7 @@ export const pt: TranslationDictionary = {
   threadTime: THREAD_TIME_TRANSLATIONS.pt,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.pt,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.pt,
+  codeLabels: CODE_LABELS_TRANSLATIONS.pt,
   threadReview: THREAD_REVIEW_TRANSLATIONS.pt,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.pt,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.pt,
@@ -1944,6 +1946,10 @@ export const pt: TranslationDictionary = {
     antivirusUnavailable: 'O verificador de vírus está reiniciando. Tente novamente em um minuto.',
     fileDeleted: 'Arquivo excluído',
     fileDeleteFailed: 'Falha ao excluir arquivo',
+    deleteConfirmTitle: 'Excluir este arquivo?',
+    deleteConfirmDesc: '“{name}” será excluído permanentemente. Não é possível desfazer.',
+    deleteArchiveConfirmDesc:
+      '“{name}” e todos os arquivos extraídos dele serão excluídos permanentemente. Não é possível desfazer.',
     uploadFailed: 'Falha ao enviar arquivo',
     loadFailed: 'Falha ao carregar arquivos.',
     loadingFiles: 'Carregando arquivos...',
@@ -2512,6 +2518,7 @@ export const pt: TranslationDictionary = {
     presenceBannedNow: 'Banidos agora',
     presenceActiveNow: 'Ativo agora',
     viewUserDetails: 'Ver detalhes',
+    userMoreActions: 'Mais ações para {username}',
     userDetailTitle: 'Detalhes do usuário',
     userDetailDescription: 'Informações da conta. Visíveis apenas para administradores.',
     detailName: 'Nome',
@@ -4177,7 +4184,7 @@ export const pt: TranslationDictionary = {
     closeSearch: 'Fechar pesquisa',
     navigation: 'Navegação principal',
     notifications: 'Notificações',
-    breadcrumb: 'Trilho de navegação',
+    breadcrumb: 'Trilha de navegação',
     languageSelector: 'Selecionar idioma',
     themeToggle: 'Alternar tema',
     userStatusOnline: 'Online',
@@ -4297,6 +4304,7 @@ export const pt: TranslationDictionary = {
       open_in_gmail: 'Abrir no Gmail',
       unread: 'Não lido',
       attachments: 'Anexos ({count})',
+      downloadFailed: 'Falha no download. Tente novamente.',
       download: 'Baixar {name}',
       htmlIframeTitle: 'Corpo do e-mail',
       toggleHtml: 'Alternar HTML',

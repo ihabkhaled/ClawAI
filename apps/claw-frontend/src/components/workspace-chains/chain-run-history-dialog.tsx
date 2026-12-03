@@ -3,9 +3,14 @@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { WORKSPACE_CHAIN_RUN_STATUS_VARIANT } from '@/constants/workspace-chain.constants';
+import {
+  WORKSPACE_CHAIN_RUN_STATUS_LABEL_KEYS,
+  WORKSPACE_CHAIN_RUN_STATUS_VARIANT,
+} from '@/constants/workspace-chain.constants';
 import { WorkspaceChainRunStatus } from '@/enums/workspace-chain-run-status.enum';
 import type { ChainRunHistoryDialogProps } from '@/types';
+import { codeLabel } from '@/utilities/code-label.utility';
+import { chainRunErrorText } from '@/utilities/workspace-chain.utility';
 
 export function ChainRunHistoryDialog({
   open,
@@ -43,7 +48,7 @@ export function ChainRunHistoryDialog({
                   }
                   className="text-xs"
                 >
-                  {run.status}
+                  {codeLabel(WORKSPACE_CHAIN_RUN_STATUS_LABEL_KEYS, run.status, t)}
                 </Badge>
                 {run.wasResumed ? (
                   <Badge variant="outline" className="text-xs">
@@ -64,7 +69,9 @@ export function ChainRunHistoryDialog({
                 </Button>
               ) : null}
             </div>
-            {run.error !== null ? <p className="text-destructive text-xs">{run.error}</p> : null}
+            {run.error !== null ? (
+              <p className="text-destructive text-xs">{chainRunErrorText(run.error, t)}</p>
+            ) : null}
             <p className="text-muted-foreground text-xs">
               {run.startedAt !== null
                 ? new Date(run.startedAt).toLocaleString()

@@ -1,3 +1,5 @@
+import { PRIVATE_KEY_HEADER_PATTERN } from '@claw/shared-utilities';
+
 export const THREAD_SNAPSHOT_SCHEMA_VERSION = 1;
 export const THREAD_SNAPSHOT_MAX_MESSAGES = 2_000;
 export const THREAD_SNAPSHOT_MAX_BYTES = 2 * 1024 * 1024;
@@ -22,7 +24,7 @@ export const THREAD_SNAPSHOT_ATTACHMENT_NOTE_RESERVE_BYTES = 512;
 export const THREAD_SNAPSHOT_SECRET_PATTERNS: readonly RegExp[] = [
   /\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password)\s*[:=]\s*[^\s,;]+/i,
   /\bBearer\s+[A-Za-z0-9._~+/=-]{12,}/i,
-  /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i,
+  PRIVATE_KEY_HEADER_PATTERN,
   /\bsk-(?:live|proj|ant)-[A-Za-z0-9_-]{12,}/i,
 ];
 

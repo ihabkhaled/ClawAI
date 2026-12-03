@@ -247,7 +247,21 @@ true }` the only pass, 422 a refusal, **503 and every other answer (an older fil
     upload out again (which restarts its idle clock), wins.
 19. **What this does not close.** The cap and the shorter time bound one account and cheap empty reservations. Many
     accounts that each send one chunk can still reserve the `diskBudgetBytes` budget for an hour (item 16, risk 4).
-    The sum over all users is still read without a lock.
+    The sum over all users is still read without a lock. (Narrowed on the same day by decisions 20 to 22.)
+20. **A Free account holds about one largest file.** Its open-upload cap is
+    `min(freeMaxOpenUploadBytesPerUser ?? the largest upload, the cap of item 17)`: with the defaults about 2 GiB
+    instead of 4 GiB. Priced plans and administrators keep item 17.
+21. **Part of the shared space is kept for priced plans.** A Free create is refused (503
+    `HIGHLIGHT_DISK_UNAVAILABLE`) once all open uploads would pass
+    `max(diskBudgetBytes x (freeUploadSharePercent ?? 50) / 100, the largest upload)`: 50 GiB of the 100 GiB default.
+    The floor means an empty volume takes any single upload a plan allows. This sum is taken under one advisory lock
+    (`highlight:upload-pool`, after the per-user lock), so many accounts at once cannot pass it. Both numbers are
+    optional policy keys written by no seeder; the admin editor has no field for them yet.
+22. **An upload still receiving 24 hours after it began is dropped.** One chunk an hour no longer holds space for
+    weeks. A code constant like the other expiry times; a day takes the largest file at 25 KB a second.
+23. **Still open.** About 25 Free accounts that keep uploading can fill the Free half, which blocks other Free users
+    (priced plans keep the other half) until the uploads expire. The check of item 16 (`diskBudgetBytes` for priced
+    creates) is still read without a lock.
 
 ## Secure upload review (what was a gap, what was already right)
 

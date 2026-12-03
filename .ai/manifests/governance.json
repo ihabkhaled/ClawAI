@@ -162,7 +162,7 @@
       "file": "rules/15-configuration-and-environment.md"
     },
     {
-      "bytes": 8346,
+      "bytes": 9522,
       "file": "rules/16-authentication-and-authorization.md"
     },
     {
@@ -326,7 +326,7 @@
       "file": "rules/56-model-reasoning-never-in-the-answer.md"
     },
     {
-      "bytes": 13927,
+      "bytes": 14283,
       "file": "rules/57-memory-and-context-pack-integrity.md"
     },
     {

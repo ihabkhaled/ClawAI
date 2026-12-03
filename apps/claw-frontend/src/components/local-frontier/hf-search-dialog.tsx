@@ -49,7 +49,7 @@ export function HfSearchDialog({ open, onOpenChange }: HfSearchDialogProps): Rea
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
             <Search
-              className="absolute left-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              className="text-muted-foreground absolute top-1/2 left-2 size-4 -translate-y-1/2"
               aria-hidden
             />
             <Input
@@ -66,7 +66,7 @@ export function HfSearchDialog({ open, onOpenChange }: HfSearchDialogProps): Rea
             <SelectContent>
               {HF_SORT_OPTIONS.map((opt) => (
                 <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {t(opt.labelKey)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -103,7 +103,7 @@ export function HfSearchDialog({ open, onOpenChange }: HfSearchDialogProps): Rea
         </div>
 
         {ctrl.importError ? (
-          <p className="rounded-sm bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          <p className="bg-destructive/10 text-destructive rounded-sm px-3 py-2 text-xs">
             {ctrl.importError.message}
           </p>
         ) : null}

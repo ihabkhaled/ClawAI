@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button';
-import { MODEL_CATEGORIES, MODEL_CATEGORY_LABELS } from '@/constants';
+import { MODEL_CATEGORIES, MODEL_CATEGORY_LABEL_KEYS } from '@/constants';
 import type { CatalogCategoryFilterProps } from '@/types';
+import { codeLabel } from '@/utilities/code-label.utility';
 
 export function CatalogCategoryFilter({
   selectedCategory,
@@ -23,7 +24,7 @@ export function CatalogCategoryFilter({
           size="sm"
           onClick={() => onSelect(cat)}
         >
-          {MODEL_CATEGORY_LABELS[cat] ?? cat}
+          {codeLabel(MODEL_CATEGORY_LABEL_KEYS, cat, t)}
         </Button>
       ))}
     </div>

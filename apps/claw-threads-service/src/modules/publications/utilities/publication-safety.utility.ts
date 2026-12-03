@@ -1,3 +1,5 @@
+import { findPrivateKeySpans } from '@claw/shared-utilities';
+
 import {
   PUBLICATION_CARD_CANDIDATE_PATTERN,
   PUBLICATION_EMAIL_PATTERN,
@@ -54,9 +56,18 @@ function maskCard(value: string): string {
   return `${digits.slice(0, 4)} •••• •••• ${digits.slice(-4)}`;
 }
 
+/** Private key blocks blanked, same length: no other finding or excerpt reads inside one. */
+function withoutPrivateKeys(text: string): string {
+  return blankRanges(
+    text,
+    findPrivateKeySpans(text).map(({ start, end }): [number, number] => [start, end]),
+  );
+}
+
 function collectFindings(markdown: string, urls: readonly string[]): PublicationSafetyFinding[] {
-  const full = foldDigits([markdown, ...urls].join('\n'));
-  const prose = foldDigits(stripNonProse(markdown));
+  const joined = foldDigits([markdown, ...urls].join('\n'));
+  const full = withoutPrivateKeys(joined);
+  const prose = withoutPrivateKeys(foldDigits(stripNonProse(markdown)));
   const findings: PublicationSafetyFinding[] = [];
   const add = (kind: PublicationSafetyFinding['kind'], excerpt: string): void => {
     findings.push({
@@ -67,6 +78,8 @@ function collectFindings(markdown: string, urls: readonly string[]): Publication
     });
   };
 
+  const key = findPrivateKeySpans(joined).at(0);
+  if (key) add('SECRET', excerptAround(full, key.start, key.end, '----…'));
   for (const pattern of PUBLICATION_SECRET_PATTERNS) {
     const match = pattern.exec(full);
     if (match) {

@@ -32,8 +32,8 @@ export function ArchiveTreeFolderRow({
         />
       )}
       <FolderIcon className="text-muted-foreground h-4 w-4 shrink-0" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate font-medium" title={node.key}>
-        {node.name}
+      <span className="truncate-fixed min-w-0 flex-1 font-medium" title={node.key}>
+        <bdi>{node.name}</bdi>
       </span>
       <span className="text-muted-foreground touch:text-xs shrink-0 text-[11px]">
         {t('files.archive.fileCount', { count: node.fileCount })}

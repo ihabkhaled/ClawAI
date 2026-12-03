@@ -24,6 +24,7 @@ export interface TokenSessionUser {
   email: string;
   role: string;
   status: string;
+  mustChangePassword: boolean;
   /** Admin ban columns (ADR-200); absent or null = not banned. */
   bannedAt?: Date | null;
   bannedUntil?: Date | null;

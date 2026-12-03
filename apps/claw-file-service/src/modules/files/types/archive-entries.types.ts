@@ -81,3 +81,9 @@ export type MergedArchiveEntries = {
   entries: ArchiveEntryView[];
   unlistedEntryCount: number;
 };
+
+/** One file already extracted from an archive: enough to not extract it twice. */
+export type ArchiveChildPath = {
+  id: string;
+  archivePath: string | null;
+};

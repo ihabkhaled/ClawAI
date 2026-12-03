@@ -662,3 +662,8 @@ A link in a provider answer (dall-e image, Grok clip, Veo clip) is downloaded on
 (`image-generation/utilities/provider-media-download.utility.ts`): pinned to a checked address, no redirect, 256 MB
 cap. `allowPrivate` is false, except a Veo link on the host of the connector's own base. Never download such a link
 with `httpGet`: it checks text only. Specs mock that module; its own spec runs real sockets with a fake resolver.
+
+## Forced password change (ADR-265)
+
+- A caller who still has to change their password gets 403 `PASSWORD_CHANGE_REQUIRED`. The global
+  exception filter keeps that code (`pickPasswordChangeRefusalCode`); do not drop it when editing the filter.

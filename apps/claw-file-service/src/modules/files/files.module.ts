@@ -14,6 +14,7 @@ import { ChunkedUploadManager } from './managers/chunked-upload.manager';
 import { FileRemovalManager } from './managers/file-removal.manager';
 import { FileRetentionSweeperManager } from './managers/file-retention-sweeper.manager';
 import { ZipExpansionManager } from './managers/zip-expansion.manager';
+import { ArchiveRecoveryManager } from './managers/archive-recovery.manager';
 import { TranscriptionManager } from './managers/transcription.manager';
 import { TranscriptionMeterManager } from './managers/transcription-meter.manager';
 import { TranscriptionCapabilityClient } from './clients/transcription-capability.client';
@@ -61,6 +62,8 @@ import { TranscriptionCostReportService } from './services/transcription-cost-re
     FileRemovalManager,
     FileRetentionSweeperManager,
     ZipExpansionManager,
+    // Takes up, at boot, the archives a restart left waiting.
+    ArchiveRecoveryManager,
     // B6b - audio transcription. The manager subscribes to
     // file.transcribe_requested in onModuleInit, which is what asserts the
     // queue before FileProcessingManager can publish into it.
@@ -96,6 +99,14 @@ import { TranscriptionCostReportService } from './services/transcription-cost-re
     TranscriptionPlatformCostRepository,
     TranscriptionCostReportService,
   ],
-  exports: [FilesService, FilesRepository, FileChunksRepository, FileSecurityManager],
+  exports: [
+    FilesService,
+    FilesRepository,
+    FileChunksRepository,
+    FileSecurityManager,
+    // Account deletion (ADR-266) removes files and half-finished uploads through these.
+    FileRemovalManager,
+    ChunkedUploadManager,
+  ],
 })
 export class FilesModule {}

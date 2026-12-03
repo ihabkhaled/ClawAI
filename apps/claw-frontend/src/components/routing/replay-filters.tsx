@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { REPLAY_LIMIT_OPTIONS, ROUTING_MODE_LABELS, ROUTING_MODE_OPTIONS } from '@/constants';
+import { REPLAY_LIMIT_OPTIONS, ROUTING_MODE_LABEL_KEYS, ROUTING_MODE_OPTIONS } from '@/constants';
 import type { ReplayFiltersFormProps } from '@/types';
 
 export function ReplayFiltersForm({
@@ -55,7 +55,7 @@ export function ReplayFiltersForm({
                 <SelectItem value="all">{t('audits.allActions')}</SelectItem>
                 {ROUTING_MODE_OPTIONS.map((mode) => (
                   <SelectItem key={mode} value={mode}>
-                    {ROUTING_MODE_LABELS[mode]}
+                    {t(ROUTING_MODE_LABEL_KEYS[mode])}
                   </SelectItem>
                 ))}
               </SelectContent>

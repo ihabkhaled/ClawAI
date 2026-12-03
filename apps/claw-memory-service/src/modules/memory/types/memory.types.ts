@@ -45,6 +45,27 @@ export interface UpdateMemoryData {
   pausedUntil?: Date | null;
 }
 
+/** The create fields that do not depend on the sensitivity verdict. */
+export type CreateMemoryBaseData = Omit<
+  CreateMemoryData,
+  'content' | 'sensitivity' | 'provenanceJson'
+>;
+
+/** What an edit writes for the guarded fields; an absent field is left as stored. */
+export interface GuardedMemoryEdit {
+  content?: string;
+  sensitivity?: MemorySensitivity;
+}
+
+/** The parts of a `message.completed` event extraction reads. */
+export interface CompletedTurn {
+  userId: string;
+  threadId: string;
+  messageId: string;
+  userContent: string;
+  assistantContent: string;
+}
+
 export interface MemoryFilters {
   userId: string;
   type?: MemoryType;

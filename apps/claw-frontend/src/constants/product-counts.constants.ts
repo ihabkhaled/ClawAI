@@ -63,7 +63,7 @@ export const PRODUCT_COUNTS = {
    * Routing modes as the product presents them.
    *
    * All of them, including `MANUAL_MODEL`. The chat composer renders one option
-   * per member via `ROUTING_MODE_LABELS`, so any smaller number describes a
+   * per member via `ROUTING_MODE_LABEL_KEYS`, so any smaller number describes a
    * product the visitor will not recognise when they sign up.
    */
   routingModes: Object.values(RoutingMode).length,

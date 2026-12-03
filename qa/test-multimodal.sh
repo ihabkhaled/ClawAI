@@ -132,7 +132,17 @@ create_user() {
   code="$(api POST /users "$ADMIN_TOKEN" "$(json_body --arg e "$NEW_EMAIL" --arg u "qamm${suffix}" \
     --arg p "$NEW_PASSWORD" '{email:$e,username:($u|.[0:32]),password:$p,firstName:"QA",lastName:"Multimodal",role:"USER"}')")"
   is_2xx "$code" && NEW_ID="$(resp '.id // .user.id // empty')"
-  [ -n "$NEW_ID" ] || echo "  create user $1 → HTTP $code $(head -c 200 "$TMP/resp")"
+  [ -n "$NEW_ID" ] || {
+    echo "  create user $1 → HTTP $code $(head -c 200 "$TMP/resp")"
+    return
+  }
+  # An admin-made account must change its password before anything else answers it (ADR-265).
+  local token next
+  token="$(login "$NEW_EMAIL" "$NEW_PASSWORD")"
+  next="$(random_password)"
+  code="$(api PATCH /users/me/password "${token:--}" "$(json_body --arg c "$NEW_PASSWORD" --arg n "$next" \
+    '{currentPassword:$c,newPassword:$n}')")"
+  if is_2xx "$code"; then NEW_PASSWORD="$next"; else echo "  change password $1 → HTTP $code"; fi
 }
 
 plan_id_for_slug() {

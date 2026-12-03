@@ -243,3 +243,8 @@ See root `CLAUDE.md`. Key points, plus the money/card rules above:
 by walking back from the end. The pattern it replaced (`/\/+$/`) retried a slash run from every start and cost the square of the
 run (200,000 slashes: 12 to 14 s, measured 2026-11-29). Same result, linear. Use it for every new base-URL trim; each service
 keeps its own copy (services do not share code outside the `@claw/shared-*` packages).
+
+## Forced password change (ADR-265)
+
+- A caller who still has to change their password gets 403 `PASSWORD_CHANGE_REQUIRED`. The global
+  exception filter keeps that code (`pickPasswordChangeRefusalCode`); do not drop it when editing the filter.

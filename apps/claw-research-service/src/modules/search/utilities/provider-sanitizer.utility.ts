@@ -1,3 +1,4 @@
+import { safeProviderValidationError } from '../../../common/utilities/stored-failure-text.utility';
 import type { SearchProvider } from '../../../generated/prisma';
 import type { SanitizedSearchProvider } from '../types/sanitized-search-provider.types';
 
@@ -5,6 +6,7 @@ export function sanitizeProvider(provider: SearchProvider): SanitizedSearchProvi
   const { encryptedSecret, secretVersion, ...rest } = provider;
   return {
     ...rest,
+    validationError: safeProviderValidationError(rest.validationError),
     hasSecret: encryptedSecret !== null,
     secretVersion,
   };

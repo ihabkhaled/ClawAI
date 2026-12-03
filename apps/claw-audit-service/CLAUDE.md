@@ -76,3 +76,8 @@ text. `LOGIN` / `LOGOUT` rows keep `details.client`. Never store event content i
 Only the listed detail keys are copied. A failed write is **rethrown** (retry, then dead letter), unlike the usage-read
 consumer: this trail must not be dropped. The event strings are duplicated in auth's `rbac-audit.constants.ts`.
 `user.role_changed` has no consumer.
+
+## Forced password change (ADR-265)
+
+- A caller who still has to change their password gets 403 `PASSWORD_CHANGE_REQUIRED`. The global
+  exception filter keeps that code (`pickPasswordChangeRefusalCode`); do not drop it when editing the filter.

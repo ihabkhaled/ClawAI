@@ -30,7 +30,10 @@ Notably lighter than other services:
 - `@claw/shared-types` -- `ServiceStatus`, `UserRole`
 - `@claw/shared-auth` -- `AuthGuard`, `SessionRevocationGuard`, `RolesGuard` on the status endpoint (2026-09-23)
 
-No Prisma, no RabbitMQ. Redis only through `SessionRevocationGuard` (fails open).
+- `ioredis` -- the open-incident record of the scanner alert (ADR-268)
+
+No Prisma, no RabbitMQ. Redis holds session revocation (`SessionRevocationGuard`, fails open) and the scanner alert's
+open incidents.
 
 ## API Endpoints
 
@@ -130,6 +133,22 @@ series). A status component whose every member is disabled and none measured is
 `ComponentState.DISABLED`: shown as "Disabled", no uptime figure, and ignored by
 the overall state like `unknown`. The scraper sidecars are seeded disabled, so
 that is their normal state until an admin enables one (ADR-121 addendum).
+
+## Scanner-down alert (ADR-268, 2026-12-03)
+
+`ScannerAlertService` reads the cached snapshot every 30 s and mails the operator (`CONTACT_EMAIL_TO`, existing
+`CONTACT_*` SMTP values) when a virus scanner stays down.
+
+| Row watched                   | Alerted as                                                  |
+| ----------------------------- | ----------------------------------------------------------- |
+| `clamav`                      | Upload virus scanner (file-service ClamAV)                  |
+| `highlight-clamav`            | Video upload scanner (Highlight Studio ClamAV)              |
+| `highlight-clamav-signatures` | Signatures older than 2 days (only while the scanner is up) |
+
+- Down for 10 minutes with at least half of the readings failing: one mail. Up for 10 minutes: one recovery mail.
+- Open incident: Redis `claw:health:scanner-alert:<row>`. A restart does not repeat the mail. Redis down: still sent.
+- Failed send: retried every 5 minutes, at most 24 times; log `scanner alert NOT mailed`.
+- No row means not measured, never down. Not alerted: health-service, the host or the source service being down.
 
 ## Timeout and Retry
 

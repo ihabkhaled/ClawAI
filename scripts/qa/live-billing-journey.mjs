@@ -46,6 +46,13 @@ const created = await call(admin, 'POST', '/users', {
 });
 check('QA user created by admin', created.status < 300, `status ${created.status}`);
 const userId = created.data?.id;
+// An admin-made account must change its password before anything else answers it (ADR-265).
+const nextPassword = `Qa-${randomBytes(12).toString('base64url')}9a!`;
+const changed = await call(await login(email, password), 'PATCH', '/users/me/password', {
+  currentPassword: password,
+  newPassword: nextPassword,
+});
+if (changed.status >= 300) throw new Error(`password change failed ${changed.status}`);
 
 const before = (await call(admin, 'GET', '/live/admin/policy')).data.active;
 const tight = structuredClone(before.config);
@@ -58,7 +65,7 @@ await wait(11_000);
 
 let sessionId = null;
 try {
-  const user = await login(email, password);
+  const user = await login(email, nextPassword);
   const usage0 = await call(user, 'GET', '/live/usage');
   check(
     'new free user sees 60 free seconds',

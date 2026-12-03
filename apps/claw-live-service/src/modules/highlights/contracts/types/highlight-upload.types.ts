@@ -8,3 +8,13 @@ export type HighlightUploadPolicyFacts = {
 export type HighlightOpenUploadPolicyFacts = {
   maxOpenUploadBytesPerUser?: number;
 };
+
+/**
+ * Optional policy settings that keep Free accounts from filling the shared upload space. Absent means
+ * the defaults: one largest file per Free account, half of `diskBudgetBytes` for Free creates. Like
+ * every added key, an older live-service refuses a version that names one.
+ */
+export type HighlightFreeUploadPolicyFacts = {
+  freeMaxOpenUploadBytesPerUser?: number;
+  freeUploadSharePercent?: number;
+};

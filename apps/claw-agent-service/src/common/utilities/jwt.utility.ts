@@ -6,7 +6,11 @@ import {
   MOBILE_JWT_ISSUER,
 } from '@claw/shared-constants';
 import { DeviceTokenClass } from '@claw/shared-types';
-import { DEVICE_JWT_AUDIENCE, DEVICE_JWT_ISSUER } from '../constants/auth.constants';
+import {
+  DEVICE_ACCESS_TOKEN_KEY_CONTEXT,
+  DEVICE_JWT_AUDIENCE,
+  DEVICE_JWT_ISSUER,
+} from '../constants/auth.constants';
 import type { AccessTokenClaims, SignedAccessToken } from '../types/jwt.types';
 
 /**
@@ -20,6 +24,14 @@ import type { AccessTokenClaims, SignedAccessToken } from '../types/jwt.types';
  */
 export function deriveMobileAccessKey(secret: string): string {
   return createHmac('sha256', secret).update(MOBILE_ACCESS_TOKEN_KEY_CONTEXT).digest('hex');
+}
+
+/**
+ * The same for a desktop device token (ADR-269). Signed with `JWT_SECRET` itself it was accepted
+ * by every signature-only guard as the full user, admin permission routes included.
+ */
+export function deriveDeviceAccessKey(secret: string): string {
+  return createHmac('sha256', secret).update(DEVICE_ACCESS_TOKEN_KEY_CONTEXT).digest('hex');
 }
 
 export function signAccessToken(
@@ -37,7 +49,7 @@ export function signAccessToken(
       orgId: claims.orgId ?? null,
       ...(mobile ? { cls: DeviceTokenClass.MOBILE } : {}),
     },
-    mobile ? deriveMobileAccessKey(secret) : secret,
+    mobile ? deriveMobileAccessKey(secret) : deriveDeviceAccessKey(secret),
     {
       algorithm: 'HS256',
       expiresIn: ttlSeconds,
@@ -88,6 +100,7 @@ export function verifyAccessToken(token: string, secret: string): AccessTokenCla
       deriveMobileAccessKey(secret),
       MOBILE_JWT_AUDIENCE,
       DeviceTokenClass.MOBILE,
-    ) ?? readPayload(token, secret, DEVICE_JWT_AUDIENCE, DeviceTokenClass.DEVICE)
+    ) ??
+    readPayload(token, deriveDeviceAccessKey(secret), DEVICE_JWT_AUDIENCE, DeviceTokenClass.DEVICE)
   );
 }

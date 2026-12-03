@@ -5,6 +5,7 @@ import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
+import { CODE_LABELS_TRANSLATIONS } from './code-labels-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { deepResearchEn } from './deep-research/en';
@@ -65,6 +66,7 @@ export const en: TranslationDictionary = {
   threadTime: THREAD_TIME_TRANSLATIONS.en,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.en,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.en,
+  codeLabels: CODE_LABELS_TRANSLATIONS.en,
   threadReview: THREAD_REVIEW_TRANSLATIONS.en,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.en,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.en,
@@ -1904,6 +1906,10 @@ export const en: TranslationDictionary = {
     antivirusUnavailable: 'The virus scanner is restarting. Please try again in a minute.',
     fileDeleted: 'File deleted',
     fileDeleteFailed: 'Failed to delete file',
+    deleteConfirmTitle: 'Delete this file?',
+    deleteConfirmDesc: '“{name}” will be permanently deleted. This cannot be undone.',
+    deleteArchiveConfirmDesc:
+      '“{name}” and all the files extracted from it will be permanently deleted. This cannot be undone.',
     uploadFailed: 'Failed to upload file',
     loadFailed: 'Failed to load files.',
     loadingFiles: 'Loading files...',
@@ -2458,6 +2464,7 @@ export const en: TranslationDictionary = {
     presenceBannedNow: 'Banned now',
     presenceActiveNow: 'Active now',
     viewUserDetails: 'View details',
+    userMoreActions: 'More actions for {username}',
     userDetailTitle: 'User details',
     userDetailDescription: 'Account information. Visible to administrators only.',
     detailName: 'Name',
@@ -4214,6 +4221,7 @@ export const en: TranslationDictionary = {
       open_in_gmail: 'Open in Gmail',
       unread: 'Unread',
       attachments: 'Attachments ({count})',
+      downloadFailed: 'Download failed. Try again.',
       download: 'Download {name}',
       htmlIframeTitle: 'Email body',
       toggleHtml: 'Toggle HTML',

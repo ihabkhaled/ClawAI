@@ -304,3 +304,13 @@ A plan with `ALLOW_COST_CLASSES` refuses every model when `isModelAllowedForUsag
   by an independent BigInt routine, all separators, hidden whole, wrong check digit, wrong length, glued character),
   the grouped case in `publication-safety-resolution.service.spec.ts`. A new country goes in
   `IBAN_LENGTH_BY_COUNTRY` only with its registry length. QA: `docs/qa-evidence/2026-11-29-threads-linear-text.md`.
+
+## A private key is hidden as a whole block (2026-12-03)
+
+- `REDACT` used to replace only the BEGIN line, so the key body was published; encrypted and PGP keys were not detected
+  at all. Never put a private key pattern back into `PUBLICATION_SECRET_PATTERNS`.
+- `findSensitiveSpans` and `collectFindings` use `findPrivateKeySpans` (`@claw/shared-utilities`). Findings blank every
+  block first, so no excerpt shows key material. A secret hit that overlaps an earlier hit is merged, never dropped.
+- Not covered: a block whose BEGIN line is already gone, and drafts approved before this are not scanned again on publish
+  (production held none on 2026-12-03).
+- Spec: `publication-private-key.publish-path.spec.ts`.

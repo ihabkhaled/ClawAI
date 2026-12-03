@@ -85,6 +85,10 @@ echoing a detected secret into an error payload is precisely the leak being
 prevented. The codes are also deliberately coarse; a code naming which detector
 fired would tell somebody how to evade it.
 
+Private key headers (PEM, encrypted, OpenSSH, PGP, DSA) use the shared
+`PRIVATE_KEY_HEADER_PATTERN` from `@claw/shared-utilities`, here, in the Thread
+snapshot, artifacts, the implementation handoff and the agent risk score.
+
 Every pattern is anchored and bounded, and
 `secret-patterns.constants.spec.ts` runs each one against adversarial inputs
 with a time bound. These regexes execute against attacker-supplied chat content,

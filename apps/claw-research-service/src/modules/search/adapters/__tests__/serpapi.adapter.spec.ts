@@ -3,6 +3,7 @@ import { type Mock, vi } from 'vitest';
 import { SearchProviderKind } from '../../../../common/enums/search-provider-kind.enum';
 import { SerpApiAdapter } from '../serpapi.adapter';
 import { runSearchAdapterContract } from './search-adapter-contract';
+import { jsonReply } from './support/provider-reply';
 
 global.fetch = vi.fn();
 
@@ -15,17 +16,15 @@ const context = {
   onNetworkCall,
 };
 
-const organic = (count: number, firstPosition = 1) => ({
-  ok: true,
-  json: async () => ({
+const organic = (count: number, firstPosition = 1) =>
+  jsonReply({
     organic_results: Array.from({ length: count }, (_, index) => ({
       position: firstPosition + index,
       title: `T${String(firstPosition + index)}`,
       link: `https://x.example/${String(firstPosition + index)}`,
       snippet: 's',
     })),
-  }),
-});
+  });
 
 /** The query string parameters of the first SerpApi request. */
 const sentParams = (): URLSearchParams => {
@@ -122,7 +121,7 @@ describe('SerpApiAdapter (Google through SerpApi, ADR-228)', () => {
   });
 
   it('a page past the end (no organic_results) is an empty answer, not an error', async () => {
-    (global.fetch as Mock).mockResolvedValue({ ok: true, json: async () => ({}) });
+    (global.fetch as Mock).mockResolvedValue(jsonReply({}));
 
     const response = await adapter.search({ query: 'q', maxResults: 10, start: 90 }, context);
 

@@ -7,6 +7,7 @@ import {
 import { SseConnectionHealth } from '@/enums';
 
 import { getAccessToken } from './api.utility';
+import { isPasswordChangeRefusal } from './password-change.utility';
 
 type SseCallbacks = {
   onMessage: (data: string) => void;
@@ -95,13 +96,21 @@ async function runWithReconnect(
   // a stall mid-run must resume from the last frame actually seen, not from
   // wherever the previous attempt started.
   const lastEventId: { current: string | undefined } = { current: undefined };
+  // Set when the server says the account must change its password: reconnecting would only repeat it.
+  const halt = { current: false };
   while (!controller.signal.aborted) {
     wasLive = false;
-    const completed = await readSseStream(url, controller.signal, trackedCallbacks, lastEventId);
+    const completed = await readSseStream(
+      url,
+      controller.signal,
+      trackedCallbacks,
+      lastEventId,
+      halt,
+    );
     if (wasLive && options.resetAttemptsAfterLive === true) {
       attempt = 0;
     }
-    if (!reconnect || controller.signal.aborted) {
+    if (!reconnect || controller.signal.aborted || halt.current) {
       return;
     }
     if (completed && callbacks.shouldReconnectAfterClose?.() === false) {
@@ -169,6 +178,7 @@ async function readSseStream(
   signal: AbortSignal,
   callbacks: SseCallbacks,
   lastEventId: { current: string | undefined },
+  halt: { current: boolean },
 ): Promise<boolean> {
   try {
     const token = getAccessToken();
@@ -188,6 +198,9 @@ async function readSseStream(
     });
 
     if (!response.ok) {
+      if (await answerRefusedStream(response, token, halt)) {
+        return false;
+      }
       callbacks.onError(new Error(`SSE connection failed: ${String(response.status)}`));
       return false;
     }
@@ -252,6 +265,27 @@ async function readSseStream(
     callbacks.onError(error);
     return false;
   }
+}
+
+/**
+ * A stream refused with PASSWORD_CHANGE_REQUIRED (ADR-265). True when there is nothing to report: a
+ * fresh token is ready for the next attempt, or the account must change its password and the stream
+ * stops. The portal is already on its way to the change page then.
+ */
+async function answerRefusedStream(
+  response: Response,
+  token: string | null,
+  halt: { current: boolean },
+): Promise<boolean> {
+  const body: unknown = response.status === 403 ? await response.json().catch(() => null) : null;
+  if (!(await isPasswordChangeRefusal(response.status, body))) {
+    return false;
+  }
+  // Loaded here so this utility does not import the session store at start-up (cycle).
+  const gate = await import('@/lib/password-change-gate');
+  const retryToken = await gate.answerPasswordChangeRefusal(token);
+  halt.current = gate.isPasswordChangePending();
+  return halt.current || retryToken !== null;
 }
 
 async function sleep(ms: number, signal: AbortSignal): Promise<void> {

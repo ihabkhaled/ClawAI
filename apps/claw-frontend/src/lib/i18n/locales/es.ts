@@ -5,6 +5,7 @@ import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
+import { CODE_LABELS_TRANSLATIONS } from './code-labels-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { deepResearchEs } from './deep-research/es';
@@ -65,6 +66,7 @@ export const es: TranslationDictionary = {
   threadTime: THREAD_TIME_TRANSLATIONS.es,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.es,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.es,
+  codeLabels: CODE_LABELS_TRANSLATIONS.es,
   threadReview: THREAD_REVIEW_TRANSLATIONS.es,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.es,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.es,
@@ -1952,6 +1954,11 @@ export const es: TranslationDictionary = {
       'El analizador de virus se está reiniciando. Inténtalo de nuevo en un minuto.',
     fileDeleted: 'Archivo eliminado',
     fileDeleteFailed: 'Error al eliminar el archivo',
+    deleteConfirmTitle: '¿Eliminar este archivo?',
+    deleteConfirmDesc:
+      '«{name}» se eliminará de forma permanente. Esta acción no se puede deshacer.',
+    deleteArchiveConfirmDesc:
+      '«{name}» y todos los archivos extraídos de él se eliminarán de forma permanente. Esta acción no se puede deshacer.',
     uploadFailed: 'Error al subir el archivo',
     loadFailed: 'Error al cargar los archivos.',
     loadingFiles: 'Cargando archivos...',
@@ -2520,6 +2527,7 @@ export const es: TranslationDictionary = {
     presenceBannedNow: 'Bloqueados ahora',
     presenceActiveNow: 'Activo ahora',
     viewUserDetails: 'Ver detalles',
+    userMoreActions: 'Más acciones para {username}',
     userDetailTitle: 'Detalles del usuario',
     userDetailDescription: 'Información de la cuenta. Visible solo para administradores.',
     detailName: 'Nombre',
@@ -4319,6 +4327,7 @@ export const es: TranslationDictionary = {
       open_in_gmail: 'Abrir en Gmail',
       unread: 'No leído',
       attachments: 'Adjuntos ({count})',
+      downloadFailed: 'La descarga falló. Inténtalo de nuevo.',
       download: 'Descargar {name}',
       htmlIframeTitle: 'Cuerpo del correo',
       toggleHtml: 'Alternar HTML',

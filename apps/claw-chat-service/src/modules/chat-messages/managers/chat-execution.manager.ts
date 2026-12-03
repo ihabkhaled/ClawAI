@@ -81,6 +81,7 @@ import {
   type ThreadSettings,
   type ToolLoopOutcome,
 } from '../types/execution.types';
+import type { UnbilledThinkingSpend } from '../types/unbilled-thinking.types';
 import {
   buildInternalGenerateOllamaMessages,
   buildInternalGenerateOpenAiMessages,
@@ -445,6 +446,8 @@ export class ChatExecutionManager implements OnModuleInit {
   private readonly holdsCoveringCachePremium = new WeakSet<PaygHold>();
   // Caller-taken holds already handed to a paid pass or given back (see `withCallerHold`).
   private readonly takenCallerHolds = new WeakSet<PaygHold>();
+  // Hidden thinking a failed stream had already reported, keyed by the error it ended with (ADR-267).
+  private readonly thinkingOfFailedStreams = new WeakMap<Error, UnbilledThinkingSpend>();
 
   private readonly logger = new Logger(ChatExecutionManager.name);
   private readonly modelExposure = new ModelExposureClient();
@@ -1582,6 +1585,7 @@ export class ChatExecutionManager implements OnModuleInit {
         hold,
         releaseReasonFor(streamContext.abortSignal),
       );
+      this.recordFailedStreamThinking(error, context.userId, ledgerContext);
       throw error;
     }
     // Universal token deduction for the streaming path. The buffered
@@ -2198,10 +2202,17 @@ export class ChatExecutionManager implements OnModuleInit {
     // response. A web tool asked for with no catalog is the same: the turn
     // continues with that search (ADR-227), it is not a failed model.
     if (this.isEmptyReply(result, toolCalls, requestedTools)) {
-      throw new BusinessException(
+      const empty = new BusinessException(
         `Provider ${base.provider} returned no content`,
         'STREAM_EMPTY_RESPONSE',
       );
+      this.thinkingOfFailedStreams.set(empty, {
+        provider: base.provider,
+        model: base.model,
+        inputTokens: result.inputTokens,
+        unreportedOutputTokens: result.unreportedOutputTokens,
+      });
+      throw empty;
     }
     const finishReason = result.cancelled ? 'cancelled' : (result.finishReason ?? 'stop');
     this.logUnfinishedStream(finishReason, base, result.content.length);
@@ -2226,6 +2237,9 @@ export class ChatExecutionManager implements OnModuleInit {
         ? {}
         : { cacheCreationPromptTokens: result.cacheCreationPromptTokens }),
       ...(result.reasoningTokens === undefined ? {} : { reasoningTokens: result.reasoningTokens }),
+      ...(result.unreportedOutputTokens === undefined
+        ? {}
+        : { unreportedOutputTokens: result.unreportedOutputTokens }),
       ...audioUsageOf(result),
       latencyMs: Date.now() - base.startMs,
       finishReason,
@@ -3958,9 +3972,48 @@ export class ChatExecutionManager implements OnModuleInit {
       outcome = await this.finalizePaygHold(hold, response);
     } finally {
       recorded = this.recordChokepointUsage(userId, response, settledHoldIds(hold, outcome));
+      this.recordUnbilledThinking(
+        userId,
+        response,
+        response.tokenContext ?? TokenLedgerContext.CHAT,
+      );
     }
     this.emitPaygClampedNotice(hold, threadId);
     return { settledCost: this.disclosableCostOf(hold, outcome), recorded };
+  }
+
+  /**
+   * Gemini's hidden thinking (ADR-267): the provider bills it, no user does. Written to its own
+   * record and nowhere else, so no hold, counter, price or invoice can read it. Native
+   * `generateContent` already reports thinking inside the completion, so it has none left to record.
+   */
+  private recordUnbilledThinking(
+    userId: string,
+    response: UnbilledThinkingSpend,
+    context: string,
+    answered = true,
+  ): void {
+    const thinkingTokens = response.unreportedOutputTokens ?? 0;
+    if (!userId || response.provider !== GEMINI_PROVIDER || thinkingTokens <= 0) {
+      return;
+    }
+    void this.accessControlService.recordUnbilledThinking({
+      userId,
+      provider: response.provider,
+      model: response.model,
+      thinkingTokens,
+      promptTokens: response.inputTokens ?? 0,
+      context,
+      answered,
+    });
+  }
+
+  /** A stream that failed after the provider reported its usage: thinking only, no answer. */
+  private recordFailedStreamThinking(error: unknown, userId: string, context: string): void {
+    const spent = error instanceof Error ? this.thinkingOfFailedStreams.get(error) : undefined;
+    if (spent !== undefined) {
+      this.recordUnbilledThinking(userId, spent, context, false);
+    }
   }
 
   // Unmetered (a local model, an administrator, metering off) never carries a
@@ -4513,6 +4566,10 @@ export class ChatExecutionManager implements OnModuleInit {
     hold: PaygHold,
     response: InternalGenerateReply,
   ): Promise<InternalGenerateResponse> {
+    // A platform-paid caller books its own provider cost, thinking included.
+    if (args.platformPaid !== true) {
+      this.recordUnbilledThinking(args.userId, response, args.surface);
+    }
     if (args.settlement === InternalGenerateSettlement.CALLER) {
       return this.heldForCaller(hold, response);
     }
@@ -4795,6 +4852,9 @@ export class ChatExecutionManager implements OnModuleInit {
         ? {}
         : { cacheCreationPromptTokens: folded.cacheCreationPromptTokens }),
       ...(folded.reasoningTokens === undefined ? {} : { reasoningTokens: folded.reasoningTokens }),
+      ...(folded.unreportedOutputTokens === undefined
+        ? {}
+        : { unreportedOutputTokens: folded.unreportedOutputTokens }),
       ...audioUsageOf(folded),
       latencyMs: Date.now() - startTime,
       finishReason: folded.finishReason,
@@ -7154,11 +7214,14 @@ export class ChatExecutionManager implements OnModuleInit {
       executionOptions,
     );
 
+    const hidden = unreportedOutputTokens(data);
+
     return {
       content: responseContent,
       provider,
       model,
       ...this.buildTokenUsageFields(usage),
+      ...(hidden === 0 ? {} : { unreportedOutputTokens: hidden }),
       latencyMs,
       finishReason: firstChoice.finish_reason,
       usedFallback,

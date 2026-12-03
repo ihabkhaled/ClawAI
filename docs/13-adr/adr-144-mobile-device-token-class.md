@@ -39,8 +39,9 @@ Twelve services verify a bearer with `JWT_SECRET` and check **only the signature
 same `JWT_SECRET`, so today it is accepted by chat-service, connector-service and others as the user
 (`email` and `role` undefined). A mobile token signed the same way would inherit that reach and the
 "narrow" class would be a fiction. The derived key makes a mobile token unreadable to every other service. The
-existing desktop device token is **not** changed here (rotating its key would sign every paired desktop out);
-it remains an open item below.
+existing desktop device token was **not** changed here; since
+[ADR-269](adr-269-agent-credentials-stay-in-agent-service-and-end-with-the-account.md) (2026-12-03) it has its own
+derived key too, and no desktop had to pair again.
 
 ## Default deny, and the proof
 
@@ -65,8 +66,8 @@ fails the test until classified. Removing the check in `DeviceAccessGuard` fails
    approval screen has no class selector; today the class is chosen by calling `pair/approve` directly.
 2. **Risk cap.** A phone may approve a command of any risk label. Capping it (for example, no CRITICAL from a
    phone) is a product call.
-3. **Desktop device tokens are accepted by services that do not check audience** (above). Fix is to move those
-   guards to `verifyUserAccessToken` or to derive the desktop key too; either has a rollout cost.
+3. ~~Desktop device tokens are accepted by services that do not check audience~~ — fixed 2026-12-03: the desktop
+   key is derived too ([ADR-269](adr-269-agent-credentials-stay-in-agent-service-and-end-with-the-account.md)).
 4. ~~`POST /internal/agent/terminal/seed-command` is `@Public()` with no service-token guard~~ — fixed
    2026-11-27: the controller requires `ServiceTokenGuard` at class level (rules/68, ADR-222).
 5. Refused-route attempts are logged (device id, class, no token) but not audited as events; a probing stolen
