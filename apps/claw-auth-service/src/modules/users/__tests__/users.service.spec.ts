@@ -891,7 +891,10 @@ describe('UsersService', () => {
     it('closes every OTHER login and publishes the ids, but keeps the device that changed it', async () => {
       repository.findById.mockResolvedValue(mockUser);
       repository.updateById.mockResolvedValue(mockUser);
-      vi.mocked(verifyPassword).mockResolvedValue(true);
+      // The current password matches the stored hash; the new one does not.
+      vi.mocked(verifyPassword).mockImplementation(async (_hash, password) =>
+        password.startsWith('Current'),
+      );
 
       await service.changePassword(
         'user-1',
@@ -921,6 +924,28 @@ describe('UsersService', () => {
       expect(repository.updateById).not.toHaveBeenCalled();
       expect(repository.revokeOtherSessionsReturningIds).not.toHaveBeenCalled();
       expect(revokeCache).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a forced change', true],
+      ['a normal change', false],
+    ])('refuses the same password again on %s', async (_name, mustChangePassword) => {
+      repository.findById.mockResolvedValue({ ...mockUser, mustChangePassword });
+      vi.mocked(verifyPassword).mockImplementation(
+        async (_hash, password) => password === 'CurrentPass1!',
+      );
+
+      await expect(
+        service.changePassword(
+          'user-1',
+          { currentPassword: 'CurrentPass1!', newPassword: 'CurrentPass1!' },
+          'session-in-use',
+        ),
+      ).rejects.toMatchObject({ code: 'SAME_PASSWORD_ERROR' });
+      // Compared against the stored hash by the hashing utility, not as strings.
+      expect(verifyPassword).toHaveBeenLastCalledWith(mockUser.passwordHash, 'CurrentPass1!');
+      expect(repository.updateById).not.toHaveBeenCalled();
+      expect(repository.revokeOtherSessionsReturningIds).not.toHaveBeenCalled();
     });
 
     it('throws when current password is wrong', async () => {

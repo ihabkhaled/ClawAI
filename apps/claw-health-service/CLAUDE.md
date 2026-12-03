@@ -77,3 +77,13 @@ row of its own, read from that service's `/health` body with no extra request:
 - A down sidecar is a DOWN row + `claw_service_up{service="crawl4ai"} 0`;
   research-service itself stays UP (`degraded`, HTTP 200).
 - Runbook: [`runbook-scraper-sidecar-down.md`](../../docs/11-runbooks/runbook-scraper-sidecar-down.md).
+
+## Dependency rows: the Highlight upload scanner via live-service (2026-12-03)
+
+- `highlight-clamav` and `highlight-clamav-signatures` <- live-service `services.highlightClamav` /
+  `services.highlightClamavSignatures`; one component, `highlight-antivirus` ("Video upload scanner (ClamAV)"). Old
+  signatures (over 2 days) are the second row down alone, so it reads Degraded.
+- The scanner is on a network only the highlight worker reaches. Never give this service or live-service a path to it:
+  the worker writes a database row that live-service reads (ADR-259 amendment).
+- No alert rules exist in this stack. Runbook: [`runbook-highlight-worker.md`](../../docs/11-runbooks/runbook-highlight-worker.md),
+  "Scanner health on the status page".

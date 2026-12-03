@@ -9,6 +9,8 @@ vi.mock('@/hooks/layout/use-breadcrumb', () => ({
   useBreadcrumb: () => mockCrumbs(),
 }));
 
+vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+
 vi.mock('next/link', () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => (
     <a href={href}>{children}</a>

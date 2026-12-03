@@ -1,9 +1,9 @@
-"use client";
+'use client';
 
-import * as React from "react";
+import * as React from 'react';
 
-import { TOAST_DEFAULT_DURATION_MS } from "@/constants/toast.constants";
-import { ToastVariant } from "@/enums/toast-variant.enum";
+import { TOAST_DEFAULT_DURATION_MS } from '@/constants/toast.constants';
+import { ToastVariant } from '@/enums/toast-variant.enum';
 
 const TOAST_LIMIT = 3;
 const TOAST_REMOVE_DELAY = 1_000_000;
@@ -20,6 +20,8 @@ interface ToastAction {
 interface ToastData {
   id: string;
   title?: string;
+  /** Translation key shown as the title when `title` is absent. */
+  titleKey?: string;
   description?: string;
   variant: ToastVariant;
   durationMs: number;
@@ -29,10 +31,10 @@ interface ToastData {
 }
 
 const actionTypes = {
-  ADD_TOAST: "ADD_TOAST",
-  UPDATE_TOAST: "UPDATE_TOAST",
-  DISMISS_TOAST: "DISMISS_TOAST",
-  REMOVE_TOAST: "REMOVE_TOAST",
+  ADD_TOAST: 'ADD_TOAST',
+  UPDATE_TOAST: 'UPDATE_TOAST',
+  DISMISS_TOAST: 'DISMISS_TOAST',
+  REMOVE_TOAST: 'REMOVE_TOAST',
 } as const;
 
 let count = 0;
@@ -46,19 +48,19 @@ type ActionType = typeof actionTypes;
 
 type Action =
   | {
-      type: ActionType["ADD_TOAST"];
+      type: ActionType['ADD_TOAST'];
       toast: ToastData;
     }
   | {
-      type: ActionType["UPDATE_TOAST"];
+      type: ActionType['UPDATE_TOAST'];
       toast: Partial<ToastData>;
     }
   | {
-      type: ActionType["DISMISS_TOAST"];
+      type: ActionType['DISMISS_TOAST'];
       toastId?: string;
     }
   | {
-      type: ActionType["REMOVE_TOAST"];
+      type: ActionType['REMOVE_TOAST'];
       toastId?: string;
     };
 
@@ -75,7 +77,7 @@ const addToRemoveQueue = (toastId: string): void => {
 
   const timeout = setTimeout(() => {
     toastTimeouts.delete(toastId);
-    dispatch({ type: "REMOVE_TOAST", toastId });
+    dispatch({ type: 'REMOVE_TOAST', toastId });
   }, TOAST_REMOVE_DELAY);
 
   toastTimeouts.set(toastId, timeout);
@@ -83,21 +85,19 @@ const addToRemoveQueue = (toastId: string): void => {
 
 export const reducer = (state: State, action: Action): State => {
   switch (action.type) {
-    case "ADD_TOAST":
+    case 'ADD_TOAST':
       return {
         ...state,
         toasts: [action.toast, ...state.toasts].slice(0, TOAST_LIMIT),
       };
 
-    case "UPDATE_TOAST":
+    case 'UPDATE_TOAST':
       return {
         ...state,
-        toasts: state.toasts.map((t) =>
-          t.id === action.toast.id ? { ...t, ...action.toast } : t,
-        ),
+        toasts: state.toasts.map((t) => (t.id === action.toast.id ? { ...t, ...action.toast } : t)),
       };
 
-    case "DISMISS_TOAST": {
+    case 'DISMISS_TOAST': {
       const { toastId } = action;
 
       if (toastId) {
@@ -111,14 +111,12 @@ export const reducer = (state: State, action: Action): State => {
       return {
         ...state,
         toasts: state.toasts.map((t) =>
-          t.id === toastId || toastId === undefined
-            ? { ...t, open: false }
-            : t,
+          t.id === toastId || toastId === undefined ? { ...t, open: false } : t,
         ),
       };
     }
 
-    case "REMOVE_TOAST":
+    case 'REMOVE_TOAST':
       if (action.toastId === undefined) {
         return { ...state, toasts: [] };
       }
@@ -142,6 +140,7 @@ function dispatch(action: Action): void {
 
 interface ToastInput {
   title?: string;
+  titleKey?: string;
   description?: string;
   variant?: ToastVariant;
   /**
@@ -169,18 +168,19 @@ function toast(input: ToastInput): {
   const durationMs = input.durationMs ?? TOAST_DEFAULT_DURATION_MS[variant];
 
   const update = (props: Partial<ToastData>): void => {
-    dispatch({ type: "UPDATE_TOAST", toast: { ...props, id } });
+    dispatch({ type: 'UPDATE_TOAST', toast: { ...props, id } });
   };
 
   const dismiss = (): void => {
-    dispatch({ type: "DISMISS_TOAST", toastId: id });
+    dispatch({ type: 'DISMISS_TOAST', toastId: id });
   };
 
   dispatch({
-    type: "ADD_TOAST",
+    type: 'ADD_TOAST',
     toast: {
       id,
       title: input.title,
+      titleKey: input.titleKey,
       description: input.description,
       variant,
       durationMs,
@@ -217,7 +217,7 @@ function useToast(): State & {
     ...state,
     toast,
     dismiss: (toastId?: string): void => {
-      dispatch({ type: "DISMISS_TOAST", toastId });
+      dispatch({ type: 'DISMISS_TOAST', toastId });
     },
   };
 }

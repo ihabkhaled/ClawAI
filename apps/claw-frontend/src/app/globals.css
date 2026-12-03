@@ -1448,13 +1448,23 @@
     white-space: pre;
   }
 
+  /* Wraps by the room the panel has, not the viewport: the section navigation takes part of it, and a
+   * two-column grid from 48rem gave the buttons their full width and left the copy 0px at 768. */
   .editorial-comparison__cta {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
     gap: 1.5rem;
     background-color: var(--editorial-ink);
     color: var(--editorial-paper);
     padding: clamp(1.75rem, 4vw, 2.5rem);
+  }
+
+  /* The buttons sit beside the copy only while it keeps 18rem; otherwise they drop below it. */
+  .editorial-comparison__cta > :not(.editorial-comparison__cta-actions) {
+    flex: 1 1 18rem;
+    min-width: 0;
   }
 
   .editorial-comparison__cta-copy {
@@ -1549,11 +1559,6 @@
 
     .editorial-comparison__cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .editorial-comparison__cta {
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
     }
   }
 

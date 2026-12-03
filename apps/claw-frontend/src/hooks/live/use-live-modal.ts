@@ -138,7 +138,7 @@ export function useLiveModal(input: LiveCreateSessionInput): UseLiveModalResult 
     session,
     isSummary,
     clockOrigin: isSummary ? (session?.mediaStartAt ?? null) : null,
-    statusPresentation: liveStatusPresentation(status, session),
+    statusPresentation: liveStatusPresentation(status, session, feed.failureCode),
     sessionError: error,
     isCreating,
     isPlayerOnly,

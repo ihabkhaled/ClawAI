@@ -242,6 +242,16 @@ Full reasoning:
     viewer in a new tab" line with **Open in new tab** (`openBlobInNewTab`, a
     top-level navigation no fetch directive governs) beside **Download** —
     the same path chat attachments already use.
+    **No `blob:` URL keeps a third party's document type.** A top-level
+    navigation to our own blob renders it on our origin, so every object URL of
+    bytes the app did not compose is made from `toSafePreviewBlob` (raster
+    images, PDF, audio and video keep their type; text-like becomes
+    `text/plain;charset=utf-8`; SVG, XHTML and the rest become
+    `application/octet-stream`),
+    whatever the sink: `window.open`, an `href`, an `<img>` the user can open
+    in a tab, or a player. Download names still come from the real type.
+    `lib/security/__tests__/blob-url-sinks.test.tsx` fails a new
+    `createObjectURL` that skips it.
 
 18. **An attachment sent with no words is a request, and the model is told so.**
     A voice note sent with "." as its text got _"Is there something I can help

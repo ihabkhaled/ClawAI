@@ -25,16 +25,16 @@ the fixture by hand (see `buildRar4`/`buildRar5` in
 
 ## 2. The edits (all in the same commit)
 
-| File                                                                                    | What                                                                                                 |
-| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `src/common/enums/archive-format.enum.ts`                                               | New value = the 7-Zip `-t` type name.                                                                |
-| `constants/archive-formats.constants.ts` → `ARCHIVE_SIGNATURES`                         | Magic bytes + offset. Longer, more specific signatures first.                                        |
-| `ARCHIVE_MIME_ACCEPTED_FORMATS`                                                         | Every MIME label → the formats its bytes may be.                                                     |
-| `CANONICAL_ARCHIVE_MIME_BY_FORMAT`, `DETECTED_MIME_TO_ARCHIVE_FORMAT`                   | What an octet-stream upload is re-labelled to, and what `file-type` calls it.                        |
-| `ARCHIVE_FILE_EXTENSIONS`, `zip-expansion.constants.ts` `EXTENSION_TO_MIME`             | So a nested one at the depth limit is skipped by name, and a child gets the right MIME.              |
-| `STREAM_CODEC_FORMATS` + `STREAM_SUFFIX_RULES`                                          | Only if it is a single compressed stream (no entry table), like gz/bz2/xz.                           |
-| `modules/files/types/files.types.ts` → `ALLOWED_MIME_TYPES`                             | The upload DTO allowlist. `archive-format.utility.spec.ts` fails if it disagrees with the map above. |
-| chat-service `constants/file-delivery.constants.ts` → `EXTRACTABLE_DOCUMENT_MIME_EXACT` | Otherwise chat-service records the archive as OMITTED_UNSUPPORTED and never delivers its manifest.   |
+| File                                                                                    | What                                                                                                                               |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `src/common/enums/archive-format.enum.ts`                                               | New value = the 7-Zip `-t` type name.                                                                                              |
+| `constants/archive-formats.constants.ts` → `ARCHIVE_SIGNATURES`                         | Magic bytes + offset. Longer, more specific signatures first.                                                                      |
+| `ARCHIVE_MIME_ACCEPTED_FORMATS`                                                         | Every MIME label → the formats its bytes may be.                                                                                   |
+| `CANONICAL_ARCHIVE_MIME_BY_FORMAT`, `DETECTED_MIME_TO_ARCHIVE_FORMAT`                   | What an octet-stream upload is re-labelled to, and what `file-type` calls it.                                                      |
+| `ARCHIVE_FILE_EXTENSIONS`, `zip-expansion.constants.ts` `EXTENSION_TO_MIME`             | So a nested one at the depth limit is skipped by name, and a child gets the right MIME.                                            |
+| `STREAM_CODEC_FORMATS` + `STREAM_SUFFIX_RULES`                                          | Only if it is a single compressed stream (no entry table), like gz/bz2/xz.                                                         |
+| `modules/files/types/files.types.ts` → `ALLOWED_MIME_TYPES`                             | The upload allowlist (`FilesService.validateMimeType`). `archive-format.utility.spec.ts` fails if it disagrees with the map above. |
+| chat-service `constants/file-delivery.constants.ts` → `EXTRACTABLE_DOCUMENT_MIME_EXACT` | Otherwise chat-service records the archive as OMITTED_UNSUPPORTED and never delivers its manifest.                                 |
 
 If 7-Zip's `l -slt` prints a key the listing parser does not know and it
 matters (a new link or device marker), add it to `LISTING_KEY` and

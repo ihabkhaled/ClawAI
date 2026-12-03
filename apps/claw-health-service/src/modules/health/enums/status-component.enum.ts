@@ -12,6 +12,8 @@ export enum StatusComponent {
   FILES = 'files',
   /** ClamAV. Its own row: when it is down, every upload is refused (fail closed). */
   ANTIVIRUS = 'antivirus',
+  /** The isolated scanner of uploaded and downloaded videos (ADR-259); Degraded when its signatures are old. */
+  HIGHLIGHT_ANTIVIRUS = 'highlight-antivirus',
   IMAGES = 'images',
   RESEARCH = 'research',
   /** The scraping sidecars (ADR-121). Opt-in: disabled until an admin enables one. */

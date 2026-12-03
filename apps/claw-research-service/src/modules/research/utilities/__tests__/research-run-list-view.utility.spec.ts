@@ -89,6 +89,28 @@ describe('toRunListView', () => {
     expect((view.bundle as { mode: string }).mode).toBe('detailed');
   });
 
+  it('drops the extracted structured data from every item, cut snippet or not', () => {
+    const run = {
+      ...runOf(1, 100),
+      bundle: {
+        items: [
+          { ...itemOf(0, 100), structured: { headings: ['a'] } },
+          { ...itemOf(1, FULL_SNIPPET_CHARS), structured: { tables: [] } },
+        ],
+      },
+    };
+    const before = JSON.stringify(run);
+
+    const [fits, cut] = itemsOf(toRunListView(run));
+
+    expect(fits).not.toHaveProperty('structured');
+    expect(fits).not.toHaveProperty('snippetTruncated');
+    expect(fits).toEqual(itemOf(0, 100));
+    expect(cut).not.toHaveProperty('structured');
+    expect(cut?.['snippetTruncated']).toBe(true);
+    expect(JSON.stringify(run)).toBe(before);
+  });
+
   it('does not flag or touch a snippet that already fits', () => {
     const run = runOf(1, 100, 2);
     const view = toRunListView(run);

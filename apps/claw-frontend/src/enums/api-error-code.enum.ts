@@ -59,6 +59,8 @@ export enum ApiErrorCode {
   CANNOT_BAN_SELF = 'CANNOT_BAN_SELF',
   USER_NOT_BANNED = 'USER_NOT_BANNED',
   CANNOT_SET_OWN_PASSWORD = 'CANNOT_SET_OWN_PASSWORD',
+  INVALID_CURRENT_PASSWORD = 'INVALID_CURRENT_PASSWORD',
+  SAME_PASSWORD_ERROR = 'SAME_PASSWORD_ERROR',
   // Sign-up refusals (auth-service POST /auth/register). DUPLICATE_ENTITY for a
   // taken address is the one enumeration surface ADR-096 deliberately keeps.
   // VALIDATION_FAILED carries a per-field `errors` map of RegisterValidationIssue

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { HighlightErrorCode } from '@claw/shared-types';
+import { Logger } from '@nestjs/common';
 
 import { LiveRole } from '../../../../common/enums/live-role.enum';
 import { HighlightUploadStatus } from '../../../../generated/prisma';
@@ -285,6 +286,61 @@ describe('a refusal and an infection', () => {
     await expect(
       import('node:fs/promises').then((fs) => fs.stat(join(root, 'uploads', id, 'source.bin'))),
     ).resolves.toBeTruthy();
+  });
+});
+
+describe('one log line for how a check ended', () => {
+  let lines: string[];
+
+  const keep = (message: unknown): void => {
+    const line = String(message);
+    // Only the loop's outcome lines: the scanner client has its own warning with a category.
+    if (line.startsWith('upload check ')) lines.push(line);
+  };
+
+  beforeEach(() => {
+    lines = [];
+    vi.spyOn(Logger.prototype, 'log').mockImplementation(keep);
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(keep);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('a pass: the upload id and the outcome, nothing about the file', async () => {
+    const id = await queued();
+    await loop().tick();
+    expect(lines).toEqual([`upload check ${id}: passed`]);
+  });
+
+  it('a refusal: the upload id and the code, never the signature', async () => {
+    const id = await queued();
+    await writeFile(join(root, 'uploads', id, 'source.bin'), Buffer.alloc(1_000_000, 'z'));
+    await loop().tick();
+    expect(lines).toEqual([
+      `upload check ${id}: refused (${HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED})`,
+    ]);
+  });
+
+  it('a scanner that stayed away: one line when it is refused, none while it is only retried', async () => {
+    await clamd.close();
+    const id = await queued();
+    const instance = loop();
+    await instance.tick();
+    expect(lines).toEqual([]);
+    const stored = row(id);
+    if (stored) stored.checkAttempts = HIGHLIGHT_UPLOAD_CHECK_MAX_ATTEMPTS;
+    due(id);
+    await instance.tick();
+    expect(lines).toEqual([
+      `upload check ${id}: refused (${HighlightErrorCode.HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE})`,
+    ]);
+  });
+
+  it('a write the fence refused is not reported as an outcome', async () => {
+    await queued();
+    vi.spyOn(checks, 'pass').mockResolvedValue(false);
+    await loop().tick();
+    expect(lines).toEqual([]);
   });
 });
 

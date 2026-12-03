@@ -37,7 +37,7 @@ export function useLiveHeartbeat({
           description: t(FEATURE_DENIAL_REASON_KEYS[result.accessReason]),
         });
       }
-      statusRef.current(result.statusCode);
+      statusRef.current(result.statusCode, result.failureCode);
       usageRef.current(result.usage);
     },
     onError: (error: Error) => console.warn('Live heartbeat failed', error.message),

@@ -514,6 +514,7 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     youtubeDownloadScopeHint:
       'تجريبي. لا توثّق Google هذا الإذن، ولا شيء في ClawAI يستخدمه حتى الآن. عند التفعيل يرى المستخدمون إذنًا إضافيًا اختياريًا واحدًا في شاشة Google، وقد تسأل مراجعة Google لتطبيقك عن سبب طلبه. معطّل افتراضيًا.',
     maxUploadMib: 'أكبر ملف فيديو مرفوع (ميبيبايت)',
+    maxOpenUploadMibPerUser: 'إجمالي الملفات قيد الرفع لكل مستخدم (ميبيبايت)',
     deniedPlatforms: 'المنصات المحظورة',
     deniedPlatformsHint: 'أسماء المنصات مفصولة بفواصل.',
     plansTitle: 'الخطط',
@@ -642,6 +643,8 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     dailyProbeLimit: 'تحققت من عدد كبير جدًا من روابط الفيديو اليوم. حاول مرة أخرى غدًا.',
     fileSourceDisabled: 'البدء من ملف مرفوع متوقف الآن. استخدم رابط فيديو.',
     dailyUploadLimit: 'رفعت فيديوهات كثيرة اليوم. حاول غدًا.',
+    uploadSpaceLimit:
+      'مقاطع الفيديو التي ما زالت تُرفع أو تنتظر مهمة تستهلك كل مساحة الرفع في حسابك. انتظر حتى تبدأ مهامك الحالية، أو اختر ملفًا أصغر.',
     uploadFailed: 'تعذّر إرسال الملف. حاول مرة أخرى.',
     sourceScanLimit:
       'هذا الفيديو أكبر من أن يفحصه فحص السلامة. جرّب نسخة أقصر أو بجودة أقل، أو ارفع الملف بدلًا من ذلك.',

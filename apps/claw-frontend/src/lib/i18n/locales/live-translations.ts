@@ -229,6 +229,17 @@ export const LIVE_TRANSLATIONS: Record<Locale, LiveLocaleTranslation> = {
       endedDescription: 'The source finished. A final summary covers what was analyzed.',
       completedTitle: 'Completed',
       completedDescription: 'This session is finished and saved in your history.',
+      failedTitle: 'Analysis failed',
+      failedDescription: 'The analysis stopped because of an error. Try again later.',
+      failedTooLargeDescription:
+        'This recording is too large to analyze. Try a shorter or lower-quality video.',
+      failedRejectedDescription:
+        'This media did not pass our safety check, so it was not analyzed.',
+      failedUnusableDescription: 'The server could not read audio or video from this source.',
+      failedScanUnavailableDescription:
+        'Our safety check is not available right now, so nothing was analyzed. Try again later.',
+      failedSourceDescription:
+        'The source could not be loaded. Check that the link still plays, then try again.',
     },
     highlight: {
       decision: 'Decision',
@@ -575,6 +586,14 @@ export const LIVE_TRANSLATIONS: Record<Locale, LiveLocaleTranslation> = {
       endedDescription: 'انتهى المصدر. يغطي ملخص نهائي ما تم تحليله.',
       completedTitle: 'اكتملت',
       completedDescription: 'انتهت هذه الجلسة وحُفظت في سجلك.',
+      failedTitle: 'فشل التحليل',
+      failedDescription: 'توقف التحليل بسبب خطأ. حاول مرة أخرى لاحقًا.',
+      failedTooLargeDescription: 'هذا التسجيل أكبر من أن يُحلَّل. جرّب فيديو أقصر أو بجودة أقل.',
+      failedRejectedDescription: 'لم تجتز هذه الوسائط فحص الأمان، لذلك لم تُحلَّل.',
+      failedUnusableDescription: 'تعذّر على الخادم قراءة الصوت أو الفيديو من هذا المصدر.',
+      failedScanUnavailableDescription:
+        'فحص الأمان غير متاح حاليًا، لذلك لم يُحلَّل شيء. حاول مرة أخرى لاحقًا.',
+      failedSourceDescription: 'تعذّر تحميل المصدر. تأكد أن الرابط لا يزال يعمل ثم حاول مرة أخرى.',
     },
     highlight: {
       decision: 'قرار',
@@ -937,6 +956,18 @@ export const LIVE_TRANSLATIONS: Record<Locale, LiveLocaleTranslation> = {
         'Die Quelle ist zu Ende. Eine Abschlusszusammenfassung deckt das Analysierte ab.',
       completedTitle: 'Abgeschlossen',
       completedDescription: 'Diese Sitzung ist beendet und in deinem Verlauf gespeichert.',
+      failedTitle: 'Analyse fehlgeschlagen',
+      failedDescription:
+        'Die Analyse wurde wegen eines Fehlers abgebrochen. Versuche es später erneut.',
+      failedTooLargeDescription:
+        'Diese Aufzeichnung ist zu groß für die Analyse. Versuche ein kürzeres Video oder eine niedrigere Qualität.',
+      failedRejectedDescription:
+        'Diese Datei hat unsere Sicherheitsprüfung nicht bestanden und wurde deshalb nicht analysiert.',
+      failedUnusableDescription: 'Der Server konnte aus dieser Quelle weder Ton noch Video lesen.',
+      failedScanUnavailableDescription:
+        'Unsere Sicherheitsprüfung ist gerade nicht verfügbar, daher wurde nichts analysiert. Versuche es später erneut.',
+      failedSourceDescription:
+        'Die Quelle konnte nicht geladen werden. Prüfe, ob der Link noch abspielbar ist, und versuche es erneut.',
     },
     highlight: {
       decision: 'Entscheidung',
@@ -1298,6 +1329,17 @@ export const LIVE_TRANSLATIONS: Record<Locale, LiveLocaleTranslation> = {
       endedDescription: 'La fuente terminó. Un resumen final recoge lo que se analizó.',
       completedTitle: 'Completada',
       completedDescription: 'Esta sesión terminó y se guardó en tu historial.',
+      failedTitle: 'El análisis falló',
+      failedDescription: 'El análisis se detuvo por un error. Inténtalo de nuevo más tarde.',
+      failedTooLargeDescription:
+        'Esta grabación es demasiado grande para analizarla. Prueba con un video más corto o de menor calidad.',
+      failedRejectedDescription:
+        'Este contenido no superó nuestra comprobación de seguridad, así que no se analizó.',
+      failedUnusableDescription: 'El servidor no pudo leer audio ni video de esta fuente.',
+      failedScanUnavailableDescription:
+        'Nuestra comprobación de seguridad no está disponible ahora, así que no se analizó nada. Inténtalo más tarde.',
+      failedSourceDescription:
+        'No se pudo cargar la fuente. Comprueba que el enlace aún se reproduzca e inténtalo de nuevo.',
     },
     highlight: {
       decision: 'Decisión',
@@ -1656,6 +1698,16 @@ export const LIVE_TRANSLATIONS: Record<Locale, LiveLocaleTranslation> = {
       endedDescription: 'منبع تمام شد. یک خلاصه نهایی آنچه را تحلیل شده پوشش می‌دهد.',
       completedTitle: 'کامل شد',
       completedDescription: 'این نشست تمام شد و در تاریخچه شما ذخیره شد.',
+      failedTitle: 'تحلیل ناموفق بود',
+      failedDescription: 'تحلیل به‌دلیل یک خطا متوقف شد. بعداً دوباره امتحان کنید.',
+      failedTooLargeDescription:
+        'این ضبط برای تحلیل بیش از حد بزرگ است. ویدیویی کوتاه‌تر یا با کیفیت پایین‌تر امتحان کنید.',
+      failedRejectedDescription: 'این رسانه از بررسی ایمنی ما عبور نکرد، بنابراین تحلیل نشد.',
+      failedUnusableDescription: 'سرور نتوانست صدا یا تصویر را از این منبع بخواند.',
+      failedScanUnavailableDescription:
+        'بررسی ایمنی ما اکنون در دسترس نیست، بنابراین چیزی تحلیل نشد. بعداً دوباره امتحان کنید.',
+      failedSourceDescription:
+        'منبع بارگیری نشد. بررسی کنید که پیوند هنوز پخش می‌شود و دوباره امتحان کنید.',
     },
     highlight: {
       decision: 'تصمیم',
@@ -2018,6 +2070,17 @@ export const LIVE_TRANSLATIONS: Record<Locale, LiveLocaleTranslation> = {
       endedDescription: 'La source est terminée. Un résumé final couvre ce qui a été analysé.',
       completedTitle: 'Terminée',
       completedDescription: 'Cette session est terminée et enregistrée dans votre historique.',
+      failedTitle: 'Échec de l’analyse',
+      failedDescription: 'L’analyse s’est arrêtée à cause d’une erreur. Réessayez plus tard.',
+      failedTooLargeDescription:
+        'Cet enregistrement est trop volumineux pour être analysé. Essayez une vidéo plus courte ou de moindre qualité.',
+      failedRejectedDescription:
+        'Ce média n’a pas passé notre contrôle de sécurité et n’a donc pas été analysé.',
+      failedUnusableDescription: 'Le serveur n’a pu lire ni son ni vidéo depuis cette source.',
+      failedScanUnavailableDescription:
+        'Notre contrôle de sécurité est indisponible pour le moment, rien n’a donc été analysé. Réessayez plus tard.',
+      failedSourceDescription:
+        'La source n’a pas pu être chargée. Vérifiez que le lien se lit encore, puis réessayez.',
     },
     highlight: {
       decision: 'Décision',
@@ -2365,6 +2428,16 @@ export const LIVE_TRANSLATIONS: Record<Locale, LiveLocaleTranslation> = {
       endedDescription: 'स्रोत ख़त्म हो गया। एक अंतिम सारांश विश्लेषित हिस्से को समेटता है।',
       completedTitle: 'पूरा हुआ',
       completedDescription: 'यह सत्र पूरा हो गया और आपके इतिहास में सहेजा गया है।',
+      failedTitle: 'विश्लेषण विफल रहा',
+      failedDescription: 'एक त्रुटि के कारण विश्लेषण रुक गया। बाद में फिर कोशिश करें।',
+      failedTooLargeDescription:
+        'यह रिकॉर्डिंग विश्लेषण के लिए बहुत बड़ी है। छोटा या कम गुणवत्ता वाला वीडियो आज़माएँ।',
+      failedRejectedDescription:
+        'यह मीडिया हमारी सुरक्षा जाँच में पास नहीं हुआ, इसलिए इसका विश्लेषण नहीं किया गया।',
+      failedUnusableDescription: 'सर्वर इस स्रोत से ऑडियो या वीडियो नहीं पढ़ सका।',
+      failedScanUnavailableDescription:
+        'हमारी सुरक्षा जाँच अभी उपलब्ध नहीं है, इसलिए कुछ भी विश्लेषित नहीं हुआ। बाद में फिर कोशिश करें।',
+      failedSourceDescription: 'स्रोत लोड नहीं हो सका। जाँचें कि लिंक अब भी चलता है, फिर दोबारा कोशिश करें।',
     },
     highlight: {
       decision: 'निर्णय',
@@ -2723,6 +2796,18 @@ export const LIVE_TRANSLATIONS: Record<Locale, LiveLocaleTranslation> = {
       endedDescription: 'La fonte è finita. Un riassunto finale copre quanto è stato analizzato.',
       completedTitle: 'Completata',
       completedDescription: 'Questa sessione è finita ed è salvata nella tua cronologia.',
+      failedTitle: 'Analisi non riuscita',
+      failedDescription: 'L’analisi si è interrotta per un errore. Riprova più tardi.',
+      failedTooLargeDescription:
+        'Questa registrazione è troppo grande per essere analizzata. Prova un video più breve o di qualità inferiore.',
+      failedRejectedDescription:
+        'Questo contenuto non ha superato il nostro controllo di sicurezza, quindi non è stato analizzato.',
+      failedUnusableDescription:
+        'Il server non è riuscito a leggere audio o video da questa fonte.',
+      failedScanUnavailableDescription:
+        'Il nostro controllo di sicurezza non è disponibile al momento, quindi nulla è stato analizzato. Riprova più tardi.',
+      failedSourceDescription:
+        'Impossibile caricare la fonte. Controlla che il link funzioni ancora e riprova.',
     },
     highlight: {
       decision: 'Decisione',
@@ -3077,6 +3162,17 @@ export const LIVE_TRANSLATIONS: Record<Locale, LiveLocaleTranslation> = {
       endedDescription: 'ソースが終了しました。分析した内容は最終要約にまとめられます。',
       completedTitle: '完了',
       completedDescription: 'このセッションは終了し、履歴に保存されました。',
+      failedTitle: '分析に失敗しました',
+      failedDescription: 'エラーのため分析が停止しました。しばらくしてからもう一度お試しください。',
+      failedTooLargeDescription:
+        'この録画は大きすぎて分析できません。短い動画か画質の低い動画をお試しください。',
+      failedRejectedDescription:
+        'このメディアは安全性チェックを通過しなかったため、分析されませんでした。',
+      failedUnusableDescription: 'サーバーはこのソースから音声や映像を読み取れませんでした。',
+      failedScanUnavailableDescription:
+        '安全性チェックが現在利用できないため、何も分析されませんでした。しばらくしてからもう一度お試しください。',
+      failedSourceDescription:
+        'ソースを読み込めませんでした。リンクがまだ再生できるか確認して、もう一度お試しください。',
     },
     highlight: {
       decision: '決定',
@@ -3435,6 +3531,17 @@ export const LIVE_TRANSLATIONS: Record<Locale, LiveLocaleTranslation> = {
       endedDescription: 'A fonte terminou. Um resumo final cobre o que foi analisado.',
       completedTitle: 'Concluída',
       completedDescription: 'Esta sessão terminou e foi salva no seu histórico.',
+      failedTitle: 'A análise falhou',
+      failedDescription: 'A análise parou por causa de um erro. Tente novamente mais tarde.',
+      failedTooLargeDescription:
+        'Esta gravação é grande demais para ser analisada. Tente um vídeo mais curto ou de menor qualidade.',
+      failedRejectedDescription:
+        'Esta mídia não passou na nossa verificação de segurança, por isso não foi analisada.',
+      failedUnusableDescription: 'O servidor não conseguiu ler áudio ou vídeo desta fonte.',
+      failedScanUnavailableDescription:
+        'A nossa verificação de segurança está indisponível agora, por isso nada foi analisado. Tente mais tarde.',
+      failedSourceDescription:
+        'Não foi possível carregar a fonte. Confirme que o link ainda funciona e tente novamente.',
     },
     highlight: {
       decision: 'Decisão',
@@ -3794,6 +3901,17 @@ export const LIVE_TRANSLATIONS: Record<Locale, LiveLocaleTranslation> = {
       endedDescription: 'Источник закончился. Итоговая сводка охватывает проанализированное.',
       completedTitle: 'Завершён',
       completedDescription: 'Этот сеанс завершён и сохранён в вашей истории.',
+      failedTitle: 'Анализ не удался',
+      failedDescription: 'Анализ остановился из-за ошибки. Повторите попытку позже.',
+      failedTooLargeDescription:
+        'Эта запись слишком большая для анализа. Попробуйте более короткое видео или меньшее качество.',
+      failedRejectedDescription:
+        'Этот файл не прошёл нашу проверку безопасности, поэтому не анализировался.',
+      failedUnusableDescription: 'Серверу не удалось прочитать звук или видео из этого источника.',
+      failedScanUnavailableDescription:
+        'Проверка безопасности сейчас недоступна, поэтому ничего не проанализировано. Повторите позже.',
+      failedSourceDescription:
+        'Не удалось загрузить источник. Убедитесь, что ссылка ещё открывается, и повторите попытку.',
     },
     highlight: {
       decision: 'Решение',
@@ -4134,6 +4252,14 @@ export const LIVE_TRANSLATIONS: Record<Locale, LiveLocaleTranslation> = {
       endedDescription: 'แหล่งสตรีมจบแล้ว สรุปสุดท้ายครอบคลุมสิ่งที่วิเคราะห์ไว้',
       completedTitle: 'เสร็จสิ้น',
       completedDescription: 'เซสชันนี้จบแล้วและบันทึกไว้ในประวัติของคุณ',
+      failedTitle: 'การวิเคราะห์ล้มเหลว',
+      failedDescription: 'การวิเคราะห์หยุดลงเนื่องจากข้อผิดพลาด โปรดลองอีกครั้งในภายหลัง',
+      failedTooLargeDescription: 'การบันทึกนี้ใหญ่เกินกว่าจะวิเคราะห์ได้ ลองวิดีโอที่สั้นกว่าหรือคุณภาพต่ำกว่า',
+      failedRejectedDescription: 'สื่อนี้ไม่ผ่านการตรวจสอบความปลอดภัยของเรา จึงไม่ได้ถูกวิเคราะห์',
+      failedUnusableDescription: 'เซิร์ฟเวอร์อ่านเสียงหรือวิดีโอจากแหล่งนี้ไม่ได้',
+      failedScanUnavailableDescription:
+        'ระบบตรวจสอบความปลอดภัยไม่พร้อมใช้งานในขณะนี้ จึงยังไม่ได้วิเคราะห์สิ่งใด โปรดลองอีกครั้งในภายหลัง',
+      failedSourceDescription: 'โหลดแหล่งที่มาไม่ได้ ตรวจสอบว่าลิงก์ยังเล่นได้ แล้วลองอีกครั้ง',
     },
     highlight: {
       decision: 'การตัดสินใจ',
@@ -4469,6 +4595,13 @@ export const LIVE_TRANSLATIONS: Record<Locale, LiveLocaleTranslation> = {
       endedDescription: '来源已结束。最终摘要涵盖已分析的内容。',
       completedTitle: '已完成',
       completedDescription: '此会话已结束，并保存在你的历史记录中。',
+      failedTitle: '分析失败',
+      failedDescription: '由于发生错误，分析已停止。请稍后重试。',
+      failedTooLargeDescription: '此录像过大，无法分析。请尝试更短或画质更低的视频。',
+      failedRejectedDescription: '此媒体未通过我们的安全检查，因此未被分析。',
+      failedUnusableDescription: '服务器无法从该来源读取音频或视频。',
+      failedScanUnavailableDescription: '安全检查暂时不可用，因此未分析任何内容。请稍后重试。',
+      failedSourceDescription: '无法加载来源。请确认链接仍可播放，然后重试。',
     },
     highlight: {
       decision: '决定',

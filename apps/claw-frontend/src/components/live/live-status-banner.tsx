@@ -1,4 +1,5 @@
 import { LIVE_STATUS_TONE_CLASSES } from '@/constants/live.constants';
+import { LiveStatusCode } from '@/enums/live.enum';
 import type { LiveStatusBannerProps } from '@/types/live.types';
 import { cn } from '@/utilities';
 
@@ -20,7 +21,15 @@ export function LiveStatusBanner({
       data-testid={`live-status-${status}`}
     >
       <p className="font-semibold">{t(presentation.titleKey)}</p>
-      <p className="text-muted-foreground hidden sm:block">{t(presentation.descriptionKey)}</p>
+      <p
+        className={cn(
+          'text-muted-foreground',
+          // Why a run failed is the one description a phone must also show.
+          status !== LiveStatusCode.FAILED && 'hidden sm:block',
+        )}
+      >
+        {t(presentation.descriptionKey)}
+      </p>
       {isLost ? <p>{t('live.modal.connectionLost')}</p> : null}
       {!isLost && isReconnecting ? <p>{t('live.modal.reconnecting')}</p> : null}
     </div>

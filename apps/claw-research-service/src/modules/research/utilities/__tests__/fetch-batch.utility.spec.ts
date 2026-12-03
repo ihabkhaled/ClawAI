@@ -99,7 +99,7 @@ describe('runFetchBatch', () => {
       },
     });
     expect(outcomes.map((o) => o.status)).toEqual(['OK', 'FAILED', 'OK']);
-    expect(outcomes[1]?.error).toBe('boom');
+    expect(outcomes[1]?.error).toBe('It could not be processed.');
   });
 
   it('keeps SSRF and robots refusals visible per URL inside a batch', async () => {

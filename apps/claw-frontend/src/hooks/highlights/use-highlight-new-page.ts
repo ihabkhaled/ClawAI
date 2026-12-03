@@ -60,6 +60,7 @@ export function useHighlightNewPage(): UseHighlightNewPageResult {
     estimate: estimate.estimate,
     userId,
     onPriceChanged: estimate.refresh,
+    onJobCreated: source.upload.markUsed,
     t,
   });
   const canGoNext =

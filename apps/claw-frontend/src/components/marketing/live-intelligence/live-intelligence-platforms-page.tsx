@@ -110,8 +110,10 @@ export async function LiveIntelligencePlatformsPage(): Promise<React.ReactElemen
           </ComparisonSection>
 
           <section aria-label={page.closingTitle} className="editorial-comparison__cta">
-            <h2 className="editorial-comparison__section-heading">{page.closingTitle}</h2>
-            <p className="editorial-comparison__body">{page.closingBody}</p>
+            <div>
+              <h2 className="editorial-comparison__cta-copy">{page.closingTitle}</h2>
+              <p className="editorial-comparison__body">{page.closingBody}</p>
+            </div>
             <div className="editorial-comparison__cta-actions">
               <Link className="editorial-comparison__cta-primary" href={openHref}>
                 {page.openCta}

@@ -2,6 +2,7 @@ import { LIVE_MAX_CAPTIONS } from '@/constants/live.constants';
 import {
   LiveFeedEventKind,
   LiveHighlightType,
+  LiveRunFailureCode,
   LiveStatusCode,
   LiveStreamEventType,
 } from '@/enums/live.enum';
@@ -251,6 +252,20 @@ function applyCardEvent(
   return { ...state, cards: upsertLiveCard(state.cards, card) };
 }
 
+/** A status frame; FAILED also says why (an unknown reason is the plain FAILED). */
+function applyStatus(state: LiveFeedState, event: LiveStreamEvent): LiveFeedState {
+  if (event.status === undefined) {
+    return state;
+  }
+  if (event.status !== LiveStatusCode.FAILED) {
+    return { ...state, status: event.status };
+  }
+  const failureCode =
+    readEnum(Object.values(LiveRunFailureCode), event.data.failureCode) ??
+    LiveRunFailureCode.FAILED;
+  return { ...state, status: event.status, failureCode };
+}
+
 /** The feed reducer: every SSE event lands here, in any order, any number of times (idempotent). */
 export function applyLiveStreamEvent(
   state: LiveFeedState,
@@ -270,7 +285,7 @@ export function applyLiveStreamEvent(
       return applyCardEvent(state, event, language);
     }
     case LiveStreamEventType.STATUS: {
-      return event.status === undefined ? state : { ...state, status: event.status };
+      return applyStatus(state, event);
     }
     case LiveStreamEventType.USAGE: {
       const usage = parseLiveSessionUsage(event.data);

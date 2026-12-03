@@ -102,6 +102,14 @@ live-service release (call-log order asserted), an unhealthy file-service, a fil
 file-service absent, and the stale-signature warning. `scripts/prod-required-env.manifest` pins `CLAMAV_ENABLED=true` for
 file-service (`tools/__tests__/prod-required-env.test.mjs`).
 
+Third guard (ADR-262): `clamav`, file-service's scanner in the DATABASES compose file, is recreated alone
+(`--no-deps --force-recreate`) and waited for BEFORE anything else, only when its own block or `infra/clamav-fileservice`
+changed (or an earlier recreate never turned healthy); a failure stops the deployment with nothing else touched. Both
+scanners remember an unfinished recreate (`.deploy/*clamav-apply-pending`), which blocks later deployments until healthy;
+`CLAW_DEPLOY_SKIP_SCANNER=1` on the server is the emergency way past (scanner steps only, markers kept). No database service can be reached: the static tests
+close the list of `compose up` operands, and the rehearsal reads every `up` of every scenario against the real databases
+file.
+
 Deploy paths: `scripts/deploy*`, `tools/release/**`, `tools/__tests__/deploy-prod*`,
 `docker/**`, `.github/workflows/deploy-production.yml`.
 

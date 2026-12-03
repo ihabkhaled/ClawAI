@@ -531,9 +531,11 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   constructor argument, and it must stay in the worker pipeline module). `platform` is not nullable, so an upload job
   stores the placeholder `DISCORD` and **every reader checks `sourceKind` first**; views say `UPLOAD` with an empty
   `watchUrl`. The worker never writes, moves or deletes an upload: `HighlightUploadSweeperService` (API roles, 60 s,
-  idempotent) removes abandoned ones after 1 hour, used ones once the SOURCE asset exists or the job ended, and orphan
+  idempotent) removes abandoned ones after 1 hour (one that never received a chunk after 10 minutes), used ones once the SOURCE asset exists or the job ended, and orphan
   folders; `HighlightJobPurgeService` and `HighlightUserPurgeService` remove them with a job or an account
-  (`HIGHLIGHT_UPLOAD_PORT`). Optional policy keys `fileSourceEnabled` and `maxUploadBytes` (never required, older images
+  (`HIGHLIGHT_UPLOAD_PORT`). One user's open and queued uploads reserve at most `maxOpenUploadBytesPerUser` (default 4 GiB; summed and inserted
+  under a per-user advisory lock in `createWithinUserLimit`, the only way to create one; ADR-259 decision 17).
+  Optional policy keys `fileSourceEnabled`, `maxUploadBytes` and `maxOpenUploadBytesPerUser` (never required, older images
   refuse a version that names them). A new nginx location caps chunk bodies at 4 MiB (exactly one chunk, ADR-259; it was 5 MiB); every other Highlight route keeps
   256 KB. Service guide: "A video file as the source".
 - **Disk budget:** `reserveDisk` takes `pg_advisory_xact_lock`; a job counts the larger of its reservation and its
@@ -630,7 +632,15 @@ second scanner or a shell: the worker uses `HighlightClamdClient`, the API role 
   the file and ends the run at once (`LiveRunFatalError`), "no verdict" (a busy or absent file-service, `SCAN_BUSY`) is asked
   again after 15 s and counts toward the 10-minute ceiling, and a clean verdict is remembered (path, size, mtime). A file
   above 15,000,000 bytes is declared `video` or `audio` (`FileScanMediaClass`: a sound-only family is audio, the run's mode
-  decides an MP4 or WebM) and file-service's class check is stricter than ours (a big TS, FLV or old-QuickTime recording is refused).
+  decides an MP4 or WebM). file-service's class check follows `liveMediaSniff` (`tools/__tests__/live-sniff-stream-agree.test.mjs`);
+  it refuses only an `ftyp` brand it does not list, another EBML document type or a header that is not sane.
+- **A failed run says why (2026-12-03).** `live_processing_runs.failure_code` holds a `LiveRunFailureCode`
+  (`LIVE_RECORDED_TOO_LARGE`, `LIVE_MEDIA_REJECTED`, `LIVE_MEDIA_UNUSABLE`, `LIVE_SCAN_UNAVAILABLE`,
+  `LIVE_SOURCE_UNREACHABLE`, else `FAILED`), and viewers get status `FAILED` with it (SSE `status` frame
+  `data.failureCode` at once, and every heartbeat). A new run-ending error code goes into `RUN_FAILURE_CODE_BY_ERROR`
+  (`processing.constants.ts`) or it reads as the plain `FAILED`; a new reason also needs the frontend enum
+  and 13 translations. A category only: never a file name, link or signature. Decision and wire shape:
+  [live-intelligence-architecture](../../docs/03-architecture/live-intelligence-architecture.md) section 3.
 - **What is probed is what was scanned (attack review 2026-12-03).** The upload check reads the API-writable upload ONCE
   into a worker-private 0400 copy (`work/upload-check/`, `HighlightUploadCheckCopyAdapter`, the only file the check writes) and
   sniffs, scans and probes the copy; ACQUIRE copies an upload and checks its hash BEFORE any tool probes it; a link
@@ -656,6 +666,16 @@ second scanner or a shell: the worker uses `HighlightClamdClient`, the API role 
 - **The worker has no route to file-service**, so the worker path (G3) scans with clamd directly and the API-role paths
   (G4, G6) use the endpoint. A new path that reads outside bytes goes through one of the two and is added to this table
   and to `file-scan/__tests__` or `upload-check/__tests__`. The no-shell spec covers `upload` and `upload-check`.
+
+## Upload scanner health (2026-12-03, ADR-259 amendment)
+
+- Only the worker can reach `highlight-clamav`. `HighlightScannerHealthReporterService` (engine roles, every 60 s) asks
+  `zVERSION` and upserts the one row of `highlight_scanner_health`; `/health` (`ScannerHealthService`) reads it. Never
+  make the API role, health-service or anything else connect to the scanner.
+- Down = unreachable (written only after two misses in a row), or a heartbeat older than 5 minutes or over 1 minute in the
+  future (production; development reads `disabled`). `/health` skips the row when its database check failed. Signatures
+  older than 48 h are their own `down` key. The row is the one place health reads: no row or a failed read is "not measured" and
+  never takes Live down.
 
 ## Highlight Studio selection and copy (2026-11-29, work package 7: built, tested on fakes, no real model or Postgres)
 

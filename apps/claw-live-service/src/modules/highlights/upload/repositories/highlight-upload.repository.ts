@@ -8,6 +8,7 @@ import {
 } from '../constants/highlight-upload-status.constants';
 import type {
   HighlightNewUpload,
+  HighlightUntouchedUpload,
   HighlightUploadJob,
   HighlightUploadLimits,
   HighlightUploadRow,
@@ -19,10 +20,75 @@ import { highlightUploadEmptyBitmap } from '../utilities/highlight-upload-rules.
 export class HighlightUploadRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  create(input: HighlightNewUpload): Promise<HighlightUploadRow> {
-    return this.prisma.highlightUpload.create({
-      data: { ...input, received: highlightUploadEmptyBitmap(input.totalChunks) },
+  /**
+   * Creates the upload only if the user's open and queued uploads stay within `maxOpenBytes`; null
+   * when they would not. `replacedIds` are the uploads the caller cancels once this one exists, so
+   * they are not counted. The sum and the insert run under a per-user advisory lock, so parallel
+   * creates (on any replica) cannot pass the cap together.
+   */
+  createWithinUserLimit(
+    input: HighlightNewUpload,
+    maxOpenBytes: bigint,
+    replacedIds: readonly string[],
+  ): Promise<HighlightUploadRow | null> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw(
+        Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${`highlight:upload-user:${input.userId}`}, 0))`,
+      );
+      const held = await tx.highlightUpload.aggregate({
+        where: {
+          userId: input.userId,
+          status: { in: [...HIGHLIGHT_UPLOAD_OPEN_STATUSES] },
+          id: { notIn: [...replacedIds] },
+        },
+        _sum: { sizeBytes: true },
+      });
+      if ((held._sum.sizeBytes ?? 0n) + input.sizeBytes > maxOpenBytes) return null;
+      return tx.highlightUpload.create({
+        data: { ...input, received: highlightUploadEmptyBitmap(input.totalChunks) },
+      });
     });
+  }
+
+  /** Uploads that never received a chunk and have not changed since `cutoff`, oldest first. */
+  untouchedSince(cutoff: Date, take: number): Promise<HighlightUntouchedUpload[]> {
+    return this.prisma.$queryRaw<HighlightUntouchedUpload[]>(
+      Prisma.sql`SELECT id, received FROM highlight_uploads
+        WHERE status = 'UPLOADING'::"HighlightUploadStatus" AND updated_at < ${cutoff}
+          AND bit_count(received) = 0
+        ORDER BY updated_at ASC
+        LIMIT ${take}::int`,
+    );
+  }
+
+  /** Restarts the idle clock of an upload handed out again; false when it is no longer receiving. */
+  async touchUntouched(userId: string, id: string): Promise<boolean> {
+    const moved = await this.prisma.highlightUpload.updateMany({
+      where: { id, userId, status: HighlightUploadStatus.UPLOADING },
+      data: { updatedAt: new Date() },
+    });
+    return moved.count === 1;
+  }
+
+  /**
+   * Expires an upload only while it still has no chunk and has not changed since `cutoff`: a chunk
+   * that just landed, or a repeated create that just refreshed it, wins.
+   */
+  async expireUntouched(
+    id: string,
+    received: HighlightUntouchedUpload['received'],
+    cutoff: Date,
+  ): Promise<boolean> {
+    const moved = await this.prisma.highlightUpload.updateMany({
+      where: {
+        id,
+        status: HighlightUploadStatus.UPLOADING,
+        received: { equals: received },
+        updatedAt: { lt: cutoff },
+      },
+      data: { status: HighlightUploadStatus.EXPIRED, updatedAt: new Date() },
+    });
+    return moved.count === 1;
   }
 
   /** The user's own upload; another user's id is null, exactly as an unknown one. */

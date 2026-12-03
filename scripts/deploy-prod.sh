@@ -57,6 +57,14 @@
 #                               from the deployment page; 'manual' always
 #                               proceeds, so pausing the automatic lane can
 #                               never lock an operator out of production.
+#   CLAW_DEPLOY_SKIP_SCANNER    1 = emergency only: deploy WITHOUT any scanner
+#                               step (clamav and highlight-clamav are not
+#                               recreated, ensured or waited for), so a scanner
+#                               that cannot turn healthy does not block a hotfix.
+#                               The pending markers under .deploy/ are kept (and
+#                               written for a skipped change), so the next normal
+#                               deployment applies it. file-service and every
+#                               application health check are unaffected.
 #
 # What this script will NEVER do:
 #   * `docker compose down`, `docker volume rm`, `docker system prune`
@@ -68,7 +76,10 @@
 #   * pass `--remove-orphans` — the databases live in a SEPARATE compose file
 #     under the same `claw` project, so compose would treat every database as an
 #     orphan and delete it. Never add that flag here.
-#   * stop or recreate a PostgreSQL, MongoDB, Redis, RabbitMQ or ClamAV container
+#   * stop or recreate a PostgreSQL, MongoDB, Redis or RabbitMQ container. The ONE container of the databases
+#     compose file it does recreate is `clamav` (file-service's scanner; its only data is the signature volume),
+#     alone, and only when the release changed that service's block or infra/clamav-fileservice
+#     (ensure_clamav_current, ADR-262)
 #   * `git clean`, `git reset --hard`, or anything else that removes the
 #     untracked host state this box owns (.env, certs/, .deploy/,
 #     infra/nginx/public-tls/*.conf)
@@ -238,6 +249,10 @@ PLAN_SELECTED='|'
 # the worker with no scanner and a scanner that will not start fails the deployment before anything moves.
 HIGHLIGHT_SCANNER_SERVICE="highlight-clamav"
 HIGHLIGHT_WORKER_SERVICE="highlight-worker"
+# The same memory as CLAMAV_PENDING_FILE: written before the scanner is force-recreated, removed once it is healthy.
+HIGHLIGHT_PENDING_FILE="$STATE_DIR/highlight-clamav-apply-pending"
+# The operator's emergency way past a scanner that blocks every deployment. Only the exact value 1 counts.
+SKIP_SCANNER="${CLAW_DEPLOY_SKIP_SCANNER:-0}"
 # PLAN_IMAGE_SERVICES minus the scanner: the image-only containers recreated after the application containers.
 OTHER_IMAGE_SERVICES=()
 
@@ -246,6 +261,18 @@ OTHER_IMAGE_SERVICES=()
 # ensure_file_service_first recreates it ALONE and waits for it BEFORE those callers are recreated.
 FILE_SERVICE="file-service"
 FILE_SERVICE_RECREATED=0
+
+# file-service's scanner (ADR-262). It is declared in the DATABASES compose file, which the deployer otherwise never
+# applies, so its pinned image and infra/clamav-fileservice/clamd.conf used to reach production only by hand.
+# ensure_clamav_current recreates it, and only it, when this release changed what it runs. A literal, never read from
+# the environment, a changed file or a compose file: no input can make this path name a database.
+CLAMAV_SERVICE="clamav"
+CLAMAV_CONFIG_DIR="infra/clamav-fileservice"
+# Present from just before a recreate until clamav is healthy. A failed release leaves the new, broken container
+# running while the recorded SHA stays; a later diff can then show no scanner change (a fix by revert, or a redeploy of
+# the recorded SHA), so this is what makes the next deployment recreate it anyway.
+CLAMAV_PENDING_FILE="$STATE_DIR/clamav-apply-pending"
+PLAN_CLAMAV=0
 
 # Safe deployment-status projection. Raw errors and command output never enter
 # this state; failureCode is deliberately bounded and machine-readable.
@@ -749,6 +776,22 @@ parse_compose_images() {
   ' "$1"
 }
 
+# What decides one service's container: its own block plus the top-level `x-` extension blocks (the YAML anchors it
+# can alias), without comments and blank lines. Another service, a volume or a comment moving leaves it unchanged.
+compose_service_definition() {
+  awk -v want="  $2:" '
+    /^[[:space:]]*(#.*)?$/ { next }
+    /^[^[:space:]]/ {
+      extension = ($0 ~ /^x-/) ? 1 : 0
+      in_services = ($0 ~ /^services:[[:space:]]*$/) ? 1 : 0
+      in_service = 0
+    }
+    extension { print; next }
+    in_services && /^  [^[:space:]]/ { in_service = (index($0, want) == 1) ? 1 : 0 }
+    in_service { print }
+  ' "$1"
+}
+
 # =============================================================================
 # Reverse dependency closure over the generated workspace dependency graph
 # =============================================================================
@@ -873,6 +916,7 @@ compute_plan() {
   PLAN_IMAGE_SERVICES=()
   PLAN_INFRA_MANUAL=()
   PLAN_NGINX_RELOAD=0
+  PLAN_CLAMAV=0
   PLAN_REASON=""
   PLAN_SELECTED='|'
 
@@ -938,6 +982,12 @@ compute_plan() {
     # — the same exclusion tools/affected/index.mjs makes.
     case "$file" in
       AGENTS.md | */AGENTS.md) continue ;;
+    esac
+    case "$file" in
+      "$CLAMAV_CONFIG_DIR"/*)
+        PLAN_CLAMAV=1
+        continue
+        ;;
     esac
 
     # EVERY service built from the directory, never just the first one.
@@ -1144,6 +1194,47 @@ plan_image_builds() {
       }
     }
   ' "$IMAGES_FILE" "$order")
+}
+
+# Marks clamav for recreation when its block of the databases compose file differs between the two commits (the
+# config directory is marked by compute_plan). A target that declares no clamav recreates nothing, and a first
+# deployment compares nothing: the databases file is then the operator's to apply, as before.
+plan_clamav_recreate() {
+  local old="$1" new="$2"
+  local snapshot="$TMP_DIR/databases.yml"
+  local before after
+  [ "$FIRST_DEPLOYMENT" = "1" ] && return 0
+  if ! git show "$new:$DB_COMPOSE_REL" >"$snapshot" 2>/dev/null; then
+    PLAN_CLAMAV=0
+    return 0
+  fi
+  after="$(compose_service_definition "$snapshot" "$CLAMAV_SERVICE")"
+  # A here-string, never a pipe: under pipefail `printf | grep -q` can race and read "no scanner declared".
+  if ! grep -q "^  ${CLAMAV_SERVICE}:" <<<"$after"; then
+    PLAN_CLAMAV=0
+    return 0
+  fi
+  if [ -f "$CLAMAV_PENDING_FILE" ]; then
+    PLAN_CLAMAV=1
+    return 0
+  fi
+  grep -qx "$DB_COMPOSE_REL" "$CHANGED_FILES_FILE" || return 0
+  git show "$old:$DB_COMPOSE_REL" >"$snapshot" 2>/dev/null || : >"$snapshot"
+  before="$(compose_service_definition "$snapshot" "$CLAMAV_SERVICE")"
+  if [ "$before" != "$after" ]; then
+    PLAN_CLAMAV=1
+  fi
+}
+
+# A Highlight scanner recreate that never turned healthy is planned again, whatever the diff says (a fix by revert,
+# or a redeploy of the recorded SHA, shows no change of infra/clamav).
+plan_pending_highlight_scanner() {
+  [ -f "$HIGHLIGHT_PENDING_FILE" ] || return 0
+  grep -qx "$HIGHLIGHT_SCANNER_SERVICE" "$TMP_DIR/image-only" || return 0
+  case " ${PLAN_IMAGE_SERVICES[*]-} " in
+    *" $HIGHLIGHT_SCANNER_SERVICE "*) ;;
+    *) PLAN_IMAGE_SERVICES+=("$HIGHLIGHT_SCANNER_SERVICE") ;;
+  esac
 }
 
 # =============================================================================
@@ -1673,6 +1764,41 @@ dump_diagnostics() {
   err ""
 }
 
+# Recreates file-service's scanner ALONE and waits for it, BEFORE anything else is brought up (file-service included).
+#
+# `--force-recreate` because an edit of clamd.conf alone changes no compose line (the mount is a directory and the
+# container copies the file at start), so a plain `up` would do nothing. `--no-deps` and the one literal service name:
+# no database can be created, recreated or stopped here. The signatures live on the clamav-data volume, so a recreated
+# clamd reloads them from disk; scans retry meanwhile and then fail closed (runbook-clamav-unreachable). The wait is the
+# deployer's own bounded health wait (CLAW_DEPLOY_HEALTH_TIMEOUT, a crash loop fails fast). Failure dies with nothing
+# else touched and the recorded SHA unchanged, so the next deployment of the same commit tries again.
+ensure_clamav_current() {
+  [ "$PLAN_CLAMAV" = "1" ] || return 0
+  if [ "$SKIP_SCANNER" = "1" ]; then
+    : >"$CLAMAV_PENDING_FILE"
+    err "WARNING: CLAW_DEPLOY_SKIP_SCANNER=1: $CLAMAV_SERVICE is NOT recreated. $CLAMAV_PENDING_FILE is kept, so the next deployment without the override recreates it. Check uploads: docs/11-runbooks/runbook-clamav-unreachable.md."
+    PLAN_CLAMAV=0
+    return 0
+  fi
+  local blocked="$CLAMAV_PENDING_FILE blocks every later deployment, an unrelated hotfix too: each one recreates $CLAMAV_SERVICE first and stops here if it is not healthy. To deploy without the scanner step: CLAW_DEPLOY_SKIP_SCANNER=1 (the marker is kept)."
+
+  section "file-service's scanner first ($CLAMAV_SERVICE: its compose block or $CLAMAV_CONFIG_DIR changed, or an earlier recreate did not finish):"
+  set_deployment_phase "deploying" "$CLAMAV_SERVICE"
+  : >"$CLAMAV_PENDING_FILE"
+  if ! compose up -d --no-deps --no-build --force-recreate "$CLAMAV_SERVICE"; then
+    err ""
+    dump_diagnostics "$CLAMAV_SERVICE"
+    die "docker compose up failed for file-service's scanner ($CLAMAV_SERVICE). Nothing else was recreated; the recorded deployed SHA is unchanged. Uploads are refused without a healthy scanner (docs/11-runbooks/runbook-clamav-unreachable.md). $blocked"
+  fi
+  set_deployment_phase "verifying" "$CLAMAV_SERVICE"
+  if ! wait_for_service_health "$CLAMAV_SERVICE"; then
+    err ""
+    dump_diagnostics "$CLAMAV_SERVICE"
+    die "file-service's scanner ($CLAMAV_SERVICE) did not become healthy within ${HEALTH_TIMEOUT_SECONDS}s. Nothing else was recreated; the recorded deployed SHA is unchanged. Uploads are refused without a healthy scanner (docs/11-runbooks/runbook-clamav-unreachable.md). $blocked"
+  fi
+  rm -f "$CLAMAV_PENDING_FILE"
+}
+
 # Brings the Highlight upload scanner up and waits for it BEFORE any application container is recreated.
 #
 # `compose up --no-deps` never waits for a depends_on, and image-only services are created after the application
@@ -1709,18 +1835,37 @@ ensure_highlight_scanner() {
     return 0
   fi
 
+  if [ "$SKIP_SCANNER" = "1" ]; then
+    if [ "$scanner_planned" = "1" ]; then
+      : >"$HIGHLIGHT_PENDING_FILE"
+    fi
+    err "WARNING: CLAW_DEPLOY_SKIP_SCANNER=1: $HIGHLIGHT_SCANNER_SERVICE is NOT recreated, ensured or waited for. A pending $HIGHLIGHT_PENDING_FILE is kept. Check uploads: docs/11-runbooks/runbook-highlight-worker.md, 'Scanner symptoms'."
+    # Neither the final health wait nor the history may count a scanner this deployment did not touch.
+    PLAN_IMAGE_SERVICES=(${OTHER_IMAGE_SERVICES[@]+"${OTHER_IMAGE_SERVICES[@]}"})
+    return 0
+  fi
+
+  local blocked="To deploy without the scanner step: CLAW_DEPLOY_SKIP_SCANNER=1."
+  if [ "$scanner_planned" = "1" ]; then
+    : >"$HIGHLIGHT_PENDING_FILE"
+    blocked="$HIGHLIGHT_PENDING_FILE blocks every later deployment, an unrelated hotfix too: each one recreates $HIGHLIGHT_SCANNER_SERVICE first and stops here if it is not healthy. $blocked (the marker is kept)"
+  fi
+
   section "Upload scanner first ($HIGHLIGHT_SCANNER_SERVICE, before the application containers):"
   set_deployment_phase "deploying" "$HIGHLIGHT_SCANNER_SERVICE"
   if ! compose up -d --no-deps --no-build "$mode" "$HIGHLIGHT_SCANNER_SERVICE"; then
     err ""
     dump_diagnostics "$HIGHLIGHT_SCANNER_SERVICE"
-    die "docker compose up failed for the upload scanner ($HIGHLIGHT_SCANNER_SERVICE). No application container was recreated; the recorded deployed SHA is unchanged."
+    die "docker compose up failed for the upload scanner ($HIGHLIGHT_SCANNER_SERVICE). No application container was recreated; the recorded deployed SHA is unchanged. $blocked"
   fi
   set_deployment_phase "verifying" "$HIGHLIGHT_SCANNER_SERVICE"
   if ! wait_for_service_health "$HIGHLIGHT_SCANNER_SERVICE"; then
     err ""
     dump_diagnostics "$HIGHLIGHT_SCANNER_SERVICE"
-    die "the upload scanner ($HIGHLIGHT_SCANNER_SERVICE) did not become healthy within ${HEALTH_TIMEOUT_SECONDS}s. No application container was recreated; the recorded deployed SHA is unchanged (docs/11-runbooks/runbook-highlight-worker.md, 'Scanner symptoms')."
+    die "the upload scanner ($HIGHLIGHT_SCANNER_SERVICE) did not become healthy within ${HEALTH_TIMEOUT_SECONDS}s. No application container was recreated; the recorded deployed SHA is unchanged (docs/11-runbooks/runbook-highlight-worker.md, 'Scanner symptoms'). $blocked"
+  fi
+  if [ "$scanner_planned" = "1" ]; then
+    rm -f "$HIGHLIGHT_PENDING_FILE"
   fi
 }
 
@@ -2053,6 +2198,10 @@ run_plan_mode() {
     printf '  %s\n' "${PLAN_IMAGE_SERVICES[@]}"
   fi
   log "nginx-reload: $PLAN_NGINX_RELOAD"
+  # A change of the clamav block in the databases file is only known at deploy time (it needs both commits).
+  if [ "$PLAN_CLAMAV" = "1" ]; then
+    log "scanner-recreate: $CLAMAV_SERVICE"
+  fi
   if [ "${#PLAN_INFRA_MANUAL[@]}" -gt 0 ]; then
     log "infra-manual:"
     printf '  %s\n' "${PLAN_INFRA_MANUAL[@]}"
@@ -2231,8 +2380,13 @@ main() {
   resolve_local_ai
   resolve_active_profiles
   compute_plan
+  plan_clamav_recreate "$old_sha" "$new_sha"
+  plan_pending_highlight_scanner
   warn_removed_services "$old_sha" "$new_sha"
   DEPLOYMENT_SERVICES="${PLAN_SERVICES[*]} ${PLAN_IMAGE_SERVICES[*]}"
+  if [ "$PLAN_CLAMAV" = "1" ] && [ "$SKIP_SCANNER" != "1" ]; then
+    DEPLOYMENT_SERVICES="$CLAMAV_SERVICE $DEPLOYMENT_SERVICES"
+  fi
   if [ "$PLAN_NGINX_RELOAD" = "1" ]; then
     DEPLOYMENT_SERVICES="${DEPLOYMENT_SERVICES:+$DEPLOYMENT_SERVICES }nginx"
   fi
@@ -2257,8 +2411,11 @@ main() {
   fi
 
   section "Affected services:"
+  if [ "$PLAN_CLAMAV" = "1" ]; then
+    log "- $CLAMAV_SERVICE (file-service scanner, recreated alone before anything else)"
+  fi
   if [ "${#PLAN_SERVICES[@]}" -eq 0 ] && [ "${#PLAN_IMAGE_SERVICES[@]}" -eq 0 ]; then
-    log "  (none)"
+    [ "$PLAN_CLAMAV" = "1" ] || log "  (none)"
   else
     [ "${#PLAN_SERVICES[@]}" -gt 0 ] && printf -- '- %s\n' "${PLAN_SERVICES[@]}"
     [ "${#PLAN_IMAGE_SERVICES[@]}" -gt 0 ] &&
@@ -2277,7 +2434,8 @@ main() {
   if [ "${#PLAN_INFRA_MANUAL[@]}" -gt 0 ]; then
     log ""
     log "NOTE: infrastructure compose files changed. Automated deployment never"
-    log "      touches databases or the local-AI runtime; apply these by hand:"
+    log "      touches databases or the local-AI runtime; apply these by hand"
+    log "      (the one exception is $CLAMAV_SERVICE, recreated here when its own block changed):"
     printf '        %s\n' "${PLAN_INFRA_MANUAL[@]}"
   fi
 
@@ -2315,17 +2473,23 @@ main() {
 
   local svc
   if [ "${#PLAN_SERVICES[@]}" -eq 0 ] && [ "${#PLAN_IMAGE_SERVICES[@]}" -eq 0 ]; then
+    # A release of the scanner's configuration alone builds nothing, and still has to reach the scanner.
+    ensure_clamav_current
+    local recorded=""
+    if [ "$PLAN_CLAMAV" = "1" ]; then
+      recorded="$CLAMAV_SERVICE"
+    fi
     if [ "$PLAN_NGINX_RELOAD" = "1" ]; then
       set_deployment_phase "reloading_nginx"
       reload_nginx
-      set_deployment_phase "finalizing"
-      record_deployment "$new_sha" "nginx-reload"
-    else
+      recorded="${recorded:+$recorded }nginx-reload"
+    elif [ -z "$recorded" ]; then
       log ""
       log "No service is affected by this commit — nothing to build or recreate."
-      set_deployment_phase "finalizing"
-      record_deployment "$new_sha" "(no service impact)"
+      recorded="(no service impact)"
     fi
+    set_deployment_phase "finalizing"
+    record_deployment "$new_sha" "$recorded"
     log ""
     log "Deployment successful."
     log "Recorded deployed SHA: $new_sha"
@@ -2368,6 +2532,8 @@ main() {
   # Scaled services roll one replica at a time so the service stays available;
   # single-replica services take the original bulk path, which is faster and
   # has nothing to keep serving.
+  # file-service's own scanner before anything else (ADR-262), only when the release changed it.
+  ensure_clamav_current
   # The Highlight upload scanner first (ADR-259): healthy before the worker is recreated, or the deployment fails
   # here with no application container touched.
   ensure_highlight_scanner
@@ -2444,7 +2610,11 @@ main() {
   set_deployment_phase "finalizing"
   cleanup_build_cache
   BUILD_CACHE_BOUNDED=1
-  record_deployment "$new_sha" "${PLAN_SERVICES[*]} ${PLAN_IMAGE_SERVICES[*]}"
+  local scanner_recorded=""
+  if [ "$PLAN_CLAMAV" = "1" ]; then
+    scanner_recorded=" $CLAMAV_SERVICE"
+  fi
+  record_deployment "$new_sha" "${PLAN_SERVICES[*]} ${PLAN_IMAGE_SERVICES[*]}$scanner_recorded"
 
   log ""
   log "Deployment successful."

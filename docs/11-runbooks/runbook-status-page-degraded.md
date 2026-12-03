@@ -14,6 +14,7 @@ get from "Chat is degraded" to the container that is failing.
 | Sign-in and accounts | auth-service                                                     |
 | Chat                 | chat-service, routing-service, connector-service, memory-service |
 | Files                | file-service, file-generation-service                            |
+| Video upload scanner | highlight-clamav, highlight-clamav-signatures (rows, via live)   |
 | Image generation     | image-service                                                    |
 | Research             | research-service                                                 |
 | Payments             | payment-service                                                  |
@@ -42,6 +43,9 @@ container (`./scripts/claw.sh logs <service>`).
 
 ## 3. Known, expected cases
 
+- **Video upload scanner is Degraded.** The scanner answers but its signatures are over 2 days old. Down means it does
+  not answer, or the highlight worker stopped reporting. Runbook:
+  [runbook-highlight-worker.md](runbook-highlight-worker.md), "Scanner health on the status page".
 - **Local models is Down in production.** Production runs no
   `ollama-service` (see `memory/project_router_candidates_and_window_fit.md`);
   if `llamacpp-service` is also absent the component is Down permanently. That

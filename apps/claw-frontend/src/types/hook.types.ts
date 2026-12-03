@@ -246,8 +246,16 @@ export type UseExportThreadReturn = {
   canExport: boolean;
 };
 
+/** The two ways a toast names itself: the caller's text, or a key the toaster translates. */
+export type ToastTitleFields = {
+  title?: string;
+  titleKey?: string;
+};
+
 export type UseToasterViewportReturn = {
   toasts: ToastData[];
+  /** The toast region's name in the reader's language; Radix fills `{hotkey}`. */
+  regionLabel: string;
   viewportRef: React.RefObject<HTMLOListElement | null>;
 };
 

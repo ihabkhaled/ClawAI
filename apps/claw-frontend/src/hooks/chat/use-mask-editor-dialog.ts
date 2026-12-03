@@ -102,7 +102,9 @@ export function useMaskEditorDialog({
     imageFailed: error !== null,
     isSaving: upload.isPending,
     errorMessage: upload.isError
-      ? resolveApiErrorMessage(upload.error, t, t('chat.maskEdit.saveFailed'))
+      ? resolveApiErrorMessage(upload.error, t, t('chat.maskEdit.saveFailed'), {
+          uploadSurface: true,
+        })
       : null,
     canApply: editor.hasPaint && !upload.isPending && blobUrl !== null,
     onApply,

@@ -60,9 +60,16 @@ export function formatLibraryDate(isoDate: string, language?: string): string {
   return date.toLocaleDateString(language, { month: 'short', day: 'numeric' });
 }
 
-/** True when the file's own bytes are worth downloading just to draw a thumbnail. */
+/**
+ * True when the file's own bytes are worth downloading just to draw a thumbnail. Never an SVG: it is a document
+ * with script, its blob is retyped to an opaque download, so it is shown as a file card instead.
+ */
 export function isThumbnailableImage(file: UploadedFile): boolean {
-  return isImageMime(file.mimeType) && file.sizeBytes <= FILE_LIBRARY_THUMB_MAX_BYTES;
+  return (
+    isImageMime(file.mimeType) &&
+    !file.mimeType.toLowerCase().startsWith('image/svg') &&
+    file.sizeBytes <= FILE_LIBRARY_THUMB_MAX_BYTES
+  );
 }
 
 /** The small poster the video pipeline already stored, as a data URL, or null. */

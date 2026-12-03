@@ -11,7 +11,10 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { HighlightUploadStatus } from '../../../../generated/prisma';
 import { HIGHLIGHT_SOURCE_SECONDS_CEILING } from '../../contracts/constants/highlight-limits.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
-import { highlightUploadMaxBytes } from '../../contracts/utilities/highlight-upload-limit.utility';
+import {
+  highlightOpenUploadMaxBytes,
+  highlightUploadMaxBytes,
+} from '../../contracts/utilities/highlight-upload-limit.utility';
 import {
   highlightUploadDirectory,
   highlightUploadPartPath,
@@ -54,7 +57,8 @@ import { HighlightUploadTokenService } from './highlight-upload-token.service';
  * the caller's own (another user's id is a 404, like an unknown one). Creating and completing is new
  * work and needs the feature-access rule; a chunk only needs the platform switches, because the
  * upload it belongs to was created under the full rule. One active upload per user, a daily cap
- * from the plan, a size cap from the policy, a length cap from the plan, and no file name anywhere.
+ * from the plan, a size cap and a per-user cap on open and queued bytes from the policy, a length cap
+ * from the plan, and no file name anywhere.
  *
  * ADR-259: `complete` only seals the file and QUEUES the check (status VALIDATING with the caller's limits).
  * The scan and the ffprobe run in the isolated highlight worker; this container never opens the bytes with a
@@ -91,9 +95,7 @@ export class HighlightUploadRouteService {
       const again = await this.untouchedTwin(userId, extension, body.sizeBytes);
       if (again !== null) return again;
       await this.requireDailyRoom(userId, caller);
-      await this.clearOwnOpenUploads(userId);
-      await this.requireDisk(body.sizeBytes, caller.policy.config);
-      return this.start(userId, extension, body.sizeBytes);
+      return this.startInPlaceOfIdle(userId, extension, body.sizeBytes, caller.policy.config);
     });
     return {
       ...toHighlightUploadView(row, null),
@@ -217,29 +219,51 @@ export class HighlightUploadRouteService {
     }
   }
 
-  /** The caller's own upload for this very file that has received nothing yet, if there is one. */
+  /**
+   * The caller's own upload for this very file that has received nothing yet, if there is one. Its
+   * idle clock restarts, so the sweeper does not take it before the first chunk arrives.
+   */
   private async untouchedTwin(
     userId: string,
     extension: string,
     sizeBytes: number,
   ): Promise<HighlightUploadRow | null> {
     const open = await this.repository.openOfUser(userId);
-    return (
-      open.find(
-        (row) =>
-          row.status === HighlightUploadStatus.UPLOADING &&
-          row.extension === extension &&
-          row.sizeBytes === BigInt(sizeBytes) &&
-          highlightUploadReceived(row.received, row.totalChunks).length === 0,
-      ) ?? null
+    const twin = open.find(
+      (row) =>
+        row.status === HighlightUploadStatus.UPLOADING &&
+        row.extension === extension &&
+        row.sizeBytes === BigInt(sizeBytes) &&
+        highlightUploadReceived(row.received, row.totalChunks).length === 0,
     );
+    if (twin === undefined) return null;
+    const isKept = await this.repository.touchUntouched(userId, twin.id);
+    return isKept ? twin : null;
+  }
+
+  /**
+   * Creates the new upload first and cancels the ones it replaces only then: a create refused for the
+   * disk, the per-user cap or the file system leaves the caller's other upload as it was.
+   */
+  private async startInPlaceOfIdle(
+    userId: string,
+    extension: string,
+    sizeBytes: number,
+    config: HighlightPolicySettings,
+  ): Promise<HighlightUploadRow> {
+    const replaced = await this.replaceableUploads(userId);
+    await this.requireDisk(sizeBytes, config, replaced);
+    const made = await this.start(userId, extension, sizeBytes, config, replaced);
+    for (const row of replaced) await this.discard(row, HighlightUploadStatus.CANCELLED);
+    return made;
   }
 
   /**
    * One upload at a time: a busy one blocks a new one, an idle or finished one (a closed tab, a
-   * checked file nobody used) is replaced. A file a job already reads is left alone.
+   * checked file nobody used) is to be replaced. A file a job already reads is left alone.
    */
-  private async clearOwnOpenUploads(userId: string): Promise<void> {
+  private async replaceableUploads(userId: string): Promise<HighlightUploadRow[]> {
+    const replaced: HighlightUploadRow[] = [];
     for (const row of await this.repository.openOfUser(userId)) {
       const isReady = row.status === HighlightUploadStatus.READY;
       if (isReady && (await this.repository.jobOf(row.id)) !== null) continue;
@@ -247,14 +271,21 @@ export class HighlightUploadRouteService {
       if (!isReady && idleMs < HIGHLIGHT_UPLOAD_STALE_MS) {
         throw new HighlightError(HighlightErrorCode.HIGHLIGHT_CONCURRENCY_LIMIT);
       }
-      await this.discard(row, HighlightUploadStatus.CANCELLED);
+      replaced.push(row);
     }
+    return replaced;
   }
 
   /** Room on the volume and inside the budget: sparse files only take what has been written. */
-  private async requireDisk(sizeBytes: number, config: HighlightPolicySettings): Promise<void> {
+  private async requireDisk(
+    sizeBytes: number,
+    config: HighlightPolicySettings,
+    replaced: readonly HighlightUploadRow[],
+  ): Promise<void> {
     const free = await this.files.freeBytes(highlightUploadsRoot(this.root));
-    const open = await this.repository.openBytes();
+    const open =
+      (await this.repository.openBytes()) -
+      replaced.reduce((total, row) => total + row.sizeBytes, 0n);
     const size = BigInt(sizeBytes);
     const roomOnDisk = free !== null && free >= size + BigInt(config.minFreeDiskBytes);
     if (!roomOnDisk || open + size > BigInt(config.diskBudgetBytes)) {
@@ -266,14 +297,21 @@ export class HighlightUploadRouteService {
     userId: string,
     extension: string,
     sizeBytes: number,
+    config: HighlightPolicySettings,
+    replaced: readonly HighlightUploadRow[],
   ): Promise<HighlightUploadRow> {
-    const row = await this.repository.create({
-      userId,
-      extension,
-      sizeBytes: BigInt(sizeBytes),
-      chunkBytes: HIGHLIGHT_UPLOAD_CHUNK_BYTES,
-      totalChunks: highlightUploadChunkCount(sizeBytes),
-    });
+    const row = await this.repository.createWithinUserLimit(
+      {
+        userId,
+        extension,
+        sizeBytes: BigInt(sizeBytes),
+        chunkBytes: HIGHLIGHT_UPLOAD_CHUNK_BYTES,
+        totalChunks: highlightUploadChunkCount(sizeBytes),
+      },
+      BigInt(highlightOpenUploadMaxBytes(config)),
+      replaced.map((old) => old.id),
+    );
+    if (row === null) throw new HighlightError(HighlightErrorCode.HIGHLIGHT_UPLOAD_SPACE_LIMIT);
     const directory = highlightUploadDirectory(this.root, row.id);
     const part = highlightUploadPartPath(this.root, row.id);
     try {

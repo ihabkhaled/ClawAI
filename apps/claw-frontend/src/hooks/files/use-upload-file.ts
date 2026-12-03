@@ -31,7 +31,10 @@ export function useUploadFile() {
     },
     onError: (error: Error) => {
       logger.error({ component: 'files', action: 'upload-file-error', message: error.message });
-      showToast.apiError(error, t('files.fileUploadFailed'), { translate: t });
+      showToast.apiError(error, t('files.fileUploadFailed'), {
+        translate: t,
+        uploadSurface: true,
+      });
     },
   });
 

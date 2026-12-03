@@ -1,4 +1,5 @@
 import type { ReportSectionLabels } from '../types/processing.types';
+import { LiveRunFailureCode } from '../../../common/enums/live-run-failure-code.enum';
 import { LiveCapability, LiveRunStatus, LiveSessionState } from '../../../generated/prisma';
 
 // ── Identity ────────────────────────────────────────────────────────────────
@@ -309,3 +310,16 @@ export const REPORT_SECTION_LABELS: Readonly<Record<string, ReportSectionLabels>
   th: { summary: 'สรุป', chapters: 'บท', moments: 'ทีละช่วง', quotes: 'คำพูดสำคัญ' },
   zh: { summary: '摘要', chapters: '章节', moments: '逐刻回顾', quotes: '关键引语' },
 };
+
+/**
+ * An error's code (its message) to the reason stored with a FAILED run and shown to its viewers. Every reason also
+ * maps to itself: the poll ceiling throws an already-mapped reason, which is mapped again when the run ends.
+ */
+export const RUN_FAILURE_CODE_BY_ERROR: ReadonlyMap<string, LiveRunFailureCode> = new Map([
+  ...Object.values(LiveRunFailureCode).map((code): [string, LiveRunFailureCode] => [code, code]),
+  ['LIVE_SCAN_TOO_LARGE', LiveRunFailureCode.RECORDING_TOO_LARGE],
+  ['LIVE_SCAN_REJECTED', LiveRunFailureCode.MEDIA_REJECTED],
+  ['LIVE_SCAN_UNSUPPORTED', LiveRunFailureCode.MEDIA_UNUSABLE],
+  ['LIVE_RECORDED_UNREADABLE', LiveRunFailureCode.MEDIA_UNUSABLE],
+  ['LIVE_RECORDED_DOWNLOAD_FAILED', LiveRunFailureCode.SOURCE_UNREACHABLE],
+]);

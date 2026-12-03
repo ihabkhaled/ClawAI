@@ -13,14 +13,12 @@ import { toSafePreviewBlob } from '@/utilities/safe-preview-blob.utility';
  * eagerly, but a video or a 50MB archive member is not, so those wait for the
  * user to press play/download.
  *
- * `safePreviewType` retypes the blob before its URL is made (`toSafePreviewBlob`): a blob: URL is our origin,
- * so a file the user can open in a tab must not keep an SVG or HTML type. Callers that only feed a player or
- * an <img> leave it off.
+ * The blob is always retyped before its URL is made (`toSafePreviewBlob`): a blob: URL is our origin, and even
+ * a player or an <img> lets the user open it in a tab, so an SVG or HTML file never keeps its own type.
  */
 export function useAuthenticatedFileBlob(
   path: string,
   autoLoad: boolean,
-  safePreviewType = false,
 ): UseAuthenticatedFileBlobReturn {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
@@ -48,13 +46,13 @@ export function useAuthenticatedFileBlob(
         return response.blob();
       })
       .then((downloaded) => {
-        const fetchedBlob = safePreviewType ? toSafePreviewBlob(downloaded) : downloaded;
+        const safeBlob = toSafePreviewBlob(downloaded);
         if (previousUrlRef.current) {
           URL.revokeObjectURL(previousUrlRef.current);
         }
-        const objectUrl = URL.createObjectURL(fetchedBlob);
+        const objectUrl = URL.createObjectURL(safeBlob);
         previousUrlRef.current = objectUrl;
-        setBlob(fetchedBlob);
+        setBlob(safeBlob);
         setBlobUrl(objectUrl);
       })
       .catch((fetchError: unknown) => {
@@ -72,7 +70,7 @@ export function useAuthenticatedFileBlob(
       .finally(() => {
         setIsLoading(false);
       });
-  }, [path, safePreviewType]);
+  }, [path]);
 
   useEffect(() => {
     if (autoLoad) {

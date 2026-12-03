@@ -3,6 +3,7 @@ import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { EventPattern, type LiveRunEndedPayload } from '@claw/shared-types';
 
 import type { LiveRunEndReason } from '../../../common/enums/live-run-end-reason.enum';
+import { LiveRunFailureCode } from '../../../common/enums/live-run-failure-code.enum';
 import { LiveStatusCode } from '../../../common/enums/live-status-code.enum';
 import { LiveStreamEventType } from '../../../common/enums/live-stream-event-type.enum';
 import { LiveRunStatus } from '../../../generated/prisma';
@@ -48,12 +49,16 @@ export class RunLifecycleManager {
     await this.events.emit([this.statusEvent(context, code)]);
   }
 
-  /** Terminal transition (STOPPED/ENDED/FAILED): frees activeKey and the lease, then announces. */
+  /**
+   * Terminal transition (STOPPED/ENDED/FAILED): frees activeKey and the lease, then announces. A FAILED run stores
+   * why (`failureCode`) and tells its viewers at once.
+   */
   async finish(
     context: WorkerContext,
     status: LiveRunStatus,
     reason: LiveRunEndReason,
     processedMs: number,
+    failureCode: LiveRunFailureCode = LiveRunFailureCode.FAILED,
   ): Promise<void> {
     const endedAt = new Date();
     await this.writer.commit(context.lease, async (tx) => {
@@ -64,12 +69,15 @@ export class RunLifecycleManager {
           activeKey: null,
           endedAt,
           leaseOwner: null,
-          failureCode: status === LiveRunStatus.FAILED ? reason : null,
+          failureCode: status === LiveRunStatus.FAILED ? failureCode : null,
         },
       });
     });
     if (status === LiveRunStatus.ENDED)
       await this.events.emit([this.statusEvent(context, LiveStatusCode.ENDED)]);
+    if (status === LiveRunStatus.FAILED) {
+      await this.events.emit([this.statusEvent(context, LiveStatusCode.FAILED, { failureCode })]);
+    }
     await this.announce(context, reason, endedAt, processedMs);
   }
 
@@ -106,13 +114,17 @@ export class RunLifecycleManager {
     }
   }
 
-  private statusEvent(context: WorkerContext, status: LiveStatusCode): LiveStreamEvent {
+  private statusEvent(
+    context: WorkerContext,
+    status: LiveStatusCode,
+    data: Record<string, unknown> = {},
+  ): LiveStreamEvent {
     return {
       type: LiveStreamEventType.STATUS,
       runId: context.lease.runId,
       startAt: Date.now(),
       status,
-      data: {},
+      data,
     };
   }
 }

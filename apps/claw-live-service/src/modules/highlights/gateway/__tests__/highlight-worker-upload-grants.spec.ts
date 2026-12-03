@@ -84,6 +84,13 @@ describe('the worker grants on highlight_uploads', () => {
     expect(grant?.[1]).toBe('SELECT');
   });
 
+  it('may upsert the one scanner health row and nothing wider (ADR-259 amendment)', () => {
+    expect(HIGHLIGHT_WORKER_TABLE_GRANTS).toContainEqual([
+      'highlight_scanner_health',
+      'SELECT, INSERT, UPDATE',
+    ]);
+  });
+
   it('covers every column the worker repository writes', () => {
     const written = columnsSet(REPOSITORY);
     expect(written.length).toBeGreaterThan(8);

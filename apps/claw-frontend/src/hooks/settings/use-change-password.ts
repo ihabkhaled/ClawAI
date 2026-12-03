@@ -51,7 +51,7 @@ export function useChangePassword(onSuccess?: () => void) {
         action: 'change-password-error',
         message: error.message,
       });
-      showToast.apiError(error, t('settings.passwordChangeFailed'));
+      showToast.apiError(error, t('settings.passwordChangeFailed'), { translate: t });
     },
   });
 

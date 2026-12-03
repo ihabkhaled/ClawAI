@@ -189,6 +189,7 @@ describe('useHighlightUpload', () => {
 
   it.each([
     [HighlightErrorCode.HIGHLIGHT_DAILY_UPLOAD_LIMIT, 'highlights.errors.dailyUploadLimit'],
+    [HighlightErrorCode.HIGHLIGHT_UPLOAD_SPACE_LIMIT, 'highlights.errors.uploadSpaceLimit'],
     [HighlightErrorCode.HIGHLIGHT_FILE_SOURCE_DISABLED, 'highlights.errors.fileSourceDisabled'],
     [HighlightErrorCode.HIGHLIGHT_CONCURRENCY_LIMIT, 'highlights.upload.errors.busy'],
     [HighlightErrorCode.HIGHLIGHT_DISK_UNAVAILABLE, 'highlights.errors.capacity'],
@@ -248,6 +249,33 @@ describe('useHighlightUpload', () => {
     await act(() => Promise.resolve());
     expect(repo.completeUpload).not.toHaveBeenCalled();
     expect(result.current.phase).toBe(HighlightUploadPhase.IDLE);
+  });
+
+  it('shows 0% as soon as the sending starts, before the first part has finished', async () => {
+    repo.sendUploadChunk.mockReturnValue(new Promise(() => undefined));
+    const { result } = mount();
+    act(() => result.current.choose(file()));
+    await waitFor(() => expect(result.current.phase).toBe(HighlightUploadPhase.UPLOADING));
+    expect(result.current.progress).toMatchObject({ percent: 0, bytesUploaded: 0, totalBytes: 10 });
+  });
+
+  it('forgets an upload a job was made from, so leaving the page does not cancel it', async () => {
+    const { result, unmount } = mount();
+    act(() => result.current.choose(file()));
+    await waitFor(() => expect(result.current.phase).toBe(HighlightUploadPhase.READY));
+    act(() => result.current.markUsed('token-1'));
+    expect(window.sessionStorage.getItem(HIGHLIGHT_UPLOAD_SESSION_KEY)).toBeNull();
+    unmount();
+    expect(repo.cancelUpload).not.toHaveBeenCalled();
+  });
+
+  it('still cancels on leaving when the job was made from another source', async () => {
+    const { result, unmount } = mount();
+    act(() => result.current.choose(file()));
+    await waitFor(() => expect(result.current.phase).toBe(HighlightUploadPhase.READY));
+    act(() => result.current.markUsed('a-link-token'));
+    unmount();
+    expect(repo.cancelUpload).toHaveBeenCalledWith('up1');
   });
 
   it('drops an upload left by an earlier page load, and the running one when it unmounts', async () => {

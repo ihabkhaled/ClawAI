@@ -22,6 +22,7 @@ import {
   HIGHLIGHT_UPLOAD_ROW_KEEP_MS,
   HIGHLIGHT_UPLOAD_SWEEP_BATCH,
   HIGHLIGHT_UPLOAD_SWEEP_INTERVAL_MS,
+  HIGHLIGHT_UPLOAD_UNTOUCHED_ABANDON_MS,
   HIGHLIGHT_UPLOAD_VALIDATING_STUCK_MS,
 } from '../constants/highlight-upload.constants';
 import { HighlightUploadRepository } from '../repositories/highlight-upload.repository';
@@ -30,6 +31,7 @@ import type { HighlightUploadRow } from '../types/highlight-upload.types';
 /**
  * Keeps the upload volume honest (LIVE_ROLE api and all; every step is idempotent, so two replicas
  * running it at once only do the same work twice):
+ *  - an upload that never received a chunk is dropped after 10 minutes;
  *  - an upload nobody touched for an hour, and a checked file no job took in an hour, is dropped;
  *  - a check no worker finished (none alive, or a scanner that never answered) is refused;
  *  - the file of a refused upload (an infected one included) is deleted: the worker's volume is read-only, so
@@ -70,6 +72,7 @@ export class HighlightUploadSweeperService implements OnModuleInit, OnModuleDest
     try {
       let changed = 0;
       for (const step of [
+        () => this.dropUntouched(now),
         () => this.dropAbandoned(now),
         () => this.refuseStuckChecks(now),
         () => this.removeRefusedFiles(now),
@@ -89,6 +92,21 @@ export class HighlightUploadSweeperService implements OnModuleInit, OnModuleDest
     } finally {
       this.running = false;
     }
+  }
+
+  /** The row first, only if it is still empty and still idle; the folder only when that won. */
+  private async dropUntouched(now: Date): Promise<number> {
+    const cutoff = new Date(now.getTime() - HIGHLIGHT_UPLOAD_UNTOUCHED_ABANDON_MS);
+    let dropped = 0;
+    for (const row of await this.repository.untouchedSince(cutoff, HIGHLIGHT_UPLOAD_SWEEP_BATCH)) {
+      if (!(await this.repository.expireUntouched(row.id, row.received, cutoff))) continue;
+      const directory = highlightUploadDirectory(this.root, row.id);
+      if (directory !== null) {
+        await this.queue.serialize(row.id, () => this.files.removeDirectory(directory));
+      }
+      dropped += 1;
+    }
+    return dropped;
   }
 
   private async dropAbandoned(now: Date): Promise<number> {

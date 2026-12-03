@@ -138,4 +138,19 @@ describe('statusCodeFor', () => {
     expect(statusCodeFor(LiveSessionState.GRACE, null)).toBe(LiveStatusCode.GRACE);
     expect(statusCodeFor(LiveSessionState.DETACHED, null)).toBe(LiveStatusCode.COMPLETED);
   });
+
+  it('a failed run is never shown as analyzing, paused or waiting for credits', () => {
+    const failed = { status: LiveRunStatus.FAILED, lastCommitAt: null };
+    for (const state of [
+      LiveSessionState.CONNECTING,
+      LiveSessionState.ACTIVE,
+      LiveSessionState.PAUSED,
+      LiveSessionState.CREDITS_REQUIRED,
+      LiveSessionState.GRACE,
+      LiveSessionState.EXHAUSTED,
+    ]) {
+      expect(statusCodeFor(state, failed)).toBe(LiveStatusCode.FAILED);
+    }
+    expect(statusCodeFor(LiveSessionState.DETACHED, failed)).toBe(LiveStatusCode.COMPLETED);
+  });
 });

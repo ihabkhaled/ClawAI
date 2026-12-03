@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { API_BASE_URL } from '@/constants';
 import { getAccessToken, logger } from '@/utilities';
+import { toSafePreviewBlob } from '@/utilities/safe-preview-blob.utility';
 
 export function useAuthenticatedImage(path: string | undefined) {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
@@ -32,12 +33,17 @@ export function useAuthenticatedImage(path: string | undefined) {
         if (previousUrlRef.current) {
           URL.revokeObjectURL(previousUrlRef.current);
         }
-        const objectUrl = URL.createObjectURL(blob);
+        const objectUrl = URL.createObjectURL(toSafePreviewBlob(blob));
         previousUrlRef.current = objectUrl;
         setBlobUrl(objectUrl);
       })
       .catch(() => {
-        logger.warn({ component: 'chat', action: 'authenticated-image-error', message: 'Failed to fetch authenticated image', details: { path } });
+        logger.warn({
+          component: 'chat',
+          action: 'authenticated-image-error',
+          message: 'Failed to fetch authenticated image',
+          details: { path },
+        });
       });
 
     return () => {

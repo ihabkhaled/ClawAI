@@ -486,6 +486,7 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     youtubeDownloadScopeHint:
       '实验性功能。Google 没有公开记录此权限，ClawAI 中目前也没有任何功能使用它。开启后，用户会在 Google 的页面上看到一项额外的可选权限，Google 的应用审核可能会询问为何请求。默认关闭。',
     maxUploadMib: '可上传的最大视频文件（MiB）',
+    maxOpenUploadMibPerUser: '每位用户进行中的上传总量 (MiB)',
     deniedPlatforms: '屏蔽的平台',
     deniedPlatformsHint: '平台名称用逗号分隔。',
     plansTitle: '套餐',
@@ -612,6 +613,8 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     dailyProbeLimit: '您今天检查的视频链接过多，请明天再试。',
     fileSourceDisabled: '目前已关闭用上传文件开始。请使用视频链接。',
     dailyUploadLimit: '你今天上传的视频太多了，请明天再试。',
+    uploadSpaceLimit:
+      '仍在上传或等待任务的视频已占满您账户的上传空间。请等当前任务开始后再试，或选择更小的文件。',
     uploadFailed: '无法发送上传内容，请重试。',
     sourceScanLimit: '此视频太大，无法进行安全扫描。请尝试更短或画质更低的版本，或改为上传文件。',
     uploadInfected: '此文件已被拦截，因为它未通过安全扫描。',

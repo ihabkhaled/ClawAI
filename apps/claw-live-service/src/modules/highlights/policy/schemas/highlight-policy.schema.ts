@@ -85,6 +85,7 @@ const policyShapeSchema = z.strictObject({
   probesPerUserPerDay: within(added.probesPerUserPerDay).optional(),
   resultRetentionHours: within(added.resultRetentionHours).optional(),
   maxUploadBytes: within(added.maxUploadBytes).optional(),
+  maxOpenUploadBytesPerUser: within(added.maxOpenUploadBytesPerUser).optional(),
   wordTimingEnabled: z.boolean().optional(),
   fileSourceEnabled: z.boolean().optional(),
   youtubeDownloadScopeEnabled: z.boolean().optional(),

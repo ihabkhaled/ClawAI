@@ -1,6 +1,9 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 
-import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
+import {
+  describeErrorForLog,
+  describeFetchFailure,
+} from '../../../common/utilities/describe-fetch-failure.utility';
 import {
   EVIDENCE_FETCH_CONCURRENCY,
   EVIDENCE_FETCH_MAX_PER_HOST,
@@ -179,7 +182,7 @@ export class ResearchManager {
       return await outcome;
     } catch (error) {
       const message = describeFetchFailure(error);
-      this.logger.warn(`Research run ${runId} failed: ${message}`);
+      this.logger.warn(`Research run ${runId} failed: ${describeErrorForLog(error)}`);
       trace.push(traceEntry('run.failed', 'error', null, message));
       return this.failRun(runId, trace, message);
     }
@@ -516,7 +519,7 @@ export class ResearchManager {
       return validated;
     } catch (error) {
       const message = describeFetchFailure(error);
-      this.logger.warn(`research.validate_failed: ${message}`);
+      this.logger.warn(`research.validate_failed: ${describeErrorForLog(error)}`);
       trace.push(traceEntry('validate', 'warning', Date.now() - start, message));
       return bundle;
     }

@@ -295,3 +295,15 @@ the bare ones on `/features/live-intelligence` and its platforms page were paper
 bare button is now ink on paper (16.8:1 light, 16.9:1 dark); the panel rule keeps paper on ink; the focus ring follows
 the ground. `editorial-cta-buttons-contrast.test.ts` pins both rules. Measured headless at 1440 and 390, light and dark,
 English and Arabic. A new button in this vocabulary needs no per-page colour: put it in or out of the panel.
+
+## 11. The call-to-action panel takes exactly two children (2026-12-03)
+
+`.editorial-comparison__cta` lays out two children: copy, then `__cta-actions`. Wrap the eyebrow, title and sentence in
+one `<div>`, and give the title `editorial-comparison__cta-copy`, never `__section-heading` (ink text on the panel's ink
+ground, so it cannot be seen). Loose children are laid side by side and squeeze each other and the buttons. The Live
+Intelligence overview and platforms pages and both Threads overview panels had this fault.
+
+The panel is a wrapping flex row, not a viewport breakpoint: the buttons sit beside the copy only while it keeps 18rem,
+otherwise they drop below it. The old `minmax(0, 1fr) auto` grid from 48rem ignored the section navigation and left the
+copy 0px wide at 768 (Highlight Studio included).
+`components/marketing/__tests__/editorial-cta-panel-layout.test.tsx` pins the four panels and the layout rule.

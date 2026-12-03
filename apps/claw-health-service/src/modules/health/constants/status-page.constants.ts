@@ -19,6 +19,11 @@ export const COMPONENT_MEMBERS: readonly ComponentMembers[] = [
   { component: StatusComponent.FILES, services: ['file-service', 'file-generation-service'] },
   // `clamav` is a DEPENDENCY_PROBES row (file-service reports clamd), not a SERVICE_URLS entry.
   { component: StatusComponent.ANTIVIRUS, services: ['clamav'] },
+  // Two DEPENDENCY_PROBES rows reported by live-service: reachable, and signatures at most two days old.
+  {
+    component: StatusComponent.HIGHLIGHT_ANTIVIRUS,
+    services: ['highlight-clamav', 'highlight-clamav-signatures'],
+  },
   { component: StatusComponent.IMAGES, services: ['image-service'] },
   { component: StatusComponent.RESEARCH, services: ['research-service'] },
   // DEPENDENCY_PROBES rows reported by research-service (ADR-121 addendum).

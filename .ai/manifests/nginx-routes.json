@@ -465,6 +465,12 @@
     },
     {
       "location": "~",
+      "port": 4014,
+      "service": "workspace-service",
+      "source": "infra/nginx/locations.conf"
+    },
+    {
+      "location": "~",
       "port": 4015,
       "service": "agent-service",
       "source": "infra/nginx/locations.conf"

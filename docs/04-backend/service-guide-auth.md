@@ -24,7 +24,7 @@ The auth service handles user registration, login, JWT issuance, refresh token r
 | passwordHash           | String                   | Argon2 hash                          |
 | role                   | UserRole enum            | ADMIN, OPERATOR, VIEWER              |
 | status                 | UserStatus enum          | ACTIVE, SUSPENDED, PENDING           |
-| mustChangePassword     | Boolean                  | Forces password change on login      |
+| mustChangePassword     | Boolean                  | Web app holds the user on the change |
 | languagePreference     | UserLanguagePreference   | EN, AR, FR, IT, DE, ES, RU, PT       |
 | appearancePreference   | UserAppearancePreference | SYSTEM, LIGHT, DARK                  |
 | currencyPreferenceMode | CurrencyPreferenceMode   | AUTO, MANUAL — display only          |
@@ -58,6 +58,10 @@ server pepper (never the raw values); `firstIp`, `lastIp`, `userAgent`,
 indexed on both hashes, cascades with the user. `users.registration_network`
 (IPv4 /24 or IPv6 /48 of the registration IP) sits beside it. Both are personal
 data and admin-only, like `registration_ip`.
+
+`mustChangePassword` is enforced by the web app only: it holds the user on the change-password page, but no service
+refuses their other API requests. `PATCH /users/me/password` refuses a new password equal to the stored one
+(`SAME_PASSWORD_ERROR`) and clears the flag on success.
 
 ## API Endpoints
 

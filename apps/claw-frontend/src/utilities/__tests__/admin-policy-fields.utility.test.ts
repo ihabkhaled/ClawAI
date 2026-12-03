@@ -23,6 +23,7 @@ const DEFAULTS = {
   probesPerUserPerDay: 60,
   resultRetentionHours: 2,
   maxUploadBytes: 4 * 1024 ** 3,
+  maxOpenUploadBytesPerUser: 4 * 1024 ** 3,
 };
 
 describe('optional Highlight settings', () => {
@@ -32,6 +33,7 @@ describe('optional Highlight settings', () => {
       ['', '5.00'],
       ['', '60'],
       ['', '2'],
+      ['', '4096'],
       ['', '4096'],
     ]);
     const built = withHighlightAddedSettings({ config: {} as never, invalidPaths: [] }, {});

@@ -253,7 +253,7 @@
         "PublishedArtifact",
         "TranscriptionPlatformCost"
       ],
-      "testFiles": 128,
+      "testFiles": 131,
       "testRunner": "vitest"
     },
     {
@@ -333,6 +333,7 @@
         "HighlightRendition",
         "HighlightResearchNote",
         "HighlightRightsAttestation",
+        "HighlightScannerHealth",
         "HighlightSignalBucket",
         "HighlightSpendReservation",
         "HighlightStageRun",
@@ -364,7 +365,7 @@
         "LiveUsageMonth",
         "LiveViewerSession"
       ],
-      "testFiles": 278,
+      "testFiles": 280,
       "testRunner": "vitest"
     },
     {
@@ -425,7 +426,7 @@
         "MemoryUsage",
         "WorkspaceObjectEmbedding"
       ],
-      "testFiles": 35,
+      "testFiles": 36,
       "testRunner": "vitest"
     },
     {
@@ -578,7 +579,7 @@
         "SearchProvider",
         "SearchRun"
       ],
-      "testFiles": 150,
+      "testFiles": 153,
       "testRunner": "vitest"
     },
     {

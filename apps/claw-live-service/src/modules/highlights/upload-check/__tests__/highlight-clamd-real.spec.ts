@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { HighlightClamdClient } from '../clients/highlight-clamd.client';
+import { parseHighlightClamdVersion } from '../utilities/highlight-scanner-health.utility';
 import { eicarTestString } from './support/fake-clamd';
 
 const PORT = Number(process.env['HIGHLIGHT_CLAMD_SPEC_PORT'] ?? '0');
@@ -36,6 +37,15 @@ async function scan(name: string, content: Buffer) {
 }
 
 describe.skipIf(PORT === 0)('the real ClamAV over INSTREAM', () => {
+  it('answers zVERSION with a database version and a build time the worker can read', async () => {
+    const client = new HighlightClamdClient({ host: '127.0.0.1', port: PORT });
+    const version = parseHighlightClamdVersion(await client.version());
+    expect(version?.signatureVersion).toBeGreaterThan(20_000);
+    const builtAt = version?.signatureBuiltAt?.getTime() ?? Number.NaN;
+    expect(builtAt).toBeLessThanOrEqual(Date.now());
+    expect(builtAt).toBeGreaterThan(Date.UTC(2026, 0, 1));
+  });
+
   it('says a clean file is clean and returns its sha256', async () => {
     const content = Buffer.alloc(3_000_000, 'clean video bytes ');
     const verdict = await scan('clean.bin', content);

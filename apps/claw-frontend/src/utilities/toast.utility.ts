@@ -2,7 +2,7 @@ import { toast } from '@/components/ui/use-toast';
 import type { ToastAction } from '@/components/ui/use-toast';
 import { ToastVariant } from '@/enums/toast-variant.enum';
 import type { ApiClientError } from '@/services/shared/api-client';
-import type { TranslateFunction } from '@/types';
+import type { ToastTitleFields, TranslateFunction } from '@/types';
 
 import { formatApiFieldErrors } from './api-error-fields.utility';
 import { resolveApiErrorMessage } from './api-error-message.utility';
@@ -32,11 +32,22 @@ type ToastOptions = {
    * scope should always pass it.
    */
   translate?: TranslateFunction;
+  /**
+   * `apiError` for a file upload (needs `translate`): a 4xx with no sentence here reads as the fallback, and
+   * the server's field-level text is not appended.
+   */
+  uploadSurface?: boolean;
 };
+
+// There is no translator here, so a default title travels as a key and the
+// toaster says it in the reader's language.
+function titleOf(title: string | undefined, titleKey: string): ToastTitleFields {
+  return title === undefined ? { title, titleKey } : { title };
+}
 
 function success(options: ToastOptions): void {
   toast({
-    title: options.title ?? 'Success',
+    ...titleOf(options.title, 'common.success'),
     description: options.description,
     variant: ToastVariant.Success,
     action: options.action,
@@ -46,7 +57,7 @@ function success(options: ToastOptions): void {
 
 function error(options: ToastOptions): void {
   toast({
-    title: options.title ?? 'Error',
+    ...titleOf(options.title, 'common.error'),
     description: options.description,
     variant: ToastVariant.Error,
     action: options.action,
@@ -61,15 +72,17 @@ function apiError(err: unknown, fallbackMessage?: string, options?: ToastOptions
   let message = fallbackMessage ?? 'An unexpected error occurred';
 
   if (options?.translate) {
-    message = resolveApiErrorMessage(err, options.translate, message);
+    message = resolveApiErrorMessage(err, options.translate, message, {
+      uploadSurface: options.uploadSurface,
+    });
   } else if (err && typeof err === 'object' && 'message' in err) {
     const apiErr = err as ApiClientError;
     message = apiErr.message || message;
   }
 
-  // Field-level validation detail is appended either way — it is already
-  // per-field and carries no backend prose.
-  if (err && typeof err === 'object' && 'errors' in err) {
+  // Field-level validation detail is appended on every surface but an upload,
+  // which never shows server text.
+  if (options?.uploadSurface !== true && err && typeof err === 'object' && 'errors' in err) {
     const fieldErrors = formatApiFieldErrors((err as ApiClientError).errors);
     if (fieldErrors) {
       message = `${message} (${fieldErrors})`;
@@ -77,7 +90,7 @@ function apiError(err: unknown, fallbackMessage?: string, options?: ToastOptions
   }
 
   toast({
-    title: options?.title ?? 'Error',
+    ...titleOf(options?.title, 'common.error'),
     description: message,
     variant: ToastVariant.Error,
     action: options?.action,
@@ -87,7 +100,7 @@ function apiError(err: unknown, fallbackMessage?: string, options?: ToastOptions
 
 function info(options: ToastOptions): void {
   toast({
-    title: options.title ?? 'Info',
+    ...titleOf(options.title, 'common.info'),
     description: options.description,
     variant: ToastVariant.Info,
     action: options.action,
@@ -97,7 +110,7 @@ function info(options: ToastOptions): void {
 
 function warning(options: ToastOptions): void {
   toast({
-    title: options.title ?? 'Warning',
+    ...titleOf(options.title, 'common.warning'),
     description: options.description,
     variant: ToastVariant.Warning,
     action: options.action,

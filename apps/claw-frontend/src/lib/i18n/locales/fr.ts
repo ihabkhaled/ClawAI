@@ -2331,6 +2331,7 @@ export const fr: TranslationDictionary = {
         chat: 'Chat',
         files: 'Fichiers',
         antivirus: 'Analyseur antivirus (ClamAV)',
+        highlightAntivirus: 'Antivirus des vidéos importées (ClamAV)',
         webScraperCrawl4ai: 'Extracteur web : Crawl4AI',
         webScraperFlaresolverr: 'Extracteur web : FlareSolverr',
         webScraperFirecrawl: 'Extracteur web : Firecrawl',
@@ -2806,6 +2807,9 @@ export const fr: TranslationDictionary = {
     confirmPassword: 'Confirmer le mot de passe',
     passwordChanged: 'Mot de passe modifié avec succès',
     passwordChangeFailed: 'Échec du changement de mot de passe',
+    currentPasswordRequired: 'Saisissez votre mot de passe actuel.',
+    currentPasswordIncorrect: 'Votre mot de passe actuel est incorrect.',
+    newPasswordSameAsCurrent: "Le nouveau mot de passe doit être différent de l'actuel.",
     passwordRequirements:
       'Le mot de passe doit comporter au moins 8 caractères avec majuscule, minuscule et un chiffre',
     preferencesUpdated: 'Préférences mises à jour avec succès',
@@ -3854,6 +3858,18 @@ export const fr: TranslationDictionary = {
       loadFailed: 'Échec du chargement des exécutions.',
       emptyTitle: 'Aucune exécution de recherche',
       emptyDescription: 'Activez la recherche dans le chat pour produire des preuves.',
+      workflows: {
+        SEARCH_ONLY: 'Recherche seule',
+        SEARCH_THEN_FETCH: 'Recherche puis lecture des pages',
+        SEARCH_FETCH_EXTRACT: 'Recherche, lecture et extraction',
+        REPO_CLONE_ANALYZE: 'Analyse de dépôt',
+        SITE_CRAWL: 'Exploration du site',
+      },
+      statuses: {
+        RUNNING: 'En cours',
+        COMPLETED: 'Terminée',
+        FAILED: 'Échouée',
+      },
     },
     evidence: {
       title: 'Preuves de recherche en direct',
@@ -3862,6 +3878,8 @@ export const fr: TranslationDictionary = {
       confidence: 'Confiance',
       warnings: 'Avertissements',
       requestedModel: 'Modèle demandé',
+      warningGeneric:
+        'Une étape de cette recherche a échoué. Les détails techniques ne sont pas affichés.',
       toolsUsed: 'Outils',
     },
     results: {
@@ -4193,6 +4211,7 @@ export const fr: TranslationDictionary = {
     closeSearch: 'Fermer la recherche',
     navigation: 'Navigation principale',
     notifications: 'Notifications',
+    breadcrumb: 'Fil d’Ariane',
     languageSelector: 'Sélectionner la langue',
     themeToggle: 'Basculer le thème',
     userStatusOnline: 'En ligne',

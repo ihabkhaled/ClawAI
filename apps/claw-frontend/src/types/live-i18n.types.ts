@@ -200,6 +200,13 @@ export type LiveLocaleTranslation = {
     endedDescription: string;
     completedTitle: string;
     completedDescription: string;
+    failedTitle: string;
+    failedDescription: string;
+    failedTooLargeDescription: string;
+    failedRejectedDescription: string;
+    failedUnusableDescription: string;
+    failedScanUnavailableDescription: string;
+    failedSourceDescription: string;
   };
   highlight: {
     decision: string;

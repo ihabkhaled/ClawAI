@@ -401,6 +401,8 @@ export type HighlightStartInput = {
   estimate: HighlightEstimateResponse | null;
   userId: string;
   onPriceChanged: () => void;
+  /** Told which source token the new job was made from. */
+  onJobCreated: (probeToken: string) => void;
   t: TranslateFunction;
 };
 

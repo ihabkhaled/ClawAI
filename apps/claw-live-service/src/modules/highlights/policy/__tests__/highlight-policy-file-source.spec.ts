@@ -4,7 +4,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { seededPolicy } from '../../jobs/__tests__/fixtures/highlight-world.fixture';
-import { HIGHLIGHT_SOURCE_BYTES_CEILING } from '../constants/highlight-policy-schema.constants';
+import {
+  HIGHLIGHT_DISK_BYTES_CEILING,
+  HIGHLIGHT_SOURCE_BYTES_CEILING,
+} from '../constants/highlight-policy-schema.constants';
 import { HIGHLIGHT_POLICY_BOUNDS } from '../constants/highlight-policy-bounds.constants';
 import { highlightPolicySchema } from '../schemas/highlight-policy.schema';
 
@@ -46,5 +49,50 @@ describe('the file-source policy keys', () => {
       min: 1,
       max: HIGHLIGHT_SOURCE_BYTES_CEILING,
     });
+  });
+});
+
+describe('the per-user open upload cap', () => {
+  it('is optional, absent from the seed, and sends its range to the admin editor', () => {
+    expect(seed()).not.toHaveProperty('maxOpenUploadBytesPerUser');
+    const settings = { ...seed(), maxOpenUploadBytesPerUser: 8 * 1024 ** 3 };
+    expect(highlightPolicySchema.parse(settings)).toEqual(settings);
+    expect(HIGHLIGHT_POLICY_BOUNDS.added.maxOpenUploadBytesPerUser).toEqual({
+      min: 1,
+      max: HIGHLIGHT_DISK_BYTES_CEILING,
+    });
+  });
+
+  it('refuses a value outside the range or not a whole number', () => {
+    for (const value of [0, HIGHLIGHT_DISK_BYTES_CEILING + 1, 1.5, '5', null]) {
+      const change = { ...seed(), maxOpenUploadBytesPerUser: value };
+      expect([value, highlightPolicySchema.safeParse(change).success]).toEqual([value, false]);
+    }
+  });
+});
+
+describe('the open upload cap may not be below the largest upload', () => {
+  const MIB = 1024 ** 2;
+  /** The largest file ClamAV can scan, which bounds every upload. */
+  const SCAN_MAX = 2_147_483_645;
+  const parse = (change: object) => highlightPolicySchema.safeParse({ ...seed(), ...change });
+
+  it('refuses a smaller cap and names the field', () => {
+    const refused = parse({ maxUploadBytes: 64 * MIB, maxOpenUploadBytesPerUser: 64 * MIB - 1 });
+    expect(refused.success).toBe(false);
+    expect(refused.error?.issues.map((found) => [found.path, found.message])).toEqual([
+      [['maxOpenUploadBytesPerUser'], 'is below the largest upload'],
+    ]);
+    expect(parse({ maxOpenUploadBytesPerUser: 1 }).success).toBe(false);
+  });
+
+  it('accepts a cap equal to the largest file that can really be uploaded', () => {
+    expect(parse({ maxUploadBytes: 64 * MIB, maxOpenUploadBytesPerUser: 64 * MIB }).success).toBe(
+      true,
+    );
+    expect(parse({ maxUploadBytes: 4096 * MIB, maxOpenUploadBytesPerUser: SCAN_MAX }).success).toBe(
+      true,
+    );
+    expect(parse({ maxOpenUploadBytesPerUser: SCAN_MAX - 1 }).success).toBe(false);
   });
 });

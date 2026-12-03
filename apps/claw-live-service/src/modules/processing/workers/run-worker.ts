@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 
 import { LiveChunkOutcome } from '../../../common/enums/live-chunk-outcome.enum';
 import { LiveRunEndReason } from '../../../common/enums/live-run-end-reason.enum';
+import { LiveRunFailureCode } from '../../../common/enums/live-run-failure-code.enum';
 import { LiveStatusCode } from '../../../common/enums/live-status-code.enum';
 import { LiveRunStatus } from '../../../generated/prisma';
 import { LiveScanRefusalReason } from '../../file-scan/enums/live-scan-refusal-reason.enum';
@@ -22,6 +23,7 @@ import type {
   RunMemory,
   WorkerContext,
 } from '../types/processing.types';
+import { liveRunFailureCodeOf } from '../utilities/run-failure.utility';
 import { createRunMemory } from '../utilities/run-memory.utility';
 
 /**
@@ -147,7 +149,10 @@ export class RunWorker {
       // The reason only (a fetcher message names the host, never a signed query string).
       const reason = error instanceof Error ? error.message.slice(0, 160) : 'unknown';
       this.logger.warn(`run ${this.runId} poll failed (${String(this.pollFailures)}): ${reason}`);
-      if (this.pollFailures >= WORKER_MAX_POLL_FAILURES) throw new Error('LIVE_SOURCE_UNREACHABLE');
+      if (this.pollFailures >= WORKER_MAX_POLL_FAILURES) {
+        // The last failure's own reason when it has one (an unreadable file), else the source is unreachable.
+        throw new Error(liveRunFailureCodeOf(error) ?? LiveRunFailureCode.SOURCE_UNREACHABLE);
+      }
       return { chunks: [], ended: false, latestSegmentFile: null };
     }
   }
@@ -166,7 +171,7 @@ export class RunWorker {
   private scanUnavailable(): ChunkPoll {
     this.scanUnavailableSince ??= Date.now();
     if (Date.now() - this.scanUnavailableSince >= WORKER_SCAN_UNAVAILABLE_CEILING_MS) {
-      throw new Error('LIVE_SCAN_UNAVAILABLE');
+      throw new Error(LiveRunFailureCode.SCAN_UNAVAILABLE);
     }
     this.logger.warn(`run ${this.runId} waits: the safety scan gave no verdict`);
     return { chunks: [], ended: false, latestSegmentFile: null };
@@ -275,6 +280,16 @@ export class RunWorker {
     }
     const code = error instanceof Error ? error.message.slice(0, 60) : 'UNKNOWN';
     this.logger.warn(`run ${this.runId}: worker failed (${code})`);
-    await this.finish(LiveRunStatus.FAILED, LiveRunEndReason.FAILED).catch(() => {});
+    try {
+      await this.deps.lifecycle.finish(
+        this.context,
+        LiveRunStatus.FAILED,
+        LiveRunEndReason.FAILED,
+        this.memory.processedMs,
+        liveRunFailureCodeOf(error) ?? LiveRunFailureCode.FAILED,
+      );
+    } catch {
+      // The run may be gone or taken over: there is nothing left to tell.
+    }
   }
 }

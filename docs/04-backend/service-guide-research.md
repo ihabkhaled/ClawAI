@@ -899,6 +899,22 @@ The admin runs page (`/research/runs`, frontend) polled `GET /api/v1/research/ru
 - **No shared-types change.** The flag is optional and read only by the frontend type `ResearchEvidenceItem`.
 - **Measured** (spec fixture 30 runs x 40 items x 6,000-char snippets): 7,693,131 bytes before, 1,244,331 after; the
   spec fails above 1.5 MB. Dev database, newest 30 runs (all users): bundles 1.37 MB, of which snippets 0.76 MB.
-- **Not cut:** `items[].structured` (0.46 MB of that dev sample, SEARCH_FETCH_EXTRACT profile data) and the run's
-  `trace`. The runs page does not read `structured`; trimming it is a separate decision.
+- **`structured` is not sent either.** The list leaves out `bundle.items[].structured`
+  (`RESEARCH_RUN_LIST_OMITTED_ITEM_KEYS`, the SEARCH_FETCH_EXTRACT headings, paragraphs and tables): the runs page
+  and its `EvidenceViewer` never read it, and no other caller uses the list. The detail route, the stored row and the
+  `POST` answers keep it. No flag is added. Measured on the newest 30 dev runs: the list answer went from 736,595 to
+  279,365 bytes (stored rows 1,416,526; 64 items carried `structured`).
+- **Not cut:** the run's `trace` and `bundle.validation`.
 - Frontend side: the same page polls only while a run is `RUNNING` (see `apps/claw-frontend/CLAUDE.md`).
+
+## Update 2026-12-03 - fixed failure sentences, NUL-safe writes, Firecrawl v2
+
+- **Failure text.** `bundle.warnings`, `ResearchRun.errorMessage`, `SearchRun.errorMessage`, `FetchJob.errorMessage`,
+  runtime-crawl warnings and trace details no longer carry raw error text. They hold fixed, host-free sentences
+  (`failure-sentence.constants.ts`), for example `Fetch failed for <url>: The server answered HTTP 404.` and
+  `Provider Firecrawl failed: It could not be processed.` The raw reason is in the service log only.
+- **NUL.** Every repository write of outside text removes NUL characters (`without-nul.utility.ts`).
+- **Firecrawl.** `/v2/search` returns `data.web`; the adapter read `data` as a list and failed every search with
+  `map is not a function`. Both shapes are read now; any other shape is a provider failure with a fixed sentence.
+- **Old rows.** Rows stored before this change keep their text; the web app shows one translated sentence in place of
+  driver or runtime text.

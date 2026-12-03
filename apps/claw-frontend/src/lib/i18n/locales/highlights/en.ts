@@ -515,6 +515,7 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     youtubeDownloadScopeHint:
       "Experimental. Google does not document this permission, and nothing in ClawAI uses it yet. When on, users see one extra, optional permission on Google's screen, and Google's app review may ask why it is requested. Off by default.",
     maxUploadMib: 'Largest uploaded video file (MiB)',
+    maxOpenUploadMibPerUser: 'Uploads in progress per user, all together (MiB)',
     deniedPlatforms: 'Blocked platforms',
     deniedPlatformsHint: 'Platform names separated by commas.',
     plansTitle: 'Plans',
@@ -646,6 +647,8 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     fileSourceDisabled:
       'Starting from an uploaded file is switched off right now. Use a video link.',
     dailyUploadLimit: 'You uploaded too many videos today. Try again tomorrow.',
+    uploadSpaceLimit:
+      'Your videos that are still uploading or waiting for a job already use all the upload space of your account. Wait until your current jobs have started, or choose a smaller file.',
     uploadFailed: 'The upload could not be sent. Try again.',
     sourceScanLimit:
       'This video is larger than the safety scan can check. Try a shorter or lower-quality version, or upload the file instead.',

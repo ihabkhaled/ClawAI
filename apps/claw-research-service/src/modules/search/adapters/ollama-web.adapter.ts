@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
 
+import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
 import {
   HEALTH_CHECK_TIMEOUT_MS,
   OLLAMA_WEB_SEARCH_DEFAULT_BASE,
@@ -465,11 +466,11 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
     }
     const warning = this.buildLowRelevanceWarning(request.query);
     if (bing.status === 'rejected' && primaryResults.length === 0) {
-      const bingMessage = bing.reason instanceof Error ? bing.reason.message : 'Unknown error';
+      const bingMessage = describeFetchFailure(bing.reason);
       return {
         results: [],
         latencyMs: Date.now() - start,
-        warnings: [`${warning} Fallback search also failed: ${bingMessage}.`],
+        warnings: [`${warning} Fallback search also failed: ${bingMessage}`],
       };
     }
     return { results: [], latencyMs: Date.now() - start, warnings: [warning] };

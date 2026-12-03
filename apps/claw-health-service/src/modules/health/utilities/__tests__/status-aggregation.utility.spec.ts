@@ -112,6 +112,18 @@ describe('currentComponentStates', () => {
     expect(states.get(StatusComponent.FILES)).toBe(ComponentState.UP);
   });
 
+  it('shows stale scanner signatures as Degraded and an unreachable scanner as Down', () => {
+    const scanner = (reachable: ServiceStatus, fresh: ServiceStatus) =>
+      currentComponentStates([
+        result('highlight-clamav', reachable),
+        result('highlight-clamav-signatures', fresh),
+      ]).get(StatusComponent.HIGHLIGHT_ANTIVIRUS);
+
+    expect(scanner(ServiceStatus.UP, ServiceStatus.UP)).toBe(ComponentState.UP);
+    expect(scanner(ServiceStatus.UP, ServiceStatus.DOWN)).toBe(ComponentState.DEGRADED);
+    expect(scanner(ServiceStatus.DOWN, ServiceStatus.DOWN)).toBe(ComponentState.DOWN);
+  });
+
   it('is unknown for a component none of whose services were measured', () => {
     expect(currentComponentStates([]).get(StatusComponent.ACCOUNTS)).toBe(ComponentState.UNKNOWN);
   });

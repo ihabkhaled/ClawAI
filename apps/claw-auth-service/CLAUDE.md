@@ -967,3 +967,9 @@ before. Tests: `credit-cache-write.spec.ts` ("cached audio"), `model-rate.client
 `modelCostResponseSchema` and `ModelRateClient.toSnapshot` carry the four `longContext*` fields (default null). Do not
 drop them: the shared calculator holds at the tier from 80% of the threshold and settles at it above, and a missing
 field silently bills a long prompt at the short-prompt price. Pinned by `credit-long-context.spec.ts`.
+
+## Own password change (2026-12-03)
+
+`UsersService.changePassword` refuses a new password that verifies against the stored hash (`SAME_PASSWORD_ERROR`, 400),
+for forced and ordinary changes alike: a forced change must not "rotate" to the password the administrator knows.
+`mustChangePassword` is enforced by the web app only. No service refuses other requests while it is true.

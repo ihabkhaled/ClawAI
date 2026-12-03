@@ -88,3 +88,10 @@ production report), `lib/markdown/__tests__/markdown-renderer-bidi.test.tsx`,
 the Compare raw view), `components/chat/__tests__/narration-log.test.tsx` (work
 log lines) and `components/threads/__tests__/thread-mixed-direction.test.tsx`
 (article blocks, board card, list row, comment).
+
+## Controls follow the interface direction (2026-12-03)
+
+Text direction (above) is per block of text. The direction of a CONTROL is the interface's: `LocaleDirectionProvider`
+in `app/providers.tsx` gives Radix (tabs, select, dropdown menu, toast) the direction of the active locale. Radix
+defaults to `ltr` and writes `dir` on its own element, which overrides `<html dir="rtl">` for everything inside it.
+Test: `components/ui/__tests__/locale-direction-provider.test.tsx`.

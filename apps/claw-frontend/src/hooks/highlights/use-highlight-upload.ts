@@ -139,6 +139,10 @@ export function useHighlightUpload(input: UseHighlightUploadInput): UseHighlight
       }
       const id = view.id;
       setPhase(HighlightUploadPhase.UPLOADING);
+      // The panel draws progress only once there is some: show 0% while the first part is on its way.
+      setProgress(
+        computeUploadProgress({ bytesUploaded: 0, totalBytes: chosen.size, elapsedMs: 0 }),
+      );
       const held = new Set(view.receivedChunks);
       const startedAt = Date.now();
       let sent = 0;
@@ -287,6 +291,16 @@ export function useHighlightUpload(input: UseHighlightUploadInput): UseHighlight
     setPhase(HighlightUploadPhase.IDLE);
   }, [drop]);
 
+  // A job made from this file owns it now: leaving the page must not ask to cancel it.
+  const markUsed = useCallback(
+    (probeToken: string): void => {
+      if (probe?.probeToken === probeToken) {
+        forget();
+      }
+    },
+    [probe, forget],
+  );
+
   return {
     phase,
     probe,
@@ -301,5 +315,6 @@ export function useHighlightUpload(input: UseHighlightUploadInput): UseHighlight
     retry,
     cancel,
     reset,
+    markUsed,
   };
 }

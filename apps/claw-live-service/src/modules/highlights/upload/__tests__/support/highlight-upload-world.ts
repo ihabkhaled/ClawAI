@@ -81,6 +81,55 @@ export class FakeUploadRepository {
     );
   }
 
+  /** Check and insert in one step, as the real repository does under its per-user lock. */
+  createWithinUserLimit(
+    input: HighlightNewUpload,
+    maxOpenBytes: bigint,
+    replacedIds: readonly string[],
+  ): Promise<HighlightUpload | null> {
+    const held = [...this.rows.values()]
+      .filter((row) => row.userId === input.userId && OPEN.includes(row.status as never))
+      .filter((row) => !replacedIds.includes(row.id))
+      .reduce((total, row) => total + row.sizeBytes, 0n);
+    return held + input.sizeBytes > maxOpenBytes ? Promise.resolve(null) : this.create(input);
+  }
+
+  untouchedSince(cutoff: Date, take: number): Promise<Array<{ id: string; received: Uint8Array }>> {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter(
+          (row) =>
+            row.status === HighlightUploadStatus.UPLOADING &&
+            row.updatedAt < cutoff &&
+            row.received.every((byte) => byte === 0),
+        )
+        .slice(0, take)
+        .map((row) => ({ id: row.id, received: new Uint8Array(row.received) })),
+    );
+  }
+
+  touchUntouched(userId: string, id: string): Promise<boolean> {
+    const row = this.rows.get(id);
+    if (row?.userId !== userId || row.status !== HighlightUploadStatus.UPLOADING) {
+      return Promise.resolve(false);
+    }
+    row.updatedAt = new Date();
+    return Promise.resolve(true);
+  }
+
+  expireUntouched(id: string, received: Uint8Array, cutoff: Date): Promise<boolean> {
+    const row = this.rows.get(id);
+    if (
+      row?.status !== HighlightUploadStatus.UPLOADING ||
+      row.updatedAt >= cutoff ||
+      !Buffer.from(row.received).equals(Buffer.from(received))
+    ) {
+      return Promise.resolve(false);
+    }
+    Object.assign(row, { status: HighlightUploadStatus.EXPIRED, updatedAt: new Date() });
+    return Promise.resolve(true);
+  }
+
   countSince(userId: string, since: Date): Promise<number> {
     return Promise.resolve(
       [...this.rows.values()].filter((row) => row.userId === userId && row.createdAt >= since)

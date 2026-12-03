@@ -1839,7 +1839,8 @@ Doc: `docs/05-frontend/seo-content-architecture.md`.
   blocking on a phone at 4x CPU. `EvidenceViewer` takes `maxSnippetChars` and the list page passes
   `RESEARCH_RUN_SNIPPET_PREVIEW_CHARS` (600); the single-result callers (chat run details, deep research) still show the whole
   snippet. After: 7 s and 0.35 MB. 2026-12-03: research-service now cuts the LIST's snippets to 600 chars
-  (`snippetTruncated` on a cut item; the detail route and every other caller keep the whole text), and
+  (`snippetTruncated` on a cut item; the detail route and every other caller keep the whole text) and leaves
+  `items[].structured` out of the list, and
   `useResearchRuns` polls (`QUERY_POLL_LIVE_MS`) only while the list holds a `RUNNING` run younger than
   `RESEARCH_RUN_POLL_MAX_AGE_MS` (10 min, so an orphaned row never polls forever); otherwise `refetchInterval` is
   `false` and window focus or reopening the page refetches (`hasActiveResearchRun`, `use-research-runs.test.tsx`). A failed
@@ -1848,11 +1849,55 @@ Doc: `docs/05-frontend/seo-content-architecture.md`.
   invisible). Test: `editorial-cta-buttons-contrast.test.ts`. Doc: `docs/05-frontend/styling-guide.md` section 10.
 - Browser proof (local stack, throw-away accounts): `tests/e2e/internal-links-crawl.spec.ts`, `tests/e2e/research-live-a11y.spec.ts`.
 
-## A file's own type never decides what "View" renders (2026-12-03)
+## A file's own type never decides what a `blob:` URL renders (2026-12-03)
 
-A `blob:` URL is our origin, so a file opened in a tab through one runs as the app if it is typed `image/svg+xml` or `text/html`.
-`useAuthenticatedFileBlob(path, autoLoad, safePreviewType)` retypes the blob with `toSafePreviewBlob`
-(`utilities/safe-preview-blob.utility.ts`: png, jpeg, gif, webp and PDF kept, text-like to `text/plain`, everything else to
-`application/octet-stream`) and `useAttachmentFilePreview` (the View and Download of a PDF, text or generic attachment) always asks
-for it. Players and `<img>` callers leave it off. Any NEW code that opens a blob in a tab must retype it the same way
-(`use-file-viewer.ts` / `workspace-object-content.repository.ts` do not yet: reported, not changed). Doc: ADR-262 addendum.
+A `blob:` URL is our origin, so a blob typed `image/svg+xml` or `text/html` that reaches a tab (View, "Open", a middle click
+on a download link, "open image in new tab") is a document of the app. Under the production CSP its inline script is
+blocked, but the page is still drawn on our origin and a `meta refresh` redirects it; with the dev CSP it reads
+`localStorage`.
+
+- **Every `URL.createObjectURL` of bytes the app did not compose is `URL.createObjectURL(toSafePreviewBlob(bytes))`**
+  (`utilities/safe-preview-blob.utility.ts`: png, jpeg, gif, webp, avif, bmp, PDF, audio and video kept, text-like to
+  `text/plain;charset=utf-8`, everything else to `application/octet-stream`). Do not write a second retype helper and do not add an
+  opt-in flag: `useAuthenticatedFileBlob` had one and its other callers stayed open.
+- The server's type may still decide what is drawn and which extension a download gets (`WorkspaceObjectContent.mimeType`,
+  `ensureFilenameExtension(name, blob.type)` before the retype); it is never the blob's type.
+- An SVG is therefore not drawn from its bytes: `isThumbnailableImage` refuses it (file card) and the file viewer shows
+  its source as text.
+- Guard: `lib/security/__tests__/blob-url-sinks.test.tsx` parses every non-test source file. Any `createObjectURL`
+  token that is not a direct `URL.createObjectURL(toSafePreviewBlob(...))` fails (aliases and `?.` too), as does a new
+  `srcDoc` frame. Its lists name the save-only exports of app-composed text, the two files that may pass a `safeBlob`
+  variable and the one `srcDoc` file.
+- The Gmail dialog's `srcDoc` frame is `sandbox="allow-same-origin"`; never add `allow-scripts` (same test).
+
+## Forced password change and default toast titles (2026-12-03)
+
+- `usePreferenceBootstrap` calls `replaceLocale` only when the address language differs from the stored one. On a full
+  load its effect runs after the child `PasswordRotationBanner`'s redirect, so a same-path replace cancelled the forced
+  change and left the page open (`forced-rotation-full-load.test.tsx`). Never add an unconditional navigation to a
+  `PortalShell` effect.
+- The gate is the web app's alone: the API does not refuse requests while `mustChangePassword` is true.
+- `change-password.schema.ts` messages are i18n keys; `ChangePasswordCard` renders `t(message)`.
+- `showToast` has no translator: a toast without a title carries `titleKey` (`common.error|success|info|warning`) and
+  `useToasterViewport` translates it. Never write an English default title in a utility.
+
+## Device findings: direction, top bar, tap targets (2026-12-03)
+
+- **Radix needs to be told the direction.** `LocaleDirectionProvider` (`components/ui/locale-direction-provider.tsx`,
+  mounted in `app/providers.tsx`) passes the locale's direction to every Radix control. Without it `Tabs` and `Select`
+  stamp `dir="ltr"` on their own box in Arabic and Persian: panels not mirrored, dates scrambled, pager arrows inward,
+  the switch knob off its track (`rtl:` still matched through `<html dir>`). A test that renders a Radix control for an
+  RTL language wraps it in `Providers` or the provider (`locale-direction-provider.test.tsx`).
+- **Top bar title and breadcrumb use `truncate-fixed`**, never `truncate`: on touch `.truncate` wraps anywhere and
+  stacked one letter per line over the page at 844x390 and on tablets.
+- A link standing alone takes `touch:inline-flex touch:min-h-11 touch:items-center`; `touch:py-2` on `text-xs` is 32px.
+- A stored enum is never printed: research runs use `researchRunWorkflowLabel` / `researchRunStatusLabel`
+  (`research.runs.workflows.*`, `.statuses.*`), a Highlight platform uses `highlightPlatformName`. Dates take the app
+  `locale`, not the browser's.
+
+## Research warnings are never raw driver text (2026-12-03)
+
+`EvidenceViewer`, the runs page and the chat Search Results trace show a stored warning, error or message through `researchWarningText`
+(`utilities/research-warning.utility.ts`): database, network and JavaScript runtime text from older rows becomes
+`research.evidence.warningGeneric` (13 locales). The patterns are narrow on purpose, since a warning may quote the user.
+Warning rows wrap anywhere (`[overflow-wrap:anywhere]`) and a source address is 44px tall under `touch:`.

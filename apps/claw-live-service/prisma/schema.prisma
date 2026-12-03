@@ -1517,3 +1517,15 @@ model HighlightTombstone {
   @@index([userId, jobCreatedAt])
   @@map("highlight_tombstones")
 }
+
+/// ADR-259 amendment: what the isolated worker last learned about the upload scanner. Exactly one row (a CHECK
+/// constraint in the migration); live-service's `/health` reads it.
+model HighlightScannerHealth {
+  id               String    @id
+  reachable        Boolean
+  signatureVersion Int?      @map("signature_version")
+  signatureBuiltAt DateTime? @map("signature_built_at")
+  checkedAt        DateTime  @map("checked_at")
+
+  @@map("highlight_scanner_health")
+}

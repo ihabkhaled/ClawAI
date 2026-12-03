@@ -15,11 +15,11 @@ import { microUsdToDecimalString } from '@/utilities/model-cost.utility';
 
 /** The last step: the approved maximum, the rights tick and the start. */
 export function useHighlightStart(input: HighlightStartInput): UseHighlightStartResult {
-  const { config, probe, form, estimate, userId, onPriceChanged, t } = input;
+  const { config, probe, form, estimate, userId, onPriceChanged, onJobCreated, t } = input;
   const [typed, setTyped] = useState<string | null>(null);
   // The tick belongs to one checked link: another link starts unticked.
   const [rightsFor, setRightsFor] = useState('');
-  const job = useHighlightCreateJob(userId, onPriceChanged, t);
+  const job = useHighlightCreateJob(userId, onPriceChanged, onJobCreated, t);
   const suggested =
     estimate === null ? '' : microUsdToDecimalString(suggestHighlightApproval(estimate));
   const approvedText = typed ?? suggested;

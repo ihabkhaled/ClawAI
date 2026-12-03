@@ -40,6 +40,17 @@ describe('ComposerResearchChip', () => {
     expect(chip.className).toContain('touch:h-11');
   });
 
+  // Primary blue on the dark secondary pill measured 3.97:1 (axe, serious). The words take the
+  // pill's own foreground; the globe keeps the colour, and an icon needs 3:1 only.
+  it('writes the mode in the readable foreground of its own surface', () => {
+    renderChip(ResearchMode.AUTO);
+    const chip = screen.getByRole('button');
+
+    expect(chip).toHaveClass('bg-secondary', 'text-secondary-foreground');
+    expect(chip).not.toHaveClass('text-primary');
+    expect(chip.querySelector('svg')).toHaveClass('text-primary');
+  });
+
   it('opens the research panel and changes the mode from it', () => {
     const onChange = vi.fn();
     renderChip(ResearchMode.AUTO, false, onChange);

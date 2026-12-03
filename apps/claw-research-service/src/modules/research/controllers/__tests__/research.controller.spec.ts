@@ -8,6 +8,7 @@ import type { ResearchManager } from '../../managers/research.manager';
 import type { ResearchRun } from '../../../../generated/prisma';
 
 const FULL = 'p'.repeat(6_000);
+const STRUCTURED = { paragraphs: Array.from({ length: 40 }, () => FULL.slice(0, 500)) };
 const user = { id: 'u1' } as AuthenticatedUser;
 
 const storedRun = (): ResearchRun =>
@@ -15,7 +16,9 @@ const storedRun = (): ResearchRun =>
     id: 'run-1',
     userId: 'u1',
     status: 'COMPLETED',
-    bundle: { items: [{ id: 'e1', url: 'https://example.org/a', snippet: FULL }] },
+    bundle: {
+      items: [{ id: 'e1', url: 'https://example.org/a', snippet: FULL, structured: STRUCTURED }],
+    },
     trace: [],
   }) as unknown as ResearchRun;
 
@@ -53,6 +56,24 @@ describe('ResearchController runs list and detail', () => {
     expect((run.bundle as { items: Array<Record<string, unknown>> }).items[0]).not.toHaveProperty(
       'snippetTruncated',
     );
+  });
+
+  it('the list leaves out the structured data and is much smaller than the stored run', async () => {
+    const { controller } = build();
+    const [run] = await controller.list(user, '30');
+    expect((run?.bundle as { items: Array<Record<string, unknown>> }).items[0]).not.toHaveProperty(
+      'structured',
+    );
+    expect(JSON.stringify(run).length).toBeLessThan(JSON.stringify(storedRun()).length / 10);
+  });
+
+  it('the detail route still sends the structured data, also after a list read', async () => {
+    const { controller } = build();
+    await controller.list(user, '30');
+    const run = await controller.getOne(user, 'run-1');
+    expect(
+      (run.bundle as { items: Array<Record<string, unknown>> }).items[0]?.['structured'],
+    ).toEqual(STRUCTURED);
   });
 
   it('keeps the default and the bounds of the limit', async () => {

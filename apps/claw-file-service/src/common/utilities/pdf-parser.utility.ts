@@ -14,6 +14,7 @@ import {
   PDF_TEXT_MAX_PAGES,
   PDF_TEXT_TIMEOUT_MS,
 } from '../../modules/files/constants/extract-text.constants';
+import { PDF_OPEN_SAFE_OPTIONS } from '../constants/pdf-parser.constants';
 import { PdfExtractionTimeoutError } from '../errors/pdf-extraction-timeout.error';
 import { type PdfExtractionResult, type PdfPageRange, type PdfPageText } from '../types/ocr.types';
 import { capDocumentText } from './document-text.utility';
@@ -29,7 +30,7 @@ export async function extractTextFromPdf(
     `extractTextFromPdf: parsing PDF — bufferSize=${String(buffer.length)} scannedThreshold=${String(scannedThreshold)} range=${range === undefined ? 'all' : `${String(range.from)}-${String(range.to)}`}`,
   );
   const { PDFParse } = await import('pdf-parse');
-  const parser = new PDFParse({ data: buffer });
+  const parser = new PDFParse({ ...PDF_OPEN_SAFE_OPTIONS, data: buffer });
   let timedOut = false;
   try {
     return await withDeadline(
@@ -170,7 +171,7 @@ export async function renderPdfPages(
   scale: number,
 ): Promise<Buffer[]> {
   const { PDFParse } = await import('pdf-parse');
-  const parser = new PDFParse({ data: buffer });
+  const parser = new PDFParse({ ...PDF_OPEN_SAFE_OPTIONS, data: buffer });
   try {
     const result = await parser.getScreenshot({
       partial: pageNumbers({ from: 1, to: Math.max(1, maxPages) }),

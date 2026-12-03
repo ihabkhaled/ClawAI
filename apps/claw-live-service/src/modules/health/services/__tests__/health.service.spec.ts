@@ -46,6 +46,44 @@ describe('HealthService', () => {
     expect(result.database).toBe('up');
   });
 
+  it('adds the upload scanner rows and the signature age when the worker has reported', async () => {
+    const prisma = { $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]) };
+    const scanner = {
+      report: vi.fn().mockResolvedValue({
+        services: { highlightClamav: 'up', highlightClamavSignatures: 'down' },
+        scannerSignatureAgeSeconds: 200_000,
+      }),
+    };
+    const result = await new HealthService(prisma as never, undefined, scanner as never).check();
+
+    expect(result.services).toEqual({
+      highlightClamav: 'up',
+      highlightClamavSignatures: 'down',
+    });
+    expect(result.scannerSignatureAgeSeconds).toBe(200_000);
+    // A scanner problem is another component: it never takes Live down.
+    expect(result.status).toBe(HealthCheckStatus.OK);
+  });
+
+  it('stays healthy, and reports no scanner, when the scanner row cannot be read', async () => {
+    const prisma = { $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]) };
+    const scanner = { report: vi.fn().mockRejectedValue(new Error('no such table')) };
+    const result = await new HealthService(prisma as never, undefined, scanner as never).check();
+
+    expect(result.status).toBe(HealthCheckStatus.OK);
+    expect(Object.hasOwn(result, 'services')).toBe(false);
+  });
+
+  it('does not ask for the scanner row when the database check failed', async () => {
+    const prisma = { $queryRaw: vi.fn().mockRejectedValue(new Error('unavailable')) };
+    const scanner = { report: vi.fn().mockResolvedValue({}) };
+    const result = await new HealthService(prisma as never, undefined, scanner as never).check();
+
+    expect(result.database).toBe('down');
+    expect(scanner.report).not.toHaveBeenCalled();
+    expect(Object.hasOwn(result, 'services')).toBe(false);
+  });
+
   it('reports down when the owned database cannot be reached', async () => {
     const prisma = { $queryRaw: vi.fn().mockRejectedValue(new Error('unavailable')) };
     const result = await new HealthService(prisma as never).check();

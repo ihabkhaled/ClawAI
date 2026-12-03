@@ -3,6 +3,7 @@ import {
   LIVE_API,
   LIVE_JSON_MIME_TYPE,
   LIVE_RECORDED_STATUS_PRESENTATION,
+  LIVE_RUN_FAILURE_DESCRIPTION_KEYS,
   LIVE_STATUS_PRESENTATION,
   LIVE_SUMMARY_STATUS_PRESENTATION,
 } from '@/constants/live.constants';
@@ -10,7 +11,8 @@ import {
   LiveCapability,
   LiveHeartbeatState,
   LiveSourceKind,
-  type LiveStatusCode,
+  type LiveRunFailureCode,
+  LiveStatusCode,
 } from '@/enums/live.enum';
 import type {
   LiveHeartbeatInput,
@@ -93,11 +95,21 @@ export function liveModalBadgeKey(session: Pick<LiveSession, 'capability' | 'sum
     : 'live.modal.liveBadge';
 }
 
-/** The status wording for a session: a summary and a recorded video have their own, else the stream's. */
+/**
+ * The status wording for a session: a summary and a recorded video have their own, else the stream's.
+ * A failed run also says why.
+ */
 export function liveStatusPresentation(
   status: LiveStatusCode,
   session: Pick<LiveSession, 'capability' | 'summary'> | null,
+  failureCode?: LiveRunFailureCode,
 ): LiveStatusPresentation {
+  if (status === LiveStatusCode.FAILED && failureCode !== undefined) {
+    return {
+      ...LIVE_STATUS_PRESENTATION[status],
+      descriptionKey: LIVE_RUN_FAILURE_DESCRIPTION_KEYS[failureCode],
+    };
+  }
   if (session?.summary === true) {
     return LIVE_SUMMARY_STATUS_PRESENTATION[status] ?? LIVE_STATUS_PRESENTATION[status];
   }

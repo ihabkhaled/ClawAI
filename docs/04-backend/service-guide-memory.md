@@ -146,7 +146,7 @@ import parses each row with the create-memory rules, imports only type, content,
 `skipped` with a reason, and stops at the first plan refusal (`PLAN_MEMORY_ITEM_LIMIT_EXCEEDED`, `PLAN_FEATURE_DISABLED`): the
 row keeps its own code and the rest are `skipped` as `not_attempted_plan_limit` at no database cost. It reads a UTF-8 BOM and
 CRLF, LF or lone-CR line endings, skips the export's `[REDACTED]` placeholder rows (`redacted`), skips a row whose content the
-user already has (`duplicate`, so a retry never stores twice), and stops after a 30 s time budget with `stoppedReason:
+user already has, as sent or as the classifier would store it masked (`duplicate`, so a retry never stores twice), and stops after a 30 s time budget with `stoppedReason:
 'time_budget'` (the rest are `skipped` as `time_budget`; resend the file to continue). Response: `{ inserted, skipped,
 errors[{index, reason}], failed, stoppedReason }`. The pack import refuses the whole request when any item is invalid or there are more than 200 items, before a
 pack exists. Caps and reasons: `apps/claw-memory-service/CLAUDE.md`, "Import validation and caps".

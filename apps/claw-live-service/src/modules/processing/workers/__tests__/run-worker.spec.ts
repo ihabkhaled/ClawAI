@@ -1,8 +1,13 @@
 import { LiveChunkOutcome } from '../../../../common/enums/live-chunk-outcome.enum';
+import { LiveRunFailureCode } from '../../../../common/enums/live-run-failure-code.enum';
 import { LiveMode, LiveRunStatus, LiveSourceKind } from '../../../../generated/prisma';
 import { LiveScanRefusalReason } from '../../../file-scan/enums/live-scan-refusal-reason.enum';
 import { LiveScanRefusalError } from '../../../file-scan/errors/live-scan-refusal.error';
-import { WORKER_SCAN_UNAVAILABLE_CEILING_MS } from '../../constants/processing.constants';
+import {
+  WORKER_MAX_POLL_FAILURES,
+  WORKER_POLL_MS,
+  WORKER_SCAN_UNAVAILABLE_CEILING_MS,
+} from '../../constants/processing.constants';
 import { LeaseLostError, LiveRunFatalError } from '../../errors/processing.errors';
 import { RunWorker } from '../run-worker';
 
@@ -177,8 +182,81 @@ describe('RunWorker', () => {
   it('any other error fails the run (FAILED)', async () => {
     deps.lifecycle.activate.mockRejectedValueOnce(new Error('boom'));
     await worker().run();
-    expect(deps.lifecycle.finish).toHaveBeenCalledWith(context, LiveRunStatus.FAILED, 'FAILED', 0);
+    expect(deps.lifecycle.finish).toHaveBeenCalledWith(
+      context,
+      LiveRunStatus.FAILED,
+      'FAILED',
+      0,
+      'FAILED',
+    );
   });
+
+  // A viewer must be told why: the reason is stored with the run, never just "FAILED".
+  it.each([
+    [new LiveRunFatalError('LIVE_RECORDED_TOO_LARGE'), 'LIVE_RECORDED_TOO_LARGE'],
+    [new LiveRunFatalError('LIVE_SCAN_TOO_LARGE'), 'LIVE_RECORDED_TOO_LARGE'],
+    [new LiveRunFatalError('LIVE_SCAN_REJECTED'), 'LIVE_MEDIA_REJECTED'],
+    [new LiveScanRefusalError(LiveScanRefusalReason.REJECTED), 'LIVE_MEDIA_REJECTED'],
+    [new LiveRunFatalError('LIVE_SCAN_UNSUPPORTED'), 'LIVE_MEDIA_UNUSABLE'],
+  ])('a run ended by %s stores the reason %s', async (error, failureCode) => {
+    source.poll.mockRejectedValue(error);
+    await worker().run();
+    expect(deps.lifecycle.finish).toHaveBeenCalledWith(
+      context,
+      LiveRunStatus.FAILED,
+      'FAILED',
+      0,
+      failureCode,
+    );
+  });
+
+  // Through run(), because the reason is mapped twice: when the poll ceiling throws it and when the run ends
+  // (review RV2: LIVE_MEDIA_UNUSABLE was stored as plain FAILED).
+  const runToEnd = async (elapsedMs: number): Promise<void> => {
+    vi.useFakeTimers();
+    try {
+      const running = worker().run();
+      await vi.advanceTimersByTimeAsync(elapsedMs);
+      await running;
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+  const failedWith = (failureCode: string): unknown[] => [
+    context,
+    LiveRunStatus.FAILED,
+    'FAILED',
+    0,
+    failureCode,
+  ];
+
+  it.each([
+    [new Error('LIVE_RECORDED_UNREADABLE'), 'LIVE_MEDIA_UNUSABLE'],
+    [new LiveScanRefusalError(LiveScanRefusalReason.UNSUPPORTED), 'LIVE_MEDIA_UNUSABLE'],
+    [new LiveScanRefusalError(LiveScanRefusalReason.TOO_LARGE), 'LIVE_RECORDED_TOO_LARGE'],
+    [new Error('LIVE_RECORDED_DOWNLOAD_FAILED'), 'LIVE_SOURCE_UNREACHABLE'],
+    [new Error('UPSTREAM'), 'LIVE_SOURCE_UNREACHABLE'],
+  ])('polls that keep failing with %s store the reason %s', async (error, failureCode) => {
+    source.poll.mockRejectedValue(error);
+    await runToEnd(WORKER_POLL_MS * WORKER_MAX_POLL_FAILURES);
+    expect(source.poll).toHaveBeenCalledTimes(WORKER_MAX_POLL_FAILURES);
+    expect(deps.lifecycle.finish).toHaveBeenCalledWith(...failedWith(failureCode));
+  });
+
+  it('a scanner gone for the whole ceiling stores LIVE_SCAN_UNAVAILABLE', async () => {
+    source.poll.mockRejectedValue(new LiveScanRefusalError(LiveScanRefusalReason.UNAVAILABLE));
+    await runToEnd(WORKER_SCAN_UNAVAILABLE_CEILING_MS + 2 * WORKER_POLL_MS);
+    expect(deps.lifecycle.finish).toHaveBeenCalledWith(...failedWith('LIVE_SCAN_UNAVAILABLE'));
+  });
+
+  it.each(Object.values(LiveRunFailureCode))(
+    'an error already carrying the reason %s keeps it',
+    async (failureCode) => {
+      source.poll.mockRejectedValue(new LiveRunFatalError(failureCode));
+      await runToEnd(WORKER_POLL_MS);
+      expect(deps.lifecycle.finish).toHaveBeenCalledWith(...failedWith(failureCode));
+    },
+  );
 
   it('goes DELAYED after 20 s without a processed chunk and back to ACTIVE on the next one', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });

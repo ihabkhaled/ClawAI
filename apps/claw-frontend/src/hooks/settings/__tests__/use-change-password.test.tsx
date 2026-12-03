@@ -5,8 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useChangePassword } from '@/hooks/settings/use-change-password';
 import { queryKeys } from '@/repositories/shared/query-keys';
+import { preferencesService } from '@/services/preferences/preferences.service';
 import { useAuthStore } from '@/stores/auth.store';
 import type { User } from '@/types';
+import { showToast } from '@/utilities';
 
 vi.mock('@/services/preferences/preferences.service', () => ({
   preferencesService: { changePassword: vi.fn().mockResolvedValue(undefined) },
@@ -49,5 +51,22 @@ describe('useChangePassword', () => {
       expect(queryClient.getQueryData<User>(queryKeys.auth.me)?.mustChangePassword).toBe(false);
     });
     expect(useAuthStore.getState().user?.mustChangePassword).toBe(false);
+  });
+
+  // Without a translator the refusal is shown in the server's English.
+  it('hands the toast a translator when the server refuses', async () => {
+    const refusal = new Error('New password cannot be the same as the current password');
+    vi.mocked(preferencesService.changePassword).mockRejectedValueOnce(refusal);
+    const { result } = renderHook(() => useChangePassword(), { wrapper });
+
+    act(() => {
+      result.current.changePassword({ currentPassword: 'Same123!', newPassword: 'Same123!' });
+    });
+
+    await waitFor(() => {
+      expect(showToast.apiError).toHaveBeenCalledWith(refusal, 'settings.passwordChangeFailed', {
+        translate: expect.any(Function),
+      });
+    });
   });
 });

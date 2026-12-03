@@ -1082,6 +1082,15 @@ http {
             proxy_read_timeout 300s;
         }
 
+        # A chain run or resume executes its upload steps (and their scan) inside the request: same timeouts as
+        # the actions block above. Only these two chain routes wait; the others keep the 60 s default.
+        location ~ ^/api/v1/workspace/chains/[^/]+/(run|runs/[^/]+/resume)/?$ {
+            set $backend https://$origin_workspace;
+            proxy_pass $backend;
+            proxy_send_timeout 300s;
+            proxy_read_timeout 300s;
+        }
+
         location /api/v1/workspace {
             set $backend https://$origin_workspace;
             proxy_pass $backend;
@@ -1306,6 +1315,10 @@ http {
             error_page 429 @claw_429_oauth;
             set $backend https://$origin_frontend;
             proxy_pass $backend;
+            # Frontend header buffers: see location / below.
+            proxy_buffer_size 16k;
+            proxy_buffers 8 16k;
+            proxy_busy_buffers_size 32k;
             # The same headers as the frontend catch-all below (any proxy_set_header drops the inherited ones).
             proxy_set_header Host              $proxy_host;
             proxy_set_header X-Real-IP         $remote_addr;
@@ -1350,6 +1363,10 @@ http {
         location = /api/contact {
             set $backend https://$origin_frontend;
             proxy_pass $backend;
+            # Frontend header buffers: see location / below.
+            proxy_buffer_size 16k;
+            proxy_buffers 8 16k;
+            proxy_busy_buffers_size 32k;
             client_max_body_size 32k;
             proxy_set_header Host              $proxy_host;
             proxy_set_header X-Real-IP         $remote_addr;
@@ -1372,6 +1389,12 @@ http {
         location / {
             set $backend https://$origin_frontend;
             proxy_pass $backend;
+            # Next.js repeats the query in x-middleware-rewrite (location and Refresh on a redirect) on top of ~3.6 KB of
+            # fixed headers; the 4k default answered a long ad link (?gclid=...) with the 503 page. Every frontend location
+            # sets these (docs/08-runtime-devops/nginx-reference.md).
+            proxy_buffer_size 16k;
+            proxy_buffers 8 16k;
+            proxy_busy_buffers_size 32k;
             # Any proxy_set_header here drops every inherited one, so the shared
             # client-address headers are restated. Without X-Real-IP the throttler
             # would count every visitor of this route as one (rules/08 §Rate limiting).

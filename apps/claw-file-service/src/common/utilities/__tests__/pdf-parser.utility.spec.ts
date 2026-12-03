@@ -6,7 +6,7 @@ import {
   PDF_TEXT_MAX_PAGES,
   PDF_TEXT_TIMEOUT_MS,
 } from '../../../modules/files/constants/extract-text.constants';
-import { extractTextFromPdf } from '../pdf-parser.utility';
+import { extractTextFromPdf, renderPdfPages } from '../pdf-parser.utility';
 
 /**
  * `pdf-parse` is mocked because the unit under test is the page selection, not
@@ -21,14 +21,20 @@ const spies = vi.hoisted(() => ({
   getText: vi.fn(),
   getInfo: vi.fn(async (): Promise<{ total: number }> => ({ total: 1 })),
   getImage: vi.fn(async (): Promise<{ pages: { images: unknown[] }[] }> => ({ pages: [] })),
+  getScreenshot: vi.fn(async () => ({ pages: [], total: 1 })),
   destroy: vi.fn(async () => {}),
+  construct: vi.fn(),
 }));
 
 vi.mock('pdf-parse', () => ({
   PDFParse: class {
+    constructor(options: unknown) {
+      spies.construct(options);
+    }
     getText = spies.getText;
     getInfo = spies.getInfo;
     getImage = spies.getImage;
+    getScreenshot = spies.getScreenshot;
     destroy = spies.destroy;
   },
 }));
@@ -45,6 +51,20 @@ describe('extractTextFromPdf', () => {
     getInfo.mockReset();
     getInfo.mockResolvedValue({ total: 1 });
     destroy.mockClear();
+  });
+
+  it('opens every document with eval, XFA and worker fetch switched off', async () => {
+    answer([{ num: 1, text: 'one' }], 1);
+    spies.construct.mockClear();
+    const buffer = Buffer.from('%PDF');
+
+    await extractTextFromPdf(buffer, 1);
+    await renderPdfPages(buffer, 1, 1);
+
+    const safe = { data: buffer, isEvalSupported: false, enableXfa: false, useWorkerFetch: false };
+    expect(spies.construct.mock.calls).toEqual([[safe], [safe]]);
+    // pdf-parse writes into the object it is given, so each open needs its own.
+    expect(spies.construct.mock.calls[0]?.[0]).not.toBe(spies.construct.mock.calls[1]?.[0]);
   });
 
   it('reads the whole document when no range is asked for', async () => {

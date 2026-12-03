@@ -11,7 +11,7 @@ import {
   RESEARCH_SOURCE_RETENTION_MS,
   RESEARCH_SOURCE_SWEEP_INTERVAL_MS,
 } from '../../../common/constants/research-engine.constants';
-import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
+import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { ResearchClaimRepository } from '../../validation/repositories/research-claim.repository';
 import { ResearchSourceRepository } from '../repositories/research-source.repository';
 
@@ -58,7 +58,7 @@ export class ResearchSourceRetentionService implements OnModuleInit, OnModuleDes
     try {
       await this.sweep();
     } catch (error) {
-      this.logger.warn(`research.sources.sweep_failed: ${describeFetchFailure(error)}`);
+      this.logger.warn(`research.sources.sweep_failed: ${describeErrorForLog(error)}`);
     }
   }
 }

@@ -9,6 +9,7 @@ import { BusinessException } from '../../../common/errors/business.exception';
 import { EntityNotFoundException } from '../../../common/errors/entity-not-found.exception';
 import { sha256Hex } from '../../../common/utilities/crypto.utility';
 import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
+import { withoutNul } from '../../../common/utilities/without-nul.utility';
 import { ResearchUsageService } from '../../../common/services/research-usage.service';
 import { ResearchSpendKind } from '../../governance/enums/research-spend-kind.enum';
 import { ResearchSpendService } from '../../governance/services/research-spend.service';
@@ -22,7 +23,6 @@ import { FetchEscalationError } from '../errors/fetch-escalation.error';
 import { FetchJobRepository } from '../repositories/fetch-job.repository';
 import { PageCacheRepository } from '../repositories/page-cache.repository';
 import { evaluateDomainPolicy } from '../utilities/domain-policy.utility';
-import { withoutNul } from '../utilities/without-nul.utility';
 import { loggablePath } from '../utilities/escalation-helpers.utility';
 import { FetchStrategyOrchestratorService } from './fetch-strategy-orchestrator.service';
 import { RobotsPolicyService } from './robots-policy.service';
@@ -140,8 +140,10 @@ export class FetchService {
     normalized: string,
     error: unknown,
   ): Promise<BusinessException> {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    this.logger.warn(`Fetch failed ${loggablePath(normalized)}: ${message}`);
+    const raw = error instanceof Error ? error.message : 'Unknown error';
+    this.logger.warn(`Fetch failed ${loggablePath(normalized)}: ${raw}`);
+    // Stored and returned: a fixed sentence, never the driver or network text above.
+    const message = describeFetchFailure(error);
     await this.jobs.update(jobId, {
       status: FetchJobStatus.FAILED,
       errorMessage: message,

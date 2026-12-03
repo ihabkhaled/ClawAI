@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { withoutNulDeep } from '../../../common/utilities/without-nul.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import type { PageCache, Prisma } from '../../../generated/prisma';
 
@@ -11,7 +12,8 @@ export class PageCacheRepository {
     return this.prisma.pageCache.findUnique({ where: { key } });
   }
 
-  async upsert(key: string, data: Prisma.PageCacheCreateInput): Promise<PageCache> {
+  async upsert(key: string, input: Prisma.PageCacheCreateInput): Promise<PageCache> {
+    const data = withoutNulDeep(input);
     return this.prisma.pageCache.upsert({
       where: { key },
       create: data,

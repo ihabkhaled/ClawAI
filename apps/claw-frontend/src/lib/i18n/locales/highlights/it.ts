@@ -526,6 +526,7 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     youtubeDownloadScopeHint:
       "Sperimentale. Google non documenta questo permesso e per ora nulla in ClawAI lo usa. Se attivo, gli utenti vedono un permesso aggiuntivo facoltativo nella schermata di Google, e la revisione dell'app da parte di Google potrebbe chiedere perché viene richiesto. Disattivato per impostazione predefinita.",
     maxUploadMib: 'File video caricato più grande (MiB)',
+    maxOpenUploadMibPerUser: 'Caricamenti in corso per utente, in totale (MiB)',
     deniedPlatforms: 'Piattaforme bloccate',
     deniedPlatformsHint: 'Nomi delle piattaforme separati da virgole.',
     plansTitle: 'Piani',
@@ -658,6 +659,8 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     dailyProbeLimit: 'Oggi hai controllato troppi link video. Riprova domani.',
     fileSourceDisabled: 'Partire da un file caricato è disattivato al momento. Usa un link video.',
     dailyUploadLimit: 'Oggi hai caricato troppi video. Riprova domani.',
+    uploadSpaceLimit:
+      'I tuoi video ancora in caricamento o in attesa di un lavoro occupano già tutto lo spazio di caricamento del tuo account. Attendi che i lavori attuali siano iniziati oppure scegli un file più piccolo.',
     uploadFailed: 'Non è stato possibile inviare il caricamento. Riprova.',
     sourceScanLimit:
       'Questo video è troppo grande per il controllo di sicurezza. Prova una versione più breve o di qualità inferiore, oppure carica invece il file.',

@@ -2316,6 +2316,7 @@ export const es: TranslationDictionary = {
         chat: 'Chat',
         files: 'Archivos',
         antivirus: 'Analizador antivirus (ClamAV)',
+        highlightAntivirus: 'Antivirus de vídeos subidos (ClamAV)',
         webScraperCrawl4ai: 'Extractor web: Crawl4AI',
         webScraperFlaresolverr: 'Extractor web: FlareSolverr',
         webScraperFirecrawl: 'Extractor web: Firecrawl',
@@ -2789,6 +2790,9 @@ export const es: TranslationDictionary = {
     confirmPassword: 'Confirmar contraseña',
     passwordChanged: 'Contraseña cambiada correctamente',
     passwordChangeFailed: 'Error al cambiar la contraseña',
+    currentPasswordRequired: 'Introduce tu contraseña actual.',
+    currentPasswordIncorrect: 'Tu contraseña actual no es correcta.',
+    newPasswordSameAsCurrent: 'La nueva contraseña debe ser distinta de la actual.',
     passwordRequirements:
       'La contraseña debe tener al menos 8 caracteres, con mayúsculas, minúsculas y un número',
     preferencesUpdated: 'Preferencias actualizadas correctamente',
@@ -3829,6 +3833,18 @@ export const es: TranslationDictionary = {
       loadFailed: 'Error al cargar las ejecuciones.',
       emptyTitle: 'Aún no hay ejecuciones de investigación',
       emptyDescription: 'Activa la investigación en el chat para producir evidencia.',
+      workflows: {
+        SEARCH_ONLY: 'Solo búsqueda',
+        SEARCH_THEN_FETCH: 'Buscar y leer páginas',
+        SEARCH_FETCH_EXTRACT: 'Buscar, leer y extraer',
+        REPO_CLONE_ANALYZE: 'Análisis de repositorio',
+        SITE_CRAWL: 'Rastreo del sitio',
+      },
+      statuses: {
+        RUNNING: 'En curso',
+        COMPLETED: 'Completada',
+        FAILED: 'Fallida',
+      },
     },
     evidence: {
       title: 'Evidencia de investigación en vivo',
@@ -3837,6 +3853,7 @@ export const es: TranslationDictionary = {
       confidence: 'Confianza',
       warnings: 'Advertencias',
       requestedModel: 'Modelo solicitado',
+      warningGeneric: 'Un paso de esta búsqueda falló. No se muestran los detalles técnicos.',
       toolsUsed: 'Herramientas',
     },
     results: {
@@ -4169,6 +4186,7 @@ export const es: TranslationDictionary = {
     closeSearch: 'Cerrar búsqueda',
     navigation: 'Navegación principal',
     notifications: 'Notificaciones',
+    breadcrumb: 'Ruta de navegación',
     languageSelector: 'Seleccionar idioma',
     themeToggle: 'Alternar tema',
     userStatusOnline: 'En línea',

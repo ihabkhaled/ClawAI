@@ -139,24 +139,29 @@ export class HighlightUploadCheckLoopService implements OnApplicationBootstrap, 
     outcome: HighlightUploadCheckOutcome,
   ): Promise<void> {
     if (outcome.kind === 'PASSED') {
-      await this.repository.pass(claim, this.owner, outcome.facts);
+      if (await this.repository.pass(claim, this.owner, outcome.facts)) {
+        this.logger.log(`upload check ${claim.id}: passed`);
+      }
     } else if (outcome.kind === 'REFUSED') {
-      await this.repository.refuse(claim, this.owner, outcome.code);
+      await this.refuse(claim, outcome.code);
     } else if (outcome.kind === 'RETRY') {
       const delay = highlightUploadRetryDelayMs(claim.attempts, claim.queuedAt);
       if (delay === null) {
-        this.logger.warn('the virus scanner stayed unavailable: the upload is refused');
-        await this.repository.refuse(
-          claim,
-          this.owner,
-          HighlightErrorCode.HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE,
-        );
+        // The scanner stayed unavailable for the whole window.
+        await this.refuse(claim, HighlightErrorCode.HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE);
       } else {
         await this.repository.retryLater(claim, this.owner, delay);
       }
     } else if (this.shutdown.signal.aborted) {
       // Handed back at shutdown: the next claim is not made to wait for the lease.
       await this.repository.retryLater(claim, this.owner, 0);
+    }
+  }
+
+  /** Writes a refusal and logs it once: the id and the code only, never a file name or a signature. */
+  private async refuse(claim: HighlightUploadClaim, code: HighlightErrorCode): Promise<void> {
+    if (await this.repository.refuse(claim, this.owner, code)) {
+      this.logger.warn(`upload check ${claim.id}: refused (${code})`);
     }
   }
 }

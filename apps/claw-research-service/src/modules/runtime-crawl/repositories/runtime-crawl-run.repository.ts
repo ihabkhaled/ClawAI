@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { withoutNulDeep } from '../../../common/utilities/without-nul.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { type Prisma, type RuntimeCrawlRun, RuntimeCrawlStatus } from '../../../generated/prisma';
 import type { RuntimeCrawlUsageSnapshot } from '../types/runtime-crawl.types';
@@ -9,11 +10,11 @@ export class RuntimeCrawlRunRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(data: Prisma.RuntimeCrawlRunCreateInput): Promise<RuntimeCrawlRun> {
-    return this.prisma.runtimeCrawlRun.create({ data });
+    return this.prisma.runtimeCrawlRun.create({ data: withoutNulDeep(data) });
   }
 
   async update(id: string, data: Prisma.RuntimeCrawlRunUpdateInput): Promise<RuntimeCrawlRun> {
-    return this.prisma.runtimeCrawlRun.update({ where: { id }, data });
+    return this.prisma.runtimeCrawlRun.update({ where: { id }, data: withoutNulDeep(data) });
   }
 
   /** Owner-scoped: another user's id finds nothing. */

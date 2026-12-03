@@ -63,7 +63,7 @@ export function Topbar() {
         {title ? (
           <h1
             key={title}
-            className="ease-expo-out animate-in fade-in slide-in-from-left-2 min-w-0 truncate text-sm font-semibold tracking-tight duration-300 sm:text-lg"
+            className="ease-expo-out animate-in fade-in slide-in-from-left-2 truncate-fixed min-w-0 text-sm font-semibold tracking-tight duration-300 sm:text-lg"
           >
             {title}
           </h1>

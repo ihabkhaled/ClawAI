@@ -114,9 +114,11 @@ runbook's "Host budget".
 The `infra/clamav-fileservice` directory is mounted read-only at `/etc/claw-clamd` and the container's command copies its
 `clamd.conf` over `/etc/clamav/clamd.conf` before `/init` (and exits if it cannot): size limits 2147483647 and
 `AlertExceedsMax yes`, because clamd skips an archive member above 100 MiB and still answers `OK`. Watchdog, health check,
-`oom_score_adj -900` and the `clamav-data` signature volume are unchanged. It lives in a database file, so the deployer never
-recreates it: apply an image or compose change with `./scripts/claw.sh --prod db:up`, a `clamd.conf` edit with
-`docker restart claw-clamav` (runbook-clamav-unreachable, "The image and the configuration").
+`oom_score_adj -900` and the `clamav-data` signature volume are unchanged. It lives in a database file, which the deployer
+otherwise never applies; it recreates this ONE service (alone, healthy before anything else) when its block or
+`infra/clamav-fileservice` changed in the release. Outside a release: `./scripts/claw.sh --prod db:up` for a compose
+change, `docker restart claw-clamav` for a `clamd.conf` edit (runbook-clamav-unreachable, "The image and the
+configuration").
 
 ### Proxy and Frontend (2 containers)
 

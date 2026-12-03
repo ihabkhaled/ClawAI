@@ -20,6 +20,7 @@ import type {
   LivePolicyNumberField,
   LiveSessionState,
   LiveSourceKind,
+  LiveRunFailureCode,
   LiveStatusCode,
   LiveStatusTone,
   LiveStreamEventType,
@@ -117,6 +118,8 @@ export type LiveHeartbeatResult = {
   accessReason?: FeatureDenialReason;
   state: LiveSessionState;
   statusCode: LiveStatusCode;
+  /** Only with statusCode FAILED: why the run failed. */
+  failureCode?: LiveRunFailureCode;
   usage: LiveSessionUsage;
 };
 
@@ -288,6 +291,8 @@ export type LiveFeedState = {
   cards: LiveFeedCard[];
   highlights: LiveFeedCard[];
   status: LiveStatusCode;
+  /** Why the run failed, once the status is FAILED. */
+  failureCode?: LiveRunFailureCode;
   /** Latest session usage (heartbeat response, or an SSE `usage` frame). */
   usage: LiveSessionUsage | null;
 };
@@ -495,7 +500,7 @@ export type UseLiveHeartbeatOptions = {
   sessionId: string | null;
   enabled: boolean;
   getSnapshot: () => LiveHeartbeatInput | null;
-  onStatus: (status: LiveStatusCode) => void;
+  onStatus: (status: LiveStatusCode, failureCode?: LiveRunFailureCode) => void;
   onUsage: (usage: LiveSessionUsage) => void;
 };
 
@@ -505,7 +510,7 @@ export type UseLiveStreamResult = {
   feed: LiveFeedState;
   isReconnecting: boolean;
   isLost: boolean;
-  setStatus: (status: LiveStatusCode) => void;
+  setStatus: (status: LiveStatusCode, failureCode?: LiveRunFailureCode) => void;
   setUsage: (usage: LiveSessionUsage) => void;
 };
 

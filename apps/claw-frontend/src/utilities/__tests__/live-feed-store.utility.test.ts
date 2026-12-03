@@ -4,6 +4,7 @@ import { LIVE_EMPTY_FEED_STATE } from '@/constants/live.constants';
 import {
   LiveFeedEventKind,
   LiveHighlightType,
+  LiveRunFailureCode,
   LiveStatusCode,
   LiveStreamEventType,
 } from '@/enums/live.enum';
@@ -314,5 +315,21 @@ describe('liveHistoryEventToCard', () => {
       endAt: null,
       highlightType: null,
     });
+  });
+});
+
+describe('a failed run', () => {
+  const failed = (data: Record<string, unknown>): LiveStreamEvent =>
+    event({ type: LiveStreamEventType.STATUS, status: LiveStatusCode.FAILED, data });
+
+  it('keeps why it failed, from the stream or a heartbeat', () => {
+    const state = apply([failed({ failureCode: LiveRunFailureCode.RECORDING_TOO_LARGE })]);
+    expect(state.status).toBe(LiveStatusCode.FAILED);
+    expect(state.failureCode).toBe(LiveRunFailureCode.RECORDING_TOO_LARGE);
+  });
+
+  it('an unknown or missing reason is the plain failure, never a guess', () => {
+    expect(apply([failed({ failureCode: 'NOPE' })]).failureCode).toBe(LiveRunFailureCode.FAILED);
+    expect(apply([failed({})]).failureCode).toBe(LiveRunFailureCode.FAILED);
   });
 });

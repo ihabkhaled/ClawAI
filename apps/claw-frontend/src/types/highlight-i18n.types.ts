@@ -390,6 +390,7 @@ export type HighlightsLocaleTranslation = {
     youtubeDownloadScopeEnabled: string;
     youtubeDownloadScopeHint: string;
     maxUploadMib: string;
+    maxOpenUploadMibPerUser: string;
     deniedPlatforms: string;
     deniedPlatformsHint: string;
     plansTitle: string;

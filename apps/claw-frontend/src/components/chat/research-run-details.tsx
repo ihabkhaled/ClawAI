@@ -16,6 +16,7 @@ import {
 import { useTranslation } from '@/lib/i18n';
 import type { ResearchEvidenceBundle, ResearchRunDetailsProps } from '@/types';
 import { formatLatency, getResearchRunFromMessage } from '@/utilities';
+import { researchWarningText } from '@/utilities/research-warning.utility';
 
 export function ResearchRunDetails({
   message,
@@ -113,7 +114,11 @@ export function ResearchRunDetails({
                       </span>
                     ) : null}
                   </div>
-                  {entry.message !== null ? <p className="mt-1 text-sm">{entry.message}</p> : null}
+                  {entry.message !== null ? (
+                    <p className="mt-1 text-sm [overflow-wrap:anywhere]">
+                      {researchWarningText(entry.message, t)}
+                    </p>
+                  ) : null}
                 </div>
               ))}
             </div>

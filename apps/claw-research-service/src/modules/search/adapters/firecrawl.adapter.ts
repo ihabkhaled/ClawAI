@@ -9,8 +9,8 @@ import {
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { sha1Short } from '../../../common/utilities/hash.utility';
 import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
+import { firecrawlRows } from '../utilities/firecrawl-rows.utility';
 import type { SearchAdapter } from './search-adapter.interface';
-import type { FirecrawlSearchResponse } from '../types/firecrawl.types';
 import type {
   ProviderHealthResult,
   SearchAdapterContext,
@@ -71,8 +71,11 @@ export class FirecrawlAdapter implements SearchAdapter {
       throw new Error(`Firecrawl search failed: HTTP ${response.status}`);
     }
 
-    const data = (await response.json()) as FirecrawlSearchResponse;
-    const results: SearchResult[] = (data.data ?? []).map((item, index) => ({
+    const rows = firecrawlRows(await response.json());
+    if (rows === null) {
+      throw new Error('Firecrawl search failed: the answer could not be read');
+    }
+    const results: SearchResult[] = rows.map((item, index) => ({
       id: sha1Short(item.url),
       title: item.title ?? item.url,
       url: item.url,

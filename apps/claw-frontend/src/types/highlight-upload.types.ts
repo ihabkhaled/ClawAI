@@ -26,6 +26,8 @@ export type UseHighlightUploadResult = {
   cancel: () => void;
   /** Drops a finished or failed upload so another file can be chosen. */
   reset: () => void;
+  /** A job was made from the source with this token: if it is this upload, it is no longer ours to cancel. */
+  markUsed: (probeToken: string) => void;
 };
 
 export type UseHighlightUploadInput = {

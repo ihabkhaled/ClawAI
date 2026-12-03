@@ -36,6 +36,11 @@ export const HEALTH_CHECK_TIMEOUT_MS = 5000;
  * `up`/`down`/`disabled`. A missing key, `disabled`, or file-service itself
  * down means "not measured" — the row is omitted, never reported DOWN.
  *
+ * `highlightClamav` / `highlightClamavSignatures`: the Highlight upload scanner sits on a network only the
+ * highlight worker reaches, so nothing here (or in live-service) connects to it. The worker writes what clamd says to
+ * a database row and live-service answers it from there (ADR-259 amendment). Signatures older than two days are
+ * `down` while the scanner is `up`, which reads Degraded.
+ *
  * `crawl4ai` / `flaresolverr` / `firecrawl`: research-service reads each
  * scraping sidecar's `fetch_strategy_configs` row and, when it is enabled,
  * GETs its cheap health route (ADR-121 addendum). Same `up`/`down`/`disabled`
@@ -47,6 +52,8 @@ export const HEALTH_CHECK_TIMEOUT_MS = 5000;
  */
 export const DEPENDENCY_PROBES: readonly DependencyProbe[] = [
   { name: 'clamav', source: 'file-service', key: 'clamav' },
+  { name: 'highlight-clamav', source: 'live-service', key: 'highlightClamav' },
+  { name: 'highlight-clamav-signatures', source: 'live-service', key: 'highlightClamavSignatures' },
   { name: 'crawl4ai', source: 'research-service', key: 'crawl4ai' },
   { name: 'flaresolverr', source: 'research-service', key: 'flaresolverr' },
   { name: 'firecrawl', source: 'research-service', key: 'firecrawl' },

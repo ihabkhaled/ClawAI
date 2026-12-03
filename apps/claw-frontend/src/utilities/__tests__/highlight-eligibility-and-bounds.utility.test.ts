@@ -211,6 +211,21 @@ describe("the policy editor enforces the server's bounds", () => {
     expect(problems({ jobRetentionDays: 3 }).size).toBe(0);
   });
 
+  it('keeps the open upload cap of a user at or above the largest upload', () => {
+    const MIB = 1_048_576;
+    const cap = (settings: object) => problems(settings as never).get('maxOpenUploadBytesPerUser');
+    const refused = {
+      messageKey: 'highlights.admin.notBelow',
+      params: {},
+      fieldLabelKey: 'highlights.admin.maxUploadMib',
+    };
+    expect(cap({ maxUploadBytes: 64 * MIB, maxOpenUploadBytesPerUser: 63 * MIB })).toEqual(refused);
+    expect(cap({ maxUploadBytes: 64 * MIB, maxOpenUploadBytesPerUser: 64 * MIB })).toBeUndefined();
+    expect(cap({ maxOpenUploadBytesPerUser: 1024 * MIB })).toEqual(refused);
+    expect(cap({ maxOpenUploadBytesPerUser: 2048 * MIB })).toBeUndefined();
+    expect(cap({})).toBeUndefined();
+  });
+
   it('lets only the free plan have a zero price, and keeps the default plan off', () => {
     const found = problems({
       plans: { pro: { ...PLAN, priceMicroUsdPerRendition: 0 } },

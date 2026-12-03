@@ -50,6 +50,18 @@ describe('useFileViewer', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('shows an SVG as its source, never as a drawing from its retyped blob', async () => {
+    mockFetchContent.mockResolvedValue(contentOf('<svg onload="x()"/>', 'image/svg+xml'));
+
+    const { result } = renderHook(() => useFileViewer());
+    act(() => {
+      result.current.open('obj-svg', 'drawing.svg');
+    });
+
+    await waitFor(() => expect(result.current.textPreview).toBe('<svg onload="x()"/>'));
+    expect(result.current.renderKind).toBe(FileViewerRenderKind.TEXT);
+  });
+
   it('does not read a text preview for a PDF', async () => {
     mockFetchContent.mockResolvedValue(contentOf('%PDF-1.4', 'application/pdf'));
 

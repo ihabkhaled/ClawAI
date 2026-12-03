@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 
-import type { LiveStatusCode } from '@/enums/live.enum';
+import type { LiveRunFailureCode, LiveStatusCode } from '@/enums/live.enum';
 import { useLiveHeartbeat } from '@/hooks/live/use-live-heartbeat';
 import { useLivePlayer } from '@/hooks/live/use-live-player';
 import type {
@@ -19,7 +19,7 @@ export function useLiveModalPlayback(
   sessionId: string | null,
   hlsSrc: string | null,
   aiEnabled: boolean,
-  onStatus: (status: LiveStatusCode) => void,
+  onStatus: (status: LiveStatusCode, failureCode?: LiveRunFailureCode) => void,
   onUsage: (usage: LiveSessionUsage) => void,
   capture: LiveModalPlaybackCapture,
 ): { player: UseLivePlayerResult; heartbeatError: boolean } {

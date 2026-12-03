@@ -1,5 +1,6 @@
 import type { Direction } from '@/enums/direction.enum';
 import type { Locale } from '@/enums/locale.enum';
+import type { ResearchRunStatus, ResearchWorkflowKind } from '@/enums/research-run.enum';
 import type { CostClass } from '@/enums/router-models.enum';
 import type {
   AdminAbuseTranslation,
@@ -2139,6 +2140,7 @@ export type TranslationDictionary = {
         workspaces: string;
         codingAgent: string;
         antivirus: string;
+        highlightAntivirus: string;
         webScraperCrawl4ai: string;
         webScraperFlaresolverr: string;
         webScraperFirecrawl: string;
@@ -2569,6 +2571,9 @@ export type TranslationDictionary = {
     confirmPassword: string;
     passwordChanged: string;
     passwordChangeFailed: string;
+    currentPasswordRequired: string;
+    currentPasswordIncorrect: string;
+    newPasswordSameAsCurrent: string;
     passwordRequirements: string;
     preferencesUpdated: string;
     preferencesUpdateFailed: string;
@@ -3791,6 +3796,8 @@ export type TranslationDictionary = {
       loadFailed: string;
       emptyTitle: string;
       emptyDescription: string;
+      workflows: Record<ResearchWorkflowKind, string>;
+      statuses: Record<ResearchRunStatus, string>;
     };
     evidence: {
       title: string;
@@ -3798,6 +3805,7 @@ export type TranslationDictionary = {
       noTitle: string;
       confidence: string;
       warnings: string;
+      warningGeneric: string;
       requestedModel: string;
       toolsUsed: string;
     };
@@ -4117,6 +4125,7 @@ export type TranslationDictionary = {
     closeSearch: string;
     navigation: string;
     notifications: string;
+    breadcrumb: string;
     languageSelector: string;
     themeToggle: string;
     userStatusOnline: string;

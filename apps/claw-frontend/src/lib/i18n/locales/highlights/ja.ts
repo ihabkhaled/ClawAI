@@ -515,6 +515,7 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     youtubeDownloadScopeHint:
       '試験的な機能です。Google はこの権限を公式に文書化しておらず、ClawAI でもまだ何も使っていません。オンにすると、Google の画面に追加の任意の権限が表示され、Google のアプリ審査で理由を問われることがあります。初期設定ではオフです。',
     maxUploadMib: 'アップロードできる動画ファイルの最大サイズ（MiB）',
+    maxOpenUploadMibPerUser: 'ユーザーごとの進行中アップロードの合計 (MiB)',
     deniedPlatforms: 'ブロックするプラットフォーム',
     deniedPlatformsHint: 'プラットフォーム名をカンマで区切って入力します。',
     plansTitle: 'プラン',
@@ -646,6 +647,8 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     fileSourceDisabled:
       'アップロードしたファイルからの開始は現在オフです。動画リンクをご利用ください。',
     dailyUploadLimit: '本日アップロードした動画が多すぎます。明日もう一度お試しください。',
+    uploadSpaceLimit:
+      'アップロード中、またはジョブを待っている動画が、アカウントのアップロード容量をすべて使っています。現在のジョブが始まるまで待つか、より小さいファイルを選んでください。',
     uploadFailed: 'アップロードを送信できませんでした。もう一度お試しください。',
     sourceScanLimit:
       'この動画は安全性スキャンで確認できるサイズを超えています。より短いバージョンか画質を下げたバージョンをお試しいただくか、代わりにファイルをアップロードしてください。',

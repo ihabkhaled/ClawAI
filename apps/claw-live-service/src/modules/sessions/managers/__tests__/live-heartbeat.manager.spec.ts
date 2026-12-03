@@ -71,6 +71,23 @@ describe('LiveHeartbeatManager', () => {
     expect(view.statusCode).toBe(LiveStatusCode.ANALYZING);
   });
 
+  it.each([
+    ['LIVE_MEDIA_REJECTED', 'LIVE_MEDIA_REJECTED'],
+    ['FAILED', 'FAILED'],
+    [null, 'FAILED'],
+    ['SOMETHING_ELSE', 'FAILED'],
+  ])('a failed run (stored %s) answers FAILED with the reason %s', async (stored, expected) => {
+    const { manager, sessions } = setup();
+    sessions.findRun.mockResolvedValue({
+      status: LiveRunStatus.FAILED,
+      lastCommitAt: new Date(),
+      failureCode: stored,
+    });
+    const view = await manager.beat(row() as never, playing);
+    expect(view.statusCode).toBe(LiveStatusCode.FAILED);
+    expect(view.failureCode).toBe(expected);
+  });
+
   it('a summary session accrues the media seconds its run processed, never wall time', async () => {
     const { manager, sessions, presence } = setup();
     sessions.findRun.mockResolvedValue({

@@ -9,6 +9,7 @@ export const STATUS_COMPONENT_LABEL_KEYS: Readonly<Record<StatusComponent, strin
   [StatusComponent.CHAT]: 'observability.status.components.chat',
   [StatusComponent.FILES]: 'observability.status.components.files',
   [StatusComponent.ANTIVIRUS]: 'observability.status.components.antivirus',
+  [StatusComponent.HIGHLIGHT_ANTIVIRUS]: 'observability.status.components.highlightAntivirus',
   [StatusComponent.IMAGES]: 'observability.status.components.images',
   [StatusComponent.RESEARCH]: 'observability.status.components.research',
   [StatusComponent.WEB_SCRAPER_CRAWL4AI]: 'observability.status.components.webScraperCrawl4ai',

@@ -139,6 +139,28 @@ describe('ServiceStatusSection', () => {
     expect(within(row).getByText(en.observability.status.states.down)).toBeInTheDocument();
   });
 
+  it('lists the video upload scanner as its own component, apart from the file antivirus', () => {
+    renderSection({
+      status: {
+        ...status,
+        components: [
+          {
+            component: StatusComponent.HIGHLIGHT_ANTIVIRUS,
+            state: ComponentState.DEGRADED,
+            uptime: uptime(9_900),
+          },
+        ],
+        incidents: [],
+      },
+    });
+    const row = screen.getAllByRole('listitem')[0] as HTMLElement;
+    const label = en.observability.status.components.highlightAntivirus;
+    expect(label).toBeTruthy();
+    expect(label).not.toBe(en.observability.status.components.antivirus);
+    expect(within(row).getByText(label)).toBeInTheDocument();
+    expect(within(row).getByText(en.observability.status.states.degraded)).toBeInTheDocument();
+  });
+
   // ADR-121 addendum: each scraper sidecar is its own row; one an admin has
   // not enabled reads "Disabled", never "Down" or "Unknown".
   it('lists the web scraper sidecars, showing a disabled one as Disabled', () => {

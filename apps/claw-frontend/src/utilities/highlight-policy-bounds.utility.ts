@@ -12,6 +12,7 @@ import type {
 
 import {
   HIGHLIGHT_BYTES_PER_MIB,
+  HIGHLIGHT_DEFAULT_MAX_UPLOAD_BYTES,
   HIGHLIGHT_DEFAULT_PLAN_PATH,
   HIGHLIGHT_DEFAULT_RESULT_RETENTION_HOURS,
   HIGHLIGHT_HOURS_PER_DAY,
@@ -20,6 +21,7 @@ import {
   HIGHLIGHT_POLICY_GLOBAL_FIELDS,
   HIGHLIGHT_POLICY_ORDER_RULES,
   HIGHLIGHT_POLICY_PLAN_FIELDS,
+  HIGHLIGHT_SCANNABLE_MAX_BYTES,
 } from '@/constants/highlight-admin.constants';
 import { HighlightPolicyFieldKind } from '@/enums/highlight.enum';
 import type { HighlightPolicyProblem } from '@/types/highlight-admin.types';
@@ -99,6 +101,24 @@ function addResultRetentionProblem(found: Problems, config: HighlightPolicyConfi
   }
 }
 
+/** A user's open uploads must have room for the largest file that can really be uploaded. */
+function addOpenUploadProblem(found: Problems, config: HighlightPolicyConfig): void {
+  const settings: HighlightPolicyAddedSettings = config as HighlightPolicyAddedSettings;
+  const cap = settings.maxOpenUploadBytesPerUser;
+  const largest = Math.min(
+    settings.maxUploadBytes ?? HIGHLIGHT_DEFAULT_MAX_UPLOAD_BYTES,
+    config.maxSourceBytes,
+    HIGHLIGHT_SCANNABLE_MAX_BYTES,
+  );
+  if (cap !== undefined && cap < largest) {
+    found.set('maxOpenUploadBytesPerUser', {
+      messageKey: 'highlights.admin.notBelow',
+      params: {},
+      fieldLabelKey: 'highlights.admin.maxUploadMib',
+    });
+  }
+}
+
 function addOrderProblems(found: Problems, config: HighlightPolicyConfig): void {
   for (const rule of HIGHLIGHT_POLICY_ORDER_RULES) {
     const value = config[rule.field];
@@ -132,6 +152,7 @@ export function highlightPolicyProblems(
   }
   addOrderProblems(found, config);
   addResultRetentionProblem(found, config);
+  addOpenUploadProblem(found, config);
   for (const [slug, plan] of Object.entries(config.plans)) {
     addPlanProblems(found, `${HIGHLIGHT_PLANS_PATH}.${slug}`, plan, bounds);
     addPriceProblems(found, slug, plan);

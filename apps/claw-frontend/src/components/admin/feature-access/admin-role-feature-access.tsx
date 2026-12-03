@@ -44,7 +44,10 @@ export function AdminRoleFeatureAccess({ feature }: AdminRoleFeatureAccessProps)
             key={row.roleId}
             className="border-border flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
           >
-            <Link href={row.href} className="touch:py-2 min-w-0 text-sm underline">
+            <Link
+              href={row.href}
+              className="touch:inline-flex touch:min-h-11 touch:items-center min-w-0 text-sm underline"
+            >
               <bdi className="break-words">{row.name}</bdi>
             </Link>
             <Badge variant={row.isAllowed ? 'default' : 'outline'}>

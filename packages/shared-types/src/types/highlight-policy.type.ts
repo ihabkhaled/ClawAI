@@ -125,6 +125,11 @@ export type HighlightPolicyAddedSettings = {
    * `maxSourceBytes`, which the worker enforces again.
    */
   maxUploadBytes?: number;
+  /**
+   * The bytes one user's uploads that are open or waiting to be checked may reserve together.
+   * Default 4 GiB.
+   */
+  maxOpenUploadBytesPerUser?: number;
 };
 
 export type HighlightPolicyAddedNumberKey = keyof HighlightPolicyAddedSettings;

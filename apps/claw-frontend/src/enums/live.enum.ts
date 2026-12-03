@@ -12,7 +12,19 @@ export enum LiveStatusCode {
   UNSUPPORTED = 'UNSUPPORTED',
   CAPACITY = 'CAPACITY',
   ENDED = 'ENDED',
+  /** The run failed; a `LiveRunFailureCode` says why. */
+  FAILED = 'FAILED',
   COMPLETED = 'COMPLETED',
+}
+
+/** Mirrors claw-live-service `LiveRunFailureCode`: why a run ended as FAILED. */
+export enum LiveRunFailureCode {
+  FAILED = 'FAILED',
+  RECORDING_TOO_LARGE = 'LIVE_RECORDED_TOO_LARGE',
+  MEDIA_REJECTED = 'LIVE_MEDIA_REJECTED',
+  MEDIA_UNUSABLE = 'LIVE_MEDIA_UNUSABLE',
+  SCAN_UNAVAILABLE = 'LIVE_SCAN_UNAVAILABLE',
+  SOURCE_UNREACHABLE = 'LIVE_SOURCE_UNREACHABLE',
 }
 
 /** SSE event names on GET /api/v1/live/sessions/:id/stream (architecture doc section 9). */

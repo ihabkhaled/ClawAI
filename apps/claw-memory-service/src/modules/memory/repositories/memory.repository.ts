@@ -165,10 +165,10 @@ export class MemoryRepository {
     return existing !== null;
   }
 
-  /** Whether this user already has a memory whose content is exactly `content` (any type, scope or state). */
-  async existsByExactContent(userId: string, content: string): Promise<boolean> {
+  /** Whether this user already has a memory whose content is exactly one of `contents` (any type, scope or state). */
+  async existsByExactContent(userId: string, ...contents: string[]): Promise<boolean> {
     const existing = await this.prisma.memoryRecord.findFirst({
-      where: { userId, content },
+      where: { userId, content: { in: contents } },
       select: { id: true },
     });
     return existing !== null;

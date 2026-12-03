@@ -41,6 +41,15 @@ describe('usePreferenceBootstrap locale', () => {
     },
   );
 
+  // A same-language replace is not a no-op: it overrides a redirect asked for in
+  // the same commit (the forced password change was lost that way).
+  it('does not navigate when the address is already in the stored language', () => {
+    pathname = '/en/files';
+    renderHook(() => usePreferenceBootstrap());
+    expect(replaceLocale).not.toHaveBeenCalled();
+    expect(setLocale).toHaveBeenCalledWith('en');
+  });
+
   it('still applies the stored language on other portal routes', () => {
     pathname = '/ar/chat';
     renderHook(() => usePreferenceBootstrap());

@@ -299,7 +299,9 @@ deployment result.
 `docker volume rm`, `docker system prune`, `--remove-orphans`, `git clean`,
 `git reset --hard`, or a reversed Prisma migration. Databases, MongoDB, Redis,
 RabbitMQ and ClamAV are a _separate_ compose file
-(`docker-compose.prod.databases.yml`) that this script never touches.
+(`docker-compose.prod.databases.yml`) that this script never applies, with one
+exception: file-service's scanner, `clamav` (§2.3a). No database container is
+ever created, recreated or stopped.
 
 ### 2.3 Selective service detection
 
@@ -336,10 +338,51 @@ that same commit is handled correctly. Rules, in order:
   release rebuilds the frontend plus whatever its feature commits touched.
 - `docker-compose.prod.databases.yml`, `docker-compose.prod.ollama*.yml`, or a
   GPU overlay → reported as **manual** (never auto-applied; databases and the
-  local-AI runtime are out of scope for this script — see §6).
+  local-AI runtime are out of scope for this script — see §6). The one
+  exception is the `clamav` block of the databases file (§2.3a).
+- A file under `infra/clamav-fileservice/**` → `clamav` is recreated (§2.3a).
 - A profiled service (`ollama-service`, `llamacpp-service`) is only built when
   `CLAW_LOCAL_AI=true` resolves the same way `scripts/claw.sh` resolves it:
   env var → `.env`'s `CLAW_LOCAL_AI` → off.
+
+#### 2.3a file-service's scanner (`clamav`)
+
+`clamav` is declared in the databases compose file, so before 2026-12-03 its
+pinned image and its `clamd.conf` reached production only by hand (ADR-262).
+The deployer now recreates **only that service** when the release changed what
+it runs: its own block of `docker-compose.prod.databases.yml` (or a top-level
+`x-` anchor), compared between the deployed and the target commit with comments
+left out, or any file under `infra/clamav-fileservice/`.
+
+- Command: `up -d --no-deps --no-build --force-recreate clamav`. Forced because
+  a `clamd.conf` edit changes no compose line. The service name is a literal in
+  the script; nothing can make this step name a database.
+- Order: after the build, **before everything else**, file-service included, and
+  waited for with the same bounded health wait (`CLAW_DEPLOY_HEALTH_TIMEOUT`).
+  A release of `clamd.conf` alone builds nothing and still runs it.
+- Failure: the deployment fails there, nothing else is recreated, the recorded
+  SHA is unchanged, so the next deployment of the same commit tries again.
+  Uploads are refused while `clamav` is not healthy
+  ([runbook](11-runbooks/runbook-clamav-unreachable.md)).
+- An unfinished recreate is remembered in `.deploy/clamav-apply-pending`
+  (written before the `up`, removed once healthy): the next deployment recreates
+  `clamav` even when the diff against the recorded SHA shows no scanner change
+  (a fix by revert, or a redeploy of the recorded SHA).
+- **While that marker exists every deployment, an unrelated hotfix included,
+  stops at the scanner until it turns healthy.** The Highlight upload scanner
+  has the same memory (`.deploy/highlight-clamav-apply-pending`).
+  `CLAW_DEPLOY_SKIP_SCANNER=1` (exactly `1`; emergency only, set on the server)
+  deploys without any scanner step: it warns, keeps the markers (and writes one
+  for a scanner change it skipped), and skips no file-service or application
+  health check.
+- Not run: on a first deployment (no commit to compare), and for a change of
+  another service of that file.
+- A deployment always executes the deployer that was on disk when it started,
+  so the release that first ships this step does not run it.
+
+`--plan` prints `scanner-recreate: clamav` for a change under
+`infra/clamav-fileservice/`; a change of the compose block needs both commits
+and is only decided during a deployment.
 
 Inspect a commit's plan without touching git or Docker:
 
@@ -381,6 +424,8 @@ crash-loops is not mistaken for success.
 /srv/clawai/.deploy/history.log    — append-only: timestamp, SHA, services touched
 /srv/clawai/.deploy/status.json    — current rollout record (also rewritten by an admin reset)
 /srv/clawai/.deploy/automation.json — automatic-deploy switch, written from the admin page
+/srv/clawai/.deploy/clamav-apply-pending — present only while a clamav recreate has not turned healthy (§2.3a)
+/srv/clawai/.deploy/highlight-clamav-apply-pending — the same for highlight-clamav; both block later deployments (§2.3a)
 ```
 
 None of `.deploy/` is committed to the repository.
@@ -420,7 +465,8 @@ Same script, same guarantees, whether GitHub Actions or an operator runs it.
 - **Databases, local-AI runtime, GPU overlays**: reported as "manual" when
   their compose files change (§2.3); apply with `./scripts/claw.sh --prod
 db:up` / `ollama:up` by hand. Automatic deployment must never risk taking a
-  database down.
+  database down. (`clamav`, which is a scanner and not a database, is the one
+  service of that file it recreates: §2.3a.)
 - **Prisma migrations**: `scripts/docker-entrypoint.prod.sh` already runs
   `prisma migrate deploy` (forward-only) on every container start. This
   automation does not add, remove, or reverse that behavior. A migration must

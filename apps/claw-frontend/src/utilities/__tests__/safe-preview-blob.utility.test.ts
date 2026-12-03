@@ -11,6 +11,12 @@ describe('toSafePreviewBlob', () => {
     ['image/gif', 'image/gif'],
     ['image/webp', 'image/webp'],
     ['application/pdf', 'application/pdf'],
+    ['image/avif', 'image/avif'],
+    ['image/bmp', 'image/bmp'],
+    ['audio/mpeg', 'audio/mpeg'],
+    ['audio/webm;codecs=opus', 'audio/webm'],
+    ['video/mp4', 'video/mp4'],
+    ['video/quicktime', 'video/quicktime'],
     ['IMAGE/PNG; charset=binary', 'image/png'],
   ])('keeps %s as the previewable type %s', (type, expected) => {
     expect(toSafePreviewBlob(new Blob(['x'], { type })).type).toBe(expected);
@@ -28,23 +34,32 @@ describe('toSafePreviewBlob', () => {
     'application/svg+xml',
     'multipart/related',
     'image/x-icon',
+    'audio/anything+xml',
+    'video/anything+xml',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     '',
   ])('never lets %s render on our origin', (type) => {
     const safe = toSafePreviewBlob(new Blob(['<svg onload=alert(1)>'], { type }));
-    expect(['text/plain', 'application/octet-stream']).toContain(safe.type);
+    expect(['text/plain;charset=utf-8', 'application/octet-stream']).toContain(safe.type);
   });
 
   it('shows text-like files as plain text and everything else as an opaque download', () => {
-    expect(toSafePreviewBlob(new Blob(['a'], { type: 'text/html' })).type).toBe('text/plain');
-    expect(toSafePreviewBlob(new Blob(['a'], { type: 'text/markdown' })).type).toBe('text/plain');
-    expect(toSafePreviewBlob(new Blob(['{}'], { type: 'application/json' })).type).toBe(
-      'text/plain',
-    );
+    const plain = 'text/plain;charset=utf-8';
+    expect(toSafePreviewBlob(new Blob(['a'], { type: 'text/html' })).type).toBe(plain);
+    expect(toSafePreviewBlob(new Blob(['a'], { type: 'text/markdown' })).type).toBe(plain);
+    expect(toSafePreviewBlob(new Blob(['{}'], { type: 'application/json' })).type).toBe(plain);
     expect(toSafePreviewBlob(new Blob(['a'], { type: 'image/svg+xml' })).type).toBe(
       'application/octet-stream',
     );
   });
+
+  // Without a charset the "open in new tab" view of a UTF-8 CSV guesses windows-1252 and garbles Arabic or Hindi.
+  it.each(['text/csv;charset=utf-8', 'text/plain', 'application/json'])(
+    'says that the text it makes of %s is UTF-8',
+    (type) => {
+      expect(toSafePreviewBlob(new Blob(['a'], { type })).type).toBe('text/plain;charset=utf-8');
+    },
+  );
 
   it('keeps the bytes, whatever the type', async () => {
     const safe = toSafePreviewBlob(new Blob(['<svg onload=alert(1)>'], { type: 'image/svg+xml' }));

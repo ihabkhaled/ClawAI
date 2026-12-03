@@ -4,7 +4,10 @@ import { ResearchErrorCode } from '../../../common/enums/research-error-code.enu
 import { BusinessException } from '../../../common/errors/business.exception';
 import { EntityNotFoundException } from '../../../common/errors/entity-not-found.exception';
 import { AbuseSignalReporter } from '../../../common/services/abuse-signal-reporter.service';
-import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
+import {
+  describeErrorForLog,
+  describeFetchFailure,
+} from '../../../common/utilities/describe-fetch-failure.utility';
 import { toInputJson } from '../../../common/utilities/prisma-json.utility';
 import { assertSafeOutboundUrl } from '../../../common/utilities/url-safety.utility';
 import { FetchService } from '../../fetch/services/fetch.service';
@@ -227,7 +230,7 @@ export class RuntimeCrawlManager {
       }
       await this.storeOutcome(run, outcome, warnings, config);
     } catch (error) {
-      this.logger.warn(`runtime_crawl.failed run=${run.id}: ${describeFetchFailure(error)}`);
+      this.logger.warn(`runtime_crawl.failed run=${run.id}: ${describeErrorForLog(error)}`);
       await this.fail(
         run.id,
         ResearchErrorCode.RUNTIME_CRAWL_FAILED,

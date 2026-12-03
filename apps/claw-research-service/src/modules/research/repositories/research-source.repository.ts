@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { withoutNulDeep } from '../../../common/utilities/without-nul.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import type { Prisma, ResearchSource } from '../../../generated/prisma';
 
@@ -9,7 +10,7 @@ export class ResearchSourceRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async createMany(rows: Prisma.ResearchSourceCreateManyInput[]): Promise<number> {
-    const result = await this.prisma.researchSource.createMany({ data: rows });
+    const result = await this.prisma.researchSource.createMany({ data: withoutNulDeep(rows) });
     return result.count;
   }
 

@@ -922,3 +922,192 @@ test('build_services runs one build per image, never one per container', () => {
   );
   assert.deepEqual(out.trim().split('\n'), ['build auth-service', 'build live-service']);
 });
+
+// ─── file-service's clamav: the one databases-file container a release recreates (ADR-262) ───
+
+// Every non-comment line that RUNS a compose subcommand through the wrapper (messages quoting one do not count).
+const composeCalls = script
+  .split('\n')
+  .map((line) => line.trim())
+  .filter((line) => /^(?:if ! )?compose [a-z]/u.test(line));
+
+/** The service operands of one `compose up` line: what is left after the verb, the flags and the shell tail. */
+function upOperands(line) {
+  return line
+    .replace(/^(?:if ! )?compose up /u, '')
+    .replace(/(?:\s*\|\||\s*;).*$/u, '')
+    .split(/\s+/u)
+    .filter((word) => word !== '' && word !== '-d' && !word.startsWith('--') && word !== '"$mode"');
+}
+
+/** The service names declared by a compose file (two-space keys under `services:`). */
+function composeServiceNames(text) {
+  const lines = text.replaceAll('\r\n', '\n').split('\n');
+  const names = [];
+  let inServices = false;
+  for (const line of lines) {
+    if (/^[^\s#]/u.test(line)) {
+      inServices = /^services:\s*$/u.test(line);
+      continue;
+    }
+    const match = inServices ? /^ {2}([A-Za-z0-9_.-]+):\s*$/u.exec(line) : null;
+    if (match) {
+      names.push(match[1]);
+    }
+  }
+  return names;
+}
+
+test('every compose up names its services from a closed list, so no path can reach a database', () => {
+  const ups = composeCalls.filter((line) => /^(?:if ! )?compose up /u.test(line));
+  assert.ok(ups.length >= 7, `found the up calls (${ups.length})`);
+  const allowed = new Set([
+    '"$CLAMAV_SERVICE"',
+    '"$HIGHLIGHT_SCANNER_SERVICE"',
+    '"$FILE_SERVICE"',
+    '"${BULK_SERVICES[@]}"',
+    '"${OTHER_IMAGE_SERVICES[@]}"',
+    '"$service"',
+    'nginx',
+  ]);
+  for (const line of ups) {
+    assert.match(line, / --no-deps /u, `${line}: no dependency is ever started`);
+    const operands = upOperands(line);
+    assert.ok(operands.length > 0, `${line}: a bare up would start every database`);
+    for (const operand of operands) {
+      assert.ok(allowed.has(operand), `${line}: ${operand} is not an allowed up operand`);
+    }
+  }
+  // No other compose verb that creates or changes a container exists in the deployer.
+  for (const line of composeCalls) {
+    assert.match(line, /^(?:if ! )?compose (?:up|ps|logs) /u, line);
+  }
+});
+
+test('the only databases-file service the deployer can name is the literal clamav', () => {
+  assert.equal(script.match(/^\s*CLAMAV_SERVICE=.*$/gmu)?.join('|'), 'CLAMAV_SERVICE="clamav"');
+  const databases = composeServiceNames(prodDatabaseCompose);
+  assert.ok(databases.includes('clamav'));
+  assert.ok(databases.length > 18, 'the database services are listed');
+  const applications = composeServiceNames(prodCompose);
+  assert.ok(applications.includes('file-service'));
+  // PLAN_* (the operands behind BULK_SERVICES, OTHER_IMAGE_SERVICES and "$service") is read from the SERVICES file,
+  // which declares no database; nginx is not one either.
+  assert.deepEqual(
+    applications.filter((name) => databases.includes(name)),
+    [],
+  );
+  assert.match(script, /git show "\$new_sha:\$SVC_COMPOSE_REL" >"\$COMPOSE_SNAPSHOT"/u);
+  assert.match(script, /parse_compose_services "\$COMPOSE_SNAPSHOT" >"\$CATALOGUE_FILE"/u);
+  assert.equal(databases.includes('nginx'), false);
+  // And no database name is written as an operand anywhere in a compose call.
+  for (const name of databases) {
+    for (const line of composeCalls) {
+      assert.equal(line.split(/\s+/u).includes(name), false, `${line} names ${name}`);
+    }
+  }
+});
+
+test('clamav is recreated alone, waited for, and before anything else is recreated', () => {
+  const body = bashFunction('ensure_clamav_current');
+  assert.match(body, /\[ "\$PLAN_CLAMAV" = "1" \] \|\| return 0/u);
+  assert.match(body, /compose up -d --no-deps --no-build --force-recreate "\$CLAMAV_SERVICE"/u);
+  assert.match(
+    body,
+    /wait_for_service_health "\$CLAMAV_SERVICE"/u,
+    "the deployer's own bounded wait",
+  );
+  assert.doesNotMatch(body, /\b(?:while|until)\b/u, 'no polling loop of its own');
+  assert.equal(body.match(/Nothing else was recreated/gu)?.length, 2, 'both failures say so');
+  // An unfinished recreate is remembered: set before the up, cleared only after the health wait.
+  const set = body.indexOf(': >"$CLAMAV_PENDING_FILE"');
+  const clear = body.indexOf('rm -f "$CLAMAV_PENDING_FILE"');
+  assert.ok(set > 0 && set < body.indexOf('compose up '), 'remembered before the up');
+  assert.ok(clear > body.indexOf('wait_for_service_health'), 'forgotten only once healthy');
+
+  const calls = [...script.matchAll(/^ +ensure_clamav_current$/gmu)].map((match) => match.index);
+  assert.equal(calls.length, 2, 'the release with no affected service, and the normal rollout');
+  const [early, rollout] = calls;
+  assert.ok(early < script.indexOf('record_deployment "$new_sha" "$recorded"'));
+  assert.ok(
+    rollout > script.indexOf('if ! build_services; then'),
+    'a failed build touches nothing',
+  );
+  assert.ok(rollout < script.indexOf('\n  ensure_highlight_scanner\n'));
+  assert.ok(rollout < script.indexOf('\n  ensure_file_service_first\n'), 'before file-service');
+});
+
+test('the clamav definition compared between two commits is its own block and the anchors, not other services', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'claw-clamav-block-'));
+  const original = prodDatabaseCompose.replaceAll('\r\n', '\n');
+  const definition = (name, text) => {
+    writeFileSync(join(dir, name), text);
+    return runBash(
+      [
+        bashFunction('compose_service_definition'),
+        `compose_service_definition '${join(dir, name).replaceAll('\\', '/')}' clamav`,
+      ].join('\n'),
+    );
+  };
+  const edit = (from, to) => {
+    assert.ok(original.includes(from), from);
+    return original.replace(from, to);
+  };
+  try {
+    const base = definition('base.yml', original);
+    assert.match(base, /^ {2}clamav:$/mu);
+    assert.match(base, /^ {4}image: clamav\/clamav-debian:/mu);
+    assert.match(base, /^x-claw-logging:/mu);
+    assert.doesNotMatch(base, /redis|postgres|rabbitmq|^volumes:|^networks:/mu);
+    // Same container: another service, a comment or a blank line moved.
+    for (const [name, text] of [
+      ['redis.yml', edit('image: rabbitmq:3-management-alpine', 'image: rabbitmq:4-alpine')],
+      ['comment.yml', edit('\n  clamav:\n', '\n  clamav:\n    # a note\n\n')],
+      ['volume.yml', edit('\n  clamav-data:\n', '\n  clamav-data:\n  another-volume:\n')],
+    ]) {
+      assert.equal(definition(name, text), base, name);
+    }
+    // A different container: its image, its command, its limits or the anchor it aliases moved.
+    for (const [name, text] of [
+      ['image.yml', edit('clamav-debian:1.5.5@', 'clamav-debian:1.5.6@')],
+      ['command.yml', edit('/init &', '/init --verbose &')],
+      ['oom.yml', edit('oom_score_adj: -900', 'oom_score_adj: -500')],
+      ['anchor.yml', edit("max-file: '5'", "max-file: '9'")],
+    ]) {
+      assert.notEqual(definition(name, text), base, name);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the plan marks clamav for its config directory only, and never first-deploys it', () => {
+  const planned = (files) => {
+    const dir = mkdtempSync(join(tmpdir(), 'claw-clamav-plan-'));
+    const list = join(dir, 'changed');
+    writeFileSync(list, `${files.join('\n')}\n`);
+    const result = spawnSync(
+      bashBinary,
+      ['scripts/deploy-prod.sh', '--plan', '--changed-files', list.replaceAll('\\', '/')],
+      { encoding: 'utf8', cwd: repoPath() },
+    );
+    rmSync(dir, { recursive: true, force: true });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.replaceAll('\r', '');
+  };
+  assert.match(planned(['infra/clamav-fileservice/clamd.conf']), /^scanner-recreate: clamav$/mu);
+  assert.doesNotMatch(planned(['infra/clamav/clamd.conf']), /scanner-recreate/u);
+  assert.doesNotMatch(planned(['infra/clamav-fileservice/AGENTS.md']), /scanner-recreate/u);
+});
+
+test('a stuck scanner is named with its marker and override, and the override reaches only scanner steps', () => {
+  assert.match(script, /^SKIP_SCANNER="\$\{CLAW_DEPLOY_SKIP_SCANNER:-0\}"$/mu);
+  const clamav = bashFunction('ensure_clamav_current');
+  assert.match(clamav, /\$CLAMAV_PENDING_FILE blocks every later deployment/u);
+  assert.match(clamav, /CLAW_DEPLOY_SKIP_SCANNER=1/u);
+  assert.equal(clamav.match(/ \$blocked"/gu)?.length, 2, 'both failure messages carry it');
+  assert.match(bashFunction('ensure_highlight_scanner'), /\$HIGHLIGHT_PENDING_FILE/u);
+  for (const name of ['ensure_file_service_first', 'wait_for_service_health']) {
+    assert.doesNotMatch(bashFunction(name), /SKIP_SCANNER|scanner_skipped/u, name);
+  }
+});

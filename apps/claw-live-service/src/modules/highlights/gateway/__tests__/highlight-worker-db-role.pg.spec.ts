@@ -34,6 +34,7 @@ import { HighlightFinalizeRepository } from '../../jobs/repositories/highlight-f
 import { HighlightMediaRepository } from '../../media/repositories/highlight-media.repository';
 import { HighlightPolicyRepository } from '../../policy/repositories/highlight-policy.repository';
 import { HighlightRenderRepository } from '../../render/repositories/highlight-render.repository';
+import { HighlightScannerHealthRepository } from '../../upload-check/repositories/highlight-scanner-health.repository';
 import { HighlightUploadCheckRepository } from '../../upload-check/repositories/highlight-upload-check.repository';
 import { HighlightResearchRepository } from '../../research/repositories/highlight-research.repository';
 import { HighlightPurgeRepository } from '../../retention/repositories/highlight-purge.repository';
@@ -500,6 +501,27 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     await owner.highlightJob.update({ where: { id: jobId }, data: { status: 'DELETING' } });
     await owner.highlightJob.delete({ where: { id: jobId } });
   });
+  it('the scanner health row (ADR-259 amendment): the worker upserts the one row, the API reads it back', async () => {
+    const asWorker = new HighlightScannerHealthRepository(worker as never);
+    const builtAt = new Date(Date.UTC(2026, 11, 2, 8, 23, 5));
+    await asWorker.save({ reachable: true, signatureVersion: 27_840, signatureBuiltAt: builtAt });
+    const read = await new HighlightScannerHealthRepository(owner as never).read();
+    expect(read?.reachable).toBe(true);
+    expect(read?.signatureBuiltAt?.toISOString()).toBe(builtAt.toISOString());
+    expect(Math.abs(Date.now() - (read?.checkedAt.getTime() ?? 0))).toBeLessThan(60_000);
+    await asWorker.save({ reachable: false, signatureVersion: null, signatureBuiltAt: null });
+    await expect(asWorker.read()).resolves.toMatchObject({
+      reachable: false,
+      signatureBuiltAt: null,
+    });
+    await expect(
+      sql(
+        `INSERT INTO highlight_scanner_health (id, reachable, checked_at) VALUES ('other', true, now())`,
+      ),
+    ).rejects.toThrow(/one_row|check constraint/u);
+    await expect(sql('DELETE FROM highlight_scanner_health')).rejects.toThrow(/permission denied/u);
+  });
+
   it('the upload check (ADR-259): the worker claims, passes, refuses and retries under its fence, and nothing more', async () => {
     const checks = new HighlightUploadCheckRepository(worker as never);
     const queue = async (userId: string): Promise<string> => {

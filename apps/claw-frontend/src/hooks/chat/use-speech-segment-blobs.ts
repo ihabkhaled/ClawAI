@@ -4,6 +4,7 @@ import { messageSpeechRepository } from '@/repositories/chat/message-speech.repo
 import type { MessageSpeechState, UseSpeechSegmentBlobsReturn } from '@/types/message-speech.types';
 import { logger } from '@/utilities';
 import { findSpeechSegment, nextSpeechSegmentIndex } from '@/utilities/message-speech.utility';
+import { toSafePreviewBlob } from '@/utilities/safe-preview-blob.utility';
 
 /**
  * Object URLs for the segment being played and the one after it, fetched
@@ -44,7 +45,7 @@ export function useSpeechSegmentBlobs(
           if (!mountedRef.current) {
             return;
           }
-          const url = URL.createObjectURL(blob);
+          const url = URL.createObjectURL(toSafePreviewBlob(blob));
           createdRef.current.set(index, url);
           setUrls((previous) => ({ ...previous, [index]: url }));
         })

@@ -223,8 +223,10 @@ services:
     # ZIP-bomb extraction can never fill the host disk and so temp files
     # disappear if the container crashes mid-extraction. Cap matches the
     # ZIP_MAX_EXTRACTED_SIZE_MB default × 2 for headroom.
+    # uid/gid: a tmpfs is root's unless the mount says otherwise, and node runs as nestjs (1001). Root-owned
+    # 1700 made every archive fail on mkdir (production 2026-12-03). The dev image runs as root.
     tmpfs:
-      - /tmp/claw-zip-extraction:size=1g,mode=1700
+      - /tmp/claw-zip-extraction:size=1g,mode=1700,uid=1001,gid=1001
     healthcheck:
       test:
         [

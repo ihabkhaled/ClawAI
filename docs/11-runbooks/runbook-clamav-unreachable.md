@@ -23,7 +23,8 @@ line from the production `.env` (the default is on), do not turn the check off.
 This runbook is about the `clamav` container of file-service (chat attachments and file uploads). Highlight Studio's
 uploaded videos are scanned by a different, isolated container, `highlight-clamav` (ADR-259): when THOSE uploads end
 "we could not scan the file right now", use [runbook-highlight-worker](runbook-highlight-worker.md), "Scanner symptoms".
-The two do not share a database, a network or a failure: one can be down while the other is healthy.
+The two do not share a database, a network or a failure: one can be down while the other is healthy. The status page
+shows them apart: **Antivirus scanner (ClamAV)** is this one, **Video upload scanner (ClamAV)** the other.
 
 ## What file-service does on its own (2026-09-25)
 
@@ -91,7 +92,8 @@ Where it shows up without a shell:
     from other, self-restarting containers before clamd. Not `-1000`: clamd
     must stay killable if it is itself the leak.
 - A compose change to a database-file service is applied with
-  `./scripts/claw.sh --prod db:up` (recreates only changed containers).
+  `./scripts/claw.sh --prod db:up` (recreates only changed containers). `clamav` itself is also recreated by a release
+  that changes it (below).
 - Check the setting took: `docker inspect claw-clamav --format '{{.HostConfig.OomScoreAdj}}'` → `-900`.
 
 ## The image and the configuration (2026-12-03, ADR-262)
@@ -104,11 +106,30 @@ over `/etc/clamav/clamd.conf` by the container's command before `/init` starts. 
 skipped (a member above 100 MiB), and file-service reads `OK` as clean. The healthcheck, watchdog, `oom_score_adj` and the
 signature volume are unchanged.
 
-- **Apply a change by hand.** The deployer never recreates a database-file container (`scripts/deploy-prod.sh` lists the
-  changed compose file as "apply by hand"). An image bump or a changed compose block: `./scripts/claw.sh --prod db:up`
+- **A release applies it.** When a release changes the `clamav` block of the databases compose file (or a top-level `x-`
+  anchor) or anything under `infra/clamav-fileservice/`, `scripts/deploy-prod.sh` runs
+  `up -d --no-deps --no-build --force-recreate clamav` first, alone, and waits for it to be healthy before anything else
+  (file-service included) is recreated ([PRODUCTION_DEPLOYMENT §2.3a](../PRODUCTION_DEPLOYMENT.md)). No other service of
+  that file is ever applied by a release. The deploy log says `file-service's scanner first`. Two releases that do NOT run
+  it: the first one that ships this step (the deployer on disk is the old one) and a first deployment. Check after those,
+  and apply by hand when needed.
+- **By hand** (outside a release). An image bump or a changed compose block: `./scripts/claw.sh --prod db:up`
   (recreates only the containers whose configuration changed; the signatures stay on the `clamav-data` volume). An edit of
   `clamd.conf` alone changes no compose line, so `docker restart claw-clamav` is what loads it (the mount is a directory, so
   the restart sees the new file; the command copies it again at every start).
+- **The release failed at the scanner** (`file-service's scanner (clamav) did not become healthy` or
+  `docker compose up failed for file-service's scanner`). Nothing else was recreated and the SHA is not recorded, but the
+  checkout is already on the new commit and uploads are refused while `clamav` is down. Read
+  `docker logs claw-clamav`, then either fix forward and deploy again (the step runs again), or put the previous scanner
+  back. In `/srv/clawai`: `CLAW_DEPLOY_TRIGGER=manual bash scripts/deploy-prod.sh <the recorded deployed SHA>` puts the
+  checkout back and recreates `clamav` from it (the unfinished recreate is remembered in `.deploy/clamav-apply-pending`).
+  A revert pushed as a new release does the same. If you repair the container by hand instead, delete that file.
+- **`.deploy/clamav-apply-pending` blocks later deployments.** While it exists EVERY deployment, an unrelated hotfix
+  included, recreates `clamav` first and stops there if it is not healthy. Emergency only, to ship something else past a
+  scanner that cannot turn healthy: `CLAW_DEPLOY_SKIP_SCANNER=1 CLAW_DEPLOY_TRIGGER=manual bash scripts/deploy-prod.sh <sha>`
+  on the server. It logs a `WARNING`, recreates no scanner (the Highlight one included), keeps the marker so the next normal
+  deployment applies the change, and skips no file-service or application health check. Uploads stay refused while
+  `clamav` is unhealthy.
 - **What users see meanwhile.** A recreated clamd is healthy in about 20 s when the volume already holds signatures, and up
   to 60 to 90 s when it loads them cold. file-service retries for 90 s, so most scans only wait; after that they answer 503
   `ANTIVIRUS_UNAVAILABLE` (fail closed), and the next 30 s try once instead of waiting.

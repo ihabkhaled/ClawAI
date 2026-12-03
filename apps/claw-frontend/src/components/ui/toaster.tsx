@@ -23,7 +23,7 @@ import { useToasterViewport } from '@/hooks/layout/use-toaster-viewport';
 //   - action renders only when the consumer passes one
 //   - progress bar respects per-toast `durationMs` (0 disables it)
 export function Toaster(): React.ReactElement {
-  const { toasts, viewportRef } = useToasterViewport();
+  const { toasts, viewportRef, regionLabel } = useToasterViewport();
 
   return (
     <ToastProvider>
@@ -52,7 +52,7 @@ export function Toaster(): React.ReactElement {
           </Toast>
         );
       })}
-      <ToastViewport ref={viewportRef} />
+      <ToastViewport ref={viewportRef} label={regionLabel} />
     </ToastProvider>
   );
 }

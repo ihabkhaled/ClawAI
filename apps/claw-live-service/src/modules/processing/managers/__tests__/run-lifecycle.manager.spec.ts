@@ -1,6 +1,7 @@
 import { EventPattern } from '@claw/shared-types';
 
 import { LiveRunEndReason } from '../../../../common/enums/live-run-end-reason.enum';
+import { LiveRunFailureCode } from '../../../../common/enums/live-run-failure-code.enum';
 import { LiveStatusCode } from '../../../../common/enums/live-status-code.enum';
 import { LiveMode, LiveRunStatus, LiveSourceKind } from '../../../../generated/prisma';
 import { RunLifecycleManager } from '../run-lifecycle.manager';
@@ -83,5 +84,24 @@ describe('RunLifecycleManager', () => {
     expect(events.emit.mock.calls[0]?.[0][0].status).toBe('ENDED');
     await manager.finish(context, LiveRunStatus.FAILED, LiveRunEndReason.FAILED, 0);
     expect(tx.liveProcessingRun.update.mock.calls[1]?.[0].data.failureCode).toBe('FAILED');
+  });
+
+  it('FAILED stores why and tells every viewer at once, with the code and nothing else', async () => {
+    await manager.finish(
+      context,
+      LiveRunStatus.FAILED,
+      LiveRunEndReason.FAILED,
+      0,
+      LiveRunFailureCode.RECORDING_TOO_LARGE,
+    );
+    expect(tx.liveProcessingRun.update.mock.calls[0]?.[0].data.failureCode).toBe(
+      'LIVE_RECORDED_TOO_LARGE',
+    );
+    expect(events.emit.mock.calls[0]?.[0][0]).toMatchObject({
+      type: 'status',
+      status: 'FAILED',
+      data: { failureCode: 'LIVE_RECORDED_TOO_LARGE' },
+    });
+    expect(rabbit.publish.mock.calls[0]?.[1]).toMatchObject({ reason: 'FAILED' });
   });
 });

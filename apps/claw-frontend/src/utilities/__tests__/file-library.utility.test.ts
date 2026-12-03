@@ -87,6 +87,11 @@ describe('isThumbnailableImage', () => {
     );
     expect(isThumbnailableImage(pdf)).toBe(false);
   });
+
+  it('never draws an SVG from its own bytes: it is a file card', () => {
+    expect(isThumbnailableImage({ ...image, mimeType: 'image/svg+xml' })).toBe(false);
+    expect(isThumbnailableImage({ ...image, mimeType: 'IMAGE/SVG+XML' })).toBe(false);
+  });
 });
 
 describe('getVideoPosterSrc', () => {

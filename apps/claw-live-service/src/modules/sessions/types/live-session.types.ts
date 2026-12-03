@@ -1,5 +1,6 @@
 import type { FeatureDenialReason } from '@claw/shared-types';
 
+import type { LiveRunFailureCode } from '../../../common/enums/live-run-failure-code.enum';
 import type { LiveStatusCode } from '../../../common/enums/live-status-code.enum';
 import type {
   LiveCapability,
@@ -65,6 +66,8 @@ export interface LiveHeartbeatView {
   state: LiveSessionState;
   statusCode: LiveStatusCode;
   usage: LiveSessionUsageView;
+  /** Present only with statusCode FAILED: why the run failed. */
+  failureCode?: LiveRunFailureCode;
   /** Present only when this beat ended the session because its owner may no longer use Live. */
   accessReason?: FeatureDenialReason | null;
 }
@@ -83,6 +86,7 @@ export interface LiveCloseView {
 /** The run fields accrual reads. */
 export interface LiveRunAccrualView {
   status: LiveRunStatus;
+  failureCode: string | null;
   lastCommitAt: Date | null;
   startedAt: Date;
   /** Seconds of a recorded video the run has transcribed (summary billing). */

@@ -1,5 +1,6 @@
 import { ResearchMode } from '@/enums/research-mode.enum';
 import { ResearchProviderKind } from '@/enums/research-provider-kind.enum';
+import { ResearchRunStatus, ResearchWorkflowKind } from '@/enums/research-run.enum';
 import type { ResearchOptions } from '@/types';
 
 // AUTO, not NONE. Research was opt-in behind a selector most people never
@@ -19,7 +20,15 @@ export const RESEARCH_RUN_SNIPPET_PREVIEW_CHARS = 600;
  */
 export const RESEARCH_RUN_POLL_MAX_AGE_MS = 10 * 60_000;
 /** The only run status that can still change (research-service `ResearchRunStatus`). */
-export const RESEARCH_RUN_ACTIVE_STATUS = 'RUNNING';
+export const RESEARCH_RUN_ACTIVE_STATUS: string = ResearchRunStatus.RUNNING;
+
+/** The runs list's words for what the service stores. */
+export const RESEARCH_RUN_WORKFLOW_KEYS: ReadonlyMap<string, string> = new Map(
+  Object.values(ResearchWorkflowKind).map((kind) => [kind, `research.runs.workflows.${kind}`]),
+);
+export const RESEARCH_RUN_STATUS_KEYS: ReadonlyMap<string, string> = new Map(
+  Object.values(ResearchRunStatus).map((status) => [status, `research.runs.statuses.${status}`]),
+);
 
 export const DEFAULT_RESEARCH_OPTIONS: ResearchOptions = { mode: ResearchMode.AUTO };
 

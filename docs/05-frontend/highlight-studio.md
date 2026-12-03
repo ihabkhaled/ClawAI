@@ -81,8 +81,11 @@ Step 1 has two tabs: "Video link" (as before) and "Upload a file", so YouTube's 
   times with backoff, then complete and a poll of the status (at most 600 one-second polls). A stopped upload resumes
   from `receivedChunks`; a refusal by the server (wrong part, closed or unknown upload) is not asked again; a file the
   check refused offers no retry. Sizes and extension are checked in the browser first, and the server checks again.
+  The progress bar shows 0% as soon as the sending starts, before the first part has finished.
   The id of the running upload is kept in `sessionStorage` so a reload can cancel it; leaving the page cancels it too
-  (a file a job already waits for answers 409, which is ignored). While the checked file waits, the 10-minute source
+  (an upload a job was made from is forgotten as soon as
+  the job is created, so leaving then cancels nothing; creating a job reloads only the job list and the limits, never
+  the estimate asked with the used source token). While the checked file waits, the 10-minute source
   token is renewed a minute before it ends; if the file is gone the step says so.
 - **Result.** A checked file is shown like a checked link (`platform` reads "Uploaded file", no title) and its token
   feeds the same estimate, rights and start. `useHighlightSourceStep` keeps one answer per tab and only the chosen
@@ -92,7 +95,7 @@ Step 1 has two tabs: "Video link" (as before) and "Upload a file", so YouTube's 
   Other link failures (not found, private, geo) do not show it: another file would not change them.
 - **Errors** about a file use `highlights.upload.errors.*` (`HIGHLIGHT_UPLOAD_ERROR_KEYS`: unsupported, unreadable,
   incomplete, too long with the plan's minutes, too big, another upload running); the new codes
-  `HIGHLIGHT_FILE_SOURCE_DISABLED`, `HIGHLIGHT_DAILY_UPLOAD_LIMIT`, `HIGHLIGHT_UPLOAD_CHUNK_INVALID` and
+  `HIGHLIGHT_FILE_SOURCE_DISABLED`, `HIGHLIGHT_DAILY_UPLOAD_LIMIT`, `HIGHLIGHT_UPLOAD_SPACE_LIMIT`, `HIGHLIGHT_UPLOAD_CHUNK_INVALID` and
   `HIGHLIGHT_UPLOAD_INCOMPLETE` are in the ordinary error map. ADR-259: the "checking" step now reads "Checking the file for
   safety" (the isolated worker scans the file, so it can take longer, and the client waits up to 25 minutes);
   `HIGHLIGHT_UPLOAD_INFECTED` ("blocked because it did not pass the safety scan"; `isHighlightUploadRefusal`: refused for good)

@@ -108,8 +108,11 @@ report "clean" in production, and a service that held bytes of its own had no wa
   EICAR is `FOUND`; PING answers `PONG`. The healthcheck, watchdog, `oom_score_adj -900`, volume and signature updates are
   unchanged. A recreated container is healthy in about 20 s on a volume that already has signatures (60 to 90 s when clamd
   has to load them from cold), during which scans retry for up to 90 s and then fail closed with `ANTIVIRUS_UNAVAILABLE`.
-  The deployer never recreates a database-file container: the owner applies it with `./scripts/claw.sh --prod db:up`
-  ([runbook](../11-runbooks/runbook-clamav-unreachable.md)). Cost: a hostile archive can keep clamd scanning up to 2 GiB
+  Amended 2026-12-03: the deployer recreates this ONE service of the databases file (`--no-deps --force-recreate`, alone,
+  healthy before file-service and everything else) when its compose block or `infra/clamav-fileservice` changed in the
+  release; it still never applies any other service of that file, so no database can be recreated by a release. Rejected:
+  applying the whole databases file, or leaving it to the operator (a pinned image or a `clamd.conf` limit that silently
+  does not reach production). ([runbook](../11-runbooks/runbook-clamav-unreachable.md)). Cost: a hostile archive can keep clamd scanning up to 2 GiB
   expanded (bounded by `MaxScanTime` and the one container's CPU); before, clamd stopped at 400 MiB and answered `OK`.
   `ClamavClient` already refuses `Heuristics.Limits.Exceeded... FOUND` (422, never clean) and the `ERROR` reply
   (`UNEXPECTED`, refused). Not done: a future streaming endpoint must lift `CLAMAV_SCAN_SOCKET_TIMEOUT_MS` (30 s of silence)
@@ -131,7 +134,10 @@ frontend preview.
   never echoes the stored type: an allow-listed raster is `inline`, anything else (a row made before this change may name an
   SVG) is `application/octet-stream` + `attachment`; every response carries `Content-Security-Policy: default-src 'none';
 sandbox` and nosniff. The frontend "View" retypes the blob (`toSafePreviewBlob`: raster and PDF kept, text-like to
-  `text/plain`, everything else to octet-stream) before the blob: URL, which is our origin, is opened in a tab.
+  `text/plain`, everything else to octet-stream) before the blob: URL, which is our origin, is opened in a tab. Later the
+  same day this became the rule for every frontend object URL of bytes the app did not compose (workspace file viewer,
+  thumbnails, generated media, feedback attachments, downloads), with audio, video, avif and bmp also kept
+  (rules/42 item 17).
 - **Stored name collision (G5).** `uniqueStoredName` (clock, `randomUUID()`, the last 120 characters of the sanitised name)
   names every file the service writes, published copies included. Two uploads in one millisecond with one sanitised name used
   to share a path, the second overwriting the first. Old rows keep their paths. The 120-character tail also keeps a stored
@@ -148,10 +154,10 @@ sandbox` and nosniff. The frontend "View" retypes the blob (`toSafePreviewBlob`:
   parser dependency (`@xmldom/xmldom` is a root dependency only), and adding one means a lockfile change owned by the lead; if
   one is added the tokenizer should be replaced by it, keeping the same fail-closed contract and tests. The macro-enabled
   types (.docm, .xlsm, .pptm) were never in the accepted MIME list and still are not.
-- **Not covered:** PDF. A PDF passes the signature check and ClamAV and is parsed in-process by `pdf-parse` (pdfjs 5.4.296,
-  past the font-matrix script-injection fix). `PDFParse` is built with only `{ data }`, so pdfjs keeps its default
-  `isEvalSupported: true` (not forced off) and `enableScripting` is never set (document scripting runs only in pdfjs's viewer,
-  not in text extraction). Forcing `isEvalSupported: false` is a one-line hardening for a later change that tests rendering.
+- **PDF:** a PDF passes the signature check and ClamAV and is parsed in-process by `pdf-parse` (pdfjs 5.4.296, past the
+  font-matrix script-injection fix). Since later on 2026-12-03 it is opened with `isEvalSupported: false`, `enableXfa: false`
+  and `useWorkerFetch: false` (`PDF_OPEN_SAFE_OPTIONS`), tested to leave text and rendered pixels unchanged; document
+  scripting runs only in pdfjs's viewer, which is not used. A PDF's content is still not inspected for active objects.
   Also not covered: Office field codes (DDE, INCLUDEPICTURE) in `document.xml`, embedded OLE/ActiveX binaries in
   `embeddings/` and `activeX/` (they are internal and not run by us), and a ZIP crafted to be read differently by Office than by
   every reader here.
@@ -185,6 +191,20 @@ sandbox` and nosniff. The frontend "View" retypes the blob (`toSafePreviewBlob`:
 - Checks: the first 8 KiB must be a video (or audio) container (`validateMediaClassHead`, the same detectors as
   `validateMagicBytes`) and not an archive signature; then the ClamAV verdict. The filename, the archive-bomb and the Office
   checks do not apply to a media container. A head that fails is refused without sending the rest to clamd.
+  **Stream-only containers (fix, 2026-12-03):** the first release asked only the upload detectors, so a Live recording over
+  15 MB that live-service had accepted was refused. The head check now follows live-service's `liveMediaSniff`. Either class
+  also takes: an ISO base media file of any brand list this service knows (video or M4A brands, `qt  `) and Matroska; one
+  without `ftyp` (first atom `moov`, `mdat`, `free`, `skip`, `wide`, `pnot`, `junk`, `styp`, `moof` or `sidx`, with a size from
+  its own header length up to the declared body size); an MPEG transport stream (0x47 at 188, 192 after a 4-byte timecode, or
+  204 byte steps, five packets in a row, no reserved adaptation field control); FLV (`FLV`, version 1, no reserved flag bit,
+  header size 9); AC-3 and E-AC-3 (0x0B77, a bitstream id up to 16 and no reserved codes). The `audio` class also takes a sane
+  MPEG layer II or III or ADTS frame header (layer I is left out: a UTF-16 byte order mark reads as one). The extra checks are
+  asked ONLY by `validateMediaClassHead`: `validateMagicBytes`, and so every upload, is unchanged. Contract tests:
+  `live-sniff-agreement.spec.ts` (one row per container Live takes) and `tools/__tests__/live-sniff-stream-agree.test.mjs`
+  (a new family or box type in live-service fails until it has a row). Deliberately narrower than Live's sniff: an `ftyp`
+  brand in no list, an EBML document type other than `webm` or `matroska`, and headers that are not sane.
+  `POST /internal/files/scan` never judged any of these: Live declares `application/octet-stream` there, which has no
+  signature check (ClamAV only).
 - Answers: `200 { "clean": true }`; `422 FILE_SECURITY_CHECK_FAILED` with `reasonCodes` from the same `throwIfSecurityRefused`
   (`magic_bytes`, `mime_magic_mismatch`, `zip_bomb_detection`, `archive_not_allowed`, `antivirus_scan`,
   `antivirus_unexpected_response`; a clamd "Limits.Exceeded" is `antivirus_scan`, never OK); `400 SCAN_STREAM_INVALID_REQUEST` /

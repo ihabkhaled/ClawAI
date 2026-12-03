@@ -1,9 +1,10 @@
 import { DOWNLOAD_REVOKE_DELAY_MS } from '@/constants/download-filename.constants';
 
 import { ensureFilenameExtension } from './download-blob.utility';
+import { toSafePreviewBlob } from './safe-preview-blob.utility';
 
 export function saveBlobDownload(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(toSafePreviewBlob(blob));
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = ensureFilenameExtension(filename, blob.type);

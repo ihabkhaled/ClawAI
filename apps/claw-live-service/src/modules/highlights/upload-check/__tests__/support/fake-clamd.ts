@@ -50,6 +50,8 @@ export type FakeClamd = {
   received: Buffer[];
   connections: number;
   limitBytes: number;
+  /** What `zVERSION` is answered with (every mode but the silent and the huge one). */
+  versionReply: string;
   close: () => Promise<void>;
 };
 
@@ -61,6 +63,7 @@ export async function startFakeClamd(mode = FakeClamdMode.SCAN): Promise<FakeCla
     received: [],
     connections: 0,
     limitBytes: 1024,
+    versionReply: 'ClamAV 1.5.5/27840/Wed Dec  2 08:23:05 2026\0',
     close: () => Promise.resolve(),
   };
   const server: Server = createServer((socket) => {
@@ -92,6 +95,10 @@ function serve(socket: Socket, state: FakeClamd): void {
       const end = buffer.indexOf(0);
       if (end < 0) return;
       commanded = true;
+      if (buffer.subarray(0, end).toString('latin1') === 'zVERSION') {
+        answerVersion(socket, state);
+        return;
+      }
       buffer = buffer.subarray(end + 1);
       if (state.mode === FakeClamdMode.HANG_UP) {
         socket.destroy();
@@ -115,6 +122,13 @@ function serve(socket: Socket, state: FakeClamd): void {
       }
     }
   });
+}
+
+function answerVersion(socket: Socket, state: FakeClamd): void {
+  if (state.mode === FakeClamdMode.SILENT) return;
+  socket.end(
+    state.mode === FakeClamdMode.LONG_REPLY ? `${'x'.repeat(5000)}\0` : state.versionReply,
+  );
 }
 
 function reply(socket: Socket, state: FakeClamd, content: Buffer): void {

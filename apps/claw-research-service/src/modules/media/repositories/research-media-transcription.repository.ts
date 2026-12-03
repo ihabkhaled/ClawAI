@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { withoutNulDeep } from '../../../common/utilities/without-nul.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { type Prisma, ResearchCostStatus } from '../../../generated/prisma';
 import { SPEECH_LOCK_KEY } from '../constants/media-speech.constants';
@@ -61,7 +62,7 @@ export class ResearchMediaTranscriptionRepository {
         billedSeconds: settlement.billedSeconds,
         costMicroUsd: BigInt(settlement.costMicroUsd),
         costKnown: settlement.costKnown,
-        result: settlement.result,
+        result: withoutNulDeep(settlement.result),
         provider: settlement.provider,
         model: settlement.model,
         completedAt,

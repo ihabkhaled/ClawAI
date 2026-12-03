@@ -127,6 +127,7 @@ export enum HighlightErrorMessage {
   YOUTUBE_REJECTED = 'youtubeRejected',
   FILE_SOURCE_DISABLED = 'fileSourceDisabled',
   DAILY_UPLOAD_LIMIT = 'dailyUploadLimit',
+  UPLOAD_SPACE_LIMIT = 'uploadSpaceLimit',
   UPLOAD_FAILED = 'uploadFailed',
   UPLOAD_INFECTED = 'uploadInfected',
   SOURCE_SCAN_LIMIT = 'sourceScanLimit',

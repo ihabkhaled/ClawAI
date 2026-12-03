@@ -1,6 +1,6 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 
-import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
+import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { PLATFORM_SEED } from '../constants/platform-seed.constants';
 import { ResearchPlatformRepository } from '../repositories/research-platform.repository';
 
@@ -20,7 +20,7 @@ export class ResearchPlatformBootstrapService implements OnModuleInit {
     try {
       await this.seed();
     } catch (error) {
-      this.logger.warn(`research.platforms.seed_failed: ${describeFetchFailure(error)}`);
+      this.logger.warn(`research.platforms.seed_failed: ${describeErrorForLog(error)}`);
     }
   }
 

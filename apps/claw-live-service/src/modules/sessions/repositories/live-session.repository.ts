@@ -65,7 +65,13 @@ export class LiveSessionRepository {
   findRun(runId: string): Promise<LiveRunAccrualView | null> {
     return this.prisma.liveProcessingRun.findUnique({
       where: { id: runId },
-      select: { status: true, lastCommitAt: true, startedAt: true, processedMediaSeconds: true },
+      select: {
+        status: true,
+        failureCode: true,
+        lastCommitAt: true,
+        startedAt: true,
+        processedMediaSeconds: true,
+      },
     });
   }
 

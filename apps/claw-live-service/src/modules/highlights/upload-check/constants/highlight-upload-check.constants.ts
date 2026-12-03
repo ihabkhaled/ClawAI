@@ -106,3 +106,38 @@ export const HIGHLIGHT_UPLOAD_CHECK_COPY_READ_BYTES = 1024 * 1024;
 export const HIGHLIGHT_UPLOAD_CHECK_COPY_DIRECTORY_MODE = 0o700;
 export const HIGHLIGHT_UPLOAD_CHECK_COPY_WRITE_MODE = 0o600;
 export const HIGHLIGHT_UPLOAD_CHECK_COPY_SEALED_MODE = 0o400;
+
+// The scanner's own health (ADR-259 amendment): the worker asks clamd about itself over the path it already has and
+// writes one row; live-service's `/health` reads the row. Nothing else gets a route to the scanner.
+export const HIGHLIGHT_CLAMD_VERSION_COMMAND = 'zVERSION\0';
+export const HIGHLIGHT_CLAMD_VERSION_TIMEOUT_MS = 5_000;
+/** `ClamAV 1.5.5/27840/Wed Dec  2 08:23:05 2026`, split at `/`; the last two parts are absent with no database. */
+export const HIGHLIGHT_CLAMD_VERSION_PROGRAM = /^ClamAV \d[\w.+-]{0,40}$/u;
+export const HIGHLIGHT_CLAMD_VERSION_DATABASE = /^\d{1,9}$/u;
+export const HIGHLIGHT_CLAMD_VERSION_BUILT =
+  /^[A-Z][a-z]{2} [A-Z][a-z]{2} [ \d]?\d \d{2}:\d{2}:\d{2} \d{4}$/u;
+export const HIGHLIGHT_CLAMD_VERSION_MONTHS: readonly string[] = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+/** The one row of `highlight_scanner_health` (a CHECK constraint refuses any other id). */
+export const HIGHLIGHT_SCANNER_HEALTH_ID = 'highlight-clamav';
+export const HIGHLIGHT_SCANNER_PROBE_MS = 60_000;
+/** Probes in a row with no answer before the row says unreachable: one slow or lost reply is not an outage. */
+export const HIGHLIGHT_SCANNER_MISSES_BEFORE_DOWN = 2;
+/** How far ahead of the reader's clock a heartbeat may be. Further ahead is not a heartbeat. */
+export const HIGHLIGHT_SCANNER_CLOCK_SKEW_MS = 60_000;
+/** A row the worker has not rewritten for this long says nothing good about the scanner. */
+export const HIGHLIGHT_SCANNER_HEARTBEAT_STALE_MS = 5 * 60_000;
+/** ClamAV publishes the daily database every day; older than two days means updates are not arriving. */
+export const HIGHLIGHT_SCANNER_SIGNATURE_MAX_AGE_MS = 48 * 60 * 60_000;

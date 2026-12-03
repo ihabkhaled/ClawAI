@@ -25,6 +25,7 @@ import {
 import {
   ARCHIVE_ENCRYPTED_ERROR_CODE,
   ARCHIVE_ROOT_DEPTH,
+  ARCHIVE_STAGING_FAILED_MESSAGE,
   BYTES_PER_MEGABYTE,
   ZIP_EXPANSION_FAILED_ERROR_CODE,
 } from '../constants/zip-expansion.constants';
@@ -123,7 +124,17 @@ export class ZipExpansionManager {
       FileIngestionStatus.PROCESSING,
     );
 
-    const destDir = prepareExtractionDir(AppConfig.get().ZIP_TEMP_EXTRACTION_PATH, parentFile.id);
+    let destDir: string;
+    try {
+      destDir = prepareExtractionDir(AppConfig.get().ZIP_TEMP_EXTRACTION_PATH, parentFile.id);
+    } catch (error: unknown) {
+      // The real cause names a server path, so it is logged and not stored.
+      this.logger.error(
+        `expandArchive: parentFileId=${parentFile.id} no extraction directory — ${error instanceof Error ? error.message : 'unknown'}`,
+      );
+      await this.handleStagingFailure(parentFile, passwordAttempts);
+      return;
+    }
     try {
       await this.expandInto(parentFile, destDir, expansion, password, passwordAttempts);
     } finally {
@@ -131,6 +142,26 @@ export class ZipExpansionManager {
       // been copied to FILE_STORAGE_PATH by now, or the expansion failed.
       removeExtractionDir(destDir);
     }
+  }
+
+  // The row is already PROCESSING: it must end FAILED here, or nothing ends it before the daily sweep
+  // (production 2026-12-03, EACCES on the staging tmpfs).
+  private async handleStagingFailure(parentFile: FileRow, passwordAttempts: number): Promise<void> {
+    if (passwordAttempts === 0) {
+      await this.handleExtractionFailure(parentFile, new Error(ARCHIVE_STAGING_FAILED_MESSAGE));
+      return;
+    }
+    // A password retry: the password was never tried, so no attempt is spent, and the row keeps its
+    // ARCHIVE_ENCRYPTED reason and manifest, or submitPassword would refuse the next try.
+    await this.filesRepository.saveExtractionResult(parentFile.id, {
+      extractedText: parentFile.extractedText,
+      extractionError: parentFile.extractionError,
+      status: FileIngestionStatus.FAILED,
+    });
+    this.publishFailure(
+      parentFile,
+      `${ZIP_EXPANSION_FAILED_ERROR_CODE}: ${ARCHIVE_STAGING_FAILED_MESSAGE}`,
+    );
   }
 
   private createRootContext(): ZipExtractionContext {

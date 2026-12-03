@@ -54,6 +54,8 @@ const API_ERROR_MESSAGE_KEY_BY_CODE: ReadonlyMap<string, string> = new Map([
   [ApiErrorCode.CANNOT_BAN_SELF, 'admin.errors.cannotBanSelf'],
   [ApiErrorCode.USER_NOT_BANNED, 'admin.errors.userNotBanned'],
   [ApiErrorCode.CANNOT_SET_OWN_PASSWORD, 'admin.errors.cannotSetOwnPassword'],
+  [ApiErrorCode.INVALID_CURRENT_PASSWORD, 'settings.currentPasswordIncorrect'],
+  [ApiErrorCode.SAME_PASSWORD_ERROR, 'settings.newPasswordSameAsCurrent'],
   [ApiErrorCode.SESSION_NOT_FOUND, 'adminSessions.errors.sessionNotFound'],
   [ApiErrorCode.CURRENT_SESSION_CONFIRM_REQUIRED, 'adminSessions.errors.currentSessionConfirm'],
   [ApiErrorCode.SESSION_ACTIVE_CANNOT_CLEAR, 'adminSessions.errors.activeCannotClear'],

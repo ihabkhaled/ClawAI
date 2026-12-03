@@ -53,7 +53,7 @@ Complete reference for all controllers across all 15 ClawAI backend services. Ev
 | `PATCH`  | `/users/:id/reactivate` | ADMIN         | Reactivate deactivated user    | Path: `id` (UUID)                                                                       | `SafeUser`                  | `USER_NOT_FOUND`, `USER_ALREADY_ACTIVE`                           |
 | `PATCH`  | `/users/:id/role`       | ADMIN         | Change user role               | `ChangeRoleDto` -- exactly one of `role`, `roleId`; revokes sessions                    | `AdminUser`                 | `SUPER_ADMIN_REQUIRED`, `ENTITY_NOT_FOUND`, `ROLE_NOT_ASSIGNABLE` |
 | `PATCH`  | `/users/me/preferences` | Authenticated | Update own preferences         | `UpdatePreferencesDto` (`updatePreferencesSchema`) -- language?, appearance?, timezone? | `SafeUser`                  | `USER_NOT_FOUND`                                                  |
-| `PATCH`  | `/users/me/password`    | Authenticated | Change own password            | `ChangePasswordDto` (`changePasswordSchema`) -- currentPassword, newPassword            | `void` (204)                | `INVALID_CURRENT_PASSWORD`, `SAME_PASSWORD`                       |
+| `PATCH`  | `/users/me/password`    | Authenticated | Change own password            | `ChangePasswordDto` (`changePasswordSchema`) -- currentPassword, newPassword            | `void` (204)                | `INVALID_CURRENT_PASSWORD`, `SAME_PASSWORD_ERROR`                 |
 
 ---
 

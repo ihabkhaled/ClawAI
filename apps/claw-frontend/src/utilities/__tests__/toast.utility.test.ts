@@ -21,7 +21,8 @@ describe('showToast', () => {
       showToast.success({ description: 'Done!' });
 
       expect(mockToast).toHaveBeenCalledWith({
-        title: 'Success',
+        title: undefined,
+        titleKey: 'common.success',
         description: 'Done!',
         variant: ToastVariant.Success,
         action: undefined,
@@ -50,7 +51,8 @@ describe('showToast', () => {
       });
 
       expect(mockToast).toHaveBeenCalledWith({
-        title: 'Success',
+        title: undefined,
+        titleKey: 'common.success',
         description: 'Saved',
         variant: ToastVariant.Success,
         action: { label: 'Undo', onClick },
@@ -66,7 +68,8 @@ describe('showToast', () => {
       showToast.error({ description: 'Something failed' });
 
       expect(mockToast).toHaveBeenCalledWith({
-        title: 'Error',
+        title: undefined,
+        titleKey: 'common.error',
         description: 'Something failed',
         variant: ToastVariant.Error,
         action: undefined,
@@ -105,7 +108,8 @@ describe('showToast', () => {
       showToast.apiError(null, 'Fallback message');
 
       expect(mockToast).toHaveBeenCalledWith({
-        title: 'Error',
+        title: undefined,
+        titleKey: 'common.error',
         description: 'Fallback message',
         variant: ToastVariant.Error,
         action: undefined,
@@ -117,7 +121,8 @@ describe('showToast', () => {
       showToast.apiError(undefined);
 
       expect(mockToast).toHaveBeenCalledWith({
-        title: 'Error',
+        title: undefined,
+        titleKey: 'common.error',
         description: 'An unexpected error occurred',
         variant: ToastVariant.Error,
         action: undefined,
@@ -130,7 +135,8 @@ describe('showToast', () => {
       showToast.apiError(err);
 
       expect(mockToast).toHaveBeenCalledWith({
-        title: 'Error',
+        title: undefined,
+        titleKey: 'common.error',
         description: 'Invalid credentials',
         variant: ToastVariant.Error,
         action: undefined,
@@ -160,7 +166,8 @@ describe('showToast', () => {
       showToast.apiError(err, 'Custom fallback');
 
       expect(mockToast).toHaveBeenCalledWith({
-        title: 'Error',
+        title: undefined,
+        titleKey: 'common.error',
         description: 'Custom fallback',
         variant: ToastVariant.Error,
         action: undefined,
@@ -186,7 +193,8 @@ describe('showToast', () => {
       showToast.info({ description: 'FYI' });
 
       expect(mockToast).toHaveBeenCalledWith({
-        title: 'Info',
+        title: undefined,
+        titleKey: 'common.info',
         description: 'FYI',
         variant: ToastVariant.Info,
         action: undefined,
@@ -202,7 +210,8 @@ describe('showToast', () => {
       showToast.warning({ description: 'Careful!' });
 
       expect(mockToast).toHaveBeenCalledWith({
-        title: 'Warning',
+        title: undefined,
+        titleKey: 'common.warning',
         description: 'Careful!',
         variant: ToastVariant.Warning,
         action: undefined,

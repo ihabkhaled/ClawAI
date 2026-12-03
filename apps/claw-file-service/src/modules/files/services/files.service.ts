@@ -169,10 +169,11 @@ export class FilesService {
   }
 
   async uploadFile(userId: string, dto: UploadFileDto): Promise<OwnerFileView> {
+    // Checked before the line below: only an allowlisted type is written to the log.
+    this.validateMimeType(dto.mimeType);
     this.logger.log(
       `uploadFile: uploading file "${dto.filename}" (${dto.mimeType}, ${String(dto.sizeBytes)} bytes) for user ${userId}`,
     );
-    this.validateMimeType(dto.mimeType);
     this.validateFileSize(dto.sizeBytes);
     const contentBuffer = dto.content ? Buffer.from(dto.content, 'base64') : Buffer.alloc(0);
     this.validateDecodedFileSize(dto.sizeBytes, contentBuffer.length);

@@ -524,6 +524,7 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     youtubeDownloadScopeHint:
       'Experimentell. Google dokumentiert diese Berechtigung nicht, und nichts in ClawAI nutzt sie bisher. Ist die Option an, sehen Nutzer auf dem Google-Bildschirm eine zusätzliche, optionale Berechtigung, und die App-Prüfung von Google fragt möglicherweise nach dem Grund. Standardmäßig aus.',
     maxUploadMib: 'Größte hochgeladene Videodatei (MiB)',
+    maxOpenUploadMibPerUser: 'Laufende Uploads je Nutzer, insgesamt (MiB)',
     deniedPlatforms: 'Gesperrte Plattformen',
     deniedPlatformsHint: 'Plattformnamen, durch Kommas getrennt.',
     plansTitle: 'Tarife',
@@ -663,6 +664,8 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     fileSourceDisabled:
       'Der Start aus einer hochgeladenen Datei ist gerade abgeschaltet. Nutze einen Videolink.',
     dailyUploadLimit: 'Du hast heute zu viele Videos hochgeladen. Versuche es morgen erneut.',
+    uploadSpaceLimit:
+      'Deine Videos, die noch hochgeladen werden oder auf einen Auftrag warten, belegen bereits den gesamten Upload-Speicher deines Kontos. Warte, bis deine aktuellen Aufträge gestartet sind, oder wähle eine kleinere Datei.',
     uploadFailed: 'Der Upload konnte nicht gesendet werden. Versuche es erneut.',
     sourceScanLimit:
       'Dieses Video ist zu groß für die Sicherheitsprüfung. Versuche eine kürzere Version oder eine mit geringerer Qualität, oder lade die Datei stattdessen hoch.',

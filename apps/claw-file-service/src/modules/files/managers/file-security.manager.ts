@@ -110,7 +110,7 @@ export class FileSecurityManager {
     );
 
     const checks: FileSecurityCheck[] = [];
-    const magicCheck = validateMediaClassHead(head, options.mediaClass);
+    const magicCheck = validateMediaClassHead(head, options.mediaClass, options.declaredBytes);
     checks.push({ name: 'magic_bytes', passed: magicCheck.valid, reason: magicCheck.reason });
     const isArchive = sniffArchiveFormat(head) !== null;
     checks.push({

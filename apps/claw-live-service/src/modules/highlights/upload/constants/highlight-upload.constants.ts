@@ -21,6 +21,11 @@ export const HIGHLIGHT_UPLOAD_MATROSKA_FORMATS: readonly string[] = ['matroska',
 
 /** An upload nobody touched for this long is dropped, and so is a checked file no job took. */
 export const HIGHLIGHT_UPLOAD_ABANDON_MS = 60 * 60_000;
+/**
+ * An upload that never received a chunk is dropped sooner: it holds a reservation and nothing is lost.
+ * A client sends its first 4 MiB chunk within seconds of the create.
+ */
+export const HIGHLIGHT_UPLOAD_UNTOUCHED_ABANDON_MS = 10 * 60_000;
 /** A new upload may replace the caller's own unfinished one only after it has been idle this long. */
 export const HIGHLIGHT_UPLOAD_STALE_MS = 2 * 60_000;
 /**

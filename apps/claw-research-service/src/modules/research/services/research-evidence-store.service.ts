@@ -4,7 +4,7 @@ import {
   THREAD_MEMORY_MAX_SOURCES,
   THREAD_MEMORY_WINDOW_MS,
 } from '../../../common/constants/research-engine.constants';
-import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
+import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { ResearchClaimRepository } from '../../validation/repositories/research-claim.repository';
 import { toResearchClaimRows } from '../../validation/utilities/claim-rows.utility';
 import { ResearchSourceRepository } from '../repositories/research-source.repository';
@@ -43,7 +43,7 @@ export class ResearchEvidenceStoreService {
       return await this.claims.createClaims(rows);
     } catch (error) {
       this.logger.warn(
-        `research.claims.persist_failed run=${input.runId} claims=${String(rows.length)}: ${describeFetchFailure(error)}`,
+        `research.claims.persist_failed run=${input.runId} claims=${String(rows.length)}: ${describeErrorForLog(error)}`,
       );
       return 0;
     }
@@ -59,7 +59,7 @@ export class ResearchEvidenceStoreService {
       return await this.sources.createMany(rows);
     } catch (error) {
       this.logger.warn(
-        `research.sources.persist_failed run=${input.runId} rows=${String(rows.length)}: ${describeFetchFailure(error)}`,
+        `research.sources.persist_failed run=${input.runId} rows=${String(rows.length)}: ${describeErrorForLog(error)}`,
       );
       return 0;
     }
@@ -75,7 +75,7 @@ export class ResearchEvidenceStoreService {
         THREAD_MEMORY_MAX_SOURCES,
       );
     } catch (error) {
-      this.logger.warn(`research.thread_memory.load_failed: ${describeFetchFailure(error)}`);
+      this.logger.warn(`research.thread_memory.load_failed: ${describeErrorForLog(error)}`);
       return [];
     }
   }

@@ -861,6 +861,16 @@ async function waitForFileService(ctx, listOnly = false) {
 // Scanner control: marker signature, outage, restore
 // ---------------------------------------------------------------------------------------------------------------
 
+// The Highlight scanner listens on TCP only and reads its own config, so clamdscan must be given it (without it,
+// "Could not connect to clamd on LocalSocket" and the infected case can never run there).
+function clamdscan(container, args, input) {
+  const config = container.includes('highlight')
+    ? ['--config-file=/etc/claw-clamav/clamd.conf']
+    : [];
+  const stdin = input === undefined ? [] : ['-i'];
+  return docker(['exec', ...stdin, container, 'clamdscan', ...config, ...args], input);
+}
+
 function installMarker(ctx, container) {
   const state = containerState(container);
   if (state === null || state.status !== 'running') return false;
@@ -871,11 +881,11 @@ function installMarker(ctx, container) {
   ]);
   if (!copied.ok) return false;
   ctx.installedIn.add(container);
-  return docker(['exec', container, 'clamdscan', '--reload']).ok;
+  return clamdscan(container, ['--reload']).ok;
 }
 
 async function markerDetected(container) {
-  const run = docker(['exec', '-i', container, 'clamdscan', '--stream', '-'], marker());
+  const run = clamdscan(container, ['--stream', '-'], marker());
   return /FOUND/u.test(run.out);
 }
 
@@ -891,7 +901,7 @@ async function waitForMarker(container) {
 function removeMarker(ctx) {
   for (const container of ctx.installedIn) {
     docker(['exec', container, 'rm', '-f', `${CLAMD_DATABASE_DIR}/${MARKER_DATABASE_FILE}`]);
-    docker(['exec', container, 'clamdscan', '--reload']);
+    clamdscan(container, ['--reload']);
   }
   ctx.installedIn.clear();
 }

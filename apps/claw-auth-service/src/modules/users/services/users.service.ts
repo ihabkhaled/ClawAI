@@ -537,6 +537,16 @@ export class UsersService {
       );
     }
 
+    // Checked against the stored hash by argon2 (constant time). Without this a forced change
+    // could "rotate" to the very password the administrator still knows.
+    if (await verifyPassword(user.passwordHash, dto.newPassword)) {
+      throw new BusinessException(
+        'New password cannot be the same as the current password',
+        'SAME_PASSWORD_ERROR',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
     const newHash = await hashPassword(dto.newPassword);
     await this.usersRepository.updateById(userId, {
       passwordHash: newHash,

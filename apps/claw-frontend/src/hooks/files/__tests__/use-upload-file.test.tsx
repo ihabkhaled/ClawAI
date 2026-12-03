@@ -37,6 +37,28 @@ describe('useUploadFile (Files page)', () => {
     expect(filesRepository.uploadFile).not.toHaveBeenCalled();
   });
 
+  // The server's English, and its field-level validation text, stay off an upload surface.
+  it.each([400, 403, 422])('reads an unmapped %i as the generic upload failure', async (status) => {
+    mockToast.mockClear();
+    mockUpload.mockRejectedValue(
+      new ApiClientError({
+        message: 'server english',
+        status,
+        code: 'SOMETHING_NEW',
+        errors: { filename: ['server field english'] },
+      }),
+    );
+    const { result } = renderHook(() => useUploadFile(), { wrapper });
+
+    act(() => result.current.uploadFile(new File([new Uint8Array(10)], 'a.mp4')));
+
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ description: 'files.fileUploadFailed' }),
+      ),
+    );
+  });
+
   it.each([
     [
       'CHUNKED_UPLOAD_EXCEEDS_DECLARED_SIZE',

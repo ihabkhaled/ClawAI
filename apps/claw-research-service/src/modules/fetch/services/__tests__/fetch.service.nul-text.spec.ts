@@ -92,4 +92,21 @@ describe('FetchService — NUL characters in fetched text', () => {
     expect(cached.content).toBe('plain text');
     expect(cached.title).toBe('Plain');
   });
+
+  it('stores and throws a fixed sentence, never the database error text', async () => {
+    cache.upsert.mockRejectedValue(
+      new Error('Invalid `prisma.pageCache.upsert()` invocation: Database error. Code: `22021`'),
+    );
+
+    const failure = await service
+      .fetchPage('user-1', { url: 'https://example.com/report.pdf' })
+      .then(() => null)
+      .catch((error: unknown) => error as { details: { message: string } });
+
+    expect(failure?.details.message).toBe('It could not be processed.');
+    expect(jobs.update).toHaveBeenLastCalledWith(
+      'job-1',
+      expect.objectContaining({ errorMessage: 'It could not be processed.' }),
+    );
+  });
 });

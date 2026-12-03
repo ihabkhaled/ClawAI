@@ -704,7 +704,8 @@ describe('ResearchManager', () => {
       });
 
       const bundle = lastBundle();
-      expect(bundle.warnings.join(' ')).toContain('connection reset');
+      expect(bundle.warnings.join(' ')).toContain('It could not be reached.');
+      expect(bundle.warnings.join(' ')).not.toContain('connection reset');
       expect((bundle.fetchReport ?? []).map((r) => r.status)).toEqual(['OK', 'FAILED', 'OK']);
     });
 

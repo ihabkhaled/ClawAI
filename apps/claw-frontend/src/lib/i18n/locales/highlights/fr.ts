@@ -525,6 +525,7 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     youtubeDownloadScopeHint:
       "Expérimental. Google ne documente pas cette autorisation et rien dans ClawAI ne l'utilise encore. Une fois activée, les utilisateurs voient une autorisation supplémentaire facultative sur l'écran de Google, et la validation de l'application par Google peut demander pourquoi elle est demandée. Désactivé par défaut.",
     maxUploadMib: 'Plus gros fichier vidéo téléversé (Mio)',
+    maxOpenUploadMibPerUser: 'Envois en cours par utilisateur, au total (Mio)',
     deniedPlatforms: 'Plateformes bloquées',
     deniedPlatformsHint: 'Noms de plateformes séparés par des virgules.',
     plansTitle: 'Offres',
@@ -661,6 +662,8 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     fileSourceDisabled:
       'Démarrer depuis un fichier téléversé est désactivé pour le moment. Utilisez un lien vidéo.',
     dailyUploadLimit: 'Vous avez téléversé trop de vidéos aujourd’hui. Réessayez demain.',
+    uploadSpaceLimit:
+      'Vos vidéos encore en cours d’envoi ou en attente d’une tâche occupent déjà tout l’espace d’envoi de votre compte. Attendez que vos tâches en cours aient démarré ou choisissez un fichier plus petit.',
     uploadFailed: 'Le téléversement n’a pas pu être envoyé. Réessayez.',
     sourceScanLimit:
       'Cette vidéo est trop volumineuse pour l’analyse de sécurité. Essayez une version plus courte ou de moindre qualité, ou importez le fichier à la place.',

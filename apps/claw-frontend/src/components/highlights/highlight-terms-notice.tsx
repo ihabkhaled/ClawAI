@@ -12,7 +12,7 @@ export function HighlightTermsNotice({ t }: HighlightTermsNoticeProps): React.Re
       <p>{t('highlights.publish.termsNotice')}</p>
       <p className="flex flex-wrap gap-x-4 gap-y-1">
         <a
-          className="touch:py-2 underline"
+          className="touch:inline-flex touch:min-h-11 touch:items-center underline"
           href={HIGHLIGHT_YOUTUBE_TERMS_URL}
           target="_blank"
           rel="noopener noreferrer"
@@ -20,7 +20,7 @@ export function HighlightTermsNotice({ t }: HighlightTermsNoticeProps): React.Re
           {t('highlights.publish.termsLink')}
         </a>
         <a
-          className="touch:py-2 underline"
+          className="touch:inline-flex touch:min-h-11 touch:items-center underline"
           href={HIGHLIGHT_GOOGLE_PRIVACY_URL}
           target="_blank"
           rel="noopener noreferrer"
@@ -28,7 +28,7 @@ export function HighlightTermsNotice({ t }: HighlightTermsNoticeProps): React.Re
           {t('highlights.publish.privacyLink')}
         </a>
         <a
-          className="touch:py-2 underline"
+          className="touch:inline-flex touch:min-h-11 touch:items-center underline"
           href={HIGHLIGHT_GOOGLE_ACCESS_URL}
           target="_blank"
           rel="noopener noreferrer"

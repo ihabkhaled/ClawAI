@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { feedbackAdminRepository } from '@/repositories/feedback/feedback-admin.repository';
+import { toSafePreviewBlob } from '@/utilities/safe-preview-blob.utility';
 
 /**
  * Resolves a feedback attachment to a displayable object URL.
@@ -27,7 +28,7 @@ export function useFeedbackAttachmentUrl(ticketId: string, fileId: string): stri
         if (cancelled) {
           return;
         }
-        objectUrl = URL.createObjectURL(blob);
+        objectUrl = URL.createObjectURL(toSafePreviewBlob(blob));
         setUrl(objectUrl);
       } catch {
         // A missing or unreadable attachment must not break the dialog; the

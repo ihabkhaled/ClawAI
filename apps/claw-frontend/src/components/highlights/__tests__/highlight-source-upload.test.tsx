@@ -48,6 +48,7 @@ function upload(overrides: Partial<UseHighlightUploadResult> = {}): UseHighlight
     retry: vi.fn(),
     cancel: vi.fn(),
     reset: vi.fn(),
+    markUsed: vi.fn(),
     ...overrides,
   };
 }

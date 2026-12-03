@@ -13,6 +13,9 @@ export type HighlightNewUpload = {
   totalChunks: number;
 };
 
+/** An upload with no chunk, with the empty bitmap it was seen with. */
+export type HighlightUntouchedUpload = Pick<HighlightUpload, 'id' | 'received'>;
+
 /** What `complete` stores with the queued check, taken from the caller's plan and the active policy. */
 export type HighlightUploadLimits = {
   maxSeconds: number;

@@ -35,6 +35,19 @@ for (const name of COMPOSE_FILES) {
   });
 }
 
+// Production 2026-12-03: the staging tmpfs was root-owned mode 1700 while the server runs as nestjs, so
+// every archive failed on mkdir. A tmpfs belongs to root unless the mount says otherwise.
+test('the production staging tmpfs belongs to the user the server runs as', () => {
+  const dockerfile = readFileSync(repoPath('apps', 'claw-file-service', 'Dockerfile'), 'utf8');
+  const uid = /adduser --system --uid (\d+) nestjs/u.exec(dockerfile)?.[1];
+  assert.ok(uid, 'the Dockerfile no longer creates the nestjs user this test reads');
+  const mount = /^ {6}- \/tmp\/claw-zip-extraction:(\S+)$/mu.exec(
+    fileServiceBlock('docker-compose.prod.services.yml'),
+  )?.[1];
+  assert.ok(mount, 'no staging tmpfs');
+  assert.ok(mount.split(',').includes(`uid=${uid}`), `${mount} does not give the tmpfs to ${uid}`);
+});
+
 test('development and production use the same cap', () => {
   const caps = COMPOSE_FILES.map(
     (name) => /^ {4}mem_limit: (\S+)$/mu.exec(fileServiceBlock(name))?.[1],

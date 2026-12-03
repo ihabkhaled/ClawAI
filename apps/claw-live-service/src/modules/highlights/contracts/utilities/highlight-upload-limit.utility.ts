@@ -1,8 +1,17 @@
 import {
   HIGHLIGHT_CLAMD_MAX_STREAM_BYTES,
+  HIGHLIGHT_DEFAULT_MAX_OPEN_UPLOAD_BYTES_PER_USER,
   HIGHLIGHT_DEFAULT_MAX_UPLOAD_BYTES,
 } from '../constants/highlight-policy.constants';
-import type { HighlightUploadPolicyFacts } from '../types/highlight-upload.types';
+import type {
+  HighlightOpenUploadPolicyFacts,
+  HighlightUploadPolicyFacts,
+} from '../types/highlight-upload.types';
+
+/** The bytes one user's open and queued uploads may reserve together (4 GiB when none is named). */
+export function highlightOpenUploadMaxBytes(config: HighlightOpenUploadPolicyFacts): number {
+  return config.maxOpenUploadBytesPerUser ?? HIGHLIGHT_DEFAULT_MAX_OPEN_UPLOAD_BYTES_PER_USER;
+}
 
 /**
  * The largest video file an upload may be (ADR-254): the policy's `maxUploadBytes` (4 GiB when the

@@ -5,6 +5,7 @@ import { FILE_LIBRARY_THUMB_CACHE_MS } from '@/constants/file-library.constants'
 import { filesRepository } from '@/repositories/files/files.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { UseFileThumbnailBlobReturn } from '@/types/file-library-ui.types';
+import { toSafePreviewBlob } from '@/utilities/safe-preview-blob.utility';
 
 /**
  * A file's bytes as an object URL, fetched once per file id: the Blob lives in
@@ -28,7 +29,7 @@ export function useFileThumbnailBlob(fileId: string, enabled: boolean): UseFileT
       setBlobUrl(null);
       return;
     }
-    const objectUrl = URL.createObjectURL(data);
+    const objectUrl = URL.createObjectURL(toSafePreviewBlob(data));
     setBlobUrl(objectUrl);
     return () => URL.revokeObjectURL(objectUrl);
   }, [data]);

@@ -434,6 +434,11 @@ A deleted job keeps that fact in `highlight_tombstones.failure_code`. The list i
   stage has no handler) or `"off"` (this process does not run it). It is absent while no engine is installed, which is
   today, and it never lowers the overall status: Live captions and the Docker health check keep working. A duplicate
   stage handler fails boot; a missing one only disables the engine.
+- `GET /health` also carries the upload scanner, from the row `highlight_scanner_health` that the worker rewrites every
+  minute (migration `20261203140000_highlight_scanner_health`; worker grant `SELECT, INSERT, UPDATE`, one row by CHECK):
+  `services.highlightClamav` and `services.highlightClamavSignatures` (`up`, `down`, `disabled`; absent = not measured)
+  and `scannerSignatureAgeSeconds`. It never lowers the overall status, and this process never connects to the scanner
+  ([ADR-259](../13-adr/adr-259-highlight-upload-is-checked-in-the-isolated-worker-with-clamav.md) amendment).
 - **One `user.deleted` subscriber.** Every subscriber of one pattern in a service shares one queue
   (`claw.live.live-service.user.deleted`), so a second handler would receive about half of the events and would be lost
   after a broker reconnect. `DeletionService.handleUserDeleted` deletes Live data first, then calls the optional
@@ -880,7 +885,10 @@ and the next section.
 - **Limits.** One active upload per user (a repeated create for the same untouched file answers the same upload; replaced when idle for 2 minutes or when it is a checked file no job took;
   `429 HIGHLIGHT_CONCURRENCY_LIMIT` otherwise); a daily cap of `max(5, 3 x plan.jobsPerDay)` creates
   (`429 HIGHLIGHT_DAILY_UPLOAD_LIMIT`); size `min(maxUploadBytes ?? 4 GiB, maxSourceBytes, 2,147,483,645)` (the last is what ClamAV can scan;
-  `422 HIGHLIGHT_SOURCE_TOO_LARGE`); open uploads must fit `diskBudgetBytes` and the volume's free space
+  `422 HIGHLIGHT_SOURCE_TOO_LARGE`); the user's own open and queued uploads together at most `maxOpenUploadBytesPerUser ?? 4 GiB` (summed and inserted
+  under a per-user advisory lock; `429 HIGHLIGHT_UPLOAD_SPACE_LIMIT`, ADR-259 decision 17; an idle upload is replaced only
+  after the new one is created, and a policy cap below the largest upload is refused); an upload that never
+  received a chunk is dropped after 10 minutes (others after 1 hour); open uploads must fit `diskBudgetBytes` and the volume's free space
   (`503 HIGHLIGHT_DISK_UNAVAILABLE`); throttles 10 creates and 20 completes a minute, 600 chunks, 240 status reads.
 - **Complete** (`HighlightUploadRouteService.seal`, serialized with chunk writes): the file is the recorded size and
   within the cap, flushed, renamed to `source.bin`, and the check is QUEUED (`highlight_uploads.status = VALIDATING` with
@@ -927,7 +935,7 @@ and the next section.
   check), `HighlightJobPurgeService.erase`
   (asks `HIGHLIGHT_UPLOAD_PORT.uploadOfJob` before the job's rows go, removes after) and `HighlightUserPurgeService`
   (`purgeUser`). The worker role does not run the sweeper and has no upload port.
-- **Policy.** `fileSourceEnabled` (absent = on) and `maxUploadBytes` (absent = 4 GiB, range 1 to 20 GiB in
+- **Policy.** `maxOpenUploadBytesPerUser` (absent = 4 GiB, MiB field in the admin editor), `fileSourceEnabled` (absent = on) and `maxUploadBytes` (absent = 4 GiB, range 1 to 20 GiB in
   `HIGHLIGHT_POLICY_BOUNDS.added`; the effective cap is never above 2,147,483,645, ADR-259), both optional in the strict schema like `wordTimingEnabled`; `GET
 /highlights/config` sends `limits.maxUploadBytes` and `limits.fileSourceEnabled`. The admin editor has the switch
   and a MiB field.
@@ -1023,6 +1031,19 @@ real socket, EICAR built from two halves), `media/__tests__/highlight-link-scan-
 scanner down retried and kept, no double scan, the cap), `app/__tests__/highlight-worker-graph.spec.ts` (the scanner is
 wired), `file-scan/__tests__/` (client contract, guard, sniff), `sessions/services/__tests__/live-capture-scan.spec.ts`
 (the real route over HTTP against a fake file-service on a real socket), `processing/workers/__tests__/live-media-scan-sources.spec.ts`.
+
+**A failed Live run says why (2026-12-03, tests only, not seen on a running stack).** The run stores a `LiveRunFailureCode`
+in `live_processing_runs.failure_code` (no migration) and the viewer gets status `FAILED` with it, at once on the stream
+and on every heartbeat; before this the page kept saying "Analyzing". The codes:
+
+| Code                      | When                                                                  |
+| ------------------------- | --------------------------------------------------------------------- |
+| `LIVE_RECORDED_TOO_LARGE` | yt-dlp skipped it above 1500M, or it is above the scan cap            |
+| `LIVE_MEDIA_REJECTED`     | the safety scan refused it                                            |
+| `LIVE_MEDIA_UNUSABLE`     | not media the server reads (sniff, or ffprobe after 30 polls)         |
+| `LIVE_SCAN_UNAVAILABLE`   | no scan verdict for the whole 10-minute ceiling                       |
+| `LIVE_SOURCE_UNREACHABLE` | the download or the playlist kept failing (30 polls)                  |
+| `FAILED`                  | anything else, and every row written before these codes (admin lists) |
 
 ### Choosing the clips and writing their text (work package 7, 2026-11-29, tests on fakes only, no real model or Postgres)
 

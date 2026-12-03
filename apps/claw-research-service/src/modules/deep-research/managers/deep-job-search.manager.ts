@@ -3,7 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { NO_GOOGLE_ROUTE } from '../../../common/constants/research-engine.constants';
 import { ResearchErrorCode } from '../../../common/enums/research-error-code.enum';
 import { BusinessException } from '../../../common/errors/business.exception';
-import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
+import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { isAllowanceRefusal } from '../../../common/utilities/research-allowance.utility';
 import { SearchExecutionService } from '../../search/services/search-execution.service';
 import {
@@ -124,7 +124,7 @@ export class DeepJobSearchManager {
     phase.consecutiveFailures += 1;
     phase.rateLimited = phase.rateLimited || isRateLimitedFailure(error);
     this.slowDownIfLimited(phase);
-    this.logger.warn(`research.deep search failed job=${jobId}: ${describeFetchFailure(error)}`);
+    this.logger.warn(`research.deep search failed job=${jobId}: ${describeErrorForLog(error)}`);
   }
 
   private slowDownIfLimited(phase: DeepJobSearchPhase): void {

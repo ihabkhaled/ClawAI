@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { API_BASE_URL } from '@/constants';
 import type { UseAuthenticatedVideoReturn } from '@/types';
 import { getAccessToken, logger, resolveImageUrl } from '@/utilities';
+import { toSafePreviewBlob } from '@/utilities/safe-preview-blob.utility';
 
 /**
  * Fetches an authenticated video file with the Bearer token into a blob URL a
@@ -34,7 +35,7 @@ export function useAuthenticatedVideo(path: string | undefined): UseAuthenticate
         if (disposed) {
           return;
         }
-        objectUrl = URL.createObjectURL(blob);
+        objectUrl = URL.createObjectURL(toSafePreviewBlob(blob));
         setBlobUrl(objectUrl);
       })
       .catch(() => {

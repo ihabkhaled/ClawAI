@@ -132,7 +132,7 @@ describe('SearchExecutionService', () => {
 
   const finalRunUpdate = () =>
     runRepository.update.mock.calls
-      .map((call) => call[1] as { status?: string })
+      .map((call) => call[1] as { status?: string; errorMessage?: string })
       .reverse()
       .find((data) => data.status !== undefined);
 
@@ -217,8 +217,21 @@ describe('SearchExecutionService', () => {
       errorCode: ResearchErrorCode.PROVIDER_UNAVAILABLE,
     });
     expect(result.warnings).toEqual(
-      expect.arrayContaining([expect.stringContaining('failed: Brave search failed: HTTP 500')]),
+      expect.arrayContaining([expect.stringContaining('failed: The server answered HTTP 500.')]),
     );
+  });
+
+  it('never puts the raw error text of a provider into a warning or the run row', async () => {
+    providerRepository.findEnabled.mockResolvedValue(providersOf(1));
+    const raw = '(data.data ?? []).map is not a function';
+    installAdapters({ [kinds[0] as SearchProviderKind]: { fail: raw } });
+
+    await expect(service.execute('user-1', { query: 'q' })).rejects.toMatchObject({
+      code: ResearchErrorCode.SEARCH_FAILED,
+    });
+
+    expect(finalRunUpdate()?.errorMessage).toMatch(/ failed: It could not be processed\.$/u);
+    expect(finalRunUpdate()?.errorMessage).not.toContain(raw);
   });
 
   it('maps an HTTP 429 to PROVIDER_RATE_LIMITED', async () => {

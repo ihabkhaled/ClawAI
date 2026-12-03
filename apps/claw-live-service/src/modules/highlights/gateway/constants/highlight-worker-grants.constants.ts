@@ -28,6 +28,8 @@ export const HIGHLIGHT_WORKER_TABLE_GRANTS: ReadonlyArray<readonly [string, stri
   ['highlight_provider_costs', 'SELECT, INSERT'],
   // The isolated upload check (ADR-259) reads its queued row; it writes only the columns below, under a guard.
   ['highlight_uploads', 'SELECT'],
+  // The worker is the only one that can reach the upload scanner: it upserts the one health row (ADR-259 amendment).
+  ['highlight_scanner_health', 'SELECT, INSERT, UPDATE'],
 ];
 
 /**

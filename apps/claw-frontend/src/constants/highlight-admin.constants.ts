@@ -62,7 +62,16 @@ export const HIGHLIGHT_POLICY_ADDED_FIELDS: ReadonlyArray<
     kind: INTEGER,
   },
   { key: 'maxUploadBytes', labelKey: 'highlights.admin.maxUploadMib', kind: MEBIBYTES },
+  {
+    key: 'maxOpenUploadBytesPerUser',
+    labelKey: 'highlights.admin.maxOpenUploadMibPerUser',
+    kind: MEBIBYTES,
+  },
 ];
+
+/** What a policy version without `maxUploadBytes` allows, and the largest file the scanner takes. */
+export const HIGHLIGHT_DEFAULT_MAX_UPLOAD_BYTES = 4 * 1024 ** 3;
+export const HIGHLIGHT_SCANNABLE_MAX_BYTES = 2_147_483_645;
 
 /** What a policy version without `resultRetentionHours` gives (live-service's default). */
 export const HIGHLIGHT_DEFAULT_RESULT_RETENTION_HOURS = 2;

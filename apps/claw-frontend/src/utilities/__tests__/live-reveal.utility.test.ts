@@ -123,6 +123,12 @@ describe('timeline helpers', () => {
 });
 
 describe('resolveLiveDisplayStatus', () => {
+  it('a failed run is shown as failed even while the player is paused', () => {
+    expect(resolveLiveDisplayStatus(LiveStatusCode.FAILED, true, false)).toBe(
+      LiveStatusCode.FAILED,
+    );
+  });
+
   it('shows PAUSED while paused unless the server reports a billing or end state', () => {
     expect(resolveLiveDisplayStatus(LiveStatusCode.ANALYZING, true, false)).toBe(
       LiveStatusCode.PAUSED,

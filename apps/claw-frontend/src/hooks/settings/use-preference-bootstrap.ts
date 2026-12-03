@@ -9,7 +9,7 @@ import { useLocale } from '@/hooks/use-locale';
 import { useLocaleNavigation } from '@/hooks/use-locale-navigation';
 import { useAppTheme } from '@/hooks/use-theme';
 import { logger } from '@/utilities';
-import { isUrlLocaleAuthoritative } from '@/utilities/locale.utility';
+import { isUrlLocaleAuthoritative, parseLocaleFromPathname } from '@/utilities/locale.utility';
 import { appearanceToTheme, languageToLocale } from '@/utilities/preference.utility';
 
 export function usePreferenceBootstrap(): void {
@@ -37,7 +37,11 @@ export function usePreferenceBootstrap(): void {
     if (!isUrlLocaleAuthoritative(pathname)) {
       const locale = languageToLocale(user.languagePreference);
       setLocale(locale);
-      replaceLocale(locale);
+      // Only when the address really changes: replacing the current path overrides a redirect
+      // asked for in the same commit (the forced password change was lost on a full load).
+      if (parseLocaleFromPathname(pathname) !== locale) {
+        replaceLocale(locale);
+      }
     }
 
     const resolvedTheme = appearanceToTheme(user.appearancePreference);

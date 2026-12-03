@@ -1,7 +1,7 @@
 import { useCallback, useReducer } from 'react';
 
 import { LIVE_EMPTY_FEED_STATE } from '@/constants/live.constants';
-import { LiveStatusCode, LiveStreamEventType } from '@/enums/live.enum';
+import { LiveStatusCode, LiveStreamEventType, type LiveRunFailureCode } from '@/enums/live.enum';
 import type { LiveFeedState, LiveSessionUsage, LiveStreamEvent } from '@/types/live.types';
 import { applyLiveStreamEvent } from '@/utilities/live-feed-store.utility';
 
@@ -12,7 +12,7 @@ export function useLiveFeedReducer(
 ): {
   feed: LiveFeedState;
   dispatch: (event: LiveStreamEvent) => void;
-  setStatus: (status: LiveStatusCode) => void;
+  setStatus: (status: LiveStatusCode, failureCode?: LiveRunFailureCode) => void;
   setUsage: (usage: LiveSessionUsage) => void;
 } {
   const [feed, dispatch] = useReducer(
@@ -20,8 +20,14 @@ export function useLiveFeedReducer(
     { ...LIVE_EMPTY_FEED_STATE, status: initialStatus ?? LiveStatusCode.CONNECTING },
   );
   const setStatus = useCallback(
-    (status: LiveStatusCode): void =>
-      dispatch({ type: LiveStreamEventType.STATUS, runId: '', startAt: 0, status, data: {} }),
+    (status: LiveStatusCode, failureCode?: LiveRunFailureCode): void =>
+      dispatch({
+        type: LiveStreamEventType.STATUS,
+        runId: '',
+        startAt: 0,
+        status,
+        data: { failureCode },
+      }),
     [],
   );
   const setUsage = useCallback(

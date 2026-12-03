@@ -12,5 +12,7 @@ export enum LiveStatusCode {
   UNSUPPORTED = 'UNSUPPORTED',
   CAPACITY = 'CAPACITY',
   ENDED = 'ENDED',
+  /** The run failed: `failureCode` says why. */
+  FAILED = 'FAILED',
   COMPLETED = 'COMPLETED',
 }

@@ -9,6 +9,8 @@ export enum StatusComponent {
   FILES = 'files',
   /** ClamAV: when it is down every upload is refused (fail closed). */
   ANTIVIRUS = 'antivirus',
+  /** The scanner of uploaded videos; Degraded when its signatures are old. */
+  HIGHLIGHT_ANTIVIRUS = 'highlight-antivirus',
   IMAGES = 'images',
   RESEARCH = 'research',
   /** The scraping sidecars (ADR-121): opt-in, so usually DISABLED. */

@@ -2310,6 +2310,7 @@ export const pt: TranslationDictionary = {
         chat: 'Chat',
         files: 'Arquivos',
         antivirus: 'Verificador de vírus (ClamAV)',
+        highlightAntivirus: 'Antivírus de vídeos enviados (ClamAV)',
         webScraperCrawl4ai: 'Extrator web: Crawl4AI',
         webScraperFlaresolverr: 'Extrator web: FlareSolverr',
         webScraperFirecrawl: 'Extrator web: Firecrawl',
@@ -2780,6 +2781,9 @@ export const pt: TranslationDictionary = {
     confirmPassword: 'Confirmar Senha',
     passwordChanged: 'Senha alterada com sucesso',
     passwordChangeFailed: 'Falha ao alterar senha',
+    currentPasswordRequired: 'Digite sua senha atual.',
+    currentPasswordIncorrect: 'Sua senha atual está incorreta.',
+    newPasswordSameAsCurrent: 'A nova senha precisa ser diferente da atual.',
     passwordRequirements:
       'A senha deve ter pelo menos 8 caracteres com maiúscula, minúscula e um número',
     preferencesUpdated: 'Preferências atualizadas com sucesso',
@@ -3811,6 +3815,18 @@ export const pt: TranslationDictionary = {
       loadFailed: 'Falha ao carregar execuções.',
       emptyTitle: 'Nenhuma execução de pesquisa ainda',
       emptyDescription: 'Ative a pesquisa no chat para produzir evidências.',
+      workflows: {
+        SEARCH_ONLY: 'Apenas pesquisa',
+        SEARCH_THEN_FETCH: 'Pesquisar e ler páginas',
+        SEARCH_FETCH_EXTRACT: 'Pesquisar, ler e extrair',
+        REPO_CLONE_ANALYZE: 'Análise de repositório',
+        SITE_CRAWL: 'Rastreamento do site',
+      },
+      statuses: {
+        RUNNING: 'Em execução',
+        COMPLETED: 'Concluída',
+        FAILED: 'Falhou',
+      },
     },
     evidence: {
       title: 'Evidência de pesquisa ao vivo',
@@ -3819,6 +3835,7 @@ export const pt: TranslationDictionary = {
       confidence: 'Confiança',
       warnings: 'Avisos',
       requestedModel: 'Modelo solicitado',
+      warningGeneric: 'Uma etapa desta pesquisa falhou. Os detalhes técnicos não são exibidos.',
       toolsUsed: 'Ferramentas',
     },
     results: {
@@ -4147,6 +4164,7 @@ export const pt: TranslationDictionary = {
     closeSearch: 'Fechar pesquisa',
     navigation: 'Navegação principal',
     notifications: 'Notificações',
+    breadcrumb: 'Trilho de navegação',
     languageSelector: 'Selecionar idioma',
     themeToggle: 'Alternar tema',
     userStatusOnline: 'Online',

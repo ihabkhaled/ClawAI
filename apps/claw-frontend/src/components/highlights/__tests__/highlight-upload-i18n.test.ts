@@ -36,6 +36,8 @@ const KEYS = [
   'highlights.upload.errors.expired',
   'highlights.errors.fileSourceDisabled',
   'highlights.errors.dailyUploadLimit',
+  'highlights.errors.uploadSpaceLimit',
+  'highlights.admin.maxOpenUploadMibPerUser',
   'highlights.errors.uploadFailed',
   'highlights.admin.fileSourceEnabled',
   'highlights.admin.maxUploadMib',

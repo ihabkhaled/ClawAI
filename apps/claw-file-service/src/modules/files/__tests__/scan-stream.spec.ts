@@ -478,6 +478,53 @@ describe('POST /internal/files/scan-stream: what the first bytes say', () => {
   });
 });
 
+// Recordings that are not ISO base media, WebM or AVI (2026-12-03 regression): the first bytes ffmpeg writes.
+const TS_HEAD = Buffer.alloc(188 * 8, 0xff);
+for (let packet = 0; packet < 8; packet += 1) {
+  Buffer.from([0x47, 0x40, 0x11, 0x10]).copy(TS_HEAD, 188 * packet);
+}
+const FLV_HEAD = Buffer.from([0x46, 0x4c, 0x56, 0x01, 0x05, 0, 0, 0, 0x09, 0, 0, 0, 0]);
+const MOV_WIDE_HEAD = Buffer.concat([Buffer.from([0, 0, 0, 8]), Buffer.from('wide')]);
+
+describe('POST /internal/files/scan-stream: transport stream, FLV and old QuickTime recordings', () => {
+  const recordings: readonly (readonly [string, Buffer])[] = [
+    ['MPEG-TS', TS_HEAD],
+    ['FLV', FLV_HEAD],
+    ['QuickTime without ftyp', MOV_WIDE_HEAD],
+  ];
+
+  it.each(recordings)(
+    'a clean %s recording is 200 and reaches clamd whole',
+    async (_name, head) => {
+      for (const mediaClass of ['video', 'audio']) {
+        clamStreams = [];
+        const body = Buffer.concat([head, Buffer.alloc(100_000, 9)]);
+        clean200(await scanOf(body, mediaClass));
+        expect(clamStreams[0]).toMatchObject({ bytes: body.length, terminated: true });
+      }
+    },
+  );
+
+  it.each(recordings)('an EICAR-carrying %s recording is still refused', async (_name, head) => {
+    clamMode = 'EICAR';
+    const hit = await scanOf(Buffer.concat([head, Buffer.alloc(100_000, 5), EICAR]));
+    expect(hit.status).toBe(422);
+    expect(hit.body['reasonCodes']).toEqual(['antivirus_scan']);
+  });
+
+  it('a QuickTime atom that claims more than the declared size is refused before clamd', async () => {
+    const body = Buffer.concat([
+      Buffer.from([0x7f, 0, 0, 0]),
+      Buffer.from('mdat'),
+      Buffer.alloc(64),
+    ]);
+    const hit = await scanOf(body);
+    expect(hit.status).toBe(422);
+    expect(hit.body['reasonCodes']).toEqual(expect.arrayContaining(['magic_bytes']));
+    expect(clamStreams).toHaveLength(0);
+  });
+});
+
 describe('POST /internal/files/scan-stream: the declared size', () => {
   const body = Buffer.concat([MP4_HEAD, Buffer.alloc(1_000, 5)]);
   const bad = (hit: Hit, code: string): void => {

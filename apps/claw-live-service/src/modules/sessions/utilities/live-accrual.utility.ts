@@ -74,6 +74,9 @@ export function statusCodeFor(
   state: LiveSessionState,
   run: Pick<LiveRunAccrualView, 'status' | 'lastCommitAt'> | null,
 ): LiveStatusCode {
+  // A failed run produces nothing more, whatever the session was doing; only a closed session reads as completed.
+  const closed = state === LiveSessionState.DETACHED || state === LiveSessionState.UNSUPPORTED;
+  if (run?.status === LiveRunStatus.FAILED && !closed) return LiveStatusCode.FAILED;
   if (state === LiveSessionState.ACTIVE) {
     if (run?.status === LiveRunStatus.ENDED) return LiveStatusCode.ENDED;
     return run?.status === LiveRunStatus.DELAYED

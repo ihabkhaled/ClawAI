@@ -70,6 +70,11 @@ const loadBoth = async () => {
   return { locations: locationBlocks(locations), distributed: locationBlocks(distributed) };
 };
 
+// The only workspace routes that answer after executeWriteAction (a scanned Drive, OneDrive or SharePoint
+// upload step runs inside the request). Action approve and bulk approve execute after the answer, and the
+// AI-action approval queue never executes.
+const CHAIN_EXECUTE_ROUTE = '~ ^/api/v1/workspace/chains/[^/]+/(run|runs/[^/]+/resume)/?$';
+
 // Routes whose request waits on the scan before it answers. Live (15 s), the Highlight chunk (the check runs
 // in the worker, after the request) and the internal routes (404 at the edge) never wait the 90 s.
 const SCAN_BACKED_ROUTES = [
@@ -77,6 +82,7 @@ const SCAN_BACKED_ROUTES = [
   '/api/v1/artifacts',
   '/api/v1/plugins',
   '/api/v1/workspace/actions',
+  CHAIN_EXECUTE_ROUTE,
 ];
 
 test('every scan-backed route outlasts the 90 s ClamAV deadline in both edge configs', async () => {
@@ -91,6 +97,32 @@ test('every scan-backed route outlasts the 90 s ClamAV deadline in both edge con
         `${name}: ${route} reads for ${String(seconds)} s, below the ${String(CLAMD_DEADLINE_SECONDS)} s scan deadline + margin`,
       );
     }
+  }
+});
+
+test('the chain run and resume location matches those two routes and proxies to workspace', async () => {
+  const configs = await loadBoth();
+  const pattern = new RegExp(CHAIN_EXECUTE_ROUTE.slice(2), 'u');
+  for (const uri of [
+    '/api/v1/workspace/chains/c1/run',
+    '/api/v1/workspace/chains/c1/runs/r1/resume',
+  ]) {
+    assert.match(uri, pattern);
+  }
+  for (const uri of [
+    '/api/v1/workspace/chains',
+    '/api/v1/workspace/chains/draft-from-nl',
+    '/api/v1/workspace/chains/c1/runs',
+  ]) {
+    assert.doesNotMatch(uri, pattern);
+  }
+  for (const blocks of Object.values(configs)) {
+    const body = blocks.get(CHAIN_EXECUTE_ROUTE);
+    const generic = blocks.get('/api/v1/workspace');
+    assert.notEqual(body, undefined);
+    assert.equal(directive(body, 'proxy_pass'), directive(generic, 'proxy_pass'));
+    const upstream = (value) => /set\s+(\$\S+\s+[^;]+);/u.exec(value)?.[1];
+    assert.equal(upstream(body), upstream(generic));
   }
 });
 

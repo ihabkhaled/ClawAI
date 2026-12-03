@@ -695,6 +695,7 @@ export type {
   UseExportThreadReturn,
   UseInThreadSearchReturn,
   UseThreadListDrawerReturn,
+  ToastTitleFields,
   UseToasterViewportReturn,
   UsePasswordRotationGuardReturn,
   UseVerifyEmailPageReturn,

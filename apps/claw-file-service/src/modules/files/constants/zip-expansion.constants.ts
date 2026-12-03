@@ -105,6 +105,8 @@ export const ZIP_ORDINARY_FILE_TYPES: ReadonlySet<number> = new Set([
 export const ZIP_SIZE_CAP_ERROR_CODE = 'ZIP_BOMB_RATIO';
 export const ZIP_CUMULATIVE_SIZE_EXCEEDED_ERROR_CODE = 'ZIP_CUMULATIVE_SIZE_EXCEEDED';
 export const ZIP_EXPANSION_FAILED_ERROR_CODE = 'ZIP_EXPANSION_FAILED';
+/** Stored when the staging directory cannot be created; the real cause names a server path. */
+export const ARCHIVE_STAGING_FAILED_MESSAGE = 'The archive could not be unpacked on the server';
 export const ZIP_TOO_MANY_ENTRIES_ERROR_CODE = 'ZIP_TOO_MANY_ENTRIES';
 export const ZIP_PATH_TRAVERSAL_ERROR_CODE = 'ZIP_PATH_TRAVERSAL';
 /** One entry, or the whole archive, inflates past ZIP_COMPRESSION_RATIO_THRESHOLD. */

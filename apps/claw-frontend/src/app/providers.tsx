@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { CrossTabLocaleSync } from '@/components/common/cross-tab-locale-sync';
 import { PwaManager } from '@/components/common/pwa-manager';
+import { LocaleDirectionProvider } from '@/components/ui/locale-direction-provider';
 import { Toaster } from '@/components/ui/toaster';
 import { QUERY_STALE_DEFAULT_MS } from '@/constants/query-policy.constants';
 import { LocaleProvider } from '@/lib/i18n';
@@ -42,13 +43,15 @@ export function Providers({
   return (
     <LocaleProvider initialLocale={initialLocale} initialDictionary={initialDictionary}>
       <CrossTabLocaleSync />
-      <ThemeProvider>
-        <QueryClientProvider client={queryClient}>
-          {children}
-          <PwaManager />
-          <Toaster />
-        </QueryClientProvider>
-      </ThemeProvider>
+      <LocaleDirectionProvider>
+        <ThemeProvider>
+          <QueryClientProvider client={queryClient}>
+            {children}
+            <PwaManager />
+            <Toaster />
+          </QueryClientProvider>
+        </ThemeProvider>
+      </LocaleDirectionProvider>
     </LocaleProvider>
   );
 }

@@ -10339,7 +10339,7 @@
           "file": "rules/41-web-evidence-truthfulness.md"
         },
         {
-          "bytes": 42478,
+          "bytes": 43122,
           "file": "rules/42-attachment-understanding.md"
         },
         {
@@ -10577,7 +10577,7 @@
           "file": "skills/add-an-answer-export-format.md"
         },
         {
-          "bytes": 6124,
+          "bytes": 6424,
           "file": "skills/add-an-archive-format.md"
         },
         {
@@ -10971,7 +10971,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6408
+        "value": 6424
       },
       "localeCount": 13,
       "locales": [
@@ -11490,6 +11490,12 @@
         "location": "~",
         "port": 4008,
         "service": "ollama-service",
+        "source": "infra/nginx/locations.conf"
+      },
+      {
+        "location": "~",
+        "port": 4014,
+        "service": "workspace-service",
         "source": "infra/nginx/locations.conf"
       },
       {
@@ -12714,6 +12720,11 @@
           {
             "confidence": "verified",
             "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightScannerHealth"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
             "value": "HighlightSignalBucket"
           },
           {
@@ -13834,11 +13845,11 @@
       },
       "claw-file-service": {
         "runner": "vitest",
-        "testFiles": 128
+        "testFiles": 131
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1246
+        "testFiles": 1257
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -13850,7 +13861,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 278
+        "testFiles": 280
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -13858,7 +13869,7 @@
       },
       "claw-memory-service": {
         "runner": "vitest",
-        "testFiles": 35
+        "testFiles": 36
       },
       "claw-ollama-service": {
         "runner": "vitest",
@@ -13874,7 +13885,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 150
+        "testFiles": 153
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -14773,14 +14784,14 @@
     "eventCount": 193,
     "frontendRouteCount": 203,
     "localeCount": 13,
-    "nginxRouteCount": 80,
+    "nginxRouteCount": 81,
     "permissionCount": 98,
     "portCount": 20,
     "portCoverageGapCount": 2,
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3814,
+    "totalTestFiles": 3834,
     "workspaceCount": 29
   }
 }

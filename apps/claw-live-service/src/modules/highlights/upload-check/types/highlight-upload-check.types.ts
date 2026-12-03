@@ -60,3 +60,39 @@ export type HighlightClamdEndpoint = {
   idleTimeoutMs?: number;
   scanTimeoutMs?: number;
 };
+
+/** What clamd said about itself, as the worker writes it. */
+export type HighlightScannerProbe = {
+  reachable: boolean;
+  signatureVersion: number | null;
+  signatureBuiltAt: Date | null;
+};
+
+/** The stored row, as the API role reads it. */
+export type HighlightScannerHealthRecord = {
+  reachable: boolean;
+  signatureBuiltAt: Date | null;
+  checkedAt: Date;
+};
+
+export type HighlightScannerHealthRow = {
+  reachable: boolean;
+  signature_built_at: Date | null;
+  checked_at: Date;
+};
+
+export type HighlightScannerDependencyState = 'up' | 'down' | 'disabled';
+
+/** The part of live-service's `/health` body that health-service turns into the scanner's status component. */
+export type HighlightScannerHealthReport = {
+  services?: {
+    highlightClamav: HighlightScannerDependencyState;
+    highlightClamavSignatures: HighlightScannerDependencyState;
+  };
+  scannerSignatureAgeSeconds?: number;
+};
+
+export type HighlightScannerHealthOptions = { production: boolean; scanSkipped: boolean };
+
+/** What the worker logs on a change. */
+export type HighlightScannerCondition = 'ok' | 'unreachable' | 'stale-signatures';

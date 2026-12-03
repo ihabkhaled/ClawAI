@@ -52,6 +52,7 @@ export const HIGHLIGHT_POLICY_BOUNDS: Required<HighlightPolicyBounds> = {
     probesPerUserPerDay: between(1, HIGHLIGHT_PROBES_PER_DAY_CEILING),
     resultRetentionHours: between(1, HIGHLIGHT_RESULT_RETENTION_HOURS_CEILING),
     maxUploadBytes: between(1, HIGHLIGHT_SOURCE_BYTES_CEILING),
+    maxOpenUploadBytesPerUser: between(1, HIGHLIGHT_DISK_BYTES_CEILING),
   },
   global: {
     minClipMs: clipMs,

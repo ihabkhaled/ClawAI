@@ -107,19 +107,17 @@ export function fileUploadErrorKeyFromText(text: string | null): string | null {
 
 /**
  * The line to show for an error text: the localized sentence when it starts with an upload code. Any other
- * text is shown as it is, except on an upload surface (`hideUnmappedCode`): a text that starts with a code this
- * app has no sentence for is the server's English, so it reads as the generic upload failure instead.
+ * text is shown as it is, except on an upload surface (`isUploadSurface`): there it is the server's or the
+ * provider's English (`Microsoft Graph 403 {...}`), so it reads as the generic upload failure instead.
  */
 export function localizeUploadErrorText(
   text: string,
   t: TranslateFunction,
-  hideUnmappedCode = false,
+  isUploadSurface = false,
 ): string {
   const key = fileUploadErrorKeyFromText(text);
   if (key !== null) {
     return t(key);
   }
-  return hideUnmappedCode && FILE_UPLOAD_ERROR_TEXT_CODE_PATTERN.test(text)
-    ? t(FILE_UPLOAD_GENERIC_FAILED_KEY)
-    : text;
+  return isUploadSurface ? t(FILE_UPLOAD_GENERIC_FAILED_KEY) : text;
 }

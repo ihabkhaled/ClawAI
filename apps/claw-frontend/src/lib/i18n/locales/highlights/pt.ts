@@ -519,6 +519,7 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     youtubeDownloadScopeHint:
       'Experimental. O Google não documenta essa permissão e nada no ClawAI a usa ainda. Quando ativada, os usuários veem uma permissão extra opcional na tela do Google, e a análise do app pelo Google pode perguntar por que ela é pedida. Desativada por padrão.',
     maxUploadMib: 'Maior arquivo de vídeo enviado (MiB)',
+    maxOpenUploadMibPerUser: 'Envios em andamento por usuário, no total (MiB)',
     deniedPlatforms: 'Plataformas bloqueadas',
     deniedPlatformsHint: 'Nomes de plataformas separados por vírgulas.',
     plansTitle: 'Planos',
@@ -652,6 +653,8 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     fileSourceDisabled:
       'Começar a partir de um arquivo enviado está desativado agora. Use um link de vídeo.',
     dailyUploadLimit: 'Você enviou vídeos demais hoje. Tente novamente amanhã.',
+    uploadSpaceLimit:
+      'Seus vídeos que ainda estão sendo enviados ou aguardando uma tarefa já ocupam todo o espaço de envio da sua conta. Aguarde o início das tarefas atuais ou escolha um arquivo menor.',
     uploadFailed: 'Não foi possível enviar o arquivo. Tente novamente.',
     sourceScanLimit:
       'Este vídeo é grande demais para a verificação de segurança. Tente uma versão mais curta ou de menor qualidade, ou envie o arquivo.',

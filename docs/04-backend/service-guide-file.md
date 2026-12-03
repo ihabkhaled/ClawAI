@@ -133,6 +133,12 @@ the placeholder prefixes, `extractionError` and the ceiling; no migration).
 
 ## Upload and Chunking Flow
 
+**A disallowed type is refused by the service, not the DTO.** `uploadFile`, `initChunkedUpload`,
+`createInternalFile` and `storeImage` check `ALLOWED_MIME_TYPES` before anything is read or stored and
+answer 400 `INVALID_MIME_TYPE`, which the client translates. The upload schemas only bound the text: a
+`refine` there answered a bare "Validation failed" with no code (found in production 2026-12-03).
+Proof on the real routes: `modules/files/__tests__/disallowed-type-routes.spec.ts`.
+
 1. **Upload** -- file is received and saved to `FILE_STORAGE_PATH`
 2. **Record creation** -- File row created with `ingestionStatus: PENDING`
 3. **Extraction starts** -- `FilesService.startExtraction` calls
@@ -161,7 +167,9 @@ unfinished.
 
 **Stranded rows are reaped.** Extraction is in-process, so a restart mid-run
 leaves PROCESSING with no owner. The retention sweeper closes out rows older
-than `STALE_PROCESSING_TIMEOUT_MS` (10 min) as FAILED.
+than `STALE_PROCESSING_TIMEOUT_MS` (10 min) as FAILED. It runs only on its cron
+(`FILE_RETENTION_SWEEP_CRON`, daily 02:00), not at startup, and takes at most
+`FILE_RETENTION_SWEEP_BATCH_LIMIT` rows per run.
 
 ### What each format extracts with
 
@@ -441,6 +449,16 @@ retention sweeper removes them with it. The per-archive staging dir under
 success or failure. (Before 2026-09-23 children pointed into the tmpfs, which was
 never cleaned: their bytes vanished on container restart and `readFile` refused
 them as outside the storage root.)
+
+**The staging mount must belong to the server's user.** A tmpfs is root's unless the mount says
+otherwise, and the production image runs node as `nestjs` (uid 1001), so the prod compose mount carries
+`uid=1001,gid=1001`. Without it every archive failed on `mkdir` with `EACCES` and its row stayed
+PROCESSING (production 2026-12-03). The dev image runs as root. Guard:
+`tools/__tests__/file-service-memory-limit.test.mjs`. If the staging directory cannot be created for any
+reason, the row ends `FAILED` (`ZIP_EXPANSION_FAILED`), the cause is logged (not stored: it names a server
+path) and no password attempt is spent. On a
+password retry the row also keeps its `ARCHIVE_ENCRYPTED` reason and manifest, so the password can be
+submitted again.
 
 `content` is `null` for a child — only direct uploads carry the base64 bytes —
 so a reader must use `extractedText`. chat-service delivers a file that has
@@ -859,6 +877,13 @@ called). Characters are capped at `DOCUMENT_TEXT_MAX_CHARS` (1,000,000). Honest 
 cancelled mid-parse, so a parse that spins synchronously keeps its thread until it yields. Not done: a
 live crafted-PDF check and a controller-level 422 test. ODT, ODS and ODP have no reader.
 
+**How a PDF is opened (2026-12-03).** Both openers in `pdf-parser.utility.ts` (text and page rendering) pass
+`PDF_OPEN_SAFE_OPTIONS` (`common/constants/pdf-parser.constants.ts`): `isEvalSupported: false` (pdfjs's default `true`
+compiles PostScript functions from the document with `new Function`), `enableXfa: false`, `useWorkerFetch: false`. No
+CMap, font, ICC or WASM URL is set, so pdfjs fetches nothing; document JavaScript runs only in pdfjs's viewer, which no
+part of the platform uses (the web app hands a PDF to the browser's own viewer). Text and rendered pixels are unchanged
+(`pdf-parser-safe-options.utility.spec.ts`). A new PDF opener passes the same object, spread into a new one per open.
+
 **A PDF the database cannot keep (2026-12-03, wave 7 D3).** PostgreSQL refuses 0x00 in text (`22021`, Prisma
 `P2039`: `invalid byte sequence for encoding "UTF8": 0x00`; reproduced on the dev database for `file_chunks.content`,
 `files.extracted_text` and `files.extraction_error`), and a PDF text layer can carry one. The upload path
@@ -1170,7 +1195,9 @@ OK nor FOUND is `reasonCodes: ["antivirus_unexpected_response"]`. Details and wh
 `application/octet-stream` body, with `Content-Length`, `x-scan-size` (equal) and `x-scan-media-class` (`video` or `audio`), at
 most 1,600,000,000 bytes, service token, never routed at the edge. `ScanStreamService.scan` checks the headers (400/413), takes
 one of 2 places (503 `SCAN_BUSY` + `Retry-After: 15`), then `FileSecurityManager.runMediaStreamChecks` reads the first 8 KiB
-(container of the declared class, not an archive) and pipes the body to `ClamavClient.scanStream` (INSTREAM frames written with
+(container of the declared class, not an archive; the list follows live-service's own sniff and is wider than the upload
+detectors, on this route only: `media-stream-containers.utility.ts`, ADR-262 addendum)
+and pipes the body to `ClamavClient.scanStream` (INSTREAM frames written with
 backpressure; nothing held whole or written to disk). Answers `200 { clean: true }` or the upload's 422 with `reasonCodes`
 (`throwIfSecurityRefused`) or 503 `ANTIVIRUS_UNAVAILABLE`. No retry (a stream cannot be replayed). Deadline 10 minutes; 60 s idle
 while sending; after the last byte only the deadline bounds clamd's silent scan. A disconnect aborts the clamd socket.

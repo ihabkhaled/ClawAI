@@ -3,7 +3,9 @@ import { Locale as SharedLocale } from '@claw/shared-types';
 
 import { FEATURE_ERROR_MESSAGE_KEYS } from '@/constants/feature-access.constants';
 import { HIGHLIGHT_ERROR_MESSAGES } from '@/constants/highlight-error.constants';
+import { HIGHLIGHT_UPLOAD_PLATFORM } from '@/constants/highlight-upload.constants';
 import { HIGHLIGHT_MODEL_KEY_PREFIX } from '@/constants/highlight.constants';
+import { LIVE_PLATFORM_NAMES } from '@/constants/live.constants';
 import { PLATFORM_MODEL_ERROR_MESSAGE_KEYS } from '@/constants/platform-model.constants';
 import {
   type HighlightEnumSection,
@@ -18,6 +20,15 @@ import type { TranslateFunction } from '@/types';
  */
 export function highlightEnumKey(section: HighlightEnumSection, value: string): string {
   return ['highlights', section, value].join('.');
+}
+
+/** A job's platform as people read it: the brand name, or the upload label for a file. */
+export function highlightPlatformName(platform: string, t: TranslateFunction): string {
+  if (platform === HIGHLIGHT_UPLOAD_PLATFORM) {
+    return t('highlights.upload.platformName');
+  }
+  const names = new Map<string, string>(Object.entries(LIVE_PLATFORM_NAMES));
+  return names.get(platform) ?? platform;
 }
 
 /** A model's name as people read it: without the `models/` prefix its catalog key carries. */

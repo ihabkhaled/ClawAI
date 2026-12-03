@@ -92,3 +92,7 @@ as on when absent. A saved policy that holds it is refused by an older image, so
   unreachable or an error answer); additive, translated in every locale, never a refusal of the video itself.
   `HighlightYoutubeVideosResponse` / `HighlightYoutubeVideoView` (`GET /highlights/youtube/videos`) list a channel's own
   uploads for the wizard picker; `HighlightJobDetail.autoUploadNote` (optional) says why a creation-time auto-upload sent nothing.
+
+- 2026-12-03: `HighlightErrorCode.HIGHLIGHT_UPLOAD_SPACE_LIMIT` and the optional policy key `maxOpenUploadBytesPerUser`
+  (bytes of one user's open or waiting uploads, default 4 GiB). Additive: an older reader ignores the code, and an older
+  live-service refuses a policy that names the key, so set a value only after the release settled.

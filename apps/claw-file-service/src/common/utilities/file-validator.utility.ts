@@ -3,6 +3,7 @@ import type { ArchiveFormat } from '../enums/archive-format.enum';
 import { ScanStreamMediaClass } from '../enums/scan-stream-media-class.enum';
 import type { FileValidationResult } from '../../modules/files/types/file-security.types';
 import { acceptedArchiveFormats, sniffArchiveFormat } from './archive-format.utility';
+import { isMpegAudioFrame, isStreamOnlyContainer } from './media-stream-containers.utility';
 import {
   AAC_ADTS_SECOND_BYTES,
   ANNEX_B_START_CODE_LONG,
@@ -109,25 +110,44 @@ export async function validateMagicBytes(
 }
 
 /**
- * The first bytes of a recording that is scanned as a stream (ADR-262 addendum): is it a container of the
- * class the sender declared? The same detectors `validateMagicBytes` uses for video and audio, asked "is it any
- * container of this class" because a stream carries a class, not a MIME type.
+ * The first bytes of a recording that is scanned as a stream (ADR-262 addendum): is it a recording container the
+ * declared class may hold? A stream carries a class, not a MIME type, so this asks "is it any container of this
+ * class", and then the wider list of `isStreamRecordingContainer`. `totalBytes` is the declared size of the whole
+ * body, which bounds an atom size.
  */
 export function validateMediaClassHead(
   buffer: Buffer,
   mediaClass: ScanStreamMediaClass,
+  totalBytes: number,
 ): FileValidationResult {
   const detected =
     mediaClass === ScanStreamMediaClass.VIDEO
       ? detectVideoMimeType(buffer)
       : detectAudioMimeType(buffer);
-  if (detected !== undefined) {
+  if (detected !== undefined || isStreamRecordingContainer(buffer, mediaClass, totalBytes)) {
     return { valid: true, reason: 'magic_bytes_match' };
   }
   logger.warn(
     `validateMediaClassHead: MISMATCH — declared ${mediaClass} but magic bytes don't match`,
   );
   return { valid: false, reason: `mime_magic_mismatch: declared ${mediaClass}` };
+}
+
+// What the STREAM scan takes on top of the upload detectors, and an upload never does. Either class: an ISO base
+// media file of any brand list this service knows (a sound-only recording can carry a video brand and the other way
+// round), Matroska, and `isStreamOnlyContainer`. Audio only: the other MPEG audio frame headers.
+function isStreamRecordingContainer(
+  buffer: Buffer,
+  mediaClass: ScanStreamMediaClass,
+  totalBytes: number,
+): boolean {
+  return (
+    isIsoBaseMedia(buffer) ||
+    isM4a(buffer) ||
+    isMatroska(buffer) ||
+    isStreamOnlyContainer(buffer, totalBytes) ||
+    (mediaClass === ScanStreamMediaClass.AUDIO && isMpegAudioFrame(buffer))
+  );
 }
 
 // Batch A2 — 7z, RAR, tar, gzip, bzip2, xz. A tar has no offset-0 signature

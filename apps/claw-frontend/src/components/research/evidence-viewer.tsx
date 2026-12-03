@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { EvidenceViewerProps } from '@/types';
 import { previewSnippet } from '@/utilities/evidence-snippet.utility';
 import { describeFetchStrategy } from '@/utilities/narration.utility';
+import { researchWarningText } from '@/utilities/research-warning.utility';
 
 export function EvidenceViewer({
   bundle,
@@ -56,7 +57,7 @@ export function EvidenceViewer({
                     href={item.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-primary inline-flex max-w-full min-w-0 items-start gap-1 text-xs break-all hover:underline"
+                    className="text-primary touch:min-h-11 touch:items-center inline-flex max-w-full min-w-0 items-start gap-1 text-xs break-all hover:underline"
                   >
                     {item.url}
                     <ExternalLink className="mt-0.5 size-3 shrink-0" />
@@ -89,11 +90,13 @@ export function EvidenceViewer({
           </ol>
         )}
         {bundle.warnings.length > 0 ? (
-          <div className="rounded border border-amber-500/40 bg-amber-500/10 p-2 text-xs">
+          <div className="max-w-full min-w-0 rounded border border-amber-500/40 bg-amber-500/10 p-2 text-xs">
             <div className="mb-1 font-medium">{t('research.evidence.warnings')}</div>
             <ul className="list-inside list-disc space-y-1">
               {bundle.warnings.map((w, i) => (
-                <li key={`${w}-${i.toString()}`}>{w}</li>
+                <li key={`${w}-${i.toString()}`} className="[overflow-wrap:anywhere]">
+                  {researchWarningText(w, t)}
+                </li>
               ))}
             </ul>
           </div>

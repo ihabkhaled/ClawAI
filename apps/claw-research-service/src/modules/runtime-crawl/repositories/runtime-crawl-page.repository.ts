@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { withoutNulDeep } from '../../../common/utilities/without-nul.utility';
 import { toInputJson } from '../../../common/utilities/prisma-json.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import type { RuntimeCrawlPage } from '../../../generated/prisma';
@@ -14,7 +15,7 @@ export class RuntimeCrawlPageRepository {
       return;
     }
     await this.prisma.runtimeCrawlPage.createMany({
-      data: rows.map((row) => ({
+      data: withoutNulDeep(rows).map((row) => ({
         ...row,
         runId,
         links: toInputJson(row.links),

@@ -2,9 +2,11 @@ import { Injectable } from '@nestjs/common';
 
 import { LiveHeartbeatState } from '../../../common/enums/live-heartbeat-state.enum';
 import { LiveSettleOutcome } from '../../../common/enums/live-settle-outcome.enum';
+import { LiveStatusCode } from '../../../common/enums/live-status-code.enum';
 import { LiveSessionState, type LiveViewerSession } from '../../../generated/prisma';
 import { LIVE_BLOCK_SECONDS } from '../../billing/constants/live-billing.constants';
 import { BillingService } from '../../billing/services/billing.service';
+import { toLiveRunFailureCode } from '../../processing/utilities/run-failure.utility';
 import {
   LIVE_ACCRUING_STATES,
   LIVE_MAX_BLOCKS_PER_HEARTBEAT,
@@ -115,10 +117,14 @@ export class LiveHeartbeatManager {
     session: LiveViewerSession,
     run: LiveRunAccrualView | null,
   ): Promise<LiveHeartbeatView> {
+    const statusCode = statusCodeFor(session.state, run);
     return {
       state: session.state,
-      statusCode: statusCodeFor(session.state, run),
+      statusCode,
       usage: await this.presenter.usage(session),
+      ...(statusCode === LiveStatusCode.FAILED
+        ? { failureCode: toLiveRunFailureCode(run?.failureCode ?? null) }
+        : {}),
     };
   }
 }

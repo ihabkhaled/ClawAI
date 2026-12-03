@@ -11,6 +11,7 @@ import {
   LivePlatform,
   LivePolicyNumberField,
   LiveSessionState,
+  LiveRunFailureCode,
   LiveStatusCode,
   LiveStatusTone,
 } from '@/enums/live.enum';
@@ -200,6 +201,11 @@ export const LIVE_STATUS_PRESENTATION: Record<LiveStatusCode, LiveStatusPresenta
     descriptionKey: 'live.status.endedDescription',
     tone: LiveStatusTone.NEUTRAL,
   },
+  [LiveStatusCode.FAILED]: {
+    titleKey: 'live.status.failedTitle',
+    descriptionKey: 'live.status.failedDescription',
+    tone: LiveStatusTone.DANGER,
+  },
   [LiveStatusCode.COMPLETED]: {
     titleKey: 'live.status.completedTitle',
     descriptionKey: 'live.status.completedDescription',
@@ -263,12 +269,14 @@ export const LIVE_SERVER_DOMINANT_STATUSES: ReadonlySet<LiveStatusCode> = new Se
   LiveStatusCode.UNSUPPORTED,
   LiveStatusCode.CAPACITY,
   LiveStatusCode.ENDED,
+  LiveStatusCode.FAILED,
   LiveStatusCode.COMPLETED,
 ]);
 
 /** After one of these the stream produces nothing new, so the SSE stops reconnecting. */
 export const LIVE_TERMINAL_STATUSES: ReadonlySet<LiveStatusCode> = new Set([
   LiveStatusCode.ENDED,
+  LiveStatusCode.FAILED,
   LiveStatusCode.COMPLETED,
   LiveStatusCode.UNSUPPORTED,
 ]);
@@ -490,6 +498,16 @@ export const LIVE_CAPTURE_COPY: Record<LiveCaptureSource, LiveCaptureCopy> = {
   },
 };
 
+/** Why a run failed: each reason has its own message under the FAILED title. */
+export const LIVE_RUN_FAILURE_DESCRIPTION_KEYS: Record<LiveRunFailureCode, string> = {
+  [LiveRunFailureCode.FAILED]: 'live.status.failedDescription',
+  [LiveRunFailureCode.RECORDING_TOO_LARGE]: 'live.status.failedTooLargeDescription',
+  [LiveRunFailureCode.MEDIA_REJECTED]: 'live.status.failedRejectedDescription',
+  [LiveRunFailureCode.MEDIA_UNUSABLE]: 'live.status.failedUnusableDescription',
+  [LiveRunFailureCode.SCAN_UNAVAILABLE]: 'live.status.failedScanUnavailableDescription',
+  [LiveRunFailureCode.SOURCE_UNREACHABLE]: 'live.status.failedSourceDescription',
+};
+
 /** A one-click summary reads as "Summarizing…" then "Summary ready", never as a stream. */
 export const LIVE_SUMMARY_STATUS_PRESENTATION: Partial<
   Record<LiveStatusCode, LiveStatusPresentation>
@@ -647,6 +665,7 @@ export const LIVE_CAPTURE_STOP_STATUSES: ReadonlySet<LiveStatusCode> = new Set([
   LiveStatusCode.CREDITS_REQUIRED,
   LiveStatusCode.FREE_EXHAUSTED,
   LiveStatusCode.ENDED,
+  LiveStatusCode.FAILED,
   LiveStatusCode.COMPLETED,
   LiveStatusCode.UNSUPPORTED,
 ]);

@@ -8,7 +8,8 @@ export function resolveRenderKind(mimeType: string): FileViewerRenderKind {
   if (lower.includes('pdf')) {
     return FileViewerRenderKind.PDF;
   }
-  if (lower.startsWith('image/')) {
+  // An SVG is not drawn: its blob is an opaque download (`toSafePreviewBlob`). It reads as text (source).
+  if (lower.startsWith('image/') && !lower.startsWith('image/svg')) {
     return FileViewerRenderKind.IMAGE;
   }
   if (

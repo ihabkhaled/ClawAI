@@ -13,6 +13,7 @@ import { HighlightUploadSweeperService } from '../services/highlight-upload-swee
 import { createUploadRoot, FakeUploadRepository } from './support/highlight-upload-world';
 
 const HOUR = 3_600_000;
+const MINUTE = 60_000;
 let world: Awaited<ReturnType<typeof createUploadRoot>>;
 let repository: FakeUploadRepository;
 
@@ -73,6 +74,46 @@ describe('the sweeper', () => {
     expect(repository.rows.get(stale)?.status).toBe(HighlightUploadStatus.EXPIRED);
     expect(repository.rows.get(unused)?.status).toBe(HighlightUploadStatus.EXPIRED);
     expect(repository.rows.get(fresh)?.status).toBe(HighlightUploadStatus.UPLOADING);
+  });
+
+  it('drops an upload that never received a chunk after ten minutes, and only that one', async () => {
+    const empty = await row('a', HighlightUploadStatus.UPLOADING, 11 * MINUTE);
+    const young = await row('b', HighlightUploadStatus.UPLOADING, 9 * MINUTE);
+    const started = await row('c', HighlightUploadStatus.UPLOADING);
+    await repository.markReceived('c', started, 0);
+    const stored = repository.rows.get(started);
+    if (stored) stored.updatedAt = new Date(Date.now() - 30 * MINUTE);
+    const checking = await row('d', HighlightUploadStatus.VALIDATING, 11 * MINUTE);
+    await sweeper().tick();
+    expect((await folders()).sort()).toEqual([young, started, checking].sort());
+    expect(repository.rows.get(empty)?.status).toBe(HighlightUploadStatus.EXPIRED);
+    expect(repository.rows.get(started)?.status).toBe(HighlightUploadStatus.UPLOADING);
+  });
+
+  it('keeps an upload whose first chunk arrives while the sweeper is looking', async () => {
+    const id = await row('a', HighlightUploadStatus.UPLOADING, 11 * MINUTE);
+    const find = repository.untouchedSince.bind(repository);
+    repository.untouchedSince = async (cutoff, take) => {
+      const found = await find(cutoff, take);
+      await repository.markReceived('a', id, 0);
+      return found;
+    };
+    await sweeper().tick();
+    expect(await folders()).toEqual([id]);
+    expect(repository.rows.get(id)?.status).toBe(HighlightUploadStatus.UPLOADING);
+  });
+
+  it('keeps an untouched upload that a repeated create refreshed while the sweeper was looking', async () => {
+    const id = await row('a', HighlightUploadStatus.UPLOADING, 11 * MINUTE);
+    const find = repository.untouchedSince.bind(repository);
+    repository.untouchedSince = async (cutoff, take) => {
+      const found = await find(cutoff, take);
+      await repository.touchUntouched('a', id);
+      return found;
+    };
+    await sweeper().tick();
+    expect(await folders()).toEqual([id]);
+    expect(repository.rows.get(id)?.status).toBe(HighlightUploadStatus.UPLOADING);
   });
 
   it('keeps a checked file a waiting job will read, then releases it once the job copied it', async () => {

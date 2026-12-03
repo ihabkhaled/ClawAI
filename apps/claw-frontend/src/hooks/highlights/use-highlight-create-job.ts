@@ -18,6 +18,7 @@ import {
 export function useHighlightCreateJob(
   userId: string,
   onPriceChanged: () => void,
+  onJobCreated: (probeToken: string) => void,
   t: TranslateFunction,
 ): {
   create: (request: HighlightCreateJobRequest) => void;
@@ -30,9 +31,12 @@ export function useHighlightCreateJob(
   const mutation = useMutation({
     mutationFn: (request: HighlightCreateJobRequest) =>
       highlightRepository.createJob(request, keyFor(request)),
-    onSuccess: (job) => {
+    onSuccess: (job, request) => {
       clearHighlightDraft(userId);
-      void client.invalidateQueries({ queryKey: queryKeys.highlights.all });
+      onJobCreated(request.probeToken);
+      // Not `highlights.all`: that asks the estimate again with the token this job just used up.
+      void client.invalidateQueries({ queryKey: queryKeys.highlights.jobs() });
+      void client.invalidateQueries({ queryKey: queryKeys.highlights.config() });
       router.push(ROUTES.HIGHLIGHT_JOB(job.id));
     },
     onError: (error: Error) => {

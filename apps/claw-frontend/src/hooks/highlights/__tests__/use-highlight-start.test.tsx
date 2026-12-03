@@ -1,11 +1,13 @@
 import { HighlightVisibility, HighlightYoutubeAvailability } from '@claw/shared-types';
 import type { HighlightJobDetail, HighlightProbeResponse } from '@claw/shared-types';
+import { QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { HighlightDeclarationAnswer, HighlightPublishBlocker } from '@/enums/highlight.enum';
 import { useHighlightStart } from '@/hooks/highlights/use-highlight-start';
 import { highlightRepository } from '@/repositories/highlights/highlight.repository';
+import { queryKeys } from '@/repositories/shared/query-keys';
 import type { HighlightStartInput } from '@/types/highlight.types';
 import {
   englishT,
@@ -61,6 +63,7 @@ function input(overrides: Partial<HighlightStartInput> = {}): HighlightStartInpu
     estimate: highlightEstimate(),
     userId: 'u1',
     onPriceChanged: vi.fn(),
+    onJobCreated: vi.fn(),
     t: englishT,
     ...overrides,
   };
@@ -133,6 +136,33 @@ describe('useHighlightStart', () => {
     });
     expect(request?.rights?.accepted).toBe(true);
     expect(key).toMatch(/^[0-9a-f-]{36}$/u);
+  });
+
+  it('reloads only the job list and the limits, never the price asked with the used token', async () => {
+    vi.mocked(highlightRepository.createJob).mockResolvedValue(
+      highlightJob({ id: 'new-job' }) as HighlightJobDetail,
+    );
+    const client = new QueryClient();
+    const keys = {
+      jobs: queryKeys.highlights.jobs(),
+      config: queryKeys.highlights.config(),
+      estimate: queryKeys.highlights.estimate('{"probeToken":"probe-1"}'),
+    };
+    for (const key of Object.values(keys)) {
+      client.setQueryData(key, {});
+    }
+    const onJobCreated = vi.fn();
+    const { result } = renderHook(() => useHighlightStart(input({ onJobCreated })), {
+      wrapper: createHighlightWrapper(client),
+    });
+    act(() => result.current.start());
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/highlights/new-job'));
+
+    expect(client.getQueryState(keys.jobs)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(keys.config)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(keys.estimate)?.isInvalidated).toBe(false);
+    // The upload behind this token is the job's now.
+    expect(onJobCreated).toHaveBeenCalledWith('probe-1');
   });
 
   it('asks for a new quote and keeps the key when the price changed', async () => {

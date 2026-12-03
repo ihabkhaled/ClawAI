@@ -106,6 +106,47 @@ test('the worker finds the scanner by the service name and port the compose file
   assert.match(check, new RegExp(`HIGHLIGHT_CLAMD_PORT = ${directive(CLAMD, 'TCPSocket')};`, 'u'));
 });
 
+test('freshclam tells clamd to load a new database (an update during start was never picked up)', () => {
+  assert.match(FRESHCLAM, /^NotifyClamd \/etc\/claw-clamav\/clamd\.conf$/mu);
+});
+
+test('the entry point starts clamd, waits until it answers, and only then starts freshclam', () => {
+  // NotifyClamd needs a listening clamd: freshclam started first updated the files, got "Connection refused" and
+  // clamd stayed on the old database (reproduced on the pinned image: loaded 28197 with 28200 on disk).
+  const clamd = ENTRYPOINT.indexOf('\nclamd --foreground --config-file=');
+  const wait = ENTRYPOINT.indexOf('\nuntil clamdcheck.sh');
+  const freshclam = ENTRYPOINT.indexOf('\nfreshclam --daemon ');
+  const watch = ENTRYPOINT.indexOf('\nwhile kill -0 "$CLAMD_PID"');
+  assert.ok(clamd > 0 && wait > clamd, 'clamd starts, then the wait');
+  assert.ok(freshclam > wait, 'freshclam starts only after the wait');
+  assert.ok(watch > freshclam, 'the "either stops" watch follows');
+  const loop = ENTRYPOINT.slice(wait, freshclam);
+  assert.match(loop, /kill -0 "\$CLAMD_PID"/u, 'a dead clamd ends the wait');
+  assert.match(loop, /-ge "\$CLAMD_WAIT_SECONDS"/u, 'the wait is bounded');
+  assert.equal(loop.match(/^\s*exit 1$/gmu)?.length, 2, 'both give up so the container restarts');
+  assert.match(
+    ENTRYPOINT.slice(0, wait),
+    /^trap stop TERM INT$/mu,
+    'a stop during the wait is handled',
+  );
+  assert.match(
+    ENTRYPOINT.slice(watch),
+    /kill -0 "\$CLAMD_PID" 2>\/dev\/null && kill -0 "\$FRESHCLAM_PID"/u,
+  );
+});
+
+test('the wait for clamd covers the start period and ends inside the deployer health wait', () => {
+  const check = parse(raw('docker/docker-compose.prod.services.yml')).services['highlight-clamav']
+    .healthcheck;
+  const seconds = (value) => Number(String(value).replace(/s$/u, ''));
+  const bound = Number(/^CLAMD_WAIT_SECONDS=(\d+)$/mu.exec(ENTRYPOINT)?.[1]);
+  assert.ok(bound >= seconds(check.start_period), 'never gives up inside the start period');
+  const deployer = Number(
+    /CLAW_DEPLOY_HEALTH_TIMEOUT:-(\d+)/u.exec(raw('scripts/deploy-prod.sh'))?.[1],
+  );
+  assert.ok(bound < deployer, `${bound}s fits the ${deployer}s health wait`);
+});
+
 test('freshclam keeps the signatures fresh and never loads a bad database', () => {
   assert.equal(directive(FRESHCLAM, 'DatabaseDirectory'), '/var/lib/clamav');
   assert.equal(directive(FRESHCLAM, 'DatabaseMirror'), 'database.clamav.net');

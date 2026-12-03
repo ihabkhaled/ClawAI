@@ -145,10 +145,12 @@ Both imports are validated by Zod at the controller (`ZodValidationPipe`, rule 1
   (`stoppedReason: 'time_budget'`) and every unprocessed row is `skipped` with reason `time_budget`; resend the same file to
   continue. A row whose exact `content` the user already has (`MemoryRepository.existsByExactContent`, any type or scope) is
   skipped as `duplicate`, so a retry after a cut, a 504 or a double click stores nothing twice; a repeated line inside one file is
-  a duplicate too. A lookup that throws is a `create_failed` row. Known limits: the match is on the text a row would store, so a
-  row the sensitivity classifier would mask is not matched against its masked copy; there is no unique index on
-  `(user_id, content)` (a long TEXT column, so a unique index would need a content-hash column and a backfill migration, which is
-  the right long-term fix if duplicates still matter). No nginx change was needed: the budget is under the 60 s default.
+  a duplicate too. A lookup that throws is a `create_failed` row. The lookup is one query per row for two forms: the text as
+  sent and `maskSecrets(content).masked`, the form the create path stores for a row the classifier masks (no migration). So two
+  rows that differ only inside the starred part count as the same memory: their stored text would be identical. Known limit:
+  there is no unique index on `(user_id, content)` (a long TEXT column, so a unique index would need a content-hash column and a
+  backfill migration), so two imports running at the same moment can both insert. No nginx change was needed: the budget is under
+  the 60 s default.
 - **Embedding bound**: `MemoryEmbeddingManager.embedOne` is fire-and-forget after every create; it now takes one of
   `MEMORY_EMBED_MAX_IN_FLIGHT` = 4 slots (the rest queue, a failure frees its slot), so 1,000 imported rows are not 1,000 Ollama
   calls at once. The `MEMORY_EXTRACTED` events are queue writes, one per created row, bounded by the 1,000-row cap.

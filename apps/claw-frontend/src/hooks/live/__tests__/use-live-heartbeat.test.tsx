@@ -4,7 +4,12 @@ import type { ReactElement, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LIVE_HEARTBEAT_INTERVAL_MS } from '@/constants/live.constants';
-import { LiveHeartbeatState, LiveSessionState, LiveStatusCode } from '@/enums/live.enum';
+import {
+  LiveHeartbeatState,
+  LiveSessionState,
+  LiveRunFailureCode,
+  LiveStatusCode,
+} from '@/enums/live.enum';
 import { useLiveHeartbeat } from '@/hooks/live/use-live-heartbeat';
 import type { LiveHeartbeatInput, LiveSessionUsage } from '@/types/live.types';
 
@@ -61,6 +66,34 @@ describe('useLiveHeartbeat', () => {
     vi.useRealTimers();
   });
 
+  it('passes on why a failed run failed', async () => {
+    mockHeartbeat.mockResolvedValue({
+      state: LiveSessionState.ACTIVE,
+      statusCode: LiveStatusCode.FAILED,
+      failureCode: LiveRunFailureCode.RECORDING_TOO_LARGE,
+      usage: USAGE,
+    });
+    const onStatus = vi.fn();
+    renderHook(
+      () =>
+        useLiveHeartbeat({
+          sessionId: 's1',
+          enabled: true,
+          getSnapshot: () => INPUT,
+          onStatus,
+          onUsage: vi.fn(),
+        }),
+      { wrapper },
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(LIVE_HEARTBEAT_INTERVAL_MS);
+    });
+    expect(onStatus).toHaveBeenCalledWith(
+      LiveStatusCode.FAILED,
+      LiveRunFailureCode.RECORDING_TOO_LARGE,
+    );
+  });
+
   it('sends every 10 s while enabled and reports the server status code and usage', async () => {
     const onStatus = vi.fn();
     const onUsage = vi.fn();
@@ -80,7 +113,7 @@ describe('useLiveHeartbeat', () => {
       await vi.advanceTimersByTimeAsync(LIVE_HEARTBEAT_INTERVAL_MS);
     });
     expect(mockHeartbeat).toHaveBeenCalledWith('s1', INPUT);
-    expect(onStatus).toHaveBeenCalledWith(LiveStatusCode.ANALYZING);
+    expect(onStatus).toHaveBeenCalledWith(LiveStatusCode.ANALYZING, undefined);
     expect(onUsage).toHaveBeenCalledWith(USAGE);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(LIVE_HEARTBEAT_INTERVAL_MS);

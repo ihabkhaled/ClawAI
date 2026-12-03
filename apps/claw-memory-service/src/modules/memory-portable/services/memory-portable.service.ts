@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import type { MemoryRecord } from '../../../generated/prisma';
 import { BusinessException } from '../../../common/errors';
+import { maskSecrets } from '../../../common/utilities/mask-secrets.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { MemoryService } from '../../memory/services/memory.service';
 import { MemoryRepository } from '../../memory/repositories/memory.repository';
@@ -84,8 +85,10 @@ export class MemoryPortableService {
     result: ImportResult,
   ): Promise<string | null> {
     try {
-      // A retry of a file (or a repeated line) must not store the same memory twice.
-      if (await this.memoryRepository.existsByExactContent(userId, row.content)) {
+      // A retry of a file (or a repeated line) must not store the same memory twice. A row the
+      // classifier masks is stored masked, so both the text as sent and its masked form are matched.
+      const forms = new Set([row.content, maskSecrets(row.content).masked]);
+      if (await this.memoryRepository.existsByExactContent(userId, ...forms)) {
         this.skip(result, index, MemoryImportReason.DUPLICATE);
         return null;
       }

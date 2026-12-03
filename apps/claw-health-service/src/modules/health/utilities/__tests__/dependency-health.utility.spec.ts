@@ -21,6 +21,21 @@ describe('deriveDependencyResults', () => {
     });
   });
 
+  // The Highlight upload scanner is on an isolated network: health-service never reaches it. live-service reports
+  // what the isolated worker wrote about it (ADR-259 amendment).
+  it('probes the Highlight upload scanner and its signature age through live-service', () => {
+    expect(DEPENDENCY_PROBES).toContainEqual({
+      name: 'highlight-clamav',
+      source: 'live-service',
+      key: 'highlightClamav',
+    });
+    expect(DEPENDENCY_PROBES).toContainEqual({
+      name: 'highlight-clamav-signatures',
+      source: 'live-service',
+      key: 'highlightClamavSignatures',
+    });
+  });
+
   it('reports clamav UP when file-service says up', () => {
     const results = deriveDependencyResults(
       DEPENDENCY_PROBES,

@@ -8,12 +8,19 @@ import { PageHeader } from '@/components/common/page-header';
 import { EvidenceViewer } from '@/components/research/evidence-viewer';
 import { Badge } from '@/components/ui/badge';
 import { RESEARCH_RUN_SNIPPET_PREVIEW_CHARS } from '@/constants/research.constants';
+import { ResearchRunStatus } from '@/enums/research-run.enum';
 import { useResearchRuns } from '@/hooks/research/use-research-runs';
 import { useTranslation } from '@/lib/i18n';
 import type { ResearchEvidenceBundle } from '@/types';
+import {
+  formatResearchRunDate,
+  researchRunStatusLabel,
+  researchRunWorkflowLabel,
+} from '@/utilities/research-run.utility';
+import { researchWarningText } from '@/utilities/research-warning.utility';
 
 export default function ResearchRunsPage(): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { runs, isLoading, isError } = useResearchRuns(30);
 
   return (
@@ -41,12 +48,14 @@ export default function ResearchRunsPage(): React.ReactElement {
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <Badge variant="outline">{run.workflow}</Badge>
-                  <Badge variant={run.status === 'COMPLETED' ? 'default' : 'secondary'}>
-                    {run.status}
+                  <Badge variant="outline">{researchRunWorkflowLabel(run.workflow, t)}</Badge>
+                  <Badge
+                    variant={run.status === ResearchRunStatus.COMPLETED ? 'default' : 'secondary'}
+                  >
+                    {researchRunStatusLabel(run.status, t)}
                   </Badge>
                   <span className="text-muted-foreground text-xs">
-                    {new Date(run.startedAt).toLocaleString()}
+                    {formatResearchRunDate(run.startedAt, locale)}
                   </span>
                 </div>
                 <code className="text-muted-foreground touch:text-xs max-w-full text-[10px] break-all">
@@ -55,7 +64,9 @@ export default function ResearchRunsPage(): React.ReactElement {
               </div>
               <p className="text-sm font-medium break-words">{run.intent}</p>
               {run.errorMessage !== null ? (
-                <p className="text-destructive text-xs">{run.errorMessage}</p>
+                <p className="text-destructive text-xs [overflow-wrap:anywhere]">
+                  {researchWarningText(run.errorMessage, t)}
+                </p>
               ) : null}
               {'items' in run.bundle ? (
                 <EvidenceViewer

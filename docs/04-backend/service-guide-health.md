@@ -107,16 +107,23 @@ Some dependencies are checked by the service that uses them and reported in its
 `/health` body. `DEPENDENCY_PROBES` (`constants/health.constants.ts`) lifts them
 into rows of their own in `checkAll()`:
 
-| Row            | Source           | Body field              | Status component                                         |
-| -------------- | ---------------- | ----------------------- | -------------------------------------------------------- |
-| `clamav`       | file-service     | `services.clamav`       | `antivirus` — "Antivirus scanner (ClamAV)"               |
-| `crawl4ai`     | research-service | `services.crawl4ai`     | `web-scraper-crawl4ai` — "Web scraper: Crawl4AI"         |
-| `flaresolverr` | research-service | `services.flaresolverr` | `web-scraper-flaresolverr` — "Web scraper: FlareSolverr" |
-| `firecrawl`    | research-service | `services.firecrawl`    | `web-scraper-firecrawl` — "Web scraper: Firecrawl"       |
+| Row                           | Source           | Body field                           | Status component                                         |
+| ----------------------------- | ---------------- | ------------------------------------ | -------------------------------------------------------- |
+| `clamav`                      | file-service     | `services.clamav`                    | `antivirus` — "Antivirus scanner (ClamAV)"               |
+| `highlight-clamav`            | live-service     | `services.highlightClamav`           | `highlight-antivirus` — "Video upload scanner (ClamAV)"  |
+| `highlight-clamav-signatures` | live-service     | `services.highlightClamavSignatures` | `highlight-antivirus` (down alone reads Degraded)        |
+| `crawl4ai`                    | research-service | `services.crawl4ai`                  | `web-scraper-crawl4ai` — "Web scraper: Crawl4AI"         |
+| `flaresolverr`                | research-service | `services.flaresolverr`              | `web-scraper-flaresolverr` — "Web scraper: FlareSolverr" |
+| `firecrawl`                   | research-service | `services.firecrawl`                 | `web-scraper-firecrawl` — "Web scraper: Firecrawl"       |
 
 `up` → UP, `down` → DOWN (host-free `error`), anything else or the source down
 → no row (not measured). Each row gets a `claw_service_up` series and uptime
 history like a service. clamd down makes the aggregate `degraded`.
+
+The Highlight upload scanner is on a network only the highlight worker reaches, so neither health-service nor
+live-service connects to it: the worker writes what clamd says to one row of `claw_live` and live-service answers from
+that row ([ADR-259](../13-adr/adr-259-highlight-upload-is-checked-in-the-isolated-worker-with-clamav.md), amendment
+"The scanner's own health"). Signatures older than 2 days are `down` while the scanner is `up`.
 
 `disabled` is listed in `AggregatedHealth.disabledDependencies` (no row, no
 series). A status component whose every member is disabled and none measured is

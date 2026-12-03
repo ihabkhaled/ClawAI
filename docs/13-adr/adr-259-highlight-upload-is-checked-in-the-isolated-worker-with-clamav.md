@@ -136,8 +136,8 @@ refusal that is retried later, never a pass**. No second scanner, no shell.
     in flight per live-service process (file-service takes two in all), and the whole exchange has a 10-minute deadline and a
     60 s idle limit. Above 1,600,000,000 bytes a recording is refused (`TOO_LARGE`), never skipped. **A limit of this route:**
     file-service's class check knows MP4, WebM, Matroska, AVI, MPEG-PS and HEVC for video and WAV, Ogg, FLAC, M4A, WebM, MP3
-    and ADTS for audio; a recording above 15,000,000 bytes that is an MPEG transport stream, an FLV or an old QuickTime file
-    opening with another atom is refused by file-service (the small ones took the base64 route, which has no class check). A
+    and ADTS for audio, and (since the same-day fix, ADR-262 addendum) the other containers live-service's own sniff takes
+    (MPEG-TS, FLV, AC-3, files without `ftyp`, and more); the base64 route has no class check. A
     refusal that arrives early while the file is still being sent can reach Live as a reset (no verdict): it is asked again
     and the ceiling ends it. The local fixture broadcaster is platform content, not scanned.
 14. **The contract with file-service** ([ADR-262](adr-262-every-byte-path-of-file-service-is-scanned-and-the-scan-is-callable.md),
@@ -230,6 +230,25 @@ true }` the only pass, 422 a refusal, **503 and every other answer (an older fil
       reservation rule that the API's create route and the sweeper share, and sign-up abuse is the control that bounds it
       (rule 69). Watch: `highlight_uploads` rows in `UPLOADING`/`VALIDATING` by user, and the volume's free space.
 
+## Amendment 2026-12-03 (queue fairness): one user's open bytes are capped
+
+17. **A per-user byte cap.** The uploads of one user that are open or waiting (`UPLOADING`, `VALIDATING`, `READY`) may
+    reserve at most `maxOpenUploadBytesPerUser` together: an optional, admin-editable policy number (absent = 4 GiB,
+    range 1 byte to the disk ceiling), written by no seeder and no migration, so an administrator's value is never
+    changed. A create that would pass it is refused with 429 `HIGHLIGHT_UPLOAD_SPACE_LIMIT` (13 locales). The sum and the
+    insert run in one transaction under a per-user advisory lock, so parallel creates on any replica cannot pass it
+    together (`highlight-upload-reservation.pg.spec.ts`). Like the other added keys, an older live-service refuses a
+    version that names it. A version whose cap is below the largest file it lets a user upload (`maxUploadBytes`
+    after the source and scanner limits) is refused, by the server and by the admin editor.
+    A create replaces the caller's idle upload only after the new one exists: a refusal (cap, disk, file system)
+    leaves the old one, and its bytes are not counted against the create that replaces it.
+18. **An upload with no chunk is dropped after 10 minutes**, not 60. The expiry is conditional on the bitmap still being
+    empty and the row still being idle, so a chunk that lands at that moment, or a repeated create that hands the same
+    upload out again (which restarts its idle clock), wins.
+19. **What this does not close.** The cap and the shorter time bound one account and cheap empty reservations. Many
+    accounts that each send one chunk can still reserve the `diskBudgetBytes` budget for an hour (item 16, risk 4).
+    The sum over all users is still read without a lock.
+
 ## Secure upload review (what was a gap, what was already right)
 
 Already right and now tested: random on-disk names (the folder is the row's id, the file is `upload.part` then
@@ -278,3 +297,22 @@ asserted in the same spec).
   token still needs the file's hash to match when the job's copy is made (ADR-254).
 - Deploy: see the runbook "Upload scanner" (migration first, the scanner healthy before live-service and the worker are
   recreated, then nginx reloads for the chunk cap).
+
+## Amendment 2026-12-03: the scanner's own health (built and tested, not deployed)
+
+The scanner had no status-page row, no `claw_service_up` and no alert, because nothing but the worker can reach it. That
+stays true. The worker (the engine roles; not a development stack with the skip switch) asks clamd `zVERSION` once a
+minute over the INSTREAM path it already has and upserts one row, `highlight_scanner_health` (reachable, daily database
+version, its build time, checked at). `live-service`'s `/health` reads the row and answers `up`/`down`/`disabled` for the
+scanner and for "signatures at most 2 days old"; health-service lifts both into the status component
+`highlight-antivirus`, the same way file-service's ClamAV appears. Old signatures read Degraded, an unreachable scanner or
+a row older than 5 minutes reads Down (production only; development without the profile reads Disabled). Review RV2:
+"unreachable" is written only after two probes in a row got no answer; a `checked_at` more than 1 minute in the future
+counts as stale (the worker writes it); `/health` does not read the row when its database check failed.
+
+- The worker role gains `SELECT, INSERT, UPDATE` on that one table; a CHECK constraint allows one row only. A taken-over
+  worker can lie about the scanner's health; it already decides every upload's verdict.
+- Not chosen: letting health-service or live-service reach clamd (opens the isolated network); a worker gateway route (a
+  new write route on the API for a value one row carries); a `claw_highlight_signature_age` gauge (the two up/down rows
+  need no new exporter code; the age is in live-service's `/health` and the worker's log).
+- No alert rule: the stack has no alert mechanism. Runbook: highlight worker, "Scanner health on the status page".

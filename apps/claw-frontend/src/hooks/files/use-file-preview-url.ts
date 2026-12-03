@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { FILE_LIBRARY_LOCAL_PREVIEW_MAX_BYTES } from '@/constants/file-library.constants';
 import type { UseFilePreviewUrlReturn } from '@/types/file-library-ui.types';
+import { toSafePreviewBlob } from '@/utilities/safe-preview-blob.utility';
 
 /**
  * A local preview URL for a file the user just picked, before the server has
@@ -25,7 +26,7 @@ export function useFilePreviewUrl(file: File | undefined): UseFilePreviewUrlRetu
       setPreviewUrl(null);
       return;
     }
-    const objectUrl = URL.createObjectURL(file);
+    const objectUrl = URL.createObjectURL(toSafePreviewBlob(file));
     setPreviewUrl(objectUrl);
     return () => {
       URL.revokeObjectURL(objectUrl);

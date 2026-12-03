@@ -87,6 +87,7 @@ const config = {
   minFreeDiskBytes: 0,
   maxUploadBytes: (64 * MIB) as number | undefined,
   fileSourceEnabled: undefined as boolean | undefined,
+  maxOpenUploadBytesPerUser: undefined as number | undefined,
 };
 const policy = {
   active: vi.fn(() => Promise.resolve({ version: 1, config })),
@@ -150,6 +151,8 @@ beforeEach(async () => {
   tool.probeFile.mockClear();
   config.maxUploadBytes = 64 * MIB;
   config.fileSourceEnabled = undefined;
+  config.maxOpenUploadBytesPerUser = undefined;
+  config.diskBudgetBytes = 100 * GIB;
   config.killSwitch = false;
   const testing = await Test.createTestingModule({
     controllers: [HighlightUploadController],
@@ -779,5 +782,149 @@ describe('cancel', () => {
     const seen = (await call<HighlightUploadView>('GET', `/${ready.id}`)).body;
     expect(seen.status).toBe(HighlightUploadStatus.READY);
     expect(seen.source).toBeNull();
+  });
+});
+
+describe('the open upload bytes of one user', () => {
+  /** A checked file a job still waits for: it keeps its bytes until the worker copied it. */
+  async function held(size: number, user = 'alice'): Promise<string> {
+    const done = await upload(size, user);
+    repository.jobs.set(done.id, { id: `job-${done.id}`, isEnded: false, hasSourceAsset: false });
+    return done.id;
+  }
+
+  async function seeded(size: bigint, status: DbStatus): Promise<string> {
+    const row = await repository.create({
+      userId: 'alice',
+      extension: 'mp4',
+      sizeBytes: size,
+      chunkBytes: HIGHLIGHT_UPLOAD_CHUNK_BYTES,
+      totalChunks: 1,
+    });
+    const stored = repository.rows.get(row.id);
+    if (stored) stored.status = status;
+    repository.jobs.set(row.id, { id: 'j', isEnded: false, hasSourceAsset: false });
+    return row.id;
+  }
+
+  it('refuses a create that would pass the policy cap, and writes nothing', async () => {
+    config.maxOpenUploadBytesPerUser = 3 * MIB;
+    await held(2 * MIB);
+    const refused = await create(2 * MIB);
+    expect(refused.status).toBe(429);
+    expect(refused.body).toMatchObject({
+      errorCode: HighlightErrorCode.HIGHLIGHT_UPLOAD_SPACE_LIMIT,
+    });
+    expect(repository.rows.size).toBe(1);
+  });
+
+  it('allows a create that lands exactly on the cap, and counts only the caller', async () => {
+    config.maxOpenUploadBytesPerUser = 3 * MIB;
+    await held(2 * MIB);
+    expect((await create(2 * MIB, 'bob')).status).toBe(201);
+    expect((await create(MIB)).status).toBe(201);
+  });
+
+  it('refuses one file bigger than the cap', async () => {
+    config.maxOpenUploadBytesPerUser = MIB;
+    expect((await create(2 * MIB)).status).toBe(429);
+    expect(repository.rows.size).toBe(0);
+  });
+
+  it('frees the room of an upload whose job is done with it', async () => {
+    config.maxOpenUploadBytesPerUser = 3 * MIB;
+    const id = await held(2 * MIB);
+    expect((await create(2 * MIB)).status).toBe(429);
+    const stored = repository.rows.get(id);
+    if (stored) stored.status = DbStatus.CONSUMED;
+    expect((await create(2 * MIB)).status).toBe(201);
+  });
+
+  it('caps at 4 GiB when the policy names no number, counting queued checks too', async () => {
+    await seeded(BigInt(4 * GIB - MIB), DbStatus.READY);
+    expect((await create(2 * MIB)).status).toBe(429);
+    expect((await create(MIB)).status).toBe(201);
+  });
+
+  it('answers a repeated create for the same untouched upload even at the cap', async () => {
+    config.maxOpenUploadBytesPerUser = MIB;
+    const first = await create(MIB);
+    const again = await create(MIB);
+    expect([again.status, again.body.id]).toEqual([201, first.body.id]);
+  });
+});
+
+describe('a refused create leaves the upload it would have replaced', () => {
+  /** An unfinished upload old enough to be replaced by a new one. */
+  async function idle(size: number): Promise<string> {
+    const made = await create(size);
+    const stored = repository.rows.get(made.body.id);
+    if (stored) stored.updatedAt = new Date(Date.now() - 3 * 60_000);
+    return made.body.id;
+  }
+  const status = (id: string): string | undefined => repository.rows.get(id)?.status;
+  const hasFolder = async (id: string): Promise<boolean> =>
+    (await readdir(join(world.root, 'uploads'))).includes(id);
+
+  it('on the per-user cap', async () => {
+    config.maxOpenUploadBytesPerUser = 3 * MIB;
+    const done = await upload(2 * MIB);
+    repository.jobs.set(done.id, { id: 'job-held', isEnded: false, hasSourceAsset: false });
+    const old = await idle(MIB);
+    expect((await create(2 * MIB)).status).toBe(429);
+    expect(status(old)).toBe(DbStatus.UPLOADING);
+    expect(await hasFolder(old)).toBe(true);
+  });
+
+  it('on the disk budget', async () => {
+    const old = await idle(MIB);
+    expect((await create(2 * MIB, 'bob')).status).toBe(201);
+    config.diskBudgetBytes = 3 * MIB;
+    expect((await create(2 * MIB)).status).toBe(503);
+    expect(status(old)).toBe(DbStatus.UPLOADING);
+  });
+
+  it('when the new file cannot be prepared', async () => {
+    const old = await idle(MIB);
+    const prepare = vi
+      .spyOn(HighlightUploadFilesAdapter.prototype, 'prepare')
+      .mockRejectedValueOnce(new Error('no space'));
+    expect((await create(2 * MIB)).status).toBe(503);
+    prepare.mockRestore();
+    expect(status(old)).toBe(DbStatus.UPLOADING);
+    expect(repository.rows.size).toBe(1);
+  });
+
+  it('and a create that works still replaces it, not counting its bytes', async () => {
+    config.maxOpenUploadBytesPerUser = 2 * MIB;
+    config.diskBudgetBytes = 2 * MIB;
+    const old = await idle(2 * MIB);
+    const made = await create(2 * MIB, 'alice', 'webm');
+    expect(made.status).toBe(201);
+    expect(status(old)).toBe(DbStatus.CANCELLED);
+    expect(await hasFolder(old)).toBe(false);
+    expect(status(made.body.id)).toBe(DbStatus.UPLOADING);
+  });
+
+  it('refreshes an untouched upload it hands out again, so the sweeper leaves it', async () => {
+    const old = await idle(MIB);
+    const stored = repository.rows.get(old);
+    if (stored) stored.updatedAt = new Date(Date.now() - 9 * 60_000);
+    const again = await create(MIB);
+    expect(again.body.id).toBe(old);
+    expect(Date.now() - (repository.rows.get(old)?.updatedAt.getTime() ?? 0)).toBeLessThan(5000);
+  });
+
+  it('starts a new upload when the untouched one ended just before it was refreshed', async () => {
+    const old = await idle(MIB);
+    const touch = repository.touchUntouched.bind(repository);
+    repository.touchUntouched = (userId, id) => {
+      const row = repository.rows.get(id);
+      if (row) row.status = DbStatus.EXPIRED;
+      return touch(userId, id);
+    };
+    const made = await create(MIB);
+    expect(made.status).toBe(201);
+    expect(made.body.id).not.toBe(old);
   });
 });

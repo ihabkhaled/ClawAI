@@ -15,6 +15,8 @@ import {
   HIGHLIGHT_CLAMD_PORT,
   HIGHLIGHT_CLAMD_REPLY_MAX_BYTES,
   HIGHLIGHT_CLAMD_SCAN_TIMEOUT_MS,
+  HIGHLIGHT_CLAMD_VERSION_COMMAND,
+  HIGHLIGHT_CLAMD_VERSION_TIMEOUT_MS,
   HIGHLIGHT_UPLOAD_NO_LINKS,
   HighlightClamdFailure,
 } from '../constants/highlight-upload-check.constants';
@@ -75,6 +77,35 @@ export class HighlightClamdClient {
     } finally {
       socket?.destroy();
       await handle.close().catch(() => null);
+    }
+  }
+
+  /** clamd's own `zVERSION` line (program, daily database and its build time). Throws HighlightClamdError. */
+  async version(): Promise<string> {
+    const socket = await this.open(new AbortController().signal);
+    let failure: HighlightClamdFailure | undefined;
+    const stop = (reason: HighlightClamdFailure): void => {
+      failure ??= reason;
+      socket.destroy();
+    };
+    const deadline = setTimeout(
+      () => stop(HighlightClamdFailure.TIMEOUT),
+      this.endpoint.idleTimeoutMs ?? HIGHLIGHT_CLAMD_VERSION_TIMEOUT_MS,
+    );
+    try {
+      const reply = this.readReply(socket, stop);
+      reply.catch(() => null);
+      await this.write(socket, Buffer.from(HIGHLIGHT_CLAMD_VERSION_COMMAND, 'latin1'));
+      const text = await reply;
+      if (failure !== undefined) throw new HighlightClamdError(failure);
+      return text;
+    } catch (error: unknown) {
+      throw error instanceof HighlightClamdError
+        ? error
+        : new HighlightClamdError(failure ?? HighlightClamdFailure.UNREACHABLE);
+    } finally {
+      clearTimeout(deadline);
+      socket.destroy();
     }
   }
 

@@ -78,9 +78,11 @@ export async function ThreadsOverviewPage(): Promise<React.ReactElement> {
             aria-label={content.announcementTitle}
             className="editorial-comparison__cta"
           >
-            <p className="editorial-page-shell__eyebrow">{content.announcementBadge}</p>
-            <h2 className="editorial-comparison__section-heading">{content.announcementTitle}</h2>
-            <p className="editorial-comparison__body">{content.announcementBody}</p>
+            <div>
+              <p className="editorial-page-shell__eyebrow">{content.announcementBadge}</p>
+              <h2 className="editorial-comparison__cta-copy">{content.announcementTitle}</h2>
+              <p className="editorial-comparison__body">{content.announcementBody}</p>
+            </div>
             <div className="editorial-comparison__cta-actions">
               <Link className="editorial-comparison__cta-primary" href={createHref}>
                 {content.createCta}
@@ -182,8 +184,10 @@ export async function ThreadsOverviewPage(): Promise<React.ReactElement> {
           </ComparisonSection>
 
           <section aria-label={content.closingTitle} className="editorial-comparison__cta">
-            <h2 className="editorial-comparison__section-heading">{content.closingTitle}</h2>
-            <p className="editorial-comparison__body">{content.closingBody}</p>
+            <div>
+              <h2 className="editorial-comparison__cta-copy">{content.closingTitle}</h2>
+              <p className="editorial-comparison__body">{content.closingBody}</p>
+            </div>
             <div className="editorial-comparison__cta-actions">
               <Link className="editorial-comparison__cta-primary" href={createHref}>
                 {content.createCta}

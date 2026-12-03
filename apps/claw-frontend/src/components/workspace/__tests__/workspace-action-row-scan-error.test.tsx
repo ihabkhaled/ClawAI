@@ -72,9 +72,20 @@ describe('WorkspaceActionRow failed upload', () => {
     expect(screen.getByText('t:files.antivirusUnavailable')).toBeInTheDocument();
   });
 
-  it('keeps any other provider error as it was', () => {
-    renderRow('Drive quota exceeded');
-    expect(screen.getByText('Drive quota exceeded')).toBeInTheDocument();
+  // What the adapters really store for a provider refusal: English, and for Graph the provider's own body.
+  it.each([
+    [WorkspaceActionType.UPLOAD_DRIVE, 'Drive upload failed: HTTP 403'],
+    [WorkspaceActionType.UPLOAD_ONEDRIVE, 'Microsoft Graph 403 {"error":{"message":"Denied"}}'],
+    [WorkspaceActionType.UPLOAD_SHAREPOINT, 'Microsoft Graph 409 {"error":{"message":"Taken"}}'],
+  ])('shows the generic upload sentence, not the provider text, on %s', (type, stored) => {
+    renderRow(stored, type);
+    expect(screen.getByText('t:files.fileUploadFailed')).toBeInTheDocument();
+    expect(screen.queryByText(stored)).toBeNull();
+  });
+
+  it('keeps a provider error of a non-upload action as it was', () => {
+    renderRow('Microsoft Graph 403 Denied', WorkspaceActionType.SEND_SLACK_MESSAGE);
+    expect(screen.getByText('Microsoft Graph 403 Denied')).toBeInTheDocument();
   });
 
   it.each([

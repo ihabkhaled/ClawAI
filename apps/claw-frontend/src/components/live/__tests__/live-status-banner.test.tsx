@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import { LiveStatusBanner } from '@/components/live/live-status-banner';
 import { LIVE_STATUS_PRESENTATION } from '@/constants/live.constants';
-import { LiveCapability, LiveStatusCode } from '@/enums/live.enum';
+import { LiveCapability, LiveRunFailureCode, LiveStatusCode } from '@/enums/live.enum';
+import { Locale } from '@/enums/locale.enum';
 import { LIVE_TRANSLATIONS } from '@/lib/i18n/locales/live-translations';
 import { liveStatusPresentation } from '@/utilities/live-session.utility';
 
@@ -89,5 +90,47 @@ describe('LiveStatusBanner', () => {
         }).titleKey,
       ),
     ).toBe('Summarizing the video');
+  });
+});
+
+describe('why a run failed', () => {
+  it.each(Object.values(LiveRunFailureCode))('%s has its own message in every language', (code) => {
+    const presentation = liveStatusPresentation(
+      LiveStatusCode.FAILED,
+      { capability: LiveCapability.RECORDED },
+      code,
+    );
+    expect(t(presentation.titleKey)).toBe('Analysis failed');
+    for (const locale of Object.values(Locale)) {
+      const status = LIVE_TRANSLATIONS[locale].status as Record<string, string>;
+      const key = presentation.descriptionKey.replace('live.status.', '');
+      expect(status[key], `${locale}.${key}`).toBeTruthy();
+    }
+  });
+
+  it('gives every reason a different message', () => {
+    const messages = Object.values(LiveRunFailureCode).map((code) =>
+      t(liveStatusPresentation(LiveStatusCode.FAILED, null, code).descriptionKey),
+    );
+    expect(new Set(messages).size).toBe(messages.length);
+  });
+
+  it('shows the reason on a phone too (other descriptions are hidden there)', () => {
+    const presentation = liveStatusPresentation(
+      LiveStatusCode.FAILED,
+      null,
+      LiveRunFailureCode.MEDIA_REJECTED,
+    );
+    render(
+      <LiveStatusBanner
+        status={LiveStatusCode.FAILED}
+        presentation={presentation}
+        isReconnecting={false}
+        isLost={false}
+        t={t}
+      />,
+    );
+    const reason = screen.getByText(t(presentation.descriptionKey));
+    expect(reason.className).not.toContain('hidden');
   });
 });

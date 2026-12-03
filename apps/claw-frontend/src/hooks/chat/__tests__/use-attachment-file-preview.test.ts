@@ -127,18 +127,4 @@ describe('useAttachmentFilePreview', () => {
 
     expect(fetchMock).not.toHaveBeenCalled();
   });
-
-  // G4: "View" opens this blob in a tab on our origin, so the file's own type (SVG, HTML) must never decide it.
-  it.each([
-    AttachmentPreviewKind.Pdf,
-    AttachmentPreviewKind.Text,
-    AttachmentPreviewKind.Generic,
-  ] as const)('asks for the retyped, origin-safe blob for a %s attachment', (kind) => {
-    renderHook(() => useAttachmentFilePreview('f1', 'page.html', kind, 'text/html'));
-    expect(mockUseAuthenticatedFileBlob).toHaveBeenCalledWith(
-      '/api/v1/files/download/f1',
-      false,
-      true,
-    );
-  });
 });

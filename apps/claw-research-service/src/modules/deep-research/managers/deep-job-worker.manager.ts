@@ -7,7 +7,7 @@ import {
   type OnModuleDestroy,
 } from '@nestjs/common';
 
-import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
+import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { ResearchGovernanceSettingsService } from '../../governance/services/research-governance-settings.service';
 import {
   DEEP_JOB_BACKOFF_BASE_MS,
@@ -79,7 +79,7 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
         void this.drive(claimed.job, claimed.leaseToken);
       }
     } catch (error) {
-      this.logger.warn(`research.deep claim failed: ${describeFetchFailure(error)}`);
+      this.logger.warn(`research.deep claim failed: ${describeErrorForLog(error)}`);
     } finally {
       this.claiming = false;
     }
@@ -104,7 +104,7 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
         this.logger.log(`research.deep swept jobs=${String(removed)}`);
       }
     } catch (error) {
-      this.logger.warn(`research.deep sweep failed: ${describeFetchFailure(error)}`);
+      this.logger.warn(`research.deep sweep failed: ${describeErrorForLog(error)}`);
     }
   }
 
@@ -132,7 +132,7 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
     try {
       await this.runSlices(job, leaseToken);
     } catch (error) {
-      this.logger.error(`research.deep slice failed job=${job.id}: ${describeFetchFailure(error)}`);
+      this.logger.error(`research.deep slice failed job=${job.id}: ${describeErrorForLog(error)}`);
       await this.giveBack(job.id, leaseToken, DEEP_JOB_BACKOFF_BASE_MS, true);
     } finally {
       this.held.delete(leaseToken);
@@ -190,7 +190,7 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
       }
     } catch (error) {
       // The lease runs out by itself and another worker resumes the job.
-      this.logger.warn(`research.deep release failed job=${jobId}: ${describeFetchFailure(error)}`);
+      this.logger.warn(`research.deep release failed job=${jobId}: ${describeErrorForLog(error)}`);
     }
   }
 }

@@ -33,8 +33,8 @@ export function ChangePasswordCard({
               disabled={isPending}
               {...form.register('currentPassword')}
             />
-            {errors.currentPassword ? (
-              <p className="text-destructive text-xs">{errors.currentPassword.message}</p>
+            {errors.currentPassword?.message ? (
+              <p className="text-destructive text-xs">{t(errors.currentPassword.message)}</p>
             ) : null}
           </div>
 
@@ -48,8 +48,8 @@ export function ChangePasswordCard({
               disabled={isPending}
               {...form.register('newPassword')}
             />
-            {errors.newPassword ? (
-              <p className="text-destructive text-xs">{errors.newPassword.message}</p>
+            {errors.newPassword?.message ? (
+              <p className="text-destructive text-xs">{t(errors.newPassword.message)}</p>
             ) : null}
           </div>
 
@@ -63,8 +63,8 @@ export function ChangePasswordCard({
               disabled={isPending}
               {...form.register('confirmPassword')}
             />
-            {errors.confirmPassword ? (
-              <p className="text-destructive text-xs">{errors.confirmPassword.message}</p>
+            {errors.confirmPassword?.message ? (
+              <p className="text-destructive text-xs">{t(errors.confirmPassword.message)}</p>
             ) : null}
           </div>
 

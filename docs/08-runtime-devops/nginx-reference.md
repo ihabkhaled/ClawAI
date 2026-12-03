@@ -259,7 +259,12 @@ These apply to all non-SSE routes. SSE endpoints override `proxy_read_timeout` t
 (`CLAMAV_SCAN_DEADLINE_MS`) before it answers `503 ANTIVIRUS_UNAVAILABLE`; the 60 s default would turn that into a `504`.
 Every route whose request waits on the scan therefore reads longer than 100 s, in both edge files: `/api/v1/files` (150 s
 here, 300 s in the distributed template), `/api/v1/artifacts` (same, plus `client_body_timeout 120s`), `/api/v1/plugins`
-(import scans the archive) and `/api/v1/workspace/actions` (Drive, OneDrive and SharePoint upload actions scan first).
+(import scans the archive), `/api/v1/workspace/actions` (a Drive, OneDrive or SharePoint upload draft or edit is scanned
+before it is stored) and the regex location for `POST /api/v1/workspace/chains/:id/run` and
+`.../chains/:id/runs/:runId/resume` (150 s here, 300 s in the distributed template), the only routes that answer after
+the upload step has run: a scanner outage returns the run view with that step failed as `(503)` instead of a `504`.
+Action approve and bulk approve execute after the response, and the AI-action approval queue never executes. A chain has
+up to 20 sequential steps, so a long one can still outlast this timeout.
 Live audio waits at most 15 s, and the Highlight chunk route does not wait: its check runs in the worker afterwards.
 `tools/__tests__/nginx-scan-route-timeouts.test.mjs` fails when one of them drops below 100 s.
 
@@ -272,6 +277,30 @@ client_max_body_size 75m;
 ```
 
 This allows file uploads up to 75 MB and is the cap for every route that does not set its own: chat takes 1 MiB, Threads 8 MiB, thread generation 16 MiB, files 75 MiB, so none of those locations lowers it. Only routes whose services take tiny JSON have a smaller cap: login, register and bot-check 64k, `/api/v1/auth` and client logs 256k, the payment and billing routes 256k (the admin billing and payment-gateway routes too, in both edge files), feedback 16k, and the contact form `POST /api/contact` 32k (a 5000-character message is up to ~15 KB as CJK) (a Next route handler reads its whole body, so nginx is its cap; an exact-match location with the frontend catch-all's proxy settings restated). The same test fails when a cap in `locations.conf` differs from, or is missing in, `nginx.distributed.conf.template`. If you need larger uploads, increase the global value and restart the nginx container.
+
+---
+
+## Frontend response header buffers
+
+Every location that proxies to the frontend (the catch-all `location /`, `= /api/contact` and the YouTube OAuth callback, in
+both edge files) sets:
+
+```nginx
+proxy_buffer_size 16k;
+proxy_buffers 8 16k;
+proxy_busy_buffers_size 32k;
+```
+
+nginx reads the whole upstream header block into `proxy_buffer_size` (default one page, 4k). The frontend sends about 3.6 KB
+before any query (the CSP is 2 KB, the preload `Link` 0.8 KB), and Next.js repeats the query in `x-middleware-rewrite` on a
+locale-prefixed path (in `location` and `Refresh` on a redirect). So `/en/pricing?gclid=<440 characters>` answered the 503
+maintenance page with `upstream sent too big header while reading response header from upstream` (production, 2026-12-03).
+That is Next's own header and its rewrite needs it, so the application cannot drop it. With 16k a query of about 12,000
+characters passes (about 6,000 on a redirect, which repeats it twice); a longer one still fails. A new frontend location
+must set the three lines, and a growing CSP or preload list eats the same budget.
+`tools/__tests__/nginx-frontend-header-buffers.test.mjs` fails when one is missing; with `CLAW_DOCKER_TESTS=1` it also runs
+the real location blocks against a stub that sends production-sized headers. A running stack picks the change up when the
+nginx container is recreated.
 
 ---
 

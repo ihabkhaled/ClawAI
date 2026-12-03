@@ -79,4 +79,24 @@ describe('ResearchRunDetails', () => {
     expect(screen.getByText(/Firecrawl -> Exa/)).toBeInTheDocument();
     expect(screen.getByText('research.results.trace')).toBeInTheDocument();
   });
+
+  it('never prints the raw driver text an old run stored in its trace', () => {
+    const raw = 'Invalid `prisma.pageCache.upsert()` invocation: Database error. Code: `22021`';
+    const research = message.metadata?.['research'] as Record<string, unknown>;
+    const old: ChatMessage = {
+      ...message,
+      metadata: {
+        research: {
+          ...research,
+          trace: [{ phase: 'fetch', status: 'warning', latencyMs: null, message: raw }],
+        },
+      },
+    };
+    render(<ResearchRunDetails message={old} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'research.results.open' }));
+
+    expect(screen.getByText('research.evidence.warningGeneric')).toBeInTheDocument();
+    expect(screen.queryByText(raw)).not.toBeInTheDocument();
+  });
 });

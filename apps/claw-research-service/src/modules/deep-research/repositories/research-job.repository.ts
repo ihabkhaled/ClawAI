@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { withoutNul, withoutNulDeep } from '../../../common/utilities/without-nul.utility';
 import { ResearchRunStatus } from '../../../common/enums/research-run-status.enum';
 import { ResearchWorkflowKind } from '../../../common/enums/research-workflow-kind.enum';
 import { toInputJson } from '../../../common/utilities/prisma-json.utility';
@@ -158,7 +159,7 @@ export class ResearchJobRepository {
           leaseToken: input.leaseToken,
           status: ResearchJobStatus.RUNNING,
         },
-        data: this.checkpointData(input),
+        data: withoutNulDeep(this.checkpointData(input)),
       });
       if (fenced.count !== 1) {
         return null;
@@ -331,12 +332,12 @@ export class ResearchJobRepository {
       data: {
         userId: input.userId,
         workflow: ResearchWorkflowKind.SEARCH_THEN_FETCH,
-        intent: input.topic,
+        intent: withoutNul(input.topic),
         status: ResearchRunStatus.RUNNING,
         threadId: input.threadId,
       },
     });
-    const job = await tx.researchJob.create({ data: this.jobData(run.id, input) });
+    const job = await tx.researchJob.create({ data: withoutNulDeep(this.jobData(run.id, input)) });
     await tx.researchCostEntry.create({
       data: {
         ledgerKey: runLedgerKey(run.id),
@@ -401,7 +402,7 @@ export class ResearchJobRepository {
     for (const hit of input.hits ?? []) {
       await tx.researchJobSource.upsert({
         where: { jobId_canonicalKey: { jobId, canonicalKey: hit.canonicalKey } },
-        create: { ...hit, jobId },
+        create: withoutNulDeep({ ...hit, jobId }),
         update: { score: { increment: hit.score } },
       });
     }
@@ -414,7 +415,7 @@ export class ResearchJobRepository {
     for (const { id, ...page } of input.readPages ?? []) {
       await tx.researchJobSource.updateMany({
         where: { jobId, id },
-        data: { ...page, fetched: true },
+        data: withoutNulDeep({ ...page, fetched: true }),
       });
     }
   }
@@ -441,7 +442,7 @@ export class ResearchJobRepository {
         status: completed ? ResearchRunStatus.COMPLETED : ResearchRunStatus.FAILED,
         completedAt: final.now,
         errorMessage: final.errorMessage,
-        ...(final.bundle === null ? {} : { bundle: toInputJson(final.bundle) }),
+        ...(final.bundle === null ? {} : { bundle: toInputJson(withoutNulDeep(final.bundle)) }),
       },
     });
     await tx.researchCostEntry.updateMany({

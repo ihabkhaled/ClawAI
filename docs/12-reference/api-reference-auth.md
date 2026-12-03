@@ -267,6 +267,9 @@ Change the current user's password.
 
 **Response**: `204 No Content`
 
+**Errors** (all 400): `INVALID_CURRENT_PASSWORD`; `WEAK_PASSWORD`; `SAME_PASSWORD_ERROR` when the new password verifies
+against the stored hash (forced and ordinary changes alike).
+
 **Side effect (ADR-233)**: every OTHER login of the account is closed and its access tokens stop working at once; the
 session that made the request stays signed in.
 

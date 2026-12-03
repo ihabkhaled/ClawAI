@@ -1,4 +1,5 @@
 import {
+  RESEARCH_RUN_LIST_OMITTED_ITEM_KEYS,
   RESEARCH_RUN_LIST_SNIPPET_ELLIPSIS,
   RESEARCH_RUN_LIST_SNIPPET_MAX_CHARS,
 } from '../constants/research-run-list.constants';
@@ -24,10 +25,14 @@ export function cutSnippetForList(text: string, maxChars: number): string {
   return `${text.slice(0, end).trimEnd()}${RESEARCH_RUN_LIST_SNIPPET_ELLIPSIS}`;
 }
 
-function cutItem(item: Prisma.JsonValue): Prisma.JsonValue {
-  if (!isJsonObject(item)) {
-    return item;
-  }
+/** The same object when it holds none of the omitted keys, so an untouched run keeps its identity. */
+function withoutOmittedKeys(item: Prisma.JsonObject): Prisma.JsonObject {
+  const entries = Object.entries(item);
+  const kept = entries.filter(([key]) => !RESEARCH_RUN_LIST_OMITTED_ITEM_KEYS.has(key));
+  return kept.length === entries.length ? item : Object.fromEntries(kept);
+}
+
+function withCutSnippet(item: Prisma.JsonObject): Prisma.JsonObject {
   const snippet = item['snippet'];
   if (typeof snippet !== 'string' || snippet.length <= RESEARCH_RUN_LIST_SNIPPET_MAX_CHARS) {
     return item;
@@ -39,11 +44,16 @@ function cutItem(item: Prisma.JsonValue): Prisma.JsonValue {
   };
 }
 
+function toListItem(item: Prisma.JsonValue): Prisma.JsonValue {
+  return isJsonObject(item) ? withCutSnippet(withoutOmittedKeys(item)) : item;
+}
+
 /**
- * The run as the runs LIST sends it: every evidence snippet cut to `RESEARCH_RUN_LIST_SNIPPET_MAX_CHARS`, and
- * `snippetTruncated: true` on each item that was cut (additive; absent when the whole snippet is there). Returns a
- * copy; the stored row, `GET /research/runs/:id` and every other caller keep the whole text. A run without a
- * bundle `items` array (still RUNNING, failed early) is returned as it is.
+ * The run as the runs LIST sends it: every evidence snippet cut to `RESEARCH_RUN_LIST_SNIPPET_MAX_CHARS` with
+ * `snippetTruncated: true` on each item that was cut (additive; absent when the whole snippet is there), and without
+ * the `RESEARCH_RUN_LIST_OMITTED_ITEM_KEYS` of each item. Returns a copy; the stored row, `GET /research/runs/:id`
+ * and every other caller keep everything. A run without a bundle `items` array (still RUNNING, failed early) is
+ * returned as it is.
  */
 export function toRunListView(run: ResearchRun): ResearchRun {
   const bundle = run.bundle;
@@ -55,10 +65,10 @@ export function toRunListView(run: ResearchRun): ResearchRun {
     return run;
   }
   let changed = false;
-  const cut = items.map((item) => {
-    const next = cutItem(item);
+  const listed = items.map((item) => {
+    const next = toListItem(item);
     changed ||= next !== item;
     return next;
   });
-  return changed ? { ...run, bundle: { ...bundle, items: cut } } : run;
+  return changed ? { ...run, bundle: { ...bundle, items: listed } } : run;
 }

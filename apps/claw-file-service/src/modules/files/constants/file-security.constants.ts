@@ -205,3 +205,71 @@ export const MP4_MAJOR_BRANDS = new Set([
   'mp42',
   'msnv',
 ]);
+
+// Recording containers the STREAM scan takes and an upload does not (ADR-262 addendum, 2026-12-03): MPEG
+// transport stream, FLV, AC-3, MPEG audio frames the upload check does not list, and an ISO base media file that
+// opens with an atom other than ftyp. Used only by `validateMediaClassHead`; adding them to the upload detectors
+// would widen what an upload accepts. They follow what live-service's `liveMediaSniff` takes
+// (tools/__tests__/live-sniff-stream-agree.test.mjs).
+
+/** A transport stream packet begins with this byte. */
+export const TS_SYNC_BYTE = 0x47;
+/** Packet length and the offset of the first sync byte: plain TS, M2TS (4-byte timecode first), TS with FEC. */
+export const TS_PACKET_LAYOUTS: readonly { packetBytes: number; firstSync: number }[] = [
+  { packetBytes: 188, firstSync: 0 },
+  { packetBytes: 192, firstSync: 4 },
+  { packetBytes: 204, firstSync: 0 },
+];
+/** Consecutive packets that must be there: one or two 0x47 bytes happen by chance. */
+export const TS_REQUIRED_PACKETS = 5;
+/** adaptation_field_control, bits 4-5 of a packet's fourth byte: 00 is reserved. */
+export const TS_ADAPTATION_CONTROL_MASK = 0x30;
+
+/** 'FLV' and version 1. */
+export const FLV_SIGNATURE = Buffer.from([0x46, 0x4c, 0x56, 0x01]);
+export const FLV_HEADER_BYTES = 9;
+/** Only the audio (0x04) and video (0x01) bits of the flags byte may be set. */
+export const FLV_RESERVED_FLAGS_MASK = 0xfa;
+
+/** First atoms of a file without ftyp: old QuickTime, or an MP4 fragment (styp, moof, sidx). */
+export const ISO_BMFF_FIRST_ATOMS: ReadonlySet<string> = new Set([
+  'moov',
+  'mdat',
+  'free',
+  'skip',
+  'wide',
+  'pnot',
+  'junk',
+  'styp',
+  'moof',
+  'sidx',
+]);
+export const ATOM_HEADER_BYTES = 8;
+/** Size field 1: the real size is the 64-bit number after the type. */
+export const ATOM_EXTENDED_SIZE_MARK = 1;
+export const ATOM_EXTENDED_HEADER_BYTES = 16;
+
+/** AC-3 and E-AC-3 sync word. Both put the bitstream id in the top five bits of byte 5. */
+export const AC3_SYNC_WORD = 0x0b77;
+export const AC3_HEADER_BYTES = 6;
+/** AC-3 bitstream ids end at 10; E-AC-3 are 11 to 16. */
+export const AC3_MAX_BSID = 10;
+export const EAC3_MAX_BSID = 16;
+/** AC-3 frame size codes run 0 to 37. */
+export const AC3_MAX_FRAME_SIZE_CODE = 37;
+/** The reserved value of a two-bit AC-3 sample rate code or E-AC-3 stream type. */
+export const AC3_RESERVED_CODE = 3;
+
+/** MPEG audio: version 01 is reserved, bit rate index 15 and sample rate index 3 are invalid. */
+export const MPEG_RESERVED_VERSION = 1;
+export const MPEG_BAD_BITRATE_INDEX = 15;
+export const MPEG_BAD_SAMPLE_RATE_INDEX = 3;
+/**
+ * Layer III and layer II as the header writes them. Layer I (11) is left out: no recording uses it, and the byte
+ * order mark of a UTF-16 text file reads as one.
+ */
+export const MPEG_STREAM_LAYERS: ReadonlySet<number> = new Set([1, 2]);
+/** ADTS: twelve sync bits and layer 00. Its sample rate index ends at 12. */
+export const ADTS_SYNC_MASK = 0xf6;
+export const ADTS_SYNC_VALUE = 0xf0;
+export const ADTS_SAMPLE_RATE_COUNT = 13;

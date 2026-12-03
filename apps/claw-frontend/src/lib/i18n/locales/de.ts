@@ -2343,6 +2343,7 @@ export const de: TranslationDictionary = {
         chat: 'Chat',
         files: 'Dateien',
         antivirus: 'Virenscanner (ClamAV)',
+        highlightAntivirus: 'Scanner für Video-Uploads (ClamAV)',
         webScraperCrawl4ai: 'Web-Scraper: Crawl4AI',
         webScraperFlaresolverr: 'Web-Scraper: FlareSolverr',
         webScraperFirecrawl: 'Web-Scraper: Firecrawl',
@@ -2818,6 +2819,9 @@ export const de: TranslationDictionary = {
     confirmPassword: 'Passwort bestätigen',
     passwordChanged: 'Passwort erfolgreich geändert',
     passwordChangeFailed: 'Passwort konnte nicht geändert werden',
+    currentPasswordRequired: 'Geben Sie Ihr aktuelles Passwort ein.',
+    currentPasswordIncorrect: 'Ihr aktuelles Passwort ist nicht korrekt.',
+    newPasswordSameAsCurrent: 'Das neue Passwort muss sich vom aktuellen unterscheiden.',
     passwordRequirements:
       'Das Passwort muss mindestens 8 Zeichen enthalten, mit Groß-, Kleinbuchstabe und Zahl',
     preferencesUpdated: 'Einstellungen erfolgreich aktualisiert',
@@ -3863,6 +3867,18 @@ export const de: TranslationDictionary = {
       loadFailed: 'Läufe konnten nicht geladen werden.',
       emptyTitle: 'Noch keine Research-Läufe',
       emptyDescription: 'Aktivieren Sie Research im Chat, um Evidenz zu erzeugen.',
+      workflows: {
+        SEARCH_ONLY: 'Nur Suche',
+        SEARCH_THEN_FETCH: 'Suchen, dann Seiten lesen',
+        SEARCH_FETCH_EXTRACT: 'Suchen, lesen und extrahieren',
+        REPO_CLONE_ANALYZE: 'Repository-Analyse',
+        SITE_CRAWL: 'Website-Crawl',
+      },
+      statuses: {
+        RUNNING: 'Läuft',
+        COMPLETED: 'Abgeschlossen',
+        FAILED: 'Fehlgeschlagen',
+      },
     },
     evidence: {
       title: 'Live-Research-Evidenz',
@@ -3871,6 +3887,8 @@ export const de: TranslationDictionary = {
       confidence: 'Konfidenz',
       warnings: 'Warnungen',
       requestedModel: 'Angefordertes Modell',
+      warningGeneric:
+        'Ein Schritt dieser Suche ist fehlgeschlagen. Technische Details werden nicht angezeigt.',
       toolsUsed: 'Werkzeuge',
     },
     results: {
@@ -4202,6 +4220,7 @@ export const de: TranslationDictionary = {
     closeSearch: 'Suche schließen',
     navigation: 'Hauptnavigation',
     notifications: 'Benachrichtigungen',
+    breadcrumb: 'Brotkrümelnavigation',
     languageSelector: 'Sprache auswählen',
     themeToggle: 'Design umschalten',
     userStatusOnline: 'Online',

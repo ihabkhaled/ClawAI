@@ -30,6 +30,8 @@ export enum HighlightErrorCode {
   HIGHLIGHT_DAILY_PROBE_LIMIT = 'HIGHLIGHT_DAILY_PROBE_LIMIT',
   /** Too many video-file uploads started in one UTC day (`POST /highlights/uploads`, ADR-254). */
   HIGHLIGHT_DAILY_UPLOAD_LIMIT = 'HIGHLIGHT_DAILY_UPLOAD_LIMIT',
+  /** The user's uploads that are open or waiting to be checked would pass their byte cap. */
+  HIGHLIGHT_UPLOAD_SPACE_LIMIT = 'HIGHLIGHT_UPLOAD_SPACE_LIMIT',
   HIGHLIGHT_MONTHLY_JOB_LIMIT = 'HIGHLIGHT_MONTHLY_JOB_LIMIT',
   HIGHLIGHT_STORAGE_LIMIT = 'HIGHLIGHT_STORAGE_LIMIT',
   HIGHLIGHT_DISK_UNAVAILABLE = 'HIGHLIGHT_DISK_UNAVAILABLE',

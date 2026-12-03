@@ -6,6 +6,8 @@ import { type HealthStatus } from '../types/health.types';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { HIGHLIGHT_ENGINE_HEALTH_PORT } from '../../highlights/contracts/constants/highlight-tokens.constants';
 import type { HighlightEngineHealthPort } from '../../highlights/contracts/ports/highlight-engine-health.port';
+import type { HighlightScannerHealthReport } from '../../highlights/upload-check/types/highlight-upload-check.types';
+import { ScannerHealthService } from './scanner-health.service';
 
 @Injectable()
 export class HealthService {
@@ -15,6 +17,8 @@ export class HealthService {
     @Optional()
     @Inject(HIGHLIGHT_ENGINE_HEALTH_PORT)
     private readonly highlightEngine?: HighlightEngineHealthPort,
+    @Optional()
+    private readonly scanner?: ScannerHealthService,
   ) {}
 
   async check(): Promise<HealthStatus> {
@@ -29,12 +33,19 @@ export class HealthService {
     // A degraded Highlight engine (a stage has no handler) is reported here but never turns the
     // overall status DOWN: Live Intelligence and the Docker health check must keep working.
     const highlights = this.highlightEngine?.health().state;
+    // The upload scanner is a status component of its own: it never turns Live DOWN, and a row that cannot be
+    // read is "not measured". A database that just failed its check is not asked again.
+    const scanner =
+      database === 'up'
+        ? await this.scanner?.report().catch((): HighlightScannerHealthReport => ({}))
+        : undefined;
     return {
       status,
       timestamp: new Date().toISOString(),
       service: LIVE_SERVICE,
       database,
       ...(highlights === undefined ? {} : { highlights }),
+      ...scanner,
     };
   }
 }

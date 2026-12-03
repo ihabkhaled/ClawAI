@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 
 import { ResearchWorkflowKind } from '../../../common/enums/research-workflow-kind.enum';
-import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
+import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
 import { ResearchEvidenceStoreService } from '../../research/services/research-evidence-store.service';
 import {
@@ -70,9 +70,7 @@ export class DeepJobFinalizeManager {
     try {
       return buildJobBundle(job, await this.sources.forBundle(job.id), reason);
     } catch (error) {
-      this.logger.error(
-        `research.deep bundle failed job=${job.id}: ${describeFetchFailure(error)}`,
-      );
+      this.logger.error(`research.deep bundle failed job=${job.id}: ${describeErrorForLog(error)}`);
       return null;
     }
   }

@@ -167,9 +167,8 @@ export async function HighlightStudioOverviewPage(): Promise<React.ReactElement>
 
           {/* The panel is inverted: `__section-heading` paints ink on an ink ground there, so
               the title takes `__cta-copy`, which inherits the panel's own paper colour. The panel
-              is a two-column grid from 48rem (copy, then buttons), so the title and the sentence
-              share one wrapper: as three loose children the title was squeezed into a one-word
-              column beside the sentence. */}
+              lays out two children (copy, then buttons), so the title and the sentence share one
+              wrapper: loose children sit side by side and squeeze each other. */}
           <section aria-label={content.closingTitle} className="editorial-comparison__cta">
             <div>
               <h2 className="editorial-comparison__cta-copy">{content.closingTitle}</h2>

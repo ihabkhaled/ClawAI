@@ -99,8 +99,8 @@ describe('HighlightStudioOverviewPage', () => {
       .getByRole('heading', { level: 2, name: english.closingTitle })
       .closest('section');
 
-    // The panel is a two-column grid from 48rem. Three loose children (title, sentence, buttons)
-    // squeezed the title into a one-word column beside the sentence.
+    // The panel lays out two children. Three loose ones (title, sentence, buttons) sit side by side
+    // and squeeze the title into a one-word column beside the sentence.
     expect(panel?.children).toHaveLength(2);
     expect(panel?.children[0]).toContainElement(
       screen.getByRole('heading', { level: 2, name: english.closingTitle }),

@@ -1,8 +1,31 @@
 import {
   RESEARCH_RUN_ACTIVE_STATUS,
   RESEARCH_RUN_POLL_MAX_AGE_MS,
+  RESEARCH_RUN_STATUS_KEYS,
+  RESEARCH_RUN_WORKFLOW_KEYS,
 } from '@/constants/research.constants';
-import type { ChatMessage, ResearchRun } from '@/types';
+import type { ChatMessage, ResearchRun, TranslateFunction } from '@/types';
+
+/** The translated workflow of a run, or the stored value when the service is newer than the app. */
+export function researchRunWorkflowLabel(workflow: string, t: TranslateFunction): string {
+  const key = RESEARCH_RUN_WORKFLOW_KEYS.get(workflow);
+  return key === undefined ? workflow : t(key);
+}
+
+/** The translated status of a run, or the stored value when unknown. */
+export function researchRunStatusLabel(status: string, t: TranslateFunction): string {
+  const key = RESEARCH_RUN_STATUS_KEYS.get(status);
+  return key === undefined ? status : t(key);
+}
+
+/** A run's start time written for the app's language; empty for an unreadable value. */
+export function formatResearchRunDate(value: string, locale: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+}
 
 /** True while a listed run can still change: RUNNING and younger than `RESEARCH_RUN_POLL_MAX_AGE_MS`. */
 export function hasActiveResearchRun(

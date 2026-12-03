@@ -448,7 +448,7 @@ describe('SiteCrawlManager', () => {
     );
 
     expect(items).toEqual([]);
-    expect(warnings.some((w) => w.includes('connection refused'))).toBe(true);
+    expect(warnings.some((w) => w.includes('It could not be reached.'))).toBe(true);
   });
 
   it('discovers pages from a feed the homepage advertises via autodiscovery', async () => {

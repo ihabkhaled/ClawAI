@@ -1,20 +1,46 @@
+import {
+  FAILURE_HTTP_STATUS_PATTERN,
+  FAILURE_SENTENCE_HTTP_PREFIX,
+  FAILURE_SENTENCE_RULES,
+  FAILURE_SENTENCE_UNREADABLE,
+  FIXED_REASON_ERROR_CODES,
+} from '../constants/failure-sentence.constants';
 import { BusinessException } from '../errors/business.exception';
 
 /**
- * Why a page could not be read, in words a person (and the answering model) can
- * act on.
- *
- * A `BusinessException` extends `HttpException`, whose `.message` is the
- * generic string "Business Exception" — so a warning built from `error.message`
- * said "Could not crawl <url>: Business Exception" and hid that the site itself
- * had answered 404. The reason travels in `details.message` (the fetch layer
- * puts the HTTP status or network error there), or failing that in the error
- * code.
+ * The raw reason, for LOGS only. A `BusinessException` extends `HttpException`, whose `.message` is
+ * the generic string "Business Exception": the reason travels in `details.message`, or failing that
+ * in the error code.
  */
-export function describeFetchFailure(error: unknown): string {
+export function describeErrorForLog(error: unknown): string {
   if (error instanceof BusinessException) {
     const reason = error.details?.['message'];
     return typeof reason === 'string' && reason.length > 0 ? reason : error.code;
   }
   return error instanceof Error ? error.message : 'Unknown error';
+}
+
+/** A raw error text as one of the fixed, host-free sentences. A sentence maps to itself. */
+export function failureSentenceOf(raw: string): string {
+  const status = FAILURE_HTTP_STATUS_PATTERN.exec(raw)?.[1];
+  if (status !== undefined) {
+    return `${FAILURE_SENTENCE_HTTP_PREFIX}${status}.`;
+  }
+  const rule = FAILURE_SENTENCE_RULES.find(([pattern]) => pattern.test(raw));
+  return rule?.[1] ?? FAILURE_SENTENCE_UNREADABLE;
+}
+
+/**
+ * Why a page or a step failed, in words a person (and the answering model) can act on. Everything
+ * that is stored or returned goes through here: never the raw error text.
+ */
+export function describeFetchFailure(error: unknown): string {
+  if (error instanceof BusinessException) {
+    const reason = error.details?.['message'];
+    if (typeof reason !== 'string' || reason.length === 0) {
+      return error.code;
+    }
+    return FIXED_REASON_ERROR_CODES.has(error.code) ? reason : failureSentenceOf(reason);
+  }
+  return failureSentenceOf(error instanceof Error ? `${error.name} ${error.message}` : '');
 }

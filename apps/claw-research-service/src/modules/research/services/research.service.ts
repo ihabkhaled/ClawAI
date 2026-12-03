@@ -17,7 +17,7 @@ export class ResearchService {
     return run;
   }
 
-  /** The runs list: the same rows with every evidence snippet cut for the list (the detail keeps the whole text). */
+  /** The runs list: snippets cut and `structured` left out for the list (the detail keeps everything). */
   async listRunsForList(userId: string, limit: number): Promise<ResearchRun[]> {
     return (await this.manager.listRuns(userId, limit)).map(toRunListView);
   }

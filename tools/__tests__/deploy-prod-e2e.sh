@@ -145,6 +145,8 @@ case "${1:-}" in
         # Which compose profiles were live for this `up` — a profiled service
         # can only come into existence when its profile is active here.
         printf 'profiles=%s\n' "${COMPOSE_PROFILES:-}" >>"$CLAW_STUB_LOG"
+        # Never reset: the last section reads every `up` of the whole rehearsal.
+        printf '%s\n' "$*" >>"$CLAW_STUB_LOG.all-ups"
         if [ "${CLAW_STUB_UP_FAIL:-0}" = "1" ]; then exit 1; fi
         exit 0
         ;;
@@ -182,9 +184,13 @@ git -C "$SRC" config commit.gpgsign false
 
 mkdir -p "$SRC/docker" "$SRC/scripts" "$SRC/.ai/manifests" "$SRC/apps/claw-payment-service/src" \
   "$SRC/apps/claw-frontend/src" "$SRC/packages/shared-auth/src" "$SRC/docs" "$SRC/infra/nginx" \
-  "$SRC/infra/vector" "$SRC/infra/clamav" "$SRC/apps/claw-live-service/src" "$SRC/apps/claw-file-service/src"
+  "$SRC/infra/vector" "$SRC/infra/clamav" "$SRC/apps/claw-live-service/src" "$SRC/apps/claw-file-service/src" \
+  "$SRC/infra/clamav-fileservice"
 
 cp "$REPO_ROOT/docker/docker-compose.prod.services.yml" "$SRC/docker/"
+# The REAL databases file: the deployer compares its clamav block between two commits.
+cp "$REPO_ROOT/docker/docker-compose.prod.databases.yml" "$SRC/docker/"
+cp "$REPO_ROOT/infra/clamav-fileservice/clamd.conf" "$SRC/infra/clamav-fileservice/"
 cp "$REPO_ROOT/.ai/manifests/workspace-dependency-graph.json" "$SRC/.ai/manifests/"
 cp "$DEPLOY_SCRIPT" "$SRC/scripts/deploy-prod.sh"
 chmod +x "$SRC/scripts/deploy-prod.sh"
@@ -293,6 +299,8 @@ assert_not_contains "first deployment never runs compose down" "$(cat "$CLAW_STU
 assert_not_contains "first deployment never removes volumes" "$(cat "$CLAW_STUB_LOG")" "volume rm"
 assert_not_contains "first deployment never passes --remove-orphans" "$(cat "$CLAW_STUB_LOG")" "--remove-orphans"
 assert_contains "first deployment recreates with --no-deps" "$(cat "$CLAW_STUB_LOG")" "up -d --no-deps --no-build"
+assert_equals "a first deployment never brings up a database-file container" \
+  "$(grep -c ' up -d .* clamav$' "$CLAW_STUB_LOG" || true)" "0"
 # Profiled services whose profile is OFF (the default .env: no local-AI, no
 # CLAW_SCRAPER_PROFILES) must not be built, created, recreated or waited on.
 # The 2026-09-25 incident: only `local-ai` counted as a profile, so the first
@@ -837,6 +845,289 @@ reset_docker_log
 out="$(deploy "$SHA_PAYMENT")"
 assert_not_contains "the orphan guard is opt-in" "$out" "Orphan guard active"
 printf '%s\n' "$SHA_BASE" >"$PROD/.deploy/deployed-sha"
+
+# ─── file-service's clamav: the ONE databases-file container a release recreates (ADR-262) ─
+# It lives in docker-compose.prod.databases.yml, which the deployer never applies, so the pinned image and
+# infra/clamav-fileservice/clamd.conf had to be applied by hand. It is now recreated, alone, only when its own
+# compose block or its config directory changed, and healthy before file-service is recreated.
+commit_all_changes() {
+  git -C "$SRC" add -A >/dev/null
+  git -C "$SRC" commit --quiet --no-verify -m "$1" >/dev/null
+  git -C "$SRC" push --quiet origin HEAD:refs/heads/main >/dev/null 2>&1
+  git -C "$SRC" rev-parse HEAD
+}
+# The recorded SHA becomes the commit the next one is built on, so each scenario diffs only its own change.
+start_from_head() { git -C "$SRC" rev-parse HEAD >"$PROD/.deploy/deployed-sha"; }
+DB_FILE="$SRC/docker/docker-compose.prod.databases.yml"
+edit_database_block() {
+  # edit_database_block <service> <sed command>: apply the sed command inside that service's block only.
+  sed -i "/^  $1:\$/,/^  # ----/ { $2 ; }" "$DB_FILE"
+}
+all_up_count() { grep -c ' up -d ' "$CLAW_STUB_LOG" || true; }
+clamav_up_count() { grep -c ' up -d .* clamav$' "$CLAW_STUB_LOG" || true; }
+
+# Only clamd.conf changed: no compose line moves, so a plain `up` would be a no-op; it must be force-recreated.
+start_from_head
+SHA_CLAMD_CONF="$(commit_change infra/clamav-fileservice/clamd.conf '# rehearsal limit change')"
+reset_docker_log
+out="$(deploy "$SHA_CLAMD_CONF")"
+assert_contains "a clamd.conf-only release succeeds" "$out" "Deployment successful"
+assert_equals "a clamd.conf-only release recreates clamav once" "$(clamav_up_count)" "1"
+assert_equals "a clamd.conf-only release brings up nothing else" "$(all_up_count)" "1"
+clamav_line="$(grep -m1 ' up -d .* clamav$' "$CLAW_STUB_LOG" || true)"
+assert_contains "clamav is brought up targeted and force-recreated" "$clamav_line" "up -d --no-deps --no-build --force-recreate clamav"
+assert_contains "clamav is waited for until healthy" "$out" "clamav -> healthy"
+assert_not_contains "a clamd.conf-only release builds nothing" "$(cat "$CLAW_STUB_LOG")" " build "
+assert_equals "the clamd.conf-only release is recorded" "$(deployed_sha)" "$SHA_CLAMD_CONF"
+assert_contains "the history names clamav" "$(tail -n 1 "$PROD/.deploy/history.log")" "$SHA_CLAMD_CONF clamav"
+
+# The clamav compose block changed together with file-service code: clamav first, healthy, then file-service.
+start_from_head
+edit_database_block clamav 's/start_period: 120s/start_period: 150s/'
+printf 'with a new scanner block\n' >>"$SRC/apps/claw-file-service/src/main.ts"
+SHA_CLAMAV_BLOCK="$(commit_all_changes 'clamav compose block plus file-service code')"
+reset_docker_log
+out="$(deploy "$SHA_CLAMAV_BLOCK")"
+assert_contains "a clamav-block release succeeds" "$out" "Deployment successful"
+assert_contains "the plan names clamav" "$out" "- clamav (file-service scanner"
+assert_equals "a clamav-block release recreates clamav once" "$(clamav_up_count)" "1"
+clamav_line_number="$(grep -n ' up -d .* clamav$' "$CLAW_STUB_LOG" | head -1 | cut -d: -f1)"
+fs_line="$(up_line_number file-service)"
+health_line="$(first_line_after 'inspect.*cid-clamav' "${clamav_line_number:-0}")"
+if [ -n "$health_line" ] && [ -n "$fs_line" ] && [ "$health_line" -lt "$fs_line" ]; then
+  ok "clamav is inspected for health BEFORE file-service is recreated"
+else
+  bad "clamav is inspected for health BEFORE file-service is recreated" "health line: ${health_line:-none}, file-service line: ${fs_line:-none}"
+fi
+assert_equals "the clamav-block release is recorded" "$(deployed_sha)" "$SHA_CLAMAV_BLOCK"
+
+# Another database's block changed, and only a comment inside clamav's: nothing of the databases file moves.
+start_from_head
+edit_database_block redis 's/retries: [0-9]*/retries: 9/'
+sed -i '/^  clamav:$/a\    # a comment is not a change of the container' "$DB_FILE"
+SHA_REDIS_BLOCK="$(commit_all_changes 'redis block and a clamav comment')"
+reset_docker_log
+out="$(deploy "$SHA_REDIS_BLOCK")"
+assert_contains "a redis-block release succeeds" "$out" "Deployment successful"
+assert_equals "a change to another database never brings anything up" "$(all_up_count)" "0"
+assert_contains "the databases file is still reported for the operator" "$out" "docker/docker-compose.prod.databases.yml"
+assert_equals "the redis-block release is recorded" "$(deployed_sha)" "$SHA_REDIS_BLOCK"
+
+# A database AND clamav changed in one release: clamav alone.
+start_from_head
+edit_database_block redis 's/retries: 9/retries: 10/'
+edit_database_block clamav 's/start_period: 150s/start_period: 160s/'
+SHA_BOTH_BLOCKS="$(commit_all_changes 'redis and clamav blocks')"
+reset_docker_log
+out="$(deploy "$SHA_BOTH_BLOCKS")"
+assert_equals "with a database changed beside it, only clamav is brought up" "$(all_up_count)" "1"
+assert_equals "and that one line is clamav's" "$(clamav_up_count)" "1"
+assert_equals "the two-block release is recorded" "$(deployed_sha)" "$SHA_BOTH_BLOCKS"
+
+# The logging anchor clamav aliases changed: its container configuration changed, so it (alone) is recreated.
+start_from_head
+sed -i "s/max-file: '5'/max-file: '6'/" "$DB_FILE"
+SHA_ANCHOR="$(commit_all_changes 'databases logging anchor')"
+reset_docker_log
+out="$(deploy "$SHA_ANCHOR")"
+assert_equals "an anchor clamav uses recreates clamav" "$(clamav_up_count)" "1"
+assert_equals "an anchor change brings up no database" "$(all_up_count)" "1"
+
+# clamav does not turn healthy: the deployment dies there, nothing else is touched, the SHA stays.
+start_from_head
+SHA_BEFORE_BROKEN="$(deployed_sha | tr -d '[:space:]')"
+printf '# a limit that stops clamd\n' >>"$SRC/infra/clamav-fileservice/clamd.conf"
+printf 'with a scanner that will not start\n' >>"$SRC/apps/claw-file-service/src/main.ts"
+printf 'with a scanner that will not start\n' >>"$SRC/apps/claw-live-service/src/main.ts"
+SHA_CLAMAV_BROKEN="$(commit_all_changes 'a clamav that will not start')"
+reset_docker_log
+out="$(CLAW_STUB_UNHEALTHY_CID=cid-clamav deploy "$SHA_CLAMAV_BROKEN")"
+assert_contains "an unhealthy clamav is named" "$out" "clamav -> unhealthy"
+assert_contains "an unhealthy clamav fails with a clear message" "$out" "file-service's scanner (clamav) did not become healthy"
+assert_contains "the failure says nothing else was recreated" "$out" "Nothing else was recreated"
+assert_contains "the failure dumps clamav's logs" "$out" "last 200 log lines: clamav"
+assert_equals "after an unhealthy clamav nothing else is brought up" "$(all_up_count)" "1"
+assert_not_contains "after an unhealthy clamav nginx is left alone" "$(cat "$CLAW_STUB_LOG")" "nginx -s reload"
+assert_equals "an unhealthy clamav does not record the SHA" "$(deployed_sha)" "$SHA_BEFORE_BROKEN"
+assert_contains "an unhealthy clamav records failed status" "$(cat "$PROD/.deploy/status.json")" '"state":"failed"'
+
+# `up` itself fails (a pull that cannot be done): same stop.
+reset_docker_log
+out="$(CLAW_STUB_UP_FAIL=1 deploy "$SHA_CLAMAV_BROKEN")"
+assert_contains "a clamav that cannot be brought up fails clearly" "$out" "docker compose up failed for file-service's scanner (clamav)"
+assert_equals "a failed clamav up is the only up" "$(all_up_count)" "1"
+assert_equals "a failed clamav up does not record the SHA" "$(deployed_sha)" "$SHA_BEFORE_BROKEN"
+
+# The SHA was not recorded, so the next deployment of the same commit tries again, then does the rest.
+reset_docker_log
+out="$(deploy "$SHA_CLAMAV_BROKEN")"
+assert_contains "the retry succeeds" "$out" "Deployment successful"
+assert_equals "the retry recreates clamav again" "$(clamav_up_count)" "1"
+assert_equals "the retry records the SHA" "$(deployed_sha)" "$SHA_CLAMAV_BROKEN"
+
+# A release that touches neither leaves clamav alone.
+start_from_head
+SHA_NO_CLAMAV="$(commit_change apps/claw-file-service/src/main.ts 'file-service code, scanner untouched')"
+reset_docker_log
+out="$(deploy "$SHA_NO_CLAMAV")"
+assert_contains "a release without a scanner change succeeds" "$out" "Deployment successful"
+assert_equals "clamav is not touched without a scanner change" "$(clamav_up_count)" "0"
+
+# A failed scanner release leaves the BROKEN container running. A fix by revert shows no scanner difference against
+# the recorded SHA, so the deployer remembers the unfinished apply and recreates clamav on the next deployment.
+start_from_head
+SHA_BAD_SCANNER="$(commit_change infra/clamav-fileservice/clamd.conf '# a bad limit, to be reverted')"
+reset_docker_log
+out="$(CLAW_STUB_UNHEALTHY_CID=cid-clamav deploy "$SHA_BAD_SCANNER")"
+assert_contains "the bad scanner release fails" "$out" "did not become healthy"
+git -C "$SRC" revert --no-edit HEAD >/dev/null
+git -C "$SRC" push --quiet origin HEAD:refs/heads/main >/dev/null 2>&1
+SHA_REVERTED="$(git -C "$SRC" rev-parse HEAD)"
+reset_docker_log
+out="$(deploy "$SHA_REVERTED")"
+assert_contains "the revert release succeeds" "$out" "Deployment successful"
+assert_equals "a revert after a failed scanner recreates clamav" "$(clamav_up_count)" "1"
+assert_equals "the revert release is recorded" "$(deployed_sha)" "$SHA_REVERTED"
+reset_docker_log
+out="$(deploy "$SHA_REVERTED")"
+assert_equals "once healthy, nothing is remembered" "$(clamav_up_count)" "0"
+
+# The runbook's way back: deploying the recorded SHA after a failure puts that commit's scanner back.
+SHA_BAD_AGAIN="$(commit_change infra/clamav-fileservice/clamd.conf '# another bad limit')"
+reset_docker_log
+out="$(CLAW_STUB_UNHEALTHY_CID=cid-clamav deploy "$SHA_BAD_AGAIN")"
+assert_equals "the failed release keeps the recorded SHA" "$(deployed_sha)" "$SHA_REVERTED"
+reset_docker_log
+out="$(deploy "$SHA_REVERTED")"
+assert_contains "redeploying the recorded SHA succeeds" "$out" "Deployment successful"
+assert_equals "redeploying the recorded SHA recreates clamav" "$(clamav_up_count)" "1"
+assert_equals "and brings up nothing else" "$(all_up_count)" "1"
+
+# ─── A stuck scanner blocks every deployment, says so, and has an explicit way past it ───
+MARKER="$PROD/.deploy/clamav-apply-pending"
+marker_state() { if [ -f "$1" ]; then printf 'present'; else printf 'absent'; fi; }
+payment_up_count() { up_line_count payment-service; }
+
+start_from_head
+SHA_STUCK="$(commit_change infra/clamav-fileservice/clamd.conf '# a limit that keeps clamd from starting')"
+reset_docker_log
+out="$(CLAW_STUB_UNHEALTHY_CID=cid-clamav deploy "$SHA_STUCK")"
+assert_contains "the scanner failure names the marker file" "$out" "$MARKER"
+assert_contains "it says the marker blocks later deployments" "$out" "blocks every later deployment"
+assert_contains "it names the override" "$out" "CLAW_DEPLOY_SKIP_SCANNER=1"
+reset_docker_log
+out="$(CLAW_STUB_UP_FAIL=1 deploy "$SHA_STUCK")"
+assert_contains "a failed up names the marker file too" "$out" "$MARKER"
+assert_contains "and the override" "$out" "CLAW_DEPLOY_SKIP_SCANNER=1"
+
+# An unrelated hotfix is blocked by the marker ...
+SHA_HOTFIX="$(commit_change apps/claw-payment-service/src/main.ts 'hotfix while the scanner is broken')"
+SHA_BEFORE_HOTFIX="$(deployed_sha)"
+reset_docker_log
+out="$(CLAW_STUB_UNHEALTHY_CID=cid-clamav deploy "$SHA_HOTFIX")"
+assert_contains "an unrelated hotfix is blocked by the stuck scanner" "$out" "did not become healthy"
+assert_equals "the blocked hotfix recreates no application" "$(payment_up_count)" "0"
+assert_equals "the blocked hotfix is not recorded" "$(deployed_sha)" "$SHA_BEFORE_HOTFIX"
+# ... until the operator says so explicitly. Only the exact value 1 counts.
+reset_docker_log
+out="$(CLAW_DEPLOY_SKIP_SCANNER=yes CLAW_STUB_UNHEALTHY_CID=cid-clamav deploy "$SHA_HOTFIX")"
+assert_equals "any value but 1 does not skip the scanner" "$(clamav_up_count)" "1"
+reset_docker_log
+out="$(CLAW_DEPLOY_SKIP_SCANNER=1 CLAW_STUB_UNHEALTHY_CID=cid-clamav deploy "$SHA_HOTFIX")"
+assert_contains "with the override the hotfix deploys" "$out" "Deployment successful"
+assert_contains "the override is announced loudly" "$out" "WARNING: CLAW_DEPLOY_SKIP_SCANNER=1"
+assert_equals "the override recreates no scanner" "$(clamav_up_count)" "0"
+assert_equals "the hotfix service is recreated" "$(payment_up_count)" "1"
+assert_contains "the hotfix service is still waited for" "$out" "payment-service -> healthy"
+assert_equals "the override keeps the marker" "$(marker_state "$MARKER")" "present"
+assert_equals "the hotfix is recorded" "$(deployed_sha)" "$SHA_HOTFIX"
+assert_not_contains "the history does not claim the scanner" "$(tail -n 1 "$PROD/.deploy/history.log")" " clamav"
+
+# The override never skips file-service's or an application's health.
+SHA_FS_HOTFIX="$(commit_change apps/claw-file-service/src/main.ts 'file-service hotfix')"
+reset_docker_log
+out="$(CLAW_DEPLOY_SKIP_SCANNER=1 CLAW_STUB_UNHEALTHY_CID=cid-file-service deploy "$SHA_FS_HOTFIX")"
+assert_contains "with the override an unhealthy file-service still fails" "$out" "file-service did not become healthy"
+assert_equals "and is not recorded" "$(deployed_sha)" "$SHA_HOTFIX"
+SHA_APP_BROKEN="$(commit_change apps/claw-payment-service/src/main.ts 'hotfix that does not start')"
+reset_docker_log
+out="$(CLAW_DEPLOY_SKIP_SCANNER=1 CLAW_STUB_UNHEALTHY_CID=cid-payment-service deploy "$SHA_APP_BROKEN")"
+assert_contains "with the override an unhealthy application still fails" "$out" "health verification failed"
+assert_equals "and is not recorded either" "$(deployed_sha)" "$SHA_HOTFIX"
+
+# Without the override the next deployment applies the scanner and forgets the marker.
+reset_docker_log
+out="$(deploy "$SHA_APP_BROKEN")"
+assert_equals "the next normal deployment recreates the scanner" "$(clamav_up_count)" "1"
+assert_equals "and clears the marker" "$(marker_state "$MARKER")" "absent"
+
+# A scanner change released WITH the override is remembered, not lost.
+start_from_head
+SHA_SKIPPED_CHANGE="$(commit_change infra/clamav-fileservice/clamd.conf '# released with the override')"
+reset_docker_log
+out="$(CLAW_DEPLOY_SKIP_SCANNER=1 deploy "$SHA_SKIPPED_CHANGE")"
+assert_equals "a skipped scanner change brings nothing up" "$(all_up_count)" "0"
+assert_equals "a skipped scanner change is remembered" "$(marker_state "$MARKER")" "present"
+reset_docker_log
+out="$(deploy "$SHA_SKIPPED_CHANGE")"
+assert_equals "and applied by the next normal deployment" "$(clamav_up_count)" "1"
+assert_equals "which clears the marker" "$(marker_state "$MARKER")" "absent"
+
+# ─── The Highlight scanner remembers an unfinished recreate too ───
+HL_MARKER="$PROD/.deploy/highlight-clamav-apply-pending"
+start_from_head
+SHA_HL_BAD="$(commit_change infra/clamav/clamd.conf 'a scanner config that does not start')"
+reset_docker_log
+out="$(CLAW_STUB_UNHEALTHY_CID=cid-highlight-clamav deploy "$SHA_HL_BAD")"
+assert_contains "the Highlight scanner failure names its marker" "$out" "$HL_MARKER"
+assert_contains "and the override" "$out" "CLAW_DEPLOY_SKIP_SCANNER=1"
+git -C "$SRC" revert --no-edit HEAD >/dev/null
+git -C "$SRC" push --quiet origin HEAD:refs/heads/main >/dev/null 2>&1
+SHA_HL_REVERTED="$(git -C "$SRC" rev-parse HEAD)"
+reset_docker_log
+out="$(deploy "$SHA_HL_REVERTED")"
+assert_contains "the revert release succeeds" "$out" "Deployment successful"
+assert_contains "a revert force-recreates the Highlight scanner" "$(grep -m1 ' up -d .*highlight-clamav' "$CLAW_STUB_LOG")" "--force-recreate"
+assert_equals "the Highlight marker is cleared once healthy" "$(marker_state "$HL_MARKER")" "absent"
+reset_docker_log
+out="$(deploy "$SHA_HL_REVERTED")"
+assert_equals "nothing is remembered afterwards" "$(up_line_count highlight-clamav)" "0"
+
+# The override gets a release past a stuck Highlight scanner, the worker included, and keeps the marker.
+SHA_HL_BAD_AGAIN="$(commit_change infra/clamav/clamd.conf 'again a scanner config that does not start')"
+reset_docker_log
+out="$(CLAW_STUB_UNHEALTHY_CID=cid-highlight-clamav deploy "$SHA_HL_BAD_AGAIN")"
+SHA_HL_WORKER="$(commit_change apps/claw-live-service/src/main.ts 'worker hotfix with a stuck scanner')"
+reset_docker_log
+out="$(CLAW_DEPLOY_SKIP_SCANNER=1 CLAW_STUB_UNHEALTHY_CID=cid-highlight-clamav deploy "$SHA_HL_WORKER")"
+assert_contains "the override gets past a stuck Highlight scanner" "$out" "Deployment successful"
+assert_equals "the Highlight scanner is not touched" "$(up_line_count highlight-clamav)" "0"
+assert_contains "the worker is still recreated and waited for" "$out" "highlight-worker -> healthy"
+assert_equals "the Highlight marker is kept" "$(marker_state "$HL_MARKER")" "present"
+reset_docker_log
+out="$(deploy "$SHA_HL_WORKER")"
+assert_equals "redeploying without the override recreates it" "$(up_line_count highlight-clamav)" "1"
+assert_equals "and clears its marker" "$(marker_state "$HL_MARKER")" "absent"
+
+# ─── No database is ever brought up, by any path of this rehearsal ───────────
+# Every `up` of every scenario above, against every service of the real databases file except clamav.
+database_services="$(awk '/^[^ #]/ { s = ($0 ~ /^services:/) } s && /^  [A-Za-z0-9_-]+:$/ { sub(/:$/, ""); sub(/^  /, ""); if ($0 != "clamav") print }' "$REPO_ROOT/docker/docker-compose.prod.databases.yml")"
+database_count="$(printf '%s\n' "$database_services" | grep -c . || true)"
+if [ "$database_count" -ge 18 ]; then
+  ok "the databases file lists the database services to look for ($database_count)"
+else
+  bad "the databases file lists the database services to look for" "found only $database_count"
+fi
+named=""
+for database in $database_services; do
+  if grep -E " $database( |\$)" "$CLAW_STUB_LOG.all-ups" >/dev/null 2>&1; then
+    named="$named $database"
+  fi
+done
+assert_equals "no database service is ever named by an up" "$named" ""
+assert_equals "every up names a service (a bare up would start the databases)" \
+  "$(grep -cE '^up( -[^ ]+)*$' "$CLAW_STUB_LOG.all-ups" || true)" "0"
+assert_equals "every up carries --no-deps" "$(grep -vc -- '--no-deps' "$CLAW_STUB_LOG.all-ups" || true)" "0"
 
 # ─── Summary ─────────────────────────────────────────────────────────────────
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"

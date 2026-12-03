@@ -145,6 +145,8 @@ wire protocol only (INSTREAM, PING); never open a clamd socket anywhere else.
   archive member above `MaxFileSize` and still says `OK` otherwise. `Heuristics.Limits.Exceeded… FOUND` is a refusal
   (`INFECTED`, 422), an `ERROR` reply is `UNEXPECTED`: keep `interpret` that way. A streaming scan of a very large file must
   also lift `CLAMAV_SCAN_SOCKET_TIMEOUT_MS` (30 s of silence). Guard: `tools/__tests__/clamav-fileservice-config.test.mjs`.
+  A release that changes the `clamav` compose block or `infra/clamav-fileservice` recreates that one service first, alone
+  (`ensure_clamav_current` in `scripts/deploy-prod.sh`); never widen it to another service of the databases file.
 
 Runbook: [`runbook-clamav-unreachable.md`](../../docs/11-runbooks/runbook-clamav-unreachable.md) ·
 rule: [`rules/18`](../../rules/18-error-handling-and-reliability.md) item 9.
@@ -219,6 +221,11 @@ both together). chat-service has no zip special case and needs none.
 - **Children live in `FILE_STORAGE_PATH`**, never in `ZIP_TEMP_EXTRACTION_PATH`
   (tmpfs staging, removed in a `finally`). A path outside the storage root is
   refused by `readFile`, and tmpfs does not survive a restart.
+- **The staging tmpfs belongs to uid 1001 in prod compose** (`uid=1001,gid=1001`);
+  root-owned, every archive failed on `mkdir`. Anything that can throw after the row
+  is PROCESSING sits inside a `try` that ends it FAILED.
+- **The upload DTOs never check the MIME allowlist.** `FilesService.validateMimeType`
+  does, so the refusal carries `INVALID_MIME_TYPE`.
 - **Children have `content = null`.** Read `extractedText`; `archivePath` holds
   the path inside the archive, `filename` only the basename.
 - **Recurse through `ZipExpansionManager`, not `processFile`.** `processFile`
@@ -776,6 +783,8 @@ finalize input and the chunk cost. Not confirmed against a live Gemini bill.
   `["antivirus_unexpected_response"]`, NOT `antivirus_scan` (which means infected). The English message is unchanged; the reply
   text never reaches the code. Clients: `antivirus_unavailable` = try again, `antivirus_unexpected_response` = scanner trouble
   (not the user's file), `antivirus_scan` = infected.
-- **Not covered:** PDF scripts (pdf-parse runs pdfjs with `{ data }` only, so `isEvalSupported` keeps pdfjs's default `true`;
-  scripting is never enabled; forcing it off is a later one-line hardening), Office field codes (DDE, INCLUDEPICTURE), embedded
-  OLE or ActiveX binaries, and a ZIP read differently by Office than by every reader here.
+- **A PDF is opened with `PDF_OPEN_SAFE_OPTIONS`** (`common/constants/pdf-parser.constants.ts`: `isEvalSupported: false`,
+  `enableXfa: false`, `useWorkerFetch: false`; no CMap, font or WASM URL). Never `new PDFParse({ data })` alone, and spread
+  the constant into a new object per open: pdf-parse writes into what it is given.
+- **Not covered:** Office field codes (DDE, INCLUDEPICTURE), embedded OLE or ActiveX binaries, and a ZIP read differently by
+  Office than by every reader here.

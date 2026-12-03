@@ -2260,6 +2260,7 @@ export const en: TranslationDictionary = {
         chat: 'Chat',
         files: 'Files',
         antivirus: 'Antivirus scanner (ClamAV)',
+        highlightAntivirus: 'Video upload scanner (ClamAV)',
         webScraperCrawl4ai: 'Web scraper: Crawl4AI',
         webScraperFlaresolverr: 'Web scraper: FlareSolverr',
         webScraperFirecrawl: 'Web scraper: Firecrawl',
@@ -2722,6 +2723,9 @@ export const en: TranslationDictionary = {
     confirmPassword: 'Confirm Password',
     passwordChanged: 'Password changed successfully',
     passwordChangeFailed: 'Failed to change password',
+    currentPasswordRequired: 'Enter your current password.',
+    currentPasswordIncorrect: 'Your current password is incorrect.',
+    newPasswordSameAsCurrent: 'The new password must be different from your current one.',
     passwordRequirements:
       'Password must be at least 8 characters with uppercase, lowercase, and a number',
     preferencesUpdated: 'Preferences updated successfully',
@@ -3732,6 +3736,18 @@ export const en: TranslationDictionary = {
       loadFailed: 'Failed to load runs.',
       emptyTitle: 'No research runs yet',
       emptyDescription: 'Toggle research on in chat to produce evidence.',
+      workflows: {
+        SEARCH_ONLY: 'Search only',
+        SEARCH_THEN_FETCH: 'Search, then read pages',
+        SEARCH_FETCH_EXTRACT: 'Search, read and extract',
+        REPO_CLONE_ANALYZE: 'Repository analysis',
+        SITE_CRAWL: 'Site crawl',
+      },
+      statuses: {
+        RUNNING: 'Running',
+        COMPLETED: 'Completed',
+        FAILED: 'Failed',
+      },
     },
     evidence: {
       title: 'Live research evidence',
@@ -3740,6 +3756,7 @@ export const en: TranslationDictionary = {
       confidence: 'Confidence',
       warnings: 'Warnings',
       requestedModel: 'Requested model',
+      warningGeneric: 'A step of this search failed. The technical details are not shown.',
       toolsUsed: 'Tools',
     },
     results: {
@@ -4065,6 +4082,7 @@ export const en: TranslationDictionary = {
     closeSearch: 'Close search',
     navigation: 'Main navigation',
     notifications: 'Notifications',
+    breadcrumb: 'Breadcrumb',
     languageSelector: 'Select language',
     themeToggle: 'Toggle theme',
     userStatusOnline: 'Online',

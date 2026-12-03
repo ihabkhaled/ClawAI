@@ -167,7 +167,7 @@ Decision and numbers: [ADR-259](../13-adr/adr-259-highlight-upload-is-checked-in
 | Volume    | `highlight-clamav-data` at `/var/lib/clamav`: signatures and the `scratch` folder (emptied at each start)                               |
 | Networks  | `claw-highlight-scan` (internal; the worker is the other member) and `claw-highlight-scan-uplink` (its own freshclam route)             |
 | Health    | the image's `clamdcheck.sh` (PING, PONG on 3310), every 30 s, start period 180 s                                                        |
-| Updates   | `freshclam --daemon` inside it, 12 checks a day; clamd reloads every 10 minutes (`SelfCheck 600`)                                       |
+| Updates   | `freshclam --daemon`, started once clamd answers; 12 checks a day, clamd notified (`SelfCheck 600` backstop)                            |
 | Memory    | about 1 GiB resident after start (measured 962 MiB); limit 3 GiB                                                                        |
 
 What the user sees: the upload shows "Checking the file for safety" while the row is `VALIDATING`. A clean file becomes
@@ -176,6 +176,9 @@ is deleted by the API and the signature is never shown or logged. **A scanner th
 the check is retried 15 s, 45 s and 120 s later (4 tries, 20 minutes at most), then refused with
 `HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE` ("we could not scan the file right now"). The largest upload is 2,147,483,645 bytes
 (what ClamAV can scan); a longer video uses the link path.
+
+The worker logs one line when a check ends, with the upload id only (no file name, no signature):
+`upload check <id>: passed` or `upload check <id>: refused (<HIGHLIGHT_ code>)`. A retry logs nothing there.
 
 ### Deploy order for the scanner
 
@@ -197,6 +200,16 @@ The whole release is ordered by the deployer and listed step by step in "Rollout
    last 200 log lines, no application container recreated, the recorded SHA unchanged. A release that changes only
    `infra/clamav` recreates the scanner once and touches nothing else. Rehearsed in `tools/__tests__/deploy-prod-e2e.sh`
    (scanner-only, worker-only, broad and unhealthy-scanner releases). Check the host first (`free -h`; "Host budget" below).
+
+   **A failed scanner recreate blocks later deployments.** The deployer writes `.deploy/highlight-clamav-apply-pending`
+   before it force-recreates the scanner and removes it once healthy. While the file exists EVERY deployment, an unrelated
+   hotfix included, recreates the scanner first and stops there if it is not healthy; a revert or a redeploy of the recorded
+   SHA recreates it too. Fix the scanner and deploy. **Emergency only**, to ship something else past a scanner that cannot
+   turn healthy, on the server in `/srv/clawai`:
+   `CLAW_DEPLOY_SKIP_SCANNER=1 CLAW_DEPLOY_TRIGGER=manual bash scripts/deploy-prod.sh <sha>`. It logs a `WARNING`, leaves
+   both scanners alone (`clamav` too), keeps the marker so the next normal deployment applies the change, and skips no
+   file-service or application health check. Uploads stay refused while the scanner is unhealthy. If you repair the
+   container by hand instead, delete the marker.
 
    To bring it up by hand (a deployer that cannot run, or a stopped scanner), on the server in `/srv/clawai` with the
    release commit's compose file:
@@ -408,16 +421,51 @@ for a file over a limit WITHOUT scanning it (measured). ClamAV detects the EICAR
 | `no verdict (TIMEOUT)`                         | a very slow disk or CPU starvation (a 2 GiB file may take minutes)                 | `docker stats`; the whole-scan limit is 10 minutes, then it is retried                                                            |
 | the scanner restarts again and again           | killed for memory (`OOMKilled true`), or a config line it refuses (a CR in a file) | `docker inspect --format '{{.State.OOMKilled}}'`; the log names the option; keep the files LF                                     |
 | signatures are old                             | freshclam cannot reach `database.clamav.net` (its uplink network, DNS, a firewall) | `docker logs claw-highlight-clamav \| grep -i fresh`; the uplink network has the internet route                                   |
-| `daily.c*` older than a day                    | the same; nothing alerts on it (see below)                                         | `docker exec claw-highlight-clamav find /var/lib/clamav -maxdepth 1 -name 'daily.c*' -mtime -1 -print`: prints nothing when stale |
+| `daily.c*` older than a day                    | the same; the status page reads Degraded after 2 days                              | `docker exec claw-highlight-clamav find /var/lib/clamav -maxdepth 1 -name 'daily.c*' -mtime -1 -print`: prints nothing when stale |
 
-**Known gap: no alert for a scanner that is down or whose signatures are stale.** The status page and `claw_service_up` know
-only file-service's `clamav`; the Highlight scanner sits on an isolated network no exporter reaches, and `prometheus.yml`
-has no alert rules. What exists: the check above, the deployer's **warning** after a release that carries the scanner or the
-worker (`warn_stale_scanner_signatures`: no `daily.c*` updated in two days; it never fails a release), and a refusing
-platform (a scanner that cannot answer never lets a file through, so the failure is visible to users as "we could not scan
-the file right now"). **Trigger to fix it:** the first time that message reaches a user while the scanner is down, or the
-first stale-signature warning in a deploy log; then add a status component for the Highlight scanner (health-service plus the
-frontend status enum) and a Prometheus rule on its health. That needs a code decision outside the runbook.
+### Scanner health on the status page (2026-12-03, ADR-259 amendment)
+
+The scanner is still reachable only by the worker. Once a minute the worker asks clamd `zVERSION` and upserts **one row**,
+`highlight_scanner_health` (migration `20261203140000_highlight_scanner_health`). `live-service`'s `/health` reads that row
+and answers `services.highlightClamav`, `services.highlightClamavSignatures` and `scannerSignatureAgeSeconds`;
+health-service lifts the two into rows of their own. No new network, port, route or secret.
+
+One failed or slow probe changes nothing: the worker writes "unreachable" only after two in a row. A heartbeat is stale
+when it is over 5 minutes old, or more than 1 minute ahead of live-service's clock.
+
+| What happened                                                        | Status page, "Video upload scanner (ClamAV)" | `claw_service_up`                                     |
+| -------------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------- |
+| clamd answers, signatures at most 2 days old                         | Operational                                  | `highlight-clamav` 1, `highlight-clamav-signatures` 1 |
+| clamd answers, signatures older than 2 days or of unknown age        | **Degraded**                                 | `highlight-clamav` 1, `highlight-clamav-signatures` 0 |
+| 2 probes in a row unanswered, or a stale heartbeat (production)      | **Down**                                     | both 0                                                |
+| no row yet, live-service down, or an older live-service              | Unknown                                      | no series                                             |
+| development without the `highlight-scan` profile, or the skip switch | Disabled                                     | no series                                             |
+
+Check it, on the host:
+
+```bash
+docker exec -e NODE_EXTRA_CA_CERTS=/certs/rootCA.pem claw-live-service node -e "require('https').get('https://live-service:4022/api/v1/health',r=>r.pipe(process.stdout))"
+docker logs claw-highlight-worker 2>&1 | grep 'upload scanner:' | tail -5     # one line per change: condition and age in hours
+docker exec claw-pg-live psql -U claw -d claw_live -c 'select * from highlight_scanner_health'
+```
+
+- **Down but `docker ps` says the scanner is healthy:** the worker is not writing. Check `claw-highlight-worker` is up,
+  then its log for `the scanner health row could not be written` (the role grant is written by live-service at boot:
+  restart `live-service` before the worker).
+- **Degraded right after a first start:** clamd reports the database it has **loaded**. A new volume starts with the image's
+  own signatures until freshclam has downloaded and clamd has been told to reload (`NotifyClamd` in `freshclam.conf`;
+  `SelfCheck 600` is the backstop). Still Degraded after that: `docker restart claw-highlight-clamav` loads the files on
+  disk.
+- **Deploy:** the migration and the grant are written by `live-service` at boot, before the worker starts. `health-service`
+  may go before or after: an older live-service has no key, so the component reads Unknown.
+- **Limit:** the row is the worker's word. A taken-over worker could write "healthy"; it is already the checker of every
+  upload ("What a taken-over worker can still do"). The CHECK constraint keeps it to one row.
+
+**Alerting: there is no alert rule mechanism in this stack** (`prometheus.yml` has no `rule_files`, there is no
+Alertmanager, `infra/grafana/provisioning/alerting/` is empty). The signal is the status page, its incident list, the
+aggregate health (`degraded`) and the worker's WARN line. The deployer also warns after a release that carries the scanner
+or the worker (`warn_stale_scanner_signatures`; it never fails a release). When alerting is added, the rule is
+`min_over_time(claw_service_up{service=~"highlight-clamav.*"}[10m]) == 0`.
 
 ### The private copy of an upload (attack review, 2026-12-03)
 
@@ -441,7 +489,9 @@ sniffs, scans and probes that copy, because the API container can rewrite the or
   A recording that keeps ending "no verdict" is file-service busy (`503 SCAN_BUSY`, `Retry-After: 15`) or its ClamAV down: it is
   sent again every 15 s and the run ends after 10 minutes of that. **Deploy order: file-service before live-service**
   (`deploy-prod.sh` `ensure_file_service_first` already does it); an older file-service has no such route and every recording
-  would end as no verdict. A big TS, FLV or old-QuickTime recording is refused by file-service's class check.
+  would end as no verdict. file-service's class check follows Live's own sniff (TS, FLV, AC-3, MP4 and
+  QuickTime with or without `ftyp`); one that is still refused with `magic_bytes` has an `ftyp` brand or a header
+  file-service does not know (ADR-262 addendum).
 - **Leftover copies:** a new claim removes the earlier claims' copies of the same upload; the loop purges copies older than
   3 hours every 10 minutes.
 - **Known risk, not fixed:** about 50 accounts that each start a sparse 2 GiB upload can reserve the 100 GiB
@@ -678,3 +728,15 @@ claw-highlight-uplink`. No database was changed, so there is nothing to restore 
   log ([nginx-reference](../08-runtime-devops/nginx-reference.md)).
 - Child processes (ffmpeg, yt-dlp) get only `childEnvironment()` (live-service CLAUDE.md).
 - Open gaps: see "What is still open" above.
+
+### Signature updates reach the running scanner
+
+`infra/clamav/freshclam.conf` sets `NotifyClamd /etc/claw-clamav/clamd.conf`, and `infra/clamav/entrypoint.sh` starts
+`clamd` first, waits until `clamdcheck.sh` answers, and only then starts `freshclam`. **Both are needed.** `NotifyClamd`
+alone is not enough: with `freshclam` started first, its first update landed while `clamd` was still loading, the notify
+failed with `Can't connect to clamd on 0.0.0.0:3310: Connection refused`, and `clamd` stayed on the old database with the
+new one on disk (measured 2026-12-03 on the pinned image, fresh volume: loaded 28197, disk 28200, more than two minutes
+later). With the order fixed the log says `Clamd successfully notified about the update` and the reload takes about 11 s.
+The wait gives up after 330 s (`CLAMD_WAIT_SECONDS`: the 180 s start period plus five retries), and at once when `clamd`
+exits; either way the container exits and the restart policy starts it again. Check:
+`docker logs claw-highlight-clamav | grep -E 'notified|NotifyClamd|correctly reloaded'`.

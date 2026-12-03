@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ALLOWED_MIME_TYPES, MAX_FILE_SIZE } from '../types/files.types';
+import { MAX_FILE_SIZE } from '../types/files.types';
 import {
   CHUNKED_UPLOAD_ID_PATTERN,
   CHUNKED_UPLOAD_MAX_CHUNK_BYTES,
@@ -11,13 +11,11 @@ export const initChunkedUploadSchema = z.object({
     .string()
     .min(1, 'Filename is required')
     .max(255, 'Filename must be at most 255 characters'),
+  // The accepted types are FilesService's rule (INVALID_MIME_TYPE), as in upload-file.dto.ts.
   mimeType: z
     .string()
     .min(1, 'MIME type is required')
-    .max(100, 'MIME type must be at most 100 characters')
-    .refine((val) => (ALLOWED_MIME_TYPES as readonly string[]).includes(val), {
-      message: `MIME type must be one of: ${ALLOWED_MIME_TYPES.join(', ')}`,
-    }),
+    .max(100, 'MIME type must be at most 100 characters'),
   sizeBytes: z
     .number()
     .int()

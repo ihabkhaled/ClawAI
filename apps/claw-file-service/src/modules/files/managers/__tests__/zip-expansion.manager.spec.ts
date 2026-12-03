@@ -324,6 +324,69 @@ describe('ZipExpansionManager', () => {
     });
   });
 
+  // Production 2026-12-03: the staging tmpfs was root-owned, mkdir threw EACCES and the row stayed
+  // PROCESSING for good.
+  describe('the staging directory cannot be created', () => {
+    beforeEach(() => {
+      // A file where the staging root should be: mkdir fails for real, on every platform.
+      const blocked = path.join(dirs.staging, 'blocked');
+      fs.writeFileSync(blocked, 'x');
+      dirs.staging = blocked;
+    });
+
+    afterEach(() => {
+      dirs.staging = path.dirname(dirs.staging);
+    });
+
+    it('marks the parent FAILED, publishes the failure and never extracts', async () => {
+      await expect(manager.expandArchive(buildFile())).resolves.toBeUndefined();
+
+      expect(savedResultFor('parent-file-id')).toMatchObject({
+        status: FileIngestionStatus.FAILED,
+        extractedText: null,
+      });
+      expect(String(savedResultFor('parent-file-id')?.['extractionError'])).toContain(
+        'ZIP_EXPANSION_FAILED',
+      );
+      expect(rabbitMQ.publish).toHaveBeenCalledWith(EventPattern.FILE_FAILED, expect.anything());
+      expect(mockedExtract).not.toHaveBeenCalled();
+    });
+
+    it('keeps the server path out of the stored reason', async () => {
+      await manager.expandArchive(buildFile());
+
+      const reason = String(savedResultFor('parent-file-id')?.['extractionError']);
+      expect(reason).not.toContain('blocked');
+      expect(reason).not.toContain('mkdir');
+    });
+
+    it('does not spend a password attempt on a password that was never tried', async () => {
+      await manager.expandArchive(buildFile(), undefined, 'not-tried', 1);
+
+      expect(filesRepo.recordExtractionMetadata).not.toHaveBeenCalled();
+    });
+
+    // ArchiveEntriesService.submitPassword only accepts a row whose reason starts ARCHIVE_ENCRYPTED:
+    // overwriting it made the user upload the archive again.
+    it('keeps the encrypted reason and manifest, so the password can be submitted again', async () => {
+      const encrypted = 'ARCHIVE_ENCRYPTED: all 2 files are password-protected';
+
+      await manager.expandArchive(
+        buildFile({ extractionError: encrypted, extractedText: 'the manifest' }),
+        undefined,
+        'not-tried',
+        1,
+      );
+
+      expect(savedResultFor('parent-file-id')).toEqual({
+        status: FileIngestionStatus.FAILED,
+        extractionError: encrypted,
+        extractedText: 'the manifest',
+      });
+      expect(rabbitMQ.publish).toHaveBeenCalledWith(EventPattern.FILE_FAILED, expect.anything());
+    });
+  });
+
   describe('partial success', () => {
     it('reports an entry that fails the security checks as skipped-unsafe', async () => {
       mockedExtract.mockImplementation(

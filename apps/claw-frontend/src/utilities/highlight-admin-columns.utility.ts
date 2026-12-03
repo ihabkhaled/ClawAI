@@ -6,7 +6,11 @@ import { HIGHLIGHT_CANCELLABLE_JOB_STATUSES } from '@/constants/highlight.consta
 import { HighlightEnumSection } from '@/enums/highlight.enum';
 import type { DataTableColumn, TranslateFunction } from '@/types';
 import { formatMicroUsd } from '@/utilities/credit.utility';
-import { formatHighlightDate, highlightEnumKey } from '@/utilities/highlight-format.utility';
+import {
+  formatHighlightDate,
+  highlightEnumKey,
+  highlightPlatformName,
+} from '@/utilities/highlight-format.utility';
 
 export function adminHighlightJobColumns(
   t: TranslateFunction,
@@ -28,7 +32,7 @@ export function adminHighlightJobColumns(
     {
       key: 'platform',
       header: t('highlights.admin.columnPlatform'),
-      render: (job) => job.platform,
+      render: (job) => highlightPlatformName(job.platform, t),
     },
     {
       key: 'progress',

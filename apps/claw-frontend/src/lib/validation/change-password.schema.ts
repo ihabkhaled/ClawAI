@@ -1,19 +1,23 @@
 import { z } from 'zod';
 
+// Every message is an i18n KEY, rendered through t() by ChangePasswordCard.
 export const changePasswordSchema = z
   .object({
-    currentPassword: z.string().min(1, 'Current password is required').max(128),
+    currentPassword: z
+      .string()
+      .min(1, 'settings.currentPasswordRequired')
+      .max(128, 'auth.signup.passwordTooLong'),
     newPassword: z
       .string()
-      .min(8, 'Password must be at least 8 characters')
-      .max(128, 'Password must be at most 128 characters')
-      .regex(/[A-Z]/, 'Password must contain an uppercase letter')
-      .regex(/[a-z]/, 'Password must contain a lowercase letter')
-      .regex(/\d/, 'Password must contain a number'),
-    confirmPassword: z.string().min(1, 'Please confirm your new password'),
+      .min(8, 'auth.signup.passwordTooShort')
+      .max(128, 'auth.signup.passwordTooLong')
+      .regex(/[A-Z]/, 'auth.signup.passwordNeedsUppercase')
+      .regex(/[a-z]/, 'auth.signup.passwordNeedsLowercase')
+      .regex(/\d/, 'auth.signup.passwordNeedsNumber'),
+    confirmPassword: z.string().min(1, 'auth.signup.confirmPasswordRequired'),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
-    message: 'Passwords do not match',
+    message: 'auth.signup.passwordsDoNotMatch',
     path: ['confirmPassword'],
   });
 

@@ -2302,6 +2302,7 @@ export const ru: TranslationDictionary = {
         chat: 'Чат',
         files: 'Файлы',
         antivirus: 'Антивирусный сканер (ClamAV)',
+        highlightAntivirus: 'Антивирус для загружаемых видео (ClamAV)',
         webScraperCrawl4ai: 'Веб-скрейпер: Crawl4AI',
         webScraperFlaresolverr: 'Веб-скрейпер: FlareSolverr',
         webScraperFirecrawl: 'Веб-скрейпер: Firecrawl',
@@ -2771,6 +2772,9 @@ export const ru: TranslationDictionary = {
     confirmPassword: 'Подтвердите пароль',
     passwordChanged: 'Пароль успешно изменён',
     passwordChangeFailed: 'Не удалось изменить пароль',
+    currentPasswordRequired: 'Введите текущий пароль.',
+    currentPasswordIncorrect: 'Текущий пароль указан неверно.',
+    newPasswordSameAsCurrent: 'Новый пароль должен отличаться от текущего.',
     passwordRequirements:
       'Пароль должен содержать не менее 8 символов, включая заглавные, строчные буквы и цифру',
     preferencesUpdated: 'Предпочтения успешно обновлены',
@@ -3807,6 +3811,18 @@ export const ru: TranslationDictionary = {
       loadFailed: 'Не удалось загрузить запуски.',
       emptyTitle: 'Запусков исследований пока нет',
       emptyDescription: 'Включите исследование в чате, чтобы получить доказательства.',
+      workflows: {
+        SEARCH_ONLY: 'Только поиск',
+        SEARCH_THEN_FETCH: 'Поиск и чтение страниц',
+        SEARCH_FETCH_EXTRACT: 'Поиск, чтение и извлечение',
+        REPO_CLONE_ANALYZE: 'Анализ репозитория',
+        SITE_CRAWL: 'Обход сайта',
+      },
+      statuses: {
+        RUNNING: 'Выполняется',
+        COMPLETED: 'Завершено',
+        FAILED: 'Ошибка',
+      },
     },
     evidence: {
       title: 'Живые доказательства исследования',
@@ -3815,6 +3831,8 @@ export const ru: TranslationDictionary = {
       confidence: 'Уверенность',
       warnings: 'Предупреждения',
       requestedModel: 'Запрошенная модель',
+      warningGeneric:
+        'Один из шагов этого поиска не выполнен. Технические подробности не показываются.',
       toolsUsed: 'Инструменты',
     },
     results: {
@@ -4144,6 +4162,7 @@ export const ru: TranslationDictionary = {
     closeSearch: 'Закрыть поиск',
     navigation: 'Основная навигация',
     notifications: 'Уведомления',
+    breadcrumb: 'Навигационная цепочка',
     languageSelector: 'Выбрать язык',
     themeToggle: 'Переключить тему',
     userStatusOnline: 'В сети',

@@ -374,17 +374,22 @@ Future phases add: `/research/fetch`, `/research/evidence`, `/research/workflows
   health-service `DEPENDENCY_PROBES` + `COMPONENT_MEMBERS` + the frontend
   `StatusComponent` + 13 locales.
 
-## A failed fetch says WHY, never "Business Exception" (2026-09-30)
+## A warning is a fixed, host-free sentence, never raw error text (2026-12-03)
 
-`BusinessException` extends `HttpException`, whose `.message` is the generic string
-"Business Exception". Crawl and fetch warnings built from `error.message` told the user
-"Could not crawl <url>: Business Exception" when the site had simply answered 404, and
-the answering model then said only "no fetched evidence". Every warning/trace built from
-a caught fetch error uses `describeFetchFailure(error)`
-(`common/utilities/describe-fetch-failure.utility.ts`): `details.message`, else the error
-code. The strategy attempt record carries `httpStatus`, so "No fetch strategy could serve
-/x" ends with `direct=NOT_FOUND HTTP 404`. Do not read `.message` off a caught
-`BusinessException` for user-visible text (rule 41: every failed web step is SAID).
+Warnings, run and job `errorMessage`s and trace details are stored, returned to users and printed by chat outside the
+untrusted fence. Production showed a Prisma error and a JavaScript `TypeError` there.
+
+- Anything stored or returned uses `describeFetchFailure(error)` (`common/utilities/describe-fetch-failure.utility.ts`):
+  one of the sentences in `common/constants/failure-sentence.constants.ts` ("The server answered HTTP 404.", "It could
+  not be reached.", "It did not answer in time.", ..., else "It could not be processed."), or the error code of a
+  `BusinessException` that carries no reason. Only `PLAN_FEATURE_DISABLED` and `SEARCH_FAILED` reasons pass through,
+  because this service writes them from fixed text. Never add a code there whose reason can hold outside text.
+- LOGS use `describeErrorForLog(error)` (the raw reason). Never put its result into a warning, row or response.
+- A provider failure warning is `Provider <name> failed: <sentence>`. Never read `.message` off a caught error for a
+  user (rule 41: every failed web step is still SAID, with its HTTP status).
+- Not covered: a search provider's health-check `errorMessage` / `validationError` (admin screen only).
+- **Firecrawl `/v2/search` answers `data: { web: [...] }`**, not a list (`firecrawlRows`). An adapter must check the
+  shape of a provider's answer before it maps over it.
 
 - **Embedded-data scans are linear and capped** (security review 2026-11-23): script blocks and React Router stream chunks are found with `indexOf`, never a lazy regex over the raw page; input is capped at 5,000,000 chars and 500 script blocks (`embedded-content.constants.ts`).
 
@@ -415,12 +420,14 @@ before it crashed.
   `html-scan.utility.spec.ts` proves the scans match reference patterns (end tags with spaces and
   attributes included) on random pages.
 
-## A fetched page never carries a NUL into the database (2026-12-03)
+## No write carries a NUL into the database (2026-12-03)
 
-PostgreSQL text cannot hold a NUL character (0x00). A fetched PDF or page can put one in its extracted text, and the cache
-and job writes then failed with a database error (seen in the 2026-12-01 research QA). `FetchService.persist` writes the
-title and content through `withoutNul` (`modules/fetch/utilities/without-nul.utility.ts`, linear, same string back when
-clean). A new write of fetched text into a text column does the same; `fetch.service.nul-text.spec.ts` pins it.
+PostgreSQL text and jsonb cannot hold a NUL character (0x00). A fetched PDF or page, a provider snippet, a decoded `&#0;`
+or a user's own request can carry one, and the write then fails. Every repository that stores such text cleans its
+write argument with `withoutNulDeep` / `withoutNul` (`common/utilities/without-nul.utility.ts`, linear, same value back
+when clean): page cache, fetch job, search run, research run, source, claim, runtime-crawl run and page, deep-research
+job and source, media transcript. A new repository write of outside text does the same and gets a row in
+`modules/research/repositories/__tests__/nul-safe-writes.spec.ts`.
 
 ## Country-targeted Google searches (2026-11-29)
 
@@ -596,6 +603,9 @@ waits on another service, because chat-service drops the whole run at 60 s. SITE
 - `GET /research/runs` (admin runs page) returns each evidence snippet cut to
   `RESEARCH_RUN_LIST_SNIPPET_MAX_CHARS` (600, ellipsis included) with `snippetTruncated: true` on a cut item
   (`toRunListView`, called by `ResearchService.listRunsForList`). A copy: the stored row is untouched.
+- The list also leaves out `bundle.items[].structured` (`RESEARCH_RUN_LIST_OMITTED_ITEM_KEYS`; no flag). Add a key
+  there only after checking that no reader of the list uses it.
 - `GET /research/runs/:id`, `POST /research/runs` and every `internal/research/runs` caller (chat, threads, live)
-  still get the whole snippet. A new reader of the LIST must not need the full text; send it to the detail route.
+  still get the whole snippet and `structured`. A new reader of the LIST must not need the full text or
+  `structured`; send it to the detail route.
 - Budget (`research-run-list-view.utility.spec.ts`): 30 runs x 40 items, 7.69 MB before, 1.24 MB after, under 1.5 MB.

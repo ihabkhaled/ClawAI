@@ -24,7 +24,10 @@ import { DomainPolicyOutcome } from '../../fetch/enums/domain-policy-outcome.enu
 import { evaluateDomainPolicy } from '../../fetch/utilities/domain-policy.utility';
 import { toInputJson } from '../../../common/utilities/prisma-json.utility';
 import { ResearchUsageService } from '../../../common/services/research-usage.service';
-import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
+import {
+  describeErrorForLog,
+  describeFetchFailure,
+} from '../../../common/utilities/describe-fetch-failure.utility';
 import { isAllowanceRefusal } from '../../../common/utilities/research-allowance.utility';
 import { ResearchUsageLease } from '../../../common/utilities/research-usage-lease.utility';
 import { SearchAdapterFactory } from '../adapters/search-adapter.factory';
@@ -578,11 +581,14 @@ export class SearchExecutionService {
     });
     this.observe(run, outcome);
     // A timeout reads the same whoever raised it (our bound or the adapter's own signal): fixed text.
-    const message = error instanceof Error ? error.message : 'Unknown error';
+    // The raw text stays in the log; the warning is stored and shown, so it is a fixed sentence.
+    this.logger.warn(
+      `search.provider_error provider=${provider.name} ${describeErrorForLog(error)}`,
+    );
     warnings.push(
       classified.status === SearchProviderRunStatus.TIMEOUT
         ? `Provider ${provider.name} did not answer in time and was left out of this search.`
-        : `Provider ${provider.name} failed: ${message}`,
+        : `Provider ${provider.name} failed: ${describeFetchFailure(error)}`,
     );
     return {
       provider,
@@ -865,7 +871,7 @@ export class SearchExecutionService {
   /** Terminal-state write on an error path: must never throw over the original error. */
   private async failRunQuietly(run: SearchRun, error: unknown): Promise<void> {
     try {
-      await this.failRun(run, error instanceof Error ? error.message : 'Unknown error');
+      await this.failRun(run, describeFetchFailure(error));
     } catch (failure) {
       this.logger.error(
         `Could not mark search run ${run.id} FAILED: ${failure instanceof Error ? failure.message : 'unknown'}`,
