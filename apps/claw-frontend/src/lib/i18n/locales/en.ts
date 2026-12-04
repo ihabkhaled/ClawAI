@@ -1373,6 +1373,7 @@ export const en: TranslationDictionary = {
       dropToAttach: 'Drop files to attach',
       voiceNote: 'Voice note',
       videoNote: 'Video note',
+      video: 'Video',
       stillUploadingRefusal: 'Wait for the attachment to finish uploading before sending.',
       tooMany: 'You can attach up to {max} files per message.',
       remove: 'Remove {name}',

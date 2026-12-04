@@ -4,6 +4,7 @@ import type { ResearchEvidenceBundle } from './research.types';
 import type { ResearchTranscript } from './research-transcript.types';
 import type { MessageQuote } from './message-quote.types';
 import type { PluginRef } from './plugin-tools.types';
+import type { StoredMediaLink } from './media-link-turn.types';
 
 /**
  * Shape of the ChatMessage.metadata JSON field for USER-role messages.
@@ -36,6 +37,8 @@ export type UserMessageMetadata = {
   // sources". Distinct from `research.bundle` (full EvidenceBundle) — the
   // transcript is the flat source list with per-run latency + warnings.
   researchTranscript?: ResearchTranscript;
+  /** Platform links of this turn, already read (ADR-271). Present (maybe empty) once link work ran. */
+  mediaLinks?: StoredMediaLink[];
 };
 /** The latest user turn's text and attached file ids (image edit-intent check). */
 export type AttachmentTurn = {

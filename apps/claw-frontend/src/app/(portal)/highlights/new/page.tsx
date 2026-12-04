@@ -10,6 +10,7 @@ import { HighlightModelsStep } from '@/components/highlights/highlight-models-st
 import { HighlightNarratedNote } from '@/components/highlights/highlight-narrated-note';
 import { HighlightOutputStep } from '@/components/highlights/highlight-output-step';
 import { HighlightPublishStep } from '@/components/highlights/highlight-publish-step';
+import { HighlightRetryNotice } from '@/components/highlights/highlight-retry-notice';
 import { HighlightSourceStep } from '@/components/highlights/highlight-source-step';
 import { Button } from '@/components/ui/button';
 import { HIGHLIGHT_WIZARD_STEPS } from '@/constants/highlight-wizard.constants';
@@ -48,6 +49,7 @@ export default function NewHighlightPage(): React.ReactElement {
       {step === HighlightWizardStep.PUBLISH ? null : <HighlightNarratedNote t={t} />}
       {access.canCreate && config?.featureAvailable === true && config.planAllowed ? (
         <>
+          <HighlightRetryNotice retry={wizard.retry} t={t} />
           <ol aria-label={t('highlights.wizard.stepsLabel')} className="flex flex-wrap gap-2">
             {HIGHLIGHT_WIZARD_STEPS.map((item, index) => (
               <li

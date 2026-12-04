@@ -1333,6 +1333,7 @@ export const hi: TranslationDictionary = {
       dropToAttach: 'संलग्न करने के लिए फ़ाइलें छोड़ें',
       voiceNote: 'वॉइस नोट',
       videoNote: 'वीडियो नोट',
+      video: 'वीडियो',
       stillUploadingRefusal: 'भेजने से पहले अटैचमेंट के अपलोड पूरा होने का इंतज़ार करें।',
       tooMany: 'आप एक संदेश में अधिकतम {max} फ़ाइलें संलग्न कर सकते हैं।',
       remove: '{name} हटाएँ',

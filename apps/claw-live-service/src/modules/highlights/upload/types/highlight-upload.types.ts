@@ -27,8 +27,11 @@ export type HighlightUploadLimits = {
 export type HighlightUploadJob = {
   /** True once the job reached a terminal status. */
   isEnded: boolean;
-  /** True once the worker copied the file into the job's work folder. */
-  hasSourceAsset: boolean;
+  /** True while the user's delete of the job is being carried out. */
+  isDeleting: boolean;
+  /** True for a job that did not succeed: its file is kept for a retry (ADR-270). */
+  isRetryable: boolean;
+  finishedAt: Date | null;
 };
 
 /** `null` = the check passed. */

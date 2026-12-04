@@ -1415,6 +1415,7 @@ export const es: TranslationDictionary = {
       dropToAttach: 'Suelta archivos para adjuntar',
       voiceNote: 'Nota de voz',
       videoNote: 'Nota de vídeo',
+      video: 'Vídeo',
       stillUploadingRefusal: 'Espera a que el archivo adjunto termine de subirse antes de enviar.',
       tooMany: 'Puedes adjuntar hasta {max} archivos por mensaje.',
       remove: 'Quitar {name}',

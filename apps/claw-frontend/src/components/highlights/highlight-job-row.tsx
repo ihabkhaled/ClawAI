@@ -2,6 +2,7 @@ import { HighlightSourceKind } from '@claw/shared-types';
 import { Trash2 } from 'lucide-react';
 import Link from 'next/link';
 
+import { HighlightRetryButton } from '@/components/highlights/highlight-retry-button';
 import { RelativeTime } from '@/components/shared/relative-time';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -27,6 +28,7 @@ export function HighlightJobRow({
   job,
   t,
   locale,
+  canRetry,
   onDelete,
 }: HighlightJobRowProps): React.ReactElement {
   const title = job.title ?? t('highlights.list.untitled');
@@ -84,7 +86,10 @@ export function HighlightJobRow({
           ) : null}
         </div>
       </div>
-      <div className="flex shrink-0 gap-2">
+      <div className="flex shrink-0 flex-wrap gap-2">
+        {canRetry && job.retryable ? (
+          <HighlightRetryButton jobId={job.id} title={title} t={t} />
+        ) : null}
         <Button asChild size="sm" className="touch:min-h-11">
           <Link href={ROUTES.HIGHLIGHT_JOB(job.id)}>{t('highlights.list.open')}</Link>
         </Button>

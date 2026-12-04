@@ -71,3 +71,5 @@ export const HIGHLIGHT_UPLOAD_FILE_MODE = 0o640;
 
 /** `O_NOFOLLOW` where the system has it: a link planted in an upload folder is refused, never opened. */
 export const HIGHLIGHT_UPLOAD_NO_LINKS = constants.O_NOFOLLOW ?? 0;
+
+export const HIGHLIGHT_UPLOAD_HOUR_MS = 3_600_000;

@@ -56,6 +56,7 @@ export function toJobRuntime(row: HighlightJobRow): HighlightJobRuntime {
     clipMaxMs: row.clipMaxMs,
     categories: row.categories.map((category) => asEnum(HighlightCategory, category)),
     userNote: row.userNote,
+    styleInstructions: row.styleInstructions,
     publish: {
       ...toPublishDeclarations(row.publishDefaults),
       visibility: asEnum(HighlightVisibility, row.visibility),

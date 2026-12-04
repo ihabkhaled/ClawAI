@@ -483,7 +483,7 @@ describe('what auto-upload may send without a person looking', () => {
   });
 });
 
-describe('an automatic upload is always private', () => {
+describe('the visibility of an automatic upload (ADR-270)', () => {
   beforeEach(() => {
     Object.assign(world.db.highlightJob.get(jobId), {
       autoUpload: true,
@@ -492,44 +492,60 @@ describe('an automatic upload is always private', () => {
   });
 
   it.each(['PUBLIC', 'UNLISTED', 'PRIVATE'])(
-    'is queued as private when the job asked for %s',
+    'is queued and sent as the %s the job asked for',
     async (visibility) => {
       world.db.highlightJob.get(jobId)['visibility'] = visibility;
 
       await world.port.enqueueForJob(jobId);
-
       expect(publications().map((row) => row['visibility'])).toEqual([
-        'PRIVATE',
-        'PRIVATE',
-        'PRIVATE',
+        visibility,
+        visibility,
+        visibility,
       ]);
+      await world.tick();
+
+      const sent = world.google.sessions.map(
+        (session) =>
+          (session.metadata as { status: { privacyStatus: string } }).status.privacyStatus,
+      );
+      expect(sent.length).toBeGreaterThan(0);
+      expect(new Set(sent)).toEqual(new Set([visibility.toLowerCase()]));
     },
   );
 
-  it('is sent to YouTube as private even if its row says otherwise', async () => {
+  it.each([null, 'EVERYONE'])('is private when the job holds %s', async (visibility) => {
+    world.db.highlightJob.get(jobId)['visibility'] = visibility;
+
     await world.port.enqueueForJob(jobId);
-    for (const row of publications()) row['visibility'] = 'PUBLIC';
 
-    await world.tick();
-
-    const sent = world.google.sessions.map(
-      (session) => (session.metadata as { status: { privacyStatus: string } }).status.privacyStatus,
-    );
-    expect(sent.length).toBeGreaterThan(0);
-    expect(new Set(sent)).toEqual(new Set(['private']));
+    expect(new Set(publications().map((row) => row['visibility']))).toEqual(new Set(['PRIVATE']));
   });
 
-  it('cannot have its visibility changed here', async () => {
+  it('keeps the safety filters whatever the visibility', async () => {
+    world.db.highlightJob.get(jobId)['visibility'] = 'PUBLIC';
+    const flagged = world.seedJob(ALICE, {
+      id: 'job-flagged',
+      clips: 1,
+      job: { autoUpload: true, youtubeAccountId: ACCOUNT, visibility: 'PUBLIC' },
+    });
+    Object.assign(world.db.highlightClip.get(flagged.clipIds[0] ?? ''), {
+      explanation: { broken: true },
+    });
+
+    await expect(world.port.enqueueForJob(flagged.jobId)).resolves.toBe(0);
+  });
+
+  it('can be changed afterwards like any upload', async () => {
     await world.port.enqueueForJob(jobId);
     const id = String(publications()[0]?.['id']);
 
     const answer = await world.call('POST', `/highlights/publications/${id}/visibility`, {
       user: ALICE,
-      body: { visibility: 'PUBLIC' },
+      body: { visibility: 'UNLISTED' },
     });
 
-    expect(answer.status).toBe(409);
-    expect(publications()[0]?.['visibility']).toBe('PRIVATE');
+    expect(answer.status).toBeLessThan(300);
+    expect(publications()[0]?.['visibility']).toBe('UNLISTED');
   });
 
   it('says on the wire which uploads are automatic', async () => {

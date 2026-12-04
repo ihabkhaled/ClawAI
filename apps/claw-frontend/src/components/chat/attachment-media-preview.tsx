@@ -4,9 +4,10 @@ import { Button } from '@/components/ui/button';
 import { AttachmentPreviewKind } from '@/enums/attachment-preview-kind.enum';
 import { useAttachmentMediaPreview } from '@/hooks/chat/use-attachment-media-preview';
 import type { AttachmentMediaPreviewProps } from '@/types/attachment-preview.types';
+import { getVideoLabelKey } from '@/utilities/media-recording.utility';
 
 /**
- * A voice/video note under a sent message. Nothing downloads until Play is
+ * Audio or video under a sent message. Nothing downloads until Play is
  * pressed — then the same authenticated bytes feed a native <audio>/<video>
  * element, which is "playable" without a waveform library.
  */
@@ -20,9 +21,7 @@ export function AttachmentMediaPreview({
   const { t, blobUrl, isLoading, error, play, download, posterSrc, durationLabel, posterAlt } =
     useAttachmentMediaPreview(fileId, filename, mimeType, media);
   const kindLabel = t(
-    kind === AttachmentPreviewKind.Audio
-      ? 'chat.attachment.voiceNote'
-      : 'chat.attachment.videoNote',
+    kind === AttachmentPreviewKind.Audio ? 'chat.attachment.voiceNote' : getVideoLabelKey(filename),
   );
 
   // A recorded voice/video note has no caption track of its own — the

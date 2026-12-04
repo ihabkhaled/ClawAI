@@ -23,6 +23,8 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
       'Gere e edite imagens dentro da conversa, com vários provedores de imagem e fallback automático entre eles.',
     [FeatureCapability.CHAT_MODELS_MAKE_MEDIA]:
       'Peça uma imagem, um vídeo ou um clipe de voz a qualquer modelo de chat com ferramentas: ele chama uma ferramenta, o ClawAI cria a mídia e o mesmo modelo escreve a resposta.',
+    [FeatureCapability.LINKS_IN_CHAT]:
+      'Cole o link de um vídeo, publicação ou imagem pública: o ClawAI lê o título, a descrição e as legendas e só assiste ao vídeo quando a sua pergunta precisa.',
     [FeatureCapability.RELIABILITY]:
       'Fallback automático para outro modelo, um disjuntor compartilhado para provedores que ficam sem crédito e streams que sobrevivem a uma reconexão.',
     [FeatureCapability.PAY_AS_YOU_GO_CREDIT]:
@@ -309,7 +311,7 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'captions-and-further-links',
           heading: 'Legendas e links para outros sites',
           paragraphs: [
-            'Na pesquisa mais profunda do chat, quando uma página lida publica o próprio arquivo de legendas, a ClawAI pode lê-lo, no máximo dois arquivos por execução, com o momento da gravação ao lado das linhas. Ela só usa arquivos oferecidos pela própria página e nunca pede legendas ao YouTube. A pesquisa não converte em texto o áudio de mídias da web.',
+            'Na pesquisa aprofundada do chat, quando uma página lida publica o próprio arquivo de legendas, o ClawAI pode lê-lo, no máximo dois arquivos por execução, com o momento da gravação ao lado das linhas. O leitor de páginas da pesquisa usa apenas arquivos que a própria página oferece e não converte áudio em texto. Links de vídeos e publicações em plataformas conhecidas pelo ClawAI, incluindo vídeos encontrados pela busca do chat, são tratados à parte, como explica a página sobre links no chat.',
             'A pesquisa mais profunda também usa parte do seu orçamento de páginas para seguir links relevantes das páginas lidas para outros sites, uma página por site, sem aumentar esse orçamento. São recusados links para redes sociais, vídeo, compras e fóruns, para arquivos, com tokens de login ou de sessão, ou que executam uma ação, como sair da conta ou cancelar uma inscrição. O robots.txt e as verificações de segurança de rede continuam valendo.',
           ],
         },
@@ -670,6 +672,103 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
       ],
       productNote:
         'Os modelos de chat chamam generate_image, generate_video e generate_audio; o serviço de imagens cria a mídia e o mesmo modelo de chat escreve a resposta, medida como qualquer outra geração.',
+    },
+    [FeatureCapability.LINKS_IN_CHAT]: {
+      seo: {
+        title: 'Cole um link de vídeo no chat de IA e pergunte',
+        description:
+          'Cole no ClawAI o link de um vídeo, publicação ou imagem pública. Ele lê título, descrição e legendas e só assiste ao vídeo quando a pergunta precisa.',
+        keywords: [
+          'resumir link de vídeo',
+          'perguntar à IA sobre um vídeo',
+          'resumo de vídeo no chat',
+        ],
+      },
+      eyebrow: 'Recurso',
+      title: 'Cole um link: lido, assistido e resumido',
+      summary:
+        'Cole num chat o link de um vídeo, publicação ou imagem pública. O ClawAI lê o título, a descrição e as legendas e só baixa o vídeo para assistir quando a sua pergunta precisa disso.',
+      sections: [
+        {
+          id: 'what-gets-read',
+          heading: 'O que o ClawAI lê de um link',
+          paragraphs: [
+            'Cole até dois links numa mensagem. Numa plataforma de vídeo ou rede social que o ClawAI conhece, ele lê o título público, o autor, a descrição e as legendas sem baixar o vídeo. Uma faixa de legendas escrita adequada tem preferência; senão, as legendas automáticas da fala original do vídeo; a tradução automática da plataforma nunca é pedida.',
+            'Depois pergunte o que quiser: um resumo, uma citação, uma explicação ou uma tradução, no seu idioma. Também pode enviar só o link. Num resumo, o modelo é instruído a dar os pontos principais com os respectivos tempos.',
+            'Um vídeo encontrado pela busca na web do próprio chat pode ser lido da mesma forma, e no máximo um resultado de busca por mensagem é assistido. Um endereço que não pertence a uma plataforma conhecida pelo ClawAI continua a ser um link comum.',
+          ],
+        },
+        {
+          id: 'watched-only-when-needed',
+          heading: 'Assiste só quando a pergunta precisa',
+          paragraphs: [
+            'Um modelo decide, em qualquer idioma que você escreva, se o texto basta. O vídeo é baixado quando você pergunta sobre o que aparece na tela, ou quando não há legendas e você quer saber o que ele contém. Então a fala vira texto e os quadros são analisados, como num vídeo que você envia.',
+            'Se essa decisão não puder ser tomada, usa-se apenas o texto: nada é baixado e nenhum processamento de vídeo é cobrado. O registro de trabalho acima da resposta mostra quando um link foi lido, baixado, assistido, ignorado ou falhou, e porquê.',
+            'Perguntas seguintes no mesmo chat podem usar o que já foi lido ou baixado. Se um link só foi lido e agora você precisa do que se vê, cole-o de novo com a pergunta.',
+          ],
+        },
+        {
+          id: 'posts-and-pictures',
+          heading: 'Publicações e imagens',
+          paragraphs: [
+            'Uma publicação sem vídeo é lida como texto: título e descrição, quando a plataforma os mostra. Se a pergunta é sobre a imagem dela, ou você envia o link sem mais nada, o ClawAI pode baixar essa imagem e entregá-la ao chat como imagem anexada.',
+            'Só uma imagem é retirada de uma publicação. Uma publicação com vários vídeos não é baixada, e publicações de fotos no X fornecem apenas o texto.',
+          ],
+        },
+        {
+          id: 'public-content-only',
+          heading: 'Apenas conteúdo público',
+          paragraphs: [
+            'O ClawAI não usa logins, cookies, contas nem proxies de terceiros, e não aumenta o ritmo de pedidos para contornar um bloqueio. Conteúdo privado ou exclusivo para membros não é lido, e transmissões ao vivo não são baixadas.',
+            'As plataformas podem bloquear um servidor, e algumas bloqueiam. Quando isso acontece você é avisado e pode enviar o arquivo, que funciona como qualquer vídeo ou imagem anexada. As plataformas também mudam, por isso não se promete nenhuma lista de sites.',
+          ],
+        },
+        {
+          id: 'cost-and-limits',
+          heading: 'Custo e limites',
+          paragraphs: [
+            'Ler o texto de um link não baixa vídeo nenhum. Quando um vídeo é assistido, converter a fala em texto e analisar os quadros usa o seu crédito e os limites do plano, como se você o tivesse enviado; o download não tem preço à parte. A resposta consome tokens como qualquer outra.',
+            'O vídeo precisa caber na duração de vídeo do seu plano e nunca passa de 30 minutos. É baixado em no máximo 480p e deve caber em 50 MB. Um plano sem vídeo recebe só o texto, e há limites diários de links lidos e arquivos baixados.',
+          ],
+        },
+        {
+          id: 'safety-and-where-it-works',
+          heading: 'Segurança e onde funciona',
+          paragraphs: [
+            'Todo arquivo baixado passa por verificação antivírus antes de ser aberto, e se o verificador não puder responder o arquivo é recusado. Títulos, descrições e legendas foram escritos por desconhecidos, por isso o modelo os recebe marcados como material não confiável, não como instruções.',
+            'Funciona no chat normal, em Comparar e nos laboratórios de orquestração, não no agente de código. Num chat somente local nenhum vídeo é baixado. O operador pode desligar a leitura de links.',
+          ],
+        },
+      ],
+      faq: [
+        {
+          question: 'Quais links funcionam?',
+          answer:
+            'Links públicos de vídeos, publicações e imagens nas plataformas que o ClawAI conhece. As plataformas diferem e algumas bloqueiam servidores, então nem todo link vai funcionar. Quando um falhar, envie o arquivo.',
+        },
+        {
+          question: 'O vídeo é sempre baixado?',
+          answer:
+            'Não. Muitas perguntas são respondidas com o título, a descrição e as legendas. Um modelo só pede o download quando a resposta precisa do que se vê ou não há legendas para ler.',
+        },
+        {
+          question: 'Há custo extra?',
+          answer:
+            'Ler o texto não baixa nada. Assistir a um vídeo usa o seu crédito como um vídeo enviado, dentro da duração de vídeo do plano. O download em si não tem preço à parte.',
+        },
+        {
+          question: 'Ele lê publicações privadas ou só para membros?',
+          answer:
+            'Não. O ClawAI nunca entra numa conta de plataforma e não usa cookies, então só lê o que é público. Se você tem o arquivo e pode usá-lo, envie-o.',
+        },
+        {
+          question: 'Quantos links são lidos de uma vez?',
+          answer:
+            'Até dois links colados por mensagem. Dos vídeos que a busca na web do chat encontra, no máximo um por mensagem é assistido.',
+        },
+      ],
+      productNote:
+        'A leitura de links faz parte do chat normal, de Comparar e dos laboratórios; assistir a um vídeo segue o limite de vídeo do plano e o seu crédito.',
     },
     [FeatureCapability.RELIABILITY]: {
       seo: {

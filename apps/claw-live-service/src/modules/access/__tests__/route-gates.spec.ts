@@ -9,6 +9,7 @@
 //   PUBLIC        answers anyone, signed in or not: limits only, throttled and cached (ADR-256)
 //   SIGNED_TOKEN  public, authorized by a short-lived signed token
 //   WORKER_TOKEN  the highlight worker's gateway
+//   SERVICE       another ClawAI service only: `ServiceTokenGuard`, never a user's token (ADR-271)
 //   ADMIN         the admin permission of the feature
 //
 // The behaviour of each gate is proven by live-sessions-access.spec.ts, enhance.service.spec.ts,
@@ -38,6 +39,7 @@ type Gate =
   | 'PUBLIC'
   | 'SIGNED_TOKEN'
   | 'WORKER_TOKEN'
+  | 'SERVICE'
   | 'ADMIN';
 
 /** Where a NEW_WORK or RUNNING route is enforced, and by which call. */
@@ -90,6 +92,10 @@ const ROUTES: Readonly<Record<string, Gate | readonly [Gate, Enforcement]>> = {
   'PUT live/admin/policy': 'ADMIN',
   'POST live/admin/policy/rollback': 'ADMIN',
 
+  // Chat link analysis: chat-service's calls, never a user's.
+  'POST internal/media-links/describe': 'SERVICE',
+  'POST internal/media-links/fetch': 'SERVICE',
+
   // Highlight Studio
   'GET highlights/config': 'STATUS',
   // The plan limits for visitors (marketing and pricing pages): not behind the feature switch, no price.
@@ -117,6 +123,9 @@ const ROUTES: Readonly<Record<string, Gate | readonly [Gate, Enforcement]>> = {
   'GET highlights/uploads/:id': 'OWNER',
   'DELETE highlights/uploads/:id': 'OWNER',
   'GET highlights/jobs': 'OWNER',
+  'GET highlights/jobs/:id/retry-draft': newWork(
+    'highlights/jobs/services/highlight-retry-draft.service.ts',
+  ),
   'GET highlights/jobs/:id': 'OWNER',
   'POST highlights/jobs/:id/cancel': 'OWNER',
   'DELETE highlights/jobs/:id': 'OWNER',
@@ -235,7 +244,12 @@ describe('every Live and Highlight route states its gate', () => {
       }
       expect([one.route, one.isPublic]).toEqual([
         one.route,
-        gate === 'SIGNED_TOKEN' || gate === 'PUBLIC',
+        gate === 'SIGNED_TOKEN' || gate === 'PUBLIC' || gate === 'SERVICE',
+      ]);
+      // Open to the global JWT guard, so the service token guard is the only door.
+      expect([one.route, one.guards.includes('ServiceTokenGuard')]).toEqual([
+        one.route,
+        gate === 'SERVICE',
       ]);
     }
   });

@@ -681,6 +681,7 @@ export const queryKeys = {
     job: (jobId: string) => [...queryKeys.highlights.all, 'job', jobId] as const,
     clips: (jobId: string) => [...queryKeys.highlights.all, 'clips', jobId] as const,
     estimate: (request: string) => [...queryKeys.highlights.all, 'estimate', request] as const,
+    retryDraft: (jobId: string) => [...queryKeys.highlights.all, 'retry-draft', jobId] as const,
     modelEligibility: (catalogue: string) =>
       [...queryKeys.highlights.all, 'model-eligibility', catalogue] as const,
     media: (clipId: string, kind: string, aspect: string) =>

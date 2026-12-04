@@ -52,11 +52,14 @@ export function useHighlightUpload(input: UseHighlightUploadInput): UseHighlight
   const [file, setFile] = useState<File | null>(null);
   const [canRetry, setCanRetry] = useState(false);
   const uploadId = useRef<string | null>(null);
+  /** The upload belongs to a failed job, kept for its Retry: this page must never cancel it. */
+  const isKept = useRef(false);
   const controller = useRef<AbortController | null>(null);
   const maxSeconds = limits.maxSeconds ?? configuredMaxSeconds;
 
   const forget = useCallback((): void => {
     uploadId.current = null;
+    isKept.current = false;
     writeHighlightUploadSession(null);
   }, []);
 
@@ -64,7 +67,7 @@ export function useHighlightUpload(input: UseHighlightUploadInput): UseHighlight
   const drop = useCallback((): void => {
     controller.current?.abort();
     controller.current = null;
-    const id = uploadId.current;
+    const id = isKept.current ? null : uploadId.current;
     forget();
     if (id !== null) {
       highlightRepository.cancelUpload(id).catch(() => undefined);
@@ -291,6 +294,21 @@ export function useHighlightUpload(input: UseHighlightUploadInput): UseHighlight
     setPhase(HighlightUploadPhase.IDLE);
   }, [drop]);
 
+  const adopt = useCallback(
+    (view: HighlightUploadView): void => {
+      drop();
+      uploadId.current = view.id;
+      isKept.current = true;
+      setFile(null);
+      setProgress(null);
+      setError(null);
+      setCanRetry(false);
+      setProbe(view.source);
+      setPhase(HighlightUploadPhase.READY);
+    },
+    [drop],
+  );
+
   // A job made from this file owns it now: leaving the page must not ask to cancel it.
   const markUsed = useCallback(
     (probeToken: string): void => {
@@ -312,6 +330,7 @@ export function useHighlightUpload(input: UseHighlightUploadInput): UseHighlight
     maxSourceSeconds: maxSeconds,
     maxUploadBytes: limits.maxBytes ?? configuredMaxBytes,
     choose,
+    adopt,
     retry,
     cancel,
     reset,

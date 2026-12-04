@@ -1293,6 +1293,7 @@ export const zh: TranslationDictionary = {
       dropToAttach: '拖放要附加的文件',
       voiceNote: '语音留言',
       videoNote: '视频留言',
+      video: '视频',
       stillUploadingRefusal: '请等待附件上传完成后再发送。',
       tooMany: '每条消息最多可附加 {max} 个文件。',
       remove: '移除 {name}',

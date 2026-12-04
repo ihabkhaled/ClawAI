@@ -32,6 +32,7 @@ export type HighlightCopyPromptInput = {
   endMs: number;
   sourceTitle: string | null;
   userNote: string | null;
+  styleInstructions?: string | null;
   reason: string;
   material: HighlightJudgeMaterial;
   brief: HighlightResearchBrief | null;

@@ -1426,6 +1426,7 @@ export const it: TranslationDictionary = {
       dropToAttach: 'Trascina i file per allegarli',
       voiceNote: 'Nota vocale',
       videoNote: 'Nota video',
+      video: 'Filmato',
       stillUploadingRefusal:
         "Attendi il completamento del caricamento dell'allegato prima di inviare.",
       tooMany: 'Puoi allegare fino a {max} file per messaggio.',

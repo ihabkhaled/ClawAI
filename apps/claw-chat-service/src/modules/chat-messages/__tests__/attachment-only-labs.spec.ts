@@ -261,6 +261,48 @@ describe('attachment-only sends in the lab modes', () => {
     expect(check).toContain(`Question: ${ATTACHMENT_ONLY_TURN_MARKER}`);
   });
 
+  it.each([
+    ['a stored model answer', 'ASSISTANT', {}, true],
+    ['a stored message of the user', 'USER', {}, false],
+    ['text the user typed', 'ASSISTANT', { content: 'typed text to repair' }, false],
+  ])('Repair of %s marks the research query as it is', async (_name, role, extra, modelWritten) => {
+    const h = harness();
+    const d = h.deps;
+    Object.assign(d.messagesRepo, {
+      findById: vi.fn(async () => ({
+        id: 'm-1',
+        threadId: 't1',
+        role,
+        content: 'see https://v.example.test/1',
+      })),
+    });
+    const manager = new AnswerRepairManager(
+      d.messagesRepo as never,
+      d.threadsRepo as never,
+      d.stream as never,
+      d.gateway as never,
+      d.modeGateway as never,
+      d.enricher as never,
+    );
+
+    await manager.executeRepair(
+      'u1',
+      repairMessageSchema.parse({
+        ...ATTACHMENT_ONLY,
+        fileIds: undefined,
+        messageId: 'm-1',
+        repairTypes: [RepairType.FORMAT],
+        ...extra,
+      }),
+      '',
+    );
+    await vi.waitFor(() => expect(d.enricher.enrichForOrchestration).toHaveBeenCalled());
+
+    expect(d.enricher.enrichForOrchestration).toHaveBeenCalledWith(
+      expect.objectContaining({ modelWrittenQuery: modelWritten }),
+    );
+  });
+
   it('Repair accepts files alone instead of failing to resolve content', async () => {
     const h = harness();
     const d = h.deps;

@@ -21,12 +21,20 @@ export function toHighlightClipCopy(reply: HighlightCopyEnvelope): HighlightClip
   };
 }
 
-export function highlightCopyReplySchema(language: Locale): z.ZodType<HighlightCopyEnvelope> {
+/**
+ * With a style request the language check is skipped: the user may have asked for another language
+ * or dialect than the job's output language, and which one cannot be read from free text without
+ * keyword lists. The title check and every sanitizer stay.
+ */
+export function highlightCopyReplySchema(
+  language: Locale,
+  hasStyleRequest = false,
+): z.ZodType<HighlightCopyEnvelope> {
   return highlightCopyEnvelopeSchema.superRefine((reply, check) => {
     const copy = toHighlightClipCopy(reply);
     if (copy.title === '') {
       check.addIssue({ code: 'custom', message: 'the title is empty' });
-    } else if (!isInLanguage(`${copy.title}\n${copy.description}`, language)) {
+    } else if (!hasStyleRequest && !isInLanguage(`${copy.title}\n${copy.description}`, language)) {
       check.addIssue({ code: 'custom', message: 'the text is not in the asked language' });
     }
   });

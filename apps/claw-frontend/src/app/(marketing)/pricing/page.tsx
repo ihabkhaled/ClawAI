@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 
+import { FeaturePageTeaser } from '@/components/marketing/features/feature-page-teaser';
 import { HighlightStudioTeaser } from '@/components/marketing/highlight-studio/highlight-studio-teaser';
 import { PricingSection } from '@/components/marketing/home/pricing-section';
 import { MarketingRequestSceneGallery } from '@/components/marketing/shared/marketing-request-scene-gallery';
 import { MarketingVideoSection } from '@/components/marketing/shared/marketing-video-section';
 import { LOCALE_REQUEST_HEADER } from '@/constants/locale-routing.constants';
+import { FeatureCapability } from '@/enums/feature-capability.enum';
 import { MarketingScenePage } from '@/enums/marketing-scene-page.enum';
 import { MarketingVideoPlacement } from '@/enums/marketing-video-placement.enum';
 import { fetchPublicHighlightPlanLimits } from '@/lib/highlights/public-highlight-plans-api';
@@ -37,6 +39,8 @@ export default async function PricingPage(): Promise<React.ReactElement> {
       <PricingSection initialPlans={plans} highlightPlanLimits={highlightPlanLimits} standalone />
       {/* Highlight Studio's limits are per plan; the page that explains them is linked here. */}
       <HighlightStudioTeaser locale={locale} />
+      {/* Watching a linked video follows the plan's video limit; the page that explains it is linked here. */}
+      <FeaturePageTeaser locale={locale} capability={FeatureCapability.LINKS_IN_CHAT} />
       <MarketingRequestSceneGallery page={MarketingScenePage.PRICING} />
       <MarketingVideoSection placement={MarketingVideoPlacement.PRICING} />
     </>

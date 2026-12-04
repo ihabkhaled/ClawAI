@@ -106,6 +106,10 @@ export type HighlightsLocaleTranslation = {
     languageHint: string;
     noteLabel: string;
     notePlaceholder: string;
+    /** "Instructions for the AI" about titles, descriptions and tags. */
+    styleLabel: string;
+    styleHint: string;
+    stylePlaceholder: string;
     invalidClipCount: string;
     invalidClipLength: string;
     invalidCategories: string;
@@ -151,7 +155,9 @@ export type HighlightsLocaleTranslation = {
     downloadAlways: string;
     autoUploadLabel: string;
     autoUploadHint: string;
-    autoUploadPrivate: string;
+    /** Under the visibility of automatic uploads: private is the default. */
+    autoUploadVisibilityHint: string;
+    autoUploadPublicNote: string;
     autoUploadBothNote: string;
     accountLabel: string;
     visibilityLabel: string;
@@ -173,6 +179,18 @@ export type HighlightsLocaleTranslation = {
     termsLink: string;
     privacyLink: string;
     accessLink: string;
+  };
+  /** Running an unsuccessful job again with the same choices. */
+  retry: {
+    button: string;
+    loading: string;
+    loadError: string;
+    prefilled: string;
+    keptUpload: string;
+    fileGone: string;
+    /** `{models}` is the list of names. */
+    modelsGone: string;
+    modelUnavailable: string;
   };
   estimate: {
     title: string;
@@ -313,7 +331,8 @@ export type HighlightsLocaleTranslation = {
     retriesAt: string;
     uploadedPercent: string;
     changeVisibility: string;
-    automaticPrivate: string;
+    /** `{visibility}` is the translated visibility of an automatic upload. */
+    automaticVisibility: string;
     actionError: string;
     linkRemoved: string;
   };

@@ -18,3 +18,11 @@ export type HighlightFreeUploadPolicyFacts = {
   freeMaxOpenUploadBytesPerUser?: number;
   freeUploadSharePercent?: number;
 };
+
+/**
+ * Optional: how long the uploaded file of an unsuccessful job is kept for a retry (ADR-270).
+ * Absent means 24 hours, 0 keeps nothing. Never seeded: an older live-service refuses the key.
+ */
+export type HighlightKeptUploadPolicyFacts = {
+  failedUploadRetentionHours?: number;
+};

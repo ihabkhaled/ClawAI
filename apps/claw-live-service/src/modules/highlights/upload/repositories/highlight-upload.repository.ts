@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
 
-import { HighlightAssetKind, HighlightUploadStatus, Prisma } from '../../../../generated/prisma';
+import {
+  HighlightAssetKind,
+  HighlightJobStatus,
+  HighlightUploadStatus,
+  Prisma,
+} from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { HIGHLIGHT_RETRYABLE_JOB_STATUSES } from '../../contracts/constants/highlight-retry.constants';
 import { HIGHLIGHT_UPLOAD_POOL_FULL } from '../constants/highlight-upload.constants';
 import {
   HIGHLIGHT_UPLOAD_ENDED_JOB_STATUSES,
@@ -41,11 +47,27 @@ export class HighlightUploadRepository {
       await tx.$executeRaw(
         Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${`highlight:upload-user:${input.userId}`}, 0))`,
       );
+      // A running job that already copied its file does not use up the user's room: the file is only
+      // still there so that a retry can use it if the job fails (ADR-270).
+      const copied = await tx.highlightJob.findMany({
+        where: {
+          userId: input.userId,
+          sourceUploadId: { not: null },
+          status: { notIn: [...HIGHLIGHT_UPLOAD_ENDED_JOB_STATUSES] },
+          assets: { some: { kind: HighlightAssetKind.SOURCE, deletedAt: null } },
+        },
+        select: { sourceUploadId: true },
+      });
       const held = await tx.highlightUpload.aggregate({
         where: {
           userId: input.userId,
           status: { in: [...HIGHLIGHT_UPLOAD_OPEN_STATUSES] },
-          id: { notIn: [...replacedIds] },
+          id: {
+            notIn: [
+              ...replacedIds,
+              ...copied.flatMap((job) => (job.sourceUploadId === null ? [] : [job.sourceUploadId])),
+            ],
+          },
         },
         _sum: { sizeBytes: true },
       });
@@ -230,10 +252,11 @@ export class HighlightUploadRepository {
     });
   }
 
-  readyRows(take: number): Promise<HighlightUploadRow[]> {
+  /** One page of READY uploads, by id: the sweeper walks all of them, kept files included. */
+  readyRows(take: number, afterId = ''): Promise<HighlightUploadRow[]> {
     return this.prisma.highlightUpload.findMany({
-      where: { status: HighlightUploadStatus.READY },
-      orderBy: { updatedAt: 'asc' },
+      where: { status: HighlightUploadStatus.READY, id: { gt: afterId } },
+      orderBy: { id: 'asc' },
       take,
     });
   }
@@ -242,19 +265,14 @@ export class HighlightUploadRepository {
   async jobOf(uploadId: string): Promise<HighlightUploadJob | null> {
     const job = await this.prisma.highlightJob.findUnique({
       where: { sourceUploadId: uploadId },
-      select: {
-        status: true,
-        assets: {
-          where: { kind: HighlightAssetKind.SOURCE, deletedAt: null },
-          select: { id: true },
-          take: 1,
-        },
-      },
+      select: { status: true, finishedAt: true },
     });
     if (job === null) return null;
     return {
       isEnded: HIGHLIGHT_UPLOAD_ENDED_JOB_STATUSES.includes(job.status),
-      hasSourceAsset: job.assets.length > 0,
+      isDeleting: job.status === HighlightJobStatus.DELETING,
+      isRetryable: HIGHLIGHT_RETRYABLE_JOB_STATUSES.includes(job.status),
+      finishedAt: job.finishedAt,
     };
   }
 

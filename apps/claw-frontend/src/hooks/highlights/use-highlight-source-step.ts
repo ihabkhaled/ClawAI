@@ -77,5 +77,9 @@ export function useHighlightSourceStep(
       setCheckedUrl(watchUrl);
       probe.mutate(watchUrl);
     },
+    adoptUpload: (view) => {
+      setTab(HighlightSourceTab.FILE);
+      upload.adopt(view);
+    },
   };
 }

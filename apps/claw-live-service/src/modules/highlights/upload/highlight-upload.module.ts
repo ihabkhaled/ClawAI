@@ -8,6 +8,7 @@ import { HighlightKeyedQueueService } from '../shared/services/highlight-keyed-q
 import { HighlightUploadFilesAdapter } from './adapters/highlight-upload-files.adapter';
 import { HighlightUploadController } from './controllers/highlight-upload.controller';
 import { HighlightUploadRepository } from './repositories/highlight-upload.repository';
+import { HighlightUploadKeepService } from './services/highlight-upload-keep.service';
 import { HighlightUploadPortService } from './services/highlight-upload-port.service';
 import { HighlightUploadRouteService } from './services/highlight-upload-route.service';
 import { HighlightUploadSweeperService } from './services/highlight-upload-sweeper.service';
@@ -31,6 +32,7 @@ import { HighlightUploadTokenService } from './services/highlight-upload-token.s
     HighlightUploadFilesAdapter,
     HighlightUploadRepository,
     HighlightUploadTokenService,
+    HighlightUploadKeepService,
     HighlightUploadRouteService,
     HighlightUploadPortService,
     HighlightUploadSweeperService,

@@ -1,6 +1,8 @@
 import { withoutLinksOrMarkup } from '../../../../common/utilities/plain-text.utility';
 import { sanitizeStreamText } from '../../../processing/utilities/stream-prompt.utility';
+import { HIGHLIGHT_STYLE_INSTRUCTIONS_MAX_CHARS } from '../../contracts/constants/highlight-limits.constants';
 import {
+  HIGHLIGHT_ANGLE_PATTERN,
   HIGHLIGHT_CONTROL_PATTERN,
   HIGHLIGHT_FORMAT_PATTERN,
   HIGHLIGHT_HOST_LABEL_PATTERN,
@@ -86,4 +88,14 @@ export function cleanHighlightText(raw: string, maxChars: number): string {
   const stripped = sanitizeStreamText(withoutBareLinks(withoutLinksOrMarkup(normal)));
   const oneLine = withoutLinksOrMarkup(stripped).replaceAll(HIGHLIGHT_SPACE_RUN_PATTERN, ' ');
   return cutHighlightText(oneLine.trim(), maxChars).trim();
+}
+
+/**
+ * The user's wording request (ADR-270). It sits OUTSIDE the data block of a prompt, so beyond
+ * `cleanHighlightText` it also loses every angle bracket: it can neither open nor close a block.
+ */
+export function cleanHighlightStyle(raw: string | null | undefined): string {
+  return cleanHighlightText(raw ?? '', HIGHLIGHT_STYLE_INSTRUCTIONS_MAX_CHARS)
+    .replaceAll(HIGHLIGHT_ANGLE_PATTERN, '')
+    .trim();
 }

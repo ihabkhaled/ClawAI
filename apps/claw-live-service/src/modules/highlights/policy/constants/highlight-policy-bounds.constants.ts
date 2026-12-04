@@ -109,3 +109,8 @@ export const HIGHLIGHT_FREE_UPLOAD_BOUNDS = {
   freeMaxOpenUploadBytesPerUser: between(1, HIGHLIGHT_DISK_BYTES_CEILING),
   freeUploadSharePercent: between(1, 100),
 };
+
+/** Kept upload of an unsuccessful job (ADR-270); like the Free settings, no editor field yet. */
+export const HIGHLIGHT_KEPT_UPLOAD_BOUNDS = {
+  failedUploadRetentionHours: between(0, 72),
+};

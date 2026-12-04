@@ -18,6 +18,7 @@ import {
   type HighlightJobDetail,
   type HighlightJobListResponse,
   type HighlightModelEligibilityResponse,
+  type HighlightRetryDraftResponse,
 } from '@claw/shared-types';
 import { Throttle } from '@nestjs/throttler';
 
@@ -26,6 +27,7 @@ import {
   HIGHLIGHT_CREATE_THROTTLE,
   HIGHLIGHT_ELIGIBILITY_THROTTLE,
   HIGHLIGHT_ESTIMATE_THROTTLE,
+  HIGHLIGHT_RETRY_DRAFT_THROTTLE,
 } from '../constants/highlight-job.constants';
 import {
   highlightAttestRightsBodySchema,
@@ -41,6 +43,7 @@ import { HighlightJobCreateService } from '../services/highlight-job-create.serv
 import { HighlightJobLifecycleService } from '../services/highlight-job-lifecycle.service';
 import { HighlightJobViewService } from '../services/highlight-job-view.service';
 import { HighlightQuoteService } from '../services/highlight-quote.service';
+import { HighlightRetryDraftService } from '../services/highlight-retry-draft.service';
 import type {
   HighlightAttestRightsBody,
   HighlightCreateJobBody,
@@ -62,6 +65,7 @@ export class HighlightJobsController {
     private readonly creation: HighlightJobCreateService,
     private readonly views: HighlightJobViewService,
     private readonly lifecycle: HighlightJobLifecycleService,
+    private readonly retries: HighlightRetryDraftService,
   ) {}
 
   @Post('estimates')
@@ -110,6 +114,15 @@ export class HighlightJobsController {
     @Param('id', new ZodValidationPipe(highlightIdParamSchema)) jobId: string,
   ): Promise<HighlightJobDetail> {
     return this.views.detail(user.id, jobId);
+  }
+
+  @Get('jobs/:id/retry-draft')
+  @Throttle(HIGHLIGHT_RETRY_DRAFT_THROTTLE)
+  retryDraft(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', new ZodValidationPipe(highlightIdParamSchema)) jobId: string,
+  ): Promise<HighlightRetryDraftResponse> {
+    return this.retries.draft(user.id, jobId);
   }
 
   @Post('jobs/:id/cancel')

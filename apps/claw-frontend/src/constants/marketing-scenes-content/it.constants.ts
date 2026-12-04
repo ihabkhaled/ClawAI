@@ -100,5 +100,14 @@ export const IT_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'La dashboard di ClawAI sullo schermo di un telefono.',
       caption: 'La tua dashboard sta anche su uno schermo piccolo.',
     },
+    [MarketingSceneId.LINKS_WATCHED_VIDEO]: {
+      alt: 'Una chat di ClawAI con un link YouTube a un video della NASA sulle eclissi, miniatura e durata, un registro di lettura, download e trascrizione e una risposta che descrive le animazioni con i tempi.',
+      caption:
+        'Se si chiede cosa si vede, ClawAI scarica il video, lo guarda e risponde con i tempi.',
+    },
+    [MarketingSceneId.LINKS_CAPTIONS_ANSWER]: {
+      alt: "Una chat di ClawAI con un link YouTube e un riassunto con i tempi sull'eclissi lunare, che dice che il video non è stato scaricato e che il testo viene dalla trascrizione e dalla descrizione.",
+      caption: 'Un riassunto può nascere da sottotitoli e descrizione, senza scaricare il video.',
+    },
   },
 };

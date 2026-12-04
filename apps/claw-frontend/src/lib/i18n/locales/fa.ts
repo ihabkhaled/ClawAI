@@ -1376,6 +1376,7 @@ export const fa: TranslationDictionary = {
       dropToAttach: 'فایل ها را برای پیوست رها کنید',
       voiceNote: 'یادداشت صوتی',
       videoNote: 'یادداشت ویدیویی',
+      video: 'ویدیو',
       stillUploadingRefusal: 'قبل از ارسال، صبر کنید تا بارگذاری پیوست تمام شود.',
       tooMany: 'در هر پیام حداکثر {max} فایل می‌توانید پیوست کنید.',
       remove: 'حذف {name}',

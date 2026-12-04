@@ -28,6 +28,8 @@ import { LongOutputManager } from './managers/long-output.manager';
 import { SurfaceLongIoManager } from './managers/surface-long-io.manager';
 import { SurfacePromisedSearchManager } from './managers/surface-promised-search.manager';
 import { ContextAssemblyManager } from './managers/context-assembly.manager';
+import { MediaLinkClient } from './clients/media-link.client';
+import { MediaLinkManager } from './managers/media-link.manager';
 import { SaveToContextManager } from './managers/save-to-context.manager';
 import { ContextSaveOrchestratorManager } from './managers/context-save-orchestrator.manager';
 import { ContextSaveClient } from './clients/context-save.client';
@@ -56,6 +58,7 @@ import { ProviderCircuitBreakerManager } from './managers/provider-circuit-break
 import { ProviderBreakerAdminService } from './services/provider-breaker-admin.service';
 import { ProviderBreakerAdminController } from './controllers/provider-breaker-admin.controller';
 import { SpeechJobLockStore } from './repositories/speech-job-lock.store';
+import { MediaLinkClaimStore } from './repositories/media-link-claim.store';
 import { TtsVoiceCandidatesClient } from './clients/tts-voice-candidates.client';
 import { SpeechConnectorClient } from './clients/speech-connector.client';
 import { SpeechPreferencesClient } from './clients/speech-preferences.client';
@@ -208,6 +211,10 @@ import { RuntimeV2ThreadActivityService } from './services/runtime-v2-thread-act
     ParallelExecutionManager,
     CompareJudgeManager,
     ResearchEnricherManager,
+    // Platform video, post and image links (ADR-271): every surface reads them through this one manager.
+    MediaLinkClient,
+    MediaLinkManager,
+    MediaLinkClaimStore,
     QualityCheckManager,
     JudgeRefereeManager,
     VerifierManager,

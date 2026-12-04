@@ -15,7 +15,10 @@ import {
   HIGHLIGHT_SOURCE_PROBE_PORT,
   HIGHLIGHT_UPLOAD_PORT,
 } from '../../contracts/constants/highlight-tokens.constants';
-import { HIGHLIGHT_USER_NOTE_MAX_CHARS } from '../../contracts/constants/highlight-limits.constants';
+import {
+  HIGHLIGHT_STYLE_INSTRUCTIONS_MAX_CHARS,
+  HIGHLIGHT_USER_NOTE_MAX_CHARS,
+} from '../../contracts/constants/highlight-limits.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
 import { highlightTokenGateError } from '../../contracts/utilities/highlight-token-room.utility';
@@ -110,6 +113,10 @@ export class HighlightQuoteService {
     const settings = {
       ...body.settings,
       userNote: cleanHighlightLine(body.settings.userNote, HIGHLIGHT_USER_NOTE_MAX_CHARS),
+      styleInstructions: cleanHighlightLine(
+        body.settings.styleInstructions,
+        HIGHLIGHT_STYLE_INSTRUCTIONS_MAX_CHARS,
+      ),
     };
     const invalid =
       highlightSettingsError({

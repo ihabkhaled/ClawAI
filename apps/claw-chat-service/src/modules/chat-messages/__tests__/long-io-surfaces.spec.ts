@@ -322,6 +322,7 @@ async function runCompare(h: ReturnType<typeof harness>, models: string[], text 
     h.executionManager,
     {
       build: vi.fn(async () => ({ context: sharedContext(text), threadSettings: undefined })),
+      withSearchLinks: vi.fn(async (request: { context: unknown }) => request.context),
     } as never,
     { judge: vi.fn() } as never,
     repository as never,

@@ -24,6 +24,7 @@ import { HighlightJobViewService } from './services/highlight-job-view.service';
 import { HighlightLiveUpdatesService } from './services/highlight-live-updates.service';
 import { HighlightPublishCheckService } from './services/highlight-publish-check.service';
 import { HighlightQuoteService } from './services/highlight-quote.service';
+import { HighlightRetryDraftService } from './services/highlight-retry-draft.service';
 import { HighlightRightsService } from './services/highlight-rights.service';
 import { HighlightYoutubeStatusService } from './services/highlight-youtube-status.service';
 
@@ -64,6 +65,7 @@ import { HighlightYoutubeStatusService } from './services/highlight-youtube-stat
     HighlightLiveUpdatesService,
     HighlightPublishCheckService,
     HighlightQuoteService,
+    HighlightRetryDraftService,
     HighlightRightsService,
     HighlightYoutubeStatusService,
     { provide: HIGHLIGHT_JOB_VIEW_PORT, useExisting: HighlightJobViewService },

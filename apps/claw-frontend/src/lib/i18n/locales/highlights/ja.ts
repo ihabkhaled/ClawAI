@@ -97,6 +97,10 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     languageHint: 'タイトル、説明、タグ、理由はこの言語で書かれます。',
     noteLabel: 'ほかに探したいもの（任意）',
     notePlaceholder: '例：ゲストが価格について話す場面',
+    styleLabel: 'AIへの指示（任意）',
+    styleHint: 'タイトル、説明、タグに反映されます。',
+    stylePlaceholder:
+      '例：タイトルと説明は、現代標準アラビア語ではなく自然なエジプト口語アラビア語で書いてください。または：くだけた英語のスラングを使ってください。',
     invalidClipCount: '1～{max} の整数を入力してください。',
     invalidClipLength: '{min}～{max} 秒の整数を、短いほうから順に入力してください。',
     invalidCategories: '場面の種類を 1 つ以上選んでください。',
@@ -150,8 +154,10 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     autoUploadLabel: '完成したクリップを自分の YouTube チャンネルにアップロードする',
     autoUploadHint:
       'すべての確認に合格した上位のクリップのみ、最大5本をアップロードします。他のクリップは後で自分でアップロードできます。',
-    autoUploadPrivate:
-      '自動アップロードは常に非公開です。公開範囲を変える前にYouTubeで内容を確認してください。',
+    autoUploadVisibilityHint:
+      '初期設定は非公開です。公開範囲を広げる前に、YouTubeでクリップを確認してください。',
+    autoUploadPublicNote:
+      '公開：アップロードされるとすぐに、あなたが確認する前でもYouTubeの誰もがこれらのクリップを視聴できます。',
     autoUploadBothNote: '両方の形を選んだ場合、自動アップロードされるのは縦型だけです。',
     accountLabel: 'YouTube チャンネル',
     visibilityLabel: '公開範囲',
@@ -178,6 +184,18 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     termsLink: 'YouTube 利用規約',
     privacyLink: 'Google プライバシー ポリシー',
     accessLink: 'Google アカウントでアクセス権を管理',
+  },
+  retry: {
+    button: '再試行',
+    loading: '前回のジョブの設定を入力しています…',
+    loadError: '前回のジョブを読み込めませんでした。',
+    prefilled:
+      '前回のジョブの内容を入力しました。料金を確認して「開始」を押してください。押すまで何も実行されません。',
+    keptUpload: '前回のジョブの動画ファイルはまだ保存されているため、それを使います。',
+    fileGone: '前回のジョブの動画ファイルは保存期間が終了しました。もう一度選んでください。',
+    modelsGone:
+      '次のモデルは使用できなくなりました：{models}。削除して別のモデルを選んでください。',
+    modelUnavailable: '利用できなくなりました',
   },
   estimate: {
     title: '料金の見積もり',
@@ -431,7 +449,7 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     retriesAt: '{time} に再試行します',
     uploadedPercent: '{percent}% アップロード済み',
     changeVisibility: 'アップロード開始前に公開範囲を変更',
-    automaticPrivate: '非公開：自動アップロードは常に非公開です。',
+    automaticVisibility: '自動アップロード：{visibility}',
     actionError: 'アップロードを変更できませんでした。',
     linkRemoved:
       'YouTubeのデータは確認なしでは30日間しか保持できないため、ClawAIは保存していたこの動画のリンクを削除しました。YouTube Studioで確認してください。',

@@ -7,6 +7,7 @@ import {
   OPENAI_SPEECH_DEFAULT_BASE_URL,
   OPENAI_SPEECH_PATH,
 } from '../constants/speech.constants';
+import { geminiGenerateContentUrl } from './gemini-model-url.utility';
 
 function trimTrailingSlashes(url: string): string {
   let end = url.length;
@@ -50,7 +51,7 @@ export function openAiSpeechUrl(base: string): string {
 
 /** Gemini native `generateContent` for one model under the resolved base. */
 export function geminiSpeechUrl(base: string, model: string): string {
-  return `${base}/models/${encodeURIComponent(model)}:generateContent`;
+  return geminiGenerateContentUrl(base, model);
 }
 
 /** The local container's `/v1` API root from its configured server URL, or null when blank. */

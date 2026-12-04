@@ -4,6 +4,7 @@ import { HighlightErrorCode, HighlightVisibility } from '@claw/shared-types';
 import { HighlightJobStatus, HighlightYoutubeAccountStatus } from '../../../../generated/prisma';
 import { HIGHLIGHT_RIGHTS_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
+import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
 import { isHighlightResultsExpired } from '../../contracts/utilities/highlight-result-retention.utility';
 import type { RightsPort } from '../../contracts/ports/highlight-rights.port';
 import { HIGHLIGHT_AUTO_KEY_PREFIX } from '../../shared/constants/highlight-publication.constants';
@@ -31,9 +32,9 @@ import { HighlightYoutubeGateService } from './highlight-youtube-gate.service';
 
 /**
  * Queues the uploads a finished job's auto-upload asked for: only clips that passed every check
- * (isHighlightAutoUploadable), at most HIGHLIGHT_AUTO_UPLOAD_MAX_PER_JOB per job, and always
- * private. It may be called
- * again for the same job: a clip that ever had an upload to the channel (also a cancelled or failed
+ * (isHighlightAutoUploadable), at most HIGHLIGHT_AUTO_UPLOAD_MAX_PER_JOB per job, with the
+ * visibility the user chose for the job (private unless they chose otherwise, ADR-270). It may be
+ * called again for the same job: a clip that ever had an upload to the channel (also a cancelled or failed
  * one) is skipped, and the database allows one automatic upload of a file. A closed gate queues
  * nothing; an unreadable policy throws, so the caller tries again.
  */
@@ -148,8 +149,8 @@ export class HighlightPublicationAutoService {
       ...plan,
       userId: job.userId,
       accountId: account.id,
-      // Whatever the job asked for: nobody has looked at the clip yet.
-      visibility: HighlightVisibility.PRIVATE,
+      // The user's own choice (ADR-270); anything unreadable stays private.
+      visibility: toEnumMember(HighlightVisibility, job.visibility) ?? HighlightVisibility.PRIVATE,
       idempotencyKey: `${HIGHLIGHT_AUTO_KEY_PREFIX}${job.id}`,
     };
   }

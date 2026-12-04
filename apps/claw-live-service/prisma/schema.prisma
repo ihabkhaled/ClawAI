@@ -775,6 +775,8 @@ model HighlightJob {
   categories     HighlightCategory[]
   /// At most 500 characters of untrusted user text.
   userNote       String?             @map("user_note")
+  /// ADR-270: how the user wants titles, descriptions, tags and translated captions worded.
+  styleInstructions String? @map("style_instructions")
 
   visibility       HighlightVisibility @default(PRIVATE)
   autoUpload       Boolean             @default(false) @map("auto_upload")

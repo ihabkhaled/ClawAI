@@ -121,7 +121,7 @@ describe('useHighlightStart', () => {
     expect(result.current.rightsAccepted).toBe(false);
   });
 
-  it('starts at once with one keyed request: an automatic upload goes out private', async () => {
+  it('starts at once with one keyed request: an automatic upload keeps the chosen visibility', async () => {
     vi.mocked(highlightRepository.createJob).mockResolvedValue(
       highlightJob({ id: 'new-job' }) as HighlightJobDetail,
     );
@@ -132,7 +132,7 @@ describe('useHighlightStart', () => {
     const [request, key] = vi.mocked(highlightRepository.createJob).mock.calls[0] ?? [];
     expect(request?.publish).toMatchObject({
       autoUpload: true,
-      visibility: HighlightVisibility.PRIVATE,
+      visibility: HighlightVisibility.PUBLIC,
     });
     expect(request?.rights?.accepted).toBe(true);
     expect(key).toMatch(/^[0-9a-f-]{36}$/u);

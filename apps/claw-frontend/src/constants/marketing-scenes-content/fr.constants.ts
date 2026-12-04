@@ -100,5 +100,15 @@ export const FR_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'Le tableau de bord ClawAI sur l’écran d’un téléphone.',
       caption: 'Votre tableau de bord tient aussi sur un petit écran.',
     },
+    [MarketingSceneId.LINKS_WATCHED_VIDEO]: {
+      alt: 'Une discussion ClawAI avec un lien YouTube vers une vidéo de la NASA sur les éclipses, sa miniature et sa durée, un journal de lecture, téléchargement et transcription, et une réponse qui décrit les animations avec leurs repères.',
+      caption:
+        "Interrogé sur l'image, ClawAI télécharge la vidéo, la regarde et répond avec les repères.",
+    },
+    [MarketingSceneId.LINKS_CAPTIONS_ANSWER]: {
+      alt: "Une discussion ClawAI avec un lien YouTube et un résumé horodaté de l'éclipse lunaire, qui précise que la vidéo n'a pas été téléchargée et que le texte vient de sa transcription et de sa description.",
+      caption:
+        'Un résumé peut venir des sous-titres et de la description, sans télécharger la vidéo.',
+    },
   },
 };

@@ -100,5 +100,13 @@ export const ZH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: '手机屏幕上的 ClawAI 仪表盘。',
       caption: '你的仪表盘在小屏幕上同样适配。',
     },
+    [MarketingSceneId.LINKS_WATCHED_VIDEO]: {
+      alt: 'ClawAI 聊天界面：粘贴了一个关于日月食的 NASA 视频 YouTube 链接，显示缩略图和时长，工作日志记录了读取、下载和转写，回答按时间点描述了动画内容。',
+      caption: '问到画面内容时，ClawAI 会下载视频、观看，并附上时间点作答。',
+    },
+    [MarketingSceneId.LINKS_CAPTIONS_ANSWER]: {
+      alt: 'ClawAI 聊天界面：粘贴了 YouTube 链接，回答按时间点总结月食原理，并说明没有下载视频，内容来自转录文本和视频简介。',
+      caption: '摘要可以只依据字幕和简介，无需下载视频。',
+    },
   },
 };

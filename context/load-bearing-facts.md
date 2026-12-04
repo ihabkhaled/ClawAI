@@ -57,8 +57,10 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   to a `claw-highlight-*` network (`tools/__tests__/highlight-worker-network.test.mjs`). Development is not isolated.
 - **Highlight Studio money and limits:** every priced call reserves against the job's approved maximum (a database
   row) before it runs; only the viewed share of an analysis block is settled; the monthly plan limit skips jobs that
-  failed because of our error (unknown codes count as ours), the daily limit counts all; automatic YouTube uploads are
-  always private ([ADR-237](../docs/13-adr/adr-237-highlight-studio.md)).
+  failed because of our error (unknown codes count as ours), the daily limit counts all; automatic YouTube uploads use the
+  visibility the user chose, private by default, and only clips that passed every check
+  ([ADR-270](../docs/13-adr/adr-270-highlight-retry-style-request-visibility-and-kept-upload.md)). The uploaded file of a
+  FAILED, CANCELLED or COMPLETED_PARTIAL job is kept 24 hours for a retry.
 - **A Highlight judge or copy pick that cannot answer is replaced, not failed (ADR-255):** only the pick's own failure
   (`pickFault`: provider 429/5xx, unusable reply after the repair) swaps the model, at most twice, in the API-role
   gateway, under request ids `<id>:f1` / `<id>:f2`; a plan refusal, wallet, quota, cap or outage never does. A billed

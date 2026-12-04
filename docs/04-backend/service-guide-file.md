@@ -118,6 +118,9 @@ the caller's own, the same rule `FilesService.getFile` uses.
 ownership check, which is a second reason not to route attachment content
 through it.
 
+`/ingestion-state` also carries `creditRefusal` (`INSUFFICIENT_CREDIT` or `CREDIT_CHECK_UNAVAILABLE`) when the
+uploader's credit refused a transcription (`creditRefusalPart`); chat-service says so in the work log (ADR-271).
+
 `/ingestion-state` does not always echo the persisted `File.ingestionStatus`
 column. An audio row reaches `COMPLETED` the instant the upload lands — see
 "Audio transcription" below — with `extractedText` still the `[Audio file: …]`

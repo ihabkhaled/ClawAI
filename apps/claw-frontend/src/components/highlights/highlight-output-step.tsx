@@ -10,6 +10,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { HIGHLIGHT_STYLE_INSTRUCTIONS_MAX_CHARS } from '@/constants/highlight.constants';
 import { HighlightEnumSection } from '@/enums/highlight.enum';
 import type { HighlightWizardStepProps } from '@/types/highlight-component.types';
 import {
@@ -115,7 +116,7 @@ export function HighlightOutputStep({
         <p className="text-muted-foreground text-xs">{t('highlights.wizard.invalidCategories')}</p>
       ) : null}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="space-y-1">
+        <div className="space-y-1 sm:col-span-2">
           <label htmlFor="highlight-aspect" className="text-sm font-medium">
             {t('highlights.wizard.aspectLabel')}
           </label>
@@ -164,6 +165,27 @@ export function HighlightOutputStep({
           <p id="highlight-language-hint" className="text-muted-foreground text-xs">
             {t('highlights.wizard.languageHint')}
           </p>
+        </div>
+        <div className="min-w-0 space-y-1">
+          <label htmlFor="highlight-style" className="text-sm font-medium">
+            {t('highlights.wizard.styleLabel')}
+          </label>
+          <Textarea
+            id="highlight-style"
+            name="highlight-style"
+            dir={textFieldDirection(form.styleInstructions)}
+            maxLength={HIGHLIGHT_STYLE_INSTRUCTIONS_MAX_CHARS}
+            value={form.styleInstructions}
+            placeholder={t('highlights.wizard.stylePlaceholder')}
+            aria-describedby="highlight-style-hint highlight-style-count"
+            onChange={(event) => patch({ styleInstructions: event.target.value })}
+          />
+          <div className="text-muted-foreground flex items-start justify-between gap-3 text-xs">
+            <p id="highlight-style-hint">{t('highlights.wizard.styleHint')}</p>
+            <p id="highlight-style-count" dir="ltr" className="shrink-0">
+              {`${String(form.styleInstructions.length)} / ${String(HIGHLIGHT_STYLE_INSTRUCTIONS_MAX_CHARS)}`}
+            </p>
+          </div>
         </div>
       </div>
       <div className="space-y-1">

@@ -5,6 +5,7 @@ import { useFeatureAccess } from '@/hooks/feature-access/use-feature-access';
 import { useHighlightConfig } from '@/hooks/highlights/use-highlight-config';
 import { useHighlightEstimate } from '@/hooks/highlights/use-highlight-estimate';
 import { useHighlightModelStep } from '@/hooks/highlights/use-highlight-model-step';
+import { useHighlightRetry } from '@/hooks/highlights/use-highlight-retry';
 import { useHighlightSourceStep } from '@/hooks/highlights/use-highlight-source-step';
 import { useHighlightStart } from '@/hooks/highlights/use-highlight-start';
 import { useHighlightWizardForm } from '@/hooks/highlights/use-highlight-wizard-form';
@@ -12,6 +13,7 @@ import { useHighlightWizardSteps } from '@/hooks/highlights/use-highlight-wizard
 import { useYoutubeAccounts } from '@/hooks/highlights/use-youtube-accounts';
 import { useTranslation } from '@/lib/i18n';
 import type { UseHighlightNewPageResult } from '@/types/highlight.types';
+import { withConnectedHighlightAccount } from '@/utilities/highlight-retry.utility';
 import {
   buildHighlightEstimateRequest,
   isHighlightOutputValid,
@@ -19,21 +21,22 @@ import {
 } from '@/utilities/highlight-wizard.utility';
 import { activeHighlightAccounts } from '@/utilities/highlight-youtube.utility';
 
-/** Controller for /highlights/new: source, models, output, then publishing and the price. */
+/** Controller for /highlights/new: source, models, output, then publishing and the price. A retry fills it in. */
 export function useHighlightNewPage(): UseHighlightNewPageResult {
   const { t, locale } = useTranslation();
   const config = useHighlightConfig();
   const access = useFeatureAccess(ProductFeature.HIGHLIGHTS);
-  const { form, patch, userId } = useHighlightWizardForm(config.config, locale);
+  const wizardForm = useHighlightWizardForm(config.config, locale);
+  const { patch, userId } = wizardForm;
   const steps = useHighlightWizardSteps();
   const limits = config.config?.limits;
-  const source = useHighlightSourceStep(form.url, patch, t, {
+  const source = useHighlightSourceStep(wizardForm.form.url, patch, t, {
     fileSourceEnabled: limits?.fileSourceEnabled,
     maxUploadBytes: limits?.maxUploadBytes,
     maxSourceSeconds: limits?.maxSourceSeconds,
   });
   const models = useHighlightModelStep(
-    form.models,
+    wizardForm.form.models,
     limits?.maxModels ?? 0,
     patch,
     t,
@@ -45,6 +48,22 @@ export function useHighlightNewPage(): UseHighlightNewPageResult {
     steps.step === HighlightWizardStep.SOURCE ||
       (isLast && source.probe?.youtubeUpload === HighlightYoutubeAvailability.AVAILABLE),
   );
+  // Judged on the price step only, where the channel list is read (a retried job names a channel).
+  const form = withConnectedHighlightAccount(
+    wizardForm.form,
+    isLast && youtube.availability !== null ? activeHighlightAccounts(youtube.accounts) : null,
+  );
+  const retry = useHighlightRetry({
+    enabled: access.canCreate && config.config?.planAllowed === true,
+    config: config.config,
+    locale,
+    form,
+    patch,
+    source,
+    models,
+    stepIndex: steps.stepIndex,
+    goTo: steps.goTo,
+  });
   const canEstimate =
     isLast && limits !== undefined && source.probe !== null && isHighlightOutputValid(form, limits);
   const estimate = useHighlightEstimate(
@@ -66,7 +85,11 @@ export function useHighlightNewPage(): UseHighlightNewPageResult {
   const canGoNext =
     !isLast &&
     limits !== undefined &&
-    isHighlightStepComplete({ step: steps.step, form, limits, hasProbe: source.probe !== null });
+    isHighlightStepComplete({ step: steps.step, form, limits, hasProbe: source.probe !== null }) &&
+    !(
+      steps.step === HighlightWizardStep.MODELS &&
+      models.selected.some((pick) => pick.isUnavailable)
+    );
 
   return {
     t,
@@ -86,6 +109,7 @@ export function useHighlightNewPage(): UseHighlightNewPageResult {
     youtube: { ...youtube, accounts: activeHighlightAccounts(youtube.accounts) },
     estimate,
     start,
+    retry,
     access,
   };
 }

@@ -8,6 +8,7 @@ import {
 } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { HIGHLIGHT_USER_CAUSED_FAILURE_CODES } from '../../contracts/constants/highlight-monthly-quota.constants';
+import { HIGHLIGHT_RETRYABLE_JOB_STATUSES } from '../../contracts/constants/highlight-retry.constants';
 import {
   HIGHLIGHT_ACTIVE_JOB_STATUSES,
   HIGHLIGHT_ADMISSION_LOCK_PREFIX,
@@ -128,7 +129,7 @@ export class HighlightJobRepository {
       if (errorCode !== null) return { kind: HighlightAdmissionKind.REFUSED, errorCode };
       // One uploaded file feeds one job: a second request with the same token is a used token.
       const uploadId = request.data.sourceUploadId;
-      if (typeof uploadId === 'string' && (await this.uploadIsTaken(tx, uploadId))) {
+      if (typeof uploadId === 'string' && (await this.uploadIsTaken(tx, userId, uploadId))) {
         return {
           kind: HighlightAdmissionKind.REFUSED,
           errorCode: HighlightErrorCode.HIGHLIGHT_PROBE_TOKEN_INVALID,
@@ -147,12 +148,30 @@ export class HighlightJobRepository {
     });
   }
 
-  private async uploadIsTaken(tx: Prisma.TransactionClient, uploadId: string): Promise<boolean> {
+  /**
+   * Taken means a running or successful job holds the file. An unsuccessful job of the same user
+   * gives its kept file to the new one (ADR-270): its link is cleared inside the admission
+   * transaction, with a conditional update, so only one new job can win it.
+   */
+  private async uploadIsTaken(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    uploadId: string,
+  ): Promise<boolean> {
     const job = await tx.highlightJob.findUnique({
       where: { sourceUploadId: uploadId },
       select: { id: true },
     });
-    return job !== null;
+    if (job === null) return false;
+    const given = await tx.highlightJob.updateMany({
+      where: {
+        sourceUploadId: uploadId,
+        userId,
+        status: { in: [...HIGHLIGHT_RETRYABLE_JOB_STATUSES] },
+      },
+      data: { sourceUploadId: null },
+    });
+    return given.count !== 1;
   }
 
   /** False when the job left the cancellable statuses in the meantime. */

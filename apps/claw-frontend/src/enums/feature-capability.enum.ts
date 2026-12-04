@@ -27,6 +27,7 @@ export enum FeatureCapability {
   READ_ALOUD = 'read-aloud',
   IMAGE_GENERATION = 'image-generation',
   CHAT_MODELS_MAKE_MEDIA = 'chat-models-make-media',
+  LINKS_IN_CHAT = 'links-in-chat',
   RELIABILITY = 'reliability',
   PAY_AS_YOU_GO_CREDIT = 'pay-as-you-go-credit',
   ADMINISTRATION_AND_ACCESS = 'administration-and-access-control',

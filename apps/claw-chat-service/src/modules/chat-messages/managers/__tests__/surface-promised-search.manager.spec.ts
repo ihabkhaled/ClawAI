@@ -26,6 +26,7 @@ import type {
   SurfacePromisedSearchRun,
 } from '../../types/surface-promised-search.types';
 import { bindLabRunStop, runAsLabRun } from '../../utilities/lab-run.utility';
+import type { ChatContextGatewayManager } from '../chat-context-gateway.manager';
 import type { ResearchEnricherManager } from '../research-enricher.manager';
 import type { SearchContinuationManager } from '../search-continuation.manager';
 import { SurfacePromisedSearchManager } from '../surface-promised-search.manager';
@@ -89,6 +90,30 @@ describe('SurfacePromisedSearchManager', () => {
       evidence: '<web_source n="1" url="https://example.com" trust="untrusted">42</web_source>',
       sources: [{ url: 'https://example.com', title: 't' }],
     });
+  });
+
+  it('reads the videos among the pages the promised search found, before answering again', async () => {
+    const withVideo = { ...context, mediaLinkEvidence: 'video' } as AssembledContext;
+    const withSearchLinks = vi.fn(async () => withVideo);
+    const watching = new SurfacePromisedSearchManager(
+      { inspect } as unknown as SearchContinuationManager,
+      { enrich } as unknown as ResearchEnricherManager,
+      { hasResearchAccess } as unknown as AccessControlService,
+      { withSearchLinks } as unknown as ChatContextGatewayManager,
+    );
+    const again = vi.fn(async (_followUp: AssembledContext) => ANSWER);
+
+    await watching.finish({ response: PROMISE, context, run: run(), again });
+
+    expect(withSearchLinks).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'u1',
+        threadId: 'thread-1',
+        question: 'latest figures?',
+        urls: ['https://example.com'],
+      }),
+    );
+    expect(again).toHaveBeenCalledWith(withVideo);
   });
 
   it('keeps a real answer and calls nothing', async () => {

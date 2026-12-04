@@ -14,6 +14,7 @@ import {
   HIGHLIGHT_JOB_LIST_MAX_LIMIT,
   HIGHLIGHT_PICKS_MAX,
   HIGHLIGHT_PICKS_MIN,
+  HIGHLIGHT_STYLE_INSTRUCTIONS_MAX_CHARS,
   HIGHLIGHT_USER_NOTE_MAX_CHARS,
 } from '../../contracts/constants/highlight-limits.constants';
 import { HIGHLIGHT_PATH_ID_PATTERN } from '../../contracts/constants/highlight-storage.constants';
@@ -49,6 +50,7 @@ export const highlightSettingsSchema = z.strictObject({
   clipMaxMs: clipLengthSchema,
   categories: z.array(z.enum(HighlightCategory)).min(1).max(Object.keys(HighlightCategory).length),
   userNote: z.string().max(HIGHLIGHT_USER_NOTE_MAX_CHARS).nullable().optional(),
+  styleInstructions: z.string().max(HIGHLIGHT_STYLE_INSTRUCTIONS_MAX_CHARS).nullable().optional(),
 });
 
 const modelRefSchema = z.strictObject({

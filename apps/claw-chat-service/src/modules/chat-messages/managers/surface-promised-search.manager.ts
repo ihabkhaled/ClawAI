@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 
 import { ResearchMode } from '../../../common/enums/research-mode.enum';
 import {
@@ -25,6 +25,7 @@ import type {
 import { withContextSaveNote } from '../utilities/context-save-note.utility';
 import { currentLabRun, isLabRunStopped } from '../utilities/lab-run.utility';
 import { currentLocalOnlyTurn } from '../utilities/local-only-turn.utility';
+import { urlsOfEvidenceBlock } from '../utilities/media-link.utility';
 import {
   vettedRequestQuery,
   withoutResearchAbility,
@@ -35,6 +36,7 @@ import {
   highestCitableSourceNumber,
   injectResearchEvidenceIntoContext,
 } from '../utilities/research-prompt.utility';
+import { ChatContextGatewayManager } from './chat-context-gateway.manager';
 import { ResearchEnricherManager } from './research-enricher.manager';
 import { SearchContinuationManager } from './search-continuation.manager';
 
@@ -54,6 +56,8 @@ export class SurfacePromisedSearchManager {
     private readonly continuation: SearchContinuationManager,
     private readonly enricher: ResearchEnricherManager,
     private readonly accessControl: AccessControlService,
+    /** Videos among the found pages (ADR-271). Optional so a hand-built manager (specs) reads none. */
+    @Optional() private readonly contextGateway?: ChatContextGatewayManager,
   ) {}
 
   /** The context of an answering call: a model may ask for more research only when this run may use the web. */
@@ -114,16 +118,35 @@ export class SurfacePromisedSearchManager {
       return refused(MODEL_RESEARCH_NOTE_LIMIT);
     }
     const evidence = await search;
-    return {
-      context:
-        evidence.length === 0
-          ? withContextSaveNote(plain, SEARCH_CONTINUATION_NOTE_EMPTY)
-          : withContextSaveNote(
-              injectResearchEvidenceIntoContext(plain, evidence),
-              SEARCH_CONTINUATION_NOTE_FOUND,
-            ),
-      searched: true,
-    };
+    if (evidence.length === 0) {
+      return {
+        context: withContextSaveNote(plain, SEARCH_CONTINUATION_NOTE_EMPTY),
+        searched: true,
+      };
+    }
+    const found = withContextSaveNote(
+      injectResearchEvidenceIntoContext(plain, evidence),
+      SEARCH_CONTINUATION_NOTE_FOUND,
+    );
+    return { context: await this.withFoundVideos(found, run, evidence), searched: true };
+  }
+
+  private async withFoundVideos(
+    context: AssembledContext,
+    run: SurfacePromisedSearchRun,
+    evidence: string,
+  ): Promise<AssembledContext> {
+    if (this.contextGateway === undefined) {
+      return context;
+    }
+    return this.contextGateway.withSearchLinks({
+      context,
+      userId: run.userId,
+      threadId: run.threadId,
+      question: run.request,
+      urls: urlsOfEvidenceBlock(evidence),
+      settings: undefined,
+    });
   }
 
   private async webAllowed(run: SurfacePromisedSearchRun): Promise<boolean> {

@@ -2742,6 +2742,11 @@
         "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
       },
       {
+        "method": "GET",
+        "route": "/highlights/jobs/:id/retry-draft",
+        "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
+      },
+      {
         "method": "POST",
         "route": "/highlights/jobs/:id/rights",
         "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
@@ -2835,6 +2840,16 @@
         "method": "GET",
         "route": "/highlights/youtube/videos",
         "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-youtube-accounts.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/media-links/describe",
+        "source": "apps/claw-live-service/src/modules/media-links/controllers/media-links-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/media-links/fetch",
+        "source": "apps/claw-live-service/src/modules/media-links/controllers/media-links-internal.controller.ts"
       },
       {
         "method": "GET",
@@ -5556,5 +5571,5 @@
     ]
   },
   "generated": true,
-  "total": 1102
+  "total": 1105
 }

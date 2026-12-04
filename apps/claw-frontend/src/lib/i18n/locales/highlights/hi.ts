@@ -98,6 +98,10 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     languageHint: 'शीर्षक, विवरण, टैग और कारण इसी भाषा में लिखे जाते हैं।',
     noteLabel: 'यह भी खोजें (वैकल्पिक)',
     notePlaceholder: 'जैसे: वे पल जहाँ मेहमान कीमतों की बात करते हैं',
+    styleLabel: 'AI के लिए निर्देश (वैकल्पिक)',
+    styleHint: 'इनका असर शीर्षक, विवरण और टैग पर पड़ता है।',
+    stylePlaceholder:
+      'उदाहरण: शीर्षक और विवरण मानक अरबी में नहीं, बल्कि मिस्र की बोलचाल वाली अरबी में लिखें। या: अनौपचारिक अंग्रेज़ी स्लैंग इस्तेमाल करें।',
     invalidClipCount: '1 से {max} तक पूरी संख्या लिखें।',
     invalidClipLength: '{min} से {max} तक पूरे सेकंड लिखें, छोटा पहले।',
     invalidCategories: 'कम से कम एक तरह का पल चुनें।',
@@ -144,8 +148,10 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     autoUploadLabel: 'तैयार होते ही क्लिप मेरे YouTube चैनल पर अपलोड करें',
     autoUploadHint:
       'सिर्फ़ वे सबसे अच्छे क्लिप अपलोड होते हैं जो हर जाँच पास करते हैं, अधिकतम 5। बाकी कोई भी क्लिप आप बाद में खुद अपलोड कर सकते हैं।',
-    autoUploadPrivate:
-      'अपने-आप होने वाले अपलोड हमेशा निजी होते हैं। कौन देख सकता है, यह बदलने से पहले उन्हें YouTube पर जाँचें।',
+    autoUploadVisibilityHint:
+      'डिफ़ॉल्ट रूप से निजी रहता है। ज़्यादा लोगों को दिखाने से पहले YouTube पर क्लिप जाँच लें।',
+    autoUploadPublicNote:
+      'सार्वजनिक: अपलोड होते ही YouTube पर कोई भी ये क्लिप देख सकता है, आपके जाँचने से पहले ही।',
     autoUploadBothNote: 'दोनों आकार होने पर केवल खड़ा संस्करण अपने आप अपलोड होता है।',
     accountLabel: 'YouTube चैनल',
     visibilityLabel: 'दृश्यता',
@@ -171,6 +177,16 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     termsLink: 'YouTube की सेवा की शर्तें',
     privacyLink: 'Google की निजता नीति',
     accessLink: 'अपने Google खाते में पहुँच प्रबंधित करें',
+  },
+  retry: {
+    button: 'फिर से कोशिश करें',
+    loading: 'आपके पिछले काम के विकल्प भरे जा रहे हैं…',
+    loadError: 'पिछला काम लोड नहीं हो सका।',
+    prefilled: 'आपके पिछले काम से भर दिया गया है। कीमत जाँचें और शुरू करें दबाएँ: उससे पहले कुछ नहीं चलेगा।',
+    keptUpload: 'आपके पिछले काम की वीडियो फ़ाइल अभी मौजूद है और वही इस्तेमाल होगी।',
+    fileGone: 'आपके पिछले काम की वीडियो फ़ाइल अब नहीं रखी गई है। उसे दोबारा चुनें।',
+    modelsGone: 'ये मॉडल अब इस्तेमाल नहीं हो सकते: {models}। इन्हें हटाकर दूसरे चुनें।',
+    modelUnavailable: 'अब उपलब्ध नहीं',
   },
   estimate: {
     title: 'कीमत का अनुमान',
@@ -421,7 +437,7 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     retriesAt: '{time} पर फिर कोशिश होगी',
     uploadedPercent: '{percent}% अपलोड',
     changeVisibility: 'अपलोड शुरू होने से पहले दृश्यता बदलें',
-    automaticPrivate: 'निजी: अपने-आप होने वाले अपलोड हमेशा निजी होते हैं।',
+    automaticVisibility: 'अपने-आप अपलोड: {visibility}',
     actionError: 'अपलोड बदला नहीं जा सका।',
     linkRemoved:
       'ClawAI ने इस वीडियो का सहेजा हुआ लिंक हटा दिया है, क्योंकि YouTube डेटा बिना जाँच के केवल 30 दिन रखा जा सकता है। इसे YouTube Studio में देखें।',

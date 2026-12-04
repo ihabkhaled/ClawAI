@@ -1,6 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 
-import { type ChatMessage, type ChatThread } from '../../../generated/prisma';
+import { type ChatMessage, type ChatThread, type Prisma } from '../../../generated/prisma';
 import { THREAD_HISTORY_FETCH_LIMIT } from '../../../common/constants/execution.constants';
 import { ChatMessagesRepository } from '../repositories/chat-messages.repository';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
@@ -17,6 +17,24 @@ import { PLUGIN_TOOL_SURFACES } from '../constants/plugin-tools.constants';
 import { currentLocalOnlyTurn } from '../utilities/local-only-turn.utility';
 import { pluginRefsFor, withPluginRefs } from '../utilities/plugin-refs.utility';
 import { ContextAssemblyManager } from './context-assembly.manager';
+import { MediaLinkManager } from './media-link.manager';
+import { MEDIA_LINK_SURFACES } from '../constants/media-link.constants';
+import { type AssembledContext } from '../types/context.types';
+import { type SearchLinksRequest, type StoredMediaLink } from '../types/media-link-turn.types';
+import { MediaLinkOrigin } from '../../../common/enums/media-link-origin.enum';
+import {
+  carriesMediaLink as carries,
+  hasPreparedMediaLinks,
+  isFollowUpCandidate,
+  keepingMediaLinks,
+  mediaLinkAddress,
+  pastedMediaCandidates,
+  searchMediaCandidates,
+  storedMediaLinksOf,
+  threadMediaLinks,
+  urlsOfEvidenceBlock,
+  withMediaLinkMetadata,
+} from '../utilities/media-link.utility';
 
 /**
  * The one way to ask "what should this model see?".
@@ -47,17 +65,21 @@ import { ContextAssemblyManager } from './context-assembly.manager';
 @Injectable()
 export class ChatContextGatewayManager {
   private readonly logger = new Logger(ChatContextGatewayManager.name);
+  private readonly searchReads = new Map<string, Promise<AssembledContext>>();
 
   constructor(
     private readonly chatMessagesRepository: ChatMessagesRepository,
     private readonly chatThreadsRepository: ChatThreadsRepository,
     private readonly contextAssemblyManager: ContextAssemblyManager,
     private readonly modelContextWindow: ModelContextWindowClient,
+    /** Platform links (ADR-271). Optional so a hand-built gateway (specs) reads none. */
+    @Optional() private readonly mediaLinks?: MediaLinkManager,
   ) {}
 
   async build(request: ChatContextRequest): Promise<ChatContextBundle> {
     const { messages, thread } = await this.loadThreadMaterial(request);
-    const windowed = this.windowAt(messages, request.routedMessageId);
+    const loaded = this.windowAt(messages, request.routedMessageId);
+    const { windowed, linkedFileIds } = await this.withLinksRead(request, loaded);
 
     const baseSettings = this.extractThreadSettings(thread);
     const withReserve =
@@ -71,7 +93,9 @@ export class ChatContextGatewayManager {
 
     // A caller's explicit list wins: a lab mode receives attachments on its DTO
     // before any message row carries them.
-    const fileIds = request.fileIds ?? this.latestUserFileIds(windowed);
+    const fileIds = [
+      ...new Set([...(request.fileIds ?? this.latestUserFileIds(windowed)), ...linkedFileIds]),
+    ];
 
     const context = await this.contextAssemblyManager.assemble(
       request.userId,
@@ -120,6 +144,169 @@ export class ChatContextGatewayManager {
       fileIds,
       latestUserMetadata: this.latestUserMetadata(windowed),
     };
+  }
+
+  /**
+   * Reads the platform links of the turn's own prompt (and of a lab's search evidence) once, stores them on the user
+   * turn, and attaches any downloaded video. The stored row is what a follow-up reads again.
+   */
+  private async withLinksRead(
+    request: ChatContextRequest,
+    windowed: ChatMessage[],
+  ): Promise<{ windowed: ChatMessage[]; linkedFileIds: string[] }> {
+    const unchanged = { windowed, linkedFileIds: [] };
+    const latest = [...windowed].reverse().find((message) => message.role === 'USER');
+    if (
+      this.mediaLinks === undefined ||
+      request.threadId === null ||
+      latest === undefined ||
+      !MEDIA_LINK_SURFACES.has(request.surface) ||
+      hasPreparedMediaLinks(latest.metadata)
+    ) {
+      return unchanged;
+    }
+    const searchUrls = urlsOfEvidenceBlock(request.researchEvidenceInstruction ?? '');
+    const known = threadMediaLinks(windowed);
+    // A follow-up with no link may still need to see one the thread only read.
+    if (
+      pastedMediaCandidates(latest.content).length === 0 &&
+      searchUrls.length === 0 &&
+      !known.some(isFollowUpCandidate)
+    ) {
+      return unchanged;
+    }
+    const turn = await this.mediaLinks.prepare({
+      userId: request.userId,
+      threadId: request.threadId,
+      text: latest.content,
+      searchUrls,
+      known,
+    });
+    const stored = await this.storeLinks(latest, turn.links, turn.fileIds);
+    return {
+      windowed: windowed.map((message) => (message.id === latest.id ? stored : message)),
+      linkedFileIds: turn.fileIds,
+    };
+  }
+
+  private async storeLinks(
+    message: ChatMessage,
+    links: Parameters<typeof withMediaLinkMetadata>[1],
+    fileIds: readonly string[],
+  ): Promise<ChatMessage> {
+    let metadata: Record<string, unknown> = withMediaLinkMetadata(
+      message.metadata as Record<string, unknown> | null,
+      links,
+      fileIds,
+    );
+    try {
+      // Reading links is slow: the row is read again, and an edited message is left to its edit.
+      const current = await this.chatMessagesRepository.findById(message.id);
+      if (current === null || (current?.content ?? message.content) !== message.content) {
+        return message;
+      }
+      metadata = keepingMediaLinks(current?.metadata, metadata);
+      await this.chatMessagesRepository.updateMetadata(
+        message.id,
+        metadata as Prisma.InputJsonValue,
+      );
+    } catch (error: unknown) {
+      this.logger.warn(`storeLinks: ${error instanceof Error ? error.message : 'unknown'}`);
+    }
+    return { ...message, metadata: metadata as Prisma.JsonValue };
+  }
+
+  /**
+   * A search that runs after the context is built (Compare and Consensus research, a promised search, a model's own
+   * `web_search`, search-first): the videos among its results are read and added to that context. One at a time per
+   * thread, so lanes searching side by side read and download a video once. Never throws.
+   */
+  async withSearchLinks(request: SearchLinksRequest): Promise<AssembledContext> {
+    const previous = this.searchReads.get(request.threadId) ?? Promise.resolve();
+    const current = previous.then(async () => this.readSearchLinks(request));
+    this.searchReads.set(request.threadId, current);
+    try {
+      return await current;
+    } finally {
+      if (this.searchReads.get(request.threadId) === current) {
+        this.searchReads.delete(request.threadId);
+      }
+    }
+  }
+
+  private async readSearchLinks(request: SearchLinksRequest): Promise<AssembledContext> {
+    const { context, userId, question } = request;
+    const manager = this.mediaLinks;
+    if (manager === undefined) {
+      return context;
+    }
+    try {
+      const messages = await this.chatMessagesRepository.findRecentByThreadId(
+        request.threadId,
+        THREAD_HISTORY_FETCH_LIMIT,
+      );
+      const chronological = [...messages].reverse();
+      const latest = [...chronological].reverse().find((message) => message.role === 'USER');
+      if (latest === undefined) {
+        return context;
+      }
+      const found = searchMediaCandidates(request.urls, pastedMediaCandidates(latest.content));
+      const stored = storedMediaLinksOf(latest.metadata);
+      const matches = (link: StoredMediaLink, url: string): boolean =>
+        link.url === url || mediaLinkAddress(link) === url;
+      const fresh = found.filter((url) => !stored.some((link) => matches(link, url)));
+      const read = await this.readFresh(manager, request, latest, chronological, fresh);
+      // Another lane or an earlier search of this message may have read it: this context still needs it.
+      const added = [
+        ...stored.filter(
+          (link) => found.some((url) => matches(link, url)) && !carries(context, link.url),
+        ),
+        ...read,
+      ];
+      return added.length === 0
+        ? context
+        : await this.contextAssemblyManager.withLinkedMedia(
+            context,
+            userId,
+            added,
+            request.settings,
+            question,
+          );
+    } catch (error: unknown) {
+      this.logger.warn(`readSearchLinks: ${error instanceof Error ? error.message : 'unknown'}`);
+      return context;
+    }
+  }
+
+  private async readFresh(
+    manager: MediaLinkManager,
+    request: SearchLinksRequest,
+    latest: ChatMessage,
+    chronological: ChatMessage[],
+    urls: readonly string[],
+  ): Promise<StoredMediaLink[]> {
+    if (urls.length === 0) {
+      return [];
+    }
+    const stored = storedMediaLinksOf(latest.metadata);
+    const turn = await manager.prepare({
+      userId: request.userId,
+      threadId: request.threadId,
+      text: request.question,
+      searchUrls: urls,
+      known: threadMediaLinks(chronological),
+      searchOnly: true,
+      searchWatched: stored.filter(
+        (link) => link.origin === MediaLinkOrigin.SEARCH && link.fileId !== undefined,
+      ).length,
+    });
+    // A third spelling of a video the message already has is not a second link.
+    const taken = new Set(stored.map(mediaLinkAddress));
+    const added = turn.links.filter((link) => !taken.has(mediaLinkAddress(link)));
+    if (added.length > 0) {
+      await this.storeLinks(latest, [...stored, ...added], turn.fileIds);
+    }
+    return added;
   }
 
   // Inside a local-only run (a lab on such a conversation) only local helpers may read attachments.

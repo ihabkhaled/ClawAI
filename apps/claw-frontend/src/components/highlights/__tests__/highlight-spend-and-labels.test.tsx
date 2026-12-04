@@ -31,6 +31,7 @@ function row(overrides: Parameters<typeof highlightJob>[0]): void {
         job={highlightJob({ status: HighlightJobStatus.COMPLETED, ...overrides })}
         t={englishT}
         locale="en"
+        canRetry={false}
         onDelete={vi.fn()}
       />
     </ul>,

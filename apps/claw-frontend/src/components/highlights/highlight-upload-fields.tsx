@@ -15,7 +15,7 @@ import { highlightEnumKey } from '@/utilities/highlight-format.utility';
 
 /**
  * Account, visibility and the three YouTube declarations, shared by the wizard and the dialog.
- * Automatic uploads are always private, so they offer no visibility and say so.
+ * Visibility starts private; making automatic uploads public carries a warning (ADR-270).
  */
 export function HighlightUploadFields({
   idPrefix,
@@ -48,37 +48,48 @@ export function HighlightUploadFields({
           </SelectContent>
         </Select>
       </div>
-      {isAutomatic ? (
-        <p className="text-sm sm:self-end">{t('highlights.publish.autoUploadPrivate')}</p>
-      ) : (
-        <div className="space-y-1">
-          <label htmlFor={`${idPrefix}-visibility`} className="text-sm font-medium">
-            {t('highlights.publish.visibilityLabel')}
-          </label>
-          <Select
-            name={`${idPrefix}-visibility`}
-            value={form.visibility}
-            onValueChange={(value) =>
-              patch({
-                visibility:
-                  Object.values(HighlightVisibility).find((item) => item === value) ??
-                  HighlightVisibility.PRIVATE,
-              })
-            }
+      <div className="space-y-1">
+        <label htmlFor={`${idPrefix}-visibility`} className="text-sm font-medium">
+          {t('highlights.publish.visibilityLabel')}
+        </label>
+        <Select
+          name={`${idPrefix}-visibility`}
+          value={form.visibility}
+          onValueChange={(value) =>
+            patch({
+              visibility:
+                Object.values(HighlightVisibility).find((item) => item === value) ??
+                HighlightVisibility.PRIVATE,
+            })
+          }
+        >
+          <SelectTrigger
+            id={`${idPrefix}-visibility`}
+            aria-describedby={isAutomatic ? `${idPrefix}-visibility-note` : undefined}
           >
-            <SelectTrigger id={`${idPrefix}-visibility`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.values(HighlightVisibility).map((item) => (
-                <SelectItem key={item} value={item}>
-                  {t(highlightEnumKey(HighlightEnumSection.VISIBILITY, item))}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.values(HighlightVisibility).map((item) => (
+              <SelectItem key={item} value={item}>
+                {t(highlightEnumKey(HighlightEnumSection.VISIBILITY, item))}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      {isAutomatic ? (
+        <div id={`${idPrefix}-visibility-note`} className="space-y-1 sm:col-span-2">
+          <p className="text-muted-foreground text-xs">
+            {t('highlights.publish.autoUploadVisibilityHint')}
+          </p>
+          {form.visibility === HighlightVisibility.PUBLIC ? (
+            <p role="status" className="text-destructive text-sm font-medium">
+              {t('highlights.publish.autoUploadPublicNote')}
+            </p>
+          ) : null}
         </div>
-      )}
+      ) : null}
       <p className="text-muted-foreground text-xs sm:col-span-2">
         {t('highlights.publish.declarationsHint')}
       </p>

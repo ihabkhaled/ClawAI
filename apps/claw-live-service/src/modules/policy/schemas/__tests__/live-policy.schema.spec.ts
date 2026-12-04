@@ -90,3 +90,16 @@ describe('livePolicySchema per-plan limits and the Twitch client id (2026-11-30)
     },
   );
 });
+
+describe('chatMediaLinksEnabled (ADR-271)', () => {
+  it('keeps the switch off through a parse, and adds nothing to a version without it', () => {
+    expect(livePolicySchema.parse({ ...base, chatMediaLinksEnabled: false })).toHaveProperty(
+      'chatMediaLinksEnabled',
+      false,
+    );
+    expect(livePolicySchema.parse(base)).not.toHaveProperty('chatMediaLinksEnabled');
+    expect(livePolicySchema.safeParse({ ...base, chatMediaLinksEnabled: 'no' }).success).toBe(
+      false,
+    );
+  });
+});

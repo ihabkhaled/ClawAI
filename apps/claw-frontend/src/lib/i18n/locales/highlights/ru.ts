@@ -104,6 +104,10 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     languageHint: 'На этом языке пишутся названия, описания, теги и объяснения.',
     noteLabel: 'Искать также (необязательно)',
     notePlaceholder: 'Например: моменты, где гость говорит о ценах',
+    styleLabel: 'Указания для ИИ (необязательно)',
+    styleHint: 'Влияют на названия, описания и теги.',
+    stylePlaceholder:
+      'Например: пиши названия и описания на разговорном египетском арабском, а не на литературном. Или: используй неформальный английский сленг.',
     invalidClipCount: 'Введите целое число от 1 до {max}.',
     invalidClipLength: 'Укажите целые секунды от {min} до {max}, сначала меньшее значение.',
     invalidCategories: 'Выберите хотя бы один вид моментов.',
@@ -155,8 +159,10 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     autoUploadLabel: 'Загрузить клипы на мой канал YouTube, когда они будут готовы',
     autoUploadHint:
       'Загружаются только лучшие клипы, прошедшие все проверки, не более 5. Остальные вы сможете загрузить сами позже.',
-    autoUploadPrivate:
-      'Автоматические загрузки всегда приватные. Проверьте их на YouTube, прежде чем менять, кто их видит.',
+    autoUploadVisibilityHint:
+      'По умолчанию доступ закрытый. Проверьте клипы на YouTube, прежде чем открывать их большему числу людей.',
+    autoUploadPublicNote:
+      'Открытый доступ: любой пользователь YouTube увидит эти клипы сразу после загрузки, до того как вы их проверите.',
     autoUploadBothNote: 'При двух форматах автоматически загружается только вертикальная версия.',
     accountLabel: 'Канал YouTube',
     visibilityLabel: 'Доступ',
@@ -182,6 +188,17 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     termsLink: 'Условия использования YouTube',
     privacyLink: 'Политика конфиденциальности Google',
     accessLink: 'Управление доступом в аккаунте Google',
+  },
+  retry: {
+    button: 'Повторить',
+    loading: 'Переносим настройки вашего прошлого задания…',
+    loadError: 'Не удалось загрузить прошлое задание.',
+    prefilled:
+      'Заполнено по вашему прошлому заданию. Проверьте цену и нажмите «Начать»: до этого ничего не запускается.',
+    keptUpload: 'Видеофайл из прошлого задания всё ещё сохранён и будет использован.',
+    fileGone: 'Видеофайл из прошлого задания больше не хранится. Выберите его снова.',
+    modelsGone: 'Эти модели больше нельзя использовать: {models}. Уберите их и выберите другие.',
+    modelUnavailable: 'Больше недоступна',
   },
   estimate: {
     title: 'Оценка стоимости',
@@ -437,7 +454,7 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     retriesAt: 'Повторная попытка {time}',
     uploadedPercent: 'Загружено {percent}%',
     changeVisibility: 'Изменить доступ до начала загрузки',
-    automaticPrivate: 'Приватно: автоматические загрузки всегда приватные.',
+    automaticVisibility: 'Автоматическая загрузка: {visibility}',
     actionError: 'Не удалось изменить загрузку.',
     linkRemoved:
       'ClawAI удалил сохранённую ссылку на это видео: данные YouTube можно хранить без проверки не более 30 дней. Найдите его в YouTube Studio.',

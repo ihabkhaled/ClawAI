@@ -32,6 +32,7 @@ import {
   HIGHLIGHT_SOURCE_PROBE_PORT,
   HIGHLIGHT_STAGE_REGISTRY,
   HIGHLIGHT_TOKEN_METER_PORT,
+  HIGHLIGHT_UPLOAD_PORT,
 } from '../../../contracts/constants/highlight-tokens.constants';
 import type { HighlightPolicyPort } from '../../../contracts/ports/highlight-policy.port';
 import { HighlightPolicyModule } from '../../../policy/highlight-policy.module';
@@ -102,6 +103,14 @@ export class HighlightWorld {
   readonly quotas = new Map<string, unknown>();
   /** The token meter's one call the control routes make: giving back a deleted job's holds. */
   readonly tokenMeter = { releaseForJob: vi.fn((): Promise<number> => Promise.resolve(0)) };
+  /** The upload package: no job has an uploaded file unless a spec says so. */
+  readonly uploads = {
+    isUsable: vi.fn((): Promise<boolean> => Promise.resolve(true)),
+    keptViewForJob: vi.fn((): Promise<unknown> => Promise.resolve(null)),
+    uploadOfJob: vi.fn((): Promise<string | null> => Promise.resolve(null)),
+    remove: vi.fn((): Promise<void> => Promise.resolve()),
+    purgeUser: vi.fn((): Promise<void> => Promise.resolve()),
+  };
   readonly entitlements: { getEntitlements: Mock<(userId: string) => Promise<unknown>> } = {
     getEntitlements: vi.fn((userId: string): Promise<unknown> => {
       const slug = this.plans.get(userId) ?? null;
@@ -174,6 +183,7 @@ export class HighlightWorld {
       { provide: HIGHLIGHT_EVENT_PORT, useValue: this.ports.events },
       { provide: HIGHLIGHT_STAGE_REGISTRY, useValue: this.ports.registry },
       { provide: HIGHLIGHT_TOKEN_METER_PORT, useValue: this.tokenMeter },
+      { provide: HIGHLIGHT_UPLOAD_PORT, useValue: this.uploads },
     ];
   }
 

@@ -147,6 +147,7 @@ export function highlightJob(overrides: Partial<HighlightJobDetail> = {}): Highl
     sourceExpiresAt: null,
     clipsExpireAt: null,
     resultsExpired: false,
+    retryable: false,
     resultRetentionHours: 2,
     settings: {
       outputLanguage: Locale.EN,

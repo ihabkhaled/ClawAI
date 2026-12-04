@@ -1,6 +1,3 @@
-import { HighlightVisibility } from '@claw/shared-types';
-
-import { isHighlightAutomaticUpload } from '../../shared/utilities/highlight-automatic-upload.utility';
 import {
   HIGHLIGHT_SESSION_GONE_STATUSES,
   HIGHLIGHT_STATUS_RESUME_INCOMPLETE,
@@ -22,20 +19,14 @@ import {
 import { highlightRefusal, isHighlightSuccessStatus } from './highlight-google-result.utility';
 import { highlightTagList } from './highlight-youtube-content.utility';
 
-/**
- * A publication's frozen values as the upload sends them. An automatic upload goes out private
- * whatever its row says: this is the last place before YouTube.
- */
+/** A publication's frozen values as the upload sends them. */
 export function highlightUploadMetadata(row: HighlightUploadRow): HighlightUploadMetadata {
   return {
     title: row.title,
     description: row.description,
     tags: highlightTagList(row.tags),
     language: row.language,
-    privacyStatus: (isHighlightAutomaticUpload(row)
-      ? HighlightVisibility.PRIVATE
-      : row.visibility
-    ).toLowerCase(),
+    privacyStatus: row.visibility.toLowerCase(),
     madeForKids: row.madeForKids,
     paidPromotion: row.paidPromotion,
     syntheticMedia: row.syntheticMedia,

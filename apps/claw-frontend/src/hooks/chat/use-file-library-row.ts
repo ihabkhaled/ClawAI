@@ -14,13 +14,15 @@ import {
 } from '@/utilities/file-type-icon.utility';
 import { formatFileSize } from '@/utilities/format.utility';
 import { getHtmlLanguage } from '@/utilities/locale.utility';
+import { getVideoLabelKey } from '@/utilities/media-recording.utility';
 
 /**
  * What a library row says about its file: "1.2 MB · Oct 5", plus a status word
  * only while the file is not ready (a ready file needs no badge — calm).
  *
  * A recorded clip reads as something the user SPOKE ("Voice note" / "Video
- * note"), not a document they attached, and an archive says it attaches whole
+ * note"), not a document they attached (a video that was downloaded or uploaded
+ * is just "Video"), and an archive says it attaches whole
  * ("Attach whole · 12 files") — what the old paperclip rows said.
  */
 export function useFileLibraryRow(file: UploadedFile): UseFileLibraryRowReturn {
@@ -36,7 +38,7 @@ export function useFileLibraryRow(file: UploadedFile): UseFileLibraryRowReturn {
     kindLabel = t('chat.attachment.voiceNote');
   } else if (isVideoMime(file.mimeType)) {
     KindIcon = Video;
-    kindLabel = t('chat.attachment.videoNote');
+    kindLabel = t(getVideoLabelKey(file.filename));
   } else if (isArchive) {
     kindLabel = [
       t('files.archive.attachWhole'),

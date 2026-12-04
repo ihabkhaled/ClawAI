@@ -107,6 +107,7 @@ import { PdfPasswordProtectedError } from '../../../common/errors/pdf-password-p
 import { isDamagedPdfError, isPdfPasswordError } from '../utilities/pdf-read-error.utility';
 import { FileProcessingManager } from '../managers/file-processing.manager';
 import { readVideoMediaSummary } from '../utilities/video-media-summary.utility';
+import { creditRefusalPart } from '../utilities/transcription-credit-refusal.utility';
 import { type FileProcessingContract } from '../types/zip-expansion.types';
 import { type FileListRow } from '../types/archive-entries.types';
 import { type RemovableFile } from '../types/file-removal.types';
@@ -645,6 +646,7 @@ export class FilesService {
       ingestionStatus: resolveEffectiveIngestionStatus(file),
       extractionError: file.extractionError,
       extractedTextLength: file.extractedText?.length ?? 0,
+      ...creditRefusalPart(file),
     };
   }
 

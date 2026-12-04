@@ -100,5 +100,14 @@ export const ES_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'El panel de ClawAI en la pantalla de un teléfono.',
       caption: 'Tu panel también cabe en una pantalla pequeña.',
     },
+    [MarketingSceneId.LINKS_WATCHED_VIDEO]: {
+      alt: 'Un chat de ClawAI con un enlace de YouTube a un vídeo de la NASA sobre eclipses, su miniatura y duración, un registro de lectura, descarga y transcripción, y una respuesta que describe las animaciones con sus tiempos.',
+      caption:
+        'Si se pregunta qué se ve, ClawAI descarga el vídeo, lo mira y responde con los tiempos.',
+    },
+    [MarketingSceneId.LINKS_CAPTIONS_ANSWER]: {
+      alt: 'Un chat de ClawAI con un enlace de YouTube y un resumen con marcas de tiempo sobre el eclipse lunar, que indica que el vídeo no se descargó y que el texto sale de su transcripción y descripción.',
+      caption: 'Un resumen puede salir de los subtítulos y la descripción, sin descargar el vídeo.',
+    },
   },
 };

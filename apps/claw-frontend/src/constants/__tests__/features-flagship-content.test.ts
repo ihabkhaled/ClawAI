@@ -44,12 +44,15 @@ function prose(locale: Locale, capability: FeatureFlagshipCapability): string[] 
 }
 
 describe('/features flagship pages', () => {
-  it('ships twelve flagship pages, all in the render order', () => {
-    expect(FLAGSHIP_CAPABILITIES).toHaveLength(12);
+  it('ships thirteen flagship pages, all in the render order', () => {
+    expect(FLAGSHIP_CAPABILITIES).toHaveLength(13);
     for (const capability of FLAGSHIP_CAPABILITIES) {
       expect(FEATURES_CAPABILITY_ORDER).toContain(capability);
-      // The research page was re-checked on its own (research-feature-page.test.ts).
-      if (capability !== FeatureCapability.NARRATED_RESEARCH) {
+      // The research and links pages carry their own review dates (their own test files).
+      if (
+        capability !== FeatureCapability.NARRATED_RESEARCH &&
+        capability !== FeatureCapability.LINKS_IN_CHAT
+      ) {
         expect(getFeatureCapabilityReviewDate(capability)).toBe(FEATURES_FLAGSHIP_REVIEW_DATE);
       }
     }

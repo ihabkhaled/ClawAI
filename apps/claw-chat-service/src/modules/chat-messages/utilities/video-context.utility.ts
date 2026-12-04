@@ -13,12 +13,14 @@ import {
   VIDEO_BLOCK_NO_TRANSCRIPT,
   VIDEO_BLOCK_TRANSCRIPT_LABEL,
   VIDEO_BLOCK_UNKNOWN,
+  VIDEO_BLOCK_UNTIMED_GUIDANCE,
   VIDEO_DOCUMENT_HEADER_PREFIX,
   VIDEO_FAILED_DEFAULT_REASON,
   VIDEO_FAILED_NOTE,
   VIDEO_FRAME_IMAGE_LABEL,
   VIDEO_FRAME_OBSERVATION_HEADER,
   VIDEO_FRAMES_TRANSCRIPT_ONLY_NOTE,
+  VIDEO_STAMPED_LINE_PATTERN,
   VIDEO_STILL_PROCESSING_NOTE,
 } from '../constants/video-delivery.constants';
 import {
@@ -126,12 +128,15 @@ export function formatVideoHeader(filename: string, media: FileMediaSummary | un
  */
 export function formatVideoContextBlock(input: VideoContextBlockInput): string {
   const transcript = videoTranscriptBody(input.document);
+  const frames = frameLines(input);
+  const timed =
+    VIDEO_STAMPED_LINE_PATTERN.test(transcript) || frames[0] !== VIDEO_FRAMES_TRANSCRIPT_ONLY_NOTE;
   const lines = [
     formatVideoHeader(input.filename, input.media),
     VIDEO_BLOCK_TRANSCRIPT_LABEL,
     transcript.length > 0 ? transcript : VIDEO_BLOCK_NO_TRANSCRIPT,
-    ...frameLines(input),
-    VIDEO_BLOCK_GUIDANCE,
+    ...frames,
+    timed ? VIDEO_BLOCK_GUIDANCE : VIDEO_BLOCK_UNTIMED_GUIDANCE,
   ];
   return lines.join('\n');
 }

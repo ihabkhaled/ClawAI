@@ -176,10 +176,19 @@ export class ParallelExecutionManager {
       );
       const { context: enrichedContext, transcript: researchTranscript } =
         await this.applyResearchEnrichment(context, userMessageContent, researchOptions, threadId);
+      // Videos among the search results are read and attached for every lane (ADR-271).
+      const laneContext = await this.chatContextGateway.withSearchLinks({
+        context: enrichedContext,
+        userId,
+        threadId,
+        question: userMessageContent,
+        urls: researchTranscript?.sources.map((source) => source.url) ?? [],
+        settings: threadSettings,
+      });
       const responsesRaw = await this.underRunStop(threadId, async () => {
         // Each lane's files are fitted to ITS window first (no model is called), so each hold is sized for what
         // that lane will be sent.
-        const fits = await this.fitLanes(models, enrichedContext, threadSettings);
+        const fits = await this.fitLanes(models, laneContext, threadSettings);
         // EDGE CASE E2 - all-or-nothing. Every lane is reserved before a single
         // provider is called. Reserving lazily per lane would let a five-model
         // comparison spend on two lanes and then render three "insufficient
@@ -187,7 +196,7 @@ export class ParallelExecutionManager {
         // either: the two that ran really were paid for.
         const laneHolds = await this.reserveAllLanes(
           models,
-          enrichedContext,
+          laneContext,
           parallelGroupId,
           fits.map((fit) => fit.context),
         );
@@ -197,7 +206,7 @@ export class ParallelExecutionManager {
         return this.executeAllModels(
           userId,
           models,
-          enrichedContext,
+          laneContext,
           threadSettings,
           judgeConfig,
           criticConfig,
@@ -462,6 +471,7 @@ export class ParallelExecutionManager {
         query: finalQuery,
         userAuthHeader: `Bearer ${options.userToken}`,
         threadId,
+        userId: context.userId,
         // The second drop point. Without this the search runs on whatever
         // research-service picks, while the UI reports the user's choice.
         providerId: options.providerId,

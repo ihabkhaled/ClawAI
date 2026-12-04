@@ -2769,6 +2769,11 @@
           "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
         },
         {
+          "method": "GET",
+          "route": "/highlights/jobs/:id/retry-draft",
+          "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
+        },
+        {
           "method": "POST",
           "route": "/highlights/jobs/:id/rights",
           "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
@@ -2862,6 +2867,16 @@
           "method": "GET",
           "route": "/highlights/youtube/videos",
           "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-youtube-accounts.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/media-links/describe",
+          "source": "apps/claw-live-service/src/modules/media-links/controllers/media-links-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/media-links/fetch",
+          "source": "apps/claw-live-service/src/modules/media-links/controllers/media-links-internal.controller.ts"
         },
         {
           "method": "GET",
@@ -10575,7 +10590,7 @@
           "file": "skills/add-a-shared-package-to-a-service.md"
         },
         {
-          "bytes": 32973,
+          "bytes": 33351,
           "file": "skills/add-a-voice-note-or-transcription-path.md"
         },
         {
@@ -10981,7 +10996,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6441
+        "value": 6442
       },
       "localeCount": 13,
       "locales": [
@@ -13849,7 +13864,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 442
+        "testFiles": 449
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -13869,7 +13884,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1278
+        "testFiles": 1284
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -13881,7 +13896,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 281
+        "testFiles": 285
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -14799,7 +14814,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 64,
-    "endpointCount": 1102,
+    "endpointCount": 1105,
     "envVarCount": 404,
     "eventCount": 193,
     "frontendRouteCount": 203,
@@ -14811,7 +14826,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3888,
+    "totalTestFiles": 3905,
     "workspaceCount": 29
   }
 }

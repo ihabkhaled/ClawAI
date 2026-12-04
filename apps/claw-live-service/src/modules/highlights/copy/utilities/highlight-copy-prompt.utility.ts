@@ -6,7 +6,10 @@ import { HIGHLIGHT_SPEECH_LINE_MAX_CHARS } from '../../contracts/constants/highl
 import { highlightSpeechWithin } from '../../contracts/utilities/highlight-speech-window.utility';
 import { streamDataBlock } from '../../../processing/utilities/stream-prompt.utility';
 import type { HighlightResearchBrief } from '../../contracts/schemas/highlight-research-brief.schema';
-import { cleanHighlightText } from '../../research/utilities/highlight-untrusted-text.utility';
+import {
+  cleanHighlightStyle,
+  cleanHighlightText,
+} from '../../research/utilities/highlight-untrusted-text.utility';
 import {
   fitHighlightLines,
   highlightLanguageName,
@@ -27,6 +30,7 @@ import {
 } from '../constants/highlight-copy.constants';
 import {
   HIGHLIGHT_COPY_LANGUAGE_LINE,
+  HIGHLIGHT_COPY_STYLE_LINE,
   HIGHLIGHT_COPY_SYSTEM_PROMPT,
 } from '../constants/highlight-copy-prompt.constants';
 import type { HighlightCopyPromptInput } from '../types/highlight-copy.types';
@@ -66,8 +70,11 @@ export function highlightCopyUserBudget(): number {
 }
 
 export function buildHighlightCopyPrompt(input: HighlightCopyPromptInput): string {
+  // Above the data block: it is the user's own request, limited to wording by the system prompt.
+  const style = cleanHighlightStyle(input.styleInstructions);
   const head = [
     `${HIGHLIGHT_COPY_LANGUAGE_LINE} ${highlightLanguageName(input.language)}.`,
+    ...(style === '' ? [] : [`${HIGHLIGHT_COPY_STYLE_LINE} ${style}`]),
     `Clip category: ${input.category}`,
     `Clip length: ${String(Math.round((input.endMs - input.startMs) / 1_000))} seconds`,
   ].join('\n');

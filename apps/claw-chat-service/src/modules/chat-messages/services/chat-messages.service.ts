@@ -51,6 +51,20 @@ import { ResearchMode } from '../../../common/enums/research-mode.enum';
 import { DerivedImageDescriptionStore } from './derived-image-description-store.service';
 import { NarrationKind } from '../../../common/enums/narration-kind.enum';
 import { NarrationService } from './narration.service';
+import { ChatContextGatewayManager } from '../managers/chat-context-gateway.manager';
+import { MediaLinkManager } from '../managers/media-link.manager';
+import { MEDIA_LINK_HISTORY_LOOKBACK } from '../constants/media-link.constants';
+import type { MediaLinkTurn, StoredMediaLink } from '../types/media-link-turn.types';
+import {
+  isFollowUpCandidate,
+  keepingMediaLinks,
+  pastedMediaCandidates,
+  searchUrlsOfRun,
+  storedMediaLinksOf,
+  threadMediaLinks,
+  withMediaLinkMetadata,
+  withoutMediaLinks,
+} from '../utilities/media-link.utility';
 import { ResearchOrchestratorManager } from '../managers/research-orchestrator.manager';
 import { AppConfig } from '../../../app/config/app.config';
 import {
@@ -369,6 +383,9 @@ export class ChatMessagesService implements OnModuleInit {
     @Optional() private readonly pastedLinkAbuse?: PastedLinkAbuseService,
     // Last for the same reason. Absent → a Stop pressed while a promised search is checked or run is not heard here.
     @Optional() private readonly streamCancellation?: StreamCancellationService,
+    // Last for the same reason. Absent → pasted video and post links are not read (ADR-271).
+    @Optional() private readonly mediaLinks?: MediaLinkManager,
+    @Optional() private readonly contextGateway?: ChatContextGatewayManager,
   ) {
     this.structuredLogger = new StructuredLogger(
       this.rabbitMQService,
@@ -417,7 +434,7 @@ export class ChatMessagesService implements OnModuleInit {
     );
     const publish = await this.buildCreatedPublisher(message, userId, dto, routing, entitlements);
 
-    if (this.isPlainSend(dto)) {
+    if (await this.isPlainSend(dto)) {
       publish();
       return message;
     }
@@ -445,6 +462,8 @@ export class ChatMessagesService implements OnModuleInit {
           routing.forcedProvider,
           routing.forcedModel,
           publish,
+          (fileIds) =>
+            this.buildCreatedPublisher(message, userId, { ...dto, fileIds }, routing, entitlements),
         ),
     );
 
@@ -468,13 +487,42 @@ export class ChatMessagesService implements OnModuleInit {
 
   // A message that COMMANDS a page to be read ("crawl <url>") still goes through
   // the research path with research off; `runResearchForIntent` re-checks the plan.
-  private isPlainSend(dto: CreateMessageDto): boolean {
+  // So does one with link work: reading or watching a video or post takes time.
+  private async isPlainSend(dto: CreateMessageDto): Promise<boolean> {
     const researchOff = dto.researchMode === undefined || dto.researchMode === ResearchMode.NONE;
     return (
       researchOff &&
       resolveExplicitFetchMode(dto.content) === null &&
-      !asksAboutThisPlatform(dto.content)
+      !asksAboutThisPlatform(dto.content) &&
+      !(await this.hasLinkWork(dto.threadId, dto.content))
     );
+  }
+
+  /** A link to read in the text, or one the thread only read that this message may need to see. */
+  private async hasLinkWork(threadId: string, text: string): Promise<boolean> {
+    if (this.mediaLinks === undefined) {
+      return false;
+    }
+    if (pastedMediaCandidates(text).length > 0) {
+      return true;
+    }
+    try {
+      return (await this.earlierMediaLinks(threadId)).some(isFollowUpCandidate);
+    } catch (error: unknown) {
+      this.logger.warn(`hasLinkWork: ${error instanceof Error ? error.message : 'error'}`);
+      return false;
+    }
+  }
+
+  private async earlierMediaLinks(
+    threadId: string,
+    exceptMessageId?: string,
+  ): Promise<StoredMediaLink[]> {
+    const recent = await this.chatMessagesRepository.findRecentByThreadId(
+      threadId,
+      MEDIA_LINK_HISTORY_LOOKBACK,
+    );
+    return threadMediaLinks(recent.filter((row) => row.id !== exceptMessageId).reverse());
   }
 
   private planHasVision(entitlements: UserEntitlements | null): boolean {
@@ -619,7 +667,56 @@ export class ChatMessagesService implements OnModuleInit {
     forcedProvider: string | undefined,
     forcedModel: string | undefined,
     publish: () => void,
+    republish: (fileIds: string[]) => Promise<() => void>,
   ): Promise<void> {
+    let publisher = publish;
+    try {
+      const run = await this.researchTurn(
+        userId,
+        userToken,
+        dto,
+        message,
+        quotes,
+        forcedProvider,
+        forcedModel,
+      );
+      // A video downloaded for this turn is an attachment of it, so routing must know.
+      const metadata = this.buildMessageMetadata(dto, run, quotes);
+      const fileIds = await this.readTurnLinks(userId, message, dto.content, metadata, run);
+      if (fileIds.length > 0) {
+        publisher = await republish([...(dto.fileIds ?? []), ...fileIds]);
+      }
+    } catch (error) {
+      this.logger.warn(
+        `createMessage: preparing ${message.id} failed - answering as sent: ${(error as Error).message}`,
+      );
+    } finally {
+      if (!(await this.wasSuperseded(message.id, dto.content))) {
+        publisher();
+      }
+    }
+  }
+
+  /** True once the message was edited or removed while slow work ran: the turn then belongs to the edit. */
+  private async wasSuperseded(messageId: string, content: string): Promise<boolean> {
+    try {
+      const current = await this.chatMessagesRepository.findById(messageId);
+      return current === null || (current?.content ?? content) !== content;
+    } catch (error: unknown) {
+      this.logger.warn(`wasSuperseded: ${error instanceof Error ? error.message : 'error'}`);
+      return false;
+    }
+  }
+
+  private async researchTurn(
+    userId: string,
+    userToken: string,
+    dto: CreateMessageDto,
+    message: ChatMessage,
+    quotes: MessageQuote[] | undefined,
+    forcedProvider: string | undefined,
+    forcedModel: string | undefined,
+  ): Promise<ResearchRunResponse | null> {
     try {
       const run = await this.runResearchIfRequested(
         userId,
@@ -629,21 +726,83 @@ export class ChatMessagesService implements OnModuleInit {
         forcedProvider,
         forcedModel,
       );
-      if (run !== null) {
+      if (run !== null && !(await this.wasSuperseded(message.id, dto.content))) {
         const metadata = this.buildMessageMetadata(dto, run, quotes);
         await this.chatMessagesRepository.updateMetadata(
           message.id,
           (metadata ?? {}) as Prisma.InputJsonValue,
         );
       }
+      return run;
     } catch (error) {
       this.logger.warn(
         `createMessage: research failed for ${message.id} - answering without it: ${(error as Error).message}`,
       );
       await this.narration.append(dto.threadId, { kind: NarrationKind.RESEARCH_FAILED });
-    } finally {
-      publish();
+      return null;
     }
+  }
+
+  /**
+   * Reads the video and post links of one turn (pasted, and the top search results) and stores them on the user
+   * message. Returns the videos downloaded to be watched. Never throws: a link never stops the answer (ADR-271).
+   */
+  private async readTurnLinks(
+    userId: string,
+    message: ChatMessage,
+    text: string,
+    metadata: object | undefined,
+    run: ResearchRunResponse | null,
+    ownLinks: readonly StoredMediaLink[] = [],
+  ): Promise<string[]> {
+    const manager = this.mediaLinks;
+    const searchUrls = searchUrlsOfRun(run);
+    if (manager === undefined) {
+      return [];
+    }
+    try {
+      const earlier = await this.earlierMediaLinks(message.threadId, message.id);
+      const pasted = pastedMediaCandidates(text);
+      if (pasted.length === 0 && searchUrls.length === 0 && !earlier.some(isFollowUpCandidate)) {
+        return [];
+      }
+      const turn = await manager.prepare({
+        userId,
+        threadId: message.threadId,
+        text,
+        searchUrls,
+        known: earlier,
+        // A link the edit removed from the message is gone with it.
+        reusable: ownLinks,
+      });
+      return await this.storeTurnLinks(message.id, text, metadata, turn);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `readTurnLinks: not read for ${message.id} - ${error instanceof Error ? error.message : 'error'}`,
+      );
+      return [];
+    }
+  }
+
+  /** Writes the read links on the user message, unless it was edited or removed meanwhile. */
+  private async storeTurnLinks(
+    messageId: string,
+    text: string,
+    metadata: object | undefined,
+    turn: MediaLinkTurn,
+  ): Promise<string[]> {
+    if (turn.links.length === 0 || (await this.wasSuperseded(messageId, text))) {
+      return [];
+    }
+    const current = await this.chatMessagesRepository.findById(messageId);
+    await this.chatMessagesRepository.updateMetadata(
+      messageId,
+      keepingMediaLinks(
+        current?.metadata,
+        withMediaLinkMetadata(metadata, turn.links, turn.fileIds),
+      ) as Prisma.InputJsonValue,
+    );
+    return turn.fileIds;
   }
 
   // Resolves plan-feature requirements for a single-message send and asserts
@@ -1868,12 +2027,71 @@ export class ChatMessagesService implements OnModuleInit {
 
     // Stored BEFORE the event goes out: the re-run reads the mode from the row.
     const rerun = await this.applyContextSaveMode(message, contextSaveMode);
+    // What the old text linked to goes with it.
+    const stripped = withoutMediaLinks(rerun.metadata);
+    if (stripped !== null) {
+      await this.chatMessagesRepository.updateMetadata(
+        message.id,
+        stripped as Prisma.InputJsonValue,
+      );
+    }
+    const turn = stripped === null ? rerun : { ...rerun, metadata: stripped as Prisma.JsonValue };
+    const publish = async (current: ChatMessage): Promise<void> =>
+      this.publishRerun(current, userId, content, forcedProvider, forcedModel, entitlements);
+    if (!(await this.hasLinkWork(turn.threadId, content))) {
+      await publish(turn);
+      return;
+    }
+    // Reading the new links runs after the request returns, as on a new message.
+    const ownLinks = storedMediaLinksOf(rerun.metadata);
+    void runInLocalOnlyScope(localOnlyTurnOf(message.routingMode, thread.routingMode, []), () =>
+      this.readEditedLinksThenPublish(userId, turn, content, ownLinks, publish),
+    );
+  }
+
+  private async readEditedLinksThenPublish(
+    userId: string,
+    turn: ChatMessage,
+    content: string,
+    ownLinks: readonly StoredMediaLink[],
+    publish: (current: ChatMessage) => Promise<void>,
+  ): Promise<void> {
+    let current = turn;
+    try {
+      await this.narration.reset(turn.threadId);
+      const metadata = (turn.metadata ?? undefined) as object | undefined;
+      await this.readTurnLinks(userId, turn, content, metadata, null, ownLinks);
+      current = (await this.chatMessagesRepository.findById(turn.id)) ?? turn;
+    } catch (error: unknown) {
+      this.logger.warn(
+        `editAndRerunMessage: links not read for ${turn.id} - ${error instanceof Error ? error.message : 'error'}`,
+      );
+    }
+    // Edited again while its links were read: the later edit publishes.
+    if (await this.wasSuperseded(turn.id, content)) {
+      return;
+    }
+    await publish(current).catch((error: unknown) => {
+      this.logger.error(
+        `editAndRerunMessage: re-run of ${turn.id} not published - ${error instanceof Error ? error.message : 'error'}`,
+      );
+    });
+  }
+
+  private async publishRerun(
+    message: ChatMessage,
+    userId: string,
+    content: string,
+    forcedProvider: string | undefined,
+    forcedModel: string | undefined,
+    entitlements: UserEntitlements | null,
+  ): Promise<void> {
     const rerunFields = await this.rerunEventFields(userId, message);
     void this.rabbitMQService.publish(EventPattern.MESSAGE_CREATED, {
       messageId: message.id,
       threadId: message.threadId,
       userId,
-      content: resolveRoutingContent(content, rerun.metadata),
+      content: resolveRoutingContent(content, message.metadata),
       routingMode: forcedProvider && forcedModel ? RoutingMode.MANUAL_MODEL : message.routingMode,
       forcedProvider,
       forcedModel,
@@ -2486,10 +2704,28 @@ export class ChatMessagesService implements OnModuleInit {
       fileContents: turn.context.fileContents,
       oversizedFiles: turn.context.oversizedFiles ?? [],
     };
-    return {
-      context: withContextSaveNote(keptFiles, SEARCH_CONTINUATION_NOTE_FOUND),
-      userMetadata,
-    };
+    const found = withContextSaveNote(keptFiles, SEARCH_CONTINUATION_NOTE_FOUND);
+    return { context: await this.withPromisedSearchVideos(found, turn, intent, run), userMetadata };
+  }
+
+  /** A video among the pages of a promised search is treated like any other search find (ADR-271). */
+  private async withPromisedSearchVideos(
+    context: AssembledContext,
+    turn: PromisedSearchTurn,
+    intent: string,
+    run: ResearchRunResponse,
+  ): Promise<AssembledContext> {
+    if (this.contextGateway === undefined) {
+      return context;
+    }
+    return this.contextGateway.withSearchLinks({
+      context,
+      userId: context.userId,
+      threadId: turn.originalPayload.threadId,
+      question: intent,
+      urls: searchUrlsOfRun(run),
+      settings: turn.threadSettings,
+    });
   }
 
   /** Whether the search a model wants may run: the turn may use the web, and the request passes vetting. */
@@ -2586,9 +2822,11 @@ export class ChatMessagesService implements OnModuleInit {
   ): Promise<void> {
     const user = [...messages].reverse().find((message) => message.role === 'USER');
     if (user !== undefined && userMetadata !== null) {
+      // A video read while the first answer was written is on the row, not in this older copy.
+      const stored = await this.chatMessagesRepository.findById(user.id);
       await this.chatMessagesRepository.updateMetadata(
         user.id,
-        userMetadata as Prisma.InputJsonValue,
+        keepingMediaLinks(stored?.metadata, userMetadata) as Prisma.InputJsonValue,
       );
     }
   }

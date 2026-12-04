@@ -977,3 +977,13 @@ Google's OAuth review for Highlight Studio's YouTube upload reads `https://claw-
   sections, anchors carry `rel noopener`, Arabic renders).
 - The older "legal bodies are still English" note above is out of date: the four older privacy sections are translated in
   every locale (marked "Owner legal review pending", 2026-11-23).
+
+## 12. Links in chat page (2026-12-04)
+
+`/features/links-in-chat` is a capability page (`FeatureCapability.LINKS_IN_CHAT`) with its own review date
+`FEATURES_LINKS_REVIEW_DATE`. It is new rather than a section of the multimodal page (that one is about what a user
+attaches) or the Live page (live analysis and recorded summaries on their own surface). Claims are bounded by
+[ADR-271](../13-adr/adr-271-chat-reads-and-watches-public-platform-links.md) and pinned by
+`links-in-chat-feature-page.test.tsx`; it names no platform and no platform count. `FeaturePageTeaser` (server only,
+the page's own title and summary) links it from the homepage and pricing. The research page's captions paragraph was
+changed in 13 locales: it no longer says ClawAI never asks YouTube for captions, because chat now does for links.

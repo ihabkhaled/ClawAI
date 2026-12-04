@@ -103,6 +103,10 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     languageHint: 'Titoli, descrizioni, tag e spiegazioni sono scritti in questa lingua.',
     noteLabel: 'Cerca anche (facoltativo)',
     notePlaceholder: 'Per esempio: i momenti in cui l’ospite parla di prezzi',
+    styleLabel: 'Istruzioni per l’IA (facoltative)',
+    styleHint: 'Influiscono su titoli, descrizioni e tag.',
+    stylePlaceholder:
+      'Per esempio: scrivi titoli e descrizioni in arabo egiziano parlato, non in arabo standard. Oppure: usa uno slang inglese informale.',
     invalidClipCount: 'Inserisci un numero intero da 1 a {max}.',
     invalidClipLength: 'Usa secondi interi da {min} a {max}, prima il più breve.',
     invalidCategories: 'Scegli almeno un tipo di momento.',
@@ -155,8 +159,10 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     autoUploadLabel: 'Carica le clip sul mio canale YouTube quando sono pronte',
     autoUploadHint:
       'Vengono caricate solo le clip migliori che superano ogni controllo, al massimo 5. Le altre puoi caricarle tu più tardi.',
-    autoUploadPrivate:
-      'I caricamenti automatici sono sempre privati. Controllali su YouTube prima di cambiare chi può vederli.',
+    autoUploadVisibilityHint:
+      'L’impostazione predefinita è privato. Controlla le clip su YouTube prima di mostrarle a più persone.',
+    autoUploadPublicNote:
+      'Pubblico: chiunque su YouTube potrà vedere queste clip appena caricate, prima che tu le abbia controllate.',
     autoUploadBothNote:
       'Con entrambi i formati viene caricata automaticamente solo la versione verticale.',
     accountLabel: 'Canale YouTube',
@@ -183,6 +189,17 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     termsLink: 'Termini di servizio di YouTube',
     privacyLink: 'Norme sulla privacy di Google',
     accessLink: 'Gestisci l’accesso nel tuo account Google',
+  },
+  retry: {
+    button: 'Riprova',
+    loading: 'Inserimento delle scelte del lavoro precedente…',
+    loadError: 'Impossibile caricare il lavoro precedente.',
+    prefilled:
+      'Compilato dal tuo lavoro precedente. Controlla il prezzo e premi Avvia: fino ad allora non parte nulla.',
+    keptUpload: 'Il file video del lavoro precedente è ancora disponibile e verrà usato.',
+    fileGone: 'Il file video del lavoro precedente non è più conservato. Sceglilo di nuovo.',
+    modelsGone: 'Questi modelli non si possono più usare: {models}. Rimuovili e scegline altri.',
+    modelUnavailable: 'Non più disponibile',
   },
   estimate: {
     title: 'Stima del prezzo',
@@ -441,7 +458,7 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     retriesAt: 'Nuovo tentativo il {time}',
     uploadedPercent: 'Caricato al {percent}%',
     changeVisibility: 'Cambia la visibilità prima che inizi il caricamento',
-    automaticPrivate: 'Privato: i caricamenti automatici sono sempre privati.',
+    automaticVisibility: 'Caricamento automatico: {visibility}',
     actionError: 'Impossibile modificare il caricamento.',
     linkRemoved:
       'ClawAI ha eliminato il link salvato a questo video, perché i dati di YouTube si possono conservare solo 30 giorni senza verifica. Lo trovi in YouTube Studio.',

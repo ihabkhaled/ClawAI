@@ -22,6 +22,42 @@ const PUBLIC_DIRECTORY = path.resolve(__dirname, '../../../public');
 const PNG_HEADER_BYTES = 24;
 const PNG_WIDTH_OFFSET = 16;
 const PNG_HEIGHT_OFFSET = 20;
+// A lossy WebP ("VP8 ") stores its size as two 14-bit numbers after the frame start code.
+const WEBP_HEADER_BYTES = 30;
+const WEBP_WIDTH_OFFSET = 26;
+const WEBP_HEIGHT_OFFSET = 28;
+const WEBP_SIZE_MASK = 0x3fff;
+
+/** Screenshots of one feature page: their own directory and their true captured size. */
+const FEATURE_SHOTS: Partial<Record<MarketingSceneId, object>> = {
+  [MarketingSceneId.LINKS_WATCHED_VIDEO]: {
+    src: '/marketing/links-in-chat/watched-video-answer.webp',
+    width: 925,
+    height: 860,
+  },
+  [MarketingSceneId.LINKS_CAPTIONS_ANSWER]: {
+    src: '/marketing/links-in-chat/captions-only-answer.webp',
+    width: 925,
+    height: 848,
+  },
+};
+const APP_SCENE_IDS = SCENE_IDS.filter((id) => FEATURE_SHOTS[id] === undefined);
+
+function pixelSize(file: string): { width: number; height: number } {
+  if (file.endsWith('.webp')) {
+    const header = readFileSync(file).subarray(0, WEBP_HEADER_BYTES);
+    expect(header.toString('ascii', 12, 16), `${file} must be lossy WebP`).toBe('VP8 ');
+    return {
+      width: header.readUInt16LE(WEBP_WIDTH_OFFSET) & WEBP_SIZE_MASK,
+      height: header.readUInt16LE(WEBP_HEIGHT_OFFSET) & WEBP_SIZE_MASK,
+    };
+  }
+  const header = readFileSync(file).subarray(0, PNG_HEADER_BYTES);
+  return {
+    width: header.readUInt32BE(PNG_WIDTH_OFFSET),
+    height: header.readUInt32BE(PNG_HEIGHT_OFFSET),
+  };
+}
 
 describe('marketing scene registry', () => {
   it('has an asset for every scene id and nothing extra', () => {
@@ -29,7 +65,7 @@ describe('marketing scene registry', () => {
   });
 
   it('uses 1440x900 for desktop and 390x844 for phone scenes', () => {
-    for (const id of SCENE_IDS) {
+    for (const id of APP_SCENE_IDS) {
       const isMobile =
         id === MarketingSceneId.MOBILE_CHAT || id === MarketingSceneId.MOBILE_DASHBOARD;
       const expected = isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 };
@@ -37,10 +73,18 @@ describe('marketing scene registry', () => {
     }
   });
 
+  it('points the feature-page screenshots at their real files', () => {
+    for (const [id, expected] of Object.entries(FEATURE_SHOTS)) {
+      expect(MARKETING_SCENES[id as MarketingSceneId]).toEqual(expected);
+    }
+  });
+
   it('points every scene at an existing file under public/', () => {
     for (const id of SCENE_IDS) {
       const { src } = MARKETING_SCENES[id];
-      expect(src).toBe(`/marketing/app/${id}.png`);
+      if (FEATURE_SHOTS[id] === undefined) {
+        expect(src).toBe(`/marketing/app/${id}.png`);
+      }
       expect(existsSync(path.join(PUBLIC_DIRECTORY, src)), `${src} is missing`).toBe(true);
     }
   });
@@ -52,9 +96,7 @@ describe('marketing scene registry', () => {
       if (!existsSync(file)) {
         continue;
       }
-      const header = readFileSync(file).subarray(0, PNG_HEADER_BYTES);
-      expect(header.readUInt32BE(PNG_WIDTH_OFFSET), `${src} width`).toBe(width);
-      expect(header.readUInt32BE(PNG_HEIGHT_OFFSET), `${src} height`).toBe(height);
+      expect(pixelSize(file), src).toEqual({ width, height });
     }
   });
 });

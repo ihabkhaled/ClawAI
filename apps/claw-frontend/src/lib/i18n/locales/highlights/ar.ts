@@ -106,6 +106,10 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     languageHint: 'تُكتب العناوين والأوصاف والوسوم والشروحات بهذه اللغة.',
     noteLabel: 'ابحث أيضًا عن (اختياري)',
     notePlaceholder: 'مثال: اللحظات التي يتحدث فيها الضيف عن الأسعار',
+    styleLabel: 'تعليمات للذكاء الاصطناعي (اختياري)',
+    styleHint: 'تؤثر على العناوين والأوصاف والوسوم.',
+    stylePlaceholder:
+      'مثلًا: اكتب العناوين والأوصاف بالعامية المصرية وليس بالفصحى. أو: استخدم العامية الإنجليزية.',
     invalidClipCount: 'أدخل عددًا صحيحًا من 1 إلى {max}.',
     invalidClipLength: 'استخدم ثواني صحيحة من {min} إلى {max}، الأقصر أولًا.',
     invalidCategories: 'اختر نوعًا واحدًا على الأقل من اللحظات.',
@@ -152,8 +156,10 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     autoUploadLabel: 'ارفع المقاطع إلى قناتي على YouTube عندما تصبح جاهزة',
     autoUploadHint:
       'تُرفع فقط أفضل المقاطع التي تجتاز كل الفحوص، بحد أقصى 5. يمكنك رفع أي مقطع آخر بنفسك لاحقًا.',
-    autoUploadPrivate:
-      'الرفع التلقائي يكون خاصًا دائمًا. راجِع المقاطع على YouTube قبل تغيير من يمكنه مشاهدتها.',
+    autoUploadVisibilityHint:
+      'الإعداد الافتراضي خاص. راجع المقاطع على يوتيوب قبل أن توسّع من يمكنه مشاهدتها.',
+    autoUploadPublicNote:
+      'عام: يمكن لأي شخص على يوتيوب مشاهدة هذه المقاطع فور رفعها، قبل أن تراجعها.',
     autoUploadBothNote: 'عند اختيار الشكلين، تُرفع النسخة العمودية فقط تلقائيًا.',
     accountLabel: 'قناة YouTube',
     visibilityLabel: 'الظهور',
@@ -177,6 +183,16 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     termsLink: 'بنود خدمة YouTube',
     privacyLink: 'سياسة خصوصية Google',
     accessLink: 'إدارة الأذونات في حسابك على Google',
+  },
+  retry: {
+    button: 'إعادة المحاولة',
+    loading: 'جارٍ ملء اختيارات مهمتك السابقة…',
+    loadError: 'تعذّر تحميل المهمة السابقة.',
+    prefilled: 'تم الملء من مهمتك السابقة. راجع السعر ثم اضغط ابدأ: لن يعمل شيء قبل ذلك.',
+    keptUpload: 'ملف الفيديو من مهمتك السابقة ما زال محفوظًا وسيُستخدم.',
+    fileGone: 'ملف الفيديو من مهمتك السابقة لم يعد محفوظًا. اختره مرة أخرى.',
+    modelsGone: 'لم يعد بالإمكان استخدام هذه النماذج: {models}. أزِلها واختر غيرها.',
+    modelUnavailable: 'لم يعد متاحًا',
   },
   estimate: {
     title: 'تقدير السعر',
@@ -432,7 +448,7 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     retriesAt: 'إعادة المحاولة في {time}',
     uploadedPercent: 'رُفع {percent}%',
     changeVisibility: 'تغيير الظهور قبل بدء الرفع',
-    automaticPrivate: 'خاص: الرفع التلقائي خاص دائمًا.',
+    automaticVisibility: 'رفع تلقائي: {visibility}',
     actionError: 'تعذّر تعديل الرفع.',
     linkRemoved:
       'حذفت ClawAI الرابط المحفوظ لهذا الفيديو، لأن بيانات يوتيوب لا يجوز حفظها أكثر من 30 يومًا دون تحقق. ستجده في استوديو YouTube.',

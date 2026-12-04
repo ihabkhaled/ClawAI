@@ -158,7 +158,7 @@
         "MessageAttachment",
         "PromptTemplate"
       ],
-      "testFiles": 442,
+      "testFiles": 449,
       "testRunner": "vitest"
     },
     {
@@ -306,7 +306,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-live-service",
-      "endpointCount": 79,
+      "endpointCount": 82,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -367,7 +367,7 @@
         "LiveUsageMonth",
         "LiveViewerSession"
       ],
-      "testFiles": 281,
+      "testFiles": 285,
       "testRunner": "vitest"
     },
     {

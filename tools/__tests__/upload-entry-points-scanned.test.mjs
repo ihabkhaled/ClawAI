@@ -529,6 +529,83 @@ const UNDISCOVERED = new Map([
     },
   ],
   [
+    'apps/claw-live-service/src/modules/media-links/managers/media-link-assemble.manager.ts',
+    {
+      scans: [
+        {
+          // Every downloaded file is scanned before ffmpeg (or any parser) opens it.
+          scanSite:
+            'apps/claw-live-service/src/modules/media-links/managers/media-link-assemble.manager.ts',
+          anchor: 'async assemble(',
+          window: 1_500,
+          needle: 'this.scan(file',
+          before: 'runBoundedProcess(',
+        },
+        {
+          scanSite:
+            'apps/claw-live-service/src/modules/media-links/managers/media-link-assemble.manager.ts',
+          needle: 'guard.assertMediaFile(',
+        },
+        {
+          // Nothing is stored before the assembled, scanned file.
+          scanSite:
+            'apps/claw-live-service/src/modules/media-links/services/media-link-fetch.service.ts',
+          anchor: 'private async run(',
+          window: 3_000,
+          needle: 'this.assembler.assemble(',
+          before: 'this.files.store(',
+        },
+      ],
+      reason:
+        'Chat link video: each file yt-dlp downloaded is sniffed and scanned through file-service before ffmpeg joins it or it is stored; upload-internal scans it again (ADR-271)',
+    },
+  ],
+  [
+    'apps/claw-live-service/src/modules/media-links/managers/media-link-probe.manager.ts',
+    {
+      scans: [
+        {
+          // A caption file is scanned before it is parsed.
+          scanSite:
+            'apps/claw-live-service/src/modules/media-links/managers/media-link-probe.manager.ts',
+          anchor: 'private async read(',
+          window: 900,
+          needle: 'this.guard.assertCaptionBytes(',
+          before: 'parseMediaLinkCaptions(',
+        },
+      ],
+      reason:
+        'Chat link captions: the file yt-dlp wrote from the platform is scanned through file-service before it is parsed or returned; no verdict means no captions (ADR-271)',
+    },
+  ],
+  [
+    'apps/claw-live-service/src/modules/media-links/managers/media-link-image.manager.ts',
+    {
+      scans: [
+        {
+          // The picture of a linked post is scanned before it is written anywhere.
+          scanSite:
+            'apps/claw-live-service/src/modules/media-links/managers/media-link-image.manager.ts',
+          anchor: 'async fetch(',
+          window: 700,
+          needle: 'this.guard.assertImageBytes(',
+          before: 'writeFile(',
+        },
+        {
+          // The guard sniffs the content before it asks for a verdict.
+          scanSite:
+            'apps/claw-live-service/src/modules/file-scan/services/live-media-guard.service.ts',
+          anchor: 'async assertImageBytes(',
+          window: 500,
+          needle: 'liveImageSniff(',
+          before: 'this.check(',
+        },
+      ],
+      reason:
+        'Chat link image post: the one picture fetched from the platform is sniffed by content and scanned through file-service before it is written or stored; upload-internal scans it again (ADR-271)',
+    },
+  ],
+  [
     'apps/claw-live-service/src/modules/processing/workers/hls-chunk-source.ts',
     {
       scans: [

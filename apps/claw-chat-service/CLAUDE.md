@@ -2525,3 +2525,24 @@ Test: `controllers/__tests__/public-chat-shares.controller.spec.ts`.
   a hold, `recordUsage`, `finalizeCredit`, the quota or `outputTokens`.
 - A new provider path that reads usage keeps `unreportedOutputTokens`, or its thinking is lost.
 - Test doubles of `AccessControlService` need `recordUnbilledThinking` (`createFakePaygAccessControl` has it).
+
+## Platform links in chat (ADR-271, 2026-12-04)
+
+[Guide](../../docs/04-backend/service-guide-chat.md#platform-links-in-chat-2026-12-04-adr-271).
+
+- One manager, `MediaLinkManager.prepare`. A new surface goes through the gateway (`MEDIA_LINK_SURFACES`); never call
+  live-service from elsewhere.
+- No host or keyword list. live-service says what is a platform link; a planner model says what to download.
+- A failed or missing decision downloads nothing. It must never fail the turn.
+- A `captionsUnread` link (title and description only) keeps its `failureCode`: never download or charge for it, and
+  never let it replace a copy that was read or paid for (`oneLinkPerVideo`, `withPaidFile`).
+- Links are read from the user's typed text and chat's own search results only, never from assistant text.
+- Everything a link returns is a stranger's: fence it (`media-link-block.utility.ts`), the downloaded file's text too.
+- A new publisher of a user turn keeps `metadata.mediaLinks` and the downloaded `fileIds`.
+- Write that metadata with `keepingMediaLinks`: an entry without a file never replaces one with it (paid twice else).
+- A new search path calls `ChatContextGatewayManager.withSearchLinks`.
+- Only pasted links are downloaded by a follow-up; a search find never is.
+- No internal code reaches the model or the work log: a new failure or refusal needs its sentence in
+  `LINKED_MEDIA_*_REASONS`, and a platform is named by `mediaLinkSiteName`.
+- A native Gemini URL is built only by `geminiGenerateContentUrl` (catalog ids carry `models/`).
+- Never ask a model for times it was not given. The language rule stays last in the prompt and on the answered turn.

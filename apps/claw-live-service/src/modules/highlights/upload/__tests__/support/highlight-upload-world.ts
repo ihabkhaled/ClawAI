@@ -229,10 +229,11 @@ export class FakeUploadRepository {
     );
   }
 
-  readyRows(take: number): Promise<HighlightUpload[]> {
+  readyRows(take: number, afterId = ''): Promise<HighlightUpload[]> {
     return Promise.resolve(
       [...this.rows.values()]
-        .filter((row) => row.status === HighlightUploadStatus.READY)
+        .filter((row) => row.status === HighlightUploadStatus.READY && row.id > afterId)
+        .sort((left, right) => (left.id < right.id ? -1 : 1))
         .slice(0, take)
         .map((row) => ({ ...row })),
     );

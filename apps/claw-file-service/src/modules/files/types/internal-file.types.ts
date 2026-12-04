@@ -1,4 +1,5 @@
 import { type VideoProcessingFailureReason } from '@claw/shared-types';
+import { type TranscriptionCreditRefusalCode } from '../../../common/enums';
 import { type FileIngestionStatus } from '../../../generated/prisma';
 
 export type CreateInternalFileBody = {
@@ -66,4 +67,6 @@ export type FileIngestionState = {
   ingestionStatus: FileIngestionStatus;
   extractionError: string | null;
   extractedTextLength: number;
+  /** Set only when the transcript is missing because the uploader's credit refused it (ADR-271). */
+  creditRefusal?: TranscriptionCreditRefusalCode;
 };

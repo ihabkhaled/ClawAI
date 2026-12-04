@@ -9,6 +9,7 @@ import type { HighlightStageStatus } from '../enums/highlight-stage-status.enum'
 import type { HighlightVisibility } from '../enums/highlight-visibility.enum';
 import type { HighlightYoutubeAvailability } from '../enums/highlight-youtube-availability.enum';
 import type { Locale } from '../enums/locale.enum';
+import type { HighlightUploadView } from './highlight-upload.type';
 
 // REST contract of `/api/v1/highlights`. Money is integer micro-USD, offsets are
 // integer milliseconds and times are ISO-8601 strings.
@@ -40,6 +41,12 @@ export type HighlightJobSettings = {
   categories: HighlightCategory[];
   /** Optional free text, at most 500 characters. Treated as untrusted data. */
   userNote?: string | null;
+  /**
+   * ADR-270: the owner's wish for the language, dialect, tone and style of titles, descriptions,
+   * tags and translated captions, at most 500 characters. Never an instruction for anything else.
+   * Absent from an older server.
+   */
+  styleInstructions?: string | null;
 };
 
 /**
@@ -212,6 +219,11 @@ export type HighlightJobSummary = {
    * again takes a new job, charged like any other.
    */
   resultsExpired: boolean;
+  /**
+   * ADR-270: the job did not succeed (FAILED, CANCELLED or COMPLETED_PARTIAL) and is not being
+   * deleted, so `GET /highlights/jobs/:id/retry-draft` can restore its choices.
+   */
+  retryable: boolean;
 };
 
 export type HighlightJobDetail = HighlightJobSummary & {
@@ -238,4 +250,25 @@ export type HighlightJobDetail = HighlightJobSummary & {
 export type HighlightJobListResponse = {
   items: HighlightJobSummary[];
   nextCursor: string | null;
+};
+
+/**
+ * `GET /highlights/jobs/:id/retry-draft` (owner only, same feature gate as creating; ADR-270): the
+ * choices of an unsuccessful job, to fill the wizard again. Nothing is created or charged: the user
+ * checks the source again, sees a fresh price and confirms through `POST /highlights/jobs`.
+ */
+export type HighlightRetryDraftResponse = {
+  sourceKind: HighlightSourceKind;
+  /** The watch URL of a LINK job, to check again; null for an upload. */
+  link: string | null;
+  /**
+   * READY with its `source` while the unsuccessful job's uploaded file is still kept (24 hours by
+   * default); null for a link, and once the file is gone or another job took it.
+   */
+  upload: HighlightUploadView | null;
+  settings: HighlightJobSettings;
+  /** The picks the user chose, in order (never the replacements). */
+  models: HighlightModelRef[];
+  /** The upload choices of a job that asked for auto-upload; null when it did not. */
+  publish: HighlightPublishSettings | null;
 };

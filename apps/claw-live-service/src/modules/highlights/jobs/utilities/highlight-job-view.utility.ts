@@ -4,6 +4,7 @@ import {
   HighlightErrorCode,
   type HighlightJobDetail,
   type HighlightJobModelView,
+  type HighlightJobSettings,
   HighlightJobStatus,
   type HighlightJobSummary,
   HighlightPauseReason,
@@ -23,6 +24,7 @@ import type {
   HighlightStageRun,
 } from '../../../../generated/prisma';
 import { HIGHLIGHT_UPLOAD_PLATFORM_LABEL } from '../../contracts/constants/highlight-policy.constants';
+import { HIGHLIGHT_RETRYABLE_JOB_STATUSES } from '../../contracts/constants/highlight-retry.constants';
 import { HIGHLIGHT_STAGE_ORDER } from '../../contracts/constants/highlight-stage.constants';
 import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
 import { isHighlightResultsExpired } from '../../contracts/utilities/highlight-result-retention.utility';
@@ -85,16 +87,35 @@ export function toHighlightJobSummary(
     sourceExpiresAt: isoOrNull(row.sourceExpiresAt),
     clipsExpireAt: isoOrNull(row.clipsExpireAt),
     resultsExpired: isHighlightResultsExpired(row, now),
+    retryable: HIGHLIGHT_RETRYABLE_JOB_STATUSES.includes(row.status),
   };
 }
 
-function toPublishSettings(row: HighlightJobDetailRow): HighlightPublishSettings {
+export function toHighlightPublishSettings(row: HighlightJobDetailRow): HighlightPublishSettings {
   const stored = highlightStoredDeclarationsSchema.safeParse(row.publishDefaults);
   return {
     ...(stored.success ? stored.data : {}),
     visibility: toEnumMember(HighlightVisibility, row.visibility) ?? HighlightVisibility.PRIVATE,
     autoUpload: row.autoUpload,
     youtubeAccountId: row.youtubeAccountId,
+  };
+}
+
+/** What the user chose for the job. */
+export function toHighlightJobSettings(row: HighlightJobDetailRow): HighlightJobSettings {
+  return {
+    outputLanguage:
+      Object.values(Locale).find((locale) => String(locale) === row.outputLanguage) ?? Locale.EN,
+    aspect: toEnumMember(HighlightAspect, row.aspect) ?? HighlightAspect.PORTRAIT,
+    clipCount: row.clipCount,
+    clipMinMs: row.clipMinMs,
+    clipMaxMs: row.clipMaxMs,
+    categories: row.categories.flatMap((category) => {
+      const member = toEnumMember(HighlightCategory, category);
+      return member === null ? [] : [member];
+    }),
+    userNote: row.userNote,
+    styleInstructions: row.styleInstructions,
   };
 }
 
@@ -168,21 +189,9 @@ export function toHighlightJobDetail(
   return {
     ...summary,
     resultRetentionHours: facts.resultRetentionHours,
-    settings: {
-      outputLanguage:
-        Object.values(Locale).find((locale) => String(locale) === row.outputLanguage) ?? Locale.EN,
-      aspect: toEnumMember(HighlightAspect, row.aspect) ?? HighlightAspect.PORTRAIT,
-      clipCount: row.clipCount,
-      clipMinMs: row.clipMinMs,
-      clipMaxMs: row.clipMaxMs,
-      categories: row.categories.flatMap((category) => {
-        const member = toEnumMember(HighlightCategory, category);
-        return member === null ? [] : [member];
-      }),
-      userNote: row.userNote,
-    },
+    settings: toHighlightJobSettings(row),
     models: toModelViews(row),
-    publish: toPublishSettings(row),
+    publish: toHighlightPublishSettings(row),
     policyVersion: row.policyVersion,
     estimateLowMicroUsd: Number(row.estimateLowMicroUsd),
     estimateHighMicroUsd: Number(row.estimateHighMicroUsd),

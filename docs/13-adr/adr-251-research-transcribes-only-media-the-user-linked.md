@@ -6,6 +6,9 @@ Status: Accepted (2026-12-01) · Research engine B6, the speech-to-text part lef
 [ADR-239](adr-239-code-decides-which-addresses-research-may-open.md) (which addresses research may open) and
 [ADR-245](adr-245-pinned-outbound-requests.md) (pinned requests).
 
+Amended (2026-12-04): point 6's refused sites bind research-service's own download only. **Chat** reads and may
+watch public platform links through live-service ([ADR-271](adr-271-chat-reads-and-watches-public-platform-links.md)).
+
 ## Context
 
 ADR-243 shipped caption files but no speech-to-text, because

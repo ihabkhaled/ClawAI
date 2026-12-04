@@ -1242,6 +1242,7 @@ export type TranslationDictionary = {
       dropToAttach: string;
       voiceNote: string;
       videoNote: string;
+      video: string;
       stillUploadingRefusal: string;
       tooMany: string;
       remove: string;
@@ -7116,6 +7117,30 @@ export type NarrationLocaleTranslation = {
   searchStartedInLanguages: string;
   roundLabel: string;
   platformsLabel: string;
+  /** Linked videos and posts (ADR-271): the steps, then one reason per failure code and refusal. */
+  mediaRead: string;
+  mediaDownloading: string;
+  mediaDownloadingImage: string;
+  mediaTranscribing: string;
+  mediaFailed: string;
+  mediaCaptionsUnread: string;
+  mediaSkipped: string;
+  mediaFailureUnsupported: string;
+  mediaFailureBlocked: string;
+  mediaFailureNotPublic: string;
+  mediaFailureLiveStream: string;
+  mediaFailureTooLong: string;
+  mediaFailureTooLarge: string;
+  mediaFailureLimitReached: string;
+  mediaFailureUnsafe: string;
+  mediaFailureTimeout: string;
+  mediaFailureUnavailable: string;
+  mediaSkipPlanDisabled: string;
+  mediaSkipPlanTooLong: string;
+  mediaSkipPlanUnknown: string;
+  mediaSkipLocalOnly: string;
+  mediaNoCredit: string;
+  mediaCreditUnknown: string;
   count: NarrationCountTranslation;
 };
 

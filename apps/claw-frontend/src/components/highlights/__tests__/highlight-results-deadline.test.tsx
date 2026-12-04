@@ -185,7 +185,7 @@ describe('the history list', () => {
   const row = (job: ReturnType<typeof highlightJob>): void => {
     render(
       <ul>
-        <HighlightJobRow job={job} t={englishT} locale="en" onDelete={vi.fn()} />
+        <HighlightJobRow job={job} t={englishT} locale="en" canRetry={false} onDelete={vi.fn()} />
       </ul>,
     );
   };

@@ -1380,6 +1380,7 @@ export const ja: TranslationDictionary = {
       dropToAttach: 'ファイルをドロップして添付します',
       voiceNote: 'ボイスメモ',
       videoNote: 'ビデオメモ',
+      video: '動画',
       stillUploadingRefusal: '添付ファイルのアップロードが完了してから送信してください。',
       tooMany: '1 件のメッセージに添付できるファイルは最大 {max} 個です。',
       remove: '{name} を削除',

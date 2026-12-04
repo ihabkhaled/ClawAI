@@ -142,7 +142,10 @@ export class HighlightGatewayModelManager {
       if (body.position !== HIGHLIGHT_COPY_LEAD_POSITION) {
         throw highlightScopeRefusal('only the lead pick writes copy');
       }
-      return highlightCopyReplySchema(asEnum(Locale, job.outputLanguage));
+      return highlightCopyReplySchema(
+        asEnum(Locale, job.outputLanguage),
+        Boolean(job.styleInstructions),
+      );
     }
     const input = highlightJudgeInputSchema.safeParse(unit.input);
     if (!input.success || input.data.position !== body.position) {

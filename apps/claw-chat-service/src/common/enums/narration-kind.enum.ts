@@ -25,4 +25,16 @@ export enum NarrationKind {
   LONG_INPUT = 'long_input',
   /** A long answer cut by the output limit is being continued (ADR-231); params: part. */
   LONG_OUTPUT = 'long_output',
+  /** A platform link's details and captions were read (ADR-271); params: title, platform. */
+  MEDIA_LINK_READ = 'media_link_read',
+  /** The linked video is being downloaded to be watched; params: title. */
+  MEDIA_LINK_DOWNLOADING = 'media_link_downloading',
+  /** The downloaded video is being transcribed and its frames sampled; params: title. */
+  MEDIA_LINK_TRANSCRIBING = 'media_link_transcribing',
+  /** A link could not be read or downloaded; params: code (MediaLinkFailureCode), host, captionsUnread. */
+  MEDIA_LINK_FAILED = 'media_link_failed',
+  /** The video was not downloaded (plan or privacy); params: reason (MediaWatchRefusal), title. */
+  MEDIA_LINK_SKIPPED = 'media_link_skipped',
+  /** A downloaded recording has no transcript because the user's credit refused it. */
+  MEDIA_LINK_NO_TRANSCRIPT = 'media_link_no_transcript',
 }

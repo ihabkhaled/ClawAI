@@ -106,11 +106,8 @@ export class EscalationChainManager {
     researchProviderId?: string,
   ): Promise<void> {
     try {
-      const { context: rawContext, threadSettings } = await this.buildContext(
-        userId,
-        threadId,
-        fileIds,
-      );
+      const built = await this.buildContext(userId, threadId, fileIds);
+      const { threadSettings } = built;
       // Enrich ONCE at the chain level — every step sees the same evidence
       // block prepended to the shared system prompt.
       const enrichment = await this.researchEnricherManager.enrichForOrchestration({
@@ -123,7 +120,15 @@ export class EscalationChainManager {
         // named it. Every other orchestration manager passes it.
         providerId: researchProviderId,
       });
-      const context = injectResearchEvidenceIntoContext(rawContext, enrichment.systemPrompt);
+      // Videos among the search results are read and attached for every model (ADR-271).
+      const context = await this.chatContextGateway.withSearchLinks({
+        context: injectResearchEvidenceIntoContext(built.context, enrichment.systemPrompt),
+        userId,
+        threadId,
+        question: content,
+        urls: enrichment.transcript?.sources.map((source) => source.url) ?? [],
+        settings: threadSettings,
+      });
       const result = await this.runChain(
         threadId,
         content,

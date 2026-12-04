@@ -16,6 +16,7 @@ import {
   HIGHLIGHT_EXCLUDED_MODEL_PROVIDERS,
   HIGHLIGHT_FRAME_CHECK_MIN_SEEING,
 } from '@/constants/highlight-wizard.constants';
+import { HIGHLIGHT_STYLE_INSTRUCTIONS_MAX_CHARS } from '@/constants/highlight.constants';
 import {
   HighlightDeclarationAnswer,
   HighlightPublishBlocker,
@@ -80,7 +81,8 @@ export function isHighlightOutputValid(
     isHighlightClipCountValid(form.clipCount, limits) &&
     isHighlightClipLengthValid(form.clipMinSeconds, form.clipMaxSeconds, limits) &&
     form.categories.length > 0 &&
-    [...form.userNote].length <= limits.userNoteMaxChars
+    [...form.userNote].length <= limits.userNoteMaxChars &&
+    [...form.styleInstructions].length <= HIGHLIGHT_STYLE_INSTRUCTIONS_MAX_CHARS
   );
 }
 
@@ -98,6 +100,7 @@ export function isHighlightStepComplete(input: HighlightStepInput): boolean {
 
 export function buildHighlightSettings(form: HighlightWizardForm): HighlightJobSettings {
   const note = form.userNote.trim();
+  const style = form.styleInstructions.trim();
   return {
     outputLanguage: form.outputLanguage,
     aspect: form.aspect,
@@ -106,6 +109,7 @@ export function buildHighlightSettings(form: HighlightWizardForm): HighlightJobS
     clipMaxMs: Number(form.clipMaxSeconds) * 1000,
     categories: form.categories,
     ...(note === '' ? {} : { userNote: note }),
+    ...(style === '' ? {} : { styleInstructions: style }),
   };
 }
 
@@ -144,19 +148,18 @@ export function highlightPublishBlocker(
 
 /**
  * `autoUpload` goes out as false unless every condition holds. Declarations never have a default.
- * The job's visibility only ever described its automatic uploads, and those are always private.
+ * The job's visibility describes its automatic uploads (ADR-270), so without them it is private.
  */
 export function buildHighlightPublishSettings(
   form: HighlightWizardForm,
   canAutoUpload: boolean,
 ): HighlightPublishSettings {
   const { publish } = form;
-  const visibility = HighlightVisibility.PRIVATE;
   if (!canAutoUpload || !publish.autoUpload) {
-    return { visibility, autoUpload: false };
+    return { visibility: HighlightVisibility.PRIVATE, autoUpload: false };
   }
   return {
-    visibility,
+    visibility: publish.visibility,
     autoUpload: true,
     youtubeAccountId: publish.accountId,
     madeForKids: answerToBoolean(publish.madeForKids),

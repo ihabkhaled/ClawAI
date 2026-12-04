@@ -125,6 +125,7 @@ export class HighlightCopyManager {
       ...range,
       sourceTitle: job.title,
       userNote: job.userNote,
+      styleInstructions: job.styleInstructions,
       reason: this.reasonOf(clip),
       material: {
         speech: highlightSentenceLines(
@@ -144,7 +145,7 @@ export class HighlightCopyManager {
       model: pick.model,
       prompt: { system: HIGHLIGHT_COPY_SYSTEM_PROMPT, user },
       images: [],
-      schema: highlightCopyReplySchema(job.outputLanguage),
+      schema: highlightCopyReplySchema(job.outputLanguage, Boolean(job.styleInstructions)),
       maxOutputTokens: HIGHLIGHT_COPY_MAX_OUTPUT_TOKENS,
       signal,
     });

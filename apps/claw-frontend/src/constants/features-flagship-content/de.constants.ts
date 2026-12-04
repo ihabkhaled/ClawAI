@@ -23,6 +23,8 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
       'Erzeugen und bearbeiten Sie Bilder direkt im Gespräch, über mehrere Bildanbieter mit automatischem Fallback zwischen ihnen.',
     [FeatureCapability.CHAT_MODELS_MAKE_MEDIA]:
       'Bitten Sie ein Chat-Modell mit Tool-Aufrufen um ein Bild, ein Video oder einen Audioclip: Es ruft ein Tool auf, ClawAI erzeugt das Medium und dasselbe Modell schreibt die Antwort.',
+    [FeatureCapability.LINKS_IN_CHAT]:
+      'Füge den Link zu einem öffentlichen Video, Beitrag oder Bild ein: ClawAI liest Titel, Beschreibung und Untertitel und sieht sich das Video nur an, wenn deine Frage es verlangt.',
     [FeatureCapability.RELIABILITY]:
       'Automatischer Fallback auf ein anderes Modell, ein gemeinsamer Schutzschalter für Anbieter ohne Guthaben und Streams, die eine Neuverbindung überstehen.',
     [FeatureCapability.PAY_AS_YOU_GO_CREDIT]:
@@ -297,7 +299,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'captions-and-further-links',
           heading: 'Untertitel und Links zu anderen Websites',
           paragraphs: [
-            'Wenn bei der tieferen Recherche im Chat eine gelesene Seite eine eigene Untertiteldatei veröffentlicht, kann ClawAI sie lesen, höchstens zwei Dateien pro Durchlauf, mit der Zeit in der Aufnahme neben den Zeilen. Genutzt werden nur Dateien, die die Seite selbst anbietet; bei YouTube werden nie Untertitel angefragt. Die Recherche wandelt den Ton von Medien aus dem Web nicht in Text um.',
+            'Bei vertiefter Recherche im Chat kann ClawAI eine eigene Untertiteldatei lesen, wenn eine gelesene Seite sie veröffentlicht, höchstens zwei Dateien pro Lauf, mit der Zeitstelle der Aufnahme neben den Zeilen. Der Seitenleser der Recherche nutzt nur Dateien, die die Seite selbst anbietet, und wandelt keinen Ton in Text um. Links zu Videos und Beiträgen auf Plattformen, die ClawAI kennt, auch von der Chatsuche gefundene Videos, werden getrennt behandelt, wie die Seite über Links im Chat erklärt.',
             'Die tiefere Recherche nutzt außerdem einen Teil ihres Seitenbudgets, um relevanten Links von gelesenen Seiten zu anderen Websites zu folgen, eine Seite pro Website, ohne das Budget zu erhöhen. Abgelehnt werden Links zu sozialen Netzwerken, Video-, Shopping- und Forenseiten, zu Dateien, mit Anmelde- oder Sitzungstoken sowie Links, die eine Aktion auslösen, etwa Abmelden oder Abbestellen. robots.txt und die Netzwerk-Sicherheitsprüfungen gelten weiterhin.',
           ],
         },
@@ -652,6 +654,103 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
       ],
       productNote:
         'Chat-Modelle rufen generate_image, generate_video und generate_audio auf; der Bilddienst erzeugt das Medium und dasselbe Chat-Modell schreibt die Antwort, abgerechnet wie jede andere Erzeugung.',
+    },
+    [FeatureCapability.LINKS_IN_CHAT]: {
+      seo: {
+        title: 'Videolink in den KI-Chat einfügen und danach fragen',
+        description:
+          'Füge in ClawAI den Link zu einem öffentlichen Video, Beitrag oder Bild ein. Titel, Beschreibung und Untertitel werden gelesen, angesehen wird nur bei Bedarf.',
+        keywords: [
+          'Videolink zusammenfassen',
+          'KI zu einem Video fragen',
+          'Videozusammenfassung im Chat',
+        ],
+      },
+      eyebrow: 'Funktion',
+      title: 'Link einfügen: gelesen, angesehen, zusammengefasst',
+      summary:
+        'Füge den Link zu einem öffentlichen Video, Beitrag oder Bild in einen Chat ein. ClawAI liest Titel, Beschreibung und Untertitel und lädt das Video nur dann herunter, wenn deine Frage das braucht.',
+      sections: [
+        {
+          id: 'what-gets-read',
+          heading: 'Was ClawAI aus einem Link liest',
+          paragraphs: [
+            'Füge bis zu zwei Links in eine Nachricht ein. Bei einer Video- oder Social-Plattform, die ClawAI kennt, liest es öffentlichen Titel, Uploader, Beschreibung und Untertitel, ohne das Video herunterzuladen. Passende geschriebene Untertitel werden bevorzugt, sonst automatische Untertitel der Originalsprache des Videos; eine maschinelle Übersetzung der Plattform wird nie angefordert.',
+            'Dann frag, was du willst: eine Zusammenfassung, ein Zitat, eine Erklärung oder eine Übersetzung, in deiner Sprache. Du kannst den Link auch allein senden. Für eine Zusammenfassung soll das Modell die Kernpunkte mit ihren Zeitstellen nennen.',
+            'Ein Video, das die Websuche des Chats findet, kann genauso gelesen werden, und pro Nachricht wird höchstens ein Suchtreffer angesehen. Eine Adresse, die zu keiner ClawAI bekannten Plattform gehört, bleibt ein gewöhnlicher Weblink.',
+          ],
+        },
+        {
+          id: 'watched-only-when-needed',
+          heading: 'Angesehen wird nur, wenn die Frage es braucht',
+          paragraphs: [
+            'Ein Modell entscheidet, in welcher Sprache du auch schreibst, ob der Text reicht. Ein Video wird heruntergeladen, wenn du nach dem fragst, was auf dem Bildschirm zu sehen ist, oder wenn es keine Untertitel hat und du den Inhalt wissen willst. Dann wird die Sprache in Text umgewandelt und die Einzelbilder werden betrachtet, wie bei einem selbst hochgeladenen Video.',
+            'Kann diese Entscheidung nicht getroffen werden, wird nur der Text verwendet: Nichts wird heruntergeladen und keine Videoverarbeitung berechnet. Das Arbeitsprotokoll über der Antwort zeigt, wann ein Link gelesen, heruntergeladen, angesehen, übersprungen wurde oder fehlschlug, und warum.',
+            'Spätere Fragen im selben Chat können das bereits Gelesene oder Heruntergeladene nutzen. Wurde ein Link nur gelesen und du brauchst jetzt das Bild, füge ihn mit deiner Frage erneut ein.',
+          ],
+        },
+        {
+          id: 'posts-and-pictures',
+          heading: 'Beiträge und Bilder',
+          paragraphs: [
+            'Ein Beitrag ohne Video wird als Text gelesen: Titel und Beschreibung, soweit die Plattform sie zeigt. Geht deine Frage um sein Bild oder sendest du den Link ohne weiteren Text, kann ClawAI dieses Bild herunterladen und dem Chat als angehängtes Bild geben.',
+            'Aus einem Beitrag wird nur ein Bild übernommen. Ein Beitrag mit mehreren Videos wird nicht heruntergeladen, und Fotobeiträge auf X liefern nur ihren Text.',
+          ],
+        },
+        {
+          id: 'public-content-only',
+          heading: 'Nur öffentliche Inhalte',
+          paragraphs: [
+            'ClawAI nutzt keine Anmeldungen, Cookies, Konten oder fremden Proxys und erhöht seine Anfragerate nicht, um eine Sperre zu umgehen. Private und nur für Mitglieder bestimmte Inhalte werden nicht gelesen, und Livestreams werden nicht heruntergeladen.',
+            'Plattformen können Server sperren, und manche tun es. Dann erfährst du das und kannst stattdessen die Datei hochladen, die wie jedes angehängte Video oder Bild funktioniert. Plattformen ändern sich außerdem, deshalb wird keine Liste von Websites versprochen.',
+          ],
+        },
+        {
+          id: 'cost-and-limits',
+          heading: 'Kosten und Grenzen',
+          paragraphs: [
+            'Das Lesen des Textes eines Links lädt kein Video herunter. Wird ein Video angesehen, verbrauchen die Umwandlung der Sprache in Text und das Betrachten der Einzelbilder dein Guthaben und deine Tarifgrenzen, als hättest du es selbst hochgeladen; der Download hat keinen eigenen Preis. Die Antwort verbraucht Token wie jede andere.',
+            'Ein Video muss in die Videolänge deines Tarifs passen und ist nie länger als 30 Minuten. Es wird mit höchstens 480p geladen und darf 50 MB nicht überschreiten. Ein Tarif ohne Video erhält nur den Text, und für gelesene Links und geladene Dateien gibt es Tagesgrenzen.',
+          ],
+        },
+        {
+          id: 'safety-and-where-it-works',
+          heading: 'Sicherheit und Einsatzorte',
+          paragraphs: [
+            'Jede heruntergeladene Datei wird vor dem Öffnen auf Viren geprüft, und antwortet der Scanner nicht, wird die Datei abgelehnt. Titel, Beschreibungen und Untertitel stammen von Fremden, deshalb erhält das Modell sie als nicht vertrauenswürdiges Material und nicht als Anweisungen.',
+            'Es funktioniert im normalen Chat, im Vergleich und in den Orchestrierungs-Labs, nicht im Coding-Agenten. In einem rein lokalen Chat wird kein Video heruntergeladen. Der Betreiber kann das Lesen von Links abschalten.',
+          ],
+        },
+      ],
+      faq: [
+        {
+          question: 'Welche Links funktionieren?',
+          answer:
+            'Öffentliche Video-, Beitrags- und Bildlinks auf Plattformen, die ClawAI kennt. Plattformen unterscheiden sich und manche sperren Server, daher funktioniert nicht jeder Link. Dann lade stattdessen die Datei hoch.',
+        },
+        {
+          question: 'Wird das Video immer heruntergeladen?',
+          answer:
+            'Nein. Viele Fragen lassen sich aus Titel, Beschreibung und Untertiteln beantworten. Ein Modell verlangt den Download nur, wenn die Antwort das Bild braucht oder keine Untertitel vorhanden sind.',
+        },
+        {
+          question: 'Kostet das extra?',
+          answer:
+            'Das Lesen des Textes lädt nichts herunter. Das Ansehen eines Videos verbraucht dein Guthaben wie ein hochgeladenes Video, innerhalb der Videolänge deines Tarifs. Der Download selbst hat keinen eigenen Preis.',
+        },
+        {
+          question: 'Liest es private Beiträge oder Mitgliederinhalte?',
+          answer:
+            'Nein. ClawAI meldet sich nie auf einer Plattform an und nutzt keine Cookies, liest also nur Öffentliches. Hast du die Datei und darfst sie nutzen, lade sie stattdessen hoch.',
+        },
+        {
+          question: 'Wie viele Links werden auf einmal gelesen?',
+          answer:
+            'Bis zu zwei eingefügte Links pro Nachricht. Von den Videos, die die Websuche des Chats findet, wird höchstens eines pro Nachricht angesehen.',
+        },
+      ],
+      productNote:
+        'Das Lesen von Links gehört zum normalen Chat, zum Vergleich und zu den Labs; das Ansehen eines Videos folgt der Videogrenze deines Tarifs und deinem Guthaben.',
     },
     [FeatureCapability.RELIABILITY]: {
       seo: {

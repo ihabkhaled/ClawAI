@@ -51,6 +51,8 @@ export const HIGHLIGHT_ACCEPT_LANGUAGE_MAX_CHARS = 64;
 /** Requests per minute per user on the routes that call other services. */
 export const HIGHLIGHT_ESTIMATE_THROTTLE = { default: { limit: 20, ttl: 60_000 } };
 export const HIGHLIGHT_CREATE_THROTTLE = { default: { limit: 10, ttl: 60_000 } };
+/** `GET /highlights/jobs/:id/retry-draft`: per client and minute (it may sign a source token). */
+export const HIGHLIGHT_RETRY_DRAFT_THROTTLE = { default: { limit: 20, ttl: 60_000 } };
 
 export const HIGHLIGHT_JOB_SUMMARY_INCLUDE = {
   _count: { select: { clips: { where: { status: 'READY' } } } },

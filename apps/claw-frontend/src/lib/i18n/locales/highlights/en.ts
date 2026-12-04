@@ -99,6 +99,10 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     languageHint: 'Titles, descriptions, tags and explanations are written in this language.',
     noteLabel: 'Also look for (optional)',
     notePlaceholder: 'For example: the moments where the guest talks about pricing',
+    styleLabel: 'Instructions for the AI (optional)',
+    styleHint: 'Affects the titles, descriptions and tags.',
+    stylePlaceholder:
+      'For example: write titles and descriptions in native Egyptian Arabic, not Modern Standard Arabic. Or: use casual English slang.',
     invalidClipCount: 'Enter a whole number from 1 to {max}.',
     invalidClipLength: 'Use whole seconds from {min} to {max}, shortest first.',
     invalidCategories: 'Choose at least one kind of moment.',
@@ -149,8 +153,10 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     autoUploadLabel: 'Upload the clips to my YouTube channel when they are ready',
     autoUploadHint:
       'Only the best clips that pass every check are uploaded, at most 5. You can upload any other clip yourself later.',
-    autoUploadPrivate:
-      'Automatic uploads are always private. Check them on YouTube before you change who can see them.',
+    autoUploadVisibilityHint:
+      'Private is the default. Check the clips on YouTube before you share them more widely.',
+    autoUploadPublicNote:
+      'Public: anyone on YouTube can watch these clips as soon as they are uploaded, before you have checked them.',
     autoUploadBothNote: 'With both shapes, only the vertical version is uploaded automatically.',
     accountLabel: 'YouTube channel',
     visibilityLabel: 'Visibility',
@@ -176,6 +182,17 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     termsLink: 'YouTube Terms of Service',
     privacyLink: 'Google Privacy Policy',
     accessLink: 'Manage access in your Google account',
+  },
+  retry: {
+    button: 'Retry',
+    loading: 'Filling in the choices of your earlier job…',
+    loadError: 'The earlier job could not be loaded.',
+    prefilled:
+      'Filled in from your earlier job. Check the price and press Start: nothing runs until you do.',
+    keptUpload: 'The video file from your earlier job is still here and will be used.',
+    fileGone: 'The video file from your earlier job is no longer kept. Choose it again.',
+    modelsGone: 'These models can no longer be used: {models}. Remove them and pick others.',
+    modelUnavailable: 'No longer available',
   },
   estimate: {
     title: 'Price estimate',
@@ -432,7 +449,7 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     retriesAt: 'Tries again at {time}',
     uploadedPercent: '{percent}% uploaded',
     changeVisibility: 'Change visibility before the upload starts',
-    automaticPrivate: 'Private: automatic uploads are always private.',
+    automaticVisibility: 'Automatic upload: {visibility}',
     actionError: 'The upload could not be changed.',
     linkRemoved:
       'ClawAI deleted its saved link to this video, because YouTube data may be kept for only 30 days without a check. Find it in YouTube Studio.',

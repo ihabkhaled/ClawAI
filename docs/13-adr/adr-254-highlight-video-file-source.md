@@ -12,6 +12,9 @@
   `jobs/` (quote, new-job, job view), `retention/` (job and account purge), `policy/`; frontend
   `components/highlights/highlight-upload-panel.tsx`, `hooks/highlights/use-highlight-upload.ts`.
 
+> **Amended 2026-12-04 by [ADR-270](adr-270-highlight-retry-style-request-visibility-and-kept-upload.md):** decision 7.
+> The file stays until its job ends; an unsuccessful job keeps it 24 hours by default for a retry.
+
 ## Context
 
 YouTube blocks our datacenter address ("bot check", seen in production logs). The owner decided (2026-12-02) that we

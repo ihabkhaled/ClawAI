@@ -81,6 +81,7 @@ import {
   type FetchedContextInputs,
   type FileContentResponse,
   type FileIngestionState,
+  type LinkedMediaContextFields,
   type MemoryRecordResponse,
   type PreparedContextAssembly,
   type ResearchEvidenceCitation,
@@ -159,6 +160,17 @@ import {
 } from '../utilities/attachment-awareness.utility';
 import type { StoredVideoFrame } from '../types/video-memory.types';
 import { dedupeAttachments } from '../utilities/attachment-dedupe.utility';
+import {
+  LINKED_MEDIA_LANGUAGE_RULE,
+  MEDIA_LINK_BLOCK_BUDGET_SHARE,
+} from '../constants/media-link.constants';
+import type { StoredMediaLink } from '../types/media-link-turn.types';
+import {
+  fenceLinkedFileText,
+  formatMediaLinkBlock,
+  linkedLanguageNoteFields,
+} from '../utilities/media-link-block.utility';
+import { linkedMediaFileIds, threadMediaLinks } from '../utilities/media-link.utility';
 import { rememberedVideoObservations } from '../utilities/video-observation-memory.utility';
 
 @Injectable()
@@ -288,10 +300,75 @@ export class ContextAssemblyManager {
     });
   }
 
+  /** The platform links the thread's user turns read, as one fenced block fitted to the window (ADR-271). */
+  private mediaLinkFields(
+    messages: readonly ChatMessage[],
+    threadSettings: ThreadSettings | undefined,
+    question: string,
+  ): LinkedMediaContextFields {
+    const links = threadMediaLinks(messages);
+    const fileIds = linkedMediaFileIds(messages);
+    const block = formatMediaLinkBlock(
+      links,
+      Math.floor(inputWindowChars(threadSettings) * MEDIA_LINK_BLOCK_BUDGET_SHARE),
+      question,
+    );
+    return {
+      ...(block.length > 0
+        ? { mediaLinkEvidence: block, ...linkedLanguageNoteFields(messages) }
+        : {}),
+      ...(fileIds.length > 0 ? { linkedMediaFileIds: fileIds } : {}),
+    };
+  }
+
+  /**
+   * Adds links read AFTER assembly (a lab's own web search found them): their downloaded videos join the files and
+   * their block joins the prompt, exactly as a pasted link's would.
+   */
+  async withLinkedMedia(
+    context: AssembledContext,
+    userId: string,
+    links: readonly StoredMediaLink[],
+    settings: ThreadSettings | undefined,
+    question: string,
+  ): Promise<AssembledContext> {
+    if (links.length === 0) {
+      return context;
+    }
+    const newIds = links.flatMap((link) => (link.fileId === undefined ? [] : [link.fileId]));
+    const present = new Set(context.fileContents.map((file) => file.id));
+    const files = await this.fetchFileContents(
+      newIds.filter((id) => !present.has(id)),
+      userId,
+    );
+    const block = formatMediaLinkBlock(
+      links,
+      Math.floor(inputWindowChars(settings) * MEDIA_LINK_BLOCK_BUDGET_SHARE),
+      question,
+    );
+    const linked = [...new Set([...(context.linkedMediaFileIds ?? []), ...newIds])];
+    return {
+      ...context,
+      fileContents: [...context.fileContents, ...files],
+      mediaLinkEvidence: [context.mediaLinkEvidence, block].filter(Boolean).join('\n'),
+      ...(context.linkedLanguageNote === undefined
+        ? linkedLanguageNoteFields(context.threadMessages)
+        : {}),
+      ...(linked.length > 0 ? { linkedMediaFileIds: linked } : {}),
+    };
+  }
+
   private async completeContextAssembly(
     prepared: PreparedContextAssembly,
   ): Promise<AssembledContext> {
-    const budgeted = await this.selectBudgetedContextAssembly(prepared);
+    const budgeted = await this.selectBudgetedContextAssembly({
+      ...prepared,
+      ...this.mediaLinkFields(
+        prepared.threadMessages,
+        prepared.threadSettings,
+        prepared.lastUserContent,
+      ),
+    });
     this.logResearchAssembly(prepared);
     return this.buildAssembledContext(budgeted);
   }
@@ -323,6 +400,7 @@ export class ContextAssemblyManager {
       researchEvidence,
       researchValidation: prepared.researchValidation,
       currentMessage: lastUserContent,
+      mediaLinkEvidence: prepared.mediaLinkEvidence ?? '',
     });
     const modelBudget = resolveModelTokenBudget({
       contextWindowTokens: threadSettings?.contextWindowTokens ?? null,
@@ -404,9 +482,15 @@ export class ContextAssemblyManager {
       researchRequested,
       researchToolsUsed,
       oversizedFiles,
+      mediaLinkEvidence,
+      linkedMediaFileIds: linkedIds,
+      linkedLanguageNote,
     } = prepared;
     return {
       userId,
+      ...(mediaLinkEvidence === undefined ? {} : { mediaLinkEvidence }),
+      ...(linkedIds === undefined ? {} : { linkedMediaFileIds: linkedIds }),
+      ...(linkedLanguageNote === undefined ? {} : { linkedLanguageNote }),
       ...(oversizedFiles.length > 0 ? { oversizedFiles } : {}),
       systemPrompt: threadSettings?.systemPrompt ?? null,
       platformOrigin,
@@ -470,6 +554,7 @@ export class ContextAssemblyManager {
     researchEvidence: ResearchEvidenceCitation[];
     researchValidation: ResearchClaimView[];
     currentMessage: string;
+    mediaLinkEvidence: string;
   }): number {
     // The hidden platform block rides on every request, so it is paid for in the
     // window like the system prompt is (ADR-136).
@@ -478,6 +563,7 @@ export class ContextAssemblyManager {
       estimateTokensFromText(buildPlatformIdentityBlock(parts.platformOrigin));
     const accuracyNote = buildMentalHealthAccuracyNote(parts.currentMessage);
     if (accuracyNote) tokens += estimateTokensFromText(accuracyNote);
+    tokens += estimateTokensFromText(parts.mediaLinkEvidence);
     for (const memory of parts.memories) tokens += estimateTokensFromText(memory.content);
     for (const item of parts.contextPackItems) tokens += estimateTokensFromText(item.content ?? '');
     // Each block also carries its fixed framing (header + verbatim-quote rule).
@@ -871,6 +957,7 @@ ${citation.snippet ?? ''}`);
     ) {
       parts.push(this.formatResearchBlock(context));
     }
+    if (context.mediaLinkEvidence !== undefined) parts.push(context.mediaLinkEvidence);
     parts.push(
       ...this.formatFileBlocks(context),
       ...this.formatMessageLines(relevantMessages, this.groundingReminderOf(context), context),
@@ -883,6 +970,7 @@ ${citation.snippet ?? ''}`);
     if (packBlock) parts.push(packBlock);
     const memoryBlock = this.formatMemoryBlock(relevantMemories);
     if (memoryBlock) parts.push(memoryBlock);
+    this.pushLinkedMediaLanguage(parts, context, 'SYSTEM: ');
     const fullPrompt = parts.join('\n\n');
     this.logger.debug(
       `buildPromptString: full prompt assembled — ${String(fullPrompt.length)} chars, truncating to budget=${String(context.tokenBudget)}`,
@@ -898,12 +986,44 @@ ${citation.snippet ?? ''}`);
     // A video's block is self-labelled too ("VIDEO: … TRANSCRIPT (timestamped)").
     return context.fileContents.map((file) => {
       if (this.isAudioFile(file)) {
-        return this.decodeFileContent(file);
+        return this.fenceIfLinked(context, file, this.decodeFileContent(file));
       }
       return this.isVideoFile(file) && !isSentNatively(context, file, false)
-        ? this.renderVideoText(context, file)
-        : `ATTACHED FILE "${file.filename}"${this.earlierSuffix(context, file)} (use this to answer the user's questions):\n${this.renderFileText(context, file, false)}`;
+        ? this.fenceIfLinked(context, file, this.renderVideoText(context, file))
+        : `ATTACHED FILE "${file.filename}"${this.earlierSuffix(context, file)} (use this to answer the user's questions):\n${this.fenceIfLinked(context, file, this.renderFileText(context, file, false))}`;
     });
+  }
+
+  /** The fenced block of the platform links the thread read (ADR-271). */
+  private pushLinkedMedia(parts: string[], context: AssembledContext): void {
+    if (context.mediaLinkEvidence !== undefined) parts.push(context.mediaLinkEvidence);
+  }
+
+  /** Last of all, so no excerpt, memory or caption stands after it and decides the language instead. */
+  private pushLinkedMediaLanguage(parts: string[], context: AssembledContext, prefix = ''): void {
+    if (context.mediaLinkEvidence !== undefined) {
+      parts.push(`${prefix}${LINKED_MEDIA_LANGUAGE_RULE}`);
+    }
+  }
+
+  private withLinkedLanguageReminder(
+    content: string,
+    messageId: string,
+    context: AssembledContext,
+  ): string {
+    const note = context.linkedLanguageNote;
+    return note?.messageId === messageId ? [content, note.note].join('\n') : content;
+  }
+
+  /** A download from a public link is a stranger's words, audio included, so its text block is fenced (ADR-271). */
+  private fenceIfLinked(
+    context: AssembledContext,
+    file: FileContentResponse,
+    text: string,
+  ): string {
+    return context.linkedMediaFileIds?.includes(file.id) === true
+      ? fenceLinkedFileText(text)
+      : text;
   }
 
   /**
@@ -1203,7 +1323,9 @@ ${reminder}`;
         ? this.userTurnText(quotedContent, context, msg.role === MessageRole.USER)
         : '';
       const groundedTurn = this.withResearchGrounding(turnText, reminder);
-      const content = isLastUser ? groundedTurn : quotedContent;
+      const content = isLastUser
+        ? this.withLinkedLanguageReminder(groundedTurn, msg.id, context)
+        : quotedContent;
       if (isLastUser && (mediaFiles.length > 0 || frameParts.length > 0)) {
         messages.push({
           role,
@@ -1260,6 +1382,7 @@ ${reminder}`;
     ) {
       parts.push(this.formatResearchBlock(context));
     }
+    this.pushLinkedMedia(parts, context);
     // A native recording keeps its text block: the transcript (exact words)
     // rides beside the audio (tone), or the note that says the audio alone
     // carries the words (rule 42 item 22).
@@ -1271,21 +1394,21 @@ ${reminder}`;
       // already carries its own voice-note framing (or the still-transcribing
       // / failed message) — the generic "attached file" wrapper would bury it.
       if (this.isAudioFile(file)) {
-        parts.push(
-          isSentNatively(context, file, includeVideo)
-            ? this.describeNativeAudio(file)
-            : this.decodeFileContent(file),
-        );
+        const words = isSentNatively(context, file, includeVideo)
+          ? this.describeNativeAudio(file)
+          : this.decodeFileContent(file);
+        parts.push(this.fenceIfLinked(context, file, words));
       } else if (this.isVideoFile(file)) {
-        parts.push(this.renderVideoText(context, file));
+        parts.push(this.fenceIfLinked(context, file, this.renderVideoText(context, file)));
       } else {
         parts.push(
-          `The user has attached file "${file.filename}"${this.earlierSuffix(context, file)}. Use this content to answer their questions:\n\n${this.renderFileText(context, file, includeVideo)}`,
+          `The user has attached file "${file.filename}"${this.earlierSuffix(context, file)}. Use this content to answer their questions:\n\n${this.fenceIfLinked(context, file, this.renderFileText(context, file, includeVideo))}`,
         );
       }
     }
     // Last, so the part that changes every turn never sits in front of a stable one.
     if (context.systemPromptTail) parts.push(context.systemPromptTail);
+    this.pushLinkedMediaLanguage(parts, context);
     return parts;
   }
 

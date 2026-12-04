@@ -150,11 +150,11 @@ a number into the app's strings.
   link check. Nothing is stored; the list is read from YouTube only while it is open.
 - Made for kids, paid promotion and altered content have no default. The rights tick belongs to one checked link and is
   never saved. The connect button sends `HIGHLIGHT_YOUTUBE_CONSENT_VERSION` from `@claw/shared-types`.
-- **Automatic uploads are always private.** The wizard offers no visibility for them
-  (`HighlightUploadFields isAutomatic`), says they are private and that only the best clips that pass every check are
-  uploaded, at most 5; it sends `visibility: PRIVATE`. A row with `isAutomatic` says it is private and offers no
-  change. The upload dialog (manual) keeps the visibility picker. There is no "publish publicly?" confirmation in the
-  wizard any more: nothing it starts can be public.
+- **Visibility of automatic uploads (ADR-270, replaces "always private").** The wizard offers Private, Unlisted and
+  Public (`HighlightUploadFields isAutomatic`), starting at Private, with a hint under it; Public adds a warning that
+  anyone can watch the clips before the user has checked them (both are the select's accessible description). Only the
+  best clips that pass every check are uploaded, at most 5. Without auto upload the request says `PRIVATE`. A row with
+  `isAutomatic` reads "Automatic upload: <visibility>" and offers no change.
 - An upload row offers **Retry** only without a `videoId` (the server never sends a video twice), and **Cancel** only
   below 100% (`HIGHLIGHT_UPLOAD_ALL_SENT_PERCENT`: from there the server answers 409). Every action, also a refused one,
   reloads the clips, so a stale row corrects itself (`canRetryHighlightPublication`, `canCancelHighlightPublication`,
@@ -243,6 +243,31 @@ request style control.
 
 A row with `videoIdRemoved` (YouTube's 30-day rule) says ClawAI deleted the saved link, and offers no retry and no
 visibility.
+
+## Retry an unsuccessful job (ADR-270)
+
+Decision: [ADR-270](../13-adr/adr-270-highlight-retry-style-request-visibility-and-kept-upload.md).
+
+- A list row and the job page offer **Retry** when the server says `retryable` and the user may start new work
+  (`HighlightRetryButton`). It opens `/highlights/new?retry=<jobId>`.
+- `useHighlightRetry` reads `GET /highlights/jobs/:id/retry-draft` once per visit and fills the wizard: source, models,
+  settings, instructions and publishing choices. A link is checked again; an uploaded file still kept is adopted
+  (`useHighlightUpload.adopt`: the page never cancels it, also on leaving or choosing another file); a file that is
+  gone is said so and asked for again.
+- Then it jumps to the first step that still needs the user, normally **Price and start**
+  (`highlightRetryStep`). It never creates a job: the user ticks the rights again (needed for upload), sees a fresh
+  price and presses Start, with a new `Idempotency-Key`.
+- A model that can no longer judge for this user stays listed as "No longer available", is named in an alert and
+  blocks Next until the user removes it; nothing is replaced silently. The same holds for a saved draft.
+- A saved YouTube channel that is no longer connected counts as no channel (`withConnectedHighlightAccount`).
+- Specs: `components/highlights/__tests__/highlight-retry.test.tsx`, `highlight-retry-button.test.tsx`,
+  `utilities/__tests__/highlight-retry.utility.test.ts`.
+
+## Instructions for the AI (ADR-270)
+
+Step 3 has an optional textarea beside the output language: `settings.styleInstructions`, at most 500 characters with a
+counter, sent trimmed and omitted when empty. Its hint says it affects titles, descriptions and tags. It is user text:
+its direction follows what is typed (`textFieldDirection`).
 
 ## Errors and live updates
 

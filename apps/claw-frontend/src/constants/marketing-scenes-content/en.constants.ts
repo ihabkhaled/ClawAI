@@ -100,5 +100,15 @@ export const EN_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'The ClawAI dashboard on a phone screen.',
       caption: 'Your dashboard fits a small screen too.',
     },
+    [MarketingSceneId.LINKS_WATCHED_VIDEO]: {
+      alt: 'A ClawAI chat with a pasted YouTube link to a NASA eclipse video, its thumbnail and length, a work log of reading, downloading and transcribing it, and an answer describing the animations with times.',
+      caption:
+        'Asked what is on screen, ClawAI downloads the video, watches it and answers with times.',
+    },
+    [MarketingSceneId.LINKS_CAPTIONS_ANSWER]: {
+      alt: 'A ClawAI chat with a pasted YouTube link and a timed summary of how a lunar eclipse works, which says the video was not downloaded and the text comes from its transcript and description.',
+      caption:
+        'A summary can come from the captions and description, without downloading the video.',
+    },
   },
 };

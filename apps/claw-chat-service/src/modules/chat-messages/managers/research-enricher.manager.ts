@@ -17,8 +17,12 @@
 
 import { Injectable, Logger, Optional } from '@nestjs/common';
 
+import { AppConfig } from '../../../app/config/app.config';
 import { AiStreamStage } from '../../../common/enums';
 import { ResearchMode } from '../../../common/enums/research-mode.enum';
+import { ResearchWorkflow } from '../../../common/enums/research-workflow.enum';
+import { verifyAccessToken } from '../../../common/utilities/jwt.utility';
+import { userTypedMediaUrls } from '../../../common/utilities/user-media-url.utility';
 import { resolveEffectiveResearchMode } from '../utilities/auto-research-mode.utility';
 import { isTrivialUserText } from '../utilities/attachment-only-turn.utility';
 import { ResearchGateService } from '../services/research-gate.service';
@@ -48,6 +52,7 @@ import { ResearchGatewayFailure } from '../enums/research-gateway-failure.enum';
 import {
   describeGatewayProviders,
   gatewayFetchPages,
+  gatewayRun,
   gatewaySearch,
 } from '../utilities/research-gateway.utility';
 import { fitSourcesToResearchBudget } from '../utilities/research-evidence-budget.utility';
@@ -126,12 +131,7 @@ export class ResearchEnricherManager {
     try {
       // The model starts only after this resolves: the gateway returns when every
       // provider has settled or hit research-service's own bound (ADR-212).
-      const searchOutcome = await gatewaySearch({
-        query: input.query,
-        maxResults: input.topResults ?? RESEARCH_ENRICHER_DEFAULT_TOP_RESULTS,
-        authorization: input.userAuthHeader,
-        ...(input.providerId === undefined ? {} : { providerId: input.providerId }),
-      });
+      const [searchOutcome, spoken] = await this.searchWithUserMedia(input);
       const searchResults = this.dedupeByUrl(searchOutcome.entries);
       const providerNames = describeGatewayProviders(searchOutcome.providers);
       const searchWarnings = this.searchWarnings(searchOutcome);
@@ -141,7 +141,7 @@ export class ResearchEnricherManager {
         sourcesCount: searchResults.length,
         ...(providerNames.length > 0 ? { providers: providerNames } : {}),
       });
-      if (searchResults.length === 0) {
+      if (searchResults.length === 0 && spoken.length === 0) {
         return this.emptySearchResult(resolvedInput, searchOutcome, searchWarnings);
       }
       const fetched = await this.enrichSourcesByMode(resolvedInput, searchResults);
@@ -149,7 +149,11 @@ export class ResearchEnricherManager {
         mode === ResearchMode.SEARCH
           ? 0
           : Math.min(searchResults.length, input.topFetch ?? RESEARCH_ENRICHER_DEFAULT_TOP_FETCH);
-      const { sources, omitted } = this.fitSources(fetched, input.contextWindowTokens);
+      // The user's own recording first: the budget drops sources from the tail.
+      const { sources, omitted } = this.fitSources(
+        [...spoken, ...fetched],
+        input.contextWindowTokens,
+      );
       // Taken here, with no await after it, so two searches of one run can never be given the same numbers.
       const firstNumber = input.numberSources?.(sources) ?? 1;
       const evidence = this.buildEvidenceBlock(
@@ -186,6 +190,21 @@ export class ResearchEnricherManager {
       });
       throw error;
     }
+  }
+
+  /** The web search and the user's own linked recordings, side by side. */
+  private async searchWithUserMedia(
+    input: ResearchEnrichInput,
+  ): Promise<[ResearchGatewaySearchOutcome, ResearchSource[]]> {
+    return Promise.all([
+      gatewaySearch({
+        query: input.query,
+        maxResults: input.topResults ?? RESEARCH_ENRICHER_DEFAULT_TOP_RESULTS,
+        authorization: input.userAuthHeader,
+        ...(input.providerId === undefined ? {} : { providerId: input.providerId }),
+      }),
+      this.userMediaSources(input),
+    ]);
   }
 
   // Orchestration-shared entry point. Used by EVERY orchestration manager
@@ -230,6 +249,7 @@ export class ResearchEnricherManager {
         query: input.query,
         userAuthHeader: `Bearer ${input.userToken}`,
         threadId: input.threadId,
+        userId: this.mediaOwnerOf(input),
         // The drop point. `input.providerId` arrived here and stopped, so every
         // orchestration flow searched with whatever research-service picked
         // while the transcript went on naming the user's choice.
@@ -261,6 +281,45 @@ export class ResearchEnricherManager {
         ),
         systemPrompt: '',
       };
+    }
+  }
+
+  /**
+   * A recording the user linked (a direct audio or video file) is transcribed by research-service, which accepts that
+   * only on a whole run naming the address as the user's own (ADR-251), as normal chat sends it. Never throws.
+   */
+  private async userMediaSources(input: ResearchEnrichInput): Promise<ResearchSource[]> {
+    const urls = input.userId === undefined ? [] : userTypedMediaUrls(input.query);
+    if (input.userId === undefined || urls.length === 0) {
+      return [];
+    }
+    const run = await gatewayRun({
+      userId: input.userId,
+      userToken: input.userAuthHeader.replace(/^Bearer /u, ''),
+      intent: urls.join(' '),
+      workflow: ResearchWorkflow.SITE_CRAWL,
+      userMediaUrls: urls,
+      ...(input.threadId === undefined
+        ? {}
+        : { threadId: input.threadId, correlationId: input.threadId }),
+    });
+    return (run?.bundle.items ?? []).map((item) => ({
+      title: item.title ?? item.url,
+      url: item.url,
+      extracted: item.snippet,
+    }));
+  }
+
+  /** Whose typed recording this is, read from the token; asked only when the query names one. */
+  private mediaOwnerOf(input: ResearchOrchestrationInput): string | undefined {
+    if (input.modelWrittenQuery === true || userTypedMediaUrls(input.query).length === 0) {
+      return undefined;
+    }
+    try {
+      return verifyAccessToken(input.userToken, AppConfig.get().JWT_SECRET).sub;
+    } catch (error: unknown) {
+      this.logger.warn(`mediaOwnerOf: ${error instanceof Error ? error.message : 'unknown'}`);
+      return undefined;
     }
   }
 

@@ -4,6 +4,7 @@ import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { HighlightFramesNotice } from '@/components/highlights/highlight-frames-notice';
 import { HighlightPausedPanel } from '@/components/highlights/highlight-paused-panel';
 import { HighlightResearchList } from '@/components/highlights/highlight-research-list';
+import { HighlightRetryButton } from '@/components/highlights/highlight-retry-button';
 import { HighlightStageList } from '@/components/highlights/highlight-stage-list';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -112,6 +113,13 @@ export function HighlightProgress({ page, job }: HighlightProgressProps): React.
         </p>
       )}
       <div className="flex flex-wrap gap-2">
+        {job.retryable && page.access.canCreate ? (
+          <HighlightRetryButton
+            jobId={job.id}
+            title={job.title ?? t('highlights.list.untitled')}
+            t={t}
+          />
+        ) : null}
         {HIGHLIGHT_CANCELLABLE_JOB_STATUSES.has(job.status) ? (
           <Button variant="outline" onClick={actions.askCancel}>
             {t('highlights.job.cancel')}

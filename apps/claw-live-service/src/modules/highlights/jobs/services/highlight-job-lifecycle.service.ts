@@ -9,10 +9,12 @@ import { HighlightJobStatus } from '../../../../generated/prisma';
 import {
   HIGHLIGHT_PUBLICATION_PORT,
   HIGHLIGHT_TOKEN_METER_PORT,
+  HIGHLIGHT_UPLOAD_PORT,
 } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { PublicationPort } from '../../contracts/ports/highlight-publication.port';
 import type { HighlightTokenMeterPort } from '../../contracts/ports/highlight-token-meter.port';
+import type { HighlightUploadPort } from '../../contracts/ports/highlight-upload.port';
 import { highlightTokenGateError } from '../../contracts/utilities/highlight-token-room.utility';
 import { HighlightJobRepository } from '../repositories/highlight-job.repository';
 import type { HighlightJobDetailRow } from '../types/highlight-job-records.types';
@@ -48,6 +50,9 @@ export class HighlightJobLifecycleService {
     @Optional()
     @Inject(HIGHLIGHT_TOKEN_METER_PORT)
     private readonly tokens?: HighlightTokenMeterPort,
+    @Optional()
+    @Inject(HIGHLIGHT_UPLOAD_PORT)
+    private readonly uploads?: HighlightUploadPort,
   ) {}
 
   /**
@@ -126,6 +131,7 @@ export class HighlightJobLifecycleService {
     await this.cancelUploads(jobId);
     await this.releaseTokenHolds(jobId);
     await this.jobs.markDeleting(userId, jobId, new Date());
+    await this.removeUpload(jobId);
     await this.updates.jobStatus(jobId, {
       status: HighlightWireJobStatus.DELETING,
       progressPercent: 0,
@@ -160,6 +166,19 @@ export class HighlightJobLifecycleService {
       await this.tokens?.releaseForJob(jobId);
     } catch {
       this.logger.warn(`token holds of job ${jobId} could not be given back`);
+    }
+  }
+
+  /**
+   * The uploaded file goes at once: the worker that purges the job cannot delete uploads. Best
+   * effort: the upload sweeper releases the file of a deleted job as well.
+   */
+  private async removeUpload(jobId: string): Promise<void> {
+    try {
+      const uploadId = await this.uploads?.uploadOfJob(jobId);
+      if (typeof uploadId === 'string') await this.uploads?.remove(uploadId);
+    } catch {
+      this.logger.warn(`the uploaded file of job ${jobId} could not be removed yet`);
     }
   }
 

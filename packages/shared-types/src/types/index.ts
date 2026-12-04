@@ -222,6 +222,7 @@ export type {
   HighlightPublishSettings,
   HighlightResearchNoteView,
   HighlightResumeJobRequest,
+  HighlightRetryDraftResponse,
   HighlightRightsInput,
   HighlightStageView,
   HighlightModelEligibilityRequest,
@@ -293,3 +294,12 @@ export type {
   HighlightStreamEnvelope,
   HighlightStreamEvent,
 } from './highlight-stream.type';
+export type {
+  MediaLinkCaptionCue,
+  MediaLinkDescribeItem,
+  MediaLinkDescribeRequest,
+  MediaLinkDescribeResponse,
+  MediaLinkDescription,
+  MediaLinkFetchRequest,
+  MediaLinkFetchResponse,
+} from './media-link.type';

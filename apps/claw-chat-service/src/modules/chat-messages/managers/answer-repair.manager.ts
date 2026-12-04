@@ -111,6 +111,7 @@ export class AnswerRepairManager {
       // turns 4 through 20, which is precisely what `windowAt` is for.
       dto.messageId,
       dto.fileIds,
+      await this.isModelWritten(dto, threadId),
     );
 
     return { messageId: userMessage.id, threadId };
@@ -127,6 +128,7 @@ export class AnswerRepairManager {
     userToken?: string,
     routedMessageId?: string,
     fileIds?: string[],
+    modelWrittenQuery = false,
   ): Promise<void> {
     const startTime = Date.now();
     try {
@@ -143,6 +145,7 @@ export class AnswerRepairManager {
         query: originalContent,
         userToken: userToken ?? '',
         providerId: researchProviderId,
+        modelWrittenQuery,
       };
       const enrichment = await this.researchEnricherManager.enrichForOrchestration(research);
       // One bundle: the conversation, files, memories and thread system prompt
@@ -430,6 +433,15 @@ Return ONLY the repaired answer. Do not explain what you changed. Do not add pre
       return '';
     }
     throw new Error('Could not resolve original content to repair');
+  }
+
+  /** True when what is repaired is a stored answer rather than anything the user typed. */
+  private async isModelWritten(dto: RepairMessageDto, threadId: string): Promise<boolean> {
+    if ((dto.content?.length ?? 0) > 0 || dto.messageId === undefined) {
+      return false;
+    }
+    const source = await this.findSourceInThread(dto.messageId, threadId);
+    return source !== null && source !== undefined && source.role !== 'USER';
   }
 
   private async storeErrorMessage(threadId: string, errorMsg: string): Promise<void> {

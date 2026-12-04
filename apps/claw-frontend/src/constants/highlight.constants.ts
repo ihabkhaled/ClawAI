@@ -11,6 +11,10 @@ export const HIGHLIGHT_TITLE_LIMIT_CHARS = 100;
 export const HIGHLIGHT_DESCRIPTION_LIMIT_BYTES = 5000;
 export const HIGHLIGHT_TAGS_LIMIT_CHARS = 500;
 export const HIGHLIGHT_URL_LIMIT_CHARS = 2048;
+/** The server's bound on `settings.styleInstructions`. */
+export const HIGHLIGHT_STYLE_INSTRUCTIONS_MAX_CHARS = 500;
+/** `/highlights/new?retry=<jobId>` opens the wizard filled in from that job. */
+export const HIGHLIGHT_RETRY_PARAM = 'retry';
 
 /** `/api/v1/highlights/**` (architecture contract section 2.7). */
 export const HIGHLIGHT_API = {
@@ -29,6 +33,7 @@ export const HIGHLIGHT_API = {
   JOB_CANCEL: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/cancel`,
   JOB_RESUME: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/resume`,
   JOB_RIGHTS: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/rights`,
+  JOB_RETRY_DRAFT: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/retry-draft`,
   JOB_CLIPS: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/clips`,
   JOB_PUBLICATIONS: (id: string): string =>
     `/highlights/jobs/${encodeURIComponent(id)}/publications`,

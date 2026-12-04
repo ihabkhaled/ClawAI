@@ -7,6 +7,9 @@ import type { MarketingSceneAsset } from '@/types/marketing-scenes.types';
 const DESKTOP = { width: 1440, height: 900 } as const;
 const MOBILE = { width: 390, height: 844 } as const;
 const SCENE_DIRECTORY = '/marketing/app';
+const LINKS_SCENE_DIRECTORY = '/marketing/links-in-chat';
+/** The links shots are the conversation column only, so each has its own height. */
+const LINKS_SCENE_WIDTH = 925;
 
 function desktopScene(id: MarketingSceneId): MarketingSceneAsset {
   return { src: `${SCENE_DIRECTORY}/${id}.png`, ...DESKTOP };
@@ -16,9 +19,13 @@ function mobileScene(id: MarketingSceneId): MarketingSceneAsset {
   return { src: `${SCENE_DIRECTORY}/${id}.png`, ...MOBILE };
 }
 
+function linksScene(id: MarketingSceneId, height: number): MarketingSceneAsset {
+  return { src: `${LINKS_SCENE_DIRECTORY}/${id}.webp`, width: LINKS_SCENE_WIDTH, height };
+}
+
 /**
  * Scene id to file and true pixel size. The size is what keeps the page from shifting while the
- * picture loads, so it must match the PNG. Screenshots are captured from the running app, never
+ * picture loads, so it must match the file. Screenshots are captured from the running app, never
  * drawn.
  */
 export const MARKETING_SCENES: Record<MarketingSceneId, MarketingSceneAsset> = {
@@ -48,6 +55,8 @@ export const MARKETING_SCENES: Record<MarketingSceneId, MarketingSceneAsset> = {
   ),
   [MarketingSceneId.MOBILE_CHAT]: mobileScene(MarketingSceneId.MOBILE_CHAT),
   [MarketingSceneId.MOBILE_DASHBOARD]: mobileScene(MarketingSceneId.MOBILE_DASHBOARD),
+  [MarketingSceneId.LINKS_WATCHED_VIDEO]: linksScene(MarketingSceneId.LINKS_WATCHED_VIDEO, 860),
+  [MarketingSceneId.LINKS_CAPTIONS_ANSWER]: linksScene(MarketingSceneId.LINKS_CAPTIONS_ANSWER, 848),
 };
 
 /** Phone screenshots are narrow; the figure caps their width so they do not stretch. */
@@ -69,6 +78,10 @@ export const FEATURE_CAPABILITY_SCENES: Record<
   [FeatureCapability.SMART_ATTACHMENTS]: [
     MarketingSceneId.FILES,
     MarketingSceneId.CHAT_CONVERSATION,
+  ],
+  [FeatureCapability.LINKS_IN_CHAT]: [
+    MarketingSceneId.LINKS_WATCHED_VIDEO,
+    MarketingSceneId.LINKS_CAPTIONS_ANSWER,
   ],
   [FeatureCapability.FILES_FROM_CHAT]: [MarketingSceneId.FILES, MarketingSceneId.CHAT_CONVERSATION],
   [FeatureCapability.IMAGE_GENERATION]: [

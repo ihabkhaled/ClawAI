@@ -80,7 +80,7 @@ Then ask for the test. Do not announce the feature before it has passed.
   YouTube's audit form: `https://support.google.com/youtube/contact/yt_api_form`.
 - **Private lock on unverified projects.** Google's revision history (entry of 2026-11-02) says uploads from unverified
   API projects are no longer forced to private. It also means an upload with no visibility would be public. ClawAI
-  always sends one: automatic uploads are always private, and the publish form starts on Private. Confirm what YouTube
+  always sends one: an automatic upload sends the visibility the user chose for the job (private by default, ADR-270), and both forms start on Private. Confirm what YouTube
   Studio shows in test step 2.
 
 ## Before Google's review

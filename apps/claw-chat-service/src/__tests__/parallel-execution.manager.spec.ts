@@ -60,6 +60,7 @@ describe('ParallelExecutionManager', () => {
   // delegates to the same assembler mock so existing context assertions still
   // describe what the mode sends.
   const mockChatContextGateway = {
+    withSearchLinks: vi.fn(async (request: { context: unknown }) => request.context),
     build: vi.fn(async () => ({
       context: await mockContextAssemblyManager.assemble(),
       thread: await mockChatThreadsRepository.findById(),

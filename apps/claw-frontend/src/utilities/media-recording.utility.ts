@@ -6,6 +6,8 @@ import {
   MEDIA_RECORDING_FALLBACK_VIDEO_MIME,
   MEDIA_RECORDING_MAX_MS,
   MEDIA_RECORDING_VIDEO_FILENAME_STEM,
+  VIDEO_FILE_LABEL_KEY,
+  VIDEO_NOTE_LABEL_KEY,
 } from '@/constants/media-recording.constants';
 import { MediaRecordingKind } from '@/enums/media-recording-kind.enum';
 
@@ -64,6 +66,16 @@ export function buildRecordingFilename(
   // illegal in a Windows filename and awkward in a URL.
   const stamp = now.toISOString().replaceAll(':', '-').replaceAll('.', '-').slice(0, -1);
   return `${stem}-${stamp}.${extensionForRecordingMimeType(normalizedMimeType)}`;
+}
+
+/**
+ * The label of a stored video, decided by its name: the recorder writes the `video-note-` stem
+ * (`buildRecordingFilename`); a link download or an uploaded file is simply a video.
+ */
+export function getVideoLabelKey(filename: string): string {
+  return filename.startsWith(`${MEDIA_RECORDING_VIDEO_FILENAME_STEM}-`)
+    ? VIDEO_NOTE_LABEL_KEY
+    : VIDEO_FILE_LABEL_KEY;
 }
 
 /** `m:ss` readout for the live elapsed timer. */

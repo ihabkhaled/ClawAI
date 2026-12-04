@@ -68,6 +68,12 @@ export type WorkspaceCitation = {
 export type PluginTurn = { threadId?: string | undefined; messageId?: string | undefined };
 
 export type AssembledContext = {
+  /** The fenced evidence block of the thread's platform links (ADR-271); untrusted, rendered after research. */
+  mediaLinkEvidence?: string;
+  /** Files downloaded from a public link: their transcript is rendered inside an untrusted fence. */
+  linkedMediaFileIds?: string[];
+  /** The answer-language note of a linked-media turn, bound to the user's own stored message. */
+  linkedLanguageNote?: LinkedLanguageNote;
   /**
    * Files whose text did not fit the answering model's window, with their WHOLE text, so the answer step can read
    * them in parts instead of answering from a cut (ADR-231). Absent or empty when everything fitted.
@@ -319,7 +325,24 @@ export type PreparedContextAssembly = {
   researchRequested: boolean;
   /** Files the window fit had to cut, with their whole text (ADR-231). */
   oversizedFiles: OversizedFile[];
+  /** The platform-link block and downloaded files of the thread (ADR-271). */
+  mediaLinkEvidence?: string;
+  linkedMediaFileIds?: string[];
+  linkedLanguageNote?: LinkedLanguageNote;
 };
+
+/** What a turn with platform links adds to its context. */
+export type LinkedMediaContextFields = {
+  mediaLinkEvidence?: string;
+  linkedMediaFileIds?: string[];
+  linkedLanguageNote?: LinkedLanguageNote;
+};
+
+/**
+ * Only the turn with this id gets the note: a turn the platform appends (a continuation, a revision, a lab's sub-task)
+ * is written in English, and quoting it would switch the answer's language.
+ */
+export type LinkedLanguageNote = { messageId: string; note: string };
 
 export type BudgetedContextAssembly = {
   prepared: PreparedContextAssembly;

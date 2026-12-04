@@ -138,6 +138,11 @@ the chat message itself — that remains the composer's own Send button, same as
 every other attachment. A browser with no `AnalyserNode` just shows flat bars;
 recording, upload, and the timer are unaffected.
 
+**The label comes from the file name.** A stored video reads "Video note" only when the recorder named it
+(`video-note-<stamp>.<ext>`, `buildRecordingFilename`); a link download or an uploaded file reads "Video"
+(`getVideoLabelKey`, used by the message attachment and the file library). Rename the stem only together with that
+function: clips already stored keep the old name.
+
 ## Reliable upload — chunked transport for anything above 4MB
 
 `useComposerAttachments` no longer POSTs the whole file as one JSON body. It

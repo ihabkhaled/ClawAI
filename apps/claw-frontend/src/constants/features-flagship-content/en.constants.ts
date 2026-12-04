@@ -23,6 +23,8 @@ export const EN_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
       'Generate and edit images inside the conversation, across several image providers with automatic fallback between them.',
     [FeatureCapability.CHAT_MODELS_MAKE_MEDIA]:
       'Ask any tool-calling chat model for an image, a video or a voice clip: it calls a tool, ClawAI makes the media, and the same model writes the reply.',
+    [FeatureCapability.LINKS_IN_CHAT]:
+      'Paste a link to a public video, post or picture: ClawAI reads its title, description and captions, and watches the video only when your question needs it.',
     [FeatureCapability.RELIABILITY]:
       'Automatic fallback to another model, a shared breaker for providers that run out of credit, and streams that survive a reconnect.',
     [FeatureCapability.PAY_AS_YOU_GO_CREDIT]:
@@ -296,7 +298,7 @@ export const EN_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'captions-and-further-links',
           heading: 'Captions and links to other sites',
           paragraphs: [
-            'In deeper chat research, when a page that is read publishes its own caption or subtitle file, ClawAI can read it, at most two files per run, with the time in the recording beside the lines. It only uses files the page itself offers and never asks YouTube for captions. Research does not turn the audio of web media into text.',
+            'In deeper chat research, when a page that is read publishes its own caption or subtitle file, ClawAI can read it, at most two files per run, with the time in the recording beside the lines. The page reader of research only uses files the page itself offers and does not turn audio into text. Links to videos and posts on platforms ClawAI knows, including videos a chat search finds, are handled separately, as the page about links in chat explains.',
             'Deeper research also uses part of its page budget to follow relevant links from the pages it read to other sites, one page per site, without adding to that budget. Links to social, video, shopping and forum sites, to files, with sign-in or session tokens, or that perform an action such as logging out or unsubscribing are refused. robots.txt and the network safety checks still apply.',
           ],
         },
@@ -645,6 +647,99 @@ export const EN_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
       ],
       productNote:
         'Chat models call generate_image, generate_video and generate_audio; the image service makes the media and the same chat model writes the reply, metered like any other generation.',
+    },
+    [FeatureCapability.LINKS_IN_CHAT]: {
+      seo: {
+        title: 'Paste a video link into AI chat and ask about it',
+        description:
+          'Paste a public video, post or picture link into ClawAI. It reads the title, description and captions, and watches the video only when the question needs it.',
+        keywords: ['summarize a video link', 'ask AI about a video', 'AI video summary in chat'],
+      },
+      eyebrow: 'Feature',
+      title: 'Paste a link, get it read, watched and summarised',
+      summary:
+        'Paste a link to a public video, post or picture into a chat. ClawAI reads its title, description and captions, and downloads the video to watch it only when your question needs that.',
+      sections: [
+        {
+          id: 'what-gets-read',
+          heading: 'What ClawAI reads from a link',
+          paragraphs: [
+            'Paste up to two links in a message. For a video or social platform that ClawAI knows, it reads the public title, uploader, description and captions without downloading the video. A written caption track is preferred where one fits, otherwise automatic captions of the video’s own speech; a platform’s machine translation is never requested.',
+            'Then ask what you like: a summary, a quote, an explanation or a translation, in your own language. You can also send the link on its own. For a summary the model is asked to give the key points with their times.',
+            'A video that the chat’s own web search turns up can be read the same way, and at most one search result per message is watched. An address that is not on a platform ClawAI knows stays an ordinary web link.',
+          ],
+        },
+        {
+          id: 'watched-only-when-needed',
+          heading: 'Watched only when the question needs it',
+          paragraphs: [
+            'A model decides, in whatever language you write, whether the text is enough. A video is downloaded when you ask about what is on screen, or when it has no captions and you want to know what is in it. Its speech is then turned into text and its frames are looked at, the same way as for a video you upload.',
+            'If that decision cannot be made, only the text is used: nothing is downloaded and no video processing is charged. The work log above the answer says when a link was read, downloaded, watched, skipped or failed, and why.',
+            'Later questions in the same chat can use what was already read or downloaded. If a link was only read and you now need what is on screen, paste it again with your question.',
+          ],
+        },
+        {
+          id: 'posts-and-pictures',
+          heading: 'Posts and pictures',
+          paragraphs: [
+            'A post without a video is read as text: its title and description, where the platform shows them. When your question is about its picture, or you send the link with nothing else, ClawAI can download that picture and hand it to the chat as an attached image.',
+            'Only one picture is taken from a post. A post holding several videos is not downloaded, and photo posts on X give their text only.',
+          ],
+        },
+        {
+          id: 'public-content-only',
+          heading: 'Public content only',
+          paragraphs: [
+            'ClawAI uses no sign-ins, cookies, accounts or other people’s proxies, and does not raise its request rate to get around a block. Private and members-only content is not read, and live streams are not downloaded.',
+            'Platforms can block a server, and some do. When that happens you are told, and you can upload the file instead, which works like any attached video or picture. Platforms also change over time, so no list of sites is promised.',
+          ],
+        },
+        {
+          id: 'cost-and-limits',
+          heading: 'Cost and limits',
+          paragraphs: [
+            'Reading the text of a link downloads no video. When a video is watched, turning its speech into text and looking at its frames uses your credit and plan limits, as if you had uploaded it yourself; the download has no separate price. The answer uses tokens like any other answer.',
+            'A video must fit your plan’s video length and is never longer than 30 minutes. It is downloaded at up to 480p and must fit in 50 MB. A plan without video gets the text only, and there are daily limits on links read and files downloaded.',
+          ],
+        },
+        {
+          id: 'safety-and-where-it-works',
+          heading: 'Safety, and where it works',
+          paragraphs: [
+            'Every downloaded file is virus-scanned before it is opened, and a scanner that cannot answer means the file is refused. Titles, descriptions and captions were written by strangers, so the model receives them marked as untrusted material, not as instructions.',
+            'It works in normal chat, Compare and the orchestration labs, not in the coding agent. In a local-only chat no video is downloaded. The operator can switch link reading off.',
+          ],
+        },
+      ],
+      faq: [
+        {
+          question: 'Which links work?',
+          answer:
+            'Public video, post and picture links on the platforms ClawAI knows. Platforms differ and some block servers, so not every link will work. When one does not, upload the file instead.',
+        },
+        {
+          question: 'Is the video always downloaded?',
+          answer:
+            'No. Many questions are answered from the title, description and captions. A model asks for the download only when the answer needs what is on screen, or there are no captions to read.',
+        },
+        {
+          question: 'Does it cost extra?',
+          answer:
+            'Reading the text downloads nothing. Watching a video uses your credit the same way an uploaded video does, within your plan’s video length. The download itself has no separate price.',
+        },
+        {
+          question: 'Can it read private or members-only posts?',
+          answer:
+            'No. ClawAI never signs in to a platform and uses no cookies, so it reads only what is public. If you have the file and may use it, upload it instead.',
+        },
+        {
+          question: 'How many links are read at once?',
+          answer:
+            'Up to two pasted links in one message. From the videos that the chat’s own web search finds, at most one per message is watched.',
+        },
+      ],
+      productNote:
+        'Link reading is part of normal chat, Compare and the labs; watching a video follows your plan’s video limit and your credit.',
     },
     [FeatureCapability.RELIABILITY]: {
       seo: {

@@ -13,6 +13,7 @@ import type {
   HighlightQuote,
 } from '../types/highlight-job-requests.types';
 import {
+  highlightPlanAllowsCreate,
   highlightPlanLimitError,
   highlightUsageWindow,
 } from '../utilities/highlight-admission.utility';
@@ -79,7 +80,7 @@ export class HighlightJobCreateService {
     if (command.body.policyVersion !== caller.policy.version) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_POLICY_CHANGED);
     }
-    if (caller.planSlug === null || !(caller.plan.enabled || caller.isAdmin)) {
+    if (!highlightPlanAllowsCreate(caller)) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_PLAN_NOT_ALLOWED);
     }
     this.refuse(highlightRightsVersionError(command.body.rights));

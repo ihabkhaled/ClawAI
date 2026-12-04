@@ -1,4 +1,4 @@
-import type { HighlightProbeResponse } from '@claw/shared-types';
+import type { HighlightProbeResponse, HighlightUploadView } from '@claw/shared-types';
 
 import type { HighlightUploadPhase } from '@/enums/highlight.enum';
 import type { TranslateFunction } from '@/types';
@@ -21,6 +21,8 @@ export type UseHighlightUploadResult = {
   maxSourceSeconds: number | null;
   maxUploadBytes: number | null;
   choose: (file: File) => void;
+  /** Takes over a checked upload a failed job kept. This page never cancels it. */
+  adopt: (view: HighlightUploadView) => void;
   /** Sends the file again, from the first part the server does not hold. */
   retry: () => void;
   cancel: () => void;

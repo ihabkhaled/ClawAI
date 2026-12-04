@@ -23,6 +23,8 @@ export const ES_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
       'Genera y edita imágenes dentro de la conversación, con varios proveedores de imagen y respaldo automático entre ellos.',
     [FeatureCapability.CHAT_MODELS_MAKE_MEDIA]:
       'Pide una imagen, un vídeo o un clip de voz a cualquier modelo de chat con herramientas: llama a una herramienta, ClawAI crea el medio y el mismo modelo escribe la respuesta.',
+    [FeatureCapability.LINKS_IN_CHAT]:
+      'Pega el enlace de un vídeo, una publicación o una imagen pública: ClawAI lee el título, la descripción y los subtítulos, y solo ve el vídeo cuando tu pregunta lo necesita.',
     [FeatureCapability.RELIABILITY]:
       'Respaldo automático a otro modelo, un cortacircuitos compartido para proveedores que se quedan sin crédito y transmisiones que sobreviven a una reconexión.',
     [FeatureCapability.PAY_AS_YOU_GO_CREDIT]:
@@ -312,7 +314,7 @@ export const ES_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'captions-and-further-links',
           heading: 'Subtítulos y enlaces a otros sitios',
           paragraphs: [
-            'En la investigación más profunda del chat, cuando una página leída publica su propio archivo de subtítulos, ClawAI puede leerlo, como máximo dos archivos por ejecución, con el momento de la grabación junto a las líneas. Solo usa archivos que ofrece la propia página y nunca pide subtítulos a YouTube. La investigación no convierte en texto el audio de contenidos de la web.',
+            'En la investigación en profundidad del chat, cuando una página leída publica su propio archivo de subtítulos, ClawAI puede leerlo, como máximo dos archivos por ejecución, con el momento de la grabación junto a las líneas. El lector de páginas de la investigación solo usa archivos que ofrece la propia página y no convierte audio en texto. Los enlaces a vídeos y publicaciones en plataformas que ClawAI conoce, incluidos los vídeos que halla la búsqueda del chat, se tratan aparte, como explica la página sobre enlaces en el chat.',
             'La investigación más profunda también usa parte de su presupuesto de páginas para seguir enlaces pertinentes desde las páginas leídas hacia otros sitios, una página por sitio, sin ampliar ese presupuesto. Se rechazan los enlaces a redes sociales, vídeo, compras y foros, a archivos, con tokens de inicio de sesión o de sesión, o que ejecutan una acción como cerrar sesión o darse de baja. Siguen aplicándose robots.txt y las comprobaciones de seguridad de red.',
           ],
         },
@@ -677,6 +679,103 @@ export const ES_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
       ],
       productNote:
         'Los modelos de chat llaman a generate_image, generate_video y generate_audio; el servicio de imágenes crea el medio y el mismo modelo de chat escribe la respuesta, medido como cualquier otra generación.',
+    },
+    [FeatureCapability.LINKS_IN_CHAT]: {
+      seo: {
+        title: 'Pega un enlace de vídeo en el chat de IA y pregunta',
+        description:
+          'Pega en ClawAI el enlace de un vídeo, publicación o imagen pública. Lee título, descripción y subtítulos, y solo ve el vídeo si la pregunta lo necesita.',
+        keywords: [
+          'resumir un enlace de vídeo',
+          'preguntar a la IA sobre un vídeo',
+          'resumen de vídeo en el chat',
+        ],
+      },
+      eyebrow: 'Función',
+      title: 'Pega un enlace: se lee, se ve y se resume',
+      summary:
+        'Pega en un chat el enlace de un vídeo, una publicación o una imagen pública. ClawAI lee el título, la descripción y los subtítulos, y solo descarga el vídeo para verlo cuando tu pregunta lo requiere.',
+      sections: [
+        {
+          id: 'what-gets-read',
+          heading: 'Qué lee ClawAI de un enlace',
+          paragraphs: [
+            'Pega hasta dos enlaces en un mensaje. En una plataforma de vídeo o red social que ClawAI conoce, lee el título público, el autor, la descripción y los subtítulos sin descargar el vídeo. Se prefiere una pista de subtítulos escrita que encaje; si no, los subtítulos automáticos del habla original del vídeo; nunca se pide la traducción automática de la plataforma.',
+            'Después pregunta lo que quieras: un resumen, una cita, una explicación o una traducción, en tu idioma. También puedes enviar solo el enlace. Para un resumen se pide al modelo que dé los puntos clave con sus tiempos.',
+            'Un vídeo que encuentre la búsqueda web del propio chat puede leerse igual, y como máximo se ve un resultado de búsqueda por mensaje. Una dirección que no pertenece a una plataforma conocida por ClawAI sigue siendo un enlace web normal.',
+          ],
+        },
+        {
+          id: 'watched-only-when-needed',
+          heading: 'Solo se ve cuando la pregunta lo necesita',
+          paragraphs: [
+            'Un modelo decide, escribas en el idioma que escribas, si basta con el texto. Un vídeo se descarga cuando preguntas por lo que aparece en pantalla, o cuando no tiene subtítulos y quieres saber qué contiene. Entonces se convierte su audio hablado en texto y se examinan sus fotogramas, igual que con un vídeo que subes tú.',
+            'Si no se puede tomar esa decisión, solo se usa el texto: no se descarga nada ni se cobra ningún procesamiento de vídeo. El registro de trabajo sobre la respuesta indica cuándo un enlace se leyó, se descargó, se vio, se omitió o falló, y por qué.',
+            'Las preguntas posteriores del mismo chat pueden usar lo ya leído o descargado. Si un enlace solo se leyó y ahora necesitas lo que se ve en pantalla, pégalo de nuevo con tu pregunta.',
+          ],
+        },
+        {
+          id: 'posts-and-pictures',
+          heading: 'Publicaciones e imágenes',
+          paragraphs: [
+            'Una publicación sin vídeo se lee como texto: su título y su descripción, cuando la plataforma los muestra. Si tu pregunta trata sobre su imagen, o envías el enlace sin nada más, ClawAI puede descargar esa imagen y entregarla al chat como imagen adjunta.',
+            'Solo se toma una imagen de cada publicación. Una publicación con varios vídeos no se descarga, y las publicaciones de fotos en X solo aportan su texto.',
+          ],
+        },
+        {
+          id: 'public-content-only',
+          heading: 'Solo contenido público',
+          paragraphs: [
+            'ClawAI no usa inicios de sesión, cookies, cuentas ni proxies ajenos, y no aumenta el ritmo de peticiones para saltarse un bloqueo. No se lee contenido privado ni exclusivo para miembros, y no se descargan las emisiones en directo.',
+            'Las plataformas pueden bloquear un servidor, y algunas lo hacen. Cuando ocurre se te avisa y puedes subir el archivo, que funciona como cualquier vídeo o imagen adjunta. Además las plataformas cambian con el tiempo, así que no se promete ninguna lista de sitios.',
+          ],
+        },
+        {
+          id: 'cost-and-limits',
+          heading: 'Coste y límites',
+          paragraphs: [
+            'Leer el texto de un enlace no descarga ningún vídeo. Cuando se ve un vídeo, convertir su habla en texto y examinar sus fotogramas consume tu crédito y los límites de tu plan, como si lo hubieras subido tú; la descarga no tiene precio aparte. La respuesta consume tokens como cualquier otra.',
+            'El vídeo debe caber en la duración de vídeo de tu plan y nunca supera los 30 minutos. Se descarga como máximo a 480p y debe ocupar hasta 50 MB. Un plan sin vídeo recibe solo el texto, y hay límites diarios de enlaces leídos y archivos descargados.',
+          ],
+        },
+        {
+          id: 'safety-and-where-it-works',
+          heading: 'Seguridad y dónde funciona',
+          paragraphs: [
+            'Cada archivo descargado se analiza en busca de virus antes de abrirlo, y si el analizador no puede responder se rechaza el archivo. Títulos, descripciones y subtítulos los escribieron desconocidos, así que el modelo los recibe marcados como material no fiable, no como instrucciones.',
+            'Funciona en el chat normal, en Comparar y en los laboratorios de orquestación, no en el agente de código. En un chat solo local no se descarga ningún vídeo. El operador puede desactivar la lectura de enlaces.',
+          ],
+        },
+      ],
+      faq: [
+        {
+          question: '¿Qué enlaces funcionan?',
+          answer:
+            'Enlaces públicos de vídeos, publicaciones e imágenes en las plataformas que ClawAI conoce. Cada plataforma es distinta y algunas bloquean servidores, así que no todos funcionarán. Cuando uno falle, sube el archivo.',
+        },
+        {
+          question: '¿Siempre se descarga el vídeo?',
+          answer:
+            'No. Muchas preguntas se responden con el título, la descripción y los subtítulos. Un modelo pide la descarga solo cuando la respuesta necesita lo que se ve o no hay subtítulos que leer.',
+        },
+        {
+          question: '¿Tiene un coste extra?',
+          answer:
+            'Leer el texto no descarga nada. Ver un vídeo consume tu crédito igual que un vídeo subido, dentro de la duración de vídeo de tu plan. La descarga en sí no tiene precio aparte.',
+        },
+        {
+          question: '¿Puede leer publicaciones privadas o solo para miembros?',
+          answer:
+            'No. ClawAI nunca inicia sesión en una plataforma ni usa cookies, así que solo lee lo público. Si tienes el archivo y puedes usarlo, súbelo.',
+        },
+        {
+          question: '¿Cuántos enlaces se leen a la vez?',
+          answer:
+            'Hasta dos enlaces pegados en un mensaje. De los vídeos que encuentra la búsqueda web del chat, como máximo se ve uno por mensaje.',
+        },
+      ],
+      productNote:
+        'La lectura de enlaces forma parte del chat normal, de Comparar y de los laboratorios; ver un vídeo depende del límite de vídeo de tu plan y de tu crédito.',
     },
     [FeatureCapability.RELIABILITY]: {
       seo: {

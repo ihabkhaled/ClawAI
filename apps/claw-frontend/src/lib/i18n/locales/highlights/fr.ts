@@ -103,6 +103,10 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     languageHint: 'Titres, descriptions, mots-clés et explications sont rédigés dans cette langue.',
     noteLabel: 'Chercher aussi (facultatif)',
     notePlaceholder: 'Par exemple : les moments où l’invité parle des tarifs',
+    styleLabel: 'Instructions pour l’IA (facultatif)',
+    styleHint: 'Elles agissent sur les titres, les descriptions et les tags.',
+    stylePlaceholder:
+      'Par exemple : rédige les titres et les descriptions en arabe égyptien courant, pas en arabe littéraire. Ou : utilise un argot anglais décontracté.',
     invalidClipCount: 'Saisissez un nombre entier de 1 à {max}.',
     invalidClipLength: 'Utilisez des secondes entières de {min} à {max}, la plus courte d’abord.',
     invalidCategories: 'Choisissez au moins un type de moment.',
@@ -156,8 +160,10 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     autoUploadLabel: 'Envoyer les extraits sur ma chaîne YouTube dès qu’ils sont prêts',
     autoUploadHint:
       'Seuls les meilleurs extraits qui passent tous les contrôles sont mis en ligne, 5 au maximum. Vous pourrez mettre en ligne les autres vous-même.',
-    autoUploadPrivate:
-      'Les mises en ligne automatiques sont toujours privées. Vérifiez-les sur YouTube avant de changer qui peut les voir.',
+    autoUploadVisibilityHint:
+      'Privé est le choix par défaut. Vérifiez les extraits sur YouTube avant de les partager plus largement.',
+    autoUploadPublicNote:
+      'Public : n’importe qui sur YouTube pourra voir ces extraits dès leur mise en ligne, avant que vous les ayez vérifiés.',
     autoUploadBothNote:
       'Avec les deux formats, seule la version verticale est envoyée automatiquement.',
     accountLabel: 'Chaîne YouTube',
@@ -185,6 +191,19 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     termsLink: 'Conditions d’utilisation de YouTube',
     privacyLink: 'Règles de confidentialité de Google',
     accessLink: 'Gérer les accès dans votre compte Google',
+  },
+  retry: {
+    button: 'Réessayer',
+    loading: 'Reprise des choix de votre tâche précédente…',
+    loadError: 'La tâche précédente n’a pas pu être chargée.',
+    prefilled:
+      'Rempli à partir de votre tâche précédente. Vérifiez le prix puis appuyez sur Démarrer : rien ne s’exécute avant.',
+    keptUpload: 'Le fichier vidéo de votre tâche précédente est toujours là et sera utilisé.',
+    fileGone:
+      'Le fichier vidéo de votre tâche précédente n’est plus conservé. Choisissez-le à nouveau.',
+    modelsGone:
+      'Ces modèles ne peuvent plus être utilisés : {models}. Retirez-les et choisissez-en d’autres.',
+    modelUnavailable: 'N’est plus disponible',
   },
   estimate: {
     title: 'Estimation du prix',
@@ -439,7 +458,7 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     retriesAt: 'Nouvel essai le {time}',
     uploadedPercent: '{percent} % envoyés',
     changeVisibility: 'Changer la visibilité avant le début de l’envoi',
-    automaticPrivate: 'Privé : les mises en ligne automatiques sont toujours privées.',
+    automaticVisibility: 'Mise en ligne automatique : {visibility}',
     actionError: 'Impossible de modifier l’envoi.',
     linkRemoved:
       'ClawAI a supprimé le lien enregistré vers cette vidéo, car les données YouTube ne peuvent être conservées que 30 jours sans vérification. Retrouvez-la dans YouTube Studio.',

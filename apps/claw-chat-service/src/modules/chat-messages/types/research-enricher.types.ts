@@ -20,6 +20,11 @@ export type ResearchEnrichInput = {
   providerId?: string;
   /** Bearer header in the form `Bearer <token>` (forwarded to research-service). */
   userAuthHeader: string;
+  /**
+   * Set only when `query` is what the user typed: a direct audio or video link in it is then transcribed (ADR-251).
+   * A model-written follow-up search never sets it.
+   */
+  userId?: string;
   /** Number of search hits to request from research-service. */
   topResults?: number;
   /** Number of URLs to fetch/extract after the search step. */
@@ -57,6 +62,8 @@ export type ResearchOrchestrationInput = {
   mode: ResearchMode | undefined;
   /** User-typed query (almost always the user message content). */
   query: string;
+  /** Set when `query` is a model's own text (a repair of its answer): links in it are nobody's typed links. */
+  modelWrittenQuery?: boolean;
   /**
    * Raw bearer token (no `Bearer ` prefix). Empty string is allowed — the
    * helper returns an empty-transcript + warning when no token is available.

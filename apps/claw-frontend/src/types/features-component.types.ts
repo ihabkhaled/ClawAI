@@ -1,4 +1,5 @@
 import type { FeatureCapability } from '@/enums/feature-capability.enum';
+import type { Locale } from '@/enums/locale.enum';
 import type {
   FeatureCapabilityCard,
   FeatureCapabilitySiblingLink,
@@ -11,6 +12,11 @@ export type FeatureCapabilityCardsProps = {
 export type FeatureCapabilityRailProps = {
   label: string;
   items: ReadonlyArray<FeatureCapabilitySiblingLink>;
+};
+
+export type FeaturePageTeaserProps = {
+  locale: Locale;
+  capability: FeatureCapability;
 };
 
 export type FeatureCapabilityPageProps = {

@@ -9,7 +9,11 @@ import { randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { HighlightUploadStatus, PrismaClient } from '../../../../generated/prisma';
+import {
+  HighlightJobStatus,
+  HighlightUploadStatus,
+  PrismaClient,
+} from '../../../../generated/prisma';
 import { HIGHLIGHT_UPLOAD_POOL_FULL } from '../constants/highlight-upload.constants';
 import { HighlightUploadRepository } from '../repositories/highlight-upload.repository';
 import type { HighlightUploadRow } from '../types/highlight-upload.types';
@@ -145,6 +149,88 @@ describe.skipIf(OWNER_URL === '')('upload reservations on real Postgres', () => 
     await expect(
       replica(1).expireUntouched(other?.id ?? '', other?.received ?? new Uint8Array(), later),
     ).resolves.toBe(true);
+  });
+
+  // ADR-270: the file stays until the job ends, so a job that already copied it must not use up the
+  // user's room, while the kept file of a failed job still does.
+  it('counts a kept file, but not the file a running job already copied', async () => {
+    const owner = clients[0] as PrismaClient;
+    const userId = `qa-cap-${randomUUID()}`;
+    const upload = await rowOf(0, input(userId, GIB), GIB, []);
+    const uploadId = upload?.id ?? '';
+    const job = await owner.highlightJob.create({
+      data: {
+        userId,
+        planSlug: 'pro',
+        status: HighlightJobStatus.RUNNING,
+        idempotencyKey: randomUUID(),
+        requestHash: 'hash',
+        sourceUrl: `upload:${uploadId}`,
+        sourceIdentity: 'a'.repeat(64),
+        platform: 'DISCORD',
+        watchUrl: `upload:${uploadId}`,
+        sourceKind: 'UPLOAD',
+        sourceUploadId: uploadId,
+        durationMs: 60_000,
+        outputLanguage: 'en',
+        aspect: 'PORTRAIT',
+        clipCount: 1,
+        clipMinMs: 10_000,
+        clipMaxMs: 30_000,
+        policyVersion: 1,
+        estimateLowMicroUsd: 0n,
+        estimateHighMicroUsd: 0n,
+        approvedMaxMicroUsd: 0n,
+      },
+    });
+    const another = () => replica(1).createWithinUserLimit(input(userId, GIB), GIB, []);
+
+    // Not copied yet: the file is still the only copy and counts.
+    await expect(another()).resolves.toBeNull();
+
+    const finishedAt = new Date();
+    await owner.highlightJob.update({
+      where: { id: job.id },
+      data: { status: HighlightJobStatus.FAILED, finishedAt },
+    });
+    await owner.highlightAsset.create({
+      data: { jobId: job.id, kind: 'SOURCE', relativePath: `qa/${job.id}`, sha256: 'a' },
+    });
+    await expect(another()).resolves.toBeNull();
+    await expect(replica(0).jobOf(uploadId)).resolves.toEqual({
+      isEnded: true,
+      isDeleting: false,
+      isRetryable: true,
+      finishedAt,
+    });
+
+    await owner.highlightJob.update({
+      where: { id: job.id },
+      data: { status: HighlightJobStatus.RUNNING, finishedAt: null },
+    });
+    await expect(another()).resolves.not.toBeNull();
+    await owner.highlightJob.delete({ where: { id: job.id } });
+  });
+
+  it('pages through the checked uploads by id', async () => {
+    const userId = `qa-cap-${randomUUID()}`;
+    const ids: string[] = [];
+    for (let index = 0; index < 3; index += 1) {
+      const row = await rowOf(0, input(userId, 10n), GIB, []);
+      ids.push(row?.id ?? '');
+    }
+    await (clients[0] as PrismaClient).highlightUpload.updateMany({
+      where: { userId },
+      data: { status: HighlightUploadStatus.READY },
+    });
+    const seen: string[] = [];
+    let page = await replica(1).readyRows(2);
+    while (page.length > 0) {
+      seen.push(...page.map((row) => row.id));
+      page = await replica(1).readyRows(2, seen.at(-1));
+    }
+    expect(seen).toEqual(expect.arrayContaining(ids));
+    expect(new Set(seen).size).toBe(seen.length);
   });
 
   it('does not count the uploads a create replaces', async () => {

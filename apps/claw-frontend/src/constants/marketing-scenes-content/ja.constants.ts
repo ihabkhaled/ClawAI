@@ -100,5 +100,13 @@ export const JA_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'スマートフォンの画面に表示されたClawAIのダッシュボード。',
       caption: 'ダッシュボードは小さな画面にも収まります。',
     },
+    [MarketingSceneId.LINKS_WATCHED_VIDEO]: {
+      alt: 'ClawAIのチャット画面。日食と月食に関するNASA動画のYouTubeリンク、サムネイルと長さ、読み取り・ダウンロード・文字起こしの作業ログ、アニメーションを時刻付きで説明する回答が表示されている。',
+      caption: '画面の内容を尋ねると、ClawAIは動画をダウンロードして視聴し、時刻付きで答えます。',
+    },
+    [MarketingSceneId.LINKS_CAPTIONS_ANSWER]: {
+      alt: 'ClawAIのチャット画面。YouTubeリンクと月食の仕組みを時刻付きでまとめた回答があり、動画はダウンロードせず、文字起こしと説明文に基づくと書かれている。',
+      caption: '動画をダウンロードせず、字幕と説明文から要約できることもあります。',
+    },
   },
 };

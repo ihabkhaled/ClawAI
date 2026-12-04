@@ -97,6 +97,10 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     languageHint: 'عنوان، توضیح، برچسب و دلیل‌ها به این زبان نوشته می‌شوند.',
     noteLabel: 'این را هم پیدا کن (اختیاری)',
     notePlaceholder: 'برای نمونه: لحظه‌هایی که مهمان دربارهٔ قیمت حرف می‌زند',
+    styleLabel: 'دستورالعمل برای هوش مصنوعی (اختیاری)',
+    styleHint: 'بر عنوان‌ها، توضیحات و برچسب‌ها اثر می‌گذارد.',
+    stylePlaceholder:
+      'برای نمونه: عنوان‌ها و توضیحات را به عربی عامیانهٔ مصری بنویس، نه عربی معیار. یا: از اصطلاحات خودمانی انگلیسی استفاده کن.',
     invalidClipCount: 'عدد صحیحی از 1 تا {max} وارد کنید.',
     invalidClipLength: 'ثانیهٔ صحیح از {min} تا {max} وارد کنید و کوتاه‌تر را اول بنویسید.',
     invalidCategories: 'دست‌کم یک نوع لحظه انتخاب کنید.',
@@ -148,8 +152,10 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     autoUploadLabel: 'وقتی آماده شدند، کلیپ‌ها را در کانال YouTube من بارگذاری کن',
     autoUploadHint:
       'فقط بهترین کلیپ‌هایی که همهٔ بررسی‌ها را بگذرانند بارگذاری می‌شوند، حداکثر ۵ مورد. بقیه را بعداً خودتان می‌توانید بارگذاری کنید.',
-    autoUploadPrivate:
-      'بارگذاری خودکار همیشه خصوصی است. پیش از تغییر دسترسی، آن‌ها را در YouTube بررسی کنید.',
+    autoUploadVisibilityHint:
+      'پیش‌فرض خصوصی است. پیش از نمایش گسترده‌تر، کلیپ‌ها را در یوتیوب بررسی کنید.',
+    autoUploadPublicNote:
+      'عمومی: هر کسی در یوتیوب می‌تواند این کلیپ‌ها را بلافاصله پس از بارگذاری ببیند، پیش از آنکه شما بررسی‌شان کنید.',
     autoUploadBothNote: 'در حالت هر دو قالب، فقط نسخهٔ عمودی خودکار بارگذاری می‌شود.',
     accountLabel: 'کانال YouTube',
     visibilityLabel: 'میزان نمایش',
@@ -174,6 +180,18 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     termsLink: 'شرایط خدمات YouTube',
     privacyLink: 'سیاست حریم خصوصی Google',
     accessLink: 'مدیریت دسترسی در حساب Google',
+  },
+  retry: {
+    button: 'تلاش دوباره',
+    loading: 'در حال پر کردن انتخاب‌های کار قبلی شما…',
+    loadError: 'کار قبلی بارگیری نشد.',
+    prefilled:
+      'از روی کار قبلی شما پر شد. قیمت را بررسی کنید و «شروع» را بزنید: تا آن زمان چیزی اجرا نمی‌شود.',
+    keptUpload: 'فایل ویدیوی کار قبلی شما هنوز موجود است و استفاده می‌شود.',
+    fileGone: 'فایل ویدیوی کار قبلی شما دیگر نگه داشته نشده است. دوباره آن را انتخاب کنید.',
+    modelsGone:
+      'این مدل‌ها دیگر قابل استفاده نیستند: {models}. آن‌ها را بردارید و مدل‌های دیگری انتخاب کنید.',
+    modelUnavailable: 'دیگر در دسترس نیست',
   },
   estimate: {
     title: 'برآورد قیمت',
@@ -426,7 +444,7 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     retriesAt: 'تلاش دوباره در {time}',
     uploadedPercent: '{percent}% بارگذاری شده',
     changeVisibility: 'تغییر میزان نمایش پیش از شروع بارگذاری',
-    automaticPrivate: 'خصوصی: بارگذاری خودکار همیشه خصوصی است.',
+    automaticVisibility: 'بارگذاری خودکار: {visibility}',
     actionError: 'تغییر بارگذاری انجام نشد.',
     linkRemoved:
       'ClawAI پیوند ذخیره‌شدهٔ این ویدیو را حذف کرد، زیرا داده‌های یوتیوب بدون بررسی فقط ۳۰ روز می‌توانند نگه داشته شوند. آن را در YouTube Studio پیدا کنید.',

@@ -2760,4 +2760,172 @@ describe('ChatMessagesService', () => {
       );
     });
   });
+  // ADR-271: a pasted video or post link is read before the turn is answered.
+  describe('linked videos and posts', () => {
+    const pageUrl = 'https://video.example.test/watch?v=1';
+    const link = {
+      url: pageUrl,
+      origin: 'PASTED',
+      title: 'Launch day',
+      description: '',
+      transcript: [],
+      fileId: 'fetched-1',
+    };
+    let prepare: Mock;
+
+    beforeEach(() => {
+      prepare = vi.fn().mockResolvedValue({ links: [link], fileIds: ['fetched-1'] });
+      Object.assign(service, { mediaLinks: { prepare } });
+      threadsRepo.findById?.mockResolvedValue(mockThread);
+      messagesRepo.findRecentByThreadId.mockResolvedValue([]);
+      // The row as stored: what was sent last, until a test edits it.
+      messagesRepo.findById.mockImplementation(async () => ({
+        ...mockMessage,
+        content: (messagesRepo.create.mock.calls.at(-1)?.[0] as { content?: string })?.content,
+      }));
+    });
+
+    // The logger publishes on the same bus: only the turn events are counted.
+    const turns = (): Record<string, unknown>[] =>
+      (rabbitMQ.publish as Mock).mock.calls
+        .filter(([pattern]) => pattern === EventPattern.MESSAGE_CREATED)
+        .map(([, payload]) => payload as Record<string, unknown>);
+
+    it('returns at once, reads the link, stores it with the download, then publishes', async () => {
+      let finish: (value: unknown) => void = vi.fn();
+      prepare.mockReturnValue(
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+      );
+
+      await service.createMessage(
+        'user-1',
+        { threadId: 'thread-1', content: `what happens here ${pageUrl}`, fileIds: ['own-1'] },
+        '',
+      );
+      await vi.waitFor(() => expect(prepare).toHaveBeenCalled());
+      expect(turns()).toHaveLength(0);
+      finish({ links: [link], fileIds: ['fetched-1'] });
+      await vi.waitFor(() => expect(turns()).toHaveLength(1));
+
+      expect(prepare).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 'user-1', threadId: 'thread-1', searchUrls: [] }),
+      );
+      expect(messagesRepo.updateMetadata).toHaveBeenLastCalledWith(
+        mockMessage.id,
+        expect.objectContaining({ mediaLinks: [link], fileIds: ['own-1', 'fetched-1'] }),
+      );
+    });
+
+    it('still publishes when reading the link throws', async () => {
+      prepare.mockRejectedValue(new Error('live-service down'));
+
+      await service.createMessage('user-1', { threadId: 'thread-1', content: pageUrl }, '');
+
+      await vi.waitFor(() => expect(turns()).toHaveLength(1));
+    });
+
+    it('does not read links for a message without one', async () => {
+      await service.createMessage('user-1', { threadId: 'thread-1', content: 'Hello' }, '');
+
+      expect(prepare).not.toHaveBeenCalled();
+      expect(turns()).toHaveLength(1);
+    });
+
+    it('writes and publishes nothing once the message was edited while its link was read', async () => {
+      prepare.mockImplementation(async () => {
+        messagesRepo.findById.mockResolvedValue({ ...mockMessage, content: 'something else' });
+        return { links: [link], fileIds: ['fetched-1'] };
+      });
+
+      await service.createMessage('user-1', { threadId: 'thread-1', content: pageUrl }, '');
+      await vi.waitFor(() => expect(prepare).toHaveBeenCalled());
+      await new Promise((resolve) => {
+        setImmediate(resolve);
+      });
+
+      expect(turns()).toHaveLength(0);
+      expect(messagesRepo.updateMetadata).not.toHaveBeenCalled();
+    });
+
+    const edited = {
+      ...mockMessage,
+      role: 'USER' as const,
+      content: `see ${pageUrl}`,
+      originalContent: null,
+      metadata: { fileIds: ['own-1', 'fetched-1'], mediaLinks: [link] },
+    };
+
+    it('drops the old link and its download when the edit removes the link', async () => {
+      messagesRepo.findById.mockResolvedValue(edited);
+
+      await service.editAndRerunMessage('msg-1', 'user-1', 'never mind');
+
+      expect(messagesRepo.updateMetadata).toHaveBeenCalledWith('msg-1', { fileIds: ['own-1'] });
+      expect(prepare).not.toHaveBeenCalled();
+      expect(turns()[0]?.['content']).toBe('never mind');
+    });
+
+    it('reads the links of the edited text, reusing what was read, before the re-run', async () => {
+      messagesRepo.findById
+        .mockResolvedValueOnce(edited)
+        .mockResolvedValue({ ...edited, content: `summarise ${pageUrl}` });
+
+      await service.editAndRerunMessage('msg-1', 'user-1', `summarise ${pageUrl}`);
+      await vi.waitFor(() => expect(turns()).toHaveLength(1));
+
+      expect(prepare).toHaveBeenCalledWith(
+        expect.objectContaining({ text: `summarise ${pageUrl}`, reusable: [link] }),
+      );
+      expect(prepare.mock.invocationCallOrder[0]).toBeLessThan(
+        (rabbitMQ.publish as Mock).mock.invocationCallOrder.at(-1) ?? 0,
+      );
+    });
+
+    const readOnly = { ...link, fileId: undefined };
+    const earlierRow = (links: unknown[]) => ({
+      ...mockMessage,
+      id: 'earlier-1',
+      role: 'USER' as const,
+      metadata: { mediaLinks: links },
+    });
+
+    it('lets a follow-up without a link reach a link the thread only read', async () => {
+      messagesRepo.findRecentByThreadId.mockResolvedValue([earlierRow([readOnly])]);
+
+      await service.createMessage(
+        'user-1',
+        { threadId: 'thread-1', content: 'what colour was the car?' },
+        '',
+      );
+      await vi.waitFor(() => expect(turns()).toHaveLength(1));
+
+      expect(prepare).toHaveBeenCalledWith(
+        expect.objectContaining({ known: [expect.objectContaining({ url: pageUrl })] }),
+      );
+      expect(messagesRepo.updateMetadata).toHaveBeenLastCalledWith(
+        mockMessage.id,
+        expect.objectContaining({ fileIds: ['fetched-1'] }),
+      );
+    });
+
+    it('stays a plain send when everything the thread linked was already downloaded', async () => {
+      messagesRepo.findRecentByThreadId.mockResolvedValue([earlierRow([link])]);
+
+      await service.createMessage('user-1', { threadId: 'thread-1', content: 'thanks' }, '');
+
+      expect(turns()).toHaveLength(1);
+      expect(prepare).not.toHaveBeenCalled();
+    });
+
+    it('never offers a link the edit removed from the message', async () => {
+      messagesRepo.findById.mockResolvedValue({ ...edited, metadata: { mediaLinks: [readOnly] } });
+
+      await service.editAndRerunMessage('msg-1', 'user-1', 'never mind');
+      await vi.waitFor(() => expect(turns()).toHaveLength(1));
+
+      expect(prepare).not.toHaveBeenCalled();
+    });
+  });
 });

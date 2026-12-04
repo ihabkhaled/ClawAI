@@ -264,9 +264,6 @@
     "apps/claw-chat-service/src/__tests__/main-esm-bootstrap.spec.ts": {
       "security/detect-non-literal-fs-filename": 2
     },
-    "apps/claw-chat-service/src/app/config/app.config.ts": {
-      "@typescript-eslint/prefer-nullish-coalescing": 1
-    },
     "apps/claw-chat-service/src/app/guards/roles.guard.ts": {
       "unicorn/prefer-ternary": 1
     },

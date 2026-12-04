@@ -41,6 +41,9 @@ describe('speech URLs', () => {
     expect(geminiSpeechUrl('https://b/v1beta', 'gemini tts')).toBe(
       'https://b/v1beta/models/gemini%20tts:generateContent',
     );
+    expect(geminiSpeechUrl('https://b/v1beta', 'models/gemini-tts')).toBe(
+      'https://b/v1beta/models/gemini-tts:generateContent',
+    );
   });
 });
 

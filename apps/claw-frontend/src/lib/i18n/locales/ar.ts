@@ -1334,6 +1334,7 @@ export const ar: TranslationDictionary = {
       dropToAttach: 'أفلِت الملفات للإرفاق',
       voiceNote: 'ملاحظة صوتية',
       videoNote: 'ملاحظة فيديو',
+      video: 'فيديو',
       stillUploadingRefusal: 'انتظر حتى ينتهي رفع المرفق قبل الإرسال.',
       tooMany: 'يمكنك إرفاق {max} ملفات كحدٍّ أقصى في الرسالة الواحدة.',
       remove: 'إزالة {name}',

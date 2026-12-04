@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { LivePlatform } from '../../../../generated/prisma';
 import {
   HIGHLIGHT_FREE_UPLOAD_BOUNDS,
+  HIGHLIGHT_KEPT_UPLOAD_BOUNDS,
   HIGHLIGHT_POLICY_BOUNDS,
 } from '../constants/highlight-policy-bounds.constants';
 import {
@@ -93,6 +94,9 @@ const policyShapeSchema = z.strictObject({
     HIGHLIGHT_FREE_UPLOAD_BOUNDS.freeMaxOpenUploadBytesPerUser,
   ).optional(),
   freeUploadSharePercent: within(HIGHLIGHT_FREE_UPLOAD_BOUNDS.freeUploadSharePercent).optional(),
+  failedUploadRetentionHours: within(
+    HIGHLIGHT_KEPT_UPLOAD_BOUNDS.failedUploadRetentionHours,
+  ).optional(),
   wordTimingEnabled: z.boolean().optional(),
   fileSourceEnabled: z.boolean().optional(),
   youtubeDownloadScopeEnabled: z.boolean().optional(),

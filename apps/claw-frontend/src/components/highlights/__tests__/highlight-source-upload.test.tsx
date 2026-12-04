@@ -45,6 +45,7 @@ function upload(overrides: Partial<UseHighlightUploadResult> = {}): UseHighlight
     maxSourceSeconds: 1800,
     maxUploadBytes: 4 * 1024 ** 3,
     choose: vi.fn(),
+    adopt: vi.fn(),
     retry: vi.fn(),
     cancel: vi.fn(),
     reset: vi.fn(),
@@ -298,7 +299,7 @@ describe('a job from an uploaded file in the list', () => {
       sourceKind: HighlightSourceKind.UPLOAD,
     };
     const { container } = render(
-      <HighlightJobRow job={job} t={englishT} locale="en" onDelete={vi.fn()} />,
+      <HighlightJobRow job={job} t={englishT} locale="en" canRetry={false} onDelete={vi.fn()} />,
     );
     const row = screen.getByTestId('highlight-job-row');
     expect(row).toHaveTextContent('Uploaded file');
@@ -314,6 +315,7 @@ describe('a job from an uploaded file in the list', () => {
         job={{ ...highlightJob(), platform: 'vimeo', sourceKind: HighlightSourceKind.LINK }}
         t={englishT}
         locale="en"
+        canRetry={false}
         onDelete={vi.fn()}
       />,
     );

@@ -28,6 +28,7 @@ import {
 } from '../constants/highlight-upload.constants';
 import { HighlightUploadRepository } from '../repositories/highlight-upload.repository';
 import type { HighlightUploadRow } from '../types/highlight-upload.types';
+import { HighlightUploadKeepService } from './highlight-upload-keep.service';
 
 /**
  * Keeps the upload volume honest (LIVE_ROLE api and all; every step is idempotent, so two replicas
@@ -38,8 +39,9 @@ import type { HighlightUploadRow } from '../types/highlight-upload.types';
  *  - a check no worker finished (none alive, or a scanner that never answered) is refused;
  *  - the file of a refused upload (an infected one included) is deleted: the worker's volume is read-only, so
  *    this is the only place a refused file is removed;
- *  - the file of an upload whose job copied it, ended or was deleted is removed (the job's own copy
- *    is the worker's and goes with the job);
+ *  - the file of an upload whose job succeeded or is being deleted is removed (the job's own copy
+ *    is the worker's and goes with the job); a job that did not succeed keeps it for a retry for the
+ *    keep window of `HighlightUploadKeepService` (24 hours by default, ADR-270);
  *  - a folder with no row is removed once it is an hour old;
  *  - rows are kept three days after their file is gone, so the daily cap can count them.
  */
@@ -54,6 +56,7 @@ export class HighlightUploadSweeperService implements OnModuleInit, OnModuleDest
     private readonly repository: HighlightUploadRepository,
     private readonly files: HighlightUploadFilesAdapter,
     private readonly queue: HighlightKeyedQueueService,
+    private readonly keep: HighlightUploadKeepService,
   ) {}
 
   onModuleInit(): void {
@@ -79,7 +82,7 @@ export class HighlightUploadSweeperService implements OnModuleInit, OnModuleDest
         () => this.dropTooOld(now),
         () => this.refuseStuckChecks(now),
         () => this.removeRefusedFiles(now),
-        () => this.releaseUsedFiles(),
+        () => this.releaseUsedFiles(now),
         () => this.removeOrphanFolders(now),
         () =>
           this.repository.deleteRowsOlderThan(
@@ -112,26 +115,16 @@ export class HighlightUploadSweeperService implements OnModuleInit, OnModuleDest
     return dropped;
   }
 
+  /** Uploads still receiving that nobody touched for an hour. Checked files: `releaseUsedFiles`. */
   private async dropAbandoned(now: Date): Promise<number> {
     const cutoff = new Date(now.getTime() - HIGHLIGHT_UPLOAD_ABANDON_MS);
     const rows = await this.repository.idleSince(
-      [HighlightUploadStatus.UPLOADING, HighlightUploadStatus.READY],
+      [HighlightUploadStatus.UPLOADING],
       cutoff,
       HIGHLIGHT_UPLOAD_SWEEP_BATCH,
     );
-    let dropped = 0;
-    for (const row of rows) {
-      // A checked file a job reads is not abandoned: the next step releases it when it is used.
-      if (
-        row.status === HighlightUploadStatus.READY &&
-        (await this.repository.jobOf(row.id)) !== null
-      ) {
-        continue;
-      }
-      await this.end(row, HighlightUploadStatus.EXPIRED);
-      dropped += 1;
-    }
-    return dropped;
+    for (const row of rows) await this.end(row, HighlightUploadStatus.EXPIRED);
+    return rows.length;
   }
 
   /** A slow trickle of chunks keeps an upload "touched" for ever; its age does not. */
@@ -166,17 +159,41 @@ export class HighlightUploadSweeperService implements OnModuleInit, OnModuleDest
     return removed;
   }
 
-  /** READY uploads whose job copied the file, ended, or no longer exists as a waiting job. */
-  private async releaseUsedFiles(): Promise<number> {
+  /**
+   * Every READY upload, page by page (kept files would otherwise fill one page for a day and hide
+   * the rest): one no job took in an hour expires, a used one is consumed.
+   */
+  private async releaseUsedFiles(now: Date): Promise<number> {
     let released = 0;
-    for (const row of await this.repository.readyRows(HIGHLIGHT_UPLOAD_SWEEP_BATCH)) {
-      const job = await this.repository.jobOf(row.id);
-      if (job !== null && (job.isEnded || job.hasSourceAsset)) {
-        await this.end(row, HighlightUploadStatus.CONSUMED);
+    let after = '';
+    let rows: HighlightUploadRow[];
+    do {
+      rows = await this.repository.readyRows(HIGHLIGHT_UPLOAD_SWEEP_BATCH, after);
+      for (const row of rows) {
+        after = row.id;
+        const to = await this.releasedAs(row, now);
+        if (to === null) continue;
+        await this.end(row, to);
         released += 1;
       }
-    }
+    } while (rows.length === HIGHLIGHT_UPLOAD_SWEEP_BATCH);
     return released;
+  }
+
+  /** The status a READY upload ends with now, or null while its file is still wanted. */
+  private async releasedAs(
+    row: HighlightUploadRow,
+    now: Date,
+  ): Promise<HighlightUploadStatus | null> {
+    const job = await this.repository.jobOf(row.id);
+    if (job === null) {
+      const idle = now.getTime() - row.updatedAt.getTime() > HIGHLIGHT_UPLOAD_ABANDON_MS;
+      return idle ? HighlightUploadStatus.EXPIRED : null;
+    }
+    if (job.isRetryable) {
+      return (await this.keep.isFree(job, now)) ? null : HighlightUploadStatus.CONSUMED;
+    }
+    return job.isEnded || job.isDeleting ? HighlightUploadStatus.CONSUMED : null;
   }
 
   private async removeOrphanFolders(now: Date): Promise<number> {

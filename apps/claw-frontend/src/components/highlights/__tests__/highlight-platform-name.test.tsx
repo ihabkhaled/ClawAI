@@ -20,7 +20,13 @@ const job: HighlightJobRowProps['job'] = {
 describe('highlight platform names', () => {
   it('shows the brand name in the job list, never the platform code', () => {
     render(
-      <HighlightJobRow job={job} t={(key: string) => key} locale="en" onDelete={() => undefined} />,
+      <HighlightJobRow
+        job={job}
+        t={(key: string) => key}
+        locale="en"
+        canRetry={false}
+        onDelete={() => undefined}
+      />,
     );
 
     expect(screen.getByText('YouTube')).toBeInTheDocument();

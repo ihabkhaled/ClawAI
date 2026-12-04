@@ -94,12 +94,33 @@ describe.each([
       <ul>
         <Component
           {...props({
-            file: makeLibraryFile({ filename: 'rec.mp4', mimeType: 'video/mp4' }),
+            file: makeLibraryFile({
+              filename: 'video-note-2026-09-22T10-31-05-123.mp4',
+              mimeType: 'video/mp4',
+            }),
           })}
         />
       </ul>,
     );
     expect(screen.getByText(/chat\.attachment\.videoNote/)).toBeInTheDocument();
+    expect(screen.getByTestId(testId).querySelector('svg.lucide-video')).not.toBeNull();
+  });
+
+  it('calls a downloaded or uploaded video a video, not a video note', () => {
+    render(
+      <ul>
+        <Component
+          {...props({
+            file: makeLibraryFile({
+              filename: 'youtube-video-1a2b3c4d.mp4',
+              mimeType: 'video/mp4',
+            }),
+          })}
+        />
+      </ul>,
+    );
+    expect(screen.getByText(/chat\.attachment\.video(?!Note)/)).toBeInTheDocument();
+    expect(screen.queryByText(/videoNote/)).toBeNull();
     expect(screen.getByTestId(testId).querySelector('svg.lucide-video')).not.toBeNull();
   });
 

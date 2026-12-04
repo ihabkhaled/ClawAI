@@ -101,3 +101,10 @@ export const FILE_SCAN_TS_SYNC = 0x47;
 export const FILE_SCAN_TS_PACKET_BYTES = 188;
 export const FILE_SCAN_TS_PACKETS = 3;
 export const FILE_SCAN_RIFF_BYTES = 12;
+
+/** A caption file of a linked video: text, so file-service has no signature to check. */
+export const FILE_SCAN_CAPTIONS = { filename: 'captions.txt', mimeType: 'text/plain' } as const;
+
+/** The first bytes of a picture, read as latin1. */
+export const LIVE_PNG_SIGNATURE = '\u0089PNG\r\n\u001a\n';
+export const LIVE_JPEG_SIGNATURE = '\u00ff\u00d8\u00ff';

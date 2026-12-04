@@ -34,5 +34,9 @@ export const MEDIA_RECORDING_FALLBACK_VIDEO_MIME = 'video/webm';
 export const MEDIA_RECORDING_AUDIO_FILENAME_STEM = 'voice-note';
 export const MEDIA_RECORDING_VIDEO_FILENAME_STEM = 'video-note';
 
+/** What a stored video is called: only a clip the in-app recorder named is a "video note". */
+export const VIDEO_NOTE_LABEL_KEY = 'chat.attachment.videoNote';
+export const VIDEO_FILE_LABEL_KEY = 'chat.attachment.video';
+
 /** Last-resort extension when a mimeType carries a subtype we cannot map. */
 export const MEDIA_RECORDING_FALLBACK_EXTENSION = 'webm';

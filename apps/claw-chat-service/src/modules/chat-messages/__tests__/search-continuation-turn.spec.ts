@@ -262,6 +262,54 @@ describe('a reply that only promised a search (ADR-227)', () => {
     );
   });
 
+  it('reads the videos among the pages the promised search found, for the second answer', async () => {
+    const h = build({ pending: { signal: 'judge', query: 'masarah wa sima lyrics' } });
+    const withSearchLinks = vi.fn(async ({ context }: { context: object }) => ({
+      ...context,
+      mediaLinkEvidence: 'the video',
+    }));
+    Object.assign(h.service, { contextGateway: { withSearchLinks } });
+
+    await h.service.handleMessageRouted(ROUTED);
+
+    expect(withSearchLinks).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'user-1',
+        threadId: 'thread-1',
+        question: 'who sang this line?',
+        urls: ['https://a.example'],
+      }),
+    );
+    expect(h.execute.mock.calls[1]?.[1]).toMatchObject({ mediaLinkEvidence: 'the video' });
+  });
+
+  it('keeps the links stored on the message when it writes the follow-up research', async () => {
+    const stored = {
+      url: 'https://v.example.test/1',
+      title: 't',
+      description: '',
+      transcript: [],
+      fileId: 'paid-1',
+    };
+    const h = build({ pending: { signal: 'judge', query: 'masarah wa sima lyrics' } });
+    const repository = (h.service as unknown as { chatMessagesRepository: { findById: Mock } })
+      .chatMessagesRepository;
+    repository.findById.mockResolvedValue(
+      userMessage({ researchMode: 'AUTO', mediaLinks: [stored], fileIds: ['paid-1'] }),
+    );
+
+    await h.service.handleMessageRouted(ROUTED);
+
+    expect(h.updateMetadata).toHaveBeenCalledWith(
+      'msg-1',
+      expect.objectContaining({
+        mediaLinks: [stored],
+        fileIds: ['paid-1'],
+        research: expect.objectContaining({ runId: 'run-1' }),
+      }),
+    );
+  });
+
   // 2026-12-01: the user's chosen search provider was dropped, so the model's follow-up search used every enabled
   // provider, paid ones included.
   it('searches with the provider the user chose for the turn', async () => {

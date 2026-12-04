@@ -4,6 +4,9 @@ Status: Accepted (2026-12-01) · Research engine B5 + B6 · Builds on [ADR-224](
 (evidence store, multi-query, rounds), [ADR-225](adr-225-research-platform-registry.md) (platform registry) and
 [ADR-239](adr-239-code-decides-which-addresses-research-may-open.md) (which addresses research may open).
 
+Amended (2026-12-04): point 9 no longer limits links read by **chat**, which now reads platform captions, YouTube
+included, through live-service ([ADR-271](adr-271-chat-reads-and-watches-public-platform-links.md)).
+
 ## Context
 
 The research pipeline handed sources to the answering model without checking them. The same story copied to three sites

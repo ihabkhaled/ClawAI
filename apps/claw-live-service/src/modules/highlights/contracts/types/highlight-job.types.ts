@@ -63,6 +63,8 @@ export type HighlightJobRuntime = {
   clipMaxMs: number;
   categories: readonly HighlightCategory[];
   userNote: string | null;
+  /** The user's wording request (ADR-270): language, dialect, tone and style only. */
+  styleInstructions?: string | null;
   /** Built from the visibility, autoUpload and youtubeAccountId columns plus publishDefaults. */
   publish: HighlightPublishSettings;
   approvedMaxMicroUsd: bigint;

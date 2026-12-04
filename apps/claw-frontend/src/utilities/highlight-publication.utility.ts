@@ -34,7 +34,7 @@ export function canCancelHighlightPublication(publication: HighlightPublicationV
   );
 }
 
-/** Only an upload made by hand, before it starts: an automatic one stays private. */
+/** Only an upload made by hand, before it starts: an automatic one keeps the job's choice. */
 export function canChangeHighlightVisibility(publication: HighlightPublicationView): boolean {
   return !publication.isAutomatic && HIGHLIGHT_VISIBILITY_EDITABLE_STATUSES.has(publication.status);
 }

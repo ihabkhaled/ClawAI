@@ -339,3 +339,32 @@ describe('useHighlightUpload', () => {
     }
   });
 });
+
+// A failed job's file is the job's, not this page's: Retry reuses it and must never drop it.
+describe('an upload kept from a failed job', () => {
+  const kept = view({ id: 'up-kept', status: HighlightUploadStatus.READY, source });
+  const mountKept = () => {
+    const hook = renderHook(() =>
+      useHighlightUpload({ configuredMaxBytes: null, configuredMaxSeconds: null, t: englishT }),
+    );
+    act(() => hook.result.current.adopt(kept));
+    return hook;
+  };
+
+  it('is ready at once without sending anything', () => {
+    const { result } = mountKept();
+    expect(result.current.phase).toBe(HighlightUploadPhase.READY);
+    expect(result.current.probe).toEqual(source);
+    expect(repo.createUpload).not.toHaveBeenCalled();
+    expect(window.sessionStorage.getItem(HIGHLIGHT_UPLOAD_SESSION_KEY)).toBeNull();
+  });
+
+  it('is never cancelled when the page is left or another file is chosen', () => {
+    const first = mountKept();
+    first.unmount();
+    const second = mountKept();
+    act(() => second.result.current.reset());
+    expect(repo.cancelUpload).not.toHaveBeenCalled();
+    expect(second.result.current.probe).toBeNull();
+  });
+});

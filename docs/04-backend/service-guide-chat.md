@@ -1850,3 +1850,46 @@ It changes no hold, quota, usage row or answer.
 | A provider other than `GEMINI`                              | no                                           |
 
 The send is not awaited and never throws. A new model call outside the chokepoint would not be recorded.
+
+## Platform links in chat (2026-12-04, ADR-271)
+
+[ADR-271](../13-adr/adr-271-chat-reads-and-watches-public-platform-links.md). A pasted video, post or picture link, and
+videos among chat's own search results, are read through live-service. It works with research on or off. live-service
+decides what a platform link is, so chat has no host list.
+
+| Step     | Where                                                                                     |
+| -------- | ----------------------------------------------------------------------------------------- |
+| Describe | `MediaLinkClient.describe`: at most 2 pasted links, then 3 search results                 |
+| Decide   | `buildMediaWatchPrompt`, a platform-paid planner call; no usable answer downloads nothing |
+| Gate     | video: plan limit readable and long enough; picture: no video limit; never local-only     |
+| Download | `MediaLinkClient.fetch` as the user's own file: at most 2 pasted and 1 from search        |
+| Store    | user message `metadata.mediaLinks` and `metadata.fileIds`                                 |
+| Prompt   | fenced `linked_media` block; the downloaded file's text fenced the same way               |
+
+- Normal chat: the work runs in the send's background path before routing, then publishes with the new `fileIds`. A
+  failure still publishes the turn.
+- A follow-up may download a pasted link an earlier turn only read (`isFollowUpCandidate`).
+- Edit and rerun drops what the new text no longer links, reuses what it had downloaded (`reusable`), and reads first.
+- Compare and the labs: `ChatContextGatewayManager` (`MEDIA_LINK_SURFACES`). Every later search (research, promised
+  search, search-first, a model's `web_search`) goes through `withSearchLinks`; at most 1 search video per message.
+- Never pay twice: match by canonical address, write with `keepingMediaLinks`, claim in `MediaLinkClaimStore` (Redis).
+- Captions that could not be read (a failed describe item with a `description`): stored with its title and description,
+  `failureCode` and `captionsUnread`. Never offered to the watch decision or a follow-up, so never downloaded or charged;
+  read again when linked again. The block says the captions could not be read and why, never "no captions". A pasted one
+  is narrated with `captionsUnread` ("could not read the captions, used the title and description"); a search find is
+  not narrated. An earlier good read or a paid file wins over it.
+- After slow work, re-read the message; edited or removed means no write and no publish.
+- Narration kinds `MEDIA_LINK_*`: failure `MediaLinkFailureCode`, refusal `MediaWatchRefusal`, credit
+  `MediaTranscriptRefusal` (from file-service's `creditRefusal`).
+- The work log and the model get the site of the canonical address (`mediaLinkSiteName`), never live-service's platform
+  code. Reasons reach the model as sentences (`LINKED_MEDIA_*_REASONS`), never as codes.
+- Answer language: that of the user's latest message, never of the link, earlier threads or memory
+  (`LINKED_MEDIA_LANGUAGE_RULE`). Said in the block, again after everything else, and on the turn being answered with
+  the user's own words quoted (`linkedLanguageNoteFields`: only on the user's own stored message, never on a turn the
+  platform appends or its searched-videos note). A model can still miss
+  it: seen live on Compare lanes with earlier Arabic threads.
+- Times are asked for only when there are some: `LINKED_MEDIA_TIMES_ASK` with timed captions,
+  `LINKED_MEDIA_NO_TIMES_LINE` on a video with neither captions nor a download, and `VIDEO_BLOCK_UNTIMED_GUIDANCE` for
+  any video block (uploads too) with no stamped transcript line and no frame.
+- Native Gemini URLs come from `geminiGenerateContentUrl`, which accepts the id with or without `models/`.
+- Env: `LIVE_SERVICE_URL`. Deploy live-service and file-service before or with chat-service. No migration.

@@ -1,4 +1,9 @@
-import { HighlightVisibility, HighlightYoutubeAvailability, Locale } from '@claw/shared-types';
+import {
+  HighlightCategory,
+  HighlightVisibility,
+  HighlightYoutubeAvailability,
+  Locale,
+} from '@claw/shared-types';
 import { describe, expect, it } from 'vitest';
 
 import { HighlightDeclarationAnswer, HighlightPublishBlocker } from '@/enums/highlight.enum';
@@ -85,6 +90,25 @@ describe('highlight wizard form', () => {
     expect(settings.clipMinMs).toBe(20_000);
     expect(settings).not.toHaveProperty('userNote');
   });
+
+  it('sends the instructions for the AI trimmed, and omits empty ones', () => {
+    expect(buildHighlightSettings({ ...form, styleInstructions: '  ' })).not.toHaveProperty(
+      'styleInstructions',
+    );
+    expect(
+      buildHighlightSettings({ ...form, styleInstructions: ' Egyptian slang ' }).styleInstructions,
+    ).toBe('Egyptian slang');
+  });
+
+  it('refuses instructions longer than 500 characters', () => {
+    const ready = { ...form, categories: [HighlightCategory.FUNNY] };
+    expect(isHighlightOutputValid({ ...ready, styleInstructions: 'a'.repeat(500) }, limits)).toBe(
+      true,
+    );
+    expect(isHighlightOutputValid({ ...ready, styleInstructions: 'a'.repeat(501) }, limits)).toBe(
+      false,
+    );
+  });
 });
 
 describe('highlight publishing', () => {
@@ -130,16 +154,22 @@ describe('highlight publishing', () => {
     });
   });
 
-  it('never asks for anything but a private automatic upload', () => {
+  it.each(Object.values(HighlightVisibility))(
+    'sends the chosen visibility %s with an automatic upload',
+    (visibility) => {
+      const chosen = { ...answered, publish: { ...answered.publish, visibility } };
+      expect(buildHighlightPublishSettings(chosen, true).visibility).toBe(visibility);
+    },
+  );
+
+  it('asks for private when nothing is uploaded automatically', () => {
     const publicChoice = {
       ...answered,
       publish: { ...answered.publish, visibility: HighlightVisibility.PUBLIC },
     };
-    for (const canAutoUpload of [true, false]) {
-      expect(buildHighlightPublishSettings(publicChoice, canAutoUpload).visibility).toBe(
-        HighlightVisibility.PRIVATE,
-      );
-    }
+    expect(buildHighlightPublishSettings(publicChoice, false).visibility).toBe(
+      HighlightVisibility.PRIVATE,
+    );
   });
 
   it('adds the rights attestation only when it was ticked', () => {

@@ -8,8 +8,10 @@ import { HighlightErrorCode } from '@claw/shared-types';
 import { HighlightUploadStatus } from '../../../../generated/prisma';
 import { HighlightKeyedQueueService } from '../../shared/services/highlight-keyed-queue.service';
 import { HighlightUploadFilesAdapter } from '../adapters/highlight-upload-files.adapter';
+import { HighlightUploadKeepService } from '../services/highlight-upload-keep.service';
 import { HighlightUploadPortService } from '../services/highlight-upload-port.service';
 import { HighlightUploadSweeperService } from '../services/highlight-upload-sweeper.service';
+import type { HighlightUploadJob } from '../types/highlight-upload.types';
 import { createUploadRoot, FakeUploadRepository } from './support/highlight-upload-world';
 
 const HOUR = 3_600_000;
@@ -26,12 +28,17 @@ afterEach(async () => {
   await world.remove();
 });
 
-const sweeper = () =>
+const keep = (config: Record<string, unknown> = {}) =>
+  new HighlightUploadKeepService({
+    active: () => Promise.resolve({ config: { jobRetentionDays: 30, ...config } }),
+  } as never);
+const sweeper = (config?: Record<string, unknown>) =>
   new HighlightUploadSweeperService(
     world.root,
     repository as never,
     new HighlightUploadFilesAdapter(),
     new HighlightKeyedQueueService(),
+    keep(config),
   );
 const port = () =>
   new HighlightUploadPortService(
@@ -39,7 +46,25 @@ const port = () =>
     repository as never,
     new HighlightUploadFilesAdapter(),
     new HighlightKeyedQueueService(),
+    keep(),
+    { sourceFor: () => Promise.resolve({ probeToken: 'fresh' }) } as never,
   );
+
+/** The job that reads an upload: running unless a test says it ended. */
+function job(id: string, facts: Partial<HighlightUploadJob> = {}) {
+  return {
+    id,
+    isEnded: false,
+    isDeleting: false,
+    isRetryable: false,
+    finishedAt: null,
+    ...facts,
+  };
+}
+
+/** A job that ended without success `agoMs` ago. */
+const failed = (id: string, agoMs: number) =>
+  job(id, { isEnded: true, isRetryable: true, finishedAt: new Date(Date.now() - agoMs) });
 
 async function row(userId: string, status: HighlightUploadStatus, ageMs = 0): Promise<string> {
   const made = await repository.create({
@@ -133,23 +158,55 @@ describe('the sweeper', () => {
     expect(repository.rows.get(trickled)?.status).toBe(HighlightUploadStatus.EXPIRED);
   });
 
-  it('keeps a checked file a waiting job will read, then releases it once the job copied it', async () => {
+  it('keeps the file while its job runs and releases it once the job succeeded', async () => {
     const id = await row('a', HighlightUploadStatus.READY, 3 * HOUR);
-    repository.jobs.set(id, { id: 'j1', isEnded: false, hasSourceAsset: false });
+    repository.jobs.set(id, job('j1'));
     await sweeper().tick();
     expect(await folders()).toEqual([id]);
-    repository.jobs.set(id, { id: 'j1', isEnded: false, hasSourceAsset: true });
+    repository.jobs.set(id, job('j1', { isEnded: true, finishedAt: new Date() }));
     await sweeper().tick();
     expect(await folders()).toEqual([]);
     expect(repository.rows.get(id)?.status).toBe(HighlightUploadStatus.CONSUMED);
   });
 
-  it('releases the file of a job that ended, whether it copied it or not', async () => {
+  it('releases the file of a job being deleted at once', async () => {
     const id = await row('a', HighlightUploadStatus.READY, 1000);
-    repository.jobs.set(id, { id: 'j2', isEnded: true, hasSourceAsset: false });
+    repository.jobs.set(id, job('j2', { isEnded: true, isDeleting: true }));
     await sweeper().tick();
     expect(await folders()).toEqual([]);
-    expect(repository.rows.get(id)?.status).toBe(HighlightUploadStatus.CONSUMED);
+  });
+
+  it('keeps the file of an unsuccessful job for 24 hours by default, then releases it', async () => {
+    const young = await row('a', HighlightUploadStatus.READY, 30 * HOUR);
+    const old = await row('b', HighlightUploadStatus.READY, 30 * HOUR);
+    repository.jobs.set(young, failed('j3', 23 * HOUR));
+    repository.jobs.set(old, failed('j4', 25 * HOUR));
+    await sweeper().tick();
+    expect(await folders()).toEqual([young]);
+    expect(repository.rows.get(old)?.status).toBe(HighlightUploadStatus.CONSUMED);
+  });
+
+  it.each([
+    [{ failedUploadRetentionHours: 2 }, 3 * HOUR],
+    [{ failedUploadRetentionHours: 0 }, 1000],
+    // Never past the job's own expiry.
+    [{ failedUploadRetentionHours: 72, jobRetentionDays: 1 }, 25 * HOUR],
+  ])('follows the policy %o', async (config, agoMs) => {
+    const id = await row('a', HighlightUploadStatus.READY);
+    repository.jobs.set(id, failed('j5', agoMs));
+    await sweeper(config).tick();
+    expect(await folders()).toEqual([]);
+  });
+
+  it('is not starved by more kept files than one pass reads', async () => {
+    for (let index = 0; index < 105; index += 1) {
+      const id = await row('a', HighlightUploadStatus.READY, 5 * HOUR);
+      repository.jobs.set(id, failed(`k${index}`, HOUR));
+    }
+    const unused = await row('b', HighlightUploadStatus.READY, 2 * HOUR);
+    await sweeper().tick();
+    expect(repository.rows.get(unused)?.status).toBe(HighlightUploadStatus.EXPIRED);
+    expect((await folders()).length).toBe(105);
   });
 
   it('refuses a check no worker finished, with the scan-unavailable code, and deletes its file', async () => {
@@ -207,10 +264,34 @@ describe('the cleanup port', () => {
     expect(await port().isUsable('a', id)).toBe(true);
     expect(await port().isUsable('b', id)).toBe(false);
     expect(await port().isUsable('a', 'nosuch')).toBe(false);
-    repository.jobs.set(id, { id: 'j', isEnded: false, hasSourceAsset: false });
+    repository.jobs.set(id, job('j'));
     expect(await port().isUsable('a', id)).toBe(false);
     const uploading = await row('a', HighlightUploadStatus.UPLOADING);
     expect(await port().isUsable('a', uploading)).toBe(false);
+  });
+
+  it('offers the kept file of an unsuccessful job again, to its owner only', async () => {
+    const id = await row('a', HighlightUploadStatus.READY);
+    repository.jobs.set(id, failed('j9', HOUR));
+    expect(await port().isUsable('a', id)).toBe(true);
+    expect(await port().isUsable('b', id)).toBe(false);
+    const view = await port().keptViewForJob('a', 'j9');
+    expect(view).toMatchObject({ id, status: 'READY', source: { probeToken: 'fresh' } });
+    const left = new Date(view?.expiresAt ?? 0).getTime() - Date.now();
+    expect(Math.round(left / HOUR)).toBe(23);
+    expect(await port().keptViewForJob('b', 'j9')).toBeNull();
+    expect(await port().keptViewForJob('a', 'nosuch')).toBeNull();
+  });
+
+  it('offers nothing once the keep window passed or the file was refused', async () => {
+    const id = await row('a', HighlightUploadStatus.READY);
+    repository.jobs.set(id, failed('j10', 25 * HOUR));
+    expect(await port().isUsable('a', id)).toBe(false);
+    expect(await port().keptViewForJob('a', 'j10')).toBeNull();
+    repository.jobs.set(id, failed('j10', HOUR));
+    const stored = repository.rows.get(id);
+    if (stored) stored.scannedAt = null;
+    expect(await port().keptViewForJob('a', 'j10')).toBeNull();
   });
 
   it('never says a READY upload is usable when no scan cleared it', async () => {
@@ -222,7 +303,7 @@ describe('the cleanup port', () => {
 
   it("removes the file and the row of a deleted job's upload, and a missing one is done", async () => {
     const id = await row('a', HighlightUploadStatus.READY);
-    repository.jobs.set(id, { id: 'jobX', isEnded: false, hasSourceAsset: false });
+    repository.jobs.set(id, job('jobX'));
     expect(await port().uploadOfJob('jobX')).toBe(id);
     expect(await port().uploadOfJob('other')).toBeNull();
     await port().remove(id);

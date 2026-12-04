@@ -37,6 +37,12 @@ export const FEATURES_FLAGSHIP_REVIEW_DATE = '2026-09-26';
  */
 export const FEATURES_RESEARCH_REVIEW_DATE = '2026-11-30';
 
+/**
+ * The links-in-chat page was written against ADR-271 and the code it names.
+ * Move this only after re-checking its claims.
+ */
+export const FEATURES_LINKS_REVIEW_DATE = '2026-12-04';
+
 const FEATURES_FOUNDATION_CAPABILITIES: ReadonlySet<FeatureCapability> = new Set([
   FeatureCapability.MODEL_ROUTING_AND_ORCHESTRATION,
   FeatureCapability.MEMORY_AND_CONTEXT,
@@ -49,6 +55,9 @@ const FEATURES_FOUNDATION_CAPABILITIES: ReadonlySet<FeatureCapability> = new Set
 export function getFeatureCapabilityReviewDate(capability: FeatureCapability): string {
   if (capability === FeatureCapability.NARRATED_RESEARCH) {
     return FEATURES_RESEARCH_REVIEW_DATE;
+  }
+  if (capability === FeatureCapability.LINKS_IN_CHAT) {
+    return FEATURES_LINKS_REVIEW_DATE;
   }
   return FEATURES_FOUNDATION_CAPABILITIES.has(capability)
     ? FEATURES_REVIEW_DATE
@@ -65,6 +74,7 @@ export function getFeatureCapabilityReviewDate(capability: FeatureCapability): s
 export const FEATURES_CAPABILITY_ORDER: ReadonlyArray<FeatureCapability> = [
   FeatureCapability.MULTIMODAL_AI,
   FeatureCapability.SMART_ATTACHMENTS,
+  FeatureCapability.LINKS_IN_CHAT,
   FeatureCapability.FILES_FROM_CHAT,
   FeatureCapability.IMAGE_GENERATION,
   FeatureCapability.CHAT_MODELS_MAKE_MEDIA,
@@ -129,7 +139,14 @@ export const FEATURES_RELATED_PATHS: Readonly<Record<FeatureCapability, Readonly
     '/local-first-ai',
     '/use-cases/private-and-local-deployment',
   ],
+  [FeatureCapability.LINKS_IN_CHAT]: [
+    '/features/multimodal-ai',
+    '/features/narrated-research-and-web-crawling',
+    '/features/pay-as-you-go-credit',
+    '/pricing',
+  ],
   [FeatureCapability.MULTIMODAL_AI]: [
+    '/features/links-in-chat',
     '/features/smart-attachments',
     '/features/read-aloud',
     '/features/model-routing-and-orchestration',
@@ -145,6 +162,7 @@ export const FEATURES_RELATED_PATHS: Readonly<Record<FeatureCapability, Readonly
     '/security-and-privacy',
   ],
   [FeatureCapability.NARRATED_RESEARCH]: [
+    '/features/links-in-chat',
     '/learn/how-ai-tool-calling-works',
     '/features/observability-and-transparency',
     '/use-cases/research-and-fact-finding',

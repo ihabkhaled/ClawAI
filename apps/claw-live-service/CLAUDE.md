@@ -332,10 +332,10 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
     `SELF_HARM` or `HATE_OR_HARASSMENT` flag. Anything unknown holds the clip; publishing it by hand is unaffected.
   - **At most 5 per job**, best rank first, counted over every automatic upload the job ever queued: a deleted or
     cancelled clip never lets a sixth in.
-  - **Always private (owner decision 2026-11-30),** whatever the job's visibility says: queued `PRIVATE`, sent
-    `private` even if the row says otherwise, and `/publications/:id/visibility` answers 409 for it. The marker is the
-    idempotency key `auto/<jobId>` (a request header cannot contain `/`); the view says `isAutomatic`. A manual upload
-    keeps the user's choice.
+  - **The visibility the user chose (ADR-270, owner 2026-12-04):** `job.visibility`, PRIVATE when unreadable, queued
+    and sent as stored, changeable while queued like any upload. Jobs from before that release were migrated to
+    PRIVATE. The marker of an automatic upload is the idempotency key `auto/<jobId>` (a request header cannot contain
+    `/`); the view says `isAutomatic`.
 - **Own-uploads picker (ADR-260).** `GET highlights/youtube/videos?accountId&cursor` (`HighlightOwnVideosService`, gate
   NEW_WORK in `route-gates.spec.ts`, throttled 30/min): `HighlightYoutubeApiClient.ownUploads` = `channels.list`
   (`contentDetails`, `mine`) -> `playlistItems.list` (one page of 25, `pageToken` = the cursor, bounded pattern) ->
@@ -381,6 +381,12 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   migrated database; it deletes the YouTube rows and refuses `claw_live`) it also runs on real Postgres and proves the
   locks and conditional updates (two tests fail with the advisory locks removed). Run it after any change to a
   repository here. Google is faked only by overriding the DI token in a spec: never add a setting that can move it.
+
+## Highlight Studio retry and style request (ADR-270, 2026-12-04: tests and throwaway Postgres only)
+
+- `retryable` = `HIGHLIGHT_RETRYABLE_JOB_STATUSES`. `GET jobs/:id/retry-draft` only reads: never let it create, price
+  or charge. `settings.styleInstructions` sits OUTSIDE `STREAM_DATA`, so it must pass `cleanHighlightStyle` (no angle
+  bracket, one line) wherever it enters a prompt, and the system prompt must limit it to wording.
 
 ## Highlight Studio understanding (2026-11-29, work package 6: built, tested on fakes, no real model, ffmpeg or Postgres run)
 
@@ -534,7 +540,8 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   constructor argument, and it must stay in the worker pipeline module). `platform` is not nullable, so an upload job
   stores the placeholder `DISCORD` and **every reader checks `sourceKind` first**; views say `UPLOAD` with an empty
   `watchUrl`. The worker never writes, moves or deletes an upload: `HighlightUploadSweeperService` (API roles, 60 s,
-  idempotent) removes abandoned ones after 1 hour (one that never received a chunk after 10 minutes), used ones once the SOURCE asset exists or the job ended, and orphan
+  idempotent) removes abandoned ones after 1 hour (one that never received a chunk after 10 minutes), the file of a successful or deleted job, the file of an unsuccessful job after its keep window (ADR-270: 24 hours,
+  `failedUploadRetentionHours`, `HighlightUploadKeepService`; a retry may take it once), and orphan
   folders; `HighlightJobPurgeService` and `HighlightUserPurgeService` remove them with a job or an account
   (`HIGHLIGHT_UPLOAD_PORT`). One user's open and queued uploads reserve at most `maxOpenUploadBytesPerUser` (default 4 GiB; summed and inserted
   under a per-user advisory lock in `createWithinUserLimit`, the only way to create one; ADR-259 decision 17).
@@ -729,6 +736,36 @@ fake edges; keep it green when a stage's inputs or ports change.
   `20261201090000` moved a stored 2 to 0 once. With fewer than 2 seeing judges the engine runs unchanged, the frame
   check is `UNAVAILABLE` (never a drop) and nothing auto-uploads. `highlight-seeing-judges.spec.ts` and the 0/1
   cases of the chain spec hold this; do not lower `HIGHLIGHT_VERIFY_MIN_VIEWERS` to make auto-upload pass.
+
+## Chat link analysis (`modules/media-links`, ADR-271, 2026-12-04)
+
+`POST internal/media-links/{describe,fetch}`, `ServiceTokenGuard` only, called by chat-service. Contract:
+`MediaLink*` types in `@claw/shared-types`. Rules that must not be broken:
+
+- A link off the registry is `UNSUPPORTED_LINK` **before** any network request or quota count; chat relies on it.
+- No cookies, accounts, logins, outside proxies, PO tokens or higher request rates. Never add one.
+- yt-dlp runs only through `MediaLinkToolManager` (own egress proxy, byte cap), with `HIGHLIGHT_YTDLP_SAFETY_ARGS`, on
+  the canonical URL. Captions come from `--load-info-json`, so the page is asked once.
+- Every downloaded file is scanned (`LiveMediaGuardService`) before ffmpeg or any parser; picture and sound are two
+  files joined only after both are clean. Never add `+` to the format: yt-dlp would merge before the scan.
+- The length is checked before the download (live, unknown or too long is refused). Cap 50 MB, 480p, 1800 s.
+- A post with no video: `mediaLinkImageUrl` picks one picture, `MediaLinkImageManager` fetches it with `pinnedGet`
+  (never a plain `fetch`), each redirect checked again, `assertImageBytes` (content sniff + scan) before the write.
+  `durationSeconds: 0` is the contract for "this is a picture".
+- `fetch` stores the user's file, which starts the paid video pipeline: never store for a caller that hung up or
+  with less than the store timeout left; delete the file if the caller left during the store.
+- Captions are scanned (`assertCaptionBytes`) before they are parsed.
+- **"No captions" is a money statement** (chat may then pay for a download): say it only when the platform lists no
+  track, or the track was read and holds no words (or came only in a format that cannot be read). A listed track that
+  could not be read (timeout, refusal, empty run, scan refusal or no verdict) makes the item `ok: false` with its
+  code, plus a `description` (probe text only, empty `transcript`) that a caller must never download or charge for.
+  Never turn that into `ok: true` with an empty `transcript`. 12 s an attempt, one retry for `TIMEOUT`/`UNAVAILABLE` only,
+  all inside the 27 s describe deadline.
+- `maxDurationSeconds: 0` is "picture only". Twice a user's slots must stay under the replica's. Stored link bytes
+  are capped at 500 MB per user and day.
+- Caps, slots and timeouts are constants; the only switch is the optional policy key `chatMediaLinksEnabled`
+  (absent = on, never seeded, unreadable policy = off). Keep both timeouts under chat's (30 s, 240 s).
+- Never log a link whole or yt-dlp's text. The stored file name never holds the title.
 
 ## Constraints that bite
 

@@ -119,4 +119,9 @@ export const livePolicySchema = z.object({
     .min(0)
     .max(RECORDED_VIDEO_MAX_SECONDS_CEILING)
     .default(RECORDED_VIDEO_DEFAULT_MAX_SECONDS),
+  /**
+   * Kill switch of chat link analysis (`modules/media-links`, ADR-271). Absent means on. Optional
+   * and seeded by nothing: an older image drops it.
+   */
+  chatMediaLinksEnabled: z.boolean().optional(),
 });

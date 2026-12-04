@@ -5,6 +5,7 @@ import { Injectable } from '@nestjs/common';
 
 import {
   AUDIO_ONLY_CONTAINERS,
+  FILE_SCAN_CAPTIONS,
   FILE_SCAN_HEAD_BYTES,
   FILE_SCAN_MAX_BYTES,
   FILE_SCAN_MEDIA,
@@ -18,7 +19,8 @@ import { FileScanVerdict } from '../enums/file-scan-verdict.enum';
 import { LiveScanRefusalReason } from '../enums/live-scan-refusal-reason.enum';
 import { FileScanClient } from '../clients/file-scan.client';
 import { LiveScanRefusalError } from '../errors/live-scan-refusal.error';
-import type { FileScanDeclaration } from '../types/file-scan.types';
+import type { FileScanDeclaration, LiveImageKind } from '../types/file-scan.types';
+import { liveImageSniff } from '../utilities/live-image-sniff.utility';
 import { isRiffWave, liveMediaSniff } from '../utilities/live-media-sniff.utility';
 
 /**
@@ -43,6 +45,20 @@ export class LiveMediaGuardService {
   /** A segment (with its init segment) as fetched from the network, before it is written to disk. */
   assertMediaBytes(bytes: Buffer): Promise<void> {
     return this.check(bytes, FILE_SCAN_MEDIA, liveMediaSniff(bytes) !== null);
+  }
+
+  /** The picture of a linked post (ADR-271): sniffed by its content, scanned as the type it claims. */
+  async assertImageBytes(bytes: Buffer): Promise<LiveImageKind> {
+    const kind = liveImageSniff(bytes);
+    if (kind === null) throw new LiveScanRefusalError(LiveScanRefusalReason.UNSUPPORTED);
+    const declared = { filename: `image.${kind.extension}`, mimeType: kind.mimeType };
+    await this.check(bytes, declared, true);
+    return kind;
+  }
+
+  /** A linked video's caption file (ADR-271), before it is parsed. A NUL byte is not text. */
+  assertCaptionBytes(bytes: Buffer): Promise<void> {
+    return this.check(bytes, FILE_SCAN_CAPTIONS, !bytes.includes(0));
   }
 
   /**

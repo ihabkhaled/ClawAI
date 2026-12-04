@@ -1,3 +1,8 @@
+import {
+  MEDIA_LINK_FAILURE_KEYS,
+  MEDIA_TRANSCRIPT_REFUSAL_KEYS,
+  MEDIA_WATCH_REFUSAL_KEYS,
+} from '@/constants/narration.constants';
 import { FETCH_STRATEGY_KEYS } from '@/constants/research.constants';
 import { Locale } from '@/enums/locale.enum';
 import { NarrationKind } from '@/enums/narration-kind.enum';
@@ -100,6 +105,13 @@ export function describeNarrationEntry(
         t('narration.longOutputPart', { part: Number(params['part'] ?? 2) }),
         params,
       );
+    case NarrationKind.MEDIA_LINK_READ:
+    case NarrationKind.MEDIA_LINK_DOWNLOADING:
+    case NarrationKind.MEDIA_LINK_TRANSCRIBING:
+    case NarrationKind.MEDIA_LINK_FAILED:
+    case NarrationKind.MEDIA_LINK_NO_TRANSCRIPT:
+    case NarrationKind.MEDIA_LINK_SKIPPED:
+      return describeMediaLink(entry.kind, params, t);
     case NarrationKind.AI_THINKING: {
       const model = String(params['model'] ?? '');
       return model.length > 0
@@ -109,6 +121,57 @@ export function describeNarrationEntry(
     default:
       return '';
   }
+}
+
+/** The steps of reading a linked video, and why one was not read or watched (ADR-271). */
+function describeMediaLink(
+  kind: NarrationKind,
+  params: Record<string, string | number>,
+  t: TranslateFunction,
+): string {
+  const title = String(params['title'] ?? '');
+  switch (kind) {
+    case NarrationKind.MEDIA_LINK_READ:
+      return t('narration.mediaRead', { title, platform: String(params['platform'] ?? '') });
+    case NarrationKind.MEDIA_LINK_DOWNLOADING:
+      return params['media'] === 'image'
+        ? t('narration.mediaDownloadingImage', { title })
+        : t('narration.mediaDownloading', { title });
+    case NarrationKind.MEDIA_LINK_TRANSCRIBING:
+      return t('narration.mediaTranscribing', { title });
+    case NarrationKind.MEDIA_LINK_NO_TRANSCRIPT:
+      return t(
+        reasonKey(MEDIA_TRANSCRIPT_REFUSAL_KEYS, params['reason'], 'narration.mediaCreditUnknown'),
+        { title },
+      );
+    case NarrationKind.MEDIA_LINK_SKIPPED:
+      return t('narration.mediaSkipped', {
+        title,
+        reason: t(
+          reasonKey(MEDIA_WATCH_REFUSAL_KEYS, params['reason'], 'narration.mediaSkipPlanUnknown'),
+        ),
+      });
+    default:
+      // Only the captions failed: the title and description were still read and used.
+      if (params['captionsUnread'] !== undefined) {
+        return t('narration.mediaCaptionsUnread', { host: String(params['host'] ?? '') });
+      }
+      return t('narration.mediaFailed', {
+        host: String(params['host'] ?? ''),
+        reason: t(
+          reasonKey(MEDIA_LINK_FAILURE_KEYS, params['code'], 'narration.mediaFailureUnavailable'),
+        ),
+      });
+  }
+}
+
+/** A code a newer server sends has no sentence yet: the general one is shown, never the code. */
+function reasonKey(
+  keys: Readonly<Record<string, string>>,
+  code: string | number | undefined,
+  fallback: string,
+): string {
+  return new Map(Object.entries(keys)).get(String(code ?? '')) ?? fallback;
 }
 
 /**

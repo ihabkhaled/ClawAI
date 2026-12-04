@@ -100,5 +100,15 @@ export const DE_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'Das ClawAI-Dashboard auf einem Smartphone-Bildschirm.',
       caption: 'Dein Dashboard passt auch auf einen kleinen Bildschirm.',
     },
+    [MarketingSceneId.LINKS_WATCHED_VIDEO]: {
+      alt: 'Ein ClawAI-Chat mit eingefügtem YouTube-Link zu einem NASA-Video über Finsternisse, Vorschaubild und Länge, einem Arbeitsprotokoll vom Lesen, Herunterladen und Transkribieren und einer Antwort, die die Animationen mit Zeitangaben beschreibt.',
+      caption:
+        'Gefragt, was zu sehen ist, lädt ClawAI das Video, sieht es an und antwortet mit Zeitangaben.',
+    },
+    [MarketingSceneId.LINKS_CAPTIONS_ANSWER]: {
+      alt: 'Ein ClawAI-Chat mit eingefügtem YouTube-Link und einer Zusammenfassung mit Zeitmarken zur Mondfinsternis, die sagt, dass das Video nicht heruntergeladen wurde und der Text aus Transkript und Beschreibung stammt.',
+      caption:
+        'Eine Zusammenfassung kann aus Untertiteln und Beschreibung entstehen, ohne Download.',
+    },
   },
 };

@@ -22,6 +22,7 @@ import { HighlightGatewayModule } from '../modules/highlights/gateway/highlight-
 import { highlightMediaSafeRequestLog } from '../modules/highlights/delivery/utilities/highlight-media-log.utility';
 import { HighlightsModule } from '../modules/highlights/highlights.module';
 import { HistoryModule } from '../modules/history/history.module';
+import { MediaLinksModule } from '../modules/media-links/media-links.module';
 import { PolicyModule } from '../modules/policy/policy.module';
 import { ProcessingModule } from '../modules/processing/processing.module';
 import { RealtimeModule } from '../modules/realtime/realtime.module';
@@ -84,6 +85,8 @@ import { RedisModule } from '../infrastructure/redis/redis.module';
     HighlightsModule,
     // The highlight worker's gateway and database role. The worker has its own root module.
     HighlightGatewayModule,
+    // Chat's link analysis (internal routes, ADR-271).
+    MediaLinksModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },

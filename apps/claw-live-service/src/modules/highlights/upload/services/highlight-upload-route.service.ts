@@ -54,6 +54,7 @@ import {
   highlightUploadSizeFits,
 } from '../utilities/highlight-upload-rules.utility';
 import { toHighlightUploadView } from '../utilities/highlight-upload-view.utility';
+import { HighlightUploadKeepService } from './highlight-upload-keep.service';
 import { HighlightUploadTokenService } from './highlight-upload-token.service';
 
 /**
@@ -80,6 +81,7 @@ export class HighlightUploadRouteService {
     private readonly files: HighlightUploadFilesAdapter,
     private readonly queue: HighlightKeyedQueueService,
     private readonly tokens: HighlightUploadTokenService,
+    private readonly keep: HighlightUploadKeepService,
   ) {}
 
   async create(
@@ -202,9 +204,10 @@ export class HighlightUploadRouteService {
   }
 
   private async view(userId: string, row: HighlightUploadRow): Promise<HighlightUploadView> {
-    // Scanned and READY only; and a READY upload that a job already took has nothing left to hand out.
+    // Scanned and READY only; and a READY upload that a running or successful job took has nothing
+    // left to hand out (an unsuccessful job's kept file does, ADR-270).
     const isReady = row.status === HighlightUploadStatus.READY && row.scannedAt !== null;
-    const free = isReady && (await this.repository.jobOf(row.id)) === null;
+    const free = isReady && (await this.keep.isFree(await this.repository.jobOf(row.id)));
     const source: HighlightProbeResponse | null = free
       ? await this.tokens.sourceFor(userId, row)
       : null;

@@ -52,6 +52,7 @@ import {
 } from '../constants/highlight-upload.constants';
 import { HighlightUploadController } from '../controllers/highlight-upload.controller';
 import { HighlightUploadRepository } from '../repositories/highlight-upload.repository';
+import { HighlightUploadKeepService } from '../services/highlight-upload-keep.service';
 import { HighlightUploadRouteService } from '../services/highlight-upload-route.service';
 import { HighlightUploadTokenService } from '../services/highlight-upload-token.service';
 import { createUploadRoot, FakeUploadRepository } from './support/highlight-upload-world';
@@ -164,6 +165,7 @@ beforeEach(async () => {
   const testing = await Test.createTestingModule({
     controllers: [HighlightUploadController],
     providers: [
+      HighlightUploadKeepService,
       HighlightUploadRouteService,
       HighlightUploadTokenService,
       HighlightUploadFilesAdapter,
@@ -447,7 +449,13 @@ describe('create refuses what it must', () => {
 
   it('replaces a checked file nobody used, but never one a job already reads', async () => {
     const ready = await upload();
-    repository.jobs.set(ready.id, { id: 'job1', isEnded: false, hasSourceAsset: false });
+    repository.jobs.set(ready.id, {
+      id: 'job1',
+      isEnded: false,
+      isDeleting: false,
+      isRetryable: false,
+      finishedAt: null,
+    });
     expect((await create(MIB)).status).toBe(201);
     expect(repository.rows.get(ready.id)?.status).toBe(DbStatus.READY);
     expect(await folders()).toContain(ready.id);
@@ -778,14 +786,26 @@ describe('cancel', () => {
       HighlightUploadStatus.CANCELLED,
     );
     const ready = await upload(MIB, 'carol');
-    repository.jobs.set(ready.id, { id: 'job9', isEnded: false, hasSourceAsset: false });
+    repository.jobs.set(ready.id, {
+      id: 'job9',
+      isEnded: false,
+      isDeleting: false,
+      isRetryable: false,
+      finishedAt: null,
+    });
     expect((await call('DELETE', `/${ready.id}`, { user: 'carol' })).status).toBe(409);
     expect(await folders()).toContain(ready.id);
   });
 
   it('a READY upload that a job took no longer hands out a token', async () => {
     const ready = await upload();
-    repository.jobs.set(ready.id, { id: 'job2', isEnded: false, hasSourceAsset: false });
+    repository.jobs.set(ready.id, {
+      id: 'job2',
+      isEnded: false,
+      isDeleting: false,
+      isRetryable: false,
+      finishedAt: null,
+    });
     const seen = (await call<HighlightUploadView>('GET', `/${ready.id}`)).body;
     expect(seen.status).toBe(HighlightUploadStatus.READY);
     expect(seen.source).toBeNull();
@@ -796,7 +816,13 @@ describe('the open upload bytes of one user', () => {
   /** A checked file a job still waits for: it keeps its bytes until the worker copied it. */
   async function held(size: number, user = 'alice'): Promise<string> {
     const done = await upload(size, user);
-    repository.jobs.set(done.id, { id: `job-${done.id}`, isEnded: false, hasSourceAsset: false });
+    repository.jobs.set(done.id, {
+      id: `job-${done.id}`,
+      isEnded: false,
+      isDeleting: false,
+      isRetryable: false,
+      finishedAt: null,
+    });
     return done.id;
   }
 
@@ -810,7 +836,13 @@ describe('the open upload bytes of one user', () => {
     });
     const stored = repository.rows.get(row.id);
     if (stored) stored.status = status;
-    repository.jobs.set(row.id, { id: 'j', isEnded: false, hasSourceAsset: false });
+    repository.jobs.set(row.id, {
+      id: 'j',
+      isEnded: false,
+      isDeleting: false,
+      isRetryable: false,
+      finishedAt: null,
+    });
     return row.id;
   }
 
@@ -871,7 +903,13 @@ describe('many accounts cannot fill the shared upload space', () => {
     expect(made.status).toBe(201);
     const stored = repository.rows.get(made.body.id);
     if (stored) stored.status = DbStatus.READY;
-    repository.jobs.set(made.body.id, { id: 'j', isEnded: false, hasSourceAsset: false });
+    repository.jobs.set(made.body.id, {
+      id: 'j',
+      isEnded: false,
+      isDeleting: false,
+      isRetryable: false,
+      finishedAt: null,
+    });
   }
 
   beforeEach(() => {
@@ -953,7 +991,13 @@ describe('a refused create leaves the upload it would have replaced', () => {
   it('on the per-user cap', async () => {
     config.maxOpenUploadBytesPerUser = 3 * MIB;
     const done = await upload(2 * MIB);
-    repository.jobs.set(done.id, { id: 'job-held', isEnded: false, hasSourceAsset: false });
+    repository.jobs.set(done.id, {
+      id: 'job-held',
+      isEnded: false,
+      isDeleting: false,
+      isRetryable: false,
+      finishedAt: null,
+    });
     const old = await idle(MIB);
     expect((await create(2 * MIB)).status).toBe(429);
     expect(status(old)).toBe(DbStatus.UPLOADING);

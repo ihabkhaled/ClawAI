@@ -7,3 +7,8 @@ export type FileScanDeclaration = {
   readonly filename: string;
   readonly mimeType: string;
 };
+
+export type LiveImageKind = {
+  readonly mimeType: string;
+  readonly extension: string;
+};

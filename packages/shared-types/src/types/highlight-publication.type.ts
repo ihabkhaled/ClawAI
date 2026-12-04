@@ -27,10 +27,7 @@ export type HighlightRetryPublicationRequest = {
   acceptDuplicateRisk?: boolean;
 };
 
-/**
- * `POST /highlights/publications/:id/visibility` (only before the upload starts, and only for an
- * upload made by hand).
- */
+/** `POST /highlights/publications/:id/visibility` (only before the upload starts). */
 export type HighlightPublicationVisibilityRequest = {
   visibility: HighlightVisibility;
 };
@@ -46,9 +43,8 @@ export type HighlightPublicationView = {
   status: HighlightPublicationStatus;
   visibility: HighlightVisibility;
   /**
-   * True for an upload a job's auto-upload queued. It is always PRIVATE, whatever the job asked
-   * for, and its visibility cannot be changed here (the user changes it on YouTube). An upload made
-   * by hand keeps the visibility the user chose.
+   * True for an upload a job's auto-upload queued. It goes out with the visibility the user chose
+   * for the job (default PRIVATE, ADR-270), like an upload made by hand.
    */
   isAutomatic: boolean;
   madeForKids: boolean;

@@ -1401,6 +1401,7 @@ export const ru: TranslationDictionary = {
       dropToAttach: 'Перетащите файлы для прикрепления',
       voiceNote: 'Голосовая заметка',
       videoNote: 'Видеозаметка',
+      video: 'Видео',
       stillUploadingRefusal: 'Дождитесь завершения загрузки вложения перед отправкой.',
       tooMany: 'К одному сообщению можно прикрепить не более {max} файлов.',
       remove: 'Удалить {name}',

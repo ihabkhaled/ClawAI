@@ -43,3 +43,6 @@ export const HIGHLIGHT_WEB_TLDS: ReadonlySet<string> = new Set(
     'ga cf gq pw edu gov mil int pro name mobi page blog news world today fun club vip win bet'
   ).split(' '),
 );
+
+/** Removed from text that sits outside a data block, so it can never form a tag or delimiter. */
+export const HIGHLIGHT_ANGLE_PATTERN = /[<>]/gu;

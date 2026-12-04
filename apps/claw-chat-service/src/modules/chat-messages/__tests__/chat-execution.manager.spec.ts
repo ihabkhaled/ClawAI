@@ -487,7 +487,11 @@ describe('ChatExecutionManager', () => {
   // Multimodal batch 8 (changed on purpose): chat no longer overrides AUTO's
   // pick with a hardcoded Gemini model — routing-service ranks video-capable
   // models first. When AUTO lands on one, the bytes ride natively.
-  it('sends native video data when AUTO routed the video to a video-capable Gemini model', async () => {
+  it.each([
+    'gemini-2.5-flash',
+    // The connector catalog's own id: it used to build `/models/models%2F…`, which Google refuses.
+    'models/gemini-2.5-flash',
+  ])('sends native video data when AUTO routed the video to %s', async (selectedModel) => {
     const videoPrompt =
       'Provide a comprehensive frame-by-frame analysis of this video and identify important events.';
     const context = makeContext(videoPrompt);
@@ -553,7 +557,7 @@ describe('ChatExecutionManager', () => {
         messageId: 'msg-video',
         threadId: 'thread-1',
         selectedProvider: 'GEMINI',
-        selectedModel: 'gemini-2.5-flash',
+        selectedModel,
         routingMode: 'AUTO',
         fallbackChain: [{ provider: 'OPENAI', model: 'gpt-4o' }],
         timestamp: new Date().toISOString(),
@@ -562,7 +566,7 @@ describe('ChatExecutionManager', () => {
     );
 
     expect(result.provider).toBe('GEMINI');
-    expect(result.model).toBe('gemini-2.5-flash');
+    expect(result.model).toBe(selectedModel);
     expect(result.content).toBe('The clip shows a demo.');
     expect(httpRequest).toHaveBeenCalledTimes(2);
     const call = httpRequest.mock.calls[1];
@@ -2158,6 +2162,95 @@ describe('ChatExecutionManager', () => {
       );
 
       expect(result.finishReason).toBe('length');
+    });
+  });
+
+  describe('videos among the results of a search (ADR-271)', () => {
+    const found = 'https://video.example.test/watch?v=found';
+    const withSearchLinks = vi.fn(async ({ context }: { context: object }) => ({
+      ...context,
+      mediaLinkEvidence: 'LINKED VIDEO',
+    }));
+
+    beforeEach(() => {
+      Object.assign(manager, { contextGateway: { withSearchLinks } });
+      Object.assign(streamService, { emitProgressStage: vi.fn() });
+      contextAssembly.buildChatMessages?.mockImplementation((context: AssembledContext) => [
+        { role: 'system', content: context.mediaLinkEvidence ?? 'none' },
+      ]);
+    });
+
+    it('gives the model the video its web_search found, as data for its next turn', async () => {
+      const chat = (message: object): object => ({
+        ok: true,
+        status: 200,
+        data: { model: 'm', message: { role: 'assistant', ...message }, done: true },
+      });
+      httpRequest
+        .mockResolvedValueOnce(
+          chat({
+            content: '',
+            tool_calls: [
+              { id: 't1', function: { name: 'web_search', arguments: { query: 'launch video' } } },
+            ],
+          }),
+        )
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          data: { results: [{ title: 'Launch', url: found, content: 'x' }] },
+        })
+        .mockResolvedValueOnce(chat({ content: 'done' }));
+
+      await manager.runOllamaCloudToolLoop({
+        provider: 'OLLAMA',
+        model: 'm',
+        initialBody: { model: 'm', messages: [{ role: 'user', content: 'q' }], stream: false },
+        baseUrl: 'https://ollama.com/api',
+        apiKey: 'k',
+        startTime: Date.now(),
+        usedFallback: false,
+        context: makeContext('what happens in the launch video?'),
+        streamThreadId: 'thread-1',
+      });
+
+      expect(withSearchLinks).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 'user-1',
+          threadId: 'thread-1',
+          question: 'what happens in the launch video?',
+          urls: [found],
+        }),
+      );
+      const sent = (httpRequest.mock.calls.at(-1)?.[0].body as { messages: object[] }).messages;
+      expect(sent.at(-2)).toMatchObject({ role: 'tool' });
+      expect(sent.at(-1)).toMatchObject({ role: 'user', content: 'LINKED VIDEO' });
+    });
+
+    it('reads the videos among the search-first results', async () => {
+      const internal = manager as unknown as {
+        searchFirstManager: { run: Mock };
+        maybeRunSearchFirst: (
+          payload: object,
+          context: AssembledContext,
+          prompt: string,
+        ) => Promise<{ executionContext: AssembledContext }>;
+      };
+      internal.searchFirstManager.run.mockImplementation(async (_q: string, context: object) => ({
+        context,
+        outcome: { applied: true, results: [{ url: found }], runId: 'r', warning: null },
+      }));
+
+      const result = await internal.maybeRunSearchFirst(
+        { selectedWorkflow: 'SEARCH_FIRST', threadId: 'thread-1', messageId: 'm' },
+        makeContext('find it'),
+        'find it',
+      );
+
+      expect(withSearchLinks).toHaveBeenCalledWith(
+        expect.objectContaining({ urls: [found], question: 'find it' }),
+      );
+      expect(result.executionContext.mediaLinkEvidence).toBe('LINKED VIDEO');
     });
   });
 

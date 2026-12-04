@@ -36,7 +36,14 @@ export function HighlightJobList({ page }: HighlightJobListProps): React.ReactEl
     <div className="flex flex-col gap-3">
       <ul className="grid grid-cols-1 gap-3">
         {history.jobs.map((job) => (
-          <HighlightJobRow key={job.id} job={job} t={t} locale={locale} onDelete={deletion.ask} />
+          <HighlightJobRow
+            key={job.id}
+            job={job}
+            t={t}
+            locale={locale}
+            canRetry={page.access.canCreate}
+            onDelete={deletion.ask}
+          />
         ))}
       </ul>
       {history.hasMore ? (

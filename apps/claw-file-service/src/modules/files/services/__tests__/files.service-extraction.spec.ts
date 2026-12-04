@@ -15,6 +15,11 @@ import { type FileChunksRepository } from '../../repositories/file-chunks.reposi
 import { type FileSecurityManager } from '../../managers/file-security.manager';
 import { type FileProcessingContract } from '../../types/zip-expansion.types';
 import { type File } from '../../../../generated/prisma';
+import { TranscriptionCreditRefusalCode } from '../../../../common/enums';
+import {
+  TRANSCRIPTION_CREDIT_CHECK_UNAVAILABLE_MESSAGE,
+  TRANSCRIPTION_INSUFFICIENT_CREDIT_MESSAGE,
+} from '../../constants/transcription-payg.constants';
 
 vi.mock('../../../../common/utilities', () => {
   const saveFile = vi.fn().mockReturnValue('/data/files/stored');
@@ -277,6 +282,37 @@ describe('FilesService extraction wiring', () => {
 
       expect(state.extractedTextLength).toBe(6);
       expect(Object.keys(state)).not.toContain('extractedText');
+    });
+
+    // A recording linked from chat is paid by the user: the caller must be able to say why it has no words.
+    it.each([
+      [
+        'an audio upload without credit',
+        { extractionError: TRANSCRIPTION_INSUFFICIENT_CREDIT_MESSAGE },
+        TranscriptionCreditRefusalCode.INSUFFICIENT_CREDIT,
+      ],
+      [
+        'a video whose audio had no credit',
+        {
+          mimeType: 'video/mp4',
+          extractionMetadata: { media: { audioReason: TRANSCRIPTION_INSUFFICIENT_CREDIT_MESSAGE } },
+        },
+        TranscriptionCreditRefusalCode.INSUFFICIENT_CREDIT,
+      ],
+      [
+        'a credit check that could not run',
+        { extractionError: TRANSCRIPTION_CREDIT_CHECK_UNAVAILABLE_MESSAGE },
+        TranscriptionCreditRefusalCode.CREDIT_CHECK_UNAVAILABLE,
+      ],
+      ['any other failure', { extractionError: 'The recording could not be read.' }, undefined],
+    ])('names the credit refusal of %s', async (_name, row, expected) => {
+      filesRepo['findRowById']?.mockResolvedValue(
+        buildFile({ ingestionStatus: 'COMPLETED', extractedText: 'x', ...row } as Partial<File>),
+      );
+
+      const state = await service.getIngestionState('file-1', USER_ID);
+
+      expect(state.creditRefusal).toBe(expected);
     });
 
     it('refuses a file owned by another user', async () => {

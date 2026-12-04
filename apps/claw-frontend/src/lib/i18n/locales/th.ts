@@ -1299,6 +1299,7 @@ export const th: TranslationDictionary = {
       dropToAttach: 'วางไฟล์ที่จะแนบ',
       voiceNote: 'บันทึกเสียง',
       videoNote: 'บันทึกวิดีโอ',
+      video: 'วิดีโอ',
       stillUploadingRefusal: 'รอให้ไฟล์แนบอัปโหลดเสร็จก่อนส่ง',
       tooMany: 'แนบไฟล์ได้สูงสุด {max} ไฟล์ต่อข้อความ',
       remove: 'ลบ {name}',

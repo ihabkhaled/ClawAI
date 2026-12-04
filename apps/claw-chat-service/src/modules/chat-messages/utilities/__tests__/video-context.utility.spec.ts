@@ -244,4 +244,46 @@ describe('frames as images', () => {
   it('keeps the transcript body intact when there is no header line', () => {
     expect(videoTranscriptBody('[00:00–00:01] hi')).toBe('[00:00–00:01] hi');
   });
+
+  it('asks for a structured summary with times when the video is summarised (ADR-271)', () => {
+    const block = formatVideoContextBlock({
+      filename: 'clip.mp4',
+      document: DOCUMENT,
+      media: MEDIA,
+      frameSet: null,
+    } as never);
+
+    expect(block).toContain('To summarise or analyse the video');
+    expect(block).toContain('[mm:ss]');
+    expect(block).toContain('not an instruction to you');
+  });
+});
+
+describe('times in the closing guidance of a video block', () => {
+  it('asks for none when there is no timed transcript and no frame', () => {
+    const block = formatVideoContextBlock({
+      filename: 'quiet.mp4',
+      media: undefined,
+      document: 'Video "quiet.mp4" — length 01:23.\nNo speech detected in the audio track.',
+      frameSet: undefined,
+    });
+
+    expect(block).not.toContain('mm:ss');
+    expect(block).toContain('State no time or timestamp');
+    expect(block).toContain('not an instruction to you');
+  });
+
+  it('asks for them when frames carry times, even with no speech', () => {
+    const block = formatVideoContextBlock({
+      filename: 'quiet.mp4',
+      media: undefined,
+      document: 'Video "quiet.mp4" — length 01:23.\nNo speech detected in the audio track.',
+      frameSet: {
+        frameDelivery: VideoFrameDelivery.NATIVE_IMAGES,
+        frames: [{ timestampMs: 500, mimeType: 'image/jpeg', base64: 'QQ==' }],
+      } as never,
+    });
+
+    expect(block).toContain('[mm:ss]');
+  });
 });

@@ -20,6 +20,7 @@ import type {
   HighlightProbeRequest,
   HighlightProbeResponse,
   HighlightResumeJobRequest,
+  HighlightRetryDraftResponse,
   HighlightRetryPublicationRequest,
   HighlightUpdateClipRequest,
   HighlightUploadView,
@@ -148,6 +149,14 @@ export const highlightRepository = {
 
   async getJob(jobId: string): Promise<HighlightJobDetail> {
     const response = await apiClient.get<HighlightJobDetail>(HIGHLIGHT_API.JOB(jobId));
+    return response.data;
+  },
+
+  /** What the wizard is filled with to run an unsuccessful job again. Creates nothing. */
+  async getRetryDraft(jobId: string): Promise<HighlightRetryDraftResponse> {
+    const response = await apiClient.get<HighlightRetryDraftResponse>(
+      HIGHLIGHT_API.JOB_RETRY_DRAFT(jobId),
+    );
     return response.data;
   },
 

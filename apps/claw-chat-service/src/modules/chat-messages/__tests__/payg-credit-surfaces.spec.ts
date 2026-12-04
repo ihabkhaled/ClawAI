@@ -270,6 +270,7 @@ describe('PAYG credit — compare is all-or-nothing (E2)', () => {
     parallel = new ParallelExecutionManager(
       execution,
       {
+        withSearchLinks: vi.fn(async (request: { context: unknown }) => request.context),
         build: vi.fn().mockResolvedValue({
           context: makeContext(),
           thread: { id: 'thread-1' },

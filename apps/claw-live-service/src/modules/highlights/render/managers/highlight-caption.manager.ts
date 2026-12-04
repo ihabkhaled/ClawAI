@@ -100,7 +100,7 @@ export class HighlightCaptionManager {
           stage: HighlightStage.RENDER,
           chain: HighlightPlatformChain.TEXT,
           policy: ctx.policy,
-          prompt: highlightTranslationPrompt(batch, target),
+          prompt: highlightTranslationPrompt(batch, target, ctx.job.styleInstructions),
           images: [],
           schema: highlightCaptionReplySchema,
           maxOutputTokens: HIGHLIGHT_CAPTION_TRANSLATION_MAX_OUTPUT_TOKENS,

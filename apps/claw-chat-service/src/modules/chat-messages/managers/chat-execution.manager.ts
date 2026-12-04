@@ -229,6 +229,7 @@ import {
   readAnthropicMessageContent,
 } from '../utilities/anthropic-messages-response.utility';
 import { withConnectorGatewayHeaders } from '../utilities/connector-gateway-headers.utility';
+import { geminiGenerateContentUrl } from '../utilities/gemini-model-url.utility';
 import { buildGeminiRequestBody } from '../utilities/gemini-request-builder.utility';
 import {
   hasNativeAudioDelivery,
@@ -322,6 +323,12 @@ import { ModelOutputLimitClient } from '../clients/model-output-limit.client';
 import { ModelUnavailableClient } from '../clients/model-unavailable.client';
 import { ProviderCircuitBreakerManager } from './provider-circuit-breaker.manager';
 import { MediaToolLoopManager } from './media-tool-loop.manager';
+import { ChatContextGatewayManager } from './chat-context-gateway.manager';
+import {
+  carriesMediaLink,
+  searchedVideosContext,
+  urlsOfEvidenceBlock,
+} from '../utilities/media-link.utility';
 import { PluginToolLoopManager } from './plugin-tool-loop.manager';
 import { isAbortedSignal, mediaGenerationsField } from '../utilities/media-metadata.utility';
 import { releaseReasonFor, withCallDeadline } from '../utilities/call-deadline.utility';
@@ -494,6 +501,8 @@ export class ChatExecutionManager implements OnModuleInit {
     // message answers as plain chat (rule 59: every surface reaches this chokepoint).
     @Optional() private readonly pluginToolLoop?: PluginToolLoopManager,
     @Optional() private readonly mediaToolLoop?: MediaToolLoopManager,
+    // Videos among a search's results (ADR-271). Optional for the same reason as the others.
+    @Optional() private readonly contextGateway?: ChatContextGatewayManager,
   ) {}
 
   private get providerBreaker(): ProviderCircuitBreakerManager {
@@ -2858,7 +2867,13 @@ export class ChatExecutionManager implements OnModuleInit {
       userPrompt,
       executionContext,
     );
-    return { executionContext: enriched, searchOutcome: outcome };
+    const watched = await this.withSearchedVideos(
+      enriched,
+      payload.threadId,
+      userPrompt,
+      outcome.results.map((result) => result.url),
+    );
+    return { executionContext: watched, searchOutcome: outcome };
   }
 
   private applyShortResponseConstraint(prompt: string): string {
@@ -5239,7 +5254,7 @@ export class ChatExecutionManager implements OnModuleInit {
       const nativeBaseUrl = trimmedBaseUrl.endsWith(GEMINI_OPENAI_COMPATIBILITY_SUFFIX)
         ? trimmedBaseUrl.slice(0, -GEMINI_OPENAI_COMPATIBILITY_SUFFIX.length)
         : trimmedBaseUrl;
-      return `${nativeBaseUrl}/models/${encodeURIComponent(model)}:generateContent`;
+      return geminiGenerateContentUrl(nativeBaseUrl, model);
     }
     return `${baseUrl}/chat/completions`;
   }
@@ -5893,6 +5908,69 @@ export class ChatExecutionManager implements OnModuleInit {
       messages.push({ role: 'tool', content: entry.result, tool_call_id: entry.toolCallId });
       turns.push(entry.transcriptTurn);
     }
+    await this.addSearchedVideos(args, toolResults);
+  }
+
+  /**
+   * A video among a model-called `web_search`'s results is treated like any other search find (ADR-271): read, maybe
+   * watched, and given to the model as data after the tool results. Nothing else of the turn is sent twice.
+   */
+  private async addSearchedVideos(
+    args: {
+      messages: OllamaChatMessage[];
+      context: AssembledContext;
+      streamThreadId: string | undefined;
+      provider: string;
+      model: string;
+      stopSignal?: AbortSignal | undefined;
+    },
+    results: ReadonlyArray<{ result: string; transcriptTurn: OllamaToolTranscriptTurn }>,
+  ): Promise<void> {
+    const urls = results
+      .filter((entry) => entry.transcriptTurn.tool === TOOL_WEB_SEARCH)
+      .flatMap((entry) => urlsOfEvidenceBlock(entry.result))
+      .filter((url) => !carriesMediaLink(args.context, url));
+    if (args.streamThreadId === undefined || isAbortedSignal(args.stopSignal)) {
+      return;
+    }
+    const bare = searchedVideosContext(args.context);
+    const question = latestUserTurnText(args.context.threadMessages) ?? '';
+    const found = await this.withSearchedVideos(bare, args.streamThreadId, question, urls);
+    if (found === bare) {
+      return;
+    }
+    const delivered = await this.withAttachmentDelivery(
+      found,
+      args.provider,
+      args.model,
+      undefined,
+    );
+    const body = this.buildOllamaChatRequestBody(args.model, delivered);
+    // A system message in the middle of a conversation is refused by some providers.
+    args.messages.push(
+      ...body.messages.map((message) =>
+        message.role === 'system' ? { ...message, role: 'user' as const } : message,
+      ),
+    );
+  }
+
+  private async withSearchedVideos(
+    context: AssembledContext,
+    threadId: string,
+    question: string,
+    urls: readonly string[],
+  ): Promise<AssembledContext> {
+    if (this.contextGateway === undefined || urls.length === 0) {
+      return context;
+    }
+    return this.contextGateway.withSearchLinks({
+      context,
+      userId: context.userId,
+      threadId,
+      question,
+      urls,
+      settings: undefined,
+    });
   }
 
   // True iff the loop hit the iteration cap AND the model was still

@@ -1,6 +1,7 @@
 import { introducesLinksOrMarkup } from '../../../../common/utilities/plain-text.utility';
 import { isInLanguage } from '../../../../common/utilities/language.utility';
 import type { HighlightModelPrompt } from '../../contracts/types/highlight-model.types';
+import { cleanHighlightStyle } from '../../research/utilities/highlight-untrusted-text.utility';
 import {
   HIGHLIGHT_CAPTION_DOCUMENT_VERSION,
   HIGHLIGHT_CAPTION_TRANSLATION_SYSTEM_PROMPT,
@@ -19,11 +20,14 @@ import { highlightDominantLanguage } from './highlight-caption-timing.utility';
 export function highlightTranslationPrompt(
   lines: readonly HighlightCaptionLineToTranslate[],
   targetLanguage: string,
+  styleInstructions?: string | null,
 ): HighlightModelPrompt {
+  const style = cleanHighlightStyle(styleInstructions);
+  const styleLine = style === '' ? '' : `STYLE: ${style}\n`;
   // Caption text holds no `<` or `>` (it was cleaned), so it cannot close the delimiter.
   return {
     system: HIGHLIGHT_CAPTION_TRANSLATION_SYSTEM_PROMPT,
-    user: `TARGET_LANGUAGE: ${targetLanguage}\n<captions>\n${JSON.stringify(lines)}\n</captions>`,
+    user: `TARGET_LANGUAGE: ${targetLanguage}\n${styleLine}<captions>\n${JSON.stringify(lines)}\n</captions>`,
   };
 }
 

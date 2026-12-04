@@ -46,6 +46,8 @@ export function useHighlightModelStep(
     patch({
       models: picks.filter((pick) => pick.provider !== provider || pick.model !== model),
     });
+  // Judged only against an answered list: while it loads, no pick is called unavailable.
+  const isJudged = !available.isLoading && !eligibility.isLoading && groups.length > 0;
   const list = useParallelModelList({
     groupedModels: listed,
     selectedModels: picks,
@@ -76,6 +78,7 @@ export function useHighlightModelStep(
         ...pick,
         label: highlightModelName(known?.displayName ?? pick.model),
         seesImages: known !== undefined && modelSeesImages(known),
+        isUnavailable: isJudged && (known === undefined || known.isLocked === true),
       };
     }),
     seeingOnly,

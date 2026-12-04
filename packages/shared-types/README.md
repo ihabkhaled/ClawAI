@@ -99,3 +99,8 @@ as on when absent. A saved policy that holds it is refused by an older image, so
 
 - 2026-12-03: `UserAccessTokenPayload.mustChangePassword` (optional, present only while true) lets every service refuse an
   account that still has to change its password (ADR-265). Additive: an older reader ignores it.
+
+- 2026-12-04: `MediaLinkFailureCode`, `MediaLinkCaptionSource` and the `MediaLink*` types are the contract between
+  live-service (reads and fetches platform videos) and its callers, chat-service and research-service. Additive.
+  A failed describe item may carry an optional `description` (captions could not be read): a caller never downloads or
+  charges for such an item. An older caller ignores it; an older live-service never sends it.

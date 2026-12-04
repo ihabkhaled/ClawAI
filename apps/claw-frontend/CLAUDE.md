@@ -876,6 +876,14 @@ Review fixes (2026-12-03, `2026-12-03-frontend-review-fixes.md`):
 
 Image tile in the composer tray offers "Mask edit" -> `MaskEditDialog` (canvas, brush size, erase, clear; pointer, touch, keyboard: Space toggles painting, arrows move, Shift x5). `useMaskEditor` paints a layer the size of the SOURCE image; `exportMask` writes the backend convention (painted = alpha 0, unpainted = opaque, threshold 128) via `paintLayerToMaskPixels`. `useMaskEditorDialog` uploads the PNG through `filesRepository.uploadFile`; `useComposerMaskEdit` keeps one mask, moves the source to `fileIds[0]` (the pipeline edits `imageFiles[0]`) and hands `maskFileId` out once on submit (5th `onSend` arg -> `CreateMessageRequest.maskFileId`). A 422 becomes an assistant message with metadata `image_mask_refusal`, rendered by `ImageMaskRefusalNotice`; both codes also map in `api-error-message.utility.ts`. Keys: `chat.maskEdit.*` (13 locales). Only OpenAI honours masks. Not built: action on generated-image cards; not browser-verified.
 
+## "Video note" means the in-app recorder (2026-12-04)
+
+A stored video is labelled by `getVideoLabelKey(filename)` (`utilities/media-recording.utility.ts`): "Video note" only
+for the recorder's `video-note-` name, "Video" (`chat.attachment.video`) for link downloads and uploads. Never label by
+MIME type alone: a video downloaded from a pasted link read as the user's own note. Feature-page screenshots outside
+`public/marketing/app/` go in `MARKETING_SCENES` with their true size (`linksScene`); `marketing-scenes.test.ts` reads
+it from the file.
+
 ## Video generation bubble (ADR-137)
 
 A message whose `metadata.type === 'video_generation'` renders `VideoGenerationBubble`

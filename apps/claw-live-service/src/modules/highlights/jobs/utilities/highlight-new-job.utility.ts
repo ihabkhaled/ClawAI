@@ -29,6 +29,7 @@ export function toHighlightNewJob(source: HighlightNewJobSource): HighlightNewJo
     clipMaxMs: settings.clipMaxMs,
     categories: [...settings.categories],
     userNote: settings.userNote,
+    styleInstructions: settings.styleInstructions,
     visibility: source.publish.visibility,
     autoUpload: source.publish.autoUpload,
     youtubeAccountId: source.youtubeAccountId,

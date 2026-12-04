@@ -31,6 +31,7 @@ export const MARKETING_FOOTER_FEATURE_PATHS: ReadonlyArray<string> = [
   FeatureCapability.MULTIMODAL_AI,
   FeatureCapability.FILES_FROM_CHAT,
   FeatureCapability.SMART_ATTACHMENTS,
+  FeatureCapability.LINKS_IN_CHAT,
   FeatureCapability.IMAGE_GENERATION,
   FeatureCapability.CHAT_MODELS_MAKE_MEDIA,
   FeatureCapability.READ_ALOUD,

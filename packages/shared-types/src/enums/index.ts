@@ -155,3 +155,5 @@ export {
   DisplayRoundingPolicy,
 } from './display-rounding-policy.enum';
 export { DeviceTokenClass, MobileDeviceScope } from './device-token-class.enum';
+export { MediaLinkCaptionSource } from './media-link-caption-source.enum';
+export { MediaLinkFailureCode } from './media-link-failure-code.enum';

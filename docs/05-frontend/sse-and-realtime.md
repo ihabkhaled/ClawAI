@@ -333,3 +333,8 @@ The same configuration applies to image generation SSE (`/api/v1/images/`) and f
     draws the one `NarrationLog` chat uses: open while the run is pending, collapsed once the
     result arrives. A new lab must read `narration` from its hook and pass it to the shell
     (`lab-work-log-contract.test.ts` fails otherwise).
+
+12. **Linked video and post lines** (ADR-271). `MEDIA_LINK_*` narration frames carry codes, never sentences:
+    `describeNarrationEntry` translates them (`MEDIA_LINK_FAILURE_KEYS`, `MEDIA_WATCH_REFUSAL_KEYS`; an unknown code
+    shows the general sentence). `DOWNLOADING` with `media: "image"` is the picture wording.
+    `NO_TRANSCRIPT` is a whole sentence per reason (`MEDIA_TRANSCRIPT_REFUSAL_KEYS`).

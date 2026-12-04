@@ -19,6 +19,7 @@ import type {
   UseHighlightClipEditResult,
   UseHighlightJobPageResult,
   UseHighlightNewPageResult,
+  UseHighlightRetryResult,
   UseHighlightsPageResult,
 } from '@/types/highlight.types';
 
@@ -38,8 +39,17 @@ export type HighlightJobRowProps = {
   job: HighlightJobSummary;
   t: TranslateFunction;
   locale: string;
+  /** False when the user may not start new work. */
+  canRetry: boolean;
   onDelete: (jobId: string) => void;
 };
+
+export type HighlightRetryNoticeProps = {
+  retry: UseHighlightRetryResult;
+  t: TranslateFunction;
+};
+
+export type HighlightRetryButtonProps = { jobId: string; title: string; t: TranslateFunction };
 
 export type HighlightWizardStepProps = { wizard: UseHighlightNewPageResult };
 
@@ -55,7 +65,7 @@ export type HighlightDeclarationFieldProps = {
 
 export type HighlightUploadFieldsProps = {
   idPrefix: string;
-  /** The choices of a job's auto-upload: always private, so no visibility is offered. */
+  /** The choices of a job's auto-upload: a public one carries a warning. */
   isAutomatic: boolean;
   form: HighlightPublishForm;
   patch: (patch: Partial<HighlightPublishForm>) => void;

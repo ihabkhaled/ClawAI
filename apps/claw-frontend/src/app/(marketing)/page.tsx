@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 
 import { MarketingAdUnit } from '@/components/adsense/marketing-ad-unit';
+import { FeaturePageTeaser } from '@/components/marketing/features/feature-page-teaser';
 import { HighlightStudioTeaser } from '@/components/marketing/highlight-studio/highlight-studio-teaser';
 import { CodingAgentBandSection } from '@/components/marketing/home/coding-agent-band-section';
 import { CtaSection } from '@/components/marketing/home/cta-section';
@@ -21,6 +22,7 @@ import {
   MARKETING_HOME_PAYG_BAND,
   MARKETING_HOME_TEAMS_BAND,
 } from '@/constants/marketing-home.constants';
+import { FeatureCapability } from '@/enums/feature-capability.enum';
 import { MarketingScenePage } from '@/enums/marketing-scene-page.enum';
 import { MarketingVideoPlacement } from '@/enums/marketing-video-placement.enum';
 import { getAdSenseSlots } from '@/lib/adsense/adsense-config';
@@ -100,6 +102,7 @@ export default async function HomePage(): Promise<React.ReactElement> {
       />
       <ThreadsBoardCtaSection />
       <HighlightStudioTeaser locale={locale} />
+      <FeaturePageTeaser locale={locale} capability={FeatureCapability.LINKS_IN_CHAT} />
       <CodingAgentBandSection />
       <HomeValueBandSection band={MARKETING_HOME_TEAMS_BAND} />
       <EnterpriseBandSection />

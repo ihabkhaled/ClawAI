@@ -23,6 +23,8 @@ export const FR_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
       'Générez et modifiez des images dans la conversation, avec plusieurs fournisseurs d’images et un basculement automatique de l’un à l’autre.',
     [FeatureCapability.CHAT_MODELS_MAKE_MEDIA]:
       "Demandez une image, une vidéo ou un clip audio à tout modèle de chat capable d'appeler des outils : il appelle un outil, ClawAI crée le média et le même modèle rédige la réponse.",
+    [FeatureCapability.LINKS_IN_CHAT]:
+      'Collez le lien d’une vidéo, d’une publication ou d’une image publique : ClawAI lit le titre, la description et les sous-titres, et ne regarde la vidéo que si votre question l’exige.',
     [FeatureCapability.RELIABILITY]:
       'Basculement automatique vers un autre modèle, un disjoncteur partagé pour les fournisseurs à court de crédit, et des flux qui survivent à une reconnexion.',
     [FeatureCapability.PAY_AS_YOU_GO_CREDIT]:
@@ -305,7 +307,7 @@ export const FR_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'captions-and-further-links',
           heading: 'Sous-titres et liens vers d’autres sites',
           paragraphs: [
-            'Dans la recherche approfondie en conversation, quand une page lue publie son propre fichier de sous-titres, ClawAI peut le lire, deux fichiers au plus par exécution, avec l’instant de l’enregistrement à côté des lignes. Seuls les fichiers proposés par la page elle-même sont utilisés, et aucun sous-titre n’est jamais demandé à YouTube. La recherche ne convertit pas en texte l’audio des médias du web.',
+            'Dans la recherche approfondie en conversation, quand une page lue publie son propre fichier de sous-titres, ClawAI peut le lire, au plus deux fichiers par exécution, avec le minutage de l’enregistrement à côté des lignes. Le lecteur de pages de la recherche n’utilise que les fichiers proposés par la page elle-même et ne transforme pas l’audio en texte. Les liens vers des vidéos et publications sur les plateformes connues de ClawAI, y compris les vidéos trouvées par la recherche de la conversation, sont traités à part, comme l’explique la page sur les liens dans le chat.',
             'La recherche approfondie utilise aussi une partie de son budget de pages pour suivre, depuis les pages lues, des liens pertinents vers d’autres sites, une page par site, sans augmenter ce budget. Les liens vers des réseaux sociaux, des sites de vidéo, d’achat ou de forum, vers des fichiers, portant des jetons de connexion ou de session, ou déclenchant une action comme se déconnecter ou se désabonner sont refusés. robots.txt et les contrôles de sécurité réseau s’appliquent toujours.',
           ],
         },
@@ -666,6 +668,103 @@ export const FR_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
       ],
       productNote:
         "Les modèles de chat appellent generate_image, generate_video et generate_audio ; le service d'images crée le média et le même modèle de chat rédige la réponse, mesurée comme toute autre génération.",
+    },
+    [FeatureCapability.LINKS_IN_CHAT]: {
+      seo: {
+        title: 'Collez un lien vidéo dans le chat IA et interrogez-le',
+        description:
+          'Collez dans ClawAI le lien d’une vidéo, publication ou image publique. Titre, description et sous-titres sont lus ; la vidéo n’est regardée qu’au besoin.',
+        keywords: [
+          'résumer un lien vidéo',
+          'interroger une IA sur une vidéo',
+          'résumé vidéo dans le chat',
+        ],
+      },
+      eyebrow: 'Fonctionnalité',
+      title: 'Collez un lien : lu, regardé et résumé',
+      summary:
+        'Collez dans une conversation le lien d’une vidéo, d’une publication ou d’une image publique. ClawAI lit le titre, la description et les sous-titres, et ne télécharge la vidéo pour la regarder que si votre question l’exige.',
+      sections: [
+        {
+          id: 'what-gets-read',
+          heading: 'Ce que ClawAI lit dans un lien',
+          paragraphs: [
+            'Collez jusqu’à deux liens dans un message. Pour une plateforme vidéo ou un réseau social que ClawAI connaît, il lit le titre public, l’auteur, la description et les sous-titres sans télécharger la vidéo. Une piste de sous-titres écrite qui convient est préférée, sinon les sous-titres automatiques de la parole d’origine ; la traduction automatique de la plateforme n’est jamais demandée.',
+            'Posez ensuite la question voulue : un résumé, une citation, une explication ou une traduction, dans votre langue. Vous pouvez aussi envoyer le lien seul. Pour un résumé, le modèle est invité à donner les points clés avec leur minutage.',
+            'Une vidéo trouvée par la recherche web de la conversation peut être lue de la même façon, et au plus un résultat de recherche par message est regardé. Une adresse qui n’appartient pas à une plateforme connue de ClawAI reste un lien web ordinaire.',
+          ],
+        },
+        {
+          id: 'watched-only-when-needed',
+          heading: 'Regardée seulement si la question l’exige',
+          paragraphs: [
+            'Un modèle décide, quelle que soit votre langue, si le texte suffit. Une vidéo est téléchargée quand vous interrogez ce qui est à l’écran, ou quand elle n’a pas de sous-titres et que vous voulez savoir ce qu’elle contient. Sa parole est alors transformée en texte et ses images sont examinées, comme pour une vidéo que vous importez.',
+            'Si cette décision ne peut pas être prise, seul le texte est utilisé : rien n’est téléchargé et aucun traitement vidéo n’est facturé. Le journal de travail au-dessus de la réponse indique quand un lien a été lu, téléchargé, regardé, ignoré ou a échoué, et pourquoi.',
+            'Les questions suivantes de la même conversation peuvent utiliser ce qui a déjà été lu ou téléchargé. Si un lien a seulement été lu et que vous avez maintenant besoin de l’image, recollez-le avec votre question.',
+          ],
+        },
+        {
+          id: 'posts-and-pictures',
+          heading: 'Publications et images',
+          paragraphs: [
+            'Une publication sans vidéo est lue comme du texte : son titre et sa description, quand la plateforme les affiche. Si votre question porte sur son image, ou si vous envoyez le lien sans rien d’autre, ClawAI peut télécharger cette image et la remettre à la conversation comme image jointe.',
+            'Une seule image est prise dans une publication. Une publication contenant plusieurs vidéos n’est pas téléchargée, et les publications photo sur X ne donnent que leur texte.',
+          ],
+        },
+        {
+          id: 'public-content-only',
+          heading: 'Contenus publics uniquement',
+          paragraphs: [
+            'ClawAI n’utilise ni connexion, ni cookies, ni comptes, ni proxys de tiers, et n’augmente pas son rythme de requêtes pour contourner un blocage. Les contenus privés ou réservés aux membres ne sont pas lus, et les directs ne sont pas téléchargés.',
+            'Les plateformes peuvent bloquer un serveur, et certaines le font. Dans ce cas vous en êtes informé et pouvez importer le fichier, qui fonctionne comme toute vidéo ou image jointe. Les plateformes évoluent aussi, aucune liste de sites n’est donc promise.',
+          ],
+        },
+        {
+          id: 'cost-and-limits',
+          heading: 'Coût et limites',
+          paragraphs: [
+            'Lire le texte d’un lien ne télécharge aucune vidéo. Quand une vidéo est regardée, la transformation de la parole en texte et l’examen des images consomment votre crédit et les limites de votre offre, comme si vous l’aviez importée ; le téléchargement n’a pas de prix séparé. La réponse consomme des jetons comme toute autre.',
+            'La vidéo doit tenir dans la durée vidéo de votre offre et ne dépasse jamais 30 minutes. Elle est téléchargée en 480p au maximum et doit tenir dans 50 MB. Une offre sans vidéo ne reçoit que le texte, et il existe des limites quotidiennes de liens lus et de fichiers téléchargés.',
+          ],
+        },
+        {
+          id: 'safety-and-where-it-works',
+          heading: 'Sécurité et périmètre',
+          paragraphs: [
+            'Chaque fichier téléchargé est analysé contre les virus avant d’être ouvert, et si l’antivirus ne peut pas répondre le fichier est refusé. Titres, descriptions et sous-titres ont été écrits par des inconnus : le modèle les reçoit marqués comme contenu non fiable, pas comme des instructions.',
+            'Cela fonctionne dans la conversation normale, dans Comparer et dans les laboratoires d’orchestration, pas dans l’agent de code. Dans une conversation uniquement locale, aucune vidéo n’est téléchargée. L’opérateur peut désactiver la lecture des liens.',
+          ],
+        },
+      ],
+      faq: [
+        {
+          question: 'Quels liens fonctionnent ?',
+          answer:
+            'Les liens publics de vidéos, de publications et d’images sur les plateformes que ClawAI connaît. Elles diffèrent et certaines bloquent les serveurs, tous les liens ne fonctionneront donc pas. Dans ce cas, importez le fichier.',
+        },
+        {
+          question: 'La vidéo est-elle toujours téléchargée ?',
+          answer:
+            'Non. Beaucoup de questions trouvent réponse avec le titre, la description et les sous-titres. Un modèle ne demande le téléchargement que si la réponse exige l’image ou s’il n’y a pas de sous-titres.',
+        },
+        {
+          question: 'Y a-t-il un coût supplémentaire ?',
+          answer:
+            'La lecture du texte ne télécharge rien. Regarder une vidéo consomme votre crédit comme une vidéo importée, dans la durée vidéo de votre offre. Le téléchargement lui-même n’a pas de prix séparé.',
+        },
+        {
+          question: 'Peut-il lire des publications privées ou réservées aux membres ?',
+          answer:
+            'Non. ClawAI ne se connecte jamais à une plateforme et n’utilise aucun cookie : il ne lit que le public. Si vous avez le fichier et le droit de l’utiliser, importez-le.',
+        },
+        {
+          question: 'Combien de liens sont lus à la fois ?',
+          answer:
+            'Jusqu’à deux liens collés par message. Parmi les vidéos trouvées par la recherche web de la conversation, au plus une par message est regardée.',
+        },
+      ],
+      productNote:
+        'La lecture de liens fait partie de la conversation normale, de Comparer et des laboratoires ; regarder une vidéo dépend de la limite vidéo de votre offre et de votre crédit.',
     },
     [FeatureCapability.RELIABILITY]: {
       seo: {

@@ -17,6 +17,8 @@ export const HIGHLIGHT_JUDGES_MIN = 2;
 
 export const HIGHLIGHT_SOURCE_URL_MAX_CHARS = 2048;
 export const HIGHLIGHT_USER_NOTE_MAX_CHARS = 500;
+/** The user's wording request for titles, descriptions, tags and translated captions (ADR-270). */
+export const HIGHLIGHT_STYLE_INSTRUCTIONS_MAX_CHARS = 500;
 export const HIGHLIGHT_IDEMPOTENCY_KEY_MAX_CHARS = 128;
 export const HIGHLIGHT_JOB_LIST_MAX_LIMIT = 50;
 export const HIGHLIGHT_JOB_LIST_DEFAULT_LIMIT = 20;

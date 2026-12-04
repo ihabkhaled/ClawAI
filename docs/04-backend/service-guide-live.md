@@ -670,8 +670,8 @@ writes only), shown on the job page with the existing "not on your channel" mess
 
 - **Auto-upload** queues only clips whose explanation parses, frame check `PASS`, cut `SOFT` and no `NEEDS_CONTEXT`,
   `MISLEADING_CUT`, `MINOR_AT_RISK`, `PRIVATE_INFO`, `GRAPHIC`, `SELF_HARM` or `HATE_OR_HARASSMENT` flag, at most 5 per
-  job, best rank first, and **always private** (queued and sent private; its visibility cannot be changed here). A
-  manual upload keeps the user's choice and may publish any ready clip.
+  job, best rank first, with **the visibility the user chose for the job** (default private; an unreadable value is
+  private; it can be changed while still queued, ADR-270). A manual upload may publish any ready clip.
 - A queued upload ends after 7 days. The uploader ticks every 15 s in `api` and `all` and uploads in 8 MiB chunks.
 - Quota (Google, checked 2026-11-29): `videos.insert` has its own bucket of 100 calls a day. The policy's
   `youtubeDailyInsertCap` is applied as written, with no headroom, so set it below Google's limit to keep some.
@@ -931,8 +931,9 @@ and the next section.
   sha256. `GET :id` while READY mints a fresh token every call (the frontend renews one minute before it ends), but only for a row
   with `scanned_at`: a READY row no scan cleared hands out nothing and `HighlightUploadPortService.isUsable` says false.
   `HighlightJobRepository.admit` refuses a second job for the same upload under the user's admission lock
-  (`HIGHLIGHT_PROBE_TOKEN_INVALID`); `HighlightQuoteService` refuses a file that is not the caller's, not READY or
-  already taken, and every file when `fileSourceEnabled` is false.
+  (`HIGHLIGHT_PROBE_TOKEN_INVALID`) unless the job holding it is the user's own unsuccessful one, which then gives it
+  up (ADR-270); `HighlightQuoteService` refuses a file that is not the caller's, not READY or held by a running or
+  successful job, and every file when `fileSourceEnabled` is false.
 - **ACQUIRE and PREFLIGHT** branch on `job.sourceKind` (`HighlightJobRuntime.sourceKind?`, `sourceUploadId?`): see
   the ADR (decision 6). `HighlightAcquireStageService` and `HighlightPreflightStageService` take
   `HighlightUploadSourceService` as an **optional last constructor argument**; without it an UPLOAD job fails
@@ -943,7 +944,16 @@ and the next section.
 - **Removal.** `HighlightUploadSweeperService` (60 s; see the ADR, decision 7; ADR-259 adds the refused file and the stuck
   check), `HighlightJobPurgeService.erase`
   (asks `HIGHLIGHT_UPLOAD_PORT.uploadOfJob` before the job's rows go, removes after) and `HighlightUserPurgeService`
-  (`purgeUser`). The worker role does not run the sweeper and has no upload port.
+  (`purgeUser`). The worker role does not run the sweeper and has no upload port, so `DELETE /highlights/jobs/:id`
+  removes the file itself. A file stays until its job ends; a FAILED, CANCELLED or COMPLETED_PARTIAL job keeps it for
+  `failedUploadRetentionHours` (optional policy key, 0 to 72, absent = 24, never seeded), never past
+  `jobRetentionDays` (`HighlightUploadKeepService`). A kept file counts toward the open-upload caps; a running job that
+  already copied its file counts toward the shared pool only.
+- **Retry and style request (ADR-270).** Job views say `retryable`; `GET /highlights/jobs/:id/retry-draft` (owner,
+  the create gate, 20 a minute) returns what the wizard needs and writes nothing: the create route prices again.
+  `settings.styleInstructions` (500 characters, `highlight_jobs.style_instructions`) goes above the untrusted block of
+  the copy prompt, and as a `STYLE` line into a caption translation that already happens; it may only choose wording.
+  With one, the copy reply's language check is skipped.
 - **Free upload policy.** `freeMaxOpenUploadBytesPerUser` (1 byte to the disk ceiling, never below the largest
   upload; absent = the largest upload) and `freeUploadSharePercent` (1 to 100; absent = 50, 100 = no share kept back).
   No seeder writes them and the admin editor has no field for them yet: an administrator sets them with
@@ -1431,3 +1441,44 @@ value as advisory, which would have left an admin field that does nothing. Test 
 
 **Deploy:** `live-service` and `highlight-worker` together (one image). An older image refuses a version that holds
 0 (its lower bound is 2), so after an image rollback, roll the policy back to the previous version on the admin page.
+
+## Chat link analysis (ADR-271, 2026-12-04)
+
+Module `modules/media-links`, API role only. Both routes need `Authorization: Service <INTER_SERVICE_AUTH_TOKEN>`;
+nginx answers 404 for `/api/v1/internal/`. Always 200 for a well-formed request: a failure is a code in the body.
+Decision: [ADR-271](../13-adr/adr-271-chat-reads-and-watches-public-platform-links.md).
+
+| Route                                | Body                                                     | Answer                                                 |
+| ------------------------------------ | -------------------------------------------------------- | ------------------------------------------------------ |
+| `POST internal/media-links/describe` | `userId`, `urls` (1 to 3), `preferredLanguages` (0 to 5) | one item per link: description and captions, or a code |
+| `POST internal/media-links/fetch`    | `userId`, `url`, `maxDurationSeconds`                    | `fileId`, `durationSeconds`, `title`, or a code        |
+
+`fetch` of a post with no video stores its one public picture (10 MB, JPEG/PNG/GIF/WebP, 3 redirects) and answers
+`durationSeconds: 0`. Same daily cap, slot and kill switch as a video. `maxDurationSeconds: 0` asks for a picture
+only. Captions are scanned before they are read.
+
+An item has an empty `transcript` only when the platform lists no usable track, or the track was read and holds no
+words (or came only in a format that cannot be read). A listed track that could not be read fails the item instead
+(with an optional `description`: title and description from the page read, empty `transcript`), so chat can still
+answer from that text but downloads and charges nothing: `TIMEOUT` (12 s an attempt, one retry, inside the 27 s deadline),
+`BLOCKED_BY_PLATFORM` (refused, not retried), `UNSAFE_FILE` (scan or content refusal), `UNAVAILABLE` (empty run or
+no scan verdict). The log line is `captions could not be read (CODE)`.
+
+| Code                  | Meaning                                                                          |
+| --------------------- | -------------------------------------------------------------------------------- |
+| `UNSUPPORTED_LINK`    | Not on the platform registry. No network request was made.                       |
+| `BLOCKED_BY_PLATFORM` | Sign-in wall, bot check, region or rate limit. Suggest an upload.                |
+| `NOT_PUBLIC`          | Private, members only, age or payment gate.                                      |
+| `LIVE_STREAM`         | Live, upcoming or still being processed.                                         |
+| `TOO_LONG`            | Longer than the caller's limit or 1800 s; nothing was downloaded.                |
+| `TOO_LARGE`           | Over 50 MB at 480p, or the run passed its byte cap.                              |
+| `LIMIT_REACHED`       | Daily cap (200 describes, 20 fetches, 500 MB stored) or too many runs of theirs. |
+| `UNSAFE_FILE`         | The scan or the content check refused a file.                                    |
+| `TIMEOUT`             | The step passed its time limit.                                                  |
+| `UNAVAILABLE`         | Everything else: switched off, scanner or Redis down, busy, unreadable, removed. |
+
+Operations: kill switch `chatMediaLinksEnabled: false` in the active Live policy (admin policy API; a replica reads it
+within the policy cache time). Logs show the host and the code only. `egress guard refused N internal destination(s)`
+(WARN) means a link led inside our network and was refused. Temp folders are `claw-media-link-*` under the system temp
+directory and are removed after every request. A fetch holds up to about 70 MB of memory while it uploads the file to
+file-service.

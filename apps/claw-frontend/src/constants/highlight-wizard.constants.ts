@@ -28,6 +28,7 @@ export const HIGHLIGHT_EMPTY_FORM: HighlightWizardForm = {
   aspect: HighlightAspect.PORTRAIT,
   outputLanguage: Locale.EN,
   userNote: '',
+  styleInstructions: '',
   publish: {
     autoUpload: false,
     visibility: HighlightVisibility.PRIVATE,

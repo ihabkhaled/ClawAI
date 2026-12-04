@@ -159,12 +159,15 @@ describe('the answer stream starts only after research resolved', () => {
   it('normal chat publishes the turn to the answering model only after research settled', () => {
     const text = chatSource('services/chat-messages.service.ts');
     const body = text.slice(text.indexOf('private async runResearchThenPublish('));
-    const awaited = body.indexOf('await this.runResearchIfRequested(');
-    const published = body.indexOf('publish()');
+    const awaited = body.indexOf('await this.researchTurn(');
+    const published = body.indexOf('publisher()');
     expect(awaited).toBeGreaterThan(-1);
     expect(published).toBeGreaterThan(awaited);
     // `finally`: a research failure or timeout never leaves the turn waiting forever.
     expect(body.slice(awaited, published)).toMatch(/finally\s*\{/u);
+    expect(text.slice(text.indexOf('private async researchTurn('))).toMatch(
+      /await this\.runResearchIfRequested\(/u,
+    );
   });
 
   it('context assembly awaits its research with the rest of the sources', () => {

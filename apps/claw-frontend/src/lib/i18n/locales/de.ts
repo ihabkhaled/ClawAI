@@ -1436,6 +1436,7 @@ export const de: TranslationDictionary = {
       dropToAttach: 'Dateien zum Anhängen ablegen',
       voiceNote: 'Sprachnotiz',
       videoNote: 'Videonotiz',
+      video: 'Videodatei',
       stillUploadingRefusal: 'Warte, bis der Anhang vollständig hochgeladen ist, bevor du sendest.',
       tooMany: 'Du kannst höchstens {max} Dateien pro Nachricht anhängen.',
       remove: '{name} entfernen',

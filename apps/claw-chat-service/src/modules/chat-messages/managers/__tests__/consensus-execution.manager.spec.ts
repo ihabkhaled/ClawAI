@@ -108,6 +108,8 @@ describe('ConsensusExecutionManager — attachment delivery', () => {
     chatStreamService.emitCompletion = vi.fn();
     chatStreamService.emitError = vi.fn();
 
+    chatContextGateway.withSearchLinks = vi.fn(async ({ context }) => context);
+
     researchEnricherManager = Object.create(
       ResearchEnricherManager.prototype,
     ) as ResearchEnricherManager;

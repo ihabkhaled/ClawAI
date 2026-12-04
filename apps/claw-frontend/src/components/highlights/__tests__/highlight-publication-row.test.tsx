@@ -91,6 +91,11 @@ describe('HighlightPublicationRow retry', () => {
   );
 });
 
+const automatic = (visibility: HighlightVisibility): string =>
+  englishT('highlights.publication.automaticVisibility', {
+    visibility: englishT(`highlights.visibility.${visibility}`),
+  });
+
 describe('HighlightPublicationRow visibility', () => {
   const visibilityPicker = (): HTMLElement | null =>
     screen.queryByRole('combobox', {
@@ -100,18 +105,19 @@ describe('HighlightPublicationRow visibility', () => {
   it('lets the visibility of a waiting upload made by hand change', () => {
     mount(publication({ status: HighlightPublicationStatus.QUEUED }));
     expect(visibilityPicker()).toBeInTheDocument();
-    expect(
-      screen.queryByText(englishT('highlights.publication.automaticPrivate')),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(automatic(HighlightVisibility.PRIVATE))).not.toBeInTheDocument();
   });
 
-  it('says an automatic upload is private and offers no change', () => {
-    mount(publication({ status: HighlightPublicationStatus.QUEUED, isAutomatic: true }));
-    expect(visibilityPicker()).not.toBeInTheDocument();
-    expect(
-      screen.getByText(englishT('highlights.publication.automaticPrivate')),
-    ).toBeInTheDocument();
-  });
+  it.each(Object.values(HighlightVisibility))(
+    'says an automatic upload is %s and offers no change',
+    (visibility) => {
+      mount(
+        publication({ status: HighlightPublicationStatus.QUEUED, isAutomatic: true, visibility }),
+      );
+      expect(visibilityPicker()).not.toBeInTheDocument();
+      expect(screen.getByText(automatic(visibility))).toBeInTheDocument();
+    },
+  );
 });
 
 describe('HighlightPublicationRow cancel', () => {

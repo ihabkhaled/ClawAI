@@ -20,11 +20,12 @@ export function HighlightPublicationVisibility({
   t,
 }: HighlightPublicationVisibilityProps): React.ReactElement {
   if (!canChange || !canChangeHighlightVisibility(publication)) {
+    const visibility = t(highlightEnumKey(HighlightEnumSection.VISIBILITY, publication.visibility));
     return (
       <p className="text-muted-foreground text-xs">
         {publication.isAutomatic
-          ? t('highlights.publication.automaticPrivate')
-          : t(highlightEnumKey(HighlightEnumSection.VISIBILITY, publication.visibility))}
+          ? t('highlights.publication.automaticVisibility', { visibility })
+          : visibility}
       </p>
     );
   }

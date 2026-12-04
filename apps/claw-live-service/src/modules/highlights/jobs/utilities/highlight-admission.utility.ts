@@ -1,5 +1,6 @@
 import { HighlightErrorCode, type HighlightPlanPolicy } from '@claw/shared-types';
 
+import type { HighlightCallerAccess } from '../../shared/types/highlight-access.types';
 import type {
   HighlightPlanUsage,
   HighlightUsageWindow,
@@ -30,4 +31,12 @@ export function highlightPlanLimitError(
   return usage.storedBytes >= BigInt(plan.maxStoredBytes)
     ? HighlightErrorCode.HIGHLIGHT_STORAGE_LIMIT
     : null;
+}
+
+/**
+ * A plan with no row is refused; the retired `enabled` flag can only refuse, and never an
+ * administrator. New work: create and the retry draft.
+ */
+export function highlightPlanAllowsCreate(caller: HighlightCallerAccess): boolean {
+  return caller.planSlug !== null && (caller.plan.enabled || caller.isAdmin);
 }

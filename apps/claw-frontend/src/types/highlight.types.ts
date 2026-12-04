@@ -12,6 +12,7 @@ import type {
   HighlightModelRef,
   HighlightProbeResponse,
   HighlightRenditionAspect,
+  HighlightUploadView,
   HighlightVisibility,
   HighlightYoutubeAccountView,
   HighlightYoutubeAvailability,
@@ -26,6 +27,7 @@ import type {
   HighlightDeclarationAnswer,
   HighlightOauthCallbackState,
   HighlightPublishBlocker,
+  HighlightRetrySourceNote,
   HighlightSourceTab,
   HighlightWizardStep,
 } from '@/enums/highlight.enum';
@@ -54,6 +56,8 @@ export type HighlightWizardForm = {
   aspect: HighlightAspect;
   outputLanguage: Locale;
   userNote: string;
+  /** "Instructions for the AI" about titles, descriptions and tags. */
+  styleInstructions: string;
   publish: HighlightPublishForm;
 };
 
@@ -194,6 +198,8 @@ export type UseHighlightSourceStepResult = {
   uploadInstead: () => void;
   /** Puts one of the user's own YouTube videos in the link field and checks it (ADR-260). */
   pickVideo: (watchUrl: string) => void;
+  /** Opens the file tab on the upload a failed job kept (Retry). */
+  adoptUpload: (view: HighlightUploadView) => void;
 };
 
 export type UseHighlightModelEligibilityResult = {
@@ -212,7 +218,10 @@ export type UseHighlightModelStepResult = {
   setQuery: (query: string) => void;
   rows: ParallelModelRow[];
   itemContent: (index: number, row: ParallelModelRow) => ReactNode;
-  selected: Array<HighlightModelRef & { label: string; seesImages: boolean }>;
+  /** `isUnavailable`: the pick can no longer judge for this user and must be replaced. */
+  selected: Array<
+    HighlightModelRef & { label: string; seesImages: boolean; isUnavailable: boolean }
+  >;
   visionCount: number;
   /** The "Sees images" filter of the list. */
   seeingOnly: boolean;
@@ -257,7 +266,41 @@ export type UseHighlightNewPageResult = {
   youtube: UseYoutubeAccountsResult;
   estimate: UseHighlightEstimateResult;
   start: UseHighlightStartResult;
+  retry: UseHighlightRetryResult;
   access: FeatureAccessView;
+};
+
+/** `/highlights/new?retry=<jobId>`: the wizard filled in from an unsuccessful job. */
+export type UseHighlightRetryResult = {
+  isRetry: boolean;
+  isError: boolean;
+  isPrefilled: boolean;
+  sourceNote: HighlightRetrySourceNote | null;
+  reload: () => void;
+};
+
+export type HighlightRetryApplied = {
+  isApplied: boolean;
+  sourceNote: HighlightRetrySourceNote | null;
+};
+
+export type HighlightRetryStepInput = {
+  form: HighlightWizardForm;
+  limits: HighlightLimitsView;
+  models: UseHighlightModelStepResult;
+};
+
+export type HighlightRetryInput = {
+  /** False until the user may start new work and the config is read. */
+  enabled: boolean;
+  config: HighlightConfigResponse | null;
+  locale: string;
+  form: HighlightWizardForm;
+  patch: HighlightFormPatch;
+  source: UseHighlightSourceStepResult;
+  models: UseHighlightModelStepResult;
+  stepIndex: number;
+  goTo: (step: HighlightWizardStep) => void;
 };
 
 export type HighlightStreamState = {

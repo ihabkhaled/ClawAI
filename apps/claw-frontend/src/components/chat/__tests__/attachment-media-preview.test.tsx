@@ -50,10 +50,43 @@ describe('AttachmentMediaPreview', () => {
     });
 
     render(
-      <AttachmentMediaPreview fileId="f1" filename="clip.mp4" kind={AttachmentPreviewKind.Video} />,
+      <AttachmentMediaPreview
+        fileId="f1"
+        filename="video-note-2026-09-22T10-31-05-123.webm"
+        kind={AttachmentPreviewKind.Video}
+      />,
     );
 
     expect(screen.getByText('chat.attachment.videoNote')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['a link download', 'youtube-video-1a2b3c4d.mp4', null],
+    [
+      'a link download with its thumbnail',
+      'youtube-video-1a2b3c4d.mp4',
+      'data:image/jpeg;base64,x',
+    ],
+    ['an uploaded video', 'holiday.mp4', null],
+  ])('labels %s as a video, never as a video note', (_what, filename, posterSrc) => {
+    mockUseAttachmentMediaPreview.mockReturnValue({
+      t,
+      blobUrl: null,
+      isLoading: false,
+      error: null,
+      hasStarted: false,
+      posterSrc,
+      durationLabel: null,
+      posterAlt: '',
+      play: vi.fn(),
+    });
+
+    render(
+      <AttachmentMediaPreview fileId="f1" filename={filename} kind={AttachmentPreviewKind.Video} />,
+    );
+
+    expect(screen.getByText('chat.attachment.video')).toBeInTheDocument();
+    expect(screen.queryByText('chat.attachment.videoNote')).not.toBeInTheDocument();
   });
 
   it('renders a working inline <audio> player once the blob has loaded', () => {

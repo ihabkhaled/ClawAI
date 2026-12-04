@@ -50,8 +50,8 @@ follow-ups were decided by the owner on 2026-12-03:
   three declarations, the caller's own ACTIVE channel, policy switches) is unchanged, and non-YouTube sources are asked
   exactly as before. When the job finishes, `HighlightPublicationAutoService.enqueue` runs the ownership proof (ADR-258): on a
   definite no it uploads nothing and stores the reason on the job; a lookup that cannot be made throws, so the finished
-  delivery tries again (as before). Auto-upload stays always PRIVATE, at most 5 clips per job, only clips that passed every
-  check.
+  delivery tries again (as before). At most 5 clips per job, only clips that passed every check; the visibility is the one the
+  user chose for the job ([ADR-270](adr-270-highlight-retry-style-request-visibility-and-kept-upload.md)).
 - **A stored note, no new text.** Additive nullable column `highlight_jobs.auto_upload_note` (migration `20261203110000`, no
   backfill, API role writes only) holds the error code (`HIGHLIGHT_YOUTUBE_SOURCE_NOT_OWNED`, or `..._SOURCE_FORBIDDEN` for
   the host-only edge). `HighlightJobDetail.autoUploadNote` (optional) carries it only when it is a known error code, and the

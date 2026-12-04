@@ -33,6 +33,12 @@ export enum HighlightUploadPhase {
   FAILED = 'FAILED',
 }
 
+/** What the wizard says about the video of a retried upload job (`highlights.retry.*`). */
+export enum HighlightRetrySourceNote {
+  KEPT_UPLOAD = 'keptUpload',
+  FILE_GONE = 'fileGone',
+}
+
 export enum HighlightWizardStep {
   SOURCE = 'SOURCE',
   MODELS = 'MODELS',

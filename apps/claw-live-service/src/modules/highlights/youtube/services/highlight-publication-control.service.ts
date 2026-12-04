@@ -10,7 +10,6 @@ import { HighlightPublicationStatus } from '../../../../generated/prisma';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { HighlightPublicationRow } from '../../shared/types/highlight-publication-row.types';
 import { toHighlightPublicationView } from '../../shared/utilities/highlight-publication-view.utility';
-import { isHighlightAutomaticUpload } from '../../shared/utilities/highlight-automatic-upload.utility';
 import {
   HIGHLIGHT_PENDING_PUBLICATION_STATUSES,
   HIGHLIGHT_RETRYABLE_STATUSES,
@@ -96,8 +95,7 @@ export class HighlightPublicationControlService {
   }
 
   /**
-   * Only before the upload starts (our scopes cannot change a video afterwards), and never for an
-   * automatic upload, which stays private.
+   * Only before the upload starts (our scopes cannot change a video afterwards).
    */
   async changeVisibility(
     userId: string,
@@ -108,7 +106,6 @@ export class HighlightPublicationControlService {
     await this.access.requireNewWork(userId);
     await this.gate.requirePublishing();
     if (
-      isHighlightAutomaticUpload(row) ||
       !HIGHLIGHT_WAITING_PUBLICATION_STATUSES.includes(row.status) ||
       row.uploadSessionCipher !== null ||
       row.videoId !== null

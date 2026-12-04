@@ -22,6 +22,7 @@ export function HighlightModelsStep({
     return null;
   }
   const total = models.groups.reduce((sum, group) => sum + group.models.length, 0);
+  const gone = models.selected.filter((pick) => pick.isUnavailable);
   // Below an administrator's own minimum the hint above already says what is required.
   const showsFramesNotice =
     models.selected.length > 0 &&
@@ -50,7 +51,7 @@ export function HighlightModelsStep({
         {models.selected.map((pick) => (
           <li key={`${pick.provider}:${pick.model}`}>
             <Button
-              variant="secondary"
+              variant={pick.isUnavailable ? 'destructive' : 'secondary'}
               size="sm"
               className="touch:min-h-11 h-auto max-w-full gap-1 py-1"
               onClick={() => models.remove(pick.provider, pick.model)}
@@ -58,17 +59,26 @@ export function HighlightModelsStep({
               aria-label={[
                 t('highlights.wizard.modelsRemove', { model: pick.label }),
                 ...(pick.seesImages ? [t(MODEL_SEES_IMAGES_LABEL_KEY)] : []),
+                ...(pick.isUnavailable ? [t('highlights.retry.modelUnavailable')] : []),
               ].join(', ')}
             >
               <span className="flex min-w-0 flex-col items-start">
                 <bdi className="max-w-full truncate">{pick.label}</bdi>
                 {pick.seesImages ? <ModelSeesImagesLabel /> : null}
+                {pick.isUnavailable ? (
+                  <span className="text-xs">{t('highlights.retry.modelUnavailable')}</span>
+                ) : null}
               </span>
               <X className="h-3 w-3 shrink-0" aria-hidden="true" />
             </Button>
           </li>
         ))}
       </ol>
+      {gone.length === 0 ? null : (
+        <p role="alert" className="text-destructive text-sm">
+          {t('highlights.retry.modelsGone', { models: gone.map((pick) => pick.label).join(', ') })}
+        </p>
+      )}
       {models.selected.length < limits.minModels ? (
         <p className="text-muted-foreground text-xs">
           {t('highlights.wizard.invalidModels', { min: limits.minModels })}
