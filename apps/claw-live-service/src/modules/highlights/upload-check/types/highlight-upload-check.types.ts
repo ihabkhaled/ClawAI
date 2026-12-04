@@ -58,7 +58,8 @@ export type HighlightClamdEndpoint = {
   port: number;
   connectTimeoutMs?: number;
   idleTimeoutMs?: number;
-  scanTimeoutMs?: number;
+  sendTimeoutMs?: number;
+  verdictTimeoutMs?: number;
 };
 
 /** What clamd said about itself, as the worker writes it. */

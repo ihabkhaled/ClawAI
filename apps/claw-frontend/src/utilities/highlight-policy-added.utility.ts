@@ -17,6 +17,7 @@ import type {
   HighlightPolicyRow,
 } from '@/types/highlight-admin.types';
 import {
+  formatHighlightPolicyBound,
   formatHighlightPolicyValue,
   parseHighlightPolicyValue,
 } from '@/utilities/highlight-admin.utility';
@@ -94,8 +95,8 @@ export function highlightAddedProblems(
       found.set(field.key, {
         messageKey: 'highlights.admin.outOfRange',
         params: {
-          min: formatHighlightPolicyValue(range.min, field.kind),
-          max: formatHighlightPolicyValue(range.max, field.kind),
+          min: formatHighlightPolicyBound(range.min, field.kind, Math.ceil),
+          max: formatHighlightPolicyBound(range.max, field.kind, Math.floor),
         },
       });
     }

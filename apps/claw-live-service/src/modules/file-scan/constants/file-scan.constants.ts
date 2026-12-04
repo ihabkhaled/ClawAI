@@ -23,7 +23,7 @@ export const FILE_SCAN_STREAM_MAX_BYTES = 1_600_000_000;
 export const FILE_SCAN_STREAM_SIZE_HEADER = 'x-scan-size';
 export const FILE_SCAN_STREAM_CLASS_HEADER = 'x-scan-media-class';
 export const FILE_SCAN_STREAM_CONTENT_TYPE = 'application/octet-stream';
-/** The whole exchange, and the longest the connection may sit without a byte moving either way. */
+/** The whole exchange; and, while the file is being sent only, the longest the connection may sit with no byte moving. */
 export const FILE_SCAN_STREAM_DEADLINE_MS = 10 * 60_000;
 export const FILE_SCAN_STREAM_IDLE_MS = 60_000;
 /** Only the start of an answer is read (a verdict is a few bytes). */

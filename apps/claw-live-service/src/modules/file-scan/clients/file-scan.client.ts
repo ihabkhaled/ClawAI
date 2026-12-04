@@ -83,7 +83,8 @@ export class FileScanClient {
    * Only `200 { clean: true }` is CLEAN. 422, 413 and 400 are refusals (a stream cannot be replayed and a 400 is a
    * bug of ours: never retried); 503 (`SCAN_BUSY`, `ANTIVIRUS_UNAVAILABLE`) and everything else, a socket that breaks
    * while the file is being sent after an early answer included, is NO verdict. The answer that arrived first wins:
-   * an early 503 followed by a reset is a 503. One try, a 10 minute deadline and 60 s idle; no replay on our side.
+   * an early 503 followed by a reset is a 503. One try, a 10 minute deadline and 60 s idle while sending (never while
+   * the verdict is awaited); no replay on our side.
    */
   async streamScan(path: string, mediaClass: FileScanMediaClass): Promise<FileScanVerdict> {
     const app = AppConfig.get();
@@ -173,6 +174,11 @@ export class FileScanClient {
       });
       source.on('error', () => {
         finish(this.noVerdict('file unreadable'));
+      });
+      // Every byte is handed over: file-service says nothing while the scanner works, so silence is no fault any
+      // more. The idle limit goes off; the deadline above still bounds the wait for the verdict.
+      request.on('finish', () => {
+        request.setTimeout(0);
       });
       source.pipe(request);
     });

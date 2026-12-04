@@ -909,16 +909,17 @@ and the next section.
   `check_generation` is the fence every write names, a due `check_retry_at`) and `HighlightUploadCheckService.run` does, in
   order: size and cap; magic bytes (`highlightUploadSniff`: `ftyp` at byte 4 or the EBML magic, the name, extension and
   content type are never read); the scan (`HighlightClamdClient`, a plain TCP INSTREAM client to `highlight-clamav:3310`,
-  frames of 256 KiB, connect 5 s, idle 60 s, whole scan 10 min, only `stream: OK` and `stream: <name> FOUND` are verdicts, the
+  frames of 256 KiB, connect 5 s; while sending, idle 60 s and 10 min in all; after the last byte a verdict wait of
+  2 min + size / 2 MiB/s, because clamd is silent while it scans (ADR-272 amendment), only `stream: OK` and `stream: <name> FOUND` are verdicts, the
   sha256 is taken in the same pass); then `MediaToolPort.probeFile` (ffprobe through the bounded runner: whitelists `file`
   and `mov,matroska,webm,mpegts,flv,wav` in argv, 60 s, 256 KB, no decode), container `mov/mp4` or `matroska/webm` only, a
   video stream, claimed length x 500 bytes <= size, then `highlightSourceFileError` (plan length, policy height, pixel and
   frame-rate bomb limits). **Outcomes:** READY (`scanned_at`, `sha256`, `duration_ms`, size), REJECTED with a code
   (`HIGHLIGHT_UPLOAD_INFECTED` for an infection: only `infected=true` is logged, never the signature), or RETRY when the
   scanner gave no verdict (down, loading, silent, garbage, a smaller limit): the row is released with `check_retry_at`
-  15, 45 and 120 s ahead, at most 4 tries and 20 minutes from `check_queued_at`, then REJECTED
+  15, 45 and 120 s ahead, at most 4 tries and 40 minutes (plus 20 per extra scan window) from `check_queued_at`, then REJECTED
   `HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE`; a row claimed a fifth time (a worker that keeps dying) is refused the same way; the
-  API's sweeper refuses a check queued for 40 minutes. The worker's volume is read-only, so **the API deletes the file of
+  API's sweeper refuses a check queued for 60 minutes only when no worker holds a check (and any check after 24 hours). The worker's volume is read-only, so **the API deletes the file of
   a refused upload** (at the first `GET :id` and in the sweeper). The development switch `HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP`
   is read by `highlightUploadScanMaySkip` only with the flag, a non-production `NODE_ENV` and `LIVE_ROLE=all`.
   Real ffprobe results on generated files (mp4, silent mp4, webm, mkv accepted; text, random bytes, an HLS playlist
@@ -1045,7 +1046,7 @@ a segment above 15,000,000 bytes is refused as `TOO_LARGE`, never skipped. **A r
 (`FileScanClient.streamScan`, file-service `POST /api/v1/internal/files/scan-stream`, ADR-262 addendum; `LiveMediaGuardService.assertMediaFile`
 sniffs first, then picks the route by size with `liveScanRouteOf`: JSON up to 15,000,000, STREAM up to 1,600,000,000, else `TOO_LARGE`).
 It is sent with `node:http` from a file stream (a fetch with a stream body would be chunked, which file-service refuses), `Content-Length`
-and `x-scan-size` from `lstat`, `x-scan-media-class`, a 10-minute deadline and 60 s idle, no name; only `200 { clean: true }` passes; 422,
+and `x-scan-size` from `lstat`, `x-scan-media-class`, a 10-minute deadline and 60 s idle while sending only (file-service is silent while it scans), no name; only `200 { clean: true }` passes; 422,
 413 and 400 are refusals; 503 (`SCAN_BUSY`, `ANTIVIRUS_UNAVAILABLE`), a reset while sending and everything else are no verdict. One stream scan in
 flight per process (`FILE_SCAN_STREAM_MAX_CONCURRENT`, a second is no verdict at once), the recording is sent again after 15 s
 (`FILE_SCAN_STREAM_RETRY_MS`), and the 10-minute unavailable ceiling applies. Specs: `file-scan-stream.client.spec.ts` (a fake file-service on a real

@@ -207,6 +207,17 @@ export class FakeUploadRepository {
     );
   }
 
+  hasLiveCheck(now: Date): Promise<boolean> {
+    return Promise.resolve(
+      [...this.rows.values()].some(
+        (row) =>
+          row.status === HighlightUploadStatus.VALIDATING &&
+          row.checkLeaseExpiresAt !== null &&
+          row.checkLeaseExpiresAt > now,
+      ),
+    );
+  }
+
   recentlyRefused(since: Date, take: number): Promise<HighlightUpload[]> {
     return Promise.resolve(
       [...this.rows.values()]

@@ -263,6 +263,11 @@ true }` the only pass, 422 a refusal, **503 and every other answer (an older fil
     (priced plans keep the other half) until the uploads expire. The check of item 16 (`diskBudgetBytes` for priced
     creates) is still read without a lock.
 
+## Amendment 2026-12-05: timeouts
+
+The 60 s idle timeout and 10 minute whole-scan deadline of decision 6, and the times of decision 7, are replaced: see
+[ADR-272](adr-272-highlight-big-uploads-are-scanned-in-windows-and-more-limits-are-settings.md), amendment 2026-12-05. The idle timeout now applies only while bytes are sent.
+
 ## Secure upload review (what was a gap, what was already right)
 
 Already right and now tested: random on-disk names (the folder is the row's id, the file is `upload.part` then

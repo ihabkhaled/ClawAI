@@ -25,6 +25,7 @@ import {
   HIGHLIGHT_UPLOAD_SWEEP_BATCH,
   HIGHLIGHT_UPLOAD_SWEEP_INTERVAL_MS,
   HIGHLIGHT_UPLOAD_UNTOUCHED_ABANDON_MS,
+  HIGHLIGHT_UPLOAD_VALIDATING_MAX_MS,
   HIGHLIGHT_UPLOAD_VALIDATING_STUCK_MS,
 } from '../constants/highlight-upload.constants';
 import { HighlightUploadRepository } from '../repositories/highlight-upload.repository';
@@ -37,7 +38,7 @@ import { HighlightUploadKeepService } from './highlight-upload-keep.service';
  *  - an upload that never received a chunk is dropped after 10 minutes;
  *  - an upload nobody touched for an hour, and a checked file no job took in an hour, is dropped;
  *  - an upload still receiving a day after it began is dropped;
- *  - a check no worker finished (none alive, or a scanner that never answered) is refused;
+ *  - a check no worker finished (none alive, or one a day old) is refused;
  *  - the file of a refused upload (an infected one included) is deleted: the worker's volume is read-only, so
  *    this is the only place a refused file is removed;
  *  - the file of an upload whose job succeeded or is being deleted is removed (the job's own copy
@@ -139,10 +140,14 @@ export class HighlightUploadSweeperService implements OnModuleInit, OnModuleDest
   private async refuseStuckChecks(now: Date): Promise<number> {
     const cutoff = new Date(now.getTime() - HIGHLIGHT_UPLOAD_VALIDATING_STUCK_MS);
     const stale = await this.repository.staleChecks(cutoff, HIGHLIGHT_UPLOAD_SWEEP_BATCH);
-    // A big file is scanned in windows and gets that much longer (ADR-272).
+    // While a worker holds a check it is alive: that upload and the ones queued behind it are not stuck, however
+    // slow the scanner is (each scan has its own bounded wait). A big file also gets longer (ADR-272).
+    const working = stale.length > 0 && (await this.repository.hasLiveCheck(now));
     const rows = stale.filter((row) => {
-      const queuedAt = row.checkQueuedAt ?? row.updatedAt;
-      return queuedAt.getTime() < cutoff.getTime() - highlightScanExtraMs(row.sizeBytes);
+      const queuedAt = (row.checkQueuedAt ?? row.updatedAt).getTime();
+      const isTooOld = queuedAt < now.getTime() - HIGHLIGHT_UPLOAD_VALIDATING_MAX_MS;
+      const isStuck = !working && queuedAt < cutoff.getTime() - highlightScanExtraMs(row.sizeBytes);
+      return isTooOld || isStuck;
     });
     for (const row of rows) {
       await this.end(row, HighlightUploadStatus.REJECTED, {

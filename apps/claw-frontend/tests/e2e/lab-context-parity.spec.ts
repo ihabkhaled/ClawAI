@@ -74,11 +74,17 @@ async function login(page: Page): Promise<void> {
 
 /** The language is saved on the account, so a case sets it through the menu and puts it back. */
 async function useLanguage(page: Page, locale: 'en' | 'ar'): Promise<void> {
-  await page
-    .getByRole('button', { name: /^(English|العربية),/ })
-    .first()
-    .click();
+  // The button reads "EN English, ..."; on a narrow bar it sits inside the overflow panel.
+  const switcher = page.getByRole('button', { name: /^(EN English|AR العربية),/ });
+  const overflow = page.getByTestId('topbar-overflow-trigger').filter({ visible: true });
+  await expect(switcher.or(overflow).first()).toBeVisible({ timeout: 30_000 });
+  if (await overflow.isVisible()) {
+    await overflow.click();
+  }
+  await switcher.first().click();
   await page.getByRole('menuitem', { name: LANGUAGE_LABEL[locale] }).click();
+  // Closes the overflow panel when it was opened; harmless otherwise.
+  await page.keyboard.press('Escape');
   await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
 }
 

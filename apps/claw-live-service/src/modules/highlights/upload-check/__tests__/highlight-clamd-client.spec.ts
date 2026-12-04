@@ -18,6 +18,7 @@ import {
   fakeVirusMarker,
   startFakeClamd,
 } from './support/fake-clamd';
+import { highlightClamdVerdictWaitMs } from '../utilities/highlight-clamd-wait.utility';
 
 let directory: string;
 let server: FakeClamd | undefined;
@@ -41,7 +42,7 @@ async function fileOf(content: Buffer): Promise<string> {
 
 async function client(
   mode: FakeClamdMode,
-  timeouts: { idleTimeoutMs?: number; scanTimeoutMs?: number } = {},
+  timeouts: { idleTimeoutMs?: number; sendTimeoutMs?: number; verdictTimeoutMs?: number } = {},
 ): Promise<HighlightClamdClient> {
   server = await startFakeClamd(mode);
   return new HighlightClamdClient({ host: '127.0.0.1', port: server.port, ...timeouts });
@@ -108,8 +109,8 @@ describe('a scanner that gives no verdict (all of these fail closed)', () => {
     );
   });
 
-  it('a scanner that never answers is a TIMEOUT after the idle timeout, not a hang', async () => {
-    const scanner = await client(FakeClamdMode.SILENT, { idleTimeoutMs: 150 });
+  it('a scanner that never answers is a TIMEOUT after the verdict wait, not a hang', async () => {
+    const scanner = await client(FakeClamdMode.SILENT, { verdictTimeoutMs: 150 });
     const content = Buffer.alloc(2000, 'x');
     const started = Date.now();
     expect(await failureOf(scanner.scanFile(await fileOf(content), 2000n, 2000n, signal()))).toBe(
@@ -118,13 +119,51 @@ describe('a scanner that gives no verdict (all of these fail closed)', () => {
     expect(Date.now() - started).toBeLessThan(5000);
   });
 
-  it('a whole-scan deadline stops a scanner that keeps the socket busy', async () => {
-    const scanner = await client(FakeClamdMode.SILENT, {
-      scanTimeoutMs: 120,
-      idleTimeoutMs: 60_000,
+  it('waits for the verdict past the idle timeout: clamd is silent while it scans', async () => {
+    const scanner = await client(FakeClamdMode.DELAYED, {
+      idleTimeoutMs: 100,
+      sendTimeoutMs: 200,
     });
+    server!.delayMs = 600;
+    const content = Buffer.alloc(2000, 'x');
+    const verdict = await scanner.scanFile(await fileOf(content), 2000n, 2000n, signal());
+    expect(verdict.kind).toBe('CLEAN');
+  });
+
+  it('a verdict later than the verdict wait is a TIMEOUT, never a pass', async () => {
+    const scanner = await client(FakeClamdMode.DELAYED, { verdictTimeoutMs: 100 });
+    server!.delayMs = 600;
     const content = Buffer.alloc(2000, 'x');
     expect(await failureOf(scanner.scanFile(await fileOf(content), 2000n, 2000n, signal()))).toBe(
+      HighlightClamdFailure.TIMEOUT,
+    );
+  });
+
+  it('keeps the idle timeout while the bytes are being sent', async () => {
+    const scanner = await client(FakeClamdMode.STALL, {
+      idleTimeoutMs: 200,
+      sendTimeoutMs: 20_000,
+      verdictTimeoutMs: 20_000,
+    });
+    const size = 64 * 1024 * 1024;
+    const path = await fileOf(Buffer.alloc(0));
+    await truncate(path, size);
+    const started = Date.now();
+    expect(await failureOf(scanner.scanFile(path, BigInt(size), BigInt(size), signal()))).toBe(
+      HighlightClamdFailure.TIMEOUT,
+    );
+    expect(Date.now() - started).toBeLessThan(10_000);
+  });
+
+  it('bounds the sending phase as a whole', async () => {
+    const scanner = await client(FakeClamdMode.STALL, {
+      sendTimeoutMs: 150,
+      idleTimeoutMs: 60_000,
+    });
+    const size = 64 * 1024 * 1024;
+    const path = await fileOf(Buffer.alloc(0));
+    await truncate(path, size);
+    expect(await failureOf(scanner.scanFile(path, BigInt(size), BigInt(size), signal()))).toBe(
       HighlightClamdFailure.TIMEOUT,
     );
   });
@@ -257,5 +296,18 @@ describe('the reply parser', () => {
     ['stream: OK\nstream: x FOUND', HighlightClamdReply.NO_VERDICT],
   ])('reads %j as %s', (raw, expected) => {
     expect(parseHighlightClamdReply(raw)).toBe(expected);
+  });
+});
+
+describe('how long the verdict is waited for', () => {
+  const MIB = 1024n * 1024n;
+
+  it('grows with the bytes sent, from a base that is far above the idle timeout', () => {
+    expect(highlightClamdVerdictWaitMs(0n)).toBe(120_000);
+    expect(highlightClamdVerdictWaitMs(1536n * MIB)).toBe(120_000 + 768_000);
+  });
+
+  it('is always bounded: the largest stream waits under 20 minutes', () => {
+    expect(highlightClamdVerdictWaitMs(2_147_483_645n)).toBeLessThan(20 * 60_000);
   });
 });

@@ -173,10 +173,17 @@ Decision and numbers: [ADR-259](../13-adr/adr-259-highlight-upload-is-checked-in
 What the user sees: the upload shows "Checking the file for safety" while the row is `VALIDATING`. A clean file becomes
 READY. An infected file is refused (`HIGHLIGHT_UPLOAD_INFECTED`, "blocked because it did not pass the safety scan"), the file
 is deleted by the API and the signature is never shown or logged. **A scanner that cannot answer never lets a file through:**
-the check is retried 15 s, 45 s and 120 s later (4 tries, 20 minutes at most), then refused with
+the check is retried 15 s, 45 s and 120 s later (4 tries, within 40 minutes plus 20 per extra window), then refused with
 `HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE` ("we could not scan the file right now"). The largest upload is
 `min(maxUploadBytes ?? 4 GiB, maxSourceBytes, 20 GiB)`: a file above ClamAV's 2,147,483,645-byte stream limit is scanned in
-overlapping 1.5 GiB windows (ADR-272), each up to ten minutes, and any window that is not clean refuses the file.
+overlapping 1.5 GiB windows (ADR-272), and any window that is not clean refuses the file.
+
+**Timing (ADR-272 amendment, 2026-12-05).** clamd says nothing while it scans (about 14 MiB/s on a developer host). The
+60 s idle timeout applies only while bytes are sent; the verdict is then waited for `2 min + size / 2 MiB/s` (14.8 min
+for a window). `MaxScanTime` in `clamd.conf` (25 min) must stay above that wait: a scan clamd cuts is a refusal of the
+file (`HIGHLIGHT_SOURCE_SCAN_LIMIT`), not a retry. Changing `clamd.conf` needs the scanner recreated (the deployer does
+it when `infra/clamav` is in the release). **Deploy the new `clamd.conf` with the new worker**: the new worker waits
+longer than the old 10 min `MaxScanTime`.
 
 The worker logs one line when a check ends, with the upload id only (no file name, no signature):
 `upload check <id>: passed` or `upload check <id>: refused (<HIGHLIGHT_ code>)`. A retry logs nothing there.
@@ -419,7 +426,7 @@ for a file over a limit WITHOUT scanning it (measured). ClamAV detects the EICAR
 | every upload ends "we could not scan the file" | the scanner is down, unhealthy or still loading its signatures                     | `docker ps`, `docker logs claw-highlight-clamav`; `docker restart` it; wait for healthy                                           |
 | the worker log says `no verdict (UNREACHABLE)` | the scanner is not on `claw-highlight-scan`, or is restarting                      | `docker inspect` its networks; compose recreates it with the right ones                                                           |
 | `no verdict (PROTOCOL)`                        | clamd answered an error (a limit smaller than the file, a bad signature database)  | `docker logs claw-highlight-clamav`; compare `clamd.conf` limits with `HIGHLIGHT_CLAMD_MAX_STREAM_BYTES`                          |
-| `no verdict (TIMEOUT)`                         | a very slow disk or CPU starvation (a 2 GiB file may take minutes)                 | `docker stats`; the whole-scan limit is 10 minutes, then it is retried                                                            |
+| `no verdict (TIMEOUT)`                         | a very slow disk or CPU starvation, or a scanner below 2 MiB/s                     | `docker stats`; the verdict wait is 2 min + size / 2 MiB/s from the last byte, then it is retried                                 |
 | the scanner restarts again and again           | killed for memory (`OOMKilled true`), or a config line it refuses (a CR in a file) | `docker inspect --format '{{.State.OOMKilled}}'`; the log names the option; keep the files LF                                     |
 | signatures are old                             | freshclam cannot reach `database.clamav.net` (its uplink network, DNS, a firewall) | `docker logs claw-highlight-clamav \| grep -i fresh`; the uplink network has the internet route                                   |
 | `daily.c*` older than a day                    | the same; the status page reads Degraded after 2 days                              | `docker exec claw-highlight-clamav find /var/lib/clamav -maxdepth 1 -name 'daily.c*' -mtime -1 -print`: prints nothing when stale |
@@ -480,7 +487,7 @@ sniffs, scans and probes that copy, because the API container can rewrite the or
   concurrent big job, about 2.4 x S of `diskBudgetBytes` and, per open upload, S more on the API volume; keep
   `minFreeDiskBytes` free (creating an upload above 2 GiB needs 2 x S + `minFreeDiskBytes` free).** A volume without room makes the check "no verdict": retried, then "we could not scan the file right now".
 - **Leftovers:** the copy is removed when the check ends, whatever the outcome. After a crash, files of that folder older
-  than 3 hours are removed when the worker starts. Never delete a fresh one by hand while a check runs.
+  than 6 hours are removed when the worker starts and by its periodic look. Never delete a fresh one by hand while a check runs.
 - **Trigger:** `highlight_worker_upload_guard` is rewritten by the API at boot (worker-role provisioning), not by a
   migration, so the API (new image) must start before the worker relies on it. A worker verdict now needs an unexpired lease on
   the row, a lowercase 64-hex sha256, a length within the row's queued limit, a picture size, and a scan time within 60 s of
@@ -498,7 +505,7 @@ sniffs, scans and probes that copy, because the API container can rewrite the or
   QuickTime with or without `ftyp`); one that is still refused with `magic_bytes` has an `ftyp` brand or a header
   file-service does not know (ADR-262 addendum).
 - **Leftover copies:** a new claim removes the earlier claims' copies of the same upload; the loop purges copies older than
-  3 hours every 10 minutes.
+  6 hours every 10 minutes.
 - **Shared upload space (ADR-259 decisions 20 to 23):** a Free account holds one largest file, and Free creates are
   refused (`HIGHLIGHT_DISK_UNAVAILABLE`) once all open uploads would pass half of `diskBudgetBytes` (policy
   `freeUploadSharePercent`, per account `freeMaxOpenUploadBytesPerUser`; both via `PUT /api/v1/highlights/admin/policy`).

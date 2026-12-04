@@ -15,6 +15,7 @@ import {
   applyHighlightEligibility,
   chunkHighlightModelRefs,
 } from '@/utilities/highlight-eligibility.utility';
+import { highlightAddedProblems } from '@/utilities/highlight-policy-added.utility';
 import { highlightPolicyProblems } from '@/utilities/highlight-policy-bounds.utility';
 
 const groups: GroupedModels[] = [
@@ -266,5 +267,26 @@ describe("the policy editor enforces the server's bounds", () => {
 
   it('checks nothing when the server sent no bounds', () => {
     expect(highlightPolicyProblems({ ...VALID, maxClipMs: 1 }, undefined).size).toBe(0);
+  });
+});
+
+describe('the optional byte settings name their range in whole units the field takes', () => {
+  it('never shows a one-byte floor as a fraction of a GiB or a MiB', () => {
+    const bounds = {
+      added: {
+        maxUploadBytes: { min: 1, max: 21_474_836_480 },
+        maxOpenUploadBytesPerUser: { min: 1, max: 21_474_836_480 },
+      },
+    } as unknown as HighlightPolicyBounds;
+    const found = highlightAddedProblems(
+      {
+        ...VALID,
+        maxUploadBytes: 26_843_545_600,
+        maxOpenUploadBytesPerUser: 0,
+      } as HighlightPolicyConfig,
+      bounds,
+    );
+    expect(found.get('maxUploadBytes')?.params).toEqual({ min: '1', max: '20' });
+    expect(found.get('maxOpenUploadBytesPerUser')?.params).toEqual({ min: '1', max: '20480' });
   });
 });

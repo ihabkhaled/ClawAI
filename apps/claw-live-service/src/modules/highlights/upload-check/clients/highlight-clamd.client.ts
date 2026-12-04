@@ -16,7 +16,7 @@ import {
   HIGHLIGHT_CLAMD_INSTREAM_COMMAND,
   HIGHLIGHT_CLAMD_PORT,
   HIGHLIGHT_CLAMD_REPLY_MAX_BYTES,
-  HIGHLIGHT_CLAMD_SCAN_TIMEOUT_MS,
+  HIGHLIGHT_CLAMD_SEND_TIMEOUT_MS,
   HIGHLIGHT_CLAMD_VERSION_COMMAND,
   HIGHLIGHT_CLAMD_VERSION_TIMEOUT_MS,
   HIGHLIGHT_UPLOAD_NO_LINKS,
@@ -30,6 +30,7 @@ import type {
   HighlightClamdVerdict,
 } from '../types/highlight-upload-check.types';
 import { parseHighlightClamdReply } from '../utilities/highlight-clamd-reply.utility';
+import { highlightClamdVerdictWaitMs } from '../utilities/highlight-clamd-wait.utility';
 
 /**
  * A plain TCP client of clamd's INSTREAM protocol (ADR-259): one socket, one `zINSTREAM` command, the file as
@@ -41,7 +42,8 @@ import { parseHighlightClamdReply } from '../utilities/highlight-clamd-reply.uti
  *
  * The file is streamed once. The same pass computes its sha256, which is only kept with a clean verdict. A file
  * whose size is not the expected one, or above the cap, is refused before a byte is sent; a file that grows while
- * it is read stops the scan. Every wait is bounded (connect, idle, whole scan). A scanner that cannot be reached,
+ * it is read stops the scan. Every wait is bounded: connect; while sending, idle and the whole send; after the last
+ * byte, a verdict wait scaled to the size (clamd is silent while it scans). A scanner that cannot be reached,
  * does not answer in time or answers anything but the two known lines gives NO verdict: the caller treats that as
  * "unavailable" and never as clean.
  */
@@ -159,9 +161,9 @@ export class HighlightClamdClient {
     socket.setTimeout(this.endpoint.idleTimeoutMs ?? HIGHLIGHT_CLAMD_IDLE_TIMEOUT_MS, () =>
       stop(HighlightClamdFailure.TIMEOUT),
     );
-    const deadline = setTimeout(
+    let deadline = setTimeout(
       () => stop(HighlightClamdFailure.TIMEOUT),
-      this.endpoint.scanTimeoutMs ?? HIGHLIGHT_CLAMD_SCAN_TIMEOUT_MS,
+      this.endpoint.sendTimeoutMs ?? HIGHLIGHT_CLAMD_SEND_TIMEOUT_MS,
     );
     const onAbort = (): void => {
       socket.destroy();
@@ -189,6 +191,14 @@ export class HighlightClamdClient {
       }
       if (sent !== wanted) throw new HighlightClamdError(HighlightClamdFailure.FILE);
       await this.write(socket, HIGHLIGHT_CLAMD_END_OF_STREAM);
+      // Every byte is sent: clamd now scans and says nothing, so silence is not a fault. The idle timeout goes
+      // off and the verdict gets its own bounded wait; running out of it is no verdict, never a pass.
+      socket.setTimeout(0);
+      clearTimeout(deadline);
+      deadline = setTimeout(
+        () => stop(HighlightClamdFailure.TIMEOUT),
+        this.endpoint.verdictTimeoutMs ?? highlightClamdVerdictWaitMs(sent),
+      );
       const verdict = parseHighlightClamdReply(await reply);
       if (verdict === HighlightClamdReply.CLEAN) {
         return { kind: 'CLEAN', sha256: hash.digest('hex'), bytes: sent };

@@ -36,10 +36,12 @@ export const HIGHLIGHT_UPLOAD_POOL_FULL = 'POOL_FULL';
 /** A new upload may replace the caller's own unfinished one only after it has been idle this long. */
 export const HIGHLIGHT_UPLOAD_STALE_MS = 2 * 60_000;
 /**
- * A check still queued this long after `complete` is refused (no worker alive, or a scanner that never
- * answers). The worker's own window is 20 minutes (`HIGHLIGHT_UPLOAD_CHECK_BUDGET_MS`); this is the backstop.
+ * A check still queued this long after `complete` is refused when no worker holds any check (none alive). The
+ * worker's own retry window is 40 minutes (`HIGHLIGHT_UPLOAD_CHECK_BUDGET_MS`); this is the backstop.
  */
-export const HIGHLIGHT_UPLOAD_VALIDATING_STUCK_MS = 40 * 60_000;
+export const HIGHLIGHT_UPLOAD_VALIDATING_STUCK_MS = 60 * 60_000;
+/** The ceiling no live lease can lift: a check this old is refused, so no upload waits for ever. */
+export const HIGHLIGHT_UPLOAD_VALIDATING_MAX_MS = 24 * 60 * 60_000;
 /** Rows are kept this long after the file is gone, so the daily cap can count them. */
 export const HIGHLIGHT_UPLOAD_ROW_KEEP_MS = 3 * 24 * 60 * 60_000;
 /** A folder on the volume with no row is removed once it is this old. */

@@ -102,17 +102,38 @@ test('clamd takes few connections and drops a stalled one', () => {
   for (const name of ['ReadTimeout', 'CommandReadTimeout', 'SendBufTimeout', 'IdleTimeout']) {
     assert.ok(Number(directive(CLAMD, name)) > 0, `${name} is set`);
   }
-  // The scan time is at least the worker's own per-scan limit (milliseconds in clamd, in the worker's constants).
+});
+
+test('clamd never ends a scan before the worker stops waiting, and every budget covers that wait', () => {
   const check = raw(`${HIGHLIGHT}/upload-check/constants/highlight-upload-check.constants.ts`);
-  const factors = /HIGHLIGHT_CLAMD_SCAN_TIMEOUT_MS = ([0-9_ *]+);/u.exec(check)?.[1] ?? '';
-  const workerMs = factors
-    .split('*')
-    .map((part) => Number(part.replaceAll('_', '').trim()))
-    .reduce((product, factor) => product * factor, 1);
-  assert.ok(workerMs >= 60_000, 'the worker limit was read');
+  const windows = raw(`${HIGHLIGHT}/contracts/constants/highlight-scan-window.constants.ts`);
+  const upload = raw(`${HIGHLIGHT}/upload/constants/highlight-upload.constants.ts`);
+  const product = (text, name) => {
+    const found = new RegExp(`${name} = ([0-9_ *]+);`, 'u').exec(text);
+    assert.ok(found, `${name} is read`);
+    return found[1]
+      .split('*')
+      .map((part) => Number(part.replaceAll('_', '').trim()))
+      .reduce((total, factor) => total * factor, 1);
+  };
+  const base = product(check, 'HIGHLIGHT_CLAMD_VERDICT_BASE_WAIT_MS');
+  const rate = product(check, 'HIGHLIGHT_CLAMD_VERDICT_MIN_BYTES_PER_SECOND');
+  const waitMs = (bytes) => base + (bytes * 1000) / rate;
+  const largest = waitMs(Number(directive(CLAMD, 'StreamMaxLength')) - 2);
+  // A MaxScanTime hit is a "FOUND" (a refusal of the file): the worker must always give up first, with margin.
   assert.ok(
-    Number(directive(CLAMD, 'MaxScanTime')) >= workerMs,
-    'clamd never stops a scan before the worker would',
+    Number(directive(CLAMD, 'MaxScanTime')) >= largest + 5 * 60_000,
+    'MaxScanTime is at least five minutes above the longest verdict wait',
+  );
+  assert.ok(
+    product(windows, 'HIGHLIGHT_SCAN_WINDOW_ALLOWANCE_MS') > waitMs(1536 * 1024 * 1024),
+    'each extra window earns more than its verdict wait',
+  );
+  const budget = product(check, 'HIGHLIGHT_UPLOAD_CHECK_BUDGET_MS');
+  assert.ok(budget >= 2 * largest, 'the retry window holds a second try after a full wait');
+  assert.ok(
+    product(upload, 'HIGHLIGHT_UPLOAD_VALIDATING_STUCK_MS') > budget,
+    'the backstop is behind the retry window',
   );
 });
 

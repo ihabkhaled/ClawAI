@@ -11,10 +11,18 @@ export const HIGHLIGHT_CLAMD_PORT = 3310;
 export const HIGHLIGHT_CLAMD_FRAME_BYTES = 256 * 1024;
 /** Opening the socket. */
 export const HIGHLIGHT_CLAMD_CONNECT_TIMEOUT_MS = 5_000;
-/** Nothing sent or received for this long: the scanner is stuck. */
+/** While the bytes are being sent: nothing moved for this long, the scanner is stuck. Never applied afterwards. */
 export const HIGHLIGHT_CLAMD_IDLE_TIMEOUT_MS = 60_000;
-/** One whole scan, whatever the size (2 GiB in 10 minutes is about 3.5 MB a second; clamd's own limit is the same). */
-export const HIGHLIGHT_CLAMD_SCAN_TIMEOUT_MS = 10 * 60_000;
+/** Sending one stream, whole. */
+export const HIGHLIGHT_CLAMD_SEND_TIMEOUT_MS = 10 * 60_000;
+/**
+ * After the last byte clamd is silent until it has scanned, so the verdict has its own bounded wait, scaled to the
+ * stream: this base plus the size at this rate (`highlightClamdVerdictWaitMs`). Measured 13.7 MiB/s on a developer
+ * host (1.5 GiB, 112 s); the rate here is about seven times slower. The largest stream waits about 19 minutes.
+ * `MaxScanTime` in infra/clamav/clamd.conf stays above that (a tools test holds them together).
+ */
+export const HIGHLIGHT_CLAMD_VERDICT_BASE_WAIT_MS = 2 * 60_000;
+export const HIGHLIGHT_CLAMD_VERDICT_MIN_BYTES_PER_SECOND = 2 * 1024 * 1024;
 /** clamd's answer is one short line; a longer one is not clamd. */
 export const HIGHLIGHT_CLAMD_REPLY_MAX_BYTES = 1024;
 /** The zero-length frame that ends an INSTREAM. */
@@ -46,7 +54,7 @@ export const HIGHLIGHT_UPLOAD_CHECK_RENEW_MS = 20_000;
 export const HIGHLIGHT_UPLOAD_CHECK_MAX_ATTEMPTS = 4;
 export const HIGHLIGHT_UPLOAD_CHECK_RETRY_DELAYS_MS: readonly number[] = [15_000, 45_000, 120_000];
 /** From the queue to the refusal, whatever the attempts did. */
-export const HIGHLIGHT_UPLOAD_CHECK_BUDGET_MS = 20 * 60_000;
+export const HIGHLIGHT_UPLOAD_CHECK_BUDGET_MS = 40 * 60_000;
 
 /** The first bytes read for the signature check (an ISO-BMFF box header is 12 bytes, EBML 4). */
 export const HIGHLIGHT_UPLOAD_SNIFF_BYTES = 16;

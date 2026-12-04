@@ -37,9 +37,10 @@ The owner asked (2026-12-04) for four things in the Highlight settings page:
    than any content ClamAV matches across a boundary, and every window starts a clean parse. The worker also sniffs
    the file and probes it with ffprobe before and after. Windowing is the accepted residual risk for files above
    2 GiB, decided by the owner.
-5. **Time.** Each window may take up to the existing ten minutes. The check's retry budget, the lease sweeper's
-   stale-check allowance and the browser's wait all grow by one window of time per extra window, so a big file is
-   never refused only for being big. The copy-stale limit for the worker's private copy goes from 3 to 6 hours.
+5. **Time.** The check's retry budget, the sweeper's stale-check allowance and the browser's wait all grow by one
+   window of time (20 minutes) per extra window, so a big file is never refused only for being big. The copy-stale
+   limit for the worker's private copy goes from 3 to 6 hours. (First built with ten minutes per window and a 60 s
+   idle timeout over the whole scan; that failed in production, see the amendment of 2026-12-05.)
 
 ### The upload size
 
@@ -98,3 +99,42 @@ detection in any window refuses and stops, an error or timeout refuses or retrie
 range, the retry budget scales with the size, the switch refuses before any call or charge in every entry point, the
 admin view carries every new default and bound. **NOT RUN:** a real ClamAV scan of a window and of a file above 2 GiB
 (no scanner is available in this tree and no malware is ever used on production).
+
+## Amendment 2026-12-05: the wait for the verdict is not an idle wait
+
+**Defect shipped in v1.270.0.** clamd says nothing between the last byte of an INSTREAM and its reply. The client kept
+its 60 s idle socket timeout armed through that silence, so any stream that took clamd more than 60 s to scan was "no
+verdict". Measured on a developer host: 1.5 GiB takes 112 s (13.7 MiB/s). A 3.92 GiB upload was refused
+`HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE` after four tries; a 2.31 GiB one passed only on the fourth (clamd had cached the
+windows it finished after the client left). Single-scan files from about 800 MiB had the same fault since ADR-259. No
+file was ever accepted unscanned.
+
+**Decision (fail closed unchanged: no verdict is never a pass).**
+
+11. **Three bounds for one stream.** While bytes are sent: the 60 s idle timeout and a 10 minute send deadline. After
+    the last byte the idle timeout is off and the verdict has its own deadline, `2 min + bytes / 2 MiB/s`
+    (`highlightClamdVerdictWaitMs`): 14.8 minutes for a window, about 19 minutes for the largest stream. Past it the
+    result is TIMEOUT, retried, then refused.
+12. **clamd never ends a scan first.** A scan over `MaxScanTime` is answered
+    `Heuristics.Limits.Exceeded.MaxScanTime FOUND`, never `OK` (measured on the pinned image with `MaxScanTime 3000` and
+    an 800 MiB stream, twice, so it is not cached as clean). The worker reads such a reply as a scan limit: refused once,
+    no retry. So `MaxScanTime` goes from 10 to 25 minutes, above the longest verdict wait; a tools test holds it at
+    least 5 minutes above. `ReadTimeout` (120) and `CommandReadTimeout` (30) did not cut a scan: they bound waiting for
+    the client's bytes (a client that paused mid-stream got `COMMAND READ TIMED OUT`), not the scan.
+13. **The outer budgets follow.** Retry window 20 to 40 minutes; window allowance 10 to 20 minutes; sweeper backstop 40
+    to 60 minutes; browser wait 25 to 60 minutes, plus 20 per extra window. The sweeper refuses a queued check only when
+    **no worker holds any check** (a live lease means the worker is alive; one slow scan must not get the uploads queued
+    behind it refused), with a ceiling of 24 hours that no lease lifts. The 90 s lease is renewed every 20 s and does
+    not depend on the scan's length.
+14. **The same fault in the recorded-video stream scan** (live-service to file-service `scan-stream`, up to 1.6 GB): its
+    60 s request idle timeout now applies only while the file is being sent; the 10 minute whole deadline stays.
+    file-service's own stream client already did this. Its small-buffer scan (`CLAMAV_SCAN_SOCKET_TIMEOUT_MS`, 30 s
+    idle, files up to 50 MB) has the same shape but its size limit does not reach it at the measured rate; not changed.
+
+**Not covered.** A scanner slower than 2 MiB/s still ends as "no verdict" and the upload is refused as unavailable. The
+stream-scan route keeps a 10 minute deadline (file-service's and its clamd's too), so 1.6 GB needs about 2.7 MB/s there.
+Two client scans that give up leave clamd scanning until `MaxScanTime` (two threads).
+
+**Verified live (2026-12-05, developer host, dev stack).** A 4,200,875,119-byte synthetic H.264 file (3 windows) uploaded
+through `https://claw.local` was READY on the first attempt, 451 s after `complete`, with no "no verdict" line; the real
+pinned-image spec (`highlight-clamd-real.spec.ts`) passed 5 of 5. Not measured on production hardware.

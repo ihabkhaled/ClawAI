@@ -20,6 +20,11 @@ const config = vi.hoisted(() => ({
   INTER_SERVICE_AUTH_TOKEN: 'x'.repeat(32),
 }));
 vi.mock('../../../app/config/app.config', () => ({ AppConfig: { get: () => config } }));
+// A short idle limit, so the specs can show what it applies to without waiting a minute.
+vi.mock('../constants/file-scan.constants', async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  FILE_SCAN_STREAM_IDLE_MS: 300,
+}));
 
 type Seen = {
   headers: IncomingMessage['headers'];
@@ -173,6 +178,28 @@ describe('a transport that breaks', () => {
     behave = early(422, { errorCode: 'FILE_SECURITY_CHECK_FAILED' });
     const verdict = await scan(await recording(10_000_000));
     expect([FileScanVerdict.REJECTED, FileScanVerdict.UNAVAILABLE]).toContain(verdict);
+  });
+
+  it('waits for the verdict past the idle limit once every byte is sent (the scanner is silent while it scans)', async () => {
+    behave = (request, response) => {
+      request.resume();
+      request.on('end', () => {
+        setTimeout(() => {
+          response.writeHead(200, { 'content-type': 'application/json' });
+          response.end(JSON.stringify({ clean: true }));
+        }, 900);
+      });
+    };
+    await expect(scan(await recording())).resolves.toBe(FileScanVerdict.CLEAN);
+  });
+
+  it('still gives up on a receiver that stops taking bytes: no verdict', async () => {
+    behave = (request) => {
+      request.pause();
+    };
+    await expect(scan(await recording(64 * 1024 * 1024))).resolves.toBe(
+      FileScanVerdict.UNAVAILABLE,
+    );
   });
 
   it('a socket destroyed with no answer is no verdict', async () => {

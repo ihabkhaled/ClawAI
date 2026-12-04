@@ -10,14 +10,14 @@ export const HIGHLIGHT_UPLOAD_CONTENT_TYPE = 'application/octet-stream';
 
 /** Every wait of the upload has a ceiling (never an endless poll). */
 export const HIGHLIGHT_UPLOAD_POLL_MS = 1000;
-/** The isolated safety check may retry its scanner for up to 20 minutes before it refuses (ADR-259): wait longer. */
-export const HIGHLIGHT_UPLOAD_POLL_MAX = 1500;
+/** The server refuses a safety check it cannot finish within an hour (ADR-259, ADR-272): wait that long. */
+export const HIGHLIGHT_UPLOAD_POLL_MAX = 3600;
 /**
- * A file above the scanner's own limit is scanned in windows (ADR-272), each of which may take the
- * scanner's full ten minutes: one more window, 600 more polls. The server's windows are 1.5 GiB wide
+ * A file above the scanner's own limit is scanned in windows (ADR-272), each of which the server
+ * allows twenty minutes: one more window, 1200 more polls. The server's windows are 1.5 GiB wide
  * and advance 1.25 GiB; the first one is the base wait above.
  */
-export const HIGHLIGHT_UPLOAD_POLLS_PER_WINDOW = 600;
+export const HIGHLIGHT_UPLOAD_POLLS_PER_WINDOW = 1200;
 export const HIGHLIGHT_UPLOAD_SCAN_WINDOW_BYTES = 1536 * 1024 ** 2;
 export const HIGHLIGHT_UPLOAD_SCAN_WINDOW_STEP_BYTES = 1280 * 1024 ** 2;
 export const HIGHLIGHT_UPLOAD_SINGLE_SCAN_MAX_BYTES = 2_147_483_645;

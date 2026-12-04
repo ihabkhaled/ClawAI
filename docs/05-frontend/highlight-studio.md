@@ -97,7 +97,7 @@ Step 1 has two tabs: "Video link" (as before) and "Upload a file", so YouTube's 
   incomplete, too long with the plan's minutes, too big, another upload running); the new codes
   `HIGHLIGHT_FILE_SOURCE_DISABLED`, `HIGHLIGHT_DAILY_UPLOAD_LIMIT`, `HIGHLIGHT_UPLOAD_SPACE_LIMIT`, `HIGHLIGHT_UPLOAD_CHUNK_INVALID` and
   `HIGHLIGHT_UPLOAD_INCOMPLETE` are in the ordinary error map. ADR-259: the "checking" step now reads "Checking the file for
-  safety" (the isolated worker scans the file, so it can take longer, and the client waits up to 25 minutes);
+  safety" (the isolated worker scans the file, so it can take longer, and the client waits up to 60 minutes, plus 20 per extra scan window above 2 GiB);
   `HIGHLIGHT_UPLOAD_INFECTED` ("blocked because it did not pass the safety scan"; `isHighlightUploadRefusal`: refused for good)
   and `HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE` ("we could not scan the file right now, try again in a few minutes"; not a refusal of
   the file, the user picks it again later) are in the same map, in all 13 locales.

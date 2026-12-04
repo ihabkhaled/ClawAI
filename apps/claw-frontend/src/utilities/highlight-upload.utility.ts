@@ -31,7 +31,7 @@ export function highlightUploadExtension(fileName: string): string | null {
 
 /**
  * How many one-second polls the browser waits for the safety check of a file this size. A file above
- * the scanner's own limit is scanned in windows (ADR-272), each of which may take ten minutes. Always
+ * the scanner's own limit is scanned in windows (ADR-272), each of which may take twenty minutes. Always
  * bounded.
  */
 export function highlightUploadPollMax(sizeBytes: number): number {

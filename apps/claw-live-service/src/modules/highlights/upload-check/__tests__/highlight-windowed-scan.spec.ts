@@ -141,7 +141,7 @@ describe('the scan of a file above the limit', () => {
   });
 
   it('allows a longer wait for a longer scan before it gives up', () => {
-    const queuedAt = new Date(Date.now() - 25 * 60_000);
+    const queuedAt = new Date(Date.now() - 45 * 60_000);
     expect(highlightUploadRetryDelayMs(1, queuedAt)).toBeNull();
     expect(highlightUploadRetryDelayMs(1, queuedAt, new Date(), BIG)).toBe(15_000);
   });

@@ -210,7 +210,7 @@ describe('the sweeper', () => {
   });
 
   it('refuses a check no worker finished, with the scan-unavailable code, and deletes its file', async () => {
-    const id = await row('a', HighlightUploadStatus.VALIDATING, (HOUR * 2) / 3 + 60_000);
+    const id = await row('a', HighlightUploadStatus.VALIDATING, HOUR + MINUTE);
     const young = await row('a', HighlightUploadStatus.VALIDATING, 5 * 60_000);
     await sweeper().tick();
     expect(await folders()).toEqual([young]);
@@ -219,6 +219,29 @@ describe('the sweeper', () => {
       failureCode: HighlightErrorCode.HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE,
     });
     expect(repository.rows.get(young)?.status).toBe(HighlightUploadStatus.VALIDATING);
+  });
+
+  it('never refuses a check a worker holds, nor one queued behind it, however slow the scanner', async () => {
+    const running = await row('a', HighlightUploadStatus.VALIDATING, 3 * HOUR);
+    const waiting = await row('b', HighlightUploadStatus.VALIDATING, 2 * HOUR);
+    const claimed = repository.rows.get(running);
+    if (claimed) claimed.checkLeaseExpiresAt = new Date(Date.now() + MINUTE);
+    await sweeper().tick();
+    expect(repository.rows.get(running)?.status).toBe(HighlightUploadStatus.VALIDATING);
+    expect(repository.rows.get(waiting)?.status).toBe(HighlightUploadStatus.VALIDATING);
+    // The worker died: its lease ran out, so both are refused (never accepted).
+    if (claimed) claimed.checkLeaseExpiresAt = new Date(Date.now() - 1000);
+    await sweeper().tick();
+    expect(repository.rows.get(running)?.status).toBe(HighlightUploadStatus.REJECTED);
+    expect(repository.rows.get(waiting)?.status).toBe(HighlightUploadStatus.REJECTED);
+  });
+
+  it('refuses a check a day old even while a lease is still renewed', async () => {
+    const stuck = await row('a', HighlightUploadStatus.VALIDATING, 25 * HOUR);
+    const claimed = repository.rows.get(stuck);
+    if (claimed) claimed.checkLeaseExpiresAt = new Date(Date.now() + MINUTE);
+    await sweeper().tick();
+    expect(repository.rows.get(stuck)?.status).toBe(HighlightUploadStatus.REJECTED);
   });
 
   it('deletes the file of a refused upload (the worker cannot: its volume is read-only)', async () => {

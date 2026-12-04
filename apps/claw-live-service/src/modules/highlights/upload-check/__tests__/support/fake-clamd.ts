@@ -15,6 +15,10 @@ export enum FakeClamdMode {
   LIMITS_FOUND = 'LIMITS_FOUND',
   /** Never answers: the idle timeout of the client must fire. */
   SILENT = 'SILENT',
+  /** Silent for `delayMs` after the whole stream, then the SCAN verdict: what real clamd does while it scans. */
+  DELAYED = 'DELAYED',
+  /** Takes the command and then stops reading: the sender stalls, so the idle timeout must fire. */
+  STALL = 'STALL',
   /** Answers with its own limit error after `limitBytes` and closes (a stream above StreamMaxLength). */
   LIMIT = 'LIMIT',
   /** Closes the socket as soon as the command arrives, with no reply. */
@@ -50,6 +54,7 @@ export type FakeClamd = {
   received: Buffer[];
   connections: number;
   limitBytes: number;
+  delayMs: number;
   /** What `zVERSION` is answered with (every mode but the silent and the huge one). */
   versionReply: string;
   close: () => Promise<void>;
@@ -63,6 +68,7 @@ export async function startFakeClamd(mode = FakeClamdMode.SCAN): Promise<FakeCla
     received: [],
     connections: 0,
     limitBytes: 1024,
+    delayMs: 0,
     versionReply: 'ClamAV 1.5.5/27840/Wed Dec  2 08:23:05 2026\0',
     close: () => Promise.resolve(),
   };
@@ -104,6 +110,10 @@ function serve(socket: Socket, state: FakeClamd): void {
         socket.destroy();
         return;
       }
+      if (state.mode === FakeClamdMode.STALL) {
+        socket.pause();
+        return;
+      }
     }
     for (;;) {
       if (buffer.length < 4) return;
@@ -134,6 +144,9 @@ function answerVersion(socket: Socket, state: FakeClamd): void {
 function reply(socket: Socket, state: FakeClamd, content: Buffer): void {
   switch (state.mode) {
     case FakeClamdMode.SILENT:
+      return;
+    case FakeClamdMode.DELAYED:
+      setTimeout(() => socket.end(verdictOf(content)), state.delayMs);
       return;
     case FakeClamdMode.GARBAGE:
       socket.end('hello there\0');

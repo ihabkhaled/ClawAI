@@ -230,6 +230,14 @@ export class HighlightUploadRepository {
     });
   }
 
+  /** True while any worker holds a check under a lease it still renews. */
+  async hasLiveCheck(now: Date): Promise<boolean> {
+    const held = await this.prisma.highlightUpload.count({
+      where: { status: HighlightUploadStatus.VALIDATING, checkLeaseExpiresAt: { gt: now } },
+    });
+    return held > 0;
+  }
+
   /** Refused uploads whose file may still be on the volume (the worker cannot delete it, the API does). */
   recentlyRefused(since: Date, take: number): Promise<HighlightUploadRow[]> {
     return this.prisma.highlightUpload.findMany({

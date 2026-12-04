@@ -39,6 +39,19 @@ export function formatHighlightPolicyValue(
   return String(value / (BYTES_PER_UNIT[kind] ?? 1));
 }
 
+/**
+ * A range end as the field takes it: byte settings are typed in whole MiB or GiB, so a floor of one byte reads
+ * "1", never a long fraction.
+ */
+export function formatHighlightPolicyBound(
+  value: number,
+  kind: HighlightPolicyFieldKind,
+  round: (units: number) => number,
+): string {
+  const unit = BYTES_PER_UNIT[kind];
+  return unit === undefined ? formatHighlightPolicyValue(value, kind) : String(round(value / unit));
+}
+
 function parseWhole(text: string): number | undefined {
   const parsed = Number(text);
   return text !== '' && Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : undefined;
