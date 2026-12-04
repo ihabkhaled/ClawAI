@@ -525,8 +525,20 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     youtubeDownloadScopeEnabled: 'درخواست مجوز آزمایشی دانلود YouTube هنگام اتصال کانال توسط کاربر',
     youtubeDownloadScopeHint:
       'آزمایشی. Google این مجوز را مستند نکرده است و فعلاً هیچ بخشی از ClawAI از آن استفاده نمی‌کند. وقتی روشن باشد، کاربران در صفحه Google یک مجوز اضافی اختیاری می‌بینند و بررسی برنامه توسط Google ممکن است دلیل درخواست آن را بپرسد. به‌طور پیش‌فرض خاموش است.',
-    maxUploadMib: 'بزرگ‌ترین فایل ویدیوی بارگذاری‌شده (مگابایت دودویی)',
+    youtubeDownloadEnabled: 'دانلود ویدیو از پیوندهای YouTube',
+    youtubeDownloadEnabledHint:
+      'به‌طور پیش‌فرض روشن است. وقتی خاموش باشد، ویدیوی پیوند YouTube نه در Highlight و نه در گفتگو دانلود نمی‌شود: چیزی کسر نمی‌شود و از کاربر خواسته می‌شود فایل را بارگذاری کند. عنوان‌ها و زیرنویس‌ها همچنان کار می‌کنند. انتشار کلیپ‌ها در YouTube تغییری نمی‌کند.',
+    maxUploadGib: 'بزرگ‌ترین فایل ویدیویی بارگذاری‌شده (GiB)',
     maxOpenUploadMibPerUser: 'مجموع بارگذاری‌های در جریان هر کاربر (مبی‌بایت)',
+    freeMaxOpenUploadMibPerUser: 'بارگذاری‌های در جریان هر کاربر رایگان، روی هم (MiB)',
+    freeUploadSharePercent:
+      'سهمی از فضای دیسک بارگذاری که کاربران رایگان روی هم می‌توانند استفاده کنند (%)',
+    failedUploadRetentionHours: 'ساعتی که بارگذاری ناموفق پیش از حذف نگه داشته می‌شود',
+    uploadsPerDayFloor: 'بارگذاری در روز: کمترین سقفی که هر طرح می‌گیرد',
+    youtubeMaxAccountsPerUser: 'کانال‌های YouTube که هر کاربر می‌تواند وصل کند',
+    youtubeOpenPublicationsPerUser:
+      'بارگذاری‌های YouTube که هر کاربر می‌تواند هم‌زمان در انتظار داشته باشد',
+    maxSearchesPerJob: 'بیشترین جستجوی وب برای هر کار',
     deniedPlatforms: 'سکوهای مسدود',
     deniedPlatformsHint: 'نام سکوها را با ویرگول جدا کنید.',
     plansTitle: 'طرح‌ها',
@@ -656,6 +668,8 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     unknown: 'مشکلی پیش آمد. دوباره امتحان کنید.',
     dailyProbeLimit: 'امروز پیوندهای ویدیویی زیادی را بررسی کرده‌اید. فردا دوباره امتحان کنید.',
     fileSourceDisabled: 'شروع از فایل بارگذاری‌شده فعلاً خاموش است. از پیوند ویدیو استفاده کنید.',
+    youtubeDownloadDisabled:
+      'دانلود ویدیو از YouTube اکنون خاموش است. به‌جای آن فایل ویدیو را بارگذاری کنید.',
     dailyUploadLimit: 'امروز ویدیوهای زیادی بارگذاری کرده‌اید. فردا دوباره امتحان کنید.',
     uploadSpaceLimit:
       'ویدیوهای شما که هنوز در حال بارگذاری یا در انتظار کار هستند، همه فضای بارگذاری حسابتان را پر کرده‌اند. صبر کنید تا کارهای فعلی شما شروع شوند، یا فایل کوچک‌تری انتخاب کنید.',

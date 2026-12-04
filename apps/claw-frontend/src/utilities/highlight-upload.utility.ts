@@ -5,7 +5,12 @@ import {
   HIGHLIGHT_UPLOAD_BYTES_PER_MB,
   HIGHLIGHT_UPLOAD_ERROR_KEYS,
   HIGHLIGHT_UPLOAD_EXTENSIONS,
+  HIGHLIGHT_UPLOAD_POLL_MAX,
+  HIGHLIGHT_UPLOAD_POLLS_PER_WINDOW,
+  HIGHLIGHT_UPLOAD_SCAN_WINDOW_BYTES,
+  HIGHLIGHT_UPLOAD_SCAN_WINDOW_STEP_BYTES,
   HIGHLIGHT_UPLOAD_SESSION_KEY,
+  HIGHLIGHT_UPLOAD_SINGLE_SCAN_MAX_BYTES,
 } from '@/constants/highlight-upload.constants';
 import type { TranslateFunction } from '@/types';
 import { formatBytes } from '@/utilities/format-bytes.utility';
@@ -22,6 +27,21 @@ export function highlightUploadExtension(fileName: string): string | null {
   }
   const extension = fileName.slice(dot + 1).toLowerCase();
   return HIGHLIGHT_UPLOAD_EXTENSIONS.includes(extension) ? extension : null;
+}
+
+/**
+ * How many one-second polls the browser waits for the safety check of a file this size. A file above
+ * the scanner's own limit is scanned in windows (ADR-272), each of which may take ten minutes. Always
+ * bounded.
+ */
+export function highlightUploadPollMax(sizeBytes: number): number {
+  if (sizeBytes <= HIGHLIGHT_UPLOAD_SINGLE_SCAN_MAX_BYTES) {
+    return HIGHLIGHT_UPLOAD_POLL_MAX;
+  }
+  const later = Math.ceil(
+    (sizeBytes - HIGHLIGHT_UPLOAD_SCAN_WINDOW_BYTES) / HIGHLIGHT_UPLOAD_SCAN_WINDOW_STEP_BYTES,
+  );
+  return HIGHLIGHT_UPLOAD_POLL_MAX + later * HIGHLIGHT_UPLOAD_POLLS_PER_WINDOW;
 }
 
 /** The size as people read it: `1.5 GB`, `320 MB`, `48 KB`. */

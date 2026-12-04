@@ -292,3 +292,24 @@ describe('SCAN', () => {
     });
   });
 });
+
+describe('the YouTube video-download switch', () => {
+  const refused = {
+    kind: HighlightUnitOutcomeKind.FAIL,
+    errorCode: HighlightErrorCode.HIGHLIGHT_YOUTUBE_DOWNLOAD_DISABLED,
+  };
+
+  beforeEach(() => {
+    Object.assign(world.config, { youtubeDownloadEnabled: false });
+  });
+
+  it('stops a YouTube link at PREFLIGHT, before the site is asked or anything is charged', async () => {
+    await expect(preflight().runUnit(ctx, unit(), signal)).resolves.toEqual(refused);
+    expect(probes.inspect).not.toHaveBeenCalled();
+  });
+
+  it('stops a job already past PREFLIGHT at ACQUIRE, with no download', async () => {
+    await expect(acquire().runUnit(ctx, unit(), signal, none)).resolves.toEqual(refused);
+    expect(tool.download).not.toHaveBeenCalled();
+  });
+});

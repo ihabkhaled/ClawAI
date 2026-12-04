@@ -141,6 +141,8 @@ export const LINKED_MEDIA_FAILURE_REASONS: Readonly<Record<MediaLinkFailureCode,
   [MediaLinkFailureCode.UNSAFE_FILE]: 'The downloaded file did not pass the safety check.',
   [MediaLinkFailureCode.TIMEOUT]: 'The platform took too long to answer.',
   [MediaLinkFailureCode.UNAVAILABLE]: 'It is not available right now.',
+  [MediaLinkFailureCode.DOWNLOAD_DISABLED]:
+    'Downloading videos from YouTube is turned off. Upload the video file instead.',
 };
 export const LINKED_MEDIA_REFUSAL_REASONS: Readonly<Record<MediaWatchRefusal, string>> = {
   [MediaWatchRefusal.PLAN_DISABLED]: "The user's plan does not include video.",

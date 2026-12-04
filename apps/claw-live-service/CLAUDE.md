@@ -669,6 +669,16 @@ second scanner or a shell: the worker uses `HighlightClamdClient`, the API role 
   loop tick. A first atom of `moov`, `mdat`, `free`, `skip`, `wide`, `pnot` or `junk` is a valid MP4/MOV start.
   The fake clamd flags EICAR only as a whole file (real ClamAV does not flag it inside a video): use `fakeVirusMarker`
   for "infected" in specs. Known risk: many accounts can reserve the open-upload budget (ADR-259, decision 16).
+- **A file above clamd's stream limit is scanned in windows (ADR-272).** `upload-check` sends 1.5 GiB windows that
+  overlap by 256 MiB and cover every byte (`highlightScanWindows`, `HighlightClamdClient.scanFile(..., window)`); the
+  first window that is not clean refuses the file, any error or timeout retries or refuses it like a single scan. The
+  largest upload is `min(maxUploadBytes ?? 4 GiB, maxSourceBytes, 20 GiB)` (`HIGHLIGHT_UPLOAD_HARD_MAX_BYTES`); the retry
+  budget, the stuck-check sweep and the browser's wait grow by one window of time per extra window. Windows cannot see a
+  start-of-file signature mid-file (the real-ClamAV spec says so). Link downloads keep the clamd cap.
+- **`youtubeDownloadEnabled` (absent = on) is the YouTube video-download switch (ADR-272).** Off refuses a YouTube link
+  before any charge in the probe, quote, PREFLIGHT and ACQUIRE (`HIGHLIGHT_YOUTUBE_DOWNLOAD_DISABLED`) and in chat's
+  media-link fetch (`MediaLinkFailureCode.DOWNLOAD_DISABLED`, `MediaLinkGateService.assertDownloadAllowed`). Uploading to
+  YouTube is separate. Keep the switch server-side only.
 - **A link download is capped at what the scanner can take.** `highlightLinkSourceMaxBytes` = the smaller of the policy's
   `maxSourceBytes` and ClamAV's 2,147,483,645 bytes goes to yt-dlp's `--max-filesize`, the wire cap and the watchdog, so a
   bigger file stops early (`HIGHLIGHT_SOURCE_SCAN_LIMIT`) instead of being refused after the download. A long 1080p video

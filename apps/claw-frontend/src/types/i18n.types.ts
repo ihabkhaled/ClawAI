@@ -7135,6 +7135,7 @@ export type NarrationLocaleTranslation = {
   mediaFailureUnsafe: string;
   mediaFailureTimeout: string;
   mediaFailureUnavailable: string;
+  mediaFailureDownloadDisabled: string;
   mediaSkipPlanDisabled: string;
   mediaSkipPlanTooLong: string;
   mediaSkipPlanUnknown: string;

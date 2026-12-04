@@ -6,6 +6,15 @@ export const HIGHLIGHT_DEFAULT_FREE_DAILY_BUDGET_MICRO_USD = 5_000_000;
 /** Used while a policy version carries no `probesPerUserPerDay`. */
 export const HIGHLIGHT_DEFAULT_PROBES_PER_USER_PER_DAY = 60;
 
+/** Used while a policy version carries no `uploadsPerDayFloor`. */
+export const HIGHLIGHT_DEFAULT_UPLOADS_PER_DAY_FLOOR = 5;
+/** Used while a policy version carries no `youtubeMaxAccountsPerUser`. */
+export const HIGHLIGHT_DEFAULT_YOUTUBE_MAX_ACCOUNTS = 5;
+/** Used while a policy version carries no `youtubeOpenPublicationsPerUser`. */
+export const HIGHLIGHT_DEFAULT_OPEN_PUBLICATIONS_PER_USER = 100;
+/** Used while a policy version carries no `maxSearchesPerJob`. */
+export const HIGHLIGHT_DEFAULT_SEARCHES_PER_JOB = 40;
+
 export const HIGHLIGHT_FREE_PLAN_SLUG = 'free';
 /** Staff plan slug; the policy must have a row for it. */
 export const HIGHLIGHT_ADMIN_PLAN_SLUG = 'admin';

@@ -543,8 +543,21 @@ export const highlightsFr: HighlightsLocaleTranslation = {
       "Demander l'autorisation expérimentale de téléchargement YouTube lorsqu'un utilisateur connecte une chaîne",
     youtubeDownloadScopeHint:
       "Expérimental. Google ne documente pas cette autorisation et rien dans ClawAI ne l'utilise encore. Une fois activée, les utilisateurs voient une autorisation supplémentaire facultative sur l'écran de Google, et la validation de l'application par Google peut demander pourquoi elle est demandée. Désactivé par défaut.",
-    maxUploadMib: 'Plus gros fichier vidéo téléversé (Mio)',
+    youtubeDownloadEnabled: 'Télécharger les vidéos des liens YouTube',
+    youtubeDownloadEnabledHint:
+      "Activé par défaut. Désactivé, la vidéo d'un lien YouTube n'est téléchargée ni dans Highlight ni dans le chat : rien n'est facturé et l'utilisateur est invité à importer le fichier. Les titres et les sous-titres fonctionnent toujours. La publication de clips sur YouTube n'est pas touchée.",
+    maxUploadGib: 'Plus gros fichier vidéo importé (GiB)',
     maxOpenUploadMibPerUser: 'Envois en cours par utilisateur, au total (Mio)',
+    freeMaxOpenUploadMibPerUser: 'Imports en cours par utilisateur Free, au total (MiB)',
+    freeUploadSharePercent:
+      "Part de l'espace disque d'import que les utilisateurs Free peuvent utiliser ensemble (%)",
+    failedUploadRetentionHours:
+      "Heures pendant lesquelles un import échoué est conservé avant d'être supprimé",
+    uploadsPerDayFloor: 'Imports par jour : la limite la plus basse qu’un forfait reçoit',
+    youtubeMaxAccountsPerUser: "Chaînes YouTube qu'un utilisateur peut connecter",
+    youtubeOpenPublicationsPerUser:
+      "Envois vers YouTube qu'un utilisateur peut avoir en attente à la fois",
+    maxSearchesPerJob: 'Nombre maximal de recherches web par tâche',
     deniedPlatforms: 'Plateformes bloquées',
     deniedPlatformsHint: 'Noms de plateformes séparés par des virgules.',
     plansTitle: 'Offres',
@@ -680,6 +693,8 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     dailyProbeLimit: 'Vous avez vérifié trop de liens vidéo aujourd’hui. Réessayez demain.',
     fileSourceDisabled:
       'Démarrer depuis un fichier téléversé est désactivé pour le moment. Utilisez un lien vidéo.',
+    youtubeDownloadDisabled:
+      'Le téléchargement de vidéos YouTube est désactivé pour le moment. Importez plutôt le fichier vidéo.',
     dailyUploadLimit: 'Vous avez téléversé trop de vidéos aujourd’hui. Réessayez demain.',
     uploadSpaceLimit:
       'Vos vidéos encore en cours d’envoi ou en attente d’une tâche occupent déjà tout l’espace d’envoi de votre compte. Attendez que vos tâches en cours aient démarré ou choisissez un fichier plus petit.',

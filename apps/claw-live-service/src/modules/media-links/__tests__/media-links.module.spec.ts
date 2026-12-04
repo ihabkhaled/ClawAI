@@ -5,17 +5,19 @@ import { Test } from '@nestjs/testing';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { LIVE_REDIS_CLIENT } from '../../../infrastructure/redis/constants/redis.constants';
+import { HIGHLIGHT_POLICY_PORT } from '../../highlights/contracts/constants/highlight-tokens.constants';
 import { LivePolicyService } from '../../policy/services/live-policy.service';
 
-/** The three things AppModule's global modules give; everything else must come from the imports. */
+/** The four things AppModule's global modules give; everything else must come from the imports. */
 @Global()
 @Module({
   providers: [
     { provide: PrismaService, useValue: {} },
     { provide: LivePolicyService, useValue: {} },
     { provide: LIVE_REDIS_CLIENT, useValue: {} },
+    { provide: HIGHLIGHT_POLICY_PORT, useValue: {} },
   ],
-  exports: [PrismaService, LivePolicyService, LIVE_REDIS_CLIENT],
+  exports: [PrismaService, LivePolicyService, LIVE_REDIS_CLIENT, HIGHLIGHT_POLICY_PORT],
 })
 class FakeGlobalsModule {}
 

@@ -80,6 +80,22 @@ test('every limit is the largest scannable file and a file over any limit is a r
   assert.equal(Number(cap), Number(limit) - 2);
 });
 
+test('the scan windows of a big upload stay under the stream limit and overlap (ADR-272)', () => {
+  const constants = raw(`${HIGHLIGHT}/contracts/constants/highlight-scan-window.constants.ts`);
+  const mib = (name) => {
+    const found = new RegExp(`${name} = (\\d+)n \\* 1024n \\* 1024n;`, 'u').exec(constants);
+    assert.ok(found, `${name} is read`);
+    return Number(found[1]) * 1024 * 1024;
+  };
+  const window = mib('HIGHLIGHT_SCAN_WINDOW_BYTES');
+  const overlap = mib('HIGHLIGHT_SCAN_WINDOW_OVERLAP_BYTES');
+  const limit = Number(directive(CLAMD, 'StreamMaxLength')) - 2;
+  assert.ok(window < limit, 'a window is below what clamd takes in one stream');
+  assert.ok(overlap >= 64 * 1024 * 1024, 'neighbouring windows share at least 64 MiB');
+  assert.ok(overlap < window, 'the windows advance');
+  assert.match(constants, /HIGHLIGHT_UPLOAD_HARD_MAX_BYTES = 20 \* 1024 \*\* 3;/u);
+});
+
 test('clamd takes few connections and drops a stalled one', () => {
   assert.ok(Number(directive(CLAMD, 'MaxThreads')) <= 4);
   assert.ok(Number(directive(CLAMD, 'MaxConnectionQueueLength')) <= 16);

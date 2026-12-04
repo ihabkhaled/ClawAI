@@ -22,17 +22,22 @@ import {
   HIGHLIGHT_JOB_RUN_HOURS_CEILING,
   HIGHLIGHT_JOBS_PER_DAY_CEILING,
   HIGHLIGHT_JOBS_PER_MONTH_CEILING,
+  HIGHLIGHT_KEPT_UPLOAD_HOURS_CEILING,
+  HIGHLIGHT_OPEN_PUBLICATIONS_CEILING,
   HIGHLIGHT_OUTPUT_HEIGHTS,
   HIGHLIGHT_PLATFORM_BUDGET_CEILING_MICRO_USD,
   HIGHLIGHT_POLICY_BLOCK_MINUTES,
   HIGHLIGHT_PROBES_PER_DAY_CEILING,
   HIGHLIGHT_RESULT_RETENTION_HOURS_CEILING,
+  HIGHLIGHT_SEARCHES_PER_JOB_CEILING,
   HIGHLIGHT_SOURCE_BYTES_CEILING,
   HIGHLIGHT_SOURCE_HEIGHT_CEILING,
   HIGHLIGHT_SOURCE_HEIGHT_FLOOR,
   HIGHLIGHT_SOURCE_RETENTION_HOURS_CEILING,
+  HIGHLIGHT_UPLOADS_PER_DAY_FLOOR_CEILING,
   HIGHLIGHT_USER_UPLOAD_CAP_CEILING,
   HIGHLIGHT_WORKER_SLOTS_CEILING,
+  HIGHLIGHT_YOUTUBE_ACCOUNTS_CEILING,
   HIGHLIGHT_YOUTUBE_INSERT_CAP_CEILING,
 } from './highlight-policy-schema.constants';
 
@@ -53,6 +58,14 @@ export const HIGHLIGHT_POLICY_BOUNDS: Required<HighlightPolicyBounds> = {
     resultRetentionHours: between(1, HIGHLIGHT_RESULT_RETENTION_HOURS_CEILING),
     maxUploadBytes: between(1, HIGHLIGHT_SOURCE_BYTES_CEILING),
     maxOpenUploadBytesPerUser: between(1, HIGHLIGHT_DISK_BYTES_CEILING),
+    freeMaxOpenUploadBytesPerUser: between(1, HIGHLIGHT_DISK_BYTES_CEILING),
+    freeUploadSharePercent: between(1, 100),
+    failedUploadRetentionHours: between(0, HIGHLIGHT_KEPT_UPLOAD_HOURS_CEILING),
+    // Abuse guards: each has a floor of one and a ceiling, so none can be switched off.
+    uploadsPerDayFloor: between(1, HIGHLIGHT_UPLOADS_PER_DAY_FLOOR_CEILING),
+    youtubeMaxAccountsPerUser: between(1, HIGHLIGHT_YOUTUBE_ACCOUNTS_CEILING),
+    youtubeOpenPublicationsPerUser: between(1, HIGHLIGHT_OPEN_PUBLICATIONS_CEILING),
+    maxSearchesPerJob: between(1, HIGHLIGHT_SEARCHES_PER_JOB_CEILING),
   },
   global: {
     minClipMs: clipMs,
@@ -99,18 +112,4 @@ export const HIGHLIGHT_POLICY_BOUNDS: Required<HighlightPolicyBounds> = {
     priceMicroUsdPerRendition: between(0, HIGHLIGHT_FIXED_HOLD_CEILING_MICRO_USD),
     maxStoredBytes: between(0, HIGHLIGHT_DISK_BYTES_CEILING),
   },
-};
-
-/**
- * The ranges of the Free upload settings. Not in `HIGHLIGHT_POLICY_BOUNDS.added`: the admin editor has
- * no field for them yet, an administrator sets them through `PUT /highlights/admin/policy`.
- */
-export const HIGHLIGHT_FREE_UPLOAD_BOUNDS = {
-  freeMaxOpenUploadBytesPerUser: between(1, HIGHLIGHT_DISK_BYTES_CEILING),
-  freeUploadSharePercent: between(1, 100),
-};
-
-/** Kept upload of an unsuccessful job (ADR-270); like the Free settings, no editor field yet. */
-export const HIGHLIGHT_KEPT_UPLOAD_BOUNDS = {
-  failedUploadRetentionHours: between(0, 72),
 };

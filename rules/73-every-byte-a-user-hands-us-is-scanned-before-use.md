@@ -38,6 +38,10 @@ signature. They are still listed in the guard, as text-only entries with their c
 2. **Unknown is refused.** The scanner down, a timeout, an over-limit file, an unreadable verdict or a scanner that was
    never configured refuses the request (503 `ANTIVIRUS_UNAVAILABLE` or the zone's equivalent). A request is never accepted
    unscanned and never queued "to scan later". A scan failure is never logged with the file's name, bytes or link.
+   **A file above the scanner's own stream limit may be scanned in overlapping windows that cover every byte, each within
+   the limit, only by the isolated worker, and only if every window is clean: any window found, refused, errored, timed
+   out or without a verdict refuses the whole file ([ADR-272](../docs/13-adr/adr-272-highlight-big-uploads-are-scanned-in-windows-and-more-limits-are-settings.md)).
+   A window is never skipped, and a larger file is never "scanned" by its first window alone.**
 3. **One scanner implementation per trust zone.** The file-service zone has `FileSecurityManager.runAllChecks`; another
    service needing a verdict calls file-service's `POST /api/v1/internal/files/scan` (service token, [rules/68](68-internal-surfaces-stay-internal.md)),
    it does not carry its own scanner. The isolated Highlight zone has its worker pipeline and `highlight-clamav`

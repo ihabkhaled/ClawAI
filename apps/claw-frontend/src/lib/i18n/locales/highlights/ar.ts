@@ -529,8 +529,20 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     youtubeDownloadScopeEnabled: 'طلب إذن التنزيل التجريبي من YouTube عند ربط مستخدم لقناته',
     youtubeDownloadScopeHint:
       'تجريبي. لا توثّق Google هذا الإذن، ولا شيء في ClawAI يستخدمه حتى الآن. عند التفعيل يرى المستخدمون إذنًا إضافيًا اختياريًا واحدًا في شاشة Google، وقد تسأل مراجعة Google لتطبيقك عن سبب طلبه. معطّل افتراضيًا.',
-    maxUploadMib: 'أكبر ملف فيديو مرفوع (ميبيبايت)',
+    youtubeDownloadEnabled: 'تنزيل الفيديو من روابط YouTube',
+    youtubeDownloadEnabledHint:
+      'مفعّل افتراضيًا. عند إيقافه لا يُنزَّل فيديو رابط YouTube في Highlight ولا في الدردشة: لا يُخصم شيء ويُطلب من المستخدم رفع الملف بدلًا من ذلك. تبقى العناوين والترجمات النصية تعمل. لا يتأثر نشر المقاطع على YouTube.',
+    maxUploadGib: 'أكبر ملف فيديو مرفوع (GiB)',
     maxOpenUploadMibPerUser: 'إجمالي الملفات قيد الرفع لكل مستخدم (ميبيبايت)',
+    freeMaxOpenUploadMibPerUser: 'عمليات الرفع الجارية لكل مستخدم مجاني، مجتمعةً (MiB)',
+    freeUploadSharePercent:
+      'حصة مساحة القرص المخصصة للرفع التي يستخدمها المستخدمون المجانيون معًا (%)',
+    failedUploadRetentionHours: 'عدد الساعات التي يُحتفظ فيها بملف رفع فاشل قبل حذفه',
+    uploadsPerDayFloor: 'عمليات الرفع في اليوم: أدنى حد تحصل عليه أي خطة',
+    youtubeMaxAccountsPerUser: 'قنوات YouTube التي يمكن للمستخدم الواحد ربطها',
+    youtubeOpenPublicationsPerUser:
+      'عمليات الرفع إلى YouTube التي قد يتركها المستخدم الواحد قيد الانتظار',
+    maxSearchesPerJob: 'أقصى عدد من عمليات البحث على الويب لمهمة واحدة',
     deniedPlatforms: 'المنصات المحظورة',
     deniedPlatformsHint: 'أسماء المنصات مفصولة بفواصل.',
     plansTitle: 'الخطط',
@@ -658,6 +670,7 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     unknown: 'حدث خطأ ما. حاول مجددًا.',
     dailyProbeLimit: 'تحققت من عدد كبير جدًا من روابط الفيديو اليوم. حاول مرة أخرى غدًا.',
     fileSourceDisabled: 'البدء من ملف مرفوع متوقف الآن. استخدم رابط فيديو.',
+    youtubeDownloadDisabled: 'تنزيل الفيديو من YouTube متوقف حاليًا. ارفع ملف الفيديو بدلًا من ذلك.',
     dailyUploadLimit: 'رفعت فيديوهات كثيرة اليوم. حاول غدًا.',
     uploadSpaceLimit:
       'مقاطع الفيديو التي ما زالت تُرفع أو تنتظر مهمة تستهلك كل مساحة الرفع في حسابك. انتظر حتى تبدأ مهامك الحالية، أو اختر ملفًا أصغر.',

@@ -9,6 +9,7 @@ import type {
 } from '@/types/highlight-admin.types';
 
 export const HIGHLIGHT_BYTES_PER_MIB = 1_048_576;
+export const HIGHLIGHT_BYTES_PER_GIB = 1_073_741_824;
 
 export const HIGHLIGHT_DEFAULT_PLAN_PATH = 'defaultPlan';
 export const HIGHLIGHT_PLANS_PATH = 'plans';
@@ -21,6 +22,7 @@ export const HIGHLIGHT_POLICY_SWITCH_KEYS: Readonly<Record<HighlightPolicySwitch
   [HighlightPolicySwitch.WORD_TIMING]: 'highlights.admin.wordTimingEnabled',
   [HighlightPolicySwitch.FILE_SOURCE]: 'highlights.admin.fileSourceEnabled',
   [HighlightPolicySwitch.YOUTUBE_DOWNLOAD_SCOPE]: 'highlights.admin.youtubeDownloadScopeEnabled',
+  [HighlightPolicySwitch.YOUTUBE_DOWNLOAD]: 'highlights.admin.youtubeDownloadEnabled',
 };
 
 /** What a switch means while the stored policy has no key for it. Only the experiment is off. */
@@ -31,6 +33,7 @@ export const HIGHLIGHT_POLICY_SWITCH_DEFAULTS: Readonly<Record<HighlightPolicySw
   [HighlightPolicySwitch.WORD_TIMING]: true,
   [HighlightPolicySwitch.FILE_SOURCE]: true,
   [HighlightPolicySwitch.YOUTUBE_DOWNLOAD_SCOPE]: false,
+  [HighlightPolicySwitch.YOUTUBE_DOWNLOAD]: true,
 };
 
 /** A short explanation under a switch that needs one. */
@@ -38,9 +41,10 @@ export const HIGHLIGHT_POLICY_SWITCH_HINTS: Readonly<
   Partial<Record<HighlightPolicySwitch, string>>
 > = {
   [HighlightPolicySwitch.YOUTUBE_DOWNLOAD_SCOPE]: 'highlights.admin.youtubeDownloadScopeHint',
+  [HighlightPolicySwitch.YOUTUBE_DOWNLOAD]: 'highlights.admin.youtubeDownloadEnabledHint',
 };
 
-const { INTEGER, OPTIONAL_INTEGER, MONEY, MEBIBYTES } = HighlightPolicyFieldKind;
+const { INTEGER, OPTIONAL_INTEGER, MONEY, MEBIBYTES, GIBIBYTES } = HighlightPolicyFieldKind;
 
 /** Optional settings: sent only when typed (an older server rejects the keys). */
 export const HIGHLIGHT_POLICY_ADDED_FIELDS: ReadonlyArray<
@@ -61,20 +65,50 @@ export const HIGHLIGHT_POLICY_ADDED_FIELDS: ReadonlyArray<
     labelKey: 'highlights.admin.resultRetentionHours',
     kind: INTEGER,
   },
-  { key: 'maxUploadBytes', labelKey: 'highlights.admin.maxUploadMib', kind: MEBIBYTES },
+  { key: 'maxUploadBytes', labelKey: 'highlights.admin.maxUploadGib', kind: GIBIBYTES },
   {
     key: 'maxOpenUploadBytesPerUser',
     labelKey: 'highlights.admin.maxOpenUploadMibPerUser',
     kind: MEBIBYTES,
   },
+  {
+    key: 'freeMaxOpenUploadBytesPerUser',
+    labelKey: 'highlights.admin.freeMaxOpenUploadMibPerUser',
+    kind: MEBIBYTES,
+  },
+  {
+    key: 'freeUploadSharePercent',
+    labelKey: 'highlights.admin.freeUploadSharePercent',
+    kind: INTEGER,
+  },
+  {
+    key: 'failedUploadRetentionHours',
+    labelKey: 'highlights.admin.failedUploadRetentionHours',
+    kind: INTEGER,
+  },
+  { key: 'uploadsPerDayFloor', labelKey: 'highlights.admin.uploadsPerDayFloor', kind: INTEGER },
+  {
+    key: 'youtubeMaxAccountsPerUser',
+    labelKey: 'highlights.admin.youtubeMaxAccountsPerUser',
+    kind: INTEGER,
+  },
+  {
+    key: 'youtubeOpenPublicationsPerUser',
+    labelKey: 'highlights.admin.youtubeOpenPublicationsPerUser',
+    kind: INTEGER,
+  },
+  { key: 'maxSearchesPerJob', labelKey: 'highlights.admin.maxSearchesPerJob', kind: INTEGER },
 ];
 
-/** What a policy version without `maxUploadBytes` allows, and the largest file the scanner takes. */
+/**
+ * What a policy version without `maxUploadBytes` allows, and the hard ceiling the server holds it
+ * to (ADR-272: a file above the scanner's limit is scanned in windows, up to 20 GiB).
+ */
 export const HIGHLIGHT_DEFAULT_MAX_UPLOAD_BYTES = 4 * 1024 ** 3;
-export const HIGHLIGHT_SCANNABLE_MAX_BYTES = 2_147_483_645;
+export const HIGHLIGHT_UPLOAD_HARD_MAX_BYTES = 20 * 1024 ** 3;
 
 /** What a policy version without `resultRetentionHours` gives (live-service's default). */
-export const HIGHLIGHT_DEFAULT_RESULT_RETENTION_HOURS = 2;
+export const HIGHLIGHT_DEFAULT_RESULT_RETENTION_HOURS = 4;
 export const HIGHLIGHT_HOURS_PER_DAY = 24;
 
 export const HIGHLIGHT_POLICY_PLAN_FIELDS: ReadonlyArray<

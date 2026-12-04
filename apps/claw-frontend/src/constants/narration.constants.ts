@@ -34,6 +34,7 @@ export const MEDIA_LINK_FAILURE_KEYS: Readonly<Record<`${MediaLinkFailureCode}`,
   UNSAFE_FILE: 'narration.mediaFailureUnsafe',
   TIMEOUT: 'narration.mediaFailureTimeout',
   UNAVAILABLE: 'narration.mediaFailureUnavailable',
+  DOWNLOAD_DISABLED: 'narration.mediaFailureDownloadDisabled',
 };
 
 /** Why chat did not download a linked video to watch it. */

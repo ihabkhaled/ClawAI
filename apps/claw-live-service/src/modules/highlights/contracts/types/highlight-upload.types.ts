@@ -1,3 +1,5 @@
+import type { HighlightPolicyAddedSettings } from '@claw/shared-types';
+
 /** The settings the upload size rule reads; an older policy version has no `maxUploadBytes`. */
 export type HighlightUploadPolicyFacts = {
   maxSourceBytes: number;
@@ -14,15 +16,16 @@ export type HighlightOpenUploadPolicyFacts = {
  * the defaults: one largest file per Free account, half of `diskBudgetBytes` for Free creates. Like
  * every added key, an older live-service refuses a version that names one.
  */
-export type HighlightFreeUploadPolicyFacts = {
-  freeMaxOpenUploadBytesPerUser?: number;
-  freeUploadSharePercent?: number;
-};
+export type HighlightFreeUploadPolicyFacts = Pick<
+  HighlightPolicyAddedSettings,
+  'freeMaxOpenUploadBytesPerUser' | 'freeUploadSharePercent'
+>;
 
 /**
  * Optional: how long the uploaded file of an unsuccessful job is kept for a retry (ADR-270).
  * Absent means 24 hours, 0 keeps nothing. Never seeded: an older live-service refuses the key.
  */
-export type HighlightKeptUploadPolicyFacts = {
-  failedUploadRetentionHours?: number;
-};
+export type HighlightKeptUploadPolicyFacts = Pick<
+  HighlightPolicyAddedSettings,
+  'failedUploadRetentionHours'
+>;

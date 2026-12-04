@@ -62,6 +62,7 @@ export class MediaLinkFetchService {
     try {
       const identified = identifyMediaLink(request.url);
       await this.gate.assertEnabled();
+      await this.gate.assertDownloadAllowed(identified.url.href);
       return await this.slots.run(MediaLinkKind.FETCH, request.userId, () =>
         this.run(identified, request, caller),
       );

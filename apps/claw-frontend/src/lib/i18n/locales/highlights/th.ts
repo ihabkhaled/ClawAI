@@ -502,8 +502,18 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     youtubeDownloadScopeEnabled: 'ขอสิทธิ์ดาวน์โหลด YouTube แบบทดลองเมื่อผู้ใช้เชื่อมต่อช่อง',
     youtubeDownloadScopeHint:
       'เป็นฟีเจอร์ทดลอง Google ไม่ได้บันทึกสิทธิ์นี้ไว้ในเอกสาร และตอนนี้ยังไม่มีส่วนใดใน ClawAI ใช้สิทธิ์นี้ เมื่อเปิด ผู้ใช้จะเห็นสิทธิ์เสริมแบบไม่บังคับเพิ่มหนึ่งรายการบนหน้าจอของ Google และการตรวจสอบแอปของ Google อาจถามว่าเหตุใดจึงขอสิทธิ์นี้ ปิดไว้เป็นค่าเริ่มต้น',
-    maxUploadMib: 'ไฟล์วิดีโอที่อัปโหลดได้ใหญ่สุด (MiB)',
+    youtubeDownloadEnabled: 'ดาวน์โหลดวิดีโอจากลิงก์ YouTube',
+    youtubeDownloadEnabledHint:
+      'เปิดไว้เป็นค่าเริ่มต้น เมื่อปิด วิดีโอจากลิงก์ YouTube จะไม่ถูกดาวน์โหลดทั้งใน Highlight และในแชต: ไม่มีการเรียกเก็บเงิน และจะขอให้ผู้ใช้อัปโหลดไฟล์แทน ชื่อและคำบรรยายยังใช้งานได้ การเผยแพร่คลิปไปยัง YouTube ไม่ได้รับผลกระทบ',
+    maxUploadGib: 'ไฟล์วิดีโอที่อัปโหลดได้ใหญ่ที่สุด (GiB)',
     maxOpenUploadMibPerUser: 'การอัปโหลดที่ยังดำเนินอยู่ต่อผู้ใช้ รวมทั้งหมด (MiB)',
+    freeMaxOpenUploadMibPerUser: 'การอัปโหลดที่กำลังทำต่อผู้ใช้ Free รวมกัน (MiB)',
+    freeUploadSharePercent: 'สัดส่วนพื้นที่ดิสก์สำหรับอัปโหลดที่ผู้ใช้ Free ใช้ร่วมกันได้ (%)',
+    failedUploadRetentionHours: 'จำนวนชั่วโมงที่เก็บการอัปโหลดที่ล้มเหลวก่อนลบ',
+    uploadsPerDayFloor: 'การอัปโหลดต่อวัน: ขีดจำกัดต่ำสุดที่ทุกแพ็กเกจได้รับ',
+    youtubeMaxAccountsPerUser: 'จำนวนช่อง YouTube ที่ผู้ใช้หนึ่งคนเชื่อมต่อได้',
+    youtubeOpenPublicationsPerUser: 'จำนวนการอัปโหลดไป YouTube ที่ผู้ใช้หนึ่งคนรอคิวได้พร้อมกัน',
+    maxSearchesPerJob: 'จำนวนการค้นหาเว็บสูงสุดต่อหนึ่งงาน',
     deniedPlatforms: 'แพลตฟอร์มที่ถูกบล็อก',
     deniedPlatformsHint: 'ชื่อแพลตฟอร์มคั่นด้วยจุลภาค',
     plansTitle: 'แพ็กเกจ',
@@ -629,6 +639,7 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     unknown: 'เกิดข้อผิดพลาด ลองอีกครั้ง',
     dailyProbeLimit: 'วันนี้คุณตรวจลิงก์วิดีโอมากเกินไป ลองใหม่พรุ่งนี้',
     fileSourceDisabled: 'การเริ่มจากไฟล์ที่อัปโหลดปิดอยู่ในขณะนี้ ใช้ลิงก์วิดีโอแทน',
+    youtubeDownloadDisabled: 'การดาวน์โหลดวิดีโอจาก YouTube ปิดอยู่ในขณะนี้ โปรดอัปโหลดไฟล์วิดีโอแทน',
     dailyUploadLimit: 'วันนี้คุณอัปโหลดวิดีโอมากเกินไป ลองใหม่พรุ่งนี้',
     uploadSpaceLimit:
       'วิดีโอของคุณที่ยังอัปโหลดอยู่หรือรองานอยู่ ใช้พื้นที่อัปโหลดของบัญชีจนเต็มแล้ว โปรดรอให้งานปัจจุบันเริ่มก่อน หรือเลือกไฟล์ที่เล็กกว่า',

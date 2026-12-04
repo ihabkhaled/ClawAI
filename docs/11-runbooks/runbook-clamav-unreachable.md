@@ -156,7 +156,7 @@ signature volume are unchanged.
   stream is refused, never `OK`, run a temporary container with `MaxFileSize 1M` and `AlertExceedsMax yes`: a 3 MB stream
   answers `Heuristics.Limits.Exceeded.MaxFileSize FOUND`.
 - **A refusal naming `Heuristics.Limits.Exceeded...` in the file-service log** is a file over a limit, or an archive that
-  expands past 2 GiB. It is a refusal on purpose, not a scanner fault.
+  expands past 2 GiB. It is a refusal on purpose, not a scanner fault. (A Highlight upload above 2 GiB is not sent whole: the worker scans it in 1.5 GiB windows, ADR-272, and no single window should ever come back with this.)
 
 ## Also check
 

@@ -191,6 +191,10 @@ describe('useHighlightUpload', () => {
     [HighlightErrorCode.HIGHLIGHT_DAILY_UPLOAD_LIMIT, 'highlights.errors.dailyUploadLimit'],
     [HighlightErrorCode.HIGHLIGHT_UPLOAD_SPACE_LIMIT, 'highlights.errors.uploadSpaceLimit'],
     [HighlightErrorCode.HIGHLIGHT_FILE_SOURCE_DISABLED, 'highlights.errors.fileSourceDisabled'],
+    [
+      HighlightErrorCode.HIGHLIGHT_YOUTUBE_DOWNLOAD_DISABLED,
+      'highlights.errors.youtubeDownloadDisabled',
+    ],
     [HighlightErrorCode.HIGHLIGHT_CONCURRENCY_LIMIT, 'highlights.upload.errors.busy'],
     [HighlightErrorCode.HIGHLIGHT_DISK_UNAVAILABLE, 'highlights.errors.capacity'],
   ])('shows the refusal of create (%s) by its code', async (code, key) => {

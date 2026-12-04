@@ -9,6 +9,7 @@ import {
   HIGHLIGHT_WORK_DIRECTORY,
 } from '../../contracts/constants/highlight-storage.constants';
 import { HIGHLIGHT_POLICY_PORT } from '../../contracts/constants/highlight-tokens.constants';
+import { requireHighlightYoutubeDownload } from '../../contracts/utilities/highlight-youtube-download.utility';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { MediaWorkspacePort } from '../../contracts/ports/highlight-media-workspace.port';
 import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
@@ -74,6 +75,12 @@ export class HighlightMediaWorkspaceService implements MediaWorkspacePort {
       if (admitted) await this.repository.setReservation(jobId, bytes, tx);
       return admitted;
     });
+  }
+
+  /** Throws when the ACTIVE policy no longer lets this address be downloaded (ADR-272). */
+  async requireDownloadAllowed(watchUrl: string): Promise<void> {
+    const { config } = await this.policy.active();
+    requireHighlightYoutubeDownload(config, watchUrl);
   }
 
   releaseDisk(jobId: string): Promise<void> {

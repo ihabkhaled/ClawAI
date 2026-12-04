@@ -10,14 +10,21 @@ import { PlatformModelChoiceService } from '../../../model-choice/services/platf
 import type { PlatformModelChoiceRefusal } from '../../../model-choice/types/platform-model-choice.types';
 import {
   HIGHLIGHT_DEFAULT_FREE_DAILY_BUDGET_MICRO_USD,
+  HIGHLIGHT_DEFAULT_FREE_UPLOAD_SHARE_PERCENT,
   HIGHLIGHT_DEFAULT_MAX_OPEN_UPLOAD_BYTES_PER_USER,
   HIGHLIGHT_DEFAULT_MAX_UPLOAD_BYTES,
+  HIGHLIGHT_DEFAULT_OPEN_PUBLICATIONS_PER_USER,
   HIGHLIGHT_DEFAULT_PROBES_PER_USER_PER_DAY,
   HIGHLIGHT_DEFAULT_RESULT_RETENTION_HOURS,
+  HIGHLIGHT_DEFAULT_SEARCHES_PER_JOB,
+  HIGHLIGHT_DEFAULT_UPLOADS_PER_DAY_FLOOR,
+  HIGHLIGHT_DEFAULT_YOUTUBE_MAX_ACCOUNTS,
 } from '../../contracts/constants/highlight-policy.constants';
+import { HIGHLIGHT_DEFAULT_FAILED_UPLOAD_RETENTION_HOURS } from '../../contracts/constants/highlight-retry.constants';
 import { HIGHLIGHT_POLICY_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
+import { highlightFreeOpenUploadMaxBytes } from '../../contracts/utilities/highlight-upload-limit.utility';
 import { HIGHLIGHT_POLICY_BOUNDS } from '../constants/highlight-policy-bounds.constants';
 import { HIGHLIGHT_POLICY_MODEL_ERROR_CODES } from '../constants/highlight-policy-model-errors.constants';
 import { HIGHLIGHT_POLICY_ERROR_LIMIT } from '../constants/highlight-policy-schema.constants';
@@ -135,6 +142,17 @@ export class HighlightPolicyAdminService {
         resultRetentionHours: HIGHLIGHT_DEFAULT_RESULT_RETENTION_HOURS,
         maxUploadBytes: HIGHLIGHT_DEFAULT_MAX_UPLOAD_BYTES,
         maxOpenUploadBytesPerUser: HIGHLIGHT_DEFAULT_MAX_OPEN_UPLOAD_BYTES_PER_USER,
+        // Not a constant: one largest file of this version, within the cap of every user.
+        freeMaxOpenUploadBytesPerUser: highlightFreeOpenUploadMaxBytes({
+          ...config,
+          freeMaxOpenUploadBytesPerUser: undefined,
+        }),
+        freeUploadSharePercent: HIGHLIGHT_DEFAULT_FREE_UPLOAD_SHARE_PERCENT,
+        failedUploadRetentionHours: HIGHLIGHT_DEFAULT_FAILED_UPLOAD_RETENTION_HOURS,
+        uploadsPerDayFloor: HIGHLIGHT_DEFAULT_UPLOADS_PER_DAY_FLOOR,
+        youtubeMaxAccountsPerUser: HIGHLIGHT_DEFAULT_YOUTUBE_MAX_ACCOUNTS,
+        youtubeOpenPublicationsPerUser: HIGHLIGHT_DEFAULT_OPEN_PUBLICATIONS_PER_USER,
+        maxSearchesPerJob: HIGHLIGHT_DEFAULT_SEARCHES_PER_JOB,
       },
       note: row.note,
       createdBy: row.createdBy,

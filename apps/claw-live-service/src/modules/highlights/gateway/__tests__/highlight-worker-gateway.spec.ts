@@ -36,6 +36,7 @@ import {
   PRICE_PER_MINUTE,
   PRICE_PER_RENDITION,
   PROVIDER_KEY,
+  redisCounters,
   seedJobRow,
   startTwoRoles,
   testConfig,
@@ -769,6 +770,17 @@ describe('research, speech and job events through the gateway', () => {
     Buffer.from('WAVE'),
     Buffer.alloc(64),
   ]);
+
+  it('stops searching at the ceiling the policy names', async () => {
+    redisCounters.clear();
+    Object.assign(policySwitches, { maxSearchesPerJob: 2 });
+    for (let index = 0; index < 4; index += 1) {
+      await raw(HIGHLIGHT_GATEWAY_PATHS.research, { lease, query: 'cup', language: null });
+    }
+    Reflect.deleteProperty(policySwitches, 'maxSearchesPerJob');
+    redisCounters.clear();
+    expect(roles.outside.callsTo('research.test')).toHaveLength(2);
+  });
 
   it('searches as the platform user, with the query sanitized, up to the job ceiling', async () => {
     const query = {

@@ -174,8 +174,9 @@ What the user sees: the upload shows "Checking the file for safety" while the ro
 READY. An infected file is refused (`HIGHLIGHT_UPLOAD_INFECTED`, "blocked because it did not pass the safety scan"), the file
 is deleted by the API and the signature is never shown or logged. **A scanner that cannot answer never lets a file through:**
 the check is retried 15 s, 45 s and 120 s later (4 tries, 20 minutes at most), then refused with
-`HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE` ("we could not scan the file right now"). The largest upload is 2,147,483,645 bytes
-(what ClamAV can scan); a longer video uses the link path.
+`HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE` ("we could not scan the file right now"). The largest upload is
+`min(maxUploadBytes ?? 4 GiB, maxSourceBytes, 20 GiB)`: a file above ClamAV's 2,147,483,645-byte stream limit is scanned in
+overlapping 1.5 GiB windows (ADR-272), each up to ten minutes, and any window that is not clean refuses the file.
 
 The worker logs one line when a check ends, with the upload id only (no file name, no signature):
 `upload check <id>: passed` or `upload check <id>: refused (<HIGHLIGHT_ code>)`. A retry logs nothing there.
@@ -474,8 +475,10 @@ a release).
 The check reads an upload once into `work/upload-check/<id>-g<generation>.bin` (mode 0400) on the worker's own volume, and
 sniffs, scans and probes that copy, because the API container can rewrite the original. Operate it like this:
 
-- **Disk:** up to 2 GiB more on the worker volume while a check runs (one check at a time per replica), on top of the job
-  budget. A volume without room makes the check "no verdict": retried, then "we could not scan the file right now".
+- **Disk:** one more copy of the file on the worker volume while a check runs (up to the largest upload, 4 GiB by default,
+  20 GiB at most; one check at a time per replica), on top of the job budget. **Raising `maxUploadBytes` to S needs, per
+  concurrent big job, about 2.4 x S of `diskBudgetBytes` and, per open upload, S more on the API volume; keep
+  `minFreeDiskBytes` free (creating an upload above 2 GiB needs 2 x S + `minFreeDiskBytes` free).** A volume without room makes the check "no verdict": retried, then "we could not scan the file right now".
 - **Leftovers:** the copy is removed when the check ends, whatever the outcome. After a crash, files of that folder older
   than 3 hours are removed when the worker starts. Never delete a fresh one by hand while a check runs.
 - **Trigger:** `highlight_worker_upload_guard` is rewritten by the API at boot (worker-role provisioning), not by a

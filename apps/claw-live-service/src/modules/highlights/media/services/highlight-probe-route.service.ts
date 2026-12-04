@@ -9,6 +9,7 @@ import { LivePlatform } from '../../../../generated/prisma';
 import { HIGHLIGHT_SOURCE_SECONDS_CEILING } from '../../contracts/constants/highlight-limits.constants';
 import { HIGHLIGHT_DEFAULT_PROBES_PER_USER_PER_DAY } from '../../contracts/constants/highlight-policy.constants';
 import { HIGHLIGHT_PUBLICATION_PORT } from '../../contracts/constants/highlight-tokens.constants';
+import { requireHighlightYoutubeDownload } from '../../contracts/utilities/highlight-youtube-download.utility';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { PublicationPort } from '../../contracts/ports/highlight-publication.port';
 import { HighlightAccessService } from '../../shared/services/highlight-access.service';
@@ -54,6 +55,8 @@ export class HighlightProbeRouteService {
     { plan, policy }: HighlightCallerAccess,
   ): Promise<HighlightProbeResponse> {
     const { config } = policy;
+    // A refused YouTube link is not counted: nothing is read for it (ADR-272).
+    requireHighlightYoutubeDownload(config, url);
     await this.countAgainstToday(userId, config.probesPerUserPerDay);
     const { probe } = await this.probes.probeDetailed({
       userId,

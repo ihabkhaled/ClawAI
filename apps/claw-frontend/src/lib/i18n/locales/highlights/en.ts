@@ -531,8 +531,18 @@ export const highlightsEn: HighlightsLocaleTranslation = {
       'Ask for the experimental YouTube download permission when a user connects a channel',
     youtubeDownloadScopeHint:
       "Experimental. Google does not document this permission, and nothing in ClawAI uses it yet. When on, users see one extra, optional permission on Google's screen, and Google's app review may ask why it is requested. Off by default.",
-    maxUploadMib: 'Largest uploaded video file (MiB)',
+    youtubeDownloadEnabled: 'Download videos from YouTube links',
+    youtubeDownloadEnabledHint:
+      'On by default. When off, the video of a YouTube link is not downloaded in Highlight or in chat: nothing is charged and the user is asked to upload the file instead. Titles and captions still work. Publishing clips to YouTube is not affected.',
+    maxUploadGib: 'Largest uploaded video file (GiB)',
     maxOpenUploadMibPerUser: 'Uploads in progress per user, all together (MiB)',
+    freeMaxOpenUploadMibPerUser: 'Uploads in progress per Free user, all together (MiB)',
+    freeUploadSharePercent: 'Share of the upload disk space that Free users may use together (%)',
+    failedUploadRetentionHours: 'Hours a failed upload is kept before it is removed',
+    uploadsPerDayFloor: 'Uploads per day: the lowest limit any plan gets',
+    youtubeMaxAccountsPerUser: 'YouTube channels one user may connect',
+    youtubeOpenPublicationsPerUser: 'YouTube uploads one user may have waiting at once',
+    maxSearchesPerJob: 'Most web searches one job may run',
     deniedPlatforms: 'Blocked platforms',
     deniedPlatformsHint: 'Platform names separated by commas.',
     plansTitle: 'Plans',
@@ -663,6 +673,8 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     dailyProbeLimit: 'You checked too many video links today. Try again tomorrow.',
     fileSourceDisabled:
       'Starting from an uploaded file is switched off right now. Use a video link.',
+    youtubeDownloadDisabled:
+      'Downloading videos from YouTube is turned off right now. Upload the video file instead.',
     dailyUploadLimit: 'You uploaded too many videos today. Try again tomorrow.',
     uploadSpaceLimit:
       'Your videos that are still uploading or waiting for a job already use all the upload space of your account. Wait until your current jobs have started, or choose a smaller file.',

@@ -47,6 +47,8 @@ export enum HighlightErrorCode {
   HIGHLIGHT_INSUFFICIENT_CREDIT = 'HIGHLIGHT_INSUFFICIENT_CREDIT',
   /** An administrator switched video-file uploads off (`fileSourceEnabled`); links still work. */
   HIGHLIGHT_FILE_SOURCE_DISABLED = 'HIGHLIGHT_FILE_SOURCE_DISABLED',
+  /** The administrator turned YouTube video downloads off (ADR-272): upload the file instead. */
+  HIGHLIGHT_YOUTUBE_DOWNLOAD_DISABLED = 'HIGHLIGHT_YOUTUBE_DOWNLOAD_DISABLED',
   /** A chunk with a wrong index or length. Nothing was stored. */
   HIGHLIGHT_UPLOAD_CHUNK_INVALID = 'HIGHLIGHT_UPLOAD_CHUNK_INVALID',
   /** `complete` was called before every chunk arrived. */

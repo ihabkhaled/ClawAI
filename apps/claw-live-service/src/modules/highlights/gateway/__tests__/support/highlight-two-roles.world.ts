@@ -156,13 +156,15 @@ export class FakeOutside {
   };
 }
 
+/** The fake Redis counters; a test that counts from zero clears them. */
+export const redisCounters = new Map<string, number>();
+
 function fakeRedis(): Record<string, unknown> {
-  const counters = new Map<string, number>();
   const leases = new Map<string, string>();
   return {
     incr: async (key: string) => {
-      const next = (counters.get(key) ?? 0) + 1;
-      counters.set(key, next);
+      const next = (redisCounters.get(key) ?? 0) + 1;
+      redisCounters.set(key, next);
       return next;
     },
     expire: async () => 1,

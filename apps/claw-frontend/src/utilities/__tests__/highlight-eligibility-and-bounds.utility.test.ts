@@ -217,13 +217,39 @@ describe("the policy editor enforces the server's bounds", () => {
     const refused = {
       messageKey: 'highlights.admin.notBelow',
       params: {},
-      fieldLabelKey: 'highlights.admin.maxUploadMib',
+      fieldLabelKey: 'highlights.admin.maxUploadGib',
     };
     expect(cap({ maxUploadBytes: 64 * MIB, maxOpenUploadBytesPerUser: 63 * MIB })).toEqual(refused);
     expect(cap({ maxUploadBytes: 64 * MIB, maxOpenUploadBytesPerUser: 64 * MIB })).toBeUndefined();
-    expect(cap({ maxOpenUploadBytesPerUser: 1024 * MIB })).toEqual(refused);
-    expect(cap({ maxOpenUploadBytesPerUser: 2048 * MIB })).toBeUndefined();
+    // No upload size named: 4 GiB, which a 2 GiB cap no longer holds (ADR-272).
+    expect(cap({ maxOpenUploadBytesPerUser: 2048 * MIB })).toEqual(refused);
+    expect(cap({ maxOpenUploadBytesPerUser: 4096 * MIB })).toBeUndefined();
     expect(cap({})).toBeUndefined();
+  });
+
+  it('holds the largest upload to the source cap and to 20 GiB (ADR-272)', () => {
+    const GIB = 1024 ** 3;
+    const upload = (settings: object) => problems(settings as never).get('maxUploadBytes');
+    // VALID.maxSourceBytes is 8 GiB.
+    expect(upload({ maxUploadBytes: 8 * GIB })).toBeUndefined();
+    expect(upload({ maxUploadBytes: 9 * GIB })).toEqual({
+      messageKey: 'highlights.admin.notAbove',
+      params: {},
+      fieldLabelKey: 'highlights.admin.maxSourceMib',
+    });
+    // A cap above the source cap is measured against the source cap, never above 20 GiB.
+    const wide = problems({
+      maxSourceBytes: 20 * GIB,
+      maxUploadBytes: 20 * GIB,
+      maxOpenUploadBytesPerUser: 19 * GIB,
+    } as never);
+    expect(wide.get('maxOpenUploadBytesPerUser')?.messageKey).toBe('highlights.admin.notBelow');
+    const fits = problems({
+      maxSourceBytes: 20 * GIB,
+      maxUploadBytes: 20 * GIB,
+      maxOpenUploadBytesPerUser: 20 * GIB,
+    } as never);
+    expect(fits.get('maxOpenUploadBytesPerUser')).toBeUndefined();
   });
 
   it('lets only the free plan have a zero price, and keeps the default plan off', () => {

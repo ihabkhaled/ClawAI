@@ -1,6 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { MediaLinkFailureCode } from '@claw/shared-types';
 
+import { HIGHLIGHT_POLICY_PORT } from '../../highlights/contracts/constants/highlight-tokens.constants';
+import type { HighlightPolicyPort } from '../../highlights/contracts/ports/highlight-policy.port';
+import { isHighlightYoutubeDownloadOff } from '../../highlights/contracts/utilities/highlight-youtube-download.utility';
 import { LivePolicyService } from '../../policy/services/live-policy.service';
 import {
   MEDIA_LINK_DAILY_CAPS,
@@ -16,7 +19,20 @@ export class MediaLinkGateService {
   constructor(
     private readonly policy: LivePolicyService,
     private readonly quota: MediaLinkQuotaRepository,
+    @Inject(HIGHLIGHT_POLICY_PORT) private readonly highlightPolicy: HighlightPolicyPort,
   ) {}
+
+  /**
+   * The video-download switch of the Highlight settings (ADR-272); absent means on. Only a video
+   * download asks: titles and captions do not. An unreadable policy refuses.
+   */
+  async assertDownloadAllowed(url: string): Promise<void> {
+    const active = await this.highlightPolicy.active().catch(() => null);
+    if (active === null) throw new MediaLinkError(MediaLinkFailureCode.UNAVAILABLE);
+    if (isHighlightYoutubeDownloadOff(active.config, url)) {
+      throw new MediaLinkError(MediaLinkFailureCode.DOWNLOAD_DISABLED);
+    }
+  }
 
   /** `chatMediaLinksEnabled` in the active Live policy; absent means on. */
   async assertEnabled(): Promise<void> {

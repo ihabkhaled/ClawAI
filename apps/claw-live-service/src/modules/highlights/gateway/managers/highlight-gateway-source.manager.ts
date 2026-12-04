@@ -13,15 +13,17 @@ import {
   maxHighlightPieces,
 } from '../../analysis/utilities/highlight-speech-piece.utility';
 import type { HighlightTranscriptionOutcome } from '../../analysis/types/highlight-analysis.types';
-import { HIGHLIGHT_RESEARCH_PORT } from '../../contracts/constants/highlight-tokens.constants';
+import { HIGHLIGHT_DEFAULT_SEARCHES_PER_JOB } from '../../contracts/constants/highlight-policy.constants';
+import {
+  HIGHLIGHT_POLICY_PORT,
+  HIGHLIGHT_RESEARCH_PORT,
+} from '../../contracts/constants/highlight-tokens.constants';
+import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
 import type { ResearchPort } from '../../contracts/ports/highlight-research.port';
 import { HighlightPlatformBudgetService } from '../../models/services/highlight-platform-budget.service';
 import { HighlightTranscriptionOutcomeKind } from '../../analysis/enums/highlight-transcription-outcome-kind.enum';
 import type { HighlightResearchNoteInput } from '../../contracts/types/highlight-research.types';
-import {
-  HIGHLIGHT_GATEWAY_MAX_SEARCHES_PER_JOB,
-  HIGHLIGHT_GATEWAY_SPEECH_ATTEMPTS_PER_PIECE,
-} from '../constants/highlight-gateway.constants';
+import { HIGHLIGHT_GATEWAY_SPEECH_ATTEMPTS_PER_PIECE } from '../constants/highlight-gateway.constants';
 import {
   HIGHLIGHT_GATEWAY_SEARCH_COUNTER,
   HIGHLIGHT_GATEWAY_SPEECH_COUNTER,
@@ -55,6 +57,7 @@ export class HighlightGatewaySourceManager {
     private readonly budget: HighlightPlatformBudgetService,
     private readonly speechCosts: HighlightAnalysisRepository,
     @Inject(HIGHLIGHT_RESEARCH_PORT) private readonly research: ResearchPort,
+    @Inject(HIGHLIGHT_POLICY_PORT) private readonly policy: HighlightPolicyPort,
   ) {}
 
   async search(
@@ -62,10 +65,11 @@ export class HighlightGatewaySourceManager {
     signal: AbortSignal,
   ): Promise<{ notes: HighlightResearchNoteInput[] }> {
     const job = await this.leases.runningJob(body.lease);
+    const { config } = await this.policy.active();
     const isAllowed = await this.counter.admit(
       HIGHLIGHT_GATEWAY_SEARCH_COUNTER,
       job.id,
-      HIGHLIGHT_GATEWAY_MAX_SEARCHES_PER_JOB,
+      config.maxSearchesPerJob ?? HIGHLIGHT_DEFAULT_SEARCHES_PER_JOB,
     );
     if (!isAllowed) {
       this.logger.error(`the job used its search ceiling jobId=${job.id}`);

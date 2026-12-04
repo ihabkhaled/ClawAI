@@ -1,4 +1,5 @@
 import { LiveRole } from '../../../../common/enums/live-role.enum';
+import { highlightScanExtraMs } from '../../contracts/utilities/highlight-scan-window.utility';
 import {
   HIGHLIGHT_UPLOAD_CHECK_BUDGET_MS,
   HIGHLIGHT_UPLOAD_CHECK_MAX_ATTEMPTS,
@@ -13,6 +14,7 @@ export function highlightUploadRetryDelayMs(
   attempts: number,
   queuedAt: Date,
   now: Date = new Date(),
+  sizeBytes: bigint = 0n,
 ): number | null {
   if (attempts >= HIGHLIGHT_UPLOAD_CHECK_MAX_ATTEMPTS) return null;
   const waited = now.getTime() - queuedAt.getTime();
@@ -20,7 +22,8 @@ export function highlightUploadRetryDelayMs(
     HIGHLIGHT_UPLOAD_CHECK_RETRY_DELAYS_MS[attempts - 1] ??
     HIGHLIGHT_UPLOAD_CHECK_RETRY_DELAYS_MS.at(-1) ??
     0;
-  return waited + delay > HIGHLIGHT_UPLOAD_CHECK_BUDGET_MS ? null : delay;
+  const budget = HIGHLIGHT_UPLOAD_CHECK_BUDGET_MS + highlightScanExtraMs(sizeBytes);
+  return waited + delay > budget ? null : delay;
 }
 
 /**

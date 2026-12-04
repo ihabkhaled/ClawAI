@@ -19,7 +19,6 @@ export const HIGHLIGHT_UPLOAD_SPARE_STEPS = 40;
 export const HIGHLIGHT_UPLOAD_QUEUE_EXPIRY_MS = 7 * 24 * 60 * 60_000;
 export const HIGHLIGHT_UPLOAD_CANDIDATES = 500;
 export const HIGHLIGHT_UPLOAD_SWEEP_BATCH = 50;
-export const HIGHLIGHT_OPEN_PUBLICATIONS_PER_USER = 100;
 /** The most clips one request for a whole job takes (the policy's clip ceiling). */
 export const HIGHLIGHT_PUBLISH_CLIP_IDS_MAX = 50;
 export const HIGHLIGHT_STOP_PASSES = 3;

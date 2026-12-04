@@ -40,7 +40,17 @@ const KEYS = [
   'highlights.admin.maxOpenUploadMibPerUser',
   'highlights.errors.uploadFailed',
   'highlights.admin.fileSourceEnabled',
-  'highlights.admin.maxUploadMib',
+  'highlights.admin.maxUploadGib',
+  'highlights.admin.freeMaxOpenUploadMibPerUser',
+  'highlights.admin.freeUploadSharePercent',
+  'highlights.admin.failedUploadRetentionHours',
+  'highlights.admin.uploadsPerDayFloor',
+  'highlights.admin.youtubeMaxAccountsPerUser',
+  'highlights.admin.youtubeOpenPublicationsPerUser',
+  'highlights.admin.maxSearchesPerJob',
+  'highlights.admin.youtubeDownloadEnabled',
+  'highlights.admin.youtubeDownloadEnabledHint',
+  'highlights.errors.youtubeDownloadDisabled',
 ];
 const PLACEHOLDER = /\{[a-zA-Z]+\}/gu;
 const text = (locale: Locale, key: string): string =>

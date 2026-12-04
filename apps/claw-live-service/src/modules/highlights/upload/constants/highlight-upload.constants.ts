@@ -51,7 +51,6 @@ export const HIGHLIGHT_UPLOAD_SWEEP_BATCH = 100;
  * Uploads a user may start in a UTC day: `jobsPerDay` of their plan times 3, never fewer than 5. A
  * refused or cancelled upload counts too (abuse limit, not money).
  */
-export const HIGHLIGHT_UPLOADS_PER_DAY_MIN = 5;
 export const HIGHLIGHT_UPLOADS_PER_JOB_FACTOR = 3;
 
 /**

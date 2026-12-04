@@ -1,6 +1,7 @@
 import type { HighlightPlanPolicy, HighlightPolicyConfig } from '@claw/shared-types';
 
 import {
+  HIGHLIGHT_BYTES_PER_GIB,
   HIGHLIGHT_BYTES_PER_MIB,
   HIGHLIGHT_DEFAULT_PLAN_PATH,
   HIGHLIGHT_PLANS_PATH,
@@ -19,6 +20,12 @@ import { parseMajorToMicroUsd } from '@/utilities/credit.utility';
 import { microUsdToDecimalString } from '@/utilities/model-cost.utility';
 import { platformModelRefsWithStyles } from '@/utilities/platform-model-chain.utility';
 
+/** The bytes in one typed unit of a size field; every other kind is typed as it is stored. */
+const BYTES_PER_UNIT: Partial<Record<HighlightPolicyFieldKind, number>> = {
+  [HighlightPolicyFieldKind.MEBIBYTES]: HIGHLIGHT_BYTES_PER_MIB,
+  [HighlightPolicyFieldKind.GIBIBYTES]: HIGHLIGHT_BYTES_PER_GIB,
+};
+
 export function formatHighlightPolicyValue(
   value: number | null,
   kind: HighlightPolicyFieldKind,
@@ -29,9 +36,7 @@ export function formatHighlightPolicyValue(
   if (kind === HighlightPolicyFieldKind.MONEY) {
     return microUsdToDecimalString(value);
   }
-  return String(
-    kind === HighlightPolicyFieldKind.MEBIBYTES ? value / HIGHLIGHT_BYTES_PER_MIB : value,
-  );
+  return String(value / (BYTES_PER_UNIT[kind] ?? 1));
 }
 
 function parseWhole(text: string): number | undefined {
@@ -53,10 +58,7 @@ export function parseHighlightPolicyValue(
     return parseMajorToMicroUsd(trimmed) ?? undefined;
   }
   const whole = parseWhole(trimmed);
-  if (whole === undefined || kind !== HighlightPolicyFieldKind.MEBIBYTES) {
-    return whole;
-  }
-  return whole * HIGHLIGHT_BYTES_PER_MIB;
+  return whole === undefined ? undefined : whole * (BYTES_PER_UNIT[kind] ?? 1);
 }
 
 function planPath(slug: string | null, key: string): string {

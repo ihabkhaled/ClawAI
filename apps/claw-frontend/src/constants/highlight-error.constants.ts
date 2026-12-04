@@ -44,6 +44,8 @@ export const HIGHLIGHT_ERROR_MESSAGES: Readonly<Record<HighlightErrorCode, Highl
     [HighlightErrorCode.HIGHLIGHT_DAILY_TOKENS_EXHAUSTED]:
       HighlightErrorMessage.DAILY_TOKENS_EXHAUSTED,
     [HighlightErrorCode.HIGHLIGHT_FILE_SOURCE_DISABLED]: HighlightErrorMessage.FILE_SOURCE_DISABLED,
+    [HighlightErrorCode.HIGHLIGHT_YOUTUBE_DOWNLOAD_DISABLED]:
+      HighlightErrorMessage.YOUTUBE_DOWNLOAD_DISABLED,
     [HighlightErrorCode.HIGHLIGHT_UPLOAD_CHUNK_INVALID]: HighlightErrorMessage.UPLOAD_FAILED,
     [HighlightErrorCode.HIGHLIGHT_UPLOAD_INCOMPLETE]: HighlightErrorMessage.UPLOAD_FAILED,
     [HighlightErrorCode.HIGHLIGHT_UPLOAD_INFECTED]: HighlightErrorMessage.UPLOAD_INFECTED,

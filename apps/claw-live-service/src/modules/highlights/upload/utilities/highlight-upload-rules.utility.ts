@@ -1,7 +1,12 @@
 // The rules of the video-file source that need no disk and no database (ADR-254).
 
-import { HighlightErrorCode, type HighlightPlanPolicy } from '@claw/shared-types';
+import {
+  HighlightErrorCode,
+  type HighlightPlanPolicy,
+  type HighlightPolicyAddedSettings,
+} from '@claw/shared-types';
 
+import { HIGHLIGHT_DEFAULT_UPLOADS_PER_DAY_FLOOR } from '../../contracts/constants/highlight-policy.constants';
 import type { HighlightMediaFileInfo } from '../../contracts/types/highlight-media.types';
 import {
   HIGHLIGHT_UPLOAD_CHUNK_BYTES,
@@ -10,15 +15,17 @@ import {
   HIGHLIGHT_UPLOAD_MAX_CHUNKS,
   HIGHLIGHT_UPLOAD_MIN_BYTES_PER_SECOND,
   HIGHLIGHT_UPLOAD_MOV_FORMATS,
-  HIGHLIGHT_UPLOADS_PER_DAY_MIN,
   HIGHLIGHT_UPLOADS_PER_JOB_FACTOR,
 } from '../constants/highlight-upload.constants';
 import type { HighlightUploadVerdict } from '../types/highlight-upload.types';
 
-/** Uploads one user may start in a UTC day. */
-export function highlightUploadDailyCap(plan: Pick<HighlightPlanPolicy, 'jobsPerDay'>): number {
+/** Uploads one user may start in a UTC day: three per job of the plan, never below the floor. */
+export function highlightUploadDailyCap(
+  plan: Pick<HighlightPlanPolicy, 'jobsPerDay'>,
+  config: Pick<HighlightPolicyAddedSettings, 'uploadsPerDayFloor'> = {},
+): number {
   return Math.max(
-    HIGHLIGHT_UPLOADS_PER_DAY_MIN,
+    config.uploadsPerDayFloor ?? HIGHLIGHT_DEFAULT_UPLOADS_PER_DAY_FLOOR,
     plan.jobsPerDay * HIGHLIGHT_UPLOADS_PER_JOB_FACTOR,
   );
 }

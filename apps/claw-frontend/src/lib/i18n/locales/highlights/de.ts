@@ -542,8 +542,20 @@ export const highlightsDe: HighlightsLocaleTranslation = {
       'Beim Verbinden eines Kanals die experimentelle YouTube-Download-Berechtigung anfragen',
     youtubeDownloadScopeHint:
       'Experimentell. Google dokumentiert diese Berechtigung nicht, und nichts in ClawAI nutzt sie bisher. Ist die Option an, sehen Nutzer auf dem Google-Bildschirm eine zusätzliche, optionale Berechtigung, und die App-Prüfung von Google fragt möglicherweise nach dem Grund. Standardmäßig aus.',
-    maxUploadMib: 'Größte hochgeladene Videodatei (MiB)',
+    youtubeDownloadEnabled: 'Videos von YouTube-Links herunterladen',
+    youtubeDownloadEnabledHint:
+      'Standardmäßig an. Ist die Option aus, wird das Video eines YouTube-Links weder in Highlight noch im Chat heruntergeladen: Es wird nichts berechnet, und der Nutzer wird gebeten, stattdessen die Datei hochzuladen. Titel und Untertitel funktionieren weiter. Das Veröffentlichen von Clips auf YouTube bleibt unberührt.',
+    maxUploadGib: 'Größte hochgeladene Videodatei (GiB)',
     maxOpenUploadMibPerUser: 'Laufende Uploads je Nutzer, insgesamt (MiB)',
+    freeMaxOpenUploadMibPerUser: 'Laufende Uploads pro Free-Nutzer, insgesamt (MiB)',
+    freeUploadSharePercent:
+      'Anteil des Upload-Speicherplatzes, den Free-Nutzer zusammen belegen dürfen (%)',
+    failedUploadRetentionHours:
+      'Stunden, die ein fehlgeschlagener Upload aufbewahrt wird, bevor er entfernt wird',
+    uploadsPerDayFloor: 'Uploads pro Tag: das niedrigste Limit, das ein Tarif bekommt',
+    youtubeMaxAccountsPerUser: 'YouTube-Kanäle, die ein Nutzer verbinden darf',
+    youtubeOpenPublicationsPerUser: 'Wartende YouTube-Uploads pro Nutzer gleichzeitig',
+    maxSearchesPerJob: 'Höchstzahl an Websuchen pro Auftrag',
     deniedPlatforms: 'Gesperrte Plattformen',
     deniedPlatformsHint: 'Plattformnamen, durch Kommas getrennt.',
     plansTitle: 'Tarife',
@@ -682,6 +694,8 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     dailyProbeLimit: 'Du hast heute zu viele Videolinks geprüft. Versuch es morgen erneut.',
     fileSourceDisabled:
       'Der Start aus einer hochgeladenen Datei ist gerade abgeschaltet. Nutze einen Videolink.',
+    youtubeDownloadDisabled:
+      'Das Herunterladen von YouTube-Videos ist gerade ausgeschaltet. Lade stattdessen die Videodatei hoch.',
     dailyUploadLimit: 'Du hast heute zu viele Videos hochgeladen. Versuche es morgen erneut.',
     uploadSpaceLimit:
       'Deine Videos, die noch hochgeladen werden oder auf einen Auftrag warten, belegen bereits den gesamten Upload-Speicher deines Kontos. Warte, bis deine aktuellen Aufträge gestartet sind, oder wähle eine kleinere Datei.',

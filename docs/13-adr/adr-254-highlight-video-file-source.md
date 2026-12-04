@@ -3,7 +3,8 @@
 - Status: Accepted (2026-12-02). Built and tested; deploy state is in the QA record.
 - **Amended by [ADR-259](adr-259-highlight-upload-is-checked-in-the-isolated-worker-with-clamav.md) (2026-12-03):** the check
   described in decision 4 and in "Not chosen" no longer runs in the API container. The API only queues it; the isolated
-  worker scans the file with ClamAV, then probes it. The upload cap is also never above what ClamAV can scan (2 GiB - 3).
+  worker scans the file with ClamAV, then probes it. The upload cap was also never above what ClamAV can scan (2 GiB - 3), until
+  [ADR-272](adr-272-highlight-big-uploads-are-scanned-in-windows-and-more-limits-are-settings.md) (2026-12-04) scanned bigger files in windows.
 - Amends: [ADR-237](adr-237-highlight-studio.md) (the source was always a link) and
   [ADR-247](adr-247-highlight-speech-pieces-and-forced-cuts.md) (nothing changes after ACQUIRE).
 - QA: [highlight-video-file-source](../qa-evidence/2026-12-02-highlight-video-file-source.md).

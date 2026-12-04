@@ -888,7 +888,7 @@ and the next section.
   `highlight-worker`; `scripts/claw.sh reset:credentials` removes it too.
 - **Limits.** One active upload per user (a repeated create for the same untouched file answers the same upload; replaced when idle for 2 minutes or when it is a checked file no job took;
   `429 HIGHLIGHT_CONCURRENCY_LIMIT` otherwise); a daily cap of `max(5, 3 x plan.jobsPerDay)` creates
-  (`429 HIGHLIGHT_DAILY_UPLOAD_LIMIT`); size `min(maxUploadBytes ?? 4 GiB, maxSourceBytes, 2,147,483,645)` (the last is what ClamAV can scan;
+  (`429 HIGHLIGHT_DAILY_UPLOAD_LIMIT`); size `min(maxUploadBytes ?? 4 GiB, maxSourceBytes, 20 GiB)` (a file above ClamAV's 2,147,483,645-byte stream limit is scanned in overlapping windows, ADR-272;
   `422 HIGHLIGHT_SOURCE_TOO_LARGE`); the user's own open and queued uploads together at most `maxOpenUploadBytesPerUser ?? 4 GiB` (summed and inserted
   under a per-user advisory lock; `429 HIGHLIGHT_UPLOAD_SPACE_LIMIT`, ADR-259 decision 17; a Free account's cap is
   `min(freeMaxOpenUploadBytesPerUser ?? the largest upload, that per-user cap)`, and a Free create is refused with
@@ -960,7 +960,7 @@ and the next section.
   `PUT /api/v1/highlights/admin/policy` (the editor keeps them on its next save). An older live-service refuses a
   version that names them.
 - **Policy.** `maxOpenUploadBytesPerUser` (absent = 4 GiB, MiB field in the admin editor), `fileSourceEnabled` (absent = on) and `maxUploadBytes` (absent = 4 GiB, range 1 to 20 GiB in
-  `HIGHLIGHT_POLICY_BOUNDS.added`; the effective cap is never above 2,147,483,645, ADR-259), both optional in the strict schema like `wordTimingEnabled`; `GET
+  `HIGHLIGHT_POLICY_BOUNDS.added`; the effective cap is never above 20 GiB and never above `maxSourceBytes`, ADR-272), both optional in the strict schema like `wordTimingEnabled`; `GET
 /highlights/config` sends `limits.maxUploadBytes` and `limits.fileSourceEnabled`. The admin editor has the switch
   and a MiB field.
 - **Edge.** nginx location `~ ^/api/v1/highlights/uploads/[^/]+/chunks/[0-9]+$` (POST, 4 MiB: exactly one chunk, the raw parser's limit; 5 MiB until ADR-259), in `locations.conf`
@@ -994,7 +994,14 @@ bytes and scanned before a media parser or a disk sees it. Decision: the amendme
   with no scanner provided behaves the same (the port is `@Optional()` so the class still builds; the worker graph spec proves
   it is wired). Not scanned twice: an UPLOAD job (its check did) and a source an earlier run recorded. The download itself is
   capped at `highlightLinkSourceMaxBytes` = min(policy `maxSourceBytes`, 2,147,483,645), so a file ClamAV cannot take stops
-  early. The billing, retention and quota rules are unchanged (the new failure codes are not in
+  early (a link download is not windowed, ADR-272).
+
+- **More settings and a switch (ADR-272).** Optional policy keys, absent = today's value, never seeded, each with a server
+  range in `HIGHLIGHT_POLICY_BOUNDS.added` and its default in the admin view's `defaults`:
+  `freeMaxOpenUploadBytesPerUser`, `freeUploadSharePercent` (50), `failedUploadRetentionHours` (24),
+  `uploadsPerDayFloor` (5), `youtubeMaxAccountsPerUser` (5), `youtubeOpenPublicationsPerUser` (100),
+  `maxSearchesPerJob` (40). The switch `youtubeDownloadEnabled` (absent = on) stops YouTube video downloads in Highlight
+  and in chat's link fetch, before any charge. The admin page types the largest upload in GiB (up to 20). The billing, retention and quota rules are unchanged (the new failure codes are not in
   `HIGHLIGHT_USER_CAUSED_FAILURE_CODES`, so a scanner outage never counts against the user's month; an infected file does not
   count either, the daily limit still counts every job).
 - **G6, `POST /live/sessions/:id/audio`.** `LiveCaptureService.ingest` scans the chunk (one call, at most 400 KB) AFTER the

@@ -116,7 +116,7 @@ export type HighlightPolicyAddedSettings = {
   probesPerUserPerDay?: number;
   /**
    * Hours the results of a finished job (clips, thumbnails, captions, titles, descriptions, tags
-   * and everything derived for them) can be downloaded before they are wiped for good. Default 2
+   * and everything derived for them) can be downloaded before they are wiped for good. Default 4
    * (ADR-249). A job keeps the value of the policy version it was started under.
    */
   resultRetentionHours?: number;
@@ -130,6 +130,20 @@ export type HighlightPolicyAddedSettings = {
    * Default 4 GiB.
    */
   maxOpenUploadBytesPerUser?: number;
+  /** The same for a Free account. Default one largest file; never above the cap of every user. */
+  freeMaxOpenUploadBytesPerUser?: number;
+  /** Share of `diskBudgetBytes` all open uploads may reach before Free is refused. Default 50. */
+  freeUploadSharePercent?: number;
+  /** Hours the uploaded file of an unsuccessful job is kept for a retry. Default 24; 0 keeps none. */
+  failedUploadRetentionHours?: number;
+  /** Uploads a user may always start in a UTC day, whatever the plan's jobs. Default 5. */
+  uploadsPerDayFloor?: number;
+  /** YouTube channels one user may have connected. Default 5. */
+  youtubeMaxAccountsPerUser?: number;
+  /** YouTube uploads one user may have waiting or running. Default 100. */
+  youtubeOpenPublicationsPerUser?: number;
+  /** Web searches the research stage of one job may make. Default 40. */
+  maxSearchesPerJob?: number;
 };
 
 export type HighlightPolicyAddedNumberKey = keyof HighlightPolicyAddedSettings;
@@ -154,6 +168,12 @@ export type HighlightPolicyAddedSwitches = {
    * carries it.
    */
   youtubeDownloadScopeEnabled?: boolean;
+  /**
+   * Whether the video of a YouTube link may be downloaded, by a Highlight job and by chat's link
+   * analysis (ADR-272). Absent means ON. Off refuses before any charge; titles, captions and
+   * uploading TO YouTube are not affected.
+   */
+  youtubeDownloadEnabled?: boolean;
 };
 
 /** What a stored policy version may hold. */

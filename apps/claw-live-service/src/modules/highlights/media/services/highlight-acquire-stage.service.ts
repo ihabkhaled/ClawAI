@@ -303,6 +303,8 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
     const hasRow = (await this.workspace.findAsset(ctx.job.id, HighlightAssetKind.SOURCE)) !== null;
     const finished = hasRow ? null : await this.finishedDownload(directory);
     if (finished !== null) return finished;
+    // A job already past PREFLIGHT stops here too, with no download (ADR-272).
+    await this.workspace.requireDownloadAllowed(ctx.job.watchUrl);
     const file = await this.downloadWithinScanLimit(ctx, directory, signal, progress);
     return file.path;
   }

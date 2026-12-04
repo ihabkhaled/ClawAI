@@ -55,7 +55,6 @@ export const HIGHLIGHT_YOUTUBE_CALLBACK_PATH = '/highlights/youtube/callback';
 export const HIGHLIGHT_YOUTUBE_APP_ID = 'singleton';
 export const HIGHLIGHT_OAUTH_RANDOM_BYTES = 32;
 export const HIGHLIGHT_OAUTH_STATE_TTL_MS = 10 * 60_000;
-export const HIGHLIGHT_YOUTUBE_MAX_ACCOUNTS = 5;
 export const HIGHLIGHT_CHANNEL_TITLE_MAX_CHARS = 100;
 export const HIGHLIGHT_CHANNEL_LOCK_PREFIX = 'highlight:youtube:channel:';
 

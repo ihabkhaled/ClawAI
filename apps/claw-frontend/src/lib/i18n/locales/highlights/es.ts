@@ -541,8 +541,20 @@ export const highlightsEs: HighlightsLocaleTranslation = {
       'Pedir el permiso experimental de descarga de YouTube cuando un usuario conecta un canal',
     youtubeDownloadScopeHint:
       'Experimental. Google no documenta este permiso y nada en ClawAI lo usa todavía. Si se activa, los usuarios ven un permiso adicional opcional en la pantalla de Google, y la revisión de la app por parte de Google puede preguntar por qué se pide. Desactivado por defecto.',
-    maxUploadMib: 'Archivo de vídeo subido más grande (MiB)',
+    youtubeDownloadEnabled: 'Descargar vídeos de enlaces de YouTube',
+    youtubeDownloadEnabledHint:
+      'Activado por defecto. Si se desactiva, el vídeo de un enlace de YouTube no se descarga en Highlight ni en el chat: no se cobra nada y se pide al usuario que suba el archivo. Los títulos y los subtítulos siguen funcionando. La publicación de clips en YouTube no cambia.',
+    maxUploadGib: 'Archivo de vídeo subido más grande (GiB)',
     maxOpenUploadMibPerUser: 'Subidas en curso por usuario, en total (MiB)',
+    freeMaxOpenUploadMibPerUser: 'Subidas en curso por usuario Free, en total (MiB)',
+    freeUploadSharePercent:
+      'Parte del espacio de disco de subidas que los usuarios Free pueden usar en conjunto (%)',
+    failedUploadRetentionHours: 'Horas que se conserva una subida fallida antes de eliminarla',
+    uploadsPerDayFloor: 'Subidas por día: el límite más bajo que recibe cualquier plan',
+    youtubeMaxAccountsPerUser: 'Canales de YouTube que un usuario puede conectar',
+    youtubeOpenPublicationsPerUser:
+      'Subidas a YouTube que un usuario puede tener en espera a la vez',
+    maxSearchesPerJob: 'Máximo de búsquedas web por trabajo',
     deniedPlatforms: 'Plataformas bloqueadas',
     deniedPlatformsHint: 'Nombres de plataformas separados por comas.',
     plansTitle: 'Planes',
@@ -676,6 +688,8 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     dailyProbeLimit: 'Hoy has comprobado demasiados enlaces de video. Inténtalo mañana.',
     fileSourceDisabled:
       'Empezar desde un archivo subido está desactivado ahora. Usa un enlace de vídeo.',
+    youtubeDownloadDisabled:
+      'La descarga de vídeos de YouTube está desactivada ahora. Sube el archivo de vídeo en su lugar.',
     dailyUploadLimit: 'Hoy has subido demasiados vídeos. Inténtalo mañana.',
     uploadSpaceLimit:
       'Tus vídeos que aún se están subiendo o esperan un trabajo ya ocupan todo el espacio de subida de tu cuenta. Espera a que empiecen tus trabajos actuales o elige un archivo más pequeño.',

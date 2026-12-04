@@ -517,8 +517,19 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     youtubeDownloadScopeEnabled: 'जब उपयोगकर्ता चैनल जोड़े तब YouTube डाउनलोड की प्रयोगात्मक अनुमति माँगें',
     youtubeDownloadScopeHint:
       'प्रयोगात्मक। Google इस अनुमति का दस्तावेज़ीकरण नहीं करता, और ClawAI में अभी कुछ भी इसका उपयोग नहीं करता। चालू करने पर उपयोगकर्ताओं को Google की स्क्रीन पर एक अतिरिक्त वैकल्पिक अनुमति दिखती है, और Google की ऐप समीक्षा पूछ सकती है कि इसे क्यों माँगा जा रहा है। डिफ़ॉल्ट रूप से बंद।',
-    maxUploadMib: 'अपलोड की जा सकने वाली सबसे बड़ी वीडियो फ़ाइल (MiB)',
+    youtubeDownloadEnabled: 'YouTube लिंक से वीडियो डाउनलोड करें',
+    youtubeDownloadEnabledHint:
+      'डिफ़ॉल्ट रूप से चालू। बंद होने पर YouTube लिंक का वीडियो न Highlight में डाउनलोड होता है और न चैट में: कुछ चार्ज नहीं होता और उपयोगकर्ता से फ़ाइल अपलोड करने को कहा जाता है। शीर्षक और कैप्शन पहले की तरह काम करते हैं। YouTube पर क्लिप प्रकाशित करना प्रभावित नहीं होता।',
+    maxUploadGib: 'अपलोड की गई सबसे बड़ी वीडियो फ़ाइल (GiB)',
     maxOpenUploadMibPerUser: 'प्रति उपयोगकर्ता जारी अपलोड, कुल (MiB)',
+    freeMaxOpenUploadMibPerUser: 'हर Free उपयोगकर्ता के जारी अपलोड, कुल मिलाकर (MiB)',
+    freeUploadSharePercent:
+      'अपलोड डिस्क स्थान का वह हिस्सा जो Free उपयोगकर्ता मिलकर उपयोग कर सकते हैं (%)',
+    failedUploadRetentionHours: 'विफल अपलोड को हटाने से पहले कितने घंटे रखा जाता है',
+    uploadsPerDayFloor: 'प्रति दिन अपलोड: किसी भी प्लान को मिलने वाली न्यूनतम सीमा',
+    youtubeMaxAccountsPerUser: 'एक उपयोगकर्ता कितने YouTube चैनल जोड़ सकता है',
+    youtubeOpenPublicationsPerUser: 'एक उपयोगकर्ता के एक साथ प्रतीक्षा में रह सकने वाले YouTube अपलोड',
+    maxSearchesPerJob: 'एक काम में अधिकतम वेब खोजें',
     deniedPlatforms: 'रोके गए प्लेटफ़ॉर्म',
     deniedPlatformsHint: 'प्लेटफ़ॉर्म के नाम कॉमा से अलग करें।',
     plansTitle: 'प्लान',
@@ -647,6 +658,8 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     unknown: 'कुछ गड़बड़ हो गई। फिर कोशिश करें।',
     dailyProbeLimit: 'आपने आज बहुत सारे वीडियो लिंक जाँचे हैं। कल फिर कोशिश करें।',
     fileSourceDisabled: 'अपलोड की गई फ़ाइल से शुरू करना अभी बंद है। वीडियो लिंक का उपयोग करें।',
+    youtubeDownloadDisabled:
+      'YouTube से वीडियो डाउनलोड करना अभी बंद है। इसके बजाय वीडियो फ़ाइल अपलोड करें।',
     dailyUploadLimit: 'आपने आज बहुत सारे वीडियो अपलोड किए हैं। कल फिर कोशिश करें।',
     uploadSpaceLimit:
       'आपके जो वीडियो अभी अपलोड हो रहे हैं या किसी काम की प्रतीक्षा में हैं, उन्होंने आपके खाते की सारी अपलोड जगह भर दी है। अपने मौजूदा काम शुरू होने तक रुकें, या छोटी फ़ाइल चुनें।',

@@ -542,8 +542,21 @@ export const highlightsIt: HighlightsLocaleTranslation = {
       'Richiedi il permesso sperimentale di download di YouTube quando un utente collega un canale',
     youtubeDownloadScopeHint:
       "Sperimentale. Google non documenta questo permesso e per ora nulla in ClawAI lo usa. Se attivo, gli utenti vedono un permesso aggiuntivo facoltativo nella schermata di Google, e la revisione dell'app da parte di Google potrebbe chiedere perché viene richiesto. Disattivato per impostazione predefinita.",
-    maxUploadMib: 'File video caricato più grande (MiB)',
+    youtubeDownloadEnabled: 'Scarica i video dai link YouTube',
+    youtubeDownloadEnabledHint:
+      "Attivo per impostazione predefinita. Se disattivato, il video di un link YouTube non viene scaricato né in Highlight né in chat: non viene addebitato nulla e all'utente viene chiesto di caricare il file. Titoli e sottotitoli funzionano ancora. La pubblicazione di clip su YouTube non cambia.",
+    maxUploadGib: 'File video caricato più grande (GiB)',
     maxOpenUploadMibPerUser: 'Caricamenti in corso per utente, in totale (MiB)',
+    freeMaxOpenUploadMibPerUser: 'Caricamenti in corso per utente Free, in totale (MiB)',
+    freeUploadSharePercent:
+      'Quota dello spazio disco per i caricamenti che gli utenti Free possono usare insieme (%)',
+    failedUploadRetentionHours:
+      'Ore per cui un caricamento fallito viene conservato prima di essere rimosso',
+    uploadsPerDayFloor: 'Caricamenti al giorno: il limite più basso che ottiene un piano',
+    youtubeMaxAccountsPerUser: 'Canali YouTube che un utente può collegare',
+    youtubeOpenPublicationsPerUser:
+      'Caricamenti su YouTube che un utente può avere in attesa contemporaneamente',
+    maxSearchesPerJob: 'Numero massimo di ricerche web per lavoro',
     deniedPlatforms: 'Piattaforme bloccate',
     deniedPlatformsHint: 'Nomi delle piattaforme separati da virgole.',
     plansTitle: 'Piani',
@@ -675,6 +688,8 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     unknown: 'Qualcosa è andato storto. Riprova.',
     dailyProbeLimit: 'Oggi hai controllato troppi link video. Riprova domani.',
     fileSourceDisabled: 'Partire da un file caricato è disattivato al momento. Usa un link video.',
+    youtubeDownloadDisabled:
+      'Il download dei video di YouTube è disattivato al momento. Carica invece il file video.',
     dailyUploadLimit: 'Oggi hai caricato troppi video. Riprova domani.',
     uploadSpaceLimit:
       'I tuoi video ancora in caricamento o in attesa di un lavoro occupano già tutto lo spazio di caricamento del tuo account. Attendi che i lavori attuali siano iniziati oppure scegli un file più piccolo.',

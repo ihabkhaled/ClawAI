@@ -532,8 +532,18 @@ export const highlightsJa: HighlightsLocaleTranslation = {
       'ユーザーがチャンネルを接続するときに、YouTube の試験的なダウンロード権限を求める',
     youtubeDownloadScopeHint:
       '試験的な機能です。Google はこの権限を公式に文書化しておらず、ClawAI でもまだ何も使っていません。オンにすると、Google の画面に追加の任意の権限が表示され、Google のアプリ審査で理由を問われることがあります。初期設定ではオフです。',
-    maxUploadMib: 'アップロードできる動画ファイルの最大サイズ（MiB）',
+    youtubeDownloadEnabled: 'YouTubeリンクから動画をダウンロード',
+    youtubeDownloadEnabledHint:
+      '既定ではオンです。オフにすると、HighlightでもチャットでもYouTubeリンクの動画はダウンロードされません。料金は発生せず、代わりにファイルのアップロードを案内します。タイトルと字幕は引き続き使えます。YouTubeへのクリップ公開には影響しません。',
+    maxUploadGib: 'アップロードできる動画ファイルの最大サイズ（GiB）',
     maxOpenUploadMibPerUser: 'ユーザーごとの進行中アップロードの合計 (MiB)',
+    freeMaxOpenUploadMibPerUser: 'Freeユーザー1人あたりの進行中アップロードの合計（MiB）',
+    freeUploadSharePercent: 'Freeユーザー全体が使えるアップロード用ディスク容量の割合（%）',
+    failedUploadRetentionHours: '失敗したアップロードを削除するまで保持する時間（時間）',
+    uploadsPerDayFloor: '1日あたりのアップロード数：どのプランにも保証される最小の上限',
+    youtubeMaxAccountsPerUser: 'ユーザー1人が接続できるYouTubeチャンネル数',
+    youtubeOpenPublicationsPerUser: 'ユーザー1人が同時に待機させられるYouTubeへの投稿数',
+    maxSearchesPerJob: '1件のジョブで実行できるウェブ検索の最大数',
     deniedPlatforms: 'ブロックするプラットフォーム',
     deniedPlatformsHint: 'プラットフォーム名をカンマで区切って入力します。',
     plansTitle: 'プラン',
@@ -664,6 +674,8 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     dailyProbeLimit: '本日確認した動画リンクが多すぎます。明日もう一度お試しください。',
     fileSourceDisabled:
       'アップロードしたファイルからの開始は現在オフです。動画リンクをご利用ください。',
+    youtubeDownloadDisabled:
+      'YouTube動画のダウンロードは現在オフです。代わりに動画ファイルをアップロードしてください。',
     dailyUploadLimit: '本日アップロードした動画が多すぎます。明日もう一度お試しください。',
     uploadSpaceLimit:
       'アップロード中、またはジョブを待っている動画が、アカウントのアップロード容量をすべて使っています。現在のジョブが始まるまで待つか、より小さいファイルを選んでください。',

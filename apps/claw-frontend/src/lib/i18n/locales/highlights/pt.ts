@@ -536,8 +536,20 @@ export const highlightsPt: HighlightsLocaleTranslation = {
       'Pedir a permissão experimental de download do YouTube quando um usuário conecta um canal',
     youtubeDownloadScopeHint:
       'Experimental. O Google não documenta essa permissão e nada no ClawAI a usa ainda. Quando ativada, os usuários veem uma permissão extra opcional na tela do Google, e a análise do app pelo Google pode perguntar por que ela é pedida. Desativada por padrão.',
-    maxUploadMib: 'Maior arquivo de vídeo enviado (MiB)',
+    youtubeDownloadEnabled: 'Baixar vídeos de links do YouTube',
+    youtubeDownloadEnabledHint:
+      'Ativado por padrão. Desativado, o vídeo de um link do YouTube não é baixado no Highlight nem no chat: nada é cobrado e o usuário é convidado a enviar o arquivo. Títulos e legendas continuam funcionando. A publicação de clipes no YouTube não muda.',
+    maxUploadGib: 'Maior arquivo de vídeo enviado (GiB)',
     maxOpenUploadMibPerUser: 'Envios em andamento por usuário, no total (MiB)',
+    freeMaxOpenUploadMibPerUser: 'Envios em andamento por usuário Free, no total (MiB)',
+    freeUploadSharePercent:
+      'Parte do espaço em disco de envios que os usuários Free podem usar juntos (%)',
+    failedUploadRetentionHours: 'Horas em que um envio com falha é mantido antes de ser removido',
+    uploadsPerDayFloor: 'Envios por dia: o menor limite que qualquer plano recebe',
+    youtubeMaxAccountsPerUser: 'Canais do YouTube que um usuário pode conectar',
+    youtubeOpenPublicationsPerUser:
+      'Envios ao YouTube que um usuário pode ter em espera ao mesmo tempo',
+    maxSearchesPerJob: 'Máximo de buscas na web por trabalho',
     deniedPlatforms: 'Plataformas bloqueadas',
     deniedPlatformsHint: 'Nomes de plataformas separados por vírgulas.',
     plansTitle: 'Planos',
@@ -670,6 +682,8 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     dailyProbeLimit: 'Você verificou links de vídeo demais hoje. Tente novamente amanhã.',
     fileSourceDisabled:
       'Começar a partir de um arquivo enviado está desativado agora. Use um link de vídeo.',
+    youtubeDownloadDisabled:
+      'O download de vídeos do YouTube está desativado no momento. Envie o arquivo de vídeo.',
     dailyUploadLimit: 'Você enviou vídeos demais hoje. Tente novamente amanhã.',
     uploadSpaceLimit:
       'Seus vídeos que ainda estão sendo enviados ou aguardando um trabalho já ocupam todo o espaço de envio da sua conta. Aguarde o início dos trabalhos atuais ou escolha um arquivo menor.',

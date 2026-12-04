@@ -132,6 +132,7 @@ export enum HighlightErrorMessage {
   YOUTUBE_LIMIT = 'youtubeLimit',
   YOUTUBE_REJECTED = 'youtubeRejected',
   FILE_SOURCE_DISABLED = 'fileSourceDisabled',
+  YOUTUBE_DOWNLOAD_DISABLED = 'youtubeDownloadDisabled',
   DAILY_UPLOAD_LIMIT = 'dailyUploadLimit',
   UPLOAD_SPACE_LIMIT = 'uploadSpaceLimit',
   UPLOAD_FAILED = 'uploadFailed',
@@ -150,6 +151,8 @@ export enum HighlightPolicyFieldKind {
   MONEY = 'MONEY',
   /** Typed in whole MiB, stored in bytes. */
   MEBIBYTES = 'MEBIBYTES',
+  /** Typed in whole GiB, stored in bytes. */
+  GIBIBYTES = 'GIBIBYTES',
 }
 
 export enum HighlightPolicySwitch {
@@ -162,6 +165,8 @@ export enum HighlightPolicySwitch {
   FILE_SOURCE = 'fileSourceEnabled',
   /** Added after version 1 (ADR-237 note): absent in a stored policy means OFF, unlike the others. */
   YOUTUBE_DOWNLOAD_SCOPE = 'youtubeDownloadScopeEnabled',
+  /** Added after version 1 (ADR-272): absent in a stored policy means ON. Off stops YouTube video downloads. */
+  YOUTUBE_DOWNLOAD = 'youtubeDownloadEnabled',
 }
 
 export enum HighlightPolicyChain {

@@ -10488,7 +10488,7 @@
           "file": "rules/72-production-images-install-from-the-lockfile.md"
         },
         {
-          "bytes": 8206,
+          "bytes": 8709,
           "file": "rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md"
         },
         {
@@ -13884,7 +13884,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1284
+        "testFiles": 1285
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -13896,7 +13896,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 285
+        "testFiles": 288
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -14826,7 +14826,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3905,
+    "totalTestFiles": 3909,
     "workspaceCount": 29
   }
 }

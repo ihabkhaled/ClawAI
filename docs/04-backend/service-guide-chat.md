@@ -1892,4 +1892,7 @@ decides what a platform link is, so chat has no host list.
   `LINKED_MEDIA_NO_TIMES_LINE` on a video with neither captions nor a download, and `VIDEO_BLOCK_UNTIMED_GUIDANCE` for
   any video block (uploads too) with no stamped transcript line and no frame.
 - Native Gemini URLs come from `geminiGenerateContentUrl`, which accepts the id with or without `models/`.
+- When the admin turns the YouTube-download switch off in live-service, a YouTube link fetch refuses the download with
+  `DOWNLOAD_DISABLED` before any slot, quota or charge; titles and captions still read. The failure reason tells the
+  user to upload the file instead (`LINKED_MEDIA_FAILURE_REASONS[DOWNLOAD_DISABLED]`).
 - Env: `LIVE_SERVICE_URL`. Deploy live-service and file-service before or with chat-service. No migration.

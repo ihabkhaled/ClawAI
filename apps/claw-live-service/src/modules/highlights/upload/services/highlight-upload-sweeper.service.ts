@@ -9,6 +9,7 @@ import {
 
 import { currentRoleRunsHighlightPublishing } from '../../../../common/utilities/live-role.utility';
 import { HighlightUploadStatus } from '../../../../generated/prisma';
+import { highlightScanExtraMs } from '../../contracts/utilities/highlight-scan-window.utility';
 import {
   highlightUploadDirectory,
   highlightUploadsRoot,
@@ -137,7 +138,12 @@ export class HighlightUploadSweeperService implements OnModuleInit, OnModuleDest
 
   private async refuseStuckChecks(now: Date): Promise<number> {
     const cutoff = new Date(now.getTime() - HIGHLIGHT_UPLOAD_VALIDATING_STUCK_MS);
-    const rows = await this.repository.staleChecks(cutoff, HIGHLIGHT_UPLOAD_SWEEP_BATCH);
+    const stale = await this.repository.staleChecks(cutoff, HIGHLIGHT_UPLOAD_SWEEP_BATCH);
+    // A big file is scanned in windows and gets that much longer (ADR-272).
+    const rows = stale.filter((row) => {
+      const queuedAt = row.checkQueuedAt ?? row.updatedAt;
+      return queuedAt.getTime() < cutoff.getTime() - highlightScanExtraMs(row.sizeBytes);
+    });
     for (const row of rows) {
       await this.end(row, HighlightUploadStatus.REJECTED, {
         failureCode: HighlightErrorCode.HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE,

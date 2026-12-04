@@ -1,6 +1,7 @@
 import type { HighlightPlanPolicy, HighlightPolicyConfig } from '@claw/shared-types';
 import { describe, expect, it } from 'vitest';
 
+import { HIGHLIGHT_POLICY_SWITCH_DEFAULTS } from '@/constants/highlight-admin.constants';
 import {
   HighlightPolicyChain,
   HighlightPolicyFieldKind,
@@ -116,6 +117,21 @@ describe('highlight policy editor values', () => {
     editors.setSwitch(HighlightPolicySwitch.YOUTUBE_DOWNLOAD_SCOPE, false);
     expect(buildHighlightPolicyConfig(current).config).toMatchObject({
       youtubeDownloadScopeEnabled: false,
+    });
+  });
+
+  it('writes the YouTube video download switch only when the admin sets it; it reads as on until then', () => {
+    let current = draft;
+    const editors = highlightPolicyEditors((apply) => {
+      current = apply(current);
+    });
+
+    expect('youtubeDownloadEnabled' in buildHighlightPolicyConfig(current).config).toBe(false);
+    expect(HIGHLIGHT_POLICY_SWITCH_DEFAULTS[HighlightPolicySwitch.YOUTUBE_DOWNLOAD]).toBe(true);
+
+    editors.setSwitch(HighlightPolicySwitch.YOUTUBE_DOWNLOAD, false);
+    expect(buildHighlightPolicyConfig(current).config).toMatchObject({
+      youtubeDownloadEnabled: false,
     });
   });
 

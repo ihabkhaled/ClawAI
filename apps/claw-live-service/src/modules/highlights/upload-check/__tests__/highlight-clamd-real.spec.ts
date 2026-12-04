@@ -62,4 +62,25 @@ describe.skipIf(PORT === 0)('the real ClamAV over INSTREAM', () => {
     const verdict = await scan('eicar-newline.bin', content);
     expect(verdict.kind).toBe('INFECTED');
   });
+
+  it('scans only the window it is given (ADR-272): the range is read, nothing outside it is sent', async () => {
+    // EICAR is a start-of-file signature: only a window that STARTS at it can see it. That is the stated
+    // limit of windowed scanning (ADR-272 decision 4), asserted here so a change of the image shows up.
+    const eicar = Buffer.concat([eicarTestString(), Buffer.from('\n')]);
+    const head = Buffer.alloc(2_000_000, 'clean video bytes ');
+    const tail = Buffer.alloc(2_000_000, 'more clean bytes ');
+    const content = Buffer.concat([head, eicar, tail]);
+    const path = join(directory, 'window.bin');
+    await writeFile(path, content);
+    const client = new HighlightClamdClient({ host: '127.0.0.1', port: PORT });
+    const size = BigInt(content.length);
+    const windowOf = (offset: number, length: number) =>
+      client.scanFile(path, size, size, new AbortController().signal, {
+        offset: BigInt(offset),
+        length: BigInt(length),
+      });
+    expect((await windowOf(0, head.length)).kind).toBe('CLEAN');
+    expect((await windowOf(head.length + eicar.length, tail.length)).kind).toBe('CLEAN');
+    expect((await windowOf(head.length, eicar.length)).kind).toBe('INFECTED');
+  });
 });

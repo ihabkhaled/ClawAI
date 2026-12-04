@@ -1644,6 +1644,13 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
 - `HIGHLIGHT_YOUTUBE_CONSENT_VERSION` comes from `@claw/shared-types` (live-service refuses any other version).
 - Policy switches added after version 1 (`wordTimingEnabled`, ADR-247) are optional: an absent one shows as ON and is
   saved only when the admin touches it, because an older live-service refuses a version with a key it does not know.
+- **ADR-272 (2026-12-04):** `HIGHLIGHT_POLICY_ADDED_FIELDS` has seven more optional integer or MiB rows
+  (`freeMaxOpenUploadBytesPerUser`, `freeUploadSharePercent`, `failedUploadRetentionHours`, `uploadsPerDayFloor`,
+  `youtubeMaxAccountsPerUser`, `youtubeOpenPublicationsPerUser`, `maxSearchesPerJob`); the largest upload is a
+  `GIBIBYTES` row (whole GiB, up to 20, label `highlights.admin.maxUploadGib`); `HighlightPolicySwitch.YOUTUBE_DOWNLOAD`
+  (`youtubeDownloadEnabled`) is ON when absent. The browser waits longer for the safety check of a file above clamd's
+  limit (`highlightUploadPollMax`, still bounded) and `HIGHLIGHT_YOUTUBE_DOWNLOAD_DISABLED` / `DOWNLOAD_DISABLED` map to
+  "upload the file instead". New strings in 13 locales; the default of each row is the grey placeholder from the server.
 - **`youtubeDownloadScopeEnabled` (ADR-237 addendum 2026-12-02)** is the one added switch that is OFF when absent:
   `HIGHLIGHT_POLICY_SWITCH_DEFAULTS` holds each switch's absent value and `HIGHLIGHT_POLICY_SWITCH_HINTS` the short
   explanation under it (experimental, undocumented by Google, unused, an extra permission for users, a review may ask).

@@ -500,8 +500,18 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     youtubeDownloadScopeEnabled: '用户连接频道时，请求 YouTube 的实验性下载权限',
     youtubeDownloadScopeHint:
       '实验性功能。Google 没有公开记录此权限，ClawAI 中目前也没有任何功能使用它。开启后，用户会在 Google 的页面上看到一项额外的可选权限，Google 的应用审核可能会询问为何请求。默认关闭。',
-    maxUploadMib: '可上传的最大视频文件（MiB）',
+    youtubeDownloadEnabled: '从 YouTube 链接下载视频',
+    youtubeDownloadEnabledHint:
+      '默认开启。关闭后，Highlight 和聊天都不会下载 YouTube 链接中的视频：不会扣费，并会提示用户改为上传文件。标题和字幕仍可使用。向 YouTube 发布剪辑不受影响。',
+    maxUploadGib: '可上传的最大视频文件（GiB）',
     maxOpenUploadMibPerUser: '每位用户进行中的上传总量 (MiB)',
+    freeMaxOpenUploadMibPerUser: '每位免费用户进行中的上传总量（MiB）',
+    freeUploadSharePercent: '免费用户合计可使用的上传磁盘空间比例（%）',
+    failedUploadRetentionHours: '上传失败后保留多少小时再删除',
+    uploadsPerDayFloor: '每日上传次数：任何套餐至少获得的上限',
+    youtubeMaxAccountsPerUser: '每位用户可连接的 YouTube 频道数',
+    youtubeOpenPublicationsPerUser: '每位用户可同时排队等待的 YouTube 上传数',
+    maxSearchesPerJob: '每个任务最多可执行的网络搜索次数',
     deniedPlatforms: '屏蔽的平台',
     deniedPlatformsHint: '平台名称用逗号分隔。',
     plansTitle: '套餐',
@@ -627,6 +637,7 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     unknown: '出了点问题，请重试。',
     dailyProbeLimit: '您今天检查的视频链接过多，请明天再试。',
     fileSourceDisabled: '目前已关闭用上传文件开始。请使用视频链接。',
+    youtubeDownloadDisabled: '目前已关闭 YouTube 视频下载。请改为上传视频文件。',
     dailyUploadLimit: '你今天上传的视频太多了，请明天再试。',
     uploadSpaceLimit:
       '仍在上传或等待任务的视频已占满您账户的上传空间。请等当前任务开始后再试，或选择更小的文件。',

@@ -10,13 +10,13 @@ import {
 } from '@claw/shared-types';
 
 import { sha256Hex } from '../../../../common/utilities/hash.utility';
+import { HIGHLIGHT_DEFAULT_YOUTUBE_MAX_ACCOUNTS } from '../../contracts/constants/highlight-policy.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import { HighlightGoogleOauthClient } from '../clients/highlight-google-oauth.client';
 import { HighlightYoutubeApiClient } from '../clients/highlight-youtube-api.client';
 import {
   HIGHLIGHT_OAUTH_STATE_TTL_MS,
   HIGHLIGHT_YOUTUBE_ENDPOINTS,
-  HIGHLIGHT_YOUTUBE_MAX_ACCOUNTS,
 } from '../constants/highlight-youtube.constants';
 import { HighlightAccountLinkKind } from '../enums/highlight-account-link-kind.enum';
 import { HighlightYoutubeFailure } from '../enums/highlight-youtube-failure.enum';
@@ -117,7 +117,8 @@ export class HighlightYoutubeConnectService {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_YOUTUBE_SCOPE_MISSING);
     }
     const channel = await this.channelOf(tokens.accessToken, tokens.refreshToken);
-    const account = await this.store(userId, state, channel, tokens);
+    const maxAccounts = policy.youtubeMaxAccountsPerUser ?? HIGHLIGHT_DEFAULT_YOUTUBE_MAX_ACCOUNTS;
+    const account = await this.store(userId, state, channel, tokens, maxAccounts);
     this.logger.log(`channel link ${account.id} connected`);
     await this.checkDownloadScope(policy, tokens);
     return toHighlightAccountView(account);
@@ -192,6 +193,7 @@ export class HighlightYoutubeConnectService {
     state: HighlightStoredOauthState,
     channel: HighlightChannel,
     tokens: HighlightGoogleTokens,
+    maxAccounts: number,
   ): Promise<HighlightStoredAccount> {
     const refreshToken = tokens.refreshToken ?? '';
     const linked = await this.accounts.link({
@@ -207,7 +209,7 @@ export class HighlightYoutubeConnectService {
       // Accepted when the sign-in was started with that version, not when Google came back.
       consentedAt: state.createdAt,
       at: new Date(),
-      maxAccounts: HIGHLIGHT_YOUTUBE_MAX_ACCOUNTS,
+      maxAccounts,
     });
     if (linked.kind === HighlightAccountLinkKind.LINKED) return linked.account;
     // Never revoke a taken channel: revoking ends the whole grant, the other user's included.

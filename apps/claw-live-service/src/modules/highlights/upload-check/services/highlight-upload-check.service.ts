@@ -4,10 +4,11 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { AppConfig } from '../../../../app/config/app.config';
 import { HIGHLIGHT_MEDIA_TOOL_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightProbeScope } from '../../contracts/enums/highlight-probe-scope.enum';
-import { HIGHLIGHT_CLAMD_MAX_STREAM_BYTES } from '../../contracts/constants/highlight-policy.constants';
+import { HIGHLIGHT_UPLOAD_HARD_MAX_BYTES } from '../../contracts/constants/highlight-scan-window.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { MediaToolPort } from '../../contracts/ports/highlight-media-tool.port';
 import type { HighlightMediaFileInfo } from '../../contracts/types/highlight-media.types';
+import { highlightScanWindows } from '../../contracts/utilities/highlight-scan-window.utility';
 import { highlightUploadSourcePath } from '../../contracts/utilities/highlight-upload-path.utility';
 import { HIGHLIGHT_MEDIA_ROOT } from '../../media/constants/highlight-media.constants';
 import { highlightSourceFileError } from '../../media/utilities/highlight-media-check.utility';
@@ -21,6 +22,7 @@ import {
 } from '../constants/highlight-upload-check.constants';
 import { HighlightClamdError } from '../errors/highlight-clamd.error';
 import type {
+  HighlightClamdVerdict,
   HighlightScanTarget,
   HighlightUploadCheckOutcome,
   HighlightUploadClaim,
@@ -46,7 +48,8 @@ const SCAN_FAILURE_CODES: ReadonlyMap<HighlightClamdFailure, HighlightErrorCode>
  *     WebM/Matroska signature (the extension, content type and name are never looked at);
  *  2. the upload is read ONCE into a worker-private, read-only copy (the API container writes the uploads volume,
  *     so the original could change after it was read); every step below reads that copy, never the original;
- *  3. ClamAV scans the whole copy over INSTREAM (the same pass hashes it);
+ *  3. ClamAV scans the whole copy over INSTREAM (the same pass hashes it). A copy above clamd's stream limit is
+ *     scanned in overlapping windows that cover every byte (ADR-272); anything but clean on every window refuses it;
  *  4. only a clean copy is probed with ffprobe (the bounded media tool: `-protocol_whitelist file`, the format
  *     whitelist cut to mp4/mov and matroska/webm, 60 s, 256 KB of output, no decode), then the container, length and
  *     picture rules apply.
@@ -135,7 +138,7 @@ export class HighlightUploadCheckService {
     if (bytes === null) return refused(HighlightErrorCode.HIGHLIGHT_SOURCE_EXPIRED);
     if (bytes !== claim.sizeBytes) return refused(HighlightErrorCode.HIGHLIGHT_SOURCE_INCOMPLETE);
     // Above the cap stored with the check, or above what the scanner can take: refused, never skipped.
-    if (bytes > claim.maxBytes || bytes > BigInt(HIGHLIGHT_CLAMD_MAX_STREAM_BYTES)) {
+    if (bytes > claim.maxBytes || bytes > BigInt(HIGHLIGHT_UPLOAD_HARD_MAX_BYTES)) {
       return refused(HighlightErrorCode.HIGHLIGHT_SOURCE_TOO_LARGE);
     }
     const signature = await this.files.head(path).then(highlightUploadSniff, () => null);
@@ -172,6 +175,25 @@ export class HighlightUploadCheckService {
   }
 
   /**
+   * One scan of the whole file, or one per window when it is above the scanner's limit: the first window that is
+   * not clean ends it (a failure throws), and only then is the whole file hashed.
+   */
+  private async verdictOf(
+    path: string,
+    claim: HighlightScanTarget,
+    signal: AbortSignal,
+  ): Promise<HighlightClamdVerdict> {
+    const { sizeBytes, maxBytes } = claim;
+    const windows = highlightScanWindows(sizeBytes);
+    if (windows.length === 1) return this.clamd.scanFile(path, sizeBytes, maxBytes, signal);
+    for (const window of windows) {
+      const verdict = await this.clamd.scanFile(path, sizeBytes, maxBytes, signal, window);
+      if (verdict.kind !== 'CLEAN') return verdict;
+    }
+    return { kind: 'CLEAN', sha256: await this.files.sha256(path, signal), bytes: sizeBytes };
+  }
+
+  /**
    * The file's sha256 when it is clean, else the outcome that ends the run. Also the scan of a link download
    * (`HighlightSourceScanService`, G3): one scan path, one set of fail-closed rules.
    */
@@ -190,7 +212,7 @@ export class HighlightUploadCheckService {
       return { sha256: await this.files.sha256(path, signal) };
     }
     try {
-      const verdict = await this.clamd.scanFile(path, claim.sizeBytes, claim.maxBytes, signal);
+      const verdict = await this.verdictOf(path, claim, signal);
       if (verdict.kind === 'INFECTED') {
         // A boolean only: the signature name is never logged, stored or shown.
         this.logger.warn('an uploaded file did not pass the safety scan (infected=true)');

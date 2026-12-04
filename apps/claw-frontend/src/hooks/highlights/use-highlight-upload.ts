@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   HIGHLIGHT_UPLOAD_CHUNK_RETRIES,
-  HIGHLIGHT_UPLOAD_POLL_MAX,
   HIGHLIGHT_UPLOAD_POLL_MS,
   HIGHLIGHT_UPLOAD_REFRESH_EARLY_MS,
   HIGHLIGHT_UPLOAD_REFRESH_MIN_MS,
@@ -31,6 +30,7 @@ import {
   highlightUploadErrorFromCall,
   highlightUploadErrorMessage,
   highlightUploadExtension,
+  highlightUploadPollMax,
   isHighlightUploadRefusal,
   readHighlightUploadSession,
   writeHighlightUploadSession,
@@ -110,8 +110,9 @@ export function useHighlightUpload(input: UseHighlightUploadInput): UseHighlight
   );
 
   const waitForCheck = useCallback(
-    async (id: string, signal: AbortSignal): Promise<HighlightUploadView> => {
-      for (let poll = 0; poll < HIGHLIGHT_UPLOAD_POLL_MAX; poll += 1) {
+    async (id: string, sizeBytes: number, signal: AbortSignal): Promise<HighlightUploadView> => {
+      const pollMax = highlightUploadPollMax(sizeBytes);
+      for (let poll = 0; poll < pollMax; poll += 1) {
         throwIfUploadAborted(signal);
         const view = await highlightRepository.getUpload(id, signal);
         if (view.status !== HighlightUploadStatus.VALIDATING) {
@@ -167,7 +168,7 @@ export function useHighlightUpload(input: UseHighlightUploadInput): UseHighlight
       throwIfUploadAborted(signal);
       const completed = await highlightRepository.completeUpload(id, signal);
       return completed.status === HighlightUploadStatus.VALIDATING
-        ? waitForCheck(id, signal)
+        ? waitForCheck(id, chosen.size, signal)
         : completed;
     },
     [sendPart, waitForCheck],

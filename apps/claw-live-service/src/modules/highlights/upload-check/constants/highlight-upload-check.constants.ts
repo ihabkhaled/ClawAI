@@ -99,7 +99,7 @@ export enum HighlightClamdFailure {
  * all read the copy. It is removed when the check ends; one a crashed worker left is removed after this age.
  */
 export const HIGHLIGHT_UPLOAD_CHECK_COPY_DIRECTORY = 'upload-check';
-export const HIGHLIGHT_UPLOAD_CHECK_COPY_STALE_MS = 3 * 60 * 60_000;
+export const HIGHLIGHT_UPLOAD_CHECK_COPY_STALE_MS = 6 * 60 * 60_000;
 /** The loop looks for stale copies this often (and at start), not only once at boot. */
 export const HIGHLIGHT_UPLOAD_CHECK_COPY_PURGE_MS = 10 * 60_000;
 export const HIGHLIGHT_UPLOAD_CHECK_COPY_READ_BYTES = 1024 * 1024;

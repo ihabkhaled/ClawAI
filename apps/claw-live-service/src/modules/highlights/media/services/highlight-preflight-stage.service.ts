@@ -17,6 +17,7 @@ import type {
   UnitSpec,
   WorkUnit,
 } from '../../contracts/types/highlight-stage.types';
+import { requireHighlightYoutubeDownload } from '../../contracts/utilities/highlight-youtube-download.utility';
 import {
   highlightReservationBytes,
   highlightSourceBytesEstimate,
@@ -115,6 +116,8 @@ export class HighlightPreflightStageService implements HighlightStageHandler, On
     const { job, plan } = ctx;
     if (job.sourceKind === HighlightSourceKind.UPLOAD) return this.checkUpload(ctx);
     const active = await this.policy.active();
+    // Before the site is asked and before anything is charged (ADR-272).
+    requireHighlightYoutubeDownload(active.config, job.watchUrl);
     // No token here: the worker has no secret to sign one with.
     const { source, facts, estimatedBytes } = await this.probes.inspect({
       url: job.sourceUrl,

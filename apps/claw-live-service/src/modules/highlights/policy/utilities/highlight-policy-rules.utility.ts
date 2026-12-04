@@ -2,6 +2,7 @@ import type { HighlightPlanPolicy, HighlightPolicySettings } from '@claw/shared-
 
 import {
   HIGHLIGHT_ADMIN_PLAN_SLUG,
+  HIGHLIGHT_CLAMD_MAX_STREAM_BYTES,
   HIGHLIGHT_FREE_PLAN_SLUG,
   HIGHLIGHT_HOURS_PER_DAY,
 } from '../../contracts/constants/highlight-policy.constants';
@@ -24,9 +25,13 @@ function planIssues(slug: string, plan: HighlightPlanPolicy): HighlightPolicyRul
   return issues;
 }
 
-/** A user's open uploads must have room for the largest file the policy lets them upload. */
+/**
+ * A user's open uploads must have room for the largest file. Held up to clamd's stream limit only:
+ * above it a stored version written before ADR-272 must stay valid (the admin editor asks for all of it).
+ */
 function openUploadCapHolds(config: HighlightPolicySettings, cap: number | undefined): boolean {
-  return cap === undefined || cap >= highlightUploadMaxBytes(config);
+  const largest = Math.min(highlightUploadMaxBytes(config), HIGHLIGHT_CLAMD_MAX_STREAM_BYTES);
+  return cap === undefined || cap >= largest;
 }
 
 function orderIssues(

@@ -21,9 +21,16 @@ const draft = (texts: Record<string, string>): HighlightPolicyDraft => ({
 const DEFAULTS = {
   platformFreeDailyBudgetMicroUsd: 5_000_000,
   probesPerUserPerDay: 60,
-  resultRetentionHours: 2,
+  resultRetentionHours: 4,
   maxUploadBytes: 4 * 1024 ** 3,
   maxOpenUploadBytesPerUser: 4 * 1024 ** 3,
+  freeMaxOpenUploadBytesPerUser: 1024 ** 3,
+  freeUploadSharePercent: 50,
+  failedUploadRetentionHours: 24,
+  uploadsPerDayFloor: 5,
+  youtubeMaxAccountsPerUser: 5,
+  youtubeOpenPublicationsPerUser: 100,
+  maxSearchesPerJob: 40,
 };
 
 describe('optional Highlight settings', () => {
@@ -32,12 +39,38 @@ describe('optional Highlight settings', () => {
     expect(rows.map((row) => [row.value, row.placeholder])).toEqual([
       ['', '5.00'],
       ['', '60'],
-      ['', '2'],
+      ['', '4'],
+      ['', '4'],
       ['', '4096'],
-      ['', '4096'],
+      ['', '1024'],
+      ['', '50'],
+      ['', '24'],
+      ['', '5'],
+      ['', '5'],
+      ['', '100'],
+      ['', '40'],
     ]);
     const built = withHighlightAddedSettings({ config: {} as never, invalidPaths: [] }, {});
     expect(built.config).toEqual({});
+  });
+
+  it('types the largest upload in whole GiB and stores bytes', () => {
+    const typed = withHighlightAddedSettings(
+      { config: {} as never, invalidPaths: [] },
+      { maxUploadBytes: '12', youtubeMaxAccountsPerUser: '3' },
+    );
+    expect(typed.config).toEqual({ maxUploadBytes: 12 * 1024 ** 3, youtubeMaxAccountsPerUser: 3 });
+    const shown = highlightPolicyAddedRows(
+      { config: { maxUploadBytes: 12 * 1024 ** 3 } as never, texts: {} },
+      DEFAULTS,
+      new Map(),
+    );
+    expect(shown.find((row) => row.path === 'maxUploadBytes')?.value).toBe('12');
+    const bad = withHighlightAddedSettings(
+      { config: {} as never, invalidPaths: [] },
+      { maxUploadBytes: '1.5' },
+    );
+    expect(bad.invalidPaths).toEqual(['maxUploadBytes']);
   });
 
   it('writes a typed value, removes a cleared one and refuses a bad one', () => {

@@ -1,13 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { HighlightErrorCode, type HighlightPublicationListResponse } from '@claw/shared-types';
 
+import { HIGHLIGHT_DEFAULT_OPEN_PUBLICATIONS_PER_USER } from '../../contracts/constants/highlight-policy.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { HighlightPublicationRow } from '../../shared/types/highlight-publication-row.types';
 import { toHighlightPublicationView } from '../../shared/utilities/highlight-publication-view.utility';
-import {
-  HIGHLIGHT_OPEN_PUBLICATIONS_PER_USER,
-  HIGHLIGHT_PUBLISH_KEY_PATTERN,
-} from '../constants/highlight-youtube-upload.constants';
+import { HIGHLIGHT_PUBLISH_KEY_PATTERN } from '../constants/highlight-youtube-upload.constants';
 import { HighlightPublicationRepository } from '../repositories/highlight-publication.repository';
 import { HighlightPublishSourceRepository } from '../repositories/highlight-publish-source.repository';
 import type {
@@ -180,8 +178,11 @@ export class HighlightPublicationCreateService {
     choice: HighlightPublicationChoice,
     rows: readonly HighlightNewPublication[],
   ): Promise<HighlightPublicationListResponse> {
+    const { policy } = await this.gate.requirePublishing();
+    const limit =
+      policy.youtubeOpenPublicationsPerUser ?? HIGHLIGHT_DEFAULT_OPEN_PUBLICATIONS_PER_USER;
     const open = await this.publications.countOpen(choice.userId);
-    if (open + rows.length > HIGHLIGHT_OPEN_PUBLICATIONS_PER_USER) {
+    if (open + rows.length > limit) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_YOUTUBE_DAILY_LIMIT);
     }
     const created = await this.publications.createAll(rows);

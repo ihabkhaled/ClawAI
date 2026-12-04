@@ -11,6 +11,7 @@ import type {
 } from '@claw/shared-types';
 
 import {
+  HIGHLIGHT_BYTES_PER_GIB,
   HIGHLIGHT_BYTES_PER_MIB,
   HIGHLIGHT_DEFAULT_MAX_UPLOAD_BYTES,
   HIGHLIGHT_DEFAULT_PLAN_PATH,
@@ -21,7 +22,7 @@ import {
   HIGHLIGHT_POLICY_GLOBAL_FIELDS,
   HIGHLIGHT_POLICY_ORDER_RULES,
   HIGHLIGHT_POLICY_PLAN_FIELDS,
-  HIGHLIGHT_SCANNABLE_MAX_BYTES,
+  HIGHLIGHT_UPLOAD_HARD_MAX_BYTES,
 } from '@/constants/highlight-admin.constants';
 import { HighlightPolicyFieldKind } from '@/enums/highlight.enum';
 import type { HighlightPolicyProblem } from '@/types/highlight-admin.types';
@@ -29,13 +30,19 @@ import { formatHighlightPolicyValue } from '@/utilities/highlight-admin.utility'
 
 type Problems = Map<string, HighlightPolicyProblem>;
 
+const SIZE_UNIT_BYTES: Partial<Record<HighlightPolicyFieldKind, number>> = {
+  [HighlightPolicyFieldKind.MEBIBYTES]: HIGHLIGHT_BYTES_PER_MIB,
+  [HighlightPolicyFieldKind.GIBIBYTES]: HIGHLIGHT_BYTES_PER_GIB,
+};
+
 /** A range end in the unit the admin types: dollars, whole MiB or the number itself. */
 function limitText(value: number, kind: HighlightPolicyFieldKind, isLowest: boolean): string {
-  if (kind !== HighlightPolicyFieldKind.MEBIBYTES) {
+  const unit = SIZE_UNIT_BYTES[kind];
+  if (unit === undefined) {
     return formatHighlightPolicyValue(value, kind);
   }
-  const mebibytes = value / HIGHLIGHT_BYTES_PER_MIB;
-  return String(isLowest ? Math.ceil(mebibytes) : Math.floor(mebibytes));
+  const whole = value / unit;
+  return String(isLowest ? Math.ceil(whole) : Math.floor(whole));
 }
 
 function rangeProblem(
@@ -101,20 +108,32 @@ function addResultRetentionProblem(found: Problems, config: HighlightPolicyConfi
   }
 }
 
-/** A user's open uploads must have room for the largest file that can really be uploaded. */
+/** The largest file that can really be uploaded: the setting, the source cap and 20 GiB, whichever is least. */
+function largestUploadBytes(config: HighlightPolicyConfig): number {
+  const settings: HighlightPolicyAddedSettings = config as HighlightPolicyAddedSettings;
+  return Math.min(
+    settings.maxUploadBytes ?? HIGHLIGHT_DEFAULT_MAX_UPLOAD_BYTES,
+    config.maxSourceBytes,
+    HIGHLIGHT_UPLOAD_HARD_MAX_BYTES,
+  );
+}
+
+/** A user's open uploads must have room for the largest file; the source cap must hold it. */
 function addOpenUploadProblem(found: Problems, config: HighlightPolicyConfig): void {
   const settings: HighlightPolicyAddedSettings = config as HighlightPolicyAddedSettings;
   const cap = settings.maxOpenUploadBytesPerUser;
-  const largest = Math.min(
-    settings.maxUploadBytes ?? HIGHLIGHT_DEFAULT_MAX_UPLOAD_BYTES,
-    config.maxSourceBytes,
-    HIGHLIGHT_SCANNABLE_MAX_BYTES,
-  );
-  if (cap !== undefined && cap < largest) {
+  if (cap !== undefined && cap < largestUploadBytes(config)) {
     found.set('maxOpenUploadBytesPerUser', {
       messageKey: 'highlights.admin.notBelow',
       params: {},
-      fieldLabelKey: 'highlights.admin.maxUploadMib',
+      fieldLabelKey: 'highlights.admin.maxUploadGib',
+    });
+  }
+  if (settings.maxUploadBytes !== undefined && settings.maxUploadBytes > config.maxSourceBytes) {
+    found.set('maxUploadBytes', {
+      messageKey: 'highlights.admin.notAbove',
+      params: {},
+      fieldLabelKey: 'highlights.admin.maxSourceMib',
     });
   }
 }

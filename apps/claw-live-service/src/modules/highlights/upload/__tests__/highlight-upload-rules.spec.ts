@@ -29,21 +29,18 @@ const GIB = 1024 ** 3;
 const CHUNK = HIGHLIGHT_UPLOAD_CHUNK_BYTES;
 
 describe('upload size and chunks', () => {
-  it('defaults to what ClamAV can scan (2,147,483,645 bytes), honours the policy and never passes the source cap', () => {
-    // 4 GiB is the policy default, but a file above 2 GiB - 1 cannot be scanned, so it is never accepted (ADR-259).
-    expect(highlightUploadMaxBytes({ maxSourceBytes: 8 * GIB })).toBe(
-      HIGHLIGHT_CLAMD_MAX_STREAM_BYTES,
-    );
+  it('defaults to 4 GiB, honours the policy and never passes the source cap or the 20 GiB ceiling', () => {
+    // A file above clamd's stream limit is scanned in windows (ADR-272), so it is no longer clamped.
     expect(HIGHLIGHT_CLAMD_MAX_STREAM_BYTES).toBe(2_147_483_645);
-    expect(highlightUploadMaxBytes({ maxSourceBytes: 8 * GIB, maxUploadBytes: 20 * GIB })).toBe(
-      2_147_483_645,
-    );
-    // 2 GiB is three bytes above what ClamAV scans, so it is clamped; 1 GiB is honoured.
-    expect(highlightUploadMaxBytes({ maxSourceBytes: 8 * GIB, maxUploadBytes: 2 * GIB })).toBe(
-      2_147_483_645,
+    expect(highlightUploadMaxBytes({ maxSourceBytes: 8 * GIB })).toBe(4 * GIB);
+    expect(highlightUploadMaxBytes({ maxSourceBytes: 8 * GIB, maxUploadBytes: 6 * GIB })).toBe(
+      6 * GIB,
     );
     expect(highlightUploadMaxBytes({ maxSourceBytes: 8 * GIB, maxUploadBytes: GIB })).toBe(GIB);
     expect(highlightUploadMaxBytes({ maxSourceBytes: GIB, maxUploadBytes: 2 * GIB })).toBe(GIB);
+    expect(highlightUploadMaxBytes({ maxSourceBytes: 40 * GIB, maxUploadBytes: 30 * GIB })).toBe(
+      20 * GIB,
+    );
   });
 
   it('accepts only a plain positive integer inside the cap', () => {

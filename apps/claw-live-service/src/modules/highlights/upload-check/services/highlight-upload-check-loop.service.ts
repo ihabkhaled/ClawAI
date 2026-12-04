@@ -145,7 +145,12 @@ export class HighlightUploadCheckLoopService implements OnApplicationBootstrap, 
     } else if (outcome.kind === 'REFUSED') {
       await this.refuse(claim, outcome.code);
     } else if (outcome.kind === 'RETRY') {
-      const delay = highlightUploadRetryDelayMs(claim.attempts, claim.queuedAt);
+      const delay = highlightUploadRetryDelayMs(
+        claim.attempts,
+        claim.queuedAt,
+        new Date(),
+        claim.sizeBytes,
+      );
       if (delay === null) {
         // The scanner stayed unavailable for the whole window.
         await this.refuse(claim, HighlightErrorCode.HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE);

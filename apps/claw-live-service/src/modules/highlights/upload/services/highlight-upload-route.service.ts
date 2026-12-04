@@ -10,6 +10,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { HighlightUploadStatus } from '../../../../generated/prisma';
 import { HIGHLIGHT_SOURCE_SECONDS_CEILING } from '../../contracts/constants/highlight-limits.constants';
+import { HIGHLIGHT_CLAMD_MAX_STREAM_BYTES } from '../../contracts/constants/highlight-policy.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
 import {
@@ -222,7 +223,7 @@ export class HighlightUploadRouteService {
 
   private async requireDailyRoom(userId: string, caller: HighlightCallerAccess): Promise<void> {
     const today = await this.repository.countSince(userId, highlightUploadDayStart(new Date()));
-    if (today >= highlightUploadDailyCap(caller.plan)) {
+    if (today >= highlightUploadDailyCap(caller.plan, caller.policy.config)) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_DAILY_UPLOAD_LIMIT);
     }
   }
@@ -295,7 +296,9 @@ export class HighlightUploadRouteService {
       (await this.repository.openBytes()) -
       replaced.reduce((total, row) => total + row.sizeBytes, 0n);
     const size = BigInt(sizeBytes);
-    const roomOnDisk = free !== null && free >= size + BigInt(config.minFreeDiskBytes);
+    // A file above the scanner's limit is large enough that the worker's private copy must fit as well.
+    const needed = size > BigInt(HIGHLIGHT_CLAMD_MAX_STREAM_BYTES) ? size * 2n : size;
+    const roomOnDisk = free !== null && free >= needed + BigInt(config.minFreeDiskBytes);
     if (!roomOnDisk || open + size > BigInt(config.diskBudgetBytes)) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_DISK_UNAVAILABLE);
     }

@@ -10,4 +10,6 @@ export enum MediaLinkFailureCode {
   UNSAFE_FILE = 'UNSAFE_FILE',
   TIMEOUT = 'TIMEOUT',
   UNAVAILABLE = 'UNAVAILABLE',
+  /** Video downloads from this platform are turned off by the administrator (ADR-272). */
+  DOWNLOAD_DISABLED = 'DOWNLOAD_DISABLED',
 }

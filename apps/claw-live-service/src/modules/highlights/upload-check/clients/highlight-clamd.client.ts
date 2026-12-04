@@ -5,6 +5,8 @@ import { connect, type Socket } from 'node:net';
 
 import { Inject, Injectable, Optional } from '@nestjs/common';
 
+import type { HighlightScanWindow } from '../../contracts/types/highlight-scan-window.types';
+
 import {
   HIGHLIGHT_CLAMD_CONNECT_TIMEOUT_MS,
   HIGHLIGHT_CLAMD_END_OF_STREAM,
@@ -34,6 +36,9 @@ import { parseHighlightClamdReply } from '../utilities/highlight-clamd-reply.uti
  * length-prefixed frames, a zero frame, one line back. No `clamscan` binary, no shell, no child process: the only
  * thing it opens is a socket to the scanner container and the file, read-only and never through a link.
  *
+ * With a `window` only that byte range is sent (ADR-272: a file above clamd's limit is scanned in overlapping
+ * windows, one stream each); the returned hash is then the window's own.
+ *
  * The file is streamed once. The same pass computes its sha256, which is only kept with a clean verdict. A file
  * whose size is not the expected one, or above the cap, is refused before a byte is sent; a file that grows while
  * it is read stops the scan. Every wait is bounded (connect, idle, whole scan). A scanner that cannot be reached,
@@ -54,6 +59,7 @@ export class HighlightClamdClient {
     expectedBytes: bigint,
     maxBytes: bigint,
     signal: AbortSignal,
+    window?: HighlightScanWindow,
   ): Promise<HighlightClamdVerdict> {
     signal.throwIfAborted();
     if (expectedBytes > maxBytes) throw new HighlightClamdError(HighlightClamdFailure.OVERSIZE);
@@ -68,7 +74,7 @@ export class HighlightClamdClient {
       }
       signal.throwIfAborted();
       socket = await this.open(signal);
-      return await this.stream(handle, socket, expectedBytes, signal);
+      return await this.stream(handle, socket, expectedBytes, signal, window);
     } catch (error: unknown) {
       if (signal.aborted) throw signal.reason ?? error;
       throw error instanceof HighlightClamdError
@@ -143,6 +149,7 @@ export class HighlightClamdClient {
     socket: Socket,
     expectedBytes: bigint,
     signal: AbortSignal,
+    window?: HighlightScanWindow,
   ): Promise<HighlightClamdVerdict> {
     let failure: HighlightClamdFailure | undefined;
     const stop = (reason: HighlightClamdFailure): void => {
@@ -168,18 +175,19 @@ export class HighlightClamdClient {
     try {
       await this.write(socket, Buffer.from(HIGHLIGHT_CLAMD_INSTREAM_COMMAND, 'latin1'));
       const frame = Buffer.allocUnsafe(4 + HIGHLIGHT_CLAMD_FRAME_BYTES);
+      const wanted = window?.length ?? expectedBytes;
       let sent = 0n;
       for (;;) {
-        const { bytesRead } = await handle.read(frame, 4, HIGHLIGHT_CLAMD_FRAME_BYTES, null);
+        const bytesRead = await this.readFrame(handle, frame, window, sent);
         if (bytesRead === 0) break;
         sent += BigInt(bytesRead);
         // A file that grows while it is read is not the file that was sized: stop.
-        if (sent > expectedBytes) throw new HighlightClamdError(HighlightClamdFailure.OVERSIZE);
+        if (sent > wanted) throw new HighlightClamdError(HighlightClamdFailure.OVERSIZE);
         frame.writeUInt32BE(bytesRead, 0);
         hash.update(frame.subarray(4, 4 + bytesRead));
         await this.write(socket, frame.subarray(0, 4 + bytesRead));
       }
-      if (sent !== expectedBytes) throw new HighlightClamdError(HighlightClamdFailure.FILE);
+      if (sent !== wanted) throw new HighlightClamdError(HighlightClamdFailure.FILE);
       await this.write(socket, HIGHLIGHT_CLAMD_END_OF_STREAM);
       const verdict = parseHighlightClamdReply(await reply);
       if (verdict === HighlightClamdReply.CLEAN) {
@@ -207,6 +215,22 @@ export class HighlightClamdClient {
       clearTimeout(deadline);
       signal.removeEventListener('abort', onAbort);
     }
+  }
+
+  /** The next frame after its 4-byte length: from the window's range, else from where the file is read to. */
+  private async readFrame(
+    handle: Awaited<ReturnType<typeof open>>,
+    frame: Buffer,
+    window: HighlightScanWindow | undefined,
+    sent: bigint,
+  ): Promise<number> {
+    if (window === undefined) {
+      return (await handle.read(frame, 4, HIGHLIGHT_CLAMD_FRAME_BYTES, null)).bytesRead;
+    }
+    const left = Number(window.length - sent);
+    if (left <= 0) return 0;
+    const length = Math.min(left, HIGHLIGHT_CLAMD_FRAME_BYTES);
+    return (await handle.read(frame, 4, length, Number(window.offset + sent))).bytesRead;
   }
 
   private write(socket: Socket, data: Buffer): Promise<void> {

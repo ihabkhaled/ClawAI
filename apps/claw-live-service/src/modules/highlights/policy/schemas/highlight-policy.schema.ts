@@ -7,11 +7,7 @@ import {
 import { z } from 'zod';
 
 import { LivePlatform } from '../../../../generated/prisma';
-import {
-  HIGHLIGHT_FREE_UPLOAD_BOUNDS,
-  HIGHLIGHT_KEPT_UPLOAD_BOUNDS,
-  HIGHLIGHT_POLICY_BOUNDS,
-} from '../constants/highlight-policy-bounds.constants';
+import { HIGHLIGHT_POLICY_BOUNDS } from '../constants/highlight-policy-bounds.constants';
 import {
   HIGHLIGHT_CONNECTOR_PATTERN,
   HIGHLIGHT_MODEL_NAME_PATTERN,
@@ -90,16 +86,17 @@ const policyShapeSchema = z.strictObject({
   resultRetentionHours: within(added.resultRetentionHours).optional(),
   maxUploadBytes: within(added.maxUploadBytes).optional(),
   maxOpenUploadBytesPerUser: within(added.maxOpenUploadBytesPerUser).optional(),
-  freeMaxOpenUploadBytesPerUser: within(
-    HIGHLIGHT_FREE_UPLOAD_BOUNDS.freeMaxOpenUploadBytesPerUser,
-  ).optional(),
-  freeUploadSharePercent: within(HIGHLIGHT_FREE_UPLOAD_BOUNDS.freeUploadSharePercent).optional(),
-  failedUploadRetentionHours: within(
-    HIGHLIGHT_KEPT_UPLOAD_BOUNDS.failedUploadRetentionHours,
-  ).optional(),
+  freeMaxOpenUploadBytesPerUser: within(added.freeMaxOpenUploadBytesPerUser).optional(),
+  freeUploadSharePercent: within(added.freeUploadSharePercent).optional(),
+  failedUploadRetentionHours: within(added.failedUploadRetentionHours).optional(),
+  uploadsPerDayFloor: within(added.uploadsPerDayFloor).optional(),
+  youtubeMaxAccountsPerUser: within(added.youtubeMaxAccountsPerUser).optional(),
+  youtubeOpenPublicationsPerUser: within(added.youtubeOpenPublicationsPerUser).optional(),
+  maxSearchesPerJob: within(added.maxSearchesPerJob).optional(),
   wordTimingEnabled: z.boolean().optional(),
   fileSourceEnabled: z.boolean().optional(),
   youtubeDownloadScopeEnabled: z.boolean().optional(),
+  youtubeDownloadEnabled: z.boolean().optional(),
 });
 
 /**

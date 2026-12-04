@@ -19,6 +19,7 @@ import {
   HIGHLIGHT_STYLE_INSTRUCTIONS_MAX_CHARS,
   HIGHLIGHT_USER_NOTE_MAX_CHARS,
 } from '../../contracts/constants/highlight-limits.constants';
+import { requireHighlightYoutubeDownload } from '../../contracts/utilities/highlight-youtube-download.utility';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
 import { highlightTokenGateError } from '../../contracts/utilities/highlight-token-room.utility';
@@ -153,6 +154,7 @@ export class HighlightQuoteService {
       if (config.deniedPlatforms.includes(claims.platform)) {
         throw new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED);
       }
+      requireHighlightYoutubeDownload(config, claims.watchUrl);
       return;
     }
     if (config.fileSourceEnabled === false) {

@@ -8,6 +8,7 @@ import type { INestApplication } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { AuthGuard } from '@claw/shared-auth';
+import { HIGHLIGHT_POLICY_PORT } from '../../highlights/contracts/constants/highlight-tokens.constants';
 import { MediaLinkFailureCode } from '@claw/shared-types';
 
 import type * as ProcessUtility from '../../../common/utilities/process.utility';
@@ -279,6 +280,9 @@ const fetchOne = async (url: string, userId = 'user-1', maxDurationSeconds = 600
   return reply.body;
 };
 
+/** The Highlight policy: it holds the YouTube video-download switch (ADR-272). */
+const highlightPolicy: { youtubeDownloadEnabled?: boolean } = {};
+
 const downloads = () =>
   calls.filter((call) => call.command === 'yt-dlp' && call.args.includes('--format'));
 
@@ -327,6 +331,10 @@ beforeAll(async () => {
           },
         },
       },
+      {
+        provide: HIGHLIGHT_POLICY_PORT,
+        useValue: { active: async () => ({ version: 1, config: highlightPolicy }) },
+      },
       { provide: LIVE_REDIS_CLIENT, useValue: redis },
       { provide: APP_GUARD, useClass: AuthGuard },
     ],
@@ -367,6 +375,7 @@ beforeEach(() => {
   directories.clear();
   redisState.down = false;
   policy.config = {};
+  Reflect.deleteProperty(highlightPolicy, 'youtubeDownloadEnabled');
   policy.broken = false;
   Object.assign(egress, { opened: 0, closed: 0, refusedInside: 0, overflow: false });
   scan.mockReset();
@@ -400,6 +409,26 @@ describe('who may call', () => {
   ])('answers 400 for %s', async (_label, partial) => {
     const reply = await post('describe', { preferredLanguages: [], ...partial });
     expect(reply.status).toBe(400);
+  });
+});
+
+describe('the YouTube video-download switch', () => {
+  it('refuses a YouTube video download before anything is asked or counted', async () => {
+    highlightPolicy.youtubeDownloadEnabled = false;
+    await expect(fetchOne(YOUTUBE)).resolves.toEqual({ ok: false, code: 'DOWNLOAD_DISABLED' });
+    expect(calls).toHaveLength(0);
+    expect(counters.size).toBe(0);
+    expect(stored).toHaveLength(0);
+  });
+
+  it('still reads the title and captions', async () => {
+    highlightPolicy.youtubeDownloadEnabled = false;
+    expect((await describeOne(YOUTUBE))['ok']).toBe(true);
+    expect(downloads()).toHaveLength(0);
+  });
+
+  it('is on when the policy does not name it', async () => {
+    expect((await fetchOne(YOUTUBE))['ok']).toBe(true);
   });
 });
 
