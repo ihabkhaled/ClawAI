@@ -36,3 +36,10 @@ export type {
   ClientAddress,
   ThrottleWindow,
 } from './throttle/throttle-tracker.types';
+export { createRedisThrottlerStorage } from './throttle/redis-throttler-storage';
+export type {
+  ClawThrottlerStorage,
+  ClawThrottlerStorageRecord,
+  RedisThrottlerStorageOptions,
+  ThrottlerEvalClient,
+} from './throttle/redis-throttler-storage';

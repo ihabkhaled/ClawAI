@@ -74,6 +74,7 @@ const API_ERROR_MESSAGE_KEY_BY_CODE: ReadonlyMap<string, string> = new Map([
   [ApiErrorCode.CONTEXT_SAVE_NOT_PENDING, 'chat.contextSave.notPending'],
   [ApiErrorCode.CONTEXT_SAVE_UNKNOWN_PACK, 'chat.contextSave.notPending'],
   [ApiErrorCode.CONTEXT_SAVE_UNAVAILABLE, 'chat.contextSave.reasons.UNAVAILABLE'],
+  [ApiErrorCode.GENERATION_CONCURRENCY_LIMIT_EXCEEDED, 'chat.errors.concurrencyLimitExceeded'],
 ]);
 
 function isClientErrorStatus(error: unknown): boolean {

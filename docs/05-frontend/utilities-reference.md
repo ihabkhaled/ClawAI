@@ -311,3 +311,9 @@ Copy: `researchNotice.*` in `research-notice-translations.ts` (13 locales).
   `src/utilities/__tests__/logger-transport.utility.test.ts` and
   `logger-severity-gate.utility.test.ts`.
 - All i18n-adjacent utilities (`locale.utility.ts`) read from `localStorage`, never from React context
+
+## Generation concurrency refusal (2026-12-05)
+
+`GENERATION_CONCURRENCY_LIMIT_EXCEEDED` (chat-service, per-user cap on replies in progress) is in `ApiErrorCode` and mapped in
+`chat-stream-error.constants.ts` and `api-error-message.utility.ts`, so the composer shows "too many AI replies in
+progress" instead of the raw server text.

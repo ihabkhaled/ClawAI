@@ -10375,7 +10375,7 @@
           "file": "rules/40-chat-surface-layout-and-composer.md"
         },
         {
-          "bytes": 27325,
+          "bytes": 28197,
           "file": "rules/41-web-evidence-truthfulness.md"
         },
         {
@@ -11504,8 +11504,20 @@
       },
       {
         "location": "=",
+        "port": 4002,
+        "service": "chat-service",
+        "source": "infra/nginx/locations.conf"
+      },
+      {
+        "location": "=",
         "port": 4007,
         "service": "audit-service",
+        "source": "infra/nginx/locations.conf"
+      },
+      {
+        "location": "=",
+        "port": 4016,
+        "service": "research-service",
         "source": "infra/nginx/locations.conf"
       },
       {
@@ -11524,6 +11536,12 @@
         "location": "~",
         "port": 4022,
         "service": "live-service",
+        "source": "infra/nginx/locations.conf"
+      },
+      {
+        "location": "~",
+        "port": 4002,
+        "service": "chat-service",
         "source": "infra/nginx/locations.conf"
       },
       {
@@ -13848,7 +13866,7 @@
     "tests": {
       "@claw/shared-auth": {
         "runner": "vitest",
-        "testFiles": 8
+        "testFiles": 9
       },
       "@claw/shared-constants": {
         "runner": "vitest",
@@ -13884,7 +13902,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 449
+        "testFiles": 452
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -14871,14 +14889,14 @@
     "eventCount": 193,
     "frontendRouteCount": 205,
     "localeCount": 13,
-    "nginxRouteCount": 81,
+    "nginxRouteCount": 84,
     "permissionCount": 99,
     "portCount": 20,
     "portCoverageGapCount": 2,
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 4016,
+    "totalTestFiles": 4020,
     "workspaceCount": 30
   }
 }

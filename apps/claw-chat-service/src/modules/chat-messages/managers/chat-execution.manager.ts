@@ -1,5 +1,6 @@
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
 import { HttpStatus, Injectable, Logger, type OnModuleInit, Optional } from '@nestjs/common';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   BillingErrorCode,
   LocalModelRole,
@@ -37,11 +38,13 @@ import { withCallerAbort } from '../../../common/utilities/abort-signal.utility'
 import { trimTrailingSlashes } from '../../../common/utilities/trim-trailing-slashes.utility';
 import {
   BusinessException,
+  GenerationConcurrencyExceededException,
   PickedModelFailedException,
   ProviderCreditExhaustedException,
   ProviderModelUnavailableException,
   RuntimeRunStoppedException,
 } from '../../../common/errors';
+import { GenerationConcurrencyService } from '../services/generation-concurrency.service';
 import { ModelExposureClient } from '../clients/model-exposure.client';
 import { ModelAuthorizationDenialReason } from '../enums/model-authorization-denial-reason.enum';
 import { ModelAuthorizationMetricsService } from '../services/model-authorization-metrics.service';
@@ -459,6 +462,12 @@ export class ChatExecutionManager implements OnModuleInit {
   private readonly logger = new Logger(ChatExecutionManager.name);
   private readonly modelExposure = new ModelExposureClient();
   private readonly authorizationMetrics = new ModelAuthorizationMetricsService();
+  // Marks the async chain of an already-slotted generation call, so a nested re-entry into this
+  // chokepoint (a plugin tool-loop round, a media tool-loop round, the vision helper's own call) never
+  // takes a second concurrency slot for what is still one user-initiated generation. A genuinely
+  // sibling call — each Compare lane's own `callProvider` — runs on its own async chain and still gets
+  // its own slot (docs/11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md §3).
+  private readonly generationConcurrencyContext = new AsyncLocalStorage<boolean>();
 
   constructor(
     private readonly contextAssembly: ContextAssemblyManager,
@@ -503,10 +512,42 @@ export class ChatExecutionManager implements OnModuleInit {
     @Optional() private readonly mediaToolLoop?: MediaToolLoopManager,
     // Videos among a search's results (ADR-271). Optional for the same reason as the others.
     @Optional() private readonly contextGateway?: ChatContextGatewayManager,
+    // Optional for the same reason. Without it no per-user concurrency cap is enforced at all
+    // (the pre-fix behaviour); Nest always supplies it.
+    @Optional() private readonly generationConcurrency?: GenerationConcurrencyService,
   ) {}
 
   private get providerBreaker(): ProviderCircuitBreakerManager {
     return this.sharedProviderBreaker ?? this.localProviderBreaker;
+  }
+
+  /**
+   * The per-user concurrency cap on simultaneous AI generation calls
+   * (docs/11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md §3). Acquires a slot only for
+   * the outermost call of this chokepoint on this async chain; a nested re-entry (plugin/media tool
+   * loop round, the vision helper's own call) reuses the outer slot instead of taking a second one.
+   */
+  private async withGenerationConcurrency<T>(
+    userId: string | undefined,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    if (
+      this.generationConcurrency === undefined ||
+      userId === undefined ||
+      userId.length === 0 ||
+      this.generationConcurrencyContext.getStore() === true
+    ) {
+      return work();
+    }
+    const slot = await this.generationConcurrency.acquire(userId);
+    if (!slot.acquired) {
+      throw new GenerationConcurrencyExceededException();
+    }
+    try {
+      return await this.generationConcurrencyContext.run(true, work);
+    } finally {
+      await this.generationConcurrency.release(userId, slot.slotId);
+    }
   }
 
   /**
@@ -1435,20 +1476,22 @@ export class ChatExecutionManager implements OnModuleInit {
     tokenContext?: TokenLedgerContext,
     paygCall?: PaygCallOptions,
   ): Promise<LlmResponse> {
-    return this.withCallerHold(paygCall, streamContext.abortSignal, async () => {
-      assertLocalOnlyAllows(candidate.provider, candidate.model);
-      return this.streamPreparedCandidate(
-        candidate,
-        laneInput,
-        startTime,
-        usedFallback,
-        threadSettings,
-        executionOptions,
-        streamContext,
-        tokenContext,
-        paygCall,
-      );
-    });
+    return this.withGenerationConcurrency(laneInput.userId, () =>
+      this.withCallerHold(paygCall, streamContext.abortSignal, async () => {
+        assertLocalOnlyAllows(candidate.provider, candidate.model);
+        return this.streamPreparedCandidate(
+          candidate,
+          laneInput,
+          startTime,
+          usedFallback,
+          threadSettings,
+          executionOptions,
+          streamContext,
+          tokenContext,
+          paygCall,
+        );
+      }),
+    );
   }
 
   /** Attachment delivery once, then the streaming pass with its one recovery retry. */
@@ -2957,23 +3000,25 @@ export class ChatExecutionManager implements OnModuleInit {
     tokenContext?: TokenLedgerContext,
     paygCall?: PaygCallOptions,
   ): Promise<LlmResponse> {
-    return this.withCallerHold(paygCall, laneInput.callAbortSignal, async () => {
-      laneInput.callAbortSignal?.throwIfAborted();
-      // Before any hold or dial: a local-only turn reaches no cloud model it does not answer with.
-      assertLocalOnlyAllows(provider, model);
-      return this.routeProviderCall(
-        provider,
-        model,
-        laneInput,
-        startTime,
-        usedFallback,
-        threadSettings,
-        routingMode,
-        executionOptions,
-        tokenContext,
-        paygCall,
-      );
-    });
+    return this.withGenerationConcurrency(laneInput.userId, () =>
+      this.withCallerHold(paygCall, laneInput.callAbortSignal, async () => {
+        laneInput.callAbortSignal?.throwIfAborted();
+        // Before any hold or dial: a local-only turn reaches no cloud model it does not answer with.
+        assertLocalOnlyAllows(provider, model);
+        return this.routeProviderCall(
+          provider,
+          model,
+          laneInput,
+          startTime,
+          usedFallback,
+          threadSettings,
+          routingMode,
+          executionOptions,
+          tokenContext,
+          paygCall,
+        );
+      }),
+    );
   }
 
   /** The plugin loop, the media tool loop, or one buffered model call with its single recovery retry. */

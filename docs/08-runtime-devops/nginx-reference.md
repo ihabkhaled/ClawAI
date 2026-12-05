@@ -183,6 +183,25 @@ and on the dev stack after `nginx -s reload`.
 No per-address connection cap was added for media: over HTTP/2 nginx counts each concurrent request as a
 connection, and a job page loads up to 30 thumbnails at once. The global `per_ip_conn 100` still applies.
 
+### Never-exposed services (security-watchdog)
+
+`claw-security-watchdog` has **no route in `locations.conf`, `nginx.distributed.conf.template`, or any other
+nginx config, and must never get one.** Every other internal-only surface in this file (`/api/v1/internal/*`,
+the Highlight worker gateway) is still _reachable at the edge and closed by the 404 block_; this service is a
+level stricter — a watcher that watches the host's logs, network and databases for intrusions would itself be
+the single highest-value target on that host if it answered a request from the internet, so it gets no block to
+close, no location to 404, nothing at all. Its container does not publish a host port (`docker-compose.*.yml`,
+when its workspace is added — see [ADR-274](../../docs/13-adr/adr-274-security-watchdog-service-exists.md)), and
+its own MongoDB is bound to the internal docker network only, the same as any other service's database.
+
+If a future watcher adds its own admin dashboard or heartbeat HTTP surface
+(`GET /health/heartbeat`, self-protection's external-uptime-checker endpoint — see the service's own
+`docs/11-runbooks` setup guide), that surface is reached directly on the internal docker network by whatever
+polls it (an external heartbeat watcher hits it over its own exposed port on a non-standard, firewalled port if
+one is ever opened for that single purpose — never through this nginx, never under `/api/v1/*`). Do not add a
+`location` for it here. A reviewer who sees a PR adding a `security-watchdog` route to this file should treat
+that as a bug, not a feature.
+
 ---
 
 ## SSE (Server-Sent Events) Configuration
@@ -449,18 +468,34 @@ previous copy. The nightly refresh is [runbook section 7](../11-runbooks/runbook
 
 ### Rate-limit zones (audited 2026-11-28)
 
-| Zone                                            | Key                                       | Rate / burst                       | Where                                                  | Why                                                                                   |
-| ----------------------------------------------- | ----------------------------------------- | ---------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| `claw_general` (new)                            | address; none for private/static/verified | 30 r/s, burst 400                  | every location (repeated where a location has its own) | the missing brake on GET floods; a page load is dozens of requests, never 400 at once |
-| `claw_static` (new)                             | address, static assets only               | 100 r/s, burst 1000                | server level                                           | a page of assets never spends the dynamic budget; a missing asset is an expensive 404 |
-| `claw_crawler` (new)                            | address of a VERIFIED crawler             | 15 r/s, burst 150                  | every location                                         | generous, not unlimited; 429 + `Retry-After: 120`                                     |
-| `auth_routes`                                   | address, POST only                        | 60 r/m, burst 30                   | `/api/v1/auth`, `/api/v1/agent/auth/`                  | unchanged (rules/58)                                                                  |
-| `auth_signup` / `auth_login` / `auth_bot_check` | address, POST only                        | 2 r/m b3 / 12 r/m b10 / 20 r/m b10 | register, login, bot-check                             | unchanged (incident 2026-11-27)                                                       |
-| `agent_api`                                     | address                                   | 300 r/m, burst 100                 | `/api/v1/agent`                                        | unchanged (ADR-230)                                                                   |
-| `client_logs`                                   | address, POST only                        | 60 r/m, burst 30                   | `/api/v1/client-logs`                                  | unchanged                                                                             |
-| `payment_writes` / `payment_webhooks`           | address                                   | 20 r/m / 120 r/m                   | billing, payments, webhooks                            | unchanged                                                                             |
-| `display_currency` / `public_feedback`          | address                                   | 120 r/m / 20 r/m                   | display-currency, anonymous feedback                   | unchanged                                                                             |
-| `per_ip_conn`                                   | address                                   | 100 concurrent connections         | every route                                            | unchanged                                                                             |
+| Zone                                            | Key                                       | Rate / burst                       | Where                                                  | Why                                                                                                                             |
+| ----------------------------------------------- | ----------------------------------------- | ---------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `claw_general` (new)                            | address; none for private/static/verified | 30 r/s, burst 400                  | every location (repeated where a location has its own) | the missing brake on GET floods; a page load is dozens of requests, never 400 at once                                           |
+| `claw_static` (new)                             | address, static assets only               | 100 r/s, burst 1000                | server level                                           | a page of assets never spends the dynamic budget; a missing asset is an expensive 404                                           |
+| `claw_crawler` (new)                            | address of a VERIFIED crawler             | 15 r/s, burst 150                  | every location                                         | generous, not unlimited; 429 + `Retry-After: 120`                                                                               |
+| `auth_routes`                                   | address, POST only                        | 60 r/m, burst 30                   | `/api/v1/auth`, `/api/v1/agent/auth/`                  | unchanged (rules/58)                                                                                                            |
+| `auth_signup` / `auth_login` / `auth_bot_check` | address, POST only                        | 2 r/m b3 / 12 r/m b10 / 20 r/m b10 | register, login, bot-check                             | unchanged (incident 2026-11-27)                                                                                                 |
+| `agent_api`                                     | address                                   | 300 r/m, burst 100                 | `/api/v1/agent`                                        | unchanged (ADR-230)                                                                                                             |
+| `client_logs`                                   | address, POST only                        | 60 r/m, burst 30                   | `/api/v1/client-logs`                                  | unchanged                                                                                                                       |
+| `payment_writes` / `payment_webhooks`           | address                                   | 20 r/m / 120 r/m                   | billing, payments, webhooks                            | unchanged                                                                                                                       |
+| `display_currency` / `public_feedback`          | address                                   | 120 r/m / 20 r/m                   | display-currency, anonymous feedback                   | unchanged                                                                                                                       |
+| `chat_send` (new, 2026-12-05)                   | address, unconditionally — never exempted | 90 r/m, burst 400                  | `/api/v1/chat-messages` (exact)                        | pentest finding: `claw_general` exempts private sources, so a chat-send flood from a LAN/Docker-proxied address was unthrottled |
+| `chat_thread_search` (new, 2026-12-05)          | address, unconditionally — never exempted | 180 r/m, burst 400                 | `/api/v1/chat-messages/thread/:id/search` (regex)      | same gap, in-thread search                                                                                                      |
+| `research_deep_jobs` (new, 2026-12-05)          | address, unconditionally — never exempted | 10 r/m, burst 150                  | `/api/v1/research/deep/jobs` (exact)                   | same gap, on the most expensive endpoint of the three                                                                           |
+| `per_ip_conn`                                   | address                                   | 100 concurrent connections         | every route                                            | unchanged                                                                                                                       |
+
+These three new zones key on `$binary_remote_addr` directly — they do **not** inherit `claw_general`'s
+private-address exemption, because the exemption exists for ordinary page-load traffic, and these three
+routes are exactly the ones a same-network or Docker-proxied attacker could flood without it. See
+[pentest-findings-2026-12-05-local-dos-resilience.md](../11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md).
+
+Nginx's per-zone limits above cap request _rate_; they do not cap concurrent in-flight AI generation
+calls per user, since a slow upstream response doesn't repeat a request. That cap lives in the app layer
+instead: `apps/claw-chat-service`'s `GenerationConcurrencyService` (Redis-backed, default 10 concurrent
+generations per user, `MAX_CONCURRENT_GENERATIONS_PER_USER` to override) wraps the one chokepoint every
+chat surface shares (`ChatExecutionManager.callProvider`/`streamCandidate`), so Compare, Consensus,
+Escalation, every lab, and judge/critic are all covered without per-surface wiring (rules/59). Exceeding
+it returns `429 CONCURRENCY_LIMIT_EXCEEDED`, never silently queues.
 
 A private, loopback, CGNAT or unique-local source (including every IPv6 visitor behind Docker's proxy) has an EMPTY key: it is
 never counted per address, because one bucket for all of them would throttle the whole site. Every nginx-made `429`

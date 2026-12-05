@@ -1888,6 +1888,10 @@ decides what a platform link is, so chat has no host list.
   the user's own words quoted (`linkedLanguageNoteFields`: only on the user's own stored message, never on a turn the
   platform appends or its searched-videos note). A model can still miss
   it: seen live on Compare lanes with earlier Arabic threads.
+- Same language note now fires for a plain crawled web article too (2026-12-05), not just a platform media link:
+  `ContextAssemblyManager.pushLinkedMediaLanguage` triggers on `mediaLinkEvidence !== undefined` OR
+  `researchGroundingInjected === true` (rules/41 item 19). Before this fix, pasting a non-English article link got an
+  English reply on Compare/Consensus/Escalation/labs because only the media-link path set the note.
 - Times are asked for only when there are some: `LINKED_MEDIA_TIMES_ASK` with timed captions,
   `LINKED_MEDIA_NO_TIMES_LINE` on a video with neither captions nor a download, and `VIDEO_BLOCK_UNTIMED_GUIDANCE` for
   any video block (uploads too) with no stamped transcript line and no frame.

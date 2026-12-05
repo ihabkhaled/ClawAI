@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
-import { buildThrottlerOptions, SessionRevocationGuard } from '@claw/shared-auth';
+import {
+  buildThrottlerOptions,
+  createRedisThrottlerStorage,
+  SessionRevocationGuard,
+} from '@claw/shared-auth';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { RabbitMQModule } from '@claw/shared-rabbitmq';
@@ -9,6 +13,7 @@ import type { IncomingMessage } from 'node:http';
 
 import { PrismaModule } from '../infrastructure/database/prisma/prisma.module';
 import { RedisModule } from '../infrastructure/redis/redis.module';
+import { RedisService } from '../infrastructure/redis/redis.service';
 import { ENTITLEMENTS_TIMEOUT_MS } from '../common/constants';
 
 import { AppConfig } from './config/app.config';
@@ -95,12 +100,20 @@ import { ContextPreviewModule } from '../modules/context-preview/context-preview
     ChatMessagesModule,
     ContextReceiptsModule,
     ContextPreviewModule,
-    ThrottlerModule.forRoot(
-      buildThrottlerOptions({
-        ttl: Number(process.env['THROTTLE_TTL'] ?? 60000),
-        limit: Number(process.env['THROTTLE_LIMIT'] ?? 2500),
+    // Redis-backed so the budget is shared across every chat-service replica (4 in production)
+    // instead of each replica keeping its own in-memory counter
+    // (docs/11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md §1, ADR-077).
+    ThrottlerModule.forRootAsync({
+      imports: [RedisModule],
+      inject: [RedisService],
+      useFactory: (redis: RedisService) => ({
+        ...buildThrottlerOptions({
+          ttl: Number(process.env['THROTTLE_TTL'] ?? 60000),
+          limit: Number(process.env['THROTTLE_LIMIT'] ?? 2500),
+        }),
+        storage: createRedisThrottlerStorage(redis.getClient()),
       }),
-    ),
+    }),
   ],
   providers: [
     {

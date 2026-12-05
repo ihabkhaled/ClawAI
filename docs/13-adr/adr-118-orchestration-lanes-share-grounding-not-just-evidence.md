@@ -190,6 +190,16 @@ path that reminder needs to attach to. See rule 41 item 15.
 - Three duplicate `applyResearchToContext`/`injectResearchIntoContext`
   methods are gone; any future evidence-merge fix lands once.
 
+## Update — 2026-12-05: `researchGroundingInjected` also now drives reply language
+
+A second consumer of this flag was found: `ContextAssemblyManager.pushLinkedMediaLanguage` (the "answer in
+the user's own language, not the link's" note — rules/41 item 19, `LINKED_MEDIA_LANGUAGE_RULE`) fired only
+for a platform media link (`mediaLinkEvidence`), never for a plain crawled web article going through this
+ADR's `injectResearchEvidenceIntoContext`. A non-English article pasted into Compare/Consensus/Escalation/a
+lab got an English reply. Fixed by also triggering on `context.researchGroundingInjected === true` — no new
+flag, no new research-evidence check; this ADR's existing signal already meant "real evidence was merged
+into this turn," which is exactly the condition the language note needed too.
+
 ## Alternatives considered
 
 - **Route compare/consensus/escalation through

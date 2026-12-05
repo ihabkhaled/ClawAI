@@ -999,9 +999,16 @@ ${citation.snippet ?? ''}`);
     if (context.mediaLinkEvidence !== undefined) parts.push(context.mediaLinkEvidence);
   }
 
-  /** Last of all, so no excerpt, memory or caption stands after it and decides the language instead. */
+  /**
+   * Last of all, so no excerpt, memory, caption or crawled page stands after it and decides the language instead.
+   * Fires for a linked video/post AND for the web-research evidence Compare, Consensus, Escalation and the labs
+   * fold in via `injectResearchEvidenceIntoContext` (`researchGroundingInjected`) — never through
+   * `mediaLinkEvidence`, since that evidence is gathered outside this class entirely. Deliberately NOT every
+   * research turn: a chat turn's OWN AUTO research (`researchEvidence`/`researchRequested`, handled inside
+   * `assemble()` before this budget is final) is a larger, separate surface and stays out of this patch's scope.
+   */
   private pushLinkedMediaLanguage(parts: string[], context: AssembledContext, prefix = ''): void {
-    if (context.mediaLinkEvidence !== undefined) {
+    if (context.mediaLinkEvidence !== undefined || context.researchGroundingInjected === true) {
       parts.push(`${prefix}${LINKED_MEDIA_LANGUAGE_RULE}`);
     }
   }

@@ -56,6 +56,7 @@ import { SpeechJobCancelStore } from './repositories/speech-job-cancel.store';
 import { ProviderBreakerStore } from './repositories/provider-breaker.store';
 import { ProviderCircuitBreakerManager } from './managers/provider-circuit-breaker.manager';
 import { ProviderBreakerAdminService } from './services/provider-breaker-admin.service';
+import { GenerationConcurrencyService } from './services/generation-concurrency.service';
 import { ProviderBreakerAdminController } from './controllers/provider-breaker-admin.controller';
 import { SpeechJobLockStore } from './repositories/speech-job-lock.store';
 import { MediaLinkClaimStore } from './repositories/media-link-claim.store';
@@ -200,6 +201,9 @@ import { RuntimeV2ThreadActivityService } from './services/runtime-v2-thread-act
     ProviderBreakerStore,
     ProviderCircuitBreakerManager,
     ProviderBreakerAdminService,
+    // Per-user concurrency cap on simultaneous AI generation calls
+    // (docs/11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md §3).
+    GenerationConcurrencyService,
     MessageSpeechService,
     ChatContextGatewayManager,
     ModeExecutionGatewayManager,

@@ -72,10 +72,11 @@ export const LINKED_MEDIA_OPENING_TAG_DEFANGED = '[linked_media]';
 /**
  * Said inside the link instructions and again after everything else in the prompt: excerpts of earlier conversations,
  * memories and the link's own words all stand nearer the end than the first mention (2026-12-04: an English question
- * answered in Arabic).
+ * answered in Arabic). The same applies when a plain web link is read as research evidence instead of a platform
+ * video or post (`injectResearchEvidenceIntoContext`): a crawled page is just as foreign a voice as a caption track.
  */
 export const LINKED_MEDIA_LANGUAGE_RULE =
-  "ANSWER LANGUAGE: write the answer in the language and dialect of the user's LATEST message (a colloquial dialect stays that dialect, not its formal standard form), unless the user asks for another. The language of the linked video, its captions and description, of excerpts from earlier conversations, of memories, of files, of platform notes and of these instructions never decides it. When the latest message is only a link, use the language the user wrote earlier in this conversation, otherwise English.";
+  "ANSWER LANGUAGE: write the answer in the language and dialect of the user's LATEST message (a colloquial dialect stays that dialect, not its formal standard form), unless the user asks for another. The language of a linked video or page, its captions, description or text, of excerpts from earlier conversations, of memories, of files, of platform notes and of these instructions never decides it. When the latest message is only a link, use the language the user wrote earlier in this conversation, otherwise English.";
 
 /**
  * The same rule on the turn being answered, the part a model attends to most: the system rule alone still lost to a
@@ -83,9 +84,9 @@ export const LINKED_MEDIA_LANGUAGE_RULE =
  * Never stored.
  */
 export const LINKED_MEDIA_TURN_LANGUAGE_WORDS =
-  '[Platform note, not written by the user: reply in the language of these words of the user: {WORDS}. The linked video, its captions, excerpts of earlier conversations and this note do not decide the language.]';
+  '[Platform note, not written by the user: reply in the language of these words of the user: {WORDS}. A linked video or page, its captions or text, excerpts of earlier conversations and this note do not decide the language.]';
 export const LINKED_MEDIA_TURN_LANGUAGE_LINK_ONLY =
-  '[Platform note, not written by the user: this message is only a link, so reply in the language the user wrote earlier in this conversation, otherwise English. The linked video, its captions and this note do not decide the language.]';
+  '[Platform note, not written by the user: this message is only a link, so reply in the language the user wrote earlier in this conversation, otherwise English. A linked video or page, its captions or text, and this note do not decide the language.]';
 export const LINKED_MEDIA_TURN_WORDS_MAX_CHARS = 200;
 /** A written web address, dropped before the user's words are quoted. */
 export const WRITTEN_WEB_ADDRESS_PATTERN = /https?:\/\/\S+/giu;

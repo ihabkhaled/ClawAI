@@ -2,7 +2,7 @@
   "byWorkspace": {
     "@claw/shared-auth": {
       "runner": "vitest",
-      "testFiles": 8
+      "testFiles": 9
     },
     "@claw/shared-constants": {
       "runner": "vitest",
@@ -38,7 +38,7 @@
     },
     "claw-chat-service": {
       "runner": "vitest",
-      "testFiles": 449
+      "testFiles": 452
     },
     "claw-client-logs-service": {
       "runner": "vitest",
@@ -122,5 +122,5 @@
     }
   },
   "generated": true,
-  "total": 4016
+  "total": 4020
 }

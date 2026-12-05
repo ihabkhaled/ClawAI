@@ -108,6 +108,12 @@ http {
     # Per-address brake for the whole /api/v1/agent surface (owner decision 2026-11-28, ADR-230).
     # Generous on purpose: signed-in extensions poll; it only stops a flood from one address.
     limit_req_zone $binary_remote_addr zone=agent_api:10m rate=300r/m;
+    # Chat send, in-thread search and the AI-backed deep-research job queue. Same rationale and
+    # sizing as nginx.conf (docs/11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md §1):
+    # keyed unconditionally on $binary_remote_addr, never exempted for a private source address.
+    limit_req_zone $binary_remote_addr zone=chat_send:10m rate=90r/m;
+    limit_req_zone $binary_remote_addr zone=chat_thread_search:10m rate=180r/m;
+    limit_req_zone $binary_remote_addr zone=research_deep_jobs:10m rate=10r/m;
     limit_conn_zone $binary_remote_addr zone=per_ip_conn:10m;
     limit_conn_status 429;
     limit_conn per_ip_conn 100;
@@ -761,6 +767,26 @@ http {
             proxy_pass $backend;
         }
 
+        # Chat send and in-thread search each get their own edge budget (local pentest 2026-12-05,
+        # docs/11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md §1). Same rationale
+        # and sizing as locations.conf: exact/regex matches win over the plain prefix
+        # `location /api/v1/chat-messages` below regardless of block order.
+        location = /api/v1/chat-messages {
+            set $backend https://$origin_chat;
+            proxy_pass $backend;
+            limit_req zone=chat_send burst=20 nodelay;
+            limit_req zone=claw_general burst=400 nodelay;
+            limit_req zone=claw_crawler burst=150 nodelay;
+        }
+
+        location ~ ^/api/v1/chat-messages/thread/[^/]+/search$ {
+            set $backend https://$origin_chat;
+            proxy_pass $backend;
+            limit_req zone=chat_thread_search burst=40 nodelay;
+            limit_req zone=claw_general burst=400 nodelay;
+            limit_req zone=claw_crawler burst=150 nodelay;
+        }
+
         location /api/v1/chat-messages/stream {
             set $backend https://$origin_chat;
             proxy_pass $backend;
@@ -1139,6 +1165,17 @@ http {
         }
 
         # --- Research Service ---
+        # The AI-backed deep-research job queue gets its own edge budget (local pentest 2026-12-05,
+        # docs/11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md §1): an exact match
+        # wins over the plain prefix below regardless of block order.
+        location = /api/v1/research/deep/jobs {
+            set $backend https://$origin_research;
+            proxy_pass $backend;
+            limit_req zone=research_deep_jobs burst=3 nodelay;
+            limit_req zone=claw_general burst=400 nodelay;
+            limit_req zone=claw_crawler burst=150 nodelay;
+        }
+
         location /api/v1/research {
             set $backend https://$origin_research;
             proxy_pass $backend;

@@ -19,6 +19,7 @@
 
 import { CITABLE_SOURCE_PATTERN } from '../constants/research-grounding.constants';
 import { type AssembledContext } from '../types/context.types';
+import { linkedLanguageNoteFields } from './media-link-block.utility';
 
 /**
  * The highest source number the model of this turn can cite: the evidence the chat block numbers, and every numbered
@@ -56,5 +57,17 @@ export function injectResearchEvidenceIntoContext(
   }
   const trimmedPrompt = (context.systemPrompt ?? '').trim();
   const nextSystemPrompt = trimmedPrompt.length > 0 ? `${evidence}\n\n${trimmedPrompt}` : evidence;
-  return { ...context, systemPrompt: nextSystemPrompt, researchGroundingInjected: true };
+  return {
+    ...context,
+    systemPrompt: nextSystemPrompt,
+    researchGroundingInjected: true,
+    // Compare/Consensus/Escalation and the labs never go through
+    // `ContextAssemblyManager`'s own linked-media fields for THEIR research (it is gathered by
+    // `ResearchEnricherManager` and merged here instead), so the current turn's language note has to be
+    // set on this path too, or a crawled page's language can outweigh the user's own words (2026-12-04:
+    // an English link answered in Arabic — the same failure, for a web page instead of a linked video).
+    ...(context.linkedLanguageNote === undefined
+      ? linkedLanguageNoteFields(context.threadMessages)
+      : {}),
+  };
 }

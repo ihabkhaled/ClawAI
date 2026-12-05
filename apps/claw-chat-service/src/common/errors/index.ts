@@ -14,3 +14,4 @@ export { PickedModelFailedException } from './picked-model-failed.exception';
 export { ProviderUnsupportedParameterException } from './provider-unsupported-parameter.exception';
 export { ProviderModelUnavailableException } from './provider-model-unavailable.exception';
 export { RuntimeRunStoppedException } from './runtime-run-stopped.exception';
+export { GenerationConcurrencyExceededException } from './generation-concurrency-exceeded.exception';

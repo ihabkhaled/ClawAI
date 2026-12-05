@@ -24,6 +24,8 @@ export const CHAT_STREAM_ERROR_KEY_BY_CODE: ReadonlyMap<string, string> = new Ma
   ['LOCAL_ONLY_CLOUD_MODEL_BLOCKED', 'chat.errors.localOnlyConversationCloudModel'],
   // The picked model AND its substitutes failed: the bubble adds the retry buttons.
   ['PICKED_MODEL_FAILED', 'pickedModel.failedMessage'],
+  // The caller already has the maximum generations in flight (concurrency cap).
+  ['GENERATION_CONCURRENCY_LIMIT_EXCEEDED', 'chat.errors.concurrencyLimitExceeded'],
 ]);
 
 // Prefix chat-service writes before a stored error reply's text.

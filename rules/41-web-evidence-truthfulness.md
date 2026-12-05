@@ -265,6 +265,16 @@ from the missing capability statement, and neither knew about the other.**
     that reads a page again gives that page's own number (or `n="0"`), and a follow-up search numbers its sources after
     the ones already shown and adds them to the stored list. Never add a citation to an answer in code.
 
+19. **A crawled web article's own language steers the reply language, not just a pasted platform media link's
+    (2026-12-05).** `ContextAssemblyManager.pushLinkedMediaLanguage` used to fire only when `mediaLinkEvidence`
+    (a platform video/post link, via `MediaLinkManager`) was present — a plain crawled article link via
+    `ResearchEnricherManager`/`injectResearchEvidenceIntoContext` never touched `linkedLanguageNote`, so a
+    non-English article's content silently got an English reply. The condition is now
+    `mediaLinkEvidence !== undefined || context.researchGroundingInjected === true` — item 14's own flag doubles
+    as the trigger here, so no second research-evidence check was introduced. `media-link.constants.ts`'s wording
+    was generalized to cover both cases. Regression:
+    `managers/__tests__/chat-context-gateway-compare-language.spec.ts`.
+
 ## Prohibited patterns
 
 - Passing a prompt containing a URL to a search engine and calling the result
