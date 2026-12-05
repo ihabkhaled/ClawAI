@@ -81,6 +81,13 @@ Every data store has its OWN password (`PG_<KEY>_PASSWORD` per database, `MONGO_
 `scripts/rotate-db-passwords.sh` (runbook-production-host-hardening §4), never by editing `.env` alone: a store keeps
 the password it was created with.
 
+### Dev-stack application role (pentest 2026-12-05, H2)
+
+In the local dev stack every service's `*_DATABASE_URL` connects as the non-superuser role `PG_APP_USER` (`claw_app`)
+with its own `PG_<SERVICE>_APP_PASSWORD` (dev placeholder `claw_app_secret`), not as the `PG_<KEY>_USER` bootstrap
+superuser. `infra/postgres/dev/create-app-role.sh` creates the role in each instance. Production compose is unchanged:
+it still uses its own per-database credentials (the findings list the superuser use there as a recommendation).
+
 A `*_PORT` value that the compose files publish on the host (`PG_*_PORT` host ports, `REDIS_PORT`, `FRONTEND_PORT`, …)
 is a bare number. The production compose files add `127.0.0.1:` themselves (rules/68), so a value such as
 `127.0.0.1:5458` becomes `127.0.0.1:127.0.0.1:5458` and `docker compose` refuses the whole file ("invalid IP address").

@@ -7255,6 +7255,11 @@
       {
         "confidence": "verified",
         "source": ".env.example",
+        "value": "PG_AGENT_APP_PASSWORD"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
         "value": "PG_AGENT_DB"
       },
       {
@@ -7271,6 +7276,16 @@
         "confidence": "verified",
         "source": ".env.example",
         "value": "PG_AGENT_USER"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "PG_APP_USER"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "PG_AUTH_APP_PASSWORD"
       },
       {
         "confidence": "verified",
@@ -7295,6 +7310,11 @@
       {
         "confidence": "verified",
         "source": ".env.example",
+        "value": "PG_CHAT_APP_PASSWORD"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
         "value": "PG_CHAT_DB"
       },
       {
@@ -7311,6 +7331,11 @@
         "confidence": "verified",
         "source": ".env.example",
         "value": "PG_CHAT_USER"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "PG_CONNECTOR_APP_PASSWORD"
       },
       {
         "confidence": "verified",
@@ -7335,6 +7360,11 @@
       {
         "confidence": "verified",
         "source": ".env.example",
+        "value": "PG_FILES_APP_PASSWORD"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
         "value": "PG_FILES_DB"
       },
       {
@@ -7351,6 +7381,11 @@
         "confidence": "verified",
         "source": ".env.example",
         "value": "PG_FILES_USER"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "PG_FILE_GENERATIONS_APP_PASSWORD"
       },
       {
         "confidence": "verified",
@@ -7375,6 +7410,11 @@
       {
         "confidence": "verified",
         "source": ".env.example",
+        "value": "PG_IMAGES_APP_PASSWORD"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
         "value": "PG_IMAGES_DB"
       },
       {
@@ -7391,6 +7431,11 @@
         "confidence": "verified",
         "source": ".env.example",
         "value": "PG_IMAGES_USER"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "PG_LIVE_APP_PASSWORD"
       },
       {
         "confidence": "verified",
@@ -7415,6 +7460,11 @@
       {
         "confidence": "verified",
         "source": ".env.example",
+        "value": "PG_LLAMACPP_APP_PASSWORD"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
         "value": "PG_LLAMACPP_DB"
       },
       {
@@ -7431,6 +7481,11 @@
         "confidence": "verified",
         "source": ".env.example",
         "value": "PG_LLAMACPP_USER"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "PG_MEMORY_APP_PASSWORD"
       },
       {
         "confidence": "verified",
@@ -7455,6 +7510,11 @@
       {
         "confidence": "verified",
         "source": ".env.example",
+        "value": "PG_OLLAMA_APP_PASSWORD"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
         "value": "PG_OLLAMA_DB"
       },
       {
@@ -7471,6 +7531,11 @@
         "confidence": "verified",
         "source": ".env.example",
         "value": "PG_OLLAMA_USER"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "PG_PAYMENTS_APP_PASSWORD"
       },
       {
         "confidence": "verified",
@@ -7495,6 +7560,11 @@
       {
         "confidence": "verified",
         "source": ".env.example",
+        "value": "PG_PLUGIN_APP_PASSWORD"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
         "value": "PG_PLUGIN_DB"
       },
       {
@@ -7511,6 +7581,11 @@
         "confidence": "verified",
         "source": ".env.example",
         "value": "PG_PLUGIN_USER"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "PG_RESEARCH_APP_PASSWORD"
       },
       {
         "confidence": "verified",
@@ -7535,6 +7610,11 @@
       {
         "confidence": "verified",
         "source": ".env.example",
+        "value": "PG_ROUTING_APP_PASSWORD"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
         "value": "PG_ROUTING_DB"
       },
       {
@@ -7551,6 +7631,11 @@
         "confidence": "verified",
         "source": ".env.example",
         "value": "PG_ROUTING_USER"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "PG_THREADS_APP_PASSWORD"
       },
       {
         "confidence": "verified",
@@ -7575,6 +7660,11 @@
       {
         "confidence": "verified",
         "source": ".env.example",
+        "value": "PG_THREAD_GENERATION_APP_PASSWORD"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
         "value": "PG_THREAD_GENERATION_DB"
       },
       {
@@ -7591,6 +7681,11 @@
         "confidence": "verified",
         "source": ".env.example",
         "value": "PG_THREAD_GENERATION_USER"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "PG_WORKSPACE_APP_PASSWORD"
       },
       {
         "confidence": "verified",
@@ -14885,7 +14980,7 @@
     "contradictionCount": 0,
     "dockerServiceCount": 64,
     "endpointCount": 1106,
-    "envVarCount": 404,
+    "envVarCount": 423,
     "eventCount": 193,
     "frontendRouteCount": 205,
     "localeCount": 13,

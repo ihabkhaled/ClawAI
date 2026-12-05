@@ -1,3 +1,8 @@
+# Local pentest scratch space: real DB dumps with live secrets (passwords,
+# payment keys, session tokens). Never committed, never purged by a tool —
+# move/delete by hand only after credentials are rotated.
+.clawai-lab/
+
 # Dependencies
 node_modules/
 

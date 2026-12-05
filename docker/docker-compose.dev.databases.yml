@@ -28,14 +28,19 @@ services:
     image: pgvector/pgvector:pg16
     container_name: claw-pg-auth
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${PG_AUTH_USER:-claw}
       POSTGRES_PASSWORD: ${PG_AUTH_PASSWORD:-claw_secret}
       POSTGRES_DB: ${PG_AUTH_DB:-claw_auth}
+      APP_DB_USER: ${PG_APP_USER:-claw_app}
+      APP_DB_PASSWORD: ${PG_AUTH_APP_PASSWORD:-claw_app_secret}
     ports:
-      - '${PG_AUTH_PORT:-5441}:5432'
+      - '127.0.0.1:${PG_AUTH_PORT:-5441}:5432'
     volumes:
       - pg-auth-data:/var/lib/postgresql/data
+      - ../infra/postgres/dev/create-app-role.sh:/docker-entrypoint-initdb.d/10-create-app-role.sh:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${PG_AUTH_USER:-claw} -d ${PG_AUTH_DB:-claw_auth}']
       interval: 10s
@@ -51,14 +56,19 @@ services:
     image: pgvector/pgvector:pg16
     container_name: claw-pg-chat
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${PG_CHAT_USER:-claw}
       POSTGRES_PASSWORD: ${PG_CHAT_PASSWORD:-claw_secret}
       POSTGRES_DB: ${PG_CHAT_DB:-claw_chat}
+      APP_DB_USER: ${PG_APP_USER:-claw_app}
+      APP_DB_PASSWORD: ${PG_CHAT_APP_PASSWORD:-claw_app_secret}
     ports:
-      - '${PG_CHAT_PORT:-5442}:5432'
+      - '127.0.0.1:${PG_CHAT_PORT:-5442}:5432'
     volumes:
       - pg-chat-data:/var/lib/postgresql/data
+      - ../infra/postgres/dev/create-app-role.sh:/docker-entrypoint-initdb.d/10-create-app-role.sh:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${PG_CHAT_USER:-claw} -d ${PG_CHAT_DB:-claw_chat}']
       interval: 10s
@@ -74,14 +84,19 @@ services:
     image: pgvector/pgvector:pg16
     container_name: claw-pg-connector
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${PG_CONNECTOR_USER:-claw}
       POSTGRES_PASSWORD: ${PG_CONNECTOR_PASSWORD:-claw_secret}
       POSTGRES_DB: ${PG_CONNECTOR_DB:-claw_connectors}
+      APP_DB_USER: ${PG_APP_USER:-claw_app}
+      APP_DB_PASSWORD: ${PG_CONNECTOR_APP_PASSWORD:-claw_app_secret}
     ports:
-      - '${PG_CONNECTOR_PORT:-5443}:5432'
+      - '127.0.0.1:${PG_CONNECTOR_PORT:-5443}:5432'
     volumes:
       - pg-connector-data:/var/lib/postgresql/data
+      - ../infra/postgres/dev/create-app-role.sh:/docker-entrypoint-initdb.d/10-create-app-role.sh:ro
     healthcheck:
       test:
         [
@@ -101,14 +116,19 @@ services:
     image: pgvector/pgvector:pg16
     container_name: claw-pg-routing
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${PG_ROUTING_USER:-claw}
       POSTGRES_PASSWORD: ${PG_ROUTING_PASSWORD:-claw_secret}
       POSTGRES_DB: ${PG_ROUTING_DB:-claw_routing}
+      APP_DB_USER: ${PG_APP_USER:-claw_app}
+      APP_DB_PASSWORD: ${PG_ROUTING_APP_PASSWORD:-claw_app_secret}
     ports:
-      - '${PG_ROUTING_PORT:-5444}:5432'
+      - '127.0.0.1:${PG_ROUTING_PORT:-5444}:5432'
     volumes:
       - pg-routing-data:/var/lib/postgresql/data
+      - ../infra/postgres/dev/create-app-role.sh:/docker-entrypoint-initdb.d/10-create-app-role.sh:ro
     healthcheck:
       test:
         ['CMD-SHELL', 'pg_isready -U ${PG_ROUTING_USER:-claw} -d ${PG_ROUTING_DB:-claw_routing}']
@@ -125,14 +145,20 @@ services:
     image: pgvector/pgvector:pg16
     container_name: claw-pg-memory
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${PG_MEMORY_USER:-claw}
       POSTGRES_PASSWORD: ${PG_MEMORY_PASSWORD:-claw_secret}
       POSTGRES_DB: ${PG_MEMORY_DB:-claw_memory}
+      APP_DB_USER: ${PG_APP_USER:-claw_app}
+      APP_DB_PASSWORD: ${PG_MEMORY_APP_PASSWORD:-claw_app_secret}
+      APP_DB_EXTENSIONS: 'vector'
     ports:
-      - '${PG_MEMORY_PORT:-5445}:5432'
+      - '127.0.0.1:${PG_MEMORY_PORT:-5445}:5432'
     volumes:
       - pg-memory-data:/var/lib/postgresql/data
+      - ../infra/postgres/dev/create-app-role.sh:/docker-entrypoint-initdb.d/10-create-app-role.sh:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${PG_MEMORY_USER:-claw} -d ${PG_MEMORY_DB:-claw_memory}']
       interval: 10s
@@ -148,14 +174,19 @@ services:
     image: pgvector/pgvector:pg16
     container_name: claw-pg-files
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${PG_FILES_USER:-claw}
       POSTGRES_PASSWORD: ${PG_FILES_PASSWORD:-claw_secret}
       POSTGRES_DB: ${PG_FILES_DB:-claw_files}
+      APP_DB_USER: ${PG_APP_USER:-claw_app}
+      APP_DB_PASSWORD: ${PG_FILES_APP_PASSWORD:-claw_app_secret}
     ports:
-      - '${PG_FILES_PORT:-5446}:5432'
+      - '127.0.0.1:${PG_FILES_PORT:-5446}:5432'
     volumes:
       - pg-files-data:/var/lib/postgresql/data
+      - ../infra/postgres/dev/create-app-role.sh:/docker-entrypoint-initdb.d/10-create-app-role.sh:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${PG_FILES_USER:-claw} -d ${PG_FILES_DB:-claw_files}']
       interval: 10s
@@ -174,14 +205,19 @@ services:
     image: pgvector/pgvector:pg16
     container_name: claw-pg-ollama
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${PG_OLLAMA_USER:-claw}
       POSTGRES_PASSWORD: ${PG_OLLAMA_PASSWORD:-claw_secret}
       POSTGRES_DB: ${PG_OLLAMA_DB:-claw_ollama}
+      APP_DB_USER: ${PG_APP_USER:-claw_app}
+      APP_DB_PASSWORD: ${PG_OLLAMA_APP_PASSWORD:-claw_app_secret}
     ports:
-      - '${PG_OLLAMA_PORT:-5447}:5432'
+      - '127.0.0.1:${PG_OLLAMA_PORT:-5447}:5432'
     volumes:
       - pg-ollama-data:/var/lib/postgresql/data
+      - ../infra/postgres/dev/create-app-role.sh:/docker-entrypoint-initdb.d/10-create-app-role.sh:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${PG_OLLAMA_USER:-claw} -d ${PG_OLLAMA_DB:-claw_ollama}']
       interval: 10s
@@ -200,14 +236,19 @@ services:
     image: pgvector/pgvector:pg16
     container_name: claw-pg-images
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${PG_IMAGES_USER:-claw}
       POSTGRES_PASSWORD: ${PG_IMAGES_PASSWORD:-claw_secret}
       POSTGRES_DB: ${PG_IMAGES_DB:-claw_images}
+      APP_DB_USER: ${PG_APP_USER:-claw_app}
+      APP_DB_PASSWORD: ${PG_IMAGES_APP_PASSWORD:-claw_app_secret}
     ports:
-      - '${PG_IMAGES_PORT:-5448}:5432'
+      - '127.0.0.1:${PG_IMAGES_PORT:-5448}:5432'
     volumes:
       - pg-images-data:/var/lib/postgresql/data
+      - ../infra/postgres/dev/create-app-role.sh:/docker-entrypoint-initdb.d/10-create-app-role.sh:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${PG_IMAGES_USER:-claw} -d ${PG_IMAGES_DB:-claw_images}']
       interval: 10s
@@ -226,14 +267,19 @@ services:
     image: pgvector/pgvector:pg16
     container_name: claw-pg-workspace
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${PG_WORKSPACE_USER:-claw}
       POSTGRES_PASSWORD: ${PG_WORKSPACE_PASSWORD:-claw_secret}
       POSTGRES_DB: ${PG_WORKSPACE_DB:-claw_workspace}
+      APP_DB_USER: ${PG_APP_USER:-claw_app}
+      APP_DB_PASSWORD: ${PG_WORKSPACE_APP_PASSWORD:-claw_app_secret}
     ports:
-      - '${PG_WORKSPACE_PORT:-5450}:5432'
+      - '127.0.0.1:${PG_WORKSPACE_PORT:-5450}:5432'
     volumes:
       - pg-workspace-data:/var/lib/postgresql/data
+      - ../infra/postgres/dev/create-app-role.sh:/docker-entrypoint-initdb.d/10-create-app-role.sh:ro
     healthcheck:
       test:
         [
@@ -256,14 +302,19 @@ services:
     image: pgvector/pgvector:pg16
     container_name: claw-pg-research
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${PG_RESEARCH_USER:-claw}
       POSTGRES_PASSWORD: ${PG_RESEARCH_PASSWORD:-claw_secret}
       POSTGRES_DB: ${PG_RESEARCH_DB:-claw_research}
+      APP_DB_USER: ${PG_APP_USER:-claw_app}
+      APP_DB_PASSWORD: ${PG_RESEARCH_APP_PASSWORD:-claw_app_secret}
     ports:
-      - '${PG_RESEARCH_PORT:-5452}:5432'
+      - '127.0.0.1:${PG_RESEARCH_PORT:-5452}:5432'
     volumes:
       - pg-research-data:/var/lib/postgresql/data
+      - ../infra/postgres/dev/create-app-role.sh:/docker-entrypoint-initdb.d/10-create-app-role.sh:ro
     healthcheck:
       test:
         ['CMD-SHELL', 'pg_isready -U ${PG_RESEARCH_USER:-claw} -d ${PG_RESEARCH_DB:-claw_research}']
@@ -281,14 +332,19 @@ services:
     image: pgvector/pgvector:pg16
     container_name: claw-pg-thread-generation
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${PG_THREAD_GENERATION_USER:-claw}
       POSTGRES_PASSWORD: ${PG_THREAD_GENERATION_PASSWORD:-claw_secret}
       POSTGRES_DB: ${PG_THREAD_GENERATION_DB:-claw_thread_generation}
+      APP_DB_USER: ${PG_APP_USER:-claw_app}
+      APP_DB_PASSWORD: ${PG_THREAD_GENERATION_APP_PASSWORD:-claw_app_secret}
     ports:
-      - '${PG_THREAD_GENERATION_PORT:-5457}:5432'
+      - '127.0.0.1:${PG_THREAD_GENERATION_PORT:-5457}:5432'
     volumes:
       - pg-thread-generation-data:/var/lib/postgresql/data
+      - ../infra/postgres/dev/create-app-role.sh:/docker-entrypoint-initdb.d/10-create-app-role.sh:ro
     healthcheck:
       test:
         [
@@ -308,14 +364,20 @@ services:
     image: pgvector/pgvector:pg16
     container_name: claw-pg-threads
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${PG_THREADS_USER:-claw}
       POSTGRES_PASSWORD: ${PG_THREADS_PASSWORD:-claw_secret}
       POSTGRES_DB: ${PG_THREADS_DB:-claw_threads}
+      APP_DB_USER: ${PG_APP_USER:-claw_app}
+      APP_DB_PASSWORD: ${PG_THREADS_APP_PASSWORD:-claw_app_secret}
+      APP_DB_EXTENSIONS: 'pg_trgm unaccent'
     ports:
-      - '${PG_THREADS_PORT:-5458}:5432'
+      - '127.0.0.1:${PG_THREADS_PORT:-5458}:5432'
     volumes:
       - pg-threads-data:/var/lib/postgresql/data
+      - ../infra/postgres/dev/create-app-role.sh:/docker-entrypoint-initdb.d/10-create-app-role.sh:ro
     healthcheck:
       test:
         ['CMD-SHELL', 'pg_isready -U ${PG_THREADS_USER:-claw} -d ${PG_THREADS_DB:-claw_threads}']
@@ -332,14 +394,19 @@ services:
     image: pgvector/pgvector:pg16
     container_name: claw-pg-plugin
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${PG_PLUGIN_USER:-claw}
       POSTGRES_PASSWORD: ${PG_PLUGIN_PASSWORD:-claw_secret}
       POSTGRES_DB: ${PG_PLUGIN_DB:-claw_plugin}
+      APP_DB_USER: ${PG_APP_USER:-claw_app}
+      APP_DB_PASSWORD: ${PG_PLUGIN_APP_PASSWORD:-claw_app_secret}
     ports:
-      - '${PG_PLUGIN_PORT:-5459}:5432'
+      - '127.0.0.1:${PG_PLUGIN_PORT:-5459}:5432'
     volumes:
       - pg-plugin-data:/var/lib/postgresql/data
+      - ../infra/postgres/dev/create-app-role.sh:/docker-entrypoint-initdb.d/10-create-app-role.sh:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${PG_PLUGIN_USER:-claw} -d ${PG_PLUGIN_DB:-claw_plugin}']
       interval: 10s
@@ -355,14 +422,19 @@ services:
     image: pgvector/pgvector:pg16
     container_name: claw-pg-live
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${PG_LIVE_USER:-claw}
       POSTGRES_PASSWORD: ${PG_LIVE_PASSWORD:-claw_secret}
       POSTGRES_DB: ${PG_LIVE_DB:-claw_live}
+      APP_DB_USER: ${PG_APP_USER:-claw_app}
+      APP_DB_PASSWORD: ${PG_LIVE_APP_PASSWORD:-claw_app_secret}
     ports:
-      - '${PG_LIVE_PORT:-5460}:5432'
+      - '127.0.0.1:${PG_LIVE_PORT:-5460}:5432'
     volumes:
       - pg-live-data:/var/lib/postgresql/data
+      - ../infra/postgres/dev/create-app-role.sh:/docker-entrypoint-initdb.d/10-create-app-role.sh:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${PG_LIVE_USER:-claw} -d ${PG_LIVE_DB:-claw_live}']
       interval: 10s
@@ -385,14 +457,19 @@ services:
     image: pgvector/pgvector:pg16
     container_name: claw-pg-payments
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${PG_PAYMENTS_USER:-claw}
       POSTGRES_PASSWORD: ${PG_PAYMENTS_PASSWORD:-claw_secret}
       POSTGRES_DB: ${PG_PAYMENTS_DB:-claw_payments}
+      APP_DB_USER: ${PG_APP_USER:-claw_app}
+      APP_DB_PASSWORD: ${PG_PAYMENTS_APP_PASSWORD:-claw_app_secret}
     ports:
-      - '${PG_PAYMENTS_PORT:-5453}:5432'
+      - '127.0.0.1:${PG_PAYMENTS_PORT:-5453}:5432'
     volumes:
       - pg-payments-data:/var/lib/postgresql/data
+      - ../infra/postgres/dev/create-app-role.sh:/docker-entrypoint-initdb.d/10-create-app-role.sh:ro
     healthcheck:
       test:
         ['CMD-SHELL', 'pg_isready -U ${PG_PAYMENTS_USER:-claw} -d ${PG_PAYMENTS_DB:-claw_payments}']
@@ -412,14 +489,19 @@ services:
     image: pgvector/pgvector:pg16
     container_name: claw-pg-agent
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${PG_AGENT_USER:-claw}
       POSTGRES_PASSWORD: ${PG_AGENT_PASSWORD:-claw_secret}
       POSTGRES_DB: ${PG_AGENT_DB:-claw_agent}
+      APP_DB_USER: ${PG_APP_USER:-claw_app}
+      APP_DB_PASSWORD: ${PG_AGENT_APP_PASSWORD:-claw_app_secret}
     ports:
-      - '${PG_AGENT_PORT:-5451}:5432'
+      - '127.0.0.1:${PG_AGENT_PORT:-5451}:5432'
     volumes:
       - pg-agent-data:/var/lib/postgresql/data
+      - ../infra/postgres/dev/create-app-role.sh:/docker-entrypoint-initdb.d/10-create-app-role.sh:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${PG_AGENT_USER:-claw} -d ${PG_AGENT_DB:-claw_agent}']
       interval: 10s
@@ -441,14 +523,19 @@ services:
     image: pgvector/pgvector:pg16
     container_name: claw-pg-llamacpp
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${PG_LLAMACPP_USER:-claw}
       POSTGRES_PASSWORD: ${PG_LLAMACPP_PASSWORD:-claw_secret}
       POSTGRES_DB: ${PG_LLAMACPP_DB:-claw_llamacpp}
+      APP_DB_USER: ${PG_APP_USER:-claw_app}
+      APP_DB_PASSWORD: ${PG_LLAMACPP_APP_PASSWORD:-claw_app_secret}
     ports:
-      - '${PG_LLAMACPP_PORT:-5440}:5432'
+      - '127.0.0.1:${PG_LLAMACPP_PORT:-5440}:5432'
     volumes:
       - pg-llamacpp-data:/var/lib/postgresql/data
+      - ../infra/postgres/dev/create-app-role.sh:/docker-entrypoint-initdb.d/10-create-app-role.sh:ro
     healthcheck:
       test:
         ['CMD-SHELL', 'pg_isready -U ${PG_LLAMACPP_USER:-claw} -d ${PG_LLAMACPP_DB:-claw_llamacpp}']
@@ -468,14 +555,19 @@ services:
     image: pgvector/pgvector:pg16
     container_name: claw-pg-file-generations
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${PG_FILE_GENERATIONS_USER:-claw}
       POSTGRES_PASSWORD: ${PG_FILE_GENERATIONS_PASSWORD:-claw_secret}
       POSTGRES_DB: ${PG_FILE_GENERATIONS_DB:-claw_file_generations}
+      APP_DB_USER: ${PG_APP_USER:-claw_app}
+      APP_DB_PASSWORD: ${PG_FILE_GENERATIONS_APP_PASSWORD:-claw_app_secret}
     ports:
-      - '${PG_FILE_GENERATIONS_PORT:-5449}:5432'
+      - '127.0.0.1:${PG_FILE_GENERATIONS_PORT:-5449}:5432'
     volumes:
       - pg-file-generations-data:/var/lib/postgresql/data
+      - ../infra/postgres/dev/create-app-role.sh:/docker-entrypoint-initdb.d/10-create-app-role.sh:ro
     healthcheck:
       test:
         [
@@ -498,12 +590,14 @@ services:
     image: mongo:7
     container_name: claw-mongodb
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-claw}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-claw_secret}
       MONGO_INITDB_DATABASE: ${MONGO_DB:-claw_audit}
     ports:
-      - '${MONGO_PORT:-27018}:27017'
+      - '127.0.0.1:${MONGO_PORT:-27018}:27017'
     volumes:
       - mongo-data:/data/db
     healthcheck:
@@ -529,8 +623,10 @@ services:
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     ports:
-      - '${REDIS_PORT:-6380}:6379'
+      - '127.0.0.1:${REDIS_PORT:-6380}:6379'
     volumes:
       - redis-data:/data
     healthcheck:
@@ -555,12 +651,14 @@ services:
     image: rabbitmq:3-management-alpine
     container_name: claw-rabbitmq
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-claw}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-claw_secret}
     ports:
-      - '${RABBITMQ_PORT:-5672}:5672'
-      - '${RABBITMQ_MANAGEMENT_PORT:-15672}:15672'
+      - '127.0.0.1:${RABBITMQ_PORT:-5672}:5672'
+      - '127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672'
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
@@ -584,6 +682,8 @@ services:
     image: clamav/clamav-debian:1.5.5@sha256:5d5e5c417136d53eb326985c8cb7b39427e8cd70f1d8d1ab039622d80322e7cf
     container_name: claw-clamav
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     # When the host runs short of memory the kernel OOM killer picks the
     # largest process, and clamd (~1 GB resident) always won: uploads then
     # fail closed until clamd reloads its database (~60 s). -900 makes the
@@ -592,7 +692,7 @@ services:
     # the case where it dies anyway. See runbook-clamav-unreachable.md.
     oom_score_adj: -900
     ports:
-      - '${CLAMAV_PORT:-3310}:3310'
+      - '127.0.0.1:${CLAMAV_PORT:-3310}:3310'
     volumes:
       - clamav-data:/var/lib/clamav
       # The scan limits (infra/clamav-fileservice/clamd.conf, ADR-262). A DIRECTORY, never the single file: a file mount

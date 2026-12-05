@@ -36,6 +36,20 @@ services:
     image: nginx:alpine
     container_name: claw-nginx
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    # nginx:alpine's own entrypoint runs as root at every start (not only a fresh volume): it chowns
+    # /var/cache/nginx/* to the nginx user (CAP_CHOWN) and the master process setuid/setgid's to that
+    # user before forking workers (CAP_SETUID/CAP_SETGID), then binds 80/443 (CAP_NET_BIND_SERVICE).
+    # Proven live 2026-12-05: cap_add: [NET_BIND_SERVICE] alone left it crash-looping on
+    # `chown("/var/cache/nginx/client_temp", 101) failed (1: Operation not permitted)`.
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
     ports:
       # 80 is published, not just mapped to 4000, because the ACME HTTP-01
       # challenge is fetched on port 80 of the real domain and nowhere else. A
@@ -107,6 +121,10 @@ services:
       dockerfile: apps/claw-auth-service/Dockerfile.dev
     container_name: claw-auth-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     environment:
       <<: *development-watch-environment
@@ -151,6 +169,10 @@ services:
     # service that fixes either. Reach it through nginx at https://claw.local,
     # which resolves the service alias per request and round-robins replicas.
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     environment:
       <<: *development-watch-environment
@@ -189,6 +211,10 @@ services:
       dockerfile: apps/claw-connector-service/Dockerfile.dev
     container_name: claw-connector-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     environment:
       <<: *development-watch-environment
@@ -225,6 +251,10 @@ services:
       dockerfile: apps/claw-routing-service/Dockerfile.dev
     container_name: claw-routing-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     environment:
       <<: *development-watch-environment
@@ -269,6 +299,10 @@ services:
       dockerfile: apps/claw-memory-service/Dockerfile.dev
     container_name: claw-memory-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     environment:
       <<: *development-watch-environment
@@ -305,6 +339,10 @@ services:
       dockerfile: apps/claw-file-service/Dockerfile.dev
     container_name: claw-file-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     # Memory cap (2026-11-30). Every path that holds a whole file is bounded in the service; under a
     # combined load of 35 large requests at once, three rounds, with this cap applied and no swap,
     # server + ffmpeg + tmpfs peaked at 3,669 MiB with no OOM kill. See
@@ -358,6 +396,10 @@ services:
       dockerfile: apps/claw-audit-service/Dockerfile.dev
     container_name: claw-audit-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     environment:
       <<: *development-watch-environment
@@ -396,6 +438,10 @@ services:
       dockerfile: apps/claw-ollama-service/Dockerfile.dev
     container_name: claw-ollama-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     environment:
       <<: *development-watch-environment
@@ -437,6 +483,10 @@ services:
       dockerfile: apps/claw-client-logs-service/Dockerfile.dev
     container_name: claw-client-logs-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     environment:
       <<: *development-watch-environment
@@ -472,6 +522,10 @@ services:
       dockerfile: apps/claw-server-logs-service/Dockerfile.dev
     container_name: claw-server-logs-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     environment:
       <<: *development-watch-environment
@@ -507,6 +561,10 @@ services:
       dockerfile: apps/claw-health-service/Dockerfile.dev
     container_name: claw-health-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     environment:
       <<: *development-watch-environment
@@ -545,6 +603,10 @@ services:
       dockerfile: apps/claw-image-service/Dockerfile.dev
     container_name: claw-image-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     environment:
       <<: *development-watch-environment
@@ -584,6 +646,10 @@ services:
       dockerfile: apps/claw-workspace-service/Dockerfile.dev
     container_name: claw-workspace-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     environment:
       <<: *development-watch-environment
@@ -623,6 +689,10 @@ services:
       dockerfile: apps/claw-agent-service/Dockerfile.dev
     container_name: claw-agent-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     environment:
       <<: *development-watch-environment
@@ -662,6 +732,10 @@ services:
       dockerfile: apps/claw-research-service/Dockerfile.dev
     container_name: claw-research-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     environment:
       <<: *development-watch-environment
@@ -701,6 +775,10 @@ services:
       dockerfile: apps/claw-payment-service/Dockerfile.dev
     container_name: claw-payment-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     environment:
       <<: *development-watch-environment
@@ -741,6 +819,10 @@ services:
       dockerfile: apps/claw-llamacpp-service/Dockerfile.dev
     container_name: claw-llamacpp-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     environment:
       <<: *development-watch-environment
@@ -778,6 +860,10 @@ services:
       dockerfile: apps/claw-file-generation-service/Dockerfile.dev
     container_name: claw-file-generation-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     environment:
       <<: *development-watch-environment
@@ -815,6 +901,10 @@ services:
       dockerfile: apps/claw-threads-service/Dockerfile.dev
     container_name: claw-threads-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     depends_on:
       pg-threads:
@@ -859,6 +949,10 @@ services:
       dockerfile: apps/claw-thread-generation-service/Dockerfile.dev
     container_name: claw-thread-generation-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     environment:
       <<: *development-watch-environment
@@ -905,6 +999,10 @@ services:
       dockerfile: apps/claw-plugin-service/Dockerfile.dev
     container_name: claw-plugin-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     environment:
       <<: *development-watch-environment
@@ -951,6 +1049,10 @@ services:
       dockerfile: apps/claw-live-service/Dockerfile.dev
     container_name: claw-live-service
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     environment:
       <<: *development-watch-environment
@@ -1051,10 +1153,71 @@ services:
       dockerfile: apps/claw-frontend/Dockerfile.dev
     container_name: claw-frontend
     restart: unless-stopped
-    env_file: ../.env
+    # Pentest 2026-12-05 (H1/H3): this is the internet-facing container, and it used to get the
+    # WHOLE root .env via `env_file` — all 18 DB DSNs, ENCRYPTION_KEY, ADMIN_PASSWORD, provider API
+    # keys and more, none of which this app reads. NO env_file here. This list is every variable
+    # `apps/claw-frontend/src` and `next.config.mjs` actually read from `process.env` (grepped, not
+    # guessed) plus every `NEXT_PUBLIC_*` (already public by Next.js's own contract — it inlines them
+    # into the browser bundle at build time). Adding a var this app does not read back to this list
+    # defeats the fix; a var it newly needs must be added here explicitly, never restored via
+    # `env_file`. See docs/11-runbooks/pentest-findings-2026-12-05-local-container-escalation.md.
     environment:
       WATCHPACK_POLLING: 'true'
       CHOKIDAR_USEPOLLING: 'true'
+      NODE_ENV: ${NODE_ENV:-development}
+      CLAW_HOSTNAME: ${CLAW_HOSTNAME:-claw.local}
+      CLAW_LOCAL_AI: ${CLAW_LOCAL_AI:-false}
+      CLAW_DEV_API_PROXY_TARGET: ${CLAW_DEV_API_PROXY_TARGET:-}
+      SITE_URL: ${SITE_URL:-}
+      ADSENSE_PUBLISHER_ID: ${ADSENSE_PUBLISHER_ID:-}
+      # The one real secret this container holds: it signs this app's own server-side calls to the
+      # backend services below. Nothing else in the removed .env sprawl is needed.
+      INTER_SERVICE_AUTH_TOKEN: ${INTER_SERVICE_AUTH_TOKEN:-}
+      AUTH_SERVICE_URL: ${AUTH_SERVICE_URL:-}
+      CHAT_SERVICE_URL: ${CHAT_SERVICE_URL:-}
+      CONNECTOR_SERVICE_URL: ${CONNECTOR_SERVICE_URL:-}
+      LIVE_SERVICE_URL: ${LIVE_SERVICE_URL:-}
+      PAYMENT_SERVICE_URL: ${PAYMENT_SERVICE_URL:-}
+      THREADS_SERVICE_URL: ${THREADS_SERVICE_URL:-}
+      # The contact-form API route's own mailer credential (one narrow purpose, unlike the DSNs and
+      # ENCRYPTION_KEY this container no longer sees).
+      CONTACT_EMAIL_ENABLED: ${CONTACT_EMAIL_ENABLED:-}
+      CONTACT_EMAIL_FROM: ${CONTACT_EMAIL_FROM:-}
+      CONTACT_EMAIL_PROVIDER: ${CONTACT_EMAIL_PROVIDER:-}
+      CONTACT_EMAIL_TO: ${CONTACT_EMAIL_TO:-}
+      CONTACT_RATE_LIMIT_MAX: ${CONTACT_RATE_LIMIT_MAX:-}
+      CONTACT_RATE_LIMIT_WINDOW_MS: ${CONTACT_RATE_LIMIT_WINDOW_MS:-}
+      CONTACT_SMTP_HOST: ${CONTACT_SMTP_HOST:-}
+      CONTACT_SMTP_PASS: ${CONTACT_SMTP_PASS:-}
+      CONTACT_SMTP_PORT: ${CONTACT_SMTP_PORT:-}
+      CONTACT_SMTP_SECURE: ${CONTACT_SMTP_SECURE:-}
+      CONTACT_SMTP_USER: ${CONTACT_SMTP_USER:-}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
+      NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-}
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ${NEXT_PUBLIC_GA_MEASUREMENT_ID:-}
+      NEXT_PUBLIC_GTM_ID: ${NEXT_PUBLIC_GTM_ID:-}
+      NEXT_PUBLIC_ADSENSE_CLIENT_ID: ${NEXT_PUBLIC_ADSENSE_CLIENT_ID:-}
+      NEXT_PUBLIC_ADSENSE_SERVING_ENABLED: ${NEXT_PUBLIC_ADSENSE_SERVING_ENABLED:-}
+      NEXT_PUBLIC_ADSENSE_REVIEW_MODE: ${NEXT_PUBLIC_ADSENSE_REVIEW_MODE:-}
+      NEXT_PUBLIC_ADSENSE_HOME_SLOT: ${NEXT_PUBLIC_ADSENSE_HOME_SLOT:-}
+      NEXT_PUBLIC_ADSENSE_CONTENT_SLOT: ${NEXT_PUBLIC_ADSENSE_CONTENT_SLOT:-}
+      NEXT_PUBLIC_ADSENSE_SHARED_CHAT_TOP_SLOT: ${NEXT_PUBLIC_ADSENSE_SHARED_CHAT_TOP_SLOT:-}
+      NEXT_PUBLIC_ADSENSE_SHARED_CHAT_INLINE_SLOT: ${NEXT_PUBLIC_ADSENSE_SHARED_CHAT_INLINE_SLOT:-}
+      NEXT_PUBLIC_ADSENSE_SHARED_CHAT_BOTTOM_SLOT: ${NEXT_PUBLIC_ADSENSE_SHARED_CHAT_BOTTOM_SLOT:-}
+      NEXT_PUBLIC_PAYPAL_CLIENT_ID: ${NEXT_PUBLIC_PAYPAL_CLIENT_ID:-}
+      NEXT_PUBLIC_PAYMOB_PUBLIC_KEY: ${NEXT_PUBLIC_PAYMOB_PUBLIC_KEY:-}
+      NEXT_PUBLIC_SOCIAL_X_URL: ${NEXT_PUBLIC_SOCIAL_X_URL:-}
+      NEXT_PUBLIC_SOCIAL_LINKEDIN_URL: ${NEXT_PUBLIC_SOCIAL_LINKEDIN_URL:-}
+      NEXT_PUBLIC_SOCIAL_DISCORD_URL: ${NEXT_PUBLIC_SOCIAL_DISCORD_URL:-}
+      NEXT_PUBLIC_ROUTING_DEBUG_CONTEXT_INSPECTOR_ENABLED: ${NEXT_PUBLIC_ROUTING_DEBUG_CONTEXT_INSPECTOR_ENABLED:-}
+      # Verifies the internal services' self-signed certificate on any server-side HTTPS call above.
+      # Only the public root, never the private key (next, that stays nginx-only).
+      NODE_EXTRA_CA_CERTS: /certs/rootCA.pem
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     ports:
       - '3000:3000'
     volumes:
@@ -1062,7 +1225,10 @@ services:
       - ../apps/claw-frontend/tsconfig.json:/app/apps/claw-frontend/tsconfig.json:ro
       - ../apps/claw-frontend/public:/app/apps/claw-frontend/public
       - ../tools:/app/tools:ro
-      - ../certs:/certs:ro
+      # Public root only (pentest H3): the FULL ../certs mount this container had before also handed
+      # it claw.key, the TLS PRIVATE key every other container shares. This app terminates no TLS and
+      # must never hold that key; it only needs to trust the internal services' certificate.
+      - ../certs/rootCA.pem:/certs/rootCA.pem:ro
       # `npm run dev` (used outside Docker) wipes .next before every start as a
       # stale-Turbopack-cache safety net. That's fine on a host process but
       # turns every container restart into a full cold recompile, since the
@@ -1088,6 +1254,10 @@ services:
     image: timberio/vector:0.46.1-debian
     container_name: claw-log-shipper
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: ../.env
     command: ['--config', '/etc/vector/vector.yaml']
     volumes:
@@ -1117,6 +1287,10 @@ services:
     image: prom/prometheus:v3.5.0
     container_name: claw-prometheus
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
@@ -1154,6 +1328,10 @@ services:
     image: grafana/grafana-oss:12.1.1
     container_name: claw-grafana
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     environment:
       GF_SERVER_ROOT_URL: ${PUBLIC_SITE_URL:-https://claw.local}/grafana/
       # Blank keeps Grafana's built-in default; nothing stores an encrypted
