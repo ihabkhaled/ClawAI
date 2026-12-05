@@ -63,6 +63,7 @@ export class HighlightProbeRouteService {
       url,
       maxSeconds: Math.min(plan.maxSourceSeconds, HIGHLIGHT_SOURCE_SECONDS_CEILING),
       deniedPlatforms: config.deniedPlatforms,
+      youtubeBlocked: config.youtubeDownloadEnabled === false,
     });
     return {
       probeToken: probe.probeToken,

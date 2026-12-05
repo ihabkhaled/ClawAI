@@ -105,6 +105,35 @@ export const highlightPlaylistItemsSchema = z.object({
   nextPageToken: z.string().max(256).optional(),
 });
 
+/** liveBroadcasts.list part=id: a broadcast has the same id as its video. */
+export const highlightLiveBroadcastsSchema = z.object({
+  items: z
+    .array(z.object({ id: z.string().regex(HIGHLIGHT_VIDEO_ID_PATTERN) }))
+    .max(50)
+    .optional(),
+  nextPageToken: z.string().max(256).optional(),
+});
+
+/** videos.list for finished live streams: title, owner, length and processing state. */
+export const highlightLiveVideoListSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string().regex(HIGHLIGHT_VIDEO_ID_PATTERN),
+        snippet: z
+          .object({
+            title: z.string().max(1000).optional(),
+            channelId: z.string().max(64).optional(),
+          })
+          .optional(),
+        contentDetails: z.object({ duration: z.string().max(64).optional() }).optional(),
+        status: z.object({ uploadStatus: word.optional() }).optional(),
+      }),
+    )
+    .max(50)
+    .optional(),
+});
+
 /** videos.list part=contentDetails,snippet: each video's length and the channel it belongs to. */
 export const highlightVideoLengthListSchema = z.object({
   items: z

@@ -12,10 +12,16 @@ import {
 import {
   HIGHLIGHT_CHANNEL_UPLOADS_PARTS,
   HIGHLIGHT_CHANNELS_PATH,
+  HIGHLIGHT_LIVE_BROADCAST_PARTS,
+  HIGHLIGHT_LIVE_BROADCASTS_PATH,
+  HIGHLIGHT_LIVE_NOT_ENABLED_REASON,
+  HIGHLIGHT_LIVE_VIDEO_FIELDS,
+  HIGHLIGHT_LIVE_VIDEO_PARTS,
   HIGHLIGHT_PLAYLIST_ITEM_PARTS,
   HIGHLIGHT_PLAYLIST_ITEMS_PATH,
   HIGHLIGHT_VIDEO_LENGTH_PARTS,
   HIGHLIGHT_VIDEO_OWNER_PARTS,
+  HIGHLIGHT_VIDEO_PROCESSED,
   HIGHLIGHT_VIDEO_STATUS_PARTS,
   HIGHLIGHT_VIDEOS_PATH,
 } from '../constants/highlight-youtube-http.constants';
@@ -25,6 +31,8 @@ import { HighlightYoutubeResultKind } from '../enums/highlight-youtube-result-ki
 import {
   highlightChannelListSchema,
   highlightChannelUploadsSchema,
+  highlightLiveBroadcastsSchema,
+  highlightLiveVideoListSchema,
   highlightPlaylistItemsSchema,
   highlightVideoLengthListSchema,
   highlightVideoListSchema,
@@ -32,6 +40,7 @@ import {
 } from '../schemas/highlight-google.schema';
 import type {
   HighlightChannel,
+  HighlightChannelUploads,
   HighlightGoogleEndpoints,
   HighlightRemoteVideo,
   HighlightYoutubeResult,
@@ -129,16 +138,9 @@ export class HighlightYoutubeApiClient {
     channelId: string,
     cursor: string | null,
   ): Promise<HighlightYoutubeResult<HighlightYoutubeVideosResponse>> {
-    const channels = await this.read(accessToken, HIGHLIGHT_CHANNELS_PATH, {
-      part: HIGHLIGHT_CHANNEL_UPLOADS_PARTS,
-      mine: 'true',
-    });
-    if (channels.kind === HighlightYoutubeResultKind.FAILED) return channels;
-    const own = highlightChannelUploadsSchema.safeParse(channels.value);
-    if (!own.success) return highlightFailed(HighlightYoutubeFailure.UNRECOGNIZED);
-    const [channel] = own.data.items ?? [];
-    if (channel?.id !== channelId) return highlightFailed(HighlightYoutubeFailure.AUTH);
-    const playlistId = channel.contentDetails?.relatedPlaylists?.uploads;
+    const own = await this.ownUploadsPlaylist(accessToken, channelId);
+    if (own.kind === HighlightYoutubeResultKind.FAILED) return own;
+    const { playlistId } = own.value;
     if (playlistId === undefined) return highlightOk({ items: [], nextCursor: null });
     const entries = await this.read(accessToken, HIGHLIGHT_PLAYLIST_ITEMS_PATH, {
       part: HIGHLIGHT_PLAYLIST_ITEM_PARTS,
@@ -179,6 +181,79 @@ export class HighlightYoutubeApiClient {
       });
     }
     return highlightOk({ items, nextCursor });
+  }
+
+  /**
+   * One page of the channel's FINISHED live streams (ADR-260 amendment), which the uploads list may
+   * not carry: liveBroadcasts.list with the one filter `broadcastStatus=completed` (Google allows one
+   * of broadcastStatus, id and mine; this one is already the token's own), then videos.list. Only a
+   * processed recording with a length that the API returns for `channelId` is offered, each once.
+   * About 3 quota units. A channel that cannot stream live is an empty page that says so.
+   */
+  async ownCompletedBroadcasts(
+    accessToken: string,
+    channelId: string,
+    cursor: string | null,
+  ): Promise<HighlightYoutubeResult<HighlightYoutubeVideosResponse>> {
+    const own = await this.ownUploadsPlaylist(accessToken, channelId);
+    if (own.kind === HighlightYoutubeResultKind.FAILED) return own;
+    const broadcasts = await this.read(accessToken, HIGHLIGHT_LIVE_BROADCASTS_PATH, {
+      part: HIGHLIGHT_LIVE_BROADCAST_PARTS,
+      broadcastStatus: 'completed',
+      maxResults: String(HIGHLIGHT_OWN_VIDEOS_PAGE_SIZE),
+      ...(cursor === null ? {} : { pageToken: cursor }),
+    });
+    if (broadcasts.kind === HighlightYoutubeResultKind.FAILED) {
+      return broadcasts.reason === HIGHLIGHT_LIVE_NOT_ENABLED_REASON
+        ? highlightOk({ items: [], nextCursor: null, liveStreamingNotEnabled: true })
+        : broadcasts;
+    }
+    const page = highlightLiveBroadcastsSchema.safeParse(broadcasts.value);
+    if (!page.success) return highlightFailed(HighlightYoutubeFailure.UNRECOGNIZED);
+    const ids = [...new Set((page.data.items ?? []).map((item) => item.id))];
+    const nextCursor = page.data.nextPageToken ?? null;
+    if (ids.length === 0) return highlightOk({ items: [], nextCursor });
+    const videos = await this.read(accessToken, HIGHLIGHT_VIDEOS_PATH, {
+      part: HIGHLIGHT_LIVE_VIDEO_PARTS,
+      fields: HIGHLIGHT_LIVE_VIDEO_FIELDS,
+      id: ids.join(','),
+    });
+    if (videos.kind === HighlightYoutubeResultKind.FAILED) return videos;
+    const listed = highlightLiveVideoListSchema.safeParse(videos.value);
+    if (!listed.success) return highlightFailed(HighlightYoutubeFailure.UNRECOGNIZED);
+    const items: HighlightYoutubeVideoView[] = [];
+    for (const videoId of ids) {
+      const video = (listed.data.items ?? []).find((item) => item.id === videoId);
+      if (video?.snippet?.channelId !== channelId) continue;
+      const durationSeconds = highlightIsoDurationSeconds(video.contentDetails?.duration);
+      if (video.status?.uploadStatus !== HIGHLIGHT_VIDEO_PROCESSED || durationSeconds === null) {
+        continue;
+      }
+      items.push({
+        videoId,
+        title: highlightChannelTitle(video.snippet.title, HIGHLIGHT_VIDEO_TITLE_MAX_CHARS),
+        durationSeconds,
+      });
+    }
+    return highlightOk({ items, nextCursor });
+  }
+
+  /** The TOKEN's own channel; one that is not `channelId` fails like a refused token. */
+  private async ownUploadsPlaylist(
+    accessToken: string,
+    channelId: string,
+  ): Promise<HighlightYoutubeResult<HighlightChannelUploads>> {
+    const channels = await this.read(accessToken, HIGHLIGHT_CHANNELS_PATH, {
+      part: HIGHLIGHT_CHANNEL_UPLOADS_PARTS,
+      mine: 'true',
+    });
+    if (channels.kind === HighlightYoutubeResultKind.FAILED) return channels;
+    const own = highlightChannelUploadsSchema.safeParse(channels.value);
+    if (!own.success) return highlightFailed(HighlightYoutubeFailure.UNRECOGNIZED);
+    const [channel] = own.data.items ?? [];
+    return channel?.id === channelId
+      ? highlightOk({ playlistId: channel.contentDetails?.relatedPlaylists?.uploads })
+      : highlightFailed(HighlightYoutubeFailure.AUTH);
   }
 
   private async read(

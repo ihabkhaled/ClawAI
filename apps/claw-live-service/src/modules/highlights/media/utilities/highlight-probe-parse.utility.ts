@@ -4,15 +4,21 @@ import { HighlightErrorCode } from '@claw/shared-types';
 
 import { YTDLP_LIVE_EXTRACTOR_PATTERN } from '../../../sources/constants/recorded-video.constants';
 import {
+  HIGHLIGHT_AUDIO_ONLY_EXTENSIONS,
   HIGHLIGHT_FINISHED_LIVE_STATUSES,
   HIGHLIGHT_LIVE_STATUS_ERRORS,
   HIGHLIGHT_PROBE_TITLE_MAX_CHARS,
+  HIGHLIGHT_RECORDED_LIVE_NAMED_EXTRACTORS,
   HIGHLIGHT_TITLE_SPACES_PATTERN,
   HIGHLIGHT_TITLE_UNSAFE_PATTERN,
 } from '../constants/highlight-source.constants';
 import { HIGHLIGHT_YTDLP_MAX_OUTPUT_BYTES } from '../constants/highlight-ytdlp.constants';
 import { highlightYtdlpProbeSchema } from '../schemas/highlight-ytdlp-probe.schema';
-import type { HighlightProbeParseResult } from '../types/highlight-media-module.types';
+import type {
+  HighlightProbeInfo,
+  HighlightProbeParseResult,
+  HighlightProbeRefusal,
+} from '../types/highlight-media-module.types';
 
 /** One line of plain text, at most HIGHLIGHT_PROBE_TITLE_MAX_CHARS code points; null when empty. */
 export function cleanHighlightTitle(title: string | null | undefined): string | null {
@@ -24,7 +30,7 @@ export function cleanHighlightTitle(title: string | null | undefined): string | 
   return cut === '' ? null : cut;
 }
 
-function refused(errorCode: HighlightErrorCode): HighlightProbeParseResult {
+function refused(errorCode: HighlightErrorCode): HighlightProbeRefusal {
   return { facts: null, errorCode };
 }
 
@@ -51,13 +57,47 @@ function reportedBytes(
   return positive(size) ?? positive(approximate) ?? (rate === null ? null : rate * 125 * seconds);
 }
 
+/** Sound only: said so by the codec, or an audio file ending with no codec and no frame size. */
+function isAudioOnly(info: HighlightProbeInfo): boolean {
+  if (info.vcodec === 'none') return true;
+  const unnamed = (info.vcodec ?? null) === null;
+  const frameless = positive(info.width) === null && positive(info.height) === null;
+  return unnamed && frameless && HIGHLIGHT_AUDIO_ONLY_EXTENSIONS.has(info.ext ?? '');
+}
+
+/** A live room read by a live extractor: its name says live and no finished state says otherwise. */
+function isLiveRoom(info: HighlightProbeInfo): boolean {
+  const extractor = info.extractor_key ?? '';
+  return (
+    !HIGHLIGHT_FINISHED_LIVE_STATUSES.has(info.live_status ?? '') &&
+    !HIGHLIGHT_RECORDED_LIVE_NAMED_EXTRACTORS.has(extractor) &&
+    YTDLP_LIVE_EXTRACTOR_PATTERN.test(extractor)
+  );
+}
+
+/** Why this is not a finished video, whatever its length; null when it may be one. */
+function refusal(info: HighlightProbeInfo): HighlightErrorCode | null {
+  const liveError = new Map(Object.entries(HIGHLIGHT_LIVE_STATUS_ERRORS)).get(
+    info.live_status ?? '',
+  );
+  if (liveError !== undefined) return liveError;
+  if (info.is_live === true) return HighlightErrorCode.HIGHLIGHT_SOURCE_IS_LIVE;
+  if (info._type === 'url' || info._type === 'playlist') {
+    return HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED;
+  }
+  if (isAudioOnly(info)) return HighlightErrorCode.HIGHLIGHT_SOURCE_NO_VIDEO;
+  return isLiveRoom(info) ? HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED : null;
+}
+
 /**
- * A finished video with a length, or why not. More than one line is a playlist or a channel. A
- * source with no live state at all counts as finished only with a length and a non-live extractor.
+ * A finished video with a length, or why not. More than one line is a playlist or a channel.
+ * `measuredSeconds` stands in for a length the page does not state (ADR-273); with neither the
+ * answer says `needsDuration` and the source is unsupported.
  */
 export function parseHighlightProbeOutput(
   output: string,
   maxSeconds: number,
+  measuredSeconds?: number,
 ): HighlightProbeParseResult {
   // The wrapper already caps the output; this keeps the reader safe on its own.
   if (output.length > HIGHLIGHT_YTDLP_MAX_OUTPUT_BYTES) {
@@ -70,20 +110,11 @@ export function parseHighlightProbeOutput(
   const parsed = highlightYtdlpProbeSchema.safeParse(parseJson(line));
   if (!parsed.success) return refused(HighlightErrorCode.HIGHLIGHT_SOURCE_FAILED);
   const info = parsed.data;
-  const status = info.live_status ?? '';
-  const liveError = new Map(Object.entries(HIGHLIGHT_LIVE_STATUS_ERRORS)).get(status);
-  if (liveError !== undefined) return refused(liveError);
-  if (info.is_live === true) return refused(HighlightErrorCode.HIGHLIGHT_SOURCE_IS_LIVE);
-  if (info._type === 'url' || info._type === 'playlist') {
-    return refused(HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED);
-  }
-  if (info.vcodec === 'none') return refused(HighlightErrorCode.HIGHLIGHT_SOURCE_NO_VIDEO);
-  const seconds = positive(info.duration);
-  const liveExtractor =
-    !HIGHLIGHT_FINISHED_LIVE_STATUSES.has(status) &&
-    YTDLP_LIVE_EXTRACTOR_PATTERN.test(info.extractor_key ?? '');
-  if (seconds === null || liveExtractor) {
-    return refused(HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED);
+  const refusedFor = refusal(info);
+  if (refusedFor !== null) return refused(refusedFor);
+  const seconds = positive(info.duration) ?? positive(measuredSeconds);
+  if (seconds === null) {
+    return { ...refused(HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED), needsDuration: true };
   }
   if (seconds > maxSeconds) return refused(HighlightErrorCode.HIGHLIGHT_SOURCE_TOO_LONG);
   return {

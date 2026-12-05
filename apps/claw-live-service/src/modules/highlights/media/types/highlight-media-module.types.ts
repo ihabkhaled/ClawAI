@@ -1,4 +1,5 @@
 import type { HighlightErrorCode } from '@claw/shared-types';
+import type { z } from 'zod';
 
 import type { LivePlatform } from '../../../../generated/prisma';
 import type {
@@ -6,6 +7,7 @@ import type {
   HighlightSourceProbe,
 } from '../../contracts/types/highlight-media.types';
 import type { HighlightSignalSecond } from '../../contracts/types/highlight-signal.types';
+import type { highlightYtdlpProbeSchema } from '../schemas/highlight-ytdlp-probe.schema';
 
 /** A pasted link the registry reads: its platform and the canonical URL we built. */
 export type HighlightIdentifiedSource = {
@@ -19,6 +21,8 @@ export type HighlightIdentifiedSource = {
 /** The port's input plus what the caller's policy refuses. */
 export type HighlightProbeRequestInput = HighlightProbeInput & {
   deniedPlatforms: readonly string[];
+  /** The YouTube switch is off: what was remembered while it was on is not answered. */
+  youtubeBlocked?: boolean;
 };
 
 /** A source that was looked at, without a token: what the worker needs. */
@@ -49,8 +53,33 @@ export type HighlightProbeFacts = {
 export type HighlightProbeCacheEntry =
   { ok: true; facts: HighlightProbeFacts } | { ok: false; code: HighlightErrorCode };
 
+/** `needsDuration`: refused only because neither the page nor a measurement gave a length. */
+export type HighlightProbeRefusal = {
+  facts: null;
+  errorCode: HighlightErrorCode;
+  needsDuration?: boolean;
+};
+
 export type HighlightProbeParseResult =
-  { facts: HighlightProbeFacts; errorCode: null } | { facts: null; errorCode: HighlightErrorCode };
+  { facts: HighlightProbeFacts; errorCode: null; needsDuration?: false } | HighlightProbeRefusal;
+
+/** The yt-dlp probe line, after the schema read it. */
+export type HighlightProbeInfo = z.infer<typeof highlightYtdlpProbeSchema>;
+
+export type HighlightPlaylistReply = {
+  status: number;
+  location: string | null;
+  text: string | null;
+};
+
+export type HighlightMeasureRequest = {
+  /** The run's own egress guard. */
+  proxyUrl: string;
+  watchUrl: string;
+  /** The probe line yt-dlp printed. */
+  output: string;
+  signal?: AbortSignal;
+};
 
 export type HighlightDiskAssetBytes = {
   jobId: string;

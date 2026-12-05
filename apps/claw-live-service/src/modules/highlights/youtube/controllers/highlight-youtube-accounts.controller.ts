@@ -67,6 +67,17 @@ export class HighlightYoutubeAccountsController {
     return this.videos.list(user.id, query.accountId ?? null, query.cursor ?? null);
   }
 
+  /** The channel's finished live streams for the same picker (ADR-260 amendment). Same rules. */
+  @Get('live-streams')
+  @Throttle(HIGHLIGHT_OWN_VIDEOS_THROTTLE)
+  ownLiveStreams(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query(new ZodValidationPipe(highlightOwnVideosQuerySchema))
+    query: { accountId?: string; cursor?: string },
+  ): Promise<HighlightYoutubeVideosResponse> {
+    return this.videos.listLiveStreams(user.id, query.accountId ?? null, query.cursor ?? null);
+  }
+
   @Post('oauth/start')
   @HttpCode(HttpStatus.OK)
   @Throttle(HIGHLIGHT_OAUTH_THROTTLE)

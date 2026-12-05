@@ -99,7 +99,7 @@ export const HIGHLIGHT_YOUTUBE_REAUTH_KEY_PREFIX = 'hl-yt-reauth:';
 
 export const HIGHLIGHT_OAUTH_THROTTLE = { default: { limit: 10, ttl: 60_000 } };
 export const HIGHLIGHT_PUBLISH_THROTTLE = { default: { limit: 20, ttl: 60_000 } };
-/** The picker's own-uploads list: a page is about 3 quota units, so a user pages at human speed. */
+/** Each of the picker's two lists: a page is about 3 quota units, so a user pages at human speed. */
 export const HIGHLIGHT_OWN_VIDEOS_THROTTLE = { default: { limit: 30, ttl: 60_000 } };
 /** Videos per page of the picker (the Data API allows 50; 25 keeps a page at about 3 quota units). */
 export const HIGHLIGHT_OWN_VIDEOS_PAGE_SIZE = 25;

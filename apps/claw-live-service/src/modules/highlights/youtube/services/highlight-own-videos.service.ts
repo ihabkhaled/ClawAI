@@ -7,12 +7,13 @@ import { HighlightYoutubeApiClient } from '../clients/highlight-youtube-api.clie
 import { HighlightYoutubeFailure } from '../enums/highlight-youtube-failure.enum';
 import { HighlightYoutubeResultKind } from '../enums/highlight-youtube-result-kind.enum';
 import { HighlightYoutubeAccountRepository } from '../repositories/highlight-youtube-account.repository';
+import type { HighlightYoutubeResult } from '../types/highlight-google.types';
 import type { HighlightStoredAccount } from '../types/highlight-youtube-account.types';
 import { HighlightYoutubeTokenService } from './highlight-youtube-token.service';
 
 /**
  * The wizard's "pick one of my YouTube videos" (ADR-260): one page of the connected channel's own
- * uploads, read through the official API with the channel's own token. It is new work (the full
+ * uploads, or of its finished live streams, read through the official API with the channel's own token. It is new work (the full
  * feature-access rule), reads only a channel the caller owns, and keeps nothing: titles and ids are
  * passed through and never stored, so the 30-day rule for YouTube API data has nothing to age out.
  */
@@ -32,10 +33,34 @@ export class HighlightOwnVideosService {
     cursor: string | null,
   ): Promise<HighlightYoutubeVideosResponse> {
     await this.access.requireNewWork(userId);
+    const { account, token } = await this.channel(userId, accountId);
+    return this.answered(await this.api.ownUploads(token, account.channelId, cursor));
+  }
+
+  /** The finished live streams of the same channel, under the same rules. */
+  async listLiveStreams(
+    userId: string,
+    accountId: string | null,
+    cursor: string | null,
+  ): Promise<HighlightYoutubeVideosResponse> {
+    await this.access.requireNewWork(userId);
+    const { account, token } = await this.channel(userId, accountId);
+    return this.answered(await this.api.ownCompletedBroadcasts(token, account.channelId, cursor));
+  }
+
+  private async channel(
+    userId: string,
+    accountId: string | null,
+  ): Promise<{ account: HighlightStoredAccount; token: string }> {
     const account = await this.account(userId, accountId);
     const token = await this.tokens.accessToken(account.id, false);
     if (token.kind === HighlightYoutubeResultKind.FAILED) throw this.refused(token.failure);
-    const page = await this.api.ownUploads(token.value, account.channelId, cursor);
+    return { account, token: token.value };
+  }
+
+  private answered(
+    page: HighlightYoutubeResult<HighlightYoutubeVideosResponse>,
+  ): HighlightYoutubeVideosResponse {
     if (page.kind === HighlightYoutubeResultKind.FAILED) throw this.refused(page.failure);
     return page.value;
   }

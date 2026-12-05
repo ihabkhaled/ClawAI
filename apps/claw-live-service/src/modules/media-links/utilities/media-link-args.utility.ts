@@ -3,7 +3,10 @@
 
 import { MediaLinkCaptionSource } from '@claw/shared-types';
 
-import { HIGHLIGHT_YTDLP_SAFETY_ARGS } from '../../highlights/media/constants/highlight-ytdlp.constants';
+import {
+  HIGHLIGHT_YTDLP_NO_YOUTUBE_ARGS,
+  HIGHLIGHT_YTDLP_SAFETY_ARGS,
+} from '../../highlights/media/constants/highlight-ytdlp.constants';
 import { highlightFfmpegInput } from '../../highlights/media/utilities/highlight-ffmpeg-args.utility';
 import { YTDLP_RECORDED_DOWNLOAD_ARGS } from '../../sources/constants/recorded-video.constants';
 import {
@@ -42,10 +45,12 @@ export function mediaLinkDownloadArgs(request: {
   directory: string;
   maxSeconds: number;
   variant: readonly string[];
+  blockYoutube?: boolean;
 }): string[] {
   return [
     ...YTDLP_RECORDED_DOWNLOAD_ARGS,
     ...HIGHLIGHT_YTDLP_SAFETY_ARGS,
+    ...(request.blockYoutube === true ? HIGHLIGHT_YTDLP_NO_YOUTUBE_ARGS : []),
     ...MEDIA_LINK_DOWNLOAD_ARGS,
     '--match-filters',
     `!is_live & duration<=?${String(Math.trunc(request.maxSeconds))}`,

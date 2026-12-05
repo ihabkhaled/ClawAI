@@ -62,9 +62,9 @@ export class MediaLinkFetchService {
     try {
       const identified = identifyMediaLink(request.url);
       await this.gate.assertEnabled();
-      await this.gate.assertDownloadAllowed(identified.url.href);
+      const blockYoutube = await this.gate.assertDownloadAllowed(identified.url.href);
       return await this.slots.run(MediaLinkKind.FETCH, request.userId, () =>
-        this.run(identified, request, caller),
+        this.run({ ...identified, blockYoutube }, request, caller),
       );
     } catch (error: unknown) {
       const code = mediaLinkCodeOf(error);
@@ -74,7 +74,7 @@ export class MediaLinkFetchService {
   }
 
   private async run(
-    identified: { url: URL; resolution: PlatformResolution },
+    identified: { url: URL; resolution: PlatformResolution; blockYoutube: boolean },
     request: MediaLinkFetchRequest,
     caller: AbortSignal,
   ): Promise<MediaLinkFetchResponse> {
@@ -87,20 +87,20 @@ export class MediaLinkFetchService {
     const probe = await this.probes.probe(source, MEDIA_LINK_FETCH_PROBE_TIMEOUT_MS, signal);
     const { durationSeconds, title } = probe.facts;
     const { imageUrl, variant } = probe;
-    // An unknown length cannot be held to the plan's limit, so such a video is not downloaded.
-    if (durationSeconds === null && imageUrl === null) {
-      throw new MediaLinkError(MediaLinkFailureCode.UNAVAILABLE);
-    }
-    // A limit of 0 asks for a picture only: no video is ever downloaded for it.
-    if (imageUrl === null && (durationSeconds ?? 0) > maxSeconds) {
-      throw new MediaLinkError(MediaLinkFailureCode.TOO_LONG);
-    }
+    if (imageUrl === null) this.assertLength(durationSeconds, maxSeconds);
     const directory = await mkdtemp(join(tmpdir(), MEDIA_LINK_TEMP_PREFIX));
     try {
       const media =
         imageUrl === null
           ? await this.assembler.assemble(
-              await this.downloads.download({ source, variant, directory, maxSeconds, signal }),
+              await this.downloads.download({
+                source,
+                variant,
+                directory,
+                maxSeconds,
+                signal,
+                blockYoutube: identified.blockYoutube,
+              }),
               directory,
               signal,
             )
@@ -120,6 +120,13 @@ export class MediaLinkFetchService {
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  }
+
+  /** An unknown length cannot be held to the plan's limit, so such a video is not downloaded. */
+  private assertLength(durationSeconds: number | null, maxSeconds: number): void {
+    if (durationSeconds === null) throw new MediaLinkError(MediaLinkFailureCode.UNAVAILABLE);
+    // A limit of 0 asks for a picture only: no video is ever downloaded for it.
+    if (durationSeconds > maxSeconds) throw new MediaLinkError(MediaLinkFailureCode.TOO_LONG);
   }
 
   /**

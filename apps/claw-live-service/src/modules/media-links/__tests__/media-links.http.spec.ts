@@ -430,6 +430,28 @@ describe('the YouTube video-download switch', () => {
   it('is on when the policy does not name it', async () => {
     expect((await fetchOne(YOUTUBE))['ok']).toBe(true);
   });
+
+  const STEAM = 'https://steamcommunity.com/sharedfiles/filedetails/?id=3544291945';
+  const blocksYoutube = (args: string[]) => args.includes('default,-generic,-.*youtube.*');
+
+  it('downloads no YouTube video that a page only embeds', async () => {
+    highlightPolicy.youtubeDownloadEnabled = false;
+    runner.handle = fakeTools({
+      download: {
+        exitCode: 1,
+        stderr: ['ERROR: No suitable extractor (Youtube) found for URL 5JZZlsAdsvI'],
+      },
+      files: [],
+    });
+    await expect(fetchOne(STEAM)).resolves.toEqual({ ok: false, code: 'DOWNLOAD_DISABLED' });
+    expect(downloads().map((call) => blocksYoutube(call.args))).toEqual([true]);
+    expect(stored).toHaveLength(0);
+  });
+
+  it('leaves the YouTube extractors in while the switch is on', async () => {
+    expect((await fetchOne(STEAM))['ok']).toBe(true);
+    expect(downloads().map((call) => blocksYoutube(call.args))).toEqual([false]);
+  });
 });
 
 describe('links that are not on the platform registry', () => {

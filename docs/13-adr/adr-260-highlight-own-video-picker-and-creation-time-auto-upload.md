@@ -1,6 +1,6 @@
 # ADR-260: Pick one of my YouTube videos, a dedicated "could not confirm" message, and auto-upload chosen at creation for an own YouTube link
 
-- Status: Accepted (2026-12-03)
+- Status: Accepted (2026-12-03); amended 2026-12-05 (past live streams in the picker, last section)
 - Amends: [ADR-258](adr-258-highlight-clips-of-your-own-youtube-video-may-be-uploaded.md) (the probe and wizard keep
   `SOURCE_IS_YOUTUBE`; "not covered: auto-upload chosen at creation"; a failed lookup says "not available right now")
 
@@ -78,3 +78,33 @@ feature access, no ids in logs, nothing stored), `highlight-youtube-length.spec.
 `access/__tests__/route-gates.spec.ts`. Frontend: `highlight-own-video-picker.test.tsx`, `use-highlight-own-video-picker.test.tsx`,
 `use-highlight-source-step.test.tsx` (`pickVideo`), `highlight-own-youtube-auto-upload.test.tsx`, `highlight-own-youtube.test.tsx`
 (13 locales).
+
+## Amendment 2026-12-05: past live streams in the picker
+
+**Context.** The owner saw videos and Shorts in the picker but none of the channel's past live streams. The code filtered
+nothing by type. Google's documentation for `playlistItems.list` and for the uploads playlist says nothing about whether
+finished live streams are in it, and no real call was made to find out (they could also sit on later pages).
+
+**Decision.**
+
+- A second list and a second tab, "Live streams": `GET /api/v1/highlights/youtube/live-streams?accountId&cursor`, same
+  response shape, same owner scoping, gate (NEW_WORK), query validation and throttle (30 per minute, its own bucket).
+- Official API only: `channels.list` (`contentDetails`, `mine`: the token's channel must be the stored one) ->
+  `liveBroadcasts.list` (`part=id`, `broadcastStatus=completed`, 25 per page) -> `videos.list`
+  (`contentDetails,snippet,status`, partial response without descriptions). A broadcast and its video share one id.
+  `mine=true` is deliberately NOT sent: Google allows exactly one of `broadcastStatus`, `id` and `mine`, and
+  `broadcastStatus` is already scoped to the authorised user. The default `broadcastType` (`event`) is kept.
+- Scope: `youtube.readonly`, already requested; Google lists it for `liveBroadcasts.list`. No new scope, no reconnect.
+- Offered only when `videos.list` returns the video for the stored channel, `uploadStatus` is `processed` and it has a
+  length; each id once per page, and the browser shows an id once across pages. A long stream is listed with its length
+  and the normal link check applies the length limit.
+- A channel that cannot stream live (403 `liveStreamingNotEnabled`) is a 200 with no items and
+  `liveStreamingNotEnabled: true`; the tab says so. Any other failure is the same error as the video list, in the live tab
+  only. The video list never calls the live API.
+- Quota: 3 units a page (1 + 1 + 1), only when the user opens the tab. Nothing is stored or logged.
+
+**Consequences.** A past stream that the uploads playlist also carries appears in both tabs. A persistent "Stream now"
+broadcast of the old workflow is not returned (Google says that type returns nothing). Not verified against real Google.
+
+**Tests.** `youtube/__tests__/highlight-youtube-own-live-streams.spec.ts` (fake Google over HTTP),
+`access/__tests__/route-gates.spec.ts`, and the two frontend picker specs.

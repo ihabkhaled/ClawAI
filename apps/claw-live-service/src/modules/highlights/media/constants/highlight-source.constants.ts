@@ -37,10 +37,42 @@ export const HIGHLIGHT_FINISHED_LIVE_STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Extractors that read a RECORDED video although their name says "live" (17LIVE's clips and VODs).
+ * Every other live-named extractor with no finished state is still refused.
+ */
+export const HIGHLIGHT_RECORDED_LIVE_NAMED_EXTRACTORS: ReadonlySet<string> = new Set([
+  'IchinanaLiveClip',
+  'IchinanaLiveVOD',
+]);
+/** File endings that are sound only, when the site names no video codec and no frame size. */
+export const HIGHLIGHT_AUDIO_ONLY_EXTENSIONS: ReadonlySet<string> = new Set([
+  'mp3',
+  'm4a',
+  'aac',
+  'ogg',
+  'oga',
+  'opus',
+  'flac',
+  'wav',
+  'weba',
+  'mpga',
+  'wma',
+]);
+
+/**
  * What a failed yt-dlp line means; the FIRST match wins, so the specific phrases come first. Every
  * pattern is linear. Text that matches none is FAILED: a cause is never guessed.
  */
 export const HIGHLIGHT_YTDLP_ERROR_RULES: ReadonlyArray<readonly [RegExp, HighlightErrorCode]> = [
+  // A page handed over to a YouTube reader the run was not given: the download switch (ADR-272).
+  [
+    /no suitable extractor \(youtube[a-z]{0,40}\)/iu,
+    HighlightErrorCode.HIGHLIGHT_YOUTUBE_DOWNLOAD_DISABLED,
+  ],
+  [
+    /no suitable extractor found for url https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com|youtube-nocookie\.com|youtu\.be)\//iu,
+    HighlightErrorCode.HIGHLIGHT_YOUTUBE_DOWNLOAD_DISABLED,
+  ],
   [
     /private video|this video is private|members?[- ]only|subscriber[- ]only|registered users|login required|when logged.?in|account credentials|confirm your age|requires? (?:a )?(?:login|subscription|payment)/iu,
     HighlightErrorCode.HIGHLIGHT_SOURCE_LOGIN_REQUIRED,

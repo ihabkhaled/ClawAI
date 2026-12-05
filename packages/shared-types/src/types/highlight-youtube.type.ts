@@ -28,11 +28,16 @@ export type HighlightYoutubeVideoView = {
   durationSeconds: number | null;
 };
 
-/** `GET /highlights/youtube/videos?accountId&cursor`: one page (at most 25) of the channel's own uploads. */
+/**
+ * `GET /highlights/youtube/videos?accountId&cursor`: one page (at most 25) of the channel's own
+ * uploads. `GET /highlights/youtube/live-streams` answers the same shape for its finished live streams.
+ */
 export type HighlightYoutubeVideosResponse = {
   items: HighlightYoutubeVideoView[];
   /** Pass it back as `cursor` for the next page; null on the last page. */
   nextCursor: string | null;
+  /** Live-stream list only: set when YouTube says the channel cannot stream live. */
+  liveStreamingNotEnabled?: boolean;
 };
 
 /** `POST /highlights/youtube/oauth/start` */

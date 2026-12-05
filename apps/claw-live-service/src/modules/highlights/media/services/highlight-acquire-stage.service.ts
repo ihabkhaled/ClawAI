@@ -40,6 +40,7 @@ import {
   highlightReservationBytes,
   highlightSourceBytesEstimate,
 } from '../utilities/highlight-disk.utility';
+import { isHighlightMeasuredDurationUrl } from '../utilities/highlight-duration.utility';
 import { highlightSourceFileError } from '../utilities/highlight-media-check.utility';
 import { highlightRelativePath } from '../utilities/highlight-media-path.utility';
 import {
@@ -136,10 +137,14 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
     }
     const path = source.path;
     const info = await this.tool.probeFile(path, signal, this.probeScope(ctx));
+    // ACQUIRE comes before every charge, so a wrong measured length costs the user nothing.
     const invalid = highlightSourceFileError(info, {
       expectedMs: ctx.job.durationMs,
       maxSeconds: ctx.plan.maxSourceSeconds,
       maxHeight: ctx.policy.maxSourceHeight,
+      measuredDuration:
+        ctx.job.sourceKind !== HighlightSourceKind.UPLOAD &&
+        isHighlightMeasuredDurationUrl(ctx.job.watchUrl),
     });
     if (invalid !== null) {
       await this.files.removeFile(path);

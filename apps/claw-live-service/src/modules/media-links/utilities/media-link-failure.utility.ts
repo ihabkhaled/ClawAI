@@ -22,6 +22,8 @@ export function classifyMediaLinkFailure(
     case HighlightErrorCode.HIGHLIGHT_SOURCE_GEO_BLOCKED:
     case HighlightErrorCode.HIGHLIGHT_SOURCE_RATE_LIMITED:
       return MediaLinkFailureCode.BLOCKED_BY_PLATFORM;
+    case HighlightErrorCode.HIGHLIGHT_YOUTUBE_DOWNLOAD_DISABLED:
+      return MediaLinkFailureCode.DOWNLOAD_DISABLED;
     case HighlightErrorCode.HIGHLIGHT_SOURCE_TIMEOUT:
       return MediaLinkFailureCode.TIMEOUT;
     case HighlightErrorCode.HIGHLIGHT_SOURCE_TOO_LARGE:

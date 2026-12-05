@@ -62,6 +62,10 @@ Signed webhooks (payment-service Paymob and PayPal, workspace-service provider w
 agent-service routine and channel webhooks) are HMAC-checked JSON text. File-generation `generate-file` is model-written text.
 Agent-service JSON messages carry no files.
 
+A Highlight link whose page states no length (ADR-273) has its HLS playlist read as text by live-service, through the
+run's egress guard, capped at 8 MiB (`HIGHLIGHT_PLAYLIST_MAX_BYTES`): only `#EXTINF` figures are read, nothing is stored,
+and no media byte is touched. The video itself is still row 21.
+
 ## Rules of the table
 
 - A new row is a new `ALLOW_LIST` entry in the guard in the same change; a row is **scanned** only while its scan site passes the guard

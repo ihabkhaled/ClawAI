@@ -657,6 +657,12 @@ a working connected channel, so the auto-upload checkbox appears; when the job f
 no uploads nothing and keeps the code in `highlight_jobs.auto_upload_note` (migration `20261203110000`, additive, API role
 writes only), shown on the job page with the existing "not on your channel" message.
 
+**Past live streams in the picker (ADR-260 amendment, 2026-12-05).** `GET /api/v1/highlights/youtube/live-streams`
+(`accountId`, `cursor`) is the picker's second tab, same rules and shape: `channels.list` + `liveBroadcasts.list`
+(`broadcastStatus=completed`, the only filter) + `videos.list`, 3 quota units a page, scope `youtube.readonly`. Only a
+processed recording of the stored channel with a length is listed. A channel that cannot stream live answers an empty
+page with `liveStreamingNotEnabled: true`.
+
 | Upload status     | Meaning and what happens next                                                                             |
 | ----------------- | --------------------------------------------------------------------------------------------------------- |
 | `QUEUED`          | Waiting for a slot, for a retry time, or (with `HIGHLIGHT_YOUTUBE_REAUTH_REQUIRED`) for the user          |
@@ -860,6 +866,33 @@ the link path is best effort. What the link check does, all of it in `highlights
   read after 2 s, the `android_vr` client fallbacks) and get the new retry and cache only if someone ports them.
 - **Not done on purpose:** the Highlight download (ACQUIRE) has no new retry: the engine already retries a transient
   unit (10 s, 60 s, three tries) and a block there is not in its transient set.
+
+### Which links the probe accepts (platform matrix, 2026-12-05)
+
+All parsing is in `modules/sources` (the registry Live and chat links share); the rules below the registry are in
+`highlights/media`.
+
+- **Recorded shapes added:** Kick clips (`/<user>/clips/clip_<id>` or `?clip=`, which used to become the channel's live
+  page; any other `/clips` link is now refused), CHZZK `/video/<n>`, SOOP `vod.sooplive.com/player/<n>` (and
+  `PLAYER/STATION`), Telegram posts `t.me/<channel>/<n>`, Bilibili `av` ids up to 19 digits.
+- **Query parameters kept** because they name the video: Douyu `rid`, SHOWROOM `id`, Steam `id`, LRT `episode`, TuneIn
+  `topicId`. **Dropbox** file names may hold spaces and brackets; they are percent-encoded in the canonical URL.
+- **A live-named extractor** with no finished state is refused, except 17LIVE's `IchinanaLiveClip` and `IchinanaLiveVOD`.
+- **Sound only** (`vcodec` `none`, or an audio file ending with no codec and no frame size) is `HIGHLIGHT_SOURCE_NO_VIDEO`
+  at the probe.
+- **Containers the download cannot keep** (ogv, mpg, avi, wmv, 3gp and the like) are left out of the single-file format
+  choice, for the probe and the download alike: another rendition is taken, or the probe refuses.
+- **No length stated** ([ADR-273](../13-adr/adr-273-highlight-measures-a-missing-length-before-pricing.md)): measured for
+  Bluesky, Picarto, LRT, Dropbox (finished HLS playlist, through the egress guard) and Instagram (its media link);
+  every other site stays refused. ACQUIRE refuses a file longer than the measured figure before anything is charged.
+- **Still not possible:** LinkedIn (no length without reading unscanned media), `v.douyu.com` (yt-dlp needs PhantomJS,
+  so the host is not accepted), a SOOP VOD for subscribers, and sound-only or live-only sites.
+- **A page that embeds YouTube obeys `youtubeDownloadEnabled`** (ADR-272, amendment 2026-12-05): while the switch is
+  off, yt-dlp gets no YouTube extractor in the probe, the download and chat's link download, so a Steam workshop item
+  with a YouTube video is refused (`HIGHLIGHT_YOUTUBE_DOWNLOAD_DISABLED`) before any charge. An unreadable policy blocks.
+- **Known gap, not changed here:** a file over the download cap whose size the probe cannot see (a Dropbox original of
+  3.7 GB) passes the probe, then yt-dlp stops it with exit 0 and the job fails with the general
+  `HIGHLIGHT_SOURCE_FAILED`, not a size code. Nothing is charged.
 
 ### A video file as the source (ADR-254, 2026-12-02: built and tested, not deployed)
 

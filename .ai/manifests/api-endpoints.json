@@ -2827,6 +2827,11 @@
         "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-youtube-accounts.controller.ts"
       },
       {
+        "method": "GET",
+        "route": "/highlights/youtube/live-streams",
+        "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-youtube-accounts.controller.ts"
+      },
+      {
         "method": "POST",
         "route": "/highlights/youtube/oauth/complete",
         "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-youtube-accounts.controller.ts"
@@ -5571,5 +5576,5 @@
     ]
   },
   "generated": true,
-  "total": 1105
+  "total": 1106
 }

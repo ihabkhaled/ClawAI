@@ -69,9 +69,10 @@ The owner asked (2026-12-04) for four things in the Highlight settings page:
    third-party tools is not approved. The owner decided to keep the feature, default ON, and to carry the Terms of
    Service risk; the switch lets an operator turn it off at once. The Live recorded-video YouTube path is a different
    feature and is not covered by this switch.
-9. **Recorded future item (not built, no scaffolding in the tree):** an admin-configured egress proxy / cookies / PO
-   token fallback for YouTube downloads that are blocked from a datacenter address. It needs encrypted-at-rest
-   secrets in the admin page, an upstream-proxy chain in the egress guard and a sidecar; the owner deferred it.
+9. **Dropped (owner, 2026-12-05), not built:** an admin-configured egress proxy / cookies / PO token fallback for
+   YouTube downloads that are blocked from a datacenter address was recorded here as a future item. The owner dropped
+   the idea: no proxy, cookie, login or token fallback is planned, and none is in the tree. A blocked link is answered
+   as blocked and the user can upload the file.
 
 ### Settings that were hard-coded
 
@@ -138,3 +139,27 @@ Two client scans that give up leave clamd scanning until `MaxScanTime` (two thre
 **Verified live (2026-12-05, developer host, dev stack).** A 4,200,875,119-byte synthetic H.264 file (3 windows) uploaded
 through `https://claw.local` was READY on the first attempt, 451 s after `complete`, with no "no verdict" line; the real
 pinned-image spec (`highlight-clamd-real.spec.ts`) passed 5 of 5. Not measured on production hardware.
+
+## Amendment 2026-12-05: a page that embeds YouTube obeys the switch
+
+**Defect.** Decision 8 looked only at the host of the pasted link. yt-dlp follows a page that embeds YouTube (a Steam
+workshop item) into its YouTube reader, so with the switch off that page still downloaded YouTube media.
+
+**Decision.**
+
+15. **No YouTube reader at all while the switch is off.** The Highlight probe, the Highlight download and chat's link
+    download add `--use-extractors default,-generic,-.*youtube.*` to yt-dlp. This covers every embed, redirect and
+    archive copy that would end in a YouTube-named extractor, at the one place they all pass. yt-dlp's refusal is
+    answered as `HIGHLIGHT_YOUTUBE_DOWNLOAD_DISABLED` (chat: `DOWNLOAD_DISABLED`). With the switch on the arguments are
+    unchanged.
+16. **Fail closed.** A policy that cannot be read blocks the YouTube reader in the Highlight probe and download.
+17. **No remembered answer.** While the switch is off the probe route neither reads nor trusts facts cached while it
+    was on.
+
+Chat's title and caption reading is unchanged (no media). The Live recorded-video path stays outside the switch
+(decision 8).
+
+**Verified live (2026-12-05, dev stack), a Steam workshop page.** Switch on: probe 200, chat fetch stored the file.
+Switch off: probe 403 with the code, chat fetch `DOWNLOAD_DISABLED`, a job created from an earlier probe failed at
+PREFLIGHT with the code, `chargedMicroUsd` 0 and the wallet unchanged. The Highlight ACQUIRE refusal is covered by
+unit tests only (PREFLIGHT stops the job first).

@@ -1,7 +1,7 @@
 // ADR-260: "Pick one of my YouTube videos" on step 1 of the wizard.
 import { HighlightErrorCode, HighlightYoutubeAccountStatus } from '@claw/shared-types';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HighlightOwnVideoPicker } from '@/components/highlights/highlight-own-video-picker';
 import { HighlightSourceStep } from '@/components/highlights/highlight-source-step';
@@ -17,7 +17,7 @@ vi.mock('@/components/highlights/highlight-plan-limits', () => ({
   HighlightPlanLimits: () => null,
 }));
 vi.mock('@/repositories/highlights/highlight-youtube.repository', () => ({
-  highlightYoutubeRepository: { listVideos: vi.fn() },
+  highlightYoutubeRepository: { listVideos: vi.fn(), listLiveStreams: vi.fn() },
 }));
 
 afterEach(() => vi.clearAllMocks());
@@ -145,6 +145,59 @@ describe('the picker of the channel own videos', () => {
         'Reconnect your YouTube channel and give upload access.',
       ),
     );
+  });
+});
+
+describe('the live streams tab', () => {
+  function openLive() {
+    fireEvent.click(screen.getByRole('button', { name: 'Pick one of my YouTube videos' }));
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Live streams' }), { button: 0 });
+  }
+
+  beforeEach(() => {
+    vi.mocked(highlightYoutubeRepository.listVideos).mockResolvedValue(PAGE);
+  });
+
+  it('lists past live streams under their own tab and picks one like a video', async () => {
+    vi.mocked(highlightYoutubeRepository.listLiveStreams).mockResolvedValue({
+      items: [{ videoId: 'sssssssssss', title: 'Friday stream', durationSeconds: 7200 }],
+      nextCursor: null,
+    });
+    const { onPickUrl } = mount();
+    openLive();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Friday stream/u }));
+
+    expect(onPickUrl).toHaveBeenCalledWith('https://www.youtube.com/watch?v=sssssssssss');
+  });
+
+  it('says there are no past live streams', async () => {
+    vi.mocked(highlightYoutubeRepository.listLiveStreams).mockResolvedValue({
+      items: [],
+      nextCursor: null,
+    });
+    mount();
+    openLive();
+
+    expect(
+      await screen.findByText('No finished live streams were found on your channel.'),
+    ).toBeInTheDocument();
+  });
+
+  it('says live streaming is not enabled on the channel, without an error', async () => {
+    vi.mocked(highlightYoutubeRepository.listLiveStreams).mockResolvedValue({
+      items: [],
+      nextCursor: null,
+      liveStreamingNotEnabled: true,
+    });
+    mount();
+    openLive();
+
+    expect(
+      await screen.findByText('Live streaming is not enabled on this YouTube channel.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('No finished live streams were found on your channel.')).toBeNull();
   });
 });
 

@@ -687,8 +687,9 @@ export const queryKeys = {
     media: (clipId: string, kind: string, aspect: string) =>
       [...queryKeys.highlights.all, 'media', clipId, kind, aspect] as const,
     youtubeAccounts: () => [...queryKeys.highlights.all, 'youtube-accounts'] as const,
-    youtubeVideos: (accountId: string) =>
-      [...queryKeys.highlights.all, 'youtube-videos', accountId] as const,
+    youtubeVideosRoot: () => [...queryKeys.highlights.all, 'youtube-videos'] as const,
+    youtubeVideos: (accountId: string, filter: string) =>
+      [...queryKeys.highlights.youtubeVideosRoot(), accountId, filter] as const,
     oauthCallback: (state: string) =>
       [...queryKeys.highlights.all, 'oauth-callback', state] as const,
     adminOverview: () => [...queryKeys.highlights.all, 'admin-overview'] as const,

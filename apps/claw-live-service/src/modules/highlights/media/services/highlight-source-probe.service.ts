@@ -73,7 +73,7 @@ export class HighlightSourceProbeService implements SourceProbePort {
     const source = await this.identify(input.url, input.deniedPlatforms);
     const { facts, estimatedBytes } = this.inspected(
       source,
-      await this.factsThroughCache(source, input.maxSeconds, input.signal),
+      await this.factsThroughCache(source, input),
     );
     const claims: HighlightProbeClaims = {
       userId: input.userId,
@@ -121,10 +121,10 @@ export class HighlightSourceProbeService implements SourceProbePort {
    */
   private async factsThroughCache(
     source: HighlightIdentifiedSource,
-    maxSeconds: number,
-    signal: AbortSignal | undefined,
+    { maxSeconds, signal, youtubeBlocked }: HighlightProbeRequestInput,
   ): Promise<HighlightProbeFacts> {
-    const cache = this.cache;
+    // Facts of a page that embeds YouTube must not outlive the switch (ADR-272).
+    const cache = youtubeBlocked === true ? undefined : this.cache;
     if (cache === undefined) {
       return this.inSlot(() => this.runner.read(source.watchUrl, maxSeconds, signal));
     }

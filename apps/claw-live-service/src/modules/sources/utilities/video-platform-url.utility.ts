@@ -3,6 +3,7 @@ import {
   DAILYMOTION_EMBED_BASE_URL,
   DAILYMOTION_SHORT_HOST,
   GOODGAME_CHANNEL_SEGMENT,
+  VIDEO_PLATFORM_ENCODE_PATTERN,
   VIDEO_PLATFORM_MAX_SEGMENTS,
   VIDEO_PLATFORM_SEGMENT_PATTERN,
   VIMEO_EMBED_BASE_URL,
@@ -54,6 +55,20 @@ function readablePath(platform: LivePlatform, segments: string[]): string[] {
 }
 
 /**
+ * The path as the URL holds it, or null when a segment is not one the row accepts. A segment of plain
+ * id characters is kept as written: yt-dlp matches Odysee's `@channel:1/title:2` literally. A row
+ * with its own pattern (file names) gets the other characters percent-encoded again.
+ */
+function canonicalPath(segments: readonly string[], row: VideoPlatformHosts): string | null {
+  const pattern = row.segmentPattern ?? VIDEO_PLATFORM_SEGMENT_PATTERN;
+  if (!segments.every((segment) => pattern.test(segment))) return null;
+  if (row.segmentPattern === undefined) return segments.join('/');
+  return segments
+    .map((segment) => segment.replace(VIDEO_PLATFORM_ENCODE_PATTERN, encodeURIComponent))
+    .join('/');
+}
+
+/**
  * A link on one of the host-matched platforms: any path of plain id segments (plus the query
  * params the platform needs) is accepted as written; yt-dlp later decides whether the server can
  * read it. The id is host + path, so `www.` and the bare host give the same stream.
@@ -63,7 +78,8 @@ export function parseVideoPlatformUrl(url: URL, row: VideoPlatformHosts): Platfo
   if (!matchesHost(host, row)) return null;
   const segments = readablePath(row.platform, pathSegments(url));
   if (segments.length > VIDEO_PLATFORM_MAX_SEGMENTS) return null;
-  if (!segments.every((segment) => VIDEO_PLATFORM_SEGMENT_PATTERN.test(segment))) return null;
+  const path = canonicalPath(segments, row);
+  if (path === null) return null;
   // Kept as written (only when plain): yt-dlp matches e.g. Weibo's `fid=1034:4797` literally.
   const kept = (row.keepQuery ?? [])
     .map((name) => [name, url.searchParams.get(name)] as const)
@@ -72,9 +88,6 @@ export function parseVideoPlatformUrl(url: URL, row: VideoPlatformHosts): Platfo
   // A camera or artist subdomain is a page of its own (`krakow1.webcamera.pl/`); a bare host is not.
   const subdomain = !row.hosts.includes(host);
   if (segments.length === 0 && kept.length === 0 && !subdomain) return null;
-  // Every segment already passed the plain-id pattern (no `/ ? # %` or space), so it is kept as
-  // written: yt-dlp matches Odysee's `@channel:1/title:2` literally.
-  const path = segments.join('/');
   const query = kept.length > 0 ? `?${kept.join('&')}` : '';
   return {
     id: `${host.replace(/^www\./u, '')}/${path}${query}`,

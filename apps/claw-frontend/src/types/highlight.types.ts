@@ -26,6 +26,7 @@ import type {
   HighlightClipSort,
   HighlightDeclarationAnswer,
   HighlightOauthCallbackState,
+  HighlightOwnVideoFilter,
   HighlightPublishBlocker,
   HighlightRetrySourceNote,
   HighlightSourceTab,
@@ -136,6 +137,11 @@ export type UseYoutubeAccountsResult = {
 export type UseHighlightOwnVideoPickerResult = {
   isOpen: boolean;
   toggle: () => void;
+  /** Uploads (the default) or finished live streams. */
+  filter: HighlightOwnVideoFilter;
+  setFilter: (filter: string) => void;
+  /** YouTube said the channel cannot stream live: there is no live list to show. */
+  isLiveNotEnabled: boolean;
   videos: HighlightYoutubeVideoView[];
   isLoading: boolean;
   /** A translated sentence, or null when nothing failed. */

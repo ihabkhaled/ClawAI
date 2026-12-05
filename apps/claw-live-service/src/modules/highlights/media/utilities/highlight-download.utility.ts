@@ -16,8 +16,11 @@ import {
   HIGHLIGHT_YTDLP_EXPECTED_SIZE_FILE,
   HIGHLIGHT_YTDLP_EXPECTED_SIZE_TEMPLATE,
   HIGHLIGHT_YTDLP_FORMAT,
+  HIGHLIGHT_YTDLP_MEASURED_PROBE_TEMPLATE,
+  HIGHLIGHT_YTDLP_NO_YOUTUBE_ARGS,
   HIGHLIGHT_YTDLP_OUTPUT_TEMPLATE,
   HIGHLIGHT_YTDLP_PROBE_ARGS,
+  HIGHLIGHT_YTDLP_PROBE_TEMPLATE,
   HIGHLIGHT_YTDLP_SAFETY_ARGS,
   HIGHLIGHT_YTDLP_SORT_SUFFIX,
 } from '../constants/highlight-ytdlp.constants';
@@ -27,10 +30,17 @@ import type {
   HighlightWatchdogState,
   HighlightWatchdogVerdict,
 } from '../types/highlight-media-module.types';
+import { isHighlightMeasuredDurationUrl } from './highlight-duration.utility';
 
 /** The player clients tried in order; only YouTube has fallbacks (no cookies, no accounts). */
 export function highlightYtdlpVariants(watchUrl: string): ReadonlyArray<readonly string[]> {
   return isYoutubeWatchUrl(watchUrl) ? [[], ...YTDLP_YOUTUBE_CLIENT_FALLBACKS] : [[]];
+}
+
+function safetyArgs(blockYoutube: boolean | undefined): readonly string[] {
+  return blockYoutube === true
+    ? [...HIGHLIGHT_YTDLP_SAFETY_ARGS, ...HIGHLIGHT_YTDLP_NO_YOUTUBE_ARGS]
+    : HIGHLIGHT_YTDLP_SAFETY_ARGS;
 }
 
 function formatArgs(maxHeight: number): string[] {
@@ -48,12 +58,17 @@ export function highlightProbeArgs(request: {
   watchUrl: string;
   maxHeight: number;
   variant: readonly string[];
+  blockYoutube?: boolean;
 }): string[] {
   return [
     '--proxy',
     request.proxyUrl,
-    ...HIGHLIGHT_YTDLP_SAFETY_ARGS,
+    ...safetyArgs(request.blockYoutube),
     ...HIGHLIGHT_YTDLP_PROBE_ARGS,
+    '--print',
+    isHighlightMeasuredDurationUrl(request.watchUrl)
+      ? HIGHLIGHT_YTDLP_MEASURED_PROBE_TEMPLATE
+      : HIGHLIGHT_YTDLP_PROBE_TEMPLATE,
     ...formatArgs(request.maxHeight),
     ...request.variant,
     '--',
@@ -68,11 +83,12 @@ export function highlightDownloadArgs(request: {
   maxBytes: bigint;
   maxHeight: number;
   variant: readonly string[];
+  blockYoutube?: boolean;
 }): string[] {
   return [
     '--proxy',
     request.proxyUrl,
-    ...HIGHLIGHT_YTDLP_SAFETY_ARGS,
+    ...safetyArgs(request.blockYoutube),
     ...HIGHLIGHT_YTDLP_DOWNLOAD_ARGS,
     // Only enforced when a size is announced; the watchdog and the wire cap are the real limits.
     '--max-filesize',

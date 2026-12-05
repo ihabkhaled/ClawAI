@@ -31,6 +31,18 @@ export const highlightYoutubeRepository = {
     return response.data;
   },
 
+  /** One page of the channel's finished live streams, under the same rules. */
+  async listLiveStreams(
+    accountId: string,
+    cursor: string | null,
+  ): Promise<HighlightYoutubeVideosResponse> {
+    const response = await apiClient.get<HighlightYoutubeVideosResponse>(
+      HIGHLIGHT_API.YOUTUBE_LIVE_STREAMS,
+      { accountId, ...(cursor === null ? {} : { cursor }) },
+    );
+    return response.data;
+  },
+
   async startOauth(
     input: HighlightYoutubeOauthStartRequest,
   ): Promise<HighlightYoutubeOauthStartResponse> {

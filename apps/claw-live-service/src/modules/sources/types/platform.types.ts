@@ -44,6 +44,8 @@ export interface VideoPlatformHosts {
   platform: LivePlatform;
   hosts: readonly string[];
   keepQuery?: readonly string[];
+  /** What a path segment may be, when not a plain id (Dropbox file names). */
+  segmentPattern?: RegExp;
   /** Any subdomain of these also matches (`<artist>.bandcamp.com`, `<camera>.webcamera.pl`). */
   hostSuffixes?: readonly string[];
 }

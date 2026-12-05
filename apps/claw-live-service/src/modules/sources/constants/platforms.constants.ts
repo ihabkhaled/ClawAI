@@ -43,6 +43,10 @@ export const KICK_WATCH_BASE_URL = 'https://kick.com/';
 /** A past broadcast `kick.com/<user>/videos/<uuid>` (recorded). */
 export const KICK_VIDEO_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+/** A clip `kick.com/<user>/clips/clip_<id>` or `kick.com/<user>?clip=clip_<id>` (recorded). */
+export const KICK_CLIP_ID_PATTERN = /^clip_[A-Za-z0-9]{10,40}$/u;
+export const KICK_CLIPS_SEGMENT = 'clips';
+export const KICK_CLIP_PARAM = 'clip';
 export const KICK_PLAYER_BASE_URL = 'https://player.kick.com/';
 export const KICK_PLAYER_QUERY = '?autoplay=true';
 export const KICK_CHAT_BASE_URL = 'https://kick.com/popout/';
@@ -158,6 +162,9 @@ export const TELEGRAM_HOSTS: ReadonlySet<string> = new Set(['t.me', 'telegram.me
 export const TELEGRAM_CHANNEL_PATTERN = /^[A-Za-z0-9_]{5,32}$/u;
 export const TELEGRAM_LIVE_PARAMS: readonly string[] = ['livestream', 'videochat', 'voicechat'];
 export const TELEGRAM_WATCH_BASE_URL = 'https://t.me/';
+/** A recorded video in a public post: `t.me/<channel>/<message>`; `?single` picks one of a group. */
+export const TELEGRAM_MESSAGE_PATTERN = /^[1-9]\d{0,11}$/u;
+export const TELEGRAM_SINGLE_PARAM = 'single';
 
 // Bilibili Live
 export const BILIBILI_LIVE_HOST = 'live.bilibili.com';
@@ -169,13 +176,17 @@ export const BILIBILI_VIDEO_HOSTS: ReadonlySet<string> = new Set([
   'www.bilibili.com',
   'm.bilibili.com',
 ]);
-export const BILIBILI_VIDEO_ID_PATTERN = /^(?:BV[0-9A-Za-z]{10}|av\d{1,12})$/u;
+export const BILIBILI_VIDEO_ID_PATTERN = /^(?:BV[0-9A-Za-z]{10}|av\d{1,19})$/u;
 export const BILIBILI_VIDEO_BASE_URL = 'https://www.bilibili.com/video/';
 
 // CHZZK
 export const CHZZK_HOST = 'chzzk.naver.com';
 export const CHZZK_CHANNEL_PATTERN = /^[a-f0-9]{32}$/u;
 export const CHZZK_WATCH_BASE_URL = 'https://chzzk.naver.com/live/';
+/** A recorded broadcast `chzzk.naver.com/video/<number>`. */
+export const CHZZK_VIDEO_SEGMENT = 'video';
+export const CHZZK_VIDEO_ID_PATTERN = /^\d{1,15}$/u;
+export const CHZZK_VIDEO_BASE_URL = 'https://chzzk.naver.com/video/';
 
 // SOOP Korea (formerly AfreecaTV)
 export const SOOP_HOSTS: ReadonlySet<string> = new Set([
@@ -196,6 +207,15 @@ export const SOOP_BROADCAST_NO_PATTERN = /^\d{1,15}$/u;
 export const SOOP_ID_PATTERN = /^[A-Za-z0-9_]{3,20}$/u;
 /** The only form yt-dlp reads today (2026-11-26): the `.co.kr` and afreecatv links are rewritten to it. */
 export const SOOP_WATCH_BASE_URL = 'https://play.sooplive.com/';
+/** Recorded broadcasts: `vod.sooplive.com/player/<number>` (and `/PLAYER/STATION/<number>`). */
+export const SOOP_VOD_HOSTS: ReadonlySet<string> = new Set([
+  'vod.sooplive.com',
+  'vod.sooplive.co.kr',
+  'vod.afreecatv.com',
+]);
+export const SOOP_VOD_PATHS: readonly (readonly string[])[] = [['player'], ['player', 'station']];
+export const SOOP_VOD_ID_PATTERN = /^\d{1,15}$/u;
+export const SOOP_VOD_BASE_URL = 'https://vod.sooplive.com/player/';
 
 // Nimo TV
 export const NIMO_HOSTS: ReadonlySet<string> = new Set(['nimo.tv', 'www.nimo.tv', 'm.nimo.tv']);

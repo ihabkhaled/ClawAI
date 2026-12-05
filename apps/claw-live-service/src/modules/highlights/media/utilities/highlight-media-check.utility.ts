@@ -119,7 +119,7 @@ export function highlightCompletenessToleranceMs(expectedMs: number): number {
 /** Why a downloaded file cannot be used, or null. */
 export function highlightSourceFileError(
   info: HighlightMediaFileInfo,
-  limits: { expectedMs: number; maxSeconds: number; maxHeight: number },
+  limits: { expectedMs: number; maxSeconds: number; maxHeight: number; measuredDuration?: boolean },
 ): HighlightErrorCode | null {
   if (!info.hasVideo || info.width === null || info.height === null) {
     return HighlightErrorCode.HIGHLIGHT_SOURCE_NO_VIDEO;
@@ -130,6 +130,10 @@ export function highlightSourceFileError(
   }
   if (info.durationMs > limits.maxSeconds * 1000 + tolerance) {
     return HighlightErrorCode.HIGHLIGHT_SOURCE_TOO_LONG;
+  }
+  // A length we measured ourselves is what was priced: a longer file means the measure was wrong.
+  if (limits.measuredDuration === true && info.durationMs > limits.expectedMs + tolerance) {
+    return HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED;
   }
   // The smaller side, so a portrait video is judged like a landscape one.
   const tooTall = Math.min(info.width, info.height) > limits.maxHeight;

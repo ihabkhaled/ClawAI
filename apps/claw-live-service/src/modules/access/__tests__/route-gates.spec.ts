@@ -118,6 +118,7 @@ const ROUTES: Readonly<Record<string, Gate | readonly [Gate, Enforcement]>> = {
   'POST highlights/youtube/oauth/complete': newWork(CONNECT),
   // The wizard's picker of the channel's own uploads (ADR-260): new work, owner-scoped, nothing stored.
   'GET highlights/youtube/videos': newWork(OWN_VIDEOS),
+  'GET highlights/youtube/live-streams': newWork(OWN_VIDEOS),
   // A chunk is the owner's own upload, created under the full rule; the platform switches still apply.
   'POST highlights/uploads/:id/chunks/:index': 'OWNER',
   'GET highlights/uploads/:id': 'OWNER',

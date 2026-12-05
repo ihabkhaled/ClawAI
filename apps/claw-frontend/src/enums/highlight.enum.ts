@@ -22,6 +22,12 @@ export enum HighlightSourceTab {
 }
 
 /** The steps of sending a video file, from choosing it to its check. */
+/** Which of the channel's two lists the "my YouTube videos" picker shows. */
+export enum HighlightOwnVideoFilter {
+  VIDEOS = 'videos',
+  LIVE = 'live',
+}
+
 export enum HighlightUploadPhase {
   IDLE = 'IDLE',
   /** The server is making room for the file. */

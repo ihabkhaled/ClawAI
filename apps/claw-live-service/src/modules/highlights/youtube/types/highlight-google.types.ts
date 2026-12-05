@@ -148,3 +148,8 @@ export type HighlightFailedChunkReply = Extract<
   HighlightChunkReply,
   { kind: HighlightChunkReplyKind.FAILED }
 >;
+
+/** The uploads playlist of the token's own channel, when it has one. */
+export type HighlightChannelUploads = {
+  playlistId: string | undefined;
+};

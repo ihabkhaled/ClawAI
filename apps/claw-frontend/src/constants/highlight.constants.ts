@@ -51,6 +51,8 @@ export const HIGHLIGHT_API = {
   YOUTUBE_ACCOUNTS: '/highlights/youtube/accounts',
   /** The connected channel's own uploads, one page at a time (ADR-260). */
   YOUTUBE_VIDEOS: '/highlights/youtube/videos',
+  /** The same channel's finished live streams, same page shape (ADR-260). */
+  YOUTUBE_LIVE_STREAMS: '/highlights/youtube/live-streams',
   YOUTUBE_ACCOUNT: (id: string): string => `/highlights/youtube/accounts/${encodeURIComponent(id)}`,
   YOUTUBE_OAUTH_START: '/highlights/youtube/oauth/start',
   YOUTUBE_OAUTH_COMPLETE: '/highlights/youtube/oauth/complete',

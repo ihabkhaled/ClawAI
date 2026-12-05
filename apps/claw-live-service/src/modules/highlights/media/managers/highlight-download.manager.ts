@@ -18,6 +18,7 @@ import { HIGHLIGHT_POLICY_PORT } from '../../contracts/constants/highlight-token
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
 import type { HighlightDownloadRequest } from '../../contracts/types/highlight-media.types';
+import { isHighlightYoutubeBlocked } from '../../contracts/utilities/highlight-youtube-download.utility';
 import { HighlightMediaFilesAdapter } from '../adapters/highlight-media-files.adapter';
 import {
   HIGHLIGHT_DOWNLOAD_DIRECTORY_NAME,
@@ -127,6 +128,7 @@ export class HighlightDownloadManager {
     onProgress: (fraction: number) => void,
   ): Promise<HighlightDownloadAttempt> {
     const stop = new AbortController();
+    const blockYoutube = await isHighlightYoutubeBlocked(this.policy);
     const proxy = await this.egress.openRun({
       maxDownstreamBytes: highlightWireCap(request.maxBytes),
       onOverflow: () =>
@@ -144,7 +146,13 @@ export class HighlightDownloadManager {
     try {
       const result = await runBoundedProcess(
         YTDLP_BINARY,
-        highlightDownloadArgs({ ...request, directory: working, proxyUrl: proxy.url, variant }),
+        highlightDownloadArgs({
+          ...request,
+          directory: working,
+          proxyUrl: proxy.url,
+          variant,
+          blockYoutube,
+        }),
         {
           timeoutMs,
           maxOutputBytes: HIGHLIGHT_YTDLP_MAX_OUTPUT_BYTES,

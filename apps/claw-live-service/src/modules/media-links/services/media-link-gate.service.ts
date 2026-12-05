@@ -26,12 +26,14 @@ export class MediaLinkGateService {
    * The video-download switch of the Highlight settings (ADR-272); absent means on. Only a video
    * download asks: titles and captions do not. An unreadable policy refuses.
    */
-  async assertDownloadAllowed(url: string): Promise<void> {
+  async assertDownloadAllowed(url: string): Promise<boolean> {
     const active = await this.highlightPolicy.active().catch(() => null);
     if (active === null) throw new MediaLinkError(MediaLinkFailureCode.UNAVAILABLE);
     if (isHighlightYoutubeDownloadOff(active.config, url)) {
       throw new MediaLinkError(MediaLinkFailureCode.DOWNLOAD_DISABLED);
     }
+    // True: the download of any other page gets no YouTube reader, so an embed is not followed.
+    return active.config.youtubeDownloadEnabled === false;
   }
 
   /** `chatMediaLinksEnabled` in the active Live policy; absent means on. */

@@ -2854,6 +2854,11 @@
           "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-youtube-accounts.controller.ts"
         },
         {
+          "method": "GET",
+          "route": "/highlights/youtube/live-streams",
+          "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-youtube-accounts.controller.ts"
+        },
+        {
           "method": "POST",
           "route": "/highlights/youtube/oauth/complete",
           "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-youtube-accounts.controller.ts"
@@ -13896,7 +13901,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 288
+        "testFiles": 292
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -14814,7 +14819,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 64,
-    "endpointCount": 1105,
+    "endpointCount": 1106,
     "envVarCount": 404,
     "eventCount": 193,
     "frontendRouteCount": 203,
@@ -14826,7 +14831,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3909,
+    "totalTestFiles": 3913,
     "workspaceCount": 29
   }
 }

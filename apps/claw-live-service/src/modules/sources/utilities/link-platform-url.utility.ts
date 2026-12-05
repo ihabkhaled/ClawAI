@@ -11,6 +11,9 @@ import {
   BILIBILI_WATCH_BASE_URL,
   CHZZK_CHANNEL_PATTERN,
   CHZZK_HOST,
+  CHZZK_VIDEO_BASE_URL,
+  CHZZK_VIDEO_ID_PATTERN,
+  CHZZK_VIDEO_SEGMENT,
   CHZZK_WATCH_BASE_URL,
   DISCORD_HOSTS,
   INSTAGRAM_HOSTS,
@@ -35,10 +38,16 @@ import {
   SOOP_BROADCAST_NO_PATTERN,
   SOOP_HOSTS,
   SOOP_ID_PATTERN,
+  SOOP_VOD_BASE_URL,
+  SOOP_VOD_HOSTS,
+  SOOP_VOD_ID_PATTERN,
+  SOOP_VOD_PATHS,
   SOOP_WATCH_BASE_URL,
   TELEGRAM_CHANNEL_PATTERN,
   TELEGRAM_HOSTS,
   TELEGRAM_LIVE_PARAMS,
+  TELEGRAM_MESSAGE_PATTERN,
+  TELEGRAM_SINGLE_PARAM,
   TELEGRAM_WATCH_BASE_URL,
   TIKTOK_ANY_USER_VIDEO_BASE_URL,
   TIKTOK_EMBED_BASE_URL,
@@ -180,12 +189,23 @@ export function parseLinkedinUrl(url: URL): PlatformMatch | null {
   return linkOnly(path, `${LINKEDIN_WATCH_BASE_URL}${path}/`);
 }
 
-/** `t.me/<channel>?livestream` (also `?videochat` and `?voicechat`). */
+/** A public post `t.me/<channel>/<message>`: yt-dlp reads its recorded video. */
+function telegramPost(url: URL, segments: readonly string[]): PlatformMatch | null {
+  const [name, message, extra] = segments;
+  const channel = matching(name, TELEGRAM_CHANNEL_PATTERN)?.toLowerCase();
+  const id = matching(message, TELEGRAM_MESSAGE_PATTERN);
+  if (!channel || !id || extra !== undefined) return null;
+  const single = url.searchParams.has(TELEGRAM_SINGLE_PARAM) ? `?${TELEGRAM_SINGLE_PARAM}` : '';
+  return linkOnly(`post:${channel}/${id}`, `${TELEGRAM_WATCH_BASE_URL}${channel}/${id}${single}`);
+}
+
+/** `t.me/<channel>?livestream` (also `?videochat` and `?voicechat`), or a post `t.me/<channel>/<n>`. */
 export function parseTelegramUrl(url: URL): PlatformMatch | null {
   if (!hostIn(url, TELEGRAM_HOSTS)) return null;
   const segments = pathSegments(url);
   const param = TELEGRAM_LIVE_PARAMS.find((name) => url.searchParams.has(name));
-  if (segments.length !== 1 || !param) return null;
+  if (param === undefined) return telegramPost(url, segments);
+  if (segments.length !== 1) return null;
   const channel = matching(segments[0], TELEGRAM_CHANNEL_PATTERN)?.toLowerCase();
   return channel ? linkOnly(channel, `${TELEGRAM_WATCH_BASE_URL}${channel}?${param}`) : null;
 }
@@ -204,18 +224,37 @@ export function parseBilibiliUrl(url: URL): PlatformMatch | null {
   return room ? linkOnly(room, `${BILIBILI_WATCH_BASE_URL}${room}`) : null;
 }
 
-/** `chzzk.naver.com/live/<channelId>` or `chzzk.naver.com/<channelId>`. */
+/** A recorded broadcast `chzzk.naver.com/video/<number>`. */
+function chzzkVideo(segments: readonly string[]): PlatformMatch | null {
+  const id = segments.length === 2 ? matching(segments[1], CHZZK_VIDEO_ID_PATTERN) : null;
+  return id ? linkOnly(`video:${id}`, `${CHZZK_VIDEO_BASE_URL}${id}`) : null;
+}
+
+/** `chzzk.naver.com/live/<channelId>`, `chzzk.naver.com/<channelId>` or `/video/<number>`. */
 export function parseChzzkUrl(url: URL): PlatformMatch | null {
   if (url.hostname.toLowerCase() !== CHZZK_HOST) return null;
   const segments = pathSegments(url);
+  if (segments[0] === CHZZK_VIDEO_SEGMENT) return chzzkVideo(segments);
   const candidate = segments[0] === 'live' ? segments[1] : segments[0];
   const extra = segments.length > (segments[0] === 'live' ? 2 : 1);
   const channel = extra ? null : matching(candidate?.toLowerCase(), CHZZK_CHANNEL_PATTERN);
   return channel ? linkOnly(channel, `${CHZZK_WATCH_BASE_URL}${channel}`) : null;
 }
 
-/** `sooplive.co.kr/<id>`, `play.sooplive.co.kr/<id>[/<broadNo>]` and the legacy afreecatv.com links. */
+/** A recorded broadcast on the VOD hosts, read as `vod.sooplive.com/player/<number>`. */
+function soopVideo(segments: readonly string[]): PlatformMatch | null {
+  const prefix = segments.slice(0, -1).map((segment) => segment.toLowerCase());
+  const known = SOOP_VOD_PATHS.some((path) => path.join('/') === prefix.join('/'));
+  const id = known ? matching(segments.at(-1), SOOP_VOD_ID_PATTERN) : null;
+  return id ? linkOnly(`video:${id}`, `${SOOP_VOD_BASE_URL}${id}`) : null;
+}
+
+/**
+ * `sooplive.co.kr/<id>`, `play.sooplive.co.kr/<id>[/<broadNo>]`, the legacy afreecatv.com links and
+ * the recorded `vod.sooplive.com/player/<number>`.
+ */
 export function parseSoopUrl(url: URL): PlatformMatch | null {
+  if (hostIn(url, SOOP_VOD_HOSTS)) return soopVideo(pathSegments(url));
   if (!hostIn(url, SOOP_HOSTS)) return null;
   const segments = pathSegments(url);
   if (segments.length < 1 || segments.length > 2) return null;

@@ -130,6 +130,10 @@ A user with a connected channel can also tick "upload when ready" for a YouTube 
 channel nothing is uploaded and the job page says so. Migration `20261203110000` adds `highlight_jobs.auto_upload_note`
 (nullable): deploy it with the live-service image, no data step. Nothing to enter in the Google console.
 
+The picker's **Live streams** tab (`GET /highlights/youtube/live-streams`, ADR-260 amendment) uses the same
+`youtube.readonly` scope and YouTube Data API v3, about 3 quota units a page: nothing new in the Google console and no
+reconnect. A channel without live streaming sees "Live streaming is not enabled on this YouTube channel".
+
 **Switch it off:** turn off **Use this app** or **Allow YouTube uploads**, or turn on **Emergency stop**. Waiting
 uploads are held, and fail when their job's download time ends (ADR-249). Users can still disconnect their channels
 and cancel uploads.

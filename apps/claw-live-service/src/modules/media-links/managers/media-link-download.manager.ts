@@ -28,6 +28,7 @@ export class MediaLinkDownloadManager {
     directory: string;
     maxSeconds: number;
     signal: AbortSignal;
+    blockYoutube: boolean;
   }): Promise<string[]> {
     const { watchUrl } = request.source;
     const result = await this.tool.run({

@@ -20,13 +20,43 @@ export const HIGHLIGHT_YTDLP_SAFETY_ARGS: readonly string[] = [
 ];
 
 /**
+ * Added when the YouTube download switch is off (ADR-272): no YouTube extractor loads, so a page that
+ * embeds or redirects to YouTube fails instead of downloading it. The second `--use-extractors` adds
+ * to the first; checked on the pinned binary.
+ */
+export const HIGHLIGHT_YTDLP_NO_YOUTUBE_ARGS: readonly string[] = [
+  '--use-extractors',
+  'default,-generic,-.*youtube.*',
+];
+
+/**
+ * Containers the download cannot keep (`HIGHLIGHT_SOURCE_EXTENSIONS`). The single-file choice leaves
+ * them out, so a site with another rendition gives that one and a site with none is refused at the
+ * probe, never after a download. A merged choice is written as mkv whatever its parts were.
+ */
+const HIGHLIGHT_YTDLP_UNREADABLE_EXTENSIONS: readonly string[] = [
+  'ogv',
+  'ogm',
+  'mpg',
+  'mpeg',
+  'avi',
+  'wmv',
+  'asf',
+  '3gp',
+  'rm',
+  'rmvb',
+  'unknown_video',
+];
+
+/**
  * Only protocols yt-dlp's own downloaders read: plain HTTP(S), HLS and DASH segments. RTMP, RTSP,
  * MMS and the like would be handed to a tool the egress guard cannot steer.
  */
-export const HIGHLIGHT_YTDLP_FORMAT =
-  "bv*[protocol~='^(https?|m3u8|m3u8_native|http_dash_segments)$']" +
-  "+ba[protocol~='^(https?|m3u8|m3u8_native|http_dash_segments)$']" +
-  "/b[protocol~='^(https?|m3u8|m3u8_native|http_dash_segments)$']";
+const HIGHLIGHT_YTDLP_PROTOCOLS = "[protocol~='^(https?|m3u8|m3u8_native|http_dash_segments)$']";
+const HIGHLIGHT_YTDLP_NO_UNREADABLE = HIGHLIGHT_YTDLP_UNREADABLE_EXTENSIONS.map(
+  (extension) => `[ext!=?${extension}]`,
+).join('');
+export const HIGHLIGHT_YTDLP_FORMAT = `bv*${HIGHLIGHT_YTDLP_PROTOCOLS}+ba${HIGHLIGHT_YTDLP_PROTOCOLS}/b${HIGHLIGHT_YTDLP_PROTOCOLS}${HIGHLIGHT_YTDLP_NO_UNREADABLE}`;
 /** `res` is the smaller side, so a portrait video is judged the same way. */
 export const HIGHLIGHT_YTDLP_SORT_SUFFIX = ',vcodec:h264,acodec:aac';
 
@@ -36,9 +66,13 @@ export const HIGHLIGHT_YTDLP_PROBE_ARGS: readonly string[] = [
   '--flat-playlist',
   '--no-warnings',
   '--quiet',
-  '--print',
-  '%(.{id,title,duration,live_status,is_live,extractor_key,width,height,vcodec,filesize,filesize_approx,tbr,_type})j',
 ];
+
+const HIGHLIGHT_YTDLP_PROBE_FIELDS =
+  'id,title,duration,live_status,is_live,extractor_key,width,height,vcodec,acodec,ext,filesize,filesize_approx,tbr,_type';
+export const HIGHLIGHT_YTDLP_PROBE_TEMPLATE = `%(.{${HIGHLIGHT_YTDLP_PROBE_FIELDS}})j`;
+/** For a site whose length must be measured (ADR-273): the same line plus every format's link. */
+export const HIGHLIGHT_YTDLP_MEASURED_PROBE_TEMPLATE = `%(.{${HIGHLIGHT_YTDLP_PROBE_FIELDS},formats.:.url})j`;
 
 /**
  * yt-dlp writes the size it expects here before downloading. The watchdog compares the folder with

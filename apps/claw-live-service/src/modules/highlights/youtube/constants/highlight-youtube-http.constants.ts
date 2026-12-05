@@ -6,6 +6,7 @@ export const HIGHLIGHT_GOOGLE_MAX_RESPONSE_BYTES = 256 * 1024;
 export const HIGHLIGHT_CHANNELS_PATH = '/youtube/v3/channels';
 export const HIGHLIGHT_VIDEOS_PATH = '/youtube/v3/videos';
 export const HIGHLIGHT_PLAYLIST_ITEMS_PATH = '/youtube/v3/playlistItems';
+export const HIGHLIGHT_LIVE_BROADCASTS_PATH = '/youtube/v3/liveBroadcasts';
 export const HIGHLIGHT_UPLOAD_PATH = '/upload/youtube/v3/videos';
 export const HIGHLIGHT_UPLOAD_PARTS = 'snippet,status,paidProductPlacementDetails';
 export const HIGHLIGHT_VIDEO_STATUS_PARTS = 'status,processingDetails';
@@ -17,6 +18,15 @@ export const HIGHLIGHT_CHANNEL_UPLOADS_PARTS = 'contentDetails';
 export const HIGHLIGHT_PLAYLIST_ITEM_PARTS = 'snippet';
 /** videos.list part with each video's length and owner (quota 1). */
 export const HIGHLIGHT_VIDEO_LENGTH_PARTS = 'contentDetails,snippet';
+/** liveBroadcasts.list (quota 1): only the ids, which are the ids of the recordings' videos. */
+export const HIGHLIGHT_LIVE_BROADCAST_PARTS = 'id';
+/** videos.list part with each recording's title, owner, length and processing state (quota 1). */
+export const HIGHLIGHT_LIVE_VIDEO_PARTS = 'contentDetails,snippet,status';
+/** Google's partial response: no descriptions, so 25 recordings stay under the response limit. */
+export const HIGHLIGHT_LIVE_VIDEO_FIELDS =
+  'items(id,snippet(title,channelId),contentDetails(duration),status(uploadStatus))';
+export const HIGHLIGHT_VIDEO_PROCESSED = 'processed';
+export const HIGHLIGHT_LIVE_NOT_ENABLED_REASON = 'liveStreamingNotEnabled';
 export const HIGHLIGHT_UPLOAD_MIME_TYPE = 'video/mp4';
 export const HIGHLIGHT_SESSION_URL_MAX_CHARS = 4096;
 

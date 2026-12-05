@@ -20,6 +20,7 @@ export const highlightYtdlpProbeSchema = z.object({
   width: optionalNumber,
   height: optionalNumber,
   vcodec: optionalText,
+  ext: optionalText,
   filesize: optionalNumber,
   filesize_approx: optionalNumber,
   tbr: optionalNumber,

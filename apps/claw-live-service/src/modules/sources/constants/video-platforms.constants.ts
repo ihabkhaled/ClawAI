@@ -2,6 +2,12 @@ import { LivePlatform } from '../../../generated/prisma';
 import type { VideoPlatformHosts } from '../types/platform.types';
 
 /**
+ * A Dropbox path segment: a file name as people write it. No `/ ? # %`, no control character and no
+ * other white space; whatever is not a plain id character is percent-encoded again.
+ */
+const DROPBOX_SEGMENT_PATTERN = /^[\p{L}\p{M}\p{N}_@.:~+ ()[\]'!,&-]{1,255}$/u;
+
+/**
  * Platforms added 2026-11-24 (ADR-221 batch 6, owner decision "all recommended"): matched by host
  * only, the path kept as the platform's own id. The server reads each with yt-dlp (live → shared
  * SERVER_PULL, recorded → RECORDED); a link it cannot read stays LINK_ONLY. Parsing only.
@@ -20,7 +26,11 @@ export const VIDEO_PLATFORM_HOSTS: readonly VideoPlatformHosts[] = [
   { platform: LivePlatform.TROVO, hosts: ['trovo.live', 'www.trovo.live'] },
   { platform: LivePlatform.DLIVE, hosts: ['dlive.tv', 'www.dlive.tv'] },
   { platform: LivePlatform.HUYA, hosts: ['huya.com', 'www.huya.com', 'm.huya.com'] },
-  { platform: LivePlatform.DOUYU, hosts: ['douyu.com', 'www.douyu.com', 'm.douyu.com'] },
+  {
+    platform: LivePlatform.DOUYU,
+    hosts: ['douyu.com', 'www.douyu.com', 'm.douyu.com'],
+    keepQuery: ['rid'],
+  },
   {
     platform: LivePlatform.DOUYIN,
     hosts: ['douyin.com', 'www.douyin.com', 'live.douyin.com', 'v.douyin.com'],
@@ -51,7 +61,11 @@ export const VIDEO_PLATFORM_HOSTS: readonly VideoPlatformHosts[] = [
     hosts: ['weibo.com', 'www.weibo.com', 'm.weibo.cn', 'video.weibo.com'],
     keepQuery: ['fid'],
   },
-  { platform: LivePlatform.SHOWROOM, hosts: ['showroom-live.com', 'www.showroom-live.com'] },
+  {
+    platform: LivePlatform.SHOWROOM,
+    hosts: ['showroom-live.com', 'www.showroom-live.com'],
+    keepQuery: ['id'],
+  },
   { platform: LivePlatform.LIVE17, hosts: ['17.live', 'www.17.live'] },
   { platform: LivePlatform.MIXCLOUD, hosts: ['mixcloud.com', 'www.mixcloud.com'] },
   { platform: LivePlatform.BLUESKY, hosts: ['bsky.app'] },
@@ -61,19 +75,27 @@ export const VIDEO_PLATFORM_HOSTS: readonly VideoPlatformHosts[] = [
     hosts: ['live.vkvideo.ru', 'live.vkplay.ru', 'vkplay.live'],
   },
   { platform: LivePlatform.PEERTUBE, hosts: ['framatube.org', 'garr.tv'] },
-  { platform: LivePlatform.STEAM, hosts: ['store.steampowered.com', 'steamcommunity.com'] },
+  {
+    platform: LivePlatform.STEAM,
+    hosts: ['store.steampowered.com', 'steamcommunity.com'],
+    keepQuery: ['id'],
+  },
   { platform: LivePlatform.GOODGAME, hosts: ['goodgame.ru', 'www.goodgame.ru'] },
   { platform: LivePlatform.YOUNOW, hosts: ['younow.com', 'www.younow.com'] },
   { platform: LivePlatform.RAIPLAY, hosts: ['raiplay.it', 'www.raiplay.it'] },
   { platform: LivePlatform.RAIPLAY_SOUND, hosts: ['raiplaysound.it', 'www.raiplaysound.it'] },
   { platform: LivePlatform.BFMTV, hosts: ['bfmtv.com', 'www.bfmtv.com'] },
   { platform: LivePlatform.CBS_NEWS, hosts: ['cbsnews.com', 'www.cbsnews.com'] },
-  { platform: LivePlatform.LRT, hosts: ['lrt.lt', 'www.lrt.lt'] },
+  { platform: LivePlatform.LRT, hosts: ['lrt.lt', 'www.lrt.lt'], keepQuery: ['episode'] },
   { platform: LivePlatform.FRANCE_TV, hosts: ['france.tv', 'www.france.tv'] },
   { platform: LivePlatform.ROYA, hosts: ['roya.tv', 'www.roya.tv'] },
   { platform: LivePlatform.MATCH_TV, hosts: ['matchtv.ru', 'www.matchtv.ru'] },
   { platform: LivePlatform.RTVC_PLAY, hosts: ['rtvcplay.co', 'www.rtvcplay.co'] },
-  { platform: LivePlatform.TUNEIN, hosts: ['tunein.com', 'www.tunein.com'] },
+  {
+    platform: LivePlatform.TUNEIN,
+    hosts: ['tunein.com', 'www.tunein.com'],
+    keepQuery: ['topicId'],
+  },
   {
     platform: LivePlatform.WEBCAMERA_PL,
     hosts: ['webcamera.pl', 'www.webcamera.pl'],
@@ -97,6 +119,8 @@ export const VIDEO_PLATFORM_HOSTS: readonly VideoPlatformHosts[] = [
     platform: LivePlatform.DROPBOX,
     hosts: ['dropbox.com', 'www.dropbox.com'],
     keepQuery: ['rlkey'],
+    // The path ends in the file's own name, which may hold spaces and brackets.
+    segmentPattern: DROPBOX_SEGMENT_PATTERN,
   },
   { platform: LivePlatform.LOOM, hosts: ['loom.com', 'www.loom.com'] },
   { platform: LivePlatform.SPREAKER, hosts: ['spreaker.com', 'www.spreaker.com'] },
@@ -114,6 +138,8 @@ export const VIDEO_PLATFORM_HOSTS: readonly VideoPlatformHosts[] = [
 /** A path segment we keep: the characters any of these platforms put in a video, user or room id. */
 export const VIDEO_PLATFORM_SEGMENT_PATTERN = /^[\w@.:~+-]{1,128}$/u;
 export const VIDEO_PLATFORM_MAX_SEGMENTS = 8;
+/** The characters a row's own segment pattern allows that must be percent-encoded in the URL. */
+export const VIDEO_PLATFORM_ENCODE_PATTERN = /[^\w@.:~+-]/gu;
 
 /** Official player embeds the frontend allows (`LIVE_EMBED_ALLOWED_ORIGINS`). */
 export const DAILYMOTION_EMBED_BASE_URL = 'https://www.dailymotion.com/embed/video/';

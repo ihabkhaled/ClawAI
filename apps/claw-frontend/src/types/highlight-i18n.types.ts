@@ -353,6 +353,11 @@ export type HighlightsLocaleTranslation = {
     noAccounts: string;
     /** "Pick one of my YouTube videos" on step 1 of the new-job wizard (ADR-260). */
     pickerOpen: string;
+    pickerTabsLabel: string;
+    pickerTabVideos: string;
+    pickerTabLive: string;
+    pickerLiveEmpty: string;
+    pickerLiveNotEnabled: string;
     pickerTitle: string;
     pickerLoading: string;
     pickerEmpty: string;

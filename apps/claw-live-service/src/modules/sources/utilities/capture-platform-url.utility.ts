@@ -13,6 +13,9 @@ import {
   FACEBOOK_WATCH_QUERY_URL,
   KICK_CHAT_BASE_URL,
   KICK_CHAT_SUFFIX,
+  KICK_CLIP_ID_PATTERN,
+  KICK_CLIP_PARAM,
+  KICK_CLIPS_SEGMENT,
   KICK_HOSTS,
   KICK_PLAYER_BASE_URL,
   KICK_PLAYER_QUERY,
@@ -91,13 +94,33 @@ export function parseTwitchUrl(url: URL): PlatformMatch | null {
   };
 }
 
-/** `kick.com/<user>` (live) or a past broadcast `kick.com/<user>/videos/<uuid>`. */
+/** A clip, by path or by `?clip=`: its own recording, never the channel's live page. */
+function kickClip(user: string, clipId: string | undefined): PlatformMatch | null {
+  const clip = matching(clipId, KICK_CLIP_ID_PATTERN);
+  return clip
+    ? {
+        id: `clip:${clip}`,
+        watchUrl: `${KICK_WATCH_BASE_URL}${user}/${KICK_CLIPS_SEGMENT}/${clip}`,
+        embedUrl: null,
+        chatEmbedUrl: null,
+      }
+    : null;
+}
+
+/**
+ * `kick.com/<user>` (live), a past broadcast `kick.com/<user>/videos/<uuid>` or a clip
+ * `kick.com/<user>/clips/clip_<id>` (also `?clip=clip_<id>`).
+ */
 export function parseKickUrl(url: URL): PlatformMatch | null {
   if (!hostIn(url, KICK_HOSTS)) return null;
   const [first, second, third] = pathSegments(url);
   if (first === undefined || KICK_RESERVED_PATHS.has(first.toLowerCase())) return null;
   const user = matching(first, KICK_USER_PATTERN)?.toLowerCase();
   if (!user) return null;
+  if (second === KICK_CLIPS_SEGMENT) return kickClip(user, third);
+  if (second === undefined && url.searchParams.has(KICK_CLIP_PARAM)) {
+    return kickClip(user, url.searchParams.get(KICK_CLIP_PARAM) ?? undefined);
+  }
   if (second === 'videos') {
     const video = matching(third?.toLowerCase(), KICK_VIDEO_ID_PATTERN);
     return video

@@ -65,7 +65,7 @@ export const highlightYoutubeAppBodySchema = z.strictObject({
   enabled: z.boolean(),
 });
 
-/** `GET /highlights/youtube/videos`: both optional; the cursor is Google's own page token. */
+/** `GET /highlights/youtube/videos` and `/live-streams`: both optional; the cursor is Google's own page token. */
 export const highlightOwnVideosQuerySchema = z.strictObject({
   accountId: highlightPathIdSchema.optional(),
   cursor: z.string().regex(HIGHLIGHT_PAGE_TOKEN_PATTERN).optional(),

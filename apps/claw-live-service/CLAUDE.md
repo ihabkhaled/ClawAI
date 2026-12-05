@@ -86,6 +86,9 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
 - **Shutdown.** `main.ts` uses `forceCloseConnections: true` and `enableShutdownHooks(['SIGTERM', 'SIGINT'])`: open SSE
   streams no longer hold the HTTP close. Release leases in `onModuleDestroy` or `beforeApplicationShutdown`, never in
   `onApplicationShutdown`.
+- **A link's length (ADR-273).** Only `HIGHLIGHT_MEASURED_DURATION_HOSTS` are measured when the page states none (finished
+  HLS playlist through the run's egress guard, or Instagram's media link); everywhere else no length means refused.
+  ACQUIRE holds the file to a measured figure before any charge. Never measure by reading media bytes (rule 73).
 - **Stages run in phases.** `UnitSpec.phase` (stored in `highlight_work_units.phase`): phase k+1 starts only after every
   phase-k unit ended; `planPhase` plans later waves from earlier results (RESEARCH: identify, query:N, brief; CANDIDATES:
   window:N, merge). JUDGE has `maxFailedUnitRatio` 1; its handler enforces at least `minJudgeModels` picks that each
@@ -297,7 +300,7 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
 Owner setup (Google console, redirect address, scopes, where to paste the keys, the live test list):
 [runbook-youtube-upload-setup](../../docs/11-runbooks/runbook-youtube-upload-setup.md).
 
-- **Routes** (`highlights/youtube`): `GET youtube/accounts`, `GET youtube/videos?accountId&cursor` (ADR-260, below),
+- **Routes** (`highlights/youtube`): `GET youtube/accounts`, `GET youtube/{videos,live-streams}?accountId&cursor` (ADR-260, below),
   `DELETE youtube/accounts/:id`,
   `POST youtube/oauth/{start,complete}`, `POST clips/:id/publications` and `jobs/:id/publications` (`Idempotency-Key`),
   `POST publications/:id/{cancel,retry,visibility}`, `GET|PUT admin/youtube-app`. It provides `PublicationPort`.
@@ -345,6 +348,11 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   Google step `HIGHLIGHT_YOUTUBE_FAILED`. Ids and titles are passed through: never logged, never stored (nothing to age out
   under the 30-day rule). Endpoints are constants; specs fake Google through the DI token (`fake-google.ts` has
   `uploads`, `playlistitems`).
+- **Past live streams (ADR-260 amendment).** `GET highlights/youtube/live-streams` (same service, gate, query and
+  throttle limit): `ownCompletedBroadcasts` = `channels.list` -> `liveBroadcasts.list` (`part=id`,
+  `broadcastStatus=completed`; never add `mine`, Google allows one filter) -> `videos.list` with `fields` (3 units).
+  Only a `processed` recording of the stored channel with a length. 403 `liveStreamingNotEnabled` is an empty page with
+  `liveStreamingNotEnabled: true`, not an error (`fake-google.ts` has `broadcasts`, `livebroadcasts`).
 - **OAuth.** PKCE S256; the state is stored as a hash, one pending per user, spent once and only by its user; redirect
   only `https://<CLAW_HOSTNAME>/highlights/youtube/callback`; the consent version is
   `HIGHLIGHT_YOUTUBE_CONSENT_VERSION` in `@claw/shared-types` (change it with the consent text in every locale). Never
@@ -677,8 +685,10 @@ second scanner or a shell: the worker uses `HighlightClamdClient`, the API role 
   start-of-file signature mid-file (the real-ClamAV spec says so). Link downloads keep the clamd cap.
 - **`youtubeDownloadEnabled` (absent = on) is the YouTube video-download switch (ADR-272).** Off refuses a YouTube link
   before any charge in the probe, quote, PREFLIGHT and ACQUIRE (`HIGHLIGHT_YOUTUBE_DOWNLOAD_DISABLED`) and in chat's
-  media-link fetch (`MediaLinkFailureCode.DOWNLOAD_DISABLED`, `MediaLinkGateService.assertDownloadAllowed`). Uploading to
-  YouTube is separate. Keep the switch server-side only.
+  media-link fetch (`MediaLinkFailureCode.DOWNLOAD_DISABLED`, `MediaLinkGateService.assertDownloadAllowed`). A page that
+  only embeds YouTube is covered too: while off, the Highlight probe and download and chat's link download give yt-dlp no
+  YouTube extractor (`HIGHLIGHT_YTDLP_NO_YOUTUBE_ARGS`); a new yt-dlp media call must pass it. Uploading to YouTube is
+  separate; the Live recorded-video path is not covered. Keep the switch server-side only.
 - **A link download is capped at what the scanner can take.** `highlightLinkSourceMaxBytes` = the smaller of the policy's
   `maxSourceBytes` and ClamAV's 2,147,483,645 bytes goes to yt-dlp's `--max-filesize`, the wire cap and the watchdog, so a
   bigger file stops early (`HIGHLIGHT_SOURCE_SCAN_LIMIT`) instead of being refused after the download. A long 1080p video

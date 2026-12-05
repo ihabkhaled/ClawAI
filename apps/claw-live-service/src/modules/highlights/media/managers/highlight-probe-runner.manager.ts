@@ -1,5 +1,5 @@
 import { HighlightErrorCode } from '@claw/shared-types';
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import type { BoundedProcessResult } from '../../../../common/utilities/process.types';
 import {
@@ -11,7 +11,10 @@ import { EgressRefusal } from '../../../sources/enums/egress-refusal.enum';
 import { EgressProxyService } from '../../../sources/services/egress-proxy.service';
 import type { EgressProxySession } from '../../../sources/types/egress.types';
 import { logSafeUrl, ytdlpErrorCategory } from '../../../sources/utilities/log-redaction.utility';
+import { HIGHLIGHT_POLICY_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
+import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
+import { isHighlightYoutubeBlocked } from '../../contracts/utilities/highlight-youtube-download.utility';
 import { HIGHLIGHT_PROBE_TOTAL_BUDGET_MS } from '../constants/highlight-probe-resilience.constants';
 import {
   HIGHLIGHT_PROBE_MAX_HEIGHT,
@@ -24,6 +27,8 @@ import {
   highlightProbeArgs,
   highlightYtdlpVariants,
 } from '../utilities/highlight-download.utility';
+import { measureHighlightSeconds } from '../utilities/highlight-duration-measure.utility';
+import { isHighlightMeasuredDurationUrl } from '../utilities/highlight-duration.utility';
 import { parseHighlightProbeOutput } from '../utilities/highlight-probe-parse.utility';
 import {
   highlightProbeRetryFits,
@@ -52,7 +57,12 @@ import {
 export class HighlightProbeRunnerManager {
   private readonly logger = new Logger(HighlightProbeRunnerManager.name);
 
-  constructor(private readonly egress: EgressProxyService) {}
+  constructor(
+    private readonly egress: EgressProxyService,
+    @Optional()
+    @Inject(HIGHLIGHT_POLICY_PORT)
+    private readonly policy?: HighlightPolicyPort,
+  ) {}
 
   /** The facts of a finished video no longer than `maxSeconds`; throws with the code otherwise. */
   async read(
@@ -60,9 +70,10 @@ export class HighlightProbeRunnerManager {
     maxSeconds: number,
     signal?: AbortSignal,
   ): Promise<HighlightProbeFacts> {
+    const blockYoutube = await isHighlightYoutubeBlocked(this.policy);
     const proxy = await this.egress.openRun({ maxDownstreamBytes: HIGHLIGHT_PROBE_MAX_WIRE_BYTES });
     try {
-      return await this.readWithRetries(proxy, watchUrl, maxSeconds, signal);
+      return await this.readWithRetries(proxy, watchUrl, maxSeconds, blockYoutube, signal);
     } finally {
       await proxy.close();
     }
@@ -72,6 +83,7 @@ export class HighlightProbeRunnerManager {
     proxy: EgressProxySession,
     watchUrl: string,
     maxSeconds: number,
+    blockYoutube: boolean,
     signal: AbortSignal | undefined,
   ): Promise<HighlightProbeFacts> {
     const budgetEnd = Date.now() + HIGHLIGHT_PROBE_TOTAL_BUDGET_MS;
@@ -81,6 +93,7 @@ export class HighlightProbeRunnerManager {
           proxy,
           watchUrl,
           maxSeconds,
+          blockYoutube,
           signal,
           Math.min(HIGHLIGHT_PROBE_TIMEOUT_MS, budgetEnd - Date.now()),
         );
@@ -107,6 +120,7 @@ export class HighlightProbeRunnerManager {
     proxy: EgressProxySession,
     watchUrl: string,
     maxSeconds: number,
+    blockYoutube: boolean,
     signal: AbortSignal | undefined,
     attemptMs: number,
   ): Promise<HighlightProbeFacts> {
@@ -120,19 +134,37 @@ export class HighlightProbeRunnerManager {
           watchUrl,
           maxHeight: HIGHLIGHT_PROBE_MAX_HEIGHT,
           variant,
+          blockYoutube,
         }),
         Math.max(1, deadline - Date.now()),
         signal,
       );
       errorLines = lines;
       if (result.exitCode === 0) {
-        const parsed = parseHighlightProbeOutput(result.stdout.toString('utf8'), maxSeconds);
-        if (parsed.facts !== null) return parsed.facts;
-        throw new HighlightError(parsed.errorCode);
+        const output = result.stdout.toString('utf8');
+        return this.facts(proxy, watchUrl, output, maxSeconds, signal);
       }
       if (index === variants.length - 1 || !isHighlightYoutubeBlock(watchUrl, errorLines)) break;
     }
     throw this.failure(proxy, watchUrl, errorLines);
+  }
+
+  /** The facts of a probe line; a listed site with no length is measured first (ADR-273). */
+  private async facts(
+    proxy: EgressProxySession,
+    watchUrl: string,
+    output: string,
+    maxSeconds: number,
+    signal: AbortSignal | undefined,
+  ): Promise<HighlightProbeFacts> {
+    let parsed = parseHighlightProbeOutput(output, maxSeconds);
+    if (parsed.needsDuration === true && isHighlightMeasuredDurationUrl(watchUrl)) {
+      const asked = { proxyUrl: proxy.url, watchUrl, output, signal };
+      const seconds = await measureHighlightSeconds(asked);
+      if (seconds !== null) parsed = parseHighlightProbeOutput(output, maxSeconds, seconds);
+    }
+    if (parsed.facts !== null) return parsed.facts;
+    throw new HighlightError(parsed.errorCode);
   }
 
   private async run(

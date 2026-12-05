@@ -5,8 +5,8 @@ import type { AddressInfo } from 'node:net';
 import type { HighlightGoogleEndpoints } from '../../types/highlight-google.types';
 
 /**
- * A fake Google on 127.0.0.1: token, revoke, channels.list, videos.list and the resumable upload
- * protocol, with queued faults per route. No spec ever calls the real Google.
+ * A fake Google on 127.0.0.1: token, revoke, channels.list, videos.list, liveBroadcasts.list and the
+ * resumable upload protocol, with queued faults per route. No spec ever calls the real Google.
  */
 export const FAKE_UPLOAD_SCOPES =
   'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly';
@@ -18,6 +18,7 @@ export type FakeRoute =
   | 'channels'
   | 'videos'
   | 'playlistitems'
+  | 'livebroadcasts'
   | 'init'
   | 'chunk'
   | 'query';
@@ -86,6 +87,8 @@ export class FakeGoogle {
   readonly videos = new Map<string, FakeVideo>();
   /** Each channel's uploads playlist, newest first. An id with no `videos` entry is a deleted video. */
   readonly uploads = new Map<string, string[]>();
+  /** Each channel's completed broadcasts. A broadcast has the id of its video. */
+  readonly broadcasts = new Map<string, string[]>();
   readonly seen: FakeSeen[] = [];
   readonly clientSecret = 'fake-client-secret';
   rotateRefreshTo: string | null = null;
@@ -183,6 +186,7 @@ export class FakeGoogle {
     if (url.pathname === '/youtube/v3/channels') return 'channels';
     if (url.pathname === '/youtube/v3/videos') return 'videos';
     if (url.pathname === '/youtube/v3/playlistItems') return 'playlistitems';
+    if (url.pathname === '/youtube/v3/liveBroadcasts') return 'livebroadcasts';
     if (url.pathname !== '/upload/youtube/v3/videos') return null;
     if (request.method === 'POST') return 'init';
     return (request.headers['content-range'] ?? '').startsWith('bytes */') ? 'query' : 'chunk';
@@ -250,6 +254,10 @@ export class FakeGoogle {
       this.playlistItems(url, response);
       return;
     }
+    if (route === 'livebroadcasts') {
+      this.liveBroadcasts(url, grant.channelId ?? '', response);
+      return;
+    }
     if (route === 'videos') {
       const ids = (url.searchParams.get('id') ?? '').split(',');
       this.send(response, 200, {
@@ -270,7 +278,7 @@ export class FakeGoogle {
                     : { contentDetails: { duration: video.duration } }),
                   ...(video.channelId === undefined
                     ? {}
-                    : { snippet: { channelId: video.channelId } }),
+                    : { snippet: { channelId: video.channelId, title: video.title } }),
                 },
               ];
         }),
@@ -290,20 +298,43 @@ export class FakeGoogle {
     this.progress(session, response);
   }
 
-  /** playlistItems.list over `uploads`: `pageToken` is `p<offset>`, `maxResults` is honoured. */
+  /** playlistItems.list over `uploads`. */
   private playlistItems(url: URL, response: ServerResponse): void {
     const channelId = (url.searchParams.get('playlistId') ?? '').replace(/^UU/u, '');
-    const ids = this.uploads.get(channelId) ?? [];
-    const offset = Number((url.searchParams.get('pageToken') ?? 'p0').slice(1));
-    const size = Number(url.searchParams.get('maxResults') ?? '5');
-    const page = ids.slice(offset, offset + size);
-    this.send(response, 200, {
-      items: page.map((id) => ({
+    this.page(
+      url,
+      this.uploads.get(channelId) ?? [],
+      (id) => ({
         snippet: {
           title: this.videos.get(id)?.title ?? 'Deleted video',
           resourceId: { kind: 'youtube#video', videoId: id },
         },
-      })),
+      }),
+      response,
+    );
+  }
+
+  /** liveBroadcasts.list: like Google, exactly one of `broadcastStatus`, `id` and `mine`. */
+  private liveBroadcasts(url: URL, channelId: string, response: ServerResponse): void {
+    const filters = ['broadcastStatus', 'id', 'mine'].filter((name) => url.searchParams.has(name));
+    if (filters.length !== 1) {
+      this.send(response, 400, { error: { errors: [{ reason: 'incompatibleParameters' }] } });
+      return;
+    }
+    this.page(url, this.broadcasts.get(channelId) ?? [], (id) => ({ id }), response);
+  }
+
+  /** `pageToken` is `p<offset>`, `maxResults` is honoured. */
+  private page(
+    url: URL,
+    ids: readonly string[],
+    item: (id: string) => unknown,
+    response: ServerResponse,
+  ): void {
+    const offset = Number((url.searchParams.get('pageToken') ?? 'p0').slice(1));
+    const size = Number(url.searchParams.get('maxResults') ?? '5');
+    this.send(response, 200, {
+      items: ids.slice(offset, offset + size).map((id) => item(id)),
       ...(offset + size < ids.length ? { nextPageToken: `p${String(offset + size)}` } : {}),
     });
   }

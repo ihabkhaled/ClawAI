@@ -140,6 +140,10 @@ a number into the app's strings.
 
 ## YouTube upload
 
+- **Live streams tab (2026-12-05).** The picker has a second tab for finished live broadcasts
+  (`GET /highlights/youtube/live-streams`), with its own loading, empty, "live streaming not enabled", error and paging
+  states. Closing the picker removes both lists from the browser's cache (`useDropYoutubeVideosOnClose`).
+
 - Offered only when `youtubeUpload === AVAILABLE`. For a YouTube link the server answers `AVAILABLE` only with a connected
   channel (ADR-258, ADR-260) and proves the video is on it when the job finishes; with no channel it stays
   `SOURCE_IS_YOUTUBE`. If the video is not on the channel, nothing is uploaded and the finished job page shows the "not on
