@@ -6,7 +6,8 @@
   "workspaces": [
     "packages/*",
     "apps/claw-*-service",
-    "apps/claw-frontend"
+    "apps/claw-frontend",
+    "apps/claw-security-watchdog"
   ],
   "scripts": {
     "affected:build": "node tools/affected/index.mjs build",

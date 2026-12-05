@@ -107,6 +107,7 @@ export const ROUTES = {
   ADMIN_SECURITY_SESSIONS: '/admin/security/sessions',
   ADMIN_SECURITY_SIGNUP: '/admin/security/sign-up',
   ADMIN_SECURITY_ABUSE: '/admin/security/abuse',
+  ADMIN_SECURITY_WATCHDOG: '/admin/security/watchdog',
   ADMIN_FEEDBACK: '/admin/feedback',
   ADMIN_PLUGINS: '/admin/plugins',
   ADMIN_AI_ACTION_POLICIES: '/admin/ai-action-policies',

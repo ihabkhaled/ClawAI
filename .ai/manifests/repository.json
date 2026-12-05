@@ -7,5 +7,5 @@
   "reverseProxy": "nginx",
   "serviceCount": 22,
   "sharedPackageCount": 6,
-  "workspaceCount": 29
+  "workspaceCount": 30
 }

@@ -29,6 +29,7 @@ import type {
 import type { ResearchGovernanceLocaleTranslation } from '@/types/research-governance-i18n.types';
 import type { ResearchNoticeLocaleTranslation } from '@/types/research-notice-i18n.types';
 import type { ResearchPlatformsLocaleTranslation } from '@/types/research-platforms-i18n.types';
+import type { AdminWatchdogTranslation } from '@/types/security-watchdog-i18n.types';
 import type { SpeechCostsLocaleTranslation } from '@/types/speech-cost-i18n.types';
 
 import type { FeatureAccessTranslation } from './feature-access-i18n.types';
@@ -40,6 +41,8 @@ export type TranslationDictionary = {
   adminSecurity: AdminSecurityTranslation;
   /** Admin "Abuse protection" page and the user dialog's abuse history (abuse-defense-translations.ts). */
   adminAbuse: AdminAbuseTranslation;
+  /** Admin "Security watchdog" page: heartbeat strip, alerts and the action review timeline (security-watchdog-translations.ts). */
+  adminWatchdog: AdminWatchdogTranslation;
   /** Plugins and MCP access: sidebar, plan editor and upgrade label. */
   pluginsAccess: PluginsAccessLocaleTranslation;
   /** Plugins inside a conversation: the @ picker, call timeline and notices. */
@@ -419,6 +422,8 @@ export type TranslationDictionary = {
     adminSecuritySignup: string;
     /** Abuse protection (auto-suspension settings, ADR-233). */
     adminSecurityAbuse: string;
+    /** Security watchdog: alerts, heartbeat strip and the auto-action review timeline. */
+    adminSecurityWatchdog: string;
     adminPaymentGateways: string;
     adminSmartRouter: string;
     adminModelCosts: string;
@@ -1159,6 +1164,7 @@ export type TranslationDictionary = {
       modelNotAllowedForPlan: string;
       providerRateLimited: string;
       providerOutputLimit: string;
+      concurrencyLimitExceeded: string;
     };
     imageGeneration: string;
     generatedImage: string;

@@ -42,6 +42,7 @@ import { researchGovernanceEn } from './research-governance/en';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
+import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsEn } from './speech-costs/en';
@@ -465,6 +466,7 @@ export const en: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.en.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.en.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.en.navigationLabel,
+    adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.en.navigationLabel,
     adminPaymentGateways: 'Payment gateways',
     adminSmartRouter: 'Smart Router',
     adminModelCosts: 'Model Prices',
@@ -1287,6 +1289,8 @@ export const en: TranslationDictionary = {
         'This model is busy at its provider right now. Try again in a moment or choose another model.',
       providerOutputLimit:
         'This model could not produce an answer of the requested length. Please try again.',
+      concurrencyLimitExceeded:
+        'You already have too many AI replies in progress. Wait for one to finish, then try again.',
     },
     imageGeneration: 'Image Generation',
     generatedImage: 'Generated Image',
@@ -5017,6 +5021,7 @@ export const en: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.en.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.en.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.en.admin,
+  adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.en.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.en,
   narration: NARRATION_TRANSLATIONS.en,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.en,

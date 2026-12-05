@@ -1,0 +1,199 @@
+// This service's one real HTTP entrypoint. Several subsystems built their own mountable HTTP
+// handling in isolation (self-protection's heartbeat handler, alerting's admin routes,
+// admin-settings' admin routes) but none of them bind a socket on their own by default — this is
+// the one place that creates a single `node:http` server and mounts all three, in order:
+//
+//   1. GET /health/heartbeat               (self-protection)
+//   2. /api/admin/watchdog/alerts*         (alerting)
+//   3. /watchdog/admin/*                   (admin-settings)
+//
+// `src/main.ts` calls `startWatchdogHttpServer()` once at boot, alongside the watcher
+// auto-discovery loop and the other cross-cutting `start()` calls (retention, alerting). This
+// file is the one place in the service that imports `node:http` to bind a real listener (rules/13
+// — alerting's own `http/server.ts` still imports it directly for its own standalone/test use).
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { handleWatchdogAdminSettingsRequest } from '../admin-settings/http/handle-watchdog-admin-settings-request.js';
+import { getAlertingHttpPort, handleWatchdogAlertingRequest } from '../alerting/index.js';
+import { logger } from '../shared/logger.js';
+import { getWatchdogLogChainCollection } from '../shared/mongo-client.js';
+import {
+  createHeartbeatRequestHandler,
+  createHeartbeatThrottle,
+  loadSelfProtectionConfig,
+  MongoHashChainStore,
+  WatcherHeartbeatRegistry,
+  type HashChainEntry,
+  type HashChainEntryKind,
+  type HashChainStore,
+  type MinimalHeartbeatRequest,
+  type MinimalHeartbeatResponse,
+} from '../self-protection/index.js';
+
+/** Fixed path of the self-protection heartbeat endpoint — see `admin-settings`'s
+ *  `WATCHDOG_HEARTBEAT_PATH`, kept as a local literal here too so this file never has to import
+ *  across into `admin-settings/constants` just for one string. */
+const HEARTBEAT_PATH = '/health/heartbeat';
+
+function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Resolves `getWatchdogLogChainCollection()` on every call instead of once at module load, so a
+ * briefly-down Mongo at boot never poisons this store the way a cached failed connection would
+ * (same lazy-singleton contract as `shared/mongo-client.ts` itself).
+ */
+class LazyWatchdogHashChainStore implements HashChainStore {
+  private async resolveStore(): Promise<MongoHashChainStore> {
+    const collection = await getWatchdogLogChainCollection<HashChainEntry>();
+    return new MongoHashChainStore(collection);
+  }
+
+  async appendEntry(
+    kind: HashChainEntryKind,
+    payload: Record<string, unknown>,
+    recordedAt?: Date,
+  ): Promise<HashChainEntry> {
+    const store = await this.resolveStore();
+    return store.appendEntry(kind, payload, recordedAt);
+  }
+
+  async listEntries(): Promise<HashChainEntry[]> {
+    const store = await this.resolveStore();
+    return store.listEntries();
+  }
+
+  async countEntries(): Promise<number> {
+    const store = await this.resolveStore();
+    return store.countEntries();
+  }
+}
+
+function toMinimalHeartbeatRequest(request: IncomingMessage): MinimalHeartbeatRequest {
+  const forwardedFor = request.headers['x-forwarded-for'];
+  const ip =
+    typeof forwardedFor === 'string'
+      ? forwardedFor.split(',')[0]?.trim()
+      : request.socket.remoteAddress;
+  return { ip };
+}
+
+function toMinimalHeartbeatResponse(response: ServerResponse): MinimalHeartbeatResponse {
+  const minimalResponse: MinimalHeartbeatResponse = {
+    status(code: number) {
+      response.statusCode = code;
+      return minimalResponse;
+    },
+    json(body: unknown) {
+      response.setHeader('Content-Type', 'application/json');
+      response.end(JSON.stringify(body));
+    },
+  };
+  return minimalResponse;
+}
+
+/**
+ * Builds the heartbeat request handler. One registry/throttle/chain-store per server instance
+ * (not per request) so heartbeat/throttle state is actually shared across requests.
+ */
+function createMountedHeartbeatHandler(): (
+  request: IncomingMessage,
+  response: ServerResponse,
+) => Promise<void> {
+  const config = loadSelfProtectionConfig();
+  const heartbeatRegistry = new WatcherHeartbeatRegistry({
+    maxSilenceMs: config.maxWatcherSilenceMs,
+  });
+  const chainStore = new LazyWatchdogHashChainStore();
+  const throttle = createHeartbeatThrottle(config);
+  const handler = createHeartbeatRequestHandler(
+    {
+      chainStore,
+      heartbeatRegistry,
+      expectedWatchers: config.expectedWatchers,
+      emitSilencingEvents: true,
+    },
+    throttle,
+  );
+
+  return async (request, response) => {
+    await handler(toMinimalHeartbeatRequest(request), toMinimalHeartbeatResponse(response));
+  };
+}
+
+function writeNotFound(response: ServerResponse): void {
+  response.statusCode = 404;
+  response.setHeader('Content-Type', 'application/json');
+  response.end(JSON.stringify({ message: 'Not found', errorCode: 'NOT_FOUND' }));
+}
+
+export type WatchdogHttpRequestListener = (
+  request: IncomingMessage,
+  response: ServerResponse,
+) => void;
+
+/**
+ * Builds the combined request listener without binding any socket — used by
+ * `startWatchdogHttpServer` and directly by integration tests that want a real server on an
+ * ephemeral port.
+ */
+export function createWatchdogHttpRequestListener(): WatchdogHttpRequestListener {
+  const heartbeatHandler = createMountedHeartbeatHandler();
+
+  return (request, response) => {
+    void (async () => {
+      const method = request.method ?? 'GET';
+      const pathname = new URL(request.url ?? '/', 'http://watchdog.internal').pathname;
+
+      try {
+        if (method === 'GET' && pathname === HEARTBEAT_PATH) {
+          await heartbeatHandler(request, response);
+          return;
+        }
+
+        const handledByAlerting = await handleWatchdogAlertingRequest(request, response);
+        if (handledByAlerting) {
+          return;
+        }
+
+        const handledByAdminSettings = await handleWatchdogAdminSettingsRequest(request, response);
+        if (handledByAdminSettings) {
+          return;
+        }
+
+        writeNotFound(response);
+      } catch (error) {
+        logger.error({ error: describeError(error) }, 'watchdog HTTP server: unhandled error');
+        if (!response.headersSent) {
+          response.statusCode = 500;
+          response.setHeader('Content-Type', 'application/json');
+          response.end(
+            JSON.stringify({ message: 'Internal server error', errorCode: 'INTERNAL_ERROR' }),
+          );
+        }
+      }
+    })();
+  };
+}
+
+/**
+ * Starts this service's one real HTTP server, with every cross-cutting HTTP surface mounted.
+ * Reuses `WATCHDOG_ALERTING_HTTP_PORT` (`alerting/config.ts#getAlertingHttpPort`, default 4100)
+ * as the single port/env var for the whole combined server, rather than inventing a second one —
+ * alerting picked that name first. Binds on `host` (default every interface inside the
+ * container; no port is ever published to the host or public network, see README.md).
+ */
+export function startWatchdogHttpServer(
+  port: number = getAlertingHttpPort(),
+  host: string = '0.0.0.0',
+): Promise<Server> {
+  const server = createServer(createWatchdogHttpRequestListener());
+
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, host, () => {
+      logger.info({ port, host }, 'watchdog HTTP server listening');
+      resolve(server);
+    });
+  });
+}

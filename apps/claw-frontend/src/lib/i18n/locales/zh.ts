@@ -42,6 +42,7 @@ import { researchGovernanceZh } from './research-governance/zh';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
+import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsZh } from './speech-costs/zh';
@@ -442,6 +443,7 @@ export const zh: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.zh.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.zh.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.zh.navigationLabel,
+    adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.zh.navigationLabel,
     adminPaymentGateways: '支付网关',
     adminSmartRouter: '智能路由器',
     adminModelCosts: '模型价格',
@@ -1208,6 +1210,7 @@ export const zh: TranslationDictionary = {
       modelNotAllowedForPlan: '您的套餐中没有可以回答此消息的模型。请选择其他模型或升级套餐。',
       providerRateLimited: '该模型的提供商当前繁忙。请稍后重试或选择其他模型。',
       providerOutputLimit: '该模型无法生成所请求长度的回答。请重试。',
+      concurrencyLimitExceeded: '您已经有太多AI回复同时在进行。请等待其中一个完成后再重试。',
     },
     imageGeneration: '图像生成',
     generatedImage: '生成的图像',
@@ -4828,6 +4831,7 @@ export const zh: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.zh.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.zh.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.zh.admin,
+  adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.zh.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.zh,
   narration: NARRATION_TRANSLATIONS.zh,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.zh,

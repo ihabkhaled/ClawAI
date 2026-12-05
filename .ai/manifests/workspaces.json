@@ -629,6 +629,34 @@
       "type": "nestjs-service"
     },
     {
+      "dir": "apps/claw-security-watchdog",
+      "internalDeps": [
+        "@claw/shared-constants",
+        "@claw/shared-types",
+        "@claw/shared-utilities"
+      ],
+      "name": "claw-security-watchdog",
+      "scripts": [
+        "build",
+        "dev",
+        "format",
+        "format:check",
+        "lint",
+        "lint:fix",
+        "lint:strict",
+        "start",
+        "start:prod",
+        "test",
+        "test:cov",
+        "test:related",
+        "test:watch",
+        "typecheck",
+        "validate"
+      ],
+      "source": "apps/claw-security-watchdog/package.json",
+      "type": "other"
+    },
+    {
       "dir": "apps/claw-server-logs-service",
       "internalDeps": [
         "@claw/shared-auth",

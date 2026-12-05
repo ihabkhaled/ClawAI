@@ -42,6 +42,7 @@ import { researchGovernanceHi } from './research-governance/hi';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
+import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsHi } from './speech-costs/hi';
@@ -457,6 +458,7 @@ export const hi: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.hi.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.hi.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.hi.navigationLabel,
+    adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.hi.navigationLabel,
     adminPaymentGateways: 'भुगतान गेटवे',
     adminSmartRouter: 'स्मार्ट राउटर',
     adminModelCosts: 'मॉडल क़ीमतें',
@@ -1248,6 +1250,8 @@ export const hi: TranslationDictionary = {
       providerRateLimited:
         'यह मॉडल अभी अपने प्रदाता पर व्यस्त है। थोड़ी देर में फिर से प्रयास करें या कोई दूसरा मॉडल चुनें।',
       providerOutputLimit: 'यह मॉडल अनुरोधित लंबाई का उत्तर नहीं बना सका। कृपया फिर से प्रयास करें।',
+      concurrencyLimitExceeded:
+        'आपके पास पहले से ही एक साथ बहुत सारे AI उत्तर चल रहे हैं। एक के पूरा होने का इंतज़ार करें, फिर दोबारा प्रयास करें।',
     },
     imageGeneration: 'छवि जनरेशन',
     generatedImage: 'जनरेट की गई छवि',
@@ -4939,6 +4943,7 @@ export const hi: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.hi.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.hi.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.hi.admin,
+  adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.hi.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.hi,
   narration: NARRATION_TRANSLATIONS.hi,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.hi,

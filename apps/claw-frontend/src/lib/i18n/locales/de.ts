@@ -42,6 +42,7 @@ import { researchGovernanceDe } from './research-governance/de';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
+import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsDe } from './speech-costs/de';
@@ -473,6 +474,7 @@ export const de: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.de.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.de.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.de.navigationLabel,
+    adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.de.navigationLabel,
     adminPaymentGateways: 'Zahlungs-Gateways',
     adminSmartRouter: 'Smart Router',
     adminModelCosts: 'Modellpreise',
@@ -1348,6 +1350,8 @@ export const de: TranslationDictionary = {
         'Dieses Modell ist bei seinem Anbieter gerade ausgelastet. Versuchen Sie es gleich erneut oder wählen Sie ein anderes Modell.',
       providerOutputLimit:
         'Dieses Modell konnte keine Antwort in der angeforderten Länge erzeugen. Bitte versuchen Sie es erneut.',
+      concurrencyLimitExceeded:
+        'Sie haben bereits zu viele KI-Antworten gleichzeitig in Bearbeitung. Warten Sie, bis eine davon abgeschlossen ist, und versuchen Sie es erneut.',
     },
     imageGeneration: 'Bildgenerierung',
     generatedImage: 'Generiertes Bild',
@@ -5167,6 +5171,7 @@ export const de: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.de.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.de.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.de.admin,
+  adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.de.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.de,
   narration: NARRATION_TRANSLATIONS.de,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.de,

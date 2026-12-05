@@ -1,0 +1,15 @@
+/**
+ * Barrel export for the watchdog's self-protection module. See `types.ts`
+ * for the design rationale (no second server; external heartbeat checker +
+ * signed/hashed log chain + self-throttle + self-fail2ban).
+ */
+
+export * from './types';
+export * from './config';
+export * from './hash-chain';
+export * from './chain-logging';
+export * from './watcher-heartbeats';
+export * from './self-throttle';
+export * from './self-fail2ban';
+export * from './silencing-detection';
+export * from './heartbeat-endpoint';

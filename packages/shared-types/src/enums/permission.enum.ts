@@ -177,4 +177,10 @@ export enum Permission {
   // nav and the routes only with HIGHLIGHTS_USE and config.featureAvailable.
   HIGHLIGHTS_USE = 'HIGHLIGHTS_USE',
   ADMIN_HIGHLIGHTS_MANAGE = 'ADMIN_HIGHLIGHTS_MANAGE',
+
+  // Security Watchdog (self-hosted intrusion/anomaly watchdog service,
+  // 2026-12-05). Covers its AI-analysis model-role config, the self-protection
+  // heartbeat display, the Postgres row-level flagging toggle and the
+  // auto-action toggle. ADMIN-only — there is no non-admin use of this surface.
+  ADMIN_SECURITY_WATCHDOG_MANAGE = 'ADMIN_SECURITY_WATCHDOG_MANAGE',
 }

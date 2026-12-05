@@ -42,6 +42,7 @@ import { researchGovernanceIt } from './research-governance/it';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
+import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsIt } from './speech-costs/it';
@@ -469,6 +470,7 @@ export const it: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.it.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.it.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.it.navigationLabel,
+    adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.it.navigationLabel,
     adminPaymentGateways: 'Gateway di pagamento',
     adminSmartRouter: 'Smart Router',
     adminModelCosts: 'Prezzi dei modelli',
@@ -1338,6 +1340,8 @@ export const it: TranslationDictionary = {
         'Questo modello è al momento sovraccarico presso il suo fornitore. Riprova tra poco o scegli un altro modello.',
       providerOutputLimit:
         'Questo modello non è riuscito a generare una risposta della lunghezza richiesta. Riprova.',
+      concurrencyLimitExceeded:
+        'Hai già troppe risposte IA in corso contemporaneamente. Attendi che una finisca, poi riprova.',
     },
     imageGeneration: 'Generazione immagini',
     generatedImage: 'Immagine generata',
@@ -5135,6 +5139,7 @@ export const it: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.it.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.it.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.it.admin,
+  adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.it.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.it,
   narration: NARRATION_TRANSLATIONS.it,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.it,

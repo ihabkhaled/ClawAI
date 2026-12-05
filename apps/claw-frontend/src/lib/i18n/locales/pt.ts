@@ -42,6 +42,7 @@ import { researchGovernancePt } from './research-governance/pt';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
+import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsPt } from './speech-costs/pt';
@@ -465,6 +466,7 @@ export const pt: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.pt.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.pt.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.pt.navigationLabel,
+    adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.pt.navigationLabel,
     adminPaymentGateways: 'Gateways de pagamento',
     adminSmartRouter: 'Roteador inteligente',
     adminModelCosts: 'Preços dos modelos',
@@ -1320,6 +1322,8 @@ export const pt: TranslationDictionary = {
         'Este modelo está sobrecarregado no provedor no momento. Tente novamente em instantes ou escolha outro modelo.',
       providerOutputLimit:
         'Este modelo não conseguiu gerar uma resposta com o tamanho solicitado. Tente novamente.',
+      concurrencyLimitExceeded:
+        'Você já tem respostas de IA em andamento demais ao mesmo tempo. Espere uma terminar e tente novamente.',
     },
     imageGeneration: 'Geração de Imagem',
     generatedImage: 'Imagem Gerada',
@@ -5105,6 +5109,7 @@ export const pt: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.pt.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.pt.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.pt.admin,
+  adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.pt.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.pt,
   narration: NARRATION_TRANSLATIONS.pt,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.pt,

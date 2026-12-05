@@ -1,0 +1,138 @@
+import { createServer, type Server } from 'node:http';
+import jwt from 'jsonwebtoken';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  JWT_ALGORITHM,
+  USER_JWT_AUDIENCE,
+  USER_JWT_ISSUER,
+  USER_TOKEN_KIND,
+} from '@claw/shared-constants';
+import { UserRole } from '@claw/shared-types';
+
+/**
+ * Proves the three subsystems this server mounts (self-protection's heartbeat, alerting's admin
+ * routes, admin-settings' admin routes) are reachable TOGETHER through one real `node:http`
+ * server, not only unit-tested in isolation against their own route handlers. Each subsystem's
+ * own Mongo access is faked, same approach
+ * `admin-settings/__tests__/handle-watchdog-admin-settings-request.spec.ts` uses for its own
+ * real-HTTP test.
+ */
+
+const JWT_SECRET = 'http-server-integration-secret';
+
+const logChainCollectionMock = {
+  // `MongoHashChainStore.listEntries` calls `collection.find({}, { sort }).toArray()` directly
+  // (the sort is passed as a `find` option, not a chained `.sort()` call).
+  find: vi.fn(() => ({ toArray: vi.fn(async () => []) })),
+};
+const eventsCollectionMock = {
+  insertOne: vi.fn(async () => {
+    /* no-op: nothing reads the fake inserted-event result in this test */
+  }),
+};
+const settingsCollectionMock = {
+  findOneAndUpdate: vi.fn(async (_filter: unknown, update: { $set?: Record<string, unknown> }) => ({
+    _id: 'watchdog-settings-singleton',
+    rowLevelFlaggingEnabled: false,
+    autoActionEnabled: false,
+    autoActionConfirmedByUserId: null,
+    autoActionConfirmedAt: null,
+    updatedByUserId: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...update.$set,
+  })),
+};
+
+vi.mock('../../shared/mongo-client.js', () => ({
+  getWatchdogLogChainCollection: vi.fn(async () => logChainCollectionMock),
+  getWatchdogEventsCollection: vi.fn(async () => eventsCollectionMock),
+  getWatchdogSettingsCollection: vi.fn(async () => settingsCollectionMock),
+}));
+
+let server: Server;
+let baseUrl: string;
+
+function adminToken(): string {
+  return jwt.sign(
+    {
+      sub: 'admin-1',
+      email: 'admin-1@example.com',
+      role: UserRole.ADMIN,
+      tokenKind: USER_TOKEN_KIND,
+      sessionId: 'session-1',
+    },
+    JWT_SECRET,
+    { algorithm: JWT_ALGORITHM, audience: USER_JWT_AUDIENCE, issuer: USER_JWT_ISSUER },
+  );
+}
+
+beforeAll(async () => {
+  process.env['JWT_SECRET'] = JWT_SECRET;
+  process.env['AUTH_SERVICE_URL'] = 'http://auth-service.internal';
+  process.env['INTER_SERVICE_AUTH_TOKEN'] = 'inter-service-token';
+
+  const { createWatchdogHttpRequestListener } = await import('../server.js');
+
+  server = createServer(createWatchdogHttpRequestListener());
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const address = server.address();
+  if (address === null || typeof address === 'string') {
+    throw new Error('expected an ephemeral TCP address');
+  }
+  baseUrl = `http://127.0.0.1:${address.port}`;
+});
+
+afterAll(async () => {
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  delete process.env['JWT_SECRET'];
+  delete process.env['AUTH_SERVICE_URL'];
+  delete process.env['INTER_SERVICE_AUTH_TOKEN'];
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('the combined watchdog HTTP server', () => {
+  it('serves GET /health/heartbeat end to end (self-protection)', async () => {
+    const response = await fetch(`${baseUrl}/health/heartbeat`);
+
+    // No watcher ever heartbeats in this test process, so this is expected to report unhealthy
+    // (503) rather than healthy (200) — the point here is that the request reached the real
+    // self-protection health computation and got a well-formed answer back, not a 404.
+    expect([200, 503]).toContain(response.status);
+    const body = (await response.json()) as {
+      healthy: boolean;
+      watchers: unknown[];
+      chain: unknown;
+    };
+    expect(typeof body.healthy).toBe('boolean');
+    expect(Array.isArray(body.watchers)).toBe(true);
+    expect(body.chain).toBeDefined();
+  });
+
+  it('serves GET /api/admin/watchdog/alerts end to end (alerting)', async () => {
+    const unauthenticated = await fetch(`${baseUrl}/api/admin/watchdog/alerts`);
+    expect(unauthenticated.status).toBe(401);
+    const body = (await unauthenticated.json()) as { errorCode: string };
+    expect(body.errorCode).toBe('UNAUTHORIZED');
+  });
+
+  it('serves GET /watchdog/admin/settings end to end (admin-settings)', async () => {
+    const response = await fetch(`${baseUrl}/watchdog/admin/settings`, {
+      headers: { Authorization: `Bearer ${adminToken()}` },
+    });
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { rowLevelFlaggingEnabled: boolean };
+    expect(body.rowLevelFlaggingEnabled).toBe(false);
+  });
+
+  it('answers 404 for a path none of the three mounted surfaces own', async () => {
+    const response = await fetch(`${baseUrl}/something/else`);
+    expect(response.status).toBe(404);
+    const body = (await response.json()) as { errorCode: string };
+    expect(body.errorCode).toBe('NOT_FOUND');
+  });
+});

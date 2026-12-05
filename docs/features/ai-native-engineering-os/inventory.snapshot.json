@@ -9472,6 +9472,11 @@
         "route": "/admin/security/sign-up"
       },
       {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/page.tsx",
+        "kind": "page",
+        "route": "/admin/security/watchdog"
+      },
+      {
         "file": "apps/claw-frontend/src/app/(portal)/admin/smart-router/model-costs/page.tsx",
         "kind": "page",
         "route": "/admin/smart-router/model-costs"
@@ -11001,7 +11006,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6442
+        "value": 6445
       },
       "localeCount": 13,
       "locales": [
@@ -11597,6 +11602,11 @@
         "confidence": "verified",
         "source": "packages/shared-types/src/enums/permission.enum.ts",
         "value": "ADMIN_ROUTING_MANAGE"
+      },
+      {
+        "confidence": "verified",
+        "source": "packages/shared-types/src/enums/permission.enum.ts",
+        "value": "ADMIN_SECURITY_WATCHDOG_MANAGE"
       },
       {
         "confidence": "verified",
@@ -13889,7 +13899,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1288
+        "testFiles": 1297
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -13930,6 +13940,10 @@
       "claw-routing-service": {
         "runner": "vitest",
         "testFiles": 149
+      },
+      "claw-security-watchdog": {
+        "runner": "vitest",
+        "testFiles": 86
       },
       "claw-server-logs-service": {
         "runner": "vitest",
@@ -14577,6 +14591,34 @@
         "type": "nestjs-service"
       },
       {
+        "dir": "apps/claw-security-watchdog",
+        "internalDeps": [
+          "@claw/shared-constants",
+          "@claw/shared-types",
+          "@claw/shared-utilities"
+        ],
+        "name": "claw-security-watchdog",
+        "scripts": [
+          "build",
+          "dev",
+          "format",
+          "format:check",
+          "lint",
+          "lint:fix",
+          "lint:strict",
+          "start",
+          "start:prod",
+          "test",
+          "test:cov",
+          "test:related",
+          "test:watch",
+          "typecheck",
+          "validate"
+        ],
+        "source": "apps/claw-security-watchdog/package.json",
+        "type": "other"
+      },
+      {
         "dir": "apps/claw-server-logs-service",
         "internalDeps": [
           "@claw/shared-auth",
@@ -14822,16 +14864,16 @@
     "endpointCount": 1106,
     "envVarCount": 404,
     "eventCount": 193,
-    "frontendRouteCount": 203,
+    "frontendRouteCount": 204,
     "localeCount": 13,
     "nginxRouteCount": 81,
-    "permissionCount": 98,
+    "permissionCount": 99,
     "portCount": 20,
     "portCoverageGapCount": 2,
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 3917,
-    "workspaceCount": 29
+    "totalTestFiles": 4012,
+    "workspaceCount": 30
   }
 }

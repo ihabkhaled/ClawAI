@@ -1,0 +1,232 @@
+import { randomUUID } from 'node:crypto';
+
+import { emitWatchdogEvent } from '../../shared/event-bus';
+import {
+  DEFAULT_AUTH_FAILURE_THRESHOLDS,
+  DEFAULT_CONNECTION_SPIKE_THRESHOLDS,
+  DEFAULT_WATCH_INTERVAL_MS,
+  isRowLevelFlaggingEnabled,
+} from './config';
+import {
+  detectConnectionSpike,
+  detectRepeatedAuthFailures,
+  pushBounded,
+  trackWindowedEvent,
+} from './detectors';
+import {
+  matchInjectionShapedQuery,
+  matchSensitiveIdentifiers,
+  severityForInjectionMatches,
+} from './patterns';
+import type {
+  AuthFailureThresholds,
+  ConnectionSpikeThresholds,
+  PgAuthFailureEvent,
+  PgQueryEvent,
+  PostgresMetadataDataSource,
+} from './types';
+
+export interface DbPostgresWatcherOptions {
+  /** Injectable metadata source — a fake/in-memory one in tests, a real pg_stat_*-backed one in prod. */
+  dataSource: PostgresMetadataDataSource;
+  /** Poll interval in ms. Defaults to 15s. */
+  intervalMs?: number;
+  connectionSpikeThresholds?: ConnectionSpikeThresholds;
+  authFailureThresholds?: AuthFailureThresholds;
+  /** Override for tests; defaults to reading the admin flag in `./config`. */
+  isRowLevelFlaggingEnabled?: () => boolean;
+  /** Override for tests. */
+  now?: () => Date;
+  /** Override for tests. */
+  idGenerator?: () => string;
+}
+
+type EmitArgs = Pick<
+  Parameters<typeof emitWatchdogEvent>[0],
+  'severity' | 'source' | 'summary' | 'rawEvidence'
+>;
+
+/**
+ * Watches Postgres METADATA only (never row-level data) for:
+ *  - connection-spike: a database's active-connection count jumps well above its rolling baseline.
+ *  - repeated-auth-failure: the same user/source fails authentication repeatedly within a window.
+ *  - injection-shaped-query-pattern: a query's normalized shape matches a known SQLi pattern
+ *    (`OR 1=1`, stacked statements, `UNION SELECT`, `pg_catalog`/`information_schema` probing, ...).
+ *  - sensitive-table-access: ONLY when `watchdogPostgresRowLevelFlaggingEnabled` is explicitly on,
+ *    flags that a query touched a sensitive-looking table/column name — never the row contents.
+ */
+export class DbPostgresWatcher {
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private running = false;
+
+  private readonly connectionHistoryByDatabase = new Map<string, number[]>();
+  private readonly authFailureHistoryByKey = new Map<string, Date[]>();
+  private readonly lastAuthAlertAtByKey = new Map<string, number>();
+
+  constructor(private readonly options: DbPostgresWatcherOptions) {}
+
+  start(): void {
+    if (this.running) {
+      return;
+    }
+    this.running = true;
+    const interval = this.options.intervalMs ?? DEFAULT_WATCH_INTERVAL_MS;
+    this.timer = setInterval(() => {
+      void this.tick();
+    }, interval);
+    void this.tick();
+  }
+
+  stop(): void {
+    this.running = false;
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+
+  /** Runs one detection pass. Exposed (not private) so tests can drive it deterministically. */
+  async tick(): Promise<void> {
+    await Promise.all([
+      this.checkConnectionSpikes(),
+      this.checkAuthFailures(),
+      this.checkQueryEvents(),
+    ]);
+  }
+
+  private now(): Date {
+    return this.options.now ? this.options.now() : new Date();
+  }
+
+  private async checkConnectionSpikes(): Promise<void> {
+    const thresholds =
+      this.options.connectionSpikeThresholds ?? DEFAULT_CONNECTION_SPIKE_THRESHOLDS;
+    const snapshots = await this.options.dataSource.pollConnectionSnapshots();
+    for (const snapshot of snapshots) {
+      const history = this.connectionHistoryByDatabase.get(snapshot.database) ?? [];
+      if (detectConnectionSpike(history, snapshot.activeConnections, thresholds)) {
+        this.emit({
+          severity: 'suspicious',
+          source: `db-postgres:${snapshot.database}`,
+          summary: `Connection count spike on "${snapshot.database}": ${snapshot.activeConnections} active connections`,
+          rawEvidence: {
+            database: snapshot.database,
+            activeConnections: snapshot.activeConnections,
+            baseline: history,
+          },
+        });
+      }
+      this.connectionHistoryByDatabase.set(
+        snapshot.database,
+        pushBounded(history, snapshot.activeConnections, thresholds.historySize),
+      );
+    }
+  }
+
+  private async checkAuthFailures(): Promise<void> {
+    const thresholds = this.options.authFailureThresholds ?? DEFAULT_AUTH_FAILURE_THRESHOLDS;
+    const failures = await this.options.dataSource.pollAuthFailures();
+    const now = this.now();
+    for (const failure of failures) {
+      const key = authFailureKey(failure);
+      const history = this.authFailureHistoryByKey.get(key) ?? [];
+      const updated = trackWindowedEvent(history, failure.timestamp, now, thresholds.windowMs);
+      this.authFailureHistoryByKey.set(key, updated);
+
+      if (!detectRepeatedAuthFailures(updated.length, thresholds.maxFailures)) {
+        continue;
+      }
+
+      const lastAlertAt = this.lastAuthAlertAtByKey.get(key) ?? 0;
+      if (now.getTime() - lastAlertAt < thresholds.windowMs) {
+        continue; // already alerted for this window; avoid re-alerting on every tick
+      }
+      this.lastAuthAlertAtByKey.set(key, now.getTime());
+
+      this.emit({
+        severity: 'suspicious',
+        source: `db-postgres:${failure.database}`,
+        summary: `Repeated authentication failures for "${failure.username}"${
+          failure.remoteAddress ? ` from ${failure.remoteAddress}` : ''
+        } (${updated.length} in ${thresholds.windowMs}ms)`,
+        rawEvidence: {
+          database: failure.database,
+          username: failure.username,
+          remoteAddress: failure.remoteAddress,
+          reason: failure.reason,
+          failureCount: updated.length,
+          windowMs: thresholds.windowMs,
+        },
+      });
+    }
+  }
+
+  private async checkQueryEvents(): Promise<void> {
+    const rowLevelFlaggingEnabled = this.options.isRowLevelFlaggingEnabled
+      ? this.options.isRowLevelFlaggingEnabled()
+      : isRowLevelFlaggingEnabled();
+    const events = await this.options.dataSource.pollQueryEvents();
+
+    for (const event of events) {
+      this.checkInjectionShapedQuery(event);
+      if (rowLevelFlaggingEnabled) {
+        this.checkSensitiveTableAccess(event);
+      }
+    }
+  }
+
+  private checkInjectionShapedQuery(event: PgQueryEvent): void {
+    const matches = matchInjectionShapedQuery(event.normalizedQuery);
+    if (matches.length === 0) {
+      return;
+    }
+    this.emit({
+      severity: severityForInjectionMatches(matches),
+      source: `db-postgres:${event.database}`,
+      summary: `Injection-shaped query pattern detected on "${event.database}": ${matches.join(', ')}`,
+      rawEvidence: {
+        database: event.database,
+        queryId: event.queryId,
+        matchedPatterns: matches,
+        normalizedQuery: event.normalizedQuery,
+      },
+    });
+  }
+
+  /**
+   * ONLY called when row-level flagging is explicitly enabled. Records that a query touched a
+   * sensitive-looking table/column NAME — never the row's actual contents, which this watcher
+   * never reads in the first place (see `types.ts` for the enforced metadata-only contract).
+   */
+  private checkSensitiveTableAccess(event: PgQueryEvent): void {
+    const touchedIdentifiers = [...(event.tablesTouched ?? []), ...(event.columnsTouched ?? [])];
+    const sensitiveMatches = matchSensitiveIdentifiers(touchedIdentifiers);
+    if (sensitiveMatches.length === 0) {
+      return;
+    }
+    this.emit({
+      severity: 'suspicious',
+      source: `db-postgres:${event.database}`,
+      summary: `Query touched sensitive-looking identifier(s) on "${event.database}": ${sensitiveMatches.join(', ')}`,
+      rawEvidence: {
+        database: event.database,
+        queryId: event.queryId,
+        matchedIdentifiers: sensitiveMatches,
+        // Deliberately NOT included: row values, raw query literals. Fact-of-access only.
+      },
+    });
+  }
+
+  private emit(args: EmitArgs): void {
+    emitWatchdogEvent({
+      id: this.options.idGenerator ? this.options.idGenerator() : randomUUID(),
+      domain: 'db-postgres',
+      detectedAt: this.now().toISOString(),
+      ...args,
+    });
+  }
+}
+
+function authFailureKey(failure: PgAuthFailureEvent): string {
+  return `${failure.database}:${failure.username}@${failure.remoteAddress ?? 'unknown'}`;
+}

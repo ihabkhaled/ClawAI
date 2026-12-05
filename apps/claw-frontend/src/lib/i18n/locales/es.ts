@@ -42,6 +42,7 @@ import { researchGovernanceEs } from './research-governance/es';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
+import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsEs } from './speech-costs/es';
@@ -469,6 +470,7 @@ export const es: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.es.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.es.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.es.navigationLabel,
+    adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.es.navigationLabel,
     adminPaymentGateways: 'Pasarelas de pago',
     adminSmartRouter: 'Enrutador inteligente',
     adminModelCosts: 'Precios de modelos',
@@ -1328,6 +1330,8 @@ export const es: TranslationDictionary = {
         'Este modelo está saturado en su proveedor en este momento. Inténtalo de nuevo en un momento o elige otro modelo.',
       providerOutputLimit:
         'Este modelo no pudo generar una respuesta con la longitud solicitada. Inténtalo de nuevo.',
+      concurrencyLimitExceeded:
+        'Ya tienes demasiadas respuestas de IA en curso al mismo tiempo. Espera a que termine una y vuelve a intentarlo.',
     },
     imageGeneration: 'Generación de imagen',
     generatedImage: 'Imagen generada',
@@ -5132,6 +5136,7 @@ export const es: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.es.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.es.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.es.admin,
+  adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.es.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.es,
   narration: NARRATION_TRANSLATIONS.es,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.es,

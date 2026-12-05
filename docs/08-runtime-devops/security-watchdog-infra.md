@@ -1,0 +1,140 @@
+# Security Watchdog — Docker and Infra Shape
+
+`apps/claw-security-watchdog` is the "police dog" service the 2026-11-27 incident
+(`docs/security/incident-2026-11-27-open-ports-and-signup-farm.md`) led to: an always-on monitor
+of the production host's logs, network, nginx, containers, MCP, databases, certs and known
+vulnerabilities. This page is its infra reference — the Docker shape, the database, the env vars,
+and why it must never be reachable from outside the host. Decision record: [ADR-274](../13-adr/adr-274-security-watchdog-service-exists.md).
+
+> **Status (2026-12-05): code complete, not yet deployed.** The shared skeleton, every per-domain
+> watcher (log, network, nginx, containers, MCP, the three database watchers, cert/vuln), the
+> AI-analysis pipeline, alerting, auto-action, sandboxed reproduction, retention and
+> self-protection (including its `GET /health/heartbeat` endpoint) are all built and unit-tested.
+> The actual Docker Compose / nginx / TLS / health-service wiring below is **not yet landed** — the
+> service's own `Dockerfile` exists and builds, but nothing in `docker/docker-compose.*.yml` names
+> it yet. This page describes the shape that wiring must follow when it lands, not a claim that it
+> already has.
+
+## Why this service is different from every other `apps/claw-*-service`
+
+1. **It has no DI container.** `src/main.ts` is a plain `fs.readdir`-and-`import()` loop over
+   `src/watchers/<domain>/`, not NestJS. See the workspace `CLAUDE.md`.
+2. **It must never be internet-exposed, at any layer.** A watcher that reads production logs,
+   network traffic and database activity is the single highest-value target on the host if it
+   answers a request from outside it. See
+   [nginx-reference.md, "Never-exposed services"](nginx-reference.md#never-exposed-services-security-watchdog)
+   — there is no `/api/v1/security-watchdog/*` route anywhere, on purpose, forever. One carve-out
+   the infra wiring must still resolve: the self-protection design (`src/self-protection/types.ts`)
+   calls for a free _external_ uptime checker polling `GET /health/heartbeat`, but that endpoint is
+   mounted on the same combined HTTP server and port as the ADMIN-only alerting and admin-settings
+   routes (`src/http/server.ts`) — publishing the whole port to satisfy the heartbeat checker would
+   also expose those admin routes. Resolve at the nginx layer (a route for that one path only,
+   never the whole port) rather than by publishing the port.
+3. **Its data never mixes with another service's.** Own MongoDB container, own generated
+   password, own volume, same isolation rule every other service's database already follows
+   (`context/database-ownership-map.md`).
+
+## Container shape (`apps/claw-security-watchdog/Dockerfile`)
+
+- Base: `node:26-bookworm-slim` (Debian, not Alpine — same CVE-floor check every other service's
+  Dockerfile runs; glibc for the TypeScript 7 compiler toolchain at build time).
+- No `@claw/shared-*` package dependency: only its own `package.json` is copied into the
+  `manifests` build stage, unlike the NestJS services which copy every shared package they use.
+- Production dependencies only in the runner stage (`npm ci --omit=dev`); `npm`, `npx` and the
+  `npm` package itself are removed from the final image (ADR-246, image-scan compliance).
+- Runs as a non-root user (`watchdog`, uid/gid 1001), same pattern as every other service.
+- `CMD ["node", "dist/main.js"]` — no `EXPOSE` of a host-reachable port in the Dockerfile itself.
+
+## Its own MongoDB
+
+| Property            | Value                                                                                                                                                                                                                                                                                                           |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Container (planned) | `claw-mongo-security-watchdog` — a dedicated Mongo deployment, never the shared `mongo:7` container audit/client-logs/server-logs already use                                                                                                                                                                   |
+| Database name       | `claw_security_watchdog` (`WATCHDOG_MONGO_DB`, defaults to this)                                                                                                                                                                                                                                                |
+| Collections         | `watchdog_events`, `watchdog_findings`, `watchdog_actions` (see `src/shared/mongo-client.ts` for the exact getters); `watchdog_log_chain` is self-protection's own tamper-evident chain (separate collection, no retention policy yet)                                                                          |
+| Driver              | plain `mongodb` (the native driver), not Mongoose — a deliberate, smaller-surface choice since this service has no complex document relationships to model                                                                                                                                                      |
+| Network             | internal docker network only, never a published host port, same binding discipline as every other datastore after the 2026-11-27 incident (`project_security_incident_2026_11_27` lesson: Docker publishes on `0.0.0.0` and bypasses host firewalls unless the compose binding is explicit)                     |
+| Password            | generated once by the installer into `WATCHDOG_MONGO_PASSWORD`, baked into `WATCHDOG_MONGO_URI`; never rotated by hand-editing `.env` (an in-place rotation would orphan nothing stored, since Mongo has no encrypted-at-rest column here, but any client still holding the old URI would fail until restarted) |
+
+## Environment variables
+
+| Variable                         | Required          | Purpose                                                                                                                                                                                                                                      |
+| -------------------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WATCHDOG_MONGO_URI`             | Yes               | Full connection string to this service's own Mongo, including its password. Read lazily: the process boots even if Mongo is briefly unreachable, and a failed connect attempt is never cached (`getMongoClient()` retries on the next call). |
+| `WATCHDOG_MONGO_PASSWORD`        | Yes (infra)       | The password baked into `WATCHDOG_MONGO_URI`, generated once by the installer.                                                                                                                                                               |
+| `WATCHDOG_MONGO_DB`              | No                | Overrides the database name. Default `claw_security_watchdog`.                                                                                                                                                                               |
+| `WATCHDOG_AUTO_ACTION_ENABLED`   | No                | Must be the literal string `true` to allow any watcher to take a real remediation step. Default `false`. See ADR-274.                                                                                                                        |
+| `WATCHDOG_LOG_LEVEL`             | No                | `pino` log level. Default `info`.                                                                                                                                                                                                            |
+| `WATCHDOG_RETENTION_DAYS`        | No                | How old (in days) a `watchdog_events` / `watchdog_findings` / `watchdog_actions` record must be before the retention job archives and deletes it. Default `90` (owner brief: "logs kept 90 days").                                           |
+| `WATCHDOG_RETENTION_BATCH_SIZE`  | No                | Max records archived and deleted per batch per pass. Default `500`.                                                                                                                                                                          |
+| `WATCHDOG_RETENTION_INTERVAL_MS` | No                | How often the retention job runs a full pass. Default `86400000` (24 hours).                                                                                                                                                                 |
+| `WATCHDOG_OFFSITE_ARCHIVE_PATH`  | Yes in production | Base path/bucket the offsite archiver writes under. **The shipped default (a local directory) is a dev/test stopgap, not an offsite copy** — see "Pointing the offsite archiver at real storage in production" below.                        |
+
+No port is published to the host or the public network: this service's own Mongo, and its one
+combined HTTP server (`src/http/server.ts`, `WATCHDOG_ALERTING_HTTP_PORT`, default `4100` — the
+self-protection heartbeat, the alerting admin routes and the admin-settings admin routes, all
+mounted on the same socket), bind only on the internal docker network, enforced at the nginx layer
+by having no route at all rather than a closed one. See "Why this service is different", item 2
+above, for the one open question that wiring must still resolve before the heartbeat's external
+uptime checker can reach it.
+
+## Retention and the offsite archive (`src/retention/`)
+
+Every record in the three collections is archived before it is ever deleted — never the other way
+around. `runRetentionJob` (`src/retention/retention-job.ts`) pages through records older than
+`WATCHDOG_RETENTION_DAYS`, hands each page to an injected `OffsiteArchiver`, and only calls
+`deleteByIds` once that exact page's archive write is confirmed. An archiver that throws, or that
+confirms fewer records than were handed to it, aborts that collection's pass for the run — nothing
+in the failed batch is deleted, and the same records are picked up again on the next scheduled
+pass. Unit tests for this (`src/retention/__tests__/retention-job.test.ts`) prove it with fakes: an
+archiver wired to always fail results in zero deletes, every time, across every collection.
+
+### The default archiver is a local-filesystem stopgap, not an offsite copy
+
+`LocalFilesystemOffsiteArchiver` (`src/retention/offsite-archiver.ts`) writes a gzip-compressed,
+create-only JSONL batch file per collection under `WATCHDOG_OFFSITE_ARCHIVE_PATH`, with a sha256
+checksum of the batch recorded in the returned `ArchiveResult`. This satisfies the
+`OffsiteArchiver` contract (confirm-or-reject, no partial success) and is safe to run as-is in
+dev/test or immediately after a fresh install, but **it is not offsite**: if the host's disk is
+lost, both the live Mongo data and this archive are lost together.
+
+### Pointing the offsite archiver at real storage in production
+
+Two ways to close that gap, from least to most work:
+
+1. **Point `WATCHDOG_OFFSITE_ARCHIVE_PATH` at a path that is itself synced off this host** — a
+   mounted object-storage bucket (e.g. an `s3fs`/`rclone mount` target), an NFS/SMB mount to
+   another host, or a directory an existing backup job (`rsync`, `restic`, …) already picks up on
+   its own schedule. No code change: the default archiver just writes into whatever directory this
+   variable names.
+2. **Implement a real `OffsiteArchiver`** (one method, `archiveBatch(collection, records):
+Promise<ArchiveResult>`) that uploads directly to S3, GCS, Backblaze B2, or any other target,
+   and wire it into `startRetentionScheduler`'s `overrides.archiver` (see
+   `src/retention/retention-scheduler.ts` and the barrel export in `src/retention/index.ts`). This
+   is the path to take once a specific provider is chosen — deliberately not chosen by this service
+   itself, so a later change of provider is a new small class, not a rewrite of the retention job.
+
+Either way, the one invariant that must hold is the one the unit tests already check: a batch is
+deleted from Mongo if and only if its archive write was confirmed first.
+
+## Compose, nginx, TLS, health-service: not yet wired
+
+Per the Dockerfile's own comment, the compose wiring ("a follow-up infra agent adds") — the
+`docker-compose.{dev,prod}.databases.yml` Mongo container, the `docker-compose.{dev,prod}.services.yml`
+application entry, TLS host registration, and `claw-health-service`'s aggregated `/health`
+registration — has not landed. When it does, it must follow the monorepo's standard new-service
+checklist (`skills/add-a-new-service.md`) with one deliberate exception at every step that would
+otherwise add an nginx route or a public bind: this service gets none. See
+[nginx-reference.md](nginx-reference.md#never-exposed-services-security-watchdog)
+for the explicit statement of that exception.
+
+## See also
+
+- [ADR-274](../13-adr/adr-274-security-watchdog-service-exists.md) — why this service exists, auto-action off by default, the
+  retention/offsite decision.
+- [`apps/claw-security-watchdog/README.md`](../../apps/claw-security-watchdog/README.md) — how to
+  run it locally, the full env var table, "Adding a new watcher".
+- [`docs/11-runbooks/runbook-security-watchdog-setup.md`](../11-runbooks/runbook-security-watchdog-setup.md) —
+  standing this service up fresh, including the external heartbeat watcher.
+- [`docs/security/incident-2026-11-27-open-ports-and-signup-farm.md`](../security/incident-2026-11-27-open-ports-and-signup-farm.md) —
+  the incident this service exists to prevent a repeat of.

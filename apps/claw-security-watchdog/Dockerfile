@@ -1,0 +1,57 @@
+FROM node:26-bookworm-slim AS base
+RUN node -e "const[a,b,c]=process.versions.node.split('.').map(Number),f={22:[23,4],24:[22,1],26:[12,1]}[a];if(!(a>26||f&&(b>f[0]||b===f[0]&&c>=f[1]))){console.error('Node '+process.version+' is below the CVE-2026-111497 floor');process.exit(1)}"
+# Debian base (not Alpine) — the TypeScript 7 npm compiler ships glibc-linked binaries with no
+# musl variant, so every stage that compiles TypeScript (and the runner, for native-module ABI
+# compatibility) must be glibc.
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /app/apps/claw-security-watchdog
+
+# Every dependency comes from the committed lockfile (`npm ci`). This service depends on no
+# `@claw/shared-*` package, so unlike the NestJS services only its own manifest is copied here.
+FROM base AS manifests
+WORKDIR /app
+COPY package.json package-lock.json .npmrc ./
+COPY apps/claw-security-watchdog/package.json apps/claw-security-watchdog/
+
+FROM manifests AS deps
+RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
+  npm ci --ignore-scripts --no-audit --no-fund --include-workspace-root \
+    --workspace=claw-security-watchdog
+
+FROM manifests AS prod-deps
+RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
+  npm ci --omit=dev --ignore-scripts --no-audit --no-fund --include-workspace-root \
+    --workspace=claw-security-watchdog
+# Holds anything npm could not hoist to the root; usually empty.
+RUN mkdir -p apps/claw-security-watchdog/node_modules
+
+FROM base AS builder
+COPY --from=deps /app /app
+COPY tools/typescript/ /app/tools/typescript/
+COPY apps/claw-security-watchdog/ .
+RUN npm run build
+
+FROM node:26-bookworm-slim AS runner
+RUN node -e "const[a,b,c]=process.versions.node.split('.').map(Number),f={22:[23,4],24:[22,1],26:[12,1]}[a];if(!(a>26||f&&(b>f[0]||b===f[0]&&c>=f[1]))){console.error('Node '+process.version+' is below the CVE-2026-111497 floor');process.exit(1)}"
+# The server runs `node` only. npm carries its own libraries, which fail the image scan (ADR-246).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+  && apt-get install -y --no-install-recommends openssl ca-certificates \
+  && rm -rf /var/lib/apt/lists/* \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+ENV NODE_ENV=production
+WORKDIR /app
+RUN addgroup --system --gid 1001 watchdog
+RUN adduser --system --uid 1001 watchdog
+COPY --from=builder /app/apps/claw-security-watchdog/dist ./dist
+COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=prod-deps /app/apps/claw-security-watchdog/node_modules ./dist/node_modules
+COPY --from=builder /app/apps/claw-security-watchdog/package.json ./package.json
+USER watchdog
+
+# This container talks to its OWN MongoDB only — a dedicated `mongo-security-watchdog` service on
+# the internal docker network, with its own password in WATCHDOG_MONGO_PASSWORD (baked into
+# WATCHDOG_MONGO_URI; see README.md). Neither this container nor its Mongo is ever bound to a
+# public port: no `EXPOSE` of a host-reachable port here, and the compose wiring a follow-up infra
+# agent adds must bind both to 127.0.0.1 / the internal network only, never 0.0.0.0.
+CMD ["node", "dist/main.js"]

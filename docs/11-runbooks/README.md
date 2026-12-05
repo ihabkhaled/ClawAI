@@ -60,6 +60,7 @@
 - [runbook-service-crash.md](runbook-service-crash.md)
 - [runbook-plugin-admin.md](runbook-plugin-admin.md) — curate the plugin catalog, approve or reject users' servers, rules, audit
 - [add-a-service-to-production.md](add-a-service-to-production.md) — a release adds a service with a database or secret
+- [runbook-security-watchdog-setup.md](runbook-security-watchdog-setup.md) — stand up `claw-security-watchdog` fresh: Mongo credentials, env vars, the offsite archive, the external heartbeat watcher
 - [runbook-clamav-unreachable.md](runbook-clamav-unreachable.md)
 - [runbook-upload-scan-proof.md](runbook-upload-scan-proof.md) — the dynamic proof (EICAR through every upload entry point, then scanner down) before an upload change is called done
 - [runbook-scraper-sidecar-down.md](runbook-scraper-sidecar-down.md)

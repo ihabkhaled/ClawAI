@@ -20,7 +20,7 @@ ComfyUI, Stable Diffusion), with memory, context packs, workspace connectors,
 and a desktop agent — all behind one authenticated gateway.
 
 It is an **npm-workspace monorepo**: **<!-- count:services -->22<!-- /count --> NestJS microservices + 1 Next.js
-frontend + <!-- count:sharedPackages -->6<!-- /count --> shared packages** = <!-- count:workspaces -->29<!-- /count --> workspaces (each with a `package.json` under
+frontend + <!-- count:sharedPackages -->6<!-- /count --> shared packages** = <!-- count:workspaces -->30<!-- /count --> workspaces (each with a `package.json` under
 `apps/`/`packages/`; the frontend counts as an app). See
 [workspace-map.md](workspace-map.md).
 
@@ -97,6 +97,19 @@ out by the inventory audit (`portCoverageGaps`) and detailed in
 
 Most PostgreSQL services use **Prisma 7.8**; the three Mongo services (audit,
 client-logs, server-logs) use **Mongoose**. `health` has no database.
+
+**`security-watchdog` (port 4100 default, no port published) breaks this pattern on purpose.** It
+has its own MongoDB (`claw_security_watchdog`, plain `mongodb` driver, no Mongoose) but is never
+reachable through nginx and never bound to a public port — it watches the rest of the host, so it
+must not be one more thing the host exposes. It also has no DI container: `src/main.ts` globs
+`src/watchers/<domain>/` directories and starts each one's `start()`, instead of the
+Controller → Service → Repository layering below. All eight watcher domains (log, network, nginx,
+containers, MCP, the three database watchers, cert/vuln), the AI-analysis pipeline, alerting,
+auto-action, sandboxed reproduction and self-protection (including its `GET /health/heartbeat`
+endpoint) are built and unit-tested; only the Docker Compose / nginx / TLS / health-service
+production wiring has not landed. See
+[ADR-274](../docs/13-adr/adr-274-security-watchdog-service-exists.md) and
+[service-catalog.md](service-catalog.md#claw-security-watchdog--4100-default--mongodb-own).
 
 ## Request flow (frontend → service)
 

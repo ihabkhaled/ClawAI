@@ -42,6 +42,7 @@ import { researchGovernanceRu } from './research-governance/ru';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
+import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsRu } from './speech-costs/ru';
@@ -468,6 +469,7 @@ export const ru: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.ru.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.ru.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.ru.navigationLabel,
+    adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.ru.navigationLabel,
     adminPaymentGateways: 'Платёжные шлюзы',
     adminSmartRouter: 'Умный маршрутизатор',
     adminModelCosts: 'Цены моделей',
@@ -1314,6 +1316,8 @@ export const ru: TranslationDictionary = {
         'Эта модель сейчас перегружена у провайдера. Повторите попытку чуть позже или выберите другую модель.',
       providerOutputLimit:
         'Этой модели не удалось сформировать ответ запрошенной длины. Повторите попытку.',
+      concurrencyLimitExceeded:
+        'У вас уже слишком много ответов ИИ выполняется одновременно. Подождите завершения одного из них и повторите попытку.',
     },
     imageGeneration: 'Генерация изображений',
     generatedImage: 'Сгенерированное изображение',
@@ -5103,6 +5107,7 @@ export const ru: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.ru.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.ru.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.ru.admin,
+  adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.ru.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.ru,
   narration: NARRATION_TRANSLATIONS.ru,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.ru,

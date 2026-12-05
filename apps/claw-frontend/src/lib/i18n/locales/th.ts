@@ -42,6 +42,7 @@ import { researchGovernanceTh } from './research-governance/th';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
+import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsTh } from './speech-costs/th';
@@ -444,6 +445,7 @@ export const th: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.th.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.th.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.th.navigationLabel,
+    adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.th.navigationLabel,
     adminPaymentGateways: 'เกตเวย์การชำระเงิน',
     adminSmartRouter: 'สมาร์ทเราเตอร์',
     adminModelCosts: 'ราคาโมเดล',
@@ -1214,6 +1216,8 @@ export const th: TranslationDictionary = {
       modelNotAllowedForPlan: 'แพ็กเกจของคุณไม่มีโมเดลที่ตอบข้อความนี้ได้ เลือกโมเดลอื่นหรืออัปเกรดแพ็กเกจของคุณ',
       providerRateLimited: 'โมเดลนี้กำลังมีผู้ใช้งานหนาแน่นที่ผู้ให้บริการ โปรดลองอีกครั้งในอีกสักครู่หรือเลือกโมเดลอื่น',
       providerOutputLimit: 'โมเดลนี้ไม่สามารถสร้างคำตอบตามความยาวที่ขอได้ โปรดลองอีกครั้ง',
+      concurrencyLimitExceeded:
+        'คุณมีคำตอบ AI ที่กำลังทำงานพร้อมกันมากเกินไปแล้ว โปรดรอให้คำตอบหนึ่งเสร็จสิ้นก่อนแล้วลองใหม่',
     },
     imageGeneration: 'การสร้างภาพ',
     generatedImage: 'รูปภาพที่สร้างขึ้น',
@@ -4864,6 +4868,7 @@ export const th: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.th.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.th.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.th.admin,
+  adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.th.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.th,
   narration: NARRATION_TRANSLATIONS.th,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.th,

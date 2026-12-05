@@ -1,0 +1,163 @@
+import { randomUUID } from 'node:crypto';
+import { emitWatchdogEvent, type WatchdogEvent } from '../../shared/event-bus';
+import { loadLogWatcherConfig, type LogWatcherConfig } from './config';
+import { parseAppLogLine } from './parsers/app-log.parser';
+import { parseNginxAccessLine } from './parsers/nginx-access-log.parser';
+import { parseNginxErrorLine } from './parsers/nginx-error-log.parser';
+import { parseOsAuthLine } from './parsers/auth-log.parser';
+import { detectAttackSignatures } from './detectors/attack-signature.detector';
+import { detectUnexpectedAdminAccess } from './detectors/admin-route-access.detector';
+import { AuthFailureBurstDetector } from './detectors/auth-failure-burst.detector';
+import { ErrorRateSpikeDetector } from './detectors/error-rate-spike.detector';
+import { LogTamperDetector } from './detectors/log-tamper.detector';
+import type { DetectorFinding, LogLineSource, ParsedLogLine, RawLogLine } from './types';
+
+export type EmitFn = (event: WatchdogEvent) => void;
+
+/**
+ * Pure line-processing engine for the log watcher: parses a raw line
+ * according to its source, runs it through the relevant detectors, and
+ * publishes a `WatchdogEvent` per real finding. Has no file-system
+ * dependency of its own (see `tail-file.ts`/`index.ts` for that), so it can
+ * be unit-tested by feeding it synthetic `RawLogLine`s directly.
+ */
+export class LogWatcherEngine {
+  private readonly authBurst: AuthFailureBurstDetector;
+  private readonly errorSpike: ErrorRateSpikeDetector;
+  private readonly tamper: LogTamperDetector;
+
+  constructor(
+    private readonly config: LogWatcherConfig = loadLogWatcherConfig(),
+    private readonly emit: EmitFn = emitWatchdogEvent,
+  ) {
+    this.authBurst = new AuthFailureBurstDetector(config);
+    this.errorSpike = new ErrorRateSpikeDetector(config);
+    this.tamper = new LogTamperDetector(config);
+  }
+
+  /** Call once per line read off disk, in file order. */
+  processLine(raw: RawLogLine): void {
+    const parsed = this.parse(raw.source, raw.line);
+    if (!parsed) return;
+
+    const timeMs = parsed.time ? parsed.time.getTime() : null;
+    const tamperFinding = this.tamper.observeLine(raw.filePath, raw.seq, timeMs);
+    if (tamperFinding) this.publish(tamperFinding, raw.filePath);
+
+    switch (parsed.kind) {
+      case 'nginx-access':
+        this.processAccessLine(parsed, raw.filePath);
+        break;
+      case 'os-auth':
+        this.processAuthLine(parsed, raw.filePath);
+        break;
+      case 'app':
+        if (parsed.level === 'error' || parsed.level === 'fatal') {
+          const atMs = parsed.time?.getTime() ?? Date.now();
+          const finding = this.errorSpike.observeError(raw.filePath, atMs);
+          if (finding) this.publish(finding, raw.filePath);
+        }
+        break;
+      case 'nginx-error':
+        if (
+          parsed.level === 'crit' ||
+          parsed.level === 'error' ||
+          parsed.level === 'emerg' ||
+          parsed.level === 'alert'
+        ) {
+          const atMs = parsed.time?.getTime() ?? Date.now();
+          const finding = this.errorSpike.observeError(raw.filePath, atMs);
+          if (finding) this.publish(finding, raw.filePath);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** Call whenever a watched file is found to have shrunk since the previous read. */
+  notifyTruncation(filePath: string, _previousSize: number, newSize: number): void {
+    const finding = this.tamper.observeFileSize(filePath, newSize);
+    if (finding) this.publish(finding, filePath);
+  }
+
+  private parse(source: LogLineSource, line: string): ParsedLogLine | null {
+    switch (source) {
+      case 'nginx-access':
+        return parseNginxAccessLine(line);
+      case 'nginx-error':
+        return parseNginxErrorLine(line);
+      case 'os-auth':
+        return parseOsAuthLine(line);
+      case 'app':
+        return parseAppLogLine(line);
+      default:
+        return null;
+    }
+  }
+
+  private processAccessLine(
+    parsed: Extract<ParsedLogLine, { kind: 'nginx-access' }>,
+    filePath: string,
+  ): void {
+    const findings: DetectorFinding[] = [];
+
+    const attack = detectAttackSignatures(parsed);
+    if (attack) findings.push(attack);
+
+    const admin = detectUnexpectedAdminAccess(parsed, this.config);
+    if (admin) findings.push(admin);
+
+    if (findings.length === 0) return;
+
+    if (findings.length > 1) {
+      this.publish(
+        {
+          severity: 'confirmed-threat',
+          kind: findings.map((f) => f.kind).join('+'),
+          source: parsed.remoteAddr,
+          summary: `Multiple independent signals on one request ("${parsed.method} ${parsed.path}"): ${findings
+            .map((f) => f.kind)
+            .join(', ')}`,
+          evidence: { line: parsed.raw, findings },
+        },
+        filePath,
+      );
+      return;
+    }
+
+    const [onlyFinding] = findings;
+    if (!onlyFinding) return;
+    this.publish(onlyFinding, filePath);
+  }
+
+  private processAuthLine(
+    parsed: Extract<ParsedLogLine, { kind: 'os-auth' }>,
+    filePath: string,
+  ): void {
+    if (!parsed.time) return;
+    const atMs = parsed.time.getTime();
+    const sourceKey = parsed.sourceIp ?? parsed.user ?? parsed.host;
+
+    if (parsed.event === 'auth-failure') {
+      const finding = this.authBurst.observeAuthFailure(sourceKey, atMs);
+      if (finding) this.publish(finding, filePath);
+    } else if (parsed.event === 'auth-success') {
+      const finding = this.authBurst.observeAuthSuccess(sourceKey, atMs);
+      if (finding) this.publish(finding, filePath);
+    }
+  }
+
+  private publish(finding: DetectorFinding, filePath: string): void {
+    const event: WatchdogEvent = {
+      id: randomUUID(),
+      domain: 'log',
+      severity: finding.severity,
+      source: finding.source,
+      detectedAt: new Date().toISOString(),
+      summary: finding.summary,
+      rawEvidence: { filePath, kind: finding.kind, evidence: finding.evidence },
+    };
+    this.emit(event);
+  }
+}

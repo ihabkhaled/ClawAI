@@ -1,3 +1,12 @@
+## Security Watchdog admin permission (2026-12-05)
+
+`Permission.ADMIN_SECURITY_WATCHDOG_MANAGE` (`src/enums/permission.enum.ts`) gates
+`apps/claw-security-watchdog`'s own admin-settings write endpoints (model-role config, auto-action
+confirmation). An `ADMIN`-role token is let through before any entitlements lookup, same as every
+other `PermissionGuard` — this permission only matters for a non-admin role explicitly granted it.
+The read-only frontend dashboard (`apps/claw-frontend/src/app/(portal)/admin/security/watchdog/`) is
+gated on the separate, broader `Permission.ADMIN_SYSTEM_VIEW` instead (see that app's `CLAUDE.md`).
+
 ## Highlight Studio contracts (2026-11-29)
 
 The shared half of Highlight Studio (live-service `highlights` module, routes `/api/v1/highlights`).

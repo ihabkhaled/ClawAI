@@ -57,6 +57,7 @@ import {
   Rocket,
   Code2,
   Zap,
+  Siren,
 } from 'lucide-react';
 
 import { OptionalService } from '@/enums/optional-service.enum';
@@ -325,6 +326,11 @@ export const SIDEBAR_NAV_ITEMS: SidebarItem[] = [
         labelKey: 'nav.adminSecurityAbuse',
         href: ROUTES.ADMIN_SECURITY_ABUSE,
         icon: ShieldAlert,
+      },
+      {
+        labelKey: 'nav.adminSecurityWatchdog',
+        href: ROUTES.ADMIN_SECURITY_WATCHDOG,
+        icon: Siren,
       },
       {
         labelKey: 'nav.adminSmartRouter',

@@ -461,6 +461,18 @@ export const queryKeys = {
     list: (filter: Record<string, unknown>) =>
       [...queryKeys.webhookDeliveries.all, 'list', filter] as const,
   },
+  watchdogAlerts: {
+    all: ['watchdogAlerts'] as const,
+    list: () => [...queryKeys.watchdogAlerts.all, 'list'] as const,
+  },
+  watchdogHeartbeats: {
+    all: ['watchdogHeartbeats'] as const,
+    list: () => [...queryKeys.watchdogHeartbeats.all, 'list'] as const,
+  },
+  watchdogActions: {
+    all: ['watchdogActions'] as const,
+    list: () => [...queryKeys.watchdogActions.all, 'list'] as const,
+  },
   routerModels: {
     all: ['routerModels'] as const,
     list: (filter: Record<string, unknown>) =>

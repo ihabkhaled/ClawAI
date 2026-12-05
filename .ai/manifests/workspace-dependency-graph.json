@@ -453,6 +453,18 @@
       "to": "@claw/shared-utilities"
     },
     {
+      "from": "claw-security-watchdog",
+      "to": "@claw/shared-constants"
+    },
+    {
+      "from": "claw-security-watchdog",
+      "to": "@claw/shared-types"
+    },
+    {
+      "from": "claw-security-watchdog",
+      "to": "@claw/shared-utilities"
+    },
+    {
       "from": "claw-server-logs-service",
       "to": "@claw/shared-auth"
     },

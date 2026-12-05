@@ -42,6 +42,7 @@ import { researchGovernanceFr } from './research-governance/fr';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
+import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsFr } from './speech-costs/fr';
@@ -468,6 +469,7 @@ export const fr: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.fr.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.fr.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.fr.navigationLabel,
+    adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.fr.navigationLabel,
     adminPaymentGateways: 'Passerelles de paiement',
     adminSmartRouter: 'Routeur intelligent',
     adminModelCosts: 'Prix des modèles',
@@ -1336,6 +1338,8 @@ export const fr: TranslationDictionary = {
         'Ce modèle est actuellement saturé chez son fournisseur. Réessayez dans un instant ou choisissez un autre modèle.',
       providerOutputLimit:
         'Ce modèle n’a pas pu produire une réponse de la longueur demandée. Veuillez réessayer.',
+      concurrencyLimitExceeded:
+        'Vous avez déjà trop de réponses IA en cours en même temps. Attendez qu’une réponse se termine, puis réessayez.',
     },
     imageGeneration: "Génération d'image",
     generatedImage: 'Image générée',
@@ -5159,6 +5163,7 @@ export const fr: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.fr.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.fr.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.fr.admin,
+  adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.fr.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.fr,
   narration: NARRATION_TRANSLATIONS.fr,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.fr,

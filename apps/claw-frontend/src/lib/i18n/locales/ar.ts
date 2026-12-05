@@ -42,6 +42,7 @@ import { researchGovernanceAr } from './research-governance/ar';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
+import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsAr } from './speech-costs/ar';
@@ -456,6 +457,7 @@ export const ar: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.ar.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.ar.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.ar.navigationLabel,
+    adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.ar.navigationLabel,
     adminPaymentGateways: 'بوابات الدفع',
     adminSmartRouter: 'الموجّه الذكي',
     adminModelCosts: 'أسعار النماذج',
@@ -1249,6 +1251,8 @@ export const ar: TranslationDictionary = {
         'هذا النموذج مشغول لدى مزوّده حاليًا. حاول مرة أخرى بعد قليل أو اختر نموذجًا آخر.',
       providerOutputLimit:
         'تعذّر على هذا النموذج إنتاج إجابة بالطول المطلوب. يُرجى المحاولة مرة أخرى.',
+      concurrencyLimitExceeded:
+        'لديك عدد كبير جدًا من ردود الذكاء الاصطناعي قيد التنفيذ حاليًا. انتظر حتى ينتهي أحدها، ثم حاول مرة أخرى.',
     },
     imageGeneration: 'توليد الصور',
     generatedImage: 'الصورة المُولَّدة',
@@ -4939,6 +4943,7 @@ export const ar: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.ar.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.ar.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.ar.admin,
+  adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.ar.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.ar,
   narration: NARRATION_TRANSLATIONS.ar,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.ar,

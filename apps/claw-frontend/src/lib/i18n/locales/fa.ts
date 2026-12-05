@@ -42,6 +42,7 @@ import { researchGovernanceFa } from './research-governance/fa';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
+import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsFa } from './speech-costs/fa';
@@ -465,6 +466,7 @@ export const fa: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.fa.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.fa.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.fa.navigationLabel,
+    adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.fa.navigationLabel,
     adminPaymentGateways: 'درگاه‌های پرداخت',
     adminSmartRouter: 'مسیریاب هوشمند',
     adminModelCosts: 'قیمت مدل‌ها',
@@ -1290,6 +1292,8 @@ export const fa: TranslationDictionary = {
         'این مدل در حال حاضر نزد ارائه‌دهنده‌اش شلوغ است. کمی بعد دوباره تلاش کنید یا مدل دیگری انتخاب کنید.',
       providerOutputLimit:
         'این مدل نتوانست پاسخی با طول درخواستی تولید کند. لطفاً دوباره تلاش کنید.',
+      concurrencyLimitExceeded:
+        'شما در حال حاضر تعداد زیادی پاسخ هوش مصنوعی به‌طور هم‌زمان در حال اجرا دارید. صبر کنید تا یکی به پایان برسد، سپس دوباره تلاش کنید.',
     },
     imageGeneration: 'تولید تصویر',
     generatedImage: 'تصویر تولید شده',
@@ -5048,6 +5052,7 @@ export const fa: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.fa.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.fa.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.fa.admin,
+  adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.fa.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.fa,
   narration: NARRATION_TRANSLATIONS.fa,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.fa,

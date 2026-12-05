@@ -1,0 +1,66 @@
+/** `adminWatchdog.*`: the admin "Security watchdog" page (`/admin/security/watchdog`). */
+export type AdminWatchdogTranslation = {
+  title: string;
+  description: string;
+  sections: {
+    heartbeats: string;
+    alerts: string;
+    actions: string;
+  };
+  heartbeats: {
+    description: string;
+    loadFailed: string;
+    never: string;
+    status: {
+      GREEN: string;
+      STALE: string;
+      DEAD: string;
+      UNKNOWN: string;
+    };
+    domains: {
+      LOG: string;
+      NETWORK: string;
+      NGINX: string;
+      CONTAINER: string;
+      MCP: string;
+      DB_POSTGRES: string;
+      DB_REDIS: string;
+      DB_MONGO: string;
+      CERT: string;
+      VULN: string;
+    };
+  };
+  alerts: {
+    loading: string;
+    loadFailed: string;
+    empty: string;
+    emptyDescription: string;
+    severity: {
+      LOW: string;
+      MEDIUM: string;
+      HIGH: string;
+      CRITICAL: string;
+    };
+    acknowledge: string;
+    acknowledging: string;
+    acknowledged: string;
+    ackFailed: string;
+  };
+  actions: {
+    loading: string;
+    loadFailed: string;
+    empty: string;
+    emptyDescription: string;
+    dryRun: string;
+    outcome: {
+      SIMULATED: string;
+      SUCCEEDED: string;
+      FAILED: string;
+    };
+  };
+};
+
+export type SecurityWatchdogLocaleTranslation = {
+  navigationLabel: string;
+  admin: AdminWatchdogTranslation;
+};

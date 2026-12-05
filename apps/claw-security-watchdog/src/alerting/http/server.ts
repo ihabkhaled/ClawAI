@@ -1,0 +1,95 @@
+// The one place this module imports `node:http` directly (rules/13). This service has no
+// NestJS/Express layer (CLAUDE.md: "do not introduce @nestjs/* here"), so the alerting module
+// brings its own minimal HTTP surface for the two admin routes the task calls for — binding only
+// on the internal docker network, never a published port (README.md).
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { logger } from '../../shared/logger';
+import { WatchdogAlertStore } from '../mongo/watchdog-alert-store';
+import type { WatchdogAlertStorePort } from '../types/ports.types';
+import { handleAckAlert, handleListAlerts, type RouteResult } from './admin-watchdog-alerts.routes';
+import { HttpError } from './http-error';
+import { matchWatchdogAlertsRoute } from './match-route.utility';
+
+function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function sendJson(response: ServerResponse, statusCode: number, body: unknown): void {
+  const payload = JSON.stringify(body);
+  response.writeHead(statusCode, { 'content-type': 'application/json; charset=utf-8' });
+  response.end(payload);
+}
+
+async function routeRequest(
+  request: IncomingMessage,
+  store: WatchdogAlertStorePort,
+): Promise<RouteResult | null> {
+  const method = request.method ?? 'GET';
+  const url = new URL(request.url ?? '/', 'http://watchdog-alerting.internal');
+  const matched = matchWatchdogAlertsRoute(method, url.pathname);
+  if (matched === null) {
+    return null;
+  }
+  const authorizationHeader = request.headers.authorization;
+  if (matched.kind === 'list') {
+    return handleListAlerts(authorizationHeader, url.searchParams.get('limit'), store);
+  }
+  return handleAckAlert(authorizationHeader, matched.id, store);
+}
+
+/**
+ * Mountable dispatcher for the alerting admin HTTP surface: `GET /api/admin/watchdog/alerts` and
+ * `POST /api/admin/watchdog/alerts/:id/ack`. Same contract as the admin-settings module's
+ * `handleWatchdogAdminSettingsRequest` — returns `true` when it handled the request (and has
+ * already written the response), `false` when the path/method matched nothing here, so a
+ * combined dispatcher (`src/http/server.ts`) can fall through to its own routes. This is what
+ * lets this service's single HTTP entrypoint mount these routes without this module binding a
+ * second listener on the same port.
+ */
+export async function handleWatchdogAlertingRequest(
+  request: IncomingMessage,
+  response: ServerResponse,
+  store: WatchdogAlertStorePort = new WatchdogAlertStore(),
+): Promise<boolean> {
+  try {
+    const result = await routeRequest(request, store);
+    if (result === null) {
+      return false;
+    }
+    sendJson(response, result.statusCode, result.body);
+  } catch (error) {
+    if (error instanceof HttpError) {
+      sendJson(response, error.statusCode, { message: error.message, errorCode: error.errorCode });
+      return true;
+    }
+    logger.error({ error: describeError(error) }, 'watchdog alerting HTTP: unhandled error');
+    sendJson(response, 500, { message: 'Internal server error', errorCode: 'INTERNAL_ERROR' });
+  }
+  return true;
+}
+
+/**
+ * Starts the alerting admin HTTP surface as its own standalone `node:http` server — used by this
+ * module's own tests/standalone use. The service's real boot path mounts
+ * `handleWatchdogAlertingRequest` into the one combined HTTP server instead (`src/http/server.ts`),
+ * so the port is bound exactly once; see `alerting/index.ts#start`'s `startHttpServer` option.
+ * Listens on `host` (default every interface inside the container — see README.md, no port is
+ * ever published to the host or public network) and `port` (see `config.ts#getAlertingHttpPort`).
+ */
+export function startWatchdogAlertingServer(
+  port: number,
+  host: string = '0.0.0.0',
+  store: WatchdogAlertStorePort = new WatchdogAlertStore(),
+): Promise<Server> {
+  const server = createServer((request, response) => {
+    void handleWatchdogAlertingRequest(request, response, store);
+  });
+
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, host, () => {
+      logger.info({ port, host }, 'watchdog alerting HTTP server listening');
+      resolve(server);
+    });
+  });
+}

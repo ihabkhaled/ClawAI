@@ -42,6 +42,7 @@ import { researchGovernanceJa } from './research-governance/ja';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
+import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsJa } from './speech-costs/ja';
@@ -468,6 +469,7 @@ export const ja: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.ja.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.ja.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.ja.navigationLabel,
+    adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.ja.navigationLabel,
     adminPaymentGateways: '決済ゲートウェイ',
     adminSmartRouter: 'スマートルーター',
     adminModelCosts: 'モデル料金',
@@ -1293,6 +1295,8 @@ export const ja: TranslationDictionary = {
         'このモデルは現在プロバイダー側で混み合っています。しばらくしてから再試行するか、別のモデルを選択してください。',
       providerOutputLimit:
         'このモデルは要求された長さの回答を生成できませんでした。もう一度お試しください。',
+      concurrencyLimitExceeded:
+        'すでに同時に実行中のAI応答が多すぎます。1つが完了するのを待ってから、もう一度お試しください。',
     },
     imageGeneration: '画像の生成',
     generatedImage: '生成されたイメージ',
@@ -5057,6 +5061,7 @@ export const ja: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.ja.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.ja.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.ja.admin,
+  adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.ja.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.ja,
   narration: NARRATION_TRANSLATIONS.ja,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.ja,
