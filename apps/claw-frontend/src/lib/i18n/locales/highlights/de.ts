@@ -26,6 +26,13 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     spentNothing: 'Nichts aus deinem Guthaben',
     spentUnknown: 'Abbuchung nicht abrufbar',
     howItWorks: 'So funktioniert Highlight Studio',
+    tabActive: 'Aktiv',
+    tabPrevious: 'Frühere Aufträge',
+    searchPlaceholder: 'Suche nach Titel, Plattform oder Status',
+    previousEmpty: 'Keine früheren Aufträge',
+    previousEmptyDescription:
+      'Abgeschlossene, fehlgeschlagene und abgebrochene Aufträge erscheinen hier.',
+    pageNumber: 'Seite {page}',
   },
   gate: {
     featureOff:

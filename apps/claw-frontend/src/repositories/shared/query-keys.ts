@@ -678,6 +678,9 @@ export const queryKeys = {
     config: () => [...queryKeys.highlights.all, 'config'] as const,
     plans: () => [...queryKeys.highlights.all, 'plans'] as const,
     jobs: () => [...queryKeys.highlights.all, 'jobs'] as const,
+    // Separate from `jobs()` (the Active tab's infinite list) so switching tabs never mixes caches.
+    previousJobs: (pageSize: number, cursor: string | null, search: string) =>
+      [...queryKeys.highlights.all, 'previous-jobs', pageSize, cursor, search] as const,
     job: (jobId: string) => [...queryKeys.highlights.all, 'job', jobId] as const,
     clips: (jobId: string) => [...queryKeys.highlights.all, 'clips', jobId] as const,
     estimate: (request: string) => [...queryKeys.highlights.all, 'estimate', request] as const,

@@ -21,6 +21,7 @@ import { HIGHLIGHT_PATH_ID_PATTERN } from '../../contracts/constants/highlight-s
 import {
   HIGHLIGHT_CURSOR_MAX_CHARS,
   HIGHLIGHT_ELIGIBILITY_MAX_MODELS,
+  HIGHLIGHT_JOB_SEARCH_MAX_CHARS,
   HIGHLIGHT_PROBE_TOKEN_MAX_CHARS,
 } from '../constants/highlight-job.constants';
 
@@ -34,6 +35,9 @@ export const highlightJobListQuerySchema = z.strictObject({
     .min(1)
     .max(HIGHLIGHT_JOB_LIST_MAX_LIMIT)
     .default(HIGHLIGHT_JOB_LIST_DEFAULT_LIMIT),
+  // Absent keeps today's behaviour (every non-DELETING job): the owner-facing Active/Previous tabs.
+  scope: z.enum(['ACTIVE', 'PREVIOUS']).optional(),
+  search: z.string().trim().min(1).max(HIGHLIGHT_JOB_SEARCH_MAX_CHARS).optional(),
 });
 
 const clipLengthSchema = z

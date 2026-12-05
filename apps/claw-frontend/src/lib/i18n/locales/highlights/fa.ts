@@ -25,6 +25,12 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     spentNothing: 'چیزی از کیف پول شما کم نشده',
     spentUnknown: 'مبلغ برداشت در دسترس نیست',
     howItWorks: 'Highlight Studio چگونه کار می‌کند',
+    tabActive: 'فعال',
+    tabPrevious: 'کارهای پیشین',
+    searchPlaceholder: 'جست‌وجو بر اساس عنوان، پلتفرم یا وضعیت',
+    previousEmpty: 'کار پیشینی وجود ندارد',
+    previousEmptyDescription: 'کارهای کامل‌شده، ناموفق و لغوشده اینجا نشان داده می‌شوند.',
+    pageNumber: 'صفحهٔ {page}',
   },
   gate: {
     featureOff:

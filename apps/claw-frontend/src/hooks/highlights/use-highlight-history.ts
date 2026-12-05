@@ -6,15 +6,16 @@ import {
   HIGHLIGHT_POLL_MS,
   HIGHLIGHT_TERMINAL_JOB_STATUSES,
 } from '@/constants/highlight.constants';
+import { HighlightsPageTab } from '@/enums/highlights-page-tab.enum';
 import { highlightRepository } from '@/repositories/highlights/highlight.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { UseHighlightHistoryResult } from '@/types/highlight.types';
 
-/** The user's jobs by cursor. Polls (bounded) only while one of them can still change. */
+/** The user's in-progress jobs by cursor. Polls (bounded) only while one of them can still change. */
 export function useHighlightHistory(enabled = true): UseHighlightHistoryResult {
   const query = useInfiniteQuery({
     queryKey: queryKeys.highlights.jobs(),
-    queryFn: ({ pageParam }) => highlightRepository.listJobs(pageParam),
+    queryFn: ({ pageParam }) => highlightRepository.listJobs(pageParam, HighlightsPageTab.Active),
     initialPageParam: null as string | null,
     enabled,
     getNextPageParam: (last) => last.nextCursor ?? undefined,

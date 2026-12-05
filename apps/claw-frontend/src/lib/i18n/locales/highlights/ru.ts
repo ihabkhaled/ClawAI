@@ -26,6 +26,12 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     spentNothing: 'С баланса ничего не списано',
     spentUnknown: 'Сумма списания недоступна',
     howItWorks: 'Как работает Highlight Studio',
+    tabActive: 'Активные',
+    tabPrevious: 'Прошлые задачи',
+    searchPlaceholder: 'Поиск по названию, платформе или статусу',
+    previousEmpty: 'Прошлых задач нет',
+    previousEmptyDescription: 'Завершённые, неудачные и отменённые задачи появятся здесь.',
+    pageNumber: 'Страница {page}',
   },
   gate: {
     featureOff:

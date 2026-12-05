@@ -25,6 +25,12 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     spentNothing: 'आपके वॉलेट से कुछ नहीं',
     spentUnknown: 'वॉलेट शुल्क उपलब्ध नहीं',
     howItWorks: 'Highlight Studio कैसे काम करता है',
+    tabActive: 'सक्रिय',
+    tabPrevious: 'पिछले काम',
+    searchPlaceholder: 'शीर्षक, प्लेटफ़ॉर्म या स्थिति से खोजें',
+    previousEmpty: 'कोई पिछला काम नहीं',
+    previousEmptyDescription: 'पूर्ण, असफल और रद्द किए गए काम यहाँ दिखाई देंगे।',
+    pageNumber: 'पृष्ठ {page}',
   },
   gate: {
     featureOff:

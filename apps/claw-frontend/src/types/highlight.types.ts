@@ -32,6 +32,7 @@ import type {
   HighlightSourceTab,
   HighlightWizardStep,
 } from '@/enums/highlight.enum';
+import type { HighlightsPageTab } from '@/enums/highlights-page-tab.enum';
 import type { SseConnectionHealth } from '@/enums/sse-connection-health.enum';
 import type { GroupedModels, ParallelModelRow, TranslateFunction } from '@/types';
 import type { FeatureAccessView } from '@/types/feature-access.types';
@@ -111,13 +112,37 @@ export type UseHighlightJobDeleteResult = {
   confirm: () => void;
 };
 
+/** The "Previous jobs" tab (ADR pending): finished/failed/cancelled jobs, paged by cursor, searched server-side. */
+export type UseHighlightPreviousJobsResult = {
+  jobs: HighlightJobSummary[];
+  isLoading: boolean;
+  isError: boolean;
+  /** True while a page is being read; the page on screen stays until the next one arrives. */
+  isFetching: boolean;
+  /** 1-based; only this page is rendered. */
+  page: number;
+  pageSize: number;
+  hasPrevious: boolean;
+  hasNext: boolean;
+  goPrevious: () => void;
+  goNext: () => void;
+  setPageSize: (size: number) => void;
+  /** What the user is typing; debounced before it reaches the server. */
+  search: string;
+  setSearch: (value: string) => void;
+  retry: () => void;
+};
+
 export type UseHighlightsPageResult = {
   /** The public page that explains Highlight Studio, in the app's language. */
   aboutHref: string;
   t: TranslateFunction;
   locale: string;
   config: UseHighlightConfigResult;
+  tab: HighlightsPageTab;
+  setTab: (tab: HighlightsPageTab) => void;
   history: UseHighlightHistoryResult;
+  previousJobs: UseHighlightPreviousJobsResult;
   deletion: UseHighlightJobDeleteResult;
   canCreate: boolean;
   /** Feature access (ADR-242): new work follows it, own jobs stay open. */

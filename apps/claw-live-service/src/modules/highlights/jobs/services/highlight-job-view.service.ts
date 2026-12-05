@@ -51,7 +51,13 @@ export class HighlightJobViewService implements JobViewPort {
   ) {}
 
   async list(userId: string, query: HighlightJobListQuery): Promise<HighlightJobListResponse> {
-    const rows = await this.jobs.listOwned(userId, this.position(query.cursor), query.limit + 1);
+    const rows = await this.jobs.listOwned(
+      userId,
+      this.position(query.cursor),
+      query.limit + 1,
+      query.scope,
+      query.search,
+    );
     const page = rows.slice(0, query.limit);
     const last = page.at(-1);
     const charges = await this.walletCharges(userId, page);

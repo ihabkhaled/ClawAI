@@ -24,6 +24,12 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     spentNothing: '未从您的钱包扣款',
     spentUnknown: '暂时无法读取扣款金额',
     howItWorks: 'Highlight Studio 如何工作',
+    tabActive: '进行中',
+    tabPrevious: '以往任务',
+    searchPlaceholder: '按标题、平台或状态搜索',
+    previousEmpty: '没有以往任务',
+    previousEmptyDescription: '已完成、失败和已取消的任务会显示在这里。',
+    pageNumber: '第 {page} 页',
   },
   gate: {
     featureOff: '目前暂停新的集锦任务。你仍可以打开任务、下载尚未过期的结果以及删除任务。',

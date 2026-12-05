@@ -10,10 +10,13 @@ import { FeatureUnavailable } from '@/components/feature-access/feature-unavaila
 import { HighlightAccessNotice } from '@/components/highlights/highlight-access-notice';
 import { HighlightJobList } from '@/components/highlights/highlight-job-list';
 import { HighlightPlanLimits } from '@/components/highlights/highlight-plan-limits';
+import { HighlightPreviousJobsPanel } from '@/components/highlights/highlight-previous-jobs-panel';
 import { YoutubeConnectionCard } from '@/components/highlights/youtube-connection-card';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ROUTES } from '@/constants/routes.constants';
 import { FeaturePageView } from '@/enums/feature-access-status.enum';
+import { HighlightsPageTab } from '@/enums/highlights-page-tab.enum';
 import { useHighlightsPage } from '@/hooks/highlights/use-highlights-page';
 
 /**
@@ -60,7 +63,31 @@ export default function HighlightsPage(): React.ReactElement {
       >
         {t('highlights.list.howItWorks')}
       </Link>
-      <HighlightJobList page={page} />
+      <Tabs
+        value={page.tab}
+        onValueChange={(value) =>
+          page.setTab(
+            value === HighlightsPageTab.Previous
+              ? HighlightsPageTab.Previous
+              : HighlightsPageTab.Active,
+          )
+        }
+      >
+        <TabsList>
+          <TabsTrigger value={HighlightsPageTab.Active}>
+            {t('highlights.list.tabActive')}
+          </TabsTrigger>
+          <TabsTrigger value={HighlightsPageTab.Previous}>
+            {t('highlights.list.tabPrevious')}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value={HighlightsPageTab.Active} className="mt-4">
+          <HighlightJobList page={page} />
+        </TabsContent>
+        <TabsContent value={HighlightsPageTab.Previous} className="mt-4">
+          <HighlightPreviousJobsPanel page={page} />
+        </TabsContent>
+      </Tabs>
       <Suspense fallback={null}>
         <YoutubeConnectionCard />
       </Suspense>

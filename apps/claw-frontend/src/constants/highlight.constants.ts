@@ -73,6 +73,13 @@ export const HIGHLIGHT_MEDIA_PATH_PREFIX = '/api/v1/highlights/media/';
 
 export const HIGHLIGHT_JOB_PAGE_SIZE = 20;
 
+/** Rows per page of the owner's "Previous jobs" tab. Mirrors the admin Jobs tab's own sizes. */
+export const HIGHLIGHT_PREVIOUS_JOB_PAGE_SIZES: readonly number[] = [10, 20, 50];
+export const HIGHLIGHT_PREVIOUS_JOB_DEFAULT_PAGE_SIZE = 20;
+/** The server's limit on `search` (`GET /highlights/jobs`). */
+export const HIGHLIGHT_PREVIOUS_JOB_SEARCH_MAX_CHARS = 200;
+export const HIGHLIGHT_PREVIOUS_JOB_SEARCH_DEBOUNCE_MS = 300;
+
 export const HIGHLIGHT_MS_PER_MINUTE = 60_000;
 export const HIGHLIGHT_MS_PER_HOUR = 3_600_000;
 export const HIGHLIGHT_MS_PER_DAY = 86_400_000;

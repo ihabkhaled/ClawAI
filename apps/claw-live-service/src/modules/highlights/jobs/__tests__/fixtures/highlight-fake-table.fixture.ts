@@ -54,9 +54,19 @@ function read(row: FakeRow, key: string): unknown {
   return Reflect.get(row, key) as unknown;
 }
 
+/** Prisma's `contains` (optionally `mode: 'insensitive'`) on a possibly-null string field. */
+function matchesContains(actual: unknown, expected: FakeRow): boolean {
+  const target = String(expected['contains']);
+  const text = actual === null || actual === undefined ? '' : String(actual);
+  return expected['mode'] === 'insensitive'
+    ? text.toLowerCase().includes(target.toLowerCase())
+    : text.includes(target);
+}
+
 function matchesField(row: FakeRow, key: string, expected: unknown): boolean {
   const actual = read(row, key);
   if (!isPlainObject(expected)) return comparable(actual ?? null) === comparable(expected);
+  if ('contains' in expected) return matchesContains(actual, expected);
   const keys = Object.keys(expected);
   if (keys.length > 0 && keys.every((name) => OPERATORS.has(name))) {
     return keys.every((name) => applyOperator(actual, name, read(expected, name)));

@@ -16,8 +16,10 @@ import {
   HIGHLIGHT_CLIP_ASSET_KINDS,
   HIGHLIGHT_JOB_DETAIL_INCLUDE,
   HIGHLIGHT_JOB_SUMMARY_INCLUDE,
+  HIGHLIGHT_TERMINAL_JOB_STATUSES,
 } from '../constants/highlight-job.constants';
 import { HighlightAdmissionKind } from '../enums/highlight-admission-kind.enum';
+import { highlightJobSearchWhere } from '../utilities/highlight-job-search.utility';
 import type {
   HighlightAdmissionRequest,
   HighlightAdmissionResult,
@@ -29,6 +31,7 @@ import type {
   HighlightResumeUpdate,
   HighlightUsageWindow,
 } from '../types/highlight-job-records.types';
+import type { HighlightJobListScope } from '../types/highlight-job-requests.types';
 
 /**
  * Every query is scoped to the owner: a foreign id and a missing id look the same. A job being
@@ -58,10 +61,17 @@ export class HighlightJobRepository {
     return count > 0;
   }
 
+  /**
+   * `scope` absent keeps today's behaviour (every non-DELETING job); `ACTIVE`/`PREVIOUS` swap it
+   * for the owner-facing tabs. `older` and a `search` match both use `OR`, so they are combined
+   * under one `AND` rather than spread into the same object (the second `OR` would win).
+   */
   listOwned(
     userId: string,
     after: HighlightListPosition | null,
     take: number,
+    scope?: HighlightJobListScope,
+    search?: string,
   ): Promise<HighlightJobSummaryRow[]> {
     const older: Prisma.HighlightJobWhereInput =
       after === null
@@ -72,12 +82,24 @@ export class HighlightJobRepository {
               { createdAt: after.createdAt, id: { lt: after.id } },
             ],
           };
+    const conditions: Prisma.HighlightJobWhereInput[] = [
+      { userId },
+      this.scopeFilter(scope),
+      older,
+    ];
+    if (search !== undefined) conditions.push(highlightJobSearchWhere(search));
     return this.prisma.highlightJob.findMany({
-      where: { userId, status: { not: HighlightJobStatus.DELETING }, ...older },
+      where: { AND: conditions },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take,
       include: HIGHLIGHT_JOB_SUMMARY_INCLUDE,
     });
+  }
+
+  private scopeFilter(scope: HighlightJobListScope | undefined): Prisma.HighlightJobWhereInput {
+    if (scope === 'ACTIVE') return { status: { in: [...HIGHLIGHT_ACTIVE_JOB_STATUSES] } };
+    if (scope === 'PREVIOUS') return { status: { in: [...HIGHLIGHT_TERMINAL_JOB_STATUSES] } };
+    return { status: { not: HighlightJobStatus.DELETING } };
   }
 
   findByIdempotencyKey(

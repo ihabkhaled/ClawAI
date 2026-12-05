@@ -29,6 +29,12 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     spentNothing: 'Nada do seu saldo',
     spentUnknown: 'Cobrança indisponível',
     howItWorks: 'Como funciona o Highlight Studio',
+    tabActive: 'Ativos',
+    tabPrevious: 'Trabalhos anteriores',
+    searchPlaceholder: 'Buscar por título, plataforma ou status',
+    previousEmpty: 'Nenhum trabalho anterior',
+    previousEmptyDescription: 'Trabalhos concluídos, com falha e cancelados aparecerão aqui.',
+    pageNumber: 'Página {page}',
   },
   gate: {
     featureOff:

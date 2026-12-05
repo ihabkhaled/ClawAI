@@ -33,6 +33,7 @@ import {
   HIGHLIGHT_IDEMPOTENCY_HEADER,
   HIGHLIGHT_JOB_PAGE_SIZE,
 } from '@/constants/highlight.constants';
+import type { HighlightsPageTab } from '@/enums/highlights-page-tab.enum';
 import { apiClient } from '@/services/shared/api-client';
 import type { ApiClientRequestOptions } from '@/types';
 import { chunkHighlightModelRefs } from '@/utilities/highlight-eligibility.utility';
@@ -139,10 +140,22 @@ export const highlightRepository = {
     return response.data;
   },
 
-  async listJobs(cursor: string | null): Promise<HighlightJobListResponse> {
+  /**
+   * `scope` narrows to only in-progress (`ACTIVE`) or only finished/failed/cancelled (`PREVIOUS`)
+   * jobs; omitted keeps the old back-compat behaviour of every job. `search` matches title,
+   * platform or status server-side.
+   */
+  async listJobs(
+    cursor: string | null,
+    scope?: HighlightsPageTab,
+    search?: string,
+    limit: number = HIGHLIGHT_JOB_PAGE_SIZE,
+  ): Promise<HighlightJobListResponse> {
     const response = await apiClient.get<HighlightJobListResponse>(HIGHLIGHT_API.JOBS, {
-      limit: String(HIGHLIGHT_JOB_PAGE_SIZE),
+      limit: String(limit),
       ...(cursor === null ? {} : { cursor }),
+      ...(scope === undefined ? {} : { scope }),
+      ...(search === undefined ? {} : { search }),
     });
     return response.data;
   },

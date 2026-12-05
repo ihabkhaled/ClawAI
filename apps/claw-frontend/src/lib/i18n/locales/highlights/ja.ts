@@ -25,6 +25,12 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     spentNothing: 'ウォレットからの支払いなし',
     spentUnknown: '請求額を取得できません',
     howItWorks: 'Highlight Studio の仕組み',
+    tabActive: 'アクティブ',
+    tabPrevious: '過去のジョブ',
+    searchPlaceholder: 'タイトル、プラットフォーム、状態で検索',
+    previousEmpty: '過去のジョブはありません',
+    previousEmptyDescription: '完了、失敗、キャンセルされたジョブがここに表示されます。',
+    pageNumber: '{page} ページ',
   },
   gate: {
     featureOff:

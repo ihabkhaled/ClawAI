@@ -43,6 +43,14 @@ export type HighlightsLocaleTranslation = {
     spentUnknown: string;
     /** The link to the public page that explains the feature. */
     howItWorks: string;
+    /** `/highlights` tabs: in-progress jobs vs finished/failed/cancelled ones. */
+    tabActive: string;
+    tabPrevious: string;
+    searchPlaceholder: string;
+    previousEmpty: string;
+    previousEmptyDescription: string;
+    /** `{page}`: the Previous jobs tab's own pager (mirrors `admin.pageNumber`). */
+    pageNumber: string;
   };
   gate: { featureOff: string; planBlocked: string; planLink: string };
   /** How long a job's results can be downloaded, and what happens after (ADR-249). */

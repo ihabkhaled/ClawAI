@@ -24,6 +24,12 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     spentNothing: 'ไม่ได้หักจากกระเป๋าเงินของคุณ',
     spentUnknown: 'ยังดูยอดที่หักไม่ได้',
     howItWorks: 'Highlight Studio ทำงานอย่างไร',
+    tabActive: 'กำลังทำงาน',
+    tabPrevious: 'งานก่อนหน้า',
+    searchPlaceholder: 'ค้นหาตามชื่อเรื่อง แพลตฟอร์ม หรือสถานะ',
+    previousEmpty: 'ไม่มีงานก่อนหน้า',
+    previousEmptyDescription: 'งานที่เสร็จสมบูรณ์ ล้มเหลว หรือถูกยกเลิกจะแสดงที่นี่',
+    pageNumber: 'หน้า {page}',
   },
   gate: {
     featureOff: 'ขณะนี้หยุดรับงานไฮไลต์ใหม่ชั่วคราว คุณยังเปิดงาน ดาวน์โหลดผลลัพธ์ที่ยังไม่หมดเวลา และลบงานได้',

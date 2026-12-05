@@ -240,7 +240,9 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
   `GET|DELETE jobs/:id`, `POST jobs/:id/{cancel,resume,rights}`, `GET jobs/:id/clips`, `PATCH|DELETE clips/:id`, and
   under `admin` (`ADMIN_HIGHLIGHTS_MANAGE`) `overview`, `jobs`, `jobs/:id/stop`, `GET|PUT policy`, `policy/rollback`.
   The stream, probe, media and YouTube routes belong to other packages. Every `/highlights` user route needs
-  `HIGHLIGHTS_USE`; every query is owner-scoped and a foreign id is a 404. `HighlightErrorFilter`
+  `HIGHLIGHTS_USE`; every query is owner-scoped and a foreign id is a 404. `GET jobs` also takes optional
+  `scope` (`ACTIVE` | `PREVIOUS`, the owner-facing tabs) and `search` (title substring, or a platform/status
+  name typed as a word); absent scope or search keeps the pre-existing unfiltered list. `HighlightErrorFilter`
   (`highlights/shared`) turns a `HighlightError` into its status and `{ message, errorCode }`; the codes are one table
   (`shared/constants/highlight-http.constants.ts`: conflicts 409, limits 429, outages 503, else 422).
 - **Gate as built.** Feature off or kill switch refuses estimates, create, resume and rights. Reads, clip edits, cancel

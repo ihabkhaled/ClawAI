@@ -28,6 +28,12 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     spentNothing: 'Niente dal tuo credito',
     spentUnknown: 'Addebito non disponibile',
     howItWorks: 'Come funziona Highlight Studio',
+    tabActive: 'Attivi',
+    tabPrevious: 'Lavori precedenti',
+    searchPlaceholder: 'Cerca per titolo, piattaforma o stato',
+    previousEmpty: 'Nessun lavoro precedente',
+    previousEmptyDescription: 'I lavori completati, non riusciti e annullati appariranno qui.',
+    pageNumber: 'Pagina {page}',
   },
   gate: {
     featureOff:

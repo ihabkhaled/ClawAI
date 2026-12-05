@@ -25,6 +25,12 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     spentNothing: 'لم يُخصم شيء من محفظتك',
     spentUnknown: 'تعذّر معرفة المبلغ المخصوم',
     howItWorks: 'كيف يعمل استوديو اللقطات',
+    tabActive: 'النشطة',
+    tabPrevious: 'المهام السابقة',
+    searchPlaceholder: 'البحث بالعنوان أو المنصة أو الحالة',
+    previousEmpty: 'لا توجد مهام سابقة',
+    previousEmptyDescription: 'ستظهر هنا المهام المكتملة أو الفاشلة أو الملغاة.',
+    pageNumber: 'صفحة {page}',
   },
   gate: {
     featureOff:

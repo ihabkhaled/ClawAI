@@ -29,6 +29,12 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     spentNothing: 'Rien de votre solde',
     spentUnknown: 'Montant débité indisponible',
     howItWorks: 'Comment fonctionne Highlight Studio',
+    tabActive: 'En cours',
+    tabPrevious: 'Traitements précédents',
+    searchPlaceholder: 'Rechercher par titre, plateforme ou statut',
+    previousEmpty: 'Aucun traitement précédent',
+    previousEmptyDescription: 'Les traitements terminés, échoués et annulés apparaîtront ici.',
+    pageNumber: 'Page n° {page}',
   },
   gate: {
     featureOff:

@@ -1605,6 +1605,11 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
   Wire types and enums come from `@claw/shared-types`; never redeclare them. API: `repositories/highlights/*`.
 - `/admin/highlights` has two tabs (Overview and settings, Jobs). The Jobs tab shows ONE page (10/20/50) with Previous/Next,
   reads nothing until it is open, and pages by cursor: never go back to "load more" that grows the DOM.
+- `/highlights` itself (2026-12-05) has an Active tab (unchanged infinite scroll, `useHighlightHistory`, server-filtered to
+  non-terminal jobs via `scope: 'ACTIVE'`) and a Previous-jobs tab (`useHighlightPreviousJobs`, `highlight-previous-jobs-panel.tsx`)
+  with the same cursor Previous/Next paging as the admin Jobs tab, plus a debounced search box matching title, platform and
+  status (`scope: 'PREVIOUS'` + `search`, both optional query params on `GET /highlights/jobs`). Keep the two tabs on
+  separate query-key branches (`query-keys.ts`) so their caches never mix.
 - Gates: `useFeatureAccess(HIGHLIGHTS)` (see "Product-feature access" below); the create form also needs
   `planAllowed`. Own jobs, downloads and deletes stay visible when new work is blocked. No route permission: the
   admin entry never depends on the switch.

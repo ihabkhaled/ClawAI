@@ -93,6 +93,13 @@ export type HighlightStageListProps = { stages: HighlightStageView[]; t: Transla
 
 export type HighlightJobListProps = { page: UseHighlightsPageResult };
 
+export type HighlightPreviousJobsPanelProps = { page: UseHighlightsPageResult };
+
+export type HighlightPreviousJobsPagerProps = {
+  previousJobs: UseHighlightsPageResult['previousJobs'];
+  t: TranslateFunction;
+};
+
 export type HighlightResearchListProps = {
   notes: HighlightResearchNoteView[];
   t: TranslateFunction;

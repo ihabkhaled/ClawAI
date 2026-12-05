@@ -21,6 +21,8 @@ import type {
 export type HighlightModelEligibilityBody = z.infer<typeof highlightModelEligibilityBodySchema>;
 
 export type HighlightJobListQuery = z.infer<typeof highlightJobListQuerySchema>;
+/** The owner-facing Active/Previous tabs; absent keeps `listOwned`'s pre-existing behaviour. */
+export type HighlightJobListScope = NonNullable<HighlightJobListQuery['scope']>;
 export type HighlightSettingsBody = z.infer<typeof highlightSettingsSchema>;
 export type HighlightEstimateBody = z.infer<typeof highlightEstimateBodySchema>;
 export type HighlightCreateJobBody = z.infer<typeof highlightCreateJobBodySchema>;
