@@ -1,3 +1,5 @@
+import { assertSafeRequestUrl } from '@claw/shared-utilities/url-guard';
+
 import { WatchdogHttpError } from '../types/http-route.types.js';
 
 /**
@@ -39,14 +41,17 @@ export async function fetchWatchdogEntitlements(
     controller.abort();
   }, timeoutMs);
   try {
-    const response = await fetch(
+    // `@claw/shared-utilities/url-guard` only — the package root also exports a Nest-coupled
+    // HTTP client (`@nestjs/common`), which this service's CLAUDE.md forbids introducing.
+    const safeUrl = assertSafeRequestUrl(
       `${authServiceUrl}/api/v1/internal/users/${encodeURIComponent(userId)}/entitlements?enforceTrial=false`,
-      {
-        method: 'GET',
-        headers: { Authorization: `Service ${interServiceAuthToken}` },
-        signal: controller.signal,
-      },
     );
+    const response = await fetch(safeUrl, {
+      method: 'GET',
+      headers: { Authorization: `Service ${interServiceAuthToken}` },
+      signal: controller.signal,
+      redirect: 'error',
+    });
     if (!response.ok) {
       throw new WatchdogHttpError(
         503,

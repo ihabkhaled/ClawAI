@@ -24,6 +24,10 @@
     "./model-match-key": {
       "types": "./dist/model-match-key/index.d.ts",
       "default": "./dist/model-match-key/index.js"
+    },
+    "./url-guard": {
+      "types": "./dist/http-client/request-url.utility.d.ts",
+      "default": "./dist/http-client/request-url.utility.js"
     }
   },
   "scripts": {

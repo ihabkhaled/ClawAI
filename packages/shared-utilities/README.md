@@ -1,3 +1,11 @@
+## Nest-free URL guard subpath (2026-12-05)
+
+`./url-guard` re-exports `assertSafeRequestUrl`/`declaredHost` straight from `request-url.utility`,
+skipping the package root's `fetch-client.utility`/`axios-client.utility` (both import
+`@nestjs/common`). A non-Nest consumer that needs the TD-038 SSRF guard — `apps/claw-security-watchdog`
+is the first — imports this subpath instead of reimplementing the check, the same way
+`apps/claw-security-watchdog/src/alerting/mailer/watchdog-alert-mailer.ts` already uses `./email` only.
+
 ### Priced media model matching (2026-11-01)
 
 `isPricedMediaModel` (media-output-model) ignores the Gemini `models/` prefix and a trailing snapshot date

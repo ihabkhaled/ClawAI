@@ -7,30 +7,47 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-cert
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /app/apps/claw-security-watchdog
 
-# Every dependency comes from the committed lockfile (`npm ci`). This service depends on no
-# `@claw/shared-*` package, so unlike the NestJS services only its own manifest is copied here.
+# Every dependency comes from the committed lockfile (`npm ci`), for this service and the shared
+# packages it builds. Only manifests are copied here, so a source change reinstalls nothing.
 FROM base AS manifests
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
+COPY packages/shared-constants/package.json packages/shared-constants/
+COPY packages/shared-types/package.json packages/shared-types/
+COPY packages/shared-utilities/package.json packages/shared-utilities/
 COPY apps/claw-security-watchdog/package.json apps/claw-security-watchdog/
 
 FROM manifests AS deps
 RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
   npm ci --ignore-scripts --no-audit --no-fund --include-workspace-root \
-    --workspace=claw-security-watchdog
+    --workspace=claw-security-watchdog \
+    --workspace=packages/shared-constants \
+    --workspace=packages/shared-types \
+    --workspace=packages/shared-utilities
 
 FROM manifests AS prod-deps
 RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
   npm ci --omit=dev --ignore-scripts --no-audit --no-fund --include-workspace-root \
-    --workspace=claw-security-watchdog
+    --workspace=claw-security-watchdog \
+    --workspace=packages/shared-constants \
+    --workspace=packages/shared-types \
+    --workspace=packages/shared-utilities
 # Holds anything npm could not hoist to the root; usually empty.
 RUN mkdir -p apps/claw-security-watchdog/node_modules
 
 FROM base AS builder
 COPY --from=deps /app /app
 COPY tools/typescript/ /app/tools/typescript/
+COPY packages/ /app/packages/
 COPY apps/claw-security-watchdog/ .
+# A dist/ from the build host must never reach the image: every package is compiled here.
+RUN rm -rf /app/packages/*/dist /app/packages/*/*.tsbuildinfo
+RUN cd /app/packages/shared-constants && npm run build \
+ && cd /app/packages/shared-types && npm run build \
+ && cd /app/packages/shared-utilities && npm run build
 RUN npm run build
+# These hold build tools only. Anything the runtime needs comes from prod-deps.
+RUN rm -rf /app/packages/*/node_modules
 
 FROM node:26-bookworm-slim AS runner
 RUN node -e "const[a,b,c]=process.versions.node.split('.').map(Number),f={22:[23,4],24:[22,1],26:[12,1]}[a];if(!(a>26||f&&(b>f[0]||b===f[0]&&c>=f[1]))){console.error('Node '+process.version+' is below the CVE-2026-111497 floor');process.exit(1)}"
@@ -47,6 +64,8 @@ COPY --from=builder /app/apps/claw-security-watchdog/dist ./dist
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=prod-deps /app/apps/claw-security-watchdog/node_modules ./dist/node_modules
 COPY --from=builder /app/apps/claw-security-watchdog/package.json ./package.json
+COPY --from=prod-deps /app/packages /app/packages
+COPY --from=builder /app/packages /app/packages
 USER watchdog
 
 # This container talks to its OWN MongoDB only — a dedicated `mongo-security-watchdog` service on

@@ -110,8 +110,8 @@ describe('assertWatchdogAdminPermission', () => {
     const user = await assertWatchdogAdminPermission(`Bearer ${token}`);
     expect(user).toEqual({ id: 'user-1', role: UserRole.USER, email: 'user-1@example.com' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [calledUrl, calledInit] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(calledUrl).toBe(
+    const [calledUrl, calledInit] = fetchMock.mock.calls[0] as [URL, RequestInit];
+    expect(String(calledUrl)).toBe(
       'http://auth-service:3000/api/v1/internal/users/user-1/entitlements?enforceTrial=false',
     );
     expect((calledInit.headers as Record<string, string>)['Authorization']).toBe(
