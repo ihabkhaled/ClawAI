@@ -71,6 +71,12 @@ const TECHNICAL_VALUE_ALLOWLIST = new Set([
   'X',
   '18',
   'https://api.example.com',
+  // Security-watchdog heartbeat domain labels: product/technical names, not ordinary words.
+  'MCP',
+  'Mongo',
+  'Nginx',
+  'Postgres',
+  'Redis',
 ]);
 
 function flatten(value: unknown, prefix = '', result: Record<string, string> = {}) {

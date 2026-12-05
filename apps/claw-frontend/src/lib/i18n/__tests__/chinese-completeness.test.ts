@@ -66,6 +66,12 @@ const LEGITIMATE_UNCHANGED_VALUES = new Set([
   'OpenAI',
   'github_pat_…',
   'llama.cpp',
+  // Security-watchdog heartbeat domain labels: product/technical names, not ordinary words.
+  'MCP',
+  'Mongo',
+  'Nginx',
+  'Postgres',
+  'Redis',
 ]);
 
 const placeholders = (value: string): string[] =>

@@ -74,6 +74,12 @@ const LEGITIMATE_UNCHANGED_VALUES = new Set([
   'github_pat_…',
   'llama.cpp',
   'ms',
+  // Security-watchdog heartbeat domain labels: product/technical names, not ordinary words.
+  'MCP',
+  'Mongo',
+  'Nginx',
+  'Postgres',
+  'Redis',
 ]);
 
 describe('Japanese dictionary completeness', () => {

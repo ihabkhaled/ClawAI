@@ -70,6 +70,12 @@ const LEGITIMATE_UNCHANGED_VALUES = new Set([
   'Ollama Cloud',
   'OpenAI',
   'ms',
+  // Security-watchdog heartbeat domain labels: product/technical names, not ordinary words.
+  'MCP',
+  'Mongo',
+  'Nginx',
+  'Postgres',
+  'Redis',
 ]);
 
 function placeholders(value: string): string[] {
