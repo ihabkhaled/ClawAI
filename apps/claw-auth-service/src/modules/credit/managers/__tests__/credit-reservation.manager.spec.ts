@@ -349,6 +349,18 @@ describe('CreditReservationManager', () => {
       expect(planLimits.resolve).not.toHaveBeenCalled();
     });
 
+    it('never limits an administrator while metering is switched off', async () => {
+      settings['isEnabled'].mockResolvedValue(false);
+      users['findUserById'].mockResolvedValue({ id: 'admin-1', role: UserRole.ADMIN });
+      const outcome = await manager.reserve(makeInput({ promptTokens: 500_000 }));
+      expect(outcome).toMatchObject({
+        metered: false,
+        reason: 'METERING_DISABLED',
+        maxOutputTokens: DEFAULT_MAX_OUTPUT,
+      });
+      expect(planLimits.resolve).not.toHaveBeenCalled();
+    });
+
     it('never limits a local provider, which costs nothing', async () => {
       const outcome = await manager.reserve(
         makeInput({ provider: 'OLLAMA', promptTokens: 500_000 }),

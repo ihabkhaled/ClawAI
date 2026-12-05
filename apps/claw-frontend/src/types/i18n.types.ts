@@ -6,6 +6,7 @@ import type {
   AdminAbuseTranslation,
   SignupUnavailableTranslation,
 } from '@/types/abuse-defense-i18n.types';
+import type { AdminCreditTranslation } from '@/types/admin-credit-i18n.types';
 import type { AdminSessionsSectionTranslation } from '@/types/admin-sessions-i18n.types';
 import type {
   AdminSecurityTranslation,
@@ -43,6 +44,7 @@ export type TranslationDictionary = {
   adminAbuse: AdminAbuseTranslation;
   /** Admin "Security watchdog" page: heartbeat strip, alerts and the action review timeline (security-watchdog-translations.ts). */
   adminWatchdog: AdminWatchdogTranslation;
+  adminCredit: AdminCreditTranslation;
   /** Plugins and MCP access: sidebar, plan editor and upgrade label. */
   pluginsAccess: PluginsAccessLocaleTranslation;
   /** Plugins inside a conversation: the @ picker, call timeline and notices. */
@@ -424,6 +426,7 @@ export type TranslationDictionary = {
     adminSecurityAbuse: string;
     /** Security watchdog: alerts, heartbeat strip and the auto-action review timeline. */
     adminSecurityWatchdog: string;
+    adminCredit: string;
     adminPaymentGateways: string;
     adminSmartRouter: string;
     adminModelCosts: string;

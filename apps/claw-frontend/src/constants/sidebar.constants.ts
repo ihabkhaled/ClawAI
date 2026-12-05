@@ -51,6 +51,7 @@ import {
   Send,
   ScrollIcon,
   CreditCard,
+  Wallet,
   Gauge,
   UserCog,
   LockKeyhole,
@@ -294,6 +295,11 @@ export const SIDEBAR_NAV_ITEMS: SidebarItem[] = [
         labelKey: 'nav.adminPaymentGateways',
         href: ROUTES.ADMIN_PAYMENT_GATEWAYS,
         icon: CreditCard,
+      },
+      {
+        labelKey: 'nav.adminCredit',
+        href: ROUTES.ADMIN_CREDIT,
+        icon: Wallet,
       },
       {
         labelKey: 'nav.adminRoles',

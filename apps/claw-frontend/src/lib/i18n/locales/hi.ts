@@ -1,6 +1,7 @@
 import type { TranslationDictionary } from '@/types/i18n.types';
 
 import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
+import { ADMIN_CREDIT_TRANSLATIONS } from './admin-credit-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
@@ -459,6 +460,7 @@ export const hi: TranslationDictionary = {
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.hi.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.hi.navigationLabel,
     adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.hi.navigationLabel,
+    adminCredit: ADMIN_CREDIT_TRANSLATIONS.hi.navigationLabel,
     adminPaymentGateways: 'भुगतान गेटवे',
     adminSmartRouter: 'स्मार्ट राउटर',
     adminModelCosts: 'मॉडल क़ीमतें',
@@ -4944,6 +4946,7 @@ export const hi: TranslationDictionary = {
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.hi.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.hi.admin,
   adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.hi.admin,
+  adminCredit: ADMIN_CREDIT_TRANSLATIONS.hi.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.hi,
   narration: NARRATION_TRANSLATIONS.hi,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.hi,

@@ -34,6 +34,11 @@ export const HIGHLIGHT_CHAT_QUOTA_CODE_PREFIX = 'QUOTA_';
 export const HIGHLIGHT_CHAT_METER_UNAVAILABLE_CODE = BillingErrorCode.PAYG_PRICING_UNAVAILABLE;
 export const HIGHLIGHT_CHAT_UNPRICED_CODE = BillingErrorCode.PAYG_MODEL_UNPRICED;
 export const HIGHLIGHT_CHAT_NOT_PRICED_CODE = 'HIGHLIGHT_MODEL_NOT_PRICED';
+/**
+ * The plan's per-call size limit, also a 402. More credit cannot fix it, so it is a refusal and
+ * never a "needs more credit" pause (an admin with $50 was told to add credit for it).
+ */
+export const HIGHLIGHT_CHAT_PLAN_CALL_LIMIT_CODE = BillingErrorCode.PLAN_CALL_LIMIT_EXCEEDED;
 export const HIGHLIGHT_CHAT_NOT_VISION_CODE = 'HIGHLIGHT_MODEL_NOT_VISION';
 /** The platform's own provider account is empty: refused upstream, so the user paid nothing. */
 export const HIGHLIGHT_CHAT_PROVIDER_EXHAUSTED_CODE = 'PROVIDER_CREDIT_EXHAUSTED';

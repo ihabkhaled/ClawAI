@@ -121,12 +121,8 @@ export type UseAdminCreditWalletReturn = {
 };
 
 export type UseAdminCreditPageReturn = {
-  packages: UseAdminCreditPackagesReturn;
   walletLookup: UseAdminCreditWalletReturn;
-  packageForm: UseCreditPackageFormReturn;
   adjustmentForm: UseCreditAdjustmentFormReturn;
-  submitCreatePackage: () => void;
-  submitPublishVersion: (packageId: string) => void;
   submitAdjustment: () => void;
   t: TranslateFunction;
   locale: string;

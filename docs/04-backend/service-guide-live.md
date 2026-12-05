@@ -1284,6 +1284,10 @@ maximums included) is shown to nobody as spend; the admin list calls it "Counted
 - chat answers HTTP 402 also for `PAYG_PRICING_UNAVAILABLE` (the meter could not check) and `PAYG_MODEL_UNPRICED`
   (we published no price). Both paused the job as `CREDITS`, which counts against the month if never resumed. They now
   retry (`HIGHLIGHT_BILLING_UNAVAILABLE`) or refuse the pick (`HIGHLIGHT_MODEL_NOT_PRICED`).
+- A third 402, `PLAN_CALL_LIMIT_EXCEEDED` (one call is larger than the plan's per-call limit, ADR-197), also paused the job
+  as `CREDITS`, so "The next step needs more credit" showed for an account with $50 (2026-12-05). More credit cannot fix
+  it: `highlightRejectionResult` now refuses the pick with `HIGHLIGHT_MODEL_NOT_ALLOWED`. The auth-side cause (an
+  administrator was limited while metering was off) is in the auth service guide.
 - **YouTube storage rule** (Developer Policies III.E.4: stored API data is refreshed or deleted within 30 days). The
   channel id and name were already checked weekly and removed after 25 days. Uploaded video ids were kept 90 days
   unchecked. Now `highlight_publications.video_checked_at` is set when YouTube returns or lists the id; the uploader

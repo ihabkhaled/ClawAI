@@ -148,7 +148,13 @@ export class CreditReservationManager {
     }
     const classification = await this.classify(input.userId, input.provider, input.model);
     if (!classification.isPayg && classification.reason === 'METERING_DISABLED') {
-      return this.enforceCapWhileUnmetered(await this.withPlanCallLimits(input));
+      // The kill switch is read before the role, so an administrator must be exempted here too:
+      // with the switch off (production's default) an admin on no plan fell back to the Free
+      // plan's per-call limits and every large Highlight Studio step was refused as "needs credit".
+      const limited = (await this.isAdministrator(input.userId))
+        ? input
+        : await this.withPlanCallLimits(input);
+      return this.enforceCapWhileUnmetered(limited);
     }
     if (!classification.isPayg) {
       // Echo the ceiling the caller asked for. An unmetered request has no
@@ -732,10 +738,14 @@ export class CreditReservationManager {
       : unmetered;
   }
 
+  private async isAdministrator(userId: string): Promise<boolean> {
+    const user = await this.users.findUserById(userId);
+    return user !== null && user.role === UserRole.ADMIN;
+  }
+
   /** A non-administrator calling a provider the connector policy meters (a credit connector). */
   private async isCountedCaller(userId: string, provider: string): Promise<boolean> {
-    const user = await this.users.findUserById(userId);
-    if (user !== null && user.role === UserRole.ADMIN) {
+    if (await this.isAdministrator(userId)) {
       return false;
     }
     const policy = await this.policy.getPolicy();

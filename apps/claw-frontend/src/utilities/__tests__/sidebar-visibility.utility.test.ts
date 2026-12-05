@@ -109,6 +109,15 @@ describe('sidebar-visibility.utility', () => {
   });
 
   describe('filterSidebarItems for an ADMIN', () => {
+    it('contains one user credit navigation item', () => {
+      const admin = SIDEBAR_NAV_ITEMS.find((item) => item.labelKey === 'nav.admin');
+      const creditItems = (admin?.children ?? []).filter(
+        (item) => item.labelKey === 'nav.adminCredit',
+      );
+
+      expect(creditItems).toHaveLength(1);
+    });
+
     it('contains one payment gateways navigation item', () => {
       const admin = SIDEBAR_NAV_ITEMS.find((item) => item.labelKey === 'nav.admin');
       const paymentGatewayItems = (admin?.children ?? []).filter(

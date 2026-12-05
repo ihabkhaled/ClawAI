@@ -1,6 +1,7 @@
 import type { TranslationDictionary } from '@/types/i18n.types';
 
 import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
+import { ADMIN_CREDIT_TRANSLATIONS } from './admin-credit-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
@@ -471,6 +472,7 @@ export const it: TranslationDictionary = {
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.it.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.it.navigationLabel,
     adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.it.navigationLabel,
+    adminCredit: ADMIN_CREDIT_TRANSLATIONS.it.navigationLabel,
     adminPaymentGateways: 'Gateway di pagamento',
     adminSmartRouter: 'Smart Router',
     adminModelCosts: 'Prezzi dei modelli',
@@ -5140,6 +5142,7 @@ export const it: TranslationDictionary = {
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.it.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.it.admin,
   adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.it.admin,
+  adminCredit: ADMIN_CREDIT_TRANSLATIONS.it.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.it,
   narration: NARRATION_TRANSLATIONS.it,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.it,

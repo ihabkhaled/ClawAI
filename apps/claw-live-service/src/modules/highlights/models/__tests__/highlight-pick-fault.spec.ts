@@ -87,6 +87,21 @@ describe('which failures say that the pick itself failed', () => {
   });
 });
 
+describe('a 402 that more credit cannot fix', () => {
+  it('a plan call-limit refusal is a refusal, never a "needs credit" pause', () => {
+    expect(highlightRejectionResult(402, 'PLAN_CALL_LIMIT_EXCEEDED')).toEqual({
+      kind: HighlightModelResultKind.REFUSED,
+      errorCode: HighlightErrorCode.HIGHLIGHT_MODEL_NOT_ALLOWED,
+    });
+  });
+
+  it('an empty balance still pauses the job for credit', () => {
+    expect(highlightRejectionResult(402, 'PAYG_CREDIT_EXHAUSTED')).toMatchObject({
+      kind: HighlightModelResultKind.PAUSED,
+    });
+  });
+});
+
 describe('the catalog of models that may stand in', () => {
   afterEach(() => {
     vi.unstubAllGlobals();

@@ -527,6 +527,12 @@ All gated on `ADMIN_CREDIT_MANAGE`: `GET /wallets/:userId`,
 `POST /wallets/:userId/adjust`, `GET|POST /packages`,
 `POST /packages/:id/versions`.
 
+The admin page for the wallet routes is `/admin/credit` (sidebar: Admin → User credit, `ADMIN_CREDIT_MANAGE`). An
+administrator pastes a user id, types a signed dollar amount (a minus sign removes credit) and a reason of at least 8
+characters; the page calls `POST /wallets/:userId/adjust` and then shows the wallet. A positive amount lands in the
+**purchased** bucket, any role or plan. The change is a `CreditLedgerKind.ADMIN_ADJUSTMENT` row carrying the
+administrator's id and the reason. Credit given by editing the database directly bypasses this path and its audit row.
+
 ### Top-up purchase — payment-service, inherits `location /api/v1/billing`
 
 | Route                                             | Purpose                                                                                                                                                                 |

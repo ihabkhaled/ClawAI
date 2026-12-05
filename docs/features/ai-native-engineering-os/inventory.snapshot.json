@@ -9372,6 +9372,11 @@
         "route": "/admin/billing"
       },
       {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/credit/page.tsx",
+        "kind": "page",
+        "route": "/admin/credit"
+      },
+      {
         "file": "apps/claw-frontend/src/app/(portal)/admin/deployment/page.tsx",
         "kind": "page",
         "route": "/admin/deployment"
@@ -11006,7 +11011,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6445
+        "value": 6447
       },
       "localeCount": 13,
       "locales": [
@@ -13899,7 +13904,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1297
+        "testFiles": 1301
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14864,7 +14869,7 @@
     "endpointCount": 1106,
     "envVarCount": 404,
     "eventCount": 193,
-    "frontendRouteCount": 204,
+    "frontendRouteCount": 205,
     "localeCount": 13,
     "nginxRouteCount": 81,
     "permissionCount": 99,
@@ -14873,7 +14878,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 4012,
+    "totalTestFiles": 4016,
     "workspaceCount": 30
   }
 }

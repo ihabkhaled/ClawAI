@@ -1,6 +1,7 @@
 import type { TranslationDictionary } from '@/types/i18n.types';
 
 import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
+import { ADMIN_CREDIT_TRANSLATIONS } from './admin-credit-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
@@ -467,6 +468,7 @@ export const fa: TranslationDictionary = {
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.fa.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.fa.navigationLabel,
     adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.fa.navigationLabel,
+    adminCredit: ADMIN_CREDIT_TRANSLATIONS.fa.navigationLabel,
     adminPaymentGateways: 'درگاه‌های پرداخت',
     adminSmartRouter: 'مسیریاب هوشمند',
     adminModelCosts: 'قیمت مدل‌ها',
@@ -5053,6 +5055,7 @@ export const fa: TranslationDictionary = {
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.fa.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.fa.admin,
   adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.fa.admin,
+  adminCredit: ADMIN_CREDIT_TRANSLATIONS.fa.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.fa,
   narration: NARRATION_TRANSLATIONS.fa,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.fa,

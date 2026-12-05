@@ -769,7 +769,10 @@ Free plan: `THREADS` is allowance-eligible; its calls ride the monthly money met
 platform pays for. NULL means no cap and 0 means refuse. `CreditReservationManager.reserve` applies them in its
 unmetered branches (`NOT_PAYG`, `METERING_DISABLED`) through `applyPlanCallLimits`: the output ceiling is clamped, and a
 prompt that is too long, or that alone costs more than the cap, is refused with `PLAN_CALL_LIMIT_EXCEEDED` (HTTP 402,
-no figure). A credit-wallet call, an administrator and a local provider are not limited. The `plan-call-limits` seeder
+no figure). A credit-wallet call, an administrator and a local provider are not limited. The administrator exemption holds in
+every branch, including `METERING_DISABLED` (the production default while `payg.credit.enabled` has no row): that branch
+used to apply the limits before looking at the role, so an admin with no active plan fell back to the Free plan's 16k-token
+and $0.03 per-call limits and Highlight Studio paused as "needs credit" (2026-12-05). The `plan-call-limits` seeder
 fills NULLs only, from the table in `docs/03-architecture/model-price-ledger-2026-10-30.md`.
 
 ## Credit fallback mode is a PREFERENCE (ADR-161 amendment, 2026-11-02)

@@ -14,6 +14,10 @@ describe('ROUTE_PERMISSIONS', () => {
     expect(paymentGatewayEntries).toHaveLength(1);
   });
 
+  it('gates the admin credit page on the permission its API checks', () => {
+    expect(requiredPermissionForPath(ROUTES.ADMIN_CREDIT)).toBe(Permission.ADMIN_CREDIT_MANAGE);
+  });
+
   it('gates the Observability usage pages on the permission their API checks', () => {
     for (const path of [
       ROUTES.OBSERVABILITY_USERS,

@@ -14,6 +14,7 @@ import {
   HIGHLIGHT_CHAT_NOT_DIALLED_CODE,
   HIGHLIGHT_CHAT_NOT_PRICED_CODE,
   HIGHLIGHT_CHAT_NOT_VISION_CODE,
+  HIGHLIGHT_CHAT_PLAN_CALL_LIMIT_CODE,
   HIGHLIGHT_CHAT_PLATFORM_REFUSALS,
   HIGHLIGHT_CHAT_PROVIDER_EXHAUSTED_CODE,
   HIGHLIGHT_CHAT_QUOTA_CODE_PREFIX,
@@ -147,6 +148,9 @@ export function highlightRejectionResult(
   // A token window is not the wallet: its own reason, its own way back (ADR-257).
   if (code?.startsWith(HIGHLIGHT_CHAT_QUOTA_CODE_PREFIX) === true)
     return highlightPausedForTokens();
+  if (code === HIGHLIGHT_CHAT_PLAN_CALL_LIMIT_CODE) {
+    return highlightRefused(HighlightErrorCode.HIGHLIGHT_MODEL_NOT_ALLOWED);
+  }
   if (status === 402) return highlightPausedForCredit();
   if (code === HIGHLIGHT_CHAT_NOT_PRICED_CODE) {
     return highlightRefused(HighlightErrorCode.HIGHLIGHT_MODEL_NOT_PRICED);

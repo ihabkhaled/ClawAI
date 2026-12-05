@@ -57,26 +57,27 @@ src/app/
 
 ### Portal (Authenticated)
 
-| Route                       | Page             | Controller Hook          | Purpose                                                                                           |
-| --------------------------- | ---------------- | ------------------------ | ------------------------------------------------------------------------------------------------- |
-| `/dashboard`                | Dashboard        | `useDashboardPage`       | Overview stats, recent activity, health                                                           |
-| `/chat`                     | Chat             | `useChatPage`            | Thread list, create new thread, pin/archive                                                       |
-| `/chat/[threadId]`          | Chat Thread      | `useThreadDetailPage`    | Conversation, composer, model selector                                                            |
-| `/chat/compare`             | Parallel Compare | `useParallelComparePage` | Multi-model side-by-side response comparison                                                      |
-| `/connectors`               | Connectors       | `useConnectorsPage`      | Cloud provider connector list                                                                     |
-| `/connectors/[connectorId]` | Connector Detail | `useConnectorDetailPage` | Config, models, health events, sync runs                                                          |
-| `/models`                   | Models           | `useAllModels`           | All available models across connectors                                                            |
-| `/models/local`             | Local Models     | `useLocalModelsPage`     | Ollama model management, pull, roles                                                              |
-| `/routing`                  | Routing          | `useRoutingPage`         | Routing policies CRUD, recent decisions                                                           |
-| `/routing/replay`           | Replay Lab       | `useReplayLabPage`       | Replay historical routing decisions, compare old vs new                                           |
-| `/memory`                   | Memory           | `useMemoryPage`          | Memory records list, create, edit, toggle; `?memoryId=` opens that memory in the editor (ADR-134) |
-| `/context`                  | Context Packs    | Context pack hooks       | Context packs management, items; `?packId=` opens that pack (ADR-134)                             |
-| `/files`                    | Files            | `useFilesPage`           | File upload, list, ingestion status                                                               |
-| `/observability`            | Observability    | Health hooks             | Aggregated health dashboard                                                                       |
-| `/audits`                   | Audits           | `useAuditsPage`          | Audit log viewer with filters                                                                     |
-| `/logs`                     | Logs             | `useLogsPage`            | Client and server log viewer                                                                      |
-| `/admin`                    | Admin            | `useAdminPage`           | User management (ADMIN role only)                                                                 |
-| `/settings`                 | Settings         | `useSettingsPage`        | Preferences, password, appearance, language                                                       |
+| Route                       | Page             | Controller Hook          | Purpose                                                                                                         |
+| --------------------------- | ---------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `/dashboard`                | Dashboard        | `useDashboardPage`       | Overview stats, recent activity, health                                                                         |
+| `/chat`                     | Chat             | `useChatPage`            | Thread list, create new thread, pin/archive                                                                     |
+| `/chat/[threadId]`          | Chat Thread      | `useThreadDetailPage`    | Conversation, composer, model selector                                                                          |
+| `/chat/compare`             | Parallel Compare | `useParallelComparePage` | Multi-model side-by-side response comparison                                                                    |
+| `/connectors`               | Connectors       | `useConnectorsPage`      | Cloud provider connector list                                                                                   |
+| `/connectors/[connectorId]` | Connector Detail | `useConnectorDetailPage` | Config, models, health events, sync runs                                                                        |
+| `/models`                   | Models           | `useAllModels`           | All available models across connectors                                                                          |
+| `/models/local`             | Local Models     | `useLocalModelsPage`     | Ollama model management, pull, roles                                                                            |
+| `/routing`                  | Routing          | `useRoutingPage`         | Routing policies CRUD, recent decisions                                                                         |
+| `/routing/replay`           | Replay Lab       | `useReplayLabPage`       | Replay historical routing decisions, compare old vs new                                                         |
+| `/memory`                   | Memory           | `useMemoryPage`          | Memory records list, create, edit, toggle; `?memoryId=` opens that memory in the editor (ADR-134)               |
+| `/context`                  | Context Packs    | Context pack hooks       | Context packs management, items; `?packId=` opens that pack (ADR-134)                                           |
+| `/files`                    | Files            | `useFilesPage`           | File upload, list, ingestion status                                                                             |
+| `/observability`            | Observability    | Health hooks             | Aggregated health dashboard                                                                                     |
+| `/audits`                   | Audits           | `useAuditsPage`          | Audit log viewer with filters                                                                                   |
+| `/logs`                     | Logs             | `useLogsPage`            | Client and server log viewer                                                                                    |
+| `/admin`                    | Admin            | `useAdminPage`           | User management (ADMIN role only)                                                                               |
+| `/admin/credit`             | Admin            | `useAdminCreditPage`     | Add or remove credit on any user's wallet (`ADMIN_CREDIT_MANAGE`); a minus sign removes credit; reason required |
+| `/settings`                 | Settings         | `useSettingsPage`        | Preferences, password, appearance, language                                                                     |
 
 ---
 
@@ -312,3 +313,12 @@ that already existed) and shares its screen with `/agent/connect` (`ConnectDevic
 pairing link's `pairingCode`. Both sit under `/agent`, so `AGENT_USE` opens them. A signed-in crawl of the sidebar and
 the pages it opens, as an ordinary user, an administrator and a user with a custom role, is
 `tests/e2e/internal-links-crawl.spec.ts`.
+
+## 9. `/admin/credit` (2026-12-05)
+
+Sidebar: Admin, "User credit" (`nav.adminCredit`). Controller `useAdminCreditPage` composes `useAdminCreditWallet` (looks up
+and adjusts one wallet through `POST /api/v1/admin/credit/wallets/:userId/adjust`) and `useCreditAdjustmentForm` (typed in
+dollars, parsed to integer micro-USD by `parseCreditAdjustment`). The page renders `CreditAdjustmentCard` and
+`AdminCreditWalletCard`. Copy: `adminCredit.*` in all 13 locales (`admin-credit-translations.ts`). The user is found by
+pasting an id from the Users page; there is no user picker and no package management on this page yet. Spec:
+`tests/e2e/admin-credit.spec.ts`.

@@ -312,6 +312,11 @@
       "route": "/admin/billing"
     },
     {
+      "file": "apps/claw-frontend/src/app/(portal)/admin/credit/page.tsx",
+      "kind": "page",
+      "route": "/admin/credit"
+    },
+    {
       "file": "apps/claw-frontend/src/app/(portal)/admin/deployment/page.tsx",
       "kind": "page",
       "route": "/admin/deployment"
