@@ -1,4 +1,8 @@
-import { NUL_BYTE } from '../constants/postgres-safe-text.constants';
+import {
+  LONE_SURROGATE_PATTERN,
+  NUL_BYTE,
+  REPLACEMENT_CHARACTER,
+} from '../constants/postgres-safe-text.constants';
 
 // Postgres rejects a NUL byte in a text column with SQLSTATE 22021,
 // "invalid byte sequence for encoding UTF8: 0x00". Prisma surfaces that as an
@@ -14,4 +18,24 @@ export function stripNulBytes(value: string): string {
 
 export function containsNulByte(value: string): boolean {
   return value.includes(NUL_BYTE);
+}
+
+// A Json column goes through JSON.stringify, which writes a lone UTF-16
+// surrogate (a half emoji, e.g. a snippet cut at a fixed length) as a bare
+// \udXXX escape. Postgres jsonb refuses it: "invalid input syntax for type
+// json". NUL is refused too. Both are repaired so a scraped title or snippet
+// can never make the whole answer unsavable.
+export function toPostgresSafeText(value: string): string {
+  return stripNulBytes(value.replace(LONE_SURROGATE_PATTERN, REPLACEMENT_CHARACTER));
+}
+
+export function toPostgresSafeJson<T>(value: T): T {
+  if (typeof value === 'string') return toPostgresSafeText(value) as T;
+  if (Array.isArray(value)) return value.map((item) => toPostgresSafeJson(item)) as T;
+  if (value === null || typeof value !== 'object' || value instanceof Date) return value;
+  const safe: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value)) {
+    safe[toPostgresSafeText(key)] = toPostgresSafeJson(item);
+  }
+  return safe as T;
 }

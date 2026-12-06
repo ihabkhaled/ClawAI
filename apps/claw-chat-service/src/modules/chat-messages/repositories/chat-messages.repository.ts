@@ -6,6 +6,8 @@ import {
   type MessageRole,
   type Prisma,
 } from '../../../generated/prisma';
+import { toPostgresSafeJson } from '../../../common/utilities/postgres-safe-text.utility';
+import { toPostgresSafeMessage } from '../utilities/postgres-safe-message.utility';
 import { type CreateMessageData } from '../types/chat-messages.types';
 import { type QuotableMessage } from '../types/message-quote.types';
 import {
@@ -23,7 +25,8 @@ export class ChatMessagesRepository {
    * Any message that no limit check precedes (labs, seeded threads, answers).
    * A USER turn is still counted toward the day.
    */
-  async create(data: CreateMessageData): Promise<ChatMessage> {
+  async create(unsafeData: CreateMessageData): Promise<ChatMessage> {
+    const data = toPostgresSafeMessage(unsafeData);
     if (data.role !== 'USER') return this.prisma.chatMessage.create({ data });
     return this.prisma.$transaction(async (transaction) => {
       const thread = await transaction.chatThread.findUnique({
@@ -44,9 +47,10 @@ export class ChatMessagesRepository {
 
   async createUserMessageWithinDailyLimit(
     userId: string,
-    data: CreateMessageData,
+    unsafeData: CreateMessageData,
     limit: number | null,
   ): Promise<ChatMessage | null> {
+    const data = toPostgresSafeMessage(unsafeData);
     return this.prisma.$transaction(async (transaction) => {
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`message:${userId}`}, 0))`;
       const counted = await takeDailyUsage(transaction, {
@@ -286,12 +290,15 @@ export class ChatMessagesRepository {
     }
     const result = await this.prisma.chatMessage.updateMany({
       where: { id, AND: claim },
-      data: { metadata },
+      data: { metadata: toPostgresSafeJson(metadata) },
     });
     return result.count === 1;
   }
 
   async updateMetadata(id: string, metadata: Prisma.InputJsonValue): Promise<void> {
-    await this.prisma.chatMessage.update({ where: { id }, data: { metadata } });
+    await this.prisma.chatMessage.update({
+      where: { id },
+      data: { metadata: toPostgresSafeJson(metadata) },
+    });
   }
 }

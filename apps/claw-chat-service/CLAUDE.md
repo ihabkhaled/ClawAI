@@ -2556,3 +2556,17 @@ Test: `controllers/__tests__/public-chat-shares.controller.spec.ts`.
   `LINKED_MEDIA_*_REASONS`, and a platform is named by `mediaLinkSiteName`.
 - A native Gemini URL is built only by `geminiGenerateContentUrl` (catalog ids carry `models/`).
 - Never ask a model for times it was not given. The language rule stays last in the prompt and on the answered turn.
+
+## A saved message is Postgres-safe, and a database error is never shown (2026-12-06)
+
+- A finished answer was lost with "Invalid `prisma.chatMessage.create()` invocation: invalid input
+  syntax for type json" shown as the reply. Cause: the `metadata` Json held a lone UTF-16 surrogate
+  (a half emoji from a cut title or snippet), which `JSON.stringify` writes as a bare `\udXXX` that
+  Postgres jsonb refuses. A NUL is refused the same way.
+- `ChatMessagesRepository` repairs every write at one chokepoint: `create`,
+  `createUserMessageWithinDailyLimit`, `updateMetadata` and `transitionContextSave` run content and
+  metadata through `toPostgresSafeMessage` / `toPostgresSafeJson` (lone surrogate → U+FFFD, NUL
+  removed, keys too). A new writer of a Json column on a message goes through the same helpers.
+- `sanitizeUserFacingErrorMessage` (so `userFacingErrorText` and every lane) replaces anything that
+  matches `DATABASE_FAILURE_PATTERN` (Prisma and Postgres error text) with `DATABASE_FAILURE_MESSAGE`.
+  The raw text stays in the redacted log only.
